@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path'), [, , planFile, out] = process.argv;
 const T = require('../vendor/three.min.js'), build = require('../viewer/scene.js'), { ownItems, buildThings } = require('../viewer/things.js');
 const plan = JSON.parse(fs.readFileSync(planFile, 'utf8')), models = JSON.parse(fs.readFileSync(path.join(path.dirname(planFile), 'models.json'), 'utf8'));
-const s = build(T, { ...plan, items: ownItems(plan.items) }), things = buildThings(T, plan, models), mats = Object.fromEntries(Object.entries(s.MATS).map(([k, v]) => [k, v.c]));
+const s = build(T, { ...plan, items: ownItems(plan.items, plan.doors, plan.doorH) }), things = buildThings(T, plan, models), mats = Object.fromEntries(Object.entries(s.MATS).map(([k, v]) => [k, v.c]));
 const own = s.parts.reduce((a, p) => a + p.geo.attributes.position.count, 0), index = []; let first = 0;
 for (const t of things) { // models are measured like small parts, and index tells which corner of the model each value belongs to
   const mat = `model ${t.name} ${t.k}`; mats[mat] = t.p.mean; for (const i of t.geo.index.array) index.push(first + i); first += t.p.n;

@@ -298,7 +298,7 @@ def find_slanted(raw):
             every[s.group] += math.dist(s.a, s.b)
             along[s.group] += math.dist(s.a, s.b) if off(lean(s), t) < 1 else 0
         mine = {g for g in every if along[g] > .6 * every[g]}
-        r = NS(segs=[copy.copy(s) for s in raw.segs if s.kind == 'wall' and off(lean(s), t) < 1 or s.kind == 'window' and s.group in mine],
+        r = NS(segs=[copy.copy(s) for s in raw.segs if s.kind == 'wall' and off(lean(s), t) < 1 or s.kind == 'window' and s.group in mine or s.kind == 'door' and off(lean(s), t) < 1],
                wide=[copy.copy(s) for s in raw.wide if off(lean(s), t) < 1], arcs=[copy.copy(a) for a in raw.arcs])
         for s in r.segs + r.wide: s.a, s.b = turn(s.a), turn(s.b)
         for a in r.arcs: a.c, a.p, a.q = turn(a.c), turn(a.p), turn(a.q)
@@ -325,13 +325,14 @@ def find_slanted(raw):
             out.walls.append(NS(line=line(w, w[4], thick / 2), thick=thick))      # reaching into the walls at its ends
         out.windows += [NS(line=line(w.at, w.v), thick=(w.at[2] - w.at[0]) if w.v else (w.at[3] - w.at[1])) for w in windows]
         for d in doors:
-            o = NS(line=line(d.at, d.v), double=d.double, thick=(d.at[2] - d.at[0]) if d.v else (d.at[3] - d.at[1]), normal=back(*ways[d.swing]), hinge=None)
+            o = NS(line=line(d.at, d.v), double=d.double, slide=d.slide, thick=(d.at[2] - d.at[0]) if d.v else (d.at[3] - d.at[1]), normal=back(*ways[d.swing]), hinge=None)
             o.swing = near(o.normal, ways)
             if d.hinge:
                 o.hinge = {'up': 'top', 'down': 'bottom'}.get(*[near(back(*ways[{'top': 'up', 'bottom': 'down'}.get(d.hinge, d.hinge)]), ways)] * 2)
             out.doors.append(o)
         raw.segs = [s for s in raw.segs if not (s.kind == 'window' and s.group in mine)]
         reach = [LineString([o.line[:2], o.line[2:]]).buffer(o.thick / 2 + 60) for o in out.doors]
+        raw.segs = [s for s in raw.segs if s.kind != 'door' or off(lean(s), t) >= 1 or not any(q.intersects(LineString([s.a, s.b])) for q in reach)]
         raw.arcs = [a for a in raw.arcs if not any(q.contains(Point(a.c)) for q in reach)]
     return out
 
@@ -487,6 +488,40 @@ def find_windows(raw, walls, gaps, warn):
     return keep
 
 
+def find_sliding(raw, gaps, taken):
+    """Sliding doors: thin panels drawn along an opening, without a swing. Returns the openings they belong to as well."""
+    found, used = [], []
+    lines = [s for s in raw.segs if s.kind == 'door']
+    runs = {i: sorted({(round((s.a[1 - i] + s.b[1 - i]) / 2), *sorted((round(s.a[i]), round(s.b[i])))) for s in lines if abs(s.a[1 - i] - s.b[1 - i]) < 2 and abs(s.a[i] - s.b[i]) > 200}) for i in (0, 1)}
+    thin = {i: [(x, y, s, t) for s, x, y in g for t, x2, y2 in g if 12 <= t - s <= 90 and abs(x - x2) < 20 and abs(y - y2) < 20] for i, g in runs.items()}    # the two long sides of a panel
+    for r in sorted(gaps, key=lambda r: (r[2] - r[0]) * (r[3] - r[1])):
+        v, i = r[4], 1 if r[4] else 0
+        area = box(*r[:4])
+        if any(area.intersection(box(*t)).area > 1000 for t in taken + used):
+            continue
+        p, q, a, b = (r[0], r[2], r[1], r[3]) if v else (r[1], r[3], r[0], r[2])
+        jambs = [s.a[i] for s in lines if abs(s.a[i] - s.b[i]) < 2 and min(s.a[1 - i], s.b[1 - i]) < p + .1 * (q - p) and max(s.a[1 - i], s.b[1 - i]) > q - .1 * (q - p)]
+        a, b = round(max([a] + [u for u in jambs if a < u < a + 130])), round(min([b] + [u for u in jambs if b - 130 < u < b]))
+        long, mid, leaves = b - a, (a + b) / 2, []
+        for x, y, s, t in thin[i]:
+            if .22 * long < y - x < 1.3 * long and y - x > 4 * (t - s) and y > a - 60 and x < b + 60 and t > p - 110 and s < q + 110:
+                leaves.append(NS(x=x, y=y, m=(s + t) / 2))
+        face = [k for k in leaves if not p <= k.m <= q and (k.x < a - .2 * long or k.y > b + .2 * long)]
+        hidden = [k for k in leaves if p <= k.m <= q and (k.x < a - .2 * long or k.y > b + .2 * long)]
+        inside = [k for k in leaves if p <= k.m <= q and k.x > a - 40 and k.y < b + 40 and k.y - k.x < .8 * long]
+        kind, use = next(((n, g) for n, g in (('wall', face), ('pocket', hidden), ('panel', inside)) if g), (None, []))
+        if not kind or long < 450 or kind == 'panel' and (len(use) < 2 or long < 900) or kind != 'wall' and q - p < 90:
+            continue
+        ends = {(k.x + k.y) / 2 < mid for k in use}
+        double = len(ends) == 2 and (kind != 'panel' or len(use) >= 4)
+        first = sum((k.x + k.y) / 2 - mid for k in use) <= 1
+        front = use[0] if kind != 'panel' else max(use, key=lambda k: k.y - a if (k.x + k.y) / 2 < mid else b - k.x)
+        more = front.m > (p + q) / 2 + 1
+        found.append(NS(v=v, band=(p, q), a=a, b=b, swing=('right' if more else 'left') if v else ('down' if more else 'up'), first=first, gap=r, double=double, slide=kind))
+        used.append(r[:4])
+    return found
+
+
 def find_doors(raw, walls, gaps, windows, warn):
     found = []
     for k in raw.arcs:
@@ -524,7 +559,7 @@ def find_doors(raw, walls, gaps, windows, warn):
             i = 1 if v else 0
             side = open_[1 - i] - k.c[1 - i]
             found.append(NS(v=v, band=(r[0], r[2]) if v else (r[1], r[3]), a=round(a), b=round(b), swing=('right' if side > 0 else 'left') if v else ('down' if side > 0 else 'up'),
-                            first=k.c[i] < shut[i], gap=r, double=False))
+                            first=k.c[i] < shut[i], gap=r, double=False, slide=None))
         elif k.kind == 'door':
             warn.append(f'A door swing near {round(k.c[0])}, {round(k.c[1])} (drawing position in mm) does not meet a wall and was left out.')
     out = []
@@ -537,19 +572,25 @@ def find_doors(raw, walls, gaps, windows, warn):
                 o.b, o.double = d.b, True
                 continue
         out.append(d)
+    def spot(d):
+        return [d.band[0], d.a, d.band[1], d.b] if d.v else [d.a, d.band[0], d.b, d.band[1]]
+    sliding = find_sliding(raw, gaps, [spot(d) for d in out] + [w.at for w in windows])
+    out += sliding
+    if sliding:
+        warn.append(f'{len(sliding)} door(s) without a swing were read as sliding doors, near ' + '; '.join(f'{(d.gap[0] + d.gap[2]) / 2:.0f}, {(d.gap[1] + d.gap[3]) / 2:.0f}' for d in sliding) + ' (drawing position in mm). Check slide, and the end (hinge) and side (swing).')
     for d in out:
-        d.at = [d.band[0], d.a, d.band[1], d.b] if d.v else [d.a, d.band[0], d.b, d.band[1]]
+        d.at = spot(d)
         d.hinge = None if d.double else (('top', 'bottom') if d.v else ('left', 'right'))[0 if d.first else 1]
     doors = [d for d in out if not any(box(*d.at).intersection(box(*w.at)).area > .5 * box(*d.at).area for w in windows)]
     if len(doors) < len(out):
         warn.append(f'{len(out) - len(doors)} door(s) are drawn on top of a window. The window was kept.')
-    bare = 0
+    bare = []
     for b in clusters([s for s in raw.segs if s.kind == 'door'], 30):
         hit = place(b, [], gaps)
         if hit and not any(box(*hit[1][:4]).buffer(150).intersects(box(*d.at)) for d in doors):
-            bare += 1
+            bare.append(hit[1])
     if bare:
-        warn.append(f'{bare} opening(s) have door linework without a swing (sliding or folding doors?). They were left as open gaps.')
+        warn.append(f'{len(bare)} opening(s) have door linework without a swing and were left as open gaps, near ' + '; '.join(f'{(r[0] + r[2]) / 2:.0f}, {(r[1] + r[3]) / 2:.0f}' for r in bare) + ' (drawing position in mm). If they are sliding doors, add them with slide: wall, pocket or panel.')
     return doors
 
 
@@ -919,9 +960,9 @@ def write(m, name, folder):
     if m.doors or m.lean.doors:
         L += ['', 'doors:']
         for d in m.lean.doors:
-            L.append(f'  - {{line: {R(d.line)}, thickness: {round(d.thick)}, swing: {d.swing}' + (', double: true' if d.double else f', hinge: {d.hinge}') + (', outside: true' if d.outside else '') + '}')
+            L.append(f'  - {{line: {R(d.line)}, thickness: {round(d.thick)}, swing: {d.swing}' + (', double: true' if d.double else f', hinge: {d.hinge}') + (f', slide: {d.slide}' if d.slide else '') + (', outside: true' if d.outside else '') + '}')
         for d in m.doors:
-            L.append(f'  - {{at: {R(d.at)}, swing: {d.swing}' + (', double: true' if d.double else f', hinge: {d.hinge}') + (', outside: true' if d.outside else '') + '}')
+            L.append(f'  - {{at: {R(d.at)}, swing: {d.swing}' + (', double: true' if d.double else f', hinge: {d.hinge}') + (f', slide: {d.slide}' if d.slide else '') + (', outside: true' if d.outside else '') + '}')
     if m.windows or m.lean.windows:
         L += ['', 'windows:                         # add sill and head heights, or glazed: true for floor-to-ceiling glass'] + [f'  - {{at: {R(w.at)}}}' for w in m.windows] + [f'  - {{line: {R(w.line)}, thickness: {round(w.thick)}}}' for w in m.lean.windows]
     if m.glass:

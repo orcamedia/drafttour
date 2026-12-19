@@ -102,10 +102,13 @@ def draw(m, out, stem, scale=None):
         if o.double:
             for q in ([(a, b, a, e), (c, b, c, e)] if o.v else [(a, b, c, b), (a, e, c, e)]):
                 line(*q, 'A-DOOR')
+        for q in o.arrow:
+            line(*q, 'A-DOOR-SWING')
         for k in o.leaves:
             (x, d), (ox, od), (sx, sd), w = k['h'], k['open'], k['shut'], k['w']
             p, q = (x + ox * w + sx * 40, d + od * w + sd * 40), (x, d)
             rect(min(p[0], q[0]), min(p[1], q[1]), max(p[0], q[0]), max(p[1], q[1]), 'A-DOOR')
+            if o.slide: continue
             lean = pose.angle if pose else 0
             s, t = (math.degrees(math.atan2(-od, ox)) - lean) % 360, (math.degrees(math.atan2(-sd, sx)) - lean) % 360
             msp.add_arc(P(x, d), w, *((s, t) if (t - s) % 360 < 180 else (t, s)), dxfattribs={'layer': 'A-DOOR-SWING'})

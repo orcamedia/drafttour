@@ -12,7 +12,7 @@ from shapely import prepare, contains_xy
 from shapely.affinity import rotate
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
-from . import models, stairs
+from . import doors, models, stairs
 from .symbols import SYMBOLS
 
 TURN = {'down': 0, 'right': 1, 'up': 2, 'left': 3}       # quarter turns; a symbol's front faces down at 0
@@ -23,7 +23,7 @@ KEYS = dict(
         'cladding partitions items rooms labels dimensions context tour start fittings palette sun notes stairs floors',
     floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions items rooms labels dimensions '
           'context fittings stairs', wall='path thickness', stairs='at up shape turn width',
-    door='at line thickness hinge swing double inset outside glass', window='at line thickness sill head glazed joints', hood='at sill head',
+    door='at line thickness hinge swing slide double inset outside glass', window='at line thickness sill head glazed joints', hood='at sill head',
     partition='line gaps gaps_on_plan thickness', item='type at face added seats size walk_through above_floor plants ends height material chairs angle model', fitting='type at line length height along',
     room='name rects shape size floor label label_height pin stand look short brightness', dim='across down between offset line from mm suffix tour_only', label='text at height',
     context='lines rects arcs', reference='image mm_per_px origin_px', start='at look')
@@ -274,24 +274,36 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         elif not o.get('at'): bad.append(f'{w}: give at (or line, for a wall at an angle)'); continue
         elif not rects([o['at']], w): continue
         at, v = o['at'], o['swing'] in ('left', 'right')
-        dbl, frame = bool(o.get('double')), 80 if o.get('double') else 50
+        kind = o.get('slide')
+        if kind is not None and (not isinstance(kind, str) or kind not in doors.KINDS):
+            bad.append(f'{w}: slide must be ' + ' or '.join(f'{k} ({t})' for k, t in doors.KINDS.items())); continue
+        if kind and o.get('inset'): bad.append(f'{w}: inset is only for doors that swing'); continue
+        dbl = bool(o.get('double'))
+        frame = 80 if dbl or kind == 'panel' else 50
         if o['swing'] not in tuple(TURN):
             bad.append(f'{w}: swing must be up, down, left or right'); continue
         sides = ('top', 'bottom') if v else ('left', 'right')
         if not dbl and o.get('hinge') not in sides:
-            bad.append(f'{w}: a door that swings {o["swing"]} needs hinge: {sides[0]} or {sides[1]}'); continue
+            bad.append(f'{w}: a door that {"slides on the side" if kind else "swings"} {o["swing"]} needs hinge: {sides[0]} or {sides[1]}'); continue
         s, inset = DIR[o['swing']], o.get('inset', 0)
         a, b = (at[1], at[3]) if v else (at[0], at[2])
         face = (at[2] if s[0] > 0 else at[0]) if v else (at[3] if s[1] > 0 else at[1])
         face -= sum(s) * inset
         leaves = []
-        for h in (sides if dbl else (o['hinge'],)):
+        extra = {}
+        for h in (sides if dbl else (o['hinge'],)) if not kind else ():
             first = h == sides[0]
             u, n = (a if first else b), 1 if first else -1
             leaves.append(dict(h=[face, u] if v else [u, face], open=list(s), shut=[0, n] if v else [n, 0],
                                w=(b - a) / (2 if dbl else 1), glass=bool(o.get('glass', dbl))))
+        if kind:
+            thick = at[2] - at[0] if v else at[3] - at[1]
+            if kind != 'wall' and thick < 90: bad.append(f'{w}: the wall is {thick:.0f} mm thick. slide: {kind} needs 90'); continue
+            extra = doors.slide(kind, at, v, s, [h == sides[0] for h in (sides if dbl else (o['hinge'],))], dbl, bool(o.get('glass', dbl or kind == 'panel')))
+            leaves = extra.pop('leaves')
         hole = [at[0], at[1] - frame, at[2], at[3] + frame] if v else [at[0] - frame, at[1], at[2] + frame, at[3]]
-        m.doors.append(NS(at=at, hole=hole, v=v, frame=frame, leaves=leaves, double=dbl, outside=bool(o.get('outside')), pose=pose))
+        m.doors.append(NS(at=at, hole=hole, v=v, frame=frame, leaves=leaves, double=dbl or kind == 'panel', outside=bool(o.get('outside')), pose=pose,
+                          slide=kind, **{'arrow': [], 'park': [], 'back': [], 'block': [], 'rail': None, **extra}))
     for i, o in enumerate(raw.get('windows') or []):
         w = f'window {i + 1}'
         pose = None
@@ -513,8 +525,25 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             if g.difference(shell).area > g.area / 2: warn.append(f'{where} lies outside the building')
             elif any(solid.distance(Point(p)) > 150 for p in ends): warn.append(f'{where} is not in a wall. Move it into one, or add the wall beside it')
 
+    # a sliding door needs plain wall beside it, and nothing in its way
+    for i, d in enumerate(m.doors):
+        place = lambda q: d.pose.poly(q) if d.pose else box(*q)
+        where = f'door {i + 1} near {shape_of(d).centroid.x:.0f}, {shape_of(d).centroid.y:.0f}'
+        plain = unary_union([m.wall_shape, d.cut]).buffer(1)
+        for q in d.back:
+            g = place(q)
+            if g.difference(plain).area > .03 * g.area:
+                warn.append(f'{where}: it needs about {max(q[2] - q[0], q[3] - q[1]):.0f} mm of plain wall to slide {"into" if d.slide == "pocket" else "along"}. Slide it to the other end, or move it')
+                break
+        else:
+            stands = unary_union(others + [k.area for k in m.items if k.solid] + [o.cut for o in m.doors if o is not d]) if d.park else None
+            if any(stands.intersection(place(q)).area > 1000 for q in d.park): warn.append(f'{where}: something stands where it slides open')
+
     # where a person can stand: a grid of free cells
-    doorways = [shape_of(d).buffer(1, join_style='mitre') if d.pose else shape_of(d) for d in m.doors if not d.outside]
+    def way(d):
+        g = shape_of(d).buffer(1, join_style='mitre') if d.pose else shape_of(d)
+        return g.difference(unary_union([shape_of(NS(at=q, pose=d.pose)) for q in d.block])) if d.block else g
+    doorways = [way(d) for d in m.doors if not d.outside]
     stuff = [solid_walls.difference(unary_union(doorways))] + [box(x - w / 2, d - l / 2, x + w / 2, d + l / 2) for x, d, w, l in m.columns]
     stuff += [i.area for i in m.items if i.solid] + [st.hole for st in m.stairs + m.below]
     for p in m.partitions:

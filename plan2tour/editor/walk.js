@@ -9,10 +9,15 @@ function doorGeometry(given){
   const door=upright(given);
   const [x,y,b,d]=door.at;
   const open={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[door.swing];
-  const v=!!open[0], frame=door.double?80:50, sign=open[0]+open[1];
+  const panel=door.slide==='panel';
+  const v=!!open[0], frame=door.double||panel?80:50, sign=open[0]+open[1];
   const start=v?y:x, end=v?d:b;
   const surface=(v?(sign>0?b:x):(sign>0?d:y))-sign*(door.inset||0);
   const sides=door.double?[true,false]:[['left','top'].includes(door.hinge)];
+  if(door.slide){
+    const hole=v?[x,y-frame,b,d+frame]:[x-frame,y,b+frame,d];
+    return {pose:door.pose||null,v,frame,double:!!door.double||panel,hole,slide:door.slide,...slideDoor(door,v,open,sides)};
+  }
   const leaves=sides.map(first=>{
     const at=first?start:end,n=first?1:-1;
     return {h:v?[surface,at]:[at,surface],open,shut:v?[0,n]:[n,0],
@@ -20,9 +25,38 @@ function doorGeometry(given){
   });
   return {pose:door.pose||null,v,frame,double:!!door.double,leaves,hole:v?[x,y-frame,b,d+frame]:[x-frame,y,b+frame,d]};
 }
+// Sliding doors: the same sums as plan2tour/doors.py. Leaves are drawn open, block is the part that stays closed.
+function slideDoor(door,v,s,firsts){
+  const [x,y,r,f]=door.at, [a,b]=v?[y,f]:[x,r], [lo,hi]=v?[x,r]:[y,f];
+  const mid=(lo+hi)/2, half=(hi-lo)/2, sign=s[0]+s[1], long=(b-a)/firsts.length;
+  const pt=(u,t)=>v?[mid+sign*t,u]:[u,mid+sign*t];
+  const rect=(u0,u1,t0,t1)=>{const p=pt(u0,t0),q=pt(u1,t1);return [Math.min(p[0],q[0]),Math.min(p[1],q[1]),Math.max(p[0],q[0]),Math.max(p[1],q[1])];};
+  const leaves=[],arrow=[],block=[],ends=[];
+  for(const first of firsts){
+    const [u,n]=first?[a,1]:[b,-1];
+    const leaf=(from,t,w)=>leaves.push({h:pt(from,t),open:v?[0,n]:[n,0],shut:s,w,glass:door.glass??(!!door.double||door.slide==='panel')});
+    let tail=.85*long,tip=.25*long;
+    if(door.slide==='wall'){
+      const w=long+(door.double?30:60);leaf(u-n*w,half+28,w);ends.push(u-n*w,u);
+    }else if(door.slide==='pocket') leaf(u-n*(long-100),-22,long);
+    else{
+      const w=long/2+20;leaf(u,-44,w);leaf(u+n*60,0,w);
+      block.push(rect(u,u+n*(w+60),-half,half));
+      tail=long*.95;tip=long/2+130;
+    }
+    const at=u+n*tip;
+    arrow.push([...pt(u+n*tail,0),...pt(at,0)],[...pt(at,0),...pt(at+n*70,50)],[...pt(at,0),...pt(at+n*70,-50)]);
+  }
+  if(ends.length&&!door.double) ends.push(firsts[0]?b+60:a-60);
+  return {leaves,arrow,block,rail:ends.length?rect(Math.min(...ends),Math.max(...ends),half+14,half+72):null};
+}
 function walkObstacles(){
   const {boxes,parts}=openWalls((plan.doors||[]).filter(d=>!d.outside).map(o=>({o})));
   for(const {pose,box} of parts) boxes.push(posedBox(pose,box)); // a box is four numbers, a ring is a list of points
+  for(const door of plan.doors||[]) if(door.slide==='panel'&&!door.outside){
+    const {pose,block}=doorGeometry(door);
+    for(const b of block) boxes.push(pose?posedBox(pose,b):b);
+  }
   for(const w of plan.windows||[]){const at=flat(w),q=upright(w);boxes.push(at||posedBox(q.pose,q.at));}
   for(const [x,y,w,h] of M.columns) boxes.push([x-w/2,y-h/2,x+w/2,y+h/2]);
   for(const s of M.stairs) boxes.push(s.hole);

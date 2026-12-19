@@ -29,7 +29,7 @@ sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0
   const pm = new T.PMREMGenerator(rend); scene.environment = pm.fromScene(e, .04).texture; pm.dispose(); }
 
 // ---------- building and furniture (scene.js), coloured here and lit by the baked light when there is one
-const shared = {}; for (const f of FL) { f.SC = buildScene(T, { ...f.P, items: ownItems(f.P.items) }); f.TH = buildThings(T, f.P, MODELS, shared); f.more = f.TH.reduce((a, t) => a + t.p.n, 0); f.total = f.SC.parts.reduce((a, p) => a + p.geo.attributes.position.count, 0); }
+const shared = {}; for (const f of FL) { f.SC = buildScene(T, { ...f.P, items: ownItems(f.P.items, f.P.doors, f.P.doorH) }); f.TH = buildThings(T, f.P, MODELS, shared); f.more = f.TH.reduce((a, t) => a + t.p.n, 0); f.total = f.SC.parts.reduce((a, p) => a + p.geo.attributes.position.count, 0); }
 const SC = FL[0].SC, BAKED = typeof LIGHT !== 'undefined' && LIGHT && FL.every(f => LIGHT[f.i]?.n === f.total && (LIGHT[f.i].m || 0) === f.more), KL = BAKED ? LIGHT[0].top * Math.PI : 0;
 if (BAKED) for (const f of FL) f.L = LIGHT[f.i];
 if (BAKED) { // read the light maps inside each surface only: at its edge the map next to it would show as a dotted line
@@ -117,7 +117,8 @@ const svgPlan = (P, full) => { const turned = (pose, t) => pose ? `<g transform=
   let s = P.items.filter(i => !i.added).map(i => `<path class="fu" transform="translate(${i.x} ${i.d}) rotate(${i.angle - 90 * i.turn})" d="${i.svg + (full ? i.detail : '')}"/>`).join('');
   for (const { pose, line: [a, b, c, e] } of P.partitions) s += turned(pose, `<path class="th" d="M${a} ${b}L${c} ${e}"/>`);
   for (const q of [...P.stairs, ...(FL[P.level - 1]?.P.stairs || [])]) s += `<path class="st" d="${q.symbol.map(([a, b, c, e]) => `M${a} ${b}L${c} ${e}`).join('')}"/>`;
-  for (const { pose, leaves } of P.doors) for (const { h: [x, d], open: o, shut: t, w } of leaves) s += turned(pose, `<path class="sw" d="M${x} ${d}l${o[0] * w} ${o[1] * w}A${w} ${w} 0 0 ${o[0] * t[1] - o[1] * t[0] > 0 ? 1 : 0} ${x + t[0] * w} ${d + t[1] * w}"/>`);
+  for (const { pose, leaves, arrow } of P.doors) if (arrow) s += turned(pose, `<path class="sw" d="${leaves.map(({ h: [x, d], open: o, shut: t, w }) => `M${x} ${d}l${o[0] * w} ${o[1] * w}l${t[0] * 40} ${t[1] * 40}l${-o[0] * w} ${-o[1] * w}Z`).join('')}${arrow.map(([a, b, c, e]) => `M${a} ${b}L${c} ${e}`).join('')}"/>`);
+    else for (const { h: [x, d], open: o, shut: t, w } of leaves) s += turned(pose, `<path class="sw" d="M${x} ${d}l${o[0] * w} ${o[1] * w}A${w} ${w} 0 0 ${o[0] * t[1] - o[1] * t[0] > 0 ? 1 : 0} ${x + t[0] * w} ${d + t[1] * w}"/>`);
   for (const { pose, at: [a, b, c, e], v } of P.windows) s += turned(pose, r('gl', a, b, c - a, e - b) + `<path class="gl" d="${v ? `M${(a + c) / 2} ${b}V${e}` : `M${a} ${(b + e) / 2}H${c}`}"/>`);
   return s + `<path class="w" fill-rule="evenodd" d="${P.plan.map(p => p.map(pts).join('')).join('')}"/>` + P.columns.map(([x, d, w, l]) => r('col', x - w / 2, d - l / 2, w, l)).join(''); };
 const MK = Math.max(X, Y) / 15700; $('map').setAttribute('viewBox', [-300 * MK, -300 * MK, X + 600 * MK, Y + 600 * MK]); $('map').style.maxHeight = '34vh'; $('map').style.setProperty('--k', 70 * MK);

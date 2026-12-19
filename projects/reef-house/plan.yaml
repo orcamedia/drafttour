@@ -26,9 +26,9 @@ floors:
       - {at: [10800, 3750, 11000, 4750], swing: left, hinge: bottom, outside: true}    # front door
       - {at: [7100, 2200, 7900, 2300], swing: up, hinge: right}
       - {line: [2925, 5775, 3525, 6375], swing: down, hinge: left}
+      - {at: [4300, 8300, 6900, 8500], swing: up, hinge: left, slide: panel, outside: true}    # glass doors to the garden
     windows:
       - {line: [10400, 5458, 8000, 7858], glazed: true}
-      - {at: [4300, 8300, 6900, 8500], glazed: true}
       - {at: [0, 900, 200, 3000]}
       - {at: [0, 6000, 200, 7800]}
       - {at: [1200, 8300, 2800, 8500]}
@@ -79,9 +79,9 @@ floors:
       - [5900, 4800, 6000, 8300]
     doors:
       - {at: [5400, 3400, 6250, 3500], swing: up, hinge: right}
-      - {at: [7100, 3400, 7900, 3500], swing: up, hinge: left}
+      - {at: [7100, 3400, 7900, 3500], swing: up, hinge: left, slide: pocket}     # slides left, into the wall
       - {at: [4800, 4700, 5650, 4800], swing: down, hinge: right}
-      - {at: [6250, 4700, 7100, 4800], swing: down, hinge: left}
+      - {at: [6250, 4700, 7100, 4800], swing: up, hinge: right, slide: wall}      # hangs on the landing side, slides right
     windows:
       - {line: [10200, 5658, 8200, 7658], glazed: true}
       - {at: [3200, 8300, 5200, 8500]}

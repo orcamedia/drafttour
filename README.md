@@ -12,7 +12,7 @@ headsets with **View in VR**.
 | 3D overview | CAD drawing |
 | --- | --- |
 | ![The apartment seen from above, with dimensions](docs/overview.png) | ![The same apartment as a dimensioned A3 sheet](docs/plan.png) |
-| ![The house with both floors, seen from above](docs/house.png) | ![The ground floor of the house, with an angled corner and stairs](docs/house-plan.png) |
+| ![The house with both floors, seen from above](docs/house.png) | ![The ground floor of the house, with an angled corner, stairs and sliding garden doors](docs/house-plan.png) |
 
 Describe a floor plan in one text file and get an editable DXF, a print-ready A3 sheet and a furnished 3D tour in a
 single HTML file that works on phones, computers and VR headsets. Every size is shown in millimetres and in feet and
@@ -99,6 +99,19 @@ under 20,000 triangles. This makes a heavy model lighter (the last two numbers a
 Check the licence of a model before you share a tour with it: anyone with the file can take the model out of it. Models
 change the light, so bake again after adding them.
 
+## Sliding doors
+
+Add `slide` to a door. `swing` is then the side of the wall it hangs on, and `hinge` the end it slides to.
+
+| `slide` | The door | Needs |
+| --- | --- | --- |
+| `wall` | hangs on a rail and slides along the wall | free wall beside the opening, a little wider than the door |
+| `pocket` | slides into the wall | a wall of 90 mm or more, without other openings beside it |
+| `panel` | glass panels, as on a balcony. Half of the opening stays closed | an opening wide enough to walk through half of it |
+
+With `double: true` two doors slide apart. The tour shows sliding doors open, and the drawing has an arrow in the direction
+they open. The build warns when a wall is too short or furniture stands in the way. `projects/reef-house` has all three.
+
 ## Start from a CAD drawing (DXF)
 
 If the client has a DXF, most of the plan can be read from it:
@@ -111,12 +124,13 @@ draft: compare the two before using it.** Whatever could not be worked out is pr
 
 - It goes by layer and block names (English, and some German, French and Spanish). If it finds no walls, it lists the
   layers. Then say which is which: `--layer "XYZ=wall" --layer "ABC=door"`.
-- Walls are read from pairs of parallel lines, doors from their swing arcs, windows from anything on a window layer.
+- Walls are read from pairs of parallel lines, doors from their swing arcs, sliding doors from panels drawn beside, in or
+  along an opening (check these), windows from anything on a window layer.
 - If the size is wrong, give the unit it was drawn in: `--units mm`, `cm`, `m`, `in` or `ft`.
 - Furniture drawn as loose lines is listed as comments with its position and size, for you to name.
 - Heights are not in a 2D drawing. Set `ceiling`, `door_height` and the window `sill` and `head` yourself.
 - DWG files must be saved as DXF first, in a CAD program or with the free ODA File Converter.
-- Walls at an angle are read too. Curved walls, stairs and sliding doors are left out.
+- Walls at an angle are read too. Curved walls, stairs and folding doors are left out.
 - Import one floor at a time. For a building, join the drafts under `floors`, shift them so that the floors line up, and
   add the stairs.
 
@@ -135,6 +149,9 @@ The preview simplifies finishes and lighting.
 
 A building with several floors has a floor menu. Walls, doors and windows at an angle can be dragged, not resized.
 Partitions, stairs and the outer footprint are still defined in YAML.
+
+Select a door to choose how it opens: swinging, sliding along the wall, into the wall, or as glass panels. **Other side**
+and **Other end** turn it around.
 
 **Snap walls and doors** is on by default. Drag a wall end close to another wall to join them.
 Drag a door near a wall to match its thickness and direction while keeping the clear opening width.
@@ -280,7 +297,7 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 
 - Ceilings are flat: no sloped roofs or rooms two storeys high. A floor is one level, without steps inside it.
 - Curved walls are made of short straight pieces.
-- No spiral stairs, lifts or sliding doors.
+- No spiral stairs, lifts or folding doors.
 - In CAD, stretching a dimension updates the mm but not the feet and inches. Change `plan.yaml` and rebuild instead.
 
 ## Where things are
@@ -292,6 +309,7 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 - `plan2tour/`: the shared code. A change here reaches a project the next time it is built.
   - `dxf.py` reads CAD drawings. Run the tests with `.venv/bin/python -m unittest discover tests`
   - `model.py` reads and checks the plan, `stairs.py` works out the steps, `cad.py` draws it, `web.py` writes the tour
+  - `doors.py` works out sliding doors; `editor/walk.js` has the same sums
   - `symbols.py` has the 2D furniture; `viewer/scene.js` has the 3D furniture (`MAKE`), materials and
     ceiling fittings. A new type needs both
   - `viewer/app.js` is the page itself, `bake/` runs Blender, `vendor/` is the copy of three.js the bake uses (MIT)

@@ -47,7 +47,7 @@ def data(m, floors=()):
         X=m.width, Y=m.depth, extent=m.extent, ceil=m.ceiling, doorH=m.door_height, outline=m.outline,
         bands=[dict(z0=a, z1=b, polys=p) for a, b, p in m.bands], plan=polys(m.wall_shape), columns=m.columns,
         windows=[window(w) for w in m.windows], hoods=[vars(h) for h in m.hoods],
-        doors=[dict(pose=pose(d), hole=d.hole, v=d.v, frame=d.frame, leaves=d.leaves, double=d.double) for d in m.doors],
+        doors=[dict(pose=pose(d), hole=d.hole, v=d.v, frame=d.frame, leaves=d.leaves, double=d.double, **(dict(slide=d.slide, arrow=d.arrow, rail=d.rail) if d.slide else {})) for d in m.doors],
         partitions=[dict(pose=pose(p), line=p.line, v=p.v, segs=p.segs, gaps=p.gaps, thick=p.thickness) for p in m.partitions],
         items=[item(i) for i in m.items], fittings=m.fittings, solid=m.walls + [w.at for w in m.windows if not w.pose] + [[x - w / 2, d - l / 2, x + w / 2, d + l / 2] for x, d, w, l in m.columns],
         dims=[([round(v, 1) for p in q.free for v in p] if q.free else [q.line, q.a, q.line, q.b] if q.v else [q.a, q.line, q.b, q.line]) + [f'{q.mm}{q.suffix}', ft_in(q.mm), int(q.tour_only)] for q in m.dims],
