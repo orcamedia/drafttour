@@ -24,6 +24,8 @@ def write(m, out):
                         ('scene', (base / 'viewer/scene.js').read_text()),
                         ('data', 'const DATA=' + json.dumps(data, default=str, allow_nan=False).replace('<', r'\u003c') + ';'),
                         ('snap', (base / 'editor/snap.js').read_text()),
+                        ('measure', (base / 'editor/measure.js').read_text()),
+                        ('walk', (base / 'editor/walk.js').read_text()),
                         ('app', (base / 'editor/app.js').read_text())]:
         page = page.replace(f'<!--{name}-->', '<script>' + value.replace('</script', r'<\/script') + '</script>')
     out.write_text(page)

@@ -107,7 +107,36 @@ or switch it off in the sidebar. Arrow keys and numeric fields always use exact 
 Moving a wall carries doors and windows that fit within its length and match both wall faces.
 Resizing a wall leaves the openings in place. Check the swing and the YAML `outside` flag
 when moving a door between interior and exterior walls.
-Room rectangles, dimensions, partitions and the outer footprint are still defined in YAML.
+
+### Walk through a draft while editing
+
+Choose **Walk** to keep the editable plan and an eye-level view open together. Drag in the
+3D view to look around. Use **W A S D** or hold the on-screen arrows to move. The blue marker
+shows your position and direction. Use **Go to room** to jump to a room, or choose **Set position**
+and click clear floor on the plan. Press Escape to cancel placement.
+
+Edits, undo and redo update the preview. If an edit blocks the camera, the editor looks for a
+nearby clear spot, preferring the same room. Walking respects the outline, internal openings,
+columns, partitions, windows and solid furniture. The preview uses simple lighting and continuous
+collision checks. The exported tour uses its own navigation grid. Camera movements leave the YAML
+start position unchanged. Choose **Floor plan** to return to the full drawing.
+
+### Edit room boundaries and dimensions
+
+Choose **Rooms** and select a room on the drawing or in the sidebar. Drag its body to move it,
+or drag an edge or corner handle to resize. You can also enter the left and top coordinates,
+width and depth in millimetres. **Add part** adds another rectangle to the selected room.
+Move and resize it to describe a recess or an L-shaped space. The area counts overlapping parts
+once. The editor updates existing size labels and preserves the `~` marker on approximate sizes.
+
+Room boundaries define floor regions. Walls, openings and independently annotated measurements
+stay in place. Check for overlaps with adjoining rooms and walls after moving a boundary.
+The outer footprint and partitions remain in YAML.
+
+Choose **Dimensions** to select a measurement. Drag the line to reposition it and drag either
+endpoint to change its span. The sidebar accepts an exact start, end, length or line position.
+Changing length holds the start fixed. **Horizontal** and **Vertical** add dimensions at the
+centre of the view. Use **Fit** to bring off-screen measurements into view.
 
 Choose **Export YAML** before closing or reloading. The downloaded draft contains the plan settings
 without the original comments or formatting. Build it separately to validate the layout and continue editing.
