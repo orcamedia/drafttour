@@ -25,7 +25,7 @@ def write(m, out):
                         ('scene', (base / 'viewer/scene.js').read_text()),
                         ('things', (base / 'viewer/things.js').read_text()),
                         ('data', 'const DATA=' + json.dumps(data, default=str, allow_nan=False).replace('<', r'\u003c') + ';'),
-                        *((f, (base / f'editor/{f}.js').read_text()) for f in ('angles', 'snap', 'measure', 'walk', 'dxf', 'import')),
+                        *((f, (base / f'editor/{f}.js').read_text()) for f in ('angles', 'snap', 'measure', 'walk', 'dxf', 'detect', 'import')),
                         ('app', (base / 'editor/app.js').read_text())]:
         page = page.replace(f'<!--{name}-->', '<script>' + value.replace('</script', r'<\/script') + '</script>')
     out.write_text(page)

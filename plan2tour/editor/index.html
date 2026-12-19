@@ -100,6 +100,12 @@ dialog{width:min(560px,96vw);max-height:92dvh;overflow:auto;color:#172f42;border
 dialog::backdrop{background:#0f293c99}
 dialog p{margin:8px 0 12px}
 #paper{width:100%;height:clamp(110px,30vh,300px);display:block;background:#edf2f6;cursor:crosshair}
+#reviewDetection{padding:10px;background:#eff6fa;border-radius:8px}
+#reviewDetection b{border-left:9px solid #008679;padding-left:5px}
+#reviewDetection b:nth-child(2){border-color:#ec6500}
+#reviewDetection b:nth-child(3){border-color:#245bff}
+#paper [data-match]{cursor:pointer}
+#paper [data-match]:hover{stroke:#142d42;stroke-width:3}
 #drop{width:100%;padding:16px;background:#ecfaf6;border:2px dashed #44887d;overflow-wrap:anywhere}
 #summary{font:12px Menlo,monospace;color:#00695d}
 #importError{color:#ac2d19}
@@ -151,9 +157,17 @@ dialog p{margin:8px 0 12px}
 <svg id="paper" aria-label="Drawing preview"></svg>
 <p id="summary"></p>
 <div id="imageOptions">
-<p>Click two points on a known span, then enter its length. Or enter the full image width. Trace walls after importing.</p>
+<p>Click two points on a known span, then enter its length. Or enter the full image width. Then scan or import for manual tracing.</p>
 <div class="row"><label><span id="knownText">Full image width (mm)</span><input id="known" type="number" min="1" required></label>
 <button id="resetPoints">Use full width</button></div>
+<div class="row"><button id="detect">Detect walls, doors &amp; windows</button>
+<label>Ink threshold<select id="ink"><option value="90">Dark only</option><option value="155" selected>Standard</option><option value="210">Include faint lines</option></select></label></div>
+<div id="reviewDetection" hidden>
+<strong id="matchCount" role="status"></strong>
+<p><b>Walls</b> · <b>Doors</b> · <b>Windows</b></p>
+<p>Click a mark to exclude or restore it. Removing a wall removes its openings. Removing an opening fills the gap.</p>
+<button id="manualTrace">Clear scan &amp; calibrate</button>
+</div>
 </div>
 <div id="cadOptions">
 <div class="row"><label>Wall layer<select id="cadLayer"></select></label><label>Drawing units<select id="units"><option value="1">Millimetres</option><option value="10">Centimetres</option><option value="1000">Metres</option><option value="25.4">Inches</option><option value="304.8">Feet</option></select></label></div>
@@ -168,5 +182,5 @@ dialog p{margin:8px 0 12px}
 <div class="row"><button id="cancelImport">Cancel</button><button id="importNow" disabled>Import plan</button></div>
 </dialog>
 
-<!--three--><!--scene--><!--things--><!--data--><!--angles--><!--snap--><!--measure--><!--walk--><!--dxf--><!--import--><!--app-->
+<!--three--><!--scene--><!--things--><!--data--><!--angles--><!--snap--><!--measure--><!--walk--><!--dxf--><!--detect--><!--import--><!--app-->
 </html>

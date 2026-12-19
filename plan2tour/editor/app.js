@@ -38,9 +38,10 @@ function place(o,x,y,w=o.w,h=o.h) {
   else o.obj.at=box;
 }
 // Reference images are immutable and may be large. Share them across undo states.
-function cloneFloor({reference,...fields}){
-  const copy=structuredClone(fields);
-  if(reference!==undefined) copy.reference=reference;
+function cloneFloor(fields){
+  if(!fields.reference) return structuredClone(fields);
+  const copy=structuredClone({...fields,reference:null});
+  copy.reference=fields.reference;
   return copy;
 }
 function snapshot(){

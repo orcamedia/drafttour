@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 import unittest
 
-from PIL import Image
+from PIL import Image, ImageDraw
 import yaml
 
 from plan2tour import cad, editor, model, web
@@ -21,7 +21,16 @@ class DrawingImport(unittest.TestCase):
             editor.write(model.load(project), base / 'editor.html')
             starter = model.load(root / 'projects/_starter/plan.yaml')
             cad.draw(starter.floors[0], base, 'studio')
-            Image.new('RGB', (800, 600), 'white').save(base / 'sheet.png')
+            sheet = Image.new('RGB', (800, 600), 'white')
+            draw = ImageDraw.Draw(sheet)
+            for a, b in [(40, 200), (290, 470), (590, 760)]:
+                draw.rectangle((a, 200, b - 1, 214), fill='black')
+            draw.line((200, 215, 200, 304), fill='black', width=2)
+            draw.arc((110, 125, 290, 305), 0, 90, fill='black')
+            for y in (203, 211):
+                draw.line((470, y, 589, y), fill='black', width=2)
+            sheet.save(base / 'sheet.png')
+            (base / 'sheet.rgba').write_bytes(sheet.convert('RGBA').tobytes())
             output = subprocess.check_output(['node', root / 'tests/import.cjs', base / 'editor.html',
                                               base / 'studio.dxf', base / 'sheet.png'], timeout=60)
             drafts = json.loads(output)
@@ -39,6 +48,10 @@ class DrawingImport(unittest.TestCase):
                         web.overlay(f, base / 'overlay.png')
                         with Image.open(base / 'overlay.png') as im:
                             self.assertEqual(im.size, (1600, 1200))
+                            if key == 'detected':
+                                self.assertEqual(len(f.doors), 1)
+                                self.assertEqual(len(f.windows), 1)
+                                self.assertEqual(len(f.wall_boxes), 1)
                             if key == 'tracing':
                                 self.assertEqual(im.getpixel((85, 200)), (255, 30, 60))
                         if key == 'upstairs':

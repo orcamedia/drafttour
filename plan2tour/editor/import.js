@@ -54,9 +54,12 @@ function applyImport(spec){
   }
   if(reference) plan.reference=reference;
   plan.walls.push(...shifted);
-  selected='';layer='objects';tracing=!!reference;firstPoint=null;
+  for(const key of ['doors','windows']){
+    for(const o of spec[key]||[]) (plan[key]??=[]).push({...o,at:slide(o.at,left,top)});
+  }
+  selected='';layer='objects';tracing=!!reference&&!walls.length;firstPoint=null;
   show();$('fit').click();
-  $('hint').textContent=reference?'Pick two points to trace a wall · Escape to stop':walls.length+' editable wall objects imported';
+  $('hint').textContent=tracing?'Pick two points to trace a wall · Escape to stop':walls.length+' editable wall objects imported';
 }
 function previewImage(){
   const {image}=pendingFile,w=image.naturalWidth,h=image.naturalHeight;
@@ -78,7 +81,8 @@ function importSpec(){
   const {image,dxf}=pendingFile;
   if(image){
     const k=imageScale(image.naturalWidth,image.naturalHeight,calibration,numeric('known'));
-    return {...spec,width:Math.round(image.naturalWidth*k),height:Math.round(image.naturalHeight*k),
+    if(pendingFile.scale!==k) delete pendingFile.matches;
+    return {...spec,...selectedGeometry(pendingFile.matches||[]),width:Math.round(image.naturalWidth*k),height:Math.round(image.naturalHeight*k),
       reference:{image:image.src,mm_per_px:k,origin_px:[-left/k,-top/k]}};
   }
   return {...spec,...drawingWalls(dxf,$('cadLayer').value,+$('units').value,numeric('thickness'),$('styleMode').value==='fill')};
@@ -91,11 +95,16 @@ function previewImport(){
   $('importError').textContent='';
   $('summary').textContent='';
   $('knownText').textContent=calibration.length?'Known distance (mm)':'Full image width (mm)';
+  $('detect').disabled=true;
+  $('reviewDetection').hidden=true;
   if(isImage) previewImage();
   else $('paper').replaceChildren();
   try{
     const {width,height,walls}=importSpec();
-    if(!isImage){
+    if(isImage){
+      $('detect').disabled=false;
+      reviewDetection();
+    }else{
       const pad=Math.max(width,height)*.04+100;
       $('paper').setAttribute('viewBox',[-pad,-pad,width+pad*2,height+pad*2].join(' '));
       $('paper').innerHTML=walls.map(w=>w.path?
@@ -177,11 +186,25 @@ function setupImport(){
     $('importError').textContent='';$('drop').textContent='Drop a drawing here or choose a file';
   };
   $('cancelImport').onclick=()=>dialog.close();
-  $('settings').oninput=previewImport;
-  $('resetPoints').onclick=()=>{calibration=[];$('known').value=Math.round(M.X);previewImport();};
+  setupDetection();
+  $('settings').oninput=e=>{
+    if(pendingFile&&['known','ink'].includes(e.target.id)) delete pendingFile.matches;
+    previewImport();
+  };
+  $('resetPoints').onclick=()=>{delete pendingFile.matches;calibration=[];$('known').value=Math.round(M.X);previewImport();};
   $('paper').onclick=e=>{
     const img=pendingFile?.image;
     if(!img)return;
+    if(pendingFile.matches){
+      const id=e.target.dataset.match;
+      if(id===undefined)return;
+      const [i,j]=id.split(':');
+      const wall=pendingFile.matches[i];
+      const mark=j===undefined?wall:wall.openings[j];
+      mark.excluded=!mark.excluded;
+      previewImport();
+      return;
+    }
     const {x,y}=new DOMPoint(e.clientX,e.clientY).matrixTransform($('paper').getScreenCTM().inverse());
     if(x<0||y<0||x>img.naturalWidth||y>img.naturalHeight)return;
     if(calibration.length===2)calibration=[];

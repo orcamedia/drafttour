@@ -4,12 +4,16 @@ const html=fs.readFileSync(process.argv[2],'utf8');
 const nodes={},events={};
 function node(id){
   return nodes[id]??={style:{},classList:{toggle(){},contains:()=>false},
+    insertAdjacentHTML(_,s){this.innerHTML+=s;},
     showModal(){this.open=true;},close(){this.open=false;this.onclose();},
     getScreenCTM(){return {a:.1};},setAttribute(){},replaceChildren(){},click(){this.onclick();},checkValidity:()=>true,
     get valueAsNumber(){return Number(this.value);}};
 }
+const pixels=fs.readFileSync(process.argv[4].replace('.png','.rgba'));
+const canvas={getContext:()=>({fillRect(){},drawImage(){},getImageData:()=>({data:pixels})})};
 const context=vm.createContext({
-  structuredClone,console,assert,events,document:{getElementById:node},Option:class{},
+  pixels,
+  structuredClone,console,assert,events,document:{getElementById:node,createElement:()=>canvas},Option:class{},
   window:{addEventListener(k,fn){events[k]=fn;}},
   text:fs.readFileSync(process.argv[3],'utf8'),
   image:'data:image/png;base64,'+fs.readFileSync(process.argv[4],'base64'),
@@ -73,5 +77,53 @@ vm.runInContext(`(async()=>{
   const simple=parseDrawing('0\\nSECTION\\n2\\nENTITIES\\n0\\nLINE\\n8\\nWall\\n10\\n0\\n20\\n0\\n11\\n3\\n21\\n4\\n0\\nENDSEC\\n0\\nEOF');
   const angled=drawingWalls(simple,'Wall',1000,120,false);
   assert.equal(JSON.stringify(angled.walls[0].path),'[[0,4000],[3000,0]]');
-  return {cadDraft,tracing,upstairs};
+  await drop([png]);
+  $('known').value=8000;$('ink').value=155;
+  $('detect').click();
+  assert.equal($('importError').textContent,'');
+  assert.equal(pendingFile.matches.length,1);
+  assert.ok($('paper').innerHTML.includes('data-match="0:1"'));
+  const toggle=match=>$('paper').onclick({target:{dataset:{match}}});
+  toggle('0:0');assert.equal(importSpec().doors.length,0);
+  toggle('0');assert.equal(importSpec().windows.length,0);
+  toggle('0');toggle('0:0');
+  assert.equal(yaml(),originalDraft);
+  $('importNow').click();
+  assert.equal(JSON.stringify(plan.walls),'[[400,2000,7600,2150]]');
+  assert.equal(JSON.stringify(plan.doors[0].at),'[2000,2000,2900,2150]');
+  assert.equal(plan.doors[0].swing,'down');assert.equal(plan.doors[0].hinge,'left');
+  assert.equal(JSON.stringify(plan.windows[0].at),'[4700,2000,5900,2150]');
+  assert.ok(makeModel(true).isScene);
+  const detected=yaml();
+  $('undo').click();assert.equal(yaml(),originalDraft);
+  $('redo').click();assert.equal(yaml(),detected);
+  $('undo').click();
+  const rotated=new Uint8Array(800*600);
+  for(let y=0;y<600;y++) for(let x=0;x<800;x++) rotated[x*600+599-y]=pixels[(y*800+x)*4]<155;
+  const turned=selectedGeometry(detectPlan(rotated,600,800,10));
+  assert.equal(turned.doors[0].swing,'left');assert.equal(turned.doors[0].hinge,'top');
+  assert.equal(JSON.stringify(turned.windows[0].at),'[3850,4700,4000,5900]');
+  const plain=new Uint8Array(800*600);
+  assert.equal(detectPlan(plain,800,600,10).length,0);
+  for(let y=10;y<25;y++){
+    plain.fill(1,y*800,y*800+200);plain.fill(1,y*800+290,y*800+550);
+  }
+  const gap=selectedGeometry(detectPlan(plain,800,600,10));
+  assert.equal(gap.walls.length,2);assert.equal(gap.doors.length,0);
+  const outline=new Uint8Array(800*600);
+  for(const y of [50,64,535,549]) outline.fill(1,y*800+50,y*800+750);
+  for(const x of [50,64,735,749]) for(let y=50;y<550;y++) outline[y*800+x]=1;
+  const edges=selectedGeometry(detectPlan(outline,800,600,10));
+  assert.equal(edges.walls.length,4);
+  assert.equal(JSON.stringify(edges.walls[0]),'[500,500,7500,650]');
+  await drop([png]);
+  $('known').value=8000;$('detect').click();
+  $('destination').value='current';$('offsetX').value=100;$('offsetY').value=200;
+  const moved=importSpec();
+  applyImport(moved);
+  assert.equal(JSON.stringify(plan.doors.at(-1).at),'[2100,2200,3000,2350]');
+  $('undo').click();assert.equal(yaml(),originalDraft);
+  $('settings').oninput({target:{id:'known'}});
+  assert.equal(importSpec().walls.length,0);
+  return {cadDraft,tracing,upstairs,detected};
 })()`,context).then(result=>process.stdout.write(JSON.stringify(result))).catch(e=>{console.error(e);process.exitCode=1;});
