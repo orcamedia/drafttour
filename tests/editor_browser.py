@@ -11,6 +11,43 @@ from plan2tour import cad, editor, model
 
 
 class EditorBrowser(unittest.TestCase):
+    def test_materials(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'
+            editor.write(model.load(root / 'projects/_starter/plan.yaml'), html)
+            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            page = browser.new_page(viewport=dict(width=1280, height=850))
+            page.set_default_timeout(10000)
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.set_content(html.read_text())
+            page.click('#browseMaterials')
+            expect(page.locator('#model')).to_be_visible()
+            page.locator('[data-kind="wood"]').drag_to(page.locator('#targetWalls'))
+            expect(page.locator('#finishHint')).to_contain_text('Oak')
+            page.locator('#finishRotation').press('ArrowRight')
+            page.click('#targetCeiling')
+            page.click('[data-kind="marble"]')
+            page.click('#targetFloor')
+            texture = Path(folder) / 'sample.png'
+            Image.new('RGB', (100, 100), '#bfd7af').save(texture)
+            page.set_input_files('#textureFile', texture)
+            expect(page.locator('#finishHint')).to_contain_text('Uploaded texture')
+            page.click('#resetFinish')
+            page.click('#undo')
+            with page.expect_download() as download:
+                page.click('#export')
+            finishes = yaml.safe_load(download.value.path().read_text())['finishes']
+            self.assertTrue(finishes['floor']['image'].startswith('data:image/jpeg;base64,'))
+            self.assertEqual(finishes['wall']['rotation'], 1)
+            self.assertEqual(finishes['ceil']['kind'], 'marble')
+            tour = page.evaluate('offlineTour()')
+            page.goto('about:blank')
+            page.set_content(tour)
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_furniture_library(self):
         root = Path(__file__).resolve().parents[1]
         plan = model.load(root / 'projects/_starter/plan.yaml')

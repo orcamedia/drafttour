@@ -10,6 +10,16 @@ from plan2tour import editor, model
 
 
 class EditorTests(unittest.TestCase):
+    def test_invalid_finishes(self):
+        src = Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml'
+        raw = yaml.safe_load(src.read_text())
+        valid = dict(kind='wood', color='#bcbcbc', scale=1, rotation=90)
+        for change in [dict(kind='unknown'), dict(scale=0), dict(rotation=361), dict(color='red'),
+                       dict(kind='custom', image='https://example.org/texture.jpg')]:
+            with self.subTest(change=change), self.assertRaisesRegex(model.PlanError, 'finishes'):
+                model.parse(dict(raw, finishes={'floor': {**valid, **change}}), src)
+
+
     @unittest.skipUnless(shutil.which('node'), 'Node is needed to exercise the editor scripts')
     def test_export(self):
         root = Path(__file__).resolve().parents[1]

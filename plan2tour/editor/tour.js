@@ -43,7 +43,7 @@ function tourFloor(){
     return [...line,o.mm+(o.suffix||''),Math.floor(inches/120)+"' "+(inches%120/10)+'"',0];
   });
   const extent=bounds([...M.outline,...dims.flatMap(d=>[d.slice(0,2),d.slice(2,4)])]);
-  return {...M,y:M.y??0,extent,rooms,items,doors,windows,dims,plan:walls,bands,
+  return {...M,finishes:plan.finishes||{},y:M.y??0,extent,rooms,items,doors,windows,dims,plan:walls,bands,
     solid:plan.walls.filter(Array.isArray),leans:openWalls([]).parts.map(p=>posedBox(p.pose,p.box)),grid:{nx,ny,cell:100,runs}};
 }
 

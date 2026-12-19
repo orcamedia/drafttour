@@ -42,6 +42,9 @@ class DrawingImport(unittest.TestCase):
                     editor.write(m, base / 'rebuilt.html')
                     web.write(m, base / 'tour.html')
                     f = m.floors[-1]
+                    if key == 'decorated':
+                        self.assertEqual(f.finishes['wall']['kind'], 'wood')
+                        self.assertIn('"finishes":{"wall":{"kind":"wood"', (base / 'tour.html').read_text())
                     if key == 'cadDraft':
                         self.assertLess(f.wall_shape.symmetric_difference(starter.floors[0].wall_shape).area, 1)
                     else:

@@ -209,6 +209,21 @@ them over other units. To fit a whole row to a wall, use a list of units in the 
 The editor includes the whole library for offline use. YAML stores placements and model
 names. Generated tours embed only the models the plan uses.
 
+### Edit surface materials
+
+Open **Materials** in the sidebar. Choose **Floor**, **Walls** or **Ceiling** and tap
+a swatch, or drag a swatch onto a surface in the 3D cutaway or walkthrough. Choosing
+**Ceiling** opens the walkthrough. Drag the view down to look up.
+
+Each choice covers that surface type across the current level. A floor finish also covers
+tiled rooms. **Restore original** brings the original finishes and room tiles back.
+Use the colour picker for paint or tint, and adjust pattern repeat size in metres and
+rotation in degrees. Undo and redo include material changes.
+
+**Upload texture** accepts PNG, JPEG or WebP up to 16 MB. Use a seamless square image.
+The editor saves a square JPEG up to 1024 pixels wide inside the exported YAML and tour.
+Anyone with the tour can access the embedded texture.
+
 ### Generate, download and share a tour
 
 Use the buttons in the editor header after importing or editing a plan. Each action uses

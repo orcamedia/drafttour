@@ -20,9 +20,9 @@ DIR = {'down': (0, 1), 'right': (1, 0), 'up': (0, -1), 'left': (-1, 0), 'top': (
 CELL, BODY = 100, 190                                     # walking grid, and half the width of a person
 KEYS = dict(
     top='name area date accent accent_dark scale ceiling door_height reference outline walls columns doors windows hoods '
-        'cladding partitions items rooms labels dimensions context tour start fittings palette sun notes stairs floors',
+        'cladding partitions items rooms labels dimensions context tour start fittings palette finishes sun notes stairs floors',
     floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions items rooms labels dimensions '
-          'context fittings stairs', wall='path thickness', stairs='at up shape turn width',
+          'context fittings finishes stairs', wall='path thickness', stairs='at up shape turn width',
     door='at line thickness hinge swing slide double inset outside glass', window='at line thickness sill head glazed joints', hood='at sill head',
     partition='line gaps gaps_on_plan thickness', item='type at face added seats size walk_through above_floor plants ends height material chairs angle model above', fitting='type at line length height along',
     room='name rects shape size floor label label_height pin stand look short brightness', dim='across down between offset line from mm suffix tour_only', label='text at height',
@@ -182,7 +182,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     for key in 'outline walls rooms columns doors windows hoods partitions items labels dimensions fittings tour notes stairs'.split():
         if key in raw and not isinstance(raw[key], list) and (raw[key] is not None or key in ('outline', 'walls', 'rooms')):
             bad.append(f'{key}: expected a list')
-    for key in 'start context reference palette'.split():
+    for key in 'start context reference palette finishes'.split():
         if raw.get(key) is not None and not isinstance(raw[key], dict):
             bad.append(f'{key}: expected key: value settings')
     stop()
@@ -199,6 +199,27 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     for c in ('accent', 'accent_dark'):
         if not re.fullmatch(r'#[0-9a-fA-F]{6}', str(getattr(m, c))):
             bad.append(f'{c}: use a colour such as "#0a5fd0"')
+    m.finishes = raw.get('finishes') or {}
+    for surface, spec in m.finishes.items():
+        if surface not in ('floor', 'wall', 'ceil') or not isinstance(spec, dict):
+            bad.append('finishes: expected floor, wall or ceil settings')
+            continue
+        kind = spec.get('kind')
+        if kind not in ('wood', 'tile', 'marble', 'carpet', 'concrete', 'paint', 'custom'):
+            bad.append(f'finishes: unknown {surface} texture')
+        if not re.fullmatch(r'#[0-9a-fA-F]{6}', str(spec.get('color'))):
+            bad.append(f'finishes: {surface} needs a colour such as "#c2a37d"')
+        for key, low, high in [('scale', .1, 10), ('rotation', 0, 360)]:
+            if not number(spec.get(key)) or not low <= spec[key] <= high:
+                bad.append(f'finishes: {surface} {key} must be between {low} and {high}')
+        if set(spec) - {'kind', 'color', 'scale', 'rotation', 'image'}:
+            bad.append(f'finishes: unexpected {surface} setting')
+        if kind == 'custom':
+            image = spec.get('image')
+            if not isinstance(image, str) or len(image) > 2_000_000 or not re.fullmatch(r'data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}', image):
+                bad.append(f'finishes: {surface} needs an embedded JPEG texture')
+        elif 'image' in spec:
+            bad.append('finishes: images require a custom texture')
     m.palette = raw.get('palette') or {}
     for k, v in m.palette.items() if isinstance(m.palette, dict) else [(m.palette, '')]:
         if k not in MATERIALS: bad.append(f'palette: unknown material "{k}". Available: {", ".join(MATERIALS)}')
