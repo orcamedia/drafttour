@@ -266,8 +266,12 @@ or run one of these commands. Leave the terminal open while editing. Press Ctrl+
     .venv/bin/python build.py _starter --studio --draft ~/Downloads/draft.yaml
 
 Studio listens only on the local machine. For publishing, sign in with GitHub CLI
-(`gh auth login`). The default destination is `orcamedia/plan2tour`. Use
-`--pages-repo OWNER/REPOSITORY` to select your own repository. It needs a branch-based
+(`gh auth login`) and name the repository when you start Studio:
+
+    .venv/bin/python build.py _starter --studio --pages-repo OWNER/REPOSITORY
+
+There is no default, so a plan cannot become public in the wrong place. Without a name you can
+still edit, generate and download. The repository needs a branch-based
 HTTPS GitHub Pages site serving the root or `/docs`, Pages read access and permission
 to commit to the publishing branch. Workflow-based Pages deployments are unsupported.
 

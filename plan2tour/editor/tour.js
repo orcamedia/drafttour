@@ -130,6 +130,7 @@ function setupTours(){
       if(action==='download') $('saveTour').click();
       if(action==='publish'){
         if(publicURL) showLink(publicURL);
+        else if(DATA.studio&&!DATA.studio.repo) status.textContent='Tour ready, but not published. To publish, start Studio again with --pages-repo OWNER/REPOSITORY. Export YAML first to keep your edits.';
         else if(DATA.studio){
           $('publishNote').hidden=$('confirmPublish').hidden=false;
           $('publishTarget').textContent=DATA.studio.repo;
