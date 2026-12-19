@@ -28,6 +28,8 @@ for (const f of FL) for (const d of f.P.doors) {
 }
 const put = (item, leaf, mesh, origin, dir) => {
   const [x, d] = posed(item.d.pose, origin), [dx, dd] = posed(item.d.pose, [origin[0] + dir[0], origin[1] + dir[1]]);
+  // Keep the collision segment in the same plan coordinates as the rendered leaf.
+  mesh.userData.segment = [[x, d], [x + (dx - x) * leaf.w, d + (dd - d) * leaf.w]];
   mesh.position.set(M(x), item.f.y, M(d)); mesh.rotation.y = Math.atan2(-(dd - d), dx - x);
 };
 const swing = (leaf, t) => { const a = t * Math.PI / 2, c = Math.cos(a), s = Math.sin(a); return [leaf.shut[0] * c + leaf.open[0] * s, leaf.shut[1] * c + leaf.open[1] * s]; };
@@ -51,24 +53,120 @@ const place = item => {
     put(item, leaf, mesh, leaf.h, swing(leaf, t));
   });
 };
+// A visitor has a 190 mm radius. Include the 20 mm half-thickness of the leaf.
+const clearance = 210;
+function distance([x, z], [[a, b], [c, d]]) {
+  const u = c - a, v = d - b;
+  const t = Math.max(0, Math.min(1, ((x - a) * u + (z - b) * v) / (u * u + v * v || 1)));
+  return Math.hypot(x - a - u * t, z - b - v * t);
+}
+const touches = (p, segments) => segments.some(s => distance(p, s) < clearance);
+const segments = item => item.leaves.map(m => m.userData.segment);
+for (const item of doors) {
+  item.t = 0; place(item); item.closed = segments(item);
+  item.t = 1; place(item); item.parked = segments(item);
+}
 let walking = false;
-const shown = walk => { for (const item of doors) for (const m of item.leaves) m.visible = walk && item.f.g.base.visible; };
-const show = walk => { group.visible = walk; if (walk !== walking) { walking = walk; for (const item of doors) { item.t = item.to = walk ? 0 : 1; } } for (const item of doors) place(item); shown(walk); };
-const step = dt => { let moving = false; for (const item of doors) { if (Math.abs(item.t - item.to) < .001) { item.t = item.to; continue; } item.t += Math.sign(item.to - item.t) * Math.min(Math.abs(item.to - item.t), dt / .45); place(item); moving = true; } if (moving) shown(walking); return moving; };
-const inDoor = (item, x, d, grow = 80) => {
-  const hole = item.d.hole, p = item.d.pose ? (() => { const t = -item.d.pose[2] * Math.PI / 180, c = Math.cos(t), s = Math.sin(t), dx = x - item.d.pose[0], dd = d - item.d.pose[1]; return [dx * c - dd * s, dx * s + dd * c]; })() : [x, d];
-  return p[0] > hole[0] - grow && p[0] < hole[2] + grow && p[1] > hole[1] - grow && p[1] < hole[3] + grow;
-};
-const walkable = (x, d, f) => !doors.some(item => item.f === f && item.t < .82 && inDoor(item, x, d, 40));
-const openNear = (f, x, d, path) => { for (const item of doors) if (item.f === f && (inDoor(item, x, d, 700) || path && path.some(p => inDoor(item, p[0], p[1], 400)))) item.to = 1; };
-const ready = item => item.t > .82;
-const blocked = (f, x, d) => doors.find(item => item.f === f && item.t < .82 && inDoor(item, x, d, 220));
-const tap = (cx, cy, cam, W, H, canvas) => {
-  const b = canvas.getBoundingClientRect(), ray = new T.Raycaster(); ray.setFromCamera({ x: (cx - b.left) / W * 2 - 1, y: 1 - (cy - b.top) / H * 2 }, cam);
-  const hit = ray.intersectObjects(group.children, true)[0]; if (!hit) return false;
-  let o = hit.object; while (o && !o.userData.door) o = o.parent; if (!o) return false;
-  o.userData.door.to = o.userData.door.to > .5 ? 0 : 1; return true;
-};
-for (const item of doors) place(item); show(false);
-return { doors, show, step, walkable, openNear, ready, blocked, tap, placeAll: () => doors.forEach(place) };
+function shown() {
+  for (const item of doors) for (const m of item.leaves) m.visible = walking && item.f.g.base.visible;
+}
+function show(walk) {
+  group.visible = walk;
+  if (walk !== walking) {
+    walking = walk;
+    for (const item of doors) {
+      item.t = item.to = walk ? 0 : 1;
+      place(item);
+    }
+  }
+  shown();
+}
+function step(dt, floor, visitor) {
+  let moving = false;
+  for (const item of doors) {
+    if (item.t === item.to) continue;
+    const before = item.t;
+    const delta = dt / .45;
+    item.t = item.to ? Math.min(1, before + delta) : Math.max(0, before - delta);
+    place(item);
+    // Reopen if a visitor is in the closing arc.
+    if (!item.to && item.f === floor && visitor && touches(visitor, segments(item))) {
+      item.t = before; item.to = 1; place(item);
+    }
+    moving = true;
+  }
+  return moving;
+}
+function walkable(x, z, floor, from) {
+  return !doors.some(item => item.f === floor && item.leaves.some(m => {
+    const line = m.userData.segment, gap = distance([x, z], line);
+    // A leaf may have swung towards the visitor. Always allow backing away.
+    return gap < clearance && (!from || gap <= distance(from, line));
+  }));
+}
+function clearPath(floor, a, b) {
+  const n = Math.max(1, Math.ceil(Math.hypot(b[0]-a[0], b[1]-a[1])/40));
+  for (let i = 1; i <= n; i++) {
+    if (!walkable(a[0]+(b[0]-a[0])*i/n, a[1]+(b[1]-a[1])*i/n, floor)) return false;
+  }
+  return true;
+}
+// Plan around fully open leaves without reserving their parking space during free walking.
+function routeFloor(floor) {
+  if (floor.doorGrid) return floor.doorGrid;
+  const { nx, ny, cell } = floor.P.grid, free = floor.free.slice();
+  const parked = doors.filter(item => item.f === floor).flatMap(item => item.parked);
+  for (const line of parked) {
+    const [[x, z], [u, v]] = line;
+    const lo = a => Math.max(0, Math.floor((a-clearance)/cell));
+    for (let j = lo(Math.min(z,v)); j < ny && j*cell <= Math.max(z,v)+clearance; j++)
+      for (let i = lo(Math.min(x,u)); i < nx && i*cell <= Math.max(x,u)+clearance; i++)
+        if (distance([(i+.5)*cell,(j+.5)*cell],line) < clearance) free[j*nx+i] = 0;
+  }
+  return floor.doorGrid = { free, P:floor.P };
+}
+// Test the upcoming part of the segment, including routes with no waypoint in the doorway.
+function advance(floor, from, to) {
+  const length = Math.hypot(to[0]-from[0], to[1]-from[1]);
+  if (!length) return true;
+  const p = d => from.map((v,i) => v + (to[i]-v)*d/length);
+  let ready = true;
+  for (const item of doors) {
+    if (item.f !== floor || item.t === 1 && item.to === 1) continue;
+    const current = segments(item), end = Math.min(1200,length);
+    for (let d = 0; d < end+80; d += 80) {
+      const next = p(Math.min(d,end));
+      if (touches(next,item.closed) || touches(next,current)) {
+        item.to = 1;
+        ready = false;
+        break;
+      }
+    }
+  }
+  return ready;
+}
+function pick(ray, floor) {
+  if (!walking || !floor.g.base.visible) return null;
+  const leaves = doors.filter(item => item.f === floor).flatMap(item => item.leaves.filter(m => m.visible));
+  const hit = ray.intersectObjects(leaves, true)[0];
+  if (!hit) return null;
+  // Only the active level accepts input. Visible geometry on any level can occlude it.
+  for (const f of FL) for (const g of Object.values(f.g)) {
+    if (!g.visible) continue;
+    const front = ray.intersectObjects(g.children.filter(m => m.visible && m.material?.visible && !m.material.transparent), false)[0];
+    if (front && front.distance < hit.distance) return null;
+  }
+  return { item:hit.object.parent.userData.door, point:hit.point };
+}
+function toggle(item) { item.to = item.to ? 0 : 1; }
+function tap(cx, cy, cam, canvas, floor) {
+  const b = canvas.getBoundingClientRect(), ray = new T.Raycaster();
+  ray.setFromCamera({ x:(cx-b.left)/b.width*2-1, y:1-(cy-b.top)/b.height*2 },cam);
+  const hit = pick(ray,floor);
+  if (!hit) return false;
+  toggle(hit.item);
+  return true;
+}
+show(false);
+return { doors, show, shown, step, walkable, clearPath, routeFloor, advance, pick, toggle, tap };
 }

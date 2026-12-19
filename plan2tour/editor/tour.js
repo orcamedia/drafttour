@@ -75,7 +75,7 @@ function modelScript(models){
 function offlineTour(){
   const data=tourData(), modelsUsed={};
   for(const f of data.floors) for(const i of f.items) for(const n of modelNames(i)) modelsUsed[n]=library[n];
-  const code={...DATA.viewer.scripts,'plan-data.js':'const PLAN='+JSON.stringify(data)+';',
+  const code={...DATA.viewer.scripts,'plan-data.js':'const PLAN='+JSON.stringify(data)+';const REVIEW=null;',
     'models.js':'const MODELS='+modelScript(modelsUsed)+';','light.js':'const LIGHT=null;'};
   const labels={NAME:escapeText(data.name),AREA:escapeText(all.area||'Interactive tour'),ACCENT:data.accent,
     ACCENT_DARK:all.accent_dark||'#7db4ff',NOTES:'<li>Generated from the edited floor plan. Check measurements on site.</li>'};

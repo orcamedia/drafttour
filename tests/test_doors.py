@@ -1,4 +1,6 @@
 """Moving and folding doors. Run: .venv/bin/python -m unittest discover tests"""
+import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -20,6 +22,10 @@ def load(raw):
 
 
 class Folding(unittest.TestCase):
+    @unittest.skipUnless(shutil.which('node'), 'Node is needed for Three.js')
+    def test_interactions(self):
+        subprocess.run(['node', Path(__file__).with_name('doors.cjs')], check=True, timeout=30)
+
     def test_fold_makes_two_leaves_and_keeps_the_opening_walkable(self):
         m = load(plan(dict(at=[3900, 3600, 4100, 4500], swing='right', hinge='top', fold=True)))
         d = m.doors[0]

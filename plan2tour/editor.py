@@ -25,7 +25,7 @@ def write(m, out, studio=None):
     if studio:
         data['studio'] = studio
     else:
-        scripts = {f: (base / 'viewer' / f).read_text() for f in ('scene.js', 'finishes.js', 'things.js', 'doors.js', 'vr.js', 'app.js')}
+        scripts = {f: (base / 'viewer' / f).read_text() for f in ('scene.js', 'finishes.js', 'things.js', 'doors.js', 'vr.js', 'app.js', 'review.js')}
         scripts['three.min.js'] = (base / 'vendor/three.min.js').read_text()
         data['viewer'] = dict(page=web.template(), scripts=scripts)
     page = (base / 'editor/index.html').read_text()

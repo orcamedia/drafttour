@@ -311,7 +311,8 @@ const page=vm.runInContext('offlineTour()',context);
 assert.equal(vm.runInContext('yaml()',context),draft,'generation preserves the edited plan');
 assert.ok(!page.includes('<script src=')&&!page.includes('const DATA='));
 const embedded=[...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
-assert.equal(embedded.length,10);
+assert.equal(embedded.length,11);
+assert.ok(embedded.some(code=>code.includes('function setupDoors(')));
 assert.ok(embedded.some(code=>code.includes('function finishOptions(')));
 for(const code of embedded) new vm.Script(code);
 const exported=vm.runInNewContext(embedded[0]+';PLAN');
@@ -342,6 +343,9 @@ vm.runInContext(`{
   const start=DATA.starts[0], me={x:start.at[0],d:start.at[1]};
   let tour, path, look, settle, todo, climb, message;
   const say=text=>message=text, esc=text=>text, apply=()=>{}, ft=String;
+  ${embedded.find(code=>code.includes('function setupDoors('))}
+  ${section('const posed =','\n')}
+  const DOORS=setupDoors(THREE,FL,new THREE.Scene(),{M:x=>x/1000,posed});
   ${section('const CELL =','// ---------- camera state')}
   ${section('const halt =','const travel =')}
   ${section('const travel =','\n')}
@@ -353,7 +357,7 @@ vm.runInContext(`{
     assert.equal(routeError,'');assert.ok(todo.length);
     [me.x,me.d]=todo.at(-1).walk.at(-1);F=room.f;
   }
-  F=FL[0];F.free.fill(0);
+  F=FL[0];delete F.doorGrid;F.free.fill(0);
   F.free[0]=F.free[F.free.length-1]=1;
   me.x=me.d=CELL/2;
   const {nx,ny}=F.P.grid;
