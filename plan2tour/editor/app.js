@@ -60,7 +60,8 @@ function fields(){
     }
     if(v[k]===o[k]) return;
     remember();
-    place(o,v.x,v.y,v.w,v.h);
+    if(o.key==='walls' && (k==='x'||k==='y')) moveOnPlan(o,v.x,v.y,past.at(-1).plan,0);
+    else place(o,v.x,v.y,v.w,v.h);
     $('hint').textContent=o.name+' updated';
     updateFields();
     historyButtons();
@@ -120,16 +121,18 @@ function draw(){
     M.columns.map(([x,y,w,h])=>`<rect x="${x-w/2}" y="${y-h/2}" width="${w}" height="${h}" fill="#516475"/>`).join('')+
     M.partitions.map(({line:[x,y],v,segs})=>segs.map(([a,b])=>`<path d="M${v?x:a} ${v?a:y}L${v?x:b} ${v?b:y}" stroke="#6198ac" stroke-width="34"/>`).join('')).join('')+
     all.map(q=>`<g data-id="${q.id}"><title>${q.name}</title>${symbol(q)}</g>`).join('')+
+    snapGuides(drag?.guides||[])+
     M.rooms.map(r=>label(...r.pin,r.name)).join('')+
     label(X/2,-span*.034,X+' mm')+label(-span*.059,Y/2,Y+' mm')+
     (o?`<rect pointer-events="none" x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="#00ae9726" stroke="#008977" stroke-width="3" vector-effect="non-scaling-stroke"/>`:'');
   $('scale').textContent=Math.round(zoom*100)+'% · 500 mm grid';
 }
+const snapRadius=()=>Math.min(200,12/drawing.getScreenCTM().a);
 const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(drawing.getScreenCTM().inverse());
 drawing.onpointerdown=e=>{
   if(drag||e.button!==0) return;
   selected=e.target.closest('[data-id]')?.dataset.id||'';
-  drag={id:e.pointerId,p:point(e),o:current(),before:snapshot(),cx,cy};
+  drag={id:e.pointerId,p:point(e),o:current(),before:snapshot(),hint:$('hint').textContent,cx,cy};
   $('stage').focus({preventScroll:true});
   drawing.setPointerCapture(e.pointerId);
   refresh();
@@ -141,8 +144,13 @@ drawing.onpointermove=e=>{
   if(o){
     const x=o.x+Math.round(dx/step)*step,y=o.y+Math.round(dy/step)*step;
     if(x===o.x&&y===o.y&&!drag.moved) return;
-    place(o,x,y);
-    drag.moved=x!==o.x||y!==o.y;
+    const enabled=$('magnet').checked && !e.altKey && (x!==o.x||y!==o.y);
+    const radius=enabled?snapRadius():0;
+    drag.guides=moveOnPlan(o,x,y,drag.before.plan,radius);
+    const guide=drag.guides[0];
+    $('hint').textContent=guide?'Snapped to wall '+(guide.wall+1):drag.hint;
+    const moved=current();
+    drag.moved=moved.x!==o.x||moved.y!==o.y||moved.w!==o.w||moved.h!==o.h;
     updateFields();
   }else{cx-=dx;cy-=dy;}
   draw();
@@ -153,6 +161,7 @@ function finishDrag(cancel){
     plan=drag.before.plan;
     cx=drag.cx;cy=drag.cy;
   }else if(drag.moved) remember(drag.before);
+  $('hint').textContent=drag.hint;
   drag=null;
   refresh();
 }
@@ -170,6 +179,10 @@ $('add').onclick=()=>edit(()=>{
   const list=plan[key]??=[];
   selected=key+'-'+list.length;
   list.push(key==='walls'?at:key==='doors'?{at,swing:'down',hinge:'left'}:key==='windows'?{at}:{type:t,at});
+  if($('magnet').checked && canvas.hidden && (key==='walls'||key==='doors')){
+    const guides=moveOnPlan(current(),x,y,structuredClone(plan),snapRadius());
+    if(guides.length) $('hint').textContent='Snapped to wall '+(guides[0].wall+1);
+  }
 });
 function yaml(){
   const parts={...source};
@@ -281,7 +294,7 @@ window.addEventListener('keydown',e=>{
   if(direction&&selected&&canvas.hidden&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
     e.preventDefault();
     const o=current(),step=e.shiftKey?1:+$('snap').value;
-    edit(()=>place(o,o.x+direction[0]*step,o.y+direction[1]*step));
+    edit(()=>moveOnPlan(o,o.x+direction[0]*step,o.y+direction[1]*step,past.at(-1).plan,0));
   }
   if(e.key==='Delete'&&selected) $('remove').click();
 });

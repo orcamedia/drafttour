@@ -96,7 +96,17 @@ Drag furniture, walls, windows and doors, or use the object list and enter exact
 Drag empty space to pan. Use the arrow keys with the workspace focused to move a selected object by the
 chosen increment. Hold Shift for 1 mm steps. Escape cancels a drag or clears the selection.
 Use **3D model** to orbit the cutaway with door openings and low walls.
-The preview simplifies finishes and lighting. Openings move separately from walls.
+The preview simplifies finishes and lighting.
+
+**Snap walls and doors** is on by default. Drag a wall end close to another wall to join them.
+Drag a door near a wall to match its thickness and direction while keeping the clear opening width.
+Amber guides indicate a snap. Existing doors and windows block automatic placement.
+Without a guide, the door moves freely. Hold Alt or Option while dragging to bypass snapping,
+or switch it off in the sidebar. Arrow keys and numeric fields always use exact moves.
+
+Moving a wall carries doors and windows that fit within its length and match both wall faces.
+Resizing a wall leaves the openings in place. Check the swing and the YAML `outside` flag
+when moving a door between interior and exterior walls.
 Room rectangles, dimensions, partitions and the outer footprint are still defined in YAML.
 
 Choose **Export YAML** before closing or reloading. The downloaded draft contains the plan settings

@@ -26,4 +26,6 @@ class EditorTests(unittest.TestCase):
                     item = edited['items'].pop()
                     self.assertEqual(item['type'], 'rug')
                     self.assertEqual(item['at'][0], 1000)
+                    for index in (1, 3):
+                        original['doors'][0]['at'][index] += 50
                     self.assertEqual(edited, original)

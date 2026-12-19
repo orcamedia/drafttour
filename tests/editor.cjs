@@ -2,7 +2,7 @@
 const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict');
 const nodes = {}, events = {};
 function node(id) {
-  return nodes[id] ??= {focus(){},setPointerCapture(){},getScreenCTM(){return {inverse(){}};},style:{},classList:{contains:()=>false},setAttribute(){},replaceChildren(){},click(){this.onclick();}};
+  return nodes[id] ??= {focus(){},setPointerCapture(){},getScreenCTM(){return {a:.1,inverse(){}};},style:{},classList:{contains:()=>false},setAttribute(){},replaceChildren(){},click(){this.onclick();}};
 }
 const context=vm.createContext({
   structuredClone,console,document:{getElementById:node},window:{addEventListener(k,fn){events[k]=fn;}},events,
@@ -42,6 +42,49 @@ const draft=vm.runInContext(`
   events.keydown({...right,shiftKey:true});
   assert.equal(current().x,1051);
   $('undo').click();$('undo').click();
+  // A door keeps its clear width and hinge when moved between wall orientations.
+  const door={swing:'down',hinge:'left'};
+  const wall=[1000,0,1100,3000], box=[630,800,1530,950];
+  const fit=fitDoor(door,box,[wall],[],120);
+  assert.equal(JSON.stringify(fit.door.at),'[1000,425,1100,1325]');
+  assert.equal(fit.door.hinge,'bottom');
+  assert.equal(fit.door.swing,'right');
+  const back=fitDoor(fit.door,fit.door.at,[[0,800,3000,950]],[],120);
+  assert.equal(back.door.swing,'down');
+  assert.equal(back.door.hinge,'left');
+  assert.equal(fitDoor(door,box,[wall],[],20),null);
+  assert.equal(fitDoor(door,box,[wall],[[1000,500,1100,1500]],120),null);
+  assert.equal(fitDoor(door,box,[[1000,0,1100,800]],[],120),null);
+  const dbl=fitDoor({swing:'up',double:true},box,[wall],[],120);
+  assert.equal(dbl.door.double,true);
+  assert.equal(dbl.door.hinge,undefined);
+  assert.equal(JSON.stringify(joinWall([1120,500,2120,650],[wall],-1,100).box),'[1100,500,2100,650]');
+  assert.equal(JSON.stringify(joinWall([30,20,950,120],[wall],-1,100).box),'[80,0,1000,100]');
+  assert.equal(joinWall(box,[box],0,100).guides.length,0);
+  $('magnet').checked=true;
+  const beforeSnap=yaml();
+  selected='doors-0';
+  drawing.onpointerdown(pointer);
+  drawing.onpointermove({...pointer,clientX:50,clientY:50});
+  assert.equal(current().x,raw.doors[0].at[0]);
+  assert.equal(current().y,raw.doors[0].at[1]+50);
+  assert.ok(drawing.innerHTML.includes('stroke-dasharray'));
+  drawing.onpointermove({...pointer,clientX:50,clientY:50,altKey:true});
+  assert.equal(current().x,raw.doors[0].at[0]+50);
+  drawing.onpointercancel(pointer);
+  assert.equal(yaml(),beforeSnap);
+  const host=plan.walls.findIndex(w=>followsWall(w,plan.doors[0].at));
+  assert.ok(host>=0);
+  selected='walls-'+host;
+  events.keydown(right);
+  assert.equal(plan.doors[0].at[0],raw.doors[0].at[0]+50);
+  assert.equal(plan.walls[host][0],raw.walls[host][0]+50);
+  $('undo').click();
+  assert.equal(yaml(),beforeSnap);
+  selected='doors-0';
+  drawing.onpointerdown(pointer);
+  drawing.onpointermove({...pointer,clientX:50,clientY:50});
+  drawing.onlostpointercapture(pointer);
   const sceneTest=makeModel();
   assert.ok(sceneTest.children.length>20);
   for(const obj of sceneTest.children) if(obj.geometry) assert.ok(obj.geometry.attributes.position.array.every(Number.isFinite));
