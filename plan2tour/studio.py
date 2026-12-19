@@ -56,7 +56,7 @@ def publish(repo, page, key):
 
 
 def generate(draft, project):
-    raw = yaml.safe_load(draft)
+    raw = model.read_yaml(draft)
     if not isinstance(raw, dict):
         raise StudioError('Expected a plan document.')
     m = model.parse(raw, Path('draft.yaml'), project)
@@ -66,9 +66,12 @@ def generate(draft, project):
         return path.read_bytes()
 
 
+NO_REPO = 'To publish, start Studio again with --pages-repo OWNER/REPOSITORY.'
+
+
 class Studio:
     def __init__(self, m, project, repo):
-        if not re.fullmatch(r'[A-Za-z0-9-]+/[A-Za-z0-9_.-]+', repo) or repo.split('/')[1] in ('.', '..'):
+        if repo is not None and (not re.fullmatch(r'[A-Za-z0-9-]+/[A-Za-z0-9_.-]+', repo) or repo.split('/')[1] in ('.', '..')):
             raise StudioError('Use OWNER/REPOSITORY for the Pages repository.')
         self.lock = threading.Lock()
         self.project, self.repo = project, repo
@@ -88,6 +91,8 @@ class Studio:
             return page, self.key
 
     def share(self, key):
+        if not self.repo:                                  # never guess where a client's plan becomes public
+            raise StudioError(NO_REPO)
         with self.lock:
             if not self.key or key != self.key:
                 raise StudioError('This preview expired. Close this window and generate again.')
@@ -147,7 +152,8 @@ def run(m, project, repo):
         server.studio = studio
         server.host = '127.0.0.1:' + str(server.server_port)
         url = 'http://' + server.host + '/'
-        print(f'Open {url} to edit. Publish target {repo}. Press Ctrl+C to stop.', flush=True)
+        target = f'Publish target {repo}.' if repo else 'Publishing is off. Add --pages-repo OWNER/REPOSITORY to turn it on.'
+        print(f'Open {url} to edit. {target} Press Ctrl+C to stop.', flush=True)
         webbrowser.open(url)
         try:
             server.serve_forever()

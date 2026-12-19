@@ -53,7 +53,8 @@ give Claude a floor plan and ask for a 3D tour. Without Claude, write the projec
        .venv/bin/python build.py acme-house
 
 4. **Check it.** If you filled in `reference`, open `output/check-against-original.png`. It draws your plan over the
-   client's image: walls in red, windows and furniture in blue, doors in green.
+   client's image: walls in red, windows and furniture in blue, doors in green. The image has to be a PNG, JPEG or WebP
+   inside the project folder, up to 80 megapixels.
 
 5. **Bake the light** when the layout is final (about 2 to 3 minutes on an M5 Pro):
 
@@ -265,8 +266,12 @@ or run one of these commands. Leave the terminal open while editing. Press Ctrl+
     .venv/bin/python build.py _starter --studio --draft ~/Downloads/draft.yaml
 
 Studio listens only on the local machine. For publishing, sign in with GitHub CLI
-(`gh auth login`). The default destination is `orcamedia/plan2tour`. Use
-`--pages-repo OWNER/REPOSITORY` to select your own repository. It needs a branch-based
+(`gh auth login`) and name the repository when you start Studio:
+
+    .venv/bin/python build.py _starter --studio --pages-repo OWNER/REPOSITORY
+
+There is no default, so a plan cannot become public in the wrong place. Without a name you can
+still edit, generate and download. The repository needs a branch-based
 HTTPS GitHub Pages site serving the root or `/docs`, Pages read access and permission
 to commit to the publishing branch. Workflow-based Pages deployments are unsupported.
 
@@ -406,7 +411,7 @@ The VR part is `plan2tour/viewer/vr.js`. `build.py --check` does not test it.
 | `<name>-floor-plan.pdf` and `.png` | A3 sheet. Print at 100% |
 | `<name>-room-schedule.pdf`, `.png` and `.csv` | Room names, sizes, areas, finishes and ceiling heights, in mm and feet |
 | With several floors | One drawing and sheet for each floor, with the floor's name at the end. The schedule covers the whole building |
-| `<name>-tour.html` | The tour, all in one file. Send it, host it or double-click it. Works offline (with a plainer font) |
+| `<name>-tour.html` | The tour, all in one file. Send it, host it or double-click it. Works offline and asks no other website for anything |
 | `check-against-original.png` | Tracing check, only with `reference` |
 
 ## What the build checks for you
@@ -461,5 +466,6 @@ The beds, sofas, wardrobe, nightstand, bar stool and kitchen units in `plan2tour
 that folder, with fabric and wood patterns from [Poly Haven](https://polyhaven.com). The other models come from Poly Haven and were made
 lighter for the web. Everything from Poly Haven is [CC0](https://polyhaven.com/license), free for any use. Thanks to Amin, Caspian Fortune, James Ray Cock, John Malcolm, Jorge Camacho, Kirill Sannikov, Kuutti Siitonen, Mateusz Sadek, Oliver Harries, Patrik Pangerl, Rico Cilliers, Serhii Khromov, Tina, Ulan Cabanilla, Vibrant Nordic, and for the patterns colormass, Rico Cilliers and Jenelle van Heerden.
 
-Includes [three.js](https://threejs.org) (MIT, `plan2tour/vendor/LICENSE`). Parts of the
+Includes [three.js](https://threejs.org) (MIT, `plan2tour/vendor/LICENSE`) and the font
+[Instrument Sans](https://github.com/Instrument/instrument-sans) (SIL Open Font License, `plan2tour/vendor/instrument-sans/OFL.txt`). Parts of the
 viewer's page and styling are adapted from the `floorplan-walkthrough` skill by Hamdhoon W, used with permission.

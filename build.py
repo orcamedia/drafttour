@@ -33,7 +33,7 @@ def main():
     ap.add_argument('--edit', action='store_true', help='generate an offline visual editor beside the tour')
     ap.add_argument('--draft', type=Path, help='build an exported YAML draft into output/draft without replacing plan.yaml')
     ap.add_argument('--studio', action='store_true', help='open the local editor with GitHub Pages publishing')
-    ap.add_argument('--pages-repo', default='orcamedia/plan2tour', help='GitHub Pages target OWNER/REPOSITORY')
+    ap.add_argument('--pages-repo', metavar='OWNER/REPOSITORY', help='with --studio: the GitHub Pages repository that tours may be published to. Without it, publishing is off')
     ap.add_argument('--vr', action='store_true', help='show the built tour to a headset in the same Wi-Fi')
     ap.add_argument('--projects', metavar='DIR', type=Path, default=HOME, help='folder that holds the projects, if not the one beside this file')
     a = ap.parse_args()

@@ -27,7 +27,7 @@ def write(m, out, studio=None):
     else:
         scripts = {f: (base / 'viewer' / f).read_text() for f in ('scene.js', 'finishes.js', 'things.js', 'vr.js', 'app.js')}
         scripts['three.min.js'] = (base / 'vendor/three.min.js').read_text()
-        data['viewer'] = dict(page=(base / 'viewer/index.html').read_text(), scripts=scripts)
+        data['viewer'] = dict(page=web.template(), scripts=scripts)
     page = (base / 'editor/index.html').read_text()
     for name, value in [('three', (base / 'vendor/three.min.js').read_text()),
                         ('scene', (base / 'viewer/scene.js').read_text()),

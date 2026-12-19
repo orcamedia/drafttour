@@ -295,5 +295,11 @@ vm.runInContext(`(async()=>{
   assert.equal($('confirmPublish').hidden,true);
   assert.equal($('sharedTour').hidden,false);
   assert.equal(calls.length,2);
+  $('closeTour').click();
+  DATA.studio.repo=null;tourResult=null;
+  await $('publishTour').onclick();
+  assert.equal($('confirmPublish').hidden,true);
+  assert.ok($('tourStatus').textContent.includes('--pages-repo'));
+  assert.equal(calls.join(','),'/generate,/publish,/generate');
   return {cadDraft,tracing,upstairs,detected,furnished,decorated};
 })()`,context).then(result=>process.stdout.write(JSON.stringify(result))).catch(e=>{console.error(e);process.exitCode=1;});

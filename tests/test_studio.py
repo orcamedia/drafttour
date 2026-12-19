@@ -70,6 +70,19 @@ class StudioTests(unittest.TestCase):
         gh.assert_not_called()
 
     @patch('plan2tour.studio.github')
+    def test_publishing_needs_a_repository(self, gh):
+        self.session = studio.Studio(model.load(self.project / 'plan.yaml'), self.project, None)
+        status, _, _, key = self.request('/generate', yaml.safe_dump(self.raw))
+        self.assertEqual(status, 200)
+        status, body = self.request('/publish', key)
+        self.assertEqual(status, 400)
+        self.assertIn(b'--pages-repo', body)
+        gh.assert_not_called()
+        for name in ('', 'plans', 'example/..', 'a/b/c'):
+            with self.assertRaises(studio.StudioError):
+                studio.Studio(None, self.project, name)
+
+    @patch('plan2tour.studio.github')
     def test_unsupported_pages_config(self, gh):
         gh.return_value = dict(build_type='workflow', html_url='https://example.github.io/')
         key = self.request('/generate', yaml.safe_dump(self.raw))[3]
