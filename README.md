@@ -171,9 +171,13 @@ draft: compare the two before using it.** Whatever could not be worked out is pr
 - Furniture drawn as loose lines is listed as comments with its position and size, for you to name.
 - Heights are not in a 2D drawing. Set `ceiling`, `door_height` and the window `sill` and `head` yourself.
 - DWG files must be saved as DXF first, in a CAD program or with the free ODA File Converter.
-- Walls at an angle are read too. Curved walls, stairs and folding doors are left out.
+- Walls at an angle and curved walls are read too, with their doors and windows. Curves must be drawn as arcs, not as
+  freehand curves (splines). Folding doors are left out.
 - Import one floor at a time. For a building, join the drafts under `floors`, shift them so that the floors line up, and
-  add the stairs.
+  check that each floor has the right name.
+- Straight, L and U stairs are read from lines on a stair layer. They are written as comments, because a plan with one floor
+  cannot have stairs: take the `#` away in the lower of the two floors. Where the drawing has no arrow and no UP or DOWN,
+  the direction is a guess marked CHECK. Spiral stairs, stairs at an angle and stairs narrower than 600 mm are left out.
 
 ## Edit a plan visually
 

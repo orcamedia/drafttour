@@ -1,16 +1,18 @@
 """Draw the demo apartment as DXF, read it back, and compare. Run: .venv/bin/python -m unittest discover tests"""
+import math
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace as NS
 import ezdxf
 from ezdxf.math import Matrix44
-from shapely.geometry import box
+from shapely.geometry import Point, Polygon, box
 from shapely.ops import unary_union
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from plan2tour import cad, dxf, model
+from plan2tour import cad, dxf, dxf_stairs, model, stairs
 
 
 class ReadBack(unittest.TestCase):
@@ -94,6 +96,109 @@ class ReadBack(unittest.TestCase):
         with self.assertRaisesRegex(dxf.ImportProblem, 'No wall layer'):
             self.back(change)
         self.same(self.back(change, override={'xyz': 'wall'})[1])
+
+
+class Curves(unittest.TestCase):
+    """A house of 12 x 9 m with one round corner (a door and a window in it), a curved inner wall and a round room with a door."""
+    def house(self):
+        doc = ezdxf.new(setup=True)
+        doc.units = 4
+        m = doc.modelspace()
+        for n in ('A-WALL', 'A-DOOR', 'A-WINDOW', 'A-TEXT'):
+            doc.layers.add(n)
+
+        def line(layer, *pts):
+            for a, b in zip(pts, pts[1:]):
+                m.add_line(a, b, dxfattribs=dict(layer=layer))
+        arc = lambda layer, c, r, a, b: m.add_arc(c, r, a, b, dxfattribs=dict(layer=layer))
+        at = lambda c, r, t: (c[0] + r * math.cos(math.radians(t)), c[1] + r * math.sin(math.radians(t)))
+
+        def door(hinge, shut, side):
+            r, a = math.dist(hinge, shut), math.degrees(math.atan2(shut[1] - hinge[1], shut[0] - hinge[0]))
+            arc('A-DOOR', hinge, r, *sorted((a, a + side)))
+            line('A-DOOR', hinge, at(hinge, r, a + side))
+        line('A-WALL', (8000, 0), (0, 0), (0, -9000), (12000, -9000), (12000, -4000))
+        line('A-WALL', (8000, -200), (200, -200), (200, -8800), (11800, -8800), (11800, -4000))
+        c, half = (8000, -4000), lambda w, r: math.degrees(math.asin(w / 2 / r))
+        d, w = half(900, 3900), half(1400, 3900)
+        for a, b in ((0, 25 - d), (25 + d, 65 - w), (65 + w, 90)):
+            for r in (4000, 3800):
+                arc('A-WALL', c, r, a, b)
+        for t in (25 - d, 25 + d, 65 - w, 65 + w):
+            line('A-WALL', at(c, 3800, t), at(c, 4000, t))
+        for r in (4000, 3900, 3800):
+            arc('A-WINDOW', c, r, 65 - w, 65 + w)
+        door(at(c, 3800, 25 - d), at(c, 3800, 25 + d), 90)
+        for r in (3000, 3100):
+            m.add_lwpolyline([(200, -8800 + r, -math.tan(math.radians(22.5))), (200 + r, -8800)], format='xyb', dxfattribs=dict(layer='A-WALL'))
+        c, k = (7000, -5500), half(800, 1500)
+        for r in (1450, 1550):
+            arc('A-WALL', c, r, 180 + k, 180 - k)
+        for t in (180 - k, 180 + k):
+            line('A-WALL', at(c, 1450, t), at(c, 1550, t))
+        door(at(c, 1550, 180 - k), at(c, 1550, 180 + k), -90)
+        for t, p in (('LIVING ROOM', (4000, -2500)), ('STUDY', (1300, -7800)), ('WC', (7000, -5500))):
+            m.add_text(t, height=200, dxfattribs=dict(layer='A-TEXT')).set_placement(p, align=ezdxf.enums.TextEntityAlignment.MIDDLE_CENTER)
+        return doc
+
+    def check(self, change=None):
+        ring = lambda c, r, R: Point(c).buffer(R, 256).difference(Point(c).buffer(r, 256))
+        truth = unary_union([box(0, 0, 8000, 200), box(0, 0, 200, 9000), box(0, 8800, 12000, 9000), box(11800, 4000, 12000, 9000),
+                             ring((8000, 4000), 3800, 4000).intersection(box(8000, 0, 12000, 4000)), ring((200, 8800), 3000, 3100).intersection(box(200, 5000, 4000, 8800)), ring((7000, 5500), 1450, 1550)])
+        doc = self.house()
+        if change:
+            for e in doc.modelspace():
+                e.transform(change)
+        with tempfile.TemporaryDirectory() as tmp:
+            doc.saveas(Path(tmp) / 'a.dxf')
+            m = dxf.read(Path(tmp) / 'a.dxf')
+            dxf.write(m, 'Curves', Path(tmp) / 'b')
+            q = model.load(Path(tmp) / 'b' / 'plan.yaml')
+        self.assertEqual((len(m.bent.walls), len(q.doors), len(q.windows)), (3, 2, 1))
+        self.assertEqual(sorted(r.name for r in q.rooms), ['Living room', 'Study', 'WC'])
+        self.assertEqual([w for w in m.warn if 'turned' not in w], [])
+        return q, truth
+
+    def test_curved_walls(self):
+        q, truth = self.check()
+        self.assertLess(q.wall_shape.difference(truth).area, 1.2e5)                  # nothing drawn beside the real walls
+        self.assertLess(truth.difference(q.wall_shape).area, 8e5)                    # only the doors and the window are open
+
+    def test_turned_and_mirrored(self):
+        self.check(Matrix44.chain(Matrix44.z_rotate(.4), Matrix44.translate(9000, 500, 0)))
+        self.check(Matrix44.scale(-1, 1, 1))
+
+
+class Stairs(unittest.TestCase):
+    def test_every_shape_and_direction(self):
+        size = dict(straight=(1000, 4200), l=(2600, 3000), u=(2100, 3200))
+        for up in stairs.AHEAD:
+            for shape, (a, b) in size.items():
+                at = [1000, 1000, 1000 + (a if up in ('up', 'down') else b), 1000 + (b if up in ('up', 'down') else a)]
+                for turn in ('right', 'left') if shape != 'straight' else (None,):
+                    st = stairs.build(at, up, shape, turn or 'right', None, 3000)
+                    segs = [NS(a=tuple(q[:2]), b=tuple(q[2:]), kind='stair') for q in stairs.symbol(st)]
+                    for word in ('UP', 'DOWN', None):                                # None: only the arrow tells
+                        names = []
+                        if word:
+                            (x, d), (x1, d1) = (st.line[0][:2], st.line[1][:2]) if word == 'UP' else (st.line[-1][:2], st.line[-2][:2])
+                            k = 180 / max(1, math.hypot(x1 - x, d1 - d))
+                            names = [NS(text=word, at=(x - (x1 - x) * k, d - (d1 - d) * k))]
+                        with self.subTest(up=up, shape=shape, turn=turn, word=word):
+                            found, notes = dxf_stairs.find(segs, [], names, Polygon(), dxf.axis_lines)
+                            self.assertEqual([(q.up, q.shape, q.turn, q.sure) for q in found], [(up, shape, turn, True)])
+                            self.assertTrue(all(abs(u - v) < 3 for u, v in zip(found[0].at, at)))
+
+    def test_written_as_comments(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            house = model.load(ROOT / 'projects/reef-house/plan.yaml')
+            ground = house.floors[0]
+            cad.draw(ground, Path(tmp), 'ground')
+            m = dxf.read(Path(tmp) / 'ground.dxf')
+            dxf.write(m, 'Ground', Path(tmp) / 'b')
+            text = (Path(tmp) / 'b' / 'plan.yaml').read_text()
+            self.assertIn('#   - {at: [8700, 200, 10800, 3400], up: up, shape: u, turn: right}', text)
+            model.load(Path(tmp) / 'b' / 'plan.yaml')                                # the draft itself is a valid plan
 
 
 if __name__ == '__main__':
