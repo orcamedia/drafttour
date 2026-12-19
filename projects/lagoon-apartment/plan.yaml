@@ -50,7 +50,7 @@ partitions:
 items:                            # model: a realistic piece from plan2tour/library. at: [x, d] keeps its real size
   # living room
   - {type: rug, at: [500, 5500, 3600, 8300]}
-  - {type: sofa, at: [700, 7600, 3300, 8500], face: up}
+  - {type: sofa, at: [2000, 8075], face: up, model: sofa_3}
   - {type: chair, at: [4050, 6350], face: left, model: armchair}
   - {type: box, at: [3850, 7500], face: left, model: ottoman}
   - {type: coffee_table, at: [2000, 6500], model: round_coffee_table}
@@ -67,9 +67,15 @@ items:                            # model: a realistic piece from plan2tour/libr
   - {type: chair, at: [6320, 8730], face: left, model: dining_chair}
   - {type: plant, at: [5750, 8000], above_floor: 750, model: small_plant, walk_through: true}
   - {type: plant, at: [5730, 7700], above_floor: 750, model: small_plant, angle: 70, walk_through: true}
-  - {type: bar, at: [7700, 7500, 8400, 9300], face: left}
-  - {type: kitchen, at: [9380, 7250, 10000, 9150], face: left}
-  - {type: fridge, at: [9380, 9150, 10000, 10000], face: left}
+  - {type: bar, at: [7700, 7500, 8400, 9300], face: left, seats: 0}
+  - {type: chair, at: [7560, 7900], face: right, model: bar_stool}
+  - {type: chair, at: [7560, 8400], face: right, model: bar_stool}
+  - {type: chair, at: [7560, 8900], face: right, model: bar_stool}
+  - type: kitchen                 # units side by side, from left to right as you stand in front of them
+    at: [9380, 7200, 10000, 10000]
+    face: left
+    model: [drawer_unit, oven_unit, dishwasher, sink_unit, tall_unit]
+    above: [wall_unit, cooker_hood, wall_unit, wall_unit]
   - {type: cabinet, at: [4750, 4500, 6450, 4900], face: down}
   - {type: box, at: [4900, 4500, 5500, 4530], above_floor: 1150, height: 900, material: leather, walk_through: true}     # wall art
   - {type: box, at: [5620, 4500, 6220, 4530], above_floor: 1150, height: 900, material: char, walk_through: true}
@@ -82,18 +88,18 @@ items:                            # model: a realistic piece from plan2tour/libr
   - {type: plant, at: [9650, 550], size: 1}
   # main bedroom
   - {type: rug, at: [1700, 700, 3900, 3100]}
-  - {type: bed, at: [2300, 1000, 4400, 2800], face: left}
-  - {type: box, at: [4170, 690], face: left, model: side_table}
-  - {type: box, at: [3980, 2880, 4400, 3120], height: 480, material: oak}
-  - {type: cupboard, at: [200, 3800, 2700, 4400], face: up}
+  - {type: bed, at: [3275, 1900], face: left, model: double_bed}
+  - {type: box, at: [4190, 650], face: left, model: nightstand}
+  - {type: box, at: [4190, 3150], face: left, model: nightstand}
+  - {type: cupboard, at: [200, 3780, 2900, 4400], face: up, model: [wardrobe, wardrobe, wardrobe]}
   - {type: plant, at: [560, 560], size: 1.3}
   # ensuite
   - {type: basin, at: [6000, 2500, 6500, 3700], face: left}
   - {type: wc, at: [5800, 1600, 6500, 1990], face: left}
   # guest bedroom
   - {type: rug, at: [10400, 1000, 12500, 3100]}
-  - {type: bed, at: [10950, 1300, 13000, 2800], face: left}
-  - {type: box, at: [12760, 990], face: left, model: side_table}
+  - {type: bed, at: [11875, 2150], face: left, model: double_bed}
+  - {type: box, at: [12760, 890], face: left, model: side_table}
   - {type: shelf, at: [12350, 4140], face: up, model: drawer_shelf}
   - {type: plant, at: [10450, 520], size: 1}
   # bathroom

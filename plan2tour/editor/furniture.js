@@ -2,9 +2,13 @@
 const furnitureTypes={
   armchair:'chair',lounge_chair:'chair',dining_chair:'chair',ottoman:'box',
   round_coffee_table:'coffee_table',stone_coffee_table:'coffee_table',side_table:'coffee_table',
-  sideboard:'cabinet',drawer_shelf:'shelf',steel_shelf:'shelf',cube_shelf:'shelf',small_plant:'plant'
+  sideboard:'cabinet',drawer_shelf:'shelf',steel_shelf:'shelf',cube_shelf:'shelf',small_plant:'plant',
+  sofa_2:'sofa',sofa_3:'sofa',corner_sofa:'sofa',bar_stool:'chair',double_bed:'bed',single_bed:'bed',nightstand:'cabinet',wardrobe:'cupboard',
+  base_unit:'kitchen',drawer_unit:'kitchen',sink_unit:'kitchen',oven_unit:'kitchen',dishwasher:'kitchen',washing_machine:'kitchen',
+  tall_unit:'kitchen',tall_oven:'kitchen',fridge:'fridge',wall_unit:'box',cooker_hood:'box'
 };
-const furnitureGroup=type=>({chair:'Seating',box:'Seating',coffee_table:'Tables',plant:'Plants'})[type]||'Storage';
+const hung={wall_unit:1500,cooker_hood:1500}; // fixed to the wall at this height, above the units
+const furnitureGroup=name=>hung[name]?'Kitchen':({chair:'Seating',sofa:'Seating',box:'Seating',bed:'Beds',coffee_table:'Tables',plant:'Plants',kitchen:'Kitchen',fridge:'Kitchen'})[furnitureTypes[name]]||'Storage';
 let furnitureCategory='All',piece=null,libraryOpen=false;
 const pieceLabel=name=>name[0].toUpperCase()+name.slice(1).replaceAll('_',' ');
 
@@ -22,7 +26,8 @@ async function renderCatalog(cards){
       const group=new T.Group();
       world.add(group);
       try{
-        for(const {geo,p} of modelParts(T,library[name])){
+        for(const {geo,p:own} of modelParts(T,library[name])){
+          const p=dyed(own,M.palette);
           const material=new T.MeshStandardMaterial({color:p.mean,side:T.DoubleSide,roughness:.8});
           group.add(new T.Mesh(geo,material));
           if(p.map){
@@ -59,7 +64,7 @@ function filterFurniture(){
   let count=0;
   for(const card of $('catalogList').children){
     const name=card.dataset.model;
-    card.hidden=(furnitureCategory!=='All'&&furnitureCategory!==furnitureGroup(furnitureTypes[name]))||
+    card.hidden=(furnitureCategory!=='All'&&furnitureCategory!==furnitureGroup(name))||
       !pieceLabel(name).toLowerCase().includes(query);
     if(!card.hidden) count++;
   }
@@ -103,7 +108,7 @@ function buildCatalog(){
     $('catalogList').append(card);
     cards.push([name,card]);
   }
-  for(const label of ['All',...new Set(Object.values(furnitureTypes).map(furnitureGroup))]){
+  for(const label of ['All',...new Set(Object.keys(furnitureTypes).map(furnitureGroup))]){
     const button=document.createElement('button');
     button.textContent=label;
     button.onclick=()=>{cancelPiece();furnitureCategory=label;filterFurniture();};
@@ -129,6 +134,7 @@ function showFurniture(open){
   $('inspector').scrollTop=0;
   (open?$('closeCatalog'):$('browseFurniture')).focus({preventScroll:true});
 }
+const hideGhost=on=>$('pieceGhost').toggleAttribute('hidden',on); // an SVG has no .hidden
 function cancelPiece(){
   if(!piece)return;
   if(piece.ghost){
@@ -137,12 +143,13 @@ function cancelPiece(){
   }
   piece.card.setAttribute('aria-pressed','false');
   piece=null;
-  $('pieceGhost').hidden=$('catalogControls').hidden=true;
+  hideGhost(true);
+  $('catalogControls').hidden=true;
   $('hint').textContent=layerHint();
 }
 function choosePiece(name,card){
   cancelPiece();
-  piece={name,card,turn:0,blocks:walkObstacles(true)};
+  piece={name,card,turn:0,blocks:walkObstacles(hung[name]?'wall':true)};
   card.setAttribute('aria-pressed','true');
   $('catalogControls').hidden=false;
   $('hint').textContent=pieceLabel(name)+' · Choose a floor position · R rotates · Esc cancels';
@@ -168,7 +175,7 @@ function piecePosition(x,y){
   const [width,height,depth]=library[piece.name].size.map(Math.round);
   const [w,h]=piece.turn%2?[depth,width]:[width,depth];
   const box=[at[0]-w/2,at[1]-h/2,at[0]+w/2,at[1]+h/2];
-  const clear=height<=M.ceil&&insideRing(M.outline,at)&&!crossesFootprint(M.outline,box)&&
+  const clear=height+(hung[piece.name]||0)<=M.ceil&&insideRing(M.outline,at)&&!crossesFootprint(M.outline,box)&&
     !piece.blocks.some(q=>Array.isArray(q[0])?insideRing(q,at)||crossesFootprint(q,box):overlaps(box,q));
   return {at,box,clear,height};
 }
@@ -209,13 +216,13 @@ function previewMesh(target){
   if(!piece.ghost){
     piece.ghost=new THREE.Group();
     for(const {geo,p} of modelParts(THREE,library[piece.name])){
-      const material=new THREE.MeshStandardMaterial({color:p.mean,transparent:true,opacity:.68,side:THREE.DoubleSide});
+      const material=new THREE.MeshStandardMaterial({color:dyed(p,M.palette).mean,transparent:true,opacity:.68,side:THREE.DoubleSide});
       piece.ghost.add(new THREE.Mesh(geo,material));
     }
   }
   const group=piece.ghost;
   if(group.parent!==scene) scene.add(group);
-  group.position.set(target.at[0]/1000,0,target.at[1]/1000);
+  group.position.set(target.at[0]/1000,(hung[piece.name]||0)/1000,target.at[1]/1000);
   group.rotation.y=piece.turn*Math.PI/2;
   for(const mesh of group.children) mesh.material.emissive.setHex(target.clear?0x003127:0x810d08);
   paint();
@@ -224,7 +231,7 @@ function previewMesh(target){
 function previewPiece(e){
   const ghost=$('pieceGhost'),target=pieceTarget(e);
   piece.last={clientX:e.clientX,clientY:e.clientY};
-  ghost.hidden=!target;
+  hideGhost(!target);
   previewMesh(target);
   if(!target)return;
   const {left,top}=$('stage').getBoundingClientRect();
@@ -256,7 +263,7 @@ function addPiece(target){
   edit(()=>{
     const list=plan.items??=[];
     selected='items-'+list.length;
-    list.push({type:furnitureTypes[name],model:name,at:target.at,face:faces[turn]});
+    list.push({type:furnitureTypes[name],model:name,at:target.at,face:faces[turn],...(hung[name]?{above_floor:hung[name],walk_through:true}:{})});
   });
   $('hint').textContent=pieceLabel(name)+' added · Rotate or adjust its position';
   return true;
@@ -278,7 +285,7 @@ function setupFurniture(){
   $('stage').onpointermove=e=>{if(piece&&!piece.pointer) previewPiece(e);};
   $('stage').onpointerleave=()=>{
     if(!piece)return;
-    $('pieceGhost').hidden=true;
+    hideGhost(true);
     piece.last=null;
     previewMesh(null);
   };

@@ -744,9 +744,13 @@ def find_items(raw, outline, solid):
             b = [round(at[0] - w / 2), round(at[1] - l / 2), round(at[0] + w / 2), round(at[1] + l / 2)]
             items.append(NS(type=kind, at=b, face=('down', 'right', 'up', 'left')[t]))
             if hasattr(k, 'angle'): items[-1].angle = k.angle
-            look = re.search(r'_M_([A-Z_]+?)(?:\$|$)', k.name)      # the model it is shown with
+            look = re.search(r'_M_([A-Z0-9_]+?)(?:\$|$)', k.name)      # the model it is shown with
             look = look[1].lower() if look and look[1].lower() in LIBRARY else 'dining_chair' if kind == 'chair' else None
             items[-1].extra = (', seats: 0' if re.search(r'X\d+_0(_|$)', k.name) and kind in ('table', 'bar') else '') + (f', model: {look}' if look else '')
+            for key, word in (('UNITS', 'model'), ('ABOVE', 'above')):
+                row = re.search(rf'_{key}-([A-Z0-9_-]+?)(?=_ABOVE-|\$|$)', k.name)
+                row = [u.lower() for u in row[1].split('-')] if row else []
+                if row and all(u in LIBRARY or u.isdigit() for u in row): items[-1].extra += f', {word}: [{", ".join(row)}]'
             taken.add(k.group)
             continue
         if min(w, l) < 100:

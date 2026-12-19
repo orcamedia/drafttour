@@ -50,7 +50,7 @@ function slideDoor(door,v,s,firsts){
   if(ends.length&&!door.double) ends.push(firsts[0]?b+60:a-60);
   return {leaves,arrow,block,rail:ends.length?rect(Math.min(...ends),Math.max(...ends),half+14,half+72):null};
 }
-function walkObstacles(placement=false){
+function walkObstacles(placement=false){ // 'wall': for a piece that hangs above the furniture
   const {boxes,parts}=openWalls(placement?[]:(plan.doors||[]).filter(d=>!d.outside).map(o=>({o})));
   for(const {pose,box} of parts) boxes.push(posedBox(pose,box)); // a box is four numbers, a ring is a list of points
   for(const door of plan.doors||[]) if(door.slide==='panel'&&!door.outside){
@@ -69,7 +69,7 @@ function walkObstacles(placement=false){
     }
   }
   for(const {key,obj,x,y,w,h} of records()){
-    if(key==='items'&&(placement||!obj.added)&&!obj.walk_through&&obj.type!=='rug') boxes.push(obj.angle?posedBox([x+w/2,y+h/2,obj.angle],[-w/2,-h/2,w/2,h/2]):[x,y,x+w,y+h]);
+    if(key==='items'&&placement!=='wall'&&(placement||!obj.added)&&!obj.walk_through&&obj.type!=='rug') boxes.push(obj.angle?posedBox([x+w/2,y+h/2,obj.angle],[-w/2,-h/2,w/2,h/2]):[x,y,x+w,y+h]);
   }
   return boxes;
 }

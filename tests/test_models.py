@@ -2,6 +2,7 @@
 import json
 import shutil
 import struct
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -38,8 +39,8 @@ class ModelTests(unittest.TestCase):
     def test_library(self):
         for n in models.LIBRARY:
             q = models.read(models.find(n, self.home))
-            self.assertLess(q['triangles'], 6500, n); self.assertLess(len(json.dumps(q)), 450_000, n)
-            self.assertTrue(all('map' in p for p in q['prims']), n)
+            self.assertLess(q['triangles'], 11000, n); self.assertLess(len(json.dumps(q)), 450_000, n)
+            self.assertTrue(all('map' in p for p in q['prims']) or models.LIBRARY[n]['source'] == 'make.py', n)
         self.assertEqual({p.stem for p in models.HERE.glob('*.glb')}, set(models.LIBRARY))
 
     def test_real_size(self):
@@ -70,6 +71,38 @@ class ModelTests(unittest.TestCase):
                                  ('packed.glb', block(extensionsRequired=['KHR_draco_mesh_compression']), 'draco')):
             (self.home / name).write_bytes(data)
             with self.assertRaisesRegex(model.PlanError, text): self.load(model=name)
+
+    def test_row(self):
+        kitchen = dict(type='kitchen', at=[1000, 3000, 3200, 3600], model=['drawer_unit', 400, 'sink_unit', 'oven_unit'], above=[1000, 'wall_unit'])
+        m = self.load(**kitchen); i = m.items[0]
+        self.assertEqual(i.opts['units'], [['drawer_unit', 600], [None, 400], ['sink_unit', 600], ['oven_unit', 600]]); self.assertEqual(m.warnings, [])
+        self.assertEqual(set(models.used([m])), {'drawer_unit', 'sink_unit', 'oven_unit', 'wall_unit'})
+        self.assertEqual(web.data(m)['items'][0]['above'], [[None, 1000], ['wall_unit', 600]])
+        self.assertIn('stretched', str(self.load(**kitchen | dict(at=[1000, 3000, 2500, 3600])).warnings))
+        for text, change in (('no model "cooker"', dict(model=['cooker'])), ('at least one unit', dict(model=[600])), ('not a name', dict(model=[-5])), ('list of names', dict(model=[])),
+                             ('needs a list', dict(model='fridge')), ('more than', dict(above=['wall_unit'] * 4)), ('own height', dict(height=900)), ('four|4|2200', dict(at=[2000, 3000]))):
+            with self.assertRaisesRegex(model.PlanError, text): self.load(**kitchen | change)
+
+    @unittest.skipUnless(shutil.which('node'), 'Node is needed to place the models')
+    def test_row_in_the_tour(self):
+        """Left to right as seen from the front, backs against the wall, wall units higher, in the colours of the plan."""
+        self.raw['palette'] = dict(char='#204060')
+        for face, back, along in (('down', (1, 3.0), 1), ('up', (1, 3.6), -1), ('right', (0, 1.0), -1), ('left', (0, 1.6), 1)):
+            at = [1000, 3000, 2200, 3600] if face in ('up', 'down') else [1000, 3000, 1600, 4200]
+            m = self.load(type='kitchen', at=at, face=face, model=['drawer_unit', 'oven_unit'], above=[600, 'wall_unit'])
+            js = """const T=require('./plan2tour/vendor/three.min.js'),{buildThings}=require('./plan2tour/viewer/things.js'),q=JSON.parse(require('fs').readFileSync(0));
+              const out={};for(const t of buildThings(T,q.plan,q.models)){const g=t.geo.clone().applyMatrix4(t.matrix);g.computeBoundingBox();const o=out[t.name]||=[new T.Box3(),[]];o[0].union(g.boundingBox);if(t.p.dye)o[1].push(t.p.c);}
+              console.log(JSON.stringify(Object.fromEntries(Object.entries(out).map(([n,[b,c]])=>[n,[b.min.toArray(),b.max.toArray(),c]]))))"""
+            r = subprocess.run(['node', '-e', js], input=json.dumps(dict(plan=web.data(m), models=models.used([m]))), capture_output=True, text=True, cwd=ROOT, check=True)
+            got = json.loads(r.stdout.splitlines()[-1]); mid = {n: [(a + b) / 2 for a, b in zip(q[0], q[1])] for n, q in got.items()}
+            axis = 0 if face in ('up', 'down') else 2
+            self.assertAlmostEqual((mid['oven_unit'][axis] - mid['drawer_unit'][axis]) * along, .6, 2, face)
+            self.assertAlmostEqual(mid['wall_unit'][axis], mid['oven_unit'][axis], 2, face)
+            for q in got.values():
+                side = 2 if back[0] else 0
+                self.assertLess(min(abs(q[0][side] - back[1]), abs(q[1][side] - back[1])), .002, face)
+            self.assertAlmostEqual(got['wall_unit'][0][1], 1.5, 1); self.assertAlmostEqual(got['drawer_unit'][0][1], 0, 2)
+            self.assertIn('#204060', got['drawer_unit'][2])
 
     def test_table_without_chairs(self):
         self.load(type='table', at=[2000, 3000, 3600, 3800], model=None, seats=0)

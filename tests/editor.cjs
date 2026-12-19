@@ -31,7 +31,12 @@ const draft=vm.runInContext(`
       // The live view batches models sharing a material. Count triangles after batching.
       const triangles=scene=>scene.children.reduce((n,o)=>n+(o.isMesh?
         (o.geometry.index?.count??o.geometry.attributes.position.count)/3:0),0);
-      const expected=modeled.reduce((count,item)=>count+library[item.model].triangles,0);
+      const expected=modeled.reduce((count,item)=>count+[item.model,item.above||[]].flat().filter(n=>typeof n==='string').reduce((n,u)=>n+library[u].triangles,0),0);
+      // a row of units stands in the editor where model.py puts it
+      const near=list=>(list||[]).map(([n,w])=>[n,Math.round(w)]);
+      sceneObjects(true).items.forEach((item,k)=>{
+        if(item.units) for(const part of ['units','above']) assert.equal(JSON.stringify(near(item[part])),JSON.stringify(near(M.items[k][part])));
+      });
       const live=makeModel(true);
       const saved=plan.items;
       plan.items=saved.filter(item=>!item.model);

@@ -46,6 +46,35 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(item, dict(type='chair', model='armchair', at=[3300, 1900], face='right'))
             browser.close()
 
+    def test_kitchen_from_the_library(self):
+        root = Path(__file__).resolve().parents[1]
+        plan = model.load(root / 'projects/_starter/plan.yaml')
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'
+            editor.write(plan, html)
+            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            page = browser.new_page(viewport=dict(width=1280, height=850))
+            page.set_default_timeout(10000)
+            page.set_content(html.read_text())
+            # the same spot twice: the hood hangs over the oven, a second unit on the floor would not fit
+            for name in ('oven_unit', 'cooker_hood', 'drawer_unit'):
+                page.click('#browseFurniture')
+                page.click('#catalogFilters button:text-is("Kitchen")')
+                page.click(f'[data-model="{name}"]')
+                target = page.locator('#drawing').evaluate("""svg=>{
+                    const {x,y}=new DOMPoint(3300,1900).matrixTransform(svg.getScreenCTM());
+                    return {x,y};
+                }""")
+                page.mouse.click(target['x'], target['y'])
+                if name == 'drawer_unit': page.click('#closeCatalog')
+            with page.expect_download() as download:
+                page.click('#export')
+            draft = yaml.safe_load(download.value.path().read_text())
+            self.assertEqual(draft['items'][-2:], [dict(type='kitchen', model='oven_unit', at=[3300, 1900], face='down'),
+                                                   dict(type='box', model='cooker_hood', at=[3300, 1900], face='down', above_floor=1500, walk_through=True)])
+            self.assertEqual(model.parse(draft, plan.path).items[-2].opts['units'], [['oven_unit', 600]])
+            browser.close()
+
     def test_tour_buttons(self):
         root = Path(__file__).resolve().parents[1]
         plan = model.load(root / 'projects/_starter/plan.yaml')

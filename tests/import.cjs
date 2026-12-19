@@ -3,7 +3,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const html=fs.readFileSync(process.argv[2],'utf8');
 const nodes={},events={};
 function node(id){
-  return nodes[id]??={style:{},dataset:{},children:[],focus(){},setPointerCapture(){},append(item){this.children.push(item);},
+  return nodes[id]??={style:{},dataset:{},children:[],focus(){},shown:{},toggleAttribute(k,on){this.shown[k]=on;},setPointerCapture(){},append(item){this.children.push(item);},
     getBoundingClientRect(){return {left:0,top:0,right:800,bottom:600,width:800,height:600};},classList:{toggle(){},contains:()=>false},
     insertAdjacentHTML(_,s){this.innerHTML+=s;},
     showModal(){this.open=true;},close(){this.open=false;this.onclose?.();},
@@ -101,7 +101,7 @@ vm.runInContext(`(async()=>{
   $('catalogSearch').value='';
   $('browseFurniture').click();
   const cards=$('catalogList').children;
-  assert.equal(cards.length,12);
+  assert.equal(cards.length,Object.keys(library).length); // a new model in library/ also needs a type in furniture.js
   for(const card of cards){
     const model=library[card.dataset.model];
     assert.ok(shapes[furnitureTypes[card.dataset.model]]);
@@ -118,7 +118,7 @@ vm.runInContext(`(async()=>{
   assert.ok(!piecePosition(2500,2050).clear,'cannot put a chair inside the door');
   assert.ok(!piecePosition(3500,2000).clear,'wall crosses footprint');
   chair.onpointermove(end);
-  assert.equal($('pieceGhost').hidden,false);
+  assert.equal($('pieceGhost').shown.hidden,false);
   assert.equal(yaml(),detected,'preview is non-destructive');
   $('turnPiece').click();
   chair.onpointerup(end);

@@ -88,10 +88,37 @@ walking routes work as before.
       - {type: cabinet, at: [800, 4500, 2900, 4900], model: sideboard}     # four numbers: fitted to this footprint
       - {type: box, at: [2000, 3000], model: my-sofa.glb}                  # your own file, inside the project folder
 
-In the library: `armchair`, `lounge_chair`, `ottoman`, `dining_chair`, `round_coffee_table`, `stone_coffee_table`, `side_table`, `sideboard`, `drawer_shelf`, `steel_shelf`, `cube_shelf`, `small_plant`. `type` decides the symbol on the drawing; `chair` always needs a model.
-For a table with separate chairs, give the table `seats: 0`.
+![The furniture and kitchen units made for this kit](docs/library.webp)
 
-Each model adds about 0.1 to 0.4 MB to the tour. Your own `.glb` should have its pictures inside, be uncompressed and stay
+In the library:
+
+- **Living:** `sofa_2`, `sofa_3`, `corner_sofa`, `armchair`, `lounge_chair`, `ottoman`, `round_coffee_table`, `stone_coffee_table`, `side_table`, `sideboard`, `small_plant`
+- **Dining:** `dining_chair`, `bar_stool`
+- **Bedroom:** `double_bed`, `single_bed`, `nightstand`, `wardrobe` (900 wide, put several in a row)
+- **Shelves:** `drawer_shelf`, `steel_shelf`, `cube_shelf`
+- **Kitchen:** `base_unit`, `drawer_unit`, `sink_unit`, `oven_unit` (with a hob), `dishwasher`, `washing_machine`, `tall_unit`, `tall_oven` (with a microwave), `fridge`, `wall_unit`, `cooker_hood`
+
+`type` decides the symbol on the drawing; `chair` always needs a model. For a table or bar with separate seats, give it
+`seats: 0`.
+
+**A kitchen, or a wall of wardrobes,** is a list of units, from left to right as you stand in front of them. `above` hangs a
+second row on the wall, for wall units and the cooker hood. A number leaves a gap, in mm:
+
+    items:
+      - type: kitchen
+        at: [2900, 200, 5900, 800]
+        face: down
+        model: [drawer_unit, oven_unit, dishwasher, sink_unit, tall_unit]
+        above: [wall_unit, cooker_hood, 600, wall_unit]
+
+The units are 600 wide (`fridge` and `wardrobe` 900) and are stretched a little to fill the place; the build warns you when that is too much. The drawing shows
+the sink, the hob and the tall units.
+
+**Colours:** the beds, sofas, stools, wardrobes and kitchen units follow the plan's `palette`: `char` for kitchen fronts, `stone` for
+worktops, `oak` for wood, `fabric` for upholstery, `leather` for seats and cushions, `linen` and `white` for bedding. A material called
+`palette fabric` in your own `.glb` does the same.
+
+Each model adds up to 0.4 MB to the tour; most kitchen units add less than 0.1 MB. Your own `.glb` should have its pictures inside, be uncompressed and stay
 under 20,000 triangles. This makes a heavy model lighter (the last two numbers are triangles and texture pixels):
 
     blender -b --factory-startup -P plan2tour/library/shrink.py -- heavy.glb projects/acme-house/my-sofa.glb 5000 1024
@@ -165,7 +192,7 @@ when moving a door between interior and exterior walls.
 
 ### Place 3D furniture
 
-Open **3D furniture** in the sidebar. Search by name or filter the 12 built-in models by
+Open **3D furniture** in the sidebar. Search by name or filter the built-in models by
 category. Cards show width × depth in millimetres. Drag a model onto the active floor in
 the plan, 3D cutaway or walkthrough. On touch screens you can also tap a card and then
 tap a spot. Aim at the floor in the walkthrough.
@@ -175,6 +202,9 @@ or leave the floor. Press **R** or **Rotate 90°** before placing, or **Escape**
 When using the keyboard, select a card with Enter, then press Enter again to place at
 the plan view centre if clear. Use the normal selection tools to move, rotate, delete
 or undo. Model dimensions stay at their original size.
+
+Kitchen units are placed one by one here. Wall units and the cooker hood hang 1500 mm above the floor, so you can place
+them over other units. To fit a whole row to a wall, use a list of units in the plan file instead.
 
 The editor includes the whole library for offline use. YAML stores placements and model
 names. Generated tours embed only the models the plan uses.
@@ -394,8 +424,9 @@ MIT, see [LICENSE](LICENSE). Copyright 2026 Orca Media Group.
 
 Contributors: Ibrahim Areef, Hamdhoon W.
 
-The furniture models in `plan2tour/library` come from [Poly Haven](https://polyhaven.com) and were made lighter for the web.
-They are [CC0](https://polyhaven.com/license), free for any use. Thanks to Amin, Caspian Fortune, James Ray Cock, Kuutti Siitonen, Patrik Pangerl, Ulan Cabanilla, Vibrant Nordic.
+The beds, sofas, wardrobe, nightstand, bar stool and kitchen units in `plan2tour/library` were made for this kit by `make.py` in
+that folder, with fabric and wood patterns from [Poly Haven](https://polyhaven.com). The other models come from Poly Haven and were made
+lighter for the web. Everything from Poly Haven is [CC0](https://polyhaven.com/license), free for any use. Thanks to Amin, Caspian Fortune, James Ray Cock, Kuutti Siitonen, Patrik Pangerl, Ulan Cabanilla, Vibrant Nordic, and for the patterns colormass, Rico Cilliers and Jenelle van Heerden.
 
 Includes [three.js](https://threejs.org) (MIT, `plan2tour/vendor/LICENSE`). Parts of the
 viewer's page and styling are adapted from the `floorplan-walkthrough` skill by Hamdhoon W, used with permission.

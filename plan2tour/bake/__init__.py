@@ -42,7 +42,7 @@ def light(m, project, bake, samples):
 def floor_light(m, floors, project, bake, samples):
     plan = {k: v for k, v in web.data(m, floors).items() if k in GEOMETRY} | dict(sun=m.sun)
     plan['items'] = [{k: v for k, v in i.items() if k not in ('svg', 'detail')} for i in plan['items']]
-    if any(i.model for i in m.items): plan['models'] = models.mark([m])
+    if any(i.files for i in m.items): plan['models'] = models.mark([m])
     text = json.dumps(plan, sort_keys=True)
     key = hashlib.sha256((text + (HERE.parent / 'viewer/scene.js').read_text()).encode()).hexdigest()[:16]
     kept = project / 'light' / (f'light-{m.level + 1}.js' if m.level else 'light.js')

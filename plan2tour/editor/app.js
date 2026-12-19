@@ -21,7 +21,7 @@ const records = () => Object.keys(types).flatMap(key => (plan[key] || []).map((o
     return {id,key,i,obj,name,points,x,y,w:Math.max(...xs)-x,h:Math.max(...ys)-y};
   }
   const pos = Array.isArray(obj.at) ? obj.at : obj;
-  const real = obj.model && library[obj.model].size, side = ['left','right'].includes(obj.face); // a model at a point has its own size
+  const real = typeof obj.model==='string' && library[obj.model].size, side = ['left','right'].includes(obj.face); // a model at a point has its own size
   const [rx,ry] = real ? (side?[real[2],real[0]]:[real[0],real[2]]).map(v=>Math.round(v)/2) : [240*(obj.size||1),240*(obj.size||1)];
   const [x,y,b,d] = pos.length===2 ? [pos[0]-rx,pos[1]-ry,pos[0]+rx,pos[1]+ry] : pos;
   return {id,key,i,obj,name,x,y,w:b-x,h:d-y};
@@ -316,10 +316,17 @@ function cut([x,y,b,d],[l,t,r,f]){
   const a=Math.max(y,t),z=Math.min(d,f);
   return [[x,y,b,a],[x,z,b,d],[x,a,l,z],[r,a,b,z]].filter(([i,j,k,h])=>i<k&&j<h);
 }
+// A list of units as {units, above}, [name, width] each, stretched to the place as model.py does it.
+function rowOf(obj,wide){
+  if(!Array.isArray(obj.model)) return {};
+  const read=list=>list.map(u=>typeof u==='number'?[null,u]:[u,Math.round(library[u].size[0])]);
+  const units=read(obj.model), k=wide/units.reduce((a,u)=>a+u[1],0), fit=list=>list.map(([n,v])=>[n,v*k]);
+  return {model:undefined,units:fit(units),above:obj.above&&fit(read(obj.above))};
+}
 function sceneObjects(live){
   const items=records().filter(o=>o.key==='items').map(({obj,x,y,w,h})=>{
     const turn=faces.indexOf(obj.face||'down');
-    return {angle:0,...obj,x:x+w/2,d:y+h/2,turn,w:turn%2?h:w,l:turn%2?w:h};
+    return {angle:0,...obj,...rowOf(obj,turn%2?h:w),x:x+w/2,d:y+h/2,turn,w:turn%2?h:w,l:turn%2?w:h};
   });
   const windows=(plan.windows||[]).map(o=>{const at=flat(o);return at?{...o,at}:upright(o);})
     .map(o=>({...o,z0:o.sill??(o.glazed?100:900),z1:o.head??(o.glazed?M.ceil-200:M.doorH),v:!o.pose&&vertical(o.at)}));
@@ -337,7 +344,7 @@ function makeModel(live=walking){
     scene.add(new T.Mesh(geo,mats.get(mat)));
   }
   for(const {geo,mat} of building.parts) mesh(geo,mat);
-  for(const {geo,p,matrix} of buildThings(T,{items},library)) mesh(geo.clone().applyMatrix4(matrix),p.mean);
+  for(const {geo,p,matrix} of buildThings(T,{items,palette:M.palette},library)) mesh(geo.clone().applyMatrix4(matrix),p.mean);
   if(live) mats.set('lamp',new T.MeshBasicMaterial({color:0xfff3da,side:T.DoubleSide}));
   const panels=live?[...building.panels,...building.lamps.map(l=>({...l,mat:'lamp'}))]:building.panels;
   for(const {o,u,v,mat} of panels){
