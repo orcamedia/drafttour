@@ -113,8 +113,41 @@ dialog p{margin:8px 0 12px}
 #opacity{padding:0;accent-color:#008977}
 #referenceTools button{padding:6px}
 @media(max-width:460px){#title{display:none}header{gap:5px}#importFile{padding:7px}}
+#tourActions{display:flex;gap:6px}
+#tourActions button{white-space:nowrap;background:#244458;border:1px solid #5c7888;color:white}
+#tourActions button:hover{background:#366077}
+#tourActions #generateTour,#confirmPublish{background:#105e57;border-color:#49c9b6;color:white}
+#tourDialog h2{margin:0 0 12px}
+#tourDialog p{line-height:1.5;overflow-wrap:anywhere;white-space:pre-line}
+#tourDialog .row{flex-wrap:wrap;margin-top:14px}
+#tourReady a{padding:10px 14px;border-radius:7px;font-weight:600;color:#124957;background:#e3eff4;text-decoration:none}
+#tourReady #previewTour{color:white;background:#105e57}
+#offlineShare code{overflow-wrap:anywhere}
+#publicLink{overflow-wrap:anywhere;color:#125d86}
+#publishNote,#offlineShare{background:#f2f6f9;padding:12px;border-radius:8px;margin-top:14px}
+@media(max-width:940px){
+header{flex-wrap:wrap;gap:6px;padding:7px 10px}
+#tourActions{width:100%;gap:4px}
+#tourActions button{flex:1;font-size:12px;padding:5px 2px;white-space:normal}
+#title{flex:1}
+}
+@media(min-width:941px){#title{min-width:0}#tourActions button{font-size:13px;padding:8px}}
 </style>
-<header><strong>plan<span>2</span>tour</strong><div id="title"></div><button id="importFile">Import</button><button id="export">Export YAML ↓</button></header>
+<header><strong>plan<span>2</span>tour</strong><div id="title"></div><button id="importFile">Import</button><button id="export">Export YAML ↓</button>
+<div id="tourActions"><button id="generateTour">Generate Tour</button><button id="downloadTour">Download Tour</button><button id="publishTour">Publish &amp; Share</button></div></header>
+<dialog id="tourDialog" aria-labelledby="tourHeading">
+<h2 id="tourHeading">Generate Tour</h2>
+<p id="tourStatus" role="status"></p>
+<div id="tourReady" class="row" hidden><a id="previewTour" target="_blank" rel="noopener">Open tour ↗</a><a id="saveTour" download>Download HTML</a></div>
+<div id="publishNote" hidden>Publish this tour publicly to GitHub Pages?
+<p>This creates a file in <b id="publishTarget"></b> and a permanent commit. Anyone can access the layout, room names and embedded models. Check the project notes and model licences before sharing. The tracing image and draft YAML stay local.</p></div>
+<div id="offlineShare" hidden><button id="shareFile" hidden>Share HTML file</button>
+<p>For a public link, export YAML and open the draft in Studio from the project folder.</p>
+<code>.venv/bin/python build.py _starter --studio --draft ~/Downloads/draft.yaml</code>
+<p>You can also send the downloaded HTML directly.</p></div>
+<div id="sharedTour" hidden><a id="publicLink" target="_blank" rel="noopener"></a> <button id="copyTour">Copy link</button></div>
+<div class="row"><button id="closeTour">Close</button><button id="confirmPublish" hidden>Publish publicly</button></div>
+</dialog>
 <main><article>
 <nav aria-label="View and edit"><select id="floor" aria-label="Floor" hidden></select><button id="plan" class="active" aria-pressed="true">Floor plan</button><button id="preview" aria-pressed="false">3D model</button><button id="walk" aria-pressed="false">Walk</button>
 <button id="undo">Undo</button><button id="redo">Redo</button>
@@ -182,5 +215,5 @@ dialog p{margin:8px 0 12px}
 <div class="row"><button id="cancelImport">Cancel</button><button id="importNow" disabled>Import plan</button></div>
 </dialog>
 
-<!--three--><!--scene--><!--things--><!--data--><!--angles--><!--snap--><!--measure--><!--walk--><!--dxf--><!--detect--><!--import--><!--app-->
+<!--three--><!--scene--><!--things--><!--data--><!--angles--><!--snap--><!--measure--><!--walk--><!--dxf--><!--detect--><!--import--><!--tour--><!--app-->
 </html>

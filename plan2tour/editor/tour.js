@@ -1,0 +1,161 @@
+// Rebuild viewer inputs from the current plan. The editor's original grid,
+// wall cuts and room targets may be stale after an edit.
+function tourFloor(){
+  obstacles=walkObstacles();
+  const nx=Math.ceil(M.X/100),ny=Math.ceil(M.Y/100);
+  if(nx*ny>500000) throw Error('This floor is too large for an offline preview. Use Studio mode.');
+  const runs=[0];
+  for(let j=0;j<ny;j++) for(let i=0;i<nx;i++){
+    const free=canStand(i*100+50,j*100+50);
+    if(free!==!!((runs.length-1)%2)) runs.push(0);
+    runs[runs.length-1]++;
+  }
+  if(runs.length===1) throw Error('No space to walk on floor '+(floor+1)+'. Check the scale and walls.');
+  const rooms=plan.rooms.map(r=>{
+    const pin=roomCentre(r), spot=freeSpot(r.stand||pin,r);
+    if(!spot) throw Error('No standing space in '+r.name+'. Check its boundaries and furniture.');
+    const [a,b,c,d]=bounds(roomRings(r).flat());
+    const size=r.size?.map(v=>[Number(String(v).replace(/^~/,'')),!String(v).startsWith('~')]);
+    return {name:r.name,rects:r.rects,poly:r.shape,short:r.short,pin,spot,area:areaOf(r),size,
+      box:[c-a,d-b],look:r.look||[spot[0],spot[1]-1000],tile:r.floor==='tile',bright:r.brightness};
+  });
+  const {items,windows,doors}=sceneObjects(true);
+  const used=records().filter(o=>o.key==='items');
+  items.forEach((item,i)=>{
+    const source=M.items[used[i].i];
+    const exact=source?.type===item.type&&source.w===item.w&&source.l===item.l;
+    item.svg=exact?source.svg:shapes[item.type];
+    item.detail=exact?source.detail:'';
+    if(!exact) item.symbolScale=[item.w/1000,item.l/1000];
+  });
+  const rings=openings=>{
+    const {boxes,parts}=openWalls(openings);
+    return [...boxes.map(b=>[posedBox([0,0,0],b)]),...parts.map(p=>[posedBox(p.pose,p.box)])];
+  };
+  const openings=[...(plan.doors||[]).map((o,i)=>({o,grow:doors[i].frame})),...(plan.windows||[]).map(o=>({o}))];
+  const walls=rings(openings);
+  const bands=[{z0:0,z1:900,polys:rings(openings.filter(({o})=>o.swing||(o.sill??(o.glazed?100:900))<900))},
+    {z0:900,z1:M.ceil,polys:rings([])}];
+  const dims=(plan.dimensions||[]).map(o=>{
+    const [a,b]=o[dimAxis(o)]||[];
+    const line=o.between?between(o).drawn.flat():o.down?[o.line,a,o.line,b]:[a,o.line,b,o.line];
+    const inches=Math.round(o.mm/25.4*10);
+    return [...line,o.mm+(o.suffix||''),Math.floor(inches/120)+"' "+(inches%120/10)+'"',0];
+  });
+  const extent=bounds([...M.outline,...dims.flatMap(d=>[d.slice(0,2),d.slice(2,4)])]);
+  return {...M,y:M.y??0,extent,rooms,items,doors,windows,dims,plan:walls,bands,
+    solid:plan.walls.filter(Array.isArray),leans:openWalls([]).parts.map(p=>posedBox(p.pose,p.box)),grid:{nx,ny,cell:100,runs}};
+}
+
+function tourData(){
+  const saved={floor,M,plan,obstacles};
+  try{
+    const floors=models.map((model,i)=>{
+      floor=i;M=model;plan=all.floors?.[i]||all;
+      return tourFloor();
+    });
+    const names=floors.flatMap(f=>f.rooms.map(r=>r.name));
+    const tour=sheetModel?names:DATA.tour.filter(n=>names.includes(n));
+    const extent=bounds(floors.flatMap(f=>[f.extent.slice(0,2),f.extent.slice(2)]));
+    return {name:all.name,X,Y,extent,floors,tour:tour.length?tour:names,
+      start:sheetModel?.start||DATA.starts[0],sun:floors[0].sun||[-15.8,15,13.4],accent:all.accent||'#0a5fd0'};
+  }finally{({floor,M,plan,obstacles}=saved);}
+}
+
+function offlineTour(){
+  const data=tourData(), modelsUsed={};
+  for(const f of data.floors) for(const i of f.items) if(i.model) modelsUsed[i.model]=library[i.model];
+  const code={...DATA.viewer.scripts,'plan-data.js':'const PLAN='+JSON.stringify(data)+';',
+    'models.js':'const MODELS='+JSON.stringify(modelsUsed)+';','light.js':'const LIGHT=null;'};
+  const labels={NAME:escapeText(data.name),AREA:escapeText(all.area||'Interactive tour'),ACCENT:data.accent,
+    ACCENT_DARK:all.accent_dark||'#7db4ff',NOTES:'<li>Generated from the edited floor plan. Check measurements on site.</li>'};
+  // Replace trusted template slots in one pass so user text cannot introduce slots.
+  return DATA.viewer.page.replace(/\{\{(\w+)\}\}|<script src="([^"]+)"><\/script>/g,
+    (_,key,file)=>key?labels[key]:'<script>'+code[file].replaceAll('</','<\\/')+'<'+ '/script>');
+}
+
+let tourResult=null;
+async function studioRequest(action,body){
+  const response=await fetch('/'+action,{method:'POST',headers:{'X-Studio':DATA.studio.token,'Content-Type':'text/plain'},body});
+  if(!response.ok) throw Error(await response.text());
+  return response;
+}
+
+function setupTours(){
+  const dialog=$('tourDialog'),status=$('tourStatus');
+  const busy=on=>{
+    for(const id of ['generateTour','downloadTour','publishTour','confirmPublish','closeTour']) $(id).disabled=on;
+    dialog.oncancel=e=>{if(on)e.preventDefault();};
+  };
+  const showLink=url=>{
+    $('publicLink').href=url;
+    $('publicLink').textContent=url;
+    $('sharedTour').hidden=false;
+    $('confirmPublish').hidden=true;
+    status.textContent='Published to GitHub. Pages may take a few minutes to deploy.';
+  };
+  async function open(action){
+    if(drag||dialog.open)return;
+    if(walking) stopSteps();
+    for(const id of ['tourReady','sharedTour','confirmPublish','offlineShare','publishNote']) $(id).hidden=true;
+    $('tourHeading').textContent=action==='publish'?'Publish & Share':action==='download'?'Download Tour':'Generate Tour';
+    status.textContent='Building the current floor plan…';
+    dialog.showModal();
+    busy(true);
+    try{
+      await new Promise(resolve=>setTimeout(resolve,0));
+      const draft=yaml();
+      if(tourResult?.draft!==draft){
+        const response=DATA.studio?await studioRequest('generate',draft):null;
+        const blob=response?await response.blob():new Blob([offlineTour()],{type:'text/html;charset=utf-8'});
+        const name=(String(all.name).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'plan')+'-tour.html';
+        if(tourResult) URL.revokeObjectURL(tourResult.url);
+        tourResult={draft,blob,name,url:URL.createObjectURL(blob),id:response?.headers.get('X-Tour')};
+      }
+      const {blob,name,url,publicURL}=tourResult;
+      $('previewTour').href=$('saveTour').href=url;
+      $('saveTour').download=name;
+      $('tourReady').hidden=false;
+      status.textContent=name+' · '+(blob.size/1048576).toFixed(1)+' MB · Ready to view';
+      if(action==='download') $('saveTour').click();
+      if(action==='publish'){
+        if(publicURL) showLink(publicURL);
+        else if(DATA.studio){
+          $('publishNote').hidden=$('confirmPublish').hidden=false;
+          $('publishTarget').textContent=DATA.studio.repo;
+        }else{
+          $('offlineShare').hidden=false;
+          $('shareFile').hidden=!navigator.canShare?.({files:[new File([blob],name,{type:'text/html'})]});
+        }
+      }
+    }catch(error){status.textContent=error.message;}
+    finally{busy(false);}
+  }
+  $('generateTour').onclick=()=>open('generate');
+  $('downloadTour').onclick=()=>open('download');
+  $('publishTour').onclick=()=>open('publish');
+  $('closeTour').onclick=()=>dialog.close();
+  $('confirmPublish').onclick=async()=>{
+    busy(true);
+    status.textContent='Publishing the generated tour…';
+    try{
+      const result=await studioRequest('publish',tourResult.id);
+      tourResult.publicURL=(await result.json()).url;
+      $('publishNote').hidden=true;
+      showLink(tourResult.publicURL);
+    }catch(error){
+      status.textContent=error.message;
+      if(tourResult) tourResult.draft=null;
+      $('confirmPublish').hidden=true;
+    }finally{busy(false);}
+  };
+  $('copyTour').onclick=async()=>{
+    try{await navigator.clipboard.writeText(tourResult.publicURL);status.textContent='Link copied.';}
+    catch{status.textContent='Select and copy the link below.';}
+  };
+  $('shareFile').onclick=async()=>{
+    const {blob,name}=tourResult;
+    try{await navigator.share({files:[new File([blob],name,{type:'text/html'})]});}
+    catch(e){if(e.name!=='AbortError')status.textContent='File sharing unavailable. Download the HTML instead.';}
+  };
+}

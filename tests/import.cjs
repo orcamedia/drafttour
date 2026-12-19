@@ -5,7 +5,7 @@ const nodes={},events={};
 function node(id){
   return nodes[id]??={style:{},classList:{toggle(){},contains:()=>false},
     insertAdjacentHTML(_,s){this.innerHTML+=s;},
-    showModal(){this.open=true;},close(){this.open=false;this.onclose();},
+    showModal(){this.open=true;},close(){this.open=false;this.onclose?.();},
     getScreenCTM(){return {a:.1};},setAttribute(){},replaceChildren(){},click(){this.onclick();},checkValidity:()=>true,
     get valueAsNumber(){return Number(this.value);}};
 }
@@ -13,6 +13,7 @@ const pixels=fs.readFileSync(process.argv[4].replace('.png','.rgba'));
 const canvas={getContext:()=>({fillRect(){},drawImage(){},getImageData:()=>({data:pixels})})};
 const context=vm.createContext({
   pixels,
+  atob,setTimeout,navigator:{},URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},
   structuredClone,console,assert,events,document:{getElementById:node,createElement:()=>canvas},Option:class{},
   window:{addEventListener(k,fn){events[k]=fn;}},
   text:fs.readFileSync(process.argv[3],'utf8'),
@@ -66,7 +67,7 @@ vm.runInContext(`(async()=>{
   $('pen').value=150;$('snap').value=50;
   tracePoint({x:500,y:500});tracePoint({x:500,y:3500});
   assert.equal(JSON.stringify(plan.walls), '[[425,500,575,3500]]');
-  draw();assert.ok(drawing.innerHTML.includes('data:image/png'));
+  draw();assert.ok(drawing.innerHTML.includes('blob:test'));
   const tracing=yaml();
   $('undo').click();$('undo').click();assert.equal(yaml(),originalDraft);
   $('floor').onchange({target:{value:1}});
@@ -95,6 +96,27 @@ vm.runInContext(`(async()=>{
   assert.equal(JSON.stringify(plan.windows[0].at),'[4700,2000,5900,2150]');
   assert.ok(makeModel(true).isScene);
   const detected=yaml();
+  await $('generateTour').onclick();
+  assert.equal($('tourReady').hidden,false,$('tourStatus').textContent);
+  const generatedResult=tourResult;
+  $('closeTour').click();
+  let downloads=0;
+  $('saveTour').onclick=()=>downloads++;
+  await $('downloadTour').onclick();
+  assert.equal(downloads,1);
+  assert.equal(tourResult,generatedResult);
+  assert.equal($('saveTour').download,'traced-tour.html');
+  $('closeTour').click();
+  await $('publishTour').onclick();
+  assert.equal($('confirmPublish').hidden,true);
+  assert.equal($('offlineShare').hidden,false);
+  $('closeTour').click();
+  const tourHTML=await generatedResult.blob.text();
+  assert.ok(!tourHTML.includes('data:image/png;base64,')&&!tourHTML.includes('const DATA='));
+  const generated=tourData();
+  assert.equal(generated.floors[0].doors.length,1);
+  assert.equal(generated.floors[0].windows.length,1);
+  assert.equal(generated.tour[0],'Room 1');
   $('undo').click();assert.equal(yaml(),originalDraft);
   $('redo').click();assert.equal(yaml(),detected);
   $('undo').click();
@@ -125,5 +147,30 @@ vm.runInContext(`(async()=>{
   $('undo').click();assert.equal(yaml(),originalDraft);
   $('settings').oninput({target:{id:'known'}});
   assert.equal(importSpec().walls.length,0);
+  $('cancelImport').click();
+  DATA.studio={repo:'example/plans',token:'session-id'};
+  const calls=[];
+  globalThis.fetch=async(path,options)=>{
+    assert.equal(options.headers['X-Studio'],'session-id');
+    calls.push(path);
+    if(path==='/generate'){
+      assert.equal(options.body,yaml());
+      return {ok:true,blob:async()=>new Blob(['preview']),headers:{get:()=> 'tour-key'}};
+    }
+    assert.equal(options.body,'tour-key');
+    return {ok:true,json:async()=>({url:'https://example.org/tour/'})};
+  };
+  await $('publishTour').onclick();
+  assert.equal(calls.join(','),'/generate');
+  assert.equal($('confirmPublish').hidden,false);
+  assert.equal($('publishTarget').textContent,'example/plans');
+  await $('confirmPublish').onclick();
+  assert.equal(calls.join(','),'/generate,/publish');
+  assert.equal($('publicLink').href,'https://example.org/tour/');
+  $('closeTour').click();
+  await $('publishTour').onclick();
+  assert.equal($('confirmPublish').hidden,true);
+  assert.equal($('sharedTour').hidden,false);
+  assert.equal(calls.length,2);
   return {cadDraft,tracing,upstairs,detected};
 })()`,context).then(result=>process.stdout.write(JSON.stringify(result))).catch(e=>{console.error(e);process.exitCode=1;});

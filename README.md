@@ -163,6 +163,41 @@ Moving a wall carries doors and windows that fit within its length and match bot
 Resizing a wall leaves the openings in place. Check the swing and the YAML `outside` flag
 when moving a door between interior and exterior walls.
 
+### Generate, download and share a tour
+
+Use the buttons in the editor header after importing or editing a plan. Each action uses
+your latest edits. Save **Export YAML** separately if you want to resume editing later.
+
+- **Generate Tour** builds a tour and gives you an **Open tour** preview.
+- **Download Tour** saves one HTML file that you can open locally or send to someone.
+- **Publish & Share** in Studio shows the destination and asks for confirmation. After
+  **Publish publicly**, use **Copy link**. Allow time for GitHub Pages to deploy the file.
+
+Standalone editors opened from disk build locally in the browser using the editor's
+geometry and navigation checks. They can also share the file on supported devices.
+Studio uses the Python builder for full plan validation, furniture textures and publishing.
+Neither mode bakes new lighting. Regenerate older editor files to get the new buttons.
+
+#### Start Studio
+
+After setting up the virtual environment, double-click **Open Studio.command** on macOS
+or run one of these commands. Leave the terminal open while editing. Press Ctrl+C to stop.
+
+    .venv/bin/python build.py _starter --studio
+    .venv/bin/python build.py _starter --studio --draft ~/Downloads/draft.yaml
+
+Studio listens only on the local machine. For publishing, sign in with GitHub CLI
+(`gh auth login`). The default destination is `orcamedia/plan2tour`. Use
+`--pages-repo OWNER/REPOSITORY` to select your own repository. It needs a branch-based
+HTTPS GitHub Pages site serving the root or `/docs`, Pages read access and permission
+to commit to the publishing branch. Workflow-based Pages deployments are unsupported.
+
+Publishing creates a new `tours/<unique-id>/index.html` on the Pages branch with your
+GitHub no-reply identity. The file includes room names, layout, notes and models. Check
+client permission and model licences first. The tracing image, YAML and GitHub credentials
+stay local. Treat the URL as public. Removing the file from the branch will take down the
+live tour after redeployment, but earlier commits remain in repository history.
+
 ### Drop in an image or DXF
 
 Open any generated editor and drop a file onto the page or choose **Import**. Files stay on

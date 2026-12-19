@@ -11,6 +11,28 @@ from plan2tour import cad, editor, model
 
 
 class EditorBrowser(unittest.TestCase):
+    def test_tour_buttons(self):
+        root = Path(__file__).resolve().parents[1]
+        plan = model.load(root / 'projects/_starter/plan.yaml')
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'
+            editor.write(plan, html)
+            browser = runtime.chromium.launch()
+            page = browser.new_page()
+            page.set_default_timeout(8000)
+            page.set_content(html.read_text())
+            page.click('#generateTour')
+            expect(page.locator('#previewTour')).to_be_visible()
+            page.click('#closeTour')
+            with page.expect_download() as download:
+                page.click('#downloadTour')
+            self.assertIn('const PLAN=', download.value.path().read_text())
+            page.click('#closeTour')
+            page.click('#publishTour')
+            expect(page.locator('#offlineShare')).to_be_visible()
+            expect(page.locator('#confirmPublish')).to_be_hidden()
+            browser.close()
+
     def test_drop_and_trace(self):
         root = Path(__file__).resolve().parents[1]
         plan = model.load(root / 'projects/_starter/plan.yaml')
