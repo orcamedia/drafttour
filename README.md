@@ -14,7 +14,7 @@ headsets with **View in VR**.
 | ![The apartment seen from above, with dimensions](docs/overview.png) | ![The same apartment as a dimensioned A3 sheet](docs/plan.png) |
 | ![The house with both floors, seen from above](docs/house.png) | ![The ground floor of the house, with an angled corner, stairs and sliding garden doors](docs/house-plan.png) |
 
-Describe a floor plan in one text file and get an editable DXF, a print-ready A3 sheet and a furnished 3D tour in a
+Describe a floor plan in one text file and get an editable DXF, a print-ready A3 sheet, a room schedule and a furnished 3D tour in a
 single HTML file that works on phones, computers and VR headsets. Every size is shown in millimetres and in feet and
 decimal inches (`5' 8.9"`).
 
@@ -404,7 +404,8 @@ The VR part is `plan2tour/viewer/vr.js`. `build.py --check` does not test it.
 |---|---|
 | `<name>-floor-plan.dxf` | Editable CAD drawing, 1:1 in mm. AutoCAD can save it as DWG |
 | `<name>-floor-plan.pdf` and `.png` | A3 sheet. Print at 100% |
-| With several floors | One drawing and sheet for each floor, with the floor's name at the end |
+| `<name>-room-schedule.pdf`, `.png` and `.csv` | Room names, sizes, areas, finishes and ceiling heights, in mm and feet |
+| With several floors | One drawing and sheet for each floor, with the floor's name at the end. The schedule covers the whole building |
 | `<name>-tour.html` | The tour, all in one file. Send it, host it or double-click it. Works offline (with a plainer font) |
 | `check-against-original.png` | Tracing check, only with `reference` |
 
