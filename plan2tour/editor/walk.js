@@ -161,12 +161,13 @@ function paintWalk(){
   const pixelRatio=Math.min(1.5,devicePixelRatio);
   if(renderer.getPixelRatio()!==pixelRatio) renderer.setPixelRatio(pixelRatio);
   if(canvas.width!==Math.floor(w*pixelRatio)||canvas.height!==Math.floor(h*pixelRatio)) renderer.setSize(w,h,false);
+  renderer.toneMappingExposure=.92*(all.lighting?.exposure??1)*(roomAtView(view.x,view.y)?.brightness||1);
   renderer.render(scene,walkCamera(w/h));
 }
 function updateWalk(){
   if(!walking) return;
   markView();
-  const version=JSON.stringify([floor,plan.finishes,plan.walls,plan.windows,plan.doors,plan.items,plan.rooms.filter(r=>r.floor==='tile').map(roomRings)]);
+  const version=JSON.stringify([floor,all.sun,all.lighting,plan.finishes,plan.walls,plan.windows,plan.doors,plan.items,plan.rooms.filter(r=>r.floor==='tile').map(roomRings)]);
   if(walkVersion===version) return;
   walkVersion=version;
   syncFloor();

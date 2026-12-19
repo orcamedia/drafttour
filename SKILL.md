@@ -67,8 +67,9 @@ It walks every staircase and the tour across all floors. Passing is not enough: 
 
 ## 5. Realistic light, when the layout is settled
 
-Add `--bake`. It needs Blender 5 and Node and takes a few minutes. Any later change to walls, furniture, fittings,
-`palette` or `sun` needs a new bake. Without it the tour uses simple live light and still works.
+Add `--bake`. It needs Blender 5 and Node and takes a few minutes. Bake again after changes to walls, furniture,
+fittings, `palette`, `sun`, or the `lighting` settings `direct`, `sky`, `warmth`, `softness` and `lamps`.
+Changing only `exposure` reuses the existing bake. The tour uses live lighting until a new bake is ready.
 
 ## 6. Hand over
 

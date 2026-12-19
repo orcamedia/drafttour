@@ -12,6 +12,13 @@ class PlanTests(unittest.TestCase):
     def load(self):
         return model.parse(self.raw, self.path)
 
+    def test_lighting_limits(self):
+        for value in [[], {'unknown': 1}, {'direct': -1}, {'sky': 2.1}, {'lamps': True},
+                      {'softness': 1.1}, {'warmth': 'warm'}, {'exposure': 0}]:
+            self.raw['lighting'] = value
+            with self.subTest(value=value), self.assertRaisesRegex(model.PlanError, 'lighting'):
+                self.load()
+
     def test_bounds(self):
         for p in ([3000, 8000], [-1, 200], [8000, 0], [True, 30], [float('nan'), 0]):
             self.raw['rooms'][0]['stand'] = p
