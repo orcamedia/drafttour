@@ -40,6 +40,16 @@ class ModelTests(unittest.TestCase):
         raw = {**self.raw, 'items': [dict(type='chair', at=[2500, 3500], model='armchair') | item]}
         return model.parse(raw, self.home / 'plan.yaml')
 
+    def test_embedded_model(self):
+        asset = models.unpack(block())
+        self.raw['custom_models'] = {'custom_wedge': asset}
+        m = self.load(model='custom_wedge')
+        self.assertEqual(models.used([m]), self.raw['custom_models'])
+        for change in (dict(idx='////'), dict(map='https://example.org/image.png'), dict(n=-1), dict(t=4)):
+            with self.subTest(change=change), self.assertRaisesRegex(model.PlanError, 'custom_models'):
+                self.raw['custom_models']['custom_wedge'] = dict(asset, prims=[dict(asset['prims'][0], **change)])
+                self.load(model='custom_wedge')
+
     def test_library(self):
         for n in models.LIBRARY:
             q = models.read(models.find(n, self.home))

@@ -221,6 +221,24 @@ When using the keyboard, select a card with Enter, then press Enter again to pla
 the plan view centre if clear. Use the normal selection tools to move, rotate, delete
 or undo. Model dimensions stay at their original size.
 
+**Bring your own model.** Click **Import GLB / glTF** or drop a file anywhere in
+the editor. For a `.gltf` with separate assets, select the model, its `.bin` buffers
+and PNG, JPEG or WebP textures together. Companion files are matched by filename.
+The editor reads local files only. Find the result under **Imported**, check its
+dimensions, then place it like any other furniture.
+
+Use static glTF 2.0 triangle meshes in metres, up to 24 MiB per selection and
+200,000 triangles per model. Keep below 20,000 triangles for mobile tours.
+Export without Draco, Meshopt, skins or sparse accessors. Animation is ignored.
+The editor centres the model, sets its base on the floor and reduces textures to
+768 pixels on the longest edge. The plan uses a rectangular symbol.
+
+Each placed model is embedded once in the draft under `custom_models`, even when
+used across floors. Rebuilding the editor or tour from the draft needs no companion
+files. Unplaced imports stay in the current session only. Removing the last instance
+omits that model from the next export. Shared tours include the placed geometry and
+textures, so check that you have permission to distribute them.
+
 Small things such as a vase or a lamp land on top of the furniture you drop them on, up to 1600 mm high, and come down
 again when you drag them off it. Fans and pendants go up to the ceiling. Pictures and mirrors get their usual height, so place
 them against a wall.

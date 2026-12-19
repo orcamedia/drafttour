@@ -13,8 +13,9 @@ function node(id){
 const pixels=fs.readFileSync(process.argv[4].replace('.png','.rgba'));
 const canvas={getContext:()=>({fillRect(){},drawImage(){},getImageData:()=>({data:pixels})})};
 const context=vm.createContext({
+  sample:new Uint8Array(fs.readFileSync(require('node:path').join(__dirname,'../plan2tour/library/armchair.glb'))),
   pixels,DOMPoint:class{constructor(x,y){this.x=x;this.y=y;}matrixTransform(m){return {x:this.x*m.a,y:this.y*m.a};}},
-  atob,setTimeout,navigator:{},URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},
+  atob,btoa,TextDecoder,setTimeout,navigator:{},URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},
   structuredClone,console,assert,events,document:{getElementById:node,createElement:tag=>tag==='button'?node(Symbol()):canvas},Option:class{},
   window:{addEventListener(k,fn){events[k]=fn;}},
   text:fs.readFileSync(process.argv[3],'utf8'),
@@ -161,6 +162,50 @@ vm.runInContext(`(async()=>{
   const chair=cards.find(c=>c.dataset.model==='armchair');
   const start={button:0,pointerId:3,isPrimary:true,clientX:900,clientY:400};
   const end={...start,clientX:304,clientY:399};
+  mockCanvas.toDataURL=()=>image;
+  const textured=await readFurniture([{name:'sample.glb',size:sample.length,arrayBuffer:async()=>sample.buffer}]);
+  assert.equal(textured.triangles,library.armchair.triangles);
+  assert.ok(textured.prims.some(p=>p.map===image));
+  const coords=new Float32Array([0,0,0,1,0,0,0,1,0,0,0,.5]);
+  const bin=new Uint8Array(60);
+  bin.set(new Uint8Array(coords.buffer));
+  bin.set([0,2,1,0,1,3,0,3,2,1,2,3],48);
+  const doc={asset:{version:'2.0'},scenes:[{nodes:[0]}],nodes:[{mesh:0,translation:[3,2,1],scale:[-.5,1,1]}],
+    meshes:[{primitives:[{attributes:{POSITION:0},indices:1}]}],buffers:[{uri:'mesh.bin',byteLength:60}],
+    bufferViews:[{buffer:0,byteLength:48},{buffer:0,byteOffset:48,byteLength:12}],
+    accessors:[{bufferView:0,type:'VEC3',count:4,componentType:5126},{bufferView:1,type:'SCALAR',count:12,componentType:5121}]};
+  const meshFile=(name,data)=>({name,size:data.length,arrayBuffer:async()=>data.buffer});
+  const jsonFile=()=>meshFile('Wedge.gltf',Uint8Array.from(JSON.stringify(doc),c=>c.charCodeAt(0)));
+  await assert.rejects(readFurniture([jsonFile()]),/mesh.bin/);
+  await events.drop({preventDefault(){},dataTransfer:{files:[jsonFile(),meshFile('mesh.bin',bin)]}});
+  assert.equal(JSON.stringify(library.custom_wedge.size),'[500,1000,500]');
+  assert.equal(yaml(),detected);
+  doc.buffers[0].uri='https://example.org/file';
+  await assert.rejects(readFurniture([jsonFile()]),/local companion/);
+  doc.buffers[0].uri='data:application/octet-stream;base64,'+modelBase64(bin);
+  assert.equal((await readFurniture([jsonFile()])).triangles,4);
+  delete doc.buffers[0].uri;
+  const json=JSON.stringify(doc),len=Math.ceil(json.length/4)*4,glb=new Uint8Array(28+len+60);
+  new Uint32Array(glb.buffer,0,5).set([0x46546c67,2,glb.length,len,0x4e4f534a]);
+  glb.set(Uint8Array.from(json.padEnd(len),c=>c.charCodeAt(0)),20);
+  new Uint32Array(glb.buffer,20+len,2).set([60,0x004e4942]);
+  glb.set(bin,28+len);
+  await $('modelFiles').onchange({target:{files:[meshFile('Wedge.GLB',glb)]}});
+  doc.buffers[0].uri='mesh.bin';
+  doc.nodes[0].children=[0];
+  await assert.rejects(readFurniture([jsonFile(),meshFile('mesh.bin',bin)]));
+  const customCard=cards.find(c=>c.dataset.model==='custom_wedge_2');
+  customCard.onpointerdown(start);
+  customCard.onpointermove(end);
+  customCard.onpointerup(end);
+  assert.equal(current().obj.model,'custom_wedge_2');
+  const custom=yaml();
+  assert.ok(custom.includes('custom_models:'));
+  assert.ok(!custom.includes('"custom_wedge"'));
+  assert.ok(offlineTour().includes('custom_wedge_2'));
+  assert.ok(makeModel(true).isScene);
+  $('undo').click();assert.equal(yaml(),detected);
+  $('browseFurniture').click();
   chair.onpointerdown(start);
   assert.ok(!piecePosition(-300,1000).clear);
   assert.ok(!piecePosition(2500,2050).clear,'cannot put a chair inside the door');
@@ -301,5 +346,5 @@ vm.runInContext(`(async()=>{
   assert.equal($('confirmPublish').hidden,true);
   assert.ok($('tourStatus').textContent.includes('--pages-repo'));
   assert.equal(calls.join(','),'/generate,/publish,/generate');
-  return {cadDraft,tracing,upstairs,detected,furnished,decorated};
+  return {custom,cadDraft,tracing,upstairs,detected,furnished,decorated};
 })()`,context).then(result=>process.stdout.write(JSON.stringify(result))).catch(e=>{console.error(e);process.exitCode=1;});

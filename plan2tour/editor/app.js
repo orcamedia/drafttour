@@ -310,7 +310,8 @@ function section(now,before,text){ // the settings of a plan or of one floor, re
   }
   return Object.values(parts);
 }
-function yaml(){
+function yaml(){return planYaml()+placedModels();}
+function planYaml(){
   if(sheetModel) return Object.entries(all).map(([k,v])=>k+': '+JSON.stringify(v)).join('\n')+'\n';
   const fields={...source.plan};
   for(const key of ['sun','lighting']){

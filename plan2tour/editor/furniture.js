@@ -1,4 +1,5 @@
 // The catalogue says what each model is: its plan symbol, its group, and whether it hangs or stands on other furniture.
+Object.assign(DATA.library,DATA.custom);
 const furnitureTypes=Object.fromEntries(Object.entries(DATA.catalog).map(([name,o])=>[name,o.type]));
 const furnitureGroup=name=>DATA.catalog[name].group;
 // Height of the underside in mm, as model.py does it, unless the plan gives above_floor.
@@ -92,9 +93,9 @@ function filterFurniture(){
   }
 }
 
-function buildCatalog(){
+function buildCatalog(names=Object.keys(furnitureTypes)){
   const cards=[];
-  for(const name of Object.keys(furnitureTypes)){
+  for(const name of names){
     const card=document.createElement('button'),[w,h,d]=library[name].size.map(Math.round);
     card.dataset.model=name;
     card.setAttribute('aria-pressed','false');
@@ -125,6 +126,7 @@ function buildCatalog(){
     cards.push([name,card]);
   }
   for(const label of ['All',...new Set(Object.keys(furnitureTypes).map(furnitureGroup))]){
+    if([...$('catalogFilters').children].some(b=>b.textContent===label)) continue;
     const button=document.createElement('button');
     button.textContent=label;
     button.onclick=()=>{cancelPiece();furnitureCategory=label;filterFurniture();};
@@ -296,6 +298,12 @@ function dropPiece(e){
 }
 
 function setupFurniture(){
+  $('importModel').onclick=()=>$('modelFiles').click();
+  $('modelFiles').onchange=e=>{
+    const files=[...e.target.files];
+    e.target.value='';
+    if(files.length) return importFurniture(files);
+  };
   $('browseFurniture').onclick=()=>showFurniture(true);
   $('closeCatalog').onclick=()=>showFurniture(false);
   $('catalogSearch').oninput=()=>{cancelPiece();filterFurniture();};
