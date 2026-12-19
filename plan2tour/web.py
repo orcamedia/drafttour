@@ -30,7 +30,7 @@ def template():
 def whole(m):
     """Everything the page needs: what the floors share, then each floor."""
     e = [f.extent for f in m.floors]
-    return dict(name=m.name, accent=m.accent, sun=m.sun, tour=m.tour, start=m.start, X=max(f.width for f in m.floors), Y=max(f.depth for f in m.floors),
+    return dict(name=m.name, accent=m.accent, sun=m.sun, lighting=m.lighting, tour=m.tour, start=m.start, X=max(f.width for f in m.floors), Y=max(f.depth for f in m.floors),
                 extent=[min(q[0] for q in e), min(q[1] for q in e), max(q[2] for q in e), max(q[3] for q in e)], floors=[data(f, m.floors) for f in m.floors])
 
 
@@ -85,7 +85,7 @@ def write(m, out, light=None, review=False):
     code = {'plan-data.js': f'const PLAN={plan};const REVIEW=' + (json.dumps(dict(version=version)) if review else 'null') + ';',
             'light.js': light if light else 'const LIGHT=null;',
             'models.js': 'const MODELS=' + models.script(models.used(m.floors)) + ';',
-            'three.min.js': (VIEWER.parent / 'vendor/three.min.js').read_text(), **{f: (VIEWER / f).read_text() for f in ('scene.js', 'finishes.js', 'things.js', 'vr.js', 'app.js', 'review.js')}}
+            'three.min.js': (VIEWER.parent / 'vendor/three.min.js').read_text(), **{f: (VIEWER / f).read_text() for f in ('scene.js', 'daylight.js', 'finishes.js', 'things.js', 'vr.js', 'app.js', 'review.js')}}
     for name, js in code.items():
         tag = f'<script src="{name}"></script>'
         assert tag in page, name

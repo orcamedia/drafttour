@@ -1,0 +1,102 @@
+// Lighting belongs to the whole project. Only the view and fittings change by floor.
+const lightPresets={
+  Morning:[80,23,.95,.95,.72,.32,.7,1],
+  Noon:[165,65,1.25,1.1,.18,.15,.45,.95],
+  Sunset:[265,11,.92,.55,.98,.55,1.25,1.08],
+  Overcast:[195,40,.08,1.45,.08,1,.8,1.05]
+};
+const lightFields={
+  bearing:['Sun direction',0,359],altitude:['Elevation',1,89],
+  direct:['Sunlight',0,200],sky:['Sky fill',0,200],warmth:['Warmth',0,100],
+  softness:['Shadow softness',0,100],lamps:['Ceiling lights',0,200],exposure:['Exposure',50,200]
+};
+let lightingOpen=false,lightGesture=null;
+function sunAngles(direction){
+  const [x,y,z]=direction||defaultSun;
+  return {bearing:(Math.round(Math.atan2(x,-z)*180/Math.PI)+360)%360,
+    altitude:Math.min(89,Math.max(1,Math.round(Math.atan2(y,Math.hypot(x,z))*180/Math.PI)))};
+}
+function sunVector(bearing,altitude){
+  const a=bearing*Math.PI/180,h=altitude*Math.PI/180;
+  return [Math.sin(a)*Math.cos(h),Math.sin(h),-Math.cos(a)*Math.cos(h)].map(v=>+v.toFixed(6));
+}
+function updateLighting(world,live,recast=true){
+  const {daylight,fittings,lamp,materials}=world.userData;
+  const settings={...lightDefaults,...all.lighting};
+  daylight.update(all.sun,settings,live,fittings);
+  if(lamp) lamp.color.set(0xfff3da).multiplyScalar(.08+.92*settings.lamps);
+  for(const material of materials) material.envMapIntensity=.55*settings.sky;
+  world.background=live?daylightSky(THREE,settings):null;
+  if(renderer){
+    renderer.toneMappingExposure=settings.exposure;
+    if(recast) renderer.shadowMap.needsUpdate=true;
+  }
+}
+function syncLighting(){
+  const angles=sunAngles(all.sun),s={...lightDefaults,...all.lighting};
+  for(const key of Object.keys(lightFields)){
+    const value=angles[key]??Math.round(100*s[key]);
+    $('light-'+key).value=value;
+    $('read-'+key).textContent=value+(key in angles?'°':'%');
+  }
+  $('sunCompass').style.transform='rotate('+angles.bearing+'deg)';
+  for(const [name,[bearing,altitude,...values]] of Object.entries(lightPresets)){
+    const active=bearing===angles.bearing&&altitude===angles.altitude&&Object.keys(lightDefaults).every((k,i)=>s[k]===values[i]);
+    $('preset-'+name).setAttribute('aria-pressed',String(active));
+  }
+}
+function changeLight(fn,gesture=null){
+  if(!gesture||gesture!==lightGesture) remember();
+  lightGesture=gesture;
+  const previousSun=all.sun;
+  fn();
+  historyButtons();
+  syncLighting();
+  if(scene&&!canvas.hidden){
+    if(walking) walkVersion=''; // Undo may restore the settings used at the last full redraw.
+    updateLighting(scene,walking,previousSun!==all.sun);
+    paint();
+  }
+}
+function showLighting(open){
+  lightingOpen=open;
+  lightGesture=null;
+  $('lightingPanel').hidden=!open;
+  $('properties').hidden=open;
+  $('browseLighting').setAttribute('aria-expanded',String(open));
+  $('inspector').scrollTop=0;
+  if(open){
+    if(canvas.hidden) mode(true);
+    syncLighting();
+  }
+  (open?$('closeLighting'):$('browseLighting')).focus({preventScroll:true});
+}
+function setupLighting(){
+  $('browseLighting').onclick=()=>showLighting(true);
+  $('closeLighting').onclick=()=>showLighting(false);
+  $('lightPresets').innerHTML=Object.keys(lightPresets).map(name=>'<button id="preset-'+name+'">'+name+'</button>').join('');
+  for(const [name,[bearing,altitude,...values]] of Object.entries(lightPresets)){
+    $('preset-'+name).onclick=()=>changeLight(()=>{
+      all.sun=sunVector(bearing,altitude);
+      all.lighting=Object.fromEntries(Object.keys(lightDefaults).map((k,i)=>[k,values[i]]));
+    });
+  }
+  $('lightControls').innerHTML=Object.entries(lightFields).map(([key,[label,min,max]])=>
+    '<label for="light-'+key+'">'+label+'</label><output id="read-'+key+'" for="light-'+key+'"></output>'+
+    '<input id="light-'+key+'" type="range" min="'+min+'" max="'+max+'">').join('');
+  for(const key of Object.keys(lightFields)){
+    const input=$('light-'+key);
+    input.oninput=()=>changeLight(()=>{
+      if(key==='bearing'||key==='altitude'){
+        all.sun=sunVector(+$('light-bearing').value,+$('light-altitude').value);
+      }else all.lighting={...all.lighting,[key]:+input.value/100};
+    },input);
+    input.onchange=input.onblur=()=>{lightGesture=null;};
+  }
+  $('resetLighting').onclick=()=>changeLight(()=>{
+    for(const key of ['lighting','sun']){
+      if(!sheetModel&&raw[key]) all[key]=structuredClone(raw[key]);
+      else delete all[key];
+    }
+  });
+}
