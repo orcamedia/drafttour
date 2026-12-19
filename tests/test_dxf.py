@@ -51,7 +51,8 @@ class ReadBack(unittest.TestCase):
         self.same(q)
         self.assertEqual(sorted(d.mm for d in self.plan.dims), sorted(d.mm for d in q.dims))
         self.assertEqual(len(self.plan.items), len(q.items))
-        self.assertEqual(sorted((i.type, i.turn) for i in self.plan.items), sorted((i.type, i.turn) for i in q.items))
+        kinds = lambda m: sorted((i.type, round(i.turn * 90 - i.angle) % 360, i.model or '', i.opts.get('seats', -1)) for i in m.items)
+        self.assertEqual(kinds(self.plan), kinds(q))
 
     def test_turned_moved_and_in_inches(self):
         def change(doc):

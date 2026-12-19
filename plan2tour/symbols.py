@@ -71,6 +71,11 @@ def table(w, l, o):
     return 'A-FURNITURE', [box(w, l)], [s for x in xs for s in chair(x, -l / 2) + chair(x, l / 2, -1)] + ([turned(s) for k in (-1, 1) for s in chair(0, -w / 2, 1) for s in [(s, k)]] if o.get('ends') else [])
 
 
+def seat(w, l, o):
+    t = l / 2
+    return 'A-FURNITURE', [rounded(-w / 2, -t, w / 2, t, min(w, l) * .2)], [line(-w / 2 + w * .12, t - l * .14, w / 2 - w * .12, t - l * .14)]
+
+
 def turned(a):
     """A chair drawn below the table, moved to the right (k=1) or left (k=-1) end."""
     (kind, pts, closed), k = a
@@ -114,7 +119,7 @@ def plant(w, l, o):
 SYMBOLS = dict(desk=desk, bench=bench, sofa=sofa, coffee_table=coffee_table, table=table, basin=basin, wc=wc, bed=bed,
                plant=plant, counter=plain('A-JOINERY'), kitchen=plain('A-JOINERY'), shelf=plain('A-JOINERY', True),
                cupboard=plain('A-JOINERY', True), cabinet=plain('A-JOINERY'), rug=plain('A-FURNITURE'), box=plain('A-FURNITURE'), bar=bar, fridge=plain('A-JOINERY', True), divider=plain('A-WORKSTATION'),
-               screen=plain('A-FURNITURE'))
+               screen=plain('A-FURNITURE'), chair=seat)
 
 
 def svg(shapes):

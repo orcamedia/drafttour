@@ -29,8 +29,8 @@ sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0
   const pm = new T.PMREMGenerator(rend); scene.environment = pm.fromScene(e, .04).texture; pm.dispose(); }
 
 // ---------- building and furniture (scene.js), coloured here and lit by the baked light when there is one
-for (const f of FL) { f.SC = buildScene(T, f.P); f.total = f.SC.parts.reduce((a, p) => a + p.geo.attributes.position.count, 0); }
-const SC = FL[0].SC, BAKED = typeof LIGHT !== 'undefined' && LIGHT && FL.every(f => LIGHT[f.i]?.n === f.total), KL = BAKED ? LIGHT[0].top * Math.PI : 0;
+const shared = {}; for (const f of FL) { f.SC = buildScene(T, { ...f.P, items: ownItems(f.P.items) }); f.TH = buildThings(T, f.P, MODELS, shared); f.more = f.TH.reduce((a, t) => a + t.p.n, 0); f.total = f.SC.parts.reduce((a, p) => a + p.geo.attributes.position.count, 0); }
+const SC = FL[0].SC, BAKED = typeof LIGHT !== 'undefined' && LIGHT && FL.every(f => LIGHT[f.i]?.n === f.total && (LIGHT[f.i].m || 0) === f.more), KL = BAKED ? LIGHT[0].top * Math.PI : 0;
 if (BAKED) for (const f of FL) f.L = LIGHT[f.i];
 if (BAKED) { // read the light maps inside each surface only: at its edge the map next to it would show as a dotted line
   for (const n of ['uv_pars_vertex', 'uv_pars_fragment']) T.ShaderChunk[n] = T.ShaderChunk[n].replace('varying vec2 vLightMapUv;', n === 'uv_pars_vertex' ? 'centroid out vec2 vLightMapUv;' : 'centroid in vec2 vLightMapUv;');
@@ -63,6 +63,9 @@ const painted = {}, std = (o, light) => new T.MeshStandardMaterial({ roughness: 
 const matOf = (n, flat) => { const d = now.SC.MATS[n], t = flat && d.t ? painted[n] ||= PAINT[d.t](d.c) : null; return std({ color: t ? 0xffffff : d.c, map: t, roughness: d.r ?? .95, metalness: BAKED ? (d.m || 0) * .5 : d.m || 0, side: d.two ? T.DoubleSide : T.FrontSide }, flat && lm('atlas')); };
 const lit = m => { if (!BAKED) return m; m.defines = { ...m.defines, USE_VLIGHT: '' }; m.onBeforeCompile = s => { s.vertexShader = 'attribute vec3 light;varying vec3 vLight;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nvLight=light*light*${KL.toFixed(4)};`); s.fragmentShader = 'varying vec3 vLight;\n' + s.fragmentShader; }; return m; };
 
+// pictures of the models (things.js): one material for each piece, shared by every copy
+const picture = (src, srgb) => { const t = new T.Texture(); if (srgb) t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = aniso; waiting.push(image(src).then(i => { t.image = i; t.needsUpdate = true; })); return t; }, waiting = [], image = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+const skins = {}, skin = ({ name, k, p }) => skins[name + '|' + k] ||= (() => { const rough = p.rough ? picture(p.rough) : null; return lit(std({ color: p.c, map: p.map ? picture(p.map, true) : null, normalMap: p.bump ? picture(p.bump) : null, roughnessMap: rough, metalnessMap: rough, roughness: p.r, metalness: BAKED ? p.m * .6 : p.m, side: p.two ? T.DoubleSide : T.FrontSide, alphaTest: p.holes || 0 })); })();
 const geoOf = a => { const g = new T.BufferGeometry(); for (const [k, v, n, norm] of a) g.setAttribute(k, new T.BufferAttribute(v, n, norm)); return g; };
 const add = (g, geo, mat, shadow = true) => { const m = new T.Mesh(geo, mat); m.matrixAutoUpdate = false; m.castShadow = m.receiveShadow = shadow; now.g[g].add(m); return m; };
 const sorted = (list, f) => { const o = {}; for (const i of list) (o[i.g + '|' + i.mat] ||= []).push(i); for (const k in o) f(...k.split('|'), o[k]); };
@@ -78,6 +81,8 @@ sorted(SC.parts, (g, mat, list) => { const n = list.reduce((a, p) => a + p.geo.a
 sorted(SC.glass.map(p => ({ ...p, mat: 'glass' })), (g, _, list) => { const P = new Float32Array(list.reduce((a, p) => a + p.geo.attributes.position.array.length, 0)); let o = 0; for (const p of list) { P.set(p.geo.attributes.position.array, o); o += p.geo.attributes.position.array.length; } const m = add(g, geoOf([['position', P, 3]]), new T.MeshBasicMaterial({ color: 0xb9c5c0, transparent: true, opacity: .13, depthWrite: false }), false); m.renderOrder = 3; });
 sorted(SC.lamps, (g, mat, list) => { const P = []; for (const p of list) for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) for (let i = 0; i < 3; i++) P.push(p.o[i] + p.u[i] * a + p.v[i] * b); add(g, geoOf([['position', new Float32Array(P), 3]]), new T.MeshBasicMaterial({ color: mat === 'c' ? 0xffd79a : 0xfff5e6, toneMapped: false }), false); });
 
+f.tLight = []; { let o = 0; for (const t of f.TH) { let g = t.geo; if (BAKED) { g = new T.BufferGeometry(); g.setIndex(t.geo.index); for (const n in t.geo.attributes) g.setAttribute(n, t.geo.attributes[n]); const V = new Uint8Array(t.p.n * 3); g.setAttribute('light', new T.BufferAttribute(V, 3, true)); f.tLight.push([V, o]); } o += t.p.n; add(t.g, g, skin(t)).matrix.copy(t.matrix); } }
+
 const fm = std({ map: planks, roughness: .5 }, lm('floor')), tm = std({ map: tiles, roughness: .35 }, lm('floor')); f.swap.push([fm, 'floor'], [tm, 'floor']);
 sheet('base', whole(P.floor), 0, true, fm); const tiled = f.rooms.filter(r => r.tile).flatMap(r => r.poly ? [shapeOf(r.poly)] : r.rects.map(([a, b, c, e]) => shapeOf([[a, b], [c, b], [c, e], [a, e]]))); if (tiled.length) sheet('base', tiled, .004, true, tm);
 sheet('ceil', whole(P.roof), M(CEIL), false, std({ map: PAINT.plaster(SC.MATS.ceil.c), roughness: 1 }, lm('ceil')));
@@ -90,8 +95,8 @@ if (!f.i) { const k = 1024 / (SIZE * 1.3), o = SIZE * .15, t = tex(1024, 1024, g
 FL.forEach(raise); scene.updateMatrixWorld(true);
 
 // load the light images, then start drawing
-const image = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
-const ready = BAKED ? Promise.all(FL.flatMap(f => [...['atlas', 'atlas0', 'floor', 'floor0', 'ceil'].filter(n => f.L[n]).map(async n => { const t = lm(n, f); t.image = await image(f.L[n]); t.needsUpdate = true; }), image(f.L.small).then(i => { const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; for (let k = 0; k < f.total; k++) for (let j = 0; j < 3; j++) f.VL[k * 3 + j] = d[k * 4 + j]; for (const [V, to, from, n] of f.vAttr) V.set(f.VL.subarray(from, from + n), to); })])) : Promise.resolve();
+const colours = async (src, n) => { const i = await image(src), c = document.createElement('canvas'), V = new Uint8Array(n * 3); c.width = i.width; c.height = i.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; for (let k = 0; k < n; k++) for (let j = 0; j < 3; j++) V[k * 3 + j] = d[k * 4 + j]; return V; };
+const ready = Promise.all(waiting).then(() => BAKED ? Promise.all(FL.flatMap(f => [...['atlas', 'atlas0', 'floor', 'floor0', 'ceil'].filter(n => f.L[n]).map(async n => { const t = lm(n, f); t.image = await image(f.L[n]); t.needsUpdate = true; }), colours(f.L.small, f.total).then(V0 => { f.VL = V0; for (const [V, to, from, n] of f.vAttr) V.set(f.VL.subarray(from, from + n), to); }), ...(f.more ? [colours(f.L.things, f.more).then(all => { for (const [V, o] of f.tLight) V.set(all.subarray(o * 3, o * 3 + V.length)); })] : [])])) : null);
 
 // ---------- dimensions lying on the ground
 const dimG = new T.Group(); scene.add(dimG);

@@ -42,6 +42,8 @@ it is the reference for the format. Replace the example's contents, do not add t
 - Not supported: sloped ceilings, rooms two storeys high, spiral stairs, lifts. Say so before starting.
 - Put `~` before room sides you scaled from the image.
 - Draw what the plan shows. Furniture you add gets `added: true`.
+- For a more realistic look, give items a `model` from the library (listed in the README under Realistic furniture), where one fits the style.
+  Use a brand's own model only if the person has the right to share it.
 - Do not invent doors or walls. If something is unclear, choose the likeliest reading, put it in `notes`, and ask.
 - Copy the image into the project folder and fill in `reference`, so the tracing can be checked.
 

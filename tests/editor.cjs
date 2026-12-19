@@ -5,7 +5,7 @@ function node(id) {
   return nodes[id] ??= {style:{},classList:{contains:()=>false},setAttribute(){},replaceChildren(){},click(){this.onclick();}};
 }
 const context=vm.createContext({
-  structuredClone,console,document:{getElementById:node},window:{addEventListener(name,fn){if(name==='beforeunload') context.leave=fn;}},Option:class{},assert
+  structuredClone,atob,console,document:{getElementById:node},window:{addEventListener(name,fn){if(name==='beforeunload') context.leave=fn;}},Option:class{},assert
 });
 const html=fs.readFileSync(process.argv[2],'utf8');
 for(const [,script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) vm.runInContext(script,context);

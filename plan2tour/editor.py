@@ -4,7 +4,7 @@ from pathlib import Path
 
 import yaml
 
-from . import web
+from . import models, web
 from .symbols import SYMBOLS, svg
 
 
@@ -17,11 +17,13 @@ def write(m, out):
     for name, symbol in SYMBOLS.items():
         _, outline, detail = symbol(1000, 1000, {})
         shapes[name] = svg(outline + detail)
-    data = dict(raw=raw, source=source, models=[web.data(f, m.floors) for f in m.floors], name=m.name, tour=m.tour, start=m.start, shapes=shapes)
+    data = dict(raw=raw, source=source, models=[web.data(f, m.floors) for f in m.floors], name=m.name, tour=m.tour, start=m.start, shapes=shapes,
+                library={n: {**q, 'prims': [{k: v for k, v in p.items() if k not in ('map', 'bump', 'rough')} for p in q['prims']]} for n, q in models.used(m.floors).items()})
     base = Path(__file__).parent
     page = (base / 'editor/index.html').read_text()
     for name, value in [('three', (base / 'vendor/three.min.js').read_text()),
                         ('scene', (base / 'viewer/scene.js').read_text()),
+                        ('things', (base / 'viewer/things.js').read_text()),
                         ('data', 'const DATA=' + json.dumps(data, default=str, allow_nan=False).replace('<', r'\u003c') + ';'),
                         ('app', (base / 'editor/app.js').read_text())]:
         page = page.replace(f'<!--{name}-->', '<script>' + value.replace('</script', r'<\/script') + '</script>')

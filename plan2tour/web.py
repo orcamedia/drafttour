@@ -5,7 +5,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 from shapely.geometry import LineString
 from shapely.ops import unary_union
-from . import stairs
+from . import models, stairs
 from .model import ft_in, polys, shape_of
 from .symbols import SYMBOLS, svg
 
@@ -38,7 +38,7 @@ def data(m, floors=()):
 
     def item(i):
         _, outline, detail = SYMBOLS[i.type](i.w, i.l, i.opts)
-        return dict(type=i.type, x=i.x, d=i.d, w=i.w, l=i.l, turn=i.turn, angle=i.angle, added=i.added, svg=svg(outline), detail=svg(detail), **i.opts)
+        return dict(type=i.type, x=i.x, d=i.d, w=i.w, l=i.l, turn=i.turn, angle=i.angle, added=i.added, svg=svg(outline), detail=svg(detail), **({'model': i.model} if i.model else {}), **i.opts)
     return dict(
         title=m.title, level=m.level, y=m.elevation, floor=polys(m.shell.difference(unary_union([q.hole for q in m.below]))), roof=polys(m.shell.difference(unary_union([q.hole for q in m.stairs]))),
         stairs=[steps(q) for q in m.stairs], voids=m.voids, slab=slab(), leans=[ring(LineString([q[:2], q[2:]]).buffer(t / 2 + 20, cap_style='square')) for q, t in m.slants],
@@ -66,7 +66,8 @@ def write(m, out, light=None):
                      NOTES='\n'.join(f'<li>{html.escape(n)}</li>' for n in notes)).items():
         page = page.replace('{{' + k + '}}', v)
     code = {'plan-data.js': 'const PLAN=' + json.dumps(whole(m), separators=(',', ':')) + ';', 'light.js': light if light else 'const LIGHT=null;',
-            'three.min.js': (VIEWER.parent / 'vendor/three.min.js').read_text(), **{f: (VIEWER / f).read_text() for f in ('scene.js', 'vr.js', 'app.js')}}
+            'models.js': 'const MODELS=' + json.dumps(models.used(m.floors), separators=(',', ':')) + ';',
+            'three.min.js': (VIEWER.parent / 'vendor/three.min.js').read_text(), **{f: (VIEWER / f).read_text() for f in ('scene.js', 'things.js', 'vr.js', 'app.js')}}
     for name, js in code.items():
         tag = f'<script src="{name}"></script>'
         assert tag in page, name

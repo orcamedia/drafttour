@@ -47,18 +47,26 @@ partitions:
   - {line: [4500, 1200, 6500, 1200], gaps: [[5600, 6500]]}       # showers
   - {line: [13100, 1200, 14800, 1200], gaps: [[13100, 13900]]}
 
-items:
+items:                            # model: a realistic piece from plan2tour/library. at: [x, d] keeps its real size
   # living room
   - {type: rug, at: [500, 5500, 3600, 8300]}
   - {type: sofa, at: [700, 7600, 3300, 8500], face: up}
-  - {type: sofa, at: [3750, 5900, 4550, 6800], face: left}
-  - {type: coffee_table, at: [1400, 6300, 2600, 6900]}
-  - {type: cabinet, at: [800, 4500, 2900, 4900], face: down}
+  - {type: chair, at: [4050, 6350], face: left, model: armchair}
+  - {type: box, at: [3850, 7500], face: left, model: ottoman}
+  - {type: coffee_table, at: [2000, 6500], model: round_coffee_table}
+  - {type: cabinet, at: [1850, 4765], face: down, model: sideboard}
   - {type: screen, at: [1100, 4500, 2600, 4560], face: down, walk_through: true}
   - {type: plant, at: [700, 9450], size: 1.3}
   # kitchen and dining
-  - {type: table, at: [5300, 6900, 6200, 9100], face: right, chairs: dining}
-  - {type: plant, at: [5750, 7950], above_floor: 750, size: 0.6, walk_through: true}
+  - {type: table, at: [5300, 6900, 6200, 9100], face: right, seats: 0}
+  - {type: chair, at: [5180, 7270], face: right, model: dining_chair}
+  - {type: chair, at: [5180, 8000], face: right, model: dining_chair}
+  - {type: chair, at: [5180, 8730], face: right, model: dining_chair}
+  - {type: chair, at: [6320, 7270], face: left, model: dining_chair}
+  - {type: chair, at: [6320, 8000], face: left, model: dining_chair}
+  - {type: chair, at: [6320, 8730], face: left, model: dining_chair}
+  - {type: plant, at: [5750, 8000], above_floor: 750, model: small_plant, walk_through: true}
+  - {type: plant, at: [5730, 7700], above_floor: 750, model: small_plant, angle: 70, walk_through: true}
   - {type: bar, at: [7700, 7500, 8400, 9300], face: left}
   - {type: kitchen, at: [9380, 7250, 10000, 9150], face: left}
   - {type: fridge, at: [9380, 9150, 10000, 10000], face: left}
@@ -68,13 +76,14 @@ items:
   # study
   - {type: rug, at: [7300, 1300, 9400, 3500]}
   - {type: desk, at: [7300, 300, 9100, 1000], face: down}
-  - {type: cupboard, at: [6600, 1500, 7000, 3500], face: right}
-  - {type: sofa, at: [9100, 2500, 9900, 3400], face: left}
+  - {type: shelf, at: [6975, 2500], face: right, model: steel_shelf}
+  - {type: chair, at: [9240, 2850], face: left, angle: 15, model: lounge_chair}
+  - {type: coffee_table, at: [8130, 2300], face: right, model: stone_coffee_table}
   - {type: plant, at: [9650, 550], size: 1}
   # main bedroom
   - {type: rug, at: [1700, 700, 3900, 3100]}
   - {type: bed, at: [2300, 1000, 4400, 2800], face: left}
-  - {type: box, at: [3980, 500, 4400, 920], height: 480, material: oak}
+  - {type: box, at: [4170, 690], face: left, model: side_table}
   - {type: box, at: [3980, 2880, 4400, 3120], height: 480, material: oak}
   - {type: cupboard, at: [200, 3800, 2700, 4400], face: up}
   - {type: plant, at: [560, 560], size: 1.3}
@@ -84,8 +93,8 @@ items:
   # guest bedroom
   - {type: rug, at: [10400, 1000, 12500, 3100]}
   - {type: bed, at: [10950, 1300, 13000, 2800], face: left}
-  - {type: box, at: [12600, 800, 13000, 1220], height: 480, material: oak}
-  - {type: cupboard, at: [11500, 3800, 13000, 4400], face: up}
+  - {type: box, at: [12760, 990], face: left, model: side_table}
+  - {type: shelf, at: [12350, 4140], face: up, model: drawer_shelf}
   - {type: plant, at: [10450, 520], size: 1}
   # bathroom
   - {type: basin, at: [14300, 2600, 14800, 3700], face: left}
@@ -96,6 +105,7 @@ items:
   - {type: box, at: [11750, 4500, 12750, 4530], above_floor: 1050, height: 1100, material: char, walk_through: true}
   - {type: box, at: [11600, 6600, 13200, 7000], height: 430, material: leather}
   - {type: plant, at: [14400, 6600], size: 1.3}
+  - {type: shelf, at: [10780, 6810], face: up, model: cube_shelf}
 
 fittings:
   - {type: panel, at: [4850, 6500, 6650, 9500]}

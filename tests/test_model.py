@@ -63,7 +63,7 @@ class PlanTests(unittest.TestCase):
     def test_seats(self):
         self.raw['items'].append(dict(type='bar', at=[1000, 2000, 2200, 2500], seats=0))
         self.load()
-        self.raw['items'][-1]['type'] = 'table'
+        self.raw['items'][-1]['type'] = 'bench'
         with self.assertRaisesRegex(model.PlanError, 'seats'):
             self.load()
 

@@ -19,6 +19,7 @@ from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.ops import unary_union
 from shapely.strtree import STRtree
 from .model import ft_in
+from .models import LIBRARY
 from .symbols import SYMBOLS
 
 UNITS = dict(mm=1, cm=10, dm=100, m=1000, ft=304.8)
@@ -702,6 +703,9 @@ def find_items(raw, outline, solid):
             b = [round(at[0] - w / 2), round(at[1] - l / 2), round(at[0] + w / 2), round(at[1] + l / 2)]
             items.append(NS(type=kind, at=b, face=('down', 'right', 'up', 'left')[t]))
             if hasattr(k, 'angle'): items[-1].angle = k.angle
+            look = re.search(r'_M_([A-Z_]+?)(?:\$|$)', k.name)      # the model it is shown with
+            look = look[1].lower() if look and look[1].lower() in LIBRARY else 'dining_chair' if kind == 'chair' else None
+            items[-1].extra = (', seats: 0' if re.search(r'X\d+_0(_|$)', k.name) and kind in ('table', 'bar') else '') + (f', model: {look}' if look else '')
             taken.add(k.group)
             continue
         if min(w, l) < 100:

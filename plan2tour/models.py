@@ -1,0 +1,176 @@
+"""Realistic 3D models for the furniture: the ones in library/, or a .glb file of your own.
+
+A model is read once, its pictures are made smaller, and it goes into the tour as plain numbers, so the page needs no
+extra library and no internet connection.
+"""
+import base64
+import functools
+import hashlib
+import io
+import json
+import struct
+from pathlib import Path
+import numpy as np
+from PIL import Image
+
+HERE = Path(__file__).parent / 'library'
+LIBRARY = json.loads((HERE / 'models.json').read_text())
+HEAVY, MOST = 20000, 200000                                # triangles: say something, refuse
+KIND = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
+WIDE = dict(SCALAR=1, VEC2=2, VEC3=3, VEC4=4, MAT4=16)
+KNOWN = {'KHR_materials_specular', 'KHR_materials_ior', 'KHR_materials_clearcoat', 'KHR_materials_sheen', 'KHR_materials_emissive_strength',
+         'KHR_mesh_quantization'}                          # safe to ignore, or read below
+
+
+class ModelError(Exception):
+    pass
+
+
+def find(name, home):
+    """The file behind the name in plan.yaml: a library model, or a .glb inside the project's folder."""
+    if name in LIBRARY:
+        return HERE / f'{name}.glb'
+    if not name.lower().endswith('.glb'):
+        raise ModelError(f'there is no model "{name}". Available: {", ".join(LIBRARY)}, or a .glb file in the project folder')
+    p = (home / name).resolve()
+    if home.resolve() not in p.parents:
+        raise ModelError(f'{name} has to be inside the project folder')
+    if not p.is_file():
+        raise ModelError(f'{name} was not found in {home}')
+    return p
+
+
+def read(path):
+    s = path.stat()
+    return _read(path, s.st_mtime_ns, s.st_size)
+
+
+@functools.lru_cache(None)
+def _read(path, *_):
+    try:
+        return unpack(path.read_bytes())
+    except ModelError as e:
+        raise ModelError(f'{path.name}: {e}')
+    except (KeyError, IndexError, ValueError, TypeError, AttributeError, struct.error, OSError) as e:
+        raise ModelError(f'{path.name} could not be read as a .glb model ({type(e).__name__}: {e})')
+
+
+def unpack(raw):
+    """The size in mm and, for every material, the corners, triangles and pictures."""
+    if raw[:4] != b'glTF' or struct.unpack_from('<I', raw, 4)[0] != 2:
+        raise ModelError('this is not a glTF 2 binary file')
+    at, chunks = 12, {}
+    while at + 8 <= len(raw):
+        n, kind = struct.unpack_from('<I4s', raw, at)
+        chunks.setdefault(kind, raw[at + 8:at + 8 + n]); at += 8 + n
+    g, data = json.loads(chunks[b'JSON']), chunks.get(b'BIN\0', b'')
+    odd = set(g.get('extensionsRequired') or []) - KNOWN
+    if odd:
+        raise ModelError(f'it is stored with {", ".join(sorted(odd))}, which is not supported. Export it from Blender as a plain .glb, without compression')
+
+    def view(i):
+        v = g['bufferViews'][i]
+        if g['buffers'][v['buffer']].get('uri'): raise ModelError('its data is in another file. Export one .glb file with everything inside')
+        a = v.get('byteOffset', 0)
+        return data[a:a + v['byteLength']], v.get('byteStride')
+
+    def numbers(i):
+        a = g['accessors'][i]
+        if 'sparse' in a or 'bufferView' not in a: raise ModelError('it uses sparse data, which is not supported')
+        b, stride = view(a['bufferView'])
+        t, w, n, off = np.dtype(KIND[a['componentType']]).newbyteorder('<'), WIDE[a['type']], a['count'], a.get('byteOffset', 0)
+        q = np.ndarray((n, w), t, b, off, (stride or t.itemsize * w, t.itemsize))
+        if a.get('normalized'): return np.maximum(q / np.iinfo(t).max, -1)
+        return q.astype(np.int64 if t.kind in 'iu' else np.float64)
+
+    def picture(o, size, quality=80):
+        """(the picture for the page, the average colour it shows)."""
+        if not o: return None, None
+        q = g['images'][g['textures'][o['index']]['source']]
+        if 'bufferView' not in q: raise ModelError('its pictures are in other files. Export one .glb file with everything inside')
+        im = Image.open(io.BytesIO(view(q['bufferView'])[0]))
+        im = im.convert('RGBA' if 'A' in im.mode or 'transparency' in im.info else 'RGB')
+        im.thumbnail((size, size))
+        b = io.BytesIO(); im.save(b, 'WEBP', quality=quality, method=6)
+        return 'data:image/webp;base64,' + base64.b64encode(b.getvalue()).decode(), np.asarray(im, float)[..., :3].reshape(-1, 3).mean(0) / 255
+
+    def place(n):
+        if 'matrix' in n: return np.array(n['matrix'], float).reshape(4, 4).T
+        x, y, z, w = n.get('rotation', (0, 0, 0, 1))
+        r = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+                      [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+        m = np.eye(4); m[:3, :3] = r * np.array(n.get('scale', (1, 1, 1)), float); m[:3, 3] = n.get('translation', (0, 0, 0))
+        return m
+
+    found = []                                             # every piece of every mesh, put where the file says
+
+    def walk(i, m, deep=0):
+        if deep > 60: raise ModelError('its parts are nested without end')
+        n = g['nodes'][i]; m = m @ place(n)
+        for p in g['meshes'][n['mesh']]['primitives'] if 'mesh' in n else []:
+            if p.get('mode', 4) != 4: continue
+            pos = numbers(p['attributes']['POSITION'])
+            idx = numbers(p['indices']).ravel() if 'indices' in p else np.arange(len(pos))
+            if len(idx) < 3: continue
+            if idx.max() >= len(pos): raise ModelError('it points to corners that do not exist')
+            idx = idx[:len(idx) // 3 * 3]
+            pos = pos @ m[:3, :3].T + m[:3, 3]
+            if np.linalg.det(m[:3, :3]) < 0: idx = idx.reshape(-1, 3)[:, ::-1].ravel()
+            if 'NORMAL' in p['attributes']: nor = numbers(p['attributes']['NORMAL']) @ np.linalg.inv(m[:3, :3])
+            else:
+                nor, t = np.zeros_like(pos), idx.reshape(-1, 3)
+                f = np.cross(pos[t[:, 1]] - pos[t[:, 0]], pos[t[:, 2]] - pos[t[:, 0]])
+                for c in range(3): np.add.at(nor, t[:, c], f)
+            nor = nor / np.maximum(np.linalg.norm(nor, axis=1, keepdims=True), 1e-12)
+            uv = numbers(p['attributes']['TEXCOORD_0']).astype(float) if 'TEXCOORD_0' in p['attributes'] else None
+            if not np.isfinite(pos).all(): raise ModelError('it has corners without a position')
+            found.append((p.get('material'), pos, nor, uv, idx))
+        for c in n.get('children', []): walk(c, m, deep + 1)
+    for i in g['scenes'][g.get('scene', 0)]['nodes']: walk(i, np.eye(4))
+    if not found: raise ModelError('there is nothing to show in it')
+    tris = sum(len(q[4]) for q in found) // 3
+    if tris > MOST: raise ModelError(f'it has {tris} triangles, far too many for a web page. Make it lighter with plan2tour/library/shrink.py')
+
+    every = np.concatenate([q[1] for q in found]); lo, hi = every.min(0), every.max(0)
+    if (hi - lo).min() < 1e-4: raise ModelError('it is flat')
+    move = np.array([(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2])      # it stands on the floor, around its middle
+    code = lambda a, t: base64.b64encode(np.ascontiguousarray(a, np.dtype(t).newbyteorder('<')).tobytes()).decode()
+
+    def small(a):                                          # 16 bits between the lowest and the highest value
+        a0 = a.min(0); k = np.maximum(a.max(0) - a0, 1e-9) / 65535
+        return dict(lo=[round(float(v), 7) for v in a0], k=[float(f'{v:.6g}') for v in k], d=code(np.round((a - a0) / k), np.uint16))
+    prims = []
+    for mat in dict.fromkeys(q[0] for q in found):         # one piece for every material
+        qs, at = [q for q in found if q[0] == mat], 0
+        ix = []
+        for q in qs: ix.append(q[4] + at); at += len(q[1])
+        M = g['materials'][mat] if mat is not None else {}
+        pbr = M.get('pbrMetallicRoughness', {})
+        c = np.array(pbr.get('baseColorFactor', (1, 1, 1, 1)), float)
+        uv = np.concatenate([q[3] for q in qs]) if all(q[3] is not None for q in qs) else None
+        pic, mean = picture(pbr.get('baseColorTexture'), 1024) if uv is not None else (None, None)
+        bump, _ = picture(M.get('normalTexture'), 512, 85) if uv is not None else (None, None)
+        rough, _ = picture(pbr.get('metallicRoughnessTexture'), 512, 70) if uv is not None else (None, None)
+        srgb = np.where(c[:3] <= .0031308, c[:3] * 12.92, 1.055 * np.maximum(c[:3], 0) ** (1 / 2.4) - .055).clip(0, 1)
+        hexa = lambda v: '#' + ''.join(f'{int(round(x * 255)):02x}' for x in v)
+        e = dict(n=at, pos=small(np.concatenate([q[1] for q in qs]) - move), nor=code(np.round(np.concatenate([q[2] for q in qs]) * 127), np.int8),
+                 idx=code(np.concatenate(ix), np.uint16 if at < 65536 else np.uint32), c=hexa(srgb), mean=hexa(srgb * (mean if mean is not None else 1)),
+                 r=pbr.get('roughnessFactor', 1), m=pbr.get('metallicFactor', 1))
+        if uv is not None: e['uv'] = small(uv)
+        for k, v in dict(map=pic, bump=bump, rough=rough).items():
+            if v: e[k] = v
+        if M.get('doubleSided'): e['two'] = 1
+        if M.get('alphaMode', 'OPAQUE') != 'OPAQUE': e['holes'] = M.get('alphaCutoff', .5)
+        prims.append(e)
+    return dict(size=[round(float(v) * 1000, 1) for v in hi - lo], triangles=tris, prims=prims)
+
+
+def used(floors):
+    """Every model the plan uses, by the name written in it."""
+    return {i.model: read(i.file) for f in floors for i in f.items if i.model}
+
+
+def mark(floors):
+    """A fingerprint of the shapes and colours that block and bounce the light."""
+    keep = lambda p: {k: v for k, v in p.items() if k not in ('map', 'bump', 'rough')}
+    return {n: hashlib.sha256(json.dumps([keep(p) for p in q['prims']], sort_keys=True).encode()).hexdigest()[:16] for n, q in used(floors).items()}

@@ -78,6 +78,27 @@ give Claude a floor plan and ask for a 3D tour. Without Claude, write the projec
 
 The starter file explains each setting. `projects/reef-house` uses them all.
 
+## Realistic furniture
+
+Any item can be shown with a real 3D model instead of the built-in shape. The floor plan, the CAD drawing and the
+walking routes work as before.
+
+    items:
+      - {type: chair, at: [4050, 6350], face: left, model: armchair}       # [x, d] of its middle: keeps the model's real size
+      - {type: cabinet, at: [800, 4500, 2900, 4900], model: sideboard}     # four numbers: fitted to this footprint
+      - {type: box, at: [2000, 3000], model: my-sofa.glb}                  # your own file, inside the project folder
+
+In the library: `armchair`, `lounge_chair`, `ottoman`, `dining_chair`, `round_coffee_table`, `stone_coffee_table`, `side_table`, `sideboard`, `drawer_shelf`, `steel_shelf`, `cube_shelf`, `small_plant`. `type` decides the symbol on the drawing; `chair` always needs a model.
+For a table with separate chairs, give the table `seats: 0`.
+
+Each model adds about 0.1 to 0.4 MB to the tour. Your own `.glb` should have its pictures inside, be uncompressed and stay
+under 20,000 triangles. This makes a heavy model lighter (the last two numbers are triangles and texture pixels):
+
+    blender -b --factory-startup -P plan2tour/library/shrink.py -- heavy.glb projects/acme-house/my-sofa.glb 5000 1024
+
+Check the licence of a model before you share a tour with it: anyone with the file can take the model out of it. Models
+change the light, so bake again after adding them.
+
 ## Start from a CAD drawing (DXF)
 
 If the client has a DXF, most of the plan can be read from it:
@@ -203,6 +224,9 @@ elsewhere: add `--projects some/folder` to any command.
 MIT, see [LICENSE](LICENSE). Copyright 2026 Orca Media Group.
 
 Contributors: Ibrahim Areef, Hamdhoon W.
+
+The furniture models in `plan2tour/library` come from [Poly Haven](https://polyhaven.com) and were made lighter for the web.
+They are [CC0](https://polyhaven.com/license), free for any use. Thanks to Amin, Caspian Fortune, James Ray Cock, Kuutti Siitonen, Patrik Pangerl, Ulan Cabanilla, Vibrant Nordic.
 
 Includes [three.js](https://threejs.org) (MIT, `plan2tour/vendor/LICENSE`). Parts of the
 viewer's page and styling are adapted from the `floorplan-walkthrough` skill by Hamdhoon W, used with permission.

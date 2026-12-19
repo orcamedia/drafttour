@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter
-from .. import web
+from .. import models, web
 
 HERE = Path(__file__).parent
 TOP = 3.2                                                  # brightest light that can be stored
@@ -42,13 +42,14 @@ def light(m, project, bake, samples):
 def floor_light(m, floors, project, bake, samples):
     plan = {k: v for k, v in web.data(m, floors).items() if k in GEOMETRY} | dict(sun=m.sun)
     plan['items'] = [{k: v for k, v in i.items() if k not in ('svg', 'detail')} for i in plan['items']]
+    if any(i.model for i in m.items): plan['models'] = models.mark([m])
     text = json.dumps(plan, sort_keys=True)
     key = hashlib.sha256((text + (HERE.parent / 'viewer/scene.js').read_text()).encode()).hexdigest()[:16]
     kept = project / 'light' / (f'light-{m.level + 1}.js' if m.level else 'light.js')
     if bake:
         kept.parent.mkdir(exist_ok=True)
         t = time.time()
-        kept.write_text(run(text, key, samples))
+        kept.write_text(run(text, key, samples, models.used([m])))
         return kept.read_text(), f'baked in {time.time() - t:.0f} s, {kept.stat().st_size / 1e6:.1f} MB'
     if not kept.exists():
         return None, 'simple live light. Add --bake for realistic light'
@@ -64,12 +65,13 @@ def program(name, env, *places):
     return p
 
 
-def run(plan, key, samples):
+def run(plan, key, samples, shapes):
     node = program('node', 'NODE', '/usr/local/bin/node', '/opt/homebrew/bin/node')
     blender = program('blender', 'BLENDER', '/Applications/Blender.app/Contents/MacOS/Blender', r'C:\Program Files\Blender Foundation\Blender\blender.exe')
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
         (d / 'plan.json').write_text(plan)
+        (d / 'models.json').write_text(json.dumps(shapes))
         r = subprocess.run([node, str(HERE / 'export.js'), str(d / 'plan.json'), str(d)], capture_output=True, text=True)
         if r.returncode: raise BakeError(r.stderr[-1500:])
         r = subprocess.run([blender, '-b', '--factory-startup', '--python-exit-code', '1', '-P', str(HERE / 'blender_bake.py'), '--', str(d), str(samples)], capture_output=True, text=True)
@@ -93,9 +95,15 @@ def pack(d, key):
                 x, y, w, h, _ = p['lm']
                 raw[n][y:y + h, x:x + w] = smooth(raw[n][y:y + h, x:x + w], .6)
     out = dict(key=key, top=TOP, n=S['total'])
+    small = weld(raw.pop('small'), d)
+    raw['small'] = small[:S['total']]
+    if S['corners']:                                       # a model has one value for each of its corners
+        i = np.fromfile(d / 'index.u32', np.uint32)
+        n = np.bincount(i, minlength=S['corners'])
+        raw['things'] = np.stack([np.bincount(i, small[S['total']:, c], S['corners']) / np.maximum(n, 1) for c in range(3)], -1)
+        out['m'] = S['corners']
     for n, a in raw.items():
-        if n == 'small':
-            a = weld(a, d)
+        if n in ('small', 'things'):
             side = int(np.ceil(len(a) ** .5))
             a = np.concatenate([a, np.zeros((side * side - len(a), 3))]).reshape(side, side, 3)
             im, fmt, o = np.sqrt(np.clip(a * k / TOP, 0, 1)), 'PNG', dict(optimize=True)

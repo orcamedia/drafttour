@@ -1,6 +1,6 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const {raw, models, shapes, source} = DATA;
+const {raw, models, shapes, source, library} = DATA;
 const X = Math.max(...models.map(m => m.X)), Y = Math.max(...models.map(m => m.Y)), span = Math.max(X, Y);
 let floor = 0, M = models[0]; // the floor on screen
 const types = {walls:'Wall', doors:'Door', windows:'Window', items:'Furniture'};
@@ -19,8 +19,9 @@ const records = () => Object.keys(types).flatMap(key => (plan[key] || []).map((o
     return {id,key,i,obj,name,points,x,y,w:Math.max(...xs)-x,h:Math.max(...ys)-y};
   }
   const pos = Array.isArray(obj.at) ? obj.at : obj;
-  const r = 240*(obj.size || 1);
-  const [x,y,b,d] = pos.length===2 ? [pos[0]-r,pos[1]-r,pos[0]+r,pos[1]+r] : pos;
+  const real = obj.model && library[obj.model].size, side = ['left','right'].includes(obj.face); // a model at a point has its own size
+  const [rx,ry] = real ? (side?[real[2],real[0]]:[real[0],real[2]]).map(v=>v/2) : [240*(obj.size||1),240*(obj.size||1)];
+  const [x,y,b,d] = pos.length===2 ? [pos[0]-rx,pos[1]-ry,pos[0]+rx,pos[1]+ry] : pos;
   return {id,key,i,obj,name,x,y,w:b-x,h:d-y};
 }));
 const current = () => records().find(o => o.id===selected);
@@ -176,7 +177,7 @@ drawing.onlostpointercapture=()=>{if(drag?.moved) remember(drag.before);drag=nul
 $('objects').onchange=e=>{selected=e.target.value;refresh();};
 $('undo').onclick=()=>restore(past,future);
 $('redo').onclick=()=>restore(future,past);
-$('library').replaceChildren(...['walls','doors','windows',...Object.keys(shapes).sort()].map(k=>new Option(types[k]||title(k),k)));
+$('library').replaceChildren(...['walls','doors','windows',...Object.keys(shapes).filter(k=>k!=='chair').sort()].map(k=>new Option(types[k]||title(k),k)));
 $('library').value='sofa';
 $('add').onclick=()=>edit(()=>{
   const t=$('library').value, key=types[t]?t:'items';
@@ -252,13 +253,14 @@ function makeModel(){
     const [a,b,c,d]=o.line, l=Math.hypot(c-a,d-b)/2, t=thickness(records().find(q=>q.obj===o))/2;
     return {...o,pose:[(a+c)/2,(b+d)/2,Math.atan2(d-b,c-a)*180/Math.PI],at:[-l,-t,l,t]};
   }).map(o=>({...o,z0:o.sill??(o.glazed?100:900),z1:o.head??M.doorH,v:o.at[3]-o.at[1]>o.at[2]-o.at[0]}));
-  const building=buildScene(T,{...M,items,plan:[],doors:[],windows,solid:plan.walls.filter(Array.isArray),fittings:[],hoods:[],slab:null});
+  const building=buildScene(T,{...M,items:ownItems(items),plan:[],doors:[],windows,solid:plan.walls.filter(Array.isArray),fittings:[],hoods:[],slab:null});
   const mats=new Map();
   function mesh(geo,mat){
     if(!mats.has(mat)) mats.set(mat,new T.MeshStandardMaterial({color:building.MATS[mat]?.c||mat,side:T.DoubleSide}));
     scene.add(new T.Mesh(geo,mats.get(mat)));
   }
   for(const {geo,mat} of building.parts) mesh(geo,mat);
+  for(const {geo,p,matrix} of buildThings(T,{items},library)) mesh(geo.clone().applyMatrix4(matrix),p.mean);
   for(const {o,u,v,mat} of building.panels){
     const points=[[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]].flatMap(([i,j])=>o.map((p,k)=>p+u[k]*i+v[k]*j));
     const g=new T.BufferGeometry();

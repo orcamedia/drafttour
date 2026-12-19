@@ -12,7 +12,7 @@ from shapely import prepare, contains_xy
 from shapely.affinity import rotate
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
-from . import stairs
+from . import models, stairs
 from .symbols import SYMBOLS
 
 TURN = {'down': 0, 'right': 1, 'up': 2, 'left': 3}       # quarter turns; a symbol's front faces down at 0
@@ -24,7 +24,7 @@ KEYS = dict(
     floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions items rooms labels dimensions '
           'context fittings stairs', wall='path thickness', stairs='at up shape turn width',
     door='at line thickness hinge swing double inset outside glass', window='at line thickness sill head glazed joints', hood='at sill head',
-    partition='line gaps gaps_on_plan thickness', item='type at face added seats size walk_through above_floor plants ends height material chairs angle', fitting='type at line length height along',
+    partition='line gaps gaps_on_plan thickness', item='type at face added seats size walk_through above_floor plants ends height material chairs angle model', fitting='type at line length height along',
     room='name rects shape size floor label label_height pin stand look short brightness', dim='across down between offset line from mm suffix tour_only', label='text at height',
     context='lines rects arcs', reference='image mm_per_px origin_px', start='at look')
 
@@ -72,18 +72,19 @@ def shape_of(o):
     return o.pose.poly(o.at) if getattr(o, 'pose', None) else box(*o.at)
 
 
-def load(path):
+def load(path, home=None):
+    """home is the project's folder, for a draft that lies somewhere else."""
     try:
         raw = yaml.safe_load(path.read_text()) or {}
     except yaml.YAMLError as e:
         raise PlanError(f'{path} is not valid YAML: {e}')
-    return parse(raw, path)
+    return parse(raw, path, home)
 
 
-def parse(raw, path):
+def parse(raw, path, home=None):
     """Check a plan that is already read: one floor, or a list of floors."""
     if not isinstance(raw, dict) or not raw.get('floors'):
-        m = load_floor(raw, path)
+        m = load_floor(raw, path, home=home)
         if m.stairs:
             raise PlanError(f'{path}: stairs need a floor to lead to. Write the plan as floors: (see projects/_starter/plan.yaml)')
         m.floors, m.level, m.elevation, m.title = [m], 0, 0, ''
@@ -107,7 +108,7 @@ def parse(raw, path):
         if 'height' in f and (type(f['height']) not in (int, float) or not 0 < f['height'] < 1e5):
             raise PlanError(f'{path}: {title}: height must be a number of mm, from this floor to the next')
         try:
-            m = load_floor(one, path, title, below, i == len(raw['floors']) - 1, f.get('height'))
+            m = load_floor(one, path, title, below, i == len(raw['floors']) - 1, f.get('height'), home)
         except PlanError as e:
             raise PlanError(f'{title}: {e}')
         m.level, m.elevation, m.title = i, up, title
@@ -137,7 +138,7 @@ def notes_of(raw):
     return [re.sub(r'\{(\d+)\}', lambda q: f'{q[1]} mm ({ft_in(int(q[1]))})', str(n)) for n in raw.get('notes') or []]
 
 
-def load_floor(raw, path, title='', below=None, last=True, height=None):
+def load_floor(raw, path, title='', below=None, last=True, height=None, home=None):
     bad, warn = [], []
 
     def number(x):
@@ -338,13 +339,26 @@ def load_floor(raw, path, title='', below=None, last=True, height=None):
         t, at = o['type'], o['at']
         if not isinstance(t, str) or t not in SYMBOLS:
             bad.append(f'{w}: unknown type "{t}". Available: {", ".join(sorted(SYMBOLS))}'); continue
-        if not nums(at, (2, 4) if t == 'plant' else 4, w): continue
+        got = None
+        if o.get('model') is not None:
+            try:
+                file = models.find(str(o['model']), home or path.parent)
+                got = models.read(file)
+            except models.ModelError as e:
+                bad.append(f'{w} ({t}): model: {e}'); continue
+            if 'height' in o and o['height'] <= 0: bad.append(f'{w} ({t}): height must be more than 0'); continue
+        elif t == 'chair': bad.append(f'{w}: a chair needs a model, such as dining_chair'); continue
+        if not nums(at, (2, 4) if t == 'plant' or got else 4, w): continue
         if 'size' in o and (not number(o['size']) or o['size'] <= 0):
             bad.append(f'{w}: size must be a positive number')
             continue
-        if 'seats' in o and (type(o['seats']) is not int or o['seats'] < (0 if t == 'bar' else 1)):
-            bad.append(f'{w}: seats must be a whole number, 1 or more (0 only for a bar without stools)')
+        if 'seats' in o and (type(o['seats']) is not int or o['seats'] < (0 if t in ('bar', 'table') else 1)):
+            bad.append(f'{w}: seats must be a whole number, 1 or more (0 only for a bar or a table without seats)')
             continue
+        if got and len(at) == 2:                          # a place: the model keeps its real size
+            side = o.get('face', 'down') in ('left', 'right')
+            a, b = (round(v) / 2 for v in (got['size'][2 if side else 0], got['size'][0 if side else 2]))
+            at = [round(at[0] - a, 1), round(at[1] - b, 1), round(at[0] + a, 1), round(at[1] + b, 1)]
         if t == 'plant' and len(at) == 2:
             r = 240 * o.get('size', 1)
             at = [at[0] - r, at[1] - r, at[0] + r, at[1] + r]
@@ -358,8 +372,13 @@ def load_floor(raw, path, title='', below=None, last=True, height=None):
         if opts.get('material', 'oak') not in MATERIALS: bad.append(f'{w} ({t}): unknown material "{opts["material"]}". Available: {", ".join(MATERIALS)}')
         added, angle = bool(o.get('added')), o.get('angle', 0)
         mid = ((at[0] + at[2]) / 2, (at[1] + at[3]) / 2)
+        if got:
+            real = [round(v) for v in got['size']]
+            sx, sz = (b if r % 2 else a) / got['size'][0], (a if r % 2 else b) / got['size'][2]
+            if max(sx, sz) / min(sx, sz) > 1.15 or not .75 < sx < 1.33: warn.append(f'{w} ({t}): {o["model"]} is really {real[0]} wide and {real[2]} deep, so it looks stretched or resized here. Write at: [x, d] of its middle to keep the real size')
+            if got['triangles'] > models.HEAVY: warn.append(f'{w} ({t}): {o["model"]} has {got["triangles"]} triangles, which is slow on phones and headsets. Make it lighter with plan2tour/library/shrink.py')
         m.items.append(NS(type=t, at=at, x=(at[0] + at[2]) / 2, d=(at[1] + at[3]) / 2, w=b if r % 2 else a, l=a if r % 2 else b,
-                          turn=r, angle=angle, area=rotate(box(*at), angle, mid), opts=opts, added=added, solid=not (added or t == 'rug' or o.get('walk_through'))))
+                          turn=r, angle=angle, model=str(o['model']) if got else None, file=file if got else None, area=rotate(box(*at), angle, mid), opts=opts, added=added, solid=not (added or t == 'rug' or o.get('walk_through'))))
 
     solid_walls = unary_union(m.wall_boxes + slanted + [shape_of(w) for w in m.windows])
     m.slab = 300

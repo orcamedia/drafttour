@@ -83,7 +83,7 @@ def main():
     if not src.exists():
         sys.exit(f'{src} not found. Projects: ' + ', '.join(sorted(p.parent.name for p in root.glob('*/plan.yaml'))))
     try:
-        m = model.load(src)
+        m = model.load(src, project)
     except model.PlanError as e:
         sys.exit(str(e))
     out.mkdir(parents=True, exist_ok=True)

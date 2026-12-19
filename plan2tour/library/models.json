@@ -1,0 +1,14 @@
+{
+  "armchair": {"source": "modern_arm_chair_01", "by": "Vibrant Nordic"},
+  "lounge_chair": {"source": "mid_century_lounge_chair", "by": "Kuutti Siitonen"},
+  "ottoman": {"source": "Ottoman_01", "by": "Caspian Fortune"},
+  "dining_chair": {"source": "dining_chair_02", "by": "James Ray Cock"},
+  "round_coffee_table": {"source": "coffee_table_round_01", "by": "Ulan Cabanilla"},
+  "stone_coffee_table": {"source": "modern_coffee_table_01", "by": "Amin"},
+  "side_table": {"source": "side_table_01", "by": "James Ray Cock"},
+  "sideboard": {"source": "modern_wooden_cabinet", "by": "Patrik Pangerl"},
+  "drawer_shelf": {"source": "drawer_cabinet", "by": "Ulan Cabanilla"},
+  "steel_shelf": {"source": "steel_frame_shelves_03", "by": "Ulan Cabanilla"},
+  "cube_shelf": {"source": "wooden_display_shelves_01", "by": "James Ray Cock"},
+  "small_plant": {"source": "potted_plant_04", "by": "James Ray Cock"}
+}

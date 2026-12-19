@@ -11,6 +11,7 @@ from ezdxf.fonts import fonts
 from ezdxf.enums import TextEntityAlignment as TA
 from . import stairs
 from .model import ft_in, polys
+from .models import LIBRARY
 from .symbols import SYMBOLS
 
 SCALES = [10, 20, 25, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500]
@@ -124,7 +125,7 @@ def draw(m, out, stem, scale=None):
     for i in m.items:
         if i.added:
             continue
-        name = f'{i.type}_{i.w:g}x{i.l:g}' + (f'_{i.opts["seats"]}' if 'seats' in i.opts else '') + ('_ends' if i.opts.get('ends') else '')
+        name = f'{i.type}_{i.w:g}x{i.l:g}' + (f'_{i.opts["seats"]}' if 'seats' in i.opts else '') + ('_ends' if i.opts.get('ends') else '') + (f'_m_{i.model}' if i.model in LIBRARY else '')     # dxf.py reads these names back
         name = name.upper().replace('.', '_')
         layer, outline, detail = SYMBOLS[i.type](i.w, i.l, i.opts)
         if name not in doc.blocks:
