@@ -1,6 +1,6 @@
 // World coordinates are metres, +X right, +Y up, +Z down the plan.
 const defaultSun=[-15.8,15,13.4];
-const lightDefaults={direct:1,sky:1,warmth:.4,softness:.35,lamps:1,exposure:1};
+// web.daylight() supplies lightDefaults from the same settings as the bake.
 function daylightSky(T,settings){
   const {direct,sky,warmth}={...lightDefaults,...settings};
   return new T.Color(0xcce5fa).lerp(new T.Color(0xffc18a),warmth*warmth)

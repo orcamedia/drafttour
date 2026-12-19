@@ -9,11 +9,21 @@ from PIL import ImageDraw, ImageOps
 from shapely.geometry import LineString
 from shapely.ops import unary_union
 from . import models, stairs
-from .model import ft_in, polys, shape_of
+from .model import LIGHT_DEFAULTS, ft_in, polys, shape_of
 from .symbols import SYMBOLS, svg
 
 VIEWER = Path(__file__).parent / 'viewer'
 FONT = VIEWER.parent / 'vendor/instrument-sans'
+
+
+def daylight():
+    return 'const lightDefaults=' + json.dumps(LIGHT_DEFAULTS) + ';\n' + (VIEWER / 'daylight.js').read_text()
+
+
+def viewer_scripts():
+    files = ('scene.js', 'finishes.js', 'things.js', 'vr.js', 'app.js', 'review.js')
+    return {'three.min.js': (VIEWER.parent / 'vendor/three.min.js').read_text(), 'daylight.js': daylight(),
+            **{f: (VIEWER / f).read_text() for f in files}}
 
 
 def template():
@@ -85,7 +95,7 @@ def write(m, out, light=None, review=False):
     code = {'plan-data.js': f'const PLAN={plan};const REVIEW=' + (json.dumps(dict(version=version)) if review else 'null') + ';',
             'light.js': light if light else 'const LIGHT=null;',
             'models.js': 'const MODELS=' + models.script(models.used(m.floors)) + ';',
-            'three.min.js': (VIEWER.parent / 'vendor/three.min.js').read_text(), **{f: (VIEWER / f).read_text() for f in ('scene.js', 'daylight.js', 'finishes.js', 'things.js', 'vr.js', 'app.js', 'review.js')}}
+            **viewer_scripts()}
     for name, js in code.items():
         tag = f'<script src="{name}"></script>'
         assert tag in page, name

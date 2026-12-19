@@ -25,13 +25,11 @@ def write(m, out, studio=None):
     if studio:
         data['studio'] = studio
     else:
-        scripts = {f: (base / 'viewer' / f).read_text() for f in ('scene.js', 'daylight.js', 'finishes.js', 'things.js', 'vr.js', 'app.js', 'review.js')}
-        scripts['three.min.js'] = (base / 'vendor/three.min.js').read_text()
-        data['viewer'] = dict(page=web.template(), scripts=scripts)
+        data['viewer'] = dict(page=web.template(), scripts=web.viewer_scripts())
     page = (base / 'editor/index.html').read_text()
     for name, value in [('three', (base / 'vendor/three.min.js').read_text()),
                         ('scene', (base / 'viewer/scene.js').read_text()),
-                        ('daylight', (base / 'viewer/daylight.js').read_text()),
+                        ('daylight', web.daylight()),
                         ('finishes', (base / 'viewer/finishes.js').read_text()),
                         ('things', (base / 'viewer/things.js').read_text()),
                         ('data', 'const DATA=' + json.dumps(data, default=str, allow_nan=False).replace('<', r'\u003c')[:-1] + ',"library":' + models.script(library) + '};'),

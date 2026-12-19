@@ -17,6 +17,7 @@ import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter
 from .. import models, web
+from ..model import LIGHT_DEFAULTS
 
 HERE = Path(__file__).parent
 TOP = 3.2                                                  # brightest light that can be stored
@@ -41,10 +42,9 @@ def light(m, project, bake, samples):
 
 def floor_light(m, floors, project, bake, samples):
     plan = {k: v for k, v in web.data(m, floors).items() if k in GEOMETRY} | dict(sun=m.sun)
-    # Exposure is applied by the viewer. Preserve existing cache keys for legacy plans.
-    lighting = {k: v for k, v in m.lighting.items() if k != 'exposure'}
-    if lighting:
-        plan['lighting'] = lighting
+    # Hash effective values so a partial edit and explicit defaults share one bake.
+    # Exposure is applied by the viewer and never reaches Blender.
+    plan['lighting'] = {k: float(m.lighting.get(k, v)) for k, v in LIGHT_DEFAULTS.items() if k != 'exposure'}
     plan['items'] = [{k: v for k, v in i.items() if k not in ('svg', 'detail')} for i in plan['items']]
     if any(i.files for i in m.items): plan['models'] = models.mark([m])
     text = json.dumps(plan, sort_keys=True)

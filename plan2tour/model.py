@@ -18,6 +18,8 @@ from .symbols import SYMBOLS
 TURN = {'down': 0, 'right': 1, 'up': 2, 'left': 3}       # quarter turns; a symbol's front faces down at 0
 DIR = {'down': (0, 1), 'right': (1, 0), 'up': (0, -1), 'left': (-1, 0), 'top': (0, -1), 'bottom': (0, 1)}
 CELL, BODY = 100, 190                                     # walking grid, and half the width of a person
+# This order also defines the six values in the editor's lighting presets.
+LIGHT_DEFAULTS = dict(direct=1, sky=1, warmth=.4, softness=.35, lamps=1, exposure=1)
 KEYS = dict(
     top='name area date accent accent_dark scale ceiling door_height reference outline walls columns doors windows hoods '
         'cladding partitions items rooms labels dimensions context tour start fittings palette finishes sun lighting notes stairs floors',
@@ -252,7 +254,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     limits = dict(direct=(0, 2), sky=(0, 2), warmth=(0, 1), softness=(0, 1), lamps=(0, 2), exposure=(.5, 2))
     for key, value in m.lighting.items():
         if key not in limits:
-            bad.append(f'lighting: unknown setting "{key}"')
+            bad.append(f'lighting: unknown setting "{key}". Allowed: {", ".join(limits)}')
         else:
             low, high = limits[key]
             if not number(value) or not low <= value <= high:
