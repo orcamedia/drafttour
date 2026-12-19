@@ -30,6 +30,8 @@ def main():
     ap.add_argument('--bake', action='store_true', help='work out the realistic light in Blender')
     ap.add_argument('--samples', type=int, default=256, help='bake quality: 64 is a quick look, 256 is normal')
     ap.add_argument('--check', action='store_true', help='open the finished tour and test every room, the walk and the phone layout')
+    ap.add_argument('--edit', action='store_true', help='generate an offline visual editor beside the tour')
+    ap.add_argument('--draft', type=Path, help='build an exported YAML draft into output/draft without replacing plan.yaml')
     ap.add_argument('--vr', action='store_true', help='show the built tour to a headset in the same Wi-Fi')
     ap.add_argument('--projects', metavar='DIR', type=Path, default=HOME, help='folder that holds the projects, if not the one beside this file')
     a = ap.parse_args()
@@ -66,7 +68,14 @@ def main():
     if not a.project:
         ap.error('give a project name, or --new "Name"')
     src = root / a.project / 'plan.yaml'
-    built = src.parent / 'output' / (a.project.strip('_') + '-tour.html')
+    project = src.parent
+    out = project / 'output'
+    if a.draft:
+        src = a.draft.expanduser().resolve()
+        out /= 'draft'
+        if a.bake:
+            ap.error('save the draft as plan.yaml before baking')
+    built = out / (a.project.strip('_') + '-tour.html')
     if a.vr:
         if not built.exists():
             sys.exit(f'{built} not found. Build the project first, without --vr')
@@ -77,20 +86,23 @@ def main():
         m = model.load(src)
     except model.PlanError as e:
         sys.exit(str(e))
-    out = src.parent / 'output'
-    out.mkdir(exist_ok=True)
+    out.mkdir(parents=True, exist_ok=True)
+    if a.edit:
+        from plan2tour import editor
+        editor.write(m, out / 'editor.html')
     stem = a.project.strip('_') + '-floor-plan'
     scales = []
     for f in m.floors:                                     # one sheet for each floor, all at the same scale
         name = stem + ('-' + (re.sub(r'[^a-z0-9]+', '-', f.title.lower()).strip('-') or str(f.level + 1)) if f.title else '')
         scales.append(cad.draw(f, out, name, None if len(m.floors) == 1 else max(q.scale or cad.fit(q) for q in m.floors)))
     try:
-        light, state = bake.light(m, src.parent, a.bake, a.samples)
+        light, state = bake.light(m, project, a.bake, a.samples)
     except bake.BakeError as e:
         sys.exit(f'Light bake failed: {e}')
     tour = out / (a.project.strip('_') + '-tour.html')
     web.write(m, tour, light)
     for f in m.floors:
+        f.path = project / 'plan.yaml'                     # the reference image lives in the project, also for a draft
         if f.reference:
             web.overlay(f, out / f'check-against-original{f"-{f.level + 1}" if f.title else ""}.png')
     print(f'{m.name}: {sum(not q.tour_only for f in m.floors for q in f.dims)} dimensions match the drawing, outline {sum(f.gross for f in m.floors):.1f} sq m' + (f' on {len(m.floors)} floors' if len(m.floors) > 1 else '') + f', sheet 1:{scales[0]}')

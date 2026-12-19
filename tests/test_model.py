@@ -1,0 +1,76 @@
+from pathlib import Path
+import unittest
+import yaml
+from plan2tour import model
+
+
+class PlanTests(unittest.TestCase):
+    def setUp(self):
+        self.path = Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml'
+        self.raw = yaml.safe_load(self.path.read_text())
+
+    def load(self):
+        return model.parse(self.raw, self.path)
+
+    def test_bounds(self):
+        for p in ([3000, 8000], [-1, 200], [8000, 0], [True, 30], [float('nan'), 0]):
+            self.raw['rooms'][0]['stand'] = p
+            with self.assertRaisesRegex(model.PlanError, 'stand'):
+                self.load()
+
+    def test_empty(self):
+        self.raw.update(rooms=[], tour=[])
+        with self.assertRaisesRegex(model.PlanError, 'rooms'):
+            self.load()
+
+    def test_span(self):
+        self.raw.update(dimensions=[dict(across=[0], line=20, mm=50)])
+        with self.assertRaisesRegex(model.PlanError, 'dimension 1'):
+            self.load()
+
+    def test_blocked_start(self):
+        self.raw['start']['at'] = [50, 50]
+        m = self.load()
+        x, y = m.start['at']
+        cells = [i % 2 for i, n in enumerate(m.runs) for _ in range(n)]
+        self.assertTrue(cells[int(y // model.CELL) * m.nx + int(x // model.CELL)])
+        self.assertIn('start.at', str(m.warnings))
+
+    def test_closed_room(self):
+        self.raw['doors'] = []
+        self.assertIn('cannot be reached', str(self.load().warnings))
+
+    def test_stand_in_bed(self):
+        self.raw['rooms'][2]['stand'] = [6700, 3500]
+        x, y = self.load().rooms[2].stand
+        self.assertFalse(5700 <= x <= 7700 and 3000 <= y <= 4500)
+        self.assertTrue(5000 < x < 7850 and 2500 < y < 5850)
+
+    def test_partition(self):
+        for gaps in ([[3200]], [[3200, 4100], [3900, 4700]], [[3200, 6000]]):
+            self.raw['partitions'][0]['gaps'] = gaps
+            with self.assertRaisesRegex(model.PlanError, 'partition'):
+                self.load()
+
+    def test_opening_out_of_place(self):
+        self.assertEqual(self.load().warnings, [])
+        self.raw['windows'].append(dict(at=[3000, -900, 4200, -700]))
+        self.raw['windows'].append(dict(at=[1000, 1500, 2200, 1650]))
+        found = str(self.load().warnings)
+        self.assertIn('lies outside the building', found)
+        self.assertIn('is not in a wall', found)
+
+    def test_seats(self):
+        self.raw['items'].append(dict(type='bar', at=[1000, 2000, 2200, 2500], seats=0))
+        self.load()
+        self.raw['items'][-1]['type'] = 'table'
+        with self.assertRaisesRegex(model.PlanError, 'seats'):
+            self.load()
+
+    def test_floor_height(self):
+        house = yaml.safe_load((self.path.parents[1] / 'reef-house/plan.yaml').read_text())
+        house['floors'][0]['height'] = 3100
+        self.assertEqual([f.elevation for f in model.parse(house, self.path).floors], [0, 3100])
+        house['floors'][0]['height'] = 'tall'
+        with self.assertRaisesRegex(model.PlanError, 'height'):
+            model.parse(house, self.path)

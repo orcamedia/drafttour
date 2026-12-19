@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan2tour · Drafting studio</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#edf2f6;color:#172f42;font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:grid;grid-template-rows:auto 1fr;height:100dvh}
+header,nav,footer,.row{display:flex;align-items:center;gap:8px}
+header{background:#132f42;color:white;padding:14px 20px;gap:18px}
+strong{font:bold 21px Avenir,Arial;letter-spacing:-1px}strong span{color:#65deca}
+#title{border-left:1px solid #506576;padding-left:18px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+button,input,select{font:inherit;color:inherit;background:white;border:1px solid #cdd8df;border-radius:7px;padding:9px 12px;min-width:0}
+button{cursor:pointer;font-weight:550}button:hover:not(:disabled),button.active{background:#dbf6ef;color:#006b60;border-color:#28a693}
+button:disabled{opacity:.45;cursor:default}
+#export{background:#68e0c8;color:#113644;border:none;margin-left:auto;white-space:nowrap}
+main{display:grid;grid-template-columns:minmax(0,1fr) 282px;min-height:0}
+article{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;min-width:0}
+nav,footer{padding:12px 16px;flex-wrap:wrap}
+nav button{font-size:13px}
+#floor{width:auto;margin:0;font-size:13px}
+#undo{margin-left:auto}
+footer,small,label{font:12px/1.5 ui-monospace,Menlo,monospace;color:#50677a}
+footer{justify-content:space-between}
+aside{background:white;border-left:1px solid #d5dfe5;padding:20px;overflow:auto}
+h2{font:600 18px Avenir,Arial;margin:0 0 14px}
+hr{border:0;border-top:1px solid #e1e7ec;margin:22px 0}
+p{line-height:1.55;color:#526675;font-size:13px}
+select,input{width:100%;font:14px -apple-system,Arial;margin:4px 0 10px}
+.row>*{flex:1}
+#stage{position:relative;min-height:0;overflow:hidden}
+#stage>*{position:absolute;width:100%;height:100%;touch-action:none;user-select:none}
+[data-id]{cursor:grab}
+[data-id]:hover{filter:brightness(.91)}
+#remove{color:#b83c32}
+#hint{color:#00695d}
+[hidden]{display:none!important}
+@media(max-width:750px){main{grid-template-columns:100%;grid-template-rows:58% 42%}aside{border-top:1px solid #ccd6df;padding:14px}header{padding:10px;gap:8px}#title{font-size:12px;padding-left:8px}nav,footer{padding:6px;gap:4px}nav button{padding:7px}footer{font-size:10px}strong{font-size:16px}#undo{margin-left:0}}
+</style>
+<header><strong>plan<span>2</span>tour</strong><div id="title"></div><button id="export">Export YAML ↓</button></header>
+<main><article>
+<nav><select id="floor" aria-label="Floor" hidden></select><button id="plan" class="active">Floor plan</button><button id="preview">3D model</button>
+<button id="undo">Undo</button><button id="redo">Redo</button>
+<button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="plus" aria-label="Zoom in">+</button></nav>
+<div id="stage"><svg id="drawing" xmlns="http://www.w3.org/2000/svg" aria-label="Editable floor plan"></svg><canvas id="model" hidden></canvas></div>
+<footer><span id="hint" role="status">Select and drag an object · Drag empty space to pan</span><span id="scale"></span></footer>
+</article><aside>
+<h2>Plan objects</h2><select id="objects" aria-label="Select an object"></select>
+<div id="fields"></div><hr>
+<h2>Add to plan</h2>
+<select id="library" aria-label="Object type"></select>
+<div class="row"><button id="add">Add object</button></div>
+<hr><label>Snap to grid<select id="snap"><option>10</option><option selected>50</option><option>100</option><option>250</option><option value="1">Off</option></select></label>
+<p>Measurements in millimetres from the top left. Move openings with their walls. Walls and openings at an angle can be moved, not resized. Rooms, partitions, stairs and dimensions stay fixed.</p>
+<p>Export a draft, then build with <code>--draft</code> to check walking routes and generate the finished tour.</p>
+</aside></main>
+<!--three--><!--scene--><!--data--><!--app-->
+</html>

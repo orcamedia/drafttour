@@ -77,6 +77,11 @@ def load(path):
         raw = yaml.safe_load(path.read_text()) or {}
     except yaml.YAMLError as e:
         raise PlanError(f'{path} is not valid YAML: {e}')
+    return parse(raw, path)
+
+
+def parse(raw, path):
+    """Check a plan that is already read: one floor, or a list of floors."""
     if not isinstance(raw, dict) or not raw.get('floors'):
         m = load_floor(raw, path)
         if m.stairs:
@@ -88,17 +93,19 @@ def load(path):
     wrong = [k for f in raw['floors'] for k in (set(f) - set(KEYS['floor'].split()) if isinstance(f, dict) else ['?'])] if isinstance(raw['floors'], list) else ['?']
     if lost or wrong:
         raise PlanError(f'{path}: ' + (f'with floors, write {", ".join(lost)} inside each floor' if lost else f'unknown setting in a floor: {", ".join(map(str, wrong))}. Allowed: {KEYS["floor"]}'))
-    names = [str(r.get('name')) for f in raw['floors'] for r in f.get('rooms') or [] if isinstance(r, dict)]
+    names = [str(r.get('name')) for f in raw['floors'] if isinstance(f.get('rooms'), list) for r in f['rooms'] if isinstance(r, dict)]
     twice = sorted({n for n in names if names.count(n) > 1})
     if twice:
         raise PlanError(f'{path}: every room needs its own name, also on different floors. Used twice: {", ".join(twice)}')
     top = {k: v for k, v in raw.items() if k not in ('floors', 'tour', 'start', 'notes')}
     floors, below, up = [], None, 0
     for i, f in enumerate(raw['floors']):
-        one = {**top, **f, 'name': raw.get('name')}
+        one = {k: v for k, v in {**top, **f, 'name': raw.get('name')}.items() if k != 'height'}
         if i == 0 and raw.get('start'):
             one['start'] = raw['start']
         title = str(f.get('name') or f'Floor {i + 1}')
+        if 'height' in f and (type(f['height']) not in (int, float) or not 0 < f['height'] < 1e5):
+            raise PlanError(f'{path}: {title}: height must be a number of mm, from this floor to the next')
         try:
             m = load_floor(one, path, title, below, i == len(raw['floors']) - 1, f.get('height'))
         except PlanError as e:
@@ -133,22 +140,32 @@ def notes_of(raw):
 def load_floor(raw, path, title='', below=None, last=True, height=None):
     bad, warn = [], []
 
+    def number(x):
+        return type(x) in (int, float) and abs(x) < 1e100 and math.isfinite(x)
+
     def keys(o, kind, where, need=()):
         if not isinstance(o, dict):
             bad.append(f'{where}: expected "key: value" settings, got {o!r}'); return False
         for k in set(o) - set(KEYS[kind].split()):
             bad.append(f'{where}: unknown setting "{k}". Allowed: {KEYS[kind]}')
+        for k in ('inset', 'sill', 'head', 'thickness', 'height', 'above_floor', 'length', 'label_height', 'angle', 'offset', 'width'):
+            if k in o and not number(o[k]):
+                bad.append(f'{where}.{k}: expected a number')
+                return False
         for k in need:
             if o.get(k) is None:
                 bad.append(f'{where}: "{k}" is missing')
         return all(o.get(k) is not None for k in need)
 
     def nums(v, n, where):
-        if isinstance(v, (list, tuple)) and len(v) in ((n,) if isinstance(n, int) else n) and all(isinstance(a, (int, float)) for a in v):
+        if isinstance(v, (list, tuple)) and len(v) in ((n,) if isinstance(n, int) else n) and all(number(a) for a in v):
             return True
         bad.append(f'{where}: expected {n} numbers, got {v!r}'); return False
 
     def rects(vs, where):
+        if not isinstance(vs, list):
+            bad.append(f'{where}: expected a list of rectangles')
+            return []
         ok = [r for i, r in enumerate(vs or []) if nums(r, 4, f'{where} {i + 1}')]
         for r in ok:
             if r[2] <= r[0] or r[3] <= r[1]:
@@ -160,6 +177,19 @@ def load_floor(raw, path, title='', below=None, last=True, height=None):
             raise PlanError(f'{path} has {len(bad)} problem(s):\n' + '\n'.join('  - ' + b for b in bad))
 
     keys(raw, 'top', 'plan', ('name', 'outline', 'walls', 'rooms'))
+    stop()
+    for key in 'outline walls rooms columns doors windows hoods partitions items labels dimensions fittings tour notes stairs'.split():
+        if key in raw and not isinstance(raw[key], list) and (raw[key] is not None or key in ('outline', 'walls', 'rooms')):
+            bad.append(f'{key}: expected a list')
+    for key in 'start context reference palette'.split():
+        if raw.get(key) is not None and not isinstance(raw[key], dict):
+            bad.append(f'{key}: expected key: value settings')
+    stop()
+    if not raw['rooms']: bad.append('rooms: add at least one room')
+    if len(raw['outline']) < 3: bad.append('outline: give at least three points')
+    for key in ('ceiling', 'door_height'):
+        if key in raw and (not number(raw[key]) or raw[key] <= 0):
+            bad.append(f'{key}: expected a positive height in mm')
     stop()
     m = NS(name=str(raw['name']), area=raw.get('area'), date=str(raw.get('date') or ''), path=path, warnings=warn,
            accent=raw.get('accent', '#0a5fd0'), accent_dark=raw.get('accent_dark', '#7db4ff'), scale=raw.get('scale'),
@@ -183,6 +213,13 @@ def load_floor(raw, path, title='', below=None, last=True, height=None):
         bad.append(f'outline: the left and top edges must be at 0, they are at {shell.bounds[:2]}')
     m.shell = shell
     m.width, m.depth = shell.bounds[2:]
+
+    def point(o, key, where, inside=False):
+        if key in o and nums(o[key], 2, f'{where}.{key}') and inside:
+            x, d = o[key]
+            if not (0 <= x < m.width and 0 <= d < m.depth):
+                bad.append(f'{where}.{key}: point must be within the plan bounds')
+
     m.gross = shell.area / 1e6
     m.area = str(m.area or f'{m.gross:.0f} Sqm / {m.gross * 10.7639:.0f} Sqft')
     m.walls = rects([w for w in raw['walls'] if not isinstance(w, dict)], 'wall')
@@ -190,7 +227,9 @@ def load_floor(raw, path, title='', below=None, last=True, height=None):
     slanted = []
     for i, o in enumerate(w for w in raw['walls'] if isinstance(w, dict)):
         w = f'wall with a path {i + 1}'
-        if not keys(o, 'wall', w, ('path',)) or len(o['path']) < 2 or not all(nums(p, 2, w) for p in o['path']): continue
+        if not keys(o, 'wall', w, ('path',)): continue
+        if not isinstance(o['path'], list) or len(o['path']) < 2: bad.append(f'{w}: give two or more [x, d] points'); continue
+        if not all(nums(p, 2, w) for p in o['path']): continue
         t, closed = o.get('thickness', 100), o['path'][0] == o['path'][-1] and len(o['path']) > 3
         line = Polygon(o['path']).exterior if closed else LineString(o['path'])
         slanted.append(line.buffer(t / 2, cap_style='flat', join_style='mitre').intersection(shell))
@@ -216,8 +255,8 @@ def load_floor(raw, path, title='', below=None, last=True, height=None):
 
     for i, o in enumerate(raw.get('doors') or []):
         w = f'door {i + 1}'
-        if not keys(o, 'door', w, ('swing',)) or o.get('swing') not in TURN:
-            if o.get('swing') not in TURN: bad.append(f'{w}: swing must be up, down, left or right')
+        if not keys(o, 'door', w, ('swing',)) or o.get('swing') not in tuple(TURN):
+            if o.get('swing') not in tuple(TURN): bad.append(f'{w}: swing must be up, down, left or right')
             continue
         pose = None
         if o.get('line'):
@@ -235,7 +274,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None):
         elif not rects([o['at']], w): continue
         at, v = o['at'], o['swing'] in ('left', 'right')
         dbl, frame = bool(o.get('double')), 80 if o.get('double') else 50
-        if o['swing'] not in TURN:
+        if o['swing'] not in tuple(TURN):
             bad.append(f'{w}: swing must be up, down, left or right'); continue
         sides = ('top', 'bottom') if v else ('left', 'right')
         if not dbl and o.get('hinge') not in sides:
@@ -279,19 +318,38 @@ def load_floor(raw, path, title='', below=None, last=True, height=None):
                 pose = Pose(L[0], L[1], pose.angle)
                 L = [0, 0, long, 0]
             elif L[0] > L[2] or L[1] > L[3]: bad.append(f'{w}: write the line from left to right or from top to bottom'); continue
-            m.partitions.append(NS(pose=pose, line=L, v=not pose and L[0] == L[2], gaps=sorted(o.get('gaps') or []), drawn=o.get('gaps_on_plan', True), thickness=o.get('thickness', 0)))
+            v = not pose and L[0] == L[2]
+            previous, end = (L[1], L[3]) if v else (L[0], L[2])
+            if previous >= end: bad.append(f'{w}: its two ends are the same point'); continue
+            gaps = o.get('gaps') or []
+            if not isinstance(gaps, list):
+                bad.append(f'{w}: gaps must be a list of pairs')
+                continue
+            if not all(nums(gap, 2, f'{w} gap') for gap in gaps): continue
+            for a, b in sorted(gaps):
+                if not previous <= a < b <= end:
+                    bad.append(f'{w}: gaps must fit within the partition without overlapping')
+                previous = b
+            m.partitions.append(NS(pose=pose, line=L, v=v, gaps=sorted(gaps), drawn=o.get('gaps_on_plan', True), thickness=o.get('thickness', 0)))
     for i, o in enumerate(raw.get('items') or []):
         w = f'item {i + 1}'
         if not keys(o, 'item', w, ('type', 'at')):
             continue
         t, at = o['type'], o['at']
-        if t not in SYMBOLS:
+        if not isinstance(t, str) or t not in SYMBOLS:
             bad.append(f'{w}: unknown type "{t}". Available: {", ".join(sorted(SYMBOLS))}'); continue
+        if not nums(at, (2, 4) if t == 'plant' else 4, w): continue
+        if 'size' in o and (not number(o['size']) or o['size'] <= 0):
+            bad.append(f'{w}: size must be a positive number')
+            continue
+        if 'seats' in o and (type(o['seats']) is not int or o['seats'] < (0 if t == 'bar' else 1)):
+            bad.append(f'{w}: seats must be a whole number, 1 or more (0 only for a bar without stools)')
+            continue
         if t == 'plant' and len(at) == 2:
             r = 240 * o.get('size', 1)
             at = [at[0] - r, at[1] - r, at[0] + r, at[1] + r]
-        if not rects([at], f'{w} ({t})') or o.get('face', 'down') not in TURN:
-            if o.get('face', 'down') not in TURN: bad.append(f'{w} ({t}): face must be up, down, left or right')
+        if not rects([at], f'{w} ({t})') or o.get('face', 'down') not in tuple(TURN):
+            if o.get('face', 'down') not in tuple(TURN): bad.append(f'{w} ({t}): face must be up, down, left or right')
             continue
         r = TURN[o.get('face', 'down')]
         a, b = at[2] - at[0], at[3] - at[1]
@@ -299,7 +357,6 @@ def load_floor(raw, path, title='', below=None, last=True, height=None):
         if opts.get('chairs', 'office') not in ('office', 'dining'): bad.append(f'{w} ({t}): chairs must be office or dining')
         if opts.get('material', 'oak') not in MATERIALS: bad.append(f'{w} ({t}): unknown material "{opts["material"]}". Available: {", ".join(MATERIALS)}')
         added, angle = bool(o.get('added')), o.get('angle', 0)
-        if not isinstance(angle, (int, float)): bad.append(f'{w} ({t}): angle must be a number of degrees, clockwise'); continue
         mid = ((at[0] + at[2]) / 2, (at[1] + at[3]) / 2)
         m.items.append(NS(type=t, at=at, x=(at[0] + at[2]) / 2, d=(at[1] + at[3]) / 2, w=b if r % 2 else a, l=a if r % 2 else b,
                           turn=r, angle=angle, area=rotate(box(*at), angle, mid), opts=opts, added=added, solid=not (added or t == 'rug' or o.get('walk_through'))))
@@ -331,18 +388,28 @@ def load_floor(raw, path, title='', below=None, last=True, height=None):
         if not keys(o, 'room', w, ('name',)):
             continue
         w, free_form = f'room "{o["name"]}"', None
+        if not isinstance(o['name'], str) or not o['name'].strip():
+            bad.append(f'{w}: give a non-empty text name')
+            continue
+        for key in ('stand', 'pin', 'look'):
+            point(o, key, w, key == 'stand')
         if o.get('shape'):                                 # any outline, for rooms with walls at an angle
-            if len(o['shape']) < 3 or not all(nums(p, 2, w) for p in o['shape']): bad.append(f'{w}: shape needs three or more [x, d] points'); continue
+            if not isinstance(o['shape'], list) or len(o['shape']) < 3 or not all(nums(p, 2, w) for p in o['shape']): bad.append(f'{w}: shape needs three or more [x, d] points'); continue
             free_form = Polygon(o['shape'])
             if not free_form.is_valid: bad.append(f'{w}: the points of its shape cross over each other'); continue
             rs = [[*free_form.bounds]]
         elif not o.get('rects'): bad.append(f'{w}: give rects, or shape for a room with walls at an angle'); continue
         else: rs = rects(o['rects'], f'{w} rect')
-        if not rs: continue
+        if not rs:
+            bad.append(f'{w}: give at least one rectangle')
+            continue
         if o['name'] in names: bad.append(f'{w}: name used twice')
         names.add(o['name'])
         size = None
         if o.get('size'):
+            if not isinstance(o['size'], list) or len(o['size']) != 2:
+                bad.append(f'{w}: size needs two values')
+                continue
             size = []
             whole = [min(r[0] for r in rs), min(r[1] for r in rs), max(r[2] for r in rs), max(r[3] for r in rs)]
             for k, v in enumerate(o['size']):               # must match the main rect or the whole room
@@ -378,17 +445,20 @@ def load_floor(raw, path, title='', below=None, last=True, height=None):
         if o.get('line') is None: bad.append(f'{w}: "line" is missing'); continue
         if ('across' in o) == ('down' in o): bad.append(f'{w}: give either across: [x1, x2] or down: [d1, d2]'); continue
         v = 'down' in o
-        a, b = o['down' if v else 'across']
+        span = o['down' if v else 'across']
+        if not nums(span, 2, w) or not nums([o['line'], o['mm']], 2, f'{w} line and mm'): continue
+        a, b = span
         if abs(abs(b - a) - o['mm']) > .01:
             bad.append(f'{w}: the plan says {o["mm"]} but {"down" if v else "across"} [{a}, {b}] measures {abs(b - a):g}. Fix the positions, not the number')
         f = o.get('from', shell.bounds[0] if v else shell.bounds[1]); f = f if isinstance(f, list) else [f, f]
+        if not nums(f, 2, f'{w} from'): continue
         m.dims.append(NS(free=None, v=v, a=a, b=b, line=o['line'], ext=f, mm=o['mm'], suffix=str(o.get('suffix', '')), tour_only=bool(o.get('tour_only'))))
     ctx = raw.get('context') or {}
     keys(ctx, 'context', 'context')
     m.context = NS(lines=ctx.get('lines') or [], rects=ctx.get('rects') or [], arcs=ctx.get('arcs') or [])
     m.tour = (raw.get('tour') if not title else None) or [r.name for r in m.rooms]
     for t in m.tour:
-        if t not in names: bad.append(f'tour: there is no room called "{t}"')
+        if not isinstance(t, str) or t not in names: bad.append(f'tour: there is no room called "{t}"')
     if m.reference is not None: keys(m.reference, 'reference', 'reference', ('image', 'mm_per_px', 'origin_px'))
     stop()
 
@@ -402,6 +472,19 @@ def load_floor(raw, path, title='', below=None, last=True, height=None):
         m.bands.append((z0, z1, polys(g)))
     m.wall_shape = unary_union(m.wall_boxes + slanted).difference(unary_union([o[0] for o in ops]))
     m.solid_walls = solid_walls
+
+    # an opening belongs in a wall: something solid has to stand at both of its ends
+    others = m.wall_boxes + slanted + [box(x - w / 2, d - l / 2, x + w / 2, d + l / 2) for x, d, w, l in m.columns]
+    others += [LineString([p.pose.out(*p.line[:2]), p.pose.out(*p.line[2:])] if p.pose else [p.line[:2], p.line[2:]]) for p in m.partitions]
+    for kind, openings in (('door', m.doors), ('window', m.windows)):
+        for i, o in enumerate(openings):
+            g, put = shape_of(o), o.pose.out if o.pose else lambda x, d: (x, d)
+            a, b, c, e = o.at
+            ends = [put(*p) for p in (((a + c) / 2, b), ((a + c) / 2, e))] if o.v else [put(*p) for p in ((a, (b + e) / 2), (c, (b + e) / 2))]
+            solid = unary_union(others + [shape_of(q) for q in m.windows if q is not o])
+            where = f'{kind} {i + 1} near {g.centroid.x:.0f}, {g.centroid.y:.0f}'
+            if g.difference(shell).area > g.area / 2: warn.append(f'{where} lies outside the building')
+            elif any(solid.distance(Point(p)) > 150 for p in ends): warn.append(f'{where} is not in a wall. Move it into one, or add the wall beside it')
 
     # where a person can stand: a grid of free cells
     doorways = [shape_of(d).buffer(1, join_style='mitre') if d.pose else shape_of(d) for d in m.doors if not d.outside]
@@ -424,9 +507,24 @@ def load_floor(raw, path, title='', below=None, last=True, height=None):
     near = lambda p: min((k for k in range(len(cells)) if cells[k]), key=lambda k: ((k % m.nx + .5) * CELL - p[0]) ** 2 + ((k // m.nx + .5) * CELL - p[1]) ** 2)
     st = raw.get('start') or {}
     keys(st, 'start', 'start')
+    point(st, 'at', 'start', True)
+    point(st, 'look', 'start')
+    stop()
     first = next(r for r in m.rooms if r.name == m.tour[0])
     m.start = dict(at=st.get('at', first.stand if not m.below else m.below[0].head), look=st.get('look', first.pin))
-    s = near(m.start['at'])
+
+    def center(k):
+        return [(k % m.nx + .5) * CELL, (k // m.nx + .5) * CELL]
+
+    def cell_at(p):
+        x, y = (int(v // CELL) for v in p)
+        return y * m.nx + x if 0 <= x < m.nx and 0 <= y < m.ny else None
+
+    s = cell_at(m.start['at'])
+    if s is None or not cells[s]:
+        s = near(m.start['at'])
+        m.start['at'] = center(s)
+        if 'at' in st: warn.append(f"start.at: moved to free floor at {m.start['at']}")
     ways = [(q.head, 'the top') for q in m.below] + [(q.foot, 'the foot') for q in m.stairs]
     for p, where in ways:
         c = near(p)
@@ -438,11 +536,17 @@ def load_floor(raw, path, title='', below=None, last=True, height=None):
         for v, ok in ((u - 1, u % m.nx), (u + 1, u % m.nx < m.nx - 1), (u - m.nx, u >= m.nx), (u + m.nx, u < len(cells) - m.nx)):
             if ok and cells[v] and v not in seen: seen.add(v); q.append(v)
     for r in m.rooms:
-        c = near(r.stand)
-        p = ((c % m.nx + .5) * CELL, (c // m.nx + .5) * CELL)
-        if c not in seen: warn.append(f'room "{r.name}": cannot be reached on foot from the start. Add a door or gap, or check what blocks the way')
-        elif not contains_xy(r.U.buffer(1), *p): warn.append(f'room "{r.name}": no free standing spot inside it')
-        if cells[int(r.stand[1] // CELL) * m.nx + int(r.stand[0] // CELL)] is False: r.stand = list(p)
+        c = cell_at(r.stand)
+        if c not in seen or not contains_xy(r.U, *r.stand):
+            # Prefer reachable floor inside this room, even if a hallway is nearer.
+            prepare(r.U)
+            candidates = [k for k, open_cell in enumerate(cells) if open_cell and contains_xy(r.U, *center(k))]
+            if not candidates:
+                raise PlanError(f'room "{r.name}": no free standing spot inside it. Check furniture and walls')
+            c = min(candidates, key=lambda k: (k not in seen, math.dist(center(k), r.stand)))
+            r.stand = center(c)
+        if c not in seen:
+            warn.append(f'room "{r.name}": cannot be reached on foot from the start. Add a door or gap, or check what blocks the way')
         if r.look is None:                                  # look at the far corner of the main rect
             r.look = max(r.polys[0], key=lambda k: (k[0] - r.stand[0]) ** 2 + (k[1] - r.stand[1]) ** 2)
     m.runs, last = [], False                                # run lengths, blocked first
@@ -455,7 +559,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None):
     for i, o in enumerate(raw.get('fittings') or []):
         w = f'fitting {i + 1}'
         if not keys(o, 'fitting', w, ('type',)): continue
-        need = FITTINGS.get(o['type'])
+        need = FITTINGS.get(str(o['type']))
         if not need: bad.append(f'{w}: unknown type "{o["type"]}". Available: {", ".join(FITTINGS)}'); continue
         if o.get(need) is None: bad.append(f'{w} ({o["type"]}): "{need}" is missing'); continue
         if not nums(o[need], 4 if need == 'line' or o['type'] == 'panel' else 2, f'{w} ({o["type"]})'): continue
