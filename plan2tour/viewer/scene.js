@@ -34,32 +34,48 @@ const rounded = (w, h, l, r) => { r = Math.min(r, w / 2, h / 2, l / 2); const n 
 const glow = (x0, x1, y, z0, z1, c = 'w') => quad(c, [x0, y, z0], [x1 - x0, 0, 0], [0, 0, z1 - z0], lamps); // faces down
 // area light: centre, length along x and width along z, power in watts, direction, colour
 const WARM = [1, .85, .68], light = (x, y, z, w, l, e, dir = [0, -1, 0], c = WARM) => { const d = a => v3(...a).transformDirection(mx).toArray(), long = w >= l ? [1, 0, 0] : [0, 0, 1]; lights.push({ g: cur, p: v3(x, y, z).applyMatrix4(mx).toArray(), w: Math.max(w, l), l: Math.min(w, l), e, dir: d(dir), ax: d(long), c }); };
+// run f where something at an angle stands: pose is [x, d, degrees clockwise on the plan]
+const posed = (pose, f) => pose ? at(M(pose[0]), 0, M(pose[1]), -pose[2] * PI / 180, f) : f();
 const four = (f) => { for (const a of [-1, 1]) for (const b of [-1, 1]) f(a, b); };
 
 // ---------- walls: full-height faces, then the solid bits above and below each opening
-for (const poly of PLAN.plan) for (const [k, ring] of poly.entries()) { let area = 0; ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; area += p[0] * q[1] - q[0] * p[1]; });
+const skirt = (polys, y0, y1) => { for (const poly of polys) for (const [k, ring] of poly.entries()) { let area = 0; ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; area += p[0] * q[1] - q[0] * p[1]; });
   ring.forEach((p, i) => { let a = p, b = ring[(i + 1) % ring.length]; if ((area > 0) !== (k > 0)) [a, b] = [b, a]; const len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(len / 6000)); if (len < 1) return;
-    for (let j = 0; j < n; j++) { const q = t => [M(a[0] + (b[0] - a[0]) * t), M(a[1] + (b[1] - a[1]) * t)], s = q(j / n), e = q((j + 1) / n); quad('wall', [s[0], 0, s[1]], [e[0] - s[0], 0, e[1] - s[1]], [0, CEIL, 0]); } }); }
+    for (let j = 0; j < n; j++) { const q = t => [M(a[0] + (b[0] - a[0]) * t), M(a[1] + (b[1] - a[1]) * t)], s = q(j / n), e = q((j + 1) / n); quad('wall', [s[0], y0, s[1]], [e[0] - s[0], 0, e[1] - s[1]], [0, y1 - y0, 0]); } }); } };
+skirt(PLAN.plan, 0, CEIL);
+if (PLAN.slab) { cur = 'slab'; skirt(PLAN.slab.polys, -M(PLAN.slab.drop), 0); cur = 'base'; }
 const fill = ([a, b, c, e], v, y0, y1, skip) => { if (y1 - y0 > .001) pan('wall', M(a), M(c), y0, y1, M(b), M(e), skip + (v ? 'ns' : 'ew')); };
 for (const [x, d, w, l] of PLAN.columns) pan('col', M(x - w / 2 - 4), M(x + w / 2 + 4), 0, CEIL, M(d - l / 2 - 4), M(d + l / 2 + 4), 't');
 // draw along an opening: u runs along the wall, t across it
 const along = ([a, b, c, e], v) => { const mid = M(v ? a + c : b + e) / 2, o = M(v ? b : a); return (f, u0, u1, y0, y1, t0, t1) => v ? f(mid + t0, mid + t1, y0, y1, o + u0, o + u1) : f(o + u0, o + u1, y0, y1, mid + t0, mid + t1); };
-for (const { at: r, z0, z1, glazed, v } of PLAN.windows) { const len = M(v ? r[3] - r[1] : r[2] - r[0]), lo = M(z0), hi = M(z1), put = along(r, v), k = .0225, b = (...q) => put((...p) => bar('black', ...p), ...q);
+for (const { pose, at: r, z0, z1, glazed, v } of PLAN.windows) posed(pose, () => { const len = M(v ? r[3] - r[1] : r[2] - r[0]), lo = M(z0), hi = M(z1), put = along(r, v), k = .0225, b = (...q) => put((...p) => bar('black', ...p), ...q);
   fill(r, v, 0, lo, ''); fill(r, v, hi, CEIL, 't');
   const nx = glazed ? Math.max(1, Math.round(len / .6)) : Math.max(2, Math.round(len / (hi - lo > 1.8 ? .55 : .4))), ny = hi - lo > 1.9 ? (glazed ? 3 : 4) : hi - lo > 1 ? 3 : 1;
   for (let i = 0; i <= ny; i++) { const y = lo + (hi - lo - .045) * i / ny; b(0, len, y, y + .045, -k, k); } for (let i = 0; i <= nx; i++) { const u = (len - .045) * i / nx; b(u, u + .045, lo, hi, -k, k); }
-  put((...p) => pane(...p), 0, len, lo, hi, -.004, .004); }
-for (const { hole: r, v, frame: fr, leaves, double: dbl } of PLAN.doors) { const len = M(v ? r[3] - r[1] : r[2] - r[0]), put = along(r, v), f = M(fr), t = dbl ? .025 : M(v ? r[2] - r[0] : r[3] - r[1]) / 2 + .012, m = dbl ? 'black' : 'door', b = (...q) => put((...p) => bar(m, ...p), ...q);
+  put((...p) => pane(...p), 0, len, lo, hi, -.004, .004); });
+for (const { pose, hole: r, v, frame: fr, leaves, double: dbl } of PLAN.doors) posed(pose, () => { const len = M(v ? r[3] - r[1] : r[2] - r[0]), put = along(r, v), f = M(fr), t = dbl ? .025 : M(v ? r[2] - r[0] : r[3] - r[1]) / 2 + .012, m = dbl ? 'black' : 'door', b = (...q) => put((...p) => bar(m, ...p), ...q);
   fill(r, v, DH, CEIL, 't'); b(0, f, 0, DH, -t, t); b(len - f, len, 0, DH, -t, t); b(0, len, DH - .045, DH, -t, t);
   for (const { h: [x, d], open: o, shut: s, w: W, glass: gl } of leaves) { const q = (f, u0, u1, t0, t1, y0, y1) => { const X = [x + o[0] * u0 + s[0] * t0, x + o[0] * u1 + s[0] * t1].map(M).sort((a, b) => a - b), Z = [d + o[1] * u0 + s[1] * t0, d + o[1] * u1 + s[1] * t1].map(M).sort((a, b) => a - b); f(X[0], X[1], y0, y1, Z[0], Z[1]); }, B = (n, ...a) => q((...p) => bar(n, ...p), ...a);
     if (gl) { q(pane, 5, W - 10, 16, 24, .06, DH - .06); B('black', 0, W, 0, 40, .01, .08); B('black', 0, W, 0, 40, DH - .11, DH - .05); B('black', 0, 45, 0, 40, .08, DH - .11); B('black', W - 45, W, 0, 40, .08, DH - .11); B('black', W - 95, W - 70, -45, 85, .75, 1.35); }
-    else { q((...p) => pan('door', ...p), 0, W, 2, 42, .01, DH - .05); B('black', W - 85, W - 65, -40, 84, .9, 1.2); } } }
+    else { q((...p) => pan('door', ...p), 0, W, 2, 42, .01, DH - .05); B('black', W - 85, W - 65, -40, 84, .9, 1.2); } } });
 for (const { at: [a, b, c, e], sill, head } of PLAN.hoods) { const v = e - b > c - a, B = (...p) => bar('clad', ...p.map(M)); for (const z of [sill, head - 60]) B(a, c, z, z + 60, b, e); v ? (B(a, c, sill, head, b, b + 60), B(a, c, sill, head, e - 60, e)) : (B(a, a + 60, sill, head, b, e), B(c - 60, c, sill, head, b, e)); }
 // glass partitions, floor to ceiling, with black frames. A partition given a thickness of 40 or more is a solid wall
-for (const { line: [a, b, c, e], v, segs, gaps, thick } of PLAN.partitions) { const W = M(v ? a : b), put = (f, u0, u1, y0, y1, t) => v ? f(W - t, W + t, y0, y1, u0, u1) : f(u0, u1, y0, y1, W - t, W + t), B = (...q) => put((...p) => bar('black', ...p), ...q);
-  if (thick >= 40) { for (const [p, q] of segs) put((...r) => pan('wall', ...r, 't'), M(p), M(q), 0, CEIL, M(thick) / 2); continue; }
+for (const { pose, line: [a, b, c, e], v, segs, gaps, thick } of PLAN.partitions) posed(pose, () => { const W = M(v ? a : b), put = (f, u0, u1, y0, y1, t) => v ? f(W - t, W + t, y0, y1, u0, u1) : f(u0, u1, y0, y1, W - t, W + t), B = (...q) => put((...p) => bar('black', ...p), ...q);
+  if (thick >= 40) { for (const [p, q] of segs) put((...r) => pan('wall', ...r, 't'), M(p), M(q), 0, CEIL, M(thick) / 2); return; }
   const unit = (u0, u1, y0) => { const n = Math.max(1, Math.round((u1 - u0) / 1.1)); B(u0, u1, y0, y0 + .05, .022); B(u0, u1, CEIL - .05, CEIL, .022); for (let i = 0; i <= n; i++) { const u = u0 + (u1 - u0 - .04) * i / n; B(u, u + .04, y0 + .05, CEIL - .05, .02); } put(pane, u0, u1, y0 + .05, CEIL - .05, .004); };
-  for (const [p, q] of segs) unit(M(p), M(q), 0); for (const [p, q] of gaps) unit(M(p), M(q), DH); }
+  for (const [p, q] of segs) unit(M(p), M(q), 0); for (const [p, q] of gaps) unit(M(p), M(q), DH); });
+
+// ---------- stairs to the next floor, and the railing around the opening they come up through
+const RUN = { right: 0, up: PI / 2, left: PI, down: -PI / 2 };
+const railing = (x0, z0, y0, x1, z1, y1) => { const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / .13)), tilt = Math.atan2(y1 - y0, len); at(x0, 0, z0, -Math.atan2(z1 - z0, x1 - x0), () => {
+  for (let i = 0; i <= n; i++) { const u = .02 + (len - .04) * i / n, y = y0 + (y1 - y0) * u / len, k = i % n ? .007 : .018; bar('black', u - k, u + k, y, y + .93, -k, k); } box('oakP', len / 2, (y0 + y1) / 2 + .95, 0, Math.hypot(len, y1 - y0) + .03, .045, .06, { rz: tilt }); }); };
+for (const { flights, landings, rails, at: [a, b, c, e], rise } of PLAN.stairs) {
+  for (const { rect: r, dir, h0, h1, n } of flights) { const [x0, z0, x1, z1] = r.map(M), flat = dir === 'right' || dir === 'left', L = flat ? x1 - x0 : z1 - z0, w = (flat ? z1 - z0 : x1 - x0) / 2, g = L / n, k = M(h1 - h0) / n;
+    at((x0 + x1) / 2, 0, (z0 + z1) / 2, RUN[dir], () => { for (let i = 0; i < n; i++) { const u = -L / 2 + i * g, y = M(h0) + (i + 1) * k; pan('wall', u, u + g, Math.max(0, y - k - .14), y - .035, -w, w, 't'); pan('oak', u - .02, u + g, y - .035, y, -w, w); } }); }
+  for (const { rect: r, h } of landings) { const [x0, z0, x1, z1] = r.map(M); pan('wall', x0, x1, M(h) - .2, M(h) - .035, z0, z1, 't'); pan('oak', x0, x1, M(h) - .035, M(h), z0, z1); }
+  for (const r of rails) { const [x0, z0, y0, x1, z1, y1] = r.map(M); railing(x0, z0, y0, x1, z1, y1); }
+  const w = M(c - a) * .8, l = M(e - b) * .8; cur = 'ceil'; light(M(a + c) / 2, M(rise) + 2.2, M(b + e) / 2, w, l, 16 * w * l); cur = 'base'; } // what comes down from the floor above
+for (const { rails } of PLAN.voids) for (const r of rails) { const [x0, z0, x1, z1] = r.map(M); railing(x0, z0, 0, x1, z1, 0); }
 
 // ---------- furniture: drawn around 0,0 in metres, w wide, l deep, front facing +z
 const chair = () => { box('mesh', 0, .47, 0, .47, .065, .46, { r: .028 }); box('mesh', 0, .83, .23, .44, .52, .045, { r: .02, rx: .13 }); box('black', 0, .66, .275, .035, .4, .03, { rx: .1 }); box('silver', 0, .27, 0, .05, .34, 0, { cyl: 1, seg: 8 });
@@ -72,9 +88,9 @@ const pens = () => { box('black', 0, .05, 0, .075, .1, 0, { cyl: 1, seg: 12 }); 
 const deskLamp = () => { box('black', 0, .01, 0, .16, .02, 0, { cyl: 1 }); box('black', 0, .18, .03, .018, .36, .018, { rx: .2 }); box('black', 0, .41, .12, .018, .26, .018, { rx: 1.1 }); box('black', 0, .42, .24, .06, .1, 0, { cyl: 1, b: .15 }); };
 const drawers = (x, z) => { pan('oak', x - .2, x + .2, .06, .62, z - .25, z + .25, ''); for (const s of [-1, 1]) for (const y of [.24, .43]) bar('black', x - .198, x + .198, y, y + .008, z + s * .2515 - .0015, z + s * .2515 + .0015); };
 const legs = (x, z0, z1, h) => { for (const z of [z0, z1 - .048]) bar('black', x - .025, x + .025, 0, h, z, z + .048); bar('black', x - .025, x + .025, h - .05, h, z0, z1); bar('black', x - .025, x + .025, 0, .04, z0, z1); };
-// is a point inside the building outline?
-const inside = (x, z) => { let c = false; const r = PLAN.outline; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [a, b] = r[i].map(M), [p, q] = r[j].map(M); if (b > z !== q > z && x < (p - a) * (z - b) / (q - b) + a) c = !c; } return c; };
-const walls = PLAN.solid.map(r => r.map(M)), inWall = (x, z) => walls.some(r => x > r[0] - .02 && x < r[2] + .02 && z > r[1] - .02 && z < r[3] + .02);
+// is a point inside a ring, the building outline?
+const within = (r, x, z) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [a, b] = r[i].map(M), [p, q] = r[j].map(M); if (b > z !== q > z && x < (p - a) * (z - b) / (q - b) + a) c = !c; } return c; }, inside = (x, z) => within(PLAN.outline, x, z);
+const walls = PLAN.solid.map(r => r.map(M)), inWall = (x, z) => walls.some(r => x > r[0] - .02 && x < r[2] + .02 && z > r[1] - .02 && z < r[3] + .02) || PLAN.leans.some(r => within(r, x, z));
 const plant = (e, y = 0, s = .34) => { box('pot', 0, y + s * e * .475, 0, s * e, s * e * .95, 0, { cyl: 1, b: s * e * .78, seg: 18 }); const n = e < .5 ? 10 : 24, inv = mx.clone(), p0 = v3();
   for (let i = 0; i < n; i++) { const L = (.62 + .45 * rnd()) * e * (e < .5 ? .75 : 1), W = .21 * e, b = .2 + .85 * rnd(), turn = i * 2.4 + rnd() * .4, P = [], mid = h => [0, L * (h * .95 - b * h * h * .55), L * b * h * h + L * .12 * h], wd = h => W * Math.sin(PI * Math.min(1, .12 + h * .88)) * .5, pt = (h, d) => { const q = mid(h); return [d * wd(h), q[1] + (d ? .012 * L : 0), q[2]]; };
     for (let h = 0; h < 4; h++) for (const u of [-1, 1]) { const q = [pt(h / 4, 0), pt(h / 4, u), pt((h + 1) / 4, u), pt((h + 1) / 4, 0)]; for (const k of u > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) P.push(...q[k]); }
@@ -83,7 +99,7 @@ const plant = (e, y = 0, s = .34) => { box('pot', 0, y + s * e * .475, 0, s * e,
     g.scale(k, (1 + k) / 2, k); g.translate(0, y + s * e * .9, 0); part(i % 3 ? 'leaf' : 'leaf2', g); } };
 const sofaBits = (w, l, seats, f = 'fabric') => { box(f, 0, .22, 0, w, .2, l, { r: .04 }); box(f, 0, .52, -l / 2 + .11, w, .5, .2, { r: .07 }); for (const s of [-1, 1]) box(f, s * (w / 2 - .095), .37, 0, .19, .4, l, { r: .07 }); const k = (w - .4) / seats; for (let i = 0; i < seats; i++) box(f, -w / 2 + .2 + k * (i + .5), .4, .1, k - .01, .15, l - .24, { r: .05 }); four((a, b) => box('black', a * (w / 2 - .11), .06, b * (l / 2 - .08), .04, .12, .04)); };
 const stool = () => { box('leather', 0, .68, 0, .32, .05, .34, { r: .02 }); four((a, b) => box('oakP', a * .13, .335, b * .14, .028, .67, .028, { rx: -b * .07, rz: a * .07 })); for (const s of [-1, 1]) box('black', s * .14, .28, 0, .015, .015, .3); };
-const byWindow = (w, z) => [-.5, 0, .5].some(k => { const p = v3(k * w, 0, z).applyMatrix4(mx); return PLAN.windows.some(({ at: [a, b, c, e], z1 }) => z1 > 1100 && p.x > M(a) - .05 && p.x < M(c) + .05 && p.z > M(b) - .05 && p.z < M(e) + .05); }); // no mirror across a window
+const byWindow = (w, z) => [-.5, 0, .5].some(k => { const q = v3(k * w, 0, z).applyMatrix4(mx); return PLAN.windows.some(({ pose, at: [a, b, c, e], z1 }) => { const p = pose ? q.clone().sub(v3(M(pose[0]), 0, M(pose[1]))).applyAxisAngle(v3(0, 1, 0), pose[2] * PI / 180) : q; return z1 > 1100 && p.x > M(a) - .05 && p.x < M(c) + .05 && p.z > M(b) - .05 && p.z < M(e) + .05; }); }); // no mirror across a window
 const MAKE = {
   desk: (w, l, o) => { pan('oak', -w / 2, w / 2, .71, .745, -l / 2, l / 2); for (const s of [-1, 1]) legs(s * (w / 2 - .045), -l / 2 + .013, l / 2 - .013, .71); at(0, .745, -.1, 0, monitor); if (w > 1.1) { at(w / 2 - .17, .745, -l / 2 + .17, 0, pens); at(-w / 2 + .2, .745, -l / 2 + .2, .5, deskLamp); } at(.03, 0, l / 2 + .28, (rnd() - .5) * .35, chair); },
   bench: (w, l, o) => { const n = o.seats || Math.max(1, Math.round(w / 1.2)), k = w / n, h = l / 2; pan('oak', -w / 2 + .01, w / 2 - .01, .74, 1.1, -.012, .012, 'b'); for (const s of [-1, 1]) pan('oak', -w / 2, w / 2, .71, .742, s > 0 ? .003 : -h, s > 0 ? h : -.003);
@@ -110,7 +126,7 @@ const MAKE = {
   screen: w => { box('black', 0, 1.485, 0, w, .67, .05); box('screen', 0, 1.485, .027, w - .03, .64, .006); },
   plant: (w, l, o) => plant(o.size || w / .48, M(o.above_floor || 0), o.above_floor ? .4 : .34),
 };
-for (const i of PLAN.items) { cur = i.added ? 'style' : 'base'; at(M(i.x), 0, M(i.d), i.turn * PI / 2, () => MAKE[i.type](M(i.w), M(i.l), i)); }
+for (const i of PLAN.items) { cur = i.added ? 'style' : 'base'; at(M(i.x), 0, M(i.d), i.turn * PI / 2 - i.angle * PI / 180, () => MAKE[i.type](M(i.w), M(i.l), i)); }
 
 // ---------- ceiling fittings (assumed, see model.py). Shown when walking, they light the model in every view
 cur = 'ceil'; const C = CEIL;

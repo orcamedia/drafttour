@@ -9,23 +9,32 @@ from ezdxf.addons.drawing.matplotlib import MatplotlibBackend
 from ezdxf.addons.drawing.config import BackgroundPolicy, Configuration
 from ezdxf.fonts import fonts
 from ezdxf.enums import TextEntityAlignment as TA
+from . import stairs
 from .model import ft_in, polys
 from .symbols import SYMBOLS
 
 SCALES = [10, 20, 25, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500]
 LAYERS = [('A-WALL', 7, 35), ('A-WALL-FILL', 8, 0), ('A-COLUMN', 134, 30), ('A-COLUMN-GRID', 1, 9), ('A-DOOR', 32, 25),
           ('A-DOOR-SWING', 1, 13), ('A-WINDOW', 150, 18), ('A-EXT-FEATURE', 42, 18), ('A-PARTITION', 7, 18), ('A-FIXTURE', 1, 18),
-          ('A-JOINERY', 8, 18), ('A-FURNITURE', 8, 18), ('A-WORKSTATION', 94, 20), ('A-CONTEXT', 9, 13), ('A-TEXT', 7, 18),
+          ('A-JOINERY', 8, 18), ('A-STAIR', 8, 18), ('A-FURNITURE', 8, 18), ('A-WORKSTATION', 94, 20), ('A-CONTEXT', 9, 13), ('A-TEXT', 7, 18),
           ('A-DIM', 8, 13), ('S-TITLE', 7, 35), ('S-VIEWPORT', 9, 0)]
 VW, VH = 302, 277                                        # drawing area on the A3 sheet, mm
 
 
-def draw(m, out, stem):
-    H = m.depth
-    P = lambda x, d: (x, H - d)
+def fit(m):
     x0, d0, x1, d1 = m.extent
     need = max((x1 - x0 + 500) / VW, (d1 - d0 + 500) / VH)
-    scale = m.scale or next((s for s in SCALES if s >= need), math.ceil(need))
+    return next((s for s in SCALES if s >= need), math.ceil(need))
+
+
+def draw(m, out, stem, scale=None):
+    H, pose = m.depth, None                                # pose: set while drawing something on an angled wall
+
+    def P(x, d):
+        if pose: x, d = pose.out(x, d)
+        return x, H - d
+    x0, d0, x1, d1 = m.extent
+    scale = scale or m.scale or fit(m)
     K = scale / 75                                        # annotation sizes follow the sheet scale
     doc = ezdxf.new('R2013', setup=['linetypes'])
     doc.units = ezdxf.units.MM
@@ -54,6 +63,7 @@ def draw(m, out, stem):
         for r in rings:
             ring(r, 'A-WALL')
     for w in m.windows:
+        pose = w.pose
         a, b, c, e = w.at
         rect(a, b, c, e, 'A-WINDOW')
         u0, u1, s0, s1 = (b, e, a, c) if w.v else (a, c, b, e)
@@ -68,6 +78,7 @@ def draw(m, out, stem):
             along((s0 + s1) / 2, u0 + 50, u1 - 50)
             for u in (u0 + 50, u1 - 50, *(j + k for j in w.joints for k in (-25, 25))):
                 cross(u)
+    pose = None
     for h in m.hoods:
         a, b, c, e = h.at
         rect(a, b, c, e, 'A-EXT-FEATURE')
@@ -82,6 +93,7 @@ def draw(m, out, stem):
         line(x - w * .325, d, x + w * .325, d, 'A-COLUMN-GRID')
         line(x, d - l * .325, x, d + l * .325, 'A-COLUMN-GRID')
     for o in m.doors:
+        pose = o.pose
         a, b, c, e = o.at
         f = o.frame
         for q in ([(a, b - f, c, b), (a, e, c, e + f)] if o.v else [(a - f, b, a, e), (c, b, c + f, e)]):
@@ -93,13 +105,22 @@ def draw(m, out, stem):
             (x, d), (ox, od), (sx, sd), w = k['h'], k['open'], k['shut'], k['w']
             p, q = (x + ox * w + sx * 40, d + od * w + sd * 40), (x, d)
             rect(min(p[0], q[0]), min(p[1], q[1]), max(p[0], q[0]), max(p[1], q[1]), 'A-DOOR')
-            s, t = math.degrees(math.atan2(-od, ox)) % 360, math.degrees(math.atan2(-sd, sx)) % 360
+            lean = pose.angle if pose else 0
+            s, t = (math.degrees(math.atan2(-od, ox)) - lean) % 360, (math.degrees(math.atan2(-sd, sx)) - lean) % 360
             msp.add_arc(P(x, d), w, *((s, t) if (t - s) % 360 < 180 else (t, s)), dxfattribs={'layer': 'A-DOOR-SWING'})
     for p in m.partitions:
+        pose = p.pose
         a, b, c, e = p.line
         for u, v in (p.segs if p.drawn else [(b, e) if p.v else (a, c)]):
             for s in ((-p.thickness / 2, p.thickness / 2) if p.thickness else (0,)):
                 line(*((a + s, u, a + s, v) if p.v else (u, b + s, v, b + s)), 'A-PARTITION')
+    pose = None
+    for st in m.stairs + m.below:
+        for q in stairs.symbol(st):
+            line(*q, 'A-STAIR')
+    for v in m.voids:
+        for q in v['rails']:
+            line(*q, 'A-PARTITION')
     for i in m.items:
         if i.added:
             continue
@@ -113,7 +134,7 @@ def draw(m, out, stem):
                     blk.add_circle(s[1:3], s[3], dxfattribs={'layer': layer})
                 else:
                     blk.add_lwpolyline(s[1], format='xyb', close=s[2], dxfattribs={'layer': layer})
-        msp.add_blockref(name, P(i.x, i.d), dxfattribs={'layer': layer, 'rotation': i.turn * 90})
+        msp.add_blockref(name, P(i.x, i.d), dxfattribs={'layer': layer, 'rotation': i.turn * 90 - i.angle})
     for q in m.context.lines:
         line(*q, 'A-CONTEXT')
     for q in m.context.rects:
@@ -128,6 +149,11 @@ def draw(m, out, stem):
             text(r.label, *r.pin, r.label_height * K)
     for t in m.labels:
         text(t.text, *t.at, t.height * K)
+    for group, word, i in ((m.stairs, 'UP', 0), (m.below, 'DOWN', -1)):
+        for st in group:
+            (x, d, _), (p, q, _) = (st.line[0], st.line[1]) if i == 0 else (st.line[-1], st.line[-2])
+            k = 180 * K / max(1, math.hypot(p - x, q - d))
+            text(word, x - (p - x) * k, d - (q - d) * k, 130 * K)
 
     th = 200 * K
     ds = doc.dimstyles.new('MM_FTIN')
@@ -136,22 +162,34 @@ def draw(m, out, stem):
                        dimtih=0, dimtoh=0, dimtix=1, dimtofl=1).items():
         ds.dxf.set(key, v)
     for q in (q for q in m.dims if not q.tour_only):
-        p1, p2 = ((q.ext[0], q.a), (q.ext[1], q.b)) if q.v else ((q.a, q.ext[0]), (q.b, q.ext[1]))
-        o = msp.add_linear_dim(base=P(q.line, q.a) if q.v else P(q.a, q.line), p1=P(*p1), p2=P(*p2), angle=90 if q.v else 0,
+        if q.free:                                         # between two points at any angle
+            p1, p2 = P(*q.ends[0]), P(*q.ends[1])
+            o = msp.add_aligned_dim(p1=p1, p2=p2, distance=-q.offset, dimstyle='MM_FTIN', dxfattribs={'layer': 'A-DIM'})
+            lean = math.degrees(math.atan2(p2[1] - p1[1], p2[0] - p1[0]))
+            lean = lean - 180 if lean > 90.01 else lean + 180 if lean <= -90.01 else lean
+            (ax0, ay0), (bx0, by0) = P(*q.free[0]), P(*q.free[1])
+            u, c = (-math.sin(math.radians(lean)), math.cos(math.radians(lean))), ((ax0 + bx0) / 2, (ay0 + by0) / 2)
+            spots = lambda off: [(c[0] + s * off * u[0], c[1] + s * off * u[1]) for s in (1, -1)]
+        else:
+            o = None
+        if not o: p1, p2 = ((q.ext[0], q.a), (q.ext[1], q.b)) if q.v else ((q.a, q.ext[0]), (q.b, q.ext[1]))
+        o = o or msp.add_linear_dim(base=P(q.line, q.a) if q.v else P(q.a, q.line), p1=P(*p1), p2=P(*p2), angle=90 if q.v else 0,
                                dimstyle='MM_FTIN', dxfattribs={'layer': 'A-DIM'})
         o.render()
         e = o.dimension
         mm = e.get_measurement()
-        assert abs(mm - q.mm) < .02, (mm, q.mm)
+        assert abs(mm - q.mm) < (1.01 if q.free else .02), (mm, q.mm)
+        if q.free: mm = q.mm
         e.dxf.text = f'<>\\X{ft_in(mm)}'                  # mm above the line, feet and inches below
         blk = e.get_geometry_block()
         for t in [t for t in blk if t.dxftype() in ('TEXT', 'MTEXT')]:
             blk.delete_entity(t)
-        off, mid = th / 2 + 70 * K, (q.a + q.b) / 2
-        up, dn = ((P(q.line - off, mid), P(q.line + off, mid)) if q.v else (P(mid, q.line - off), P(mid, q.line + off)))
+        off = th / 2 + 70 * K
+        mid = 0 if q.free else (q.a + q.b) / 2
+        up, dn = spots(off) if q.free else ((P(q.line - off, mid), P(q.line + off, mid)) if q.v else (P(mid, q.line - off), P(mid, q.line + off)))
         for s, pos, col in ((f'{mm:.0f}', up, 7), (ft_in(mm), dn, 150)):
             blk.add_mtext(s, dxfattribs={'style': 'PLAN', 'char_height': th, 'insert': pos, 'attachment_point': 5,
-                                         'rotation': 90 if q.v else 0, 'color': col, 'layer': 'A-DIM'})
+                                         'rotation': lean if q.free else 90 if q.v else 0, 'color': col, 'layer': 'A-DIM'})
 
     sheet(doc, m, scale, (x0 + x1) / 2, H - (d0 + d1) / 2)
     doc.set_modelspace_vport(height=VH * scale, center=((x0 + x1) / 2, H - (d0 + d1) / 2))
@@ -191,9 +229,9 @@ def sheet(doc, m, scale, cx, cy):
     line(318, 10, 318, 287, lw=50)
     title = m.name.upper()
     text(title, X, 268, min(8, 80 / max(1, fonts.make_font('arial.ttf', 1).text_width(title))))
-    text('Floor Plan', X, 257, 5)
+    text(m.title or 'Floor Plan', X, 257, 5)
     line(318, 250, 410, 250)
-    for label, v, y in (('AREA', m.area, 241), ('SCALE', f'1:{scale} at A3', 224), ('DATE', m.date, 207)):
+    for label, v, y in (('AREA', m.area if not m.title else f'{m.gross:.0f} Sqm / {m.gross * 10.7639:.0f} Sqft', 241), ('SCALE', f'1:{scale} at A3', 224), ('DATE', m.date, 207)):
         if v:
             text(label, X, y, 2.5, 8)
             text(v, X, y - 7, 4)

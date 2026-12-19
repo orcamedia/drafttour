@@ -5,7 +5,20 @@ Pictures of every view are saved for a quick look. Nothing is sent anywhere: the
 import sys
 
 
+class Broken(Exception):
+    pass
+
+
 def run(page, shots):
+    bad = []
+    try:
+        look(page, shots, bad)
+    except Broken:
+        bad.append('the page did not start, so nothing else was tested')
+    return bad
+
+
+def look(page, shots, bad):
     try:
         from playwright.sync_api import Error, sync_playwright
     except ImportError:
@@ -13,7 +26,6 @@ def run(page, shots):
     shots.mkdir(exist_ok=True)
     for old in shots.glob('*.png'):
         old.unlink()
-    bad = []
     gl = ['--use-angle=metal'] if sys.platform == 'darwin' else ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
     with sync_playwright() as p:
         try:
@@ -26,7 +38,10 @@ def run(page, shots):
             g.on('pageerror', lambda e: bad.append(f'page error: {e}'))
             g.on('console', lambda q: bad.append('page error: ' + q.text[:200]) if q.type == 'error' and 'ERR_' not in q.text else None)
             g.goto(page.resolve().as_uri())
-            g.wait_for_function("window.__kit && !document.getElementById('say').textContent.includes('Loading')", timeout=60000)
+            for _ in range(240):                              # up to a minute, less when the page has already failed
+                if g.evaluate("!!window.__kit && !document.getElementById('say').textContent.includes('Loading')"): break
+                if bad or _ == 239: raise Broken
+                g.wait_for_timeout(250)
             g.wait_for_timeout(1200)
             return g
 
@@ -37,9 +52,17 @@ def run(page, shots):
             g.screenshot(path=shots / f'{name}.png')
         shot('1-overview')
         labels = lambda q, where: [bad.append(f'the label of "{n}" does not fit in the {where}. Move its pin or give it a short name') for n in q.evaluate('__kit.hidden()')]
+        floors = g.evaluate('__kit.floors')
         labels(g, 'overview')
+        for i in range(1, len(floors)):
+            g.click(f'#floors [data-f="{i}"]'); shot(f'1-overview-floor-{i + 1}'); labels(g, f'overview of {floors[i]}')
+        if len(floors) > 1: g.click('#floors [data-f="0"]'); g.wait_for_timeout(1000)
         g.click('#tLow'); shot('2-low-walls'); g.click('#tLow')
-        g.click('#mPlan'); shot('3-top-down'); labels(g, 'top view'); g.click('#bLine'); shot('4-line-drawing'); g.click('#bLine')
+        g.click('#mPlan'); shot('3-top-down'); labels(g, 'top view'); g.click('#bLine'); shot('4-line-drawing')
+        for i in range(1, len(floors)):
+            g.click(f'#floors [data-f="{i}"]'); shot(f'4-line-drawing-floor-{i + 1}')
+        g.click('#bLine')
+        if len(floors) > 1: g.click('#floors [data-f="0"]')
         g.click('#mWalk'); shot('5-walk-start')
         for i, name in enumerate(g.evaluate('__kit.rooms')):
             g.evaluate('i => __kit.enter(i)', i)
@@ -53,6 +76,13 @@ def run(page, shots):
                 a = g.evaluate('__kit.at()'); g.keyboard.down(key); g.wait_for_timeout(180); g.keyboard.up(key)
                 moved = moved or g.evaluate('__kit.at()') != a
             if not moved: bad.append(f'room "{name}": the visitor cannot move')
+        for i in range(g.evaluate('__kit.stairs')):
+            for up in (True, False):
+                c = g.evaluate('([i, up]) => __kit.climb(i, up)', [i, up])
+                way = f'walking {"up" if up else "down"} stairs {i + 1}'
+                if not c['free']: bad.append(f'{way} ends inside something')
+                if any(abs(a - b) > .25 for a, b in zip(c['ys'], c['ys'][1:])): bad.append(f'{way}: the height jumps')
+                if up: shot(f'6-stairs-{i + 1}-top', 300)
         t = g.evaluate('__kit.tour()')
         bad += t['bad']
         if not t['done']: bad.append('the tour does not reach its end')
@@ -65,4 +95,3 @@ def run(page, shots):
         box = [m.locator(i).bounding_box() for i in ('#sMove', '#mini', '#sLook')]
         if any(p['x'] + p['width'] > q['x'] for p, q in zip(box, box[1:])) or box[0]['x'] < 0 or box[2]['x'] + box[2]['width'] > 390: bad.append('the joysticks and the map overlap on a phone')
         b.close()
-    return bad

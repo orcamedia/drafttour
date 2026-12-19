@@ -1,8 +1,9 @@
 .venv/
 __pycache__/
 .DS_Store
-# your own projects stay private: only the two examples are shared
+# your own projects stay private: only the examples are shared
 projects/*
 !projects/_starter/
 !projects/lagoon-apartment/
+!projects/reef-house/
 projects/*/output/

@@ -2,14 +2,17 @@
 
 All plan coordinates are (x, d) in mm: x to the right and d down from the outer top-left corner.
 """
+import math
 import re
 from collections import deque
 from pathlib import Path
 from types import SimpleNamespace as NS
 import yaml
 from shapely import prepare, contains_xy
-from shapely.geometry import LineString, Polygon, box
+from shapely.affinity import rotate
+from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
+from . import stairs
 from .symbols import SYMBOLS
 
 TURN = {'down': 0, 'right': 1, 'up': 2, 'left': 3}       # quarter turns; a symbol's front faces down at 0
@@ -17,10 +20,12 @@ DIR = {'down': (0, 1), 'right': (1, 0), 'up': (0, -1), 'left': (-1, 0), 'top': (
 CELL, BODY = 100, 190                                     # walking grid, and half the width of a person
 KEYS = dict(
     top='name area date accent accent_dark scale ceiling door_height reference outline walls columns doors windows hoods '
-        'cladding partitions items rooms labels dimensions context tour start fittings palette sun notes',
-    door='at hinge swing double inset outside glass', window='at sill head glazed joints', hood='at sill head',
-    partition='line gaps gaps_on_plan thickness', item='type at face added seats size walk_through above_floor plants ends height material chairs', fitting='type at line length height along',
-    room='name rects size floor label label_height pin stand look short brightness', dim='across down line from mm suffix tour_only', label='text at height',
+        'cladding partitions items rooms labels dimensions context tour start fittings palette sun notes stairs floors',
+    floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions items rooms labels dimensions '
+          'context fittings stairs', wall='path thickness', stairs='at up shape turn width',
+    door='at line thickness hinge swing double inset outside glass', window='at line thickness sill head glazed joints', hood='at sill head',
+    partition='line gaps gaps_on_plan thickness', item='type at face added seats size walk_through above_floor plants ends height material chairs angle', fitting='type at line length height along',
+    room='name rects shape size floor label label_height pin stand look short brightness', dim='across down between offset line from mm suffix tour_only', label='text at height',
     context='lines rects arcs', reference='image mm_per_px origin_px', start='at look')
 
 
@@ -39,11 +44,93 @@ def ft_in(mm):
     return f"{feet}' {t / 10:.1f}\""
 
 
+class Pose:
+    """Where something at an angle stands: a start point and a direction. Inside it, x runs along and d across."""
+
+    def __init__(self, x, d, angle):
+        self.x, self.d, self.angle = x, d, angle
+        self.c, self.s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+
+    def out(self, x, d):
+        return self.x + x * self.c - d * self.s, self.d + x * self.s + d * self.c
+
+    def poly(self, r):
+        return Polygon([self.out(*p) for p in ((r[0], r[1]), (r[2], r[1]), (r[2], r[3]), (r[0], r[3]))])
+
+    def data(self):
+        return [round(self.x, 2), round(self.d, 2), round(self.angle, 4)]
+
+
+def along(line):
+    """A pose in the middle of a line, and the line's length."""
+    x0, d0, x1, d1 = line
+    return Pose((x0 + x1) / 2, (d0 + d1) / 2, math.degrees(math.atan2(d1 - d0, x1 - x0))), math.hypot(x1 - x0, d1 - d0)
+
+
+def shape_of(o):
+    """The place an opening, wall or item takes on the plan."""
+    return o.pose.poly(o.at) if getattr(o, 'pose', None) else box(*o.at)
+
+
 def load(path):
     try:
         raw = yaml.safe_load(path.read_text()) or {}
     except yaml.YAMLError as e:
         raise PlanError(f'{path} is not valid YAML: {e}')
+    if not isinstance(raw, dict) or not raw.get('floors'):
+        m = load_floor(raw, path)
+        if m.stairs:
+            raise PlanError(f'{path}: stairs need a floor to lead to. Write the plan as floors: (see projects/_starter/plan.yaml)')
+        m.floors, m.level, m.elevation, m.title = [m], 0, 0, ''
+        return m
+    own = set(KEYS['floor'].split()) - {'name', 'ceiling', 'door_height'}
+    lost = sorted(own & set(raw))
+    wrong = [k for f in raw['floors'] for k in (set(f) - set(KEYS['floor'].split()) if isinstance(f, dict) else ['?'])] if isinstance(raw['floors'], list) else ['?']
+    if lost or wrong:
+        raise PlanError(f'{path}: ' + (f'with floors, write {", ".join(lost)} inside each floor' if lost else f'unknown setting in a floor: {", ".join(map(str, wrong))}. Allowed: {KEYS["floor"]}'))
+    names = [str(r.get('name')) for f in raw['floors'] for r in f.get('rooms') or [] if isinstance(r, dict)]
+    twice = sorted({n for n in names if names.count(n) > 1})
+    if twice:
+        raise PlanError(f'{path}: every room needs its own name, also on different floors. Used twice: {", ".join(twice)}')
+    top = {k: v for k, v in raw.items() if k not in ('floors', 'tour', 'start', 'notes')}
+    floors, below, up = [], None, 0
+    for i, f in enumerate(raw['floors']):
+        one = {**top, **f, 'name': raw.get('name')}
+        if i == 0 and raw.get('start'):
+            one['start'] = raw['start']
+        title = str(f.get('name') or f'Floor {i + 1}')
+        try:
+            m = load_floor(one, path, title, below, i == len(raw['floors']) - 1, f.get('height'))
+        except PlanError as e:
+            raise PlanError(f'{title}: {e}')
+        m.level, m.elevation, m.title = i, up, title
+        m.warnings[:] = [f'{title}: {w}' for w in m.warnings]
+        up += m.height
+        below = m
+        floors.append(m)
+    a, b = min(m.shell.bounds[0] for m in floors), min(m.shell.bounds[1] for m in floors)
+    if abs(a) > .5 or abs(b) > .5:
+        raise PlanError(f'{path}: the left and top edges of the whole building must be at 0, they are at {a:g}, {b:g}')
+    for i, m in enumerate(floors[1:], 1):
+        if not floors[i - 1].stairs:
+            m.warnings.append(f'{m.title}: no stairs lead here, so visitors cannot walk up. Add stairs to {floors[i - 1].title}')
+    m = floors[0]
+    m.floors = floors
+    m.tour = raw.get('tour') or names
+    for t in m.tour:
+        if t not in names:
+            raise PlanError(f'{path}: tour: there is no room called "{t}"')
+    m.warnings = [w for f in floors for w in f.warnings]
+    m.area = str(raw.get('area') or f'{sum(f.gross for f in floors):.0f} Sqm / {sum(f.gross for f in floors) * 10.7639:.0f} Sqft')
+    m.notes = notes_of(raw)
+    return m
+
+
+def notes_of(raw):
+    return [re.sub(r'\{(\d+)\}', lambda q: f'{q[1]} mm ({ft_in(int(q[1]))})', str(n)) for n in raw.get('notes') or []]
+
+
+def load_floor(raw, path, title='', below=None, last=True, height=None):
     bad, warn = [], []
 
     def keys(o, kind, where, need=()):
@@ -92,20 +179,60 @@ def load(path):
     shell = Polygon(m.outline)
     if not shell.is_valid or len(m.outline) < 3:
         bad.append('outline: the points cross over each other'); stop()
-    if shell.bounds[0] != 0 or shell.bounds[1] != 0:
+    if not title and (shell.bounds[0] != 0 or shell.bounds[1] != 0):
         bad.append(f'outline: the left and top edges must be at 0, they are at {shell.bounds[:2]}')
+    m.shell = shell
     m.width, m.depth = shell.bounds[2:]
     m.gross = shell.area / 1e6
     m.area = str(m.area or f'{m.gross:.0f} Sqm / {m.gross * 10.7639:.0f} Sqft')
-    m.walls = rects(raw['walls'], 'wall')
+    m.walls = rects([w for w in raw['walls'] if not isinstance(w, dict)], 'wall')
+    m.slants = []                                          # walls along a path, one shape per straight piece, and their thickness
+    slanted = []
+    for i, o in enumerate(w for w in raw['walls'] if isinstance(w, dict)):
+        w = f'wall with a path {i + 1}'
+        if not keys(o, 'wall', w, ('path',)) or len(o['path']) < 2 or not all(nums(p, 2, w) for p in o['path']): continue
+        t, closed = o.get('thickness', 100), o['path'][0] == o['path'][-1] and len(o['path']) > 3
+        line = Polygon(o['path']).exterior if closed else LineString(o['path'])
+        slanted.append(line.buffer(t / 2, cap_style='flat', join_style='mitre').intersection(shell))
+        for p, q in zip(o['path'], o['path'][1:]):
+            m.slants.append(([*p, *q], t))
+    m.wall_boxes = [box(*q) for q in m.walls]
+
+    def leaning(o, w):
+        """An opening given as a line along a wall. The thickness comes from the wall it sits in."""
+        if not nums(o['line'], 4, w): return None
+        pose, long = along(o['line'])
+        t = o.get('thickness')
+        if not t:
+            mid = Point(pose.x, pose.d)
+            near = [(LineString([q[:2], q[2:]]).distance(mid), k) for q, k in m.slants]
+            near += [(box(*q).distance(mid), min(q[2] - q[0], q[3] - q[1])) for q in m.walls]
+            off, t = min(near) if near else (1e9, 0)
+            if off > 250: bad.append(f'{w}: its line does not follow a wall'); return None
+        return pose, [-long / 2, -t / 2, long / 2, t / 2]
     for i, c in enumerate(raw.get('columns') or []):
         if nums(c, (3, 4), f'column {i + 1}'):
             m.columns.append([*c, c[2]] if len(c) == 3 else list(c))
 
     for i, o in enumerate(raw.get('doors') or []):
         w = f'door {i + 1}'
-        if not keys(o, 'door', w, ('at', 'swing')) or not rects([o['at']], w):
+        if not keys(o, 'door', w, ('swing',)) or o.get('swing') not in TURN:
+            if o.get('swing') not in TURN: bad.append(f'{w}: swing must be up, down, left or right')
             continue
+        pose = None
+        if o.get('line'):
+            got = leaning(o, w)
+            if not got: continue
+            pose, at = got
+            q = DIR[o['swing']]
+            if abs(q[0] * -pose.s + q[1] * pose.c) < .2: bad.append(f'{w}: it cannot swing {o["swing"]}, that is along the wall'); continue
+            o = {**o, 'at': at, 'swing': 'down' if q[0] * -pose.s + q[1] * pose.c > 0 else 'up'}
+            if not o.get('double'):
+                if o.get('hinge') not in DIR: bad.append(f'{w}: hinge must be left, right, top or bottom'); continue
+                q = DIR[o['hinge']]
+                o['hinge'] = 'right' if q[0] * pose.c + q[1] * pose.s > 0 else 'left'
+        elif not o.get('at'): bad.append(f'{w}: give at (or line, for a wall at an angle)'); continue
+        elif not rects([o['at']], w): continue
         at, v = o['at'], o['swing'] in ('left', 'right')
         dbl, frame = bool(o.get('double')), 80 if o.get('double') else 50
         if o['swing'] not in TURN:
@@ -124,15 +251,20 @@ def load(path):
             leaves.append(dict(h=[face, u] if v else [u, face], open=list(s), shut=[0, n] if v else [n, 0],
                                w=(b - a) / (2 if dbl else 1), glass=bool(o.get('glass', dbl))))
         hole = [at[0], at[1] - frame, at[2], at[3] + frame] if v else [at[0] - frame, at[1], at[2] + frame, at[3]]
-        m.doors.append(NS(at=at, hole=hole, v=v, frame=frame, leaves=leaves, double=dbl, outside=bool(o.get('outside'))))
+        m.doors.append(NS(at=at, hole=hole, v=v, frame=frame, leaves=leaves, double=dbl, outside=bool(o.get('outside')), pose=pose))
     for i, o in enumerate(raw.get('windows') or []):
         w = f'window {i + 1}'
+        pose = None
+        if keys(o, 'window', w) and o.get('line'):
+            got = leaning(o, w)
+            if not got: continue
+            pose, o = got[0], {**o, 'at': got[1]}
         if keys(o, 'window', w, ('at',)) and rects([o['at']], w):
             g = bool(o.get('glazed'))
             s, h = o.get('sill', 100 if g else 900), o.get('head', m.ceiling - 200 if g else m.door_height)
             if not 0 <= s < h <= m.ceiling:
                 bad.append(f'{w}: sill {s} and head {h} must fit under the {m.ceiling} ceiling'); continue
-            m.windows.append(NS(at=o['at'], sill=s, head=h, glazed=g, joints=o.get('joints') or [], v=o['at'][3] - o['at'][1] > o['at'][2] - o['at'][0]))
+            m.windows.append(NS(at=o['at'], sill=s, head=h, glazed=g, joints=o.get('joints') or [], v=not pose and o['at'][3] - o['at'][1] > o['at'][2] - o['at'][0], pose=pose))
     for i, o in enumerate(raw.get('hoods') or []):
         if keys(o, 'hood', f'hood {i + 1}', ('at',)) and rects([o['at']], f'hood {i + 1}'):
             m.hoods.append(NS(at=o['at'], sill=o.get('sill', 250), head=o.get('head', 2400)))
@@ -141,9 +273,13 @@ def load(path):
         w = f'partition {i + 1}'
         if keys(o, 'partition', w, ('line',)) and nums(o['line'], 4, w):
             L = o['line']
-            if L[0] != L[2] and L[1] != L[3]:
-                bad.append(f'{w}: must run straight across or straight down'); continue
-            m.partitions.append(NS(line=L, v=L[0] == L[2], gaps=sorted(o.get('gaps') or []), drawn=o.get('gaps_on_plan', True), thickness=o.get('thickness', 0)))
+            pose = None
+            if L[0] != L[2] and L[1] != L[3]:              # at an angle: gaps are measured from the start of the line
+                pose, long = along(L)
+                pose = Pose(L[0], L[1], pose.angle)
+                L = [0, 0, long, 0]
+            elif L[0] > L[2] or L[1] > L[3]: bad.append(f'{w}: write the line from left to right or from top to bottom'); continue
+            m.partitions.append(NS(pose=pose, line=L, v=not pose and L[0] == L[2], gaps=sorted(o.get('gaps') or []), drawn=o.get('gaps_on_plan', True), thickness=o.get('thickness', 0)))
     for i, o in enumerate(raw.get('items') or []):
         w = f'item {i + 1}'
         if not keys(o, 'item', w, ('type', 'at')):
@@ -162,17 +298,46 @@ def load(path):
         opts = {k: o[k] for k in ('seats', 'size', 'above_floor', 'plants', 'ends', 'height', 'material', 'chairs') if k in o}
         if opts.get('chairs', 'office') not in ('office', 'dining'): bad.append(f'{w} ({t}): chairs must be office or dining')
         if opts.get('material', 'oak') not in MATERIALS: bad.append(f'{w} ({t}): unknown material "{opts["material"]}". Available: {", ".join(MATERIALS)}')
-        added = bool(o.get('added'))
+        added, angle = bool(o.get('added')), o.get('angle', 0)
+        if not isinstance(angle, (int, float)): bad.append(f'{w} ({t}): angle must be a number of degrees, clockwise'); continue
+        mid = ((at[0] + at[2]) / 2, (at[1] + at[3]) / 2)
         m.items.append(NS(type=t, at=at, x=(at[0] + at[2]) / 2, d=(at[1] + at[3]) / 2, w=b if r % 2 else a, l=a if r % 2 else b,
-                          turn=r, opts=opts, added=added, solid=not (added or t == 'rug' or o.get('walk_through'))))
+                          turn=r, angle=angle, area=rotate(box(*at), angle, mid), opts=opts, added=added, solid=not (added or t == 'rug' or o.get('walk_through'))))
 
-    solid_walls = unary_union([box(*r) for r in m.walls] + [box(*w.at) for w in m.windows])
+    solid_walls = unary_union(m.wall_boxes + slanted + [shape_of(w) for w in m.windows])
+    m.slab = 300
+    m.height = height or m.ceiling + m.slab
+    if m.height < m.ceiling + 50: bad.append(f'height {m.height} is from floor to floor, so it must be more than the ceiling, {m.ceiling}')
+    m.slab = m.height - m.ceiling
+    m.stairs = []
+    for i, o in enumerate(raw.get('stairs') or []):
+        w = f'stairs {i + 1}'
+        if not keys(o, 'stairs', w, ('at', 'up')) or not rects([o['at']], w): continue
+        if o['up'] not in DIR or o['up'] not in TURN: bad.append(f'{w}: up is the way you walk on the first steps: up, down, left or right (on the page)'); continue
+        if o.get('shape', 'straight') not in ('straight', 'l', 'u'): bad.append(f'{w}: shape must be straight, l or u'); continue
+        if o.get('turn', 'right') not in ('left', 'right'): bad.append(f'{w}: turn must be left or right'); continue
+        if last: bad.append(f'{w}: there is no floor above to lead to'); continue
+        st = stairs.build(o['at'], o['up'], o.get('shape', 'straight'), o.get('turn', 'right'), o.get('width'), m.height)
+        if st.width < 600 or st.going < 120: bad.append(f'{w}: {o["at"]} is too small for {st.steps} steps up {m.height} mm'); continue
+        if st.going < 220: warn.append(f'{w}: the steps are only {st.going:.0f} mm deep. That is steep: 220 mm or more is usual')
+        stairs.rails(st, solid_walls)
+        m.stairs.append(st)
+    m.below = below.stairs if below else []                # stairs that arrive here, through an opening in this floor
+    m.voids = [dict(ring=[[round(x), round(d)] for x, d in st.hole.exterior.coords[:-1]], rails=stairs.edge(st, solid_walls)) for st in m.below]
+    m.drop = below.slab if below else 0
     names = set()
     for i, o in enumerate(raw['rooms']):
         w = f'room {i + 1}'
-        if not keys(o, 'room', w, ('name', 'rects')):
+        if not keys(o, 'room', w, ('name',)):
             continue
-        w, rs = f'room "{o["name"]}"', rects(o['rects'], f'room "{o["name"]}" rect')
+        w, free_form = f'room "{o["name"]}"', None
+        if o.get('shape'):                                 # any outline, for rooms with walls at an angle
+            if len(o['shape']) < 3 or not all(nums(p, 2, w) for p in o['shape']): bad.append(f'{w}: shape needs three or more [x, d] points'); continue
+            free_form = Polygon(o['shape'])
+            if not free_form.is_valid: bad.append(f'{w}: the points of its shape cross over each other'); continue
+            rs = [[*free_form.bounds]]
+        elif not o.get('rects'): bad.append(f'{w}: give rects, or shape for a room with walls at an angle'); continue
+        else: rs = rects(o['rects'], f'{w} rect')
         if not rs: continue
         if o['name'] in names: bad.append(f'{w}: name used twice')
         names.add(o['name'])
@@ -184,58 +349,73 @@ def load(path):
                 q = re.fullmatch(r'(~?)(\d+)', str(v))
                 if not q: bad.append(f'{w}: size must look like [5000, ~3900], where ~ means scaled from the image'); break
                 real = [r[k + 2] - r[k] for r in (rs[0], whole)]
+                if free_form: real += [math.dist(p, n) for p, n in zip(o['shape'], o['shape'][1:] + o['shape'][:1])]
                 if all(abs(int(q[2]) - n) > 5 for n in real): bad.append(f'{w}: size says {v} but its rects measure {real[0]:g}')
                 size.append([int(q[2]), not q[1]])
-        U = unary_union([box(*r) for r in rs])
+        U = free_form or unary_union([box(*r) for r in rs])
         if U.difference(shell).area > 1e4: bad.append(f'{w}: part of it lies outside the outline')
         if U.intersection(solid_walls).area > 5e4: warn.append(f'{w}: overlaps a wall by {U.intersection(solid_walls).area / 1e6:.2f} sq m')
         c = [(rs[0][0] + rs[0][2]) / 2, (rs[0][1] + rs[0][3]) / 2]
+        if free_form and not free_form.buffer(-200).contains(Point(c)): c = [*free_form.buffer(-200).representative_point().coords[0]] if not free_form.buffer(-200).is_empty else [*free_form.representative_point().coords[0]]
         B = U.bounds
         if not isinstance(o.get('brightness', 1), (int, float)) or not .3 <= o.get('brightness', 1) <= 3: bad.append(f'{w}: brightness must be between 0.3 and 3 (1 is normal)'); continue
-        m.rooms.append(NS(name=str(o['name']), rects=rs, size=size, box=[round(B[2] - B[0]), round(B[3] - B[1])], area=round(U.area / 1e6, 2),
+        m.rooms.append(NS(name=str(o['name']), rects=rs, free_form=free_form, polys=[[list(p) for p in o['shape']]] if free_form else [[[a, b], [c1, b], [c1, e], [a, e]] for a, b, c1, e in rs], size=size, box=[round(B[2] - B[0]), round(B[3] - B[1])], area=round(U.area / 1e6, 2),
                           tile=o.get('floor') == 'tile', label=o.get('label', str(o['name']).upper()), label_height=o.get('label_height', 220),
                           pin=o.get('pin', c), stand=o.get('stand', c), look=o.get('look'), U=U, short=str(o['short']) if o.get('short') else None, brightness=o.get('brightness', 1)))
     m.labels = [NS(text=str(o['text']), at=o['at'], height=o.get('height', 220)) for i, o in enumerate(raw.get('labels') or [])
                 if keys(o, 'label', f'label {i + 1}', ('text', 'at'))]
     for i, o in enumerate(raw.get('dimensions') or []):
         w = f'dimension {i + 1}'
-        if not keys(o, 'dim', w, ('line', 'mm')): continue
+        if not keys(o, 'dim', w, ('mm',)): continue
+        if o.get('between'):                               # at any angle, between two points
+            if not nums(o['between'], 4, w): continue
+            x0, d0, x1, d1 = o['between']
+            if abs(math.hypot(x1 - x0, d1 - d0) - o['mm']) > 1:
+                bad.append(f'{w}: the plan says {o["mm"]} but the two points are {math.hypot(x1 - x0, d1 - d0):.0f} apart. Fix the points, not the number')
+            q, k = Pose(x0, d0, math.degrees(math.atan2(d1 - d0, x1 - x0))), o.get('offset', -750)
+            m.dims.append(NS(free=(q.out(0, k), q.out(math.hypot(x1 - x0, d1 - d0), k)), ends=((x0, d0), (x1, d1)), offset=k, v=False, mm=o['mm'], suffix=str(o.get('suffix', '')), tour_only=bool(o.get('tour_only'))))
+            continue
+        if o.get('line') is None: bad.append(f'{w}: "line" is missing'); continue
         if ('across' in o) == ('down' in o): bad.append(f'{w}: give either across: [x1, x2] or down: [d1, d2]'); continue
         v = 'down' in o
         a, b = o['down' if v else 'across']
         if abs(abs(b - a) - o['mm']) > .01:
             bad.append(f'{w}: the plan says {o["mm"]} but {"down" if v else "across"} [{a}, {b}] measures {abs(b - a):g}. Fix the positions, not the number')
-        f = o.get('from', 0); f = f if isinstance(f, list) else [f, f]
-        m.dims.append(NS(v=v, a=a, b=b, line=o['line'], ext=f, mm=o['mm'], suffix=str(o.get('suffix', '')), tour_only=bool(o.get('tour_only'))))
+        f = o.get('from', shell.bounds[0] if v else shell.bounds[1]); f = f if isinstance(f, list) else [f, f]
+        m.dims.append(NS(free=None, v=v, a=a, b=b, line=o['line'], ext=f, mm=o['mm'], suffix=str(o.get('suffix', '')), tour_only=bool(o.get('tour_only'))))
     ctx = raw.get('context') or {}
     keys(ctx, 'context', 'context')
     m.context = NS(lines=ctx.get('lines') or [], rects=ctx.get('rects') or [], arcs=ctx.get('arcs') or [])
-    m.tour = raw.get('tour') or [r.name for r in m.rooms]
+    m.tour = (raw.get('tour') if not title else None) or [r.name for r in m.rooms]
     for t in m.tour:
         if t not in names: bad.append(f'tour: there is no room called "{t}"')
     if m.reference is not None: keys(m.reference, 'reference', 'reference', ('image', 'mm_per_px', 'origin_px'))
     stop()
 
     # height bands: the solid wall shape between each pair of heights where something changes
-    ops = [(d.hole, 0, m.door_height) for d in m.doors] + [(w.at, w.sill, w.head) for w in m.windows]
+    for d in m.doors: d.cut = d.pose.poly(d.hole) if d.pose else box(*d.hole)
+    ops = [(d.cut, 0, m.door_height) for d in m.doors] + [(shape_of(w).buffer(1, join_style='mitre') if w.pose else shape_of(w), w.sill, w.head) for w in m.windows]
     cuts = sorted({0, 900, m.ceiling, *(z for o in ops for z in o[1:])})
     m.bands = []
     for z0, z1 in zip(cuts, cuts[1:]):
-        g = solid_walls.difference(unary_union([box(*o[0]) for o in ops if o[1] <= z0 and o[2] >= z1]))
+        g = solid_walls.difference(unary_union([o[0] for o in ops if o[1] <= z0 and o[2] >= z1]))
         m.bands.append((z0, z1, polys(g)))
-    m.wall_shape = unary_union([box(*r) for r in m.walls]).difference(unary_union([box(*o[0]) for o in ops]))
+    m.wall_shape = unary_union(m.wall_boxes + slanted).difference(unary_union([o[0] for o in ops]))
+    m.solid_walls = solid_walls
 
     # where a person can stand: a grid of free cells
-    doorways = [box(*d.at) for d in m.doors if not d.outside]
+    doorways = [shape_of(d).buffer(1, join_style='mitre') if d.pose else shape_of(d) for d in m.doors if not d.outside]
     stuff = [solid_walls.difference(unary_union(doorways))] + [box(x - w / 2, d - l / 2, x + w / 2, d + l / 2) for x, d, w, l in m.columns]
-    stuff += [box(*i.at) for i in m.items if i.solid]
+    stuff += [i.area for i in m.items if i.solid] + [st.hole for st in m.stairs + m.below]
     for p in m.partitions:
         a, b = (p.line[1], p.line[3]) if p.v else (p.line[0], p.line[2])
         p.segs = []
         for g0, g1 in [*p.gaps, [b, b]]:
             if g0 - a > 1: p.segs.append([a, g0])
             a = g1
-        stuff += [(LineString([(p.line[0], u), (p.line[0], v)] if p.v else [(u, p.line[1]), (v, p.line[1])])).buffer(1 + p.thickness / 2) for u, v in p.segs]
+        put = p.pose.out if p.pose else lambda x, d: (x, d)
+        p.lines = [(put(p.line[0], u), put(p.line[0], v)) if p.v else (put(u, p.line[1]), put(v, p.line[1])) for u, v in p.segs]
+        stuff += [LineString(q).buffer(1 + p.thickness / 2) for q in p.lines]
     free = shell.buffer(-BODY).difference(unary_union(stuff).buffer(BODY))
     prepare(free)
     m.nx, m.ny = int(m.width // CELL), int(m.depth // CELL)
@@ -245,9 +425,14 @@ def load(path):
     st = raw.get('start') or {}
     keys(st, 'start', 'start')
     first = next(r for r in m.rooms if r.name == m.tour[0])
-    m.start = dict(at=st.get('at', first.stand), look=st.get('look', first.pin))
+    m.start = dict(at=st.get('at', first.stand if not m.below else m.below[0].head), look=st.get('look', first.pin))
     s = near(m.start['at'])
-    seen, q = {s}, deque([s])
+    ways = [(q.head, 'the top') for q in m.below] + [(q.foot, 'the foot') for q in m.stairs]
+    for p, where in ways:
+        c = near(p)
+        if math.dist(((c % m.nx + .5) * CELL, (c // m.nx + .5) * CELL), p) > 250: warn.append(f'{where} of the stairs near {p[0]:.0f}, {p[1]:.0f} is blocked. Leave about 600 mm free there')
+    seen = {s, *(near(p) for p, _ in ways)} if m.below else {s}
+    q = deque(seen)
     while q:
         u = q.popleft()
         for v, ok in ((u - 1, u % m.nx), (u + 1, u % m.nx < m.nx - 1), (u - m.nx, u >= m.nx), (u + m.nx, u < len(cells) - m.nx)):
@@ -259,8 +444,7 @@ def load(path):
         elif not contains_xy(r.U.buffer(1), *p): warn.append(f'room "{r.name}": no free standing spot inside it')
         if cells[int(r.stand[1] // CELL) * m.nx + int(r.stand[0] // CELL)] is False: r.stand = list(p)
         if r.look is None:                                  # look at the far corner of the main rect
-            q = r.rects[0]
-            r.look = max(([q[0], q[1]], [q[2], q[1]], [q[0], q[3]], [q[2], q[3]]), key=lambda k: (k[0] - r.stand[0]) ** 2 + (k[1] - r.stand[1]) ** 2)
+            r.look = max(r.polys[0], key=lambda k: (k[0] - r.stand[0]) ** 2 + (k[1] - r.stand[1]) ** 2)
     m.runs, last = [], False                                # run lengths, blocked first
     for c in cells:
         if not m.runs or c != last:
@@ -282,6 +466,12 @@ def load(path):
     stop()
     if raw.get('fittings') is None:                         # none given: tracks in larger rooms, downlights in small ones
         for r in m.rooms:
+            if r.free_form:                                # spots on a grid that fits inside the shape
+                a, b, c, e = r.free_form.bounds
+                room_in, nx, ny = r.free_form.buffer(-350), max(1, round((c - a) / 2000)), max(1, round((e - b) / 2000))
+                spots = [[round(a + (c - a) * (i + .5) / nx), round(b + (e - b) * (j + .5) / ny)] for i in range(nx) for j in range(ny)]
+                m.fittings += [dict(type='downlight', at=p) for p in spots if room_in.contains(Point(p))] or [dict(type='downlight', at=r.pin)]
+                continue
             for a, b, c, e in r.rects:
                 if (c - a) * (e - b) < 1.5e6: continue
                 if (c - a) * (e - b) > 9e6:
@@ -293,10 +483,15 @@ def load(path):
                     nx, ny = max(1, round((c - a) / 1800)), max(1, round((e - b) / 1800))
                     m.fittings += [dict(type='downlight', at=[a + (c - a) * (i + .5) / nx, b + (e - b) * (j + .5) / ny]) for i in range(nx) for j in range(ny)]
     # extents including dimension lines, for the sheet and the top view
-    xs = [0, m.width] + [d.line for d in m.dims if d.v]
-    ds = [0, m.depth] + [d.line for d in m.dims if not d.v]
+        over = unary_union([q.hole for q in m.stairs])     # nothing hangs from the opening above the stairs
+        if m.stairs:
+            at_of = lambda f: Point(f['at']) if 'at' in f else LineString([f['line'][:2], f['line'][2:]])
+            m.fittings = [f for f in m.fittings if not at_of(f).intersects(over)]
+    tilted = [p for d in m.dims if d.free for p in d.free]
+    xs = [0, m.width] + [d.line for d in m.dims if d.v] + [p[0] for p in tilted]
+    ds = [0, m.depth] + [d.line for d in m.dims if not d.v and not d.free] + [p[1] for p in tilted]
     m.extent = [min(xs), min(ds), max(xs), max(ds)]
-    m.notes = [re.sub(r'\{(\d+)\}', lambda q: f'{q[1]} mm ({ft_in(int(q[1]))})', str(n)) for n in raw.get('notes') or []]
+    m.notes = notes_of(raw)
     return m
 
 

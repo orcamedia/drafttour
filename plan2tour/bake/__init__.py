@@ -20,7 +20,7 @@ from .. import web
 
 HERE = Path(__file__).parent
 TOP = 3.2                                                  # brightest light that can be stored
-GEOMETRY = 'X Y ceil doorH outline plan columns solid windows hoods doors partitions items fittings palette sun'.split()
+GEOMETRY = 'X Y y ceil doorH outline floor roof plan columns solid leans windows hoods doors partitions items fittings palette sun stairs voids slab'.split()
 
 
 class BakeError(Exception):
@@ -28,22 +28,33 @@ class BakeError(Exception):
 
 
 def light(m, project, bake, samples):
-    """Return (light.js to ship or None, one line saying which light the tour has)."""
-    plan = {k: v for k, v in web.data(m).items() if k in GEOMETRY}
+    """Return (the script with the light of every floor or None, one line saying which light the tour has)."""
+    had = [floor_light(f, m.floors, project, False, samples) for f in m.floors]
+    if bake:                                               # floors that did not change keep their light
+        again = [t is None for t, _ in had]
+        had = [floor_light(f, m.floors, project, True, samples) if a or not any(again) else h for f, a, h in zip(m.floors, again, had)]
+    missing = next((s for t, s in had if t is None), None)
+    if missing:                                            # one floor without light would look out of place, so then all use the simple light
+        return None, missing
+    return 'const LIGHT=[' + ','.join(t.removeprefix('const LIGHT=').rstrip().rstrip(';') for t, _ in had) + '];', '; '.join((f'{f.title}: ' if f.title else '') + s for f, (_, s) in zip(m.floors, had))
+
+
+def floor_light(m, floors, project, bake, samples):
+    plan = {k: v for k, v in web.data(m, floors).items() if k in GEOMETRY} | dict(sun=m.sun)
     plan['items'] = [{k: v for k, v in i.items() if k not in ('svg', 'detail')} for i in plan['items']]
     text = json.dumps(plan, sort_keys=True)
     key = hashlib.sha256((text + (HERE.parent / 'viewer/scene.js').read_text()).encode()).hexdigest()[:16]
-    kept = project / 'light' / 'light.js'
+    kept = project / 'light' / (f'light-{m.level + 1}.js' if m.level else 'light.js')
     if bake:
         kept.parent.mkdir(exist_ok=True)
         t = time.time()
         kept.write_text(run(text, key, samples))
-        return kept, f'baked in {time.time() - t:.0f} s, {kept.stat().st_size / 1e6:.1f} MB'
+        return kept.read_text(), f'baked in {time.time() - t:.0f} s, {kept.stat().st_size / 1e6:.1f} MB'
     if not kept.exists():
         return None, 'simple live light. Add --bake for realistic light'
     if f'"{key}"' not in kept.read_text()[:100]:
         return None, 'simple live light, because the layout changed since the last bake. Run again with --bake'
-    return kept, 'baked'
+    return kept.read_text(), 'baked'
 
 
 def program(name, env, *places):

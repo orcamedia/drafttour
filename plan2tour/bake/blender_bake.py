@@ -101,11 +101,15 @@ small.data.color_attributes.active_color = ca
 # ---------- floor and ceiling
 from mathutils.geometry import tessellate_polygon
 ring = np.array(plan['outline'], float) / 1000
-ear = [list(f) for f in tessellate_polygon([[Vector((x, d, 0)) for x, d in ring]])]
 H = plan['ceil'] / 1000
 
 
-def sheet(name, y, up, mat, image=None):
+def ears(rings):                                                      # points and triangles of a polygon, the rings after the first are holes
+    return np.array([p for r in rings for p in r], float) / 1000, [list(f) for f in tessellate_polygon([[Vector((x, d, 0)) for x, d in r] for r in rings])]
+
+
+def sheet(name, y, up, mat, image=None, rings=None):
+    ring, ear = ears(rings or [plan['outline']])
     vs = np.column_stack([ring[:, 0], np.full(len(ring), y), ring[:, 1]])
     fs = []
     for f in ear:
@@ -116,12 +120,21 @@ def sheet(name, y, up, mat, image=None):
     return mesh(name, W(vs), fs, mat if not image else material('m-' + name, (.8,) * 3, image), uv)
 
 
-sheet('slab', 0, True, material('floorboards', linear(S['mats']['floor'])))
-sheet('roof', H, False, mats['ceil'])
+gaps = {'floor': [v['ring'] for v in plan['voids']], 'roof': [q['hole'] for q in plan['stairs']]}
+boards = material('floorboards', linear(S['mats']['floor']))
+for rings in plan['floor']: sheet('slab', 0, True, boards, rings=rings)
+for rings in plan['roof']: sheet('roof', H, False, mats['ceil'], rings=rings)
+for r in gaps['floor']:                                               # close the stair openings, so that no daylight comes in from the next floor
+    sheet('lid', -plan['slab']['drop'] / 1000 - .02, True, material('below', (.4,) * 3), rings=[r])
+for q in plan['stairs']:
+    r, top = np.array(q['hole'], float) / 1000, q['rise'] / 1000 + 2.3
+    sheet('lid', top, False, mats['ceil'], rings=[q['hole']])
+    for a, b in zip(r, np.roll(r, -1, 0)):
+        mesh('shaft', W(np.array([(a[0], H, a[1]), (b[0], H, b[1]), (b[0], top, b[1]), (a[0], top, a[1])])), [[0, 1, 2, 3]], mats['wall'])
 floor = measuring(sheet('floor', .002, True, None, img['floor']))
 ceil = measuring(sheet('ceiling', H - .002, False, None, img['ceil']))
-k = 60
-mesh('ground', np.array([(-k, -k, -.05), (k, -k, -.05), (k, k, -.05), (-k, k, -.05)], float), [[0, 1, 2, 3]], material('ground', (.35,) * 3))
+k, low = 60, -.05 - plan['y'] / 1000
+mesh('ground', np.array([(-k, -k, low), (k, -k, low), (k, k, low), (-k, k, low)], float), [[0, 1, 2, 3]], material('ground', (.35,) * 3))
 
 # ---------- light: warm lamps, sky, low sun from the front left
 for n, l in enumerate(S['lights']):

@@ -35,8 +35,11 @@ it is the reference for the format. Replace the example's contents, do not add t
 
 ## 2. Write plan.yaml
 
-- Millimetres from the outer top-left corner: x right, d down. Walls, doors and furniture must be straight across or
-  down, on one floor. If the plan has angled walls, curves or several floors, say so before starting.
+- Millimetres from the outer top-left corner: x right, d down. Walls at an angle, rooms with slanted sides and several floors with
+  stairs are supported: the starter file explains them and `SKILL/projects/reef-house/plan.yaml` is a complete example.
+- With several floors, find what lines up on all of them (stairs, outside walls, columns) and measure every floor from the
+  same corner. Read the stairs' direction from the arrow on the plan: it points up unless it says down.
+- Not supported: sloped ceilings, rooms two storeys high, spiral stairs, lifts. Say so before starting.
 - Put `~` before room sides you scaled from the image.
 - Draw what the plan shows. Furniture you add gets `added: true`.
 - Do not invent doors or walls. If something is unclear, choose the likeliest reading, put it in `notes`, and ask.
@@ -54,7 +57,7 @@ Also look at the A3 sheet (`.png`) for overlapping text.
 
     SKILL/.venv/bin/python SKILL/build.py --projects . project-name --check
 
-Passing is not enough: look at the pictures in `output/check/` for furniture in walls, blocked doors and dark rooms.
+It walks every staircase and the tour across all floors. Passing is not enough: look at the pictures in `output/check/` for furniture in walls, blocked doors and dark rooms.
 
 ## 5. Realistic light, when the layout is settled
 

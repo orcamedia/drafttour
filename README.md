@@ -2,15 +2,17 @@
 
 **Turn floor plans into immersive 3D experiences.**
 
-### [Open the live demo](https://orcamedia.github.io/plan2tour/)
+### Live demos: [apartment](https://orcamedia.github.io/plan2tour/) and [two-storey house](https://orcamedia.github.io/plan2tour/house.html)
 
-Walk around a made-up two-bedroom apartment in your browser. Works on phones, and on VR headsets with **View in VR**.
+Walk around a made-up apartment, or a house with stairs and angled walls, in your browser. Works on phones, and on VR
+headsets with **View in VR**.
 
 [![A walk through the Lagoon Apartment demo](docs/tour.webp)](https://orcamedia.github.io/plan2tour/)
 
 | 3D overview | CAD drawing |
 | --- | --- |
 | ![The apartment seen from above, with dimensions](docs/overview.png) | ![The same apartment as a dimensioned A3 sheet](docs/plan.png) |
+| ![The house with both floors, seen from above](docs/house.png) | ![The ground floor of the house, with an angled corner and stairs](docs/house-plan.png) |
 
 Describe a floor plan in one text file and get an editable DXF, a print-ready A3 sheet and a furnished 3D tour in a
 single HTML file that works on phones, computers and VR headsets. Every size is shown in millimetres and in feet and
@@ -66,6 +68,16 @@ give Claude a floor plan and ask for a 3D tour. Without Claude, write the projec
 
        .venv/bin/python build.py acme-house --check
 
+## Angled walls and several floors
+
+- **Angled walls:** give a wall as a `path` with a `thickness`, and the doors and windows in it as a `line`. Furniture
+  takes an `angle`, and a room with slanted sides a `shape`. A curved wall is a path with many points.
+- **Several floors:** list them under `floors`, lowest first, and add `stairs` (straight, L or U). The tour gets a button
+  for each floor. Visitors walk up the stairs, or tap them. In VR, pointing at the stairs moves you to their other end.
+  Each floor gets its own CAD sheet and its own light, so a change on one floor only needs that floor baked again.
+
+The starter file explains each setting. `projects/reef-house` uses them all.
+
 ## Start from a CAD drawing (DXF)
 
 If the client has a DXF, most of the plan can be read from it:
@@ -83,7 +95,9 @@ draft: compare the two before using it.** Whatever could not be worked out is pr
 - Furniture drawn as loose lines is listed as comments with its position and size, for you to name.
 - Heights are not in a 2D drawing. Set `ceiling`, `door_height` and the window `sill` and `head` yourself.
 - DWG files must be saved as DXF first, in a CAD program or with the free ODA File Converter.
-- Angled and curved walls, stairs and sliding doors are left out. One floor per drawing works best.
+- Walls at an angle are read too. Curved walls, stairs and sliding doors are left out.
+- Import one floor at a time. For a building, join the drafts under `floors`, shift them so that the floors line up, and
+  add the stairs.
 
 ## See it in VR
 
@@ -101,6 +115,7 @@ The tour has a **View in VR** button on headsets such as Meta Quest. It only wor
 | In VR | Controllers |
 | --- | --- |
 | Move | Hold the trigger, point at the floor, let go |
+| Change floor | The same, pointing at the stairs. Or use the room list |
 | Walk | Left stick |
 | Turn | Right stick |
 | Room list | A or X, or point up and press the trigger |
@@ -115,6 +130,7 @@ The VR part is `plan2tour/viewer/vr.js`. `build.py --check` does not test it.
 |---|---|
 | `<name>-floor-plan.dxf` | Editable CAD drawing, 1:1 in mm. AutoCAD can save it as DWG |
 | `<name>-floor-plan.pdf` and `.png` | A3 sheet. Print at 100% |
+| With several floors | One drawing and sheet for each floor, with the floor's name at the end |
 | `<name>-tour.html` | The tour, all in one file. Send it, host it or double-click it. Works offline (with a plainer font) |
 | `check-against-original.png` | Tracing check, only with `reference` |
 
@@ -125,7 +141,7 @@ It stops when:
 - a room size does not match its shape, or a room lies outside the building
 - a setting, furniture type or room name is misspelled
 
-It warns when a room cannot be reached on foot, or overlaps a wall.
+It warns when a room cannot be reached on foot or overlaps a wall, and when stairs are steep or blocked.
 
 ## Rules worth keeping
 
@@ -138,19 +154,20 @@ It warns when a room cannot be reached on foot, or overlaps a wall.
 
 ## Limits
 
-- One floor per project.
-- Walls, doors and furniture must run straight across or straight down. No angled or curved walls.
+- Ceilings are flat: no sloped roofs or rooms two storeys high. A floor is one level, without steps inside it.
+- Curved walls are made of short straight pieces.
+- No spiral stairs, lifts or sliding doors.
 - In CAD, stretching a dimension updates the mm but not the feet and inches. Change `plan.yaml` and rebuild instead.
 
 ## Where things are
 
-- `projects/`: one folder per job. `_starter` is the example that new projects copy, and
-  `lagoon-apartment` is the live demo.
-- `docs/`: the pictures above and the live demo. After changing the demo, build `lagoon-apartment` and copy its
-  `output/lagoon-apartment-tour.html` to `docs/index.html`.
+- `projects/`: one folder per job. `_starter` is the example that new projects copy. `lagoon-apartment` and
+  `reef-house` are the live demos.
+- `docs/`: the pictures above and the live demo. After a change, build both demos and copy
+  `lagoon-apartment-tour.html` to `docs/index.html` and `reef-house-tour.html` to `docs/house.html`.
 - `plan2tour/`: the shared code. A change here reaches a project the next time it is built.
-  - `dxf.py` reads CAD drawings; `tests/` checks it (`.venv/bin/python -m unittest discover tests`)
-  - `model.py` reads and checks the plan, `cad.py` draws it, `web.py` writes the tour
+  - `dxf.py` reads CAD drawings. Run the tests with `.venv/bin/python -m unittest discover tests`
+  - `model.py` reads and checks the plan, `stairs.py` works out the steps, `cad.py` draws it, `web.py` writes the tour
   - `symbols.py` has the 2D furniture; `viewer/scene.js` has the 3D furniture (`MAKE`), materials and
     ceiling fittings. A new type needs both
   - `viewer/app.js` is the page itself, `bake/` runs Blender, `vendor/` is the copy of three.js the bake uses (MIT)

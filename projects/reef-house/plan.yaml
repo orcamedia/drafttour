@@ -1,0 +1,119 @@
+# A made-up two-storey house that shows angled walls, stairs and several floors. Nothing here comes from a real building.
+# New to the format? Read projects/_starter/plan.yaml first, where every setting is explained.
+
+name: Reef House
+accent: "#2c6075"
+accent_dark: "#8cc4d8"
+ceiling: 2700
+palette: {floor: "#c7a77d", char: "#2f4350", fabric: "#8794a0", leather: "#a8643f", rug: "#d3c8b6"}
+start: {at: [9900, 4300], look: [6500, 5600]}
+tour: [Hall, Living room, Study, Kitchen and dining, Landing, Bathroom, Guest bedroom, Children's room, Main bedroom]
+
+floors:
+  - name: Ground floor
+    outline: [[0, 0], [11000, 0], [11000, 5000], [7500, 8500], [0, 8500]]
+    walls:
+      - [0, 0, 11000, 200]
+      - [0, 0, 200, 8500]
+      - [0, 8300, 7500, 8500]
+      - [10800, 0, 11000, 5000]
+      - {path: [[11029, 4829], [7329, 8529]], thickness: 200}      # the angled corner
+      - [8500, 200, 8600, 3400]          # beside the stairs
+      - [6500, 200, 6600, 2300]          # guest toilet
+      - [6500, 2200, 8500, 2300]
+      - {path: [[200, 5550], [2700, 5550], [3750, 6600], [3750, 8300]], thickness: 100}      # study, with its door in the angled part
+    doors:
+      - {at: [10800, 3750, 11000, 4750], swing: left, hinge: bottom, outside: true}    # front door
+      - {at: [7100, 2200, 7900, 2300], swing: up, hinge: right}
+      - {line: [2925, 5775, 3525, 6375], swing: down, hinge: left}
+    windows:
+      - {line: [10400, 5458, 8000, 7858], glazed: true}
+      - {at: [4300, 8300, 6900, 8500], glazed: true}
+      - {at: [0, 900, 200, 3000]}
+      - {at: [0, 6000, 200, 7800]}
+      - {at: [1200, 8300, 2800, 8500]}
+      - {at: [3300, 0, 5400, 200], sill: 1100, head: 2100}
+      - {at: [7200, 0, 7900, 200], sill: 1500}
+    stairs:
+      - {at: [8700, 200, 10800, 3400], up: up, shape: u, turn: right}
+    items:
+      - {type: rug, at: [6200, 5000, 9000, 7000], angle: -45}
+      - {type: sofa, at: [5900, 5250, 8100, 6100], face: down, angle: -45}
+      - {type: coffee_table, at: [7150, 6150, 8250, 6650], angle: -45}
+      - {type: plant, at: [10350, 4950], size: 0.8}
+      - {type: cabinet, at: [4200, 7840, 4600, 8300], face: up, added: true}
+      - {type: shelf, at: [300, 4950, 2300, 5300], face: up}
+      - {type: kitchen, at: [2900, 200, 5900, 800], face: down}
+      - {type: fridge, at: [5900, 200, 6500, 850], face: down}
+      - {type: table, at: [1100, 1400, 2000, 3400], face: right, chairs: dining}
+      - {type: bar, at: [3600, 2100, 5200, 2600], face: down}
+      - {type: basin, at: [6600, 1300, 7000, 1800], face: right}
+      - {type: wc, at: [8050, 250, 8450, 950], face: down}
+      - {type: desk, at: [200, 6100, 900, 7700], face: right}
+      - {type: shelf, at: [1100, 5600, 2200, 5900], face: down, added: true}
+    rooms:
+      - {name: Living room, shape: [[200, 3900], [8550, 3900], [8550, 4900], [10800, 4917], [7417, 8300], [3800, 8300], [3800, 6550], [2750, 5500], [200, 5500]], pin: [6300, 6700], stand: [4700, 4700], look: [9200, 6700]}
+      - {name: Kitchen and dining, short: Kitchen, rects: [[200, 200, 6500, 3900], [6500, 2300, 8500, 3900]], size: [6300, 3700], stand: [5600, 3400], look: [1500, 1200]}
+      - {name: Hall, rects: [[8550, 3400, 10800, 4900]], pin: [9700, 4300], stand: [9900, 4300], look: [7000, 5600]}
+      - {name: Guest toilet, rects: [[6600, 200, 8500, 2200]], size: [1900, 2000], floor: tile, stand: [7300, 1900], look: [8300, 500]}
+      - {name: Study, shape: [[200, 5600], [2680, 5600], [3700, 6620], [3700, 8300], [200, 8300]], pin: [2000, 7100], stand: [2900, 7600], look: [500, 6300]}
+    dimensions:
+      - {across: [0, 11000], line: -900, mm: 11000}
+      - {down: [0, 8500], line: -900, mm: 8500}
+      - {down: [0, 5000], line: 11900, mm: 5000, from: 11000}
+      - {across: [0, 7500], line: 9400, mm: 7500, from: 8500}
+      - {between: [11000, 5000, 7500, 8500], mm: 4950, offset: -900}
+
+  - name: First floor
+    outline: [[2500, 0], [11000, 0], [11000, 5000], [7500, 8500], [2500, 8500]]
+    walls:
+      - [2500, 0, 11000, 200]
+      - [2500, 0, 2700, 8500]
+      - [2500, 8300, 7500, 8500]
+      - [10800, 0, 11000, 5000]
+      - {path: [[11029, 4829], [7329, 8529]], thickness: 200}
+      - [8500, 200, 8600, 3400]
+      - [6500, 200, 6600, 3400]
+      - [2700, 3400, 8600, 3500]
+      - [2700, 4700, 10800, 4800]
+      - [5900, 4800, 6000, 8300]
+    doors:
+      - {at: [5400, 3400, 6250, 3500], swing: up, hinge: right}
+      - {at: [7100, 3400, 7900, 3500], swing: up, hinge: left}
+      - {at: [4800, 4700, 5650, 4800], swing: down, hinge: right}
+      - {at: [6250, 4700, 7100, 4800], swing: down, hinge: left}
+    windows:
+      - {line: [10200, 5658, 8200, 7658], glazed: true}
+      - {at: [3200, 8300, 5200, 8500]}
+      - {at: [2500, 900, 2700, 2700]}
+      - {at: [2500, 5600, 2700, 7400]}
+      - {at: [2500, 3750, 2700, 4450]}
+      - {at: [7200, 0, 7900, 200], sill: 1500}
+      - {at: [9000, 0, 10500, 200]}
+    partitions:
+      - {line: [6600, 1250, 8500, 1250], gaps: [[6600, 7400]]}      # shower
+    items:
+      - {type: bed, at: [2700, 600, 4800, 2300], face: right}
+      - {type: cupboard, at: [5200, 200, 6500, 800], face: down}
+      - {type: basin, at: [8050, 2400, 8500, 3100], face: left}
+      - {type: wc, at: [7750, 1450, 8450, 1850], face: left}
+      - {type: bed, at: [2700, 7200, 4700, 8200], face: right}
+      - {type: desk, at: [2750, 4900, 4150, 5500], face: down}
+      - {type: shelf, at: [5550, 6100, 5900, 7900], face: left, added: true}
+      - {type: rug, at: [6300, 5900, 8400, 7700]}
+      - {type: bed, at: [6000, 5900, 8050, 7700], face: right}
+      - {type: cupboard, at: [8000, 4800, 10000, 5300], face: down}
+      - {type: plant, at: [3000, 3800], size: 0.6, added: true}
+    rooms:
+      - {name: Landing, rects: [[2700, 3500, 10800, 4700]], pin: [5000, 4100], stand: [10200, 4200], look: [3000, 4100]}
+      - {name: Guest bedroom, rects: [[2700, 200, 6500, 3400]], size: [3800, 3200], stand: [5600, 2700], look: [3000, 600]}
+      - {name: Bathroom, rects: [[6600, 200, 8500, 3400]], size: [1900, 3200], floor: tile, stand: [7300, 2900], look: [8300, 1200]}
+      - {name: Children's room, short: Children, rects: [[2700, 4800, 5900, 8300]], size: [3200, 3500], stand: [5000, 5600], look: [2900, 7900]}
+      - {name: Main bedroom, shape: [[6000, 4800], [10800, 4800], [10800, 4917], [7417, 8300], [6000, 8300]], pin: [8200, 6300], stand: [6800, 5400], look: [9300, 6500]}
+    dimensions:
+      - {across: [2500, 11000], line: -900, mm: 8500}
+      - {down: [0, 8500], line: 1600, mm: 8500}
+      - {between: [11000, 5000, 7500, 8500], mm: 4950, offset: -900}
+
+notes:
+  - This is a made-up house. It shows angled walls, stairs and two floors.

@@ -75,6 +75,29 @@ items:
 # sun: [-15.8, 15, 13.4]         # where the sun stands: right, up, down the page
 
 # short: label used when there is little space. brightness: 1.3 shows a dark room brighter
+# ---------- Walls at an angle. All of these can be mixed with the straight ones above
+# walls:       - {path: [[0, 3000], [2000, 5000], [4000, 5000]], thickness: 150}     # middle line. For a curve use many points
+# doors:       - {line: [500, 3500, 1200, 4200], swing: up, hinge: left}             # the opening, on the wall's middle line
+# windows:     - {line: [1300, 4300, 1900, 4900], glazed: true}                      # swing and hinge: the nearest direction will do
+# partitions:  - {line: [3000, 1000, 5000, 3000], gaps: [[500, 1400]]}               # gaps are measured from the start of the line
+# items:       - {type: sofa, at: [1000, 1000, 3000, 1900], face: down, angle: 45}   # degrees clockwise around its middle
+# rooms:       - {name: Study, shape: [[200, 200], [4000, 200], [4000, 3000], [2000, 5000], [200, 5000]]}    # instead of rects
+# dimensions:  - {between: [0, 3000, 2000, 5000], mm: 2828, offset: -700}            # offset: how far to the side it is drawn
+
+# ---------- Several floors. See projects/reef-house/plan.yaml for a complete example
+# Keep name, colours, palette, ceiling, start, tour and notes at the top, and move everything else into a list, lowest floor first:
+# floors:
+#   - name: Ground floor
+#     outline: [...]             # x and d are measured from the same corner on every floor, so that they line up
+#     walls: [...]
+#     height: 3000               # optional: floor to floor. Left out, it is the ceiling plus 300
+#     stairs:                    # up to the next floor. They cut the opening and draw its railing
+#       - {at: [8700, 200, 10800, 3400], up: up, shape: u, turn: right}
+#         # up: the way you walk on the first steps. shape: straight, l or u. turn: left or right, for l and u
+#         # width: of the steps, for l. Leave about 600 mm free at both ends
+#   - name: First floor          # give every room in the building its own name
+#     outline: [...]
+
 rooms:                           # size: put ~ before a side that was not written on the plan
   - {name: Living room, rects: [[150, 150, 4900, 5850]], size: [4750, ~5700], pin: [2300, 2900], stand: [2600, 4800], look: [1500, 500]}
   - {name: Bathroom, rects: [[5000, 150, 7850, 2400]], size: [2850, ~2250], floor: tile, stand: [5900, 1900], look: [6600, 200]}

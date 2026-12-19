@@ -1,0 +1,99 @@
+"""Angled walls, stairs and several floors. Run: .venv/bin/python -m unittest discover tests"""
+import json
+import math
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+import yaml
+from shapely.geometry import LineString, Point
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from plan2tour import cad, dxf, model, stairs, web
+
+HOUSE = ROOT / 'projects/reef-house/plan.yaml'
+
+
+class House(unittest.TestCase):
+    def setUp(self):
+        self.raw = yaml.safe_load(HOUSE.read_text())
+
+    def load(self, raw):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / 'plan.yaml'
+            p.write_text(yaml.safe_dump(raw))
+            return model.load(p)
+
+    def test_house(self):
+        m = model.load(HOUSE)
+        self.assertEqual(m.warnings, [])
+        self.assertEqual([f.elevation for f in m.floors], [0, 3000])
+        self.assertEqual(m.floors[1].voids[0]['ring'], [[round(x), round(d)] for x, d in m.floors[0].stairs[0].hole.exterior.coords[:-1]])
+        json.dumps(web.whole(m))
+
+    def test_one_floor_needs_no_floors(self):
+        m = model.load(ROOT / 'projects/_starter/plan.yaml')
+        self.assertEqual((len(m.floors), m.title), (1, ''))
+
+    def test_mistakes_are_named(self):
+        def wrong(text, change):
+            raw = yaml.safe_load(HOUSE.read_text())
+            change(raw)
+            with self.assertRaisesRegex(model.PlanError, text):
+                self.load(raw)
+        wrong('does not follow a wall', lambda r: r['floors'][0]['doors'][2].update(line=[5000, 4000, 5600, 4600]))
+        wrong('no floor above', lambda r: r['floors'][1].update(stairs=r['floors'][0]['stairs']))
+        wrong('its own name', lambda r: r['floors'][1]['rooms'][0].update(name='Study'))
+        wrong('inside each floor', lambda r: r.update(walls=[]))
+        wrong('too small', lambda r: r['floors'][0]['stairs'][0].update(at=[8700, 200, 10800, 1500]))
+        wrong('two points are', lambda r: r['floors'][0]['dimensions'][4].update(mm=5200))
+
+    def test_missing_stairs_are_noticed(self):
+        del self.raw['floors'][0]['stairs']
+        self.assertTrue(any('no stairs lead here' in w for w in self.load(self.raw).warnings))
+
+    def test_every_kind_of_stairs(self):
+        for up in stairs.AHEAD:
+            for shape, at in (('straight', [0, 0, 1000, 4500]), ('l', [0, 0, 3200, 3200]), ('u', [0, 0, 2100, 3600])):
+                if up in ('left', 'right') and shape != 'l':
+                    at = [0, 0, at[3], at[2]]
+                for turn in ('left', 'right'):
+                    st = stairs.build(at, up, shape, turn, None, 3000)
+                    with self.subTest(up=up, shape=shape, turn=turn):
+                        self.assertEqual((st.line[0][2], st.line[-1][2]), (0, 3000))
+                        self.assertEqual(sum(f.n for f in st.flights), st.steps)
+                        self.assertTrue(st.hole.buffer(1).contains(LineString([p[:2] for p in st.line])))
+                        for p in (st.foot, st.head):
+                            self.assertGreater(st.hole.distance(Point(p)), 300)
+                        dx, dy = stairs.AHEAD[up]
+                        a, b = st.line[0], st.line[1]
+                        self.assertGreater((b[0] - a[0]) * dx + (b[1] - a[1]) * dy, 0)
+                        if shape != 'straight':            # to the right of someone walking up, or to the left
+                            side = (st.head[0] - st.foot[0]) * -dy + (st.head[1] - st.foot[1]) * dx
+                            self.assertGreater(side * (1 if turn == 'right' else -1), 0)
+
+    def test_angled_walls_through_dxf(self):
+        m = model.load(HOUSE)
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            cad.draw(m, d, 'house')
+            dxf.write(dxf.read(d / 'house.dxf'), 'Back', d / 'back')
+            q = model.load(d / 'back/plan.yaml')
+        self.assertLess(m.shell.symmetric_difference(q.shell).area, 1e4)
+        self.assertLess(m.wall_shape.symmetric_difference(q.wall_shape).area, 5e4)
+        for name in ('doors', 'windows'):
+            a, b = ([model.shape_of(o) for o in getattr(k, name)] for k in (m, q))
+            self.assertEqual(len(a), len(b))
+            for i in a:
+                self.assertTrue(any(i.symmetric_difference(j).area < .03 * i.area for j in b), i)
+        mine, back = (next(o for o in k.doors if o.pose) for k in (m, q))
+        for k in ('open', 'shut'):
+            u, v = (o.pose.out(*o.leaves[0][k]) for o in (mine, back))
+            self.assertLess(math.dist((u[0] - mine.pose.x, u[1] - mine.pose.d), (v[0] - back.pose.x, v[1] - back.pose.d)), .02)
+        self.assertEqual(sorted(i.angle for i in m.items if not i.added), sorted(i.angle for i in q.items))
+        self.assertEqual(sorted(k.mm for k in m.dims), sorted(k.mm for k in q.dims))
+
+
+if __name__ == '__main__':
+    unittest.main()
