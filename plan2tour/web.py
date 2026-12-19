@@ -68,7 +68,7 @@ def write(m, out, light=None):
                      NOTES='\n'.join(f'<li>{html.escape(n)}</li>' for n in notes)).items():
         page = page.replace('{{' + k + '}}', v)
     code = {'plan-data.js': 'const PLAN=' + json.dumps(whole(m), separators=(',', ':')) + ';', 'light.js': light if light else 'const LIGHT=null;',
-            'models.js': 'const MODELS=' + json.dumps(models.used(m.floors), separators=(',', ':')) + ';',
+            'models.js': 'const MODELS=' + models.script(models.used(m.floors)) + ';',
             'three.min.js': (VIEWER.parent / 'vendor/three.min.js').read_text(), **{f: (VIEWER / f).read_text() for f in ('scene.js', 'finishes.js', 'things.js', 'vr.js', 'app.js')}}
     for name, js in code.items():
         tag = f'<script src="{name}"></script>'

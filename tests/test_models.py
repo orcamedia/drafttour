@@ -73,6 +73,15 @@ class ModelTests(unittest.TestCase):
             (self.home / name).write_bytes(data)
             with self.assertRaisesRegex(model.PlanError, text): self.load(model=name)
 
+    @unittest.skipUnless(shutil.which('node'), 'Node is needed to read the models back')
+    def test_pictures_are_written_once(self):
+        shapes = {n: models.read(models.find(n, None)) for n in ('double_bed', 'single_bed', 'books', 'fridge')}
+        pictures = [p[k] for q in shapes.values() for p in q['prims'] for k in ('map', 'bump', 'rough') if k in p]
+        text = models.script(shapes)
+        self.assertLess(len(set(pictures)), len(pictures)); self.assertEqual(text.count('data:image'), len(set(pictures)))
+        back = subprocess.run(['node', '-e', "console.log(JSON.stringify(eval(require('fs').readFileSync(0,'utf8'))))"], input=text, capture_output=True, text=True, check=True).stdout
+        self.assertEqual(json.loads(back), json.loads(json.dumps(shapes)))
+
     def test_decor(self):
         """It hangs where it belongs, is left out of the drawing and is never in the way."""
         fan = self.load(type='decor', model='ceiling_fan').items[0]

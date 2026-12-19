@@ -130,7 +130,8 @@ the sink, the hob and the tall units.
 worktops, `oak` for wood, `fabric` for upholstery, `leather` for seats and cushions, `linen` and `white` for bedding. A material called
 `palette fabric` in your own `.glb` does the same.
 
-Each model adds up to 0.4 MB to the tour; most kitchen units add less than 0.1 MB. Your own `.glb` should have its pictures inside, be uncompressed and stay
+Each model adds up to 0.3 MB to the tour; most kitchen units add less than 0.1 MB. Pictures are made smaller for the page, and one that
+several models use is stored once. Your own `.glb` should have its pictures inside, be uncompressed and stay
 under 20,000 triangles. This makes a heavy model lighter (the last two numbers are triangles and texture pixels):
 
     blender -b --factory-startup -P plan2tour/library/shrink.py -- heavy.glb projects/acme-house/my-sofa.glb 5000 1024
