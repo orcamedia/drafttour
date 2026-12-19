@@ -81,7 +81,7 @@ function applyImport(spec){
   if(fresh&&(width<500||height<500||width>200000||height>200000||width*height>2e9))
     throw Error('Choose a drawing between 0.5 and 200 m per side, up to 2,000 m², or add it to this floor.');
   let shifted=walls.map(w=>Array.isArray(w)?slide(w,left,top):{...w,path:w.path.map(([x,y])=>[x+left,y+top])});
-  const openings=Object.fromEntries(['doors','windows'].map(key=>[key,(spec[key]||[]).map(o=>({...o,at:slide(o.at,left,top)}))]));
+  const openings=Object.fromEntries(['doors','windows'].map(key=>[key,(spec[key]||[]).map(o=>o.line?{...o,line:slide(o.line,left,top)}:{...o,at:slide(o.at,left,top)})]));
   if(!fresh&&walls.length){
     // Only the walls have to fit, not the margin of the image. Measuring from pixels can be a little off: trim that.
     const [a,b,c,d]=spread({walls:shifted,...openings}), over=Math.round(Math.max(-a,-b,c-M.X,d-M.Y));
@@ -89,7 +89,7 @@ function applyImport(spec){
     const trim=([i,j,k,l])=>[Math.max(i,0),Math.max(j,0),Math.min(k,M.X),Math.min(l,M.Y)];
     if(over>0){
       shifted=shifted.map(w=>Array.isArray(w)?trim(w):w).filter(w=>!Array.isArray(w)||w[2]-w[0]>1&&w[3]-w[1]>1);
-      for(const key in openings) openings[key]=openings[key].map(o=>({...o,at:trim(o.at)})).filter(({at:[i,j,k,l]})=>k-i>1&&l-j>1);
+      for(const key in openings) openings[key]=openings[key].map(o=>o.line?o:{...o,at:trim(o.at)}).filter(({at})=>!at||at[2]-at[0]>1&&at[3]-at[1]>1);
     }
   }
   mode(false);

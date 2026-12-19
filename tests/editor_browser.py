@@ -223,6 +223,76 @@ class EditorBrowser(unittest.TestCase):
             model.parse(draft, base / 'draft.yaml')
             browser.close()
 
+    def test_angled_walls_in_an_image(self):
+        root = Path(__file__).resolve().parents[1]
+        # 10 mm to a pixel: 10 x 8 m with the top right corner cut off at 45 degrees, a window and a door in the cut
+        corner = [(100, 100), (800, 100), (1100, 400), (1100, 900), (100, 900)]
+        inside = [(120, 120), (792, 120), (1080, 408), (1080, 880), (120, 880)]
+        at = lambda u, v: (800 + (u - v) * .70711, 100 + (u + v) * .70711)
+        block = lambda a, b: [at(a, -2), at(b, -2), at(b, 22), at(a, 22)]
+
+        def house(solid):
+            im = Image.new('L', (3600, 3000), 255)         # drawn three times as large, for smooth edges
+            pen = ImageDraw.Draw(im)
+            big = lambda pts: [(x * 3, y * 3) for x, y in pts]
+            line = lambda *pts: pen.line(big(pts), fill=0, width=4)
+            if solid:
+                pen.polygon(big(corner), fill=0)
+                pen.polygon(big(inside), fill=255)
+                pen.polygon(big(block(60, 180)), fill=255)
+                for v in (0, 10, 20):
+                    line(at(60, v), at(180, v))
+            else:
+                line(*corner, corner[0])
+                line(*inside, inside[0])
+            pen.polygon(big(block(240, 330)), fill=255)
+            if not solid:
+                for u in (240, 330):
+                    line(at(u, 0), at(u, 20))
+            line(at(240, 20), at(240, 110))
+            x, y = at(240, 20)
+            pen.arc([(x - 90) * 3, (y - 90) * 3, (x + 90) * 3, (y + 90) * 3], 45, 135, fill=0, width=4)
+            for k in range(8):                             # a slanted pattern is not a wall
+                line((200 + 30 * k, 600), (400 + 30 * k, 800))
+            line((500, 300), (640, 380), (600, 450), (460, 370), (500, 300))
+            return im.resize((1200, 1000), Image.LANCZOS)
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            browser = runtime.chromium.launch()
+            for solid in (True, False):
+                with self.subTest(solid=solid):
+                    house(solid).save(base / 'house.png')
+                    editor.write(model.load(root / 'projects/lagoon-apartment/plan.yaml'), base / 'editor.html')
+                    page = browser.new_page()
+                    page.set_content((base / 'editor.html').read_text())
+                    page.set_default_timeout(5000)
+                    page.click('#importFile')
+                    page.set_input_files('#file', base / 'house.png')
+                    expect(page.locator('#paper image')).to_be_visible()
+                    page.fill('#known', '12000')
+                    page.click('#detect')
+                    expect(page.locator('#matchCount')).to_contain_text('5 walls · 1 door' + (' · 1 window' if solid else ''))
+                    page.locator('#paper polygon').first.click()             # leave the angled wall out, and take it back
+                    expect(page.locator('#matchCount')).to_contain_text('4 walls · 0 doors')
+                    page.locator('#paper polygon').first.click()
+                    page.click('#importNow')
+                    with page.expect_download() as download:
+                        page.click('#export')
+                    draft = yaml.safe_load(download.value.path().read_text())
+                    model.parse(draft, base / 'draft.yaml')
+                    wall, = [w for w in draft['walls'] if isinstance(w, dict)]
+                    self.assertAlmostEqual(wall['thickness'], 200, delta=25)
+                    for got, real in zip(sorted(wall['path']), ([6930, 70], [9930, 3070])):
+                        self.assertLess(max(abs(a - b) for a, b in zip(got, real)), 60)
+                    door, = draft['doors']
+                    self.assertEqual((door['swing'], door['hinge']), ('left', 'left'))
+                    near = lambda o, a, b: all(abs(p - (q - 100) * 10) < 60 for p, q in zip(o['line'], (*at(a, 10), *at(b, 10))))
+                    self.assertTrue(near(door, 240, 330), door)
+                    if solid:
+                        self.assertTrue(near(draft['windows'][0], 60, 180), draft['windows'])
+                    page.close()
+            browser.close()
+
     def test_image_becomes_a_building(self):
         root = Path(__file__).resolve().parents[1]
         light = Image.new('RGB', (1200, 1000), 'white')    # 10 mm to a pixel: a house of 7 x 5 m with a wide margin
