@@ -17,6 +17,7 @@ import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter
 from .. import models, web
+from ..model import LIGHT_DEFAULTS
 
 HERE = Path(__file__).parent
 TOP = 3.2                                                  # brightest light that can be stored
@@ -41,6 +42,9 @@ def light(m, project, bake, samples):
 
 def floor_light(m, floors, project, bake, samples):
     plan = {k: v for k, v in web.data(m, floors).items() if k in GEOMETRY} | dict(sun=m.sun)
+    # Hash effective values so a partial edit and explicit defaults share one bake.
+    # Exposure is applied by the viewer and never reaches Blender.
+    plan['lighting'] = {k: float(m.lighting.get(k, v)) for k, v in LIGHT_DEFAULTS.items() if k != 'exposure'}
     plan['items'] = [{k: v for k, v in i.items() if k not in ('svg', 'detail')} for i in plan['items']]
     if any(i.files for i in m.items): plan['models'] = models.mark([m])
     text = json.dumps(plan, sort_keys=True)
@@ -54,7 +58,7 @@ def floor_light(m, floors, project, bake, samples):
     if not kept.exists():
         return None, 'simple live light. Add --bake for realistic light'
     if f'"{key}"' not in kept.read_text()[:100]:
-        return None, 'simple live light, because the layout changed since the last bake. Run again with --bake'
+        return None, 'simple live light, because the layout or lighting changed since the last bake. Run again with --bake'
     return kept.read_text(), 'baked'
 
 
@@ -86,8 +90,8 @@ def pack(d, key):
     raw = {p.stem: np.maximum(np.nan_to_num(np.load(p)), 0) for p in d.glob('*.npy')}
     lit = raw['floor'].mean(2)
     on = lit > lit.max() * 1e-4
-    tint = np.median(raw['floor'][on], axis=0)
-    k = .78 / np.median(lit[on]) * (tint.mean() / tint) ** .45   # same brightness for every project, and part of the yellow taken out
+    tint = np.maximum(np.median(raw['floor'][on], axis=0), 1e-6) if on.any() else np.ones(3)
+    k = .78 / np.median(lit[on]) * (tint.mean() / tint) ** .45 if on.any() else 1   # same brightness for every project, and part of the yellow taken out
     smooth = lambda a, s: np.stack([gaussian_filter(a[..., c], s, mode='nearest') for c in range(3)], -1)
     for n in ('atlas', 'atlas0'):
         if n in raw:

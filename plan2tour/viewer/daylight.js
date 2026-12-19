@@ -1,0 +1,75 @@
+// World coordinates are metres, +X right, +Y up, +Z down the plan.
+const defaultSun=[-15.8,15,13.4];
+// web.daylight() supplies lightDefaults from the same settings as the bake.
+function daylightSky(T,settings){
+  const {direct,sky,warmth}={...lightDefaults,...settings};
+  return new T.Color(0xcce5fa).lerp(new T.Color(0xffc18a),warmth*warmth)
+    .multiplyScalar(.15+.7*sky+.5*direct);
+}
+
+// Use a small, spatially distributed set of fittings for the live preview.
+// Full area lighting and bounced light are computed by the optional Blender bake.
+function liveFittings(lights){
+  const pool=lights.filter(l=>l.g==='ceil'&&l.dir[1]<-.5).sort((a,b)=>b.e-a.e);
+  const chosen=[];
+  while(pool.length&&chosen.length<4){
+    const light=pool.shift();
+    chosen.push(light);
+    const score=l=>Math.min(...chosen.map(q=>Math.hypot(q.p[0]-l.p[0],q.p[2]-l.p[2])))*Math.sqrt(l.e);
+    pool.sort((a,b)=>score(b)-score(a));
+  }
+  return chosen;
+}
+
+function createDaylight(T,scene,width,depth,height,resolution){
+  const sky=new T.HemisphereLight(0xe3efff,0xd9c3a3);
+  const sun=new T.DirectionalLight();
+  const center=new T.Vector3(width/2,height/2,depth/2);
+  // Enclose the whole building at every azimuth, including upper storeys.
+  const radius=Math.hypot(width,depth,height)*.52;
+  sun.target.position.copy(center);
+  sun.castShadow=true;
+  const shadow=sun.shadow;
+  shadow.mapSize.set(resolution,resolution);
+  Object.assign(shadow.camera,{left:-radius,right:radius,top:radius,bottom:-radius,near:.05,far:radius*3.1});
+  shadow.camera.updateProjectionMatrix();
+  shadow.bias=-.00012;
+  shadow.normalBias=Math.min(.025,radius*2/resolution);
+  scene.add(sky,sun,sun.target);
+  const lamps=[];
+  function update(direction,settings,walk,fittings=[],level=0){
+    const s={...lightDefaults,...settings};
+    sun.position.fromArray(direction||defaultSun).setLength(radius*2).add(center);
+    sun.color.setRGB(1,1-.45*s.warmth,1-.8*s.warmth);
+    sun.intensity=(walk?5:2.6)*s.direct;
+    shadow.radius=.5+3.5*s.softness;
+    sky.intensity=(walk?1.5:1.05)*s.sky;
+    const active=walk?fittings:[];
+    for(let i=0;i<Math.max(active.length,lamps.length);i++){
+      if(!active[i]){lamps[i].visible=false;continue;}
+      const {p,c,e,dir}=active[i];
+      if(!lamps[i]){
+        const lamp=new T.SpotLight(0xffffff,1,5,Math.PI*.36,.8,2);
+        lamps.push(lamp);
+        scene.add(lamp,lamp.target);
+      }
+      const lamp=lamps[i];
+      lamp.visible=s.lamps>0;
+      lamp.position.fromArray(p);
+      lamp.position.y+=level-.06;
+      lamp.target.position.fromArray(dir).add(lamp.position);
+      lamp.color.fromArray(c);
+      lamp.intensity=Math.min(16,e*.35)*s.lamps;
+    }
+  }
+  return {update,sun,sky,lamps};
+}
+
+// Shared reflection environment for glass, polished stone and metal.
+function reflectionStudio(T,rend){
+  const e = new T.Scene(), add = (c, w, h, l, x, y, z) => { const m = new T.Mesh(new T.BoxGeometry(w, h, l), new T.MeshBasicMaterial({ color: c, side: T.BackSide })); m.material.color.multiplyScalar(w > 9 ? 1 : 7); if (w < 9) m.material.side = T.FrontSide; m.position.set(x, y, z); e.add(m); };
+  add(0x8d8880, 10, 5, 10, 0, 0, 0); add(0xffffff, 6, .1, 1, 0, 2.3, -2); add(0xffffff, 6, .1, 1, 0, 2.3, 2); add(0xfff4e4, .1, 3, 6, -4.8, 0, 0);
+  const pm = new T.PMREMGenerator(rend); const target = pm.fromScene(e, .04); pm.dispose();
+  for(const mesh of e.children){mesh.geometry.dispose();mesh.material.dispose();}
+  return target;
+}

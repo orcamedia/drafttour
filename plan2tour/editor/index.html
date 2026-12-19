@@ -132,11 +132,11 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #title{flex:1}
 }
 @media(min-width:941px){#title{min-width:0}#tourActions button{font-size:13px;padding:8px}}
-#browseFurniture,#browseMaterials{width:100%;display:flex;align-items:center;gap:9px;padding:10px 12px;margin-bottom:16px;background:#16495a;color:white;border:none}
-#browseMaterials:hover,#browseFurniture:hover{background:#10675f}
-#browseMaterials span,#browseFurniture span{margin-left:auto}
-#finishHead,#catalogHead{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:10px}
-#finishHead h2,#catalogHead h2{margin:0}
+#browseLighting,#browseFurniture,#browseMaterials{width:100%;display:flex;align-items:center;gap:9px;padding:10px 12px;margin-bottom:16px;background:#16495a;color:white;border:none}
+#browseLighting:hover,#browseMaterials:hover,#browseFurniture:hover{background:#10675f}
+#browseLighting span,#browseMaterials span,#browseFurniture span{margin-left:auto}
+#lightHead,#finishHead,#catalogHead{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:10px}
+#lightHead h2,#finishHead h2,#catalogHead h2{margin:0}
 #closeCatalog{padding:6px 10px}
 #catalogSearch{margin:0 0 8px}
 #catalogFilters{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
@@ -166,6 +166,17 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #materials output{float:right}
 #uploadTexture{width:100%;margin:7px 0 12px}
 #materials button.over{background:#bcefe4}
+#browseMaterials{margin-bottom:6px}
+#browseLighting{background:#f8ead5;color:#724110}
+#browseLighting:hover{color:white}
+#lightPresets{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#lightPresets button{font-size:12px;padding:6px}
+#lightPresets button[aria-pressed=true]{background:#fff0d2;border-color:#d89432;color:#70420c}
+#sunGuide{display:flex;align-items:center;gap:12px;background:#163446;border-radius:10px;margin:12px 0;padding:10px;color:#e3eff4;font-size:12px;line-height:1.45}
+#sunGuide svg{flex:none}
+#sunCompass{transform-origin:32px 32px}
+#lightControls output{float:right;color:#714511;font:600 12px/1.5 Menlo,monospace}
+#lightControls input{display:block;accent-color:#b46b17;padding:0;margin:3px 0 12px}
 </style>
 <header><strong>plan<span>2</span>tour</strong><div id="title"></div><button id="importFile">Import</button><button id="export">Export YAML ↓</button>
 <div id="tourActions"><button id="generateTour">Generate Tour</button><button id="downloadTour">Download Tour</button><button id="publishTour">Publish &amp; Share</button></div></header>
@@ -221,9 +232,21 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 </div>
 <button id="resetFinish">Restore original</button>
 </section>
+<section id="lightingPanel" hidden aria-label="Lighting">
+<div id="lightHead"><h2>Lighting</h2><button id="closeLighting">Done</button></div>
+<div id="lightPresets" role="group" aria-label="Lighting presets"></div>
+<div id="sunGuide"><svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
+<circle cx="32" cy="32" r="24" stroke="#7995a4" fill="none" stroke-dasharray="2 3"/>
+<path d="M32 20l12 12v10H20V32z" fill="#ecf3f6"/>
+<g id="sunCompass"><circle cx="32" cy="8" r="6" fill="#ffca62"/><path d="M32 16v4" stroke="#ffca62" stroke-width="2"/></g>
+</svg><span>All levels · 0° is the top of the plan. Rotate clockwise to move the sun.</span></div>
+<div id="lightControls"></div>
+<button id="resetLighting">Restore original lighting</button>
+</section>
 <div id="properties">
 <button id="browseFurniture" aria-controls="catalog" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 10V6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4M4 19v2m16-2v2M6 14h12v-2a2 2 0 0 1 4 0v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 4 0z"/></svg>3D furniture<span>→</span></button>
 <button id="browseMaterials" aria-controls="materials" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>Materials<span>→</span></button>
+<button id="browseLighting" aria-controls="lightingPanel" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3"/></svg>Lighting<span>→</span></button>
 <div id="referenceTools" hidden><h2>Tracing image</h2>
 <label>Opacity<input id="opacity" type="range" min="0" max="100" value="55"></label>
 <label>Wall thickness<select id="pen"><option value="100">100 mm</option><option value="150" selected>150 mm</option><option value="200">200 mm</option></select></label>
@@ -278,5 +301,5 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><button id="cancelImport">Cancel</button><button id="importNow" disabled>Import plan</button></div>
 </dialog>
 
-<!--three--><!--scene--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--measure--><!--walk--><!--dxf--><!--detect--><!--import--><!--tour--><!--furniture--><!--materials--><!--app-->
+<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--measure--><!--walk--><!--dxf--><!--detect--><!--import--><!--tour--><!--furniture--><!--materials--><!--lighting--><!--app-->
 </html>

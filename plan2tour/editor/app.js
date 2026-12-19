@@ -62,6 +62,7 @@ function restore(from,to){
   const reset=sheetModel!==from.at(-1).sheetModel;
   ({all,floor,selected,layer,sheetModel}=from.pop());
   firstPoint=null;tracing=false;
+  lightGesture=null;
   if(layer!=='objects'&&!canvas.hidden&&!walking) mode(false);
   $('hint').textContent=layerHint();
   show();
@@ -141,6 +142,7 @@ function historyButtons(){
 }
 function refresh(){
   if(materialsOpen) syncMaterials();
+  if(lightingOpen) syncLighting();
   historyButtons();
   $('referenceTools').hidden=!isRaster(plan.reference?.image);
   $('trace').classList.toggle('active',tracing);
@@ -310,9 +312,15 @@ function section(now,before,text){ // the settings of a plan or of one floor, re
 }
 function yaml(){
   if(sheetModel) return Object.entries(all).map(([k,v])=>k+': '+JSON.stringify(v)).join('\n')+'\n';
-  if(!all.floors) return section(all,raw,source.plan).join('\n');
+  const fields={...source.plan};
+  for(const key of ['sun','lighting']){
+    if(JSON.stringify(raw[key])===JSON.stringify(all[key])) continue;
+    if(all[key]) fields[key]=key+': '+JSON.stringify(all[key])+'\n';
+    else delete fields[key];
+  }
+  if(!all.floors) return section(all,raw,fields).join('\n');
   const floors='floors:\n'+all.floors.map((f,i)=>'  - '+section(f,raw.floors[i],source.floors[i]).join('').trimEnd().replaceAll('\n','\n    ')+'\n').join('\n');
-  return Object.values({...source.plan,floors}).join('\n');
+  return Object.values({...fields,floors}).join('\n');
 }
 let saved=yaml();
 window.addEventListener('beforeunload',e=>{if(yaml()!==saved){e.preventDefault();e.returnValue='';}});
@@ -380,7 +388,6 @@ function makeModel(live=walking){
   for(const part of M.floor) sheet(part,0,'floor');
   if(live){
     for(const room of plan.rooms) if(!plan.finishes?.floor&&room.floor==='tile') for(const ring of roomRings(room)) sheet([ring],.002,'tile');
-    scene.background=new T.Color('#c9e0ed');
     for(const part of M.roof) sheet(part,M.ceil/1000,'ceil');
     const glass=new T.MeshStandardMaterial({color:0x93c6d5,transparent:true,opacity:.19,side:T.DoubleSide,depthWrite:false});
     for(const {geo} of building.glass) scene.add(new T.Mesh(geo,glass));
@@ -397,19 +404,33 @@ function makeModel(live=walking){
   for(const mesh of scene.children){
     if(mesh.material?.userData.surface && mesh.material.map) finishUV(T,mesh.geometry);
   }
-  scene.add(new T.HemisphereLight(0xffffff,0xb1bbc4,2));
-  const sun=new T.DirectionalLight(0xfff5df,2);sun.position.set(4,9,6);scene.add(sun);
+  for(const mesh of scene.children){
+    if(mesh.isMesh&&!mesh.material.transparent&&mesh.material.isMeshStandardMaterial){
+      mesh.castShadow=mesh.receiveShadow=true;
+    }
+  }
+  scene.userData.daylight=createDaylight(T,scene,X/1000,Y/1000,M.ceil/1000,Math.min(2048,renderer?.capabilities.maxTextureSize||2048));
+  scene.userData.fittings=liveFittings(building.lights);
+  scene.userData.lamp=mats.get('lamp');
+  scene.userData.materials=[...mats.values()].filter(m=>m.isMeshStandardMaterial);
+  updateLighting(scene,live);
   return scene;
 }
-let renderer,scene,angle=-.35,orbit;
+let renderer,environment,scene,angle=-.35,orbit;
 const canvas=$('model');
 function renderModel(){
   try{
-    renderer??=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});
+    if(!renderer){
+      renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});
+      renderer.toneMapping=THREE.ACESFilmicToneMapping;
+      Object.assign(renderer.shadowMap,{enabled:true,type:THREE.PCFShadowMap,autoUpdate:false});
+      environment=reflectionStudio(THREE,renderer);
+    }
+    scene?.userData.daylight.sun.shadow.dispose();
     const materials=new Set();
     scene?.traverse(o=>{o.geometry?.dispose();if(o.material) materials.add(o.material);});
     for(const material of materials){material.map?.dispose();material.dispose();}
-    scene=makeModel();paint();
+    scene=makeModel();scene.environment=environment.texture;paint();
   }catch(e){mode(false);$('hint').textContent='3D preview unavailable. Check WebGL support.';console.error(e);}
 }
 function cutawayCamera(aspect){
@@ -483,6 +504,7 @@ $('stage').onwheel=e=>{e.preventDefault();magnify(e.deltaY<0?1.1:1/1.1);};
 window.addEventListener('resize',()=>{if(canvas.hidden||walking) draw();if(!canvas.hidden) paint();});
 window.addEventListener('keydown',e=>{
   if($('tourDialog').open||$('importDialog').open) return;
+  if(lightingOpen&&e.key==='Escape'){showLighting(false);return;}
   if(materialsOpen&&e.key==='Escape'){showMaterials(false);return;}
   if(libraryOpen){
     if(e.key==='Escape'){
@@ -523,6 +545,7 @@ window.addEventListener('keydown',e=>{
   }
   if(e.key==='Delete'&&selected) $('remove')?.click();
 });
+setupLighting();
 setupMaterials();
 setupFurniture();
 setupImport();

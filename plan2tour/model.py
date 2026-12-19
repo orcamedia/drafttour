@@ -18,9 +18,11 @@ from .symbols import SYMBOLS
 TURN = {'down': 0, 'right': 1, 'up': 2, 'left': 3}       # quarter turns; a symbol's front faces down at 0
 DIR = {'down': (0, 1), 'right': (1, 0), 'up': (0, -1), 'left': (-1, 0), 'top': (0, -1), 'bottom': (0, 1)}
 CELL, BODY = 100, 190                                     # walking grid, and half the width of a person
+# This order also defines the six values in the editor's lighting presets.
+LIGHT_DEFAULTS = dict(direct=1, sky=1, warmth=.4, softness=.35, lamps=1, exposure=1)
 KEYS = dict(
     top='name area date accent accent_dark scale ceiling door_height reference outline walls columns doors windows hoods '
-        'cladding partitions items rooms labels dimensions context tour start fittings palette finishes sun notes stairs floors',
+        'cladding partitions items rooms labels dimensions context tour start fittings palette finishes sun lighting notes stairs floors',
     floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions items rooms labels dimensions '
           'context fittings finishes stairs', wall='path thickness', stairs='at up shape turn width',
     door='at line thickness hinge swing slide double inset outside glass', window='at line thickness sill head glazed joints', hood='at sill head',
@@ -206,7 +208,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     for key in 'outline walls rooms columns doors windows hoods partitions items labels dimensions fittings tour notes stairs'.split():
         if key in raw and not isinstance(raw[key], list) and (raw[key] is not None or key in ('outline', 'walls', 'rooms')):
             bad.append(f'{key}: expected a list')
-    for key in 'start context reference palette finishes'.split():
+    for key in 'start context reference palette finishes lighting'.split():
         if raw.get(key) is not None and not isinstance(raw[key], dict):
             bad.append(f'{key}: expected key: value settings')
     stop()
@@ -248,6 +250,15 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     for k, v in m.palette.items() if isinstance(m.palette, dict) else [(m.palette, '')]:
         if k not in MATERIALS: bad.append(f'palette: unknown material "{k}". Available: {", ".join(MATERIALS)}')
         elif not re.fullmatch(r'#[0-9a-fA-F]{6}', str(v)): bad.append(f'palette: {k} needs a colour such as "#c2a37d"')
+    m.lighting = raw.get('lighting') or {}
+    limits = dict(direct=(0, 2), sky=(0, 2), warmth=(0, 1), softness=(0, 1), lamps=(0, 2), exposure=(.5, 2))
+    for key, value in m.lighting.items():
+        if key not in limits:
+            bad.append(f'lighting: unknown setting "{key}". Allowed: {", ".join(limits)}')
+        else:
+            low, high = limits[key]
+            if not number(value) or not low <= value <= high:
+                bad.append(f'lighting: {key} must be between {low} and {high}')
     m.sun = raw.get('sun') or [-15.8, 15, 13.4]
     if nums(m.sun, 3, 'sun') and m.sun[1] <= 0: bad.append('sun: the middle number is the height and must be above 0')
     m.outline = [p for i, p in enumerate(raw['outline']) if nums(p, 2, f'outline point {i + 1}')]

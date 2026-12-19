@@ -14,6 +14,40 @@ const html=fs.readFileSync(process.argv[2],'utf8');
 for(const [,script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) vm.runInContext(script,context);
 const draft=vm.runInContext(`
   const original=yaml();
+  // Exercise the actual controls, shadow cameras and scene geometry on every example.
+  $('preset-Sunset').click();
+  const sunset=yaml();
+  assert.ok(sunset.includes('lighting:')&&sunset.includes('sun:'));
+  assert.equal(sunAngles(all.sun).bearing,265);
+  const direction=$('light-bearing');
+  direction.value=40;direction.oninput();
+  direction.value=90;direction.oninput();direction.onchange();
+  assert.equal(sunAngles(all.sun).bearing,90);
+  const litScene=makeModel(true);
+  const rig=litScene.userData.daylight;
+  assert.ok(rig.sun.castShadow&&rig.sun.position.x>rig.sun.target.position.x);
+  assert.ok(rig.sun.position.y>rig.sun.target.position.y);
+  assert.ok(litScene.children.some(m=>m.isMesh&&m.castShadow&&m.receiveShadow));
+  assert.ok(litScene.children.filter(m=>m.material?.transparent).every(m=>!m.castShadow));
+  assert.ok(rig.lamps.length<=4);
+  if(M.fittings.some(f=>['track','downlight'].includes(f.type))) assert.ok(rig.lamps.length);
+  litScene.updateMatrixWorld(true);
+  rig.sun.shadow.updateMatrices(rig.sun);
+  for(const x of [0,X/1000]) for(const y of [0,M.ceil/1000]) for(const z of [0,Y/1000]){
+    const p=new THREE.Vector3(x,y,z).project(rig.sun.shadow.camera);
+    assert.ok(p.toArray().every(v=>Math.abs(v)<=1),'shadow camera covers all building corners');
+  }
+  assert.equal(rig.sun.intensity,5*.92);
+  const exportedLight=tourData();
+  assert.equal(exportedLight.lighting.exposure,1.08);
+  assert.ok(exportedLight.floors.every(f=>f.sun===all.sun));
+  assert.ok(offlineTour().includes('"warmth":0.98'));
+  $('undo').click();assert.equal(yaml(),sunset);
+  $('redo').click();assert.equal(sunAngles(all.sun).bearing,90);
+  $('resetLighting').click();assert.equal(yaml(),original);
+  $('undo').click();$('undo').click();$('undo').click();
+  assert.equal(yaml(),original);
+  past.length=future.length=0;
   const beforeLeaving={returnValue:null,preventDefault(){this.stopped=true;}};
   for(let i=0;i<models.length;i++){
     $('floor').onchange({target:{value:i}});
@@ -311,7 +345,8 @@ const page=vm.runInContext('offlineTour()',context);
 assert.equal(vm.runInContext('yaml()',context),draft,'generation preserves the edited plan');
 assert.ok(!page.includes('<script src=')&&!page.includes('const DATA='));
 const embedded=[...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
-assert.equal(embedded.length,10);
+assert.equal(embedded.length,11);
+assert.ok(embedded.some(code=>code.includes('function createDaylight(')));
 assert.ok(embedded.some(code=>code.includes('function finishOptions(')));
 for(const code of embedded) new vm.Script(code);
 const exported=vm.runInNewContext(embedded[0]+';PLAN');
