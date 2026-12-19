@@ -24,7 +24,7 @@ function tourFloor(){
   items.forEach((item,i)=>{
     const source=M.items[used[i].i];
     const exact=source?.type===item.type&&source.w===item.w&&source.l===item.l;
-    item.svg=exact?source.svg:shapes[item.type];
+    item.svg=exact?source.svg:item.type==='decor'?'':shapes[item.type];
     item.detail=exact?source.detail:'';
     if(!exact) item.symbolScale=[item.w/1000,item.l/1000];
   });

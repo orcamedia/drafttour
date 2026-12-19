@@ -260,7 +260,14 @@ function finishDrag(cancel){
   if(cancel){
     all=drag.before.all;plan=planIn(drag.before);
     cx=drag.cx;cy=drag.cy;
-  }else if(drag.moved) remember(drag.before);
+  }else if(drag.moved){
+    const o=current();
+    if(o?.key==='items'&&DATA.catalog[o.obj.model]?.rests){
+      const {above_floor,...rest}=o.obj, base=topAt([o.x+o.w/2,o.y+o.h/2],o.i);
+      plan.items[o.i]=base?{...rest,above_floor:base}:rest;
+    }
+    remember(drag.before);
+  }
   $('hint').textContent=drag.hint;
   drag=null;
   refresh();
@@ -270,7 +277,7 @@ drawing.onlostpointercapture=e=>{if(drag?.id===e.pointerId) finishDrag(false);};
 $('objects').onchange=e=>{selected=e.target.value;refresh();};
 $('undo').onclick=()=>restore(past,future);
 $('redo').onclick=()=>restore(future,past);
-$('library').replaceChildren(...['walls','doors','windows',...Object.keys(shapes).filter(k=>k!=='chair').sort()].map(k=>new Option(types[k]||title(k),k)));
+$('library').replaceChildren(...['walls','doors','windows',...Object.keys(shapes).filter(k=>!['chair','decor'].includes(k)).sort()].map(k=>new Option(types[k]||title(k),k)));
 $('library').value='sofa';
 $('add').onclick=()=>edit(()=>{
   const t=$('library').value, key=types[t]?t:'items';
@@ -333,7 +340,7 @@ function rowOf(obj,wide){
 function sceneObjects(live){
   const items=records().filter(o=>o.key==='items').map(({obj,x,y,w,h})=>{
     const turn=faces.indexOf(obj.face||'down');
-    return {angle:0,...obj,...rowOf(obj,turn%2?h:w),x:x+w/2,d:y+h/2,turn,w:turn%2?h:w,l:turn%2?w:h};
+    return {angle:0,above_floor:hangAt(obj,w,h),...obj,...rowOf(obj,turn%2?h:w),x:x+w/2,d:y+h/2,turn,w:turn%2?h:w,l:turn%2?w:h};
   });
   const windows=(plan.windows||[]).map(o=>{const at=flat(o);return at?{...o,at}:upright(o);})
     .map(o=>({...o,z0:o.sill??(o.glazed?100:900),z1:o.head??(o.glazed?M.ceil-200:M.doorH),v:!o.pose&&vertical(o.at)}));

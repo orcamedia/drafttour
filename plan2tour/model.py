@@ -389,7 +389,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             except models.ModelError as e:
                 bad.append(f'{w} ({t}): model: {e}'); continue
             if 'height' in o and o['height'] <= 0: bad.append(f'{w} ({t}): height must be more than 0'); continue
-        elif t == 'chair': bad.append(f'{w}: a chair needs a model, such as dining_chair'); continue
+        elif t in ('chair', 'decor'): bad.append(f'{w}: a {t} needs a model, such as {dict(chair="dining_chair", decor="slim_vase")[t]}'); continue
         if not nums(at, (2, 4) if t == 'plant' or got else 4, w): continue
         if 'size' in o and (not number(o['size']) or o['size'] <= 0):
             bad.append(f'{w}: size must be a positive number')
@@ -418,6 +418,8 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             real = [round(v) for v in got['size']]
             sx, sz = (b if r % 2 else a) / got['size'][0], (a if r % 2 else b) / got['size'][2]
             if max(sx, sz) / min(sx, sz) > 1.15 or not .75 < sx < 1.33: warn.append(f'{w} ({t}): {o["model"]} is really {real[0]} wide and {real[2]} deep, so it looks stretched or resized here. Write at: [x, d] of its middle to keep the real size')
+            hangs = models.LIBRARY.get(str(o['model']), {}).get('hangs')
+            if hangs and 'above_floor' not in o: opts['above_floor'] = hangs if hangs != 'ceiling' else round(m.ceiling - (o.get('height') or got['size'][1] * (sx * sz) ** .5), 1)
             if got['triangles'] > models.HEAVY: warn.append(f'{w} ({t}): {o["model"]} has {got["triangles"]} triangles, which is slow on phones and headsets. Make it lighter with plan2tour/library/shrink.py')
         if row:
             total, wide = sum(u[1] for u in row), b if r % 2 else a
@@ -427,7 +429,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             if above: opts['above'] = [[n, round(v * wide / total, 1)] for n, v in above]
         if got and t == 'kitchen': opts['units'] = [[str(o['model']), b if r % 2 else a]]      # for its symbol
         m.items.append(NS(type=t, at=at, x=(at[0] + at[2]) / 2, d=(at[1] + at[3]) / 2, w=b if r % 2 else a, l=a if r % 2 else b,
-                          turn=r, angle=angle, model=str(o['model']) if got else None, files=files, area=rotate(box(*at), angle, mid), opts=opts, added=added, solid=not (added or t == 'rug' or o.get('walk_through'))))
+                          turn=r, angle=angle, model=str(o['model']) if got else None, files=files, area=rotate(box(*at), angle, mid), opts=opts, added=added, solid=not (added or t in ('rug', 'decor') or got and hangs or o.get('walk_through'))))
 
     solid_walls = unary_union(m.wall_boxes + slanted + [shape_of(w) for w in m.windows])
     m.slab = 300

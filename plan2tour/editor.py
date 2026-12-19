@@ -16,11 +16,11 @@ def write(m, out, studio=None):
     shapes = {}
     for name, symbol in SYMBOLS.items():
         _, outline, detail = symbol(1000, 1000, {})
-        shapes[name] = svg(outline + detail)
+        shapes[name] = svg(outline + detail or [('c', 0, 0, 350)])
     library = {key: models.read(models.find(key, m.path.parent)) for key in models.LIBRARY}
     library.update(models.used(m.floors))
     data = dict(raw=raw, source=source, models=[web.data(f, m.floors) for f in m.floors], name=m.name, tour=m.tour, starts=[f.start for f in m.floors], shapes=shapes,
-                library=library)
+                library=library, catalog=models.LIBRARY)
     base = Path(__file__).parent
     if studio:
         data['studio'] = studio

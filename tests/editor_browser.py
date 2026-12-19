@@ -62,7 +62,7 @@ class EditorBrowser(unittest.TestCase):
             chair = page.locator('[data-model="armchair"]')
             expect(chair.locator('img')).to_be_visible()
             page.fill('#catalogSearch', 'armchair')
-            expect(page.locator('#catalogList button:visible')).to_have_count(1)
+            expect(page.locator('#catalogList button:visible')).to_have_count(2)      # and the classic one
             target = page.locator('#drawing').evaluate("""svg=>{
                 const {x,y}=new DOMPoint(3300,1900).matrixTransform(svg.getScreenCTM());
                 return {x,y};
@@ -108,8 +108,47 @@ class EditorBrowser(unittest.TestCase):
                 page.click('#export')
             draft = yaml.safe_load(download.value.path().read_text())
             self.assertEqual(draft['items'][-2:], [dict(type='kitchen', model='oven_unit', at=[3300, 1900], face='down'),
-                                                   dict(type='box', model='cooker_hood', at=[3300, 1900], face='down', above_floor=1500, walk_through=True)])
+                                                   dict(type='box', model='cooker_hood', at=[3300, 1900], face='down')])
             self.assertEqual(model.parse(draft, plan.path).items[-2].opts['units'], [['oven_unit', 600]])
+            browser.close()
+
+    def test_decor_lands_on_furniture(self):
+        root = Path(__file__).resolve().parents[1]
+        plan = model.load(root / 'projects/_starter/plan.yaml')
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'
+            editor.write(plan, html)
+            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            page = browser.new_page(viewport=dict(width=1280, height=850))
+            page.set_default_timeout(10000)
+            page.set_content(html.read_text())
+            spot = lambda x, y: page.locator('#drawing').evaluate("""(svg,[x,y])=>{const p=new DOMPoint(x,y).matrixTransform(svg.getScreenCTM());return [p.x,p.y];}""", [x, y])
+
+            def put(name, *at):
+                page.click('#browseFurniture')
+                page.click(f'[data-model="{name}"]')
+                page.mouse.click(*spot(*at))
+
+            def last():
+                with page.expect_download() as download:
+                    page.click('#export')
+                return yaml.safe_load(download.value.path().read_text())
+            put('ceiling_fan', 2500, 3000)
+            put('slim_vase', 1850, 1650)                       # the middle of the coffee table
+            draft = last()
+            fan, vase = draft['items'][-2:]
+            self.assertEqual(fan, dict(type='decor', model='ceiling_fan', at=[2500, 3000], face='down'))
+            self.assertEqual(set(vase), {'type', 'model', 'at', 'face', 'above_floor'})
+            self.assertTrue(300 < vase['above_floor'] < 500, vase)
+            fan, vase = model.parse(draft, plan.path).items[-2:]
+            self.assertEqual(round(fan.opts['above_floor'] + 516), 2700)
+            page.mouse.move(*spot(1850, 1650))
+            page.mouse.down()
+            page.mouse.move(*spot(3300, 3000), steps=6)
+            page.mouse.up()
+            vase = last()['items'][-1]
+            self.assertNotIn('above_floor', vase)               # taken off the table it stands on the floor
+            self.assertGreater(vase['at'][0], 3000)
             browser.close()
 
     def test_tour_buttons(self):

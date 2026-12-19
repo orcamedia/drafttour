@@ -79,6 +79,19 @@ items:                            # model: a realistic piece from plan2tour/libr
   - {type: cabinet, at: [4750, 4500, 6450, 4900], face: down}
   - {type: box, at: [4900, 4500, 5500, 4530], above_floor: 1150, height: 900, material: leather, walk_through: true}     # wall art
   - {type: box, at: [5620, 4500, 6220, 4530], above_floor: 1150, height: 900, material: char, walk_through: true}
+  # decor: in the tour, but not on the drawing. above_floor is the height of what it stands on
+  - {type: decor, at: [1900, 6450], above_floor: 491, model: wide_vase}
+  - {type: decor, at: [950, 4765], above_floor: 680, model: books}
+  - {type: decor, at: [2850, 4765], above_floor: 680, model: whale_statue}
+  - {type: decor, at: [8050, 8000], above_floor: 1040, model: wooden_bowl}
+  - {type: decor, at: [450, 8050], face: right, model: basket}
+  - {type: decor, at: [4190, 650], above_floor: 501, face: left, model: desk_lamp}
+  - {type: decor, at: [4190, 3150], above_floor: 501, face: left, model: photo_frame}
+  - {type: decor, at: [11750, 4680], above_floor: 720, model: slim_vase}
+  # these hang by themselves: from the ceiling, or on the wall
+  - {type: decor, at: [2600, 1900], model: ceiling_fan}
+  - {type: decor, at: [12983, 2150], face: left, model: wall_picture}
+  - {type: decor, at: [10113, 2500], face: right, model: arched_mirror}
   # study
   - {type: rug, at: [7300, 1300, 9400, 3500]}
   - {type: desk, at: [7300, 300, 9100, 1000], face: down}
@@ -101,7 +114,7 @@ items:                            # model: a realistic piece from plan2tour/libr
   - {type: bed, at: [11875, 2150], face: left, model: double_bed}
   - {type: box, at: [12760, 890], face: left, model: side_table}
   - {type: shelf, at: [12350, 4140], face: up, model: drawer_shelf}
-  - {type: plant, at: [10450, 520], size: 1}
+  - {type: plant, at: [10520, 600], model: leafy_plant}
   # bathroom
   - {type: basin, at: [14300, 2600, 14800, 3700], face: left}
   - {type: wc, at: [14100, 1700, 14800, 2090], face: left}

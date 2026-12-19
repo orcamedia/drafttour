@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 import yaml
 from plan2tour import model, models, web
+from plan2tour.symbols import SYMBOLS
 
 ROOT = Path(__file__).resolve().parents[1]
 STARTER = ROOT / 'projects/_starter/plan.yaml'
@@ -71,6 +72,21 @@ class ModelTests(unittest.TestCase):
                                  ('packed.glb', block(extensionsRequired=['KHR_draco_mesh_compression']), 'draco')):
             (self.home / name).write_bytes(data)
             with self.assertRaisesRegex(model.PlanError, text): self.load(model=name)
+
+    def test_decor(self):
+        """It hangs where it belongs, is left out of the drawing and is never in the way."""
+        fan = self.load(type='decor', model='ceiling_fan').items[0]
+        self.assertEqual(round(fan.opts['above_floor'] + models.read(models.find('ceiling_fan', None))['size'][1]), 2700)
+        self.assertFalse(fan.solid); self.assertEqual(web.data(self.load(type='decor', model='ceiling_fan'))['items'][0]['svg'], '')
+        self.assertEqual(self.load(type='decor', model='wall_picture').items[0].opts['above_floor'], 1350)
+        self.assertEqual(self.load(type='decor', model='wall_picture', above_floor=1800).items[0].opts['above_floor'], 1800)
+        self.assertNotIn('above_floor', self.load(type='decor', model='slim_vase').items[0].opts)
+        with self.assertRaisesRegex(model.PlanError, 'a decor needs a model'): self.load(type='decor', model=None)
+
+    def test_catalogue(self):
+        for n, e in models.LIBRARY.items():
+            self.assertIn(e['type'], SYMBOLS, n); self.assertTrue(e['group'] and e['source'] and e['by'], n)
+            self.assertTrue('hangs' not in e or e['hangs'] == 'ceiling' or e['hangs'] > 0, n)
 
     def test_row(self):
         kitchen = dict(type='kitchen', at=[1000, 3000, 3200, 3600], model=['drawer_unit', 400, 'sink_unit', 'oven_unit'], above=[1000, 'wall_unit'])

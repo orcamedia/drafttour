@@ -136,6 +136,7 @@ def draw(m, out, stem, scale=None):
         name = f'{i.type}_{i.w:g}x{i.l:g}' + (f'_{i.opts["seats"]}' if 'seats' in i.opts else '') + ('_ends' if i.opts.get('ends') else '') + (f'_m_{i.model}' if i.model in LIBRARY else named(i.opts, 'units')) + named(i.opts, 'above')     # dxf.py reads these names back
         name = name.upper().replace('.', '_')
         layer, outline, detail = SYMBOLS[i.type](i.w, i.l, i.opts)
+        if not outline: continue
         if name not in doc.blocks:
             blk = doc.blocks.new(name)
             for s in outline + detail:

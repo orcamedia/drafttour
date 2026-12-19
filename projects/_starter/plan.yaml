@@ -48,11 +48,12 @@ partitions:                      # thin glass screens, with gaps to walk through
   - {line: [3200, 3600, 4900, 3600], gaps: [[3200, 4000]]}
 
 items:
-  # types: bar basin bed bench box cabinet coffee_table counter cupboard desk divider fridge kitchen plant rug screen shelf sofa table wc
+  # types: bar basin bed bench box cabinet coffee_table counter cupboard decor desk divider fridge kitchen plant rug screen shelf sofa table wc
   # box is for anything else: give height, and material (see palette). ends: true adds chairs at a table's ends.
   # chairs: dining gives a table wooden chairs instead of office chairs
   # a plant can stand on something: above_floor: 720 is the height of the surface in mm
   # model: shows a realistic piece, for example {type: chair, at: [2500, 3500], model: armchair}. See the README for the list
+  # decor needs a model, such as slim_vase or ceiling_fan. It shows in the tour and stays off the drawing
   # a kitchen can be a row of units, left to right: model: [drawer_unit, oven_unit, sink_unit], and above: [wall_unit, cooker_hood]
   # at = footprint, face = the way its front points (up, down, left, right)
   - {type: sofa, at: [300, 600, 1200, 2600], face: right}

@@ -106,6 +106,11 @@ def bar(w, l, o):
     return 'A-JOINERY', [box(w, l)], [('c', -w / 2 + w * (i + .5) / n, -l / 2 - 260, 165) for i in range(n)]
 
 
+def decor(w, l, o):
+    """Vases, books, lamps and pictures: in the tour, but left out of the drawing."""
+    return 'A-FURNITURE', [], []
+
+
 def plain(layer, cross=False):
     def f(w, l, o):
         return layer, [box(w, l)], [line(-w / 2, -l / 2, w / 2, l / 2), line(-w / 2, l / 2, w / 2, -l / 2)] if cross else []
@@ -132,7 +137,7 @@ def plant(w, l, o):
 SYMBOLS = dict(desk=desk, bench=bench, sofa=sofa, coffee_table=coffee_table, table=table, basin=basin, wc=wc, bed=bed,
                plant=plant, counter=plain('A-JOINERY'), kitchen=kitchen, shelf=plain('A-JOINERY', True),
                cupboard=plain('A-JOINERY', True), cabinet=plain('A-JOINERY'), rug=plain('A-FURNITURE'), box=plain('A-FURNITURE'), bar=bar, fridge=plain('A-JOINERY', True), divider=plain('A-WORKSTATION'),
-               screen=plain('A-FURNITURE'), chair=seat)
+               screen=plain('A-FURNITURE'), chair=seat, decor=decor)
 
 
 def svg(shapes):
