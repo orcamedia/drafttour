@@ -1,11 +1,13 @@
 // Exercise the generated inline scripts with real Three.js geometry and a minimal DOM.
 const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict');
-const nodes = {};
+const nodes = {}, events = {};
 function node(id) {
-  return nodes[id] ??= {style:{},classList:{contains:()=>false},setAttribute(){},replaceChildren(){},click(){this.onclick();}};
+  return nodes[id] ??= {focus(){},setPointerCapture(){},getScreenCTM(){return {inverse(){}};},style:{},classList:{contains:()=>false},setAttribute(){},replaceChildren(){},click(){this.onclick();}};
 }
 const context=vm.createContext({
-  structuredClone,console,document:{getElementById:node},window:{addEventListener(){}},Option:class{},assert
+  structuredClone,console,document:{getElementById:node},window:{addEventListener(k,fn){events[k]=fn;}},events,
+  DOMPoint:class{constructor(x,y){this.x=x;this.y=y;}matrixTransform(){return this;}},
+  Option:class{},assert
 });
 const html=fs.readFileSync(process.argv[2],'utf8');
 for(const [,script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) vm.runInContext(script,context);
@@ -22,6 +24,24 @@ const draft=vm.runInContext(`
   assert.equal(current().obj.type,'rug');
   $('x').valueAsNumber=1000;$('x').onchange();
   assert.equal(current().x,1000);
+  $('snap').value='50';canvas.hidden=true;
+  const pointer={target:{closest:()=>({dataset:{id:selected}})},pointerId:1,button:0,clientX:0,clientY:0};
+  for(const cancel of ['Escape','pointercancel','release']){
+    drawing.onpointerdown(pointer);
+    drawing.onpointermove({...pointer,clientX:83});
+    assert.equal(current().x,1100);
+    if(cancel==='Escape') events.keydown({key:'Escape'});
+    if(cancel==='pointercancel') drawing.onpointercancel(pointer);
+    drawing.onlostpointercapture(pointer);
+    if(cancel==='release') $('undo').click();
+    assert.equal(current().x,1000);
+  }
+  const right={key:'ArrowRight',target:{tagName:'DIV'},preventDefault(){}};
+  events.keydown(right);
+  assert.equal(current().x,1050);
+  events.keydown({...right,shiftKey:true});
+  assert.equal(current().x,1051);
+  $('undo').click();$('undo').click();
   const sceneTest=makeModel();
   assert.ok(sceneTest.children.length>20);
   for(const obj of sceneTest.children) if(obj.geometry) assert.ok(obj.geometry.attributes.position.array.every(Number.isFinite));

@@ -36,24 +36,38 @@ function restore(from,to){
   refresh();
 }
 function edit(fn){remember();fn();refresh();}
+function updateFields(){
+  const o=current();
+  $('selection').textContent=o?o.w+' × '+o.h+' mm':'';
+  if(o) for(const k of ['x','y','w','h']) if($(k)) $(k).value=o[k];
+}
 function fields(){
   const o=current();
   $('fields').replaceChildren();
-  if(!o) return;
+  if(!o) return updateFields();
   const point=o.obj.at?.length===2;
   const numeric=(key,text)=>'<label>'+text+'<input type="number" id="'+key+'" value="'+o[key]+'" step="any"></label>';
   $('fields').innerHTML='<div class="row">'+numeric('x','Left')+numeric('y','Top')+'</div>'+
     (point?'':'<div class="row">'+numeric('w','Width')+numeric('h','Depth')+'</div>')+
     '<div class="row">'+(['items','doors'].includes(o.key)?'<button id="rotate">Rotate</button>':'')+
     '<button id="remove">Delete</button></div>';
+  updateFields();
   for(const k of ['x','y','w','h']) if($(k)) $(k).onchange=()=>{
+    const o=current();
     const v={...o,[k]:$(k).valueAsNumber};
     if(![v.x,v.y,v.w,v.h].every(Number.isFinite)||v.w<=0||v.h<=0){
-      $('hint').textContent='Use numbers and positive sizes.';fields();return;
+      $('hint').textContent='Use numbers and positive sizes.';updateFields();return;
     }
-    edit(()=>place(o,v.x,v.y,v.w,v.h));
+    if(v[k]===o[k]) return;
+    remember();
+    place(o,v.x,v.y,v.w,v.h);
+    $('hint').textContent=o.name+' updated';
+    updateFields();
+    historyButtons();
+    draw();
   };
   if($('rotate')) $('rotate').onclick=()=>edit(()=>{
+    const o=current();
     const a=o.obj;
     if(o.key==='doors'){
       a.swing=faces[(faces.indexOf(a.swing)+1)%4];
@@ -63,9 +77,12 @@ function fields(){
   });
   $('remove').onclick=()=>edit(()=>{plan[o.key].splice(o.i,1);selected='';});
 }
-function refresh(){
+function historyButtons(){
   $('undo').disabled=!past.length;
   $('redo').disabled=!future.length;
+}
+function refresh(){
+  historyButtons();
   $('objects').replaceChildren(new Option('Select an object',''),...records().map(o=>new Option(o.name,o.id)));
   $('objects').value=selected;
   fields();
@@ -113,6 +130,7 @@ drawing.onpointerdown=e=>{
   if(drag||e.button!==0) return;
   selected=e.target.closest('[data-id]')?.dataset.id||'';
   drag={id:e.pointerId,p:point(e),o:current(),before:snapshot(),cx,cy};
+  $('stage').focus({preventScroll:true});
   drawing.setPointerCapture(e.pointerId);
   refresh();
 };
@@ -123,11 +141,23 @@ drawing.onpointermove=e=>{
   if(o){
     const x=o.x+Math.round(dx/step)*step,y=o.y+Math.round(dy/step)*step;
     if(x===o.x&&y===o.y&&!drag.moved) return;
-    place(o,x,y);drag.moved=true;fields();
+    place(o,x,y);
+    drag.moved=x!==o.x||y!==o.y;
+    updateFields();
   }else{cx-=dx;cy-=dy;}
   draw();
 };
-drawing.onlostpointercapture=()=>{if(drag?.moved) remember(drag.before);drag=null;refresh();};
+function finishDrag(cancel){
+  if(!drag) return;
+  if(cancel){
+    plan=drag.before.plan;
+    cx=drag.cx;cy=drag.cy;
+  }else if(drag.moved) remember(drag.before);
+  drag=null;
+  refresh();
+}
+drawing.onpointercancel=e=>{if(drag?.id===e.pointerId) finishDrag(true);};
+drawing.onlostpointercapture=e=>{if(drag?.id===e.pointerId) finishDrag(false);};
 $('objects').onchange=e=>{selected=e.target.value;refresh();};
 $('undo').onclick=()=>restore(past,future);
 $('redo').onclick=()=>restore(future,past);
@@ -219,6 +249,8 @@ canvas.onlostpointercapture=()=>orbit=null;
 function mode(preview){
   canvas.hidden=!preview;
   drawing.style.display=preview?'none':'';
+  $('plan').setAttribute('aria-pressed',String(!preview));
+  $('preview').setAttribute('aria-pressed',String(preview));
   $('plan').classList.toggle('active',!preview);
   $('preview').classList.toggle('active',preview);
   $('hint').textContent=preview?'Drag to orbit · Doors shown as openings':'Drag an object to move · Drag empty space to pan';
@@ -236,9 +268,20 @@ $('preview').onclick=()=>mode(true);
 $('stage').onwheel=e=>{e.preventDefault();magnify(e.deltaY<0?1.1:1/1.1);};
 window.addEventListener('resize',paint);
 window.addEventListener('keydown',e=>{
+  if(drag){
+    if(e.key==='Escape') finishDrag(true);
+    return;
+  }
   if(['INPUT','SELECT'].includes(e.target.tagName))return;
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){
     e.preventDefault();$(e.shiftKey?'redo':'undo').click();
+  }
+  if(e.key==='Escape'){selected='';refresh();return;}
+  const direction={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+  if(direction&&selected&&canvas.hidden&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
+    e.preventDefault();
+    const o=current(),step=e.shiftKey?1:+$('snap').value;
+    edit(()=>place(o,o.x+direction[0]*step,o.y+direction[1]*step));
   }
   if(e.key==='Delete'&&selected) $('remove').click();
 });

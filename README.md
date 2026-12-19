@@ -93,7 +93,9 @@ Generate the editor along with the usual tour and drawings.
 
 Open `projects/_starter/output/editor.html` in a modern browser. Everything runs offline.
 Drag furniture, walls, windows and doors, or use the object list and enter exact positions and sizes in mm.
-Drag empty space to pan. Use **3D model** to orbit the cutaway with door openings and low walls.
+Drag empty space to pan. Use the arrow keys with the workspace focused to move a selected object by the
+chosen increment. Hold Shift for 1 mm steps. Escape cancels a drag or clears the selection.
+Use **3D model** to orbit the cutaway with door openings and low walls.
 The preview simplifies finishes and lighting. Openings move separately from walls.
 Room rectangles, dimensions, partitions and the outer footprint are still defined in YAML.
 
@@ -105,6 +107,16 @@ without the original comments or formatting. Build it separately to validate the
 The new editor, drawings and tour go into `projects/_starter/output/draft/`.
 The original plan and build stay in place. Check warnings and compare the drawings before adopting a draft.
 For a new light bake, first save the approved plan as the project's `plan.yaml`.
+
+### Test the editor
+
+Run the standard suite with Node installed to include the offline editor and navigation checks.
+The separate Playwright suite exercises mouse and touch controls, layout, WebGL and YAML downloads
+at four viewport sizes. It requires Chromium.
+
+    .venv/bin/python -m unittest discover -s tests
+    .venv/bin/playwright install chromium
+    .venv/bin/python -m unittest discover -s tests -p editor_browser.py
 
 ## See it in VR
 

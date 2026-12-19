@@ -1,0 +1,66 @@
+"""Run with python -m unittest discover -s tests -p editor_browser.py."""
+from pathlib import Path
+import tempfile
+import unittest
+
+from playwright.sync_api import expect, sync_playwright
+import yaml
+
+from plan2tour import editor, model
+
+
+class EditorBrowser(unittest.TestCase):
+    def test_editor(self):
+        root = Path(__file__).resolve().parents[1]
+        src = root / 'projects/_starter/plan.yaml'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'
+            editor.write(model.load(src), html)
+            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            for width, height in [(1280, 800), (390, 844), (844, 390), (320, 568)]:
+                with self.subTest(width=width):
+                    phone = width < 1000
+                    page = browser.new_page(viewport=dict(width=width, height=height),
+                                            has_touch=phone, is_mobile=phone)
+                    errors = []
+                    page.on('pageerror', lambda error: errors.append(str(error)))
+                    page.set_content(html.read_text())
+                    click = page.tap if phone else page.click
+                    page.set_default_timeout(5000)
+                    sofa = page.locator('[data-id="items-0"] rect').first
+                    expect(sofa).to_be_visible()
+                    box = sofa.bounding_box()
+                    x, y = box['x'] + box['width']/2, box['y'] + box['height']/2
+                    if phone:
+                        page.touchscreen.tap(x, y)
+                    else:
+                        page.mouse.move(x, y)
+                        page.mouse.down()
+                        page.mouse.move(x+30, y, steps=4)
+                        expect(page.locator('#x')).not_to_have_value('300')
+                        page.keyboard.press('Escape')
+                        page.mouse.up()
+                    expect(page.locator('#x')).to_have_value('300')
+                    self.assertTrue(page.evaluate('''() => document.documentElement.scrollWidth <= innerWidth
+                        && document.documentElement.scrollHeight <= innerHeight
+                        && document.querySelector('aside').scrollWidth <= document.querySelector('aside').clientWidth
+                        && document.querySelector('#stage').clientHeight > 120'''))
+                    page.fill('#x', '350')
+                    click('#rotate')
+                    expect(page.locator('#w')).to_have_value('2000')
+                    click('#undo')
+                    expect(page.locator('#x')).to_have_value('350')
+                    click('#redo')
+                    expect(page.locator('#w')).to_have_value('2000')
+                    click('#undo')
+                    click('#preview')
+                    expect(page.locator('#model')).to_be_visible()
+                    click('#plan')
+                    with page.expect_download() as download:
+                        click('#export')
+                    draft = yaml.safe_load(download.value.path().read_text())
+                    self.assertEqual(draft['items'][0]['at'], [350, 600, 1250, 2600])
+                    model.parse(draft, src)
+                    self.assertEqual(errors, [])
+                    page.close()
+            browser.close()
