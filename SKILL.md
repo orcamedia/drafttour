@@ -39,7 +39,7 @@ it is the reference for the format. Replace the example's contents, do not add t
   stairs are supported: the starter file explains them and `SKILL/projects/reef-house/plan.yaml` is a complete example.
 - With several floors, find what lines up on all of them (stairs, outside walls, columns) and measure every floor from the
   same corner. Read the stairs' direction from the arrow on the plan: it points up unless it says down.
-- Not supported: sloped ceilings, rooms two storeys high, spiral stairs, lifts. Say so before starting.
+- Not supported: sloped ceilings, rooms two storeys high, spiral stairs, lifts. Say so before starting. A folding door is `fold: true`.
 - Put `~` before room sides you scaled from the image.
 - Draw what the plan shows. Furniture you add gets `added: true`.
 - For a more realistic look, give items a `model` from the library (listed in the README under Realistic furniture), where one fits the style.

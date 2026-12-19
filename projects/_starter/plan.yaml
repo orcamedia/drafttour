@@ -37,6 +37,8 @@ doors:                           # at = the clear opening. swing = the way it op
 #  - {at: [4900, 1200, 5000, 1900], swing: right, hinge: top, slide: pocket}    # into the wall, which must be 90 mm or thicker
 #  - {at: [1200, 5850, 2800, 6000], swing: up, hinge: left, slide: panel, outside: true}   # glass panels: half of the opening stays closed
 # with double: true and no hinge, two doors slide apart
+# A folding door uses fold: true. hinge is the end it stacks to. double: true stacks to both ends
+#  - {at: [4900, 3000, 5000, 3800], swing: right, hinge: bottom, fold: true}
 
 windows:                         # optional: sill, head (heights), glazed: true for floor-to-ceiling glass
   - {at: [800, 0, 2000, 150]}

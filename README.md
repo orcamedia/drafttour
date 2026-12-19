@@ -150,8 +150,15 @@ Add `slide` to a door. `swing` is then the side of the wall it hangs on, and `hi
 | `pocket` | slides into the wall | a wall of 90 mm or more, without other openings beside it |
 | `panel` | glass panels, as on a balcony. Half of the opening stays closed | an opening wide enough to walk through half of it |
 
-With `double: true` two doors slide apart. The tour shows sliding doors open, and the drawing has an arrow in the direction
-they open. The build warns when a wall is too short or furniture stands in the way. `projects/reef-house` has all three.
+With `double: true` two doors slide apart. The drawing has an arrow in the direction they open. The build warns when a wall is too short or furniture stands in the way. `projects/reef-house` has all three.
+
+## Folding doors
+
+Add `fold: true`. `swing` is the side the leaves stack on, and `hinge` the end they stack to. `double: true` stacks a pair to each end.
+
+## Doors in the tour
+
+In **Walk inside**, doors start closed. Tap a door to open or close it. Tapping the floor, **Go to a room**, and **Play tour** open the doors on the way. From outside, doors stay open so the rooms can be seen.
 
 ## Start from a CAD drawing (DXF)
 
@@ -436,7 +443,7 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 
 - Ceilings are flat: no sloped roofs or rooms two storeys high. A floor is one level, without steps inside it.
 - Curved walls are made of short straight pieces.
-- No spiral stairs, lifts or folding doors.
+- No spiral stairs or lifts. Folding doors can be written with `fold: true`; a DXF import still leaves them out.
 - In CAD, stretching a dimension updates the mm but not the feet and inches. Change `plan.yaml` and rebuild instead.
 
 ## Where things are
@@ -448,7 +455,8 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 - `plan2tour/`: the shared code. A change here reaches a project the next time it is built.
   - `dxf.py` reads CAD drawings. Run the tests with `.venv/bin/python -m unittest discover tests`
   - `model.py` reads and checks the plan, `stairs.py` works out the steps, `cad.py` draws it, `web.py` writes the tour
-  - `doors.py` works out sliding doors; `editor/walk.js` has the same sums
+  - `doors.py` works out sliding and folding doors; `editor/walk.js` has the same sums
+  - `viewer/doors.js` opens and closes the leaves in the walkthrough
   - `symbols.py` has the 2D furniture; `viewer/scene.js` has the 3D furniture (`MAKE`), materials and
     ceiling fittings. A new type needs both
   - `viewer/app.js` is the page itself, `bake/` runs Blender, `vendor/` is the copy of three.js the bake uses (MIT)

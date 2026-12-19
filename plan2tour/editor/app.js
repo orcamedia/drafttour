@@ -4,7 +4,7 @@ const {raw, shapes, source, library} = DATA;
 let models=DATA.models, sheetModel=null;
 let X = Math.max(...models.map(m => m.X)), Y = Math.max(...models.map(m => m.Y)), span = Math.max(X, Y);
 let floor = 0, M = models[0]; // the floor on screen
-const openings = {'':'Swings',wall:'Slides along the wall',pocket:'Slides into the wall',panel:'Sliding glass panels'};
+const openings = {'':'Swings',wall:'Slides along the wall',pocket:'Slides into the wall',panel:'Sliding glass panels',fold:'Folds'};
 const types = {walls:'Wall', doors:'Door', windows:'Window', items:'Furniture'};
 const faces = ['down','right','up','left'];
 const title = s => s.replaceAll('_',' ').replace(/^./, c => c.toUpperCase());
@@ -98,7 +98,7 @@ function fields(){
   const numeric=(key,text)=>'<label>'+text+'<input type="number" id="'+key+'" value="'+o[key]+'" step="any"></label>';
   $('fields').innerHTML='<div class="row">'+numeric('x','Left')+numeric('y','Top')+'</div>'+
     (point?'':'<div class="row">'+numeric('w','Width')+numeric('h','Depth')+'</div>')+
-    (o.key!=='doors'?'':'<label>Opens<select id="opens">'+Object.entries(openings).map(([k,t])=>'<option value="'+k+'"'+(k===(o.obj.slide||'')?' selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
+    (o.key!=='doors'?'':'<label>Opens<select id="opens">'+Object.entries(openings).map(([k,t])=>'<option value="'+k+'"'+(k===(o.obj.fold?'fold':o.obj.slide||'')?' selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
       '<div class="row"><button id="side">Other side</button>'+(o.obj.double?'':'<button id="end">Other end</button>')+'</div>')+
     '<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button>':'')+
     '<button id="remove">Delete</button></div>';
@@ -120,7 +120,7 @@ function fields(){
   };
   if(o.key==='doors'){
     const other={up:'down',down:'up',left:'right',right:'left',top:'bottom',bottom:'top'};
-    $('opens').onchange=()=>edit(()=>{const a=current().obj;delete a.slide;if($('opens').value){a.slide=$('opens').value;delete a.inset;}});
+    $('opens').onchange=()=>edit(()=>{const a=current().obj;delete a.slide;delete a.fold;if($('opens').value==='fold'){a.fold=true;delete a.inset;}else if($('opens').value){a.slide=$('opens').value;delete a.inset;}});
     $('side').onclick=()=>edit(()=>{const a=current().obj;a.swing=other[a.swing];});
     if($('end')) $('end').onclick=()=>edit(()=>{const a=current().obj;a.hinge=other[a.hinge];});
   }
@@ -165,6 +165,10 @@ function symbol(o){
   const rect=fill=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`;
   if(key==='walls') return rect('#203c50');
   if(key==='windows') return rect('#a6e1f8')+`<path stroke="#297da1" stroke-width="16" d="M${x+(w<h?w/2:0)} ${y+(w<h?0:h/2)}${w<h?'v'+h:'h'+w}"/>`;
+  if(key==='doors'&&a.fold){
+    const v=['left','right'].includes(a.swing);
+    return rect('#fff')+`<path fill="none" stroke="#49687b" stroke-width="18" d="${v?`M${x} ${y}L${x+w} ${y+h/2}L${x} ${y+h}`:`M${x} ${y}L${x+w/2} ${y+h}L${x+w} ${y}`}"/>`;
+  }
   if(key==='doors'&&a.slide){
     const {leaves,arrow}=doorGeometry({...a,at:[x,y,x+w,y+h]});
     return rect('#fff')+`<path fill="none" stroke="#49687b" stroke-width="18" d="${leaves.map(({h:[i,j],open:o,shut:t,w})=>`M${i} ${j}l${o[0]*w} ${o[1]*w}l${t[0]*40} ${t[1]*40}l${-o[0]*w} ${-o[1]*w}Z`).join('')}${arrow.map(([i,j,k,l])=>`M${i} ${j}L${k} ${l}`).join('')}"/>`;
