@@ -3,18 +3,19 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const html=fs.readFileSync(process.argv[2],'utf8');
 const nodes={},events={};
 function node(id){
-  return nodes[id]??={style:{},classList:{toggle(){},contains:()=>false},
+  return nodes[id]??={style:{},dataset:{},children:[],focus(){},shown:{},toggleAttribute(k,on){this.shown[k]=on;},setPointerCapture(){},append(item){this.children.push(item);},
+    getBoundingClientRect(){return {left:0,top:0,right:800,bottom:600,width:800,height:600};},classList:{toggle(){},contains:()=>false},
     insertAdjacentHTML(_,s){this.innerHTML+=s;},
     showModal(){this.open=true;},close(){this.open=false;this.onclose?.();},
-    getScreenCTM(){return {a:.1};},setAttribute(){},replaceChildren(){},click(){this.onclick();},checkValidity:()=>true,
+    getScreenCTM(){return {a:.1,inverse(){return {a:10};}};},setAttribute(){},replaceChildren(){},click(){this.onclick();},checkValidity:()=>true,
     get valueAsNumber(){return Number(this.value);}};
 }
 const pixels=fs.readFileSync(process.argv[4].replace('.png','.rgba'));
 const canvas={getContext:()=>({fillRect(){},drawImage(){},getImageData:()=>({data:pixels})})};
 const context=vm.createContext({
-  pixels,
+  pixels,DOMPoint:class{constructor(x,y){this.x=x;this.y=y;}matrixTransform(m){return {x:this.x*m.a,y:this.y*m.a};}},
   atob,setTimeout,navigator:{},URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},
-  structuredClone,console,assert,events,document:{getElementById:node,createElement:()=>canvas},Option:class{},
+  structuredClone,console,assert,events,document:{getElementById:node,createElement:tag=>tag==='button'?node(Symbol()):canvas},Option:class{},
   window:{addEventListener(k,fn){events[k]=fn;}},
   text:fs.readFileSync(process.argv[3],'utf8'),
   image:'data:image/png;base64,'+fs.readFileSync(process.argv[4],'base64'),
@@ -96,6 +97,77 @@ vm.runInContext(`(async()=>{
   assert.equal(JSON.stringify(plan.windows[0].at),'[4700,2000,5900,2150]');
   assert.ok(makeModel(true).isScene);
   const detected=yaml();
+  renderCatalog=()=>{}; // The VM has no WebGL. Exercise real meshes with Three.js below.
+  $('catalogSearch').value='';
+  $('browseFurniture').click();
+  const cards=$('catalogList').children;
+  assert.equal(cards.length,Object.keys(library).length); // a new model in library/ also needs a type in furniture.js
+  for(const card of cards){
+    const model=library[card.dataset.model];
+    assert.ok(shapes[furnitureTypes[card.dataset.model]]);
+    const parts=modelParts(THREE,model);
+    assert.equal(parts.reduce((n,p)=>n+p.geo.index.count/3,0),model.triangles);
+  }
+  $('catalogSearch').value='arm';$('catalogSearch').oninput();
+  assert.equal(cards.filter(c=>!c.hidden).length,1);
+  const chair=cards.find(c=>c.dataset.model==='armchair');
+  const start={button:0,pointerId:3,isPrimary:true,clientX:900,clientY:400};
+  const end={...start,clientX:304,clientY:399};
+  chair.onpointerdown(start);
+  assert.ok(!piecePosition(-300,1000).clear);
+  assert.ok(!piecePosition(2500,2050).clear,'cannot put a chair inside the door');
+  assert.ok(!piecePosition(3500,2000).clear,'wall crosses footprint');
+  chair.onpointermove(end);
+  assert.equal($('pieceGhost').shown.hidden,false);
+  assert.equal(yaml(),detected,'preview is non-destructive');
+  $('turnPiece').click();
+  chair.onpointerup(end);
+  assert.equal(current().obj.model,'armchair');
+  assert.equal(current().obj.face,'right');
+  assert.equal(current().w,987);
+  assert.equal(JSON.stringify(current().obj.at),'[3050,4000]');
+  assert.ok(!libraryOpen);
+  const furnished=yaml();
+  assert.equal(tourData().floors[0].items[0].model,'armchair');
+  assert.ok(makeModel(true).isScene);
+  const standalone=offlineTour();
+  assert.ok(standalone.includes('armchair')&&!standalone.includes('stone_coffee_table'));
+  $('browseFurniture').click();
+  chair.onpointerdown(start);chair.onpointerup(start);
+  assert.ok(!piecePosition(3050,4000).clear,'existing chair occupies floor space');
+  $('cancelPiece').click();assert.equal(yaml(),furnished);
+  $('closeCatalog').click();
+  $('rotate').click();assert.equal(current().w,820);
+  $('undo').click();assert.equal(yaml(),furnished);
+  $('undo').click();assert.equal(yaml(),detected);
+  $('redo').click();assert.equal(yaml(),furnished);
+  $('remove').click();assert.equal(plan.items.length,0);
+  $('undo').click();$('undo').click();assert.equal(yaml(),detected);
+  $('browseFurniture').click();
+  chair.onpointerdown(start);chair.onpointerup(start);
+  drawing.style.display='none';canvas.hidden=false;
+  const middleTarget=pieceTarget({clientX:400,clientY:300});
+  assert.equal(JSON.stringify(middleTarget.at),JSON.stringify([cx,cy]));
+  assert.ok(middleTarget.volume);
+  scene=makeModel();
+  const realPaint=paint;
+  paint=()=>{};
+  const originalCount=scene.children.length;
+  previewPiece({clientX:400,clientY:300});
+  assert.equal(scene.children.length,originalCount+1);
+  assert.equal(piece.ghost.children.length,library.armchair.prims.length);
+  turnPiece();assert.equal(piece.ghost.rotation.y,Math.PI/2);
+  previewMesh(null);
+  assert.equal(scene.children.length,originalCount);
+  walking=true;view={x:4000,y:4500,yaw:0,pitch:-Math.PI/4};
+  const walkTarget=pieceTarget({clientX:400,clientY:300});
+  assert.equal(JSON.stringify(walkTarget.at),'[4000,2900]');
+  walking=false;view=null;scene=null;paint=realPaint;
+  drawing.style.display='';canvas.hidden=true;
+  drawing.onpointerdown({...end,clientX:550});
+  assert.equal(current().obj.model,'armchair');
+  $('undo').click();assert.equal(yaml(),detected);
+
   await $('generateTour').onclick();
   assert.equal($('tourReady').hidden,false,$('tourStatus').textContent);
   const generatedResult=tourResult;
@@ -172,5 +244,5 @@ vm.runInContext(`(async()=>{
   assert.equal($('confirmPublish').hidden,true);
   assert.equal($('sharedTour').hidden,false);
   assert.equal(calls.length,2);
-  return {cadDraft,tracing,upstairs,detected};
+  return {cadDraft,tracing,upstairs,detected,furnished};
 })()`,context).then(result=>process.stdout.write(JSON.stringify(result))).catch(e=>{console.error(e);process.exitCode=1;});

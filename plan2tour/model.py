@@ -404,6 +404,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             if above and sum(u[1] for u in above) > total + 1: bad.append(f'{w} ({t}): above is {sum(u[1] for u in above):g} wide, more than the {total:g} of the units below it'); continue
             opts['units'] = [[n, round(v * wide / total, 1)] for n, v in row]
             if above: opts['above'] = [[n, round(v * wide / total, 1)] for n, v in above]
+        if got and t == 'kitchen': opts['units'] = [[str(o['model']), b if r % 2 else a]]      # for its symbol
         m.items.append(NS(type=t, at=at, x=(at[0] + at[2]) / 2, d=(at[1] + at[3]) / 2, w=b if r % 2 else a, l=a if r % 2 else b,
                           turn=r, angle=angle, model=str(o['model']) if got else None, files=files, area=rotate(box(*at), angle, mid), opts=opts, added=added, solid=not (added or t == 'rug' or o.get('walk_through'))))
 

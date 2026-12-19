@@ -48,6 +48,11 @@ class DrawingImport(unittest.TestCase):
                         web.overlay(f, base / 'overlay.png')
                         with Image.open(base / 'overlay.png') as im:
                             self.assertEqual(im.size, (1600, 1200))
+                            if key == 'furnished':
+                                self.assertEqual(f.items[0].model, 'armchair')
+                                self.assertEqual((f.items[0].x, f.items[0].d), (3050, 4000))
+                                self.assertIn('armchair', (base / 'tour.html').read_text())
+                                self.assertNotIn('stone_coffee_table', (base / 'tour.html').read_text())
                             if key == 'detected':
                                 self.assertEqual(len(f.doors), 1)
                                 self.assertEqual(len(f.windows), 1)
