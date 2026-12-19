@@ -8,13 +8,14 @@ import functools
 import hashlib
 import io
 import json
+import re
 import struct
 from pathlib import Path
 import numpy as np
 from PIL import Image
 
 HERE = Path(__file__).parent / 'library'
-LIBRARY = json.loads((HERE / 'models.json').read_text())
+LIBRARY = json.loads((HERE / 'models.json').read_text())  # hangs: mm above the floor, or ceiling. rests: stands on other furniture
 HEAVY, MOST = 20000, 200000                                # triangles: say something, refuse
 KIND = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 WIDE = dict(SCALAR=1, VEC2=2, VEC3=3, VEC4=4, MAT4=16)
@@ -83,16 +84,18 @@ def unpack(raw):
         if a.get('normalized'): return np.maximum(q / np.iinfo(t).max, -1)
         return q.astype(np.int64 if t.kind in 'iu' else np.float64)
 
-    def picture(o, size, quality=80):
-        """(the picture for the page, the average colour it shows)."""
+    def picture(o, size, quality):
+        """(the picture for the page, the average colour it shows). The colour is part of the key of the baked light, so
+        it is measured at a fixed size: changing the size on the page leaves the light of every project valid."""
         if not o: return None, None
         q = g['images'][g['textures'][o['index']]['source']]
         if 'bufferView' not in q: raise ModelError('its pictures are in other files. Export one .glb file with everything inside')
         im = Image.open(io.BytesIO(view(q['bufferView'])[0]))
         im = im.convert('RGBA' if 'A' in im.mode or 'transparency' in im.info else 'RGB')
+        im.thumbnail((1024, 1024)); mean = np.asarray(im, float)[..., :3].reshape(-1, 3).mean(0) / 255
         im.thumbnail((size, size))
         b = io.BytesIO(); im.save(b, 'WEBP', quality=quality, method=6)
-        return 'data:image/webp;base64,' + base64.b64encode(b.getvalue()).decode(), np.asarray(im, float)[..., :3].reshape(-1, 3).mean(0) / 255
+        return 'data:image/webp;base64,' + base64.b64encode(b.getvalue()).decode(), mean
 
     def place(n):
         if 'matrix' in n: return np.array(n['matrix'], float).reshape(4, 4).T
@@ -148,9 +151,9 @@ def unpack(raw):
         pbr = M.get('pbrMetallicRoughness', {})
         c = np.array(pbr.get('baseColorFactor', (1, 1, 1, 1)), float)
         uv = np.concatenate([q[3] for q in qs]) if all(q[3] is not None for q in qs) else None
-        pic, mean = picture(pbr.get('baseColorTexture'), 1024) if uv is not None else (None, None)
-        bump, _ = picture(M.get('normalTexture'), 512, 85) if uv is not None else (None, None)
-        rough, _ = picture(pbr.get('metallicRoughnessTexture'), 512, 70) if uv is not None else (None, None)
+        pic, mean = picture(pbr.get('baseColorTexture'), 768, 78) if uv is not None else (None, None)
+        bump, _ = picture(M.get('normalTexture'), 384, 80) if uv is not None else (None, None)
+        rough, _ = picture(pbr.get('metallicRoughnessTexture'), 256, 65) if uv is not None else (None, None)
         srgb = np.where(c[:3] <= .0031308, c[:3] * 12.92, 1.055 * np.maximum(c[:3], 0) ** (1 / 2.4) - .055).clip(0, 1)
         hexa = lambda v: '#' + ''.join(f'{int(round(x * 255)):02x}' for x in v)
         tone = round(float(mean.mean()), 3) if mean is not None else 1
@@ -183,6 +186,14 @@ def row(units, home):
 def used(floors):
     """Every model the plan uses, by the name written in it."""
     return {n: read(p) for f in floors for i in f.items for n, p in i.files.items()}
+
+
+def script(shapes):
+    """The models as JavaScript. A picture that several of them use is written once."""
+    pictures = {}
+    once = lambda p: {k: f'@picture {pictures.setdefault(v, len(pictures))}@' if k in ('map', 'bump', 'rough') else v for k, v in p.items()}
+    text = json.dumps({n: {**q, 'prims': [once(p) for p in q['prims']]} for n, q in shapes.items()}, separators=(',', ':'))
+    return '(p=>(' + re.sub(r'"@picture (\d+)@"', r'p[\1]', text).replace('<', r'\u003c') + '))(' + json.dumps(list(pictures), separators=(',', ':')) + ')'
 
 
 def mark(floors):

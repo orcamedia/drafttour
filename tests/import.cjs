@@ -149,7 +149,7 @@ vm.runInContext(`(async()=>{
   $('catalogSearch').value='';
   $('browseFurniture').click();
   const cards=$('catalogList').children;
-  assert.equal(cards.length,Object.keys(library).length); // a new model in library/ also needs a type in furniture.js
+  assert.equal(cards.length,Object.keys(library).length);
   for(const card of cards){
     const model=library[card.dataset.model];
     assert.ok(shapes[furnitureTypes[card.dataset.model]]);
@@ -157,7 +157,7 @@ vm.runInContext(`(async()=>{
     assert.equal(parts.reduce((n,p)=>n+p.geo.index.count/3,0),model.triangles);
   }
   $('catalogSearch').value='arm';$('catalogSearch').oninput();
-  assert.equal(cards.filter(c=>!c.hidden).length,1);
+  assert.equal(cards.filter(c=>!c.hidden).map(c=>c.dataset.model).join(),'armchair,classic_armchair');
   const chair=cards.find(c=>c.dataset.model==='armchair');
   const start={button:0,pointerId:3,isPrimary:true,clientX:900,clientY:400};
   const end={...start,clientX:304,clientY:399};

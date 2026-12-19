@@ -1,14 +1,30 @@
-// A model determines the physical dimensions. Its type is the plan symbol.
-const furnitureTypes={
-  armchair:'chair',lounge_chair:'chair',dining_chair:'chair',ottoman:'box',
-  round_coffee_table:'coffee_table',stone_coffee_table:'coffee_table',side_table:'coffee_table',
-  sideboard:'cabinet',drawer_shelf:'shelf',steel_shelf:'shelf',cube_shelf:'shelf',small_plant:'plant',
-  sofa_2:'sofa',sofa_3:'sofa',corner_sofa:'sofa',bar_stool:'chair',double_bed:'bed',single_bed:'bed',nightstand:'cabinet',wardrobe:'cupboard',
-  base_unit:'kitchen',drawer_unit:'kitchen',sink_unit:'kitchen',oven_unit:'kitchen',dishwasher:'kitchen',washing_machine:'kitchen',
-  tall_unit:'kitchen',tall_oven:'kitchen',fridge:'fridge',wall_unit:'box',cooker_hood:'box'
-};
-const hung={wall_unit:1500,cooker_hood:1500}; // fixed to the wall at this height, above the units
-const furnitureGroup=name=>hung[name]?'Kitchen':({chair:'Seating',sofa:'Seating',box:'Seating',bed:'Beds',coffee_table:'Tables',plant:'Plants',kitchen:'Kitchen',fridge:'Kitchen'})[furnitureTypes[name]]||'Storage';
+// The catalogue says what each model is: its plan symbol, its group, and whether it hangs or stands on other furniture.
+const furnitureTypes=Object.fromEntries(Object.entries(DATA.catalog).map(([name,o])=>[name,o.type]));
+const furnitureGroup=name=>DATA.catalog[name].group;
+// Height of the underside in mm, as model.py does it, unless the plan gives above_floor.
+function hangAt(obj,w,h){
+  const at=DATA.catalog[obj.model]?.hangs;
+  if(at!=='ceiling') return at||0;
+  const [a,tall,b]=library[obj.model].size;
+  return M.ceil-(obj.height||tall*Math.sqrt(w*h/a/b));
+}
+// The top of whatever stands at this point, up to 1600 mm, so a vase lands on the table and not inside it.
+function topAt([x,y],except=-1){
+  const T=THREE;
+  const items=sceneObjects(false).items.filter((o,i)=>i!==except&&o.type!=='rug'&&!hangAt(o,o.w,o.l)&&Math.hypot(x-o.x,y-o.d)<=Math.hypot(o.w,o.l)/2);
+  if(!items.length) return 0;
+  const empty=Object.fromEntries(Object.keys(M).filter(k=>Array.isArray(M[k])&&k!=='outline').map(k=>[k,[]]));
+  const built=buildScene(T,{...M,...empty,items:ownItems(items),slab:null}), parts=built.parts.map(p=>p.geo);
+  for(const {o,u,v} of built.panels){ // flat sheets, such as table tops
+    const corners=[[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]].flatMap(([i,j])=>o.map((p,k)=>p+u[k]*i+v[k]*j));
+    parts.push(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(corners,3)));
+  }
+  for(const {geo,matrix} of buildThings(T,{items,palette:M.palette},library)) parts.push(geo.clone().applyMatrix4(matrix));
+  const ray=new T.Raycaster(new T.Vector3(x/1000,1.6,y/1000),new T.Vector3(0,-1,0)), skin=new T.MeshBasicMaterial({side:T.DoubleSide});
+  const hit=ray.intersectObjects(parts.map(g=>new T.Mesh(g,skin)))[0];
+  for(const g of parts) g.dispose();
+  return hit?Math.max(0,Math.round(hit.point.y*1000)):0;
+}
 let furnitureCategory='All',piece=null,libraryOpen=false;
 const pieceLabel=name=>name[0].toUpperCase()+name.slice(1).replaceAll('_',' ');
 
@@ -149,7 +165,7 @@ function cancelPiece(){
 }
 function choosePiece(name,card){
   cancelPiece();
-  piece={name,card,turn:0,blocks:walkObstacles(hung[name]?'wall':true)};
+  piece={name,card,turn:0,blocks:walkObstacles(DATA.catalog[name].hangs||DATA.catalog[name].rests?'wall':true)};
   card.setAttribute('aria-pressed','true');
   $('catalogControls').hidden=false;
   $('hint').textContent=pieceLabel(name)+' · Choose a floor position · R rotates · Esc cancels';
@@ -175,9 +191,10 @@ function piecePosition(x,y){
   const [width,height,depth]=library[piece.name].size.map(Math.round);
   const [w,h]=piece.turn%2?[depth,width]:[width,depth];
   const box=[at[0]-w/2,at[1]-h/2,at[0]+w/2,at[1]+h/2];
-  const clear=height+(hung[piece.name]||0)<=M.ceil&&insideRing(M.outline,at)&&!crossesFootprint(M.outline,box)&&
+  const base=DATA.catalog[piece.name].rests?topAt(at):hangAt({model:piece.name},w,h);
+  const clear=base>=0&&Math.floor(base+height)<=M.ceil+1&&insideRing(M.outline,at)&&!crossesFootprint(M.outline,box)&&
     !piece.blocks.some(q=>Array.isArray(q[0])?insideRing(q,at)||crossesFootprint(q,box):overlaps(box,q));
-  return {at,box,clear,height};
+  return {at,box,clear,height,base};
 }
 
 function pieceTarget(e){
@@ -222,7 +239,7 @@ function previewMesh(target){
   }
   const group=piece.ghost;
   if(group.parent!==scene) scene.add(group);
-  group.position.set(target.at[0]/1000,(hung[piece.name]||0)/1000,target.at[1]/1000);
+  group.position.set(target.at[0]/1000,target.base/1000,target.at[1]/1000);
   group.rotation.y=piece.turn*Math.PI/2;
   for(const mesh of group.children) mesh.material.emissive.setHex(target.clear?0x003127:0x810d08);
   paint();
@@ -240,15 +257,15 @@ function previewPiece(e){
     const p=target.project(q,z);
     return [p.x-left,p.y-top].join(',');
   };
-  const base=corners.map(q=>screen(q,0)), color=target.clear?'#00816e':'#c54426';
+  const base=corners.map(q=>screen(q,target.base)), color=target.clear?'#00816e':'#c54426';
   let lines='';
   if(target.volume){
-    const roof=corners.map(q=>screen(q,target.height));
+    const roof=corners.map(q=>screen(q,target.base+target.height));
     lines='<polygon points="'+roof.join(' ')+'"/><path d="'+base.map((p,i)=>'M'+p+'L'+roof[i]).join('')+'"/>';
   }
   ghost.innerHTML=`<g fill="${color}" fill-opacity=".22" stroke="${color}" stroke-width="2">
     <polygon points="${base.join(' ')}"/>${lines}<path stroke-width="5" d="M${base[(2-piece.turn+4)%4]}L${base[(3-piece.turn+4)%4]}"/></g>`;
-  $('hint').textContent=target.clear?pieceLabel(piece.name)+' · '+target.at.join(', ')+' mm · '+faces[piece.turn]:'Choose clear space inside the floor';
+  $('hint').textContent=target.clear?pieceLabel(piece.name)+' · '+target.at.join(', ')+' mm · '+faces[piece.turn]+(DATA.catalog[piece.name].rests&&target.base?' · on top, at '+target.base+' mm':''):'Choose clear space inside the floor';
 }
 function turnPiece(){
   if(!piece)return;
@@ -256,6 +273,8 @@ function turnPiece(){
   if(piece.last) previewPiece(piece.last);
   else $('hint').textContent=pieceLabel(piece.name)+' · Facing '+faces[piece.turn];
 }
+// Only what stands on something needs a height. A piece that hangs gets its own.
+const standing=(name,base)=>!DATA.catalog[name].rests||!base?{}:{above_floor:base,...(furnitureTypes[name]==='decor'?{}:{walk_through:true})};
 function addPiece(target){
   if(!target?.clear)return false;
   const {name,turn}=piece;
@@ -263,7 +282,7 @@ function addPiece(target){
   edit(()=>{
     const list=plan.items??=[];
     selected='items-'+list.length;
-    list.push({type:furnitureTypes[name],model:name,at:target.at,face:faces[turn],...(hung[name]?{above_floor:hung[name],walk_through:true}:{})});
+    list.push({type:furnitureTypes[name],model:name,at:target.at,face:faces[turn],...standing(name,target.base)});
   });
   $('hint').textContent=pieceLabel(name)+' added · Rotate or adjust its position';
   return true;

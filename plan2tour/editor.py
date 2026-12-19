@@ -16,11 +16,11 @@ def write(m, out, studio=None):
     shapes = {}
     for name, symbol in SYMBOLS.items():
         _, outline, detail = symbol(1000, 1000, {})
-        shapes[name] = svg(outline + detail)
+        shapes[name] = svg(outline + detail or [('c', 0, 0, 350)])
     library = {key: models.read(models.find(key, m.path.parent)) for key in models.LIBRARY}
     library.update(models.used(m.floors))
     data = dict(raw=raw, source=source, models=[web.data(f, m.floors) for f in m.floors], name=m.name, tour=m.tour, starts=[f.start for f in m.floors], shapes=shapes,
-                library=library)
+                catalog=models.LIBRARY)
     base = Path(__file__).parent
     if studio:
         data['studio'] = studio
@@ -33,7 +33,7 @@ def write(m, out, studio=None):
                         ('scene', (base / 'viewer/scene.js').read_text()),
                         ('finishes', (base / 'viewer/finishes.js').read_text()),
                         ('things', (base / 'viewer/things.js').read_text()),
-                        ('data', 'const DATA=' + json.dumps(data, default=str, allow_nan=False).replace('<', r'\u003c') + ';'),
+                        ('data', 'const DATA=' + json.dumps(data, default=str, allow_nan=False).replace('<', r'\u003c')[:-1] + ',"library":' + models.script(library) + '};'),
                         *((f, (base / f'editor/{f}.js').read_text()) for f in ('angles', 'snap', 'measure', 'walk', 'dxf', 'detect', 'import', 'tour', 'furniture', 'materials')),
                         ('app', (base / 'editor/app.js').read_text())]:
         page = page.replace(f'<!--{name}-->', '<script>' + value.replace('</script', r'<\/script') + '</script>')

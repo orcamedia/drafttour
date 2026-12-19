@@ -91,7 +91,7 @@ class House(unittest.TestCase):
         for k in ('open', 'shut'):
             u, v = (o.pose.out(*o.leaves[0][k]) for o in (mine, back))
             self.assertLess(math.dist((u[0] - mine.pose.x, u[1] - mine.pose.d), (v[0] - back.pose.x, v[1] - back.pose.d)), .02)
-        self.assertEqual(sorted(i.angle for i in m.items if not i.added), sorted(i.angle for i in q.items))
+        self.assertEqual(sorted(i.angle for i in m.items if not i.added and i.type != 'decor'), sorted(i.angle for i in q.items))
         self.assertEqual(sorted(k.mm for k in m.dims), sorted(k.mm for k in q.dims))
 
 

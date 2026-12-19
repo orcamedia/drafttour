@@ -88,18 +88,30 @@ walking routes work as before.
       - {type: cabinet, at: [800, 4500, 2900, 4900], model: sideboard}     # four numbers: fitted to this footprint
       - {type: box, at: [2000, 3000], model: my-sofa.glb}                  # your own file, inside the project folder
 
-![The furniture and kitchen units made for this kit](docs/library.webp)
+![Every model in the library](docs/library.webp)
 
-In the library:
+- **Seating:** `armchair`, `lounge_chair`, `classic_armchair`, `rocking_chair`, `dining_chair`, `bar_stool`, `ottoman`, `sofa_2`, `sofa_3`, `corner_sofa`
+- **Tables:** `round_coffee_table`, `stone_coffee_table`, `side_table`, `plant_stand`, `wooden_table`, `round_table`
+- **Beds:** `double_bed`, `single_bed`, `nightstand`
+- **Storage:** `sideboard`, `drawer_chest`, `drawer_shelf`, `steel_shelf`, `cube_shelf`, `slim_shelf`, `wardrobe`
+- **Kitchen:** `base_unit`, `drawer_unit`, `sink_unit`, `oven_unit`, `dishwasher`, `washing_machine`, `tall_unit`, `tall_oven`, `fridge`, `wall_unit`, `cooker_hood`
+- **Lighting:** `globe_pendant`, `ceiling_fan`, `desk_lamp`
+- **Decor:** `wall_picture`, `arched_mirror`, `photo_frame`, `books`, `slim_vase`, `wide_vase`, `wooden_bowl`, `basket`, `whale_statue`
+- **Plants:** `small_plant`, `leafy_plant`
+- **Outdoor:** `garden_set`, `picnic_table`
 
-- **Living:** `sofa_2`, `sofa_3`, `corner_sofa`, `armchair`, `lounge_chair`, `ottoman`, `round_coffee_table`, `stone_coffee_table`, `side_table`, `sideboard`, `small_plant`
-- **Dining:** `dining_chair`, `bar_stool`
-- **Bedroom:** `double_bed`, `single_bed`, `nightstand`, `wardrobe` (900 wide, put several in a row)
-- **Shelves:** `drawer_shelf`, `steel_shelf`, `cube_shelf`
-- **Kitchen:** `base_unit`, `drawer_unit`, `sink_unit`, `oven_unit` (with a hob), `dishwasher`, `washing_machine`, `tall_unit`, `tall_oven` (with a microwave), `fridge`, `wall_unit`, `cooker_hood`
+`oven_unit` has a hob, `tall_oven` a microwave, and `wardrobe` is 900 wide, so put several in a row.
 
 `type` decides the symbol on the drawing; `chair` always needs a model. For a table or bar with separate seats, give it
 `seats: 0`.
+
+**Small things** use `type: decor`. They show in the tour, stay off the drawing and are never in the way of walking. Pendants and
+fans hang from the ceiling, and pictures, mirrors and wall units on the wall, at a height you can change with `above_floor`. For something
+on a table, `above_floor` is the height of the table. The editor fills that in when you drop it there:
+
+    items:
+      - {type: decor, at: [2600, 1900], model: ceiling_fan}
+      - {type: decor, at: [1900, 6450], above_floor: 491, model: wide_vase}
 
 **A kitchen, or a wall of wardrobes,** is a list of units, from left to right as you stand in front of them. `above` hangs a
 second row on the wall, for wall units and the cooker hood. A number leaves a gap, in mm:
@@ -118,7 +130,8 @@ the sink, the hob and the tall units.
 worktops, `oak` for wood, `fabric` for upholstery, `leather` for seats and cushions, `linen` and `white` for bedding. A material called
 `palette fabric` in your own `.glb` does the same.
 
-Each model adds up to 0.4 MB to the tour; most kitchen units add less than 0.1 MB. Your own `.glb` should have its pictures inside, be uncompressed and stay
+Each model adds up to 0.3 MB to the tour; most kitchen units add less than 0.1 MB. Pictures are made smaller for the page, and one that
+several models use is stored once. Your own `.glb` should have its pictures inside, be uncompressed and stay
 under 20,000 triangles. This makes a heavy model lighter (the last two numbers are triangles and texture pixels):
 
     blender -b --factory-startup -P plan2tour/library/shrink.py -- heavy.glb projects/acme-house/my-sofa.glb 5000 1024
@@ -202,6 +215,10 @@ or leave the floor. Press **R** or **Rotate 90°** before placing, or **Escape**
 When using the keyboard, select a card with Enter, then press Enter again to place at
 the plan view centre if clear. Use the normal selection tools to move, rotate, delete
 or undo. Model dimensions stay at their original size.
+
+Small things such as a vase or a lamp land on top of the furniture you drop them on, up to 1600 mm high, and come down
+again when you drag them off it. Fans and pendants go up to the ceiling. Pictures and mirrors get their usual height, so place
+them against a wall.
 
 Kitchen units are placed one by one here. Wall units and the cooker hood hang 1500 mm above the floor, so you can place
 them over other units. To fit a whole row to a wall, use a list of units in the plan file instead.
@@ -441,7 +458,7 @@ Contributors: Ibrahim Areef, Hamdhoon W.
 
 The beds, sofas, wardrobe, nightstand, bar stool and kitchen units in `plan2tour/library` were made for this kit by `make.py` in
 that folder, with fabric and wood patterns from [Poly Haven](https://polyhaven.com). The other models come from Poly Haven and were made
-lighter for the web. Everything from Poly Haven is [CC0](https://polyhaven.com/license), free for any use. Thanks to Amin, Caspian Fortune, James Ray Cock, Kuutti Siitonen, Patrik Pangerl, Ulan Cabanilla, Vibrant Nordic, and for the patterns colormass, Rico Cilliers and Jenelle van Heerden.
+lighter for the web. Everything from Poly Haven is [CC0](https://polyhaven.com/license), free for any use. Thanks to Amin, Caspian Fortune, James Ray Cock, John Malcolm, Jorge Camacho, Kirill Sannikov, Kuutti Siitonen, Mateusz Sadek, Oliver Harries, Patrik Pangerl, Rico Cilliers, Serhii Khromov, Tina, Ulan Cabanilla, Vibrant Nordic, and for the patterns colormass, Rico Cilliers and Jenelle van Heerden.
 
 Includes [three.js](https://threejs.org) (MIT, `plan2tour/vendor/LICENSE`). Parts of the
 viewer's page and styling are adapted from the `floorplan-walkthrough` skill by Hamdhoon W, used with permission.
