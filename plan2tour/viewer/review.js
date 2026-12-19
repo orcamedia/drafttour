@@ -1,77 +1,72 @@
-// Client review: pin comments on a wall or room, then sign off. The public tour never loads a key, so this stays idle.
+// Client review: pin comments on a wall or a room, then sign off. Only a page built with --review has it, the tour has REVIEW=null.
+// Everything stays in this browser until it is downloaded as a file. A file can come from anyone, so clean() trusts nothing in it.
 (() => {
-  const key = new URLSearchParams(location.hash.slice(1)).get('k');
-  if (typeof REVIEW !== 'undefined' && REVIEW) addEventListener('hashchange', () => location.reload());
-  if (typeof REVIEW === 'undefined' || !REVIEW || !key || key !== REVIEW.key || !window.__view) return;
-  const V = __view, $ = V.$, notes = [], store = 'plan2tour-review:' + PLAN.name + ':' + REVIEW.key;
-  let on = false, draft = null, editing = null, sign = null;
-  const locked = () => sign?.decision === 'approved';
-  const save = () => { try { localStorage.setItem(store, JSON.stringify({ comments: notes, sign })); } catch (e) {} };
-  const load = () => { try { const q = JSON.parse(localStorage.getItem(store) || 'null'); if (q) applyPack(q, false); } catch (e) {} };
-  const pack = () => ({ plan: PLAN.name, comments: notes, sign });
-  const applyPack = (q, persist = true) => {
+  if (typeof REVIEW === 'undefined' || !REVIEW || !window.__view) return;
+  const V = __view, $ = V.$, small = matchMedia('(max-width:640px)'), store = 'plan2tour-review:' + PLAN.name;
+  let notes = [], sign = null, on = false, draft = null, marks = [];
+  const current = () => sign?.version === REVIEW.version, locked = () => sign?.decision === 'approved' && current(); // an approval counts for the plan it was given for
+  const text = (v, most) => typeof v === 'string' ? v.trim().slice(0, most) : '';
+  const clean = q => {
     if (!q || !Array.isArray(q.comments)) throw Error('This file is not a review.');
-    notes.splice(0, notes.length, ...q.comments.filter(c => c && typeof c.text === 'string').map((c, i) => ({
-      id: c.id || i + 1, floor: +c.floor || 0, x: +c.x, d: +c.d, y: +c.y || 0, room: String(c.room || ''), wall: !!c.wall, text: String(c.text).slice(0, 500)
-    })));
-    sign = q.sign && (q.sign.decision === 'approved' || q.sign.decision === 'changes') ? { name: String(q.sign.name || '').slice(0, 80), decision: q.sign.decision, at: String(q.sign.at || '') } : null;
-    if (q.sign?.name) $('reviewer').value = String(q.sign.name).slice(0, 80);
-    draw(); if (persist) save();
+    if (q.plan !== PLAN.name) throw Error(`This review is for another plan${text(q.plan, 80) ? ': ' + text(q.plan, 80) : ''}.`);
+    const [a, b, c, d] = PLAN.extent, far = 5000, inside = p => Number.isFinite(p.x) && Number.isFinite(p.d) && p.x > a - far && p.x < c + far && p.d > b - far && p.d < d + far;
+    const good = q.comments.slice(0, 500).filter(p => p && text(p.text, 500) && Number.isInteger(p.floor) && PLAN.floors[p.floor] && inside(p));
+    const s = q.sign, ok = s && ['approved', 'changes'].includes(s.decision) && text(s.name, 80);
+    return { lost: q.comments.length - good.length,
+      notes: good.map(p => ({ floor: p.floor, x: Math.round(p.x), d: Math.round(p.d), y: Number.isFinite(p.y) ? Math.max(0, Math.min(10000, Math.round(p.y))) : 0, room: text(p.room, 80), wall: p.wall === true, text: text(p.text, 500) })),
+      sign: ok ? { name: text(s.name, 80), decision: s.decision, at: /^\d{4}-\d\d-\d\d$/.test(s.at) ? s.at : '', version: text(s.version, 40) } : null };
   };
-  const where = c => (c.room || 'Plan') + (c.wall ? ', wall' : '') + (V.many ? ', floor ' + (c.floor + 1) : '');
+  const pack = () => ({ plan: PLAN.name, comments: notes, sign });
+  const save = () => { try { localStorage.setItem(store, JSON.stringify(pack())); } catch (e) { V.say('This browser cannot keep the comments. Download the review before you close the page.'); } };
+  const use = q => { ({ notes, sign } = q); if (sign) $('reviewer').value = sign.name; draw(); };
+  const where = c => (c.room || 'Plan') + (c.wall ? ', wall' : '') + (V.many ? ', ' + (PLAN.floors[c.floor].title || 'floor ' + (c.floor + 1)) : '');
+  const make = (tag, name, words) => { const e = document.createElement(tag); if (name) e.className = name; e.textContent = words; return e; };
   const draw = () => {
-    $('notes').innerHTML = notes.map((c, i) => `<li><button type="button" data-id="${c.id}">${i + 1}. ${V.esc(c.text)}</button><span class="meta">${V.esc(where(c))}</span></li>`).join('') || '<li class="meta">No comments yet.</li>';
-    $('reviewState').textContent = sign ? `${sign.decision === 'approved' ? 'Approved' : 'Changes requested'} by ${sign.name || 'the reviewer'}${sign.at ? ' on ' + sign.at : ''}.` : 'Pin a comment on a wall or room, then sign off.';
-    $('bNote').disabled = locked(); $('approve').disabled = $('changes').disabled = !notes.length && !sign;
+    $('notes').replaceChildren(...notes.map((c, i) => { const li = make('li', '', ''), b = make('button', '', `${i + 1}. ${c.text}`); b.type = 'button'; b.onclick = () => { jump(c); open(c); }; li.append(b, make('span', 'meta', where(c))); return li; }));
+    if (!notes.length) $('notes').append(make('li', 'meta', 'No comments yet.'));
+    marks = notes.map((c, i) => { const b = make('button', 'mark', i + 1); b.type = 'button'; b.setAttribute('aria-label', 'Comment ' + (i + 1)); b.onclick = () => open(c); return b; });
+    $('marks').replaceChildren(...marks);
+    $('reviewState').textContent = sign ? `${sign.decision === 'approved' ? 'Approved' : 'Changes requested'} by ${sign.name}${sign.at ? ' on ' + sign.at : ''}${current() ? '.' : ', for an earlier version of this plan. Please check it again.'}` : 'Pin a comment on a wall or room, or approve the plan as it is.';
+    $('count').textContent = sign && current() ? (locked() ? 'approved' : 'changes requested') : notes.length || '';
+    $('bNote').disabled = $('approve').disabled = $('reviewer').disabled = locked(); $('changes').textContent = locked() ? 'Reopen review' : 'Request changes';
     place();
   };
-  const place = () => {
-    const box = $('marks'); box.replaceChildren();
-    notes.forEach((c, i) => {
-      if (c.floor !== V.floor()) return;
-      const p = V.proj(c.x, c.d, (c.y || 0) / 1000);
-      if (!p[2] || p[0] < 0 || p[1] < 0 || p[0] > V.size()[0] || p[1] > V.size()[1]) return;
-      const b = document.createElement('button'); b.className = 'mark'; b.textContent = i + 1; b.style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,-50%)`;
-      b.setAttribute('aria-label', 'Comment ' + (i + 1)); b.onclick = () => open(c); box.append(b);
-    });
+  const place = () => notes.forEach((c, i) => { const p = c.floor === V.floor() && V.proj(c.x, c.d, c.y / 1000), [w, h] = V.size(); marks[i].hidden = !p || !p[2] || p[0] < 0 || p[1] < 0 || p[0] > w || p[1] > h; if (!marks[i].hidden) marks[i].style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,-50%)`; });
+  const fold = shut => { $('review').classList.toggle('shut', shut); $('fold').setAttribute('aria-expanded', !shut); };
+  const setOn = v => { on = v && !locked(); $('bNote').setAttribute('aria-pressed', on); V.canvas().classList.toggle('note', on); if (on && small.matches) fold(true); V.say(on ? 'Tap a wall or room to pin a comment.' : ''); };
+  const open = c => { // a comment that exists, or a new one
+    draft = c; const fixed = locked(), old = notes.includes(c);
+    $('note').hidden = false; $('noteWhere').textContent = where(c); $('noteText').value = c.text; $('noteText').readOnly = fixed; $('saveNote').hidden = fixed; $('dropNote').hidden = !old || fixed; if (!fixed) $('noteText').focus();
   };
-  const setOn = v => { on = v && !locked(); $('bNote').setAttribute('aria-pressed', on); V.canvas().classList.toggle('note', on); if (on) V.say('Tap a wall or room to pin a comment.'); };
-  const open = c => {
-    editing = c || null; draft = c ? { ...c } : draft; if (!draft) return;
-    $('note').hidden = false; $('noteWhere').textContent = where(draft); $('noteText').value = draft.text || ''; $('noteText').readOnly = locked(); $('saveNote').hidden = locked(); $('dropNote').hidden = !c || locked(); if (!locked()) $('noteText').focus();
-  };
-  const close = () => { $('note').hidden = true; draft = editing = null; };
-  const jump = c => { V.setFloor(c.floor); if (V.mode() === 'walk') V.stand(c.x, c.d); else V.lookAt(c.x, c.d); };
-  $('review').hidden = false; $('bNote').hidden = false;
+  const close = () => { $('note').hidden = true; draft = null; };
+  const jump = c => { V.setFloor(c.floor); if (V.mode() === 'walk') V.stand(c.x, c.d); else V.lookAt(c.x, c.d); if (small.matches) fold(true); };
+  const start = (x, d, y, room, wall) => open({ floor: V.floor(), x: Math.round(x), d: Math.round(d), y: Math.max(0, Math.round(y)), room: room?.name || '', wall, text: '' });
+  $('review').hidden = $('bNote').hidden = false; document.body.classList.add('reviewing');
+  $('fold').onclick = () => fold(!$('review').classList.contains('shut'));
   $('bNote').onclick = () => setOn(!on);
-  $('notes').onclick = e => { const id = +e.target.closest('button')?.dataset.id; const c = notes.find(q => q.id === id); if (c) { jump(c); open(c); } };
-  $('saveNote').onclick = () => {
-    const text = $('noteText').value.trim(); if (!text || !draft) return;
-    if (editing) editing.text = text; else notes.push({ ...draft, id: (notes.at(-1)?.id || 0) + 1, text });
-    close(); setOn(false); draw(); save(); V.say('');
-  };
-  $('dropNote').onclick = () => { if (editing) notes.splice(notes.indexOf(editing), 1); close(); draw(); save(); };
+  $('saveNote').onclick = () => { const words = $('noteText').value.trim(); if (!draft) return; if (!words) { $('noteText').focus(); return; } draft.text = words; if (!notes.includes(draft)) notes.push(draft); close(); setOn(false); draw(); save(); };
+  $('dropNote').onclick = () => { notes = notes.filter(c => c !== draft); close(); draw(); save(); };
   $('closeNote').onclick = close;
   const decide = decision => {
     const name = $('reviewer').value.trim(); if (!name) { $('reviewer').focus(); V.say('Write your name before signing off.'); return; }
-    sign = { name, decision, at: new Date().toISOString().slice(0, 10) }; setOn(false); draw(); save();
+    if (decision === 'changes' && !notes.length) { V.say('Pin a comment first, so it is clear what should change.'); return; }
+    const t = new Date(), two = n => String(n).padStart(2, '0'); // the day where the client is
+    setOn(false); close(); sign = { name, decision, at: `${t.getFullYear()}-${two(t.getMonth() + 1)}-${two(t.getDate())}`, version: REVIEW.version }; draw(); save(); V.say('Saved in this browser. Download the review and send the file back.');
   };
-  $('approve').onclick = () => decide('approved'); $('changes').onclick = () => decide('changes');
-  $('saveReview').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(pack(), null, 2)], { type: 'application/json' })); a.download = (PLAN.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'plan') + '-review.json'; a.click(); URL.revokeObjectURL(a.href); };
+  $('approve').onclick = () => decide('approved');
+  $('changes').onclick = () => { if (locked()) { sign = null; close(); draw(); save(); } else decide('changes'); };
+  $('saveReview').onclick = () => { const a = document.createElement('a'), url = URL.createObjectURL(new Blob([JSON.stringify(pack(), null, 2)], { type: 'application/json' })); a.href = url; a.download = (PLAN.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'plan') + '-review.json'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 10000); };
   $('loadReview').onclick = () => $('reviewFile').click();
-  $('reviewFile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { applyPack(JSON.parse(await f.text())); V.say('Review loaded.'); } catch (err) { V.say(err.message || 'Could not read that review.'); } };
-  $('copyReview').onclick = async () => { const url = location.href.split('#')[0] + '#k=' + REVIEW.key; try { await navigator.clipboard.writeText(url); V.say('Private review link copied.'); } catch (e) { V.say(url); } };
-  addEventListener('keydown', e => { if (e.code === 'Escape' && !$('note').hidden) close(); });
-  window.__review = {
-    tap: e => {
-      if (!on || locked()) return false;
-      const hit = V.hit(e.clientX, e.clientY); if (!hit) { V.say('Tap a wall or a room.'); return true; }
-      const room = (V.roomAt || (() => null))(hit.x, hit.d);
-      draft = { floor: V.floor(), x: Math.round(hit.x), d: Math.round(hit.d), y: Math.round(hit.y), room: room?.name || '', wall: hit.wall, text: '' };
-      open(null); return true;
-    },
-    place
+  $('reviewFile').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return; let q;
+    try { if (f.size > 2e6) throw Error('This file is too large to be a review.'); q = clean(JSON.parse(await f.text())); } catch (err) { V.say(V.esc(err instanceof SyntaxError ? 'This file is not a review.' : err.message)); return; } finally { e.target.value = ''; }
+    if (notes.length && !confirm('Replace the comments on this page with the ones in the file?')) return;
+    close(); setOn(false); use(q); save(); V.say(q.lost ? `Review loaded. ${q.lost} of its comments could not be read.` : 'Review loaded.');
   };
-  load(); draw();
-  if (window.__kit) __kit.review = { notes: () => notes, sign: () => sign, open: () => on, unlock: true };
+  addEventListener('keydown', e => { if (e.code === 'Escape') { if (!$('note').hidden) close(); else if (on) setOn(false); } });
+  window.__review = { place,
+    tap: e => { if (!on) return false; const hit = V.hit(e.clientX, e.clientY); if (hit) start(hit.x, hit.d, hit.y, hit.room, hit.wall); else V.say('Tap a wall or a room.'); return true; },
+    room: r => { if (!on) return false; start(...r.pin, 0, r, false); return true; } };
+  fold(small.matches); try { const q = localStorage.getItem(store); if (q) use(clean(JSON.parse(q))); else draw(); } catch (e) { draw(); }
+  if (window.__kit) __kit.review = { notes: () => notes, sign: () => sign, open: () => on };
 })();

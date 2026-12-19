@@ -1,5 +1,6 @@
 """Write the web tour: the shared viewer plus this project's data."""
 import base64
+import hashlib
 import io
 import html
 import json
@@ -68,8 +69,8 @@ def data(m, floors=()):
         grid=dict(cell=100, nx=m.nx, ny=m.ny, runs=m.runs))
 
 
-def write(m, out, light=None, review=None):
-    """One page with everything inside it: data, light, the 3D library and the viewer."""
+def write(m, out, light=None, review=False):
+    """One page with everything inside it: data, light, the 3D library and the viewer. With review, clients can comment on it."""
     page = template()
     area = m.area.replace('Sqm', 'sq m').replace('Sqft', 'sq ft')
     high = lambda f: f'{f.ceiling} mm ({ft_in(f.ceiling)}) ceiling and {f.door_height} mm ({ft_in(f.door_height)}) doors'
@@ -79,7 +80,9 @@ def write(m, out, light=None, review=None):
     for k, v in dict(NAME=html.escape(m.name), AREA=html.escape(area), ACCENT=m.accent, ACCENT_DARK=m.accent_dark,
                      NOTES='\n'.join(f'<li>{html.escape(n)}</li>' for n in notes)).items():
         page = page.replace('{{' + k + '}}', v)
-    code = {'plan-data.js': 'const PLAN=' + json.dumps(whole(m), separators=(',', ':')) + ';const REVIEW=' + (json.dumps({'key': review}, separators=(',', ':')) if review else 'null') + ';',
+    plan = json.dumps(whole(m), separators=(',', ':'))
+    version = hashlib.sha256(plan.encode()).hexdigest()[:12]   # an approval belongs to exactly this plan
+    code = {'plan-data.js': f'const PLAN={plan};const REVIEW=' + (json.dumps(dict(version=version)) if review else 'null') + ';',
             'light.js': light if light else 'const LIGHT=null;',
             'models.js': 'const MODELS=' + models.script(models.used(m.floors)) + ';',
             'three.min.js': (VIEWER.parent / 'vendor/three.min.js').read_text(), **{f: (VIEWER / f).read_text() for f in ('scene.js', 'finishes.js', 'things.js', 'vr.js', 'app.js', 'review.js')}}

@@ -73,7 +73,8 @@ Add `--bake`. It needs Blender 5 and Node and takes a few minutes. Any later cha
 ## 6. Hand over
 
 - Give the paths of the DXF, PDF, room schedule and `-tour.html`, and list the assumptions from `notes`.
-- For client sign-off, build with `--review` and send the private review link. The ordinary tour cannot take comments.
+- For comments and sign-off, build with `--review` and hand over `-review.html`. The client downloads a `.json` file and sends
+  it back. The page is not protected, so say that anyone who has it can see the plan.
 - The tour is one file that opens with a double-click. VR works only from an `https://` address. `--vr` serves the tour
   to a headset on the same Wi-Fi until it is stopped: run it only when the person asks, and tell them that anyone on
   that network can open it meanwhile.

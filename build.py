@@ -12,7 +12,6 @@ Projects can live anywhere: add --projects some/folder to any of these.
 """
 import argparse
 import re
-import secrets
 import shutil
 import sys
 from pathlib import Path
@@ -32,7 +31,7 @@ def main():
     ap.add_argument('--samples', type=int, default=256, help='bake quality: 64 is a quick look, 256 is normal')
     ap.add_argument('--check', action='store_true', help='open the finished tour and test every room, the walk and the phone layout')
     ap.add_argument('--edit', action='store_true', help='generate an offline visual editor beside the tour')
-    ap.add_argument('--review', action='store_true', help='also write a private client review tour with comment pins and sign-off')
+    ap.add_argument('--review', action='store_true', help='also write a second tour on which a client can pin comments and sign off')
     ap.add_argument('--draft', type=Path, help='build an exported YAML draft into output/draft without replacing plan.yaml')
     ap.add_argument('--studio', action='store_true', help='open the local editor with GitHub Pages publishing')
     ap.add_argument('--pages-repo', metavar='OWNER/REPOSITORY', help='with --studio: the GitHub Pages repository that tours may be published to. Without it, publishing is off')
@@ -112,11 +111,8 @@ def main():
         sys.exit(f'Light bake failed: {e}')
     tour = out / (a.project.strip('_') + '-tour.html')
     web.write(m, tour, light)
-    review = key = None
     if a.review:
-        key = secrets.token_urlsafe(24)
-        review = out / (a.project.strip('_') + '-review.html')
-        web.write(m, review, light, key)
+        web.write(m, out / (a.project.strip('_') + '-review.html'), light, review=True)
     for f in m.floors:
         f.path = project / 'plan.yaml'                     # the reference image lives in the project, also for a draft
         if f.reference:
@@ -132,8 +128,8 @@ def main():
     for f in sorted(p for p in out.rglob('*') if p.is_file() and not p.name.startswith('.')):
         if f.parent == out:
             print('  ', f)
-    if review:
-        print('  private review link:', review.resolve().as_uri() + '#k=' + key)
+    if a.review:
+        print('  Send the -review.html to the client, or host it. Anyone who has it can see the plan and comment')
     if a.check:
         print('\n'.join(['Tour check found:'] + ['  - ' + p for p in problems]) if problems else 'Tour check passed')
         print(f'  pictures of every view: {out / "check"}')
