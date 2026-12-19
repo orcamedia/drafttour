@@ -53,6 +53,7 @@ items:
   # chairs: dining gives a table wooden chairs instead of office chairs
   # a plant can stand on something: above_floor: 720 is the height of the surface in mm
   # model: shows a realistic piece, for example {type: chair, at: [2500, 3500], model: armchair}. See the README for the list
+  # a kitchen can be a row of units, left to right: model: [drawer_unit, oven_unit, sink_unit], and above: [wall_unit, cooker_hood]
   # at = footprint, face = the way its front points (up, down, left, right)
   - {type: sofa, at: [300, 600, 1200, 2600], face: right}
   - {type: coffee_table, at: [1600, 1200, 2100, 2100]}

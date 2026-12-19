@@ -24,7 +24,7 @@ KEYS = dict(
     floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions items rooms labels dimensions '
           'context fittings stairs', wall='path thickness', stairs='at up shape turn width',
     door='at line thickness hinge swing slide double inset outside glass', window='at line thickness sill head glazed joints', hood='at sill head',
-    partition='line gaps gaps_on_plan thickness', item='type at face added seats size walk_through above_floor plants ends height material chairs angle model', fitting='type at line length height along',
+    partition='line gaps gaps_on_plan thickness', item='type at face added seats size walk_through above_floor plants ends height material chairs angle model above', fitting='type at line length height along',
     room='name rects shape size floor label label_height pin stand look short brightness', dim='across down between offset line from mm suffix tour_only', label='text at height',
     context='lines rects arcs', reference='image mm_per_px origin_px', start='at look')
 
@@ -351,11 +351,20 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         t, at = o['type'], o['at']
         if not isinstance(t, str) or t not in SYMBOLS:
             bad.append(f'{w}: unknown type "{t}". Available: {", ".join(sorted(SYMBOLS))}'); continue
-        got = None
-        if o.get('model') is not None:
+        got, files, row, above = None, {}, None, None
+        if isinstance(o.get('model'), list) or o.get('above') is not None:      # units side by side, and more on the wall above
+            try:
+                if not isinstance(o.get('model'), list): raise models.ModelError('above needs a list of units in model')
+                files, row = models.row(o['model'], home or path.parent)
+                if o.get('above') is not None:
+                    more, above = models.row(o['above'], home or path.parent); files |= more
+            except models.ModelError as e:
+                bad.append(f'{w} ({t}): model: {e}'); continue
+            if 'height' in o: bad.append(f'{w} ({t}): units in a row keep their own height, so leave height out'); continue
+        elif o.get('model') is not None:
             try:
                 file = models.find(str(o['model']), home or path.parent)
-                got = models.read(file)
+                got = models.read(file); files = {str(o['model']): file}
             except models.ModelError as e:
                 bad.append(f'{w} ({t}): model: {e}'); continue
             if 'height' in o and o['height'] <= 0: bad.append(f'{w} ({t}): height must be more than 0'); continue
@@ -389,8 +398,14 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             sx, sz = (b if r % 2 else a) / got['size'][0], (a if r % 2 else b) / got['size'][2]
             if max(sx, sz) / min(sx, sz) > 1.15 or not .75 < sx < 1.33: warn.append(f'{w} ({t}): {o["model"]} is really {real[0]} wide and {real[2]} deep, so it looks stretched or resized here. Write at: [x, d] of its middle to keep the real size')
             if got['triangles'] > models.HEAVY: warn.append(f'{w} ({t}): {o["model"]} has {got["triangles"]} triangles, which is slow on phones and headsets. Make it lighter with plan2tour/library/shrink.py')
+        if row:
+            total, wide = sum(u[1] for u in row), b if r % 2 else a
+            if not .87 < wide / total < 1.15: warn.append(f'{w} ({t}): the units are {total:g} wide together, but the place is {wide:g} wide, so they look stretched or squeezed')
+            if above and sum(u[1] for u in above) > total + 1: bad.append(f'{w} ({t}): above is {sum(u[1] for u in above):g} wide, more than the {total:g} of the units below it'); continue
+            opts['units'] = [[n, round(v * wide / total, 1)] for n, v in row]
+            if above: opts['above'] = [[n, round(v * wide / total, 1)] for n, v in above]
         m.items.append(NS(type=t, at=at, x=(at[0] + at[2]) / 2, d=(at[1] + at[3]) / 2, w=b if r % 2 else a, l=a if r % 2 else b,
-                          turn=r, angle=angle, model=str(o['model']) if got else None, file=file if got else None, area=rotate(box(*at), angle, mid), opts=opts, added=added, solid=not (added or t == 'rug' or o.get('walk_through'))))
+                          turn=r, angle=angle, model=str(o['model']) if got else None, files=files, area=rotate(box(*at), angle, mid), opts=opts, added=added, solid=not (added or t == 'rug' or o.get('walk_through'))))
 
     solid_walls = unary_union(m.wall_boxes + slanted + [shape_of(w) for w in m.windows])
     m.slab = 300

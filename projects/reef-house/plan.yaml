@@ -32,21 +32,26 @@ floors:
       - {at: [0, 900, 200, 3000]}
       - {at: [0, 6000, 200, 7800]}
       - {at: [1200, 8300, 2800, 8500]}
-      - {at: [3300, 0, 5400, 200], sill: 1100, head: 2100}
+      - {at: [3300, 0, 5200, 200], sill: 1100, head: 2100}
       - {at: [7200, 0, 7900, 200], sill: 1500}
     stairs:
       - {at: [8700, 200, 10800, 3400], up: up, shape: u, turn: right}
     items:
       - {type: rug, at: [6200, 5000, 9000, 7000], angle: -45}
-      - {type: sofa, at: [5900, 5250, 8100, 6100], face: down, angle: -45}
+      - {type: sofa, at: [7000, 5675], face: down, angle: -45, model: sofa_3}
       - {type: coffee_table, at: [7150, 6150, 8250, 6650], angle: -45}
       - {type: plant, at: [10350, 4950], size: 0.8}
       - {type: cabinet, at: [4200, 7840, 4600, 8300], face: up, added: true}
       - {type: shelf, at: [300, 4950, 2300, 5300], face: up}
-      - {type: kitchen, at: [2900, 200, 5900, 800], face: down}
-      - {type: fridge, at: [5900, 200, 6500, 850], face: down}
+      - type: kitchen             # units side by side, from left to right. A number is a gap in mm
+        at: [2900, 200, 6500, 800]
+        face: down
+        model: [drawer_unit, dishwasher, sink_unit, drawer_unit, oven_unit, tall_unit]
+        above: [2400, cooker_hood]
       - {type: table, at: [1100, 1400, 2000, 3400], face: right, chairs: dining}
-      - {type: bar, at: [3600, 2100, 5200, 2600], face: down}
+      - {type: bar, at: [3600, 2100, 5200, 2600], face: down, seats: 0}
+      - {type: chair, at: [4000, 2740], face: up, model: bar_stool}
+      - {type: chair, at: [4800, 2740], face: up, model: bar_stool}
       - {type: basin, at: [6600, 1300, 7000, 1800], face: right}
       - {type: wc, at: [8050, 250, 8450, 950], face: down}
       - {type: desk, at: [200, 6100, 900, 7700], face: right}
@@ -93,23 +98,26 @@ floors:
     partitions:
       - {line: [6600, 1250, 8500, 1250], gaps: [[6600, 7400]]}      # shower
     items:
-      - {type: bed, at: [2700, 600, 4800, 2300], face: right}
-      - {type: cupboard, at: [5200, 200, 6500, 800], face: down}
+      - {type: bed, at: [3825, 1450], face: right, model: double_bed}
+      - {type: box, at: [2900, 2700], face: right, model: nightstand}
+      - {type: cupboard, at: [6040, 520], face: down, model: wardrobe}
       - {type: basin, at: [8050, 2400, 8500, 3100], face: left}
       - {type: wc, at: [7750, 1450, 8450, 1850], face: left}
-      - {type: bed, at: [2700, 7200, 4700, 8200], face: right}
+      - {type: bed, at: [3825, 7670], face: right, model: single_bed}
       - {type: desk, at: [2750, 4900, 4150, 5500], face: down}
       - {type: shelf, at: [5550, 6100, 5900, 7900], face: left, added: true}
       - {type: rug, at: [6300, 5900, 8400, 7700]}
-      - {type: bed, at: [6000, 5900, 8050, 7700], face: right}
-      - {type: cupboard, at: [8000, 4800, 10000, 5300], face: down}
+      - {type: bed, at: [7125, 6800], face: right, model: double_bed}
+      - {type: box, at: [6200, 5550], face: right, model: nightstand}
+      - {type: box, at: [6200, 8030], face: right, model: nightstand}
+      - {type: cupboard, at: [8000, 4800, 10000, 5300], face: down, model: [wardrobe, wardrobe]}
       - {type: plant, at: [3000, 3800], size: 0.6, added: true}
     rooms:
       - {name: Landing, rects: [[2700, 3500, 10800, 4700]], pin: [5000, 4100], stand: [10200, 4200], look: [3000, 4100]}
       - {name: Guest bedroom, rects: [[2700, 200, 6500, 3400]], size: [3800, 3200], stand: [5600, 2700], look: [3000, 600]}
       - {name: Bathroom, rects: [[6600, 200, 8500, 3400]], size: [1900, 3200], floor: tile, stand: [7300, 2900], look: [8300, 1200]}
       - {name: Children's room, short: Children, rects: [[2700, 4800, 5900, 8300]], size: [3200, 3500], stand: [5000, 5600], look: [2900, 7900]}
-      - {name: Main bedroom, shape: [[6000, 4800], [10800, 4800], [10800, 4917], [7417, 8300], [6000, 8300]], pin: [8200, 6300], stand: [6800, 5400], look: [9300, 6500]}
+      - {name: Main bedroom, shape: [[6000, 4800], [10800, 4800], [10800, 4917], [7417, 8300], [6000, 8300]], pin: [8200, 6300], stand: [8900, 5900], look: [6400, 6900]}
     dimensions:
       - {across: [2500, 11000], line: -900, mm: 8500}
       - {down: [0, 8500], line: 1600, mm: 8500}

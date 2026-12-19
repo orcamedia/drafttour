@@ -112,12 +112,25 @@ def plain(layer, cross=False):
     return f
 
 
+def kitchen(w, l, o):
+    """A worktop. With units in it: a line between them, the sink, the hob, and a cross for what is as high as a wall unit."""
+    out, x = [], -w / 2
+    for name, wide in o.get('units', []):
+        x0, x = x, x + wide
+        if x < w / 2 - 1: out.append(line(x, -l / 2, x, l / 2))
+        mid = (x0 + x) / 2
+        if name == 'sink_unit': out += [rounded(mid - wide * .4, -l * .33, mid + wide * .4, l * .28, 40), ('c', mid, 0, 40)]
+        if name == 'oven_unit': out += [('c', mid + wide * a, l * b, l * r) for a, b, r in ((-.23, -.18, .15), (.23, -.18, .125), (-.23, .2, .125), (.23, .2, .17))]
+        if name in ('tall_unit', 'tall_oven', 'fridge'): out += [line(x0, -l / 2, x, l / 2), line(x0, l / 2, x, -l / 2)]
+    return 'A-JOINERY', [box(w, l)], out
+
+
 def plant(w, l, o):
     return 'A-FURNITURE', [('c', 0, 0, w / 2)], [line(-w / 2, 0, w / 2, 0), line(0, -w / 2, 0, w / 2)]
 
 
 SYMBOLS = dict(desk=desk, bench=bench, sofa=sofa, coffee_table=coffee_table, table=table, basin=basin, wc=wc, bed=bed,
-               plant=plant, counter=plain('A-JOINERY'), kitchen=plain('A-JOINERY'), shelf=plain('A-JOINERY', True),
+               plant=plant, counter=plain('A-JOINERY'), kitchen=kitchen, shelf=plain('A-JOINERY', True),
                cupboard=plain('A-JOINERY', True), cabinet=plain('A-JOINERY'), rug=plain('A-FURNITURE'), box=plain('A-FURNITURE'), bar=bar, fridge=plain('A-JOINERY', True), divider=plain('A-WORKSTATION'),
                screen=plain('A-FURNITURE'), chair=seat)
 

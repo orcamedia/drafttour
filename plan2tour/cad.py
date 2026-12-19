@@ -22,6 +22,11 @@ LAYERS = [('A-WALL', 7, 35), ('A-WALL-FILL', 8, 0), ('A-COLUMN', 134, 30), ('A-C
 VW, VH = 302, 277                                        # drawing area on the A3 sheet, mm
 
 
+def named(opts, key):
+    """The units of a kitchen as a part of the block's name, such as _units-sink_unit-600. A number is a gap."""
+    return f'_{key}-' + '-'.join(n or f'{v:.0f}' for n, v in opts[key]) if key in opts and all(n in LIBRARY for n, _ in opts[key] if n) else ''
+
+
 def fit(m):
     x0, d0, x1, d1 = m.extent
     need = max((x1 - x0 + 500) / VW, (d1 - d0 + 500) / VH)
@@ -128,7 +133,7 @@ def draw(m, out, stem, scale=None):
     for i in m.items:
         if i.added:
             continue
-        name = f'{i.type}_{i.w:g}x{i.l:g}' + (f'_{i.opts["seats"]}' if 'seats' in i.opts else '') + ('_ends' if i.opts.get('ends') else '') + (f'_m_{i.model}' if i.model in LIBRARY else '')     # dxf.py reads these names back
+        name = f'{i.type}_{i.w:g}x{i.l:g}' + (f'_{i.opts["seats"]}' if 'seats' in i.opts else '') + ('_ends' if i.opts.get('ends') else '') + (f'_m_{i.model}' if i.model in LIBRARY else '') + named(i.opts, 'units') + named(i.opts, 'above')     # dxf.py reads these names back
         name = name.upper().replace('.', '_')
         layer, outline, detail = SYMBOLS[i.type](i.w, i.l, i.opts)
         if name not in doc.blocks:

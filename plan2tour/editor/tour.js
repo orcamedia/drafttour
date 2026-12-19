@@ -64,7 +64,7 @@ function tourData(){
 
 function offlineTour(){
   const data=tourData(), modelsUsed={};
-  for(const f of data.floors) for(const i of f.items) if(i.model) modelsUsed[i.model]=library[i.model];
+  for(const f of data.floors) for(const i of f.items) for(const n of modelNames(i)) modelsUsed[n]=library[n];
   const code={...DATA.viewer.scripts,'plan-data.js':'const PLAN='+JSON.stringify(data)+';',
     'models.js':'const MODELS='+JSON.stringify(modelsUsed)+';','light.js':'const LIGHT=null;'};
   const labels={NAME:escapeText(data.name),AREA:escapeText(all.area||'Interactive tour'),ACCENT:data.accent,

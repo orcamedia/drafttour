@@ -153,9 +153,12 @@ def unpack(raw):
         rough, _ = picture(pbr.get('metallicRoughnessTexture'), 512, 70) if uv is not None else (None, None)
         srgb = np.where(c[:3] <= .0031308, c[:3] * 12.92, 1.055 * np.maximum(c[:3], 0) ** (1 / 2.4) - .055).clip(0, 1)
         hexa = lambda v: '#' + ''.join(f'{int(round(x * 255)):02x}' for x in v)
+        tone = round(float(mean.mean()), 3) if mean is not None else 1
         e = dict(n=at, pos=small(np.concatenate([q[1] for q in qs]) - move), nor=code(np.round(np.concatenate([q[2] for q in qs]) * 127), np.int8),
                  idx=code(np.concatenate(ix), np.uint16 if at < 65536 else np.uint32), c=hexa(srgb), mean=hexa(srgb * (mean if mean is not None else 1)),
                  r=pbr.get('roughnessFactor', 1), m=pbr.get('metallicFactor', 1))
+        if M.get('name', '').startswith('palette '):        # takes its colour from the plan, see things.js
+            e['dye'], e['tone'] = M['name'].split()[1].split('.')[0], tone
         if uv is not None: e['uv'] = small(uv)
         for k, v in dict(map=pic, bump=bump, rough=rough).items():
             if v: e[k] = v
@@ -165,9 +168,21 @@ def unpack(raw):
     return dict(size=[round(float(v) * 1000, 1) for v in hi - lo], triangles=tris, prims=prims)
 
 
+def row(units, home):
+    """Units that stand side by side: {name: file} and [[name or nothing for a gap, width], ...] in mm, from left to right."""
+    if not isinstance(units, list) or not units: raise ModelError('a row has to be a list of names, such as [drawer_unit, sink_unit, oven_unit]')
+    files, out = {}, []
+    for u in units:
+        if type(u) in (int, float) and 0 < u < 1e5: out.append([None, u]); continue
+        if not isinstance(u, str): raise ModelError(f'"{u}" in the row is not a name, or a gap in mm')
+        files[u] = find(u, home); out.append([u, round(read(files[u])['size'][0])])
+    if not files: raise ModelError('a row needs at least one unit')
+    return files, out
+
+
 def used(floors):
     """Every model the plan uses, by the name written in it."""
-    return {i.model: read(i.file) for f in floors for i in f.items if i.model}
+    return {n: read(p) for f in floors for i in f.items for n, p in i.files.items()}
 
 
 def mark(floors):
