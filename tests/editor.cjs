@@ -2,7 +2,7 @@
 const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict');
 const nodes = {}, events = {};
 function node(id) {
-  return nodes[id] ??= {focus(){},setPointerCapture(){},getScreenCTM(){return {a:.1,inverse(){}};},style:{},classList:{contains:()=>false},setAttribute(){},replaceChildren(){},click(){this.onclick();}};
+  return nodes[id] ??= {focus(){},setPointerCapture(){},getScreenCTM(){return {a:.1,inverse(){}};},style:{},classList:{contains:()=>false,toggle(){}},setAttribute(){},replaceChildren(){},click(){this.onclick();}};
 }
 const context=vm.createContext({
   structuredClone,console,document:{getElementById:node},window:{addEventListener(k,fn){events[k]=fn;}},events,
@@ -85,6 +85,50 @@ const draft=vm.runInContext(`
   drawing.onpointerdown(pointer);
   drawing.onpointermove({...pointer,clientX:50,clientY:50});
   drawing.onlostpointercapture(pointer);
+  $('layer-rooms').click();
+  selected='room-0-0';refresh();
+  const beforeRoom=yaml();
+  assert.equal(roomArea([[0,0,2000,1000],[1000,0,3000,2000]]),5);
+  assert.ok($('selection').textContent.includes('m²'));
+  assert.ok(drawing.innerHTML.includes('data-handle="se"'));
+  if(M.X===15000) assert.equal(withinOutline([9000,6000,11000,8000]),false);
+  const resize=(handle,dx,dy,cancel=false)=>{
+    drawing.onpointerdown({...pointer,target:{...pointer.target,dataset:{handle}}});
+    drawing.onpointermove({...pointer,clientX:dx,clientY:dy});
+    if(cancel) drawing.onpointercancel(pointer);
+    else drawing.onlostpointercapture(pointer);
+  };
+  resize('se',-150,-150,true);
+  assert.equal(yaml(),beforeRoom);
+  $('m-width').valueAsNumber=-1;$('m-width').onchange();
+  assert.equal(yaml(),beforeRoom);
+  $('extend').click();
+  assert.equal(plan.rooms[0].rects.length,2);
+  $('remove').click();assert.equal(yaml(),beforeRoom);
+  resize('e',-100,0);
+  assert.equal(plan.rooms[0].size[0],raw.rooms[0].size[0]-100);
+  assert.equal(plan.rooms[0].size[1],raw.rooms[0].size[1]);
+  $('undo').click();assert.equal(yaml(),beforeRoom);$('redo').click();
+  const beforeDims=yaml();
+  $('layer-dimensions').click();
+  $('down').click();
+  const length=current().dim.mm;
+  resize('0',0,100);
+  assert.equal(current().dim.mm,length-100);
+  $('m-length').valueAsNumber=1200;$('m-length').onchange();
+  assert.equal(current().dim.mm,1200);
+  const end=current().dim.down[1];
+  $('m-start').valueAsNumber=end+1300;$('m-start').onchange();
+  assert.equal(current().dim.mm,1300);
+  $('m-length').valueAsNumber=2000;$('m-length').onchange();
+  assert.equal(current().dim.down[1],end-700);
+  $('remove').click();assert.equal(yaml(),beforeDims);
+  selected='dim-1';refresh();
+  resize('1',-100,0);
+  assert.equal(current().dim.mm,raw.dimensions[1].mm-100);
+  resize(undefined,0,-50);
+  assert.equal(current().dim.line,raw.dimensions[1].line-50);
+  $('layer-objects').click();
   const sceneTest=makeModel();
   assert.ok(sceneTest.children.length>20);
   for(const obj of sceneTest.children) if(obj.geometry) assert.ok(obj.geometry.attributes.position.array.every(Number.isFinite));

@@ -28,4 +28,9 @@ class EditorTests(unittest.TestCase):
                     self.assertEqual(item['at'][0], 1000)
                     for index in (1, 3):
                         original['doors'][0]['at'][index] += 50
+                    original['rooms'][0]['rects'][0][2] -= 100
+                    original['rooms'][0]['size'][0] -= 100
+                    original['dimensions'][1]['across'][1] -= 100
+                    original['dimensions'][1]['mm'] -= 100
+                    original['dimensions'][1]['line'] -= 50
                     self.assertEqual(edited, original)

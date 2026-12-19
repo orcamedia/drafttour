@@ -16,14 +16,14 @@ const records = () => Object.keys(types).flatMap(key => (plan[key] || []).map((o
   const [x,y,b,d] = pos.length===2 ? [pos[0]-r,pos[1]-r,pos[0]+r,pos[1]+r] : pos;
   return {id,key,i,obj,name,x,y,w:b-x,h:d-y};
 }));
-const current = () => records().find(o => o.id===selected);
+const current = () => entries().find(o => o.id===selected);
 function place(o,x,y,w=o.w,h=o.h) {
   const box = [x,y,x+w,y+h];
   if(o.key==='walls') plan.walls[o.i]=box;
   else if(o.obj.at.length===2) o.obj.at=[x+w/2,y+h/2];
   else o.obj.at=box;
 }
-function snapshot(){return {plan:structuredClone(plan),selected};}
+function snapshot(){return {plan:structuredClone(plan),selected,layer};}
 function remember(state=snapshot()){
   past.push(state);
   if(past.length>100) past.shift();
@@ -32,7 +32,9 @@ function remember(state=snapshot()){
 function restore(from,to){
   if(!from.length) return;
   to.push(snapshot());
-  ({plan,selected}=from.pop());
+  ({plan,selected,layer}=from.pop());
+  if(layer!=='objects'&&!canvas.hidden) mode(false);
+  $('hint').textContent=layerHint();
   refresh();
 }
 function edit(fn){remember();fn();refresh();}
@@ -45,6 +47,7 @@ function fields(){
   const o=current();
   $('fields').replaceChildren();
   if(!o) return updateFields();
+  if(layer!=='objects') return measureFields(o);
   const point=o.obj.at?.length===2;
   const numeric=(key,text)=>'<label>'+text+'<input type="number" id="'+key+'" value="'+o[key]+'" step="any"></label>';
   $('fields').innerHTML='<div class="row">'+numeric('x','Left')+numeric('y','Top')+'</div>'+
@@ -84,7 +87,8 @@ function historyButtons(){
 }
 function refresh(){
   historyButtons();
-  $('objects').replaceChildren(new Option('Select an object',''),...records().map(o=>new Option(o.name,o.id)));
+  layerUI();
+  $('objects').replaceChildren(new Option(layer==='rooms'?'Select a room':layer==='dimensions'?'Select a dimension':'Select an object',''),...entries().map(o=>new Option(o.name,o.id)));
   $('objects').value=selected;
   fields();
   draw();
@@ -110,20 +114,22 @@ function symbol(o){
 }
 function draw(){
   if(drawing.hidden===true || $('preview').classList.contains('active')) return renderModel();
-  const pad=span*.12, W=(X+2*pad)/zoom,H=(Y+2*pad)/zoom;
+  const measuring=layer!=='objects';
+  const pad=layer==='dimensions'?dimPadding:span*.12, W=(X+2*pad)/zoom,H=(Y+2*pad)/zoom;
   drawing.setAttribute('viewBox',[cx-W/2,cy-H/2,W,H].join(' '));
   const all=records().sort((a,b)=>(a.obj.type==='rug'?-1:0)-(b.obj.type==='rug'?-1:0));
-  const o=current();
+  const o=measuring?null:current();
   const label=(x,y,s)=>`<text x="${x}" y="${y}" pointer-events="none" text-anchor="middle" fill="#29465a" font-family="Menlo,monospace" font-size="${span*.017}" stroke="white" stroke-width="50" paint-order="stroke">${escapeText(s)}</text>`;
   drawing.innerHTML=`<defs><pattern id="grid" width="500" height="500" patternUnits="userSpaceOnUse"><path d="M500 0H0V500" stroke="#b8cbd6" stroke-width="9" fill="none"/></pattern></defs>
     <polygon points="${M.outline.join(' ')}" fill="white" stroke="#9badb9" stroke-width="12"/>
     <rect x="${-span*5}" y="${-span*5}" width="${span*11}" height="${span*11}" fill="url(#grid)"/>`+
     M.columns.map(([x,y,w,h])=>`<rect x="${x-w/2}" y="${y-h/2}" width="${w}" height="${h}" fill="#516475"/>`).join('')+
     M.partitions.map(({line:[x,y],v,segs})=>segs.map(([a,b])=>`<path d="M${v?x:a} ${v?a:y}L${v?x:b} ${v?b:y}" stroke="#6198ac" stroke-width="34"/>`).join('')).join('')+
-    all.map(q=>`<g data-id="${q.id}"><title>${q.name}</title>${symbol(q)}</g>`).join('')+
+    `<g opacity="${measuring ? .38 : 1}" pointer-events="${measuring?'none':'auto'}">`+
+    all.map(q=>`<g data-id="${q.id}"><title>${q.name}</title>${symbol(q)}</g>`).join('')+'</g>'+
     snapGuides(drag?.guides||[])+
-    M.rooms.map(r=>label(...r.pin,r.name)).join('')+
-    label(X/2,-span*.034,X+' mm')+label(-span*.059,Y/2,Y+' mm')+
+    (layer==='rooms'?'':plan.rooms.map(r=>label(...(r.pin||middle(r.rects[0])),r.name)).join(''))+
+    (measuring?measureOverlay():label(X/2,-span*.034,X+' mm')+label(-span*.059,Y/2,Y+' mm'))+
     (o?`<rect pointer-events="none" x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="#00ae9726" stroke="#008977" stroke-width="3" vector-effect="non-scaling-stroke"/>`:'');
   $('scale').textContent=Math.round(zoom*100)+'% · 500 mm grid';
 }
@@ -132,7 +138,7 @@ const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(drawing.getScre
 drawing.onpointerdown=e=>{
   if(drag||e.button!==0) return;
   selected=e.target.closest('[data-id]')?.dataset.id||'';
-  drag={id:e.pointerId,p:point(e),o:current(),before:snapshot(),hint:$('hint').textContent,cx,cy};
+  drag={handle:e.target.dataset?.handle,id:e.pointerId,p:point(e),o:current(),before:snapshot(),hint:$('hint').textContent,cx,cy};
   $('stage').focus({preventScroll:true});
   drawing.setPointerCapture(e.pointerId);
   refresh();
@@ -142,8 +148,19 @@ drawing.onpointermove=e=>{
   const p=point(e), {o}=drag, step=+$('snap').value;
   const dx=p.x-drag.p.x,dy=p.y-drag.p.y;
   if(o){
-    const x=o.x+Math.round(dx/step)*step,y=o.y+Math.round(dy/step)*step;
-    if(x===o.x&&y===o.y&&!drag.moved) return;
+    const tx=Math.round(dx/step)*step,ty=Math.round(dy/step)*step;
+    if(!tx&&!ty&&!drag.moved) return;
+    if(layer!=='objects'){
+      const valid=shiftMeasure(o,drag.handle,tx,ty);
+      if(valid){
+        drag.moved=JSON.stringify(measureValues(current()))!==JSON.stringify(measureValues(o));
+        syncMeasure(current());
+        draw();
+      }
+      $('hint').textContent=valid?layerHint():measureError(o);
+      return;
+    }
+    const x=o.x+tx,y=o.y+ty;
     const enabled=$('magnet').checked && !e.altKey && (x!==o.x||y!==o.y);
     const radius=enabled?snapRadius():0;
     drag.guides=moveOnPlan(o,x,y,drag.before.plan,radius);
@@ -186,7 +203,7 @@ $('add').onclick=()=>edit(()=>{
 });
 function yaml(){
   const parts={...source};
-  for(const key of Object.keys(types)){
+  for(const key of [...Object.keys(types),'rooms','dimensions']){
     if(JSON.stringify(plan[key])===JSON.stringify(raw[key])) continue;
     const rows=plan[key].map(o=>'  - '+JSON.stringify(o));
     parts[key]=key+':'+(rows.length?'\n'+rows.join('\n'):' []')+'\n';
@@ -260,26 +277,29 @@ canvas.onpointerdown=e=>{orbit=[e.clientX,angle];canvas.setPointerCapture(e.poin
 canvas.onpointermove=e=>{if(orbit){angle=orbit[1]+(e.clientX-orbit[0])*.01;paint();}};
 canvas.onlostpointercapture=()=>orbit=null;
 function mode(preview){
+  if(preview && layer!=='objects'){
+    layer='objects';selected='';refresh();
+  }
   canvas.hidden=!preview;
   drawing.style.display=preview?'none':'';
   $('plan').setAttribute('aria-pressed',String(!preview));
   $('preview').setAttribute('aria-pressed',String(preview));
   $('plan').classList.toggle('active',!preview);
   $('preview').classList.toggle('active',preview);
-  $('hint').textContent=preview?'Drag to orbit · Doors shown as openings':'Drag an object to move · Drag empty space to pan';
+  $('hint').textContent=preview?'Drag to orbit · Doors shown as openings':layerHint();
   draw();
 }
 function magnify(n){
   zoom=Math.min(8,Math.max(.3,zoom*n));
   canvas.hidden?draw():paint();
 }
-$('fit').onclick=()=>{cx=X/2;cy=Y/2;angle=-.35;zoom=1;magnify(1);};
+$('fit').onclick=()=>{fitDimensions();cx=X/2;cy=Y/2;angle=-.35;zoom=1;magnify(1);};
 $('plus').onclick=()=>magnify(1.25);
 $('minus').onclick=()=>magnify(.8);
 $('plan').onclick=()=>mode(false);
 $('preview').onclick=()=>mode(true);
 $('stage').onwheel=e=>{e.preventDefault();magnify(e.deltaY<0?1.1:1/1.1);};
-window.addEventListener('resize',paint);
+window.addEventListener('resize',()=>canvas.hidden?draw():paint());
 window.addEventListener('keydown',e=>{
   if(drag){
     if(e.key==='Escape') finishDrag(true);
@@ -294,9 +314,17 @@ window.addEventListener('keydown',e=>{
   if(direction&&selected&&canvas.hidden&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
     e.preventDefault();
     const o=current(),step=e.shiftKey?1:+$('snap').value;
+    if(layer!=='objects'){
+      const before=snapshot();
+      if(shiftMeasure(o,null,direction[0]*step,direction[1]*step)){
+        remember(before);refresh();
+      }else $('hint').textContent=measureError(o);
+      return;
+    }
     edit(()=>moveOnPlan(o,o.x+direction[0]*step,o.y+direction[1]*step,past.at(-1).plan,0));
   }
-  if(e.key==='Delete'&&selected) $('remove').click();
+  if(e.key==='Delete'&&selected) $('remove')?.click();
 });
+setupLayers();
 $('title').textContent=M.name;
 refresh();

@@ -62,6 +62,11 @@ header,nav,footer{padding:4px 8px}nav{gap:3px}nav button{font-size:12px;padding:
 footer{min-height:0;font-size:10px}aside{padding:10px}}
 .magnet{display:flex;align-items:center;gap:9px;min-height:40px;font:600 14px -apple-system,Arial;color:#15475a;cursor:pointer}
 #magnet{width:18px;height:18px;min-height:0;margin:0;accent-color:#008977}
+.layers{display:flex;flex-wrap:wrap;margin-bottom:20px;gap:3px}
+.layers button{font-size:12px;flex:auto;padding:7px 4px}
+.numbers{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+.numbers label{min-width:0}
+#dimTools button{padding:8px 4px}
 </style>
 <header><strong>plan<span>2</span>tour</strong><div id="title"></div><button id="export">Export YAML ↓</button></header>
 <main><article>
@@ -71,15 +76,19 @@ footer{min-height:0;font-size:10px}aside{padding:10px}}
 <div id="stage" tabindex="0" role="group" aria-label="Plan workspace. Arrow keys move a selection. Escape cancels a drag or clears selection."><svg id="drawing" xmlns="http://www.w3.org/2000/svg" aria-label="Editable floor plan"></svg><canvas aria-label="3D cutaway, drag to orbit" id="model" hidden></canvas></div>
 <footer><span id="hint" role="status">Select and drag an object · Drag empty space to pan</span><span id="scale"></span></footer>
 </article><aside>
-<h2>Plan objects</h2><div id="selection"></div><select id="objects" aria-label="Select an object"></select>
+<div class="layers" role="group" aria-label="Edit layer">
+<button id="layer-objects">Objects</button><button id="layer-rooms">Rooms</button><button id="layer-dimensions">Dimensions</button>
+</div><h2 id="heading">Plan objects</h2><div id="selection"></div><select id="objects" aria-label="Select an object"></select>
 <div id="fields"></div><hr>
-<h2>Add to plan</h2>
+<div id="dimTools" hidden><h2>Add dimension</h2>
+<div class="row"><button id="across">Horizontal</button><button id="down">Vertical</button></div><hr></div>
+<div id="tools"><h2>Add to plan</h2>
 <select id="library" aria-label="Object type"></select>
 <div class="row"><button id="add">Add object</button></div>
-<hr><label class="magnet"><input type="checkbox" id="magnet" checked>Snap walls and doors</label>
+<hr><label class="magnet"><input type="checkbox" id="magnet" checked>Snap walls and doors</label></div>
 <label>Move increment (mm)<select id="snap"><option>10</option><option selected>50</option><option>100</option><option>250</option><option value="1">Off</option></select></label>
-<details><summary>Editing tips</summary><p>Use the arrow keys to move a selection. Hold Shift for 1 mm steps. Escape cancels a drag or clears the selection.</p><p>Measurements in millimetres from the top left. Drag doors near a wall to fit the opening. Hold Alt or Option to bypass snapping. Moving a wall carries openings fitted to its thickness. Room boundaries and dimension annotations stay fixed.</p>
+<details><summary>Editing tips</summary><p>Use the arrow keys to move a selection. Hold Shift for 1 mm steps. Escape cancels a drag or clears the selection.</p><p>Measurements in millimetres from the top left. Drag doors near a wall to fit the opening. Hold Alt or Option to bypass snapping. Moving a wall carries openings fitted to its thickness. Use Rooms to resize each part of a room and Dimensions to edit separate drawing measurements.</p>
 <p>Export a draft, then build with <code>--draft</code> to check walking routes and generate the finished tour.</p>
 </details></aside></main>
-<!--three--><!--scene--><!--data--><!--snap--><!--app-->
+<!--three--><!--scene--><!--data--><!--snap--><!--measure--><!--app-->
 </html>
