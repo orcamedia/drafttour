@@ -157,7 +157,20 @@ You can undo the import. Only an exported draft saves your changes.
   preview and enter its length in mm, or enter the full width of the image. For an existing
   floor set the left and top offsets to align the image. Pick pairs of wall endpoints on the
   plan to trace. Change the thickness in the sidebar and press Escape to finish.
-  The image is a tracing reference. The editor does not infer walls from pixels.
+  For a first pass, choose **Detect walls, doors & windows** after setting the scale.
+  The editor scans the image locally. Teal marks show walls, orange marks show doors
+  and blue marks show windows. Click a mark to exclude or restore it. Excluding an
+  opening fills that part of the wall. Excluding a wall also excludes its openings.
+  Change **Ink threshold** and scan again for lighter drawings. Choose **Clear scan &
+  calibrate** to return to manual tracing. Import adds editable objects and keeps the
+  image underneath. Undo restores the previous plan in one step.
+
+  Detection works best on level, high-contrast drawings with horizontal or vertical
+  walls. It looks for solid bands or paired outlines, door leaves or swing arcs,
+  and parallel window lines between wall sections. Unmarked gaps stay open.
+  Check the scale, wall ends, hinge directions and exterior doors before building.
+  Thin strokes, furniture, text, skewed scans and diagonal walls can produce errors
+  or omissions. Trace missing walls manually. Rooms are still edited separately.
 - **Text DXF**. Choose the wall layer, confirm the drawing units and set the centreline thickness.
   The browser reads straight model-space LINE and LWPOLYLINE entities. Select **Fill orthogonal
   outlines** for closed wall profiles such as the exported A-WALL layer. Coordinates start at

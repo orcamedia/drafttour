@@ -4,7 +4,7 @@ import tempfile
 import unittest
 
 from playwright.sync_api import expect, sync_playwright
-from PIL import Image
+from PIL import Image, ImageDraw
 import yaml
 
 from plan2tour import cad, editor, model
@@ -18,7 +18,12 @@ class EditorBrowser(unittest.TestCase):
             base = Path(folder)
             editor.write(plan, base / 'editor.html')
             cad.draw(plan.floors[0], base, 'studio')
-            Image.new('RGB', (800, 600), 'white').save(base / 'drawing.png')
+            drawing = Image.new('RGB', (800, 600), 'white')
+            pen = ImageDraw.Draw(drawing)
+            pen.rectangle((50, 100, 299, 114), fill='black')
+            pen.rectangle((390, 100, 749, 114), fill='black')
+            pen.line((300, 115, 300, 204), fill='black', width=2)
+            drawing.save(base / 'drawing.png')
             browser = runtime.chromium.launch()
             page = browser.new_page()
             page.set_content((base / 'editor.html').read_text())
@@ -37,6 +42,11 @@ class EditorBrowser(unittest.TestCase):
             page.set_input_files('#file', base / 'drawing.png')
             expect(page.locator('#paper image')).to_be_visible()
             page.fill('#known', '8000')
+            page.click('#detect')
+            expect(page.locator('#matchCount')).to_contain_text('1 wall · 1 door')
+            page.locator('[data-match="0:0"]').click()
+            expect(page.locator('#matchCount')).to_contain_text('0 doors')
+            page.click('#manualTrace')
             page.click('#importNow')
             expect(page.locator('#drawing image')).to_be_visible()
             page.locator('#drawing').click(position={'x': 150, 'y': 150})
