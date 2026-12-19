@@ -21,7 +21,7 @@ def daylight():
 
 
 def viewer_scripts():
-    files = ('scene.js', 'finishes.js', 'things.js', 'doors.js', 'vr.js', 'app.js', 'review.js')
+    files = ('scene.js', 'finishes.js', 'things.js', 'doors.js', 'vr.js', 'quality.js', 'app.js', 'review.js')
     return {'three.min.js': (VIEWER.parent / 'vendor/three.min.js').read_text(), 'daylight.js': daylight(),
             **{f: (VIEWER / f).read_text() for f in files}}
 
