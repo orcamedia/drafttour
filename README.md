@@ -340,12 +340,13 @@ You can undo the import. Only an exported draft saves your changes.
   Dark backgrounds, such as a screenshot of a CAD program, work too. Use the largest image you have:
   in small ones doors and windows are easily missed, and **Include faint lines** helps.
 
-  Detection works best on level, high-contrast drawings with horizontal or vertical
-  walls. It looks for solid bands or paired outlines, door leaves or swing arcs,
-  and parallel window lines between wall sections. Unmarked gaps stay open.
+  Detection works best on level, high-contrast drawings. It looks for solid bands or
+  paired outlines, door leaves or swing arcs, and parallel window lines between wall
+  sections. Unmarked gaps stay open. Walls at an angle are found too, with their doors and
+  windows, when they are at least 5° off level, 700 mm long and join another wall.
   Check the scale, wall ends, hinge directions and exterior doors before building.
-  Thin strokes, furniture, text, skewed scans and diagonal walls can produce errors
-  or omissions. Trace missing walls manually. Rooms are still edited separately.
+  Thin strokes, furniture, text, curved walls and scans that are not quite level can produce
+  errors or omissions. Walls drawn as two thin lines are missed more often than solid ones. Trace missing walls manually. Rooms are still edited separately.
 - **Text DXF**. Choose the wall layer, confirm the drawing units and set the centreline thickness.
   The browser reads straight model-space LINE and LWPOLYLINE entities. Select **Fill orthogonal
   outlines** for closed wall profiles such as the exported A-WALL layer. Coordinates start at
