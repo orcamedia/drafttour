@@ -391,6 +391,14 @@ The tour has a **View in VR** button on headsets such as Meta Quest. It only wor
 
 - **For clients:** put `<name>-tour.html` on any `https://` web host and send the link.
 
+## Client review
+
+The tour is for viewing: walk, measure and play the guided tour. It cannot take comments.
+
+    .venv/bin/python build.py acme-house --review
+
+This also writes `<name>-review.html` and prints a private link ending in `#k=...`. Send that link, not the public tour. Anyone with the link can pin a comment on a wall or room, download the review, and approve or request changes. The comments stay in the browser until they are downloaded. Load that file later to read the same pins.
+
 | In VR | Controllers |
 | --- | --- |
 | Move | Hold the trigger, point at the floor, let go |
@@ -411,6 +419,7 @@ The VR part is `plan2tour/viewer/vr.js`. `build.py --check` does not test it.
 | `<name>-floor-plan.pdf` and `.png` | A3 sheet. Print at 100% |
 | With several floors | One drawing and sheet for each floor, with the floor's name at the end |
 | `<name>-tour.html` | The tour, all in one file. Send it, host it or double-click it. Works offline and asks no other website for anything |
+| `<name>-review.html` | With `--review`: the same tour, plus comment pins and sign-off. Open it only with the private `#k=` link |
 | `check-against-original.png` | Tracing check, only with `reference` |
 
 ## What the build checks for you

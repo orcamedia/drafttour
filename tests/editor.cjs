@@ -311,7 +311,7 @@ const page=vm.runInContext('offlineTour()',context);
 assert.equal(vm.runInContext('yaml()',context),draft,'generation preserves the edited plan');
 assert.ok(!page.includes('<script src=')&&!page.includes('const DATA='));
 const embedded=[...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
-assert.equal(embedded.length,9);
+assert.equal(embedded.length,10);
 assert.ok(embedded.some(code=>code.includes('function finishOptions(')));
 for(const code of embedded) new vm.Script(code);
 const exported=vm.runInNewContext(embedded[0]+';PLAN');

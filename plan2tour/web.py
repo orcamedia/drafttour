@@ -68,7 +68,7 @@ def data(m, floors=()):
         grid=dict(cell=100, nx=m.nx, ny=m.ny, runs=m.runs))
 
 
-def write(m, out, light=None):
+def write(m, out, light=None, review=None):
     """One page with everything inside it: data, light, the 3D library and the viewer."""
     page = template()
     area = m.area.replace('Sqm', 'sq m').replace('Sqft', 'sq ft')
@@ -79,9 +79,10 @@ def write(m, out, light=None):
     for k, v in dict(NAME=html.escape(m.name), AREA=html.escape(area), ACCENT=m.accent, ACCENT_DARK=m.accent_dark,
                      NOTES='\n'.join(f'<li>{html.escape(n)}</li>' for n in notes)).items():
         page = page.replace('{{' + k + '}}', v)
-    code = {'plan-data.js': 'const PLAN=' + json.dumps(whole(m), separators=(',', ':')) + ';', 'light.js': light if light else 'const LIGHT=null;',
+    code = {'plan-data.js': 'const PLAN=' + json.dumps(whole(m), separators=(',', ':')) + ';const REVIEW=' + (json.dumps({'key': review}, separators=(',', ':')) if review else 'null') + ';',
+            'light.js': light if light else 'const LIGHT=null;',
             'models.js': 'const MODELS=' + models.script(models.used(m.floors)) + ';',
-            'three.min.js': (VIEWER.parent / 'vendor/three.min.js').read_text(), **{f: (VIEWER / f).read_text() for f in ('scene.js', 'finishes.js', 'things.js', 'vr.js', 'app.js')}}
+            'three.min.js': (VIEWER.parent / 'vendor/three.min.js').read_text(), **{f: (VIEWER / f).read_text() for f in ('scene.js', 'finishes.js', 'things.js', 'vr.js', 'app.js', 'review.js')}}
     for name, js in code.items():
         tag = f'<script src="{name}"></script>'
         assert tag in page, name
