@@ -1,0 +1,155 @@
+# The live demo: a made-up two-bedroom apartment. Nothing here comes from a real building.
+# New to the format? Read projects/_starter/plan.yaml first, where every setting is explained.
+
+name: Lagoon Apartment
+accent: "#2f6b5f"
+accent_dark: "#8fc9ba"
+ceiling: 2900
+palette: {floor: "#c39a6e", char: "#37493f", fabric: "#7d8c80", leather: "#b0623c", rug: "#cdc2ae", oak: "#c09a6c"}
+
+outline: [[0, 0], [15000, 0], [15000, 7200], [10200, 7200], [10200, 10200], [0, 10200]]
+
+walls:
+  - [0, 0, 15000, 200]
+  - [0, 0, 200, 10200]
+  - [0, 10000, 10200, 10200]
+  - [14800, 0, 15000, 7200]
+  - [10000, 7000, 15000, 7200]
+  - [10000, 7000, 10200, 10200]
+  - [200, 4400, 6600, 4500]          # main bedroom and ensuite to living
+  - [4400, 200, 4500, 4400]          # main bedroom to ensuite
+  - [6500, 200, 6600, 4400]          # ensuite to study
+  - [10000, 200, 10100, 4500]        # study to guest bedroom
+  - [10100, 4400, 14800, 4500]       # guest rooms to hall
+  - [13000, 200, 13100, 4400]        # guest bedroom to bathroom
+
+doors:
+  - {at: [14800, 5100, 15000, 6100], swing: left, hinge: top, outside: true}    # front door
+  - {at: [3300, 4400, 4200, 4500], swing: up, hinge: left}
+  - {at: [4400, 3200, 4500, 4000], swing: right, hinge: bottom}
+  - {at: [10450, 4400, 11350, 4500], swing: up, hinge: left}
+  - {at: [13300, 4400, 14100, 4500], swing: up, hinge: left}
+
+windows:
+  - {at: [0, 5200, 200, 9300], glazed: true}
+  - {at: [1200, 10000, 5000, 10200], glazed: true}
+  - {at: [5900, 10000, 8900, 10200], glazed: true}
+  - {at: [0, 1200, 200, 3200], sill: 500, head: 2400}
+  - {at: [800, 0, 3000, 200]}
+  - {at: [5000, 0, 6000, 200], sill: 1500}
+  - {at: [7200, 0, 9400, 200]}
+  - {at: [10700, 0, 12400, 200]}
+  - {at: [13500, 0, 14300, 200], sill: 1500}
+  - {at: [11600, 7000, 13200, 7200]}
+
+partitions:
+  - {line: [6600, 4450, 10000, 4450], gaps: [[8000, 9000]]}      # glass front of the study
+  - {line: [4500, 1200, 6500, 1200], gaps: [[5600, 6500]]}       # showers
+  - {line: [13100, 1200, 14800, 1200], gaps: [[13100, 13900]]}
+
+items:
+  # living room
+  - {type: rug, at: [500, 5500, 3600, 8300]}
+  - {type: sofa, at: [700, 7600, 3300, 8500], face: up}
+  - {type: sofa, at: [3750, 5900, 4550, 6800], face: left}
+  - {type: coffee_table, at: [1400, 6300, 2600, 6900]}
+  - {type: cabinet, at: [800, 4500, 2900, 4900], face: down}
+  - {type: screen, at: [1100, 4500, 2600, 4560], face: down, walk_through: true}
+  - {type: plant, at: [700, 9450], size: 1.3}
+  # kitchen and dining
+  - {type: table, at: [5300, 6900, 6200, 9100], face: right, chairs: dining}
+  - {type: plant, at: [5750, 7950], above_floor: 750, size: 0.6, walk_through: true}
+  - {type: bar, at: [7700, 7500, 8400, 9300], face: left}
+  - {type: kitchen, at: [9380, 7250, 10000, 9150], face: left}
+  - {type: fridge, at: [9380, 9150, 10000, 10000], face: left}
+  - {type: cabinet, at: [4750, 4500, 6450, 4900], face: down}
+  - {type: box, at: [4900, 4500, 5500, 4530], above_floor: 1150, height: 900, material: leather, walk_through: true}     # wall art
+  - {type: box, at: [5620, 4500, 6220, 4530], above_floor: 1150, height: 900, material: char, walk_through: true}
+  # study
+  - {type: rug, at: [7300, 1300, 9400, 3500]}
+  - {type: desk, at: [7300, 300, 9100, 1000], face: down}
+  - {type: cupboard, at: [6600, 1500, 7000, 3500], face: right}
+  - {type: sofa, at: [9100, 2500, 9900, 3400], face: left}
+  - {type: plant, at: [9650, 550], size: 1}
+  # main bedroom
+  - {type: rug, at: [1700, 700, 3900, 3100]}
+  - {type: bed, at: [2300, 1000, 4400, 2800], face: left}
+  - {type: box, at: [3980, 500, 4400, 920], height: 480, material: oak}
+  - {type: box, at: [3980, 2880, 4400, 3120], height: 480, material: oak}
+  - {type: cupboard, at: [200, 3800, 2700, 4400], face: up}
+  - {type: plant, at: [560, 560], size: 1.3}
+  # ensuite
+  - {type: basin, at: [6000, 2500, 6500, 3700], face: left}
+  - {type: wc, at: [5800, 1600, 6500, 1990], face: left}
+  # guest bedroom
+  - {type: rug, at: [10400, 1000, 12500, 3100]}
+  - {type: bed, at: [10950, 1300, 13000, 2800], face: left}
+  - {type: box, at: [12600, 800, 13000, 1220], height: 480, material: oak}
+  - {type: cupboard, at: [11500, 3800, 13000, 4400], face: up}
+  - {type: plant, at: [10450, 520], size: 1}
+  # bathroom
+  - {type: basin, at: [14300, 2600, 14800, 3700], face: left}
+  - {type: wc, at: [14100, 1700, 14800, 2090], face: left}
+  # hall
+  - {type: rug, at: [10900, 5200, 13600, 6200]}
+  - {type: cabinet, at: [11500, 4500, 13000, 4850], face: down}
+  - {type: box, at: [11750, 4500, 12750, 4530], above_floor: 1050, height: 1100, material: char, walk_through: true}
+  - {type: box, at: [11600, 6600, 13200, 7000], height: 430, material: leather}
+  - {type: plant, at: [14400, 6600], size: 1.3}
+
+fittings:
+  - {type: panel, at: [4850, 6500, 6650, 9500]}
+  - {type: pendant, at: [5750, 8000], length: 1600, height: 1750, along: down}
+  - {type: pendant, at: [8050, 8400], length: 1400, height: 1850, along: down}
+  - {type: cove, line: [400, 4532, 3200, 4532]}
+  - {type: cove, line: [4700, 4532, 6500, 4532]}
+  - {type: track, line: [600, 6500, 4300, 6500]}
+  - {type: track, line: [600, 8900, 4300, 8900]}
+  - {type: track, line: [7000, 5500, 9700, 5500]}
+  - {type: track, line: [9000, 6900, 9000, 9700]}
+  - {type: track, line: [7000, 2300, 9700, 2300]}
+  - {type: cove, line: [4368, 500, 4368, 3100]}
+  - {type: downlight, at: [1200, 1200]}
+  - {type: downlight, at: [1200, 3000]}
+  - {type: downlight, at: [3000, 3500]}
+  - {type: downlight, at: [5500, 700]}
+  - {type: downlight, at: [5500, 1900]}
+  - {type: downlight, at: [5700, 3300]}
+  - {type: cove, line: [12968, 1000, 12968, 3100]}
+  - {type: downlight, at: [11000, 1000]}
+  - {type: downlight, at: [11000, 3600]}
+  - {type: downlight, at: [14000, 700]}
+  - {type: downlight, at: [14000, 1900]}
+  - {type: downlight, at: [13900, 3300]}
+  - {type: track, line: [10700, 5750, 14300, 5750]}
+
+rooms:
+  - {name: Hall, rects: [[10000, 4500, 14800, 7000]], size: [4800, 2500], pin: [12300, 5750], stand: [13600, 5700], look: [8000, 6500]}
+  - {name: Living room, short: Living, rects: [[200, 4500, 4700, 10000]], size: [4500, 5500], pin: [2000, 7200], stand: [4350, 8900], look: [1300, 5000]}
+  - {name: Kitchen and dining, short: Kitchen, rects: [[4700, 4500, 10000, 10000]], size: [5300, 5500], pin: [7300, 6300], stand: [4950, 5500], look: [8800, 8600]}
+  - {name: Study, brightness: 1.4, rects: [[6600, 200, 10000, 4450]], size: [3400, 4250], pin: [8200, 2300], stand: [8700, 4000], look: [7600, 600]}
+  - {name: Main bedroom, short: Bedroom, rects: [[200, 200, 4400, 4400]], size: [4200, 4200], label_height: 170, pin: [1270, 2150], stand: [1000, 3500], look: [3700, 1500]}
+  - {name: Ensuite, label_height: 170, pin: [5150, 2300], rects: [[4500, 200, 6500, 4400]], size: [2000, 4200], floor: tile, stand: [4900, 3500], look: [6300, 1300]}
+  - {name: Guest bedroom, short: Guest, brightness: 1.15, rects: [[10100, 200, 13000, 4400]], size: [2900, 4200], label_height: 170, pin: [11500, 3250], stand: [10750, 3700], look: [12500, 1300]}
+  - {name: Bathroom, short: Bath, label_height: 170, pin: [13840, 2400], rects: [[13100, 200, 14800, 4400]], size: [1700, 4200], floor: tile, stand: [13700, 3900], look: [14300, 1200]}
+
+start: {at: [13700, 5800], look: [9000, 6600]}
+tour: [Hall, Kitchen and dining, Living room, Main bedroom, Ensuite, Study, Guest bedroom, Bathroom]
+
+dimensions:
+  - {across: [0, 15000], line: -1500, mm: 15000}
+  - {across: [200, 4400], line: -750, mm: 4200}
+  - {across: [4500, 6500], line: -750, mm: 2000}
+  - {across: [6600, 10000], line: -750, mm: 3400}
+  - {across: [10100, 13000], line: -750, mm: 2900}
+  - {across: [13100, 14800], line: -750, mm: 1700}
+  - {down: [0, 10200], line: -1500, mm: 10200}
+  - {down: [200, 4400], line: -750, mm: 4200}
+  - {down: [4500, 10000], line: -750, mm: 5500}
+  - {down: [0, 7200], line: 15900, mm: 7200, from: 15000}
+  - {across: [0, 10200], line: 11000, mm: 10200, from: 10200}
+
+notes:
+  - This is a made-up apartment that shows what plan2tour can do. It is not a real home.
+  - Make a tour of your own plan with github.com/orcamedia/plan2tour.
+  - Ceilings are {2900} high and doors {2100}.

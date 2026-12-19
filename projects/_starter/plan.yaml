@@ -44,7 +44,8 @@ partitions:                      # thin glass screens, with gaps to walk through
 
 items:
   # types: bar basin bed bench box cabinet coffee_table counter cupboard desk divider fridge kitchen plant rug screen shelf sofa table wc
-  # box is for anything else: give height, and material (see palette). ends: true adds chairs at a table's ends
+  # box is for anything else: give height, and material (see palette). ends: true adds chairs at a table's ends.
+  # chairs: dining gives a table wooden chairs instead of office chairs
   # a plant can stand on something: above_floor: 720 is the height of the surface in mm
   # at = footprint, face = the way its front points (up, down, left, right)
   - {type: sofa, at: [300, 600, 1200, 2600], face: right}

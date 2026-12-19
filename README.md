@@ -2,8 +2,15 @@
 
 **Turn floor plans into immersive 3D experiences.**
 
-![Overview of the example studio](docs/overview.png)
-![Walking through the example studio](docs/walk.png)
+### [Open the live demo](https://orcamedia.github.io/plan2tour/)
+
+Walk around a made-up two-bedroom apartment in your browser. Works on phones, and on VR headsets with **View in VR**.
+
+[![A walk through the Lagoon Apartment demo](docs/tour.webp)](https://orcamedia.github.io/plan2tour/)
+
+| 3D overview | CAD drawing |
+| --- | --- |
+| ![The apartment seen from above, with dimensions](docs/overview.png) | ![The same apartment as a dimensioned A3 sheet](docs/plan.png) |
 
 Describe a floor plan in one text file and get an editable DXF, a print-ready A3 sheet and a furnished 3D tour in a
 single HTML file that works on phones, computers and VR headsets. Every size is shown in millimetres and in feet and
@@ -118,7 +125,10 @@ It warns when a room cannot be reached on foot, or overlaps a wall.
 
 ## Where things are
 
-- `projects/`: one folder per job. `_starter` is the example that new projects copy.
+- `projects/`: one folder per job. `_starter` is the example that new projects copy, and
+  `lagoon-apartment` is the live demo.
+- `docs/`: the pictures above and the live demo. After changing the demo, build `lagoon-apartment` and copy its
+  `output/lagoon-apartment-tour.html` to `docs/index.html`.
 - `plan2tour/`: the shared code. A change here reaches a project the next time it is built.
   - `model.py` reads and checks the plan, `cad.py` draws it, `web.py` writes the tour
   - `symbols.py` has the 2D furniture; `viewer/scene.js` has the 3D furniture (`MAKE`), materials and

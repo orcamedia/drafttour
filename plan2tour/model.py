@@ -19,7 +19,7 @@ KEYS = dict(
     top='name area date accent accent_dark scale ceiling door_height reference outline walls columns doors windows hoods '
         'cladding partitions items rooms labels dimensions context tour start fittings palette sun notes',
     door='at hinge swing double inset outside glass', window='at sill head glazed joints', hood='at sill head',
-    partition='line gaps gaps_on_plan thickness', item='type at face added seats size walk_through above_floor plants ends height material', fitting='type at line length height along',
+    partition='line gaps gaps_on_plan thickness', item='type at face added seats size walk_through above_floor plants ends height material chairs', fitting='type at line length height along',
     room='name rects size floor label label_height pin stand look short brightness', dim='across down line from mm suffix tour_only', label='text at height',
     context='lines rects arcs', reference='image mm_per_px origin_px', start='at look')
 
@@ -159,7 +159,8 @@ def load(path):
             continue
         r = TURN[o.get('face', 'down')]
         a, b = at[2] - at[0], at[3] - at[1]
-        opts = {k: o[k] for k in ('seats', 'size', 'above_floor', 'plants', 'ends', 'height', 'material') if k in o}
+        opts = {k: o[k] for k in ('seats', 'size', 'above_floor', 'plants', 'ends', 'height', 'material', 'chairs') if k in o}
+        if opts.get('chairs', 'office') not in ('office', 'dining'): bad.append(f'{w} ({t}): chairs must be office or dining')
         if opts.get('material', 'oak') not in MATERIALS: bad.append(f'{w} ({t}): unknown material "{opts["material"]}". Available: {", ".join(MATERIALS)}')
         added = bool(o.get('added'))
         m.items.append(NS(type=t, at=at, x=(at[0] + at[2]) / 2, d=(at[1] + at[3]) / 2, w=b if r % 2 else a, l=a if r % 2 else b,
