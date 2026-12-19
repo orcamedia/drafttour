@@ -1,6 +1,6 @@
 # plan2tour
 
-**One text file in. CAD drawing, 3D web tour and VR walkthrough out.**
+**Turn floor plans into immersive 3D experiences.**
 
 ![Overview of the example studio](docs/overview.png)
 ![Walking through the example studio](docs/walk.png)
