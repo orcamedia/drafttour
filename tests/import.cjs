@@ -25,6 +25,54 @@ const context=vm.createContext({
 for(const [,script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) vm.runInContext(script,context);
 vm.runInContext(`(async()=>{
   const originalDraft=yaml();
+  // Use real Three.js texture transforms and geometry with a tiny canvas stub.
+  const mockCanvas=document.createElement('canvas'),oldContext=mockCanvas.getContext;
+  mockCanvas.getContext=()=>({fillRect(){},strokeRect(){},drawImage(){},beginPath(){},moveTo(){},bezierCurveTo(){},stroke(){},
+    createImageData(w,h){return {data:new Uint8ClampedArray(4*w*h)};},putImageData(){}});
+  buildSwatches();
+  assert.equal($('swatches').children.length,6);
+  scene=new THREE.Scene();
+  const testPlane=new THREE.Mesh(new THREE.PlaneGeometry(30,30).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial());
+  testPlane.material.userData.surface='floor';
+  scene.add(testPlane);
+  canvas.hidden=false;
+  assert.equal(surfaceAt({clientX:400,clientY:300}),'floor');
+  canvas.hidden=true;
+  scene=null;
+  $('swatches').children.find(card=>card.dataset.kind==='tile').ondragstart({dataTransfer:{setData(){}}});
+  $('targetFloor').ondrop({preventDefault(){},stopPropagation(){}});
+  const slider=$('finishRotation');
+  for(const degrees of [30,90]){
+    slider.value=degrees;slider.oninput({target:slider});
+  }
+  slider.onchange();
+  $('undo').click();
+  assert.equal(plan.finishes.floor.rotation,0);
+  $('redo').click();
+  assert.equal(plan.finishes.floor.rotation,90);
+  applyFinish('floor',{...plan.finishes.floor,scale:2});
+  applyFinish('wall',presetFinish('paint'));
+  applyFinish('ceil',presetFinish('concrete'));
+  const finished=makeModel(true);
+  for(const key of ['floor','wall','ceil']){
+    const mesh=finished.children.find(o=>o.material?.userData.surface===key);
+    assert.ok(mesh);
+    if(key!=='wall') assert.equal(mesh.geometry.attributes.uv.count,mesh.geometry.attributes.position.count);
+    if(key==='floor'){
+      assert.equal(mesh.material.map.repeat.x,.5);
+      assert.equal(mesh.material.map.rotation,Math.PI/2);
+    }
+  }
+  mockCanvas.getContext=oldContext;
+  const withFinishes=tourData().floors;
+  assert.equal(withFinishes[0].finishes.floor.kind,'tile');
+  assert.equal(withFinishes[1].finishes.floor,undefined);
+  assert.ok(offlineTour().includes('"rotation":90'));
+  applyFinish('floor',undefined);
+  assert.equal(tourData().floors[0].finishes.floor,undefined);
+  for(let i=0;i<6;i++) $('undo').click();
+  assert.equal(yaml(),originalDraft);
+
   assert.throws(()=>parseDrawing('not a drawing'));
   assert.throws(()=>parseDrawing('AutoCAD Binary DXF\\0'));
   const file={name:'Demo.dxf',size:text.length,text:async()=>text};
@@ -127,6 +175,9 @@ vm.runInContext(`(async()=>{
   assert.equal(current().w,987);
   assert.equal(JSON.stringify(current().obj.at),'[3050,4000]');
   assert.ok(!libraryOpen);
+  applyFinish('wall',presetFinish('wood'));
+  const decorated=yaml();
+  $('undo').click();
   const furnished=yaml();
   assert.equal(tourData().floors[0].items[0].model,'armchair');
   assert.ok(makeModel(true).isScene);
@@ -244,5 +295,5 @@ vm.runInContext(`(async()=>{
   assert.equal($('confirmPublish').hidden,true);
   assert.equal($('sharedTour').hidden,false);
   assert.equal(calls.length,2);
-  return {cadDraft,tracing,upstairs,detected,furnished};
+  return {cadDraft,tracing,upstairs,detected,furnished,decorated};
 })()`,context).then(result=>process.stdout.write(JSON.stringify(result))).catch(e=>{console.error(e);process.exitCode=1;});

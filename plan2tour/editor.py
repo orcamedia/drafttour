@@ -25,15 +25,16 @@ def write(m, out, studio=None):
     if studio:
         data['studio'] = studio
     else:
-        scripts = {f: (base / 'viewer' / f).read_text() for f in ('scene.js', 'things.js', 'vr.js', 'app.js')}
+        scripts = {f: (base / 'viewer' / f).read_text() for f in ('scene.js', 'finishes.js', 'things.js', 'vr.js', 'app.js')}
         scripts['three.min.js'] = (base / 'vendor/three.min.js').read_text()
         data['viewer'] = dict(page=(base / 'viewer/index.html').read_text(), scripts=scripts)
     page = (base / 'editor/index.html').read_text()
     for name, value in [('three', (base / 'vendor/three.min.js').read_text()),
                         ('scene', (base / 'viewer/scene.js').read_text()),
+                        ('finishes', (base / 'viewer/finishes.js').read_text()),
                         ('things', (base / 'viewer/things.js').read_text()),
                         ('data', 'const DATA=' + json.dumps(data, default=str, allow_nan=False).replace('<', r'\u003c') + ';'),
-                        *((f, (base / f'editor/{f}.js').read_text()) for f in ('angles', 'snap', 'measure', 'walk', 'dxf', 'detect', 'import', 'tour', 'furniture')),
+                        *((f, (base / f'editor/{f}.js').read_text()) for f in ('angles', 'snap', 'measure', 'walk', 'dxf', 'detect', 'import', 'tour', 'furniture', 'materials')),
                         ('app', (base / 'editor/app.js').read_text())]:
         page = page.replace(f'<!--{name}-->', '<script>' + value.replace('</script', r'<\/script') + '</script>')
     out.write_text(page)

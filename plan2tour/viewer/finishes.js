@@ -1,0 +1,74 @@
+// Shared by the editor, offline tours and Studio. One repeat is measured in metres.
+const finishPresets={
+  paint:['Paint','#ede6d9',1,.9], wood:['Oak','#cb9b68',2,.52],
+  marble:['Marble','#eeeae3',1.5,.24], tile:['Tile','#9ab5b2',.6,.32],
+  carpet:['Carpet','#8795a4',.45,1], concrete:['Concrete','#b8b5ae',2,.92]
+};
+const finishPatterns=new Map();
+function finishPattern(kind){
+  if(finishPatterns.has(kind)) return finishPatterns.get(kind);
+  const c=document.createElement('canvas'), n=512;
+  c.width=c.height=n;
+  const g=c.getContext('2d');
+  let seed=37;
+  const random=()=> (seed=seed*16807%2147483647)/2147483647;
+  g.fillStyle='#fff';g.fillRect(0,0,n,n);
+  if(kind==='wood'){
+    for(let y=0;y<n;y+=32){
+      const offset=Math.floor(random()*256);
+      g.fillStyle='rgba(96,48,12,'+random()*.22+')';g.fillRect(0,y,n,32);
+      for(let i=0;i<28;i++){
+        const v=y+random()*32, bend=random()*7-3.5;
+        g.strokeStyle='rgba(95,52,23,'+random()*.22+')';
+        g.beginPath();g.moveTo(0,v);g.bezierCurveTo(170,v+bend,342,v-bend,n,v);g.stroke();
+      }
+      g.fillStyle='#4a260d88';g.fillRect(0,y,n,1);
+      for(const x of [offset,offset+256]) g.fillRect(x,y,1,32);
+    }
+  }else if(kind==='marble'){
+    // Periodic veins wrap continuously across neighbouring repeats.
+    const pixels=g.createImageData(n,n), tau=2*Math.PI;
+    for(let y=0;y<n;y++) for(let x=0;x<n;x++){
+      const u=x*tau/n,v=y*tau/n;
+      const wave=u+v+.45*Math.sin(3*u-v)+.21*Math.sin(5*v+u)+.06*Math.cos(19*u+8*v)+.022*Math.sin(51*v-u);
+      const vein=Math.abs(Math.sin(wave+random()*.034));
+      const tone=255-82*Math.exp(-vein*36)-30*Math.exp(-vein*5)-random()*6;
+      pixels.data.set([tone,tone,tone,255],4*(y*n+x));
+    }
+    g.putImageData(pixels,0,0);
+  }else{
+    const tufts=kind==='carpet';
+    for(let i=0;i<(tufts?80000:42000);i++){
+      g.fillStyle='rgba(40,35,30,'+random()*(tufts?.42:.18)+')';
+      g.fillRect(random()*n,random()*n,tufts?2:1,tufts?4:2);
+    }
+    if(kind==='tile'){
+      g.lineWidth=6;g.strokeStyle='#777';g.strokeRect(0,0,n,n);
+    }
+  }
+  finishPatterns.set(kind,c);
+  return c;
+}
+function finishOptions(T,s,redraw){
+  const {kind,color,scale,rotation}=s;
+  const options={color,roughness:finishPresets[kind]?.[3]??.75};
+  if(kind==='paint') return options;
+  const map=kind==='custom'?new T.TextureLoader().load(s.image,()=>redraw()):new T.CanvasTexture(finishPattern(kind));
+  map.colorSpace=T.SRGBColorSpace;
+  map.wrapS=map.wrapT=T.RepeatWrapping;
+  map.repeat.set(1/scale,1/scale);
+  map.rotation=rotation*Math.PI/180;
+  return {...options,map};
+}
+
+// Project world coordinates onto each face, keeping grain aligned across openings.
+function finishUV(T,geo){
+  const {position:p,normal:n}=geo.attributes,uv=[];
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+    if(Math.abs(n.getY(i))>.5) uv.push(x,-z);
+    else uv.push(x*n.getZ(i)-z*n.getX(i),y);
+  }
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  return geo;
+}

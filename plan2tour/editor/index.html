@@ -132,11 +132,11 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #title{flex:1}
 }
 @media(min-width:941px){#title{min-width:0}#tourActions button{font-size:13px;padding:8px}}
-#browseFurniture{width:100%;display:flex;align-items:center;gap:9px;padding:10px 12px;margin-bottom:16px;background:#16495a;color:white;border:none}
-#browseFurniture:hover{background:#10675f}
-#browseFurniture span{margin-left:auto}
-#catalogHead{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:10px}
-#catalogHead h2{margin:0}
+#browseFurniture,#browseMaterials{width:100%;display:flex;align-items:center;gap:9px;padding:10px 12px;margin-bottom:16px;background:#16495a;color:white;border:none}
+#browseMaterials:hover,#browseFurniture:hover{background:#10675f}
+#browseMaterials span,#browseFurniture span{margin-left:auto}
+#finishHead,#catalogHead{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:10px}
+#finishHead h2,#catalogHead h2{margin:0}
 #closeCatalog{padding:6px 10px}
 #catalogSearch{margin:0 0 8px}
 #catalogFilters{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
@@ -152,6 +152,20 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #catalogControls{display:flex;gap:5px;position:sticky;bottom:0;background:white;padding:7px 0}
 #catalogControls button{flex:1;padding:7px;font-size:12px}
 @media(max-height:500px) and (min-width:751px){#catalogList{grid-template-columns:1fr 1fr}#catalogList small{font-size:9px}.pieceArt{height:66px}}
+#browseFurniture{margin-bottom:6px}
+#browseMaterials{background:#e4f1f0;color:#16495a}
+#browseMaterials:hover{color:white}
+#finishTargets,#swatches{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#materials button{font-size:12px;padding:7px 4px}
+#materials button[aria-pressed=true]{border-color:#00816e;box-shadow:inset 0 0 0 1px #00816e;background:#edf9f6}
+#swatches button{cursor:grab}
+#swatches canvas{width:100%;aspect-ratio:1.3;display:block;border-radius:4px;margin-bottom:6px}
+#materials p{margin:10px 0}
+#materials input[type=color]{height:38px;padding:3px}
+#materials input[type=range]{accent-color:#00816e;padding:0}
+#materials output{float:right}
+#uploadTexture{width:100%;margin:7px 0 12px}
+#materials button.over{background:#bcefe4}
 </style>
 <header><strong>plan<span>2</span>tour</strong><div id="title"></div><button id="importFile">Import</button><button id="export">Export YAML ↓</button>
 <div id="tourActions"><button id="generateTour">Generate Tour</button><button id="downloadTour">Download Tour</button><button id="publishTour">Publish &amp; Share</button></div></header>
@@ -191,8 +205,25 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div id="catalogList"></div><p id="catalogEmpty" hidden>No matching models. Try another search or category.</p>
 <div id="catalogControls" hidden><button id="turnPiece">Rotate 90°</button><button id="cancelPiece">Cancel</button></div>
 </section>
+<section id="materials" hidden aria-label="Surface materials">
+<div id="finishHead"><h2>Materials</h2><button id="closeMaterials">Done</button></div>
+<div id="finishTargets" aria-label="Surface on this level">
+<button id="targetFloor">Floor</button><button id="targetWalls">Walls</button><button id="targetCeiling">Ceiling</button>
+</div>
+<p id="finishHint" role="status"></p>
+<div id="swatches"></div>
+<input type="file" id="textureFile" accept="image/jpeg,image/png,image/webp" hidden>
+<button id="uploadTexture">+ Upload texture</button>
+<label>Colour tint<input type="color" id="finishColor"></label>
+<div id="patternControls">
+<label>Repeat size <output id="scaleRead"></output><input type="range" id="finishScale" min="0.1" max="10" step="0.05"></label>
+<label>Rotation <output id="rotationRead"></output><input type="range" id="finishRotation" min="0" max="360"></label>
+</div>
+<button id="resetFinish">Restore original</button>
+</section>
 <div id="properties">
 <button id="browseFurniture" aria-controls="catalog" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 10V6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4M4 19v2m16-2v2M6 14h12v-2a2 2 0 0 1 4 0v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 4 0z"/></svg>3D furniture<span>→</span></button>
+<button id="browseMaterials" aria-controls="materials" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>Materials<span>→</span></button>
 <div id="referenceTools" hidden><h2>Tracing image</h2>
 <label>Opacity<input id="opacity" type="range" min="0" max="100" value="55"></label>
 <label>Wall thickness<select id="pen"><option value="100">100 mm</option><option value="150" selected>150 mm</option><option value="200">200 mm</option></select></label>
@@ -246,5 +277,5 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><button id="cancelImport">Cancel</button><button id="importNow" disabled>Import plan</button></div>
 </dialog>
 
-<!--three--><!--scene--><!--things--><!--data--><!--angles--><!--snap--><!--measure--><!--walk--><!--dxf--><!--detect--><!--import--><!--tour--><!--furniture--><!--app-->
+<!--three--><!--scene--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--measure--><!--walk--><!--dxf--><!--detect--><!--import--><!--tour--><!--furniture--><!--materials--><!--app-->
 </html>

@@ -39,9 +39,11 @@ function place(o,x,y,w=o.w,h=o.h) {
 }
 // Reference images are immutable and may be large. Share them across undo states.
 function cloneFloor(fields){
-  if(!fields.reference) return structuredClone(fields);
-  const copy=structuredClone({...fields,reference:null});
-  copy.reference=fields.reference;
+  if(!fields.reference&&!fields.finishes) return structuredClone(fields);
+  // Finish settings are replaced on edit, so history can share each embedded image.
+  const {reference,finishes,...rest}=fields;
+  const copy={...fields,...structuredClone(rest)};
+  if(finishes) copy.finishes={...finishes};
   return copy;
 }
 function snapshot(){
@@ -138,6 +140,7 @@ function historyButtons(){
   $('redo').disabled=!future.length;
 }
 function refresh(){
+  if(materialsOpen) syncMaterials();
   historyButtons();
   $('referenceTools').hidden=!isRaster(plan.reference?.image);
   $('trace').classList.toggle('active',tracing);
@@ -287,6 +290,10 @@ function section(now,before,text){ // the settings of a plan or of one floor, re
     const rows=now[key].map(o=>'  - '+JSON.stringify(o));
     parts[key]=key+':'+(rows.length?'\n'+rows.join('\n'):' []')+'\n';
   }
+  if(JSON.stringify(now.finishes)!==JSON.stringify(before.finishes)){
+    if(now.finishes) parts.finishes='finishes: '+JSON.stringify(now.finishes)+'\n';
+    else delete parts.finishes;
+  }
   if(JSON.stringify(now.reference)!==JSON.stringify(before.reference)){
     if(now.reference) parts.reference='reference: '+JSON.stringify(now.reference)+'\n';
     else delete parts.reference;
@@ -332,7 +339,13 @@ function makeModel(live=walking){
     fittings:live?M.fittings:[],hoods:live?M.hoods:[],slab:null});
   const mats=new Map();
   function mesh(geo,mat){
-    if(!mats.has(mat)) mats.set(mat,new T.MeshStandardMaterial({color:building.MATS[mat]?.c||mat,side:T.DoubleSide}));
+    if(!mats.has(mat)){
+      const finish=plan.finishes?.[mat];
+      const options=finish?finishOptions(T,finish,paint):{color:building.MATS[mat]?.c||mat};
+      const material=new T.MeshStandardMaterial({...options,side:T.DoubleSide});
+      if(['wall','floor','ceil','tile'].includes(mat)) material.userData.surface=mat==='tile'?'floor':mat;
+      mats.set(mat,material);
+    }
     scene.add(new T.Mesh(geo,mats.get(mat)));
   }
   for(const {geo,mat} of building.parts) mesh(geo,mat);
@@ -351,7 +364,7 @@ function makeModel(live=walking){
   };
   for(const part of M.floor) sheet(part,0,'floor');
   if(live){
-    for(const room of plan.rooms) if(room.floor==='tile') for(const ring of roomRings(room)) sheet([ring],.002,'tile');
+    for(const room of plan.rooms) if(!plan.finishes?.floor&&room.floor==='tile') for(const ring of roomRings(room)) sheet([ring],.002,'tile');
     scene.background=new T.Color('#c9e0ed');
     for(const part of M.roof) sheet(part,M.ceil/1000,'ceil');
     const glass=new T.MeshStandardMaterial({color:0x93c6d5,transparent:true,opacity:.19,side:T.DoubleSide,depthWrite:false});
@@ -366,6 +379,9 @@ function makeModel(live=walking){
     mesh(new T.BoxGeometry((b-x)/1000,height,(d-y)/1000).translate((x+b)/2000,height/2,(y+d)/2000),'wall');
   }
   if(live) batchSurfaces(scene);
+  for(const mesh of scene.children){
+    if(mesh.material?.userData.surface && mesh.material.map) finishUV(T,mesh.geometry);
+  }
   scene.add(new T.HemisphereLight(0xffffff,0xb1bbc4,2));
   const sun=new T.DirectionalLight(0xfff5df,2);sun.position.set(4,9,6);scene.add(sun);
   return scene;
@@ -377,7 +393,7 @@ function renderModel(){
     renderer??=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});
     const materials=new Set();
     scene?.traverse(o=>{o.geometry?.dispose();if(o.material) materials.add(o.material);});
-    for(const material of materials) material.dispose();
+    for(const material of materials){material.map?.dispose();material.dispose();}
     scene=makeModel();paint();
   }catch(e){mode(false);$('hint').textContent='3D preview unavailable. Check WebGL support.';console.error(e);}
 }
@@ -452,6 +468,7 @@ $('stage').onwheel=e=>{e.preventDefault();magnify(e.deltaY<0?1.1:1/1.1);};
 window.addEventListener('resize',()=>{if(canvas.hidden||walking) draw();if(!canvas.hidden) paint();});
 window.addEventListener('keydown',e=>{
   if($('tourDialog').open||$('importDialog').open) return;
+  if(materialsOpen&&e.key==='Escape'){showMaterials(false);return;}
   if(libraryOpen){
     if(e.key==='Escape'){
       if(piece) cancelPiece(); else showFurniture(false);
@@ -491,6 +508,7 @@ window.addEventListener('keydown',e=>{
   }
   if(e.key==='Delete'&&selected) $('remove')?.click();
 });
+setupMaterials();
 setupFurniture();
 setupImport();
 setupTours();
