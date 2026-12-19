@@ -15,7 +15,7 @@ import re
 import shutil
 import sys
 from pathlib import Path
-from plan2tour import bake, cad, check, dxf, model, serve, web
+from plan2tour import bake, cad, check, dxf, model, schedule, serve, web
 
 HOME = Path(__file__).resolve().parent / 'projects'
 
@@ -103,6 +103,7 @@ def main():
     for f in m.floors:                                     # one sheet for each floor, all at the same scale
         name = stem + ('-' + (re.sub(r'[^a-z0-9]+', '-', f.title.lower()).strip('-') or str(f.level + 1)) if f.title else '')
         scales.append(cad.draw(f, out, name, None if len(m.floors) == 1 else max(q.scale or cad.fit(q) for q in m.floors)))
+    schedule.write(m, out, a.project.strip('_') + '-room-schedule')
     try:
         light, state = bake.light(m, project, a.bake, a.samples)
     except bake.BakeError as e:
