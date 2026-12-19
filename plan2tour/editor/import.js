@@ -1,3 +1,4 @@
+let placedByHand=false; // the offsets were typed
 let pendingFile=null, importTicket=0, calibration=[], tracing=false, firstPoint=null;
 const imageCache=new Map();
 const isRaster=s=>typeof s==='string'&&/^data:image\/(png|jpeg|webp);base64,/.test(s);
@@ -39,13 +40,58 @@ function newSheet(name,width,height){
     rooms:[{pin:center,spot:center}],ceil:2700,doorH:2100,start:{at:center,look:[width/2,0]}};
   return {doc,model};
 }
+// The box around walls and openings, or null.
+function spread(g){
+  const boxes=[...g.walls.map(w=>Array.isArray(w)?w:bounds(w.path)),...[...(g.doors||[]),...(g.windows||[])].map(o=>o.at||bounds([o.line.slice(0,2),o.line.slice(2)]))];
+  return boxes.length?bounds(boxes.flatMap(([a,b,c,d])=>[[a,b],[c,d]])):null;
+}
+// A new draft starts as large as the whole image. Cut it down to the walls and move everything along.
+function fitPlan(){
+  const [x,y,b,d]=spread(plan).map(Math.round), width=b-x, height=d-y;
+  if(width<500||height<500) return $('hint').textContent='Trace walls on at least two sides first';
+  edit(()=>{
+    const by=([u,v])=>[u-x,v-y], box=at=>at.length===2?by(at):slide(at,-x,-y);
+    const {doc,model}=newSheet(all.name,width,height);
+    const rooms=all.rooms.flatMap(r=>{
+      const room={...r};
+      for(const key of ['pin','stand','look']) if(r[key]) room[key]=by(r[key]);
+      if(r.shape) return [{...room,shape:r.shape.map(by)}];
+      room.rects=r.rects.map(box).map(([i,j,k,l])=>[Math.max(i,0),Math.max(j,0),Math.min(k,width),Math.min(l,height)]).filter(([i,j,k,l])=>k-i>1&&l-j>1);
+      return room.rects.length?[room]:[];
+    });
+    all={...all,outline:doc.outline,rooms:rooms.length?rooms:doc.rooms,walls:all.walls.map(w=>Array.isArray(w)?box(w):{...w,path:w.path.map(by)})};
+    for(const key of ['doors','windows','items']) if(all[key]) all[key]=all[key].map(o=>o.line?{...o,line:slide(o.line,-x,-y)}:{...o,at:box(o.at)});
+    if(all.dimensions) all.dimensions=all.dimensions.map(o=>{
+      if(o.between) return {...o,between:slide(o.between,-x,-y)};
+      const [key,along,side]=o.down?['down',y,x]:['across',x,y], move=v=>Array.isArray(v)?v.map(u=>u-side):v-side;
+      return {...o,[key]:o[key].map(v=>v-along),line:o.line-side,...(o.from===undefined?{}:{from:move(o.from)})};
+    });
+    if(all.reference){
+      const {mm_per_px:k,origin_px:[i,j]}=all.reference;
+      all.reference={...all.reference,origin_px:[i+x/k,j+y/k]};
+    }
+    plan=all;sheetModel=model;selected='';tracing=false;firstPoint=null;
+    show();
+  });
+  $('fit').click();
+  $('hint').textContent='The plan is now '+dimensionsLabel(width,height);
+}
 function applyImport(spec){
   const {fresh,name,walls,reference,width,height,left,top}=spec;
   if(fresh&&(width<500||height<500||width>200000||height>200000||width*height>2e9))
     throw Error('Choose a drawing between 0.5 and 200 m per side, up to 2,000 m², or add it to this floor.');
-  const shifted=walls.map(w=>Array.isArray(w)?slide(w,left,top):{...w,path:w.path.map(([x,y])=>[x+left,y+top])});
-  if(!fresh&&walls.length&&(left<0||top<0||left+width>M.X||top+height>M.Y))
-    throw Error('The layer extends past this floor. Adjust the units or origin, or choose a new draft.');
+  let shifted=walls.map(w=>Array.isArray(w)?slide(w,left,top):{...w,path:w.path.map(([x,y])=>[x+left,y+top])});
+  const openings=Object.fromEntries(['doors','windows'].map(key=>[key,(spec[key]||[]).map(o=>({...o,at:slide(o.at,left,top)}))]));
+  if(!fresh&&walls.length){
+    // Only the walls have to fit, not the margin of the image. Measuring from pixels can be a little off: trim that.
+    const [a,b,c,d]=spread({walls:shifted,...openings}), over=Math.round(Math.max(-a,-b,c-M.X,d-M.Y));
+    if(over>100) throw Error('The walls extend '+over+' mm past this floor. Adjust the scale, units or offsets, or choose a new draft.');
+    const trim=([i,j,k,l])=>[Math.max(i,0),Math.max(j,0),Math.min(k,M.X),Math.min(l,M.Y)];
+    if(over>0){
+      shifted=shifted.map(w=>Array.isArray(w)?trim(w):w).filter(w=>!Array.isArray(w)||w[2]-w[0]>1&&w[3]-w[1]>1);
+      for(const key in openings) openings[key]=openings[key].map(o=>({...o,at:trim(o.at)})).filter(({at:[i,j,k,l]})=>k-i>1&&l-j>1);
+    }
+  }
   mode(false);
   remember();
   if(fresh){
@@ -55,7 +101,7 @@ function applyImport(spec){
   if(reference) plan.reference=reference;
   plan.walls.push(...shifted);
   for(const key of ['doors','windows']){
-    for(const o of spec[key]||[]) (plan[key]??=[]).push({...o,at:slide(o.at,left,top)});
+    if(openings[key].length) (plan[key]??=[]).push(...openings[key]);
   }
   selected='';layer='objects';tracing=!!reference&&!walls.length;firstPoint=null;
   show();$('fit').click();
@@ -82,8 +128,11 @@ function importSpec(){
   if(image){
     const k=imageScale(image.naturalWidth,image.naturalHeight,calibration,numeric('known'));
     if(pendingFile.scale!==k) delete pendingFile.matches;
-    return {...spec,...selectedGeometry(pendingFile.matches||[]),width:Math.round(image.naturalWidth*k),height:Math.round(image.naturalHeight*k),
-      reference:{image:image.src,mm_per_px:k,origin_px:[-left/k,-top/k]}};
+    const found=selectedGeometry(pendingFile.matches||[]), box=spread(found);
+    const size={left,top,width:Math.round(image.naturalWidth*k),height:Math.round(image.naturalHeight*k)};
+    if(fresh&&box&&box[2]-box[0]>=500&&box[3]-box[1]>=500) // the building is what the walls enclose, not the whole sheet
+      Object.assign(size,{left:-box[0],top:-box[1],width:box[2]-box[0],height:box[3]-box[1]});
+    return {...spec,...found,...size,reference:{image:image.src,mm_per_px:k,origin_px:[-size.left/k,-size.top/k]}};
   }
   return {...spec,...drawingWalls(dxf,$('cadLayer').value,+$('units').value,numeric('thickness'),$('styleMode').value==='fill')};
 }
@@ -100,6 +149,10 @@ function previewImport(){
   if(isImage) previewImage();
   else $('paper').replaceChildren();
   try{
+    const box=pendingFile.matches&&spread(selectedGeometry(pendingFile.matches));
+    if(box&&!placedByHand&&$('destination').value==='current'){ // start with the walls in the corner of the floor
+      $('offsetX').value=String(-box[0]);$('offsetY').value=String(-box[1]);
+    }
     const {width,height,walls}=importSpec();
     if(isImage){
       $('detect').disabled=false;
@@ -119,7 +172,7 @@ async function loadImport(files){
   const ticket=++importTicket;
   const dialog=$('importDialog');
   if(!dialog.open) dialog.showModal();
-  pendingFile=null;calibration=[];
+  pendingFile=null;calibration=[];placedByHand=false;
   $('settings').hidden=true;$('importError').textContent='';
   $('importNow').disabled=true;$('drop').textContent='Reading drawing…';
   try{
@@ -189,6 +242,7 @@ function setupImport(){
   setupDetection();
   $('settings').oninput=e=>{
     if(pendingFile&&['known','ink'].includes(e.target.id)) delete pendingFile.matches;
+    if(['offsetX','offsetY'].includes(e.target.id)) placedByHand=true;
     previewImport();
   };
   $('resetPoints').onclick=()=>{delete pendingFile.matches;calibration=[];$('known').value=Math.round(M.X);previewImport();};
@@ -218,6 +272,7 @@ function setupImport(){
     catch(e){$('importError').textContent=e.message;}
   };
   $('opacity').oninput=draw;
+  $('fitPlan').onclick=fitPlan;
   $('removeRef').onclick=()=>edit(()=>{delete plan.reference;tracing=false;firstPoint=null;});
   $('trace').onclick=()=>{
     tracing=!tracing;firstPoint=null;selected='';layer='objects';mode(false);refresh();

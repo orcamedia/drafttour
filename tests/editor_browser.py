@@ -4,7 +4,7 @@ import tempfile
 import unittest
 
 from playwright.sync_api import expect, sync_playwright
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageOps
 import yaml
 
 from plan2tour import cad, editor, model
@@ -81,6 +81,103 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(len(draft['walls']), 1)
             self.assertEqual(draft['reference']['mm_per_px'], 10)
             model.parse(draft, base / 'draft.yaml')
+            browser.close()
+
+    def test_image_becomes_a_building(self):
+        root = Path(__file__).resolve().parents[1]
+        light = Image.new('RGB', (1200, 1000), 'white')    # 10 mm to a pixel: a house of 7 x 5 m with a wide margin
+        pen = ImageDraw.Draw(light)
+        for wall in [(200, 300, 219, 799), (880, 300, 899, 799), (200, 300, 899, 319), (200, 780, 899, 799), (500, 300, 509, 549), (500, 640, 509, 799)]:
+            pen.rectangle(wall, fill='black')
+        pen.line((510, 550, 599, 550), fill='black', width=2)
+        pen.line((950, 100, 1150, 100), fill='black')
+        dark = ImageOps.invert(light).point(lambda v: 35 + v * 200 // 255)
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            light.save(base / 'light.png')
+            dark.save(base / 'dark.png')
+            browser = runtime.chromium.launch()
+
+            def opened(project):
+                editor.write(model.load(root / f'projects/{project}/plan.yaml'), base / 'editor.html')
+                page = browser.new_page()
+                page.set_content((base / 'editor.html').read_text())
+                page.set_default_timeout(5000)
+                return page
+
+            def choose(page, image):
+                page.click('#importFile')
+                page.set_input_files('#file', base / image)
+                expect(page.locator('#paper image')).to_be_visible()
+                page.fill('#known', '12000')
+
+            def export(page):
+                with page.expect_download() as download:
+                    page.click('#export')
+                return yaml.safe_load(download.value.path().read_text())
+
+            found = []
+            for image in ('light.png', 'dark.png'):
+                with self.subTest(image=image):
+                    page = opened('lagoon-apartment')
+                    choose(page, image)
+                    page.click('#detect')
+                    expect(page.locator('#matchCount')).to_contain_text('5 walls · 1 door')
+                    expect(page.locator('#summary')).to_contain_text('7000 × 5000 mm')
+                    page.click('#importNow')
+                    draft = export(page)
+                    self.assertEqual(draft['outline'], [[0, 0], [7000, 0], [7000, 5000], [0, 5000]])
+                    self.assertEqual(draft['reference']['origin_px'], [200, 300])
+                    self.assertAlmostEqual(model.parse(draft, base / 'draft.yaml').gross, 35)
+                    found.append([draft['walls'], draft['doors']])
+                    page.close()
+            self.assertEqual(*found)
+
+            page = opened('lagoon-apartment')              # onto a floor it fits on, then onto one that is too small
+            before = export(page)
+            choose(page, 'light.png')
+            page.click('#detect')
+            page.select_option('#destination', 'current')
+            expect(page.locator('#offsetX')).to_have_value('-2000')
+            page.click('#importNow')
+            expect(page.locator('#importDialog')).to_be_hidden()
+            after = export(page)
+            self.assertEqual(len(after['walls']), len(before['walls']) + 5)
+            self.assertEqual(after['reference']['origin_px'], [200, 300])
+            page.click('#undo')
+            self.assertEqual(export(page), before)
+            choose(page, 'light.png')
+            page.click('#detect')
+            page.select_option('#destination', 'current')
+            page.fill('#offsetX', '7000')
+            page.click('#importNow')
+            expect(page.locator('#importError')).to_contain_text('extend 1000 mm past this floor')
+            expect(page.locator('#offsetX')).to_have_value('7000')
+            page.click('#cancelImport')
+
+            choose(page, 'light.png')                      # traced by hand, then cut to the walls
+            page.click('#importNow')
+            expect(page.locator('#fitPlan')).to_be_hidden()
+            page.evaluate('''() => edit(() => {
+                plan.walls.push([2000, 3000, 9000, 3200], [2000, 3000, 2200, 8000], {path: [[8900, 3100], [5000, 7900]], thickness: 200});
+                plan.windows = [{at: [2000, 4000, 2200, 5000]}];
+                plan.doors = [{line: [7600, 4700, 7000, 5438], swing: 'left', hinge: 'top'}];
+                plan.items = [{type: 'plant', at: [3000, 4000]}];
+                plan.dimensions = [{across: [2000, 9000], line: 2500, mm: 7000}, {down: [3000, 8000], line: 1500, mm: 5000}, {between: [2000, 3000, 5000, 7000], mm: 5000}];
+            })''')
+            whole = export(page)
+            page.click('#fitPlan')
+            draft = export(page)
+            self.assertEqual(draft['outline'], [[0, 0], [7000, 0], [7000, 5000], [0, 5000]])
+            self.assertEqual(draft['walls'], [[0, 0, 7000, 200], [0, 0, 200, 5000], dict(path=[[6900, 100], [3000, 4900]], thickness=200)])
+            self.assertEqual([draft['windows'][0]['at'], draft['doors'][0]['line'], draft['items'][0]['at']], [[0, 1000, 200, 2000], [5600, 1700, 5000, 2438], [1000, 1000]])
+            self.assertEqual([draft['dimensions'][0]['across'], draft['dimensions'][0]['line'], draft['dimensions'][1]['down'], draft['dimensions'][1]['line'], draft['dimensions'][2]['between']],
+                             [[0, 7000], -500, [0, 5000], -500, [0, 0, 3000, 4000]])
+            self.assertEqual(draft['rooms'][0]['rects'], [[0, 0, 7000, 5000]])
+            self.assertEqual(draft['reference']['origin_px'], [200, 300])
+            model.parse(draft, base / 'draft.yaml')
+            page.click('#undo')
+            self.assertEqual(export(page), whole)
             browser.close()
 
     def test_editor(self):
