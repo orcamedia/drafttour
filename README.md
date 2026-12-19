@@ -1,0 +1,138 @@
+# plan2tour
+
+**One text file in. CAD drawing, 3D web tour and VR walkthrough out.**
+
+![Overview of the example studio](docs/overview.png)
+![Walking through the example studio](docs/walk.png)
+
+Describe a floor plan in one text file and get an editable DXF, a print-ready A3 sheet and a furnished 3D tour in a
+single HTML file that works on phones, computers and VR headsets. Every size is shown in millimetres and in feet and
+decimal inches (`5' 8.9"`).
+
+## Install
+
+You need Python 3.12 or newer. On macOS or Linux, with [uv](https://docs.astral.sh/uv/):
+
+    git clone https://github.com/orcamedia/plan2tour.git
+    cd plan2tour
+    uv venv .venv --python 3.12
+    uv pip install --python .venv/bin/python -r requirements.txt
+    .venv/bin/python build.py _starter          # builds the example into projects/_starter/output/
+
+Optional: the tour check needs a browser (`.venv/bin/playwright install chromium`, or Chrome). Realistic light needs
+Blender 5 and Node; if they are not found, set `BLENDER` or `NODE` to their full path. The VR test server needs openssl.
+Developed on macOS; Windows and Linux are untested.
+
+## Use it with Claude
+
+This folder is also a Claude Code skill: [SKILL.md](SKILL.md) teaches Claude to read a floor plan image, write the
+project file, build it and check the result. Clone it to `~/.claude/skills/plan2tour`, install it as above, then
+give Claude a floor plan and ask for a 3D tour. Without Claude, write the project file yourself as described below.
+
+## Make a new tour
+
+1. **Start a project**
+
+       .venv/bin/python build.py --new "Acme House"
+
+2. **Edit `projects/acme-house/plan.yaml`.** It starts as a small working example with every setting explained.
+   Ask the client for the original DWG or DXF first: exact sizes save a lot of tracing. With only an image,
+   measure it in pixels and multiply by `mm_per_px` (a written dimension divided by its length in pixels).
+
+3. **Build it**
+
+       .venv/bin/python build.py acme-house
+
+4. **Check it.** If you filled in `reference`, open `output/check-against-original.png`. It draws your plan over the
+   client's image: walls in red, windows and furniture in blue, doors in green.
+
+5. **Bake the light** when the layout is final (about 2 to 3 minutes on an M5 Pro):
+
+       .venv/bin/python build.py acme-house --bake
+
+   Blender works out how light spreads through the rooms, and the tour shows the result. It is kept in
+   `projects/<name>/light/`. If you then change walls, furniture or ceiling fittings, the tour goes back to simple
+   live light until you bake again; the build tells you. Renaming rooms or editing notes does not need a new bake.
+
+6. **Check the tour.** This opens it in a hidden browser, walks into every room, plays the tour and tests the phone
+   layout. It lists anything wrong and saves pictures of every view in `output/check/`:
+
+       .venv/bin/python build.py acme-house --check
+
+## See it in VR
+
+The tour has a **View in VR** button on headsets such as Meta Quest. It only works from a secure web address
+(`https://`), not from a file opened on the headset. Two ways:
+
+- **On your own Wi-Fi:** build the project, then run the line below and type the address it prints into the headset's
+  browser. It warns about the certificate, which was made on your computer: choose Advanced, then Proceed. Anyone on
+  the same network can open the tour until you press Ctrl+C.
+
+      .venv/bin/python build.py acme-house --vr
+
+- **For clients:** put `<name>-tour.html` on any `https://` web host and send the link.
+
+| In VR | Controllers |
+| --- | --- |
+| Move | Hold the trigger, point at the floor, let go |
+| Walk | Left stick |
+| Turn | Right stick |
+| Room list | A or X, or point up and press the trigger |
+| Next stop of the tour | B or Y |
+
+With hand tracking, pinch instead of pressing the trigger. Seated visitors are raised to standing eye height.
+The VR part is `plan2tour/viewer/vr.js`. `build.py --check` does not test it.
+
+## What you get, in `projects/<name>/output/`
+
+| File | Use |
+|---|---|
+| `<name>-floor-plan.dxf` | Editable CAD drawing, 1:1 in mm. AutoCAD can save it as DWG |
+| `<name>-floor-plan.pdf` and `.png` | A3 sheet. Print at 100% |
+| `<name>-tour.html` | The tour, all in one file. Send it, host it or double-click it. Works offline (with a plainer font) |
+| `check-against-original.png` | Tracing check, only with `reference` |
+
+## What the build checks for you
+
+It stops when:
+- a written dimension does not match the positions you entered
+- a room size does not match its shape, or a room lies outside the building
+- a setting, furniture type or room name is misspelled
+
+It warns when a room cannot be reached on foot, or overlaps a wall.
+
+## Rules worth keeping
+
+- Put `~` before any room side that was scaled from an image, so it is shown as approximate.
+- Mark furniture that is not on the client's plan with `added: true`. It stays off the CAD drawing.
+- Ceiling fittings are placed automatically. To design them, use `fittings` (track, pendant, downlight, panel, cove,
+  aircon); the starter file shows each one.
+- Set the look with `palette` and `sun`, and lift a dark room with `brightness`. The starter file explains them.
+- List every assumption in `notes`. Visitors see them under "What is assumed".
+
+## Limits
+
+- One floor per project.
+- Walls, doors and furniture must run straight across or straight down. No angled or curved walls.
+- In CAD, stretching a dimension updates the mm but not the feet and inches. Change `plan.yaml` and rebuild instead.
+
+## Where things are
+
+- `projects/`: one folder per job. `_starter` is the example that new projects copy.
+- `plan2tour/`: the shared code. A change here reaches a project the next time it is built.
+  - `model.py` reads and checks the plan, `cad.py` draws it, `web.py` writes the tour
+  - `symbols.py` has the 2D furniture; `viewer/scene.js` has the 3D furniture (`MAKE`), materials and
+    ceiling fittings. A new type needs both
+  - `viewer/app.js` is the page itself, `bake/` runs Blender, `vendor/` is the copy of three.js the bake uses (MIT)
+
+Projects you add under `projects/` are ignored by git, so client plans are not shared by accident. They can also live
+elsewhere: add `--projects some/folder` to any command.
+
+## Licence and credits
+
+MIT, see [LICENSE](LICENSE). Copyright 2026 Orca Media Group.
+
+Contributors: Ibrahim Areef, Hamdhoon W.
+
+Includes [three.js](https://threejs.org) (MIT, `plan2tour/vendor/LICENSE`). Parts of the
+viewer's page and styling are adapted from the `floorplan-walkthrough` skill by Hamdhoon W, used with permission.

@@ -1,0 +1,224 @@
+"""Draw the plan as a 1:1 mm DXF with native dimensions, plus an A3 PDF and PNG."""
+import math
+import ezdxf
+import matplotlib
+from matplotlib.backends.backend_agg import FigureCanvasAgg
+from matplotlib.figure import Figure
+from ezdxf.addons.drawing import Frontend, RenderContext
+from ezdxf.addons.drawing.matplotlib import MatplotlibBackend
+from ezdxf.addons.drawing.config import BackgroundPolicy, Configuration
+from ezdxf.fonts import fonts
+from ezdxf.enums import TextEntityAlignment as TA
+from .model import ft_in, polys
+from .symbols import SYMBOLS
+
+SCALES = [10, 20, 25, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500]
+LAYERS = [('A-WALL', 7, 35), ('A-WALL-FILL', 8, 0), ('A-COLUMN', 134, 30), ('A-COLUMN-GRID', 1, 9), ('A-DOOR', 32, 25),
+          ('A-DOOR-SWING', 1, 13), ('A-WINDOW', 150, 18), ('A-EXT-FEATURE', 42, 18), ('A-PARTITION', 7, 18), ('A-FIXTURE', 1, 18),
+          ('A-JOINERY', 8, 18), ('A-FURNITURE', 8, 18), ('A-WORKSTATION', 94, 20), ('A-CONTEXT', 9, 13), ('A-TEXT', 7, 18),
+          ('A-DIM', 8, 13), ('S-TITLE', 7, 35), ('S-VIEWPORT', 9, 0)]
+VW, VH = 302, 277                                        # drawing area on the A3 sheet, mm
+
+
+def draw(m, out, stem):
+    H = m.depth
+    P = lambda x, d: (x, H - d)
+    x0, d0, x1, d1 = m.extent
+    need = max((x1 - x0 + 500) / VW, (d1 - d0 + 500) / VH)
+    scale = m.scale or next((s for s in SCALES if s >= need), math.ceil(need))
+    K = scale / 75                                        # annotation sizes follow the sheet scale
+    doc = ezdxf.new('R2013', setup=['linetypes'])
+    doc.units = ezdxf.units.MM
+    doc.styles.add('PLAN', font='arial.ttf')
+    for n, c, lw in LAYERS:
+        doc.layers.add(n, color=c, lineweight=lw)
+    doc.layers.get('S-VIEWPORT').dxf.plot = 0
+    msp = doc.modelspace()
+
+    def line(a, b, c, e, layer):
+        msp.add_line(P(a, b), P(c, e), dxfattribs={'layer': layer})
+
+    def ring(pts, layer, close=True):
+        msp.add_lwpolyline([P(*p) for p in pts], close=close, dxfattribs={'layer': layer})
+
+    def rect(a, b, c, e, layer):
+        ring([(a, b), (c, b), (c, e), (a, e)], layer)
+
+    def solid(rings, layer):
+        h = msp.add_hatch(color=256, dxfattribs={'layer': layer})
+        for i, r in enumerate(rings):
+            h.paths.add_polyline_path([P(*p) for p in r], is_closed=True, flags=1 if i == 0 else 16)
+
+    for rings in polys(m.wall_shape):
+        solid(rings, 'A-WALL-FILL')
+        for r in rings:
+            ring(r, 'A-WALL')
+    for w in m.windows:
+        a, b, c, e = w.at
+        rect(a, b, c, e, 'A-WINDOW')
+        u0, u1, s0, s1 = (b, e, a, c) if w.v else (a, c, b, e)
+        along = lambda s, p, q: line(s, p, s, q, 'A-WINDOW') if w.v else line(p, s, q, s, 'A-WINDOW')
+        cross = lambda u: line(s0, u, s1, u, 'A-WINDOW') if w.v else line(u, s0, u, s1, 'A-WINDOW')
+        if w.glazed:
+            for f in (1 / 3, 2 / 3):
+                along(s0 + (s1 - s0) * f, u0, u1)
+            for u in w.joints:
+                cross(u)
+        else:
+            along((s0 + s1) / 2, u0 + 50, u1 - 50)
+            for u in (u0 + 50, u1 - 50, *(j + k for j in w.joints for k in (-25, 25))):
+                cross(u)
+    for h in m.hoods:
+        a, b, c, e = h.at
+        rect(a, b, c, e, 'A-EXT-FEATURE')
+        rect(a + 50, b + 50, c - 50, e - 50, 'A-EXT-FEATURE')
+    for pts in m.cladding:
+        solid([pts], 'A-EXT-FEATURE')
+        ring(pts, 'A-EXT-FEATURE')
+    for x, d, w, l in m.columns:
+        q = (x - w / 2, d - l / 2, x + w / 2, d + l / 2)
+        solid([[(q[0], q[1]), (q[2], q[1]), (q[2], q[3]), (q[0], q[3])]], 'A-COLUMN')
+        rect(*q, 'A-COLUMN')
+        line(x - w * .325, d, x + w * .325, d, 'A-COLUMN-GRID')
+        line(x, d - l * .325, x, d + l * .325, 'A-COLUMN-GRID')
+    for o in m.doors:
+        a, b, c, e = o.at
+        f = o.frame
+        for q in ([(a, b - f, c, b), (a, e, c, e + f)] if o.v else [(a - f, b, a, e), (c, b, c + f, e)]):
+            rect(*q, 'A-DOOR')
+        if o.double:
+            for q in ([(a, b, a, e), (c, b, c, e)] if o.v else [(a, b, c, b), (a, e, c, e)]):
+                line(*q, 'A-DOOR')
+        for k in o.leaves:
+            (x, d), (ox, od), (sx, sd), w = k['h'], k['open'], k['shut'], k['w']
+            p, q = (x + ox * w + sx * 40, d + od * w + sd * 40), (x, d)
+            rect(min(p[0], q[0]), min(p[1], q[1]), max(p[0], q[0]), max(p[1], q[1]), 'A-DOOR')
+            s, t = math.degrees(math.atan2(-od, ox)) % 360, math.degrees(math.atan2(-sd, sx)) % 360
+            msp.add_arc(P(x, d), w, *((s, t) if (t - s) % 360 < 180 else (t, s)), dxfattribs={'layer': 'A-DOOR-SWING'})
+    for p in m.partitions:
+        a, b, c, e = p.line
+        for u, v in (p.segs if p.drawn else [(b, e) if p.v else (a, c)]):
+            for s in ((-p.thickness / 2, p.thickness / 2) if p.thickness else (0,)):
+                line(*((a + s, u, a + s, v) if p.v else (u, b + s, v, b + s)), 'A-PARTITION')
+    for i in m.items:
+        if i.added:
+            continue
+        name = f'{i.type}_{i.w:g}x{i.l:g}' + (f'_{i.opts["seats"]}' if 'seats' in i.opts else '') + ('_ends' if i.opts.get('ends') else '')
+        name = name.upper().replace('.', '_')
+        layer, outline, detail = SYMBOLS[i.type](i.w, i.l, i.opts)
+        if name not in doc.blocks:
+            blk = doc.blocks.new(name)
+            for s in outline + detail:
+                if s[0] == 'c':
+                    blk.add_circle(s[1:3], s[3], dxfattribs={'layer': layer})
+                else:
+                    blk.add_lwpolyline(s[1], format='xyb', close=s[2], dxfattribs={'layer': layer})
+        msp.add_blockref(name, P(i.x, i.d), dxfattribs={'layer': layer, 'rotation': i.turn * 90})
+    for q in m.context.lines:
+        line(*q, 'A-CONTEXT')
+    for q in m.context.rects:
+        rect(*q, 'A-CONTEXT')
+    for x, d, r, s, t in m.context.arcs:
+        msp.add_arc(P(x, d), r, s, t, dxfattribs={'layer': 'A-CONTEXT'})
+
+    def text(s, x, d, h):
+        msp.add_text(s, height=h, dxfattribs={'layer': 'A-TEXT', 'style': 'PLAN'}).set_placement(P(x, d), align=TA.MIDDLE_CENTER)
+    for r in m.rooms:
+        if r.label:
+            text(r.label, *r.pin, r.label_height * K)
+    for t in m.labels:
+        text(t.text, *t.at, t.height * K)
+
+    th = 200 * K
+    ds = doc.dimstyles.new('MM_FTIN')
+    for key, v in dict(dimtxsty='PLAN', dimtxt=th, dimlfac=1, dimscale=1, dimdec=0, dimrnd=0, dimzin=8, dimtad=1, dimgap=60 * K,
+                       dimtsz=90 * K, dimasz=90 * K, dimexo=120 * K, dimexe=120 * K, dimdle=0, dimclrd=8, dimclre=8, dimclrt=7,
+                       dimtih=0, dimtoh=0, dimtix=1, dimtofl=1).items():
+        ds.dxf.set(key, v)
+    for q in (q for q in m.dims if not q.tour_only):
+        p1, p2 = ((q.ext[0], q.a), (q.ext[1], q.b)) if q.v else ((q.a, q.ext[0]), (q.b, q.ext[1]))
+        o = msp.add_linear_dim(base=P(q.line, q.a) if q.v else P(q.a, q.line), p1=P(*p1), p2=P(*p2), angle=90 if q.v else 0,
+                               dimstyle='MM_FTIN', dxfattribs={'layer': 'A-DIM'})
+        o.render()
+        e = o.dimension
+        mm = e.get_measurement()
+        assert abs(mm - q.mm) < .02, (mm, q.mm)
+        e.dxf.text = f'<>\\X{ft_in(mm)}'                  # mm above the line, feet and inches below
+        blk = e.get_geometry_block()
+        for t in [t for t in blk if t.dxftype() in ('TEXT', 'MTEXT')]:
+            blk.delete_entity(t)
+        off, mid = th / 2 + 70 * K, (q.a + q.b) / 2
+        up, dn = ((P(q.line - off, mid), P(q.line + off, mid)) if q.v else (P(mid, q.line - off), P(mid, q.line + off)))
+        for s, pos, col in ((f'{mm:.0f}', up, 7), (ft_in(mm), dn, 150)):
+            blk.add_mtext(s, dxfattribs={'style': 'PLAN', 'char_height': th, 'insert': pos, 'attachment_point': 5,
+                                         'rotation': 90 if q.v else 0, 'color': col, 'layer': 'A-DIM'})
+
+    sheet(doc, m, scale, (x0 + x1) / 2, H - (d0 + d1) / 2)
+    doc.set_modelspace_vport(height=VH * scale, center=((x0 + x1) / 2, H - (d0 + d1) / 2))
+    dxf, pdf = out / f'{stem}.dxf', out / f'{stem}.pdf'
+    doc.saveas(dxf)
+    d2 = ezdxf.readfile(dxf)                              # render what was saved, not what is in memory
+    errors = d2.audit().errors
+    if errors:
+        raise RuntimeError(f'The DXF has errors: {errors[:3]}')
+    fig = Figure(figsize=(420 / 25.4, 297 / 25.4), dpi=200, facecolor='white')      # A3, so 1 drawing unit prints as 1 mm
+    FigureCanvasAgg(fig)
+    ax = fig.add_axes((0, 0, 1, 1))
+    config = Configuration(background_policy=BackgroundPolicy.WHITE, lineweight_scaling=72 / 25.4, min_lineweight=.14)
+    Frontend(RenderContext(d2), MatplotlibBackend(ax, adjust_figure=False), config=config).draw_layout(d2.paperspace('A3 Sheet'))
+    ax.set(xlim=(0, 420), ylim=(0, 297), aspect='auto')
+    with matplotlib.rc_context({'pdf.fonttype': 42}):
+        fig.savefig(pdf, metadata={'Creator': 'plan2tour'})
+    fig.savefig(out / f'{stem}.png')
+    return scale
+
+
+def sheet(doc, m, scale, cx, cy):
+    ps = doc.paperspace('Layout1')
+    doc.layouts.rename('Layout1', 'A3 Sheet')
+    ps.page_setup(size=(420, 297), margins=(0, 0, 0, 0), units='mm')
+    vp = ps.add_viewport(center=(10 + VW / 2, 148.5), size=(VW, VH), view_center_point=(cx, cy), view_height=VH * scale, status=2)
+    vp.dxf.layer = 'S-VIEWPORT'
+    X = 324
+
+    def line(*p, lw=25):
+        ps.add_line(p[:2], p[2:], dxfattribs={'layer': 'S-TITLE', 'lineweight': lw})
+
+    def text(s, x, y, h, color=7):
+        ps.add_text(s, height=h, dxfattribs={'layer': 'S-TITLE', 'style': 'PLAN', 'color': color}).set_placement((x, y), align=TA.LEFT)
+
+    ps.add_lwpolyline([(10, 10), (410, 10), (410, 287), (10, 287)], close=True, dxfattribs={'layer': 'S-TITLE', 'lineweight': 50})
+    line(318, 10, 318, 287, lw=50)
+    title = m.name.upper()
+    text(title, X, 268, min(8, 80 / max(1, fonts.make_font('arial.ttf', 1).text_width(title))))
+    text('Floor Plan', X, 257, 5)
+    line(318, 250, 410, 250)
+    for label, v, y in (('AREA', m.area, 241), ('SCALE', f'1:{scale} at A3', 224), ('DATE', m.date, 207)):
+        if v:
+            text(label, X, y, 2.5, 8)
+            text(v, X, y - 7, 4)
+    line(318, 193, 410, 193)
+    text('HOW TO READ THE DIMENSIONS', X, 184, 2.5, 8)
+    text('1750', X + 14, 175.2, 2.7)
+    line(X, 173.5, X + 36, 173.5, lw=13)
+    for x in (X, X + 36):
+        line(x - 1.2, 172.3, x + 1.2, 174.7, lw=13)
+        line(x, 171.5, x, 175.5, lw=13)
+    text(ft_in(1750), X + 13, 169.2, 2.7, 150)
+    text('millimetres', X + 44, 175.2, 2.7)
+    text('feet and decimal inches', X + 44, 169.2, 2.7, 150)
+    line(318, 162, 410, 162)
+    text('DIMENSION CONVERSION', X, 153, 2.5, 8)
+    vals = sorted({round(q.mm) for q in m.dims if not q.tour_only}, reverse=True)
+    for c in range(0, min(len(vals), 32), 16):
+        x = X + c / 16 * 43
+        text('mm', x, 146, 2.7, 8)
+        text('ft  in', x + (22 if len(vals) <= 16 else 14), 146, 2.7, 150)
+        for i, v in enumerate(vals[c:c + 16]):
+            text(str(v), x, 140 - 5.2 * i, 2.7)
+            text(ft_in(v), x + (22 if len(vals) <= 16 else 14), 140 - 5.2 * i, 2.7, 150)
+    line(318, 56, 410, 56)
+    text('NOTES', X, 48, 2.5, 8)
+    for i, s in enumerate(['Dimensions are taken from the supplied plan.', 'Items without a dimension were scaled from the',
+                           'supplied image and are approximate.', 'Check all sizes on site before building or ordering.']):
+        text(s, X, 42 - 5 * i, 2.5)

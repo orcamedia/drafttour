@@ -1,0 +1,68 @@
+"""Open the finished tour in a hidden browser, go through every view and list what is wrong.
+
+Pictures of every view are saved for a quick look. Nothing is sent anywhere: the page is opened from disk.
+"""
+import sys
+
+
+def run(page, shots):
+    try:
+        from playwright.sync_api import Error, sync_playwright
+    except ImportError:
+        sys.exit('The tour check needs Playwright: uv pip install --python .venv/bin/python playwright, then .venv/bin/playwright install chromium')
+    shots.mkdir(exist_ok=True)
+    for old in shots.glob('*.png'):
+        old.unlink()
+    bad = []
+    gl = ['--use-angle=metal'] if sys.platform == 'darwin' else ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+    with sync_playwright() as p:
+        try:
+            b = p.chromium.launch(args=[*gl, '--ignore-gpu-blocklist'])
+        except Error:
+            b = p.chromium.launch(channel='chrome', args=[*gl, '--ignore-gpu-blocklist'])    # the installed Chrome
+
+        def open_page(**how):
+            g = b.new_context(**how).new_page()
+            g.on('pageerror', lambda e: bad.append(f'page error: {e}'))
+            g.on('console', lambda q: bad.append('page error: ' + q.text[:200]) if q.type == 'error' and 'ERR_' not in q.text else None)
+            g.goto(page.resolve().as_uri())
+            g.wait_for_function("window.__kit && !document.getElementById('say').textContent.includes('Loading')", timeout=60000)
+            g.wait_for_timeout(1200)
+            return g
+
+        g = open_page(viewport=dict(width=1280, height=800))
+
+        def shot(name, wait=1100):
+            g.wait_for_timeout(wait)
+            g.screenshot(path=shots / f'{name}.png')
+        shot('1-overview')
+        labels = lambda q, where: [bad.append(f'the label of "{n}" does not fit in the {where}. Move its pin or give it a short name') for n in q.evaluate('__kit.hidden()')]
+        labels(g, 'overview')
+        g.click('#tLow'); shot('2-low-walls'); g.click('#tLow')
+        g.click('#mPlan'); shot('3-top-down'); labels(g, 'top view'); g.click('#bLine'); shot('4-line-drawing'); g.click('#bLine')
+        g.click('#mWalk'); shot('5-walk-start')
+        for i, name in enumerate(g.evaluate('__kit.rooms')):
+            g.evaluate('i => __kit.enter(i)', i)
+            shot(f'6-room-{i + 1:02d}', 500)
+            if not g.evaluate('__kit.free()'): bad.append(f'room "{name}": the visitor stands inside something')
+            if g.evaluate('__kit.inRoom()') != name: bad.append(f'room "{name}": the visitor stands in {g.evaluate("__kit.inRoom()") or "a doorway"} instead')
+            far = g.evaluate('__kit.ahead()')
+            if far < .6: bad.append(f'room "{name}": the view is blocked by something {far:.1f} m away. Change stand or look')
+            moved = False
+            for key in 'wasd':                                # at least one direction must be open
+                a = g.evaluate('__kit.at()'); g.keyboard.down(key); g.wait_for_timeout(180); g.keyboard.up(key)
+                moved = moved or g.evaluate('__kit.at()') != a
+            if not moved: bad.append(f'room "{name}": the visitor cannot move')
+        t = g.evaluate('__kit.tour()')
+        bad += t['bad']
+        if not t['done']: bad.append('the tour does not reach its end')
+        print(f"  tour length: about {t['seconds']:.0f} seconds")
+        m = open_page(viewport=dict(width=390, height=780), device_scale_factor=2, has_touch=True, is_mobile=True, color_scheme='dark')
+        m.screenshot(path=shots / '7-phone-overview.png')
+        labels(m, 'phone overview')
+        if m.evaluate('document.documentElement.scrollWidth') > 390: bad.append('the page is wider than a phone screen')
+        m.tap('#mWalk'); m.wait_for_timeout(900); m.screenshot(path=shots / '8-phone-walk.png')
+        box = [m.locator(i).bounding_box() for i in ('#sMove', '#mini', '#sLook')]
+        if any(p['x'] + p['width'] > q['x'] for p, q in zip(box, box[1:])) or box[0]['x'] < 0 or box[2]['x'] + box[2]['width'] > 390: bad.append('the joysticks and the map overlap on a phone')
+        b.close()
+    return bad

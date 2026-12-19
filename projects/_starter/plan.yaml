@@ -1,0 +1,95 @@
+# Example plan: a made-up studio. Replace everything with your client's plan, then run build.py again.
+#
+# All numbers are millimetres, measured from the OUTER TOP-LEFT corner of the building:
+#   x goes to the right, d goes down the page. Rectangles are [left, top, right, bottom].
+
+name: Example studio
+# area: 48 Sqm / 517 Sqft        # as written on the plan. Leave out to use the area of the outline
+# date: 1 January 2027           # shown on the A3 sheet
+accent: "#8a5622"                # button and label colour; accent_dark is used in dark mode
+accent_dark: "#e0b27c"
+ceiling: 2700                    # plans rarely give heights: say so in notes if you assume them
+door_height: 2100
+
+# To check your tracing, put the client's image in this folder and fill this in. The build then draws
+# your plan over it. mm_per_px = a written dimension / its length in pixels.
+# reference: {image: source/plan.png, mm_per_px: 14.255, origin_px: [153, 162]}
+
+outline: [[0, 0], [8000, 0], [8000, 6000], [0, 6000]]
+
+walls:
+  - [0, 0, 8000, 150]
+  - [0, 5850, 8000, 6000]
+  - [0, 0, 150, 6000]
+  - [7850, 0, 8000, 6000]
+  - [4900, 150, 5000, 5850]      # wall down the middle
+  - [5000, 2400, 7850, 2500]     # between bathroom and bedroom
+
+columns:                         # centre x, centre d, size (or width, depth)
+  - [2500, 300, 300]
+
+doors:                           # at = the clear opening. swing = the way it opens. hinge = which end it turns on
+  - {at: [4900, 1200, 5000, 1900], swing: right, hinge: top}
+  - {at: [4900, 3000, 5000, 3800], swing: right, hinge: bottom}
+  - {at: [1200, 5850, 2800, 6000], swing: up, double: true, outside: true}   # outside: visitors stay inside
+
+windows:                         # optional: sill, head (heights), glazed: true for floor-to-ceiling glass
+  - {at: [800, 0, 2000, 150]}
+  - {at: [0, 2000, 150, 4400], glazed: true}
+  - {at: [7850, 3500, 8000, 5000]}
+  - {at: [6000, 0, 6700, 150], sill: 1500}
+
+partitions:                      # thin glass screens, with gaps to walk through
+  - {line: [3200, 3600, 4900, 3600], gaps: [[3200, 4000]]}
+
+items:
+  # types: bar basin bed bench box cabinet coffee_table counter cupboard desk divider fridge kitchen plant rug screen shelf sofa table wc
+  # box is for anything else: give height, and material (see palette). ends: true adds chairs at a table's ends
+  # a plant can stand on something: above_floor: 720 is the height of the surface in mm
+  # at = footprint, face = the way its front points (up, down, left, right)
+  - {type: sofa, at: [300, 600, 1200, 2600], face: right}
+  - {type: coffee_table, at: [1600, 1200, 2100, 2100]}
+  - {type: desk, at: [3500, 4900, 4750, 5530], face: up}
+  - {type: basin, at: [5300, 150, 5800, 600]}
+  - {type: wc, at: [7000, 150, 7390, 850]}
+  - {type: bed, at: [5700, 3000, 7700, 4500], face: left}
+  - {type: cupboard, at: [5900, 5250, 7700, 5850], face: up}
+  # added: true = not on the client's plan. It shows in the tour with a switch, and stays off the CAD drawing
+  - {type: kitchen, at: [2800, 150, 4900, 750], added: true}
+  - {type: rug, at: [1000, 500, 3000, 2700], added: true}
+  - {type: box, at: [7400, 2540, 7840, 2950], height: 480, material: oak, added: true}
+  - {type: plant, at: [450, 5500], added: true}
+
+# Ceiling fittings light the rooms. Left out, they are placed automatically. To choose them yourself:
+# fittings:
+#   - {type: track, line: [600, 2000, 4500, 2000]}                            # rail with lamps and spots
+#   - {type: pendant, at: [3850, 1500], length: 1200, height: 1950, along: down}
+#   - {type: downlight, at: [6400, 1300]}
+#   - {type: panel, at: [600, 600, 3000, 2600]}                               # oak ceiling panel with lit edges
+#   - {type: cove, line: [200, 180, 4800, 180]}                               # light strip washing a wall
+#   - {type: aircon, at: [2500, 4000]}
+
+# Optional look. Both change the light, so bake again afterwards
+# palette: {oak: "#b48a5a", floor: "#a98560", wall: "#f0ece4", fabric: "#5a6b70"}   # a wrong name lists them all
+# sun: [-15.8, 15, 13.4]         # where the sun stands: right, up, down the page
+
+# short: label used when there is little space. brightness: 1.3 shows a dark room brighter
+rooms:                           # size: put ~ before a side that was not written on the plan
+  - {name: Living room, rects: [[150, 150, 4900, 5850]], size: [4750, ~5700], pin: [2300, 2900], stand: [2600, 4800], look: [1500, 500]}
+  - {name: Bathroom, rects: [[5000, 150, 7850, 2400]], size: [2850, ~2250], floor: tile, stand: [5900, 1900], look: [6600, 200]}
+  - {name: Bedroom, short: Bed, brightness: 1.35, rects: [[5000, 2500, 7850, 5850]], size: [2850, ~3350], stand: [5400, 5000], look: [7600, 3300]}
+
+start: {at: [2000, 5300], look: [2000, 500]}
+tour: [Living room, Bathroom, Bedroom]
+
+dimensions:                      # every size written on the plan. line = where to draw it. mm = the written number
+  - {across: [0, 8000], line: -1500, mm: 8000}
+  - {across: [150, 4900], line: -750, mm: 4750}
+  - {across: [5000, 7850], line: -750, mm: 2850}
+  - {down: [0, 6000], line: -900, mm: 6000}
+
+  # suffix: "*" marks a doubtful figure; explain it in notes. tour_only: true shows a size that is not on the
+  # client's plan, for example the real clear space, drawn on the floor. It stays off the CAD drawing
+
+notes:                           # listed under "What is assumed". {900} is written as 900 mm (2' 11.4")
+  - This is a made-up example plan.

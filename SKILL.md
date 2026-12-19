@@ -1,0 +1,64 @@
+---
+name: plan2tour
+description: Turn a floor plan (image, PDF, CAD file or written measurements) into an editable CAD drawing, a print-ready A3 sheet and a furnished, to-scale 3D web tour that also works in VR. Use when someone wants a floor plan redrawn, measured in mm and feet, made into a 3D model, virtual tour or walkthrough, or viewed on a headset such as Meta Quest.
+---
+
+# Floor plan to CAD drawing, 3D tour and VR
+
+You write one file, `plan.yaml`. The scripts in this skill's folder (called SKILL below) do the rest. Do not edit the
+scripts for a normal job, and keep the person's project in their own folder, not in the skill.
+
+## Set up once
+
+If `SKILL/.venv` is missing, follow "Install" in `SKILL/README.md`. Then, from the person's working folder:
+
+    SKILL/.venv/bin/python SKILL/build.py --projects . --new "Project name"
+
+This creates `project-name/plan.yaml`: a working example that explains every setting. Read it in full before editing;
+it is the reference for the format. Replace the example's contents, do not add to them.
+
+## 1. Read the plan
+
+- Ask whether a DWG or DXF exists. Exact sizes beat tracing.
+- Look at the whole image, then enlarged crops of every part. List each written dimension, wall, door and its swing,
+  window, column and fixture.
+- Get `mm_per_px` from the longest written dimension and confirm it on two others, across and down.
+- Add up each chain of dimensions. If it does not match the overall size, keep the figure as written, mark it with
+  `suffix: "*"`, explain it in `notes` and tell the person. Never change a written figure silently.
+
+## 2. Write plan.yaml
+
+- Millimetres from the outer top-left corner: x right, d down. Walls, doors and furniture must be straight across or
+  down, on one floor. If the plan has angled walls, curves or several floors, say so before starting.
+- Put `~` before room sides you scaled from the image.
+- Draw what the plan shows. Furniture you add gets `added: true`.
+- Do not invent doors or walls. If something is unclear, choose the likeliest reading, put it in `notes`, and ask.
+- Copy the image into the project folder and fill in `reference`, so the tracing can be checked.
+
+## 3. Build and compare
+
+    SKILL/.venv/bin/python SKILL/build.py --projects . project-name
+
+Fix every error and `check:` warning. Open `output/check-against-original.png` and compare it with the plan: walls are
+red, windows and furniture blue, doors green. Correct anything more than a wall's thickness out, then build again.
+Also look at the A3 sheet (`.png`) for overlapping text.
+
+## 4. Check the tour
+
+    SKILL/.venv/bin/python SKILL/build.py --projects . project-name --check
+
+Passing is not enough: look at the pictures in `output/check/` for furniture in walls, blocked doors and dark rooms.
+
+## 5. Realistic light, when the layout is settled
+
+Add `--bake`. It needs Blender 5 and Node and takes a few minutes. Any later change to walls, furniture, fittings,
+`palette` or `sun` needs a new bake. Without it the tour uses simple live light and still works.
+
+## 6. Hand over
+
+- Give the paths of the DXF, PDF and `-tour.html`, and list the assumptions from `notes`.
+- The tour is one file that opens with a double-click. VR works only from an `https://` address. `--vr` serves the tour
+  to a headset on the same Wi-Fi until it is stopped: run it only when the person asks, and tell them that anyone on
+  that network can open it meanwhile.
+- A hosted tour shows the client's floor plan to anyone with the link. Ask before putting it online.
+- `--check` does not test VR. Say so unless it was tried on a headset.

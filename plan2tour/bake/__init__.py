@@ -1,0 +1,106 @@
+"""Realistic light for the tour. Blender works out how light spreads through the model once, and the tour shows the result.
+
+The result is kept in projects/<name>/light/. It belongs to one exact layout: after a change to walls, furniture or
+ceiling fittings the tour goes back to simple live light until it is baked again.
+"""
+import base64
+import hashlib
+import io
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+import numpy as np
+from PIL import Image
+from scipy.ndimage import gaussian_filter
+from .. import web
+
+HERE = Path(__file__).parent
+TOP = 3.2                                                  # brightest light that can be stored
+GEOMETRY = 'X Y ceil doorH outline plan columns solid windows hoods doors partitions items fittings palette sun'.split()
+
+
+class BakeError(Exception):
+    pass
+
+
+def light(m, project, bake, samples):
+    """Return (light.js to ship or None, one line saying which light the tour has)."""
+    plan = {k: v for k, v in web.data(m).items() if k in GEOMETRY}
+    plan['items'] = [{k: v for k, v in i.items() if k not in ('svg', 'detail')} for i in plan['items']]
+    text = json.dumps(plan, sort_keys=True)
+    key = hashlib.sha256((text + (HERE.parent / 'viewer/scene.js').read_text()).encode()).hexdigest()[:16]
+    kept = project / 'light' / 'light.js'
+    if bake:
+        kept.parent.mkdir(exist_ok=True)
+        t = time.time()
+        kept.write_text(run(text, key, samples))
+        return kept, f'baked in {time.time() - t:.0f} s, {kept.stat().st_size / 1e6:.1f} MB'
+    if not kept.exists():
+        return None, 'simple live light. Add --bake for realistic light'
+    if f'"{key}"' not in kept.read_text()[:100]:
+        return None, 'simple live light, because the layout changed since the last bake. Run again with --bake'
+    return kept, 'baked'
+
+
+def program(name, env, *places):
+    p = os.environ.get(env) or shutil.which(name) or next((p for p in places if Path(p).exists()), None)
+    if not p:
+        raise BakeError(f'{name} was not found. Install it, or set {env} to its full path')
+    return p
+
+
+def run(plan, key, samples):
+    node = program('node', 'NODE', '/usr/local/bin/node', '/opt/homebrew/bin/node')
+    blender = program('blender', 'BLENDER', '/Applications/Blender.app/Contents/MacOS/Blender', r'C:\Program Files\Blender Foundation\Blender\blender.exe')
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        (d / 'plan.json').write_text(plan)
+        r = subprocess.run([node, str(HERE / 'export.js'), str(d / 'plan.json'), str(d)], capture_output=True, text=True)
+        if r.returncode: raise BakeError(r.stderr[-1500:])
+        r = subprocess.run([blender, '-b', '--factory-startup', '--python-exit-code', '1', '-P', str(HERE / 'blender_bake.py'), '--', str(d), str(samples)], capture_output=True, text=True)
+        if r.returncode or 'BAKE done' not in r.stdout: raise BakeError((r.stdout + r.stderr)[-2500:])
+        if 'BAKE device CPU' in r.stdout: print('  no graphics chip found for Blender, so the bake ran on the processor')
+        if os.environ.get('BAKE_KEEP'): shutil.copytree(d, os.environ['BAKE_KEEP'], dirs_exist_ok=True)
+        return pack(d, key)
+
+
+def pack(d, key):
+    S = json.loads((d / 'scene.json').read_text())
+    raw = {p.stem: np.maximum(np.nan_to_num(np.load(p)), 0) for p in d.glob('*.npy')}
+    lit = raw['floor'].mean(2)
+    on = lit > lit.max() * 1e-4
+    tint = np.median(raw['floor'][on], axis=0)
+    k = .78 / np.median(lit[on]) * (tint.mean() / tint) ** .45   # same brightness for every project, and part of the yellow taken out
+    smooth = lambda a, s: np.stack([gaussian_filter(a[..., c], s, mode='nearest') for c in range(3)], -1)
+    for n in ('atlas', 'atlas0'):
+        if n in raw:
+            for p in S['panels']:
+                x, y, w, h, _ = p['lm']
+                raw[n][y:y + h, x:x + w] = smooth(raw[n][y:y + h, x:x + w], .6)
+    out = dict(key=key, top=TOP, n=S['total'])
+    for n, a in raw.items():
+        if n == 'small':
+            a = weld(a, d)
+            side = int(np.ceil(len(a) ** .5))
+            a = np.concatenate([a, np.zeros((side * side - len(a), 3))]).reshape(side, side, 3)
+            im, fmt, o = np.sqrt(np.clip(a * k / TOP, 0, 1)), 'PNG', dict(optimize=True)
+        else:
+            c = np.clip(a * k / TOP, 0, 1)
+            im, fmt, o = np.where(c <= .0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - .055), 'WEBP', dict(quality=96, method=6)
+        b = io.BytesIO()
+        Image.fromarray((im * 255 + .5).astype(np.uint8)).save(b, fmt, **o)
+        out[n] = f'data:image/{fmt.lower()};base64,' + base64.b64encode(b.getvalue()).decode()
+    return 'const LIGHT=' + json.dumps(out, separators=(',', ':')) + ';\n'
+
+
+def weld(a, d):
+    """Average the corners that meet at one point and face the same way, so small parts shade smoothly."""
+    pos = np.fromfile(d / 'pos.f32', np.float32).reshape(-1, 3)
+    nor = np.fromfile(d / 'nor.f32', np.float32).reshape(-1, 3)
+    _, i, n = np.unique(np.column_stack([np.round(pos * 1000), np.round(nor * 8)]).astype(np.int32), axis=0, return_inverse=True, return_counts=True)
+    i = i.ravel()
+    return np.stack([np.bincount(i, a[:, c]) / n for c in range(3)], -1)[i]
