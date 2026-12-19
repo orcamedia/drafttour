@@ -1,8 +1,10 @@
 """Write the web tour: the shared viewer plus this project's data."""
+import base64
+import io
 import html
 import json
 from pathlib import Path
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageOps
 from shapely.geometry import LineString
 from shapely.ops import unary_union
 from . import models, stairs
@@ -78,7 +80,17 @@ def write(m, out, light=None):
 def overlay(m, out):
     """Our walls, doors and furniture in red over the client's image, to spot tracing mistakes."""
     r = m.reference
-    im = Image.open(m.path.parent / r['image']).convert('RGB')
+    image = r['image']
+    if image.startswith('data:image/'):
+        payload = image.split(',', 1)[1]
+        if len(payload) > 23_000_000:
+            raise ValueError('Embedded drawing exceeds 16 MB')
+        with Image.open(io.BytesIO(base64.b64decode(payload, validate=True)), formats=['PNG', 'JPEG', 'WEBP']) as source:
+            if source.width * source.height > 16_000_000:
+                raise ValueError('Embedded drawing exceeds 16 megapixels')
+            im = ImageOps.exif_transpose(source).convert('RGB')
+    else:
+        im = Image.open(m.path.parent / image).convert('RGB')
     s = 2
     im = im.resize((im.width * s, im.height * s))
     g, (ox, oy), k = ImageDraw.Draw(im), r['origin_px'], r['mm_per_px']

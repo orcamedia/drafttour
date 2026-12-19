@@ -26,6 +26,19 @@ const draft=vm.runInContext(`
       assert.ok(Math.abs(moved.x-o.x-100)<1e-6&&Math.abs(moved.y-o.y-50)<1e-6&&Math.abs(moved.w-o.w)<1e-6,o.id+' moves as a whole');
       place(moved,o.x,o.y);
     }
+    const modeled=(plan.items||[]).filter(item=>item.model);
+    if(modeled.length){
+      // The live view batches models sharing a material. Count triangles after batching.
+      const triangles=scene=>scene.children.reduce((n,o)=>n+(o.isMesh?
+        (o.geometry.index?.count??o.geometry.attributes.position.count)/3:0),0);
+      const expected=modeled.reduce((count,item)=>count+library[item.model].triangles,0);
+      const live=makeModel(true);
+      const saved=plan.items;
+      plan.items=saved.filter(item=>!item.model);
+      const empty=makeModel(true);
+      plan.items=saved;
+      assert.equal(triangles(live)-triangles(empty),expected,'walkthrough includes every model part');
+    }
     const sceneTest=makeModel();
     assert.ok(sceneTest.children.length>20);
     for(const obj of sceneTest.children) if(obj.geometry) assert.ok(obj.geometry.attributes.position.array.every(Number.isFinite));

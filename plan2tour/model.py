@@ -478,7 +478,15 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     m.tour = (raw.get('tour') if not title else None) or [r.name for r in m.rooms]
     for t in m.tour:
         if not isinstance(t, str) or t not in names: bad.append(f'tour: there is no room called "{t}"')
-    if m.reference is not None: keys(m.reference, 'reference', 'reference', ('image', 'mm_per_px', 'origin_px'))
+    if m.reference is not None and keys(m.reference, 'reference', 'reference', ('image', 'mm_per_px', 'origin_px')):
+        ref = m.reference
+        if not isinstance(ref['image'], str) or not ref['image']:
+            bad.append('reference.image: expected an image path or embedded drawing')
+        elif ref['image'].startswith('data:') and not re.fullmatch(r'data:image/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+=*', ref['image']):
+            bad.append('reference.image: invalid embedded drawing')
+        if not number(ref['mm_per_px']) or ref['mm_per_px'] <= 0:
+            bad.append('reference.mm_per_px: expected a positive scale')
+        nums(ref['origin_px'], 2, 'reference.origin_px')
     stop()
 
     # height bands: the solid wall shape between each pair of heights where something changes

@@ -104,7 +104,10 @@ def main():
     for f in m.floors:
         f.path = project / 'plan.yaml'                     # the reference image lives in the project, also for a draft
         if f.reference:
-            web.overlay(f, out / f'check-against-original{f"-{f.level + 1}" if f.title else ""}.png')
+            try:
+                web.overlay(f, out / f'check-against-original{f"-{f.level + 1}" if f.title else ""}.png')
+            except (OSError, ValueError) as e:
+                sys.exit(f'Cannot open reference image: {e}')
     print(f'{m.name}: {sum(not q.tour_only for f in m.floors for q in f.dims)} dimensions match the drawing, outline {sum(f.gross for f in m.floors):.1f} sq m' + (f' on {len(m.floors)} floors' if len(m.floors) > 1 else '') + f', sheet 1:{scales[0]}')
     print('  light:', state)
     for w in m.warnings:

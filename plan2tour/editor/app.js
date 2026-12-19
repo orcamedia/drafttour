@@ -1,7 +1,8 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const {raw, models, shapes, source, library} = DATA;
-const X = Math.max(...models.map(m => m.X)), Y = Math.max(...models.map(m => m.Y)), span = Math.max(X, Y);
+const {raw, shapes, source, library} = DATA;
+let models=DATA.models, sheetModel=null;
+let X = Math.max(...models.map(m => m.X)), Y = Math.max(...models.map(m => m.Y)), span = Math.max(X, Y);
 let floor = 0, M = models[0]; // the floor on screen
 const types = {walls:'Wall', doors:'Door', windows:'Window', items:'Furniture'};
 const faces = ['down','right','up','left'];
@@ -35,8 +36,17 @@ function place(o,x,y,w=o.w,h=o.h) {
   else if(o.obj.at.length===2) o.obj.at=[x+w/2,y+h/2];
   else o.obj.at=box;
 }
-const planIn = state => state.all.floors?.[state.floor]||state.all;
-function snapshot(){return {all:structuredClone(all),floor,selected,layer};}
+// Reference images are immutable and may be large. Share them across undo states.
+function cloneFloor({reference,...fields}){
+  const copy=structuredClone(fields);
+  if(reference!==undefined) copy.reference=reference;
+  return copy;
+}
+function snapshot(){
+  const copy=all.floors?{...all,floors:all.floors.map(cloneFloor)}:cloneFloor(all);
+  return {all:copy,floor,selected,layer,sheetModel};
+}
+const planIn=state=>state.all.floors?.[state.floor]||state.all;
 function remember(state=snapshot()){
   past.push(state);
   if(past.length>100) past.shift();
@@ -45,17 +55,26 @@ function remember(state=snapshot()){
 function restore(from,to){
   if(!from.length) return;
   to.push(snapshot());
-  ({all,floor,selected,layer}=from.pop());
+  const reset=sheetModel!==from.at(-1).sheetModel;
+  ({all,floor,selected,layer,sheetModel}=from.pop());
+  firstPoint=null;tracing=false;
   if(layer!=='objects'&&!canvas.hidden&&!walking) mode(false);
   $('hint').textContent=layerHint();
   show();
+  if(reset) $('fit').click();
 }
-let shown=0;
 function show(){ // after all or floor changed
+  if(sheetModel ? models[0]!==sheetModel : models!==DATA.models){
+    models=sheetModel?[sheetModel]:DATA.models;
+    X=Math.max(...models.map(m=>m.X));Y=Math.max(...models.map(m=>m.Y));span=Math.max(X,Y);
+    $('title').textContent=sheetModel?all.name:DATA.name;
+    $('floor').replaceChildren(...models.map((m,i)=>new Option(m.title||'Floor '+(i+1),i)));
+    $('floor').hidden=models.length<2;
+  }
+  const changed=M!==models[floor];
   plan=all.floors?.[floor]||all; M=models[floor];
+  if(changed){walkVersion='';newFloor();}
   $('floor').value=floor;
-  if(shown!==floor) newFloor();
-  shown=floor;
   refresh();
 }
 function edit(fn){remember();fn();refresh();}
@@ -109,6 +128,9 @@ function historyButtons(){
 }
 function refresh(){
   historyButtons();
+  $('referenceTools').hidden=!isRaster(plan.reference?.image);
+  $('trace').classList.toggle('active',tracing);
+  $('trace').setAttribute('aria-pressed',String(tracing));
   layerUI();
   $('objects').replaceChildren(new Option(layer==='rooms'?'Select a room':layer==='dimensions'?'Select a dimension':'Select an object',''),...entries().map(o=>new Option(o.name,o.id)));
   $('objects').value=selected;
@@ -153,6 +175,7 @@ function draw(){
   drawing.innerHTML=`<defs><pattern id="grid" width="500" height="500" patternUnits="userSpaceOnUse"><path d="M500 0H0V500" stroke="#b8cbd6" stroke-width="9" fill="none"/></pattern></defs>
     <polygon points="${M.outline.join(' ')}" fill="white" stroke="#9badb9" stroke-width="12"/>
     <rect x="${-span*5}" y="${-span*5}" width="${span*11}" height="${span*11}" fill="url(#grid)"/>`+
+    referenceLayer()+
     M.columns.map(([x,y,w,h])=>`<rect x="${x-w/2}" y="${y-h/2}" width="${w}" height="${h}" fill="#516475"/>`).join('')+
     M.partitions.map(({pose,line:[x,y],v,segs})=>`<g transform="${pose?`translate(${pose[0]} ${pose[1]}) rotate(${pose[2]})`:''}">`+segs.map(([a,b])=>`<path d="M${v?x:a} ${v?a:y}L${v?x:b} ${v?b:y}" stroke="#6198ac" stroke-width="34"/>`).join('')+'</g>').join('')+
     M.stairs.map(q=>`<path d="${q.symbol.map(([a,b,c,d])=>`M${a} ${b}L${c} ${d}`).join('')}" stroke="#8fa3b0" stroke-width="18" fill="none"/>`).join('')+
@@ -160,6 +183,7 @@ function draw(){
     `<g opacity="${measuring ? .38 : 1}" pointer-events="${measuring?'none':'auto'}">`+
     list.map(q=>`<g data-id="${q.id}"><title>${q.name}</title>${symbol(q)}</g>`).join('')+'</g>'+
     snapGuides(drag?.guides||[])+
+    (firstPoint?`<circle cx="${firstPoint[0]}" cy="${firstPoint[1]}" r="${6/drawing.getScreenCTM().a}" fill="#d44d11"/>`:'')+
     (layer==='rooms'?'':plan.rooms.map(r=>label(...roomCentre(r),r.name)).join(''))+
     (measuring?measureOverlay():label(X/2,-span*.034,X+' mm')+label(-span*.059,Y/2,Y+' mm'))+
     (o?`<rect pointer-events="none" x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="#00ae9726" stroke="#008977" stroke-width="3" vector-effect="non-scaling-stroke"/>`:'');
@@ -174,6 +198,7 @@ const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(drawing.getScre
 drawing.onpointerdown=e=>{
   if(drag||e.button!==0) return;
   if(placing) return positionView(point(e));
+  if(tracing) return tracePoint(point(e));
   selected=e.target.closest('[data-id]')?.dataset.id||'';
   drag={handle:e.target.dataset?.handle,id:e.pointerId,p:point(e),o:current(),before:snapshot(),hint:$('hint').textContent,cx,cy};
   $('stage').focus({preventScroll:true});
@@ -234,7 +259,7 @@ $('add').onclick=()=>edit(()=>{
   selected=key+'-'+list.length;
   list.push(key==='walls'?at:key==='doors'?{at,swing:'down',hinge:'left'}:key==='windows'?{at}:{type:t,at});
   if($('magnet').checked && (canvas.hidden||walking) && (key==='walls'||key==='doors')){
-    const guides=moveOnPlan(current(),x,y,structuredClone(plan),snapRadius());
+    const guides=moveOnPlan(current(),x,y,cloneFloor(plan),snapRadius());
     if(guides.length) $('hint').textContent='Snapped to wall '+(guides[0].wall+1);
   }
 });
@@ -245,9 +270,14 @@ function section(now,before,text){ // the settings of a plan or of one floor, re
     const rows=now[key].map(o=>'  - '+JSON.stringify(o));
     parts[key]=key+':'+(rows.length?'\n'+rows.join('\n'):' []')+'\n';
   }
+  if(JSON.stringify(now.reference)!==JSON.stringify(before.reference)){
+    if(now.reference) parts.reference='reference: '+JSON.stringify(now.reference)+'\n';
+    else delete parts.reference;
+  }
   return Object.values(parts);
 }
 function yaml(){
+  if(sheetModel) return Object.entries(all).map(([k,v])=>k+': '+JSON.stringify(v)).join('\n')+'\n';
   if(!all.floors) return section(all,raw,source.plan).join('\n');
   const floors='floors:\n'+all.floors.map((f,i)=>'  - '+section(f,raw.floors[i],source.floors[i]).join('').trimEnd().replaceAll('\n','\n    ')+'\n').join('\n');
   return Object.values({...source.plan,floors}).join('\n');
@@ -394,6 +424,8 @@ $('preview').onclick=()=>mode(true);
 $('stage').onwheel=e=>{e.preventDefault();magnify(e.deltaY<0?1.1:1/1.1);};
 window.addEventListener('resize',()=>{if(canvas.hidden||walking) draw();if(!canvas.hidden) paint();});
 window.addEventListener('keydown',e=>{
+  if($('importDialog').open) return;
+  if(e.key==='Escape'&&tracing){tracing=false;firstPoint=null;refresh();$('hint').textContent=layerHint();return;}
   if(drag){
     if(e.key==='Escape') finishDrag(true);
     return;
@@ -418,9 +450,10 @@ window.addEventListener('keydown',e=>{
   }
   if(e.key==='Delete'&&selected) $('remove')?.click();
 });
+setupImport();
 setupLayers();
 setupWalk();
-$('floor').onchange=e=>{floor=+e.target.value;selected='';show();};
+$('floor').onchange=e=>{floor=+e.target.value;selected='';tracing=false;firstPoint=null;show();};
 $('floor').replaceChildren(...models.map((m,i)=>new Option(m.title||'Floor '+(i+1),i)));
 $('floor').hidden=models.length<2;
 $('title').textContent=DATA.name;

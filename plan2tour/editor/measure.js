@@ -245,6 +245,7 @@ function fitDimensions(){
   }
 }
 function chooseLayer(next){
+  tracing=false;firstPoint=null;
   if(next==='dimensions') fitDimensions();
   layer=next;
   selected='';

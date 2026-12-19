@@ -68,7 +68,8 @@ function setView(at,look,room){
 }
 function syncFloor(){
   obstacles=walkObstacles();
-  if(!view) setView(DATA.starts[floor].at,DATA.starts[floor].look);
+  const start=sheetModel?.start??DATA.starts[floor];
+  if(!view) setView(start.at,start.look);
   else if(!canStand(view.x,view.y)){
     const at=[view.x,view.y], room=roomAtView(...at);
     if(!setView(at,null,room)&&!setView(at)) view=null;
@@ -183,7 +184,7 @@ function setupWalk(){
     canvas.focus({preventScroll:true});
   };
   window.addEventListener('keydown',e=>{
-    if(!walking||e.ctrlKey||e.altKey||e.metaKey||['SELECT','INPUT'].includes(e.target.tagName)) return;
+    if($('importDialog').open||!walking||e.ctrlKey||e.altKey||e.metaKey||['SELECT','INPUT'].includes(e.target.tagName)) return;
     if(e.key==='Escape'&&placing) togglePlacement(false);
     if(!['KeyW','KeyA','KeyS','KeyD'].includes(e.code)) return;
     e.preventDefault();held.add(e.code);startSteps();
