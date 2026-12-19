@@ -107,6 +107,20 @@ or switch it off in the sidebar. Arrow keys and numeric fields always use exact 
 Moving a wall carries doors and windows that fit within its length and match both wall faces.
 Resizing a wall leaves the openings in place. Check the swing and the YAML `outside` flag
 when moving a door between interior and exterior walls.
+
+### Walk through a draft while editing
+
+Choose **Walk** to keep the editable plan and an eye-level view open together. Drag in the
+3D view to look around. Use **W A S D** or hold the on-screen arrows to move. The blue marker
+shows your position and direction. Use **Go to room** to jump to a room, or choose **Set position**
+and click clear floor on the plan. Press Escape to cancel placement.
+
+Edits, undo and redo update the preview. If an edit blocks the camera, the editor looks for a
+nearby clear spot, preferring the same room. Walking respects the outline, internal openings,
+columns, partitions, windows and solid furniture. The preview uses simple lighting and continuous
+collision checks. The exported tour uses its own navigation grid. Camera movements leave the YAML
+start position unchanged. Choose **Floor plan** to return to the full drawing.
+
 ### Edit room boundaries and dimensions
 
 Choose **Rooms** and select a room on the drawing or in the sidebar. Drag its body to move it,

@@ -172,7 +172,8 @@ function chooseLayer(next){
   if(next==='dimensions') fitDimensions();
   layer=next;
   selected='';
-  mode(false);
+  if(!walking) mode(false);
+  else $('hint').textContent=layerHint();
   refresh();
 }
 function layerUI(){

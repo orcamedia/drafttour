@@ -2,10 +2,11 @@
 const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict');
 const nodes = {}, events = {};
 function node(id) {
-  return nodes[id] ??= {focus(){},setPointerCapture(){},getScreenCTM(){return {a:.1,inverse(){}};},style:{},classList:{contains:()=>false,toggle(){}},setAttribute(){},replaceChildren(){},click(){this.onclick();}};
+  return nodes[id] ??= {insertAdjacentHTML(_,s){this.innerHTML+=s;},focus(){},setPointerCapture(){},getScreenCTM(){return {a:.1,inverse(){}};},style:{},classList:{contains:()=>false,toggle(){}},setAttribute(){},replaceChildren(){},click(){this.onclick();}};
 }
 const context=vm.createContext({
-  structuredClone,console,document:{getElementById:node},window:{addEventListener(k,fn){events[k]=fn;}},events,
+  performance:{now:()=>0},requestAnimationFrame:cb=>{events.frame=cb;return 1;},cancelAnimationFrame(){},
+  structuredClone,console,setTimeout:()=>1,clearTimeout(){},document:{getElementById:node},window:{addEventListener(k,fn){const old=events[k];events[k]=e=>{old?.(e);fn(e);};}},events,
   DOMPoint:class{constructor(x,y){this.x=x;this.y=y;}matrixTransform(){return this;}},
   Option:class{},assert
 });
@@ -129,6 +130,74 @@ const draft=vm.runInContext(`
   resize(undefined,0,-50);
   assert.equal(current().dim.line,raw.dimensions[1].line-50);
   $('layer-objects').click();
+  const exported=yaml();
+  $('walk').click();
+  assert.ok(walking&&canStand(view.x,view.y));
+  assert.ok(drawing.innerHTML.includes('id="walker"'));
+  const initial={...view};
+  const walkKey={key:'w',code:'KeyW',target:{tagName:'CANVAS'},preventDefault(){}};
+  events.keydown(walkKey);
+  events.frame(40);
+  assert.ok(Math.hypot(view.x-initial.x,view.y-initial.y)>0);
+  events.keyup(walkKey);events.frame(80);assert.equal(frameId,0);
+  canvas.onpointerdown(pointer);
+  canvas.onpointermove({...pointer,clientX:120,clientY:80});
+  assert.notEqual(view.yaw,initial.yaw);
+  canvas.onlostpointercapture();
+  $('KeyS').onpointerdown(pointer);
+  events.frame(20);
+  assert.ok(touches.size);
+  events.blur();
+  assert.equal(touches.size,0);
+  $('placeView').click();
+  positionView({x:0,y:0});
+  assert.ok(placing);
+  positionView(initial);
+  assert.ok(!placing);
+  view={...initial};
+  const liveScene=makeModel(true);
+  assert.ok(liveScene.children.length<100);
+  assert.ok(liveScene.children.some(m=>m.material?.transparent));
+  for(const [i,d] of raw.doors.entries()){
+    const rendered=doorGeometry(d);
+    assert.equal(JSON.stringify(rendered.hole),JSON.stringify(M.doors[i].hole));
+    assert.equal(JSON.stringify(rendered.leaves),JSON.stringify(M.doors[i].leaves));
+  }
+  for(const obj of liveScene.children) if(obj.geometry) assert.ok(obj.geometry.attributes.position.array.every(Number.isFinite));
+  const camera=walkCamera(1.6);
+  assert.ok(camera.isPerspectiveCamera);
+  assert.equal(camera.position.y,1.6);
+  const dir=camera.getWorldDirection(new THREE.Vector3());
+  assert.ok(Math.abs(dir.x-Math.sin(view.yaw)*Math.cos(view.pitch))<1e-6);
+  // Obstruct the camera with a new wall. The live view should move to free floor.
+  edit(()=>plan.walls.push([view.x-200,view.y-200,view.x+200,view.y+200]));
+  assert.ok(!canStand(initial.x,initial.y));
+  assert.ok(canStand(view.x,view.y));
+  $('undo').click();
+  assert.ok(canStand(initial.x,initial.y));
+  $('layer-rooms').click();assert.ok(walking);
+  $('layer-dimensions').click();assert.ok(walking);
+  $('layer-objects').click();
+  for(const room of plan.rooms){
+    assert.ok(setView(room.stand||middle(room.rects[0]),room.look,room));
+    assert.ok(canStand(view.x,view.y));
+  }
+  const open=plan.doors.find(d=>!d.outside);
+  const [a,b]=middle(open.at);
+  assert.ok(canStand(a,b));
+  const saved=plan.doors;
+  plan.doors=saved.filter(d=>d!==open);syncFloor();
+  assert.ok(!canStand(a,b));
+  plan.doors=saved;syncFloor();
+  assert.ok(canStand(a,b));
+  assert.ok(!canStand(...middle(plan.windows[0].at)));
+  assert.ok(!canStand(...middle(plan.doors.find(d=>d.outside).at)));
+  setView(M.start.at,M.start.look);
+  moveView(1,0,10000);
+  assert.ok(canStand(view.x,view.y));
+  $('plan').click();
+  assert.ok(!walking);
+  assert.equal(yaml(),exported);
   const sceneTest=makeModel();
   assert.ok(sceneTest.children.length>20);
   for(const obj of sceneTest.children) if(obj.geometry) assert.ok(obj.geometry.attributes.position.array.every(Number.isFinite));
