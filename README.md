@@ -146,6 +146,30 @@ Moving a wall carries doors and windows that fit within its length and match bot
 Resizing a wall leaves the openings in place. Check the swing and the YAML `outside` flag
 when moving a door between interior and exterior walls.
 
+### Drop in an image or DXF
+
+Open any generated editor and drop a file onto the page or choose **Import**. Files stay on
+your device. The browser accepts one file at a time up to 16 MB. Check the preview and choose
+**New draft** for a rectangular footprint with one room or **Current floor** to keep your layout.
+You can undo the import. Only an exported draft saves your changes.
+
+- **PNG, JPEG or WebP** up to 16 megapixels. Click the two ends of a known distance on the
+  preview and enter its length in mm, or enter the full width of the image. For an existing
+  floor set the left and top offsets to align the image. Pick pairs of wall endpoints on the
+  plan to trace. Change the thickness in the sidebar and press Escape to finish.
+  The image is a tracing reference. The editor does not infer walls from pixels.
+- **Text DXF**. Choose the wall layer, confirm the drawing units and set the centreline thickness.
+  The browser reads straight model-space LINE and LWPOLYLINE entities. Select **Fill orthogonal
+  outlines** for closed wall profiles such as the exported A-WALL layer. Coordinates start at
+  the top left of the selected geometry. Check the preview before importing. For binary DXF,
+  block references, curves or automatic detection of rooms and openings, use the
+  [Python DXF importer](#start-from-a-cad-drawing-dxf).
+
+**Sharing drafts**. Exported YAML and regenerated editors include the original tracing image,
+including its metadata. Choose **Remove image** before exporting if the source drawing is private.
+The finished tour uses the traced geometry. Rebuilding the draft also generates a comparison
+image when a reference is present.
+
 ### Walk through a draft while editing
 
 Choose **Walk** to keep the editable plan and an eye-level view open together. Drag in the

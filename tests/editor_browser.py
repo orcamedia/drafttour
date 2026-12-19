@@ -4,12 +4,53 @@ import tempfile
 import unittest
 
 from playwright.sync_api import expect, sync_playwright
+from PIL import Image
 import yaml
 
-from plan2tour import editor, model
+from plan2tour import cad, editor, model
 
 
 class EditorBrowser(unittest.TestCase):
+    def test_drop_and_trace(self):
+        root = Path(__file__).resolve().parents[1]
+        plan = model.load(root / 'projects/_starter/plan.yaml')
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            editor.write(plan, base / 'editor.html')
+            cad.draw(plan.floors[0], base, 'studio')
+            Image.new('RGB', (800, 600), 'white').save(base / 'drawing.png')
+            browser = runtime.chromium.launch()
+            page = browser.new_page()
+            page.set_content((base / 'editor.html').read_text())
+            page.set_default_timeout(5000)
+            page.evaluate("""text=>{
+              const files=new DataTransfer();
+              files.items.add(new File([text],'studio.dxf'));
+              window.dispatchEvent(new DragEvent('drop',{dataTransfer:files}));
+            }""", (base / 'studio.dxf').read_text())
+            expect(page.locator('#summary')).to_contain_text('8000 × 6000 mm')
+            page.click('#importNow')
+            expect(page.locator('#title')).to_have_text('studio')
+            page.click('#undo')
+            expect(page.locator('#title')).to_have_text(plan.name)
+            page.click('#importFile')
+            page.set_input_files('#file', base / 'drawing.png')
+            expect(page.locator('#paper image')).to_be_visible()
+            page.fill('#known', '8000')
+            page.click('#importNow')
+            expect(page.locator('#drawing image')).to_be_visible()
+            page.locator('#drawing').click(position={'x': 150, 'y': 150})
+            page.locator('#drawing').click(position={'x': 150, 'y': 350})
+            expect(page.locator('[data-id="walls-0"]')).to_be_visible()
+            page.keyboard.press('Escape')
+            with page.expect_download() as download:
+                page.click('#export')
+            draft = yaml.safe_load(download.value.path().read_text())
+            self.assertEqual(len(draft['walls']), 1)
+            self.assertEqual(draft['reference']['mm_per_px'], 10)
+            model.parse(draft, base / 'draft.yaml')
+            browser.close()
+
     def test_editor(self):
         root = Path(__file__).resolve().parents[1]
         src = root / 'projects/_starter/plan.yaml'

@@ -93,8 +93,22 @@ footer{min-height:0;font-size:10px}aside{padding:10px}}
 #walkUI select,#walkUI button{font-size:12px;padding:4px;min-height:32px}
 #location{max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
+#importFile{margin-left:auto;background:#234a5d;color:white;border-color:#7195a6;flex:none}
+#export{margin-left:0}
+#dropShade{position:fixed;inset:10px;z-index:10;pointer-events:none;background:#e1fcf3ef;display:grid;place-items:center;border:3px dashed #008977;color:#124957;font-size:20px}
+dialog{width:min(560px,96vw);max-height:92dvh;overflow:auto;color:#172f42;border:0;padding:22px;border-radius:14px;box-shadow:0 20px 90px #102b4070}
+dialog::backdrop{background:#0f293c99}
+dialog p{margin:8px 0 12px}
+#paper{width:100%;height:clamp(110px,30vh,300px);display:block;background:#edf2f6;cursor:crosshair}
+#drop{width:100%;padding:16px;background:#ecfaf6;border:2px dashed #44887d;overflow-wrap:anywhere}
+#summary{font:12px Menlo,monospace;color:#00695d}
+#importError{color:#ac2d19}
+#importNow{background:#105e57;color:white}
+#opacity{padding:0;accent-color:#008977}
+#referenceTools button{padding:6px}
+@media(max-width:460px){#title{display:none}header{gap:5px}#importFile{padding:7px}}
 </style>
-<header><strong>plan<span>2</span>tour</strong><div id="title"></div><button id="export">Export YAML ↓</button></header>
+<header><strong>plan<span>2</span>tour</strong><div id="title"></div><button id="importFile">Import</button><button id="export">Export YAML ↓</button></header>
 <main><article>
 <nav aria-label="View and edit"><select id="floor" aria-label="Floor" hidden></select><button id="plan" class="active" aria-pressed="true">Floor plan</button><button id="preview" aria-pressed="false">3D model</button><button id="walk" aria-pressed="false">Walk</button>
 <button id="undo">Undo</button><button id="redo">Redo</button>
@@ -109,6 +123,10 @@ footer{min-height:0;font-size:10px}aside{padding:10px}}
 </div></div></div>
 <footer><span id="hint" role="status">Select and drag an object · Drag empty space to pan</span><span id="scale"></span></footer>
 </article><aside>
+<div id="referenceTools" hidden><h2>Tracing image</h2>
+<label>Opacity<input id="opacity" type="range" min="0" max="100" value="55"></label>
+<label>Wall thickness<select id="pen"><option value="100">100 mm</option><option value="150" selected>150 mm</option><option value="200">200 mm</option></select></label>
+<div class="row"><button id="trace" aria-pressed="false">Trace walls</button><button id="removeRef">Remove image</button></div><hr></div>
 <div class="layers" role="group" aria-label="Edit layer">
 <button id="layer-objects">Objects</button><button id="layer-rooms">Rooms</button><button id="layer-dimensions">Dimensions</button>
 </div><h2 id="heading">Plan objects</h2><div id="selection"></div><select id="objects" aria-label="Select an object"></select>
@@ -123,5 +141,32 @@ footer{min-height:0;font-size:10px}aside{padding:10px}}
 <details><summary>Editing tips</summary><p>Use the arrow keys to move a selection. Hold Shift for 1 mm steps. Escape cancels a drag or clears the selection.</p><p>Measurements in millimetres from the top left. Walls and openings at an angle can be moved, not resized. Partitions, stairs and the outline stay fixed. Drag doors near a wall to fit the opening. Hold Alt or Option to bypass snapping. Moving a wall carries openings fitted to its thickness. Use Rooms to resize each part of a room and Dimensions to edit separate drawing measurements.</p>
 <p>Export a draft, then build with <code>--draft</code> to check walking routes and generate the finished tour.</p>
 </details></aside></main>
-<!--three--><!--scene--><!--things--><!--data--><!--angles--><!--snap--><!--measure--><!--walk--><!--app-->
+<div id="dropShade" hidden>Drop a floor plan to preview</div>
+<dialog id="importDialog" aria-labelledby="importTitle">
+<h2 id="importTitle">Import floor plan</h2>
+<input type="file" id="file" accept=".png,.jpg,.jpeg,.webp,.dxf" hidden>
+<button id="drop">Drop a drawing here or choose a file</button>
+<p>PNG, JPEG, WebP or text DXF · 16 MB maximum · Processed on this device</p>
+<div id="settings" hidden>
+<svg id="paper" aria-label="Drawing preview"></svg>
+<p id="summary"></p>
+<div id="imageOptions">
+<p>Click two points on a known span, then enter its length. Or enter the full image width. Trace walls after importing.</p>
+<div class="row"><label><span id="knownText">Full image width (mm)</span><input id="known" type="number" min="1" required></label>
+<button id="resetPoints">Use full width</button></div>
+</div>
+<div id="cadOptions">
+<div class="row"><label>Wall layer<select id="cadLayer"></select></label><label>Drawing units<select id="units"><option value="1">Millimetres</option><option value="10">Centimetres</option><option value="1000">Metres</option><option value="25.4">Inches</option><option value="304.8">Feet</option></select></label></div>
+<div class="row"><label>Closed outlines<select id="styleMode"><option value="line">Wall centrelines</option><option value="fill">Fill orthogonal outlines</option></select></label>
+<label>Line thickness (mm)<input id="thickness" type="number" min="1" max="2000" value="150" required></label></div>
+<p>Imports straight LINE and LWPOLYLINE walls from one layer. For blocks, doors, windows and rooms use the Python --dxf importer.</p>
+</div>
+<label>Destination<select id="destination"><option value="new">New draft · one room, undo to restore current work</option><option value="current">Current floor · add walls or replace tracing image</option></select></label>
+<div id="offsets" class="row" hidden><label>Left offset (mm)<input type="number" id="offsetX" required></label><label>Top offset (mm)<input type="number" id="offsetY" required></label></div>
+</div>
+<p id="importError" role="alert"></p>
+<div class="row"><button id="cancelImport">Cancel</button><button id="importNow" disabled>Import plan</button></div>
+</dialog>
+
+<!--three--><!--scene--><!--things--><!--data--><!--angles--><!--snap--><!--measure--><!--walk--><!--dxf--><!--import--><!--app-->
 </html>
