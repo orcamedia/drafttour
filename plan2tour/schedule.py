@@ -9,13 +9,14 @@ from .model import ft_in
 
 SQFT = 10.7639
 INK, MUTED, RULE, BAND, IMP = '#1a1a1a', '#5c5c5c', '#b0b0b0', '#f3f1ec', '#2a6f97'
-ROWS = 14                                                # two-line room rows that fit on one A3 sheet
+ROWS, LAST = 13, 12                                      # rooms that fit on one A3 sheet, and on the last one above the totals
 
 
 def rows(m):
     """One line per room, lowest floor first. A missing room size uses the overall extent and is marked approximate."""
     many, out = len(m.floors) > 1, []
     for f in m.floors:
+        # as in the tour, where a finish for the whole floor also covers the tiled rooms
         kind = str((f.finishes.get('floor') or {}).get('kind') or '')
         for r in f.rooms:
             if r.size:
@@ -24,14 +25,22 @@ def rows(m):
             else:
                 across, down, aa, da = r.box[0], r.box[1], True, True
             out.append(dict(floor=f.title if many else '', room=r.name, across=across, down=down, across_approx=aa, down_approx=da,
-                            area=r.area, finish='Tile' if r.tile else kind.title() or '—', ceiling=f.ceiling))
+                            area=r.area, finish=kind.title() or ('Tile' if r.tile else '—'), ceiling=f.ceiling))
     return out
+
+
+def split(lines):
+    """The rooms of each sheet. The totals need some room of their own on the last one."""
+    pages = [lines[i:i + ROWS] for i in range(0, len(lines), ROWS)] or [[]]
+    if len(pages[-1]) > LAST:
+        pages[-1:] = [pages[-1][:LAST], pages[-1][LAST:]]
+    return pages
 
 
 def write(m, out, stem):
     """PDF and PNG of the schedule, plus a CSV of the same numbers. Extra sheets are numbered from 2."""
     lines, many = rows(m), len(m.floors) > 1
-    pages = [lines[i:i + ROWS] for i in range(0, len(lines), ROWS)] or [[]]
+    pages = split(lines)
     pdf = out / f'{stem}.pdf'
     with matplotlib.rc_context({'pdf.fonttype': 42, 'font.family': 'sans-serif', 'font.sans-serif': ['Arial', 'Helvetica', 'DejaVu Sans']}):
         with PdfPages(pdf, metadata={'Creator': 'plan2tour'}) as book:
@@ -39,7 +48,11 @@ def write(m, out, stem):
                 fig = sheet(m, page, lines, many, i, len(pages))
                 book.savefig(fig)
                 fig.savefig(out / (f'{stem}.png' if i == 1 else f'{stem}-{i}.png'))
-    with (out / f'{stem}.csv').open('w', newline='', encoding='utf-8') as f:
+    old = len(pages) + 1
+    while (out / f'{stem}-{old}.png').exists():            # sheets of an earlier, longer schedule
+        (out / f'{stem}-{old}.png').unlink()
+        old += 1
+    with (out / f'{stem}.csv').open('w', newline='', encoding='utf-8-sig') as f:    # the mark tells Excel that accents are UTF-8
         w = csv.writer(f)
         w.writerow(['floor', 'room', 'across_mm', 'down_mm', 'across_approx', 'down_approx', 'across_ft', 'down_ft',
                     'area_sqm', 'area_sqft', 'floor_finish', 'ceiling_mm', 'ceiling_ft'])
@@ -74,14 +87,15 @@ def sheet(m, page, lines, many, n, pages):
     ax.axis('off')
 
     def text(s, x, y, size=8, color=INK, ha='left', va='center', weight='normal'):
-        ax.text(x, y, s, fontsize=size, color=color, ha=ha, va=va, fontweight=weight, clip_on=False)
+        return ax.text(x, y, s, fontsize=size, color=color, ha=ha, va=va, fontweight=weight, clip_on=False)
 
     def line(x0, y0, x1, y1, color=INK, lw=.6):
         ax.plot([x0, x1], [y0, y1], color=color, lw=lw, solid_capstyle='butt')
 
     ax.add_patch(Rectangle((10, 10), 400, 277, fill=False, lw=1.1, edgecolor=INK))
-    title = m.name.upper()
-    text(title, 18, 274, min(16, 220 / max(1, len(title))), weight='bold')
+    title = text(m.name.upper(), 18, 274, 16, weight='bold')
+    wide = title.get_window_extent(fig.canvas.get_renderer()).width / fig.bbox.width * 420
+    title.set_fontsize(16 * min(1, 340 / max(wide, 1)))    # a long name gets smaller only when it would reach the date
     text('Room schedule' + (f'  ·  sheet {n} of {pages}' if pages > 1 else ''), 18, 262, 9, MUTED)
     if m.date:
         text(m.date, 402, 274, 8, MUTED, ha='right')

@@ -39,10 +39,47 @@ class Schedule(unittest.TestCase):
             schedule.write(m, out, 'starter-room-schedule')
             for ext in ('.pdf', '.png', '.csv'):
                 self.assertGreater((out / f'starter-room-schedule{ext}').stat().st_size, 100)
-            with (out / 'starter-room-schedule.csv').open(encoding='utf-8') as f:
+            with (out / 'starter-room-schedule.csv').open(encoding='utf-8-sig') as f:
                 table = list(csv.DictReader(f))
         self.assertEqual([r['room'] for r in table[:3]], ['Living room', 'Bathroom', 'Bedroom'])
         self.assertEqual(table[1]['down_approx'], '1')
         self.assertIn('~', table[1]['down_ft'])
         self.assertEqual(table[-2]['room'], 'Rooms total')
         self.assertEqual(table[-1]['room'], 'Outline')
+
+    def test_finish_follows_the_tour(self):
+        m = model.load(ROOT / 'projects/_starter/plan.yaml')
+        m.floors[0].finishes = dict(floor=dict(kind='wood', color='#c2a37d', scale=1, rotation=0))
+        self.assertEqual({r['finish'] for r in schedule.rows(m)}, {'Wood'})
+
+    def test_totals_have_room(self):
+        for n in range(60):
+            pages = schedule.split(list(range(n)))
+            self.assertEqual(sum(pages, []), list(range(n)))
+            self.assertLessEqual(len(pages[-1]), schedule.LAST)
+            self.assertTrue(all(0 < len(p) <= schedule.ROWS for p in pages) or n == 0)
+
+    def test_long_names_accents_and_old_sheets(self):
+        m = model.load(ROOT / 'projects/_starter/plan.yaml')
+        m.name = 'A family residence with a garden and a guest house in Hulhumalé phase two'
+        m.date = '20 December 2026'
+        m.floors[0].rooms[0].name = 'Café'
+        lines = schedule.rows(m)
+        fig = schedule.sheet(m, lines, lines, False, 1, 1)
+        title = next(t for t in fig.axes[0].texts if t.get_text() == m.name.upper())
+        date = next(t for t in fig.axes[0].texts if t.get_text() == m.date)
+        box = lambda t: t.get_window_extent(fig.canvas.get_renderer())
+        self.assertGreater(title.get_fontsize(), 10)
+        self.assertLess(box(title).x1, box(date).x0)
+        rooms = m.floors[0].rooms
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            m.floors[0].rooms = rooms * 10
+            schedule.write(m, out, 's')
+            self.assertEqual(sorted(p.name for p in out.glob('*.png')), ['s-2.png', 's-3.png', 's.png'])
+            m.floors[0].rooms = rooms
+            schedule.write(m, out, 's')
+            self.assertEqual([p.name for p in out.glob('*.png')], ['s.png'])
+            raw = (out / 's.csv').read_bytes()
+        self.assertTrue(raw.startswith(b'\xef\xbb\xbf'))
+        self.assertIn('Café', raw.decode('utf-8-sig'))
