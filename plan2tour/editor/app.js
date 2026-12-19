@@ -14,7 +14,7 @@ const drawing = $('drawing');
 let all = structuredClone(raw), plan = all.floors?.[0] || all, selected = '', zoom = 1, cx = X/2, cy = Y/2, drag;
 const past = [], future = [];
 const records = () => Object.keys(types).flatMap(key => (plan[key] || []).map((obj,i) => {
-  const id = key+'-'+i, name = (obj.type ? title(obj.type) : types[key])+' '+(i+1);
+  const id = key+'-'+i, name = (Object.hasOwn(furnitureTypes,obj.model) ? pieceLabel(obj.model) : obj.type ? title(obj.type) : types[key])+' '+(i+1);
   const points = obj.path || (obj.line && [obj.line.slice(0,2),obj.line.slice(2)]);
   if(points){ // at an angle: placed by its points, shown by the box around them
     const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),x=Math.min(...xs),y=Math.min(...ys);
@@ -22,7 +22,7 @@ const records = () => Object.keys(types).flatMap(key => (plan[key] || []).map((o
   }
   const pos = Array.isArray(obj.at) ? obj.at : obj;
   const real = obj.model && library[obj.model].size, side = ['left','right'].includes(obj.face); // a model at a point has its own size
-  const [rx,ry] = real ? (side?[real[2],real[0]]:[real[0],real[2]]).map(v=>v/2) : [240*(obj.size||1),240*(obj.size||1)];
+  const [rx,ry] = real ? (side?[real[2],real[0]]:[real[0],real[2]]).map(v=>Math.round(v)/2) : [240*(obj.size||1),240*(obj.size||1)];
   const [x,y,b,d] = pos.length===2 ? [pos[0]-rx,pos[1]-ry,pos[0]+rx,pos[1]+ry] : pos;
   return {id,key,i,obj,name,x,y,w:b-x,h:d-y};
 }));
@@ -66,6 +66,7 @@ function restore(from,to){
   if(reset) $('fit').click();
 }
 function show(){ // after all or floor changed
+  if(libraryOpen) showFurniture(false);
   if(sheetModel ? models[0]!==sheetModel : models!==DATA.models){
     models=sheetModel?[sheetModel]:DATA.models;
     X=Math.max(...models.map(m=>m.X));Y=Math.max(...models.map(m=>m.Y));span=Math.max(X,Y);
@@ -212,6 +213,8 @@ const snapRadius=()=>Math.min(200,12/drawing.getScreenCTM().a);
 const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(drawing.getScreenCTM().inverse());
 drawing.onpointerdown=e=>{
   if(drag||e.button!==0) return;
+  if(piece) return dropPiece(e);
+  if(libraryOpen) showFurniture(false);
   if(placing) return positionView(point(e));
   if(tracing) return tracePoint(point(e));
   selected=e.target.closest('[data-id]')?.dataset.id||'';
@@ -379,20 +382,25 @@ function renderModel(){
     scene=makeModel();paint();
   }catch(e){mode(false);$('hint').textContent='3D preview unavailable. Check WebGL support.';console.error(e);}
 }
-function paint(){
-  if(!scene||canvas.hidden) return;
-  if(walking) return paintWalk();
-  const w=canvas.clientWidth,h=canvas.clientHeight,aspect=w/h;
+function cutawayCamera(aspect){
   const range=span*.00078/zoom*Math.max(1,1/aspect);
   const camera=new THREE.OrthographicCamera(-range*aspect,range*aspect,range,-range,.01,span/100);
   const dist=span/500;
   camera.position.set(cx/1000+dist*Math.sin(angle),dist*1.5,cy/1000+dist*Math.cos(angle));
   camera.lookAt(cx/1000,0,cy/1000);
+  return camera;
+}
+function paint(){
+  if(!scene||canvas.hidden) return;
+  if(walking) return paintWalk();
+  const w=canvas.clientWidth,h=canvas.clientHeight,camera=cutawayCamera(w/h);
   renderer.setPixelRatio(Math.min(2,devicePixelRatio));renderer.setSize(w,h,false);renderer.render(scene,camera);
   $('scale').textContent=Math.round(zoom*100)+'% · Cutaway';
 }
 canvas.onpointerdown=e=>{
   if(orbit||(!view&&walking)) return;
+  if(piece) return dropPiece(e);
+  if(libraryOpen) showFurniture(false);
   canvas.focus({preventScroll:true});
   orbit={id:e.pointerId,x:e.clientX,y:e.clientY,angle,yaw:view?.yaw,pitch:view?.pitch};
   canvas.setPointerCapture(e.pointerId);
@@ -407,6 +415,7 @@ canvas.onpointermove=e=>{
 };
 canvas.onlostpointercapture=()=>orbit=null;
 function mode(preview,live=false){
+  cancelPiece();
   if(walking){
     stopSteps();
     clearTimeout(walkTimer);walkTimer=null;
@@ -444,6 +453,20 @@ $('stage').onwheel=e=>{e.preventDefault();magnify(e.deltaY<0?1.1:1/1.1);};
 window.addEventListener('resize',()=>{if(canvas.hidden||walking) draw();if(!canvas.hidden) paint();});
 window.addEventListener('keydown',e=>{
   if($('tourDialog').open||$('importDialog').open) return;
+  if(libraryOpen){
+    if(e.key==='Escape'){
+      if(piece) cancelPiece(); else showFurniture(false);
+      return;
+    }
+    if(e.target.tagName==='INPUT') return;
+    if(piece&&e.key.toLowerCase()==='r'&&!e.ctrlKey&&!e.metaKey){turnPiece();return;}
+    if(piece&&e.key==='Enter'&&e.target===piece.card){
+      e.preventDefault();
+      if(!addPiece(piecePosition(cx,cy))) $('hint').textContent='Centre occupied · Choose another spot';
+      return;
+    }
+    if(!e.ctrlKey&&!e.metaKey)return;
+  }
   if(e.key==='Escape'&&tracing){tracing=false;firstPoint=null;refresh();$('hint').textContent=layerHint();return;}
   if(drag){
     if(e.key==='Escape') finishDrag(true);
@@ -469,6 +492,7 @@ window.addEventListener('keydown',e=>{
   }
   if(e.key==='Delete'&&selected) $('remove')?.click();
 });
+setupFurniture();
 setupImport();
 setupTours();
 setupLayers();
