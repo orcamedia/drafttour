@@ -70,7 +70,7 @@ function fitPlan(){
       const {mm_per_px:k,origin_px:[i,j]}=all.reference;
       all.reference={...all.reference,origin_px:[i+x/k,j+y/k]};
     }
-    plan=all;sheetModel=model;selected='';tracing=false;firstPoint=null;
+    plan=all;sheetModel=model;models=[model];selected='';tracing=false;firstPoint=null;
     show();
   });
   $('fit').click();
@@ -96,7 +96,7 @@ function applyImport(spec){
   remember();
   if(fresh){
     const sheet=newSheet(name,width,height);
-    all=sheet.doc;sheetModel=sheet.model;floor=0;plan=all;
+    all=sheet.doc;sheetModel=sheet.model;models=[sheetModel];floor=0;plan=all;
   }
   if(reference) plan.reference=reference;
   plan.walls.push(...shifted);

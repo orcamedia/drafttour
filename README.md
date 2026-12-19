@@ -203,7 +203,26 @@ Use **3D model** to orbit the cutaway with door openings and low walls.
 The cutaway leaves the ceiling open to show how sunlight moves across the floor.
 
 A building with several floors has a floor menu. Walls, doors and windows at an angle can be dragged, not resized.
-Partitions, stairs and the outer footprint are still defined in YAML.
+Partitions and the outer footprint are defined in YAML.
+
+### Edit floors and stairs
+
+Open **Floors & stairs**. On the top floor, choose **Add blank floor** to reuse the
+outline with one empty room, or **Duplicate floor** to copy the layout and furnishings.
+The copy gets unique room names. Use the floor menu to switch levels. Change the
+floor name and floor-to-floor height with **Apply settings**. The height includes
+the slab and must exceed the ceiling height by at least 50 mm.
+
+On the lower floor, choose **New staircase** or select an existing one. Pick a
+straight, L-shaped or U-shaped stair, set the direction of the first flight and
+choose which way to turn. Click the plan to centre the preview or enter the
+footprint in millimetres. Leave both landing markers clear on their respective
+floors. Click **Add stairs** or **Update stairs** to apply the preview.
+
+In **Walk**, approach a landing and choose **Go upstairs** or **Go downstairs**
+to check the other end. The generated tour takes visitors along the steps.
+Connect each pair of floors for a continuous walking route. Removing the top
+floor also removes stairs leading to it. Undo restores both.
 
 Select a door to choose how it opens: swinging, sliding along the wall, into the wall, or as glass panels. **Other side**
 and **Other end** turn it around.

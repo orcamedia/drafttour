@@ -42,6 +42,13 @@ class DrawingImport(unittest.TestCase):
                     editor.write(m, base / 'rebuilt.html')
                     web.write(m, base / 'tour.html')
                     f = m.floors[-1]
+                    if key == 'levels':
+                        self.assertEqual(len(m.floors), 2)
+                        self.assertEqual(f.title, 'Gallery')
+                        self.assertEqual(f.elevation, 3200)
+                        self.assertEqual(len(f.voids), 1)
+                        self.assertEqual(len(m.stairs[0].flights), 2)
+                        continue
                     if key == 'decorated':
                         self.assertEqual(f.finishes['wall']['kind'], 'wood')
                         self.assertIn('"finishes":{"wall":{"kind":"wood"', (base / 'tour.html').read_text())
