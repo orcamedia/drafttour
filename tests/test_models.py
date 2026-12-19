@@ -1,11 +1,14 @@
 """Realistic furniture models."""
+import base64
 import json
 import shutil
 import struct
 import subprocess
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
+import numpy as np
 import yaml
 from plan2tour import model, models, web
 from plan2tour.symbols import SYMBOLS
@@ -79,8 +82,26 @@ class ModelTests(unittest.TestCase):
         pictures = [p[k] for q in shapes.values() for p in q['prims'] for k in ('map', 'bump', 'rough') if k in p]
         text = models.script(shapes)
         self.assertLess(len(set(pictures)), len(pictures)); self.assertEqual(text.count('data:image'), len(set(pictures)))
-        back = subprocess.run(['node', '-e', "console.log(JSON.stringify(eval(require('fs').readFileSync(0,'utf8'))))"], input=text, capture_output=True, text=True, check=True).stdout
-        self.assertEqual(json.loads(back), json.loads(json.dumps(shapes)))
+        js = """const {shape}=require('./plan2tour/viewer/things.js'),b=eval(require('fs').readFileSync(0,'utf8')),B=a=>Buffer.from(a.buffer,a.byteOffset,a.byteLength).toString('base64');
+          for(const q of Object.values(b))q.prims=q.prims.map(p=>{const x=shape(p),{t,...o}=p;o.pos={...p.pos,d:B(x.pos)};o.nor=B(x.nor);o.idx=B(x.idx);if(p.uv)o.uv={...p.uv,d:B(x.uv)};return o;});console.log(JSON.stringify(b))"""
+        back = subprocess.run(['node', '-e', js], input=text, capture_output=True, text=True, check=True, cwd=ROOT).stdout
+        self.assertEqual(json.loads(back), json.loads(json.dumps(shapes)))        # packed, but nothing is lost
+
+    @unittest.skipUnless(shutil.which('node'), 'Node is needed to open the numbers')
+    def test_packed_numbers(self):
+        """Every way deflate can store bytes, the largest steps between numbers, and more corners than 16 bits can count."""
+        rng = np.random.default_rng(1); b64 = lambda a: base64.b64encode(a.tobytes()).decode()
+        lists = [('Uint16Array', np.array([0, 65535, 0, 32768, 1, 32769], np.uint16)), ('Int8Array', np.array([-128, 127, -1, 0, 127, -128], np.int8)),
+                 ('Uint32Array', rng.integers(0, 200000, 3000).astype(np.uint32)), ('Uint32Array', np.arange(210000, dtype=np.uint32)), ('Uint16Array', rng.integers(0, 65536, 90000).astype(np.uint16))]
+        whole = [b'', b'a', b'abc' * 3, bytes(70000), rng.bytes(70000), b'plan to tour ' * 9000]
+        raw = []
+        for data in whole:
+            for level, way in ((0, zlib.Z_DEFAULT_STRATEGY), (9, zlib.Z_DEFAULT_STRATEGY), (9, zlib.Z_FIXED), (9, zlib.Z_HUFFMAN_ONLY)):
+                z = zlib.compressobj(level, zlib.DEFLATED, -15, 9, way); raw.append([base64.b64encode(z.compress(data) + z.flush()).decode(), base64.b64encode(data).decode()])
+        js = """const {inflate,unpack}=require('./plan2tour/viewer/things.js'),q=JSON.parse(require('fs').readFileSync(0,'utf8')),same=(a,b)=>{if(Buffer.from(a.buffer).compare(Buffer.from(b,'base64')))throw Error('not the same');};
+          for(const [z,b] of q.raw)same(inflate(Uint8Array.from(Buffer.from(z,'base64')),Buffer.from(b,'base64').length),b);for(const [k,z,b,n] of q.lists)same(unpack(z,globalThis[k],n,3),b);console.log('same')"""
+        q = dict(raw=raw, lists=[[k, models.pack(b64(a), a.dtype, 3), b64(a), len(a) // 3] for k, a in lists])
+        self.assertEqual(subprocess.run(['node', '-e', js], input=json.dumps(q), capture_output=True, text=True, check=True, cwd=ROOT).stdout, 'same\n')
 
     def test_decor(self):
         """It hangs where it belongs, is left out of the drawing and is never in the way."""
