@@ -109,6 +109,13 @@ def draw(m, out, stem, scale=None):
                 line(*q, 'A-DOOR')
         for q in o.arrow:
             line(*q, 'A-DOOR-SWING')
+        if o.fold:
+            a, b, c, e = o.at
+            pts = [(a, b), ((a + c) / 2, e if o.v else b), (c, e)] if not o.double else [(a, b), ((a + c) / 2, (b + e) / 2), (c, e)]
+            if o.v: pts = [(a, b), (c, (b + e) / 2), (a, e)] if not o.double else [(a, b), ((a + c) / 2, (b + e) / 2), (a, e)]
+            for (x, d), (x2, d2) in zip(pts, pts[1:]):
+                line(x, d, x2, d2, 'A-DOOR-SWING')
+            continue
         for k in o.leaves:
             (x, d), (ox, od), (sx, sd), w = k['h'], k['open'], k['shut'], k['w']
             p, q = (x + ox * w + sx * 40, d + od * w + sd * 40), (x, d)

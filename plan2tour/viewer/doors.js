@@ -1,0 +1,172 @@
+// Moving door leaves for the walkthrough. scene.js still draws the open leaves used by the light bake.
+function setupDoors(T, FL, scene, { M, posed }) {
+const group = new T.Group(); scene.add(group);
+const mats = {
+  door: new T.MeshStandardMaterial({ color: '#bd9d78', roughness: .55 }),
+  black: new T.MeshStandardMaterial({ color: '#1d1d1e', roughness: .5 }),
+  glass: new T.MeshBasicMaterial({ color: 0xb9c5c0, transparent: true, opacity: .18, depthWrite: false })
+};
+const box = (mat, w, h, l) => { const m = new T.Mesh(new T.BoxGeometry(w, h, l), mats[mat]); m.castShadow = m.receiveShadow = mat !== 'glass'; if (mat === 'glass') m.renderOrder = 3; return m; };
+const leafMesh = (leaf, DH) => {
+  const g = new T.Group(), W = M(leaf.w), thick = .04;
+  if (leaf.glass) {
+    const pane = box('glass', W - .02, DH - .12, .016); pane.position.set(W / 2, DH / 2, 0); g.add(pane);
+    for (const [x, y, w, h] of [[W / 2, .04, W, .08], [W / 2, DH - .08, W, .06], [.022, DH / 2, .045, DH - .16], [W - .022, DH / 2, .045, DH - .16]]) {
+      const b = box('black', w, h, .04); b.position.set(x, y, 0); g.add(b);
+    }
+    const handle = box('black', .025, .6, .08); handle.position.set(W - .08, 1.05, .05); g.add(handle);
+  } else {
+    const p = box('door', W, DH - .06, thick); p.position.set(W / 2, (DH - .06) / 2 + .01, 0); g.add(p);
+    const handle = box('black', .02, .3, .12); handle.position.set(W - .075, 1.05, .05); g.add(handle);
+  }
+  g.userData.leaf = leaf; return g;
+};
+const doors = [];
+for (const f of FL) for (const d of f.P.doors) {
+  const DH = M(f.P.doorH), item = { f, d, t: 1, to: 1, leaves: d.leaves.map(leaf => { const m = leafMesh(leaf, DH); m.userData.door = null; group.add(m); return m; }) };
+  item.leaves.forEach(m => m.userData.door = item); doors.push(item);
+}
+const put = (item, leaf, mesh, origin, dir) => {
+  const [x, d] = posed(item.d.pose, origin), [dx, dd] = posed(item.d.pose, [origin[0] + dir[0], origin[1] + dir[1]]);
+  // Keep the collision segment in the same plan coordinates as the rendered leaf.
+  mesh.userData.segment = [[x, d], [x + (dx - x) * leaf.w, d + (dd - d) * leaf.w]];
+  mesh.position.set(M(x), item.f.y, M(d)); mesh.rotation.y = Math.atan2(-(dd - d), dx - x);
+};
+const swing = (leaf, t) => { const a = t * Math.PI / 2, c = Math.cos(a), s = Math.sin(a); return [leaf.shut[0] * c + leaf.open[0] * s, leaf.shut[1] * c + leaf.open[1] * s]; };
+const place = item => {
+  const { d, t } = item, DH = M(item.f.P.doorH);
+  d.leaves.forEach((leaf, i) => {
+    const mesh = item.leaves[i];
+    if (d.slide) {
+      const rest = leaf.rest || leaf.h, h = [rest[0] + (leaf.h[0] - rest[0]) * (leaf.stay ? 0 : t), rest[1] + (leaf.h[1] - rest[1]) * (leaf.stay ? 0 : t)];
+      put(item, leaf, mesh, h, leaf.open); return;
+    }
+    if (d.fold) {
+      const first = d.leaves[i - leaf.pair], hinge = first.h, n = first.shut, wide = first.w, s = first.open;
+      const a1 = t * Math.PI / 2, a2 = t * Math.PI;
+      const dir1 = [n[0] * Math.cos(a1) + s[0] * Math.sin(a1), n[1] * Math.cos(a1) + s[1] * Math.sin(a1)];
+      if (!leaf.pair) { put(item, leaf, mesh, hinge, dir1); return; }
+      const joint = [hinge[0] + dir1[0] * wide, hinge[1] + dir1[1] * wide];
+      const dir2 = [n[0] * Math.cos(a1 - a2) + s[0] * Math.sin(a1 - a2), n[1] * Math.cos(a1 - a2) + s[1] * Math.sin(a1 - a2)];
+      put(item, leaf, mesh, joint, dir2); return;
+    }
+    put(item, leaf, mesh, leaf.h, swing(leaf, t));
+  });
+};
+// A visitor has a 190 mm radius. Include the 20 mm half-thickness of the leaf.
+const clearance = 210;
+function distance([x, z], [[a, b], [c, d]]) {
+  const u = c - a, v = d - b;
+  const t = Math.max(0, Math.min(1, ((x - a) * u + (z - b) * v) / (u * u + v * v || 1)));
+  return Math.hypot(x - a - u * t, z - b - v * t);
+}
+const touches = (p, segments) => segments.some(s => distance(p, s) < clearance);
+const segments = item => item.leaves.map(m => m.userData.segment);
+for (const item of doors) {
+  item.t = 0; place(item); item.closed = segments(item);
+  item.t = 1; place(item); item.parked = segments(item);
+}
+let walking = false;
+function shown() {
+  for (const item of doors) for (const m of item.leaves) m.visible = walking && item.f.g.base.visible;
+}
+function show(walk) {
+  group.visible = walk;
+  if (walk !== walking) {
+    walking = walk;
+    for (const item of doors) {
+      item.t = item.to = walk ? 0 : 1;
+      place(item);
+    }
+  }
+  shown();
+}
+function step(dt, floor, visitor) {
+  let moving = false;
+  for (const item of doors) {
+    if (item.t === item.to) continue;
+    const before = item.t;
+    const delta = dt / .45;
+    item.t = item.to ? Math.min(1, before + delta) : Math.max(0, before - delta);
+    place(item);
+    // Reopen if a visitor is in the closing arc.
+    if (!item.to && item.f === floor && visitor && touches(visitor, segments(item))) {
+      item.t = before; item.to = 1; place(item);
+    }
+    moving = true;
+  }
+  return moving;
+}
+function walkable(x, z, floor, from) {
+  return !doors.some(item => item.f === floor && item.leaves.some(m => {
+    const line = m.userData.segment, gap = distance([x, z], line);
+    // A leaf may have swung towards the visitor. Always allow backing away.
+    return gap < clearance && (!from || gap <= distance(from, line));
+  }));
+}
+function clearPath(floor, a, b) {
+  const n = Math.max(1, Math.ceil(Math.hypot(b[0]-a[0], b[1]-a[1])/40));
+  for (let i = 1; i <= n; i++) {
+    if (!walkable(a[0]+(b[0]-a[0])*i/n, a[1]+(b[1]-a[1])*i/n, floor)) return false;
+  }
+  return true;
+}
+// Plan around fully open leaves without reserving their parking space during free walking.
+function routeFloor(floor) {
+  if (floor.doorGrid) return floor.doorGrid;
+  const { nx, ny, cell } = floor.P.grid, free = floor.free.slice();
+  const parked = doors.filter(item => item.f === floor).flatMap(item => item.parked);
+  for (const line of parked) {
+    const [[x, z], [u, v]] = line;
+    const lo = a => Math.max(0, Math.floor((a-clearance)/cell));
+    for (let j = lo(Math.min(z,v)); j < ny && j*cell <= Math.max(z,v)+clearance; j++)
+      for (let i = lo(Math.min(x,u)); i < nx && i*cell <= Math.max(x,u)+clearance; i++)
+        if (distance([(i+.5)*cell,(j+.5)*cell],line) < clearance) free[j*nx+i] = 0;
+  }
+  return floor.doorGrid = { free, P:floor.P };
+}
+// Test the upcoming part of the segment, including routes with no waypoint in the doorway.
+function advance(floor, from, to) {
+  const length = Math.hypot(to[0]-from[0], to[1]-from[1]);
+  if (!length) return true;
+  const p = d => from.map((v,i) => v + (to[i]-v)*d/length);
+  let ready = true;
+  for (const item of doors) {
+    if (item.f !== floor || item.t === 1 && item.to === 1) continue;
+    const current = segments(item), end = Math.min(1200,length);
+    for (let d = 0; d < end+80; d += 80) {
+      const next = p(Math.min(d,end));
+      if (touches(next,item.closed) || touches(next,current)) {
+        item.to = 1;
+        ready = false;
+        break;
+      }
+    }
+  }
+  return ready;
+}
+function pick(ray, floor) {
+  if (!walking || !floor.g.base.visible) return null;
+  const leaves = doors.filter(item => item.f === floor).flatMap(item => item.leaves.filter(m => m.visible));
+  const hit = ray.intersectObjects(leaves, true)[0];
+  if (!hit) return null;
+  // Only the active level accepts input. Visible geometry on any level can occlude it.
+  for (const f of FL) for (const g of Object.values(f.g)) {
+    if (!g.visible) continue;
+    const front = ray.intersectObjects(g.children.filter(m => m.visible && m.material?.visible && !m.material.transparent), false)[0];
+    if (front && front.distance < hit.distance) return null;
+  }
+  return { item:hit.object.parent.userData.door, point:hit.point };
+}
+function toggle(item) { item.to = item.to ? 0 : 1; }
+function tap(cx, cy, cam, canvas, floor) {
+  const b = canvas.getBoundingClientRect(), ray = new T.Raycaster();
+  ray.setFromCamera({ x:(cx-b.left)/b.width*2-1, y:1-(cy-b.top)/b.height*2 },cam);
+  const hit = pick(ray,floor);
+  if (!hit) return false;
+  toggle(hit.item);
+  return true;
+}
+show(false);
+return { doors, show, shown, step, walkable, clearPath, routeFloor, advance, pick, toggle, tap };
+}
