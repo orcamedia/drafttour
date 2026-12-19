@@ -114,7 +114,7 @@ const themeWatch = new MutationObserver(drawDims); themeWatch.observe(document.d
 
 // ---------- 2D drawing (line drawing view and mini map)
 const svgPlan = (P, full) => { const turned = (pose, t) => pose ? `<g transform="translate(${pose[0]} ${pose[1]}) rotate(${pose[2]})">${t}</g>` : t, r = (c, a, b, w, h) => `<rect class="${c}" x="${a}" y="${b}" width="${w}" height="${h}"/>`, pts = p => 'M' + p.map(q => q.join()).join('L') + 'Z';
-  let s = P.items.filter(i => !i.added).map(i => `<path class="fu" transform="translate(${i.x} ${i.d}) rotate(${i.angle - 90 * i.turn})" d="${i.svg + (full ? i.detail : '')}"/>`).join('');
+  let s = P.items.filter(i => !i.added).map(i => `<path class="fu" transform="translate(${i.x} ${i.d}) rotate(${i.angle - 90 * i.turn})${i.symbolScale ? ` scale(${i.symbolScale.join(' ')})` : ''}" d="${i.svg + (full ? i.detail : '')}"/>`).join('');
   for (const { pose, line: [a, b, c, e] } of P.partitions) s += turned(pose, `<path class="th" d="M${a} ${b}L${c} ${e}"/>`);
   for (const q of [...P.stairs, ...(FL[P.level - 1]?.P.stairs || [])]) s += `<path class="st" d="${q.symbol.map(([a, b, c, e]) => `M${a} ${b}L${c} ${e}`).join('')}"/>`;
   for (const { pose, leaves, arrow } of P.doors) if (arrow) s += turned(pose, `<path class="sw" d="${leaves.map(({ h: [x, d], open: o, shut: t, w }) => `M${x} ${d}l${o[0] * w} ${o[1] * w}l${t[0] * 40} ${t[1] * 40}l${-o[0] * w} ${-o[1] * w}Z`).join('')}${arrow.map(([a, b, c, e]) => `M${a} ${b}L${c} ${e}`).join('')}"/>`);

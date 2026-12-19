@@ -312,8 +312,7 @@ function cut([x,y,b,d],[l,t,r,f]){
   const a=Math.max(y,t),z=Math.min(d,f);
   return [[x,y,b,a],[x,z,b,d],[x,a,l,z],[r,a,b,z]].filter(([i,j,k,h])=>i<k&&j<h);
 }
-function makeModel(live=walking){
-  const T=THREE, scene=new T.Scene();
+function sceneObjects(live){
   const items=records().filter(o=>o.key==='items').map(({obj,x,y,w,h})=>{
     const turn=faces.indexOf(obj.face||'down');
     return {angle:0,...obj,x:x+w/2,d:y+h/2,turn,w:turn%2?h:w,l:turn%2?w:h};
@@ -321,6 +320,11 @@ function makeModel(live=walking){
   const windows=(plan.windows||[]).map(o=>{const at=flat(o);return at?{...o,at}:upright(o);})
     .map(o=>({...o,z0:o.sill??(o.glazed?100:900),z1:o.head??(o.glazed?M.ceil-200:M.doorH),v:!o.pose&&vertical(o.at)}));
   const doors=live?(plan.doors||[]).map(doorGeometry):[];
+  return {items,windows,doors};
+}
+function makeModel(live=walking){
+  const T=THREE, scene=new T.Scene();
+  const {items,windows,doors}=sceneObjects(live);
   const building=buildScene(T,{...M,items:ownItems(items,doors,M.doorH),plan:[],doors,windows,solid:plan.walls.filter(Array.isArray),
     fittings:live?M.fittings:[],hoods:live?M.hoods:[],slab:null});
   const mats=new Map();
@@ -438,7 +442,7 @@ $('preview').onclick=()=>mode(true);
 $('stage').onwheel=e=>{e.preventDefault();magnify(e.deltaY<0?1.1:1/1.1);};
 window.addEventListener('resize',()=>{if(canvas.hidden||walking) draw();if(!canvas.hidden) paint();});
 window.addEventListener('keydown',e=>{
-  if($('importDialog').open) return;
+  if($('tourDialog').open||$('importDialog').open) return;
   if(e.key==='Escape'&&tracing){tracing=false;firstPoint=null;refresh();$('hint').textContent=layerHint();return;}
   if(drag){
     if(e.key==='Escape') finishDrag(true);
@@ -465,6 +469,7 @@ window.addEventListener('keydown',e=>{
   if(e.key==='Delete'&&selected) $('remove')?.click();
 });
 setupImport();
+setupTours();
 setupLayers();
 setupWalk();
 $('floor').onchange=e=>{floor=+e.target.value;selected='';tracing=false;firstPoint=null;show();};

@@ -218,7 +218,7 @@ function setupWalk(){
     canvas.focus({preventScroll:true});
   };
   window.addEventListener('keydown',e=>{
-    if($('importDialog').open||!walking||e.ctrlKey||e.altKey||e.metaKey||['SELECT','INPUT'].includes(e.target.tagName)) return;
+    if($('tourDialog').open||$('importDialog').open||!walking||e.ctrlKey||e.altKey||e.metaKey||['SELECT','INPUT'].includes(e.target.tagName)) return;
     if(e.key==='Escape'&&placing) togglePlacement(false);
     if(!['KeyW','KeyA','KeyS','KeyD'].includes(e.code)) return;
     e.preventDefault();held.add(e.code);startSteps();

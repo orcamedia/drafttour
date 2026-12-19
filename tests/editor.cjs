@@ -302,6 +302,25 @@ const draft=vm.runInContext(`
   yaml()
 `,context);
 process.stdout.write(draft);
+const page=vm.runInContext('offlineTour()',context);
+assert.equal(vm.runInContext('yaml()',context),draft,'generation preserves the edited plan');
+assert.ok(!page.includes('<script src=')&&!page.includes('const DATA='));
+const embedded=[...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
+assert.equal(embedded.length,8);
+for(const code of embedded) new vm.Script(code);
+const exported=vm.runInNewContext(embedded[0]+';PLAN');
+assert.equal(exported.floors.at(-1).items.at(-1).type,'rug');
+assert.equal(exported.floors.length,vm.runInContext('models.length',context));
+const expectedSlides=vm.runInContext('JSON.stringify((all.floors||[all]).flatMap(f=>(f.doors||[]).filter(d=>d.slide).map(d=>d.slide)))',context);
+const sliding=exported.floors.flatMap(f=>f.doors.filter(d=>d.slide));
+assert.equal(JSON.stringify(sliding.map(d=>d.slide)),expectedSlides);
+assert.ok(sliding.every(d=>d.arrow.length&&d.leaves.length));
+for(const floor of exported.floors){
+  const {nx,ny,runs}=floor.grid;
+  assert.equal(runs.reduce((a,b)=>a+b),nx*ny);
+  assert.ok(floor.rooms.every(r=>r.spot.every(Number.isFinite)));
+}
+context.exported=exported;
 
 // Run the viewer's real router and tour-stop logic without a graphics context.
 const viewer=fs.readFileSync(require.resolve('../plan2tour/viewer/app.js'),'utf8');
@@ -311,8 +330,9 @@ const section=(start,end)=>{
   return viewer.slice(a,b);
 };
 vm.runInContext(`{
-  const FL=models.map((P,i)=>({P,i,rooms:P.rooms})); let F=FL[0];
-  const PLAN={floors:models}, ROOMS=FL.flatMap(f=>f.rooms.map(r=>({...r,f})));
+  for(const floors of [models,exported.floors]){
+  const FL=floors.map((P,i)=>({P,i,rooms:P.rooms})); let F=FL[0];
+  const PLAN={floors}, ROOMS=FL.flatMap(f=>f.rooms.map(r=>({...r,f})));
   const start=DATA.starts[0], me={x:start.at[0],d:start.at[1]};
   let tour, path, look, settle, todo, climb, message;
   const say=text=>message=text, esc=text=>text, apply=()=>{}, ft=String;
@@ -336,4 +356,5 @@ vm.runInContext(`{
   assert.equal(tour,null);
   assert.match(message,/No walking route to Closed/);
   assert.deepEqual([me.x,me.d],[CELL/2,CELL/2]);
+  }
 }`,context);

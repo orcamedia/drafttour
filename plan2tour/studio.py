@@ -1,0 +1,155 @@
+"""Local editing session. Only a generated tour can be sent to GitHub Pages."""
+import base64
+import json
+import re
+import secrets
+import subprocess
+import tempfile
+import threading
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import yaml
+
+from . import editor, model, web
+
+
+class StudioError(Exception):
+    pass
+
+
+def github(path, payload=None):
+    command = ['gh', 'api', '--hostname', 'github.com', path]
+    if payload is not None:
+        command.extend(['--method', 'PUT', '--input', '-'])
+    try:
+        response = subprocess.run(command, input=json.dumps(payload) if payload else None,
+                                  text=True, capture_output=True, timeout=90)
+    except FileNotFoundError:
+        raise StudioError('Install GitHub CLI and sign in with gh auth login.')
+    except subprocess.TimeoutExpired:
+        raise StudioError('GitHub timed out. Check your repository before retrying.')
+    if response.returncode:
+        raise StudioError('GitHub request failed. Check gh auth status, repository write access and Pages settings.')
+    return json.loads(response.stdout)
+
+
+def publish(repo, page, key):
+    site = github(f'repos/{repo}/pages')
+    source = site.get('source') or {}
+    root = source.get('path')
+    url = site.get('html_url', '')
+    if (site.get('build_type') == 'workflow' or root not in ('/', '/docs') or
+            not source.get('branch') or urlsplit(url).scheme != 'https' or not urlsplit(url).hostname):
+        raise StudioError('Use a branch-based HTTPS Pages site served from /docs or the repository root.')
+    user = github('user')
+    login = user['login']
+    identity = dict(name=login, email=f"{user['id']}+{login}@users.noreply.github.com")
+    path = f'tours/{key}/index.html'
+    # No sha is supplied, so the Contents API cannot overwrite an existing file.
+    github(f"repos/{repo}/contents{root.rstrip('/')}/{path}", dict(
+        message=f'Publish interactive tour {key}', branch=source['branch'],
+        author=identity, committer=identity, content=base64.b64encode(page).decode('ascii')))
+    return url.rstrip('/') + '/' + path.removesuffix('index.html')
+
+
+def generate(draft, project):
+    raw = yaml.safe_load(draft)
+    if not isinstance(raw, dict):
+        raise StudioError('Expected a plan document.')
+    m = model.parse(raw, Path('draft.yaml'), project)
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / 'tour.html'
+        web.write(m, path)
+        return path.read_bytes()
+
+
+class Studio:
+    def __init__(self, m, project, repo):
+        if not re.fullmatch(r'[A-Za-z0-9-]+/[A-Za-z0-9_.-]+', repo) or repo.split('/')[1] in ('.', '..'):
+            raise StudioError('Use OWNER/REPOSITORY for the Pages repository.')
+        self.lock = threading.Lock()
+        self.project, self.repo = project, repo
+        self.token = secrets.token_urlsafe(32)
+        self.page = self.key = self.url = None
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'editor.html'
+            editor.write(m, path, dict(token=self.token, repo=repo))
+            self.editor = path.read_bytes()
+
+    def build(self, draft):
+        page = generate(draft, self.project)
+        with self.lock:
+            self.page = page
+            self.key = secrets.token_hex(12)
+            self.url = None
+            return page, self.key
+
+    def share(self, key):
+        with self.lock:
+            if not self.key or key != self.key:
+                raise StudioError('This preview expired. Close this window and generate again.')
+            if not self.url:
+                self.url = publish(self.repo, self.page, key)
+            return self.url
+
+
+class Handler(BaseHTTPRequestHandler):
+    def respond(self, status, body, mime='text/plain; charset=utf-8', key=None):
+        self.send_response(status)
+        self.send_header('Content-Type', mime)
+        self.send_header('Content-Length', str(len(body)))
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Frame-Options', 'DENY')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Referrer-Policy', 'no-referrer')
+        if key:
+            self.send_header('X-Tour', key)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if self.path != '/' or self.headers.get('Host') != self.server.host:
+            return self.respond(404, b'Not found')
+        self.respond(200, self.server.studio.editor, 'text/html; charset=utf-8')
+
+    def do_POST(self):
+        studio = self.server.studio
+        if (self.headers.get('Host') != self.server.host or
+                self.headers.get('Origin') != 'http://' + self.server.host or
+                self.headers.get('X-Studio') != studio.token):
+            return self.respond(403, b'Reopen the editor from your local Studio session.')
+        if self.path not in ('/generate', '/publish'):
+            return self.respond(404, b'Not found')
+        try:
+            length = int(self.headers.get('Content-Length', 0))
+            if not 0 < length <= (64 if self.path == '/publish' else 48 * 1024 * 1024):
+                return self.respond(413, b'Empty or oversized request.')
+            body = self.rfile.read(length).decode('utf-8')
+            if self.path == '/generate':
+                page, key = studio.build(body)
+                return self.respond(200, page, 'text/html; charset=utf-8', key)
+            url = studio.share(body)
+            self.respond(200, json.dumps(dict(url=url)).encode(), 'application/json')
+        except (StudioError, model.PlanError) as error:
+            self.respond(400, str(error).encode())
+        except (yaml.YAMLError, ValueError, KeyError, TypeError, AttributeError, IndexError):
+            self.respond(400, b'Check your plan data and try again.')
+        except Exception:
+            self.respond(500, b'Unable to complete this action. Check your project and Studio setup.')
+
+
+def run(m, project, repo):
+    studio = Studio(m, project, repo)
+    with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
+        server.studio = studio
+        server.host = '127.0.0.1:' + str(server.server_port)
+        url = 'http://' + server.host + '/'
+        print(f'Open {url} to edit. Publish target {repo}. Press Ctrl+C to stop.', flush=True)
+        webbrowser.open(url)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
