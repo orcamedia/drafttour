@@ -1,6 +1,6 @@
 """Realistic 3D models for the furniture: the ones in library/, or a .glb file of your own.
 
-A model is read once, its pictures are made smaller, and it goes into the tour as plain numbers, so the page needs no
+A model is read once, its pictures are made smaller, and it goes into the tour as packed numbers, so the page needs no
 extra library and no internet connection.
 """
 import base64
@@ -10,6 +10,7 @@ import io
 import json
 import re
 import struct
+import zlib
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -188,11 +189,32 @@ def used(floors):
     return {n: read(p) for f in floors for i in f.items for n, p in i.files.items()}
 
 
+def pack(text, t, w):
+    """Numbers as the page stores them, less than half the size: the difference to the corner or triangle before, every
+    column by itself, low bytes apart from high bytes, deflated. things.js opens them. Nothing is lost, and the order
+    stays, because the baked light has one value for each corner."""
+    a = np.frombuffer(base64.b64decode(text), np.dtype(t).newbyteorder('<')).reshape(-1, w).astype(np.int64)
+    bits = np.dtype(t).itemsize * 8
+    d = np.diff(a, axis=0, prepend=np.zeros((1, w), np.int64))
+    d = (d + (1 << bits - 1)) % (1 << bits) - (1 << bits - 1)      # the short way round, so it fits the same bits
+    d = np.where(d < 0, -2 * d - 1, 2 * d)                         # small differences of both signs become small numbers
+    z = zlib.compressobj(9, zlib.DEFLATED, -15, 9)
+    raw = b''.join((d[:, k] >> s & 255).astype(np.uint8).tobytes() for k in range(w) for s in range(0, bits, 8))
+    return base64.b64encode(z.compress(raw) + z.flush()).decode()
+
+
+def packed(p):
+    few = dict(p, t=len(base64.b64decode(p['idx'])) // (6 if p['n'] < 65536 else 12), pos=dict(p['pos'], d=pack(p['pos']['d'], np.uint16, 3)),
+               nor=pack(p['nor'], np.int8, 3), idx=pack(p['idx'], np.uint16 if p['n'] < 65536 else np.uint32, 3))
+    if 'uv' in p: few['uv'] = dict(p['uv'], d=pack(p['uv']['d'], np.uint16, 2))
+    return few
+
+
 def script(shapes):
-    """The models as JavaScript. A picture that several of them use is written once."""
+    """The models as JavaScript. A picture that several of them use is written once, and the shapes are packed."""
     pictures = {}
     once = lambda p: {k: f'@picture {pictures.setdefault(v, len(pictures))}@' if k in ('map', 'bump', 'rough') else v for k, v in p.items()}
-    text = json.dumps({n: {**q, 'prims': [once(p) for p in q['prims']]} for n, q in shapes.items()}, separators=(',', ':'))
+    text = json.dumps({n: {**q, 'prims': [once(packed(p)) for p in q['prims']]} for n, q in shapes.items()}, separators=(',', ':'))
     return '(p=>(' + re.sub(r'"@picture (\d+)@"', r'p[\1]', text).replace('<', r'\u003c') + '))(' + json.dumps(list(pictures), separators=(',', ':')) + ')'
 
 
