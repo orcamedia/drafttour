@@ -3,18 +3,36 @@
 <title>Plan2tour · Drafting studio</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#edf2f6;color:#172f42;font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:grid;grid-template-rows:auto 1fr;height:100dvh}
+body{margin:0;background:#edf2f6;color:#172f42;font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr);height:100dvh}
 header,nav,footer,.row{display:flex;align-items:center;gap:8px}
-header{background:#132f42;color:white;padding:14px 20px;gap:18px}
-strong{font:bold 21px Avenir,Arial;letter-spacing:-1px}strong span{color:#65deca}
+header{min-width:0;background:#132f42;color:white;padding:14px 20px;gap:18px}
+strong,#export{flex:none}strong{font:bold 21px Avenir,Arial;letter-spacing:-1px}strong span{color:#65deca}
 #title{border-left:1px solid #506576;padding-left:18px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 button,input,select{font:inherit;color:inherit;background:white;border:1px solid #cdd8df;border-radius:7px;padding:9px 12px;min-width:0}
-button{cursor:pointer;font-weight:550}button:hover:not(:disabled),button.active{background:#dbf6ef;color:#006b60;border-color:#28a693}
+button{cursor:pointer;min-height:36px;font-weight:550}button:hover:not(:disabled),button.active{background:#dbf6ef;color:#006b60;border-color:#28a693}
 button:disabled{opacity:.45;cursor:default}
 #export{background:#68e0c8;color:#113644;border:none;margin-left:auto;white-space:nowrap}
-main{display:grid;grid-template-columns:minmax(0,1fr) 282px;min-height:0}
+main{display:grid;min-width:0;grid-template-columns:minmax(0,1fr) 282px;min-height:0}
 article{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;min-width:0}
 nav,footer{padding:12px 16px;flex-wrap:wrap}
+nav{background:#fff;border-bottom:1px solid #d5dfe5}
+footer{border-top:1px solid #d5dfe5;background:#f8fafc}
+#stage{background:radial-gradient(ellipse at center,#f8fbfc,#e6edf2)}
+#stage:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #168978;outline-offset:-3px}
+#drawing{cursor:move}
+#model{cursor:grab}
+#model:active,[data-id]:active{cursor:grabbing}
+#add{background:#15475a;color:white;border-color:#15475a}
+#add:hover{background:#006b60}
+#export:hover{background:#94efda}
+#fields{font-variant-numeric:tabular-nums}
+#selection{color:#00695d;font:12px/1.5 Menlo,monospace}
+#selection:empty{display:none}
+#hint{flex:1;min-width:0}
+#scale{white-space:nowrap}
+details{margin-top:14px}
+summary{cursor:pointer;font-weight:600}
+
 nav button{font-size:13px}
 #floor{width:auto;margin:0;font-size:13px}
 #undo{margin-left:auto}
@@ -25,7 +43,7 @@ h2{font:600 18px Avenir,Arial;margin:0 0 14px}
 hr{border:0;border-top:1px solid #e1e7ec;margin:22px 0}
 p{line-height:1.55;color:#526675;font-size:13px}
 select,input{width:100%;font:14px -apple-system,Arial;margin:4px 0 10px}
-.row>*{flex:1}
+.row>*{flex:1;min-width:0}
 #stage{position:relative;min-height:0;overflow:hidden}
 #stage>*{position:absolute;width:100%;height:100%;touch-action:none;user-select:none}
 [data-id]{cursor:grab}
@@ -33,24 +51,77 @@ select,input{width:100%;font:14px -apple-system,Arial;margin:4px 0 10px}
 #remove{color:#b83c32}
 #hint{color:#00695d}
 [hidden]{display:none!important}
-@media(max-width:750px){main{grid-template-columns:100%;grid-template-rows:58% 42%}aside{border-top:1px solid #ccd6df;padding:14px}header{padding:10px;gap:8px}#title{font-size:12px;padding-left:8px}nav,footer{padding:6px;gap:4px}nav button{padding:7px}footer{font-size:10px}strong{font-size:16px}#undo{margin-left:0}}
+@media(max-width:750px){main{grid-template-columns:100%;grid-template-rows:58% 42%}aside{border-top:1px solid #ccd6df;padding:14px}header{padding:10px;gap:8px}#title{font-size:12px;padding-left:8px}nav,footer{padding:6px;gap:4px}nav button{padding:5px 7px;min-height:40px}nav{justify-content:space-between}
+select,input{font-size:16px;min-height:42px}
+footer{min-height:46px}
+#export{padding:8px}
+footer{font-size:10px}strong{font-size:16px}#undo{margin-left:0}}
+@media(max-width:365px){#title{display:none}nav button{font-size:12px;padding:4px}#scale{display:none}}
+@media(max-height:500px) and (min-width:550px){
+main{grid-template-columns:minmax(0,1fr) 208px;grid-template-rows:minmax(0,1fr)}
+header,nav,footer{padding:4px 8px}nav{gap:3px}nav button{font-size:12px;padding:4px}
+footer{min-height:0;font-size:10px}aside{padding:10px}}
+.magnet{display:flex;align-items:center;gap:9px;min-height:40px;font:600 14px -apple-system,Arial;color:#15475a;cursor:pointer}
+#magnet{width:18px;height:18px;min-height:0;margin:0;accent-color:#008977}
+.layers{display:flex;flex-wrap:wrap;margin-bottom:20px;gap:3px}
+.layers button{font-size:12px;flex:auto;padding:7px 4px}
+.numbers{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+.numbers label{min-width:0}
+#dimTools button{padding:8px 4px}
+#stage.split #drawing{left:0;top:0;width:46%}
+#stage.split #model,#stage.split #walkUI{left:46%;width:54%;top:0}
+#stage.split #model{background:linear-gradient(#a6cadd,#fffaf1);border-left:2px solid white}
+#walkUI{pointer-events:none;padding:10px;color:#153748}
+.walkTop{display:flex;gap:6px;align-items:center}
+#walkUI button,#walkUI select{pointer-events:auto;margin:0;font-size:13px;box-shadow:0 2px 7px #152a4325}
+#jump{max-width:180px;flex:1}
+#placeView{white-space:nowrap;padding:6px}
+#location{display:inline-block;padding:5px 9px;background:#132f42d9;color:white;border-radius:5px;margin-top:6px;font-size:12px}
+.pad{position:absolute;bottom:12px;left:12px;display:grid;grid-template-columns:repeat(3,42px);gap:3px}
+.pad button{touch-action:none;user-select:none;height:42px;background:#ffffffe6}
+.pad button:active{background:#68e0c8}
+#KeyW{grid-column:2}#KeyA{grid-column:1}
+@media(max-width:950px) and (min-height:501px){
+#stage.split #drawing{width:100%;height:48%}
+#stage.split #model,#stage.split #walkUI{top:48%;left:0;width:100%;height:52%}
+@media(max-width:750px){main:has(.split){grid-template-rows:70% 30%}}
+#stage.split #model{border-left:0;border-top:2px solid white}
+}
+@media(max-height:640px),(max-width:540px){
+#walkUI{padding:5px}.pad{left:auto;right:5px;bottom:5px;grid-template-columns:repeat(3,36px)}
+.pad button{height:36px;padding:5px}
+#walkUI select,#walkUI button{font-size:12px;padding:4px;min-height:32px}
+#location{max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
 </style>
 <header><strong>plan<span>2</span>tour</strong><div id="title"></div><button id="export">Export YAML ↓</button></header>
 <main><article>
-<nav><select id="floor" aria-label="Floor" hidden></select><button id="plan" class="active">Floor plan</button><button id="preview">3D model</button>
+<nav aria-label="View and edit"><select id="floor" aria-label="Floor" hidden></select><button id="plan" class="active" aria-pressed="true">Floor plan</button><button id="preview" aria-pressed="false">3D model</button><button id="walk" aria-pressed="false">Walk</button>
 <button id="undo">Undo</button><button id="redo">Redo</button>
 <button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="plus" aria-label="Zoom in">+</button></nav>
-<div id="stage"><svg id="drawing" xmlns="http://www.w3.org/2000/svg" aria-label="Editable floor plan"></svg><canvas id="model" hidden></canvas></div>
+<div id="stage" tabindex="0" role="group" aria-label="Plan workspace. Arrow keys move a selection. Escape cancels a drag or clears selection."><svg id="drawing" xmlns="http://www.w3.org/2000/svg" aria-label="Editable floor plan"></svg><canvas tabindex="0" aria-label="3D cutaway, drag to orbit" id="model" hidden></canvas>
+<div id="walkUI" hidden>
+<div class="walkTop"><select id="jump" aria-label="Go to room"></select><button id="placeView" aria-pressed="false">Set position</button></div>
+<div id="location" role="status"></div>
+<div class="pad" aria-label="Walk controls">
+<button id="KeyW" aria-label="Forward">↑</button><button id="KeyA" aria-label="Step left">←</button>
+<button id="KeyS" aria-label="Backward">↓</button><button id="KeyD" aria-label="Step right">→</button>
+</div></div></div>
 <footer><span id="hint" role="status">Select and drag an object · Drag empty space to pan</span><span id="scale"></span></footer>
 </article><aside>
-<h2>Plan objects</h2><select id="objects" aria-label="Select an object"></select>
+<div class="layers" role="group" aria-label="Edit layer">
+<button id="layer-objects">Objects</button><button id="layer-rooms">Rooms</button><button id="layer-dimensions">Dimensions</button>
+</div><h2 id="heading">Plan objects</h2><div id="selection"></div><select id="objects" aria-label="Select an object"></select>
 <div id="fields"></div><hr>
-<h2>Add to plan</h2>
+<div id="dimTools" hidden><h2>Add dimension</h2>
+<div class="row"><button id="across">Horizontal</button><button id="down">Vertical</button></div><hr></div>
+<div id="tools"><h2>Add to plan</h2>
 <select id="library" aria-label="Object type"></select>
 <div class="row"><button id="add">Add object</button></div>
-<hr><label>Snap to grid<select id="snap"><option>10</option><option selected>50</option><option>100</option><option>250</option><option value="1">Off</option></select></label>
-<p>Measurements in millimetres from the top left. Move openings with their walls. Walls and openings at an angle can be moved, not resized. Rooms, partitions, stairs and dimensions stay fixed.</p>
+<hr><label class="magnet"><input type="checkbox" id="magnet" checked>Snap walls and doors</label></div>
+<label>Move increment (mm)<select id="snap"><option>10</option><option selected>50</option><option>100</option><option>250</option><option value="1">Off</option></select></label>
+<details><summary>Editing tips</summary><p>Use the arrow keys to move a selection. Hold Shift for 1 mm steps. Escape cancels a drag or clears the selection.</p><p>Measurements in millimetres from the top left. Walls and openings at an angle can be moved, not resized. Partitions, stairs and the outline stay fixed. Drag doors near a wall to fit the opening. Hold Alt or Option to bypass snapping. Moving a wall carries openings fitted to its thickness. Use Rooms to resize each part of a room and Dimensions to edit separate drawing measurements.</p>
 <p>Export a draft, then build with <code>--draft</code> to check walking routes and generate the finished tour.</p>
-</aside></main>
-<!--three--><!--scene--><!--things--><!--data--><!--app-->
+</details></aside></main>
+<!--three--><!--scene--><!--things--><!--data--><!--angles--><!--snap--><!--measure--><!--walk--><!--app-->
 </html>

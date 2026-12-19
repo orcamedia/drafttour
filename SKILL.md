@@ -55,7 +55,7 @@ Fix every error and `check:` warning. Open `output/check-against-original.png` a
 red, windows and furniture blue, doors green. Correct anything more than a wall's thickness out, then build again.
 Also look at the A3 sheet (`.png`) for overlapping text.
 
-If the person wants to move walls, openings or furniture by hand, add `--edit` and give them `output/editor.html`. It exports a
+If the person wants to move walls, openings, furniture, rooms or dimensions by hand, or walk through a change, add `--edit` and give them `output/editor.html`. It exports a
 draft without the comments of `plan.yaml`: build it with `--draft FILE` first, and replace `plan.yaml` only when they approve it.
 
 ## 4. Check the tour

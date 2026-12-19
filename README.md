@@ -128,10 +128,56 @@ Generate the editor along with the usual tour and drawings.
 
 Open `projects/_starter/output/editor.html` in a modern browser. Everything runs offline.
 Drag furniture, walls, windows and doors, or use the object list and enter exact positions and sizes in mm.
-Drag empty space to pan. Use **3D model** to orbit the cutaway with door openings and low walls.
-The preview simplifies finishes and lighting. Openings move separately from walls.
+Drag empty space to pan. Use the arrow keys with the workspace focused to move a selected object by the
+chosen increment. Hold Shift for 1 mm steps. Escape cancels a drag or clears the selection.
+Use **3D model** to orbit the cutaway with door openings and low walls.
+The preview simplifies finishes and lighting.
+
 A building with several floors has a floor menu. Walls, doors and windows at an angle can be dragged, not resized.
-Rooms, dimensions, partitions, stairs and the outer footprint are still defined in YAML.
+Partitions, stairs and the outer footprint are still defined in YAML.
+
+**Snap walls and doors** is on by default. Drag a wall end close to another wall to join them.
+Drag a door near a wall to match its thickness and direction while keeping the clear opening width.
+A door can also move onto a wall at an angle, and back. Amber guides indicate a snap. Existing doors and windows block automatic placement.
+Without a guide, the door moves freely. Hold Alt or Option while dragging to bypass snapping,
+or switch it off in the sidebar. Arrow keys and numeric fields always use exact moves.
+
+Moving a wall carries doors and windows that fit within its length and match both wall faces.
+Resizing a wall leaves the openings in place. Check the swing and the YAML `outside` flag
+when moving a door between interior and exterior walls.
+
+### Walk through a draft while editing
+
+Choose **Walk** to keep the editable plan and an eye-level view open together. Drag in the
+3D view to look around. Use **W A S D** or hold the on-screen arrows to move. The blue marker
+shows your position and direction. Use **Go to room** to jump to a room, or choose **Set position**
+and click clear floor on the plan. Press Escape to cancel placement.
+
+Edits, undo and redo update the preview. If an edit blocks the camera, the editor looks for a
+nearby clear spot, preferring the same room. Walking respects the outline, internal openings,
+columns, partitions, windows and solid furniture. The preview uses simple lighting and continuous
+collision checks. The exported tour uses its own navigation grid. Camera movements leave the YAML
+start position unchanged.
+Walk shows one floor at a time: change floor with the floor menu, not on the stairs. Choose **Floor plan** to return to the full drawing.
+
+### Edit room boundaries and dimensions
+
+Choose **Rooms** and select a room on the drawing or in the sidebar. Drag its body to move it,
+or drag an edge or corner handle to resize. You can also enter the left and top coordinates,
+width and depth in millimetres. **Add part** adds another rectangle to the selected room.
+Move and resize it to describe a recess or an L-shaped space. The area counts overlapping parts
+once. The editor updates existing size labels and preserves the `~` marker on approximate sizes.
+
+A room drawn with `shape` has a handle on each corner. It cannot get extra parts.
+
+Room boundaries define floor regions. Walls, openings and independently annotated measurements
+stay in place. Check for overlaps with adjoining rooms and walls after moving a boundary.
+
+Choose **Dimensions** to select a measurement. Drag the line to reposition it and drag either
+endpoint to change its span. The sidebar accepts an exact start, end, length or line position.
+Changing length holds the start fixed.
+A dimension at an angle has a length and an offset from the two points it measures. **Horizontal** and **Vertical** add dimensions at the
+centre of the view. Use **Fit** to bring off-screen measurements into view.
 
 Choose **Export YAML** before closing or reloading; the page warns you if you have not. The downloaded draft contains the plan settings
 without the original comments or formatting. Build it separately to validate the layout and continue editing.
@@ -142,6 +188,16 @@ The new editor, drawings and tour go into `projects/_starter/output/draft/`.
 The original plan and build stay in place. Check warnings and compare the drawings before adopting a draft:
 the build names doors and windows that are not in a wall, and rooms nobody can walk to.
 For a new light bake, first save the approved plan as the project's `plan.yaml`.
+
+### Test the editor
+
+Run the standard suite with Node installed to include the offline editor and navigation checks.
+The separate Playwright suite exercises mouse and touch controls, layout, WebGL and YAML downloads
+at four viewport sizes. It requires Chromium.
+
+    .venv/bin/python -m unittest discover -s tests
+    .venv/bin/playwright install chromium
+    .venv/bin/python -m unittest discover -s tests -p editor_browser.py
 
 ## See it in VR
 

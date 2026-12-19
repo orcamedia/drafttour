@@ -24,7 +24,7 @@ const records = () => Object.keys(types).flatMap(key => (plan[key] || []).map((o
   const [x,y,b,d] = pos.length===2 ? [pos[0]-rx,pos[1]-ry,pos[0]+rx,pos[1]+ry] : pos;
   return {id,key,i,obj,name,x,y,w:b-x,h:d-y};
 }));
-const current = () => records().find(o => o.id===selected);
+const current = () => entries().find(o => o.id===selected);
 function place(o,x,y,w=o.w,h=o.h) {
   const box = [x,y,x+w,y+h];
   if(o.points){
@@ -35,7 +35,8 @@ function place(o,x,y,w=o.w,h=o.h) {
   else if(o.obj.at.length===2) o.obj.at=[x+w/2,y+h/2];
   else o.obj.at=box;
 }
-function snapshot(){return {all:structuredClone(all),floor,selected};}
+const planIn = state => state.all.floors?.[state.floor]||state.all;
+function snapshot(){return {all:structuredClone(all),floor,selected,layer};}
 function remember(state=snapshot()){
   past.push(state);
   if(past.length>100) past.shift();
@@ -44,33 +45,55 @@ function remember(state=snapshot()){
 function restore(from,to){
   if(!from.length) return;
   to.push(snapshot());
-  ({all,floor,selected}=from.pop());
+  ({all,floor,selected,layer}=from.pop());
+  if(layer!=='objects'&&!canvas.hidden&&!walking) mode(false);
+  $('hint').textContent=layerHint();
   show();
 }
+let shown=0;
 function show(){ // after all or floor changed
   plan=all.floors?.[floor]||all; M=models[floor];
   $('floor').value=floor;
+  if(shown!==floor) newFloor();
+  shown=floor;
   refresh();
 }
 function edit(fn){remember();fn();refresh();}
+function updateFields(){
+  const o=current();
+  const tidy=v=>Math.round(v*10)/10;
+  $('selection').textContent=!o?'':o.points?tidy(o.points.slice(1).reduce((n,p,i)=>n+Math.hypot(p[0]-o.points[i][0],p[1]-o.points[i][1]),0))+' mm long':tidy(o.w)+' × '+tidy(o.h)+' mm';
+  if(o) for(const k of ['x','y','w','h']) if($(k)) $(k).value=o[k];
+}
 function fields(){
   const o=current();
   $('fields').replaceChildren();
-  if(!o) return;
+  if(!o) return updateFields();
+  if(layer!=='objects') return measureFields(o);
   const point=o.points||o.obj.at?.length===2;
   const numeric=(key,text)=>'<label>'+text+'<input type="number" id="'+key+'" value="'+o[key]+'" step="any"></label>';
   $('fields').innerHTML='<div class="row">'+numeric('x','Left')+numeric('y','Top')+'</div>'+
     (point?'':'<div class="row">'+numeric('w','Width')+numeric('h','Depth')+'</div>')+
     '<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button>':'')+
     '<button id="remove">Delete</button></div>';
+  updateFields();
   for(const k of ['x','y','w','h']) if($(k)) $(k).onchange=()=>{
+    const o=current();
     const v={...o,[k]:$(k).valueAsNumber};
     if(![v.x,v.y,v.w,v.h].every(Number.isFinite)||v.w<=0||v.h<=0){
-      $('hint').textContent='Use numbers and positive sizes.';fields();return;
+      $('hint').textContent='Use numbers and positive sizes.';updateFields();return;
     }
-    edit(()=>place(o,v.x,v.y,v.w,v.h));
+    if(v[k]===o[k]) return;
+    remember();
+    if(o.key==='walls' && (k==='x'||k==='y')) moveOnPlan(o,v.x,v.y,planIn(past.at(-1)),0);
+    else place(o,v.x,v.y,v.w,v.h);
+    $('hint').textContent=o.name+' updated';
+    updateFields();
+    historyButtons();
+    draw();
   };
   if($('rotate')) $('rotate').onclick=()=>edit(()=>{
+    const o=current();
     const a=o.obj;
     if(o.key==='doors'){
       a.swing=faces[(faces.indexOf(a.swing)+1)%4];
@@ -80,42 +103,27 @@ function fields(){
   });
   $('remove').onclick=()=>edit(()=>{plan[o.key].splice(o.i,1);selected='';});
 }
-function refresh(){
+function historyButtons(){
   $('undo').disabled=!past.length;
   $('redo').disabled=!future.length;
-  $('objects').replaceChildren(new Option('Select an object',''),...records().map(o=>new Option(o.name,o.id)));
+}
+function refresh(){
+  historyButtons();
+  layerUI();
+  $('objects').replaceChildren(new Option(layer==='rooms'?'Select a room':layer==='dimensions'?'Select a dimension':'Select an object',''),...entries().map(o=>new Option(o.name,o.id)));
   $('objects').value=selected;
   fields();
   draw();
 }
-// How far a point lies from a straight piece of wall, and how far along it.
-function beside([x,y],[a,b],[c,d]){
-  const l=Math.hypot(c-a,d-b)||1, along=((x-a)*(c-a)+(y-b)*(d-b))/l;
-  return {l,along,off:Math.abs((x-a)*(d-b)-(y-b)*(c-a))/l};
-}
-const pieces = w => (w.path||[]).slice(1).map((q,i)=>[w.path[i],q]);
-// A wall has its own thickness. An opening given as a line takes it from the wall it sits in.
-function thickness(o){
-  if(o.key==='walls') return o.obj.thickness||100;
-  if(o.obj.thickness) return o.obj.thickness;
-  const mid=[o.x+o.w/2,o.y+o.h/2];
-  let best=250,t=100;
-  for(const w of plan.walls){
-    if(Array.isArray(w)){
-      const off=Math.hypot(Math.max(w[0]-mid[0],0,mid[0]-w[2]),Math.max(w[1]-mid[1],0,mid[1]-w[3]));
-      if(off<best){best=off;t=Math.min(w[2]-w[0],w[3]-w[1]);}
-    }else for(const [p,q] of pieces(w)){
-      const {l,along,off}=beside(mid,p,q);
-      if(along>-1&&along<l+1&&off<best){best=off;t=w.thickness||100;}
-    }
-  }
-  return t;
-}
 function symbol(o){
   const {key,obj:a,x,y,w,h}=o;
+  if(o.points&&key==='doors'){
+    const door=upright(a), [x,y,b,d]=door.at;
+    return `<g transform="translate(${door.pose[0]} ${door.pose[1]}) rotate(${door.pose[2]})">${symbol({key,obj:door,x,y,w:b-x,h:d-y})}</g>`;
+  }
   if(o.points){
-    const line=(color,width)=>`<polyline points="${o.points.join(' ')}" fill="none" stroke="${color}" stroke-width="${width}"/>`, t=thickness(o);
-    return key==='walls'?line('#203c50',t):key==='windows'?line('#a6e1f8',t)+line('#297da1',16):line('#49687b',t+30)+line('#fff',t+32)+line('#49687b',18);
+    const line=(color,width)=>`<polyline points="${o.points.join(' ')}" fill="none" stroke="${color}" stroke-width="${width}"/>`, t=key==='walls'?a.thickness||100:thickness(a);
+    return key==='walls'?line('#203c50',t):line('#a6e1f8',t)+line('#297da1',16);
   }
   const rect=fill=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`;
   if(key==='walls') return rect('#203c50');
@@ -136,10 +144,11 @@ function symbol(o){
 }
 function draw(){
   if(drawing.hidden===true || $('preview').classList.contains('active')) return renderModel();
-  const pad=span*.12, W=(X+2*pad)/zoom,H=(Y+2*pad)/zoom;
+  const measuring=layer!=='objects';
+  const pad=layer==='dimensions'?dimPadding:span*.12, W=(X+2*pad)/zoom,H=(Y+2*pad)/zoom;
   drawing.setAttribute('viewBox',[cx-W/2,cy-H/2,W,H].join(' '));
   const list=records().sort((a,b)=>(a.obj.type==='rug'?-1:0)-(b.obj.type==='rug'?-1:0));
-  const o=current();
+  const o=measuring?null:current();
   const label=(x,y,s)=>`<text x="${x}" y="${y}" pointer-events="none" text-anchor="middle" fill="#29465a" font-family="Menlo,monospace" font-size="${span*.017}" stroke="white" stroke-width="50" paint-order="stroke">${escapeText(s)}</text>`;
   drawing.innerHTML=`<defs><pattern id="grid" width="500" height="500" patternUnits="userSpaceOnUse"><path d="M500 0H0V500" stroke="#b8cbd6" stroke-width="9" fill="none"/></pattern></defs>
     <polygon points="${M.outline.join(' ')}" fill="white" stroke="#9badb9" stroke-width="12"/>
@@ -148,17 +157,26 @@ function draw(){
     M.partitions.map(({pose,line:[x,y],v,segs})=>`<g transform="${pose?`translate(${pose[0]} ${pose[1]}) rotate(${pose[2]})`:''}">`+segs.map(([a,b])=>`<path d="M${v?x:a} ${v?a:y}L${v?x:b} ${v?b:y}" stroke="#6198ac" stroke-width="34"/>`).join('')+'</g>').join('')+
     M.stairs.map(q=>`<path d="${q.symbol.map(([a,b,c,d])=>`M${a} ${b}L${c} ${d}`).join('')}" stroke="#8fa3b0" stroke-width="18" fill="none"/>`).join('')+
     M.voids.map(q=>`<polygon points="${q.ring.join(' ')}" fill="#dfe7ec" stroke="#8fa3b0" stroke-width="18" stroke-dasharray="90 60"/>`).join('')+
-    list.map(q=>`<g data-id="${q.id}"><title>${q.name}</title>${symbol(q)}</g>`).join('')+
-    M.rooms.map(r=>label(...r.pin,r.name)).join('')+
-    label(X/2,-span*.034,X+' mm')+label(-span*.059,Y/2,Y+' mm')+
+    `<g opacity="${measuring ? .38 : 1}" pointer-events="${measuring?'none':'auto'}">`+
+    list.map(q=>`<g data-id="${q.id}"><title>${q.name}</title>${symbol(q)}</g>`).join('')+'</g>'+
+    snapGuides(drag?.guides||[])+
+    (layer==='rooms'?'':plan.rooms.map(r=>label(...roomCentre(r),r.name)).join(''))+
+    (measuring?measureOverlay():label(X/2,-span*.034,X+' mm')+label(-span*.059,Y/2,Y+' mm'))+
     (o?`<rect pointer-events="none" x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="#00ae9726" stroke="#008977" stroke-width="3" vector-effect="non-scaling-stroke"/>`:'');
+  if(walking){
+    drawing.insertAdjacentHTML('beforeend','<g id="walker" pointer-events="none"><path d="M0 0L-18 -28L18 -28Z" fill="#005be855"/><circle r="7" fill="#005be8" stroke="white" stroke-width="2"/><path d="M-4 -10L0 -16L4 -10Z" fill="#005be8"/></g>');
+    updateWalk();
+  }
   $('scale').textContent=Math.round(zoom*100)+'% · 500 mm grid';
 }
+const snapRadius=()=>Math.min(200,12/drawing.getScreenCTM().a);
 const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(drawing.getScreenCTM().inverse());
 drawing.onpointerdown=e=>{
   if(drag||e.button!==0) return;
+  if(placing) return positionView(point(e));
   selected=e.target.closest('[data-id]')?.dataset.id||'';
-  drag={id:e.pointerId,p:point(e),o:current(),before:snapshot(),cx,cy};
+  drag={handle:e.target.dataset?.handle,id:e.pointerId,p:point(e),o:current(),before:snapshot(),hint:$('hint').textContent,cx,cy};
+  $('stage').focus({preventScroll:true});
   drawing.setPointerCapture(e.pointerId);
   refresh();
 };
@@ -167,13 +185,42 @@ drawing.onpointermove=e=>{
   const p=point(e), {o}=drag, step=+$('snap').value;
   const dx=p.x-drag.p.x,dy=p.y-drag.p.y;
   if(o){
-    const x=o.x+Math.round(dx/step)*step,y=o.y+Math.round(dy/step)*step;
-    if(x===o.x&&y===o.y&&!drag.moved) return;
-    place(o,x,y);drag.moved=true;fields();
+    const tx=Math.round(dx/step)*step,ty=Math.round(dy/step)*step;
+    if(!tx&&!ty&&!drag.moved) return;
+    if(layer!=='objects'){
+      const valid=shiftMeasure(o,drag.handle,tx,ty);
+      if(valid){
+        drag.moved=JSON.stringify(measureValues(current()))!==JSON.stringify(measureValues(o));
+        syncMeasure(current());
+        draw();
+      }
+      $('hint').textContent=valid?layerHint():measureError(o);
+      return;
+    }
+    const x=o.x+tx,y=o.y+ty;
+    const enabled=$('magnet').checked && !e.altKey && (x!==o.x||y!==o.y);
+    const radius=enabled?snapRadius():0;
+    drag.guides=moveOnPlan(o,x,y,planIn(drag.before),radius);
+    const guide=drag.guides[0];
+    $('hint').textContent=guide?'Snapped to wall '+(guide.wall+1):drag.hint;
+    const moved=current();
+    drag.moved=moved.x!==o.x||moved.y!==o.y||moved.w!==o.w||moved.h!==o.h;
+    updateFields();
   }else{cx-=dx;cy-=dy;}
   draw();
 };
-drawing.onlostpointercapture=()=>{if(drag?.moved) remember(drag.before);drag=null;refresh();};
+function finishDrag(cancel){
+  if(!drag) return;
+  if(cancel){
+    all=drag.before.all;plan=planIn(drag.before);
+    cx=drag.cx;cy=drag.cy;
+  }else if(drag.moved) remember(drag.before);
+  $('hint').textContent=drag.hint;
+  drag=null;
+  refresh();
+}
+drawing.onpointercancel=e=>{if(drag?.id===e.pointerId) finishDrag(true);};
+drawing.onlostpointercapture=e=>{if(drag?.id===e.pointerId) finishDrag(false);};
 $('objects').onchange=e=>{selected=e.target.value;refresh();};
 $('undo').onclick=()=>restore(past,future);
 $('redo').onclick=()=>restore(future,past);
@@ -186,10 +233,14 @@ $('add').onclick=()=>edit(()=>{
   const list=plan[key]??=[];
   selected=key+'-'+list.length;
   list.push(key==='walls'?at:key==='doors'?{at,swing:'down',hinge:'left'}:key==='windows'?{at}:{type:t,at});
+  if($('magnet').checked && (canvas.hidden||walking) && (key==='walls'||key==='doors')){
+    const guides=moveOnPlan(current(),x,y,structuredClone(plan),snapRadius());
+    if(guides.length) $('hint').textContent='Snapped to wall '+(guides[0].wall+1);
+  }
 });
 function section(now,before,text){ // the settings of a plan or of one floor, rewriting only the lists that changed
   const parts={...text};
-  for(const key of Object.keys(types)){
+  for(const key of [...Object.keys(types),'rooms','dimensions']){
     if(JSON.stringify(now[key])===JSON.stringify(before[key])) continue;
     const rows=now[key].map(o=>'  - '+JSON.stringify(o));
     parts[key]=key+':'+(rows.length?'\n'+rows.join('\n'):' []')+'\n';
@@ -217,43 +268,17 @@ function cut([x,y,b,d],[l,t,r,f]){
   const a=Math.max(y,t),z=Math.min(d,f);
   return [[x,y,b,a],[x,z,b,d],[x,a,l,z],[r,a,b,z]].filter(([i,j,k,h])=>i<k&&j<h);
 }
-// An opening that runs straight across or down, also when it is given as a line.
-function flat(o){
-  if(o.at) return o.at;
-  const [a,b,c,d]=o.line;
-  if(a!==c&&b!==d) return null;
-  const t=thickness(records().find(q=>q.obj===o))/2;
-  return a===c?[a-t,Math.min(b,d),a+t,Math.max(b,d)]:[Math.min(a,c),b-t,Math.max(a,c),b+t];
-}
-// The parts of one straight piece of an angled wall that are left beside its openings, measured along it.
-function solidParts(p,q,t,openings){
-  const {l}=beside(p,p,q), gaps=[];
-  for(const o of openings){
-    const [a,b,c,d]=o.at||o.line;
-    const mid=beside([(a+c)/2,(b+d)/2],p,q);
-    if(mid.off>t/2+60||mid.along<0||mid.along>l) continue;
-    const ends=(o.at?[[a,b],[c,b],[c,d],[a,d]]:[[a,b],[c,d]]).map(e=>beside(e,p,q).along);
-    gaps.push([Math.min(...ends),Math.max(...ends)]);
-  }
-  const parts=[];
-  let from=-t/2;
-  for(const [a,b] of gaps.sort((a,b)=>a[0]-b[0])){if(a>from) parts.push([from,a]);from=Math.max(from,b);}
-  if(l+t/2>from) parts.push([from,l+t/2]);
-  return parts;
-}
-function makeModel(){
+function makeModel(live=walking){
   const T=THREE, scene=new T.Scene();
   const items=records().filter(o=>o.key==='items').map(({obj,x,y,w,h})=>{
     const turn=faces.indexOf(obj.face||'down');
     return {angle:0,...obj,x:x+w/2,d:y+h/2,turn,w:turn%2?h:w,l:turn%2?w:h};
   });
-  const windows=(plan.windows||[]).map(o=>{
-    const at=flat(o);
-    if(at) return {...o,at};
-    const [a,b,c,d]=o.line, l=Math.hypot(c-a,d-b)/2, t=thickness(records().find(q=>q.obj===o))/2;
-    return {...o,pose:[(a+c)/2,(b+d)/2,Math.atan2(d-b,c-a)*180/Math.PI],at:[-l,-t,l,t]};
-  }).map(o=>({...o,z0:o.sill??(o.glazed?100:900),z1:o.head??M.doorH,v:o.at[3]-o.at[1]>o.at[2]-o.at[0]}));
-  const building=buildScene(T,{...M,items:ownItems(items),plan:[],doors:[],windows,solid:plan.walls.filter(Array.isArray),fittings:[],hoods:[],slab:null});
+  const windows=(plan.windows||[]).map(o=>{const at=flat(o);return at?{...o,at}:upright(o);})
+    .map(o=>({...o,z0:o.sill??(o.glazed?100:900),z1:o.head??(o.glazed?M.ceil-200:M.doorH),v:!o.pose&&vertical(o.at)}));
+  const doors=live?(plan.doors||[]).map(doorGeometry):[];
+  const building=buildScene(T,{...M,items:ownItems(items),plan:[],doors,windows,solid:plan.walls.filter(Array.isArray),
+    fittings:live?M.fittings:[],hoods:live?M.hoods:[],slab:null});
   const mats=new Map();
   function mesh(geo,mat){
     if(!mats.has(mat)) mats.set(mat,new T.MeshStandardMaterial({color:building.MATS[mat]?.c||mat,side:T.DoubleSide}));
@@ -261,29 +286,35 @@ function makeModel(){
   }
   for(const {geo,mat} of building.parts) mesh(geo,mat);
   for(const {geo,p,matrix} of buildThings(T,{items},library)) mesh(geo.clone().applyMatrix4(matrix),p.mean);
-  for(const {o,u,v,mat} of building.panels){
+  if(live) mats.set('lamp',new T.MeshBasicMaterial({color:0xfff3da,side:T.DoubleSide}));
+  const panels=live?[...building.panels,...building.lamps.map(l=>({...l,mat:'lamp'}))]:building.panels;
+  for(const {o,u,v,mat} of panels){
     const points=[[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]].flatMap(([i,j])=>o.map((p,k)=>p+u[k]*i+v[k]*j));
     const g=new T.BufferGeometry();
     g.setAttribute('position',new T.Float32BufferAttribute(points,3));g.computeVertexNormals();mesh(g,mat);
   }
-  const ring=points=>points.map(([x,y])=>new T.Vector2(x/1000,-y/1000));
-  for(const [outer,...holes] of M.floor){ // the floor is open where stairs come up
-    const shape=new T.Shape(ring(outer));
+  const sheet=([outer,...holes],y,mat)=>{ // flat on the plan, open where the stairs are
+    const ring=points=>points.map(([x,y])=>new T.Vector2(x/1000,-y/1000)), shape=new T.Shape(ring(outer));
     shape.holes=holes.map(h=>new T.Path(ring(h)));
-    mesh(new T.ShapeGeometry(shape).rotateX(-Math.PI/2),'floor');
+    mesh(new T.ShapeGeometry(shape).rotateX(-Math.PI/2).translate(0,y,0),mat);
+  };
+  for(const part of M.floor) sheet(part,0,'floor');
+  if(live){
+    for(const room of plan.rooms) if(room.floor==='tile') for(const ring of roomRings(room)) sheet([ring],.002,'tile');
+    scene.background=new T.Color('#c9e0ed');
+    for(const part of M.roof) sheet(part,M.ceil/1000,'ceil');
+    const glass=new T.MeshStandardMaterial({color:0x93c6d5,transparent:true,opacity:.19,side:T.DoubleSide,depthWrite:false});
+    for(const {geo} of building.glass) scene.add(new T.Mesh(geo,glass));
   }
-  const openings=[...(plan.doors||[]),...(plan.windows||[])];
-  let walls=plan.walls.filter(Array.isArray);
-  for(const o of openings){const at=flat(o);if(at) walls=walls.flatMap(w=>cut(w,at));}
-  for(const w of plan.walls) for(const [p,q] of pieces(w)){
-    const t=w.thickness||100, turn=Math.atan2(q[1]-p[1],q[0]-p[0]);
-    for(const [a,b] of solidParts(p,q,t,openings)){
-      mesh(new T.BoxGeometry((b-a)/1000,1.05,t/1000).translate((a+b)/2000,.525,0).rotateY(-turn).translate(p[0]/1000,0,p[1]/1000),'wall');
-    }
+  const {boxes:walls,parts}=openWalls([...(plan.doors||[]).map((o,i)=>({o,grow:live?doors[i].frame:0})),...(plan.windows||[]).map(o=>({o}))]);
+  const height=live?M.ceil/1000:1.05;
+  for(const {pose:[x,y,turn],box:[a,b,c,d]} of parts){
+    mesh(new T.BoxGeometry((c-a)/1000,height,(d-b)/1000).translate((a+c)/2000,height/2,0).rotateY(-turn*Math.PI/180).translate(x/1000,0,y/1000),'wall');
   }
   for(const [x,y,b,d] of walls){
-    mesh(new T.BoxGeometry((b-x)/1000,1.05,(d-y)/1000).translate((x+b)/2000,.525,(y+d)/2000),'wall');
+    mesh(new T.BoxGeometry((b-x)/1000,height,(d-y)/1000).translate((x+b)/2000,height/2,(y+d)/2000),'wall');
   }
+  if(live) batchSurfaces(scene);
   scene.add(new T.HemisphereLight(0xffffff,0xb1bbc4,2));
   const sun=new T.DirectionalLight(0xfff5df,2);sun.position.set(4,9,6);scene.add(sun);
   return scene;
@@ -293,12 +324,15 @@ const canvas=$('model');
 function renderModel(){
   try{
     renderer??=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});
-    scene?.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});
+    const materials=new Set();
+    scene?.traverse(o=>{o.geometry?.dispose();if(o.material) materials.add(o.material);});
+    for(const material of materials) material.dispose();
     scene=makeModel();paint();
   }catch(e){mode(false);$('hint').textContent='3D preview unavailable. Check WebGL support.';console.error(e);}
 }
 function paint(){
   if(!scene||canvas.hidden) return;
+  if(walking) return paintWalk();
   const w=canvas.clientWidth,h=canvas.clientHeight,aspect=w/h;
   const range=span*.00078/zoom*Math.max(1,1/aspect);
   const camera=new THREE.OrthographicCamera(-range*aspect,range*aspect,range,-range,.01,span/100);
@@ -308,35 +342,84 @@ function paint(){
   renderer.setPixelRatio(Math.min(2,devicePixelRatio));renderer.setSize(w,h,false);renderer.render(scene,camera);
   $('scale').textContent=Math.round(zoom*100)+'% · Cutaway';
 }
-canvas.onpointerdown=e=>{orbit=[e.clientX,angle];canvas.setPointerCapture(e.pointerId);};
-canvas.onpointermove=e=>{if(orbit){angle=orbit[1]+(e.clientX-orbit[0])*.01;paint();}};
+canvas.onpointerdown=e=>{
+  if(orbit||(!view&&walking)) return;
+  canvas.focus({preventScroll:true});
+  orbit={id:e.pointerId,x:e.clientX,y:e.clientY,angle,yaw:view?.yaw,pitch:view?.pitch};
+  canvas.setPointerCapture(e.pointerId);
+};
+canvas.onpointermove=e=>{
+  if(!orbit||orbit.id!==e.pointerId) return;
+  if(walking&&view){
+    view.yaw=orbit.yaw+(e.clientX-orbit.x)*.006;
+    view.pitch=Math.max(-1.3,Math.min(1.3,orbit.pitch-(e.clientY-orbit.y)*.006));
+  }else angle=orbit.angle+(e.clientX-orbit.x)*.01;
+  paint();
+};
 canvas.onlostpointercapture=()=>orbit=null;
-function mode(preview){
-  canvas.hidden=!preview;
+function mode(preview,live=false){
+  if(walking){
+    stopSteps();
+    clearTimeout(walkTimer);walkTimer=null;
+    togglePlacement(false);
+  }
+  walking=live;
+  orbit=null;
+  walkVersion='';
+  $('stage').classList.toggle('split',live);
+  $('walkUI').hidden=!live;
+  canvas.hidden=!preview&&!live;
+  canvas.setAttribute('aria-label',live?'Live walkthrough, drag to look around':'3D cutaway, drag to orbit');
   drawing.style.display=preview?'none':'';
-  $('plan').classList.toggle('active',!preview);
-  $('preview').classList.toggle('active',preview);
-  $('hint').textContent=preview?'Drag to orbit · Doors shown as openings':'Drag an object to move · Drag empty space to pan';
+  if(preview && layer!=='objects'){
+    layer='objects';selected='';layerUI();fields();
+    $('objects').replaceChildren(new Option('Select an object',''),...records().map(o=>new Option(o.name,o.id)));
+  }
+  for(const [id,active] of [['plan',!preview&&!live],['preview',preview],['walk',live]]){
+    $(id).setAttribute('aria-pressed',String(active));
+    $(id).classList.toggle('active',active);
+  }
+  $('hint').textContent=live?walkHint:preview?'Drag to orbit · Doors shown as openings':layerHint();
   draw();
 }
 function magnify(n){
   zoom=Math.min(8,Math.max(.3,zoom*n));
-  canvas.hidden?draw():paint();
+  canvas.hidden||walking?draw():paint();
 }
-$('fit').onclick=()=>{cx=X/2;cy=Y/2;angle=-.35;zoom=1;magnify(1);};
+$('fit').onclick=()=>{fitDimensions();cx=X/2;cy=Y/2;angle=-.35;zoom=1;magnify(1);};
 $('plus').onclick=()=>magnify(1.25);
 $('minus').onclick=()=>magnify(.8);
 $('plan').onclick=()=>mode(false);
 $('preview').onclick=()=>mode(true);
 $('stage').onwheel=e=>{e.preventDefault();magnify(e.deltaY<0?1.1:1/1.1);};
-window.addEventListener('resize',paint);
+window.addEventListener('resize',()=>{if(canvas.hidden||walking) draw();if(!canvas.hidden) paint();});
 window.addEventListener('keydown',e=>{
+  if(drag){
+    if(e.key==='Escape') finishDrag(true);
+    return;
+  }
   if(['INPUT','SELECT'].includes(e.target.tagName))return;
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){
     e.preventDefault();$(e.shiftKey?'redo':'undo').click();
   }
-  if(e.key==='Delete'&&selected) $('remove').click();
+  if(e.key==='Escape'){selected='';refresh();return;}
+  const direction={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+  if(direction&&selected&&(canvas.hidden||walking)&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
+    e.preventDefault();
+    const o=current(),step=e.shiftKey?1:+$('snap').value;
+    if(layer!=='objects'){
+      const before=snapshot();
+      if(shiftMeasure(o,null,direction[0]*step,direction[1]*step)){
+        remember(before);refresh();
+      }else $('hint').textContent=measureError(o);
+      return;
+    }
+    edit(()=>moveOnPlan(o,o.x+direction[0]*step,o.y+direction[1]*step,planIn(past.at(-1)),0));
+  }
+  if(e.key==='Delete'&&selected) $('remove')?.click();
 });
+setupLayers();
+setupWalk();
 $('floor').onchange=e=>{floor=+e.target.value;selected='';show();};
 $('floor').replaceChildren(...models.map((m,i)=>new Option(m.title||'Floor '+(i+1),i)));
 $('floor').hidden=models.length<2;

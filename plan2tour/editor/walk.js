@@ -1,0 +1,229 @@
+// Live navigation uses millimetres, with the same body radius as model.py.
+// Recompute obstacles from the draft, never from the exported tour's old grid.
+const walkHint='Drag to look · WASD or arrows on screen to walk';
+let walking=false, placing=false, walkTimer, walkVersion='', obstacles=[], view=null;
+const held=new Set(), touches=new Map();
+const bodyRadius=190;
+
+function doorGeometry(given){
+  const door=upright(given);
+  const [x,y,b,d]=door.at;
+  const open={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[door.swing];
+  const v=!!open[0], frame=door.double?80:50, sign=open[0]+open[1];
+  const start=v?y:x, end=v?d:b;
+  const surface=(v?(sign>0?b:x):(sign>0?d:y))-sign*(door.inset||0);
+  const sides=door.double?[true,false]:[['left','top'].includes(door.hinge)];
+  const leaves=sides.map(first=>{
+    const at=first?start:end,n=first?1:-1;
+    return {h:v?[surface,at]:[at,surface],open,shut:v?[0,n]:[n,0],
+      w:(end-start)/sides.length,glass:door.glass??!!door.double};
+  });
+  return {pose:door.pose||null,v,frame,double:!!door.double,leaves,hole:v?[x,y-frame,b,d+frame]:[x-frame,y,b+frame,d]};
+}
+function walkObstacles(){
+  const {boxes,parts}=openWalls((plan.doors||[]).filter(d=>!d.outside).map(o=>({o})));
+  for(const {pose,box} of parts) boxes.push(posedBox(pose,box)); // a box is four numbers, a ring is a list of points
+  for(const w of plan.windows||[]){const at=flat(w),q=upright(w);boxes.push(at||posedBox(q.pose,q.at));}
+  for(const [x,y,w,h] of M.columns) boxes.push([x-w/2,y-h/2,x+w/2,y+h/2]);
+  for(const s of M.stairs) boxes.push(s.hole);
+  for(const s of M.voids) boxes.push(s.ring);
+  for(const {pose,v,line,segs,thick} of M.partitions){
+    const t=1+thick/2;
+    for(const [a,b] of segs){
+      const box=v?[line[0]-t,a,line[0]+t,b]:[a,line[1]-t,b,line[1]+t];
+      boxes.push(pose?posedBox(pose,box):box);
+    }
+  }
+  for(const {key,obj,x,y,w,h} of records()){
+    if(key==='items'&&!obj.added&&!obj.walk_through&&obj.type!=='rug') boxes.push(obj.angle?posedBox([x+w/2,y+h/2,obj.angle],[-w/2,-h/2,w/2,h/2]):[x,y,x+w,y+h]);
+  }
+  return boxes;
+}
+function canStand(x,y){
+  if(x<bodyRadius||y<bodyRadius||x>X-bodyRadius||y>Y-bodyRadius) return false;
+  if(!insideRing(M.outline,[x,y])||edgeDistance(M.outline,[x,y])<bodyRadius) return false;
+  return !obstacles.some(q=>{
+    if(Array.isArray(q[0])) return insideRing(q,[x,y])||edgeDistance(q,[x,y])<bodyRadius;
+    const [a,b,c,d]=q;
+    return Math.max(a-x,0,x-c)**2+Math.max(b-y,0,y-d)**2<bodyRadius**2;
+  });
+}
+const roomAtView=(x,y)=>plan.rooms.find(r=>inRoom(r,[x,y]));
+function freeSpot([x,y],room){
+  const fits=(a,b)=>(!room||inRoom(room,[a,b]))&&canStand(a,b);
+  if(fits(x,y)) return [x,y];
+  let best=Infinity,spot=null;
+  for(let b=50;b<Y;b+=100) for(let a=50;a<X;a+=100){
+    const distance=(x-a)**2+(y-b)**2;
+    if(distance<best&&fits(a,b)){best=distance;spot=[a,b];}
+  }
+  return spot;
+}
+function setView(at,look,room){
+  const spot=freeSpot(at,room);
+  if(!spot) return false;
+  const [x,y]=spot;
+  view={x,y,yaw:look?Math.atan2(look[0]-x,y-look[1]):view?.yaw??0,pitch:look?-.08:view?.pitch??-.08};
+  return true;
+}
+function syncFloor(){
+  obstacles=walkObstacles();
+  if(!view) setView(DATA.starts[floor].at,DATA.starts[floor].look);
+  else if(!canStand(view.x,view.y)){
+    const at=[view.x,view.y], room=roomAtView(...at);
+    if(!setView(at,null,room)&&!setView(at)) view=null;
+  }
+}
+function walkCamera(aspect){
+  const camera=new THREE.PerspectiveCamera(aspect<1?82:70,aspect,.025,Math.max(100,span/300));
+  camera.position.set(view.x/1000,Math.min(1.6,M.ceil/1000-.1),view.y/1000);
+  camera.rotation.set(view.pitch,-view.yaw,0,'YXZ');
+  return camera;
+}
+function moveView(forward,side,ms){
+  if(!view) return;
+  const c=Math.cos(view.yaw),s=Math.sin(view.yaw);
+  const dist=ms*1.9/Math.max(1,Math.hypot(forward,side));
+  const steps=Math.max(1,Math.ceil(dist/40));
+  const dx=(forward*s+side*c)*dist/steps,dy=(-forward*c+side*s)*dist/steps;
+  for(let i=0;i<steps;i++){
+    if(canStand(view.x+dx,view.y)) view.x+=dx;
+    if(canStand(view.x,view.y+dy)) view.y+=dy;
+  }
+}
+function markView(){
+  const mark=$('walker');
+  if(!walking||!mark) return;
+  mark.setAttribute('visibility',view?'visible':'hidden');
+  if(!view) return;
+  mark.setAttribute('transform','translate('+view.x+' '+view.y+') rotate('+(view.yaw*180/Math.PI)+') scale('+(1/drawing.getScreenCTM().a)+')');
+  $('location').textContent=roomAtView(view.x,view.y)?.name||'Doorway';
+}
+function paintWalk(){
+  if(!walking) return;
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  if(!view){
+    $('location').textContent='No free floor';
+    renderer?.clear();
+    return;
+  }
+  markView();
+  if(!renderer||!scene||!w||!h) return;
+  const pixelRatio=Math.min(1.5,devicePixelRatio);
+  if(renderer.getPixelRatio()!==pixelRatio) renderer.setPixelRatio(pixelRatio);
+  if(canvas.width!==Math.floor(w*pixelRatio)||canvas.height!==Math.floor(h*pixelRatio)) renderer.setSize(w,h,false);
+  renderer.render(scene,walkCamera(w/h));
+}
+function updateWalk(){
+  if(!walking) return;
+  markView();
+  const version=JSON.stringify([floor,plan.walls,plan.windows,plan.doors,plan.items,plan.rooms.filter(r=>r.floor==='tile').map(roomRings)]);
+  if(walkVersion===version) return;
+  walkVersion=version;
+  syncFloor();
+  markView();
+  // Throttle expensive scene generation during drags. Always use the latest draft.
+  if(!walkTimer) walkTimer=setTimeout(()=>{
+    walkTimer=null;
+    if(walking) renderModel();
+  },drag?100:0);
+}
+function positionView(p){
+  if(!canStand(p.x,p.y)){
+    $('hint').textContent='Choose clear floor away from walls and furniture';
+    return;
+  }
+  setView([p.x,p.y]);
+  togglePlacement(false);
+  paintWalk();
+}
+function togglePlacement(on){
+  placing=on;
+  $('placeView').classList.toggle('active',on);
+  $('placeView').setAttribute('aria-pressed',String(on));
+  drawing.style.cursor=on?'crosshair':'';
+  $('hint').textContent=on?'Choose a clear spot on the floor plan':layerHint();
+}
+let frameId=0,lastStep=0;
+function walkingFrame(now){
+  frameId=0;
+  if(!walking||(!held.size&&!touches.size)) return;
+  const dt=Math.min(50,now-lastStep);lastStep=now;
+  const keys=new Set([...held,...touches.values()]);
+  const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b));
+  moveView(axis('KeyW','KeyS'),axis('KeyD','KeyA'),dt);
+  paintWalk();
+  frameId=requestAnimationFrame(walkingFrame);
+}
+function startSteps(){
+  if(frameId) return;
+  lastStep=performance.now();
+  frameId=requestAnimationFrame(walkingFrame);
+}
+function stopSteps(){
+  held.clear();touches.clear();
+  if(frameId) cancelAnimationFrame(frameId);
+  frameId=0;
+}
+function newFloor(){ // another floor on screen: its rooms, and a fresh place to stand
+  view=null;
+  $('jump').replaceChildren(new Option('Go to room…',''),...plan.rooms.map((r,i)=>new Option(r.name,i)));
+}
+function setupWalk(){
+  $('walk').onclick=()=>mode(false,true);
+  $('placeView').onclick=()=>togglePlacement(!placing);
+  newFloor();
+  $('jump').onchange=e=>{
+    const room=plan.rooms[e.target.value];
+    e.target.value='';
+    if(!room) return;
+    if(setView(room.stand||roomCentre(room),room.look||roomRings(room)[0][0],room)){
+      togglePlacement(false);paintWalk();
+    }else $('hint').textContent='No clear standing space in '+room.name;
+    canvas.focus({preventScroll:true});
+  };
+  window.addEventListener('keydown',e=>{
+    if(!walking||e.ctrlKey||e.altKey||e.metaKey||['SELECT','INPUT'].includes(e.target.tagName)) return;
+    if(e.key==='Escape'&&placing) togglePlacement(false);
+    if(!['KeyW','KeyA','KeyS','KeyD'].includes(e.code)) return;
+    e.preventDefault();held.add(e.code);startSteps();
+  });
+  window.addEventListener('keyup',e=>held.delete(e.code));
+  window.addEventListener('blur',stopSteps);
+  for(const key of ['KeyW','KeyA','KeyS','KeyD']){
+    const button=$(key);
+    button.onpointerdown=e=>{
+      button.setPointerCapture(e.pointerId);
+      touches.set(e.pointerId,key);startSteps();
+    };
+    button.onlostpointercapture=e=>touches.delete(e.pointerId);
+  }
+}
+
+// Static meshes are already in world coordinates. Batch opaque triangles by
+// finish so looking around does not require a draw call for every chair leg.
+function batchSurfaces(scene){
+  const batches=new Map();
+  for(const mesh of scene.children){
+    if(!mesh.isMesh||mesh.material.transparent) continue;
+    if(!batches.has(mesh.material)) batches.set(mesh.material,[]);
+    batches.get(mesh.material).push(mesh);
+  }
+  for(const [material,meshes] of batches){
+    if(meshes.length<2) continue;
+    const sources=meshes.map(m=>m.geometry.index?m.geometry.toNonIndexed():m.geometry);
+    const count=sources.reduce((n,g)=>n+g.attributes.position.count,0);
+    const merged=new THREE.BufferGeometry();
+    for(const attr of ['position','normal']){
+      const values=new Float32Array(count*3);
+      let offset=0;
+      for(const g of sources){
+        const array=g.attributes[attr].array;
+        values.set(array,offset);offset+=array.length;
+      }
+      merged.setAttribute(attr,new THREE.BufferAttribute(values,3));
+    }
+    scene.remove(...meshes);
+    scene.add(new THREE.Mesh(merged,material));
+  }
+}

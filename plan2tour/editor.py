@@ -17,7 +17,7 @@ def write(m, out):
     for name, symbol in SYMBOLS.items():
         _, outline, detail = symbol(1000, 1000, {})
         shapes[name] = svg(outline + detail)
-    data = dict(raw=raw, source=source, models=[web.data(f, m.floors) for f in m.floors], name=m.name, tour=m.tour, start=m.start, shapes=shapes,
+    data = dict(raw=raw, source=source, models=[web.data(f, m.floors) for f in m.floors], name=m.name, tour=m.tour, starts=[f.start for f in m.floors], shapes=shapes,
                 library={n: {**q, 'prims': [{k: v for k, v in p.items() if k not in ('map', 'bump', 'rough')} for p in q['prims']]} for n, q in models.used(m.floors).items()})
     base = Path(__file__).parent
     page = (base / 'editor/index.html').read_text()
@@ -25,6 +25,7 @@ def write(m, out):
                         ('scene', (base / 'viewer/scene.js').read_text()),
                         ('things', (base / 'viewer/things.js').read_text()),
                         ('data', 'const DATA=' + json.dumps(data, default=str, allow_nan=False).replace('<', r'\u003c') + ';'),
+                        *((f, (base / f'editor/{f}.js').read_text()) for f in ('angles', 'snap', 'measure', 'walk')),
                         ('app', (base / 'editor/app.js').read_text())]:
         page = page.replace(f'<!--{name}-->', '<script>' + value.replace('</script', r'<\/script') + '</script>')
     out.write_text(page)

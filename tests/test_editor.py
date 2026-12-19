@@ -26,4 +26,12 @@ class EditorTests(unittest.TestCase):
                     item = (edited['floors'][-1] if 'floors' in edited else edited)['items'].pop()
                     self.assertEqual(item['type'], 'rug')
                     self.assertEqual(item['at'][0], 1000)
+                    if 'floors' not in original:               # the edits made in editor.cjs
+                        for index in (1, 3):
+                            original['doors'][0]['at'][index] += 50
+                        original['rooms'][0]['rects'][0][2] -= 100
+                        original['rooms'][0]['size'][0] -= 100
+                        original['dimensions'][1]['across'][1] -= 100
+                        original['dimensions'][1]['mm'] -= 100
+                        original['dimensions'][1]['line'] -= 50
                     self.assertEqual(edited, original)
