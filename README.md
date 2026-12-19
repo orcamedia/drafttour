@@ -43,7 +43,7 @@ give Claude a floor plan and ask for a 3D tour. Without Claude, write the projec
        .venv/bin/python build.py --new "Acme House"
 
 2. **Edit `projects/acme-house/plan.yaml`.** It starts as a small working example with every setting explained.
-   Ask the client for the original DWG or DXF first: exact sizes save a lot of tracing. With only an image,
+   Ask the client for the original DWG or DXF first: a DXF can fill in most of the file, see below. With only an image,
    measure it in pixels and multiply by `mm_per_px` (a written dimension divided by its length in pixels).
 
 3. **Build it**
@@ -65,6 +65,25 @@ give Claude a floor plan and ask for a 3D tour. Without Claude, write the projec
    layout. It lists anything wrong and saves pictures of every view in `output/check/`:
 
        .venv/bin/python build.py acme-house --check
+
+## Start from a CAD drawing (DXF)
+
+If the client has a DXF, most of the plan can be read from it:
+
+    .venv/bin/python build.py --new "Acme House" --dxf acme.dxf
+
+This writes a first draft of `plan.yaml` with the walls, doors, windows, columns, room names, dimensions and known
+furniture blocks, builds it, and draws it over the client's drawing in `output/check-against-original.png`. **It is a
+draft: compare the two before using it.** Whatever could not be worked out is printed, and listed at the top of the file.
+
+- It goes by layer and block names (English, and some German, French and Spanish). If it finds no walls, it lists the
+  layers. Then say which is which: `--layer "XYZ=wall" --layer "ABC=door"`.
+- Walls are read from pairs of parallel lines, doors from their swing arcs, windows from anything on a window layer.
+- If the size is wrong, give the unit it was drawn in: `--units mm`, `cm`, `m`, `in` or `ft`.
+- Furniture drawn as loose lines is listed as comments with its position and size, for you to name.
+- Heights are not in a 2D drawing. Set `ceiling`, `door_height` and the window `sill` and `head` yourself.
+- DWG files must be saved as DXF first, in a CAD program or with the free ODA File Converter.
+- Angled and curved walls, stairs and sliding doors are left out. One floor per drawing works best.
 
 ## See it in VR
 
@@ -130,6 +149,7 @@ It warns when a room cannot be reached on foot, or overlaps a wall.
 - `docs/`: the pictures above and the live demo. After changing the demo, build `lagoon-apartment` and copy its
   `output/lagoon-apartment-tour.html` to `docs/index.html`.
 - `plan2tour/`: the shared code. A change here reaches a project the next time it is built.
+  - `dxf.py` reads CAD drawings; `tests/` checks it (`.venv/bin/python -m unittest discover tests`)
   - `model.py` reads and checks the plan, `cad.py` draws it, `web.py` writes the tour
   - `symbols.py` has the 2D furniture; `viewer/scene.js` has the 3D furniture (`MAKE`), materials and
     ceiling fittings. A new type needs both

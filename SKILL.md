@@ -19,8 +19,15 @@ it is the reference for the format. Replace the example's contents, do not add t
 
 ## 1. Read the plan
 
-- Ask whether a DWG or DXF exists. Exact sizes beat tracing.
-- Look at the whole image, then enlarged crops of every part. List each written dimension, wall, door and its swing,
+- Ask whether a DWG or DXF exists. Exact sizes beat tracing. With a DXF, let the script write the first draft:
+
+      SKILL/.venv/bin/python SKILL/build.py --projects . --new "Project name" --dxf plan.dxf
+
+  Then go to step 3 and compare closely. Work through every `check:` line and the comments under `items`, fix where
+  open-plan rooms were divided, and ask for the heights. If no walls are found, use the printed layer list with
+  `--layer "NAME=wall"`. A wrong overall size means a wrong unit: add `--units`. To import again, delete the new project
+  folder first, but only if nobody has edited it. A DWG has to be saved as DXF by the person first.
+- Without a DXF, look at the whole image, then enlarged crops of every part. List each written dimension, wall, door and its swing,
   window, column and fixture.
 - Get `mm_per_px` from the longest written dimension and confirm it on two others, across and down.
 - Add up each chain of dimensions. If it does not match the overall size, keep the figure as written, mark it with

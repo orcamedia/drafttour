@@ -1,0 +1,817 @@
+"""Read a client's DXF and write a first draft of plan.yaml from it.
+
+Works on drawings with named layers: walls as pairs of lines (or filled shapes), doors as swing arcs, windows as any
+linework on a window layer. Everything found is a draft: the build draws it over the client's drawing for checking.
+
+Inside this file coordinates are first taken as drawn, then turned and scaled to plan coordinates: mm, x to the right,
+d down, with 0,0 at the outer top-left corner.
+"""
+import math
+import re
+from collections import Counter, defaultdict
+from statistics import median
+from types import SimpleNamespace as NS
+import ezdxf
+from ezdxf import recover
+from PIL import Image, ImageDraw
+from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
+from shapely.ops import unary_union
+from shapely.strtree import STRtree
+from .model import ft_in
+from .symbols import SYMBOLS
+
+UNITS = dict(mm=1, cm=10, dm=100, m=1000, ft=304.8)
+UNITS['in'] = 25.4
+INSUNITS = {1: 'in', 2: 'ft', 4: 'mm', 5: 'cm', 6: 'm', 14: 'dm'}
+KINDS = 'wall door window column partition furniture ignore'.split()
+WORDS = [('ignore', r'dim|anno|text|title|ttlb|note|grid|ax[ie]s|symb|sect|elev|iden|north|label|area|room|roof|ceil|elec|light|power|hvac|ovhd|shad|scale|legend|defpoints|viewport|context|\bprop\b'),
+         ('stair', r'stair|strs|trepp|escal|lift'), ('window', r'\bwin|glaz|fenst|fen[eê]t|ventan'), ('door', r'door|\bdr\b|\bt[uü]r|porte|puerta'),
+         ('partition', r'partition|glass'), ('wall', r'wall|wand|\bmurs?\b|muros?|pared'), ('column', r'\bcols?\b|column|pillar|st[uü]tz|pilar'),
+         ('furniture', r'furn|fixt|joinery|sanit|plumb|interior|applian|casew|millw|workst|equip|kitchen|m[oö]bel')]
+THIN, THICK = 40, 500                                      # a wall is between these, in mm
+# block names: first match wins. None: known, but left out on purpose
+THINGS = [(None, r'door|window|chair|stool|light|lamp|socket|switch|north|axis|level|tag|shaft|stair|car\b'), ('coffee_table', r'coffee|side.?table'), ('wc', r'\bwc|toilet|water.?closet'), ('sofa', r'sofa|couch|settee|armchair|loveseat'),
+          ('bed', r'\bbed'), ('desk', r'desk|workstation'), ('tub', r'bath|tub|shower'), ('basin', r'sink|basin|lav|vanity'), ('fridge', r'fridge|refrig'),
+          ('kitchen', r'kitchen|stove|cooker|hob|range'), ('cupboard', r'wardrobe|cupboard|closet|armoire'), ('shelf', r'shel[fv]|bookcase'),
+          ('cabinet', r'cabinet|drawer|dresser|sideboard|tv'), ('table', r'table|dining'), ('plant', r'plant|tree|shrub')]
+ROOMY = re.compile(r"[^\W\d_]{2,}")
+
+
+class ImportProblem(Exception):
+    pass
+
+
+def kind_of(layer, override):
+    if layer.lower() in override:
+        return override[layer.lower()]
+    words = re.sub(r'[-_.$|]+', ' ', layer.lower())
+    return next((k for k, w in WORDS if re.search(w, words)), 'other')
+
+
+# ---------- reading: everything becomes lines, arcs and names
+def collect(doc, override, hidden=False):
+    out = NS(segs=[], arcs=[], names=[], blocks=[], dims=[], wide=[], layers=defaultdict(Counter), failed=Counter())
+    state = {la.dxf.name.lower(): la for la in doc.layers}
+    count = [0]
+
+    def shown(layer):
+        la = state.get(layer.lower())
+        return hidden or not la or not (la.is_off() or la.is_frozen())
+
+    def path(points, kind, group, layer, close=False):
+        pts = [(p[0], p[1]) for p in points]
+        for a, b in zip(pts, pts[1:] + (pts[:1] if close and len(pts) > 2 else [])):
+            if a != b:
+                out.segs.append(NS(a=a, b=b, kind=kind, group=group, layer=layer))
+
+    def arc(c, r, s, e, kind, group, layer):
+        sweep = (e - s) % 360 or 360
+        at = lambda t: (c[0] + r * math.cos(math.radians(t)), c[1] + r * math.sin(math.radians(t)))
+        if 60 <= sweep <= 100:
+            out.arcs.append(NS(c=c, p=at(s), q=at(s + sweep), kind=kind, group=group))
+        n = max(3, round(sweep / 10))
+        path([at(s + sweep * i / n) for i in range(n + 1)], kind if kind != 'wall' else 'curve', group, layer)
+
+    def text(s, e, height, left):
+        if re.search(r'elec|light|power|tray|cable|board|hvac|^e[- _]|titl|ttl', e.dxf.get('layer', '0'), re.I):
+            return
+        s = re.sub(r'\\~|\s+', ' ', s).strip()
+        p = e.dxf.get('align_point') or e.dxf.insert if e.dxftype() != 'MTEXT' else e.dxf.insert
+        if s and not left:
+            out.names.append(NS(text=s, at=(p[0], p[1])))
+        elif s:
+            t = math.radians(e.dxf.get('rotation', 0))
+            w = height * .4 * len(s)
+            out.names.append(NS(text=s, at=(p[0] + w * math.cos(t) - height / 2 * math.sin(t), p[1] + w * math.sin(t) + height / 2 * math.cos(t))))
+
+    def visit(e, parent, kind, group, depth):
+        t = e.dxftype()
+        layer = parent if e.dxf.get('layer', '0') == '0' and parent else e.dxf.get('layer', '0')
+        if not shown(layer) or e.dxf.get('invisible', 0):
+            return
+        if depth == 0:
+            out.layers[layer][t] += 1
+        own = kind_of(layer, override)
+        k = kind if kind and own in ('other', 'ignore', kind) else own
+        if group is None:
+            count[0] += 1
+            group = count[0]
+        if t == 'INSERT':
+            if depth > 6:
+                return
+            name = e.dxf.name
+            words = re.sub(r'[-_.$|*]+', ' ', name.lower())
+            inside = 'door' if re.search(r'\bdoors?\b|^dr ?\d', words) else 'window' if re.search(r'\bwin(dow)?s?\b', words) else None
+            inside = override.get(name.lower(), inside or (k if k not in ('other', 'ignore', 'wall') else None))
+            for a in e.attribs:
+                text(a.dxf.text, a, a.dxf.height, True)
+            before = len(out.segs)
+            for v in e.virtual_entities():
+                visit(v, layer, inside, None if inside is None and k in ('other', 'wall', 'ignore') else group, depth + 1)
+            pts = [p for s in out.segs[before:] for p in (s.a, s.b)]
+            if pts and inside not in ('door', 'window', 'column'):
+                out.blocks.append(NS(name=name, at=(e.dxf.insert[0], e.dxf.insert[1]), turn=e.dxf.get('rotation', 0), pts=pts, group=group, first=before, last=len(out.segs)))
+        elif t == 'LINE':
+            path([e.dxf.start, e.dxf.end], k, group, layer)
+        elif t in ('LWPOLYLINE', 'POLYLINE'):
+            if t == 'POLYLINE' and not e.is_2d_polyline:
+                return
+            wide = (e.dxf.get('const_width', 0) if t == 'LWPOLYLINE' else e.dxf.get('default_start_width', 0)) or 0
+            for v in e.virtual_entities():
+                if v.dxftype() == 'ARC':
+                    arc((v.dxf.center[0], v.dxf.center[1]), v.dxf.radius, v.dxf.start_angle, v.dxf.end_angle, k, group, layer)
+                elif v.dxftype() == 'LINE':
+                    a, b = v.dxf.start, v.dxf.end
+                    if wide and k == 'wall':
+                        out.wide.append(NS(a=(a[0], a[1]), b=(b[0], b[1]), w=wide))
+                    path([a, b], k if not wide else 'other', group, layer)
+        elif t == 'ARC':
+            n = -1 if e.dxf.extrusion[2] < 0 else 1
+            c, s, f = e.dxf.center, e.dxf.start_angle, e.dxf.end_angle
+            arc((c[0] * n, c[1]), e.dxf.radius, *((s, f) if n > 0 else (180 - f, 180 - s)), k, group, layer)
+        elif t == 'ELLIPSE' and abs(e.dxf.ratio - 1) < .02:
+            p, q, c = e.start_point, e.end_point, e.dxf.center
+            s, f = (math.degrees(math.atan2(v[1] - c[1], v[0] - c[0])) for v in (p, q))
+            s, f = (s, f) if e.dxf.extrusion[2] > 0 else (f, s)
+            arc((c[0], c[1]), e.dxf.major_axis.magnitude, s, f, k, group, layer)
+        elif t in ('CIRCLE', 'ELLIPSE', 'SPLINE'):
+            path(list(e.flattening(e.dxf.radius / 20 if t == 'CIRCLE' else .5)), 'curve' if k == 'wall' else k, group, layer)
+        elif t == 'HATCH' and k in ('wall', 'column'):
+            for b in e.paths.rendering_paths(e.dxf.hatch_style):
+                if hasattr(b, 'vertices'):
+                    path([v[:2] for v in b.vertices], k, group, layer, True)
+                else:
+                    for g in b.edges:
+                        if hasattr(g, 'start') and hasattr(g, 'end'):
+                            path([g.start, g.end], k, group, layer)
+        elif t in ('SOLID', 'TRACE') and k in ('wall', 'column'):
+            path(list(e.vertices()), k, group, layer, True)
+        elif t == 'TEXT':
+            text(e.plain_text(), e, e.dxf.height, e.dxf.get('halign', 0) == 0)
+        elif t == 'MTEXT':
+            text(e.plain_text().split('\n')[0], e, e.dxf.char_height, e.dxf.attachment_point in (1, 4, 7))
+        elif t == 'DIMENSION' and e.dimtype in (0, 1):
+            d = e.dxf
+            angle = d.get('angle', 0) if e.dimtype == 0 else math.degrees(math.atan2(d.defpoint3[1] - d.defpoint2[1], d.defpoint3[0] - d.defpoint2[0]))
+            out.dims.append(NS(p=tuple(d.defpoint2)[:2], q=tuple(d.defpoint3)[:2], line=tuple(d.defpoint)[:2], angle=angle, text=d.get('text', '') or ''))
+
+    for e in doc.modelspace():
+        try:
+            visit(e, None, None, None, 0)
+        except (ezdxf.DXFError, ArithmeticError, ValueError, AttributeError, TypeError, IndexError):
+            out.failed[e.dxftype()] += 1                   # one damaged object should not stop the rest
+    return out
+
+
+def pick_units(doc, raw, given):
+    pts = [p for s in raw.segs if s.kind in ('wall', 'window') for p in (s.a, s.b)] + [p for s in raw.wide for p in (s.a, s.b)]
+    if not pts:
+        raise ImportProblem('')
+    long = max(max(p[i] for p in pts) - min(p[i] for p in pts) for i in (0, 1))
+    if given:
+        return UNITS[given], given, None
+    leaf = [math.dist(a.c, a.p) for a in raw.arcs if a.kind == 'door']
+    fits = lambda u: 3000 <= long * UNITS[u] <= 250000 and (not leaf or 450 <= median(leaf) * UNITS[u] <= 1600)
+    said = INSUNITS.get(doc.units)
+    if said and fits(said):
+        return UNITS[said], said, None
+    u = next((u for u in ('mm', 'm', 'cm', 'in', 'ft') if fits(u)), None)
+    if not u:
+        raise ImportProblem(f'The size of the building makes no sense in any unit ({long:g} drawing units long). Give the unit yourself: --units mm, cm, m, in or ft')
+    why = f'the file says {said}, which would make the building {long * UNITS[said] / 1000:.1f} m long' if said else 'the file does not say'
+    return UNITS[u], u, f'The drawing unit was taken as {u}, because {why}. Check one known size; --units changes it.'
+
+
+def straighten(raw, k):
+    """Turn the plan so most walls run across or down, scale to mm and flip to x right, d down."""
+    turn = Counter()
+    for s in raw.segs + raw.wide:
+        if getattr(s, 'kind', 'wall') == 'wall':
+            turn[round(math.degrees(math.atan2(s.b[1] - s.a[1], s.b[0] - s.a[0])) % 90, 1) % 90] += math.dist(s.a, s.b)
+    t = turn.most_common(1)[0][0] if turn else 0
+    t = t - 90 if t > 45 else t
+    c, s = math.cos(math.radians(-t)), math.sin(math.radians(-t))
+    f = lambda p: (k * (p[0] * c - p[1] * s), -k * (p[0] * s + p[1] * c))
+    for g in raw.segs:
+        g.a, g.b = f(g.a), f(g.b)
+    for g in raw.wide:
+        g.a, g.b, g.w = f(g.a), f(g.b), g.w * k
+    for g in raw.arcs:
+        g.c, g.p, g.q = f(g.c), f(g.p), f(g.q)
+        g.r = math.dist(g.c, g.p)
+    for g in raw.names:
+        g.at = f(g.at)
+    for g in raw.blocks:
+        g.pts = [f(p) for p in g.pts]
+        g.turn -= t
+    for g in raw.dims:
+        g.p, g.q, g.line = f(g.p), f(g.q), f(g.line)
+        g.angle -= t
+    return t
+
+
+# ---------- walls
+def snap(values, tol=3):
+    """Map nearly equal numbers to one whole number."""
+    out, run = {}, []
+    for v in sorted(set(values)):
+        if run and v - run[0] > tol:
+            out.update({u: round(median(run)) for u in run}); run = []
+        run.append(v)
+    out.update({u: round(median(run)) for u in run})
+    return out
+
+
+def join(spans, gap=2):
+    out = []
+    for a, b in sorted(spans):
+        if out and a <= out[-1][1] + gap:
+            out[-1][1] = max(out[-1][1], b)
+        else:
+            out.append([a, b])
+    return out
+
+
+def axis_lines(segs):
+    """Lines that run across (v=0) and down (v=1), as {position: [[from, to], ...]}. Also the total length of the rest."""
+    flat = ([], [])
+    skew = 0
+    for s in segs:
+        dx, dy = abs(s.a[0] - s.b[0]), abs(s.a[1] - s.b[1])
+        if min(dx, dy) > 1 + .003 * max(dx, dy):
+            skew += math.hypot(dx, dy)
+        elif dx >= dy:
+            flat[0].append(((s.a[1] + s.b[1]) / 2, *sorted((s.a[0], s.b[0]))))
+        else:
+            flat[1].append(((s.a[0] + s.b[0]) / 2, *sorted((s.a[1], s.b[1]))))
+    sx = snap([p for p, _, _ in flat[1]] + [u for _, a, b in flat[0] for u in (a, b)])
+    sy = snap([p for p, _, _ in flat[0]] + [u for _, a, b in flat[1] for u in (a, b)])
+    res = []
+    for lines, across, along in ((flat[0], sy, sx), (flat[1], sx, sy)):
+        g = defaultdict(list)
+        for p, a, b in lines:
+            g[across[p]].append((along[a], along[b]))
+        res.append({p: join(v) for p, v in g.items()})
+    return res, skew
+
+
+def paired(lines):
+    """Strips between two neighbouring parallel lines that are a wall's thickness apart: (from, to, side, side)."""
+    cuts = sorted({u for spans in lines.values() for s in spans for u in s})
+    strips = defaultdict(list)
+    for a, b in zip(cuts, cuts[1:]):
+        if b - a < 2:
+            continue
+        on = sorted(p for p, spans in lines.items() if any(s[0] <= a + 1 and s[1] >= b - 1 for s in spans))
+        for p, q in zip(on, on[1:]):
+            if THIN <= q - p <= THICK:
+                strips[p, q].append((a, b))
+    return [(a, b, p, q) for (p, q), spans in strips.items() for a, b in join(spans)]
+
+
+def find_walls(raw, warn):
+    segs = [s for s in raw.segs if s.kind == 'wall']
+    (across, down), skew = axis_lines(segs)
+    rects = [(a, p, b, q, 0) for a, b, p, q in paired(across)] + [(p, a, q, b, 1) for a, b, p, q in paired(down)]
+    for s in raw.wide:                                     # walls drawn as one thick line
+        (x0, x1), (y0, y1), h = sorted((s.a[0], s.b[0])), sorted((s.a[1], s.b[1])), s.w / 2
+        if min(x1 - x0, y1 - y0) < 2 and THIN <= s.w <= THICK:
+            rects.append(tuple(map(round, (x0 - h, y0 - h, x1 + h, y1 + h))) + (int(y1 - y0 > x1 - x0),))
+    total = sum(b - a for g in (across, down) for v in g.values() for a, b in v)
+    solid = sum(max(r[2] - r[0], r[3] - r[1]) for r in rects)
+    if solid < total * .15:                                # single lines: give them a thickness
+        warn.append('The walls are drawn as single lines, so every wall was made 100 mm thick. Set the real thickness.')
+        rects += [(a - 50, p - 50, b + 50, p + 50, 0) for p, v in across.items() for a, b in v if b - a > 300]
+        rects += [(p - 50, a - 50, p + 50, b + 50, 1) for p, v in down.items() for a, b in v if b - a > 300]
+    if not rects:
+        raise ImportProblem('No walls were found: the wall layers have no pairs of parallel lines.')
+    # corners and T-joints, where one of the two lines stops at the other wall
+    near = lambda a0, a1, b0, b1: a0 <= b1 + 3 and b0 <= a1 + 3
+    H, V = [r for r in rects if not r[4]], [r for r in rects if r[4]]
+    for h in H:
+        for v in V:
+            if near(h[0], h[2], v[0], v[2]) and near(h[1], h[3], v[1], v[3]):
+                rects.append((v[0], h[1], v[2], h[3], 0))
+    if skew > 600:
+        warn.append(f'About {skew / 1000:.1f} m of wall lines run at an angle or are curved. They were left out, because the kit only draws straight walls across and down.')
+    return merge(rects)
+
+
+def merge(rects):
+    """Join strips that continue each other and drop those inside another."""
+    bands = defaultdict(list)
+    for a, b, c, e, v in rects:
+        bands[(a, c, 1) if v else (b, e, 0)].append((b, e) if v else (a, c))
+    out = [(p, a, q, b, 1) if v else (a, p, b, q, 0) for (p, q, v), spans in bands.items() for a, b in join(spans)]
+    out = sorted(set(out), key=lambda r: -(r[2] - r[0]) * (r[3] - r[1]))
+    keep = []
+    for r in out:
+        if not any(k[0] <= r[0] + 1 and k[1] <= r[1] + 1 and k[2] >= r[2] - 1 and k[3] >= r[3] - 1 for k in keep):
+            keep.append(r)
+    return keep
+
+
+def find_gaps(walls):
+    """Openings: the free space past the end of a wall, up to the next wall in its way."""
+    gaps = set()
+    for r in walls:
+        v = r[4]
+        p, q, a, b = (r[0], r[2], r[1], r[3]) if v else (r[1], r[3], r[0], r[2])
+        if b - a < 1 or (b - a) < (q - p) * .5:
+            continue
+        on = join([((w[1], w[3]) if v else (w[0], w[2])) for w in walls if min(q, w[2] if v else w[3]) - max(p, w[0] if v else w[1]) > (q - p) * .5], 1)
+        for (_, x), (y, _) in zip(on, on[1:]):
+            if 350 <= y - x <= 7000 and (abs(x - b) < 2 or abs(y - a) < 2):
+                gaps.add((p, x, q, y, 1) if v else (x, p, y, q, 0))
+    return sorted(gaps)
+
+
+# ---------- openings
+def clusters(segs, tol):
+    """Group linework that touches. Returns bounding boxes."""
+    by = defaultdict(list)
+    for s in segs:
+        by[s.group].append(s)
+    boxes = [box(min(min(s.a[0], s.b[0]) for s in g), min(min(s.a[1], s.b[1]) for s in g), max(max(s.a[0], s.b[0]) for s in g), max(max(s.a[1], s.b[1]) for s in g)) for g in by.values()]
+    if not boxes:
+        return []
+    u = unary_union([b.buffer(tol + .1, join_style='mitre', cap_style='square') for b in boxes])
+    tree = STRtree(boxes)
+    return [tuple(MultiPolygon([p for p in (boxes[i].buffer(.1) for i in tree.query(g, 'intersects'))]).bounds) for g in getattr(u, 'geoms', [u])]
+
+
+def place(b, walls, gaps):
+    """The opening or wall that a piece of linework sits in: (rect, direction, is it an opening)."""
+    best = None
+    for group, weight in ((gaps, 1.0), (walls, .6)):
+        for r in group:
+            v = r[4]
+            p, q, a, c = (r[0], r[2], r[1], r[3]) if v else (r[1], r[3], r[0], r[2])
+            s, t, x, y = (b[0], b[2], b[1], b[3]) if v else (b[1], b[3], b[0], b[2])
+            if s > q + 30 or t < p - 30 or y - x < 300 or t - s > max(700, (q - p) * 3):
+                continue
+            over = min(c, y) - max(a, x)
+            score = over / (max(c - a, y - x) if group is gaps else y - x) * weight
+            if over > 250 and (not best or score > best[0]):
+                best = (score, r, group is gaps, max(a, x), min(c, y))
+    return best if best and best[0] > .3 else None
+
+
+def find_windows(raw, walls, gaps, warn):
+    out, lost = [], 0
+    size = defaultdict(list)                               # windows that meet at a corner stay apart
+    for g in raw.segs:
+        if g.kind == 'window':
+            size[g.group] += [g.a, g.b]
+    down = {k for k, p in size.items() if max(y for _, y in p) - min(y for _, y in p) > max(x for x, _ in p) - min(x for x, _ in p)}
+    found = [b for v in (False, True) for b in clusters([g for g in raw.segs if g.kind == 'window' and (g.group in down) == v], 60)]
+    found = [b for b in found if not any(c != b and max(b[2] - b[0], b[3] - b[1]) < max(c[2] - c[0], c[3] - c[1]) and box(*c).buffer(60).contains(box(*b)) for c in found)]
+    for b in found:
+        hit = place(b, walls, gaps)
+        if not hit:
+            w, l = b[2] - b[0], b[3] - b[1]                # glass that runs from corner to corner has no wall beside it
+            if THIN <= min(w, l) <= THICK and max(w, l) > 500 and any(box(*b).buffer(80).intersects(box(*w[:4])) for w in walls):
+                out.append(NS(at=[round(u) for u in b], v=int(l > w)))
+            else:
+                lost += 1
+            continue
+        _, r, is_gap, a, c = hit
+        if is_gap and c - a > .6 * ((r[3] - r[1]) if r[4] else (r[2] - r[0])):
+            a, c = (r[1], r[3]) if r[4] else (r[0], r[2])
+        a, c = round(a), round(c)
+        out.append(NS(at=[r[0], a, r[2], c] if r[4] else [a, r[1], c, r[3]], v=r[4]))
+    keep = []
+    for w in sorted(out, key=lambda w: -(w.at[2] - w.at[0]) * (w.at[3] - w.at[1])):
+        if not any(box(*w.at).intersection(box(*k.at)).area > .2 * box(*w.at).area for k in keep):
+            keep.append(w)
+    if lost:
+        warn.append(f'{lost} piece(s) of window linework do not sit in a wall and were left out.')
+    return keep
+
+
+def find_doors(raw, walls, gaps, windows, warn):
+    found = []
+    for k in raw.arcs:
+        if not 450 <= k.r <= 1600 or k.kind not in ('door', 'other', 'wall'):
+            continue
+        best = None
+        for shut, open_ in ((k.p, k.q), (k.q, k.p)):
+            v = abs(shut[1] - k.c[1]) > abs(shut[0] - k.c[0])
+            i = 1 if v else 0
+            if abs(shut[1 - i] - k.c[1 - i]) > .12 * k.r:
+                continue                                   # this side is not straight across or down
+            a, b = sorted((k.c[i], shut[i]))
+            for group, weight in ((gaps, 1.0), (walls, .5)):
+                for r in group:
+                    if r[4] != v:
+                        continue
+                    p, q, x, y = (r[0], r[2], r[1], r[3]) if v else (r[1], r[3], r[0], r[2])
+                    off = max(p - k.c[1 - i], k.c[1 - i] - q, 0)
+                    over = min(b, y) - max(a, x)
+                    score = over / (b - a) * (weight if group is walls or y - x < 2.4 * (b - a) else .4) - off / 400
+                    if off <= 150 and over > .6 * (b - a) and (not best or score > best[0]):
+                        best = (score, r, v, a, b, shut, open_)
+        if best is None and k.kind == 'door':              # no wall on either side to measure: assume a 100 mm wall
+            for shut, open_ in ((k.p, k.q), (k.q, k.p)):
+                v = abs(shut[1] - k.c[1]) > abs(shut[0] - k.c[0])
+                i = 1 if v else 0
+                a, b = sorted((k.c[i], shut[i]))
+                ends = [any(box(*w[:4]).buffer(60).contains(Point((k.c[0], u) if v else (u, k.c[1]))) for w in walls) for u in (a, b)]
+                if all(ends) and abs(shut[1 - i] - k.c[1 - i]) <= .12 * k.r:
+                    m = round(k.c[1 - i])
+                    best = (0, (m - 50, round(a), m + 50, round(b), 1) if v else (round(a), m - 50, round(b), m + 50, 0), v, a, b, shut, open_)
+                    break
+        if best:
+            _, r, v, a, b, shut, open_ = best
+            i = 1 if v else 0
+            side = open_[1 - i] - k.c[1 - i]
+            found.append(NS(v=v, band=(r[0], r[2]) if v else (r[1], r[3]), a=round(a), b=round(b), swing=('right' if side > 0 else 'left') if v else ('down' if side > 0 else 'up'),
+                            first=k.c[i] < shut[i], gap=r, double=False))
+        elif k.kind == 'door':
+            warn.append(f'A door swing near {round(k.c[0])}, {round(k.c[1])} (drawing position in mm) does not meet a wall and was left out.')
+    out = []
+    for d in sorted(found, key=lambda d: (d.v, d.band, d.a)):
+        o = out[-1] if out else None
+        if o and (o.v, o.band) == (d.v, d.band):
+            if d.a < o.b - 100:
+                continue                                   # the same door drawn twice
+            if d.a - o.b < 150 and o.first and not d.first and o.swing == d.swing and not o.double:
+                o.b, o.double = d.b, True
+                continue
+        out.append(d)
+    for d in out:
+        d.at = [d.band[0], d.a, d.band[1], d.b] if d.v else [d.a, d.band[0], d.b, d.band[1]]
+        d.hinge = None if d.double else (('top', 'bottom') if d.v else ('left', 'right'))[0 if d.first else 1]
+    doors = [d for d in out if not any(box(*d.at).intersection(box(*w.at)).area > .5 * box(*d.at).area for w in windows)]
+    if len(doors) < len(out):
+        warn.append(f'{len(out) - len(doors)} door(s) are drawn on top of a window. The window was kept.')
+    bare = 0
+    for b in clusters([s for s in raw.segs if s.kind == 'door'], 30):
+        hit = place(b, [], gaps)
+        if hit and not any(box(*hit[1][:4]).buffer(150).intersects(box(*d.at)) for d in doors):
+            bare += 1
+    if bare:
+        warn.append(f'{bare} opening(s) have door linework without a swing (sliding or folding doors?). They were left as open gaps.')
+    return doors
+
+
+# ---------- rooms
+def parts(g):
+    return [p for p in getattr(g, 'geoms', [g]) if p.geom_type == 'Polygon' and p.area > 1]
+
+
+def filled(g):
+    return unary_union([Polygon(p.exterior) for p in getattr(g, 'geoms', [g]) if p.geom_type == 'Polygon'])
+
+
+def square(poly):
+    """Corner points without the ones in the middle of a straight side."""
+    pts = [(round(x), round(y)) for x, y in poly.exterior.coords[:-1]]
+    pts = [p for i, p in enumerate(pts) if p != pts[i - 1]]
+    return [p for i, p in enumerate(pts) if (p[0] - pts[i - 1][0]) * (pts[(i + 1) % len(pts)][1] - p[1]) != (p[1] - pts[i - 1][1]) * (pts[(i + 1) % len(pts)][0] - p[0])]
+
+
+def rectangles(poly, most=6):
+    """Cover a room with few large rectangles, the largest first."""
+    out, left = [], poly
+    while len(out) < most and left.area > 2e5:
+        xs = sorted({round(x) for g in parts(left) for x, _ in g.exterior.coords})
+        ys = sorted({round(y) for g in parts(left) for _, y in g.exterior.coords})
+        if len(xs) * len(ys) > 2500:
+            break
+        ok = [[left.contains(Point((a + b) / 2, (c + d) / 2)) for a, b in zip(xs, xs[1:])] for c, d in zip(ys, ys[1:])]
+        best, high = None, [0] * len(xs)
+        for j, row in enumerate(ok):                       # largest rectangle of free cells
+            high = [h + 1 if f else 0 for h, f in zip(high, row)]
+            for i in range(len(row)):
+                low = high[i]
+                for n in range(i, len(row)):
+                    low = min(low, high[n])
+                    if not low:
+                        break
+                    r = (xs[i], ys[j - low + 1], xs[n + 1], ys[j + 1])
+                    s = (r[2] - r[0]) * (r[3] - r[1])
+                    if not best or s > best[0]:
+                        best = (s, r)
+        if not best or best[0] < 2e5 or min(best[1][2] - best[1][0], best[1][3] - best[1][1]) < 150:
+            break
+        out.append(list(best[1]))
+        left = left.difference(box(*best[1])).buffer(0)
+        left = unary_union(parts(left))
+    return out
+
+
+def divide(poly, names):
+    """Cut an open-plan space between its room names, at a corner of the space where there is one."""
+    if len(names) < 2:
+        return [(poly, names[0] if names else None)]
+    best = None
+    for i in (0, 1):
+        s = sorted(names, key=lambda n: n.at[i])
+        for a, b in zip(s, s[1:]):
+            if not best or b.at[i] - a.at[i] > best[0]:
+                best = (b.at[i] - a.at[i], i, a.at[i], b.at[i])
+    _, i, a, b = best
+    mid = (a + b) / 2
+    corners = [p[i] for g in parts(poly) for p in g.exterior.coords if a + 300 < p[i] < b - 300]
+    cut = round(min(corners, key=lambda u: abs(u - mid)) if corners else mid)
+    x0, y0, x1, y1 = poly.bounds
+    halves = (box(x0, y0, cut, y1), box(cut, y0, x1, y1)) if i == 0 else (box(x0, y0, x1, cut), box(x0, cut, x1, y1))
+    return [r for h, part in zip(halves, ([n for n in names if n.at[i] <= cut], [n for n in names if n.at[i] > cut])) for r in divide(poly.intersection(h), part)]
+
+
+def room_name(s):
+    loud = s.isupper()
+    s = re.sub(r'(?<=[^\W\d])\s*/\s*(?=[^\W\d])', ' and ', s)
+    s = re.split(r'\s[-–]\s|\(|\s\d', s)[0].strip(' .:-')
+    if not ROOMY.search(s) or len(s) > 32 or re.search(r'[/|_@#=]|[a-z]\d|\d{3}', s, re.I) and not re.search(r'#\s?\d$', s) or re.search(r'\d\s*(m|mm|cm|ft|sq)|m²|[\'"]|scale|floor plan|^(up|dn|down|ref|typ|sqm|sf|north)$', s, re.I):
+        return None
+    return s.capitalize() if loud and len(s) > 3 else s
+
+
+def find_rooms(raw, outline, solid, warn):
+    floor = outline.difference(solid).buffer(-25, join_style='mitre').buffer(25, join_style='mitre')
+    spaces = sorted((g for g in getattr(floor, 'geoms', [floor]) if g.area > 8e5), key=lambda g: (round(g.bounds[1] / 2000), g.bounds[0]))
+    names = []
+    for n in raw.names:
+        t = room_name(n.text)
+        if t and outline.contains(Point(n.at)):
+            names.append(NS(text=t, at=n.at))
+    out, used = [], Counter()
+    for g in spaces:
+        here = []
+        for n in names:
+            if g.contains(Point(n.at)) and not any(math.dist(n.at, h.at) < 700 for h in here):
+                here.append(n)
+        if len(here) > 1:
+            warn.append('One open space holds ' + ', '.join(n.text for n in here) + '. It was cut between the names in a straight line. Check where each one ends.')
+        for part, n in divide(g, here[:8]):
+            rects = rectangles(part)
+            if not rects:
+                continue
+            name = n.text if n else 'Room'
+            used[name] += 1
+            out.append(NS(name=name, rects=rects, named=bool(n)))
+    again, seen = {k for k, c in used.items() if c > 1}, Counter()
+    for r in out:
+        if r.name in again:
+            seen[r.name] += 1
+            r.name = f'{r.name} {seen[r.name]}'
+    blank = sum(not r.named for r in out)
+    if blank:
+        warn.append(f'{blank} room(s) have no name in the drawing. They are called Room in the file.')
+    return out
+
+
+# ---------- furniture
+def find_items(raw, outline, solid):
+    items, unknown, taken = [], [], set()
+    inside = outline.buffer(50)
+
+    def side(b, sides):
+        """The way an item faces: away from the side nearest to a wall."""
+        x0, y0, x1, y1 = b
+        edge = dict(up=[(x0, y1), (x1, y1)], down=[(x0, y0), (x1, y0)], left=[(x1, y0), (x1, y1)], right=[(x0, y0), (x0, y1)])
+        return min(sides, key=lambda s: round(LineString(edge[s]).distance(solid), -1))
+
+    for k in raw.blocks:
+        xs, ys = [p[0] for p in k.pts], [p[1] for p in k.pts]
+        b = [round(min(xs)), round(min(ys)), round(max(xs)), round(max(ys))]
+        w, l = b[2] - b[0], b[3] - b[1]
+        if not inside.contains(box(*b).centroid) or max(w, l) > 6000:
+            continue
+        if any(s.kind in ('wall', 'ignore') for s in raw.segs[k.first:k.last]):
+            continue
+        own = re.match(r'([A-Z_]+?)_(\d+)X(\d+)', k.name)
+        if own and own[1].lower() in SYMBOLS:              # drawn by this kit: the name has the exact size
+            kind, t = own[1].lower(), round(k.turn / 90) % 4
+            w, l = (int(own[3]), int(own[2])) if t % 2 else (int(own[2]), int(own[3]))
+            cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
+            at = k.at_mm
+            b = [round(at[0] - w / 2), round(at[1] - l / 2), round(at[0] + w / 2), round(at[1] + l / 2)]
+            items.append(NS(type=kind, at=b, face=('down', 'right', 'up', 'left')[t]))
+            taken.add(k.group)
+            continue
+        if min(w, l) < 100:
+            continue
+        words = re.sub(r'[-_.$|*\d]+', ' ', k.name.lower())
+        kind = next((t for t, r in THINGS if re.search(r, words)), 'unknown')
+        if kind is None:
+            taken.add(k.group)
+            continue
+        if kind == 'unknown':
+            unknown.append((k.name, b)); taken.add(k.group)
+            continue
+        taken.add(k.group)
+        along = ('left', 'right') if w > l else ('up', 'down')      # facing along the long side (beds, toilets)
+        wide = ('up', 'down') if w > l else ('left', 'right')       # facing across it (sofas, cupboards)
+        if kind == 'tub':
+            items.append(NS(type='box', at=b, face=None, extra=', height: 560, material: white'))
+        elif kind == 'plant':
+            items.append(NS(type='plant', at=b, face=None))
+        elif kind in ('table', 'coffee_table'):
+            items.append(NS(type=kind, at=b, face='down' if w >= l else 'right'))
+        else:
+            items.append(NS(type=kind, at=b, face=side(b, along if kind in ('bed', 'wc') else ('up', 'down', 'left', 'right') if .8 < w / l < 1.25 else wide)))
+    loose = [s for s in raw.segs if s.kind == 'furniture' and s.group not in taken]
+    for b in clusters(loose, 20):
+        if min(b[2] - b[0], b[3] - b[1]) >= 300 and max(b[2] - b[0], b[3] - b[1]) < 6000 and inside.contains(box(*b).centroid):
+            unknown.append(('linework', [round(v) for v in b]))
+    seen, out = [], []
+    for i in items:
+        if not any(box(*i.at).intersection(box(*s)).area > .7 * box(*i.at).union(box(*s)).area for s in seen):
+            seen.append(i.at); out.append(i)
+    return out, [(n, b) for n, b in unknown if not any(box(*s).intersects(box(*b).centroid) for s in seen)]
+
+
+def find_dims(raw, outline, warn):
+    x0, y0, x1, y1 = outline.bounds
+    out, odd, seen = [], 0, set()
+    for k in raw.dims:
+        t = k.angle % 180
+        v = abs(t - 90) < .5
+        if not v and min(t, 180 - t) > .5:
+            continue
+        i = 1 if v else 0
+        a, b = sorted((round(k.p[i]), round(k.q[i])))
+        line = round(k.line[1 - i])
+        lo, hi = ((y0, y1), (x0, x1))[1 - i]
+        across = ((y0, y1), (x0, x1))[i]
+        if b - a < 50 or b < lo - 100 or a > hi + 100 or not across[0] - 6000 < line < across[1] + 6000:
+            continue
+        key = (v, a, b, line)
+        if key in seen:
+            continue
+        seen.add(key)
+        said = re.fullmatch(r'\s*(\d{3,6})\s*(mm)?\s*', k.text)
+        if said and abs(int(said[1]) - (b - a)) > 5:
+            odd += 1
+        out.append(NS(v=v, a=a, b=b, line=line, ext=round(across[0] if line < across[0] else across[1] if line > across[1] else line)))
+    if odd:
+        warn.append(f'{odd} dimension(s) have a number typed over them that does not match what was drawn. The drawn size was used.')
+    return sorted(out, key=lambda d: (d.v, d.line, d.a))
+
+
+# ---------- the whole import
+def read(path, units=None, override=None):
+    override = {k.lower(): v for k, v in (override or {}).items()}
+    if path.suffix.lower() == '.dwg':
+        raise ImportProblem('DWG files cannot be read directly. Ask for a DXF, or save the DWG as DXF in any CAD program or with the free ODA File Converter.')
+    if not path.is_file():
+        raise ImportProblem(f'{path} was not found')
+    try:
+        doc, _ = recover.readfile(path)
+    except (OSError, ezdxf.DXFError, ArithmeticError, ValueError, AttributeError) as e:
+        raise ImportProblem(f'{path.name} is damaged or not a DXF: {e}. Opening it in a CAD program and saving it again as DXF often repairs it.')
+    warn = []
+    raw = collect(doc, override)
+    if not any(s.kind == 'wall' for s in raw.segs) and not raw.wide:
+        raw = collect(doc, override, hidden=True)
+        warn.append('The walls are on a layer that is switched off in the drawing. Hidden layers were read too.')
+    if raw.failed:
+        warn.append('Damaged objects were skipped: ' + ', '.join(f'{n} {t}' for t, n in raw.failed.items()) + '.')
+    table = '\n'.join(f'  {n:32} {kind_of(n, override):10} {", ".join(f"{c} {t}" for t, c in ts.most_common(3))}' for n, ts in sorted(raw.layers.items()))
+    if not any(s.kind == 'wall' for s in raw.segs) and not raw.wide:
+        raise ImportProblem(f'No wall layer was recognised. Say which layer holds the walls with --layer "NAME=wall".\nLayers in this file, and what they were taken for:\n{table}')
+    k, unit, note = pick_units(doc, raw, units)
+    if note:
+        warn.append(note)
+    inserts = [b.at for b in raw.blocks]
+    marks = [NS(text='', at=p) for p in inserts]
+    raw.names += marks                                     # carried through the same turn and scale
+    turned = straighten(raw, k)
+    for b, m in zip(raw.blocks, marks):
+        b.at_mm = m.at
+    raw.names = [n for n in raw.names if n.text]
+    if abs(turned) > .05:
+        warn.append(f'The plan was turned by {turned:.1f} degrees so its walls run straight across and down.')
+
+    walls = find_walls(raw, warn)
+    gaps = find_gaps(walls)
+    windows = find_windows(raw, walls, gaps, warn)
+    doors = find_doors(raw, walls, gaps, windows, warn)
+    for o in windows + doors:                              # the wall runs on above doors and windows
+        size = lambda g: (g[3] - g[1]) if o.v else (g[2] - g[0])
+        r = next((g for g in gaps if g[4] == o.v and size(g) < 2.4 * size(o.at) and box(*g[:4]).buffer(1).contains(box(*o.at))), None)
+        walls.append(tuple(r[:4] if r else o.at) + (int(o.v),))
+    walls = merge(walls)
+
+    whole = unary_union([box(*w[:4]) for w in walls])
+    tries = []
+    for d in (0, 400, 1000, 2000):                         # close remaining openings in the outside wall
+        g = filled(whole.buffer(d, join_style='mitre').buffer(-d, join_style='mitre') if d else whole)
+        big = max(getattr(g, 'geoms', [g]), key=lambda p: p.area)
+        if big.area > 2.5 * whole.intersection(big).area:
+            tries.append((d, big))
+    if not tries:
+        raise ImportProblem('The outside walls do not form a closed shape. Check that all walls are on layers taken for walls:\n' + table)
+    most = max(g.area for _, g in tries)                   # one closed room is not the whole building
+    d, big = next(t for t in tries if t[1].area > .85 * most)
+    if d:
+        warn.append('The outside wall has an opening without a door or window. The outline was closed across it.')
+    pts = square(big)
+    outline = Polygon(pts)
+    kept = [w for w in walls if outline.buffer(5).contains(box(*w[:4]))]
+    if sum(box(*w[:4]).area for w in kept) < .6 * sum(box(*w[:4]).area for w in walls):
+        warn.append('Most of the walls lie outside the closed shape that was found, so this draft is probably wrong. The outside walls may be on another layer: use --layer.')
+    elif len(kept) < len(walls):
+        warn.append(f'{len(walls) - len(kept)} wall piece(s) outside the main building were left out (a second floor, a section or a detail?).')
+    inside = outline.buffer(300)
+    windows = [w for w in windows if inside.contains(box(*w.at))]
+    doors = [w for w in doors if inside.contains(box(*w.at))]
+    solid = unary_union([box(*w[:4]) for w in kept])
+    columns = [b for b in clusters([s for s in raw.segs if s.kind == 'column'], 5) if outline.contains(box(*b).centroid) and 80 < b[2] - b[0] < 1500 and 80 < b[3] - b[1] < 1500]
+    glass = []
+    (pa, pd), _ = axis_lines([s for s in raw.segs if s.kind == 'partition'])
+    for v, g in ((0, pa), (1, pd)):
+        last = None
+        for p in sorted(g):
+            if last is not None and p - last < 200:
+                continue                                   # the second line of the same screen
+            last = p
+            for a, b in g[p]:
+                if b - a > 400 and outline.contains(Point((p, (a + b) / 2) if v else ((a + b) / 2, p))):
+                    glass.append([p, a, p, b] if v else [a, p, b, p])
+    rooms = find_rooms(raw, outline, solid, warn)
+    items, unknown = find_items(raw, outline, solid)
+    dims = find_dims(raw, outline, warn)
+    ends = [(d, 1 if d.swing in ('down', 'right') else -1) for d in doors]
+    for d, s in ends:
+        m = [(d.at[0] + d.at[2]) / 2, (d.at[1] + d.at[3]) / 2]
+        reach = [((d.at[2 if u > 0 else 0] + u * 300, m[1]) if d.v else (m[0], d.at[3 if u > 0 else 1] + u * 300)) for u in (1, -1)]
+        out = [not outline.contains(Point(p)) for p in reach]
+        d.outside = any(out)
+        d.start = None if all(out) or not any(out) else ((d.at[2 if out[1] else 0] + (900 if out[1] else -900), m[1]) if d.v else (m[0], d.at[3 if out[1] else 1] + (900 if out[1] else -900)))
+    return NS(raw=raw, unit=unit, outline=pts, walls=kept, doors=doors, windows=windows, columns=columns, glass=glass, rooms=rooms, items=items, unknown=unknown,
+              dims=dims, warn=warn, table=table, area=outline.area / 1e6, name=path.name, origin=(min(p[0] for p in pts), min(p[1] for p in pts)), bounds=outline.bounds)
+
+
+def write(m, name, folder):
+    """Save plan.yaml and a picture of the client's drawing for the overlay."""
+    ox, oy = m.origin
+    R = lambda b: f'[{round(b[0] - ox)}, {round(b[1] - oy)}, {round(b[2] - ox)}, {round(b[3] - oy)}]'
+    quote = lambda s: '"' + str(s).replace('\\', '\\\\').replace('"', '\\"') + '"'
+    per = max(5, math.ceil(max(m.bounds[2] - ox, m.bounds[3] - oy) / 2600))
+    pad = 1500
+    (folder / 'source').mkdir(parents=True, exist_ok=True)
+    img = Image.new('RGB', tuple(round((b - a + 2 * pad) / per) for a, b in ((ox, m.bounds[2]), (oy, m.bounds[3]))), 'white')
+    pen = ImageDraw.Draw(img)
+    px = lambda p: ((p[0] - ox + pad) / per, (p[1] - oy + pad) / per)
+    for s in m.raw.segs:
+        pen.line([px(s.a), px(s.b)], fill='#222222' if s.kind == 'wall' else '#777777', width=2 if s.kind == 'wall' else 1)
+    for s in m.raw.wide:
+        pen.line([px(s.a), px(s.b)], fill='#222222', width=max(1, round(s.w / per)))
+    for n in m.raw.names:
+        pen.text(px(n.at), n.text[:40], fill='#777777', anchor='mm')
+    img.save(folder / 'source' / 'drawing.png')
+
+    L = [f'# First draft, read from {m.name}. Check it against output/check-against-original.png and correct it here.',
+         '# Every setting is explained in projects/_starter/plan.yaml.', '#']
+    L += ['# To check:'] + [f'#   - {w}' for w in m.warn] if m.warn else []
+    L += ['', f'name: {quote(name)}', 'ceiling: 2700                    # not in the drawing: ask the client', 'door_height: 2100',
+          f'reference: {{image: source/drawing.png, mm_per_px: {per}, origin_px: [{round(pad / per, 2)}, {round(pad / per, 2)}]}}', '',
+          'outline: [' + ', '.join(f'[{x - ox}, {y - oy}]' for x, y in m.outline) + ']', '', 'walls:']
+    L += [f'  - {R(w)}' for w in sorted(m.walls, key=lambda w: (w[4], w[1], w[0]))]
+    if m.columns:
+        L += ['', 'columns:'] + [f'  - [{round((b[0] + b[2]) / 2 - ox)}, {round((b[1] + b[3]) / 2 - oy)}, {round(b[2] - b[0])}, {round(b[3] - b[1])}]' for b in m.columns]
+    if m.doors:
+        L += ['', 'doors:']
+        for d in m.doors:
+            L.append(f'  - {{at: {R(d.at)}, swing: {d.swing}' + (', double: true' if d.double else f', hinge: {d.hinge}') + (', outside: true' if d.outside else '') + '}')
+    if m.windows:
+        L += ['', 'windows:                         # add sill and head heights, or glazed: true for floor-to-ceiling glass'] + [f'  - {{at: {R(w.at)}}}' for w in m.windows]
+    if m.glass:
+        L += ['', 'partitions:'] + [f'  - {{line: {R(g)}}}' for g in m.glass]
+    if m.items or m.unknown:
+        L += ['', 'items:' if m.items else '# items:']
+        for i in m.items:
+            L.append(f'  - {{type: {i.type}, at: {R(i.at)}' + (f', face: {i.face}' if i.face else '') + getattr(i, 'extra', '') + '}')
+        if m.unknown:
+            L.append('  # Also in the drawing, but not recognised. Give each one a type, or leave it out:')
+            L += [f'  # - {{type: box, at: {R(b)}}}    # {re.sub(chr(10), " ", n)}, {b[2] - b[0]} x {b[3] - b[1]}' for n, b in m.unknown[:40]]
+    L += ['', 'rooms:']
+    for r in m.rooms:
+        q = r.rects[0]
+        tile = ', floor: tile' if re.search(r'bath|toilet|\bwc\b|shower|ensuite|laundry|wash', r.name, re.I) else ''
+        L.append(f'  - {{name: {quote(r.name)}, rects: [{", ".join(R(b) for b in r.rects)}], size: [{q[2] - q[0]}, {q[3] - q[1]}]{tile}}}')
+    first = next((d for d in m.doors if d.start), None)
+    if first:
+        L += ['', f'start: {{at: [{round(first.start[0] - ox)}, {round(first.start[1] - oy)}]}}']
+    if m.dims:
+        L += ['', 'dimensions:']
+        for d in m.dims:
+            o, p = (oy, ox) if d.v else (ox, oy)
+            L.append(f'  - {{{"down" if d.v else "across"}: [{d.a - o}, {d.b - o}], line: {d.line - p}, mm: {d.b - d.a}, from: {d.ext - p}}}')
+    L += ['', 'notes:', '  - Walls, doors and windows were read from the supplied CAD drawing.', '  - Ceiling, door and window heights are not in the drawing and are assumed.', '']
+    (folder / 'plan.yaml').write_text('\n'.join(L))
+
+
+def report(m):
+    n = lambda c, s: f'{c} {s}' + ('' if c == 1 else 's')
+    x, y = m.bounds[2] - m.origin[0], m.bounds[3] - m.origin[1]
+    print(f'Read {m.name} (drawn in {m.unit}): {x:.0f} x {y:.0f} mm, {ft_in(x)} x {ft_in(y)}, {m.area:.1f} sq m')
+    print('  found ' + ', '.join([n(len(m.walls), 'wall piece'), n(len(m.doors), 'door'), n(len(m.windows), 'window'), n(len(m.columns), 'column'), n(len(m.rooms), 'room'), n(len(m.items), 'furniture item'), n(len(m.dims), 'dimension')]))
+    if m.unknown:
+        print(f'  {n(len(m.unknown), "object")} not recognised, listed as comments under items')
+    for w in m.warn:
+        print('  check:', w)

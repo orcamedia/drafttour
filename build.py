@@ -6,6 +6,7 @@
   .venv/bin/python build.py acme-house --check   also test the finished tour in a browser
   .venv/bin/python build.py acme-house --vr      show the built tour on a VR headset in the same Wi-Fi
   .venv/bin/python build.py --new "Acme House"   start projects/acme-house from the example
+  .venv/bin/python build.py --new "Acme House" --dxf plan.dxf    start from a client's CAD drawing
 
 Projects can live anywhere: add --projects some/folder to any of these.
 """
@@ -14,7 +15,7 @@ import re
 import shutil
 import sys
 from pathlib import Path
-from plan2tour import bake, cad, check, model, serve, web
+from plan2tour import bake, cad, check, dxf, model, serve, web
 
 HOME = Path(__file__).resolve().parent / 'projects'
 
@@ -23,6 +24,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('project', nargs='?', help='folder name inside projects/')
     ap.add_argument('--new', metavar='NAME', help='start a new project')
+    ap.add_argument('--dxf', metavar='FILE', type=Path, help='with --new: read walls, doors, windows, rooms and furniture from a DXF drawing')
+    ap.add_argument('--units', choices=list(dxf.UNITS), help='with --dxf: the unit it was drawn in, if it is guessed wrong')
+    ap.add_argument('--layer', metavar='NAME=KIND', action='append', default=[], help='with --dxf: what a layer or block holds: ' + ', '.join(dxf.KINDS) + '. Can be repeated')
     ap.add_argument('--bake', action='store_true', help='work out the realistic light in Blender')
     ap.add_argument('--samples', type=int, default=256, help='bake quality: 64 is a quick look, 256 is normal')
     ap.add_argument('--check', action='store_true', help='open the finished tour and test every room, the walk and the phone layout')
@@ -30,6 +34,8 @@ def main():
     ap.add_argument('--projects', metavar='DIR', type=Path, default=HOME, help='folder that holds the projects, if not the one beside this file')
     a = ap.parse_args()
     root = a.projects.expanduser().resolve()
+    if a.dxf and not a.new:
+        ap.error('--dxf starts a new project: add --new "Name"')
     if a.new:
         slug = re.sub(r'[^a-z0-9]+', '-', a.new.lower()).strip('-')
         if not slug:
@@ -37,12 +43,26 @@ def main():
         to = root / slug
         if to.exists():
             sys.exit(f'{to} already exists')
-        to.mkdir(parents=True)
-        src = (HOME / '_starter' / 'plan.yaml').read_text()
-        quoted = '"' + a.new.replace('\\', '\\\\').replace('"', '\\"') + '"'
-        (to / 'plan.yaml').write_text(re.sub(r'^name:.*$', lambda _: 'name: ' + quoted, src, count=1, flags=re.M))
-        print(f'Created {to}/plan.yaml. Edit it, then run: build.py {slug}')
-        return
+        if a.dxf:
+            kinds = dict(q.rsplit('=', 1) for q in a.layer if '=' in q)
+            if len(kinds) < len(a.layer) or set(kinds.values()) - set(dxf.KINDS):
+                ap.error('write --layer "NAME=KIND", with one of: ' + ', '.join(dxf.KINDS))
+            try:
+                m = dxf.read(a.dxf.expanduser(), a.units, kinds)
+            except dxf.ImportProblem as e:
+                sys.exit(str(e))
+            dxf.write(m, a.new, to)
+            dxf.report(m)
+            print(f'Created {to}/plan.yaml\n')
+            a.project = slug
+        else:
+            to.mkdir(parents=True)
+        if not a.dxf:
+            src = (HOME / '_starter' / 'plan.yaml').read_text()
+            quoted = '"' + a.new.replace('\\', '\\\\').replace('"', '\\"') + '"'
+            (to / 'plan.yaml').write_text(re.sub(r'^name:.*$', lambda _: 'name: ' + quoted, src, count=1, flags=re.M))
+            print(f'Created {to}/plan.yaml. Edit it, then run: build.py {slug}')
+            return
     if not a.project:
         ap.error('give a project name, or --new "Name"')
     src = root / a.project / 'plan.yaml'
