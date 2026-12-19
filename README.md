@@ -403,6 +403,24 @@ The tour has a **View in VR** button on headsets such as Meta Quest. It only wor
 With hand tracking, pinch instead of pressing the trigger. Seated visitors are raised to standing eye height.
 The VR part is `plan2tour/viewer/vr.js`. `build.py --check` does not test it.
 
+## Client review
+
+The normal tour is only for viewing. To collect comments and a sign-off, build a second one:
+
+    .venv/bin/python build.py acme-house --review
+
+1. Send `<name>-review.html` to the client, or put it on a web host and send the link.
+2. The client presses **Comment**, taps a wall or a room and writes what should change. Then they enter a name and choose
+   **Approve** or **Request changes**.
+3. They press **Download review** and send you the small `.json` file.
+4. Open the same page, press **Load review** and choose that file to see the comments where they were pinned.
+
+Comments stay in the client's own browser until they are downloaded. Nothing is sent by itself. An approval belongs to the
+plan it was given for: after a change to the plan, the page says that it was for an earlier version.
+
+The review page is not protected: anyone who has the file or its link can see the plan and write comments. If that matters,
+host it behind a password. The name is what the client typed, not a checked identity or a legal signature.
+
 ## What you get, in `projects/<name>/output/`
 
 | File | Use |
@@ -412,6 +430,7 @@ The VR part is `plan2tour/viewer/vr.js`. `build.py --check` does not test it.
 | `<name>-room-schedule.pdf`, `.png` and `.csv` | Room names, sizes, areas, finishes and ceiling heights, in mm and feet |
 | With several floors | One drawing and sheet for each floor, with the floor's name at the end. The schedule covers the whole building |
 | `<name>-tour.html` | The tour, all in one file. Send it, host it or double-click it. Works offline and asks no other website for anything |
+| `<name>-review.html` | With `--review`: the same tour, plus comment pins and sign-off |
 | `check-against-original.png` | Tracing check, only with `reference` |
 
 ## What the build checks for you
