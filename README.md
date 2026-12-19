@@ -168,19 +168,26 @@ when moving a door between interior and exterior walls.
 Open any generated editor and drop a file onto the page or choose **Import**. Files stay on
 your device. The browser accepts one file at a time up to 16 MB. Check the preview and choose
 **New draft** for a rectangular footprint with one room or **Current floor** to keep your layout.
+A new draft is as large as the walls that were found. The outer footprint of an L-shaped building is set in YAML.
 You can undo the import. Only an exported draft saves your changes.
 
 - **PNG, JPEG or WebP** up to 16 megapixels. Click the two ends of a known distance on the
   preview and enter its length in mm, or enter the full width of the image. For an existing
   floor set the left and top offsets to align the image. Pick pairs of wall endpoints on the
   plan to trace. Change the thickness in the sidebar and press Escape to finish.
+  Then, in a new draft, choose **Fit plan to walls** to cut off the empty part of the image.
   For a first pass, choose **Detect walls, doors & windows** after setting the scale.
   The editor scans the image locally. Teal marks show walls, orange marks show doors
   and blue marks show windows. Click a mark to exclude or restore it. Excluding an
   opening fills that part of the wall. Excluding a wall also excludes its openings.
+  On the current floor, the walls start in its top left corner. Change the offsets to move them.
+  The walls have to fit on the floor, the margin of the image does not.
   Change **Ink threshold** and scan again for lighter drawings. Choose **Clear scan &
   calibrate** to return to manual tracing. Import adds editable objects and keeps the
   image underneath. Undo restores the previous plan in one step.
+
+  Dark backgrounds, such as a screenshot of a CAD program, work too. Use the largest image you have:
+  in small ones doors and windows are easily missed, and **Include faint lines** helps.
 
   Detection works best on level, high-contrast drawings with horizontal or vertical
   walls. It looks for solid bands or paired outlines, door leaves or swing arcs,

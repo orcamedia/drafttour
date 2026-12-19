@@ -140,6 +140,7 @@ function refresh(){
   historyButtons();
   $('referenceTools').hidden=!isRaster(plan.reference?.image);
   $('trace').classList.toggle('active',tracing);
+  $('fitPlan').hidden=!sheetModel||!plan.walls.length;
   $('trace').setAttribute('aria-pressed',String(tracing));
   layerUI();
   $('objects').replaceChildren(new Option(layer==='rooms'?'Select a room':layer==='dimensions'?'Select a dimension':'Select an object',''),...entries().map(o=>new Option(o.name,o.id)));

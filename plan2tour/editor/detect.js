@@ -9,12 +9,27 @@ function detectImage(image,scale,threshold){
   ctx.fillStyle='white';
   ctx.fillRect(0,0,w,h);
   ctx.drawImage(image,0,0,w,h);
-  const rgba=ctx.getImageData(0,0,w,h).data, ink=new Uint8Array(w*h);
-  for(let i=0;i<ink.length;i++){
-    const j=i*4;
-    ink[i]=(rgba[j]*.299+rgba[j+1]*.587+rgba[j+2]*.114)<threshold;
-  }
+  const ink=findInk(ctx.getImageData(0,0,w,h).data,threshold);
   return detectPlan(ink,w,h,image.naturalWidth*scale/w,image.naturalHeight*scale/h);
+}
+
+// Ink is darker than the paper. On a dark background, as in a CAD program, it is
+// what stands out from the most common shade, in any colour.
+function findInk(rgba,threshold){
+  const n=rgba.length/4, ink=new Uint8Array(n), shades=new Uint32Array(32);
+  const grey=j=>rgba[j]*.299+rgba[j+1]*.587+rgba[j+2]*.114;
+  const bright=j=>Math.max(rgba[j],rgba[j+1],rgba[j+2]);
+  for(let j=0;j<rgba.length;j+=4) shades[grey(j)>>3]++;
+  const dark=shades.indexOf(Math.max(...shades))<12;
+  let paper=0;
+  if(dark){
+    shades.fill(0);
+    for(let j=0;j<rgba.length;j+=4) shades[bright(j)>>3]++;
+    paper=shades.indexOf(Math.max(...shades))*8+4;
+  }
+  const contrast=(255-threshold)*(255-paper)/255;
+  for(let i=0;i<n;i++) ink[i]=dark?bright(i*4)-paper>contrast:grey(i*4)<threshold;
+  return ink;
 }
 
 function detectPlan(ink,w,h,sx,sy=sx){
