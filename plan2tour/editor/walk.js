@@ -10,20 +10,24 @@ function doorGeometry(given){
   const [x,y,b,d]=door.at;
   const open={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[door.swing];
   const panel=door.slide==='panel';
-  const v=!!open[0], frame=door.double||panel?80:50, sign=open[0]+open[1];
+  const v=!!open[0], frame=door.double||panel||door.fold?80:50, sign=open[0]+open[1];
   const start=v?y:x, end=v?d:b;
   const surface=(v?(sign>0?b:x):(sign>0?d:y))-sign*(door.inset||0);
   const sides=door.double?[true,false]:[['left','top'].includes(door.hinge)];
   if(door.slide){
     const hole=v?[x,y-frame,b,d+frame]:[x-frame,y,b+frame,d];
-    return {pose:door.pose||null,v,frame,double:!!door.double||panel,hole,slide:door.slide,...slideDoor(door,v,open,sides)};
+    return {pose:door.pose||null,v,frame,double:!!door.double||panel,hole,slide:door.slide,at:door.at,...slideDoor(door,v,open,sides)};
+  }
+  if(door.fold){
+    const hole=v?[x,y-frame,b,d+frame]:[x-frame,y,b+frame,d];
+    return {pose:door.pose||null,v,frame,double:!!door.double,hole,fold:true,at:door.at,...foldDoor(door,v,open,sides)};
   }
   const leaves=sides.map(first=>{
     const at=first?start:end,n=first?1:-1;
     return {h:v?[surface,at]:[at,surface],open,shut:v?[0,n]:[n,0],
       w:(end-start)/sides.length,glass:door.glass??!!door.double};
   });
-  return {pose:door.pose||null,v,frame,double:!!door.double,leaves,hole:v?[x,y-frame,b,d+frame]:[x-frame,y,b+frame,d]};
+  return {pose:door.pose||null,v,frame,double:!!door.double,leaves,hole:v?[x,y-frame,b,d+frame]:[x-frame,y,b+frame,d],at:door.at};
 }
 // Sliding doors: the same sums as plan2tour/doors.py. Leaves are drawn open, block is the part that stays closed.
 function slideDoor(door,v,s,firsts){
@@ -34,13 +38,13 @@ function slideDoor(door,v,s,firsts){
   const leaves=[],arrow=[],block=[],ends=[];
   for(const first of firsts){
     const [u,n]=first?[a,1]:[b,-1];
-    const leaf=(from,t,w)=>leaves.push({h:pt(from,t),open:v?[0,n]:[n,0],shut:s,w,glass:door.glass??(!!door.double||door.slide==='panel')});
+    const leaf=(from,t,w,rest,stay=false)=>leaves.push({h:pt(from,t),open:v?[0,n]:[n,0],shut:s,w,glass:door.glass??(!!door.double||door.slide==='panel'),rest:pt(...rest),stay});
     let tail=.85*long,tip=.25*long;
     if(door.slide==='wall'){
-      const w=long+(door.double?30:60);leaf(u-n*w,half+28,w);ends.push(u-n*w,u);
-    }else if(door.slide==='pocket') leaf(u-n*(long-100),-22,long);
+      const w=long+(door.double?30:60);leaf(u-n*w,half+28,w,[u,half+28]);ends.push(u-n*w,u);
+    }else if(door.slide==='pocket') leaf(u-n*(long-100),-22,long,[u,0]);
     else{
-      const w=long/2+20;leaf(u,-44,w);leaf(u+n*60,0,w);
+      const w=long/2+20;leaf(u,-44,w,[u,-44],true);leaf(u+n*60,0,w,[u+n*(long/2),0]);
       block.push(rect(u,u+n*(w+60),-half,half));
       tail=long*.95;tip=long/2+130;
     }
@@ -49,6 +53,16 @@ function slideDoor(door,v,s,firsts){
   }
   if(ends.length&&!door.double) ends.push(firsts[0]?b+60:a-60);
   return {leaves,arrow,block,rail:ends.length?rect(Math.min(...ends),Math.max(...ends),half+14,half+72):null};
+}
+function foldDoor(door,v,s,firsts){
+  const [x,y,r,f]=door.at, [a,b]=v?[y,f]:[x,r], [lo,hi]=v?[x,r]:[y,f];
+  const face=s[0]+s[1]>0?hi:lo, along=v?[0,1]:[1,0], leaves=[], span=(b-a)/firsts.length, wide=span/2;
+  for(const first of firsts){
+    const [u,n]=first?[a,1]:[b,-1], shut=[along[0]*n,along[1]*n], hinge=v?[face,u]:[u,face];
+    leaves.push({h:hinge,open:s,shut,w:wide,glass:!!door.glass,fold:1,pair:0});
+    leaves.push({h:[hinge[0]+s[0]*wide,hinge[1]+s[1]*wide],open:[-s[0],-s[1]],shut,w:wide,glass:!!door.glass,fold:-1,pair:1});
+  }
+  return {leaves,arrow:[],block:[],rail:null};
 }
 function walkObstacles(placement=false){ // 'wall': for a piece that hangs above the furniture
   const {boxes,parts}=openWalls(placement?[]:(plan.doors||[]).filter(d=>!d.outside).map(o=>({o})));
@@ -147,12 +161,13 @@ function paintWalk(){
   const pixelRatio=Math.min(1.5,devicePixelRatio);
   if(renderer.getPixelRatio()!==pixelRatio) renderer.setPixelRatio(pixelRatio);
   if(canvas.width!==Math.floor(w*pixelRatio)||canvas.height!==Math.floor(h*pixelRatio)) renderer.setSize(w,h,false);
+  renderer.toneMappingExposure=.92*(all.lighting?.exposure??1)*(roomAtView(view.x,view.y)?.brightness||1);
   renderer.render(scene,walkCamera(w/h));
 }
 function updateWalk(){
   if(!walking) return;
   markView();
-  const version=JSON.stringify([floor,plan.finishes,plan.walls,plan.windows,plan.doors,plan.items,plan.rooms.filter(r=>r.floor==='tile').map(roomRings)]);
+  const version=JSON.stringify([floor,all.sun,all.lighting,plan.finishes,plan.walls,plan.windows,plan.doors,plan.items,plan.rooms.filter(r=>r.floor==='tile').map(roomRings)]);
   if(walkVersion===version) return;
   walkVersion=version;
   syncFloor();

@@ -11,6 +11,10 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
+# Blender runs this file as a standalone script, outside the plan2tour package.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from blender_lighting import set_daylight
+
 folder, samples = Path(sys.argv[-2]), int(sys.argv[-1])
 S = json.loads((folder / 'scene.json').read_text())
 plan = json.loads((folder / 'plan.json').read_text())
@@ -137,18 +141,19 @@ k, low = 60, -.05 - plan['y'] / 1000
 mesh('ground', np.array([(-k, -k, low), (k, -k, low), (k, k, low), (-k, k, low)], float), [[0, 1, 2, 3]], material('ground', (.35,) * 3))
 
 # ---------- light: warm lamps, sky, low sun from the front left
+lighting = plan['lighting']
 for n, l in enumerate(S['lights']):
-    d = bpy.data.lights.new(f'lamp{n}', 'AREA'); d.shape = 'RECTANGLE'; d.size, d.size_y = l['w'], l['l']; d.energy = l['e']; d.color = l['c']
+    d = bpy.data.lights.new(f'lamp{n}', 'AREA'); d.shape = 'RECTANGLE'; d.size, d.size_y = l['w'], l['l']; d.energy = l['e'] * lighting['lamps']; d.color = l['c']
     ob = bpy.data.objects.new(d.name, d); sc.collection.objects.link(ob)
     z = -Vector(W(np.array(l['dir']))).normalized(); x = Vector(W(np.array(l['ax']))); x = (x - z * x.dot(z)).normalized(); y = z.cross(x)
     ob.matrix_world = Matrix.Translation(W(np.array(l['p']))) @ Matrix((x, y, z)).transposed().to_4x4()
     if l['g'] == 'style': style.append(ob)
-d = bpy.data.lights.new('sun', 'SUN'); d.energy = 13; d.angle = .012; d.color = (1, .9, .76)
-ob = bpy.data.objects.new('sun', d); sc.collection.objects.link(ob)
-ob.rotation_euler = Vector(W(np.array(plan['sun'], float))).to_track_quat('Z', 'Y').to_euler()
+sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN'))
+sc.collection.objects.link(sun)
 w = bpy.data.worlds.new('sky'); sc.world = w
 if w.node_tree is None: w.use_nodes = True
-b = next(n for n in w.node_tree.nodes if n.type == 'BACKGROUND'); b.inputs[0].default_value = (.78, .88, 1, 1); b.inputs[1].default_value = 2.2
+background = next(n for n in w.node_tree.nodes if n.type == 'BACKGROUND')
+set_daylight(sun, background, plan, Vector)
 
 # ---------- bake
 sc.render.engine = 'CYCLES'

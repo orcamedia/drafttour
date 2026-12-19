@@ -28,7 +28,7 @@ You need Python 3.12 or newer. On macOS or Linux, with [uv](https://docs.astral.
     uv pip install --python .venv/bin/python -r requirements.txt
     .venv/bin/python build.py _starter          # builds the example into projects/_starter/output/
 
-Optional: the tour check needs a browser (`.venv/bin/playwright install chromium`, or Chrome). Realistic light needs
+Optional: the tour check needs a browser (`.venv/bin/playwright install chromium`, or Chrome). Baking indirect light needs
 Blender 5 and Node; if they are not found, set `BLENDER` or `NODE` to their full path. The VR test server needs openssl.
 Developed on macOS; Windows and Linux are untested.
 
@@ -150,8 +150,18 @@ Add `slide` to a door. `swing` is then the side of the wall it hangs on, and `hi
 | `pocket` | slides into the wall | a wall of 90 mm or more, without other openings beside it |
 | `panel` | glass panels, as on a balcony. Half of the opening stays closed | an opening wide enough to walk through half of it |
 
-With `double: true` two doors slide apart. The tour shows sliding doors open, and the drawing has an arrow in the direction
-they open. The build warns when a wall is too short or furniture stands in the way. `projects/reef-house` has all three.
+With `double: true` two doors slide apart. The drawing has an arrow in the direction they open. The build warns when a wall is too short or furniture stands in the way. `projects/reef-house` has all three.
+
+## Folding doors
+
+Add `fold: true`. `swing` is the side the leaves stack on, and `hinge` the end they stack to. `double: true` stacks a pair to each end.
+
+## Doors in the tour
+
+In **Walk inside**, doors start closed. Tap a door to open or close it. Tapping the floor, **Go to a room**, and **Play tour** open the doors on the way. From outside, doors stay open so the rooms can be seen.
+In VR, aim at a visible door and release the trigger to toggle it. Open doors before
+teleporting through them. Leave room beside the opening for the parked leaves.
+Moving doors update live shadows. Baked lighting retains the open-door lighting.
 
 ## Start from a CAD drawing (DXF)
 
@@ -190,7 +200,7 @@ Drag furniture, walls, windows and doors, or use the object list and enter exact
 Drag empty space to pan. Use the arrow keys with the workspace focused to move a selected object by the
 chosen increment. Hold Shift for 1 mm steps. Escape cancels a drag or clears the selection.
 Use **3D model** to orbit the cutaway with door openings and low walls.
-The preview simplifies finishes and lighting.
+The cutaway leaves the ceiling open to show how sunlight moves across the floor.
 
 A building with several floors has a floor menu. Walls, doors and windows at an angle can be dragged, not resized.
 Partitions, stairs and the outer footprint are still defined in YAML.
@@ -245,6 +255,25 @@ rotation in degrees. Undo and redo include material changes.
 **Upload texture** accepts PNG, JPEG or WebP up to 16 MB. Use a seamless square image.
 The editor saves a square JPEG up to 1024 pixels wide inside the exported YAML and tour.
 Anyone with the tour can access the embedded texture.
+
+### Adjust sunlight and shadows
+
+Open **Lighting** and choose **Morning**, **Noon**, **Sunset** or **Overcast**. These presets
+are artistic starting points. They do not calculate the sun position from a date or location.
+The same settings apply to every level. **Restore original lighting** returns to the values
+in the opened project. Undo and redo work for individual changes.
+
+- **Sun direction** starts at the top of the plan and increases clockwise. At 90° the
+  light comes from the right. Lower **Elevation** for longer shadows.
+- Adjust **Sunlight** and **Sky fill** to balance direct light against shaded areas.
+  **Warmth** changes the sun colour. **Shadow softness** adjusts the edge of the shadow.
+- Switch to **Walk** to see the ceiling, sunlight through windows and **Ceiling lights**.
+  The live view uses up to four down-facing fittings on the current level. Only the sun
+  casts live shadows. **Exposure** adjusts overall brightness.
+
+Export YAML to keep the project-wide `sun` vector and `lighting` settings. Generated tours
+include them automatically. For indirect illumination and all fittings, bake again after
+changing the lighting. Exposure alone can change without a new bake.
 
 ### Generate, download and share a tour
 
@@ -339,7 +368,7 @@ and click clear floor on the plan. Press Escape to cancel placement.
 
 Edits, undo and redo update the preview. If an edit blocks the camera, the editor looks for a
 nearby clear spot, preferring the same room. Walking respects the outline, internal openings,
-columns, partitions, windows and solid furniture. The preview uses simple lighting and continuous
+columns, partitions, windows and solid furniture. The preview uses live lighting and continuous
 collision checks. The exported tour uses its own navigation grid. Camera movements leave the YAML
 start position unchanged.
 Walk shows one floor at a time: change floor with the floor menu, not on the stairs. Choose **Floor plan** to return to the full drawing.
@@ -460,7 +489,7 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 
 - Ceilings are flat: no sloped roofs or rooms two storeys high. A floor is one level, without steps inside it.
 - Curved walls are made of short straight pieces.
-- No spiral stairs, lifts or folding doors.
+- No spiral stairs or lifts. Folding doors can be written with `fold: true`; a DXF import still leaves them out.
 - In CAD, stretching a dimension updates the mm but not the feet and inches. Change `plan.yaml` and rebuild instead.
 
 ## Where things are
@@ -472,7 +501,8 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 - `plan2tour/`: the shared code. A change here reaches a project the next time it is built.
   - `dxf.py` reads CAD drawings. Run the tests with `.venv/bin/python -m unittest discover tests`
   - `model.py` reads and checks the plan, `stairs.py` works out the steps, `cad.py` draws it, `web.py` writes the tour
-  - `doors.py` works out sliding doors; `editor/walk.js` has the same sums
+  - `doors.py` works out sliding and folding doors; `editor/walk.js` has the same sums
+  - `viewer/doors.js` opens and closes the leaves in the walkthrough
   - `symbols.py` has the 2D furniture; `viewer/scene.js` has the 3D furniture (`MAKE`), materials and
     ceiling fittings. A new type needs both
   - `viewer/app.js` is the page itself, `bake/` runs Blender, `vendor/` is the copy of three.js the bake uses (MIT)

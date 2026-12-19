@@ -9,11 +9,21 @@ from PIL import ImageDraw, ImageOps
 from shapely.geometry import LineString
 from shapely.ops import unary_union
 from . import models, stairs
-from .model import ft_in, polys, shape_of
+from .model import LIGHT_DEFAULTS, ft_in, polys, shape_of
 from .symbols import SYMBOLS, svg
 
 VIEWER = Path(__file__).parent / 'viewer'
 FONT = VIEWER.parent / 'vendor/instrument-sans'
+
+
+def daylight():
+    return 'const lightDefaults=' + json.dumps(LIGHT_DEFAULTS) + ';\n' + (VIEWER / 'daylight.js').read_text()
+
+
+def viewer_scripts():
+    files = ('scene.js', 'finishes.js', 'things.js', 'doors.js', 'vr.js', 'app.js', 'review.js')
+    return {'three.min.js': (VIEWER.parent / 'vendor/three.min.js').read_text(), 'daylight.js': daylight(),
+            **{f: (VIEWER / f).read_text() for f in files}}
 
 
 def template():
@@ -30,7 +40,7 @@ def template():
 def whole(m):
     """Everything the page needs: what the floors share, then each floor."""
     e = [f.extent for f in m.floors]
-    return dict(name=m.name, accent=m.accent, sun=m.sun, tour=m.tour, start=m.start, X=max(f.width for f in m.floors), Y=max(f.depth for f in m.floors),
+    return dict(name=m.name, accent=m.accent, sun=m.sun, lighting=m.lighting, tour=m.tour, start=m.start, X=max(f.width for f in m.floors), Y=max(f.depth for f in m.floors),
                 extent=[min(q[0] for q in e), min(q[1] for q in e), max(q[2] for q in e), max(q[3] for q in e)], floors=[data(f, m.floors) for f in m.floors])
 
 
@@ -60,7 +70,7 @@ def data(m, floors=()):
         X=m.width, Y=m.depth, extent=m.extent, ceil=m.ceiling, doorH=m.door_height, outline=m.outline,
         bands=[dict(z0=a, z1=b, polys=p) for a, b, p in m.bands], plan=polys(m.wall_shape), columns=m.columns,
         windows=[window(w) for w in m.windows], hoods=[vars(h) for h in m.hoods],
-        doors=[dict(pose=pose(d), hole=d.hole, v=d.v, frame=d.frame, leaves=d.leaves, double=d.double, **(dict(slide=d.slide, arrow=d.arrow, rail=d.rail) if d.slide else {})) for d in m.doors],
+        doors=[dict(pose=pose(d), hole=d.hole, v=d.v, frame=d.frame, leaves=d.leaves, double=d.double, at=d.at, fold=d.fold, **(dict(slide=d.slide, arrow=d.arrow, rail=d.rail) if d.slide else {})) for d in m.doors],
         partitions=[dict(pose=pose(p), line=p.line, v=p.v, segs=p.segs, gaps=p.gaps, thick=p.thickness) for p in m.partitions],
         items=[item(i) for i in m.items], fittings=m.fittings, solid=m.walls + [w.at for w in m.windows if not w.pose] + [[x - w / 2, d - l / 2, x + w / 2, d + l / 2] for x, d, w, l in m.columns],
         dims=[([round(v, 1) for p in q.free for v in p] if q.free else [q.line, q.a, q.line, q.b] if q.v else [q.a, q.line, q.b, q.line]) + [f'{q.mm}{q.suffix}', ft_in(q.mm), int(q.tour_only)] for q in m.dims],
@@ -85,7 +95,7 @@ def write(m, out, light=None, review=False):
     code = {'plan-data.js': f'const PLAN={plan};const REVIEW=' + (json.dumps(dict(version=version)) if review else 'null') + ';',
             'light.js': light if light else 'const LIGHT=null;',
             'models.js': 'const MODELS=' + models.script(models.used(m.floors)) + ';',
-            'three.min.js': (VIEWER.parent / 'vendor/three.min.js').read_text(), **{f: (VIEWER / f).read_text() for f in ('scene.js', 'finishes.js', 'things.js', 'vr.js', 'app.js', 'review.js')}}
+            **viewer_scripts()}
     for name, js in code.items():
         tag = f'<script src="{name}"></script>'
         assert tag in page, name

@@ -43,7 +43,7 @@ function tourFloor(){
     return [...line,o.mm+(o.suffix||''),Math.floor(inches/120)+"' "+(inches%120/10)+'"',0];
   });
   const extent=bounds([...M.outline,...dims.flatMap(d=>[d.slice(0,2),d.slice(2,4)])]);
-  return {...M,finishes:plan.finishes||{},y:M.y??0,extent,rooms,items,doors,windows,dims,plan:walls,bands,
+  return {...M,sun:all.sun||defaultSun,finishes:plan.finishes||{},y:M.y??0,extent,rooms,items,doors,windows,dims,plan:walls,bands,
     solid:plan.walls.filter(Array.isArray),leans:openWalls([]).parts.map(p=>posedBox(p.pose,p.box)),grid:{nx,ny,cell:100,runs}};
 }
 
@@ -58,7 +58,7 @@ function tourData(){
     const tour=sheetModel?names:DATA.tour.filter(n=>names.includes(n));
     const extent=bounds(floors.flatMap(f=>[f.extent.slice(0,2),f.extent.slice(2)]));
     return {name:all.name,X,Y,extent,floors,tour:tour.length?tour:names,
-      start:sheetModel?.start||DATA.starts[0],sun:floors[0].sun||[-15.8,15,13.4],accent:all.accent||'#0a5fd0'};
+      start:sheetModel?.start||DATA.starts[0],sun:all.sun||defaultSun,lighting:all.lighting||{},accent:all.accent||'#0a5fd0'};
   }finally{({floor,M,plan,obstacles}=saved);}
 }
 

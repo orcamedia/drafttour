@@ -11,6 +11,33 @@ from plan2tour import cad, editor, model
 
 
 class EditorBrowser(unittest.TestCase):
+    def test_lighting(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'
+            editor.write(model.load(root / 'projects/_starter/plan.yaml'), html)
+            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            page = browser.new_page(viewport=dict(width=1280, height=850))
+            page.set_default_timeout(10000)
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.set_content(html.read_text())
+            page.click('#browseLighting')
+            canvas = page.locator('#model')
+            expect(canvas).to_be_visible()
+            page.click('#preset-Morning')
+            morning = canvas.screenshot()
+            page.click('#preset-Sunset')
+            self.assertNotEqual(morning, canvas.screenshot())
+            page.click('#walk')
+            page.wait_for_function('walking && scene.userData.daylight.sun.shadow.map !== null && !walkTimer')
+            page.locator('#light-exposure').press('ArrowRight')
+            expect(page.locator('#read-exposure')).to_have_text('109%')
+            page.click('#undo')
+            expect(page.locator('#read-exposure')).to_have_text('108%')
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_materials(self):
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:

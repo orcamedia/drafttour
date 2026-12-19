@@ -4,7 +4,7 @@ const {raw, shapes, source, library} = DATA;
 let models=DATA.models, sheetModel=null;
 let X = Math.max(...models.map(m => m.X)), Y = Math.max(...models.map(m => m.Y)), span = Math.max(X, Y);
 let floor = 0, M = models[0]; // the floor on screen
-const openings = {'':'Swings',wall:'Slides along the wall',pocket:'Slides into the wall',panel:'Sliding glass panels'};
+const openings = {'':'Swings',wall:'Slides along the wall',pocket:'Slides into the wall',panel:'Sliding glass panels',fold:'Folds'};
 const types = {walls:'Wall', doors:'Door', windows:'Window', items:'Furniture'};
 const faces = ['down','right','up','left'];
 const title = s => s.replaceAll('_',' ').replace(/^./, c => c.toUpperCase());
@@ -62,6 +62,7 @@ function restore(from,to){
   const reset=sheetModel!==from.at(-1).sheetModel;
   ({all,floor,selected,layer,sheetModel}=from.pop());
   firstPoint=null;tracing=false;
+  lightGesture=null;
   if(layer!=='objects'&&!canvas.hidden&&!walking) mode(false);
   $('hint').textContent=layerHint();
   show();
@@ -98,7 +99,7 @@ function fields(){
   const numeric=(key,text)=>'<label>'+text+'<input type="number" id="'+key+'" value="'+o[key]+'" step="any"></label>';
   $('fields').innerHTML='<div class="row">'+numeric('x','Left')+numeric('y','Top')+'</div>'+
     (point?'':'<div class="row">'+numeric('w','Width')+numeric('h','Depth')+'</div>')+
-    (o.key!=='doors'?'':'<label>Opens<select id="opens">'+Object.entries(openings).map(([k,t])=>'<option value="'+k+'"'+(k===(o.obj.slide||'')?' selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
+    (o.key!=='doors'?'':'<label>Opens<select id="opens">'+Object.entries(openings).map(([k,t])=>'<option value="'+k+'"'+(k===(o.obj.fold?'fold':o.obj.slide||'')?' selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
       '<div class="row"><button id="side">Other side</button>'+(o.obj.double?'':'<button id="end">Other end</button>')+'</div>')+
     '<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button>':'')+
     '<button id="remove">Delete</button></div>';
@@ -120,7 +121,7 @@ function fields(){
   };
   if(o.key==='doors'){
     const other={up:'down',down:'up',left:'right',right:'left',top:'bottom',bottom:'top'};
-    $('opens').onchange=()=>edit(()=>{const a=current().obj;delete a.slide;if($('opens').value){a.slide=$('opens').value;delete a.inset;}});
+    $('opens').onchange=()=>edit(()=>{const a=current().obj;delete a.slide;delete a.fold;if($('opens').value==='fold'){a.fold=true;delete a.inset;}else if($('opens').value){a.slide=$('opens').value;delete a.inset;}});
     $('side').onclick=()=>edit(()=>{const a=current().obj;a.swing=other[a.swing];});
     if($('end')) $('end').onclick=()=>edit(()=>{const a=current().obj;a.hinge=other[a.hinge];});
   }
@@ -141,6 +142,7 @@ function historyButtons(){
 }
 function refresh(){
   if(materialsOpen) syncMaterials();
+  if(lightingOpen) syncLighting();
   historyButtons();
   $('referenceTools').hidden=!isRaster(plan.reference?.image);
   $('trace').classList.toggle('active',tracing);
@@ -165,6 +167,10 @@ function symbol(o){
   const rect=fill=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`;
   if(key==='walls') return rect('#203c50');
   if(key==='windows') return rect('#a6e1f8')+`<path stroke="#297da1" stroke-width="16" d="M${x+(w<h?w/2:0)} ${y+(w<h?0:h/2)}${w<h?'v'+h:'h'+w}"/>`;
+  if(key==='doors'&&a.fold){
+    const v=['left','right'].includes(a.swing);
+    return rect('#fff')+`<path fill="none" stroke="#49687b" stroke-width="18" d="${v?`M${x} ${y}L${x+w} ${y+h/2}L${x} ${y+h}`:`M${x} ${y}L${x+w/2} ${y+h}L${x+w} ${y}`}"/>`;
+  }
   if(key==='doors'&&a.slide){
     const {leaves,arrow}=doorGeometry({...a,at:[x,y,x+w,y+h]});
     return rect('#fff')+`<path fill="none" stroke="#49687b" stroke-width="18" d="${leaves.map(({h:[i,j],open:o,shut:t,w})=>`M${i} ${j}l${o[0]*w} ${o[1]*w}l${t[0]*40} ${t[1]*40}l${-o[0]*w} ${-o[1]*w}Z`).join('')}${arrow.map(([i,j,k,l])=>`M${i} ${j}L${k} ${l}`).join('')}"/>`;
@@ -310,9 +316,15 @@ function section(now,before,text){ // the settings of a plan or of one floor, re
 }
 function yaml(){
   if(sheetModel) return Object.entries(all).map(([k,v])=>k+': '+JSON.stringify(v)).join('\n')+'\n';
-  if(!all.floors) return section(all,raw,source.plan).join('\n');
+  const fields={...source.plan};
+  for(const key of ['sun','lighting']){
+    if(JSON.stringify(raw[key])===JSON.stringify(all[key])) continue;
+    if(all[key]) fields[key]=key+': '+JSON.stringify(all[key])+'\n';
+    else delete fields[key];
+  }
+  if(!all.floors) return section(all,raw,fields).join('\n');
   const floors='floors:\n'+all.floors.map((f,i)=>'  - '+section(f,raw.floors[i],source.floors[i]).join('').trimEnd().replaceAll('\n','\n    ')+'\n').join('\n');
-  return Object.values({...source.plan,floors}).join('\n');
+  return Object.values({...fields,floors}).join('\n');
 }
 let saved=yaml();
 window.addEventListener('beforeunload',e=>{if(yaml()!==saved){e.preventDefault();e.returnValue='';}});
@@ -380,7 +392,6 @@ function makeModel(live=walking){
   for(const part of M.floor) sheet(part,0,'floor');
   if(live){
     for(const room of plan.rooms) if(!plan.finishes?.floor&&room.floor==='tile') for(const ring of roomRings(room)) sheet([ring],.002,'tile');
-    scene.background=new T.Color('#c9e0ed');
     for(const part of M.roof) sheet(part,M.ceil/1000,'ceil');
     const glass=new T.MeshStandardMaterial({color:0x93c6d5,transparent:true,opacity:.19,side:T.DoubleSide,depthWrite:false});
     for(const {geo} of building.glass) scene.add(new T.Mesh(geo,glass));
@@ -397,19 +408,33 @@ function makeModel(live=walking){
   for(const mesh of scene.children){
     if(mesh.material?.userData.surface && mesh.material.map) finishUV(T,mesh.geometry);
   }
-  scene.add(new T.HemisphereLight(0xffffff,0xb1bbc4,2));
-  const sun=new T.DirectionalLight(0xfff5df,2);sun.position.set(4,9,6);scene.add(sun);
+  for(const mesh of scene.children){
+    if(mesh.isMesh&&!mesh.material.transparent&&mesh.material.isMeshStandardMaterial){
+      mesh.castShadow=mesh.receiveShadow=true;
+    }
+  }
+  scene.userData.daylight=createDaylight(T,scene,X/1000,Y/1000,M.ceil/1000,Math.min(2048,renderer?.capabilities.maxTextureSize||2048));
+  scene.userData.fittings=liveFittings(building.lights);
+  scene.userData.lamp=mats.get('lamp');
+  scene.userData.materials=[...mats.values()].filter(m=>m.isMeshStandardMaterial);
+  updateLighting(scene,live);
   return scene;
 }
-let renderer,scene,angle=-.35,orbit;
+let renderer,environment,scene,angle=-.35,orbit;
 const canvas=$('model');
 function renderModel(){
   try{
-    renderer??=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});
+    if(!renderer){
+      renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});
+      renderer.toneMapping=THREE.ACESFilmicToneMapping;
+      Object.assign(renderer.shadowMap,{enabled:true,type:THREE.PCFShadowMap,autoUpdate:false});
+      environment=reflectionStudio(THREE,renderer);
+    }
+    scene?.userData.daylight.sun.shadow.dispose();
     const materials=new Set();
     scene?.traverse(o=>{o.geometry?.dispose();if(o.material) materials.add(o.material);});
     for(const material of materials){material.map?.dispose();material.dispose();}
-    scene=makeModel();paint();
+    scene=makeModel();scene.environment=environment.texture;paint();
   }catch(e){mode(false);$('hint').textContent='3D preview unavailable. Check WebGL support.';console.error(e);}
 }
 function cutawayCamera(aspect){
@@ -483,6 +508,7 @@ $('stage').onwheel=e=>{e.preventDefault();magnify(e.deltaY<0?1.1:1/1.1);};
 window.addEventListener('resize',()=>{if(canvas.hidden||walking) draw();if(!canvas.hidden) paint();});
 window.addEventListener('keydown',e=>{
   if($('tourDialog').open||$('importDialog').open) return;
+  if(lightingOpen&&e.key==='Escape'){showLighting(false);return;}
   if(materialsOpen&&e.key==='Escape'){showMaterials(false);return;}
   if(libraryOpen){
     if(e.key==='Escape'){
@@ -523,6 +549,7 @@ window.addEventListener('keydown',e=>{
   }
   if(e.key==='Delete'&&selected) $('remove')?.click();
 });
+setupLighting();
 setupMaterials();
 setupFurniture();
 setupImport();
