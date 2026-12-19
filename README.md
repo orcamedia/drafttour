@@ -85,6 +85,27 @@ draft: compare the two before using it.** Whatever could not be worked out is pr
 - DWG files must be saved as DXF first, in a CAD program or with the free ODA File Converter.
 - Angled and curved walls, stairs and sliding doors are left out. One floor per drawing works best.
 
+## Edit a plan visually
+
+Generate the editor along with the usual tour and drawings.
+
+    .venv/bin/python build.py _starter --edit
+
+Open `projects/_starter/output/editor.html` in a modern browser. Everything runs offline.
+Drag furniture, walls, windows and doors, or use the object list and enter exact positions and sizes in mm.
+Drag empty space to pan. Use **3D model** to orbit the cutaway with door openings and low walls.
+The preview simplifies finishes and lighting. Openings move separately from walls.
+Room rectangles, dimensions, partitions and the outer footprint are still defined in YAML.
+
+Choose **Export YAML** before closing or reloading. The downloaded draft contains the plan settings
+without the original comments or formatting. Build it separately to validate the layout and continue editing.
+
+    .venv/bin/python build.py _starter --draft ~/Downloads/draft.yaml --edit
+
+The new editor, drawings and tour go into `projects/_starter/output/draft/`.
+The original plan and build stay in place. Check warnings and compare the drawings before adopting a draft.
+For a new light bake, first save the approved plan as the project's `plan.yaml`.
+
 ## See it in VR
 
 The tour has a **View in VR** button on headsets such as Meta Quest. It only works from a secure web address
