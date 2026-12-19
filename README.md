@@ -163,6 +163,22 @@ Moving a wall carries doors and windows that fit within its length and match bot
 Resizing a wall leaves the openings in place. Check the swing and the YAML `outside` flag
 when moving a door between interior and exterior walls.
 
+### Place 3D furniture
+
+Open **3D furniture** in the sidebar. Search by name or filter the 12 built-in models by
+category. Cards show width × depth in millimetres. Drag a model onto the active floor in
+the plan, 3D cutaway or walkthrough. On touch screens you can also tap a card and then
+tap a spot. Aim at the floor in the walkthrough.
+
+The preview turns red where the footprint would cross a wall, overlap solid furniture
+or leave the floor. Press **R** or **Rotate 90°** before placing, or **Escape** to cancel.
+When using the keyboard, select a card with Enter, then press Enter again to place at
+the plan view centre if clear. Use the normal selection tools to move, rotate, delete
+or undo. Model dimensions stay at their original size.
+
+The editor includes the whole library for offline use. YAML stores placements and model
+names. Generated tours embed only the models the plan uses.
+
 ### Generate, download and share a tour
 
 Use the buttons in the editor header after importing or editing a plan. Each action uses
