@@ -10,6 +10,7 @@ import io
 import json
 import re
 import struct
+import warnings
 import zlib
 from pathlib import Path
 import numpy as np
@@ -26,6 +27,22 @@ KNOWN = {'KHR_materials_specular', 'KHR_materials_ior', 'KHR_materials_clearcoat
 
 class ModelError(Exception):
     pass
+
+
+def open_image(file, most=80_000_000):
+    """A PNG, JPEG or WebP. The size is checked before the picture is unpacked, so a small file cannot fill the memory."""
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore', Image.DecompressionBombWarning)        # our own limit is lower
+            im = Image.open(file, formats=['PNG', 'JPEG', 'WEBP'])
+    except Image.UnidentifiedImageError:
+        raise ValueError('it has to be a PNG, JPEG or WebP picture')
+    except Image.DecompressionBombError:
+        raise ValueError(f'the picture is larger than {most // 1_000_000} megapixels')
+    if im.width * im.height > most:
+        im.close()
+        raise ValueError(f'the picture is larger than {most // 1_000_000} megapixels')
+    return im
 
 
 def find(name, home):
@@ -91,7 +108,7 @@ def unpack(raw):
         if not o: return None, None
         q = g['images'][g['textures'][o['index']]['source']]
         if 'bufferView' not in q: raise ModelError('its pictures are in other files. Export one .glb file with everything inside')
-        im = Image.open(io.BytesIO(view(q['bufferView'])[0]))
+        im = open_image(io.BytesIO(view(q['bufferView'])[0]))
         im = im.convert('RGBA' if 'A' in im.mode or 'transparency' in im.info else 'RGB')
         im.thumbnail((1024, 1024)); mean = np.asarray(im, float)[..., :3].reshape(-1, 3).mean(0) / 255
         im.thumbnail((size, size))

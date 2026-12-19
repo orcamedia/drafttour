@@ -56,7 +56,7 @@ def publish(repo, page, key):
 
 
 def generate(draft, project):
-    raw = yaml.safe_load(draft)
+    raw = model.read_yaml(draft)
     if not isinstance(raw, dict):
         raise StudioError('Expected a plan document.')
     m = model.parse(raw, Path('draft.yaml'), project)

@@ -4,7 +4,7 @@ import io
 import html
 import json
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageOps
+from PIL import ImageDraw, ImageOps
 from shapely.geometry import LineString
 from shapely.ops import unary_union
 from . import models, stairs
@@ -12,6 +12,18 @@ from .model import ft_in, polys, shape_of
 from .symbols import SYMBOLS, svg
 
 VIEWER = Path(__file__).parent / 'viewer'
+FONT = VIEWER.parent / 'vendor/instrument-sans'
+
+
+def template():
+    """The viewer's page with its font inside, so that opening a tour asks no other website for anything."""
+    face = lambda file, letters: ('@font-face{font-family:"Instrument Sans";font-weight:400 700;font-display:swap;src:url(data:font/woff2;base64,'
+                                  + base64.b64encode((FONT / file).read_bytes()).decode() + f') format("woff2");unicode-range:{letters}}}')
+    fonts = face('latin-ext.woff2', 'U+100-2BA,U+2BD-2C5,U+2C7-2CC,U+2CE-2D7,U+2DD-2FF,U+304,U+308,U+329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF') \
+        + face('latin.woff2', 'U+0-FF,U+131,U+152-153,U+2BB-2BC,U+2C6,U+2DA,U+2DC,U+304,U+308,U+329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD')
+    page = (VIEWER / 'index.html').read_text()
+    assert '/* fonts */' in page
+    return page.replace('/* fonts */', fonts)
 
 
 def whole(m):
@@ -58,7 +70,7 @@ def data(m, floors=()):
 
 def write(m, out, light=None):
     """One page with everything inside it: data, light, the 3D library and the viewer."""
-    page = (VIEWER / 'index.html').read_text()
+    page = template()
     area = m.area.replace('Sqm', 'sq m').replace('Sqft', 'sq ft')
     high = lambda f: f'{f.ceiling} mm ({ft_in(f.ceiling)}) ceiling and {f.door_height} mm ({ft_in(f.door_height)}) doors'
     h = high(m) if len({(f.ceiling, f.door_height) for f in m.floors}) == 1 else ', '.join(f'{high(f)} on {f.title}' for f in m.floors)
@@ -85,13 +97,15 @@ def overlay(m, out):
         payload = image.split(',', 1)[1]
         if len(payload) > 23_000_000:
             raise ValueError('Embedded drawing exceeds 16 MB')
-        with Image.open(io.BytesIO(base64.b64decode(payload, validate=True)), formats=['PNG', 'JPEG', 'WEBP']) as source:
-            if source.width * source.height > 16_000_000:
-                raise ValueError('Embedded drawing exceeds 16 megapixels')
-            im = ImageOps.exif_transpose(source).convert('RGB')
+        file, most = io.BytesIO(base64.b64decode(payload, validate=True)), 16_000_000
     else:
-        im = Image.open(m.path.parent / image).convert('RGB')
-    s = 2
+        home = m.path.parent.resolve()
+        file, most = (home / image).resolve(), 80_000_000
+        if home not in file.parents:
+            raise ValueError(f'{image} has to be inside the project folder. Copy it there first')
+    with models.open_image(file, most) as source:
+        im = ImageOps.exif_transpose(source).convert('RGB')    # a phone photo can be stored on its side
+    s = 2 if im.width * im.height <= 16_000_000 else 1         # thin lines need the room on a small image
     im = im.resize((im.width * s, im.height * s))
     g, (ox, oy), k = ImageDraw.Draw(im), r['origin_px'], r['mm_per_px']
     P = lambda x, d: ((ox + x / k) * s, (oy + d / k) * s)

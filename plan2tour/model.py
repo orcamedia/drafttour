@@ -72,10 +72,34 @@ def shape_of(o):
     return o.pose.poly(o.at) if getattr(o, 'pose', None) else box(*o.at)
 
 
+def read_yaml(text, most=1_000_000):
+    """The plan in a YAML text. A few lines of aliases to aliases can stand for billions of values, so they are counted first."""
+    loader = yaml.SafeLoader(text)
+    try:
+        top, sizes = loader.get_single_node(), {}
+
+        def count(n):
+            if id(n) in sizes:
+                if sizes[id(n)] is None: raise PlanError('The plan has an alias that contains itself')
+                return sizes[id(n)]
+            sizes[id(n)] = None
+            parts = [] if isinstance(n, yaml.ScalarNode) else [q for pair in n.value for q in pair] if isinstance(n, yaml.MappingNode) else n.value
+            sizes[id(n)] = 1 + sum(map(count, parts))
+            if sizes[id(n)] > most: raise PlanError(f'The plan has more than {most} values. Check its YAML aliases (& and *)')
+            return sizes[id(n)]
+        if top is None: return None
+        count(top)
+        return loader.construct_document(top)
+    except RecursionError:
+        raise PlanError('The plan is nested too deeply')
+    finally:
+        loader.dispose()
+
+
 def load(path, home=None):
     """home is the project's folder, for a draft that lies somewhere else."""
     try:
-        raw = yaml.safe_load(path.read_text()) or {}
+        raw = read_yaml(path.read_text()) or {}
     except yaml.YAMLError as e:
         raise PlanError(f'{path} is not valid YAML: {e}')
     return parse(raw, path, home)
