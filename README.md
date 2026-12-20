@@ -194,7 +194,9 @@ draft: compare the two before using it.** Whatever could not be worked out is pr
 - Heights are not in a 2D drawing. Set `ceiling`, `door_height` and the window `sill` and `head` yourself.
 - DWG files must be saved as DXF first, in a CAD program or with the free ODA File Converter.
 - Walls at an angle and curved walls are read too, with their doors and windows. Curves must be drawn as arcs, not as
-  freehand curves (splines). Folding doors are left out.
+  freehand curves (splines).
+- Folding doors are read from leaves drawn in a zigzag, not in curved walls. The tour shows two leaves on each side that
+  folds, also when the drawing has more. A door drawn shut does not show where it stacks, so check `hinge` and `swing`.
 - Import one floor at a time. For a building, join the drafts under `floors`, shift them so that the floors line up, and
   check that each floor has the right name.
 - Straight, L and U stairs are read from lines on a stair layer. They are written as comments, because a plan with one floor
@@ -352,12 +354,15 @@ You can undo the import. Only an exported draft saves your changes.
   Dark backgrounds, such as a screenshot of a CAD program, work too. Use the largest image you have:
   in small ones doors and windows are easily missed, and **Include faint lines** helps.
 
-  Detection works best on level, high-contrast drawings. It looks for solid bands or
+  A scan that is up to 5° off level is turned straight first, and the straightened picture is kept
+  in the draft. The scale stays the same. A photo taken at an angle is not corrected.
+
+  Detection works best on high-contrast drawings. It looks for solid bands or
   paired outlines, door leaves or swing arcs, and parallel window lines between wall
   sections. Unmarked gaps stay open. Walls at an angle are found too, with their doors and
   windows, when they are at least 5° off level, 700 mm long and join another wall.
   Check the scale, wall ends, hinge directions and exterior doors before building.
-  Thin strokes, furniture, text, curved walls and scans that are not quite level can produce
+  Thin strokes, furniture, text, curved walls and photos taken at an angle can produce
   errors or omissions. Walls drawn as two thin lines are missed more often than solid ones. Trace missing walls manually. Rooms are still edited separately.
 - **Text DXF**. Choose the wall layer, confirm the drawing units and set the centreline thickness.
   The browser reads straight model-space LINE and LWPOLYLINE entities. Select **Fill orthogonal

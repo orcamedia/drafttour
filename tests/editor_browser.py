@@ -320,6 +320,80 @@ class EditorBrowser(unittest.TestCase):
                     page.close()
             browser.close()
 
+    def test_crooked_scan(self):
+        root = Path(__file__).resolve().parents[1]
+        sheet = Image.new('RGB', (1200, 1000), (250, 246, 236))            # yellowed paper, 10 mm to a pixel
+        pen = ImageDraw.Draw(sheet)
+        for wall in [(200, 300, 219, 799), (880, 300, 899, 799), (200, 300, 899, 319), (200, 780, 899, 799), (500, 300, 509, 549), (500, 640, 509, 799)]:
+            pen.rectangle(wall, fill='black')
+        pen.line((510, 550, 599, 550), fill='black', width=2)
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            browser = runtime.chromium.launch()
+            editor.write(model.load(root / 'projects/lagoon-apartment/plan.yaml'), base / 'editor.html')
+            for tilt, kind in ((0, 'png'), (2, 'png'), (-3.5, 'jpg')):
+                with self.subTest(tilt=tilt):
+                    scan = sheet.rotate(-tilt, expand=True, fillcolor=(250, 246, 236), resample=Image.BICUBIC)
+                    scan.save(base / f'scan.{kind}')
+                    page = browser.new_page()
+                    page.set_content((base / 'editor.html').read_text())
+                    page.set_default_timeout(5000)
+                    page.click('#importFile')
+                    page.set_input_files('#file', base / f'scan.{kind}')
+                    expect(page.locator('#paper image')).to_be_visible()
+                    page.fill('#known', str(scan.width * 10))
+                    page.click('#detect')
+                    expect(page.locator('#matchCount')).to_contain_text('5 walls · 1 door')
+                    if tilt: expect(page.locator('#summary')).to_contain_text(f'turned by {abs(tilt):.1f}°')
+                    else: expect(page.locator('#summary')).not_to_contain_text('turned')
+                    page.click('#importNow')
+                    with page.expect_download() as download:
+                        page.click('#export')
+                    draft = yaml.safe_load(download.value.path().read_text())
+                    m = model.parse(draft, base / 'draft.yaml')
+                    self.assertAlmostEqual(m.width, 7000, delta=40)
+                    self.assertAlmostEqual(m.depth, 5000, delta=40)
+                    self.assertTrue(all(isinstance(w, list) for w in draft['walls']), draft['walls'])
+                    self.assertAlmostEqual(draft['reference']['mm_per_px'], 10, delta=.05)
+                    page.close()
+            browser.close()
+
+    def test_crooked_scan_keeps_its_scale(self):
+        root = Path(__file__).resolve().parents[1]
+        sheet = Image.new('RGB', (4400, 3300), 'white')                    # 2 mm to a pixel, close to the largest size allowed
+        pen = ImageDraw.Draw(sheet)
+        for wall in [(400, 400, 3999, 499), (400, 2800, 3999, 2899), (400, 400, 499, 2899), (3900, 400, 3999, 2899)]:
+            pen.rectangle(wall, fill='black')
+        scan = sheet.rotate(-2, fillcolor='white', resample=Image.BICUBIC).resize((4600, 3450))
+        mm = 2 * 4400 / 4600
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            scan.save(base / 'scan.png')
+            browser = runtime.chromium.launch()
+            editor.write(model.load(root / 'projects/lagoon-apartment/plan.yaml'), base / 'editor.html')
+            for points in (False, True):
+                with self.subTest(points=points):
+                    page = browser.new_page()
+                    page.set_content((base / 'editor.html').read_text())
+                    page.click('#importFile')
+                    page.set_input_files('#file', base / 'scan.png')
+                    expect(page.locator('#paper image')).to_be_visible()
+                    if points:
+                        page.evaluate('calibration=[[1000,1000],[2000,1000]];previewImport()')
+                    page.fill('#known', str(mm * (1000 if points else 4600)))
+                    page.click('#detect')
+                    expect(page.locator('#matchCount')).to_contain_text('4 walls')
+                    expect(page.locator('#summary')).to_contain_text('turned by 2.0°')
+                    expect(page.locator('#detect')).to_be_enabled()
+                    page.click('#importNow')
+                    with page.expect_download() as download:
+                        page.click('#export')
+                    m = model.parse(yaml.safe_load(download.value.path().read_text()), base / 'draft.yaml')
+                    self.assertAlmostEqual(m.width, 7200, delta=25)
+                    self.assertAlmostEqual(m.depth, 5000, delta=25)
+                    page.close()
+            browser.close()
+
     def test_image_becomes_a_building(self):
         root = Path(__file__).resolve().parents[1]
         light = Image.new('RGB', (1200, 1000), 'white')    # 10 mm to a pixel: a house of 7 x 5 m with a wide margin

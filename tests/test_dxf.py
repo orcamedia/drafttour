@@ -169,6 +169,66 @@ class Curves(unittest.TestCase):
         self.check(Matrix44.scale(-1, 1, 1))
 
 
+class FoldingDoors(unittest.TestCase):
+    def plan(self, **door):
+        return model.parse(dict(name='Doors', outline=[[0, 0], [8000, 0], [8000, 8000], [0, 8000]],
+                                walls=[[0, 0, 8000, 200], [0, 7800, 8000, 8000], [0, 0, 200, 8000], [7800, 0, 8000, 8000], [3900, 200, 4100, 7800]], doors=[dict(fold=True, **door)],
+                                rooms=[dict(name='Left', rects=[[200, 200, 3900, 7800]]), dict(name='Right', rects=[[4100, 200, 7800, 7800]])]), ROOT / 'projects/_starter/plan.yaml')
+
+    def back(self, plan, change=None):
+        with tempfile.TemporaryDirectory() as tmp:
+            cad.draw(plan, Path(tmp), 'a')
+            doc = ezdxf.readfile(Path(tmp) / 'a.dxf')
+            if change:
+                change(doc)
+            doc.saveas(Path(tmp) / 'b.dxf')
+            m = dxf.read(Path(tmp) / 'b.dxf')
+            dxf.write(m, 'Back', Path(tmp) / 'c')
+            return m, model.load(Path(tmp) / 'c' / 'plan.yaml')
+
+    def test_our_own_symbol(self):
+        for at, swings, ends in (([3900, 3600, 4100, 4500], ('left', 'right'), ('top', 'bottom')), ([1000, 0, 2800, 200], ('up', 'down'), ('left', 'right'))):
+            for swing in swings:
+                for end in (*ends, None):
+                    with self.subTest(swing=swing, end=end):
+                        p = self.plan(at=at, swing=swing, **(dict(hinge=end) if end else dict(double=True)))
+                        m, q = self.back(p)
+                        self.assertEqual([(d.at, d.fold, d.leaves) for d in q.doors], [(d.at, d.fold, d.leaves) for d in p.doors])
+                        self.assertEqual(m.warn, [])
+
+    def test_the_plan_stays_in_the_middle_of_the_sheet(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cad.draw(self.plan(at=[3900, 3600, 4100, 4500], swing='right', hinge='top'), Path(tmp), 'a')
+            view = [v for v in ezdxf.readfile(Path(tmp) / 'a.dxf').paperspace().query('VIEWPORT') if v.dxf.status == 2 or v.dxf.id > 1][-1]
+            self.assertAlmostEqual(view.dxf.view_center_point.x, 4000, delta=1)
+            self.assertAlmostEqual(view.dxf.view_center_point.y, 4000, delta=1)
+
+    def redrawn(self, leaves, degrees):
+        """The door as single lines, stacked to the bottom end and folding to the left, on a turned sheet."""
+        def change(doc):
+            s = doc.modelspace()
+            for e in list(s):
+                if e.dxftype() == 'DIMENSION' or e.dxf.layer == 'A-DOOR' and e.dxftype() == 'LINE' and min(abs(e.dxf.start.x - e.dxf.end.x), abs(e.dxf.start.y - e.dxf.end.y)) > 1:
+                    s.delete_entity(e)
+            w, c, t = 1600 / leaves, math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+            pts = [(4000 - (w * t if i % 2 else 0), 8000 - (5200 - i * w * c)) for i in range(leaves + 1)]
+            for a, b in zip(pts, pts[1:]):
+                s.add_line(a, b, dxfattribs=dict(layer='A-DOOR'))
+            for e in s:
+                e.transform(Matrix44.z_rotate(.5))
+        return self.back(self.plan(at=[3900, 3600, 4100, 5200], swing='right', hinge='top'), change)
+
+    def test_other_ways_to_draw_it(self):
+        for leaves, degrees, says in ((2, 60, None), (2, 30, None), (4, 60, 'more leaves'), (2, 15, 'drawn shut')):
+            with self.subTest(leaves=leaves, degrees=degrees):
+                m, q = self.redrawn(leaves, degrees)
+                self.assertEqual([(d.fold, d.swing, d.hinge, d.slide) for d in m.doors], [(True, 'left', 'bottom', None)])
+                self.assertEqual(len(q.doors[0].leaves), 2)
+                self.assertEqual([w for w in m.warn if 'olding' in w and says not in w] if says else [w for w in m.warn if 'olding' in w], [])
+                self.assertEqual(any(says in w for w in m.warn) if says else True, True)
+                self.assertFalse(any('opening without' in w for w in m.warn), 'walls of a turned drawing stay whole')
+
+
 class Stairs(unittest.TestCase):
     def test_every_shape_and_direction(self):
         size = dict(straight=(1000, 4200), l=(2600, 3000), u=(2100, 3200))
