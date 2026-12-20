@@ -22,6 +22,10 @@ if(process.argv[3]==='scan'){
     .then(result=>process.stdout.write(result)).catch(error=>{console.error(error);process.exitCode=1;});
   return;
 }
+if(process.argv[3]==='themes'){
+  process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/themes.js','utf8'),context));
+  return;
+}
 if(process.argv[3]==='furnish'){
   const result=vm.runInContext(fs.readFileSync(__dirname+'/furnish.js','utf8'),context);
   process.stdout.write(result);
