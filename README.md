@@ -299,10 +299,10 @@ The assistant runs offline without an API key. It matches the room name to
 examples, then searches rotated arrangements of built-in models. When similar
 rooms in the draft have matching models, the three closest in area influence
 placement, orientation and model choice. Existing solid furniture, walls, door
-approaches, window margins and stair openings constrain the search. Each set
-fits within one rectangular room part or one polygon. Try an empty room first.
-Check routes in the walkthrough before exporting. The search checks local
-clearance and cannot guarantee a connected route or plumbing access.
+approaches, window margins, stairs, lifts and sloped ceilings constrain the search.
+A layout that would cut off a room, the stairs, a lift or an outside door is left
+out. Each set fits within one rectangular room part or one polygon. Try an empty
+room first. The search does not know about plumbing or power points.
 
 ### Place 3D furniture
 

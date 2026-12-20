@@ -25,6 +25,9 @@ function inferUse(name){
   return best;
 }
 
+// Where people arrive on this floor: the start of the tour, the stairs and the lifts.
+const arrivals=()=>[startOf(floor)?.at,...M.stairs.map(s=>s.foot),...(models[floor-1]?.stairs||[]).map(s=>s.head),...liftsOn().map(l=>l.front)].filter(Boolean);
+
 function furnishingBlocks(room){
   const blocks=[...walkObstacles(true),...liftsOn().map(l=>l.at)];
   // Reserve both approaches, including space for a swinging leaf.
@@ -39,7 +42,7 @@ function furnishingBlocks(room){
     const margin=[x-150,y-150,b+150,d+150];
     blocks.push(pose?posedBox(pose,margin):margin);
   }
-  for(const p of [room.stand,...M.stairs.map(s=>s.foot),...(models[floor-1]?.stairs||[]).map(s=>s.head)]){
+  for(const p of [room.stand,...arrivals()]){
     if(p) blocks.push([p[0]-300,p[1]-300,p[0]+300,p[1]+300]);
   }
   return blocks;
@@ -100,6 +103,32 @@ function furnishingPrior(room,use,groups){
   };
 }
 
+// Tells whether pieces leave a way to everything that can be reached now, with every door standing open.
+function furnishingRoutes(){
+  const saved=obstacles, fixed=walkObstacles();
+  const reach=(at,boxes=[])=>{
+    obstacles=[...fixed,...boxes];
+    try{return reachFrom(at);}finally{obstacles=saved;}
+  };
+  const places=[...arrivals(),...entrances()];
+  const groups=[]; // parts of the floor that are already separate are checked one by one
+  obstacles=fixed;
+  const spots=plan.rooms.map(r=>freeSpot(r.stand||roomCentre(r),r)).filter(Boolean);
+  obstacles=saved;
+  for(const at of [...places,...spots]){
+    if(groups.some(g=>g.open.point(at))) continue;
+    const open=reach(at),rooms=plan.rooms.filter(open.room);
+    if(rooms.length) groups.push({at,open,rooms,points:places.filter(open.point)});
+  }
+  return pieces=>{
+    const boxes=pieces.map(({box:[x,y,b,d]})=>[x-10,y-10,b+10,d+10]); // a gap that only just fits does not count
+    return groups.every(({at,rooms,points})=>{
+      const now=reach(at,boxes);
+      return rooms.every(now.room)&&points.every(now.point);
+    });
+  };
+}
+
 function furnishingOptions(room,use){
   const blocks=furnishingBlocks(room),options=[];
   const hits=(box,at)=>blocks.some(q=>Array.isArray(q[0])?
@@ -156,10 +185,11 @@ function furnishingOptions(room,use){
       }
     }
   }
-  const choices=[];
+  const choices=[],passes=options.length?furnishingRoutes():null;
   for(const option of options.sort((a,b)=>b.score-a.score)){
     const {at,face}=option.pieces[0].item;
     if(choices.some(([{item}])=>item.face===face&&Math.hypot(item.at[0]-at[0],item.at[1]-at[1])<700)) continue;
+    if(!passes(option.pieces)) continue;
     choices.push(option.pieces);
     if(choices.length===6) break;
   }

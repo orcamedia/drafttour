@@ -44,6 +44,36 @@ for(const option of layouts) for(const p of option){
 }
 plan.items=[{type:'box',at:[0,0,8000,6000]}];
 assert.equal(furnishingOptions(room,'Lounge').length,0);
+// No layout may cut a room off, stand on the start of the tour, or reach through a sloped ceiling.
+{
+  const saved={M,X,Y,floor,obstacles,models,all};
+  const wide=[[0,0],[9000,0],[9000,3000],[0,3000]];
+  const hall={name:'Hall',rects:[[3000,0,6000,3000]]};
+  plan={rooms:[{name:'West',rects:[[0,0,3000,3000]]},hall,{name:'East',rects:[[6000,0,9000,3000]]}],items:[],walls:[]};
+  all=plan;X=9000;Y=3000;floor=0;
+  M={...M,X,Y,outline:wide,columns:[],stairs:[],voids:[],partitions:[],start:{at:[1500,1500]}};models=[M];
+  let count=0;
+  for(const use of Object.keys(roomUses)) for(const pieces of furnishingOptions(hall,use)){
+    obstacles=[...walkObstacles(),...pieces.map(p=>p.box)];
+    assert.ok(reachFrom([1500,1500]).room(plan.rooms[2]),use+' blocks the hall');
+    count++;
+  }
+  assert.ok(count>3);
+  M.start=null; // without a start, the rooms themselves are checked
+  for(const use of Object.keys(roomUses)) for(const pieces of furnishingOptions(hall,use)){
+    obstacles=[...walkObstacles(),...pieces.map(p=>p.box)];
+    assert.ok(reachFrom([1500,1500]).room(plan.rooms[2]),use+' blocks the hall without a start');
+  }
+  M.start={at:[4500,1500]};
+  for(const use of Object.keys(roomUses)) for(const pieces of furnishingOptions(hall,use))
+    assert.ok(!pieces.some(p=>overlaps(p.box,[4200,1200,4800,1800])),use+' stands on the start');
+  for(const rise of ['up','down','left','right']) for(const low of [900,1200,1500,1800]){
+    hall.ceiling={low,high:3000,rise};
+    for(const use of Object.keys(roomUses)) for(const pieces of furnishingOptions(hall,use)) for(const {box:[x,y,b,d],item} of pieces)
+      for(const p of [[x+2,y+2],[b-2,y+2],[b-2,d-2],[x+2,d-2]]) assert.ok(ceilingOver(p)>=library[item.model].size[1]-5,use+' reaches through the ceiling');
+  }
+  ({M,X,Y,floor,obstacles,models,all}=saved);
+}
 plan=savedPlan;
 const dialog=$('furnishDialog');
 dialog.showModal=()=>dialog.open=true;
