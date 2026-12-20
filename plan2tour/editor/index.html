@@ -104,6 +104,7 @@ dialog p{margin:8px 0 12px}
 #reviewDetection b{border-left:9px solid #008679;padding-left:5px}
 #reviewDetection b:nth-child(2){border-color:#ec6500}
 #reviewDetection b:nth-child(3){border-color:#245bff}
+#reviewDetection b:nth-child(4){border-color:#8b3fc6}
 #paper [data-match]{cursor:pointer}
 #paper [data-match]:hover{stroke:#142d42;stroke-width:3}
 #drop{width:100%;padding:16px;background:#ecfaf6;border:2px dashed #44887d;overflow-wrap:anywhere}
@@ -277,7 +278,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><label>Left<input id="stairX" type="number"></label><label>Top<input id="stairY" type="number"></label></div>
 <div class="row"><label>Width<input id="stairW" type="number"></label><label>Depth<input id="stairD" type="number"></label></div>
 <p id="stairStats"></p>
-<div class="row"><button id="saveStair">Add stairs</button><button id="deleteStair">Remove</button></div>
+<div class="row"><button id="saveStair">Add stairs</button><button id="turnStair">Reverse</button><button id="deleteStair">Remove</button></div>
 </div></section>
 <div id="properties">
 <button id="browseLevels" aria-controls="floorPanel"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 6l10-4 10 4-10 4zM2 11l10 4 10-4M2 16l10 4 10-4"/></svg>Floors &amp; stairs<span>→</span></button>
@@ -320,8 +321,8 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <label>Ink threshold<select id="ink"><option value="90">Dark only</option><option value="155" selected>Standard</option><option value="210">Include faint lines</option></select></label></div>
 <div id="reviewDetection" hidden>
 <strong id="matchCount" role="status"></strong>
-<p><b>Walls</b> · <b>Doors</b> · <b>Windows</b></p>
-<p>Click a mark to exclude or restore it. Removing a wall removes its openings. Removing an opening fills the gap.</p>
+<p><b>Walls</b> · <b>Doors</b> · <b>Windows</b> · <b>Stairs</b></p>
+<p>Click a mark to exclude or restore it. Removing a wall removes its openings. Removing an opening fills the gap. Stairs are added later, once there is a floor above.</p>
 <button id="manualTrace">Clear scan &amp; calibrate</button>
 </div>
 </div>
@@ -338,5 +339,5 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><button id="cancelImport">Cancel</button><button id="importNow" disabled>Import plan</button></div>
 </dialog>
 
-<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--measure--><!--walk--><!--dxf--><!--level--><!--slants--><!--detect--><!--import--><!--tour--><!--furniture--><!--materials--><!--lighting--><!--stairs--><!--floors--><!--app-->
+<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--measure--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--detect--><!--import--><!--tour--><!--furniture--><!--materials--><!--lighting--><!--stairs--><!--floors--><!--app-->
 </html>

@@ -380,6 +380,10 @@ You can undo the import. Only an exported draft saves your changes.
   paired outlines, door leaves or swing arcs, and parallel window lines between wall
   sections. Unmarked gaps stay open. Walls at an angle are found too, with their doors and
   windows, when they are at least 5° off level, 700 mm long and join another wall.
+  Straight, L-shaped and U-shaped stairs are read from evenly spaced step lines, and an arrow tells which way is up.
+  They need a floor to lead to: open **Floors & stairs**, add a floor, go back down and choose **From the scan**.
+  Without an arrow the direction is a guess, and **Reverse** turns the stairs around. The words UP and DOWN are not read.
+  Spiral stairs, stairs with three flights and stairs at an angle are left out.
   Check the scale, wall ends, hinge directions and exterior doors before building.
   Thin strokes, furniture, text, curved walls and photos taken at an angle can produce
   errors or omissions. Walls drawn as two thin lines are missed more often than solid ones. Trace missing walls manually. Rooms are still edited separately.
