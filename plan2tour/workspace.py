@@ -13,7 +13,7 @@ from pathlib import Path
 
 import yaml
 
-from . import model, models
+from . import brand, model, models
 
 HOME = Path(__file__).resolve().parent.parent / 'projects'
 EXAMPLES = ('_starter', 'lagoon-apartment', 'reef-house')   # shared with the program, so Studio never writes to them
@@ -165,6 +165,11 @@ def unembed(text, home, before):
             files[name] = content
         links[ref['image']] = name
         ref['image'] = name
+    mark = doc.get('brand') if isinstance(doc.get('brand'), dict) else {}
+    content = brand.embedded(str(mark.get('logo') or ''))
+    if content:
+        name = 'brand/' + brand.file_name(mark['logo'], content)
+        files[name], links[mark['logo']], mark['logo'] = content, name, name
     short = text
     for uri, name in links.items():
         short = short.replace(uri, name)

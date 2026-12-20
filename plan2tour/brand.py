@@ -1,13 +1,36 @@
 """Firm name, logo and disclaimer for the printed sheets and the tour."""
 import base64
+import binascii
+import hashlib
 import html
 import io
+import re
 from pathlib import Path
 from PIL import ImageOps
 from . import models
 
-KEYS = {'firm', 'logo', 'disclaimer'}
+KEYS = {'firm', 'logo', 'disclaimer', 'site_check'}
+SITE = 'Check all sizes on site before building or ordering.'
 FIRM, DISCLAIMER, LOGO_PX = 80, 280, 4_000_000
+
+
+def embedded(logo):
+    """The bytes of a logo chosen in the editor and not yet saved as a file, or None."""
+    found = re.fullmatch(r'data:image/(?:png|jpeg|webp);base64,(.+)', logo, re.S) if len(logo) < 12_000_000 else None
+    try:
+        return base64.b64decode(found[1], validate=True) if found else None
+    except binascii.Error:
+        return None
+
+
+def file_name(logo, content):
+    return f'logo-{hashlib.sha256(content).hexdigest()[:10]}.{logo[11:logo.index(";")]}'
+
+
+def site_note(mark):
+    """The line about checking sizes on site, unless it is turned off or the disclaimer already says it."""
+    mark = mark or {}
+    return [] if mark.get('site_check') is False or SITE.rstrip('.').lower() in mark.get('disclaimer', '').lower() else [SITE]
 
 
 def read(raw, path, home=None):
@@ -16,11 +39,15 @@ def read(raw, path, home=None):
     if not brand:
         return {}
     if not isinstance(brand, dict):
-        raise ValueError('brand: expected firm, logo or disclaimer')
+        raise ValueError('brand: expected firm, logo, disclaimer or site_check')
     extra = sorted(set(brand) - KEYS)
     if extra:
-        raise ValueError(f'brand: unknown setting "{extra[0]}". Allowed: firm, logo, disclaimer')
+        raise ValueError(f'brand: unknown setting "{extra[0]}". Allowed: firm, logo, disclaimer, site_check')
     out = {}
+    if brand.get('site_check') is not None:
+        if not isinstance(brand['site_check'], bool):
+            raise ValueError('brand.site_check: write true or false')
+        out['site_check'] = brand['site_check']
     if brand.get('firm') is not None:
         firm = ' '.join(str(brand['firm']).split())
         if not firm or len(firm) > FIRM:
@@ -35,16 +62,21 @@ def read(raw, path, home=None):
         logo = str(brand['logo']).strip()
         if not logo:
             raise ValueError('brand.logo: give a PNG, JPEG or WebP file inside the project folder')
-        root = Path(home or path.parent).resolve()
-        file = (root / logo).resolve()
-        if root not in file.parents:
-            raise ValueError(f'{logo} has to be inside the project folder. Copy it there first')
-        if not file.is_file():
-            raise ValueError(f'brand.logo: {logo} was not found')
+        if logo.startswith('data:'):
+            file, logo = embedded(logo), 'in the plan'
+            if not file:
+                raise ValueError('brand.logo: the picture inside the plan cannot be read. Choose the logo again')
+        else:
+            root = Path(home or path.parent).resolve()
+            file = (root / logo).resolve()
+            if root not in file.parents:
+                raise ValueError(f'{logo} has to be inside the project folder. Copy it there first')
+            if not file.is_file():
+                raise ValueError(f'brand.logo: {logo} was not found')
         try:
-            with models.open_image(file, LOGO_PX) as im:
+            with models.open_image(io.BytesIO(file) if isinstance(file, bytes) else file, LOGO_PX) as im:
                 im.load()
-        except ValueError as e:
+        except (ValueError, OSError, SyntaxError) as e:
             raise ValueError(f'brand.logo: {e}') from e
         out['logo'] = logo
         out['path'] = file
@@ -56,7 +88,7 @@ def picture(m):
     path = (getattr(m, 'brand', None) or {}).get('path')
     if not path:
         return None
-    with models.open_image(path, LOGO_PX) as source:
+    with models.open_image(io.BytesIO(path) if isinstance(path, bytes) else path, LOGO_PX) as source:
         im = ImageOps.exif_transpose(source).convert('RGBA')
     im.thumbnail((640, 240))
     return im

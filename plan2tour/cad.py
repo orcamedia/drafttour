@@ -306,13 +306,14 @@ def sheet(doc, m, scale, cx, cy):
     line(318, 56, 410, 56)
     text('NOTES', X, 48, 2.5, 8)
     notes = ['Dimensions are taken from the supplied plan.', 'Items without a dimension were scaled from the',
-             'supplied image and are approximate.', 'Check all sizes on site before building or ordering.']
+             'supplied image and are approximate.'] + brand.site_note(mark)
     if mark.get('disclaimer'):
         # the whole disclaimer has to fit, so the notes sit closer together and wide text gets smaller
         lines = brand.wrap(mark['disclaimer'], 58)
         size = min(2, *(80 / max(1, fonts.make_font('arial.ttf', 1).text_width(s)) for s in lines))
-        for i, s in enumerate(notes[:3] + lines):
-            text(s, X, 42 - 3.5 * i, 2.5 if i < 3 else size)
+        step = min(3.5, 29 / (len(notes + lines) - 1))
+        for i, s in enumerate(notes + lines):
+            text(s, X, 42 - step * i, 2.5 if i < len(notes) else size)
     else:
         for i, s in enumerate(notes):
             text(s, X, 42 - 5 * i, 2.5)

@@ -592,6 +592,8 @@ tour, client packet and review tour. It lists what is worth checking and lets yo
 `build.py acme-house --packet --review`, and uses realistic light if it was baked for this layout. If a build fails, the files from
 the last one stay as they were. Files you no longer need, such as the sheet of a floor you renamed, are not removed.
 
+**Project details** in the sidebar changes the project's name, the date on the drawings, the notes, and the firm shown on this project.
+
 Studio listens only on the local machine. For publishing, sign in with GitHub CLI
 (`gh auth login`) and name the repository when you start Studio:
 
@@ -850,7 +852,14 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 - Ceiling fittings are placed automatically. To design them, use `fittings` (track, pendant, downlight, panel, cove,
   aircon); the starter file shows each one.
 - Set the look with `palette` and `sun`, and lift a dark room with `brightness`. The starter file explains them.
-- Put the firm name, logo and a short disclaimer in `brand`. They appear on the A3 sheet, the room schedule, the tour and the client packet. The logo is a PNG, JPEG or WebP inside the project folder. The DXF title block gets the firm name and disclaimer as text.
+- Set the firm's name, logo and disclaimer once on Studio's **Projects** page. They appear on the A3 sheet, the room schedule, the
+  tour and the client packet of every project without details of its own, also when you run `build.py`. They are kept in
+  `Documents/Plan2tour/firm/`, or in `.firm` inside the folder given with `--projects`.
+- For one project, choose **Project details** in the editor, or fill in `brand` in its plan. That project then uses only its own details,
+  never a mix of the two. A logo is a PNG, JPEG or WebP inside the project folder. The DXF title block gets the firm name and
+  disclaimer as text.
+- "Check all sizes on site before building or ordering." is printed on the sheets and the room schedule, also beside a disclaimer.
+  Turn it off in the same two places, or with `site_check: false` under `brand`.
 - List every assumption in `notes`. Visitors see them under "What is assumed".
 
 - Give a room its own `ceiling` when it is higher, lower or sloped, or when it is open to the floor above. The starter file
