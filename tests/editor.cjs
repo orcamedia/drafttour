@@ -12,6 +12,11 @@ const context=vm.createContext({
 });
 const html=fs.readFileSync(process.argv[2],'utf8');
 for(const [,script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) vm.runInContext(script,context);
+if(process.argv[3]==='furnish'){
+  const result=vm.runInContext(fs.readFileSync(__dirname+'/furnish.js','utf8'),context);
+  process.stdout.write(result);
+  return;
+}
 const draft=vm.runInContext(`
   const original=yaml();
   // Exercise the actual controls, shadow cameras and scene geometry on every example.
@@ -345,8 +350,10 @@ const page=vm.runInContext('offlineTour()',context);
 assert.equal(vm.runInContext('yaml()',context),draft,'generation preserves the edited plan');
 assert.ok(!page.includes('<script src=')&&!page.includes('const DATA='));
 const embedded=[...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
-assert.equal(embedded.length,13);
+assert.equal(embedded.length,14);
 assert.ok(embedded.some(code=>code.includes('function setupQuality(')));
+assert.ok(embedded.some(code=>code.includes('function setupMobileWalk(')));
+assert.ok(embedded.some(code=>code.includes('function setupVR(')));
 assert.ok(embedded.some(code=>code.includes('function setupDoors(')));
 assert.ok(embedded.some(code=>code.includes('function createDaylight(')));
 assert.ok(embedded.some(code=>code.includes('function finishOptions(')));

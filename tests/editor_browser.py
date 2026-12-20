@@ -5,7 +5,9 @@ import json
 from pathlib import Path
 import struct
 import tempfile
+import threading
 import unittest
+from http.server import ThreadingHTTPServer
 
 from playwright.sync_api import expect, sync_playwright
 from PIL import Image, ImageDraw, ImageOps
@@ -13,7 +15,7 @@ from shapely.geometry import Polygon
 from shapely.ops import unary_union
 import yaml
 
-from plan2tour import cad, editor, lifts, model, stairs, web
+from plan2tour import cad, editor, lifts, model, stairs, studio, web
 
 
 class EditorBrowser(unittest.TestCase):
@@ -481,6 +483,60 @@ class EditorBrowser(unittest.TestCase):
             page.click('#publishTour')
             expect(page.locator('#offlineShare')).to_be_visible()
             expect(page.locator('#confirmPublish')).to_be_hidden()
+            browser.close()
+
+    def test_import_all_layers(self):
+        projects = Path(__file__).resolve().parents[1] / 'projects'
+        server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        server.studio = studio.Studio(model.load(projects / '_starter/plan.yaml'), projects / '_starter', None)
+        server.host = f'127.0.0.1:{server.server_port}'
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            cad.draw(model.load(projects / 'lagoon-apartment/plan.yaml'), base, 'flat')
+            browser = runtime.chromium.launch()
+            page = browser.new_page()
+            page.set_default_timeout(20000)
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(f'http://{server.host}/')
+            before = page.evaluate('yaml()')
+            page.click('#importFile')
+            page.set_input_files('#file', base / 'flat.dxf')
+            expect(page.locator('#importNow')).to_be_enabled(timeout=20000)
+            expect(page.locator('#summary')).to_contain_text('windows')
+            expect(page.locator('#destinationField')).to_be_hidden()
+            page.click('#cadLayers summary')
+            walls = page.get_by_label('A-WALL ·')
+            expect(walls).to_have_value('wall')
+            doors = page.locator('#layerKinds label', has_text='A-DOOR-SWING ·').locator('select')
+            doors.select_option('ignore')
+            expect(page.locator('#summary')).to_contain_text('Reading every layer')
+            expect(page.locator('#importNow')).to_be_enabled(timeout=20000)
+            expect(doors).to_have_value('ignore')
+            self.assertFalse(page.evaluate("(pendingFile.whole.doc.doors||[]).some(d=>!d.slide&&!d.fold)"))
+            doors.select_option('door')
+            page.wait_for_function('pendingFile.whole.doc?.doors?.length>2')
+            page.select_option('#cadMode', 'one')
+            expect(page.locator('#cadLayer')).to_be_visible()
+            expect(page.locator('#summary')).not_to_contain_text('windows')
+            page.select_option('#cadMode', 'all')
+            expect(page.locator('#summary')).to_contain_text('windows')
+            page.click('#importNow')
+            expect(page.locator('#title')).to_have_text('flat')
+            expect(page.locator('#drawing image')).to_be_visible()
+            expect(page.locator('#fitPlan')).to_be_hidden()
+            draft = yaml.safe_load(page.evaluate('yaml()'))
+            plan = model.parse(draft, base / 'draft.yaml')
+            self.assertGreater(min(len(plan.doors), len(plan.windows), len(plan.rooms)), 2)
+            page.click('#generateTour')
+            expect(page.locator('#previewTour')).to_be_visible(timeout=20000)
+            page.click('#closeTour')
+            page.click('#undo')
+            self.assertEqual(page.evaluate('yaml()'), before)
+            self.assertEqual(errors, [])
             browser.close()
 
     def test_drop_and_trace(self):
@@ -1018,6 +1074,45 @@ class EditorBrowser(unittest.TestCase):
                     self.assertEqual(draft['rooms'][0]['size'], [4650, '~5700'])
                     self.assertEqual(draft['dimensions'][1]['mm'], 4650)
                     model.parse(draft, src)
+                    self.assertEqual(errors, [])
+                    page.close()
+            browser.close()
+
+    def test_auto_furnish(self):
+        root = Path(__file__).resolve().parents[1]
+        src = root / 'projects/reef-house/plan.yaml'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'
+            editor.write(model.load(src), html)
+            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            for width, height in [(1280, 800), (390, 844), (844, 390)]:
+                with self.subTest(width=width):
+                    page = browser.new_page(viewport=dict(width=width, height=height), has_touch=width < 1000, is_mobile=width < 1000)
+                    errors = []
+                    page.on('pageerror', lambda error: errors.append(str(error)))
+                    page.set_content(html.read_text())
+                    page.set_default_timeout(8000)
+                    page.evaluate('plan.items=[]')
+                    page.click('#browseFurniture') if not page.locator('#autoFurnish').is_visible() else None
+                    page.click('#autoFurnish')
+                    dialog = page.locator('#furnishDialog')
+                    box = dialog.bounding_box()
+                    self.assertTrue(box['x'] >= 0 and box['y'] >= 0 and box['x'] + box['width'] <= width and box['y'] + box['height'] <= height)
+                    self.assertTrue(dialog.evaluate('d=>d.scrollWidth<=d.clientWidth'))
+                    page.select_option('#furnishRoom', label=page.evaluate('plan.rooms[0].name'))
+                    page.select_option('#furnishUse', 'Lounge')
+                    expect(page.locator('#furnishSummary')).to_contain_text('Option 1 of')
+                    first = page.locator('#furnishPlan').inner_html()
+                    page.click('#nextLayout')
+                    self.assertNotEqual(page.locator('#furnishPlan').inner_html(), first)
+                    page.click('#applyLayout')
+                    expect(dialog).to_be_hidden()
+                    count = page.evaluate('plan.items.length')
+                    self.assertGreater(count, 0)
+                    page.click('#undo')
+                    self.assertEqual(page.evaluate('(plan.items||[]).length'), 0)
+                    page.click('#redo')
+                    self.assertEqual(page.evaluate('plan.items.length'), count)
                     self.assertEqual(errors, [])
                     page.close()
             browser.close()

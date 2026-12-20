@@ -30,6 +30,9 @@ You need Python 3.12 or newer. On macOS or Linux, with [uv](https://docs.astral.
 
 Optional: the tour check needs a browser (`.venv/bin/playwright install chromium`, or Chrome). Baking indirect light needs
 Blender 5 and Node; if they are not found, set `BLENDER` or `NODE` to their full path. The VR test server needs openssl.
+Still and panorama rendering needs Node and a C++17 compiler such as Clang or GCC. On macOS, install
+the Xcode Command Line Tools with `xcode-select --install`. Set `CXX` to the compiler's executable path
+if it is outside your PATH. Rendering uses the CPU and runs independently of the Blender bake.
 Developed on macOS; Windows and Linux are untested.
 
 ## Use it with Claude
@@ -204,6 +207,8 @@ draft: compare the two before using it.** Whatever could not be worked out is pr
   cannot have stairs: take the `#` away in the lower of the two floors. Where the drawing has no arrow and no UP or DOWN,
   the direction is a guess marked CHECK. Spiral stairs, stairs at an angle and stairs narrower than 600 mm are left out.
 
+The same importer is in the editor: start [Studio](#start-studio), choose **Import** and drop the DXF there.
+
 ## Edit a plan visually
 
 Generate the editor along with the usual tour and drawings.
@@ -274,6 +279,32 @@ or switch it off in the sidebar. Arrow keys and numeric fields always use exact 
 Moving a wall carries doors and windows that fit within its length and match both wall faces.
 Resizing a wall leaves the openings in place. Check the swing and the YAML `outside` flag
 when moving a door between interior and exterior walls.
+
+### Ask an AI assistant to lay out rooms
+
+Open this checkout in Codex and use [the layout skill](.agents/skills/plan2tour-layout/SKILL.md).
+For example, ask “Use `$plan2tour-layout` to add a reading chair to the living room
+and a bedside table to the bedroom in the starter project. Keep the current
+furniture and build a draft tour.” The assistant chooses placements from your
+brief and checks their footprints against the plan. The helper writes a new
+YAML file and leaves the source intact.
+
+### Auto-furnish a room
+
+Open **Auto-furnish room** in the sidebar. Select a room on the current floor and
+check its suggested use (bedroom, lounge, dining, study, kitchen or reading).
+**Next option** cycles through up to six layouts. Green pieces are additions.
+**Apply layout** adds them as editable 3D furniture. **Undo** removes the set
+in one step. Cancel leaves the plan unchanged.
+
+The assistant runs offline without an API key. It matches the room name to
+examples, then searches rotated arrangements of built-in models. When similar
+rooms in the draft have matching models, the three closest in area influence
+placement, orientation and model choice. Existing solid furniture, walls, door
+approaches, window margins, stairs, lifts and sloped ceilings constrain the search.
+A layout that would cut off a room, the stairs, a lift or an outside door is left
+out. Each set fits within one rectangular room part or one polygon. Try an empty
+room first. The search does not know about plumbing or power points.
 
 ### Place 3D furniture
 
@@ -349,6 +380,40 @@ in the opened project. Undo and redo work for individual changes.
 Export YAML to keep the project-wide `sun` vector and `lighting` settings. Generated tours
 include them automatically. For indirect illumination and all fittings, bake again after
 changing the lighting. Exposure alone can change without a new bake.
+
+### Render still images and 360° panoramas
+
+Open the project in Studio and choose **Renders & 360°** in the sidebar.
+
+    .venv/bin/python build.py lagoon-apartment --studio
+
+Select a room, a format and a quality level. **Render room** uses your current edits.
+Start with **Preview** to check framing. **Open gallery** lets you look around and
+download each original image. **Save gallery** keeps the images and viewer in one
+offline HTML file. Studio renders locally without publishing anything. If you started
+in an offline editor, export YAML first and run Studio with `--draft FILE`.
+
+For a batch or a higher resolution, use the command line.
+
+    .venv/bin/python build.py lagoon-apartment --render --panorama --room "Living room" --render-width 1536 --render-samples 40
+
+- `--render` makes 16:9 perspective PNGs. `--panorama` makes 2:1 equirectangular
+  JPEGs with GPano metadata. Use either option or both.
+- Repeat `--room` for more rooms, or omit it to render every room on every floor.
+  Each view uses the room's checked `stand` position and faces its `look` point.
+  The camera sits 1.5 m above the floor where ceiling height permits.
+- Width defaults to 1280 pixels. Use an even value from 160 to 4096. Samples
+  default to 16 per pixel. Use 4 for framing and 40 or more to reduce grain.
+  Doubling width roughly quadruples render time at the same sample count.
+- Open `output/renders/gallery.html` and drag or use the arrow keys to turn.
+  Scroll to zoom. Without WebGL the viewer shows the flat panorama. A draft
+  build writes to `output/draft/renders/`. The gallery lists the latest batch.
+
+The renderer traces direct and bounced light through the tour geometry, including
+placed models, glass, stair openings, sloped ceilings and rooms open to the floor above. It uses the plan's lighting and surface
+settings. Materials are approximations. The view beyond the windows is a neutral
+sky and ground gradient. A panorama lets you turn at a fixed point. Use the
+interactive tour to walk between viewpoints.
 
 ### Generate, download and share a tour
 
@@ -429,11 +494,16 @@ You can undo the import. Only an exported draft saves your changes.
   Check the scale, wall ends, hinge directions and exterior doors before building.
   Thin strokes, furniture, text, curved walls and photos taken at an angle can produce
   errors or omissions. Walls drawn as two thin lines are missed more often than solid ones. Trace missing walls manually. Rooms are still edited separately.
-- **Text DXF**. Choose the wall layer, confirm the drawing units and set the centreline thickness.
+- **DXF, all layers** (Studio only). Walls, doors, windows, columns, partitions, room names, dimensions and known furniture
+  blocks are read together, by the same importer as `--dxf`. Check the preview and the list under it. If a layer was
+  read wrongly, open **Layers in this drawing** and choose what it holds. The result is a new draft with the drawing underneath;
+  **Undo** brings the earlier plan back. Furniture drawn as loose lines is not placed, but stays visible in the tracing image.
+  The limits under [Start from a CAD drawing](#start-from-a-cad-drawing-dxf) apply here too. Nothing is saved in the project until you export the YAML.
+- **DXF, walls from one layer**. The only choice in an editor opened from disk. Choose the wall layer, confirm the drawing units and set the centreline thickness.
   The browser reads straight model-space LINE and LWPOLYLINE entities. Select **Fill orthogonal
   outlines** for closed wall profiles such as the exported A-WALL layer. Coordinates start at
   the top left of the selected geometry. Check the preview before importing. For binary DXF,
-  block references, curves or automatic detection of rooms and openings, use the
+  block references, curves or automatic detection of rooms and openings, use **All layers** in Studio or the
   [Python DXF importer](#start-from-a-cad-drawing-dxf).
 
 **Sharing drafts**. Exported YAML and regenerated editors include the original tracing image,
@@ -494,6 +564,19 @@ at four viewport sizes. It requires Chromium.
     .venv/bin/playwright install chromium
     .venv/bin/python -m unittest discover -s tests -p editor_browser.py
 
+## Walk on a phone
+
+Choose **Walk inside**. Drag to look, tap the floor to walk there, or use both
+thumbs on the Walk and Look pads. Tap a door to open it or tap the mini map
+to jump to a spot. **Full view** hides the page controls and requests full
+screen where available. **Exit full view** brings back the room picker.
+
+On supported phones, open the tour over HTTPS and tap **Motion** to look around
+by turning the phone. Grant permission if prompted. **Level view** resets the
+vertical angle. You can still drag to adjust your view. Tap **Motion on** to
+switch it off. Readings stay on the device. Leaving Walk or hiding the page
+stops the sensor listener. Touch controls work without permission.
+
 ## See it in VR
 
 The tour has a **View in VR** button on headsets such as Meta Quest. It only works from a secure web address
@@ -512,11 +595,18 @@ The tour has a **View in VR** button on headsets such as Meta Quest. It only wor
 | Move | Hold the trigger, point at the floor, let go |
 | Change floor | The same, pointing at the stairs or into a lift. Or use the room list |
 | Walk | Left stick |
-| Turn | Right stick |
+| Turn | Right stick, in 30° steps |
 | Room list | A or X, or point up and press the trigger |
 | Next stop of the tour | B or Y |
 
 With hand tracking, pinch instead of pressing the trigger. Seated visitors are raised to standing eye height.
+
+The room list pauses stick movement. Choose **Stick walking on** to switch to
+**Teleport only**, or select it again to restore walking. Reduced motion starts
+in teleport-only mode. **Face room** points the view into the current room.
+Use **Previous** and **Next** for buildings with more than eight rooms.
+Choose **Resume** to dismiss the menu or **Leave VR** to return to the page.
+
 The VR part is `plan2tour/viewer/vr.js`. `build.py --check` does not test it.
 
 ## Client packet in one HTML file
@@ -573,6 +663,7 @@ host it behind a password. The name is what the client typed, not a checked iden
 | `<name>-floor-plan.pdf` and `.png` | A3 sheet. Print at 100% |
 | `<name>-room-schedule.pdf`, `.png` and `.csv` | Room names, sizes, areas, finishes and ceiling heights, in mm and feet |
 | With several floors | One drawing and sheet for each floor, with the floor's name at the end. The schedule covers the whole building |
+| `renders/gallery.html` with `--render` or `--panorama` | Offline gallery alongside PNG stills and 360° JPEGs |
 | `<name>-tour.html` | The tour, all in one file. Send it, host it or double-click it. Works offline and asks no other website for anything |
 | `<name>-packet.html` | With `--packet`, a single client presentation with measured plans, areas, furniture, photos, Live 3D and review |
 | `<name>-review.html` | With `--review`: the same tour, plus comment pins and sign-off |

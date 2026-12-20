@@ -186,6 +186,7 @@ const nearStairs = f => !rend.xr.isPresenting || f.P.open || F.P.open || STAIRS.
 const showFloors = () => { const w = mode === 'walk', ln = line && mode === 'plan', low = $('tLow').checked && !w, sty = $('tSty').checked; for (const f of FL) { const own = f === F, yes = w ? own || (Math.abs(f.i - F.i) === 1 && nearStairs(f)) : f.i <= F.i && !ln; f.g.base.visible = yes; f.g.style.visible = yes && sty; f.g.ceil.visible = yes && w; f.g.slab.visible = yes; f.g.top.visible = !w && !ln && (f.i === 0 || own); f.g.top.children.forEach(m => { const blob = m.renderOrder === -1; m.visible = blob ? !low : own && !low; }); f.g.cap.visible = own && low && !ln; } };
 const setFloor = i => { if (F.i === i) return; F = FL[i]; pts = []; drawPlan(); drawDims(); apply(); };
 const apply = () => { const w = mode === 'walk', ln = line && mode === 'plan'; document.body.classList.toggle('walking', w); document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === (tour ? 'tour' : mode)));
+  mobile.update(w && !tour && !rend.xr.isPresenting);
   $('walk').hidden = !w; $('tools').hidden = w; $('bLine').hidden = mode !== 'plan'; $('bLine').setAttribute('aria-pressed', line); $('bMeas').setAttribute('aria-pressed', meas); cv.classList.toggle('measure', meas); $('draw').toggleAttribute('hidden', !ln);
   for (const i of ['tDim', 'tLab', 'tLow']) $(i).disabled = w; $('tSty').disabled = ln; $('tLow').disabled ||= ln;
   const low = $('tLow').checked && !w, sty = $('tSty').checked; showFloors(); DOORS.show(w); for (const f of FL) for (const m of f.leaf) m.visible = !w && f.g.base.visible; document.querySelectorAll('#floors button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.f === F.i)); dimG.visible = $('tDim').checked && !w;
@@ -196,7 +197,7 @@ const apply = () => { const w = mode === 'walk', ln = line && mode === 'plan'; d
   redraw(true);
 };
 const card = r => { sel = r; $('card').hidden = !r; $('room').value = r ? ROOMS.indexOf(r) : ''; if (r) { const z = r.size || r.box.map(v => [v, false]), t = r.size ? '' : 'Irregular shape, up to '; $('cn').textContent = r.name; $('cm').textContent = t + z.map(([v, g]) => (g ? '' : '~') + v).join(' × ') + ' mm'; $('cf').textContent = z.map(([v, g]) => (g ? '' : '~') + ft(v)).join(' × '); $('ca').textContent = `About ${r.area.toFixed(1)} sq m / ${Math.round(r.area * 10.7639)} sq ft`; } redraw(); };
-const setMode = m => { halt(); ride = null; if (climb) { land(); [me.x, me.d] = near(me.x, me.d); } if (m !== 'tour') tour = null; if (m === 'walk' || m === 'tour') { meas = false; pts = []; card(null); goal = null; mode = 'walk'; say(m === 'tour' ? '' : `Drag to look around. Tap a door to open or close it, tap the floor to walk there, or use the joysticks${matchMedia('(pointer:coarse)').matches ? '' : ' or W A S D'}.`); if (m === 'tour') startTour(); } else { const from = mode; mode = m; say(meas ? 'Tap two points to measure' : ''); if (from === 'walk') V = fit(m === 'plan' ? { ...PLANV, el: 1.2 } : { ...HOME, span: HOME.span * .65 }); tween(fit(m === 'plan' ? PLANV : HOME)); } apply(); };
+const setMode = m => { releaseInputs(); halt(); ride = null; if (climb) { land(); [me.x, me.d] = near(me.x, me.d); } if (m !== 'tour') tour = null; if (m === 'walk' || m === 'tour') { meas = false; pts = []; card(null); goal = null; mode = 'walk'; say(m === 'tour' ? '' : `Drag to look around. Tap a door to open or close it, tap the floor to walk there, or use the joysticks${matchMedia('(pointer:coarse)').matches ? '' : ' or W A S D'}.`); if (m === 'tour') startTour(); } else { const from = mode; mode = m; say(meas ? 'Tap two points to measure' : ''); if (from === 'walk') V = fit(m === 'plan' ? { ...PLANV, el: 1.2 } : { ...HOME, span: HOME.span * .65 }); tween(fit(m === 'plan' ? PLANV : HOME)); } apply(); };
 const face = (x, d) => Math.atan2(-(x - me.x), -(d - me.d));
 const enter = r => { setMode('walk'); setFloor(r.f.i); [me.x, me.d] = near(...r.spot); me.yaw = face(...r.look); me.pitch = -Math.min(.32, Math.atan2(500, Math.hypot(r.look[0] - me.x, r.look[1] - me.d))); say(''); redraw(); };
 let routeError = ''; // set when the tour has to stop, read by plan2tour/check.py
@@ -224,11 +225,16 @@ cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); 
 cv.addEventListener('wheel', e => { e.preventDefault(); if (mode === 'walk') return; goal = null; zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * .002)); redraw(); }, { passive: false });
 const KEY = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', KeyD: 'r', ArrowLeft: 'tl', ArrowRight: 'tr' };
 addEventListener('keydown', e => { if (/SELECT|INPUT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return; const k = KEY[e.code]; if (e.code === 'Escape') { card(null); if (meas) { meas = false; pts = []; say(''); apply(); } } if (!k) { if (mode !== 'walk' && /^[-=+]$/.test(e.key)) { goal = null; zoom(e.key === '-' ? 1.15 : .87); redraw(); } return; } e.preventDefault(); if (mode === 'walk') { stopTour(); halt(); keys.add(k); say(''); } else { goal = null; const v = { f: [0, 1], b: [0, -1], l: [1, 0], r: [-1, 0], tl: [1, 0], tr: [-1, 0] }[k]; pan(v[0] * 40, v[1] * 40); } redraw(); });
-addEventListener('keyup', e => keys.delete(KEY[e.code])); addEventListener('blur', () => keys.clear());
-for (const [name, put] of [['sMove', v => stick = v], ['sLook', v => gaze = v]]) { const st = $(name), k = st.firstElementChild; let id = null; // each joystick follows its own finger
-  const mv = e => { const b = st.getBoundingClientRect(), R = b.width / 2; let x = (e.clientX - b.left - R) / R, y = (e.clientY - b.top - R) / R; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } put([x, y]); k.style.transform = `translate(${x * R * .55}px,${y * R * .55}px)`; redraw(); };
-  st.addEventListener('pointerdown', e => { if (id !== null) return; id = e.pointerId; st.setPointerCapture(id); stopTour(); look = null; if (name === 'sMove') halt(); say(''); mv(e); }); st.addEventListener('pointermove', e => { if (e.pointerId === id) mv(e); });
-  const end = e => { if (e.pointerId !== id) return; id = null; put([0, 0]); k.style.transform = ''; }; st.addEventListener('pointerup', end); st.addEventListener('pointercancel', end); st.addEventListener('contextmenu', e => e.preventDefault()); }
+addEventListener('keyup', e => keys.delete(KEY[e.code]));
+const resets = [];
+const releaseInputs = () => {
+  keys.clear(); ptr.clear(); pinch = 0;
+  for (const reset of resets) reset();
+};
+const mobile = setupMobileWalk({ T, me, $, say, redraw, release: releaseInputs,
+  manual: () => mode === 'walk' && !tour && !path && !climb && !ride && !look && !settle && !rend.xr.isPresenting });
+resets.push(bindWalkStick($('sMove'), value => { stick = value; }, () => { stopTour(); halt(); say(''); }, redraw));
+resets.push(bindWalkStick($('sLook'), value => { gaze = value; }, () => { stopTour(); look = null; say(''); }, redraw));
 $('map').addEventListener('click', e => { const m = $('map').getScreenCTM().inverse(), p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m); stopTour(); halt(); land(); [me.x, me.d] = near(p.x, p.y); say(''); redraw(); });
 document.querySelector('.seg').addEventListener('click', e => { const m = e.target.dataset.m; if (m) setMode(m); });
 $('bMeas').onclick = () => { meas = !meas; pts = []; card(null); say(meas ? 'Tap two points to measure. Points snap to wall corners.' : ''); apply(); };
@@ -300,7 +306,7 @@ const vr = setupVR({ T, rend, scene, cam, rooms: ROOMS, doors: DOORS, ok, near, 
   walls: () => F.edges ||= [...F.P.plan.flat().flatMap(q => q.map((p, i) => [p, q[(i + 1) % q.length]])), ...F.P.partitions.flatMap(({ pose, line: [a, b, c, e], v, segs }) => segs.map(([p, q]) => (v ? [[a, p], [a, q]] : [[p, b], [q, b]]).map(k => posed(pose, k))))],
   floor: () => F, setFloor, showFloors, stairs: STAIRS, lifts: LIFTS, stepAt,
   sizes: { here: (x, d) => roomAt(x, d)?.name, text: r => r.size ? `${r.size.map(([v, g]) => (g ? '' : '~') + v).join(' × ')} mm    ${r.size.map(([v, g]) => (g ? '' : '~') + ft(v)).join(' × ')}` : `About ${r.area.toFixed(1)} sq m / ${Math.round(r.area * 10.7639)} sq ft` },
-  begin: () => { if (mode !== 'walk' || tour) setMode('walk'); halt(); if (climb) { land(); [me.x, me.d] = near(me.x, me.d); } }, finish: () => { say(''); size(); apply(); } });
+  begin: () => { if (mode !== 'walk' || tour) setMode('walk'); mobile.update(false); releaseInputs(); halt(); if (climb) { land(); [me.x, me.d] = near(me.x, me.d); } }, finish: () => { say(''); size(); apply(); } });
 // what review.js needs: the place under a tap, and the room it belongs to. A face is a wall when another 200 mm behind it lies outside the room
 const roomBy = (x, d) => roomAt(x, d) || [[90, 0], [-90, 0], [0, 90], [0, -90], [180, 0], [-180, 0], [0, 180], [0, -180]].map(([a, b]) => roomAt(x + a, d + b)).find(Boolean);
 const hitAt = (cx, cy) => { const floor = floorAt(cx, cy), list = FL.flatMap(f => [f.g.base, f.g.style, f.g.ceil]).filter(g => g?.visible && g.parent?.visible !== false).flatMap(g => g.children.filter(m => m.isMesh && m.visible && !m.material.transparent)), hit = ray.intersectObjects(list, false)[0];

@@ -184,3 +184,49 @@ function setupTours(){
     catch(e){if(e.name!=='AbortError')status.textContent='File sharing unavailable. Download the HTML instead.';}
   };
 }
+
+// Studio renders the current draft locally. Its gallery never replaces a tour
+// preview or its publication key.
+function setupRenders(){
+  const dialog=$('renderDialog'), status=$('renderStatus'), run=$('renderNow');
+  const fields=['renderRoom','renderKind','renderQuality'];
+  let url;
+  function clear(){
+    $('renderReady').hidden=true;
+    status.textContent='Use the room’s walk position and direction. Higher quality takes longer.';
+  }
+  $('roomImages').onclick=()=>{
+    if(drag||dialog.open)return;
+    if(walking)stopSteps();
+    clear();
+    $('renderOptions').hidden=run.hidden=!DATA.studio;
+    if(DATA.studio){
+      const options=(all.floors||[all]).flatMap(level=>level.rooms.map(r=>
+        new Option(all.floors?level.name+' · '+r.name:r.name,r.name)));
+      $('renderRoom').replaceChildren(...options);
+      $('renderRoom').value=plan.rooms[0].name;
+    }else status.textContent='Export your draft, then open it in local Studio with python build.py PROJECT --draft FILE --studio. Choose Renders & 360° there to create images.';
+    dialog.showModal();
+  };
+  $('closeRender').onclick=()=>dialog.close();
+  for(const id of fields) $(id).onchange=clear;
+  run.onclick=async()=>{
+    const busy=on=>{
+      for(const id of [...fields,'renderNow','closeRender']) $(id).disabled=on;
+      dialog.oncancel=e=>{if(on)e.preventDefault();};
+    };
+    clear();busy(true);
+    status.textContent='Rendering locally… This can take several minutes.';
+    try{
+      const [room,kind,quality]=fields.map(id=>$(id).value);
+      const response=await studioRequest('render',JSON.stringify({draft:yaml(),room,kind,quality}));
+      const blob=await response.blob();
+      if(url)URL.revokeObjectURL(url);
+      url=URL.createObjectURL(blob);
+      $('openGallery').href=$('saveGallery').href=url;
+      $('renderReady').hidden=false;
+      status.textContent='Open the gallery to view and save individual images.';
+    }catch(error){status.textContent=error.message;}
+    finally{busy(false);}
+  };
+}

@@ -99,4 +99,16 @@ def look(page, shots, bad):
         m.tap('#mWalk'); m.wait_for_timeout(900); m.screenshot(path=shots / '8-phone-walk.png')
         box = [m.locator(i).bounding_box() for i in ('#sMove', '#mini', '#sLook')]
         if any(p['x'] + p['width'] > q['x'] for p, q in zip(box, box[1:])) or box[0]['x'] < 0 or box[2]['x'] + box[2]['width'] > 390: bad.append('the joysticks and the map overlap on a phone')
+        m.evaluate("Object.defineProperty(document, 'fullscreenEnabled', {value: false})")    # a window in full screen cannot be resized
+        m.tap('#expandWalk')
+        if m.is_visible('header'): bad.append('full view did not hide the header')
+        m.set_viewport_size(dict(width=780, height=390))
+        m.wait_for_timeout(300)
+        m.screenshot(path=shots / '9-phone-landscape.png')
+        for name in ('#sMove', '#mini', '#sLook', '#expandWalk'):
+            box = m.locator(name).bounding_box()
+            if not box or box['x'] < 0 or box['y'] < 0 or box['x'] + box['width'] > 780 or box['y'] + box['height'] > 390:
+                bad.append(f'{name} is outside the landscape phone viewport')
+        m.tap('#expandWalk')
+        if not m.is_visible('header'): bad.append('leaving full view did not restore the header')
         b.close()
