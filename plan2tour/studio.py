@@ -5,6 +5,8 @@ import json
 import os
 import re
 import secrets
+import shutil
+import signal
 import subprocess
 import tempfile
 import threading
@@ -16,7 +18,7 @@ from urllib.parse import quote, unquote, urlsplit
 
 import yaml
 
-from . import design, dxf, editor, firm, model, models, output, pdf, pdf_lines, photos, places, render, web, workspace
+from . import bake, design, dxf, editor, firm, jobs, model, models, output, pdf, pdf_lines, photos, places, render, web, workspace
 
 
 class StudioError(Exception):
@@ -132,15 +134,23 @@ def read_page(body):
         raise StudioError(str(error))
 
 
+FEATURES = 'light', 'render'                             # what can be switched off with PLAN2TOUR_OFF, for example on a shared computer
+
+
+def switched_off():
+    return [f for f in FEATURES if f in re.split(r'[,\s]+', os.environ.get('PLAN2TOUR_OFF', '').lower())]
+
+
 NO_REPO = 'To publish, start Studio again with --pages-repo OWNER/REPOSITORY.'
 
 
 class Studio:
-    def __init__(self, m, project, repo, firm_folder=None):
+    def __init__(self, m, project, repo, firm_folder=None, queue=None):
         if repo is not None and (not re.fullmatch(r'[A-Za-z0-9-]+/[A-Za-z0-9_.-]+', repo) or repo.split('/')[1] in ('.', '..')):
             raise StudioError('Use OWNER/REPOSITORY for the Pages repository.')
         self.lock = threading.Lock()
-        self.render_lock = threading.Lock()
+        self.jobs = queue or jobs.Jobs()
+        self.off = switched_off()
         self.project, self.repo, self.firm_folder = project, repo, firm_folder
         self.assistant = os.environ.get("PLAN2TOUR_MODEL", "").strip()
         self.token = secrets.token_urlsafe(32)
@@ -162,7 +172,7 @@ class Studio:
         seen = workspace.version(plan)                     # before reading, so that a later change is noticed
         m = self.draft or model.load(plan, self.project)
         info = dict(assistant=bool(self.assistant), token=self.token, repo=self.repo, save=True, version=seen, folder=self.project.name, example=workspace.is_example(self.project),
-                    draft=bool(self.draft), drawing=self.drawing[0] if self.drawing else None)
+                    off=self.off, job=self.job() if self.jobs.running() and self.jobs.of(self) else None, draft=bool(self.draft), drawing=self.drawing[0] if self.drawing else None)
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'editor.html'
             try:
@@ -226,22 +236,80 @@ class Studio:
             self.url = None
             return page, self.key
 
+    def allow(self, feature):
+        if feature in self.off:
+            raise StudioError('This is switched off in this copy of Studio.')
+
+    def light_check(self):
+        """What is missing to make light, and what light the saved plan has."""
+        state = bake.light(model.load(self.project / 'plan.yaml', self.project), self.project, False, 1)[0]
+        return dict(missing=bake.missing(), light='ready' if state else 'old' if (self.project / 'light').is_dir() else 'none')
+
+    def make_light(self, body):
+        """Work out the realistic light of the saved plan in Blender."""
+        self.allow('light')
+        job = json.loads(body)
+        samples = {'quick': 64, 'normal': 256}[job['quality']]
+        if workspace.is_example(self.project):
+            raise StudioError('The examples are not changed. Save this as a new project first.')
+        with self.lock:
+            plan, project = self.project / 'plan.yaml', self.project
+            if workspace.version(plan) != job['version']:
+                raise workspace.Conflict('The plan was changed outside this window since you opened it. Reload the page, then try again.')
+            m = model.load(plan, project)
+        if bake.missing():
+            raise StudioError(bake.missing())
+        return self.begin('light', 'Realistic light', lambda task: dict(light=bake.light(m, project, True, samples, task)[1]), bake.BakeError)
+
     def room_images(self, body):
+        """Render one room, or all of them, of the draft."""
+        self.allow('render')
         job = json.loads(body)
         room, kind = job['room'], job['kind']
-        if not isinstance(room, str) or not room or kind not in ('still', 'pano', 'both'):
-            raise StudioError('Choose one room and an image format.')
+        if not isinstance(room, str) or kind not in ('still', 'pano', 'both'):
+            raise StudioError('Choose a room and an image format.')
         width, samples = {'draft': (640, 4), 'standard': (1280, 16), 'high': (2048, 48)}[job['quality']]
-        if not self.render_lock.acquire(blocking=False):
-            raise StudioError('Studio is rendering another image. Try again when it finishes.')
+        m = model.parse(model.read_yaml(job['draft']), Path('draft.yaml'), self.project)
+        rooms, project = [room] if room else [], self.project
+        render.cameras(m, rooms, kind != 'pano', kind != 'still', width, samples)        # an unknown room is refused at once
+        if render.missing():
+            raise StudioError(render.missing())
+
+        def work(task):
+            with tempfile.TemporaryDirectory() as folder:  # moved at the end, so that nothing half finished stays
+                made = Path(folder)
+                shots = render.run(m, made, rooms, kind != 'pano', kind != 'still', width, samples, job=task)
+                task.data = (made / 'gallery.html').read_bytes()
+                if workspace.is_example(project):
+                    return dict(count=len(shots))
+                kept = project / 'output/renders'
+                kept.mkdir(parents=True, exist_ok=True)
+                for file in made.iterdir():
+                    shutil.copyfile(file, kept / file.name)
+                return dict(count=len(shots), folder=short(kept))
+        return self.begin('render', f'Pictures of {room or "every room"}', work, render.RenderError)
+
+    def begin(self, kind, title, work, *known):
         try:
-            m = model.parse(model.read_yaml(job['draft']), Path('draft.yaml'), self.project)
-            with tempfile.TemporaryDirectory() as folder:
-                out = Path(folder)
-                render.run(m, out, [room], kind != 'pano', kind != 'still', width, samples)
-                return (out/'gallery.html').read_bytes()
-        finally:
-            self.render_lock.release()
+            return self.jobs.start(kind, title, self, work, known).view()
+        except jobs.Busy as error:
+            raise StudioError(str(error))
+
+    def job(self):
+        job = self.jobs.of(self)
+        return job.view() if job else {}
+
+    def stop(self):
+        job = self.jobs.of(self)
+        if job:
+            job.cancel()
+        return self.job()
+
+    def gallery(self):
+        job = self.jobs.of(self)
+        if not job or job.kind != 'render' or job.state != 'done':
+            raise StudioError('There are no new pictures. Render the room again.')
+        return job.data
 
     def share(self, key):
         if not self.repo:                                  # never guess where a client's plan becomes public
@@ -267,6 +335,7 @@ class Desk:
         self.token = secrets.token_urlsafe(32)
         self.lock = threading.Lock()
         self.open = {}
+        self.jobs = jobs.Jobs()
         Studio(None, self.shelf.own, repo)                           # refuses a wrong repository name at the start
 
     def studio(self, name, m=None):
@@ -277,7 +346,7 @@ class Desk:
             if not folder:
                 return None
             if name not in self.open or m or self.open[name].project != folder:
-                self.open[name] = Studio(m, folder, self.repo, self.shelf.firm)
+                self.open[name] = Studio(m, folder, self.repo, self.shelf.firm, self.jobs)
             return self.open[name]
 
     def holder(self, token):
@@ -330,6 +399,8 @@ class Desk:
     def bring(self):
         """Move projects out of the program's folder. Windows that have one open go on working."""
         moved = 0
+        if self.jobs.running():
+            raise StudioError('Wait until the pictures or the light that Studio is making are ready.')
         with self.lock:
             try:
                 for old, new in self.shelf.bring():
@@ -395,7 +466,7 @@ class Handler(BaseHTTPRequestHandler):
         studio = desk.holder(token)
         if self.headers.get('Host') != self.server.host or self.headers.get('Origin') != 'http://' + self.server.host or not (start or studio):
             return self.respond(403, b'Reopen the editor from your local Studio session.')
-        if self.path not in (('/new', '/bring', '/firm') if start else ('/generate', '/publish', '/render', '/import', '/page', '/design', '/save', '/copy', '/drawing', '/build', '/photo')):
+        if self.path not in (('/new', '/bring', '/firm') if start else ('/generate', '/publish', '/render', '/import', '/page', '/design', '/save', '/copy', '/drawing', '/build', '/photo', '/light', '/light-check', '/job', '/stop', '/gallery')):
             return self.respond(404, b'Not found')
         try:
             length = int(self.headers.get('Content-Length', 0))
@@ -420,7 +491,12 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == '/drawing':
                 return self.respond(200, studio.take_drawing(), 'application/octet-stream')
             if self.path == '/render':
-                return self.respond(200, studio.room_images(body), 'text/html; charset=utf-8')
+                return self.respond(200, json.dumps(studio.room_images(body)).encode(), 'application/json')
+            if self.path == '/gallery':
+                return self.respond(200, studio.gallery(), 'text/html; charset=utf-8')
+            if self.path in ('/light', '/light-check', '/job', '/stop'):
+                result = studio.make_light(body) if self.path == '/light' else studio.light_check() if self.path == '/light-check' else studio.job() if self.path == '/job' else studio.stop()
+                return self.respond(200, json.dumps(result).encode(), 'application/json')
             if self.path == '/import':
                 return self.respond(200, json.dumps(read_drawing(body), default=str, allow_nan=False).encode(), 'application/json')
             if self.path == '/page':
@@ -459,7 +535,15 @@ def run(shelf, repo, name=None, m=None):
         target = f'Publish target {repo}.' if repo else 'Publishing is off. Add --pages-repo OWNER/REPOSITORY to turn it on.'
         print(f'Open {url} to edit. {target} Press Ctrl+C to stop.\nProjects are kept in {shelf.own}', flush=True)
         webbrowser.open(url)
+
+        def leave(*_):
+            raise KeyboardInterrupt
+        for name in ('SIGHUP', 'SIGTERM'):                 # the Terminal window was closed
+            if hasattr(signal, name):
+                signal.signal(getattr(signal, name), leave)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
             pass
+        finally:
+            desk.jobs.close()

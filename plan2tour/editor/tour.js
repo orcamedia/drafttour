@@ -193,20 +193,19 @@ function setupTours(){
 function setupRenders(){
   const dialog=$('renderDialog'), status=$('renderStatus'), run=$('renderNow');
   const fields=['renderRoom','renderKind','renderQuality'];
-  let url;
-  function clear(){
-    $('renderReady').hidden=true;
-    status.textContent='Use the room’s walk position and direction. Higher quality takes longer.';
-  }
+  const off=DATA.studio?.off?.includes('render');
+  $('roomImages').hidden=!!off;
+  function clear(){status.textContent='Use the room’s walk position and direction. Higher quality takes longer. You can go on editing meanwhile.';}
   $('roomImages').onclick=()=>{
     if(drag||dialog.open)return;
+    if(jobRuns()) return void $('jobDialog').showModal();
     if(walking)stopSteps();
     clear();
     $('renderOptions').hidden=run.hidden=!DATA.studio;
     if(DATA.studio){
       const options=(all.floors||[all]).flatMap(level=>level.rooms.map(r=>
         new Option(all.floors?level.name+' · '+r.name:r.name,r.name)));
-      $('renderRoom').replaceChildren(...options);
+      $('renderRoom').replaceChildren(new Option('Every room',''),...options);
       $('renderRoom').value=plan.rooms[0].name;
     }else status.textContent='Export your draft, then open it in local Studio with python build.py PROJECT --draft FILE --studio. Choose Renders & 360° there to create images.';
     dialog.showModal();
@@ -214,22 +213,12 @@ function setupRenders(){
   $('closeRender').onclick=()=>dialog.close();
   for(const id of fields) $(id).onchange=clear;
   run.onclick=async()=>{
-    const busy=on=>{
-      for(const id of [...fields,'renderNow','closeRender']) $(id).disabled=on;
-      dialog.oncancel=e=>{if(on)e.preventDefault();};
-    };
-    clear();busy(true);
-    status.textContent='Rendering locally… This can take several minutes.';
+    run.disabled=true;
     try{
       const [room,kind,quality]=fields.map(id=>$(id).value);
-      const response=await studioRequest('render',JSON.stringify({draft:yaml(),room,kind,quality}));
-      const blob=await response.blob();
-      if(url)URL.revokeObjectURL(url);
-      url=URL.createObjectURL(blob);
-      $('openGallery').href=$('saveGallery').href=url;
-      $('renderReady').hidden=false;
-      status.textContent='Open the gallery to view and save individual images.';
+      await startJob('render',{draft:yaml(),room,kind,quality});
+      dialog.close();
     }catch(error){status.textContent=error.message;}
-    finally{busy(false);}
+    finally{run.disabled=false;}
   };
 }

@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <fstream>
 #include <iostream>
 #include <thread>
@@ -235,6 +236,7 @@ int main(){
     atomic<int> row{0};
     auto render=[&](){
         for(int y;(y=row.fetch_add(1))<h;){
+            if(y%8==0){printf("ROW %d\n",y);fflush(stdout);}
             for(int x=0;x<w;x++){
                 seed=(y*w+x+1)*2654435761u;
                 auto& pixel=pixels[y*w+x];

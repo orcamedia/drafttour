@@ -15,7 +15,7 @@ const canvas={getContext:()=>({fillRect(){},drawImage(){},getImageData:()=>({dat
 const context=vm.createContext({
   sample:new Uint8Array(fs.readFileSync(require('node:path').join(__dirname,'../plan2tour/library/armchair.glb'))),
   pixels,DOMPoint:class{constructor(x,y){this.x=x;this.y=y;}matrixTransform(m){return {x:this.x*m.a,y:this.y*m.a};}},
-  atob,btoa,TextDecoder,setTimeout,navigator:{},URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},
+  atob,btoa,TextDecoder,setTimeout,clearTimeout,navigator:{},URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},
   structuredClone,console,assert,events,document:{getElementById:node,createElement:tag=>tag==='button'?node(Symbol()):canvas},Option:class{},
   window:{addEventListener(k,fn){events[k]=fn;}},
   text:fs.readFileSync(process.argv[3],'utf8'),
@@ -419,15 +419,20 @@ vm.runInContext(`(async()=>{
   $('roomImages').click();
   $('renderQuality').value='draft';$('renderKind').value='both';
   globalThis.fetch=async(path,options)=>{
+    if(path==='/job') return {ok:true,json:async()=>({kind:'render',title:'Pictures',state:'done',text:'',part:1,seconds:3,result:{count:2}})};
+    if(path==='/gallery') return {ok:true,blob:async()=>new Blob(['gallery'])};
     assert.equal(path,'/render');
     const job=JSON.parse(options.body);
     assert.equal(job.room,plan.rooms[0].name);
     assert.equal(job.draft,yaml());
     assert.equal(job.kind,'both');
-    return {ok:true,blob:async()=>new Blob(['gallery'])};
+    return {ok:true,json:async()=>({kind:'render',title:'Pictures',state:'running',text:'Hall',part:.1,seconds:1,result:{}})};
   };
   await $('renderNow').onclick();
-  assert.equal($('renderReady').hidden,false);
+  assert.equal($('jobPill').hidden,false);
+  await $('jobStop').onclick();
+  await new Promise(resolve=>setTimeout(resolve,700));
+  assert.equal($('jobGallery').hidden,false);
   assert.equal($('openGallery').href,'blob:test');
   return {custom,levels,cadDraft,tracing,upstairs,detected,furnished,decorated};
 })()`,context).then(result=>process.stdout.write(JSON.stringify(result))).catch(e=>{console.error(e);process.exitCode=1;});

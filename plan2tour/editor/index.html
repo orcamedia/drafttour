@@ -131,8 +131,8 @@ dialog p{margin:8px 0 12px}
 #tourDialog h2{margin:0 0 12px}
 #tourDialog p{line-height:1.5;overflow-wrap:anywhere;white-space:pre-line}
 #tourDialog .row{flex-wrap:wrap;margin-top:14px}
-#renderReady a,#tourReady a{padding:10px 14px;border-radius:7px;font-weight:600;color:#124957;background:#e3eff4;text-decoration:none}
-#renderReady #openGallery,#tourReady #previewTour{color:white;background:#105e57}
+#jobGallery a,#tourReady a{padding:10px 14px;border-radius:7px;font-weight:600;color:#124957;background:#e3eff4;text-decoration:none}
+#jobGallery #openGallery,#tourReady #previewTour{color:white;background:#105e57}
 #offlineShare code{overflow-wrap:anywhere}
 #publicLink{overflow-wrap:anywhere;color:#125d86}
 #publishNote,#offlineShare{background:#f2f6f9;padding:12px;border-radius:8px;margin-top:14px}
@@ -279,6 +279,9 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #detailsDialog input[type=checkbox]{width:auto;min-height:0;margin-right:6px}#detailError{color:#ac2d19}#detailError:empty{display:none}#detailSave{background:#105e57;color:white}
 .photoRow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #e0e8ed}.photoRow span{flex:1 1 130px;min-width:0;overflow-wrap:anywhere}
 .photoRow img{width:84px;height:56px;object-fit:cover;border-radius:6px;background:#edf2f6}#photosStatus:empty{display:none}#photosStatus.bad{color:#ac2d19}
+#jobPill{flex:none;background:#ffe2a8;color:#5b3b00;border-color:#ffe2a8;font-variant-numeric:tabular-nums}#jobBar{width:100%;height:12px;accent-color:#009c83}
+#jobText{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;min-height:2.8em}#jobDialog .row{flex-wrap:wrap}#jobGallery{margin-bottom:8px}#jobBuild,#bakeNow:enabled{background:#105e57;color:white}
+#makeLight:not([hidden]){width:100%;margin-bottom:8px;background:#105e57;color:white}#bakeDialog select{display:block;width:100%;margin:5px 0 12px}
 #buildDialog h3{font-size:14px;margin:14px 0 2px}
 .built{display:flex;align-items:center;gap:12px;padding:7px 0;border-top:1px solid #e0e8ed}
 .built span{flex:1;min-width:0;overflow-wrap:anywhere}.built small{display:block;color:#567080}
@@ -289,7 +292,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #renderNow{color:white;background:#105e57}
 </style>
 <header><strong>plan<span>2</span>tour</strong><a id="home" href="/" hidden>Projects</a><div id="title"></div><button id="importFile">Import</button><button id="save" hidden>Save</button><button id="export">Export YAML ↓</button>
-<div id="tourActions"><button id="buildFiles" hidden>Build files</button><button id="generateTour">Generate Tour</button><button id="downloadTour">Download Tour</button><button id="publishTour">Publish &amp; Share</button></div></header>
+<button id="jobPill" hidden></button><div id="tourActions"><button id="buildFiles" hidden>Build files</button><button id="generateTour">Generate Tour</button><button id="downloadTour">Download Tour</button><button id="publishTour">Publish &amp; Share</button></div></header>
 <dialog id="saveDialog" aria-labelledby="saveHeading"><form id="saveForm">
 <h2 id="saveHeading">Save</h2><p id="saveText"></p>
 <label id="saveNameField">Project name<input id="saveName" maxlength="80"></label>
@@ -317,6 +320,19 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <p id="photosStatus" role="status"></p>
 <div id="photosList"></div>
 <div class="row"><button id="closePhotos">Close</button></div></dialog>
+<dialog id="jobDialog" aria-labelledby="jobHeading">
+<h2 id="jobHeading"></h2>
+<progress id="jobBar" max="1" value="0" aria-label="Progress"></progress>
+<p id="jobText" role="status"></p>
+<p id="jobKeep">You can go on editing and saving. Changes made from now on are not part of it. Keep Studio open and the computer awake.</p>
+<div id="jobGallery" class="row" hidden><a id="openGallery" target="_blank" rel="noopener">Open gallery ↗</a><a id="saveGallery" download="room-views.html">Save gallery</a></div>
+<div class="row"><button id="jobBuild" hidden>Build files</button><button id="closeJob">Close</button><button id="jobStop" hidden>Stop</button></div></dialog>
+<dialog id="bakeDialog" aria-labelledby="bakeHeading">
+<h2 id="bakeHeading">Make realistic light</h2>
+<p>Blender works out how daylight and lamps spread through the rooms. The tours then look more natural and run better on phones. Make it when the layout is final: moving walls or furniture needs new light.</p>
+<label>Quality<select id="bakeQuality"><option value="normal">Normal · for clients</option><option value="quick">Quick look · less than half the time</option></select></label>
+<p id="bakeStatus" role="status"></p>
+<div class="row"><button id="bakeNow">Start</button><button id="closeBake">Cancel</button></div></dialog>
 <dialog id="buildDialog" aria-labelledby="buildHeading">
 <h2 id="buildHeading">Build files</h2>
 <p id="buildStatus" role="status"></p>
@@ -332,8 +348,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <label>Quality<select id="renderQuality"><option value="draft">Preview · 640 px</option><option value="standard" selected>Standard · 1280 px</option><option value="high">High · 2048 px</option></select></label>
 </div>
 <p id="renderStatus" role="status"></p>
-<div id="renderReady" class="row" hidden><a id="openGallery" target="_blank" rel="noopener">Open gallery ↗</a><a id="saveGallery" download="room-views.html">Save gallery</a></div>
-<div class="row"><button id="renderNow">Render room</button><button id="closeRender">Close</button></div>
+<div class="row"><button id="renderNow">Start</button><button id="closeRender">Close</button></div>
 </dialog>
 <dialog id="tourDialog" aria-labelledby="tourHeading">
 <h2 id="tourHeading">Generate Tour</h2>
@@ -408,6 +423,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <g id="sunCompass"><circle cx="32" cy="8" r="6" fill="#ffca62"/><path d="M32 16v4" stroke="#ffca62" stroke-width="2"/></g>
 </svg><span>All levels · 0° is the top of the plan. Rotate clockwise to move the sun.</span></div>
 <div id="lightControls"></div>
+<button id="makeLight" aria-haspopup="dialog" hidden>Make realistic light…</button>
 <button id="resetLighting">Restore original lighting</button>
 </section>
 <section id="floorPanel" hidden aria-label="Floors, stairs and lifts">
@@ -600,5 +616,5 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><button id="cancelImport">Cancel</button><button id="importNow" disabled>Import plan</button></div>
 </dialog>
 
-<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--detect--><!--scan--><!--import--><!--tour--><!--save--><!--build--><!--logo--><!--details--><!--photos--><!--gltf--><!--furniture--><!--furnish--><!--materials--><!--themes--><!--assistant--><!--estimate--><!--pricing--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--app-->
+<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--detect--><!--scan--><!--import--><!--tour--><!--save--><!--build--><!--logo--><!--details--><!--photos--><!--jobs--><!--gltf--><!--furniture--><!--furnish--><!--materials--><!--themes--><!--assistant--><!--estimate--><!--pricing--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--app-->
 </html>

@@ -61,13 +61,18 @@ class StudioTests(unittest.TestCase):
         draft = yaml.safe_dump(self.raw)
         key = self.request('/generate', draft)[3]
         job = dict(draft=draft, room='Living room', kind='both', quality='draft')
-        def make_gallery(m, out, rooms, still, panorama, width, samples):
+        def make_gallery(m, out, rooms, still, panorama, width, samples, job):
             self.assertEqual((rooms, still, panorama, width, samples), (['Living room'], True, True, 640, 4))
             (out/'gallery.html').write_text('gallery')
-        with patch('plan2tour.studio.render.run', side_effect=make_gallery) as run:
+            return [1, 2]
+        with patch('plan2tour.studio.render.run', side_effect=make_gallery) as run, patch('plan2tour.studio.render.missing', return_value=''):
             self.assertEqual(self.request('/render', json.dumps(job), Origin='https://example.com')[0], 403)
             self.assertEqual(self.request('/render', json.dumps(dict(job, quality='bad')))[0], 400)
-            self.assertEqual(self.request('/render', json.dumps(job))[:2], (200, b'gallery'))
+            self.assertEqual(self.request('/render', json.dumps(dict(job, room='Attic')))[0], 400)
+            self.assertEqual(self.request('/render', json.dumps(job))[0], 200)
+            self.desk.jobs.thread.join(10)
+            self.assertEqual(json.loads(self.request('/job', '{}')[1])['result'], dict(count=2))     # an example, so nothing is saved
+            self.assertEqual(self.request('/gallery', '{}')[:2], (200, b'gallery'))
             run.assert_called_once()
         self.assertEqual(self.session.key, key)
 
