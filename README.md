@@ -30,6 +30,9 @@ You need Python 3.12 or newer. On macOS or Linux, with [uv](https://docs.astral.
 
 Optional: the tour check needs a browser (`.venv/bin/playwright install chromium`, or Chrome). Baking indirect light needs
 Blender 5 and Node; if they are not found, set `BLENDER` or `NODE` to their full path. The VR test server needs openssl.
+Still and panorama rendering needs Node and a C++17 compiler such as Clang or GCC. On macOS, install
+the Xcode Command Line Tools with `xcode-select --install`. Set `CXX` to the compiler's executable path
+if it is outside your PATH. Rendering uses the CPU and runs independently of the Blender bake.
 Developed on macOS; Windows and Linux are untested.
 
 ## Use it with Claude
@@ -376,6 +379,40 @@ Export YAML to keep the project-wide `sun` vector and `lighting` settings. Gener
 include them automatically. For indirect illumination and all fittings, bake again after
 changing the lighting. Exposure alone can change without a new bake.
 
+### Render still images and 360° panoramas
+
+Open the project in Studio and choose **Renders & 360°** in the sidebar.
+
+    .venv/bin/python build.py lagoon-apartment --studio
+
+Select a room, a format and a quality level. **Render room** uses your current edits.
+Start with **Preview** to check framing. **Open gallery** lets you look around and
+download each original image. **Save gallery** keeps the images and viewer in one
+offline HTML file. Studio renders locally without publishing anything. If you started
+in an offline editor, export YAML first and run Studio with `--draft FILE`.
+
+For a batch or a higher resolution, use the command line.
+
+    .venv/bin/python build.py lagoon-apartment --render --panorama --room "Living room" --render-width 1536 --render-samples 40
+
+- `--render` makes 16:9 perspective PNGs. `--panorama` makes 2:1 equirectangular
+  JPEGs with GPano metadata. Use either option or both.
+- Repeat `--room` for more rooms, or omit it to render every room on every floor.
+  Each view uses the room's checked `stand` position and faces its `look` point.
+  The camera sits 1.5 m above the floor where ceiling height permits.
+- Width defaults to 1280 pixels. Use an even value from 160 to 4096. Samples
+  default to 16 per pixel. Use 4 for framing and 40 or more to reduce grain.
+  Doubling width roughly quadruples render time at the same sample count.
+- Open `output/renders/gallery.html` and drag or use the arrow keys to turn.
+  Scroll to zoom. Without WebGL the viewer shows the flat panorama. A draft
+  build writes to `output/draft/renders/`. The gallery lists the latest batch.
+
+The renderer traces direct and bounced light through the tour geometry, including
+placed models, glass, stair openings, sloped ceilings and rooms open to the floor above. It uses the plan's lighting and surface
+settings. Materials are approximations. The view beyond the windows is a neutral
+sky and ground gradient. A panorama lets you turn at a fixed point. Use the
+interactive tour to walk between viewpoints.
+
 ### Generate, download and share a tour
 
 Use the buttons in the editor header after importing or editing a plan. Each action uses
@@ -520,6 +557,19 @@ at four viewport sizes. It requires Chromium.
     .venv/bin/playwright install chromium
     .venv/bin/python -m unittest discover -s tests -p editor_browser.py
 
+## Walk on a phone
+
+Choose **Walk inside**. Drag to look, tap the floor to walk there, or use both
+thumbs on the Walk and Look pads. Tap a door to open it or tap the mini map
+to jump to a spot. **Full view** hides the page controls and requests full
+screen where available. **Exit full view** brings back the room picker.
+
+On supported phones, open the tour over HTTPS and tap **Motion** to look around
+by turning the phone. Grant permission if prompted. **Level view** resets the
+vertical angle. You can still drag to adjust your view. Tap **Motion on** to
+switch it off. Readings stay on the device. Leaving Walk or hiding the page
+stops the sensor listener. Touch controls work without permission.
+
 ## See it in VR
 
 The tour has a **View in VR** button on headsets such as Meta Quest. It only works from a secure web address
@@ -538,11 +588,18 @@ The tour has a **View in VR** button on headsets such as Meta Quest. It only wor
 | Move | Hold the trigger, point at the floor, let go |
 | Change floor | The same, pointing at the stairs or into a lift. Or use the room list |
 | Walk | Left stick |
-| Turn | Right stick |
+| Turn | Right stick, in 30° steps |
 | Room list | A or X, or point up and press the trigger |
 | Next stop of the tour | B or Y |
 
 With hand tracking, pinch instead of pressing the trigger. Seated visitors are raised to standing eye height.
+
+The room list pauses stick movement. Choose **Stick walking on** to switch to
+**Teleport only**, or select it again to restore walking. Reduced motion starts
+in teleport-only mode. **Face room** points the view into the current room.
+Use **Previous** and **Next** for buildings with more than eight rooms.
+Choose **Resume** to dismiss the menu or **Leave VR** to return to the page.
+
 The VR part is `plan2tour/viewer/vr.js`. `build.py --check` does not test it.
 
 ## Client review
@@ -571,6 +628,7 @@ host it behind a password. The name is what the client typed, not a checked iden
 | `<name>-floor-plan.pdf` and `.png` | A3 sheet. Print at 100% |
 | `<name>-room-schedule.pdf`, `.png` and `.csv` | Room names, sizes, areas, finishes and ceiling heights, in mm and feet |
 | With several floors | One drawing and sheet for each floor, with the floor's name at the end. The schedule covers the whole building |
+| `renders/gallery.html` with `--render` or `--panorama` | Offline gallery alongside PNG stills and 360° JPEGs |
 | `<name>-tour.html` | The tour, all in one file. Send it, host it or double-click it. Works offline and asks no other website for anything |
 | `<name>-review.html` | With `--review`: the same tour, plus comment pins and sign-off |
 | `check-against-original.png` | Tracing check, only with `reference` |

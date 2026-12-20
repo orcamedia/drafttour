@@ -31,6 +31,20 @@ class StudioTests(unittest.TestCase):
         handler.do_POST()
         return handler.respond.call_args.args
 
+    def test_render_is_local_and_does_not_change_publish_key(self):
+        draft = yaml.safe_dump(self.raw)
+        key = self.request('/generate', draft)[3]
+        job = dict(draft=draft, room='Living room', kind='both', quality='draft')
+        def make_gallery(m, out, rooms, still, panorama, width, samples):
+            self.assertEqual((rooms, still, panorama, width, samples), (['Living room'], True, True, 640, 4))
+            (out/'gallery.html').write_text('gallery')
+        with patch('plan2tour.studio.render.run', side_effect=make_gallery) as run:
+            self.assertEqual(self.request('/render', json.dumps(job), Origin='https://example.com')[0], 403)
+            self.assertEqual(self.request('/render', json.dumps(dict(job, quality='bad')))[0], 400)
+            self.assertEqual(self.request('/render', json.dumps(job))[:2], (200, b'gallery'))
+            run.assert_called_once()
+        self.assertEqual(self.session.key, key)
+
     @patch('plan2tour.studio.github')
     def test_generate_and_publish(self, gh):
         self.raw['name'] = 'Edited studio'
