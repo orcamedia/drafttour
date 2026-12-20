@@ -8,6 +8,7 @@ import struct
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 from http.server import ThreadingHTTPServer
 
 from playwright.sync_api import expect, sync_playwright
@@ -16,7 +17,7 @@ from shapely.geometry import Polygon
 from shapely.ops import unary_union
 import yaml
 
-from plan2tour import cad, editor, lifts, model, packet, stairs, studio, web, workspace
+from plan2tour import cad, editor, lifts, model, packet, places, stairs, studio, web, workspace
 
 
 class EditorBrowser(unittest.TestCase):
@@ -671,6 +672,16 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#summary')).not_to_contain_text('windows')
             page.select_option('#cadMode', 'all')
             expect(page.locator('#summary')).to_contain_text('windows')
+            (base / 'flat.dwg').write_bytes(b'AC1032 a closed drawing')
+            with patch('plan2tour.dwg.converter', return_value=None):
+                page.set_input_files('#file', base / 'flat.dwg')
+                expect(page.locator('#importError')).to_contain_text('ODA File Converter')
+                expect(page.locator('#importNow')).to_be_disabled()
+            with patch('plan2tour.dwg.to_dxf', return_value=(base / 'flat.dxf').read_bytes()):
+                page.set_input_files('#file', base / 'flat.dwg')
+                expect(page.locator('#importNow')).to_be_enabled(timeout=20000)
+                expect(page.locator('#cadMode')).to_be_disabled()
+                expect(page.locator('#importError')).to_be_empty()
             page.click('#importNow')
             expect(page.locator('#title')).to_have_text('flat')
             expect(page.locator('#drawing image')).to_be_visible()
@@ -761,6 +772,80 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(model.load(projects / 'my-copy/plan.yaml').name, 'My copy')
             self.assertEqual((projects / '_starter/plan.yaml').read_text(), (source / '_starter/plan.yaml').read_text())
             self.assertEqual(errors, [])
+            browser.close()
+
+    def test_build_files(self):
+        source = Path(__file__).resolve().parents[1] / 'projects'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            projects = Path(folder) / 'projects'
+            for name in ('_starter', 'flat'):
+                (projects / name).mkdir(parents=True)
+                (projects / name / 'plan.yaml').write_text((source / '_starter/plan.yaml').read_text())
+            server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            server.desk = studio.Desk(projects, None)
+            server.host = f'127.0.0.1:{server.server_port}'
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            browser = runtime.chromium.launch()
+            page = browser.new_page()
+            page.set_default_timeout(30000)
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(f'http://{server.host}/p/flat/')
+            count = len(yaml.safe_load((projects / 'flat/plan.yaml').read_text())['items'])
+            page.click('#add')                             # saved first, so that the files belong to the plan on disk
+            page.click('#buildFiles')
+            expect(page.locator('#buildStatus')).to_contain_text('files are ready', timeout=60000)
+            self.assertEqual(len(yaml.safe_load((projects / 'flat/plan.yaml').read_text())['items']), count + 1)
+            expect(page.locator('#save')).to_have_text('Saved')
+            with page.expect_download() as got:
+                page.click('[aria-label="Download flat-floor-plan.dxf"]')
+            self.assertEqual(got.value.suggested_filename, 'flat-floor-plan.dxf')
+            self.assertEqual(Path(got.value.path()).read_bytes(), (projects / 'flat/output/flat-floor-plan.dxf').read_bytes())
+            with page.expect_popup() as tour:
+                page.click('[aria-label="Open flat-review.html"]')
+            tour.value.on('pageerror', lambda error: errors.append(str(error)))
+            tour.value.wait_for_load_state()
+            self.assertTrue(tour.value.evaluate('()=>!!REVIEW.version'))
+            page.click('#closeBuild')
+            (projects / 'flat/plan.yaml').write_text((projects / 'flat/plan.yaml').read_text() + '# by hand\n')
+            page.click('#buildFiles')
+            expect(page.locator('#buildStatus')).to_contain_text('changed outside this window')
+            page.goto(f'http://{server.host}/p/_starter/')
+            page.click('#buildFiles')                      # an example is copied before it is built
+            expect(page.locator('#saveHeading')).to_have_text('Save a copy')
+            self.assertFalse((projects / '_starter/output').exists())
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_older_projects_can_be_moved(self):
+        starter = (Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml').read_text()
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            own, program = Path(folder) / 'data/projects', Path(folder) / 'program'
+            for name in ('_starter', 'beach-flat'):
+                (program / name).mkdir(parents=True)
+                (program / name / 'plan.yaml').write_text(starter)
+            server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            server.desk = studio.Desk(places.Shelf(own, program), None)
+            server.host = f'127.0.0.1:{server.server_port}'
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            browser = runtime.chromium.launch()
+            page, home = browser.new_page(), browser.new_page()
+            page.set_default_timeout(20000)
+            page.goto(f'http://{server.host}/p/beach-flat/')
+            page.click('#add')
+            home.goto(f'http://{server.host}/')
+            expect(home.locator('#moveText')).to_contain_text('1 project is still inside the program folder')
+            home.click('#bring')
+            expect(home.locator('#move')).to_be_hidden()
+            expect(home.locator('#mine a')).to_have_count(1)
+            page.click('#save')                            # the window that was open all along
+            expect(page.locator('#save')).to_have_text('Saved')
+            self.assertEqual(len(list((own / 'beach-flat/backups').iterdir())), 1)
+            self.assertEqual([p.name for p in program.iterdir()], ['_starter'])
             browser.close()
 
     def test_drop_and_trace(self):

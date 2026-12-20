@@ -127,7 +127,7 @@ dialog p{margin:8px 0 12px}
 #tourActions{display:flex;gap:6px}
 #tourActions button{white-space:nowrap;background:#244458;border:1px solid #5c7888;color:white}
 #tourActions button:hover{background:#366077}
-#tourActions #generateTour,#confirmPublish{background:#105e57;border-color:#49c9b6;color:white}
+#tourActions #buildFiles,#tourActions #generateTour,#confirmPublish{background:#105e57;border-color:#49c9b6;color:white}
 #tourDialog h2{margin:0 0 12px}
 #tourDialog p{line-height:1.5;overflow-wrap:anywhere;white-space:pre-line}
 #tourDialog .row{flex-wrap:wrap;margin-top:14px}
@@ -247,14 +247,28 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #renderDialog p{line-height:1.45;overflow-wrap:anywhere}
 #renderDialog .row{margin-top:16px;flex-wrap:wrap}
 #renderDialog select{display:block;width:100%;margin:5px 0 12px}
+#buildDialog h3{font-size:14px;margin:14px 0 2px}
+.built{display:flex;align-items:center;gap:12px;padding:7px 0;border-top:1px solid #e0e8ed}
+.built span{flex:1;min-width:0;overflow-wrap:anywhere}.built small{display:block;color:#567080}
+.built a{flex:none;color:#006b60;font-weight:600}
+#buildChecks{margin:8px 0;padding:10px;background:#fff6e5;border-radius:8px;font-size:13px}
+#buildChecks h3{margin:0}#buildChecks ul{margin:6px 0 0;padding-left:18px}
+#buildFolder{overflow-wrap:anywhere;color:#567080;font-size:13px}
 #renderNow{color:white;background:#105e57}
 </style>
 <header><strong>plan<span>2</span>tour</strong><a id="home" href="/" hidden>Projects</a><div id="title"></div><button id="importFile">Import</button><button id="save" hidden>Save</button><button id="export">Export YAML ↓</button>
-<div id="tourActions"><button id="generateTour">Generate Tour</button><button id="downloadTour">Download Tour</button><button id="publishTour">Publish &amp; Share</button></div></header>
+<div id="tourActions"><button id="buildFiles" hidden>Build files</button><button id="generateTour">Generate Tour</button><button id="downloadTour">Download Tour</button><button id="publishTour">Publish &amp; Share</button></div></header>
 <dialog id="saveDialog" aria-labelledby="saveHeading"><form id="saveForm">
 <h2 id="saveHeading">Save</h2><p id="saveText"></p>
 <label id="saveNameField">Project name<input id="saveName" maxlength="80"></label>
 <div class="row"><button id="saveGo">Save</button><button type="button" id="closeSave">Close</button></div></form></dialog>
+<dialog id="buildDialog" aria-labelledby="buildHeading">
+<h2 id="buildHeading">Build files</h2>
+<p id="buildStatus" role="status"></p>
+<div id="buildChecks" hidden><h3>Worth checking</h3><ul></ul></div>
+<div id="buildList"></div>
+<p id="buildFolder"></p>
+<div class="row"><button id="closeBuild">Close</button></div></dialog>
 <dialog id="renderDialog" aria-labelledby="renderHeading">
 <h2 id="renderHeading">Room renders</h2>
 <div id="renderOptions">
@@ -455,9 +469,9 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <dialog id="importDialog" aria-labelledby="importTitle">
 <h2 id="importTitle">Import floor plan</h2>
 <button id="scanStart">Scan a room · Camera or LiDAR</button>
-<input type="file" id="file" accept=".png,.jpg,.jpeg,.webp,.dxf" hidden>
+<input type="file" id="file" accept=".png,.jpg,.jpeg,.webp,.dxf,.dwg" hidden>
 <button id="drop">Drop a drawing here or choose a file</button>
-<p>PNG, JPEG, WebP or DXF · 16 MB maximum · Processed on this device</p>
+<p>PNG, JPEG, WebP, DXF or DWG · 16 MB maximum · Processed on this device</p>
 <div id="settings" hidden>
 <svg id="paper" aria-label="Drawing preview"></svg>
 <p id="summary"></p>
@@ -493,5 +507,5 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><button id="cancelImport">Cancel</button><button id="importNow" disabled>Import plan</button></div>
 </dialog>
 
-<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--detect--><!--scan--><!--import--><!--tour--><!--save--><!--gltf--><!--furniture--><!--furnish--><!--materials--><!--themes--><!--assistant--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--app-->
+<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--detect--><!--scan--><!--import--><!--tour--><!--save--><!--build--><!--gltf--><!--furniture--><!--furnish--><!--materials--><!--themes--><!--assistant--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--app-->
 </html>

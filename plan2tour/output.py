@@ -1,0 +1,61 @@
+"""Make every file of a project. build.py and Studio both build through here, so they cannot differ."""
+import os
+import re
+import tempfile
+import threading
+from types import SimpleNamespace as NS
+
+from . import bake, cad, packet, schedule, web
+
+DRAWING = threading.Lock()                                 # matplotlib keeps settings for the whole program, so Studio draws one project at a time
+
+
+class BuildError(Exception):
+    pass
+
+
+def sheet_names(m, stem):
+    """The file name of each floor's sheet, without its ending."""
+    slug = lambda f: re.sub(r'[^a-z0-9]+', '-', f.title.lower()).strip('-') or str(f.level + 1)
+    return [f'{stem}-floor-plan' + (f'-{slug(f)}' if f.title else '') for f in m.floors]
+
+
+def write(m, project, out, stem, *, bake_light=False, samples=256, client_packet=False, photos=(), review=False):
+    """Build into out. The files there are replaced together at the end, so a failed build leaves the earlier ones alone.
+
+    Returns the file names, the sheet scale, the light of the tour and what to look at."""
+    try:
+        light, state = bake.light(m, project, bake_light, samples)
+    except bake.BakeError as e:
+        raise BuildError(f'Light bake failed: {e}') from e
+    out.mkdir(parents=True, exist_ok=True)
+    warnings = list(m.warnings)
+    with DRAWING, tempfile.TemporaryDirectory(dir=out, prefix='.building-') as folder:
+        new = type(out)(folder)
+        names = sheet_names(m, stem)
+        common = None if len(m.floors) == 1 else max(f.scale or cad.fit(f) for f in m.floors)   # every floor at the same scale
+        scales = [cad.draw(f, new, name, common) for f, name in zip(m.floors, names)]
+        schedule.write(m, new, f'{stem}-room-schedule')
+        tour = new / f'{stem}-tour.html'
+        web.write(m, tour, light)
+        if client_packet or photos:
+            try:
+                packet.write(m, new / f'{stem}-packet.html', tour, [(new, name) for name in names], photos)
+            except (ValueError, OSError) as e:
+                raise BuildError(f'Cannot build client packet: {e}') from e
+        if review:
+            web.write(m, new / f'{stem}-review.html', light, review=True)
+        for f in m.floors:
+            f.path = project / 'plan.yaml'                 # the reference image lives in the project, also for a draft
+            if f.reference:
+                try:
+                    web.overlay(f, new / f'check-against-original{f"-{f.level + 1}" if f.title else ""}.png')
+                except (OSError, ValueError) as e:
+                    warnings.append(f'Cannot open reference image, so there is no picture to check the tracing: {e}')
+        files = sorted(p.name for p in new.iterdir())
+        for name in files:
+            os.replace(new / name, out / name)
+    for old in out.glob(f'{stem}-room-schedule-*.png'):    # sheets of an earlier, longer schedule
+        if old.name not in files and re.fullmatch(r'\d+', old.stem.rsplit('-', 1)[1]):
+            old.unlink()
+    return NS(files=files, scale=scales[0], baked=bool(light), light=state, warnings=warnings)
