@@ -196,7 +196,7 @@ change the sharpness in a VR headset.
 
 ## Doors in the tour
 
-In **Walk inside**, doors start closed. Tap a door to open or close it. Tapping the floor, **Go to a room**, and **Play tour** open the doors on the way. From outside, doors stay open so the rooms can be seen.
+In **Walk inside**, doors start closed. With `doors_open: true` in the plan they start open, except those of a lift. Tap a door to open or close it. Tapping the floor, **Go to a room**, and **Play tour** open the doors on the way. From outside, doors stay open so the rooms can be seen.
 In VR, aim at a visible door and release the trigger to toggle it. Open doors before
 teleporting through them. Leave room beside the opening for the parked leaves.
 Moving doors update live shadows. Baked lighting retains the open-door lighting.

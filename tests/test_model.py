@@ -3,7 +3,7 @@ import tempfile
 import unittest
 import ezdxf
 import yaml
-from plan2tour import cad, model
+from plan2tour import cad, model, web
 
 
 class PlanTests(unittest.TestCase):
@@ -50,6 +50,14 @@ class PlanTests(unittest.TestCase):
         dims = list(doc.modelspace().query('DIMENSION'))
         self.assertTrue(dims[0].dxf.text.startswith('<>*'))
         self.assertIn('8000*', [t.dxf.text for t in dims[0].virtual_entities() if t.dxftype() == 'TEXT'] + [t.text for t in dims[0].virtual_entities() if t.dxftype() == 'MTEXT'])
+
+    def test_doors_open(self):
+        self.assertNotIn('doorsOpen', web.data(self.load(), self.load().floors))
+        self.raw['doors_open'] = True
+        self.assertTrue(web.data(self.load(), self.load().floors)['doorsOpen'])
+        self.raw['doors_open'] = 'yes please'
+        with self.assertRaisesRegex(model.PlanError, 'doors_open'):
+            self.load()
 
     def test_blocked_start(self):
         self.raw['start']['at'] = [50, 50]

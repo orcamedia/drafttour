@@ -600,6 +600,8 @@ function light() {
       for (const b of m.children) { const g = b.geometry, L = g.attributes.light; if (!L) continue; for (let k = 0; k < L.count; k++) { const w = g.attributes.normal.getZ(k) * (same ? 1 : -1), c = w > .5 ? front : w < -.5 ? back : front.map((v, j) => (v + back[j]) / 2); L.setXYZ(k, ...c.map(v => v / 255)); } L.needsUpdate = true; } });
   }
 }
+// The plan can have doors stand open from the start. Lift doors still wait for the lift.
+const first = item => item.f.P.doorsOpen && item.d.lift === undefined ? 1 : 0;
 let walking = false;
 function shown() {
   for (const item of doors) for (const m of item.leaves) m.visible = walking && item.f.g.base.visible;
@@ -609,7 +611,7 @@ function show(walk) {
   if (walk !== walking) {
     walking = walk;
     for (const item of doors) {
-      item.t = item.to = walk ? 0 : 1;
+      item.t = item.to = walk ? first(item) : 1;
       place(item);
     }
   }

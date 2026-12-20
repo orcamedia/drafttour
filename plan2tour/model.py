@@ -21,7 +21,7 @@ CELL, BODY = 100, 190                                     # walking grid, and ha
 # This order also defines the six values in the editor's lighting presets.
 LIGHT_DEFAULTS = dict(direct=1, sky=1, warmth=.4, softness=.35, lamps=1, exposure=1)
 KEYS = dict(
-    top='name area date accent accent_dark scale ceiling door_height reference outline walls columns doors windows hoods '
+    top='name area date accent accent_dark scale ceiling door_height doors_open reference outline walls columns doors windows hoods '
         'cladding partitions items rooms labels dimensions context tour start fittings palette finishes sun lighting notes stairs lifts floors custom_models brand pricing',
     floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions items rooms labels dimensions '
           'context fittings finishes stairs lifts', wall='path thickness', stairs='at up shape turn width leave',
@@ -238,7 +238,10 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if key in raw and (not number(raw[key]) or raw[key] <= 0):
             bad.append(f'{key}: expected a positive height in mm')
     stop()
-    m = NS(name=str(raw['name']), area=raw.get('area'), date=str(raw.get('date') or ''), path=path, warnings=warn,
+    if type(raw.get('doors_open', False)) is not bool:
+        bad.append('doors_open: write true or false')
+    stop()
+    m = NS(name=str(raw['name']), doors_open=raw.get('doors_open', False), area=raw.get('area'), date=str(raw.get('date') or ''), path=path, warnings=warn,
            accent=raw.get('accent', '#0a5fd0'), accent_dark=raw.get('accent_dark', '#7db4ff'), scale=raw.get('scale'),
            ceiling=raw.get('ceiling', 2700), door_height=raw.get('door_height', 2100), columns=[], doors=[], windows=[], hoods=[],
            partitions=[], items=[], rooms=[], dims=[], reference=raw.get('reference'), brand=mark)
