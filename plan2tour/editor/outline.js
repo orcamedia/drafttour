@@ -469,8 +469,8 @@ function syncShapes(){
 }
 function syncOutlines(){
   const changed=models.map((m,i)=>{
-    const level=all.floors?.[i]||all, shape=JSON.stringify(level.partitions||[]);
-    if(partitionText.get(m)!==shape){m.partitions=(level.partitions||[]).map(partitionModel);partitionText.set(m,shape);}
+    const level=all.floors?.[i]||all, shape=level.partitions?.length?JSON.stringify([level.partitions,level.doors,level.walls]):'';
+    if(partitionText.get(m)!==shape){m.partitions=(level.partitions||[]).map(o=>partitionModel(o,level));partitionText.set(m,shape);}
     if(JSON.stringify(level.outline)===JSON.stringify(m.outline)) return false;
     m.outline=structuredClone(level.outline);
     [,,m.X,m.Y]=bounds(m.outline);

@@ -110,14 +110,15 @@ function fields(){
   for(const k of ['x','y','w','h']) if($(k)) $(k).onchange=()=>{
     const o=current();
     const v={...o,[k]:$(k).valueAsNumber};
-    if(![v.x,v.y,v.w,v.h].every(Number.isFinite)||v.w<=0||v.h<=0){
+    if(![v.x,v.y,v.w,v.h].every(Number.isFinite)||!o.points&&(v.w<=0||v.h<=0)){
       $('hint').textContent='Use numbers and positive sizes.';updateFields();return;
     }
     if(v[k]===o[k]) return;
     remember();
-    if(o.key==='walls' && (k==='x'||k==='y')) moveOnPlan(o,v.x,v.y,planIn(past.at(-1)),0);
+    if(['walls','partitions'].includes(o.key) && (k==='x'||k==='y')) moveOnPlan(o,v.x,v.y,planIn(past.at(-1)),0);
     else place(o,v.x,v.y,v.w,v.h);
     $('hint').textContent=o.name+' updated';
+    syncShapes();
     updateFields();
     historyButtons();
     draw();
@@ -168,8 +169,8 @@ function symbol(o){
     return `<g transform="translate(${door.pose[0]} ${door.pose[1]}) rotate(${door.pose[2]})">${symbol({key,obj:door,x,y,w:b-x,h:d-y})}</g>`;
   }
   if(key==='partitions'){
-    const {pose,line:[x,y],v,segs,thick}=partitionModel(a), path=list=>list.map(([s,t])=>`M${v?x:s} ${v?s:y}L${v?x:t} ${v?t:y}`).join(''), ends=gapsOf(a).length?`<path d="M${o.points[0]}L${o.points[1]}" stroke="#6198ac" stroke-width="10" stroke-dasharray="40 50"/>`:'';
-    return ends+`<path d="M${o.points[0]}L${o.points[1]}" stroke="transparent" stroke-width="160"/><g transform="${pose?`translate(${pose[0]} ${pose[1]}) rotate(${pose[2]})`:''}"><path d="${path(segs)}" stroke="${thick>=40?'#203c50':'#6198ac'}" stroke-width="${Math.max(34,thick)}"/></g>`;
+    const {pose,line:[x,y],v,segs,shown,thick}=partitionModel(a), path=list=>list.map(([s,t])=>`M${v?x:s} ${v?s:y}L${v?x:t} ${v?t:y}`).join(''), ends=gapsOf(a).length?`<path d="${path(shown)}" stroke="#6198ac" stroke-width="10" stroke-dasharray="40 50"/>`:'';
+    return `<g transform="${pose?`translate(${pose[0]} ${pose[1]}) rotate(${pose[2]})`:''}">${ends}<path d="${path(shown)}" stroke="transparent" stroke-width="160"/><path d="${path(segs)}" stroke="${thick>=40?'#203c50':'#6198ac'}" stroke-width="${Math.max(34,thick)}"/></g>`;
   }
   if(o.points){
     const line=(color,width)=>`<polyline points="${o.points.join(' ')}" fill="none" stroke="${color}" stroke-width="${width}"/>`, t=key==='walls'?a.thickness||100:thickness(a);
@@ -271,13 +272,13 @@ drawing.onpointermove=e=>{
       const {error,guides}=reshape(o,drag.handle,tx,ty,planIn(drag.before),radius);
       if(!error) drag.moved=true;
       drag.guides=guides;
-      $('hint').textContent=error||(guides[0]?'Joined to wall '+(guides[0].wall+1):drag.hint);
+      $('hint').textContent=error||(guides[0]?'Joined to '+standsIn(guides[0].wall):drag.hint);
       updateFields();draw();
       return;
     }
     drag.guides=moveOnPlan(o,x,y,planIn(drag.before),radius);
     const guide=drag.guides[0];
-    $('hint').textContent=guide?'Snapped to wall '+(guide.wall+1):drag.hint;
+    $('hint').textContent=guide?'Snapped to '+standsIn(guide.wall):drag.hint;
     const moved=current();
     drag.moved=moved.x!==o.x||moved.y!==o.y||moved.w!==o.w||moved.h!==o.h;
     updateFields();
@@ -321,7 +322,7 @@ $('add').onclick=()=>edit(()=>{
   list.push(t==='angled'?{path:[[x,y+h],[x+w,y]],thickness:150}:key==='partitions'?{line:at}:key==='walls'?at:key==='doors'?{at,swing:'down',hinge:'left'}:key==='windows'?{at}:{type:t,at});
   if($('magnet').checked && (canvas.hidden||walking) && (key==='walls'&&t!=='angled'||key==='doors')){
     const guides=moveOnPlan(current(),x,y,cloneFloor(plan),snapRadius());
-    if(guides.length) $('hint').textContent='Snapped to wall '+(guides[0].wall+1);
+    if(guides.length) $('hint').textContent='Snapped to '+standsIn(guides[0].wall);
   }
 });
 function section(now,before,text){ // the settings of a plan or of one floor, rewriting only the lists that changed

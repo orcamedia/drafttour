@@ -333,6 +333,40 @@ class EditorBrowser(unittest.TestCase):
             while page.evaluate('past.length'): page.click('#undo')
             self.assertEqual(page.evaluate('yaml()'), original)
 
+            page, drag, build = start('_starter')                         # doors in a glass partition
+            original = page.evaluate('yaml()')
+            page.evaluate("edit(()=>{plan.partitions[0]={line:[200,3600,4900,3600]};plan.doors.push({at:[2000,4000,2900,4150],swing:'down',hinge:'left'});})")
+            page.select_option('#objects', 'doors-3')
+            drag((2450, 4075), (2450, 3640))
+            expect(page.locator('#hint')).not_to_contain_text('wall')
+            raw, built = build()
+            self.assertEqual(raw['doors'][3], dict(at=[2000, 3580, 2900, 3620], swing='down', hinge='left'))
+            self.assertTrue(built.floors[0].doors[3].screen)
+            self.assertEqual(built.warnings, [])
+            self.assertEqual(page.evaluate('(d=>[d.screen,d.leaves[0].glass])(doorGeometry(plan.doors[3]))'), [True, True])
+            self.assertTrue(page.evaluate('obstacles=walkObstacles(),canStand(2450,3600)&&!canStand(1200,3600)'))
+            page.select_option('#objects', 'partitions-0')                # the door moves along
+            page.fill('#y', '3900')
+            page.press('#y', 'Tab')
+            self.assertEqual(build()[0]['doors'][3]['at'], [2000, 3880, 2900, 3920])
+            drag((4900, 3900), (4900, 4900))                              # and turns along
+            raw, built = build()
+            self.assertTrue(raw['doors'][3].get('line'))
+            self.assertTrue(built.floors[0].doors[3].screen)
+            page.fill('#s-long', '2000')                                  # too short for it
+            page.press('#s-long', 'Tab')
+            expect(page.locator('#hint')).to_contain_text('would no longer fit')
+            self.assertEqual(build()[0]['doors'][3], raw['doors'][3])
+            page.fill('#s-angle', '0')
+            page.press('#s-angle', 'Tab')
+            raw, built = build()
+            self.assertTrue(built.floors[0].doors[3].screen)
+            page.select_option('#objects', 'doors-3')
+            page.mouse.click(*page.evaluate("(()=>{const p=new DOMPoint(2450,3905).matrixTransform(drawing.getScreenCTM());return [p.x,p.y]})()"))
+            self.assertEqual(page.evaluate('selected'), 'doors-3')        # the partition does not cover its door
+            while page.evaluate('past.length'): page.click('#undo')
+            self.assertEqual(page.evaluate('yaml()'), original)
+
             page, drag, build = start('reef-house')
             original = page.evaluate('yaml()')
             index = page.evaluate('plan.walls.findIndex(w=>w.path)')

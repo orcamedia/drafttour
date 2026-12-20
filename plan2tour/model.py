@@ -333,7 +333,10 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             mid = Point(pose.x, pose.d)
             near = [(LineString([q[:2], q[2:]]).distance(mid), k) for q, k in m.slants]
             near += [(box(*q).distance(mid), min(q[2] - q[0], q[3] - q[1])) for q in m.walls]
-            off, t = min(near) if near else (1e9, 0)
+            for q in raw.get('partitions') or []:
+                if isinstance(q, dict) and isinstance(q.get('line'), list) and len(q['line']) == 4 and all(number(a) for a in q['line']):
+                    near.append((LineString([q['line'][:2], q['line'][2:]]).distance(mid), max(40, q['thickness'] if number(q.get('thickness')) else 0)))
+            off, t = min(near, key=lambda q: q[0]) if near else (1e9, 0)
             if off > 250: bad.append(f'{w}: its line does not follow a wall'); return None
         return pose, [-long / 2, -t / 2, long / 2, t / 2]
     for i, c in enumerate(raw.get('columns') or []):
@@ -396,7 +399,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             extra = doors.fold(at, v, s, firsts, bool(o.get('glass', False)))
             leaves = extra.pop('leaves')
         hole = [at[0], at[1] - frame, at[2], at[3] + frame] if v else [at[0] - frame, at[1], at[2] + frame, at[3]]
-        m.doors.append(NS(at=at, hole=hole, v=v, frame=frame, leaves=leaves, double=dbl or kind == 'panel', lift=None, outside=bool(o.get('outside')), pose=pose,
+        m.doors.append(NS(at=at, hole=hole, v=v, frame=frame, leaves=leaves, double=dbl or kind == 'panel', lift=None, screen=False, outside=bool(o.get('outside')), pose=pose,
                           slide=kind, fold=folded, **{'arrow': [], 'park': [], 'back': [], 'block': [], 'rail': None, **extra}))
     for l, d in zip(m.lifts[::-1], m.doors[::-1] if not bad else ()): d.lift = l
     for i, o in enumerate(raw.get('windows') or []):
@@ -507,6 +510,8 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         m.items.append(NS(type=t, at=at, x=(at[0] + at[2]) / 2, d=(at[1] + at[3]) / 2, w=b if r % 2 else a, l=a if r % 2 else b,
                           turn=r, angle=angle, hang=tall if got and hangs == 'ceiling' and 'above_floor' not in o else None, model=str(o['model']) if got else None, files=files, area=rotate(box(*at), angle, mid), opts=opts, added=added, solid=not (added or t in ('rug', 'decor') or got and hangs or o.get('walk_through'))))
 
+    if bad: stop()
+    doors.in_partitions(m, raw.get('doors') or [], unary_union(m.wall_boxes + slanted))
     solid_walls = unary_union(m.wall_boxes + slanted + [shape_of(w) for w in m.windows])
     m.slab = 300
     m.height = height or m.ceiling + m.slab
@@ -687,7 +692,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     for i, d in enumerate(m.doors):
         place = lambda q: d.pose.poly(q) if d.pose else box(*q)
         where = f'door {i + 1} near {shape_of(d).centroid.x:.0f}, {shape_of(d).centroid.y:.0f}'
-        plain = unary_union([m.wall_shape, d.cut]).buffer(1)
+        plain = unary_union([m.wall_shape, d.cut] + [LineString(q).buffer(100, cap_style='flat') for p in m.partitions if d.screen or p.thickness for q in p.lines]).buffer(1)
         for q in d.back:
             g = place(q)
             if g.difference(plain).area > .03 * g.area:
@@ -705,13 +710,6 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     stuff = [solid_walls.difference(unary_union(doorways))] + [box(x - w / 2, d - l / 2, x + w / 2, d + l / 2) for x, d, w, l in m.columns]
     stuff += [i.area for i in m.items if i.solid] + [st.hole for st in m.stairs + m.below] + [r.hole for r in m.over] + ceilings.low_places(m)
     for p in m.partitions:
-        a, b = (p.line[1], p.line[3]) if p.v else (p.line[0], p.line[2])
-        p.segs = []
-        for g0, g1 in [*p.gaps, [b, b]]:
-            if g0 - a > 1: p.segs.append([a, g0])
-            a = g1
-        put = p.pose.out if p.pose else lambda x, d: (x, d)
-        p.lines = [(put(p.line[0], u), put(p.line[0], v)) if p.v else (put(u, p.line[1]), put(v, p.line[1])) for u, v in p.segs]
         stuff += [LineString(q).buffer(1 + p.thickness / 2) for q in p.lines]
     free = shell.buffer(-BODY).difference(unary_union(stuff).buffer(BODY))
     prepare(free)

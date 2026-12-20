@@ -1,8 +1,12 @@
-"""Sliding and folding doors: where the leaves stand when open, their rail, and what they need around them.
+"""Sliding and folding doors: where the leaves stand when open, their rail, and what they need around them. And doors in partitions.
 
 The result uses the same description as a swinging leaf (a start point, the direction it runs in, its width and the side its
 thickness goes to), so viewer/scene.js draws both. The editor has the same sums in editor/walk.js.
 """
+import math
+
+from shapely.geometry import LineString
+
 KINDS = dict(wall='hangs on the face of the wall', pocket='slides into the wall', panel='glass panels inside the opening')
 
 
@@ -63,3 +67,52 @@ def fold(at, v, s, firsts, glass):
         joint = [hinge[0] + s[0] * wide, hinge[1] + s[1] * wide]
         leaves.append(dict(h=joint, open=[-s[0], -s[1]], shut=shut, w=wide, glass=glass, fold=-1, pair=1))
     return dict(leaves=leaves, arrow=[], park=[], back=[], block=[], rail=None)
+
+
+def pieces(a, b, gaps):
+    """What is left of a line from a to b without its gaps."""
+    out = []
+    for p, q in [*sorted(gaps), [b, b]]:
+        if p - a > 1: out.append([a, p])
+        a = max(a, q)
+    return out
+
+
+def in_partitions(m, given, walls):
+    """A door placed on a partition makes its own opening there. In a glass one it is a glass door, unless the plan says otherwise.
+
+    given: the doors as written in the plan. walls: what is solid, where a door needs no partition. The editor has the same sums in editor/shape.js.
+    """
+    same = lambda x, d: (x, d)
+    for p in m.partitions:
+        put = p.pose.out if p.pose else same
+        (ax, ad), (bx, bd) = put(*p.line[:2]), put(*p.line[2:])
+        long = math.hypot(bx - ax, bd - ad)
+        ux, ud = (bx - ax) / long, (bd - ad) / long
+        start = p.line[1] if p.v else p.line[0]
+        p.doors = []
+        for o, d in zip(given, m.doors):
+            out = d.pose.out if d.pose else same
+
+            def ends(q):
+                mid = (q[0] + q[2]) / 2 if d.v else (q[1] + q[3]) / 2
+                return [out(*k) for k in (((mid, q[1]), (mid, q[3])) if d.v else ((q[0], mid), (q[2], mid)))]
+            along = lambda k: (k[0] - ax) * ux + (k[1] - ad) * ud
+            clear = ends(d.at)
+            if any(abs((x - ax) * ud - (y - ad) * ux) > 60 or not -1 <= along((x, y)) <= long + 1 for x, y in clear): continue
+            if LineString(clear).buffer(1).intersection(walls).area > LineString(clear).buffer(1).area / 2: continue
+            u, v = sorted(along(k) for k in ends(d.hole))
+            p.doors.append([start + max(0, u), start + min(long, v)])
+            if p.thickness < 40:
+                d.screen = True
+                if 'glass' not in o:
+                    for leaf in d.leaves: leaf['glass'] = True
+        gaps = []
+        for a, b in sorted([*p.gaps, *p.doors]):
+            if gaps and a <= gaps[-1][1]: gaps[-1] = [gaps[-1][0], max(b, gaps[-1][1])]
+            else: gaps.append([a, b])
+        a, b = (p.line[1], p.line[3]) if p.v else (p.line[0], p.line[2])
+        p.shown = pieces(a, b, gaps if p.drawn else p.doors)     # on the drawing
+        if p.doors: p.gaps = gaps
+        p.segs = pieces(a, b, p.gaps)
+        p.lines = [(put(p.line[0], u), put(p.line[0], v)) if p.v else (put(u, p.line[1]), put(v, p.line[1])) for u, v in p.segs]
