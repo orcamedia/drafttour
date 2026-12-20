@@ -48,7 +48,7 @@ function cloneFloor(fields){
 }
 function snapshot(){
   const copy=all.floors?{...all,floors:all.floors.map(cloneFloor)}:cloneFloor(all);
-  return {all:copy,floor,selected,layer,sheetModel};
+  return {all:copy,floor,selected,layer,sheetModel,models};
 }
 const planIn=state=>state.all.floors?.[state.floor]||state.all;
 function remember(state=snapshot()){
@@ -60,7 +60,7 @@ function restore(from,to){
   if(!from.length) return;
   to.push(snapshot());
   const reset=sheetModel!==from.at(-1).sheetModel;
-  ({all,floor,selected,layer,sheetModel}=from.pop());
+  ({all,floor,selected,layer,sheetModel,models}=from.pop());
   firstPoint=null;tracing=false;
   lightGesture=null;
   if(layer!=='objects'&&!canvas.hidden&&!walking) mode(false);
@@ -70,17 +70,17 @@ function restore(from,to){
 }
 function show(){ // after all or floor changed
   if(libraryOpen) showFurniture(false);
-  if(sheetModel ? models[0]!==sheetModel : models!==DATA.models){
-    models=sheetModel?[sheetModel]:DATA.models;
+  const changed=M!==models[floor];
+  if(changed){
     X=Math.max(...models.map(m=>m.X));Y=Math.max(...models.map(m=>m.Y));span=Math.max(X,Y);
     $('title').textContent=sheetModel?all.name:DATA.name;
     $('floor').replaceChildren(...models.map((m,i)=>new Option(m.title||'Floor '+(i+1),i)));
     $('floor').hidden=models.length<2;
   }
-  const changed=M!==models[floor];
   plan=all.floors?.[floor]||all; M=models[floor];
   if(changed){walkVersion='';newFloor();}
   $('floor').value=floor;
+  if(floorsOpen) syncLevels();
   refresh();
 }
 function edit(fn){remember();fn();refresh();}
@@ -146,7 +146,7 @@ function refresh(){
   historyButtons();
   $('referenceTools').hidden=!isRaster(plan.reference?.image);
   $('trace').classList.toggle('active',tracing);
-  $('fitPlan').hidden=!sheetModel||!plan.walls.length;
+  $('fitPlan').hidden=!sheetModel||!!all.floors||!plan.walls.length;
   $('trace').setAttribute('aria-pressed',String(tracing));
   layerUI();
   $('objects').replaceChildren(new Option(layer==='rooms'?'Select a room':layer==='dimensions'?'Select a dimension':'Select an object',''),...entries().map(o=>new Option(o.name,o.id)));
@@ -207,7 +207,7 @@ function draw(){
     M.voids.map(q=>`<polygon points="${q.ring.join(' ')}" fill="#dfe7ec" stroke="#8fa3b0" stroke-width="18" stroke-dasharray="90 60"/>`).join('')+
     `<g opacity="${measuring ? .38 : 1}" pointer-events="${measuring?'none':'auto'}">`+
     list.map(q=>`<g data-id="${q.id}"><title>${q.name}</title>${symbol(q)}</g>`).join('')+'</g>'+
-    snapGuides(drag?.guides||[])+
+    stairOverlay()+snapGuides(drag?.guides||[])+
     (firstPoint?`<circle cx="${firstPoint[0]}" cy="${firstPoint[1]}" r="${6/drawing.getScreenCTM().a}" fill="#d44d11"/>`:'')+
     (layer==='rooms'?'':plan.rooms.map(r=>label(...roomCentre(r),r.name)).join(''))+
     (measuring?measureOverlay():label(X/2,-span*.034,X+' mm')+label(-span*.059,Y/2,Y+' mm'))+
@@ -222,6 +222,7 @@ const snapRadius=()=>Math.min(200,12/drawing.getScreenCTM().a);
 const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(drawing.getScreenCTM().inverse());
 drawing.onpointerdown=e=>{
   if(drag||e.button!==0) return;
+  if(floorsOpen&&floor<models.length-1&&!placing) return centreStair(point(e));
   if(piece) return dropPiece(e);
   if(libraryOpen) showFurniture(false);
   if(placing) return positionView(point(e));
@@ -314,7 +315,18 @@ function section(now,before,text){ // the settings of a plan or of one floor, re
   }
   return Object.values(parts);
 }
+// Floors were added, removed or connected. Keep the text of everything that did not change.
+function levelsYaml(){
+  const lines=(now,before={},text={})=>Object.entries(now).filter(([key,v])=>v!==undefined&&key!=='floors').map(([key,v])=>{
+    if(Object.hasOwn(text,key)&&JSON.stringify(v)===JSON.stringify(before[key])) return text[key].trimEnd()+'\n';
+    return key+':'+(Array.isArray(v)&&v.length&&typeof v[0]==='object'?'\n'+v.map(o=>'  - '+JSON.stringify(o)).join('\n'):' '+JSON.stringify(v))+'\n';
+  });
+  const was=i=>sheetModel?[]:raw.floors?[raw.floors[i],source.floors[i]]:i?[]:[raw,source.plan]; // a single floor became the ground floor
+  return lines(all,...(sheetModel?[]:[raw,source.plan])).join('\n')+'\nfloors:\n'+
+    all.floors.map((f,i)=>'  - '+lines(f,...was(i)).join('').trimEnd().replaceAll('\n','\n    ')+'\n').join('\n');
+}
 function yaml(){
+  if(all.floors&&models!==DATA.models) return levelsYaml();
   if(sheetModel) return Object.entries(all).map(([k,v])=>k+': '+JSON.stringify(v)).join('\n')+'\n';
   const fields={...source.plan};
   for(const key of ['sun','lighting']){
@@ -470,6 +482,7 @@ canvas.onpointermove=e=>{
 };
 canvas.onlostpointercapture=()=>orbit=null;
 function mode(preview,live=false){
+  if(floorsOpen&&(preview||live)) showLevels(false);
   cancelPiece();
   if(walking){
     stopSteps();
@@ -508,6 +521,7 @@ $('stage').onwheel=e=>{e.preventDefault();magnify(e.deltaY<0?1.1:1/1.1);};
 window.addEventListener('resize',()=>{if(canvas.hidden||walking) draw();if(!canvas.hidden) paint();});
 window.addEventListener('keydown',e=>{
   if($('tourDialog').open||$('importDialog').open) return;
+  if(floorsOpen&&e.key==='Escape'){showLevels(false);return;}
   if(lightingOpen&&e.key==='Escape'){showLighting(false);return;}
   if(materialsOpen&&e.key==='Escape'){showMaterials(false);return;}
   if(libraryOpen){
@@ -549,6 +563,7 @@ window.addEventListener('keydown',e=>{
   }
   if(e.key==='Delete'&&selected) $('remove')?.click();
 });
+setupLevels();
 setupLighting();
 setupMaterials();
 setupFurniture();

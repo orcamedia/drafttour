@@ -116,7 +116,8 @@ function setView(at,look,room){
 }
 function syncFloor(){
   obstacles=walkObstacles();
-  const start=sheetModel?.start??DATA.starts[floor];
+  const original=sheetModel?(floor===0?sheetModel.start:null):DATA.starts[floor];
+  const start=original??{at:models[floor-1]?.stairs[0]?.head||[X/2,Y/2]};
   if(!view) setView(start.at,start.look);
   else if(!canStand(view.x,view.y)){
     const at=[view.x,view.y], room=roomAtView(...at);
@@ -143,6 +144,9 @@ function moveView(forward,side,ms){
 function markView(){
   const mark=$('walker');
   if(!walking||!mark) return;
+  const link=nearbyStair();
+  $('crossLevel').hidden=!link;
+  if(link) $('crossLevel').textContent=link.up?'Go upstairs ↑':'Go downstairs ↓';
   mark.setAttribute('visibility',view?'visible':'hidden');
   if(!view) return;
   mark.setAttribute('transform','translate('+view.x+' '+view.y+') rotate('+(view.yaw*180/Math.PI)+') scale('+(1/drawing.getScreenCTM().a)+')');
@@ -221,6 +225,7 @@ function newFloor(){ // another floor on screen: its rooms, and a fresh place to
   $('jump').replaceChildren(new Option('Go to room…',''),...plan.rooms.map((r,i)=>new Option(r.name,i)));
 }
 function setupWalk(){
+  $('crossLevel').onclick=crossLevel;
   $('walk').onclick=()=>mode(false,true);
   $('placeView').onclick=()=>togglePlacement(!placing);
   newFloor();

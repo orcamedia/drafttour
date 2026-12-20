@@ -320,6 +320,45 @@ class EditorBrowser(unittest.TestCase):
                     page.close()
             browser.close()
 
+    def test_stairs_leave_the_doors_free(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            browser = runtime.chromium.launch()
+            editor.write(model.load(root / 'projects/_starter/plan.yaml'), base / 'editor.html')
+            page = browser.new_page()
+            page.set_content((base / 'editor.html').read_text())
+            def export():
+                with page.expect_download() as download:
+                    page.click('#export')
+                return download.value.path().read_text()
+            before = export()
+            page.click('#browseLevels')
+            page.click('#addLevel')
+            page.select_option('#floor', '0')
+            def put(shape, up, x, y, w, d):
+                page.select_option('#stairShape', shape)
+                page.select_option('#stairUp', up)
+                for field, value in zip(('X', 'Y', 'W', 'D'), (x, y, w, d)):
+                    page.fill(f'#stair{field}', str(value))
+                page.click('#saveStair')
+                return page.locator('#floorNote')
+            expect(put('u', 'down', 1200, 2200, 2100, 3400)).to_contain_text('block the way to')    # in front of the entrance
+            expect(put('straight', 'up', 2200, 1000, 900, 3600)).to_contain_text('block the way to') # against its open leaf
+            self.assertEqual(page.evaluate('M.stairs.length'), 0)
+            expect(put('straight', 'down', 2700, 900, 900, 4000)).to_contain_text('Connected')
+            after = export()
+            (base / 'draft.yaml').write_text(after)
+            m = model.load(base / 'draft.yaml')
+            self.assertEqual(len(m.floors[0].stairs), 1)
+            self.assertEqual([w for f in m.floors for w in f.warnings if 'open door' in w or 'reached' in w], [])
+            self.assertGreater(after.count('\n'), before.count('\n'))        # one thing to a line, as before the change
+            self.assertLess(max(map(len, after.splitlines())), 400)
+            text = {line.strip() for line in after.splitlines()}
+            kept = before.split('\ntour:')[0]                                 # the new room joins the tour
+            self.assertEqual([line for line in kept.splitlines() if line.strip() and line.strip() not in text], [])
+            browser.close()
+
     def test_crooked_scan(self):
         root = Path(__file__).resolve().parents[1]
         sheet = Image.new('RGB', (1200, 1000), (250, 246, 236))            # yellowed paper, 10 mm to a pixel
