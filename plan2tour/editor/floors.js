@@ -119,6 +119,45 @@ function centreStair({x,y}){
   for(const [i,v] of [x,y].entries()) $(stairFields[i]).value=Math.round((v-Number($(stairFields[i+2]).value)/2)/step)*step;
   stairPreview();
 }
+// Places you can walk to from a landing, with every door standing open as in the tour.
+function reachFrom(at){
+  const cell=100,nx=Math.ceil(X/cell),ny=Math.ceil(Y/cell),free=new Uint8Array(nx*ny),seen=new Uint8Array(nx*ny);
+  const centre=k=>[(k%nx+.5)*cell,(Math.floor(k/nx)+.5)*cell];
+  const leaves=(plan.doors||[]).flatMap(d=>{
+    const {pose,leaves}=doorGeometry(d);
+    return leaves.map(q=>[q.h,q.h.map((v,i)=>v+q.open[i]*q.w)].map(p=>pose?posed(pose,p):p));
+  });
+  const clear=p=>leaves.every(([a,b])=>{
+    const {l,along}=beside(p,a,b),t=Math.max(0,Math.min(1,along/l));
+    return Math.hypot(p[0]-a[0]-(b[0]-a[0])*t,p[1]-a[1]-(b[1]-a[1])*t)>=bodyRadius+20;
+  });
+  for(let k=0;k<free.length;k++){const p=centre(k);free[k]=Number(canStand(...p)&&clear(p));}
+  const near=(p,most)=>{
+    let best=-1,least=most;
+    for(let k=0;k<free.length;k++) if(free[k]){const [x,y]=centre(k),d=Math.hypot(x-p[0],y-p[1]);if(d<least){least=d;best=k;}}
+    return best;
+  };
+  const queue=[near(at,600)];
+  if(queue[0]<0) return {room:()=>false,point:()=>false};
+  seen[queue[0]]=1;
+  for(const k of queue) for(const [j,inside] of [[k-1,k%nx],[k+1,k%nx<nx-1],[k-nx,k>=nx],[k+nx,k<nx*(ny-1)]])
+    if(inside&&free[j]&&!seen[j]){seen[j]=1;queue.push(j);}
+  return {room:r=>queue.some(k=>roomAtView(...centre(k))===r),point:p=>{const k=near(p,400);return k>=0&&!!seen[k];}};
+}
+function cutOff(landing,hole){ // what could be reached before the stairs were there, and no longer can
+  const open=reachFrom(landing);
+  obstacles=[...obstacles,hole];
+  const now=reachFrom(landing);
+  const room=plan.rooms.find(r=>open.room(r)&&!now.room(r));
+  if(room) return room.name;
+  for(const d of (plan.doors||[]).filter(d=>d.outside)){
+    const {pose,v,at:[x,y,b,e]}={...doorGeometry(d),at:upright(d).at};
+    for(const p of v?[[x-300,(y+e)/2],[b+300,(y+e)/2]]:[[(x+b)/2,y-300],[(x+b)/2,e+300]]){
+      const q=pose?posed(pose,p):p;
+      if(insideRing(M.outline,q)&&open.point(q)&&!now.point(q)) return 'an entrance';
+    }
+  }
+}
 function validateLanding(s,index){
   const saved={floor,plan,M,obstacles};
   try{
@@ -140,7 +179,10 @@ function validateLanding(s,index){
           throw Error('Clear the stair footprint on the '+where+' floor.');
       }
       obstacles=walkObstacles();
-      if(!canStand(...(upper?s.head:s.foot))) throw Error('Leave clear space at the '+where+' landing.');
+      const landing=upper?s.head:s.foot;
+      if(!canStand(...landing)) throw Error('Leave clear space at the '+where+' landing.');
+      const cut=cutOff(landing,s.hole);
+      if(cut) throw Error('These stairs block the way to '+cut+' on the '+where+' floor.');
     }
   }finally{({floor,plan,M,obstacles}=saved);}
 }

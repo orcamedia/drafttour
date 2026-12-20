@@ -315,11 +315,18 @@ function section(now,before,text){ // the settings of a plan or of one floor, re
   }
   return Object.values(parts);
 }
+// Floors were added, removed or connected. Keep the text of everything that did not change.
+function levelsYaml(){
+  const lines=(now,before={},text={})=>Object.entries(now).filter(([key,v])=>v!==undefined&&key!=='floors').map(([key,v])=>{
+    if(Object.hasOwn(text,key)&&JSON.stringify(v)===JSON.stringify(before[key])) return text[key].trimEnd()+'\n';
+    return key+':'+(Array.isArray(v)&&v.length&&typeof v[0]==='object'?'\n'+v.map(o=>'  - '+JSON.stringify(o)).join('\n'):' '+JSON.stringify(v))+'\n';
+  });
+  const was=i=>sheetModel?[]:raw.floors?[raw.floors[i],source.floors[i]]:i?[]:[raw,source.plan]; // a single floor became the ground floor
+  return lines(all,...(sheetModel?[]:[raw,source.plan])).join('\n')+'\nfloors:\n'+
+    all.floors.map((f,i)=>'  - '+lines(f,...was(i)).join('').trimEnd().replaceAll('\n','\n    ')+'\n').join('\n');
+}
 function yaml(){
-  if(all.floors&&models!==DATA.models){
-    // A structural edit can move single-floor keys or add/remove entire floors.
-    return Object.entries(all).map(([k,v])=>!sheetModel&&k==='date'?source.plan.date.trimEnd():k+': '+JSON.stringify(v)).join('\n')+'\n';
-  }
+  if(all.floors&&models!==DATA.models) return levelsYaml();
   if(sheetModel) return Object.entries(all).map(([k,v])=>k+': '+JSON.stringify(v)).join('\n')+'\n';
   const fields={...source.plan};
   for(const key of ['sun','lighting']){

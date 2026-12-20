@@ -231,7 +231,7 @@ On the lower floor, choose **New staircase** or select an existing one. Pick a
 straight, L-shaped or U-shaped stair, set the direction of the first flight and
 choose which way to turn. Click the plan to centre the preview or enter the
 footprint in millimetres. Leave both landing markers clear on their respective
-floors. Click **Add stairs** or **Update stairs** to apply the preview.
+floors. Stairs that would cut off a room or an entrance are refused, counting doors as standing open. Click **Add stairs** or **Update stairs** to apply the preview.
 
 In **Walk**, approach a landing and choose **Go upstairs** or **Go downstairs**
 to check the other end. The generated tour takes visitors along the steps.

@@ -686,6 +686,26 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             warn.append(f'room "{r.name}": cannot be reached on foot from the start. Add a door or gap, or check what blocks the way')
         if r.look is None:                                  # look at the far corner of the main rect
             r.look = max(r.polys[0], key=lambda k: (k[0] - r.stand[0]) ** 2 + (k[1] - r.stand[1]) ** 2)
+    # in the tour doors stand open while you pass, so leaves must not close off the way
+    leaves = [LineString([put(*q['h']), put(*(h + v * q['w'] for h, v in zip(q['h'], q['open'])))]) for o in m.doors for put in (o.pose.out if o.pose else lambda x, d: (x, d),) for q in o.leaves]
+    if leaves or m.stairs:
+        shut = unary_union(leaves).buffer(BODY + 20)
+        prepare(shut)
+        clear = [k for k, open_cell in enumerate(cells) if open_cell and not contains_xy(shut, *center(k))]
+        if clear:
+            close = lambda p: min(clear, key=lambda k: math.dist(center(k), p))
+            left, q = set(clear), deque({close(m.start['at']), *((close(p) for p, _ in ways) if m.below else ())})
+            left -= set(q)
+            while q:
+                u = q.popleft()
+                for v, ok in ((u - 1, u % m.nx), (u + 1, u % m.nx < m.nx - 1), (u - m.nx, True), (u + m.nx, True)):
+                    if ok and v in left: left.remove(v); q.append(v)
+            for st in m.stairs:
+                if close(st.foot) in left:
+                    warn.append(f'the foot of the stairs near {st.foot[0]:.0f}, {st.foot[1]:.0f} cannot be reached on foot from the start, with the doors standing open')
+            for r in m.rooms:
+                if cell_at(r.stand) in seen and close(r.stand) in left:
+                    warn.append(f'room "{r.name}": an open door closes off the way from the start. Turn the door to open the other way, or leave more room beside it')
     m.runs, last = [], False                                # run lengths, blocked first
     for c in cells:
         if not m.runs or c != last:

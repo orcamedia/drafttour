@@ -76,6 +76,19 @@ console.log(JSON.stringify(JSON.parse(process.argv[1]).map(s=>staircase(s,3150))
                 self.assertEqual(result['landings'], [vars(q) for q in expected.landings])
                 self.assertTrue(Polygon(result['hole']).equals(expected.hole))
 
+    def test_open_door_beside_the_stairs(self):
+        def warnings(swing):
+            raw = yaml.safe_load((ROOT / 'projects/_starter/plan.yaml').read_text())
+            ground = {k: raw.pop(k) for k in list(raw) if k in model.KEYS['floor'].split() and k not in ('name', 'ceiling', 'door_height')}
+            next(d for d in ground['doors'] if d.get('outside'))['swing'] = swing
+            names = [r['name'] for r in ground['rooms']]
+            raw['floors'] = [dict(ground, name='Ground', stairs=[dict(at=[2200, 1000, 3100, 4600], up='up')]),
+                             dict(name='Upper', outline=ground['outline'], walls=[], rooms=[dict(name='Loft', shape=ground['outline'])])]
+            raw['tour'] = [*names, 'Loft']
+            return [w for f in self.load(raw).floors for w in f.warnings if 'open door' in w]
+        self.assertEqual(warnings('down'), [])                             # outwards
+        self.assertTrue(any('Bathroom' in w for w in warnings('up')))      # into the room, against the foot of the stairs
+
     def test_every_kind_of_stairs(self):
         for up in stairs.AHEAD:
             for shape, at in (('straight', [0, 0, 1000, 4500]), ('l', [0, 0, 3200, 3200]), ('u', [0, 0, 2100, 3600])):
