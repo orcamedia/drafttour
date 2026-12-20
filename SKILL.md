@@ -111,7 +111,10 @@ Changing only `exposure` reuses the existing bake. The tour uses live lighting u
 ## 6. Hand over
 
 - Give the paths of the DXF, PDF, room schedule and `-tour.html`, and list the assumptions from `notes`.
-- For comments and sign-off, build with `--review` and hand over `-review.html`. The client downloads a `.json` file and sends
+- For a single offline client presentation, build with `--packet` and deliver `-packet.html`. Include optional stills with
+  `--packet-photo "Room name" image.png` per room. Clients can comment and sign off under Review, then use Download reviewed HTML
+  and send that copy back. The original stays unchanged.
+- For pinned comments and sign-off, build with `--review` and hand over `-review.html`. The client downloads a `.json` file and sends
   it back. The page is not protected, so say that anyone who has it can see the plan.
 - The tour is one file that opens with a double-click. VR works only from an `https://` address. `--vr` serves the tour
   to a headset on the same Wi-Fi until it is stopped: run it only when the person asks, and tell them that anyone on

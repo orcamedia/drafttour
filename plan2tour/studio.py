@@ -290,6 +290,12 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == '/import':
                 return self.respond(200, json.dumps(read_drawing(body), default=str, allow_nan=False).encode(), 'application/json')
             if self.path == '/generate':
+                if self.headers.get('X-Client-Packet') == '1':
+                    from .packet import studio_page
+                    m = model.parse(model.read_yaml(body), Path('draft.yaml'), studio.project)
+                    with studio.lock:
+                        page = studio_page(m)
+                    return self.respond(200, page, 'text/html; charset=utf-8')
                 page, key = studio.build(body)
                 return self.respond(200, page, 'text/html; charset=utf-8', key)
             url = studio.share(body)
