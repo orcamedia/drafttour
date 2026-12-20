@@ -27,7 +27,7 @@ KEYS = dict(
           'context fittings finishes stairs lifts', wall='path thickness', stairs='at up shape turn width leave',
     door='at line thickness hinge swing slide fold double inset outside glass', window='at line thickness sill head glazed joints', hood='at sill head',
     partition='line gaps gaps_on_plan thickness', item='type at face added seats size walk_through above_floor plants ends height material chairs angle model above', fitting='type at line length height along',
-    room='name rects shape size floor ceiling label label_height pin stand look short brightness', dim='across down between offset line from mm suffix tour_only', label='text at height',
+    room='name rects shape size floor ceiling label label_height pin stand look short brightness photo', dim='across down between offset line from mm suffix tour_only', label='text at height',
     context='lines rects arcs', reference='image mm_per_px origin_px', start='at look')
 
 
@@ -544,6 +544,8 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             continue
         for key in ('stand', 'pin', 'look'):
             point(o, key, w, key == 'stand')
+        if o.get('photo') is not None and (not isinstance(o['photo'], str) or not o['photo'].strip()):
+            bad.append(f'{w}: photo has to be the name of a picture in the project folder')
         if o.get('shape'):                                 # any outline, for rooms with walls at an angle
             if not isinstance(o['shape'], list) or len(o['shape']) < 3 or not all(nums(p, 2, w) for p in o['shape']): bad.append(f'{w}: shape needs three or more [x, d] points'); continue
             free_form = Polygon(o['shape'])
@@ -585,7 +587,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if not isinstance(o.get('brightness', 1), (int, float)) or not .3 <= o.get('brightness', 1) <= 3: bad.append(f'{w}: brightness must be between 0.3 and 3 (1 is normal)'); continue
         m.rooms.append(NS(name=str(o['name']), rects=rs, free_form=free_form, polys=[[list(p) for p in o['shape']]] if free_form else [[[a, b], [c1, b], [c1, e], [a, e]] for a, b, c1, e in rs], size=size, box=[round(B[2] - B[0]), round(B[3] - B[1])], area=round(U.area / 1e6, 2),
                           tile=o.get('floor') == 'tile', label=o.get('label', str(o['name']).upper()), label_height=o.get('label_height', 220),
-                          pin=o.get('pin', c), stand=o.get('stand', c), look=o.get('look'), U=U, over=over, heights=(m.ceiling, m.ceiling), short=str(o['short']) if o.get('short') else None, brightness=o.get('brightness', 1)))
+                          pin=o.get('pin', c), stand=o.get('stand', c), look=o.get('look'), U=U, over=over, heights=(m.ceiling, m.ceiling), short=str(o['short']) if o.get('short') else None, brightness=o.get('brightness', 1), photo=o.get('photo')))
     m.labels = [NS(text=str(o['text']), at=o['at'], height=o.get('height', 220)) for i, o in enumerate(raw.get('labels') or [])
                 if keys(o, 'label', f'label {i + 1}', ('text', 'at'))]
     for i, o in enumerate(raw.get('dimensions') or []):

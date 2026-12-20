@@ -620,6 +620,7 @@ setupTours();
 setupSave();
 setupBuild();
 setupDetails();
+setupPhotos();
 setupRenders();
 setupLayers();
 setupWalk();

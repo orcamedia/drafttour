@@ -1,26 +1,19 @@
 """A portable client packet. Only include sheets and images selected for this build."""
 import base64
 import hashlib
-import io
 import json
 import tempfile
 from pathlib import Path
 
-from PIL import Image, ImageOps
 from shapely.geometry import Point
 
-from . import brand, cad, pricing, schedule, web
+from . import brand, cad, photos, pricing, schedule, web
 
 HERE = Path(__file__).with_name('packet')
 
 
 def picture(path):
-    with Image.open(path) as image:
-        image.thumbnail((1920, 1920))
-        image = ImageOps.exif_transpose(image).convert('RGB')
-        data = io.BytesIO()
-        image.save(data, 'JPEG', quality=88)
-    return 'data:image/jpeg;base64,' + base64.b64encode(data.getvalue()).decode()
+    return 'data:image/jpeg;base64,' + base64.b64encode(photos.shrink(path)).decode()
 
 
 def attachment(path, mime):
@@ -36,14 +29,15 @@ def inventory(floor):
                    depth=round(item.l), suggested=item.added)
 
 
-def write(m, dest, tour, sheets, photos=()):
-    """sheets is a list of (directory, stem) pairs in floor order."""
+def write(m, dest, tour, sheets, chosen=(), home=None):
+    """sheets is a list of (directory, stem) pairs in floor order. chosen photos go before those named in the plan,
+    which are looked up in home, the project folder. Returns the problems with those."""
     rooms = schedule.rows(m)
     for row in rooms:
         row['size'] = schedule.mm_pair(row)
         row['height'] = schedule.high(row['ceiling'])[0]
     images = {}
-    for name, path in photos:
+    for name, path in chosen:
         full = [f"{r['floor']} / {r['room']}" for r in rooms]
         found = [i for i, r in enumerate(rooms) if name in (r['room'], full[i])]
         if not found:
@@ -54,6 +48,13 @@ def write(m, dest, tour, sheets, photos=()):
         if found[0] in images:
             raise ValueError(f'Duplicate photo for {name}')
         images[found[0]] = picture(path)
+    problems = []
+    for i, room in enumerate(r for f in m.floors for r in f.rooms):
+        if home and room.photo and i not in images:
+            try:
+                images[i] = picture(photos.find(room.photo, home))
+            except (OSError, ValueError) as e:
+                problems.append(f'The photo of {room.name} is not in the client packet: {e}')
     pages = []
     for i, (floor, (folder, stem)) in enumerate(zip(m.floors, sheets, strict=True)):
         pages.append(dict(title=floor.title or f'Floor {i+1}', gross=round(floor.gross, 2),
@@ -75,9 +76,10 @@ def write(m, dest, tour, sheets, photos=()):
     page = (HERE / 'index.html').read_text().replace('/*PACKET_JS*/', script)
     data = json.dumps(payload, separators=(',', ':'), allow_nan=False).replace('<', r'\u003c')
     dest.write_text(page.replace('PACKET_DATA', data))
+    return problems
 
 
-def studio_page(m):
+def studio_page(m, home=None):
     with tempfile.TemporaryDirectory() as folder:
         out = Path(folder)
         sheets = []
@@ -87,5 +89,5 @@ def studio_page(m):
             cad.draw(floor, out, stem, scale)
             sheets.append((out, stem))
         web.write(m, out/'tour.html')
-        write(m, out/'packet.html', out/'tour.html', sheets)
+        write(m, out/'packet.html', out/'tour.html', sheets, home=home)
         return (out/'packet.html').read_bytes()

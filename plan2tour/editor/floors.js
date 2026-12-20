@@ -46,6 +46,7 @@ function addLevel(copy){
   for(const room of level.rooms){
     const label=name+' · '+room.name;
     room.name=label;
+    delete room.photo; // it shows the room below
     for(let j=2;taken.has(room.name);j++) room.name=label+' '+j;
     taken.add(room.name);
   }

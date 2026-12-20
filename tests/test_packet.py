@@ -55,7 +55,7 @@ class ClientPacket(unittest.TestCase):
     def test_floors_share_one_scale(self):
         m = model.load(ROOT/'projects/reef-house/plan.yaml')
         with patch.object(packet.cad, 'fit', side_effect=[50, 100]), patch.object(packet.cad, 'draw') as draw, \
-                patch.object(packet, 'write', side_effect=lambda m, dest, *rest: dest.write_bytes(b'page')):
+                patch.object(packet, 'write', side_effect=lambda m, dest, *rest, **more: dest.write_bytes(b'page')):
             packet.studio_page(m)
         self.assertEqual([c.args[3] for c in draw.call_args_list], [100, 100])
 
