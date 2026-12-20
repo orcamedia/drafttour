@@ -186,10 +186,19 @@ If the client has a DXF, most of the plan can be read from it:
 
     .venv/bin/python build.py --new "Acme House" --dxf acme.dxf
 
+A PDF that comes from a CAD program works too, with the scale of the drawing:
+
+    .venv/bin/python build.py --new "Acme House" --pdf acme.pdf --scale 100
+
+Add `--page 2` for another page, and `--crop 5,5,70,95` to read only a part, in percent of the page. Scans have no lines: import them
+in [Studio](#drop-in-a-pdf-image-dxf-or-dwg).
+
 This writes a first draft of `plan.yaml` with the walls, doors, windows, columns, room names, dimensions and known
 furniture blocks, builds it, and draws it over the client's drawing in `output/check-against-original.png`. **It is a
 draft: compare the two before using it.** Whatever could not be worked out is printed, and listed at the top of the file.
 
+- With an AI agent, the [import skill](.agents/skills/plan2tour-import/SKILL.md) tells it how to compare the draft with the drawing,
+  correct it, or remake a plan that cannot be imported.
 - It goes by layer and block names (English, and some German, French and Spanish). If it finds no walls, it lists the
   layers. Then say which is which: `--layer "XYZ=wall" --layer "ABC=door"`.
 - Walls are read from pairs of parallel lines, doors from their swing arcs, sliding doors from panels drawn beside, in or

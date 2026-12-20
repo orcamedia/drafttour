@@ -607,7 +607,8 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         a, b = span
         if abs(abs(b - a) - o['mm']) > .01:
             bad.append(f'{w}: the plan says {o["mm"]} but {"down" if v else "across"} [{a}, {b}] measures {abs(b - a):g}. Fix the positions, not the number')
-        f = o.get('from', shell.bounds[0] if v else shell.bounds[1]); f = f if isinstance(f, list) else [f, f]
+        near, far = (shell.bounds[0], shell.bounds[2]) if v else (shell.bounds[1], shell.bounds[3])
+        f = o.get('from', far if o['line'] > far else near); f = f if isinstance(f, list) else [f, f]
         if not nums(f, 2, f'{w} from'): continue
         m.dims.append(NS(free=None, v=v, a=a, b=b, line=o['line'], ext=f, mm=o['mm'], suffix=str(o.get('suffix', '')), tour_only=bool(o.get('tour_only'))))
     ctx = raw.get('context') or {}

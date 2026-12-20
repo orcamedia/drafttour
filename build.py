@@ -8,6 +8,7 @@
   .venv/bin/python build.py --studio             choose, start and edit projects in the browser
   .venv/bin/python build.py --new "Acme House"   start the project acme-house from the example
   .venv/bin/python build.py --new "Acme House" --dxf plan.dxf    start from a client's CAD drawing
+  .venv/bin/python build.py --new "Acme House" --pdf plan.pdf --scale 100    the same from a PDF made by a CAD program
 
 Projects are kept in Documents/Plan2tour/projects. For another place, set PLAN2TOUR_HOME, or add --projects some/folder to any of these.
 """
@@ -16,7 +17,7 @@ import re
 import shutil
 import sys
 from pathlib import Path
-from plan2tour import check, dxf, firm, model, output, places, serve
+from plan2tour import check, dxf, firm, model, output, pdf, pdf_lines, places, serve
 from plan2tour.workspace import HOME
 
 
@@ -25,8 +26,12 @@ def main():
     ap.add_argument('project', nargs='?', help='folder name of the project')
     ap.add_argument('--new', metavar='NAME', help='start a new project')
     ap.add_argument('--dxf', '--dwg', dest='dxf', metavar='FILE', type=Path, help='with --new: read walls, doors, windows, rooms and furniture from a DXF drawing, or from a DWG if a converter is installed')
+    ap.add_argument('--pdf', metavar='FILE', type=Path, help='with --new: read the lines of a PDF that comes from a CAD program. Needs --scale')
+    ap.add_argument('--scale', type=float, metavar='N', help='with --pdf: the scale of the drawing, 100 for 1:100')
+    ap.add_argument('--page', type=int, default=1, help='with --pdf: which page')
+    ap.add_argument('--crop', metavar='L,T,R,B', help='with --pdf: read only this part, in percent of the page from its top left corner, such as 5,5,70,95')
     ap.add_argument('--units', choices=list(dxf.UNITS), help='with --dxf: the unit it was drawn in, if it is guessed wrong')
-    ap.add_argument('--layer', metavar='NAME=KIND', action='append', default=[], help='with --dxf: what a layer or block holds: ' + ', '.join(dxf.KINDS) + '. Can be repeated')
+    ap.add_argument('--layer', metavar='NAME=KIND', action='append', default=[], help='with --dxf or --pdf: what a layer or block holds: ' + ', '.join(dxf.KINDS) + '. Can be repeated')
     ap.add_argument('--bake', action='store_true', help='work out the realistic light in Blender')
     ap.add_argument('--samples', type=int, default=256, help='bake quality: 64 is a quick look, 256 is normal')
     ap.add_argument('--render', action='store_true', help='render perspective PNGs from room viewpoints')
@@ -54,8 +59,20 @@ def main():
         shelf.check()
     except places.NoAccess as error:
         sys.exit(str(error))
-    if a.dxf and not a.new:
-        ap.error('--dxf starts a new project: add --new "Name"')
+    if (a.dxf or a.pdf) and not a.new:
+        ap.error('--dxf and --pdf start a new project: add --new "Name"')
+    if a.dxf and a.pdf:
+        ap.error('give one drawing, --dxf or --pdf')
+    if a.pdf and not (a.scale and 1 <= a.scale <= 5000):
+        ap.error('--pdf needs the scale of the drawing, such as --scale 100 for 1:100')
+    crop = (0, 0, 1, 1)
+    if a.crop:
+        try:
+            crop = tuple(float(v) / 100 for v in a.crop.split(','))
+        except ValueError:
+            crop = ()
+        if len(crop) != 4 or not (0 <= crop[0] < crop[2] <= 1 and 0 <= crop[1] < crop[3] <= 1):
+            ap.error('write --crop as left,top,right,bottom in percent, such as 5,5,70,95')
     if a.new:
         slug = re.sub(r'[^a-z0-9]+', '-', a.new.lower()).strip('-')
         if not slug:
@@ -63,13 +80,19 @@ def main():
         to = shelf.own / slug
         if shelf.taken(slug):
             sys.exit(f'{next(r / slug for r in shelf.roots() if (r / slug).exists())} already exists')
-        if a.dxf:
+        if a.dxf or a.pdf:
             kinds = dict(q.rsplit('=', 1) for q in a.layer if '=' in q)
             if len(kinds) < len(a.layer) or set(kinds.values()) - set(dxf.KINDS):
                 ap.error('write --layer "NAME=KIND", with one of: ' + ', '.join(dxf.KINDS))
             try:
-                m = dxf.read(a.dxf.expanduser(), a.units, kinds)
-            except dxf.ImportProblem as e:
+                if a.pdf:
+                    data = a.pdf.expanduser().read_bytes()
+                    if not pdf.page(data, a.page)['lines']:
+                        sys.exit('This page has no lines to read: it is a scan or a photo. Use Import in Studio, or trace it. Agents: see "Remake" in .agents/skills/plan2tour-import/SKILL.md')
+                    m = pdf_lines.read(data, a.pdf.name, a.page, crop, a.scale, kinds)
+                else:
+                    m = dxf.read(a.dxf.expanduser(), a.units, kinds)
+            except (dxf.ImportProblem, pdf.PdfError, OSError) as e:
                 sys.exit(str(e))
             dxf.write(m, a.new, to)
             dxf.report(m)
@@ -77,7 +100,7 @@ def main():
             a.project = slug
         else:
             to.mkdir(parents=True)
-        if not a.dxf:
+        if not (a.dxf or a.pdf):
             src = (HOME / '_starter' / 'plan.yaml').read_text()
             quoted = '"' + a.new.replace('\\', '\\\\').replace('"', '\\"') + '"'
             (to / 'plan.yaml').write_text(re.sub(r'^name:.*$', lambda _: 'name: ' + quoted, src, count=1, flags=re.M))

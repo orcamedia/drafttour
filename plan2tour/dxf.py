@@ -6,6 +6,7 @@ linework on a window layer. Everything found is a draft: the build draws it over
 Inside this file coordinates are first taken as drawn, then turned and scaled to plan coordinates: mm, x to the right,
 d down, with 0,0 at the outer top-left corner.
 """
+import base64
 import copy
 import io
 import math
@@ -1232,13 +1233,19 @@ def write(m, name, folder):
         pen.line([px(s.a), px(s.b)], fill='#222222', width=max(1, round(s.w / per)))
     for n in m.raw.names:
         pen.text(px(n.at), n.text[:40], fill='#777777', anchor='mm')
-    img.save(folder / 'source' / 'drawing.png')
+    picture, origin, sheet = 'drawing.png', [round(pad / per, 2)] * 2, getattr(m, 'sheet', None)
+    if sheet:                                              # the page of a PDF
+        kind, data = sheet.image.split(';base64,')
+        picture, per, origin = 'drawing.' + kind.split('/')[1], sheet.mm_per_px, sheet.origin
+        (folder / 'source' / picture).write_bytes(base64.b64decode(data))
+    else:
+        img.save(folder / 'source' / picture)
 
     L = [f'# First draft, read from {m.name}. Check it against output/check-against-original.png and correct it here.',
          '# Every setting is explained in projects/_starter/plan.yaml.', '#']
     L += ['# To check:'] + [f'#   - {w}' for w in m.warn] if m.warn else []
     L += ['', f'name: {quote(name)}', 'ceiling: 2700                    # not in the drawing: ask the client', 'door_height: 2100',
-          f'reference: {{image: source/drawing.png, mm_per_px: {per}, origin_px: [{round(pad / per, 2)}, {round(pad / per, 2)}]}}', '',
+          f'reference: {{image: source/{picture}, mm_per_px: {per}, origin_px: [{origin[0]}, {origin[1]}]}}', '',
           'outline: [' + ', '.join(f'[{x - ox}, {y - oy}]' for x, y in m.outline) + ']', '', 'walls:']
     L += [f'  - {R(w)}' for w in sorted(m.walls, key=lambda w: (w[4], w[1], w[0]))]
     if m.lean.walls:

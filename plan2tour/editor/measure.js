@@ -324,7 +324,7 @@ function measureOverlay(){
       svg+=`<g transform="translate(${(p[0]+q[0])/2} ${(p[1]+q[1])/2}) rotate(${tilt})">${note(0,-5*px,o.dim.mm+(o.dim.suffix||'')+' mm')}</g>`;
       for(const [k,[u,v]] of [p,q].entries()) svg+=active?handle(u,v,k,'move'):`<circle cx="${u}" cy="${v}" r="${3*px}" fill="${color}"/>`;
     }else{
-      const dim=o.dim,[a,b]=dim[dimAxis(dim)],line=dim.line,edge=dim.from??bounds(M.outline)[dim.down?0:1];
+      const dim=o.dim,[a,b]=dim[dimAxis(dim)],line=dim.line,all=bounds(M.outline),near=dim.down?0:1,edge=dim.from??all[line>all[near+2]?near+2:near];
       const from=Array.isArray(edge)?edge:[edge,edge];
       const pos=(u,v)=>dim.down?[v,u]:[u,v];
       const first=pos(a,line),last=pos(b,line);

@@ -12,6 +12,9 @@ For a furniture layout from a written brief, follow the [layout skill](.agents/s
 once the room geometry is available. It includes a model catalogue and a placement checker.
 For an existing plan, start there and skip tracing.
 
+When there is a PDF, DXF or DWG, or an import went wrong, follow the [import skill](.agents/skills/plan2tour-import/SKILL.md).
+It shows what each layer was taken for, lists the correction for each kind of mistake, and explains how to remake a drawing that cannot be imported.
+
 ## Set up once
 
 If `SKILL/.venv` is missing, follow "Install" in `SKILL/README.md`. Then, from the person's working folder:
@@ -39,8 +42,7 @@ it is the reference for the format. Replace the example's contents, do not add t
   - Import one floor at a time, each as its own project. Then join the drafts under `floors` in one `plan.yaml`. Every draft
     starts at its own top left corner, so shift all positions of a smaller floor until the same stairs lie on top of each
     other. The stairs are often drawn on both floors: keep only those of the lower one. Room names must differ between floors.
-- A PDF from a CAD program can be imported in Studio at its drawn size: choose the page, set the scale, and check what each layer or
-  colour was taken for. A scanned PDF is read as a picture, so correct its sizes with the written dimensions. The person has to do this in the browser.
+- A PDF from a CAD program is read in the same way: `--pdf plan.pdf --scale 100`, with `--page` and `--crop` if needed. A scan has to be traced.
 - Without a DXF, look at the whole image, then enlarged crops of every part. List each written dimension, wall, door and its swing (or `slide`),
   window, column and fixture.
 - If the scan is crooked, straighten the image before you measure: one degree moves the end of a 10 m wall by 175 mm.
