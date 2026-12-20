@@ -50,27 +50,14 @@ function fitPlan(){
   const [x,y,b,d]=spread(plan).map(Math.round), width=b-x, height=d-y;
   if(width<500||height<500) return $('hint').textContent='Trace walls on at least two sides first';
   edit(()=>{
-    const by=([u,v])=>[u-x,v-y], box=at=>at.length===2?by(at):slide(at,-x,-y);
-    const {doc,model}=newSheet(all.name,width,height);
-    const rooms=all.rooms.flatMap(r=>{
-      const room={...r};
-      for(const key of ['pin','stand','look']) if(r[key]) room[key]=by(r[key]);
-      if(r.shape) return [{...room,shape:r.shape.map(by)}];
-      room.rects=r.rects.map(box).map(([i,j,k,l])=>[Math.max(i,0),Math.max(j,0),Math.min(k,width),Math.min(l,height)]).filter(([i,j,k,l])=>k-i>1&&l-j>1);
-      return room.rects.length?[room]:[];
+    const {doc,model}=newSheet(all.name,width,height), moved=movedPlan(all,-x,-y);
+    const rooms=moved.rooms.flatMap(r=>{
+      if(r.shape) return [r];
+      const rects=r.rects.map(([i,j,k,l])=>[Math.max(i,0),Math.max(j,0),Math.min(k,width),Math.min(l,height)]).filter(([i,j,k,l])=>k-i>1&&l-j>1);
+      return rects.length?[{...r,rects}]:[];
     });
-    all={...all,outline:doc.outline,rooms:rooms.length?rooms:doc.rooms,walls:all.walls.map(w=>Array.isArray(w)?box(w):{...w,path:w.path.map(by)})};
-    for(const key of ['doors','windows','items']) if(all[key]) all[key]=all[key].map(o=>o.line?{...o,line:slide(o.line,-x,-y)}:{...o,at:box(o.at)});
-    if(all.dimensions) all.dimensions=all.dimensions.map(o=>{
-      if(o.between) return {...o,between:slide(o.between,-x,-y)};
-      const [key,along,side]=o.down?['down',y,x]:['across',x,y], move=v=>Array.isArray(v)?v.map(u=>u-side):v-side;
-      return {...o,[key]:o[key].map(v=>v-along),line:o.line-side,...(o.from===undefined?{}:{from:move(o.from)})};
-    });
-    if(all.reference){
-      const {mm_per_px:k,origin_px:[i,j]}=all.reference;
-      all.reference={...all.reference,origin_px:[i+x/k,j+y/k]};
-    }
-    if(M.found) model.found=M.found.map(s=>({...s,at:box(s.at)}));
+    if(M.found) model.found=M.found.map(s=>({...s,at:slide(s.at,-x,-y)}));
+    all={...moved,outline:doc.outline,rooms:rooms.length?rooms:doc.rooms};
     plan=all;sheetModel=model;models=[model];selected='';tracing=false;firstPoint=null;
     show();
   });

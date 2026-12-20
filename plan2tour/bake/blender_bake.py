@@ -60,12 +60,13 @@ style = []
 mats = {k: material(k, linear(c)) for k, c in S['mats'].items()}
 
 # ---------- flat panels
+FULL = [[0, 0], [1, 0], [1, 1], [0, 1]]                                # its corners, or the part of it that is there
 P = S['panels']
 o, u, v, nrm = (np.array([p[k] for p in P]) for k in 'ouvn')
 for g in {p['g'] for p in P}:
     for mt in {p['mat'] for p in P if p['g'] == g}:
         i = [k for k, p in enumerate(P) if p['g'] == g and p['mat'] == mt]
-        q = np.stack([o[i], o[i] + u[i], o[i] + u[i] + v[i], o[i] + v[i]], 1).reshape(-1, 3)
+        q = np.stack([o[i] + u[i] * a[:, None] + v[i] * b[:, None] for a, b in np.array([P[k].get('cut', FULL) for k in i], float).transpose(1, 2, 0)], 1).reshape(-1, 3)
         ob = mesh(f'{g}-{mt}', W(q), np.arange(len(q)).reshape(-1, 4).tolist(), mats[mt])
         if g == 'style': style.append(ob)
 size = S['size']
@@ -76,7 +77,7 @@ for k, p in enumerate(P):
     nu, nv = (h, w) if turn else (w, h)                               # pixels along u and along v
     iu, iv = (min(.008, L * .2) / L for L in p['len'])
     f = lambda a, n, i: i + (a * n - .5) / (n - 1) * (1 - 2 * i)      # patch edge -> place on the panel
-    for a, b in ((0, 0), (1, 0), (1, 1), (0, 1)):
+    for a, b in p.get('cut', FULL):
         q.append(o[k] + u[k] * f(a, nu, iu) + v[k] * f(b, nv, iv) + nrm[k] * .002)
         t.append(((x + (b if turn else a) * w) / size, (y + (a if turn else b) * h) / size))
 atlas = measuring(mesh('atlas', W(np.array(q)), np.arange(len(q)).reshape(-1, 4).tolist(), material('m-atlas', (.8,) * 3, img['atlas']), t))
@@ -114,7 +115,8 @@ def ears(rings):                                                      # points a
 
 def sheet(name, y, up, mat, image=None, rings=None):
     ring, ear = ears(rings or [plan['outline']])
-    vs = np.column_stack([ring[:, 0], np.full(len(ring), y), ring[:, 1]])
+    h, hx, hd = y if isinstance(y, (list, tuple)) else (y, 0, 0)        # flat, or a slope: the height at 0, 0 and what it gains to the right and down the plan
+    vs = np.column_stack([ring[:, 0], h + hx * ring[:, 0] + hd * ring[:, 1], ring[:, 1]])
     fs = []
     for f in ear:
         a, b, c = (ring[i] for i in f)
@@ -124,19 +126,40 @@ def sheet(name, y, up, mat, image=None, rings=None):
     return mesh(name, W(vs), fs, mat if not image else material('m-' + name, (.8,) * 3, image), uv)
 
 
-gaps = {'floor': [v['ring'] for v in plan['voids']], 'roof': [q['hole'] for q in plan['stairs']]}
+gaps = {'floor': [v['ring'] for v in plan['voids'] if not v.get('open')], 'roof': [q['hole'] for q in plan['stairs']]}
+tilt = lambda p, down=0: [p[0] / 1000 - down, p[1], p[2]]
 boards = material('floorboards', linear(S['mats']['floor']))
 for rings in plan['floor']: sheet('slab', 0, True, boards, rings=rings)
 for rings in plan['roof']: sheet('roof', H, False, mats['ceil'], rings=rings)
+for s in plan.get('tops', []) + plan.get('caps', []):                  # rooms with their own ceiling, and the roof over them
+    for rings in s['polys']: sheet('roof', tilt(s['plane']), False, mats['ceil'], rings=rings)
+for q in plan.get('open', []):                                        # rooms open to the floor above end in a plain box
+    top = q['top'] / 1000
+    for rings in q['polys']:
+        sheet('lid', top, False, mats['ceil'], rings=rings)
+        for r in rings:
+            r = np.array(r, float) / 1000
+            for a, b in zip(r, np.roll(r, -1, 0)):
+                mesh('shaft', W(np.array([(a[0], H, a[1]), (b[0], H, b[1]), (b[0], top, b[1]), (a[0], top, a[1])])), [[0, 1, 2, 3]], mats['wall'])
+for v in plan['voids']:                                               # the floor of an open room lies a storey lower, but a lid here keeps its colour in the light
+    if v.get('open'): sheet('lid', -plan['slab']['drop'] / 1000 - .02, True, boards, rings=[v['ring']])
 for r in gaps['floor']:                                               # close the stair openings, so that no daylight comes in from the next floor
     sheet('lid', -plan['slab']['drop'] / 1000 - .02, True, material('below', (.4,) * 3), rings=[r])
-for q in plan['stairs']:
+for q in (q for q in plan['stairs'] if not q.get('inside')):
     r, top = np.array(q['hole'], float) / 1000, q['rise'] / 1000 + 2.3
     sheet('lid', top, False, mats['ceil'], rings=[q['hole']])
     for a, b in zip(r, np.roll(r, -1, 0)):
         mesh('shaft', W(np.array([(a[0], H, a[1]), (b[0], H, b[1]), (b[0], top, b[1]), (a[0], top, a[1])])), [[0, 1, 2, 3]], mats['wall'])
 floor = measuring(sheet('floor', .002, True, None, img['floor']))
-ceil = measuring(sheet('ceiling', H - .002, False, None, img['ceil']))
+if plan.get('tops') or plan.get('open'):                              # one measured sheet, made of every ceiling
+    many = [sheet('ceiling', H - .002, False, None, img['ceil'], rings) for rings in plan['roof']] + [sheet('ceiling', tilt(s['plane'], .002), False, None, img['ceil'], rings) for s in plan.get('tops', []) for rings in s['polys']]
+    for ob in many[1:]: ob.data.materials.clear(); ob.data.materials.append(many[0].data.materials[0])
+    bpy.ops.object.select_all(action='DESELECT')
+    for ob in many: ob.select_set(True)
+    bpy.context.view_layer.objects.active = many[0]
+    bpy.ops.object.join()
+    ceil = measuring(many[0])
+else: ceil = measuring(sheet('ceiling', H - .002, False, None, img['ceil']))
 k, low = 60, -.05 - plan['y'] / 1000
 mesh('ground', np.array([(-k, -k, low), (k, -k, low), (k, k, low), (-k, k, low)], float), [[0, 1, 2, 3]], material('ground', (.35,) * 3))
 

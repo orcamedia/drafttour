@@ -10,7 +10,7 @@ function daylightSky(T,settings){
 // Use a small, spatially distributed set of fittings for the live preview.
 // Full area lighting and bounced light are computed by the optional Blender bake.
 function liveFittings(lights){
-  const pool=lights.filter(l=>l.g==='ceil'&&l.dir[1]<-.5).sort((a,b)=>b.e-a.e);
+  const pool=lights.filter(l=>l.g==='ceil'&&!l.bake&&l.dir[1]<-.5).sort((a,b)=>b.e-a.e);
   const chosen=[];
   while(pool.length&&chosen.length<4){
     const light=pool.shift();
