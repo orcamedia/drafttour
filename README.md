@@ -20,7 +20,18 @@ decimal inches (`5' 8.9"`).
 
 ## Install
 
-**On a Mac**, nothing has to be installed first:
+**The Mac app** needs nothing else and works offline. It is new, so there is no download yet: [make it yourself](#make-the-mac-app).
+Open the disk image, drag **Plan2tour** into **Applications** and open it from there. Studio opens in your browser; keep the app
+open while you work, and quit it when you are done.
+
+- The app is not signed yet, so macOS blocks a downloaded copy the first time. Open **System Settings → Privacy & Security** and choose
+  **Open Anyway**.
+- To update, quit it and drag the new one over the old one. To remove it, put it in the Trash. Your projects are
+  [kept somewhere else](#where-projects-are-kept) either way.
+- Room pictures work at once. The tour check needs Google Chrome, and realistic light needs [Blender](https://www.blender.org) 5.
+- Publishing to GitHub and the other options of `build.py` need the folder version below.
+
+**From the folder on a Mac**, nothing has to be installed first either:
 
 1. On the [project page](https://github.com/orcamedia/plan2tour), choose **Code**, then **Download ZIP**, and open the file.
 2. Put the folder where you want to keep it, such as your home folder.
@@ -991,6 +1002,19 @@ One server can run Studio for the whole firm, so nobody else installs anything. 
   available either; save a DWG as DXF first.
 - **Without Docker:** `PLAN2TOUR_PASSWORD='...' .venv/bin/python build.py --serve 8080` does the same on a computer where the program is
   installed.
+
+## Make the Mac app
+
+On a Mac with [uv](https://docs.astral.sh/uv/) and Apple's Command Line Tools (`xcode-select --install`):
+
+    mac/build.sh            # for this Mac
+    mac/build.sh x86_64     # for Intel Macs
+
+The disk image, about 190 MB, is written to `dist/`. It contains Python, the packages, Node, the renderer and the three examples. Only
+files that are in git are put in, never your own projects. The app runs on macOS 14 or newer.
+
+`mac/Plan2tour.swift` is the app itself: a small window that starts `build.py --studio --app` and stops it again. What Studio
+says is in `~/Library/Logs/Plan2tour.log`.
 
 ## Licence and credits
 

@@ -162,6 +162,12 @@ def filter_strip(data, wrap, exposure, steps):
     return (255*mapped.clip(0, 1)**(1/2.2)).astype('uint8')
 
 
+def tracer():
+    """The renderer made ready beforehand, as in the Mac app, or None. Otherwise it is compiled for every batch."""
+    ready = os.getenv('PLAN2TOUR_TRACE')
+    return ready if ready and Path(ready).is_file() else None
+
+
 def tools():
     compiler = shutil.which(os.environ['CXX']) if os.getenv('CXX') else shutil.which('c++') or shutil.which('clang++')
     return compiler, shutil.which(os.getenv('NODE') or 'node')
@@ -172,6 +178,8 @@ def missing():
     compiler, node = tools()
     if not node:
         return 'Rendering needs Node.js. Install it from nodejs.org, then try again.'
+    if tracer():
+        return ''
     # A new Mac has a stand-in for the compiler, which only offers to install the real one.
     if not compiler or sys.platform == 'darwin' and compiler == '/usr/bin/c++' and subprocess.run(['/usr/bin/xcode-select', '-p'], capture_output=True).returncode:
         return 'Rendering needs Apple’s Command Line Tools. Run xcode-select --install in Terminal, then try again.' if sys.platform == 'darwin' else 'Rendering needs a C++17 compiler.'
@@ -182,7 +190,7 @@ def run(m, out, rooms=(), still=True, panorama=False, width=1280, samples=16, jo
     job = job or jobs.Job()
     shots = cameras(m, rooms, still, panorama, width, samples)
     compiler, node = tools()
-    if not compiler or not node:
+    if not (compiler or tracer()) or not node:
         raise RenderError('Rendering requires Node.js and a C++17 compiler. Set NODE and CXX to their executable paths.')
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
@@ -191,8 +199,9 @@ def run(m, out, rooms=(), still=True, panorama=False, width=1280, samples=16, jo
             if code:
                 raise RenderError(f'{args[0]} exited with {code}. {errors[-1000:]}')
         job.at(0, 'Preparing the model')
-        binary = folder/('trace.exe' if os.name == 'nt' else 'trace')
-        invoke(Path(compiler).absolute(), '-O3', '-std=c++17', '-pthread', HERE/'trace.cpp', '-o', binary)
+        binary = tracer() or folder/('trace.exe' if os.name == 'nt' else 'trace')
+        if not tracer():
+            invoke(Path(compiler).absolute(), '-O3', '-std=c++17', '-pthread', HERE/'trace.cpp', '-o', binary)
         scene = dict(floors=[web.data(f, m.floors) for f in m.floors], models=models.used(m.floors))
         (folder/'scene.json').write_text(json.dumps(scene, allow_nan=False))
         invoke(Path(node).absolute(), HERE/'export.js')

@@ -203,6 +203,22 @@ class StudioJobs(unittest.TestCase):
             with self.assertRaisesRegex(studio.StudioError, 'switched off'):
                 call('{}')
 
+    def test_the_mac_app(self):
+        with subprocess.Popen([sys.executable, '-u', 'build.py', '--studio', '--app', '--projects', str(self.shelf)], cwd=ROOT, env=os.environ | dict(BROWSER='false'),
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as process:
+            self.assertRegex(process.stdout.readline(), r'^Open http://127\.0\.0\.1:\d+/ ')     # mac/Plan2tour.swift looks for this
+            self.assertIsNone(process.poll())
+            process.stdin.close()                          # the app quit or crashed
+            self.assertEqual(process.wait(10), 0)
+
+    def test_a_ready_renderer_needs_no_compiler(self):
+        with patch.dict(os.environ, NODE=sys.executable, CXX='not-there'):
+            self.assertIn('Rendering needs', render.missing())
+            with patch.dict(os.environ, PLAN2TOUR_TRACE=sys.executable):
+                self.assertEqual(render.missing(), '')
+            with patch.dict(os.environ, PLAN2TOUR_TRACE='/not/there'):
+                self.assertIn('Rendering needs', render.missing())
+
     @unittest.skipIf(os.name == 'nt', 'signals')
     def test_closing_the_terminal_stops_the_program(self):
         code = f'''
