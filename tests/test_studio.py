@@ -33,6 +33,29 @@ class StudioTests(unittest.TestCase):
         handler.do_POST()
         return handler.respond.call_args.args
 
+    @patch('plan2tour.design.HTTPConnection')
+    def test_design(self, connect):
+        self.session.assistant = ''
+        job = json.dumps(dict(request='Make it cosy', rooms=['Study'], draft='private'))
+        self.assertEqual(self.request('/design', job)[0], 400)
+        self.session.assistant = 'test-model'
+        self.assertEqual(self.request('/design', job, Origin='https://example.org')[0], 403)
+        connect.assert_not_called()
+        response = connect.return_value.getresponse.return_value
+        response.status = 200
+        edits = [['light', 'warmer']]
+        response.read.return_value = json.dumps(dict(message=dict(content=json.dumps(dict(edits=edits))))).encode()
+        status, body, mime = self.request('/design', job)
+        self.assertEqual((status, json.loads(body), mime), (200, edits, 'application/json'))
+        connect.assert_called_once_with('127.0.0.1', 11434, timeout=60)
+        call = connect.return_value.request.call_args.args
+        self.assertEqual(call[:2], ('POST', '/api/chat'))
+        self.assertNotIn('private', call[2])
+        self.assertNotIn(self.session.token, call[2])
+        response.read.return_value = b'not JSON'
+        self.assertEqual(self.request('/design', job)[0], 400)
+        self.assertIsNone(self.session.key)
+
     def test_render_is_local_and_does_not_change_publish_key(self):
         draft = yaml.safe_dump(self.raw)
         key = self.request('/generate', draft)[3]

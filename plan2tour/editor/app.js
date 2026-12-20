@@ -146,6 +146,7 @@ function historyButtons(){
   saveButton();
 }
 function refresh(){
+  costSummary();
   syncShapes();
   if(materialsOpen) syncMaterials();
   if(lightingOpen) syncLighting();
@@ -354,7 +355,7 @@ function planYaml(){
   if(all.floors&&models!==DATA.models) return levelsYaml();
   if(sheetModel) return Object.entries(all).map(([k,v])=>k+': '+JSON.stringify(v)).join('\n')+'\n';
   const fields={...source.plan};
-  for(const key of ['sun','lighting','palette']){
+  for(const key of ['sun','lighting','palette','pricing']){
     if(JSON.stringify(raw[key])===JSON.stringify(all[key])) continue;
     if(all[key]) fields[key]=key+': '+JSON.stringify(all[key])+'\n';
     else delete fields[key];
@@ -602,10 +603,12 @@ window.addEventListener('keydown',e=>{
   if(e.key==='Delete'&&selected) $('remove')?.click();
 });
 setupLevels();
+setupPricing();
 setupLighting();
 setupMaterials();
 setupFurniture();
 setupFurnishing();
+setupDesignAssistant();
 setupImport();
 setupRoomScan();
 setupTours();
