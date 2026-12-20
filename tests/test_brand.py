@@ -1,5 +1,6 @@
 """Firm name, logo and disclaimer on the sheets and the tour."""
 import io
+import json
 import sys
 import tempfile
 import unittest
@@ -10,7 +11,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from plan2tour import cad, model, schedule, web
+from plan2tour import brand, cad, model, packet, schedule, web
 
 STARTER = ROOT / 'projects/_starter/plan.yaml'
 
@@ -74,6 +75,23 @@ class Brand(unittest.TestCase):
         for name in ('../secret.png', str(outside), 'link.png', 'missing.png'):
             with self.assertRaisesRegex(model.PlanError, 'brand.logo|inside the project'):
                 self.load(logo=name)
+
+    def test_logo_fits_its_place(self):
+        Image.new('RGB', (600, 100)).save(self.home / 'wide.png')
+        Image.new('RGB', (100, 300)).save(self.home / 'tall.png')
+        self.assertEqual([round(v, 1) for v in brand.fit(self.load(logo='wide.png'), 11, 30)], [30, 5])
+        self.assertEqual([round(v, 1) for v in brand.fit(self.load(logo='tall.png'), 11, 30)], [3.7, 11])
+        m = self.load(logo='wide.png', firm='Acme\n  Architects')
+        self.assertEqual(m.brand['firm'], 'Acme Architects')
+        cad.draw(m, self.home, 'wide')
+        text = next(e for e in ezdxf.readfile(self.home / 'wide.dxf').paperspace('A3 Sheet') if e.dxftype() == 'TEXT' and e.dxf.text == 'Acme Architects')
+        self.assertGreater(text.dxf.insert.x, 324 + 30)
+
+    def test_brand_reaches_the_client_packet(self):
+        page = packet.studio_page(self.load(firm='Acme </script>', logo='mark.png', disclaimer='Check sizes on site.')).decode()
+        data = json.loads(page.split('<script id="payload" type="application/json">')[1].split('</script>')[0])
+        self.assertEqual((data['brand']['firm'], data['brand']['disclaimer']), ('Acme </script>', 'Check sizes on site.'))
+        self.assertTrue(data['brand']['logo'].startswith('data:image/png;base64,'))
 
     def test_unknown_brand_setting(self):
         with self.assertRaisesRegex(model.PlanError, 'unknown setting'):

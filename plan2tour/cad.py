@@ -238,7 +238,7 @@ def draw(m, out, stem, scale=None):
     ax.set(xlim=(0, 420), ylim=(0, 297), aspect='auto')
     mark = getattr(m, 'brand', None) or {}
     if mark.get('path'):
-        brand.stamp(ax, m, 324, 273.5, 12, most=12)
+        brand.stamp(ax, m, 324, 273, 11, most=30 if mark.get('firm') else 80)
     with matplotlib.rc_context({'pdf.fonttype': 42}):
         fig.savefig(pdf, metadata={'Creator': 'plan2tour'})
     fig.savefig(out / f'{stem}.png')
@@ -264,10 +264,10 @@ def sheet(doc, m, scale, cx, cy):
     mark = getattr(m, 'brand', None) or {}
     title = m.name.upper()
     if mark.get('firm') or mark.get('path'):
-        left = X + (14 if mark.get('path') else 0)
+        left = X + (brand.fit(m, 11, 30)[0] + 3 if mark.get('path') else 0)     # beside the logo, which only the PDF and PNG show
         if mark.get('firm'):
             firm = mark['firm']
-            text(firm, left, 276, min(3.4, 70 / max(1, fonts.make_font('arial.ttf', 1).text_width(firm))))
+            text(firm, left, 277, min(3.4, (X + 82 - left) / max(1, fonts.make_font('arial.ttf', 1).text_width(firm))))
         text(title, X, 264, min(7, 80 / max(1, fonts.make_font('arial.ttf', 1).text_width(title))))
         text(m.title or 'Floor Plan', X, 255, 4.5)
         line(318, 249, 410, 249)

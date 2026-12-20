@@ -22,12 +22,12 @@ def read(raw, path, home=None):
         raise ValueError(f'brand: unknown setting "{extra[0]}". Allowed: firm, logo, disclaimer')
     out = {}
     if brand.get('firm') is not None:
-        firm = str(brand['firm']).strip()
+        firm = ' '.join(str(brand['firm']).split())
         if not firm or len(firm) > FIRM:
             raise ValueError(f'brand.firm: write the firm name, up to {FIRM} characters')
         out['firm'] = firm
     if brand.get('disclaimer') is not None:
-        note = str(brand['disclaimer']).strip()
+        note = ' '.join(str(brand['disclaimer']).split())
         if not note or len(note) > DISCLAIMER:
             raise ValueError(f'brand.disclaimer: write a short note, up to {DISCLAIMER} characters')
         out['disclaimer'] = note
@@ -100,13 +100,19 @@ def wrap(text, width):
     return lines + ([line] if line else [])
 
 
-def stamp(ax, m, x, y, height, most=28):
-    """Draw the logo on a sheet. Returns the width used, in mm."""
+def fit(m, height, most):
+    """Width and height of the logo on a sheet, in mm."""
     im = picture(m)
     if im is None:
-        return 0
-    width = height * im.width / max(im.height, 1)
-    if width > most:
-        height, width = most * im.height / max(im.width, 1), most
-    ax.imshow(im, extent=(x, x + width, y, y + height), zorder=5, interpolation='lanczos')
+        return 0, 0
+    scale = min(height / im.height, most / im.width)
+    return im.width * scale, im.height * scale
+
+
+def stamp(ax, m, x, y, height, most=28):
+    """Draw the logo on a sheet, in the middle of the given height. Returns the width used, in mm."""
+    width, tall = fit(m, height, most)
+    if width:
+        y += (height - tall) / 2
+        ax.imshow(picture(m), extent=(x, x + width, y, y + tall), zorder=5, interpolation='lanczos')
     return width

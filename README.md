@@ -685,7 +685,7 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 - Ceiling fittings are placed automatically. To design them, use `fittings` (track, pendant, downlight, panel, cove,
   aircon); the starter file shows each one.
 - Set the look with `palette` and `sun`, and lift a dark room with `brightness`. The starter file explains them.
-- Put the firm name, logo and a short disclaimer in `brand`. They appear on the A3 sheet, the room schedule and the tour. The logo is a PNG, JPEG or WebP inside the project folder. The DXF title block gets the firm name and disclaimer as text.
+- Put the firm name, logo and a short disclaimer in `brand`. They appear on the A3 sheet, the room schedule, the tour and the client packet. The logo is a PNG, JPEG or WebP inside the project folder. The DXF title block gets the firm name and disclaimer as text.
 - List every assumption in `notes`. Visitors see them under "What is assumed".
 
 - Give a room its own `ceiling` when it is higher, lower or sloped, or when it is open to the floor above. The starter file

@@ -111,7 +111,7 @@ Changing only `exposure` reuses the existing bake. The tour uses live lighting u
 
 ## 6. Hand over
 
-- Give the paths of the DXF, PDF, room schedule and `-tour.html`, and list the assumptions from `notes`. If `brand` is set, the sheets and the tour carry the firm name, logo and disclaimer.
+- Give the paths of the DXF, PDF, room schedule and `-tour.html`, and list the assumptions from `notes`. If `brand` is set, the sheets, the tour and the client packet carry the firm name, logo and disclaimer.
 - For a single offline client presentation, build with `--packet` and deliver `-packet.html`. Include optional stills with
   `--packet-photo "Room name" image.png` per room. Clients can comment and sign off under Review, then use Download reviewed HTML
   and send that copy back. The original stays unchanged.
