@@ -98,7 +98,7 @@ if (P.slab) { sheet('slab', whole(P.slab.polys), -.012, true, plain('#cfc8bc'), 
 if (!f.i) { const k = 1024 / (SIZE * 1.3), o = SIZE * .15, t = tex(1024, 1024, g => { g.filter = 'blur(14px)'; g.fillStyle = 'rgba(30,26,20,.5)'; g.beginPath(); P.outline.forEach((p, i) => g[i ? 'lineTo' : 'moveTo']((M(p[0]) + o) * k, (M(p[1]) + o) * k)); g.fill(); }), g = new T.PlaneGeometry(SIZE * 1.3, SIZE * 1.3); g.rotateX(-Math.PI / 2); g.translate(SIZE * .5, -.03, SIZE * .5); add('top', g, new T.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, opacity: .55 }), false).renderOrder = -1; }
 };
 FL.forEach(raise); scene.updateMatrixWorld(true);
-const DOORS = setupDoors(T, FL, scene, { M, posed });
+const DOORS = setupDoors(T, FL, scene, { M, posed, lit, baked: BAKED });
 
 // load the light images, then start drawing
 const colours = async (src, n) => { const i = await image(src), c = document.createElement('canvas'), V = new Uint8Array(n * 3); c.width = i.width; c.height = i.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; for (let k = 0; k < n; k++) for (let j = 0; j < 3; j++) V[k * 3 + j] = d[k * 4 + j]; return V; };
@@ -296,5 +296,5 @@ window.__kit = { vr: vr.state, quality: quality.state, floors: FL.map(f => f.P.t
   rooms: ROOMS.map(r => r.name), enter: i => enter(ROOMS[i]), free: () => ok(me.x, me.d), at: () => [me.x, me.d], inRoom: () => roomAt(me.x, me.d)?.name,
   ahead: () => { aim(); const list = FL.filter(f => f.g.base.visible).flatMap(f => ['base', 'style', 'ceil'].flatMap(n => f.g[n].children.filter(m => m.visible && !m.material.transparent))), q = [[0, 0], [-.35, 0], [.35, 0], [0, -.3]].map(([x, y]) => { ray.setFromCamera({ x, y }, cam); return ray.intersectObjects(list, false)[0]?.distance ?? 99; }); return Math.max(...q); },
   tour: () => { setMode('tour'); const bad = new Set(); let n = 0, p = [me.x, me.d]; for (; tour && n < 20000; n++) { step(.05); if (Math.hypot(me.x - p[0], me.d - p[1]) > 250) bad.add(`the tour jumps near ${Math.round(me.x)}, ${Math.round(me.d)} because there is no way through on foot`); if (!climb && !ok(me.x, me.d)) bad.add(`the tour goes through something near ${Math.round(me.x / 100) * 100}, ${Math.round(me.d / 100) * 100}`); p = [me.x, me.d]; } if (routeError) bad.add(routeError); return { bad: [...bad], done: !tour && !routeError, seconds: n * .05 }; } };
-ready.then(() => { say(''); apply(); drawDims(); requestAnimationFrame(frame); }, () => say('The light images could not be read. Reload the page to try again.'));
+ready.then(() => { if (BAKED) DOORS.light(); say(''); apply(); drawDims(); requestAnimationFrame(frame); }, () => say('The light images could not be read. Reload the page to try again.'));
 }

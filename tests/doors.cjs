@@ -2,7 +2,7 @@
 const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict');
 const T = require('../plan2tour/vendor/three.min.js');
 const source = file => fs.readFileSync(require.resolve('../plan2tour/viewer/'+file+'.js'),'utf8');
-const setup = vm.runInNewContext(source('doors')+'\nsetupDoors');
+const setup = vm.runInNewContext(source('doors')+'\nsetupDoors',{Uint8Array});
 const posed = vm.runInNewContext(source('app').split('\n').find(l=>l.startsWith('const posed ='))+'\nposed');
 const swing = {h:[0,0],shut:[1,0],open:[0,1],w:1000};
 function make(d) {
@@ -61,3 +61,11 @@ vm.runInNewContext(vr.slice(vr.indexOf('const point ='),vr.indexOf('const tick =
   T,doors,hands,active:0,held:true,aim:null,panel:{visible:false},floor:()=>f,DOTS:28,v3:(...args)=>new T.Vector3(...args)
 });
 assert.equal(item.to,1);
+
+// With baked light each side of a closed leaf takes the light its frame has on that side.
+const frame = new T.BoxGeometry(.05,2.1,.1).toNonIndexed().translate(-.025,1.05,0), shade = new Uint8Array(frame.attributes.position.count*3);
+for (let i=0;i<frame.attributes.position.count;i++) shade.fill(frame.attributes.normal.getZ(i)>0?200:80,i*3,i*3+3);
+const lit = setup(T,[{...f,VL:shade,SC:{parts:[{geo:frame,mat:'door',at:0}]},P:{...f.P,doors:[{leaves:[swing]}]}}],new T.Scene(),{M:x=>x/1000,posed,baked:true});
+lit.light();
+const face = lit.doors[0].leaves[0].children[0].geometry.attributes;
+for (let i=0;i<face.position.count;i++) if (Math.abs(face.normal.getZ(i))>.5) assert.equal(Math.round(face.light.getX(i)*255),face.normal.getZ(i)>0?200:80);

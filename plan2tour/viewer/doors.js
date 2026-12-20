@@ -1,12 +1,13 @@
 // Moving door leaves for the walkthrough. scene.js still draws the open leaves used by the light bake.
-function setupDoors(T, FL, scene, { M, posed }) {
+function setupDoors(T, FL, scene, { M, posed, lit = m => m, baked = false }) {
 const group = new T.Group(); scene.add(group);
 const mats = {
-  door: new T.MeshStandardMaterial({ color: '#bd9d78', roughness: .55 }),
-  black: new T.MeshStandardMaterial({ color: '#1d1d1e', roughness: .5 }),
+  door: lit(new T.MeshStandardMaterial({ color: '#bd9d78', roughness: .55 })),
+  black: lit(new T.MeshStandardMaterial({ color: '#1d1d1e', roughness: .5 })),
   glass: new T.MeshBasicMaterial({ color: 0xb9c5c0, transparent: true, opacity: .18, depthWrite: false })
 };
-const box = (mat, w, h, l) => { const m = new T.Mesh(new T.BoxGeometry(w, h, l), mats[mat]); m.castShadow = m.receiveShadow = mat !== 'glass'; if (mat === 'glass') m.renderOrder = 3; return m; };
+const box = (mat, w, h, l) => { const m = new T.Mesh(new T.BoxGeometry(w, h, l), mats[mat]); m.castShadow = m.receiveShadow = mat !== 'glass'; if (mat === 'glass') m.renderOrder = 3;
+  else if (baked) m.geometry.setAttribute('light', new T.BufferAttribute(new Uint8Array(m.geometry.attributes.position.count * 3).fill(150), 3, true)); return m; };
 const leafMesh = (leaf, DH) => {
   const g = new T.Group(), W = M(leaf.w), thick = .04;
   if (leaf.glass) {
@@ -65,6 +66,27 @@ const segments = item => item.leaves.map(m => m.userData.segment);
 for (const item of doors) {
   item.t = 0; place(item); item.closed = segments(item);
   item.t = 1; place(item); item.parked = segments(item);
+}
+// With baked light nothing else lights a moving leaf, so each side takes the light its door frame has on that side.
+function light() {
+  for (const { f, d, leaves } of doors) {
+    const ends = d.leaves.map(l => posed(d.pose, l.rest || l.h)), far = p => Math.min(...ends.map(([x, z]) => Math.hypot(p[0] - M(x), p[1] - M(z))));
+    const [[x, z], [u, v]] = [[0, 0], d.v ? [0, 1] : [1, 0]].map(p => posed(d.pose, p)), n = [z - v, u - x], sides = [[0, 0, 0, 0], [0, 0, 0, 0]];
+    for (const { geo, mat, leaf, at } of f.SC.parts) {
+      if (leaf || mat !== 'door' && mat !== 'black') continue;
+      const p = geo.attributes.position, q = geo.attributes.normal;
+      if (far([p.getX(0), p.getZ(0)]) > 1.2) continue;
+      for (let i = 0; i < p.count; i++) {
+        const way = q.getX(i) * n[0] + q.getZ(i) * n[1], c = [0, 1, 2].map(k => f.VL[(at + i) * 3 + k]);
+        if (Math.abs(way) < .7 || far([p.getX(i), p.getZ(i)]) > .3 || c[0] + c[1] + c[2] < 30) continue; // corners inside the wall are black
+        const s = sides[way > 0 ? 0 : 1]; s[3]++; c.forEach((a, k) => s[k] += a);
+      }
+    }
+    if (!sides[0][3] && !sides[1][3]) continue;
+    const [front, back] = sides.map((s, i) => { const q = s[3] ? s : sides[1 - i]; return q.slice(0, 3).map(a => a / q[3]); });
+    leaves.forEach((m, i) => { const a = d.leaves[i], way = d.slide ? a.open : a.shut, same = (d.v ? way[1] : way[0]) > 0; // the leaf's own front is to the left of the way it points
+      for (const b of m.children) { const g = b.geometry, L = g.attributes.light; if (!L) continue; for (let k = 0; k < L.count; k++) { const w = g.attributes.normal.getZ(k) * (same ? 1 : -1), c = w > .5 ? front : w < -.5 ? back : front.map((v, j) => (v + back[j]) / 2); L.setXYZ(k, ...c.map(v => v / 255)); } L.needsUpdate = true; } });
+  }
 }
 let walking = false;
 function shown() {
@@ -168,5 +190,5 @@ function tap(cx, cy, cam, canvas, floor) {
   return true;
 }
 show(false);
-return { doors, show, shown, step, walkable, clearPath, routeFloor, advance, pick, toggle, tap };
+return { doors, light, show, shown, step, walkable, clearPath, routeFloor, advance, pick, toggle, tap };
 }
