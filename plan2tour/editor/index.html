@@ -136,13 +136,13 @@ dialog p{margin:8px 0 12px}
 #offlineShare code{overflow-wrap:anywhere}
 #publicLink{overflow-wrap:anywhere;color:#125d86}
 #publishNote,#offlineShare{background:#f2f6f9;padding:12px;border-radius:8px;margin-top:14px}
-@media(max-width:940px){
+@media(max-width:1240px){
 header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #tourActions{width:100%;gap:4px}
 #tourActions button{flex:1;font-size:12px;padding:5px 2px;white-space:normal}
 #title{flex:1}
 }
-@media(min-width:941px){#title{min-width:0}#tourActions button{font-size:13px;padding:8px}}
+@media(min-width:1241px){#title{min-width:0}#tourActions button{font-size:13px;padding:8px}}
 #browseLevels,#browseLighting,#browseFurniture,#browseMaterials{width:100%;display:flex;align-items:center;gap:9px;padding:10px 12px;margin-bottom:16px;background:#16495a;color:white;border:none}
 #browseLighting:hover,#browseMaterials:hover,#browseFurniture:hover{background:#10675f}
 #browseLevels span,#browseLighting span,#browseMaterials span,#browseFurniture span{margin-left:auto}
@@ -165,7 +165,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #catalogControls button{flex:1;padding:7px;font-size:12px}
 @media(max-height:500px) and (min-width:751px){#catalogList{grid-template-columns:1fr 1fr}#catalogList small{font-size:9px}.pieceArt{height:66px}}
 #browseFurniture{margin-bottom:6px}
-#openCosts{width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px;align-items:center;background:#ebf6f2;color:#105e54;min-height:44px;margin-bottom:8px}
+#openDetails span{font-weight:500;font-size:12px}#openCosts,#openDetails{width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px;align-items:center;background:#ebf6f2;color:#105e54;min-height:44px;margin-bottom:8px}
 #costBadge{font-weight:500;font-size:12px}
 #costDialog{width:min(670px,96vw);padding:0;font-variant-numeric:tabular-nums}
 #costHead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;position:sticky;top:0;background:#153e43;color:white;padding:16px}
@@ -272,6 +272,11 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #renderDialog p{line-height:1.45;overflow-wrap:anywhere}
 #renderDialog .row{margin-top:16px;flex-wrap:wrap}
 #renderDialog select{display:block;width:100%;margin:5px 0 12px}
+#detailsDialog :is(label,textarea,select){display:block;width:100%}#detailsDialog label{margin:10px 0}
+#detailsDialog :is(input:not([type]),textarea,select){display:block;width:100%;margin-top:4px;font-size:16px}
+#detailsDialog textarea{font-family:inherit;color:inherit;border:1px solid #cdd8df;border-radius:7px;padding:9px 12px;resize:vertical}
+#ownBrand{border-left:3px solid #cfe3de;padding-left:14px}#detailLogoShow{height:44px;max-width:160px;object-fit:contain;background:#f1f5f8;border-radius:6px;padding:4px}
+#detailsDialog input[type=checkbox]{width:auto;min-height:0;margin-right:6px}#detailError{color:#ac2d19}#detailError:empty{display:none}#detailSave{background:#105e57;color:white}
 #buildDialog h3{font-size:14px;margin:14px 0 2px}
 .built{display:flex;align-items:center;gap:12px;padding:7px 0;border-top:1px solid #e0e8ed}
 .built span{flex:1;min-width:0;overflow-wrap:anywhere}.built small{display:block;color:#567080}
@@ -287,6 +292,22 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <h2 id="saveHeading">Save</h2><p id="saveText"></p>
 <label id="saveNameField">Project name<input id="saveName" maxlength="80"></label>
 <div class="row"><button id="saveGo">Save</button><button type="button" id="closeSave">Close</button></div></form></dialog>
+<dialog id="detailsDialog" aria-labelledby="detailsHeading"><form id="detailsForm">
+<h2 id="detailsHeading">Project details</h2>
+<label>Project name<input id="detailName" maxlength="80"></label>
+<label>Date on the drawings<input id="detailDate" maxlength="40" placeholder="For example 20 December 2026"></label>
+<label>Notes · one per line, shown in the tour under “What is assumed”<textarea id="detailNotes" rows="4"></textarea></label>
+<label>Firm on this project<select id="detailBrand"><option value="firm">Use the firm profile</option><option value="own">Different for this project</option></select></label>
+<p id="firmNow"></p>
+<div id="ownBrand" hidden>
+<label>Firm name<input id="detailFirm" maxlength="80"></label>
+<div class="row"><img id="detailLogoShow" alt="Logo" hidden><button type="button" id="detailPick">Choose logo</button><button type="button" id="detailNoLogo" hidden>Remove logo</button></div>
+<input id="detailLogo" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+<label>Disclaimer<textarea id="detailDisclaimer" rows="3" maxlength="280"></textarea></label>
+<label><input type="checkbox" id="detailCheck">Print “Check all sizes on site before building or ordering.” on the sheets</label>
+</div>
+<p id="detailError" role="alert"></p>
+<div class="row"><button id="detailSave">Apply</button><button type="button" id="detailCancel">Cancel</button></div></form></dialog>
 <dialog id="buildDialog" aria-labelledby="buildHeading">
 <h2 id="buildHeading">Build files</h2>
 <p id="buildStatus" role="status"></p>
@@ -410,6 +431,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div id="properties">
 <button id="browseLevels" aria-controls="floorPanel"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 6l10-4 10 4-10 4zM2 11l10 4 10-4M2 16l10 4 10-4"/></svg>Floors, stairs &amp; lifts<span>→</span></button>
 <button id="browseFurniture" aria-controls="catalog" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 10V6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4M4 19v2m16-2v2M6 14h12v-2a2 2 0 0 1 4 0v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 4 0z"/></svg>3D furniture<span>→</span></button>
+<button id="openDetails" aria-haspopup="dialog">Project details <span>Name, date, firm</span></button>
 <button id="openCosts" aria-haspopup="dialog">Project estimate <span id="costBadge"></span></button>
 <button id="askDesign" aria-haspopup="dialog">✧ Design assistant</button>
 <button id="autoFurnish" aria-haspopup="dialog">Auto-furnish room</button>
@@ -567,5 +589,5 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><button id="cancelImport">Cancel</button><button id="importNow" disabled>Import plan</button></div>
 </dialog>
 
-<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--detect--><!--scan--><!--import--><!--tour--><!--save--><!--build--><!--gltf--><!--furniture--><!--furnish--><!--materials--><!--themes--><!--assistant--><!--estimate--><!--pricing--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--app-->
+<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--detect--><!--scan--><!--import--><!--tour--><!--save--><!--build--><!--logo--><!--details--><!--gltf--><!--furniture--><!--furnish--><!--materials--><!--themes--><!--assistant--><!--estimate--><!--pricing--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--app-->
 </html>

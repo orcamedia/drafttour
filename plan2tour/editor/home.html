@@ -17,6 +17,10 @@ button.main{background:#105e57;border-color:#105e57;color:white}button.main:hove
 #start label{flex:1 1 220px;font-size:13px;color:#50677a}#start input{display:block;width:100%;margin-top:4px;font-size:16px;color:#172f42}
 #chosen,#status{flex-basis:100%;margin:0;font-size:14px;overflow-wrap:anywhere}#status{color:#ac2d19}#status:empty{display:none}
 #place{font-size:13px;overflow-wrap:anywhere}#move{background:#fff6e5;border-radius:12px;padding:16px 18px;margin-bottom:16px}#move p{margin:0 0 10px}#moveStatus{color:#ac2d19}#moveStatus:empty{display:none}
+#firm{background:white;border:1px solid #d5dfe5;border-radius:12px;padding:14px 18px;margin-top:16px}#firm summary{cursor:pointer;font-weight:600;min-height:28px}
+#firm label{display:block;font-size:13px;color:#50677a;margin:12px 0}#firm :is(input:not([type]),textarea){display:block;width:100%;margin-top:4px;font-family:inherit;font-size:16px;color:#172f42}
+#firm textarea{border:1px solid #cdd8df;border-radius:7px;padding:10px 14px;resize:vertical}#firm input[type=checkbox]{min-height:0;margin-right:8px}
+#logoRow{display:flex;flex-wrap:wrap;gap:10px;align-items:center}#logoShow{height:48px;max-width:180px;object-fit:contain;background:#f1f5f8;border-radius:6px;padding:4px}#firmStatus:empty{display:none}#firmStatus.bad{color:#ac2d19}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
 .grid a{display:block;background:white;border:1px solid #d5dfe5;border-radius:12px;overflow:hidden;color:inherit;text-decoration:none}
 .grid a:hover{border-color:#28a693;box-shadow:0 4px 18px #102b4018}
@@ -33,6 +37,14 @@ button.main{background:#105e57;border-color:#105e57;color:white}button.main:hove
 <p id="chosen">Drop a DXF, DWG, PDF, PNG, JPEG or WebP here to start from a drawing. Without one you start with an empty room.</p>
 <p id="status" role="alert"></p>
 </form>
+<details id="firm"><summary id="firmTitle"></summary><form id="firmForm">
+<p>Set this once. It appears on the sheets, room schedule, tour and client packet of every project that has no firm details of its own.</p>
+<label>Firm name<input id="firmName" maxlength="80" autocomplete="organization"></label>
+<div id="logoRow"><img id="logoShow" alt="Your logo" hidden><button type="button" id="logoPick">Choose logo</button><button type="button" id="logoNone" hidden>Remove logo</button></div>
+<input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp" hidden>
+<label>Disclaimer<textarea id="firmNote" rows="3" maxlength="280"></textarea></label>
+<label><input type="checkbox" id="firmCheck">Print “Check all sizes on site before building or ordering.” on the sheets</label>
+<p id="firmStatus" role="status"></p><button class="main" id="firmSave">Save firm details</button></form></details>
 <h2>Your projects</h2><p id="place"></p>
 <div id="move" hidden><p id="moveText"></p><button id="bring">Move them</button><p id="moveStatus" role="alert"></p></div>
 <p id="none" hidden>No projects yet.</p><div class="grid" id="mine"></div>
@@ -70,6 +82,38 @@ $('bring').onclick=async()=>{
   $('bring').disabled=true;$('moveStatus').textContent='';
   try{await send('bring',{});location.reload();}
   catch(error){$('moveStatus').textContent=error.message;$('bring').disabled=false;}
+};
+/*logo*/
+let logo; // undefined keeps the saved one, '' takes it away
+function showFirm(){
+  const picture=logo??DATA.firm.logo;
+  $('firmTitle').textContent=DATA.firm.firm?'Your firm · '+DATA.firm.firm:DATA.firm.logo||DATA.firm.disclaimer?'Your firm':'Add your firm’s name and logo';
+  $('logoShow').hidden=$('logoNone').hidden=!picture;
+  if(picture) $('logoShow').src=picture;
+}
+const firmSays=(text,bad)=>{$('firmStatus').textContent=text;$('firmStatus').classList.toggle('bad',!!bad);};
+$('firmName').value=DATA.firm.firm;$('firmNote').value=DATA.firm.disclaimer;$('firmCheck').checked=DATA.firm.site_check;
+if(DATA.firmError){$('firm').open=true;firmSays(DATA.firmError,true);}
+showFirm();
+$('firmForm').oninput=()=>firmSays('');
+$('logoPick').onclick=()=>$('logoFile').click();
+$('logoNone').onclick=()=>{logo='';firmSays('');showFirm();};
+$('logoFile').onchange=async e=>{
+  const file=e.target.files[0];
+  e.target.value='';
+  if(!file) return;
+  try{logo=await logoPicture(file);firmSays('');showFirm();}catch(error){firmSays(error.message,true);}
+};
+$('firmForm').onsubmit=async e=>{
+  e.preventDefault();
+  $('firmSave').disabled=true;
+  const now={firm:$('firmName').value.trim(),disclaimer:$('firmNote').value.trim(),site_check:$('firmCheck').checked};
+  try{
+    await send('firm',logo===undefined?now:{...now,logo});
+    DATA.firm={...now,logo:logo??DATA.firm.logo};logo=undefined;
+    showFirm();firmSays('Saved. Build a project again to update its files.');
+  }catch(error){firmSays(error.message,true);}
+  finally{$('firmSave').disabled=false;}
 };
 async function send(action,job){
   const response=await fetch('/'+action,{method:'POST',headers:{'X-Studio':DATA.token,'Content-Type':'text/plain'},body:JSON.stringify(job)})

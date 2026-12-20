@@ -5,7 +5,7 @@ import tempfile
 import threading
 from types import SimpleNamespace as NS
 
-from . import bake, cad, packet, schedule, web
+from . import bake, brand, cad, packet, schedule, web
 
 DRAWING = threading.Lock()                                 # matplotlib keeps settings for the whole program, so Studio draws one project at a time
 
@@ -30,6 +30,8 @@ def write(m, project, out, stem, *, bake_light=False, samples=256, client_packet
         raise BuildError(f'Light bake failed: {e}') from e
     out.mkdir(parents=True, exist_ok=True)
     warnings = list(m.warnings)
+    if not m.brand.get('disclaimer') and not brand.site_note(m.brand):
+        warnings.append('The sheets have no disclaimer, and their line about checking sizes on site is turned off')
     with DRAWING, tempfile.TemporaryDirectory(dir=out, prefix='.building-') as folder:
         new = type(out)(folder)
         names = sheet_names(m, stem)

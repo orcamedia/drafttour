@@ -4,11 +4,11 @@ from pathlib import Path
 
 import yaml
 
-from . import brand, model, models, web, workspace
+from . import firm, model, models, web, workspace
 from .symbols import SYMBOLS, svg
 
 
-def write(m, out, studio=None, home=None):
+def write(m, out, studio=None, home=None, profile=None):
     raw = yaml.safe_load(m.path.read_text())
     if studio:
         workspace.embed(raw, home or m.path.parent)
@@ -24,7 +24,7 @@ def write(m, out, studio=None, home=None):
     library.update({k: v for k, v in models.used(m.floors).items() if k not in custom})
     data = dict(raw=raw, source=source, models=[web.data(f, m.floors) for f in m.floors], name=m.name, tour=m.tour, starts=[f.start for f in m.floors], shapes=shapes,
                 custom=custom, catalog={**models.LIBRARY, **{k: dict(type='box', group='Imported') for k in custom}},
-                brand=dict(firm=(m.brand or {}).get('firm', ''), logo=brand.data_uri(m), disclaimer=(m.brand or {}).get('disclaimer', '')))
+                brand=firm.public(m.brand), firm=firm.public(profile or {}))
     data['floorKeys'] = model.KEYS['floor'].split()
     for i in range(1, len(m.floors)):
         data['models'][i]['shellUnion'] = model.polys(m.floors[i-1].shell.union(m.floors[i].shell))
@@ -41,7 +41,7 @@ def write(m, out, studio=None, home=None):
                         ('finishes', (base / 'viewer/finishes.js').read_text()),
                         ('things', (base / 'viewer/things.js').read_text()),
                         ('data', 'const DATA=' + json.dumps(data, default=str, allow_nan=False).replace('<', r'\u003c')[:-1] + ',"library":' + models.script(library) + '};'),
-                        *((f, (base / f'editor/{f}.js').read_text()) for f in ('angles', 'snap', 'shape', 'measure', 'outline', 'ceilings', 'walk', 'dxf', 'level', 'slants', 'steps', 'detect', 'scan', 'import', 'tour', 'save', 'build', 'gltf', 'furniture', 'furnish', 'materials', 'themes', 'assistant', 'pricing', 'lighting', 'stairs', 'lifts', 'floors')),
+                        *((f, (base / f'editor/{f}.js').read_text()) for f in ('angles', 'snap', 'shape', 'measure', 'outline', 'ceilings', 'walk', 'dxf', 'level', 'slants', 'steps', 'detect', 'scan', 'import', 'tour', 'save', 'build', 'logo', 'details', 'gltf', 'furniture', 'furnish', 'materials', 'themes', 'assistant', 'pricing', 'lighting', 'stairs', 'lifts', 'floors')),
                         ('app', (base / 'editor/app.js').read_text())]:
         page = page.replace(f'<!--{name}-->', '<script>' + value.replace('</script', r'<\/script') + '</script>')
     out.write_text(page)

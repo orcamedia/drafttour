@@ -76,7 +76,6 @@ function show(){ // after all or floor changed
   const changed=M!==models[floor];
   X=Math.max(...models.map(m=>m.X));Y=Math.max(...models.map(m=>m.Y));span=Math.max(X,Y);
   if(changed){
-    $('title').textContent=sheetModel?all.name:DATA.name;
     $('floor').replaceChildren(...models.map((m,i)=>new Option(m.title||'Floor '+(i+1),i)));
     $('floor').hidden=models.length<2;
   }
@@ -146,6 +145,7 @@ function historyButtons(){
   saveButton();
 }
 function refresh(){
+  $('title').textContent=all.name;
   costSummary();
   syncShapes();
   if(materialsOpen) syncMaterials();
@@ -359,6 +359,11 @@ function planYaml(){
     if(JSON.stringify(raw[key])===JSON.stringify(all[key])) continue;
     if(all[key]) fields[key]=key+': '+JSON.stringify(all[key])+'\n';
     else delete fields[key];
+  }
+  for(const key of ['name','date','brand','notes']){
+    if(JSON.stringify(raw[key])===JSON.stringify(all[key])) continue;
+    if(all[key]===undefined) delete fields[key];
+    else fields[key]=key+':'+(key==='notes'?'\n'+all.notes.map(n=>'  - '+JSON.stringify(n)).join('\n'):' '+JSON.stringify(all[key]))+'\n';
   }
   if(!all.floors) return section(all,raw,fields).join('\n');
   const floors='floors:\n'+all.floors.map((f,i)=>'  - '+section(f,raw.floors[i],source.floors[i]).join('').trimEnd().replaceAll('\n','\n    ')+'\n').join('\n');
@@ -614,11 +619,12 @@ setupRoomScan();
 setupTours();
 setupSave();
 setupBuild();
+setupDetails();
 setupRenders();
 setupLayers();
 setupWalk();
 $('floor').onchange=e=>{floor=+e.target.value;selected='';tracing=false;firstPoint=null;show();};
 $('floor').replaceChildren(...models.map((m,i)=>new Option(m.title||'Floor '+(i+1),i)));
 $('floor').hidden=models.length<2;
-$('title').textContent=DATA.name;
+$('title').textContent=all.name;
 show();

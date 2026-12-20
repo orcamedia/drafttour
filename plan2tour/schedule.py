@@ -154,9 +154,10 @@ def sheet(m, page, lines, many, n, pages):
     line(18, 36, 402, 36, RULE, .4)
     notes = ['Sizes marked ~ were scaled from the image, or are the overall extent of a room with no written size.',
              'Room areas are measured inside the walls. The outline is the outside of the building.']
-    notes += brand.wrap(mark['disclaimer'], 240) if mark.get('disclaimer') else ['Check all sizes on site before building or ordering.']
+    notes += brand.site_note(mark) + brand.wrap(mark.get('disclaimer', ''), 240)
+    step = 5.5 if len(notes) < 4 else min(4.5, 15.5 / (len(notes) - 1))
     for i, s in enumerate(notes):
-        text(s, 18, 28 - (5.5 if len(notes) < 4 else 4.5) * i, 7, MUTED)
+        text(s, 18, 28 - step * i, 7, MUTED)
     return fig
 
 
