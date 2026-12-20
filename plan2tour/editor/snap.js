@@ -126,7 +126,7 @@ function moveOnPlan(o,x,y,original,radius){
   if(o.key==='doors'){
     const door=original.doors[o.i];
     const occupied=[...original.doors.filter((_,i)=>i!==o.i),...(original.windows||[])];
-    const fit=radius && fitDoor(door,box,original.walls,occupied,radius);
+    const fit=radius && fitDoor(door,box,doorWalls(original),occupied,radius);
     plan.doors[o.i]=fit?fit.door:door.line?{...door,line:slide(door.line,x-o.x,y-o.y)}:{...door,at:box};
     return fit?fit.guides:[];
   }
@@ -142,14 +142,19 @@ function moveOnPlan(o,x,y,original,radius){
     }
     return join.guides;
   }
+  if(o.key==='partitions') for(const {i} of doorsIn(o.obj,original)){
+    const door=original.doors[i], how=door.line?'line':'at';
+    plan.doors[i]={...door,[how]:slide(door[how],x-o.x,y-o.y)};
+  }
   place(o,x,y);
   return [];
 }
 
 function snapGuides(guides){
+  const walls=doorWalls(plan);
   return guides.map(({axis,at,wall})=>{
-    if(plan.walls[wall].path) return `<polyline pointer-events="none" points="${plan.walls[wall].path.join(' ')}" fill="none" stroke="#ffb047" stroke-opacity=".55" stroke-width="${(plan.walls[wall].thickness||100)+40}"/>`;
-    const [x,y,b,d]=plan.walls[wall];
+    if(walls[wall].path) return `<polyline pointer-events="none" points="${walls[wall].path.join(' ')}" fill="none" stroke="#ffb047" stroke-opacity=".55" stroke-width="${(walls[wall].thickness||100)+40}"/>`;
+    const [x,y,b,d]=walls[wall];
     const path=axis===0?'M'+at+' '+(-span)+'v'+3*span:'M'+(-span)+' '+at+'h'+3*span;
     return `<g pointer-events="none" stroke="#ac4c08"><rect x="${x}" y="${y}" width="${b-x}" height="${d-y}" fill="#ffb04755" vector-effect="non-scaling-stroke" stroke-width="2"/><path d="${path}" fill="none" stroke-dasharray="6 4" vector-effect="non-scaling-stroke" stroke-width="1.5"/></g>`;
   }).join('');

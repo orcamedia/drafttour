@@ -131,7 +131,7 @@ def draw(m, out, stem, scale=None):
     for p in m.partitions:
         pose = p.pose
         a, b, c, e = p.line
-        for u, v in (p.segs if p.drawn else [(b, e) if p.v else (a, c)]):
+        for u, v in p.shown:
             for s in ((-p.thickness / 2, p.thickness / 2) if p.thickness else (0,)):
                 line(*((a + s, u, a + s, v) if p.v else (u, b + s, v, b + s)), 'A-PARTITION')
     pose = None

@@ -52,7 +52,7 @@ windows:                         # optional: sill, head (heights), glazed: true 
   - {at: [7850, 3500, 8000, 5000]}
   - {at: [6000, 0, 6700, 150], sill: 1500}
 
-partitions:                      # thin glass screens, with gaps to walk through
+partitions:                      # glass from floor to ceiling, with gaps to walk through. A door placed on the line makes its own opening and is glass too
   - {line: [3200, 3600, 4900, 3600], gaps: [[3200, 4000]]}
 
 items:

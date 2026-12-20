@@ -166,6 +166,21 @@ under 20,000 triangles. This makes a heavy model lighter (the last two numbers a
 Check the licence of a model before you share a tour with it: anyone with the file can take the model out of it. Models
 change the light, so bake again after adding them.
 
+## Glass walls and cabins
+
+A partition is a sheet of glass from floor to ceiling with a black frame. Place a door on its line and the opening is made for you,
+with glass above the door:
+
+```yaml
+partitions:
+  - {line: [200, 3600, 4900, 3600]}
+doors:
+  - {at: [2000, 3580, 2900, 3620], swing: down, hinge: left}
+```
+
+The door is glass too, unless you add `glass: false`. It can also slide along the glass with `slide: wall`. On a partition at an
+angle, give the door a `line` on it instead of `at`. A partition with a `thickness` of 40 or more is a solid wall, and its doors are wooden.
+
 ## Sliding doors
 
 Add `slide` to a door. `swing` is then the side of the wall it hangs on, and `hinge` the end it slides to.
@@ -305,7 +320,8 @@ A building with several floors has a floor menu.
   for its length, angle and thickness. **Add bend** adds another point. Doors and windows in it move along, and a change
   that leaves no room for them is refused. Choose **Wall at an angle** under **Add to plan** for a new one.
 - **Partitions.** Drag the ends, and drag the small handles to change where you can walk through. **Add gap** makes
-  another opening. A thickness of 0 is a glass screen, 40 mm or more a solid wall.
+  another opening. A thickness of 0 is a glass screen, 40 mm or more a solid wall. Drag a door onto a partition to place it
+  there. It becomes a glass door and moves along with the partition.
 - **Footprint.** Choose **Footprint** and drag an edge of the building. The outer walls, the walls that meet them, rooms,
   doors, windows, dimensions and furniture against the wall move along. Or type a length. **Add step** turns a rectangle
   into an L. **Add corner** gives you a new corner to drag, and **Remove corner** takes one away.
@@ -930,7 +946,7 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 - `plan2tour/`: the shared code. A change here reaches a project the next time it is built.
   - `dxf.py` reads CAD drawings, `dwg.py` has a DWG converted first, `pdf.py` draws the pages of a PDF and `pdf_lines.py` reads their lines. Run the tests with `.venv/bin/python -m unittest discover tests`
   - `model.py` reads and checks the plan, `stairs.py` works out the steps, `lifts.py` the shafts, `cad.py` draws it, `web.py` writes the tour
-  - `doors.py` works out sliding and folding doors; `editor/walk.js` has the same sums
+  - `doors.py` works out sliding and folding doors, and doors in partitions; `editor/walk.js` and `editor/shape.js` have the same sums
   - `viewer/doors.js` opens and closes the leaves in the walkthrough
   - `symbols.py` has the 2D furniture; `viewer/scene.js` has the 3D furniture (`MAKE`), materials and
     ceiling fittings. A new type needs both

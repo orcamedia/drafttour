@@ -6,7 +6,8 @@ const held=new Set(), touches=new Map();
 const bodyRadius=190;
 
 function doorGeometry(given){
-  const door=upright(given);
+  const screen=onGlass(given), door={...upright(given)}; // a door in a glass partition is a glass door
+  if(screen) door.glass??=true;
   const [x,y,b,d]=door.at;
   const open={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[door.swing];
   const panel=door.slide==='panel';
@@ -16,18 +17,18 @@ function doorGeometry(given){
   const sides=door.double?[true,false]:[['left','top'].includes(door.hinge)];
   if(door.slide){
     const hole=v?[x,y-frame,b,d+frame]:[x-frame,y,b+frame,d];
-    return {pose:door.pose||null,v,frame,double:!!door.double||panel,hole,slide:door.slide,at:door.at,...slideDoor(door,v,open,sides)};
+    return {pose:door.pose||null,v,frame,screen,double:!!door.double||panel,hole,slide:door.slide,at:door.at,...slideDoor(door,v,open,sides)};
   }
   if(door.fold){
     const hole=v?[x,y-frame,b,d+frame]:[x-frame,y,b+frame,d];
-    return {pose:door.pose||null,v,frame,double:!!door.double,hole,fold:true,at:door.at,...foldDoor(door,v,open,sides)};
+    return {pose:door.pose||null,v,frame,screen,double:!!door.double,hole,fold:true,at:door.at,...foldDoor(door,v,open,sides)};
   }
   const leaves=sides.map(first=>{
     const at=first?start:end,n=first?1:-1;
     return {h:v?[surface,at]:[at,surface],open,shut:v?[0,n]:[n,0],
       w:(end-start)/sides.length,glass:door.glass??!!door.double};
   });
-  return {pose:door.pose||null,v,frame,double:!!door.double,leaves,hole:v?[x,y-frame,b,d+frame]:[x-frame,y,b+frame,d],at:door.at};
+  return {pose:door.pose||null,v,frame,screen,double:!!door.double,leaves,hole:v?[x,y-frame,b,d+frame]:[x-frame,y,b+frame,d],at:door.at};
 }
 // Sliding doors: the same sums as plan2tour/doors.py. Leaves are drawn open, block is the part that stays closed.
 function slideDoor(door,v,s,firsts){

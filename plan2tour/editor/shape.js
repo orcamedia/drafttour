@@ -15,14 +15,60 @@ function partitionWith(before,p,q,gaps){
   else delete out.gaps;
   return out;
 }
+// The doors that stand in a partition, and where they start and end from its start. The same sums as in plan2tour/doors.py.
+function doorsIn(o,level=plan){
+  const p=o.line.slice(0,2), q=o.line.slice(2), long=gapTo(p,q);
+  return (level.doors||[]).flatMap((d,i)=>{
+    const [x,y,r,f]=d.line||d.at, ends=d.line?[[x,y],[r,f]]:['left','right'].includes(d.swing)?[[(x+r)/2,y],[(x+r)/2,f]]:[[x,(y+f)/2],[r,(y+f)/2]];
+    const on=ends.map(e=>beside(e,p,q));
+    if(on.some(({along,off})=>off>60||along<-1||along>long+1)||walled(...ends,level)) return [];
+    const [from,to]=on.map(e=>e.along).sort((a,b)=>a-b);
+    return [{i,from,to,frame:d.double||d.slide==='panel'||d.fold?80:50}];
+  });
+}
+function walled(p,q,level){ // in a solid wall for more than half its width
+  let inside=0;
+  for(let k=0;k<21;k++){
+    const at=p.map((v,n)=>v+(q[n]-v)*(k+.5)/21);
+    inside+=level.walls.some(w=>w.path?pieces(w).some(([a,b])=>{const {l,along,off}=beside(at,a,b);return along>=0&&along<=l&&off<=(w.thickness||100)/2;}):at[0]>=w[0]&&at[0]<=w[2]&&at[1]>=w[1]&&at[1]<=w[3]);
+  }
+  return inside>10;
+}
+const onGlass=d=>(plan.partitions||[]).some(p=>!(p.thickness>=40)&&doorsIn(p,{walls:plan.walls,doors:[d]}).length);
+// When a partition changes, its doors keep their distance to the end that stays.
+function carryDoors(o,p,q,original){
+  const [a,b]=o.points, was=gapTo(a,b), long=gapTo(p,q), way=(u,v)=>[(v[0]-u[0])/gapTo(u,v),(v[1]-u[1])/gapTo(u,v)], old=way(a,b), now=way(p,q), moved=[];
+  for(const {i,from,to} of doorsIn(o.obj,original)){
+    const door=original.doors[i], start=gapTo(p,a)&&!gapTo(q,b)?long-was+from:from;
+    if(start<-1||start+to-from>long+1) return 'Door '+(i+1)+' would no longer fit';
+    const spot=u=>p.map((v,k)=>tenth(v+now[k]*u)), line=[...spot(start),...spot(start+to-from)], {at,line:_,...rest}=door;
+    if(gapTo(old,now)<1e-9&&gapTo(spot(start),a.map((v,k)=>tenth(v+old[k]*from)))<1){moved.push([i,door]);continue;} // only the length changed
+    const next=aimDoor({...rest,line},old,now);
+    if(door.at&&(line[0]===line[2]||line[1]===line[3])){
+      const t=Math.min(at[2]-at[0],at[3]-at[1])/2, [x,y,r,f]=line;
+      next.at=x===r?[x-t,Math.min(y,f),x+t,Math.max(y,f)]:[Math.min(x,r),y-t,Math.max(x,r),y+t];
+      delete next.line;
+    }
+    moved.push([i,next]);
+  }
+  for(const [i,door] of moved) plan.doors[i]=door;
+  return '';
+}
 // What the scene and the walking check need, as model.py makes it.
-function partitionModel(o){
-  const [a,b,c,d]=o.line, level=a===c||b===d, long=Math.hypot(c-a,d-b);
-  const line=level?o.line.slice():[0,0,long,0], v=level&&a===c, gaps=(o.gaps||[]).slice().sort((p,q)=>p[0]-q[0]), segs=[];
+function partitionModel(o,level=plan){
+  const [a,b,c,d]=o.line, straight=a===c||b===d, long=Math.hypot(c-a,d-b);
+  const line=straight?o.line.slice():[0,0,long,0], v=straight&&a===c, segs=[], gaps=[], shown=[];
+  const first=lineStart(o.line), doors=doorsIn(o,level).map(({from,to,frame})=>[first+Math.max(0,from-frame),first+Math.min(long,to+frame)]);
+  for(const [g,h] of [...(o.gaps||[]),...doors].sort((p,q)=>p[0]-q[0])){
+    if(doors.length&&gaps.length&&g<=gaps.at(-1)[1]) gaps.at(-1)[1]=Math.max(h,gaps.at(-1)[1]);
+    else gaps.push([g,h]);
+  }
   const end=v?line[3]:line[2];
-  let from=v?line[1]:line[0];
-  for(const [g,h] of [...gaps,[end,end]]){if(g-from>1) segs.push([from,g]);from=h;}
-  return {pose:level?null:[a,b,heading([a,b],[c,d])],line,v,segs,gaps,thick:o.thickness||0};
+  for(const [list,cuts] of [[segs,gaps],[shown,doors.sort((p,q)=>p[0]-q[0])]]){
+    let from=v?line[1]:line[0];
+    for(const [g,h] of [...cuts,[end,end]]){if(g-from>1) list.push([from,g]);from=Math.max(from,h);}
+  }
+  return {pose:straight?null:[a,b,heading([a,b],[c,d])],line,v,segs,gaps,shown,thick:o.thickness||0};
 }
 
 const isClosed=path=>path.length>3&&gapTo(path[0],path.at(-1))===0;
@@ -118,11 +164,13 @@ function reshape(o,handle,dx,dy,original,radius){
     const error=setPath(o.i,points,original);
     return {error,guides:error?[]:guides};
   }
-  return {error:setPartition(o,points),guides};
+  return {error:setPartition(o,points,original),guides};
 }
-function setPartition(o,[p,q]){
+function setPartition(o,[p,q],original){
   const was=gapTo(...o.points), now=gapTo(p,q), gaps=gapsOf(o.obj);
   if(now<200) return 'Keep the partition at least 200 mm long';
+  const error=carryDoors(o,p,q,original);
+  if(error) return error;
   const fixed=gapTo(p,o.points[0])&&!gapTo(q,o.points[1]); // the start moved: gaps keep their distance to the other end
   plan.partitions[o.i]=partitionWith(o.obj,p,q,fixed?gaps.map(g=>g.map(v=>v+now-was)):gaps);
   return '';
@@ -157,7 +205,7 @@ function setOpeningWidth(o,wide){
   const [a,b,c,d]=o.obj.line, long=Math.hypot(c-a,d-b), along=[(c-a)/long,(d-b)/long], mid=[(a+c)/2,(b+d)/2];
   const line=[-1,1].flatMap(s=>mid.map((v,k)=>tenth(v+s*along[k]*wide/2)));
   if(!(wide>=300)) return 'Use a width of 300 mm or more';
-  const inWall=list=>plan.walls.some(w=>pieces(w).some(([p,q])=>{const s=spanOn(p,q,w.thickness||100,{line:list});return s&&s[0]>=-1&&s[1]<=gapTo(p,q)+1;}));
+  const inWall=list=>doorWalls(plan).some(w=>pieces(w).some(([p,q])=>{const s=spanOn(p,q,w.thickness||100,{line:list});return s&&s[0]>=-1&&s[1]<=gapTo(p,q)+1;}));
   if(inWall(o.obj.line)&&!inWall(line)) return 'That is wider than the wall';
   plan[o.key][o.i]={...o.obj,line};
   return '';
@@ -187,7 +235,7 @@ function wireShape(){
   };
   const turnTo=(o,long,angle,original)=>{
     const [p]=o.points, q=[p[0]+long*Math.cos(angle*Math.PI/180),p[1]+long*Math.sin(angle*Math.PI/180)].map(tenth);
-    return o.key==='walls'?setPath(o.i,[p,q],original):setPartition(o,[p,q]);
+    return o.key==='walls'?setPath(o.i,[p,q],original):setPartition(o,[p,q],original);
   };
   const o=current();
   if(!o||!$('fields').innerHTML.includes('id="s-')) return;
