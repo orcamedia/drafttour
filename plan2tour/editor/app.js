@@ -55,7 +55,7 @@ function snapshot(){
 const planIn=state=>state.all.floors?.[state.floor]||state.all;
 function remember(state=snapshot()){
   past.push(state);
-  if(past.length>100) past.shift();
+  if(past.length>100){past.shift();savedStep??={};} // undo no longer reaches the plan as it was opened
   future.length=0;
 }
 function restore(from,to){

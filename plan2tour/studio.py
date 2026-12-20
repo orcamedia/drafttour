@@ -225,9 +225,9 @@ class Desk:
         self.studio(folder).drawing = drawing
         return dict(folder=folder)
 
-    def copy(self, body):
+    def copy(self, body, project):
         job = json.loads(body)
-        return dict(folder=self.create(job['name'], job['draft']))
+        return dict(folder=self.create(job['name'], job['draft'], project))
 
     def create(self, name, *draft):
         try:
@@ -281,7 +281,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(413, b'Empty or oversized request.')
             body = self.rfile.read(length).decode('utf-8')
             if self.path in ('/new', '/copy', '/save'):
-                result = desk.new(body) if start else desk.copy(body) if self.path == '/copy' else studio.save(body)
+                result = desk.new(body) if start else desk.copy(body, studio.project) if self.path == '/copy' else studio.save(body)
                 return self.respond(200, json.dumps(result).encode(), 'application/json')
             if self.path == '/drawing':
                 return self.respond(200, studio.take_drawing(), 'application/octet-stream')

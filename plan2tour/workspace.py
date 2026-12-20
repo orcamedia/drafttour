@@ -211,16 +211,32 @@ def save(project, draft, seen, force=False):
     return version(file), kept
 
 
-def create(root, name, draft=EMPTY):
-    """Start a project folder. Returns its name."""
+def belongings(doc, home):
+    """The pictures and models in the project's folder that a plan names: {name: file}."""
+    home, out, left = home.resolve(), {}, [doc]
+    while left:
+        one = left.pop()
+        if isinstance(one, (dict, list)):
+            left += one.values() if isinstance(one, dict) else one
+        elif isinstance(one, str) and len(one) < 400 and one.lower().endswith(('.glb', '.png', '.jpg', '.jpeg', '.webp')):
+            file = (home / one).resolve()
+            if home in file.parents and file.is_file() and '..' not in Path(one).parts and not Path(one).is_absolute():
+                out[one] = file
+    return out
+
+
+def create(root, name, draft=EMPTY, source=None):
+    """Start a project folder. source is the project it is a copy of. Returns its name."""
     name = re.sub(r'[\x00-\x1f\x7f]', ' ', str(name)).strip()
     if not name or len(name) > 80:
         raise ValueError('Give the project a name of up to 80 characters.')
     text = rename(draft, name)
     slug = re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-') or 'project'
     with tempfile.TemporaryDirectory() as empty:           # checked before there is a folder
-        model.parse(model.read_yaml(text), Path(empty) / 'plan.yaml')
+        model.parse(model.read_yaml(text), Path(empty) / 'plan.yaml', source)
         text, files = unembed(text, Path(empty), {})
+    if source:
+        files.update({k: file.read_bytes() for k, file in belongings(model.read_yaml(text), source).items()})
     root.mkdir(parents=True, exist_ok=True)
     n = 1
     while True:
@@ -231,7 +247,7 @@ def create(root, name, draft=EMPTY):
         except FileExistsError:
             n += 1
     for file, content in files.items():
-        (folder / file).parent.mkdir(exist_ok=True)
+        (folder / file).parent.mkdir(parents=True, exist_ok=True)
         put(folder / file, content)
     put(folder / 'plan.yaml', text.encode())
     return folder.name

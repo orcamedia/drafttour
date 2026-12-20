@@ -124,6 +124,22 @@ class WorkspaceTests(unittest.TestCase):
         self.assertIsNone(rows['broken']['sketch'])
         self.assertEqual(len(rows['flat']['sketch']['walls']), 4)
 
+    def test_copy_brings_its_files(self):
+        home = self.root / '_firm'
+        (home / 'brand').mkdir(parents=True)
+        (home / 'brand/logo.png').write_bytes(png())
+        (home / 'own.glb').write_bytes((ROOT / 'plan2tour/library/sofa_2.glb').read_bytes())
+        (home / 'private.png').write_bytes(png('blue'))
+        (self.root / 'secret.png').write_bytes(png())
+        text = self.draft(brand=dict(firm='Acme', logo='brand/logo.png'), items=[dict(type='box', at=[3000, 2500], model='own.glb')], notes=['../secret.png', 'nothing.png'])
+        (home / 'plan.yaml').write_text(text)
+        desk = studio.Desk(self.root, None)
+        status, body, *_ = self.post(desk, '/copy', desk.studio('_firm').token, name='Villa', draft=text)
+        self.assertEqual(status, 200, body)
+        made = self.root / json.loads(body)['folder']
+        self.assertEqual(model.load(made / 'plan.yaml').name, 'Villa')
+        self.assertEqual(sorted(str(p.relative_to(made)) for p in made.rglob('*') if p.is_file()), ['brand/logo.png', 'own.glb', 'plan.yaml'])
+
     def post(self, desk, path, token, **job):
         h = studio.Handler.__new__(studio.Handler)
         h.server = SimpleNamespace(desk=desk, host='127.0.0.1:1')

@@ -450,8 +450,10 @@ import that opens. Without a drawing you begin with an empty room.
 - Comments stay with every setting you did not change. Comments inside a changed list, such as `walls`, are lost. In a plan
   with several floors, `floors` counts as one setting.
 - The version before each save goes into `backups/` in the project folder. The first one and the last 20 are kept.
+  To go back to one, copy it over `plan.yaml` and reload the page.
 - If `plan.yaml` was changed elsewhere in the meantime, Studio asks before replacing it.
-- The examples are never changed: saving one makes a new project.
+- The examples are never changed: saving one makes a new project. The same goes for a folder whose name starts with `_`,
+  such as a template of your own. Its logo, pictures and 3D models are copied along.
 - A tracing image is kept as a file in `source/`, not inside `plan.yaml`.
 - Drawings and the built tour in `output/` are not updated by saving. Run `build.py acme-house` for those.
 

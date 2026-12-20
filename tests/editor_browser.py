@@ -680,6 +680,22 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#save')).to_have_text('Saved')
             self.assertEqual(len(yaml.safe_load(file.read_text())['items']), count + 1)
             self.assertIn('# by hand', file.read_text())
+            page.click('#undo')
+            expect(page.locator('#save')).to_have_text('Save')
+            page.click('#browseLighting')                  # a slider that is still held while saving
+            move = "v=>{const i=document.querySelector('#light-exposure');i.value=v;i.dispatchEvent(new Event('input',{bubbles:true}));}"
+            page.evaluate(move, 1.3)
+            page.keyboard.press('Control+s')
+            expect(page.locator('#save')).to_have_text('Saved')
+            page.evaluate(move, 1.6)
+            expect(page.locator('#save')).to_have_text('Save')
+            page.click('#save')
+            expect(page.locator('#save')).to_have_text('Saved')
+            page.reload()                                  # more steps than undo keeps, before anything was saved here
+            page.evaluate('()=>{for(let n=0;n<105;n++)edit(()=>{plan.items[0].at[0]+=1});while(past.length)document.querySelector("#undo").onclick();}')
+            expect(page.locator('#save')).to_have_text('Save')
+            page.click('#save')
+            expect(page.locator('#save')).to_have_text('Saved')
             page.click('#home')
             expect(page.locator('#mine a')).to_have_count(1)
             page.click('#examples a')

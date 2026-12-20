@@ -22,6 +22,7 @@ async function savePlan({force=false,name}={}){
   if(saving||drag) return;
   if(DATA.studio.example&&!name)
     return saveNote('Save a copy','This is an example, so it stays as it is. Your version becomes a new project.',{name:'My '+all.name,ask:'Create project',action:()=>savePlan({name:$('saveName').value})});
+  lightGesture=finishGesture=null; // a slider that is still moving starts a new step
   const draft=yaml(),step=past.at(-1);
   saving=true;saveButton();
   try{
