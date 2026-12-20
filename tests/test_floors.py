@@ -1,12 +1,14 @@
 """Angled walls, stairs and several floors. Run: .venv/bin/python -m unittest discover tests"""
 import json
 import math
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 import yaml
-from shapely.geometry import LineString, Point
+from shapely.geometry import LineString, Point, Polygon
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -52,6 +54,40 @@ class House(unittest.TestCase):
     def test_missing_stairs_are_noticed(self):
         del self.raw['floors'][0]['stairs']
         self.assertTrue(any('no stairs lead here' in w for w in self.load(self.raw).warnings))
+
+    @unittest.skipUnless(shutil.which('node'), 'Node is needed for editor geometry')
+    def test_editor_stairs_match_build(self):
+        cases = [dict(at=[100, 200, 4300, 4100], shape=shape, up=up, turn=turn, width=900)
+                 for shape in ('straight', 'l', 'u') for up in stairs.AHEAD for turn in ('left', 'right')]
+        js = ROOT / 'plan2tour/editor'
+        code = (js / 'angles.js').read_text() + (js / 'measure.js').read_text()
+        code += (js / 'stairs.js').read_text() + """
+const faces=['up','down','left','right'];
+console.log(JSON.stringify(JSON.parse(process.argv[1]).map(s=>staircase(s,3150))));
+"""
+        results = json.loads(subprocess.check_output(['node', '-e', code, json.dumps(cases)]))
+        for case, result in zip(cases, results):
+            with self.subTest(**case):
+                expected = stairs.build(**case, rise=3150)
+                self.assertEqual(result['line'], [list(p) for p in expected.line])
+                self.assertEqual(result['foot'], expected.foot)
+                self.assertEqual(result['head'], expected.head)
+                self.assertEqual(result['flights'], [vars(f) for f in expected.flights])
+                self.assertEqual(result['landings'], [vars(q) for q in expected.landings])
+                self.assertTrue(Polygon(result['hole']).equals(expected.hole))
+
+    def test_open_door_beside_the_stairs(self):
+        def warnings(swing):
+            raw = yaml.safe_load((ROOT / 'projects/_starter/plan.yaml').read_text())
+            ground = {k: raw.pop(k) for k in list(raw) if k in model.KEYS['floor'].split() and k not in ('name', 'ceiling', 'door_height')}
+            next(d for d in ground['doors'] if d.get('outside'))['swing'] = swing
+            names = [r['name'] for r in ground['rooms']]
+            raw['floors'] = [dict(ground, name='Ground', stairs=[dict(at=[2200, 1000, 3100, 4600], up='up')]),
+                             dict(name='Upper', outline=ground['outline'], walls=[], rooms=[dict(name='Loft', shape=ground['outline'])])]
+            raw['tour'] = [*names, 'Loft']
+            return [w for f in self.load(raw).floors for w in f.warnings if 'open door' in w]
+        self.assertEqual(warnings('down'), [])                             # outwards
+        self.assertTrue(any('Bathroom' in w for w in warnings('up')))      # into the room, against the foot of the stairs
 
     def test_every_kind_of_stairs(self):
         for up in stairs.AHEAD:

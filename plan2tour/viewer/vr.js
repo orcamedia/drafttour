@@ -1,6 +1,6 @@
 // Virtual reality for headsets such as Meta Quest, through the browser (WebXR). app.js hands over what is needed.
 // Point and release the trigger to move. Left stick walks, right stick turns. A or X, or pointing up, opens the room list.
-function setupVR({ T, rend, scene, cam, rooms, floor, setFloor, showFloors, stairs, stepAt, ok, near, me, face, tour, accent, walls, adapt, begin, finish, sizes, button, say }) {
+function setupVR({ T, rend, scene, cam, rooms, doors, floor, setFloor, showFloors, stairs, stepAt, ok, near, me, face, tour, accent, walls, adapt, begin, finish, sizes, button, say }) {
 const M = v => v / 1000, v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), UP = v3(0, 1, 0);
 const supported = navigator.xr?.isSessionSupported ? navigator.xr.isSessionSupported('immersive-vr').catch(() => false) : Promise.resolve(false);
 const headset = /OculusBrowser|Quest|PicoBrowser/.test(navigator.userAgent);
@@ -19,7 +19,7 @@ let active = 1, held = false, aim = null, hover = -1, last = 0, fresh = true, tu
 const draw = () => { const g = cv.getContext('2d'), here = rooms.find(r => r.name === sizes.here(me.x, me.d)), F = '"Instrument Sans",Arial,sans-serif'; g.clearRect(0, 0, PX, PY); g.fillStyle = '#fffdf9'; g.beginPath(); g.roundRect(0, 0, PX, PY, 36); g.fill(); g.textBaseline = 'middle'; g.textAlign = 'left';
   g.fillStyle = '#211e1a'; g.font = `700 60px ${F}`; g.fillText(here ? here.name : 'Doorway', 48, 80, PX - 96); g.fillStyle = accent; g.font = `600 36px ${F}`; g.fillText(here ? sizes.text(here) : '', 48, 152, PX - 96);
   [...rooms.map(r => r.name), 'Leave VR'].forEach((n, i) => { const x = 40 + i % 2 * (PX - 80) / 2, y = 210 + (i >> 1) * RH, w = (PX - 80) / 2 - 12, h = RH - 14, hot = i === hover, end = i === rooms.length; g.fillStyle = hot ? accent : end ? '#211e1a' : '#efe9df'; g.beginPath(); g.roundRect(x, y, w, h, 18); g.fill(); g.fillStyle = hot || end ? '#fff' : '#211e1a'; g.font = `600 ${Math.round(RH * .34)}px ${F}`; g.fillText(n, x + 28, y + h / 2, w - 56); });
-  g.fillStyle = '#6f675d'; g.font = `400 30px ${F}`; g.fillText('Trigger: choose, or point at the floor or stairs to move.  Left stick: walk.  Right stick: turn.', 48, PY - 92, PX - 96); g.fillText('A or X, or point up and press the trigger: show this list.  B or Y: next stop of the tour.', 48, PY - 48, PX - 96); tex.needsUpdate = true; };
+  g.fillStyle = '#6f675d'; g.font = `400 30px ${F}`; g.fillText('Trigger: choose, toggle doors or move to the floor or stairs.  Left stick: walk.  Right stick: turn.', 48, PY - 92, PX - 96); g.fillText('A or X, or point up and press the trigger: show this list.  B or Y: next stop of the tour.', 48, PY - 48, PX - 96); tex.needsUpdate = true; };
 const head = () => { const p = cam.getWorldPosition(v3()), f = cam.getWorldDirection(v3()); return { p, yaw: Math.atan2(-f.x, -f.z) }; };
 const track = () => { const { p } = head(); me.x = p.x * 1000; me.d = p.z * 1000; };
 // put the visitor's head above a point of the plan, wherever they stand in their real room
@@ -27,29 +27,38 @@ const place = (x, d, yaw) => { const h = head(); if (yaw !== undefined) rig.rota
 const go = r => { setFloor(r.f.i); const [x, d] = near(...r.spot); me.x = x; me.d = d; place(x, d, face(...r.look)); show(false); };
 const show = yes => { panel.visible = yes; if (!yes) return; const { p, yaw } = head(); panel.position.set(p.x - Math.sin(yaw) * 1.15, Math.max(floor().y + 1.1, p.y - .12), p.z - Math.cos(yaw) * 1.15); panel.rotation.y = yaw; panel.updateMatrixWorld(true); hover = -1; draw(); };
 const crosses = (a, b, c, d) => { const o = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])); return o(a, b, c) !== o(a, b, d) && o(c, d, a) !== o(c, d, b); };
-const open = (a, b) => !walls().some(([c, d]) => crosses(a, b, c, d)); // no moving through walls or glass
+const open = (a, b) => doors.clearPath(floor(), a, b) && !walls().some(([c, d]) => crosses(a, b, c, d)); // no moving through walls or glass
 
 // pointing at stairs takes the visitor to their other end: gliding up steps makes many people sick
 const onStairs = (p, Y) => stairs.find(q => { const own = floor(); if (q.lo !== own && q.hi !== own) return false; const h = stepAt(q, p.x * 1000, p.z * 1000); return h !== null && p.y < Y + (q.hi === own ? 0 : M(h)) + .05; });
 const climb = ({ q, up }) => { const [a, b] = up ? q.head : q.foot, p = up ? q.line.at(-1) : q.line[0]; setFloor((up ? q.hi : q.lo).i); const [x, d] = near(a, b); place(x, d, Math.atan2(-(a - p[0]), -(b - p[1]))); };
 // where the pointer lands: the list, a free bit of floor, nowhere, or up at the ceiling
-const point = h => { const o = h.getWorldPosition(v3()), dir = v3(0, 0, -1).transformDirection(h.matrixWorld);
+const point = (h, selecting = false) => { const o = h.getWorldPosition(v3()), dir = v3(0, 0, -1).transformDirection(h.matrixWorld);
   if (panel.visible) { const ray = new T.Raycaster(o, dir), hit = ray.intersectObject(panel)[0]; if (hit) { const x = hit.uv.x * PX, y = (1 - hit.uv.y) * PY, i = (x > PX / 2 ? 1 : 0) + 2 * Math.floor((y - 210) / RH); return { kind: 'list', i: y > 210 && i <= rooms.length && i >= 0 ? i : -1, path: [...Array(DOTS)].map((_, k) => o.clone().lerp(hit.point, k / (DOTS - 1))) }; } }
+  if (!panel.visible && (held || selecting)) {
+    const hit = doors.pick(new T.Raycaster(o,dir),floor());
+    if (hit) return { kind:'door', item:hit.item, good:true,
+      path:Array.from({length:DOTS}, (_,i)=>o.clone().lerp(hit.point,i/(DOTS-1))) };
+  }
   if (dir.y > .6) return { kind: 'up', path: [] };
   const path = [], Y = floor().y; let p = o.clone(), v = dir.clone().multiplyScalar(6.5), q = null; for (let k = 0; k < 90 && p.y > Y && !(q = onStairs(p, Y)); k++) { path.push(p.clone()); v.y -= 9.8 * .02; p = p.clone().addScaledVector(v, .02); }
   q ||= onStairs(p, Y); const bend = () => [...Array(DOTS)].map((_, k) => (path[Math.floor(k * (path.length - 1) / (DOTS - 1))] || p)); if (q) { const up = q.lo === floor(), [x, d] = up ? q.foot : q.head; return { kind: 'stairs', good: Math.hypot(x - me.x, d - me.d) < 4500 && open([me.x, me.d], [x, d]), q, up, x: p.x * 1000, d: p.z * 1000, y: p.y, path: bend() }; }
   const x = p.x * 1000, d = p.z * 1000, good = p.y <= Y && ok(x, d) && open([me.x, me.d], [x, d]); return { kind: 'floor', good, x, d, path: bend() }; };
-const choose = () => { const a = aim = point(hands[active]); if (a.kind === 'list') { if (a.i === rooms.length) rend.xr.getSession().end(); else if (a.i >= 0) go(rooms[a.i]); } else if (a.kind === 'up') show(true); else if (panel.visible) show(false); else if (a.kind === 'stairs') { if (a.good) climb(a); } else if (a.good) place(a.x, a.d); };
+const choose = () => { const a = aim = point(hands[active],true); if (a.kind === 'door') doors.toggle(a.item); else if (a.kind === 'list') { if (a.i === rooms.length) rend.xr.getSession().end(); else if (a.i >= 0) go(rooms[a.i]); } else if (a.kind === 'up') show(true); else if (panel.visible) show(false); else if (a.kind === 'stairs') { if (a.good) climb(a); } else if (a.good) place(a.x, a.d); };
 
 const tick = t => { const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; const s = rend.xr.getSession(); if (!s) return;
   if (fresh) { if (!rend.xr.getFrame()?.getViewerPose(rend.xr.getReferenceSpace())) { rend.render(scene, cam); return; } rend.xr.updateCamera(cam); fresh = false; const h = cam.position.y; lift = h < 1.35 ? 1.6 - h : 0; rig.position.y = lift + floor().y; place(me.x, me.d, me.yaw); rend.xr.updateCamera(cam); show(true); } // seated visitors are raised to standing eye height
   for (const src of s.inputSources) { const g = src.gamepad; if (!g) continue; const x = g.axes[2] ?? g.axes[0] ?? 0, y = g.axes[3] ?? g.axes[1] ?? 0, k = src.handedness;
-    if (k === 'left' && Math.hypot(x, y) > .18) { const { p, yaw } = head(), v = 1.7 * dt * 1000, a = p.x * 1000, b = p.z * 1000, dx = (Math.cos(yaw) * x + Math.sin(yaw) * y) * v, dd = (-Math.sin(yaw) * x + Math.cos(yaw) * y) * v, out = !ok(a, b); if (out || ok(a + dx, b)) rig.position.x += M(dx); if (out || ok(a, b + dd)) rig.position.z += M(dd); }
+    if (k === 'left' && Math.hypot(x, y) > .18) { const { p, yaw } = head(), v = 1.7 * dt * 1000, a = p.x * 1000, b = p.z * 1000, dx = (Math.cos(yaw) * x + Math.sin(yaw) * y) * v, dd = (-Math.sin(yaw) * x + Math.cos(yaw) * y) * v, out = !ok(a, b); const nextX = (out || ok(a + dx, b)) && doors.walkable(a + dx, b, floor(), [a,b]) ? a + dx : a;
+      rig.position.x += M(nextX-a);
+      if ((out || ok(nextX, b + dd)) && doors.walkable(nextX,b+dd,floor(),[nextX,b])) rig.position.z += M(dd); }
     if (k === 'right') { if (Math.abs(x) > .6 && !turned) { turned = true; const { p, yaw } = head(); place(p.x * 1000, p.z * 1000, yaw - Math.sign(x) * Math.PI / 6); } else if (Math.abs(x) < .3) turned = false; }
     const A = !!g.buttons[4]?.pressed, B = !!g.buttons[5]?.pressed, w = was[k] || {}; if (A && !w.A) show(!panel.visible); if (B && !w.B) { stop = (stop + 1) % tour.length; go(tour[stop]); } was[k] = { A, B }; }
-  track(); showFloors(); adapt(dt); rig.updateMatrixWorld(true); aim = hands[active].src || hands[active].visible ? point(hands[active]) : null;
+  track(); showFloors(); doors.shown();
+  if (doors.step(dt, floor(), [me.x,me.d])) rend.shadowMap.needsUpdate = true;
+  adapt(dt); rig.updateMatrixWorld(true); aim = hands[active].src || hands[active].visible ? point(hands[active]) : null;
   const list = aim?.kind === 'list', ground = (aim?.kind === 'floor' || aim?.kind === 'stairs') && held && !panel.visible, i = list ? aim.i : -1; if (panel.visible && i !== hover) { hover = i; draw(); }
-  dots.visible = list || ground; if (dots.visible) { dots.material = list || aim.good ? on : off; const q = new T.Matrix4(); aim.path.forEach((p, k) => dots.setMatrixAt(k, q.makeTranslation(p.x, p.y, p.z))); dots.instanceMatrix.needsUpdate = true; } spot.visible = ground && aim.good; if (spot.visible) spot.position.set(M(aim.x), (aim.y ?? floor().y) + .03, M(aim.d));
+  dots.visible = list || ground || aim?.kind === 'door'; if (dots.visible) { dots.material = list || aim.good ? on : off; const q = new T.Matrix4(); aim.path.forEach((p, k) => dots.setMatrixAt(k, q.makeTranslation(p.x, p.y, p.z))); dots.instanceMatrix.needsUpdate = true; } spot.visible = ground && aim.good; if (spot.visible) spot.position.set(M(aim.x), (aim.y ?? floor().y) + .03, M(aim.d));
   rend.render(scene, cam); };
 
 // back to the page, in the same spot. 'sessionend' comes after three.js has given the canvas back, so the page can be resized

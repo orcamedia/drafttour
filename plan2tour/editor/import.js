@@ -70,7 +70,8 @@ function fitPlan(){
       const {mm_per_px:k,origin_px:[i,j]}=all.reference;
       all.reference={...all.reference,origin_px:[i+x/k,j+y/k]};
     }
-    plan=all;sheetModel=model;selected='';tracing=false;firstPoint=null;
+    if(M.found) model.found=M.found.map(s=>({...s,at:box(s.at)}));
+    plan=all;sheetModel=model;models=[model];selected='';tracing=false;firstPoint=null;
     show();
   });
   $('fit').click();
@@ -81,7 +82,7 @@ function applyImport(spec){
   if(fresh&&(width<500||height<500||width>200000||height>200000||width*height>2e9))
     throw Error('Choose a drawing between 0.5 and 200 m per side, up to 2,000 m², or add it to this floor.');
   let shifted=walls.map(w=>Array.isArray(w)?slide(w,left,top):{...w,path:w.path.map(([x,y])=>[x+left,y+top])});
-  const openings=Object.fromEntries(['doors','windows'].map(key=>[key,(spec[key]||[]).map(o=>({...o,at:slide(o.at,left,top)}))]));
+  const openings=Object.fromEntries(['doors','windows'].map(key=>[key,(spec[key]||[]).map(o=>o.line?{...o,line:slide(o.line,left,top)}:{...o,at:slide(o.at,left,top)})]));
   if(!fresh&&walls.length){
     // Only the walls have to fit, not the margin of the image. Measuring from pixels can be a little off: trim that.
     const [a,b,c,d]=spread({walls:shifted,...openings}), over=Math.round(Math.max(-a,-b,c-M.X,d-M.Y));
@@ -89,23 +90,28 @@ function applyImport(spec){
     const trim=([i,j,k,l])=>[Math.max(i,0),Math.max(j,0),Math.min(k,M.X),Math.min(l,M.Y)];
     if(over>0){
       shifted=shifted.map(w=>Array.isArray(w)?trim(w):w).filter(w=>!Array.isArray(w)||w[2]-w[0]>1&&w[3]-w[1]>1);
-      for(const key in openings) openings[key]=openings[key].map(o=>({...o,at:trim(o.at)})).filter(({at:[i,j,k,l]})=>k-i>1&&l-j>1);
+      for(const key in openings) openings[key]=openings[key].map(o=>o.line?o:{...o,at:trim(o.at)}).filter(({at})=>!at||at[2]-at[0]>1&&at[3]-at[1]>1);
     }
   }
   mode(false);
   remember();
   if(fresh){
     const sheet=newSheet(name,width,height);
-    all=sheet.doc;sheetModel=sheet.model;floor=0;plan=all;
+    all=sheet.doc;sheetModel=sheet.model;models=[sheetModel];floor=0;plan=all;
   }
   if(reference) plan.reference=reference;
   plan.walls.push(...shifted);
   for(const key of ['doors','windows']){
     if(openings[key].length) (plan[key]??=[]).push(...openings[key]);
   }
+  const stairs=(spec.stairs||[]).map(({excluded,...s})=>({...s,at:slide(s.at,left,top)}));
+  if(stairs.length||M?.found&&!fresh&&walls.length){ // they wait for a floor to lead to
+    models=models.map((m,i)=>i===floor?{...m,found:stairs}:m);
+    if(sheetModel&&floor===0) sheetModel=models[0];
+  }
   selected='';layer='objects';tracing=!!reference&&!walls.length;firstPoint=null;
   show();$('fit').click();
-  $('hint').textContent=tracing?'Pick two points to trace a wall · Escape to stop':walls.length+' editable wall objects imported';
+  $('hint').textContent=tracing?'Pick two points to trace a wall · Escape to stop':walls.length+' editable wall objects imported'+(stairs.length?' · '+stairs.length+(stairs.length>1?' staircases':' staircase')+' found, see Floors & stairs':'');
 }
 function previewImage(){
   const {image}=pendingFile,w=image.naturalWidth,h=image.naturalHeight;
@@ -164,7 +170,7 @@ function previewImport(){
         `<polyline fill="none" stroke="#164958" stroke-width="${w.thickness}" points="${w.path.join(' ')}"/>`:
         `<rect fill="#164958" x="${w[0]}" y="${w[1]}" width="${w[2]-w[0]}" height="${w[3]-w[1]}"/>`).join('');
     }
-    $('summary').textContent=dimensionsLabel(width,height)+(isImage?' · image included in YAML':' · '+walls.length+' walls · '+pendingFile.dxf.skipped+' unsupported or skipped entities');
+    $('summary').textContent=dimensionsLabel(width,height)+(isImage?(pendingFile.tilt?' · scan turned by '+Math.abs(pendingFile.tilt).toFixed(1)+'° to level it':'')+' · image included in YAML':' · '+walls.length+' walls · '+pendingFile.dxf.skipped+' unsupported or skipped entities');
     $('importNow').disabled=false;
   }catch(e){$('importError').textContent=e.message;}
 }
@@ -254,8 +260,9 @@ function setupImport(){
       const id=e.target.dataset.match;
       if(id===undefined)return;
       const [i,j]=id.split(':');
-      const wall=pendingFile.matches[i];
-      const mark=j===undefined?wall:wall.openings[j];
+      const {matches}=pendingFile;
+      const mark=i==='s'?matches.stairs[j]:j===undefined?matches[i]:matches[i].openings[j];
+      if(mark.unknown) return;
       mark.excluded=!mark.excluded;
       previewImport();
       return;

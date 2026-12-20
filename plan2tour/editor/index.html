@@ -104,6 +104,7 @@ dialog p{margin:8px 0 12px}
 #reviewDetection b{border-left:9px solid #008679;padding-left:5px}
 #reviewDetection b:nth-child(2){border-color:#ec6500}
 #reviewDetection b:nth-child(3){border-color:#245bff}
+#reviewDetection b:nth-child(4){border-color:#8b3fc6}
 #paper [data-match]{cursor:pointer}
 #paper [data-match]:hover{stroke:#142d42;stroke-width:3}
 #drop{width:100%;padding:16px;background:#ecfaf6;border:2px dashed #44887d;overflow-wrap:anywhere}
@@ -132,9 +133,9 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #title{flex:1}
 }
 @media(min-width:941px){#title{min-width:0}#tourActions button{font-size:13px;padding:8px}}
-#browseLighting,#browseFurniture,#browseMaterials{width:100%;display:flex;align-items:center;gap:9px;padding:10px 12px;margin-bottom:16px;background:#16495a;color:white;border:none}
+#browseLevels,#browseLighting,#browseFurniture,#browseMaterials{width:100%;display:flex;align-items:center;gap:9px;padding:10px 12px;margin-bottom:16px;background:#16495a;color:white;border:none}
 #browseLighting:hover,#browseMaterials:hover,#browseFurniture:hover{background:#10675f}
-#browseLighting span,#browseMaterials span,#browseFurniture span{margin-left:auto}
+#browseLevels span,#browseLighting span,#browseMaterials span,#browseFurniture span{margin-left:auto}
 #lightHead,#finishHead,#catalogHead{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:10px}
 #lightHead h2,#finishHead h2,#catalogHead h2{margin:0}
 #closeCatalog{padding:6px 10px}
@@ -178,6 +179,17 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #sunCompass{transform-origin:32px 32px}
 #lightControls output{float:right;color:#714511;font:600 12px/1.5 Menlo,monospace}
 #lightControls input{display:block;accent-color:#b46b17;padding:0;margin:3px 0 12px}
+#browseLevels{background:#e1e9fb;color:#264877}
+#browseLevels:hover{background:#c7daf9}
+#floorPanel h2{margin:0;flex:1}
+#floorPanel .row{flex-wrap:wrap}
+#floorPanel .row label{flex:1;min-width:85px}
+#floorPanel p{font-size:13px;line-height:1.45}
+#floorPanel :is(input,select){display:block;width:100%;margin:4px 0 8px}
+#floorPanel :is(#saveLevel,#saveStair){background:#006b60;color:white}
+#floorNote{color:#92400e}
+#levelTitle,#stairStats{color:#006b60;overflow-wrap:anywhere}
+#crossLevel{background:#006b60;color:white;pointer-events:auto}
 </style>
 <header><strong>plan<span>2</span>tour</strong><div id="title"></div><button id="importFile">Import</button><button id="export">Export YAML ↓</button>
 <div id="tourActions"><button id="generateTour">Generate Tour</button><button id="downloadTour">Download Tour</button><button id="publishTour">Publish &amp; Share</button></div></header>
@@ -202,7 +214,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <svg id="pieceGhost" hidden aria-hidden="true"></svg>
 <div id="walkUI" hidden>
 <div class="walkTop"><select id="jump" aria-label="Go to room"></select><button id="placeView" aria-pressed="false">Set position</button></div>
-<div id="location" role="status"></div>
+<button id="crossLevel" hidden>Use stairs</button><div id="location" role="status"></div>
 <div class="pad" aria-label="Walk controls">
 <button id="KeyW" aria-label="Forward">↑</button><button id="KeyA" aria-label="Step left">←</button>
 <button id="KeyS" aria-label="Backward">↓</button><button id="KeyD" aria-label="Step right">→</button>
@@ -247,7 +259,33 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div id="lightControls"></div>
 <button id="resetLighting">Restore original lighting</button>
 </section>
+<section id="floorPanel" hidden aria-label="Floors and stairs">
+<div class="row"><h2>Floors &amp; stairs</h2><button id="closeLevels">Done</button></div>
+<p id="levelTitle"></p>
+<div id="levelSettings">
+<label>Floor name<input id="levelName" maxlength="80"></label>
+<label>Floor-to-floor height (mm)<input type="number" id="levelHeight"></label>
+<button id="saveLevel">Apply settings</button>
+</div>
+<p id="floorNote" role="status"></p>
+<div class="row"><button id="addLevel">Add blank floor</button><button id="copyLevel">Duplicate floor</button>
+<button id="removeLevel">Remove top floor</button></div>
+<div id="stairTools" hidden>
+<hr><h2 id="stairTarget"></h2>
+<select id="stairIndex" aria-label="Choose staircase"></select>
+<p>Click the plan to centre the stairs. Leave both landing markers clear. All sizes are in mm.</p>
+<div class="row">
+<label>Shape<select id="stairShape"><option value="straight">Straight</option><option value="l">L-shaped</option><option value="u">U-shaped</option></select></label>
+<label>Climb<select id="stairUp"><option value="up">↑ Up</option><option value="right">→ Right</option><option value="down">↓ Down</option><option value="left">← Left</option></select></label></div>
+<div class="row"><label id="turnField">Turn<select id="stairTurn"><option value="right">Right</option><option value="left">Left</option></select></label>
+<label id="widthField">Flight width<input id="flightWidth" type="number" placeholder="Auto"></label></div>
+<div class="row"><label>Left<input id="stairX" type="number"></label><label>Top<input id="stairY" type="number"></label></div>
+<div class="row"><label>Width<input id="stairW" type="number"></label><label>Depth<input id="stairD" type="number"></label></div>
+<p id="stairStats"></p>
+<div class="row"><button id="saveStair">Add stairs</button><button id="turnStair">Reverse</button><button id="deleteStair">Remove</button></div>
+</div></section>
 <div id="properties">
+<button id="browseLevels" aria-controls="floorPanel"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 6l10-4 10 4-10 4zM2 11l10 4 10-4M2 16l10 4 10-4"/></svg>Floors &amp; stairs<span>→</span></button>
 <button id="browseFurniture" aria-controls="catalog" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 10V6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4M4 19v2m16-2v2M6 14h12v-2a2 2 0 0 1 4 0v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 4 0z"/></svg>3D furniture<span>→</span></button>
 <button id="browseMaterials" aria-controls="materials" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>Materials<span>→</span></button>
 <button id="browseLighting" aria-controls="lightingPanel" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3"/></svg>Lighting<span>→</span></button>
@@ -267,7 +305,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><button id="add">Add object</button></div>
 <hr><label class="magnet"><input type="checkbox" id="magnet" checked>Snap walls and doors</label></div>
 <label>Move increment (mm)<select id="snap"><option>10</option><option selected>50</option><option>100</option><option>250</option><option value="1">Off</option></select></label>
-<details><summary>Editing tips</summary><p>Use the arrow keys to move a selection. Hold Shift for 1 mm steps. Escape cancels a drag or clears the selection.</p><p>Measurements in millimetres from the top left. Walls and openings at an angle can be moved, not resized. Partitions, stairs and the outline stay fixed. Drag doors near a wall to fit the opening. Hold Alt or Option to bypass snapping. Moving a wall carries openings fitted to its thickness. Use Rooms to resize each part of a room and Dimensions to edit separate drawing measurements.</p>
+<details><summary>Editing tips</summary><p>Use the arrow keys to move a selection. Hold Shift for 1 mm steps. Escape cancels a drag or clears the selection.</p><p>Measurements in millimetres from the top left. Walls and openings at an angle can be moved, not resized. Use Floors &amp; stairs to edit staircases. Partitions and the outline stay fixed. Drag doors near a wall to fit the opening. Hold Alt or Option to bypass snapping. Moving a wall carries openings fitted to its thickness. Use Rooms to resize each part of a room and Dimensions to edit separate drawing measurements.</p>
 <p>Export a draft, then build with <code>--draft</code> to check walking routes and generate the finished tour.</p>
 </details></div></aside></main>
 <div id="dropShade" hidden>Drop a floor plan or 3D model</div>
@@ -281,14 +319,14 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <p id="summary"></p>
 <div id="imageOptions">
 <p>Click two points on a known span, then enter its length. Or enter the full image width. Then scan or import for manual tracing.</p>
-<div class="row"><label><span id="knownText">Full image width (mm)</span><input id="known" type="number" min="1" required></label>
+<div class="row"><label><span id="knownText">Full image width (mm)</span><input id="known" type="number" min="1" step="any" required></label>
 <button id="resetPoints">Use full width</button></div>
 <div class="row"><button id="detect">Detect walls, doors &amp; windows</button>
 <label>Ink threshold<select id="ink"><option value="90">Dark only</option><option value="155" selected>Standard</option><option value="210">Include faint lines</option></select></label></div>
 <div id="reviewDetection" hidden>
 <strong id="matchCount" role="status"></strong>
-<p><b>Walls</b> · <b>Doors</b> · <b>Windows</b></p>
-<p>Click a mark to exclude or restore it. Removing a wall removes its openings. Removing an opening fills the gap.</p>
+<p><b>Walls</b> · <b>Doors</b> · <b>Windows</b> · <b>Stairs</b></p>
+<p>Click a mark to exclude or restore it. Removing a wall removes its openings. Removing an opening fills the gap. Stairs are added later, once there is a floor above.</p>
 <button id="manualTrace">Clear scan &amp; calibrate</button>
 </div>
 </div>
@@ -305,5 +343,5 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><button id="cancelImport">Cancel</button><button id="importNow" disabled>Import plan</button></div>
 </dialog>
 
-<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--measure--><!--walk--><!--dxf--><!--detect--><!--import--><!--tour--><!--gltf--><!--furniture--><!--materials--><!--lighting--><!--app-->
+<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--measure--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--detect--><!--import--><!--tour--><!--gltf--><!--furniture--><!--materials--><!--lighting--><!--stairs--><!--floors--><!--app-->
 </html>

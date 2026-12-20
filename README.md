@@ -150,8 +150,30 @@ Add `slide` to a door. `swing` is then the side of the wall it hangs on, and `hi
 | `pocket` | slides into the wall | a wall of 90 mm or more, without other openings beside it |
 | `panel` | glass panels, as on a balcony. Half of the opening stays closed | an opening wide enough to walk through half of it |
 
-With `double: true` two doors slide apart. The tour shows sliding doors open, and the drawing has an arrow in the direction
-they open. The build warns when a wall is too short or furniture stands in the way. `projects/reef-house` has all three.
+With `double: true` two doors slide apart. The drawing has an arrow in the direction they open. The build warns when a wall is too short or furniture stands in the way. `projects/reef-house` has all three.
+
+## Folding doors
+
+Add `fold: true`. `swing` is the side the leaves stack on, and `hinge` the end they stack to. `double: true` stacks a pair to each end.
+
+## Picture quality
+
+Visitors can set **Quality** below the picture. The choice is kept in their browser.
+
+- **Auto** (the start setting) is sharp. On a slow phone or computer it draws fewer pixels while the picture moves, and a
+  sharp picture again as soon as it stands still. In a tour without baked light it can also use simpler shadows.
+- **High** always stays sharp.
+- **Fast** always draws fewer pixels, with simpler shadows.
+
+Baked light is also faster to draw than live light, so bake the light for visitors with slow devices. The setting does not
+change the sharpness in a VR headset.
+
+## Doors in the tour
+
+In **Walk inside**, doors start closed. Tap a door to open or close it. Tapping the floor, **Go to a room**, and **Play tour** open the doors on the way. From outside, doors stay open so the rooms can be seen.
+In VR, aim at a visible door and release the trigger to toggle it. Open doors before
+teleporting through them. Leave room beside the opening for the parked leaves.
+Moving doors update live shadows. Baked lighting retains the open-door lighting.
 
 ## Start from a CAD drawing (DXF)
 
@@ -172,7 +194,9 @@ draft: compare the two before using it.** Whatever could not be worked out is pr
 - Heights are not in a 2D drawing. Set `ceiling`, `door_height` and the window `sill` and `head` yourself.
 - DWG files must be saved as DXF first, in a CAD program or with the free ODA File Converter.
 - Walls at an angle and curved walls are read too, with their doors and windows. Curves must be drawn as arcs, not as
-  freehand curves (splines). Folding doors are left out.
+  freehand curves (splines).
+- Folding doors are read from leaves drawn in a zigzag, not in curved walls. The tour shows two leaves on each side that
+  folds, also when the drawing has more. A door drawn shut does not show where it stacks, so check `hinge` and `swing`.
 - Import one floor at a time. For a building, join the drafts under `floors`, shift them so that the floors line up, and
   check that each floor has the right name.
 - Straight, L and U stairs are read from lines on a stair layer. They are written as comments, because a plan with one floor
@@ -193,7 +217,26 @@ Use **3D model** to orbit the cutaway with door openings and low walls.
 The cutaway leaves the ceiling open to show how sunlight moves across the floor.
 
 A building with several floors has a floor menu. Walls, doors and windows at an angle can be dragged, not resized.
-Partitions, stairs and the outer footprint are still defined in YAML.
+Partitions and the outer footprint are defined in YAML.
+
+### Edit floors and stairs
+
+Open **Floors & stairs**. On the top floor, choose **Add blank floor** to reuse the
+outline with one empty room, or **Duplicate floor** to copy the layout and furnishings.
+The copy gets unique room names. Use the floor menu to switch levels. Change the
+floor name and floor-to-floor height with **Apply settings**. The height includes
+the slab and must exceed the ceiling height by at least 50 mm.
+
+On the lower floor, choose **New staircase** or select an existing one. Pick a
+straight, L-shaped or U-shaped stair, set the direction of the first flight and
+choose which way to turn. Click the plan to centre the preview or enter the
+footprint in millimetres. Leave both landing markers clear on their respective
+floors. Stairs that would cut off a room or an entrance are refused, counting doors as standing open. Click **Add stairs** or **Update stairs** to apply the preview.
+
+In **Walk**, approach a landing and choose **Go upstairs** or **Go downstairs**
+to check the other end. The generated tour takes visitors along the steps.
+Connect each pair of floors for a continuous walking route. Removing the top
+floor also removes stairs leading to it. Undo restores both.
 
 Select a door to choose how it opens: swinging, sliding along the wall, into the wall, or as glass panels. **Other side**
 and **Other end** turn it around.
@@ -348,12 +391,20 @@ You can undo the import. Only an exported draft saves your changes.
   Dark backgrounds, such as a screenshot of a CAD program, work too. Use the largest image you have:
   in small ones doors and windows are easily missed, and **Include faint lines** helps.
 
-  Detection works best on level, high-contrast drawings with horizontal or vertical
-  walls. It looks for solid bands or paired outlines, door leaves or swing arcs,
-  and parallel window lines between wall sections. Unmarked gaps stay open.
+  A scan that is up to 5° off level is turned straight first, and the straightened picture is kept
+  in the draft. The scale stays the same. A photo taken at an angle is not corrected.
+
+  Detection works best on high-contrast drawings. It looks for solid bands or
+  paired outlines, door leaves or swing arcs, and parallel window lines between wall
+  sections. Unmarked gaps stay open. Walls at an angle are found too, with their doors and
+  windows, when they are at least 5° off level, 700 mm long and join another wall.
+  Straight, L-shaped and U-shaped stairs are read from evenly spaced step lines, and an arrow tells which way is up.
+  They need a floor to lead to: open **Floors & stairs**, add a floor, go back down and choose **From the scan**.
+  Without an arrow the direction is a guess, and **Reverse** turns the stairs around. The words UP and DOWN are not read.
+  Spiral stairs, stairs with three flights and stairs at an angle are left out.
   Check the scale, wall ends, hinge directions and exterior doors before building.
-  Thin strokes, furniture, text, skewed scans and diagonal walls can produce errors
-  or omissions. Trace missing walls manually. Rooms are still edited separately.
+  Thin strokes, furniture, text, curved walls and photos taken at an angle can produce
+  errors or omissions. Walls drawn as two thin lines are missed more often than solid ones. Trace missing walls manually. Rooms are still edited separately.
 - **Text DXF**. Choose the wall layer, confirm the drawing units and set the centreline thickness.
   The browser reads straight model-space LINE and LWPOLYLINE entities. Select **Fill orthogonal
   outlines** for closed wall profiles such as the exported A-WALL layer. Coordinates start at
@@ -496,7 +547,7 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 
 - Ceilings are flat: no sloped roofs or rooms two storeys high. A floor is one level, without steps inside it.
 - Curved walls are made of short straight pieces.
-- No spiral stairs, lifts or folding doors.
+- No spiral stairs or lifts. Folding doors can be written with `fold: true`; a DXF import still leaves them out.
 - In CAD, stretching a dimension updates the mm but not the feet and inches. Change `plan.yaml` and rebuild instead.
 
 ## Where things are
@@ -508,7 +559,8 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 - `plan2tour/`: the shared code. A change here reaches a project the next time it is built.
   - `dxf.py` reads CAD drawings. Run the tests with `.venv/bin/python -m unittest discover tests`
   - `model.py` reads and checks the plan, `stairs.py` works out the steps, `cad.py` draws it, `web.py` writes the tour
-  - `doors.py` works out sliding doors; `editor/walk.js` has the same sums
+  - `doors.py` works out sliding and folding doors; `editor/walk.js` has the same sums
+  - `viewer/doors.js` opens and closes the leaves in the walkthrough
   - `symbols.py` has the 2D furniture; `viewer/scene.js` has the 3D furniture (`MAKE`), materials and
     ceiling fittings. A new type needs both
   - `viewer/app.js` is the page itself, `bake/` runs Blender, `vendor/` is the copy of three.js the bake uses (MIT)

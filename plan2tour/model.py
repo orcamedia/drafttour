@@ -25,7 +25,7 @@ KEYS = dict(
         'cladding partitions items rooms labels dimensions context tour start fittings palette finishes sun lighting notes stairs floors custom_models',
     floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions items rooms labels dimensions '
           'context fittings finishes stairs', wall='path thickness', stairs='at up shape turn width',
-    door='at line thickness hinge swing slide double inset outside glass', window='at line thickness sill head glazed joints', hood='at sill head',
+    door='at line thickness hinge swing slide fold double inset outside glass', window='at line thickness sill head glazed joints', hood='at sill head',
     partition='line gaps gaps_on_plan thickness', item='type at face added seats size walk_through above_floor plants ends height material chairs angle model above', fitting='type at line length height along',
     room='name rects shape size floor label label_height pin stand look short brightness', dim='across down between offset line from mm suffix tour_only', label='text at height',
     context='lines rects arcs', reference='image mm_per_px origin_px', start='at look')
@@ -336,23 +336,27 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         elif not rects([o['at']], w): continue
         at, v = o['at'], o['swing'] in ('left', 'right')
         kind = o.get('slide')
+        folded = bool(o.get('fold'))
         if kind is not None and (not isinstance(kind, str) or kind not in doors.KINDS):
             bad.append(f'{w}: slide must be ' + ' or '.join(f'{k} ({t})' for k, t in doors.KINDS.items())); continue
         if kind and o.get('inset'): bad.append(f'{w}: inset is only for doors that swing'); continue
+        if folded and kind: bad.append(f'{w}: a door cannot both slide and fold'); continue
+        if folded and o.get('inset'): bad.append(f'{w}: inset is only for doors that swing'); continue
         dbl = bool(o.get('double'))
-        frame = 80 if dbl or kind == 'panel' else 50
+        frame = 80 if dbl or kind == 'panel' or folded else 50
         if o['swing'] not in tuple(TURN):
             bad.append(f'{w}: swing must be up, down, left or right'); continue
         sides = ('top', 'bottom') if v else ('left', 'right')
         if not dbl and o.get('hinge') not in sides:
-            bad.append(f'{w}: a door that {"slides on the side" if kind else "swings"} {o["swing"]} needs hinge: {sides[0]} or {sides[1]}'); continue
+            bad.append(f'{w}: a door that {"slides on the side" if kind else "folds" if folded else "swings"} {o["swing"]} needs hinge: {sides[0]} or {sides[1]}'); continue
         s, inset = DIR[o['swing']], o.get('inset', 0)
         a, b = (at[1], at[3]) if v else (at[0], at[2])
         face = (at[2] if s[0] > 0 else at[0]) if v else (at[3] if s[1] > 0 else at[1])
         face -= sum(s) * inset
         leaves = []
         extra = {}
-        for h in (sides if dbl else (o['hinge'],)) if not kind else ():
+        firsts = [h == sides[0] for h in (sides if dbl else (o['hinge'],))]
+        for h in (sides if dbl else (o['hinge'],)) if not kind and not folded else ():
             first = h == sides[0]
             u, n = (a if first else b), 1 if first else -1
             leaves.append(dict(h=[face, u] if v else [u, face], open=list(s), shut=[0, n] if v else [n, 0],
@@ -360,11 +364,14 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if kind:
             thick = at[2] - at[0] if v else at[3] - at[1]
             if kind != 'wall' and thick < 90: bad.append(f'{w}: the wall is {thick:.0f} mm thick. slide: {kind} needs 90'); continue
-            extra = doors.slide(kind, at, v, s, [h == sides[0] for h in (sides if dbl else (o['hinge'],))], dbl, bool(o.get('glass', dbl or kind == 'panel')))
+            extra = doors.slide(kind, at, v, s, firsts, dbl, bool(o.get('glass', dbl or kind == 'panel')))
+            leaves = extra.pop('leaves')
+        if folded:
+            extra = doors.fold(at, v, s, firsts, bool(o.get('glass', False)))
             leaves = extra.pop('leaves')
         hole = [at[0], at[1] - frame, at[2], at[3] + frame] if v else [at[0] - frame, at[1], at[2] + frame, at[3]]
         m.doors.append(NS(at=at, hole=hole, v=v, frame=frame, leaves=leaves, double=dbl or kind == 'panel', outside=bool(o.get('outside')), pose=pose,
-                          slide=kind, **{'arrow': [], 'park': [], 'back': [], 'block': [], 'rail': None, **extra}))
+                          slide=kind, fold=folded, **{'arrow': [], 'park': [], 'back': [], 'block': [], 'rail': None, **extra}))
     for i, o in enumerate(raw.get('windows') or []):
         w = f'window {i + 1}'
         pose = None
@@ -686,6 +693,26 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             warn.append(f'room "{r.name}": cannot be reached on foot from the start. Add a door or gap, or check what blocks the way')
         if r.look is None:                                  # look at the far corner of the main rect
             r.look = max(r.polys[0], key=lambda k: (k[0] - r.stand[0]) ** 2 + (k[1] - r.stand[1]) ** 2)
+    # in the tour doors stand open while you pass, so leaves must not close off the way
+    leaves = [LineString([put(*q['h']), put(*(h + v * q['w'] for h, v in zip(q['h'], q['open'])))]) for o in m.doors for put in (o.pose.out if o.pose else lambda x, d: (x, d),) for q in o.leaves]
+    if leaves or m.stairs:
+        shut = unary_union(leaves).buffer(BODY + 20)
+        prepare(shut)
+        clear = [k for k, open_cell in enumerate(cells) if open_cell and not contains_xy(shut, *center(k))]
+        if clear:
+            close = lambda p: min(clear, key=lambda k: math.dist(center(k), p))
+            left, q = set(clear), deque({close(m.start['at']), *((close(p) for p, _ in ways) if m.below else ())})
+            left -= set(q)
+            while q:
+                u = q.popleft()
+                for v, ok in ((u - 1, u % m.nx), (u + 1, u % m.nx < m.nx - 1), (u - m.nx, True), (u + m.nx, True)):
+                    if ok and v in left: left.remove(v); q.append(v)
+            for st in m.stairs:
+                if close(st.foot) in left:
+                    warn.append(f'the foot of the stairs near {st.foot[0]:.0f}, {st.foot[1]:.0f} cannot be reached on foot from the start, with the doors standing open')
+            for r in m.rooms:
+                if cell_at(r.stand) in seen and close(r.stand) in left:
+                    warn.append(f'room "{r.name}": an open door closes off the way from the start. Turn the door to open the other way, or leave more room beside it')
     m.runs, last = [], False                                # run lengths, blocked first
     for c in cells:
         if not m.runs or c != last:

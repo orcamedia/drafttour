@@ -4,7 +4,7 @@ const {raw, shapes, source, library} = DATA;
 let models=DATA.models, sheetModel=null;
 let X = Math.max(...models.map(m => m.X)), Y = Math.max(...models.map(m => m.Y)), span = Math.max(X, Y);
 let floor = 0, M = models[0]; // the floor on screen
-const openings = {'':'Swings',wall:'Slides along the wall',pocket:'Slides into the wall',panel:'Sliding glass panels'};
+const openings = {'':'Swings',wall:'Slides along the wall',pocket:'Slides into the wall',panel:'Sliding glass panels',fold:'Folds'};
 const types = {walls:'Wall', doors:'Door', windows:'Window', items:'Furniture'};
 const faces = ['down','right','up','left'];
 const title = s => s.replaceAll('_',' ').replace(/^./, c => c.toUpperCase());
@@ -48,7 +48,7 @@ function cloneFloor(fields){
 }
 function snapshot(){
   const copy=all.floors?{...all,floors:all.floors.map(cloneFloor)}:cloneFloor(all);
-  return {all:copy,floor,selected,layer,sheetModel};
+  return {all:copy,floor,selected,layer,sheetModel,models};
 }
 const planIn=state=>state.all.floors?.[state.floor]||state.all;
 function remember(state=snapshot()){
@@ -60,7 +60,7 @@ function restore(from,to){
   if(!from.length) return;
   to.push(snapshot());
   const reset=sheetModel!==from.at(-1).sheetModel;
-  ({all,floor,selected,layer,sheetModel}=from.pop());
+  ({all,floor,selected,layer,sheetModel,models}=from.pop());
   firstPoint=null;tracing=false;
   lightGesture=null;
   if(layer!=='objects'&&!canvas.hidden&&!walking) mode(false);
@@ -70,17 +70,17 @@ function restore(from,to){
 }
 function show(){ // after all or floor changed
   if(libraryOpen) showFurniture(false);
-  if(sheetModel ? models[0]!==sheetModel : models!==DATA.models){
-    models=sheetModel?[sheetModel]:DATA.models;
+  const changed=M!==models[floor];
+  if(changed){
     X=Math.max(...models.map(m=>m.X));Y=Math.max(...models.map(m=>m.Y));span=Math.max(X,Y);
     $('title').textContent=sheetModel?all.name:DATA.name;
     $('floor').replaceChildren(...models.map((m,i)=>new Option(m.title||'Floor '+(i+1),i)));
     $('floor').hidden=models.length<2;
   }
-  const changed=M!==models[floor];
   plan=all.floors?.[floor]||all; M=models[floor];
   if(changed){walkVersion='';newFloor();}
   $('floor').value=floor;
+  if(floorsOpen) syncLevels();
   refresh();
 }
 function edit(fn){remember();fn();refresh();}
@@ -99,7 +99,7 @@ function fields(){
   const numeric=(key,text)=>'<label>'+text+'<input type="number" id="'+key+'" value="'+o[key]+'" step="any"></label>';
   $('fields').innerHTML='<div class="row">'+numeric('x','Left')+numeric('y','Top')+'</div>'+
     (point?'':'<div class="row">'+numeric('w','Width')+numeric('h','Depth')+'</div>')+
-    (o.key!=='doors'?'':'<label>Opens<select id="opens">'+Object.entries(openings).map(([k,t])=>'<option value="'+k+'"'+(k===(o.obj.slide||'')?' selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
+    (o.key!=='doors'?'':'<label>Opens<select id="opens">'+Object.entries(openings).map(([k,t])=>'<option value="'+k+'"'+(k===(o.obj.fold?'fold':o.obj.slide||'')?' selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
       '<div class="row"><button id="side">Other side</button>'+(o.obj.double?'':'<button id="end">Other end</button>')+'</div>')+
     '<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button>':'')+
     '<button id="remove">Delete</button></div>';
@@ -121,7 +121,7 @@ function fields(){
   };
   if(o.key==='doors'){
     const other={up:'down',down:'up',left:'right',right:'left',top:'bottom',bottom:'top'};
-    $('opens').onchange=()=>edit(()=>{const a=current().obj;delete a.slide;if($('opens').value){a.slide=$('opens').value;delete a.inset;}});
+    $('opens').onchange=()=>edit(()=>{const a=current().obj;delete a.slide;delete a.fold;if($('opens').value==='fold'){a.fold=true;delete a.inset;}else if($('opens').value){a.slide=$('opens').value;delete a.inset;}});
     $('side').onclick=()=>edit(()=>{const a=current().obj;a.swing=other[a.swing];});
     if($('end')) $('end').onclick=()=>edit(()=>{const a=current().obj;a.hinge=other[a.hinge];});
   }
@@ -146,7 +146,7 @@ function refresh(){
   historyButtons();
   $('referenceTools').hidden=!isRaster(plan.reference?.image);
   $('trace').classList.toggle('active',tracing);
-  $('fitPlan').hidden=!sheetModel||!plan.walls.length;
+  $('fitPlan').hidden=!sheetModel||!!all.floors||!plan.walls.length;
   $('trace').setAttribute('aria-pressed',String(tracing));
   layerUI();
   $('objects').replaceChildren(new Option(layer==='rooms'?'Select a room':layer==='dimensions'?'Select a dimension':'Select an object',''),...entries().map(o=>new Option(o.name,o.id)));
@@ -167,6 +167,10 @@ function symbol(o){
   const rect=fill=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`;
   if(key==='walls') return rect('#203c50');
   if(key==='windows') return rect('#a6e1f8')+`<path stroke="#297da1" stroke-width="16" d="M${x+(w<h?w/2:0)} ${y+(w<h?0:h/2)}${w<h?'v'+h:'h'+w}"/>`;
+  if(key==='doors'&&a.fold){
+    const v=['left','right'].includes(a.swing);
+    return rect('#fff')+`<path fill="none" stroke="#49687b" stroke-width="18" d="${v?`M${x} ${y}L${x+w} ${y+h/2}L${x} ${y+h}`:`M${x} ${y}L${x+w/2} ${y+h}L${x+w} ${y}`}"/>`;
+  }
   if(key==='doors'&&a.slide){
     const {leaves,arrow}=doorGeometry({...a,at:[x,y,x+w,y+h]});
     return rect('#fff')+`<path fill="none" stroke="#49687b" stroke-width="18" d="${leaves.map(({h:[i,j],open:o,shut:t,w})=>`M${i} ${j}l${o[0]*w} ${o[1]*w}l${t[0]*40} ${t[1]*40}l${-o[0]*w} ${-o[1]*w}Z`).join('')}${arrow.map(([i,j,k,l])=>`M${i} ${j}L${k} ${l}`).join('')}"/>`;
@@ -203,7 +207,7 @@ function draw(){
     M.voids.map(q=>`<polygon points="${q.ring.join(' ')}" fill="#dfe7ec" stroke="#8fa3b0" stroke-width="18" stroke-dasharray="90 60"/>`).join('')+
     `<g opacity="${measuring ? .38 : 1}" pointer-events="${measuring?'none':'auto'}">`+
     list.map(q=>`<g data-id="${q.id}"><title>${q.name}</title>${symbol(q)}</g>`).join('')+'</g>'+
-    snapGuides(drag?.guides||[])+
+    stairOverlay()+snapGuides(drag?.guides||[])+
     (firstPoint?`<circle cx="${firstPoint[0]}" cy="${firstPoint[1]}" r="${6/drawing.getScreenCTM().a}" fill="#d44d11"/>`:'')+
     (layer==='rooms'?'':plan.rooms.map(r=>label(...roomCentre(r),r.name)).join(''))+
     (measuring?measureOverlay():label(X/2,-span*.034,X+' mm')+label(-span*.059,Y/2,Y+' mm'))+
@@ -218,6 +222,7 @@ const snapRadius=()=>Math.min(200,12/drawing.getScreenCTM().a);
 const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(drawing.getScreenCTM().inverse());
 drawing.onpointerdown=e=>{
   if(drag||e.button!==0) return;
+  if(floorsOpen&&floor<models.length-1&&!placing) return centreStair(point(e));
   if(piece) return dropPiece(e);
   if(libraryOpen) showFurniture(false);
   if(placing) return positionView(point(e));
@@ -310,8 +315,18 @@ function section(now,before,text){ // the settings of a plan or of one floor, re
   }
   return Object.values(parts);
 }
-function yaml(){return planYaml()+placedModels();}
+// Floors were added, removed or connected. Keep the text of everything that did not change.
+function levelsYaml(){
+  const lines=(now,before={},text={})=>Object.entries(now).filter(([key,v])=>v!==undefined&&key!=='floors').map(([key,v])=>{
+    if(Object.hasOwn(text,key)&&JSON.stringify(v)===JSON.stringify(before[key])) return text[key].trimEnd()+'\n';
+    return key+':'+(Array.isArray(v)&&v.length&&typeof v[0]==='object'?'\n'+v.map(o=>'  - '+JSON.stringify(o)).join('\n'):' '+JSON.stringify(v))+'\n';
+  });
+  const was=i=>sheetModel?[]:raw.floors?[raw.floors[i],source.floors[i]]:i?[]:[raw,source.plan]; // a single floor became the ground floor
+  return lines(all,...(sheetModel?[]:[raw,source.plan])).join('\n')+'\nfloors:\n'+
+    all.floors.map((f,i)=>'  - '+lines(f,...was(i)).join('').trimEnd().replaceAll('\n','\n    ')+'\n').join('\n');
+}
 function planYaml(){
+  if(all.floors&&models!==DATA.models) return levelsYaml();
   if(sheetModel) return Object.entries(all).map(([k,v])=>k+': '+JSON.stringify(v)).join('\n')+'\n';
   const fields={...source.plan};
   for(const key of ['sun','lighting']){
@@ -323,6 +338,13 @@ function planYaml(){
   const floors='floors:\n'+all.floors.map((f,i)=>'  - '+section(f,raw.floors[i],source.floors[i]).join('').trimEnd().replaceAll('\n','\n    ')+'\n').join('\n');
   return Object.values({...fields,floors}).join('\n');
 }
+// Stairs from a scan that have no floor to lead to yet are kept as comments, as build.py --dxf does.
+function yaml(){
+  const notes=models.flatMap((m,i)=>(m.found||[]).filter(({at})=>!(planAt(i).stairs||[]).some(s=>overlaps(s.at,at))).map(({sure,steps,note,...s})=>
+    '#   - '+JSON.stringify(s)+(sure?'':'  # check which way is up')+(note?'  # '+note:'')));
+  return planYaml()+placedModels()+(notes.length?'\n# Stairs found in the scan. They need a floor to lead to: put these lines in the lower of the two floors.\n# stairs:\n'+notes.join('\n')+'\n':'');
+}
+const planAt=i=>all.floors?.[i]||all;
 let saved=yaml();
 window.addEventListener('beforeunload',e=>{if(yaml()!==saved){e.preventDefault();e.returnValue='';}});
 $('export').onclick=()=>{
@@ -467,6 +489,7 @@ canvas.onpointermove=e=>{
 };
 canvas.onlostpointercapture=()=>orbit=null;
 function mode(preview,live=false){
+  if(floorsOpen&&(preview||live)) showLevels(false);
   cancelPiece();
   if(walking){
     stopSteps();
@@ -505,6 +528,7 @@ $('stage').onwheel=e=>{e.preventDefault();magnify(e.deltaY<0?1.1:1/1.1);};
 window.addEventListener('resize',()=>{if(canvas.hidden||walking) draw();if(!canvas.hidden) paint();});
 window.addEventListener('keydown',e=>{
   if($('tourDialog').open||$('importDialog').open) return;
+  if(floorsOpen&&e.key==='Escape'){showLevels(false);return;}
   if(lightingOpen&&e.key==='Escape'){showLighting(false);return;}
   if(materialsOpen&&e.key==='Escape'){showMaterials(false);return;}
   if(libraryOpen){
@@ -546,6 +570,7 @@ window.addEventListener('keydown',e=>{
   }
   if(e.key==='Delete'&&selected) $('remove')?.click();
 });
+setupLevels();
 setupLighting();
 setupMaterials();
 setupFurniture();

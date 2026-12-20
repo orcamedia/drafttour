@@ -4,7 +4,7 @@ from pathlib import Path
 
 import yaml
 
-from . import models, web
+from . import model, models, web
 from .symbols import SYMBOLS, svg
 
 
@@ -22,6 +22,9 @@ def write(m, out, studio=None):
     library.update({k: v for k, v in models.used(m.floors).items() if k not in custom})
     data = dict(raw=raw, source=source, models=[web.data(f, m.floors) for f in m.floors], name=m.name, tour=m.tour, starts=[f.start for f in m.floors], shapes=shapes,
                 custom=custom, catalog={**models.LIBRARY, **{k: dict(type='box', group='Imported') for k in custom}})
+    data['floorKeys'] = model.KEYS['floor'].split()
+    for i in range(1, len(m.floors)):
+        data['models'][i]['shellUnion'] = model.polys(m.floors[i-1].shell.union(m.floors[i].shell))
     base = Path(__file__).parent
     if studio:
         data['studio'] = studio
@@ -34,7 +37,7 @@ def write(m, out, studio=None):
                         ('finishes', (base / 'viewer/finishes.js').read_text()),
                         ('things', (base / 'viewer/things.js').read_text()),
                         ('data', 'const DATA=' + json.dumps(data, default=str, allow_nan=False).replace('<', r'\u003c')[:-1] + ',"library":' + models.script(library) + '};'),
-                        *((f, (base / f'editor/{f}.js').read_text()) for f in ('angles', 'snap', 'measure', 'walk', 'dxf', 'detect', 'import', 'tour', 'gltf', 'furniture', 'materials', 'lighting')),
+                        *((f, (base / f'editor/{f}.js').read_text()) for f in ('angles', 'snap', 'measure', 'walk', 'dxf', 'level', 'slants', 'steps', 'detect', 'import', 'tour', 'gltf', 'furniture', 'materials', 'lighting', 'stairs', 'floors')),
                         ('app', (base / 'editor/app.js').read_text())]:
         page = page.replace(f'<!--{name}-->', '<script>' + value.replace('</script', r'<\/script') + '</script>')
     out.write_text(page)

@@ -7,7 +7,7 @@ from playwright.sync_api import expect, sync_playwright
 from PIL import Image, ImageDraw, ImageOps
 import yaml
 
-from plan2tour import cad, editor, model
+from plan2tour import cad, editor, model, stairs
 
 
 class EditorBrowser(unittest.TestCase):
@@ -248,6 +248,268 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(len(draft['walls']), 1)
             self.assertEqual(draft['reference']['mm_per_px'], 10)
             model.parse(draft, base / 'draft.yaml')
+            browser.close()
+
+    def test_angled_walls_in_an_image(self):
+        root = Path(__file__).resolve().parents[1]
+        # 10 mm to a pixel: 10 x 8 m with the top right corner cut off at 45 degrees, a window and a door in the cut
+        corner = [(100, 100), (800, 100), (1100, 400), (1100, 900), (100, 900)]
+        inside = [(120, 120), (792, 120), (1080, 408), (1080, 880), (120, 880)]
+        at = lambda u, v: (800 + (u - v) * .70711, 100 + (u + v) * .70711)
+        block = lambda a, b: [at(a, -2), at(b, -2), at(b, 22), at(a, 22)]
+
+        def house(solid):
+            im = Image.new('L', (3600, 3000), 255)         # drawn three times as large, for smooth edges
+            pen = ImageDraw.Draw(im)
+            big = lambda pts: [(x * 3, y * 3) for x, y in pts]
+            line = lambda *pts: pen.line(big(pts), fill=0, width=4)
+            if solid:
+                pen.polygon(big(corner), fill=0)
+                pen.polygon(big(inside), fill=255)
+                pen.polygon(big(block(60, 180)), fill=255)
+                for v in (0, 10, 20):
+                    line(at(60, v), at(180, v))
+            else:
+                line(*corner, corner[0])
+                line(*inside, inside[0])
+            pen.polygon(big(block(240, 330)), fill=255)
+            if not solid:
+                for u in (240, 330):
+                    line(at(u, 0), at(u, 20))
+            line(at(240, 20), at(240, 110))
+            x, y = at(240, 20)
+            pen.arc([(x - 90) * 3, (y - 90) * 3, (x + 90) * 3, (y + 90) * 3], 45, 135, fill=0, width=4)
+            for k in range(8):                             # a slanted pattern is not a wall
+                line((200 + 30 * k, 600), (400 + 30 * k, 800))
+            line((500, 300), (640, 380), (600, 450), (460, 370), (500, 300))
+            return im.resize((1200, 1000), Image.LANCZOS)
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            browser = runtime.chromium.launch()
+            for solid in (True, False):
+                with self.subTest(solid=solid):
+                    house(solid).save(base / 'house.png')
+                    editor.write(model.load(root / 'projects/lagoon-apartment/plan.yaml'), base / 'editor.html')
+                    page = browser.new_page()
+                    page.set_content((base / 'editor.html').read_text())
+                    page.set_default_timeout(5000)
+                    page.click('#importFile')
+                    page.set_input_files('#file', base / 'house.png')
+                    expect(page.locator('#paper image')).to_be_visible()
+                    page.fill('#known', '12000')
+                    page.click('#detect')
+                    expect(page.locator('#matchCount')).to_contain_text('5 walls · 1 door' + (' · 1 window' if solid else ''))
+                    page.locator('#paper polygon').first.click()             # leave the angled wall out, and take it back
+                    expect(page.locator('#matchCount')).to_contain_text('4 walls · 0 doors')
+                    page.locator('#paper polygon').first.click()
+                    page.click('#importNow')
+                    with page.expect_download() as download:
+                        page.click('#export')
+                    draft = yaml.safe_load(download.value.path().read_text())
+                    model.parse(draft, base / 'draft.yaml')
+                    wall, = [w for w in draft['walls'] if isinstance(w, dict)]
+                    self.assertAlmostEqual(wall['thickness'], 200, delta=25)
+                    for got, real in zip(sorted(wall['path']), ([6930, 70], [9930, 3070])):
+                        self.assertLess(max(abs(a - b) for a, b in zip(got, real)), 60)
+                    door, = draft['doors']
+                    self.assertEqual((door['swing'], door['hinge']), ('left', 'left'))
+                    near = lambda o, a, b: all(abs(p - (q - 100) * 10) < 60 for p, q in zip(o['line'], (*at(a, 10), *at(b, 10))))
+                    self.assertTrue(near(door, 240, 330), door)
+                    if solid:
+                        self.assertTrue(near(draft['windows'][0], 60, 180), draft['windows'])
+                    page.close()
+            browser.close()
+
+    def test_stairs_leave_the_doors_free(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            browser = runtime.chromium.launch()
+            editor.write(model.load(root / 'projects/_starter/plan.yaml'), base / 'editor.html')
+            page = browser.new_page()
+            page.set_content((base / 'editor.html').read_text())
+            def export():
+                with page.expect_download() as download:
+                    page.click('#export')
+                return download.value.path().read_text()
+            before = export()
+            page.click('#browseLevels')
+            page.click('#addLevel')
+            page.select_option('#floor', '0')
+            def put(shape, up, x, y, w, d):
+                page.select_option('#stairShape', shape)
+                page.select_option('#stairUp', up)
+                for field, value in zip(('X', 'Y', 'W', 'D'), (x, y, w, d)):
+                    page.fill(f'#stair{field}', str(value))
+                page.click('#saveStair')
+                return page.locator('#floorNote')
+            expect(put('u', 'down', 1200, 2200, 2100, 3400)).to_contain_text('block the way to')    # in front of the entrance
+            expect(put('straight', 'up', 2200, 1000, 900, 3600)).to_contain_text('block the way to') # against its open leaf
+            self.assertEqual(page.evaluate('M.stairs.length'), 0)
+            expect(put('straight', 'down', 2700, 900, 900, 4000)).to_contain_text('Connected')
+            after = export()
+            (base / 'draft.yaml').write_text(after)
+            m = model.load(base / 'draft.yaml')
+            self.assertEqual(len(m.floors[0].stairs), 1)
+            self.assertEqual([w for f in m.floors for w in f.warnings if 'open door' in w or 'reached' in w], [])
+            self.assertGreater(after.count('\n'), before.count('\n'))        # one thing to a line, as before the change
+            self.assertLess(max(map(len, after.splitlines())), 400)
+            text = {line.strip() for line in after.splitlines()}
+            kept = before.split('\ntour:')[0]                                 # the new room joins the tour
+            self.assertEqual([line for line in kept.splitlines() if line.strip() and line.strip() not in text], [])
+            browser.close()
+
+    def test_stairs_from_a_scan(self):
+        root = Path(__file__).resolve().parents[1]
+
+        def scan(specs, arrow=True, tiles=False):
+            sheet = Image.new('RGB', (1160, 960), 'white')                 # 10 mm to a pixel, the building starts at 800, 800
+            pen = ImageDraw.Draw(sheet)
+            at = lambda *v: [(u + 800) / 10 for u in v]
+            for wall in [(0, 0, 10000, 200), (0, 7800, 10000, 8000), (0, 0, 200, 8000), (9800, 0, 10000, 8000)]:
+                pen.rectangle(at(*wall), fill='black')
+            for spec in specs:
+                made = stairs.build(spec['at'], spec['up'], spec.get('shape', 'straight'), spec.get('turn', 'right'), spec.get('width'), 3000)
+                lines = stairs.symbol(made)
+                for line in lines if arrow else lines[:-2]:
+                    pen.line(at(*line), fill=(120, 120, 120))
+            for i in range(11 if tiles else 0):
+                pen.line(at(6000 + 300 * i, 1000, 6000 + 300 * i, 4000), fill='black')
+                pen.line(at(6000, 1000 + 300 * i, 9000, 1000 + 300 * i), fill='black')
+            return sheet
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            browser = runtime.chromium.launch()
+            editor.write(model.load(root / 'projects/lagoon-apartment/plan.yaml'), base / 'editor.html')
+            page = browser.new_page()
+            page.set_content((base / 'editor.html').read_text())
+            page.set_default_timeout(5000)
+
+            def read(sheet):
+                sheet.save(base / 'scan.png')
+                page.click('#importFile')
+                page.set_input_files('#file', base / 'scan.png')
+                expect(page.locator('#paper image')).to_be_visible()
+                page.fill('#known', str(sheet.width * 10))
+                page.click('#detect')
+                expect(page.locator('#matchCount')).to_contain_text('4 walls · 0 doors')   # steps are not walls
+                return page.evaluate('pendingFile.matches.stairs')
+            for shape, at, width in (('straight', [2000, 1500, 3000, 5700], None), ('u', [200, 200, 2300, 3700], None), ('l', [3000, 2000, 6200, 5200], 1000)):
+                for up in stairs.AHEAD:
+                    for turn in ('left', 'right') if shape != 'straight' else (None,):
+                        box = at if up in ('up', 'down') else [at[1], at[0], at[3], at[2]]
+                        spec = {k: v for k, v in dict(at=box, up=up, shape=shape, turn=turn, width=width).items() if v}
+                        with self.subTest(**spec):
+                            [found] = read(scan([spec]))
+                            self.assertEqual((found['shape'], found['up'], found.get('turn'), found['sure']), (shape, up, turn, True))
+                            self.assertLess(max(abs(a - b - 800) for a, b in zip(found['at'], box)), 45)
+                            page.click('#cancelImport')
+            self.assertEqual(read(scan([], tiles=True)), [])
+            page.click('#cancelImport')
+
+            # it waits as a comment, and is offered once there is a floor above
+            spec = dict(at=[2000, 1500, 3000, 5700], up='up')
+            [found] = read(scan([spec], arrow=False))
+            self.assertFalse(found['sure'])
+            page.click('#importNow')
+
+            def export():
+                with page.expect_download() as download:
+                    page.click('#export')
+                return download.value.path().read_text()
+            waiting = export()
+            self.assertIn('# stairs:', waiting)
+            self.assertIn('check which way is up', waiting)
+            self.assertNotIn('stairs', yaml.safe_load(waiting))
+            page.click('#browseLevels')
+            expect(page.locator('#floorNote')).to_contain_text('The scan shows a staircase')
+            page.click('#addLevel')
+            page.select_option('#floor', '0')
+            expect(page.locator('#floorNote')).to_contain_text('check the direction')
+            if page.input_value('#stairUp') == 'down':
+                page.click('#turnStair')
+            page.click('#saveStair')
+            expect(page.locator('#floorNote')).to_contain_text('Connected')
+            done = export()
+            self.assertNotIn('# stairs:', done)
+            (base / 'draft.yaml').write_text(done)
+            [made] = model.load(base / 'draft.yaml').floors[0].stairs
+            self.assertLess(max(abs(a - b) for a, b in zip(made.at, spec['at'])), 45)
+            self.assertGreater(made.line[0][1], made.line[-1][1])          # climbs up the page
+            browser.close()
+
+    def test_crooked_scan(self):
+        root = Path(__file__).resolve().parents[1]
+        sheet = Image.new('RGB', (1200, 1000), (250, 246, 236))            # yellowed paper, 10 mm to a pixel
+        pen = ImageDraw.Draw(sheet)
+        for wall in [(200, 300, 219, 799), (880, 300, 899, 799), (200, 300, 899, 319), (200, 780, 899, 799), (500, 300, 509, 549), (500, 640, 509, 799)]:
+            pen.rectangle(wall, fill='black')
+        pen.line((510, 550, 599, 550), fill='black', width=2)
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            browser = runtime.chromium.launch()
+            editor.write(model.load(root / 'projects/lagoon-apartment/plan.yaml'), base / 'editor.html')
+            for tilt, kind in ((0, 'png'), (2, 'png'), (-3.5, 'jpg')):
+                with self.subTest(tilt=tilt):
+                    scan = sheet.rotate(-tilt, expand=True, fillcolor=(250, 246, 236), resample=Image.BICUBIC)
+                    scan.save(base / f'scan.{kind}')
+                    page = browser.new_page()
+                    page.set_content((base / 'editor.html').read_text())
+                    page.set_default_timeout(5000)
+                    page.click('#importFile')
+                    page.set_input_files('#file', base / f'scan.{kind}')
+                    expect(page.locator('#paper image')).to_be_visible()
+                    page.fill('#known', str(scan.width * 10))
+                    page.click('#detect')
+                    expect(page.locator('#matchCount')).to_contain_text('5 walls · 1 door')
+                    if tilt: expect(page.locator('#summary')).to_contain_text(f'turned by {abs(tilt):.1f}°')
+                    else: expect(page.locator('#summary')).not_to_contain_text('turned')
+                    page.click('#importNow')
+                    with page.expect_download() as download:
+                        page.click('#export')
+                    draft = yaml.safe_load(download.value.path().read_text())
+                    m = model.parse(draft, base / 'draft.yaml')
+                    self.assertAlmostEqual(m.width, 7000, delta=40)
+                    self.assertAlmostEqual(m.depth, 5000, delta=40)
+                    self.assertTrue(all(isinstance(w, list) for w in draft['walls']), draft['walls'])
+                    self.assertAlmostEqual(draft['reference']['mm_per_px'], 10, delta=.05)
+                    page.close()
+            browser.close()
+
+    def test_crooked_scan_keeps_its_scale(self):
+        root = Path(__file__).resolve().parents[1]
+        sheet = Image.new('RGB', (4400, 3300), 'white')                    # 2 mm to a pixel, close to the largest size allowed
+        pen = ImageDraw.Draw(sheet)
+        for wall in [(400, 400, 3999, 499), (400, 2800, 3999, 2899), (400, 400, 499, 2899), (3900, 400, 3999, 2899)]:
+            pen.rectangle(wall, fill='black')
+        scan = sheet.rotate(-2, fillcolor='white', resample=Image.BICUBIC).resize((4600, 3450))
+        mm = 2 * 4400 / 4600
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            scan.save(base / 'scan.png')
+            browser = runtime.chromium.launch()
+            editor.write(model.load(root / 'projects/lagoon-apartment/plan.yaml'), base / 'editor.html')
+            for points in (False, True):
+                with self.subTest(points=points):
+                    page = browser.new_page()
+                    page.set_content((base / 'editor.html').read_text())
+                    page.click('#importFile')
+                    page.set_input_files('#file', base / 'scan.png')
+                    expect(page.locator('#paper image')).to_be_visible()
+                    if points:
+                        page.evaluate('calibration=[[1000,1000],[2000,1000]];previewImport()')
+                    page.fill('#known', str(mm * (1000 if points else 4600)))
+                    page.click('#detect')
+                    expect(page.locator('#matchCount')).to_contain_text('4 walls')
+                    expect(page.locator('#summary')).to_contain_text('turned by 2.0°')
+                    expect(page.locator('#detect')).to_be_enabled()
+                    page.click('#importNow')
+                    with page.expect_download() as download:
+                        page.click('#export')
+                    m = model.parse(yaml.safe_load(download.value.path().read_text()), base / 'draft.yaml')
+                    self.assertAlmostEqual(m.width, 7200, delta=25)
+                    self.assertAlmostEqual(m.depth, 5000, delta=25)
+                    page.close()
             browser.close()
 
     def test_image_becomes_a_building(self):
