@@ -69,6 +69,7 @@ def data(m, floors=()):
     if m.tall: special |= dict(tops=[dict(polys=polys(s), plane=p) for s, p in m.tops], caps=[dict(polys=polys(s), plane=p) for s, p in m.caps], rises=m.rises)
     if m.lifts: special['lifts'] = [lifts.data(l) for l in m.lifts]
     if m.opens: special['open'] = [dict(polys=polys(r.hole), rise=m.height, top=r.top) for r in m.opens]
+    if m.doors_open: special['doorsOpen'] = True
     return dict(
         **special,
         title=m.title, level=m.level, y=m.elevation, floor=polys(m.shell.difference(unary_union(holes))), roof=polys(m.shell.difference(unary_union([q.hole for q in m.stairs] + [r.region for r in m.tall] + [r.hole for r in m.opens]))),

@@ -5,10 +5,10 @@ const source = file => fs.readFileSync(require.resolve('../plan2tour/viewer/'+fi
 const setup = vm.runInNewContext(source('doors')+'\nsetupDoors',{Uint8Array});
 const posed = vm.runInNewContext(source('app').split('\n').find(l=>l.startsWith('const posed ='))+'\nposed');
 const swing = {h:[0,0],shut:[1,0],open:[0,1],w:1000};
-function make(d) {
+function make(d, more = {}) {
   const scene = new T.Scene(), base = new T.Group();
   scene.add(base);
-  const f = {y:0,g:{base},P:{doors:[d],doorH:2100,grid:{nx:20,ny:20,cell:100}},free:new Uint8Array(400).fill(1)};
+  const f = {y:0,g:{base},P:{doors:[d],doorH:2100,grid:{nx:20,ny:20,cell:100},...more},free:new Uint8Array(400).fill(1)};
   const doors = setup(T,[f],scene,{M:x=>x/1000,posed});
   const item = doors.doors[0];
   assert.equal(item.leaves[0].visible,false);
@@ -52,6 +52,13 @@ assert.ok(!fold.doors.walkable(2000,3750,fold.f));
 fold.doors.toggle(fold.item);fold.doors.step(.45);
 assert.ok(fold.doors.walkable(2000,3750,fold.f));
 assert.ok(!fold.doors.walkable(1700,3000,fold.f));
+
+const open = make({leaves:[swing]},{doorsOpen:true});
+assert.equal(open.item.t,1,'doors_open starts with the door open');
+assert.ok(open.doors.clearPath(open.f,[500,900],[500,-900]));
+open.doors.toggle(open.item);open.doors.step(.45);
+assert.equal(open.item.t,0,'and it can still be closed');
+assert.equal(make({lift:0,leaves:[swing]},{doorsOpen:true}).item.t,0,'a lift keeps its doors closed');
 
 // Run the actual VR trigger handler, with the controller aimed at the closed leaf.
 doors.show(false);doors.show(true);scene.updateMatrixWorld(true);
