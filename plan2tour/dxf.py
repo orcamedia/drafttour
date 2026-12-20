@@ -784,8 +784,8 @@ def rectangles(poly, most=6):
     """Cover a room with few large rectangles, the largest first."""
     out, left = [], poly
     while len(out) < most and left.area > 2e5:
-        xs = sorted({round(x) for g in parts(left) for x, _ in g.exterior.coords})
-        ys = sorted({round(y) for g in parts(left) for _, y in g.exterior.coords})
+        points = [p for g in parts(left) for ring in (g.exterior, *(h if len(h.coords) < 14 else box(*h.bounds).exterior for h in g.interiors)) for p in ring.coords]   # a booth or a core leaves a hole
+        xs, ys = sorted({round(x) for x, _ in points}), sorted({round(y) for _, y in points})
         if len(xs) * len(ys) > 2500:
             break
         ok = [[left.contains(Point((a + b) / 2, (c + d) / 2)) for a, b in zip(xs, xs[1:])] for c, d in zip(ys, ys[1:])]
@@ -841,16 +841,25 @@ def room_name(s):
 
 def screened(g, glass):
     """Cut an open space along partitions that run from side to side. A gap as wide as a door does not join two rooms."""
-    lines = []
+    door = 1100
+    screens = []
     for v in (0, 1):
         rows = defaultdict(list)
         for q in glass:
             if (q[0] == q[2]) == bool(v):
                 rows[q[0] if v else q[1]].append((q[1], q[3]) if v else (q[0], q[2]))
         for p, spans in rows.items():
-            for a, b in join(spans, 1100):
-                a, b = a - 60, b + 60                      # into the walls at both ends
-                lines.append(LineString([(p, a), (p, b)] if v else [(a, p), (b, p)]).buffer(.4, cap_style='flat'))
+            screens += [(v, p, a, b) for a, b in join(spans, door)]
+    line = lambda v, p, a, b: LineString([(p, a), (p, b)] if v else [(a, p), (b, p)])
+    lines = []
+    for v, p, a, b in screens:                             # each end reaches the wall or partition ahead of it, across a doorway
+        stops = unary_union([g.boundary] + [line(*s) for s in screens if s[0] != v])
+        for side in (-1, 1):
+            end = a if side < 0 else b
+            hit = line(v, p, *sorted((end - 60 * side, end + door * side))).intersection(stops)
+            reach = min((max(0, side * (q - end)) for h in getattr(hit, 'geoms', [hit]) if not h.is_empty for q in h.bounds[v::2]), default=0)
+            a, b = (a - reach - 60, b) if side < 0 else (a, b + reach + 60)
+        lines.append(line(v, p, a, b).buffer(.4, cap_style='flat'))
     cut = [p.buffer(1, join_style='mitre').buffer(-1, join_style='mitre') for p in parts(g.difference(unary_union(lines)))] if lines else []
     cut = [p for p in cut if p.area > 8e5]
     return cut if len(cut) > 1 else [g]
@@ -866,6 +875,12 @@ def find_rooms(raw, outline, solid, warn, glass=()):
             names.append(NS(text=t, at=n.at))
     out, used = [], Counter()
     spaces = [p for g in spaces for p in (screened(g, glass) if sum(g.contains(Point(n.at)) for n in names) > 1 else [g])]
+    for n in names:                                        # a name written across a partition goes to the room beside it that has none
+        at = Point(n.at)
+        beside = [] if any(g.contains(at) for g in spaces) else [g for g in spaces if g.distance(at) < 60 and not any(g.contains(Point(q.at)) for q in names)]
+        if beside:
+            spot = max(beside, key=lambda g: g.area).representative_point()
+            n.at = (spot.x, spot.y)
     for g in spaces:
         here = []
         for n in names:

@@ -316,6 +316,24 @@ class OfficeFloor(unittest.TestCase):
         self.assertEqual(len(dxf.screened(box(0, 0, 9000, 9000), [[0, 5000, 3000, 5000], [5000, 5000, 9000, 5000]])), 1)
         self.assertIn('Store', self.office(names)[1])
 
+    def test_cubicles(self):
+        room = box(200, 200, 9800, 8800)
+        for screens in ([[200, 6000, 3000, 6000], [3000, 6040, 3000, 8800]],             # the corner does not quite meet
+                        [[200, 6000, 3000, 6000], [2900, 6100, 2900, 8800]],             # first lines of a partition drawn with two
+                        [[200, 6000, 2100, 6000], [3000, 6000, 3000, 8800]]):            # the doorway is beside the other partition
+            spaces = dxf.screened(room, screens)
+            self.assertEqual([round(g.area / 1e6) for g in sorted(spaces, key=lambda g: g.area)], [8, 75], screens)
+
+    def test_room_around_a_booth(self):
+        ring = box(200, 200, 9800, 8800).difference(box(4000, 3000, 7000, 6000))
+        self.assertAlmostEqual(sum(box(*r).area for r in dxf.rectangles(ring)), ring.area, delta=1e4)
+        round_hole = box(200, 200, 9800, 8800).difference(Point(5000, 4500).buffer(1000, 32))
+        self.assertTrue(dxf.rectangles(round_hole))
+
+    def test_name_on_a_partition(self):
+        rooms = self.office([('OPEN WORKSPACE', 4000, 2000), ('OFFICE 1', 3400, 7000), ('OFFICE 2', 7700, 8000), ('OFFICE 3', 1200, 8000)])[1]
+        self.assertEqual(rooms['Office 1'].rects, [[3400, 5000, 6600, 8800]])
+
     def test_numbers(self):
         for text, name in {'TOILET 2': 'Toilet 2', 'Office 5': 'Office 5', 'Bedroom 2 (3.1 x 4)': 'Bedroom 2', 'Pantry 2700 x 3900': 'Pantry', 'Bedroom 12 sq m': 'Bedroom',
                            'Bedroom 3 x 4 m': 'Bedroom', 'Office 3A': 'Office 3A', 'Kitchen': 'Kitchen', 'Bedroom 1 - 12 sqm': 'Bedroom 1', 'Bedroom 2700': 'Bedroom'}.items():
