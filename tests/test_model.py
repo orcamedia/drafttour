@@ -1,7 +1,9 @@
 from pathlib import Path
+import tempfile
 import unittest
+import ezdxf
 import yaml
-from plan2tour import model
+from plan2tour import cad, model
 
 
 class PlanTests(unittest.TestCase):
@@ -39,6 +41,15 @@ class PlanTests(unittest.TestCase):
         x0, d0, x1, d1 = self.load().shell.bounds
         self.raw['dimensions'] = [dict(across=[x0, x1], line=line, mm=x1 - x0) for line in (-900, d1 + 900)] + [dict(down=[d0, d1], line=line, mm=d1 - d0) for line in (-900, x1 + 900)]
         self.assertEqual([d.ext[0] for d in self.load().dims], [d0, d1, x0, x1])
+
+    def test_suffix_on_the_sheet(self):
+        self.raw['dimensions'] = [dict(across=[0, 8000], line=-900, mm=8000, suffix='*')]
+        with tempfile.TemporaryDirectory() as folder:
+            cad.draw(self.load(), Path(folder), 'sheet')
+            doc = ezdxf.readfile(Path(folder) / 'sheet.dxf')
+        dims = list(doc.modelspace().query('DIMENSION'))
+        self.assertTrue(dims[0].dxf.text.startswith('<>*'))
+        self.assertIn('8000*', [t.dxf.text for t in dims[0].virtual_entities() if t.dxftype() == 'TEXT'] + [t.text for t in dims[0].virtual_entities() if t.dxftype() == 'MTEXT'])
 
     def test_blocked_start(self):
         self.raw['start']['at'] = [50, 50]
