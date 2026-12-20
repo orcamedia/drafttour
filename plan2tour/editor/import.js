@@ -263,12 +263,16 @@ async function loadImport(files){
     const file=files[0],name=file.name.replace(/\.[^.]+$/,'')||'Untitled';
     if(file.size>16*1024*1024) throw Error('Choose a file smaller than 16 MB.');
     const result={name};
-    if(/\.dxf$/i.test(file.name)){
+    const dwg=/\.dwg$/i.test(file.name);
+    if(dwg){ // only the Python importer can have it converted
+      if(!DATA.studio) throw Error('A DWG can only be read in local Studio. Save it as DXF, or open the project with build.py PROJECT --studio.');
+      result.cad=file;result.kinds={};
+    }else if(/\.dxf$/i.test(file.name)){
       result.cad=file;result.kinds={};
       try{result.dxf=parseDrawing(await file.text());}
       catch(e){if(!DATA.studio) throw e;result.unread=e.message;} // the Python importer reads more kinds of drawing
     }else{
-      if(!/\.(png|jpe?g|webp)$/i.test(file.name)) throw Error('Choose a PNG, JPEG, WebP or text DXF file.');
+      if(!/\.(png|jpe?g|webp)$/i.test(file.name)) throw Error('Choose a PNG, JPEG, WebP, DWG or text DXF file.');
       const image=new Image();
       const bytes=new Uint8Array(await file.slice(0,12).arrayBuffer());
       const mime=bytes[0]===137&&bytes[1]===80?'png':bytes[0]===255&&bytes[1]===216?'jpeg':
@@ -291,7 +295,7 @@ async function loadImport(files){
     $('imageOptions').hidden=!result.image;
     $('cadOptions').hidden=!result.cad;
     $('cadMode').value=DATA.studio?'all':'one';
-    $('cadMode').disabled=!DATA.studio;
+    $('cadMode').disabled=!DATA.studio||dwg;
     $('cadOffline').hidden=!!DATA.studio;
     $('cadLayers').open=false;
     $('destination').value='new';

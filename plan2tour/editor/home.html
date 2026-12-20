@@ -28,8 +28,8 @@ button.main{background:#105e57;border-color:#105e57;color:white}button.main:hove
 <form id="start">
 <label>New project<input id="name" maxlength="80" placeholder="Project name" required autocomplete="off"></label>
 <button type="button" id="choose">Choose a drawing</button><button class="main" id="create">Create project</button>
-<input type="file" id="file" accept=".dxf,.png,.jpg,.jpeg,.webp" hidden>
-<p id="chosen">Drop a DXF, PNG, JPEG or WebP here to start from a drawing. Without one you start with an empty room.</p>
+<input type="file" id="file" accept=".dxf,.dwg,.png,.jpg,.jpeg,.webp" hidden>
+<p id="chosen">Drop a DXF, DWG, PNG, JPEG or WebP here to start from a drawing. Without one you start with an empty room.</p>
 <p id="status" role="alert"></p>
 </form>
 <h2>Your projects</h2><p id="none" hidden>No projects yet.</p><div class="grid" id="mine"></div>
@@ -64,7 +64,7 @@ function take(files){
   $('status').textContent='';
   if(files.length!==1) return void($('status').textContent='Choose one drawing at a time.');
   const file=files[0];
-  if(!/\.(dxf|png|jpe?g|webp)$/i.test(file.name)) return void($('status').textContent='Choose a DXF, PNG, JPEG or WebP. Save a DWG as DXF first.');
+  if(!/\.(dxf|dwg|png|jpe?g|webp)$/i.test(file.name)) return void($('status').textContent='Choose a DXF, DWG, PNG, JPEG or WebP.');
   if(file.size>16*1024*1024) return void($('status').textContent='Choose a file smaller than 16 MB.');
   drawing=file;
   $('chosen').textContent=file.name+' · you can check the import before it is used';

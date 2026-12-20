@@ -7,6 +7,7 @@ Inside this file coordinates are first taken as drawn, then turned and scaled to
 d down, with 0,0 at the outer top-left corner.
 """
 import copy
+import io
 import math
 import re
 from collections import Counter, defaultdict
@@ -18,7 +19,7 @@ from PIL import Image, ImageDraw
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.ops import unary_union
 from shapely.strtree import STRtree
-from . import dxf_stairs
+from . import dwg, dxf_stairs
 from .model import ft_in
 from .models import LIBRARY
 from .symbols import SYMBOLS
@@ -1064,14 +1065,21 @@ def without_samples(whole, d, big):
 
 
 # ---------- the whole import
+def load(path):
+    data = path.read_bytes()
+    if path.suffix.lower() == '.dwg' or dwg.is_dwg(data):
+        data = dwg.to_dxf(data)
+    return recover.read(io.BytesIO(data))[0]
+
+
 def read(path, units=None, override=None):
     override = {k.lower(): v for k, v in (override or {}).items()}
-    if path.suffix.lower() == '.dwg':
-        raise ImportProblem('DWG files cannot be read directly. Ask for a DXF, or save the DWG as DXF in any CAD program or with the free ODA File Converter.')
     if not path.is_file():
         raise ImportProblem(f'{path} was not found')
     try:
-        doc, _ = recover.readfile(path)
+        doc = load(path)
+    except dwg.DwgError as e:
+        raise ImportProblem(str(e))
     except (OSError, ezdxf.DXFError, ArithmeticError, ValueError, AttributeError) as e:
         raise ImportProblem(f'{path.name} is damaged or not a DXF: {e}. Opening it in a CAD program and saving it again as DXF often repairs it.')
     warn = []
@@ -1200,8 +1208,8 @@ def all_layers(path, override=None):
     """The same list for a drawing that could not be imported, hidden layers too."""
     override = {k.lower(): v for k, v in (override or {}).items()}
     try:
-        return layers(collect(recover.readfile(path)[0], override, hidden=True), override)
-    except (OSError, ezdxf.DXFError, ArithmeticError, ValueError, AttributeError):
+        return layers(collect(load(path), override, hidden=True), override)
+    except (OSError, dwg.DwgError, ezdxf.DXFError, ArithmeticError, ValueError, AttributeError):
         return []
 
 
