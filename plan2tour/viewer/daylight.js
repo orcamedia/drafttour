@@ -34,6 +34,13 @@ function createDaylight(T,scene,width,depth,height,resolution){
   Object.assign(shadow.camera,{left:-radius,right:radius,top:radius,bottom:-radius,near:.05,far:radius*3.1});
   shadow.camera.updateProjectionMatrix();
   shadow.bias=-.00012;
+  // How fine the shadows are drawn. Fewer pixels are faster.
+  function detail(size){
+    shadow.mapSize.set(size,size);
+    shadow.normalBias=Math.min(size<resolution?.05:.025,radius*2/size);
+    shadow.map?.dispose();
+    shadow.map=null;
+  }
   shadow.normalBias=Math.min(.025,radius*2/resolution);
   scene.add(sky,sun,sun.target);
   const lamps=[];
@@ -62,7 +69,7 @@ function createDaylight(T,scene,width,depth,height,resolution){
       lamp.intensity=Math.min(16,e*.35)*s.lamps;
     }
   }
-  return {update,sun,sky,lamps};
+  return {update,detail,sun,sky,lamps};
 }
 
 // Shared reflection environment for glass, polished stone and metal.

@@ -1,0 +1,101 @@
+"""Picture quality in the tour: Auto, High and Fast. Run: .venv/bin/python -m unittest discover tests"""
+import contextlib
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from plan2tour import model, web
+
+SLOW = """() => { const real = requestAnimationFrame; window.requestAnimationFrame = f => real(t => { const end = performance.now() + window.delay; while (performance.now() < end); f(t); }); window.delay = 0; }"""
+
+
+class Quality(unittest.TestCase):
+    def setUp(self):
+        d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup); self.home = Path(d.name)
+        m = model.load(ROOT / 'projects/_starter/plan.yaml')
+        web.write(m, self.home / 'live.html')
+        web.write(m, self.home / 'baked.html', (ROOT / 'projects/_starter/light/light.js').read_text())
+
+    @contextlib.contextmanager
+    def opened(self, **view):
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest('Playwright is needed for the tour')
+        with sync_playwright() as p:
+            gl = ['--use-angle=metal'] if sys.platform == 'darwin' else ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+            try:
+                b = p.chromium.launch(args=[*gl, '--ignore-gpu-blocklist'])
+            except Exception as e:
+                if "Executable doesn't exist" in str(e): self.skipTest('Chromium is needed for the tour')
+                raise
+            self.errors = []
+            c = b.new_context(**{'viewport': dict(width=900, height=600), 'device_scale_factor': 2, **view})
+            c.add_init_script(f'({SLOW})()')
+            g = c.new_page(); g.on('pageerror', lambda e: self.errors.append(str(e)))
+            yield g
+            b.close()
+            self.assertEqual(self.errors, [])
+
+    def visit(self, g, page):
+        g.goto((self.home / page).as_uri())
+        g.wait_for_function("!!window.__kit && !document.getElementById('say').textContent.includes('Loading')")
+
+    state = staticmethod(lambda g: g.evaluate('__kit.quality()'))
+    wide = staticmethod(lambda g: g.evaluate("document.getElementById('c').width / document.getElementById('c').clientWidth"))
+
+    def test_chosen_by_the_visitor(self):
+        with self.opened() as g:
+            for page in ('live.html', 'baked.html'):
+                self.visit(g, page)
+                g.evaluate('localStorage.clear()'); g.reload(); self.visit(g, page)
+                self.assertEqual(g.input_value('#quality'), 'auto')
+                self.assertAlmostEqual(self.wide(g), 2, 1)
+                g.select_option('#quality', 'fast')
+                g.wait_for_timeout(200)
+                self.assertAlmostEqual(self.wide(g), 1, 1)
+                self.assertTrue(self.state(g)['plain'])
+                self.visit(g, page)                        # the choice is kept
+                self.assertEqual((g.input_value('#quality'), self.state(g)['mode']), ('fast', 'fast'))
+                g.set_viewport_size(dict(width=800, height=500)); g.wait_for_timeout(200)
+                self.assertAlmostEqual(self.wide(g), 1, 1)
+                g.select_option('#quality', 'high'); g.wait_for_timeout(200)
+                self.assertAlmostEqual(self.wide(g), 2, 1)
+                self.assertFalse(self.state(g)['plain'])
+                g.evaluate("localStorage.setItem('plan2tour-quality', 'nonsense')"); self.visit(g, page)
+                self.assertEqual(g.input_value('#quality'), 'auto')
+
+    def test_auto_on_a_slow_device(self):
+        with self.opened() as g:
+            self.visit(g, 'live.html')
+            g.click('#mWalk')
+            g.keyboard.down('ArrowLeft'); g.wait_for_timeout(1800)
+            self.assertEqual(self.state(g)['level'], 0, 'a quick device stays sharp')
+            g.evaluate('window.delay = 70'); g.wait_for_timeout(6000)
+            q = self.state(g)
+            self.assertEqual((q['level'], q['ratio'], q['plain']), (2, q['low'], True))
+            self.assertAlmostEqual(self.wide(g), 1, 1)
+            g.keyboard.up('ArrowLeft'); g.wait_for_timeout(1200)
+            self.assertAlmostEqual(self.wide(g), 2, 1)     # standing still: sharp again
+            g.keyboard.down('ArrowLeft'); g.wait_for_timeout(500)
+            self.assertAlmostEqual(self.wide(g), 1, 1)
+            g.keyboard.up('ArrowLeft')
+            g.select_option('#quality', 'high')
+            g.keyboard.down('ArrowLeft'); g.wait_for_timeout(2500)
+            self.assertAlmostEqual(self.wide(g), 2, 1)     # High never gives way
+            g.keyboard.up('ArrowLeft')
+
+    def test_fits_on_a_phone(self):
+        with self.opened(viewport=dict(width=360, height=740), has_touch=True, is_mobile=True) as g:
+            self.visit(g, 'baked.html')
+            self.assertLessEqual(g.evaluate('document.documentElement.scrollWidth'), 360)
+            box = g.locator('#quality').bounding_box()
+            self.assertLessEqual(box['x'] + box['width'], 360)
+            self.assertLessEqual(box['y'] + box['height'], 740)
+
+
+if __name__ == '__main__':
+    unittest.main()

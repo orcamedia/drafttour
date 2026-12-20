@@ -156,6 +156,18 @@ With `double: true` two doors slide apart. The drawing has an arrow in the direc
 
 Add `fold: true`. `swing` is the side the leaves stack on, and `hinge` the end they stack to. `double: true` stacks a pair to each end.
 
+## Picture quality
+
+Visitors can set **Quality** below the picture. The choice is kept in their browser.
+
+- **Auto** (the start setting) is sharp. On a slow phone or computer it draws fewer pixels while the picture moves, and a
+  sharp picture again as soon as it stands still. In a tour without baked light it can also use simpler shadows.
+- **High** always stays sharp.
+- **Fast** always draws fewer pixels, with simpler shadows.
+
+Baked light is also faster to draw than live light, so bake the light for visitors with slow devices. The setting does not
+change the sharpness in a VR headset.
+
 ## Doors in the tour
 
 In **Walk inside**, doors start closed. Tap a door to open or close it. Tapping the floor, **Go to a room**, and **Play tour** open the doors on the way. From outside, doors stay open so the rooms can be seen.
