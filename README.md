@@ -470,6 +470,19 @@ at four viewport sizes. It requires Chromium.
     .venv/bin/playwright install chromium
     .venv/bin/python -m unittest discover -s tests -p editor_browser.py
 
+## Walk on a phone
+
+Choose **Walk inside**. Drag to look, tap the floor to walk there, or use both
+thumbs on the Walk and Look pads. Tap a door to open it or tap the mini map
+to jump to a spot. **Full view** hides the page controls and requests full
+screen where available. **Exit full view** brings back the room picker.
+
+On supported phones, open the tour over HTTPS and tap **Motion** to look around
+by turning the phone. Grant permission if prompted. **Level view** resets the
+vertical angle. You can still drag to adjust your view. Tap **Motion on** to
+switch it off. Readings stay on the device. Leaving Walk or hiding the page
+stops the sensor listener. Touch controls work without permission.
+
 ## See it in VR
 
 The tour has a **View in VR** button on headsets such as Meta Quest. It only works from a secure web address
@@ -488,11 +501,18 @@ The tour has a **View in VR** button on headsets such as Meta Quest. It only wor
 | Move | Hold the trigger, point at the floor, let go |
 | Change floor | The same, pointing at the stairs. Or use the room list |
 | Walk | Left stick |
-| Turn | Right stick |
+| Turn | Right stick, in 30° steps |
 | Room list | A or X, or point up and press the trigger |
 | Next stop of the tour | B or Y |
 
 With hand tracking, pinch instead of pressing the trigger. Seated visitors are raised to standing eye height.
+
+The room list pauses stick movement. Choose **Stick walking on** to switch to
+**Teleport only**, or select it again to restore walking. Reduced motion starts
+in teleport-only mode. **Face room** points the view into the current room.
+Use **Previous** and **Next** for buildings with more than eight rooms.
+Choose **Resume** to dismiss the menu or **Leave VR** to return to the page.
+
 The VR part is `plan2tour/viewer/vr.js`. `build.py --check` does not test it.
 
 ## Client review
