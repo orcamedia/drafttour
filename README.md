@@ -325,6 +325,32 @@ The cutaway leaves the ceiling open to show how sunlight moves across the floor.
 
 A building with several floors has a floor menu.
 
+### Draw on an imported plan
+
+The **Draw on plan** controls at the top of the sidebar open the current floor
+with its reference image and objects. Tap to place points. Drag a point to
+adjust it or select it and enter X and Y in millimetres. The grid sets the
+rounding step. **Undo point** removes the last point. Cancel discards the sketch.
+
+- **Footprint** traces a replacement outer boundary. Tap each corner once in
+  order. Check the closing edge, side lengths and area before applying. If the
+  floor has a single room matching its outline, the room can follow the trace.
+  On an empty floor you can also generate perimeter walls inside the trace.
+  Existing walls stay in place. Resize rooms that extend beyond the new outline
+  before applying a smaller footprint.
+- **Partition** takes two endpoints. Choose glass or a solid partition and
+  optionally enter the width of a centred opening. After adding it, drag its
+  handles or use **Add gap** for further openings.
+- **Stairs** takes two opposite corners on the lower floor. If the floor above
+  is missing, choose **Add blank floor above & draw stairs**. The new floor is
+  a separate undoable change and stays if you cancel the sketch. Choose
+  **Review stairs**, adjust shape and direction, then **Add stairs** to check
+  the landings and routes. Use **Draw area on plan** in the floors panel to
+  redraw an existing stair or lift before updating it.
+
+Check both floors in **Walk**, then save the project in Studio or export a
+draft. **Generate Tour** uses the edited footprint, partitions and staircases.
+
 ### Reshape walls, partitions and the building
 
 - **Walls.** Select one and drag the round handles at its ends. A wall at an angle has a handle at every bend, and fields

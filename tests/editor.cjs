@@ -16,6 +16,10 @@ if(process.argv[3]==='pricing'){
   process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/pricing.js','utf8'),context));
   return;
 }
+if(process.argv[3]==='sketch'){
+  process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/sketch.js','utf8'),context));
+  return;
+}
 if(process.argv[3]==='scan'){
   context.sourceScan=JSON.parse(fs.readFileSync(__dirname+'/../examples/room-scan.json','utf8'));
   Object.assign(context,{

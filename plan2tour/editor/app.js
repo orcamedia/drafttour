@@ -609,6 +609,7 @@ window.addEventListener('keydown',e=>{
   if(e.key==='Delete'&&selected) $('remove')?.click();
 });
 setupLevels();
+setupSketch();
 setupPricing();
 setupLighting();
 setupMaterials();
