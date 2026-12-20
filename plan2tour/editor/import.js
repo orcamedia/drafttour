@@ -164,7 +164,7 @@ function previewImport(){
         `<polyline fill="none" stroke="#164958" stroke-width="${w.thickness}" points="${w.path.join(' ')}"/>`:
         `<rect fill="#164958" x="${w[0]}" y="${w[1]}" width="${w[2]-w[0]}" height="${w[3]-w[1]}"/>`).join('');
     }
-    $('summary').textContent=dimensionsLabel(width,height)+(isImage?' · image included in YAML':' · '+walls.length+' walls · '+pendingFile.dxf.skipped+' unsupported or skipped entities');
+    $('summary').textContent=dimensionsLabel(width,height)+(isImage?(pendingFile.tilt?' · scan turned by '+Math.abs(pendingFile.tilt).toFixed(1)+'° to level it':'')+' · image included in YAML':' · '+walls.length+' walls · '+pendingFile.dxf.skipped+' unsupported or skipped entities');
     $('importNow').disabled=false;
   }catch(e){$('importError').textContent=e.message;}
 }

@@ -314,7 +314,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <p id="summary"></p>
 <div id="imageOptions">
 <p>Click two points on a known span, then enter its length. Or enter the full image width. Then scan or import for manual tracing.</p>
-<div class="row"><label><span id="knownText">Full image width (mm)</span><input id="known" type="number" min="1" required></label>
+<div class="row"><label><span id="knownText">Full image width (mm)</span><input id="known" type="number" min="1" step="any" required></label>
 <button id="resetPoints">Use full width</button></div>
 <div class="row"><button id="detect">Detect walls, doors &amp; windows</button>
 <label>Ink threshold<select id="ink"><option value="90">Dark only</option><option value="155" selected>Standard</option><option value="210">Include faint lines</option></select></label></div>
@@ -338,5 +338,5 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><button id="cancelImport">Cancel</button><button id="importNow" disabled>Import plan</button></div>
 </dialog>
 
-<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--measure--><!--walk--><!--dxf--><!--slants--><!--detect--><!--import--><!--tour--><!--furniture--><!--materials--><!--lighting--><!--stairs--><!--floors--><!--app-->
+<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--measure--><!--walk--><!--dxf--><!--level--><!--slants--><!--detect--><!--import--><!--tour--><!--furniture--><!--materials--><!--lighting--><!--stairs--><!--floors--><!--app-->
 </html>

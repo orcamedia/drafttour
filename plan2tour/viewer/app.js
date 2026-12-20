@@ -270,7 +270,8 @@ const step = dt => { if (goal) { goal.t = Math.min(1, goal.t + dt / .9); const e
     dirty = true;
   }
 };
-let last = 0; const frame = t => { const dt = Math.min(.05, (t - last) / 1000); last = t; if (rend.xr.isPresenting) { requestAnimationFrame(frame); return; } step(dt); if (dirty) { dirty = false; aim(); rend.render(scene, cam); overlay(); } requestAnimationFrame(frame); };
+const quality = setupQuality({ rend, daylight, select: $('quality'), redraw, most: Math.min(4096, rend.capabilities.maxTextureSize) });
+let last = 0; const frame = t => { const dt = Math.min(.05, (t - last) / 1000); last = t; if (rend.xr.isPresenting) { requestAnimationFrame(frame); return; } step(dt); if (quality.frame(t, dirty)) { dirty = false; aim(); rend.render(scene, cam); overlay(); } requestAnimationFrame(frame); };
 me.yaw = face(...PLAN.start.look); if (!FL.some(f => f.P.items.some(i => i.added))) $('tSty').parentElement.hidden = true; if (!FL.some(f => f.P.dims.length)) $('tDim').parentElement.hidden = true;
 // ---------- virtual reality (vr.js)
 const vr = setupVR({ T, rend, scene, cam, rooms: ROOMS, doors: DOORS, ok, near, me, face, adapt, say, button: $('bVR'), accent: PLAN.accent, tour: PLAN.tour.map(n => ROOMS.find(r => r.name === n)),
@@ -286,7 +287,7 @@ const hitAt = (cx, cy) => { const floor = floorAt(cx, cy), list = FL.flatMap(f =
   const room = roomAt(x + n.x * 100, d + n.z * 100) || roomBy(x, d); return { x, d, y: (hit.point.y - F.y) * 1000, room, wall: Math.abs(n.y) < .5 && roomAt(x - n.x * 200, d - n.z * 200) !== room }; };
 window.__view = { $, esc, say, proj, many: MANY, floor: () => F.i, mode: () => mode, setFloor, canvas: () => cv, size: () => [W, Hh], hit: hitAt,
   stand: (x, d) => { setMode('walk'); [me.x, me.d] = near(x, d); say(''); redraw(); }, lookAt: (x, d) => { if (mode === 'walk') setMode('over'); tween({ ...V, y: F.y, x: M(x), z: M(d), span: Math.max(6, V.span * .7) }); } };
-window.__kit = { vr: vr.state, floors: FL.map(f => f.P.title), floor: () => F.i, height: () => F.y + M(me.h), setFloor, stairs: STAIRS.length,
+window.__kit = { vr: vr.state, quality: quality.state, floors: FL.map(f => f.P.title), floor: () => F.i, height: () => F.y + M(me.h), setFloor, stairs: STAIRS.length,
   climb: (i, up) => { const q = STAIRS[i]; setMode('walk'); setFloor((up ? q.lo : q.hi).i); [me.x, me.d] = near(...(up ? q.foot : q.head)); todo = [{ climb: q, dir: up ? 1 : -1 }]; let n = 0, ys = []; do { step(.05); ys.push(F.y + M(me.h)); } while ((climb || todo.length) && ++n < 2000); return { floor: F.i, free: ok(me.x, me.d), ys }; },
   hidden: () => F.rooms.filter(r => r.el.hidden).map(r => r.name), // used by plan2tour/check.py
   rooms: ROOMS.map(r => r.name), enter: i => enter(ROOMS[i]), free: () => ok(me.x, me.d), at: () => [me.x, me.d], inRoom: () => roomAt(me.x, me.d)?.name,
