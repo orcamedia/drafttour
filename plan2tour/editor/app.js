@@ -610,6 +610,7 @@ setupImport();
 setupRoomScan();
 setupTours();
 setupSave();
+setupBuild();
 setupRenders();
 setupLayers();
 setupWalk();

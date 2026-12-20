@@ -18,6 +18,7 @@ function saveNote(heading,text,{name='',ask='',action}={}){
   if(!$('saveDialog').open) $('saveDialog').showModal();
   if(name) $('saveName').select();
 }
+// True once the plan is in plan.yaml. Otherwise a dialog says why not.
 async function savePlan({force=false,name}={}){
   if(saving||drag) return;
   if(DATA.studio.example&&!name)
@@ -36,6 +37,7 @@ async function savePlan({force=false,name}={}){
     DATA.studio.version=result.version;
     savedStep=step;
     $('hint').textContent='Saved to '+DATA.studio.folder+'/plan.yaml'+(result.backup?' · Earlier version kept in backups':'');
+    return true;
   }catch(e){saveNote('Not saved',e.message);}
   finally{saving=false;saveButton();}
 }

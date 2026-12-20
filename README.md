@@ -516,7 +516,12 @@ import that opens. Without a drawing you begin with an empty room.
 - The examples are never changed: saving one makes a new project. The same goes for a folder whose name starts with `_`,
   such as a template of your own. Its logo, pictures and 3D models are copied along.
 - A tracing image is kept as a file in `source/`, not inside `plan.yaml`.
-- Drawings and the built tour in `output/` are not updated by saving. Run `build.py acme-house` for those.
+- Saving does not update the drawings and tours in `output/`. Choose **Build files** for those.
+
+**Build files** saves the plan and makes everything in the project's `output/` folder: the drawings, A3 sheets, room schedule,
+tour, client packet and review tour. It lists what is worth checking and lets you open or download each file. It does the same as
+`build.py acme-house --packet --review`, and uses realistic light if it was baked for this layout. If a build fails, the files from
+the last one stay as they were. Files you no longer need, such as the sheet of a floor you renamed, are not removed.
 
 Studio listens only on the local machine. For publishing, sign in with GitHub CLI
 (`gh auth login`) and name the repository when you start Studio:
@@ -736,6 +741,8 @@ The review page is not protected: anyone who has the file or its link can see th
 host it behind a password. The name is what the client typed, not a checked identity or a legal signature.
 
 ## What you get, in the project's `output/` folder
+
+**Build files** in Studio makes all of these except the gallery. With `build.py`, some need the option shown.
 
 | File | Use |
 |---|---|

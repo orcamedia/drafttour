@@ -774,6 +774,51 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_build_files(self):
+        source = Path(__file__).resolve().parents[1] / 'projects'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            projects = Path(folder) / 'projects'
+            for name in ('_starter', 'flat'):
+                (projects / name).mkdir(parents=True)
+                (projects / name / 'plan.yaml').write_text((source / '_starter/plan.yaml').read_text())
+            server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            server.desk = studio.Desk(projects, None)
+            server.host = f'127.0.0.1:{server.server_port}'
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            browser = runtime.chromium.launch()
+            page = browser.new_page()
+            page.set_default_timeout(30000)
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(f'http://{server.host}/p/flat/')
+            count = len(yaml.safe_load((projects / 'flat/plan.yaml').read_text())['items'])
+            page.click('#add')                             # saved first, so that the files belong to the plan on disk
+            page.click('#buildFiles')
+            expect(page.locator('#buildStatus')).to_contain_text('files are ready', timeout=60000)
+            self.assertEqual(len(yaml.safe_load((projects / 'flat/plan.yaml').read_text())['items']), count + 1)
+            expect(page.locator('#save')).to_have_text('Saved')
+            with page.expect_download() as got:
+                page.click('[aria-label="Download flat-floor-plan.dxf"]')
+            self.assertEqual(got.value.suggested_filename, 'flat-floor-plan.dxf')
+            self.assertEqual(Path(got.value.path()).read_bytes(), (projects / 'flat/output/flat-floor-plan.dxf').read_bytes())
+            with page.expect_popup() as tour:
+                page.click('[aria-label="Open flat-review.html"]')
+            tour.value.on('pageerror', lambda error: errors.append(str(error)))
+            tour.value.wait_for_load_state()
+            self.assertTrue(tour.value.evaluate('()=>!!REVIEW.version'))
+            page.click('#closeBuild')
+            (projects / 'flat/plan.yaml').write_text((projects / 'flat/plan.yaml').read_text() + '# by hand\n')
+            page.click('#buildFiles')
+            expect(page.locator('#buildStatus')).to_contain_text('changed outside this window')
+            page.goto(f'http://{server.host}/p/_starter/')
+            page.click('#buildFiles')                      # an example is copied before it is built
+            expect(page.locator('#saveHeading')).to_have_text('Save a copy')
+            self.assertFalse((projects / '_starter/output').exists())
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_older_projects_can_be_moved(self):
         starter = (Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml').read_text()
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:

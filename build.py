@@ -16,7 +16,7 @@ import re
 import shutil
 import sys
 from pathlib import Path
-from plan2tour import bake, cad, check, dxf, model, places, schedule, serve, web
+from plan2tour import check, dxf, model, output, places, serve
 from plan2tour.workspace import HOME
 
 
@@ -129,39 +129,16 @@ def main():
     if a.edit:
         from plan2tour import editor
         editor.write(m, out / 'editor.html')
-    stem = a.project.strip('_') + '-floor-plan'
-    scales, sheets = [], []
-    for f in m.floors:                                     # one sheet for each floor, all at the same scale
-        name = stem + ('-' + (re.sub(r'[^a-z0-9]+', '-', f.title.lower()).strip('-') or str(f.level + 1)) if f.title else '')
-        sheets.append((out, name))
-        scales.append(cad.draw(f, out, name, None if len(m.floors) == 1 else max(q.scale or cad.fit(q) for q in m.floors)))
-    schedule.write(m, out, a.project.strip('_') + '-room-schedule')
+    stem = a.project.strip('_')
     try:
-        light, state = bake.light(m, project, a.bake, a.samples)
-    except bake.BakeError as e:
-        sys.exit(f'Light bake failed: {e}')
-    tour = out / (a.project.strip('_') + '-tour.html')
-    web.write(m, tour, light)
-    if a.packet or a.packet_photo:
-        from plan2tour import packet
-        try:
-            packet.write(m, out / (a.project.strip('_') + '-packet.html'), tour, sheets, a.packet_photo or [])
-        except (ValueError, OSError) as error:
-            sys.exit(f'Cannot build client packet: {error}')
-    if a.review:
-        web.write(m, out / (a.project.strip('_') + '-review.html'), light, review=True)
-    for f in m.floors:
-        f.path = project / 'plan.yaml'                     # the reference image lives in the project, also for a draft
-        if f.reference:
-            try:
-                web.overlay(f, out / f'check-against-original{f"-{f.level + 1}" if f.title else ""}.png')
-            except (OSError, ValueError) as e:
-                sys.exit(f'Cannot open reference image: {e}')
-    print(f'{m.name}: {sum(not q.tour_only for f in m.floors for q in f.dims)} dimensions match the drawing, outline {sum(f.gross for f in m.floors):.1f} sq m' + (f' on {len(m.floors)} floors' if len(m.floors) > 1 else '') + f', sheet 1:{scales[0]}')
-    print('  light:', state)
-    for w in m.warnings:
+        made = output.write(m, project, out, stem, bake_light=a.bake, samples=a.samples, client_packet=a.packet, photos=a.packet_photo or [], review=a.review)
+    except output.BuildError as e:
+        sys.exit(str(e))
+    print(f'{m.name}: {sum(not q.tour_only for f in m.floors for q in f.dims)} dimensions match the drawing, outline {sum(f.gross for f in m.floors):.1f} sq m' + (f' on {len(m.floors)} floors' if len(m.floors) > 1 else '') + f', sheet 1:{made.scale}')
+    print('  light:', made.light)
+    for w in made.warnings:
         print('  check:', w)
-    problems = check.run(tour, out / 'check') if a.check else []
+    problems = check.run(built, out / 'check') if a.check else []
     for f in sorted(p for p in out.rglob('*') if p.is_file() and not p.name.startswith('.')):
         if f.parent == out:
             print('  ', f)

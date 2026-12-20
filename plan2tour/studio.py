@@ -14,7 +14,7 @@ from urllib.parse import quote, unquote, urlsplit
 
 import yaml
 
-from . import dxf, editor, model, models, places, render, web, workspace
+from . import dxf, editor, model, models, output, places, render, web, workspace
 
 
 class StudioError(Exception):
@@ -110,6 +110,7 @@ def read_drawing(body):
                 unknown=len(found.unknown), checks=checks)
 
 
+MIME = dict(html='text/html; charset=utf-8', pdf='application/pdf', png='image/png', csv='text/csv; charset=utf-8', dxf='image/vnd.dxf')
 NO_REPO = 'To publish, start Studio again with --pages-repo OWNER/REPOSITORY.'
 
 
@@ -123,6 +124,7 @@ class Studio:
         self.token = secrets.token_urlsafe(32)
         self.page = self.key = self.url = None
         self.draft = m if m and m.path.resolve() != (project / 'plan.yaml').resolve() else None   # opened with --draft
+        self.files = []                                    # the names of the last build, all in the output folder
         self.drawing = None                                # chosen on the start screen: (ending, bytes)
 
     def editor(self):
@@ -143,6 +145,30 @@ class Studio:
             seen, backup = workspace.save(self.project, job['draft'], job['version'], job.get('force') is True)
             self.draft = None
         return dict(version=seen, backup=backup)
+
+    def build_files(self, body):
+        """Make every file from the saved plan, the same way as build.py."""
+        seen = json.loads(body)['version']
+        if workspace.is_example(self.project):
+            raise StudioError('The examples are not changed. Save this as a new project, then build it.')
+        with self.lock:
+            plan = self.project / 'plan.yaml'
+            if workspace.version(plan) != seen:
+                raise workspace.Conflict('The plan was changed outside this window since you opened it. Reload the page, then build again.')
+            out = self.project / 'output'
+            try:
+                made = output.write(model.load(plan, self.project), self.project, out, self.project.name, client_packet=True, review=True)
+            except output.BuildError as error:
+                raise StudioError(str(error))
+            except OSError as error:
+                raise StudioError(f'Cannot write to {short(out)}: {error.strerror or error}. If one of its files is open in another program, close it and build again.')
+            self.files = made.files
+            return dict(files=[dict(name=n, size=(out / n).stat().st_size) for n in made.files], folder=short(out), scale=made.scale, baked=made.baked,
+                        stale=not made.baked and (self.project / 'light').is_dir(), warnings=made.warnings)
+
+    def built(self, name):
+        """One file of the last build, or None. Nothing else in the project can be asked for."""
+        return (self.project / 'output' / name).read_bytes() if name in self.files else None
 
     def take_drawing(self):
         with self.lock:
@@ -282,10 +308,19 @@ class Handler(BaseHTTPRequestHandler):
         desk, page = self.server.desk, 'text/html; charset=utf-8'
         if self.path == '/':
             return self.respond(200, desk.home(), page)
-        found = re.fullmatch(r'/p/([^/?]+)/', self.path)
+        found = re.fullmatch(r'/p/([^/?]+)/(?:output/([^/?]+))?', self.path)
         studio = desk.studio(unquote(found[1])) if found else None
         if not studio:
             return self.respond(404, b'Not found')
+        if found[2]:
+            name = unquote(found[2])
+            try:
+                content = studio.built(name)
+            except OSError:
+                content = None
+            if content is None:
+                return self.respond(404, b'This file is not there any more. Choose Build files in Studio again.')
+            return self.respond(200, content, MIME.get(name.rsplit('.', 1)[-1], 'application/octet-stream'))
         try:
             self.respond(200, studio.editor(), page)
         except (OSError, ValueError, yaml.YAMLError, model.PlanError, models.ModelError) as error:
@@ -299,7 +334,7 @@ class Handler(BaseHTTPRequestHandler):
         studio = desk.holder(token)
         if self.headers.get('Host') != self.server.host or self.headers.get('Origin') != 'http://' + self.server.host or not (start or studio):
             return self.respond(403, b'Reopen the editor from your local Studio session.')
-        if self.path not in (('/new', '/bring') if start else ('/generate', '/publish', '/render', '/import', '/save', '/copy', '/drawing')):
+        if self.path not in (('/new', '/bring') if start else ('/generate', '/publish', '/render', '/import', '/save', '/copy', '/drawing', '/build')):
             return self.respond(404, b'Not found')
         try:
             length = int(self.headers.get('Content-Length', 0))
@@ -309,6 +344,8 @@ class Handler(BaseHTTPRequestHandler):
             if self.path in ('/new', '/copy', '/save', '/bring'):
                 result = desk.bring() if self.path == '/bring' else desk.new(body) if start else desk.copy(body, studio.project) if self.path == '/copy' else studio.save(body)
                 return self.respond(200, json.dumps(result).encode(), 'application/json')
+            if self.path == '/build':
+                return self.respond(200, json.dumps(studio.build_files(body)).encode(), 'application/json')
             if self.path == '/drawing':
                 return self.respond(200, studio.take_drawing(), 'application/octet-stream')
             if self.path == '/render':
@@ -319,7 +356,7 @@ class Handler(BaseHTTPRequestHandler):
                 if self.headers.get('X-Client-Packet') == '1':
                     from .packet import studio_page
                     m = model.parse(model.read_yaml(body), Path('draft.yaml'), studio.project)
-                    with studio.lock:
+                    with output.DRAWING:
                         page = studio_page(m)
                     return self.respond(200, page, 'text/html; charset=utf-8')
                 page, key = studio.build(body)
