@@ -3,7 +3,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const html=fs.readFileSync(process.argv[2],'utf8');
 const nodes={},events={};
 function node(id){
-  return nodes[id]??={style:{},dataset:{},children:[],focus(){},shown:{},toggleAttribute(k,on){this.shown[k]=on;},setPointerCapture(){},append(item){this.children.push(item);},
+  return nodes[id]??={style:{},dataset:{},children:[],parts:{},querySelector(q){return this.parts[q]??={};},focus(){},shown:{},toggleAttribute(k,on){this.shown[k]=on;},setPointerCapture(){},append(item){this.children.push(item);},
     getBoundingClientRect(){return {left:0,top:0,right:800,bottom:600,width:800,height:600};},classList:{toggle(){},contains:()=>false},
     insertAdjacentHTML(_,s){this.innerHTML+=s;},
     showModal(){this.open=true;},close(){this.open=false;this.onclose?.();},
