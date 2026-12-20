@@ -393,6 +393,12 @@ vm.runInContext(`{
     assert.equal(routeError,'');assert.ok(todo.length);
     [me.x,me.d]=todo.at(-1).walk.at(-1);F=room.f;
   }
+  // a straight line may not cut the corner of a blocked cell, however little
+  const open={P:{grid:{nx:100,ny:100}},free:new Uint8Array(10000).fill(1)};
+  assert.ok(clear([5150,9350],[4350,8900],open));
+  open.free[90*100+47]=0;
+  assert.ok(!clear([5150,9350],[4350,8900],open));assert.ok(!clear([4350,8900],[5150,9350],open));
+  assert.ok(!clear([4650,9150],[4850,8950],open));assert.ok(clear([4650,8850],[4650,9350],open));assert.ok(clear([4750,9150],[4950,9150],open));
   F=FL[0];delete F.doorGrid;F.free.fill(0);
   F.free[0]=F.free[F.free.length-1]=1;
   me.x=me.d=CELL/2;
