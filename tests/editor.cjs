@@ -12,6 +12,10 @@ const context=vm.createContext({
 });
 const html=fs.readFileSync(process.argv[2],'utf8');
 for(const [,script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) vm.runInContext(script,context);
+if(process.argv[3]==='themes'){
+  process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/themes.js','utf8'),context));
+  return;
+}
 if(process.argv[3]==='furnish'){
   const result=vm.runInContext(fs.readFileSync(__dirname+'/furnish.js','utf8'),context);
   process.stdout.write(result);

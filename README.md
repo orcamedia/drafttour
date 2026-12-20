@@ -350,9 +350,28 @@ them over other units. To fit a whole row to a wall, use a list of units in the 
 The editor includes the whole library for offline use. YAML stores placements and model
 names. Generated tours embed only the models the plan uses.
 
+### Apply an interior style
+
+Open **Materials & styles → Interior styles** in the editor. Choose Japandi,
+Nordic, Coastal, Mediterranean, Mid-century, Industrial, Art Deco or Minimal.
+The illustrated cards show the palette and floor finish. Tap one to see it in
+your 3D cutaway or walkthrough. Undo restores all the previous settings in one step.
+
+- **Surfaces** replaces floor, wall and ceiling finishes on this floor or all
+  floors. Choose **Keep existing** to preserve tiles and uploaded textures.
+- **Furniture & wood** recolours shared materials such as wood, doors,
+  upholstery and rugs across all floors. It keeps furniture in place. Imported
+  models with fixed textures may retain their original colours.
+- **Lighting** sets warmth, shadow softness and lamp intensity throughout the
+  project. It keeps the sun direction, sunlight intensity, sky and exposure.
+
+Turn off either checkbox to preserve those settings. Continue editing individual
+finishes or lighting after applying a style. Drafts store ordinary `finishes`,
+`palette` and `lighting` values, so downloaded tours work offline.
+
 ### Edit surface materials
 
-Open **Materials** in the sidebar. Choose **Floor**, **Walls** or **Ceiling** and tap
+Open **Materials & styles** in the sidebar. Choose **Floor**, **Walls** or **Ceiling** and tap
 a swatch, or drag a swatch onto a surface in the 3D cutaway or walkthrough. Choosing
 **Ceiling** opens the walkthrough. Drag the view down to look up.
 
