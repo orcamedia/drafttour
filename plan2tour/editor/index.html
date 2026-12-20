@@ -62,7 +62,7 @@ main{grid-template-columns:minmax(0,1fr) 208px;grid-template-rows:minmax(0,1fr)}
 header,nav,footer{padding:4px 8px}nav{gap:3px}nav button{font-size:12px;padding:4px}
 footer{min-height:0;font-size:10px}aside{padding:10px}}
 .magnet{display:flex;align-items:center;gap:9px;min-height:40px;font:600 14px -apple-system,Arial;color:#15475a;cursor:pointer}
-#magnet{width:18px;height:18px;min-height:0;margin:0;accent-color:#008977}
+:is(#magnet,#follow,#square){width:18px;flex:none;height:18px;min-height:0;margin:0;accent-color:#008977}
 .layers{display:flex;flex-wrap:wrap;margin-bottom:20px;gap:3px}
 .layers button{font-size:12px;flex:auto;padding:7px 4px}
 .numbers{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
@@ -278,8 +278,8 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div id="lightControls"></div>
 <button id="resetLighting">Restore original lighting</button>
 </section>
-<section id="floorPanel" hidden aria-label="Floors and stairs">
-<div class="row"><h2>Floors &amp; stairs</h2><button id="closeLevels">Done</button></div>
+<section id="floorPanel" hidden aria-label="Floors, stairs and lifts">
+<div class="row"><h2>Floors, stairs &amp; lifts</h2><button id="closeLevels">Done</button></div>
 <p id="levelTitle"></p>
 <div id="levelSettings">
 <label>Floor name<input id="levelName" maxlength="80"></label>
@@ -291,20 +291,22 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <button id="removeLevel">Remove top floor</button></div>
 <div id="stairTools" hidden>
 <hr><h2 id="stairTarget"></h2>
-<select id="stairIndex" aria-label="Choose staircase"></select>
-<p>Click the plan to centre the stairs. Leave both landing markers clear. All sizes are in mm.</p>
+<select id="stairIndex" aria-label="Choose staircase or lift"></select>
+<p>Drag the stairs or the lift into place and drag a corner to change the size. Leave the landing markers clear. All sizes are in mm.</p>
 <div class="row">
-<label>Shape<select id="stairShape"><option value="straight">Straight</option><option value="l">L-shaped</option><option value="u">U-shaped</option></select></label>
-<label>Climb<select id="stairUp"><option value="up">↑ Up</option><option value="right">→ Right</option><option value="down">↓ Down</option><option value="left">← Left</option></select></label></div>
+<label>Shape<select id="stairShape"><option value="straight">Straight</option><option value="l">L-shaped</option><option value="u">U-shaped</option><option value="spiral">Spiral</option><option value="lift">Lift</option></select></label>
+<label><span id="upLabel">Climb</span><select id="stairUp"><option value="up">↑ Up</option><option value="right">→ Right</option><option value="down">↓ Down</option><option value="left">← Left</option></select></label></div>
 <div class="row"><label id="turnField">Turn<select id="stairTurn"><option value="right">Right</option><option value="left">Left</option></select></label>
 <label id="widthField">Flight width<input id="flightWidth" type="number" placeholder="Auto"></label></div>
+<label id="leaveField" hidden>Walk off at the top<select id="stairLeave"><option value="">On the side you came from</option><option value="up">↑ Up</option><option value="right">→ Right</option><option value="down">↓ Down</option><option value="left">← Left</option></select></label>
+<label id="servedField" hidden>Goes up to<select id="liftTop"></select></label>
 <div class="row"><label>Left<input id="stairX" type="number"></label><label>Top<input id="stairY" type="number"></label></div>
 <div class="row"><label>Width<input id="stairW" type="number"></label><label>Depth<input id="stairD" type="number"></label></div>
 <p id="stairStats"></p>
 <div class="row"><button id="saveStair">Add stairs</button><button id="turnStair">Reverse</button><button id="deleteStair">Remove</button></div>
 </div></section>
 <div id="properties">
-<button id="browseLevels" aria-controls="floorPanel"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 6l10-4 10 4-10 4zM2 11l10 4 10-4M2 16l10 4 10-4"/></svg>Floors &amp; stairs<span>→</span></button>
+<button id="browseLevels" aria-controls="floorPanel"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 6l10-4 10 4-10 4zM2 11l10 4 10-4M2 16l10 4 10-4"/></svg>Floors, stairs &amp; lifts<span>→</span></button>
 <button id="browseFurniture" aria-controls="catalog" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 10V6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4M4 19v2m16-2v2M6 14h12v-2a2 2 0 0 1 4 0v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 4 0z"/></svg>3D furniture<span>→</span></button>
 <button id="browseMaterials" aria-controls="materials" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>Materials<span>→</span></button>
 <button id="browseLighting" aria-controls="lightingPanel" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3"/></svg>Lighting<span>→</span></button>
@@ -315,17 +317,20 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><button id="trace" aria-pressed="false">Trace walls</button><button id="removeRef">Remove image</button></div>
 <button id="fitPlan" style="margin-top:8px" hidden>Fit plan to walls</button><hr></div>
 <div class="layers" role="group" aria-label="Edit layer">
-<button id="layer-objects">Objects</button><button id="layer-rooms">Rooms</button><button id="layer-dimensions">Dimensions</button>
+<button id="layer-objects">Objects</button><button id="layer-rooms">Rooms</button><button id="layer-dimensions">Dimensions</button><button id="layer-outline">Footprint</button>
 </div><h2 id="heading">Plan objects</h2><div id="selection"></div><select id="objects" aria-label="Select an object"></select>
 <div id="fields"></div><hr>
 <div id="dimTools" hidden><h2>Add dimension</h2>
 <div class="row"><button id="across">Horizontal</button><button id="down">Vertical</button></div><hr></div>
+<div id="outlineTools" hidden>
+<label class="magnet"><input type="checkbox" id="follow" checked>Walls, rooms and dimensions follow</label>
+<label class="magnet"><input type="checkbox" id="square" checked>Keep square corners</label><hr></div>
 <div id="tools"><h2>Add to plan</h2>
 <select id="library" aria-label="Object type"></select>
 <div class="row"><button id="add">Add object</button></div>
 <hr><label class="magnet"><input type="checkbox" id="magnet" checked>Snap walls and doors</label></div>
 <label>Move increment (mm)<select id="snap"><option>10</option><option selected>50</option><option>100</option><option>250</option><option value="1">Off</option></select></label>
-<details><summary>Editing tips</summary><p>Use the arrow keys to move a selection. Hold Shift for 1 mm steps. Escape cancels a drag or clears the selection.</p><p>Measurements in millimetres from the top left. Walls and openings at an angle can be moved, not resized. Use Floors &amp; stairs to edit staircases. Partitions and the outline stay fixed. Drag doors near a wall to fit the opening. Hold Alt or Option to bypass snapping. Moving a wall carries openings fitted to its thickness. Use Rooms to resize each part of a room and Dimensions to edit separate drawing measurements.</p>
+<details><summary>Editing tips</summary><p>Use the arrow keys to move a selection. Hold Shift for 1 mm steps. Escape cancels a drag or clears the selection.</p><p>Measurements in millimetres from the top left. Drag the round handles to lengthen, turn or bend a wall or partition. Use Floors, stairs &amp; lifts to edit staircases and Footprint to change the outside of the building. Drag doors near a wall to fit the opening. Hold Alt or Option to bypass snapping. Moving a wall carries openings fitted to its thickness. Use Rooms to resize each part of a room and Dimensions to edit separate drawing measurements.</p>
 <p>Export a draft, then build with <code>--draft</code> to check walking routes and generate the finished tour.</p>
 </details></div></aside></main>
 <div id="dropShade" hidden>Drop a floor plan or 3D model</div>
@@ -363,5 +368,5 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><button id="cancelImport">Cancel</button><button id="importNow" disabled>Import plan</button></div>
 </dialog>
 
-<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--measure--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--detect--><!--import--><!--tour--><!--gltf--><!--furniture--><!--materials--><!--lighting--><!--stairs--><!--floors--><!--app-->
+<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--detect--><!--import--><!--tour--><!--gltf--><!--furniture--><!--materials--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--app-->
 </html>

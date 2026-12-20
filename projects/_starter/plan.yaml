@@ -96,6 +96,14 @@ items:
 # rooms:       - {name: Study, shape: [[200, 200], [4000, 200], [4000, 3000], [2000, 5000], [200, 5000]]}    # instead of rects
 # dimensions:  - {between: [0, 3000, 2000, 5000], mm: 2828, offset: -700}            # offset: how far to the side it is drawn
 
+# ---------- Rooms with their own ceiling. Add ceiling to a room. Walls, lamps, the walk and the room schedule follow
+# ceiling: 3400                                        # flat, higher or lower than the floor's
+# ceiling: {low: 2200, high: 3600, rise: up}           # one slope. rise: the side it goes up to, up, down, left or right on the plan
+# ceiling: {low: 2400, high: 4200, ridge: across}      # two slopes that meet in a ridge running across (or down) the middle
+#   over: [0, 0, 12000, 8000]                          # for a slope over several rooms: the area it covers, the same in each of them
+# ceiling: open                                        # a double-height room, open to the floor above
+# Windows have to end below the ceiling at the top of this file (or of their floor). For taller ones, raise that and give the other rooms their own
+
 # ---------- Several floors. See projects/reef-house/plan.yaml for a complete example
 # Keep name, colours, palette, ceiling, start, tour and notes at the top, and move everything else into a list, lowest floor first:
 # floors:
@@ -107,6 +115,13 @@ items:
 #       - {at: [8700, 200, 10800, 3400], up: up, shape: u, turn: right}
 #         # up: the way you walk on the first steps. shape: straight, l or u. turn: left or right, for l and u
 #         # width: of the steps, for l. Leave about 600 mm free at both ends
+#       - {at: [4000, 3000, 5700, 4700], up: up, shape: spiral, turn: right, leave: down}
+#         # spiral: at is the square around it, 1200 or more. up: the way you walk onto the first step, towards the post.
+#         # turn: right climbs clockwise. leave: the way you walk off at the top. Left out, it is back the way you came
+#     lifts:                     # on the lowest floor they serve. The shaft, its walls and its door then stand on every floor up to the top
+#       - {at: [6100, 3000, 7900, 4700], door: left}
+#         # at: the outside of the shaft, 1300 or more along the door and 1200 deep. door: the side it opens on. Leave 800 mm free there
+#         # floors: 2 stops after two floors, counting this one. width: of the door, 900 unless you change it
 #   - name: First floor          # give every room in the building its own name
 #     outline: [...]
 

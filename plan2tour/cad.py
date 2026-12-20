@@ -9,7 +9,7 @@ from ezdxf.addons.drawing.matplotlib import MatplotlibBackend
 from ezdxf.addons.drawing.config import BackgroundPolicy, Configuration
 from ezdxf.fonts import fonts
 from ezdxf.enums import TextEntityAlignment as TA
-from . import stairs
+from . import lifts, stairs
 from .model import ft_in, polys
 from .models import LIBRARY
 from .symbols import SYMBOLS
@@ -138,9 +138,15 @@ def draw(m, out, stem, scale=None):
     for st in m.stairs + m.below:
         for q in stairs.symbol(st):
             line(*q, 'A-STAIR')
+    for l in m.lifts:
+        for q in lifts.symbol(l): line(*q, 'A-STAIR')
     for v in m.voids:
         for q in v['rails']:
             line(*q, 'A-PARTITION')
+        if v.get('open'):                                  # the room below reaches up through here
+            r = v['ring']
+            for p, q in zip(r, r[1:] + r[:1]): line(*p, *q, 'A-STAIR')
+            if len(r) == 4: line(*r[0], *r[2], 'A-STAIR'); line(*r[1], *r[3], 'A-STAIR')
     for i in m.items:
         if i.added:
             continue
@@ -170,11 +176,15 @@ def draw(m, out, stem, scale=None):
             text(r.label, *r.pin, r.label_height * K)
     for t in m.labels:
         text(t.text, *t.at, t.height * K)
+    for l in m.lifts: text('LIFT', l.inside[0], (l.inner[1] + l.inside[1]) / 2, min(130 * K, (l.inner[2] - l.inner[0]) / 8))
+    for r in m.over:
+        p = r.hole.representative_point() if not r.hole.contains(r.hole.centroid) else r.hole.centroid
+        text('OPEN TO BELOW', p.x, p.y - 350 * K, 150 * K)
     for group, word, i in ((m.stairs, 'UP', 0), (m.below, 'DOWN', -1)):
         for st in group:
             (x, d, _), (p, q, _) = (st.line[0], st.line[1]) if i == 0 else (st.line[-1], st.line[-2])
             k = 180 * K / max(1, math.hypot(p - x, q - d))
-            text(word, x - (p - x) * k, d - (q - d) * k, 130 * K)
+            text(word, x - (p - x) * k, d - (q - d) * k + (200 * K if st.spiral and i else 0), 130 * K)
 
     th = 200 * K
     ds = doc.dimstyles.new('MM_FTIN')

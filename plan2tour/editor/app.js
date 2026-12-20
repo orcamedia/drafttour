@@ -5,7 +5,7 @@ let models=DATA.models, sheetModel=null;
 let X = Math.max(...models.map(m => m.X)), Y = Math.max(...models.map(m => m.Y)), span = Math.max(X, Y);
 let floor = 0, M = models[0]; // the floor on screen
 const openings = {'':'Swings',wall:'Slides along the wall',pocket:'Slides into the wall',panel:'Sliding glass panels',fold:'Folds'};
-const types = {walls:'Wall', doors:'Door', windows:'Window', items:'Furniture'};
+const types = {walls:'Wall', doors:'Door', windows:'Window', partitions:'Partition', items:'Furniture'};
 const faces = ['down','right','up','left'];
 const title = s => s.replaceAll('_',' ').replace(/^./, c => c.toUpperCase());
 const escapeText = s => String(s).replace(/[&<>"]/g, c => '&#'+c.charCodeAt(0)+';');
@@ -31,7 +31,9 @@ function place(o,x,y,w=o.w,h=o.h) {
   const box = [x,y,x+w,y+h];
   if(o.points){
     const moved=o.points.map(p=>[p[0]+x-o.x,p[1]+y-o.y]);
-    if(o.obj.path) o.obj.path=moved; else o.obj.line=moved.flat();
+    if(o.obj.path) o.obj.path=moved;
+    else if(o.key==='partitions') plan.partitions[o.i]=partitionWith(o.obj,...moved,gapsOf(o.obj));
+    else o.obj.line=moved.flat();
   }
   else if(o.key==='walls') plan.walls[o.i]=box;
   else if(o.obj.at.length===2) o.obj.at=[x+w/2,y+h/2];
@@ -69,10 +71,11 @@ function restore(from,to){
   if(reset) $('fit').click();
 }
 function show(){ // after all or floor changed
+  syncShapes();
   if(libraryOpen) showFurniture(false);
   const changed=M!==models[floor];
+  X=Math.max(...models.map(m=>m.X));Y=Math.max(...models.map(m=>m.Y));span=Math.max(X,Y);
   if(changed){
-    X=Math.max(...models.map(m=>m.X));Y=Math.max(...models.map(m=>m.Y));span=Math.max(X,Y);
     $('title').textContent=sheetModel?all.name:DATA.name;
     $('floor').replaceChildren(...models.map((m,i)=>new Option(m.title||'Floor '+(i+1),i)));
     $('floor').hidden=models.length<2;
@@ -101,9 +104,10 @@ function fields(){
     (point?'':'<div class="row">'+numeric('w','Width')+numeric('h','Depth')+'</div>')+
     (o.key!=='doors'?'':'<label>Opens<select id="opens">'+Object.entries(openings).map(([k,t])=>'<option value="'+k+'"'+(k===(o.obj.fold?'fold':o.obj.slide||'')?' selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
       '<div class="row"><button id="side">Other side</button>'+(o.obj.double?'':'<button id="end">Other end</button>')+'</div>')+
-    '<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button>':'')+
+    shapeFields(o)+'<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button>':'')+
     '<button id="remove">Delete</button></div>';
   updateFields();
+  wireShape();
   for(const k of ['x','y','w','h']) if($(k)) $(k).onchange=()=>{
     const o=current();
     const v={...o,[k]:$(k).valueAsNumber};
@@ -141,6 +145,7 @@ function historyButtons(){
   $('redo').disabled=!future.length;
 }
 function refresh(){
+  syncShapes();
   if(materialsOpen) syncMaterials();
   if(lightingOpen) syncLighting();
   historyButtons();
@@ -149,7 +154,7 @@ function refresh(){
   $('fitPlan').hidden=!sheetModel||!!all.floors||!plan.walls.length;
   $('trace').setAttribute('aria-pressed',String(tracing));
   layerUI();
-  $('objects').replaceChildren(new Option(layer==='rooms'?'Select a room':layer==='dimensions'?'Select a dimension':'Select an object',''),...entries().map(o=>new Option(o.name,o.id)));
+  $('objects').replaceChildren(new Option(layer==='rooms'?'Select a room':layer==='outline'?'Select an edge or corner':layer==='dimensions'?'Select a dimension':'Select an object',''),...entries().map(o=>new Option(o.name,o.id)));
   $('objects').value=selected;
   fields();
   draw();
@@ -159,6 +164,10 @@ function symbol(o){
   if(o.points&&key==='doors'){
     const door=upright(a), [x,y,b,d]=door.at;
     return `<g transform="translate(${door.pose[0]} ${door.pose[1]}) rotate(${door.pose[2]})">${symbol({key,obj:door,x,y,w:b-x,h:d-y})}</g>`;
+  }
+  if(key==='partitions'){
+    const {pose,line:[x,y],v,segs,thick}=partitionModel(a), path=list=>list.map(([s,t])=>`M${v?x:s} ${v?s:y}L${v?x:t} ${v?t:y}`).join(''), ends=gapsOf(a).length?`<path d="M${o.points[0]}L${o.points[1]}" stroke="#6198ac" stroke-width="10" stroke-dasharray="40 50"/>`:'';
+    return ends+`<path d="M${o.points[0]}L${o.points[1]}" stroke="transparent" stroke-width="160"/><g transform="${pose?`translate(${pose[0]} ${pose[1]}) rotate(${pose[2]})`:''}"><path d="${path(segs)}" stroke="${thick>=40?'#203c50':'#6198ac'}" stroke-width="${Math.max(34,thick)}"/></g>`;
   }
   if(o.points){
     const line=(color,width)=>`<polyline points="${o.points.join(' ')}" fill="none" stroke="${color}" stroke-width="${width}"/>`, t=key==='walls'?a.thickness||100:thickness(a);
@@ -192,7 +201,7 @@ function symbol(o){
 function draw(){
   if(drawing.hidden===true || $('preview').classList.contains('active')) return renderModel();
   const measuring=layer!=='objects';
-  const pad=layer==='dimensions'?dimPadding:span*.12, W=(X+2*pad)/zoom,H=(Y+2*pad)/zoom;
+  const pad=layer==='dimensions'?dimPadding:(drag?.size?Math.max(...drag.size):span)*.12, [wide,deep]=drag?.size||[X,Y], W=(wide+2*pad)/zoom,H=(deep+2*pad)/zoom; // the scale holds still during a drag
   drawing.setAttribute('viewBox',[cx-W/2,cy-H/2,W,H].join(' '));
   const list=records().sort((a,b)=>(a.obj.type==='rug'?-1:0)-(b.obj.type==='rug'?-1:0));
   const o=measuring?null:current();
@@ -202,16 +211,15 @@ function draw(){
     <rect x="${-span*5}" y="${-span*5}" width="${span*11}" height="${span*11}" fill="url(#grid)"/>`+
     referenceLayer()+
     M.columns.map(([x,y,w,h])=>`<rect x="${x-w/2}" y="${y-h/2}" width="${w}" height="${h}" fill="#516475"/>`).join('')+
-    M.partitions.map(({pose,line:[x,y],v,segs})=>`<g transform="${pose?`translate(${pose[0]} ${pose[1]}) rotate(${pose[2]})`:''}">`+segs.map(([a,b])=>`<path d="M${v?x:a} ${v?a:y}L${v?x:b} ${v?b:y}" stroke="#6198ac" stroke-width="34"/>`).join('')+'</g>').join('')+
     M.stairs.map(q=>`<path d="${q.symbol.map(([a,b,c,d])=>`M${a} ${b}L${c} ${d}`).join('')}" stroke="#8fa3b0" stroke-width="18" fill="none"/>`).join('')+
     M.voids.map(q=>`<polygon points="${q.ring.join(' ')}" fill="#dfe7ec" stroke="#8fa3b0" stroke-width="18" stroke-dasharray="90 60"/>`).join('')+
     `<g opacity="${measuring ? .38 : 1}" pointer-events="${measuring?'none':'auto'}">`+
     list.map(q=>`<g data-id="${q.id}"><title>${q.name}</title>${symbol(q)}</g>`).join('')+'</g>'+
-    stairOverlay()+snapGuides(drag?.guides||[])+
+    liftSymbols()+stairOverlay()+snapGuides(drag?.guides||[])+
     (firstPoint?`<circle cx="${firstPoint[0]}" cy="${firstPoint[1]}" r="${6/drawing.getScreenCTM().a}" fill="#d44d11"/>`:'')+
     (layer==='rooms'?'':plan.rooms.map(r=>label(...roomCentre(r),r.name)).join(''))+
     (measuring?measureOverlay():label(X/2,-span*.034,X+' mm')+label(-span*.059,Y/2,Y+' mm'))+
-    (o?`<rect pointer-events="none" x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="#00ae9726" stroke="#008977" stroke-width="3" vector-effect="non-scaling-stroke"/>`:'');
+    (o?`<rect pointer-events="none" x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="#00ae9726" stroke="#008977" stroke-width="3" vector-effect="non-scaling-stroke"/>`+shapeHandles(o):'');
   if(walking){
     drawing.insertAdjacentHTML('beforeend','<g id="walker" pointer-events="none"><path d="M0 0L-18 -28L18 -28Z" fill="#005be855"/><circle r="7" fill="#005be8" stroke="white" stroke-width="2"/><path d="M-4 -10L0 -16L4 -10Z" fill="#005be8"/></g>');
     updateWalk();
@@ -222,18 +230,19 @@ const snapRadius=()=>Math.min(200,12/drawing.getScreenCTM().a);
 const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(drawing.getScreenCTM().inverse());
 drawing.onpointerdown=e=>{
   if(drag||e.button!==0) return;
-  if(floorsOpen&&floor<models.length-1&&!placing) return centreStair(point(e));
+  if(floorsOpen&&floor<models.length-1&&!placing) return holdStair(e);
   if(piece) return dropPiece(e);
   if(libraryOpen) showFurniture(false);
   if(placing) return positionView(point(e));
   if(tracing) return tracePoint(point(e));
-  selected=e.target.closest('[data-id]')?.dataset.id||'';
-  drag={handle:e.target.dataset?.handle,id:e.pointerId,p:point(e),o:current(),before:snapshot(),hint:$('hint').textContent,cx,cy};
+  if(!e.target.dataset?.handle) selected=e.target.closest('[data-id]')?.dataset.id||'';
+  drag={handle:e.target.dataset?.handle,id:e.pointerId,p:point(e),o:current(),before:snapshot(),hint:$('hint').textContent,cx,cy,size:[X,Y]};
   $('stage').focus({preventScroll:true});
   drawing.setPointerCapture(e.pointerId);
   refresh();
 };
 drawing.onpointermove=e=>{
+  if(stairHold) return dragStair(e);
   if(!drag||drag.id!==e.pointerId) return;
   const p=point(e), {o}=drag, step=+$('snap').value;
   const dx=p.x-drag.p.x,dy=p.y-drag.p.y;
@@ -243,7 +252,7 @@ drawing.onpointermove=e=>{
     if(layer!=='objects'){
       const valid=shiftMeasure(o,drag.handle,tx,ty);
       if(valid){
-        drag.moved=JSON.stringify(measureValues(current()))!==JSON.stringify(measureValues(o));
+        drag.moved=layer==='outline'?tx!==0||ty!==0:JSON.stringify(measureValues(current()))!==JSON.stringify(measureValues(o));
         syncMeasure(current());
         draw();
       }
@@ -253,6 +262,14 @@ drawing.onpointermove=e=>{
     const x=o.x+tx,y=o.y+ty;
     const enabled=$('magnet').checked && !e.altKey && (x!==o.x||y!==o.y);
     const radius=enabled?snapRadius():0;
+    if(drag.handle){
+      const {error,guides}=reshape(o,drag.handle,tx,ty,planIn(drag.before),radius);
+      if(!error) drag.moved=true;
+      drag.guides=guides;
+      $('hint').textContent=error||(guides[0]?'Joined to wall '+(guides[0].wall+1):drag.hint);
+      updateFields();draw();
+      return;
+    }
     drag.guides=moveOnPlan(o,x,y,planIn(drag.before),radius);
     const guide=drag.guides[0];
     $('hint').textContent=guide?'Snapped to wall '+(guide.wall+1):drag.hint;
@@ -276,34 +293,38 @@ function finishDrag(cancel){
     remember(drag.before);
   }
   $('hint').textContent=drag.hint;
+  const settle=!cancel&&drag.moved&&layer==='outline';
   drag=null;
+  if(settle) return settleOutline(selected);
   refresh();
 }
-drawing.onpointercancel=e=>{if(drag?.id===e.pointerId) finishDrag(true);};
-drawing.onlostpointercapture=e=>{if(drag?.id===e.pointerId) finishDrag(false);};
+drawing.onpointercancel=e=>{
+  stairHold=null;if(drag?.id===e.pointerId) finishDrag(true);};
+drawing.onlostpointercapture=e=>{
+  stairHold=null;if(drag?.id===e.pointerId) finishDrag(false);};
 $('objects').onchange=e=>{selected=e.target.value;refresh();};
 $('undo').onclick=()=>restore(past,future);
 $('redo').onclick=()=>restore(future,past);
-$('library').replaceChildren(...['walls','doors','windows',...Object.keys(shapes).filter(k=>!['chair','decor'].includes(k)).sort()].map(k=>new Option(types[k]||title(k),k)));
+$('library').replaceChildren(...['walls','angled','doors','windows','partitions',...Object.keys(shapes).filter(k=>!['chair','decor'].includes(k)).sort()].map(k=>new Option(types[k]||(k==='angled'?'Wall at an angle':title(k)),k)));
 $('library').value='sofa';
 $('add').onclick=()=>edit(()=>{
-  const t=$('library').value, key=types[t]?t:'items';
-  const [w,h]=({walls:[2000,150],doors:[900,150],windows:[1200,150],sofa:[2000,850],bed:[1600,2000],plant:[480,480]})[t]||[1000,700];
+  const t=$('library').value, key=types[t]?t:t==='angled'?'walls':'items';
+  const [w,h]=({walls:[2000,150],doors:[900,150],windows:[1200,150],sofa:[2000,850],bed:[1600,2000],partitions:[2000,0],angled:[1500,1500],plant:[480,480]})[t]||[1000,700];
   const x=Math.round((cx-w/2)/10)*10,y=Math.round((cy-h/2)/10)*10,at=[x,y,x+w,y+h];
   const list=plan[key]??=[];
   selected=key+'-'+list.length;
-  list.push(key==='walls'?at:key==='doors'?{at,swing:'down',hinge:'left'}:key==='windows'?{at}:{type:t,at});
-  if($('magnet').checked && (canvas.hidden||walking) && (key==='walls'||key==='doors')){
+  list.push(t==='angled'?{path:[[x,y+h],[x+w,y]],thickness:150}:key==='partitions'?{line:at}:key==='walls'?at:key==='doors'?{at,swing:'down',hinge:'left'}:key==='windows'?{at}:{type:t,at});
+  if($('magnet').checked && (canvas.hidden||walking) && (key==='walls'&&t!=='angled'||key==='doors')){
     const guides=moveOnPlan(current(),x,y,cloneFloor(plan),snapRadius());
     if(guides.length) $('hint').textContent='Snapped to wall '+(guides[0].wall+1);
   }
 });
 function section(now,before,text){ // the settings of a plan or of one floor, rewriting only the lists that changed
   const parts={...text};
-  for(const key of [...Object.keys(types),'rooms','dimensions']){
-    if(JSON.stringify(now[key])===JSON.stringify(before[key])) continue;
-    const rows=now[key].map(o=>'  - '+JSON.stringify(o));
-    parts[key]=key+':'+(rows.length?'\n'+rows.join('\n'):' []')+'\n';
+  for(const key of [...Object.keys(types),'outline','rooms','dimensions','columns','hoods','cladding','labels','stairs','lifts','fittings','context','start']){
+    if(now[key]===undefined||JSON.stringify(now[key])===JSON.stringify(before[key])) continue;
+    const rows=Array.isArray(now[key])&&key!=='outline'?now[key].map(o=>'  - '+JSON.stringify(o)):null;
+    parts[key]=key+':'+(rows?.length?'\n'+rows.join('\n'):' '+JSON.stringify(now[key]))+'\n';
   }
   if(JSON.stringify(now.finishes)!==JSON.stringify(before.finishes)){
     if(now.finishes) parts.finishes='finishes: '+JSON.stringify(now.finishes)+'\n';
@@ -375,14 +396,14 @@ function sceneObjects(live){
   });
   const windows=(plan.windows||[]).map(o=>{const at=flat(o);return at?{...o,at}:upright(o);})
     .map(o=>({...o,z0:o.sill??(o.glazed?100:900),z1:o.head??(o.glazed?M.ceil-200:M.doorH),v:!o.pose&&vertical(o.at)}));
-  const doors=live?(plan.doors||[]).map(doorGeometry):[];
+  const doors=live?[...(plan.doors||[]).map(o=>doorGeometry(o)),...liftsOn().map(l=>({...doorGeometry(l.entry),lift:l.id}))]:[];
   return {items,windows,doors};
 }
 function makeModel(live=walking){
   const T=THREE, scene=new T.Scene();
   const {items,windows,doors}=sceneObjects(live);
-  const building=buildScene(T,{...M,items:ownItems(items,doors,M.doorH),plan:[],doors,windows,solid:plan.walls.filter(Array.isArray),
-    fittings:live?M.fittings:[],hoods:live?M.hoods:[],slab:null});
+  const building=buildScene(T,{...M,items:ownItems(items,doors,M.doorH),plan:[],doors,windows,solid:boxWalls(),lifts:live?liftData():[],
+    rises:live?[...(M.rises||[]),...openShafts()]:[],open:[],fittings:live?hangFittings():[],hoods:live?M.hoods:[],slab:null});
   const mats=new Map();
   function mesh(geo,mat){
     if(!mats.has(mat)){
@@ -398,24 +419,29 @@ function makeModel(live=walking){
   for(const {geo,p,matrix} of buildThings(T,{items,palette:M.palette},library)) mesh(geo.clone().applyMatrix4(matrix),p.mean);
   if(live) mats.set('lamp',new T.MeshBasicMaterial({color:0xfff3da,side:T.DoubleSide}));
   const panels=live?[...building.panels,...building.lamps.map(l=>({...l,mat:'lamp'}))]:building.panels;
-  for(const {o,u,v,mat} of panels){
-    const points=[[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]].flatMap(([i,j])=>o.map((p,k)=>p+u[k]*i+v[k]*j));
+  for(const {o,u,v,mat,cut} of panels){
+    const [p0,p1,p2,p3]=cut||[[0,0],[1,0],[1,1],[0,1]];
+    const points=[p0,p1,p2,p0,p2,p3].flatMap(([i,j])=>o.map((p,k)=>p+u[k]*i+v[k]*j));
     const g=new T.BufferGeometry();
     g.setAttribute('position',new T.Float32BufferAttribute(points,3));g.computeVertexNormals();mesh(g,mat);
   }
-  const sheet=([outer,...holes],y,mat)=>{ // flat on the plan, open where the stairs are
+  const sheet=([outer,...holes],y,mat,plane)=>{ // flat on the plan, open where the stairs are
     const ring=points=>points.map(([x,y])=>new T.Vector2(x/1000,-y/1000)), shape=new T.Shape(ring(outer));
     shape.holes=holes.map(h=>new T.Path(ring(h)));
-    mesh(new T.ShapeGeometry(shape).rotateX(-Math.PI/2).translate(0,y,0),mat);
+    const g=new T.ShapeGeometry(shape).rotateX(-Math.PI/2).translate(0,y,0), p=g.attributes.position;
+    if(plane){for(let i=0;i<p.count;i++) p.setY(i,plane[0]/1000+plane[1]*p.getX(i)+plane[2]*p.getZ(i));g.computeVertexNormals();}
+    mesh(g,mat);
   };
   for(const part of M.floor) sheet(part,0,'floor');
   if(live){
     for(const room of plan.rooms) if(!plan.finishes?.floor&&room.floor==='tile') for(const ring of roomRings(room)) sheet([ring],.002,'tile');
     for(const part of M.roof) sheet(part,M.ceil/1000,'ceil');
+    for(const {polys,plane} of M.tops||[]) for(const part of polys) sheet(part,0,'ceil',plane);
+    for(const {polys,top} of M.open||[]) for(const part of polys) sheet(part,top/1000,'ceil');
     const glass=new T.MeshStandardMaterial({color:0x93c6d5,transparent:true,opacity:.19,side:T.DoubleSide,depthWrite:false});
     for(const {geo} of building.glass) scene.add(new T.Mesh(geo,glass));
   }
-  const {boxes:walls,parts}=openWalls([...(plan.doors||[]).map((o,i)=>({o,grow:live?doors[i].frame:0})),...(plan.windows||[]).map(o=>({o}))]);
+  const {boxes:walls,parts}=openWalls([...allDoors().map((o,i)=>({o,grow:live?doors[i].frame:0})),...(plan.windows||[]).map(o=>({o}))]);
   const height=live?M.ceil/1000:1.05;
   for(const {pose:[x,y,turn],box:[a,b,c,d]} of parts){
     mesh(new T.BoxGeometry((c-a)/1000,height,(d-b)/1000).translate((a+c)/2000,height/2,0).rotateY(-turn*Math.PI/180).translate(x/1000,0,y/1000),'wall');
@@ -432,7 +458,7 @@ function makeModel(live=walking){
       mesh.castShadow=mesh.receiveShadow=true;
     }
   }
-  scene.userData.daylight=createDaylight(T,scene,X/1000,Y/1000,M.ceil/1000,Math.min(2048,renderer?.capabilities.maxTextureSize||2048));
+  scene.userData.daylight=createDaylight(T,scene,X/1000,Y/1000,Math.max(M.ceil,...(M.rises||[]).flatMap(r=>r.slice(4)),...(M.open||[]).map(o=>o.top))/1000,Math.min(2048,renderer?.capabilities.maxTextureSize||2048));
   scene.userData.fittings=liveFittings(building.lights);
   scene.userData.lamp=mats.get('lamp');
   scene.userData.materials=[...mats.values()].filter(m=>m.isMeshStandardMaterial);
@@ -560,6 +586,7 @@ window.addEventListener('keydown',e=>{
     e.preventDefault();
     const o=current(),step=e.shiftKey?1:+$('snap').value;
     if(layer!=='objects'){
+      if(layer==='outline') return editOutline(()=>shiftMeasure(o,null,direction[0]*step,direction[1]*step));
       const before=snapshot();
       if(shiftMeasure(o,null,direction[0]*step,direction[1]*step)){
         remember(before);refresh();

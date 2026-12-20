@@ -9,9 +9,11 @@ import unittest
 
 from playwright.sync_api import expect, sync_playwright
 from PIL import Image, ImageDraw, ImageOps
+from shapely.geometry import Polygon
+from shapely.ops import unary_union
 import yaml
 
-from plan2tour import cad, editor, model, stairs
+from plan2tour import cad, editor, lifts, model, stairs, web
 
 
 class EditorBrowser(unittest.TestCase):
@@ -76,6 +78,283 @@ class EditorBrowser(unittest.TestCase):
             tour = page.evaluate('offlineTour()')
             page.goto('about:blank')
             page.set_content(tour)
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_room_ceilings(self):
+        root = Path(__file__).resolve().parents[1]
+        shell = [[0, 0], [10000, 0], [10000, 8000], [0, 8000]]
+        walls = [[0, 0, 10000, 200], [0, 7800, 10000, 8000], [0, 0, 200, 8000], [9800, 0, 10000, 8000]]
+        raw = dict(name='Loft', ceiling=2700, start=dict(at=[7000, 6500]), floors=[
+            dict(name='Ground', outline=shell, walls=walls, rooms=[dict(name='Living', rects=[[200, 200, 5000, 5000]]), dict(name='Hall', rects=[[200, 5000, 9800, 7800], [5000, 200, 9800, 5000]])]),
+            dict(name='Attic', outline=shell, walls=walls, rooms=[dict(name='Gallery', rects=[[200, 200, 9800, 7800]])])])
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            src, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            src.write_text(yaml.safe_dump(raw))
+            editor.write(model.load(src), html)
+            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            page = browser.new_page(viewport=dict(width=1400, height=900))
+            page.set_default_timeout(10000)
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(html.as_uri())
+            before = page.evaluate('yaml()')
+
+            def same():                                        # the draft shows the ceilings that the builder makes
+                plan = yaml.safe_load(page.evaluate('yaml()'))
+                built = model.parse(copy.deepcopy(plan), src)
+                for a, f in zip(page.evaluate('models'), built.floors):
+                    b = web.data(f, built.floors)
+                    for key in ('floor', 'roof'):
+                        A, B = (unary_union([Polygon(p[0], p[1:]) for p in q[key]]) for q in (a, b))
+                        self.assertLess(A.symmetric_difference(B).area, 10)
+                    tops = lambda q: sorted(tuple(round(v, 3) for v in t['plane']) for t in q.get('tops', []))
+                    self.assertEqual([list(t) for t in tops(a)], [list(t) for t in tops(b)])
+                    self.assertEqual([len(v['rails']) for v in a['voids']], [len(v['rails']) for v in b['voids']])
+                return plan
+            page.click('#layer-rooms')
+            page.select_option('#objects', label='Living')
+            page.select_option('#c-kind', 'open')
+            self.assertEqual(same()['floors'][0]['rooms'][0]['ceiling'], 'open')
+            self.assertFalse(page.evaluate("(()=>{floor=1;M=models[1];plan=all.floors[1];obstacles=walkObstacles();const free=[canStand(2000,2000),canStand(8000,6000)];floor=0;M=models[0];plan=all.floors[0];return free[0]||!free[1]})()"))
+            page.select_option('#c-kind', 'flat')
+            page.fill('#c-flat', '3400')
+            page.locator('#c-flat').press('Enter')
+            expect(page.locator('#hint')).to_contain_text('reaches into the floor above')
+            page.select_option('#c-kind', 'open')
+            page.select_option('#floor', '1')
+            page.click('#layer-rooms')
+            page.select_option('#objects', label='Gallery')
+            page.select_option('#c-kind', 'ridge')
+            page.fill('#c-low', '1400')
+            page.locator('#c-low').press('Enter')
+            page.select_option('#c-way', 'down')
+            self.assertEqual(same()['floors'][1]['rooms'][0]['ceiling'], dict(low=1400, high=3600, ridge='down'))
+            self.assertAlmostEqual(page.evaluate('ceilingOver([5001,4000],0)'), 2700)
+            self.assertAlmostEqual(page.evaluate('ceilingOver([4999,4000],0)'), 6600, delta=2)
+            page.click('#walk')
+            page.wait_for_function('walking && !walkTimer')
+            while page.is_enabled('#undo'): page.click('#undo')
+            self.assertEqual(page.evaluate('yaml()'), before)
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_spiral_stairs(self):
+        shell = [[0, 0], [8000, 0], [8000, 8000], [0, 8000]]
+        walls = [[0, 0, 8000, 200], [0, 7800, 8000, 8000], [0, 0, 200, 8000], [7800, 0, 8000, 8000]]
+        floors = [dict(name=n, outline=shell, walls=walls, rooms=[dict(name=f'{n} room', rects=[[200, 200, 7800, 7800]])]) for n in ('Low', 'Middle', 'High')]
+        floors[1]['stairs'] = [dict(at=[3000, 3000, 4700, 4700], up='up', shape='spiral')]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            src, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            src.write_text(yaml.safe_dump(dict(name='Spiral', start=dict(at=[6000, 6000]), floors=floors)))
+            editor.write(model.load(src), html)
+            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            page = browser.new_page(viewport=dict(width=1400, height=900))
+            page.set_default_timeout(10000)
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(html.as_uri())
+            page.click('#browseLevels')
+            expect(page.locator('#leaveField')).to_be_hidden()
+            page.select_option('#stairShape', 'spiral')
+            page.select_option('#stairLeave', 'right')
+            expect(page.locator('#stairStats')).to_contain_text('Steep')
+            page.select_option('#stairTurn', 'left')
+            expect(page.locator('#stairStats')).not_to_contain_text('Steep')
+            page.fill('#stairX', '3000')
+            page.fill('#stairY', '3000')
+            page.click('#saveStair')                           # in the same stairwell as the one above
+            expect(page.locator('#floorNote')).to_have_text('Connected to Middle.')
+            raw = yaml.safe_load(page.evaluate('yaml()'))
+            self.assertEqual(raw['floors'][0]['stairs'], [dict(at=[3000, 3000, 4700, 4700], shape='spiral', up='up', turn='left', leave='right')])
+            self.assertEqual(model.parse(copy.deepcopy(raw), src).warnings, [])
+            page.click('#turnStair')                           # walk on where you walked off
+            self.assertEqual(page.evaluate('[stairInput().up,stairInput().leave,stairInput().turn]'), ['left', 'down', 'right'])
+            page.click('#closeLevels')
+            page.click('#walk')
+            page.wait_for_function('walking && !walkTimer')
+            self.assertTrue(page.evaluate('setView(M.stairs[0].foot)'))
+            page.evaluate('updateWalk()')
+            page.click('#crossLevel')
+            self.assertEqual(page.evaluate('floor'), 1)
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_lifts(self):
+        shell = [[0, 0], [8000, 0], [8000, 8000], [0, 8000]]
+        walls = [[0, 0, 8000, 200], [0, 7800, 8000, 8000], [0, 0, 200, 8000], [7800, 0, 8000, 8000]]
+        floors = [dict(name=n, outline=shell, walls=walls, rooms=[dict(name=f'{n} room', rects=[[200, 200, 7800, 7800]])]) for n in ('Low', 'Middle', 'High')]
+        floors[1]['items'] = [dict(type='sofa', at=[300, 1500, 1200, 3500], face='right')]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            src, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            src.write_text(yaml.safe_dump(dict(name='Lift', start=dict(at=[6000, 6000]), floors=floors)))
+            editor.write(model.load(src), html)
+            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            page = browser.new_page(viewport=dict(width=1400, height=900))
+            page.set_default_timeout(10000)
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(html.as_uri())
+            page.click('#browseLevels')
+            expect(page.locator('#servedField')).to_be_hidden()
+            page.select_option('#stairShape', 'lift')
+            page.select_option('#stairUp', 'right')
+            for key, value in dict(X=200, Y=1600, W=1800, D=1700).items(): page.fill(f'#stair{key}', str(value))
+            page.click('#saveStair')                           # a sofa stands there on the floor above
+            expect(page.locator('#floorNote')).to_contain_text('out of the way of the lift on Middle')
+            page.select_option('#stairUp', 'left')
+            page.fill('#stairX', '6100')
+            page.fill('#stairY', '3000')
+            page.click('#saveStair')
+            expect(page.locator('#floorNote')).to_have_text('The lift serves Low, Middle, High.')
+            raw = yaml.safe_load(page.evaluate('yaml()'))
+            self.assertEqual(raw['floors'][0]['lifts'], [dict(at=[6100, 3000, 7900, 4700], door='left')])
+            built = model.parse(copy.deepcopy(raw), src)
+            self.assertEqual(built.warnings, [])
+            made = page.evaluate('tourData().floors.map(f=>({area:f.rooms[0].area,lifts:f.lifts,doors:f.doors.map(d=>d.lift)}))')
+            for a, f in zip(made, built.floors):
+                self.assertAlmostEqual(a['area'], f.rooms[0].area, delta=.006)
+                self.assertEqual(a['doors'], [0])
+                self.assertEqual(a['lifts'], [lifts.data(l) for l in f.lifts])
+            page.select_option('#liftTop', '1')
+            page.click('#saveStair')
+            expect(page.locator('#floorNote')).to_have_text('The lift serves Low, Middle.')
+            self.assertEqual(yaml.safe_load(page.evaluate('yaml()'))['floors'][0]['lifts'][0]['floors'], 2)
+            page.click('#closeLevels')
+            page.click('#walk')
+            page.wait_for_function('walking && !walkTimer')
+            self.assertTrue(page.evaluate('setView(liftsOn()[0].front)'))
+            page.evaluate('updateWalk()')
+            expect(page.locator('#crossLevel')).to_have_text('Take the lift to Middle')
+            page.click('#crossLevel')
+            self.assertEqual(page.evaluate('floor'), 1)
+            page.click('#crossLevel')
+            self.assertEqual(page.evaluate('floor'), 0)
+            page.click('#plan') if page.locator('#plan').count() else page.evaluate('mode(false)')
+            page.click('#browseLevels')
+            page.select_option('#stairIndex', 'l0')
+            page.click('#deleteStair')
+            expect(page.locator('#floorNote')).to_have_text('Lift removed.')
+            self.assertFalse(yaml.safe_load(page.evaluate('yaml()'))['floors'][0].get('lifts'))
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_footprint_walls_and_partitions(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            errors = []
+
+            def start(project):
+                src = root / 'projects' / project / 'plan.yaml'
+                html = Path(folder) / f'{project}.html'
+                editor.write(model.load(src), html)
+                page = browser.new_page(viewport=dict(width=1400, height=900))
+                page.set_default_timeout(10000)
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                page.goto(html.as_uri())
+
+                def drag(a, b):
+                    (x, y), (u, v) = page.evaluate('points=>points.map(([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(drawing.getScreenCTM());return [p.x,p.y]})', [a, b])
+                    page.mouse.move(x, y)
+                    page.mouse.down()
+                    page.mouse.move((x + u) / 2, (y + v) / 2)
+                    page.mouse.move(u, v)
+                    page.mouse.up()
+
+                def build():                               # the builder accepts what the editor exports, and makes the same partitions
+                    raw = yaml.safe_load(page.evaluate('yaml()'))
+                    built = model.parse(copy.deepcopy(raw), src)
+                    made = [[dict(pose=p.pose.data() if p.pose else None, line=p.line, v=p.v, segs=p.segs, gaps=p.gaps, thick=p.thickness) for p in f.partitions] for f in built.floors]
+                    for a, b in zip(page.evaluate('models.map(m=>m.partitions)'), made):
+                        self.assertEqual(len(a), len(b))
+                        for p, q in zip(a, b):
+                            self.assertEqual((p['v'], p['thick'], bool(p['pose'])), (q['v'], q['thick'], bool(q['pose'])))
+                            for s, t in zip(sum(p['segs'], p['line']), sum(q['segs'], q['line'])): self.assertAlmostEqual(s, t, places=3)
+                    return raw, built
+                return page, drag, build
+
+            page, drag, build = start('_starter')
+            original = page.evaluate('yaml()')
+            page.select_option('#objects', 'partitions-0')
+            drag((4900, 3600), (4900, 4600))                              # turn it, keeping the gap at its start
+            part = build()[0]['partitions'][0]
+            self.assertEqual(part['line'], [3200, 3600, 4950, 4600])     # joined to the middle of the wall
+            self.assertEqual(part['gaps'], [[0, 800]])
+            page.fill('#s-angle', '0')
+            page.press('#s-angle', 'Tab')
+            self.assertEqual(build()[0]['partitions'][0]['gaps'], [[3200, 4000]])
+            page.click('#s-addgap')
+            self.assertEqual(len(build()[0]['partitions'][0]['gaps']), 2)
+            page.select_option('#objects', 'walls-5')
+            drag((5000, 2450), (6500, 2450))
+            self.assertEqual(build()[0]['walls'][5], [6500, 2400, 7850, 2500])
+            page.click('#undo')
+
+            page.click('#layer-outline')
+            drag((8000, 1000), (9200, 1000))                              # the walls, rooms, windows and dimensions follow
+            raw, built = build()
+            self.assertEqual(raw['outline'], [[0, 0], [9200, 0], [9200, 6000], [0, 6000]])
+            self.assertEqual(raw['walls'][3], [9050, 0, 9200, 6000])
+            self.assertEqual(raw['windows'][2]['at'], [9050, 3500, 9200, 5000])
+            self.assertEqual(raw['rooms'][1]['size'], [4050, '~2250'])
+            self.assertEqual(raw['dimensions'][0]['mm'], 9200)
+            self.assertEqual(built.warnings, [])
+            drag((0, 5000), (-1000, 5000))                                # the left edge stays at 0, everything else moves over
+            raw, built = build()
+            self.assertEqual(raw['outline'][1], [10200, 0])
+            self.assertEqual(raw['columns'], [[3500, 300, 300]])
+            self.assertEqual(raw['start']['at'], [3000, 5300])
+            self.assertEqual(built.warnings, [])
+            page.select_option('#objects', 'edge-2')
+            page.click('#o-step')
+            raw, built = build()
+            self.assertEqual(len(raw['outline']), 6)
+            self.assertEqual(built.warnings, [])
+            page.click('#undo')
+            page.uncheck('#square')
+            drag((10200, 6000), (10600, 6400))                            # walls, rooms and openings turn along
+            raw, built = build()
+            self.assertEqual(sum(isinstance(w, dict) for w in raw['walls']), 2)
+            self.assertTrue(raw['doors'][2].get('line'))
+            self.assertEqual(built.warnings, [])
+            before = page.evaluate('yaml()')
+            page.select_option('#objects', 'edge-0')
+            page.fill('#m-top', '5500')                                   # over the windows and through the rooms
+            page.press('#m-top', 'Tab')
+            self.assertEqual(page.evaluate('yaml()'), before)
+            page.click('#generateTour')
+            expect(page.locator('#tourStatus')).to_contain_text('Ready')
+            page.click('#closeTour')
+            while page.evaluate('past.length'): page.click('#undo')
+            self.assertEqual(page.evaluate('yaml()'), original)
+
+            page, drag, build = start('reef-house')
+            original = page.evaluate('yaml()')
+            index = page.evaluate('plan.walls.findIndex(w=>w.path)')
+            page.select_option('#objects', f'walls-{index}')
+            line = page.evaluate('plan.windows.find(w=>w.line).line')
+            page.fill('#s-long', '6000')
+            page.press('#s-long', 'Tab')
+            raw = build()[0]['floors'][0]
+            (a, b), (c, d) = raw['walls'][index]['path']
+            self.assertAlmostEqual(((c - a) ** 2 + (d - b) ** 2) ** .5, 6000, delta=1)
+            for v, w in zip(page.evaluate('plan.windows.find(w=>w.line).line'), line): self.assertAlmostEqual(v, w, delta=1)
+            page.fill('#s-long', '800')                                   # the window needs more
+            page.press('#s-long', 'Tab')
+            expect(page.locator('#hint')).to_contain_text('no longer fit')
+            page.click('#undo')
+            page.select_option('#floor', '1')
+            page.click('#layer-outline')
+            page.select_option('#objects', 'edge-4')
+            page.keyboard.press('Escape')
+            drag((2500, 1500), (1900, 1500))                              # one floor reaches over the other now
+            raw, built = build()
+            self.assertEqual(raw['floors'][1]['outline'][0][0], 1900)
+            over = page.evaluate('models[1].slab.over.reduce((n,[ring])=>n+ringArea(ring),0)')
+            self.assertAlmostEqual(over, built.floors[1].shell.difference(built.floors[0].shell).area / 1e6, places=3)
+            while page.evaluate('past.length'): page.click('#undo')
+            self.assertEqual(page.evaluate('yaml()'), original)
             self.assertEqual(errors, [])
             browser.close()
 
