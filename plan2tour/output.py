@@ -42,7 +42,7 @@ def write(m, project, out, stem, *, bake_light=False, samples=256, client_packet
         web.write(m, tour, light)
         if client_packet or photos:
             try:
-                packet.write(m, new / f'{stem}-packet.html', tour, [(new, name) for name in names], photos)
+                warnings += packet.write(m, new / f'{stem}-packet.html', tour, [(new, name) for name in names], photos, project)
             except (ValueError, OSError) as e:
                 raise BuildError(f'Cannot build client packet: {e}') from e
         if review:

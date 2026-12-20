@@ -810,7 +810,10 @@ room dimensions and areas, furniture quantities and sizes, room views and the
 interactive walkthrough. The editable DXF stays in the project output.
 
 **3D photos** generates a still from each room's walkthrough viewpoint on demand.
-Use `--packet-photo "Room name" path/to/image.png` once per room to include your
+To show your own photo or render of a room instead, choose **Client photos** in Studio's sidebar, then build. Studio keeps a copy of
+up to 1920 pixels in `photos/` in the project, without the place and camera details, and writes its name as `photo` in the room.
+In a plan you edit by hand, add `photo: photos/kitchen.jpg` to a room.
+With `build.py`, you can also use `--packet-photo "Room name" path/to/image.png` once per room to include your
 own renders. If two floors use the same room name, write `"First floor / Bathroom"`. Only explicitly selected images are embedded. Live 3D and generated
 views need WebGL. The plan, areas, inventory, supplied photos and review work
 without it.
