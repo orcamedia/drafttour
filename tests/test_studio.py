@@ -104,6 +104,17 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(self.request('/publish', key)[0], 400)
         self.assertEqual(gh.call_count, 1)
 
+    def test_packet_is_private(self):
+        self.raw['name'] = 'Edited client packet'
+        status, page, mime = self.request('/generate', yaml.safe_dump(self.raw), **{'X-Client-Packet': '1'})
+        self.assertEqual(status, 200)
+        self.assertIn('text/html', mime)
+        self.assertIn(b'Edited client packet', page)
+        self.assertIn(b'Download reviewed HTML', page)
+        self.assertNotIn(self.session.token.encode(), page)
+        self.assertIsNone(self.session.page)
+        self.assertEqual(self.request('/generate', 'x', **{'X-Client-Packet': '1', 'X-Studio': 'wrong'})[0], 403)
+
     def test_import_every_layer(self):
         with tempfile.TemporaryDirectory() as folder:
             cad.draw(model.load(self.project.parent / 'lagoon-apartment/plan.yaml'), Path(folder), 'flat')
