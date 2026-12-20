@@ -49,6 +49,11 @@ class DrawingImport(unittest.TestCase):
                         self.assertEqual(len(f.voids), 1)
                         self.assertEqual(len(m.stairs[0].flights), 2)
                         continue
+                    if key == 'custom':
+                        self.assertEqual(f.items[0].model, 'custom_wedge_2')
+                        self.assertEqual(f.items[0].w, 500)
+                        self.assertIn('custom_wedge_2', (base / 'tour.html').read_text())
+                        self.assertIn('"group": "Imported"', (base / 'rebuilt.html').read_text())
                     if key == 'decorated':
                         self.assertEqual(f.finishes['wall']['kind'], 'wood')
                         self.assertIn('"finishes":{"wall":{"kind":"wood"', (base / 'tour.html').read_text())

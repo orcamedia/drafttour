@@ -1,5 +1,9 @@
 """Run with python -m unittest discover -s tests -p editor_browser.py."""
+import base64
+import copy
+import json
 from pathlib import Path
+import struct
 import tempfile
 import unittest
 
@@ -436,6 +440,60 @@ class EditorBrowser(unittest.TestCase):
             [made] = model.load(base / 'draft.yaml').floors[0].stairs
             self.assertLess(max(abs(a - b) for a, b in zip(made.at, spec['at'])), 45)
             self.assertGreater(made.line[0][1], made.line[-1][1])          # climbs up the page
+            browser.close()
+
+    def test_own_models(self):
+        root = Path(__file__).resolve().parents[1]
+        good = (root / 'plan2tour/library/armchair.glb').read_bytes()
+        size = struct.unpack_from('<I', good, 12)[0]
+        doc, data = json.loads(good[20:20 + size]), good[28 + size:]
+
+        def glb(change):
+            g, b = copy.deepcopy(doc), bytearray(data)
+            change(g, b)
+            text = json.dumps(g).encode()
+            text += b' ' * (-len(text) % 4)
+            return struct.pack('<4sII', b'glTF', 2, 28 + len(text) + len(b)) + struct.pack('<I4s', len(text), b'JSON') + text + struct.pack('<I4s', len(b), b'BIN\0') + b
+        piece = doc['meshes'][0]['primitives'][0]
+
+        def far(g, b):                                                     # a damaged texture coordinate
+            a = g['accessors'][piece['attributes']['TEXCOORD_0']]
+            struct.pack_into('<f', b, g['bufferViews'][a['bufferView']].get('byteOffset', 0) + a.get('byteOffset', 0), 1e30)
+
+        def points(g, b):
+            for mesh in g['meshes']:
+                for p in mesh['primitives']:
+                    p['mode'] = 0
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            browser = runtime.chromium.launch()
+            editor.write(model.load(root / 'projects/lagoon-apartment/plan.yaml'), base / 'editor.html')
+            page = browser.new_page()
+            page.set_content((base / 'editor.html').read_text())
+            page.click('#browseFurniture')
+            for name, raw, says in (
+                    ('far', glb(far), 'Invalid model data'),
+                    ('points', glb(points), 'no triangles'),
+                    ('heavy', glb(lambda g, b: g['accessors'][piece['indices']].update(count=900000)), '200,000 triangles'),
+                    ('scenes', glb(lambda g, b: g.pop('scenes')), 'Export it again'),
+                    ('views', glb(lambda g, b: g.update(bufferViews=[])), 'Export it again'),
+                    ('text', b'{"asset":', 'Export it again')):
+                with self.subTest(name=name):
+                    page.set_input_files('#modelFiles', [dict(name=name + '.glb', mimeType='model/gltf-binary', buffer=raw)])
+                    expect(page.locator('#modelStatus')).to_contain_text(says)
+                    page.evaluate("$('modelStatus').textContent=''")
+            self.assertEqual(page.evaluate("Object.keys(library).filter(k=>k.startsWith('custom')).length"), 0)
+
+            # dropped while the plan window is open
+            page.click('#importFile')
+            page.evaluate("""text => {
+                const dt = new DataTransfer();
+                dt.items.add(new File([Uint8Array.from(atob(text), c => c.charCodeAt(0))], 'My chair.glb'));
+                window.dispatchEvent(new DragEvent('drop', {dataTransfer: dt, bubbles: true, cancelable: true}));
+            }""", base64.b64encode(good).decode())
+            expect(page.locator('#modelStatus')).to_contain_text('Custom my chair')
+            expect(page.locator('#importDialog')).to_be_hidden()
+            expect(page.locator('#catalogList button[data-model=custom_my_chair]')).to_be_visible()
             browser.close()
 
     def test_crooked_scan(self):

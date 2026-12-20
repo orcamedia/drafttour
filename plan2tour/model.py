@@ -22,7 +22,7 @@ CELL, BODY = 100, 190                                     # walking grid, and ha
 LIGHT_DEFAULTS = dict(direct=1, sky=1, warmth=.4, softness=.35, lamps=1, exposure=1)
 KEYS = dict(
     top='name area date accent accent_dark scale ceiling door_height reference outline walls columns doors windows hoods '
-        'cladding partitions items rooms labels dimensions context tour start fittings palette finishes sun lighting notes stairs floors',
+        'cladding partitions items rooms labels dimensions context tour start fittings palette finishes sun lighting notes stairs floors custom_models',
     floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions items rooms labels dimensions '
           'context fittings finishes stairs', wall='path thickness', stairs='at up shape turn width',
     door='at line thickness hinge swing slide fold double inset outside glass', window='at line thickness sill head glazed joints', hood='at sill head',
@@ -109,6 +109,11 @@ def load(path, home=None):
 
 def parse(raw, path, home=None):
     """Check a plan that is already read: one floor, or a list of floors."""
+    if isinstance(raw, dict) and 'custom_models' in raw:
+        try:
+            models.validate_custom(raw['custom_models'])
+        except models.ModelError as e:
+            raise PlanError(f'{path}: {e}') from e
     if not isinstance(raw, dict) or not raw.get('floors'):
         m = load_floor(raw, path, home=home)
         if m.stairs:
@@ -426,7 +431,9 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             if 'height' in o: bad.append(f'{w} ({t}): units in a row keep their own height, so leave height out'); continue
         elif o.get('model') is not None:
             try:
-                file = models.find(str(o['model']), home or path.parent)
+                file = raw.get('custom_models', {}).get(str(o['model']))
+                if file is None:
+                    file = models.find(str(o['model']), home or path.parent)
                 got = models.read(file); files = {str(o['model']): file}
             except models.ModelError as e:
                 bad.append(f'{w} ({t}): model: {e}'); continue

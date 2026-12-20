@@ -60,6 +60,7 @@ def find(name, home):
 
 
 def read(path):
+    if isinstance(path, dict): return path  # validated embedded model
     s = path.stat()
     return _read(path, s.st_mtime_ns, s.st_size)
 
@@ -239,3 +240,57 @@ def mark(floors):
     """A fingerprint of the shapes and colours that block and bounce the light."""
     keep = lambda p: {k: v for k, v in p.items() if k not in ('map', 'bump', 'rough')}
     return {n: hashlib.sha256(json.dumps([keep(p) for p in q['prims']], sort_keys=True).encode()).hexdigest()[:16] for n, q in used(floors).items()}
+
+
+def validate_custom(custom):
+    """Check editor meshes before they reach the viewer, Studio or the light bake."""
+    def require(ok):
+        if not ok:
+            raise ModelError('custom_models: invalid embedded mesh or texture. Import the model again.')
+
+    def numbers(values, width, low, high):
+        require(isinstance(values, list) and len(values) == width)
+        require(all(type(x) in (int, float) and low <= x <= high for x in values))
+
+    def decode(text, limit):
+        require(isinstance(text, str) and len(text) <= 4 * ((limit + 2) // 3))
+        return base64.b64decode(text, validate=True)
+
+    require(isinstance(custom, dict))
+    try:
+        for name, asset in custom.items():
+            require(isinstance(name, str) and re.fullmatch(r'custom_[a-z0-9_]{1,64}', name) and name not in LIBRARY)
+            require(isinstance(asset, dict) and set(asset) == {'size', 'triangles', 'prims'})
+            numbers(asset['size'], 3, 1, 100000)
+            require(isinstance(asset['prims'], list) and 1 <= len(asset['prims']) <= 512)
+            vertices = triangles = texture_bytes = 0
+            for p in asset['prims']:
+                require(isinstance(p, dict) and set(p) <= set('n c mean r m pos idx nor uv map rough bump two holes'.split()))
+                n = p['n']
+                require(type(n) is int and 0 < n <= 600000 - vertices)
+                vertices += n
+                for field, width in [('pos', 3), ('uv', 2)]:
+                    if field == 'uv' and field not in p: continue
+                    q = p[field]
+                    require(isinstance(q, dict) and set(q) == {'lo', 'k', 'd'})
+                    numbers(q['lo'], width, -1e8, 1e8)
+                    numbers(q['k'], width, 0, 1e8)
+                    require(len(decode(q['d'], 2*n*width)) == 2*n*width)
+                require(len(decode(p['nor'], 3*n)) == 3*n)
+                size = 2 if n < 65536 else 4
+                idx = np.frombuffer(decode(p['idx'], 3*size*(MOST-triangles)), dtype=f'<u{size}')
+                require(len(idx) and len(idx) % 3 == 0 and idx.max() < n)
+                triangles += len(idx) // 3
+                require(all(re.fullmatch('#[a-fA-F0-9]{6}', p[k]) for k in ('mean', 'c')))
+                numbers([p['r'], p['m'], p.get('holes', .5), p.get('two', 0)], 4, 0, 1)
+                for key in ('map', 'rough', 'bump'):
+                    if key not in p: continue
+                    texture_bytes += len(p[key])
+                    require(texture_bytes <= 24 * 1024**2)
+                    prefix, data = p[key].split(',', 1)
+                    require(prefix in ('data:image/webp;base64', 'data:image/png;base64'))
+                    with open_image(io.BytesIO(decode(data, 3 * 1024**2)), most=768**2) as image:
+                        image.verify()
+            require(type(asset['triangles']) is int and asset['triangles'] == triangles)
+    except (KeyError, ValueError, TypeError, AttributeError, OSError, SyntaxError) as e:
+        raise ModelError('custom_models: invalid embedded data. Import the model again.') from e

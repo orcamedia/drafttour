@@ -139,6 +139,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #lightHead,#finishHead,#catalogHead{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:10px}
 #lightHead h2,#finishHead h2,#catalogHead h2{margin:0}
 #closeCatalog{padding:6px 10px}
+#modelStatus{font-size:12px;overflow-wrap:anywhere}#importModel{width:100%;margin-top:8px}#catalogList button{overflow-wrap:anywhere}
 #catalogSearch{margin:0 0 8px}
 #catalogFilters{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
 #catalogFilters button{font-size:12px;padding:4px 8px;min-height:30px;border-radius:16px}
@@ -222,6 +223,9 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 </article><aside id="inspector">
 <section id="catalog" hidden aria-label="3D furniture library">
 <div id="catalogHead"><h2>3D furniture</h2><button id="closeCatalog">Done</button></div>
+<button id="importModel">Import GLB / glTF</button>
+<input hidden id="modelFiles" type="file" multiple accept=".glb,.gltf,.bin,.png,.jpg,.jpeg,.webp">
+<p id="modelStatus" role="status">Choose or drop a model with its textures and buffers.</p>
 <input id="catalogSearch" type="search" placeholder="Search furniture" aria-label="Search furniture">
 <div id="catalogFilters" role="group" aria-label="Furniture category"></div>
 <p id="catalogHelp">Drag a model onto the plan or 3D floor. Or tap a model, then tap the floor. Sizes in mm.</p>
@@ -304,7 +308,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <details><summary>Editing tips</summary><p>Use the arrow keys to move a selection. Hold Shift for 1 mm steps. Escape cancels a drag or clears the selection.</p><p>Measurements in millimetres from the top left. Walls and openings at an angle can be moved, not resized. Use Floors &amp; stairs to edit staircases. Partitions and the outline stay fixed. Drag doors near a wall to fit the opening. Hold Alt or Option to bypass snapping. Moving a wall carries openings fitted to its thickness. Use Rooms to resize each part of a room and Dimensions to edit separate drawing measurements.</p>
 <p>Export a draft, then build with <code>--draft</code> to check walking routes and generate the finished tour.</p>
 </details></div></aside></main>
-<div id="dropShade" hidden>Drop a floor plan to preview</div>
+<div id="dropShade" hidden>Drop a floor plan or 3D model</div>
 <dialog id="importDialog" aria-labelledby="importTitle">
 <h2 id="importTitle">Import floor plan</h2>
 <input type="file" id="file" accept=".png,.jpg,.jpeg,.webp,.dxf" hidden>
@@ -339,5 +343,5 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><button id="cancelImport">Cancel</button><button id="importNow" disabled>Import plan</button></div>
 </dialog>
 
-<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--measure--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--detect--><!--import--><!--tour--><!--furniture--><!--materials--><!--lighting--><!--stairs--><!--floors--><!--app-->
+<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--measure--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--detect--><!--import--><!--tour--><!--gltf--><!--furniture--><!--materials--><!--lighting--><!--stairs--><!--floors--><!--app-->
 </html>

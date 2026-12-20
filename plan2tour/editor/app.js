@@ -342,7 +342,7 @@ function planYaml(){
 function yaml(){
   const notes=models.flatMap((m,i)=>(m.found||[]).filter(({at})=>!(planAt(i).stairs||[]).some(s=>overlaps(s.at,at))).map(({sure,steps,note,...s})=>
     '#   - '+JSON.stringify(s)+(sure?'':'  # check which way is up')+(note?'  # '+note:'')));
-  return planYaml()+(notes.length?'\n# Stairs found in the scan. They need a floor to lead to: put these lines in the lower of the two floors.\n# stairs:\n'+notes.join('\n')+'\n':'');
+  return planYaml()+placedModels()+(notes.length?'\n# Stairs found in the scan. They need a floor to lead to: put these lines in the lower of the two floors.\n# stairs:\n'+notes.join('\n')+'\n':'');
 }
 const planAt=i=>all.floors?.[i]||all;
 let saved=yaml();
