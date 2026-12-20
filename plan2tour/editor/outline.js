@@ -307,6 +307,7 @@ function useOutline(make){ // replaces the floor when the result is sound
     if(c-a>200000||d-b>200000) throw Error('The outline would be longer than 200 m');
     for(const s of [...M.stairs.map(s=>s.hole),...M.voids.map(v=>v.ring)])
       if(!s.every(p=>insideRing(next.outline,p)||edgeDistance(next.outline,p)<1)) throw Error('The stairs would lie outside. Move them first');
+    for(const {at:[x,y,b,d]} of liftsOn()) if(![[x,y],[b,y],[b,d],[x,d]].every(p=>insideRing(next.outline,p)||edgeDistance(next.outline,p)<1)) throw Error('The lift would lie outside. Move it first');
     Object.assign(plan,next);
     syncShapes();
     outlineError='';
@@ -399,7 +400,7 @@ function movedPlan(level,dx,dy){
   out.outline=level.outline.map(by);
   each('walls',w=>Array.isArray(w)?at(w):{...w,path:w.path.map(by)});
   each('columns',([x,y,...size])=>[x+dx,y+dy,...size]);
-  for(const key of ['doors','windows','hoods','items','labels','stairs','fittings']) each(key,o=>({...o,...(o.at?{at:at(o.at)}:{}),...(o.line?{line:slide(o.line,dx,dy)}:{})}));
+  for(const key of ['doors','windows','hoods','items','labels','stairs','lifts','fittings']) each(key,o=>({...o,...(o.at?{at:at(o.at)}:{}),...(o.line?{line:slide(o.line,dx,dy)}:{})}));
   each('partitions',o=>partitionWith(o,...[o.line.slice(0,2),o.line.slice(2)].map(by),gapsOf(o)));
   each('cladding',points=>points.map(by));
   each('rooms',r=>({...r,...(r.rects?{rects:r.rects.map(at)}:{}),...(r.shape?{shape:r.shape.map(by)}:{}),...(r.ceiling?.over?{ceiling:{...r.ceiling,over:at(r.ceiling.over)}}:{}),...Object.fromEntries(['pin','stand','look'].filter(k=>r[k]).map(k=>[k,by(r[k])]))}));

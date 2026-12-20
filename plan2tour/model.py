@@ -12,7 +12,7 @@ from shapely import prepare, contains_xy
 from shapely.affinity import rotate
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
-from . import ceilings, doors, models, stairs
+from . import ceilings, doors, lifts, models, stairs
 from .symbols import SYMBOLS
 
 TURN = {'down': 0, 'right': 1, 'up': 2, 'left': 3}       # quarter turns; a symbol's front faces down at 0
@@ -22,9 +22,9 @@ CELL, BODY = 100, 190                                     # walking grid, and ha
 LIGHT_DEFAULTS = dict(direct=1, sky=1, warmth=.4, softness=.35, lamps=1, exposure=1)
 KEYS = dict(
     top='name area date accent accent_dark scale ceiling door_height reference outline walls columns doors windows hoods '
-        'cladding partitions items rooms labels dimensions context tour start fittings palette finishes sun lighting notes stairs floors custom_models',
+        'cladding partitions items rooms labels dimensions context tour start fittings palette finishes sun lighting notes stairs lifts floors custom_models',
     floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions items rooms labels dimensions '
-          'context fittings finishes stairs', wall='path thickness', stairs='at up shape turn width leave',
+          'context fittings finishes stairs lifts', wall='path thickness', stairs='at up shape turn width leave',
     door='at line thickness hinge swing slide fold double inset outside glass', window='at line thickness sill head glazed joints', hood='at sill head',
     partition='line gaps gaps_on_plan thickness', item='type at face added seats size walk_through above_floor plants ends height material chairs angle model above', fitting='type at line length height along',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness', dim='across down between offset line from mm suffix tour_only', label='text at height',
@@ -116,6 +116,7 @@ def parse(raw, path, home=None):
             raise PlanError(f'{path}: {e}') from e
     if not isinstance(raw, dict) or not raw.get('floors'):
         m = load_floor(raw, path, home=home)
+        if raw.get('lifts') if isinstance(raw, dict) else None: raise PlanError(f'{path}: lifts need several floors. Write the plan as floors: (see projects/_starter/plan.yaml)')
         if m.stairs:
             raise PlanError(f'{path}: stairs need a floor to lead to. Write the plan as floors: (see projects/_starter/plan.yaml)')
         m.floors, m.level, m.elevation, m.title = [m], 0, 0, ''
@@ -131,6 +132,14 @@ def parse(raw, path, home=None):
         raise PlanError(f'{path}: every room needs its own name, also on different floors. Used twice: {", ".join(twice)}')
     top = {k: v for k, v in raw.items() if k not in ('floors', 'tour', 'start', 'notes')}
     floors, below, up = [], None, 0
+    shafts = []
+    for i, f in enumerate(raw['floors']):
+        if not isinstance(f.get('lifts') or [], list): raise PlanError(f'{path}: {f.get("name") or f"Floor {i + 1}"}: lifts must be a list')
+        for j, o in enumerate(f.get('lifts') or []):
+            try: l = lifts.read(o, i, len(raw['floors']))
+            except ValueError as e: raise PlanError(f'{path}: {f.get("name") or f"Floor {i + 1}"}: lift {j + 1}: {e}')
+            l.id = len(shafts)
+            shafts.append(l)
     for i, f in enumerate(raw['floors']):
         one = {k: v for k, v in {**top, **f, 'name': raw.get('name')}.items() if k != 'height'}
         if i == 0 and raw.get('start'):
@@ -139,7 +148,7 @@ def parse(raw, path, home=None):
         if 'height' in f and (type(f['height']) not in (int, float) or not 0 < f['height'] < 1e5):
             raise PlanError(f'{path}: {title}: height must be a number of mm, from this floor to the next')
         try:
-            m = load_floor(one, path, title, below, i == len(raw['floors']) - 1, f.get('height'), home)
+            m = load_floor(one, path, title, below, i == len(raw['floors']) - 1, f.get('height'), home, [l for l in shafts if l.lo <= i <= l.hi])
         except PlanError as e:
             raise PlanError(f'{title}: {e}')
         m.level, m.elevation, m.title = i, up, title
@@ -151,8 +160,8 @@ def parse(raw, path, home=None):
     if abs(a) > .5 or abs(b) > .5:
         raise PlanError(f'{path}: the left and top edges of the whole building must be at 0, they are at {a:g}, {b:g}')
     for i, m in enumerate(floors[1:], 1):
-        if not floors[i - 1].stairs:
-            m.warnings.append(f'{m.title}: no stairs lead here, so visitors cannot walk up. Add stairs to {floors[i - 1].title}')
+        if not floors[i - 1].stairs and not any(l.lo < i <= l.hi for l in shafts):
+            m.warnings.append(f'{m.title}: no stairs lead here and no lift stops here, so visitors cannot get here. Add stairs to {floors[i - 1].title}')
     m = floors[0]
     m.floors = floors
     m.tour = raw.get('tour') or names
@@ -169,7 +178,7 @@ def notes_of(raw):
     return [re.sub(r'\{(\d+)\}', lambda q: f'{q[1]} mm ({ft_in(int(q[1]))})', str(n)) for n in raw.get('notes') or []]
 
 
-def load_floor(raw, path, title='', below=None, last=True, height=None, home=None):
+def load_floor(raw, path, title='', below=None, last=True, height=None, home=None, shafts=()):
     bad, warn = [], []
 
     def number(x):
@@ -285,6 +294,8 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     m.gross = shell.area / 1e6
     m.area = str(m.area or f'{m.gross:.0f} Sqm / {m.gross * 10.7639:.0f} Sqft')
     m.walls = rects([w for w in raw['walls'] if not isinstance(w, dict)], 'wall')
+    m.lifts = list(shafts)
+    m.walls = m.walls + [q for l in m.lifts for q in l.walls]
     m.slants = []                                          # walls along a path, one shape per straight piece, and their thickness
     slanted = []
     for i, o in enumerate(w for w in raw['walls'] if isinstance(w, dict)):
@@ -315,7 +326,8 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if nums(c, (3, 4), f'column {i + 1}'):
             m.columns.append([*c, c[2]] if len(c) == 3 else list(c))
 
-    for i, o in enumerate(raw.get('doors') or []):
+    own = raw.get('doors') or []
+    for i, o in enumerate([*own, *(l.entry for l in m.lifts)] if isinstance(own, list) else own):
         w = f'door {i + 1}'
         if not keys(o, 'door', w, ('swing',)) or o.get('swing') not in tuple(TURN):
             if o.get('swing') not in tuple(TURN): bad.append(f'{w}: swing must be up, down, left or right')
@@ -370,8 +382,9 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             extra = doors.fold(at, v, s, firsts, bool(o.get('glass', False)))
             leaves = extra.pop('leaves')
         hole = [at[0], at[1] - frame, at[2], at[3] + frame] if v else [at[0] - frame, at[1], at[2] + frame, at[3]]
-        m.doors.append(NS(at=at, hole=hole, v=v, frame=frame, leaves=leaves, double=dbl or kind == 'panel', outside=bool(o.get('outside')), pose=pose,
+        m.doors.append(NS(at=at, hole=hole, v=v, frame=frame, leaves=leaves, double=dbl or kind == 'panel', lift=None, outside=bool(o.get('outside')), pose=pose,
                           slide=kind, fold=folded, **{'arrow': [], 'park': [], 'back': [], 'block': [], 'rail': None, **extra}))
+    for l, d in zip(m.lifts[::-1], m.doors[::-1] if not bad else ()): d.lift = l
     for i, o in enumerate(raw.get('windows') or []):
         w = f'window {i + 1}'
         pose = None
@@ -504,6 +517,11 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     m.below = below.stairs if below else []                # stairs that arrive here, through an opening in this floor
     m.voids = [dict(ring=[[round(x), round(d)] for x, d in st.hole.exterior.coords[:-1]], rails=stairs.edge(st, solid_walls)) for st in m.below]
     m.drop = below.slab if below else 0
+    for i, l in enumerate(m.lifts):
+        at, where = box(*l.at), f'the lift near {l.inside[0]:.0f}, {l.inside[1]:.0f}'
+        if at.difference(shell).area > 1e4: bad.append(f'{where}: part of the shaft lies outside the outline of this floor')
+        if any(at.intersection(st.hole).area > 1 for st in m.stairs + m.below): bad.append(f'{where}: the shaft overlaps the stairs')
+        if any(at.intersection(box(*o.at)).area > 1 for o in m.lifts[:i]): bad.append(f'{where}: the shaft overlaps another lift')
     names = set()
     for i, o in enumerate(raw['rooms']):
         w = f'room {i + 1}'
@@ -542,10 +560,13 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
                 if all(abs(int(q[2]) - n) > 5 for n in real): bad.append(f'{w}: size says {v} but its rects measure {real[0]:g}')
                 size.append([int(q[2]), not q[1]])
         U = free_form or unary_union([box(*r) for r in rs])
+        if m.lifts: U = U.difference(unary_union([box(*l.at) for l in m.lifts]))
+        if U.is_empty: bad.append(f'{w}: a lift takes all of it'); continue
         if U.difference(shell).area > 1e4: bad.append(f'{w}: part of it lies outside the outline')
         if U.intersection(solid_walls).area > 5e4: warn.append(f'{w}: overlaps a wall by {U.intersection(solid_walls).area / 1e6:.2f} sq m')
         c = [(rs[0][0] + rs[0][2]) / 2, (rs[0][1] + rs[0][3]) / 2]
         if free_form and not free_form.buffer(-200).contains(Point(c)): c = [*free_form.buffer(-200).representative_point().coords[0]] if not free_form.buffer(-200).is_empty else [*free_form.representative_point().coords[0]]
+        if 'pin' not in o and any(box(*l.at).contains(Point(c)) for l in m.lifts): c = [round(v) for v in U.representative_point().coords[0]]
         B = U.bounds
         try: over = ceilings.read(o['ceiling'], B) if 'ceiling' in o else None
         except ValueError as e: bad.append(f'{w}: {e}'); continue
@@ -702,10 +723,14 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         m.start['at'] = center(s)
         if 'at' in st: warn.append(f"start.at: moved to free floor at {m.start['at']}")
     ways = [(q.head, 'the top') for q in m.below] + [(q.foot, 'the foot') for q in m.stairs]
+    arrive = [(l.inside, 'lift') for l in m.lifts if below and l.lo < below.level + 1]      # people can also come from a lift
+    for l in m.lifts:
+        c = near(l.front)
+        if math.dist(((c % m.nx + .5) * CELL, (c // m.nx + .5) * CELL), l.front) > 250: warn.append(f'the front of the lift near {l.front[0]:.0f}, {l.front[1]:.0f} is blocked. Leave about 800 mm free there')
     for p, where in ways:
         c = near(p)
         if math.dist(((c % m.nx + .5) * CELL, (c // m.nx + .5) * CELL), p) > 250: warn.append(f'{where} of the stairs near {p[0]:.0f}, {p[1]:.0f} is blocked. Leave about 600 mm free there')
-    seen = {s, *(near(p) for p, _ in ways)} if m.below else {s}
+    seen = {s, *(near(p) for p, _ in [*(ways if m.below else []), *arrive])}
     q = deque(seen)
     while q:
         u = q.popleft()
@@ -733,7 +758,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         clear = [k for k, open_cell in enumerate(cells) if open_cell and not contains_xy(shut, *center(k))]
         if clear:
             close = lambda p: min(clear, key=lambda k: math.dist(center(k), p))
-            left, q = set(clear), deque({close(m.start['at']), *((close(p) for p, _ in ways) if m.below else ())})
+            left, q = set(clear), deque({close(m.start['at']), *(close(p) for p, _ in [*(ways if m.below else []), *arrive])})
             left -= set(q)
             while q:
                 u = q.popleft()
@@ -790,8 +815,8 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
                     nx, ny = max(1, round((c - a) / 1800)), max(1, round((e - b) / 1800))
                     m.fittings += [dict(type='downlight', at=[a + (c - a) * (i + .5) / nx, b + (e - b) * (j + .5) / ny]) for i in range(nx) for j in range(ny)]
     # extents including dimension lines, for the sheet and the top view
-        over = unary_union([q.hole for q in m.stairs])     # nothing hangs from the opening above the stairs
-        if m.stairs:
+        over = unary_union([q.hole for q in m.stairs] + [box(*l.at) for l in m.lifts])     # nothing hangs from the opening above the stairs, or in a lift
+        if m.stairs or m.lifts:
             at_of = lambda f: Point(f['at']) if 'at' in f else LineString([f['line'][:2], f['line'][2:]])
             m.fittings = [f for f in m.fittings if not at_of(f).intersects(over)]
     m.hung = []                                            # fittings follow the ceiling of their room

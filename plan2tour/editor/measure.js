@@ -41,8 +41,8 @@ function roomArea(rects){
 }
 
 function areaOf(room){
-  if(!room.shape) return roomArea(room.rects);
-  return Math.abs(room.shape.reduce((n,[a,b],i)=>{const [c,d]=room.shape[(i+1)%room.shape.length];return n+a*d-c*b;},0))/2e6;
+  if(!room.shape) return roomArea(room.rects)-shaftArea(room);
+  return Math.abs(room.shape.reduce((n,[a,b],i)=>{const [c,d]=room.shape[(i+1)%room.shape.length];return n+a*d-c*b;},0))/2e6-shaftArea(room);
 }
 
 // Its size labels follow the side they were measured on.

@@ -54,11 +54,11 @@ for (const { pose, at: r, z0, z1, glazed, v } of PLAN.windows) posed(pose, () =>
   const nx = glazed ? Math.max(1, Math.round(len / .6)) : Math.max(2, Math.round(len / (hi - lo > 1.8 ? .55 : .4))), ny = hi - lo > 1.9 ? (glazed ? 3 : 4) : hi - lo > 1 ? 3 : 1;
   for (let i = 0; i <= ny; i++) { const y = lo + (hi - lo - .045) * i / ny; b(0, len, y, y + .045, -k, k); } for (let i = 0; i <= nx; i++) { const u = (len - .045) * i / nx; b(u, u + .045, lo, hi, -k, k); }
   put((...p) => pane(...p), 0, len, lo, hi, -.004, .004); });
-for (const { pose, hole: r, v, frame: fr, leaves, double: dbl } of PLAN.doors) posed(pose, () => { const len = M(v ? r[3] - r[1] : r[2] - r[0]), put = along(r, v), f = M(fr), t = dbl ? .025 : M(v ? r[2] - r[0] : r[3] - r[1]) / 2 + .012, m = dbl ? 'black' : 'door', b = (...q) => put((...p) => bar(m, ...p), ...q);
+for (const { pose, hole: r, v, frame: fr, leaves, double: dbl, lift } of PLAN.doors) posed(pose, () => { const len = M(v ? r[3] - r[1] : r[2] - r[0]), put = along(r, v), f = M(fr), t = dbl ? .025 : M(v ? r[2] - r[0] : r[3] - r[1]) / 2 + .012, m = lift !== undefined ? 'steel' : dbl ? 'black' : 'door', b = (...q) => put((...p) => bar(m, ...p), ...q);
   fill(r, v, DH, CEIL, 't'); b(0, f, 0, DH, -t, t); b(len - f, len, 0, DH, -t, t); b(0, len, DH - .045, DH, -t, t);
   for (const { h: [x, d], open: o, shut: s, w: W, glass: gl } of leaves) { const n0 = panels.length, p0 = parts.length, g0 = glass.length, q = (f, u0, u1, t0, t1, y0, y1) => { const X = [x + o[0] * u0 + s[0] * t0, x + o[0] * u1 + s[0] * t1].map(M).sort((a, b) => a - b), Z = [d + o[1] * u0 + s[1] * t0, d + o[1] * u1 + s[1] * t1].map(M).sort((a, b) => a - b); f(X[0], X[1], y0, y1, Z[0], Z[1]); }, B = (n, ...a) => q((...p) => bar(n, ...p), ...a);
     if (gl) { q(pane, 5, W - 10, 16, 24, .06, DH - .06); B('black', 0, W, 0, 40, .01, .08); B('black', 0, W, 0, 40, DH - .11, DH - .05); B('black', 0, 45, 0, 40, .08, DH - .11); B('black', W - 45, W, 0, 40, .08, DH - .11); B('black', W - 95, W - 70, -45, 85, .75, 1.35); }
-    else { q((...p) => pan('door', ...p), 0, W, 2, 42, .01, DH - .05); B('black', W - 85, W - 65, -40, 84, .9, 1.2); }
+    else { q((...p) => pan(lift !== undefined ? 'steel' : 'door', ...p), 0, W, 2, 42, .01, DH - .05); if (lift === undefined) B('black', W - 85, W - 65, -40, 84, .9, 1.2); }
     for (let i = n0; i < panels.length; i++) panels[i].leaf = 1; for (let i = p0; i < parts.length; i++) parts[i].leaf = 1; for (let i = g0; i < glass.length; i++) glass[i].leaf = 1; } });
 for (const { at: [a, b, c, e], sill, head } of PLAN.hoods) { const v = e - b > c - a, B = (...p) => bar('clad', ...p.map(M)); for (const z of [sill, head - 60]) B(a, c, z, z + 60, b, e); v ? (B(a, c, sill, head, b, b + 60), B(a, c, sill, head, e - 60, e)) : (B(a, a + 60, sill, head, b, e), B(c - 60, c, sill, head, b, e)); }
 // glass partitions, floor to ceiling, with black frames. A partition given a thickness of 40 or more is a solid wall
@@ -87,6 +87,14 @@ const slice = (mat, c, r0, r1, a, b, y0, y1) => { const n = Math.max(2, Math.cei
 for (const { spiral: q, rise } of PLAN.stairs) if (q) { const D = PI / 180, H = M(rise), k = H / q.n, r0 = M(q.post), r1 = M(q.r), t = d => (q.start + q.way * d) * D, high = H + .98, m = Math.ceil(high / .4);
   for (let i = 0; i < q.n; i++) { const last = i === q.n - 1; slice('oak', q.c, r0 * .9, r1, t(q.step * (i - .5) - (i ? 1.5 : 0)), t(last ? q.sweep + q.last / 2 : q.step * (i + .5)), (i + 1) * k - .045, (i + 1) * k); }
   for (let i = 0; i < m; i++) box('black', M(q.c[0]), high * (i + .5) / m, M(q.c[1]), 2 * r0, high / m, 0, { cyl: 1, seg: 20 }); }
+// the cabin of a lift, drawn on every floor it serves
+for (const { inner, hole, door } of PLAN.lifts || []) { const [a, b, c, e] = inner.map(M), [p, q, r, s] = hole.map(M), H = Math.min(Math.max(2.25, DH + .12), CEIL - .06), k = .02, v = door === 'left' || door === 'right';
+  pan('char', a, c, 0, .012, b, e, 'bnsew'); const side = { up: [a, c, b, b + k], down: [a, c, e - k, e], left: [a, a + k, b, e], right: [c - k, c, b, e] }, skip = { up: 'tbnew', down: 'tbsew', left: 'tbnsw', right: 'tbnse' };
+  for (const n in side) { const [x0, x1, z0, z1] = side[n]; if (n !== door) pan('white', x0, x1, 0, H, z0, z1, skip[n]); else for (const [u0, u1] of v ? [[b, q], [s, e]] : [[a, p], [r, c]]) if (u1 - u0 > .01) v ? pan('steel', x0, x1, 0, H, u0, u1, 'tbw'.replace('w', n === 'left' ? 'w' : 'e')) : pan('steel', u0, u1, 0, H, z0, z1, 'tb' + (n === 'up' ? 'n' : 's')); }
+  const back = { up: 'down', down: 'up', left: 'right', right: 'left' }[door], [x0, x1, z0, z1] = side[back], mx0 = (x0 + x1) / 2, mz0 = (z0 + z1) / 2, sx = { left: 1, right: -1 }[back] || 0, sz = { up: 1, down: -1 }[back] || 0;
+  box('black', mx0 + sx * .06, .92, mz0 + sz * .06, v ? .03 : x1 - x0 - .2, .04, v ? z1 - z0 - .2 : .03); // hand rail, and the buttons beside the door
+  const [bx, bz] = v ? [door === 'left' ? a + .25 : c - .25, b + .03] : [a + .03, door === 'up' ? b + .25 : e - .25]; box('black', bx, 1.15, bz, v ? .12 : .02, .4, v ? .02 : .12);
+  cur = 'ceil'; pan('white', a, c, H, H + .03, b, e, 'tnsew'); glow((a + c) / 2 - .25, (a + c) / 2 + .25, H - .003, (b + e) / 2 - .25, (b + e) / 2 + .25); light((a + c) / 2, H - .02, (b + e) / 2, .5, .5, 14); cur = 'base'; }
 // what rises above the walls in rooms with their own ceiling (ceilings.py), and the light that falls into rooms open to the floor above
 cur = 'ceil';
 for (const [x0, d0, x1, d1, ...h] of PLAN.rises || []) { const lo = Math.min(h[0], h[1]), H = Math.max(h[2], h[3]) - lo; quad('wall', [M(x0), M(lo), M(d0)], [M(x1 - x0), 0, M(d1 - d0)], [0, M(H), 0]);

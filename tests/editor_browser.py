@@ -13,7 +13,7 @@ from shapely.geometry import Polygon
 from shapely.ops import unary_union
 import yaml
 
-from plan2tour import cad, editor, model, stairs, web
+from plan2tour import cad, editor, lifts, model, stairs, web
 
 
 class EditorBrowser(unittest.TestCase):
@@ -177,6 +177,65 @@ class EditorBrowser(unittest.TestCase):
             page.evaluate('updateWalk()')
             page.click('#crossLevel')
             self.assertEqual(page.evaluate('floor'), 1)
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_lifts(self):
+        shell = [[0, 0], [8000, 0], [8000, 8000], [0, 8000]]
+        walls = [[0, 0, 8000, 200], [0, 7800, 8000, 8000], [0, 0, 200, 8000], [7800, 0, 8000, 8000]]
+        floors = [dict(name=n, outline=shell, walls=walls, rooms=[dict(name=f'{n} room', rects=[[200, 200, 7800, 7800]])]) for n in ('Low', 'Middle', 'High')]
+        floors[1]['items'] = [dict(type='sofa', at=[300, 1500, 1200, 3500], face='right')]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            src, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            src.write_text(yaml.safe_dump(dict(name='Lift', start=dict(at=[6000, 6000]), floors=floors)))
+            editor.write(model.load(src), html)
+            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            page = browser.new_page(viewport=dict(width=1400, height=900))
+            page.set_default_timeout(10000)
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(html.as_uri())
+            page.click('#browseLevels')
+            expect(page.locator('#servedField')).to_be_hidden()
+            page.select_option('#stairShape', 'lift')
+            page.select_option('#stairUp', 'right')
+            for key, value in dict(X=200, Y=1600, W=1800, D=1700).items(): page.fill(f'#stair{key}', str(value))
+            page.click('#saveStair')                           # a sofa stands there on the floor above
+            expect(page.locator('#floorNote')).to_contain_text('out of the way of the lift on Middle')
+            page.select_option('#stairUp', 'left')
+            page.fill('#stairX', '6100')
+            page.fill('#stairY', '3000')
+            page.click('#saveStair')
+            expect(page.locator('#floorNote')).to_have_text('The lift serves Low, Middle, High.')
+            raw = yaml.safe_load(page.evaluate('yaml()'))
+            self.assertEqual(raw['floors'][0]['lifts'], [dict(at=[6100, 3000, 7900, 4700], door='left')])
+            built = model.parse(copy.deepcopy(raw), src)
+            self.assertEqual(built.warnings, [])
+            made = page.evaluate('tourData().floors.map(f=>({area:f.rooms[0].area,lifts:f.lifts,doors:f.doors.map(d=>d.lift)}))')
+            for a, f in zip(made, built.floors):
+                self.assertAlmostEqual(a['area'], f.rooms[0].area, delta=.006)
+                self.assertEqual(a['doors'], [0])
+                self.assertEqual(a['lifts'], [lifts.data(l) for l in f.lifts])
+            page.select_option('#liftTop', '1')
+            page.click('#saveStair')
+            expect(page.locator('#floorNote')).to_have_text('The lift serves Low, Middle.')
+            self.assertEqual(yaml.safe_load(page.evaluate('yaml()'))['floors'][0]['lifts'][0]['floors'], 2)
+            page.click('#closeLevels')
+            page.click('#walk')
+            page.wait_for_function('walking && !walkTimer')
+            self.assertTrue(page.evaluate('setView(liftsOn()[0].front)'))
+            page.evaluate('updateWalk()')
+            expect(page.locator('#crossLevel')).to_have_text('Take the lift to Middle')
+            page.click('#crossLevel')
+            self.assertEqual(page.evaluate('floor'), 1)
+            page.click('#crossLevel')
+            self.assertEqual(page.evaluate('floor'), 0)
+            page.click('#plan') if page.locator('#plan').count() else page.evaluate('mode(false)')
+            page.click('#browseLevels')
+            page.select_option('#stairIndex', 'l0')
+            page.click('#deleteStair')
+            expect(page.locator('#floorNote')).to_have_text('Lift removed.')
+            self.assertFalse(yaml.safe_load(page.evaluate('yaml()'))['floors'][0].get('lifts'))
             self.assertEqual(errors, [])
             browser.close()
 

@@ -377,7 +377,7 @@ vm.runInContext(`{
   const FL=floors.map((P,i)=>({P,i,rooms:P.rooms})); let F=FL[0];
   const PLAN={floors}, ROOMS=FL.flatMap(f=>f.rooms.map(r=>({...r,f})));
   const start=DATA.starts[0], me={x:start.at[0],d:start.at[1]};
-  let tour, path, look, settle, todo, climb, message;
+  let tour, path, look, settle, todo, climb, ride, message;
   const say=text=>message=text, esc=text=>text, apply=()=>{}, ft=String;
   ${embedded.find(code=>code.includes('function setupDoors('))}
   ${section('const posed =','\n')}

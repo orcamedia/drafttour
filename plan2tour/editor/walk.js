@@ -65,7 +65,7 @@ function foldDoor(door,v,s,firsts){
   return {leaves,arrow:[],block:[],rail:null};
 }
 function walkObstacles(placement=false){ // 'wall': for a piece that hangs above the furniture
-  const {boxes,parts}=openWalls(placement?[]:(plan.doors||[]).filter(d=>!d.outside).map(o=>({o})));
+  const {boxes,parts}=openWalls(placement?[]:allDoors().filter(d=>!d.outside).map(o=>({o})));
   for(const {pose,box} of parts) boxes.push(posedBox(pose,box)); // a box is four numbers, a ring is a list of points
   for(const door of plan.doors||[]) if(door.slide==='panel'&&!door.outside){
     const {pose,block}=doorGeometry(door);
@@ -147,7 +147,7 @@ function markView(){
   if(!walking||!mark) return;
   const link=nearbyStair();
   $('crossLevel').hidden=!link;
-  if(link) $('crossLevel').textContent=link.up?'Go upstairs ↑':'Go downstairs ↓';
+  if(link) $('crossLevel').textContent=link.lift?'Take the lift to '+models[link.to].title:link.up?'Go upstairs ↑':'Go downstairs ↓';
   mark.setAttribute('visibility',view?'visible':'hidden');
   if(!view) return;
   mark.setAttribute('transform','translate('+view.x+' '+view.y+') rotate('+(view.yaw*180/Math.PI)+') scale('+(1/drawing.getScreenCTM().a)+')');

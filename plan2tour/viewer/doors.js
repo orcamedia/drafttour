@@ -3,12 +3,13 @@ function setupDoors(T, FL, scene, { M, posed, lit = m => m, baked = false }) {
 const group = new T.Group(); scene.add(group);
 const mats = {
   door: lit(new T.MeshStandardMaterial({ color: '#bd9d78', roughness: .55 })),
+  steel: lit(new T.MeshStandardMaterial({ color: '#8a8c8e', roughness: .35, metalness: baked ? .36 : .6 })),
   black: lit(new T.MeshStandardMaterial({ color: '#1d1d1e', roughness: .5 })),
   glass: new T.MeshBasicMaterial({ color: 0xb9c5c0, transparent: true, opacity: .18, depthWrite: false })
 };
 const box = (mat, w, h, l) => { const m = new T.Mesh(new T.BoxGeometry(w, h, l), mats[mat]); m.castShadow = m.receiveShadow = mat !== 'glass'; if (mat === 'glass') m.renderOrder = 3;
   else if (baked) m.geometry.setAttribute('light', new T.BufferAttribute(new Uint8Array(m.geometry.attributes.position.count * 3).fill(150), 3, true)); return m; };
-const leafMesh = (leaf, DH) => {
+const leafMesh = (leaf, DH, lift) => {
   const g = new T.Group(), W = M(leaf.w), thick = .04;
   if (leaf.glass) {
     const pane = box('glass', W - .02, DH - .12, .016); pane.position.set(W / 2, DH / 2, 0); g.add(pane);
@@ -17,14 +18,15 @@ const leafMesh = (leaf, DH) => {
     }
     const handle = box('black', .025, .6, .08); handle.position.set(W - .08, 1.05, .05); g.add(handle);
   } else {
-    const p = box('door', W, DH - .06, thick); p.position.set(W / 2, (DH - .06) / 2 + .01, 0); g.add(p);
+    const p = box(lift ? 'steel' : 'door', W, DH - .06, thick); p.position.set(W / 2, (DH - .06) / 2 + .01, 0); g.add(p);
+    if (lift) { g.userData.leaf = leaf; return g; }
     const handle = box('black', .02, .3, .12); handle.position.set(W - .075, 1.05, .05); g.add(handle);
   }
   g.userData.leaf = leaf; return g;
 };
 const doors = [];
 for (const f of FL) for (const d of f.P.doors) {
-  const DH = M(f.P.doorH), item = { f, d, t: 1, to: 1, leaves: d.leaves.map(leaf => { const m = leafMesh(leaf, DH); m.userData.door = null; group.add(m); return m; }) };
+  const DH = M(f.P.doorH), item = { f, d, t: 1, to: 1, leaves: d.leaves.map(leaf => { const m = leafMesh(leaf, DH, d.lift !== undefined); m.userData.door = null; group.add(m); return m; }) };
   item.leaves.forEach(m => m.userData.door = item); doors.push(item);
 }
 const put = (item, leaf, mesh, origin, dir) => {
@@ -73,7 +75,7 @@ function light() {
     const ends = d.leaves.map(l => posed(d.pose, l.rest || l.h)), far = p => Math.min(...ends.map(([x, z]) => Math.hypot(p[0] - M(x), p[1] - M(z))));
     const [[x, z], [u, v]] = [[0, 0], d.v ? [0, 1] : [1, 0]].map(p => posed(d.pose, p)), n = [z - v, u - x], sides = [[0, 0, 0, 0], [0, 0, 0, 0]];
     for (const { geo, mat, leaf, at } of f.SC.parts) {
-      if (leaf || mat !== 'door' && mat !== 'black') continue;
+      if (leaf || !['door', 'black', 'steel'].includes(mat)) continue;
       const p = geo.attributes.position, q = geo.attributes.normal;
       if (far([p.getX(0), p.getZ(0)]) > 1.2) continue;
       for (let i = 0; i < p.count; i++) {
@@ -83,6 +85,7 @@ function light() {
       }
     }
     if (!sides[0][3] && !sides[1][3]) continue;
+    if (d.lift !== undefined) { const sum = s => s[3] ? (s[0] + s[1] + s[2]) / s[3] : 0; sides[sum(sides[0]) > sum(sides[1]) ? 1 : 0] = [0, 0, 0, 0]; } // the cabin covers the frame on its side
     const [front, back] = sides.map((s, i) => { const q = s[3] ? s : sides[1 - i]; return q.slice(0, 3).map(a => a / q[3]); });
     leaves.forEach((m, i) => { const a = d.leaves[i], way = d.slide ? a.open : a.shut, same = (d.v ? way[1] : way[0]) > 0; // the leaf's own front is to the left of the way it points
       for (const b of m.children) { const g = b.geometry, L = g.attributes.light; if (!L) continue; for (let k = 0; k < L.count; k++) { const w = g.attributes.normal.getZ(k) * (same ? 1 : -1), c = w > .5 ? front : w < -.5 ? back : front.map((v, j) => (v + back[j]) / 2); L.setXYZ(k, ...c.map(v => v / 255)); } L.needsUpdate = true; } });
@@ -190,5 +193,6 @@ function tap(cx, cy, cam, canvas, floor) {
   return true;
 }
 show(false);
-return { doors, light, show, shown, step, walkable, clearPath, routeFloor, advance, pick, toggle, tap };
+const ofLift = (f, id) => doors.find(item => item.f === f && item.d.lift === id);
+return { doors, light, ofLift, show, shown, step, walkable, clearPath, routeFloor, advance, pick, toggle, tap };
 }

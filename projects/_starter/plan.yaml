@@ -118,6 +118,10 @@ items:
 #       - {at: [4000, 3000, 5700, 4700], up: up, shape: spiral, turn: right, leave: down}
 #         # spiral: at is the square around it, 1200 or more. up: the way you walk onto the first step, towards the post.
 #         # turn: right climbs clockwise. leave: the way you walk off at the top. Left out, it is back the way you came
+#     lifts:                     # on the lowest floor they serve. The shaft, its walls and its door then stand on every floor up to the top
+#       - {at: [6100, 3000, 7900, 4700], door: left}
+#         # at: the outside of the shaft, 1300 or more along the door and 1200 deep. door: the side it opens on. Leave 800 mm free there
+#         # floors: 2 stops after two floors, counting this one. width: of the door, 900 unless you change it
 #   - name: First floor          # give every room in the building its own name
 #     outline: [...]
 

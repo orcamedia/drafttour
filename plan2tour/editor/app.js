@@ -215,7 +215,7 @@ function draw(){
     M.voids.map(q=>`<polygon points="${q.ring.join(' ')}" fill="#dfe7ec" stroke="#8fa3b0" stroke-width="18" stroke-dasharray="90 60"/>`).join('')+
     `<g opacity="${measuring ? .38 : 1}" pointer-events="${measuring?'none':'auto'}">`+
     list.map(q=>`<g data-id="${q.id}"><title>${q.name}</title>${symbol(q)}</g>`).join('')+'</g>'+
-    stairOverlay()+snapGuides(drag?.guides||[])+
+    liftSymbols()+stairOverlay()+snapGuides(drag?.guides||[])+
     (firstPoint?`<circle cx="${firstPoint[0]}" cy="${firstPoint[1]}" r="${6/drawing.getScreenCTM().a}" fill="#d44d11"/>`:'')+
     (layer==='rooms'?'':plan.rooms.map(r=>label(...roomCentre(r),r.name)).join(''))+
     (measuring?measureOverlay():label(X/2,-span*.034,X+' mm')+label(-span*.059,Y/2,Y+' mm'))+
@@ -321,7 +321,7 @@ $('add').onclick=()=>edit(()=>{
 });
 function section(now,before,text){ // the settings of a plan or of one floor, rewriting only the lists that changed
   const parts={...text};
-  for(const key of [...Object.keys(types),'outline','rooms','dimensions','columns','hoods','cladding','labels','stairs','fittings','context','start']){
+  for(const key of [...Object.keys(types),'outline','rooms','dimensions','columns','hoods','cladding','labels','stairs','lifts','fittings','context','start']){
     if(now[key]===undefined||JSON.stringify(now[key])===JSON.stringify(before[key])) continue;
     const rows=Array.isArray(now[key])&&key!=='outline'?now[key].map(o=>'  - '+JSON.stringify(o)):null;
     parts[key]=key+':'+(rows?.length?'\n'+rows.join('\n'):' '+JSON.stringify(now[key]))+'\n';
@@ -396,13 +396,13 @@ function sceneObjects(live){
   });
   const windows=(plan.windows||[]).map(o=>{const at=flat(o);return at?{...o,at}:upright(o);})
     .map(o=>({...o,z0:o.sill??(o.glazed?100:900),z1:o.head??(o.glazed?M.ceil-200:M.doorH),v:!o.pose&&vertical(o.at)}));
-  const doors=live?(plan.doors||[]).map(doorGeometry):[];
+  const doors=live?[...(plan.doors||[]).map(o=>doorGeometry(o)),...liftsOn().map(l=>({...doorGeometry(l.entry),lift:l.id}))]:[];
   return {items,windows,doors};
 }
 function makeModel(live=walking){
   const T=THREE, scene=new T.Scene();
   const {items,windows,doors}=sceneObjects(live);
-  const building=buildScene(T,{...M,items:ownItems(items,doors,M.doorH),plan:[],doors,windows,solid:plan.walls.filter(Array.isArray),
+  const building=buildScene(T,{...M,items:ownItems(items,doors,M.doorH),plan:[],doors,windows,solid:boxWalls(),lifts:live?liftData():[],
     rises:live?[...(M.rises||[]),...openShafts()]:[],open:[],fittings:live?hangFittings():[],hoods:live?M.hoods:[],slab:null});
   const mats=new Map();
   function mesh(geo,mat){
@@ -441,7 +441,7 @@ function makeModel(live=walking){
     const glass=new T.MeshStandardMaterial({color:0x93c6d5,transparent:true,opacity:.19,side:T.DoubleSide,depthWrite:false});
     for(const {geo} of building.glass) scene.add(new T.Mesh(geo,glass));
   }
-  const {boxes:walls,parts}=openWalls([...(plan.doors||[]).map((o,i)=>({o,grow:live?doors[i].frame:0})),...(plan.windows||[]).map(o=>({o}))]);
+  const {boxes:walls,parts}=openWalls([...allDoors().map((o,i)=>({o,grow:live?doors[i].frame:0})),...(plan.windows||[]).map(o=>({o}))]);
   const height=live?M.ceil/1000:1.05;
   for(const {pose:[x,y,turn],box:[a,b,c,d]} of parts){
     mesh(new T.BoxGeometry((c-a)/1000,height,(d-b)/1000).translate((a+c)/2000,height/2,0).rotateY(-turn*Math.PI/180).translate(x/1000,0,y/1000),'wall');

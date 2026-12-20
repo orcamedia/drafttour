@@ -73,7 +73,7 @@ function spanOn(p,q,t,o){
 }
 // Walls without their openings: boxes, and rings for the parts at an angle. Each opening is {o, grow}, grow leaves room for its frame.
 function openWalls(openings){
-  let boxes=plan.walls.filter(Array.isArray);
+  let boxes=boxWalls();
   for(const {o,grow=0} of openings){
     const at=flat(o);
     if(!at) continue;

@@ -50,7 +50,9 @@ it is the reference for the format. Replace the example's contents, do not add t
   A circle with lines from its middle is a spiral: `shape: spiral`, `at` the square around it, and `leave` for the side where you walk off at the top.
 - A room can have its own `ceiling`: a height, one slope, two slopes with a ridge, or `open` for a double-height room. Look for
   these in sections, in notes such as "void" or "open to below", and in a crossed rectangle on the upper floor. A plan rarely gives the heights: ask, or assume and say so in `notes`.
-- Not supported: roof windows, lifts, and stairs that are at an angle or have three flights. Say so before starting. A folding door is `fold: true`.
+- A box with a cross through it, often marked LIFT or ELEVATOR, is a lift: `lifts` on the lowest floor it serves, `at` the outside
+  of its shaft and `door` the side it opens on. Leave its walls and door out of `walls` and `doors`, on every floor.
+- Not supported: roof windows, lifts with doors on two sides, and stairs that are at an angle or have three flights. Say so before starting. A folding door is `fold: true`.
 - Put `~` before room sides you scaled from the image.
 - Draw what the plan shows. Furniture you add gets `added: true`.
 - For a more realistic look, give items a `model` from the library (listed in the README under Realistic furniture), where one fits the style.
@@ -79,10 +81,10 @@ Add `--edit` and give them `output/editor.html`. It works offline. In it they ca
 
 - move and reshape walls, partitions, openings, furniture, rooms and dimensions, and walk through a change
 - change the outer footprint of each floor under **Footprint**: walls, rooms and openings follow
-- add floors and straight, L or U stairs under **Floors & stairs**
+- add floors, stairs and lifts under **Floors, stairs & lifts**
 - import their own furniture (GLB or glTF) under **3D furniture**
 - start from an image with **Import**: after setting the scale, Detect finds walls, doors, windows and stairs, and straightens
-  a scan up to 5° off level. Rooms are not detected. Detected stairs wait under **Floors & stairs** until there is a floor above.
+  a scan up to 5° off level. Rooms are not detected. Detected stairs wait under **Floors, stairs & lifts** until there is a floor above.
 
 It exports a draft without the comments of `plan.yaml`. Build it with `--draft FILE` first, and replace `plan.yaml` only
 when they approve it. Two things to look for in a draft:

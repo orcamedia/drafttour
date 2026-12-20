@@ -73,8 +73,9 @@ give Claude a floor plan and ask for a 3D tour. Without Claude, write the projec
 
 - **Angled walls:** give a wall as a `path` with a `thickness`, and the doors and windows in it as a `line`. Furniture
   takes an `angle`, and a room with slanted sides a `shape`. A curved wall is a path with many points.
-- **Several floors:** list them under `floors`, lowest first, and add `stairs` (straight, L or U). The tour gets a button
-  for each floor. Visitors walk up the stairs, or tap them. In VR, pointing at the stairs moves you to their other end.
+- **Several floors:** list them under `floors`, lowest first, and add `stairs` (straight, L, U or spiral) or `lifts`. The tour gets a button
+  for each floor. Visitors walk up the stairs, or tap them, and choose a floor in front of a
+  lift. In VR, pointing at the stairs moves you to their other end, and pointing into a lift to its next floor.
   Each floor gets its own CAD sheet and its own light, so a change on one floor only needs that floor baked again.
 
 The starter file explains each setting. `projects/reef-house` uses them all.
@@ -239,24 +240,27 @@ Choose **Rooms**, select a room and set **Ceiling**: the floor's own height, ano
 ridge, or open to the floor above. **Walk** shows it at once, and lamps move to the new height. You cannot walk where the
 ceiling is lower than 1.85 m. A ceiling that would reach into the floor above is refused.
 
-### Edit floors and stairs
+### Edit floors, stairs and lifts
 
-Open **Floors & stairs**. On the top floor, choose **Add blank floor** to reuse the
+Open **Floors, stairs & lifts**. On the top floor, choose **Add blank floor** to reuse the
 outline with one empty room, or **Duplicate floor** to copy the layout and furnishings.
 The copy gets unique room names. Use the floor menu to switch levels. Change the
 floor name and floor-to-floor height with **Apply settings**. The height includes
 the slab and must exceed the ceiling height by at least 50 mm.
 
-On the lower floor, choose **New staircase** or select an existing one. Pick a
+On the lower floor, choose **New stairs or lift** or select an existing one. Pick a
 straight, L-shaped, U-shaped or spiral stair, set the direction of the first flight and
 choose which way to turn. For a spiral, also choose the side where people walk off at the top. Drag the preview into place and drag its corners to change
 the size, or enter the footprint in millimetres. Leave both landing markers clear on their respective
 floors. Stairs that would cut off a room or an entrance are refused, counting doors as standing open. Click **Add stairs** or **Update stairs** to apply the preview.
 
-In **Walk**, approach a landing and choose **Go upstairs** or **Go downstairs**
+For a lift, set the shape to **Lift** on the lowest floor it serves, then choose the side of its door and the floor it goes
+up to. Its shaft stands on the same place on every floor, so keep that place and the front of the door clear on each of them.
+
+In **Walk**, approach a landing and choose **Go upstairs** or **Go downstairs**, or stand at a lift and choose **Take the lift**,
 to check the other end. The generated tour takes visitors along the steps.
 Connect each pair of floors for a continuous walking route. Removing the top
-floor also removes stairs leading to it. Undo restores both.
+floor also removes stairs leading to it, and lifts then stop one floor lower. Undo restores both.
 
 Select a door to choose how it opens: swinging, sliding along the wall, into the wall, or as glass panels. **Other side**
 and **Other end** turn it around.
@@ -419,7 +423,7 @@ You can undo the import. Only an exported draft saves your changes.
   sections. Unmarked gaps stay open. Walls at an angle are found too, with their doors and
   windows, when they are at least 5° off level, 700 mm long and join another wall.
   Straight, L-shaped and U-shaped stairs are read from evenly spaced step lines, and an arrow tells which way is up.
-  They need a floor to lead to: open **Floors & stairs**, add a floor, go back down and choose **From the scan**.
+  They need a floor to lead to: open **Floors, stairs & lifts**, add a floor, go back down and choose **From the scan**.
   Without an arrow the direction is a guess, and **Reverse** turns the stairs around. The words UP and DOWN are not read.
   Spiral stairs, stairs with three flights and stairs at an angle are left out.
   Check the scale, wall ends, hinge directions and exterior doors before building.
@@ -449,7 +453,7 @@ nearby clear spot, preferring the same room. Walking respects the outline, inter
 columns, partitions, windows and solid furniture. The preview uses live lighting and continuous
 collision checks. The exported tour uses its own navigation grid. Camera movements leave the YAML
 start position unchanged.
-Walk shows one floor at a time: change floor with the floor menu, or with **Go upstairs** and **Go downstairs** beside the stairs. Choose **Floor plan** to return to the full drawing.
+Walk shows one floor at a time: change floor with the floor menu, or with **Go upstairs** and **Go downstairs** beside the stairs, or **Take the lift** at a lift. Choose **Floor plan** to return to the full drawing.
 
 ### Edit room boundaries and dimensions
 
@@ -506,7 +510,7 @@ The tour has a **View in VR** button on headsets such as Meta Quest. It only wor
 | In VR | Controllers |
 | --- | --- |
 | Move | Hold the trigger, point at the floor, let go |
-| Change floor | The same, pointing at the stairs. Or use the room list |
+| Change floor | The same, pointing at the stairs or into a lift. Or use the room list |
 | Walk | Left stick |
 | Turn | Right stick |
 | Room list | A or X, or point up and press the trigger |
@@ -572,7 +576,8 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
   are windows above the floor's own `ceiling`. A floor is one level, without steps inside it.
 - With baked light, sun through the upper windows of a double-height room does not reach its floor.
 - Curved walls are made of short straight pieces.
-- Spiral stairs are round, with one post in the middle. No lifts. Folding doors can be written with `fold: true`.
+- Spiral stairs are round, with one post in the middle. Lifts have one door, on the same side on every floor. They
+  are not read from drawings or scans. Folding doors can be written with `fold: true`.
 - In CAD, stretching a dimension updates the mm but not the feet and inches. Change `plan.yaml` and rebuild instead.
 
 ## Where things are
@@ -583,7 +588,7 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
   `lagoon-apartment-tour.html` to `docs/index.html` and `reef-house-tour.html` to `docs/house.html`.
 - `plan2tour/`: the shared code. A change here reaches a project the next time it is built.
   - `dxf.py` reads CAD drawings. Run the tests with `.venv/bin/python -m unittest discover tests`
-  - `model.py` reads and checks the plan, `stairs.py` works out the steps, `cad.py` draws it, `web.py` writes the tour
+  - `model.py` reads and checks the plan, `stairs.py` works out the steps, `lifts.py` the shafts, `cad.py` draws it, `web.py` writes the tour
   - `doors.py` works out sliding and folding doors; `editor/walk.js` has the same sums
   - `viewer/doors.js` opens and closes the leaves in the walkthrough
   - `symbols.py` has the 2D furniture; `viewer/scene.js` has the 3D furniture (`MAKE`), materials and
