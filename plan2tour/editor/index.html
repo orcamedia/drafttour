@@ -155,6 +155,11 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #catalogControls button{flex:1;padding:7px;font-size:12px}
 @media(max-height:500px) and (min-width:751px){#catalogList{grid-template-columns:1fr 1fr}#catalogList small{font-size:9px}.pieceArt{height:66px}}
 #browseFurniture{margin-bottom:6px}
+#autoFurnish{width:100%;margin-bottom:6px;color:#105e54;background:#ebfaf6;border-color:#93cfc3}
+#furnishPlan{display:block;width:100%;height:clamp(150px,38dvh,340px);background:#edf2f6;border-radius:8px}
+#applyLayout:enabled{background:#007769;color:white;border-color:#007769}
+#furnishDialog .row{flex-wrap:wrap}
+#furnishDialog .row>*{flex:1 1 115px}
 #browseMaterials{background:#e4f1f0;color:#16495a}
 #browseMaterials:hover{color:white}
 #finishTargets,#swatches{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
@@ -289,6 +294,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div id="properties">
 <button id="browseLevels" aria-controls="floorPanel"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 6l10-4 10 4-10 4zM2 11l10 4 10-4M2 16l10 4 10-4"/></svg>Floors, stairs &amp; lifts<span>→</span></button>
 <button id="browseFurniture" aria-controls="catalog" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 10V6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4M4 19v2m16-2v2M6 14h12v-2a2 2 0 0 1 4 0v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 4 0z"/></svg>3D furniture<span>→</span></button>
+<button id="autoFurnish" aria-haspopup="dialog">Auto-furnish room</button>
 <button id="browseMaterials" aria-controls="materials" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>Materials<span>→</span></button>
 <button id="browseLighting" aria-controls="lightingPanel" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3"/></svg>Lighting<span>→</span></button>
 <div id="referenceTools" hidden><h2>Tracing image</h2>
@@ -314,6 +320,17 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <p>Export a draft, then build with <code>--draft</code> to check walking routes and generate the finished tour.</p>
 </details></div></aside></main>
 <div id="dropShade" hidden>Drop a floor plan or 3D model</div>
+<dialog id="furnishDialog" aria-labelledby="furnishTitle">
+<h2 id="furnishTitle">Auto-furnish room</h2>
+<div class="row">
+<label>Room<select id="furnishRoom"></select></label>
+<label>Room use<select id="furnishUse"></select></label>
+</div>
+<svg id="furnishPlan" role="img" aria-label="Floor plan with proposed furniture highlighted in green"></svg>
+<p id="furnishSummary" role="status"></p>
+<p>Green pieces are new. Existing furniture stays in place. Check walking space in the 3D view after applying.</p>
+<div class="row"><button id="cancelLayout">Cancel</button><button id="nextLayout">Next option</button><button id="applyLayout">Apply layout</button></div>
+</dialog>
 <dialog id="importDialog" aria-labelledby="importTitle">
 <h2 id="importTitle">Import floor plan</h2>
 <input type="file" id="file" accept=".png,.jpg,.jpeg,.webp,.dxf" hidden>
@@ -348,5 +365,5 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><button id="cancelImport">Cancel</button><button id="importNow" disabled>Import plan</button></div>
 </dialog>
 
-<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--detect--><!--import--><!--tour--><!--gltf--><!--furniture--><!--materials--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--app-->
+<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--detect--><!--import--><!--tour--><!--gltf--><!--furniture--><!--furnish--><!--materials--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--app-->
 </html>

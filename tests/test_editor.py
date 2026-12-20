@@ -45,3 +45,18 @@ class EditorTests(unittest.TestCase):
                         original['dimensions'][1]['mm'] -= 100
                         original['dimensions'][1]['line'] -= 50
                     self.assertEqual(edited, original)
+
+    @unittest.skipUnless(shutil.which('node'), 'Node is needed to exercise the editor scripts')
+    def test_furnishing(self):
+        root = Path(__file__).resolve().parents[1]
+        raw = yaml.safe_load((root / 'projects/_starter/plan.yaml').read_text())
+        raw['items'] = []
+        with tempfile.TemporaryDirectory() as folder:
+            page = Path(folder) / 'editor.html'
+            src = page.with_name('plan.yaml')
+            src.write_text(yaml.safe_dump(raw))
+            editor.write(model.load(src), page)
+            draft = subprocess.check_output(['node', root / 'tests/editor.cjs', page, 'furnish'], text=True, timeout=60)
+            furnished = yaml.safe_load(draft)
+            model.parse(furnished, src)
+            self.assertEqual(furnished['items'][0]['type'], 'sofa')

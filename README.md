@@ -275,6 +275,23 @@ Moving a wall carries doors and windows that fit within its length and match bot
 Resizing a wall leaves the openings in place. Check the swing and the YAML `outside` flag
 when moving a door between interior and exterior walls.
 
+### Auto-furnish a room
+
+Open **Auto-furnish room** in the sidebar. Select a room on the current floor and
+check its suggested use (bedroom, lounge, dining, study, kitchen or reading).
+**Next option** cycles through up to six layouts. Green pieces are additions.
+**Apply layout** adds them as editable 3D furniture. **Undo** removes the set
+in one step. Cancel leaves the plan unchanged.
+
+The assistant runs offline without an API key. It matches the room name to
+examples, then searches rotated arrangements of built-in models. When similar
+rooms in the draft have matching models, the three closest in area influence
+placement, orientation and model choice. Existing solid furniture, walls, door
+approaches, window margins and stair openings constrain the search. Each set
+fits within one rectangular room part or one polygon. Try an empty room first.
+Check routes in the walkthrough before exporting. The search checks local
+clearance and cannot guarantee a connected route or plumbing access.
+
 ### Place 3D furniture
 
 Open **3D furniture** in the sidebar. Search by name or filter the built-in models by
