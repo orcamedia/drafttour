@@ -491,14 +491,14 @@ class EditorBrowser(unittest.TestCase):
         server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
-        server.studio = studio.Studio(model.load(project / 'plan.yaml'), project, None)
+        server.desk = studio.Desk(project.parent, None)
         server.host = f'127.0.0.1:{server.server_port}'
         threading.Thread(target=server.serve_forever, daemon=True).start()
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             packet, reply = Path(folder) / 'packet.html', Path(folder) / 'reply.html'
             browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
             page = browser.new_page(viewport=dict(width=1280, height=800))
-            page.goto(f'http://{server.host}/')
+            page.goto(f'http://{server.host}/p/reef-house/')
             page.click('#generateTour')
             expect(page.locator('#clientPacket')).to_be_enabled(timeout=30000)
             with page.expect_download(timeout=60000) as download:
