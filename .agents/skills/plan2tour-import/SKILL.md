@@ -71,7 +71,7 @@ Positions are in mm from the outer top left corner, x right and d down. `project
 | Rooms called Room 1, Room 2 | Names drawn as shapes cannot be read. Read them in the picture |
 | One room holds several | Give each its own `rects`, ending at the walls and partitions. Without a wall between them, divide where the drawing suggests it and say so |
 | Door missing, the wall has a gap there | Add it: `at` is the clear width between the frames. The gap in the wall is wider, by 50 on each side for a single door and 80 for a double, folding or panel door. `at` goes through the full wall thickness, `swing` the side it opens to, `hinge` the end it turns on |
-| Door in a thin partition missing | A door needs a wall. Replace the partition by a wall of its real thickness, 40 if unknown, running across the opening, and put the door in it |
+| Door in a thin partition missing | Let the partition run through and add the door on its line, 40 thick: `at: [2000, 3580, 2900, 3620]` on a partition at 3600. It makes its own opening, so remove the gap there. In glass it becomes a glass door. `glass: false` makes it solid |
 | Door opens the wrong way | The arc ends at the closed edge and the leaf starts at the hinge. Correct `swing` and `hinge` |
 | Sliding door | `swing` is the side it hangs on and `hinge` the end it slides to. An arrow shows the way it opens. `slide: wall`, `pocket` or `panel` |
 | Window taken for a wall, or missing | Let the wall run through, and put a window in it. `at` is the whole gap. Use `glazed: true` from floor to ceiling |
@@ -88,7 +88,11 @@ Positions are in mm from the outer top left corner, x right and d down. `project
 | "size says ... but its rects measure ..." | Is the size measured to the middle of a partition? Then let the room reach that line. The overlap warning this gives is harmless |
 | Sizes missing | Add those written in the drawing under `dimensions` |
 
-Ceiling, sill and door heights are never in a plan. Ask for them, or keep the assumption in `notes`.
+Ceiling, sill and door heights are rarely in a plan. Ask these early, together, because the answers change the whole tour. Until they are answered, go on with an assumption and write it in `notes`:
+
+- How high is the ceiling?
+- Are the walls drawn as a single thin line glass or solid? Glass: `partitions`. Solid: `walls`, 40 thick if unknown.
+- Should visitors find the doors open? `doors_open: true`
 
 Build after every few corrections, and compare again:
 
@@ -106,7 +110,7 @@ For scans, photos, damaged files, and PDFs whose lines make no sense. The result
    `mm_per_px` is the longest written size divided by its length in pixels. Do not rely on a written scale: scans are rarely true to it. With `--mm-per-px 10.5 --origin 465,607` (the outer top left corner of the building) the list also gives plan positions in mm.
 3. Confirm `mm_per_px` on two other sizes, one across and one down. If they differ by more than 1 percent, the picture is crooked or stretched: straighten it first.
 4. Start with `build.py --new "Name"`, create a `source` folder in the project, copy `view.png` (or the photo) into it, and fill in `reference` with `origin_px` at the outer top left corner of the building.
-5. Write `outline`, `walls`, `doors`, `windows`, `rooms`, `dimensions` and `items`, replacing the whole example. Trace the fixed things first (kitchen, sanitary ware, built-in cupboards), then the furniture, and say what you left out. Use written sizes wherever there are any and put `~` before the ones you measured. Add up each chain of sizes against the total.
+5. Write `outline`, `walls`, `doors`, `windows`, `rooms`, `dimensions` and `items`, replacing the whole example. Trace the fixed things first (kitchen, sanitary ware, built-in cupboards), then the furniture, and say what you left out. Use written sizes wherever there are any and put `~` before the ones you measured. Add up each chain of sizes against the total. When they add up exactly, place everything by the written sizes instead of the measured ones.
    Usual symbols: a window is two or three thin lines in a wall gap. Glass from floor to ceiling is often drawn without end frames. A single thin line is a partition or a glass screen. A quarter circle is a door. A rectangle with a cross is a tall cupboard. If a symbol could mean two things, choose one and say so.
 6. Build, compare as in step 3, and correct until no wall is more than its own thickness out.
 

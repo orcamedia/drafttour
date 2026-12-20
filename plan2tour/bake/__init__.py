@@ -8,6 +8,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import tempfile
 import time
@@ -52,7 +53,10 @@ def floor_light(m, floors, project, bake, samples, job=None):
     plan['items'] = [{k: v for k, v in i.items() if k not in ('svg', 'detail')} for i in plan['items']]
     if any(i.files for i in m.items): plan['models'] = models.mark([m])
     text = json.dumps(plan, sort_keys=True)
-    key = hashlib.sha256((text + (HERE.parent / 'viewer/scene.js').read_text(encoding='utf-8')).encode()).hexdigest()[:16]
+    drawn = (HERE.parent / 'viewer/scene.js').read_text(encoding='utf-8')
+    # What was added to scene.js for doors in glass, between these marks, does nothing in other plans. Those keep the light they have.
+    if not any(d.get('screen') for d in plan['doors']): drawn = re.sub(r'/\*\+\*/.*?/\*-\*/', '', drawn)
+    key = hashlib.sha256((text + drawn).encode()).hexdigest()[:16]
     kept = project / 'light' / (f'light-{m.level + 1}.js' if m.level else 'light.js')
     if bake:
         kept.parent.mkdir(exist_ok=True)

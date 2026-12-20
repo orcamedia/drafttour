@@ -31,8 +31,16 @@ function posed([x,y,angle],[u,v]){
 const posedBox = (pose,[a,b,c,d]) => [[a,b],[c,b],[c,d],[a,d]].map(p=>posed(pose,p));
 const heading = ([a,b],[c,d]) => Math.atan2(d-b,c-a)*180/Math.PI;
 
+// Partitions as the walls that doors can stand in, and everything a door can stand in.
+const screenWalls=level=>(level.partitions||[]).map(({line:[a,b,c,d],thickness:thick})=>{
+  const t=Math.max(40,thick||0);
+  return a===c?[a-t/2,b,a+t/2,d]:b===d?[a,b-t/2,c,b+t/2]:{path:[[a,b],[c,d]],thickness:t};
+});
+const doorWalls=level=>[...level.walls,...screenWalls(level)];
+const standsIn=i=>i<plan.walls.length?'wall '+(i+1):'partition '+(i-plan.walls.length+1);
+
 // An opening given as a line takes its thickness from the wall it sits in.
-function thickness(o,walls=plan.walls){
+function thickness(o,walls=doorWalls(plan)){
   if(o.thickness) return o.thickness;
   const mid=[(o.line[0]+o.line[2])/2,(o.line[1]+o.line[3])/2];
   let best=250,t=100;
@@ -48,7 +56,7 @@ function thickness(o,walls=plan.walls){
   return t;
 }
 // The box of an opening that runs straight across or down, also when it is given as a line. Null at an angle.
-function flat(o,walls=plan.walls){
+function flat(o,walls=doorWalls(plan)){
   if(o.at) return o.at;
   const [a,b,c,d]=o.line;
   if(a!==c&&b!==d) return null;
