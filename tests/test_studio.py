@@ -33,6 +33,29 @@ class StudioTests(unittest.TestCase):
         handler.do_POST()
         return handler.respond.call_args.args
 
+    @patch('plan2tour.design.HTTPConnection')
+    def test_design(self, connect):
+        self.session.assistant = ''
+        job = json.dumps(dict(request='Make it cosy', rooms=['Study'], draft='private'))
+        self.assertEqual(self.request('/design', job)[0], 400)
+        self.session.assistant = 'test-model'
+        self.assertEqual(self.request('/design', job, Origin='https://example.org')[0], 403)
+        connect.assert_not_called()
+        response = connect.return_value.getresponse.return_value
+        response.status = 200
+        edits = [['light', 'warmer']]
+        response.read.return_value = json.dumps(dict(message=dict(content=json.dumps(dict(edits=edits))))).encode()
+        status, body, mime = self.request('/design', job)
+        self.assertEqual((status, json.loads(body), mime), (200, edits, 'application/json'))
+        connect.assert_called_once_with('127.0.0.1', 11434, timeout=60)
+        call = connect.return_value.request.call_args.args
+        self.assertEqual(call[:2], ('POST', '/api/chat'))
+        self.assertNotIn('private', call[2])
+        self.assertNotIn(self.session.token, call[2])
+        response.read.return_value = b'not JSON'
+        self.assertEqual(self.request('/design', job)[0], 400)
+        self.assertIsNone(self.session.key)
+
     def test_render_is_local_and_does_not_change_publish_key(self):
         draft = yaml.safe_dump(self.raw)
         key = self.request('/generate', draft)[3]
@@ -116,6 +139,19 @@ class StudioTests(unittest.TestCase):
         self.assertNotIn(self.session.token.encode(), page)
         self.assertIsNone(self.session.page)
         self.assertEqual(self.request('/generate', 'x', **{'X-Client-Packet': '1', 'X-Studio': 'wrong'})[0], 403)
+
+    def test_import_dwg(self):
+        data = base64.b64encode(b'AC1032 a closed drawing').decode()
+        with tempfile.TemporaryDirectory() as folder:
+            cad.draw(model.load(self.project.parent / 'lagoon-apartment/plan.yaml'), Path(folder), 'flat')
+            drawing = (Path(folder) / 'flat.dxf').read_bytes()
+        with patch('plan2tour.dwg.converter', return_value=None):
+            read = json.loads(self.request('/import', json.dumps(dict(name='Flat', data=data)))[1])
+        self.assertIn('ODA File Converter', read['error'])
+        self.assertEqual(read['layers'], [])
+        with patch('plan2tour.dwg.to_dxf', return_value=drawing):
+            read = json.loads(self.request('/import', json.dumps(dict(name='Flat', data=data)))[1])
+        self.assertTrue(read['doc']['walls'] and read['doc']['doors'])
 
     def test_import_every_layer(self):
         with tempfile.TemporaryDirectory() as folder:

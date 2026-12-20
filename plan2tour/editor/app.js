@@ -355,7 +355,7 @@ function planYaml(){
   if(all.floors&&models!==DATA.models) return levelsYaml();
   if(sheetModel) return Object.entries(all).map(([k,v])=>k+': '+JSON.stringify(v)).join('\n')+'\n';
   const fields={...source.plan};
-  for(const key of ['sun','lighting','pricing']){
+  for(const key of ['sun','lighting','palette','pricing']){
     if(JSON.stringify(raw[key])===JSON.stringify(all[key])) continue;
     if(all[key]) fields[key]=key+': '+JSON.stringify(all[key])+'\n';
     else delete fields[key];
@@ -407,7 +407,7 @@ function sceneObjects(live){
 function makeModel(live=walking){
   const T=THREE, scene=new T.Scene();
   const {items,windows,doors}=sceneObjects(live);
-  const building=buildScene(T,{...M,items:ownItems(items,doors,M.doorH),plan:[],doors,windows,solid:boxWalls(),lifts:live?liftData():[],
+  const building=buildScene(T,{...M,palette:all.palette||{},items:ownItems(items,doors,M.doorH),plan:[],doors,windows,solid:boxWalls(),lifts:live?liftData():[],
     rises:live?[...(M.rises||[]),...openShafts()]:[],open:[],fittings:live?hangFittings():[],hoods:live?M.hoods:[],slab:null});
   const mats=new Map();
   function mesh(geo,mat){
@@ -421,7 +421,7 @@ function makeModel(live=walking){
     scene.add(new T.Mesh(geo,mats.get(mat)));
   }
   for(const {geo,mat} of building.parts) mesh(geo,mat);
-  for(const {geo,p,matrix} of buildThings(T,{items,palette:M.palette},library)) mesh(geo.clone().applyMatrix4(matrix),p.mean);
+  for(const {geo,p,matrix} of buildThings(T,{items,palette:all.palette},library)) mesh(geo.clone().applyMatrix4(matrix),p.mean);
   if(live) mats.set('lamp',new T.MeshBasicMaterial({color:0xfff3da,side:T.DoubleSide}));
   const panels=live?[...building.panels,...building.lamps.map(l=>({...l,mat:'lamp'}))]:building.panels;
   for(const {o,u,v,mat,cut} of panels){
@@ -608,10 +608,12 @@ setupLighting();
 setupMaterials();
 setupFurniture();
 setupFurnishing();
+setupDesignAssistant();
 setupImport();
 setupRoomScan();
 setupTours();
 setupSave();
+setupBuild();
 setupRenders();
 setupLayers();
 setupWalk();

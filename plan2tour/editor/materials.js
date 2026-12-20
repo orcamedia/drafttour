@@ -6,10 +6,11 @@ function presetFinish(kind){
   return {kind,color,scale,rotation:0};
 }
 function syncMaterials(){
+  syncThemes();
   const s=plan.finishes?.[surface];
   for(const [key,id] of Object.entries(finishTargets)) $(id).setAttribute('aria-pressed',String(key===surface));
   for(const card of $('swatches').children) card.setAttribute('aria-pressed',String(card.dataset.kind===s?.kind));
-  $('finishColor').value=s?.color||M.palette?.[surface]||({floor:'#c5a984',wall:'#e9e2d6',ceil:'#e9e4db'})[surface];
+  $('finishColor').value=s?.color||all.palette?.[surface]||({floor:'#c5a984',wall:'#e9e2d6',ceil:'#e9e4db'})[surface];
   $('patternControls').hidden=!s||s.kind==='paint';
   $('finishScale').value=s?.scale??1;
   $('finishRotation').value=s?.rotation??0;
@@ -110,6 +111,7 @@ function showMaterials(open){
   (open?$('closeMaterials'):$('browseMaterials')).focus({preventScroll:true});
 }
 function setupMaterials(){
+  setupThemes();
   $('browseMaterials').onclick=()=>showMaterials(true);
   $('closeMaterials').onclick=()=>showMaterials(false);
   for(const [key,id] of Object.entries(finishTargets)){

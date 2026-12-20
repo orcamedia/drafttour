@@ -127,7 +127,7 @@ dialog p{margin:8px 0 12px}
 #tourActions{display:flex;gap:6px}
 #tourActions button{white-space:nowrap;background:#244458;border:1px solid #5c7888;color:white}
 #tourActions button:hover{background:#366077}
-#tourActions #generateTour,#confirmPublish{background:#105e57;border-color:#49c9b6;color:white}
+#tourActions #buildFiles,#tourActions #generateTour,#confirmPublish{background:#105e57;border-color:#49c9b6;color:white}
 #tourDialog h2{margin:0 0 12px}
 #tourDialog p{line-height:1.5;overflow-wrap:anywhere;white-space:pre-line}
 #tourDialog .row{flex-wrap:wrap;margin-top:14px}
@@ -190,6 +190,20 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #costFoot button{min-height:44px;white-space:normal;padding:6px}
 #costSave:enabled{background:#007769;color:white}
 #costRawError{color:#962f21;font-size:13px}
+#askDesign{width:100%;background:#16495a;color:white;min-height:44px;margin-bottom:8px}
+#designText{width:100%;min-height:86px;resize:vertical;padding:12px;font:16px/1.4 system-ui;color:inherit;border:1px solid #aac0c8;border-radius:10px}
+#designDialog .row{flex-wrap:wrap}
+#designDialog button{min-height:44px}
+#designDialog .row>*{flex:1 1 100px}
+#designExamples{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+#designExamples button{font-size:12px;background:#eaf6f2;color:#105e54;white-space:normal;text-align:left}
+#designModel input{width:auto}
+#designChanges{white-space:pre-line;line-height:1.65;overflow-wrap:anywhere}
+#designColors{display:flex;margin:8px 0;overflow:hidden;border-radius:6px}
+#designColors span{height:30px;flex:1}
+#designLayout{width:100%;height:180px;background:#edf2f6;border-radius:8px}
+#designStatus{color:#105e54;overflow-wrap:anywhere}
+#designApply:enabled{background:#007769;color:white}
 #autoFurnish{width:100%;margin-bottom:6px;color:#105e54;background:#ebfaf6;border-color:#93cfc3}
 #furnishPlan{display:block;width:100%;height:clamp(150px,38dvh,340px);background:#edf2f6;border-radius:8px}
 #applyLayout:enabled{background:#007769;color:white;border-color:#007769}
@@ -200,6 +214,17 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #finishTargets,#swatches{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 #materials button{font-size:12px;padding:7px 4px}
 #materials button[aria-pressed=true]{border-color:#00816e;box-shadow:inset 0 0 0 1px #00816e;background:#edf9f6}
+#styles{margin-bottom:14px;border-bottom:1px solid #d7e2e4;padding-bottom:10px}
+#styles summary{cursor:pointer;font-weight:600;color:#105e54;padding:12px;background:#ebf6f2;border-radius:8px}
+#styles label{display:flex;align-items:center;gap:6px;min-height:34px;font:13px system-ui}
+#styles select{width:auto;flex:1;min-width:0;margin:8px 0}
+#styles input{width:17px;height:17px;margin:0;accent-color:#00816e}
+#styleCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#styleCards button{white-space:normal;overflow-wrap:anywhere}
+#styleCards small{display:block;margin-top:2px;font:11px system-ui}
+#styleCards button[aria-pressed=true] small::before{content:"✓ "}
+#styleCards svg{display:block;width:100%;border-radius:4px;margin-bottom:6px}
+#styles #styleHint{font-size:12px;margin:6px 0 10px}
 #swatches button{cursor:grab}
 #swatches canvas{width:100%;aspect-ratio:1.3;display:block;border-radius:4px;margin-bottom:6px}
 #materials p{margin:10px 0}
@@ -247,14 +272,28 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #renderDialog p{line-height:1.45;overflow-wrap:anywhere}
 #renderDialog .row{margin-top:16px;flex-wrap:wrap}
 #renderDialog select{display:block;width:100%;margin:5px 0 12px}
+#buildDialog h3{font-size:14px;margin:14px 0 2px}
+.built{display:flex;align-items:center;gap:12px;padding:7px 0;border-top:1px solid #e0e8ed}
+.built span{flex:1;min-width:0;overflow-wrap:anywhere}.built small{display:block;color:#567080}
+.built a{flex:none;color:#006b60;font-weight:600}
+#buildChecks{margin:8px 0;padding:10px;background:#fff6e5;border-radius:8px;font-size:13px}
+#buildChecks h3{margin:0}#buildChecks ul{margin:6px 0 0;padding-left:18px}
+#buildFolder{overflow-wrap:anywhere;color:#567080;font-size:13px}
 #renderNow{color:white;background:#105e57}
 </style>
 <header><strong>plan<span>2</span>tour</strong><a id="home" href="/" hidden>Projects</a><div id="title"></div><button id="importFile">Import</button><button id="save" hidden>Save</button><button id="export">Export YAML ↓</button>
-<div id="tourActions"><button id="generateTour">Generate Tour</button><button id="downloadTour">Download Tour</button><button id="publishTour">Publish &amp; Share</button></div></header>
+<div id="tourActions"><button id="buildFiles" hidden>Build files</button><button id="generateTour">Generate Tour</button><button id="downloadTour">Download Tour</button><button id="publishTour">Publish &amp; Share</button></div></header>
 <dialog id="saveDialog" aria-labelledby="saveHeading"><form id="saveForm">
 <h2 id="saveHeading">Save</h2><p id="saveText"></p>
 <label id="saveNameField">Project name<input id="saveName" maxlength="80"></label>
 <div class="row"><button id="saveGo">Save</button><button type="button" id="closeSave">Close</button></div></form></dialog>
+<dialog id="buildDialog" aria-labelledby="buildHeading">
+<h2 id="buildHeading">Build files</h2>
+<p id="buildStatus" role="status"></p>
+<div id="buildChecks" hidden><h3>Worth checking</h3><ul></ul></div>
+<div id="buildList"></div>
+<p id="buildFolder"></p>
+<div class="row"><button id="closeBuild">Close</button></div></dialog>
 <dialog id="renderDialog" aria-labelledby="renderHeading">
 <h2 id="renderHeading">Room renders</h2>
 <div id="renderOptions">
@@ -308,6 +347,14 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 </section>
 <section id="materials" hidden aria-label="Surface materials">
 <div id="finishHead"><h2>Materials</h2><button id="closeMaterials">Done</button></div>
+<details id="styles">
+<summary>Interior styles</summary>
+<label>Surfaces<select id="styleScope"><option value="current">This floor</option><option value="all" id="styleAll">All floors</option><option value="keep">Keep existing</option></select></label>
+<label><input type="checkbox" id="styleFurniture" checked>Furniture &amp; wood · all floors</label>
+<label><input type="checkbox" id="styleLight" checked>Lighting · all floors</label>
+<p id="styleHint" role="status"></p>
+<div id="styleCards" role="group" aria-label="Interior style presets"></div>
+</details>
 <div id="finishTargets" aria-label="Surface on this level">
 <button id="targetFloor">Floor</button><button id="targetWalls">Walls</button><button id="targetCeiling">Ceiling</button>
 </div>
@@ -364,8 +411,9 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <button id="browseLevels" aria-controls="floorPanel"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 6l10-4 10 4-10 4zM2 11l10 4 10-4M2 16l10 4 10-4"/></svg>Floors, stairs &amp; lifts<span>→</span></button>
 <button id="browseFurniture" aria-controls="catalog" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 10V6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4M4 19v2m16-2v2M6 14h12v-2a2 2 0 0 1 4 0v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 4 0z"/></svg>3D furniture<span>→</span></button>
 <button id="openCosts" aria-haspopup="dialog">Project estimate <span id="costBadge"></span></button>
+<button id="askDesign" aria-haspopup="dialog">✧ Design assistant</button>
 <button id="autoFurnish" aria-haspopup="dialog">Auto-furnish room</button>
-<button id="browseMaterials" aria-controls="materials" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>Materials<span>→</span></button>
+<button id="browseMaterials" aria-controls="materials" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>Materials &amp; styles<span>→</span></button>
 <button id="browseLighting" aria-controls="lightingPanel" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3"/></svg>Lighting<span>→</span></button>
 <button id="roomImages" aria-haspopup="dialog"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg>Renders &amp; 360°<span>→</span></button>
 <div id="referenceTools" hidden><h2>Tracing image</h2>
@@ -419,6 +467,24 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div id="costFoot"><div role="alert" id="costRawError"></div>
 <div class="row"><button id="costCancel">Cancel</button><button id="costDownload">Download CSV</button><button id="costSave">Apply prices</button></div></div>
 </dialog>
+<dialog id="designDialog" aria-labelledby="designTitle">
+<h2 id="designTitle">Design assistant</h2>
+<label for="designText">Describe your changes</label>
+<textarea id="designText" maxlength="600" placeholder="Use Japandi, paint the walls sage and make it brighter"></textarea>
+<div id="designExamples">
+<button id="designLook">Use Coastal and oak floors</button>
+<button id="designLight">Sunset lighting and softer shadows</button>
+<button id="designPaint">Cream walls and navy upholstery</button>
+</div>
+<label id="designModel" hidden><input type="checkbox" id="designAI"> Use Ollama · send this request and room names to the configured model</label>
+<p>Offline commands support styles, colours, floors and lighting. For a layout, try “Furnish Bedroom as a study”. Green boxes show additions.</p>
+<p id="designRooms"></p>
+<div id="designColors" aria-hidden="true"></div>
+<div id="designChanges"></div>
+<svg id="designLayout" hidden aria-label="Proposed furniture locations"></svg>
+<p id="designStatus" role="status"></p>
+<div class="row"><button id="designCancel">Cancel</button><button id="designPreview">Preview edits</button><button id="designApply" disabled>Apply edits</button></div>
+</dialog>
 <dialog id="furnishDialog" aria-labelledby="furnishTitle">
 <h2 id="furnishTitle">Auto-furnish room</h2>
 <div class="row">
@@ -457,9 +523,9 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <dialog id="importDialog" aria-labelledby="importTitle">
 <h2 id="importTitle">Import floor plan</h2>
 <button id="scanStart">Scan a room · Camera or LiDAR</button>
-<input type="file" id="file" accept=".png,.jpg,.jpeg,.webp,.dxf" hidden>
+<input type="file" id="file" accept=".png,.jpg,.jpeg,.webp,.dxf,.dwg" hidden>
 <button id="drop">Drop a drawing here or choose a file</button>
-<p>PNG, JPEG, WebP or DXF · 16 MB maximum · Processed on this device</p>
+<p>PNG, JPEG, WebP, DXF or DWG · 16 MB maximum · Processed on this device</p>
 <div id="settings" hidden>
 <svg id="paper" aria-label="Drawing preview"></svg>
 <p id="summary"></p>
@@ -495,5 +561,5 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><button id="cancelImport">Cancel</button><button id="importNow" disabled>Import plan</button></div>
 </dialog>
 
-<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--detect--><!--scan--><!--import--><!--tour--><!--save--><!--gltf--><!--furniture--><!--furnish--><!--materials--><!--estimate--><!--pricing--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--app-->
+<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--detect--><!--scan--><!--import--><!--tour--><!--save--><!--build--><!--gltf--><!--furniture--><!--furnish--><!--materials--><!--themes--><!--assistant--><!--estimate--><!--pricing--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--app-->
 </html>

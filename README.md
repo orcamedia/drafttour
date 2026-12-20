@@ -47,7 +47,8 @@ give Claude a floor plan and ask for a 3D tour. Without Claude, write the projec
 
        .venv/bin/python build.py --new "Acme House"
 
-2. **Edit `projects/acme-house/plan.yaml`.** It starts as a small working example with every setting explained.
+   Your projects go into `Documents/Plan2tour/projects`, apart from the program. See [where projects are kept](#where-projects-are-kept).
+2. **Edit `acme-house/plan.yaml` there.** It starts as a small working example with every setting explained.
    Ask the client for the original DWG or DXF first: a DXF can fill in most of the file, see below. With only an image,
    measure it in pixels and multiply by `mm_per_px` (a written dimension divided by its length in pixels).
 
@@ -64,7 +65,7 @@ give Claude a floor plan and ask for a 3D tour. Without Claude, write the projec
        .venv/bin/python build.py acme-house --bake
 
    Blender works out how light spreads through the rooms, and the tour shows the result. It is kept in
-   `projects/<name>/light/`. If you then change walls, furniture or ceiling fittings, the tour goes back to simple
+   `<name>/light/`. If you then change walls, furniture or ceiling fittings, the tour goes back to simple
    live light until you bake again; the build tells you. Renaming rooms or editing notes does not need a new bake.
 
 6. **Check the tour.** This opens it in a hidden browser, walks into every room, plays the tour and tests the phone
@@ -139,7 +140,7 @@ Each model adds up to 0.3 MB to the tour; most kitchen units add less than 0.1 M
 several models use is stored once, and shapes are packed without losing detail. Your own `.glb` should have its pictures inside, be uncompressed and stay
 under 20,000 triangles. This makes a heavy model lighter (the last two numbers are triangles and texture pixels):
 
-    blender -b --factory-startup -P plan2tour/library/shrink.py -- heavy.glb projects/acme-house/my-sofa.glb 5000 1024
+    blender -b --factory-startup -P plan2tour/library/shrink.py -- heavy.glb ~/Documents/Plan2tour/projects/acme-house/my-sofa.glb 5000 1024
 
 Check the licence of a model before you share a tour with it: anyone with the file can take the model out of it. Models
 change the light, so bake again after adding them.
@@ -199,7 +200,10 @@ draft: compare the two before using it.** Whatever could not be worked out is pr
 - If the size is wrong, give the unit it was drawn in: `--units mm`, `cm`, `m`, `in` or `ft`.
 - Furniture drawn as loose lines is listed as comments with its position and size, for you to name.
 - Heights are not in a 2D drawing. Set `ceiling`, `door_height` and the window `sill` and `head` yourself.
-- DWG files must be saved as DXF first, in a CAD program or with the free ODA File Converter.
+- A DWG works the same way, `--dxf acme.dwg`, once a converter is installed on your computer: the free
+  [ODA File Converter](https://www.opendesign.com/guestfiles/oda_file_converter) or [LibreDWG](https://www.gnu.org/software/libredwg/)
+  (`brew install libredwg` on a Mac). plan2tour finds it by itself and the drawing stays on your computer. Without one,
+  save the DWG as DXF in a CAD program.
 - Walls at an angle and curved walls are read too, with their doors and windows. Curves must be drawn as arcs, not as
   freehand curves (splines).
 - Folding doors are read from leaves drawn in a zigzag, not in curved walls. The tour shows two leaves on each side that
@@ -321,6 +325,45 @@ Moving a wall carries doors and windows that fit within its length and match bot
 Resizing a wall leaves the openings in place. Check the swing and the YAML `outside` flag
 when moving a door between interior and exterior walls.
 
+### Design assistant
+
+Open **Design assistant** in the editor sidebar. Write a request, choose
+**Preview edits** and check the scope, swatches and any green furniture footprints.
+**Apply edits** changes the draft. Undo reverses the entire request in one step.
+Cancel or change the text to discard a preview.
+
+The offline editor uses built-in English commands. Try these examples.
+
+- “Use Japandi, paint the walls sage and make it brighter”
+- “Cream walls and navy upholstery”
+- “Use oak floors and sunset lighting”
+- “Make the room cozy” for warmer light and softer shadows
+- “Furnish Living room as a study” for an available furniture layout
+
+Combine commands with commas or “and”. Use a listed colour or a six-digit hex
+colour such as `#adc8bb`. Surface changes cover the current floor and replace
+existing textures on those surfaces. Furniture colours and lighting affect all
+floors. A style combines both scopes. Layouts use one exact room name from the
+current floor and the existing clearance and route checks. No command removes
+objects, changes the structure, saves or publishes the draft.
+
+#### Optional language model in Studio
+
+For more flexible requests, run Ollama with a locally installed model. Launch
+Studio with the model name from your installation, for example
+
+```sh
+PLAN2TOUR_MODEL="your-installed-model" .venv/bin/python build.py _starter --studio
+```
+
+Select **Use Ollama** in the assistant. Studio sends the request and current
+floor's room names to the [Ollama chat endpoint](https://docs.ollama.com/api/chat)
+on `127.0.0.1:11434`. Choose a local model for private projects. The request
+omits the plan file, images and 3D models. The editor checks each proposed edit
+against supported operations and calculates furniture positions itself. Review
+the proposal for missed details or misinterpretations. Turn off Ollama to use
+the offline commands again.
+
 ### Ask an AI assistant to lay out rooms
 
 Open this checkout in Codex and use [the layout skill](.agents/skills/plan2tour-layout/SKILL.md).
@@ -418,9 +461,28 @@ To include a breakdown in the client packet's Furniture tab, check **Include
 used prices and estimate in client packets** and apply the change before
 generating the packet. The budget and unused prices stay out of the packet.
 
+### Apply an interior style
+
+Open **Materials & styles → Interior styles** in the editor. Choose Japandi,
+Nordic, Coastal, Mediterranean, Mid-century, Industrial, Art Deco or Minimal.
+The illustrated cards show the palette and floor finish. Tap one to see it in
+your 3D cutaway or walkthrough. Undo restores all the previous settings in one step.
+
+- **Surfaces** replaces floor, wall and ceiling finishes on this floor or all
+  floors. Choose **Keep existing** to preserve tiles and uploaded textures.
+- **Furniture & wood** recolours shared materials such as wood, doors,
+  upholstery and rugs across all floors. It keeps furniture in place. Imported
+  models with fixed textures may retain their original colours.
+- **Lighting** sets warmth, shadow softness and lamp intensity throughout the
+  project. It keeps the sun direction, sunlight intensity, sky and exposure.
+
+Turn off either checkbox to preserve those settings. Continue editing individual
+finishes or lighting after applying a style. Drafts store ordinary `finishes`,
+`palette` and `lighting` values, so downloaded tours work offline.
+
 ### Edit surface materials
 
-Open **Materials** in the sidebar. Choose **Floor**, **Walls** or **Ceiling** and tap
+Open **Materials & styles** in the sidebar. Choose **Floor**, **Walls** or **Ceiling** and tap
 a swatch, or drag a swatch onto a surface in the 3D cutaway or walkthrough. Choosing
 **Ceiling** opens the walkthrough. Drag the view down to look up.
 
@@ -510,7 +572,7 @@ or run one of these commands. Leave the terminal open while editing. Press Ctrl+
     .venv/bin/python build.py acme-house --studio      # one project
     .venv/bin/python build.py acme-house --studio --draft ~/Downloads/draft.yaml
 
-The start screen lists your projects. To start a new one, type a name, or drop a DXF or a picture of a plan there and check the
+The start screen lists your projects. To start a new one, type a name, or drop a DXF, DWG or a picture of a plan there and check the
 import that opens. Without a drawing you begin with an empty room.
 
 **Save** (Cmd+S or Ctrl+S) checks the plan and writes it to `plan.yaml` in the project folder:
@@ -523,7 +585,12 @@ import that opens. Without a drawing you begin with an empty room.
 - The examples are never changed: saving one makes a new project. The same goes for a folder whose name starts with `_`,
   such as a template of your own. Its logo, pictures and 3D models are copied along.
 - A tracing image is kept as a file in `source/`, not inside `plan.yaml`.
-- Drawings and the built tour in `output/` are not updated by saving. Run `build.py acme-house` for those.
+- Saving does not update the drawings and tours in `output/`. Choose **Build files** for those.
+
+**Build files** saves the plan and makes everything in the project's `output/` folder: the drawings, A3 sheets, room schedule,
+tour, client packet and review tour. It lists what is worth checking and lets you open or download each file. It does the same as
+`build.py acme-house --packet --review`, and uses realistic light if it was baked for this layout. If a build fails, the files from
+the last one stay as they were. Files you no longer need, such as the sheet of a floor you renamed, are not removed.
 
 Studio listens only on the local machine. For publishing, sign in with GitHub CLI
 (`gh auth login`) and name the repository when you start Studio:
@@ -541,7 +608,7 @@ client permission and model licences first. The tracing image, YAML and GitHub c
 stay local. Treat the URL as public. Removing the file from the branch will take down the
 live tour after redeployment, but earlier commits remain in repository history.
 
-### Drop in an image or DXF
+### Drop in an image, DXF or DWG
 
 Open any generated editor and drop a file onto the page or choose **Import**. Files stay on
 your device. The browser accepts one file at a time up to 16 MB. Check the preview and choose
@@ -581,7 +648,7 @@ You can undo the import. Choose **Save** in Studio, or **Export YAML** in an edi
   Check the scale, wall ends, hinge directions and exterior doors before building.
   Thin strokes, furniture, text, curved walls and photos taken at an angle can produce
   errors or omissions. Walls drawn as two thin lines are missed more often than solid ones. Trace missing walls manually. Rooms are still edited separately.
-- **DXF, all layers** (Studio only). Walls, doors, windows, columns, partitions, room names, dimensions and known furniture
+- **DXF or DWG, all layers** (Studio only). A DWG needs a [converter](#start-from-a-cad-drawing-dxf). Walls, doors, windows, columns, partitions, room names, dimensions and known furniture
   blocks are read together, by the same importer as `--dxf`. Check the preview and the list under it. If a layer was
   read wrongly, open **Layers in this drawing** and choose what it holds. The result is a new draft with the drawing underneath;
   **Undo** brings the earlier plan back. Furniture drawn as loose lines is not placed, but stays visible in the tracing image.
@@ -742,7 +809,9 @@ plan it was given for: after a change to the plan, the page says that it was for
 The review page is not protected: anyone who has the file or its link can see the plan and write comments. If that matters,
 host it behind a password. The name is what the client typed, not a checked identity or a legal signature.
 
-## What you get, in `projects/<name>/output/`
+## What you get, in the project's `output/` folder
+
+**Build files** in Studio makes all of these except the gallery. With `build.py`, some need the option shown.
 
 | File | Use |
 |---|---|
@@ -790,12 +859,12 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 
 ## Where things are
 
-- `projects/`: one folder per job. `_starter` is the example that new projects copy. `lagoon-apartment` and
+- `projects/`: the examples. `_starter` is the example that new projects copy. `lagoon-apartment` and
   `reef-house` are the live demos.
 - `docs/`: the pictures above and the live demo. After a change, build both demos and copy
   `lagoon-apartment-tour.html` to `docs/index.html` and `reef-house-tour.html` to `docs/house.html`.
 - `plan2tour/`: the shared code. A change here reaches a project the next time it is built.
-  - `dxf.py` reads CAD drawings. Run the tests with `.venv/bin/python -m unittest discover tests`
+  - `dxf.py` reads CAD drawings, `dwg.py` has a DWG converted first. Run the tests with `.venv/bin/python -m unittest discover tests`
   - `model.py` reads and checks the plan, `stairs.py` works out the steps, `lifts.py` the shafts, `cad.py` draws it, `web.py` writes the tour
   - `doors.py` works out sliding and folding doors; `editor/walk.js` has the same sums
   - `viewer/doors.js` opens and closes the leaves in the walkthrough
@@ -803,8 +872,18 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
     ceiling fittings. A new type needs both
   - `viewer/app.js` is the page itself, `bake/` runs Blender, `vendor/` is the copy of three.js the bake uses (MIT)
 
-Projects you add under `projects/` are ignored by git, so client plans are not shared by accident. They can also live
-elsewhere: add `--projects some/folder` to any command.
+## Where projects are kept
+
+Your projects are in `Documents/Plan2tour/projects`, outside the program. You can update or replace the program without touching
+them, and client plans cannot end up in its git repository. The folder is made with your first project.
+
+- **Another place for good:** set `PLAN2TOUR_HOME` to a folder. Projects go into `projects` inside it.
+- **Another place for one command:** add `--projects some/folder`.
+- **Projects from before**, still in the program's own `projects/` folder, keep working. Studio shows them too and offers to
+  move them. If a project of the same name is already there, the moved one gets a number.
+- On a Mac, the first start may ask whether Terminal may use your Documents folder. If it was refused, allow it under
+  System Settings, Privacy & Security, Files and Folders.
+- If Documents is kept in iCloud or another cloud, so are your projects. Choose another folder if client plans may not be there.
 
 ## Licence and credits
 
