@@ -16,7 +16,7 @@ import re
 import shutil
 import sys
 from pathlib import Path
-from plan2tour import check, dxf, model, output, places, serve
+from plan2tour import check, dxf, firm, model, output, places, serve
 from plan2tour.workspace import HOME
 
 
@@ -115,9 +115,14 @@ def main():
     if a.studio:
         from plan2tour import studio
         try:
-            return studio.run(shelf if project.parent in shelf.roots() else places.Shelf(project.parent), a.pages_repo, project.name, m)
+            return studio.run(shelf if project.parent in shelf.roots() else places.Shelf(project.parent, firm=shelf.firm), a.pages_repo, project.name, m)
         except (studio.StudioError, OSError) as error:
             sys.exit(str(error))
+    try:
+        profile = firm.load(shelf.firm)
+    except ValueError as e:
+        sys.exit(str(e))
+    firm.use(m, profile)
     out.mkdir(parents=True, exist_ok=True)
     if a.render or a.panorama:
         from plan2tour import render
@@ -128,7 +133,7 @@ def main():
         print(f'  {len(shots)} room images: {out / "renders/gallery.html"}')
     if a.edit:
         from plan2tour import editor
-        editor.write(m, out / 'editor.html')
+        editor.write(m, out / 'editor.html', profile=profile)
     stem = a.project.strip('_')
     try:
         made = output.write(m, project, out, stem, bake_light=a.bake, samples=a.samples, client_packet=a.packet, photos=a.packet_photo or [], review=a.review)

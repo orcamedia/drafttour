@@ -819,6 +819,75 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_firm_profile_and_details(self):
+        source = Path(__file__).resolve().parents[1] / 'projects'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base, projects = Path(folder), Path(folder) / 'projects'
+            (projects / 'flat').mkdir(parents=True)
+            file = projects / 'flat/plan.yaml'
+            file.write_text((source / '_starter/plan.yaml').read_text())
+            Image.new('RGB', (1600, 400), '#105e57').save(base / 'ours.jpg')
+            Image.new('RGB', (200, 200), '#aa3311').save(base / 'theirs.png')
+            server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            server.desk = studio.Desk(places.Shelf(projects, firm=base / 'firm'), None)
+            server.host = f'127.0.0.1:{server.server_port}'
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            browser = runtime.chromium.launch()
+            page = browser.new_page()
+            page.set_default_timeout(30000)
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(f'http://{server.host}/')
+            page.click('#firmTitle')
+            page.fill('#firmName', 'Acme <Architects>')
+            page.fill('#firmNote', 'For planning only.')
+            page.set_input_files('#logoFile', base / 'ours.jpg')
+            expect(page.locator('#logoShow')).to_be_visible()
+            page.click('#firmSave')
+            expect(page.locator('#firmStatus')).to_contain_text('Saved')
+            page.reload()
+            expect(page.locator('#firmTitle')).to_have_text('Your firm · Acme <Architects>')
+            page.goto(f'http://{server.host}/p/flat/')
+            before = file.read_text()
+            page.click('#openDetails')
+            expect(page.locator('#firmNow')).to_contain_text('Acme <Architects>')
+            page.click('#detailSave')                      # nothing changed
+            expect(page.locator('#save')).to_have_text('Saved')
+            page.click('#openDetails')
+            page.fill('#detailName', 'Sea view')
+            page.fill('#detailDate', '20 December 2026')
+            page.fill('#detailNotes', 'First note\n\nCeiling is {2700}')
+            page.click('#detailSave')
+            expect(page.locator('#title')).to_have_text('Sea view')
+            page.click('#buildFiles')
+            expect(page.locator('#buildStatus')).to_contain_text('files are ready', timeout=60000)
+            page.click('#closeBuild')
+            plan = yaml.safe_load(file.read_text())
+            self.assertEqual((plan['name'], plan['date'], plan['notes']), ('Sea view', '20 December 2026', ['First note', 'Ceiling is {2700}']))
+            self.assertNotIn('brand', plan)
+            self.assertEqual(before.split('\nwalls:')[1].split('\ndoors:')[0], file.read_text().split('\nwalls:')[1].split('\ndoors:')[0])
+            self.assertIn('Acme &lt;Architects&gt;', (projects / 'flat/output/flat-tour.html').read_text())
+            page.click('#openDetails')                     # one project for another firm
+            page.select_option('#detailBrand', 'own')
+            expect(page.locator('#detailFirm')).to_have_value('Acme <Architects>')
+            page.fill('#detailFirm', 'Other firm')
+            page.set_input_files('#detailLogo', base / 'theirs.png')
+            page.uncheck('#detailCheck')
+            page.wait_for_function("document.querySelector('#detailLogoShow').naturalWidth===200")
+            page.click('#detailSave')
+            self.assertEqual(page.evaluate('brandNow().firm'), 'Other firm')
+            page.click('#save')
+            expect(page.locator('#save')).to_have_text('Saved')
+            mark = yaml.safe_load(file.read_text())['brand']
+            self.assertEqual((mark['firm'], mark['disclaimer'], mark['site_check']), ('Other firm', 'For planning only.', False))
+            self.assertTrue((projects / 'flat' / mark['logo']).is_file())
+            page.click('#undo')
+            self.assertEqual(page.evaluate('brandNow().firm'), 'Acme <Architects>')
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_older_projects_can_be_moved(self):
         starter = (Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml').read_text()
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:

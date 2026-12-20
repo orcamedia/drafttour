@@ -16,7 +16,7 @@ from urllib.parse import quote, unquote, urlsplit
 
 import yaml
 
-from . import design, dxf, editor, model, models, output, places, render, web, workspace
+from . import design, dxf, editor, firm, model, models, output, places, render, web, workspace
 
 
 class StudioError(Exception):
@@ -58,11 +58,11 @@ def publish(repo, page, key):
     return url.rstrip('/') + '/' + path.removesuffix('index.html')
 
 
-def generate(draft, project):
+def generate(draft, project, profile=None):
     raw = model.read_yaml(draft)
     if not isinstance(raw, dict):
         raise StudioError('Expected a plan document.')
-    m = model.parse(raw, Path('draft.yaml'), project)
+    m = firm.use(model.parse(raw, Path('draft.yaml'), project), profile or {})
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / 'tour.html'
         web.write(m, path)
@@ -117,18 +117,25 @@ NO_REPO = 'To publish, start Studio again with --pages-repo OWNER/REPOSITORY.'
 
 
 class Studio:
-    def __init__(self, m, project, repo):
+    def __init__(self, m, project, repo, firm_folder=None):
         if repo is not None and (not re.fullmatch(r'[A-Za-z0-9-]+/[A-Za-z0-9_.-]+', repo) or repo.split('/')[1] in ('.', '..')):
             raise StudioError('Use OWNER/REPOSITORY for the Pages repository.')
         self.lock = threading.Lock()
         self.render_lock = threading.Lock()
-        self.project, self.repo = project, repo
+        self.project, self.repo, self.firm_folder = project, repo, firm_folder
         self.assistant = os.environ.get("PLAN2TOUR_MODEL", "").strip()
         self.token = secrets.token_urlsafe(32)
         self.page = self.key = self.url = None
         self.draft = m if m and m.path.resolve() != (project / 'plan.yaml').resolve() else None   # opened with --draft
         self.files = []                                    # the names of the last build, all in the output folder
         self.drawing = None                                # chosen on the start screen: (ending, bytes)
+
+    def profile(self):
+        """The firm's details as they are now. A broken profile stops a build, so that nothing goes out without its brand."""
+        try:
+            return firm.load(self.firm_folder) if self.firm_folder else {}
+        except ValueError as error:
+            raise StudioError(str(error))
 
     def editor(self):
         """The editor with the plan as it is on disk now."""
@@ -139,7 +146,11 @@ class Studio:
                     draft=bool(self.draft), drawing=self.drawing[0] if self.drawing else None)
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'editor.html'
-            editor.write(m, path, info, self.project)
+            try:
+                profile = self.profile()
+            except StudioError:
+                profile = {}                               # the plan can still be edited
+            editor.write(firm.use(m, profile), path, info, self.project, profile)
             return path.read_bytes()
 
     def save(self, body):
@@ -160,7 +171,7 @@ class Studio:
                 raise workspace.Conflict('The plan was changed outside this window since you opened it. Reload the page, then build again.')
             out = self.project / 'output'
             try:
-                made = output.write(model.load(plan, self.project), self.project, out, self.project.name, client_packet=True, review=True)
+                made = output.write(firm.use(model.load(plan, self.project), self.profile()), self.project, out, self.project.name, client_packet=True, review=True)
             except output.BuildError as error:
                 raise StudioError(str(error))
             except OSError as error:
@@ -181,7 +192,7 @@ class Studio:
         return drawing[1]
 
     def build(self, draft):
-        page = generate(draft, self.project)
+        page = generate(draft, self.project, self.profile())
         with self.lock:
             self.page = page
             self.key = secrets.token_hex(12)
@@ -239,7 +250,7 @@ class Desk:
             if not folder:
                 return None
             if name not in self.open or m or self.open[name].project != folder:
-                self.open[name] = Studio(m, folder, self.repo)
+                self.open[name] = Studio(m, folder, self.repo, self.shelf.firm)
             return self.open[name]
 
     def holder(self, token):
@@ -247,8 +258,13 @@ class Desk:
             return next((s for s in self.open.values() if secrets.compare_digest(s.token, token)), None)
 
     def home(self):
-        data = json.dumps(dict(token=self.token, projects=self.shelf.rows(), folder=short(self.shelf.own), left=len(self.shelf.left()))).replace('<', r'\u003c')
-        return (Path(__file__).parent / 'editor/home.html').read_text().replace('/*data*/', data).encode()
+        wrong = ''
+        try:
+            profile = firm.load(self.shelf.firm)
+        except ValueError as error:
+            profile, wrong = {}, str(error)
+        data = json.dumps(dict(firm=firm.public(profile), firmError=wrong, token=self.token, projects=self.shelf.rows(), folder=short(self.shelf.own), left=len(self.shelf.left()))).replace('<', r'\u003c')
+        return (Path(__file__).parent / 'editor/home.html').read_text().replace('/*logo*/', (Path(__file__).parent / 'editor/logo.js').read_text()).replace('/*data*/', data).encode()
 
     def new(self, body):
         job = json.loads(body)
@@ -273,6 +289,16 @@ class Desk:
             raise StudioError(str(error))
         except OSError as error:
             raise StudioError(f'Cannot write to {short(self.shelf.own)}: {error.strerror}.')
+
+    def save_firm(self, body):
+        with self.lock:
+            try:
+                firm.save(self.shelf.firm, json.loads(body))
+            except OSError as error:
+                raise StudioError(f'Cannot write to {short(self.shelf.firm)}: {error.strerror or error}.')
+            except ValueError as error:
+                raise StudioError(str(error))
+        return {}
 
     def bring(self):
         """Move projects out of the program's folder. Windows that have one open go on working."""
@@ -337,7 +363,7 @@ class Handler(BaseHTTPRequestHandler):
         studio = desk.holder(token)
         if self.headers.get('Host') != self.server.host or self.headers.get('Origin') != 'http://' + self.server.host or not (start or studio):
             return self.respond(403, b'Reopen the editor from your local Studio session.')
-        if self.path not in (('/new', '/bring') if start else ('/generate', '/publish', '/render', '/import', '/design', '/save', '/copy', '/drawing', '/build')):
+        if self.path not in (('/new', '/bring', '/firm') if start else ('/generate', '/publish', '/render', '/import', '/design', '/save', '/copy', '/drawing', '/build')):
             return self.respond(404, b'Not found')
         try:
             length = int(self.headers.get('Content-Length', 0))
@@ -352,8 +378,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.respond(200, json.dumps(edits, allow_nan=False).encode(), 'application/json')
                 except (OSError, HTTPException, ValueError, TypeError, KeyError, IndexError):
                     return self.respond(400, b'Check your Ollama model or turn off Ollama to use offline commands.')
-            if self.path in ('/new', '/copy', '/save', '/bring'):
-                result = desk.bring() if self.path == '/bring' else desk.new(body) if start else desk.copy(body, studio.project) if self.path == '/copy' else studio.save(body)
+            if self.path in ('/new', '/copy', '/save', '/bring', '/firm'):
+                result = desk.bring() if self.path == '/bring' else desk.save_firm(body) if self.path == '/firm' else desk.new(body) if start else desk.copy(body, studio.project) if self.path == '/copy' else studio.save(body)
                 return self.respond(200, json.dumps(result).encode(), 'application/json')
             if self.path == '/build':
                 return self.respond(200, json.dumps(studio.build_files(body)).encode(), 'application/json')
@@ -366,7 +392,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == '/generate':
                 if self.headers.get('X-Client-Packet') == '1':
                     from .packet import studio_page
-                    m = model.parse(model.read_yaml(body), Path('draft.yaml'), studio.project)
+                    m = firm.use(model.parse(model.read_yaml(body), Path('draft.yaml'), studio.project), studio.profile())
                     with output.DRAWING:
                         page = studio_page(m)
                     return self.respond(200, page, 'text/html; charset=utf-8')
