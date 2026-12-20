@@ -40,6 +40,13 @@ $('level').onchange=()=>{
   $('pdf').download='floor-'+(i+1)+'-A3.pdf';
   zoom(false);
 };
+const {firm,logo,disclaimer}=data.brand;
+$('firm').textContent=firm;
+$('logo').hidden=!logo;
+if(logo)$('logo').src=logo;
+$('brand').hidden=!firm&&!logo;
+$('disclaimer').textContent=disclaimer;
+$('disclaimer').hidden=!disclaimer;
 let count=0;
 floors.forEach((f,i)=>{
   $('level').add(new Option(f.title,i));

@@ -5,6 +5,7 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.figure import Figure
 from matplotlib.patches import Rectangle
+from . import brand
 from .model import ft_in
 
 SQFT = 10.7639
@@ -99,10 +100,13 @@ def sheet(m, page, lines, many, n, pages):
         ax.plot([x0, x1], [y0, y1], color=color, lw=lw, solid_capstyle='butt')
 
     ax.add_patch(Rectangle((10, 10), 400, 277, fill=False, lw=1.1, edgecolor=INK))
-    title = text(m.name.upper(), 18, 274, 16, weight='bold')
+    mark = getattr(m, 'brand', None) or {}
+    left = 18 + (brand.stamp(ax, m, 18, 266, 14) + 4 if mark.get('path') else 0)
+    title = text(m.name.upper(), left, 274, 16, weight='bold')
     wide = title.get_window_extent(fig.canvas.get_renderer()).width / fig.bbox.width * 420
-    title.set_fontsize(16 * min(1, 340 / max(wide, 1)))    # a long name gets smaller only when it would reach the date
-    text('Room schedule' + (f'  ·  sheet {n} of {pages}' if pages > 1 else ''), 18, 262, 9, MUTED)
+    title.set_fontsize(16 * min(1, (340 - (left - 18)) / max(wide, 1)))    # a long name gets smaller only when it would reach the date
+    firm = mark.get('firm')
+    text(('Room schedule' + (f'  ·  {firm}' if firm else '')) + (f'  ·  sheet {n} of {pages}' if pages > 1 else ''), left, 262, 9, MUTED)
     if m.date:
         text(m.date, 402, 274, 8, MUTED, ha='right')
     gross = sum(f.gross for f in m.floors)
@@ -149,10 +153,10 @@ def sheet(m, page, lines, many, n, pages):
 
     line(18, 36, 402, 36, RULE, .4)
     notes = ['Sizes marked ~ were scaled from the image, or are the overall extent of a room with no written size.',
-             'Room areas are measured inside the walls. The outline is the outside of the building.',
-             'Check all sizes on site before building or ordering.']
+             'Room areas are measured inside the walls. The outline is the outside of the building.']
+    notes += brand.wrap(mark['disclaimer'], 240) if mark.get('disclaimer') else ['Check all sizes on site before building or ordering.']
     for i, s in enumerate(notes):
-        text(s, 18, 28 - 5.5 * i, 7, MUTED)
+        text(s, 18, 28 - (5.5 if len(notes) < 4 else 4.5) * i, 7, MUTED)
     return fig
 
 

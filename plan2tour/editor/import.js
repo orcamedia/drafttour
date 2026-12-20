@@ -84,6 +84,7 @@ function applyImport(spec){
   remember();
   if(fresh){
     const sheet=newSheet(name,width,height);
+    if(all.brand) sheet.doc.brand=all.brand; // the firm stays the same on a new drawing
     all=sheet.doc;sheetModel=sheet.model;models=[sheetModel];floor=0;plan=all;
   }
   if(reference) plan.reference=reference;

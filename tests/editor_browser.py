@@ -16,7 +16,7 @@ from shapely.geometry import Polygon
 from shapely.ops import unary_union
 import yaml
 
-from plan2tour import cad, editor, lifts, model, stairs, studio, web
+from plan2tour import cad, editor, lifts, model, packet, stairs, studio, web
 
 
 class EditorBrowser(unittest.TestCase):
@@ -486,6 +486,41 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#confirmPublish')).to_be_hidden()
             browser.close()
 
+    def test_brand(self):
+        source = Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            home = Path(folder)
+            Image.new('RGBA', (600, 100), '#102030').save(home / 'logo.png')
+            firm = 'Acme <b>' + 'W' * 60
+            raw = dict(yaml.safe_load(source.read_text()), brand=dict(firm=firm, logo='logo.png', disclaimer='Check sizes on site.'))
+            (home / 'plan.yaml').write_text(yaml.safe_dump(raw))
+            m = model.load(home / 'plan.yaml')
+            editor.write(m, home / 'editor.html')
+            (home / 'packet.html').write_bytes(packet.studio_page(m))
+            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            page = browser.new_page(viewport=dict(width=1280, height=800))
+            page.goto((home / 'editor.html').as_uri())
+            (home / 'tour.html').write_text(page.evaluate('offlineTour()'))
+            page.evaluate("applyImport({fresh:true,name:'Next',walls:[],width:6000,height:5000,left:0,top:0})")
+            self.assertEqual(page.evaluate('all.brand'), raw['brand'])
+            page.close()
+            for scheme in ('light', 'dark'):
+                page = browser.new_page(viewport=dict(width=390, height=844), color_scheme=scheme)
+                page.goto((home / 'tour.html').as_uri())
+                page.wait_for_function('window.__kit')
+                expect(page.locator('.brand')).to_have_text(firm)
+                expect(page.locator('.disclaimer')).to_have_text('Check sizes on site.')
+                self.assertTrue(page.evaluate("document.querySelector('.brand span').getBoundingClientRect().right <= innerWidth"))
+                back = page.evaluate("getComputedStyle(document.querySelector('.brand img')).backgroundColor")
+                self.assertEqual(back, 'rgb(255, 255, 255)' if scheme == 'dark' else 'rgba(0, 0, 0, 0)')
+                page.goto((home / 'packet.html').as_uri())
+                expect(page.locator('#firm')).to_have_text(firm)
+                expect(page.locator('#logo')).to_be_visible()
+                expect(page.locator('#disclaimer')).to_have_text('Check sizes on site.')
+                self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+                page.close()
+            browser.close()
+
     def test_client_packet(self):
         project = Path(__file__).resolve().parents[1] / 'projects/reef-house'
         server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
@@ -495,7 +530,7 @@ class EditorBrowser(unittest.TestCase):
         server.host = f'127.0.0.1:{server.server_port}'
         threading.Thread(target=server.serve_forever, daemon=True).start()
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
-            packet, reply = Path(folder) / 'packet.html', Path(folder) / 'reply.html'
+            saved, reply = Path(folder) / 'packet.html', Path(folder) / 'reply.html'
             browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
             page = browser.new_page(viewport=dict(width=1280, height=800))
             page.goto(f'http://{server.host}/')
@@ -504,7 +539,7 @@ class EditorBrowser(unittest.TestCase):
             with page.expect_download(timeout=60000) as download:
                 page.click('#clientPacket')
             self.assertTrue(download.value.suggested_filename.endswith('-packet.html'))
-            download.value.save_as(packet)
+            download.value.save_as(saved)
             page.close()
             for width, height in [(1280, 800), (390, 844), (320, 568)]:
                 with self.subTest(width=width):
@@ -512,7 +547,7 @@ class EditorBrowser(unittest.TestCase):
                     page = context.new_page()
                     errors = []
                     page.on('pageerror', lambda error: errors.append(str(error)))
-                    page.goto(packet.as_uri())
+                    page.goto(saved.as_uri())
                     page.set_default_timeout(60000)
                     for name in ('plans', 'areas', 'furniture', 'review', 'photos'):
                         page.click(f'nav [data-page={name}]')

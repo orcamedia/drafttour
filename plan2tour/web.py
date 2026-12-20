@@ -8,7 +8,7 @@ from pathlib import Path
 from PIL import ImageDraw, ImageOps
 from shapely.geometry import LineString
 from shapely.ops import unary_union
-from . import lifts, models, stairs
+from . import brand, lifts, models, stairs
 from .model import LIGHT_DEFAULTS, ft_in, polys, shape_of
 from .symbols import SYMBOLS, svg
 
@@ -96,6 +96,7 @@ def write(m, out, light=None, review=False):
     notes = ['Dimension lines show the sizes written on the floor plan. Sizes marked ~ were scaled from its image.',
              f'This model uses a {h}. Heights, colours, finishes and sunlight are assumed unless the plan gives them.', *m.notes]
     for k, v in dict(NAME=html.escape(m.name), AREA=html.escape(area), ACCENT=m.accent, ACCENT_DARK=m.accent_dark,
+                     BRAND=brand.header(m), DISCLAIMER=brand.note(m),
                      NOTES='\n'.join(f'<li>{html.escape(n)}</li>' for n in notes)).items():
         page = page.replace('{{' + k + '}}', v)
     plan = json.dumps(whole(m), separators=(',', ':'))
