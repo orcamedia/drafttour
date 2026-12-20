@@ -68,6 +68,7 @@ class Quality(unittest.TestCase):
                 g.evaluate("localStorage.setItem('plan2tour-quality', 'nonsense')"); self.visit(g, page)
                 self.assertEqual(g.input_value('#quality'), 'auto')
 
+    @unittest.skipIf(sys.platform == 'win32', 'starts as a quick device, which GitHub’s Windows computers are not')
     def test_auto_on_a_slow_device(self):
         with self.opened() as g:
             self.visit(g, 'live.html')

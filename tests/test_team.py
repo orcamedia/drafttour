@@ -1,4 +1,5 @@
 import json
+import os
 import tempfile
 import threading
 import unittest
@@ -101,7 +102,8 @@ class TeamTests(unittest.TestCase):
         self.assertIsNone(team.Team('another password', self.data).who(mine))
         with patch('time.time', return_value=9e9):
             self.assertIsNone(self.team.who(mine))
-        self.assertEqual((self.data / '.secret').stat().st_mode & 0o777, 0o600)
+        if os.name != 'nt':                                # Windows has other rights, and a profile folder is private already
+            self.assertEqual((self.data / '.secret').stat().st_mode & 0o777, 0o600)
 
     def test_one_person_edits(self):
         a, b, draft = self.cookie('Aisha'), self.cookie('Ben'), self.plan.read_text(encoding='utf-8')

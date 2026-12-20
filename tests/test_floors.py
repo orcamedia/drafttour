@@ -83,10 +83,10 @@ console.log(JSON.stringify(JSON.parse(process.argv[1]).map(s=>staircase(s,3150))
         js = ROOT / 'plan2tour/editor'
         code = ''.join((js / f'{n}.js').read_text(encoding='utf-8') for n in ('angles', 'shape', 'measure', 'stairs')) + """
 const faces=['up','down','left','right'];
-console.log(JSON.stringify(JSON.parse(process.argv[1]).map(s=>{const t=staircase(s,3150);return {...t,opening:stairOpening(t)};})));
+console.log(JSON.stringify(JSON.parse(process.argv.at(-1)).map(s=>{const t=staircase(s,3150);return {...t,opening:stairOpening(t)};})));
 """
         flat = lambda v: [n for q in v for n in flat(q)] if isinstance(v, (list, tuple)) else [v]
-        for case, result in zip(cases, json.loads(subprocess.check_output(['node', '-e', code, json.dumps(cases)]))):
+        for case, result in zip(cases, json.loads(subprocess.check_output(['node', '-', json.dumps(cases)], input=code.encode()))):
             with self.subTest(**case):
                 st = stairs.build(**{'width': None, **case}, rise=3150)
                 stairs.rails(st, Polygon())

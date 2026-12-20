@@ -31,6 +31,10 @@ class PlacesTests(unittest.TestCase):
         with patch.dict(os.environ, PLAN2TOUR_HOME=str(self.top / 'x')):
             self.assertEqual(places.data_folder(), self.top / 'x')
             self.assertEqual(places.Shelf.usual().roots(), [self.top / 'x/projects', workspace.HOME])
+        if os.name == 'nt':                                # Windows itself knows where Documents is
+            with patch.dict(os.environ, PLAN2TOUR_HOME=''):
+                self.assertEqual((places.data_folder().name, places.data_folder().parent.is_dir()), ('Plan2tour', True))
+            return
         with patch.dict(os.environ, PLAN2TOUR_HOME=''), patch.object(Path, 'home', return_value=self.top):
             self.assertEqual(places.data_folder(), self.top / 'Plan2tour')
             (self.top / 'Documents').mkdir()

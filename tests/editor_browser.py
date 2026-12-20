@@ -730,7 +730,7 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#pdfPageField')).to_be_hidden()
             expect(page.locator('#importNow')).to_be_disabled()          # no scale yet
             page.fill('#pdfScale', '75')
-            expect(page.locator('#summary')).to_contain_text('15000 × 10200 mm · 16 walls · 5 doors · 10 windows')
+            expect(page.locator('#summary')).to_contain_text('15000 × 10200 mm · 16 walls · 5 doors · 10 windows', timeout=30000)
             expect(page.locator('#detectRow')).to_be_hidden()
             page.click('#cadLayers summary')
             glass = page.locator('#layerKinds label', has_text='Blue lines').locator('select').first

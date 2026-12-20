@@ -138,7 +138,7 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(status, 200, body)
         made = self.root / json.loads(body)['folder']
         self.assertEqual(model.load(made / 'plan.yaml').name, 'Villa')
-        self.assertEqual(sorted(str(p.relative_to(made)) for p in made.rglob('*') if p.is_file()), ['brand/logo.png', 'own.glb', 'plan.yaml'])
+        self.assertEqual(sorted(p.relative_to(made).as_posix() for p in made.rglob('*') if p.is_file()), ['brand/logo.png', 'own.glb', 'plan.yaml'])
 
     def post(self, desk, path, token, **job):
         h = studio.Handler.__new__(studio.Handler)

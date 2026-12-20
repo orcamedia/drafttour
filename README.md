@@ -31,6 +31,15 @@ open while you work, and quit it when you are done.
 - Room pictures work at once. The tour check needs Google Chrome, and realistic light needs [Blender](https://www.blender.org) 5.
 - Publishing to GitHub and the other options of `build.py` need the folder version below.
 
+**The Windows app** (Windows 10 or 11, 64-bit) is an installer of about 100 MB. It is new too, so there is no download page yet: open the
+[latest Windows run](https://github.com/orcamedia/plan2tour/actions/workflows/windows.yml) while signed in to GitHub, download
+**Plan2tour-windows** at the bottom, and open the installer in it. It needs no administrator.
+
+- The installer is not signed yet, so Windows may say that it protected your PC. Choose **More info**, then **Run anyway**.
+- Closing the Plan2tour window stops Studio. To update, run a newer installer. To remove it, use **Settings → Apps**.
+- The tour check uses Chrome or Edge, so nothing has to be installed. Realistic light needs Blender 5. **View on headset** needs
+  `openssl`, which Windows does not have; putting the tour on an `https://` web host works instead.
+
 **From the folder on a Mac**, nothing has to be installed first either:
 
 1. On the [project page](https://github.com/orcamedia/plan2tour), choose **Code**, then **Download ZIP**, and open the file.
@@ -63,7 +72,7 @@ Blender 5 and Node; if they are not found, set `BLENDER` or `NODE` to their full
 Still and panorama rendering needs Node and a C++17 compiler such as Clang or GCC. On macOS, install
 the Xcode Command Line Tools with `xcode-select --install`. Set `CXX` to the compiler's executable path
 if it is outside your PATH. Rendering uses the CPU and runs independently of the Blender bake.
-Developed on macOS; Windows and Linux are untested.
+Developed on macOS. Every pull request is also tested on Windows. On Linux, only the [team server](#run-it-for-your-team) has been tried.
 
 ## Use it with Claude
 
@@ -999,6 +1008,15 @@ files that are in git are put in, never your own projects. The app runs on macOS
 
 `mac/Plan2tour.swift` is the app itself: a small window that starts `build.py --studio --app` and stops it again. What Studio
 says is in `~/Library/Logs/Plan2tour.log`.
+
+## Make the Windows app
+
+GitHub does this for every pull request: see `.github/workflows/windows.yml`. On a Windows computer with
+[uv](https://docs.astral.sh/uv/), git, [Inno Setup 6](https://jrsoftware.org/isinfo.php) and a C++ compiler (g++ or clang++), run `windows/build.ps1` in
+PowerShell 7. The installer is written to `dist/`.
+
+`windows/Plan2tour.cs` is the window, `Plan2tour.iss` the installer. What Studio says is in `%LOCALAPPDATA%\Plan2tour\log.txt`.
+To try a finished Mac or Windows app from start to end, run `tests/packaged.py`.
 
 ## Licence and credits
 
