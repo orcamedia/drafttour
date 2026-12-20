@@ -212,6 +212,44 @@ draft: compare the two before using it.** Whatever could not be worked out is pr
 
 The same importer is in the editor: start [Studio](#start-studio), choose **Import** and drop the DXF there.
 
+## Scan a room
+
+In the editor, choose **Import → Scan a room**. Try **LiDAR JSON** with
+[the sample scan](examples/room-scan.json) to preview a 4.4 × 3.6 m room with a
+door and a window. Check the wall lengths in mm, floor area, ceiling height and
+wall thickness. **Create new draft** replaces the current drawing with a single
+editable room. Undo restores the previous drawing.
+
+**Phone camera or saved photo.** Take a high-angle photo showing all the floor
+corners and a large rectangle lying flat on the floor, such as a measured rug.
+Avoid panoramas and ultrawide lenses. Enter the rectangle's width and depth in
+mm. Tap its four corners in order, tracing the width first and the depth second.
+Then tap the room's floor corners in perimeter order without repeating the first
+one. Use **Zoom in** to mark each
+point exactly: at full size, a tap that is 2 pixels off can move a wall by half a metre. The
+editor tells you how far the lengths may be off. Use **Undo last point** to correct a tap. The editor estimates distances
+on the floor plane. Add doors and windows manually and enter the ceiling height.
+The photo is processed locally and omitted from the draft.
+
+**LiDAR on iPhone or iPad.** The companion uses [Apple RoomPlan](https://developer.apple.com/documentation/roomplan).
+Open [Plan2TourScan.xcodeproj](ios/Plan2TourScan.xcodeproj) in Xcode, select a
+signing team and unique bundle identifier, and run on a supported LiDAR device
+with iOS or iPadOS 17 or later. Tap **Start scan**, follow the prompts around
+one room with straight walls, then **Finish scan → Share scan → Save to Files**.
+Select that file under **LiDAR JSON** in the editor. The companion exports
+measurements only. The browser does not need access to the LiDAR sensor.
+
+The JSON format `plan2tour-room-v1` uses millimetres. Its `outline` contains
+interior floor corners in order. Each entry in `openings` has a `center` on the
+same plane, a `width` and a type of `door`, `window` or `opening`. Windows use
+`sill` and `height`. Open passages become gaps. Doors use an assumed inward swing
+and a common height. Review any skipped openings and verify measurements on site
+before relying on the plan.
+
+A scan is turned so that its longest wall is level. Walls that are almost square
+are then straightened, which can change a length by a few centimetres. Walls at a
+clear angle stay angled.
+
 ## Edit a plan visually
 
 Generate the editor along with the usual tour and drawings.
