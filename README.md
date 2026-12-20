@@ -207,6 +207,8 @@ draft: compare the two before using it.** Whatever could not be worked out is pr
   cannot have stairs: take the `#` away in the lower of the two floors. Where the drawing has no arrow and no UP or DOWN,
   the direction is a guess marked CHECK. Spiral stairs, stairs at an angle and stairs narrower than 600 mm are left out.
 
+The same importer is in the editor: start [Studio](#start-studio), choose **Import** and drop the DXF there.
+
 ## Edit a plan visually
 
 Generate the editor along with the usual tour and drawings.
@@ -466,11 +468,16 @@ You can undo the import. Only an exported draft saves your changes.
   Check the scale, wall ends, hinge directions and exterior doors before building.
   Thin strokes, furniture, text, curved walls and photos taken at an angle can produce
   errors or omissions. Walls drawn as two thin lines are missed more often than solid ones. Trace missing walls manually. Rooms are still edited separately.
-- **Text DXF**. Choose the wall layer, confirm the drawing units and set the centreline thickness.
+- **DXF, all layers** (Studio only). Walls, doors, windows, columns, partitions, room names, dimensions and known furniture
+  blocks are read together, by the same importer as `--dxf`. Check the preview and the list under it. If a layer was
+  read wrongly, open **Layers in this drawing** and choose what it holds. The result is a new draft with the drawing underneath;
+  **Undo** brings the earlier plan back. Furniture drawn as loose lines is not placed, but stays visible in the tracing image.
+  The limits under [Start from a CAD drawing](#start-from-a-cad-drawing-dxf) apply here too. Nothing is saved in the project until you export the YAML.
+- **DXF, walls from one layer**. The only choice in an editor opened from disk. Choose the wall layer, confirm the drawing units and set the centreline thickness.
   The browser reads straight model-space LINE and LWPOLYLINE entities. Select **Fill orthogonal
   outlines** for closed wall profiles such as the exported A-WALL layer. Coordinates start at
   the top left of the selected geometry. Check the preview before importing. For binary DXF,
-  block references, curves or automatic detection of rooms and openings, use the
+  block references, curves or automatic detection of rooms and openings, use **All layers** in Studio or the
   [Python DXF importer](#start-from-a-cad-drawing-dxf).
 
 **Sharing drafts**. Exported YAML and regenerated editors include the original tracing image,

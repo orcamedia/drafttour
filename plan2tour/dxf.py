@@ -1122,6 +1122,20 @@ def read(path, units=None, override=None):
               dims=dims, warn=warn, table=table, area=outline.area / 1e6, name=path.name, origin=(min(p[0] for p in pts), min(p[1] for p in pts)), bounds=outline.bounds)
 
 
+def layers(raw, override):
+    """What every layer was taken for, for the list in Studio."""
+    return [dict(name=n, kind=kind_of(n, override), count=sum(ts.values())) for n, ts in sorted(raw.layers.items())]
+
+
+def all_layers(path, override=None):
+    """The same list for a drawing that could not be imported, hidden layers too."""
+    override = {k.lower(): v for k, v in (override or {}).items()}
+    try:
+        return layers(collect(recover.readfile(path)[0], override, hidden=True), override)
+    except (OSError, ezdxf.DXFError, ArithmeticError, ValueError, AttributeError):
+        return []
+
+
 def write(m, name, folder):
     """Save plan.yaml and a picture of the client's drawing for the overlay."""
     ox, oy = m.origin

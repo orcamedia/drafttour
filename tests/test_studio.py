@@ -2,13 +2,14 @@ import base64
 import io
 import json
 from pathlib import Path
+import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
 import yaml
 
-from plan2tour import model, studio
+from plan2tour import cad, model, studio
 
 
 class StudioTests(unittest.TestCase):
@@ -102,3 +103,31 @@ class StudioTests(unittest.TestCase):
         key = self.request('/generate', yaml.safe_dump(self.raw))[3]
         self.assertEqual(self.request('/publish', key)[0], 400)
         self.assertEqual(gh.call_count, 1)
+
+    def test_import_every_layer(self):
+        with tempfile.TemporaryDirectory() as folder:
+            cad.draw(model.load(self.project.parent / 'lagoon-apartment/plan.yaml'), Path(folder), 'flat')
+            data = base64.b64encode((Path(folder) / 'flat.dxf').read_bytes()).decode()
+        before = sorted(self.project.rglob('*'))
+        job = dict(name='Flat', data=data)
+        self.assertEqual(self.request('/import', json.dumps(job), **{'X-Studio': ''})[0], 403)
+        status, body, _ = self.request('/import', json.dumps(job))
+        self.assertEqual(status, 200)
+        read = json.loads(body)
+        for key in ('walls', 'doors', 'windows', 'rooms', 'dimensions'):
+            self.assertTrue(read['doc'][key], key)
+        self.assertEqual((read['doc']['name'], read['unit']), ('Flat', 'mm'))
+        self.assertTrue(read['doc']['reference']['image'].startswith('data:image/png;base64,'))
+        model.parse(read['doc'], Path('draft.yaml'))
+        kinds = {k['name']: k['kind'] for k in read['layers']}
+        self.assertEqual((kinds['A-WALL'], kinds['A-DOOR']), ('wall', 'door'))
+        # without its walls the drawing cannot be read, but the layers are still listed so that they can be changed
+        out = {name: 'ignore' for name, kind in kinds.items() if kind == 'wall'}
+        read = json.loads(self.request('/import', json.dumps(dict(job, layers=out)))[1])
+        self.assertIn('No wall layer', read['error'])
+        self.assertNotIn('--layer', read['error'])
+        self.assertEqual(next(k['kind'] for k in read['layers'] if k['name'] == 'A-WALL'), 'ignore')
+        for wrong in (dict(layers={'A-WALL': 'roof'}), dict(units='miles'), dict(data='?')):
+            self.assertEqual(self.request('/import', json.dumps(dict(job, **wrong)))[0], 400)
+        self.assertIn('error', json.loads(self.request('/import', json.dumps(dict(job, data=base64.b64encode(b'no drawing').decode())))[1]))
+        self.assertEqual(sorted(self.project.rglob('*')), before)

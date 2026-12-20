@@ -113,6 +113,89 @@ function imageScale(w,h,points,mm){
   if(pixels<1) throw Error('Choose two different points.');
   return mm/pixels;
 }
+// Studio reads every layer with the Python importer. A standalone editor has only the one-layer reader above.
+const allLayers=()=>!!DATA.studio&&!!pendingFile?.cad&&$('cadMode').value==='all';
+const unitNames={1:'mm',10:'cm',100:'dm',1000:'m',25.4:'in',304.8:'ft'};
+const layerTypes={wall:'Walls',door:'Doors',window:'Windows',column:'Columns',partition:'Partitions',stair:'Stairs',furniture:'Furniture',ignore:'Leave out'};
+let layerTicket=0;
+const asBase64=file=>new Promise((resolve,reject)=>{
+  const reader=new FileReader();
+  reader.onload=()=>resolve(reader.result.split(',')[1]);
+  reader.onerror=()=>reject(Error('Unable to read the drawing.'));
+  reader.readAsDataURL(file);
+});
+async function readLayers(){
+  const file=pendingFile,ticket=++layerTicket;
+  const late=()=>file!==pendingFile||ticket!==layerTicket;
+  file.whole={layers:file.whole?.layers||[],busy:true};
+  previewImport();
+  let whole;
+  try{
+    file.data??=await asBase64(file.cad);
+    const response=await studioRequest('import',JSON.stringify({name:file.name,data:file.data,layers:file.kinds,units:file.units}));
+    whole=await response.json();
+  }catch(e){whole={error:e.message,layers:file.whole.layers};}
+  if(late()) return;
+  file.whole=whole;
+  previewImport();
+}
+function layerList(layers){
+  const focus=[...$('layerKinds').children].findIndex(row=>row.contains?.(document.activeElement));
+  $('layerKinds').replaceChildren(...layers.map(({name,kind,count})=>{
+    const row=document.createElement('label'),text=document.createElement('span'),pick=document.createElement('select');
+    text.textContent=name+' · '+count;
+    const other=kind==='other'?[new Option('Not recognised','other')]:[];
+    pick.replaceChildren(...other,...Object.entries(layerTypes).map(([value,label])=>new Option(label,value)));
+    pick.value=kind;
+    pick.onchange=()=>{
+      pendingFile.kinds={...pendingFile.kinds,[name]:pick.value};
+      readLayers();
+    };
+    row.append(text,pick);
+    return row;
+  }));
+  if(focus>=0) $('layerKinds').children[focus]?.querySelector('select').focus();
+}
+function previewLayers(){
+  const {whole}=pendingFile;
+  $('paper').replaceChildren();
+  $('cadChecks').replaceChildren();
+  $('cadChecks').hidden=true;
+  if(!whole) return readLayers();
+  if(whole.busy){$('summary').textContent='Reading every layer…';return;}
+  layerList(whole.layers);
+  $('cadLayers').hidden=!whole.layers.length;
+  if(whole.error){
+    $('importError').textContent=whole.error;
+    $('cadLayers').open=!!whole.layers.length;
+    return;
+  }
+  const {doc,model}=whole,ref=doc.reference,k=ref.mm_per_px,pad=Math.max(model.X,model.Y)*.04+100;
+  if(!pendingFile.units) $('units').value=Object.keys(unitNames).find(n=>unitNames[n]===whole.unit);
+  const shape=(o,colour,wide)=>o.path||o.line?
+    `<polyline fill="none" stroke="${colour}" stroke-width="${o.thickness||wide}" points="${(o.path||[o.line]).join(' ')}"/>`:
+    (([a,b,c,d])=>`<rect fill="${colour}" x="${a}" y="${b}" width="${c-a}" height="${d-b}"/>`)(Array.isArray(o)?o:o.at);
+  const all=(list,colour,wide=60)=>(list||[]).map(o=>shape(o,colour,wide)).join('');
+  $('paper').setAttribute('viewBox',[-pad,-pad,model.X+pad*2,model.Y+pad*2].join(' '));
+  $('paper').innerHTML=`<image href="${ref.image}" opacity=".45" transform="translate(${-ref.origin_px[0]*k} ${-ref.origin_px[1]*k}) scale(${k})"/>`+
+    all(doc.walls,'#164958')+all((doc.columns||[]).map(([x,y,w,d])=>[x-w/2,y-d/2,x+w/2,y+d/2]),'#5b6b76')+
+    all(doc.partitions,'#8b3fc6')+all(doc.windows,'#245bff')+all(doc.doors,'#ec6500');
+  const counts=[['walls','wall'],['doors','door'],['windows','window'],['columns','column'],['partitions','partition'],['rooms','room'],['items','furniture item'],['dimensions','dimension']]
+    .map(([key,word])=>[(doc[key]||[]).length,word]).concat([[(model.found||[]).length,'staircase']]).filter(([n])=>n).map(([n,word])=>n+' '+word+(n>1?'s':''));
+  $('summary').textContent=dimensionsLabel(model.X,model.Y)+' · '+counts.join(' · ');
+  const checks=[...whole.checks,...(whole.unknown?[whole.unknown+' drawn object(s), such as furniture, were not recognised. They stay visible in the tracing image, so you can add them from the library.']:[])];
+  $('cadChecks').replaceChildren(...checks.map(text=>{const line=document.createElement('li');line.textContent=text;return line;}));
+  $('cadChecks').hidden=!checks.length;
+  $('importNow').disabled=false;
+}
+function applyLayers({doc,model}){
+  mode(false);
+  remember();
+  all=doc;sheetModel=model;models=[model];floor=0;plan=all;
+  selected='';layer='objects';tracing=false;firstPoint=null;
+  show();$('fit').click();
+  $('hint').textContent='All layers imported · Compare the draft with the drawing underneath';
+}
 function importSpec(){
   const fresh=$('destination').value==='new';
   const left=fresh?0:numeric('offsetX'),top=fresh?0:numeric('offsetY');
@@ -139,6 +222,11 @@ function previewImport(){
   $('knownText').textContent=calibration.length?'Known distance (mm)':'Full image width (mm)';
   $('detect').disabled=true;
   $('reviewDetection').hidden=true;
+  const whole=allLayers();
+  $('cadAll').hidden=!whole;
+  $('cadOne').hidden=whole;
+  $('destinationField').hidden=whole;
+  if(whole){$('offsets').hidden=true;return previewLayers();}
   if(isImage) previewImage();
   else $('paper').replaceChildren();
   try{
@@ -146,6 +234,7 @@ function previewImport(){
     if(box&&!placedByHand&&$('destination').value==='current'){ // start with the walls in the corner of the floor
       $('offsetX').value=String(-box[0]);$('offsetY').value=String(-box[1]);
     }
+    if(pendingFile.cad&&!pendingFile.dxf) throw Error(pendingFile.unread);
     const {width,height,walls}=importSpec();
     if(isImage){
       $('detect').disabled=false;
@@ -174,7 +263,9 @@ async function loadImport(files){
     if(file.size>16*1024*1024) throw Error('Choose a file smaller than 16 MB.');
     const result={name};
     if(/\.dxf$/i.test(file.name)){
-      result.dxf=parseDrawing(await file.text());
+      result.cad=file;result.kinds={};
+      try{result.dxf=parseDrawing(await file.text());}
+      catch(e){if(!DATA.studio) throw e;result.unread=e.message;} // the Python importer reads more kinds of drawing
     }else{
       if(!/\.(png|jpe?g|webp)$/i.test(file.name)) throw Error('Choose a PNG, JPEG, WebP or text DXF file.');
       const image=new Image();
@@ -197,7 +288,11 @@ async function loadImport(files){
     $('drop').textContent=file.name+' · Choose another';
     $('settings').hidden=false;
     $('imageOptions').hidden=!result.image;
-    $('cadOptions').hidden=!result.dxf;
+    $('cadOptions').hidden=!result.cad;
+    $('cadMode').value=DATA.studio?'all':'one';
+    $('cadMode').disabled=!DATA.studio;
+    $('cadOffline').hidden=!!DATA.studio;
+    $('cadLayers').open=false;
     $('destination').value='new';
     $('offsetX').value=$('offsetY').value='0';
     $('known').value=Math.round(M.X);
@@ -237,6 +332,11 @@ function setupImport(){
   $('settings').oninput=e=>{
     if(pendingFile&&['known','ink'].includes(e.target.id)) delete pendingFile.matches;
     if(['offsetX','offsetY'].includes(e.target.id)) placedByHand=true;
+    if(e.target.id==='units'&&allLayers()){
+      pendingFile.units=unitNames[$('units').value];
+      return readLayers();
+    }
+    if(e.target.closest?.('#layerKinds')) return; // each layer reads the drawing again itself
     previewImport();
   };
   $('resetPoints').onclick=()=>{delete pendingFile.matches;calibration=[];$('known').value=Math.round(M.X);previewImport();};
@@ -263,7 +363,11 @@ function setupImport(){
     if(calibration.length===2) $('known').focus();
   };
   $('importNow').onclick=()=>{
-    try{applyImport(importSpec());dialog.close();}
+    try{
+      if(allLayers()) applyLayers(pendingFile.whole);
+      else applyImport(importSpec());
+      dialog.close();
+    }
     catch(e){$('importError').textContent=e.message;}
   };
   $('opacity').oninput=draw;

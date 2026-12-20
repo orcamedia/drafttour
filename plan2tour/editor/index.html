@@ -110,6 +110,12 @@ dialog p{margin:8px 0 12px}
 #drop{width:100%;padding:16px;background:#ecfaf6;border:2px dashed #44887d;overflow-wrap:anywhere}
 #summary{font:12px Menlo,monospace;color:#00695d}
 #importError{color:#ac2d19}
+#cadChecks{margin:8px 0;padding:10px 10px 10px 28px;background:#fff6e5;border-radius:8px;font-size:13px;max-height:150px;overflow:auto}
+#cadChecks li+li{margin-top:6px}
+#layerKinds{max-height:220px;overflow:auto}
+#layerKinds label{display:flex;align-items:center;gap:8px;margin:4px 0}
+#layerKinds span{flex:1;min-width:0;overflow-wrap:anywhere}
+#layerKinds select{flex:none;width:150px;margin:0}
 #importNow{background:#105e57;color:white}
 #opacity{padding:0;accent-color:#008977}
 #referenceTools button{padding:6px}
@@ -338,7 +344,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <h2 id="importTitle">Import floor plan</h2>
 <input type="file" id="file" accept=".png,.jpg,.jpeg,.webp,.dxf" hidden>
 <button id="drop">Drop a drawing here or choose a file</button>
-<p>PNG, JPEG, WebP or text DXF · 16 MB maximum · Processed on this device</p>
+<p>PNG, JPEG, WebP or DXF · 16 MB maximum · Processed on this device</p>
 <div id="settings" hidden>
 <svg id="paper" aria-label="Drawing preview"></svg>
 <p id="summary"></p>
@@ -356,12 +362,18 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 </div>
 </div>
 <div id="cadOptions">
-<div class="row"><label>Wall layer<select id="cadLayer"></select></label><label>Drawing units<select id="units"><option value="1">Millimetres</option><option value="10">Centimetres</option><option value="1000">Metres</option><option value="25.4">Inches</option><option value="304.8">Feet</option></select></label></div>
-<div class="row"><label>Closed outlines<select id="styleMode"><option value="line">Wall centrelines</option><option value="fill">Fill orthogonal outlines</option></select></label>
-<label>Line thickness (mm)<input id="thickness" type="number" min="1" max="2000" value="150" required></label></div>
-<p>Imports straight LINE and LWPOLYLINE walls from one layer. For blocks, doors, windows and rooms use the Python --dxf importer.</p>
+<div class="row"><label>What to import<select id="cadMode"><option value="all">All layers</option><option value="one">Walls from one layer</option></select></label><label>Drawing units<select id="units"><option value="1">Millimetres</option><option value="10">Centimetres</option><option value="100">Decimetres</option><option value="1000">Metres</option><option value="25.4">Inches</option><option value="304.8">Feet</option></select></label></div>
+<div id="cadAll" hidden>
+<ul id="cadChecks"></ul>
+<details id="cadLayers"><summary>Layers in this drawing</summary><p>Change what a layer holds if it was read wrongly. The preview is read again.</p><div id="layerKinds"></div></details>
 </div>
-<label>Destination<select id="destination"><option value="new">New draft · one room, undo to restore current work</option><option value="current">Current floor · add walls or replace tracing image</option></select></label>
+<div id="cadOne">
+<div class="row"><label>Wall layer<select id="cadLayer"></select></label><label>Closed outlines<select id="styleMode"><option value="line">Wall centrelines</option><option value="fill">Fill orthogonal outlines</option></select></label></div>
+<label>Line thickness (mm)<input id="thickness" type="number" min="1" max="2000" value="150" required></label>
+<p>Imports straight LINE and LWPOLYLINE walls from one layer.<span id="cadOffline"> To read every layer with its doors, windows and rooms, open the project in local Studio: <code>python build.py PROJECT --studio</code>.</span></p>
+</div>
+</div>
+<label id="destinationField">Destination<select id="destination"><option value="new">New draft · one room, undo to restore current work</option><option value="current">Current floor · add walls or replace tracing image</option></select></label>
 <div id="offsets" class="row" hidden><label>Left offset (mm)<input type="number" id="offsetX" required></label><label>Top offset (mm)<input type="number" id="offsetY" required></label></div>
 </div>
 <p id="importError" role="alert"></p>
