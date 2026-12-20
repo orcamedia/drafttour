@@ -15,6 +15,7 @@ accent_dark: "#e0b27c"
 #   site_check: false            # leaves out "Check all sizes on site before building or ordering."
 ceiling: 2700                    # plans rarely give heights: say so in notes if you assume them
 door_height: 2100
+# doors_open: true               # doors stand open when a visitor walks in. Left out, they start closed
 
 # To check your tracing, put the client's image in this folder and fill this in. The build then draws
 # your plan over it. mm_per_px = a written dimension / its length in pixels.
