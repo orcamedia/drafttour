@@ -247,6 +247,7 @@ def bake(ob, name, target='IMAGE_TEXTURES'):
         print('BAKE', name, f'{time.time() - t0:.0f} s', flush=True)
 
 
+print('BAKE steps', 6 if style else 4, flush=True)
 bake(atlas, 'atlas'); bake(floor, 'floor'); bake(ceil, 'ceil'); bake(small, 'small', 'VERTEX_COLORS')
 if style:                                                             # again without the added furniture
     for ob in style: ob.hide_render = True

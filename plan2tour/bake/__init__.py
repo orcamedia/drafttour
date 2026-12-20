@@ -9,14 +9,13 @@ import io
 import json
 import os
 import shutil
-import subprocess
 import tempfile
 import time
 from pathlib import Path
 import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter
-from .. import models, web
+from .. import jobs, models, web, workspace
 from ..model import LIGHT_DEFAULTS
 
 HERE = Path(__file__).parent
@@ -28,19 +27,24 @@ class BakeError(Exception):
     pass
 
 
-def light(m, project, bake, samples):
+def light(m, project, bake, samples, job=None):
     """Return (the script with the light of every floor or None, one line saying which light the tour has)."""
     had = [floor_light(f, m.floors, project, False, samples) for f in m.floors]
     if bake:                                               # floors that did not change keep their light
         again = [t is None for t, _ in had]
-        had = [floor_light(f, m.floors, project, True, samples) if a or not any(again) else h for f, a, h in zip(m.floors, again, had)]
+        job = job or jobs.Job()
+        todo = [f for f, a in zip(m.floors, again) if a or not any(again)]
+        for i, f in enumerate(todo):
+            job.stretch(i / len(todo), (i + 1) / len(todo))
+            job.at(0, f.title or 'Preparing the model')
+            had[m.floors.index(f)] = floor_light(f, m.floors, project, True, samples, job)
     missing = next((s for t, s in had if t is None), None)
     if missing:                                            # one floor without light would look out of place, so then all use the simple light
         return None, missing
     return 'const LIGHT=[' + ','.join(t.removeprefix('const LIGHT=').rstrip().rstrip(';') for t, _ in had) + '];', '; '.join((f'{f.title}: ' if f.title else '') + s for f, (_, s) in zip(m.floors, had))
 
 
-def floor_light(m, floors, project, bake, samples):
+def floor_light(m, floors, project, bake, samples, job=None):
     plan = {k: v for k, v in web.data(m, floors).items() if k in GEOMETRY} | dict(sun=m.sun)
     # Hash effective values so a partial edit and explicit defaults share one bake.
     # Exposure is applied by the viewer and never reaches Blender.
@@ -53,7 +57,7 @@ def floor_light(m, floors, project, bake, samples):
     if bake:
         kept.parent.mkdir(exist_ok=True)
         t = time.time()
-        kept.write_text(run(text, key, samples, models.used([m])))
+        workspace.put(kept, run(text, key, samples, models.used([m]), job, m.title).encode())
         return kept.read_text(), f'baked in {time.time() - t:.0f} s, {kept.stat().st_size / 1e6:.1f} MB'
     if not kept.exists():
         return None, 'simple live light. Add --bake for realistic light'
@@ -69,18 +73,48 @@ def program(name, env, *places):
     return p
 
 
-def run(plan, key, samples, shapes):
-    node = program('node', 'NODE', '/usr/local/bin/node', '/opt/homebrew/bin/node')
-    blender = program('blender', 'BLENDER', '/Applications/Blender.app/Contents/MacOS/Blender', r'C:\Program Files\Blender Foundation\Blender\blender.exe')
+def missing():
+    """What has to be installed before light can be made, or ''."""
+    try:
+        program('node', 'NODE', *NODE)
+    except BakeError:
+        return 'Realistic light needs Node.js. Install it from nodejs.org, then try again.'
+    try:
+        program('blender', 'BLENDER', *BLENDER)
+    except BakeError:
+        return 'Realistic light needs Blender 5, which is free. Install it from blender.org, then try again.'
+    return ''
+
+
+NODE = '/usr/local/bin/node', '/opt/homebrew/bin/node'
+BLENDER = '/Applications/Blender.app/Contents/MacOS/Blender', r'C:\Program Files\Blender Foundation\Blender\blender.exe'
+STEPS = dict(atlas='walls and furniture', floor='floor', ceil='ceiling', small='small parts', atlas0='walls without the added furniture', floor0='floor without the added furniture')
+
+
+def run(plan, key, samples, shapes, job=None, title=''):
+    job, done = job or jobs.Job(), [0, 6]
+    say = lambda part, text: job.at(part, f'{title} · {text}' if title else text[0].upper() + text[1:])
+
+    def line(text):
+        words = text.split()
+        if words[:2] == ['BAKE', 'steps']:
+            done[1] = int(words[2])
+            say(.05, 'light on the ' + STEPS['atlas'])
+        elif words[:1] == ['BAKE'] and len(words) > 1 and words[1] in STEPS:
+            done[0] += 1
+            left = list(STEPS.values())[done[0]:done[1]]
+            say(.05 + .9 * done[0] / done[1], 'light on the ' + left[0] if left else 'putting it together')
+    node = program('node', 'NODE', *NODE)
+    blender = program('blender', 'BLENDER', *BLENDER)
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
         (d / 'plan.json').write_text(plan)
         (d / 'models.json').write_text(json.dumps(shapes))
-        r = subprocess.run([node, str(HERE / 'export.js'), str(d / 'plan.json'), str(d)], capture_output=True, text=True)
-        if r.returncode: raise BakeError(r.stderr[-1500:])
-        r = subprocess.run([blender, '-b', '--factory-startup', '--python-exit-code', '1', '-P', str(HERE / 'blender_bake.py'), '--', str(d), str(samples)], capture_output=True, text=True)
-        if r.returncode or 'BAKE done' not in r.stdout: raise BakeError((r.stdout + r.stderr)[-2500:])
-        if 'BAKE device CPU' in r.stdout: print('  no graphics chip found for Blender, so the bake ran on the processor')
+        code, _, errors = job.run([node, str(HERE / 'export.js'), str(d / 'plan.json'), str(d)])
+        if code: raise BakeError(errors[-1500:])
+        code, said, errors = job.run([blender, '-b', '--factory-startup', '--python-exit-code', '1', '-P', str(HERE / 'blender_bake.py'), '--', str(d), str(samples)], line)
+        if code or 'BAKE done' not in said: raise BakeError((said + errors)[-2500:])
+        if 'BAKE device CPU' in said: print('  no graphics chip found for Blender, so the bake ran on the processor')
         if os.environ.get('BAKE_KEEP'): shutil.copytree(d, os.environ['BAKE_KEEP'], dirs_exist_ok=True)
         return pack(d, key)
 

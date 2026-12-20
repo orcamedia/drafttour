@@ -621,6 +621,8 @@ setupSave();
 setupBuild();
 setupDetails();
 setupPhotos();
+setupJobs();
+setupBakes();
 setupRenders();
 setupLayers();
 setupWalk();

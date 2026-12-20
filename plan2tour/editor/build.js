@@ -36,7 +36,7 @@ function showBuilt(result){
     $('buildList').append(title,...rows.sort((a,b)=>a[0]-b[0]).map(([,file,use])=>buildRow(file,use)));
   }
   const checks=[...result.warnings];
-  if(result.stale) checks.push('The tour has simple light, because the layout or lighting changed since its realistic light was made.');
+  if(result.stale) checks.push('The tour has simple light, because the layout or lighting changed since its realistic light was made. Choose Lighting, then Make realistic light.');
   $('buildChecks').hidden=!checks.length;
   $('buildChecks').querySelector('ul').replaceChildren(...checks.map(text=>{const li=document.createElement('li');li.textContent=text;return li;}));
   $('buildStatus').textContent=result.files.length+' files are ready. Sheets are at 1:'+result.scale+'. The tour has '+(result.baked?'realistic':'simple')+' light.';
