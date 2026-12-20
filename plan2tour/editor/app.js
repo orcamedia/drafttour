@@ -607,6 +607,7 @@ setupMaterials();
 setupFurniture();
 setupFurnishing();
 setupImport();
+setupRoomScan();
 setupTours();
 setupSave();
 setupRenders();

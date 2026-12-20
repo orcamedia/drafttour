@@ -12,6 +12,16 @@ const context=vm.createContext({
 });
 const html=fs.readFileSync(process.argv[2],'utf8');
 for(const [,script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) vm.runInContext(script,context);
+if(process.argv[3]==='scan'){
+  context.sourceScan=JSON.parse(fs.readFileSync(__dirname+'/../examples/room-scan.json','utf8'));
+  Object.assign(context,{
+    Image:class{width=800;height=600;async decode(){}},
+    URL:{createObjectURL:()=>'blob:photo',revokeObjectURL(){}}
+  });
+  vm.runInContext(fs.readFileSync(__dirname+'/scan.js','utf8'),context)
+    .then(result=>process.stdout.write(result)).catch(error=>{console.error(error);process.exitCode=1;});
+  return;
+}
 if(process.argv[3]==='themes'){
   process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/themes.js','utf8'),context));
   return;
