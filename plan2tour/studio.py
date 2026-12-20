@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 
 import yaml
 
-from . import editor, model, web
+from . import editor, model, render, web
 
 
 class StudioError(Exception):
@@ -74,6 +74,7 @@ class Studio:
         if repo is not None and (not re.fullmatch(r'[A-Za-z0-9-]+/[A-Za-z0-9_.-]+', repo) or repo.split('/')[1] in ('.', '..')):
             raise StudioError('Use OWNER/REPOSITORY for the Pages repository.')
         self.lock = threading.Lock()
+        self.render_lock = threading.Lock()
         self.project, self.repo = project, repo
         self.token = secrets.token_urlsafe(32)
         self.page = self.key = self.url = None
@@ -89,6 +90,23 @@ class Studio:
             self.key = secrets.token_hex(12)
             self.url = None
             return page, self.key
+
+    def room_images(self, body):
+        job = json.loads(body)
+        room, kind = job['room'], job['kind']
+        if not isinstance(room, str) or not room or kind not in ('still', 'pano', 'both'):
+            raise StudioError('Choose one room and an image format.')
+        width, samples = {'draft': (640, 4), 'standard': (1280, 16), 'high': (2048, 48)}[job['quality']]
+        if not self.render_lock.acquire(blocking=False):
+            raise StudioError('Studio is rendering another image. Try again when it finishes.')
+        try:
+            m = model.parse(model.read_yaml(job['draft']), Path('draft.yaml'), self.project)
+            with tempfile.TemporaryDirectory() as folder:
+                out = Path(folder)
+                render.run(m, out, [room], kind != 'pano', kind != 'still', width, samples)
+                return (out/'gallery.html').read_bytes()
+        finally:
+            self.render_lock.release()
 
     def share(self, key):
         if not self.repo:                                  # never guess where a client's plan becomes public
@@ -126,19 +144,21 @@ class Handler(BaseHTTPRequestHandler):
                 self.headers.get('Origin') != 'http://' + self.server.host or
                 self.headers.get('X-Studio') != studio.token):
             return self.respond(403, b'Reopen the editor from your local Studio session.')
-        if self.path not in ('/generate', '/publish'):
+        if self.path not in ('/generate', '/publish', '/render'):
             return self.respond(404, b'Not found')
         try:
             length = int(self.headers.get('Content-Length', 0))
             if not 0 < length <= (64 if self.path == '/publish' else 48 * 1024 * 1024):
                 return self.respond(413, b'Empty or oversized request.')
             body = self.rfile.read(length).decode('utf-8')
+            if self.path == '/render':
+                return self.respond(200, studio.room_images(body), 'text/html; charset=utf-8')
             if self.path == '/generate':
                 page, key = studio.build(body)
                 return self.respond(200, page, 'text/html; charset=utf-8', key)
             url = studio.share(body)
             self.respond(200, json.dumps(dict(url=url)).encode(), 'application/json')
-        except (StudioError, model.PlanError) as error:
+        except (StudioError, model.PlanError, render.RenderError) as error:
             self.respond(400, str(error).encode())
         except (yaml.YAMLError, ValueError, KeyError, TypeError, AttributeError, IndexError):
             self.respond(400, b'Check your plan data and try again.')

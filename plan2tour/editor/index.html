@@ -121,8 +121,8 @@ dialog p{margin:8px 0 12px}
 #tourDialog h2{margin:0 0 12px}
 #tourDialog p{line-height:1.5;overflow-wrap:anywhere;white-space:pre-line}
 #tourDialog .row{flex-wrap:wrap;margin-top:14px}
-#tourReady a{padding:10px 14px;border-radius:7px;font-weight:600;color:#124957;background:#e3eff4;text-decoration:none}
-#tourReady #previewTour{color:white;background:#105e57}
+#renderReady a,#tourReady a{padding:10px 14px;border-radius:7px;font-weight:600;color:#124957;background:#e3eff4;text-decoration:none}
+#renderReady #openGallery,#tourReady #previewTour{color:white;background:#105e57}
 #offlineShare code{overflow-wrap:anywhere}
 #publicLink{overflow-wrap:anywhere;color:#125d86}
 #publishNote,#offlineShare{background:#f2f6f9;padding:12px;border-radius:8px;margin-top:14px}
@@ -190,9 +190,28 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #floorNote{color:#92400e}
 #levelTitle,#stairStats{color:#006b60;overflow-wrap:anywhere}
 #crossLevel{background:#006b60;color:white;pointer-events:auto}
+#roomImages{display:flex;align-items:center;gap:9px;width:100%;margin-bottom:16px;padding:10px 12px;background:#ecf6f2;color:#105e57;border:1px solid #b2dacf}
+#roomImages span{margin-left:auto}
+#renderDialog{width:min(460px,95vw)}
+#renderDialog h2{margin-top:0}
+#renderDialog p{line-height:1.45;overflow-wrap:anywhere}
+#renderDialog .row{margin-top:16px;flex-wrap:wrap}
+#renderDialog select{display:block;width:100%;margin:5px 0 12px}
+#renderNow{color:white;background:#105e57}
 </style>
 <header><strong>plan<span>2</span>tour</strong><div id="title"></div><button id="importFile">Import</button><button id="export">Export YAML ↓</button>
 <div id="tourActions"><button id="generateTour">Generate Tour</button><button id="downloadTour">Download Tour</button><button id="publishTour">Publish &amp; Share</button></div></header>
+<dialog id="renderDialog" aria-labelledby="renderHeading">
+<h2 id="renderHeading">Room renders</h2>
+<div id="renderOptions">
+<label>Room<select id="renderRoom"></select></label>
+<label>Format<select id="renderKind"><option value="still">Perspective · PNG</option><option value="pano">360° panorama · JPEG</option><option value="both">Both views</option></select></label>
+<label>Quality<select id="renderQuality"><option value="draft">Preview · 640 px</option><option value="standard" selected>Standard · 1280 px</option><option value="high">High · 2048 px</option></select></label>
+</div>
+<p id="renderStatus" role="status"></p>
+<div id="renderReady" class="row" hidden><a id="openGallery" target="_blank" rel="noopener">Open gallery ↗</a><a id="saveGallery" download="room-views.html">Save gallery</a></div>
+<div class="row"><button id="renderNow">Render room</button><button id="closeRender">Close</button></div>
+</dialog>
 <dialog id="tourDialog" aria-labelledby="tourHeading">
 <h2 id="tourHeading">Generate Tour</h2>
 <p id="tourStatus" role="status"></p>
@@ -291,6 +310,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <button id="browseFurniture" aria-controls="catalog" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 10V6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4M4 19v2m16-2v2M6 14h12v-2a2 2 0 0 1 4 0v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 4 0z"/></svg>3D furniture<span>→</span></button>
 <button id="browseMaterials" aria-controls="materials" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>Materials<span>→</span></button>
 <button id="browseLighting" aria-controls="lightingPanel" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3"/></svg>Lighting<span>→</span></button>
+<button id="roomImages" aria-haspopup="dialog"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg>Renders &amp; 360°<span>→</span></button>
 <div id="referenceTools" hidden><h2>Tracing image</h2>
 <label>Opacity<input id="opacity" type="range" min="0" max="100" value="55"></label>
 <label>Wall thickness<select id="pen"><option value="100">100 mm</option><option value="150" selected>150 mm</option><option value="200">200 mm</option></select></label>

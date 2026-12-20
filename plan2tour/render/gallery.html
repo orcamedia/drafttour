@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Room views</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#11191b;color:#f7f5ee;font:15px/1.4 system-ui,sans-serif;height:100vh;height:100dvh;display:flex;flex-direction:column}
+header,footer{display:flex;align-items:center;gap:10px;padding:12px 18px;flex-wrap:wrap}
+strong{font-size:18px;flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+select,button,a{font:inherit;background:#223033;color:inherit;border:1px solid #405052;border-radius:8px;padding:10px 14px;cursor:pointer;text-decoration:none;max-width:100%}
+a{color:#112321;background:#90e0c6;font-weight:600}
+main{position:relative;min-height:0;flex:1;background:black;overflow:hidden}
+img,canvas{width:100%;height:100%;object-fit:contain;display:block}
+canvas{touch-action:none;cursor:grab}
+[hidden]{display:none!important}
+footer{justify-content:center;color:#d6dfde}
+#help{flex:1}
+@media(max-width:620px){header,footer{padding:9px;gap:6px}select{order:3;width:100%}#help{flex-basis:100%;font-size:13px;text-align:center}}
+</style>
+<header><strong id="title"></strong><select id="view" aria-label="Room and format"></select><a id="save">Download</a></header>
+<main><img id="photo" alt=""><canvas id="sphere" hidden tabindex="0" aria-label="Panorama. Drag or use arrow keys to look around."></canvas></main>
+<footer><span id="help" role="status"></span><button id="back">Previous</button><button id="reset">Reset view</button><button id="next">Next</button></footer>
+<script>/* three */</script>
+<script>
+const gallery=/* data */;
+const byId=id=>document.getElementById(id), menu=byId('view'), canvas=byId('sphere'), photo=byId('photo');
+const views=gallery.views;
+document.title=byId('title').textContent=gallery.name;
+views.forEach(({name,pano,floor},i)=>menu.add(new Option([floor,name,pano?'360°':'Still'].filter(Boolean).join(' · '),i)));
+let renderer,camera,scene,material,yaw=0,pitch=0,drag,version=0;
+function paint(){
+  if(!renderer||canvas.hidden||!canvas.clientHeight)return;
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  renderer.setSize(w,h,false);
+  camera.aspect=w/h;
+  camera.updateProjectionMatrix();
+  pitch=Math.max(-1.54,Math.min(1.54,pitch));
+  camera.lookAt(-Math.cos(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.sin(yaw)*Math.cos(pitch));
+  renderer.render(scene,camera);
+}
+function init(){
+  renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+  renderer.setPixelRatio(Math.min(2,devicePixelRatio));
+  camera=new THREE.PerspectiveCamera(75,1,.1,10);
+  scene=new THREE.Scene();
+  material=new THREE.MeshBasicMaterial();
+  const ball=new THREE.SphereGeometry(5,96,64).scale(-1,1,1);
+  scene.add(new THREE.Mesh(ball,material));
+}
+function show(i){
+  const item=views[i],token=++version;
+  menu.selectedIndex=i;
+  const save=byId('save');
+  save.download=item.filename;save.href=item.url;save.textContent=item.pano?'Save JPEG':'Save PNG';
+  drag=null;
+  canvas.hidden=byId('reset').hidden=!item.pano;
+  photo.hidden=item.pano;photo.alt=item.name;
+  byId('help').textContent=item.pano?'Drag to look around · Scroll to zoom':item.name;
+  if(material){material.map?.dispose();material.map=null;}
+  if(!item.pano){photo.src=item.url;return;}
+  function flat(){
+    if(token!==version)return;
+    photo.src=item.url;photo.hidden=false;canvas.hidden=byId('reset').hidden=true;
+    byId('help').textContent='Flat 360° image · Interactive viewing requires WebGL';
+  }
+  try{
+    if(!renderer)init();
+    yaw=pitch=0;camera.fov=75;
+    new THREE.TextureLoader().load(item.url,map=>{
+      if(token!==version){map.dispose();return;}
+      map.colorSpace=THREE.SRGBColorSpace;map.wrapS=THREE.RepeatWrapping;
+      material.map=map;material.needsUpdate=true;paint();
+    },undefined,flat);
+  }catch{flat();}
+}
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=e;};
+canvas.onpointermove=e=>{
+  if(!drag||e.pointerId!==drag.pointerId)return;
+  const rate=camera.fov*Math.PI/180/canvas.clientHeight;
+  yaw-=(e.clientX-drag.clientX)*rate;pitch+=(e.clientY-drag.clientY)*rate;drag=e;paint();
+};
+canvas.onlostpointercapture=e=>{if(drag?.pointerId===e.pointerId)drag=null;};
+canvas.onwheel=e=>{e.preventDefault();camera.fov=Math.max(35,Math.min(105,camera.fov+e.deltaY*.04));paint();};
+canvas.onkeydown=e=>{
+  if(!e.key.startsWith('Arrow'))return;
+  yaw+=.14*((e.key==='ArrowRight')-(e.key==='ArrowLeft'));
+  pitch+=.14*((e.key==='ArrowUp')-(e.key==='ArrowDown'));
+  e.preventDefault();paint();
+};
+byId('reset').onclick=()=>{yaw=pitch=0;camera.fov=75;paint();};
+byId('back').hidden=byId('next').hidden=views.length<2;
+byId('back').onclick=()=>show((menu.selectedIndex+views.length-1)%views.length);
+byId('next').onclick=()=>show((menu.selectedIndex+1)%views.length);
+menu.onchange=()=>show(menu.selectedIndex);
+window.addEventListener('resize',paint);
+show(0);
+</script>
+</html>
