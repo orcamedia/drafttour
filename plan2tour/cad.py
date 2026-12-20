@@ -181,7 +181,7 @@ def draw(m, out, stem, scale=None):
         for st in group:
             (x, d, _), (p, q, _) = (st.line[0], st.line[1]) if i == 0 else (st.line[-1], st.line[-2])
             k = 180 * K / max(1, math.hypot(p - x, q - d))
-            text(word, x - (p - x) * k, d - (q - d) * k, 130 * K)
+            text(word, x - (p - x) * k, d - (q - d) * k + (200 * K if st.spiral and i else 0), 130 * K)
 
     th = 200 * K
     ds = doc.dimstyles.new('MM_FTIN')

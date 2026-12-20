@@ -47,9 +47,10 @@ it is the reference for the format. Replace the example's contents, do not add t
   stairs are supported: the starter file explains them and `SKILL/projects/reef-house/plan.yaml` is a complete example.
 - With several floors, find what lines up on all of them (stairs, outside walls, columns) and measure every floor from the
   same corner. Read the stairs' direction from the arrow on the plan: it points up unless it says down.
+  A circle with lines from its middle is a spiral: `shape: spiral`, `at` the square around it, and `leave` for the side where you walk off at the top.
 - A room can have its own `ceiling`: a height, one slope, two slopes with a ridge, or `open` for a double-height room. Look for
   these in sections, in notes such as "void" or "open to below", and in a crossed rectangle on the upper floor. A plan rarely gives the heights: ask, or assume and say so in `notes`.
-- Not supported: roof windows, lifts, and stairs that are spiral, at an angle or have three flights. Say so before starting. A folding door is `fold: true`.
+- Not supported: roof windows, lifts, and stairs that are at an angle or have three flights. Say so before starting. A folding door is `fold: true`.
 - Put `~` before room sides you scaled from the image.
 - Draw what the plan shows. Furniture you add gets `added: true`.
 - For a more realistic look, give items a `model` from the library (listed in the README under Realistic furniture), where one fits the style.

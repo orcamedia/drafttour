@@ -139,6 +139,47 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_spiral_stairs(self):
+        shell = [[0, 0], [8000, 0], [8000, 8000], [0, 8000]]
+        walls = [[0, 0, 8000, 200], [0, 7800, 8000, 8000], [0, 0, 200, 8000], [7800, 0, 8000, 8000]]
+        floors = [dict(name=n, outline=shell, walls=walls, rooms=[dict(name=f'{n} room', rects=[[200, 200, 7800, 7800]])]) for n in ('Low', 'Middle', 'High')]
+        floors[1]['stairs'] = [dict(at=[3000, 3000, 4700, 4700], up='up', shape='spiral')]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            src, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            src.write_text(yaml.safe_dump(dict(name='Spiral', start=dict(at=[6000, 6000]), floors=floors)))
+            editor.write(model.load(src), html)
+            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            page = browser.new_page(viewport=dict(width=1400, height=900))
+            page.set_default_timeout(10000)
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(html.as_uri())
+            page.click('#browseLevels')
+            expect(page.locator('#leaveField')).to_be_hidden()
+            page.select_option('#stairShape', 'spiral')
+            page.select_option('#stairLeave', 'right')
+            expect(page.locator('#stairStats')).to_contain_text('Steep')
+            page.select_option('#stairTurn', 'left')
+            expect(page.locator('#stairStats')).not_to_contain_text('Steep')
+            page.fill('#stairX', '3000')
+            page.fill('#stairY', '3000')
+            page.click('#saveStair')                           # in the same stairwell as the one above
+            expect(page.locator('#floorNote')).to_have_text('Connected to Middle.')
+            raw = yaml.safe_load(page.evaluate('yaml()'))
+            self.assertEqual(raw['floors'][0]['stairs'], [dict(at=[3000, 3000, 4700, 4700], shape='spiral', up='up', turn='left', leave='right')])
+            self.assertEqual(model.parse(copy.deepcopy(raw), src).warnings, [])
+            page.click('#turnStair')                           # walk on where you walked off
+            self.assertEqual(page.evaluate('[stairInput().up,stairInput().leave,stairInput().turn]'), ['left', 'down', 'right'])
+            page.click('#closeLevels')
+            page.click('#walk')
+            page.wait_for_function('walking && !walkTimer')
+            self.assertTrue(page.evaluate('setView(M.stairs[0].foot)'))
+            page.evaluate('updateWalk()')
+            page.click('#crossLevel')
+            self.assertEqual(page.evaluate('floor'), 1)
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_footprint_walls_and_partitions(self):
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:

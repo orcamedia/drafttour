@@ -275,10 +275,11 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <select id="stairIndex" aria-label="Choose staircase"></select>
 <p>Drag the stairs into place and drag a corner to change their size. Leave both landing markers clear. All sizes are in mm.</p>
 <div class="row">
-<label>Shape<select id="stairShape"><option value="straight">Straight</option><option value="l">L-shaped</option><option value="u">U-shaped</option></select></label>
+<label>Shape<select id="stairShape"><option value="straight">Straight</option><option value="l">L-shaped</option><option value="u">U-shaped</option><option value="spiral">Spiral</option></select></label>
 <label>Climb<select id="stairUp"><option value="up">↑ Up</option><option value="right">→ Right</option><option value="down">↓ Down</option><option value="left">← Left</option></select></label></div>
 <div class="row"><label id="turnField">Turn<select id="stairTurn"><option value="right">Right</option><option value="left">Left</option></select></label>
 <label id="widthField">Flight width<input id="flightWidth" type="number" placeholder="Auto"></label></div>
+<label id="leaveField" hidden>Walk off at the top<select id="stairLeave"><option value="">On the side you came from</option><option value="up">↑ Up</option><option value="right">→ Right</option><option value="down">↓ Down</option><option value="left">← Left</option></select></label>
 <div class="row"><label>Left<input id="stairX" type="number"></label><label>Top<input id="stairY" type="number"></label></div>
 <div class="row"><label>Width<input id="stairW" type="number"></label><label>Depth<input id="stairD" type="number"></label></div>
 <p id="stairStats"></p>

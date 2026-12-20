@@ -24,7 +24,7 @@ KEYS = dict(
     top='name area date accent accent_dark scale ceiling door_height reference outline walls columns doors windows hoods '
         'cladding partitions items rooms labels dimensions context tour start fittings palette finishes sun lighting notes stairs floors custom_models',
     floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions items rooms labels dimensions '
-          'context fittings finishes stairs', wall='path thickness', stairs='at up shape turn width',
+          'context fittings finishes stairs', wall='path thickness', stairs='at up shape turn width leave',
     door='at line thickness hinge swing slide fold double inset outside glass', window='at line thickness sill head glazed joints', hood='at sill head',
     partition='line gaps gaps_on_plan thickness', item='type at face added seats size walk_through above_floor plants ends height material chairs angle model above', fitting='type at line length height along',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness', dim='across down between offset line from mm suffix tour_only', label='text at height',
@@ -490,12 +490,15 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         w = f'stairs {i + 1}'
         if not keys(o, 'stairs', w, ('at', 'up')) or not rects([o['at']], w): continue
         if o['up'] not in DIR or o['up'] not in TURN: bad.append(f'{w}: up is the way you walk on the first steps: up, down, left or right (on the page)'); continue
-        if o.get('shape', 'straight') not in ('straight', 'l', 'u'): bad.append(f'{w}: shape must be straight, l or u'); continue
+        if o.get('shape', 'straight') not in ('straight', 'l', 'u', 'spiral'): bad.append(f'{w}: shape must be straight, l, u or spiral'); continue
         if o.get('turn', 'right') not in ('left', 'right'): bad.append(f'{w}: turn must be left or right'); continue
         if last: bad.append(f'{w}: there is no floor above to lead to'); continue
-        st = stairs.build(o['at'], o['up'], o.get('shape', 'straight'), o.get('turn', 'right'), o.get('width'), m.height)
-        if st.width < 600 or st.going < 120: bad.append(f'{w}: {o["at"]} is too small for {st.steps} steps up {m.height} mm'); continue
-        if st.going < 220: warn.append(f'{w}: the steps are only {st.going:.0f} mm deep. That is steep: 220 mm or more is usual')
+        if 'leave' in o and (o.get('shape') != 'spiral' or o['leave'] not in tuple(TURN)): bad.append(f'{w}: leave is for spiral stairs, the way you walk off at the top: up, down, left or right'); continue
+        if o.get('shape') == 'spiral' and 'width' in o: bad.append(f'{w}: a spiral takes its width from at, so leave width out'); continue
+        if o.get('shape') == 'spiral' and min(o['at'][2] - o['at'][0], o['at'][3] - o['at'][1]) < 1200: bad.append(f'{w}: spiral stairs need at least 1200 by 1200 mm'); continue
+        st = stairs.build(o['at'], o['up'], o.get('shape', 'straight'), o.get('turn', 'right'), o.get('width'), m.height, o.get('leave'))
+        if st.width < (500 if st.spiral else 600) or st.going < 120: bad.append(f'{w}: {o["at"]} is too small for {st.steps} steps up {m.height} mm'); continue
+        if st.going < (170 if st.spiral else 220): warn.append(f'{w}: the steps are only {st.going:.0f} mm deep. That is steep: {"190 mm or more where you walk" if st.spiral else "220 mm or more"} is usual{". Make it wider, or try the other turn or leave" if st.spiral else ""}')
         stairs.rails(st, solid_walls)
         m.stairs.append(st)
     m.below = below.stairs if below else []                # stairs that arrive here, through an opening in this floor

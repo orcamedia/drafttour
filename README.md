@@ -248,8 +248,8 @@ floor name and floor-to-floor height with **Apply settings**. The height include
 the slab and must exceed the ceiling height by at least 50 mm.
 
 On the lower floor, choose **New staircase** or select an existing one. Pick a
-straight, L-shaped or U-shaped stair, set the direction of the first flight and
-choose which way to turn. Drag the preview into place and drag its corners to change
+straight, L-shaped, U-shaped or spiral stair, set the direction of the first flight and
+choose which way to turn. For a spiral, also choose the side where people walk off at the top. Drag the preview into place and drag its corners to change
 the size, or enter the footprint in millimetres. Leave both landing markers clear on their respective
 floors. Stairs that would cut off a room or an entrance are refused, counting doors as standing open. Click **Add stairs** or **Update stairs** to apply the preview.
 
@@ -572,7 +572,7 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
   are windows above the floor's own `ceiling`. A floor is one level, without steps inside it.
 - With baked light, sun through the upper windows of a double-height room does not reach its floor.
 - Curved walls are made of short straight pieces.
-- No spiral stairs or lifts. Folding doors can be written with `fold: true`.
+- Spiral stairs are round, with one post in the middle. No lifts. Folding doors can be written with `fold: true`.
 - In CAD, stretching a dimension updates the mm but not the feet and inches. Change `plan.yaml` and rebuild instead.
 
 ## Where things are

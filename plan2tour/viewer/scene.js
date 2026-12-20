@@ -69,14 +69,24 @@ for (const { pose, line: [a, b, c, e], v, segs, gaps, thick } of PLAN.partitions
 
 // ---------- stairs to the next floor, and the railing around the opening they come up through
 const RUN = { right: 0, up: PI / 2, left: PI, down: -PI / 2 };
-const railing = (x0, z0, y0, x1, z1, y1) => { const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / .13)), tilt = Math.atan2(y1 - y0, len); at(x0, 0, z0, -Math.atan2(z1 - z0, x1 - x0), () => {
-  for (let i = 0; i <= n; i++) { const u = .02 + (len - .04) * i / n, y = y0 + (y1 - y0) * u / len, k = i % n ? .007 : .018; bar('black', u - k, u + k, y, y + .93, -k, k); } box('oakP', len / 2, (y0 + y1) / 2 + .95, 0, Math.hypot(len, y1 - y0) + .03, .045, .06, { rz: tilt }); }); };
+const railing = (x0, z0, y0, x1, z1, y1, post = .018) => { const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / .13)), tilt = Math.atan2(y1 - y0, len); at(x0, 0, z0, -Math.atan2(z1 - z0, x1 - x0), () => {
+  for (let i = 0; i <= n; i++) { const u = .02 + (len - .04) * i / n, y = y0 + (y1 - y0) * u / len, k = i % n ? .007 : post; bar('black', u - k, u + k, y, y + .93, -k, k); } box('oakP', len / 2, (y0 + y1) / 2 + .95, 0, Math.hypot(len, y1 - y0) + .03, .045, .06, { rz: tilt }); }); };
 for (const { flights, landings, rails, at: [a, b, c, e], rise, inside: open } of PLAN.stairs) {
   for (const { rect: r, dir, h0, h1, n } of flights) { const [x0, z0, x1, z1] = r.map(M), flat = dir === 'right' || dir === 'left', L = flat ? x1 - x0 : z1 - z0, w = (flat ? z1 - z0 : x1 - x0) / 2, g = L / n, k = M(h1 - h0) / n;
     at((x0 + x1) / 2, 0, (z0 + z1) / 2, RUN[dir], () => { for (let i = 0; i < n; i++) { const u = -L / 2 + i * g, y = M(h0) + (i + 1) * k; pan('wall', u, u + g, Math.max(0, y - k - .14), y - .035, -w, w, 't'); pan('oak', u - .02, u + g, y - .035, y, -w, w); } }); }
   for (const { rect: r, h } of landings) { const [x0, z0, x1, z1] = r.map(M); pan('wall', x0, x1, M(h) - .2, M(h) - .035, z0, z1, 't'); pan('oak', x0, x1, M(h) - .035, M(h), z0, z1); }
-  for (const r of rails) { const [x0, z0, y0, x1, z1, y1] = r.map(M); railing(x0, z0, y0, x1, z1, y1); }
+  for (const r of rails) { const [x0, z0, y0, x1, z1, y1] = r.map(M); railing(x0, z0, y0, x1, z1, y1, flights.length ? .018 : .009); }
   const w = M(c - a) * .8, l = M(e - b) * .8; cur = 'ceil'; if (!open) light(M(a + c) / 2, M(rise) + 2.2, M(b + e) / 2, w, l, 16 * w * l); cur = 'base'; } // what comes down from the floor above
+// steps around a post: a slice of a ring for each step, and a wider one at the top
+const slice = (mat, c, r0, r1, a, b, y0, y1) => { const n = Math.max(2, Math.ceil(Math.abs(b - a) / .14)), R = [r0, r0 + (r1 - r0) * .5, r1], P = [], N = [], p = (r, t, y) => [M(c[0]) + r * Math.cos(t), y, M(c[1]) + r * Math.sin(t)];
+  const face = (q, m) => { const [u, v, w] = q, k = v3(...v).sub(v3(...u)).cross(v3(...w).sub(v3(...u))).dot(v3(...m[0])) > 0; for (const i of k ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { P.push(...q[i]); N.push(...(m[i] || m[0])); } };
+  for (let i = 0; i < n; i++) { const s = a + (b - a) * i / n, t = a + (b - a) * (i + 1) / n; for (const j of [0, 1]) for (const [y, up] of [[y1, 1], [y0, -1]]) face([p(R[j], s, y), p(R[j + 1], s, y), p(R[j + 1], t, y), p(R[j], t, y)], [[0, up, 0]]);
+    const f = [Math.cos(s), 0, Math.sin(s)], g = [Math.cos(t), 0, Math.sin(t)]; face([p(r1, s, y0), p(r1, t, y0), p(r1, t, y1), p(r1, s, y1)], [f, g, g, f]); }
+  for (const [t, o] of [[a, a - b], [b, b - a]]) for (const j of [0, 1]) face([p(R[j], t, y0), p(R[j + 1], t, y0), p(R[j + 1], t, y1), p(R[j], t, y1)], [[-Math.sin(t) * Math.sign(o), 0, Math.cos(t) * Math.sign(o)]]);
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); part(mat, g); };
+for (const { spiral: q, rise } of PLAN.stairs) if (q) { const D = PI / 180, H = M(rise), k = H / q.n, r0 = M(q.post), r1 = M(q.r), t = d => (q.start + q.way * d) * D, high = H + .98, m = Math.ceil(high / .4);
+  for (let i = 0; i < q.n; i++) { const last = i === q.n - 1; slice('oak', q.c, r0 * .9, r1, t(q.step * (i - .5) - (i ? 1.5 : 0)), t(last ? q.sweep + q.last / 2 : q.step * (i + .5)), (i + 1) * k - .045, (i + 1) * k); }
+  for (let i = 0; i < m; i++) box('black', M(q.c[0]), high * (i + .5) / m, M(q.c[1]), 2 * r0, high / m, 0, { cyl: 1, seg: 20 }); }
 // what rises above the walls in rooms with their own ceiling (ceilings.py), and the light that falls into rooms open to the floor above
 cur = 'ceil';
 for (const [x0, d0, x1, d1, ...h] of PLAN.rises || []) { const lo = Math.min(h[0], h[1]), H = Math.max(h[2], h[3]) - lo; quad('wall', [M(x0), M(lo), M(d0)], [M(x1 - x0), 0, M(d1 - d0)], [0, M(H), 0]);

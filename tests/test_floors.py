@@ -76,6 +76,60 @@ console.log(JSON.stringify(JSON.parse(process.argv[1]).map(s=>staircase(s,3150))
                 self.assertEqual(result['landings'], [vars(q) for q in expected.landings])
                 self.assertTrue(Polygon(result['hole']).equals(expected.hole))
 
+    @unittest.skipUnless(shutil.which('node'), 'Node is needed for editor geometry')
+    def test_editor_spirals_match_build(self):
+        cases = [dict(at=[100, 200, 1900, 2100], shape='spiral', up=up, turn=turn, **({'leave': leave} if leave else {}))
+                 for up in stairs.AHEAD for turn in ('left', 'right') for leave in (None, *stairs.AHEAD)]
+        js = ROOT / 'plan2tour/editor'
+        code = ''.join((js / f'{n}.js').read_text() for n in ('angles', 'shape', 'measure', 'stairs')) + """
+const faces=['up','down','left','right'];
+console.log(JSON.stringify(JSON.parse(process.argv[1]).map(s=>{const t=staircase(s,3150);return {...t,opening:stairOpening(t)};})));
+"""
+        flat = lambda v: [n for q in v for n in flat(q)] if isinstance(v, (list, tuple)) else [v]
+        for case, result in zip(cases, json.loads(subprocess.check_output(['node', '-e', code, json.dumps(cases)]))):
+            with self.subTest(**case):
+                st = stairs.build(**{'width': None, **case}, rise=3150)
+                stairs.rails(st, Polygon())
+                expected = dict(line=st.line, foot=st.foot, head=st.head, rails=st.rails, hole=list(st.hole.exterior.coords)[:-1], symbol=stairs.symbol(st), going=st.going, spiral=list(st.spiral.values()))
+                got = {**{k: result[k] for k in expected}, 'spiral': [result['spiral'][k] for k in st.spiral]}
+                for k, v in expected.items():
+                    self.assertEqual(len(flat(v)), len(flat(got[k])), k)
+                    for x, y in zip(flat(v), flat(got[k])): self.assertAlmostEqual(x, y, delta=.06, msg=k)
+                for x, y in zip(flat(stairs.edge(st, Polygon())), flat(result['opening']['rails'])): self.assertAlmostEqual(x, y, delta=.51)
+
+    def test_spiral_stairs(self):
+        for up in stairs.AHEAD:
+            for turn in ('left', 'right'):
+                for leave in (None, *stairs.AHEAD):
+                    for rise in (2600, 3000, 3600):
+                        with self.subTest(up=up, turn=turn, leave=leave, rise=rise):
+                            st = stairs.build([0, 0, 1800, 1800], up, 'spiral', turn, None, rise, leave)
+                            q, (dx, dy) = st.spiral, stairs.AHEAD[up]
+                            self.assertEqual((st.line[0][2], st.line[-1][2]), (0, rise))
+                            self.assertTrue(all(b[2] >= a[2] - 1e-9 for a, b in zip(st.line, st.line[1:])))
+                            self.assertLess(math.dist([900 - dx * 1250, 900 - dy * 1250], st.foot), 1)       # you walk on towards the post
+                            ox, oy = stairs.AHEAD[leave] if leave else (-dx, -dy)
+                            self.assertLess(math.dist([900 + ox * 1250, 900 + oy * 1250], st.head), 1)
+                            (x, d, _), (u, v, _) = st.line[2:4]
+                            self.assertGreater(((x - 900) * (v - d) - (d - 900) * (u - x)) * (1 if turn == 'right' else -1), 0)     # clockwise on the page
+                            self.assertGreater(st.going, 130)
+                            if q['sweep'] > 360: self.assertGreaterEqual(rise * 360 / q['sweep'], 1990)
+
+    def test_spiral_mistakes(self):
+        shell, walls = [[0, 0], [8000, 0], [8000, 8000], [0, 8000]], [[0, 0, 8000, 200]]
+        def build(**more):
+            return self.load(dict(name='T', floors=[dict(name='G', outline=shell, walls=walls, stairs=[dict(at=[3000, 3000, 4700, 4700], up='up', shape='spiral', **more)], rooms=[dict(name='A', rects=[[0, 200, 8000, 8000]])]),
+                                                    dict(name='F', outline=shell, walls=walls, rooms=[dict(name='B', rects=[[0, 200, 8000, 8000]])])]))
+        m = build()
+        self.assertEqual(m.warnings, [])
+        self.assertTrue(m.floors[1].voids[0]['rails'])
+        for more, says in ((dict(leave='north'), 'leave is for'), (dict(width=900), 'leave width out')):
+            with self.assertRaisesRegex(model.PlanError, says): build(**more)
+        raw = dict(at=[3000, 3000, 4000, 4000])
+        with self.assertRaisesRegex(model.PlanError, '1200 by 1200'):
+            self.load(dict(name='T', floors=[dict(name='G', outline=shell, walls=walls, stairs=[dict(raw, up='up', shape='spiral')], rooms=[dict(name='A', rects=[[0, 200, 8000, 8000]])]),
+                                             dict(name='F', outline=shell, walls=walls, rooms=[dict(name='B', rects=[[0, 200, 8000, 8000]])])]))
+
     def test_open_door_beside_the_stairs(self):
         def warnings(swing):
             raw = yaml.safe_load((ROOT / 'projects/_starter/plan.yaml').read_text())

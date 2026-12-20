@@ -78,16 +78,17 @@ function floorSettings(){
 const stairFields=['stairX','stairY','stairW','stairD'];
 function stairInput(){
   const [x,y,w,d]=stairFields.map(id=>Number($(id).value));
-  const shape=$('stairShape').value;
-  return {at:[x,y,x+w,y+d],shape,up:$('stairUp').value,turn:$('stairTurn').value,
+  const shape=$('stairShape').value, off=$('stairLeave').value;
+  return {at:[x,y,x+w,y+d],shape,up:$('stairUp').value,turn:$('stairTurn').value,...(shape==='spiral'&&off?{leave:off}:{}),
     ...(shape==='l'&&$('flightWidth').value?{width:Number($('flightWidth').value)}:{})};
 }
 function stairPreview(){
   $('turnField').hidden=$('stairShape').value==='straight';
   $('widthField').hidden=$('stairShape').value!=='l';
+  $('leaveField').hidden=$('stairShape').value!=='spiral';
   try{
     const s=staircase(stairInput(),levelRise(floor));
-    $('stairStats').textContent=s.flights.reduce((n,f)=>n+f.n,0)+' steps · '+Math.round(s.width)+' mm wide · '+Math.round(s.going)+' mm tread'+(s.going<220?' · Steep':'');
+    $('stairStats').textContent=(s.spiral?.n||s.flights.reduce((n,f)=>n+f.n,0))+' steps · '+Math.round(s.width)+' mm wide · '+Math.round(s.going)+' mm tread'+(s.going<(s.spiral?170:220)?' · Steep':'');
   }catch(e){$('stairStats').textContent=e.message;}
   draw();
 }
@@ -103,6 +104,7 @@ function chooseStair(index){
   $('stairUp').value=s?.up||'up';
   $('stairTurn').value=s?.turn||'right';
   $('flightWidth').value=s?.width??'';
+  $('stairLeave').value=s?.leave||'';
   const [x,y,b,d]=s?.at||[Math.round(X/2)-500,Math.round(Y/2)-2000,Math.round(X/2)+500,Math.round(Y/2)+2000];
   stairFields.forEach((id,i)=>$(id).value=[x,y,b-x,d-y][i]);
   $('deleteStair').disabled=!placed;
@@ -198,10 +200,11 @@ function validateLanding(s,index){
       // Identical runs can stack in one stairwell on consecutive levels.
       // Keep their openings in the landing check below.
       const stacked=upper?models[floor].stairs:models[floor-1]?.stairs||[];
-      const aligned=other=>other.line.length===s.line.length&&other.line.every(([x,y],i)=>x===s.line[i][0]&&y===s.line[i][1])&&other.width===s.width;
+      const aligned=other=>other.spiral&&s.spiral?gapTo(other.spiral.c,s.spiral.c)<1&&other.spiral.r===s.spiral.r:other.line.length===s.line.length&&other.line.every(([x,y],i)=>x===s.line[i][0]&&y===s.line[i][1])&&other.width===s.width;
       const open=base.voids.filter(v=>v.open).map(v=>v.ring); // stairs may come up inside a room that is open to this floor
       const blocks=walkObstacles(true).filter(q=>!open.includes(q)&&!stacked.some((other,i)=>aligned(other)&&q===(upper?other.hole:base.voids[i].ring)));
-      const footprint=s.hole.length===4?[s.at]:[...s.flights,...s.landings].map(part=>part.rect);
+      const square=q=>{const [x,y]=s.spiral.c,r=s.spiral.r;return q.map(([w,h])=>[x-r*w,y-r*h,x+r*w,y+r*h]);};
+      const footprint=s.spiral?square([[.99,.1],[.9,.43],[.7,.7],[.43,.9],[.1,.99]]):s.hole.length===4?[s.at]:[...s.flights,...s.landings].map(part=>part.rect);
       for(const rect of footprint){
         if(!withinOutline(rect)) throw Error('Stairs extend outside the '+where+' floor.');
         if(blocks.some(q=>Array.isArray(q[0])?crossesFootprint(q,rect)||insideRing(q,middle(rect)):overlaps(q,rect)))
@@ -265,16 +268,22 @@ function setupLevels(){
   $('removeLevel').onclick=action(()=>{if(confirm('Remove this floor and the stairs leading to it?')) removeLevel();});
   $('saveLevel').onclick=action(floorSettings);
   $('stairIndex').onchange=e=>chooseStair(Number(e.target.value));
-  for(const id of [...stairFields,'stairUp','stairShape','stairTurn','flightWidth']) $(id).oninput=stairPreview;
+  for(const id of [...stairFields,'stairUp','stairShape','stairTurn','stairLeave','flightWidth']) $(id).oninput=stairPreview;
   // Supply a usable footprint when changing layout, keeping its centre.
   $('stairShape').oninput=()=>{
     const {at:[x,y,b,d],shape,up}=stairInput();
-    const [w,l]={straight:[1000,4000],u:[2100,3400],l:[3200,3200]}[shape];
+    const [w,l]={straight:[1000,4000],u:[2100,3400],l:[3200,3200],spiral:[1700,1700]}[shape];
     $('stairW').value=unit[up][0]?l:w;
     $('stairD').value=unit[up][0]?w:l;
     centreStair({x:(x+b)/2,y:(y+d)/2});
   };
   $('turnStair').onclick=()=>{ // start at the other end
+    if($('stairShape').value==='spiral'){
+      const opposite={up:'down',down:'up',left:'right',right:'left'},{up,leave}=stairInput();
+      $('stairUp').value=opposite[leave]||up;$('stairLeave').value=leave?opposite[up]:'';
+      $('stairTurn').value=$('stairTurn').value==='right'?'left':'right';
+      return stairPreview();
+    }
     const s=reversedStair(stairInput());
     $('stairUp').value=s.up;$('stairTurn').value=s.turn;
     stairPreview();

@@ -115,6 +115,9 @@ items:
 #       - {at: [8700, 200, 10800, 3400], up: up, shape: u, turn: right}
 #         # up: the way you walk on the first steps. shape: straight, l or u. turn: left or right, for l and u
 #         # width: of the steps, for l. Leave about 600 mm free at both ends
+#       - {at: [4000, 3000, 5700, 4700], up: up, shape: spiral, turn: right, leave: down}
+#         # spiral: at is the square around it, 1200 or more. up: the way you walk onto the first step, towards the post.
+#         # turn: right climbs clockwise. leave: the way you walk off at the top. Left out, it is back the way you came
 #   - name: First floor          # give every room in the building its own name
 #     outline: [...]
 
