@@ -378,9 +378,9 @@ You can undo the import. Only an exported draft saves your changes.
   floor set the left and top offsets to align the image. Pick pairs of wall endpoints on the
   plan to trace. Change the thickness in the sidebar and press Escape to finish.
   Then, in a new draft, choose **Fit plan to walls** to cut off the empty part of the image.
-  For a first pass, choose **Detect walls, doors & windows** after setting the scale.
-  The editor scans the image locally. Teal marks show walls, orange marks show doors
-  and blue marks show windows. Click a mark to exclude or restore it. Excluding an
+  For a first pass, choose **Detect walls, doors, windows & stairs** after setting the scale.
+  The editor scans the image locally. Teal marks show walls, orange marks show doors,
+  blue marks show windows and purple marks show stairs. Click a mark to exclude or restore it. Excluding an
   opening fills that part of the wall. Excluding a wall also excludes its openings.
   On the current floor, the walls start in its top left corner. Change the offsets to move them.
   The walls have to fit on the floor, the margin of the image does not.
@@ -429,7 +429,7 @@ nearby clear spot, preferring the same room. Walking respects the outline, inter
 columns, partitions, windows and solid furniture. The preview uses live lighting and continuous
 collision checks. The exported tour uses its own navigation grid. Camera movements leave the YAML
 start position unchanged.
-Walk shows one floor at a time: change floor with the floor menu, not on the stairs. Choose **Floor plan** to return to the full drawing.
+Walk shows one floor at a time: change floor with the floor menu, or with **Go upstairs** and **Go downstairs** beside the stairs. Choose **Floor plan** to return to the full drawing.
 
 ### Edit room boundaries and dimensions
 
@@ -547,7 +547,7 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 
 - Ceilings are flat: no sloped roofs or rooms two storeys high. A floor is one level, without steps inside it.
 - Curved walls are made of short straight pieces.
-- No spiral stairs or lifts. Folding doors can be written with `fold: true`; a DXF import still leaves them out.
+- No spiral stairs or lifts. Folding doors can be written with `fold: true`.
 - In CAD, stretching a dimension updates the mm but not the feet and inches. Change `plan.yaml` and rebuild instead.
 
 ## Where things are
