@@ -415,5 +415,19 @@ vm.runInContext(`(async()=>{
   assert.equal($('confirmPublish').hidden,true);
   assert.ok($('tourStatus').textContent.includes('--pages-repo'));
   assert.equal(calls.join(','),'/generate,/publish,/generate');
+  $('closeTour').click();
+  $('roomImages').click();
+  $('renderQuality').value='draft';$('renderKind').value='both';
+  globalThis.fetch=async(path,options)=>{
+    assert.equal(path,'/render');
+    const job=JSON.parse(options.body);
+    assert.equal(job.room,plan.rooms[0].name);
+    assert.equal(job.draft,yaml());
+    assert.equal(job.kind,'both');
+    return {ok:true,blob:async()=>new Blob(['gallery'])};
+  };
+  await $('renderNow').onclick();
+  assert.equal($('renderReady').hidden,false);
+  assert.equal($('openGallery').href,'blob:test');
   return {custom,levels,cadDraft,tracing,upstairs,detected,furnished,decorated};
 })()`,context).then(result=>process.stdout.write(JSON.stringify(result))).catch(e=>{console.error(e);process.exitCode=1;});

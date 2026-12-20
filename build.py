@@ -29,6 +29,11 @@ def main():
     ap.add_argument('--layer', metavar='NAME=KIND', action='append', default=[], help='with --dxf: what a layer or block holds: ' + ', '.join(dxf.KINDS) + '. Can be repeated')
     ap.add_argument('--bake', action='store_true', help='work out the realistic light in Blender')
     ap.add_argument('--samples', type=int, default=256, help='bake quality: 64 is a quick look, 256 is normal')
+    ap.add_argument('--render', action='store_true', help='render perspective PNGs from room viewpoints')
+    ap.add_argument('--panorama', action='store_true', help='render full 360 degree JPEGs and an offline viewer')
+    ap.add_argument('--room', action='append', default=[], help='render only this room, repeat to select several')
+    ap.add_argument('--render-width', type=int, default=1280, help='even image width in pixels, 160 to 4096')
+    ap.add_argument('--render-samples', type=int, default=16, help='rays per pixel for room images, 1 to 512')
     ap.add_argument('--check', action='store_true', help='open the finished tour and test every room, the walk and the phone layout')
     ap.add_argument('--edit', action='store_true', help='generate an offline visual editor beside the tour')
     ap.add_argument('--review', action='store_true', help='also write a second tour on which a client can pin comments and sign off')
@@ -38,6 +43,10 @@ def main():
     ap.add_argument('--vr', action='store_true', help='show the built tour to a headset in the same Wi-Fi')
     ap.add_argument('--projects', metavar='DIR', type=Path, default=HOME, help='folder that holds the projects, if not the one beside this file')
     a = ap.parse_args()
+    if a.room and not (a.render or a.panorama):
+        ap.error('--room needs --render or --panorama')
+    if (a.render or a.panorama) and (a.vr or a.new or a.studio):
+        ap.error('Run --render or --panorama separately from --vr, --new and --studio.')
     root = a.projects.expanduser().resolve()
     if a.dxf and not a.new:
         ap.error('--dxf starts a new project: add --new "Name"')
@@ -96,6 +105,13 @@ def main():
         except (studio.StudioError, OSError) as error:
             sys.exit(str(error))
     out.mkdir(parents=True, exist_ok=True)
+    if a.render or a.panorama:
+        from plan2tour import render
+        try:
+            shots = render.run(m, out/'renders', a.room, a.render, a.panorama, a.render_width, a.render_samples)
+        except (render.RenderError, OSError) as error:
+            sys.exit(f'Render failed: {error}')
+        print(f'  {len(shots)} room images: {out / "renders/gallery.html"}')
     if a.edit:
         from plan2tour import editor
         editor.write(m, out / 'editor.html')
