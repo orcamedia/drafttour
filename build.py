@@ -5,6 +5,7 @@
   .venv/bin/python build.py acme-house --bake    also work out the realistic light in Blender (a few minutes)
   .venv/bin/python build.py acme-house --check   also test the finished tour in a browser
   .venv/bin/python build.py acme-house --vr      show the built tour on a VR headset in the same Wi-Fi
+  .venv/bin/python build.py --studio             choose, start and edit projects in the browser
   .venv/bin/python build.py --new "Acme House"   start projects/acme-house from the example
   .venv/bin/python build.py --new "Acme House" --dxf plan.dxf    start from a client's CAD drawing
 
@@ -40,7 +41,7 @@ def main():
     ap.add_argument('--packet-photo', nargs=2, action='append', metavar=('ROOM', 'IMAGE'), help='embed a room render in the packet (repeat for other rooms)')
     ap.add_argument('--review', action='store_true', help='also write a second tour on which a client can pin comments and sign off')
     ap.add_argument('--draft', type=Path, help='build an exported YAML draft into output/draft without replacing plan.yaml')
-    ap.add_argument('--studio', action='store_true', help='open the local editor with GitHub Pages publishing')
+    ap.add_argument('--studio', action='store_true', help='open the local editor. Without a project it shows all of them')
     ap.add_argument('--pages-repo', metavar='OWNER/REPOSITORY', help='with --studio: the GitHub Pages repository that tours may be published to. Without it, publishing is off')
     ap.add_argument('--vr', action='store_true', help='show the built tour to a headset in the same Wi-Fi')
     ap.add_argument('--projects', metavar='DIR', type=Path, default=HOME, help='folder that holds the projects, if not the one beside this file')
@@ -79,6 +80,14 @@ def main():
             (to / 'plan.yaml').write_text(re.sub(r'^name:.*$', lambda _: 'name: ' + quoted, src, count=1, flags=re.M))
             print(f'Created {to}/plan.yaml. Edit it, then run: build.py {slug}')
             return
+    if a.studio and not a.project:
+        if a.draft:
+            ap.error('--draft needs the project it belongs to')
+        from plan2tour import studio
+        try:
+            return studio.run(root, a.pages_repo)
+        except (studio.StudioError, OSError) as error:
+            sys.exit(str(error))
     if not a.project:
         ap.error('give a project name, or --new "Name"')
     src = root / a.project / 'plan.yaml'
@@ -103,7 +112,7 @@ def main():
     if a.studio:
         from plan2tour import studio
         try:
-            return studio.run(m, project, a.pages_repo)
+            return studio.run(project.parent, a.pages_repo, project.name, m)
         except (studio.StudioError, OSError) as error:
             sys.exit(str(error))
     out.mkdir(parents=True, exist_ok=True)

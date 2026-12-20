@@ -526,14 +526,14 @@ class EditorBrowser(unittest.TestCase):
         server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
-        server.studio = studio.Studio(model.load(project / 'plan.yaml'), project, None)
+        server.desk = studio.Desk(project.parent, None)
         server.host = f'127.0.0.1:{server.server_port}'
         threading.Thread(target=server.serve_forever, daemon=True).start()
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             saved, reply = Path(folder) / 'packet.html', Path(folder) / 'reply.html'
             browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
             page = browser.new_page(viewport=dict(width=1280, height=800))
-            page.goto(f'http://{server.host}/')
+            page.goto(f'http://{server.host}/p/reef-house/')
             page.click('#generateTour')
             expect(page.locator('#clientPacket')).to_be_enabled(timeout=30000)
             with page.expect_download(timeout=60000) as download:
@@ -583,7 +583,7 @@ class EditorBrowser(unittest.TestCase):
         server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
-        server.studio = studio.Studio(model.load(projects / '_starter/plan.yaml'), projects / '_starter', None)
+        server.desk = studio.Desk(projects, None)
         server.host = f'127.0.0.1:{server.server_port}'
         threading.Thread(target=server.serve_forever, daemon=True).start()
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
@@ -594,7 +594,7 @@ class EditorBrowser(unittest.TestCase):
             page.set_default_timeout(20000)
             errors = []
             page.on('pageerror', lambda error: errors.append(str(error)))
-            page.goto(f'http://{server.host}/')
+            page.goto(f'http://{server.host}/p/_starter/')
             before = page.evaluate('yaml()')
             page.click('#importFile')
             page.set_input_files('#file', base / 'flat.dxf')
@@ -629,6 +629,83 @@ class EditorBrowser(unittest.TestCase):
             page.click('#closeTour')
             page.click('#undo')
             self.assertEqual(page.evaluate('yaml()'), before)
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_projects_and_saving(self):
+        source = Path(__file__).resolve().parents[1] / 'projects'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            projects = base / 'projects'
+            (projects / '_starter').mkdir(parents=True)
+            (projects / '_starter/plan.yaml').write_text((source / '_starter/plan.yaml').read_text())
+            cad.draw(model.load(source / 'lagoon-apartment/plan.yaml'), base, 'flat')
+            server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            server.desk = studio.Desk(projects, None)
+            server.host = f'127.0.0.1:{server.server_port}'
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            browser = runtime.chromium.launch()
+            page = browser.new_page()
+            page.set_default_timeout(20000)
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(f'http://{server.host}/')
+            expect(page.locator('#none')).to_be_visible()
+            page.set_input_files('#file', base / 'flat.dxf')
+            page.fill('#name', 'Sea view')
+            page.click('#create')
+            page.wait_for_url('**/p/sea-view/')
+            expect(page.locator('#importNow')).to_be_enabled(timeout=20000)
+            page.click('#importNow')
+            expect(page.locator('#title')).to_have_text('Sea view')
+            page.click('#save')
+            expect(page.locator('#save')).to_have_text('Saved')
+            file = projects / 'sea-view/plan.yaml'
+            self.assertGreater(len(model.load(file).doors), 2)
+            self.assertNotIn('data:image', file.read_text())
+            page.reload()                                  # no warning, no second import, and the drawing is still there
+            expect(page.locator('#drawing image')).to_be_visible()
+            expect(page.locator('#importDialog')).to_be_hidden()
+            expect(page.locator('#save')).to_be_disabled()
+            count = len(yaml.safe_load(file.read_text())['items'])
+            page.click('#add')
+            expect(page.locator('#save')).to_have_text('Save')
+            file.write_text(file.read_text() + '# by hand\n')
+            page.keyboard.press('Control+s')
+            expect(page.locator('#saveHeading')).to_have_text('The plan changed on disk')
+            self.assertEqual(len(yaml.safe_load(file.read_text())['items']), count)
+            page.click('#saveGo')
+            expect(page.locator('#save')).to_have_text('Saved')
+            self.assertEqual(len(yaml.safe_load(file.read_text())['items']), count + 1)
+            self.assertIn('# by hand', file.read_text())
+            page.click('#undo')
+            expect(page.locator('#save')).to_have_text('Save')
+            page.click('#browseLighting')                  # a slider that is still held while saving
+            move = "v=>{const i=document.querySelector('#light-exposure');i.value=v;i.dispatchEvent(new Event('input',{bubbles:true}));}"
+            page.evaluate(move, 1.3)
+            page.keyboard.press('Control+s')
+            expect(page.locator('#save')).to_have_text('Saved')
+            page.evaluate(move, 1.6)
+            expect(page.locator('#save')).to_have_text('Save')
+            page.click('#save')
+            expect(page.locator('#save')).to_have_text('Saved')
+            page.reload()                                  # more steps than undo keeps, before anything was saved here
+            page.evaluate('()=>{for(let n=0;n<105;n++)edit(()=>{plan.items[0].at[0]+=1});while(past.length)document.querySelector("#undo").onclick();}')
+            expect(page.locator('#save')).to_have_text('Save')
+            page.click('#save')
+            expect(page.locator('#save')).to_have_text('Saved')
+            page.click('#home')
+            expect(page.locator('#mine a')).to_have_count(1)
+            page.click('#examples a')
+            page.click('#add')
+            page.click('#save')
+            page.fill('#saveName', 'My copy')
+            page.click('#saveGo')
+            page.wait_for_url('**/p/my-copy/')
+            self.assertEqual(model.load(projects / 'my-copy/plan.yaml').name, 'My copy')
+            self.assertEqual((projects / '_starter/plan.yaml').read_text(), (source / '_starter/plan.yaml').read_text())
             self.assertEqual(errors, [])
             browser.close()
 

@@ -17,12 +17,13 @@ class StudioTests(unittest.TestCase):
         self.project = Path(__file__).resolve().parents[1] / 'projects/_starter'
         source = self.project / 'plan.yaml'
         self.raw = yaml.safe_load(source.read_text())
-        self.session = studio.Studio(model.load(source), self.project, 'example/plans')
+        self.desk = studio.Desk(self.project.parent, 'example/plans')
+        self.session = self.desk.studio('_starter')
 
     def request(self, path, body, **overrides):
         # Run the actual request handler without opening a listening socket.
         handler = studio.Handler.__new__(studio.Handler)
-        handler.server = SimpleNamespace(studio=self.session, host='127.0.0.1:7890')
+        handler.server = SimpleNamespace(desk=self.desk, host='127.0.0.1:7890')
         data = body.encode()
         handler.path = path
         handler.headers = {'Host': handler.server.host, 'Origin': 'http://' + handler.server.host,
@@ -86,7 +87,8 @@ class StudioTests(unittest.TestCase):
 
     @patch('plan2tour.studio.github')
     def test_publishing_needs_a_repository(self, gh):
-        self.session = studio.Studio(model.load(self.project / 'plan.yaml'), self.project, None)
+        self.desk = studio.Desk(self.project.parent, None)
+        self.session = self.desk.studio('_starter')
         status, _, _, key = self.request('/generate', yaml.safe_dump(self.raw))
         self.assertEqual(status, 200)
         status, body = self.request('/publish', key)

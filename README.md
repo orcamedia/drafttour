@@ -438,13 +438,29 @@ Neither mode bakes new lighting. Regenerate older editor files to get the new bu
 After setting up the virtual environment, double-click **Open Studio.command** on macOS
 or run one of these commands. Leave the terminal open while editing. Press Ctrl+C to stop.
 
-    .venv/bin/python build.py _starter --studio
-    .venv/bin/python build.py _starter --studio --draft ~/Downloads/draft.yaml
+    .venv/bin/python build.py --studio                 # all projects
+    .venv/bin/python build.py acme-house --studio      # one project
+    .venv/bin/python build.py acme-house --studio --draft ~/Downloads/draft.yaml
+
+The start screen lists your projects. To start a new one, type a name, or drop a DXF or a picture of a plan there and check the
+import that opens. Without a drawing you begin with an empty room.
+
+**Save** (Cmd+S or Ctrl+S) checks the plan and writes it to `plan.yaml` in the project folder:
+
+- Comments stay with every setting you did not change. Comments inside a changed list, such as `walls`, are lost. In a plan
+  with several floors, `floors` counts as one setting.
+- The version before each save goes into `backups/` in the project folder. The first one and the last 20 are kept.
+  To go back to one, copy it over `plan.yaml` and reload the page.
+- If `plan.yaml` was changed elsewhere in the meantime, Studio asks before replacing it.
+- The examples are never changed: saving one makes a new project. The same goes for a folder whose name starts with `_`,
+  such as a template of your own. Its logo, pictures and 3D models are copied along.
+- A tracing image is kept as a file in `source/`, not inside `plan.yaml`.
+- Drawings and the built tour in `output/` are not updated by saving. Run `build.py acme-house` for those.
 
 Studio listens only on the local machine. For publishing, sign in with GitHub CLI
 (`gh auth login`) and name the repository when you start Studio:
 
-    .venv/bin/python build.py _starter --studio --pages-repo OWNER/REPOSITORY
+    .venv/bin/python build.py --studio --pages-repo OWNER/REPOSITORY
 
 There is no default, so a plan cannot become public in the wrong place. Without a name you can
 still edit, generate and download. The repository needs a branch-based
@@ -463,7 +479,7 @@ Open any generated editor and drop a file onto the page or choose **Import**. Fi
 your device. The browser accepts one file at a time up to 16 MB. Check the preview and choose
 **New draft** for a rectangular footprint with one room or **Current floor** to keep your layout.
 A new draft is as large as the walls that were found. Make an L-shaped building with **Add step** under **Footprint**.
-You can undo the import. Only an exported draft saves your changes.
+You can undo the import. Choose **Save** in Studio, or **Export YAML** in an editor opened from disk, to keep your changes.
 
 - **PNG, JPEG or WebP** up to 16 megapixels. Click the two ends of a known distance on the
   preview and enter its length in mm, or enter the full width of the image. For an existing
@@ -501,7 +517,7 @@ You can undo the import. Only an exported draft saves your changes.
   blocks are read together, by the same importer as `--dxf`. Check the preview and the list under it. If a layer was
   read wrongly, open **Layers in this drawing** and choose what it holds. The result is a new draft with the drawing underneath;
   **Undo** brings the earlier plan back. Furniture drawn as loose lines is not placed, but stays visible in the tracing image.
-  The limits under [Start from a CAD drawing](#start-from-a-cad-drawing-dxf) apply here too. Nothing is saved in the project until you export the YAML.
+  The limits under [Start from a CAD drawing](#start-from-a-cad-drawing-dxf) apply here too. Nothing is saved in the project until you choose **Save**.
 - **DXF, walls from one layer**. The only choice in an editor opened from disk. Choose the wall layer, confirm the drawing units and set the centreline thickness.
   The browser reads straight model-space LINE and LWPOLYLINE entities. Select **Fill orthogonal
   outlines** for closed wall profiles such as the exported A-WALL layer. Coordinates start at
@@ -547,7 +563,7 @@ Changing length holds the start fixed.
 A dimension at an angle has a length and an offset from the two points it measures. **Horizontal** and **Vertical** add dimensions at the
 centre of the view. Use **Fit** to bring off-screen measurements into view.
 
-Choose **Export YAML** before closing or reloading; the page warns you if you have not. The downloaded draft contains the plan settings
+In an editor opened from disk, choose **Export YAML** before closing or reloading; the page warns you if you have not. The downloaded draft contains the plan settings
 without the original comments or formatting. Build it separately to validate the layout and continue editing.
 
     .venv/bin/python build.py _starter --draft ~/Downloads/draft.yaml --edit
