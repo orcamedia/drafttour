@@ -27,8 +27,16 @@ it is the reference for the format. Replace the example's contents, do not add t
   open-plan rooms were divided, and ask for the heights. If no walls are found, use the printed layer list with
   `--layer "NAME=wall"`. A wrong overall size means a wrong unit: add `--units`. To import again, delete the new project
   folder first, but only if nobody has edited it. A DWG has to be saved as DXF by the person first.
+- The DXF draft also has angled and curved walls, sliding and folding doors, and stairs. Check these by eye:
+  - Stairs are written as comments, because a plan with one floor cannot have them. Put them in the lower of the two floors
+    and take the `#` away. Where `CHECK up` is written, the direction is a guess: look at the drawing or ask.
+  - A folding door drawn shut does not show its side or the end it stacks to: check `swing` and `hinge`.
+  - Import one floor at a time, each as its own project. Then join the drafts under `floors` in one `plan.yaml`. Every draft
+    starts at its own top left corner, so shift all positions of a smaller floor until the same stairs lie on top of each
+    other. The stairs are often drawn on both floors: keep only those of the lower one. Room names must differ between floors.
 - Without a DXF, look at the whole image, then enlarged crops of every part. List each written dimension, wall, door and its swing (or `slide`),
   window, column and fixture.
+- If the scan is crooked, straighten the image before you measure: one degree moves the end of a 10 m wall by 175 mm.
 - Get `mm_per_px` from the longest written dimension and confirm it on two others, across and down.
 - Add up each chain of dimensions. If it does not match the overall size, keep the figure as written, mark it with
   `suffix: "*"`, explain it in `notes` and tell the person. Never change a written figure silently.
@@ -39,12 +47,14 @@ it is the reference for the format. Replace the example's contents, do not add t
   stairs are supported: the starter file explains them and `SKILL/projects/reef-house/plan.yaml` is a complete example.
 - With several floors, find what lines up on all of them (stairs, outside walls, columns) and measure every floor from the
   same corner. Read the stairs' direction from the arrow on the plan: it points up unless it says down.
-- Not supported: sloped ceilings, rooms two storeys high, spiral stairs, lifts. Say so before starting. A folding door is `fold: true`.
+- Not supported: sloped ceilings, rooms two storeys high, lifts, and stairs that are spiral, at an angle or have three flights. Say so before starting. A folding door is `fold: true`.
 - Put `~` before room sides you scaled from the image.
 - Draw what the plan shows. Furniture you add gets `added: true`.
 - For a more realistic look, give items a `model` from the library (listed in the README under Realistic furniture), where one fits the style.
   Build a kitchen as a list of units in the order of the plan (sink under the window, hob under the hood), not as one plain block.
-  Use a brand's own model only if the person has the right to share it.
+  For the person's own furniture, put the `.glb` file in the project folder and write `model: chair.glb`. It has to be plain glTF 2.0
+  in metres, without compression. Above 20,000 triangles it is slow on phones, above 200,000 it is refused.
+  Use a brand's own model only if the person has the right to share it: the tour contains it.
 - Do not invent doors or walls. If something is unclear, choose the likeliest reading, put it in `notes`, and ask.
 - Copy the image into the project folder and fill in `reference`, so the tracing can be checked.
 
@@ -52,12 +62,29 @@ it is the reference for the format. Replace the example's contents, do not add t
 
     SKILL/.venv/bin/python SKILL/build.py --projects . project-name
 
-Fix every error and `check:` warning. Open `output/check-against-original.png` and compare it with the plan: walls are
-red, windows and furniture blue, doors green. Correct anything more than a wall's thickness out, then build again.
+Fix every error and `check:` warning. If it says that an open door closes off a room, or that the foot of the stairs cannot
+be reached, the tour will get stuck there: check the door's swing and the stairs against the plan, and ask before you change
+what is drawn.
+
+Open `output/check-against-original.png` and compare it with the plan: walls are red, windows and furniture blue, doors green.
+Correct anything more than a wall's thickness out, then build again.
 Also look at the A3 sheet (`.png`) for overlapping text.
 
-If the person wants to move walls, openings, furniture, rooms or dimensions by hand, or walk through a change, add `--edit` and give them `output/editor.html`. It exports a
-draft without the comments of `plan.yaml`: build it with `--draft FILE` first, and replace `plan.yaml` only when they approve it.
+### When the person wants to edit by hand
+
+Add `--edit` and give them `output/editor.html`. It works offline. In it they can:
+
+- move walls, openings, furniture, rooms and dimensions, and walk through a change
+- add floors and straight, L or U stairs under **Floors & stairs**
+- import their own furniture (GLB or glTF) under **3D furniture**
+- start from an image with **Import**: after setting the scale, Detect finds walls, doors, windows and stairs, and straightens
+  a scan up to 5° off level. Rooms are not detected. Detected stairs wait under **Floors & stairs** until there is a floor above.
+
+It exports a draft without the comments of `plan.yaml`. Build it with `--draft FILE` first, and replace `plan.yaml` only
+when they approve it. Two things to look for in a draft:
+
+- `# stairs:` at the end: stairs from a scan that have no floor to lead to yet. Add them as you would from a DXF.
+- `custom_models:` holds the furniture they imported, as long lines of data. Keep it as it is and do not print it.
 
 ## 4. Check the tour
 
