@@ -1,6 +1,6 @@
 // Virtual reality for headsets such as Meta Quest, through the browser (WebXR). app.js hands over what is needed.
 // Point and release the trigger to move. Left stick walks, right stick turns. A or X, or pointing up, opens the room list.
-function setupVR({ T, rend, scene, cam, rooms, doors, floor, setFloor, showFloors, stairs, stepAt, ok, near, me, face, tour, accent, walls, adapt, begin, finish, sizes, button, say }) {
+function setupVR({ T, rend, scene, cam, rooms, doors, floor, setFloor, showFloors, stairs, lifts = [], stepAt, ok, near, me, face, tour, accent, walls, adapt, begin, finish, sizes, button, say }) {
 const M = v => v / 1000, v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), UP = v3(0, 1, 0);
 const supported = navigator.xr?.isSessionSupported ? navigator.xr.isSessionSupported('immersive-vr').catch(() => false) : Promise.resolve(false);
 const headset = /OculusBrowser|Quest|PicoBrowser/.test(navigator.userAgent);
@@ -70,7 +70,7 @@ const draw = () => { const g = cv.getContext('2d'), here = rooms.find(r => r.nam
     g.fillText(b.text, x + 28, y + h / 2, w - 56);
   });
   g.fillStyle = '#6f675d'; g.font = '400 30px ' + F;
-  g.fillText('Trigger or pinch to choose, open doors or teleport. Right stick turns 30°.', 48, PY - 92, PX - 96);
+  g.fillText('Trigger or pinch to choose, open doors, teleport or take a lift. Right stick turns 30°.', 48, PY - 92, PX - 96);
   g.fillText('A or X opens this menu. B or Y visits the next room.', 48, PY - 48, PX - 96);
   tex.needsUpdate = true;
 };
@@ -86,6 +86,9 @@ const open = (a, b) => doors.clearPath(floor(), a, b) && !walls().some(([c, d]) 
 // pointing at stairs takes the visitor to their other end: gliding up steps makes many people sick
 const onStairs = (p, Y) => stairs.find(q => { const own = floor(); if (q.lo !== own && q.hi !== own) return false; const h = stepAt(q, p.x * 1000, p.z * 1000); return h !== null && p.y < Y + (q.hi === own ? 0 : M(h)) + .05; });
 const climb = ({ q, up }) => { const [a, b] = up ? q.head : q.foot, p = up ? q.line.at(-1) : q.line[0]; setFloor((up ? q.hi : q.lo).i); const [x, d] = near(a, b); place(x, d, Math.atan2(-(a - p[0]), -(b - p[1]))); };
+// pointing into a lift takes the visitor to its next floor: up one by one, and from the top down to the lowest
+const onLift = (x, d) => lifts.find(l => l.floors.includes(floor()) && x > l.inner[0] && x < l.inner[2] && d > l.inner[1] && d < l.inner[3]);
+const ride = l => { setFloor(l.floors[(l.floors.indexOf(floor()) + 1) % l.floors.length].i); const [x, d] = near(...l.front); place(x, d, Math.atan2(-(x - l.inside[0]), -(d - l.inside[1]))); };
 // where the pointer lands: the list, a free bit of floor, nowhere, or up at the ceiling
 const point = (h, selecting = false) => { const o = h.getWorldPosition(v3()), dir = v3(0, 0, -1).transformDirection(h.matrixWorld);
   if (panel.visible) { const ray = new T.Raycaster(o, dir), hit = ray.intersectObject(panel)[0]; if (hit) { const x = hit.uv.x * PX, y = (1 - hit.uv.y) * PY, i = buttons.findIndex(b => b.contains(x, y)); return { kind: 'list', i, path: [...Array(DOTS)].map((_, k) => o.clone().lerp(hit.point, k / (DOTS - 1))) }; } }
@@ -97,8 +100,9 @@ const point = (h, selecting = false) => { const o = h.getWorldPosition(v3()), di
   if (dir.y > .6) return { kind: 'up', path: [] };
   const path = [], Y = floor().y; let p = o.clone(), v = dir.clone().multiplyScalar(6.5), q = null; for (let k = 0; k < 90 && p.y > Y && !(q = onStairs(p, Y)); k++) { path.push(p.clone()); v.y -= 9.8 * .02; p = p.clone().addScaledVector(v, .02); }
   q ||= onStairs(p, Y); const bend = () => [...Array(DOTS)].map((_, k) => (path[Math.floor(k * (path.length - 1) / (DOTS - 1))] || p)); if (q) { const up = q.lo === floor(), [x, d] = up ? q.foot : q.head; return { kind: 'stairs', good: Math.hypot(x - me.x, d - me.d) < 4500 && open([me.x, me.d], [x, d]), q, up, x: p.x * 1000, d: p.z * 1000, y: p.y, path: bend() }; }
+  const l = onLift(p.x * 1000, p.z * 1000); if (l) return { kind: 'lift', l, good: Math.hypot(l.inside[0] - me.x, l.inside[1] - me.d) < 4500 && open([me.x, me.d], l.inside), x: l.inside[0], d: l.inside[1], path: bend() };
   const x = p.x * 1000, d = p.z * 1000, good = p.y <= Y && ok(x, d) && open([me.x, me.d], [x, d]); return { kind: 'floor', good, x, d, path: bend() }; };
-const choose = () => { const a = aim = point(hands[active],true); if (a.kind === 'door') doors.toggle(a.item); else if (a.kind === 'list') { buttons[a.i]?.select(); } else if (a.kind === 'up') show(true); else if (panel.visible) show(false); else if (a.kind === 'stairs') { if (a.good) climb(a); } else if (a.good) place(a.x, a.d); };
+const choose = () => { const a = aim = point(hands[active],true); if (a.kind === 'door') doors.toggle(a.item); else if (a.kind === 'list') { buttons[a.i]?.select(); } else if (a.kind === 'up') show(true); else if (panel.visible) show(false); else if (a.kind === 'stairs') { if (a.good) climb(a); } else if (a.kind === 'lift') { if (a.good) ride(a.l); } else if (a.good) place(a.x, a.d); };
 
 const tick = t => { const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; const s = rend.xr.getSession(); if (!s) return;
   if (s.visibilityState !== 'visible') { held = false; turned = false; last = 0; return; }
@@ -112,7 +116,7 @@ const tick = t => { const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; 
   track(); showFloors(); doors.shown();
   if (doors.step(dt, floor(), [me.x,me.d])) rend.shadowMap.needsUpdate = true;
   adapt(dt); rig.updateMatrixWorld(true); aim = hands[active].src && hands[active].visible ? point(hands[active]) : null;
-  const list = aim?.kind === 'list', ground = (aim?.kind === 'floor' || aim?.kind === 'stairs') && held && !panel.visible, i = list ? aim.i : -1; if (panel.visible && i !== hover) { hover = i; draw(); }
+  const list = aim?.kind === 'list', ground = (aim?.kind === 'floor' || aim?.kind === 'stairs' || aim?.kind === 'lift') && held && !panel.visible, i = list ? aim.i : -1; if (panel.visible && i !== hover) { hover = i; draw(); }
   dots.visible = list || ground || aim?.kind === 'door'; if (dots.visible) { dots.material = list || aim.good ? on : off; const q = new T.Matrix4(); aim.path.forEach((p, k) => dots.setMatrixAt(k, q.makeTranslation(p.x, p.y, p.z))); dots.instanceMatrix.needsUpdate = true; } spot.visible = ground && aim.good; if (spot.visible) spot.position.set(M(aim.x), (aim.y ?? floor().y) + .03, M(aim.d));
   rend.render(scene, cam); };
 

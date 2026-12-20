@@ -1,0 +1,162 @@
+// Rooms with their own ceiling: the same sums as plan2tour/ceilings.py, so that a draft shows what the build will make.
+const ceilingWays={right:[0,1],left:[0,-1],down:[1,1],up:[1,-1]};
+const headRoom=1850;
+const ceilingLow=(planes,[x,y])=>Math.min(...planes.map(([a,b,c])=>a+b*x+c*y));
+function ceilingPlanes(room){ // null without one, [] when open to the floor above
+  const o=room.ceiling;
+  if(o===undefined) return null;
+  if(o==='open') return [];
+  if(typeof o==='number') return [[o,0,0]];
+  const over=o.over||bounds(roomRings(room).flat()), k=o.ridge==='across'?1:0;
+  const ways=o.rise?[[ceilingWays[o.rise],1]]:[[[k,1],2],[[k,-1],2]];
+  return ways.map(([[k,s],times])=>{
+    const g=s*times*(o.high-o.low)/(over[k+2]-over[k]), a=o.low-g*(s>0?over[k]:over[k+2]);
+    return k?[a,0,g]:[a,g,0];
+  });
+}
+// The part of a shape without hollows where plane p is not above plane q.
+function ringUnder(ring,p,q){
+  const f=([x,y])=>p[0]-q[0]+(p[1]-q[1])*x+(p[2]-q[2])*y, out=[];
+  ring.forEach((a,i)=>{
+    const b=ring[(i+1)%ring.length],u=f(a),v=f(b);
+    if(u<=0) out.push(a);
+    if(u*v<0) out.push([a[0]+(b[0]-a[0])*u/(u-v),a[1]+(b[1]-a[1])*u/(u-v)]);
+  });
+  return out.length>2?out:null;
+}
+// The outer edges of a room as short pieces [from, to, inside on the right], cut wherever something beside them changes.
+function roomEdges(room,marks){
+  const rings=roomRings(room), inside=p=>inRoom(room,p), out=[];
+  for(const ring of rings) ring.forEach((a,i)=>{
+    const b=ring[(i+1)%ring.length],long=gapTo(a,b);
+    if(long<1) return;
+    const put=t=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t], n=[-(b[1]-a[1])/long,(b[0]-a[0])/long], cuts=[0,1];
+    for(const p of [...rings.flat(),...marks]){
+      const t=((p[0]-a[0])*(b[0]-a[0])+(p[1]-a[1])*(b[1]-a[1]))/long**2;
+      if(t>1e-6&&t<1-1e-6) cuts.push(t);
+    }
+    cuts.sort((s,t)=>s-t);
+    for(let j=1;j<cuts.length;j++){
+      const [s,t]=[cuts[j-1],cuts[j]], [x,y]=put((s+t)/2);
+      if((t-s)*long<1) continue;
+      const right=inside([x+n[0]*2,y+n[1]*2]), left=inside([x-n[0]*2,y-n[1]*2]);
+      if(right!==left) out.push(right?[put(s),put(t),n]:[put(t),put(s),[-n[0],-n[1]]]);
+    }
+  });
+  return out;
+}
+// Upright faces between a ceiling and what is beside it: [x, y, x, y, four heights].
+function ceilingFaces(room,planes,others,normal){
+  const out=[], flat=[[normal,0,0]];
+  for(const [a,b,n] of roomEdges(room,others.flatMap(o=>roomRings(o.room).flat()))){
+    const mid=[(a[0]+b[0])/2-n[0]*2,(a[1]+b[1])/2-n[1]*2], beside=others.find(o=>inRoom(o.room,mid)), next=beside?.planes||flat;
+    const all=[...planes,...next,...flat], cuts=[0,1];
+    all.forEach((p,i)=>all.slice(i+1).forEach(q=>{
+      const [u,v]=[a,b].map(([x,y])=>p[0]-q[0]+(p[1]-q[1])*x+(p[2]-q[2])*y);
+      if(u*v<0) cuts.push(u/(u-v));
+    }));
+    cuts.sort((s,t)=>s-t);
+    for(let j=1;j<cuts.length;j++){
+      const [p,q]=[cuts[j-1],cuts[j]].map(t=>a.map((v,k)=>v+(b[k]-v)*t));
+      const [h0,h1]=[p,q].map(k=>ceilingLow(planes,k)), [n0,n1]=[p,q].map(k=>ceilingLow(next,k));
+      if(h0+h1>n0+n1+2) out.push([...p,...q,n0,n1,h1,h0]);
+      else if(h0+h1<n0+n1-2&&!beside) out.push([...q,...p,h1,h0,n0,n1]);
+    }
+  }
+  return out.map(f=>f.map(tenth));
+}
+const tallRooms=level=>level.rooms.map(room=>({room,planes:ceilingPlanes(room)})).filter(o=>o.planes);
+// Height of the ceiling over a point on this floor. An open room reaches up to the ceiling above it.
+function ceilingOver(p,i=floor){
+  const o=tallRooms(planAt(i)).find(o=>inRoom(o.room,p));
+  return !o?models[i].ceil:o.planes.length?ceilingLow(o.planes,p):models[i+1]?models[i+1].y-models[i].y+ceilingOver(p,i+1):models[i].ceil;
+}
+function guardRails(room,level,m){ // railings around an opening, where there is floor beside it and no wall
+  const walls=[...level.walls.filter(Array.isArray).map(([x,y,b,d])=>[[x-80,y-80],[b+80,y-80],[b+80,d+80],[x-80,d+80]]),
+    ...level.walls.filter(w=>!Array.isArray(w)).flatMap(w=>w.path.slice(1).map((q,i)=>{const p=w.path[i];return posedBox([(p[0]+q[0])/2,(p[1]+q[1])/2,heading(p,q)],[-gapTo(p,q)/2,-(w.thickness||100)/2-80,gapTo(p,q)/2,(w.thickness||100)/2+80]);}))];
+  const holes=m.voids.filter(v=>!v.open).map(v=>v.ring);
+  return roomEdges(room,[...walls,...holes].flat()).filter(([a,b,n])=>{
+    const mid=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+    return gapTo(a,b)>150&&!walls.some(r=>insideRing(r,mid))&&!holes.some(r=>insideRing(r,[mid[0]-n[0]*20,mid[1]-n[1]*20]));
+  }).map(([a,b])=>[...a,...b].map(Math.round));
+}
+// Bring the ceilings and the openings between floors up to date with the plan. A floor that did not change keeps what the build made.
+const ceilingText=new WeakMap();
+const ceilingKey=i=>{const l=planAt(i),u=i?planAt(i-1):null,f=q=>q.rooms.filter(r=>r.ceiling!==undefined).map(r=>[r.ceiling,roomRings(r)]);return JSON.stringify([f(l),u&&f(u).filter(r=>r[0]==='open'),l.outline,l.walls,models[i].stairs.map(s=>s.hole),i&&models[i-1].stairs.map(s=>s.hole),models[i].y]);};
+function syncCeilings(){
+  models.forEach((m,i)=>{
+    const key=ceilingKey(i);
+    if(ceilingText.get(m)===key) return;
+    const first=!ceilingText.has(m)&&DATA.models.includes(m);
+    ceilingText.set(m,key);
+    if(first) return;
+    const level=planAt(i), rooms=tallRooms(level), tall=rooms.filter(o=>o.planes.length), under=i?tallRooms(planAt(i-1)).filter(o=>!o.planes.length):[], had=m.tops||m.open||m.voids.some(v=>v.open);
+    if(!rooms.length&&!under.length&&!had) return;
+    const rings=list=>list.flatMap(o=>roomRings(o.room));
+    m.tops=tall.flatMap(({room,planes})=>combineRings(roomRings(room),[]).flatMap(([ring])=>planes.map((p,k)=>({plane:p,ring:planes[1]?ringUnder(ring,p,planes[1-k]):ring})).filter(o=>o.ring).map(({plane,ring})=>({polys:[[ring]],plane}))));
+    m.caps=[];
+    m.rises=tall.flatMap(o=>ceilingFaces(o.room,o.planes,tall.filter(q=>q!==o),m.ceil));
+    m.open=rooms.filter(o=>!o.planes.length&&models[i+1]).map(({room})=>({polys:combineRings(roomRings(room),[]),rise:models[i+1].y-m.y,top:models[i+1].y-m.y+models[i+1].ceil}));
+    m.roof=combineRings([m.outline],[...m.stairs.map(s=>s.hole),...rings(rooms)]);
+    if(!m.tops.length){delete m.tops;delete m.caps;delete m.rises;}
+    if(!m.open.length) delete m.open;
+    m.voids=m.voids.filter(v=>!v.open);
+    const closed=m.voids;
+    for(const {room} of under){const rails=guardRails(room,level,{voids:closed});roomRings(room).forEach((ring,k)=>m.voids=[...m.voids,{ring,rails:k?[]:rails,open:1}]);}
+    m.floor=combineRings([m.outline],m.voids.map(v=>v.ring));
+    if(i){const lower=models[i-1].outline,drop=m.slab?.drop??m.y-models[i-1].y-models[i-1].ceil;m.slab={drop,over:combineRings([m.outline],[lower]),polys:combineRings([m.outline,lower],m.voids.map(v=>v.ring))};}
+  });
+}
+function hangFittings(){ // lamps follow the ceiling above them
+  const shafts=liftsOn(), clear=f=>!shafts.some(({at:[x,y,b,d]})=>f.at?f.at[0]>x&&f.at[0]<b&&f.at[1]>y&&f.at[1]<d:overlaps([Math.min(f.line[0],f.line[2])-1,Math.min(f.line[1],f.line[3])-1,Math.max(f.line[0],f.line[2])+1,Math.max(f.line[1],f.line[3])+1],[x,y,b,d]));
+  return M.fittings.filter(clear).map(f=>{
+    const spots=f.line?[f.line.slice(0,2),f.line.slice(2)]:f.at.length===2?[f.at]:[f.at.slice(0,2),f.at.slice(2)], {top,...rest}=f, now=tenth(Math.min(...spots.map(p=>ceilingOver(p))));
+    return now===M.ceil?rest:{...rest,top:now,...(f.type==='pendant'?{height:Math.min(f.height??1950,now-150)}:{})};
+  });
+}
+// Places where the ceiling is too low to walk under.
+const lowPlaces=()=>tallRooms(plan).flatMap(({room,planes})=>roomRings(room).flatMap(ring=>planes.map(p=>ringUnder(ring,p,[headRoom,0,0])).filter(Boolean)));
+// The walls of an open room between this floor's ceiling and the one above, for the walk on this floor.
+const openShafts=()=>tallRooms(plan).filter(o=>!o.planes.length&&models[floor+1]).flatMap(({room})=>{const top=models[floor+1].y-M.y+models[floor+1].ceil;return ceilingFaces(room,[[top,0,0]],[],M.ceil);});
+
+// ---------- settings of the selected room
+const ceilingKind=o=>o===undefined?'floor':o==='open'?'open':typeof o==='number'?'flat':o.rise?'rise':'ridge';
+function ceilingNote(room){
+  const o=room.ceiling, kind=ceilingKind(o);
+  return kind==='floor'?'':kind==='open'?'open to the floor above':kind==='flat'?'ceiling '+o:'ceiling '+o.low+' to '+o.high+(o.rise?' '+{up:'↑',down:'↓',left:'←',right:'→'}[o.rise]:o.ridge==='across'?' ↔ ridge':' ↕ ridge');
+}
+function ceilingFields(room){
+  const o=room.ceiling,kind=ceilingKind(o),option=(v,text,now)=>`<option value="${v}"${v===now?' selected':''}>${text}</option>`;
+  const field=(id,text,v)=>`<label>${text}<input type="number" id="${id}" value="${v}"></label>`;
+  return '<label>Ceiling<select id="c-kind">'+[['floor',`As the floor · ${M.ceil} mm`],['flat','Own height'],['rise','One slope'],['ridge','Two slopes with a ridge'],...(models[floor+1]||kind==='open'?[['open','Open to the floor above']]:[])].map(([v,t])=>option(v,t,kind)).join('')+'</select></label>'+
+    (kind==='flat'?field('c-flat','Height',o):kind==='rise'||kind==='ridge'?'<div class="row">'+field('c-low','Lowest',o.low)+field('c-high','Highest',o.high)+'</div><label>'+(kind==='rise'?'Goes up to the':'Ridge runs')+'<select id="c-way">'+
+      (kind==='rise'?[['up','Top of the plan'],['right','Right'],['down','Bottom of the plan'],['left','Left']]:[['across','Left to right'],['down','Top to bottom']]).map(([v,t])=>option(v,t,o.rise||o.ridge)).join('')+'</select></label>':'');
+}
+function setCeiling(i,value){ // returns what is wrong, or nothing
+  const ok=v=>Number.isFinite(v)&&v<=30000;
+  if(typeof value==='number'&&(!ok(value)||value<headRoom)) return 'Use a ceiling height from '+headRoom+' mm';
+  if(value?.low!==undefined&&(!ok(value.low)||!ok(value.high)||value.low<200||value.high<=value.low||value.high<headRoom)) return 'The highest point must be above the lowest, and at least '+headRoom+' mm';
+  const {ceiling,...rest}=plan.rooms[i], top=typeof value==='number'?value:value?.high, next=models[floor+1];
+  const room=value===undefined?rest:{...rest,ceiling:value}, above=next&&roomRings(room).some(r=>combineRings([r],[]).some(([q])=>q.some(p=>insideRing(next.outline,p))));
+  if(top&&above&&top>next.y-M.y-50) return 'That reaches into the floor above. Choose "Open to the floor above", or stay under '+(next.y-M.y-50)+' mm';
+  if(value==='open'&&roomRings(room).some(r=>combineRings([r],[next.outline]).some(([q])=>ringArea(q)>.005))) return 'The floor above does not reach over this whole room. Give the height instead';
+  plan.rooms[i]=room;
+  return '';
+}
+function wireCeiling(o){
+  const change=(id,fn)=>{
+    if(!$(id)) return;
+    $(id).onchange=()=>{
+      const before=snapshot(), error=setCeiling(o.i,fn($(id)));
+      if(!error) remember(before);
+      refresh();
+      $('hint').textContent=error||plan.rooms[o.i].name+': '+(ceilingNote(plan.rooms[o.i])||'ceiling as the floor');
+    };
+  };
+  const now=o.room.ceiling, next=models[floor+1], most=next?next.y-M.y-60:Infinity, high=Math.max(Math.min(M.ceil+900,most),headRoom), low=Math.min(M.ceil,high-300,2400);
+  change('c-kind',el=>({floor:undefined,open:'open',flat:M.ceil+300<most?M.ceil+300:M.ceil-300,rise:{low,high,rise:'up'},ridge:{low,high,ridge:'across'}})[el.value]);
+  change('c-flat',el=>el.valueAsNumber);
+  change('c-low',el=>({...now,low:el.valueAsNumber}));
+  change('c-high',el=>({...now,high:el.valueAsNumber}));
+  change('c-way',el=>({...now,[now.rise?'rise':'ridge']:el.value}));
+}

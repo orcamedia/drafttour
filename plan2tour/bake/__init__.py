@@ -21,7 +21,7 @@ from ..model import LIGHT_DEFAULTS
 
 HERE = Path(__file__).parent
 TOP = 3.2                                                  # brightest light that can be stored
-GEOMETRY = 'X Y y ceil doorH outline floor roof plan columns solid leans windows hoods doors partitions items fittings palette sun stairs voids slab'.split()
+GEOMETRY = 'X Y y ceil doorH outline floor roof plan columns solid leans windows hoods doors partitions items fittings palette sun stairs voids slab tops caps rises open lifts'.split()
 
 
 class BakeError(Exception):

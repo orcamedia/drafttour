@@ -83,6 +83,11 @@ def look(page, shots, bad):
                 if not c['free']: bad.append(f'{way} ends inside something')
                 if any(abs(a - b) > .25 for a, b in zip(c['ys'], c['ys'][1:])): bad.append(f'{way}: the height jumps')
                 if up: shot(f'6-stairs-{i + 1}-top', 300)
+        for i, stops in enumerate(g.evaluate('__kit.lifts')):
+            for start, end in [*zip(stops, stops[1:]), (stops[-1], stops[0])]:
+                c = g.evaluate('([i, start, end]) => __kit.ride(i, start, end)', [i, start, end])
+                if c['floor'] != end or not c['free'] or not c['out']: bad.append(f'lift {i + 1} does not take visitors from {floors[start]} to {floors[end]}')
+                if end == stops[1]: shot(f'6-lift-{i + 1}', 300)
         t = g.evaluate('__kit.tour()')
         bad += t['bad']
         if not t['done']: bad.append('the tour does not reach its end')
@@ -94,6 +99,7 @@ def look(page, shots, bad):
         m.tap('#mWalk'); m.wait_for_timeout(900); m.screenshot(path=shots / '8-phone-walk.png')
         box = [m.locator(i).bounding_box() for i in ('#sMove', '#mini', '#sLook')]
         if any(p['x'] + p['width'] > q['x'] for p, q in zip(box, box[1:])) or box[0]['x'] < 0 or box[2]['x'] + box[2]['width'] > 390: bad.append('the joysticks and the map overlap on a phone')
+        m.evaluate("Object.defineProperty(document, 'fullscreenEnabled', {value: false})")    # a window in full screen cannot be resized
         m.tap('#expandWalk')
         if m.is_visible('header'): bad.append('full view did not hide the header')
         m.set_viewport_size(dict(width=780, height=390))

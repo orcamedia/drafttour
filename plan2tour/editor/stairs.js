@@ -1,6 +1,38 @@
+// Steps around a post, the same as stairs.spiral.
+const spiralPost=60,spiralLast=50;
+function spiralStair({at,up,turn='right',leave},rise){
+  const f=unit[up],s=turn==='left'?-1:1,out=leave?unit[leave]:f.map(v=>-v),[x,y,b,d]=at;
+  const c=[(x+b)/2,(y+d)/2],r=Math.min(b-x,d-y)/2,rad=Math.PI/180;
+  if(!at.every(Number.isFinite)||!(r>=600)) throw Error('Spiral stairs need at least 1200 by 1200 mm.');
+  const ties=rise/200,n=Math.max(3,ties%2===.5?Math.floor(ties):Math.round(ties)),way=spiralPost+(r-spiralPost)*.6;
+  const start=Math.atan2(0-f[1],0-f[0])/rad,base=((s*(Math.atan2(out[1],out[0])/rad-start))%360+360)%360;
+  let best=null;
+  for(const sweep of [base,base+360]){
+    if(sweep<180||sweep>360&&rise*360/sweep<1990) continue;
+    const deep=rad*(sweep-spiralLast/2)/(n-1.5)*way;
+    if(!best||best[1]<190) best=[sweep,deep];
+  }
+  if(!best||best[1]<120) throw Error('Make the spiral wider, or let people walk off on another side.');
+  const [sweep,going]=best,step=(sweep-spiralLast/2)/(n-1.5),k=rise/n,m=Math.ceil(sweep/15);
+  const point=(deg,q=r)=>[c[0]+q*Math.cos((start+s*deg)*rad),c[1]+q*Math.sin((start+s*deg)*rad)];
+  const line=[[...point(0),0],...Array.from({length:m+1},(_,i)=>{const t=sweep*i/m;return [...point(t,way),Math.min(rise,k+(rise-k)*t/(sweep-spiralLast/2))];}),[...point(sweep),rise]];
+  const hole=Array.from({length:36},(_,i)=>[c[0]+r*Math.cos(i*10*rad),c[1]+r*Math.sin(i*10*rad)]);
+  const rails=[],end=sweep+spiralLast/2,symbol=[];
+  for(let i=1;i<n-1;i++) rails.push([...point(step*(i-.5)),k*(i+.5),...point(step*(i+.5)),Math.min(rise,k*(i+1.5))]);
+  rails.push([...point(end,spiralPost),rise,...point(end),rise]);
+  const loop=ring=>ring.forEach((p,i)=>symbol.push([...p,...ring[(i+1)%ring.length]]));
+  loop(Array.from({length:36},(_,i)=>point(i*10)));loop(Array.from({length:8},(_,i)=>point(i*45,spiralPost)));
+  for(const t of [...Array.from({length:n},(_,i)=>step*(i-.5)),end]) symbol.push([...point(t,spiralPost),...point(t)]);
+  line.slice(1).forEach(([u,v],i)=>{if(gapTo([u,v],line[i])>1) symbol.push([line[i][0],line[i][1],u,v]);});
+  const last=line.at(-1),dx=Math.cos((start+s*sweep)*rad),dy=Math.sin((start+s*sweep)*rad);
+  for(const sign of [-1,1]) symbol.push([last[0],last[1],last[0]-160*dx+sign*90*dy,last[1]-160*dy-sign*90*dx]);
+  return {at,flights:[],landings:[],rails,line,foot:point(0,r+350),head:point(sweep,r+350),rise,width:r-spiralPost,hole,symbol,going,
+    spiral:{c,r,post:spiralPost,start,way:s,step,n,sweep,last:spiralLast}};
+}
 // Same local coordinates and step allocation as stairs.build. Length runs
 // along the first flight, side runs towards the second flight.
-function staircase({at,up,shape='straight',turn='right',width},rise){
+function staircase({at,up,shape='straight',turn='right',width,leave},rise){
+  if(shape==='spiral') return spiralStair({at,up,turn,leave},rise);
   const f=unit[up],k=turn==='right'?1:-1,r=[-f[1]*k,f[0]*k];
   const [x,y,b,d]=at, L=f[0]?b-x:d-y,W=f[0]?d-y:b-x;
   const origin=[f[0]+r[0]<0?b:x,f[1]+r[1]<0?d:y];
@@ -55,7 +87,11 @@ function staircase({at,up,shape='straight',turn='right',width},rise){
 }
 
 // Leave a gap in the upper guard rail where the last flight arrives.
-function stairOpening({hole,line,width}){
+function stairOpening({hole,line,width,spiral:q}){
+  if(q){ // all around, except where you walk off
+    const free=360-q.last,m=Math.round(free/15),at=t=>{const a=(q.start+q.way*(q.sweep+q.last/2+free*t/m))*Math.PI/180;return [q.c[0]+q.r*Math.cos(a),q.c[1]+q.r*Math.sin(a)];};
+    return {ring:hole,rails:Array.from({length:m},(_,i)=>[...at(i),...at(i+1)])};
+  }
   const rails=[],exit=line.at(-1);
   hole.forEach((p,i)=>{
     const q=hole[(i+1)%hole.length],{l,along,off}=beside(exit,p,q);

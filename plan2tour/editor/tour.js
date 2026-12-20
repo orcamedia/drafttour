@@ -32,7 +32,7 @@ function tourFloor(){
     const {boxes,parts}=openWalls(openings);
     return [...boxes.map(b=>[posedBox([0,0,0],b)]),...parts.map(p=>[posedBox(p.pose,p.box)])];
   };
-  const openings=[...(plan.doors||[]).map((o,i)=>({o,grow:doors[i].frame})),...(plan.windows||[]).map(o=>({o}))];
+  const openings=[...allDoors().map((o,i)=>({o,grow:doors[i].frame})),...(plan.windows||[]).map(o=>({o}))];
   const walls=rings(openings);
   const bands=[{z0:0,z1:900,polys:rings(openings.filter(({o})=>o.swing||(o.sill??(o.glazed?100:900))<900))},
     {z0:900,z1:M.ceil,polys:rings([])}];
@@ -44,7 +44,7 @@ function tourFloor(){
   });
   const extent=bounds([...M.outline,...dims.flatMap(d=>[d.slice(0,2),d.slice(2,4)])]);
   return {...M,sun:all.sun||defaultSun,finishes:plan.finishes||{},y:M.y??0,extent,rooms,items,doors,windows,dims,plan:walls,bands,
-    solid:plan.walls.filter(Array.isArray),leans:openWalls([]).parts.map(p=>posedBox(p.pose,p.box)),grid:{nx,ny,cell:100,runs}};
+    fittings:hangFittings(),lifts:liftData(),solid:boxWalls(),leans:openWalls([]).parts.map(p=>posedBox(p.pose,p.box)),grid:{nx,ny,cell:100,runs}};
 }
 
 function tourData(){
@@ -58,7 +58,7 @@ function tourData(){
     const tour=(all.tour?.length?all.tour:names).filter(n=>names.includes(n));
     const extent=bounds(floors.flatMap(f=>[f.extent.slice(0,2),f.extent.slice(2)]));
     return {name:all.name,X,Y,extent,floors,tour:tour.length?tour:names,
-      start:sheetModel?.start||DATA.starts[0],sun:all.sun||defaultSun,lighting:all.lighting||{},accent:all.accent||'#0a5fd0'};
+      start:startOf(0),sun:all.sun||defaultSun,lighting:all.lighting||{},accent:all.accent||'#0a5fd0'};
   }finally{({floor,M,plan,obstacles}=saved);}
 }
 

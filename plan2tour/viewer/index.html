@@ -34,6 +34,7 @@ hgroup{flex:1 1 200px}h1{font-size:26px;line-height:1.05;margin:0}hgroup p{margi
 #c.note{cursor:crosshair}
 #card h2{margin:0 40px 6px 0;font-size:20px;line-height:1.15}#card p{margin:0}#cf{color:var(--ac);font-weight:600}#ca{color:var(--mute);font-size:14px}#card .go{width:100%;margin-top:12px}
 #x{position:absolute;right:4px;top:4px;width:44px;height:44px;border:0;background:none;font-size:24px}
+#lift{position:absolute;left:50%;width:max-content;top:72px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;max-width:calc(100% - 32px);background:var(--panel);border-radius:8px;padding:6px 6px 6px 14px;box-shadow:0 2px 10px #0003;z-index:2}#lift[hidden]{display:none}#lift span{font-weight:600;margin-right:4px}#lift button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:6px;background:none;font-weight:600}#lift button:disabled{color:var(--mute)}
 #say{position:absolute;left:50%;top:16px;transform:translateX(-50%);margin:0;background:var(--panel);border-radius:6px;padding:9px 14px;font-size:15px;text-align:center;box-shadow:0 2px 10px #0003;width:max-content;max-width:min(460px,calc(100% - 32px));text-wrap:balance;pointer-events:none}body:not(.walking) #say{top:auto;bottom:16px}#say b{color:var(--ac)}
 #walk{position:absolute;inset:auto 0 0;display:flex;justify-content:space-between;align-items:flex-end;padding:16px 16px 30px;pointer-events:none}
 .stick{pointer-events:auto;position:relative;width:120px;height:120px;border-radius:50%;background:color-mix(in srgb,var(--panel) 65%,transparent);border:2px solid color-mix(in srgb,var(--ink) 35%,transparent);touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
@@ -48,7 +49,8 @@ details div{position:absolute;right:16px;bottom:calc(100% + 10px);width:min(460p
 @media(max-width:640px){header{padding:10px 12px}h1{font-size:22px}.seg{width:100%}.seg button{flex:1;padding:0 4px;font-size:15px}footer{padding:6px 12px;gap:0 14px}footer #room{flex:1 1 calc(100% - 160px);min-width:0;order:-2}#qual{order:-1}footer label,summary{font-size:14px;min-height:40px}#tools{inset:10px 12px auto;flex-direction:row;justify-content:center;gap:6px}#tools .btn{padding:0 11px;font-size:15px}#tools{flex-wrap:wrap}#floors{flex-direction:row-reverse;width:100%}#floors button{flex:1;border:0;padding:0 8px;font-size:15px;overflow:hidden;text-overflow:ellipsis}#card{top:auto;bottom:12px;left:12px;width:calc(100% - 24px)}#review{right:12px;bottom:12px;width:calc(100% - 24px);max-height:46vh;padding:8px 12px}body.walking #review{inset:84px 12px auto auto}#review h2{font-size:16px}body.reviewing:not(.walking) #say{bottom:72px}body:has(#card:not([hidden])) #review.shut{display:none}#bNote{height:40px}#walk{padding:10px 8px 28px}.stick{width:104px;height:104px}.stick i{left:26px;top:26px}#mini{width:134px;font-size:13px;padding:5px}}
 #walkOptions{position:absolute;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:6px;max-width:100%}
 #walkOptions button{height:44px;padding:0 12px;font-size:14px;white-space:nowrap;box-shadow:0 2px 10px #0002}
-body.walking:has(#walkOptions:not([hidden])) #say{top:64px}
+body.walking:has(#walkOptions:not([hidden])) #say,body.walking:has(#walkOptions:not([hidden])) #lift{top:64px}
+body:has(#lift:not([hidden])) #say{display:none}
 body.focusWalk header,body.focusWalk footer{display:none}
 body.focusWalk #walk{padding:12px max(10px,env(safe-area-inset-right)) calc(30px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
 #where{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -65,6 +67,7 @@ body.focusWalk #walk{padding:12px max(10px,env(safe-area-inset-right)) calc(30px
   body.walking .seg button{flex:1;padding:0 5px}
   body.walking #room{height:36px}
   body.walking #say{font-size:13px;padding:4px 8px;max-width:55vw}
+  body.walking:has(#walkOptions:not([hidden])) #lift{top:57px;padding:2px 2px 2px 12px}
 }
 </style></head><body>
 <header><hgroup><h1>{{NAME}}</h1><p>{{AREA}}, to scale from the floor plan</p></hgroup>
@@ -73,6 +76,7 @@ body.focusWalk #walk{padding:12px max(10px,env(safe-area-inset-right)) calc(30px
 <svg id="over" aria-hidden="true"><g id="draw" hidden></g><g id="meas"></g></svg><div id="pins"></div><div id="marks"></div>
 <div id="tools"><div id="floors" role="group" aria-label="Floor" hidden></div><button class="btn" id="bMeas" aria-pressed="false">Measure</button><button class="btn" id="bLine" aria-pressed="false" hidden>Line drawing</button><button class="btn" id="bReset">Reset view</button></div>
 <section id="card" hidden aria-live="polite"><button id="x" aria-label="Close room details">×</button><h2 id="cn"></h2><p id="cm"></p><p id="cf"></p><p id="ca"></p><button class="btn go" id="go">Walk into this room</button></section>
+<div id="lift" role="group" aria-label="Lift" hidden></div>
 <p id="say" aria-live="polite">Loading the 3D model</p>
 <div id="walkOptions" role="group" aria-label="Walk controls" hidden>
 <button class="btn" id="expandWalk" aria-pressed="false">Full view</button>
