@@ -68,6 +68,16 @@ it is the reference for the format. Replace the example's contents, do not add t
 - Do not invent doors or walls. If something is unclear, choose the likeliest reading, put it in `notes`, and ask.
 - Copy the image into the project folder and fill in `reference`, so the tracing can be checked.
 
+## Room scanning
+
+Use **Import → Scan a room** for a single-room draft. Choose Plan2Tour Scan
+JSON from the iOS companion or a photo with every floor corner visible and a
+known rectangular reference on the floor. Mark the reference width first, then
+the remaining corners in sequence, then the floor perimeter. Check dimensions,
+wall thickness, ceiling, skipped openings and assumed door swings before creating
+the draft. Add photo-based openings manually. Save the existing project first
+if it needs to be kept separately. See `examples/room-scan.json` for the format.
+
 ## 3. Build and compare
 
     SKILL/.venv/bin/python SKILL/build.py --projects . project-name

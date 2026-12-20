@@ -1,0 +1,9 @@
+{
+  "format": "plan2tour-room-v1",
+  "ceiling": 2750,
+  "outline": [[-2200,-1800],[2200,-1800],[2200,1800],[-2200,1800]],
+  "openings": [
+    {"type":"door","center":[-1200,1800],"width":900,"height":2100,"sill":0},
+    {"type":"window","center":[0,-1800],"width":1800,"height":1400,"sill":800}
+  ]
+}
