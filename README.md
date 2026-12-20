@@ -382,7 +382,7 @@ For a batch or a higher resolution, use the command line.
   build writes to `output/draft/renders/`. The gallery lists the latest batch.
 
 The renderer traces direct and bounced light through the tour geometry, including
-placed models, glass and stair openings. It uses the plan's lighting and surface
+placed models, glass, stair openings, sloped ceilings and rooms open to the floor above. It uses the plan's lighting and surface
 settings. Materials are approximations. The view beyond the windows is a neutral
 sky and ground gradient. A panorama lets you turn at a fixed point. Use the
 interactive tour to walk between viewpoints.

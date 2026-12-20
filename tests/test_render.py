@@ -28,6 +28,24 @@ class RoomViews(unittest.TestCase):
                 render.cameras(self.house, [room], True, True, width, samples)
 
     @unittest.skipUnless(shutil.which('node') and shutil.which('c++'), 'Needs Node and C++17')
+    def test_no_sky_through_the_ceiling(self):
+        shell = [[0, 0], [8000, 0], [8000, 6000], [0, 6000]]
+        walls = [[0, 0, 8000, 200], [0, 5800, 8000, 6000], [0, 0, 200, 6000], [7800, 0, 8000, 6000]]
+        floor = lambda name, *rooms: dict(name=name, outline=shell, walls=walls, windows=[dict(at=[0, 2000, 200, 3000], sill=600, head=1800)], rooms=list(rooms))
+        room = lambda name, a, b, **more: dict(name=name, rects=[[a, 200, b, 5800]], **more)
+        plan = dict(name='Shapes', floors=[
+            floor('Low', room('Open', 200, 4000, ceiling='open'), room('Lowered', 4000, 7800, ceiling=2400)),
+            floor('High', room('Ridge', 200, 7800, stand=[6000, 3000], ceiling=dict(low=1200, high=3800, ridge='across')))])
+        plan['floors'][0]['stairs'] = [dict(at=[6000, 300, 7700, 2000], up='down', shape='spiral')]
+        m = model.parse(plan, ROOT/'plan.yaml')
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            for shot in render.run(m, out, [], False, True, 192, 8):
+                with self.subTest(room=shot['name']), Image.open(out/shot['filename']) as image:
+                    r, _, b = ImageStat.Stat(image.convert('RGB').crop((0, 0, 192, 24))).mean       # straight up, where the sky would be blue
+                    self.assertGreater(r, b)
+
+    @unittest.skipUnless(shutil.which('node') and shutil.which('c++'), 'Needs Node and C++17')
     def test_render_and_viewer(self):
         with tempfile.TemporaryDirectory() as d:
             out = Path(d)

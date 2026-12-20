@@ -40,9 +40,10 @@ for (const floor of floors) {
         textured && uv ? uv.getX(i) : undefined, textured && uv ? uv.getY(i) : undefined);
     }
   }
-  function panel({o,u,v},id) {
+  const whole = [[0,0],[1,0],[1,1],[0,1]];
+  function panel({o,u,v,cut=whole},id) { // cut: the part that is left under a slope
     const normal = new T.Vector3(...u).cross(new T.Vector3(...v)).normalize().toArray();
-    for (const [a,b] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]])
+    for (let k=2;k<cut.length;k++) for (const [a,b] of [cut[0],cut[k-1],cut[k]])
       vertex(id,...o.map((x,i)=>x+a*u[i]+b*v[i]),...normal);
   }
   for (const p of scene.panels) panel(p,material(p.mat));
@@ -53,15 +54,24 @@ for (const floor of floors) {
     const id = material('model '+name+' '+k,{color:p.c,r:p.r,m:p.m,image:p.map,holes:p.holes});
     geometry(geo.clone().applyMatrix4(matrix),id,true);
   }
-  function sheet([outer,...holes],y,dir,name) {
+  // Flat on the plan, or at a slope: plane is the height in mm at 0, 0 and the rise per metre along x and z.
+  function sheet([outer,...holes],plane,dir,name,spec) {
+    const [h,sx,sz] = Array.isArray(plane) ? [plane[0]/1000,plane[1],plane[2]] : [plane,0,0];
+    const normal = new T.Vector3(-sx,1,-sz).normalize().multiplyScalar(dir).toArray();
+    const id = material(name,spec);
     const ring = points => points.map(([x,z])=>new T.Vector2(x/1000,z/1000));
     const edge = ring(outer), cuts = holes.map(ring);
     const faces = T.ShapeUtils.triangulateShape(edge,cuts), points = edge.concat(...cuts);
     for (const face of faces) for (const i of face)
-      vertex(material(name),points[i].x,y,points[i].y,0,dir,0);
+      vertex(id,points[i].x,h+sx*points[i].x+sz*points[i].y,points[i].y,...normal);
   }
   for (const part of floor.floor) sheet(part,0,1,'floor');
   for (const part of floor.roof) sheet(part,floor.ceil/1000,-1,'ceil');
+  // Rooms with their own ceiling, and the roof over them. Without these they would stand open to the sky.
+  for (const {polys,plane} of floor.tops||[]) for (const part of polys) sheet(part,plane,-1,'ceil');
+  const outside = {color:'#cfc8bc',kind:'plain'};
+  for (const {polys,plane} of floor.caps||[]) for (const part of polys) sheet(part,plane,1,'outside',outside);
+  for (const part of floor.slab?.over||[]) sheet(part,-floor.slab.drop/1000,-1,'outside',outside);
   if (!floor.finishes.floor) for (const r of floor.rooms.filter(r=>r.tile)) {
     const rings = r.poly ? [r.poly] : r.rects.map(([a,b,c,d])=>[[a,b],[c,b],[c,d],[a,d]]);
     for (const ring of rings) sheet([ring],.002,1,'tile');
