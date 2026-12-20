@@ -20,13 +20,32 @@ decimal inches (`5' 8.9"`).
 
 ## Install
 
-You need Python 3.12 or newer. On macOS or Linux, with [uv](https://docs.astral.sh/uv/):
+**On a Mac**, nothing has to be installed first:
+
+1. On the [project page](https://github.com/orcamedia/plan2tour), choose **Code**, then **Download ZIP**, and open the file.
+2. Put the folder where you want to keep it, such as your home folder.
+3. Double-click **Open Studio.command** in it.
+
+The first start needs the internet and takes a few minutes. It downloads Python and the parts Studio needs into
+the folder itself, which then takes about 500 MB. If you already have [uv](https://docs.astral.sh/uv/), it uses that. Later starts are immediate and work offline.
+
+If macOS says that the file cannot be opened because it was downloaded, open **System Settings → Privacy & Security** and choose
+**Open Anyway** next to its name. This is needed once.
+
+**To update**, download it again and replace the folder. Your projects and firm details are [kept somewhere else](#where-projects-are-kept),
+so first let Studio move any project that is still inside the old folder. The next start
+sets the new folder up again. With `git pull`, it installs only what changed.
+**To remove it**, delete the folder.
+
+**For the command line**, or on Linux, you need uv and Python 3.12 or newer:
 
     git clone https://github.com/orcamedia/plan2tour.git
     cd plan2tour
     uv venv .venv --python 3.12
     uv pip install --python .venv/bin/python -r requirements.txt
     .venv/bin/python build.py _starter          # builds the example into projects/_starter/output/
+
+On a Mac, starting Studio once also does the two `uv` steps.
 
 Optional: the tour check needs a browser (`.venv/bin/playwright install chromium`, or Chrome). Baking indirect light needs
 Blender 5 and Node; if they are not found, set `BLENDER` or `NODE` to their full path. The VR test server needs openssl.
@@ -565,7 +584,7 @@ Neither mode bakes new lighting. Regenerate older editor files to get the new bu
 
 #### Start Studio
 
-After setting up the virtual environment, double-click **Open Studio.command** on macOS
+Double-click **Open Studio.command** on macOS, which also [sets everything up](#install),
 or run one of these commands. Leave the terminal open while editing. Press Ctrl+C to stop.
 
     .venv/bin/python build.py --studio                 # all projects
