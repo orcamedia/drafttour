@@ -54,7 +54,7 @@ function setupBuild(){
     if(busy||saving||drag||dialog.open) return;
     if(walking) stopSteps();
     // The files always belong to the saved plan. An example becomes a project of your own first.
-    if((DATA.studio.example||unsaved())&&!await savePlan()) return;
+    if((copies()?DATA.studio.example||unsaved():unsaved())&&!await savePlan()) return;
     busy=$('closeBuild').disabled=true;
     $('buildList').replaceChildren();
     $('buildChecks').hidden=$('buildTests').hidden=true;
