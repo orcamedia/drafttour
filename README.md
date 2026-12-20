@@ -275,6 +275,15 @@ Moving a wall carries doors and windows that fit within its length and match bot
 Resizing a wall leaves the openings in place. Check the swing and the YAML `outside` flag
 when moving a door between interior and exterior walls.
 
+### Ask an AI assistant to lay out rooms
+
+Open this checkout in Codex and use [the layout skill](.agents/skills/plan2tour-layout/SKILL.md).
+For example, ask “Use `$plan2tour-layout` to add a reading chair to the living room
+and a bedside table to the bedroom in the starter project. Keep the current
+furniture and build a draft tour.” The assistant chooses placements from your
+brief and checks their footprints against the plan. The helper writes a new
+YAML file and leaves the source intact.
+
 ### Auto-furnish a room
 
 Open **Auto-furnish room** in the sidebar. Select a room on the current floor and

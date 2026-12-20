@@ -1,0 +1,4 @@
+interface:
+  display_name: "Plan2Tour Layout"
+  short_description: "Furnish rooms and verify a Plan2Tour draft"
+  default_prompt: "Use $plan2tour-layout to furnish the selected rooms and build a walkthrough draft."

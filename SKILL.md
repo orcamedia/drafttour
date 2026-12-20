@@ -8,6 +8,10 @@ description: Turn a floor plan (image, PDF, CAD file or written measurements) in
 You write one file, `plan.yaml`. The scripts in this skill's folder (called SKILL below) do the rest. Do not edit the
 scripts for a normal job, and keep the person's project in their own folder, not in the skill.
 
+For a furniture layout from a written brief, follow the [layout skill](.agents/skills/plan2tour-layout/SKILL.md)
+once the room geometry is available. It includes a model catalogue and a placement checker.
+For an existing plan, start there and skip tracing.
+
 ## Set up once
 
 If `SKILL/.venv` is missing, follow "Install" in `SKILL/README.md`. Then, from the person's working folder:
