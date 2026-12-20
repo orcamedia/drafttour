@@ -16,7 +16,7 @@ from urllib.parse import quote, unquote, urlsplit
 
 import yaml
 
-from . import design, dxf, editor, firm, model, models, output, pdf, pdf_lines, places, render, web, workspace
+from . import design, dxf, editor, firm, model, models, output, pdf, pdf_lines, photos, places, render, web, workspace
 
 
 class StudioError(Exception):
@@ -203,6 +203,14 @@ class Studio:
         """One file of the last build, or None. Nothing else in the project can be asked for."""
         return (self.project / 'output' / name).read_bytes() if name in self.files else None
 
+    def add_photo(self, body):
+        try:
+            return dict(name=photos.add(self.project, base64.b64decode(json.loads(body)['data'], validate=True)))
+        except OSError as error:
+            raise StudioError(f'Cannot keep the photo in {short(self.project)}: {error.strerror or error}.')
+        except ValueError as error:
+            raise StudioError(str(error))
+
     def take_drawing(self):
         with self.lock:
             drawing, self.drawing = self.drawing, None     # once: reloading the page does not import again
@@ -356,12 +364,17 @@ class Handler(BaseHTTPRequestHandler):
         desk, page = self.server.desk, 'text/html; charset=utf-8'
         if self.path == '/':
             return self.respond(200, desk.home(), page)
-        found = re.fullmatch(r'/p/([^/?]+)/(?:output/([^/?]+))?', self.path)
+        found = re.fullmatch(r'/p/([^/?]+)/(?:(output|photo)/([^/?]+))?', self.path)
         studio = desk.studio(unquote(found[1])) if found else None
         if not studio:
             return self.respond(404, b'Not found')
+        if found[2] == 'photo':                            # small, and only a picture that is inside the project
+            try:
+                return self.respond(200, photos.shrink(photos.find(unquote(found[3]), studio.project), 360), 'image/jpeg')
+            except (OSError, ValueError):
+                return self.respond(404, b'Not found')
         if found[2]:
-            name = unquote(found[2])
+            name = unquote(found[3])
             try:
                 content = studio.built(name)
             except OSError:
@@ -382,7 +395,7 @@ class Handler(BaseHTTPRequestHandler):
         studio = desk.holder(token)
         if self.headers.get('Host') != self.server.host or self.headers.get('Origin') != 'http://' + self.server.host or not (start or studio):
             return self.respond(403, b'Reopen the editor from your local Studio session.')
-        if self.path not in (('/new', '/bring', '/firm') if start else ('/generate', '/publish', '/render', '/import', '/page', '/design', '/save', '/copy', '/drawing', '/build')):
+        if self.path not in (('/new', '/bring', '/firm') if start else ('/generate', '/publish', '/render', '/import', '/page', '/design', '/save', '/copy', '/drawing', '/build', '/photo')):
             return self.respond(404, b'Not found')
         try:
             length = int(self.headers.get('Content-Length', 0))
@@ -400,6 +413,8 @@ class Handler(BaseHTTPRequestHandler):
             if self.path in ('/new', '/copy', '/save', '/bring', '/firm'):
                 result = desk.bring() if self.path == '/bring' else desk.save_firm(body) if self.path == '/firm' else desk.new(body) if start else desk.copy(body, studio.project) if self.path == '/copy' else studio.save(body)
                 return self.respond(200, json.dumps(result).encode(), 'application/json')
+            if self.path == '/photo':
+                return self.respond(200, json.dumps(studio.add_photo(body)).encode(), 'application/json')
             if self.path == '/build':
                 return self.respond(200, json.dumps(studio.build_files(body)).encode(), 'application/json')
             if self.path == '/drawing':
@@ -415,7 +430,7 @@ class Handler(BaseHTTPRequestHandler):
                     from .packet import studio_page
                     m = firm.use(model.parse(model.read_yaml(body), Path('draft.yaml'), studio.project), studio.profile())
                     with output.DRAWING:
-                        page = studio_page(m)
+                        page = studio_page(m, studio.project)
                     return self.respond(200, page, 'text/html; charset=utf-8')
                 page, key = studio.build(body)
                 return self.respond(200, page, 'text/html; charset=utf-8', key)

@@ -8,3 +8,4 @@ projects/*
 !projects/reef-house/
 projects/*/output/
 projects/*/backups/
+/.setup/

@@ -165,7 +165,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #catalogControls button{flex:1;padding:7px;font-size:12px}
 @media(max-height:500px) and (min-width:751px){#catalogList{grid-template-columns:1fr 1fr}#catalogList small{font-size:9px}.pieceArt{height:66px}}
 #browseFurniture{margin-bottom:6px}
-#openDetails span{font-weight:500;font-size:12px}#openCosts,#openDetails{width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px;align-items:center;background:#ebf6f2;color:#105e54;min-height:44px;margin-bottom:8px}
+#openDetails span,#openPhotos span{font-weight:500;font-size:12px}#openCosts,#openDetails,#openPhotos:not([hidden]){width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px;align-items:center;background:#ebf6f2;color:#105e54;min-height:44px;margin-bottom:8px}
 #costBadge{font-weight:500;font-size:12px}
 #costDialog{width:min(670px,96vw);padding:0;font-variant-numeric:tabular-nums}
 #costHead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;position:sticky;top:0;background:#153e43;color:white;padding:16px}
@@ -277,6 +277,8 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #detailsDialog textarea{font-family:inherit;color:inherit;border:1px solid #cdd8df;border-radius:7px;padding:9px 12px;resize:vertical}
 #ownBrand{border-left:3px solid #cfe3de;padding-left:14px}#detailLogoShow{height:44px;max-width:160px;object-fit:contain;background:#f1f5f8;border-radius:6px;padding:4px}
 #detailsDialog input[type=checkbox]{width:auto;min-height:0;margin-right:6px}#detailError{color:#ac2d19}#detailError:empty{display:none}#detailSave{background:#105e57;color:white}
+.photoRow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #e0e8ed}.photoRow span{flex:1 1 130px;min-width:0;overflow-wrap:anywhere}
+.photoRow img{width:84px;height:56px;object-fit:cover;border-radius:6px;background:#edf2f6}#photosStatus:empty{display:none}#photosStatus.bad{color:#ac2d19}
 #buildDialog h3{font-size:14px;margin:14px 0 2px}
 .built{display:flex;align-items:center;gap:12px;padding:7px 0;border-top:1px solid #e0e8ed}
 .built span{flex:1;min-width:0;overflow-wrap:anywhere}.built small{display:block;color:#567080}
@@ -308,6 +310,13 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 </div>
 <p id="detailError" role="alert"></p>
 <div class="row"><button id="detailSave">Apply</button><button type="button" id="detailCancel">Cancel</button></div></form></dialog>
+<dialog id="photosDialog" aria-labelledby="photosHeading">
+<h2 id="photosHeading">Client photos</h2>
+<p>Your own photo or render of a room, shown in the client packet instead of a view of the 3D model. It is not part of the tours.</p>
+<input id="photoFile" type="file" accept="image/*" hidden>
+<p id="photosStatus" role="status"></p>
+<div id="photosList"></div>
+<div class="row"><button id="closePhotos">Close</button></div></dialog>
 <dialog id="buildDialog" aria-labelledby="buildHeading">
 <h2 id="buildHeading">Build files</h2>
 <p id="buildStatus" role="status"></p>
@@ -432,6 +441,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <button id="browseLevels" aria-controls="floorPanel"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 6l10-4 10 4-10 4zM2 11l10 4 10-4M2 16l10 4 10-4"/></svg>Floors, stairs &amp; lifts<span>→</span></button>
 <button id="browseFurniture" aria-controls="catalog" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 10V6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4M4 19v2m16-2v2M6 14h12v-2a2 2 0 0 1 4 0v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 4 0z"/></svg>3D furniture<span>→</span></button>
 <button id="openDetails" aria-haspopup="dialog">Project details <span>Name, date, firm</span></button>
+<button id="openPhotos" aria-haspopup="dialog" hidden>Client photos <span>For the packet</span></button>
 <button id="openCosts" aria-haspopup="dialog">Project estimate <span id="costBadge"></span></button>
 <button id="askDesign" aria-haspopup="dialog">✧ Design assistant</button>
 <button id="autoFurnish" aria-haspopup="dialog">Auto-furnish room</button>
@@ -590,5 +600,5 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><button id="cancelImport">Cancel</button><button id="importNow" disabled>Import plan</button></div>
 </dialog>
 
-<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--detect--><!--scan--><!--import--><!--tour--><!--save--><!--build--><!--logo--><!--details--><!--gltf--><!--furniture--><!--furnish--><!--materials--><!--themes--><!--assistant--><!--estimate--><!--pricing--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--app-->
+<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--detect--><!--scan--><!--import--><!--tour--><!--save--><!--build--><!--logo--><!--details--><!--photos--><!--gltf--><!--furniture--><!--furnish--><!--materials--><!--themes--><!--assistant--><!--estimate--><!--pricing--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--app-->
 </html>

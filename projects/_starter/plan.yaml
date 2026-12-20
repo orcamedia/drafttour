@@ -99,6 +99,7 @@ items:
 # partitions:  - {line: [3000, 1000, 5000, 3000], gaps: [[500, 1400]]}               # gaps are measured from the start of the line
 # items:       - {type: sofa, at: [1000, 1000, 3000, 1900], face: down, angle: 45}   # degrees clockwise around its middle
 # rooms:       - {name: Study, shape: [[200, 200], [4000, 200], [4000, 3000], [2000, 5000], [200, 5000]]}    # instead of rects
+# rooms:       - {name: Study, photo: photos/study.jpg, ...}   # your own photo of the room, only for the client packet
 # dimensions:  - {between: [0, 3000, 2000, 5000], mm: 2828, offset: -700}            # offset: how far to the side it is drawn
 
 # ---------- Rooms with their own ceiling. Add ceiling to a room. Walls, lamps, the walk and the room schedule follow

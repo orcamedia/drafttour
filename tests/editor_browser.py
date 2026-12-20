@@ -976,6 +976,57 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_client_photos(self):
+        source = Path(__file__).resolve().parents[1] / 'projects'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base, projects = Path(folder), Path(folder) / 'projects'
+            (projects / 'house').mkdir(parents=True)
+            (projects / 'house/plan.yaml').write_text((source / 'reef-house/plan.yaml').read_text())
+            Image.new('RGB', (3000, 2000), '#aa3311').save(base / 'study.png')
+            (base / 'broken.jpg').write_text('not a picture')
+            server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            server.desk = studio.Desk(projects, None)
+            server.host = f'127.0.0.1:{server.server_port}'
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            browser = runtime.chromium.launch()
+            page = browser.new_page()
+            page.set_default_timeout(30000)
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(f'http://{server.host}/p/house/')
+            page.click('#openPhotos')
+
+            def choose(name, file):
+                with page.expect_file_chooser() as picker:
+                    page.click(f'[aria-label="{name}"]')
+                picker.value.set_files(base / file)
+            choose('Choose photo · First floor · Bathroom', 'broken.jpg')
+            expect(page.locator('#photosStatus')).to_contain_text('could not be read')
+            choose('Choose photo · First floor · Bathroom', 'study.png')
+            expect(page.locator('#photosStatus')).to_contain_text('Added')
+            page.wait_for_function("document.querySelector('.photoRow img')?.naturalWidth===360")
+            page.click('#closePhotos')
+            page.click('#undo')
+            self.assertFalse(page.evaluate("yaml().includes('photos/photo-')"))
+            page.click('#redo')
+            page.click('#buildFiles')
+            expect(page.locator('#buildStatus')).to_contain_text('files are ready', timeout=60000)
+            self.assertEqual(len(list((projects / 'house/photos').iterdir())), 1)
+            client = browser.new_page()
+            client.goto((projects / 'house/output/house-packet.html').as_uri())
+            client.click('nav [data-page=photos]')
+            client.select_option('#scene', label='First floor / Bathroom')
+            expect(client.locator('#caption')).to_have_text('First floor / Bathroom · Embedded image')
+            self.assertEqual(client.evaluate("document.querySelector('#photo').naturalWidth"), 1920)
+            page.click('#closeBuild')
+            page.click('#openPhotos')
+            page.click('[aria-label="Remove photo · First floor · Bathroom"]')
+            expect(page.locator('.photoRow img')).to_have_count(0)
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_older_projects_can_be_moved(self):
         starter = (Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml').read_text()
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
