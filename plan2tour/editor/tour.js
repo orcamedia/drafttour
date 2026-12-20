@@ -89,7 +89,7 @@ function offlineTour(){
 
 let tourResult=null;
 async function studioRequest(action,body,headers={}){
-  const response=await fetch('/'+action,{method:'POST',headers:{...headers,'X-Studio':DATA.studio.token,'Content-Type':'text/plain'},body});
+  const response=await fetch('/'+action,{method:'POST',headers:{...headers,'X-Studio':DATA.studio.token,'X-Page':DATA.studio.page||'','Content-Type':'text/plain'},body});
   if(!response.ok) throw Error(await response.text());
   return response;
 }

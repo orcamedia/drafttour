@@ -1,0 +1,14 @@
+# Only the program goes into the image. Your own projects, data and passwords never do.
+*
+!build.py
+!LICENSE
+!requirements.txt
+!docker/start.sh
+!plan2tour
+!projects/_starter
+!projects/lagoon-apartment
+!projects/reef-house
+**/__pycache__
+**/.DS_Store
+projects/*/output
+projects/*/backups

@@ -949,6 +949,33 @@ them, and client plans cannot end up in its git repository. The folder is made w
   System Settings, Privacy & Security, Files and Folders.
 - If Documents is kept in iCloud or another cloud, so are your projects. Choose another folder if client plans may not be there.
 
+## Run it for your team
+
+One server can run Studio for the whole firm, so nobody else installs anything. You need a computer that stays on, with
+[Docker](https://docs.docker.com/get-started/get-docker/), about 2 GB of disk and 4 GB of memory.
+
+1. Get the program: `git clone https://github.com/orcamedia/plan2tour.git`, then go into the folder `plan2tour`.
+2. Copy `docker/example.env` to `.env` and set `PLAN2TOUR_PASSWORD`, at least 10 characters.
+3. Run `docker compose up -d --build`. The first time takes several minutes.
+4. Open `http://` followed by the server's name or address and `:8080`, such as `http://192.168.1.20:8080`. Enter your name and
+   the team password.
+
+- **One person edits a project at a time.** Others see who it is. They can look around, build tours, save a copy or take over.
+  A project is free again when its editor closes the page, or about three minutes after their computer goes to sleep.
+- **Everyone with the password can open and change everything.** There are no separate rights yet. Names are typed in, not checked.
+  Change the password in `.env` and run step 3 again to sign everybody out.
+- **Data** is in the folder `data` beside the program: projects, backups and firm details. Copy that folder to back it up. To move
+  your own projects in, copy the `projects` and `firm` folders from `Documents/Plan2tour` into it before the first start.
+- **Update:** `git pull`, then step 3 again. Open pages can go on and save afterwards.
+- **Outside the office**, use a secure address, because without it the password can be read on the way. Point a domain name to the
+  server, open ports 80 and 443, set `PLAN2TOUR_DOMAIN` and `PLAN2TOUR_PORT=127.0.0.1:8080` in `.env`, and run
+  `docker compose --profile https up -d --build`. The certificate is made and renewed by itself. A VPN works too.
+- **Not included:** Blender, so **Make realistic light** is off. Someone with Blender can run `build.py NAME --bake` on a copy of
+  the project and put its `light` folder back. Publishing to GitHub, **View on headset**, Ollama and DWG files are not
+  available either; save a DWG as DXF first.
+- **Without Docker:** `PLAN2TOUR_PASSWORD='...' .venv/bin/python build.py --serve 8080` does the same on a computer where the program is
+  installed.
+
 ## Licence and credits
 
 MIT, see [LICENSE](LICENSE). Copyright 2026 Orca Media Group.

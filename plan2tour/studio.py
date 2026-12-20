@@ -14,15 +14,19 @@ import webbrowser
 from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 import yaml
 
-from . import bake, check, design, dxf, editor, firm, jobs, model, models, output, pdf, pdf_lines, photos, places, render, serve, web, workspace
+from . import bake, check, design, dxf, editor, firm, jobs, model, models, output, pdf, pdf_lines, photos, places, render, serve, team, web, workspace
 
 
 class StudioError(Exception):
     pass
+
+
+class Taken(Exception):
+    """Someone else is editing the project."""
 
 
 def github(path, payload=None):
@@ -157,6 +161,7 @@ class Studio:
         self.token = secrets.token_urlsafe(32)
         self.page = self.key = self.url = None
         self.draft = m if m and m.path.resolve() != (project / 'plan.yaml').resolve() else None   # opened with --draft
+        self.seat = team.Seat()
         self.files = []                                    # the names of the last build, all in the output folder
         self.drawing = None                                # chosen on the start screen: (ending, bytes)
 
@@ -167,12 +172,12 @@ class Studio:
         except ValueError as error:
             raise StudioError(str(error))
 
-    def editor(self):
+    def editor(self, name=''):
         """The editor with the plan as it is on disk now."""
         plan = self.project / 'plan.yaml'
         seen = workspace.version(plan)                     # before reading, so that a later change is noticed
         m = self.draft or model.load(plan, self.project)
-        info = dict(assistant=bool(self.assistant), token=self.token, repo=self.repo, save=True, version=seen, folder=self.project.name, example=workspace.is_example(self.project),
+        info = dict(assistant=bool(self.assistant), token=self.token, repo=self.repo, save=True, version=seen, folder=self.project.name, example=workspace.is_example(self.project), team=name, page=secrets.token_hex(8) if name else '',
                     off=self.off, job=self.job() if self.jobs.running() and self.jobs.of(self) else None, headset=self.headset.view(self), draft=bool(self.draft), drawing=self.drawing[0] if self.drawing else None)
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'editor.html'
@@ -183,9 +188,20 @@ class Studio:
             editor.write(firm.use(m, profile), path, info, self.project, profile)
             return path.read_bytes()
 
-    def save(self, body):
+    def sit(self, body, page, name):
+        """Tell who edits this project. On a team's server each open page asks every few seconds."""
+        job, version = json.loads(body), workspace.version(self.project / 'plan.yaml')
+        if not page or workspace.is_example(self.project):
+            return dict(mine=True, who='', version=version)
+        return dict(self.seat.sit(page, name, job.get('version') == version, job.get('take') is True), version=version)
+
+    def save(self, body, page='', name=''):
         job = json.loads(body)
         with self.lock:
+            if name:
+                seat = self.sit(json.dumps(dict(version=job['version'])), page, name)
+                if not seat['mine'] and seat['who']:
+                    raise Taken(f'{seat["who"]} is editing this project now. Choose Save a copy to keep your changes, or take over.')
             seen, backup = workspace.save(self.project, job['draft'], job['version'], job.get('force') is True)
             self.draft = None
         return dict(version=seen, backup=backup)
@@ -397,7 +413,12 @@ class Headset:
                 self.shown = self.owner = None
 
 
+SERVER = None                                              # the data folder of a team's server, whose full path means nothing to the team
+
+
 def short(folder):
+    if SERVER and folder.is_relative_to(SERVER):
+        return folder.relative_to(SERVER).as_posix() + ' on the server'
     home = Path.home()
     return '~/' + folder.relative_to(home).as_posix() if folder.is_relative_to(home) else str(folder)
 
@@ -405,9 +426,10 @@ def short(folder):
 class Desk:
     """All projects on a shelf, each with its own Studio session."""
 
-    def __init__(self, shelf, repo):
+    def __init__(self, shelf, repo, off=(), members=None):
+        self.off, self.team = list(off), members             # members: who may come in, if this serves a team
         self.shelf, self.repo = shelf if isinstance(shelf, places.Shelf) else places.Shelf(shelf), repo
-        self.token = secrets.token_urlsafe(32)
+        self.token = members.sign('start screen') if members else secrets.token_urlsafe(32)
         self.lock = threading.Lock()
         self.open = {}
         self.jobs, self.headset = jobs.Jobs(), Headset()
@@ -422,19 +444,32 @@ class Desk:
                 return None
             if name not in self.open or m or self.open[name].project != folder:
                 self.open[name] = Studio(m, folder, self.repo, self.shelf.firm, self.jobs, self.headset)
+                self.open[name].off += self.off
+                if self.team:
+                    self.open[name].token = self.page_key(name)
             return self.open[name]
+
+    def page_key(self, name):
+        """The token of a project's pages on a team's server. It stays the same, so that open pages can still save after an update."""
+        return self.team.sign('project ' + name)
 
     def holder(self, token):
         with self.lock:
-            return next((s for s in self.open.values() if secrets.compare_digest(s.token, token)), None)
+            found = next((s for s in self.open.values() if secrets.compare_digest(s.token, token)), None)
+        if found or not self.team:
+            return found
+        return next((self.studio(r['folder']) for r in self.shelf.rows() if secrets.compare_digest(self.page_key(r['folder']), token)), None)
 
-    def home(self):
+    def home(self, name=''):
         wrong = ''
         try:
             profile = firm.load(self.shelf.firm)
         except ValueError as error:
             profile, wrong = {}, str(error)
-        data = json.dumps(dict(firm=firm.public(profile), firmError=wrong, token=self.token, projects=self.shelf.rows(), folder=short(self.shelf.own), left=len(self.shelf.left()))).replace('<', r'\u003c')
+        with self.lock:
+            busy = {k: s.seat.holder() for k, s in self.open.items()}
+        rows = [dict(r, who=busy.get(r['folder'], '')) for r in self.shelf.rows()]
+        data = json.dumps(dict(team=name, firm=firm.public(profile), firmError=wrong, token=self.token, projects=rows, folder=short(self.shelf.own), left=len(self.shelf.left()))).replace('<', r'\u003c')
         return (Path(__file__).parent / 'editor/home.html').read_text().replace('/*logo*/', (Path(__file__).parent / 'editor/logo.js').read_text()).replace('/*data*/', data).encode()
 
     def new(self, body):
@@ -491,25 +526,61 @@ class Desk:
 
 
 class Handler(BaseHTTPRequestHandler):
-    def respond(self, status, body, mime='text/plain; charset=utf-8', key=None):
+    timeout = 120                                          # seconds without a byte from the browser
+
+    def respond(self, status, body, mime='text/plain; charset=utf-8', key=None, more=()):
         self.send_response(status)
         self.send_header('Content-Type', mime)
         self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Frame-Options', 'DENY')
         self.send_header('X-Content-Type-Options', 'nosniff')
-        self.send_header('Referrer-Policy', 'no-referrer')
+        self.send_header('Referrer-Policy', 'same-origin' if self.server.desk.team else 'no-referrer')   # neither tells other websites anything. The forms to sign in and out need the first
+        for name, value in more:
+            self.send_header(name, value)
         if key:
             self.send_header('X-Tour', key)
         self.end_headers()
         self.wfile.write(body)
 
+    def own_page(self):
+        """Does this request come from a page of this server? Other websites cannot set these headers."""
+        if not self.server.desk.team:
+            return self.headers.get('Host') == self.server.host and self.headers.get('Origin') == 'http://' + self.server.host
+        origin = urlsplit(self.headers.get('Origin') or '')   # a team's server can have any name, also behind a proxy
+        return origin.scheme in ('http', 'https') and bool(origin.netloc) and origin.netloc == self.headers.get('Host')
+
+    def sign(self, team_):
+        """Sign in or out."""
+        length = int(self.headers.get('Content-Length') or 0)
+        if not self.own_page() or not 0 <= length <= 4096:
+            return self.respond(403, b'Open the sign-in page again.')
+        form = {k: v[0] for k, v in parse_qs(self.rfile.read(length).decode('utf-8', 'replace')).items()}
+        if self.path == '/logout':
+            return self.respond(303, b'', more=[('Location', '/'), ('Set-Cookie', f'{team.COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0')])
+        to = form.get('to', '/')
+        to = to if re.fullmatch(r'/(p/[^/?\\\x00-\x20]+/)?', to) else '/'
+        name = team.person(form.get('name', ''))
+        try:
+            wrong = '' if name and team_.enter(form.get('password', '')) else 'This password is not right.' if name else 'Enter your name.'
+        except team.TeamError as error:
+            wrong = str(error)
+        if wrong:
+            return self.respond(401, team_.page(to, wrong, name), 'text/html; charset=utf-8')
+        self.respond(303, b'', more=[('Location', to), ('Set-Cookie', team_.cookie(name, self.headers['Origin'].startswith('https:')))])
+
     def do_GET(self):
-        if self.headers.get('Host') != self.server.host:
+        desk, page, name = self.server.desk, 'text/html; charset=utf-8', ''
+        if self.server.desk.team:
+            if self.path == '/health':
+                return self.respond(200, b'ok')
+            name = self.server.desk.team.who(self.headers.get('Cookie'))
+            if not name:
+                return self.respond(401, self.server.desk.team.page(self.path), page)
+        elif self.headers.get('Host') != self.server.host:
             return self.respond(404, b'Not found')
-        desk, page = self.server.desk, 'text/html; charset=utf-8'
         if self.path == '/':
-            return self.respond(200, desk.home(), page)
+            return self.respond(200, desk.home(name), page)
         found = re.fullmatch(r'/p/([^/?]+)/(?:(output|photo)/([^/?]+))?', self.path)
         studio = desk.studio(unquote(found[1])) if found else None
         if not studio:
@@ -529,19 +600,26 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(404, b'This file is not there any more. Choose Build files in Studio again.')
             return self.respond(200, content, MIME.get(name.rsplit('.', 1)[-1], 'application/octet-stream'))
         try:
-            self.respond(200, studio.editor(), page)
+            self.respond(200, studio.editor(name), page)
         except (OSError, ValueError, yaml.YAMLError, model.PlanError, models.ModelError) as error:
             self.respond(400, ('<!DOCTYPE html><meta charset="utf-8"><title>Plan2tour</title><body style="font:16px/1.5 sans-serif;max-width:46em;margin:3em auto;padding:0 1em">'
                                f'<h1>This plan cannot be opened</h1><pre style="white-space:pre-wrap">{html.escape(str(error))}</pre><p>Correct plan.yaml in the project folder and reload. '
                                'Earlier versions saved by Studio are in its backups folder.</p><p><a href="/">Projects</a></p>').encode(), page)
 
     def do_POST(self):
+        name = ''
+        if self.server.desk.team:
+            if self.path in ('/login', '/logout'):
+                return self.sign(self.server.desk.team)
+            name = self.server.desk.team.who(self.headers.get('Cookie'))
+            if not name:
+                return self.respond(403, b'You were signed out. Open this address in another tab and sign in, then try again here.')
         desk, token = self.server.desk, (self.headers.get('X-Studio') or '').encode('ascii', 'replace').decode()
         start = secrets.compare_digest(token, desk.token)   # the start screen can only start projects
         studio = desk.holder(token)
-        if self.headers.get('Host') != self.server.host or self.headers.get('Origin') != 'http://' + self.server.host or not (start or studio):
-            return self.respond(403, b'Reopen the editor from your local Studio session.')
-        if self.path not in (('/new', '/bring', '/firm') if start else ('/generate', '/publish', '/render', '/import', '/page', '/design', '/save', '/copy', '/drawing', '/build', '/photo', '/light', '/light-check', '/job', '/stop', '/gallery', '/check', '/headset', '/headset-state', '/headset-stop')):
+        if not self.own_page() or not (start or studio):
+            return self.respond(403, b'This page is out of date. Choose Export YAML to keep your changes, then reload it.' if name else b'Reopen the editor from your local Studio session.')
+        if self.path not in (('/new', '/bring', '/firm') if start else ('/generate', '/publish', '/render', '/import', '/page', '/design', '/save', '/copy', '/drawing', '/build', '/photo', '/light', '/light-check', '/job', '/stop', '/gallery', '/check', '/headset', '/headset-state', '/headset-stop', '/seat', '/seat-leave')):
             return self.respond(404, b'Not found')
         try:
             length = int(self.headers.get('Content-Length', 0))
@@ -557,7 +635,11 @@ class Handler(BaseHTTPRequestHandler):
                 except (OSError, HTTPException, ValueError, TypeError, KeyError, IndexError):
                     return self.respond(400, b'Check your Ollama model or turn off Ollama to use offline commands.')
             if self.path in ('/new', '/copy', '/save', '/bring', '/firm'):
-                result = desk.bring() if self.path == '/bring' else desk.save_firm(body) if self.path == '/firm' else desk.new(body) if start else desk.copy(body, studio.project) if self.path == '/copy' else studio.save(body)
+                result = desk.bring() if self.path == '/bring' else desk.save_firm(body) if self.path == '/firm' else desk.new(body) if start else desk.copy(body, studio.project) if self.path == '/copy' else studio.save(body, self.headers.get('X-Page') or '', name)
+                return self.respond(200, json.dumps(result).encode(), 'application/json')
+            if self.path in ('/seat', '/seat-leave'):
+                seat = self.headers.get('X-Page') or ''
+                result = studio.sit(body, seat, name) if self.path == '/seat' else studio.seat.leave(seat) or {}
                 return self.respond(200, json.dumps(result).encode(), 'application/json')
             if self.path == '/photo':
                 return self.respond(200, json.dumps(studio.add_photo(body)).encode(), 'application/json')
@@ -592,6 +674,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(200, page, 'text/html; charset=utf-8', key)
             url = studio.share(body)
             self.respond(200, json.dumps(dict(url=url)).encode(), 'application/json')
+        except Taken as error:
+            self.respond(423, str(error).encode())
         except workspace.Conflict as error:
             self.respond(409, str(error).encode())
         except (StudioError, model.PlanError, render.RenderError) as error:
@@ -615,16 +699,32 @@ def run(shelf, repo, name=None, m=None):
         target = f'Publish target {repo}.' if repo else 'Publishing is off. Add --pages-repo OWNER/REPOSITORY to turn it on.'
         print(f'Open {url} to edit. {target} Press Ctrl+C to stop.\nProjects are kept in {shelf.own}', flush=True)
         webbrowser.open(url)
+        until_stopped(server)
 
-        def leave(*_):
-            raise KeyboardInterrupt
-        for name in ('SIGHUP', 'SIGTERM'):                 # the Terminal window was closed
-            if hasattr(signal, name):
-                signal.signal(getattr(signal, name), leave)
-        try:
-            server.serve_forever()
-        except KeyboardInterrupt:
-            pass
-        finally:
-            desk.jobs.close()
-            desk.headset.stop()
+
+def serve_team(shelf, password, port):
+    """Studio for everyone who can reach this computer and knows the password. shelf.own is in the data folder."""
+    global SERVER
+    shelf.check()
+    data = shelf.own.parent
+    members = team.Team(password, data)
+    SERVER = data
+    with ThreadingHTTPServer(('0.0.0.0', port), Handler) as server:
+        server.desk = Desk(shelf, None, ['headset'], members)   # a headset opens tours from the server's own address
+        print(f'Studio for your team is ready on port {server.server_port}. Data folder: {data}', flush=True)
+        until_stopped(server)
+
+
+def until_stopped(server):
+    def leave(*_):
+        raise KeyboardInterrupt
+    for name in ('SIGHUP', 'SIGTERM'):                     # the Terminal window was closed, or the container stops
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), leave)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.desk.jobs.close()
+        server.desk.headset.stop()

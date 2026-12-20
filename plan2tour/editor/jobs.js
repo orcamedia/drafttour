@@ -90,7 +90,7 @@ function setupBakes(){
     if(drag||dialog.open) return;
     if(jobRuns()) return void $('jobDialog').showModal();
     if(walking) stopSteps();
-    if((DATA.studio.example||unsaved())&&!await savePlan()) return;
+    if((copies()?DATA.studio.example||unsaved():unsaved())&&!await savePlan()) return;
     status.textContent='';
     $('bakeNow').disabled=true;$('bakeNow').textContent='Start';
     dialog.showModal();
