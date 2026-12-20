@@ -108,12 +108,13 @@ dialog p{margin:8px 0 12px}
 #reviewDetection b{border-left:9px solid #008679;padding-left:5px}
 #reviewDetection b:nth-child(2){border-color:#ec6500}
 #reviewDetection b:nth-child(3){border-color:#245bff}
-#reviewDetection b:nth-child(4){border-color:#8b3fc6}
+#reviewDetection b:nth-child(4){border-color:#c2188f}
+#reviewDetection b:nth-child(5){border-color:#8b3fc6}
 #paper [data-match]{cursor:pointer}
 #paper [data-match]:hover{stroke:#142d42;stroke-width:3}
 #drop{width:100%;padding:16px;background:#ecfaf6;border:2px dashed #44887d;overflow-wrap:anywhere}
 #summary{font:12px Menlo,monospace;color:#00695d}
-#importError{color:#ac2d19}
+#importError,#scaleCheck{color:#ac2d19}
 #cadChecks{margin:8px 0;padding:10px 10px 10px 28px;background:#fff6e5;border-radius:8px;font-size:13px;max-height:150px;overflow:auto}
 #cadChecks li+li{margin-top:6px}
 #layerKinds{max-height:220px;overflow:auto}
@@ -599,14 +600,15 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <p id="pdfNote"></p>
 <div class="row"><button id="pdfCrop" aria-pressed="false">Crop to the plan</button><button id="pdfWhole">Whole page</button></div>
 </div>
-<p id="pictureHelp">Click two points on a known span, then enter its length. Or enter the full image width. Then scan or import for manual tracing.</p>
-<div class="row"><label><span id="knownText">Full image width (mm)</span><input id="known" type="number" min="1" step="any" required></label>
-<button id="resetPoints">Use full width</button></div>
+<p id="pictureHelp">Click both ends of a size that is written in the drawing and enter that size. Then choose Detect. Without it, the picture is imported for tracing by hand, with no walls.</p>
+<div class="row"><label><span id="knownText">Width of the whole picture, margins included (mm)</span><input id="known" type="number" min="1" step="any" required></label>
+<button id="resetPoints">Use the whole width</button></div>
 <div class="row" id="detectRow"><button id="detect">Detect walls, doors &amp; windows</button>
 <label>Ink threshold<select id="ink"><option value="90">Dark only</option><option value="155" selected>Standard</option><option value="210">Include faint lines</option></select></label></div>
 <div id="reviewDetection" hidden>
 <strong id="matchCount" role="status"></strong>
-<p><b>Walls</b> · <b>Doors</b> · <b>Windows</b> · <b>Stairs</b></p>
+<p id="scaleCheck" role="alert" hidden></p>
+<p><b>Walls</b> · <b>Doors</b> · <b>Windows</b> · <b>Glass walls</b> · <b>Stairs</b></p>
 <p>Click a mark to exclude or restore it. Removing a wall removes its openings. Removing an opening fills the gap. Stairs are added later, once there is a floor above.</p>
 <button id="manualTrace">Clear scan &amp; calibrate</button>
 </div>
@@ -630,5 +632,5 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><button id="cancelImport">Cancel</button><button id="importNow" disabled>Import plan</button></div>
 </dialog>
 
-<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--detect--><!--scan--><!--import--><!--tour--><!--save--><!--build--><!--logo--><!--details--><!--photos--><!--jobs--><!--seat--><!--gltf--><!--furniture--><!--furnish--><!--materials--><!--themes--><!--assistant--><!--estimate--><!--pricing--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--app-->
+<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--glass--><!--detect--><!--scan--><!--import--><!--tour--><!--save--><!--build--><!--logo--><!--details--><!--photos--><!--jobs--><!--seat--><!--gltf--><!--furniture--><!--furnish--><!--materials--><!--themes--><!--assistant--><!--estimate--><!--pricing--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--app-->
 </html>
