@@ -166,7 +166,10 @@ def main():
     print('  light:', made.light)
     for w in made.warnings:
         print('  check:', w)
-    problems = check.run(built, out / 'check') if a.check else []
+    try:
+        problems = check.run(built, out / 'check') if a.check else []
+    except check.CheckError as e:
+        sys.exit(str(e))
     for f in sorted(p for p in out.rglob('*') if p.is_file() and not p.name.startswith('.')):
         if f.parent == out:
             print('  ', f)
@@ -174,7 +177,7 @@ def main():
         print('  Send the -review.html to the client, or host it. Anyone who has it can see the plan and comment')
     if a.check:
         print('\n'.join(['Tour check found:'] + ['  - ' + p for p in problems]) if problems else 'Tour check passed')
-        print(f'  pictures of every view: {out / "check"}')
+        print(f'  pictures of every view: {out / "check/check.html"}')
         sys.exit(bool(problems))
 
 
