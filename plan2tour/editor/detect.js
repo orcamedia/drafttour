@@ -1,6 +1,6 @@
 // Work in pixels until the final conversion. Both scans use u along a wall,
 // v across it. Downsample large scans to bound the work in the offline editor.
-function detectImage(image,scale,threshold){
+function readInk(image,threshold){
   const ratio=Math.min(1,2048/Math.max(image.naturalWidth,image.naturalHeight));
   const canvas=document.createElement('canvas');
   const w=canvas.width=Math.max(1,Math.round(image.naturalWidth*ratio));
@@ -9,7 +9,9 @@ function detectImage(image,scale,threshold){
   ctx.fillStyle='white';
   ctx.fillRect(0,0,w,h);
   ctx.drawImage(image,0,0,w,h);
-  const ink=findInk(ctx.getImageData(0,0,w,h).data,threshold);
+  return {ink:findInk(ctx.getImageData(0,0,w,h).data,threshold),w,h};
+}
+function detectImage(image,scale,threshold,{ink,w,h}=readInk(image,threshold)){
   return detectPlan(ink,w,h,image.naturalWidth*scale/w,image.naturalHeight*scale/h);
 }
 
@@ -247,14 +249,27 @@ function reviewDetection(){
 }
 
 function setupDetection(){
-  $('detect').onclick=()=>{
+  const find=read=>{
+    const scale=importSpec().reference.mm_per_px;
+    pendingFile.matches=detectImage(pendingFile.image,scale,+$('ink').value,read);
+    pendingFile.scale=scale;
+    previewImport();
+  };
+  $('detect').onclick=async()=>{
+    const file=pendingFile;
     try{
-      const spec=importSpec();
-      const scale=spec.reference.mm_per_px;
-      pendingFile.matches=detectImage(pendingFile.image,scale,+$('ink').value);
-      pendingFile.scale=scale;
-      previewImport();
-    }catch(e){$('importError').textContent=e.message;}
+      importSpec(); // the scale has to be set
+      const read=readInk(file.image,+$('ink').value), tilt=file.level?0:tiltOf(read.ink,read.w,read.h);
+      if(!tilt) return find(read);
+      $('detect').disabled=true;
+      const level=await levelImage(file.image,tilt);
+      if(pendingFile!==file) return; // another file was chosen meanwhile
+      const {mm_per_px}=importSpec().reference;
+      Object.assign(file,{image:level.image,level:true,tilt});
+      calibration=[];
+      $('known').value=Number((mm_per_px*level.width).toFixed(2));
+      find();
+    }catch(e){if(pendingFile===file){$('detect').disabled=false;$('importError').textContent=e.message;}}
   };
   $('manualTrace').onclick=()=>{delete pendingFile.matches;previewImport();};
 }
