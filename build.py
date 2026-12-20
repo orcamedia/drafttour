@@ -51,6 +51,7 @@ def main():
     ap.add_argument('--vr', action='store_true', help='show the built tour to a headset in the same Wi-Fi')
     ap.add_argument('--projects', metavar='DIR', type=Path, help='folder that holds the projects, instead of the usual one')
     ap.add_argument('--serve', metavar='PORT', type=int, nargs='?', const=8080, help='run Studio for a team on this port of a server. The password comes from PLAN2TOUR_PASSWORD')
+    ap.add_argument('--app', action='store_true', help=argparse.SUPPRESS)      # used by the Mac app with --studio
     a = ap.parse_args()
     if a.room and not (a.render or a.panorama):
         ap.error('--room needs --render or --panorama')
@@ -119,7 +120,7 @@ def main():
             ap.error('--draft needs the project it belongs to')
         from plan2tour import studio
         try:
-            return studio.run(shelf, a.pages_repo)
+            return studio.run(shelf, a.pages_repo, app=a.app)
         except (studio.StudioError, OSError) as error:
             sys.exit(str(error))
     if not a.project:

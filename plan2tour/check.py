@@ -69,10 +69,11 @@ def look(page, shots, bad, views, job):
             g = b.new_context(**how).new_page()
             g.on('pageerror', lambda e: bad.append(f'page error: {e}'))
             g.on('console', lambda q: bad.append('page error: ' + q.text[:200]) if q.type == 'error' and 'ERR_' not in q.text else None)
-            g.goto(page.resolve().as_uri())
-            for _ in range(240):                              # up to a minute, less when the page has already failed
+            g.set_default_timeout(120000)                     # an old computer needs its time
+            g.goto(page.resolve().as_uri(), wait_until='commit')
+            for _ in range(480):                              # up to two minutes, less when the page has already failed
                 if g.evaluate("!!window.__kit && !document.getElementById('say').textContent.includes('Loading')"): break
-                if bad or _ == 239: raise Broken
+                if bad or _ == 479: raise Broken
                 job.check()
                 g.wait_for_timeout(250)
             g.wait_for_timeout(1200)

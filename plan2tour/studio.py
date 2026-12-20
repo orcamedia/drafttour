@@ -8,6 +8,7 @@ import secrets
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
 import webbrowser
@@ -686,8 +687,8 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(500, b'Unable to complete this action. Check your project and Studio setup.')
 
 
-def run(shelf, repo, name=None, m=None):
-    """Serve the start screen, and open one project if its name is given."""
+def run(shelf, repo, name=None, m=None, app=False):
+    """Serve the start screen, and open one project if its name is given. app: the Mac app opens the browser, and closing our input stops Studio."""
     shelf.check()
     desk = Desk(shelf, repo)
     if name:
@@ -698,7 +699,10 @@ def run(shelf, repo, name=None, m=None):
         url = 'http://' + server.host + '/' + (f'p/{quote(name)}/' if name else '')
         target = f'Publish target {repo}.' if repo else 'Publishing is off. Add --pages-repo OWNER/REPOSITORY to turn it on.'
         print(f'Open {url} to edit. {target} Press Ctrl+C to stop.\nProjects are kept in {shelf.own}', flush=True)
-        webbrowser.open(url)
+        if app:
+            threading.Thread(target=lambda: (sys.stdin.buffer.read(), server.shutdown()), daemon=True).start()
+        else:
+            webbrowser.open(url)
         until_stopped(server)
 
 
