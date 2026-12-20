@@ -93,6 +93,10 @@ footer{min-height:0;font-size:10px}aside{padding:10px}}
 #walkUI select,#walkUI button{font-size:12px;padding:4px;min-height:32px}
 #location{max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
+#home{color:#a9e9dd;font-size:13px;flex:none}
+#save{background:#68e0c8;color:#113644;border:none;flex:none}#save:hover:not(:disabled){background:#94efda}
+#save:not([hidden])+#export{background:#234a5d;color:white;border:1px solid #7195a6}
+#saveGo{background:#105e57;color:white}#saveText{overflow-wrap:anywhere}
 #importFile{margin-left:auto;background:#234a5d;color:white;border-color:#7195a6;flex:none}
 #export{margin-left:0}
 #dropShade{position:fixed;inset:10px;z-index:10;pointer-events:none;background:#e1fcf3ef;display:grid;place-items:center;border:3px dashed #008977;color:#124957;font-size:20px}
@@ -210,8 +214,12 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #renderDialog select{display:block;width:100%;margin:5px 0 12px}
 #renderNow{color:white;background:#105e57}
 </style>
-<header><strong>plan<span>2</span>tour</strong><div id="title"></div><button id="importFile">Import</button><button id="export">Export YAML ↓</button>
+<header><strong>plan<span>2</span>tour</strong><a id="home" href="/" hidden>Projects</a><div id="title"></div><button id="importFile">Import</button><button id="save" hidden>Save</button><button id="export">Export YAML ↓</button>
 <div id="tourActions"><button id="generateTour">Generate Tour</button><button id="downloadTour">Download Tour</button><button id="publishTour">Publish &amp; Share</button></div></header>
+<dialog id="saveDialog" aria-labelledby="saveHeading"><form id="saveForm">
+<h2 id="saveHeading">Save</h2><p id="saveText"></p>
+<label id="saveNameField">Project name<input id="saveName" maxlength="80"></label>
+<div class="row"><button id="saveGo">Save</button><button type="button" id="closeSave">Close</button></div></form></dialog>
 <dialog id="renderDialog" aria-labelledby="renderHeading">
 <h2 id="renderHeading">Room renders</h2>
 <div id="renderOptions">
@@ -231,7 +239,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <p>This creates a file in <b id="publishTarget"></b> and a permanent commit. Anyone can access the layout, room names and embedded models. Check the project notes and model licences before sharing. The tracing image and draft YAML stay local.</p></div>
 <div id="offlineShare" hidden><button id="shareFile" hidden>Share HTML file</button>
 <p>For a public link, export YAML and open the draft in Studio from the project folder.</p>
-<code>.venv/bin/python build.py _starter --studio --draft ~/Downloads/draft.yaml</code>
+<code>.venv/bin/python build.py PROJECT --studio --draft ~/Downloads/draft.yaml</code>
 <p>You can also send the downloaded HTML directly.</p></div>
 <div id="sharedTour" hidden><a id="publicLink" target="_blank" rel="noopener"></a> <button id="copyTour">Copy link</button></div>
 <div class="row"><button id="closeTour">Close</button><button id="confirmPublish" hidden>Publish publicly</button></div>
@@ -397,5 +405,5 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><button id="cancelImport">Cancel</button><button id="importNow" disabled>Import plan</button></div>
 </dialog>
 
-<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--detect--><!--import--><!--tour--><!--gltf--><!--furniture--><!--furnish--><!--materials--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--app-->
+<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--detect--><!--import--><!--tour--><!--save--><!--gltf--><!--furniture--><!--furnish--><!--materials--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--app-->
 </html>

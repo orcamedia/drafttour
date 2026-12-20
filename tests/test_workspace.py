@@ -1,0 +1,161 @@
+"""Saving from Studio keeps comments, backups and everything outside the project as it was."""
+import base64
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
+from PIL import Image
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from plan2tour import model, studio, workspace
+
+PLAN = '''# Measured on site by hand.
+name: Beach flat
+ceiling: 2700      # asked the client
+
+outline: [[0, 0], [6000, 0], [6000, 5000], [0, 5000]]
+# The north wall is new.
+walls:
+  - [0, 0, 6000, 150]       # north
+  - [0, 4850, 6000, 5000]
+  - [0, 150, 150, 4850]
+  - [5850, 150, 6000, 4850]
+# Door as built, not as drawn.
+doors:
+  - {at: [2550, 4850, 3450, 5000], swing: up, hinge: left, outside: true}   # sticks
+rooms:
+  - {name: Room 1, rects: [[150, 150, 5850, 4850]]}
+# Ask about the balcony.
+'''
+
+
+def png(colour='red'):
+    b = io.BytesIO(); Image.new('RGB', (40, 30), colour).save(b, 'PNG')
+    return b.getvalue()
+
+
+class WorkspaceTests(unittest.TestCase):
+    def setUp(self):
+        d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup)
+        self.root = Path(d.name) / 'projects'
+        self.home = self.root / 'flat'; self.home.mkdir(parents=True)
+        self.file = self.home / 'plan.yaml'; self.file.write_text(PLAN)
+
+    def draft(self, **change):
+        return yaml.safe_dump({**yaml.safe_load(self.file.read_text()), **change}, sort_keys=False)
+
+    def save(self, text, **more):
+        return workspace.save(self.home, text, workspace.version(self.file), **more)
+
+    def test_comments_survive(self):
+        self.assertEqual(self.save(self.draft()), (workspace.version(self.file), None))
+        self.assertEqual(self.file.read_text(), PLAN)
+        self.assertFalse((self.home / 'backups').exists())
+        _, kept = self.save(self.draft(doors=[dict(at=[1000, 4850, 1900, 5000], swing='up', hinge='left', outside=True)], sun=[1, 2, 3]))
+        text = self.file.read_text()
+        for note in ('# Measured on site', '# asked the client', '# The north wall is new.', '# north', '# Door as built', '# Ask about the balcony.'):
+            self.assertIn(note, text)
+        self.assertNotIn('# sticks', text)                 # it was about the door that changed
+        self.assertEqual(yaml.safe_load(text)['doors'][0]['at'], [1000, 4850, 1900, 5000])
+        self.assertEqual((self.home / 'backups' / kept).read_text(), PLAN)
+        gone = yaml.safe_load(text); del gone['sun']
+        self.save(yaml.safe_dump(gone, sort_keys=False))
+        self.assertNotIn('sun', yaml.safe_load(self.file.read_text()))
+
+    def test_any_layout_gives_the_same_plan(self):
+        new = self.draft(name='Other: "flat" #2')
+        for old in ('{name: a, walls: []}', 'name: &n a\nwalls: *n\n', 'not yaml: [', '- 1\n', '', PLAN.replace('\n', '\r\n'), '---\n' + PLAN + '...\n', 'notes: |\n  a\n\n# b\nname: c'):
+            self.assertEqual(yaml.safe_load(workspace.merge(old, new)), yaml.safe_load(new), old)
+
+    def test_refuses_conflicts_and_broken_plans(self):
+        seen = workspace.version(self.file)
+        self.file.write_text(PLAN.replace('2700', '2600'))
+        with self.assertRaises(workspace.Conflict):
+            workspace.save(self.home, PLAN, seen)
+        self.assertIn('2600', self.file.read_text())
+        _, kept = workspace.save(self.home, PLAN, seen, force=True)
+        self.assertIn('2600', (self.home / 'backups' / kept).read_text())
+        before = self.file.read_text()
+        with self.assertRaises(model.PlanError):
+            self.save(self.draft(rooms=[]))
+        self.assertEqual(self.file.read_text(), before)
+        self.assertEqual([p.name for p in self.home.glob('.saving*')], [])
+
+    def test_old_backups_go_but_the_first_stays(self):
+        _, first = self.save(self.draft(ceiling=2000))
+        for n in range(workspace.BACKUPS + 5):
+            self.save(self.draft(ceiling=2100 + n))
+        kept = sorted(p.name for p in (self.home / 'backups').iterdir())
+        self.assertEqual((len(kept), kept[0]), (workspace.BACKUPS + 1, first))
+
+    def test_tracing_images_stay_files(self):
+        (self.home / 'source').mkdir(); (self.home / 'source/plan.png').write_bytes(png())
+        ref = dict(image='source/plan.png', mm_per_px=5, origin_px=[0, 0])
+        self.file.write_text(self.draft(reference=ref))
+        raw = yaml.safe_load(self.file.read_text())
+        workspace.embed(raw, self.home)
+        self.assertTrue(raw['reference']['image'].startswith('data:image/png;base64,'))
+        _, kept = self.save(yaml.safe_dump(raw, sort_keys=False))
+        self.assertIsNone(kept)                            # the same picture: nothing changed
+        raw['reference']['image'] = 'data:image/png;base64,' + base64.b64encode(png('blue')).decode()
+        self.save(yaml.safe_dump(raw, sort_keys=False))
+        name = yaml.safe_load(self.file.read_text())['reference']['image']
+        self.assertEqual((self.home / name).read_bytes(), png('blue'))
+        (self.root / 'secret.png').write_bytes(png())
+        raw['reference']['image'] = '../secret.png'
+        workspace.embed(raw, self.home)
+        self.assertEqual(raw['reference']['image'], '../secret.png')
+
+    def test_create(self):
+        self.assertEqual([workspace.create(self.root, n) for n in ('Villa "A": #1', 'Villa A 1', 'ދިވެހި', '../up')], ['villa-a-1', 'villa-a-1-2', 'project', 'up'])
+        self.assertEqual(model.load(self.root / 'villa-a-1/plan.yaml').name, 'Villa "A": #1')
+        self.assertEqual(model.load(self.root / 'project/plan.yaml').name, 'ދިވެހި')
+        for name in ('', '  ', 'x' * 81):
+            with self.assertRaises(ValueError):
+                workspace.create(self.root, name)
+        (self.root / 'broken').mkdir(); (self.root / 'broken/plan.yaml').write_text('a: [')
+        rows = {r['folder']: r for r in workspace.projects(self.root)}
+        self.assertIsNone(rows['broken']['sketch'])
+        self.assertEqual(len(rows['flat']['sketch']['walls']), 4)
+
+    def post(self, desk, path, token, **job):
+        h = studio.Handler.__new__(studio.Handler)
+        h.server = SimpleNamespace(desk=desk, host='127.0.0.1:1')
+        data = json.dumps(job).encode()
+        h.path, h.rfile, h.respond = path, io.BytesIO(data), Mock()
+        h.headers = {'Host': h.server.host, 'Origin': 'http://127.0.0.1:1', 'X-Studio': token, 'Content-Length': str(len(data))}
+        h.do_POST()
+        return h.respond.call_args.args
+
+    def test_requests(self):
+        desk = studio.Desk(self.root, None)
+        flat = desk.studio('flat')
+        for name in ('..', '../flat', '.', '', 'nothing', 'flat/../flat'):
+            self.assertIsNone(desk.studio(name))
+        seen = workspace.version(self.file)
+        self.assertEqual(self.post(desk, '/save', '', draft=PLAN, version=seen)[0], 403)
+        self.assertEqual(self.post(desk, '/save', desk.token, draft=PLAN, version=seen)[0], 404)
+        self.assertEqual(self.post(desk, '/new', flat.token, name='x')[0], 404)
+        self.assertEqual(self.post(desk, '/save', flat.token, draft=PLAN, version='old')[0], 409)
+        status, body, _ = self.post(desk, '/save', flat.token, draft=self.draft(ceiling=2500), version=seen)
+        self.assertEqual((status, json.loads(body)['version']), (200, workspace.version(self.file)))
+        made = json.loads(self.post(desk, '/new', desk.token, name='Scan', drawing=dict(name='a.PNG', data=base64.b64encode(png()).decode()))[1])['folder']
+        scan = desk.studio(made)
+        self.assertEqual(self.post(desk, '/drawing', scan.token)[:2], (200, png()))
+        self.assertEqual(self.post(desk, '/drawing', scan.token)[0], 400)
+        self.assertEqual(self.post(desk, '/new', desk.token, name='x', drawing=dict(name='a.exe', data=''))[0], 400)
+        self.assertFalse((self.root / 'x').exists())
+
+    def test_examples_are_not_written(self):
+        for name in workspace.EXAMPLES:
+            file = workspace.HOME / name / 'plan.yaml'
+            before = file.read_bytes()
+            with self.assertRaises(ValueError):
+                workspace.save(file.parent, before.decode(), workspace.version(file), force=True)
+            self.assertEqual(file.read_bytes(), before)

@@ -7,3 +7,4 @@ projects/*
 !projects/lagoon-apartment/
 !projects/reef-house/
 projects/*/output/
+projects/*/backups/

@@ -1,0 +1,266 @@
+"""The projects folder behind Studio: list projects, start new ones and save plans without losing their comments."""
+import base64
+import binascii
+import hashlib
+import io
+import json
+import os
+import re
+import shutil
+import tempfile
+from datetime import datetime
+from pathlib import Path
+
+import yaml
+
+from . import model, models
+
+HOME = Path(__file__).resolve().parent.parent / 'projects'
+EXAMPLES = ('_starter', 'lagoon-apartment', 'reef-house')   # shared with the program, so Studio never writes to them
+BACKUPS = 20
+EMPTY = '''# Every setting is explained in projects/_starter/plan.yaml.
+name: Empty room
+ceiling: 2700
+door_height: 2100
+
+outline: [[0, 0], [6000, 0], [6000, 5000], [0, 5000]]
+walls:
+  - [0, 0, 6000, 150]
+  - [0, 4850, 6000, 5000]
+  - [0, 150, 150, 4850]
+  - [5850, 150, 6000, 4850]
+doors:
+  - {at: [2550, 4850, 3450, 5000], swing: up, hinge: left, outside: true}
+rooms:
+  - {name: Room 1, rects: [[150, 150, 5850, 4850]]}
+'''
+
+
+class Conflict(Exception):
+    """plan.yaml was changed by something else since it was opened."""
+
+
+def version(file):
+    return hashlib.sha256(file.read_bytes()).hexdigest() if file.is_file() else ''
+
+
+def is_example(folder):
+    return folder.name.startswith('_') or folder.parent.resolve() == HOME and folder.name in EXAMPLES
+
+
+def put(file, content):
+    """Write beside the file first, so that a crash cannot leave half a plan."""
+    handle, name = tempfile.mkstemp(dir=file.parent, prefix='.saving-')
+    try:
+        with os.fdopen(handle, 'wb') as out:
+            out.write(content)
+        os.chmod(name, file.stat().st_mode & 0o777 if file.exists() else 0o644)
+        os.replace(name, file)
+    except BaseException:
+        Path(name).unlink(missing_ok=True)
+        raise
+
+
+# ---------- the text of a plan
+def blocks(text):
+    """Split a plan into its opening lines, its settings as [key, comments above, text], and closing comments. None if it is not laid out that way."""
+    node = yaml.compose(text, yaml.SafeLoader)
+    if not isinstance(node, yaml.MappingNode) or node.flow_style or any(k.start_mark.column for k, _ in node.value):
+        return None
+    lines = [q + '\n' for q in text.rstrip('\n').split('\n')]
+    starts = [k.start_mark.line for k, _ in node.value]
+    if not starts or any(b <= a for a, b in zip(starts, starts[1:])):
+        return None
+    loose = lambda q: not q.strip() or q.startswith('#')
+    above, last = [], 0
+    for s in starts + [len(lines)]:                        # comments belong to the setting below them
+        a = s
+        while a > last and loose(lines[a - 1]):
+            a -= 1
+        above.append(a)
+        last = s + 1
+    parts = [[k.value, ''.join(lines[a:s]), ''.join(lines[s:b])] for (k, _), a, s, b in zip(node.value, above, starts, above[1:])]
+    return ''.join(lines[:above[0]]), parts, ''.join(lines[above[-1]:])
+
+
+def merge(old, new):
+    """The new plan, with the old text of every setting that did not change."""
+    want = model.read_yaml(new)
+    try:
+        was = model.read_yaml(old)
+        a, b = blocks(old), blocks(new)
+        if not a or not b:
+            return new
+        same = lambda k: json.dumps(was[k], default=str) == json.dumps(want[k], default=str)
+        fresh = {k: body for k, _, body in b[1]}
+        out, done = [a[0]], set()
+        for key, lead, body in a[1]:
+            if key in fresh:
+                out += [lead, body if same(key) else fresh[key]]
+                done.add(key)
+        for key, _, body in b[1]:
+            if key not in done:
+                out += ['' if out[-1].endswith('\n\n') else '\n', body]
+        out.append(b[2] or a[2])
+        text = ''.join(out)
+        return text if model.read_yaml(text) == want else new
+    except (yaml.YAMLError, model.PlanError, KeyError, TypeError, ValueError):
+        return new
+
+
+def rename(text, name):
+    line = 'name: ' + json.dumps(name, ensure_ascii=False) + '\n'
+    parts = blocks(text)
+    if not parts:
+        raise ValueError('Expected a plan document.')
+    head, rows, tail = parts
+    if not any(k == 'name' for k, _, _ in rows):
+        rows.insert(0, ['name', '', line])
+    return head + ''.join(lead + (line if k == 'name' else body) for k, lead, body in rows) + tail
+
+
+# ---------- tracing images: files in the project, embedded while the plan is open in a browser
+def references(raw):
+    floors = raw.get('floors')
+    return [p['reference'] for p in [raw, *(floors if isinstance(floors, list) else [])] if isinstance(p, dict) and isinstance(p.get('reference'), dict)]
+
+
+def picture(image, home):
+    """The bytes of a tracing image that is a file in the project, or None."""
+    if not isinstance(image, str) or image.startswith('data:'):
+        return None
+    home = home.resolve()
+    file = (home / image).resolve()
+    return file.read_bytes() if home in file.parents and file.is_file() and file.stat().st_size <= 16 * 1024 * 1024 else None
+
+
+def embed(raw, home):
+    """Show tracing images in the editor, which cannot read files."""
+    for ref in references(raw):
+        try:
+            content = picture(ref.get('image'), home)
+            if content:
+                with models.open_image(io.BytesIO(content), 16_000_000) as im:
+                    kind = im.format.lower()
+                ref['image'] = f'data:image/{kind};base64,' + base64.b64encode(content).decode()
+        except (OSError, ValueError):
+            pass                                           # the build reports a broken picture
+
+
+def unembed(text, home, before):
+    """Put embedded tracing images back into files. Returns the text and the new files to write."""
+    doc, files, links = model.read_yaml(text), {}, {}
+    known = {picture(ref.get('image'), home): ref['image'] for ref in references(before)}
+    for ref in references(doc):
+        found = re.fullmatch(r'data:image/(png|jpeg|webp);base64,(.+)', str(ref.get('image')), re.S)
+        if not found:
+            continue
+        try:
+            content = base64.b64decode(found[2], validate=True)
+        except binascii.Error:
+            continue
+        name = known.get(content)
+        if not name:
+            name = f'source/reference-{hashlib.sha256(content).hexdigest()[:10]}.{found[1]}'
+            files[name] = content
+        links[ref['image']] = name
+        ref['image'] = name
+    short = text
+    for uri, name in links.items():
+        short = short.replace(uri, name)
+    try:
+        if model.read_yaml(short) == doc:
+            return short, files
+    except (yaml.YAMLError, model.PlanError):
+        pass
+    return text, {}
+
+
+# ---------- projects
+def save(project, draft, seen, force=False):
+    """Replace plan.yaml with a checked draft. The earlier file goes into backups/. Returns the new version and the backup's name."""
+    file = project / 'plan.yaml'
+    if is_example(project):
+        raise ValueError('The examples are not changed. Save this as a new project.')
+    if version(file) != seen and not force:
+        raise Conflict('The plan was changed outside this window since you opened it.')
+    model.parse(model.read_yaml(draft), file, project)
+    old = file.read_text() if file.is_file() else ''
+    before = None
+    try:
+        before = model.read_yaml(old)
+    except (yaml.YAMLError, model.PlanError):
+        pass
+    text, files = unembed(draft, project, before if isinstance(before, dict) else {})
+    text = merge(old, text) if old else text
+    if text == old:
+        return version(file), None
+    for name, content in files.items():
+        (project / name).parent.mkdir(exist_ok=True)
+        if not (project / name).is_file():
+            put(project / name, content)
+    kept = None
+    if old:
+        folder = project / 'backups'
+        folder.mkdir(exist_ok=True)
+        kept = f'plan-{datetime.now():%Y%m%d-%H%M%S-%f}.yaml'
+        shutil.copyfile(file, folder / kept)
+        for extra in sorted(folder.glob('plan-*.yaml'))[1:-BACKUPS]:   # the first one is the plan as it was before Studio
+            extra.unlink()
+    put(file, text.encode())
+    return version(file), kept
+
+
+def create(root, name, draft=EMPTY):
+    """Start a project folder. Returns its name."""
+    name = re.sub(r'[\x00-\x1f\x7f]', ' ', str(name)).strip()
+    if not name or len(name) > 80:
+        raise ValueError('Give the project a name of up to 80 characters.')
+    text = rename(draft, name)
+    slug = re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-') or 'project'
+    with tempfile.TemporaryDirectory() as empty:           # checked before there is a folder
+        model.parse(model.read_yaml(text), Path(empty) / 'plan.yaml')
+        text, files = unembed(text, Path(empty), {})
+    root.mkdir(parents=True, exist_ok=True)
+    n = 1
+    while True:
+        folder = root / (slug if n == 1 else f'{slug}-{n}')
+        try:
+            folder.mkdir()
+            break
+        except FileExistsError:
+            n += 1
+    for file, content in files.items():
+        (folder / file).parent.mkdir(exist_ok=True)
+        put(folder / file, content)
+    put(folder / 'plan.yaml', text.encode())
+    return folder.name
+
+
+def sketch(raw):
+    """Walls of the lowest floor, as numbers for a small picture."""
+    part = raw['floors'][0] if raw.get('floors') else raw
+    point = lambda p: [round(float(p[0])), round(float(p[1]))]
+    walls = []
+    for w in part['walls'][:600]:
+        if isinstance(w, dict):
+            walls.append(dict(path=[point(p) for p in w['path']], thick=float(w.get('thickness') or 150)))
+        else:
+            walls.append([round(float(v)) for v in w[:4]])
+    return dict(outline=[point(p) for p in part['outline']], walls=walls)
+
+
+def projects(root):
+    """What the start screen shows, the last changed first."""
+    out = []
+    for file in root.glob('*/plan.yaml'):
+        row = dict(folder=file.parent.name, name=file.parent.name, example=is_example(file.parent), changed=0, floors=1, sketch=None)
+        try:
+            row['changed'] = file.stat().st_mtime
+            raw = model.read_yaml(file.read_text())
+            row.update(name=str(raw.get('name') or row['name']), floors=len(raw.get('floors') or [1]))
+            row['sketch'] = sketch(raw)
+        except (OSError, yaml.YAMLError, model.PlanError, LookupError, TypeError, ValueError, AttributeError):
+            pass                                           # still listed: opening it says what is wrong
+        out.append(row)
+    return sorted(out, key=lambda r: -r['changed'])

@@ -1,0 +1,61 @@
+// Save into the project folder. Only Studio can do this: an editor opened from disk exports a draft.
+const savable=()=>!!DATA.studio?.save;
+let savedStep, saving=false;
+const unsaved=()=>past.at(-1)!==savedStep;
+function saveButton(){
+  if(!savable()) return;
+  $('save').textContent=saving?'Saving…':DATA.studio.example?'Save a copy':unsaved()?'Save':'Saved';
+  $('save').disabled=saving||!DATA.studio.example&&!unsaved();
+}
+function saveNote(heading,text,{name='',ask='',action}={}){
+  $('saveHeading').textContent=heading;
+  $('saveText').textContent=text;
+  $('saveNameField').hidden=!name;
+  $('saveName').value=name;
+  $('saveGo').hidden=!action;
+  $('saveGo').textContent=ask;
+  $('saveForm').onsubmit=e=>{e.preventDefault();$('saveDialog').close();action?.();};
+  if(!$('saveDialog').open) $('saveDialog').showModal();
+  if(name) $('saveName').select();
+}
+async function savePlan({force=false,name}={}){
+  if(saving||drag) return;
+  if(DATA.studio.example&&!name)
+    return saveNote('Save a copy','This is an example, so it stays as it is. Your version becomes a new project.',{name:'My '+all.name,ask:'Create project',action:()=>savePlan({name:$('saveName').value})});
+  const draft=yaml(),step=past.at(-1);
+  saving=true;saveButton();
+  try{
+    const response=await fetch(name?'/copy':'/save',{method:'POST',headers:{'X-Studio':DATA.studio.token,'Content-Type':'text/plain'},
+      body:JSON.stringify(name?{name,draft}:{draft,version:DATA.studio.version,force})}).catch(()=>{throw Error('Studio is not running. Choose Export YAML to keep your changes, then start Studio again.');});
+    if(response.status===409) return saveNote('The plan changed on disk',await response.text()+' Replace it with this version? The other version is kept in the backups folder.',{ask:'Replace it',action:()=>savePlan({force:true})});
+    if(!response.ok) throw Error(await response.text());
+    const result=await response.json();
+    saved=draft;
+    if(name){location.href='/p/'+encodeURIComponent(result.folder)+'/';return;}
+    DATA.studio.version=result.version;
+    savedStep=step;
+    $('hint').textContent='Saved to '+DATA.studio.folder+'/plan.yaml'+(result.backup?' · Earlier version kept in backups':'');
+  }catch(e){saveNote('Not saved',e.message);}
+  finally{saving=false;saveButton();}
+}
+async function openDrawing(){ // the drawing that was chosen on the start screen
+  try{
+    const response=await studioRequest('drawing','{}'),bytes=await response.blob();
+    await loadImport([new File([bytes],String(DATA.name).replaceAll('/',' ')+DATA.studio.drawing)]);
+  }catch(e){$('hint').textContent='Could not open the drawing. Choose Import to add it.';}
+}
+function setupSave(){
+  $('save').hidden=$('home').hidden=!savable();
+  if(!savable()) return;
+  if(DATA.studio.draft) savedStep={}; // opened with --draft: not in plan.yaml yet
+  $('save').onclick=()=>savePlan();
+  $('closeSave').onclick=()=>$('saveDialog').close();
+  window.addEventListener('keydown',e=>{
+    if((e.metaKey||e.ctrlKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='s'){
+      e.preventDefault();
+      if(!$('save').disabled&&!document.querySelector('dialog[open]')) savePlan();
+    }
+  });
+  saveButton();
+  if(DATA.studio.drawing) openDrawing();
+}

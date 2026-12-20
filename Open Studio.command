@@ -8,4 +8,4 @@ if [[ ! -x "$python" ]]; then
   echo "Set up the project's .venv as described in README.md, then open Studio again."
   exit 1
 fi
-exec "$python" build.py _starter --studio "$@"
+exec "$python" build.py --studio "$@"

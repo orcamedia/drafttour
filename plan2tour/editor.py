@@ -4,12 +4,14 @@ from pathlib import Path
 
 import yaml
 
-from . import model, models, web
+from . import model, models, web, workspace
 from .symbols import SYMBOLS, svg
 
 
-def write(m, out, studio=None):
+def write(m, out, studio=None, home=None):
     raw = yaml.safe_load(m.path.read_text())
+    if studio:
+        workspace.embed(raw, home or m.path.parent)
     custom = raw.pop('custom_models', {})
     # Keep the unedited fields (including dates) in their YAML form, for the plan and for each floor.
     pieces = lambda part: {key: yaml.safe_dump({key: value}, allow_unicode=True, sort_keys=False) for key, value in part.items()}
@@ -37,7 +39,7 @@ def write(m, out, studio=None):
                         ('finishes', (base / 'viewer/finishes.js').read_text()),
                         ('things', (base / 'viewer/things.js').read_text()),
                         ('data', 'const DATA=' + json.dumps(data, default=str, allow_nan=False).replace('<', r'\u003c')[:-1] + ',"library":' + models.script(library) + '};'),
-                        *((f, (base / f'editor/{f}.js').read_text()) for f in ('angles', 'snap', 'shape', 'measure', 'outline', 'ceilings', 'walk', 'dxf', 'level', 'slants', 'steps', 'detect', 'import', 'tour', 'gltf', 'furniture', 'furnish', 'materials', 'lighting', 'stairs', 'lifts', 'floors')),
+                        *((f, (base / f'editor/{f}.js').read_text()) for f in ('angles', 'snap', 'shape', 'measure', 'outline', 'ceilings', 'walk', 'dxf', 'level', 'slants', 'steps', 'detect', 'import', 'tour', 'save', 'gltf', 'furniture', 'furnish', 'materials', 'lighting', 'stairs', 'lifts', 'floors')),
                         ('app', (base / 'editor/app.js').read_text())]:
         page = page.replace(f'<!--{name}-->', '<script>' + value.replace('</script', r'<\/script') + '</script>')
     out.write_text(page)

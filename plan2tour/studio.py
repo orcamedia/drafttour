@@ -1,5 +1,6 @@
 """Local editing session. Only a generated tour can be sent to GitHub Pages."""
 import base64
+import html
 import json
 import re
 import secrets
@@ -9,11 +10,11 @@ import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 import yaml
 
-from . import dxf, editor, model, render, web
+from . import dxf, editor, model, models, render, web, workspace
 
 
 class StudioError(Exception):
@@ -121,10 +122,34 @@ class Studio:
         self.project, self.repo = project, repo
         self.token = secrets.token_urlsafe(32)
         self.page = self.key = self.url = None
+        self.draft = m if m and m.path.resolve() != (project / 'plan.yaml').resolve() else None   # opened with --draft
+        self.drawing = None                                # chosen on the start screen: (ending, bytes)
+
+    def editor(self):
+        """The editor with the plan as it is on disk now."""
+        plan = self.project / 'plan.yaml'
+        seen = workspace.version(plan)                     # before reading, so that a later change is noticed
+        m = self.draft or model.load(plan, self.project)
+        info = dict(token=self.token, repo=self.repo, save=True, version=seen, folder=self.project.name, example=workspace.is_example(self.project),
+                    draft=bool(self.draft), drawing=self.drawing[0] if self.drawing else None)
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'editor.html'
-            editor.write(m, path, dict(token=self.token, repo=repo))
-            self.editor = path.read_bytes()
+            editor.write(m, path, info, self.project)
+            return path.read_bytes()
+
+    def save(self, body):
+        job = json.loads(body)
+        with self.lock:
+            seen, backup = workspace.save(self.project, job['draft'], job['version'], job.get('force') is True)
+            self.draft = None
+        return dict(version=seen, backup=backup)
+
+    def take_drawing(self):
+        with self.lock:
+            drawing, self.drawing = self.drawing, None     # once: reloading the page does not import again
+        if not drawing:
+            raise StudioError('The drawing was already opened.')
+        return drawing[1]
 
     def build(self, draft):
         page = generate(draft, self.project)
@@ -162,6 +187,55 @@ class Studio:
             return self.url
 
 
+class Desk:
+    """All projects in one folder, each with its own Studio session."""
+
+    def __init__(self, root, repo):
+        self.root, self.repo = root, repo
+        self.token = secrets.token_urlsafe(32)
+        self.lock = threading.Lock()
+        self.open = {}
+        Studio(None, root, repo)                           # refuses a wrong repository name at the start
+
+    def studio(self, name, m=None):
+        if not name or '/' in name or '\\' in name or name.startswith('.') or not (self.root / name / 'plan.yaml').is_file():
+            return None
+        with self.lock:
+            if name not in self.open or m:
+                self.open[name] = Studio(m, self.root / name, self.repo)
+            return self.open[name]
+
+    def holder(self, token):
+        with self.lock:
+            return next((s for s in self.open.values() if secrets.compare_digest(s.token, token)), None)
+
+    def home(self):
+        data = json.dumps(dict(token=self.token, projects=workspace.projects(self.root))).replace('<', r'\u003c')
+        return (Path(__file__).parent / 'editor/home.html').read_text().replace('/*data*/', data).encode()
+
+    def new(self, body):
+        job = json.loads(body)
+        drawing = None
+        if job.get('drawing'):
+            ending = Path(str(job['drawing']['name'])).suffix.lower()
+            if ending not in ('.dxf', '.png', '.jpg', '.jpeg', '.webp'):
+                raise StudioError('Choose a DXF, PNG, JPEG or WebP drawing.')
+            drawing = ending, base64.b64decode(job['drawing']['data'], validate=True)
+        folder = self.create(job['name'])
+        self.studio(folder).drawing = drawing
+        return dict(folder=folder)
+
+    def copy(self, body):
+        job = json.loads(body)
+        return dict(folder=self.create(job['name'], job['draft']))
+
+    def create(self, name, *draft):
+        try:
+            return workspace.create(self.root, name, *draft)
+        except ValueError as error:
+            raise StudioError(str(error))
+
+
 class Handler(BaseHTTPRequestHandler):
     def respond(self, status, body, mime='text/plain; charset=utf-8', key=None):
         self.send_response(status)
@@ -177,23 +251,40 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        if self.path != '/' or self.headers.get('Host') != self.server.host:
+        if self.headers.get('Host') != self.server.host:
             return self.respond(404, b'Not found')
-        self.respond(200, self.server.studio.editor, 'text/html; charset=utf-8')
+        desk, page = self.server.desk, 'text/html; charset=utf-8'
+        if self.path == '/':
+            return self.respond(200, desk.home(), page)
+        found = re.fullmatch(r'/p/([^/?]+)/', self.path)
+        studio = desk.studio(unquote(found[1])) if found else None
+        if not studio:
+            return self.respond(404, b'Not found')
+        try:
+            self.respond(200, studio.editor(), page)
+        except (OSError, ValueError, yaml.YAMLError, model.PlanError, models.ModelError) as error:
+            self.respond(400, ('<!DOCTYPE html><meta charset="utf-8"><title>Plan2tour</title><body style="font:16px/1.5 sans-serif;max-width:46em;margin:3em auto;padding:0 1em">'
+                               f'<h1>This plan cannot be opened</h1><pre style="white-space:pre-wrap">{html.escape(str(error))}</pre><p>Correct plan.yaml in the project folder and reload. '
+                               'Earlier versions saved by Studio are in its backups folder.</p><p><a href="/">Projects</a></p>').encode(), page)
 
     def do_POST(self):
-        studio = self.server.studio
-        if (self.headers.get('Host') != self.server.host or
-                self.headers.get('Origin') != 'http://' + self.server.host or
-                self.headers.get('X-Studio') != studio.token):
+        desk, token = self.server.desk, (self.headers.get('X-Studio') or '').encode('ascii', 'replace').decode()
+        start = secrets.compare_digest(token, desk.token)   # the start screen can only start projects
+        studio = desk.holder(token)
+        if self.headers.get('Host') != self.server.host or self.headers.get('Origin') != 'http://' + self.server.host or not (start or studio):
             return self.respond(403, b'Reopen the editor from your local Studio session.')
-        if self.path not in ('/generate', '/publish', '/render', '/import'):
+        if self.path not in (('/new',) if start else ('/generate', '/publish', '/render', '/import', '/save', '/copy', '/drawing')):
             return self.respond(404, b'Not found')
         try:
             length = int(self.headers.get('Content-Length', 0))
             if not 0 < length <= (64 if self.path == '/publish' else 48 * 1024 * 1024):
                 return self.respond(413, b'Empty or oversized request.')
             body = self.rfile.read(length).decode('utf-8')
+            if self.path in ('/new', '/copy', '/save'):
+                result = desk.new(body) if start else desk.copy(body) if self.path == '/copy' else studio.save(body)
+                return self.respond(200, json.dumps(result).encode(), 'application/json')
+            if self.path == '/drawing':
+                return self.respond(200, studio.take_drawing(), 'application/octet-stream')
             if self.path == '/render':
                 return self.respond(200, studio.room_images(body), 'text/html; charset=utf-8')
             if self.path == '/import':
@@ -203,6 +294,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(200, page, 'text/html; charset=utf-8', key)
             url = studio.share(body)
             self.respond(200, json.dumps(dict(url=url)).encode(), 'application/json')
+        except workspace.Conflict as error:
+            self.respond(409, str(error).encode())
         except (StudioError, model.PlanError, render.RenderError) as error:
             self.respond(400, str(error).encode())
         except (yaml.YAMLError, ValueError, KeyError, TypeError, AttributeError, IndexError):
@@ -211,12 +304,15 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(500, b'Unable to complete this action. Check your project and Studio setup.')
 
 
-def run(m, project, repo):
-    studio = Studio(m, project, repo)
+def run(root, repo, name=None, m=None):
+    """Serve the start screen, and open one project if its name is given."""
+    desk = Desk(root, repo)
+    if name:
+        desk.studio(name, m)
     with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
-        server.studio = studio
+        server.desk = desk
         server.host = '127.0.0.1:' + str(server.server_port)
-        url = 'http://' + server.host + '/'
+        url = 'http://' + server.host + '/' + (f'p/{quote(name)}/' if name else '')
         target = f'Publish target {repo}.' if repo else 'Publishing is off. Add --pages-repo OWNER/REPOSITORY to turn it on.'
         print(f'Open {url} to edit. {target} Press Ctrl+C to stop.', flush=True)
         webbrowser.open(url)

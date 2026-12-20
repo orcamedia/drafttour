@@ -143,6 +143,7 @@ function fields(){
 function historyButtons(){
   $('undo').disabled=!past.length;
   $('redo').disabled=!future.length;
+  saveButton();
 }
 function refresh(){
   syncShapes();
@@ -556,7 +557,7 @@ $('preview').onclick=()=>mode(true);
 $('stage').onwheel=e=>{e.preventDefault();magnify(e.deltaY<0?1.1:1/1.1);};
 window.addEventListener('resize',()=>{if(canvas.hidden||walking) draw();if(!canvas.hidden) paint();});
 window.addEventListener('keydown',e=>{
-  if($('renderDialog').open||$('tourDialog').open||$('importDialog').open) return;
+  if($('saveDialog').open||$('renderDialog').open||$('tourDialog').open||$('importDialog').open) return;
   if(floorsOpen&&e.key==='Escape'){showLevels(false);return;}
   if(lightingOpen&&e.key==='Escape'){showLighting(false);return;}
   if(materialsOpen&&e.key==='Escape'){showMaterials(false);return;}
@@ -607,6 +608,7 @@ setupFurniture();
 setupFurnishing();
 setupImport();
 setupTours();
+setupSave();
 setupRenders();
 setupLayers();
 setupWalk();
