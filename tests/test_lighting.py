@@ -74,7 +74,7 @@ class LightingTests(unittest.TestCase):
         m = model.load(path)
         m.lighting = dict(lamps=.3, direct=1.2, exposure=1.1)
 
-        def simulate(plan, key, samples, shapes):
+        def simulate(plan, key, samples, shapes, *rest):
             self.assertEqual(json.loads(plan)['lighting'], dict(lamps=.3, direct=1.2, sky=1, warmth=.4, softness=.35))
             return 'const LIGHT=' + json.dumps(dict(key=key)) + ';'
 

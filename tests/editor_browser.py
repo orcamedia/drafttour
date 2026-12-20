@@ -1027,6 +1027,84 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_long_jobs(self):
+        source = Path(__file__).resolve().parents[1] / 'projects'
+        go = threading.Event()
+
+        def slow(task, text):
+            for part in (.1, .4):
+                task.at(part, text)
+            while not go.wait(.05):
+                task.check()
+
+        def pictures(m, out, rooms, still, panorama, width, samples, job):
+            slow(job, 'Hall')
+            (out / 'gallery.html').write_text('<title>Gallery</title>')
+            return [1, 2, 3]
+
+        def light(m, project, bake, samples, job=None):
+            if not bake:
+                return None, 'simple'
+            slow(job, 'Light on the floor')
+            return 'x', 'baked'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime, patch('plan2tour.render.run', pictures), patch('plan2tour.render.missing', return_value=''), \
+                patch('plan2tour.bake.light', light), patch('plan2tour.bake.missing', side_effect=['Install Blender first.', '', '']):
+            projects = Path(folder)
+            for name in ('flat', 'other'):
+                (projects / name).mkdir()
+                (projects / name / 'plan.yaml').write_text((source / '_starter/plan.yaml').read_text())
+            server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            server.desk = studio.Desk(projects, None)
+            server.host = f'127.0.0.1:{server.server_port}'
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            browser = runtime.chromium.launch()
+            page, other = browser.new_page(), browser.new_page()
+            errors = []
+            for p in (page, other):
+                p.set_default_timeout(20000)
+                p.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(f'http://{server.host}/p/flat/')
+            page.click('#roomImages')
+            page.select_option('#renderRoom', label='Every room')
+            page.click('#renderNow')
+            expect(page.locator('#jobText')).to_contain_text('Hall')
+            page.click('#closeJob')                        # go on editing
+            page.click('#add')
+            expect(page.locator('#jobPill')).to_have_text('Pictures 40%')
+            other.goto(f'http://{server.host}/p/other/')   # one job at a time, also from another window
+            expect(other.locator('#jobPill')).to_be_hidden()
+            other.click('#roomImages')
+            other.click('#renderNow')
+            expect(other.locator('#renderStatus')).to_contain_text('already busy')
+            page.click('#save')
+            expect(page.locator('#save')).to_have_text('Saved')
+            page.reload()                                  # it is still there
+            page.click('#jobPill')
+            go.set()
+            expect(page.locator('#jobText')).to_contain_text('3 pictures are ready')
+            self.assertTrue((projects / 'flat/output/renders/gallery.html').is_file())
+            with page.expect_popup() as gallery:
+                page.click('#openGallery')
+            expect(gallery.value).to_have_title('Gallery')
+            page.click('#closeJob')
+            go.clear()
+            page.click('#browseLighting')
+            page.click('#makeLight')
+            expect(page.locator('#bakeStatus')).to_have_text('Install Blender first.')
+            expect(page.locator('#bakeNow')).to_be_disabled()
+            page.click('#closeBake')
+            page.click('#makeLight')
+            expect(page.locator('#bakeStatus')).to_contain_text('simple light')
+            page.click('#bakeNow')
+            expect(page.locator('#jobText')).to_contain_text('Light on the floor')
+            page.click('#jobStop')
+            expect(page.locator('#jobText')).to_contain_text('Stopped.')
+            expect(page.locator('#jobPill')).to_be_hidden()
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_older_projects_can_be_moved(self):
         starter = (Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml').read_text()
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:

@@ -86,6 +86,7 @@ give Claude a floor plan and ask for a 3D tour. Without Claude, write the projec
    Blender works out how light spreads through the rooms, and the tour shows the result. It is kept in
    `<name>/light/`. If you then change walls, furniture or ceiling fittings, the tour goes back to simple
    live light until you bake again; the build tells you. Renaming rooms or editing notes does not need a new bake.
+   In Studio, choose **Lighting**, then **Make realistic light**.
 
 6. **Check the tour.** This opens it in a hidden browser, walks into every room, plays the tour and tests the phone
    layout. It lists anything wrong and saves pictures of every view in `output/check/`:
@@ -529,6 +530,10 @@ in the opened project. Undo and redo work for individual changes.
   The live view uses up to four down-facing fittings on the current level. Only the sun
   casts live shadows. **Exposure** adjusts overall brightness.
 
+**Make realistic light** in Studio saves the plan and works out the indirect light in Blender, the same as `--bake`. **Normal** is
+meant for clients; **Quick look** has more grain. A window shows the progress and can stop it, and you can go on editing meanwhile.
+When it is ready, choose **Build files** to use it in the tours. It is not offered for the examples until you save your own copy.
+
 Export YAML to keep the project-wide `sun` vector and `lighting` settings. Generated tours
 include them automatically. For indirect illumination and all fittings, bake again after
 changing the lighting. Exposure alone can change without a new bake.
@@ -539,8 +544,10 @@ Open the project in Studio and choose **Renders & 360°** in the sidebar.
 
     .venv/bin/python build.py lagoon-apartment --studio
 
-Select a room, a format and a quality level. **Render room** uses your current edits.
-Start with **Preview** to check framing. **Open gallery** lets you look around and
+Select a room or **Every room**, a format and a quality level. **Start** uses your current edits.
+Start with **Preview** to check framing. High quality panoramas can take more than ten minutes each. You can go on
+editing meanwhile, and **Stop** ends it without keeping anything. Studio makes one set of pictures or light at a time.
+The pictures also go into the project's `output/renders/` folder, except for the examples. **Open gallery** lets you look around and
 download each original image. **Save gallery** keeps the images and viewer in one
 offline HTML file. Studio renders locally without publishing anything. If you started
 in an offline editor, export YAML first and run Studio with `--draft FILE`.
@@ -580,7 +587,7 @@ your latest edits. Save **Export YAML** separately if you want to resume editing
 Standalone editors opened from disk build locally in the browser using the editor's
 geometry and navigation checks. They can also share the file on supported devices.
 Studio uses the Python builder for full plan validation, furniture textures and publishing.
-Neither mode bakes new lighting. Regenerate older editor files to get the new buttons.
+Neither button makes new realistic light. Regenerate older editor files to get the new buttons.
 
 #### Start Studio
 
@@ -622,6 +629,9 @@ There is no default, so a plan cannot become public in the wrong place. Without 
 still edit, generate and download. The repository needs a branch-based
 HTTPS GitHub Pages site serving the root or `/docs`, Pages read access and permission
 to commit to the publishing branch. Workflow-based Pages deployments are unsupported.
+
+To switch features off, for example on a shared computer, set `PLAN2TOUR_OFF` to `light`, `render` or `light,render` before
+starting Studio. Their buttons disappear and Studio refuses the work.
 
 Publishing creates a new `tours/<unique-id>/index.html` on the Pages branch with your
 GitHub no-reply identity. The file includes room names, layout, notes and models. Check

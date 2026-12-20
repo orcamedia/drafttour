@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -14,7 +15,7 @@ import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter
 
-from .. import models, web
+from .. import jobs, models, web
 from ..model import LIGHT_DEFAULTS
 
 HERE = Path(__file__).resolve().parent
@@ -161,18 +162,35 @@ def filter_strip(data, wrap, exposure, steps):
     return (255*mapped.clip(0, 1)**(1/2.2)).astype('uint8')
 
 
-def run(m, out, rooms=(), still=True, panorama=False, width=1280, samples=16):
-    shots = cameras(m, rooms, still, panorama, width, samples)
+def tools():
     compiler = shutil.which(os.environ['CXX']) if os.getenv('CXX') else shutil.which('c++') or shutil.which('clang++')
-    node = shutil.which(os.getenv('NODE') or 'node')
+    return compiler, shutil.which(os.getenv('NODE') or 'node')
+
+
+def missing():
+    """What has to be installed before rooms can be rendered, or ''."""
+    compiler, node = tools()
+    if not node:
+        return 'Rendering needs Node.js. Install it from nodejs.org, then try again.'
+    # A new Mac has a stand-in for the compiler, which only offers to install the real one.
+    if not compiler or sys.platform == 'darwin' and compiler == '/usr/bin/c++' and subprocess.run(['/usr/bin/xcode-select', '-p'], capture_output=True).returncode:
+        return 'Rendering needs Apple’s Command Line Tools. Run xcode-select --install in Terminal, then try again.' if sys.platform == 'darwin' else 'Rendering needs a C++17 compiler.'
+    return ''
+
+
+def run(m, out, rooms=(), still=True, panorama=False, width=1280, samples=16, job=None):
+    job = job or jobs.Job()
+    shots = cameras(m, rooms, still, panorama, width, samples)
+    compiler, node = tools()
     if not compiler or not node:
         raise RenderError('Rendering requires Node.js and a C++17 compiler. Set NODE and CXX to their executable paths.')
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
-        def invoke(*args):
-            result = subprocess.run(args, cwd=folder, capture_output=True, text=True)
-            if result.returncode:
-                raise RenderError(f'{args[0]} exited with {result.returncode}. {result.stderr[-1000:]}')
+        def invoke(*args, line=None):
+            code, _, errors = job.run(args, line, folder)
+            if code:
+                raise RenderError(f'{args[0]} exited with {code}. {errors[-1000:]}')
+        job.at(0, 'Preparing the model')
         binary = folder/('trace.exe' if os.name == 'nt' else 'trace')
         invoke(Path(compiler).absolute(), '-O3', '-std=c++17', '-pthread', HERE/'trace.cpp', '-o', binary)
         scene = dict(floors=[web.data(f, m.floors) for f in m.floors], models=models.used(m.floors))
@@ -181,10 +199,14 @@ def run(m, out, rooms=(), still=True, panorama=False, width=1280, samples=16):
         write_job(folder, m)
         out.mkdir(parents=True, exist_ok=True)
         # Reuse one scratch image even for a full building at 4K.
-        for shot in shots:
+        for i, shot in enumerate(shots):
+            job.stretch(.04 + .96*i/len(shots), .04 + .96*(i+1)/len(shots))
+            job.at(0, shot['name'] + (' · 360°' if shot['pano'] else '') + (f' · picture {i+1} of {len(shots)}' if len(shots) > 1 else ''))
+            rows = lambda text, height=shot['height']: job.at(.92*int(text.split()[1])/height) if text.startswith('ROW ') else None
             with (folder/'camera.txt').open('w') as file:
                 print(shot['width'], shot['height'], samples, int(shot['pano']), *shot['position'], *shot['direction'], file=file)
-            invoke(binary)
+            invoke(binary, line=rows)
+            job.at(.92)
             image = develop(folder/'frame.raw', shot, m.lighting.get('exposure', 1))
             if shot['pano']:
                 image.save(out/shot['filename'], quality=95, subsampling=0, xmp=panorama_xmp(*image.size))
