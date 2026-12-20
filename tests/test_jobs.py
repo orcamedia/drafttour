@@ -1,16 +1,21 @@
 import json
 import os
+import shutil
 import signal
+import ssl
 import subprocess
 import sys
 import tempfile
 import threading
 import time
 import unittest
+import urllib.request
 from pathlib import Path
 from unittest.mock import patch
 
-from plan2tour import bake, jobs, model, render, studio, workspace
+from PIL import Image
+
+from plan2tour import bake, check, jobs, model, render, serve, studio, workspace
 
 ROOT = Path(__file__).resolve().parents[1]
 SLEEP = [sys.executable, '-uc', 'import os, time; print(os.getpid()); time.sleep(60)']
@@ -122,11 +127,79 @@ class StudioJobs(unittest.TestCase):
         with self.assertRaises(studio.StudioError):
             self.session.gallery()
 
+    def built(self, page=b'built'):
+        out = self.shelf / 'flat/output'
+        out.mkdir(exist_ok=True)
+        (out / 'flat-tour.html').write_bytes(page)
+        self.session.files = ['flat-tour.html']
+
+    def test_tour_check(self):
+        with self.assertRaisesRegex(studio.StudioError, 'Build files'):
+            self.session.check_tour('{"key":null}')
+        with self.assertRaisesRegex(studio.StudioError, 'expired'):
+            self.session.check_tour('{"key":"old"}')
+        seen = []
+
+        def look(page, shots, bad, views, job):
+            seen.append(page.read_bytes())
+            shots.mkdir()
+            Image.new('RGB', (40, 30)).save(shots / 'a.png')
+            views.append(('a.png', 'Room <1>'))
+            bad.append('room "<b>": the visitor cannot move')
+        self.built()
+        kept = self.shelf / 'flat/output/check'
+        kept.mkdir()
+        (kept / 'gone.png').write_bytes(b'')
+        self.session.page, self.session.key = b'generated', 'key'
+        with patch.object(check, 'look', look):
+            self.session.check_tour('{"key":null}')
+            self.desk.jobs.thread.join(10)
+            self.assertEqual(self.session.job()['result']['problems'], ['room "<b>": the visitor cannot move'])
+            self.assertEqual(sorted(p.name for p in kept.iterdir()), ['a.png', 'check.html'])
+            self.assertIn(b'Room &lt;1&gt;', self.session.gallery())
+            self.session.check_tour('{"key":"key"}')       # a preview: nothing is written to the project
+            self.desk.jobs.thread.join(10)
+        self.assertNotIn('folder', self.session.job()['result'])
+        self.assertEqual(seen, [b'built', b'generated'])
+        with patch.object(check, 'look', side_effect=check.CheckError('No browser')):
+            self.session.check_tour('{"key":null}')
+            self.desk.jobs.thread.join(10)
+        self.assertEqual((self.session.job()['state'], self.session.job()['error']), ('failed', 'No browser'))
+
+    @unittest.skipUnless(shutil.which('openssl'), 'needs openssl')
+    def test_headset(self):
+        self.built()
+        self.session.page, self.session.key = b'generated', 'key'
+        other = self.desk.studio('_template')
+        other.page, other.key = b'other', 'key'
+        self.addCleanup(self.desk.headset.stop)
+        with patch.object(serve, 'address', return_value='127.0.0.1'), self.assertRaisesRegex(studio.StudioError, 'not connected'):
+            self.session.show_headset('{"key":null}')
+        with patch.object(serve, 'address', return_value='192.0.2.7'):
+            url = self.session.show_headset('{"key":null}')['url']
+            here = url.replace('192.0.2.7', '127.0.0.1')
+
+            def get(path=''):
+                with urllib.request.urlopen(here + path, context=ssl._create_unverified_context(), timeout=5) as answer:
+                    return answer.read()
+            self.assertEqual((get(), self.desk.headset.view(self.session)['visits']), (b'built', 1))
+            with self.assertRaises(OSError):
+                get('/plan.yaml')
+            self.assertEqual(self.session.show_headset('{"key":"key"}'), dict(url=url, visits=0))
+            self.assertEqual(get(), b'generated')
+            other.show_headset('{"key":"key"}')            # replaces it, and only its own project can stop it
+            self.assertEqual((get(), self.desk.headset.view(self.session)), (b'other', {}))
+            self.desk.headset.stop(self.session)
+            self.assertEqual(get(), b'other')
+            self.desk.headset.stop(other)
+        with self.assertRaises(OSError):
+            get()
+
     def test_switched_off(self):
-        with patch.dict(os.environ, PLAN2TOUR_OFF='Light, render'):
+        with patch.dict(os.environ, PLAN2TOUR_OFF='Light, render check,headset'):
             session = studio.Studio(None, self.shelf / 'flat', None)
-        self.assertIn(b'"off": ["light", "render"]', session.editor())
-        for call in (session.make_light, session.room_images):
+        self.assertIn(b'"off": ["light", "render", "check", "headset"]', session.editor())
+        for call in (session.make_light, session.room_images, session.check_tour, session.show_headset):
             with self.assertRaisesRegex(studio.StudioError, 'switched off'):
                 call('{}')
 

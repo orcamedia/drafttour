@@ -18,7 +18,7 @@ from urllib.parse import quote, unquote, urlsplit
 
 import yaml
 
-from . import bake, design, dxf, editor, firm, jobs, model, models, output, pdf, pdf_lines, photos, places, render, web, workspace
+from . import bake, check, design, dxf, editor, firm, jobs, model, models, output, pdf, pdf_lines, photos, places, render, serve, web, workspace
 
 
 class StudioError(Exception):
@@ -139,7 +139,7 @@ def read_page(body):
         raise StudioError(str(error))
 
 
-FEATURES = 'light', 'render'                             # what can be switched off with PLAN2TOUR_OFF, for example on a shared computer
+FEATURES = 'light', 'render', 'check', 'headset'                             # what can be switched off with PLAN2TOUR_OFF, for example on a shared computer
 
 
 def switched_off():
@@ -150,11 +150,12 @@ NO_REPO = 'To publish, start Studio again with --pages-repo OWNER/REPOSITORY.'
 
 
 class Studio:
-    def __init__(self, m, project, repo, firm_folder=None, queue=None):
+    def __init__(self, m, project, repo, firm_folder=None, queue=None, headset=None):
         if repo is not None and (not re.fullmatch(r'[A-Za-z0-9-]+/[A-Za-z0-9_.-]+', repo) or repo.split('/')[1] in ('.', '..')):
             raise StudioError('Use OWNER/REPOSITORY for the Pages repository.')
         self.lock = threading.Lock()
         self.jobs = queue or jobs.Jobs()
+        self.headset = headset or Headset()
         self.off = switched_off()
         self.project, self.repo, self.firm_folder = project, repo, firm_folder
         self.assistant = os.environ.get("PLAN2TOUR_MODEL", "").strip()
@@ -177,7 +178,7 @@ class Studio:
         seen = workspace.version(plan)                     # before reading, so that a later change is noticed
         m = self.draft or model.load(plan, self.project)
         info = dict(assistant=bool(self.assistant), token=self.token, repo=self.repo, save=True, version=seen, folder=self.project.name, example=workspace.is_example(self.project),
-                    off=self.off, job=self.job() if self.jobs.running() and self.jobs.of(self) else None, draft=bool(self.draft), drawing=self.drawing[0] if self.drawing else None)
+                    off=self.off, job=self.job() if self.jobs.running() and self.jobs.of(self) else None, headset=self.headset.view(self), draft=bool(self.draft), drawing=self.drawing[0] if self.drawing else None)
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'editor.html'
             try:
@@ -294,6 +295,50 @@ class Studio:
                 return dict(count=len(shots), folder=short(kept))
         return self.begin('render', f'Pictures of {room or "every room"}', work, render.RenderError)
 
+    def tour(self, body):
+        """The tour to check or show: the generated one with this key, or the one of the last build."""
+        key = json.loads(body)['key']
+        with self.lock:
+            if key:
+                if key != self.key:
+                    raise StudioError('This preview expired. Close this window and generate again.')
+                return self.page
+            name = next((n for n in self.files if n.endswith('-tour.html')), None)
+            try:
+                return (self.project / 'output' / name).read_bytes()
+            except (OSError, TypeError):
+                raise StudioError('The tour is not there any more. Choose Build files again.')
+
+    def check_tour(self, body):
+        """Go through every room of a tour in a hidden browser."""
+        self.allow('check')
+        page, project, kept = self.tour(body), self.project, not json.loads(body)['key']
+
+        def work(task):
+            with tempfile.TemporaryDirectory() as folder:
+                tour, shots = Path(folder) / 'tour.html', Path(folder) / 'check'
+                tour.write_bytes(page)
+                found = check.run(tour, shots, task)
+                task.data = (shots / 'check.html').read_bytes()
+                result = dict(problems=found)
+                if kept:                                   # the check of a built tour belongs to its files
+                    to = project / 'output/check'
+                    to.mkdir(parents=True, exist_ok=True)
+                    for old in to.glob('*.png'):
+                        old.unlink()
+                    for file in shots.iterdir():
+                        shutil.copyfile(file, to / file.name)
+                    result['folder'] = short(to)
+                return result
+        return self.begin('check', 'Tour check', work, check.CheckError)
+
+    def show_headset(self, body):
+        self.allow('headset')
+        try:
+            return self.headset.show(self, self.tour(body))
+        except serve.ServeError as error:
+            raise StudioError(f'{error}.')
+
     def begin(self, kind, title, work, *known):
         try:
             return self.jobs.start(kind, title, self, work, known).view()
@@ -312,8 +357,8 @@ class Studio:
 
     def gallery(self):
         job = self.jobs.of(self)
-        if not job or job.kind != 'render' or job.state != 'done':
-            raise StudioError('There are no new pictures. Render the room again.')
+        if not job or job.kind not in ('render', 'check') or job.state != 'done':
+            raise StudioError('There are no new pictures. Start again.')
         return job.data
 
     def share(self, key):
@@ -325,6 +370,36 @@ class Studio:
             if not self.url:
                 self.url = publish(self.repo, self.page, key)
             return self.url
+
+
+class Headset:
+    """The one tour that other devices in the Wi-Fi can open now."""
+
+    def __init__(self):
+        self.lock, self.shown, self.owner = threading.Lock(), None, None
+
+    def show(self, owner, page):
+        with self.lock:
+            if self.shown and self.shown.ip != serve.address():     # another network since
+                self.shown.stop()
+                self.shown = None
+            if self.shown:                                 # the same address, so the headset only has to reload
+                self.shown.body, self.shown.visits = page, 0
+            else:
+                self.shown = serve.Show(page, range(8443, 8453))
+                self.shown.start()
+            self.owner = owner
+        return self.view(owner)
+
+    def view(self, owner):
+        shown = self.shown
+        return dict(url=shown.url, visits=shown.visits) if shown and self.owner is owner else {}
+
+    def stop(self, owner=None):
+        with self.lock:
+            if self.shown and owner in (None, self.owner):
+                self.shown.stop()
+                self.shown = self.owner = None
 
 
 def short(folder):
@@ -340,7 +415,7 @@ class Desk:
         self.token = secrets.token_urlsafe(32)
         self.lock = threading.Lock()
         self.open = {}
-        self.jobs = jobs.Jobs()
+        self.jobs, self.headset = jobs.Jobs(), Headset()
         Studio(None, self.shelf.own, repo)                           # refuses a wrong repository name at the start
 
     def studio(self, name, m=None):
@@ -351,7 +426,7 @@ class Desk:
             if not folder:
                 return None
             if name not in self.open or m or self.open[name].project != folder:
-                self.open[name] = Studio(m, folder, self.repo, self.shelf.firm, self.jobs)
+                self.open[name] = Studio(m, folder, self.repo, self.shelf.firm, self.jobs, self.headset)
             return self.open[name]
 
     def holder(self, token):
@@ -405,7 +480,7 @@ class Desk:
         """Move projects out of the program's folder. Windows that have one open go on working."""
         moved = 0
         if self.jobs.running():
-            raise StudioError('Wait until the pictures or the light that Studio is making are ready.')
+            raise StudioError('Studio is busy with “' + self.jobs.job.title + '”. Wait until it is ready.')
         with self.lock:
             try:
                 for old, new in self.shelf.bring():
@@ -471,7 +546,7 @@ class Handler(BaseHTTPRequestHandler):
         studio = desk.holder(token)
         if self.headers.get('Host') != self.server.host or self.headers.get('Origin') != 'http://' + self.server.host or not (start or studio):
             return self.respond(403, b'Reopen the editor from your local Studio session.')
-        if self.path not in (('/new', '/bring', '/firm') if start else ('/generate', '/publish', '/render', '/import', '/page', '/design', '/save', '/copy', '/drawing', '/build', '/photo', '/light', '/light-check', '/job', '/stop', '/gallery')):
+        if self.path not in (('/new', '/bring', '/firm') if start else ('/generate', '/publish', '/render', '/import', '/page', '/design', '/save', '/copy', '/drawing', '/build', '/photo', '/light', '/light-check', '/job', '/stop', '/gallery', '/check', '/headset', '/headset-state', '/headset-stop')):
             return self.respond(404, b'Not found')
         try:
             length = int(self.headers.get('Content-Length', 0))
@@ -499,6 +574,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(200, json.dumps(studio.room_images(body)).encode(), 'application/json')
             if self.path == '/gallery':
                 return self.respond(200, studio.gallery(), 'text/html; charset=utf-8')
+            if self.path in ('/check', '/headset', '/headset-state', '/headset-stop'):
+                if self.path == '/headset-stop':
+                    studio.headset.stop(studio)
+                result = studio.check_tour(body) if self.path == '/check' else studio.show_headset(body) if self.path == '/headset' else studio.headset.view(studio)
+                return self.respond(200, json.dumps(result).encode(), 'application/json')
             if self.path in ('/light', '/light-check', '/job', '/stop'):
                 result = studio.make_light(body) if self.path == '/light' else studio.light_check() if self.path == '/light-check' else studio.job() if self.path == '/job' else studio.stop()
                 return self.respond(200, json.dumps(result).encode(), 'application/json')
@@ -552,3 +632,4 @@ def run(shelf, repo, name=None, m=None):
             pass
         finally:
             desk.jobs.close()
+            desk.headset.stop()
