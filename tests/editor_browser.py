@@ -16,7 +16,7 @@ from shapely.geometry import Polygon
 from shapely.ops import unary_union
 import yaml
 
-from plan2tour import cad, editor, lifts, model, packet, places, stairs, studio, web
+from plan2tour import cad, editor, lifts, model, packet, places, stairs, studio, web, workspace
 
 
 class EditorBrowser(unittest.TestCase):
@@ -519,6 +519,60 @@ class EditorBrowser(unittest.TestCase):
                 expect(page.locator('#disclaimer')).to_have_text('Check sizes on site.')
                 self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
                 page.close()
+            browser.close()
+
+    def test_scan_a_room(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            projects, photo = Path(folder) / 'projects', Path(folder) / 'photo.jpg'
+            workspace.create(projects, 'Sea view')
+            Image.new('RGB', (1600, 1200), '#b98').save(photo)
+            server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            server.desk = studio.Desk(projects, None)
+            server.host = f'127.0.0.1:{server.server_port}'
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            for width, height in [(1280, 850), (390, 844)]:
+                with self.subTest(width=width):
+                    page = browser.new_page(viewport=dict(width=width, height=height))
+                    page.set_default_timeout(10000)
+                    errors = []
+                    page.on('pageerror', lambda error: errors.append(str(error)))
+                    page.goto(f'http://{server.host}/p/sea-view/')
+                    page.click('#importFile')
+                    page.click('#scanStart')
+                    page.set_input_files('#scanPhoto', photo)
+                    page.fill('#refWidth', '2000')
+                    page.fill('#refDepth', '1000')
+                    page.click('#scanZoom')
+                    for spot in [(600, 500), (1000, 500), (1000, 700), (600, 700), (300, 300), (1300, 300), (1300, 900), (300, 900)]:
+                        at = page.evaluate("""([x,y])=>{
+                            const view=document.querySelector('#scanView'),image=document.querySelector('#scanImage'),box=view.getBoundingClientRect();
+                            let m=image.getScreenCTM();
+                            view.scrollBy(m.a*x+m.e-box.left-box.width/2,m.d*y+m.f-box.top-box.height/2);
+                            m=image.getScreenCTM();
+                            return [m.a*x+m.e,m.d*y+m.f];
+                        }""", list(spot))
+                        page.mouse.click(*at)
+                    expect(page.locator('#scanMessage')).to_contain_text('15.0')
+                    expect(page.locator('#scanMessage')).to_contain_text('Lengths can be off by about')
+                    self.assertTrue(page.evaluate("(d=>d.scrollWidth<=d.clientWidth)(document.querySelector('#scanDialog'))"))
+                    page.set_input_files('#scanJSON', root / 'examples/room-scan.json')
+                    expect(page.locator('#scanMessage')).to_contain_text('15.84 m² · 4 sides · 1 door (orange) · 1 window')
+                    page.fill('#scanName', 'Lounge')
+                    page.click('#scanApply')
+                    expect(page.locator('#title')).to_have_text('Sea view')
+                    page.click('#save')
+                    expect(page.locator('#save')).to_have_text('Saved')
+                    m = model.load(projects / 'sea-view/plan.yaml')
+                    self.assertEqual((m.name, m.rooms[0].name, m.rooms[0].area, len(m.walls), len(m.doors)), ('Sea view', 'Lounge', 15.84, 4, 1))
+                    self.assertEqual(errors, [])
+                    page.click('#undo')
+                    page.click('#save')
+                    expect(page.locator('#save')).to_have_text('Saved')
+                    page.close()
             browser.close()
 
     def test_client_packet(self):
