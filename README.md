@@ -332,6 +332,13 @@ with its reference image and objects. Tap to place points. Drag a point to
 adjust it or select it and enter X and Y in millimetres. The grid sets the
 rounding step. **Undo point** removes the last point. Cancel discards the sketch.
 
+- **Walls** draws a connected run. Tap a starting point and each corner. Turn
+  off **Orthogonal** to draw freely or hold Shift to constrain a segment.
+  To draw an exact segment, enter its length and clockwise angle from the right
+  (0° right, 90° down), then choose **Add segment**. Typed angles override
+  the orthogonal setting. **Close loop** connects back to the first point.
+  Set the thickness and height, then choose **Add walls**. Undo removes the
+  entire run. Each segment can be selected and edited independently.
 - **Footprint** traces a replacement outer boundary. Tap each corner once in
   order. Check the closing edge, side lengths and area before applying. If the
   floor has a single room matching its outline, the room can follow the trace.
@@ -353,9 +360,18 @@ draft. **Generate Tour** uses the edited footprint, partitions and staircases.
 
 ### Reshape walls, partitions and the building
 
-- **Walls.** Select one and drag the round handles at its ends. A wall at an angle has a handle at every bend, and fields
-  for its length, angle and thickness. **Add bend** adds another point. Doors and windows in it move along, and a change
-  that leaves no room for them is refused. Choose **Wall at an angle** under **Add to plan** for a new one.
+- **Walls.** Drag a wall to move it or drag a round handle to move an end.
+  Enter **Length** to extend a straight wall from its first point, or set
+  **Angle**, **Thickness** and **Height**. Heights below the ceiling are
+  stored on path walls as `height` in mm. Keep walls with openings full height.
+  Use **Walk** to check the actual height. The cutaway caps walls at 1050 mm.
+- **Split** uses the distance from the first end. Leave at least 100 mm on
+  either side and split outside openings. **Join** combines touching collinear
+  segments of matching height and thickness. **Add bend** inserts a path point.
+- **Keep wall joints and room edges linked** moves shared endpoints, stretches
+  perpendicular walls that meet a straight wall, and resizes matching rectangular
+  room edges when the wall slides. Uncheck it to detach the wall. Attached doors
+  and windows follow either way. Use **Rooms** for other boundary changes.
 - **Partitions.** Drag the ends, and drag the small handles to change where you can walk through. **Add gap** makes
   another opening. A thickness of 0 is a glass screen, 40 mm or more a solid wall. Drag a door onto a partition to place it
   there. It becomes a glass door and moves along with the partition.

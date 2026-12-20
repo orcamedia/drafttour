@@ -57,25 +57,33 @@ function setupSketch(){
   const dialog=$('sketchDialog'),svg=$('sketchMap'),ink=$('sketchInk'),accept=$('sketchApply'),note=$('sketchNote');
   let kind,points,active,hold,target;
   function proposal(){
+    if(kind==='walls')return draftWalls(points,+$('draftWidth').value,+$('draftHeight').value);
     if(kind==='outline')return tracedFloor(points,$('fitSingleRoom').checked,+$('shellWidth').value);
     if(kind==='partition')return drawnPartition(...points,+$('screenWidth').value,+$('screenGap').value);
     const [x,y,b,d]=bounds(points);
     if(b-x<600||d-y<600)throw Error('Draw at least 600 mm in both directions.');
     return [x,y,b-x,d-y];
   }
-  function render(){
-    const n=points.length,ring=kind==='outline',ready=ring?n>=3:n===2;
+  function render(hover){
+    const n=points.length,ring=kind==='outline',walls=kind==='walls',ready=ring?n>=3:walls?n>=2:n===2;
+    if(walls){
+      $('draftNext').disabled=!n||n>=128;
+      $('draftClose').disabled=n<3||n>=128||!gapTo(points[0],points.at(-1));
+    }
     const px=1/svg.getScreenCTM().a;
     $('sketchBack').disabled=!n;
     $('pointFields').hidden=!n;
     if(n){$('pointX').value=points[active][0];$('pointY').value=points[active][1];}
     accept.disabled=!ready;
-    let path='',message=ring?'Tap corners in order. The closing edge is automatic.':
+    let path='',message=walls?'Tap a start point, then tap corners or enter length and angle.':ring?'Tap corners in order. The closing edge is automatic.':
       kind==='partition'?'Tap the two ends of the partition.':'Tap opposite corners of the stair area.';
     if(n>=2){
       path='<'+(ring&&ready?'polygon':'polyline')+' points="'+points.join(' ')+'" fill="'+(ring?'#12ad9320':'none')+'"/>';
       message=Math.round(gapTo(...points))+' mm';
-      if(kind==='stairs'){
+      if(walls){
+        const [p,q]=points.slice(-2);
+        message=(n-1)+' walls · Last segment '+tenth(gapTo(p,q))+' mm · '+tenth(heading(p,q))+'°';
+      }else if(kind==='stairs'){
         const [x,y,b,d]=bounds(points);
         path='<rect x="'+x+'" y="'+y+'" width="'+(b-x)+'" height="'+(d-y)+'" fill="#12ad9325"/>';
         message=(b-x)+' × '+(d-y)+' mm · Review shape and direction next.';
@@ -85,11 +93,18 @@ function setupSketch(){
     }
     if(ready)try{
       const next=proposal();
+      if(walls)path=next.map(w=>'<polyline points="'+w.path.join(' ')+'" stroke-width="'+w.thickness+'" stroke-linecap="square" fill="none"/>').join('');
       if(kind==='partition')path=symbol({key:'partitions',obj:next,points:[next.line.slice(0,2),next.line.slice(2)]});
       if(ring&&+$('shellWidth').value)path+=next.walls.map(w=>'<polyline points="'+w.path.join(' ')+'" fill="none" stroke-width="'+w.thickness+'"/>').join('');
     }catch(e){accept.disabled=true;message=e.message;}
-    if(ring&&n>=2){
-      for(let i=0;i<(ready?n:1);i++){
+    if(walls&&hover&&n){
+      const [x,y]=hover,p=points.at(-1);
+      path+='<path stroke-dasharray="'+6*px+' '+4*px+'" stroke-width="'+px+'" d="M0 '+y+'H'+X+' M'+x+' 0V'+Y+'"/>'+
+        '<line x1="'+p[0]+'" y1="'+p[1]+'" x2="'+x+'" y2="'+y+'"/>';
+      if(!ready||!accept.disabled)message=tenth(gapTo(p,hover))+' mm · '+tenth(heading(p,hover))+'°';
+    }
+    if((ring||walls)&&n>=2){
+      for(let i=0;i<(ring&&ready?n:n-1);i++){
         const p=points[i],q=points[(i+1)%n],length=gapTo(p,q);
         if(length<55*px)continue;
         const [x,y]=middle([...p,...q]);
@@ -103,7 +118,9 @@ function setupSketch(){
   function begin(tool){
     kind=tool;points=[];active=-1;hold=null;target=plan;
     const ring=tool==='outline',fit=ring&&wholeFloorRoom();
-    $('sketchTitle').textContent={partition:'Draw partition',outline:'Trace outer footprint',stairs:'Draw stair area'}[tool];
+    $('sketchWalls').hidden=tool!=='walls';
+    $('draftHeight').value=M.ceil;
+    $('sketchTitle').textContent={walls:'Draw walls',partition:'Draw partition',outline:'Trace outer footprint',stairs:'Draw stair area'}[tool];
     $('sketchPartition').hidden=tool!=='partition';
     $('sketchOutline').hidden=!ring;
     $('fitRoomLabel').hidden=!fit;
@@ -111,7 +128,7 @@ function setupSketch(){
     $('shellLabel').hidden=!fit||!!plan.walls.length;
     $('shellWidth').value='0';$('shellWidth').disabled=false;
     $('sketchStep').value=$('snap').value||'50';
-    accept.textContent={partition:'Add partition',outline:'Apply footprint',stairs:'Review stairs'}[tool];
+    accept.textContent={walls:'Add walls',partition:'Add partition',outline:'Apply footprint',stairs:'Review stairs'}[tool];
     dialog.showModal();dialog.scrollTop=0;
     const pad=span*.06;
     svg.setAttribute('viewBox',[-pad,-pad,X+pad*2,Y+pad*2].join(' '));
@@ -119,23 +136,34 @@ function setupSketch(){
       referenceLayer()+structureSymbols()+records().map(symbol).join('')+liftSymbols();
     render();
   }
-  function position(e){
+  function position(e,index){
     const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
     const step=+$('sketchStep').value||1;
-    return [p.x,p.y].map(v=>Math.round(v/step)*step);
+    let at=[p.x,p.y].map(v=>Math.round(v/step)*step);
+    if(kind!=='walls')return at;
+    const last=points[index-1],lock=last&&($('draftOrtho').checked||e.shiftKey);
+    const k=last&&Math.abs(at[0]-last[0])>Math.abs(at[1]-last[1])?1:0;
+    if(lock)at[k]=last[k];
+    if($('magnet').checked&&!e.altKey){
+      const radius=Math.min(200,10/svg.getScreenCTM().a);
+      const target=points.find((v,i)=>i!==index&&i!==index-1&&gapTo(at,v)<=radius)||jointNear(at,plan.walls,-1,radius)?.at;
+      if(target&&(!lock||target[k]===last[k]))at=target.slice();
+    }
+    return at;
   }
   svg.onpointerdown=e=>{
     if(e.button!==0||hold)return;
-    const p=position(e),index=e.target.dataset?.vertex;
-    if(index===undefined&&((kind!=='outline'&&points.length===2)||points.length>=128))return;
+    const index=e.target.dataset?.vertex,p=position(e,index===undefined?points.length:+index);
+    if(index===undefined&&((kind!=='outline'&&kind!=='walls'&&points.length===2)||points.length>=128))return;
     hold={id:e.pointerId,original:points.slice(),active};
     if(index===undefined){active=points.length;points.push(p);}
     else active=+index;
     svg.setPointerCapture(e.pointerId);render();
   };
   svg.onpointermove=e=>{
+    if(!hold&&kind==='walls')return render(position(e,points.length));
     if(hold?.id!==e.pointerId)return;
-    points[active]=position(e);render();
+    points[active]=position(e,active);render();
   };
   svg.onpointerup=e=>{if(hold?.id===e.pointerId)hold=null;};
   svg.onpointercancel=e=>{
@@ -147,7 +175,19 @@ function setupSketch(){
     if(Number.isInteger(v)&&Math.abs(v)<=200000&&$(id).value!=='')points[active][id==='pointX'?0:1]=v;
     render();
   };
-  for(const id of ['screenGap','screenWidth','shellWidth'])$(id).oninput=render;
+  function append(p){
+    if(!points.length||points.length>=128||hold)return;
+    active=points.length;points.push(p);render();
+  }
+  $('draftClose').onclick=()=>append(points[0].slice());
+  $('draftNext').onclick=()=>{
+    const length=+$('draftLength').value,angle=+$('draftAngle').value;
+    if(!(length>=100&&length<=200000)||!Number.isFinite(angle)||$('draftAngle').value===''){
+      note.textContent='Enter a length from 100 to 200000 mm and an angle.';return;
+    }
+    append(polarEnd(points.at(-1),length,angle));
+  };
+  for(const id of ['draftHeight','draftWidth','screenGap','screenWidth','shellWidth'])$(id).oninput=()=>render();
   $('fitSingleRoom').onchange=()=>{
     $('shellWidth').disabled=!$('fitSingleRoom').checked;
     if($('shellWidth').disabled)$('shellWidth').value='0';
@@ -177,7 +217,10 @@ function setupSketch(){
       dialog.close();
       remember(before);
       selected='';tracing=false;firstPoint=null;
-      if(kind==='partition'){
+      if(kind==='walls'){
+        plan.walls.push(...next);layer='objects';selected='walls-'+(plan.walls.length-1);
+        refresh();$('hint').textContent='Walls added · Select a wall to edit or split it';
+      }else if(kind==='partition'){
         const list=plan.partitions??=[];
         selected='partitions-'+list.length;list.push(next);layer='objects';
         refresh();$('hint').textContent='Partition added · Drag its ends or edit gaps in the sidebar';
@@ -187,6 +230,7 @@ function setupSketch(){
       }
     }catch(e){note.textContent=e.message;}
   };
+  $('drawWalls').onclick=()=>{if(!walking)mode(false);begin('walls');};
   $('drawBoundary').onclick=()=>{mode(false);begin('outline');};
   $('drawPartition').onclick=()=>{mode(false);begin('partition');};
   $('addAndDraw').onclick=()=>{
