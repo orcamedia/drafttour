@@ -4,7 +4,7 @@ from pathlib import Path
 
 import yaml
 
-from . import model, models, web, workspace
+from . import brand, model, models, web, workspace
 from .symbols import SYMBOLS, svg
 
 
@@ -23,7 +23,8 @@ def write(m, out, studio=None, home=None):
     library = {key: models.read(models.find(key, m.path.parent)) for key in models.LIBRARY}
     library.update({k: v for k, v in models.used(m.floors).items() if k not in custom})
     data = dict(raw=raw, source=source, models=[web.data(f, m.floors) for f in m.floors], name=m.name, tour=m.tour, starts=[f.start for f in m.floors], shapes=shapes,
-                custom=custom, catalog={**models.LIBRARY, **{k: dict(type='box', group='Imported') for k in custom}})
+                custom=custom, catalog={**models.LIBRARY, **{k: dict(type='box', group='Imported') for k in custom}},
+                brand=dict(firm=(m.brand or {}).get('firm', ''), logo=brand.data_uri(m), disclaimer=(m.brand or {}).get('disclaimer', '')))
     data['floorKeys'] = model.KEYS['floor'].split()
     for i in range(1, len(m.floors)):
         data['models'][i]['shellUnion'] = model.polys(m.floors[i-1].shell.union(m.floors[i].shell))

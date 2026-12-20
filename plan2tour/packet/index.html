@@ -10,6 +10,8 @@ header{background:#132f33;color:#fff;padding:22px max(16px,calc((100vw - 1080px)
 h1,h2,h3,p{margin:0}h1{font:normal clamp(28px,5vw,42px)/1.15 Georgia,serif;margin:6px 0}
 small{color:var(--muted)}header small{color:#a1dfca;font-weight:650;letter-spacing:.15em;text-transform:uppercase;font-size:11px}
 header p{color:#d5e7e3;font-size:14px}
+#brand{display:flex;align-items:center;gap:10px;margin-bottom:14px;font-weight:600;color:#fff}#logo{flex:none;width:auto;height:38px;max-width:150px;object-fit:contain;background:#fff;padding:4px;border-radius:5px}
+#disclaimer{max-width:1112px;margin:0 auto;padding:0 16px 32px;color:var(--muted);font-size:14px}
 nav{position:sticky;top:0;display:flex;justify-content:center;background:white;z-index:2;border-bottom:1px solid var(--line)}
 button,select,input,textarea,a{color:inherit;font:inherit;background:white;border:1px solid #bbc9c5;border-radius:9px;padding:9px 13px}
 button,a{cursor:pointer;text-decoration:none;font-weight:600;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
@@ -45,7 +47,7 @@ nav button:nth-child(4){flex:1.38}main{padding:16px 12px 36px}.bar h2{width:100%
 #review .surface,article{padding:14px}#sheet.zoom img{width:1750px}.bar select{flex:1}}
 </style></head>
 <body>
-<header><small>Client packet</small><h1 id="project"></h1><p id="summary"></p></header>
+<header><p id="brand" hidden><img id="logo" alt="" hidden><span id="firm"></span></p><small>Client packet</small><h1 id="project"></h1><p id="summary"></p></header>
 <nav aria-label="Client packet">
 <button data-page="plans">Plans</button><button data-page="areas">Areas</button>
 <button data-page="photos">3D photos</button><button data-page="furniture">Furniture</button>
@@ -81,6 +83,7 @@ nav button:nth-child(4){flex:1.38}main{padding:16px 12px 36px}.bar h2{width:100%
 <button id="download" class="primary">Download reviewed HTML</button>
 </section>
 </main>
+<footer id="disclaimer" hidden></footer>
 <section id="live" hidden><div class="bar"><button id="back">← Back to packet</button><span>Live 3D</span></div><iframe title="Interactive walkthrough" allow="fullscreen; xr-spatial-tracking"></iframe></section>
 <script id="feedback" type="application/json">null</script>
 <script id="payload" type="application/json">PACKET_DATA</script>

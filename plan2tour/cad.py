@@ -9,7 +9,7 @@ from ezdxf.addons.drawing.matplotlib import MatplotlibBackend
 from ezdxf.addons.drawing.config import BackgroundPolicy, Configuration
 from ezdxf.fonts import fonts
 from ezdxf.enums import TextEntityAlignment as TA
-from . import lifts, stairs
+from . import brand, lifts, stairs
 from .model import ft_in, polys
 from .models import LIBRARY
 from .symbols import SYMBOLS
@@ -236,6 +236,9 @@ def draw(m, out, stem, scale=None):
     config = Configuration(background_policy=BackgroundPolicy.WHITE, lineweight_scaling=72 / 25.4, min_lineweight=.14)
     Frontend(RenderContext(d2), MatplotlibBackend(ax, adjust_figure=False), config=config).draw_layout(d2.paperspace('A3 Sheet'))
     ax.set(xlim=(0, 420), ylim=(0, 297), aspect='auto')
+    mark = getattr(m, 'brand', None) or {}
+    if mark.get('path'):
+        brand.stamp(ax, m, 324, 273, 11, most=30 if mark.get('firm') else 80)
     with matplotlib.rc_context({'pdf.fonttype': 42}):
         fig.savefig(pdf, metadata={'Creator': 'plan2tour'})
     fig.savefig(out / f'{stem}.png')
@@ -258,15 +261,29 @@ def sheet(doc, m, scale, cx, cy):
 
     ps.add_lwpolyline([(10, 10), (410, 10), (410, 287), (10, 287)], close=True, dxfattribs={'layer': 'S-TITLE', 'lineweight': 50})
     line(318, 10, 318, 287, lw=50)
+    mark = getattr(m, 'brand', None) or {}
     title = m.name.upper()
-    text(title, X, 268, min(8, 80 / max(1, fonts.make_font('arial.ttf', 1).text_width(title))))
-    text(m.title or 'Floor Plan', X, 257, 5)
-    line(318, 250, 410, 250)
-    for label, v, y in (('AREA', m.area if not m.title else f'{m.gross:.0f} Sqm / {m.gross * 10.7639:.0f} Sqft', 241), ('SCALE', f'1:{scale} at A3', 224), ('DATE', m.date, 207)):
+    if mark.get('firm') or mark.get('path'):
+        left = X + (brand.fit(m, 11, 30)[0] + 3 if mark.get('path') else 0)     # beside the logo, which only the PDF and PNG show
+        if mark.get('firm'):
+            firm = mark['firm']
+            text(firm, left, 277, min(3.4, (X + 82 - left) / max(1, fonts.make_font('arial.ttf', 1).text_width(firm))))
+        text(title, X, 264, min(7, 80 / max(1, fonts.make_font('arial.ttf', 1).text_width(title))))
+        text(m.title or 'Floor Plan', X, 255, 4.5)
+        line(318, 249, 410, 249)
+        rows = (('AREA', m.area if not m.title else f'{m.gross:.0f} Sqm / {m.gross * 10.7639:.0f} Sqft', 240), ('SCALE', f'1:{scale} at A3', 224), ('DATE', m.date, 208))
+        rule = 194
+    else:
+        text(title, X, 268, min(8, 80 / max(1, fonts.make_font('arial.ttf', 1).text_width(title))))
+        text(m.title or 'Floor Plan', X, 257, 5)
+        line(318, 250, 410, 250)
+        rows = (('AREA', m.area if not m.title else f'{m.gross:.0f} Sqm / {m.gross * 10.7639:.0f} Sqft', 241), ('SCALE', f'1:{scale} at A3', 224), ('DATE', m.date, 207))
+        rule = 193
+    for label, v, y in rows:
         if v:
             text(label, X, y, 2.5, 8)
             text(v, X, y - 7, 4)
-    line(318, 193, 410, 193)
+    line(318, rule, 410, rule)
     text('HOW TO READ THE DIMENSIONS', X, 184, 2.5, 8)
     text('1750', X + 14, 175.2, 2.7)
     line(X, 173.5, X + 36, 173.5, lw=13)
@@ -288,6 +305,14 @@ def sheet(doc, m, scale, cx, cy):
             text(ft_in(v), x + (22 if len(vals) <= 16 else 14), 140 - 5.2 * i, 2.7, 150)
     line(318, 56, 410, 56)
     text('NOTES', X, 48, 2.5, 8)
-    for i, s in enumerate(['Dimensions are taken from the supplied plan.', 'Items without a dimension were scaled from the',
-                           'supplied image and are approximate.', 'Check all sizes on site before building or ordering.']):
-        text(s, X, 42 - 5 * i, 2.5)
+    notes = ['Dimensions are taken from the supplied plan.', 'Items without a dimension were scaled from the',
+             'supplied image and are approximate.', 'Check all sizes on site before building or ordering.']
+    if mark.get('disclaimer'):
+        # the whole disclaimer has to fit, so the notes sit closer together and wide text gets smaller
+        lines = brand.wrap(mark['disclaimer'], 58)
+        size = min(2, *(80 / max(1, fonts.make_font('arial.ttf', 1).text_width(s)) for s in lines))
+        for i, s in enumerate(notes[:3] + lines):
+            text(s, X, 42 - 3.5 * i, 2.5 if i < 3 else size)
+    else:
+        for i, s in enumerate(notes):
+            text(s, X, 42 - 5 * i, 2.5)

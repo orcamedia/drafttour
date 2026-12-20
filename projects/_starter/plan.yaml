@@ -8,6 +8,10 @@ name: Example studio
 # date: 1 January 2027           # shown on the A3 sheet
 accent: "#8a5622"                # button and label colour; accent_dark is used in dark mode
 accent_dark: "#e0b27c"
+# brand:                         # shown on the A3 sheet, room schedule, tour and client packet
+#   firm: Acme Architects
+#   logo: brand/logo.png         # PNG, JPEG or WebP inside this folder
+#   disclaimer: Check all sizes on site before building or ordering.
 ceiling: 2700                    # plans rarely give heights: say so in notes if you assume them
 door_height: 2100
 

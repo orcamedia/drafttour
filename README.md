@@ -193,6 +193,9 @@ draft: compare the two before using it.** Whatever could not be worked out is pr
   layers. Then say which is which: `--layer "XYZ=wall" --layer "ABC=door"`.
 - Walls are read from pairs of parallel lines, doors from their swing arcs, sliding doors from panels drawn beside, in or
   along an opening (check these), windows from anything on a window layer.
+- Room numbers in the drawing are kept. In an open space, rooms end at partitions, and a gap up to 1.1 m counts as a doorway. Where there are
+  none, the space is cut between the room names, so check where each one ends.
+- A partition drawn without an opening closes the room off. Add a gap or a door, or the tour cannot walk in.
 - If the size is wrong, give the unit it was drawn in: `--units mm`, `cm`, `m`, `in` or `ft`.
 - Furniture drawn as loose lines is listed as comments with its position and size, for you to name.
 - Heights are not in a 2D drawing. Set `ceiling`, `door_height` and the window `sill` and `head` yourself.
@@ -699,6 +702,7 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 - Ceiling fittings are placed automatically. To design them, use `fittings` (track, pendant, downlight, panel, cove,
   aircon); the starter file shows each one.
 - Set the look with `palette` and `sun`, and lift a dark room with `brightness`. The starter file explains them.
+- Put the firm name, logo and a short disclaimer in `brand`. They appear on the A3 sheet, the room schedule, the tour and the client packet. The logo is a PNG, JPEG or WebP inside the project folder. The DXF title block gets the firm name and disclaimer as text.
 - List every assumption in `notes`. Visitors see them under "What is assumed".
 
 - Give a room its own `ceiling` when it is higher, lower or sloped, or when it is open to the floor above. The starter file
