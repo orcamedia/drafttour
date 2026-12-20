@@ -225,7 +225,7 @@ def belongings(doc, home):
     return out
 
 
-def create(root, name, draft=EMPTY, source=None):
+def create(root, name, draft=EMPTY, source=None, taken=lambda folder: False):
     """Start a project folder. source is the project it is a copy of. Returns its name."""
     name = re.sub(r'[\x00-\x1f\x7f]', ' ', str(name)).strip()
     if not name or len(name) > 80:
@@ -241,6 +241,9 @@ def create(root, name, draft=EMPTY, source=None):
     n = 1
     while True:
         folder = root / (slug if n == 1 else f'{slug}-{n}')
+        if taken(folder.name):
+            n += 1
+            continue
         try:
             folder.mkdir()
             break

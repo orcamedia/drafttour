@@ -16,7 +16,7 @@ from shapely.geometry import Polygon
 from shapely.ops import unary_union
 import yaml
 
-from plan2tour import cad, editor, lifts, model, packet, stairs, studio, web
+from plan2tour import cad, editor, lifts, model, packet, places, stairs, studio, web
 
 
 class EditorBrowser(unittest.TestCase):
@@ -707,6 +707,35 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(model.load(projects / 'my-copy/plan.yaml').name, 'My copy')
             self.assertEqual((projects / '_starter/plan.yaml').read_text(), (source / '_starter/plan.yaml').read_text())
             self.assertEqual(errors, [])
+            browser.close()
+
+    def test_older_projects_can_be_moved(self):
+        starter = (Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml').read_text()
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            own, program = Path(folder) / 'data/projects', Path(folder) / 'program'
+            for name in ('_starter', 'beach-flat'):
+                (program / name).mkdir(parents=True)
+                (program / name / 'plan.yaml').write_text(starter)
+            server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            server.desk = studio.Desk(places.Shelf(own, program), None)
+            server.host = f'127.0.0.1:{server.server_port}'
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            browser = runtime.chromium.launch()
+            page, home = browser.new_page(), browser.new_page()
+            page.set_default_timeout(20000)
+            page.goto(f'http://{server.host}/p/beach-flat/')
+            page.click('#add')
+            home.goto(f'http://{server.host}/')
+            expect(home.locator('#moveText')).to_contain_text('1 project is still inside the program folder')
+            home.click('#bring')
+            expect(home.locator('#move')).to_be_hidden()
+            expect(home.locator('#mine a')).to_have_count(1)
+            page.click('#save')                            # the window that was open all along
+            expect(page.locator('#save')).to_have_text('Saved')
+            self.assertEqual(len(list((own / 'beach-flat/backups').iterdir())), 1)
+            self.assertEqual([p.name for p in program.iterdir()], ['_starter'])
             browser.close()
 
     def test_drop_and_trace(self):

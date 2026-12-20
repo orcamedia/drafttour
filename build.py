@@ -1,29 +1,28 @@
 #!/usr/bin/env python3
 """Build a floor plan project.
 
-  .venv/bin/python build.py acme-house           build projects/acme-house/plan.yaml
+  .venv/bin/python build.py acme-house           build the plan.yaml of the project acme-house
   .venv/bin/python build.py acme-house --bake    also work out the realistic light in Blender (a few minutes)
   .venv/bin/python build.py acme-house --check   also test the finished tour in a browser
   .venv/bin/python build.py acme-house --vr      show the built tour on a VR headset in the same Wi-Fi
   .venv/bin/python build.py --studio             choose, start and edit projects in the browser
-  .venv/bin/python build.py --new "Acme House"   start projects/acme-house from the example
+  .venv/bin/python build.py --new "Acme House"   start the project acme-house from the example
   .venv/bin/python build.py --new "Acme House" --dxf plan.dxf    start from a client's CAD drawing
 
-Projects can live anywhere: add --projects some/folder to any of these.
+Projects are kept in Documents/Plan2tour/projects. For another place, set PLAN2TOUR_HOME, or add --projects some/folder to any of these.
 """
 import argparse
 import re
 import shutil
 import sys
 from pathlib import Path
-from plan2tour import bake, cad, check, dxf, model, schedule, serve, web
-
-HOME = Path(__file__).resolve().parent / 'projects'
+from plan2tour import bake, cad, check, dxf, model, places, schedule, serve, web
+from plan2tour.workspace import HOME
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('project', nargs='?', help='folder name inside projects/')
+    ap.add_argument('project', nargs='?', help='folder name of the project')
     ap.add_argument('--new', metavar='NAME', help='start a new project')
     ap.add_argument('--dxf', metavar='FILE', type=Path, help='with --new: read walls, doors, windows, rooms and furniture from a DXF drawing')
     ap.add_argument('--units', choices=list(dxf.UNITS), help='with --dxf: the unit it was drawn in, if it is guessed wrong')
@@ -44,22 +43,26 @@ def main():
     ap.add_argument('--studio', action='store_true', help='open the local editor. Without a project it shows all of them')
     ap.add_argument('--pages-repo', metavar='OWNER/REPOSITORY', help='with --studio: the GitHub Pages repository that tours may be published to. Without it, publishing is off')
     ap.add_argument('--vr', action='store_true', help='show the built tour to a headset in the same Wi-Fi')
-    ap.add_argument('--projects', metavar='DIR', type=Path, default=HOME, help='folder that holds the projects, if not the one beside this file')
+    ap.add_argument('--projects', metavar='DIR', type=Path, help='folder that holds the projects, instead of the usual one')
     a = ap.parse_args()
     if a.room and not (a.render or a.panorama):
         ap.error('--room needs --render or --panorama')
     if (a.render or a.panorama) and (a.vr or a.new or a.studio):
         ap.error('Run --render or --panorama separately from --vr, --new and --studio.')
-    root = a.projects.expanduser().resolve()
+    shelf = places.Shelf(a.projects.expanduser().resolve()) if a.projects else places.Shelf.usual()
+    try:
+        shelf.check()
+    except places.NoAccess as error:
+        sys.exit(str(error))
     if a.dxf and not a.new:
         ap.error('--dxf starts a new project: add --new "Name"')
     if a.new:
         slug = re.sub(r'[^a-z0-9]+', '-', a.new.lower()).strip('-')
         if not slug:
             sys.exit('Use a name with letters or numbers in it')
-        to = root / slug
-        if to.exists():
-            sys.exit(f'{to} already exists')
+        to = shelf.own / slug
+        if shelf.taken(slug):
+            sys.exit(f'{next(r / slug for r in shelf.roots() if (r / slug).exists())} already exists')
         if a.dxf:
             kinds = dict(q.rsplit('=', 1) for q in a.layer if '=' in q)
             if len(kinds) < len(a.layer) or set(kinds.values()) - set(dxf.KINDS):
@@ -85,13 +88,13 @@ def main():
             ap.error('--draft needs the project it belongs to')
         from plan2tour import studio
         try:
-            return studio.run(root, a.pages_repo)
+            return studio.run(shelf, a.pages_repo)
         except (studio.StudioError, OSError) as error:
             sys.exit(str(error))
     if not a.project:
         ap.error('give a project name, or --new "Name"')
-    src = root / a.project / 'plan.yaml'
-    project = src.parent
+    project = shelf.find(a.project) or shelf.own / a.project
+    src = project / 'plan.yaml'
     out = project / 'output'
     if a.draft:
         src = a.draft.expanduser().resolve()
@@ -104,7 +107,7 @@ def main():
             sys.exit(f'{built} not found. Build the project first, without --vr')
         return serve.run(built)
     if not src.exists():
-        sys.exit(f'{src} not found. Projects: ' + ', '.join(sorted(p.parent.name for p in root.glob('*/plan.yaml'))))
+        sys.exit(f'{src} not found. Projects: ' + ', '.join(sorted(r['folder'] for r in shelf.rows())))
     try:
         m = model.load(src, project)
     except model.PlanError as e:
@@ -112,7 +115,7 @@ def main():
     if a.studio:
         from plan2tour import studio
         try:
-            return studio.run(project.parent, a.pages_repo, project.name, m)
+            return studio.run(shelf if project.parent in shelf.roots() else places.Shelf(project.parent), a.pages_repo, project.name, m)
         except (studio.StudioError, OSError) as error:
             sys.exit(str(error))
     out.mkdir(parents=True, exist_ok=True)
