@@ -211,14 +211,15 @@ def draw(m, out, stem, scale=None):
         mm = e.get_measurement()
         assert abs(mm - q.mm) < (1.01 if q.free else .02), (mm, q.mm)
         if q.free: mm = q.mm
-        e.dxf.text = f'<>\\X{ft_in(mm)}'                  # mm above the line, feet and inches below
+        star = q.suffix.replace('\\', '')
+        e.dxf.text = f'<>{star}\\X{ft_in(mm)}'                  # mm above the line, feet and inches below
         blk = e.get_geometry_block()
         for t in [t for t in blk if t.dxftype() in ('TEXT', 'MTEXT')]:
             blk.delete_entity(t)
         off = th / 2 + 70 * K
         mid = 0 if q.free else (q.a + q.b) / 2
         up, dn = spots(off) if q.free else ((P(q.line - off, mid), P(q.line + off, mid)) if q.v else (P(mid, q.line - off), P(mid, q.line + off)))
-        for s, pos, col in ((f'{mm:.0f}', up, 7), (ft_in(mm), dn, 150)):
+        for s, pos, col in ((f'{mm:.0f}{star}', up, 7), (ft_in(mm), dn, 150)):
             blk.add_mtext(s, dxfattribs={'style': 'PLAN', 'char_height': th, 'insert': pos, 'attachment_point': 5,
                                          'rotation': lean if q.free else 90 if q.v else 0, 'color': col, 'layer': 'A-DIM'})
 

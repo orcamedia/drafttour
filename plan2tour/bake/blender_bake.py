@@ -1,6 +1,6 @@
 """Runs inside Blender: blender -b --factory-startup -P blender_bake.py -- <folder> <samples>
 
-The scene only blocks and bounces light. What is measured is a separate copy of each surface, held 2 mm off it and
+The scene only blocks and bounces light, except for what is marked free: it is measured, but light passes through it. What is measured is a separate copy of each surface, held 2 mm off it and
 pulled in from its edges, so that touching surfaces do not leave black lines. Results are plain float arrays.
 """
 import json
@@ -65,7 +65,8 @@ P = S['panels']
 o, u, v, nrm = (np.array([p[k] for p in P]) for k in 'ouvn')
 for g in {p['g'] for p in P}:
     for mt in {p['mat'] for p in P if p['g'] == g}:
-        i = [k for k, p in enumerate(P) if p['g'] == g and p['mat'] == mt]
+        i = [k for k, p in enumerate(P) if p['g'] == g and p['mat'] == mt and not p.get('free')]
+        if not i: continue
         q = np.stack([o[i] + u[i] * a[:, None] + v[i] * b[:, None] for a, b in np.array([P[k].get('cut', FULL) for k in i], float).transpose(1, 2, 0)], 1).reshape(-1, 3)
         ob = mesh(f'{g}-{mt}', W(q), np.arange(len(q)).reshape(-1, 4).tolist(), mats[mt])
         if g == 'style': style.append(ob)
@@ -87,7 +88,8 @@ pos = np.fromfile(folder / 'pos.f32', np.float32).reshape(-1, 3)
 nor = np.fromfile(folder / 'nor.f32', np.float32).reshape(-1, 3)
 bins, at = {}, 0
 for p in S['parts']:
-    bins.setdefault((p['g'], p['mat']), []).append((at, at + p['n'])); at += p['n']
+    if not p.get('free'): bins.setdefault((p['g'], p['mat']), []).append((at, at + p['n']))
+    at += p['n']
 for (g, mt), r in bins.items():
     a = np.concatenate([pos[i:j] for i, j in r])
     ob = mesh(f'{g}-{mt}-parts', W(a), tris(len(a)), mats[mt])
