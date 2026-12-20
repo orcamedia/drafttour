@@ -47,7 +47,8 @@ give Claude a floor plan and ask for a 3D tour. Without Claude, write the projec
 
        .venv/bin/python build.py --new "Acme House"
 
-2. **Edit `projects/acme-house/plan.yaml`.** It starts as a small working example with every setting explained.
+   Your projects go into `Documents/Plan2tour/projects`, apart from the program. See [where projects are kept](#where-projects-are-kept).
+2. **Edit `acme-house/plan.yaml` there.** It starts as a small working example with every setting explained.
    Ask the client for the original DWG or DXF first: a DXF can fill in most of the file, see below. With only an image,
    measure it in pixels and multiply by `mm_per_px` (a written dimension divided by its length in pixels).
 
@@ -64,7 +65,7 @@ give Claude a floor plan and ask for a 3D tour. Without Claude, write the projec
        .venv/bin/python build.py acme-house --bake
 
    Blender works out how light spreads through the rooms, and the tour shows the result. It is kept in
-   `projects/<name>/light/`. If you then change walls, furniture or ceiling fittings, the tour goes back to simple
+   `<name>/light/`. If you then change walls, furniture or ceiling fittings, the tour goes back to simple
    live light until you bake again; the build tells you. Renaming rooms or editing notes does not need a new bake.
 
 6. **Check the tour.** This opens it in a hidden browser, walks into every room, plays the tour and tests the phone
@@ -139,7 +140,7 @@ Each model adds up to 0.3 MB to the tour; most kitchen units add less than 0.1 M
 several models use is stored once, and shapes are packed without losing detail. Your own `.glb` should have its pictures inside, be uncompressed and stay
 under 20,000 triangles. This makes a heavy model lighter (the last two numbers are triangles and texture pixels):
 
-    blender -b --factory-startup -P plan2tour/library/shrink.py -- heavy.glb projects/acme-house/my-sofa.glb 5000 1024
+    blender -b --factory-startup -P plan2tour/library/shrink.py -- heavy.glb ~/Documents/Plan2tour/projects/acme-house/my-sofa.glb 5000 1024
 
 Check the licence of a model before you share a tour with it: anyone with the file can take the model out of it. Models
 change the light, so bake again after adding them.
@@ -715,7 +716,7 @@ plan it was given for: after a change to the plan, the page says that it was for
 The review page is not protected: anyone who has the file or its link can see the plan and write comments. If that matters,
 host it behind a password. The name is what the client typed, not a checked identity or a legal signature.
 
-## What you get, in `projects/<name>/output/`
+## What you get, in the project's `output/` folder
 
 | File | Use |
 |---|---|
@@ -763,7 +764,7 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 
 ## Where things are
 
-- `projects/`: one folder per job. `_starter` is the example that new projects copy. `lagoon-apartment` and
+- `projects/`: the examples. `_starter` is the example that new projects copy. `lagoon-apartment` and
   `reef-house` are the live demos.
 - `docs/`: the pictures above and the live demo. After a change, build both demos and copy
   `lagoon-apartment-tour.html` to `docs/index.html` and `reef-house-tour.html` to `docs/house.html`.
@@ -776,8 +777,18 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
     ceiling fittings. A new type needs both
   - `viewer/app.js` is the page itself, `bake/` runs Blender, `vendor/` is the copy of three.js the bake uses (MIT)
 
-Projects you add under `projects/` are ignored by git, so client plans are not shared by accident. They can also live
-elsewhere: add `--projects some/folder` to any command.
+## Where projects are kept
+
+Your projects are in `Documents/Plan2tour/projects`, outside the program. You can update or replace the program without touching
+them, and client plans cannot end up in its git repository. The folder is made with your first project.
+
+- **Another place for good:** set `PLAN2TOUR_HOME` to a folder. Projects go into `projects` inside it.
+- **Another place for one command:** add `--projects some/folder`.
+- **Projects from before**, still in the program's own `projects/` folder, keep working. Studio shows them too and offers to
+  move them. If a project of the same name is already there, the moved one gets a number.
+- On a Mac, the first start may ask whether Terminal may use your Documents folder. If it was refused, allow it under
+  System Settings, Privacy & Security, Files and Folders.
+- If Documents is kept in iCloud or another cloud, so are your projects. Choose another folder if client plans may not be there.
 
 ## Licence and credits
 

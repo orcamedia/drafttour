@@ -16,6 +16,7 @@ button.main{background:#105e57;border-color:#105e57;color:white}button.main:hove
 #start.over{border-color:#008977;background:#e1fcf3}
 #start label{flex:1 1 220px;font-size:13px;color:#50677a}#start input{display:block;width:100%;margin-top:4px;font-size:16px;color:#172f42}
 #chosen,#status{flex-basis:100%;margin:0;font-size:14px;overflow-wrap:anywhere}#status{color:#ac2d19}#status:empty{display:none}
+#place{font-size:13px;overflow-wrap:anywhere}#move{background:#fff6e5;border-radius:12px;padding:16px 18px;margin-bottom:16px}#move p{margin:0 0 10px}#moveStatus{color:#ac2d19}#moveStatus:empty{display:none}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
 .grid a{display:block;background:white;border:1px solid #d5dfe5;border-radius:12px;overflow:hidden;color:inherit;text-decoration:none}
 .grid a:hover{border-color:#28a693;box-shadow:0 4px 18px #102b4018}
@@ -32,7 +33,9 @@ button.main{background:#105e57;border-color:#105e57;color:white}button.main:hove
 <p id="chosen">Drop a DXF, DWG, PNG, JPEG or WebP here to start from a drawing. Without one you start with an empty room.</p>
 <p id="status" role="alert"></p>
 </form>
-<h2>Your projects</h2><p id="none" hidden>No projects yet.</p><div class="grid" id="mine"></div>
+<h2>Your projects</h2><p id="place"></p>
+<div id="move" hidden><p id="moveText"></p><button id="bring">Move them</button><p id="moveStatus" role="alert"></p></div>
+<p id="none" hidden>No projects yet.</p><div class="grid" id="mine"></div>
 <h2>Examples</h2><p>Open one to look around. Saving makes a copy, so the examples stay as they are.</p><div class="grid" id="examples"></div>
 </main>
 <script>
@@ -58,6 +61,21 @@ for(const p of DATA.projects){
   info.textContent=[p.floors>1?p.floors+' floors':'',p.example?'':'Changed '+new Date(p.changed*1000).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}),p.sketch?'':'Needs attention'].filter(Boolean).join(' · ');
   a.append(thumb(p.sketch),name,info);
   $(p.example?'examples':'mine').append(a);
+}
+$('place').textContent='Kept in '+DATA.folder;
+$('move').hidden=!DATA.left;
+$('moveText').textContent=(DATA.left===1?'1 project is':DATA.left+' projects are')+' still inside the program folder, where replacing the program could delete '+(DATA.left===1?'it':'them')+'. Move to '+DATA.folder+'?';
+$('bring').textContent=DATA.left===1?'Move it':'Move them';
+$('bring').onclick=async()=>{
+  $('bring').disabled=true;$('moveStatus').textContent='';
+  try{await send('bring',{});location.reload();}
+  catch(error){$('moveStatus').textContent=error.message;$('bring').disabled=false;}
+};
+async function send(action,job){
+  const response=await fetch('/'+action,{method:'POST',headers:{'X-Studio':DATA.token,'Content-Type':'text/plain'},body:JSON.stringify(job)})
+    .catch(()=>{throw Error('Studio is not running. Start it again and reload this page.');});
+  if(!response.ok) throw Error(await response.text());
+  return response.json();
 }
 $('none').hidden=DATA.projects.some(p=>!p.example);
 function take(files){
@@ -88,10 +106,7 @@ $('start').onsubmit=async e=>{
       reader.onerror=()=>reject(Error('Unable to read the drawing.'));
       reader.readAsDataURL(drawing);
     })};
-    const response=await fetch('/new',{method:'POST',headers:{'X-Studio':DATA.token,'Content-Type':'text/plain'},body:JSON.stringify(job)})
-      .catch(()=>{throw Error('Studio is not running. Start it again and reload this page.');});
-    if(!response.ok) throw Error(await response.text());
-    location.href='/p/'+encodeURIComponent((await response.json()).folder)+'/';
+    location.href='/p/'+encodeURIComponent((await send('new',job)).folder)+'/';
   }catch(error){$('status').textContent=error.message;$('create').disabled=false;}
 };
 </script></body></html>

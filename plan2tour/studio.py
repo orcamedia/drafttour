@@ -14,7 +14,7 @@ from urllib.parse import quote, unquote, urlsplit
 
 import yaml
 
-from . import dxf, editor, model, models, render, web, workspace
+from . import dxf, editor, model, models, places, render, web, workspace
 
 
 class StudioError(Exception):
@@ -187,22 +187,30 @@ class Studio:
             return self.url
 
 
-class Desk:
-    """All projects in one folder, each with its own Studio session."""
+def short(folder):
+    home = Path.home()
+    return '~/' + folder.relative_to(home).as_posix() if folder.is_relative_to(home) else str(folder)
 
-    def __init__(self, root, repo):
-        self.root, self.repo = root, repo
+
+class Desk:
+    """All projects on a shelf, each with its own Studio session."""
+
+    def __init__(self, shelf, repo):
+        self.shelf, self.repo = shelf if isinstance(shelf, places.Shelf) else places.Shelf(shelf), repo
         self.token = secrets.token_urlsafe(32)
         self.lock = threading.Lock()
         self.open = {}
-        Studio(None, root, repo)                           # refuses a wrong repository name at the start
+        Studio(None, self.shelf.own, repo)                           # refuses a wrong repository name at the start
 
     def studio(self, name, m=None):
-        if not name or '/' in name or '\\' in name or name.startswith('.') or not (self.root / name / 'plan.yaml').is_file():
+        if not name or '/' in name or '\\' in name or name.startswith('.'):
             return None
         with self.lock:
-            if name not in self.open or m:
-                self.open[name] = Studio(m, self.root / name, self.repo)
+            folder = self.shelf.find(name)
+            if not folder:
+                return None
+            if name not in self.open or m or self.open[name].project != folder:
+                self.open[name] = Studio(m, folder, self.repo)
             return self.open[name]
 
     def holder(self, token):
@@ -210,7 +218,7 @@ class Desk:
             return next((s for s in self.open.values() if secrets.compare_digest(s.token, token)), None)
 
     def home(self):
-        data = json.dumps(dict(token=self.token, projects=workspace.projects(self.root))).replace('<', r'\u003c')
+        data = json.dumps(dict(token=self.token, projects=self.shelf.rows(), folder=short(self.shelf.own), left=len(self.shelf.left()))).replace('<', r'\u003c')
         return (Path(__file__).parent / 'editor/home.html').read_text().replace('/*data*/', data).encode()
 
     def new(self, body):
@@ -231,9 +239,27 @@ class Desk:
 
     def create(self, name, *draft):
         try:
-            return workspace.create(self.root, name, *draft)
+            return self.shelf.create(name, *draft)
         except ValueError as error:
             raise StudioError(str(error))
+        except OSError as error:
+            raise StudioError(f'Cannot write to {short(self.shelf.own)}: {error.strerror}.')
+
+    def bring(self):
+        """Move projects out of the program's folder. Windows that have one open go on working."""
+        moved = 0
+        with self.lock:
+            try:
+                for old, new in self.shelf.bring():
+                    moved += 1
+                    session = self.open.get(old.name)
+                    if session and session.project == old:
+                        del self.open[old.name]
+                        session.project = new
+                        self.open[new.name] = session
+            except OSError as error:
+                raise StudioError(f'{moved} moved. The next one could not be: {error.strerror}. It is still in its old place.')
+        return dict(moved=moved)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -273,15 +299,15 @@ class Handler(BaseHTTPRequestHandler):
         studio = desk.holder(token)
         if self.headers.get('Host') != self.server.host or self.headers.get('Origin') != 'http://' + self.server.host or not (start or studio):
             return self.respond(403, b'Reopen the editor from your local Studio session.')
-        if self.path not in (('/new',) if start else ('/generate', '/publish', '/render', '/import', '/save', '/copy', '/drawing')):
+        if self.path not in (('/new', '/bring') if start else ('/generate', '/publish', '/render', '/import', '/save', '/copy', '/drawing')):
             return self.respond(404, b'Not found')
         try:
             length = int(self.headers.get('Content-Length', 0))
             if not 0 < length <= (64 if self.path == '/publish' else 48 * 1024 * 1024):
                 return self.respond(413, b'Empty or oversized request.')
             body = self.rfile.read(length).decode('utf-8')
-            if self.path in ('/new', '/copy', '/save'):
-                result = desk.new(body) if start else desk.copy(body, studio.project) if self.path == '/copy' else studio.save(body)
+            if self.path in ('/new', '/copy', '/save', '/bring'):
+                result = desk.bring() if self.path == '/bring' else desk.new(body) if start else desk.copy(body, studio.project) if self.path == '/copy' else studio.save(body)
                 return self.respond(200, json.dumps(result).encode(), 'application/json')
             if self.path == '/drawing':
                 return self.respond(200, studio.take_drawing(), 'application/octet-stream')
@@ -310,9 +336,10 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(500, b'Unable to complete this action. Check your project and Studio setup.')
 
 
-def run(root, repo, name=None, m=None):
+def run(shelf, repo, name=None, m=None):
     """Serve the start screen, and open one project if its name is given."""
-    desk = Desk(root, repo)
+    shelf.check()
+    desk = Desk(shelf, repo)
     if name:
         desk.studio(name, m)
     with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
@@ -320,7 +347,7 @@ def run(root, repo, name=None, m=None):
         server.host = '127.0.0.1:' + str(server.server_port)
         url = 'http://' + server.host + '/' + (f'p/{quote(name)}/' if name else '')
         target = f'Publish target {repo}.' if repo else 'Publishing is off. Add --pages-repo OWNER/REPOSITORY to turn it on.'
-        print(f'Open {url} to edit. {target} Press Ctrl+C to stop.', flush=True)
+        print(f'Open {url} to edit. {target} Press Ctrl+C to stop.\nProjects are kept in {shelf.own}', flush=True)
         webbrowser.open(url)
         try:
             server.serve_forever()
