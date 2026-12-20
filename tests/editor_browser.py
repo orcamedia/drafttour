@@ -9,9 +9,11 @@ import unittest
 
 from playwright.sync_api import expect, sync_playwright
 from PIL import Image, ImageDraw, ImageOps
+from shapely.geometry import Polygon
+from shapely.ops import unary_union
 import yaml
 
-from plan2tour import cad, editor, model, stairs
+from plan2tour import cad, editor, model, stairs, web
 
 
 class EditorBrowser(unittest.TestCase):
@@ -76,6 +78,64 @@ class EditorBrowser(unittest.TestCase):
             tour = page.evaluate('offlineTour()')
             page.goto('about:blank')
             page.set_content(tour)
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_room_ceilings(self):
+        root = Path(__file__).resolve().parents[1]
+        shell = [[0, 0], [10000, 0], [10000, 8000], [0, 8000]]
+        walls = [[0, 0, 10000, 200], [0, 7800, 10000, 8000], [0, 0, 200, 8000], [9800, 0, 10000, 8000]]
+        raw = dict(name='Loft', ceiling=2700, start=dict(at=[7000, 6500]), floors=[
+            dict(name='Ground', outline=shell, walls=walls, rooms=[dict(name='Living', rects=[[200, 200, 5000, 5000]]), dict(name='Hall', rects=[[200, 5000, 9800, 7800], [5000, 200, 9800, 5000]])]),
+            dict(name='Attic', outline=shell, walls=walls, rooms=[dict(name='Gallery', rects=[[200, 200, 9800, 7800]])])])
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            src, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            src.write_text(yaml.safe_dump(raw))
+            editor.write(model.load(src), html)
+            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            page = browser.new_page(viewport=dict(width=1400, height=900))
+            page.set_default_timeout(10000)
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(html.as_uri())
+            before = page.evaluate('yaml()')
+
+            def same():                                        # the draft shows the ceilings that the builder makes
+                plan = yaml.safe_load(page.evaluate('yaml()'))
+                built = model.parse(copy.deepcopy(plan), src)
+                for a, f in zip(page.evaluate('models'), built.floors):
+                    b = web.data(f, built.floors)
+                    for key in ('floor', 'roof'):
+                        A, B = (unary_union([Polygon(p[0], p[1:]) for p in q[key]]) for q in (a, b))
+                        self.assertLess(A.symmetric_difference(B).area, 10)
+                    tops = lambda q: sorted(tuple(round(v, 3) for v in t['plane']) for t in q.get('tops', []))
+                    self.assertEqual([list(t) for t in tops(a)], [list(t) for t in tops(b)])
+                    self.assertEqual([len(v['rails']) for v in a['voids']], [len(v['rails']) for v in b['voids']])
+                return plan
+            page.click('#layer-rooms')
+            page.select_option('#objects', label='Living')
+            page.select_option('#c-kind', 'open')
+            self.assertEqual(same()['floors'][0]['rooms'][0]['ceiling'], 'open')
+            self.assertFalse(page.evaluate("(()=>{floor=1;M=models[1];plan=all.floors[1];obstacles=walkObstacles();const free=[canStand(2000,2000),canStand(8000,6000)];floor=0;M=models[0];plan=all.floors[0];return free[0]||!free[1]})()"))
+            page.select_option('#c-kind', 'flat')
+            page.fill('#c-flat', '3400')
+            page.locator('#c-flat').press('Enter')
+            expect(page.locator('#hint')).to_contain_text('reaches into the floor above')
+            page.select_option('#c-kind', 'open')
+            page.select_option('#floor', '1')
+            page.click('#layer-rooms')
+            page.select_option('#objects', label='Gallery')
+            page.select_option('#c-kind', 'ridge')
+            page.fill('#c-low', '1400')
+            page.locator('#c-low').press('Enter')
+            page.select_option('#c-way', 'down')
+            self.assertEqual(same()['floors'][1]['rooms'][0]['ceiling'], dict(low=1400, high=3600, ridge='down'))
+            self.assertAlmostEqual(page.evaluate('ceilingOver([5001,4000],0)'), 2700)
+            self.assertAlmostEqual(page.evaluate('ceilingOver([4999,4000],0)'), 6600, delta=2)
+            page.click('#walk')
+            page.wait_for_function('walking && !walkTimer')
+            while page.is_enabled('#undo'): page.click('#undo')
+            self.assertEqual(page.evaluate('yaml()'), before)
             self.assertEqual(errors, [])
             browser.close()
 

@@ -75,6 +75,7 @@ function walkObstacles(placement=false){ // 'wall': for a piece that hangs above
   for(const [x,y,w,h] of M.columns) boxes.push([x-w/2,y-h/2,x+w/2,y+h/2]);
   for(const s of M.stairs) boxes.push(s.hole);
   for(const s of M.voids) boxes.push(s.ring);
+  boxes.push(...lowPlaces());
   for(const {pose,v,line,segs,thick} of M.partitions){
     const t=1+thick/2;
     for(const [a,b] of segs){
@@ -126,7 +127,7 @@ function syncFloor(){
 }
 function walkCamera(aspect){
   const camera=new THREE.PerspectiveCamera(aspect<1?82:70,aspect,.025,Math.max(100,span/300));
-  camera.position.set(view.x/1000,Math.min(1.6,M.ceil/1000-.1),view.y/1000);
+  camera.position.set(view.x/1000,Math.min(1.6,ceilingOver([view.x,view.y])/1000-.1),view.y/1000);
   camera.rotation.set(view.pitch,-view.yaw,0,'YXZ');
   return camera;
 }
@@ -171,7 +172,7 @@ function paintWalk(){
 function updateWalk(){
   if(!walking) return;
   markView();
-  const version=JSON.stringify([floor,all.sun,all.lighting,plan.finishes,plan.outline,plan.partitions,plan.walls,plan.windows,plan.doors,plan.items,plan.rooms.filter(r=>r.floor==='tile').map(roomRings)]);
+  const version=JSON.stringify([floor,all.sun,all.lighting,plan.finishes,plan.outline,plan.partitions,plan.walls,plan.windows,plan.doors,plan.items,plan.rooms.filter(r=>r.floor==='tile'||r.ceiling!==undefined).map(r=>[r.ceiling,roomRings(r)]),M.voids.length]);
   if(walkVersion===version) return;
   walkVersion=version;
   syncFloor();

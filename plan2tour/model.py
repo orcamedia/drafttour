@@ -12,7 +12,7 @@ from shapely import prepare, contains_xy
 from shapely.affinity import rotate
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
-from . import doors, models, stairs
+from . import ceilings, doors, models, stairs
 from .symbols import SYMBOLS
 
 TURN = {'down': 0, 'right': 1, 'up': 2, 'left': 3}       # quarter turns; a symbol's front faces down at 0
@@ -27,7 +27,7 @@ KEYS = dict(
           'context fittings finishes stairs', wall='path thickness', stairs='at up shape turn width',
     door='at line thickness hinge swing slide fold double inset outside glass', window='at line thickness sill head glazed joints', hood='at sill head',
     partition='line gaps gaps_on_plan thickness', item='type at face added seats size walk_through above_floor plants ends height material chairs angle model above', fitting='type at line length height along',
-    room='name rects shape size floor label label_height pin stand look short brightness', dim='across down between offset line from mm suffix tour_only', label='text at height',
+    room='name rects shape size floor ceiling label label_height pin stand look short brightness', dim='across down between offset line from mm suffix tour_only', label='text at height',
     context='lines rects arcs', reference='image mm_per_px origin_px', start='at look')
 
 
@@ -468,7 +468,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             sx, sz = (b if r % 2 else a) / got['size'][0], (a if r % 2 else b) / got['size'][2]
             if max(sx, sz) / min(sx, sz) > 1.15 or not .75 < sx < 1.33: warn.append(f'{w} ({t}): {o["model"]} is really {real[0]} wide and {real[2]} deep, so it looks stretched or resized here. Write at: [x, d] of its middle to keep the real size')
             hangs = models.LIBRARY.get(str(o['model']), {}).get('hangs')
-            if hangs and 'above_floor' not in o: opts['above_floor'] = hangs if hangs != 'ceiling' else round(m.ceiling - (o.get('height') or got['size'][1] * (sx * sz) ** .5), 1)
+            if hangs and 'above_floor' not in o: opts['above_floor'] = hangs if hangs != 'ceiling' else round(m.ceiling - (tall := o.get('height') or got['size'][1] * (sx * sz) ** .5), 1)
             if got['triangles'] > models.HEAVY: warn.append(f'{w} ({t}): {o["model"]} has {got["triangles"]} triangles, which is slow on phones and headsets. Make it lighter with plan2tour/library/shrink.py')
         if row:
             total, wide = sum(u[1] for u in row), b if r % 2 else a
@@ -478,7 +478,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             if above: opts['above'] = [[n, round(v * wide / total, 1)] for n, v in above]
         if got and t == 'kitchen': opts['units'] = [[str(o['model']), b if r % 2 else a]]      # for its symbol
         m.items.append(NS(type=t, at=at, x=(at[0] + at[2]) / 2, d=(at[1] + at[3]) / 2, w=b if r % 2 else a, l=a if r % 2 else b,
-                          turn=r, angle=angle, model=str(o['model']) if got else None, files=files, area=rotate(box(*at), angle, mid), opts=opts, added=added, solid=not (added or t in ('rug', 'decor') or got and hangs or o.get('walk_through'))))
+                          turn=r, angle=angle, hang=tall if got and hangs == 'ceiling' and 'above_floor' not in o else None, model=str(o['model']) if got else None, files=files, area=rotate(box(*at), angle, mid), opts=opts, added=added, solid=not (added or t in ('rug', 'decor') or got and hangs or o.get('walk_through'))))
 
     solid_walls = unary_union(m.wall_boxes + slanted + [shape_of(w) for w in m.windows])
     m.slab = 300
@@ -544,10 +544,13 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         c = [(rs[0][0] + rs[0][2]) / 2, (rs[0][1] + rs[0][3]) / 2]
         if free_form and not free_form.buffer(-200).contains(Point(c)): c = [*free_form.buffer(-200).representative_point().coords[0]] if not free_form.buffer(-200).is_empty else [*free_form.representative_point().coords[0]]
         B = U.bounds
+        try: over = ceilings.read(o['ceiling'], B) if 'ceiling' in o else None
+        except ValueError as e: bad.append(f'{w}: {e}'); continue
+        if over and over.open and last: bad.append(f'{w}: ceiling: open needs a floor above. Without one, give the height'); continue
         if not isinstance(o.get('brightness', 1), (int, float)) or not .3 <= o.get('brightness', 1) <= 3: bad.append(f'{w}: brightness must be between 0.3 and 3 (1 is normal)'); continue
         m.rooms.append(NS(name=str(o['name']), rects=rs, free_form=free_form, polys=[[list(p) for p in o['shape']]] if free_form else [[[a, b], [c1, b], [c1, e], [a, e]] for a, b, c1, e in rs], size=size, box=[round(B[2] - B[0]), round(B[3] - B[1])], area=round(U.area / 1e6, 2),
                           tile=o.get('floor') == 'tile', label=o.get('label', str(o['name']).upper()), label_height=o.get('label_height', 220),
-                          pin=o.get('pin', c), stand=o.get('stand', c), look=o.get('look'), U=U, short=str(o['short']) if o.get('short') else None, brightness=o.get('brightness', 1)))
+                          pin=o.get('pin', c), stand=o.get('stand', c), look=o.get('look'), U=U, over=over, heights=(m.ceiling, m.ceiling), short=str(o['short']) if o.get('short') else None, brightness=o.get('brightness', 1)))
     m.labels = [NS(text=str(o['text']), at=o['at'], height=o.get('height', 220)) for i, o in enumerate(raw.get('labels') or [])
                 if keys(o, 'label', f'label {i + 1}', ('text', 'at'))]
     for i, o in enumerate(raw.get('dimensions') or []):
@@ -599,6 +602,32 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         m.bands.append((z0, z1, polys(g)))
     m.wall_shape = unary_union(m.wall_boxes + slanted).difference(unary_union([o[0] for o in ops]))
     m.solid_walls = solid_walls
+    ceilings.build(m, solid_walls, [d.cut for d in m.doors])
+    above_below = ceilings.join(below, m, solid_walls) if below else ([], [])
+    bad += above_below[0]
+    stop()
+    m.over = above_below[1]                                # rooms of the floor below that reach up through this one
+    holes = [st.hole for st in m.below] + [r.hole for r in m.over]
+    for r in m.over:
+        r.top = round(below.height + ceilings.tallest(m, r.hole))
+        r.room.heights = (r.top, r.top)
+        rails = ceilings.guard(r.hole, [h for h in holes if h is not r.hole], solid_walls)
+        m.voids += [dict(ring=[[round(x), round(d)] for x, d in g.exterior.coords[:-1]], rails=rails if i == 0 else [], open=1) for i, g in enumerate(ceilings.flat(r.hole))]
+        for f, p in below.hung:
+            if r.region.distance(Point(p)) < 1: f['top'] = round(below.height + ceilings.high(m, *p), 1)
+        for i in below.items:
+            if i.hang and r.region.distance(Point(i.x, i.d)) < 1: i.opts['above_floor'] = round(below.height + ceilings.high(m, i.x, i.d) - i.hang, 1)
+    if m.over:                                             # no railing in the air where stairs come up beside the open part
+        for v, st in zip(m.voids, m.below):
+            v['rails'] = stairs.edge(st, solid_walls, unary_union([r.hole for r in m.over]))
+        for r in m.rooms: r.area = round(r.U.difference(unary_union([q.hole for q in m.over])).area / 1e6, 2)
+    for st in m.stairs: st.inside = any(r.region.buffer(5).contains(st.hole) for r in m.opens)
+    for i in m.items:
+        if i.hang: i.opts['above_floor'] = round(ceilings.high(m, i.x, i.d) - i.hang, 1)
+    for r in m.tall:                                       # doors and windows have to fit under it
+        for word, top, o in [('door', m.door_height, d) for d in m.doors] + [('window', w.head, w) for w in m.windows]:
+            low = ceilings.lowest(r, shape_of(o).buffer(30))
+            if low is not None and low < top - 1: warn.append(f'room "{r.room.name}": the ceiling is {low:.0f} high at the {word} near {shape_of(o).centroid.x:.0f}, {shape_of(o).centroid.y:.0f}, which is {top:g} high')
 
     # an opening belongs in a wall: something solid has to stand at both of its ends
     others = m.wall_boxes + slanted + [box(x - w / 2, d - l / 2, x + w / 2, d + l / 2) for x, d, w, l in m.columns]
@@ -633,7 +662,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         return g.difference(unary_union([shape_of(NS(at=q, pose=d.pose)) for q in d.block])) if d.block else g
     doorways = [way(d) for d in m.doors if not d.outside]
     stuff = [solid_walls.difference(unary_union(doorways))] + [box(x - w / 2, d - l / 2, x + w / 2, d + l / 2) for x, d, w, l in m.columns]
-    stuff += [i.area for i in m.items if i.solid] + [st.hole for st in m.stairs + m.below]
+    stuff += [i.area for i in m.items if i.solid] + [st.hole for st in m.stairs + m.below] + [r.hole for r in m.over] + ceilings.low_places(m)
     for p in m.partitions:
         a, b = (p.line[1], p.line[3]) if p.v else (p.line[0], p.line[2])
         p.segs = []
@@ -742,8 +771,15 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
                 continue
             for a, b, c, e in r.rects:
                 if (c - a) * (e - b) < 1.5e6: continue
+                if r.over and r.over.open:                 # lamps on long cords
+                    v = e - b > c - a
+                    nx, ny = (max(1, round((c - a) / (2800 if v else 2400))), max(1, round((e - b) / (2400 if v else 2800))))
+                    m.fittings += [dict(type='pendant', at=[round(a + (c - a) * (i + .5) / nx), round(b + (e - b) * (j + .5) / ny)], length=1200, height=2600, **({'v': 1} if v else {})) for i in range(nx) for j in range(ny)]
+                    continue
                 if (c - a) * (e - b) > 9e6:
-                    v, long, short = e - b > c - a, max(c - a, e - b), min(c - a, e - b)
+                    v = e - b > c - a
+                    if r.over and any(q[1] or q[2] for q in r.over.planes): v = any(q[1] for q in r.over.planes)     # level, along the slope
+                    long, short = (e - b, c - a) if v else (c - a, e - b)
                     for j in range(n := max(1, round(short / 2800))):
                         u = (a if v else b) + short * (j + .5) / n
                         m.fittings.append(dict(type='track', line=[u, b + 400, u, e - 400] if v else [a + 400, u, c - 400, u]))
@@ -755,6 +791,15 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if m.stairs:
             at_of = lambda f: Point(f['at']) if 'at' in f else LineString([f['line'][:2], f['line'][2:]])
             m.fittings = [f for f in m.fittings if not at_of(f).intersects(over)]
+    m.hung = []                                            # fittings follow the ceiling of their room
+    for f in m.fittings if m.tall or m.opens else ():
+        spots = [f['at'][:2]] if len(f.get('at', ())) == 2 else [f['line'][:2], f['line'][2:]] if 'line' in f else [f['at'][:2], f['at'][2:]]
+        mid = [sum(p[k] for p in spots) / len(spots) for k in (0, 1)]
+        top = round(min(ceilings.high(m, *p) for p in spots), 1)
+        if top != m.ceiling: f['top'] = top
+        if f['type'] == 'pendant' and f.get('height', 1950) > top - 150: f['height'] = top - 150
+        m.hung.append((f, mid))
+    if raw.get('fittings') is None: m.fittings = [f for f in m.fittings if f['type'] == 'pendant' or f.get('top', m.ceiling) > 2000]
     tilted = [p for d in m.dims if d.free for p in d.free]
     xs = [0, m.width] + [d.line for d in m.dims if d.v] + [p[0] for p in tilted]
     ds = [0, m.depth] + [d.line for d in m.dims if not d.v and not d.free] + [p[1] for p in tilted]

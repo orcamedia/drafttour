@@ -87,7 +87,7 @@ def rails(st, solid):
                 st.rails.append([*p, g.h, *q, g.h])
 
 
-def edge(st, solid):
+def edge(st, solid, gone=None):
     """Railings around the opening in the floor above, leaving out walls and the way off the stairs."""
     out = []
     x, d, _ = st.line[-1]
@@ -99,6 +99,7 @@ def edge(st, solid):
         way = box(x - 10, d - 10, x + 10, d + 10).buffer(st.width / 2, cap_style='square', join_style='mitre')
         gap = way if t.distance(box(x - 1, d - 1, x + 1, d + 1)) < 5 else None
         left = t.difference(gap) if gap else t
+        if gone: left = left.difference(gone.buffer(20))
         out += [[*g.coords[0], *g.coords[-1]] for g in getattr(left, 'geoms', [left]) if g.length > 150]
     return [[round(v) for v in r] for r in out]
 

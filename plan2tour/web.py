@@ -47,15 +47,16 @@ def whole(m):
 def data(m, floors=()):
     """One floor."""
     pose = lambda o: o.pose.data() if o.pose else None
+    holes = [q.hole for q in m.below] + [r.hole for r in m.over]
     ring = lambda g: [[round(x, 1), round(d, 1)] for x, d in g.exterior.coords[:-1]]
 
     def steps(st):
         return dict(flights=[vars(f) for f in st.flights], landings=[vars(g) for g in st.landings], rails=st.rails, line=st.line, foot=st.foot, head=st.head,
-                    rise=st.rise, width=st.width, at=st.at, hole=ring(st.hole), symbol=stairs.symbol(st))
+                    rise=st.rise, width=st.width, at=st.at, hole=ring(st.hole), symbol=stairs.symbol(st), **({'inside': 1} if st.inside else {}))
 
     def slab():                                            # between this floor and the one below. Where that floor is larger it is a flat roof
         if not m.below and not m.level: return None
-        low, gone = floors[m.level - 1].shell, unary_union([q.hole for q in m.below])
+        low, gone = floors[m.level - 1].shell, unary_union(holes + [r.region.buffer(2) for r in floors[m.level - 1].tall if r.room.heights[1] > floors[m.level - 1].ceiling and r.region.intersection(m.shell).area < 1e4])
         return dict(drop=m.drop, polys=polys(m.shell.union(low).difference(gone)), over=polys(m.shell.difference(low)))
 
     def window(w):
@@ -64,8 +65,12 @@ def data(m, floors=()):
     def item(i):
         _, outline, detail = SYMBOLS[i.type](i.w, i.l, i.opts)
         return dict(type=i.type, x=i.x, d=i.d, w=i.w, l=i.l, turn=i.turn, angle=i.angle, added=i.added, svg=svg(outline), detail=svg(detail), **({'model': i.model} if i.model else {}), **i.opts)
+    special = {}                                           # only in plans that have them, so that other plans keep their light
+    if m.tall: special |= dict(tops=[dict(polys=polys(s), plane=p) for s, p in m.tops], caps=[dict(polys=polys(s), plane=p) for s, p in m.caps], rises=m.rises)
+    if m.opens: special['open'] = [dict(polys=polys(r.hole), rise=m.height, top=r.top) for r in m.opens]
     return dict(
-        title=m.title, level=m.level, y=m.elevation, floor=polys(m.shell.difference(unary_union([q.hole for q in m.below]))), roof=polys(m.shell.difference(unary_union([q.hole for q in m.stairs]))),
+        **special,
+        title=m.title, level=m.level, y=m.elevation, floor=polys(m.shell.difference(unary_union(holes))), roof=polys(m.shell.difference(unary_union([q.hole for q in m.stairs] + [r.region for r in m.tall] + [r.hole for r in m.opens]))),
         stairs=[steps(q) for q in m.stairs], voids=m.voids, slab=slab(), leans=[ring(LineString([q[:2], q[2:]]).buffer(t / 2 + 20, cap_style='square')) for q, t in m.slants],
         X=m.width, Y=m.depth, extent=m.extent, ceil=m.ceiling, doorH=m.door_height, outline=m.outline,
         bands=[dict(z0=a, z1=b, polys=p) for a, b, p in m.bands], plan=polys(m.wall_shape), columns=m.columns,
@@ -85,6 +90,8 @@ def write(m, out, light=None, review=False):
     area = m.area.replace('Sqm', 'sq m').replace('Sqft', 'sq ft')
     high = lambda f: f'{f.ceiling} mm ({ft_in(f.ceiling)}) ceiling and {f.door_height} mm ({ft_in(f.door_height)}) doors'
     h = high(m) if len({(f.ceiling, f.door_height) for f in m.floors}) == 1 else ', '.join(f'{high(f)} on {f.title}' for f in m.floors)
+    other = [f'{r.name} ' + (f'{r.heights[0]} mm' if r.heights[0] == r.heights[1] else f'{r.heights[0]} to {r.heights[1]} mm') for f in m.floors for r in f.rooms if r.over]
+    if other: h += '. Other ceilings: ' + ', '.join(other)
     notes = ['Dimension lines show the sizes written on the floor plan. Sizes marked ~ were scaled from its image.',
              f'This model uses a {h}. Heights, colours, finishes and sunlight are assumed unless the plan gives them.', *m.notes]
     for k, v in dict(NAME=html.escape(m.name), AREA=html.escape(area), ACCENT=m.accent, ACCENT_DARK=m.accent_dark,

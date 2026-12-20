@@ -1,0 +1,196 @@
+"""Rooms whose ceiling is not the floor's own flat one: higher, lower, sloped, or open to the floor above.
+
+Walls are drawn up to the floor's ceiling. What lies above that belongs to the room: its ceiling, and the faces
+between that and the walls. A ceiling is one plane, or the lower one of two planes when it has a ridge.
+"""
+import math
+from types import SimpleNamespace as NS
+from shapely.geometry import LineString, Point, Polygon, box
+from shapely.geometry.polygon import orient
+from shapely.ops import unary_union
+
+TOWARD = {'right': (0, 1), 'left': (0, -1), 'down': (1, 1), 'up': (1, -1)}
+HEAD, ROOF, LONG = 1850, 150, 6000                         # room to walk upright, thickness of the roof, longest face
+FORMS = 'a height, open, {low: 2200, high: 3600, rise: right} or {low: 2200, high: 3600, ridge: across}'
+
+
+def read(o, bounds):
+    """The ceiling of a room as NS(open, planes). Raises ValueError with what is wrong."""
+    number = lambda v: type(v) in (int, float) and math.isfinite(v)
+    if o == 'open': return NS(open=True, planes=[])
+    if number(o):
+        if not HEAD <= o <= 30000: raise ValueError(f'ceiling {o} must be from {HEAD} to 30000')
+        return NS(open=False, planes=[(o, 0, 0)])
+    if not isinstance(o, dict): raise ValueError(f'ceiling must be {FORMS}')
+    lost = set(o) - {'low', 'high', 'rise', 'ridge', 'over'}
+    if lost: raise ValueError(f'ceiling: unknown setting {", ".join(map(str, lost))}. Allowed: low high rise ridge over')
+    low, high, over = o.get('low'), o.get('high'), o.get('over', list(bounds))
+    if not number(low) or not number(high) or not 200 <= low < high <= 30000 or high < HEAD: raise ValueError(f'ceiling needs low and high, from 200 to 30000, with high at least {HEAD}')
+    if ('rise' in o) == ('ridge' in o): raise ValueError('ceiling: give rise (one slope) or ridge (two slopes)')
+    if not isinstance(over, (list, tuple)) or len(over) != 4 or not all(map(number, over)) or over[0] >= over[2] or over[1] >= over[3]: raise ValueError('ceiling: over must be [left, top, right, bottom]')
+    if over[0] > bounds[0] + 1 or over[1] > bounds[1] + 1 or over[2] < bounds[2] - 1 or over[3] < bounds[3] - 1: raise ValueError('ceiling: over must reach over the whole room')
+    if 'rise' in o:
+        if o['rise'] not in tuple(TOWARD): raise ValueError('ceiling: rise must be up, down, left or right')
+        ways = [(TOWARD[o['rise']], 1)]
+    else:
+        if o['ridge'] not in ('across', 'down'): raise ValueError('ceiling: ridge must be across or down')
+        k = 1 if o['ridge'] == 'across' else 0
+        ways = [((k, 1), 2), ((k, -1), 2)]
+    planes = []
+    for (k, s), times in ways:                             # from low at the edge behind you, up along k
+        g = s * times * (high - low) / (over[k + 2] - over[k])
+        a = low - g * (over[k] if s > 0 else over[k + 2])
+        planes.append((a, 0, g) if k else (a, g, 0))
+    return NS(open=False, planes=planes)
+
+
+def at(planes, x, d):
+    return min(a + b * x + c * d for a, b, c in planes)
+
+
+def under(g, p, q):
+    """The part of g where plane p is not above plane q (or the height q)."""
+    q = q if isinstance(q, tuple) else (q, 0, 0)
+    a, b, c = (v - w for v, w in zip(p, q))
+    n = math.hypot(b, c)
+    if n < 1e-9: return g if a <= 0 else Polygon()
+    x, d, b, c = -a * b / n ** 2, -a * c / n ** 2, b / n, c / n      # a point on the line where they meet, and the way up
+    k = 1e6
+    return g.intersection(Polygon([(x - c * k, d + b * k), (x + c * k, d - b * k), (x + (c - b) * k, d - (b + c) * k), (x - (c + b) * k, d + (b - c) * k)]))
+
+
+def parts(g, planes):
+    """(shape, plane) for each slope of a ceiling."""
+    out = [(g if len(planes) == 1 else under(g, p, q), p) for p, q in zip(planes, planes[::-1])]
+    return [(s, p) for s, p in out if s.area > 100]
+
+
+def flat(g):
+    return [q for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and q.area > 100]
+
+
+def high(f, x, d):
+    """Height of the ceiling over a point of floor f. A room open to the floor above has none of its own."""
+    for r in f.tall:
+        if r.region.distance(Point(x, d)) < 1: return at(r.planes, x, d)
+    return f.ceiling
+
+
+def tallest(f, shape):
+    """The highest point of the ceiling of floor f over a shape."""
+    own = shape.difference(unary_union([r.region.buffer(1) for r in f.tall]))
+    h = [f.ceiling] if own.area > 1e4 or not f.tall else []
+    for r in f.tall:
+        h += [at(r.planes, *p) for g in flat(r.region.intersection(shape)) for s, _ in parts(g, r.planes) for q in flat(s) for p in q.exterior.coords]
+    return max(h, default=f.ceiling)
+
+
+def build(m, solid, cuts):
+    """Give each room its region, from wall to wall, and the floor its ceilings and the faces around them."""
+    taken = unary_union([solid, *cuts])
+    m.tall, m.opens, m.tops, m.caps, m.rises = [], [], [], [], []
+    for r in m.rooms:
+        if not r.over: continue
+        g = unary_union(flat(r.U.difference(taken)))
+        if g.is_empty: continue
+        taken = unary_union([taken, g])
+        (m.opens if r.over.open else m.tall).append(NS(room=r, region=g, hole=g, planes=r.over.planes))
+    for r in m.tall:
+        r.room.heights = span(r)
+        others = [q for q in m.tall if q is not r]
+        for s, p in parts(r.region, r.planes): m.tops.append((s, p))
+        for a, b in edges(r.region, 1):
+            m.rises += faces(m, a, b, r.planes, others, solid)
+        if r.room.heights[1] <= m.ceiling: continue
+        out = r.region.buffer(ROOF, join_style='mitre').difference(unary_union([q.region for q in others]))
+        roof = [(a + ROOF, b, c) for a, b, c in r.planes]
+        for s, p in parts(out, roof): m.caps.append((s, p))
+        for a, b in edges(out, -1):
+            mid = Point((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+            if all(q.region.distance(mid) > 1 for q in others): m.rises += faces(m, a, b, roof, [], None)
+
+
+def span(r):
+    h = [at(r.planes, *p) for g in flat(r.region) for s, _ in parts(g, r.planes) for q in flat(s) for p in q.exterior.coords]
+    return round(min(h)), round(max(h))
+
+
+def edges(g, way):
+    """The straight edges of a shape with its inside on the side that faces come from: 1 inside, -1 outside."""
+    for q in flat(g):
+        q = orient(q, way)
+        for ring in (q.exterior, *q.interiors):
+            for a, b in zip(ring.coords, ring.coords[1:]):
+                if math.dist(a, b) > 1: yield a, b
+
+
+def faces(m, a, b, planes, others, solid):
+    """Upright faces on one edge, between this ceiling and what is beside it, as [x, d, x, d, four heights]."""
+    L, out = math.dist(a, b), []
+    put = lambda t: (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+    line, cut = LineString([a, b]), {0, 1, *(i / math.ceil(L / LONG) for i in range(1, math.ceil(L / LONG)))}
+    beside = [q for q in others if q.region.distance(line) < 1]
+
+    def meet(ps):                                          # where two planes are equally high along the edge
+        for i, p in enumerate(ps):
+            for q in ps[i + 1:]:
+                u, v = (p[0] - q[0] + (p[1] - q[1]) * x + (p[2] - q[2]) * d for x, d in (a, b))
+                if u * v < 0: cut.add(u / (u - v))
+    meet([*planes, (m.ceiling, 0, 0), *(p for q in beside for p in q.planes)])
+    for q in beside:
+        near = line.intersection(q.region.buffer(1))
+        for s in getattr(near, 'geoms', [near]):
+            for p in s.coords: cut.add(min(1, max(0, math.dist(a, p) / L)))
+    if solid is not None and not all(at(planes, *p) >= m.ceiling for p in (a, b)):
+        near = line.intersection(solid.buffer(.5))
+        for s in getattr(near, 'geoms', [near]):
+            if s.geom_type == 'LineString':
+                for p in s.coords: cut.add(min(1, max(0, math.dist(a, p) / L)))
+    cut = sorted(cut)
+    for t, u in zip(cut, cut[1:]):
+        if (u - t) * L < 1: continue
+        p, q, mid = put(t), put(u), Point(put((t + u) / 2))
+        next_to = next((o for o in beside if o.region.distance(mid) < 1), None)
+        other = next_to.planes if next_to else [(m.ceiling, 0, 0)]
+        h, n = [at(planes, *k) for k in (p, q)], [at(other, *k) for k in (p, q)]
+        if sum(h) > sum(n) + 2: out.append([*p, *q, n[0], n[1], h[1], h[0]])
+        elif sum(h) < sum(n) - 2 and not next_to and solid is not None and solid.distance(mid) > 1: out.append([*q, *p, h[1], h[0], n[0], n[1]])     # seen from the higher side
+    return [[round(v, 1) for v in f] for f in out]
+
+
+def low_places(m):
+    """Where the ceiling is too low to walk."""
+    return [g for r in m.tall for p in r.planes for g in [under(r.region, p, HEAD)] if not g.is_empty]
+
+
+def lowest(r, shape):
+    """The lowest point of a ceiling over a shape, or None."""
+    g = r.region.intersection(shape)
+    h = [at(r.planes, *p) for q in flat(g) for p in q.exterior.coords]
+    return min(h) if h else None
+
+
+def join(below, m, solid):
+    """Open rooms of the floor below: cut the hole in this floor and say what is wrong."""
+    bad, voids = [], []
+    for r in below.tall:
+        top = span(r)[1] if r.region.intersection(m.shell).area > 1e4 else 0
+        if top > below.height - 50: bad.append(f'room "{r.room.name}": its ceiling reaches {top:.0f}, into the floor above, which starts at {below.height:g}. Make it lower, or write ceiling: open')
+    for r in below.opens:
+        if r.region.difference(m.shell).area > 1e4:
+            bad.append(f'room "{r.room.name}": ceiling: open needs the floor above to reach over the whole room. Without a floor above, give the height'); continue
+        r.hole = unary_union(flat(r.region.difference(unary_union([solid, *(box(x - w / 2, d - l / 2, x + w / 2, d + l / 2) for x, d, w, l in m.columns)])))).simplify(1)
+        voids.append(r)
+    return bad, voids
+
+
+def guard(hole, others, solid):
+    """Railings around a hole, where there is floor beside it and no wall."""
+    out, thick = [], solid.buffer(80)
+    for g in flat(hole):
+        for ring in (g.exterior, *g.interiors):
+            for p, q in zip(ring.coords, ring.coords[1:]):
+                t = LineString([p, q])
+                left = t.difference(unary_union([thick, *(o.buffer(20) for o in others)]))
+                out += [[round(v) for v in (*s.coords[0], *s.coords[-1])] for s in getattr(left, 'geoms', [left]) if s.length > 150]
+    return out

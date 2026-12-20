@@ -7,7 +7,7 @@ function hangAt(obj,w,h){
   const at=DATA.catalog[obj.model]?.hangs;
   if(at!=='ceiling') return at||0;
   const [a,tall,b]=library[obj.model].size;
-  return M.ceil-(obj.height||tall*Math.sqrt(w*h/a/b));
+  return (obj.at?ceilingOver(obj.at.length===2?obj.at:middle(obj.at)):M.ceil)-(obj.height||tall*Math.sqrt(w*h/a/b));
 }
 // The top of whatever stands at this point, up to 1600 mm, so a vase lands on the table and not inside it.
 function topAt([x,y],except=-1){
@@ -193,8 +193,8 @@ function piecePosition(x,y){
   const [width,height,depth]=library[piece.name].size.map(Math.round);
   const [w,h]=piece.turn%2?[depth,width]:[width,depth];
   const box=[at[0]-w/2,at[1]-h/2,at[0]+w/2,at[1]+h/2];
-  const base=DATA.catalog[piece.name].rests?topAt(at):hangAt({model:piece.name},w,h);
-  const clear=base>=0&&Math.floor(base+height)<=M.ceil+1&&insideRing(M.outline,at)&&!crossesFootprint(M.outline,box)&&
+  const base=DATA.catalog[piece.name].rests?topAt(at):hangAt({model:piece.name,at},w,h);
+  const clear=base>=0&&Math.floor(base+height)<=ceilingOver(at)+1&&insideRing(M.outline,at)&&!crossesFootprint(M.outline,box)&&
     !piece.blocks.some(q=>Array.isArray(q[0])?insideRing(q,at)||crossesFootprint(q,box):overlaps(box,q));
   return {at,box,clear,height,base};
 }

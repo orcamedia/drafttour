@@ -217,6 +217,7 @@ Use **3D model** to orbit the cutaway with door openings and low walls.
 The cutaway leaves the ceiling open to show how sunlight moves across the floor.
 
 A building with several floors has a floor menu.
+
 ### Reshape walls, partitions and the building
 
 - **Walls.** Select one and drag the round handles at its ends. A wall at an angle has a handle at every bend, and fields
@@ -231,6 +232,12 @@ A building with several floors has a floor menu.
   Switch off **Walls, rooms and dimensions follow** to change only the outline.
 - Each floor has its own footprint, so change the other floors too. The left and top of the building stay at 0: when you
   make it larger on that side, everything else moves over. An edge cannot move over stairs.
+
+### Give a room its own ceiling
+
+Choose **Rooms**, select a room and set **Ceiling**: the floor's own height, another height, one slope, two slopes with a
+ridge, or open to the floor above. **Walk** shows it at once, and lamps move to the new height. You cannot walk where the
+ceiling is lower than 1.85 m. A ceiling that would reach into the floor above is refused.
 
 ### Edit floors and stairs
 
@@ -556,9 +563,14 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 - Set the look with `palette` and `sun`, and lift a dark room with `brightness`. The starter file explains them.
 - List every assumption in `notes`. Visitors see them under "What is assumed".
 
+- Give a room its own `ceiling` when it is higher, lower or sloped, or when it is open to the floor above. The starter file
+  shows each form. The overall model cuts the walls at the floor's `ceiling`, so you see the shape when you walk inside.
+
 ## Limits
 
-- Ceilings are flat: no sloped roofs or rooms two storeys high. A floor is one level, without steps inside it.
+- A ceiling has one slope, or two that meet in a ridge in the middle. Hips, dormers and roof windows are left out, and so
+  are windows above the floor's own `ceiling`. A floor is one level, without steps inside it.
+- With baked light, sun through the upper windows of a double-height room does not reach its floor.
 - Curved walls are made of short straight pieces.
 - No spiral stairs or lifts. Folding doors can be written with `fold: true`.
 - In CAD, stretching a dimension updates the mm but not the feet and inches. Change `plan.yaml` and rebuild instead.

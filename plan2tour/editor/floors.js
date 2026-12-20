@@ -199,7 +199,8 @@ function validateLanding(s,index){
       // Keep their openings in the landing check below.
       const stacked=upper?models[floor].stairs:models[floor-1]?.stairs||[];
       const aligned=other=>other.line.length===s.line.length&&other.line.every(([x,y],i)=>x===s.line[i][0]&&y===s.line[i][1])&&other.width===s.width;
-      const blocks=walkObstacles(true).filter(q=>!stacked.some((other,i)=>aligned(other)&&q===(upper?other.hole:base.voids[i].ring)));
+      const open=base.voids.filter(v=>v.open).map(v=>v.ring); // stairs may come up inside a room that is open to this floor
+      const blocks=walkObstacles(true).filter(q=>!open.includes(q)&&!stacked.some((other,i)=>aligned(other)&&q===(upper?other.hole:base.voids[i].ring)));
       const footprint=s.hole.length===4?[s.at]:[...s.flights,...s.landings].map(part=>part.rect);
       for(const rect of footprint){
         if(!withinOutline(rect)) throw Error('Stairs extend outside the '+where+' floor.');

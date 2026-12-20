@@ -1,0 +1,128 @@
+"""Rooms with their own ceiling: heights, the faces around them, the walk and the floors above."""
+import copy
+from pathlib import Path
+import unittest
+
+from shapely.geometry import LineString, Polygon
+from shapely.ops import unary_union
+
+from plan2tour import bake, ceilings, model, schedule, web
+
+ROOT = Path(__file__).resolve().parents[1]
+HERE = ROOT / 'projects/_starter/plan.yaml'
+SHELL = [[0, 0], [8000, 0], [8000, 6000], [0, 6000]]
+WALLS = [[0, 0, 8000, 200], [0, 5800, 8000, 6000], [0, 0, 200, 6000], [7800, 0, 8000, 6000]]
+
+
+def one(ceiling, **more):
+    return dict(name='T', ceiling=2700, outline=SHELL, walls=WALLS, rooms=[dict(name='Hall', rects=[[200, 200, 4000, 5800]]), dict(name='Den', rects=[[4000, 200, 7800, 5800]], ceiling=ceiling)], **more)
+
+
+def two(upper=None, **lower):
+    return dict(name='T', ceiling=2700, start=dict(at=[1000, 1000]), floors=[
+        dict(name='G', outline=SHELL, walls=WALLS, rooms=[dict(name='Hall', rects=[[200, 200, 4000, 5800]]), dict(name='Den', rects=[[4000, 200, 7800, 5800]], **lower)]),
+        dict(name='F', outline=SHELL, walls=WALLS, rooms=[dict(name='Loft', rects=[[200, 200, 7800, 5800]], **(upper or {}))])])
+
+
+class Ceilings(unittest.TestCase):
+    def build(self, raw):
+        return model.parse(copy.deepcopy(raw), HERE)
+
+    def test_heights(self):
+        m = self.build(one(dict(low=2400, high=4000, ridge='across')))
+        self.assertAlmostEqual(ceilings.high(m, 5000, 3000), 4000)
+        self.assertAlmostEqual(ceilings.high(m, 5000, 200), 2400)
+        self.assertAlmostEqual(ceilings.high(m, 5000, 5800), 2400)
+        self.assertEqual(ceilings.high(m, 1000, 3000), 2700)
+        m = self.build(one(dict(low=2400, high=3400, rise='left', over=[4000, 200, 9000, 5800])))
+        self.assertAlmostEqual(ceilings.high(m, 4000, 3000), 3400)
+        self.assertAlmostEqual(ceilings.high(m, 6500, 3000), 2900)
+        self.assertEqual([r['ceiling'] for r in schedule.rows(m)], [2700, (2640, 3400)])
+
+    def test_every_point_has_one_ceiling(self):
+        for c in (3400, 2300, dict(low=2400, high=4000, ridge='down'), dict(low=1200, high=3600, rise='up')):
+            m = self.build(one(c))
+            data = web.data(m, m.floors)
+            whole = lambda ps: unary_union([Polygon(p[0], p[1:]) for p in ps])
+            tops, roof = unary_union([whole(t['polys']) for t in data['tops']]), whole(data['roof'])
+            self.assertAlmostEqual(tops.area, 3800 * 5600, delta=10)
+            self.assertLess(tops.intersection(roof).area, 10)
+            self.assertAlmostEqual(tops.union(roof).area, 48e6, delta=10)
+
+    def test_free_form_room(self):
+        raw = one(2700); raw['rooms'][1] = dict(name='Den', shape=[[4000, 200], [7800, 200], [7800, 3000], [6000, 3000], [6000, 4500], [4000, 5800]], ceiling=dict(low=2400, high=4200, ridge='down'))
+        m = self.build(raw)
+        self.assertAlmostEqual(sum(s.area for s, _ in m.tops), m.rooms[1].U.area, delta=10)
+        # the faces around it have the area between the two ceilings along its edge, whichever is higher
+        total = lambda f: abs((f[7] + f[6] - f[4] - f[5]) / 2) * ((f[2] - f[0]) ** 2 + (f[3] - f[1]) ** 2) ** .5
+        inner = [f for f in m.rises if max(f[4:]) <= 4200 and m.rooms[1].U.buffer(1).contains(LineString([f[:2], f[2:4]]))]
+        ring, want = m.rooms[1].U.exterior, 0
+        for i in range(int(ring.length)):
+            p = ring.interpolate(i + .5); h = ceilings.high(m, p.x, p.y); want += h - 2700 if h > 2700 else 0 if m.solid_walls.distance(p) < 1 else 2700 - h
+        self.assertAlmostEqual(sum(map(total, inner)) / want, 1, places=3)
+
+    def test_faces_close_the_gap(self):
+        m = self.build(one(3400))                              # seen from below: the drop to the hall, and what rises above three walls
+        inner = [f for f in m.rises if max(f[4:]) == 3400]
+        self.assertAlmostEqual(sum(abs(f[2] - f[0]) + abs(f[3] - f[1]) for f in inner), 2 * (3800 + 5600), delta=1)
+        self.assertEqual({tuple(f[4:]) for f in inner}, {(2700, 2700, 3400, 3400)})
+        m = self.build(one(2300))                              # lower: one face on the open side, towards the hall
+        for a, b in zip(sorted(m.rises[0][:4]), [200, 4000, 4000, 5800]): self.assertAlmostEqual(a, b, delta=1)
+        self.assertEqual(len(m.rises), 1)
+        x0, d0, x1, d1 = m.rises[0][:4]
+        self.assertLess(-(d1 - d0), 0)                         # a face looks to the right of its direction
+        m = self.build(dict(one(3400), rooms=[dict(name='A', rects=[[200, 200, 4000, 5800]], ceiling=3400), dict(name='B', rects=[[4000, 200, 7800, 5800]], ceiling=3400)]))
+        self.assertFalse([f for f in m.rises if f[0] == f[2] == 4000])         # nothing between two rooms of one height
+
+    def test_low_ceiling_stops_the_walk(self):
+        m = self.build(one(dict(low=1200, high=3600, rise='left')))
+        cells, on = [], False
+        for n in m.runs: cells += [on] * n; on = not on
+        free = lambda x, d: cells[int(d // 100) * m.nx + int(x // 100)]
+        self.assertTrue(free(5000, 3000))
+        self.assertFalse(free(7500, 3000))
+
+    def test_lamps_hang_from_their_ceiling(self):
+        m = self.build(one(dict(low=2400, high=4000, ridge='across')))
+        for f in m.fittings:
+            x, d = f['line'][:2] if 'line' in f else f['at']
+            self.assertAlmostEqual(f.get('top', 2700), ceilings.high(m, x, d), delta=1)
+        m = self.build(dict(one(3400), items=[dict(type='decor', at=[6000, 3000], model='ceiling_fan')]))
+        n = self.build(dict(one(2700), items=[dict(type='decor', at=[6000, 3000], model='ceiling_fan')]))
+        self.assertAlmostEqual(m.items[0].opts['above_floor'] - n.items[0].opts['above_floor'], 700)
+
+    def test_double_height(self):
+        m = self.build(two(ceiling='open'))
+        low, up = m.floors
+        self.assertEqual(low.rooms[1].heights, (5700, 5700))
+        self.assertEqual(up.rooms[0].area, round((7600 * 5600 - 3800 * 5600) / 1e6, 2))
+        self.assertEqual(len(up.voids[0]['rails']), 1)         # only where there is floor beside it
+        self.assertEqual(sorted(up.voids[0]['rails'][0]), [280, 4000, 4000, 5720])
+        data = web.data(up, m.floors)
+        self.assertAlmostEqual(sum(Polygon(p[0], p[1:]).area for p in data['floor']), 48e6 - 3800 * 5600, delta=10)
+        self.assertTrue(all(f['type'] == 'pendant' and f['top'] == 5700 for f in low.fittings if f['at' if 'at' in f else 'line'][0] > 4000))
+        m = self.build(two(upper=dict(ceiling=dict(low=1500, high=4000, ridge='across')), ceiling='open'))
+        self.assertEqual(m.floors[0].rooms[1].heights[0], 3000 + 4000)
+
+    def test_mistakes(self):
+        for c, says in ((1000, 'must be from'), ('high', 'ceiling must be'), (dict(low=2400), 'needs low and high'), (dict(low=3000, high=2500, rise='up'), 'needs low and high'),
+                        (dict(low=2400, high=3000), 'give rise'), (dict(low=2400, high=3000, rise='north'), 'rise must be'), (dict(low=2400, high=3000, ridge='up'), 'ridge must be'),
+                        (dict(low=2400, high=3000, rise='up', over=[5000, 0, 8000, 6000]), 'whole room'), (dict(low=2400, high=3000, rise='up', pitch=3), 'unknown setting'),
+                        ('open', 'needs a floor above'), (True, 'ceiling must be'), (float('nan'), 'ceiling must be')):
+            with self.subTest(c), self.assertRaisesRegex(model.PlanError, says): self.build(one(c))
+        with self.assertRaisesRegex(model.PlanError, 'into the floor above'): self.build(two(ceiling=3400))
+        raw = two(ceiling='open'); raw['floors'][1].update(outline=[[0, 0], [5000, 0], [5000, 6000], [0, 6000]], walls=[], rooms=[dict(name='Loft', rects=[[0, 0, 3000, 6000]])])
+        with self.assertRaisesRegex(model.PlanError, 'reach over the whole room'): self.build(raw)
+        m = self.build(dict(one(dict(low=1900, high=3000, rise='left')), windows=[dict(at=[7800, 2000, 8000, 3000])]))
+        self.assertTrue(any('high at the window' in w for w in m.warnings))
+
+    def test_other_plans_are_unchanged(self):                  # their baked light depends on it
+        m = model.load(HERE)
+        self.assertFalse({'tops', 'caps', 'rises', 'open'} & set(web.data(m, m.floors)))
+        for p in ('_starter', 'reef-house', 'lagoon-apartment'):
+            m = model.load(ROOT / 'projects' / p / 'plan.yaml')
+            for f in m.floors: self.assertEqual(bake.floor_light(f, m.floors, ROOT / 'projects' / p, False, 1)[1], 'baked')
+
+
+if __name__ == '__main__':
+    unittest.main()

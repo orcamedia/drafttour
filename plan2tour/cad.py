@@ -141,6 +141,10 @@ def draw(m, out, stem, scale=None):
     for v in m.voids:
         for q in v['rails']:
             line(*q, 'A-PARTITION')
+        if v.get('open'):                                  # the room below reaches up through here
+            r = v['ring']
+            for p, q in zip(r, r[1:] + r[:1]): line(*p, *q, 'A-STAIR')
+            if len(r) == 4: line(*r[0], *r[2], 'A-STAIR'); line(*r[1], *r[3], 'A-STAIR')
     for i in m.items:
         if i.added:
             continue
@@ -170,6 +174,9 @@ def draw(m, out, stem, scale=None):
             text(r.label, *r.pin, r.label_height * K)
     for t in m.labels:
         text(t.text, *t.at, t.height * K)
+    for r in m.over:
+        p = r.hole.representative_point() if not r.hole.contains(r.hole.centroid) else r.hole.centroid
+        text('OPEN TO BELOW', p.x, p.y - 350 * K, 150 * K)
     for group, word, i in ((m.stairs, 'UP', 0), (m.below, 'DOWN', -1)):
         for st in group:
             (x, d, _), (p, q, _) = (st.line[0], st.line[1]) if i == 0 else (st.line[-1], st.line[-2])

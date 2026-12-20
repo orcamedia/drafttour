@@ -403,7 +403,7 @@ function makeModel(live=walking){
   const T=THREE, scene=new T.Scene();
   const {items,windows,doors}=sceneObjects(live);
   const building=buildScene(T,{...M,items:ownItems(items,doors,M.doorH),plan:[],doors,windows,solid:plan.walls.filter(Array.isArray),
-    fittings:live?M.fittings:[],hoods:live?M.hoods:[],slab:null});
+    rises:live?[...(M.rises||[]),...openShafts()]:[],open:[],fittings:live?hangFittings():[],hoods:live?M.hoods:[],slab:null});
   const mats=new Map();
   function mesh(geo,mat){
     if(!mats.has(mat)){
@@ -419,20 +419,25 @@ function makeModel(live=walking){
   for(const {geo,p,matrix} of buildThings(T,{items,palette:M.palette},library)) mesh(geo.clone().applyMatrix4(matrix),p.mean);
   if(live) mats.set('lamp',new T.MeshBasicMaterial({color:0xfff3da,side:T.DoubleSide}));
   const panels=live?[...building.panels,...building.lamps.map(l=>({...l,mat:'lamp'}))]:building.panels;
-  for(const {o,u,v,mat} of panels){
-    const points=[[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]].flatMap(([i,j])=>o.map((p,k)=>p+u[k]*i+v[k]*j));
+  for(const {o,u,v,mat,cut} of panels){
+    const [p0,p1,p2,p3]=cut||[[0,0],[1,0],[1,1],[0,1]];
+    const points=[p0,p1,p2,p0,p2,p3].flatMap(([i,j])=>o.map((p,k)=>p+u[k]*i+v[k]*j));
     const g=new T.BufferGeometry();
     g.setAttribute('position',new T.Float32BufferAttribute(points,3));g.computeVertexNormals();mesh(g,mat);
   }
-  const sheet=([outer,...holes],y,mat)=>{ // flat on the plan, open where the stairs are
+  const sheet=([outer,...holes],y,mat,plane)=>{ // flat on the plan, open where the stairs are
     const ring=points=>points.map(([x,y])=>new T.Vector2(x/1000,-y/1000)), shape=new T.Shape(ring(outer));
     shape.holes=holes.map(h=>new T.Path(ring(h)));
-    mesh(new T.ShapeGeometry(shape).rotateX(-Math.PI/2).translate(0,y,0),mat);
+    const g=new T.ShapeGeometry(shape).rotateX(-Math.PI/2).translate(0,y,0), p=g.attributes.position;
+    if(plane){for(let i=0;i<p.count;i++) p.setY(i,plane[0]/1000+plane[1]*p.getX(i)+plane[2]*p.getZ(i));g.computeVertexNormals();}
+    mesh(g,mat);
   };
   for(const part of M.floor) sheet(part,0,'floor');
   if(live){
     for(const room of plan.rooms) if(!plan.finishes?.floor&&room.floor==='tile') for(const ring of roomRings(room)) sheet([ring],.002,'tile');
     for(const part of M.roof) sheet(part,M.ceil/1000,'ceil');
+    for(const {polys,plane} of M.tops||[]) for(const part of polys) sheet(part,0,'ceil',plane);
+    for(const {polys,top} of M.open||[]) for(const part of polys) sheet(part,top/1000,'ceil');
     const glass=new T.MeshStandardMaterial({color:0x93c6d5,transparent:true,opacity:.19,side:T.DoubleSide,depthWrite:false});
     for(const {geo} of building.glass) scene.add(new T.Mesh(geo,glass));
   }
@@ -453,7 +458,7 @@ function makeModel(live=walking){
       mesh.castShadow=mesh.receiveShadow=true;
     }
   }
-  scene.userData.daylight=createDaylight(T,scene,X/1000,Y/1000,M.ceil/1000,Math.min(2048,renderer?.capabilities.maxTextureSize||2048));
+  scene.userData.daylight=createDaylight(T,scene,X/1000,Y/1000,Math.max(M.ceil,...(M.rises||[]).flatMap(r=>r.slice(4)),...(M.open||[]).map(o=>o.top))/1000,Math.min(2048,renderer?.capabilities.maxTextureSize||2048));
   scene.userData.fittings=liveFittings(building.lights);
   scene.userData.lamp=mats.get('lamp');
   scene.userData.materials=[...mats.values()].filter(m=>m.isMeshStandardMaterial);

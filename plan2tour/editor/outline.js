@@ -402,7 +402,7 @@ function movedPlan(level,dx,dy){
   for(const key of ['doors','windows','hoods','items','labels','stairs','fittings']) each(key,o=>({...o,...(o.at?{at:at(o.at)}:{}),...(o.line?{line:slide(o.line,dx,dy)}:{})}));
   each('partitions',o=>partitionWith(o,...[o.line.slice(0,2),o.line.slice(2)].map(by),gapsOf(o)));
   each('cladding',points=>points.map(by));
-  each('rooms',r=>({...r,...(r.rects?{rects:r.rects.map(at)}:{}),...(r.shape?{shape:r.shape.map(by)}:{}),...Object.fromEntries(['pin','stand','look'].filter(k=>r[k]).map(k=>[k,by(r[k])]))}));
+  each('rooms',r=>({...r,...(r.rects?{rects:r.rects.map(at)}:{}),...(r.shape?{shape:r.shape.map(by)}:{}),...(r.ceiling?.over?{ceiling:{...r.ceiling,over:at(r.ceiling.over)}}:{}),...Object.fromEntries(['pin','stand','look'].filter(k=>r[k]).map(k=>[k,by(r[k])]))}));
   each('dimensions',o=>{
     if(o.between) return {...o,between:slide(o.between,dx,dy)};
     const [key,along,side]=o.down?['down',dy,dx]:['across',dx,dy], move=v=>Array.isArray(v)?v.map(u=>u+side):v+side;
@@ -424,7 +424,7 @@ function movedModel(m,dx,dy){
     rooms:m.rooms.map(r=>({...r,...Object.fromEntries(['pin','spot','look'].filter(k=>r[k]).map(k=>[k,by(r[k])]))})),
     stairs:m.stairs.map(s=>({...s,at:box(s.at),flights:s.flights.map(f=>({...f,rect:box(f.rect)})),landings:s.landings.map(f=>({...f,rect:box(f.rect)})),rails:s.rails.map(rail),
       line:s.line.map(by),foot:by(s.foot),head:by(s.head),hole:s.hole.map(by),symbol:s.symbol.map(q=>slide(q,dx,dy))})),
-    voids:m.voids.map(v=>({ring:v.ring.map(by),rails:v.rails.map(rail)})),
+    voids:m.voids.map(v=>({...v,ring:v.ring.map(by),rails:v.rails.map(rail)})),
     ...(m.found?{found:m.found.map(s=>({...s,at:box(s.at)}))}:{}),start:m.start&&movedStart(m.start,dx,dy)};
 }
 
@@ -463,6 +463,10 @@ function slabBetween(outline,below,voids,drop){
 const startOf=i=>models[i].start!==undefined?models[i].start:DATA.starts[i];
 const partitionText=new WeakMap();
 function syncShapes(){
+  syncOutlines();
+  syncCeilings();
+}
+function syncOutlines(){
   const changed=models.map((m,i)=>{
     const level=all.floors?.[i]||all, shape=JSON.stringify(level.partitions||[]);
     if(partitionText.get(m)!==shape){m.partitions=(level.partitions||[]).map(partitionModel);partitionText.set(m,shape);}

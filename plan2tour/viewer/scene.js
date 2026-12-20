@@ -4,6 +4,7 @@
 //   panel  flat faces with their own patch in the light map (walls, tops, doors, cabinets)
 //   part   small or round pieces, lit per corner
 //   lamp   glowing faces, lights the light sources used by the bake
+// A panel with cut shows only that part of it: the corners as [along u, along v] from 0 to 1.
 function buildScene(T, PLAN) {
 const M = v => v / 1000, CEIL = M(PLAN.ceil), DH = M(PLAN.doorH), PI = Math.PI;
 const MATS = { // c colour, t texture, r roughness, m metalness
@@ -70,12 +71,18 @@ for (const { pose, line: [a, b, c, e], v, segs, gaps, thick } of PLAN.partitions
 const RUN = { right: 0, up: PI / 2, left: PI, down: -PI / 2 };
 const railing = (x0, z0, y0, x1, z1, y1) => { const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / .13)), tilt = Math.atan2(y1 - y0, len); at(x0, 0, z0, -Math.atan2(z1 - z0, x1 - x0), () => {
   for (let i = 0; i <= n; i++) { const u = .02 + (len - .04) * i / n, y = y0 + (y1 - y0) * u / len, k = i % n ? .007 : .018; bar('black', u - k, u + k, y, y + .93, -k, k); } box('oakP', len / 2, (y0 + y1) / 2 + .95, 0, Math.hypot(len, y1 - y0) + .03, .045, .06, { rz: tilt }); }); };
-for (const { flights, landings, rails, at: [a, b, c, e], rise } of PLAN.stairs) {
+for (const { flights, landings, rails, at: [a, b, c, e], rise, inside: open } of PLAN.stairs) {
   for (const { rect: r, dir, h0, h1, n } of flights) { const [x0, z0, x1, z1] = r.map(M), flat = dir === 'right' || dir === 'left', L = flat ? x1 - x0 : z1 - z0, w = (flat ? z1 - z0 : x1 - x0) / 2, g = L / n, k = M(h1 - h0) / n;
     at((x0 + x1) / 2, 0, (z0 + z1) / 2, RUN[dir], () => { for (let i = 0; i < n; i++) { const u = -L / 2 + i * g, y = M(h0) + (i + 1) * k; pan('wall', u, u + g, Math.max(0, y - k - .14), y - .035, -w, w, 't'); pan('oak', u - .02, u + g, y - .035, y, -w, w); } }); }
   for (const { rect: r, h } of landings) { const [x0, z0, x1, z1] = r.map(M); pan('wall', x0, x1, M(h) - .2, M(h) - .035, z0, z1, 't'); pan('oak', x0, x1, M(h) - .035, M(h), z0, z1); }
   for (const r of rails) { const [x0, z0, y0, x1, z1, y1] = r.map(M); railing(x0, z0, y0, x1, z1, y1); }
-  const w = M(c - a) * .8, l = M(e - b) * .8; cur = 'ceil'; light(M(a + c) / 2, M(rise) + 2.2, M(b + e) / 2, w, l, 16 * w * l); cur = 'base'; } // what comes down from the floor above
+  const w = M(c - a) * .8, l = M(e - b) * .8; cur = 'ceil'; if (!open) light(M(a + c) / 2, M(rise) + 2.2, M(b + e) / 2, w, l, 16 * w * l); cur = 'base'; } // what comes down from the floor above
+// what rises above the walls in rooms with their own ceiling (ceilings.py), and the light that falls into rooms open to the floor above
+cur = 'ceil';
+for (const [x0, d0, x1, d1, ...h] of PLAN.rises || []) { const lo = Math.min(h[0], h[1]), H = Math.max(h[2], h[3]) - lo; quad('wall', [M(x0), M(lo), M(d0)], [M(x1 - x0), 0, M(d1 - d0)], [0, M(H), 0]);
+  if (h[0] !== h[1] || h[2] !== h[3]) panels.at(-1).cut = [[0, (h[0] - lo) / H], [1, (h[1] - lo) / H], [1, (h[2] - lo) / H], [0, (h[3] - lo) / H]]; }
+for (const { polys, top } of PLAN.open || []) for (const [ring] of polys) { const [x0, x1, z0, z1] = [0, 1].flatMap(k => [Math.min, Math.max].map(f => M(f(...ring.map(p => p[k]))))), w = (x1 - x0) * .7, l = (z1 - z0) * .7; light((x0 + x1) / 2, M(top) - .15, (z0 + z1) / 2, w, l, 10 * w * l); lights.at(-1).bake = 1; }
+cur = 'base';
 for (const { rails } of PLAN.voids) for (const r of rails) { const [x0, z0, x1, z1] = r.map(M); railing(x0, z0, 0, x1, z1, 0); }
 
 // ---------- furniture: drawn around 0,0 in metres, w wide, l deep, front facing +z
@@ -130,7 +137,7 @@ const MAKE = {
 for (const i of PLAN.items) { cur = i.added ? 'style' : 'base'; at(M(i.x), 0, M(i.d), i.turn * PI / 2 - i.angle * PI / 180, () => MAKE[i.type](M(i.w), M(i.l), i)); }
 
 // ---------- ceiling fittings (assumed, see model.py). Shown when walking, they light the model in every view
-cur = 'ceil'; const C = CEIL;
+cur = 'ceil'; let C = CEIL;
 const FIT = {
   track: ({ line: [a, b, c, e] }) => { const v = a === c, L = M(v ? e - b : c - a); at(M(a), 0, M(b), v ? -PI / 2 : 0, () => { bar('black', 0, L, C - .035, C - .001, -.018, .018); const n = Math.max(1, Math.round(L / 1.9)); for (let i = 0; i < n; i++) { const x = (i + .5) / n * L; bar('black', x - .3, x + .3, C - .075, C - .035, -.024, .024); glow(x - .3, x + .3, C - .077, -.015, .015); light(x, C - .09, 0, .6, .05, 15);
     if (x + .7 < L) { box('black', x + .62, C - .1, 0, .06, .13, 0, { cyl: 1, rx: .45 }); box('black', x + .62, C - .04, 0, .015, .05, 0, { cyl: 1, seg: 6 }); } } }); },
@@ -141,7 +148,7 @@ const FIT = {
     const zc = (z0 + z1) / 2, l = z1 - z0 - .1, w = x1 - x0 - .2; light(x0 - .02, y, zc, .05, l, 9 * l, [-1, -.1, 0]); light(x1 + .02, y, zc, .05, l, 9 * l, [1, -.1, 0]); light((x0 + x1) / 2, y, z0 - .02, w, .05, 8 * w, [0, -.1, -1]); },
   cove: ({ line: [a, b, c, e] }) => { const v = a === c, L = M(v ? e - b : c - a); at(M(a), 0, M(b), v ? -PI / 2 : 0, () => { glow(0, L, C - .02, -.012, .012, 'c'); light(L / 2, C - .05, 0, L - .1, .05, 5.6 * L); }); },
 };
-for (const f of PLAN.fittings) FIT[f.type](f);
+for (const f of PLAN.fittings) { C = f.top ? M(f.top) : CEIL; FIT[f.type](f); }
 
 // ---------- light map layout: every panel gets a patch, long side across. Outer faces get fewer pixels
 const SIZE = 2048;

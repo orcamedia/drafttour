@@ -25,8 +25,14 @@ def rows(m):
             else:
                 across, down, aa, da = r.box[0], r.box[1], True, True
             out.append(dict(floor=f.title if many else '', room=r.name, across=across, down=down, across_approx=aa, down_approx=da,
-                            area=r.area, finish=kind.title() or ('Tile' if r.tile else '—'), ceiling=f.ceiling))
+                            area=r.area, finish=kind.title() or ('Tile' if r.tile else '—'), ceiling=r.heights if r.heights[0] != r.heights[1] else r.heights[0]))
     return out
+
+
+def high(heights):
+    """2700, or 2200-3600 under a slope, in mm and in feet."""
+    a, b = heights if isinstance(heights, tuple) else (heights, heights)
+    return (f'{a:g}', ft_in(a)) if a == b else (f'{a:g}-{b:g}', f'{ft_in(a)} - {ft_in(b)}')
 
 
 def split(lines):
@@ -59,7 +65,7 @@ def write(m, out, stem):
         for r in lines:
             w.writerow([r['floor'], r['room'], r['across'], r['down'], int(r['across_approx']), int(r['down_approx']),
                         mark(r['across'], r['across_approx']), mark(r['down'], r['down_approx']),
-                        f"{r['area']:.2f}", f"{r['area'] * SQFT:.1f}", r['finish'], r['ceiling'], ft_in(r['ceiling'])])
+                        f"{r['area']:.2f}", f"{r['area'] * SQFT:.1f}", r['finish'], *high(r['ceiling'])])
         rooms = sum(r['area'] for r in lines)
         w.writerow(['', 'Rooms total', '', '', '', '', '', '', f'{rooms:.2f}', f'{rooms * SQFT:.1f}', '', '', ''])
         gross = sum(f.gross for f in m.floors)
@@ -119,7 +125,7 @@ def sheet(m, page, lines, many, n, pages):
             'size_mm': mm_pair(r), 'size_ft': ft_pair(r),
             'area_m': f"{r['area']:.2f}", 'area_f': f"{r['area'] * SQFT:.1f}",
             'finish': r['finish'],
-            'ceil_mm': str(r['ceiling']), 'ceil_ft': ft_in(r['ceiling']),
+            'ceil_mm': high(r['ceiling'])[0], 'ceil_ft': high(r['ceiling'])[1],
         }
         for key, x, ha, *_ in cols:
             color = IMP if key.endswith('_ft') or key == 'size_ft' or key == 'area_f' else INK

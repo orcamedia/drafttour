@@ -198,7 +198,7 @@ function measureFields(o){
   const keys=Object.keys(measureValues(o));
   $('fields').innerHTML='<div class="numbers">'+keys.map(input).join('')+'</div>'+
     (layer==='outline'?outlineButtons(o):o.shape?'<p>Drag a corner handle to change the shape.</p>':o.room?'<div class="row"><button id="extend">Add part</button>'+(o.room.rects.length>1?'<button id="remove">Remove part</button>':'')+'</div>':
-      '<button id="remove">Delete dimension</button>');
+      '<button id="remove">Delete dimension</button>')+(o.room?ceilingFields(o.room):'');
   syncMeasure(o);
   for(const key of keys) $('m-'+key).onchange=()=>{
     const q=current(), values=measureValues(q), value=$('m-'+key).valueAsNumber;
@@ -229,6 +229,7 @@ function measureFields(o){
     syncMeasure(current()); historyButtons(); draw();
   };
   if(layer==='outline') return wireOutline();
+  if(o.room) wireCeiling(o);
   if(o.shape) return;
   if(o.room) $('extend').onclick=()=>edit(()=>{
     const q=current(),[x,y,b,d]=q.box;
@@ -311,7 +312,7 @@ function measureOverlay(){
     if(o.room){
       const [x,y,b,d]=o.box,[u,v]=o.shape?roomCentre(o.room):middle(o.box);
       svg=(o.shape?`<polygon points="${o.shape.join(' ')}"`:`<rect x="${x}" y="${y}" width="${b-x}" height="${d-y}"`)+` stroke="${color}" stroke-width="${px*(active?3:1.5)}" fill="${color}" fill-opacity="${active ? .16 : .06}"/>`;
-      svg+=note(u,v,o.name)+note(u,v+16*px,Math.round(b-x)+' × '+Math.round(d-y)+' mm');
+      svg+=note(u,v,o.name)+note(u,v+16*px,Math.round(b-x)+' × '+Math.round(d-y)+' mm')+(ceilingNote(o.room)?note(u,v+32*px,ceilingNote(o.room)):'');
       if(active&&o.shape) o.shape.forEach(([i,j],k)=>{svg+=handle(i,j,'c'+k,'move');});
       else if(active) for(const [h,i,j,c] of [['n',u,y,'ns'],['s',u,d,'ns'],['e',b,v,'ew'],['w',x,v,'ew'],
         ['nw',x,y,'nwse'],['ne',b,y,'nesw'],['se',b,d,'nwse'],['sw',x,d,'nesw']]) svg+=handle(i,j,h,c+'-resize');
