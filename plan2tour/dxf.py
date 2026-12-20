@@ -832,13 +832,31 @@ def divide(poly, names):
 def room_name(s):
     loud = s.isupper()
     s = re.sub(r'(?<=[^\W\d])\s*/\s*(?=[^\W\d])', ' and ', s)
-    s = re.split(r'\s[-–]\s|\(|\s\d', s)[0].strip(' .:-')
+    number = re.match(r'\D*[^\W\d]\s+\d{1,2}[a-z]?(?=\s*$|\s+[-–]\s|\s*\()', s, re.I)   # Office 5, but not Office 5 x 4 m
+    s = (number[0] if number else re.split(r'\s[-–]\s|\(|\s\d', s)[0]).strip(' .:-')
     if not ROOMY.search(s) or len(s) > 32 or re.search(r'[/|_@#=]|[a-z]\d|\d{3}', s, re.I) and not re.search(r'#\s?\d$', s) or re.search(r'\d\s*(m|mm|cm|ft|sq)|m²|[\'"]|scale|floor plan|^(up|dn|down|ref|typ|sqm|sf|north)$', s, re.I):
         return None
     return s.capitalize() if loud and len(s) > 3 else s
 
 
-def find_rooms(raw, outline, solid, warn):
+def screened(g, glass):
+    """Cut an open space along partitions that run from side to side. A gap as wide as a door does not join two rooms."""
+    lines = []
+    for v in (0, 1):
+        rows = defaultdict(list)
+        for q in glass:
+            if (q[0] == q[2]) == bool(v):
+                rows[q[0] if v else q[1]].append((q[1], q[3]) if v else (q[0], q[2]))
+        for p, spans in rows.items():
+            for a, b in join(spans, 1100):
+                a, b = a - 60, b + 60                      # into the walls at both ends
+                lines.append(LineString([(p, a), (p, b)] if v else [(a, p), (b, p)]).buffer(.4, cap_style='flat'))
+    cut = [p.buffer(1, join_style='mitre').buffer(-1, join_style='mitre') for p in parts(g.difference(unary_union(lines)))] if lines else []
+    cut = [p for p in cut if p.area > 8e5]
+    return cut if len(cut) > 1 else [g]
+
+
+def find_rooms(raw, outline, solid, warn, glass=()):
     floor = outline.difference(solid).buffer(-25, join_style='mitre').buffer(25, join_style='mitre')
     spaces = sorted((g for g in getattr(floor, 'geoms', [floor]) if g.area > 8e5), key=lambda g: (round(g.bounds[1] / 2000), g.bounds[0]))
     names = []
@@ -847,6 +865,7 @@ def find_rooms(raw, outline, solid, warn):
         if t and outline.contains(Point(n.at)):
             names.append(NS(text=t, at=n.at))
     out, used = [], Counter()
+    spaces = [p for g in spaces for p in (screened(g, glass) if sum(g.contains(Point(n.at)) for n in names) > 1 else [g])]
     for g in spaces:
         here = []
         for n in names:
@@ -864,11 +883,16 @@ def find_rooms(raw, outline, solid, warn):
             name = n.text if n else 'Room'
             used[name] += 1
             out.append(NS(name=name, rects=rects, shape=ring if slant else None, named=bool(n)))
-    again, seen = {k for k, c in used.items() if c > 1}, Counter()
+    taken, again = set(), []                               # every room needs its own name. Numbers in the drawing come first
     for r in out:
-        if r.name in again:
-            seen[r.name] += 1
-            r.name = f'{r.name} {seen[r.name]}'
+        if r.name not in taken and (used[r.name] == 1 or re.search(r'\s\d{1,2}[a-z]?$', r.name, re.I)):
+            taken.add(r.name)
+        else:
+            again.append(r)
+    for r in again:
+        base = re.sub(r'\s+\d{1,2}[a-z]?$', '', r.name, flags=re.I)
+        r.name = next(q for q in (f'{base} {n}' for n in range(1, 1000)) if q not in taken)
+        taken.add(r.name)
     blank = sum(not r.named for r in out)
     if blank:
         warn.append(f'{blank} room(s) have no name in the drawing. They are called Room in the file.')
@@ -990,6 +1014,40 @@ def find_dims(raw, outline, warn):
     return sorted(out, key=lambda d: (d.v, d.line, d.a))
 
 
+# ---------- the outside of the building
+def close(whole, d):
+    """The largest closed shape, with openings up to twice d bridged."""
+    g = filled(whole.buffer(d, join_style='mitre').buffer(-d, join_style='mitre') if d else whole)
+    return max(getattr(g, 'geoms', [g]), key=lambda p: p.area)
+
+
+def closed_shapes(whole):
+    tries = [(d, close(whole, d)) for d in (0, 400, 1000, 2000)]
+    return [(d, big) for d, big in tries if big.area > 2.5 * whole.intersection(big).area]
+
+
+def pick_shape(tries):
+    most = max(g.area for _, g in tries)                   # one closed room is not the whole building
+    return next(t for t in tries if t[1].area > .85 * most)
+
+
+def without_samples(whole, d, big):
+    """Leave out short pieces that stand apart, such as a wall in the key. Bridging openings ties them to the building with a strip as wide as they are."""
+    for piece in list(getattr(whole, 'geoms', [whole])) if d else []:
+        x0, y0, x1, y1 = piece.bounds
+        w, h = x1 - x0, y1 - y0
+        if max(w, h) > 1500 or not big.intersects(piece):
+            continue
+        rest = whole.difference(piece)
+        if rest.is_empty:
+            continue
+        less = close(rest, d)
+        far = less.distance(piece)
+        if far > 400 and big.area - less.area <= 1.1 * max(w * (far + h), h * (far + w)):   # a pier that holds up an open side takes more with it
+            whole, big = rest, less
+    return whole
+
+
 # ---------- the whole import
 def read(path, units=None, override=None):
     override = {k.lower(): v for k, v in (override or {}).items()}
@@ -1050,16 +1108,12 @@ def read(path, units=None, override=None):
     if bent.lost > 1000:
         warn.append(f'About {bent.lost / 1000:.1f} m of curved wall lines have no second line beside them. They were left out.')
     whole = unary_union([firm] + [strip(w) for w in bent.walls])
-    tries = []
-    for d in (0, 400, 1000, 2000):                         # close remaining openings in the outside wall
-        g = filled(whole.buffer(d, join_style='mitre').buffer(-d, join_style='mitre') if d else whole)
-        big = max(getattr(g, 'geoms', [g]), key=lambda p: p.area)
-        if big.area > 2.5 * whole.intersection(big).area:
-            tries.append((d, big))
+    tries = closed_shapes(whole)
+    if tries:
+        tries = closed_shapes(without_samples(whole, *pick_shape(tries))) or tries
     if not tries:
         raise ImportProblem('The outside walls do not form a closed shape. Check that all walls are on layers taken for walls:\n' + table)
-    most = max(g.area for _, g in tries)                   # one closed room is not the whole building
-    d, big = next(t for t in tries if t[1].area > .85 * most)
+    d, big = pick_shape(tries)
     if d:
         warn.append('The outside wall has an opening without a door or window. The outline was closed across it.')
     pts = square(big.simplify(15 if lean.walls else 5) if lean.walls or bent.walls else big)
@@ -1092,12 +1146,12 @@ def read(path, units=None, override=None):
     glass = []
     (pa, pd), _ = axis_lines([s for s in raw.segs if s.kind == 'partition'])
     for v, g in ((0, pa), (1, pd)):
-        last = None
+        kept_lines = []
         for p in sorted(g):
-            if last is not None and p - last < 200:
-                continue                                   # the second line of the same screen
-            last = p
             for a, b in g[p]:
+                if any(p - q < 200 and min(b, f) - max(a, e) > .5 * (b - a) for q, e, f in kept_lines):
+                    continue                               # the second line of the same screen
+                kept_lines.append((p, a, b))
                 if b - a > 400 and outline.contains(Point((p, (a + b) / 2) if v else ((a + b) / 2, p))):
                     glass.append([p, a, p, b] if v else [a, p, b, p])
     climbs, notes = dxf_stairs.find([s for s in raw.segs if s.kind == 'stair' and inside.contains(Point(s.a))], raw.tips, raw.names, solid, axis_lines)
@@ -1108,7 +1162,7 @@ def read(path, units=None, override=None):
     if climbs:
         guess = sum(not q.sure for q in climbs)
         warn.append(f'{len(climbs)} staircase(s) were read. Stairs need a floor to lead to, so they are written as comments. Join the floors under floors: and take the # away.' + (f' For {guess} of them the drawing does not say which way is up.' if guess else ''))
-    rooms = find_rooms(raw, outline, solid, warn)
+    rooms = find_rooms(raw, outline, solid, warn, glass)
     items, unknown = find_items(raw, outline, solid)
     dims = find_dims(raw, outline, warn)
     ends = [(d, 1 if d.swing in ('down', 'right') else -1) for d in doors]

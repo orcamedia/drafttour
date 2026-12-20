@@ -193,6 +193,9 @@ draft: compare the two before using it.** Whatever could not be worked out is pr
   layers. Then say which is which: `--layer "XYZ=wall" --layer "ABC=door"`.
 - Walls are read from pairs of parallel lines, doors from their swing arcs, sliding doors from panels drawn beside, in or
   along an opening (check these), windows from anything on a window layer.
+- Room numbers in the drawing are kept. In an open space, rooms end at partitions that run from side to side. Where there are
+  none, the space is cut between the room names, so check where each one ends.
+- A partition drawn without an opening closes the room off. Add a gap or a door, or the tour cannot walk in.
 - If the size is wrong, give the unit it was drawn in: `--units mm`, `cm`, `m`, `in` or `ft`.
 - Furniture drawn as loose lines is listed as comments with its position and size, for you to name.
 - Heights are not in a 2D drawing. Set `ceiling`, `door_height` and the window `sill` and `head` yourself.

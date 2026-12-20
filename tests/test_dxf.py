@@ -261,5 +261,69 @@ class Stairs(unittest.TestCase):
             model.load(Path(tmp) / 'b' / 'plan.yaml')                                # the draft itself is a valid plan
 
 
+class OfficeFloor(unittest.TestCase):
+    """An open office with partitioned rooms, an opening in the outside wall, and a wall sample in the key beside it."""
+
+    def office(self, names, screen=(), extra=()):
+        doc = ezdxf.new(units=4)
+        m = doc.modelspace()
+        wall = lambda a, b, c, d: m.add_lwpolyline([(a, -b), (c, -b), (c, -d), (a, -d)], close=True, dxfattribs={'layer': 'A-WALL'})
+        for w in [(0, 0, 10000, 200), (0, 8800, 10000, 9000), (0, 200, 200, 8800), (9800, 200, 10000, 3000), (9800, 6000, 10000, 8800), *extra]:
+            wall(*w)                                       # 3 m open on the right
+        for a, b, c, d in [(200, 5000, 9800, 5000), (3400, 5000, 3400, 8800), (6600, 5000, 6600, 8800), *screen]:
+            m.add_line((a, -b), (c, -d), dxfattribs={'layer': 'A-PARTITION'})
+        for text, x, y in names:
+            m.add_text(text, height=150, dxfattribs={'layer': 'A-TEXT'}).set_placement((x, -y))
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / 'office.dxf'
+            doc.saveas(file)
+            found = dxf.read(file)
+            dxf.write(found, 'Office', Path(folder))
+            return found, {r.name: r for r in model.load(Path(folder) / 'plan.yaml').rooms}
+
+    NAMES = [('OPEN WORKSPACE', 4000, 2000), ('OFFICE 3', 1200, 8000), ('OFFICE 1', 4500, 8000), ('OFFICE 2', 7700, 8000)]
+
+    def test_rooms_end_at_partitions_and_keep_their_numbers(self):
+        _, rooms = self.office(self.NAMES)
+        self.assertEqual(sorted(rooms), ['Office 1', 'Office 2', 'Office 3', 'Open workspace'])
+        self.assertEqual([rooms[n].rects for n in ('Office 3', 'Office 1', 'Office 2')], [[[200, 5000, 3400, 8800]], [[3400, 5000, 6600, 8800]], [[6600, 5000, 9800, 8800]]])
+        self.assertEqual(max(r[3] for r in rooms['Open workspace'].rects), 5000)
+
+    def test_key_sample_is_not_part_of_the_building(self):
+        for sample in ((12800, 4000, 13500, 4210), (12800, 1000, 13010, 1700), (4000, 11500, 4700, 11710)):
+            found, _ = self.office(self.NAMES, extra=[sample])
+            self.assertEqual(Polygon(found.outline).bounds[2:], (found.origin[0] + 10000, found.origin[1] + 9000), sample)
+            self.assertTrue(any(w.startswith('1 wall piece(s) outside') for w in found.warn))
+
+    def test_piers_of_an_open_side_stay(self):
+        walls = [box(0, 0, 10000, 200), box(0, 200, 200, 8000), box(0, 8000, 10000, 8200), box(9800, 200, 10000, 600)]
+        piers = [box(9800, 3000, 10000, 3300), box(9800, 5600, 10000, 5900)]
+        whole = unary_union(walls + piers)
+        d, big = dxf.pick_shape(dxf.closed_shapes(whole))
+        self.assertTrue(dxf.without_samples(whole, d, big).equals(whole))
+        porch = unary_union([box(0, 0, 8000, 6000), box(0, 8500, 300, 8800), box(3500, 8500, 3800, 8800), box(7700, 8500, 8000, 8800)])
+        self.assertTrue(dxf.without_samples(porch, 2000, dxf.close(porch, 2000)).equals(porch))
+
+    def test_screens_almost_in_line(self):
+        found, _ = self.office(self.NAMES, screen=[(3385, 1500, 3385, 2800)])
+        self.assertEqual(sum(g[0] == g[2] for g in found.glass), 3)
+        found, _ = self.office(self.NAMES, screen=[(3450, 5000, 3450, 8800)])
+        self.assertEqual(sum(g[0] == g[2] for g in found.glass), 2)      # both lines of one screen
+
+    def test_doorway_in_a_partition(self):
+        names = [('STUDIO', 4000, 2000), ('STORE', 1200, 8000)]
+        self.assertEqual(sorted(round(g.area / 1e6) for g in dxf.screened(box(0, 0, 9000, 9000), [[0, 5000, 3000, 5000], [3900, 5000, 9000, 5000]])), [36, 45])
+        self.assertEqual(len(dxf.screened(box(0, 0, 9000, 9000), [[0, 5000, 3000, 5000], [5000, 5000, 9000, 5000]])), 1)
+        self.assertIn('Store', self.office(names)[1])
+
+    def test_numbers(self):
+        for text, name in {'TOILET 2': 'Toilet 2', 'Office 5': 'Office 5', 'Bedroom 2 (3.1 x 4)': 'Bedroom 2', 'Pantry 2700 x 3900': 'Pantry', 'Bedroom 12 sq m': 'Bedroom',
+                           'Bedroom 3 x 4 m': 'Bedroom', 'Office 3A': 'Office 3A', 'Kitchen': 'Kitchen', 'Bedroom 1 - 12 sqm': 'Bedroom 1', 'Bedroom 2700': 'Bedroom'}.items():
+            self.assertEqual(dxf.room_name(text), name, text)
+        given = lambda *names: sorted(self.office([(n, *at) for n, (_, *at) in zip(names, self.NAMES)])[1])
+        self.assertEqual(given('HALL', 'OFFICE', 'OFFICE', 'OFFICE 1'), ['Hall', 'Office 1', 'Office 2', 'Office 3'])
+        self.assertEqual(given('HALL', 'OFFICE 2', 'OFFICE 2', 'OFFICE 1'), ['Hall', 'Office 1', 'Office 2', 'Office 3'])
+
+
 if __name__ == '__main__':
     unittest.main()
