@@ -16,7 +16,7 @@ from urllib.parse import quote, unquote, urlsplit
 
 import yaml
 
-from . import design, dxf, editor, firm, model, models, output, places, render, web, workspace
+from . import design, dxf, editor, firm, model, models, output, pdf, places, render, web, workspace
 
 
 class StudioError(Exception):
@@ -113,6 +113,15 @@ def read_drawing(body):
 
 
 MIME = dict(html='text/html; charset=utf-8', pdf='application/pdf', png='image/png', csv='text/csv; charset=utf-8', dxf='image/vnd.dxf')
+def read_page(body):
+    """A page of a PDF, or a part of it, as a picture to trace."""
+    job = json.loads(body)
+    try:
+        return pdf.page(base64.b64decode(job['data'], validate=True), int(job.get('page') or 1), job.get('clip') or (0, 0, 1, 1))
+    except pdf.PdfError as error:
+        raise StudioError(str(error))
+
+
 NO_REPO = 'To publish, start Studio again with --pages-repo OWNER/REPOSITORY.'
 
 
@@ -271,8 +280,8 @@ class Desk:
         drawing = None
         if job.get('drawing'):
             ending = Path(str(job['drawing']['name'])).suffix.lower()
-            if ending not in ('.dxf', '.dwg', '.png', '.jpg', '.jpeg', '.webp'):
-                raise StudioError('Choose a DXF, DWG, PNG, JPEG or WebP drawing.')
+            if ending not in ('.dxf', '.dwg', '.pdf', '.png', '.jpg', '.jpeg', '.webp'):
+                raise StudioError('Choose a DXF, DWG, PDF, PNG, JPEG or WebP drawing.')
             drawing = ending, base64.b64decode(job['drawing']['data'], validate=True)
         folder = self.create(job['name'])
         self.studio(folder).drawing = drawing
@@ -363,7 +372,7 @@ class Handler(BaseHTTPRequestHandler):
         studio = desk.holder(token)
         if self.headers.get('Host') != self.server.host or self.headers.get('Origin') != 'http://' + self.server.host or not (start or studio):
             return self.respond(403, b'Reopen the editor from your local Studio session.')
-        if self.path not in (('/new', '/bring', '/firm') if start else ('/generate', '/publish', '/render', '/import', '/design', '/save', '/copy', '/drawing', '/build')):
+        if self.path not in (('/new', '/bring', '/firm') if start else ('/generate', '/publish', '/render', '/import', '/page', '/design', '/save', '/copy', '/drawing', '/build')):
             return self.respond(404, b'Not found')
         try:
             length = int(self.headers.get('Content-Length', 0))
@@ -389,6 +398,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(200, studio.room_images(body), 'text/html; charset=utf-8')
             if self.path == '/import':
                 return self.respond(200, json.dumps(read_drawing(body), default=str, allow_nan=False).encode(), 'application/json')
+            if self.path == '/page':
+                return self.respond(200, json.dumps(read_page(body)).encode(), 'application/json')
             if self.path == '/generate':
                 if self.headers.get('X-Client-Packet') == '1':
                     from .packet import studio_page

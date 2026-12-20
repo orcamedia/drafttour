@@ -140,6 +140,17 @@ class StudioTests(unittest.TestCase):
         self.assertIsNone(self.session.page)
         self.assertEqual(self.request('/generate', 'x', **{'X-Client-Packet': '1', 'X-Studio': 'wrong'})[0], 403)
 
+    def test_pdf_page(self):
+        with tempfile.TemporaryDirectory() as folder:
+            cad.draw(model.load(self.project.parent / 'lagoon-apartment/plan.yaml'), Path(folder), 'flat')
+            data = base64.b64encode((Path(folder) / 'flat.pdf').read_bytes()).decode()
+        status, body, _ = self.request('/page', json.dumps(dict(data=data, clip=[0, 0, .5, .5])))
+        read = json.loads(body)
+        self.assertEqual((status, read['pages'], read['clip']), (200, 1, [0, 0, .5, .5]))
+        self.assertEqual(self.request('/page', json.dumps(dict(data=data)), **{'X-Studio': ''})[0], 403)
+        for wrong in (dict(page=2), dict(page='x'), dict(clip=[0]), dict(clip='abcd'), dict(data='?'), dict(data='')):
+            self.assertEqual(self.request('/page', json.dumps(dict(dict(data=data), **wrong)))[0], 400, wrong)
+
     def test_import_dwg(self):
         data = base64.b64encode(b'AC1032 a closed drawing').decode()
         with tempfile.TemporaryDirectory() as folder:

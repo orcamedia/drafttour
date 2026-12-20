@@ -572,7 +572,7 @@ or run one of these commands. Leave the terminal open while editing. Press Ctrl+
     .venv/bin/python build.py acme-house --studio      # one project
     .venv/bin/python build.py acme-house --studio --draft ~/Downloads/draft.yaml
 
-The start screen lists your projects. To start a new one, type a name, or drop a DXF, DWG or a picture of a plan there and check the
+The start screen lists your projects. To start a new one, type a name, or drop a DXF, DWG, PDF or a picture of a plan there and check the
 import that opens. Without a drawing you begin with an empty room.
 
 **Save** (Cmd+S or Ctrl+S) checks the plan and writes it to `plan.yaml` in the project folder:
@@ -610,7 +610,7 @@ client permission and model licences first. The tracing image, YAML and GitHub c
 stay local. Treat the URL as public. Removing the file from the branch will take down the
 live tour after redeployment, but earlier commits remain in repository history.
 
-### Drop in an image, DXF or DWG
+### Drop in a PDF, image, DXF or DWG
 
 Open any generated editor and drop a file onto the page or choose **Import**. Files stay on
 your device. The browser accepts one file at a time up to 16 MB. Check the preview and choose
@@ -618,6 +618,11 @@ your device. The browser accepts one file at a time up to 16 MB. Check the previ
 A new draft is as large as the walls that were found. Make an L-shaped building with **Add step** under **Footprint**.
 You can undo the import. Choose **Save** in Studio, or **Export YAML** in an editor opened from disk, to keep your changes.
 
+- **PDF** (Studio only). Choose the page and enter the scale of the drawing. If the sheet names one scale, it is filled in,
+  also when the page is smaller or larger than the paper size written beside it. Then choose **Crop to the plan** and click
+  two opposite corners around it. This leaves out the title block and draws the plan again in finer detail, so more doors and windows are found.
+  From there it works like an image, below. The lines in the PDF are read as a picture, so sizes are a few centimetres off.
+  Check one against a written dimension. If the client has a DXF or DWG, use that instead.
 - **PNG, JPEG or WebP** up to 16 megapixels. Click the two ends of a known distance on the
   preview and enter its length in mm, or enter the full width of the image. For an existing
   floor set the left and top offsets to align the image. Pick pairs of wall endpoints on the
@@ -873,7 +878,7 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 - `docs/`: the pictures above and the live demo. After a change, build both demos and copy
   `lagoon-apartment-tour.html` to `docs/index.html` and `reef-house-tour.html` to `docs/house.html`.
 - `plan2tour/`: the shared code. A change here reaches a project the next time it is built.
-  - `dxf.py` reads CAD drawings, `dwg.py` has a DWG converted first. Run the tests with `.venv/bin/python -m unittest discover tests`
+  - `dxf.py` reads CAD drawings, `dwg.py` has a DWG converted first, `pdf.py` draws the pages of a PDF. Run the tests with `.venv/bin/python -m unittest discover tests`
   - `model.py` reads and checks the plan, `stairs.py` works out the steps, `lifts.py` the shafts, `cad.py` draws it, `web.py` writes the tour
   - `doors.py` works out sliding and folding doors; `editor/walk.js` has the same sums
   - `viewer/doors.js` opens and closes the leaves in the walkthrough

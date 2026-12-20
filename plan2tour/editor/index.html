@@ -545,13 +545,19 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <dialog id="importDialog" aria-labelledby="importTitle">
 <h2 id="importTitle">Import floor plan</h2>
 <button id="scanStart">Scan a room · Camera or LiDAR</button>
-<input type="file" id="file" accept=".png,.jpg,.jpeg,.webp,.dxf,.dwg" hidden>
+<input type="file" id="file" accept=".png,.jpg,.jpeg,.webp,.dxf,.dwg,.pdf" hidden>
 <button id="drop">Drop a drawing here or choose a file</button>
-<p>PNG, JPEG, WebP, DXF or DWG · 16 MB maximum · Processed on this device</p>
+<p>PDF, PNG, JPEG, WebP, DXF or DWG · 16 MB maximum · Processed on this device</p>
 <div id="settings" hidden>
 <svg id="paper" aria-label="Drawing preview"></svg>
 <p id="summary"></p>
 <div id="imageOptions">
+<div id="pdfOptions" hidden>
+<div class="row"><label id="pdfPageField">Page<select id="pdfPage"></select></label>
+<label>Drawing scale 1 :<input id="pdfScale" type="number" min="1" max="5000" step="any" placeholder="100"></label></div>
+<p id="pdfNote"></p>
+<div class="row"><button id="pdfCrop" aria-pressed="false">Crop to the plan</button><button id="pdfWhole">Whole page</button></div>
+</div>
 <p>Click two points on a known span, then enter its length. Or enter the full image width. Then scan or import for manual tracing.</p>
 <div class="row"><label><span id="knownText">Full image width (mm)</span><input id="known" type="number" min="1" step="any" required></label>
 <button id="resetPoints">Use full width</button></div>
