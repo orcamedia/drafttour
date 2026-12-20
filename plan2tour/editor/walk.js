@@ -116,7 +116,7 @@ function setView(at,look,room){
 }
 function syncFloor(){
   obstacles=walkObstacles();
-  const original=sheetModel?(floor===0?sheetModel.start:null):DATA.starts[floor];
+  const original=startOf(floor);
   const start=original??{at:models[floor-1]?.stairs[0]?.head||[X/2,Y/2]};
   if(!view) setView(start.at,start.look);
   else if(!canStand(view.x,view.y)){
@@ -171,7 +171,7 @@ function paintWalk(){
 function updateWalk(){
   if(!walking) return;
   markView();
-  const version=JSON.stringify([floor,all.sun,all.lighting,plan.finishes,plan.walls,plan.windows,plan.doors,plan.items,plan.rooms.filter(r=>r.floor==='tile').map(roomRings)]);
+  const version=JSON.stringify([floor,all.sun,all.lighting,plan.finishes,plan.outline,plan.partitions,plan.walls,plan.windows,plan.doors,plan.items,plan.rooms.filter(r=>r.floor==='tile').map(roomRings)]);
   if(walkVersion===version) return;
   walkVersion=version;
   syncFloor();

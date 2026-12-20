@@ -58,7 +58,7 @@ function tourData(){
     const tour=(all.tour?.length?all.tour:names).filter(n=>names.includes(n));
     const extent=bounds(floors.flatMap(f=>[f.extent.slice(0,2),f.extent.slice(2)]));
     return {name:all.name,X,Y,extent,floors,tour:tour.length?tour:names,
-      start:sheetModel?.start||DATA.starts[0],sun:all.sun||defaultSun,lighting:all.lighting||{},accent:all.accent||'#0a5fd0'};
+      start:startOf(0),sun:all.sun||defaultSun,lighting:all.lighting||{},accent:all.accent||'#0a5fd0'};
   }finally{({floor,M,plan,obstacles}=saved);}
 }
 

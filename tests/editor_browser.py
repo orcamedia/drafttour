@@ -79,6 +79,125 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_footprint_walls_and_partitions(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            errors = []
+
+            def start(project):
+                src = root / 'projects' / project / 'plan.yaml'
+                html = Path(folder) / f'{project}.html'
+                editor.write(model.load(src), html)
+                page = browser.new_page(viewport=dict(width=1400, height=900))
+                page.set_default_timeout(10000)
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                page.goto(html.as_uri())
+
+                def drag(a, b):
+                    (x, y), (u, v) = page.evaluate('points=>points.map(([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(drawing.getScreenCTM());return [p.x,p.y]})', [a, b])
+                    page.mouse.move(x, y)
+                    page.mouse.down()
+                    page.mouse.move((x + u) / 2, (y + v) / 2)
+                    page.mouse.move(u, v)
+                    page.mouse.up()
+
+                def build():                               # the builder accepts what the editor exports, and makes the same partitions
+                    raw = yaml.safe_load(page.evaluate('yaml()'))
+                    built = model.parse(copy.deepcopy(raw), src)
+                    made = [[dict(pose=p.pose.data() if p.pose else None, line=p.line, v=p.v, segs=p.segs, gaps=p.gaps, thick=p.thickness) for p in f.partitions] for f in built.floors]
+                    for a, b in zip(page.evaluate('models.map(m=>m.partitions)'), made):
+                        self.assertEqual(len(a), len(b))
+                        for p, q in zip(a, b):
+                            self.assertEqual((p['v'], p['thick'], bool(p['pose'])), (q['v'], q['thick'], bool(q['pose'])))
+                            for s, t in zip(sum(p['segs'], p['line']), sum(q['segs'], q['line'])): self.assertAlmostEqual(s, t, places=3)
+                    return raw, built
+                return page, drag, build
+
+            page, drag, build = start('_starter')
+            original = page.evaluate('yaml()')
+            page.select_option('#objects', 'partitions-0')
+            drag((4900, 3600), (4900, 4600))                              # turn it, keeping the gap at its start
+            part = build()[0]['partitions'][0]
+            self.assertEqual(part['line'], [3200, 3600, 4950, 4600])     # joined to the middle of the wall
+            self.assertEqual(part['gaps'], [[0, 800]])
+            page.fill('#s-angle', '0')
+            page.press('#s-angle', 'Tab')
+            self.assertEqual(build()[0]['partitions'][0]['gaps'], [[3200, 4000]])
+            page.click('#s-addgap')
+            self.assertEqual(len(build()[0]['partitions'][0]['gaps']), 2)
+            page.select_option('#objects', 'walls-5')
+            drag((5000, 2450), (6500, 2450))
+            self.assertEqual(build()[0]['walls'][5], [6500, 2400, 7850, 2500])
+            page.click('#undo')
+
+            page.click('#layer-outline')
+            drag((8000, 1000), (9200, 1000))                              # the walls, rooms, windows and dimensions follow
+            raw, built = build()
+            self.assertEqual(raw['outline'], [[0, 0], [9200, 0], [9200, 6000], [0, 6000]])
+            self.assertEqual(raw['walls'][3], [9050, 0, 9200, 6000])
+            self.assertEqual(raw['windows'][2]['at'], [9050, 3500, 9200, 5000])
+            self.assertEqual(raw['rooms'][1]['size'], [4050, '~2250'])
+            self.assertEqual(raw['dimensions'][0]['mm'], 9200)
+            self.assertEqual(built.warnings, [])
+            drag((0, 5000), (-1000, 5000))                                # the left edge stays at 0, everything else moves over
+            raw, built = build()
+            self.assertEqual(raw['outline'][1], [10200, 0])
+            self.assertEqual(raw['columns'], [[3500, 300, 300]])
+            self.assertEqual(raw['start']['at'], [3000, 5300])
+            self.assertEqual(built.warnings, [])
+            page.select_option('#objects', 'edge-2')
+            page.click('#o-step')
+            raw, built = build()
+            self.assertEqual(len(raw['outline']), 6)
+            self.assertEqual(built.warnings, [])
+            page.click('#undo')
+            page.uncheck('#square')
+            drag((10200, 6000), (10600, 6400))                            # walls, rooms and openings turn along
+            raw, built = build()
+            self.assertEqual(sum(isinstance(w, dict) for w in raw['walls']), 2)
+            self.assertTrue(raw['doors'][2].get('line'))
+            self.assertEqual(built.warnings, [])
+            before = page.evaluate('yaml()')
+            page.select_option('#objects', 'edge-0')
+            page.fill('#m-top', '5500')                                   # over the windows and through the rooms
+            page.press('#m-top', 'Tab')
+            self.assertEqual(page.evaluate('yaml()'), before)
+            page.click('#generateTour')
+            expect(page.locator('#tourStatus')).to_contain_text('Ready')
+            page.click('#closeTour')
+            while page.evaluate('past.length'): page.click('#undo')
+            self.assertEqual(page.evaluate('yaml()'), original)
+
+            page, drag, build = start('reef-house')
+            original = page.evaluate('yaml()')
+            index = page.evaluate('plan.walls.findIndex(w=>w.path)')
+            page.select_option('#objects', f'walls-{index}')
+            line = page.evaluate('plan.windows.find(w=>w.line).line')
+            page.fill('#s-long', '6000')
+            page.press('#s-long', 'Tab')
+            raw = build()[0]['floors'][0]
+            (a, b), (c, d) = raw['walls'][index]['path']
+            self.assertAlmostEqual(((c - a) ** 2 + (d - b) ** 2) ** .5, 6000, delta=1)
+            for v, w in zip(page.evaluate('plan.windows.find(w=>w.line).line'), line): self.assertAlmostEqual(v, w, delta=1)
+            page.fill('#s-long', '800')                                   # the window needs more
+            page.press('#s-long', 'Tab')
+            expect(page.locator('#hint')).to_contain_text('no longer fit')
+            page.click('#undo')
+            page.select_option('#floor', '1')
+            page.click('#layer-outline')
+            page.select_option('#objects', 'edge-4')
+            page.keyboard.press('Escape')
+            drag((2500, 1500), (1900, 1500))                              # one floor reaches over the other now
+            raw, built = build()
+            self.assertEqual(raw['floors'][1]['outline'][0][0], 1900)
+            over = page.evaluate('models[1].slab.over.reduce((n,[ring])=>n+ringArea(ring),0)')
+            self.assertAlmostEqual(over, built.floors[1].shell.difference(built.floors[0].shell).area / 1e6, places=3)
+            while page.evaluate('past.length'): page.click('#undo')
+            self.assertEqual(page.evaluate('yaml()'), original)
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_furniture_library(self):
         root = Path(__file__).resolve().parents[1]
         plan = model.load(root / 'projects/_starter/plan.yaml')

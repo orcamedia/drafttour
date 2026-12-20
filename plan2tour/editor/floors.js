@@ -11,8 +11,8 @@ function rebuildLevels(levels,bases){
     const voids=(result[i-1]?.stairs||[]).map(stairOpening);
     const surface=[level.outline,...voids.map(v=>v.ring)];
     const drop=i?y-result[i-1].y-result[i-1].ceil:0;
-    const slab=i?{drop,over:base.slab?.over||[],polys:(base.shellUnion||[[level.outline]]).map(([outer,...holes])=>
-      [outer,...holes,...voids.filter(v=>insideRing(outer,middle(bounds(v.ring)))).map(v=>v.ring)])}:null;
+    const slab=!i?null:!base.shellUnion&&JSON.stringify(level.outline)!==JSON.stringify(levels[i-1].outline)?slabBetween(level.outline,levels[i-1].outline,voids,drop):{drop,over:base.slab?.over||[],polys:(base.shellUnion||[[level.outline]]).map(([outer,...holes])=>
+      [outer,...holes,...voids.filter(v=>insideRing(outer,middle(bounds(v.ring)))).map(v=>v.ring)])};
     result.push({...base,title:level.name||'Floor '+(i+1),level:i,y,stairs,voids,slab,
       floor:[surface],roof:[[level.outline,...stairs.map(s=>s.hole)]]});
     y+=rise;
@@ -113,12 +113,34 @@ function chooseStair(index){
 }
 function stairOverlay(){
   if(!floorsOpen||floor===models.length-1)return '';
+  const handles=stairHandles();
   try{
     const s=staircase(stairInput(),levelRise(floor));
     return '<g pointer-events="none" stroke="#007769" stroke-width="24"><polygon fill="#24c7ac39" points="'+s.hole.join(' ')+'"/><path fill="none" d="'+
       s.symbol.map(([x,y,b,d])=>'M'+x+' '+y+'L'+b+' '+d).join('')+'"/>'+
-      [s.foot,s.head].map(p=>'<circle fill="white" r="95" cx="'+p[0]+'" cy="'+p[1]+'"/>').join('')+'</g>';
-  }catch{return '';}
+      [s.foot,s.head].map(p=>'<circle fill="white" r="95" cx="'+p[0]+'" cy="'+p[1]+'"/>').join('')+'</g>'+handles;
+  }catch{return handles;}
+}
+// Drag the preview to place it, or one of its corners to change its size.
+let stairHold=null;
+function stairHandles(){
+  const [x,y,b,d]=stairInput().at, px=1/drawing.getScreenCTM().a;
+  return [x,y,b,d].every(Number.isFinite)?[['nw',x,y],['ne',b,y],['se',b,d],['sw',x,d]].map(([key,u,v])=>`<circle data-stair="${key}" cx="${u}" cy="${v}" r="${7*px}" fill="white" stroke="#007462" stroke-width="${2*px}" style="cursor:${key==='nw'||key==='se'?'nwse':'nesw'}-resize"/>`).join(''):'';
+}
+function holdStair(e){
+  const corner=e.target.dataset?.stair, p=point(e);
+  stairHold={corner,p,at:stairInput().at};
+  if(!corner) centreStair(p);
+  drawing.setPointerCapture(e.pointerId);
+}
+function dragStair(e){
+  const {corner,p,at}=stairHold, now=point(e);
+  if(!corner) return centreStair(now);
+  const step=Number($('snap').value)||1, by=[now.x-p.x,now.y-p.y].map(v=>Math.round(v/step)*step), [x,y,b,d]=at;
+  const left=corner.includes('w')?Math.min(x+by[0],b-600):x, right=corner.includes('e')?Math.max(b+by[0],x+600):b;
+  const top=corner.includes('n')?Math.min(y+by[1],d-600):y, bottom=corner.includes('s')?Math.max(d+by[1],y+600):d;
+  [left,top,right-left,bottom-top].forEach((v,i)=>$(stairFields[i]).value=v);
+  stairPreview();
 }
 function centreStair({x,y}){
   const step=Number($('snap').value)||1;

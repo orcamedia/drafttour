@@ -216,8 +216,21 @@ chosen increment. Hold Shift for 1 mm steps. Escape cancels a drag or clears the
 Use **3D model** to orbit the cutaway with door openings and low walls.
 The cutaway leaves the ceiling open to show how sunlight moves across the floor.
 
-A building with several floors has a floor menu. Walls, doors and windows at an angle can be dragged, not resized.
-Partitions and the outer footprint are defined in YAML.
+A building with several floors has a floor menu.
+### Reshape walls, partitions and the building
+
+- **Walls.** Select one and drag the round handles at its ends. A wall at an angle has a handle at every bend, and fields
+  for its length, angle and thickness. **Add bend** adds another point. Doors and windows in it move along, and a change
+  that leaves no room for them is refused. Choose **Wall at an angle** under **Add to plan** for a new one.
+- **Partitions.** Drag the ends, and drag the small handles to change where you can walk through. **Add gap** makes
+  another opening. A thickness of 0 is a glass screen, 40 mm or more a solid wall.
+- **Footprint.** Choose **Footprint** and drag an edge of the building. The outer walls, the walls that meet them, rooms,
+  doors, windows, dimensions and furniture against the wall move along. Or type a length. **Add step** turns a rectangle
+  into an L. **Add corner** gives you a new corner to drag, and **Remove corner** takes one away.
+  With **Keep square corners** off, a corner moves freely and the walls and rooms beside it turn with it.
+  Switch off **Walls, rooms and dimensions follow** to change only the outline.
+- Each floor has its own footprint, so change the other floors too. The left and top of the building stay at 0: when you
+  make it larger on that side, everything else moves over. An edge cannot move over stairs.
 
 ### Edit floors and stairs
 
@@ -229,8 +242,8 @@ the slab and must exceed the ceiling height by at least 50 mm.
 
 On the lower floor, choose **New staircase** or select an existing one. Pick a
 straight, L-shaped or U-shaped stair, set the direction of the first flight and
-choose which way to turn. Click the plan to centre the preview or enter the
-footprint in millimetres. Leave both landing markers clear on their respective
+choose which way to turn. Drag the preview into place and drag its corners to change
+the size, or enter the footprint in millimetres. Leave both landing markers clear on their respective
 floors. Stairs that would cut off a room or an entrance are refused, counting doors as standing open. Click **Add stairs** or **Update stairs** to apply the preview.
 
 In **Walk**, approach a landing and choose **Go upstairs** or **Go downstairs**
@@ -370,7 +383,7 @@ live tour after redeployment, but earlier commits remain in repository history.
 Open any generated editor and drop a file onto the page or choose **Import**. Files stay on
 your device. The browser accepts one file at a time up to 16 MB. Check the preview and choose
 **New draft** for a rectangular footprint with one room or **Current floor** to keep your layout.
-A new draft is as large as the walls that were found. The outer footprint of an L-shaped building is set in YAML.
+A new draft is as large as the walls that were found. Make an L-shaped building with **Add step** under **Footprint**.
 You can undo the import. Only an exported draft saves your changes.
 
 - **PNG, JPEG or WebP** up to 16 megapixels. Click the two ends of a known distance on the

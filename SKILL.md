@@ -74,7 +74,8 @@ Also look at the A3 sheet (`.png`) for overlapping text.
 
 Add `--edit` and give them `output/editor.html`. It works offline. In it they can:
 
-- move walls, openings, furniture, rooms and dimensions, and walk through a change
+- move and reshape walls, partitions, openings, furniture, rooms and dimensions, and walk through a change
+- change the outer footprint of each floor under **Footprint**: walls, rooms and openings follow
 - add floors and straight, L or U stairs under **Floors & stairs**
 - import their own furniture (GLB or glTF) under **3D furniture**
 - start from an image with **Import**: after setting the scale, Detect finds walls, doors, windows and stairs, and straightens

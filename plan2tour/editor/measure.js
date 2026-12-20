@@ -19,7 +19,7 @@ const sections=()=>plan.rooms.flatMap((room,i)=>room.shape?[{id:'room-'+i+'-0',i
 const annotations=()=>(plan.dimensions||[]).map((dim,i)=>({
   id:'dim-'+i,i,dim,name:(dim.between?'Angled ':dim.down?'Vertical ':'Horizontal ')+(i+1)
 }));
-const entries=()=>layer==='rooms'?sections():layer==='dimensions'?annotations():records();
+const entries=()=>layer==='rooms'?sections():layer==='dimensions'?annotations():layer==='outline'?outlineParts():records();
 const middle=([x,y,b,d])=>[(x+b)/2,(y+d)/2];
 const inBox=([x,y,b,d],[u,v])=>x<=u&&u<=b&&y<=v&&v<=d;
 const extent=(rects,k)=>Math.max(...rects.map(r=>r[k+2]))-Math.min(...rects.map(r=>r[k]));
@@ -45,7 +45,24 @@ function areaOf(room){
   return Math.abs(room.shape.reduce((n,[a,b],i)=>{const [c,d]=room.shape[(i+1)%room.shape.length];return n+a*d-c*b;},0))/2e6;
 }
 
-// A room with walls at an angle: move all of it, or one corner. Its size labels follow the side they were measured on.
+// Its size labels follow the side they were measured on.
+function shapedRoom(before,shape,whole=false){
+  const n=shape.length;
+  const room={...before,shape};
+  if(room.size) room.size=room.size.map((s,k)=>{
+    const sides=ring=>[extent([bounds(ring)],k),...ring.map((p,i)=>Math.hypot(...ring[(i+1)%n].map((v,j)=>v-p[j])))];
+    const value=parseInt(String(s).replace('~',''),10), was=sides(before.shape), next=sides(shape);
+    const pick=was.reduce((a,v,i)=>Math.abs(v-value)<Math.abs(was[a]-value)-.5?i:a,0);
+    return Math.abs(was[pick]-next[pick])<.5?s:String(s).startsWith('~')?'~'+Math.round(next[pick]):Math.round(next[pick]);
+  });
+  for(const key of ['pin','stand']) if(room[key]){
+    if(whole) room[key]=room[key].map((v,k)=>v+shape[0][k]-before.shape[0][k]);
+    else if(!insideRing(shape,room[key])) room[key]=roomCentre(room,null);
+  }
+  return room;
+}
+
+// A room with walls at an angle: move all of it, or one corner.
 function setShape(o,shape,whole){
   const onPlan=p=>insideRing(M.outline,p)||edgeDistance(M.outline,p)<1;
   const n=shape.length, side=([a,b],[c,d],[e,f])=>Math.sign((c-a)*(f-b)-(d-b)*(e-a));
@@ -57,18 +74,8 @@ function setShape(o,shape,whole){
       if((j+1)%n!==i&&side(a,b,c)!==side(a,b,d)&&side(c,d,a)!==side(c,d,b)) return false;
     }
   }
-  const room={...o.room,shape};
+  const room=shapedRoom(o.room,shape,whole);
   if(areaOf(room)<.01) return false;
-  if(room.size) room.size=room.size.map((s,k)=>{
-    const sides=ring=>[extent([bounds(ring)],k),...ring.map((p,i)=>Math.hypot(...ring[(i+1)%n].map((v,j)=>v-p[j])))];
-    const value=parseInt(String(s).replace('~',''),10), was=sides(o.shape), next=sides(shape);
-    const pick=was.reduce((a,v,i)=>Math.abs(v-value)<Math.abs(was[a]-value)-.5?i:a,0);
-    return Math.abs(was[pick]-next[pick])<.5?s:String(s).startsWith('~')?'~'+Math.round(next[pick]):Math.round(next[pick]);
-  });
-  for(const key of ['pin','stand']) if(room[key]){
-    if(whole) room[key]=room[key].map((v,k)=>v+shape[0][k]-o.shape[0][k]);
-    else if(!insideRing(shape,room[key])) room[key]=roomCentre(room,null);
-  }
   plan.rooms[o.i]=room;
   return true;
 }
@@ -146,6 +153,7 @@ function setDimension(o,pair,line){
   return true;
 }
 function shiftMeasure(o,handle,dx,dy){
+  if(layer==='outline') return shiftOutline(o,dx,dy);
   if(o.shape){
     const corner=/^c\d+$/.test(handle||'')?Number(handle.slice(1)):null;
     return setShape(o,o.shape.map((p,i)=>corner===null||corner===i?[p[0]+dx,p[1]+dy]:p),corner===null);
@@ -170,6 +178,7 @@ function shiftMeasure(o,handle,dx,dy){
   return setDimension(o,pair,line);
 }
 function measureValues(o){
+  if(layer==='outline') return outlineValues(o);
   if(o.shape) return {left:o.box[0],top:o.box[1]};
   if(o.room){
     const [left,top,right,bottom]=o.box;
@@ -181,19 +190,23 @@ function measureValues(o){
 }
 function syncMeasure(o){
   const values=measureValues(o);
-  $('selection').textContent=o.room?Math.round(o.box[2]-o.box[0])+' × '+Math.round(o.box[3]-o.box[1])+' mm · '+areaOf(o.room).toFixed(2)+' m²':values.length+' mm';
-  for(const [key,value] of Object.entries(values)) $('m-'+key).value=value;
+  $('selection').textContent=layer==='outline'?o.name+' · '+ringArea(plan.outline).toFixed(1)+' m² in all':o.room?Math.round(o.box[2]-o.box[0])+' × '+Math.round(o.box[3]-o.box[1])+' mm · '+areaOf(o.room).toFixed(2)+' m²':values.length+' mm';
+  for(const [key,value] of Object.entries(values)) if($('m-'+key)) $('m-'+key).value=value;
 }
 function measureFields(o){
   const input=k=>'<label>'+title(k)+'<input type="number" step="any" id="m-'+k+'"></label>';
   const keys=Object.keys(measureValues(o));
   $('fields').innerHTML='<div class="numbers">'+keys.map(input).join('')+'</div>'+
-    (o.shape?'<p>Drag a corner handle to change the shape.</p>':o.room?'<div class="row"><button id="extend">Add part</button>'+(o.room.rects.length>1?'<button id="remove">Remove part</button>':'')+'</div>':
+    (layer==='outline'?outlineButtons(o):o.shape?'<p>Drag a corner handle to change the shape.</p>':o.room?'<div class="row"><button id="extend">Add part</button>'+(o.room.rects.length>1?'<button id="remove">Remove part</button>':'')+'</div>':
       '<button id="remove">Delete dimension</button>');
   syncMeasure(o);
   for(const key of keys) $('m-'+key).onchange=()=>{
     const q=current(), values=measureValues(q), value=$('m-'+key).valueAsNumber;
     if(value===values[key]) return;
+    if(layer==='outline'){
+      editOutline(()=>{if(Number.isFinite(value)) return setOutlineValue(q,key,value);outlineError='Use a number';return false;});
+      return;
+    }
     const before=snapshot();
     values[key]=value;
     let ok=false;
@@ -215,6 +228,7 @@ function measureFields(o){
     $('hint').textContent=ok?q.name+' updated':measureError(q);
     syncMeasure(current()); historyButtons(); draw();
   };
+  if(layer==='outline') return wireOutline();
   if(o.shape) return;
   if(o.room) $('extend').onclick=()=>edit(()=>{
     const q=current(),[x,y,b,d]=q.box;
@@ -231,7 +245,7 @@ function measureFields(o){
     }else{plan.dimensions.splice(q.i,1);selected='';}
   });
 }
-const measureError=o=>o.room?'Keep a positive rectangle inside the footprint':'Use distinct endpoints and a positive length';
+const measureError=o=>layer==='outline'?outlineError:o.room?'Keep a positive rectangle inside the footprint':'Use distinct endpoints and a positive length';
 let dimPadding=0;
 function fitDimensions(){
   dimPadding=span*.12;
@@ -254,17 +268,18 @@ function chooseLayer(next){
   refresh();
 }
 function layerUI(){
-  for(const k of ['objects','rooms','dimensions']){
+  for(const k of ['objects','rooms','dimensions','outline']){
     $('layer-'+k).classList.toggle('active',layer===k);
     $('layer-'+k).setAttribute('aria-pressed',String(layer===k));
   }
   $('tools').hidden=layer!=='objects';
   $('dimTools').hidden=layer!=='dimensions';
-  $('heading').textContent=layer==='objects'?'Plan objects':layer==='rooms'?'Room boundaries':'Dimensions';
+  $('outlineTools').hidden=layer!=='outline';
+  $('heading').textContent=layer==='objects'?'Plan objects':layer==='rooms'?'Room boundaries':layer==='outline'?'Outer footprint':'Dimensions';
 }
 function layerHint(){
   if(walking&&layer==='objects') return walkHint;
-  return layer==='rooms'?'Drag a room or resize with the handles · Walls stay fixed':
+  return layer==='outline'?'Drag an edge or a corner of the building':layer==='rooms'?'Drag a room or resize with the handles · Walls stay fixed':
     layer==='dimensions'?'Drag a line to reposition it or an endpoint to change its length':
     'Drag an object to move · Drag empty space to pan';
 }
@@ -279,7 +294,7 @@ function addDimension(axis){
   });
 }
 function setupLayers(){
-  for(const k of ['objects','rooms','dimensions']) $('layer-'+k).onclick=()=>chooseLayer(k);
+  for(const k of ['objects','rooms','dimensions','outline']) $('layer-'+k).onclick=()=>chooseLayer(k);
   $('across').onclick=()=>addDimension('across');
   $('down').onclick=()=>addDimension('down');
 }
@@ -287,6 +302,7 @@ function setupLayers(){
 function measureOverlay(){
   if(layer==='objects') return '';
   const px=1/drawing.getScreenCTM().a;
+  if(layer==='outline') return outlineOverlay(px);
   const handle=(x,y,key,cursor)=>`<circle data-handle="${key}" cx="${x}" cy="${y}" r="${6*px}" fill="white" stroke="#007462" stroke-width="${2*px}" style="cursor:${cursor}"/>`;
   const note=(x,y,s)=>`<text x="${x}" y="${y}" text-anchor="middle" font-family="Menlo,monospace" font-size="${12*px}" fill="#143c51" stroke="white" stroke-width="${4*px}" paint-order="stroke">${escapeText(s)}</text>`;
   return entries().sort((a,b)=>Number(a.id===selected)-Number(b.id===selected)).map(o=>{
