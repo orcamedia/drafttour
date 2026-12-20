@@ -23,6 +23,13 @@ function modelContainer(bytes){
   return [doc,bin];
 }
 async function readFurniture(files){
+  try{return await readModel(files);}
+  catch(e){
+    if(e.name==='Error') throw e; // one of the messages below
+    throw Error('This file is damaged or is not a complete glTF 2.0 model. Export it again.');
+  }
+}
+async function readModel(files){
   const roots=files.filter(f=>/\.gl(?:b|tf)$/i.test(f.name));
   if(roots.length!==1) throw Error('Choose one GLB or glTF and its companion files together.');
   const limit=24*1024*1024;
@@ -40,7 +47,7 @@ async function readFurniture(files){
     return new Uint8Array(await matches[0].arrayBuffer());
   }
   function check(ok){if(!ok) throw Error('Invalid model data. Export a static, uncompressed triangle mesh.');}
-  const uint=n=>Number.isSafeInteger(n)&&n>=0;
+  const uint=n=>Number.isSafeInteger(n)&&n>=0, heavy='Reduce the model to 200,000 triangles or fewer.';
   const buffers=[];
   let total=0;
   for(const b of g.buffers||[]){
@@ -84,15 +91,20 @@ async function readFurniture(files){
     for(const p of node.mesh===undefined?[]:g.meshes[node.mesh].primitives){
       if((p.mode??4)!==4) continue;
       check(parts.length<512&&!p.extensions?.KHR_draco_mesh_compression);
+      if(triangles+g.accessors[p.indices??p.attributes.POSITION].count/3>200000) throw Error(heavy);
       const a=p.attributes,geo=new T.BufferGeometry(),pos=attribute(a.POSITION,'VEC3');
       check((vertices+=pos.count)<=600000);
       const idx=p.indices===undefined?Uint32Array.from({length:pos.count},(_,j)=>j):attribute(p.indices,'SCALAR').array;
       check(idx.length%3===0&&idx.every(j=>j<pos.count));
-      if((triangles+=idx.length/3)>200000) throw Error('Reduce the model to 200,000 triangles or fewer.');
+      if((triangles+=idx.length/3)>200000) throw Error(heavy);
       if(matrix.determinant()<0) for(let j=0;j<idx.length;j+=3) [idx[j],idx[j+2]]=[idx[j+2],idx[j]];
       geo.setIndex(new T.BufferAttribute(idx,1)).setAttribute('position',pos);
       if(a.NORMAL!==undefined) geo.setAttribute('normal',attribute(a.NORMAL,'VEC3',pos.count));
-      if(a.TEXCOORD_0!==undefined) geo.setAttribute('uv',attribute(a.TEXCOORD_0,'VEC2',pos.count));
+      if(a.TEXCOORD_0!==undefined) {
+        const uv=attribute(a.TEXCOORD_0,'VEC2',pos.count);
+        check(uv.array.every(v=>Math.abs(v)<=1e8)); // as models.py
+        geo.setAttribute('uv',uv);
+      }
       geo.applyMatrix4(matrix);
       if(!geo.attributes.normal) geo.computeVertexNormals();
       check(pos.array.every(Number.isFinite)&&geo.attributes.normal.array.every(Number.isFinite));
@@ -102,6 +114,7 @@ async function readFurniture(files){
     for(const child of node.children||[]) walk(child,matrix,depth+1);
   }
   for(const i of g.scenes[g.scene??0].nodes) walk(i,new T.Matrix4(),0);
+  if(!parts.length) throw Error('This model has no triangles to show.');
   const size=bounds.getSize(new T.Vector3()).toArray().map(v=>Math.round(v*10000)/10);
   if(!size.every(v=>v>=1&&v<=100000)) throw Error('Expected a 3D object between 1 mm and 100 m on every axis. Check the export units.');
   const centre=bounds.getCenter(new T.Vector3());
@@ -179,6 +192,7 @@ async function importFurniture(files){
   if(button.disabled) return;
   if(materialsOpen) showMaterials(false);
   if(lightingOpen) showLighting(false);
+  if($('importDialog').open) $('importDialog').close(); // the model would be hidden behind it
   button.disabled=true;
   status.textContent='Reading model…';
   try{
