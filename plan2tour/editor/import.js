@@ -103,7 +103,8 @@ function applyImport(spec){
 }
 function previewImage(){
   const {image}=pendingFile,w=image.naturalWidth,h=image.naturalHeight;
-  const markers=calibration.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${Math.max(w,h)/90}" fill="#008977" stroke="white" stroke-width="2"/>`).join('');
+  const corner=cropping?.[0]&&[cropping[0][0]*w,cropping[0][1]*h];
+  const markers=(corner?[corner]:calibration).map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${Math.max(w,h)/90}" fill="#008977" stroke="white" stroke-width="2"/>`).join('');
   const line=calibration.length===2?`<line x1="${calibration[0][0]}" y1="${calibration[0][1]}" x2="${calibration[1][0]}" y2="${calibration[1][1]}" stroke="#008977" stroke-width="3" vector-effect="non-scaling-stroke"/>`:'';
   $('paper').setAttribute('viewBox','0 0 '+w+' '+h);
   $('paper').innerHTML=`<image href="${image.src}" width="${w}" height="${h}"/>`+line+markers;
@@ -228,6 +229,7 @@ function previewImport(){
   $('cadOne').hidden=whole;
   $('destinationField').hidden=whole;
   if(whole){$('offsets').hidden=true;return previewLayers();}
+  if(pendingFile.pdf) pdfNote();
   if(isImage) previewImage();
   else $('paper').replaceChildren();
   try{
@@ -236,6 +238,7 @@ function previewImport(){
       $('offsetX').value=String(-box[0]);$('offsetY').value=String(-box[1]);
     }
     if(pendingFile.cad&&!pendingFile.dxf) throw Error(pendingFile.unread);
+    if(pendingFile.pdf&&!calibration.length&&!$('known').value) return; // no scale yet
     const {width,height,walls}=importSpec();
     if(isImage){
       $('detect').disabled=false;
@@ -251,11 +254,54 @@ function previewImport(){
     $('importNow').disabled=false;
   }catch(e){$('importError').textContent=e.message;}
 }
+// A PDF page is drawn by Studio. Cropping draws that part again, so thin lines get sharper.
+let cropping=null; // the corners picked so far, or null
+async function readPage(source,page=1,clip=[0,0,1,1]){
+  source.data??=await asBase64(source.file);
+  const answer=await(await studioRequest('page',JSON.stringify({data:source.data,page,clip}))).json(),image=new Image();
+  image.src=answer.image;
+  await image.decode();
+  delete answer.image;
+  return {image,pdf:{...source,...answer,step:answer.width/image.naturalWidth},level:false,tilt:0};
+}
+function showPage(scale){
+  const {pdf}=pendingFile;
+  cropping=null;calibration=[];delete pendingFile.matches;
+  $('pdfPage').replaceChildren(...Array.from({length:pdf.pages},(_,i)=>new Option((i+1)+' of '+pdf.pages,i+1)));
+  $('pdfPage').value=String(pdf.page);
+  $('pdfPageField').hidden=pdf.pages<2;
+  $('pdfScale').value=scale||'';
+  if(scale) $('known').value=Number((pdf.width*scale).toFixed(1));
+  else $('known').value='';
+  previewImport();
+}
+async function turnPage(page,clip){
+  const file=pendingFile,ticket=++layerTicket,scale=page===file.pdf.page&&$('pdfScale').value;
+  let per=0; // mm in the building for each mm on paper, however it was set
+  if(page===file.pdf.page) try{per=importSpec().reference.mm_per_px/file.pdf.step;}catch{}
+  for(const id of ['importNow','detect','pdfCrop','pdfWhole']) $(id).disabled=true;
+  $('summary').textContent='Reading the page…';$('importError').textContent='';
+  let next,problem;
+  try{next=await readPage(file.pdf,page,clip);}catch(e){problem=e.message;}
+  if(file!==pendingFile||ticket!==layerTicket) return;
+  $('pdfCrop').disabled=$('pdfWhole').disabled=false;
+  if(problem){cropping=null;$('pdfPage').value=String(file.pdf.page);previewImport();$('importError').textContent=problem;return;}
+  Object.assign(file,next);
+  showPage(scale||(next.pdf.scales.length===1?next.pdf.scales[0]:''));
+  if(!scale&&per>0){$('pdfScale').value='';$('known').value=Number((per*next.pdf.width).toFixed(1));previewImport();}
+}
+function pdfNote(){
+  const {paper,scales}=pendingFile.pdf,sheet=paper[0]+' × '+paper[1]+' mm sheet. ';
+  $('pdfCrop').setAttribute('aria-pressed',String(!!cropping));
+  $('pdfNote').textContent=cropping?'Click two opposite corners around the plan. Leave out the title block and the frame.':
+    sheet+(scales.length===1?'The sheet says 1:'+scales[0]+'. ':scales.length?'The sheet names several scales: '+scales.map(n=>'1:'+n).join(', ')+'. ':'Enter the scale if the sheet names one, or click two points on a known span. ')+
+    'Check the result against a written dimension, because a PDF may have been resized.';
+}
 async function loadImport(files){
   const ticket=++importTicket;
   const dialog=$('importDialog');
   if(!dialog.open) dialog.showModal();
-  pendingFile=null;calibration=[];placedByHand=false;
+  pendingFile=null;calibration=[];cropping=null;placedByHand=false;
   $('settings').hidden=true;$('importError').textContent='';
   $('importNow').disabled=true;$('drop').textContent='Reading drawing…';
   try{
@@ -267,12 +313,15 @@ async function loadImport(files){
     if(dwg){ // only the Python importer can have it converted
       if(!DATA.studio) throw Error('A DWG can only be read in local Studio. Save it as DXF, or open the project with build.py PROJECT --studio.');
       result.cad=file;result.kinds={};
+    }else if(/\.pdf$/i.test(file.name)){
+      if(!DATA.studio) throw Error('A PDF can only be read in local Studio. Save the page as PNG, or open the project with build.py PROJECT --studio.');
+      Object.assign(result,await readPage({file}));
     }else if(/\.dxf$/i.test(file.name)){
       result.cad=file;result.kinds={};
       try{result.dxf=parseDrawing(await file.text());}
       catch(e){if(!DATA.studio) throw e;result.unread=e.message;} // the Python importer reads more kinds of drawing
     }else{
-      if(!/\.(png|jpe?g|webp)$/i.test(file.name)) throw Error('Choose a PNG, JPEG, WebP, DWG or text DXF file.');
+      if(!/\.(png|jpe?g|webp)$/i.test(file.name)) throw Error('Choose a PDF, PNG, JPEG, WebP, DWG or text DXF file.');
       const image=new Image();
       const bytes=new Uint8Array(await file.slice(0,12).arrayBuffer());
       const mime=bytes[0]===137&&bytes[1]===80?'png':bytes[0]===255&&bytes[1]===216?'jpeg':
@@ -301,6 +350,8 @@ async function loadImport(files){
     $('destination').value='new';
     $('offsetX').value=$('offsetY').value='0';
     $('known').value=Math.round(M.X);
+    $('pdfOptions').hidden=!result.pdf;
+    if(result.pdf) return showPage(result.pdf.scales.length===1?result.pdf.scales[0]:'');
     if(result.dxf){
       const layers=[...new Set(result.dxf.paths.map(p=>p.layer))];
       const preferred=layers.find(k=>/^A-WALL$/i.test(k))||layers.find(k=>/wall/i.test(k))||layers[0];
@@ -335,7 +386,14 @@ function setupImport(){
   $('cancelImport').onclick=()=>dialog.close();
   setupDetection();
   $('settings').oninput=e=>{
-    if(pendingFile&&['known','ink'].includes(e.target.id)) delete pendingFile.matches;
+    if(e.target.id==='pdfPage') return;
+    if(e.target.id==='pdfScale'){
+      const n=$('pdfScale').valueAsNumber;
+      calibration=[];
+      $('known').value=n>0?Number((pendingFile.pdf.width*n).toFixed(1)):'';
+    }
+    if(e.target.id==='known') $('pdfScale').value='';
+    if(pendingFile&&['known','ink','pdfScale'].includes(e.target.id)) delete pendingFile.matches;
     if(['offsetX','offsetY'].includes(e.target.id)) placedByHand=true;
     if(e.target.id==='units'&&allLayers()){
       pendingFile.units=unitNames[$('units').value];
@@ -344,11 +402,21 @@ function setupImport(){
     if(e.target.closest?.('#layerKinds')) return; // each layer reads the drawing again itself
     previewImport();
   };
-  $('resetPoints').onclick=()=>{delete pendingFile.matches;calibration=[];$('known').value=Math.round(M.X);previewImport();};
+  $('pdfPage').onchange=()=>turnPage(+$('pdfPage').value,[0,0,1,1]);
+  $('pdfWhole').onclick=()=>turnPage(pendingFile.pdf.page,[0,0,1,1]);
+  $('pdfCrop').onclick=async()=>{
+    if(cropping){cropping=null;return previewImport();}
+    const file=pendingFile;
+    if(file.level) await turnPage(file.pdf.page,file.pdf.clip); // it was turned to level it, and the corners belong to the page
+    if(file!==pendingFile) return;
+    delete file.matches;cropping=[];
+    previewImport();
+  };
+  $('resetPoints').onclick=()=>{delete pendingFile.matches;calibration=[];$('known').value=Math.round(M.X);$('pdfScale').value='';previewImport();};
   $('paper').onclick=e=>{
     const img=pendingFile?.image;
     if(!img)return;
-    if(pendingFile.matches){
+    if(pendingFile.matches&&!cropping){
       const id=e.target.dataset.match;
       if(id===undefined)return;
       const [i,j]=id.split(':');
@@ -360,10 +428,16 @@ function setupImport(){
       return;
     }
     const {x,y}=new DOMPoint(e.clientX,e.clientY).matrixTransform($('paper').getScreenCTM().inverse());
+    if(cropping){
+      cropping.push([Math.min(1,Math.max(0,x/img.naturalWidth)),Math.min(1,Math.max(0,y/img.naturalHeight))]);
+      if(cropping.length<2) return previewImport();
+      const [[a,b],[c,d]]=cropping,[l,t,r,u]=pendingFile.pdf.clip,at=(from,to,f)=>from+(to-from)*f;
+      return turnPage(pendingFile.pdf.page,[at(l,r,Math.min(a,c)),at(t,u,Math.min(b,d)),at(l,r,Math.max(a,c)),at(t,u,Math.max(b,d))]);
+    }
     if(x<0||y<0||x>img.naturalWidth||y>img.naturalHeight)return;
     if(calibration.length===2)calibration=[];
     calibration.push([x,y]);
-    if(calibration.length===2) $('known').value='';
+    if(calibration.length===2) $('known').value=$('pdfScale').value='';
     previewImport();
     if(calibration.length===2) $('known').focus();
   };

@@ -697,6 +697,72 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_import_pdf(self):
+        source = Path(__file__).resolve().parents[1] / 'projects/lagoon-apartment/plan.yaml'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            made = model.load(source)
+            cad.draw(made, base, 'flat', 75)
+            editor.write(made, base / 'editor.html')
+            server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            server.desk = studio.Desk(base / 'projects', None)
+            server.host = f'127.0.0.1:{server.server_port}'
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            browser = runtime.chromium.launch()
+            page = browser.new_page()
+            page.set_default_timeout(20000)
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+
+            def pick(*spots):
+                for spot in spots:
+                    page.mouse.click(*page.evaluate("""([x,y])=>{
+                        const i=pendingFile.image,m=$('paper').getScreenCTM();
+                        return [m.a*x*i.naturalWidth+m.e,m.d*y*i.naturalHeight+m.f];
+                    }""", list(spot)))
+
+            page.goto(f'http://{server.host}/')
+            page.set_input_files('#file', base / 'flat.pdf')
+            page.click('#create')
+            expect(page.locator('#pdfNote')).to_contain_text('420 × 297 mm sheet')
+            expect(page.locator('#pdfPageField')).to_be_hidden()
+            expect(page.locator('#importNow')).to_be_disabled()          # no scale yet
+            page.fill('#pdfScale', '75')
+            expect(page.locator('#importNow')).to_be_enabled()
+            page.click('#pdfCrop')
+            page.locator('#paper').scroll_into_view_if_needed()
+            pick((.72, .9), (.1, .1))                                    # any two opposite corners
+            page.wait_for_function("pendingFile.pdf.clip[0]>.05&&!$('detect').disabled")
+            expect(page.locator('#pdfScale')).to_have_value('75')
+            page.click('#detect')
+            expect(page.locator('#matchCount')).to_contain_text('doors')
+            size = page.evaluate('(({width,height})=>[width,height])(importSpec())')
+            self.assertAlmostEqual(size[0], 15000, delta=60)
+            self.assertAlmostEqual(size[1], 10200, delta=60)
+            # a scale set by two points stays right when the page is drawn again
+            page.click('#manualTrace')
+            page.locator('#paper').scroll_into_view_if_needed()
+            pick((.2, .5), (.7, .5))
+            expect(page.locator('#pdfScale')).to_have_value('')
+            page.fill('#known', '5000')
+            page.click('#pdfWhole')
+            page.wait_for_function("pendingFile.pdf.clip[0]===0&&!$('detect').disabled")
+            self.assertAlmostEqual(page.evaluate("$('known').valueAsNumber/420"), 10000 / (420 * .62), delta=.3)
+            page.fill('#pdfScale', '75')
+            page.click('#detect')
+            expect(page.locator('#matchCount')).to_contain_text('doors')
+            page.click('#importNow')
+            page.click('#save')
+            expect(page.locator('#save')).to_have_text('Saved')
+            self.assertGreater(len(model.load(base / 'projects/flat/plan.yaml').walls), 8)
+            page.goto((base / 'editor.html').as_uri())                   # opened from disk
+            page.set_input_files('#file', base / 'flat.pdf')
+            expect(page.locator('#importError')).to_contain_text('local Studio')
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_projects_and_saving(self):
         source = Path(__file__).resolve().parents[1] / 'projects'
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
