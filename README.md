@@ -616,11 +616,15 @@ your device. The browser accepts one file at a time up to 16 MB. Check the previ
 A new draft is as large as the walls that were found. Make an L-shaped building with **Add step** under **Footprint**.
 You can undo the import. Choose **Save** in Studio, or **Export YAML** in an editor opened from disk, to keep your changes.
 
-- **PDF** (Studio only). Choose the page and enter the scale of the drawing. If the sheet names one scale, it is filled in,
-  also when the page is smaller or larger than the paper size written beside it. Then choose **Crop to the plan** and click
-  two opposite corners around it. This leaves out the title block and draws the plan again in finer detail, so more doors and windows are found.
-  From there it works like an image, below. The lines in the PDF are read as a picture, so sizes are a few centimetres off.
-  Check one against a written dimension. If the client has a DXF or DWG, use that instead.
+- **PDF** (Studio only). Choose the page and enter the scale of the drawing, or click two points on a known span. If the sheet
+  names one scale as text, it is filled in, also when the page is smaller or larger than the paper size written beside it.
+  Check one size against a written dimension.
+  - **The lines in the PDF** is for a PDF that comes from a CAD program. It is read like a DXF, with walls, doors, windows and
+    partitions at their drawn size. Some PDFs still have the CAD layers. If not, each colour and line weight becomes a layer, and
+    what it holds is guessed. Correct it under **Layers in this drawing**. If other drawings are on the same page, choose **Crop to
+    the plan** and click two opposite corners. Room names are read if they are stored as text.
+  - **A picture of the page** is for scans and photos, and works like an image, below. Crop to the plan first: it leaves out the
+    title block and shows finer detail, so more doors and windows are found. Sizes are a few centimetres off.
 - **PNG, JPEG or WebP** up to 16 megapixels. Click the two ends of a known distance on the
   preview and enter its length in mm, or enter the full width of the image. For an existing
   floor set the left and top offsets to align the image. Pick pairs of wall endpoints on the
@@ -869,7 +873,7 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 - `docs/`: the pictures above and the live demo. After a change, build both demos and copy
   `lagoon-apartment-tour.html` to `docs/index.html` and `reef-house-tour.html` to `docs/house.html`.
 - `plan2tour/`: the shared code. A change here reaches a project the next time it is built.
-  - `dxf.py` reads CAD drawings, `dwg.py` has a DWG converted first, `pdf.py` draws the pages of a PDF. Run the tests with `.venv/bin/python -m unittest discover tests`
+  - `dxf.py` reads CAD drawings, `dwg.py` has a DWG converted first, `pdf.py` draws the pages of a PDF and `pdf_lines.py` reads their lines. Run the tests with `.venv/bin/python -m unittest discover tests`
   - `model.py` reads and checks the plan, `stairs.py` works out the steps, `lifts.py` the shafts, `cad.py` draws it, `web.py` writes the tour
   - `doors.py` works out sliding and folding doors; `editor/walk.js` has the same sums
   - `viewer/doors.js` opens and closes the leaves in the walkthrough

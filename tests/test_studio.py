@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 import yaml
+from PIL import Image
 
 from plan2tour import cad, model, studio
 
@@ -148,6 +149,17 @@ class StudioTests(unittest.TestCase):
         read = json.loads(body)
         self.assertEqual((status, read['pages'], read['clip']), (200, 1, [0, 0, .5, .5]))
         self.assertEqual(self.request('/page', json.dumps(dict(data=data)), **{'X-Studio': ''})[0], 403)
+        job = dict(name='Flat', data=data, page=dict(number=1, clip=[0, 0, .75, 1], scale=75))
+        read = json.loads(self.request('/import', json.dumps(job))[1])
+        self.assertEqual((len(read['doc']['doors']), len(read['doc']['windows'])), (5, 10))
+        self.assertIn('wall', [k['kind'] for k in read['layers']])
+        x, y = read['doc']['reference']['origin_px']       # the page lies under the plan
+        step = read['doc']['reference']['mm_per_px']
+        dark = Image.open(io.BytesIO(base64.b64decode(read['doc']['reference']['image'].split(',')[1]))).convert('L')
+        for at, ink in (((100, 100), True), ((14900, 100), True), ((10100, 8000), True), ((-300, -300), False)):
+            self.assertEqual(dark.getpixel((round(x + at[0] / step), round(y + at[1] / step))) < 200, ink, at)
+        for wrong in (dict(scale=0), dict(scale='x'), dict(clip=[0]), dict(number=3)):
+            self.assertEqual(self.request('/import', json.dumps(dict(job, page=job['page'] | wrong)))[0], 400, wrong)
         for wrong in (dict(page=2), dict(page='x'), dict(clip=[0]), dict(clip='abcd'), dict(data='?'), dict(data='')):
             self.assertEqual(self.request('/page', json.dumps(dict(dict(data=data), **wrong)))[0], 400, wrong)
 

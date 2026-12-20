@@ -533,13 +533,14 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div id="pdfOptions" hidden>
 <div class="row"><label id="pdfPageField">Page<select id="pdfPage"></select></label>
 <label>Drawing scale 1 :<input id="pdfScale" type="number" min="1" max="5000" step="any" placeholder="100"></label></div>
+<label id="pdfModeField">Read<select id="pdfMode"><option value="lines">The lines in the PDF · most accurate</option><option value="picture">A picture of the page</option></select></label>
 <p id="pdfNote"></p>
 <div class="row"><button id="pdfCrop" aria-pressed="false">Crop to the plan</button><button id="pdfWhole">Whole page</button></div>
 </div>
-<p>Click two points on a known span, then enter its length. Or enter the full image width. Then scan or import for manual tracing.</p>
+<p id="pictureHelp">Click two points on a known span, then enter its length. Or enter the full image width. Then scan or import for manual tracing.</p>
 <div class="row"><label><span id="knownText">Full image width (mm)</span><input id="known" type="number" min="1" step="any" required></label>
 <button id="resetPoints">Use full width</button></div>
-<div class="row"><button id="detect">Detect walls, doors &amp; windows</button>
+<div class="row" id="detectRow"><button id="detect">Detect walls, doors &amp; windows</button>
 <label>Ink threshold<select id="ink"><option value="90">Dark only</option><option value="155" selected>Standard</option><option value="210">Include faint lines</option></select></label></div>
 <div id="reviewDetection" hidden>
 <strong id="matchCount" role="status"></strong>
@@ -550,15 +551,15 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 </div>
 <div id="cadOptions">
 <div class="row"><label>What to import<select id="cadMode"><option value="all">All layers</option><option value="one">Walls from one layer</option></select></label><label>Drawing units<select id="units"><option value="1">Millimetres</option><option value="10">Centimetres</option><option value="100">Decimetres</option><option value="1000">Metres</option><option value="25.4">Inches</option><option value="304.8">Feet</option></select></label></div>
-<div id="cadAll" hidden>
-<ul id="cadChecks"></ul>
-<details id="cadLayers"><summary>Layers in this drawing</summary><p>Change what a layer holds if it was read wrongly. The preview is read again.</p><div id="layerKinds"></div></details>
-</div>
 <div id="cadOne">
 <div class="row"><label>Wall layer<select id="cadLayer"></select></label><label>Closed outlines<select id="styleMode"><option value="line">Wall centrelines</option><option value="fill">Fill orthogonal outlines</option></select></label></div>
 <label>Line thickness (mm)<input id="thickness" type="number" min="1" max="2000" value="150" required></label>
 <p>Imports straight LINE and LWPOLYLINE walls from one layer.<span id="cadOffline"> To read every layer with its doors, windows and rooms, open the project in local Studio: <code>python build.py PROJECT --studio</code>.</span></p>
 </div>
+</div>
+<div id="cadAll" hidden>
+<ul id="cadChecks"></ul>
+<details id="cadLayers"><summary>Layers in this drawing</summary><p>Change what a layer holds if it was read wrongly. The preview is read again.</p><div id="layerKinds"></div></details>
 </div>
 <label id="destinationField">Destination<select id="destination"><option value="new">New draft · one room, undo to restore current work</option><option value="current">Current floor · add walls or replace tracing image</option></select></label>
 <div id="offsets" class="row" hidden><label>Left offset (mm)<input type="number" id="offsetX" required></label><label>Top offset (mm)<input type="number" id="offsetY" required></label></div>
