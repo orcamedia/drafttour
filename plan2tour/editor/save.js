@@ -1,11 +1,12 @@
 // Save into the project folder. Only Studio can do this: an editor opened from disk exports a draft.
 const savable=()=>!!DATA.studio?.save;
 let savedStep, saving=false;
+const copies=()=>!!(DATA.studio.example||DATA.studio.locked); // this page cannot change the project itself
 const unsaved=()=>past.at(-1)!==savedStep;
 function saveButton(){
   if(!savable()) return;
-  $('save').textContent=saving?'Saving…':DATA.studio.example?'Save a copy':unsaved()?'Save':'Saved';
-  $('save').disabled=saving||!DATA.studio.example&&!unsaved();
+  $('save').textContent=saving?'Saving…':copies()?'Save a copy':unsaved()?'Save':'Saved';
+  $('save').disabled=saving||!copies()&&!unsaved();
 }
 function saveNote(heading,text,{name='',ask='',action}={}){
   $('saveHeading').textContent=heading;
@@ -21,15 +22,16 @@ function saveNote(heading,text,{name='',ask='',action}={}){
 // True once the plan is in plan.yaml. Otherwise a dialog says why not.
 async function savePlan({force=false,name}={}){
   if(saving||drag) return;
-  if(DATA.studio.example&&!name)
-    return saveNote('Save a copy','This is an example, so it stays as it is. Your version becomes a new project.',{name:'My '+all.name,ask:'Create project',action:()=>savePlan({name:$('saveName').value})});
+  if(copies()&&!name)
+    return saveNote('Save a copy',DATA.studio.example?'This is an example, so it stays as it is. Your version becomes a new project.':'Someone else is editing this project, or it changed since you opened it. Your version becomes a new project.',{name:DATA.studio.example?'My '+all.name:all.name+' copy',ask:'Create project',action:()=>savePlan({name:$('saveName').value})});
   lightGesture=finishGesture=null; // a slider that is still moving starts a new step
   const draft=yaml(),step=past.at(-1);
   saving=true;saveButton();
   try{
-    const response=await fetch(name?'/copy':'/save',{method:'POST',headers:{'X-Studio':DATA.studio.token,'Content-Type':'text/plain'},
+    const response=await fetch(name?'/copy':'/save',{method:'POST',headers:{'X-Studio':DATA.studio.token,'X-Page':DATA.studio.page||'','Content-Type':'text/plain'},
       body:JSON.stringify(name?{name,draft}:{draft,version:DATA.studio.version,force})}).catch(()=>{throw Error('Studio is not running. Choose Export YAML to keep your changes, then start Studio again.');});
     if(response.status===409) return saveNote('The plan changed on disk',await response.text()+' Replace it with this version? The other version is kept in the backups folder.',{ask:'Replace it',action:()=>savePlan({force:true})});
+    if(response.status===423) checkSeat();
     if(!response.ok) throw Error(await response.text());
     const result=await response.json();
     saved=draft;

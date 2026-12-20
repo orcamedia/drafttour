@@ -1145,6 +1145,63 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_team(self):
+        from plan2tour import places, team
+        source = Path(__file__).resolve().parents[1] / 'projects'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            data = Path(folder)
+            (data / 'projects/flat').mkdir(parents=True)
+            (data / 'projects/flat/plan.yaml').write_text((source / '_starter/plan.yaml').read_text())
+            server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            server.desk = studio.Desk(places.Shelf(data / 'projects', None, data / 'firm'), None, ['headset'], team.Team('one for all', data))
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            browser, pages, errors = runtime.chromium.launch(), [], []
+            for name in ('Aisha', 'Ben'):
+                page = browser.new_context().new_page()
+                page.set_default_timeout(20000)
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                page.on('dialog', lambda dialog: dialog.accept())
+                page.goto(f'http://127.0.0.1:{server.server_port}/p/flat/')
+                page.fill('[name=name]', name)
+                page.fill('[name=password]', 'one for all')
+                page.click('button')
+                expect(page.locator('#save')).to_be_visible()
+                if name == 'Aisha':
+                    page.wait_for_function('DATA.studio.locked===false')
+                pages.append(page)
+            a, b = pages
+            expect(b.locator('#seatHeading')).to_have_text('Aisha is editing this project')
+            b.click('#closeSeat')
+            expect(b.locator('#save')).to_have_text('Save a copy')
+            expect(b.locator('#publishTour')).to_be_hidden()
+            a.click('#add')
+            a.click('#save')
+            expect(a.locator('#save')).to_have_text('Saved')
+            b.click('#seatPill')
+            b.click('#seatTake')                           # loads the plan that Aisha saved, and keeps the seat
+            expect(b.locator('#seatPill')).to_be_hidden()
+            expect(b.locator('#save')).to_have_text('Saved')
+            a.click('#add')
+            a.click('#save')
+            expect(a.locator('#saveText')).to_contain_text('Ben is editing')
+            a.click('#closeSave')
+            expect(a.locator('#seatPill')).to_have_text('Ben is editing')
+            if a.locator('#seatDialog').is_visible():
+                a.click('#closeSeat')
+            a.click('#save')
+            a.fill('#saveName', 'Flat B')
+            a.click('#saveGo')
+            a.wait_for_url('**/p/flat-b/')
+            b.click('#home')
+            expect(b.locator('.busy')).to_have_text('Aisha is editing')
+            self.assertEqual(server.desk.studio('flat').seat.holder(), '')        # Ben left it by leaving the page
+            b.click('#out button')
+            expect(b.locator('[name=password]')).to_be_visible()
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_older_projects_can_be_moved(self):
         starter = (Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml').read_text()
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:

@@ -4,6 +4,7 @@
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:#edf2f6;color:#172f42;font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 header{background:#132f42;color:white;padding:18px 24px}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}#out{display:flex;gap:12px;align-items:center;min-width:0}#me{overflow-wrap:anywhere}#out button{background:#244458;border-color:#5c7888;color:white}.grid small.busy{color:#8a5200;font-weight:600;margin-bottom:0}
 strong{font:bold 21px Avenir,Arial;letter-spacing:-1px}strong span{color:#65deca}
 main{max-width:1080px;margin:0 auto;padding:28px 24px 60px}
 h1,h2{font-family:Avenir,Arial;margin:0 0 14px}h1{font-size:26px}h2{font-size:18px;margin-top:38px}
@@ -27,7 +28,7 @@ button.main{background:#105e57;border-color:#105e57;color:white}button.main:hove
 .grid svg{display:block;width:100%;height:140px;background:#f8fafc;padding:14px}
 .grid b,.grid small{display:block;padding:0 14px;overflow-wrap:anywhere}.grid b{margin-top:12px}.grid small{margin:3px 0 14px;color:#50677a}
 </style></head><body>
-<header><strong>plan<span>2</span>tour</strong></header>
+<header><strong>plan<span>2</span>tour</strong><form id="out" method="post" action="/logout" hidden><span id="me"></span><button>Sign out</button></form></header>
 <main>
 <h1>Projects</h1>
 <form id="start">
@@ -71,9 +72,12 @@ for(const p of DATA.projects){
   a.href='/p/'+encodeURIComponent(p.folder)+'/';
   name.textContent=p.name;
   info.textContent=[p.floors>1?p.floors+' floors':'',p.example?'':'Changed '+new Date(p.changed*1000).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}),p.sketch?'':'Needs attention'].filter(Boolean).join(' · ');
-  a.append(thumb(p.sketch),name,info);
+  a.append(thumb(p.sketch),name);
+  if(p.who&&p.who!==DATA.team){const busy=document.createElement('small');busy.className='busy';busy.textContent=p.who+' is editing';a.append(busy);}
+  a.append(info);
   $(p.example?'examples':'mine').append(a);
 }
+$('out').hidden=!DATA.team;$('me').textContent=DATA.team;
 $('place').textContent='Kept in '+DATA.folder;
 $('move').hidden=!DATA.left;
 $('moveText').textContent=(DATA.left===1?'1 project is':DATA.left+' projects are')+' still inside the program folder, where replacing the program could delete '+(DATA.left===1?'it':'them')+'. Move to '+DATA.folder+'?';

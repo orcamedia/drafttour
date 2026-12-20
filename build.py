@@ -13,6 +13,7 @@
 Projects are kept in Documents/Plan2tour/projects. For another place, set PLAN2TOUR_HOME, or add --projects some/folder to any of these.
 """
 import argparse
+import os
 import re
 import shutil
 import sys
@@ -49,6 +50,7 @@ def main():
     ap.add_argument('--pages-repo', metavar='OWNER/REPOSITORY', help='with --studio: the GitHub Pages repository that tours may be published to. Without it, publishing is off')
     ap.add_argument('--vr', action='store_true', help='show the built tour to a headset in the same Wi-Fi')
     ap.add_argument('--projects', metavar='DIR', type=Path, help='folder that holds the projects, instead of the usual one')
+    ap.add_argument('--serve', metavar='PORT', type=int, nargs='?', const=8080, help='run Studio for a team on this port of a server. The password comes from PLAN2TOUR_PASSWORD')
     a = ap.parse_args()
     if a.room and not (a.render or a.panorama):
         ap.error('--room needs --render or --panorama')
@@ -59,6 +61,12 @@ def main():
         shelf.check()
     except places.NoAccess as error:
         sys.exit(str(error))
+    if a.serve:
+        from plan2tour import studio, team
+        try:
+            return studio.serve_team(shelf, os.environ.get('PLAN2TOUR_PASSWORD', ''), a.serve)
+        except (team.TeamError, studio.StudioError, OSError) as error:
+            sys.exit(str(error))
     if (a.dxf or a.pdf) and not a.new:
         ap.error('--dxf and --pdf start a new project: add --new "Name"')
     if a.dxf and a.pdf:

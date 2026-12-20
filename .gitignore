@@ -9,3 +9,6 @@ projects/*
 projects/*/output/
 projects/*/backups/
 /.setup/
+# the team server keeps its settings and data here
+/.env
+/data/

@@ -623,6 +623,7 @@ setupDetails();
 setupPhotos();
 setupJobs();
 setupTourTests();
+setupSeat();
 setupBakes();
 setupRenders();
 setupLayers();
