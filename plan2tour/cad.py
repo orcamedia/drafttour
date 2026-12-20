@@ -109,12 +109,16 @@ def draw(m, out, stem, scale=None):
                 line(*q, 'A-DOOR')
         for q in o.arrow:
             line(*q, 'A-DOOR-SWING')
-        if o.fold:
-            a, b, c, e = o.at
-            pts = [(a, b), ((a + c) / 2, e if o.v else b), (c, e)] if not o.double else [(a, b), ((a + c) / 2, (b + e) / 2), (c, e)]
-            if o.v: pts = [(a, b), (c, (b + e) / 2), (a, e)] if not o.double else [(a, b), ((a + c) / 2, (b + e) / 2), (a, e)]
-            for (x, d), (x2, d2) in zip(pts, pts[1:]):
-                line(x, d, x2, d2, 'A-DOOR-SWING')
+        if o.fold:                                         # half open, so that the stacking end and the side show
+            for k in o.leaves:
+                if k['pair']: continue
+                (x, d), (ox, od), (sx, sd), w = k['h'], k['open'], k['shut'], k['w']
+                turn = (x + sx * w * .5 + ox * w * .866, d + sd * w * .5 + od * w * .866)
+                for (px, pd), (qx, qd) in (((x, d), turn), (turn, (x + sx * w, d + sd * w))):
+                    u, t = (qx - px) / w * 18, (qd - pd) / w * 18                  # a leaf 36 mm thick
+                    q = [(px - t, pd + u), (qx - t, qd + u), (qx + t, qd - u), (px + t, pd - u)]
+                    for a, b in zip(q, q[1:] + q[:1]):
+                        line(*a, *b, 'A-DOOR')
             continue
         for k in o.leaves:
             (x, d), (ox, od), (sx, sd), w = k['h'], k['open'], k['shut'], k['w']
