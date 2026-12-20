@@ -89,7 +89,8 @@ give Claude a floor plan and ask for a 3D tour. Without Claude, write the projec
    In Studio, choose **Lighting**, then **Make realistic light**.
 
 6. **Check the tour.** This opens it in a hidden browser, walks into every room, plays the tour and tests the phone
-   layout. It lists anything wrong and saves pictures of every view in `output/check/`:
+   layout. It lists anything wrong and saves pictures of every view in `output/check/`; `check.html` shows them together.
+   In Studio, choose **Check every room** after **Build files** or **Generate Tour**. The command line does the same:
 
        .venv/bin/python build.py acme-house --check
 
@@ -639,8 +640,8 @@ still edit, generate and download. The repository needs a branch-based
 HTTPS GitHub Pages site serving the root or `/docs`, Pages read access and permission
 to commit to the publishing branch. Workflow-based Pages deployments are unsupported.
 
-To switch features off, for example on a shared computer, set `PLAN2TOUR_OFF` to `light`, `render` or `light,render` before
-starting Studio. Their buttons disappear and Studio refuses the work.
+To switch features off, for example on a shared computer, set `PLAN2TOUR_OFF` to any of `light`, `render`, `check` and
+`headset` before starting Studio, for example `light,headset`. Their buttons disappear and Studio refuses the work.
 
 Publishing creates a new `tours/<unique-id>/index.html` on the Pages branch with your
 GitHub no-reply identity. The file includes room names, layout, notes and models. Check
@@ -790,6 +791,10 @@ The tour has a **View in VR** button on headsets such as Meta Quest. It only wor
   the same network can open the tour until you press Ctrl+C.
 
       .venv/bin/python build.py acme-house --vr
+
+  In Studio, choose **View on headset** after **Build files** or **Generate Tour**. It shows the address to type and tells you
+  when a device has opened it. **Headset on** in the header brings the window back; **Stop showing** ends it, and so does
+  closing Studio. Showing another tour replaces this one at the same address, so the headset only has to reload.
 
 - **For clients:** put `<name>-tour.html` on any `https://` web host and send the link.
 

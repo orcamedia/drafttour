@@ -40,6 +40,7 @@ function showBuilt(result){
   $('buildChecks').hidden=!checks.length;
   $('buildChecks').querySelector('ul').replaceChildren(...checks.map(text=>{const li=document.createElement('li');li.textContent=text;return li;}));
   $('buildStatus').textContent=result.files.length+' files are ready. Sheets are at 1:'+result.scale+'. The tour has '+(result.baked?'realistic':'simple')+' light.';
+  $('buildTests').hidden=false;
   $('buildFolder').textContent='Saved in '+result.folder;
 }
 function setupBuild(){
@@ -56,7 +57,7 @@ function setupBuild(){
     if((DATA.studio.example||unsaved())&&!await savePlan()) return;
     busy=$('closeBuild').disabled=true;
     $('buildList').replaceChildren();
-    $('buildChecks').hidden=true;
+    $('buildChecks').hidden=$('buildTests').hidden=true;
     $('buildFolder').textContent='';
     $('buildStatus').textContent='Making the drawings, room schedule and tours…';
     dialog.showModal();

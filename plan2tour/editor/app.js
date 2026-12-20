@@ -622,6 +622,7 @@ setupBuild();
 setupDetails();
 setupPhotos();
 setupJobs();
+setupTourTests();
 setupBakes();
 setupRenders();
 setupLayers();
