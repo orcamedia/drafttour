@@ -321,6 +321,45 @@ Moving a wall carries doors and windows that fit within its length and match bot
 Resizing a wall leaves the openings in place. Check the swing and the YAML `outside` flag
 when moving a door between interior and exterior walls.
 
+### Design assistant
+
+Open **Design assistant** in the editor sidebar. Write a request, choose
+**Preview edits** and check the scope, swatches and any green furniture footprints.
+**Apply edits** changes the draft. Undo reverses the entire request in one step.
+Cancel or change the text to discard a preview.
+
+The offline editor uses built-in English commands. Try these examples.
+
+- “Use Japandi, paint the walls sage and make it brighter”
+- “Cream walls and navy upholstery”
+- “Use oak floors and sunset lighting”
+- “Make the room cozy” for warmer light and softer shadows
+- “Furnish Living room as a study” for an available furniture layout
+
+Combine commands with commas or “and”. Use a listed colour or a six-digit hex
+colour such as `#adc8bb`. Surface changes cover the current floor and replace
+existing textures on those surfaces. Furniture colours and lighting affect all
+floors. A style combines both scopes. Layouts use one exact room name from the
+current floor and the existing clearance and route checks. No command removes
+objects, changes the structure, saves or publishes the draft.
+
+#### Optional language model in Studio
+
+For more flexible requests, run Ollama with a locally installed model. Launch
+Studio with the model name from your installation, for example
+
+```sh
+PLAN2TOUR_MODEL="your-installed-model" .venv/bin/python build.py _starter --studio
+```
+
+Select **Use Ollama** in the assistant. Studio sends the request and current
+floor's room names to the [Ollama chat endpoint](https://docs.ollama.com/api/chat)
+on `127.0.0.1:11434`. Choose a local model for private projects. The request
+omits the plan file, images and 3D models. The editor checks each proposed edit
+against supported operations and calculates furniture positions itself. Review
+the proposal for missed details or misinterpretations. Turn off Ollama to use
+the offline commands again.
+
 ### Ask an AI assistant to lay out rooms
 
 Open this checkout in Codex and use [the layout skill](.agents/skills/plan2tour-layout/SKILL.md).

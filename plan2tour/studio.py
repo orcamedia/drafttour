@@ -2,19 +2,21 @@
 import base64
 import html
 import json
+import os
 import re
 import secrets
 import subprocess
 import tempfile
 import threading
 import webbrowser
+from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
 
 import yaml
 
-from . import dxf, editor, model, models, render, web, workspace
+from . import design, dxf, editor, model, models, render, web, workspace
 
 
 class StudioError(Exception):
@@ -120,6 +122,7 @@ class Studio:
         self.lock = threading.Lock()
         self.render_lock = threading.Lock()
         self.project, self.repo = project, repo
+        self.assistant = os.environ.get("PLAN2TOUR_MODEL", "").strip()
         self.token = secrets.token_urlsafe(32)
         self.page = self.key = self.url = None
         self.draft = m if m and m.path.resolve() != (project / 'plan.yaml').resolve() else None   # opened with --draft
@@ -130,7 +133,7 @@ class Studio:
         plan = self.project / 'plan.yaml'
         seen = workspace.version(plan)                     # before reading, so that a later change is noticed
         m = self.draft or model.load(plan, self.project)
-        info = dict(token=self.token, repo=self.repo, save=True, version=seen, folder=self.project.name, example=workspace.is_example(self.project),
+        info = dict(assistant=bool(self.assistant), token=self.token, repo=self.repo, save=True, version=seen, folder=self.project.name, example=workspace.is_example(self.project),
                     draft=bool(self.draft), drawing=self.drawing[0] if self.drawing else None)
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'editor.html'
@@ -273,13 +276,21 @@ class Handler(BaseHTTPRequestHandler):
         studio = desk.holder(token)
         if self.headers.get('Host') != self.server.host or self.headers.get('Origin') != 'http://' + self.server.host or not (start or studio):
             return self.respond(403, b'Reopen the editor from your local Studio session.')
-        if self.path not in (('/new',) if start else ('/generate', '/publish', '/render', '/import', '/save', '/copy', '/drawing')):
+        if self.path not in (('/new',) if start else ('/generate', '/publish', '/render', '/import', '/design', '/save', '/copy', '/drawing')):
             return self.respond(404, b'Not found')
         try:
             length = int(self.headers.get('Content-Length', 0))
             if not 0 < length <= (64 if self.path == '/publish' else 48 * 1024 * 1024):
                 return self.respond(413, b'Empty or oversized request.')
+            if self.path == '/design' and (not studio.assistant or length > 65536):
+                return self.respond(400, b'Enable a model in Studio and use a shorter request.')
             body = self.rfile.read(length).decode('utf-8')
+            if self.path == '/design':
+                try:
+                    edits = design.suggest(body, studio.assistant)
+                    return self.respond(200, json.dumps(edits, allow_nan=False).encode(), 'application/json')
+                except (OSError, HTTPException, ValueError, TypeError, KeyError, IndexError):
+                    return self.respond(400, b'Check your Ollama model or turn off Ollama to use offline commands.')
             if self.path in ('/new', '/copy', '/save'):
                 result = desk.new(body) if start else desk.copy(body, studio.project) if self.path == '/copy' else studio.save(body)
                 return self.respond(200, json.dumps(result).encode(), 'application/json')
