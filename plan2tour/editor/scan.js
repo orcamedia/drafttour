@@ -35,6 +35,48 @@ function photoFloor(points,width,depth){
   });
 }
 
+// How far the lengths move when every tap is a little off, in mm.
+function photoError(points,width,depth,taps){
+  const lengths=ps=>{const ring=photoFloor(ps,width,depth);return ring.map((p,i)=>gapTo(p,ring[(i+1)%ring.length]));};
+  const was=lengths(points),sums=was.map(()=>0);
+  for(let i=0;i<points.length;i++)for(const k of [0,1]){
+    const moved=points.map(p=>[...p]);
+    moved[i][k]+=taps[i];
+    lengths(moved).forEach((l,j)=>sums[j]+=(l-was[j])**2);
+  }
+  return Math.sqrt(Math.max(...sums));
+}
+
+// A scan starts at the angle the phone was held. Turn the longest wall level or
+// upright, and square the walls that are only a little off, so that they can be edited as straight walls.
+function levelScan(outline,openings){
+  let long=[1,0],most=0;
+  outline.forEach((p,i)=>{
+    const q=outline[(i+1)%outline.length],l=gapTo(p,q);
+    if(l>most){most=l;long=[(q[0]-p[0])/l,(q[1]-p[1])/l];}
+  });
+  let angle=Math.atan2(long[1],long[0]);
+  angle-=Math.round(angle/(Math.PI/2))*Math.PI/2;
+  const [c,s]=[Math.cos(angle),Math.sin(angle)],[u,v]=outline[0];
+  const turn=([x,y])=>[u+(x-u)*c+(y-v)*s,v+(y-v)*c-(x-u)*s];
+  const ring=outline.map(turn),size=ring.length;
+  for(const k of [0,1]){
+    const group=ring.map((_,i)=>i);
+    ring.forEach((p,i)=>{
+      const j=(i+1)%size,off=Math.abs(ring[j][k]-p[k]);
+      if(off<=Math.min(60,gapTo(p,ring[j])*.025)){
+        const [a,b]=[group[i],group[j]];
+        group.forEach((g,n)=>{if(g===b)group[n]=a;});
+      }
+    });
+    for(const g of new Set(group)){
+      const at=group.flatMap((h,i)=>h===g?[i]:[]),mean=at.reduce((sum,i)=>sum+ring[i][k],0)/at.length;
+      for(const i of at)ring[i][k]=mean;
+    }
+  }
+  return {ring:ring.map(p=>p.map(Math.round)),openings:openings.map(o=>({...o,center:turn(o.center)}))};
+}
+
 // The scan gives interior floor corners. Offset their edges to get wall
 // centrelines and the exterior outline without shrinking the measured room.
 function scanShell(ring,thickness){
@@ -61,8 +103,10 @@ function scanDraft(input,name,thickness,ceiling){
     throw Error('Choose a Plan2Tour Scan JSON file for one room.');
   if(!Number.isInteger(thickness)||thickness<50||thickness>500||
      !Number.isInteger(ceiling)||ceiling<2100||ceiling>10000)throw Error('Check wall thickness (50–500 mm) and ceiling (2100–10000 mm).');
-  const ring=input.outline.map(p=>p.map(Math.round));
-  if(ring.length>3&&gapTo(ring[0],ring.at(-1))<1)ring.pop();
+  for(const o of input.openings)if(!point(o?.center))throw Error('Invalid opening in scan.');
+  const corners=input.outline.map(p=>p.map(Math.round));
+  if(corners.length>3&&gapTo(corners[0],corners.at(-1))<1)corners.pop();
+  const {ring,openings}=levelScan(corners,input.openings);
   if(!simpleRing(ring)||ringArea(ring)<1)throw Error('Mark a room of at least 1 m² without crossing edges.');
   const next=i=>(i+1)%ring.length;
   if(ring.reduce((sum,[x,y],i)=>sum+x*ring[next(i)][1]-y*ring[next(i)][0],0)<0)ring.reverse();
@@ -89,8 +133,9 @@ function scanDraft(input,name,thickness,ceiling){
     floor:[[outline]],roof:[[outline]],start:{at:pin,look:[pin[0]+100,pin[1]]}});
   const spans=walls.map(()=>[]);
   let skipped=0;
-  for(const opening of input.openings){
-    if(!point(opening?.center)||!['door','window','opening'].includes(opening.type)||
+  const straight=normals.map((_,i)=>ring[i][0]===ring[next(i)][0]||ring[i][1]===ring[next(i)][1]);
+  for(const opening of openings){
+    if(!['door','window','opening'].includes(opening.type)||
        !Number.isInteger(opening.width)||opening.width<200||opening.width>50000)
       throw Error('Invalid opening in scan.');
     const edge=ring.map((p,i)=>({i,...beside(opening.center,p,ring[next(i)])}))
@@ -102,27 +147,45 @@ function scanDraft(input,name,thickness,ceiling){
     const n=normals[i],p=ring[i];
     const pos=t=>shift([Math.round(p[0]+t*-n[1]+thickness*n[0]/2),Math.round(p[1]+t*n[0]+thickness*n[1]/2)]);
     const line=[...pos(a),...pos(b)];
+    // a straight wall takes a box from its inner to its outer face
+    const inner=t=>[Math.round(p[0]+t*-n[1]),Math.round(p[1]+t*n[0])],[ia,ib]=[inner(a),inner(b)];
+    const place=straight[i]?{at:bounds([ia,ib,[ia[0]+Math.round(n[0])*thickness,ia[1]+Math.round(n[1])*thickness]].map(shift))}:{line,thickness};
     if(opening.type==='window'){
       const {sill,height}=opening;
-      if(!Number.isInteger(sill)||!Number.isInteger(height)||sill<0||height<100||sill+height>ceiling){skipped++;continue;}
-      doc.windows.push({line,thickness,sill,head:sill+height});
+      const head=Math.min(ceiling,sill+height); // measured a little higher than the ceiling
+      if(!Number.isInteger(sill)||!Number.isInteger(height)||sill<0||head-sill<100){skipped++;continue;}
+      doc.windows.push({...place,sill,head});
     }else if(opening.type==='door'){
       const horizontal=Math.abs(n[1])>=Math.abs(n[0]);
       const swing=horizontal?(n[1]>0?'up':'down'):(n[0]>0?'left':'right');
       const hinge=horizontal?(n[1]>0?'right':'left'):(n[0]>0?'top':'bottom');
-      doc.doors.push({line,thickness,swing,hinge,outside:true});
+      doc.doors.push({...place,swing,hinge,outside:true});
     }
     spans[i].push({a,b,line,type:opening.type});
   }
   for(let i=0;i<walls.length;i++){
-    let from=shift(walls[i]);
-    const segment=to=>{if(gapTo(from,to)>1)doc.walls.push({path:[from,to],thickness});};
+    // Walls reach the outer corner. Upright walls stop below the level ones, as in a drawn plan.
+    const [nx,ny]=normals[i],along=[-ny,nx],half=thickness/2,level=straight[i]&&Math.abs(ny)>.5;
+    const reach=j=>{ // j is the wall beside this one
+      if(straight[i]&&straight[j]&&Math.abs(dot(normals[i],normals[j]))<.5)return level?half:-half;
+      const turn=Math.abs(dot(normals[i],normals[j])); // at a sharp corner a longer end would stick out
+      return half*Math.sqrt(Math.max(0,(1-turn)/(1+turn)));
+    };
+    const end=(p,by)=>shift(p.map((v,k)=>Math.round(v+along[k]*by)));
+    let from=end(walls[i],-reach((i+ring.length-1)%ring.length));
+    const face=shift(ring[i]),far=shift(ring[i].map((v,k)=>v+Math.round(normals[i][k])*thickness));
+    const segment=to=>{
+      if(gapTo(from,to)<=1)return;
+      if(!straight[i])return void doc.walls.push({path:[from,to],thickness});
+      const k=level?0:1,[a,b]=[from[k],to[k]].sort((m,n)=>m-n),[c,d]=[face[1-k],far[1-k]].sort((m,n)=>m-n);
+      doc.walls.push(level?[a,c,b,d]:[c,a,d,b]);
+    };
     for(const gap of spans[i].filter(s=>s.type==='opening').sort((a,b)=>a.a-b.a)){
       segment(gap.line.slice(0,2));from=gap.line.slice(2);
     }
-    segment(shift(walls[next(i)]));
+    segment(end(walls[next(i)],reach(next(i))));
   }
-  if(skipped)notes.push(skipped+' openings could not be placed. Check the scan before continuing.');
+  if(skipped)notes.push(skipped+(skipped===1?' opening':' openings')+' could not be placed. Check the scan before continuing.');
   return {doc,model,skipped};
 }
 
@@ -130,6 +193,7 @@ function applyScan({doc,model}){
   mode(false);
   remember();
   if(all.brand)doc.brand=all.brand;
+  if(DATA.studio&&!DATA.studio.example)doc.name=all.name; // the project keeps its name, the room has its own
   all=plan=doc;sheetModel=model;models=[model];floor=0;
   selected='';layer='objects';tracing=false;firstPoint=null;
   show();$('fit').click();
@@ -139,10 +203,21 @@ function applyScan({doc,model}){
 function setupRoomScan(){
   const dialog=$('scanDialog'),image=$('scanImage'),preview=$('scanPreview');
   const message=$('scanMessage'),hint=$('scanHint'),apply=$('scanApply');
-  let photo=null,scan=null,points=[],draft=null,ticket=0;
+  let photo=null,scan=null,points=[],taps=[],draft=null,ticket=0,zoomed=false;
+  const near=on=>{ // show the photo four times as large, around the last point
+    zoomed=on;
+    const view=$('scanView'),[x,y]=points.at(-1)||[photo?.width/2,photo?.height/2];
+    view.classList.toggle('near',on);
+    $('scanZoom').textContent=on?'Show whole photo':'Zoom in';
+    $('scanZoom').setAttribute('aria-pressed',on);
+    if(!on||!photo)return;
+    const m=image.getScreenCTM(),box=view.getBoundingClientRect();
+    view.scrollBy(m.a*x+m.e-box.left-box.width/2,m.d*y+m.f-box.top-box.height/2);
+  };
   const reset=()=>{
     if(photo)URL.revokeObjectURL(photo.src);
-    photo=null;scan=null;points=[];draft=null;
+    photo=null;scan=null;points=[];taps=[];draft=null;
+    near(false);
     for(const id of ['scanPhotoTools','scanFields','scanPreview'])$(id).hidden=true;
     image.replaceChildren();$('scanPlan').replaceChildren();
     message.textContent=hint.textContent='';
@@ -153,7 +228,7 @@ function setupRoomScan(){
     $('scanFields').hidden=!scan&&!photo;
     $('scanPhotoTools').hidden=!photo;
     if(photo){
-      const n=points.length,r=Math.max(photo.width,photo.height)/80;
+      const n=points.length,r=Math.max(photo.width,photo.height)/(zoomed?240:80);
       image.setAttribute('viewBox',[0,0,photo.width,photo.height].join(' '));
       image.innerHTML='<image width="'+photo.width+'" height="'+photo.height+'" href="'+photo.src+'"/>'+
         [points.slice(0,4),points.slice(4)].map((ps,k)=>{
@@ -176,16 +251,21 @@ function setupRoomScan(){
       const scale=Math.max(model.X,model.Y)/24;
       $('scanPlan').setAttribute('viewBox',[-scale*2,-scale*2,model.X+4*scale,model.Y+4*scale].join(' '));
       $('scanPlan').innerHTML='<polygon fill="white" points="'+ring.join(' ')+'"/>'+
-        doc.walls.map(w=>'<polyline points="'+w.path.join(' ')+'" stroke="#183a4d" fill="none" stroke-width="'+w.thickness+'"/>').join('')+
-        [...doc.windows,...doc.doors].map(({line:[x,y,b,d],swing})=>
-          '<path d="M'+x+' '+y+'L'+b+' '+d+'" stroke="'+(swing?'#d77221':'#198dd6')+'" stroke-width="'+scale+'"/>').join('')+
+        doc.walls.map(w=>w.path?'<polyline points="'+w.path.join(' ')+'" stroke="#183a4d" fill="none" stroke-width="'+w.thickness+'"/>':
+          '<rect x="'+w[0]+'" y="'+w[1]+'" width="'+(w[2]-w[0])+'" height="'+(w[3]-w[1])+'" fill="#183a4d"/>').join('')+
+        [...doc.windows,...doc.doors].map(({line,at,swing})=>{
+          const wide=at&&at[2]-at[0]>at[3]-at[1],[x,y,b,d]=line||(wide?[at[0],(at[1]+at[3])/2,at[2],(at[1]+at[3])/2]:[(at[0]+at[2])/2,at[1],(at[0]+at[2])/2,at[3]]);
+          return '<path d="M'+x+' '+y+'L'+b+' '+d+'" stroke="'+(swing?'#d77221':'#198dd6')+'" stroke-width="'+scale+'"/>';
+        }).join('')+
         ring.map((p,i)=>{
           const q=ring[(i+1)%ring.length],[x,y]=middle([...p,...q]);
           return '<text text-anchor="middle" x="'+x+'" y="'+y+'" font-size="'+scale+'" stroke="white" stroke-width="'+scale*.24+'" paint-order="stroke">'+Math.round(gapTo(p,q))+'</text>';
         }).join('');
       preview.hidden=false;
-      message.textContent=ringArea(ring).toFixed(2)+' m² · '+ring.length+' sides · '+doc.doors.length+' doors (orange) · '+
-        doc.windows.length+' windows (blue). '+doc.notes.join(' ');
+      const some=(n,what)=>n+' '+what+(n===1?'':'s');
+      const off=photo&&Math.ceil(photoError(points,+$('refWidth').value,+$('refDepth').value,taps)/10)*10;
+      message.textContent=ringArea(ring).toFixed(2)+' m² · '+ring.length+' sides · '+some(doc.doors.length,'door')+' (orange) · '+
+        some(doc.windows.length,'window')+' (blue). '+(photo?'Lengths can be off by about '+off+' mm from tapping alone. '+(off<=100?'':(zoomed?'Use':'Zoom in to mark the corners, use')+' a larger reference or take the photo from higher up. '):'')+doc.notes.join(' ');
       apply.disabled=false;
     }catch(e){message.textContent=e.message;}
   }
@@ -219,12 +299,13 @@ function setupRoomScan(){
   dialog.onkeydown=e=>e.stopPropagation();
   dialog.onclose=()=>{ticket++;reset();};
   $('scanCancel').onclick=()=>dialog.close();
-  $('undoPoint').onclick=()=>{points.pop();draw();};
+  $('undoPoint').onclick=()=>{points.pop();taps.pop();draw();};
+  $('scanZoom').onclick=()=>{near(!zoomed);draw();};
   image.onclick=e=>{
     if(!photo||points.length>=68)return;
     const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(image.getScreenCTM().inverse());
     if(p.x<0||p.y<0||p.x>photo.width||p.y>photo.height)return;
-    points.push([p.x,p.y]);draw();
+    points.push([p.x,p.y]);taps.push(2/(image.getScreenCTM().a||1));draw(); // a finger or mouse is about 2 screen pixels off
   };
   for(const id of ['scanName','scanThickness','scanHeight','refWidth','refDepth'])$(id).oninput=draw;
   apply.onclick=()=>{if(draft){applyScan(draft);dialog.close();}};

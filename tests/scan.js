@@ -22,6 +22,21 @@ assert.throws(()=>bad([[0,0],[5000,3000],[0,3000],[5000,0]]));
 assert.throws(()=>bad([[0,0],[5000,0],[1,NaN]]));
 assert.throws(()=>bad(Array(65).fill([0,0])));
 assert.throws(()=>scanDraft({},'Example',100,2700));
+// A crooked scan is turned level, and its straight walls and openings become boxes that fill the outline.
+const tilt=(p,a)=>[Math.round(p[0]*Math.cos(a)-p[1]*Math.sin(a)),Math.round(p[0]*Math.sin(a)+p[1]*Math.cos(a))];
+for(const a of [0,.4,-1.1,2.9]){
+  const {doc,skipped}=scanDraft({...sourceScan,outline:sourceScan.outline.map(p=>tilt(p,a)),openings:sourceScan.openings.map(o=>({...o,center:tilt(o.center,a)}))},'Tilted',100,2750);
+  assert.equal(skipped,0);
+  assert.ok(doc.walls.length===4&&doc.walls.every(Array.isArray));
+  assert.ok(doc.doors[0].at&&doc.windows[0].at);
+  const size=([x,y,b,d])=>(b-x)*(d-y)/1e6;
+  assert.ok(Math.abs(doc.walls.reduce((n,w)=>n+size(w),0)-(ringArea(doc.outline)-ringArea(doc.rooms[0].shape)))<.02);
+}
+// A window measured a little higher than the ceiling stays. Vague taps are reported.
+const tall=scanDraft({...sourceScan,openings:[{type:'window',center:[0,-1800],width:1500,sill:0,height:2756}]},'Tall',100,2750);
+assert.equal(tall.doc.windows[0].head,2750);
+const seen=[...ref,...outline].map(project),vague=t=>photoError(seen,2000,1000,seen.map(()=>t));
+assert.ok(vague(2)>3*vague(.5)&&vague(.5)>0);
 const missed=scanDraft({...sourceScan,openings:[...sourceScan.openings,...sourceScan.openings]},'Example',100,2700);
 assert.equal(missed.skipped,2);
 const angled=scanDraft({...sourceScan,outline:restored,openings:[{type:'opening',width:800,center:[2000,0]}]},'Study',150,2600);

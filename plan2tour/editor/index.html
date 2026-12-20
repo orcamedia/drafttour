@@ -214,7 +214,8 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 .scanPick:focus-within{outline:3px solid #16af9d}
 .scanPick input{position:absolute;inset:0;height:100%;margin:0;opacity:0;cursor:pointer}
 #scanImage,#scanPlan{display:block;width:100%;height:clamp(180px,38dvh,380px);background:#edf2f6;border-radius:8px;margin:8px 0}
-#scanImage{cursor:crosshair;touch-action:manipulation}
+#scanView{overflow:auto;height:clamp(200px,42dvh,420px);margin:8px 0;border-radius:8px;background:#edf2f6}
+#scanImage{cursor:crosshair;touch-action:manipulation;height:100%;margin:0}#scanView.near #scanImage{width:400%;height:400%}
 #scanMessage{color:#125950}
 #renderDialog{width:min(460px,95vw)}
 #renderDialog h2{margin-top:0}
@@ -383,13 +384,13 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <label class="scanPick">Camera<input id="scanCamera" type="file" accept="image/*" capture="environment"></label>
 <label class="scanPick">Photo<input id="scanPhoto" type="file" accept="image/*"></label>
 </div>
-<p>For a photo, include every floor corner and a large rectangular reference such as a measured rug. Use a high angle and avoid wide-angle distortion.</p>
+<p>For a photo, include every floor corner and a large rectangular reference such as a measured rug. Use a high angle and avoid wide-angle distortion. Zoom in to mark each corner exactly.</p>
 <div id="scanPhotoTools" hidden>
 <div class="row"><label>Reference width (mm)<input type="number" id="refWidth" placeholder="Edge 1–2"></label>
 <label>Depth (mm)<input type="number" id="refDepth" placeholder="Edge 2–3"></label></div>
 <p id="scanHint" role="status"></p>
-<svg id="scanImage" aria-label="Mark the reference and floor corners"></svg>
-<button id="undoPoint">Undo last point</button></div>
+<div id="scanView"><svg id="scanImage" aria-label="Mark the reference and floor corners"></svg></div>
+<div class="row"><button id="undoPoint">Undo last point</button><button id="scanZoom" aria-pressed="false">Zoom in</button></div></div>
 <div id="scanFields" hidden>
 <label>Room name<input id="scanName" maxlength="80" placeholder="Scanned room"></label>
 <div class="row"><label>Ceiling (mm)<input id="scanHeight" type="number" value="2700"></label>
