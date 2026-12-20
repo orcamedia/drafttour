@@ -8,6 +8,7 @@ import struct
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 from http.server import ThreadingHTTPServer
 
 from playwright.sync_api import expect, sync_playwright
@@ -671,6 +672,16 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#summary')).not_to_contain_text('windows')
             page.select_option('#cadMode', 'all')
             expect(page.locator('#summary')).to_contain_text('windows')
+            (base / 'flat.dwg').write_bytes(b'AC1032 a closed drawing')
+            with patch('plan2tour.dwg.converter', return_value=None):
+                page.set_input_files('#file', base / 'flat.dwg')
+                expect(page.locator('#importError')).to_contain_text('ODA File Converter')
+                expect(page.locator('#importNow')).to_be_disabled()
+            with patch('plan2tour.dwg.to_dxf', return_value=(base / 'flat.dxf').read_bytes()):
+                page.set_input_files('#file', base / 'flat.dwg')
+                expect(page.locator('#importNow')).to_be_enabled(timeout=20000)
+                expect(page.locator('#cadMode')).to_be_disabled()
+                expect(page.locator('#importError')).to_be_empty()
             page.click('#importNow')
             expect(page.locator('#title')).to_have_text('flat')
             expect(page.locator('#drawing image')).to_be_visible()

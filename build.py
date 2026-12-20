@@ -25,7 +25,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('project', nargs='?', help='folder name inside projects/')
     ap.add_argument('--new', metavar='NAME', help='start a new project')
-    ap.add_argument('--dxf', metavar='FILE', type=Path, help='with --new: read walls, doors, windows, rooms and furniture from a DXF drawing')
+    ap.add_argument('--dxf', '--dwg', dest='dxf', metavar='FILE', type=Path, help='with --new: read walls, doors, windows, rooms and furniture from a DXF drawing, or from a DWG if a converter is installed')
     ap.add_argument('--units', choices=list(dxf.UNITS), help='with --dxf: the unit it was drawn in, if it is guessed wrong')
     ap.add_argument('--layer', metavar='NAME=KIND', action='append', default=[], help='with --dxf: what a layer or block holds: ' + ', '.join(dxf.KINDS) + '. Can be repeated')
     ap.add_argument('--bake', action='store_true', help='work out the realistic light in Blender')

@@ -30,7 +30,8 @@ it is the reference for the format. Replace the example's contents, do not add t
   Then go to step 3 and compare closely. Work through every `check:` line and the comments under `items`, fix where
   open-plan rooms were divided, and ask for the heights. If no walls are found, use the printed layer list with
   `--layer "NAME=wall"`. A wrong overall size means a wrong unit: add `--units`. To import again, delete the new project
-  folder first, but only if nobody has edited it. A DWG has to be saved as DXF by the person first.
+  folder first, but only if nobody has edited it. A DWG can be given to `--dxf` too if the ODA File
+  Converter or LibreDWG is installed. If not, the person installs one or saves the DWG as DXF.
 - The DXF draft also has angled and curved walls, sliding and folding doors, and stairs. Check these by eye:
   - Stairs are written as comments, because a plan with one floor cannot have them. Put them in the lower of the two floors
     and take the `#` away. Where `CHECK up` is written, the direction is a guess: look at the drawing or ask.

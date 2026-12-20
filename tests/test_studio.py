@@ -117,6 +117,19 @@ class StudioTests(unittest.TestCase):
         self.assertIsNone(self.session.page)
         self.assertEqual(self.request('/generate', 'x', **{'X-Client-Packet': '1', 'X-Studio': 'wrong'})[0], 403)
 
+    def test_import_dwg(self):
+        data = base64.b64encode(b'AC1032 a closed drawing').decode()
+        with tempfile.TemporaryDirectory() as folder:
+            cad.draw(model.load(self.project.parent / 'lagoon-apartment/plan.yaml'), Path(folder), 'flat')
+            drawing = (Path(folder) / 'flat.dxf').read_bytes()
+        with patch('plan2tour.dwg.converter', return_value=None):
+            read = json.loads(self.request('/import', json.dumps(dict(name='Flat', data=data)))[1])
+        self.assertIn('ODA File Converter', read['error'])
+        self.assertEqual(read['layers'], [])
+        with patch('plan2tour.dwg.to_dxf', return_value=drawing):
+            read = json.loads(self.request('/import', json.dumps(dict(name='Flat', data=data)))[1])
+        self.assertTrue(read['doc']['walls'] and read['doc']['doors'])
+
     def test_import_every_layer(self):
         with tempfile.TemporaryDirectory() as folder:
             cad.draw(model.load(self.project.parent / 'lagoon-apartment/plan.yaml'), Path(folder), 'flat')

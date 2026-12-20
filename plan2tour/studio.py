@@ -78,7 +78,7 @@ def plain(text):
 
 
 def read_drawing(body):
-    """Read every layer of a DXF with the same importer as build.py --dxf. Nothing is saved in the project."""
+    """Read every layer of a DXF or DWG with the same importer as build.py --dxf. Nothing is saved in the project."""
     job = json.loads(body)
     kinds, units = job.get('layers') or {}, job.get('units') or None
     if not isinstance(kinds, dict) or set(kinds.values()) - set(dxf.KINDS) or units not in (None, *dxf.UNITS):
@@ -218,8 +218,8 @@ class Desk:
         drawing = None
         if job.get('drawing'):
             ending = Path(str(job['drawing']['name'])).suffix.lower()
-            if ending not in ('.dxf', '.png', '.jpg', '.jpeg', '.webp'):
-                raise StudioError('Choose a DXF, PNG, JPEG or WebP drawing.')
+            if ending not in ('.dxf', '.dwg', '.png', '.jpg', '.jpeg', '.webp'):
+                raise StudioError('Choose a DXF, DWG, PNG, JPEG or WebP drawing.')
             drawing = ending, base64.b64decode(job['drawing']['data'], validate=True)
         folder = self.create(job['name'])
         self.studio(folder).drawing = drawing
