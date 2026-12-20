@@ -91,8 +91,13 @@ function stairPreview(){
   }catch(e){$('stairStats').textContent=e.message;}
   draw();
 }
+// Stairs read from a scan that were not placed yet. They are chosen as f0, f1, ...
+function foundStairs(){
+  return (M.found||[]).filter(({at})=>!(plan.stairs||[]).some(s=>overlaps(s.at,at)));
+}
+const stairSlot=()=>$('stairIndex').value[0]==='f'?(plan.stairs||[]).length:Number($('stairIndex').value);
 function chooseStair(index){
-  const s=plan.stairs?.[index];
+  const placed=plan.stairs?.[index], read=String(index)[0]==='f'?foundStairs()[String(index).slice(1)]:null, s=placed||read;
   $('stairIndex').value=String(index);
   $('stairShape').value=s?.shape||'straight';
   $('stairUp').value=s?.up||'up';
@@ -100,9 +105,10 @@ function chooseStair(index){
   $('flightWidth').value=s?.width??'';
   const [x,y,b,d]=s?.at||[Math.round(X/2)-500,Math.round(Y/2)-2000,Math.round(X/2)+500,Math.round(Y/2)+2000];
   stairFields.forEach((id,i)=>$(id).value=[x,y,b-x,d-y][i]);
-  $('deleteStair').disabled=!s;
-  $('saveStair').textContent=s?'Update stairs':'Add stairs';
-  $('floorNote').textContent='';
+  $('deleteStair').disabled=!placed;
+  $('saveStair').textContent=placed?'Update stairs':'Add stairs';
+  $('floorNote').textContent=read?'Read from the scan. '+(read.sure?'Check the size and direction':'The scan does not show which way is up, so check the direction')+
+    (read.note?', '+read.note:'')+'. Then choose Add stairs.':'';
   stairPreview();
 }
 function stairOverlay(){
@@ -187,7 +193,7 @@ function validateLanding(s,index){
   }finally{({floor,plan,M,obstacles}=saved);}
 }
 function saveStair(remove){
-  const stairs=[...(plan.stairs||[])],i=Number($('stairIndex').value);
+  const stairs=[...(plan.stairs||[])],i=stairSlot();
   if(remove) stairs.splice(i,1);
   else{
     const spec=stairInput();
@@ -207,12 +213,12 @@ function syncLevels(){
   $('levelName').value=M.title;
   $('levelHeight').value=levelRise(floor);
   $('stairTools').hidden=top;
-  $('floorNote').textContent=top?'Add a floor above this one, then connect them from here.':'';
+  $('floorNote').textContent=top?'Add a floor above this one, then connect them from here.'+(foundStairs().length?' The scan shows '+(foundStairs().length>1?foundStairs().length+' staircases.':'a staircase.'):''):'';
   if(!top){
-    const stairs=plan.stairs||[];
+    const stairs=plan.stairs||[], found=foundStairs();
     $('stairTarget').textContent='Stairs to '+models[floor+1].title;
-    $('stairIndex').replaceChildren(...stairs.map((s,i)=>new Option('Stair '+(i+1)+' · '+(s.shape||'straight').toUpperCase(),i)),new Option('New staircase',stairs.length));
-    chooseStair(0);
+    $('stairIndex').replaceChildren(...stairs.map((s,i)=>new Option('Stair '+(i+1)+' · '+(s.shape||'straight').toUpperCase(),i)),...found.map((s,i)=>new Option('From the scan · '+s.shape.toUpperCase(),'f'+i)),new Option('New staircase',stairs.length));
+    chooseStair(stairs.length||!found.length?0:'f0');
   }
 }
 function showLevels(open){
@@ -244,6 +250,11 @@ function setupLevels(){
     $('stairW').value=unit[up][0]?l:w;
     $('stairD').value=unit[up][0]?w:l;
     centreStair({x:(x+b)/2,y:(y+d)/2});
+  };
+  $('turnStair').onclick=()=>{ // start at the other end
+    const s=reversedStair(stairInput());
+    $('stairUp').value=s.up;$('stairTurn').value=s.turn;
+    stairPreview();
   };
   $('saveStair').onclick=action(()=>saveStair(false));
   $('deleteStair').onclick=action(()=>saveStair(true));

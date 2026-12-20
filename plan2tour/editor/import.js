@@ -70,6 +70,7 @@ function fitPlan(){
       const {mm_per_px:k,origin_px:[i,j]}=all.reference;
       all.reference={...all.reference,origin_px:[i+x/k,j+y/k]};
     }
+    if(M.found) model.found=M.found.map(s=>({...s,at:box(s.at)}));
     plan=all;sheetModel=model;models=[model];selected='';tracing=false;firstPoint=null;
     show();
   });
@@ -103,9 +104,14 @@ function applyImport(spec){
   for(const key of ['doors','windows']){
     if(openings[key].length) (plan[key]??=[]).push(...openings[key]);
   }
+  const stairs=(spec.stairs||[]).map(({excluded,...s})=>({...s,at:slide(s.at,left,top)}));
+  if(stairs.length||M?.found&&!fresh&&walls.length){ // they wait for a floor to lead to
+    models=models.map((m,i)=>i===floor?{...m,found:stairs}:m);
+    if(sheetModel&&floor===0) sheetModel=models[0];
+  }
   selected='';layer='objects';tracing=!!reference&&!walls.length;firstPoint=null;
   show();$('fit').click();
-  $('hint').textContent=tracing?'Pick two points to trace a wall · Escape to stop':walls.length+' editable wall objects imported';
+  $('hint').textContent=tracing?'Pick two points to trace a wall · Escape to stop':walls.length+' editable wall objects imported'+(stairs.length?' · '+stairs.length+(stairs.length>1?' staircases':' staircase')+' found, see Floors & stairs':'');
 }
 function previewImage(){
   const {image}=pendingFile,w=image.naturalWidth,h=image.naturalHeight;
@@ -253,8 +259,9 @@ function setupImport(){
       const id=e.target.dataset.match;
       if(id===undefined)return;
       const [i,j]=id.split(':');
-      const wall=pendingFile.matches[i];
-      const mark=j===undefined?wall:wall.openings[j];
+      const {matches}=pendingFile;
+      const mark=i==='s'?matches.stairs[j]:j===undefined?matches[i]:matches[i].openings[j];
+      if(mark.unknown) return;
       mark.excluded=!mark.excluded;
       previewImport();
       return;

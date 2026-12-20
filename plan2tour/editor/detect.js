@@ -9,10 +9,11 @@ function readInk(image,threshold){
   ctx.fillStyle='white';
   ctx.fillRect(0,0,w,h);
   ctx.drawImage(image,0,0,w,h);
-  return {ink:findInk(ctx.getImageData(0,0,w,h).data,threshold),w,h};
+  const rgba=ctx.getImageData(0,0,w,h).data;
+  return {ink:findInk(rgba,threshold),faint:threshold<210?findInk(rgba,210):null,w,h}; // steps are often light grey
 }
-function detectImage(image,scale,threshold,{ink,w,h}=readInk(image,threshold)){
-  return detectPlan(ink,w,h,image.naturalWidth*scale/w,image.naturalHeight*scale/h);
+function detectImage(image,scale,threshold,{ink,faint,w,h}=readInk(image,threshold)){
+  return detectPlan(ink,w,h,image.naturalWidth*scale/w,image.naturalHeight*scale/h,faint);
 }
 
 // Ink is darker than the paper. On a dark background, as in a CAD program, it is
@@ -34,7 +35,11 @@ function findInk(rgba,threshold){
   return ink;
 }
 
-function detectPlan(ink,w,h,sx,sy=sx){
+function detectPlan(ink,w,h,sx,sy=sx,faint=null){
+  const steps=scanStairs(ink,w,h,sx,sy,faint), walls=detectWalls(steps.ink,w,h,sx,sy);
+  return Object.assign(walls,{stairs:steps.finish(walls)});
+}
+function detectWalls(ink,w,h,sx,sy){
   const walls=scanWalls(ink,w,h,sx,sy), slants=findSlants(ink,w,h,(sx+sy)/2,walls);
   if(!slants.length) return walls;
   // Beside an angled wall a straight one ends at an angle as well. Read them again with that in mind.
@@ -209,7 +214,7 @@ function scanWalls(ink,w,h,sx,sy,{slanted=false,bevelled=slanted}={}){
 }
 
 function selectedGeometry(matches){
-  const geometry={walls:[],doors:[],windows:[]};
+  const geometry={walls:[],doors:[],windows:[],stairs:(matches.stairs||[]).filter(s=>!s.excluded)};
   for(const wall of matches){
     if(wall.excluded) continue;
     geometry.walls.push(wall.at||{path:wall.path,thickness:wall.thickness});
@@ -223,12 +228,12 @@ function selectedGeometry(matches){
 function reviewDetection(){
   const matches=pendingFile?.matches;
   $('reviewDetection').hidden=!matches;
-  $('detect').textContent=matches?'Scan again':'Detect walls, doors & windows';
+  $('detect').textContent=matches?'Scan again':'Detect walls, doors, windows & stairs';
   if(!matches) return;
-  const {walls,doors,windows}=selectedGeometry(matches);
+  const {walls,doors,windows,stairs}=selectedGeometry(matches);
   const count=(rows,label)=>rows.length+' '+label+(rows.length===1?'':'s');
   $('matchCount').textContent=matches.length?
-    [count(walls,'wall'),count(doors,'door'),count(windows,'window')].join(' · '):
+    [count(walls,'wall'),count(doors,'door'),count(windows,'window'),...(matches.stairs?.length?[count(stairs,'staircase')]:[])].join(' · '):
     'No matches. Check the scale, change the ink threshold or trace manually.';
   const overlay=[];
   function mark(object,index,kind,hidden){
@@ -244,6 +249,13 @@ function reviewDetection(){
   matches.forEach((wall,i)=>mark(wall,i,'walls',wall.excluded));
   matches.forEach((wall,i)=>{
     if(!wall.excluded) wall.openings.forEach((o,j)=>mark(o,i+':'+j,o.kind,o.excluded));
+  });
+  matches.stairs?.forEach((s,i)=>{ // the walking line, with an arrow pointing up
+    const [x,y,b,d]=s.at;
+    let way='',ring=[[x,y],[b,y],[b,d],[x,d]];
+    if(!s.unknown) try{const made=staircase(s,3000);ring=made.hole;way=made.symbol.slice(s.shape==='straight'?-3:s.shape==='u'?-7:-6).map(([x,y,b,d])=>'M'+x+' '+y+'L'+b+' '+d).join('');}catch{}
+    overlay.push(`<polygon data-match="s:${i}" points="${ring.join(' ')}" fill="#8b3fc6" fill-opacity="${s.excluded?.06:.3}" stroke="#8b3fc6" stroke-width="2" vector-effect="non-scaling-stroke" ${s.excluded?'stroke-dasharray="3 3"':''}><title>Stairs · ${s.unknown?s.note:(s.sure?'up':'check which way is up:')+' '+s.up}</title></polygon>`+
+      (s.excluded?'':`<path d="${way}" fill="none" stroke="#5d1c90" stroke-width="3" vector-effect="non-scaling-stroke" pointer-events="none"/>`));
   });
   $('paper').insertAdjacentHTML('beforeend','<g transform="scale('+(1/pendingFile.scale)+')">'+overlay.join('')+'</g>');
 }

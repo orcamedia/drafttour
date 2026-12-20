@@ -7,7 +7,7 @@ from playwright.sync_api import expect, sync_playwright
 from PIL import Image, ImageDraw, ImageOps
 import yaml
 
-from plan2tour import cad, editor, model
+from plan2tour import cad, editor, model, stairs
 
 
 class EditorBrowser(unittest.TestCase):
@@ -357,6 +357,85 @@ class EditorBrowser(unittest.TestCase):
             text = {line.strip() for line in after.splitlines()}
             kept = before.split('\ntour:')[0]                                 # the new room joins the tour
             self.assertEqual([line for line in kept.splitlines() if line.strip() and line.strip() not in text], [])
+            browser.close()
+
+    def test_stairs_from_a_scan(self):
+        root = Path(__file__).resolve().parents[1]
+
+        def scan(specs, arrow=True, tiles=False):
+            sheet = Image.new('RGB', (1160, 960), 'white')                 # 10 mm to a pixel, the building starts at 800, 800
+            pen = ImageDraw.Draw(sheet)
+            at = lambda *v: [(u + 800) / 10 for u in v]
+            for wall in [(0, 0, 10000, 200), (0, 7800, 10000, 8000), (0, 0, 200, 8000), (9800, 0, 10000, 8000)]:
+                pen.rectangle(at(*wall), fill='black')
+            for spec in specs:
+                made = stairs.build(spec['at'], spec['up'], spec.get('shape', 'straight'), spec.get('turn', 'right'), spec.get('width'), 3000)
+                lines = stairs.symbol(made)
+                for line in lines if arrow else lines[:-2]:
+                    pen.line(at(*line), fill=(120, 120, 120))
+            for i in range(11 if tiles else 0):
+                pen.line(at(6000 + 300 * i, 1000, 6000 + 300 * i, 4000), fill='black')
+                pen.line(at(6000, 1000 + 300 * i, 9000, 1000 + 300 * i), fill='black')
+            return sheet
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            browser = runtime.chromium.launch()
+            editor.write(model.load(root / 'projects/lagoon-apartment/plan.yaml'), base / 'editor.html')
+            page = browser.new_page()
+            page.set_content((base / 'editor.html').read_text())
+            page.set_default_timeout(5000)
+
+            def read(sheet):
+                sheet.save(base / 'scan.png')
+                page.click('#importFile')
+                page.set_input_files('#file', base / 'scan.png')
+                expect(page.locator('#paper image')).to_be_visible()
+                page.fill('#known', str(sheet.width * 10))
+                page.click('#detect')
+                expect(page.locator('#matchCount')).to_contain_text('4 walls · 0 doors')   # steps are not walls
+                return page.evaluate('pendingFile.matches.stairs')
+            for shape, at, width in (('straight', [2000, 1500, 3000, 5700], None), ('u', [200, 200, 2300, 3700], None), ('l', [3000, 2000, 6200, 5200], 1000)):
+                for up in stairs.AHEAD:
+                    for turn in ('left', 'right') if shape != 'straight' else (None,):
+                        box = at if up in ('up', 'down') else [at[1], at[0], at[3], at[2]]
+                        spec = {k: v for k, v in dict(at=box, up=up, shape=shape, turn=turn, width=width).items() if v}
+                        with self.subTest(**spec):
+                            [found] = read(scan([spec]))
+                            self.assertEqual((found['shape'], found['up'], found.get('turn'), found['sure']), (shape, up, turn, True))
+                            self.assertLess(max(abs(a - b - 800) for a, b in zip(found['at'], box)), 45)
+                            page.click('#cancelImport')
+            self.assertEqual(read(scan([], tiles=True)), [])
+            page.click('#cancelImport')
+
+            # it waits as a comment, and is offered once there is a floor above
+            spec = dict(at=[2000, 1500, 3000, 5700], up='up')
+            [found] = read(scan([spec], arrow=False))
+            self.assertFalse(found['sure'])
+            page.click('#importNow')
+
+            def export():
+                with page.expect_download() as download:
+                    page.click('#export')
+                return download.value.path().read_text()
+            waiting = export()
+            self.assertIn('# stairs:', waiting)
+            self.assertIn('check which way is up', waiting)
+            self.assertNotIn('stairs', yaml.safe_load(waiting))
+            page.click('#browseLevels')
+            expect(page.locator('#floorNote')).to_contain_text('The scan shows a staircase')
+            page.click('#addLevel')
+            page.select_option('#floor', '0')
+            expect(page.locator('#floorNote')).to_contain_text('check the direction')
+            if page.input_value('#stairUp') == 'down':
+                page.click('#turnStair')
+            page.click('#saveStair')
+            expect(page.locator('#floorNote')).to_contain_text('Connected')
+            done = export()
+            self.assertNotIn('# stairs:', done)
+            (base / 'draft.yaml').write_text(done)
+            [made] = model.load(base / 'draft.yaml').floors[0].stairs
+            self.assertLess(max(abs(a - b) for a, b in zip(made.at, spec['at'])), 45)
+            self.assertGreater(made.line[0][1], made.line[-1][1])          # climbs up the page
             browser.close()
 
     def test_crooked_scan(self):

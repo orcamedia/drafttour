@@ -325,7 +325,7 @@ function levelsYaml(){
   return lines(all,...(sheetModel?[]:[raw,source.plan])).join('\n')+'\nfloors:\n'+
     all.floors.map((f,i)=>'  - '+lines(f,...was(i)).join('').trimEnd().replaceAll('\n','\n    ')+'\n').join('\n');
 }
-function yaml(){
+function planYaml(){
   if(all.floors&&models!==DATA.models) return levelsYaml();
   if(sheetModel) return Object.entries(all).map(([k,v])=>k+': '+JSON.stringify(v)).join('\n')+'\n';
   const fields={...source.plan};
@@ -338,6 +338,13 @@ function yaml(){
   const floors='floors:\n'+all.floors.map((f,i)=>'  - '+section(f,raw.floors[i],source.floors[i]).join('').trimEnd().replaceAll('\n','\n    ')+'\n').join('\n');
   return Object.values({...fields,floors}).join('\n');
 }
+// Stairs from a scan that have no floor to lead to yet are kept as comments, as build.py --dxf does.
+function yaml(){
+  const notes=models.flatMap((m,i)=>(m.found||[]).filter(({at})=>!(planAt(i).stairs||[]).some(s=>overlaps(s.at,at))).map(({sure,steps,note,...s})=>
+    '#   - '+JSON.stringify(s)+(sure?'':'  # check which way is up')+(note?'  # '+note:'')));
+  return planYaml()+(notes.length?'\n# Stairs found in the scan. They need a floor to lead to: put these lines in the lower of the two floors.\n# stairs:\n'+notes.join('\n')+'\n':'');
+}
+const planAt=i=>all.floors?.[i]||all;
 let saved=yaml();
 window.addEventListener('beforeunload',e=>{if(yaml()!==saved){e.preventDefault();e.returnValue='';}});
 $('export').onclick=()=>{
