@@ -44,11 +44,16 @@ def write(m, dest, tour, sheets, photos=()):
         row['height'] = schedule.high(row['ceiling'])[0]
     images = {}
     for name, path in photos:
-        if name not in {r['room'] for r in rooms}:
+        full = [f"{r['floor']} / {r['room']}" for r in rooms]
+        found = [i for i, r in enumerate(rooms) if name in (r['room'], full[i])]
+        if not found:
             raise ValueError(f'Unknown photo room: {name}')
-        if name in images:
+        if len(found) > 1:
+            raise ValueError(f'Several rooms are called {name}. ' + (
+                'Add the floor, for example "' + full[found[0]] + '"' if len({full[i] for i in found}) > 1 else 'Give them different names in the plan'))
+        if found[0] in images:
             raise ValueError(f'Duplicate photo for {name}')
-        images[name] = picture(path)
+        images[found[0]] = picture(path)
     pages = []
     for i, (floor, (folder, stem)) in enumerate(zip(m.floors, sheets, strict=True)):
         pages.append(dict(title=floor.title or f'Floor {i+1}', gross=round(floor.gross, 2),
@@ -67,9 +72,10 @@ def studio_page(m):
     with tempfile.TemporaryDirectory() as folder:
         out = Path(folder)
         sheets = []
+        scale = None if len(m.floors) == 1 else max(f.scale or cad.fit(f) for f in m.floors)  # all floors at the same scale
         for i, floor in enumerate(m.floors):
             stem = f'floor-{i+1}'
-            cad.draw(floor, out, stem)
+            cad.draw(floor, out, stem, scale)
             sheets.append((out, stem))
         web.write(m, out/'tour.html')
         write(m, out/'packet.html', out/'tour.html', sheets)

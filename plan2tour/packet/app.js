@@ -98,7 +98,7 @@ function loadTour(){
 async function view(live,index){
   const id=++request;
   const room=rooms[index];
-  const embedded=room&&Object.hasOwn(data.images,room.room);
+  const embedded=room&&Object.hasOwn(data.images,index);
   if(!live){
     $('photo').hidden=true;
     $('caption').textContent='Preparing room view…';
@@ -117,7 +117,7 @@ async function view(live,index){
       const url=await w.__view.roomPhoto(index);
       if(id!==request)return;
       $('photo').src=url;
-    }else $('photo').src=data.images[room.room];
+    }else $('photo').src=data.images[index];
     $('photo').alt=title(room);
     $('photo').hidden=false;
     $('caption').textContent=title(room)+(embedded?' · Embedded image':' · View from the 3D model');

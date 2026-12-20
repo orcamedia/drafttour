@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from PIL import Image
 from plan2tour import model, packet, schedule, web
@@ -34,6 +35,30 @@ class ClientPacket(unittest.TestCase):
             if shutil.which('node'):
                 subprocess.run(['node', ROOT/'tests/packet.cjs', path], check=True, timeout=25)
 
+    def test_same_room_name_on_two_floors(self):
+        m = model.load(ROOT/'projects/reef-house/plan.yaml')
+        m.floors[1].rooms[2].name = 'Study'
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder)
+            Image.new('RGB', (10, 8)).save(out/'plan.png')
+            (out/'plan.pdf').write_bytes(b'%PDF')
+            (out/'tour.html').write_text('tour')
+            args = m, out/'client.html', out/'tour.html', [(out, 'plan')]*2
+            with self.assertRaisesRegex(ValueError, 'Ground floor / Study'):
+                packet.write(*args, [('Study', out/'plan.png')])
+            packet.write(*args, [('First floor / Study', out/'plan.png')])
+            page = (out/'client.html').read_text()
+            payload = json.loads(re.search(r'<script id="payload" type="application/json">(.*?)</script>', page)[1])
+            self.assertEqual(list(payload['images']), ['7'])
+            self.assertEqual((payload['rooms'][7]['floor'], payload['rooms'][7]['room']), ('First floor', 'Study'))
+
+    def test_floors_share_one_scale(self):
+        m = model.load(ROOT/'projects/reef-house/plan.yaml')
+        with patch.object(packet.cad, 'fit', side_effect=[50, 100]), patch.object(packet.cad, 'draw') as draw, \
+                patch.object(packet, 'write', side_effect=lambda m, dest, *rest: dest.write_bytes(b'page')):
+            packet.studio_page(m)
+        self.assertEqual([c.args[3] for c in draw.call_args_list], [100, 100])
+
     def test_explicit_photos(self):
         m = model.load(ROOT/'projects/_starter/plan.yaml')
         with tempfile.TemporaryDirectory() as folder:
@@ -52,4 +77,5 @@ class ClientPacket(unittest.TestCase):
             packet.write(*args, [('Bedroom', image)])
             page = (out/'client.html').read_text()
             self.assertNotIn(m.name, page)
-            self.assertIn('"Bedroom":"data:image/jpeg;base64,', page)
+            place = [r.name for r in m.rooms].index('Bedroom')
+            self.assertTrue(f'"images":{{"{place}":"data:image/jpeg;base64,' in page)

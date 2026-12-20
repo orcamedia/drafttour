@@ -627,7 +627,7 @@ interactive walkthrough. The editable DXF stays in the project output.
 
 **3D photos** generates a still from each room's walkthrough viewpoint on demand.
 Use `--packet-photo "Room name" path/to/image.png` once per room to include your
-own renders. Only explicitly selected images are embedded. Live 3D and generated
+own renders. If two floors use the same room name, write `"First floor / Bathroom"`. Only explicitly selected images are embedded. Live 3D and generated
 views need WebGL. The plan, areas, inventory, supplied photos and review work
 without it.
 
