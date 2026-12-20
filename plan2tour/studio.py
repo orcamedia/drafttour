@@ -134,6 +134,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(413, b'Empty or oversized request.')
             body = self.rfile.read(length).decode('utf-8')
             if self.path == '/generate':
+                if self.headers.get('X-Client-Packet') == '1':
+                    from .packet import studio_page
+                    m = model.parse(model.read_yaml(body), Path('draft.yaml'), studio.project)
+                    with studio.lock:
+                        page = studio_page(m)
+                    return self.respond(200, page, 'text/html; charset=utf-8')
                 page, key = studio.build(body)
                 return self.respond(200, page, 'text/html; charset=utf-8', key)
             url = studio.share(body)

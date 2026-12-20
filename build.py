@@ -31,6 +31,8 @@ def main():
     ap.add_argument('--samples', type=int, default=256, help='bake quality: 64 is a quick look, 256 is normal')
     ap.add_argument('--check', action='store_true', help='open the finished tour and test every room, the walk and the phone layout')
     ap.add_argument('--edit', action='store_true', help='generate an offline visual editor beside the tour')
+    ap.add_argument('--packet', action='store_true', help='also write a single client HTML with plans, room views, inventory, live tour and sign-off')
+    ap.add_argument('--packet-photo', nargs=2, action='append', metavar=('ROOM', 'IMAGE'), help='embed a room render in the packet (repeat for other rooms)')
     ap.add_argument('--review', action='store_true', help='also write a second tour on which a client can pin comments and sign off')
     ap.add_argument('--draft', type=Path, help='build an exported YAML draft into output/draft without replacing plan.yaml')
     ap.add_argument('--studio', action='store_true', help='open the local editor with GitHub Pages publishing')
@@ -100,9 +102,10 @@ def main():
         from plan2tour import editor
         editor.write(m, out / 'editor.html')
     stem = a.project.strip('_') + '-floor-plan'
-    scales = []
+    scales, sheets = [], []
     for f in m.floors:                                     # one sheet for each floor, all at the same scale
         name = stem + ('-' + (re.sub(r'[^a-z0-9]+', '-', f.title.lower()).strip('-') or str(f.level + 1)) if f.title else '')
+        sheets.append((out, name))
         scales.append(cad.draw(f, out, name, None if len(m.floors) == 1 else max(q.scale or cad.fit(q) for q in m.floors)))
     schedule.write(m, out, a.project.strip('_') + '-room-schedule')
     try:
@@ -111,6 +114,12 @@ def main():
         sys.exit(f'Light bake failed: {e}')
     tour = out / (a.project.strip('_') + '-tour.html')
     web.write(m, tour, light)
+    if a.packet or a.packet_photo:
+        from plan2tour import packet
+        try:
+            packet.write(m, out / (a.project.strip('_') + '-packet.html'), tour, sheets, a.packet_photo or [])
+        except (ValueError, OSError) as error:
+            sys.exit(f'Cannot build client packet: {error}')
     if a.review:
         web.write(m, out / (a.project.strip('_') + '-review.html'), light, review=True)
     for f in m.floors:

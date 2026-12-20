@@ -519,6 +519,34 @@ The tour has a **View in VR** button on headsets such as Meta Quest. It only wor
 With hand tracking, pinch instead of pressing the trigger. Seated visitors are raised to standing eye height.
 The VR part is `plan2tour/viewer/vr.js`. `build.py --check` does not test it.
 
+## Client packet in one HTML file
+
+In Studio, choose **Generate Tour** and then **Download client packet**. It uses
+the current draft and keeps the packet local. **Publish & Share** still publishes
+only the ordinary tour. You can also build the packet from a project or an
+editor export with `--draft`.
+
+    .venv/bin/python build.py lagoon-apartment --packet
+    .venv/bin/python build.py lagoon-apartment --packet --packet-photo "Living room" living-room.png
+
+Send `output/lagoon-apartment-packet.html` on its own. Open it in a browser
+that runs JavaScript. Some phone attachment previews only show a static page.
+The packet includes the measured sheet and downloadable A3 PDF per floor,
+room dimensions and areas, furniture quantities and sizes, room views and the
+interactive walkthrough. The editable DXF stays in the project output.
+
+**3D photos** generates a still from each room's walkthrough viewpoint on demand.
+Use `--packet-photo "Room name" path/to/image.png` once per room to include your
+own renders. Only explicitly selected images are embedded. Live 3D and generated
+views need WebGL. The plan, areas, inventory, supplied photos and review work
+without it.
+
+In **Review**, add comments for a room or the whole project, enter a name,
+then approve or request changes. Choose **Download reviewed HTML** and send
+the saved copy back. Open it to read the comments and dated decision. Each copy
+is independent. There is no server sync or automatic submission. The typed
+decision is editable feedback and anyone with the file can reopen it.
+
 ## Client review
 
 The normal tour is only for viewing. To collect comments and a sign-off, build a second one:
@@ -546,6 +574,7 @@ host it behind a password. The name is what the client typed, not a checked iden
 | `<name>-room-schedule.pdf`, `.png` and `.csv` | Room names, sizes, areas, finishes and ceiling heights, in mm and feet |
 | With several floors | One drawing and sheet for each floor, with the floor's name at the end. The schedule covers the whole building |
 | `<name>-tour.html` | The tour, all in one file. Send it, host it or double-click it. Works offline and asks no other website for anything |
+| `<name>-packet.html` | With `--packet`, a single client presentation with measured plans, areas, furniture, photos, Live 3D and review |
 | `<name>-review.html` | With `--review`: the same tour, plus comment pins and sign-off |
 | `check-against-original.png` | Tracing check, only with `reference` |
 

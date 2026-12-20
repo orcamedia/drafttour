@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Client packet</title>
+<style>
+*{box-sizing:border-box;min-width:0} [hidden]{display:none!important}
+:root{--ink:#192f33;--muted:#506669;--line:#d5dfda;--green:#00685c}
+body{margin:0;color:var(--ink);background:#f4f6f2;font:16px/1.48 system-ui,sans-serif;overflow-wrap:anywhere}
+header{background:#132f33;color:#fff;padding:22px max(16px,calc((100vw - 1080px)/2))}
+h1,h2,h3,p{margin:0}h1{font:normal clamp(28px,5vw,42px)/1.15 Georgia,serif;margin:6px 0}
+small{color:var(--muted)}header small{color:#a1dfca;font-weight:650;letter-spacing:.15em;text-transform:uppercase;font-size:11px}
+header p{color:#d5e7e3;font-size:14px}
+nav{position:sticky;top:0;display:flex;justify-content:center;background:white;z-index:2;border-bottom:1px solid var(--line)}
+button,select,input,textarea,a{color:inherit;font:inherit;background:white;border:1px solid #bbc9c5;border-radius:9px;padding:9px 13px}
+button,a{cursor:pointer;text-decoration:none;font-weight:600;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+button:disabled{opacity:.45;cursor:default}button:hover:not(:disabled),a:hover{background:#e2f1ec;color:var(--ink)}
+:focus-visible{outline:3px solid #c28025;outline-offset:2px}
+nav button{flex:1;max-width:180px;border:0;border-bottom:3px solid transparent;border-radius:0;padding:12px 4px;font-size:15px;color:var(--muted)}
+nav button[aria-pressed=true]{border-color:var(--green);color:var(--green);background:#eff8f5}
+main{max-width:1112px;margin:0 auto;padding:22px 16px 52px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap;margin-bottom:14px}
+h2{font:normal 26px Georgia,serif}h3{font-size:17px}.bar h2{margin-right:auto}
+.primary{background:var(--green);color:white;border-color:var(--green)}
+.surface{background:white;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+#sheet{overflow:auto;max-height:72dvh}img{display:block;width:100%}
+#sheet.zoom img{width:2400px}#sheet.zoom{cursor:grab}
+#plans p,#photos p,#review p,#furniture p,#areas p{color:var(--muted);margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:14px}
+article{padding:18px}article small{display:block;margin-top:4px}article strong{color:var(--green);font-size:20px}article button{margin-top:12px;font-size:14px}
+.line{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.line:last-child{border:0}
+.line span:last-child{flex:none;max-width:45%;text-align:right}
+#review{max-width:710px;margin:auto}#review .surface{padding:20px;margin-top:16px}
+label{display:block;font-weight:600;margin-bottom:13px}
+input,textarea,#review select{display:block;width:100%;margin-top:5px;font-weight:400}textarea{resize:vertical}
+#comments{padding:0;list-style:none}#comments li{border-top:1px solid var(--line);padding:14px 0;white-space:pre-wrap}
+#comments button{margin-top:6px;font-size:14px}#status{font-weight:600;color:var(--green)}
+iframe{border:0;display:block;width:100%;height:100%}
+#live{position:fixed;inset:0;background:white;z-index:4;display:flex;flex-direction:column}
+#live .bar{margin:0;background:var(--ink);padding:5px 12px;color:white}
+#live button{background:transparent;border:0;color:white}#live button:hover{color:#ade3d3}
+#live.offscreen{top:0;left:-2500px;width:960px;height:720px;visibility:hidden}
+body:has(#live:not([hidden]):not(.offscreen)){overflow:hidden}
+@media(max-width:620px){nav button{font-size:12px;line-height:1.2;padding:11px 1px;min-height:50px}
+nav button:nth-child(4){flex:1.38}main{padding:16px 12px 36px}.bar h2{width:100%}header{padding-block:16px}
+#review .surface,article{padding:14px}#sheet.zoom img{width:1750px}.bar select{flex:1}}
+</style></head>
+<body>
+<header><small>Client packet</small><h1 id="project"></h1><p id="summary"></p></header>
+<nav aria-label="Client packet">
+<button data-page="plans">Plans</button><button data-page="areas">Areas</button>
+<button data-page="photos">3D photos</button><button data-page="furniture">Furniture</button>
+<button data-page="live">Live 3D</button><button data-page="review">Review</button>
+</nav>
+<main>
+<section id="plans">
+<div class="bar"><h2>Measured plan</h2><select id="level" aria-label="Floor"></select><button id="zoom">Zoom in</button><a id="pdf" download>Save A3 PDF</a></div>
+<div class="surface" id="sheet" tabindex="0"><img id="drawing" alt="Measured floor plan"></div>
+<p>Zoom in and scroll to read dimensions. Save the original A3 sheet for printing.</p>
+</section>
+<section id="areas" hidden><h2>Room areas</h2><p id="totals"></p><div class="grid" id="schedule"></div><p>~ marks approximate dimensions. Irregular rooms show their overall extents.</p></section>
+<section id="photos" hidden>
+<div class="bar"><h2>3D photos</h2><select id="scene" aria-label="Room photo"></select><button id="visit" class="primary">Walk inside</button></div>
+<img class="surface" id="photo" alt="Room view" hidden><p id="caption" role="status"></p>
+</section>
+<section id="furniture" hidden><h2>Furniture</h2><p id="quantities"></p><div id="inventory" class="grid"></div></section>
+<section id="review" hidden>
+<h2>Comments &amp; sign-off</h2>
+<p>Save a reviewed copy and send it back. Your comments and decision stay on this page until you download the file.</p>
+<div class="surface"><ul id="comments"></ul>
+<div id="composer">
+<label>Comment on<select id="subject"><option value="">Whole project</option></select></label>
+<label>Comment<textarea id="message" rows="3" maxlength="500" placeholder="What would you like to change?"></textarea></label>
+<button id="add">Add comment</button>
+</div></div>
+<div class="surface"><p id="status" role="status"></p>
+<label>Your name<input id="name" maxlength="80" autocomplete="name"></label>
+<div class="bar"><button id="changes">Request changes</button><button id="approve" class="primary">Approve packet</button><button id="reopen" hidden>Reopen review</button></div>
+<small>A typed decision records feedback for this packet. Anyone with the file can reopen the review.</small>
+</div>
+<p role="alert" id="error"></p>
+<button id="download" class="primary">Download reviewed HTML</button>
+</section>
+</main>
+<section id="live" hidden><div class="bar"><button id="back">← Back to packet</button><span>Live 3D</span></div><iframe title="Interactive walkthrough" allow="fullscreen; xr-spatial-tracking"></iframe></section>
+<script id="feedback" type="application/json">null</script>
+<script id="payload" type="application/json">PACKET_DATA</script>
+<script>/*PACKET_JS*/</script>
+</body></html>

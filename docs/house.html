@@ -1091,7 +1091,10 @@ const hitAt = (cx, cy) => { const floor = floorAt(cx, cy), list = FL.flatMap(f =
   if (!hit) return floor && { x: floor[0], d: floor[1], y: 0, room: roomBy(...floor), wall: false };
   const x = hit.point.x * 1000, d = hit.point.z * 1000, n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld); if (n.dot(ray.ray.direction) > 0) n.negate();
   const room = roomAt(x + n.x * 100, d + n.z * 100) || roomBy(x, d); return { x, d, y: (hit.point.y - F.y) * 1000, room, wall: Math.abs(n.y) < .5 && roomAt(x - n.x * 200, d - n.z * 200) !== room }; };
-window.__view = { $, esc, say, proj, many: MANY, floor: () => F.i, mode: () => mode, setFloor, canvas: () => cv, size: () => [W, Hh], hit: hitAt,
+window.__view = { $, esc, say, proj,
+  // Capture the rendered frame before WebGL releases its drawing buffer.
+  roomPhoto: async i => { await ready; enter(ROOMS[i]); size(); aim(); rend.render(scene, cam); return cv.toDataURL('image/jpeg', .88); },
+  many: MANY, floor: () => F.i, mode: () => mode, setFloor, canvas: () => cv, size: () => [W, Hh], hit: hitAt,
   stand: (x, d) => { setMode('walk'); [me.x, me.d] = near(x, d); say(''); redraw(); }, lookAt: (x, d) => { if (mode === 'walk') setMode('over'); tween({ ...V, y: F.y, x: M(x), z: M(d), span: Math.max(6, V.span * .7) }); } };
 window.__kit = { vr: vr.state, quality: quality.state, floors: FL.map(f => f.P.title), floor: () => F.i, height: () => F.y + M(me.h), setFloor, stairs: STAIRS.length, lifts: LIFTS.map(l => l.floors.map(f => f.i)),
   ride: (i, from, to) => { const l = LIFTS[i]; setMode('walk'); setFloor(from); [me.x, me.d] = near(...l.front); if (!callLift(l, FL[to])) return { floor: F.i, free: false }; let n = 0; do step(.05); while ((ride || path || todo.length) && ++n < 1200); return { floor: F.i, free: ok(me.x, me.d), out: !inLift(l, me.x, me.d) }; },

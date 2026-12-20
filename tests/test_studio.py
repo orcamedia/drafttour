@@ -88,3 +88,14 @@ class StudioTests(unittest.TestCase):
         key = self.request('/generate', yaml.safe_dump(self.raw))[3]
         self.assertEqual(self.request('/publish', key)[0], 400)
         self.assertEqual(gh.call_count, 1)
+
+    def test_packet_is_private(self):
+        self.raw['name'] = 'Edited client packet'
+        status, page, mime = self.request('/generate', yaml.safe_dump(self.raw), **{'X-Client-Packet': '1'})
+        self.assertEqual(status, 200)
+        self.assertIn('text/html', mime)
+        self.assertIn(b'Edited client packet', page)
+        self.assertIn(b'Download reviewed HTML', page)
+        self.assertNotIn(self.session.token.encode(), page)
+        self.assertIsNone(self.session.page)
+        self.assertEqual(self.request('/generate', 'x', **{'X-Client-Packet': '1', 'X-Studio': 'wrong'})[0], 403)
