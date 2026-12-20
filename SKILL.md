@@ -8,6 +8,10 @@ description: Turn a floor plan (image, PDF, CAD file or written measurements) in
 You write one file, `plan.yaml`. The scripts in this skill's folder (called SKILL below) do the rest. Do not edit the
 scripts for a normal job, and keep the person's project in their own folder, not in the skill.
 
+For a furniture layout from a written brief, follow the [layout skill](.agents/skills/plan2tour-layout/SKILL.md)
+once the room geometry is available. It includes a model catalogue and a placement checker.
+For an existing plan, start there and skip tracing.
+
 ## Set up once
 
 If `SKILL/.venv` is missing, follow "Install" in `SKILL/README.md`. Then, from the person's working folder:
@@ -108,7 +112,10 @@ Changing only `exposure` reuses the existing bake. The tour uses live lighting u
 ## 6. Hand over
 
 - Give the paths of the DXF, PDF, room schedule and `-tour.html`, and list the assumptions from `notes`. If `brand` is set, the sheets and the tour carry the firm name, logo and disclaimer.
-- For comments and sign-off, build with `--review` and hand over `-review.html`. The client downloads a `.json` file and sends
+- For a single offline client presentation, build with `--packet` and deliver `-packet.html`. Include optional stills with
+  `--packet-photo "Room name" image.png` per room. Clients can comment and sign off under Review, then use Download reviewed HTML
+  and send that copy back. The original stays unchanged.
+- For pinned comments and sign-off, build with `--review` and hand over `-review.html`. The client downloads a `.json` file and sends
   it back. The page is not protected, so say that anyone who has it can see the plan.
 - The tour is one file that opens with a double-click. VR works only from an `https://` address. `--vr` serves the tour
   to a headset on the same Wi-Fi until it is stopped: run it only when the person asks, and tell them that anyone on

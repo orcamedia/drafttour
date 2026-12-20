@@ -88,8 +88,8 @@ function offlineTour(){
 }
 
 let tourResult=null;
-async function studioRequest(action,body){
-  const response=await fetch('/'+action,{method:'POST',headers:{'X-Studio':DATA.studio.token,'Content-Type':'text/plain'},body});
+async function studioRequest(action,body,headers={}){
+  const response=await fetch('/'+action,{method:'POST',headers:{...headers,'X-Studio':DATA.studio.token,'Content-Type':'text/plain'},body});
   if(!response.ok) throw Error(await response.text());
   return response;
 }
@@ -97,7 +97,7 @@ async function studioRequest(action,body){
 function setupTours(){
   const dialog=$('tourDialog'),status=$('tourStatus');
   const busy=on=>{
-    for(const id of ['generateTour','downloadTour','publishTour','confirmPublish','closeTour']) $(id).disabled=on;
+    for(const id of ['clientPacket','generateTour','downloadTour','publishTour','confirmPublish','closeTour']) $(id).disabled=on;
     dialog.oncancel=e=>{if(on)e.preventDefault();};
   };
   const showLink=url=>{
@@ -110,6 +110,7 @@ function setupTours(){
   async function open(action){
     if(drag||dialog.open)return;
     if(walking) stopSteps();
+    $('clientPacket').hidden=true;
     for(const id of ['tourReady','sharedTour','confirmPublish','offlineShare','publishNote']) $(id).hidden=true;
     $('tourHeading').textContent=action==='publish'?'Publish & Share':action==='download'?'Download Tour':'Generate Tour';
     status.textContent='Building the current floor plan…';
@@ -129,6 +130,7 @@ function setupTours(){
       $('previewTour').href=$('saveTour').href=url;
       $('saveTour').download=name;
       $('tourReady').hidden=false;
+      $('clientPacket').hidden=!DATA.studio;
       status.textContent=name+' · '+(blob.size/1048576).toFixed(1)+' MB · Ready to view';
       if(action==='download') $('saveTour').click();
       if(action==='publish'){
@@ -145,6 +147,18 @@ function setupTours(){
     }catch(error){status.textContent=error.message;}
     finally{busy(false);}
   }
+  $('clientPacket').onclick=async()=>{
+    busy(true);
+    status.textContent='Preparing measured sheets and client packet…';
+    try{
+      const response=await studioRequest('generate',tourResult.draft,{'X-Client-Packet':'1'});
+      const url=URL.createObjectURL(await response.blob()),link=document.createElement('a');
+      link.href=url;link.download=tourResult.name.replace(/-tour.html$/,'-packet.html');
+      link.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
+      status.textContent='Client packet ready. Send the downloaded HTML to your client.';
+    }catch(error){status.textContent=error.message;}
+    finally{busy(false);}
+  };
   $('generateTour').onclick=()=>open('generate');
   $('downloadTour').onclick=()=>open('download');
   $('publishTour').onclick=()=>open('publish');

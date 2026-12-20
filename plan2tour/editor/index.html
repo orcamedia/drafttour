@@ -110,6 +110,12 @@ dialog p{margin:8px 0 12px}
 #drop{width:100%;padding:16px;background:#ecfaf6;border:2px dashed #44887d;overflow-wrap:anywhere}
 #summary{font:12px Menlo,monospace;color:#00695d}
 #importError{color:#ac2d19}
+#cadChecks{margin:8px 0;padding:10px 10px 10px 28px;background:#fff6e5;border-radius:8px;font-size:13px;max-height:150px;overflow:auto}
+#cadChecks li+li{margin-top:6px}
+#layerKinds{max-height:220px;overflow:auto}
+#layerKinds label{display:flex;align-items:center;gap:8px;margin:4px 0}
+#layerKinds span{flex:1;min-width:0;overflow-wrap:anywhere}
+#layerKinds select{flex:none;width:150px;margin:0}
 #importNow{background:#105e57;color:white}
 #opacity{padding:0;accent-color:#008977}
 #referenceTools button{padding:6px}
@@ -155,6 +161,11 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #catalogControls button{flex:1;padding:7px;font-size:12px}
 @media(max-height:500px) and (min-width:751px){#catalogList{grid-template-columns:1fr 1fr}#catalogList small{font-size:9px}.pieceArt{height:66px}}
 #browseFurniture{margin-bottom:6px}
+#autoFurnish{width:100%;margin-bottom:6px;color:#105e54;background:#ebfaf6;border-color:#93cfc3}
+#furnishPlan{display:block;width:100%;height:clamp(150px,38dvh,340px);background:#edf2f6;border-radius:8px}
+#applyLayout:enabled{background:#007769;color:white;border-color:#007769}
+#furnishDialog .row{flex-wrap:wrap}
+#furnishDialog .row>*{flex:1 1 115px}
 #browseMaterials{background:#e4f1f0;color:#16495a}
 #browseMaterials:hover{color:white}
 #finishTargets,#swatches{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
@@ -215,6 +226,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <dialog id="tourDialog" aria-labelledby="tourHeading">
 <h2 id="tourHeading">Generate Tour</h2>
 <p id="tourStatus" role="status"></p>
+<button id="clientPacket" hidden>Download client packet</button>
 <div id="tourReady" class="row" hidden><a id="previewTour" target="_blank" rel="noopener">Open tour ↗</a><a id="saveTour" download>Download HTML</a></div>
 <div id="publishNote" hidden>Publish this tour publicly to GitHub Pages?
 <p>This creates a file in <b id="publishTarget"></b> and a permanent commit. Anyone can access the layout, room names and embedded models. Check the project notes and model licences before sharing. The tracing image and draft YAML stay local.</p></div>
@@ -308,6 +320,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div id="properties">
 <button id="browseLevels" aria-controls="floorPanel"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 6l10-4 10 4-10 4zM2 11l10 4 10-4M2 16l10 4 10-4"/></svg>Floors, stairs &amp; lifts<span>→</span></button>
 <button id="browseFurniture" aria-controls="catalog" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 10V6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4M4 19v2m16-2v2M6 14h12v-2a2 2 0 0 1 4 0v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 4 0z"/></svg>3D furniture<span>→</span></button>
+<button id="autoFurnish" aria-haspopup="dialog">Auto-furnish room</button>
 <button id="browseMaterials" aria-controls="materials" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>Materials<span>→</span></button>
 <button id="browseLighting" aria-controls="lightingPanel" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3"/></svg>Lighting<span>→</span></button>
 <button id="roomImages" aria-haspopup="dialog"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg>Renders &amp; 360°<span>→</span></button>
@@ -334,11 +347,22 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <p>Export a draft, then build with <code>--draft</code> to check walking routes and generate the finished tour.</p>
 </details></div></aside></main>
 <div id="dropShade" hidden>Drop a floor plan or 3D model</div>
+<dialog id="furnishDialog" aria-labelledby="furnishTitle">
+<h2 id="furnishTitle">Auto-furnish room</h2>
+<div class="row">
+<label>Room<select id="furnishRoom"></select></label>
+<label>Room use<select id="furnishUse"></select></label>
+</div>
+<svg id="furnishPlan" role="img" aria-label="Floor plan with proposed furniture highlighted in green"></svg>
+<p id="furnishSummary" role="status"></p>
+<p>Green pieces are new. Existing furniture stays in place. Layouts that would block the way to a room, stairs, a lift or an outside door are left out.</p>
+<div class="row"><button id="cancelLayout">Cancel</button><button id="nextLayout">Next option</button><button id="applyLayout">Apply layout</button></div>
+</dialog>
 <dialog id="importDialog" aria-labelledby="importTitle">
 <h2 id="importTitle">Import floor plan</h2>
 <input type="file" id="file" accept=".png,.jpg,.jpeg,.webp,.dxf" hidden>
 <button id="drop">Drop a drawing here or choose a file</button>
-<p>PNG, JPEG, WebP or text DXF · 16 MB maximum · Processed on this device</p>
+<p>PNG, JPEG, WebP or DXF · 16 MB maximum · Processed on this device</p>
 <div id="settings" hidden>
 <svg id="paper" aria-label="Drawing preview"></svg>
 <p id="summary"></p>
@@ -356,17 +380,23 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 </div>
 </div>
 <div id="cadOptions">
-<div class="row"><label>Wall layer<select id="cadLayer"></select></label><label>Drawing units<select id="units"><option value="1">Millimetres</option><option value="10">Centimetres</option><option value="1000">Metres</option><option value="25.4">Inches</option><option value="304.8">Feet</option></select></label></div>
-<div class="row"><label>Closed outlines<select id="styleMode"><option value="line">Wall centrelines</option><option value="fill">Fill orthogonal outlines</option></select></label>
-<label>Line thickness (mm)<input id="thickness" type="number" min="1" max="2000" value="150" required></label></div>
-<p>Imports straight LINE and LWPOLYLINE walls from one layer. For blocks, doors, windows and rooms use the Python --dxf importer.</p>
+<div class="row"><label>What to import<select id="cadMode"><option value="all">All layers</option><option value="one">Walls from one layer</option></select></label><label>Drawing units<select id="units"><option value="1">Millimetres</option><option value="10">Centimetres</option><option value="100">Decimetres</option><option value="1000">Metres</option><option value="25.4">Inches</option><option value="304.8">Feet</option></select></label></div>
+<div id="cadAll" hidden>
+<ul id="cadChecks"></ul>
+<details id="cadLayers"><summary>Layers in this drawing</summary><p>Change what a layer holds if it was read wrongly. The preview is read again.</p><div id="layerKinds"></div></details>
 </div>
-<label>Destination<select id="destination"><option value="new">New draft · one room, undo to restore current work</option><option value="current">Current floor · add walls or replace tracing image</option></select></label>
+<div id="cadOne">
+<div class="row"><label>Wall layer<select id="cadLayer"></select></label><label>Closed outlines<select id="styleMode"><option value="line">Wall centrelines</option><option value="fill">Fill orthogonal outlines</option></select></label></div>
+<label>Line thickness (mm)<input id="thickness" type="number" min="1" max="2000" value="150" required></label>
+<p>Imports straight LINE and LWPOLYLINE walls from one layer.<span id="cadOffline"> To read every layer with its doors, windows and rooms, open the project in local Studio: <code>python build.py PROJECT --studio</code>.</span></p>
+</div>
+</div>
+<label id="destinationField">Destination<select id="destination"><option value="new">New draft · one room, undo to restore current work</option><option value="current">Current floor · add walls or replace tracing image</option></select></label>
 <div id="offsets" class="row" hidden><label>Left offset (mm)<input type="number" id="offsetX" required></label><label>Top offset (mm)<input type="number" id="offsetY" required></label></div>
 </div>
 <p id="importError" role="alert"></p>
 <div class="row"><button id="cancelImport">Cancel</button><button id="importNow" disabled>Import plan</button></div>
 </dialog>
 
-<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--detect--><!--import--><!--tour--><!--gltf--><!--furniture--><!--materials--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--app-->
+<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--detect--><!--import--><!--tour--><!--gltf--><!--furniture--><!--furnish--><!--materials--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--app-->
 </html>

@@ -2,7 +2,7 @@
 // Python importer handles blocks, room recognition, recovery and binary DXFs.
 const dxfUnits={1:25.4,2:304.8,4:1,5:10,6:1000};
 function parseDrawing(text){
-  if(text.includes('\0')) throw Error('Binary DXF needs the Python --dxf importer.');
+  if(text.includes('\0')) throw Error('Binary DXF can only be imported with All layers in local Studio.');
   const lines=text.replace(/^\uFEFF/,'').split(/\r\n?|\n/);
   let section='',entity=null,unit=0,skipped=0,vertices=0;
   const paths=[];
@@ -34,14 +34,14 @@ function parseDrawing(text){
     if(entity.kind==='LINE'||entity.kind==='LWPOLYLINE'){
       const points=entity.points;
       if(code===10||code===11&&entity.kind==='LINE'){
-        if(++vertices>30000) throw Error('Too many vertices for the offline editor. Use the Python --dxf importer.');
+        if(++vertices>30000) throw Error('Too many vertices for the offline editor. Use All layers in local Studio.');
         points.push([Number(value)]);
       }
       if((code===20||code===21&&entity.kind==='LINE')&&points.length) points.at(-1)[1]=Number(value);
     }
   }
   finish();
-  if(!paths.length) throw Error('No straight LINE or LWPOLYLINE entities found in model space. Try the Python --dxf importer.');
+  if(!paths.length) throw Error('No straight LINE or LWPOLYLINE entities found in model space. Use All layers in local Studio.');
   return {paths,unit,skipped};
 }
 

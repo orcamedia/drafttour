@@ -151,7 +151,7 @@ function refresh(){
   historyButtons();
   $('referenceTools').hidden=!isRaster(plan.reference?.image);
   $('trace').classList.toggle('active',tracing);
-  $('fitPlan').hidden=!sheetModel||!!all.floors||!plan.walls.length;
+  $('fitPlan').hidden=!sheetModel||!!M.grid||!!all.floors||!plan.walls.length;
   $('trace').setAttribute('aria-pressed',String(tracing));
   layerUI();
   $('objects').replaceChildren(new Option(layer==='rooms'?'Select a room':layer==='outline'?'Select an edge or corner':layer==='dimensions'?'Select a dimension':'Select an object',''),...entries().map(o=>new Option(o.name,o.id)));
@@ -198,6 +198,11 @@ function symbol(o){
   return `<g transform="rotate(${a.angle||0} ${x+w/2} ${y+h/2})">`+rect(a.type==='plant'?'#d6ecde':a.type==='rug'?'#f2e9da':'#e1e9ec')+
     `<path transform="translate(${x+w/2} ${y+h/2}) rotate(${-90*turn}) scale(${sx} ${sy})" d="${exact?original.svg+original.detail:shapes[a.type]}" fill="none" stroke="#446273" stroke-width="15"/></g>`;
 }
+function structureSymbols(){
+  return M.columns.map(([x,y,w,h])=>`<rect x="${x-w/2}" y="${y-h/2}" width="${w}" height="${h}" fill="#516475"/>`).join('')+
+    M.stairs.map(q=>`<path d="${q.symbol.map(([a,b,c,d])=>`M${a} ${b}L${c} ${d}`).join('')}" stroke="#8fa3b0" stroke-width="18" fill="none"/>`).join('')+
+    M.voids.map(q=>`<polygon points="${q.ring.join(' ')}" fill="#dfe7ec" stroke="#8fa3b0" stroke-width="18" stroke-dasharray="90 60"/>`).join('');
+}
 function draw(){
   if(drawing.hidden===true || $('preview').classList.contains('active')) return renderModel();
   const measuring=layer!=='objects';
@@ -210,9 +215,7 @@ function draw(){
     <polygon points="${M.outline.join(' ')}" fill="white" stroke="#9badb9" stroke-width="12"/>
     <rect x="${-span*5}" y="${-span*5}" width="${span*11}" height="${span*11}" fill="url(#grid)"/>`+
     referenceLayer()+
-    M.columns.map(([x,y,w,h])=>`<rect x="${x-w/2}" y="${y-h/2}" width="${w}" height="${h}" fill="#516475"/>`).join('')+
-    M.stairs.map(q=>`<path d="${q.symbol.map(([a,b,c,d])=>`M${a} ${b}L${c} ${d}`).join('')}" stroke="#8fa3b0" stroke-width="18" fill="none"/>`).join('')+
-    M.voids.map(q=>`<polygon points="${q.ring.join(' ')}" fill="#dfe7ec" stroke="#8fa3b0" stroke-width="18" stroke-dasharray="90 60"/>`).join('')+
+    structureSymbols()+
     `<g opacity="${measuring ? .38 : 1}" pointer-events="${measuring?'none':'auto'}">`+
     list.map(q=>`<g data-id="${q.id}"><title>${q.name}</title>${symbol(q)}</g>`).join('')+'</g>'+
     liftSymbols()+stairOverlay()+snapGuides(drag?.guides||[])+
@@ -601,6 +604,7 @@ setupLevels();
 setupLighting();
 setupMaterials();
 setupFurniture();
+setupFurnishing();
 setupImport();
 setupTours();
 setupRenders();

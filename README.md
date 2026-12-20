@@ -207,6 +207,8 @@ draft: compare the two before using it.** Whatever could not be worked out is pr
   cannot have stairs: take the `#` away in the lower of the two floors. Where the drawing has no arrow and no UP or DOWN,
   the direction is a guess marked CHECK. Spiral stairs, stairs at an angle and stairs narrower than 600 mm are left out.
 
+The same importer is in the editor: start [Studio](#start-studio), choose **Import** and drop the DXF there.
+
 ## Edit a plan visually
 
 Generate the editor along with the usual tour and drawings.
@@ -277,6 +279,32 @@ or switch it off in the sidebar. Arrow keys and numeric fields always use exact 
 Moving a wall carries doors and windows that fit within its length and match both wall faces.
 Resizing a wall leaves the openings in place. Check the swing and the YAML `outside` flag
 when moving a door between interior and exterior walls.
+
+### Ask an AI assistant to lay out rooms
+
+Open this checkout in Codex and use [the layout skill](.agents/skills/plan2tour-layout/SKILL.md).
+For example, ask “Use `$plan2tour-layout` to add a reading chair to the living room
+and a bedside table to the bedroom in the starter project. Keep the current
+furniture and build a draft tour.” The assistant chooses placements from your
+brief and checks their footprints against the plan. The helper writes a new
+YAML file and leaves the source intact.
+
+### Auto-furnish a room
+
+Open **Auto-furnish room** in the sidebar. Select a room on the current floor and
+check its suggested use (bedroom, lounge, dining, study, kitchen or reading).
+**Next option** cycles through up to six layouts. Green pieces are additions.
+**Apply layout** adds them as editable 3D furniture. **Undo** removes the set
+in one step. Cancel leaves the plan unchanged.
+
+The assistant runs offline without an API key. It matches the room name to
+examples, then searches rotated arrangements of built-in models. When similar
+rooms in the draft have matching models, the three closest in area influence
+placement, orientation and model choice. Existing solid furniture, walls, door
+approaches, window margins, stairs, lifts and sloped ceilings constrain the search.
+A layout that would cut off a room, the stairs, a lift or an outside door is left
+out. Each set fits within one rectangular room part or one polygon. Try an empty
+room first. The search does not know about plumbing or power points.
 
 ### Place 3D furniture
 
@@ -466,11 +494,16 @@ You can undo the import. Only an exported draft saves your changes.
   Check the scale, wall ends, hinge directions and exterior doors before building.
   Thin strokes, furniture, text, curved walls and photos taken at an angle can produce
   errors or omissions. Walls drawn as two thin lines are missed more often than solid ones. Trace missing walls manually. Rooms are still edited separately.
-- **Text DXF**. Choose the wall layer, confirm the drawing units and set the centreline thickness.
+- **DXF, all layers** (Studio only). Walls, doors, windows, columns, partitions, room names, dimensions and known furniture
+  blocks are read together, by the same importer as `--dxf`. Check the preview and the list under it. If a layer was
+  read wrongly, open **Layers in this drawing** and choose what it holds. The result is a new draft with the drawing underneath;
+  **Undo** brings the earlier plan back. Furniture drawn as loose lines is not placed, but stays visible in the tracing image.
+  The limits under [Start from a CAD drawing](#start-from-a-cad-drawing-dxf) apply here too. Nothing is saved in the project until you export the YAML.
+- **DXF, walls from one layer**. The only choice in an editor opened from disk. Choose the wall layer, confirm the drawing units and set the centreline thickness.
   The browser reads straight model-space LINE and LWPOLYLINE entities. Select **Fill orthogonal
   outlines** for closed wall profiles such as the exported A-WALL layer. Coordinates start at
   the top left of the selected geometry. Check the preview before importing. For binary DXF,
-  block references, curves or automatic detection of rooms and openings, use the
+  block references, curves or automatic detection of rooms and openings, use **All layers** in Studio or the
   [Python DXF importer](#start-from-a-cad-drawing-dxf).
 
 **Sharing drafts**. Exported YAML and regenerated editors include the original tracing image,
@@ -576,6 +609,34 @@ Choose **Resume** to dismiss the menu or **Leave VR** to return to the page.
 
 The VR part is `plan2tour/viewer/vr.js`. `build.py --check` does not test it.
 
+## Client packet in one HTML file
+
+In Studio, choose **Generate Tour** and then **Download client packet**. It uses
+the current draft and keeps the packet local. **Publish & Share** still publishes
+only the ordinary tour. You can also build the packet from a project or an
+editor export with `--draft`.
+
+    .venv/bin/python build.py lagoon-apartment --packet
+    .venv/bin/python build.py lagoon-apartment --packet --packet-photo "Living room" living-room.png
+
+Send `output/lagoon-apartment-packet.html` on its own. Open it in a browser
+that runs JavaScript. Some phone attachment previews only show a static page.
+The packet includes the measured sheet and downloadable A3 PDF per floor,
+room dimensions and areas, furniture quantities and sizes, room views and the
+interactive walkthrough. The editable DXF stays in the project output.
+
+**3D photos** generates a still from each room's walkthrough viewpoint on demand.
+Use `--packet-photo "Room name" path/to/image.png` once per room to include your
+own renders. If two floors use the same room name, write `"First floor / Bathroom"`. Only explicitly selected images are embedded. Live 3D and generated
+views need WebGL. The plan, areas, inventory, supplied photos and review work
+without it.
+
+In **Review**, add comments for a room or the whole project, enter a name,
+then approve or request changes. Choose **Download reviewed HTML** and send
+the saved copy back. Open it to read the comments and dated decision. Each copy
+is independent. There is no server sync or automatic submission. The typed
+decision is editable feedback and anyone with the file can reopen it.
+
 ## Client review
 
 The normal tour is only for viewing. To collect comments and a sign-off, build a second one:
@@ -604,6 +665,7 @@ host it behind a password. The name is what the client typed, not a checked iden
 | With several floors | One drawing and sheet for each floor, with the floor's name at the end. The schedule covers the whole building |
 | `renders/gallery.html` with `--render` or `--panorama` | Offline gallery alongside PNG stills and 360° JPEGs |
 | `<name>-tour.html` | The tour, all in one file. Send it, host it or double-click it. Works offline and asks no other website for anything |
+| `<name>-packet.html` | With `--packet`, a single client presentation with measured plans, areas, furniture, photos, Live 3D and review |
 | `<name>-review.html` | With `--review`: the same tour, plus comment pins and sign-off |
 | `check-against-original.png` | Tracing check, only with `reference` |
 
