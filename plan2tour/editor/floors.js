@@ -192,19 +192,20 @@ function reachFrom(at){
     if(inside&&free[j]&&!seen[j]){seen[j]=1;queue.push(j);}
   return {room:r=>queue.some(k=>roomAtView(...centre(k))===r),point:p=>{const k=near(p,400);return k>=0&&!!seen[k];}};
 }
+function entrances(){ // the places just inside the outside doors
+  return (plan.doors||[]).filter(d=>d.outside).flatMap(d=>{
+    const {pose,v,at:[x,y,b,e]}={...doorGeometry(d),at:upright(d).at};
+    return (v?[[x-300,(y+e)/2],[b+300,(y+e)/2]]:[[(x+b)/2,y-300],[(x+b)/2,e+300]])
+      .map(p=>pose?posed(pose,p):p).filter(q=>insideRing(M.outline,q));
+  });
+}
 function cutOff(landing,hole){ // what could be reached before the stairs were there, and no longer can
   const open=reachFrom(landing);
   obstacles=[...obstacles,hole];
   const now=reachFrom(landing);
   const room=plan.rooms.find(r=>open.room(r)&&!now.room(r));
   if(room) return room.name;
-  for(const d of (plan.doors||[]).filter(d=>d.outside)){
-    const {pose,v,at:[x,y,b,e]}={...doorGeometry(d),at:upright(d).at};
-    for(const p of v?[[x-300,(y+e)/2],[b+300,(y+e)/2]]:[[(x+b)/2,y-300],[(x+b)/2,e+300]]){
-      const q=pose?posed(pose,p):p;
-      if(insideRing(M.outline,q)&&open.point(q)&&!now.point(q)) return 'an entrance';
-    }
-  }
+  if(entrances().some(q=>open.point(q)&&!now.point(q))) return 'an entrance';
 }
 function validateLanding(s,index){
   const saved={floor,plan,M,obstacles};

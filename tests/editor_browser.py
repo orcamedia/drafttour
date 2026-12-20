@@ -1078,6 +1078,45 @@ class EditorBrowser(unittest.TestCase):
                     page.close()
             browser.close()
 
+    def test_auto_furnish(self):
+        root = Path(__file__).resolve().parents[1]
+        src = root / 'projects/reef-house/plan.yaml'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'
+            editor.write(model.load(src), html)
+            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            for width, height in [(1280, 800), (390, 844), (844, 390)]:
+                with self.subTest(width=width):
+                    page = browser.new_page(viewport=dict(width=width, height=height), has_touch=width < 1000, is_mobile=width < 1000)
+                    errors = []
+                    page.on('pageerror', lambda error: errors.append(str(error)))
+                    page.set_content(html.read_text())
+                    page.set_default_timeout(8000)
+                    page.evaluate('plan.items=[]')
+                    page.click('#browseFurniture') if not page.locator('#autoFurnish').is_visible() else None
+                    page.click('#autoFurnish')
+                    dialog = page.locator('#furnishDialog')
+                    box = dialog.bounding_box()
+                    self.assertTrue(box['x'] >= 0 and box['y'] >= 0 and box['x'] + box['width'] <= width and box['y'] + box['height'] <= height)
+                    self.assertTrue(dialog.evaluate('d=>d.scrollWidth<=d.clientWidth'))
+                    page.select_option('#furnishRoom', label=page.evaluate('plan.rooms[0].name'))
+                    page.select_option('#furnishUse', 'Lounge')
+                    expect(page.locator('#furnishSummary')).to_contain_text('Option 1 of')
+                    first = page.locator('#furnishPlan').inner_html()
+                    page.click('#nextLayout')
+                    self.assertNotEqual(page.locator('#furnishPlan').inner_html(), first)
+                    page.click('#applyLayout')
+                    expect(dialog).to_be_hidden()
+                    count = page.evaluate('plan.items.length')
+                    self.assertGreater(count, 0)
+                    page.click('#undo')
+                    self.assertEqual(page.evaluate('(plan.items||[]).length'), 0)
+                    page.click('#redo')
+                    self.assertEqual(page.evaluate('plan.items.length'), count)
+                    self.assertEqual(errors, [])
+                    page.close()
+            browser.close()
+
     def test_floors_and_angles(self):
         root = Path(__file__).resolve().parents[1]
         src = root / 'projects/reef-house/plan.yaml'

@@ -280,6 +280,32 @@ Moving a wall carries doors and windows that fit within its length and match bot
 Resizing a wall leaves the openings in place. Check the swing and the YAML `outside` flag
 when moving a door between interior and exterior walls.
 
+### Ask an AI assistant to lay out rooms
+
+Open this checkout in Codex and use [the layout skill](.agents/skills/plan2tour-layout/SKILL.md).
+For example, ask “Use `$plan2tour-layout` to add a reading chair to the living room
+and a bedside table to the bedroom in the starter project. Keep the current
+furniture and build a draft tour.” The assistant chooses placements from your
+brief and checks their footprints against the plan. The helper writes a new
+YAML file and leaves the source intact.
+
+### Auto-furnish a room
+
+Open **Auto-furnish room** in the sidebar. Select a room on the current floor and
+check its suggested use (bedroom, lounge, dining, study, kitchen or reading).
+**Next option** cycles through up to six layouts. Green pieces are additions.
+**Apply layout** adds them as editable 3D furniture. **Undo** removes the set
+in one step. Cancel leaves the plan unchanged.
+
+The assistant runs offline without an API key. It matches the room name to
+examples, then searches rotated arrangements of built-in models. When similar
+rooms in the draft have matching models, the three closest in area influence
+placement, orientation and model choice. Existing solid furniture, walls, door
+approaches, window margins, stairs, lifts and sloped ceilings constrain the search.
+A layout that would cut off a room, the stairs, a lift or an outside door is left
+out. Each set fits within one rectangular room part or one polygon. Try an empty
+room first. The search does not know about plumbing or power points.
+
 ### Place 3D furniture
 
 Open **3D furniture** in the sidebar. Search by name or filter the built-in models by
