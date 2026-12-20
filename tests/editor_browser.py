@@ -1105,6 +1105,46 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_check_and_headset(self):
+        source = Path(__file__).resolve().parents[1] / 'projects'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime, patch('plan2tour.serve.address', return_value='192.0.2.7'):
+            projects = Path(folder)
+            (projects / 'flat').mkdir()
+            (projects / 'flat/plan.yaml').write_text((source / '_starter/plan.yaml').read_text())
+            server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            server.desk = studio.Desk(projects, None)
+            self.addCleanup(server.desk.headset.stop)
+            server.host = f'127.0.0.1:{server.server_port}'
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            browser = runtime.chromium.launch()
+            page = browser.new_page()
+            page.set_default_timeout(60000)
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(f'http://{server.host}/p/flat/')
+            page.click('#buildFiles')
+            page.click('#buildCheck')                      # the real check, of the real tour
+            expect(page.locator('#jobText')).to_contain_text('Everything works', timeout=120000)
+            self.assertTrue((projects / 'flat/output/check/check.html').is_file())
+            with page.expect_popup() as report:
+                page.click('#openGallery')
+            expect(report.value).to_have_title('Tour check')
+            page.click('#closeJob')
+            page.click('#generateTour')
+            page.click('#tourHeadset')
+            expect(page.locator('#headsetUrl')).to_contain_text('https://192.0.2.7:')
+            expect(page.locator('#headsetStatus')).to_contain_text('Waiting')
+            page.reload()
+            page.click('#headsetPill')
+            page.click('#stopHeadset')
+            expect(page.locator('#headsetStatus')).to_contain_text('not shown any more')
+            page.click('#closeHeadset')
+            expect(page.locator('#headsetPill')).to_be_hidden()
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_older_projects_can_be_moved(self):
         starter = (Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml').read_text()
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
