@@ -388,6 +388,36 @@ them over other units. To fit a whole row to a wall, use a list of units in the 
 The editor includes the whole library for offline use. YAML stores placements and model
 names. Generated tours embed only the models the plan uses.
 
+### Price furniture and estimate project costs
+
+Open **Project estimate** in the editor. Enter prices in your project currency.
+Repeated models share one unit price across floors, including imported and
+auto-placed models. A plan symbol without a model uses its type. A grouped run of
+units counts as one placement under its type. Suggested items are included.
+
+- Leave unknown prices blank. The total is marked partial until every placement
+  has a price. Enter zero for existing items with no purchase cost.
+- Open **Price other library models** to set prices before placing furniture.
+  The library displays those prices, and only placed items enter the total.
+- Enter delivery, installation and other allowances as fixed amounts. Tax and
+  contingency are each calculated on the furniture subtotal plus those charges,
+  rounded separately to two decimals. Changing currency relabels the amounts.
+- Check **Furniture by room** or **Download CSV** for the floor and room of
+  each placement. The item's centre determines its room. The CSV uses the
+  current form, including edits you have yet to apply.
+- Choose **Apply prices**, then save in Studio or export YAML. Undo restores
+  the previous price book. The sidebar updates when you add or remove furniture.
+
+[Sample pricing](examples/furniture-pricing.yaml) contains illustrative amounts
+for the starter project. Copy its top-level `pricing` section into a plan to try
+it. Keys such as `model:armchair` and `type:sofa` distinguish a particular model
+from a generic plan symbol. Values use up to two decimal places.
+
+Pricing stays in the editable project and exported YAML. Ordinary tours omit it.
+To include a breakdown in the client packet's Furniture tab, check **Include
+used prices and estimate in client packets** and apply the change before
+generating the packet. The budget and unused prices stay out of the packet.
+
 ### Edit surface materials
 
 Open **Materials** in the sidebar. Choose **Floor**, **Walls** or **Ceiling** and tap

@@ -1,0 +1,23 @@
+# Illustrative amounts for projects/_starter. Replace with your own quotes.
+pricing:
+  currency: USD
+  budget: 8500
+  delivery: 150
+  installation: 350
+  other: 0
+  tax: 5
+  contingency: 10
+  share: false
+  prices:
+    type:sofa: 1200
+    type:coffee_table: 220
+    type:desk: 350
+    type:basin: 140
+    type:wc: 250
+    type:bed: 850
+    type:cupboard: 600
+    type:kitchen: 2500
+    type:rug: 180
+    type:box: 75
+    type:plant: 35
+    model:armchair: 375

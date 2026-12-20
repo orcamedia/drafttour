@@ -165,6 +165,31 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #catalogControls button{flex:1;padding:7px;font-size:12px}
 @media(max-height:500px) and (min-width:751px){#catalogList{grid-template-columns:1fr 1fr}#catalogList small{font-size:9px}.pieceArt{height:66px}}
 #browseFurniture{margin-bottom:6px}
+#openCosts{width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px;align-items:center;background:#ebf6f2;color:#105e54;min-height:44px;margin-bottom:8px}
+#costBadge{font-weight:500;font-size:12px}
+#costDialog{width:min(670px,96vw);padding:0;font-variant-numeric:tabular-nums}
+#costHead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;position:sticky;top:0;background:#153e43;color:white;padding:16px}
+#costHead h2{margin:0;font-size:16px}
+#costAmount{font-size:23px}
+#costStatus,#costBalance{font-size:13px}
+#costStatus.partial,#costBalance.over{color:#ffda91}
+#costBody{padding:16px}
+#costBody label{font:13px system-ui;color:#304854;overflow-wrap:anywhere}
+#costBody small{display:block}
+#costBody input{font-size:16px;min-width:0;min-height:40px;margin:4px 0;width:100%}
+#costFields{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:9px}
+#costBody #costShare{width:auto;min-height:auto;accent-color:#007769}
+#costBody h3{font-size:15px;margin:16px 0 4px}
+.piecePrice{font-weight:600;color:#006b60}
+#costUnused label{display:grid;grid-template-columns:1fr minmax(100px,33%);gap:8px;align-items:center}
+#costRows>div,.costColumns{display:grid;grid-template-columns:1fr minmax(92px,25%) minmax(68px,24%);gap:8px;align-items:center;border-bottom:1px solid #e0e9ea;padding:4px 0}
+#costRows b,.costColumns span:last-child{text-align:right;overflow-wrap:anywhere}
+#costLines>div,#costRooms>div{display:flex;justify-content:space-between;gap:12px;margin:8px 0;overflow-wrap:anywhere}
+#costBody summary{margin:15px 0;cursor:pointer;color:#006b60}
+#costFoot{background:white;padding:10px 16px;position:sticky;bottom:0;border-top:1px solid #dbe6e4}
+#costFoot button{min-height:44px;white-space:normal;padding:6px}
+#costSave:enabled{background:#007769;color:white}
+#costRawError{color:#962f21;font-size:13px}
 #autoFurnish{width:100%;margin-bottom:6px;color:#105e54;background:#ebfaf6;border-color:#93cfc3}
 #furnishPlan{display:block;width:100%;height:clamp(150px,38dvh,340px);background:#edf2f6;border-radius:8px}
 #applyLayout:enabled{background:#007769;color:white;border-color:#007769}
@@ -338,6 +363,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div id="properties">
 <button id="browseLevels" aria-controls="floorPanel"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 6l10-4 10 4-10 4zM2 11l10 4 10-4M2 16l10 4 10-4"/></svg>Floors, stairs &amp; lifts<span>→</span></button>
 <button id="browseFurniture" aria-controls="catalog" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 10V6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4M4 19v2m16-2v2M6 14h12v-2a2 2 0 0 1 4 0v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 4 0z"/></svg>3D furniture<span>→</span></button>
+<button id="openCosts" aria-haspopup="dialog">Project estimate <span id="costBadge"></span></button>
 <button id="autoFurnish" aria-haspopup="dialog">Auto-furnish room</button>
 <button id="browseMaterials" aria-controls="materials" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>Materials<span>→</span></button>
 <button id="browseLighting" aria-controls="lightingPanel" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3"/></svg>Lighting<span>→</span></button>
@@ -365,6 +391,34 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <p>Export a draft, then build with <code>--draft</code> to check walking routes and generate the finished tour.</p>
 </details></div></aside></main>
 <div id="dropShade" hidden>Drop a floor plan or 3D model</div>
+<dialog id="costDialog" aria-labelledby="costTitle">
+<div id="costHead" aria-live="polite"><div><h2 id="costTitle">Project estimate</h2><strong id="costAmount"></strong></div>
+<div><div id="costStatus"></div><div id="costBalance"></div></div></div>
+<div id="costBody">
+<div id="costFields">
+<label>Currency<input id="costCurrency" maxlength="3" placeholder="USD"></label>
+<label>Budget<input id="cost-budget" inputmode="decimal" placeholder="Optional"></label>
+<label>Delivery<input id="cost-delivery" inputmode="decimal" placeholder="0"></label>
+<label>Installation<input id="cost-installation" inputmode="decimal" placeholder="0"></label>
+<label>Other costs<input id="cost-other" inputmode="decimal" placeholder="0"></label>
+<label>Tax %<input id="cost-tax" inputmode="decimal" placeholder="0"></label>
+<label>Contingency %<input id="cost-contingency" inputmode="decimal" placeholder="0"></label>
+</div>
+<p>Changing currency only changes the label. Tax and contingency each apply to priced furniture plus all three extra costs.</p>
+<h3>Furniture · all floors</h3>
+<p>One price per model, or per type for plan symbols and grouped units. Includes suggested pieces. Leave unknown prices blank. Enter 0 for items already owned.</p>
+<div class="costColumns"><small>Item / quantity</small><small>Unit price</small><span>Amount</span></div>
+<div id="costRows"></div>
+<details id="costLibrary"><summary>Price other library models</summary>
+<p>These prices count only when the model is placed.</p><div id="costUnused"></div></details>
+<details><summary>Furniture by room</summary><div id="costRooms"></div></details>
+<h3>Project breakdown</h3><div id="costLines"></div>
+<label><input type="checkbox" id="costShare"> Include used prices and estimate in client packets</label>
+<p>Budget stays private. Save the draft to keep prices. CSV uses the figures shown here.</p>
+</div>
+<div id="costFoot"><div role="alert" id="costRawError"></div>
+<div class="row"><button id="costCancel">Cancel</button><button id="costDownload">Download CSV</button><button id="costSave">Apply prices</button></div></div>
+</dialog>
 <dialog id="furnishDialog" aria-labelledby="furnishTitle">
 <h2 id="furnishTitle">Auto-furnish room</h2>
 <div class="row">
@@ -441,5 +495,5 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><button id="cancelImport">Cancel</button><button id="importNow" disabled>Import plan</button></div>
 </dialog>
 
-<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--detect--><!--scan--><!--import--><!--tour--><!--save--><!--gltf--><!--furniture--><!--furnish--><!--materials--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--app-->
+<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--detect--><!--scan--><!--import--><!--tour--><!--save--><!--gltf--><!--furniture--><!--furnish--><!--materials--><!--estimate--><!--pricing--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--app-->
 </html>

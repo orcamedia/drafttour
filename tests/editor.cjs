@@ -12,6 +12,10 @@ const context=vm.createContext({
 });
 const html=fs.readFileSync(process.argv[2],'utf8');
 for(const [,script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) vm.runInContext(script,context);
+if(process.argv[3]==='pricing'){
+  process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/pricing.js','utf8'),context));
+  return;
+}
 if(process.argv[3]==='scan'){
   context.sourceScan=JSON.parse(fs.readFileSync(__dirname+'/../examples/room-scan.json','utf8'));
   Object.assign(context,{

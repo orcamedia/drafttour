@@ -101,7 +101,7 @@ function buildCatalog(names=Object.keys(furnitureTypes)){
     card.setAttribute('aria-pressed','false');
     card.title=pieceLabel(name)+' · '+w+' wide × '+d+' deep × '+h+' high (mm)';
     card.innerHTML=`<span class="pieceArt"><svg viewBox="-700 -700 1400 1400" aria-hidden="true"><path d="${shapes[furnitureTypes[name]]}" fill="none" stroke="#37546b" stroke-width="22"/></svg></span>
-      ${pieceLabel(name)}<small>${w} × ${d} mm</small>`;
+      ${pieceLabel(name)}<small>${w} × ${d} mm</small><span class="piecePrice" hidden></span>`;
     card.onpointerdown=e=>{
       if(e.button!==0||!e.isPrimary||drag||orbit) return;
       choosePiece(name,card);

@@ -12,7 +12,7 @@ from shapely import prepare, contains_xy
 from shapely.affinity import rotate
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
-from . import brand, ceilings, doors, lifts, models, stairs
+from . import brand, ceilings, doors, lifts, models, pricing, stairs
 from .symbols import SYMBOLS
 
 TURN = {'down': 0, 'right': 1, 'up': 2, 'left': 3}       # quarter turns; a symbol's front faces down at 0
@@ -22,7 +22,7 @@ CELL, BODY = 100, 190                                     # walking grid, and ha
 LIGHT_DEFAULTS = dict(direct=1, sky=1, warmth=.4, softness=.35, lamps=1, exposure=1)
 KEYS = dict(
     top='name area date accent accent_dark scale ceiling door_height reference outline walls columns doors windows hoods '
-        'cladding partitions items rooms labels dimensions context tour start fittings palette finishes sun lighting notes stairs lifts floors custom_models brand',
+        'cladding partitions items rooms labels dimensions context tour start fittings palette finishes sun lighting notes stairs lifts floors custom_models brand pricing',
     floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions items rooms labels dimensions '
           'context fittings finishes stairs lifts', wall='path thickness', stairs='at up shape turn width leave',
     door='at line thickness hinge swing slide fold double inset outside glass', window='at line thickness sill head glazed joints', hood='at sill head',
@@ -245,6 +245,11 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     for c in ('accent', 'accent_dark'):
         if not re.fullmatch(r'#[0-9a-fA-F]{6}', str(getattr(m, c))):
             bad.append(f'{c}: use a colour such as "#0a5fd0"')
+    m.pricing = raw.get('pricing', {})
+    try:
+        pricing.validate(m.pricing)
+    except ValueError as e:
+        bad.append(f'pricing: {e}')
     m.finishes = raw.get('finishes') or {}
     for surface, spec in m.finishes.items():
         if surface not in ('floor', 'wall', 'ceil') or not isinstance(spec, dict):
