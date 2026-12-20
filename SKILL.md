@@ -54,6 +54,7 @@ it is the reference for the format. Replace the example's contents, do not add t
   of its shaft and `door` the side it opens on. Leave its walls and door out of `walls` and `doors`, on every floor.
 - Not supported: roof windows, lifts with doors on two sides, and stairs that are at an angle or have three flights. Say so before starting. A folding door is `fold: true`.
 - Put `~` before room sides you scaled from the image.
+- If the person wants their firm on the drawings, fill in `brand` (`firm`, `logo`, `disclaimer`). The logo must be a PNG, JPEG or WebP inside the project folder.
 - Draw what the plan shows. Furniture you add gets `added: true`.
 - For a more realistic look, give items a `model` from the library (listed in the README under Realistic furniture), where one fits the style.
   Build a kitchen as a list of units in the order of the plan (sink under the window, hob under the hood), not as one plain block.
@@ -106,7 +107,7 @@ Changing only `exposure` reuses the existing bake. The tour uses live lighting u
 
 ## 6. Hand over
 
-- Give the paths of the DXF, PDF, room schedule and `-tour.html`, and list the assumptions from `notes`.
+- Give the paths of the DXF, PDF, room schedule and `-tour.html`, and list the assumptions from `notes`. If `brand` is set, the sheets and the tour carry the firm name, logo and disclaimer.
 - For comments and sign-off, build with `--review` and hand over `-review.html`. The client downloads a `.json` file and sends
   it back. The page is not protected, so say that anyone who has it can see the plan.
 - The tour is one file that opens with a double-click. VR works only from an `https://` address. `--vr` serves the tour

@@ -11,6 +11,8 @@ button,select,summary{font:inherit;color:inherit;cursor:pointer}:focus-visible{o
 header,footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:10px 16px;background:var(--panel);position:relative;z-index:4}
 header{border-bottom:1px solid var(--line)}footer{border-top:1px solid var(--line);padding-block:8px}
 hgroup{flex:1 1 200px}h1{font-size:26px;line-height:1.05;margin:0}hgroup p{margin:3px 0 0;font-size:14px;color:var(--mute)}
+.brand{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:13px;font-weight:600;color:var(--mute)}.brand img{height:28px;width:auto;max-width:120px;object-fit:contain}
+.disclaimer{margin:0;flex:1 1 220px;font-size:13px;color:var(--mute);line-height:1.3}
 .seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg button{height:44px;padding:0 15px;border:0;border-right:1px solid var(--line);background:none;white-space:nowrap}.seg button:last-child{border:0}.seg [aria-pressed=true]{font-weight:600}.seg button:focus-visible{outline-offset:-4px}.btn{height:44px;padding:0 15px;border:1px solid var(--line);border-radius:6px;background:var(--panel);white-space:nowrap;font-weight:600}
 .seg [aria-pressed=true],.btn[aria-pressed=true],.go{background:var(--ac);color:var(--on);border-color:var(--ac)}
 #stage{position:relative;flex:1;min-height:0;overflow:hidden}
@@ -46,7 +48,7 @@ footer select{height:44px;border:1px solid var(--line);border-radius:6px;backgro
 footer label{display:flex;gap:7px;align-items:center;min-height:44px;font-size:15px}footer label:has(:disabled){opacity:.45}footer input{width:18px;height:18px;margin:0;accent-color:var(--ac)}
 details{margin-left:auto}summary{min-height:44px;display:flex;align-items:center;font-weight:600;font-size:15px;color:var(--ac)}
 details div{position:absolute;right:16px;bottom:calc(100% + 10px);width:min(460px,calc(100% - 32px));max-height:60vh;overflow:auto;background:var(--panel);border-radius:8px;padding:14px 18px;box-shadow:0 4px 24px #0005;font-size:15px}details ul{margin:0;padding-left:18px}li+li{margin-top:8px}
-@media(max-width:640px){header{padding:10px 12px}h1{font-size:22px}.seg{width:100%}.seg button{flex:1;padding:0 4px;font-size:15px}footer{padding:6px 12px;gap:0 14px}footer #room{flex:1 1 calc(100% - 160px);min-width:0;order:-2}#qual{order:-1}footer label,summary{font-size:14px;min-height:40px}#tools{inset:10px 12px auto;flex-direction:row;justify-content:center;gap:6px}#tools .btn{padding:0 11px;font-size:15px}#tools{flex-wrap:wrap}#floors{flex-direction:row-reverse;width:100%}#floors button{flex:1;border:0;padding:0 8px;font-size:15px;overflow:hidden;text-overflow:ellipsis}#card{top:auto;bottom:12px;left:12px;width:calc(100% - 24px)}#review{right:12px;bottom:12px;width:calc(100% - 24px);max-height:46vh;padding:8px 12px}body.walking #review{inset:84px 12px auto auto}#review h2{font-size:16px}body.reviewing:not(.walking) #say{bottom:72px}body:has(#card:not([hidden])) #review.shut{display:none}#bNote{height:40px}#walk{padding:10px 8px 28px}.stick{width:104px;height:104px}.stick i{left:26px;top:26px}#mini{width:134px;font-size:13px;padding:5px}}
+@media(max-width:640px){header{padding:10px 12px}h1{font-size:22px}.brand img{height:24px}.seg{width:100%}.seg button{flex:1;padding:0 4px;font-size:15px}footer{padding:6px 12px;gap:0 14px}footer #room{flex:1 1 calc(100% - 160px);min-width:0;order:-2}#qual{order:-1}footer label,summary{font-size:14px;min-height:40px}.disclaimer{flex-basis:100%;order:3}#tools{inset:10px 12px auto;flex-direction:row;justify-content:center;gap:6px}#tools .btn{padding:0 11px;font-size:15px}#tools{flex-wrap:wrap}#floors{flex-direction:row-reverse;width:100%}#floors button{flex:1;border:0;padding:0 8px;font-size:15px;overflow:hidden;text-overflow:ellipsis}#card{top:auto;bottom:12px;left:12px;width:calc(100% - 24px)}#review{right:12px;bottom:12px;width:calc(100% - 24px);max-height:46vh;padding:8px 12px}body.walking #review{inset:84px 12px auto auto}#review h2{font-size:16px}body.reviewing:not(.walking) #say{bottom:72px}body:has(#card:not([hidden])) #review.shut{display:none}#bNote{height:40px}#walk{padding:10px 8px 28px}.stick{width:104px;height:104px}.stick i{left:26px;top:26px}#mini{width:134px;font-size:13px;padding:5px}}
 #walkOptions{position:absolute;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:6px;max-width:100%}
 #walkOptions button{height:44px;padding:0 12px;font-size:14px;white-space:nowrap;box-shadow:0 2px 10px #0002}
 body.walking:has(#walkOptions:not([hidden])) #say,body.walking:has(#walkOptions:not([hidden])) #lift{top:64px}
@@ -61,7 +63,7 @@ body.focusWalk #walk{padding:12px max(10px,env(safe-area-inset-right)) calc(30px
   #map{max-height:24vh}
 }
 @media(max-height:500px) and (orientation:landscape){
-  body.walking hgroup,body.walking footer label:not(#qual),body.walking footer details{display:none}
+  body.walking hgroup,body.walking footer label:not(#qual),body.walking footer details,body.walking .disclaimer{display:none}
   body.walking header,body.walking footer{padding:3px 8px;justify-content:center}
   body.walking .seg{width:auto;flex:1}
   body.walking .seg button{flex:1;padding:0 5px}
@@ -70,7 +72,7 @@ body.focusWalk #walk{padding:12px max(10px,env(safe-area-inset-right)) calc(30px
   body.walking:has(#walkOptions:not([hidden])) #lift{top:57px;padding:2px 2px 2px 12px}
 }
 </style></head><body>
-<header><hgroup><h1>{{NAME}}</h1><p>{{AREA}}, to scale from the floor plan</p></hgroup>
+<header><hgroup>{{BRAND}}<h1>{{NAME}}</h1><p>{{AREA}}, to scale from the floor plan</p></hgroup>
 <div class="seg" role="group" aria-label="View"><button id="m3d" data-m="over" aria-pressed="true">Overview</button><button id="mPlan" data-m="plan" aria-pressed="false">Top down</button><button id="mWalk" data-m="walk" aria-pressed="false">Walk inside</button><button id="mTour" data-m="tour" aria-pressed="false">Play tour</button></div><button class="btn" id="bNote" aria-pressed="false" hidden>Comment</button><button class="btn go" id="bVR" hidden>View in VR</button></header>
 <main id="stage"><canvas id="c" tabindex="0" aria-label="3D model of the plan. Drag to turn, scroll or pinch to zoom."></canvas>
 <svg id="over" aria-hidden="true"><g id="draw" hidden></g><g id="meas"></g></svg><div id="pins"></div><div id="marks"></div>
@@ -93,6 +95,6 @@ body.focusWalk #walk{padding:12px max(10px,env(safe-area-inset-right)) calc(30px
 <footer><select id="room" aria-label="Go to a room"><option value="">Go to a room</option></select>
 <label><input type="checkbox" id="tDim" checked>Dimensions</label><label><input type="checkbox" id="tLab" checked>Room names</label><label><input type="checkbox" id="tLow">Low walls</label><label><input type="checkbox" id="tSty" checked>Added furniture</label>
 <label id="qual">Quality<select id="quality" aria-label="Picture quality"><option value="auto">Auto</option><option value="high">High</option><option value="fast">Fast</option></select></label>
-<details><summary>What is assumed</summary><div><ul>
+{{DISCLAIMER}}<details><summary>What is assumed</summary><div><ul>
 {{NOTES}}</ul></div></details></footer>
 <script src="plan-data.js"></script><script src="light.js"></script><script src="three.min.js"></script><script src="scene.js"></script><script src="models.js"></script><script src="daylight.js"></script><script src="finishes.js"></script><script src="things.js"></script><script src="doors.js"></script><script src="mobile.js"></script><script src="vr.js"></script><script src="quality.js"></script><script src="app.js"></script><script src="review.js"></script></body></html>

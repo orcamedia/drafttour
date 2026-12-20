@@ -1,0 +1,112 @@
+"""Firm name, logo and disclaimer for the printed sheets and the tour."""
+import base64
+import html
+import io
+from pathlib import Path
+from PIL import ImageOps
+from . import models
+
+KEYS = {'firm', 'logo', 'disclaimer'}
+FIRM, DISCLAIMER, LOGO_PX = 80, 280, 4_000_000
+
+
+def read(raw, path, home=None):
+    """The brand settings, with the logo path checked against the project folder."""
+    brand = raw.get('brand')
+    if not brand:
+        return {}
+    if not isinstance(brand, dict):
+        raise ValueError('brand: expected firm, logo or disclaimer')
+    extra = sorted(set(brand) - KEYS)
+    if extra:
+        raise ValueError(f'brand: unknown setting "{extra[0]}". Allowed: firm, logo, disclaimer')
+    out = {}
+    if brand.get('firm') is not None:
+        firm = str(brand['firm']).strip()
+        if not firm or len(firm) > FIRM:
+            raise ValueError(f'brand.firm: write the firm name, up to {FIRM} characters')
+        out['firm'] = firm
+    if brand.get('disclaimer') is not None:
+        note = str(brand['disclaimer']).strip()
+        if not note or len(note) > DISCLAIMER:
+            raise ValueError(f'brand.disclaimer: write a short note, up to {DISCLAIMER} characters')
+        out['disclaimer'] = note
+    if brand.get('logo') is not None:
+        logo = str(brand['logo']).strip()
+        if not logo:
+            raise ValueError('brand.logo: give a PNG, JPEG or WebP file inside the project folder')
+        root = Path(home or path.parent).resolve()
+        file = (root / logo).resolve()
+        if root not in file.parents:
+            raise ValueError(f'{logo} has to be inside the project folder. Copy it there first')
+        if not file.is_file():
+            raise ValueError(f'brand.logo: {logo} was not found')
+        try:
+            with models.open_image(file, LOGO_PX) as im:
+                im.load()
+        except ValueError as e:
+            raise ValueError(f'brand.logo: {e}') from e
+        out['logo'] = logo
+        out['path'] = file
+    return out
+
+
+def picture(m):
+    """The logo as a small RGBA image, or None."""
+    path = (getattr(m, 'brand', None) or {}).get('path')
+    if not path:
+        return None
+    with models.open_image(path, LOGO_PX) as source:
+        im = ImageOps.exif_transpose(source).convert('RGBA')
+    im.thumbnail((640, 240))
+    return im
+
+
+def data_uri(m):
+    im = picture(m)
+    if im is None:
+        return ''
+    buf = io.BytesIO()
+    im.save(buf, 'PNG')
+    return 'data:image/png;base64,' + base64.b64encode(buf.getvalue()).decode()
+
+
+def header(m):
+    """The tour header mark: logo, firm name, or nothing."""
+    brand = getattr(m, 'brand', None) or {}
+    firm, logo = brand.get('firm', ''), data_uri(m)
+    if not firm and not logo:
+        return ''
+    img = f'<img src="{logo}" alt="">' if logo else ''
+    name = f'<span>{html.escape(firm)}</span>' if firm else ''
+    return f'<p class="brand">{img}{name}</p>'
+
+
+def note(m):
+    text = (getattr(m, 'brand', None) or {}).get('disclaimer', '')
+    return f'<p class="disclaimer">{html.escape(text)}</p>' if text else ''
+
+
+def wrap(text, width):
+    """Break a disclaimer into short lines for a title block."""
+    words, lines, line = str(text).split(), [], ''
+    for word in words:
+        trial = f'{line} {word}'.strip()
+        if line and len(trial) > width:
+            lines.append(line)
+            line = word
+        else:
+            line = trial
+    return lines + ([line] if line else [])
+
+
+def stamp(ax, m, x, y, height, most=28):
+    """Draw the logo on a sheet. Returns the width used, in mm."""
+    im = picture(m)
+    if im is None:
+        return 0
+    width = height * im.width / max(im.height, 1)
+    if width > most:
+        height, width = most * im.height / max(im.width, 1), most
+    ax.imshow(im, extent=(x, x + width, y, y + height), zorder=5, interpolation='lanczos')
+    return width
