@@ -35,6 +35,11 @@ class PlanTests(unittest.TestCase):
         with self.assertRaisesRegex(model.PlanError, 'dimension 1'):
             self.load()
 
+    def test_dimension_starts_at_the_nearer_side(self):
+        x0, d0, x1, d1 = self.load().shell.bounds
+        self.raw['dimensions'] = [dict(across=[x0, x1], line=line, mm=x1 - x0) for line in (-900, d1 + 900)] + [dict(down=[d0, d1], line=line, mm=d1 - d0) for line in (-900, x1 + 900)]
+        self.assertEqual([d.ext[0] for d in self.load().dims], [d0, d1, x0, x1])
+
     def test_blocked_start(self):
         self.raw['start']['at'] = [50, 50]
         m = self.load()

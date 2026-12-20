@@ -88,37 +88,32 @@ def read_drawing(body):
     if not isinstance(kinds, dict) or set(kinds.values()) - set(dxf.KINDS) or units not in (None, *dxf.UNITS):
         raise StudioError('Choose a listed type for each layer and a listed unit.')
     name = re.sub(r'[\x00-\x1f\x7f/\\]', ' ', str(job['name'])).strip()[:80] or 'Untitled'
-    data, page, opened = base64.b64decode(job['data'], validate=True), job.get('page'), None
-    if page:                                               # a PDF: its lines become a drawing first
-        number, clip, scale = int(page['number']), [float(v) for v in page['clip']], float(page['scale'])
-        if not 1 <= scale <= 5000 or len(clip) != 4:
-            raise StudioError('Enter a drawing scale from 1:1 to 1:5000.')
-        try:
-            opened, guess, corner = pdf_lines.drawing(data, number, clip, scale)
-        except pdf.PdfError as error:
-            raise StudioError(str(error))
-        kinds, units = guess | kinds, 'mm'
+    data, page = base64.b64decode(job['data'], validate=True), job.get('page')
     with tempfile.TemporaryDirectory() as folder:
         home = Path(folder)
         file = home / 'drawing.dxf'
-        if not page:
-            file.write_bytes(data)
         try:
-            found = dxf.read(file, units, kinds, opened)
+            if page:                                       # a PDF: its lines become a drawing first
+                number, clip, scale = int(page['number']), [float(v) for v in page['clip']], float(page['scale'])
+                if not 1 <= scale <= 5000 or len(clip) != 4:
+                    raise StudioError('Enter a drawing scale from 1:1 to 1:5000.')
+                found = pdf_lines.read(data, name + '.pdf', number, clip, scale, kinds)
+                kinds = found.kinds
+            else:
+                file.write_bytes(data)
+                found = dxf.read(file, units, kinds)
+        except pdf.PdfError as error:
+            raise StudioError(str(error))
         except dxf.ImportProblem as error:
-            return dict(error=plain(str(error)), layers=dxf.all_layers(file, kinds, opened))
+            return dict(error=plain(str(error)), layers=getattr(error, 'layers', None) or ([] if page else dxf.all_layers(file, kinds)))
         except (ArithmeticError, LookupError, TypeError, ValueError, AttributeError):
             raise StudioError('This drawing could not be read. Open it in a CAD program, save it again as DXF and retry.')
         dxf.write(found, name, home)
         m = model.load(home / 'plan.yaml')
         doc = model.read_yaml((home / 'plan.yaml').read_text())
-        picture = base64.b64encode((home / 'source/drawing.png').read_bytes()).decode()
-    doc['reference']['image'] = 'data:image/png;base64,' + picture
+        picture = home / doc['reference']['image']
+        doc['reference']['image'] = f'data:image/{picture.suffix[1:]};base64,' + base64.b64encode(picture.read_bytes()).decode()
     ox, oy = found.origin
-    if page and abs(found.turned) < .05:                   # the page itself shows more than its lines: names, sizes and furniture
-        sheet = pdf.page(data, number, clip)
-        step = sheet['step'] * scale
-        doc['reference'] = dict(image=sheet['image'], mm_per_px=round(step, 5), origin_px=[round((ox - corner[0]) / step, 2), round((oy - corner[1]) / step, 2)])
     # A single floor cannot have stairs. The editor offers these once there is a floor above.
     stairs = [dict(at=[round(v - (oy if i % 2 else ox)) for i, v in enumerate(q.at)], up=q.up, shape=q.shape or 'straight', sure=q.sure, steps=q.n, note=q.note or '',
                    **({'turn': q.turn} if q.turn else {}), **({'width': q.width} if q.width else {})) for q in found.stairs if not q.down]

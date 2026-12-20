@@ -7,6 +7,8 @@ import colorsys
 import ctypes
 import math
 from collections import defaultdict
+from pathlib import Path
+from types import SimpleNamespace as NS
 
 import ezdxf
 import pypdfium2 as pdfium
@@ -227,6 +229,23 @@ def drawing(data, number, clip, scale):
         if text and within(p):
             msp.add_text(text, height=max(1, high * k), rotation=turn, dxfattribs=dict(layer='Text')).set_placement(p)
     return doc, guess(doc, filled, real, names), (x0, -y1)
+
+
+def read(data, name, number=1, clip=(0, 0, 1, 1), scale=100, kinds=None):
+    """A page through the importer, like dxf.read. The page itself becomes the picture to compare with."""
+    doc, guessed, corner = drawing(data, number, clip, scale)
+    kinds = {**{k.lower(): v for k, v in guessed.items()}, **{k.lower(): v for k, v in (kinds or {}).items()}}
+    try:
+        m = dxf.read(Path(name), 'mm', kinds, doc)
+    except dxf.ImportProblem as error:
+        error.layers = dxf.all_layers(Path(name), kinds, doc)
+        raise
+    m.kinds = kinds
+    if abs(m.turned) < .05:                                # the page shows more than its lines: names, sizes and furniture
+        sheet = pdf.page(data, number, clip)
+        step = sheet['step'] * scale
+        m.sheet = NS(image=sheet['image'], mm_per_px=round(step, 5), origin=[round((m.origin[i] - corner[i]) / step, 2) for i in (0, 1)])
+    return m
 
 
 # ---------- what is what
