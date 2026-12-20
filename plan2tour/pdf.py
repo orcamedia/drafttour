@@ -33,28 +33,53 @@ def written_scales(text, paper):
     return sorted(found)
 
 
+def has_lines(sheet):
+    """Is it drawn with lines? If not it is a scan or a photo."""
+    count = 0
+    for i in range(min(5000, pdfium.raw.FPDFPage_CountObjects(sheet))):
+        thing = pdfium.raw.FPDFPage_GetObject(sheet, i)
+        kind = pdfium.raw.FPDFPageObj_GetType(thing)
+        count += pdfium.raw.FPDFPath_CountSegments(thing) if kind == pdfium.raw.FPDF_PAGEOBJ_PATH else pdfium.raw.FPDFFormObj_CountObjects(thing) if kind == pdfium.raw.FPDF_PAGEOBJ_FORM else 0
+        if count > 60:
+            return True
+    return False
+
+
+def open_page(data, number):
+    """The document, to close afterwards, and one page of it. Hold LOCK."""
+    try:
+        document = pdfium.PdfDocument(data)
+    except pdfium.PdfiumError as error:
+        raise PdfError('This PDF is locked with a password. Save a copy without one.' if 'password' in str(error).lower() else
+                       'This PDF could not be read. Open it, save or print it as a new PDF and retry.')
+    try:
+        if not 1 <= number <= len(document):
+            raise PdfError(f'Choose a page from 1 to {len(document)}.')
+        sheet = document[number - 1]
+        if min(sheet.get_size()) < 1:
+            raise PdfError('This page is empty.')
+        return document, sheet
+    except pdfium.PdfiumError:
+        document.close()
+        raise PdfError('This page could not be read. Open the PDF, print the page as a new PDF and retry.')
+    except PdfError:
+        document.close()
+        raise
+
+
 def page(data, number=1, clip=(0, 0, 1, 1)):
     """One page, or the part of it inside clip: left, top, right, bottom as fractions of the page. A part is drawn again, so it gets sharper."""
     x0, y0, x1, y1 = (min(1, max(0, float(v))) for v in clip)
     if x1 - x0 < .02 or y1 - y0 < .02:
         raise PdfError('Choose a larger part of the page.')
     with LOCK:
+        document, sheet = open_page(data, number)
         try:
-            document = pdfium.PdfDocument(data)
-        except pdfium.PdfiumError as error:
-            raise PdfError('This PDF is locked with a password. Save a copy without one.' if 'password' in str(error).lower() else
-                           'This PDF could not be read. Open it, save or print it as a new PDF and retry.')
-        try:
-            pages = len(document)
-            if not 1 <= number <= pages:
-                raise PdfError(f'Choose a page from 1 to {pages}.')
-            sheet = document[number - 1]
-            w, h = sheet.get_size()
-            if min(w, h) < 1:
-                raise PdfError('This page is empty.')
+            pages, (w, h) = len(document), sheet.get_size()
             scale = PIXELS / max(w * (x1 - x0), h * (y1 - y0))
             picture = sheet.render(scale=scale, crop=(w * x0, h * (1 - y1), w * (1 - x1), h * y0)).to_pil().convert('RGB')
             text = sheet.get_textpage().get_text_range()
+            lines = has_lines(sheet)
         except pdfium.PdfiumError:
             raise PdfError('This page could not be read. Open the PDF, print the page as a new PDF and retry.')
         finally:
@@ -66,4 +91,4 @@ def page(data, number=1, clip=(0, 0, 1, 1)):
             break
     paper = [w * MM, h * MM]
     return dict(image=f'data:image/{kind};base64,' + base64.b64encode(out.getvalue()).decode(), pages=pages, page=number, clip=[x0, y0, x1, y1],
-                width=picture.width / scale * MM, paper=[round(v) for v in paper], scales=written_scales(text, paper))
+                width=picture.width / scale * MM, step=MM / scale, paper=[round(v) for v in paper], scales=written_scales(text, paper), lines=lines)

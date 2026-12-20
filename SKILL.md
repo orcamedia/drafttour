@@ -39,8 +39,8 @@ it is the reference for the format. Replace the example's contents, do not add t
   - Import one floor at a time, each as its own project. Then join the drafts under `floors` in one `plan.yaml`. Every draft
     starts at its own top left corner, so shift all positions of a smaller floor until the same stairs lie on top of each
     other. The stairs are often drawn on both floors: keep only those of the lower one. Room names must differ between floors.
-- A PDF can be imported in Studio: choose the page, set the scale, crop to the plan and detect. Sizes are read from a picture, so
-  correct them with the written dimensions. The person has to do this in the browser.
+- A PDF from a CAD program can be imported in Studio at its drawn size: choose the page, set the scale, and check what each layer or
+  colour was taken for. A scanned PDF is read as a picture, so correct its sizes with the written dimensions. The person has to do this in the browser.
 - Without a DXF, look at the whole image, then enlarged crops of every part. List each written dimension, wall, door and its swing (or `slide`),
   window, column and fixture.
 - If the scan is crooked, straighten the image before you measure: one degree moves the end of a 10 m wall by 175 mm.

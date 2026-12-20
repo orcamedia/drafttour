@@ -28,7 +28,7 @@ UNITS = dict(mm=1, cm=10, dm=100, m=1000, ft=304.8)
 UNITS['in'] = 25.4
 INSUNITS = {1: 'in', 2: 'ft', 4: 'mm', 5: 'cm', 6: 'm', 14: 'dm'}
 KINDS = 'wall door window column partition stair furniture ignore'.split()
-WORDS = [('ignore', r'dim|anno|text|title|ttlb|note|grid|ax[ie]s|symb|sect|elev|iden|north|label|area|room|roof|ceil|elec|light|power|hvac|ovhd|shad|scale|legend|defpoints|viewport|context|\bprop\b'),
+WORDS = [('ignore', r'\bclad|insul|dim|anno|text|title|ttlb|note|grid|ax[ie]s|symb|sect|elev|iden|north|label|area|room|roof|ceil|elec|light|power|hvac|ovhd|shad|scale|legend|defpoints|viewport|context|\bprop\b'),
          ('stair', r'stair|strs|trepp|escal|lift'), ('window', r'\bwin|glaz|fenst|fen[eê]t|ventan'), ('door', r'door|\bdr\b|\bt[uü]r|porte|puerta'),
          ('partition', r'partition|glass'), ('wall', r'wall|wand|\bmurs?\b|muros?|pared'), ('column', r'\bcols?\b|column|pillar|st[uü]tz|pilar'),
          ('furniture', r'furn|fixt|joinery|sanit|plumb|interior|applian|casew|millw|workst|equip|kitchen|m[oö]bel')]
@@ -1072,12 +1072,13 @@ def load(path):
     return recover.read(io.BytesIO(data))[0]
 
 
-def read(path, units=None, override=None):
+def read(path, units=None, override=None, doc=None):
+    """doc: a drawing that is already open. Then path is only its name."""
     override = {k.lower(): v for k, v in (override or {}).items()}
-    if not path.is_file():
+    if not doc and not path.is_file():
         raise ImportProblem(f'{path} was not found')
     try:
-        doc = load(path)
+        doc = doc or load(path)
     except dwg.DwgError as e:
         raise ImportProblem(str(e))
     except (OSError, ezdxf.DXFError, ArithmeticError, ValueError, AttributeError) as e:
@@ -1196,7 +1197,7 @@ def read(path, units=None, override=None):
         d.outside = any(out)
         d.start = None if all(out) or not any(out) else ((d.at[2 if out[1] else 0] + (900 if out[1] else -900), m[1]) if d.v else (m[0], d.at[3 if out[1] else 1] + (900 if out[1] else -900)))
     return NS(raw=raw, unit=unit, outline=pts, walls=kept, doors=doors, windows=windows, columns=columns, glass=glass, rooms=rooms, items=items, unknown=unknown, lean=lean, bent=bent, stairs=climbs,
-              dims=dims, warn=warn, table=table, area=outline.area / 1e6, name=path.name, origin=(min(p[0] for p in pts), min(p[1] for p in pts)), bounds=outline.bounds)
+              turned=turned, dims=dims, warn=warn, table=table, area=outline.area / 1e6, name=path.name, origin=(min(p[0] for p in pts), min(p[1] for p in pts)), bounds=outline.bounds)
 
 
 def layers(raw, override):
@@ -1204,11 +1205,11 @@ def layers(raw, override):
     return [dict(name=n, kind=kind_of(n, override), count=sum(ts.values())) for n, ts in sorted(raw.layers.items())]
 
 
-def all_layers(path, override=None):
+def all_layers(path, override=None, doc=None):
     """The same list for a drawing that could not be imported, hidden layers too."""
     override = {k.lower(): v for k, v in (override or {}).items()}
     try:
-        return layers(collect(load(path), override, hidden=True), override)
+        return layers(collect(doc or load(path), override, hidden=True), override)
     except (OSError, dwg.DwgError, ezdxf.DXFError, ArithmeticError, ValueError, AttributeError):
         return []
 

@@ -116,7 +116,8 @@ function imageScale(w,h,points,mm){
   return mm/pixels;
 }
 // Studio reads every layer with the Python importer. A standalone editor has only the one-layer reader above.
-const allLayers=()=>!!DATA.studio&&!!pendingFile?.cad&&$('cadMode').value==='all';
+const pdfLines=()=>!!pendingFile?.pdf?.lines&&$('pdfMode').value==='lines';
+const allLayers=()=>pdfLines()?!cropping&&calibration.length!==1&&$('known').valueAsNumber>0:!!DATA.studio&&!!pendingFile?.cad&&$('cadMode').value==='all';
 const unitNames={1:'mm',10:'cm',100:'dm',1000:'m',25.4:'in',304.8:'ft'};
 const layerTypes={wall:'Walls',door:'Doors',window:'Windows',column:'Columns',partition:'Partitions',stair:'Stairs',furniture:'Furniture',ignore:'Leave out'};
 let layerTicket=0;
@@ -133,8 +134,14 @@ async function readLayers(){
   previewImport();
   let whole;
   try{
-    file.data??=await asBase64(file.cad);
-    const response=await studioRequest('import',JSON.stringify({name:file.name,data:file.data,layers:file.kinds,units:file.units}));
+    const job={name:file.name,layers:file.kinds,units:file.units};
+    if(file.pdf){
+      job.page={number:file.pdf.page,clip:file.pdf.clip,scale:importSpec().reference.mm_per_px/file.pdf.step};
+      await new Promise(done=>setTimeout(done,350)); // the scale may still be typed
+      if(late()) return;
+      job.data=file.pdf.data;
+    }else job.data=file.data??=await asBase64(file.cad);
+    const response=await studioRequest('import',JSON.stringify(job));
     whole=await response.json();
   }catch(e){whole={error:e.message,layers:file.whole.layers};}
   if(late()) return;
@@ -227,9 +234,10 @@ function previewImport(){
   const whole=allLayers();
   $('cadAll').hidden=!whole;
   $('cadOne').hidden=whole;
+  $('pictureHelp').hidden=$('detectRow').hidden=pdfLines();
+  if(pendingFile.pdf) pdfNote();
   $('destinationField').hidden=whole;
   if(whole){$('offsets').hidden=true;return previewLayers();}
-  if(pendingFile.pdf) pdfNote();
   if(isImage) previewImage();
   else $('paper').replaceChildren();
   try{
@@ -240,6 +248,7 @@ function previewImport(){
     if(pendingFile.cad&&!pendingFile.dxf) throw Error(pendingFile.unread);
     if(pendingFile.pdf&&!calibration.length&&!$('known').value) return; // no scale yet
     const {width,height,walls}=importSpec();
+    if(pdfLines()) return; // cropping
     if(isImage){
       $('detect').disabled=false;
       reviewDetection();
@@ -262,11 +271,12 @@ async function readPage(source,page=1,clip=[0,0,1,1]){
   image.src=answer.image;
   await image.decode();
   delete answer.image;
-  return {image,pdf:{...source,...answer,step:answer.width/image.naturalWidth},level:false,tilt:0};
+  return {image,pdf:{...source,...answer},level:false,tilt:0};
 }
 function showPage(scale){
   const {pdf}=pendingFile;
-  cropping=null;calibration=[];delete pendingFile.matches;
+  cropping=null;calibration=[];delete pendingFile.matches;delete pendingFile.whole;
+  $('pdfModeField').hidden=!pdf.lines;
   $('pdfPage').replaceChildren(...Array.from({length:pdf.pages},(_,i)=>new Option((i+1)+' of '+pdf.pages,i+1)));
   $('pdfPage').value=String(pdf.page);
   $('pdfPageField').hidden=pdf.pages<2;
@@ -286,6 +296,7 @@ async function turnPage(page,clip){
   if(file!==pendingFile||ticket!==layerTicket) return;
   $('pdfCrop').disabled=$('pdfWhole').disabled=false;
   if(problem){cropping=null;$('pdfPage').value=String(file.pdf.page);previewImport();$('importError').textContent=problem;return;}
+  if(page!==file.pdf.page) file.kinds={};
   Object.assign(file,next);
   showPage(scale||(next.pdf.scales.length===1?next.pdf.scales[0]:''));
   if(!scale&&per>0){$('pdfScale').value='';$('known').value=Number((per*next.pdf.width).toFixed(1));previewImport();}
@@ -315,7 +326,8 @@ async function loadImport(files){
       result.cad=file;result.kinds={};
     }else if(/\.pdf$/i.test(file.name)){
       if(!DATA.studio) throw Error('A PDF can only be read in local Studio. Save the page as PNG, or open the project with build.py PROJECT --studio.');
-      Object.assign(result,await readPage({file}));
+      Object.assign(result,await readPage({file}),{kinds:{}});
+      $('pdfMode').value='lines';
     }else if(/\.dxf$/i.test(file.name)){
       result.cad=file;result.kinds={};
       try{result.dxf=parseDrawing(await file.text());}
@@ -393,7 +405,7 @@ function setupImport(){
       $('known').value=n>0?Number((pendingFile.pdf.width*n).toFixed(1)):'';
     }
     if(e.target.id==='known') $('pdfScale').value='';
-    if(pendingFile&&['known','ink','pdfScale'].includes(e.target.id)) delete pendingFile.matches;
+    if(pendingFile&&['known','ink','pdfScale'].includes(e.target.id)){delete pendingFile.matches;delete pendingFile.whole;}
     if(['offsetX','offsetY'].includes(e.target.id)) placedByHand=true;
     if(e.target.id==='units'&&allLayers()){
       pendingFile.units=unitNames[$('units').value];
@@ -412,10 +424,10 @@ function setupImport(){
     delete file.matches;cropping=[];
     previewImport();
   };
-  $('resetPoints').onclick=()=>{delete pendingFile.matches;calibration=[];$('known').value=Math.round(M.X);$('pdfScale').value='';previewImport();};
+  $('resetPoints').onclick=()=>{delete pendingFile.matches;calibration=[];$('known').value=Math.round(M.X);$('pdfScale').value='';delete pendingFile.whole;previewImport();};
   $('paper').onclick=e=>{
     const img=pendingFile?.image;
-    if(!img)return;
+    if(!img||pdfLines()&&allLayers())return; // it shows the plan that was read
     if(pendingFile.matches&&!cropping){
       const id=e.target.dataset.match;
       if(id===undefined)return;
@@ -436,6 +448,7 @@ function setupImport(){
     }
     if(x<0||y<0||x>img.naturalWidth||y>img.naturalHeight)return;
     if(calibration.length===2)calibration=[];
+    delete pendingFile.whole;
     calibration.push([x,y]);
     if(calibration.length===2) $('known').value=$('pdfScale').value='';
     previewImport();
