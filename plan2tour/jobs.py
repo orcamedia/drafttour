@@ -1,4 +1,5 @@
 """Work that takes minutes: one job at a time on this computer, with progress and a way to stop it."""
+import os
 import subprocess
 import tempfile
 import threading
@@ -102,7 +103,7 @@ class Jobs:
                     job.error, end = str(error), 'failed'
                 except Exception:
                     traceback.print_exc()
-                    job.error, end = 'This did not work. The Terminal window of Studio shows the details.', 'failed'
+                    job.error, end = 'This did not work. ' + (f'The details are in {log}.' if (log := os.environ.get('PLAN2TOUR_LOG')) else 'The Terminal window of Studio shows the details.'), 'failed'
                 job.ended = time.monotonic()
                 job.state = end
             self.thread = threading.Thread(target=go, daemon=True)

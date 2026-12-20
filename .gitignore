@@ -12,3 +12,5 @@ projects/*/backups/
 # the team server keeps its settings and data here
 /.env
 /data/
+# Mac app
+/dist/
