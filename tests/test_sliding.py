@@ -33,7 +33,7 @@ def plan(door, **more):
 def load(raw):
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / 'plan.yaml'
-        p.write_text(yaml.safe_dump(raw))
+        p.write_text(yaml.safe_dump(raw), encoding='utf-8')
         return model.load(p)
 
 
@@ -60,20 +60,20 @@ class Sliding(unittest.TestCase):
                     t = Path(t)
                     cad.draw(m, t, 'a')
                     dxf.write(dxf.read(t / 'a.dxf'), 'Back', t / 'b')
-                    back = yaml.safe_load((t / 'b/plan.yaml').read_text())['doors'][0]
+                    back = yaml.safe_load((t / 'b/plan.yaml').read_text(encoding='utf-8'))['doors'][0]
                 if slide != 'wall': back['swing'] = swing if slide == 'pocket' else back['swing']    # a pocket has no side
                 self.assertEqual({k: v for k, v in back.items() if k != 'outside'}, door)
 
     @unittest.skipUnless(shutil.which('node'), 'needs Node')
     def test_editor_draws_the_same(self):
-        text = (ROOT / 'plan2tour/editor/walk.js').read_text()
+        text = (ROOT / 'plan2tour/editor/walk.js').read_text(encoding='utf-8')
         code = text[text.index('function slideDoor'):text.index('function walkObstacles')]
         for slide, double, v, sign, first in itertools.product(doors.KINDS, (False, True), (False, True), (-1, 1), (False, True)):
             at, s = ([100, 1000, 250, 3400], [sign, 0]) if v else ([1000, 100, 3400, 250], [0, sign])
             firsts = [True, False] if double else [first]
             want = doors.slide(slide, at, v, s, firsts, double, double or slide == 'panel')
             call = f'JSON.stringify(slideDoor({json.dumps(dict(at=at, slide=slide, double=double))},{json.dumps(v)},{s},{json.dumps(firsts)}))'
-            got = json.loads(subprocess.check_output(['node', '-e', f'{code}\nconsole.log({call})'], text=True))
+            got = json.loads(subprocess.check_output(['node', '-e', f'{code}\nconsole.log({call})'], text=True, encoding='utf-8'))
             with self.subTest(slide=slide, double=double, v=v, sign=sign, first=first):
                 self.assertEqual(flat(got), flat({k: want[k] for k in got}))
 

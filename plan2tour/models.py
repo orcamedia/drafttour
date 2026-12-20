@@ -17,7 +17,7 @@ import numpy as np
 from PIL import Image
 
 HERE = Path(__file__).parent / 'library'
-LIBRARY = json.loads((HERE / 'models.json').read_text())  # hangs: mm above the floor, or ceiling. rests: stands on other furniture
+LIBRARY = json.loads((HERE / 'models.json').read_text(encoding='utf-8'))  # hangs: mm above the floor, or ceiling. rests: stands on other furniture
 HEAVY, MOST = 20000, 200000                                # triangles: say something, refuse
 KIND = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 WIDE = dict(SCALAR=1, VEC2=2, VEC3=3, VEC4=4, MAT4=16)

@@ -61,7 +61,7 @@ def write(m, dest, tour, sheets, chosen=(), home=None):
                           items=list(inventory(floor)),
                           image=attachment(folder / (stem+'.png'), 'image/png'),
                           pdf=attachment(folder / (stem+'.pdf'), 'application/pdf')))
-    payload = dict(name=m.name, floors=pages, rooms=rooms, images=images, brand=dict(firm=m.brand.get('firm', ''), logo=brand.data_uri(m), disclaimer=m.brand.get('disclaimer', '')), tour=tour.read_text())
+    payload = dict(name=m.name, floors=pages, rooms=rooms, images=images, brand=dict(firm=m.brand.get('firm', ''), logo=brand.data_uri(m), disclaimer=m.brand.get('disclaimer', '')), tour=tour.read_text(encoding='utf-8'))
     estimate = pricing.public(m.pricing, m.floors)
     if estimate is not None:
         payload['pricing'] = estimate
@@ -70,12 +70,12 @@ def write(m, dest, tour, sheets, chosen=(), home=None):
                 row['key'] = 'model:' + item.model if item.model else 'type:' + item.type
     # Keep client decisions scoped to this particular packet, including supplied photos.
     payload['version'] = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()[:16]
-    script = (HERE / 'app.js').read_text()
+    script = (HERE / 'app.js').read_text(encoding='utf-8')
     if estimate is not None:
-        script = "'use strict';\n" + (HERE.parent / 'estimate.js').read_text() + script
-    page = (HERE / 'index.html').read_text().replace('/*PACKET_JS*/', script)
+        script = "'use strict';\n" + (HERE.parent / 'estimate.js').read_text(encoding='utf-8') + script
+    page = (HERE / 'index.html').read_text(encoding='utf-8').replace('/*PACKET_JS*/', script)
     data = json.dumps(payload, separators=(',', ':'), allow_nan=False).replace('<', r'\u003c')
-    dest.write_text(page.replace('PACKET_DATA', data))
+    dest.write_text(page.replace('PACKET_DATA', data), encoding='utf-8')
     return problems
 
 

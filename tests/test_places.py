@@ -25,7 +25,7 @@ class PlacesTests(unittest.TestCase):
 
     def put(self, folder, text=workspace.EMPTY):
         folder.mkdir(parents=True)
-        (folder / 'plan.yaml').write_text(text)
+        (folder / 'plan.yaml').write_text(text, encoding='utf-8')
 
     def test_data_folder(self):
         with patch.dict(os.environ, PLAN2TOUR_HOME=str(self.top / 'x')):
@@ -56,7 +56,7 @@ class PlacesTests(unittest.TestCase):
         self.assertEqual(window.project, self.own / 'old')
         self.assertIs(desk.studio('old'), window)
         self.assertEqual((self.own / 'old/source/plan.png').read_bytes(), b'picture')
-        self.assertTrue((self.own / 'flat/plan.yaml').read_text().startswith('# mine'))
+        self.assertTrue((self.own / 'flat/plan.yaml').read_text(encoding='utf-8').startswith('# mine'))
         self.assertTrue((self.own / 'flat-2/plan.yaml').is_file())
         self.assertEqual([p.name for p in self.shared.iterdir()], ['_starter'])
         self.assertEqual(desk.bring(), dict(moved=0))
@@ -80,7 +80,7 @@ class PlacesTests(unittest.TestCase):
             self.shelf.check()
 
     def test_command_line(self):
-        run = lambda *a: subprocess.run([sys.executable, ROOT / 'build.py', *a], capture_output=True, text=True, env={**os.environ, 'PLAN2TOUR_HOME': str(self.top / 'cli')})
+        run = lambda *a: subprocess.run([sys.executable, ROOT / 'build.py', *a], capture_output=True, text=True, encoding='utf-8', env={**os.environ, 'PLAN2TOUR_HOME': str(self.top / 'cli')})
         made = run('--new', 'Acme House')
         self.assertEqual(made.returncode, 0, made.stderr)
         built = run('acme-house')

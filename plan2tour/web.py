@@ -17,13 +17,13 @@ FONT = VIEWER.parent / 'vendor/instrument-sans'
 
 
 def daylight():
-    return 'const lightDefaults=' + json.dumps(LIGHT_DEFAULTS) + ';\n' + (VIEWER / 'daylight.js').read_text()
+    return 'const lightDefaults=' + json.dumps(LIGHT_DEFAULTS) + ';\n' + (VIEWER / 'daylight.js').read_text(encoding='utf-8')
 
 
 def viewer_scripts():
     files = ('scene.js', 'finishes.js', 'things.js', 'doors.js', 'mobile.js', 'vr.js', 'quality.js', 'app.js', 'review.js')
-    return {'three.min.js': (VIEWER.parent / 'vendor/three.min.js').read_text(), 'daylight.js': daylight(),
-            **{f: (VIEWER / f).read_text() for f in files}}
+    return {'three.min.js': (VIEWER.parent / 'vendor/three.min.js').read_text(encoding='utf-8'), 'daylight.js': daylight(),
+            **{f: (VIEWER / f).read_text(encoding='utf-8') for f in files}}
 
 
 def template():
@@ -32,7 +32,7 @@ def template():
                                   + base64.b64encode((FONT / file).read_bytes()).decode() + f') format("woff2");unicode-range:{letters}}}')
     fonts = face('latin-ext.woff2', 'U+100-2BA,U+2BD-2C5,U+2C7-2CC,U+2CE-2D7,U+2DD-2FF,U+304,U+308,U+329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF') \
         + face('latin.woff2', 'U+0-FF,U+131,U+152-153,U+2BB-2BC,U+2C6,U+2DA,U+2DC,U+304,U+308,U+329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD')
-    page = (VIEWER / 'index.html').read_text()
+    page = (VIEWER / 'index.html').read_text(encoding='utf-8')
     assert '/* fonts */' in page
     return page.replace('/* fonts */', fonts)
 
@@ -110,7 +110,7 @@ def write(m, out, light=None, review=False):
         tag = f'<script src="{name}"></script>'
         assert tag in page, name
         page = page.replace(tag, '<script>' + js.replace('</', '<\\/') + '</script>')
-    out.write_text(page)
+    out.write_text(page, encoding='utf-8')
 
 
 def overlay(m, out):

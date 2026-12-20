@@ -27,16 +27,16 @@ class LayoutSkill(unittest.TestCase):
             src, proposal, dest = path/'plan.yaml', path/'placements.yaml', path/'draft.yaml'
             original = STARTER.read_bytes()
             src.write_bytes(original)
-            proposal.write_text('Living room: [[armchair, 3200, 1600, left]]\nBedroom: [[nightstand, 7300, 4900, left]]')
+            proposal.write_text('Living room: [[armchair, 3200, 1600, left]]\nBedroom: [[nightstand, 7300, 4900, left]]', encoding='utf-8')
             with patch.object(sys, 'argv', list(map(str, [SCRIPT, src, proposal, dest]))):
                 self.helper['main']()
                 built = model.load(dest)
                 self.assertEqual([item.model for item in built.items[-2:]], ['armchair', 'nightstand'])
                 self.assertTrue(all(item.solid for item in built.items[-2:]))
-                dest.write_text('keep this')
+                dest.write_text('keep this', encoding='utf-8')
                 with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
                     self.helper['main']()
-                self.assertEqual(dest.read_text(), 'keep this')
+                self.assertEqual(dest.read_text(encoding='utf-8'), 'keep this')
             self.assertEqual(src.read_bytes(), original)
 
     def test_rejects_bad_placements(self):

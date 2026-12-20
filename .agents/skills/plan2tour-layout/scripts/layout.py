@@ -38,7 +38,7 @@ def obstacles(floor):
 
 
 def propose(source, proposal, home):
-    raw = model.read_yaml(source.read_text())
+    raw = model.read_yaml(source.read_text(encoding='utf-8'))
     levels = raw.get('floors') or [raw]
     rooms = {str(r['name']): i for i, level in enumerate(levels) for r in level['rooms']}
     if not isinstance(proposal, dict) or not proposal:
@@ -97,7 +97,7 @@ def main():
         parser.error('Provide source.yaml placements.yaml new-draft.yaml or --catalog')
     src, placements, dest = args.paths
     try:
-        draft = propose(src, model.read_yaml(placements.read_text()), args.home or src.parent)
+        draft = propose(src, model.read_yaml(placements.read_text(encoding='utf-8')), args.home or src.parent)
         text = yaml.safe_dump(draft, allow_unicode=True, sort_keys=False)
         with dest.open('x') as out:
             out.write(text)

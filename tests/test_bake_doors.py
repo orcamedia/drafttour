@@ -18,15 +18,15 @@ NODE = shutil.which('node') or next((p for p in bake.NODE if Path(p).exists()), 
 class BakeDoors(unittest.TestCase):
     def free(self, **door):
         path = ROOT / 'projects/_starter/plan.yaml'
-        raw = yaml.safe_load(path.read_text())
+        raw = yaml.safe_load(path.read_text(encoding='utf-8'))
         raw['doors'][0].update(door)
         m = model.parse(raw, path)
         with tempfile.TemporaryDirectory() as folder:
             home = Path(folder)
-            (home / 'plan.json').write_text(json.dumps(web.data(m, m.floors)))
-            (home / 'models.json').write_text('{}')
+            (home / 'plan.json').write_text(json.dumps(web.data(m, m.floors)), encoding='utf-8')
+            (home / 'models.json').write_text('{}', encoding='utf-8')
             subprocess.run([NODE, ROOT / 'plan2tour/bake/export.js', home / 'plan.json', home], check=True, timeout=60)
-            scene = json.loads((home / 'scene.json').read_text())
+            scene = json.loads((home / 'scene.json').read_text(encoding='utf-8'))
         leaves = sum(bool(p.get('leaf')) for p in scene['panels'])
         return [sum(bool(p.get('free')) for p in scene[k]) for k in ('panels', 'parts')], leaves
 

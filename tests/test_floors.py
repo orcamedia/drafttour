@@ -19,12 +19,12 @@ HOUSE = ROOT / 'projects/reef-house/plan.yaml'
 
 class House(unittest.TestCase):
     def setUp(self):
-        self.raw = yaml.safe_load(HOUSE.read_text())
+        self.raw = yaml.safe_load(HOUSE.read_text(encoding='utf-8'))
 
     def load(self, raw):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / 'plan.yaml'
-            p.write_text(yaml.safe_dump(raw))
+            p.write_text(yaml.safe_dump(raw), encoding='utf-8')
             return model.load(p)
 
     def test_house(self):
@@ -40,7 +40,7 @@ class House(unittest.TestCase):
 
     def test_mistakes_are_named(self):
         def wrong(text, change):
-            raw = yaml.safe_load(HOUSE.read_text())
+            raw = yaml.safe_load(HOUSE.read_text(encoding='utf-8'))
             change(raw)
             with self.assertRaisesRegex(model.PlanError, text):
                 self.load(raw)
@@ -60,8 +60,8 @@ class House(unittest.TestCase):
         cases = [dict(at=[100, 200, 4300, 4100], shape=shape, up=up, turn=turn, width=900)
                  for shape in ('straight', 'l', 'u') for up in stairs.AHEAD for turn in ('left', 'right')]
         js = ROOT / 'plan2tour/editor'
-        code = (js / 'angles.js').read_text() + (js / 'measure.js').read_text()
-        code += (js / 'stairs.js').read_text() + """
+        code = (js / 'angles.js').read_text(encoding='utf-8') + (js / 'measure.js').read_text(encoding='utf-8')
+        code += (js / 'stairs.js').read_text(encoding='utf-8') + """
 const faces=['up','down','left','right'];
 console.log(JSON.stringify(JSON.parse(process.argv[1]).map(s=>staircase(s,3150))));
 """
@@ -81,7 +81,7 @@ console.log(JSON.stringify(JSON.parse(process.argv[1]).map(s=>staircase(s,3150))
         cases = [dict(at=[100, 200, 1900, 2100], shape='spiral', up=up, turn=turn, **({'leave': leave} if leave else {}))
                  for up in stairs.AHEAD for turn in ('left', 'right') for leave in (None, *stairs.AHEAD)]
         js = ROOT / 'plan2tour/editor'
-        code = ''.join((js / f'{n}.js').read_text() for n in ('angles', 'shape', 'measure', 'stairs')) + """
+        code = ''.join((js / f'{n}.js').read_text(encoding='utf-8') for n in ('angles', 'shape', 'measure', 'stairs')) + """
 const faces=['up','down','left','right'];
 console.log(JSON.stringify(JSON.parse(process.argv[1]).map(s=>{const t=staircase(s,3150);return {...t,opening:stairOpening(t)};})));
 """
@@ -165,7 +165,7 @@ console.log(JSON.stringify(JSON.parse(process.argv[1]).map(s=>{const t=staircase
 
     def test_open_door_beside_the_stairs(self):
         def warnings(swing):
-            raw = yaml.safe_load((ROOT / 'projects/_starter/plan.yaml').read_text())
+            raw = yaml.safe_load((ROOT / 'projects/_starter/plan.yaml').read_text(encoding='utf-8'))
             ground = {k: raw.pop(k) for k in list(raw) if k in model.KEYS['floor'].split() and k not in ('name', 'ceiling', 'door_height')}
             next(d for d in ground['doors'] if d.get('outside'))['swing'] = swing
             names = [r['name'] for r in ground['rooms']]

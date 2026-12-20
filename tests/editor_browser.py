@@ -31,7 +31,7 @@ class EditorBrowser(unittest.TestCase):
             page.set_default_timeout(10000)
             errors = []
             page.on('pageerror', lambda error: errors.append(str(error)))
-            page.set_content(html.read_text())
+            page.set_content(html.read_text(encoding='utf-8'))
             page.click('#browseLighting')
             canvas = page.locator('#model')
             expect(canvas).to_be_visible()
@@ -58,7 +58,7 @@ class EditorBrowser(unittest.TestCase):
             page.set_default_timeout(10000)
             errors = []
             page.on('pageerror', lambda error: errors.append(str(error)))
-            page.set_content(html.read_text())
+            page.set_content(html.read_text(encoding='utf-8'))
             page.click('#browseMaterials')
             expect(page.locator('#model')).to_be_visible()
             page.locator('[data-kind="wood"]').drag_to(page.locator('#targetWalls'))
@@ -75,7 +75,7 @@ class EditorBrowser(unittest.TestCase):
             page.click('#undo')
             with page.expect_download() as download:
                 page.click('#export')
-            finishes = yaml.safe_load(download.value.path().read_text())['finishes']
+            finishes = yaml.safe_load(download.value.path().read_text(encoding='utf-8'))['finishes']
             self.assertTrue(finishes['floor']['image'].startswith('data:image/jpeg;base64,'))
             self.assertEqual(finishes['wall']['rotation'], 1)
             self.assertEqual(finishes['ceil']['kind'], 'marble')
@@ -94,7 +94,7 @@ class EditorBrowser(unittest.TestCase):
             dict(name='Attic', outline=shell, walls=walls, rooms=[dict(name='Gallery', rects=[[200, 200, 9800, 7800]])])])
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             src, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
-            src.write_text(yaml.safe_dump(raw))
+            src.write_text(yaml.safe_dump(raw), encoding='utf-8')
             editor.write(model.load(src), html)
             browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
             page = browser.new_page(viewport=dict(width=1400, height=900))
@@ -150,7 +150,7 @@ class EditorBrowser(unittest.TestCase):
         floors[1]['stairs'] = [dict(at=[3000, 3000, 4700, 4700], up='up', shape='spiral')]
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             src, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
-            src.write_text(yaml.safe_dump(dict(name='Spiral', start=dict(at=[6000, 6000]), floors=floors)))
+            src.write_text(yaml.safe_dump(dict(name='Spiral', start=dict(at=[6000, 6000]), floors=floors)), encoding='utf-8')
             editor.write(model.load(src), html)
             browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
             page = browser.new_page(viewport=dict(width=1400, height=900))
@@ -191,7 +191,7 @@ class EditorBrowser(unittest.TestCase):
         floors[1]['items'] = [dict(type='sofa', at=[300, 1500, 1200, 3500], face='right')]
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             src, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
-            src.write_text(yaml.safe_dump(dict(name='Lift', start=dict(at=[6000, 6000]), floors=floors)))
+            src.write_text(yaml.safe_dump(dict(name='Lift', start=dict(at=[6000, 6000]), floors=floors)), encoding='utf-8')
             editor.write(model.load(src), html)
             browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
             page = browser.new_page(viewport=dict(width=1400, height=900))
@@ -371,7 +371,7 @@ class EditorBrowser(unittest.TestCase):
             browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
             page = browser.new_page(viewport=dict(width=1280, height=850))
             page.set_default_timeout(10000)
-            page.set_content(html.read_text())
+            page.set_content(html.read_text(encoding='utf-8'))
             page.click('#browseFurniture')
             chair = page.locator('[data-model="armchair"]')
             expect(chair.locator('img')).to_be_visible()
@@ -393,7 +393,7 @@ class EditorBrowser(unittest.TestCase):
             page.click('#redo')
             with page.expect_download() as download:
                 page.click('#export')
-            item = yaml.safe_load(download.value.path().read_text())['items'][-1]
+            item = yaml.safe_load(download.value.path().read_text(encoding='utf-8'))['items'][-1]
             self.assertEqual(item, dict(type='chair', model='armchair', at=[3300, 1900], face='right'))
             browser.close()
 
@@ -406,7 +406,7 @@ class EditorBrowser(unittest.TestCase):
             browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
             page = browser.new_page(viewport=dict(width=1280, height=850))
             page.set_default_timeout(10000)
-            page.set_content(html.read_text())
+            page.set_content(html.read_text(encoding='utf-8'))
             # the same spot twice: the hood hangs over the oven, a second unit on the floor would not fit
             for name in ('oven_unit', 'cooker_hood', 'drawer_unit'):
                 page.click('#browseFurniture')
@@ -420,7 +420,7 @@ class EditorBrowser(unittest.TestCase):
                 if name == 'drawer_unit': page.click('#closeCatalog')
             with page.expect_download() as download:
                 page.click('#export')
-            draft = yaml.safe_load(download.value.path().read_text())
+            draft = yaml.safe_load(download.value.path().read_text(encoding='utf-8'))
             self.assertEqual(draft['items'][-2:], [dict(type='kitchen', model='oven_unit', at=[3300, 1900], face='down'),
                                                    dict(type='box', model='cooker_hood', at=[3300, 1900], face='down')])
             self.assertEqual(model.parse(draft, plan.path).items[-2].opts['units'], [['oven_unit', 600]])
@@ -435,7 +435,7 @@ class EditorBrowser(unittest.TestCase):
             browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
             page = browser.new_page(viewport=dict(width=1280, height=850))
             page.set_default_timeout(10000)
-            page.set_content(html.read_text())
+            page.set_content(html.read_text(encoding='utf-8'))
             spot = lambda x, y: page.locator('#drawing').evaluate("""(svg,[x,y])=>{const p=new DOMPoint(x,y).matrixTransform(svg.getScreenCTM());return [p.x,p.y];}""", [x, y])
 
             def put(name, *at):
@@ -446,7 +446,7 @@ class EditorBrowser(unittest.TestCase):
             def last():
                 with page.expect_download() as download:
                     page.click('#export')
-                return yaml.safe_load(download.value.path().read_text())
+                return yaml.safe_load(download.value.path().read_text(encoding='utf-8'))
             put('ceiling_fan', 2500, 3000)
             put('slim_vase', 1850, 1650)                       # the middle of the coffee table
             draft = last()
@@ -474,13 +474,13 @@ class EditorBrowser(unittest.TestCase):
             browser = runtime.chromium.launch()
             page = browser.new_page()
             page.set_default_timeout(8000)
-            page.set_content(html.read_text())
+            page.set_content(html.read_text(encoding='utf-8'))
             page.click('#generateTour')
             expect(page.locator('#previewTour')).to_be_visible()
             page.click('#closeTour')
             with page.expect_download() as download:
                 page.click('#downloadTour')
-            self.assertIn('const PLAN=', download.value.path().read_text())
+            self.assertIn('const PLAN=', download.value.path().read_text(encoding='utf-8'))
             page.click('#closeTour')
             page.click('#publishTour')
             expect(page.locator('#offlineShare')).to_be_visible()
@@ -493,15 +493,15 @@ class EditorBrowser(unittest.TestCase):
             home = Path(folder)
             Image.new('RGBA', (600, 100), '#102030').save(home / 'logo.png')
             firm = 'Acme <b>' + 'W' * 60
-            raw = dict(yaml.safe_load(source.read_text()), brand=dict(firm=firm, logo='logo.png', disclaimer='Check sizes on site.'))
-            (home / 'plan.yaml').write_text(yaml.safe_dump(raw))
+            raw = dict(yaml.safe_load(source.read_text(encoding='utf-8')), brand=dict(firm=firm, logo='logo.png', disclaimer='Check sizes on site.'))
+            (home / 'plan.yaml').write_text(yaml.safe_dump(raw), encoding='utf-8')
             m = model.load(home / 'plan.yaml')
             editor.write(m, home / 'editor.html')
             (home / 'packet.html').write_bytes(packet.studio_page(m))
             browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
             page = browser.new_page(viewport=dict(width=1280, height=800))
             page.goto((home / 'editor.html').as_uri())
-            (home / 'tour.html').write_text(page.evaluate('offlineTour()'))
+            (home / 'tour.html').write_text(page.evaluate('offlineTour()'), encoding='utf-8')
             page.evaluate("applyImport({fresh:true,name:'Next',walls:[],width:6000,height:5000,left:0,top:0})")
             self.assertEqual(page.evaluate('all.brand'), raw['brand'])
             page.close()
@@ -791,7 +791,7 @@ class EditorBrowser(unittest.TestCase):
             base = Path(folder)
             projects = base / 'projects'
             (projects / '_starter').mkdir(parents=True)
-            (projects / '_starter/plan.yaml').write_text((source / '_starter/plan.yaml').read_text())
+            (projects / '_starter/plan.yaml').write_text((source / '_starter/plan.yaml').read_text(encoding='utf-8'))
             cad.draw(model.load(source / 'lagoon-apartment/plan.yaml'), base, 'flat')
             server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
             self.addCleanup(server.server_close)
@@ -817,22 +817,22 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#save')).to_have_text('Saved')
             file = projects / 'sea-view/plan.yaml'
             self.assertGreater(len(model.load(file).doors), 2)
-            self.assertNotIn('data:image', file.read_text())
+            self.assertNotIn('data:image', file.read_text(encoding='utf-8'))
             page.reload()                                  # no warning, no second import, and the drawing is still there
             expect(page.locator('#drawing image')).to_be_visible()
             expect(page.locator('#importDialog')).to_be_hidden()
             expect(page.locator('#save')).to_be_disabled()
-            count = len(yaml.safe_load(file.read_text())['items'])
+            count = len(yaml.safe_load(file.read_text(encoding='utf-8'))['items'])
             page.click('#add')
             expect(page.locator('#save')).to_have_text('Save')
-            file.write_text(file.read_text() + '# by hand\n')
+            file.write_text(file.read_text(encoding='utf-8') + '# by hand\n')
             page.keyboard.press('Control+s')
             expect(page.locator('#saveHeading')).to_have_text('The plan changed on disk')
-            self.assertEqual(len(yaml.safe_load(file.read_text())['items']), count)
+            self.assertEqual(len(yaml.safe_load(file.read_text(encoding='utf-8'))['items']), count)
             page.click('#saveGo')
             expect(page.locator('#save')).to_have_text('Saved')
-            self.assertEqual(len(yaml.safe_load(file.read_text())['items']), count + 1)
-            self.assertIn('# by hand', file.read_text())
+            self.assertEqual(len(yaml.safe_load(file.read_text(encoding='utf-8'))['items']), count + 1)
+            self.assertIn('# by hand', file.read_text(encoding='utf-8'))
             page.click('#undo')
             expect(page.locator('#save')).to_have_text('Save')
             page.click('#browseLighting')                  # a slider that is still held while saving
@@ -858,7 +858,7 @@ class EditorBrowser(unittest.TestCase):
             page.click('#saveGo')
             page.wait_for_url('**/p/my-copy/')
             self.assertEqual(model.load(projects / 'my-copy/plan.yaml').name, 'My copy')
-            self.assertEqual((projects / '_starter/plan.yaml').read_text(), (source / '_starter/plan.yaml').read_text())
+            self.assertEqual((projects / '_starter/plan.yaml').read_text(encoding='utf-8'), (source / '_starter/plan.yaml').read_text(encoding='utf-8'))
             self.assertEqual(errors, [])
             browser.close()
 
@@ -868,7 +868,7 @@ class EditorBrowser(unittest.TestCase):
             projects = Path(folder) / 'projects'
             for name in ('_starter', 'flat'):
                 (projects / name).mkdir(parents=True)
-                (projects / name / 'plan.yaml').write_text((source / '_starter/plan.yaml').read_text())
+                (projects / name / 'plan.yaml').write_text((source / '_starter/plan.yaml').read_text(encoding='utf-8'))
             server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
             self.addCleanup(server.server_close)
             self.addCleanup(server.shutdown)
@@ -881,11 +881,11 @@ class EditorBrowser(unittest.TestCase):
             errors = []
             page.on('pageerror', lambda error: errors.append(str(error)))
             page.goto(f'http://{server.host}/p/flat/')
-            count = len(yaml.safe_load((projects / 'flat/plan.yaml').read_text())['items'])
+            count = len(yaml.safe_load((projects / 'flat/plan.yaml').read_text(encoding='utf-8'))['items'])
             page.click('#add')                             # saved first, so that the files belong to the plan on disk
             page.click('#buildFiles')
             expect(page.locator('#buildStatus')).to_contain_text('files are ready', timeout=60000)
-            self.assertEqual(len(yaml.safe_load((projects / 'flat/plan.yaml').read_text())['items']), count + 1)
+            self.assertEqual(len(yaml.safe_load((projects / 'flat/plan.yaml').read_text(encoding='utf-8'))['items']), count + 1)
             expect(page.locator('#save')).to_have_text('Saved')
             with page.expect_download() as got:
                 page.click('[aria-label="Download flat-floor-plan.dxf"]')
@@ -897,7 +897,7 @@ class EditorBrowser(unittest.TestCase):
             tour.value.wait_for_load_state()
             self.assertTrue(tour.value.evaluate('()=>!!REVIEW.version'))
             page.click('#closeBuild')
-            (projects / 'flat/plan.yaml').write_text((projects / 'flat/plan.yaml').read_text() + '# by hand\n')
+            (projects / 'flat/plan.yaml').write_text((projects / 'flat/plan.yaml').read_text(encoding='utf-8') + '# by hand\n')
             page.click('#buildFiles')
             expect(page.locator('#buildStatus')).to_contain_text('changed outside this window')
             page.goto(f'http://{server.host}/p/_starter/')
@@ -913,7 +913,7 @@ class EditorBrowser(unittest.TestCase):
             base, projects = Path(folder), Path(folder) / 'projects'
             (projects / 'flat').mkdir(parents=True)
             file = projects / 'flat/plan.yaml'
-            file.write_text((source / '_starter/plan.yaml').read_text())
+            file.write_text((source / '_starter/plan.yaml').read_text(encoding='utf-8'))
             Image.new('RGB', (1600, 400), '#105e57').save(base / 'ours.jpg')
             Image.new('RGB', (200, 200), '#aa3311').save(base / 'theirs.png')
             server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
@@ -938,7 +938,7 @@ class EditorBrowser(unittest.TestCase):
             page.reload()
             expect(page.locator('#firmTitle')).to_have_text('Your firm · Acme <Architects>')
             page.goto(f'http://{server.host}/p/flat/')
-            before = file.read_text()
+            before = file.read_text(encoding='utf-8')
             page.click('#openDetails')
             expect(page.locator('#firmNow')).to_contain_text('Acme <Architects>')
             page.click('#detailSave')                      # nothing changed
@@ -952,11 +952,11 @@ class EditorBrowser(unittest.TestCase):
             page.click('#buildFiles')
             expect(page.locator('#buildStatus')).to_contain_text('files are ready', timeout=60000)
             page.click('#closeBuild')
-            plan = yaml.safe_load(file.read_text())
+            plan = yaml.safe_load(file.read_text(encoding='utf-8'))
             self.assertEqual((plan['name'], plan['date'], plan['notes']), ('Sea view', '20 December 2026', ['First note', 'Ceiling is {2700}']))
             self.assertNotIn('brand', plan)
-            self.assertEqual(before.split('\nwalls:')[1].split('\ndoors:')[0], file.read_text().split('\nwalls:')[1].split('\ndoors:')[0])
-            self.assertIn('Acme &lt;Architects&gt;', (projects / 'flat/output/flat-tour.html').read_text())
+            self.assertEqual(before.split('\nwalls:')[1].split('\ndoors:')[0], file.read_text(encoding='utf-8').split('\nwalls:')[1].split('\ndoors:')[0])
+            self.assertIn('Acme &lt;Architects&gt;', (projects / 'flat/output/flat-tour.html').read_text(encoding='utf-8'))
             page.click('#openDetails')                     # one project for another firm
             page.select_option('#detailBrand', 'own')
             expect(page.locator('#detailFirm')).to_have_value('Acme <Architects>')
@@ -968,7 +968,7 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(page.evaluate('brandNow().firm'), 'Other firm')
             page.click('#save')
             expect(page.locator('#save')).to_have_text('Saved')
-            mark = yaml.safe_load(file.read_text())['brand']
+            mark = yaml.safe_load(file.read_text(encoding='utf-8'))['brand']
             self.assertEqual((mark['firm'], mark['disclaimer'], mark['site_check']), ('Other firm', 'For planning only.', False))
             self.assertTrue((projects / 'flat' / mark['logo']).is_file())
             page.click('#undo')
@@ -981,9 +981,9 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base, projects = Path(folder), Path(folder) / 'projects'
             (projects / 'house').mkdir(parents=True)
-            (projects / 'house/plan.yaml').write_text((source / 'reef-house/plan.yaml').read_text())
+            (projects / 'house/plan.yaml').write_text((source / 'reef-house/plan.yaml').read_text(encoding='utf-8'))
             Image.new('RGB', (3000, 2000), '#aa3311').save(base / 'study.png')
-            (base / 'broken.jpg').write_text('not a picture')
+            (base / 'broken.jpg').write_text('not a picture', encoding='utf-8')
             server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
             self.addCleanup(server.server_close)
             self.addCleanup(server.shutdown)
@@ -1039,7 +1039,7 @@ class EditorBrowser(unittest.TestCase):
 
         def pictures(m, out, rooms, still, panorama, width, samples, job):
             slow(job, 'Hall')
-            (out / 'gallery.html').write_text('<title>Gallery</title>')
+            (out / 'gallery.html').write_text('<title>Gallery</title>', encoding='utf-8')
             return [1, 2, 3]
 
         def light(m, project, bake, samples, job=None):
@@ -1052,7 +1052,7 @@ class EditorBrowser(unittest.TestCase):
             projects = Path(folder)
             for name in ('flat', 'other'):
                 (projects / name).mkdir()
-                (projects / name / 'plan.yaml').write_text((source / '_starter/plan.yaml').read_text())
+                (projects / name / 'plan.yaml').write_text((source / '_starter/plan.yaml').read_text(encoding='utf-8'))
             server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
             self.addCleanup(server.server_close)
             self.addCleanup(server.shutdown)
@@ -1110,7 +1110,7 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime, patch('plan2tour.serve.address', return_value='192.0.2.7'):
             projects = Path(folder)
             (projects / 'flat').mkdir()
-            (projects / 'flat/plan.yaml').write_text((source / '_starter/plan.yaml').read_text())
+            (projects / 'flat/plan.yaml').write_text((source / '_starter/plan.yaml').read_text(encoding='utf-8'))
             server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
             self.addCleanup(server.server_close)
             self.addCleanup(server.shutdown)
@@ -1151,7 +1151,7 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             data = Path(folder)
             (data / 'projects/flat').mkdir(parents=True)
-            (data / 'projects/flat/plan.yaml').write_text((source / '_starter/plan.yaml').read_text())
+            (data / 'projects/flat/plan.yaml').write_text((source / '_starter/plan.yaml').read_text(encoding='utf-8'))
             server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
             self.addCleanup(server.server_close)
             self.addCleanup(server.shutdown)
@@ -1203,12 +1203,12 @@ class EditorBrowser(unittest.TestCase):
             browser.close()
 
     def test_older_projects_can_be_moved(self):
-        starter = (Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml').read_text()
+        starter = (Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml').read_text(encoding='utf-8')
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             own, program = Path(folder) / 'data/projects', Path(folder) / 'program'
             for name in ('_starter', 'beach-flat'):
                 (program / name).mkdir(parents=True)
-                (program / name / 'plan.yaml').write_text(starter)
+                (program / name / 'plan.yaml').write_text(starter, encoding='utf-8')
             server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
             self.addCleanup(server.server_close)
             self.addCleanup(server.shutdown)
@@ -1246,13 +1246,13 @@ class EditorBrowser(unittest.TestCase):
             drawing.save(base / 'drawing.png')
             browser = runtime.chromium.launch()
             page = browser.new_page()
-            page.set_content((base / 'editor.html').read_text())
+            page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
             page.set_default_timeout(5000)
             page.evaluate("""text=>{
               const files=new DataTransfer();
               files.items.add(new File([text],'studio.dxf'));
               window.dispatchEvent(new DragEvent('drop',{dataTransfer:files}));
-            }""", (base / 'studio.dxf').read_text())
+            }""", (base / 'studio.dxf').read_text(encoding='utf-8'))
             expect(page.locator('#summary')).to_contain_text('8000 × 6000 mm')
             page.click('#importNow')
             expect(page.locator('#title')).to_have_text('studio')
@@ -1275,7 +1275,7 @@ class EditorBrowser(unittest.TestCase):
             page.keyboard.press('Escape')
             with page.expect_download() as download:
                 page.click('#export')
-            draft = yaml.safe_load(download.value.path().read_text())
+            draft = yaml.safe_load(download.value.path().read_text(encoding='utf-8'))
             self.assertEqual(len(draft['walls']), 1)
             self.assertEqual(draft['reference']['mm_per_px'], 10)
             model.parse(draft, base / 'draft.yaml')
@@ -1322,7 +1322,7 @@ class EditorBrowser(unittest.TestCase):
                     house(solid).save(base / 'house.png')
                     editor.write(model.load(root / 'projects/lagoon-apartment/plan.yaml'), base / 'editor.html')
                     page = browser.new_page()
-                    page.set_content((base / 'editor.html').read_text())
+                    page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
                     page.set_default_timeout(5000)
                     page.click('#importFile')
                     page.set_input_files('#file', base / 'house.png')
@@ -1336,7 +1336,7 @@ class EditorBrowser(unittest.TestCase):
                     page.click('#importNow')
                     with page.expect_download() as download:
                         page.click('#export')
-                    draft = yaml.safe_load(download.value.path().read_text())
+                    draft = yaml.safe_load(download.value.path().read_text(encoding='utf-8'))
                     model.parse(draft, base / 'draft.yaml')
                     wall, = [w for w in draft['walls'] if isinstance(w, dict)]
                     self.assertAlmostEqual(wall['thickness'], 200, delta=25)
@@ -1358,11 +1358,11 @@ class EditorBrowser(unittest.TestCase):
             browser = runtime.chromium.launch()
             editor.write(model.load(root / 'projects/_starter/plan.yaml'), base / 'editor.html')
             page = browser.new_page()
-            page.set_content((base / 'editor.html').read_text())
+            page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
             def export():
                 with page.expect_download() as download:
                     page.click('#export')
-                return download.value.path().read_text()
+                return download.value.path().read_text(encoding='utf-8')
             before = export()
             page.click('#browseLevels')
             page.click('#addLevel')
@@ -1379,7 +1379,7 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(page.evaluate('M.stairs.length'), 0)
             expect(put('straight', 'down', 2700, 900, 900, 4000)).to_contain_text('Connected')
             after = export()
-            (base / 'draft.yaml').write_text(after)
+            (base / 'draft.yaml').write_text(after, encoding='utf-8')
             m = model.load(base / 'draft.yaml')
             self.assertEqual(len(m.floors[0].stairs), 1)
             self.assertEqual([w for f in m.floors for w in f.warnings if 'open door' in w or 'reached' in w], [])
@@ -1413,7 +1413,7 @@ class EditorBrowser(unittest.TestCase):
             browser = runtime.chromium.launch()
             editor.write(model.load(root / 'projects/lagoon-apartment/plan.yaml'), base / 'editor.html')
             page = browser.new_page()
-            page.set_content((base / 'editor.html').read_text())
+            page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
             page.set_default_timeout(5000)
 
             def read(sheet):
@@ -1447,7 +1447,7 @@ class EditorBrowser(unittest.TestCase):
             def export():
                 with page.expect_download() as download:
                     page.click('#export')
-                return download.value.path().read_text()
+                return download.value.path().read_text(encoding='utf-8')
             waiting = export()
             self.assertIn('# stairs:', waiting)
             self.assertIn('check which way is up', waiting)
@@ -1463,7 +1463,7 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#floorNote')).to_contain_text('Connected')
             done = export()
             self.assertNotIn('# stairs:', done)
-            (base / 'draft.yaml').write_text(done)
+            (base / 'draft.yaml').write_text(done, encoding='utf-8')
             [made] = model.load(base / 'draft.yaml').floors[0].stairs
             self.assertLess(max(abs(a - b) for a, b in zip(made.at, spec['at'])), 45)
             self.assertGreater(made.line[0][1], made.line[-1][1])          # climbs up the page
@@ -1496,7 +1496,7 @@ class EditorBrowser(unittest.TestCase):
             browser = runtime.chromium.launch()
             editor.write(model.load(root / 'projects/lagoon-apartment/plan.yaml'), base / 'editor.html')
             page = browser.new_page()
-            page.set_content((base / 'editor.html').read_text())
+            page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
             page.click('#browseFurniture')
             for name, raw, says in (
                     ('far', glb(far), 'Invalid model data'),
@@ -1539,7 +1539,7 @@ class EditorBrowser(unittest.TestCase):
                     scan = sheet.rotate(-tilt, expand=True, fillcolor=(250, 246, 236), resample=Image.BICUBIC)
                     scan.save(base / f'scan.{kind}')
                     page = browser.new_page()
-                    page.set_content((base / 'editor.html').read_text())
+                    page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
                     page.set_default_timeout(5000)
                     page.click('#importFile')
                     page.set_input_files('#file', base / f'scan.{kind}')
@@ -1552,7 +1552,7 @@ class EditorBrowser(unittest.TestCase):
                     page.click('#importNow')
                     with page.expect_download() as download:
                         page.click('#export')
-                    draft = yaml.safe_load(download.value.path().read_text())
+                    draft = yaml.safe_load(download.value.path().read_text(encoding='utf-8'))
                     m = model.parse(draft, base / 'draft.yaml')
                     self.assertAlmostEqual(m.width, 7000, delta=40)
                     self.assertAlmostEqual(m.depth, 5000, delta=40)
@@ -1577,7 +1577,7 @@ class EditorBrowser(unittest.TestCase):
             for points in (False, True):
                 with self.subTest(points=points):
                     page = browser.new_page()
-                    page.set_content((base / 'editor.html').read_text())
+                    page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
                     page.click('#importFile')
                     page.set_input_files('#file', base / 'scan.png')
                     expect(page.locator('#paper image')).to_be_visible()
@@ -1591,7 +1591,7 @@ class EditorBrowser(unittest.TestCase):
                     page.click('#importNow')
                     with page.expect_download() as download:
                         page.click('#export')
-                    m = model.parse(yaml.safe_load(download.value.path().read_text()), base / 'draft.yaml')
+                    m = model.parse(yaml.safe_load(download.value.path().read_text(encoding='utf-8')), base / 'draft.yaml')
                     self.assertAlmostEqual(m.width, 7200, delta=25)
                     self.assertAlmostEqual(m.depth, 5000, delta=25)
                     page.close()
@@ -1615,7 +1615,7 @@ class EditorBrowser(unittest.TestCase):
             def opened(project):
                 editor.write(model.load(root / f'projects/{project}/plan.yaml'), base / 'editor.html')
                 page = browser.new_page()
-                page.set_content((base / 'editor.html').read_text())
+                page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
                 page.set_default_timeout(5000)
                 return page
 
@@ -1628,7 +1628,7 @@ class EditorBrowser(unittest.TestCase):
             def export(page):
                 with page.expect_download() as download:
                     page.click('#export')
-                return yaml.safe_load(download.value.path().read_text())
+                return yaml.safe_load(download.value.path().read_text(encoding='utf-8'))
 
             found = []
             for image in ('light.png', 'dark.png'):
@@ -1708,7 +1708,7 @@ class EditorBrowser(unittest.TestCase):
                                             has_touch=phone, is_mobile=phone)
                     errors = []
                     page.on('pageerror', lambda error: errors.append(str(error)))
-                    page.set_content(html.read_text())
+                    page.set_content(html.read_text(encoding='utf-8'))
                     click = page.tap if phone else page.click
                     page.set_default_timeout(5000)
                     sofa = page.locator('[data-id="items-0"] rect').first
@@ -1761,7 +1761,7 @@ class EditorBrowser(unittest.TestCase):
                     expect(page.locator('#model')).to_be_hidden()
                     with page.expect_download() as download:
                         click('#export')
-                    draft = yaml.safe_load(download.value.path().read_text())
+                    draft = yaml.safe_load(download.value.path().read_text(encoding='utf-8'))
                     self.assertEqual(draft['items'][0]['at'], [350, 600, 1250, 2600])
                     self.assertEqual(draft['rooms'][0]['size'], [4650, '~5700'])
                     self.assertEqual(draft['dimensions'][1]['mm'], 4650)
@@ -1782,7 +1782,7 @@ class EditorBrowser(unittest.TestCase):
                     page = browser.new_page(viewport=dict(width=width, height=height), has_touch=width < 1000, is_mobile=width < 1000)
                     errors = []
                     page.on('pageerror', lambda error: errors.append(str(error)))
-                    page.set_content(html.read_text())
+                    page.set_content(html.read_text(encoding='utf-8'))
                     page.set_default_timeout(8000)
                     page.evaluate('plan.items=[]')
                     page.click('#browseFurniture') if not page.locator('#autoFurnish').is_visible() else None
@@ -1821,7 +1821,7 @@ class EditorBrowser(unittest.TestCase):
                     page = browser.new_page(viewport=dict(width=width, height=height), has_touch=width < 1000, is_mobile=width < 1000)
                     errors = []
                     page.on('pageerror', lambda error: errors.append(str(error)))
-                    page.set_content(html.read_text())
+                    page.set_content(html.read_text(encoding='utf-8'))
                     page.set_default_timeout(8000)
                     fits = '''() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight
                         && document.querySelector('#stage').clientHeight > 120'''
@@ -1843,7 +1843,7 @@ class EditorBrowser(unittest.TestCase):
                     page.click('#plan')
                     with page.expect_download() as download:
                         page.click('#export')
-                    draft = yaml.safe_load(download.value.path().read_text())
+                    draft = yaml.safe_load(download.value.path().read_text(encoding='utf-8'))
                     self.assertEqual(draft['floors'][0]['rooms'][4]['shape'][0], [210, 5600])
                     page.select_option('#floor', '1')
                     page.click('#layer-objects')
@@ -1854,7 +1854,7 @@ class EditorBrowser(unittest.TestCase):
                     page.click('#walk')
                     with page.expect_download() as download:
                         page.click('#export')
-                    draft = yaml.safe_load(download.value.path().read_text())
+                    draft = yaml.safe_load(download.value.path().read_text(encoding='utf-8'))
                     self.assertEqual({k: draft['floors'][1]['doors'][0][k] for k in ('swing', 'hinge', 'slide')}, dict(swing='down', hinge='left', slide='wall'))
                     model.parse(draft, src)
                     self.assertEqual(errors, [])

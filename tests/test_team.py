@@ -21,7 +21,7 @@ class TeamTests(unittest.TestCase):
         self.data = Path(folder.name)
         self.plan = self.data / 'projects/flat/plan.yaml'
         self.plan.parent.mkdir(parents=True)
-        self.plan.write_text((ROOT / 'projects/_starter/plan.yaml').read_text())
+        self.plan.write_text((ROOT / 'projects/_starter/plan.yaml').read_text(encoding='utf-8'))
         self.start()
 
     def start(self, password=PASSWORD):
@@ -104,14 +104,14 @@ class TeamTests(unittest.TestCase):
         self.assertEqual((self.data / '.secret').stat().st_mode & 0o777, 0o600)
 
     def test_one_person_edits(self):
-        a, b, draft = self.cookie('Aisha'), self.cookie('Ben'), self.plan.read_text()
+        a, b, draft = self.cookie('Aisha'), self.cookie('Ben'), self.plan.read_text(encoding='utf-8')
         seen = workspace.version(self.plan)
         self.assertEqual(self.post('/seat', 'a', a, version=seen)[1], dict(mine=True, who='', version=seen))
         self.assertEqual(self.post('/seat', 'b', b, version=seen)[1]['who'], 'Aisha')
         self.assertIn(b'"who": "Aisha"', self.ask('GET', '/', cookie=b)[1])
         new = draft.replace('\nname:', '\nname: Changed #', 1)
         self.assertEqual(self.post('/save', 'b', b, draft=new, version=seen)[0], 423)
-        self.assertEqual(self.plan.read_text(), draft)
+        self.assertEqual(self.plan.read_text(encoding='utf-8'), draft)
         status, result = self.post('/save', 'a', a, draft=new, version=seen)
         self.assertEqual(status, 200)
         self.post('/seat-leave', 'b', b)                   # only one's own seat
@@ -127,7 +127,7 @@ class TeamTests(unittest.TestCase):
     def test_pages_stay_open_over_a_restart(self):
         a, seen, token = self.cookie('Aisha'), workspace.version(self.plan), self.desk.studio('flat').token
         self.start()
-        status, _, _ = self.ask('POST', '/save', json.dumps(dict(draft=self.plan.read_text(), version=seen)), a, X_Studio=token, X_Page='a')
+        status, _, _ = self.ask('POST', '/save', json.dumps(dict(draft=self.plan.read_text(encoding='utf-8'), version=seen)), a, X_Studio=token, X_Page='a')
         self.assertEqual(status, 200)
         self.start('a new password')
         self.assertEqual(self.ask('POST', '/save', '{}', a, X_Studio=token)[0], 403)

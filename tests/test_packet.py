@@ -21,7 +21,7 @@ class ClientPacket(unittest.TestCase):
             out = Path(folder)
             path = out/'client.html'
             path.write_bytes(packet.studio_page(m))
-            page = path.read_text()
+            page = path.read_text(encoding='utf-8')
             payload = json.loads(re.search(r'<script id="payload" type="application/json">(.*?)</script>', page)[1])
             self.assertEqual(len(payload['floors']), 2)
             self.assertEqual([r['area'] for r in payload['rooms']], [r['area'] for r in schedule.rows(m)])
@@ -42,12 +42,12 @@ class ClientPacket(unittest.TestCase):
             out = Path(folder)
             Image.new('RGB', (10, 8)).save(out/'plan.png')
             (out/'plan.pdf').write_bytes(b'%PDF')
-            (out/'tour.html').write_text('tour')
+            (out/'tour.html').write_text('tour', encoding='utf-8')
             args = m, out/'client.html', out/'tour.html', [(out, 'plan')]*2
             with self.assertRaisesRegex(ValueError, 'Ground floor / Study'):
                 packet.write(*args, [('Study', out/'plan.png')])
             packet.write(*args, [('First floor / Study', out/'plan.png')])
-            page = (out/'client.html').read_text()
+            page = (out/'client.html').read_text(encoding='utf-8')
             payload = json.loads(re.search(r'<script id="payload" type="application/json">(.*?)</script>', page)[1])
             self.assertEqual(list(payload['images']), ['7'])
             self.assertEqual((payload['rooms'][7]['floor'], payload['rooms'][7]['room']), ('First floor', 'Study'))
@@ -75,7 +75,7 @@ class ClientPacket(unittest.TestCase):
                 packet.write(*args, [('Bedroom', image)]*2)
             m.name = '</script><img src=x>'
             packet.write(*args, [('Bedroom', image)])
-            page = (out/'client.html').read_text()
+            page = (out/'client.html').read_text(encoding='utf-8')
             self.assertNotIn(m.name, page)
             place = [r.name for r in m.rooms].index('Bedroom')
             self.assertTrue(f'"images":{{"{place}":"data:image/jpeg;base64,' in page)

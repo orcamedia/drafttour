@@ -17,7 +17,7 @@ class Quality(unittest.TestCase):
         d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup); self.home = Path(d.name)
         m = model.load(ROOT / 'projects/_starter/plan.yaml')
         web.write(m, self.home / 'live.html')
-        web.write(m, self.home / 'baked.html', (ROOT / 'projects/_starter/light/light.js').read_text())
+        web.write(m, self.home / 'baked.html', (ROOT / 'projects/_starter/light/light.js').read_text(encoding='utf-8'))
 
     @contextlib.contextmanager
     def opened(self, **view):

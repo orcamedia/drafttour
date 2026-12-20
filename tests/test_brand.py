@@ -25,14 +25,14 @@ class Brand(unittest.TestCase):
         d = tempfile.TemporaryDirectory()
         self.addCleanup(d.cleanup)
         self.home = Path(d.name)
-        self.raw = yaml.safe_load(STARTER.read_text())
+        self.raw = yaml.safe_load(STARTER.read_text(encoding='utf-8'))
         (self.home / 'mark.png').write_bytes(b'')
         logo(self.home / 'mark.png')
 
     def load(self, **brand):
         raw = dict(self.raw, brand=brand)
         path = self.home / 'plan.yaml'
-        path.write_text(yaml.safe_dump(raw))
+        path.write_text(yaml.safe_dump(raw), encoding='utf-8')
         return model.load(path, self.home)
 
     def test_brand_reaches_the_tour_and_sheets(self):
@@ -40,7 +40,7 @@ class Brand(unittest.TestCase):
         self.assertEqual(m.brand['firm'], 'Acme <Architects>')
         tour = self.home / 'tour.html'
         web.write(m, tour)
-        page = tour.read_text()
+        page = tour.read_text(encoding='utf-8')
         self.assertIn('Acme &lt;Architects&gt;', page)
         self.assertIn('Check sizes on site.', page)
         self.assertIn('data:image/png;base64,', page)
@@ -102,6 +102,6 @@ class Brand(unittest.TestCase):
         self.assertEqual(m.brand, {})
         tour = self.home / 'plain.html'
         web.write(m, tour)
-        page = tour.read_text()
+        page = tour.read_text(encoding='utf-8')
         self.assertNotIn('class="brand"', page)
         self.assertNotIn('class="disclaimer"', page)

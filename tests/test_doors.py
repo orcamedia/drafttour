@@ -17,7 +17,7 @@ def plan(door):
 def load(raw):
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / 'plan.yaml'
-        p.write_text(yaml.safe_dump(raw))
+        p.write_text(yaml.safe_dump(raw), encoding='utf-8')
         return model.load(p)
 
 
@@ -50,7 +50,7 @@ class Folding(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             out = Path(d) / 'tour.html'
             web.write(m, out)
-            html = out.read_text()
+            html = out.read_text(encoding='utf-8')
         self.assertIn('function setupDoors', html)
         self.assertIn('"rest":', html)
         self.assertIn('"slide":"wall"', html)
