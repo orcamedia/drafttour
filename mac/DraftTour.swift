@@ -511,7 +511,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
         }
     }
 
-    @objc func help() { outside(URL(string: "https://github.com/orcamedia/plan2tour#readme")!) }
+    @objc func help() { outside(URL(string: "https://github.com/orcamedia/drafttour#readme")!) }
     @objc func showLog() { NSWorkspace.shared.open(logFile) }
 }
 

@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MAC = sys.platform == 'darwin'
 KEY = 'command' if MAC else 'control'                      # the key that goes with Z to undo
 EL = 'const el=id=>document.getElementById(id);'
-HELP = 'https://github.com/orcamedia/plan2tour#readme'
+HELP = 'https://github.com/orcamedia/drafttour#readme'
 ON_PLAN = 'return location.pathname==="/p/villa/"&&typeof unsavedWork==="function"&&document.readyState==="complete"'
 
 
