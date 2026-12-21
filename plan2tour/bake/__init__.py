@@ -54,6 +54,9 @@ def floor_light(m, floors, project, bake, samples, job=None):
     if any(i.files for i in m.items): plan['models'] = models.mark([m])
     text = json.dumps(plan, sort_keys=True)
     drawn = (HERE.parent / 'viewer/scene.js').read_text(encoding='utf-8')
+    # Keep existing light maps when no generated furniture is present.
+    if not any('parametric' in item for item in plan['items']):
+        drawn = re.sub(r'/\*parametric\*/.*?/\*endParametric\*/\n?', '', drawn, flags=re.S)
     # What was added to scene.js for doors in glass, between these marks, does nothing in other plans. Those keep the light they have.
     if not any(d.get('screen') for d in plan['doors']): drawn = re.sub(r'/\*\+\*/.*?/\*-\*/', '', drawn)
     if not plan.get('lowWalls'):

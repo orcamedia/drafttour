@@ -575,6 +575,43 @@ lists in YAML to preserve their spacing.
 The editor includes the whole library for offline use. YAML stores placements and model
 names. Generated tours embed only the models the plan uses.
 
+### Design custom furniture
+
+Try the [sample furniture studio](examples/parametric-furniture.yaml) or open your own plan.
+Open **Custom furniture** below **3D furniture**. Start with cube storage, a bookcase,
+a media console, a dining table or a coffee table. Changing the preset replaces the
+settings in the dialog. Change the finish and dimensions in millimetres and check the
+preview. **Add to plan** places one editable item. Drag it to move it, rotate it, or select
+**Edit custom furniture** to change it again. Cancel discards the draft. Undo and redo
+apply to the whole piece.
+
+Storage has 1–8 rows and columns. Doors fill compartments from left to right, starting
+at the bottom. Each drawer pair takes one more compartment. Set the foot height to zero
+for a flush base. Tables have four square legs. The inset is measured from the outside
+edge of the top to the outside face of each leg. Add chairs separately.
+
+The footprint in `at` supplies width and depth. For a piece facing left or right these
+axes swap. Save or export YAML to keep the settings. Here are two examples under `items`.
+
+```yaml
+items:
+  - type: cabinet
+    at: [200, 200, 1800, 620]
+    height: 650
+    material: oakD
+    parametric: {panel: 22, rows: 2, columns: 4, doors: 2, drawers: 2, feet: 120}
+  - type: table
+    at: [2000, 1500, 3800, 2400]
+    height: 750
+    material: oak
+    parametric: {panel: 36, leg: 65, inset: 80}
+```
+
+Choose `oak`, `oakD`, `white` or `char`. The same geometry is generated for the editor,
+tour, lighting bake and still renderer. No model file is required. These are visual
+layouts with fixed fronts. Check actual construction, room clearances and sloped
+ceilings separately.
+
 ### Price furniture and estimate project costs
 
 Open **Project estimate** in the editor. Enter prices in your project currency.

@@ -119,6 +119,10 @@ def plain(layer, cross=False):
 
 def kitchen(w, l, o):
     """A worktop. With units in it: a line between them, the sink, the hob, and a cross for what is as high as a wall unit."""
+    if 'parametric' in o:
+        cols = o['parametric']['columns']
+        return 'A-JOINERY', [box(w, l)], [line(x, -l / 2, x, l / 2) for x in
+                                           (w * (i / cols - .5) for i in range(1, cols))]
     out, x = [], -w / 2
     for name, wide in o.get('units', []):
         x0, x = x, x + wide

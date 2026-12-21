@@ -22,6 +22,12 @@ function tourFloor(){
   const {items,windows,doors}=sceneObjects(true);
   const used=records().filter(o=>o.key==='items');
   items.forEach((item,i)=>{
+    if(item.parametric){
+      const problem=furnitureProblem(item,M.ceil);
+      if(problem)throw Error('Custom furniture '+(i+1)+': '+problem);
+      Object.assign(item,furniturePlan(item.type,item.w,item.l,item.parametric));
+      return;
+    }
     if(item.units&&['kitchen','cabinet'].includes(item.type)){
       item.svg=`M${-item.w/2} ${-item.l/2}h${item.w}v${item.l}h${-item.w}Z`;
       item.detail=cabinetPlan(item.units,item.w,item.l);
