@@ -22,15 +22,29 @@ CELL, BODY = 100, 190                                     # walking grid, and ha
 LIGHT_DEFAULTS = dict(direct=1, sky=1, warmth=.4, softness=.35, lamps=1, exposure=1)
 KEYS = dict(
     top='name area date accent accent_dark scale ceiling door_height doors_open reference outline walls columns doors windows hoods '
-        'cladding partitions items rooms labels dimensions context tour start fittings palette finishes sun lighting notes stairs lifts floors custom_models brand pricing',
+        'cladding partitions items rooms labels dimensions context tour start services fittings palette finishes sun lighting notes stairs lifts floors custom_models brand pricing',
     floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions items rooms labels dimensions '
-          'context fittings finishes stairs lifts', wall='path thickness height', stairs='at up shape turn width leave',
+          'context services fittings finishes stairs lifts', wall='path thickness height', stairs='at up shape turn width leave',
     door='at line thickness hinge swing slide fold double inset outside glass', window='at line thickness sill head glazed joints', hood='at sill head',
-    partition='line gaps gaps_on_plan thickness', item='type at face added seats size walk_through above_floor plants ends height material chairs angle model above', fitting='type at line length height along',
+    partition='line gaps gaps_on_plan thickness', item='type at face added seats size walk_through above_floor plants ends height material chairs angle model above', fitting='type at line length height along', service='type at line label',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness photo', dim='across down between offset line from mm suffix tour_only', label='text at height',
     context='lines rects arcs', reference='image mm_per_px origin_px', start='at look')
 
 
+# Editor name, drawing layer, geometry, plan abbreviation.
+SERVICES = {
+    'outlet': ('Outlet', 'Electrical', 'at', 'SO'),
+    'switch': ('Switch', 'Electrical', 'at', 'S'),
+    'board': ('Distribution board', 'Electrical', 'at', 'DB'),
+    'data': ('Data point', 'Electrical', 'at', 'D'),
+    'wire': ('Cable route', 'Electrical', 'line', 'W'),
+    'tap': ('Water point', 'Plumbing', 'at', 'WP'),
+    'drain': ('Drain', 'Plumbing', 'at', 'FD'),
+    'valve': ('Valve', 'Plumbing', 'at', 'V'),
+    'cold': ('Cold water', 'Plumbing', 'line', 'CW'),
+    'hot': ('Hot water', 'Plumbing', 'line', 'HW'),
+    'waste': ('Waste pipe', 'Plumbing', 'line', 'DW'),
+}
 FITTINGS = dict(track='line', cove='line', pendant='at', downlight='at', aircon='at', panel='at')   # what each ceiling fitting needs
 
 MATERIALS = re.findall(r"(\w+): \{ c: '#", (Path(__file__).parent / 'viewer/scene.js').read_text(encoding='utf-8'))
@@ -219,7 +233,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
 
     keys(raw, 'top', 'plan', ('name', 'outline', 'walls', 'rooms'))
     stop()
-    for key in 'outline walls rooms columns doors windows hoods partitions items labels dimensions fittings tour notes stairs'.split():
+    for key in 'outline walls rooms columns doors windows hoods partitions items labels dimensions services fittings tour notes stairs'.split():
         if key in raw and not isinstance(raw[key], list) and (raw[key] is not None or key in ('outline', 'walls', 'rooms')):
             bad.append(f'{key}: expected a list')
     for key in 'start context reference palette finishes lighting brand'.split():
@@ -815,6 +829,26 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             if not m.runs and c: m.runs.append(0)
             m.runs.append(0)
         m.runs[-1] += 1; last = c
+    m.services = []
+    for i, o in enumerate(raw.get('services') or []):
+        w = f'service {i + 1}'
+        if not keys(o, 'service', w, ('type',)): continue
+        spec = SERVICES.get(str(o['type']))
+        if not spec:
+            bad.append(f'{w}: unknown type. Available: {", ".join(SERVICES)}')
+            continue
+        need = spec[2]
+        if ('at' if need == 'line' else 'line') in o or need not in o:
+            bad.append(f'{w}: {o["type"]} needs only "{need}" for its position')
+            continue
+        if not nums(o[need], 4 if need == 'line' else 2, w): continue
+        if need == 'line' and o[need][:2] == o[need][2:]:
+            bad.append(f'{w}: route endpoints must be distinct')
+        label = o.get('label', '')
+        if not isinstance(label, str) or len(label) > 48 or (label and not label.isprintable()):
+            bad.append(f'{w}: label must be a single line of up to 48 printable characters')
+        m.services.append(o)
+    m.explicit_lights = raw.get('fittings') is not None
     m.fittings = []
     for i, o in enumerate(raw.get('fittings') or []):
         w = f'fitting {i + 1}'

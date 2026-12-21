@@ -16,6 +16,10 @@ if(process.argv[3]==='cabinetry'){
   process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/cabinetry.js','utf8'),context));
   return;
 }
+if(process.argv[3]==='services'){
+  process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/services.js','utf8'),context));
+  return;
+}
 if(process.argv[3]==='ruler'){
   process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/ruler.js','utf8'),context));
   return;
