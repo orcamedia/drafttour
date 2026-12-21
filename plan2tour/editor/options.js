@@ -84,12 +84,12 @@ function designCard(label,view,other,w,h,highlight){
     '<ul>'+view.rooms.map(r=>'<li>'+escapeText(r.name)+'<b>'+r.area.toFixed(1)+' m²</b></li>').join('')+'</ul>';
 }
 function setupOptions(){
-  const dialog=$('designDialog'),select=$('designOther'),level=$('designFloor'),name=$('designName');
+  const dialog=$('optionsDialog'),select=$('designOther'),level=$('designFloor'),name=$('designName');
   function compare(){
     const other=alternatives[+select.value],index=+level.value;
     const left=designView(all,models,index),right=other&&designView(other.plan,other.models,index);
     const [,,w,h]=bounds([...(left?.outline||[]),...(right?.outline||[])]);
-    const highlight=!!(left&&right&&$('designChanges').checked);
+    const highlight=!!(left&&right&&$('optionsChanges').checked);
     $('designLeft').innerHTML=designCard(designName,left,right,w,h,highlight);
     $('designRight').innerHTML=other?designCard(other.label,right,left,w,h,highlight):
       '<h3>Explore another layout</h3><p>Duplicate this design and edit the copy. The original stays available here for comparison.</p>';
@@ -121,7 +121,7 @@ function setupOptions(){
   dialog.onkeydown=e=>e.stopPropagation();
   $('designClose').onclick=()=>dialog.close();
   select.onchange=choose;
-  level.onchange=$('designChanges').onchange=compare;
+  level.onchange=$('optionsChanges').onchange=compare;
   for(const action of ['duplicate','rename','switch','delete']){
     const button=$('design'+title(action));
     button.onclick=()=>{
