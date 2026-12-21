@@ -14,7 +14,7 @@ const drawing = $('drawing');
 let all = structuredClone(raw), plan = all.floors?.[0] || all, selected = '', zoom = 1, cx = X/2, cy = Y/2, drag;
 const past = [], future = [];
 const records = () => Object.keys(types).flatMap(key => (plan[key] || []).map((obj,i) => {
-  const id = key+'-'+i, name = (Object.hasOwn(furnitureTypes,obj.model) ? pieceLabel(obj.model) : obj.type ? title(obj.type) : types[key])+' '+(i+1);
+  const id = key+'-'+i, name = (typeof obj.model==='string'&&Object.hasOwn(furnitureTypes,obj.model) ? pieceLabel(obj.model) : obj.type ? title(obj.type) : types[key])+' '+(i+1);
   const points = obj.path || (obj.line && [obj.line.slice(0,2),obj.line.slice(2)]);
   if(points){ // at an angle: placed by its points, shown by the box around them
     const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),x=Math.min(...xs),y=Math.min(...ys);
@@ -99,15 +99,18 @@ function fields(){
   $('fields').replaceChildren();
   if(!o) return updateFields();
   if(layer!=='objects') return measureFields(o);
+  const cabinetry=o.key==='items'&&cabinetBays(o.obj);
   const point=o.points||o.obj.at?.length===2;
   const numeric=(key,text)=>'<label>'+text+'<input type="number" id="'+key+'" value="'+o[key]+'" step="any"></label>';
   $('fields').innerHTML='<div class="row">'+numeric('x','Left')+numeric('y','Top')+'</div>'+
     (point?'':'<div class="row">'+numeric('w','Width')+numeric('h','Depth')+'</div>')+
     (o.key!=='doors'?'':'<label>Opens<select id="opens">'+Object.entries(openings).map(([k,t])=>'<option value="'+k+'"'+(k===(o.obj.fold?'fold':o.obj.slide||'')?' selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
       '<div class="row"><button id="side">Other side</button>'+(o.obj.double?'':'<button id="end">Other end</button>')+'</div>')+
+    (cabinetry?'<button id="cabEdit" aria-haspopup="dialog">Edit cabinetry</button>':'')+
     shapeFields(o)+'<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button>':'')+
     '<button id="remove">Delete</button></div>';
   updateFields();
+  if(cabinetry)$('cabEdit').onclick=()=>openCabinetry(o);
   wireShape();
   for(const k of ['x','y','w','h']) if($(k)) $(k).onchange=()=>{
     const o=current();
@@ -205,6 +208,11 @@ function symbol(o){
     }).join('');
   }
   const turn=faces.indexOf(a.face||'down'), original=M.items[o.i];
+  if(Array.isArray(a.model)&&['kitchen','cabinet'].includes(a.type)){
+    const wide=turn%2?h:w,deep=turn%2?w:h;
+    const detail=cabinetPlan(rowOf(a,wide).units,wide,deep);
+    return `<g transform="translate(${x+w/2} ${y+h/2}) rotate(${(a.angle||0)-90*turn})" stroke="#446273" stroke-width="15"><rect x="${-wide/2}" y="${-deep/2}" width="${wide}" height="${deep}" fill="#d9ebe6"/><path d="${detail}" fill="none"/></g>`;
+  }
   const exact=original?.type===a.type;
   const sx=(turn%2?h:w)/(exact?original.w:1000), sy=(turn%2?w:h)/(exact?original.l:1000);
   return `<g transform="rotate(${a.angle||0} ${x+w/2} ${y+h/2})">`+rect(a.type==='plant'?'#d6ecde':a.type==='rug'?'#f2e9da':'#e1e9ec')+
@@ -652,6 +660,7 @@ setupPricing();
 setupLighting();
 setupMaterials();
 setupFurniture();
+const openCabinetry=setupCabinetry();
 setupFurnishing();
 setupDesignAssistant();
 setupImport();

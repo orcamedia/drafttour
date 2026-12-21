@@ -185,6 +185,17 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #catalogControls button{flex:1;padding:7px;font-size:12px}
 @media(max-height:500px) and (min-width:751px){#catalogList{grid-template-columns:1fr 1fr}#catalogList small{font-size:9px}.pieceArt{height:66px}}
 #browseFurniture{margin-bottom:6px}
+#cabNew,#cabEdit{width:100%;margin-bottom:8px;background:#edf7f5;color:#135958;border-color:#bad9d4}
+#cabDialog{width:min(590px,96vw);padding:clamp(12px,4vw,24px)}
+#cabView{background:#edf3f4;border-radius:10px;padding:10px}
+#cabView svg{display:block;width:100%;height:clamp(98px,20dvh,180px)}
+#cabSize{display:block;margin:6px 0 12px}
+#cabRows>div,.cabLabels{display:grid;grid-template-columns:1fr 1fr 40px 40px;gap:5px;align-items:center;margin-bottom:6px}
+#cabRows select,#cabRows button{margin:0;padding:6px;height:42px;width:100%}
+#cabError{color:#a7352b}
+#cabApply{background:#125754;color:white}
+#cabActions{position:sticky;bottom:0;background:white;padding:8px 0}
+#cabDialog .row{display:flex;gap:8px}
 #openDetails span,#openPhotos span{font-weight:500;font-size:12px}#openCosts,#openDetails,#openPhotos:not([hidden]){width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px;align-items:center;background:#ebf6f2;color:#105e54;min-height:44px;margin-bottom:8px}
 #costBadge{font-weight:500;font-size:12px}
 #costDialog{width:min(670px,96vw);padding:0;font-variant-numeric:tabular-nums}
@@ -346,6 +357,18 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 </style>
 <header><strong>plan<span>2</span>tour</strong><a id="home" href="/" hidden>Projects</a><div id="title"></div><button id="importFile">Import</button><button id="save" hidden>Save</button><button id="export">Export YAML ↓</button>
 <button id="jobPill" hidden></button><button id="headsetPill" hidden>Headset on</button><button id="seatPill" hidden></button><div id="tourActions"><button id="buildFiles" hidden>Build files</button><button id="generateTour">Generate Tour</button><button id="downloadTour">Download Tour</button><button id="publishTour">Publish &amp; Share</button></div></header>
+<dialog id="cabDialog" aria-labelledby="cabTitle"><form id="cabForm">
+<h2 id="cabTitle">Cabinetry designer</h2>
+<label>Start with a layout · changing this resets the run<select id="cabKind"><option value="kitchen">Kitchen</option><option value="cabinet">Bathroom vanity</option></select></label>
+<div id="cabView"></div><small id="cabSize" aria-live="polite"></small>
+<div class="row"><label>Width (mm)<input id="cabWidth" type="number" required step="any"></label><label>Depth (mm)<input id="cabDepth" type="number" required step="any"></label></div>
+<p>Arrange from left to right, facing the cabinets. Wall units start at 1,500 mm.</p>
+<div class="cabLabels"><small>Base unit</small><small>Above</small></div>
+<div id="cabRows"></div>
+<div class="row"><button type="button" id="cabMore">+ Unit</button><button type="button" id="cabFit">Standard width</button></div>
+<p id="cabError" role="alert"></p>
+<div id="cabActions" class="row"><button id="cabApply">Add to plan</button><button type="button" id="cabCancel">Cancel</button></div>
+</form></dialog>
 <dialog id="saveDialog" aria-labelledby="saveHeading"><form id="saveForm">
 <h2 id="saveHeading">Save</h2><p id="saveText"></p>
 <label id="saveNameField">Project name<input id="saveName" maxlength="80"></label>
@@ -533,6 +556,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 </div>
 <button id="browseLevels" aria-controls="floorPanel"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 6l10-4 10 4-10 4zM2 11l10 4 10-4M2 16l10 4 10-4"/></svg>Floors, stairs &amp; lifts<span>→</span></button>
 <button id="browseFurniture" aria-controls="catalog" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 10V6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4M4 19v2m16-2v2M6 14h12v-2a2 2 0 0 1 4 0v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 4 0z"/></svg>3D furniture<span>→</span></button>
+<button id="cabNew" aria-haspopup="dialog">Kitchen &amp; bathroom cabinetry</button>
 <button id="openDetails" aria-haspopup="dialog">Project details <span>Name, date, firm</span></button>
 <button id="openPhotos" aria-haspopup="dialog" hidden>Client photos <span>For the packet</span></button>
 <button id="openCosts" aria-haspopup="dialog">Project estimate <span id="costBadge"></span></button>
@@ -745,5 +769,5 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><button id="cancelImport">Cancel</button><button id="importNow" disabled>Import plan</button></div>
 </dialog>
 
-<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--services--><!--ruler--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--glass--><!--footprint--><!--detect--><!--scan--><!--pick--><!--import--><!--tour--><!--save--><!--build--><!--logo--><!--details--><!--photos--><!--jobs--><!--seat--><!--gltf--><!--furniture--><!--furnish--><!--materials--><!--themes--><!--assistant--><!--estimate--><!--pricing--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--drafting--><!--sketch--><!--app-->
+<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--services--><!--ruler--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--glass--><!--footprint--><!--detect--><!--scan--><!--pick--><!--import--><!--tour--><!--save--><!--build--><!--logo--><!--details--><!--photos--><!--jobs--><!--seat--><!--gltf--><!--furniture--><!--cabinetry--><!--furnish--><!--materials--><!--themes--><!--assistant--><!--estimate--><!--pricing--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--drafting--><!--sketch--><!--app-->
 </html>

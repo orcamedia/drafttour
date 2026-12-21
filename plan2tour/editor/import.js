@@ -168,7 +168,8 @@ function previewImage(){
 }
 function imageScale(w,h,points,mm){
   if(points.length===1) throw Error('Pick the second point on the image.');
-  const pixels=points.length?Math.hypot(points[1][0]-points[0][0],points[1][1]-points[0][1]):w;
+  const [dx,dy]=points.length?[0,1].map(k=>Math.abs(points[1][k]-points[0][k])):[w,0], level=Math.tan(2*Math.PI/180);
+  const pixels=dy<=dx*level?dx:dx<=dy*level?dy:Math.hypot(dx,dy); // a size drawn across or upright is measured straight
   if(pixels<1) throw Error('Choose two different points.');
   return mm/pixels;
 }
@@ -313,7 +314,7 @@ function previewImport(){
     }
     if(pendingFile.cad&&!pendingFile.dxf) throw Error(pendingFile.unread);
     if(isImage&&!$('known').value&&(!pendingFile.pdf||!calibration.length)){ // no scale yet
-      if(!pendingFile.pdf) $('summary').textContent=calibration.length===1?'Now click the other end.':calibration.length?'Enter the length between the two points.':'Set the scale first: click both ends of a size that is written in the drawing, then enter that size.';
+      if(!pendingFile.pdf) $('summary').textContent=calibration.length===1?'Now click the other end.':calibration.length?(calibration.same===false?scaleNote()+'.':(calibration.same?scaleNote()+'. ':'')+'Enter the length between the two points.'):'Set the scale first: click both ends of a size that is written in the drawing, then enter that size.';
       return;
     }
     const {width,height,walls}=importSpec();
@@ -328,7 +329,7 @@ function previewImport(){
         `<polyline fill="none" stroke="#164958" stroke-width="${w.thickness}" points="${w.path.join(' ')}"/>`:
         `<rect fill="#164958" x="${w[0]}" y="${w[1]}" width="${w[2]-w[0]}" height="${w[3]-w[1]}"/>`).join('');
     }
-    $('summary').textContent=dimensionsLabel(width,height)+(isImage?(pendingFile.tilt?' · scan turned by '+Math.abs(pendingFile.tilt).toFixed(1)+'° to level it':'')+' · image included in YAML':' · '+walls.length+' walls · '+pendingFile.dxf.skipped+' unsupported or skipped entities');
+    $('summary').textContent=dimensionsLabel(width,height)+(isImage?(pendingFile.tilt?' · scan turned by '+Math.abs(pendingFile.tilt).toFixed(1)+'° to level it':'')+' · image included in YAML':' · '+walls.length+' walls · '+pendingFile.dxf.skipped+' unsupported or skipped entities')+(calibration.same===false?' · '+scaleNote():'');
     $('importNow').disabled=false;
   }catch(e){$('importError').textContent=e.message;}
 }
@@ -516,9 +517,8 @@ function setupImport(){
       return turnPage(pendingFile.pdf.page,[at(l,r,Math.min(a,c)),at(t,u,Math.min(b,d)),at(l,r,Math.max(a,c)),at(t,u,Math.max(b,d))]);
     }
     if(x<0||y<0||x>img.naturalWidth||y>img.naturalHeight)return;
-    if(calibration.length===2)calibration=[];
     delete pendingFile.whole;
-    calibration.push([x,y]);
+    addScalePoint(e);
     if(calibration.length===2) $('known').value=$('pdfScale').value='';
     previewImport();
     if(calibration.length===2) $('known').focus();
