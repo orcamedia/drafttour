@@ -1,0 +1,50 @@
+(()=>{
+  const dialog=$('designDialog');
+  dialog.showModal=()=>dialog.open=true;
+  dialog.close=()=>dialog.open=false;
+  const open=()=>$('openDesigns').click();
+  const duplicate=name=>{open();$('designName').value=name;$('designDuplicate').click();};
+  const change=()=>{open();$('designSwitch').click();};
+  if(reopen){
+    assert.equal(designName,'Study');
+    assert.equal(alternatives[0].label,'Option A');
+    const count=plan.items.length;
+    change();
+    assert.equal(plan.items.length,count-1);
+    assert.ok(!yaml(false).includes('design_options'));
+    return yaml();
+  }
+  const before=yaml(),count=plan.items.length;
+  duplicate('  option A ');
+  assert.ok($('designError').textContent);assert.equal(yaml(),before);
+  duplicate('B <copy>');
+  assert.equal(alternatives.length,1);
+  assert.equal(designName,'B <copy>');
+  $('library').value='desk';$('add').click();
+  assert.equal(alternatives[0].plan.items.length,count);
+  const draft=yaml();
+  open();
+  assert.equal(yaml(),draft);
+  assert.ok($('designLeft').innerHTML.includes('B &#60;copy&#62;'));
+  assert.ok($('designLeft').innerHTML.includes('1 unmatched'));
+  assert.ok($('designRight').innerHTML.includes('0 unmatched'));
+  $('designChanges').checked=true;$('designChanges').onchange();
+  assert.ok($('designRight').innerHTML.includes('opacity=".22"'));
+  $('designName').value='Study';$('designRename').click();
+  change();
+  assert.equal(plan.items.length,count);
+  $('undo').click();assert.equal(designName,'Study');
+  $('redo').click();assert.equal(designName,'Option A');
+  change();
+  const savedDraft=yaml();
+  open();$('designDelete').click();$('designDelete').click();
+  assert.equal(alternatives.length,0);
+  $('designClose').click();$('undo').click();
+  assert.equal(yaml(),savedDraft);
+  addLevel(true);
+  open();$('designFloor').value='1';$('designFloor').onchange();
+  assert.ok($('designRight').innerHTML.includes('no matching floor'));
+  change();assert.equal(models.length,1);
+  change();assert.equal(models.length,2);
+  return savedDraft;
+})()

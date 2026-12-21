@@ -12,6 +12,11 @@ const context=vm.createContext({
 });
 const html=fs.readFileSync(process.argv[2],'utf8');
 for(const [,script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) vm.runInContext(script,context);
+if(process.argv[3]==='options'){
+  context.reopen=process.argv[4]==='reopen';
+  process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/options.js','utf8'),context));
+  return;
+}
 if(process.argv[3]==='ruler'){
   process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/ruler.js','utf8'),context));
   return;

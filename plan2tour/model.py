@@ -108,7 +108,46 @@ def load(path, home=None):
 
 
 def parse(raw, path, home=None):
-    """Check a plan that is already read: one floor, or a list of floors."""
+    """Validate the active plan and each independent editor alternative."""
+    if not isinstance(raw, dict) or 'design_options' not in raw:
+        return parse_design(raw, path, home)
+    active = dict(raw)
+    options = active.pop('design_options')
+    if not isinstance(options, dict) or set(options) != {'active', 'alternatives'}:
+        raise PlanError('design_options needs active and alternatives')
+    others = options['alternatives']
+    if not isinstance(others, list) or len(others) > 7:
+        raise PlanError('design_options.alternatives must be a list of up to seven plans')
+    names = set()
+
+    def check_name(name):
+        if not isinstance(name, str) or not name.strip() or len(name) > 48 or not name.isprintable():
+            raise PlanError('Design option names need 1 to 48 printable characters')
+        if name.strip().lower() in names:
+            raise PlanError(f'Duplicate design option name: {name}')
+        names.add(name.strip().lower())
+
+    check_name(options['active'])
+    result = parse_design(active, path, home)
+    result.alternatives = []
+    for entry in others:
+        if not isinstance(entry, dict) or set(entry) != {'label', 'plan'} or not isinstance(entry['plan'], dict):
+            raise PlanError('Each design option needs a label and a plan')
+        check_name(entry['label'])
+        doc = entry['plan']
+        if 'design_options' in doc or 'custom_models' in doc:
+            raise PlanError('Keep design_options and custom_models at the project level')
+        try:
+            if 'custom_models' in active:
+                doc = dict(doc, custom_models=active['custom_models'])
+            result.alternatives.append(parse_design(doc, path, home))
+        except PlanError as exc:
+            raise PlanError(f"Design option {entry['label']}: {exc}") from exc
+    return result
+
+
+def parse_design(raw, path, home=None):
+    """Check one floor, or a list of floors."""
     if isinstance(raw, dict) and 'custom_models' in raw:
         try:
             models.validate_custom(raw['custom_models'])
