@@ -235,6 +235,10 @@ partial class App : Form {
         core.NewWindowRequested += delegate(object from, CoreWebView2NewWindowRequestedEventArgs e) { NewWindow(e); };
         core.ScriptDialogOpening += delegate(object from, CoreWebView2ScriptDialogOpeningEventArgs e) { Question(web, e); };
         core.DownloadStarting += delegate(object from, CoreWebView2DownloadStartingEventArgs e) { Download(web, e); };
+        core.PermissionRequested += delegate(object from, CoreWebView2PermissionRequestedEventArgs e) {
+            // Studio's pages may save one file after another. A browser would ask first: "This site wants to download multiple files".
+            if (e.PermissionKind == CoreWebView2PermissionKind.MultipleAutomaticDownloads && Ours(e.Uri)) e.State = CoreWebView2PermissionState.Allow;
+        };
         core.ProcessFailed += delegate(object from, CoreWebView2ProcessFailedEventArgs e) {
             if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited) core.Reload();
         };

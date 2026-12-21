@@ -93,25 +93,3 @@ Start-Sleep 1
 if ((Inside).Count) { throw 'Studio goes on after quitting' }
 Remove-Item Env:PLAN2TOUR_BROWSER
 Write-Host 'In the browser: starting and quitting work.'
-
-# Only to learn, for now: what the app does when WebView2 cannot start. Nothing here fails the run.
-function Probe($what) {
-    Remove-Item $log
-    $app = Start-Process $exe -PassThru
-    Address | Out-Null
-    foreach ($wait in 5, 15, 20) {
-        Start-Sleep $wait
-        $app.Refresh()
-        Write-Host "$what, $wait s later: the window is called '$($app.MainWindowTitle)'. Turned to the browser: $((Get-Content $log -Raw -Encoding utf8) -match 'Studio opens in the browser')"
-    }
-    Get-Content $log -Encoding utf8 | Select-String 'cannot be shown' | ForEach-Object { Write-Host $_ }
-    Picture $app.MainWindowHandle ($what -replace ' ', '-')
-    Stop-Process $app -Force
-    Start-Sleep 4
-}
-$folder = Split-Path $exe
-Rename-Item "$folder\WebView2Loader.dll" 'WebView2Loader.off'
-try { Probe 'without the loader' } finally { Rename-Item "$folder\WebView2Loader.off" 'WebView2Loader.dll' }
-$env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER = (New-Item -ItemType Directory (Join-Path ([IO.Path]::GetTempPath()) ('no-webview2-' + [guid]::NewGuid().ToString('N')))).FullName
-Probe 'wrong folder'
-Remove-Item Env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER

@@ -46,7 +46,8 @@ window, and so does a tour or a built file that you open. Closing the window qui
 - Closing asks first when your plan has changes that are not saved, or when pictures or light are still being made.
 - A download asks where to save it, and web addresses open in your browser.
 - The window is shown by WebView2, the part of Microsoft Edge that Windows 11 has and Windows 10 nearly always has. On a PC without
-  it, Studio opens in your browser as before; then keep the small Plan2tour window open while you work.
+  it, Studio opens in your browser as before; then keep the small Plan2tour window open while you work. To have it that way on any
+  PC, set the environment variable `PLAN2TOUR_BROWSER` to `1`.
 - The tour check uses Chrome or Edge, so nothing has to be installed. Realistic light needs Blender 5. **View on headset** needs
   `openssl`, which Windows does not have; putting the tour on an `https://` web host works instead.
 
@@ -1246,7 +1247,7 @@ The same script as on the Mac tries the window as a person would. It needs an ap
     windows/build.ps1 -Check "$env:LOCALAPPDATA\Programs\Plan2tour\Plan2tour-check.exe"
     python tests/app_window.py "$env:LOCALAPPDATA\Programs\Plan2tour\Plan2tour-check.exe"
 
-`windows/try.ps1` starts the installed app itself, and also once as on a PC without WebView2.
+`windows/try.ps1` starts the installed app itself, and also once with Studio in the browser.
 To try a finished Mac or Windows app from start to end, run `tests/packaged.py`.
 
 ## Licence and credits
