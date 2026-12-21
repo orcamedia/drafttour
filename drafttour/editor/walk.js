@@ -65,7 +65,7 @@ function foldDoor(door,v,s,firsts){
   }
   return {leaves,arrow:[],block:[],rail:null};
 }
-function walkObstacles(placement=false){ // 'wall': for a piece that hangs above the furniture
+function walkObstacles(placement=false,except=null){ // 'wall': for a piece that hangs above the furniture
   const {boxes,parts}=openWalls(placement?[]:allDoors().filter(d=>!d.outside).map(o=>({o})));
   for(const {pose,box} of parts) boxes.push(posedBox(pose,box)); // a box is four numbers, a ring is a list of points
   for(const door of plan.doors||[]) if(door.slide==='panel'&&!door.outside){
@@ -85,7 +85,7 @@ function walkObstacles(placement=false){ // 'wall': for a piece that hangs above
     }
   }
   for(const {key,obj,x,y,w,h} of records()){
-    if(key==='items'&&placement!=='wall'&&(placement||!obj.added)&&!obj.walk_through&&!['rug','decor'].includes(obj.type)&&!DATA.catalog[obj.model]?.hangs) boxes.push(obj.angle?posedBox([x+w/2,y+h/2,obj.angle],[-w/2,-h/2,w/2,h/2]):[x,y,x+w,y+h]);
+    if(key==='items'&&obj!==except&&placement!=='wall'&&(placement||!obj.added)&&!obj.walk_through&&!['rug','decor'].includes(obj.type)&&!DATA.catalog[obj.model]?.hangs) boxes.push(obj.angle?posedBox([x+w/2,y+h/2,obj.angle],[-w/2,-h/2,w/2,h/2]):[x,y,x+w,y+h]);
   }
   return boxes;
 }

@@ -12,6 +12,10 @@ const context=vm.createContext({
 });
 const html=fs.readFileSync(process.argv[2],'utf8');
 for(const [,script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) vm.runInContext(script,context);
+if(process.argv[3]==='configure'){
+  process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/configure.js','utf8'),context));
+  return;
+}
 if(process.argv[3]==='parametric'){
   process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/parametric.js','utf8'),context));
   return;
