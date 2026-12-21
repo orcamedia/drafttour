@@ -1,0 +1,368 @@
+"""Try the window of the Mac or Windows app as a person would: Studio inside it, files in and out, and the questions before work is lost.
+
+    mac/build.sh arm64 check                       # prints where the app is
+    python tests/app_window.py /path/to/Plan2tour.app
+
+    windows/build.ps1 -Check "$env:LOCALAPPDATA\\Programs\\Plan2tour\\Plan2tour-check.exe"       # beside the installed app
+    python tests/app_window.py "$env:LOCALAPPDATA\\Programs\\Plan2tour\\Plan2tour-check.exe"
+
+The app has to be built for this. Only then can this script press its buttons and answer its questions.
+Its window shows on the screen meanwhile, without taking the keyboard. A second argument names a folder for pictures of it.
+It is not part of the normal tests.
+"""
+import json
+import os
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MAC = sys.platform == 'darwin'
+KEY = 'command' if MAC else 'control'                      # the key that goes with Z to undo
+EL = 'const el=id=>document.getElementById(id);'
+HELP = 'https://github.com/orcamedia/plan2tour#readme'
+ON_PLAN = 'return location.pathname==="/p/villa/"&&typeof unsavedWork==="function"&&document.readyState==="complete"'
+
+
+class Window:
+    def __init__(self, app, folder):
+        self.folder, self.box, self.saved = Path(folder), Path(folder) / 'check', Path(folder) / 'saved'
+        self.box.mkdir(exist_ok=True)
+        self.saved.mkdir(exist_ok=True)
+        for old in ('in', 'out'):
+            (self.box / old).unlink(missing_ok=True)
+        self.answers()
+        env = dict(os.environ, PLAN2TOUR_CHECK=str(self.box), PLAN2TOUR_HOME=str(self.folder / 'home'))
+        program = Path(app) / 'Contents/MacOS/Plan2tour' if MAC else Path(app)
+        self.process = subprocess.Popen([program], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def send(self, word, rest='', seconds=60):
+        out = self.box / 'out'
+        out.unlink(missing_ok=True)
+        self.post(word, rest)
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            if out.exists():
+                value = json.loads(out.read_text(encoding='utf-8'))
+                out.unlink()
+                return value
+            if self.process.poll() is not None:
+                raise SystemExit(f'The app stopped by itself during "{word}".')
+            time.sleep(0.05)
+        raise SystemExit(f'The app gave no answer to "{word}".')
+
+    def post(self, word, rest=''):
+        """Send without waiting for the answer: the app may quit over it."""
+        (self.box / 'in.part').write_text(word + '\n' + rest, encoding='utf-8', newline='\n')     # Windows would end the word with two characters
+        os.replace(self.box / 'in.part', self.box / 'in')
+
+    def js(self, body, word='js'):
+        value = self.send(word, EL + body)
+        if isinstance(value, dict) and 'error' in value:
+            raise SystemExit(f'The page could not run: {body}\n{value["error"]}')
+        return value
+
+    def state(self):
+        state = self.send('state')
+        if 'error' in state:
+            raise SystemExit(f'The app could not say how it is: {state["error"]}')
+        return state
+
+    def answers(self, **answers):
+        (self.box / 'answers.json').write_text(json.dumps(answers), encoding='utf-8')
+
+    def until(self, what, check, seconds=60):
+        end = time.monotonic() + seconds
+        while True:
+            try:
+                value = check()
+            except SystemExit:
+                if self.process.poll() is not None:
+                    raise
+                value = None                               # the page is between two addresses
+            if value:
+                return value
+            if time.monotonic() > end:
+                raise SystemExit(f'Waited {seconds} s in vain for: {what}. The app says: {self.state()}')
+            time.sleep(0.2)
+
+    def click(self, name, word='js', seconds=60):
+        """Press a button once a person could: it is on the page, visible and not greyed out."""
+        self.until(f'the button {name}', lambda: self.js(f'const b=el("{name}");return !!b&&b.offsetParent!==null&&!b.disabled', word), seconds)
+        self.js(f'setTimeout(()=>el("{name}").click(),30)', word)
+
+    def asked(self, kind):
+        return [text for k, text in self.state()['asked'] if k == kind]
+
+    def shot(self, name, word='shot'):
+        path = self.folder / name
+        if self.send(word, str(path)) is not True:
+            raise SystemExit(f'No picture of the window: {name}')
+        return path
+
+    def gone(self, seconds=15):
+        """Wait until the app has quit by itself."""
+        try:
+            self.process.wait(seconds)
+        except subprocess.TimeoutExpired:
+            raise SystemExit(f'The app did not quit. It was asked: {self.asked("quit")}') from None
+
+
+def runs(pid):
+    if MAC:
+        try:
+            os.kill(pid, 0)
+            return True
+        except ProcessLookupError:
+            return False
+    listed = subprocess.run(['tasklist', '/FI', f'PID eq {pid}', '/NH'], capture_output=True, text=True, encoding='utf-8', errors='replace').stdout
+    return f' {pid} ' in listed
+
+
+def stop(pid):
+    """End Studio as a crash would."""
+    os.kill(pid, signal.SIGKILL if MAC else signal.SIGTERM)
+
+
+def main(app, pictures=None):
+    pictures = Path(pictures) if pictures else None
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        started = time.monotonic()
+        for part in (run, again):
+            w = Window(app, folder)
+            try:
+                part(w, pictures)
+            except BaseException:
+                told(w, pictures)
+                raise
+            finally:
+                if w.process.poll() is None:
+                    w.process.terminate()
+                    w.process.wait(15)
+        print(f'The window works. {time.monotonic() - started:.0f} s.')
+
+
+def told(w, pictures):
+    """After a failure: what the window looked like and what Studio said."""
+    try:
+        if pictures and w.process.poll() is None:
+            pictures.mkdir(parents=True, exist_ok=True)
+            (pictures / 'failed.png').write_bytes(w.shot('failed.png').read_bytes())
+    except (SystemExit, OSError):
+        pass
+    log = Path.home() / 'Library/Logs/Plan2tour.log' if MAC else w.box / 'data/log.txt'
+    if log.exists():
+        print('Studio said last:\n' + '\n'.join(log.read_text(encoding='utf-8', errors='replace').splitlines()[-25:]), flush=True)
+
+
+def said(text):
+    print('ok  ' + text, flush=True)
+
+
+def run(w, pictures):
+    def keep(name, word='shot'):
+        path = w.shot(name, word)
+        if pictures:
+            pictures.mkdir(parents=True, exist_ok=True)
+            (pictures / name).write_bytes(path.read_bytes())
+
+    def upload(picture):
+        """Choose a picture as a texture, which also changes the plan."""
+        w.answers(open=[str(ROOT / picture)])
+        before = len(w.asked('open'))
+        w.click('browseMaterials')
+        w.click('uploadTexture')
+        w.until('the uploaded texture on the plan', lambda: w.js('return unsavedWork()'))
+        assert len(w.asked('open')) > before, 'the page did not ask for a file'
+        w.click('closeMaterials')
+
+    started = time.monotonic()
+    first = w.state()
+    assert first['waiting'] and first['status'] == 'Starting…', first
+    keep('1-starting.png')
+    w.until('the list of projects', lambda: not w.state()['waiting'], 90)
+    state = w.state()
+    assert state['title'] == 'Plan2tour · Projects' and state['url'].startswith('http://127.0.0.1:'), state
+    agent = w.js('return navigator.userAgent')
+    assert 'Plan2tour' in agent and ('Chrome' not in agent if MAC else 'Edg/' in agent), agent
+    assert w.js('return !!document.createElement("canvas").getContext("webgl2")'), 'no 3D in this window'
+    keep('2-projects.png')
+    said(f'Studio shows its projects in the window after {time.monotonic() - started:.1f} s')
+
+    w.js('setTimeout(()=>{location.href="/p/reef-house/"},50)')    # a page that leaves at once may not answer
+    w.click('save')
+    w.until('the question for a name', lambda: w.js('return el("saveDialog").open'))
+    w.js('el("saveName").value="Villa"')
+    w.click('saveGo')
+    w.until('the copy called Villa', lambda: w.js(ON_PLAN))
+    assert w.js('return unsavedWork()') is False
+    assert w.state()['title'] == 'Plan2tour · Drafting studio'
+    time.sleep(1.5)
+    keep('3-editor.png')
+    said('a copy of the example opens in the editor')
+
+    steps = w.js('return past.length')
+    upload('docs/plan.png')
+    said('choosing a file works, and the plan knows that it changed')
+
+    # leaving the plan asks first
+    w.answers(leave=False)
+    if MAC:
+        assert w.send('menu', 'Projects') == 'done'
+    else:
+        w.click('home')
+    w.until('the question before leaving', lambda: w.asked('leave'), 10)
+    time.sleep(1)
+    assert w.asked('leave') == ['Leave this plan? Its changes are not saved.'], w.state()
+    assert w.js('return location.pathname') == '/p/villa/'
+    said('going to Projects with unsaved changes asks, and staying keeps the plan')
+
+    # the keyboard reaches the plan's own undo, and on a Mac the Edit menu does too
+    assert w.js('return past.length') == steps + 1
+    w.send('key', f'z {KEY} 6')
+    w.until('undo by the keyboard', lambda: w.js('return past.length') == steps and w.js('return !unsavedWork()'), 5)
+    w.send('key', f'z {KEY} shift 6')
+    w.until('redo by the keyboard', lambda: w.js('return past.length') == steps + 1, 5)
+    said(('⌘Z and ⇧⌘Z' if MAC else 'Ctrl+Z and Ctrl+Shift+Z') + ' undo and redo a step of the plan')
+    if MAC:
+        assert w.send('menu', 'Undo') == 'done'
+        w.until('undo from the menu', lambda: w.js('return past.length') == steps, 5)
+        assert w.send('menu', 'Redo') == 'done'
+        w.until('redo from the menu', lambda: w.js('return past.length') == steps + 1 and w.js('return unsavedWork()'), 5)
+        said('Undo and Redo of the Edit menu work on the plan')
+
+    # closing the window asks too
+    w.answers(quit=False, leave=False)
+    w.send('close')
+    w.until('the question before closing', lambda: w.asked('quit'), 10)
+    assert w.asked('quit')[-1] == 'Quit Plan2tour? Your plan has changes that are not saved.', w.asked('quit')
+    time.sleep(0.5)
+    assert w.state()['running'] and w.process.poll() is None
+    said('closing the window with unsaved changes asks, and Cancel keeps everything')
+
+    # downloads: a file the page makes, and files Studio built
+    w.answers(save=str(w.saved))
+    w.click('export')
+    w.until('draft.yaml on disk', lambda: (w.saved / 'draft.yaml').exists() and (w.saved / 'draft.yaml').stat().st_size > 500, 15)
+    w.click('save')
+    w.until('the saved plan', lambda: w.js('return !unsavedWork()&&el("save").textContent==="Saved"'), 30)
+    w.click('buildFiles')
+    w.until('the built files', lambda: w.js('return !!document.querySelector(".built a[download]")'), 240)
+    name = w.js('const a=document.querySelector(".built a[download]");a.click();return a.download')
+    w.until(f'{name} on disk', lambda: (w.saved / name).exists() and (w.saved / name).stat().st_size > 1000, 30)
+    said(f'downloads arrive: draft.yaml and {name}')
+
+    # a built file and the tour open in a window of the app
+    opened = w.js('const a=document.querySelector(".built a[target=_blank]");a.click();return a.getAttribute("aria-label")')
+    w.until('a window for the built file', lambda: len(w.state()['previews']) == 1, 15)
+    w.until('its content', lambda: w.js('return document.readyState==="complete"', 'js2'), 30)
+    time.sleep(1)
+    keep('4-built-file.png', 'shot2')
+    w.send('close', '2')
+    w.until('that window to close', lambda: not w.state()['previews'], 10)
+    w.js('document.querySelector("dialog[open] button[id^=close]")?.click()')
+    w.click('generateTour')
+    w.until('the tour', lambda: w.js('return !el("tourReady").hidden'), 240)
+    w.click('previewTour')
+    w.until('a window for the tour', lambda: len(w.state()['previews']) == 1, 15)
+    w.until('the tour in it', lambda: w.js('return document.readyState==="complete"&&!!document.querySelector("canvas")', 'js2'), 60)
+    time.sleep(3)
+    keep('5-tour.png', 'shot2')
+    assert w.state()['previews'][0][1].startswith('blob:'), w.state()['previews']
+    assert not w.js('return window.pageErrors||[]', 'js2'), w.js('return window.pageErrors', 'js2')
+    w.send('close', '2')
+    tour = w.js('return el("saveTour").download')
+    (w.saved / tour).unlink(missing_ok=True)               # the built tour has the same name
+    w.click('saveTour')
+    w.until(f'{tour} on disk', lambda: (w.saved / tour).exists() and (w.saved / tour).stat().st_size > 100000, 30)
+    w.js('el("closeTour").click()')
+    said(f'“{opened}” and the tour open in their own windows, and {tour} downloads')
+
+    # a web address goes to the browser: from a link, from a link that wants a new tab, and on a Mac from the Help menu
+    for tab in ('', '_blank'):
+        w.js(f'const a=document.createElement("a");a.href="{HELP}";a.target="{tab}";document.body.append(a);setTimeout(()=>{{a.click();a.remove()}},30)')
+        w.until('the address for the browser', lambda: len(w.asked('outside')) == (2 if tab else 1), 10)
+    if MAC:
+        assert w.send('menu', 'Plan2tour Help') == 'done'
+    assert set(w.asked('outside')) == {HELP} and w.js('return location.pathname') == '/p/villa/', w.asked('outside')
+    assert not w.state()['previews']
+    said('a web address is handed to the browser')
+
+    # quitting in the middle of a job asks
+    w.click('roomImages')
+    w.until('the choice of pictures', lambda: w.js('return el("renderNow").offsetParent!==null'))
+    w.js('const pick=(id,text)=>{const s=el(id);s.value=[...s.options].find(o=>o.textContent.trim()===text).value;s.dispatchEvent(new Event("change",{bubbles:true}));};'
+         'pick("renderRoom","Every room");el("renderQuality").value="draft"')
+    w.click('renderNow')
+    job = w.until('the job to start', lambda: w.state()['job'], 30)
+    before = len(w.asked('quit'))
+    if MAC:
+        assert w.send('menu', 'Quit Plan2tour') == 'done'
+    else:
+        w.send('close')
+    w.until('the question before quitting', lambda: len(w.asked('quit')) > before, 10)
+    assert w.asked('quit')[-1] == f'Quit Plan2tour? “{job}” is still running and stops here.', w.asked('quit')
+    assert w.state()['running']
+    w.click('jobStop')
+    w.until('the job to stop', lambda: not w.state()['job'], 60)
+    w.js('el("closeJob")?.click()')
+    said(f'quitting during “{job}” asks, and the app hears when it has ended')
+
+    assert not w.js('return window.pageErrors'), w.js('return window.pageErrors')
+
+    # Studio stops by itself: the window says so and starts it again
+    pid = w.state()['pid']
+    stop(pid)
+    w.until('the notice that Studio stopped', lambda: w.state()['waiting'] and w.state()['button'] == 'Start again', 15)
+    assert w.state()['status'].startswith('Studio stopped. Your saved projects are safe.'), w.state()
+    keep('6-stopped.png')
+    w.send('again')
+    w.until('Studio again', lambda: not w.state()['waiting'] and w.state()['pid'] not in (0, pid), 90)
+    said('after Studio stops, Start again brings it back')
+
+    # Studio stops while the plan has changes: the plan stays, so that it can be exported
+    w.js('setTimeout(()=>{location.href="/p/villa/"},50)')
+    w.until('the plan again', lambda: w.js(ON_PLAN))
+    upload('mac/icon.png')
+    stop(w.state()['pid'])
+    w.until('the notice that Studio stopped', lambda: w.asked('alert'), 15)
+    assert w.asked('alert') == ['Studio stopped Your plan has changes that are not saved. Choose Export YAML to keep them, then close Plan2tour and open it again.'], w.asked('alert')
+    state = w.state()
+    assert not state['waiting'] and not state['running'] and w.js('return unsavedWork()'), state
+    keep('7-stopped-with-changes.png')
+    before = len(w.asked('quit'))
+    w.answers(save=str(w.saved), quit=False)
+    w.send('close')
+    w.until('the question before closing', lambda: len(w.asked('quit')) > before, 10)
+    assert w.asked('quit')[-1] == 'Quit Plan2tour? Your plan has changes that are not saved.', w.asked('quit')
+    time.sleep(0.5)
+    assert w.process.poll() is None
+    (w.saved / 'draft.yaml').unlink()
+    w.click('export')
+    w.until('draft.yaml on disk', lambda: (w.saved / 'draft.yaml').exists() and (w.saved / 'draft.yaml').stat().st_size > 500, 15)
+    w.post('close')                                        # the plan is exported: a question now would keep the app open
+    w.gone()
+    said('when Studio stops over unsaved changes, the plan stays, closing asks, and after Export YAML it closes')
+
+
+def again(w, pictures):
+    """A second start. With nothing to lose, quitting asks nothing and leaves nothing running."""
+    w.until('the list of projects', lambda: not w.state()['waiting'], 90)
+    pid = w.state()['pid']
+    assert runs(pid)
+    w.answers(quit=False)                                  # a question would keep the app open
+    w.post('menu', 'Quit Plan2tour') if MAC else w.post('close')
+    w.gone()
+    time.sleep(0.5)
+    if runs(pid):
+        raise SystemExit('Studio is still running after the app quit.')
+    said('quitting with everything saved asks nothing and stops Studio')
+
+
+if __name__ == '__main__':
+    if len(sys.argv) < 2:
+        raise SystemExit(__doc__)
+    main(*sys.argv[1:3])
