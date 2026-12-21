@@ -58,7 +58,7 @@ struct ScanApp: App {
                 Scanner().ignoresSafeArea()
             } else {
                 ContentUnavailableView("LiDAR required", systemImage: "viewfinder",
-                    description: Text("Use Import → Scan a room in the Plan2Tour editor for photo measurement."))
+                    description: Text("Use Import → Scan a room in the DraftTour editor for photo measurement."))
             }
         }
     }
@@ -173,7 +173,7 @@ final class ScanController: UIViewController, RoomCaptureViewDelegate {
                 let url = FileManager.default.temporaryDirectory.appendingPathComponent("Room-\(UUID()).json")
                 try JSONEncoder().encode(scan).write(to: url, options: .atomic)
                 file = url
-                status.text = "\(scan.outline.count) corners · \(scan.openings.count) openings. Save the JSON to Files, then use Import → Scan a room in Plan2Tour."
+                status.text = "\(scan.outline.count) corners · \(scan.openings.count) openings. Save the JSON to Files, then use Import → Scan a room in DraftTour."
                 action.setTitle("Share scan", for: .normal)
                 action.isEnabled = true
                 again.isHidden = false

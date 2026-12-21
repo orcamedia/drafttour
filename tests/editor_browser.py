@@ -18,11 +18,11 @@ from shapely.geometry import Polygon
 from shapely.ops import unary_union
 import yaml
 
-from plan2tour import cad, editor, lifts, model, packet, places, stairs, studio, web, workspace
+from drafttour import cad, editor, lifts, model, packet, places, stairs, studio, web, workspace
 
 
 expect.set_options(timeout=30000)                          # a slow computer needs its time
-ENGINE = os.environ.get('PLAN2TOUR_BROWSER', 'chromium')     # webkit is the engine of the Mac app's window
+ENGINE = os.environ.get('DRAFTTOUR_BROWSER', 'chromium')     # webkit is the engine of the Mac app's window
 
 
 def launch(runtime, drawn=False):
@@ -749,11 +749,11 @@ class EditorBrowser(unittest.TestCase):
             page.select_option('#cadMode', 'all')
             expect(page.locator('#summary')).to_contain_text('windows')
             (base / 'flat.dwg').write_bytes(b'AC1032 a closed drawing')
-            with patch('plan2tour.dwg.converter', return_value=None):
+            with patch('drafttour.dwg.converter', return_value=None):
                 page.set_input_files('#file', base / 'flat.dwg')
                 expect(page.locator('#importError')).to_contain_text('ODA File Converter')
                 expect(page.locator('#importNow')).to_be_disabled()
-            with patch('plan2tour.dwg.to_dxf', return_value=(base / 'flat.dxf').read_bytes()):
+            with patch('drafttour.dwg.to_dxf', return_value=(base / 'flat.dxf').read_bytes()):
                 page.set_input_files('#file', base / 'flat.dwg')
                 expect(page.locator('#importNow')).to_be_enabled(timeout=20000)
                 expect(page.locator('#cadMode')).to_be_disabled()
@@ -1123,8 +1123,8 @@ class EditorBrowser(unittest.TestCase):
                 return None, 'simple'
             slow(job, 'Light on the floor')
             return 'x', 'baked'
-        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime, patch('plan2tour.render.run', pictures), patch('plan2tour.render.missing', return_value=''), \
-                patch('plan2tour.bake.light', light), patch('plan2tour.bake.missing', side_effect=['Install Blender first.', '', '']):
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime, patch('drafttour.render.run', pictures), patch('drafttour.render.missing', return_value=''), \
+                patch('drafttour.bake.light', light), patch('drafttour.bake.missing', side_effect=['Install Blender first.', '', '']):
             projects = Path(folder)
             for name in ('flat', 'other'):
                 (projects / name).mkdir()
@@ -1183,7 +1183,7 @@ class EditorBrowser(unittest.TestCase):
 
     def test_check_and_headset(self):
         source = Path(__file__).resolve().parents[1] / 'projects'
-        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime, patch('plan2tour.serve.address', return_value='192.0.2.7'):
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime, patch('drafttour.serve.address', return_value='192.0.2.7'):
             projects = Path(folder)
             (projects / 'flat').mkdir()
             (projects / 'flat/plan.yaml').write_text((source / '_starter/plan.yaml').read_text(encoding='utf-8'))
@@ -1222,7 +1222,7 @@ class EditorBrowser(unittest.TestCase):
             browser.close()
 
     def test_team(self):
-        from plan2tour import places, team
+        from drafttour import places, team
         source = Path(__file__).resolve().parents[1] / 'projects'
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             data = Path(folder)
@@ -1547,7 +1547,7 @@ class EditorBrowser(unittest.TestCase):
 
     def test_own_models(self):
         root = Path(__file__).resolve().parents[1]
-        good = (root / 'plan2tour/library/armchair.glb').read_bytes()
+        good = (root / 'drafttour/library/armchair.glb').read_bytes()
         size = struct.unpack_from('<I', good, 12)[0]
         doc, data = json.loads(good[20:20 + size]), good[28 + size:]
 

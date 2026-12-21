@@ -6,7 +6,7 @@ import unittest
 from shapely.geometry import LineString, Polygon
 from shapely.ops import unary_union
 
-from plan2tour import bake, ceilings, model, schedule, web
+from drafttour import bake, ceilings, model, schedule, web
 
 ROOT = Path(__file__).resolve().parents[1]
 HERE = ROOT / 'projects/_starter/plan.yaml'

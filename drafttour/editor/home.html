@@ -1,0 +1,160 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DraftTour · Projects</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#edf2f6;color:#172f42;font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{background:#132f42;color:white;padding:18px 24px}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}#out{display:flex;gap:12px;align-items:center;min-width:0}#me{overflow-wrap:anywhere}#out button{background:#244458;border-color:#5c7888;color:white}.grid small.busy{color:#8a5200;font-weight:600;margin-bottom:0}
+strong{font:bold 21px Avenir,Arial;letter-spacing:-1px}strong span{color:#65deca}
+main{max-width:1080px;margin:0 auto;padding:28px 24px 60px}
+h1,h2{font-family:Avenir,Arial;margin:0 0 14px}h1{font-size:26px}h2{font-size:18px;margin-top:38px}
+p{color:#526675;line-height:1.5;margin:0 0 14px}
+button,input{font:inherit;color:inherit;border:1px solid #cdd8df;border-radius:7px;padding:10px 14px;min-height:44px;background:white}
+button{cursor:pointer;font-weight:600}button:hover:not(:disabled){background:#dbf6ef;border-color:#28a693}button:disabled{opacity:.5;cursor:default}
+button.main{background:#105e57;border-color:#105e57;color:white}button.main:hover:not(:disabled){background:#0b4a44}
+:focus-visible{outline:3px solid #168978;outline-offset:2px}
+#start{display:flex;flex-wrap:wrap;gap:10px;align-items:end;background:white;border:2px dashed #b9cad3;border-radius:12px;padding:18px}
+#start.over{border-color:#008977;background:#e1fcf3}
+#start label{flex:1 1 220px;font-size:13px;color:#50677a}#start input{display:block;width:100%;margin-top:4px;font-size:16px;color:#172f42}
+#chosen,#status{flex-basis:100%;margin:0;font-size:14px;overflow-wrap:anywhere}#status{color:#ac2d19}#status:empty{display:none}
+#place{font-size:13px;overflow-wrap:anywhere}#move{background:#fff6e5;border-radius:12px;padding:16px 18px;margin-bottom:16px}#move p{margin:0 0 10px}#moveStatus{color:#ac2d19}#moveStatus:empty{display:none}
+#firm{background:white;border:1px solid #d5dfe5;border-radius:12px;padding:14px 18px;margin-top:16px}#firm summary{cursor:pointer;font-weight:600;min-height:28px}
+#firm label{display:block;font-size:13px;color:#50677a;margin:12px 0}#firm :is(input:not([type]),textarea){display:block;width:100%;margin-top:4px;font-family:inherit;font-size:16px;color:#172f42}
+#firm textarea{border:1px solid #cdd8df;border-radius:7px;padding:10px 14px;resize:vertical}#firm input[type=checkbox]{min-height:0;margin-right:8px}
+#logoRow{display:flex;flex-wrap:wrap;gap:10px;align-items:center}#logoShow{height:48px;max-width:180px;object-fit:contain;background:#f1f5f8;border-radius:6px;padding:4px}#firmStatus:empty{display:none}#firmStatus.bad{color:#ac2d19}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.grid a{display:block;background:white;border:1px solid #d5dfe5;border-radius:12px;overflow:hidden;color:inherit;text-decoration:none}
+.grid a:hover{border-color:#28a693;box-shadow:0 4px 18px #102b4018}
+.grid svg{display:block;width:100%;height:140px;background:#f8fafc;padding:14px}
+.grid b,.grid small{display:block;padding:0 14px;overflow-wrap:anywhere}.grid b{margin-top:12px}.grid small{margin:3px 0 14px;color:#50677a}
+</style></head><body>
+<header><strong>draft<span>tour</span></strong><form id="out" method="post" action="/logout" hidden><span id="me"></span><button>Sign out</button></form></header>
+<main>
+<h1>Projects</h1>
+<form id="start">
+<label>New project<input id="name" maxlength="80" placeholder="Project name" required autocomplete="off"></label>
+<button type="button" id="choose">Choose a drawing</button><button class="main" id="create">Create project</button>
+<input type="file" id="file" accept=".dxf,.dwg,.pdf,.png,.jpg,.jpeg,.webp" hidden>
+<p id="chosen">Drop a DXF, DWG, PDF, PNG, JPEG or WebP here to start from a drawing. Without one you start with an empty room.</p>
+<p id="status" role="alert"></p>
+</form>
+<details id="firm"><summary id="firmTitle"></summary><form id="firmForm">
+<p>Set this once. It appears on the sheets, room schedule, tour and client packet of every project that has no firm details of its own.</p>
+<label>Firm name<input id="firmName" maxlength="80" autocomplete="organization"></label>
+<div id="logoRow"><img id="logoShow" alt="Your logo" hidden><button type="button" id="logoPick">Choose logo</button><button type="button" id="logoNone" hidden>Remove logo</button></div>
+<input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp" hidden>
+<label>Disclaimer<textarea id="firmNote" rows="3" maxlength="280"></textarea></label>
+<label><input type="checkbox" id="firmCheck">Print “Check all sizes on site before building or ordering.” on the sheets</label>
+<p id="firmStatus" role="status"></p><button class="main" id="firmSave">Save firm details</button></form></details>
+<h2>Your projects</h2><p id="place"></p>
+<div id="move" hidden><p id="moveText"></p><button id="bring">Move them</button><p id="moveStatus" role="alert"></p></div>
+<p id="none" hidden>No projects yet.</p><div class="grid" id="mine"></div>
+<h2>Examples</h2><p>Open one to look around. Saving makes a copy, so the examples stay as they are.</p><div class="grid" id="examples"></div>
+</main>
+<script>
+const DATA=/*data*/;
+const $=id=>document.getElementById(id), NS='http://www.w3.org/2000/svg';
+let drawing=null;
+function thumb(s){
+  const svg=document.createElementNS(NS,'svg');
+  svg.setAttribute('aria-hidden','true');
+  if(!s?.outline.length) return svg;
+  const xs=s.outline.map(p=>p[0]),ys=s.outline.map(p=>p[1]),x=Math.min(...xs),y=Math.min(...ys);
+  svg.setAttribute('viewBox',[x,y,Math.max(...xs)-x||1,Math.max(...ys)-y||1].join(' '));
+  const add=(tag,set)=>{const e=document.createElementNS(NS,tag);for(const k in set)e.setAttribute(k,set[k]);svg.append(e);};
+  add('polygon',{points:s.outline.join(' '),fill:'#e2edf1'});
+  for(const w of s.walls) w.path?add('polyline',{points:w.path.join(' '),fill:'none',stroke:'#1d4456','stroke-width':w.thick}):
+    add('rect',{x:w[0],y:w[1],width:Math.max(0,w[2]-w[0]),height:Math.max(0,w[3]-w[1]),fill:'#1d4456'});
+  return svg;
+}
+for(const p of DATA.projects){
+  const a=document.createElement('a'),name=document.createElement('b'),info=document.createElement('small');
+  a.href='/p/'+encodeURIComponent(p.folder)+'/';
+  name.textContent=p.name;
+  info.textContent=[p.floors>1?p.floors+' floors':'',p.example?'':'Changed '+new Date(p.changed*1000).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}),p.sketch?'':'Needs attention'].filter(Boolean).join(' · ');
+  a.append(thumb(p.sketch),name);
+  if(p.who&&p.who!==DATA.team){const busy=document.createElement('small');busy.className='busy';busy.textContent=p.who+' is editing';a.append(busy);}
+  a.append(info);
+  $(p.example?'examples':'mine').append(a);
+}
+$('out').hidden=!DATA.team;$('me').textContent=DATA.team;
+$('place').textContent='Kept in '+DATA.folder;
+$('move').hidden=!DATA.left;
+$('moveText').textContent=(DATA.left===1?'1 project is':DATA.left+' projects are')+' still inside the program folder, where replacing the program could delete '+(DATA.left===1?'it':'them')+'. Move to '+DATA.folder+'?';
+$('bring').textContent=DATA.left===1?'Move it':'Move them';
+$('bring').onclick=async()=>{
+  $('bring').disabled=true;$('moveStatus').textContent='';
+  try{await send('bring',{});location.reload();}
+  catch(error){$('moveStatus').textContent=error.message;$('bring').disabled=false;}
+};
+/*logo*/
+let logo; // undefined keeps the saved one, '' takes it away
+function showFirm(){
+  const picture=logo??DATA.firm.logo;
+  $('firmTitle').textContent=DATA.firm.firm?'Your firm · '+DATA.firm.firm:DATA.firm.logo||DATA.firm.disclaimer?'Your firm':'Add your firm’s name and logo';
+  $('logoShow').hidden=$('logoNone').hidden=!picture;
+  if(picture) $('logoShow').src=picture;
+}
+const firmSays=(text,bad)=>{$('firmStatus').textContent=text;$('firmStatus').classList.toggle('bad',!!bad);};
+$('firmName').value=DATA.firm.firm;$('firmNote').value=DATA.firm.disclaimer;$('firmCheck').checked=DATA.firm.site_check;
+if(DATA.firmError){$('firm').open=true;firmSays(DATA.firmError,true);}
+showFirm();
+$('firmForm').oninput=()=>firmSays('');
+$('logoPick').onclick=()=>$('logoFile').click();
+$('logoNone').onclick=()=>{logo='';firmSays('');showFirm();};
+$('logoFile').onchange=async e=>{
+  const file=e.target.files[0];
+  e.target.value='';
+  if(!file) return;
+  try{logo=await logoPicture(file);firmSays('');showFirm();}catch(error){firmSays(error.message,true);}
+};
+$('firmForm').onsubmit=async e=>{
+  e.preventDefault();
+  $('firmSave').disabled=true;
+  const now={firm:$('firmName').value.trim(),disclaimer:$('firmNote').value.trim(),site_check:$('firmCheck').checked};
+  try{
+    await send('firm',logo===undefined?now:{...now,logo});
+    DATA.firm={...now,logo:logo??DATA.firm.logo};logo=undefined;
+    showFirm();firmSays('Saved. Build a project again to update its files.');
+  }catch(error){firmSays(error.message,true);}
+  finally{$('firmSave').disabled=false;}
+};
+async function send(action,job){
+  const response=await fetch('/'+action,{method:'POST',headers:{'X-Studio':DATA.token,'Content-Type':'text/plain'},body:JSON.stringify(job)})
+    .catch(()=>{throw Error('Studio is not running. Start it again and reload this page.');});
+  if(!response.ok) throw Error(await response.text());
+  return response.json();
+}
+$('none').hidden=DATA.projects.some(p=>!p.example);
+function take(files){
+  $('status').textContent='';
+  if(files.length!==1) return void($('status').textContent='Choose one drawing at a time.');
+  const file=files[0];
+  if(!/\.(dxf|dwg|pdf|png|jpe?g|webp)$/i.test(file.name)) return void($('status').textContent='Choose a DXF, DWG, PDF, PNG, JPEG or WebP.');
+  if(file.size>16*1024*1024) return void($('status').textContent='Choose a file smaller than 16 MB.');
+  drawing=file;
+  $('chosen').textContent=file.name+' · you can check the import before it is used';
+  if(!$('name').value) $('name').value=file.name.replace(/\.[^.]+$/,'').slice(0,80);
+  $('name').focus();
+}
+$('choose').onclick=()=>$('file').click();
+$('file').onchange=e=>{if(e.target.files.length) take(e.target.files);e.target.value='';};
+addEventListener('dragover',e=>{e.preventDefault();$('start').classList.add('over');});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)$('start').classList.remove('over');});
+addEventListener('drop',e=>{e.preventDefault();$('start').classList.remove('over');if(e.dataTransfer.files.length)take(e.dataTransfer.files);});
+addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
+$('start').onsubmit=async e=>{
+  e.preventDefault();
+  $('create').disabled=true;$('status').textContent='';
+  try{
+    const job={name:$('name').value};
+    if(drawing) job.drawing={name:drawing.name,data:await new Promise((resolve,reject)=>{
+      const reader=new FileReader();
+      reader.onload=()=>resolve(reader.result.split(',')[1]);
+      reader.onerror=()=>reject(Error('Unable to read the drawing.'));
+      reader.readAsDataURL(drawing);
+    })};
+    location.href='/p/'+encodeURIComponent((await send('new',job)).folder)+'/';
+  }catch(error){$('status').textContent=error.message;$('create').disabled=false;}
+};
+</script></body></html>

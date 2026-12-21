@@ -8,10 +8,10 @@ from pathlib import Path
 
 from PIL import Image
 
-from plan2tour import cad, dxf, model
+from drafttour import cad, dxf, model
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILL = ROOT / '.agents/skills/plan2tour-import'
+SKILL = ROOT / '.agents/skills/drafttour-import'
 
 
 class ImportSkill(unittest.TestCase):
@@ -78,7 +78,7 @@ class ImportSkill(unittest.TestCase):
 
     def test_the_guide(self):
         text = (SKILL / 'SKILL.md').read_text(encoding='utf-8')
-        self.assertRegex(text, r'\A---\nname: plan2tour-import\ndescription: .{40,1024}\n---\n')
+        self.assertRegex(text, r'\A---\nname: drafttour-import\ndescription: .{40,1024}\n---\n')
         for link in re.findall(r'\]\(([^)#]+)', text):
             self.assertTrue((SKILL / link).exists(), link)
         options = self.run_it(ROOT / 'build.py', '--help') + self.run_it(SKILL / 'scripts/look.py', '--help')

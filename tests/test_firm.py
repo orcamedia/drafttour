@@ -11,7 +11,7 @@ from pathlib import Path
 import ezdxf
 from PIL import Image
 
-from plan2tour import brand, cad, firm, model, output, places, schedule, studio, workspace
+from drafttour import brand, cad, firm, model, output, places, schedule, studio, workspace
 
 ROOT = Path(__file__).resolve().parents[1]
 STARTER = ROOT / 'projects/_starter/plan.yaml'
@@ -117,7 +117,7 @@ class Firm(unittest.TestCase):
 
     def test_command_line(self):
         firm.save(self.top / 'data/firm', dict(firm='Acme'))
-        run = lambda *a: subprocess.run([sys.executable, ROOT / 'build.py', *a], capture_output=True, text=True, encoding='utf-8', env={**os.environ, 'PLAN2TOUR_HOME': str(self.top / 'data')})
+        run = lambda *a: subprocess.run([sys.executable, ROOT / 'build.py', *a], capture_output=True, text=True, encoding='utf-8', env={**os.environ, 'DRAFTTOUR_HOME': str(self.top / 'data')})
         self.assertEqual(run('--new', 'Flat').returncode, 0)
         self.assertEqual(run('flat').returncode, 0)
         self.assertIn('<span>Acme</span>', (self.top / 'data/projects/flat/output/flat-tour.html').read_text(encoding='utf-8'))

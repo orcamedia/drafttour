@@ -10,8 +10,8 @@ import zlib
 from pathlib import Path
 import numpy as np
 import yaml
-from plan2tour import model, models, web
-from plan2tour.symbols import SYMBOLS
+from drafttour import model, models, web
+from drafttour.symbols import SYMBOLS
 
 ROOT = Path(__file__).resolve().parents[1]
 STARTER = ROOT / 'projects/_starter/plan.yaml'
@@ -92,7 +92,7 @@ class ModelTests(unittest.TestCase):
         pictures = [p[k] for q in shapes.values() for p in q['prims'] for k in ('map', 'bump', 'rough') if k in p]
         text = models.script(shapes)
         self.assertLess(len(set(pictures)), len(pictures)); self.assertEqual(text.count('data:image'), len(set(pictures)))
-        js = """const {shape}=require('./plan2tour/viewer/things.js'),b=eval(require('fs').readFileSync(0,'utf8')),B=a=>Buffer.from(a.buffer,a.byteOffset,a.byteLength).toString('base64');
+        js = """const {shape}=require('./drafttour/viewer/things.js'),b=eval(require('fs').readFileSync(0,'utf8')),B=a=>Buffer.from(a.buffer,a.byteOffset,a.byteLength).toString('base64');
           for(const q of Object.values(b))q.prims=q.prims.map(p=>{const x=shape(p),{t,...o}=p;o.pos={...p.pos,d:B(x.pos)};o.nor=B(x.nor);o.idx=B(x.idx);if(p.uv)o.uv={...p.uv,d:B(x.uv)};return o;});console.log(JSON.stringify(b))"""
         back = subprocess.run(['node', '-e', js], input=text, capture_output=True, text=True, encoding='utf-8', check=True, cwd=ROOT).stdout
         self.assertEqual(json.loads(back), json.loads(json.dumps(shapes)))        # packed, but nothing is lost
@@ -108,7 +108,7 @@ class ModelTests(unittest.TestCase):
         for data in whole:
             for level, way in ((0, zlib.Z_DEFAULT_STRATEGY), (9, zlib.Z_DEFAULT_STRATEGY), (9, zlib.Z_FIXED), (9, zlib.Z_HUFFMAN_ONLY)):
                 z = zlib.compressobj(level, zlib.DEFLATED, -15, 9, way); raw.append([base64.b64encode(z.compress(data) + z.flush()).decode(), base64.b64encode(data).decode()])
-        js = """const {inflate,unpack}=require('./plan2tour/viewer/things.js'),q=JSON.parse(require('fs').readFileSync(0,'utf8')),same=(a,b)=>{if(Buffer.from(a.buffer).compare(Buffer.from(b,'base64')))throw Error('not the same');};
+        js = """const {inflate,unpack}=require('./drafttour/viewer/things.js'),q=JSON.parse(require('fs').readFileSync(0,'utf8')),same=(a,b)=>{if(Buffer.from(a.buffer).compare(Buffer.from(b,'base64')))throw Error('not the same');};
           for(const [z,b] of q.raw)same(inflate(Uint8Array.from(Buffer.from(z,'base64')),Buffer.from(b,'base64').length),b);for(const [k,z,b,n] of q.lists)same(unpack(z,globalThis[k],n,3),b);console.log('same')"""
         q = dict(raw=raw, lists=[[k, models.pack(b64(a), a.dtype, 3), b64(a), len(a) // 3] for k, a in lists])
         self.assertEqual(subprocess.run(['node', '-e', js], input=json.dumps(q), capture_output=True, text=True, encoding='utf-8', check=True, cwd=ROOT).stdout, 'same\n')
@@ -146,7 +146,7 @@ class ModelTests(unittest.TestCase):
         for face, back, along in (('down', (1, 3.0), 1), ('up', (1, 3.6), -1), ('right', (0, 1.0), -1), ('left', (0, 1.6), 1)):
             at = [1000, 3000, 2200, 3600] if face in ('up', 'down') else [1000, 3000, 1600, 4200]
             m = self.load(type='kitchen', at=at, face=face, model=['drawer_unit', 'oven_unit'], above=[600, 'wall_unit'])
-            js = """const T=require('./plan2tour/vendor/three.min.js'),{buildThings}=require('./plan2tour/viewer/things.js'),q=JSON.parse(require('fs').readFileSync(0));
+            js = """const T=require('./drafttour/vendor/three.min.js'),{buildThings}=require('./drafttour/viewer/things.js'),q=JSON.parse(require('fs').readFileSync(0));
               const out={};for(const t of buildThings(T,q.plan,q.models)){const g=t.geo.clone().applyMatrix4(t.matrix);g.computeBoundingBox();const o=out[t.name]||=[new T.Box3(),[]];o[0].union(g.boundingBox);if(t.p.dye)o[1].push(t.p.c);}
               console.log(JSON.stringify(Object.fromEntries(Object.entries(out).map(([n,[b,c]])=>[n,[b.min.toArray(),b.max.toArray(),c]]))))"""
             r = subprocess.run(['node', '-e', js], input=json.dumps(dict(plan=web.data(m), models=models.used([m]))), capture_output=True, text=True, encoding='utf-8', cwd=ROOT, check=True)

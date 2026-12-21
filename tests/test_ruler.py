@@ -6,7 +6,7 @@ import unittest
 
 import ezdxf
 
-from plan2tour import cad, editor, model
+from drafttour import cad, editor, model
 
 
 @unittest.skipUnless(shutil.which('node'), 'Node needed for the editor')

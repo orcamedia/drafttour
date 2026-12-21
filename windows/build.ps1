@@ -1,13 +1,13 @@
 # Make the Windows app and its installer in dist\. Needs uv, git, Inno Setup 6 and a C++ compiler (g++ or clang++).
 # It works in a new temporary folder and deletes nothing: only what the app needs is copied into it.
-# -Check <file>: also make, as that file, an app that tests/app_window.py can try. It runs beside the installed Plan2tour.exe.
+# -Check <file>: also make, as that file, an app that tests/app_window.py can try. It runs beside the installed DraftTour.exe.
 param([string]$Check)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $PSNativeCommandUseErrorActionPreference = $true
 Set-Location (Join-Path $PSScriptRoot '..')
 $version = Get-Date -Format 'yyyy.M.d'
-$work = Join-Path ([IO.Path]::GetTempPath()) ('plan2tour-' + [guid]::NewGuid().ToString('N'))
+$work = Join-Path ([IO.Path]::GetTempPath()) ('drafttour-' + [guid]::NewGuid().ToString('N'))
 $app = Join-Path $work 'app'
 $dist = Join-Path (Get-Location) 'dist'
 New-Item -ItemType Directory -Force $app, $dist | Out-Null
@@ -31,21 +31,21 @@ Copy-Tree $python "$app\python" @("$python\include", "$python\libs", "$python\tc
 Copy-Tree "$work\packages" "$app\python\Lib\site-packages" @("$work\packages\bin", 'tests', '__pycache__')
 
 Write-Host 'Program'                                        # only files in git, so nobody's own projects can get in
-foreach ($file in (git -c core.quotepath=off ls-files build.py LICENSE plan2tour projects/_starter projects/lagoon-apartment projects/reef-house)) {
+foreach ($file in (git -c core.quotepath=off ls-files build.py LICENSE drafttour projects/_starter projects/lagoon-apartment projects/reef-house)) {
     $to = Join-Path "$app\program" $file
     New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null
     Copy-Item -LiteralPath $file $to
 }
 $compiler = (Get-Command 'g++', 'clang++' -ErrorAction SilentlyContinue | Select-Object -First 1).Source
 if (-not $compiler) { throw 'Install a C++ compiler: g++ or clang++' }
-& $compiler -O3 -std=c++17 -pthread -static plan2tour/render/trace.cpp -o "$app\trace.exe"
-& "$app\python\python.exe" -m compileall -q --invalidation-mode unchecked-hash "$app\python\Lib" "$app\program\plan2tour"
+& $compiler -O3 -std=c++17 -pthread -static drafttour/render/trace.cpp -o "$app\trace.exe"
+& "$app\python\python.exe" -m compileall -q --invalidation-mode unchecked-hash "$app\python\Lib" "$app\program\drafttour"
 Push-Location "$app\program"
 & "$app\python\python.exe" -s -E -B build.py --help | Out-Null
 Pop-Location
 
 Write-Host 'App'
-& "$app\python\python.exe" -c "import sys; from PIL import Image; Image.open(sys.argv[1]).save(sys.argv[2], sizes=[(s, s) for s in (16, 24, 32, 48, 64, 128, 256)])" mac/icon.png "$work\Plan2tour.ico"
+& "$app\python\python.exe" -c "import sys; from PIL import Image; Image.open(sys.argv[1]).save(sys.argv[2], sizes=[(s, s) for s in (16, 24, 32, 48, 64, 128, 256)])" mac/icon.png "$work\DraftTour.ico"
 # WebView2 shows Studio's pages in the window. Windows has the browser part of it; this is Microsoft's small library that talks to it.
 $webview = '1.0.4402.50'
 Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/$webview/microsoft.web.webview2.$webview.nupkg" -OutFile "$work\webview2.zip"
@@ -54,13 +54,13 @@ Expand-Archive "$work\webview2.zip" "$work\webview2"
 Copy-Item "$work\webview2\lib\net462\Microsoft.Web.WebView2.Core.dll", "$work\webview2\lib\net462\Microsoft.Web.WebView2.WinForms.dll", "$work\webview2\runtimes\win-x64\native\WebView2Loader.dll" $app
 Copy-Item "$work\webview2\LICENSE.txt" "$app\WebView2 licence.txt"
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-$how = '/nologo', '/codepage:65001', '/target:winexe', '/optimize', '/platform:x64', "/win32icon:$work\Plan2tour.ico", "/r:$app\Microsoft.Web.WebView2.Core.dll", "/r:$app\Microsoft.Web.WebView2.WinForms.dll"
-& $csc @how "/out:$app\Plan2tour.exe" windows\Plan2tour.cs
-if ($Check) { & $csc @how /define:CHECK /r:System.Web.Extensions.dll "/out:$Check" windows\Plan2tour.cs }
+$how = '/nologo', '/codepage:65001', '/target:winexe', '/optimize', '/platform:x64', "/win32icon:$work\DraftTour.ico", "/r:$app\Microsoft.Web.WebView2.Core.dll", "/r:$app\Microsoft.Web.WebView2.WinForms.dll"
+& $csc @how "/out:$app\DraftTour.exe" windows\DraftTour.cs
+if ($Check) { & $csc @how /define:CHECK /r:System.Web.Extensions.dll "/out:$Check" windows\DraftTour.cs }
 
 Write-Host 'Installer'
 $inno = (Get-Command iscc -ErrorAction SilentlyContinue).Source
 if (-not $inno) { $inno = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
-& $inno /Q "/DVersion=$version" "/DSource=$app" "/DWork=$work" "/DOutput=$dist" windows\Plan2tour.iss
+& $inno /Q "/DVersion=$version" "/DSource=$app" "/DWork=$work" "/DOutput=$dist" windows\DraftTour.iss
 Get-ChildItem $dist -Filter '*.exe' | ForEach-Object { '{0}  {1:N0} MB' -f $_.FullName, ($_.Length / 1MB) }
 Write-Host "The working files are in $work. You can delete that folder."

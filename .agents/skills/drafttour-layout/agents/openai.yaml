@@ -1,0 +1,4 @@
+interface:
+  display_name: "DraftTour Layout"
+  short_description: "Furnish rooms and verify a DraftTour draft"
+  default_prompt: "Use $drafttour-layout to furnish the selected rooms and build a walkthrough draft."

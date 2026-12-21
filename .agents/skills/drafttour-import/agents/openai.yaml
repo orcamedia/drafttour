@@ -1,0 +1,4 @@
+interface:
+  display_name: "DraftTour Import"
+  short_description: "Import a drawing, correct it, or remake it"
+  default_prompt: "Use $drafttour-import to import this drawing, compare it with the original and correct what was read wrongly."

@@ -8,7 +8,7 @@ import unittest
 from PIL import Image, ImageDraw
 import yaml
 
-from plan2tour import cad, editor, model, web
+from drafttour import cad, editor, model, web
 
 
 class DrawingImport(unittest.TestCase):

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pypdfium2 as pdfium
 
-from plan2tour import cad, dxf, model, pdf, pdf_lines
+from drafttour import cad, dxf, model, pdf, pdf_lines
 
 PROJECTS = Path(__file__).resolve().parents[1] / 'projects'
 ALL = (0, 0, 1, 1)

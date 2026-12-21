@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import urlencode
 
-from plan2tour import places, studio, team, workspace
+from drafttour import places, studio, team, workspace
 
 ROOT = Path(__file__).resolve().parents[1]
 PASSWORD = 'right password ü'
@@ -63,7 +63,7 @@ class TeamTests(unittest.TestCase):
             self.assertEqual((status, b'Team password' in body, token.encode() in body), (401, True, False), path)
         self.assertEqual(self.ask('GET', '/health')[:2], (200, b'ok'))
         self.assertEqual(self.ask('POST', '/save', '{}', X_Studio=token)[0], 403)
-        for cookie in ('plan2tour=x', 'plan2tour=W10=.00', 'plan2tour=' + 'é.é', self.cookie('A')[:-1] + 'x'):
+        for cookie in ('drafttour=x', 'drafttour=W10=.00', 'drafttour=' + 'é.é', self.cookie('A')[:-1] + 'x'):
             self.assertEqual(self.ask('GET', '/', cookie=cookie.encode('latin-1', 'replace').decode('latin-1'))[0], 401)
 
     def test_signing_in(self):
@@ -95,7 +95,7 @@ class TeamTests(unittest.TestCase):
         self.assertEqual(self.sign_in('B')[0], 303)
 
     def test_passwords(self):
-        with self.assertRaisesRegex(team.TeamError, 'PLAN2TOUR_PASSWORD'):
+        with self.assertRaisesRegex(team.TeamError, 'DRAFTTOUR_PASSWORD'):
             team.Team('short', self.data)
         mine = self.team.cookie('A', False)
         self.assertEqual(team.Team(PASSWORD, self.data).who(mine), 'A')                  # a restart

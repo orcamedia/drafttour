@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 from PIL import Image
-from plan2tour import model, models, studio, web
+from drafttour import model, models, studio, web
 from test_models import STARTER, glb
 
 

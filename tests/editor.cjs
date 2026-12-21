@@ -434,7 +434,7 @@ for(const floor of exported.floors){
 context.exported=exported;
 
 // Run the viewer's real router and tour-stop logic without a graphics context.
-const viewer=fs.readFileSync(require.resolve('../plan2tour/viewer/app.js'),'utf8');
+const viewer=fs.readFileSync(require.resolve('../drafttour/viewer/app.js'),'utf8');
 const section=(start,end)=>{
   const a=viewer.indexOf(start), b=viewer.indexOf(end,a);
   assert.ok(a>=0&&b>a,'viewer/app.js no longer has the part from "'+start+'" to "'+end+'"');

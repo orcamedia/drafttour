@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 import unittest
 
-from plan2tour import editor, model
+from drafttour import editor, model
 
 ROOT = Path(__file__).resolve().parents[1]
 

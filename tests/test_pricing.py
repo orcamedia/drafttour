@@ -8,7 +8,7 @@ import unittest
 
 import yaml
 
-from plan2tour import editor, model, packet
+from drafttour import editor, model, packet
 
 ROOT = Path(__file__).resolve().parents[1]
 

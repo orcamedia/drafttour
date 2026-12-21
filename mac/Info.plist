@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleName</key><string>Plan2tour</string>
-<key>CFBundleDisplayName</key><string>Plan2tour</string>
-<key>CFBundleIdentifier</key><string>io.github.orcamedia.plan2tour</string>
-<key>CFBundleExecutable</key><string>Plan2tour</string>
-<key>CFBundleIconFile</key><string>Plan2tour</string>
+<key>CFBundleName</key><string>DraftTour</string>
+<key>CFBundleDisplayName</key><string>DraftTour</string>
+<key>CFBundleIdentifier</key><string>app.drafttour.studio</string>
+<key>CFBundleExecutable</key><string>DraftTour</string>
+<key>CFBundleIconFile</key><string>DraftTour</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>VERSION</string>
 <key>CFBundleVersion</key><string>VERSION</string>
@@ -14,6 +14,6 @@
 <key>NSHighResolutionCapable</key><true/>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 <key>NSHumanReadableCopyright</key><string>MIT licence. Copyright 2026 Orca Media Group.</string>
-<key>NSDocumentsFolderUsageDescription</key><string>Your projects are kept in Documents/Plan2tour.</string>
+<key>NSDocumentsFolderUsageDescription</key><string>Your projects are kept in Documents/DraftTour.</string>
 <key>NSLocalNetworkUsageDescription</key><string>Shows a tour to a headset in the same Wi-Fi when you ask for it.</string>
 </dict></plist>

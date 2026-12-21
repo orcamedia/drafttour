@@ -12,12 +12,12 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 COPY build.py LICENSE ./
-COPY plan2tour plan2tour
+COPY drafttour drafttour
 COPY projects projects
 COPY docker/start.sh /start.sh
 
 # Blender is not included, so realistic light is switched off.
-ENV PLAN2TOUR_HOME=/data PLAN2TOUR_OFF=light HOME=/tmp MPLCONFIGDIR=/tmp/matplotlib
+ENV DRAFTTOUR_HOME=/data DRAFTTOUR_OFF=light HOME=/tmp MPLCONFIGDIR=/tmp/matplotlib
 VOLUME /data
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=4)"]

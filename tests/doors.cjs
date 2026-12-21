@@ -1,7 +1,7 @@
 // Exercise the viewer's real meshes, pointer ray and WebXR trigger without a GPU.
 const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict');
-const T = require('../plan2tour/vendor/three.min.js');
-const source = file => fs.readFileSync(require.resolve('../plan2tour/viewer/'+file+'.js'),'utf8');
+const T = require('../drafttour/vendor/three.min.js');
+const source = file => fs.readFileSync(require.resolve('../drafttour/viewer/'+file+'.js'),'utf8');
 const setup = vm.runInNewContext(source('doors')+'\nsetupDoors',{Uint8Array});
 const posed = vm.runInNewContext(source('app').split('\n').find(l=>l.startsWith('const posed ='))+'\nposed');
 const swing = {h:[0,0],shut:[1,0],open:[0,1],w:1000};

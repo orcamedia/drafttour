@@ -13,7 +13,7 @@ function node(id){
 const pixels=fs.readFileSync(process.argv[4].replace('.png','.rgba'));
 const canvas={getContext:()=>({fillRect(){},drawImage(){},getImageData:()=>({data:pixels})})};
 const context=vm.createContext({
-  sample:new Uint8Array(fs.readFileSync(require('node:path').join(__dirname,'../plan2tour/library/armchair.glb'))),
+  sample:new Uint8Array(fs.readFileSync(require('node:path').join(__dirname,'../drafttour/library/armchair.glb'))),
   pixels,DOMPoint:class{constructor(x,y){this.x=x;this.y=y;}matrixTransform(m){return {x:this.x*m.a,y:this.y*m.a};}},
   atob,btoa,TextDecoder,setTimeout,clearTimeout,navigator:{},URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},
   structuredClone,console,assert,events,document:{getElementById:node,createElement:tag=>tag==='button'?node(Symbol()):canvas},Option:class{},

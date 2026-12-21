@@ -7,11 +7,11 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from plan2tour import model
+from drafttour import model
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / '.agents/skills/plan2tour-layout/scripts/layout.py'
+SCRIPT = ROOT / '.agents/skills/drafttour-layout/scripts/layout.py'
 STARTER = ROOT / 'projects/_starter/plan.yaml'
 
 

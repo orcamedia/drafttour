@@ -11,7 +11,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from PIL import Image, ImageDraw, ImageFont
 
-from plan2tour import pdf, sizes
+from drafttour import pdf, sizes
 
 
 def sheet_pdf():

@@ -11,7 +11,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from plan2tour import brand, cad, model, packet, schedule, web
+from drafttour import brand, cad, model, packet, schedule, web
 
 STARTER = ROOT / 'projects/_starter/plan.yaml'
 

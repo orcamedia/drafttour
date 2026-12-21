@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 import ezdxf
-from plan2tour import cad, editor, model, web
+from drafttour import cad, editor, model, web
 
 ROOT = Path(__file__).resolve().parents[1]
 START = ROOT / 'projects/_starter/plan.yaml'

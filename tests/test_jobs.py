@@ -15,7 +15,7 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from plan2tour import bake, check, jobs, model, render, serve, studio, workspace
+from drafttour import bake, check, jobs, model, render, serve, studio, workspace
 
 ROOT = Path(__file__).resolve().parents[1]
 SLEEP = [sys.executable, '-uc', 'import os, time; print(os.getpid()); time.sleep(60)']
@@ -208,7 +208,7 @@ class StudioJobs(unittest.TestCase):
             get()
 
     def test_switched_off(self):
-        with patch.dict(os.environ, PLAN2TOUR_OFF='Light, render check,headset'):
+        with patch.dict(os.environ, DRAFTTOUR_OFF='Light, render check,headset'):
             session = studio.Studio(None, self.shelf / 'flat', None)
         self.assertIn(b'"off": ["light", "render", "check", "headset"]', session.editor())
         for call in (session.make_light, session.room_images, session.check_tour, session.show_headset):
@@ -218,7 +218,7 @@ class StudioJobs(unittest.TestCase):
     def test_the_mac_app(self):
         with subprocess.Popen([sys.executable, '-u', 'build.py', '--studio', '--app', '--projects', str(self.shelf)], cwd=ROOT, env=os.environ | dict(BROWSER='false'),
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8') as process:
-            self.assertRegex(process.stdout.readline(), r'^Open http://127\.0\.0\.1:\d+/ ')     # mac/Plan2tour.swift looks for this
+            self.assertRegex(process.stdout.readline(), r'^Open http://127\.0\.0\.1:\d+/ ')     # mac/DraftTour.swift looks for this
             self.assertRegex(process.stdout.readline(), r'^Projects are kept in .')             # and for this, to show the folder in Finder
             self.assertIsNone(process.poll())
             process.stdin.close()                          # the app quit or crashed
@@ -227,9 +227,9 @@ class StudioJobs(unittest.TestCase):
     def test_a_ready_renderer_needs_no_compiler(self):
         with patch.dict(os.environ, NODE=sys.executable, CXX='not-there'):
             self.assertIn('Rendering needs', render.missing())
-            with patch.dict(os.environ, PLAN2TOUR_TRACE=sys.executable):
+            with patch.dict(os.environ, DRAFTTOUR_TRACE=sys.executable):
                 self.assertEqual(render.missing(), '')
-            with patch.dict(os.environ, PLAN2TOUR_TRACE='/not/there'):
+            with patch.dict(os.environ, DRAFTTOUR_TRACE='/not/there'):
                 self.assertIn('Rendering needs', render.missing())
 
     @unittest.skipIf(os.name == 'nt', 'signals')
@@ -237,7 +237,7 @@ class StudioJobs(unittest.TestCase):
         code = f'''
 import sys, time, threading
 sys.path.insert(0, {str(ROOT)!r})
-from plan2tour import places, studio
+from drafttour import places, studio
 studio.webbrowser.open = lambda url: None
 class Desk(studio.Desk):
     def __init__(self, *a):

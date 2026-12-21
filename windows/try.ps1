@@ -1,9 +1,9 @@
 # Start the installed app as a person would and see that Studio starts in its window, and stops. Used by .github/workflows/windows.yml.
 $ErrorActionPreference = 'Stop'
-$exe = "$env:LOCALAPPDATA\Programs\Plan2tour\Plan2tour.exe"
-$log = "$env:LOCALAPPDATA\Plan2tour\log.txt"
-$projects = "Plan2tour $([char]0xB7) Projects"              # what the window is called once Studio's first page is in it
-function Inside { @(Get-Process python -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$env:LOCALAPPDATA\Programs\Plan2tour\*" }) }
+$exe = "$env:LOCALAPPDATA\Programs\DraftTour\DraftTour.exe"
+$log = "$env:LOCALAPPDATA\DraftTour\log.txt"
+$projects = "DraftTour $([char]0xB7) Projects"              # what the window is called once Studio's first page is in it
+function Inside { @(Get-Process python -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$env:LOCALAPPDATA\Programs\DraftTour\*" }) }
 function Address {
     foreach ($i in 1..120) {
         Start-Sleep 1
@@ -49,7 +49,7 @@ function Picture($w, $name) {                               # the window itself,
     $image.Save((Join-Path (Get-Location) "dist\$name.png"))
 }
 function Close-It($w) { [Win]::PostMessage($w, 0x112, [IntPtr]0xF060, [IntPtr]::Zero) | Out-Null }    # the x of the window
-function Answer($button) { [Win]::PostMessage((Window 'Quit Plan2tour?'), 0x111, [IntPtr]$button, [IntPtr]::Zero) | Out-Null }
+function Answer($button) { [Win]::PostMessage((Window 'Quit DraftTour?'), 0x111, [IntPtr]$button, [IntPtr]::Zero) | Out-Null }
 
 $app = Start-Process $exe -PassThru
 $url = Address
@@ -73,16 +73,16 @@ if ((Inside).Count) { throw 'Studio goes on after quitting' }
 Write-Host 'In its window: starting, starting twice, a crash and quitting work.'
 
 # Studio in the browser, as it was before and still is on a PC where WebView2 does not start. Quitting always asks there.
-$env:PLAN2TOUR_BROWSER = '1'
+$env:DRAFTTOUR_BROWSER = '1'
 Remove-Item $log
 $app = Start-Process $exe -PassThru
 Address | Out-Null
-$window = Main $app 'Plan2tour'
+$window = Main $app 'DraftTour'
 Start-Sleep 5
 if ((Get-Content $log -Raw -Encoding utf8) -notmatch 'Studio opens in the browser') { throw 'The app did not turn to the browser' }
 Picture $window 'browser'
 Close-It $window
-Picture (Window 'Quit Plan2tour?') 'quit'
+Picture (Window 'Quit DraftTour?') 'quit'
 Answer 2                                                    # Cancel
 Start-Sleep 2
 if ($app.HasExited -or (Inside).Count -ne 1) { throw 'Cancel did not keep it running' }
@@ -91,5 +91,5 @@ Answer 1                                                    # OK
 if (-not $app.WaitForExit(15000)) { throw 'The app does not quit' }
 Start-Sleep 1
 if ((Inside).Count) { throw 'Studio goes on after quitting' }
-Remove-Item Env:PLAN2TOUR_BROWSER
+Remove-Item Env:DRAFTTOUR_BROWSER
 Write-Host 'In the browser: starting and quitting work.'

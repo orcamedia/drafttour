@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 import yaml
-from plan2tour import doors, model, web
+from drafttour import doors, model, web
 
 
 def plan(door):

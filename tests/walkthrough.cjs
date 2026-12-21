@@ -1,7 +1,7 @@
 // Simulated phone sensors and XR input, with real Three.js camera and menu raycasts.
 const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict');
-const T = require('../plan2tour/vendor/three.min.js');
-const read = name => fs.readFileSync(require.resolve('../plan2tour/viewer/' + name + '.js'), 'utf8');
+const T = require('../drafttour/vendor/three.min.js');
+const read = name => fs.readFileSync(require.resolve('../drafttour/viewer/' + name + '.js'), 'utf8');
 const win = new EventTarget(), doc = new EventTarget();
 const emit = (target, type, fields = {}) => target.dispatchEvent(Object.assign(new Event(type), fields));
 const nodes = {}, $ = id => nodes[id] ??= Object.assign(new EventTarget(), {

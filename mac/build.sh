@@ -16,9 +16,9 @@ if [[ -n "$check" && "$check" != check ]]; then echo "The second word can only b
 export MACOSX_DEPLOYMENT_TARGET=14.0
 version=$(date +%Y.%-m.%-d)
 work=$(mktemp -d)
-app="$work/image/Plan2tour.app"
+app="$work/image/DraftTour.app"
 inside="$app/Contents/Resources"
-mkdir -p dist "$app/Contents/MacOS" "$inside/program" "$inside/python/bin" "$inside/python/lib/python3.13/site-packages" "$work/Plan2tour.iconset"
+mkdir -p dist "$app/Contents/MacOS" "$inside/program" "$inside/python/bin" "$inside/python/lib/python3.13/site-packages" "$work/DraftTour.iconset"
 
 echo "Python and packages"
 uv python install --quiet --no-bin --install-dir "$work/pythons" "$python"
@@ -33,28 +33,28 @@ rsync -a --exclude=/bin --exclude=tests --exclude=__pycache__ "$work/packages/" 
 ln -s python/lib/python3.13/site-packages/playwright/driver/node "$inside/node"
 
 echo "Program"                                             # only files in git, so nobody's own projects can get in
-git ls-files -z build.py LICENSE plan2tour projects/_starter projects/lagoon-apartment projects/reef-house |
+git ls-files -z build.py LICENSE drafttour projects/_starter projects/lagoon-apartment projects/reef-house |
   rsync -a --from0 --files-from=- ./ "$inside/program/"
-clang++ -arch "$arch" -O3 -std=c++17 -pthread plan2tour/render/trace.cpp -o "$inside/trace"
+clang++ -arch "$arch" -O3 -std=c++17 -pthread drafttour/render/trace.cpp -o "$inside/trace"
 py="$inside/python/bin/python3.13"
 "$py" -m compileall -q --invalidation-mode unchecked-hash "$lib" "$inside/program" >/dev/null || true
 (cd "$inside/program" && "$py" -s -E -B build.py --help >/dev/null)
 
 echo "App"
-swiftc -O ${check:+-D CHECK} -target "$arch-apple-macos14.0" mac/Plan2tour.swift -o "$app/Contents/MacOS/Plan2tour"
+swiftc -O ${check:+-D CHECK} -target "$arch-apple-macos14.0" mac/DraftTour.swift -o "$app/Contents/MacOS/DraftTour"
 sed "s/VERSION/$version/" mac/Info.plist > "$app/Contents/Info.plist"
 for size in 16 32 128 256 512; do
-  sips -z $size $size mac/icon.png --out "$work/Plan2tour.iconset/icon_${size}x$size.png" >/dev/null
-  sips -z $((size * 2)) $((size * 2)) mac/icon.png --out "$work/Plan2tour.iconset/icon_${size}x$size@2x.png" >/dev/null
+  sips -z $size $size mac/icon.png --out "$work/DraftTour.iconset/icon_${size}x$size.png" >/dev/null
+  sips -z $((size * 2)) $((size * 2)) mac/icon.png --out "$work/DraftTour.iconset/icon_${size}x$size@2x.png" >/dev/null
 done
-iconutil -c icns "$work/Plan2tour.iconset" -o "$inside/Plan2tour.icns"
+iconutil -c icns "$work/DraftTour.iconset" -o "$inside/DraftTour.icns"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 if [[ -n "$check" ]]; then echo "Try it with: .venv/bin/python tests/app_window.py $app"; exit; fi
 
 echo "Disk image"
 ln -s /Applications "$work/image/Applications"
-image="dist/Plan2tour-$version-$chip.dmg"
-hdiutil create -quiet -ov -volname Plan2tour -srcfolder "$work/image" -format ULFO "$image"
+image="dist/DraftTour-$version-$chip.dmg"
+hdiutil create -quiet -ov -volname DraftTour -srcfolder "$work/image" -format ULFO "$image"
 du -h "$image"
 echo "The working files are in $work. macOS clears that folder by itself."
