@@ -14,19 +14,22 @@ function modelFootprint(o,width,depth,angle,anchor){
 
 // Work in the piece's unrotated frame so angled walls and concave outlines
 // use the same edge tests as a drop from the library.
-function modelFit({x,y,w,h,angle},blocks,base,height){
-  const centre=[x,y],box=[-w/2,-h/2,w/2,h/2];
-  const local=ring=>ring.map(([a,b])=>posed([0,0,-angle],[a-x,b-y]));
-  if(!insideRing(M.outline,centre)||crossesFootprint(local(M.outline),box))
+const modelBox=({w,h})=>[-w/2,-h/2,w/2,h/2];
+const modelLocal=({x,y,angle},ring)=>ring.map(([a,b])=>posed([0,0,-angle],[a-x,b-y]));
+const modelOutside=at=>!insideRing(M.outline,[at.x,at.y])||crossesFootprint(modelLocal(at,M.outline),modelBox(at));
+function modelTouches(at,block){
+  const ring=Array.isArray(block[0])?block:posedBox([0,0,0],block);
+  return insideRing(ring,[at.x,at.y])||crossesFootprint(modelLocal(at,ring),modelBox(at));
+}
+// now: where the piece stands. What it already touches, such as the table over a chair, does not hold up a change.
+function modelFit(at,blocks,base,height,now){
+  if(modelOutside(at)&&!modelOutside(now))
     return 'This size extends outside the floor.';
-  const corners=posedBox([x,y,angle],box);
+  const centre=[at.x,at.y],corners=posedBox([at.x,at.y,at.angle],modelBox(at));
   const ceiling=Math.min(...[centre,...corners].map(p=>ceilingOver(p)));
   if(base<0||base+height>ceiling+.01)return 'This piece does not fit below the ceiling.';
-  for(const block of blocks){
-    const ring=Array.isArray(block[0])?block:posedBox([0,0,0],block);
-    if(insideRing(ring,centre)||crossesFootprint(local(ring),box))
-      return 'This footprint overlaps a wall, opening or another piece.';
-  }
+  if(blocks.some(block=>modelTouches(at,block)&&!modelTouches(now,block)))
+    return 'This footprint overlaps a wall, opening or another piece.';
   return '';
 }
 
@@ -91,6 +94,7 @@ function configureModel(o){
   const initial=[w,d,obj.height??(obj.at.length===2?original[2]:tenth(b*Math.sqrt(w*d/a/c)))];
   const overhead=meta.hangs||meta.rests||obj.type==='decor'||obj.walk_through;
   const blocks=[...walkObstacles(overhead?'wall':true,obj),...liftsOn().map(l=>l.at)];
+  const now=modelFootprint(o,w,d,obj.angle||0,'centre');
   const read=()=>inputs.map(el=>Number(el.value));
   let ratio;
   function load(values){
@@ -120,7 +124,7 @@ function configureModel(o){
       if(meta.rests&&base)item.above_floor=base;
     }else item.above_floor=base;
     const tall=item.height??b*Math.sqrt(width*depth/a/c);
-    const error=modelFit(footprint,blocks,base,tall);
+    const error=modelFit(footprint,blocks,base,tall,now);
     return {item,error,base,tall,angle,width,depth};
   }
   function update(){

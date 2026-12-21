@@ -64,6 +64,13 @@
   assert.equal(current().obj.at.length,2);
   assert.ok(!('height' in current().obj));
   $('undo').click();assert.equal(yaml(),draft);
+  plan.items.push({type:'table',at:[2700,4300,3700,5100]});       // the second chair stands partly under it
+  select(1);
+  assert.equal($('modelError').textContent,'');                   // which does not hold up a change
+  set('Height',700);assert.ok(!$('modelApply').disabled);
+  set('Width',4000);assert.ok($('modelError').textContent);       // but it cannot reach the wall
+  $('modelCancel').click();
+  plan.items.pop();assert.equal(yaml(),draft);
   select(2);set('Height',600);submit();
   assert.equal(tourData().floors[0].items[2].above_floor,2100);
   assert.ok(!('above_floor' in plan.items[2]));
