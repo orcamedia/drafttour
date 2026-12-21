@@ -548,9 +548,28 @@ tiled rooms. **Restore original** brings the original finishes and room tiles ba
 Use the colour picker for paint or tint, and adjust pattern repeat size in metres and
 rotation in degrees. Undo and redo include material changes.
 
-**Upload texture** accepts PNG, JPEG or WebP up to 16 MB. Use a seamless square image.
-The editor saves a square JPEG up to 1024 pixels wide inside the exported YAML and tour.
-Anyone with the tour can access the embedded texture.
+The **Material library** includes 21 swatches. Search by name or type, such as
+wood, paint or tile. **Used in this project** lists finishes from every level.
+Select a swatch to copy that finish onto the current target. After adjusting
+the tint, repeat width or rotation, choose **Save a copy** and give it a name.
+
+**Upload or drop textures** accepts up to 20 PNG, JPEG or WebP files at once,
+up to 16 MB each. Drop them into the Materials panel, onto a surface button or
+onto the 3D model while the panel is open. A single file applies immediately.
+A batch goes into **Saved materials** for you to choose from. Use a seamless
+image for the best result. The editor converts it to a JPEG with a maximum
+long edge of 1024 pixels, keeps its proportions and fills transparency with
+white. Repeat width is the real-world width of one copy before rotation.
+
+**Saved materials** uses local browser storage. The collection is shared by
+projects opened at the same site in that browser profile. Opening an HTML
+file directly can limit storage. If storage is unavailable or full, new
+samples last only in the current tab. Use **Edit** under a saved swatch to
+rename or remove it. Removing a swatch leaves applied finishes intact.
+
+Export the plan to keep its applied finishes independently of the library.
+The YAML and tour include applied texture images, so anyone with the files
+can access them. Unused library samples stay in your browser.
 
 ### Adjust sunlight and shadows
 

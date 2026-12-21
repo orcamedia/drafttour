@@ -226,7 +226,19 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #styleCards button[aria-pressed=true] small::before{content:"✓ "}
 #styleCards svg{display:block;width:100%;border-radius:4px;margin-bottom:6px}
 #styles #styleHint{font-size:12px;margin:6px 0 10px}
-#swatches button{cursor:grab}
+#swatches{max-height:clamp(165px,32dvh,420px);overflow:auto;padding:2px;align-items:start}
+#swatches button{width:100%;cursor:grab;white-space:normal;overflow-wrap:anywhere;overflow:hidden}
+#swatches .editSample{cursor:pointer;border:0;min-height:30px;color:#00695d;font-size:12px;background:#eef5f7}
+#materials #uploadTexture{border:1px dashed #007769;background:#edf9f6;color:#005d51;min-height:46px}
+#materials #uploadTexture.over{background:#b6efdf}
+#materials #libraryNotice,#storageInfo,#materialEmpty{font-size:12px;overflow-wrap:anywhere}
+#materials #libraryNotice:empty,#materials #storageInfo:empty{display:none}
+#materialSearch,#materialCollection{margin:0 0 8px}
+#sampleDialog{max-width:410px}
+#removeSample{color:#a3291c}
+#sampleError{color:#ac341d}
+#saveSample{width:100%;margin:6px 0 10px;background:#15475a;color:white}
+#materials #resetFinish{width:100%}
 #swatches canvas{width:100%;aspect-ratio:1.3;display:block;border-radius:4px;margin-bottom:6px}
 #materials p{margin:10px 0}
 #materials input[type=color]{height:38px;padding:3px}
@@ -419,14 +431,20 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <button id="targetFloor">Floor</button><button id="targetWalls">Walls</button><button id="targetCeiling">Ceiling</button>
 </div>
 <p id="finishHint" role="status"></p>
-<div id="swatches"></div>
-<input type="file" id="textureFile" accept="image/jpeg,image/png,image/webp" hidden>
-<button id="uploadTexture">+ Upload texture</button>
+<select id="materialCollection" aria-label="Material collection"><option value="catalog">Material library</option><option value="saved">Saved materials</option><option value="project">Used in this project</option></select>
+<input type="search" id="materialSearch" placeholder="Search by name or type" aria-label="Search materials">
+<div id="swatches" role="group" aria-label="Material swatches"></div>
+<p id="materialEmpty" hidden></p>
+<input type="file" id="textureFile" multiple accept="image/jpeg,image/png,image/webp" hidden>
+<button id="uploadTexture">+ Upload or drop textures</button>
+<p id="libraryNotice" role="status"></p>
+<p id="storageInfo">Uploads are saved in this browser. Only applied textures travel with the plan.</p>
 <label>Colour tint<input type="color" id="finishColor"></label>
 <div id="patternControls">
-<label>Repeat size <output id="scaleRead"></output><input type="range" id="finishScale" min="0.1" max="10" step="0.05"></label>
+<label>Repeat width <output id="scaleRead"></output><input type="range" id="finishScale" min="0.1" max="10" step="0.05"></label>
 <label>Rotation <output id="rotationRead"></output><input type="range" id="finishRotation" min="0" max="360"></label>
 </div>
+<button id="saveSample">Save a copy</button>
 <button id="resetFinish">Restore original</button>
 </section>
 <section id="lightingPanel" hidden aria-label="Lighting">
@@ -547,6 +565,13 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <svg id="designLayout" hidden aria-label="Proposed furniture locations"></svg>
 <p id="designStatus" role="status"></p>
 <div class="row"><button id="designCancel">Cancel</button><button id="designPreview">Preview edits</button><button id="designApply" disabled>Apply edits</button></div>
+</dialog>
+<dialog id="sampleDialog" aria-labelledby="sampleTitle">
+<h2 id="sampleTitle">Save a copy</h2>
+<label>Material name<input id="sampleName" maxlength="60" autocomplete="off"></label>
+<p id="sampleError" role="alert"></p>
+<p>Saved samples stay in this browser. Removing a sample leaves the finish on your plan.</p>
+<div class="row"><button id="removeSample" hidden>Remove</button><button id="sampleCancel">Cancel</button><button id="saveSampleName">Save</button></div>
 </dialog>
 <dialog id="furnishDialog" aria-labelledby="furnishTitle">
 <h2 id="furnishTitle">Auto-furnish room</h2>
