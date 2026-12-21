@@ -299,6 +299,13 @@ vm.runInContext(`(async()=>{
   customCard.onpointermove(end);
   customCard.onpointerup(end);
   assert.equal(current().obj.model,'custom_wedge_2');
+  $('configureModel').click();
+  $('modelWidth').value=380;$('modelHeight').value=600;
+  $('modelForm').onsubmit({preventDefault(){}});
+  assert.equal(current().w,380,$('modelError').textContent);
+  assert.equal(current().obj.height,600);
+  assert.equal(library.custom_wedge_2.size[0],500);
+  $('undo').click();
   const custom=yaml();
   assert.ok(custom.includes('custom_models:'));
   assert.ok(!custom.includes('"custom_wedge"'));

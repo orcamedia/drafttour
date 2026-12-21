@@ -211,7 +211,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #pfApply{background:#125754;color:white}
 #pfActions{position:sticky;bottom:0;background:white;padding:12px 0 4px}
 #pfActions button{min-height:44px}
-#pfNew,#pfEdit,#cabNew,#cabEdit{width:100%;margin-bottom:8px;background:#edf7f5;color:#135958;border-color:#bad9d4}
+#configureModel,#pfNew,#pfEdit,#cabNew,#cabEdit{width:100%;margin-bottom:8px;background:#edf7f5;color:#135958;border-color:#bad9d4}
 #cabDialog{width:min(590px,96vw);padding:clamp(12px,4vw,24px)}
 #cabView{background:#edf3f4;border-radius:10px;padding:10px}
 #cabView svg{display:block;width:100%;height:clamp(98px,20dvh,180px)}
@@ -402,9 +402,47 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 .designColors i{display:inline-block;border:1px solid #19374b33;width:14px;height:14px;border-radius:50%;vertical-align:middle;margin-right:4px}
 .designStats{margin:10px 0 5px}
 @media(max-width:600px){#designPair{gap:6px}#designPair article{padding:7px}#designPair h3{font-size:14px}#designPair svg{height:26vw}#designPair li,.designStats{font-size:12px}}
+#modelDialog{width:min(510px,96vw);padding:clamp(14px,4vw,22px);font-variant-numeric:tabular-nums}
+#modelDialog h2{margin:0;font-size:18px;overflow-wrap:anywhere}
+#modelDialog p{margin:6px 0;font-size:13px;color:#416071}
+#modelDialog .modelGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:10px 0}
+#modelDialog label{font-size:12px;min-width:0;display:block}
+#modelDialog input[type=number],#modelDialog select{display:block;width:100%;font-size:15px;margin:4px 0 0;padding:8px 6px;height:41px}
+#modelDialog input[type=checkbox]{width:17px;height:17px;vertical-align:middle;margin:0 5px 0 0;accent-color:#087269}
+#modelDialog .modelBar{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#modelPreview{background:linear-gradient(150deg,#f4f6f2,#e2ecec);border-radius:10px;margin:12px 0;padding:8px}
+#modelPreview canvas,#modelPreview svg{width:100%;display:block;height:clamp(100px,23dvh,210px);object-fit:contain}
+#modelDialog #modelError{color:#a7352b}
+#modelDialog .modelActions{display:flex;gap:8px;position:sticky;bottom:0;background:white;padding-top:10px}
+#modelDialog button{font-size:13px;padding:8px 10px}
+#modelDialog #modelApply{background:#105d55;color:white;flex:1}
+#modelDialog #modelApply:disabled{opacity:.5}
 </style>
 <header><strong>draft<span>tour</span></strong><a id="home" href="/" hidden>Projects</a><div id="title"></div><button id="importFile">Import</button><button id="save" hidden>Save</button><button id="export">Export YAML ↓</button>
 <button id="jobPill" hidden></button><button id="headsetPill" hidden>Headset on</button><button id="seatPill" hidden></button><div id="tourActions"><button id="buildFiles" hidden>Build files</button><button id="generateTour">Generate Tour</button><button id="downloadTour">Download Tour</button><button id="publishTour">Publish &amp; Share</button></div></header>
+<dialog id="modelDialog" aria-labelledby="modelTitle">
+<form id="modelForm" novalidate>
+<div class="modelBar"><h2 id="modelTitle">Configure furniture</h2><button type="button" id="modelReset">Original size</button></div>
+<p id="modelOriginal"></p>
+<div id="modelPreview"><canvas width="320" height="240" id="modelImage" aria-label="Scaled model preview"></canvas><div id="modelDiagram" hidden></div></div>
+<div class="modelBar">
+<label><input type="checkbox" id="modelLinked">Lock proportions</label>
+<div><button type="button" id="modelSmall">−10%</button> <button type="button" id="modelLarge">+10%</button></div>
+</div>
+<div class="modelGrid">
+<label>Width (mm)<input id="modelWidth" type="number" min="0.1" step="any"></label>
+<label>Depth (mm)<input id="modelDepth" type="number" min="0.1" step="any"></label>
+<label>Height (mm)<input id="modelHeight" type="number" min="0.1" step="any"></label>
+<label>Keep fixed<select id="modelAnchor"><option value="centre">Centre</option><option value="back">Back edge</option></select></label>
+<label>Angle (°)<input id="modelAngle" type="number" step="any"></label>
+<label>Base (mm)<input id="modelBase" type="number" min="0" step="any" placeholder="Auto"></label>
+</div>
+<p>Angle is clockwise from the current facing. Leave base blank for automatic placement.</p>
+<p id="modelInfo" role="status"></p>
+<p id="modelError" role="alert"></p>
+<div class="modelActions"><button id="modelCancel" type="button">Cancel</button><button id="modelApply">Apply changes</button></div>
+</form>
+</dialog>
 <dialog id="pfDialog" aria-labelledby="pfTitle">
 <form id="pfForm" novalidate>
 <h2 id="pfTitle">Custom furniture</h2>
@@ -872,5 +910,5 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><button id="cancelImport">Cancel</button><button id="importNow" disabled>Import plan</button></div>
 </dialog>
 
-<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--services--><!--ruler--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--glass--><!--footprint--><!--detect--><!--scan--><!--pick--><!--sizes--><!--fit--><!--rooms--><!--import--><!--tour--><!--save--><!--build--><!--logo--><!--details--><!--options--><!--photos--><!--jobs--><!--seat--><!--gltf--><!--furniture--><!--cabinetry--><!--parametric--><!--furnish--><!--materials--><!--themes--><!--assistant--><!--estimate--><!--pricing--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--drafting--><!--sketch--><!--app-->
+<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--services--><!--ruler--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--glass--><!--footprint--><!--detect--><!--scan--><!--pick--><!--sizes--><!--fit--><!--rooms--><!--import--><!--tour--><!--save--><!--build--><!--logo--><!--details--><!--options--><!--photos--><!--jobs--><!--seat--><!--gltf--><!--furniture--><!--configure--><!--cabinetry--><!--parametric--><!--furnish--><!--materials--><!--themes--><!--assistant--><!--estimate--><!--pricing--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--drafting--><!--sketch--><!--app-->
 </html>

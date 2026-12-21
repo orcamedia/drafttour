@@ -553,7 +553,26 @@ The preview turns red where the footprint would cross a wall, overlap solid furn
 or leave the floor. Press **R** or **Rotate 90°** before placing, or **Escape** to cancel.
 When using the keyboard, select a card with Enter, then press Enter again to place at
 the plan view centre if clear. Use the normal selection tools to move, rotate, delete
-or undo. Model dimensions stay at their original size.
+or undo. A new placement starts at its original size.
+
+**Configure furniture.** Select an individual 3D model on the plan or in the object
+list, then choose **Configure furniture**. This works with built-in and imported models.
+
+- Enter width, depth and height in millimetres. Width follows the front of the piece
+  even after rotation. **Lock proportions** scales all three dimensions together.
+  Use **−10%**, **+10%** or **Original size** for quick adjustments.
+- Keep the centre fixed or anchor the midpoint of the back edge to resize against
+  a wall. Enter an extra clockwise angle relative to the current facing.
+- Set **Base** to the height of the underside above the floor. Clear it to restore
+  automatic placement, including ceiling fixtures and tabletop objects.
+- Check the preview and clearance message, then **Apply changes**. Undo restores
+  the previous configuration. Other instances and the library asset stay unchanged.
+
+The preview uses simplified colours. Resizing scales the whole mesh, including
+legs and panels. For adjustable construction details use **Custom furniture**
+or **Edit cabinetry**. A resized model saves its footprint in `at` and can use
+`height`, `angle` and `above_floor`. Large changes can trigger a stretch warning
+when building the plan.
 
 **Bring your own model.** Click **+ Import** or drop a file anywhere in
 the editor. For a `.gltf` with separate assets, select the model, its `.bin` buffers
