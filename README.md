@@ -854,6 +854,11 @@ You can undo the import. Choose **Save** in Studio, or **Export YAML** in an edi
   A new draft takes the footprint of its walls: an L or a U shape gets that outline, not the box around it.
   Gaps under a metre in the outside wall are closed, and lines that stick out from the walls are left off.
   Walls at an angle keep the box. Change the shape later with **Footprint**.
+  A new draft also gets its rooms: the spaces its walls, glass walls and doors close off, each laid against the
+  wall faces around it. Each room takes the largest name written inside it when Studio has read the words; notes
+  such as sizes, `18 desks` or long lines are skipped, and words run together such as `MEETINGROOM` are parted.
+  A space with no door and no name, such as a shower behind a glass screen, is left out. Rooms without a name are
+  called Room 1, Room 2 and so on.
   If the scale turns out a little off, select a wall whose length you know, type it under **True length of the
   selected wall** and choose **Correct scale**. The whole draft and the image under it take the new scale;
   furniture moves along and keeps its size.

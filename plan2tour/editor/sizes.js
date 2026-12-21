@@ -68,6 +68,7 @@ async function readSizes(){
     const body=file.pdf&&!file.level?{data:file.pdf.data,page:file.pdf.page,clip:file.pdf.clip,image:file.image.src}:{image:file.image.src};
     const {words}=await(await studioRequest('sizes',JSON.stringify(body))).json();
     if(file!==pendingFile) return;
+    file.words={src:file.image.src,list:words}; // for naming the rooms
     file.sizes=readScale(file.image,words);
   }catch(e){
     if(file!==pendingFile) return;
