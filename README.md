@@ -858,7 +858,10 @@ You can undo the import. Choose **Save** in Studio, or **Export YAML** in an edi
   `~3900`, are left out, and the size lines that were read show on the preview: teal where they agree, orange
   where not. **Read written sizes** reads them again. Both points go on the same size line where they can,
   a size drawn across or upright is measured straight, and the preview warns when the two points are on different
-  lines. For an existing
+  lines. On import the walls are fitted to the written sizes: where the picture is drawn a pixel or two off, the
+  wall faces each size ends on are moved, as little as they can be, until it comes out as written. Sizes that do
+  not end on two wall or glass faces, such as one across a desk, or that disagree with the rest are left out, and
+  the hint says how many were used. For an existing
   floor set the left and top offsets to align the image. Pick pairs of wall endpoints on the
   plan to trace. Change the thickness in the sidebar and press Escape to finish.
   Then, in a new draft, choose **Fit plan to walls** to cut off the empty part of the image.

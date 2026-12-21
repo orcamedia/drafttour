@@ -63,18 +63,6 @@ function findRooms(plan,labels=[]){
     return {name,shape:r.shape};
   });
 }
-// Does a ring keep clear of itself?
-function simpleRing(ring){
-  const n=ring.length, cross=(a,b,c,d)=>{
-    const s=(p,q,r)=>Math.sign((q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]));
-    return s(a,b,c)*s(a,b,d)<0&&s(c,d,a)*s(c,d,b)<0;
-  };
-  for(let i=0;i<n;i++) for(let j=i+2;j<n;j++){
-    if(i===0&&j===n-1) continue;
-    if(cross(ring[i],ring[(i+1)%n],ring[j],ring[(j+1)%n])) return false;
-  }
-  return new Set(ring.map(p=>p.join())).size===n;
-}
 // Words that are often run together on plans, longest first where one holds another.
 const PLAN_WORDS=new Set(('open workspace work space meeting conference board room bedroom bathroom restroom storeroom washroom '+
   'cloakroom showroom classroom playroom living dining kitchen kitchenette bed bath master guest store storage office reception '+

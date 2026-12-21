@@ -158,7 +158,7 @@ function applyImport(spec){
   }
   selected='';layer='objects';tracing=!!reference&&!walls.length;firstPoint=null;
   show();$('fit').click();
-  $('hint').textContent=tracing?'Pick two points to trace a wall · Escape to stop':walls.length+' editable wall objects imported'+(rooms.length?' · '+rooms.length+(rooms.length>1?' rooms':' room'):'')+(stairs.length?' · '+stairs.length+(stairs.length>1?' staircases':' staircase')+' found, see Floors & stairs':'');
+  $('hint').textContent=tracing?'Pick two points to trace a wall · Escape to stop':walls.length+' editable wall objects imported'+(spec.fitted?' · fitted to '+spec.fitted+' written size'+(spec.fitted>1?'s':''):'')+(rooms.length?' · '+rooms.length+(rooms.length>1?' rooms':' room'):'')+(stairs.length?' · '+stairs.length+(stairs.length>1?' staircases':' staircase')+' found, see Floors & stairs':'');
 }
 function previewImage(){
   const {image}=pendingFile,w=image.naturalWidth,h=image.naturalHeight;
@@ -273,7 +273,9 @@ function importSpec(){
   if(image){
     const k=imageScale(image.naturalWidth,image.naturalHeight,calibration,numeric('known'));
     if(pendingFile.scale!==k) delete pendingFile.matches;
-    const found=selectedGeometry(pendingFile.matches||[]), box=spread(found);
+    const read=pendingFile.words?.src===image.src; // read before a scan was turned level, the words and sizes no longer fit
+    const fit=read&&pendingFile.sizes?.lines?.length?fitSizes(selectedGeometry(pendingFile.matches||[]),pendingFile.sizes.lines,k):{fitted:0,move:p=>p};
+    const found=fit.found||selectedGeometry(pendingFile.matches||[]), box=spread(found);
     const size={left,top,width:Math.round(image.naturalWidth*k),height:Math.round(image.naturalHeight*k)};
     let shape=null;
     if(fresh&&box&&box[2]-box[0]>=500&&box[3]-box[1]>=500){ // the building is what the walls enclose, not the whole sheet
@@ -284,9 +286,11 @@ function importSpec(){
       const [a,b,c,d]=edge&&shape?edge:box;
       Object.assign(size,{left:-a,top:-b,width:c-a,height:d-b});
     }
-    const words=pendingFile.words?.src===image.src?pendingFile.words.list:[]; // read before a scan was turned level, they no longer fit
-    const labels=words.map(({text,box:[a,b,c,d]})=>({text,at:[(a+c)/2*k+size.left,(b+d)/2*k+size.top],tall:Math.min(c-a,d-b)*k}));
-    return {...spec,...found,...size,shape,labels,reference:{image:image.src,mm_per_px:k,origin_px:[-size.left/k,-size.top/k]}};
+    const labels=(read?pendingFile.words.list:[]).map(({text,box:[a,b,c,d]})=>{
+      const [x,y]=fit.move([(a+c)/2*k,(b+d)/2*k]);
+      return {text,at:[x+size.left,y+size.top],tall:Math.min(c-a,d-b)*k};
+    });
+    return {...spec,...found,...size,shape,labels,fitted:fit.fitted,reference:{image:image.src,mm_per_px:k,origin_px:[-size.left/k,-size.top/k]}};
   }
   return {...spec,...drawingWalls(dxf,$('cadLayer').value,+$('units').value,numeric('thickness'),$('styleMode').value==='fill')};
 }
