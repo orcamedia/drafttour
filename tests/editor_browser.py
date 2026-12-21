@@ -2166,7 +2166,7 @@ class EditorBrowser(unittest.TestCase):
                     click('#redo')
                     expect(page.locator('#w')).to_have_value('2000')
                     click('#undo')
-                    click('#preview')
+                    click('#preview', timeout=30000)       # the first 3D view takes seconds without a graphics card
                     expect(page.locator('#model')).to_be_visible()
                     click('#walk')
                     expect(page.locator('#model')).to_be_visible()
