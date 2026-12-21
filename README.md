@@ -336,6 +336,27 @@ The cutaway leaves the ceiling open to show how sunlight moves across the floor.
 
 A building with several floors has a floor menu.
 
+### Compare design options
+
+Open **Design options**, type a name and choose **Duplicate & edit**. The copy starts with
+every floor, the furniture, finishes, lighting and prices. Change the copy, then open
+**Design options** again. The left side shows the active plan. Choose another option on the
+right and a floor to compare. Both drawings use the same scale.
+
+**Dim matching walls, openings, partitions and furniture** leaves changed objects at full
+contrast. Moving a sofa shows its old position on one side and its new position on the other.
+The room list and furniture count cover the displayed floor. Estimates cover the whole project
+and are marked partial when prices are missing. Colour swatches show explicit finish and palette colours.
+
+Choose **Edit alternative** to switch. **Rename active** uses the name field. Delete applies
+to the alternative and asks for confirmation. Undo and redo include option changes.
+A project can hold up to eight designs. Large images and textures increase draft size.
+
+Studio Save and **Export YAML** keep all designs together. The active plan stays at the top
+level of the YAML file. Other layouts sit under `design_options.alternatives`. Imported models
+are shared across the project. Build, render and generate tours from the active option.
+Share the tour when you want clients to see only that layout.
+
 ### Draw on an imported plan
 
 The **Draw on plan** controls at the top of the sidebar open the current floor
@@ -634,6 +655,46 @@ rename or remove it. Removing a swatch leaves applied finishes intact.
 Export the plan to keep its applied finishes independently of the library.
 The YAML and tour include applied texture images, so anyone with the files
 can access them. Unused library samples stay in your browser.
+
+### Lay out electrical, plumbing and lighting services
+
+Choose **Services** beside **Dimensions** in the editor. Select a floor, then show all systems
+together or filter to one. Tap a tool and then the plan. For a route, tap both endpoints.
+Tap opposite corners for a light panel. Track and cove runs follow the nearest horizontal
+or vertical axis. Escape or **Cancel placement** discards a pending line.
+
+- **Electrical** includes outlets, switches, distribution boards, data points and cable routes.
+- **Plumbing** includes water points, drains, valves, hot and cold supplies and waste routes.
+- **Lighting** shows the current ceiling fittings. Add downlights, pendants, tracks, coves,
+  panels or AC units. Select a pendant to change its length, height or orientation.
+
+Drag a symbol or a line endpoint, or enter coordinates in mm. Select an electrical or plumbing
+element to add a circuit name or note. Routes are independent straight segments. Repeat an
+endpoint to draw a bend. Moving a point does not move connected lines.
+
+**Download layout SVG** exports the visible systems on this floor with a key, counts and
+plan lengths. The DXF build includes separate layers **E-POWER**, **P-PIPE** and **E-LIGHT**.
+Turn them on in CAD. They start hidden to keep the architectural sheet clear. Electrical
+and plumbing are schematic annotations. The editor does not size circuits or pipes, calculate
+vertical runs or verify code compliance.
+
+Electrical and plumbing edits leave automatic lights alone. Editing a light saves the current
+set as explicit `fittings`, which appear in Walk and exported tours. Only explicit fittings go
+into the DXF. Rebuild baked lighting after changing fixtures. Remove the `fittings` key from
+the floor in YAML to regenerate automatic lighting on the next build.
+
+For a single storey use the top level of the plan. For several storeys put these lists inside each floor.
+
+```yaml
+services:
+  - {type: outlet, at: [400, 800], label: Desk}
+  - {type: wire, line: [400, 800, 1800, 800], label: C1}
+  - {type: tap, at: [3200, 750]}
+  - {type: cold, line: [3200, 750, 3200, 1800]}
+fittings:
+  - {type: downlight, at: [1400, 1800]}
+  - {type: track, line: [500, 2100, 3000, 2100]}
+```
 
 ### Adjust sunlight and shadows
 

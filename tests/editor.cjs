@@ -16,6 +16,18 @@ if(process.argv[3]==='cabinetry'){
   process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/cabinetry.js','utf8'),context));
   return;
 }
+if(process.argv[3]==='services'){
+  process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/services.js','utf8'),context));
+  return;
+}
+if(process.argv[3]==='options'){
+  for(const id of ['designDialog','designChanges','optionsDialog','optionsChanges']){
+    assert.equal(html.split('id="'+id+'"').length,2,'Expected exactly one '+id);
+  }
+  context.reopen=process.argv[4]==='reopen';
+  process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/options.js','utf8'),context));
+  return;
+}
 if(process.argv[3]==='ruler'){
   process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/ruler.js','utf8'),context));
   return;

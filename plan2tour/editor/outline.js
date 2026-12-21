@@ -400,7 +400,7 @@ function movedPlan(level,dx,dy){
   out.outline=level.outline.map(by);
   each('walls',w=>Array.isArray(w)?at(w):{...w,path:w.path.map(by)});
   each('columns',([x,y,...size])=>[x+dx,y+dy,...size]);
-  for(const key of ['doors','windows','hoods','items','labels','stairs','lifts','fittings']) each(key,o=>({...o,...(o.at?{at:at(o.at)}:{}),...(o.line?{line:slide(o.line,dx,dy)}:{})}));
+  for(const key of ['doors','windows','hoods','items','labels','stairs','lifts','services','fittings']) each(key,o=>({...o,...(o.at?{at:at(o.at)}:{}),...(o.line?{line:slide(o.line,dx,dy)}:{})}));
   each('partitions',o=>partitionWith(o,...[o.line.slice(0,2),o.line.slice(2)].map(by),gapsOf(o)));
   each('cladding',points=>points.map(by));
   each('rooms',r=>({...r,...(r.rects?{rects:r.rects.map(at)}:{}),...(r.shape?{shape:r.shape.map(by)}:{}),...(r.ceiling?.over?{ceiling:{...r.ceiling,over:at(r.ceiling.over)}}:{}),...Object.fromEntries(['pin','stand','look'].filter(k=>r[k]).map(k=>[k,by(r[k])]))}));

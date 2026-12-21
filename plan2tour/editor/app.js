@@ -13,6 +13,7 @@ const drawing = $('drawing');
 // all is the whole document, plan the part that describes the floor on screen
 let all = structuredClone(raw), plan = all.floors?.[0] || all, selected = '', zoom = 1, cx = X/2, cy = Y/2, drag;
 const past = [], future = [];
+let designName=DATA.designs?.active||'Option A', alternatives=DATA.designs?.alternatives||[];
 const records = () => Object.keys(types).flatMap(key => (plan[key] || []).map((obj,i) => {
   const id = key+'-'+i, name = (typeof obj.model==='string'&&Object.hasOwn(furnitureTypes,obj.model) ? pieceLabel(obj.model) : obj.type ? title(obj.type) : types[key])+' '+(i+1);
   const points = obj.path || (obj.line && [obj.line.slice(0,2),obj.line.slice(2)]);
@@ -50,7 +51,7 @@ function cloneFloor(fields){
 }
 function snapshot(){
   const copy=all.floors?{...all,floors:all.floors.map(cloneFloor)}:cloneFloor(all);
-  return {all:copy,floor,selected,layer,sheetModel,models};
+  return {all:copy,floor,selected,layer,sheetModel,models,designName,alternatives};
 }
 const planIn=state=>state.all.floors?.[state.floor]||state.all;
 function remember(state=snapshot()){
@@ -62,7 +63,7 @@ function restore(from,to){
   if(!from.length) return;
   to.push(snapshot());
   const reset=sheetModel!==from.at(-1).sheetModel;
-  ({all,floor,selected,layer,sheetModel,models}=from.pop());
+  ({all,floor,selected,layer,sheetModel,models,designName,alternatives}=from.pop());
   firstPoint=null;tracing=false;
   lightGesture=null;
   if(layer!=='objects'&&!canvas.hidden&&!walking) mode(false);
@@ -70,7 +71,8 @@ function restore(from,to){
   show();
   if(reset) $('fit').click();
 }
-function show(){ // after all or floor changed
+function show(){
+  serviceTool=null; // after all or floor changed
   syncShapes();
   if(libraryOpen) showFurniture(false);
   const changed=M!==models[floor];
@@ -94,6 +96,7 @@ function updateFields(){
 }
 function fields(){
   const o=current();
+  if(!o&&layer==='services')selected='';
   $('fields').replaceChildren();
   if(!o) return updateFields();
   if(layer!=='objects') return measureFields(o);
@@ -157,6 +160,7 @@ function historyButtons(){
 function refresh(){
   if(ruler&&(ruler.target!==plan||layer!=='dimensions'||selected))stopRuler();
   $('title').textContent=all.name;
+  $('designBadge').textContent=designName;
   costSummary();
   syncShapes();
   if(materialsOpen) syncMaterials();
@@ -260,6 +264,7 @@ drawing.onpointerdown=e=>{
   if(libraryOpen) showFurniture(false);
   if(placing) return positionView(point(e));
   if(tracing) return tracePoint(point(e));
+  if(serviceTool&&layer==='services')return servicePick(e);
   if(ruler)return rulerPick(e);
   if(!e.target.dataset?.handle) selected=e.target.closest('[data-id]')?.dataset.id||'';
   drag={handle:e.target.dataset?.handle,id:e.pointerId,p:point(e),o:current(),before:snapshot(),hint:$('hint').textContent,cx,cy,size:[X,Y]};
@@ -356,7 +361,7 @@ $('add').onclick=()=>edit(()=>{
 });
 function section(now,before,text){ // the settings of a plan or of one floor, rewriting only the lists that changed
   const parts={...text};
-  for(const key of [...Object.keys(types),'outline','rooms','dimensions','columns','hoods','cladding','labels','stairs','lifts','fittings','context','start']){
+  for(const key of [...Object.keys(types),'outline','rooms','dimensions','columns','hoods','cladding','labels','stairs','lifts','services','fittings','context','start']){
     if(now[key]===undefined||JSON.stringify(now[key])===JSON.stringify(before[key])) continue;
     const rows=Array.isArray(now[key])&&key!=='outline'?now[key].map(o=>'  - '+JSON.stringify(o)):null;
     parts[key]=key+':'+(rows?.length?'\n'+rows.join('\n'):' '+JSON.stringify(now[key]))+'\n';
@@ -400,7 +405,14 @@ function planYaml(){
   return Object.values({...fields,floors}).join('\n');
 }
 // Stairs from a scan that have no floor to lead to yet are kept as comments, as build.py --dxf does.
-function yaml(){
+function yaml(includeOptions=true){
+  if(alternatives.length||designName!=='Option A'||DATA.designs||(!all.floors&&models!==DATA.models&&!sheetModel)){
+    const doc={...all};
+    const plans=includeOptions?alternatives.map(({label,plan})=>({label,plan})):[];
+    if(includeOptions)doc.design_options={active:designName,alternatives:plans};
+    return Object.entries(doc).filter(([,v])=>v!==undefined).map(([k,v])=>k+': '+JSON.stringify(v)+'\n').join('')+
+      placedModels([all,...plans.map(p=>p.plan)]);
+  }
   const notes=models.flatMap((m,i)=>(m.found||[]).filter(({at})=>!(planAt(i).stairs||[]).some(s=>overlaps(s.at,at))).map(({sure,steps,note,...s})=>
     '#   - '+JSON.stringify(s)+(sure?'':'  # check which way is up')+(note?'  # '+note:'')));
   return planYaml()+placedModels()+(notes.length?'\n# Stairs found in the scan. They need a floor to lead to: put these lines in the lower of the two floors.\n# stairs:\n'+notes.join('\n')+'\n':'');
@@ -622,6 +634,7 @@ window.addEventListener('keydown',e=>{
       }
     }
   }
+  if(e.key==='Escape'&&serviceTool){$('serviceStop').click();return;}
   if(e.key==='Escape'&&tracing){tracing=false;firstPoint=null;refresh();$('hint').textContent=layerHint();return;}
   if(drag){
     if(e.key==='Escape') finishDrag(true);
@@ -672,6 +685,8 @@ setupSeat();
 setupBakes();
 setupRenders();
 setupLayers();
+setupServices();
+setupOptions();
 setupRuler();
 setupWalk();
 $('floor').onchange=e=>{floor=+e.target.value;selected='';tracing=false;firstPoint=null;show();};

@@ -181,9 +181,9 @@ async function readModel(files){
 }
 
 // Keep assets outside edit history. A plan owns one copy of each model in use.
-function placedModels(){
+function placedModels(docs=[all]){
   const used={};
-  for(const level of all.floors||[all]) for(const {model} of level.items||[])
+  for(const doc of docs) for(const level of doc.floors||[doc]) for(const {model} of level.items||[])
     if(typeof model==='string'&&DATA.catalog[model]?.group==='Imported') used[model]=library[model];
   return Object.keys(used).length?'custom_models: '+JSON.stringify(used)+'\n':'';
 }
