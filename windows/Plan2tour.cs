@@ -52,7 +52,7 @@ partial class App : Form {
         title.Font = new Font("Segoe UI Semibold", 16);
         title.TextAlign = status.TextAlign = ContentAlignment.MiddleCenter;
         title.Size = new Size(460, 36);
-        status.Size = new Size(460, 112);
+        status.Size = new Size(680, 112);                  // wide enough for where the log is
         open.Size = new Size(160, 42);
         open.Click += delegate { Again(); };
         AcceptButton = open;
@@ -186,6 +186,7 @@ partial class App : Form {
             WindowState = FormWindowState.Normal;
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
+            status.Width = title.Width;
             ClientSize = new Size(status.Width + 40, title.Height + status.Height + open.Height + 80);
             CenterToScreen();
         }
