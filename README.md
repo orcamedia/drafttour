@@ -773,11 +773,33 @@ A room drawn with `shape` has a handle on each corner. It cannot get extra parts
 Room boundaries define floor regions. Walls, openings and independently annotated measurements
 stay in place. Check for overlaps with adjoining rooms and walls after moving a boundary.
 
-Choose **Dimensions** to select a measurement. Drag the line to reposition it and drag either
-endpoint to change its span. The sidebar accepts an exact start, end, length or line position.
-Changing length holds the start fixed.
-A dimension at an angle has a length and an offset from the two points it measures. **Horizontal** and **Vertical** add dimensions at the
-centre of the view. Use **Fit** to bring off-screen measurements into view.
+### Measure and place dimensions
+
+Choose **Measure** in the toolbar and tap two points. **Tape** shows the
+distance, changes in X and Y, and the angle clockwise from the right.
+Tap again to start a new reading. Choose **Place line** and tap where the
+label should go to save the measurement as an aligned dimension.
+
+Under **Dimensions** you can also choose a tool directly.
+
+- **Horizontal** and **Vertical** measure the distance along one axis.
+  **Aligned dimension** measures the direct distance at any angle. Pick
+  the two points, then tap a third time to set the offset of the line.
+- **Area** measures a polygon. Tap corners in order, then tap the first point
+  again or choose **Finish area**. The perimeter includes the closing edge.
+  **Undo point** removes the last corner. **Clear** or Escape ends the tool.
+- **Snap to plan** picks nearby corners and edges. Hold Alt to bypass it
+  or Shift to keep a segment horizontal or vertical. The move increment
+  controls grid rounding. Choose mm, m or ft / in for the display. Area
+  uses square metres or square feet. Numeric edits and YAML use millimetres.
+
+Tape and area readings are temporary. Placed dimensions are saved with this
+floor and appear in the tour and CAD output. Select a line and drag its body
+to reposition it. Drag a white end handle to change the span or an orange
+handle to move the measured point. Use the sidebar to enter exact values.
+Changing the length holds the first point fixed. **Insert at view centre**
+adds a horizontal or vertical line without picking points. **Fit** brings
+off-screen measurements into view.
 
 In an editor opened from disk, choose **Export YAML** before closing or reloading; the page warns you if you have not. The downloaded draft contains the plan settings
 without the original comments or formatting. Build it separately to validate the layout and continue editing.

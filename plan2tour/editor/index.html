@@ -20,6 +20,19 @@ footer{border-top:1px solid #d5dfe5;background:#f8fafc}
 #stage{background:radial-gradient(ellipse at center,#f8fbfc,#e6edf2)}
 #stage:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #168978;outline-offset:-3px}
 #drawing{cursor:move}
+#drawing.ruling,#drawing.ruling [data-id]{cursor:crosshair}
+#dimTools .rulerGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#dimTools button{white-space:normal;min-height:42px;padding:7px 4px}
+#dimTools button.active{background:#007769;color:white}
+#ruler-between,#rulerReadout,#rulerPrompt{grid-column:1/-1}
+#rulerPrompt{font-size:13px;color:#32566b}
+#rulerPrompt:empty{display:none}
+#rulerActions{margin-top:8px}
+#rulerReadout{padding:10px;border-radius:7px;background:#e7f6f2;color:#005c50;font:600 13px/1.6 Menlo,monospace}
+#rulerSnap{width:18px;height:18px;margin:0;accent-color:#008977}
+#rulerOptions{display:flex;align-items:center;gap:8px;margin-top:6px}
+#rulerOptions select{width:auto;margin:0 0 0 auto}
+#dimTools details{margin:6px 0 14px}
 #model{cursor:grab}
 #model:active,[data-id]:active{cursor:grabbing}
 #add{background:#15475a;color:white;border-color:#15475a}
@@ -67,7 +80,6 @@ footer{min-height:0;font-size:10px}aside{padding:10px}}
 .layers button{font-size:12px;flex:auto;padding:7px 4px}
 .numbers{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
 .numbers label{min-width:0}
-#dimTools button{padding:8px 4px}
 #stage.split #drawing{left:0;top:0;width:46%}
 #stage.split #model,#stage.split #walkUI{left:46%;width:54%;top:0}
 #stage.split #model{background:linear-gradient(#a6cadd,#fffaf1);border-left:2px solid white}
@@ -381,6 +393,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 </dialog>
 <main><article>
 <nav aria-label="View and edit"><select id="floor" aria-label="Floor" hidden></select><button id="plan" class="active" aria-pressed="true">Floor plan</button><button id="preview" aria-pressed="false">3D model</button><button id="walk" aria-pressed="false">Walk</button>
+<button id="measureNow" aria-label="Measure distance" title="Measure between two points">Measure</button>
 <button id="undo">Undo</button><button id="redo">Redo</button>
 <button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="plus" aria-label="Zoom in">+</button></nav>
 <div id="stage" tabindex="0" role="group" aria-label="Plan workspace. Arrow keys move a selection. Escape cancels a drag or clears selection."><svg id="drawing" xmlns="http://www.w3.org/2000/svg" aria-label="Editable floor plan"></svg><canvas tabindex="0" aria-label="3D cutaway, drag to orbit" id="model" hidden></canvas>
@@ -486,10 +499,23 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <button id="fitPlan" style="margin-top:8px" hidden>Fit plan to walls</button><hr></div>
 <div class="layers" role="group" aria-label="Edit layer">
 <button id="layer-objects">Objects</button><button id="layer-rooms">Rooms</button><button id="layer-dimensions">Dimensions</button><button id="layer-outline">Footprint</button>
-</div><h2 id="heading">Plan objects</h2><div id="selection"></div><select id="objects" aria-label="Select an object"></select>
+</div><h2 id="heading">Plan objects</h2><div id="dimTools" hidden>
+<div class="rulerGrid" role="group" aria-label="Measure on plan">
+<button id="ruler-tape">Tape</button><button id="ruler-area">Area</button>
+<button id="ruler-across">Horizontal</button><button id="ruler-down">Vertical</button>
+<button id="ruler-between">Aligned dimension</button></div>
+<div id="rulerOptions"><label class="magnet"><input type="checkbox" id="rulerSnap" checked>Snap to plan</label>
+<select id="rulerUnits" aria-label="Display units"><option value="mm">mm</option><option value="m">m</option><option value="ft">ft / in</option></select></div>
+<div id="rulerActions" class="rulerGrid" hidden>
+<div id="rulerPrompt"></div>
+<output id="rulerReadout" aria-live="polite"></output>
+<button id="rulerBack">Undo point</button><button id="rulerCancel">Clear</button>
+<button id="rulerKeep" hidden>Place line</button><button id="rulerFinish" hidden>Finish area</button></div>
+<details><summary>Insert at view centre</summary>
+<div class="row"><button id="across">Horizontal</button><button id="down">Vertical</button></div></details>
+</div>
+<div id="selection"></div><select id="objects" aria-label="Select an object"></select>
 <div id="fields"></div><hr>
-<div id="dimTools" hidden><h2>Add dimension</h2>
-<div class="row"><button id="across">Horizontal</button><button id="down">Vertical</button></div><hr></div>
 <div id="outlineTools" hidden>
 <label class="magnet"><input type="checkbox" id="follow" checked>Walls, rooms and dimensions follow</label>
 <label class="magnet"><input type="checkbox" id="square" checked>Keep square corners</label><hr></div>
@@ -632,5 +658,5 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><button id="cancelImport">Cancel</button><button id="importNow" disabled>Import plan</button></div>
 </dialog>
 
-<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--glass--><!--detect--><!--scan--><!--import--><!--tour--><!--save--><!--build--><!--logo--><!--details--><!--photos--><!--jobs--><!--seat--><!--gltf--><!--furniture--><!--furnish--><!--materials--><!--themes--><!--assistant--><!--estimate--><!--pricing--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--app-->
+<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--ruler--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--glass--><!--detect--><!--scan--><!--import--><!--tour--><!--save--><!--build--><!--logo--><!--details--><!--photos--><!--jobs--><!--seat--><!--gltf--><!--furniture--><!--furnish--><!--materials--><!--themes--><!--assistant--><!--estimate--><!--pricing--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--app-->
 </html>
