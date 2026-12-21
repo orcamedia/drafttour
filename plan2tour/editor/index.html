@@ -21,6 +21,13 @@ footer{border-top:1px solid #d5dfe5;background:#f8fafc}
 #stage:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #168978;outline-offset:-3px}
 #drawing{cursor:move}
 #drawing.ruling,#drawing.ruling [data-id]{cursor:crosshair}
+.serviceGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#serviceButtons button{font-size:13px;min-height:42px;text-align:left;padding:6px;overflow-wrap:anywhere}
+#serviceButtons button[aria-pressed=true]{background:#e0f5ee;border-color:#007763}
+#serviceButtons b{display:inline-block;min-width:22px}
+#servicePrompt{color:#00675e;font-weight:600}
+#serviceCount{display:block;margin:10px 0 14px}
+#serviceStop{width:100%;margin-bottom:8px}
 #dimTools .rulerGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #dimTools button{white-space:normal;min-height:42px;padding:7px 4px}
 #dimTools button.active{background:#007769;color:white}
@@ -542,7 +549,13 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div id="scaleFix" style="margin-top:8px" hidden><label>True length of the selected wall (mm)<input id="trueLength" type="number" min="1" step="any"></label><button id="correctScale">Correct scale</button></div><hr></div>
 <div class="layers" role="group" aria-label="Edit layer">
 <button id="layer-objects">Objects</button><button id="layer-rooms">Rooms</button><button id="layer-dimensions">Dimensions</button><button id="layer-outline">Footprint</button>
-</div><h2 id="heading">Plan objects</h2><div id="dimTools" hidden>
+<button id="layer-services">Services</button>
+</div><h2 id="heading">Plan objects</h2><div id="serviceTools" hidden>
+<label>Show systems<select id="serviceGroup"><option value="">All systems</option><option>Electrical</option><option>Plumbing</option><option>Lighting</option></select></label>
+<div id="serviceButtons" class="serviceGrid"></div>
+<p id="servicePrompt" role="status"></p><button id="serviceStop">Cancel placement</button>
+<small id="serviceCount"></small><button id="serviceExport">Download layout SVG</button><hr></div>
+<div id="dimTools" hidden>
 <div class="rulerGrid" role="group" aria-label="Measure on plan">
 <button id="ruler-tape">Tape</button><button id="ruler-area">Area</button>
 <button id="ruler-across">Horizontal</button><button id="ruler-down">Vertical</button>
@@ -732,5 +745,5 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><button id="cancelImport">Cancel</button><button id="importNow" disabled>Import plan</button></div>
 </dialog>
 
-<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--ruler--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--glass--><!--footprint--><!--detect--><!--scan--><!--pick--><!--import--><!--tour--><!--save--><!--build--><!--logo--><!--details--><!--photos--><!--jobs--><!--seat--><!--gltf--><!--furniture--><!--furnish--><!--materials--><!--themes--><!--assistant--><!--estimate--><!--pricing--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--drafting--><!--sketch--><!--app-->
+<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--services--><!--ruler--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--glass--><!--footprint--><!--detect--><!--scan--><!--pick--><!--import--><!--tour--><!--save--><!--build--><!--logo--><!--details--><!--photos--><!--jobs--><!--seat--><!--gltf--><!--furniture--><!--furnish--><!--materials--><!--themes--><!--assistant--><!--estimate--><!--pricing--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--drafting--><!--sketch--><!--app-->
 </html>

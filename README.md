@@ -622,6 +622,46 @@ Export the plan to keep its applied finishes independently of the library.
 The YAML and tour include applied texture images, so anyone with the files
 can access them. Unused library samples stay in your browser.
 
+### Lay out electrical, plumbing and lighting services
+
+Choose **Services** beside **Dimensions** in the editor. Select a floor, then show all systems
+together or filter to one. Tap a tool and then the plan. For a route, tap both endpoints.
+Tap opposite corners for a light panel. Track and cove runs follow the nearest horizontal
+or vertical axis. Escape or **Cancel placement** discards a pending line.
+
+- **Electrical** includes outlets, switches, distribution boards, data points and cable routes.
+- **Plumbing** includes water points, drains, valves, hot and cold supplies and waste routes.
+- **Lighting** shows the current ceiling fittings. Add downlights, pendants, tracks, coves,
+  panels or AC units. Select a pendant to change its length, height or orientation.
+
+Drag a symbol or a line endpoint, or enter coordinates in mm. Select an electrical or plumbing
+element to add a circuit name or note. Routes are independent straight segments. Repeat an
+endpoint to draw a bend. Moving a point does not move connected lines.
+
+**Download layout SVG** exports the visible systems on this floor with a key, counts and
+plan lengths. The DXF build includes separate layers **E-POWER**, **P-PIPE** and **E-LIGHT**.
+Turn them on in CAD. They start hidden to keep the architectural sheet clear. Electrical
+and plumbing are schematic annotations. The editor does not size circuits or pipes, calculate
+vertical runs or verify code compliance.
+
+Electrical and plumbing edits leave automatic lights alone. Editing a light saves the current
+set as explicit `fittings`, which appear in Walk and exported tours. Only explicit fittings go
+into the DXF. Rebuild baked lighting after changing fixtures. Remove the `fittings` key from
+the floor in YAML to regenerate automatic lighting on the next build.
+
+For a single storey use the top level of the plan. For several storeys put these lists inside each floor.
+
+```yaml
+services:
+  - {type: outlet, at: [400, 800], label: Desk}
+  - {type: wire, line: [400, 800, 1800, 800], label: C1}
+  - {type: tap, at: [3200, 750]}
+  - {type: cold, line: [3200, 750, 3200, 1800]}
+fittings:
+  - {type: downlight, at: [1400, 1800]}
+  - {type: track, line: [500, 2100, 3000, 2100]}
+```
+
 ### Adjust sunlight and shadows
 
 Open **Lighting** and choose **Morning**, **Noon**, **Sunset** or **Overcast**. These presets

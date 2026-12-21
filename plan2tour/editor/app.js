@@ -70,7 +70,8 @@ function restore(from,to){
   show();
   if(reset) $('fit').click();
 }
-function show(){ // after all or floor changed
+function show(){
+  serviceTool=null; // after all or floor changed
   syncShapes();
   if(libraryOpen) showFurniture(false);
   const changed=M!==models[floor];
@@ -94,6 +95,7 @@ function updateFields(){
 }
 function fields(){
   const o=current();
+  if(!o&&layer==='services')selected='';
   $('fields').replaceChildren();
   if(!o) return updateFields();
   if(layer!=='objects') return measureFields(o);
@@ -252,6 +254,7 @@ drawing.onpointerdown=e=>{
   if(libraryOpen) showFurniture(false);
   if(placing) return positionView(point(e));
   if(tracing) return tracePoint(point(e));
+  if(serviceTool&&layer==='services')return servicePick(e);
   if(ruler)return rulerPick(e);
   if(!e.target.dataset?.handle) selected=e.target.closest('[data-id]')?.dataset.id||'';
   drag={handle:e.target.dataset?.handle,id:e.pointerId,p:point(e),o:current(),before:snapshot(),hint:$('hint').textContent,cx,cy,size:[X,Y]};
@@ -348,7 +351,7 @@ $('add').onclick=()=>edit(()=>{
 });
 function section(now,before,text){ // the settings of a plan or of one floor, rewriting only the lists that changed
   const parts={...text};
-  for(const key of [...Object.keys(types),'outline','rooms','dimensions','columns','hoods','cladding','labels','stairs','lifts','fittings','context','start']){
+  for(const key of [...Object.keys(types),'outline','rooms','dimensions','columns','hoods','cladding','labels','stairs','lifts','services','fittings','context','start']){
     if(now[key]===undefined||JSON.stringify(now[key])===JSON.stringify(before[key])) continue;
     const rows=Array.isArray(now[key])&&key!=='outline'?now[key].map(o=>'  - '+JSON.stringify(o)):null;
     parts[key]=key+':'+(rows?.length?'\n'+rows.join('\n'):' '+JSON.stringify(now[key]))+'\n';
@@ -614,6 +617,7 @@ window.addEventListener('keydown',e=>{
       }
     }
   }
+  if(e.key==='Escape'&&serviceTool){$('serviceStop').click();return;}
   if(e.key==='Escape'&&tracing){tracing=false;firstPoint=null;refresh();$('hint').textContent=layerHint();return;}
   if(drag){
     if(e.key==='Escape') finishDrag(true);
@@ -663,6 +667,7 @@ setupSeat();
 setupBakes();
 setupRenders();
 setupLayers();
+setupServices();
 setupRuler();
 setupWalk();
 $('floor').onchange=e=>{floor=+e.target.value;selected='';tracing=false;firstPoint=null;show();};
