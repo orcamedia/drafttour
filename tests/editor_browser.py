@@ -1788,6 +1788,64 @@ class EditorBrowser(unittest.TestCase):
             for v, real in zip(corner, (10000, 6000)): self.assertAlmostEqual(v, real, delta=15)
             browser.close()
 
+    def test_rooms_from_picture(self):
+        """A new draft from a picture gets the rooms its walls and doors close off, named from the words in them."""
+        root = Path(__file__).resolve().parents[1]
+        im = Image.new('RGB', (1200, 900), 'white')        # 10 mm to a pixel, the corner at 150, 200
+        pen = ImageDraw.Draw(im)
+        at = lambda *v: [u / 10 + (150, 200)[i % 2] for i, u in enumerate(v)]
+        red, grey = (190, 60, 50), (120, 120, 120)
+        for box in [(0, 0, 9000, 200), (0, 0, 200, 6000), (8800, 0, 9000, 6000), (0, 5800, 9000, 6000),
+                    (4000, 200, 4150, 2500), (4000, 3400, 4150, 5800),          # between the living room and the rest
+                    (4150, 3000, 6000, 3150), (6900, 3000, 8800, 3150),         # between the kitchen and the bedroom
+                    (1400, 200, 1500, 1300), (200, 1200, 1500, 1300)]:          # a closet with no way in
+            pen.rectangle(at(*box), fill='black')
+        def door(x, y, upright):
+            """A door that swings, drawn as its leaf and the arc it sweeps."""
+            r = 90
+            px, py = at(x, y)
+            if upright:
+                pen.line([px, py, px + r, py], fill=red, width=3)
+                pen.arc([px - r, py - r, px + r, py + r], 0, 90, fill=red, width=3)
+            else:
+                pen.line([px, py, px, py - r], fill=red, width=3)
+                pen.arc([px - r, py - r, px + r, py + r], 270, 360, fill=red, width=3)
+        door(4150, 2500, True)
+        door(6000, 3000, False)
+        pen.line(at(0, -800, 9000, -800), fill=grey, width=1)
+        for x in (0, 9000):
+            pen.line(at(x, -1000, x, -100), fill=grey, width=1)
+        words = [dict(text='9000', box=[*at(4300, -1050), *at(4700, -820)]),
+                 dict(text='LIVINGROOM', box=[*at(1300, 3000), *at(2900, 3300)]),
+                 dict(text='24 m2', box=[*at(1700, 3500), *at(2300, 3700)]),
+                 dict(text='KITCHEN', box=[*at(5800, 1300), *at(7000, 1600)]),
+                 dict(text='BEDROOM', box=[*at(5800, 4300), *at(7000, 4600)])]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            im.save(base / 'flat.png')
+            browser = runtime.chromium.launch()
+            editor.write(model.load(root / 'projects/_starter/plan.yaml'), base / 'editor.html')
+            page = browser.new_page(viewport={'width': 1440, 'height': 900})
+            page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
+            page.set_default_timeout(5000)
+            page.evaluate("words=>{DATA.studio={token:'t'};studioRequest=async(action,body)=>({json:async()=>({words,source:'picture'})});}", words)
+            page.click('#importFile')
+            page.set_input_files('#file', base / 'flat.png')
+            expect(page.locator('#matchCount')).to_contain_text('2 doors')
+            page.click('#importNow')
+            expect(page.locator('#hint')).to_contain_text('3 rooms')
+            with page.expect_download() as download:
+                page.click('#export')
+            draft = yaml.safe_load(download.value.path().read_text(encoding='utf-8'))
+            self.assertEqual(sorted(r['name'] for r in draft['rooms']), ['Bedroom', 'Kitchen', 'Living Room'])
+            built = model.parse(copy.deepcopy(draft), base / 'draft.yaml')
+            self.assertEqual(built.warnings, [])            # each fits between the walls and can be reached
+            kitchen = next(r for r in draft['rooms'] if r['name'] == 'Kitchen')['shape']
+            walls = [w for w in draft['walls'] if isinstance(w, list)]
+            self.assertIn(min(p[0] for p in kitchen), [w[2] for w in walls])   # against the faces of the walls around it
+            self.assertIn(min(p[1] for p in kitchen), [w[3] for w in walls])
+            browser.close()
+
     def test_crooked_scan(self):
         root = Path(__file__).resolve().parents[1]
         sheet = Image.new('RGB', (1200, 1000), (250, 246, 236))            # yellowed paper, 10 mm to a pixel

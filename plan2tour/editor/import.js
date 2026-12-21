@@ -149,6 +149,8 @@ function applyImport(spec){
     if(openings[key].length) (plan[key]??=[]).push(...openings[key]);
   }
   if(partitions.length) (plan.partitions??=[]).push(...partitions);
+  const rooms=fresh&&walls.length?findRooms(plan,spec.labels):[];
+  if(rooms.length) plan.rooms=rooms;
   const stairs=(spec.stairs||[]).map(({excluded,...s})=>({...s,at:slide(s.at,left,top)}));
   if(stairs.length||M?.found&&!fresh&&walls.length){ // they wait for a floor to lead to
     models=models.map((m,i)=>i===floor?{...m,found:stairs}:m);
@@ -156,7 +158,7 @@ function applyImport(spec){
   }
   selected='';layer='objects';tracing=!!reference&&!walls.length;firstPoint=null;
   show();$('fit').click();
-  $('hint').textContent=tracing?'Pick two points to trace a wall · Escape to stop':walls.length+' editable wall objects imported'+(stairs.length?' · '+stairs.length+(stairs.length>1?' staircases':' staircase')+' found, see Floors & stairs':'');
+  $('hint').textContent=tracing?'Pick two points to trace a wall · Escape to stop':walls.length+' editable wall objects imported'+(rooms.length?' · '+rooms.length+(rooms.length>1?' rooms':' room'):'')+(stairs.length?' · '+stairs.length+(stairs.length>1?' staircases':' staircase')+' found, see Floors & stairs':'');
 }
 function previewImage(){
   const {image}=pendingFile,w=image.naturalWidth,h=image.naturalHeight;
@@ -282,7 +284,9 @@ function importSpec(){
       const [a,b,c,d]=edge&&shape?edge:box;
       Object.assign(size,{left:-a,top:-b,width:c-a,height:d-b});
     }
-    return {...spec,...found,...size,shape,reference:{image:image.src,mm_per_px:k,origin_px:[-size.left/k,-size.top/k]}};
+    const words=pendingFile.words?.src===image.src?pendingFile.words.list:[]; // read before a scan was turned level, they no longer fit
+    const labels=words.map(({text,box:[a,b,c,d]})=>({text,at:[(a+c)/2*k+size.left,(b+d)/2*k+size.top],tall:Math.min(c-a,d-b)*k}));
+    return {...spec,...found,...size,shape,labels,reference:{image:image.src,mm_per_px:k,origin_px:[-size.left/k,-size.top/k]}};
   }
   return {...spec,...drawingWalls(dxf,$('cadLayer').value,+$('units').value,numeric('thickness'),$('styleMode').value==='fill')};
 }
