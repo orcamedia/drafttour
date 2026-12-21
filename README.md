@@ -20,8 +20,10 @@ decimal inches (`5' 8.9"`).
 
 ## Install
 
-**The Mac app** needs nothing else and works offline. It is new, so there is no download yet: [make it yourself](#make-the-mac-app).
-Open the disk image, drag **Plan2tour** into **Applications** and open it from there. Studio opens in your browser; keep the app
+Download the app for your computer from the [latest release](https://github.com/orcamedia/plan2tour/releases/latest).
+
+**The Mac app** (macOS 14 or newer) needs nothing else and works offline. Choose **apple-silicon** for an M1 or newer, or **intel**
+for an older Mac; **About This Mac** in the Apple menu says which you have. Open the disk image, drag **Plan2tour** into **Applications** and open it from there. Studio opens in your browser; keep the app
 open while you work, and quit it when you are done.
 
 - The app is not signed yet, so macOS blocks a downloaded copy the first time. Open **System Settings → Privacy & Security** and choose
@@ -31,9 +33,8 @@ open while you work, and quit it when you are done.
 - Room pictures work at once. The tour check needs Google Chrome, and realistic light needs [Blender](https://www.blender.org) 5.
 - Publishing to GitHub and the other options of `build.py` need the folder version below.
 
-**The Windows app** (Windows 10 or 11, 64-bit) is an installer of about 100 MB. It is new too, so there is no download page yet: open the
-[latest Windows run](https://github.com/orcamedia/plan2tour/actions/workflows/windows.yml) while signed in to GitHub, download
-**Plan2tour-windows** at the bottom, and open the installer in it. It needs no administrator.
+**The Windows app** (Windows 10 or 11, 64-bit) is an installer of about 100 MB. Open it and follow the steps. It needs no
+administrator.
 
 - The installer is not signed yet, so Windows may say that it protected your PC. Choose **More info**, then **Run anyway**.
 - Closing the Plan2tour window stops Studio. To update, run a newer installer. To remove it, use **Settings → Apps**.
