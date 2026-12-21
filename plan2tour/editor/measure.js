@@ -184,13 +184,17 @@ function measureValues(o){
     const [left,top,right,bottom]=o.box;
     return {left,top,width:right-left,depth:bottom-top};
   }
-  if(o.dim.between) return {length:o.dim.mm,offset:between(o.dim).off};
+  if(o.dim.between){
+    const [x1,y1,x2,y2]=o.dim.between;
+    return {length:o.dim.mm,offset:between(o.dim).off,x1,y1,x2,y2};
+  }
   const d=o.dim,[start,end]=d[dimAxis(d)];
-  return {start,end,length:d.mm,line:d.line};
+  const [a,b]=dimensionAnchors(d),k=d.down?0:1;
+  return {start,end,length:d.mm,line:d.line,from1:a[k],from2:b[k]};
 }
 function syncMeasure(o){
   const values=measureValues(o);
-  $('selection').textContent=layer==='outline'?o.name+' · '+ringArea(plan.outline).toFixed(1)+' m² in all':o.room?Math.round(o.box[2]-o.box[0])+' × '+Math.round(o.box[3]-o.box[1])+' mm · '+areaOf(o.room).toFixed(2)+' m²':values.length+' mm';
+  $('selection').textContent=layer==='outline'?o.name+' · '+ringArea(plan.outline).toFixed(1)+' m² in all':o.room?Math.round(o.box[2]-o.box[0])+' × '+Math.round(o.box[3]-o.box[1])+' mm · '+areaOf(o.room).toFixed(2)+' m²':rulerLength(values.length)+' · Edit in mm';
   for(const [key,value] of Object.entries(values)) if($('m-'+key)) $('m-'+key).value=value;
 }
 function measureFields(o){
@@ -217,11 +221,12 @@ function measureFields(o){
         ok=setBox(q,[left,top,left+width,top+depth]);
       }else if(q.dim.between){
         const {ends:[[a,b]],along}=between(q.dim), tenth=v=>Math.round(v*10)/10;
-        ok=values.length>0&&setBetween(q,key==='length'?[a,b,tenth(a+along[0]*value),tenth(b+along[1]*value)]:q.dim.between,values.offset);
+        ok=values.length>0&&setBetween(q,key==='length'?[a,b,tenth(a+along[0]*value),tenth(b+along[1]*value)]:[values.x1,values.y1,values.x2,values.y2],values.offset);
       }else{
         const {start,end,length,line}=values;
         const stop=key==='length'?start+Math.sign(end-start)*length:end;
-        ok=length>0 && setDimension(q,[start,stop],line);
+        const target=key.startsWith('from')?{...q,dim:{...q.dim,from:[values.from1,values.from2]}}:q;
+        ok=length>0 && setDimension(target,[start,stop],line);
       }
     }
     if(ok) remember(before);
@@ -260,6 +265,7 @@ function fitDimensions(){
   }
 }
 function chooseLayer(next){
+  if(ruler)stopRuler();
   tracing=false;firstPoint=null;
   if(next==='dimensions') fitDimensions();
   layer=next;
@@ -321,7 +327,7 @@ function measureOverlay(){
       svg=`<path d="M${r}L${p}M${s}L${q}" stroke="${color}" opacity=".45" stroke-width="${px}" pointer-events="none"/>
         <path d="M${p}L${q}" stroke="transparent" stroke-width="${16*px}"/>
         <path d="M${p}L${q}" stroke="${color}" stroke-width="${px*(active?3:1.5)}"/>`;
-      svg+=`<g transform="translate(${(p[0]+q[0])/2} ${(p[1]+q[1])/2}) rotate(${tilt})">${note(0,-5*px,o.dim.mm+(o.dim.suffix||'')+' mm')}</g>`;
+      svg+=`<g transform="translate(${(p[0]+q[0])/2} ${(p[1]+q[1])/2}) rotate(${tilt})">${note(0,-5*px,rulerLength(o.dim.mm)+(o.dim.suffix||''))}</g>`;
       for(const [k,[u,v]] of [p,q].entries()) svg+=active?handle(u,v,k,'move'):`<circle cx="${u}" cy="${v}" r="${3*px}" fill="${color}"/>`;
     }else{
       const dim=o.dim,[a,b]=dim[dimAxis(dim)],line=dim.line,all=bounds(M.outline),near=dim.down?0:1,edge=dim.from??all[line>all[near+2]?near+2:near];
@@ -332,10 +338,18 @@ function measureOverlay(){
         <path d="M${first}L${last}" stroke="transparent" stroke-width="${16*px}"/>
         <path d="M${first}L${last}" stroke="${color}" stroke-width="${px*(active?3:1.5)}"/>`;
       const [x,y]=pos((a+b)/2,line);
-      svg+=`<g transform="translate(${x} ${y}) rotate(${dim.down?-90:0})">${note(0,-5*px,dim.mm+(dim.suffix||'')+' mm')}</g>`;
+      svg+=`<g transform="translate(${x} ${y}) rotate(${dim.down?-90:0})">${note(0,-5*px,rulerLength(dim.mm)+(dim.suffix||''))}</g>`;
       for(const [k,[u,v]] of [first,last].entries()){
         svg+=active?handle(u,v,k,dim.down?'ns-resize':'ew-resize'):`<circle cx="${u}" cy="${v}" r="${3*px}" fill="${color}"/>`;
       }
+    }
+    if(active&&o.dim){
+      const anchors=dimensionAnchors(o.dim);
+      const lines=o.dim.between?between(o.dim).drawn:o.dim[dimAxis(o.dim)].map(v=>o.dim.down?[o.dim.line,v]:[v,o.dim.line]);
+      anchors.forEach(([x,y],k)=>{
+        if(gapTo([x,y],lines[k])<14*px)return;
+        svg+=`<circle data-handle="anchor${k}" cx="${x}" cy="${y}" r="${7*px}" fill="#ffdf99" stroke="#995409" stroke-width="${2*px}" style="cursor:move"><title>Move measurement point ${k+1}</title></circle>`;
+      });
     }
     return `<g data-id="${o.id}">${svg}</g>`;
   }).join('');

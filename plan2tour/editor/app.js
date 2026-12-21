@@ -146,6 +146,7 @@ function historyButtons(){
   saveButton();
 }
 function refresh(){
+  if(ruler&&(ruler.target!==plan||layer!=='dimensions'||selected))stopRuler();
   $('title').textContent=all.name;
   costSummary();
   syncShapes();
@@ -226,6 +227,10 @@ function draw(){
     (layer==='rooms'?'':plan.rooms.map(r=>label(...roomCentre(r),r.name)).join(''))+
     (measuring?measureOverlay():label(X/2,-span*.034,X+' mm')+label(-span*.059,Y/2,Y+' mm'))+
     (o?`<rect pointer-events="none" x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="#00ae9726" stroke="#008977" stroke-width="3" vector-effect="non-scaling-stroke"/>`+shapeHandles(o):'');
+  if(ruler){
+    drawing.insertAdjacentHTML('beforeend','<g id="rulerInk" pointer-events="none"></g>');
+    rulerPaint();
+  }
   if(walking){
     drawing.insertAdjacentHTML('beforeend','<g id="walker" pointer-events="none"><path d="M0 0L-18 -28L18 -28Z" fill="#005be855"/><circle r="7" fill="#005be8" stroke="white" stroke-width="2"/><path d="M-4 -10L0 -16L4 -10Z" fill="#005be8"/></g>');
     updateWalk();
@@ -241,13 +246,21 @@ drawing.onpointerdown=e=>{
   if(libraryOpen) showFurniture(false);
   if(placing) return positionView(point(e));
   if(tracing) return tracePoint(point(e));
+  if(ruler)return rulerPick(e);
   if(!e.target.dataset?.handle) selected=e.target.closest('[data-id]')?.dataset.id||'';
   drag={handle:e.target.dataset?.handle,id:e.pointerId,p:point(e),o:current(),before:snapshot(),hint:$('hint').textContent,cx,cy,size:[X,Y]};
+  if(drag.o?.dim&&drag.handle?.startsWith('anchor')){
+    drag.reference={points:[],...rulerTargets()};
+  }
   $('stage').focus({preventScroll:true});
   drawing.setPointerCapture(e.pointerId);
   refresh();
 };
 drawing.onpointermove=e=>{
+  if(ruler){
+    if(!ruler.done){ruler.hover=rulerPoint(e);rulerPaint();}
+    return;
+  }
   if(stairHold) return dragStair(e);
   if(!drag||drag.id!==e.pointerId) return;
   const p=point(e), {o}=drag, step=+$('snap').value;
@@ -256,9 +269,10 @@ drawing.onpointermove=e=>{
     const tx=Math.round(dx/step)*step,ty=Math.round(dy/step)*step;
     if(!tx&&!ty&&!drag.moved) return;
     if(layer!=='objects'){
-      const valid=shiftMeasure(o,drag.handle,tx,ty);
+      const valid=drag.reference?moveAnchor(o,Number(drag.handle.at(-1)),rulerPoint(e,drag.reference).at):shiftMeasure(o,drag.handle,tx,ty);
       if(valid){
-        drag.moved=layer==='outline'?tx!==0||ty!==0:JSON.stringify(measureValues(current()))!==JSON.stringify(measureValues(o));
+        drag.moved=layer==='outline'?tx!==0||ty!==0:
+          JSON.stringify(measureValues(current()))!==JSON.stringify(measureValues(o));
         syncMeasure(current());
         draw();
       }
@@ -526,6 +540,7 @@ canvas.onpointermove=e=>{
 };
 canvas.onlostpointercapture=()=>orbit=null;
 function mode(preview,live=false){
+  if(ruler)stopRuler();
   if(floorsOpen&&(preview||live)) showLevels(false);
   cancelPiece();
   if(walking){
@@ -582,6 +597,15 @@ window.addEventListener('keydown',e=>{
     }
     if(!e.ctrlKey&&!e.metaKey)return;
   }
+  if(ruler){
+    if(e.key==='Escape'){stopRuler();draw();return;}
+    if(!['INPUT','SELECT','BUTTON'].includes(e.target.tagName)){
+      if(e.key==='Enter'&&ruler.kind==='area'){e.preventDefault();finishArea();return;}
+      if(e.key==='Backspace'||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z')){
+        e.preventDefault();$('rulerBack').click();return;
+      }
+    }
+  }
   if(e.key==='Escape'&&tracing){tracing=false;firstPoint=null;refresh();$('hint').textContent=layerHint();return;}
   if(drag){
     if(e.key==='Escape') finishDrag(true);
@@ -628,6 +652,7 @@ setupSeat();
 setupBakes();
 setupRenders();
 setupLayers();
+setupRuler();
 setupWalk();
 $('floor').onchange=e=>{floor=+e.target.value;selected='';tracing=false;firstPoint=null;show();};
 $('floor').replaceChildren(...models.map((m,i)=>new Option(m.title||'Floor '+(i+1),i)));
