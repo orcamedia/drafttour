@@ -55,6 +55,7 @@ jobs:
           if ($done.ExitCode) { throw "The installer ended with $($done.ExitCode)" }
       - run: windows/try.ps1
       - name: The window, tried as a person would
+        if: ${{ !cancelled() }}
         run: |
           $check = "$env:LOCALAPPDATA\Programs\Plan2tour\Plan2tour-check.exe"
           Copy-Item "$env:RUNNER_TEMP\Plan2tour-check.exe" $check

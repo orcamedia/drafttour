@@ -72,24 +72,45 @@ Start-Sleep 1
 if ((Inside).Count) { throw 'Studio goes on after quitting' }
 Write-Host 'In its window: starting, starting twice, a crash and quitting work.'
 
-# A PC without WebView2: Studio opens in the browser as it did before, and quitting always asks.
+# A PC where WebView2 cannot start: Studio opens in the browser as it did before, and quitting always asks.
+$folder = Split-Path $exe
+Rename-Item "$folder\WebView2Loader.dll" 'WebView2Loader.off'
+try {
+    Remove-Item $log
+    $app = Start-Process $exe -PassThru
+    Address | Out-Null
+    $window = Main $app 'Plan2tour'
+    foreach ($i in 1..20) {
+        if ((Get-Content $log -Raw -Encoding utf8) -match 'Studio opens in the browser') { break }
+        Start-Sleep 1
+    }
+    if ((Get-Content $log -Raw -Encoding utf8) -notmatch 'Studio opens in the browser') { throw 'The app did not turn to the browser' }
+    Start-Sleep 3
+    Picture $window 'browser'
+    Close-It $window
+    Picture (Window 'Quit Plan2tour?') 'quit'
+    Answer 2                                                # Cancel
+    Start-Sleep 2
+    if ($app.HasExited -or (Inside).Count -ne 1) { throw 'Cancel did not keep it running' }
+    Close-It $window
+    Answer 1                                                # OK
+    if (-not $app.WaitForExit(15000)) { throw 'The app does not quit' }
+    Start-Sleep 1
+    if ((Inside).Count) { throw 'Studio goes on after quitting' }
+} finally { Rename-Item "$folder\WebView2Loader.off" 'WebView2Loader.dll' }
+Write-Host 'In the browser: starting and quitting work.'
+
+# Only to learn: what the app does when WebView2 is told to start from a folder that has none.
 $env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER = (New-Item -ItemType Directory (Join-Path ([IO.Path]::GetTempPath()) ('no-webview2-' + [guid]::NewGuid().ToString('N')))).FullName
 Remove-Item $log
 $app = Start-Process $exe -PassThru
 Address | Out-Null
-Start-Sleep 5
-if ((Get-Content $log -Raw -Encoding utf8) -notmatch 'Studio opens in the browser') { throw 'The app did not turn to the browser' }
-$window = Main $app 'Plan2tour'
-Picture $window 'browser'
-Close-It $window
-Picture (Window 'Quit Plan2tour?') 'quit'
-Answer 2                                                    # Cancel
-Start-Sleep 2
-if ($app.HasExited -or (Inside).Count -ne 1) { throw 'Cancel did not keep it running' }
-Close-It $window
-Answer 1                                                    # OK
-if (-not $app.WaitForExit(15000)) { throw 'The app does not quit' }
-Start-Sleep 1
-if ((Inside).Count) { throw 'Studio goes on after quitting' }
+foreach ($seconds in 5, 35) {
+    Start-Sleep $(if ($seconds -eq 5) { 5 } else { 30 })
+    $app.Refresh()
+    Write-Host "Wrong WebView2 folder, after $seconds s: the window is called '$($app.MainWindowTitle)'. In the browser: $((Get-Content $log -Raw -Encoding utf8) -match 'Studio opens in the browser')"
+}
+Get-Content $log -Encoding utf8 | Select-String 'cannot be shown' | ForEach-Object { Write-Host $_ }
+Picture $app.MainWindowHandle 'wrong-folder'
+Stop-Process $app -Force
 Remove-Item Env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER
-Write-Host 'In the browser: starting and quitting work.'

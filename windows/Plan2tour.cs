@@ -162,15 +162,21 @@ partial class App : Form {
 
     // The window
 
+    async Task Begin() {
+        edge = await CoreWebView2Environment.CreateAsync(null, Path.Combine(data, "WebView2"), null);
+        await view.EnsureCoreWebView2Async(edge);
+        Setup(view);
+#if CHECK
+        await Watch(view.CoreWebView2, true);
+#endif
+        view.CoreWebView2.NavigationCompleted += Arrived;
+    }
+
     async void Prepare() {
         try {
-            edge = await CoreWebView2Environment.CreateAsync(null, Path.Combine(data, "WebView2"), null);
-            await view.EnsureCoreWebView2Async(edge);
-            Setup(view);
-#if CHECK
-            await Watch(view.CoreWebView2, true);
-#endif
-            view.CoreWebView2.NavigationCompleted += Arrived;
+            var begun = Begin();
+            if (await Task.WhenAny(begun, Task.Delay(30000)) != begun) throw new TimeoutException("WebView2 did not start.");
+            await begun;
             ready = true;
         } catch (Exception error) {                        // WebView2 is missing or broken: the browser shows Studio, as it always could
             inBrowser = true;
@@ -236,7 +242,7 @@ partial class App : Form {
     /// A window is called what its page is called.
     static string Named(WebView2 web) {
         var name = web.CoreWebView2.DocumentTitle;
-        return string.IsNullOrEmpty(name) || name.Contains("://") ? "Plan2tour" : name;      // a page without a name is called by its address
+        return string.IsNullOrEmpty(name) || name.Contains("://") || name.StartsWith("127.0.0.1") ? "Plan2tour" : name;      // a page without a name is called by its address
     }
 
     /// Studio's own pages and what they make stay in the app. Everything else belongs in the browser.
