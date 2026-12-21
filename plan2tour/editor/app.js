@@ -107,10 +107,12 @@ function fields(){
     (point?'':'<div class="row">'+numeric('w','Width')+numeric('h','Depth')+'</div>')+
     (o.key!=='doors'?'':'<label>Opens<select id="opens">'+Object.entries(openings).map(([k,t])=>'<option value="'+k+'"'+(k===(o.obj.fold?'fold':o.obj.slide||'')?' selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
       '<div class="row"><button id="side">Other side</button>'+(o.obj.double?'':'<button id="end">Other end</button>')+'</div>')+
+    (o.obj.parametric?'<button id="pfEdit" aria-haspopup="dialog">Edit custom furniture</button>':'')+
     (cabinetry?'<button id="cabEdit" aria-haspopup="dialog">Edit cabinetry</button>':'')+
     shapeFields(o)+'<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button>':'')+
     '<button id="remove">Delete</button></div>';
   updateFields();
+  if(o.obj.parametric)$('pfEdit').onclick=()=>openParametric(o);
   if(cabinetry)$('cabEdit').onclick=()=>openCabinetry(o);
   wireShape();
   for(const k of ['x','y','w','h']) if($(k)) $(k).onchange=()=>{
@@ -120,6 +122,11 @@ function fields(){
       $('hint').textContent='Use numbers and positive sizes.';updateFields();return;
     }
     if(v[k]===o[k]) return;
+    if(o.obj.parametric){
+      const side=['left','right'].includes(o.obj.face);
+      const error=furnitureProblem({...o.obj,w:side?v.h:v.w,l:side?v.w:v.h},M.ceil);
+      if(error){$('hint').textContent=error;updateFields();return;}
+    }
     if(o.key==='walls'){
       const before=snapshot(),original=planIn(before);
       const error=k==='x'||k==='y'?moveOnPlan(o,v.x,v.y,original,0).error:reviseWall(o.i,[v.x,v.y,v.x+v.w,v.y+v.h],original);
@@ -210,6 +217,10 @@ function symbol(o){
     }).join('');
   }
   const turn=faces.indexOf(a.face||'down'), original=M.items[o.i];
+  if(a.parametric){
+    const {svg,detail}=furniturePlan(a.type,turn%2?h:w,turn%2?w:h,a.parametric);
+    return `<path transform="translate(${x+w/2} ${y+h/2}) rotate(${(a.angle||0)-90*turn})" stroke="#446273" stroke-width="15" fill="#f1e6d7" d="${svg+detail}"/>`;
+  }
   if(Array.isArray(a.model)&&['kitchen','cabinet'].includes(a.type)){
     const wide=turn%2?h:w,deep=turn%2?w:h;
     const detail=cabinetPlan(rowOf(a,wide).units,wide,deep);
@@ -671,6 +682,7 @@ setupLighting();
 setupMaterials();
 setupFurniture();
 const openCabinetry=setupCabinetry();
+const openParametric=setupParametric();
 setupFurnishing();
 setupDesignAssistant();
 setupImport();

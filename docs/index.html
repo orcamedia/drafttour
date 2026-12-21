@@ -115,6 +115,47 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 //   part   small or round pieces, lit per corner
 //   lamp   glowing faces, lights the light sources used by the bake
 // A panel with cut shows only that part of it: the corners as [along u, along v] from 0 to 1.
+/*parametric*/
+// Local bounds in millimetres. Front is +z. The editor projects these same
+// boards for its preview, without allocating a WebGL context per change.
+function furnitureBoards({type,w,l,height:h,material='oak',parametric:p}){
+  const boards=[], t=p.panel, x=w/2, z=l/2;
+  const add=(a,b,c,d,e,f,mat=material)=>boards.push({mat,a,b,c,d,e,f});
+  function legs(high,side,inset){
+    if(!high)return;
+    for(const v of [-z+inset,z-inset-side])for(const u of [-x+inset,x-inset-side])
+      add(u,u+side,0,high,v,v+side,type==='table'?material:'black');
+  }
+  if(type==='table'){
+    legs(h-t,p.leg,p.inset);
+    add(-x,x,h-t,h,-z,z);
+    return boards;
+  }
+  legs(p.feet,36,24);
+  const cw=(w-t)/p.columns, ch=(h-p.feet-t)/p.rows;
+  // Full-width shelves with short vertical webs between them. Doors fill
+  // the lower cells first. Each drawer insert has two recessed pulls.
+  for(let r=0;r<p.rows;r++){
+    const y=p.feet+r*ch;
+    add(-x,x,y,y+t,-z,z);
+    for(let col=0;col<=p.columns;col++){
+      const u=-x+col*cw;
+      add(u,u+t,y+t,y+ch,-z,z);
+      const n=r*p.columns+col;
+      if(col===p.columns||n>=p.doors+p.drawers)continue;
+      const count=n<p.doors?1:2, step=(ch-t)/count;
+      for(let j=0;j<count;j++){
+        const bottom=y+t+j*step, top=bottom+step;
+        const mid=count===1?u+cw-22:u+(cw+t)/2;
+        add(u+t+2,u+cw-2,bottom+2,top-2,z-t-6,z-6);
+        add(mid-12,mid+12,top-21,top-13,z-6,z,'black');
+      }
+    }
+  }
+  add(-x,x,h-t,h,-z,z);
+  return boards;
+}
+/*endParametric*/
 function buildScene(T, PLAN) {
 const M = v => v / 1000, CEIL = M(PLAN.ceil), DH = M(PLAN.doorH), PI = Math.PI;
 const MATS = { // c colour, t texture, r roughness, m metalness
@@ -271,7 +312,8 @@ const MAKE = {
   screen: w => { box('black', 0, 1.485, 0, w, .67, .05); box('screen', 0, 1.485, .027, w - .03, .64, .006); },
   plant: (w, l, o) => plant(o.size || w / .48, M(o.above_floor || 0), o.above_floor ? .4 : .34),
 };
-for (const i of PLAN.items) { cur = i.added ? 'style' : 'base'; at(M(i.x), 0, M(i.d), i.turn * PI / 2 - i.angle * PI / 180, () => MAKE[i.type](M(i.w), M(i.l), i)); }
+for (const i of PLAN.items) { cur = i.added ? 'style' : 'base'; at(M(i.x), 0, M(i.d), i.turn * PI / 2 - i.angle * PI / 180, () => /*parametric*/i.parametric ? furnitureBoards(i).forEach(({mat,a,b,c,d,e,f}) =>
+  bar(mat,M(a),M(b),M(c+(i.above_floor||0)),M(d+(i.above_floor||0)),M(e),M(f))) : /*endParametric*/MAKE[i.type](M(i.w), M(i.l), i)); }
 
 // ---------- ceiling fittings (assumed, see model.py). Shown when walking, they light the model in every view
 cur = 'ceil'; let C = CEIL;

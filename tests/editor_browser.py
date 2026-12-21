@@ -32,6 +32,37 @@ def launch(runtime, drawn=False):
 
 
 class EditorBrowser(unittest.TestCase):
+    def test_parametric_furniture(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'
+            editor.write(model.load(root / 'projects/_starter/plan.yaml'), html)
+            browser = launch(runtime, drawn=True)
+            page = browser.new_page(viewport=dict(width=1280, height=850))
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.set_content(html.read_text(encoding='utf-8'))
+            page.click('#pfNew')
+            page.select_option('#pfPreset', 'console')
+            expect(page.locator('#pfInfo')).to_contain_text('8 compartments')
+            page.fill('#pf-columns', '1')
+            expect(page.locator('#pfApply')).to_be_disabled()
+            page.fill('#pf-columns', '3')
+            expect(page.locator('#pfInfo')).to_contain_text('6 compartments')
+            page.click('#pfApply')
+            page.click('#rotate')
+            page.click('#pfEdit')
+            expect(page.locator('#pf-columns')).to_have_value('3')
+            page.set_viewport_size(dict(width=375, height=700))
+            page.select_option('#pfPreset', 'coffee')
+            expect(page.locator('#pfStorage')).to_be_hidden()
+            expect(page.locator('#pfView svg')).to_be_visible()
+            self.assertTrue(page.locator('#pfDialog').evaluate('el=>el.scrollWidth<=el.clientWidth'))
+            page.click('#pfCancel')
+            expect(page.locator('#pfDialog')).to_be_hidden()
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_lighting(self):
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:

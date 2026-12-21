@@ -12,7 +12,7 @@ from shapely import prepare, contains_xy
 from shapely.affinity import rotate
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
-from . import brand, ceilings, doors, lifts, models, pricing, stairs
+from . import brand, ceilings, doors, lifts, models, parametric, pricing, stairs
 from .symbols import SYMBOLS
 
 TURN = {'down': 0, 'right': 1, 'up': 2, 'left': 3}       # quarter turns; a symbol's front faces down at 0
@@ -26,7 +26,7 @@ KEYS = dict(
     floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions items rooms labels dimensions '
           'context services fittings finishes stairs lifts', wall='path thickness height', stairs='at up shape turn width leave',
     door='at line thickness hinge swing slide fold double inset outside glass', window='at line thickness sill head glazed joints', hood='at sill head',
-    partition='line gaps gaps_on_plan thickness', item='type at face added seats size walk_through above_floor plants ends height material chairs angle model above', fitting='type at line length height along', service='type at line label',
+    partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs angle model above', fitting='type at line length height along', service='type at line label',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness photo', dim='across down between offset line from mm suffix tour_only', label='text at height',
     context='lines rects arcs', reference='image mm_per_px origin_px', start='at look')
 
@@ -510,6 +510,8 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         t, at = o['type'], o['at']
         if not isinstance(t, str) or t not in SYMBOLS:
             bad.append(f'{w}: unknown type "{t}". Available: {", ".join(sorted(SYMBOLS))}'); continue
+        if 'parametric' in o and ('model' in o or 'above' in o):
+            bad.append(f'{w}: parametric furniture cannot include model or above'); continue
         got, files, row, above = None, {}, None, None
         if isinstance(o.get('model'), list) or o.get('above') is not None:      # units side by side, and more on the wall above
             try:
@@ -550,6 +552,13 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         r = TURN[o.get('face', 'down')]
         a, b = at[2] - at[0], at[3] - at[1]
         opts = {k: o[k] for k in ('seats', 'size', 'above_floor', 'plants', 'ends', 'height', 'material', 'chairs') if k in o}
+        if 'parametric' in o:
+            error = parametric.problem(o, b if r % 2 else a, a if r % 2 else b, m.ceiling)
+            if error:
+                bad.append(f'{w}: parametric: {error}'); continue
+            opts['parametric'] = {key: int(value) for key, value in o['parametric'].items()}
+            if t == 'table':
+                opts['seats'] = 0
         if opts.get('chairs', 'office') not in ('office', 'dining'): bad.append(f'{w} ({t}): chairs must be office or dining')
         if opts.get('material', 'oak') not in MATERIALS: bad.append(f'{w} ({t}): unknown material "{opts["material"]}". Available: {", ".join(MATERIALS)}')
         added, angle = bool(o.get('added')), o.get('angle', 0)
