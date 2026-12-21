@@ -17,7 +17,7 @@ class StudioTests(unittest.TestCase):
     def setUp(self):
         self.project = Path(__file__).resolve().parents[1] / 'projects/_starter'
         source = self.project / 'plan.yaml'
-        self.raw = yaml.safe_load(source.read_text())
+        self.raw = yaml.safe_load(source.read_text(encoding='utf-8'))
         self.desk = studio.Desk(self.project.parent, 'example/plans')
         self.session = self.desk.studio('_starter')
 
@@ -63,7 +63,7 @@ class StudioTests(unittest.TestCase):
         job = dict(draft=draft, room='Living room', kind='both', quality='draft')
         def make_gallery(m, out, rooms, still, panorama, width, samples, job):
             self.assertEqual((rooms, still, panorama, width, samples), (['Living room'], True, True, 640, 4))
-            (out/'gallery.html').write_text('gallery')
+            (out/'gallery.html').write_text('gallery', encoding='utf-8')
             return [1, 2]
         with patch('plan2tour.studio.render.run', side_effect=make_gallery) as run, patch('plan2tour.studio.render.missing', return_value=''):
             self.assertEqual(self.request('/render', json.dumps(job), Origin='https://example.com')[0], 403)

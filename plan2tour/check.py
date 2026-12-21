@@ -60,9 +60,13 @@ def look(page, shots, bad, views, job):
         try:
             b = p.chromium.launch(args=[*gl, '--ignore-gpu-blocklist'])
         except Error:
-            try:
-                b = p.chromium.launch(channel='chrome', args=[*gl, '--ignore-gpu-blocklist'])    # the installed Chrome
-            except Error:
+            for installed in ('chrome', 'msedge'):         # every Windows has Edge
+                try:
+                    b = p.chromium.launch(channel=installed, args=[*gl, '--ignore-gpu-blocklist'])
+                    break
+                except Error:
+                    pass
+            else:
                 raise CheckError('The tour check needs a browser. Install Google Chrome, or run .venv/bin/playwright install chromium')
 
         def open_page(**how):

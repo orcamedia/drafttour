@@ -82,12 +82,12 @@ def pattern(kind):
 
 
 def write_job(folder, m):
-    scene = json.loads((folder/'surfaces.json').read_text())
+    scene = json.loads((folder/'surfaces.json').read_text(encoding='utf-8'))
     settings = LIGHT_DEFAULTS | m.lighting
     warmth = settings['warmth']
     solar = np.array([1, 1-.45*warmth, 1-.8*warmth]) * settings['direct'] * 13/math.pi
     sky = np.array([.78, .88, 1]) * 2.2 * settings['sky']
-    with (folder/'job.txt').open('w') as file:
+    with (folder/'job.txt').open('w', encoding='utf-8') as file:
         def row(*fields):
             print(*fields, file=file)
         row(*m.sun, *solar, *sky, .002+.02*settings['softness'], 6*settings['lamps'], len(scene['materials']))
@@ -203,7 +203,7 @@ def run(m, out, rooms=(), still=True, panorama=False, width=1280, samples=16, jo
         if not tracer():
             invoke(Path(compiler).absolute(), '-O3', '-std=c++17', '-pthread', HERE/'trace.cpp', '-o', binary)
         scene = dict(floors=[web.data(f, m.floors) for f in m.floors], models=models.used(m.floors))
-        (folder/'scene.json').write_text(json.dumps(scene, allow_nan=False))
+        (folder/'scene.json').write_text(json.dumps(scene, allow_nan=False), encoding='utf-8')
         invoke(Path(node).absolute(), HERE/'export.js')
         write_job(folder, m)
         out.mkdir(parents=True, exist_ok=True)
@@ -212,7 +212,7 @@ def run(m, out, rooms=(), still=True, panorama=False, width=1280, samples=16, jo
             job.stretch(.04 + .96*i/len(shots), .04 + .96*(i+1)/len(shots))
             job.at(0, shot['name'] + (' · 360°' if shot['pano'] else '') + (f' · picture {i+1} of {len(shots)}' if len(shots) > 1 else ''))
             rows = lambda text, height=shot['height']: job.at(.92*int(text.split()[1])/height) if text.startswith('ROW ') else None
-            with (folder/'camera.txt').open('w') as file:
+            with (folder/'camera.txt').open('w', encoding='utf-8') as file:
                 print(shot['width'], shot['height'], samples, int(shot['pano']), *shot['position'], *shot['direction'], file=file)
             invoke(binary, line=rows)
             job.at(.92)
@@ -233,9 +233,9 @@ def gallery(name, folder, shots):
         mime = 'jpeg' if shot['pano'] else 'png'
         views.append(dict(shot, url=f'data:image/{mime};base64,{data}'))
     payload = json.dumps(dict(name=name, views=views)).replace('<', r'\u003c')
-    three = (HERE.parent/'vendor/three.min.js').read_text() if any(s['pano'] for s in shots) else ''
-    page = (HERE/'gallery.html').read_text().replace('/* three */', three).replace('/* data */', payload)
-    (folder/'gallery.html').write_text(page)
+    three = (HERE.parent/'vendor/three.min.js').read_text(encoding='utf-8') if any(s['pano'] for s in shots) else ''
+    page = (HERE/'gallery.html').read_text(encoding='utf-8').replace('/* three */', three).replace('/* data */', payload)
+    (folder/'gallery.html').write_text(page, encoding='utf-8')
 
 
 def panorama_xmp(width, height):

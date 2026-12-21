@@ -24,7 +24,7 @@ class ImportSkill(unittest.TestCase):
         Image.effect_noise((1400, 1000), 60).convert('RGB').save(cls.base / 'scan.pdf')
 
     def run_it(self, script, *args, fails=False):
-        made = subprocess.run([sys.executable, script, *map(str, args)], capture_output=True, text=True, timeout=180)
+        made = subprocess.run([sys.executable, script, *map(str, args)], capture_output=True, text=True, encoding='utf-8', timeout=180)
         self.assertEqual(bool(made.returncode), fails, made.stdout + made.stderr)
         self.assertNotIn('Traceback', made.stderr)
         return made.stdout + made.stderr
@@ -77,7 +77,7 @@ class ImportSkill(unittest.TestCase):
         self.assertFalse((self.base / 'p/wrong').exists())
 
     def test_the_guide(self):
-        text = (SKILL / 'SKILL.md').read_text()
+        text = (SKILL / 'SKILL.md').read_text(encoding='utf-8')
         self.assertRegex(text, r'\A---\nname: plan2tour-import\ndescription: .{40,1024}\n---\n')
         for link in re.findall(r'\]\(([^)#]+)', text):
             self.assertTrue((SKILL / link).exists(), link)

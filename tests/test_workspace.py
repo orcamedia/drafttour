@@ -45,28 +45,28 @@ class WorkspaceTests(unittest.TestCase):
         d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup)
         self.root = Path(d.name) / 'projects'
         self.home = self.root / 'flat'; self.home.mkdir(parents=True)
-        self.file = self.home / 'plan.yaml'; self.file.write_text(PLAN)
+        self.file = self.home / 'plan.yaml'; self.file.write_text(PLAN, encoding='utf-8')
 
     def draft(self, **change):
-        return yaml.safe_dump({**yaml.safe_load(self.file.read_text()), **change}, sort_keys=False)
+        return yaml.safe_dump({**yaml.safe_load(self.file.read_text(encoding='utf-8')), **change}, sort_keys=False)
 
     def save(self, text, **more):
         return workspace.save(self.home, text, workspace.version(self.file), **more)
 
     def test_comments_survive(self):
         self.assertEqual(self.save(self.draft()), (workspace.version(self.file), None))
-        self.assertEqual(self.file.read_text(), PLAN)
+        self.assertEqual(self.file.read_text(encoding='utf-8'), PLAN)
         self.assertFalse((self.home / 'backups').exists())
         _, kept = self.save(self.draft(doors=[dict(at=[1000, 4850, 1900, 5000], swing='up', hinge='left', outside=True)], sun=[1, 2, 3]))
-        text = self.file.read_text()
+        text = self.file.read_text(encoding='utf-8')
         for note in ('# Measured on site', '# asked the client', '# The north wall is new.', '# north', '# Door as built', '# Ask about the balcony.'):
             self.assertIn(note, text)
         self.assertNotIn('# sticks', text)                 # it was about the door that changed
         self.assertEqual(yaml.safe_load(text)['doors'][0]['at'], [1000, 4850, 1900, 5000])
-        self.assertEqual((self.home / 'backups' / kept).read_text(), PLAN)
+        self.assertEqual((self.home / 'backups' / kept).read_text(encoding='utf-8'), PLAN)
         gone = yaml.safe_load(text); del gone['sun']
         self.save(yaml.safe_dump(gone, sort_keys=False))
-        self.assertNotIn('sun', yaml.safe_load(self.file.read_text()))
+        self.assertNotIn('sun', yaml.safe_load(self.file.read_text(encoding='utf-8')))
 
     def test_any_layout_gives_the_same_plan(self):
         new = self.draft(name='Other: "flat" #2')
@@ -75,16 +75,16 @@ class WorkspaceTests(unittest.TestCase):
 
     def test_refuses_conflicts_and_broken_plans(self):
         seen = workspace.version(self.file)
-        self.file.write_text(PLAN.replace('2700', '2600'))
+        self.file.write_text(PLAN.replace('2700', '2600'), encoding='utf-8')
         with self.assertRaises(workspace.Conflict):
             workspace.save(self.home, PLAN, seen)
-        self.assertIn('2600', self.file.read_text())
+        self.assertIn('2600', self.file.read_text(encoding='utf-8'))
         _, kept = workspace.save(self.home, PLAN, seen, force=True)
-        self.assertIn('2600', (self.home / 'backups' / kept).read_text())
-        before = self.file.read_text()
+        self.assertIn('2600', (self.home / 'backups' / kept).read_text(encoding='utf-8'))
+        before = self.file.read_text(encoding='utf-8')
         with self.assertRaises(model.PlanError):
             self.save(self.draft(rooms=[]))
-        self.assertEqual(self.file.read_text(), before)
+        self.assertEqual(self.file.read_text(encoding='utf-8'), before)
         self.assertEqual([p.name for p in self.home.glob('.saving*')], [])
 
     def test_old_backups_go_but_the_first_stays(self):
@@ -97,15 +97,15 @@ class WorkspaceTests(unittest.TestCase):
     def test_tracing_images_stay_files(self):
         (self.home / 'source').mkdir(); (self.home / 'source/plan.png').write_bytes(png())
         ref = dict(image='source/plan.png', mm_per_px=5, origin_px=[0, 0])
-        self.file.write_text(self.draft(reference=ref))
-        raw = yaml.safe_load(self.file.read_text())
+        self.file.write_text(self.draft(reference=ref), encoding='utf-8')
+        raw = yaml.safe_load(self.file.read_text(encoding='utf-8'))
         workspace.embed(raw, self.home)
         self.assertTrue(raw['reference']['image'].startswith('data:image/png;base64,'))
         _, kept = self.save(yaml.safe_dump(raw, sort_keys=False))
         self.assertIsNone(kept)                            # the same picture: nothing changed
         raw['reference']['image'] = 'data:image/png;base64,' + base64.b64encode(png('blue')).decode()
         self.save(yaml.safe_dump(raw, sort_keys=False))
-        name = yaml.safe_load(self.file.read_text())['reference']['image']
+        name = yaml.safe_load(self.file.read_text(encoding='utf-8'))['reference']['image']
         self.assertEqual((self.home / name).read_bytes(), png('blue'))
         (self.root / 'secret.png').write_bytes(png())
         raw['reference']['image'] = '../secret.png'
@@ -119,7 +119,7 @@ class WorkspaceTests(unittest.TestCase):
         for name in ('', '  ', 'x' * 81):
             with self.assertRaises(ValueError):
                 workspace.create(self.root, name)
-        (self.root / 'broken').mkdir(); (self.root / 'broken/plan.yaml').write_text('a: [')
+        (self.root / 'broken').mkdir(); (self.root / 'broken/plan.yaml').write_text('a: [', encoding='utf-8')
         rows = {r['folder']: r for r in workspace.projects(self.root)}
         self.assertIsNone(rows['broken']['sketch'])
         self.assertEqual(len(rows['flat']['sketch']['walls']), 4)
@@ -132,13 +132,13 @@ class WorkspaceTests(unittest.TestCase):
         (home / 'private.png').write_bytes(png('blue'))
         (self.root / 'secret.png').write_bytes(png())
         text = self.draft(brand=dict(firm='Acme', logo='brand/logo.png'), items=[dict(type='box', at=[3000, 2500], model='own.glb')], notes=['../secret.png', 'nothing.png'])
-        (home / 'plan.yaml').write_text(text)
+        (home / 'plan.yaml').write_text(text, encoding='utf-8')
         desk = studio.Desk(self.root, None)
         status, body, *_ = self.post(desk, '/copy', desk.studio('_firm').token, name='Villa', draft=text)
         self.assertEqual(status, 200, body)
         made = self.root / json.loads(body)['folder']
         self.assertEqual(model.load(made / 'plan.yaml').name, 'Villa')
-        self.assertEqual(sorted(str(p.relative_to(made)) for p in made.rglob('*') if p.is_file()), ['brand/logo.png', 'own.glb', 'plan.yaml'])
+        self.assertEqual(sorted(p.relative_to(made).as_posix() for p in made.rglob('*') if p.is_file()), ['brand/logo.png', 'own.glb', 'plan.yaml'])
 
     def post(self, desk, path, token, **job):
         h = studio.Handler.__new__(studio.Handler)

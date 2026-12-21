@@ -37,7 +37,7 @@ class DrawingImport(unittest.TestCase):
             for key, body in drafts.items():
                 with self.subTest(key=key):
                     path = base / 'draft.yaml'
-                    path.write_text(body)
+                    path.write_text(body, encoding='utf-8')
                     m = model.load(path)
                     editor.write(m, base / 'rebuilt.html')
                     web.write(m, base / 'tour.html')
@@ -52,11 +52,11 @@ class DrawingImport(unittest.TestCase):
                     if key == 'custom':
                         self.assertEqual(f.items[0].model, 'custom_wedge_2')
                         self.assertEqual(f.items[0].w, 500)
-                        self.assertIn('custom_wedge_2', (base / 'tour.html').read_text())
-                        self.assertIn('"group": "Imported"', (base / 'rebuilt.html').read_text())
+                        self.assertIn('custom_wedge_2', (base / 'tour.html').read_text(encoding='utf-8'))
+                        self.assertIn('"group": "Imported"', (base / 'rebuilt.html').read_text(encoding='utf-8'))
                     if key == 'decorated':
                         self.assertEqual(f.finishes['wall']['kind'], 'wood')
-                        self.assertIn('"finishes":{"wall":{"kind":"wood"', (base / 'tour.html').read_text())
+                        self.assertIn('"finishes":{"wall":{"kind":"wood"', (base / 'tour.html').read_text(encoding='utf-8'))
                     if key == 'cadDraft':
                         self.assertLess(f.wall_shape.symmetric_difference(starter.floors[0].wall_shape).area, 1)
                     else:
@@ -66,8 +66,8 @@ class DrawingImport(unittest.TestCase):
                             if key == 'furnished':
                                 self.assertEqual(f.items[0].model, 'armchair')
                                 self.assertEqual((f.items[0].x, f.items[0].d), (3050, 4000))
-                                self.assertIn('armchair', (base / 'tour.html').read_text())
-                                self.assertNotIn('stone_coffee_table', (base / 'tour.html').read_text())
+                                self.assertIn('armchair', (base / 'tour.html').read_text(encoding='utf-8'))
+                                self.assertNotIn('stone_coffee_table', (base / 'tour.html').read_text(encoding='utf-8'))
                             if key == 'detected':
                                 self.assertEqual(len(f.doors), 1)
                                 self.assertEqual(len(f.windows), 1)
@@ -75,5 +75,5 @@ class DrawingImport(unittest.TestCase):
                             if key == 'tracing':
                                 self.assertEqual(im.getpixel((85, 200)), (255, 30, 60))
                         if key == 'upstairs':
-                            self.assertEqual(yaml.safe_load(project.read_text())['floors'][0],
+                            self.assertEqual(yaml.safe_load(project.read_text(encoding='utf-8'))['floors'][0],
                                              yaml.safe_load(body)['floors'][0])

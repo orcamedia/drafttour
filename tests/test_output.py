@@ -42,7 +42,7 @@ class OutputTests(unittest.TestCase):
         for name in ('house-floor-plan-ground-floor.dxf', 'house-floor-plan-first-floor.pdf', 'house-room-schedule.csv', 'house-tour.html', 'house-packet.html', 'house-review.html'):
             self.assertIn(name, made.files)
         self.assertTrue(made.baked)
-        self.assertNotIn('const LIGHT=null', (self.out / 'house-tour.html').read_text())
+        self.assertNotIn('const LIGHT=null', (self.out / 'house-tour.html').read_text(encoding='utf-8'))
         self.assertNotIn('house-packet.html', self.build().files)
 
     def test_a_failed_build_keeps_the_last_files(self):
@@ -57,7 +57,7 @@ class OutputTests(unittest.TestCase):
     def test_old_schedule_pages_go_but_other_files_stay(self):
         self.out.mkdir()
         for name in ('house-room-schedule-7.png', 'house-room-schedule-notes.png', 'letter.pdf'):
-            (self.out / name).write_text('x')
+            (self.out / name).write_text('x', encoding='utf-8')
         self.build()
         self.assertFalse((self.out / 'house-room-schedule-7.png').exists())
         self.assertTrue((self.out / 'house-room-schedule-notes.png').exists() and (self.out / 'letter.pdf').exists())
@@ -81,7 +81,7 @@ class OutputTests(unittest.TestCase):
         for f in result['files']:
             status, content, _ = self.ask('GET', '/p/house/output/' + f['name'])
             self.assertEqual((status, len(content)), (200, f['size']))
-        (self.out / 'private.txt').write_text('x')
+        (self.out / 'private.txt').write_text('x', encoding='utf-8')
         for path in ('private.txt', '..%2Fplan.yaml', '%2Fetc%2Fhosts', '../plan.yaml'):
             self.assertEqual(self.ask('GET', '/p/house/output/' + path)[0], 404, path)
         self.assertEqual(self.ask('GET', '/p/house/output/house-tour.html', Host='example.com')[0], 404)

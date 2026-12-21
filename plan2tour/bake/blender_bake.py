@@ -16,8 +16,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from blender_lighting import set_daylight
 
 folder, samples = Path(sys.argv[-2]), int(sys.argv[-1])
-S = json.loads((folder / 'scene.json').read_text())
-plan = json.loads((folder / 'plan.json').read_text())
+S = json.loads((folder / 'scene.json').read_text(encoding='utf-8'))
+plan = json.loads((folder / 'plan.json').read_text(encoding='utf-8'))
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
 W = lambda a: np.stack([a[..., 0], -a[..., 2], a[..., 1]], -1)        # y up -> z up

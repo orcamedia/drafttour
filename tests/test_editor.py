@@ -12,7 +12,7 @@ from plan2tour import editor, model
 class EditorTests(unittest.TestCase):
     def test_invalid_finishes(self):
         src = Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml'
-        raw = yaml.safe_load(src.read_text())
+        raw = yaml.safe_load(src.read_text(encoding='utf-8'))
         valid = dict(kind='wood', color='#bcbcbc', scale=1, rotation=90)
         for change in [dict(kind='unknown'), dict(scale=0), dict(rotation=361), dict(color='red'),
                        dict(kind='custom', image='https://example.org/texture.jpg')]:
@@ -28,9 +28,9 @@ class EditorTests(unittest.TestCase):
             for project in ('_starter', 'lagoon-apartment', 'reef-house'):
                 with self.subTest(project=project):
                     src = root / 'projects' / project / 'plan.yaml'
-                    original = yaml.safe_load(src.read_text())
+                    original = yaml.safe_load(src.read_text(encoding='utf-8'))
                     editor.write(model.load(src), page)
-                    draft = subprocess.check_output(['node', root / 'tests/editor.cjs', page], text=True, timeout=60)
+                    draft = subprocess.check_output(['node', root / 'tests/editor.cjs', page], text=True, encoding='utf-8', timeout=60)
                     edited = yaml.safe_load(draft)
                     model.parse(edited, src)
                     item = (edited['floors'][-1] if 'floors' in edited else edited)['items'].pop()
@@ -49,14 +49,14 @@ class EditorTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which('node'), 'Node is needed to exercise the editor scripts')
     def test_furnishing(self):
         root = Path(__file__).resolve().parents[1]
-        raw = yaml.safe_load((root / 'projects/_starter/plan.yaml').read_text())
+        raw = yaml.safe_load((root / 'projects/_starter/plan.yaml').read_text(encoding='utf-8'))
         raw['items'] = []
         with tempfile.TemporaryDirectory() as folder:
             page = Path(folder) / 'editor.html'
             src = page.with_name('plan.yaml')
-            src.write_text(yaml.safe_dump(raw))
+            src.write_text(yaml.safe_dump(raw), encoding='utf-8')
             editor.write(model.load(src), page)
-            draft = subprocess.check_output(['node', root / 'tests/editor.cjs', page, 'furnish'], text=True, timeout=60)
+            draft = subprocess.check_output(['node', root / 'tests/editor.cjs', page, 'furnish'], text=True, encoding='utf-8', timeout=60)
             furnished = yaml.safe_load(draft)
             model.parse(furnished, src)
             self.assertEqual(furnished['items'][0]['type'], 'sofa')

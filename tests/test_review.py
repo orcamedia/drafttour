@@ -23,7 +23,7 @@ class ReviewPage(unittest.TestCase):
 
     def page(self, **more):
         web.write(self.m, self.home / 'review.html', **more)
-        return (self.home / 'review.html').read_text()
+        return (self.home / 'review.html').read_text(encoding='utf-8')
 
     @contextlib.contextmanager
     def opened(self, **view):
@@ -89,7 +89,7 @@ class ReviewPage(unittest.TestCase):
             g.click('#changes'); self.assertIn('your name', g.inner_text('#say'))
             g.fill('#reviewer', 'Amina'); g.click('#changes'); self.assertIn('Changes requested by Amina', g.inner_text('#reviewState'))
             with g.expect_download() as d: g.click('#saveReview')
-            saved = json.loads(Path(d.value.path()).read_text())
+            saved = json.loads(Path(d.value.path()).read_text(encoding='utf-8'))
             self.assertEqual([c['text'] for c in saved['comments']], [SAYS, 'Second'])
             self.visit(g); self.assertIn('Amina', g.inner_text('#reviewState')); self.assertEqual(g.locator('#notes button').count(), 2)
             self.m.floors[0].ceiling += 100; self.page(review=True); self.visit(g)      # comments stay, the sign-off is for the old plan

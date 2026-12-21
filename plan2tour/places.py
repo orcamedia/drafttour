@@ -17,6 +17,11 @@ def data_folder():
     if chosen:
         return Path(chosen).expanduser().resolve()
     documents = Path.home() / 'Documents'
+    if os.name == 'nt':                                    # it can be moved, for example into OneDrive
+        import ctypes
+        found = ctypes.create_unicode_buffer(260)
+        if ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, found) == 0:
+            documents = Path(found.value)
     return (documents if documents.is_dir() else Path.home()) / 'Plan2tour'
 
 

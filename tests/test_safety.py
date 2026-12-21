@@ -67,13 +67,13 @@ class SafetyTests(unittest.TestCase):
         lines = lambda n: 'a0: &a0 [x, x, x, x, x, x, x, x, x]\n' + ''.join(f'a{i}: &a{i} [{", ".join([f"*a{i - 1}"] * 9)}]\n' for i in range(1, n))
         merge = 'a0: &a0 {k: 1}\n' + ''.join(f'a{i}: &a{i} {{<<: [{", ".join([f"*a{i - 1}"] * 9)}]}}\n' for i in range(1, 12))
         for text, says in ((lines(12), 'more than'), (merge, 'more than'), ('a: &a [*a]', 'contains itself'), ('[' * 3000 + ']' * 3000, 'too deeply')):
-            f = self.home / 'plan.yaml'; f.write_text(text)
+            f = self.home / 'plan.yaml'; f.write_text(text, encoding='utf-8')
             with self.assertRaisesRegex(model.PlanError, says): model.load(f)
             with self.assertRaisesRegex(model.PlanError, says): studio.generate(text, self.home)
-        for text in (STARTER.read_text(), 'a: &a [1, 2]\nb: [*a, *a]', ''): self.assertEqual(model.read_yaml(text), yaml.safe_load(text))
+        for text in (STARTER.read_text(encoding='utf-8'), 'a: &a [1, 2]\nb: [*a, *a]', ''): self.assertEqual(model.read_yaml(text), yaml.safe_load(text))
 
     def test_tour_asks_nobody(self):
-        f = self.top / 'tour.html'; web.write(model.load(STARTER), f); page = f.read_text()
+        f = self.top / 'tour.html'; web.write(model.load(STARTER), f); page = f.read_text(encoding='utf-8')
         self.assertNotIn('googleapis', page); self.assertNotIn('<link', page); self.assertEqual(page.count('data:font/woff2'), 2)
 
 

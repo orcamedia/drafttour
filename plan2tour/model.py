@@ -33,7 +33,7 @@ KEYS = dict(
 
 FITTINGS = dict(track='line', cove='line', pendant='at', downlight='at', aircon='at', panel='at')   # what each ceiling fitting needs
 
-MATERIALS = re.findall(r"(\w+): \{ c: '#", (Path(__file__).parent / 'viewer/scene.js').read_text())
+MATERIALS = re.findall(r"(\w+): \{ c: '#", (Path(__file__).parent / 'viewer/scene.js').read_text(encoding='utf-8'))
 
 
 class PlanError(Exception):
@@ -101,7 +101,7 @@ def read_yaml(text, most=1_000_000):
 def load(path, home=None):
     """home is the project's folder, for a draft that lies somewhere else."""
     try:
-        raw = read_yaml(path.read_text()) or {}
+        raw = read_yaml(path.read_text(encoding='utf-8')) or {}
     except yaml.YAMLError as e:
         raise PlanError(f'{path} is not valid YAML: {e}')
     return parse(raw, path, home)

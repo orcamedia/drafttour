@@ -33,7 +33,7 @@ class Firm(unittest.TestCase):
     def plan(self, extra=''):
         home = self.top / 'projects/flat'
         home.mkdir(parents=True, exist_ok=True)
-        (home / 'plan.yaml').write_text(STARTER.read_text() + extra)
+        (home / 'plan.yaml').write_text(STARTER.read_text(encoding='utf-8') + extra)
         return home
 
     def lines(self, m):
@@ -54,11 +54,11 @@ class Firm(unittest.TestCase):
         self.assertEqual((firm.load(self.folder)['logo'], firm.load(self.folder)['site_check']), (mine['logo'], False))
         firm.save(self.folder, dict(firm='Acme', logo=data_logo('#aa3311')))
         self.assertEqual(len(list(self.folder.glob('logo-*'))), 1)
-        before = (self.folder / 'firm.yaml').read_text()
+        before = (self.folder / 'firm.yaml').read_text(encoding='utf-8')
         for wrong in (dict(firm='x' * 81), dict(logo='data:image/png;base64,YWJj'), dict(logo='../secret.png'), dict(logo='data:text/html;base64,YWJj')):
             with self.assertRaises(ValueError):
                 firm.save(self.folder, wrong)
-        self.assertEqual((self.folder / 'firm.yaml').read_text(), before)
+        self.assertEqual((self.folder / 'firm.yaml').read_text(encoding='utf-8'), before)
         firm.save(self.folder, dict(firm='', logo=''))
         self.assertEqual(firm.load(self.folder), {})
         self.assertEqual([p.name for p in self.folder.iterdir()], ['firm.yaml'])
@@ -91,11 +91,11 @@ class Firm(unittest.TestCase):
     def test_a_logo_chosen_in_the_editor_becomes_a_file(self):
         home = self.plan()
         seen = workspace.version(home / 'plan.yaml')
-        workspace.save(home, (home / 'plan.yaml').read_text() + '\nbrand: ' + json.dumps(dict(firm='Other', logo=data_logo())) + '\n', seen)
-        self.assertNotIn('data:', (home / 'plan.yaml').read_text())
+        workspace.save(home, (home / 'plan.yaml').read_text(encoding='utf-8') + '\nbrand: ' + json.dumps(dict(firm='Other', logo=data_logo())) + '\n', seen)
+        self.assertNotIn('data:', (home / 'plan.yaml').read_text(encoding='utf-8'))
         mark = model.load(home / 'plan.yaml').brand
         self.assertEqual(mark['path'].parent.name, 'brand')
-        copy = workspace.create(self.top / 'projects', 'Copy', (home / 'plan.yaml').read_text(), home)
+        copy = workspace.create(self.top / 'projects', 'Copy', (home / 'plan.yaml').read_text(encoding='utf-8'), home)
         self.assertEqual(model.load(self.top / 'projects' / copy / 'plan.yaml').brand['logo'], mark['logo'])
 
     def test_studio_uses_it_and_reports_a_broken_one(self):
@@ -103,10 +103,10 @@ class Firm(unittest.TestCase):
         desk = studio.Desk(places.Shelf(home.parent, firm=self.folder), None)
         desk.save_firm(json.dumps(dict(firm='Acme </script>')))
         session = desk.studio('flat')
-        self.assertIn(b'Acme &lt;/script&gt;', session.build(STARTER.read_text())[0])
+        self.assertIn(b'Acme &lt;/script&gt;', session.build(STARTER.read_text(encoding='utf-8'))[0])
         self.assertNotIn(b'Acme </script>', session.editor())
         self.assertNotIn(b'Acme </script>', desk.home())
-        (self.folder / 'firm.yaml').write_text('colour: red')
+        (self.folder / 'firm.yaml').write_text('colour: red', encoding='utf-8')
         self.assertIn(b'cannot be used', desk.home())
         self.assertTrue(session.editor())                  # still possible to edit
         job = json.dumps(dict(version=workspace.version(home / 'plan.yaml')))
@@ -117,10 +117,10 @@ class Firm(unittest.TestCase):
 
     def test_command_line(self):
         firm.save(self.top / 'data/firm', dict(firm='Acme'))
-        run = lambda *a: subprocess.run([sys.executable, ROOT / 'build.py', *a], capture_output=True, text=True, env={**os.environ, 'PLAN2TOUR_HOME': str(self.top / 'data')})
+        run = lambda *a: subprocess.run([sys.executable, ROOT / 'build.py', *a], capture_output=True, text=True, encoding='utf-8', env={**os.environ, 'PLAN2TOUR_HOME': str(self.top / 'data')})
         self.assertEqual(run('--new', 'Flat').returncode, 0)
         self.assertEqual(run('flat').returncode, 0)
-        self.assertIn('<span>Acme</span>', (self.top / 'data/projects/flat/output/flat-tour.html').read_text())
+        self.assertIn('<span>Acme</span>', (self.top / 'data/projects/flat/output/flat-tour.html').read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':

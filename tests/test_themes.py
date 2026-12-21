@@ -18,7 +18,7 @@ class InteriorThemes(unittest.TestCase):
             page = Path(folder) / 'editor.html'
             editor.write(model.load(path), page)
             drafts = json.loads(subprocess.check_output(
-                ['node', ROOT / 'tests/editor.cjs', page, 'themes'], text=True, timeout=60))
+                ['node', ROOT / 'tests/editor.cjs', page, 'themes'], text=True, encoding='utf-8', timeout=60))
             self.assertEqual(len(drafts), 9)
             for draft in drafts:
                 plan = model.parse(model.read_yaml(draft), path)

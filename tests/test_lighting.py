@@ -14,7 +14,7 @@ from plan2tour.bake.blender_lighting import set_daylight
 class LightingTests(unittest.TestCase):
     def test_lighting_reaches_every_level_and_viewer(self):
         path = Path(__file__).resolve().parents[1] / 'projects/reef-house/plan.yaml'
-        raw = yaml.safe_load(path.read_text())
+        raw = yaml.safe_load(path.read_text(encoding='utf-8'))
         raw.update(sun=[1, 2, -3], lighting=dict(direct=.85, softness=.6, exposure=1.2))
         building = model.parse(raw, path)
         self.assertGreater(len(building.floors), 1)
@@ -24,14 +24,14 @@ class LightingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             html = Path(folder) / 'tour.html'
             web.write(building, html)
-            text = html.read_text()
+            text = html.read_text(encoding='utf-8')
             plan = json.JSONDecoder().raw_decode(text.split('const PLAN=', 1)[1])[0]
             self.assertEqual(plan['lighting'], raw['lighting'])
             self.assertIn('function createDaylight(', text)
 
     def test_unknown_lighting_key_lists_options(self):
         path = Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml'
-        raw = yaml.safe_load(path.read_text())
+        raw = yaml.safe_load(path.read_text(encoding='utf-8'))
         raw['lighting'] = {'sunlight': 1}
         with self.assertRaises(model.PlanError) as caught:
             model.parse(raw, path)

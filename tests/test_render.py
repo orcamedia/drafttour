@@ -58,7 +58,7 @@ class RoomViews(unittest.TestCase):
                     if shot['pano']:
                         self.assertIn(b'equirectangular', image.info['xmp'])
             render.gallery('A </script> test', out, shots)
-            html = (out/'gallery.html').read_text()
+            html = (out/'gallery.html').read_text(encoding='utf-8')
             self.assertNotIn('A </script>', html)
             self.assertNotIn('<script src=', html)
             self.assertIn('data:image/jpeg;base64,', html)

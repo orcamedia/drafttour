@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class Pricing(unittest.TestCase):
     def test_validation(self):
         path = ROOT / 'projects/_starter/plan.yaml'
-        raw = yaml.safe_load(path.read_text())
+        raw = yaml.safe_load(path.read_text(encoding='utf-8'))
         for settings in [None, {'currency': 'usd'}, {'tax': 101}, {'installation': -1},
                          {'other': float('inf')}, {'prices': {'type:bed': 1.001}},
                          {'prices': {'sofa': 5}}, {'share': 'yes'}, {'budget': True}, {'unknown': 5}]:
@@ -30,7 +30,7 @@ class Pricing(unittest.TestCase):
             with self.subTest(project=name), tempfile.TemporaryDirectory() as folder:
                 page = Path(folder) / 'editor.html'
                 editor.write(model.load(path), page)
-                draft = subprocess.check_output(['node', ROOT/'tests/editor.cjs', page, 'pricing'], text=True, timeout=45)
+                draft = subprocess.check_output(['node', ROOT/'tests/editor.cjs', page, 'pricing'], text=True, encoding='utf-8', timeout=45)
                 m = model.parse(model.read_yaml(draft), path)
                 self.assertEqual(m.pricing['budget'], 123456.78)
                 self.assertEqual(m.pricing['currency'], 'MVR')
@@ -43,12 +43,12 @@ class Pricing(unittest.TestCase):
             out = Path(folder)
             (out/'plan.png').write_bytes(b'png')
             (out/'plan.pdf').write_bytes(b'pdf')
-            (out/'tour.html').write_text('tour')
+            (out/'tour.html').write_text('tour', encoding='utf-8')
             dest = out/'client.html'
 
             def build():
                 packet.write(m, dest, out/'tour.html', [(out, 'plan')])
-                return json.loads(re.search(r'<script id="payload" type="application/json">(.*?)</script>', dest.read_text())[1])
+                return json.loads(re.search(r'<script id="payload" type="application/json">(.*?)</script>', dest.read_text(encoding='utf-8'))[1])
 
             self.assertNotIn('pricing', build())
             m.pricing['share'] = True
