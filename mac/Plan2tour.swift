@@ -104,8 +104,14 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
         if quitting { return NSApp.reply(toApplicationShouldTerminate: true) }
         let usual = ["Open http://", "Projects are kept in ", "127.0.0.1 - - ", "Job: "]
         let lines = said.split(separator: "\n").filter { line in !usual.contains { line.hasPrefix($0) } }.suffix(4).joined(separator: "\n")
-        show("Studio stopped. Your saved projects are safe.\n\(lines)", button: "Start again")
-        window.makeKeyAndOrderFront(nil)
+        unsaved { unsaved in
+            if unsaved == true {                           // the plan stays on screen, so that it can still be exported
+                return self.ask("alert", "Studio stopped", "Your plan has changes that are not saved. Choose Export YAML to keep them, then close Plan2tour and open it again.",
+                                "OK", nil, in: self.window) { _ in }
+            }
+            self.show("Studio stopped. Your saved projects are safe.\n\(lines)", button: "Start again")
+            self.window.makeKeyAndOrderFront(nil)
+        }
     }
 
     @objc func retry() {
@@ -125,11 +131,12 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
     // MARK: quitting, which asks only when something would be lost
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard let studio, studio.isRunning else { return .terminateNow }
-        if quitting { return .terminateLater }
+        let running = studio?.isRunning == true
+        if quitting && running { return .terminateLater }
         // Logging out or shutting down must not wait for an answer.
         let shutdown = NSAppleEventManager.shared().currentAppleEvent?.attributeDescriptor(forKeyword: AEKeyword(kAEQuitReason)) != nil
-        if !agreed && !shutdown {                          // the page has to say whether the plan is saved: quit again when that is known
+        // The page has to say whether the plan is saved: quit again when that is known. A plan can be on screen after Studio stopped.
+        if !agreed && !shutdown && (running || waiting.isHidden) {
             if !asking {
                 asking = true
                 unsaved { unsaved in
@@ -146,6 +153,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
             }
             return .terminateCancel
         }
+        guard running, let studio else { return .terminateNow }
         quitting = true
         show("Stopping…")
         try? keep?.fileHandleForWriting.close()
@@ -155,7 +163,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
 
     /// Whether the plan on screen has changes that are not saved. nil: the page did not answer in time.
     func unsaved(_ then: @escaping (Bool?) -> Void) {
-        guard address != nil, waiting.isHidden else { return then(false) }
+        guard waiting.isHidden else { return then(false) }  // no page of Studio is on screen
         var open = true
         let answer = { (value: Bool?) in if open { open = false; then(value) } }
         web.evaluateJavaScript("typeof unsavedWork==='function'&&unsavedWork()") { result, _ in answer(result as? Bool ?? false) }
@@ -192,7 +200,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
     /// Studio's own pages and what they make stay in the app. Everything else belongs in the browser.
     func ours(_ url: URL) -> Bool {
         if ["blob", "about", "data"].contains(url.scheme) { return true }
-        return url.scheme == "http" && address != nil && url.host == address?.host && url.port == address?.port
+        guard let studio = address ?? shown else { return false }  // shown: Studio stopped and its last page is still there
+        return url.scheme == "http" && url.host == studio.host && url.port == studio.port
     }
 
     func outside(_ url: URL) {
@@ -507,7 +516,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
 }
 
 #if CHECK
-// For tests/mac_window.py, which tries the real window. Only mac/build.sh … check builds this in.
+// For tests/app_window.py, which tries the real window. Only mac/build.sh … check builds this in.
 // Commands arrive as the file "in" of the folder PLAN2TOUR_CHECK names, answers leave as "out", and questions are answered from "answers.json".
 extension App {
     /// The answer to a question that a person would get. nil: this is no trial, so ask the person.

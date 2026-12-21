@@ -1,6 +1,6 @@
 #!/bin/bash
 # Make the Mac app and its disk image in dist/. Usage: mac/build.sh [arm64|x86_64] [check]
-# check: an app that tests/mac_window.py can try, because it lets a script press its menus and answer its questions. It gets no disk image.
+# check: an app that tests/app_window.py can try, because it lets a script press its menus and answer its questions. It gets no disk image.
 # Needs uv and Apple's Command Line Tools. The app is not signed with an Apple developer account.
 # It works in a new temporary folder and deletes nothing: only what the app needs is copied into it.
 set -euo pipefail
@@ -50,7 +50,7 @@ done
 iconutil -c icns "$work/Plan2tour.iconset" -o "$inside/Plan2tour.icns"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
-if [[ -n "$check" ]]; then echo "Try it with: .venv/bin/python tests/mac_window.py $app"; exit; fi
+if [[ -n "$check" ]]; then echo "Try it with: .venv/bin/python tests/app_window.py $app"; exit; fi
 
 echo "Disk image"
 ln -s /Applications "$work/image/Applications"

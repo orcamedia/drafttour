@@ -1,6 +1,9 @@
 # Make the Windows app and its installer in dist\. Needs uv, git, Inno Setup 6 and a C++ compiler (g++ or clang++).
 # It works in a new temporary folder and deletes nothing: only what the app needs is copied into it.
+# -Check <file>: also make, as that file, an app that tests/app_window.py can try. It runs beside the installed Plan2tour.exe.
+param([string]$Check)
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 $PSNativeCommandUseErrorActionPreference = $true
 Set-Location (Join-Path $PSScriptRoot '..')
 $version = Get-Date -Format 'yyyy.M.d'
@@ -43,7 +46,17 @@ Pop-Location
 
 Write-Host 'App'
 & "$app\python\python.exe" -c "import sys; from PIL import Image; Image.open(sys.argv[1]).save(sys.argv[2], sizes=[(s, s) for s in (16, 24, 32, 48, 64, 128, 256)])" mac/icon.png "$work\Plan2tour.ico"
-& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /target:winexe /optimize /platform:x64 "/win32icon:$work\Plan2tour.ico" "/out:$app\Plan2tour.exe" windows\Plan2tour.cs
+# WebView2 shows Studio's pages in the window. Windows has the browser part of it; this is Microsoft's small library that talks to it.
+$webview = '1.0.4402.50'
+Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/$webview/microsoft.web.webview2.$webview.nupkg" -OutFile "$work\webview2.zip"
+if ((Get-FileHash "$work\webview2.zip" -Algorithm SHA256).Hash -ne 'ce932a5fc2e49a050839434eec3d31f8ff0b7cb8e2ffcc79cb541b256f4b1f2b') { throw 'The WebView2 library is not the file this script was written for.' }
+Expand-Archive "$work\webview2.zip" "$work\webview2"
+Copy-Item "$work\webview2\lib\net462\Microsoft.Web.WebView2.Core.dll", "$work\webview2\lib\net462\Microsoft.Web.WebView2.WinForms.dll", "$work\webview2\runtimes\win-x64\native\WebView2Loader.dll" $app
+Copy-Item "$work\webview2\LICENSE.txt" "$app\WebView2 licence.txt"
+$csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+$how = '/nologo', '/codepage:65001', '/target:winexe', '/optimize', '/platform:x64', "/win32icon:$work\Plan2tour.ico", "/r:$app\Microsoft.Web.WebView2.Core.dll", "/r:$app\Microsoft.Web.WebView2.WinForms.dll"
+& $csc @how "/out:$app\Plan2tour.exe" windows\Plan2tour.cs
+if ($Check) { & $csc @how /define:CHECK /r:System.Web.Extensions.dll "/out:$Check" windows\Plan2tour.cs }
 
 Write-Host 'Installer'
 $inno = (Get-Command iscc -ErrorAction SilentlyContinue).Source

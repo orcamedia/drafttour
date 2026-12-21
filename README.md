@@ -30,15 +30,23 @@ so does a tour or a built file that you open. Closing the window quits the app.
   [kept somewhere else](#where-projects-are-kept) either way.
 - Quitting asks first when your plan has changes that are not saved, or when pictures or light are still being made.
 - A download asks where to save it. Web addresses open in your browser, and **File → Open in Browser** shows Studio there too.
+- If Studio ever stops while your plan has changes, the plan stays on screen: choose **Export YAML** to keep them. The Windows app
+  does the same.
 - Room pictures work at once. The tour check needs Google Chrome, and realistic light needs [Blender](https://www.blender.org) 5.
 - Publishing to GitHub and the other options of `build.py` need the folder version below.
 
 **The Windows app** (Windows 10 or 11, 64-bit) is an installer of about 100 MB. It is new too, so there is no download page yet: open the
 [latest Windows run](https://github.com/orcamedia/plan2tour/actions/workflows/windows.yml) while signed in to GitHub, download
-**Plan2tour-windows** at the bottom, and open the installer in it. It needs no administrator.
+**Plan2tour-windows** at the bottom, and open the installer in it. It needs no administrator. Studio opens in the app's own
+window, and so does a tour or a built file that you open. Closing the window quits the app.
 
 - The installer is not signed yet, so Windows may say that it protected your PC. Choose **More info**, then **Run anyway**.
-- Closing the Plan2tour window stops Studio. To update, run a newer installer. To remove it, use **Settings → Apps**.
+- To update, run a newer installer. To remove it, use **Settings → Apps**. Your projects are
+  [kept somewhere else](#where-projects-are-kept) either way.
+- Closing asks first when your plan has changes that are not saved, or when pictures or light are still being made.
+- A download asks where to save it, and web addresses open in your browser.
+- The window is shown by WebView2, the part of Microsoft Edge that Windows 11 has and Windows 10 nearly always has. On a PC without
+  it, Studio opens in your browser as before; then keep the small Plan2tour window open while you work.
 - The tour check uses Chrome or Edge, so nothing has to be installed. Realistic light needs Blender 5. **View on headset** needs
   `openssl`, which Windows does not have; putting the tour on an `https://` web host works instead.
 
@@ -1217,7 +1225,7 @@ Start the app with `PLAN2TOUR_INSPECT=1` in its environment to look at its pages
 To try the window as a person would, make an app that a script can drive, and run the script on it:
 
     mac/build.sh arm64 check
-    .venv/bin/python tests/mac_window.py /path/it/printed/Plan2tour.app
+    .venv/bin/python tests/app_window.py /path/it/printed/Plan2tour.app
 
 It opens a project, chooses a file, downloads, opens a tour, and checks every question the app asks before work is lost.
 The window shows on your screen meanwhile. This app gets no disk image, because it is not for giving away.
@@ -1228,7 +1236,17 @@ GitHub does this for every pull request: see `.github/workflows/windows.yml`. On
 [uv](https://docs.astral.sh/uv/), git, [Inno Setup 6](https://jrsoftware.org/isinfo.php) and a C++ compiler (g++ or clang++), run `windows/build.ps1` in
 PowerShell 7. The installer is written to `dist/`.
 
-`windows/Plan2tour.cs` is the window, `Plan2tour.iss` the installer. What Studio says is in `%LOCALAPPDATA%\Plan2tour\log.txt`.
+`windows/Plan2tour.cs` is the window, `Plan2tour.iss` the installer. The window shows Studio with WebView2, which is the engine of
+Microsoft Edge. The build downloads Microsoft's library for it, checks that it is the expected file, and puts it beside the app with its
+licence. What Studio says is in `%LOCALAPPDATA%\Plan2tour\log.txt`. Start the app with `PLAN2TOUR_INSPECT=1` in its environment to look
+at its pages with the developer tools (F12).
+
+The same script as on the Mac tries the window as a person would. It needs an app that a script can drive, beside the installed one:
+
+    windows/build.ps1 -Check "$env:LOCALAPPDATA\Programs\Plan2tour\Plan2tour-check.exe"
+    python tests/app_window.py "$env:LOCALAPPDATA\Programs\Plan2tour\Plan2tour-check.exe"
+
+`windows/try.ps1` starts the installed app itself, and also once as on a PC without WebView2.
 To try a finished Mac or Windows app from start to end, run `tests/packaged.py`.
 
 ## Licence and credits

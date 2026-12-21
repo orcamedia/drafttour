@@ -37,13 +37,30 @@ jobs:
         with: {python-version: '3.13'}
       - run: pip install uv==0.11.23 playwright==1.66.1
       - run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --no-progress -y }
-      - run: windows/build.ps1
+      - name: WebView2, which shows the window
+        run: |
+          $id = 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          function Found { ("HKLM:\SOFTWARE\WOW6432Node\$id", "HKCU:\Software\$id" | ForEach-Object { (Get-ItemProperty $_ -ErrorAction SilentlyContinue).pv } | Where-Object { $_ -and $_ -ne '0.0.0.0' } | Select-Object -First 1) }
+          if (-not (Found)) {
+            Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile "$env:RUNNER_TEMP\webview2-setup.exe"
+            Start-Process "$env:RUNNER_TEMP\webview2-setup.exe" '/silent /install' -Wait
+          }
+          if (-not (Found)) { throw 'WebView2 is not on this computer' }
+          "WebView2 $(Found)"
+      - run: windows/build.ps1 -Check "$env:RUNNER_TEMP\Plan2tour-check.exe"
       - name: Install
         run: |
           $setup = Get-ChildItem dist -Filter *.exe | Select-Object -First 1
           $done = Start-Process $setup.FullName '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
           if ($done.ExitCode) { throw "The installer ended with $($done.ExitCode)" }
       - run: windows/try.ps1
+      - name: The window, tried as a person would
+        run: |
+          $check = "$env:LOCALAPPDATA\Programs\Plan2tour\Plan2tour-check.exe"
+          Copy-Item "$env:RUNNER_TEMP\Plan2tour-check.exe" $check
+          python tests/app_window.py $check dist\window
+          Remove-Item $check
+        env: {PYTHONUTF8: 1}
       - run: playwright install chromium
       - run: python tests/packaged.py "$env:LOCALAPPDATA\Programs\Plan2tour"
         env: {PYTHONUTF8: 1}
