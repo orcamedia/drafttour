@@ -533,8 +533,19 @@ Small things such as a vase or a lamp land on top of the furniture you drop them
 again when you drag them off it. Fans and pendants go up to the ceiling. Pictures and mirrors get their usual height, so place
 them against a wall.
 
-Kitchen units are placed one by one here. Wall units and the cooker hood hang 1500 mm above the floor, so you can place
-them over other units. To fit a whole row to a wall, use a list of units in the plan file instead.
+**Kitchen & bathroom cabinetry** creates a whole run as one object. Start with a kitchen or bathroom vanity,
+choose each base and what hangs above it, and use the arrows to move units with their matching wall fittings.
+The front view updates as you work. Add up to 12 units. Tall units leave no room for a wall cabinet.
+The vanity uses the library sink and an arched mirror. Upper fittings start 1500 mm above the floor.
+
+Set the total width and depth in mm. Width scales all units together. **Standard width** restores the sum
+of the library widths. Select **Add to plan**, then drag and rotate the run to face the room. Check clearance
+around doors, windows and sloped ceilings in Walk. Select the run and choose **Edit cabinetry** to revise it.
+Changing the preset resets the draft. Cancel leaves the plan untouched.
+
+Runs use the existing `model` and `above` lists and count as one item in the estimate. Existing rows with
+custom models, base gaps or independently positioned upper units can still be moved as a group. Edit those
+lists in YAML to preserve their spacing.
 
 The editor includes the whole library for offline use. YAML stores placements and model
 names. Generated tours embed only the models the plan uses.
