@@ -32,13 +32,24 @@ function referenceLayer(){
   const scale=Number(ref.mm_per_px),[ox,oy]=ref.origin_px;
   return `<image pointer-events="none" x="${-ox*scale}" y="${-oy*scale}" width="${img.naturalWidth*scale}" height="${img.naturalHeight*scale}" opacity="${+$('opacity').value/100}" href="${escapeText(img.previewURL||ref.image)}"/>`;
 }
-function newSheet(name,width,height){
-  const outline=[[0,0],[width,0],[width,height],[0,height]],center=[width/2,height/2];
-  const doc={name,outline,walls:[],rooms:[{name:'Room 1',rects:[[0,0,width,height]]}]};
+function newSheet(name,width,height,shape=null){ // shape: the outline when it is not a rectangle
+  const outline=shape||[[0,0],[width,0],[width,height],[0,height]], center=pointInside(outline,[width/2,height/2]);
+  const doc={name,outline,walls:[],rooms:[shape?{name:'Room 1',shape}:{name:'Room 1',rects:[[0,0,width,height]]}]};
   const model={X:width,Y:height,level:0,title:'',outline,floor:[[outline]],roof:[[outline]],stairs:[],voids:[],
     columns:[],partitions:[],items:[],windows:[],doors:[],hoods:[],fittings:[],leans:[],palette:{},
     rooms:[{pin:center,spot:center}],ceil:2700,doorH:2100,start:{at:center,look:[width/2,0]}};
   return {doc,model};
+}
+// A point in the shape, as close to the given one as can be.
+function pointInside(ring,p){
+  if(insideRing(ring,p)) return p;
+  let best=null, far=Infinity;
+  const [x0,y0,x1,y1]=bounds(ring), step=Math.max(x1-x0,y1-y0)/40;
+  for(let y=y0+step/2;y<y1;y+=step) for(let x=x0+step/2;x<x1;x+=step){
+    const d=Math.hypot(x-p[0],y-p[1])-edgeDistance(ring,[x,y]);
+    if(d<far&&insideRing(ring,[x,y])){far=d;best=[x,y];}
+  }
+  return best||p;
 }
 // The box around walls and openings, or null.
 function spread(g){
@@ -50,8 +61,10 @@ function fitPlan(){
   const [x,y,b,d]=spread(plan).map(Math.round), width=b-x, height=d-y;
   if(width<500||height<500) return $('hint').textContent='Trace walls on at least two sides first';
   edit(()=>{
-    const {doc,model}=newSheet(all.name,width,height), moved=movedPlan(all,-x,-y);
-    const rooms=moved.rooms.flatMap(r=>{
+    const moved=movedPlan(all,-x,-y), shape=footprint(moved.walls), fits=shape&&bounds(shape).every((v,i)=>Math.abs(v-[0,0,width,height][i])<=1);
+    const {doc,model}=newSheet(all.name,width,height,fits?shape:null);
+    const whole=moved.rooms.length===1&&!moved.rooms[0].shape&&moved.rooms[0].rects.length===1&&moved.rooms[0].rects[0][2]-moved.rooms[0].rects[0][0]>=width;
+    const rooms=whole?[]:moved.rooms.flatMap(r=>{
       if(r.shape) return [r];
       const rects=r.rects.map(([i,j,k,l])=>[Math.max(i,0),Math.max(j,0),Math.min(k,width),Math.min(l,height)]).filter(([i,j,k,l])=>k-i>1&&l-j>1);
       return rects.length?[{...r,rects}]:[];
@@ -62,20 +75,20 @@ function fitPlan(){
     show();
   });
   $('fit').click();
-  $('hint').textContent='The plan is now '+dimensionsLabel(width,height);
+  $('hint').textContent='The plan is now '+dimensionsLabel(width,height)+(all.outline.length>4?', with the shape of its walls':'');
 }
 function applyImport(spec){
-  const {fresh,name,walls,reference,width,height,left,top}=spec;
+  const {fresh,name,walls,reference,width,height,left,top,shape}=spec;
   if(fresh&&(width<500||height<500||width>200000||height>200000||width*height>2e9))
     throw Error('Choose a drawing between 0.5 and 200 m per side, up to 2,000 m², or add it to this floor.');
   let shifted=walls.map(w=>Array.isArray(w)?slide(w,left,top):{...w,path:w.path.map(([x,y])=>[x+left,y+top])});
   const partitions=(spec.partitions||[]).map(o=>({...o,line:slide(o.line,left,top)}));
   const openings=Object.fromEntries(['doors','windows'].map(key=>[key,(spec[key]||[]).map(o=>o.line?{...o,line:slide(o.line,left,top)}:{...o,at:slide(o.at,left,top)})]));
-  if(!fresh&&walls.length){
+  if(walls.length&&(!fresh||shape)){
     // Only the walls have to fit, not the margin of the image. Measuring from pixels can be a little off: trim that.
-    const [a,b,c,d]=spread({walls:shifted,...openings}), over=Math.round(Math.max(-a,-b,c-M.X,d-M.Y));
-    if(over>100) throw Error('The walls extend '+over+' mm past this floor. Adjust the scale, units or offsets, or choose a new draft.');
-    const trim=([i,j,k,l])=>[Math.max(i,0),Math.max(j,0),Math.min(k,M.X),Math.min(l,M.Y)];
+    const X=fresh?width:M.X, Y=fresh?height:M.Y, [a,b,c,d]=spread({walls:shifted,...openings}), over=Math.round(Math.max(-a,-b,c-X,d-Y));
+    if(over>100&&!fresh) throw Error('The walls extend '+over+' mm past this floor. Adjust the scale, units or offsets, or choose a new draft.');
+    const trim=([i,j,k,l])=>[Math.max(i,0),Math.max(j,0),Math.min(k,X),Math.min(l,Y)];
     if(over>0){
       shifted=shifted.map(w=>Array.isArray(w)?trim(w):w).filter(w=>!Array.isArray(w)||w[2]-w[0]>1&&w[3]-w[1]>1);
       for(const key in openings) openings[key]=openings[key].map(o=>o.line?o:{...o,at:trim(o.at)}).filter(({at})=>!at||at[2]-at[0]>1&&at[3]-at[1]>1);
@@ -84,7 +97,7 @@ function applyImport(spec){
   mode(false);
   remember();
   if(fresh){
-    const sheet=newSheet(name,width,height);
+    const sheet=newSheet(name,width,height,shape||null);
     if(all.brand) sheet.doc.brand=all.brand; // the firm stays the same on a new drawing
     all=sheet.doc;sheetModel=sheet.model;models=[sheetModel];floor=0;plan=all;
   }
@@ -217,9 +230,16 @@ function importSpec(){
     if(pendingFile.scale!==k) delete pendingFile.matches;
     const found=selectedGeometry(pendingFile.matches||[]), box=spread(found);
     const size={left,top,width:Math.round(image.naturalWidth*k),height:Math.round(image.naturalHeight*k)};
-    if(fresh&&box&&box[2]-box[0]>=500&&box[3]-box[1]>=500) // the building is what the walls enclose, not the whole sheet
-      Object.assign(size,{left:-box[0],top:-box[1],width:box[2]-box[0],height:box[3]-box[1]});
-    return {...spec,...found,...size,reference:{image:image.src,mm_per_px:k,origin_px:[-size.left/k,-size.top/k]}};
+    let shape=null;
+    if(fresh&&box&&box[2]-box[0]>=500&&box[3]-box[1]>=500){ // the building is what the walls enclose, not the whole sheet
+      shape=footprint(found.walls);
+      const edge=shape&&bounds(shape);
+      if(edge&&edge.every((v,i)=>Math.abs(v-box[i])<=1000)) shape=shape.map(([x,y])=>[x-edge[0],y-edge[1]]); // bits of line that stick out are cut off
+      else shape=null;
+      const [a,b,c,d]=edge&&shape?edge:box;
+      Object.assign(size,{left:-a,top:-b,width:c-a,height:d-b});
+    }
+    return {...spec,...found,...size,shape,reference:{image:image.src,mm_per_px:k,origin_px:[-size.left/k,-size.top/k]}};
   }
   return {...spec,...drawingWalls(dxf,$('cadLayer').value,+$('units').value,numeric('thickness'),$('styleMode').value==='fill')};
 }
