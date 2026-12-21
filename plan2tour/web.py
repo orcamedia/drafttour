@@ -66,6 +66,8 @@ def data(m, floors=()):
         _, outline, detail = SYMBOLS[i.type](i.w, i.l, i.opts)
         return dict(type=i.type, x=i.x, d=i.d, w=i.w, l=i.l, turn=i.turn, angle=i.angle, added=i.added, svg=svg(outline), detail=svg(detail), **({'model': i.model} if i.model else {}), **i.opts)
     special = {}                                           # only in plans that have them, so that other plans keep their light
+    if m.low_walls:
+        special.update(fullWalls=polys(m.full_walls), lowWalls=[dict(height=h, polys=polys(g)) for g, h in m.low_walls])
     if m.tall: special |= dict(tops=[dict(polys=polys(s), plane=p) for s, p in m.tops], caps=[dict(polys=polys(s), plane=p) for s, p in m.caps], rises=m.rises)
     if m.lifts: special['lifts'] = [lifts.data(l) for l in m.lifts]
     if m.opens: special['open'] = [dict(polys=polys(r.hole), rise=m.height, top=r.top) for r in m.opens]

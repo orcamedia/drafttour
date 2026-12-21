@@ -10,6 +10,10 @@ concurrency:
   cancel-in-progress: true
 jobs:
   tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        files: ['test_[a-l]*.py', 'test_[m-z]*.py', 'editor_browser.py']
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
@@ -21,9 +25,7 @@ jobs:
         with: {node-version: 24}
       - run: pip install -r requirements.txt
       - run: playwright install chromium
-      - run: python -m unittest discover -s tests
-      - if: ${{ !cancelled() }}
-        run: python -m unittest discover -s tests -p editor_browser.py
+      - run: python -m unittest discover -s tests -p '${{ matrix.files }}'
 
   app:
     runs-on: windows-2025

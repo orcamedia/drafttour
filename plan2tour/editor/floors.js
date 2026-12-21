@@ -276,6 +276,7 @@ function syncLevels(){
   $('levelName').value=M.title;
   $('levelHeight').value=levelRise(floor);
   $('stairTools').hidden=top;
+  $('addAndDraw').hidden=!top;
   $('floorNote').textContent=top?'Add a floor above this one, then connect them from here.'+(foundStairs().length?' The scan shows '+(foundStairs().length>1?foundStairs().length+' staircases.':'a staircase.'):''):'';
   if(!top){
     const stairs=plan.stairs||[], found=foundStairs();

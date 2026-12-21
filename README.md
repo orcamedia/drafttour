@@ -334,11 +334,53 @@ The cutaway leaves the ceiling open to show how sunlight moves across the floor.
 
 A building with several floors has a floor menu.
 
+### Draw on an imported plan
+
+The **Draw on plan** controls at the top of the sidebar open the current floor
+with its reference image and objects. Tap to place points. Drag a point to
+adjust it or select it and enter X and Y in millimetres. The grid sets the
+rounding step. **Undo point** removes the last point. Cancel discards the sketch.
+
+- **Walls** draws a connected run. Tap a starting point and each corner. Turn
+  off **Orthogonal** to draw freely or hold Shift to constrain a segment.
+  To draw an exact segment, enter its length and clockwise angle from the right
+  (0° right, 90° down), then choose **Add segment**. Typed angles override
+  the orthogonal setting. **Close loop** connects back to the first point.
+  Set the thickness and height, then choose **Add walls**. Undo removes the
+  entire run. Each segment can be selected and edited independently.
+- **Footprint** traces a replacement outer boundary. Tap each corner once in
+  order. Check the closing edge, side lengths and area before applying. If the
+  floor has a single room matching its outline, the room can follow the trace.
+  On an empty floor you can also generate perimeter walls inside the trace.
+  Existing walls stay in place. Resize rooms that extend beyond the new outline
+  before applying a smaller footprint.
+- **Partition** takes two endpoints. Choose glass or a solid partition and
+  optionally enter the width of a centred opening. After adding it, drag its
+  handles or use **Add gap** for further openings.
+- **Stairs** takes two opposite corners on the lower floor. If the floor above
+  is missing, choose **Add blank floor above & draw stairs**. The new floor is
+  a separate undoable change and stays if you cancel the sketch. Choose
+  **Review stairs**, adjust shape and direction, then **Add stairs** to check
+  the landings and routes. Use **Draw area on plan** in the floors panel to
+  redraw an existing stair or lift before updating it.
+
+Check both floors in **Walk**, then save the project in Studio or export a
+draft. **Generate Tour** uses the edited footprint, partitions and staircases.
+
 ### Reshape walls, partitions and the building
 
-- **Walls.** Select one and drag the round handles at its ends. A wall at an angle has a handle at every bend, and fields
-  for its length, angle and thickness. **Add bend** adds another point. Doors and windows in it move along, and a change
-  that leaves no room for them is refused. Choose **Wall at an angle** under **Add to plan** for a new one.
+- **Walls.** Drag a wall to move it or drag a round handle to move an end.
+  Enter **Length** to extend a straight wall from its first point, or set
+  **Angle**, **Thickness** and **Height**. Heights below the ceiling are
+  stored on path walls as `height` in mm. Keep walls with openings full height.
+  Use **Walk** to check the actual height. The cutaway caps walls at 1050 mm.
+- **Split** uses the distance from the first end. Leave at least 100 mm on
+  either side and split outside openings. **Join** combines touching collinear
+  segments of matching height and thickness. **Add bend** inserts a path point.
+- **Keep wall joints and room edges linked** moves shared endpoints, stretches
+  perpendicular walls that meet a straight wall, and resizes matching rectangular
+  room edges when the wall slides. Uncheck it to detach the wall. Attached doors
+  and windows follow either way. Use **Rooms** for other boundary changes.
 - **Partitions.** Drag the ends, and drag the small handles to change where you can walk through. **Add gap** makes
   another opening. A thickness of 0 is a glass screen, 40 mm or more a solid wall. Drag a door onto a partition to place it
   there. It becomes a glass door and moves along with the partition.
@@ -557,9 +599,28 @@ tiled rooms. **Restore original** brings the original finishes and room tiles ba
 Use the colour picker for paint or tint, and adjust pattern repeat size in metres and
 rotation in degrees. Undo and redo include material changes.
 
-**Upload texture** accepts PNG, JPEG or WebP up to 16 MB. Use a seamless square image.
-The editor saves a square JPEG up to 1024 pixels wide inside the exported YAML and tour.
-Anyone with the tour can access the embedded texture.
+The **Material library** includes 21 swatches. Search by name or type, such as
+wood, paint or tile. **Used in this project** lists finishes from every level.
+Select a swatch to copy that finish onto the current target. After adjusting
+the tint, repeat width or rotation, choose **Save a copy** and give it a name.
+
+**Upload or drop textures** accepts up to 20 PNG, JPEG or WebP files at once,
+up to 16 MB each. Drop them into the Materials panel, onto a surface button or
+onto the 3D model while the panel is open. A single file applies immediately.
+A batch goes into **Saved materials** for you to choose from. Use a seamless
+image for the best result. The editor converts it to a JPEG with a maximum
+long edge of 1024 pixels, keeps its proportions and fills transparency with
+white. Repeat width is the real-world width of one copy before rotation.
+
+**Saved materials** uses local browser storage. The collection is shared by
+projects opened at the same site in that browser profile. Opening an HTML
+file directly can limit storage. If storage is unavailable or full, new
+samples last only in the current tab. Use **Edit** under a saved swatch to
+rename or remove it. Removing a swatch leaves applied finishes intact.
+
+Export the plan to keep its applied finishes independently of the library.
+The YAML and tour include applied texture images, so anyone with the files
+can access them. Unused library samples stay in your browser.
 
 ### Adjust sunlight and shadows
 
@@ -782,11 +843,33 @@ A room drawn with `shape` has a handle on each corner. It cannot get extra parts
 Room boundaries define floor regions. Walls, openings and independently annotated measurements
 stay in place. Check for overlaps with adjoining rooms and walls after moving a boundary.
 
-Choose **Dimensions** to select a measurement. Drag the line to reposition it and drag either
-endpoint to change its span. The sidebar accepts an exact start, end, length or line position.
-Changing length holds the start fixed.
-A dimension at an angle has a length and an offset from the two points it measures. **Horizontal** and **Vertical** add dimensions at the
-centre of the view. Use **Fit** to bring off-screen measurements into view.
+### Measure and place dimensions
+
+Choose **Measure** in the toolbar and tap two points. **Tape** shows the
+distance, changes in X and Y, and the angle clockwise from the right.
+Tap again to start a new reading. Choose **Place line** and tap where the
+label should go to save the measurement as an aligned dimension.
+
+Under **Dimensions** you can also choose a tool directly.
+
+- **Horizontal** and **Vertical** measure the distance along one axis.
+  **Aligned dimension** measures the direct distance at any angle. Pick
+  the two points, then tap a third time to set the offset of the line.
+- **Area** measures a polygon. Tap corners in order, then tap the first point
+  again or choose **Finish area**. The perimeter includes the closing edge.
+  **Undo point** removes the last corner. **Clear** or Escape ends the tool.
+- **Snap to plan** picks nearby corners and edges. Hold Alt to bypass it
+  or Shift to keep a segment horizontal or vertical. The move increment
+  controls grid rounding. Choose mm, m or ft / in for the display. Area
+  uses square metres or square feet. Numeric edits and YAML use millimetres.
+
+Tape and area readings are temporary. Placed dimensions are saved with this
+floor and appear in the tour and CAD output. Select a line and drag its body
+to reposition it. Drag a white end handle to change the span or an orange
+handle to move the measured point. Use the sidebar to enter exact values.
+Changing the length holds the first point fixed. **Insert at view centre**
+adds a horizontal or vertical line without picking points. **Fit** brings
+off-screen measurements into view.
 
 In an editor opened from disk, choose **Export YAML** before closing or reloading; the page warns you if you have not. The downloaded draft contains the plan settings
 without the original comments or formatting. Build it separately to validate the layout and continue editing.

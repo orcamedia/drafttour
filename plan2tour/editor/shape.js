@@ -121,12 +121,7 @@ function carryOpenings(before,next,original,level){
   return '';
 }
 function setPath(i,path,original){
-  const before=original.walls[i], next={...before,path};
-  if(pieces(next).some(([p,q])=>gapTo(p,q)<100)) return 'Keep at least 100 mm between the points of a wall';
-  const lost=carryOpenings(before,next,original,plan);
-  if(lost) return lost+' would no longer fit in this wall';
-  plan.walls[i]=next;
-  return '';
+  return reviseWall(i,{...original.walls[i],path},original);
 }
 // Move one handle from where it was in original. Returns what is wrong, or nothing.
 function reshape(o,handle,dx,dy,original,radius){
@@ -141,8 +136,7 @@ function reshape(o,handle,dx,dy,original,radius){
     });
     if(to){at[side]=to.at;guides.push(to);}
     if(at[axis+2]-at[axis]<50) return {error:'Keep the wall at least 50 mm long',guides:[]};
-    plan.walls[o.i]=at;
-    return {error:'',guides};
+    return {error:reviseWall(o.i,at,original),guides};
   }
   if(handle[0]==='g'){
     const [p,q]=o.points, long=gapTo(p,q), by=((q[0]-p[0])*dx+(q[1]-p[1])*dy)/long, gaps=gapsOf(o.obj), n=parseInt(handle.slice(1),10), end=handle.at(-1)==='a'?0:1;
@@ -215,9 +209,9 @@ function setOpeningWidth(o,wide){
 function shapeFields(o){
   const field=(id,text,value,more='')=>`<label>${text}<input type="number" step="any" id="${id}" value="${tenth(value)}" ${more}></label>`;
   if(o.key==='doors'||o.key==='windows') return o.points?field('s-wide','Width',gapTo(...o.points)):'';
+  if(o.key==='walls')return precisionFields(o,field);
   if(!o.points) return '';
   const one=o.points.length===2?'<div class="row">'+field('s-long','Length',gapTo(...o.points))+field('s-angle','Angle °',heading(...o.points))+'</div>':'';
-  if(o.key==='walls') return one+field('s-thick','Thickness',o.obj.thickness||100,'min="20"')+'<div class="row"><button id="s-bend">Add bend</button></div>';
   return one+field('s-thick','Thickness · 0 is a glass screen, 40 or more a wall',o.obj.thickness||0,'min="0"')+
     gapsOf(o.obj).map(([a,b],i)=>'<div class="row">'+field('s-gap'+i,'Gap from start',a)+field('s-open'+i,'Gap width',b-a)+`<button id="s-close${i}" aria-label="Remove gap ${i+1}">×</button></div>`).join('')+
     '<div class="row"><button id="s-addgap">Add gap</button></div>';
@@ -235,10 +229,11 @@ function wireShape(){
   };
   const turnTo=(o,long,angle,original)=>{
     const [p]=o.points, q=[p[0]+long*Math.cos(angle*Math.PI/180),p[1]+long*Math.sin(angle*Math.PI/180)].map(tenth);
-    return o.key==='walls'?setPath(o.i,[p,q],original):setPartition(o,[p,q],original);
+    return setPartition(o,[p,q],original);
   };
   const o=current();
   if(!o||!$('fields').innerHTML.includes('id="s-')) return;
+  if(o.key==='walls')return wirePrecision(o,change);
   change('s-wide','onchange',setOpeningWidth);
   if(o.points?.length===2){
     change('s-long','onchange',(o,v,original)=>v>0?turnTo(o,v,heading(...o.points),original):'Use a positive length');
@@ -250,7 +245,6 @@ function wireShape(){
     if(o.key==='partitions'&&!v) delete plan.partitions[o.i].thickness;
     return '';
   });
-  change('s-bend','onclick',addBend);
   change('s-addgap','onclick',addGap);
   if(o.key==='partitions') gapsOf(o.obj).forEach((_,i)=>{
     const set=fn=>(o,v)=>{

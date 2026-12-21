@@ -153,8 +153,17 @@ const four = (f) => { for (const a of [-1, 1]) for (const b of [-1, 1]) f(a, b);
 const skirt = (polys, y0, y1) => { for (const poly of polys) for (const [k, ring] of poly.entries()) { let area = 0; ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; area += p[0] * q[1] - q[0] * p[1]; });
   ring.forEach((p, i) => { let a = p, b = ring[(i + 1) % ring.length]; if ((area > 0) !== (k > 0)) [a, b] = [b, a]; const len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(len / 6000)); if (len < 1) return;
     for (let j = 0; j < n; j++) { const q = t => [M(a[0] + (b[0] - a[0]) * t), M(a[1] + (b[1] - a[1]) * t)], s = q(j / n), e = q((j + 1) / n); quad('wall', [s[0], y0, s[1]], [e[0] - s[0], 0, e[1] - s[1]], [0, y1 - y0, 0]); } }); } };
-skirt(PLAN.plan, 0, CEIL);
-if (PLAN.slab) { cur = 'slab'; skirt(PLAN.slab.polys, -M(PLAN.slab.drop), 0); cur = 'base'; }
+skirt(/*low*/PLAN.fullWalls || /*endLow*/PLAN.plan, 0, CEIL);
+/*low*/for (const { height, polys } of PLAN.lowWalls || []) {
+  skirt(polys, 0, M(height));
+  for (const [outer, ...holes] of polys) {
+    const ring = points => points.map(([x, d]) => new T.Vector2(M(x), -M(d)));
+    const shape = new T.Shape(ring(outer));
+    shape.holes = holes.map(h => new T.Path(ring(h)));
+    part('wall', new T.ShapeGeometry(shape).rotateX(-PI / 2).translate(0, M(height), 0));
+  }
+}
+/*endLow*/if (PLAN.slab) { cur = 'slab'; skirt(PLAN.slab.polys, -M(PLAN.slab.drop), 0); cur = 'base'; }
 const fill = ([a, b, c, e], v, y0, y1, skip) => { if (y1 - y0 > .001) pan('wall', M(a), M(c), y0, y1, M(b), M(e), skip + (v ? 'ns' : 'ew')); };
 for (const [x, d, w, l] of PLAN.columns) pan('col', M(x - w / 2 - 4), M(x + w / 2 + 4), 0, CEIL, M(d - l / 2 - 4), M(d + l / 2 + 4), 't');
 // draw along an opening: u runs along the wall, t across it
@@ -164,8 +173,8 @@ for (const { pose, at: r, z0, z1, glazed, v } of PLAN.windows) posed(pose, () =>
   const nx = glazed ? Math.max(1, Math.round(len / .6)) : Math.max(2, Math.round(len / (hi - lo > 1.8 ? .55 : .4))), ny = hi - lo > 1.9 ? (glazed ? 3 : 4) : hi - lo > 1 ? 3 : 1;
   for (let i = 0; i <= ny; i++) { const y = lo + (hi - lo - .045) * i / ny; b(0, len, y, y + .045, -k, k); } for (let i = 0; i <= nx; i++) { const u = (len - .045) * i / nx; b(u, u + .045, lo, hi, -k, k); }
   put((...p) => pane(...p), 0, len, lo, hi, -.004, .004); });
-for (const { pose, hole: r, v, frame: fr, leaves, double: dbl, lift } of PLAN.doors) posed(pose, () => { const len = M(v ? r[3] - r[1] : r[2] - r[0]), put = along(r, v), f = M(fr), t = dbl ? .025 : M(v ? r[2] - r[0] : r[3] - r[1]) / 2 + .012, m = lift !== undefined ? 'steel' : dbl ? 'black' : 'door', b = (...q) => put((...p) => bar(m, ...p), ...q);
-  fill(r, v, DH, CEIL, 't'); b(0, f, 0, DH, -t, t); b(len - f, len, 0, DH, -t, t); b(0, len, DH - .045, DH, -t, t);
+for (const { pose, hole: r, v, frame: fr, leaves, double: dbl, lift/*+*/, screen/*-*/ } of PLAN.doors) posed(pose, () => { const len = M(v ? r[3] - r[1] : r[2] - r[0]), put = along(r, v), f = M(fr), t = dbl ? .025 : M(v ? r[2] - r[0] : r[3] - r[1]) / 2 + .012, m = lift !== undefined ? 'steel' : dbl/*+*/ || screen/*-*/ ? 'black' : 'door', b = (...q) => put((...p) => bar(m, ...p), ...q);
+  /*+*/if (!screen) /*-*/fill(r, v, DH, CEIL, 't'); b(0, f, 0, DH, -t, t); b(len - f, len, 0, DH, -t, t); b(0, len, DH - .045, DH, -t, t);
   for (const { h: [x, d], open: o, shut: s, w: W, glass: gl } of leaves) { const n0 = panels.length, p0 = parts.length, g0 = glass.length, q = (f, u0, u1, t0, t1, y0, y1) => { const X = [x + o[0] * u0 + s[0] * t0, x + o[0] * u1 + s[0] * t1].map(M).sort((a, b) => a - b), Z = [d + o[1] * u0 + s[1] * t0, d + o[1] * u1 + s[1] * t1].map(M).sort((a, b) => a - b); f(X[0], X[1], y0, y1, Z[0], Z[1]); }, B = (n, ...a) => q((...p) => bar(n, ...p), ...a);
     if (gl) { q(pane, 5, W - 10, 16, 24, .06, DH - .06); B('black', 0, W, 0, 40, .01, .08); B('black', 0, W, 0, 40, DH - .11, DH - .05); B('black', 0, 45, 0, 40, .08, DH - .11); B('black', W - 45, W, 0, 40, .08, DH - .11); B('black', W - 95, W - 70, -45, 85, .75, 1.35); }
     else { q((...p) => pan(lift !== undefined ? 'steel' : 'door', ...p), 0, W, 2, 42, .01, DH - .05); if (lift === undefined) B('black', W - 85, W - 65, -40, 84, .9, 1.2); }
@@ -422,14 +431,20 @@ function finishPattern(kind){
   finishPatterns.set(kind,c);
   return c;
 }
+// The width sets the real-world repeat. Preserve the photograph's aspect
+// ratio when the image decodes, including edits made while it was loading.
+function finishRepeat(map,width){
+  const image=map.image,ratio=image?.height?image.width/image.height:1;
+  map.repeat.set(1/width,ratio/width);
+}
 function finishOptions(T,s,redraw){
   const {kind,color,scale,rotation}=s;
   const options={color,roughness:finishPresets[kind]?.[3]??.75};
   if(kind==='paint') return options;
-  const map=kind==='custom'?new T.TextureLoader().load(s.image,()=>redraw()):new T.CanvasTexture(finishPattern(kind));
+  const map=kind==='custom'?new T.TextureLoader().load(s.image,texture=>{finishRepeat(texture,1/texture.repeat.x);redraw();}):new T.CanvasTexture(finishPattern(kind));
   map.colorSpace=T.SRGBColorSpace;
   map.wrapS=map.wrapT=T.RepeatWrapping;
-  map.repeat.set(1/scale,1/scale);
+  finishRepeat(map,scale);
   map.rotation=rotation*Math.PI/180;
   return {...options,map};
 }
@@ -1125,7 +1140,7 @@ const themeWatch = new MutationObserver(drawDims); themeWatch.observe(document.d
 // ---------- 2D drawing (line drawing view and mini map)
 const svgPlan = (P, full) => { const turned = (pose, t) => pose ? `<g transform="translate(${pose[0]} ${pose[1]}) rotate(${pose[2]})">${t}<\/g>` : t, r = (c, a, b, w, h) => `<rect class="${c}" x="${a}" y="${b}" width="${w}" height="${h}"/>`, pts = p => 'M' + p.map(q => q.join()).join('L') + 'Z';
   let s = P.items.filter(i => !i.added).map(i => `<path class="fu" transform="translate(${i.x} ${i.d}) rotate(${i.angle - 90 * i.turn})${i.symbolScale ? ` scale(${i.symbolScale.join(' ')})` : ''}" d="${i.svg + (full ? i.detail : '')}"/>`).join('');
-  for (const { pose, line: [a, b, c, e] } of P.partitions) s += turned(pose, `<path class="th" d="M${a} ${b}L${c} ${e}"/>`);
+  for (const { pose, line: [a, b, c, e], v, shown } of P.partitions) s += turned(pose, `<path class="th" d="${shown ? shown.map(([p, q]) => v ? `M${a} ${p}V${q}` : `M${p} ${b}H${q}`).join('') : `M${a} ${b}L${c} ${e}`}"/>`);
   for (const q of [...P.stairs, ...(FL[P.level - 1]?.P.stairs || [])]) s += `<path class="st" d="${q.symbol.map(([a, b, c, e]) => `M${a} ${b}L${c} ${e}`).join('')}"/>`;
   for (const { inner: [a, b, c, e] } of P.lifts || []) s += `<path class="st" d="M${a} ${b}H${c}V${e}H${a}ZL${c} ${e}M${a} ${e}L${c} ${b}"/>`;
   for (const { open, ring } of P.voids) if (open) { const [x0, x1, y0, y1] = [0, 1].flatMap(k => [Math.min, Math.max].map(f => f(...ring.map(p => p[k])))); s += `<path class="st" d="${pts(ring)}${ring.length === 4 ? `M${x0} ${y0}L${x1} ${y1}M${x1} ${y0}L${x0} ${y1}` : ''}"/>`; } // open to the floor below

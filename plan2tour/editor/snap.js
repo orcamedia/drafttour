@@ -91,6 +91,7 @@ function fitDoor(door,box,walls,occupied,radius){
     }
   }
   for(const [i,wall] of walls.entries()) for(const [p,q] of pieces(wall)){ // walls at an angle
+    if(wall.height&&wall.height<M.ceil)continue;
     const {l,along:middleAt,off}=beside(center,p,q);
     if(off>best||l<length) continue;
     const start=middleAt-length/2, taken=others.map(o=>spanOn(p,q,wall.thickness||100,o)).filter(Boolean);
@@ -132,14 +133,10 @@ function moveOnPlan(o,x,y,original,radius){
   }
   if(o.key==='walls'){
     const join=radius&&!o.points?joinWall(box,original.walls,o.i,radius):{box,guides:[]};
-    place(o,join.box[0],join.box[1]);
-    const dx=join.box[0]-o.x,dy=join.box[1]-o.y;
-    for(const key of ['doors','windows']){
-      (original[key]||[]).forEach((opening,i)=>{
-        const how=opening.at?'at':'line';
-        if(rides(original.walls[o.i],opening,original.walls)) plan[key][i][how]=slide(opening[how],dx,dy);
-      });
-    }
+    const dx=join.box[0]-o.x,dy=join.box[1]-o.y,old=original.walls[o.i];
+    const next=old.path?{...old,path:old.path.map(([x,y])=>[x+dx,y+dy])}:join.box;
+    const error=reviseWall(o.i,next,original);
+    if(error)return Object.assign([],{error});
     return join.guides;
   }
   if(o.key==='partitions') for(const {i} of doorsIn(o.obj,original)){

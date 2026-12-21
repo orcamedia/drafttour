@@ -64,7 +64,7 @@ class EditorBrowser(unittest.TestCase):
             page.set_content(html.read_text(encoding='utf-8'))
             page.click('#browseMaterials')
             expect(page.locator('#model')).to_be_visible()
-            page.locator('[data-kind="wood"]').drag_to(page.locator('#targetWalls'))
+            page.locator('[data-kind="wood"][title="Oak"]').drag_to(page.locator('#targetWalls'))
             expect(page.locator('#finishHint')).to_contain_text('Oak')
             page.locator('#finishRotation').press('ArrowRight')
             page.click('#targetCeiling')

@@ -24,7 +24,7 @@ KEYS = dict(
     top='name area date accent accent_dark scale ceiling door_height doors_open reference outline walls columns doors windows hoods '
         'cladding partitions items rooms labels dimensions context tour start fittings palette finishes sun lighting notes stairs lifts floors custom_models brand pricing',
     floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions items rooms labels dimensions '
-          'context fittings finishes stairs lifts', wall='path thickness', stairs='at up shape turn width leave',
+          'context fittings finishes stairs lifts', wall='path thickness height', stairs='at up shape turn width leave',
     door='at line thickness hinge swing slide fold double inset outside glass', window='at line thickness sill head glazed joints', hood='at sill head',
     partition='line gaps gaps_on_plan thickness', item='type at face added seats size walk_through above_floor plants ends height material chairs angle model above', fitting='type at line length height along',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness photo', dim='across down between offset line from mm suffix tour_only', label='text at height',
@@ -311,13 +311,21 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     m.lifts = list(shafts)
     m.walls = m.walls + [q for l in m.lifts for q in l.walls]
     m.slants = []                                          # walls along a path, one shape per straight piece, and their thickness
-    slanted = []
+    slanted, wall_heights = [], []
     for i, o in enumerate(w for w in raw['walls'] if isinstance(w, dict)):
         w = f'wall with a path {i + 1}'
         if not keys(o, 'wall', w, ('path',)): continue
         if not isinstance(o['path'], list) or len(o['path']) < 2: bad.append(f'{w}: give two or more [x, d] points'); continue
         if not all(nums(p, 2, w) for p in o['path']): continue
         t, closed = o.get('thickness', 100), o['path'][0] == o['path'][-1] and len(o['path']) > 3
+        top = o.get('height', m.ceiling)
+        if not 100 <= top <= m.ceiling:
+            bad.append(f'{w}: height must be between 100 and {m.ceiling} mm')
+            continue
+        if t <= 0:
+            bad.append(f'{w}: thickness must be positive')
+            continue
+        wall_heights.append(top)
         line = Polygon(o['path']).exterior if closed else LineString(o['path'])
         slanted.append(line.buffer(t / 2, cap_style='flat', join_style='mitre').intersection(shell))
         for p, q in zip(o['path'], o['path'][1:]):
@@ -641,10 +649,26 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     # height bands: the solid wall shape between each pair of heights where something changes
     for d in m.doors: d.cut = d.pose.poly(d.hole) if d.pose else box(*d.hole)
     ops = [(d.cut, 0, m.door_height) for d in m.doors] + [(shape_of(w).buffer(1, join_style='mitre') if w.pose else shape_of(w), w.sill, w.head) for w in m.windows]
-    cuts = sorted({0, 900, m.ceiling, *(z for o in ops for z in o[1:])})
+    # Keep the entire footprint for navigation and the plan. Only the extrusion
+    # and horizontal sections change when a wall stops below the ceiling.
+    low = [(g, h) for g, h in zip(slanted, wall_heights) if h < m.ceiling]
+    m.low_walls = []
+    if low:
+        full = unary_union(m.wall_boxes + [g for g, h in zip(slanted, wall_heights) if h == m.ceiling])
+        m.full_walls = full.difference(unary_union([o[0] for o in ops]))
+        covered = full
+        for h in sorted({h for _, h in low}, reverse=True):
+            shape = unary_union([g for g, top in low if top == h]).difference(covered)
+            if any(shape.contains(shape_of(o).centroid) for o in m.doors + m.windows):
+                bad.append('Use full height for walls with openings')
+            m.low_walls.append((shape, h))
+            covered = covered.union(shape)
+    cuts = sorted({0, 900, m.ceiling, *wall_heights, *(z for o in ops for z in o[1:])})
     m.bands = []
     for z0, z1 in zip(cuts, cuts[1:]):
         g = solid_walls.difference(unary_union([o[0] for o in ops if o[1] <= z0 and o[2] >= z1]))
+        if low:
+            g = g.difference(unary_union([s for s, h in m.low_walls if h <= z0]))
         m.bands.append((z0, z1, polys(g)))
     m.wall_shape = unary_union(m.wall_boxes + slanted).difference(unary_union([o[0] for o in ops]))
     m.solid_walls = solid_walls

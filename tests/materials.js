@@ -1,0 +1,81 @@
+(async()=>{
+  const database=new Map(),urls=new Set(),original=yaml();
+  const db={transaction(){
+    const tx={objectStore:()=>({
+      getAll:()=>({result:structuredClone([...database.values()])}),
+      put:r=>{database.set(r.id,structuredClone(r));return {};},
+      delete:id=>{database.delete(id);return {};}
+    })};
+    Promise.resolve().then(()=>tx.oncomplete());
+    return tx;
+  }};
+  globalThis.indexedDB={open(){
+    const request={result:db};
+    Promise.resolve().then(()=>request.onsuccess());
+    return request;
+  }};
+  globalThis.URL={createObjectURL:f=>{urls.add(f.name);return f.name;},revokeObjectURL:s=>urls.delete(s)};
+  globalThis.Image=class{
+    naturalWidth=2000;naturalHeight=1000;
+    async decode(){if(this.src==='broken.jpg')throw Error();}
+  };
+  const grid=$('swatches');
+  function element(){
+    return {children:[],dataset:{},style:{},focus(){},setAttribute(){},
+      append(...items){this.children.push(...items);},replaceChildren(){this.children=[];},
+      get firstElementChild(){return this.children[0];},
+      getContext(){return {createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)};},putImageData(){},translate(){},rotate(){},fillRect(){},drawImage(){},strokeRect(){},beginPath(){},moveTo(){},bezierCurveTo(){},stroke(){}};},
+      toDataURL(){assert.equal(this.width,1024);assert.equal(this.height,512);return textures[textureIndex];}};
+  }
+  Object.assign(grid,element());
+  document.createElement=element;
+  $('sampleDialog').showModal=()=>{};$('sampleDialog').close=()=>{};
+  const file=name=>({name,type:'image/png',size:100});
+  let textureIndex=0;
+  materialsOpen=true;canvas.hidden=true;
+  await loadMaterials();
+  await uploadTextures([file('Oak.png')]);
+  assert.equal(database.size,1);assert.equal(urls.size,0);
+  assert.equal(plan.finishes.floor.image,textures[0]);
+  assert.equal($('materialCollection').value,'saved');
+  $('undo').click();assert.equal(yaml(),original);assert.equal(savedMaterials.size,1);
+  $('redo').click();
+  const one=yaml();
+  textureIndex=1;
+  await uploadTextures([file('Blue tile.png'),file('broken.jpg'),{...file('big.png'),size:17*1024*1024}]);
+  assert.equal(database.size,2);assert.equal(urls.size,0);
+  assert.ok($('libraryNotice').textContent.includes('2 skipped'));
+  assert.equal(yaml(),one);
+  await uploadTextures([file('Blue tile.png')]);
+  assert.equal(database.size,2);
+  $('undo').click();assert.equal(yaml(),one);
+  savedMaterials.clear();storageReady=null;
+  await loadMaterials();
+  assert.equal(savedMaterials.size,2);
+  $('materialSearch').value='blue';buildSwatches();assert.equal(grid.children.length,1);
+  const card=grid.children[0].firstElementChild;
+  card.ondragstart({dataTransfer:{setData(){}}});
+  $('targetWalls').ondrop({preventDefault(){},stopPropagation(){}});
+  assert.equal(plan.finishes.wall.image,textures[1]);
+  $('undo').click();assert.equal(yaml(),one);
+  assert.ok(!offlineTour().includes(textures[1]));
+  const blue=[...database.values()].find(r=>r.name==='Blue tile');
+  openMaterialDialog(blue.id);$('sampleName').value='Sea';await editSample(false);
+  assert.equal(database.get(blue.id).name,'Sea');
+  surface='floor';
+  applyFinish('floor',{...plan.finishes.floor,rotation:90,scale:2,color:'#abcdef'});
+  openMaterialDialog(null);$('sampleName').value='Tinted oak';await editSample(false);
+  const oak=[...database.values()].find(r=>r.name==='Tinted oak');
+  assert.equal(oak.s.rotation,90);assert.equal(oak.s.scale,2);
+  openMaterialDialog(oak.id);await editSample(true);assert.ok(database.has(oak.id));
+  await editSample(true);assert.ok(!database.has(oak.id));assert.equal(plan.finishes.floor.rotation,90);
+  selectCollection('project');assert.equal(grid.children.length,1);
+  const map=new THREE.Texture({width:1024,height:512});
+  finishRepeat(map,2);assert.equal(map.repeat.x,.5);assert.equal(map.repeat.y,1);
+  assert.ok(offlineTour().includes(textures[0]));assert.ok(!yaml().includes(textures[1]));
+  storageReady=null;materialStore=null;globalThis.indexedDB=undefined;
+  await loadMaterials();assert.ok($('storageInfo').textContent.includes('unavailable'));
+  await storeMaterial({id:'temporary',name:'Temporary',s:presetFinish('tile')});
+  assert.ok(savedMaterials.has('temporary'));assert.ok(!database.has('temporary'));
+  return yaml();
+})()

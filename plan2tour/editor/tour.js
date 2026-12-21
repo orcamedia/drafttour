@@ -28,14 +28,17 @@ function tourFloor(){
     item.detail=exact?source.detail:'';
     if(!exact) item.symbolScale=[item.w/1000,item.l/1000];
   });
-  const rings=openings=>{
+  const rings=(openings,z=0)=>{
     const {boxes,parts}=openWalls(openings);
-    return [...boxes.map(b=>[posedBox([0,0,0],b)]),...parts.map(p=>[posedBox(p.pose,p.box)])];
+    return [...boxes.map(b=>[posedBox([0,0,0],b)]),...parts.filter(p=>!p.height||p.height>z).map(p=>[posedBox(p.pose,p.box)])];
   };
   const openings=[...allDoors().map((o,i)=>({o,grow:doors[i].frame})),...(plan.windows||[]).map(o=>({o}))];
   const walls=rings(openings);
-  const bands=[{z0:0,z1:900,polys:rings(openings.filter(({o})=>o.swing||(o.sill??(o.glazed?100:900))<900))},
-    {z0:900,z1:M.ceil,polys:rings([])}];
+  const lowWalls=openWalls(openings).parts.filter(p=>p.height&&p.height<M.ceil)
+    .map(p=>({height:p.height,polys:[[posedBox(p.pose,p.box)]]}));
+  const fullWalls=lowWalls.length?rings(openings,M.ceil-0.01):undefined;
+  const bands=[{z0:0,z1:900,polys:rings(openings.filter(({o})=>o.swing||(o.sill??(o.glazed?100:900))<900),899.99)},
+    {z0:900,z1:M.ceil,polys:rings([],M.ceil-0.01)}];
   const dims=(plan.dimensions||[]).map(o=>{
     const [a,b]=o[dimAxis(o)]||[];
     const line=o.between?between(o).drawn.flat():o.down?[o.line,a,o.line,b]:[a,o.line,b,o.line];
@@ -43,7 +46,7 @@ function tourFloor(){
     return [...line,o.mm+(o.suffix||''),Math.floor(inches/120)+"' "+(inches%120/10)+'"',0];
   });
   const extent=bounds([...M.outline,...dims.flatMap(d=>[d.slice(0,2),d.slice(2,4)])]);
-  return {...M,palette:all.palette||{},sun:all.sun||defaultSun,finishes:plan.finishes||{},y:M.y??0,extent,rooms,items,doors,windows,dims,plan:walls,bands,
+  return {...M,palette:all.palette||{},sun:all.sun||defaultSun,finishes:plan.finishes||{},y:M.y??0,extent,rooms,items,doors,windows,dims,plan:walls,bands,fullWalls,lowWalls,
     fittings:hangFittings(),lifts:liftData(),solid:boxWalls(),leans:openWalls([]).parts.map(p=>posedBox(p.pose,p.box)),grid:{nx,ny,cell:100,runs}};
 }
 

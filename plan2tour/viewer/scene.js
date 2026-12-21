@@ -43,8 +43,17 @@ const four = (f) => { for (const a of [-1, 1]) for (const b of [-1, 1]) f(a, b);
 const skirt = (polys, y0, y1) => { for (const poly of polys) for (const [k, ring] of poly.entries()) { let area = 0; ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; area += p[0] * q[1] - q[0] * p[1]; });
   ring.forEach((p, i) => { let a = p, b = ring[(i + 1) % ring.length]; if ((area > 0) !== (k > 0)) [a, b] = [b, a]; const len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(len / 6000)); if (len < 1) return;
     for (let j = 0; j < n; j++) { const q = t => [M(a[0] + (b[0] - a[0]) * t), M(a[1] + (b[1] - a[1]) * t)], s = q(j / n), e = q((j + 1) / n); quad('wall', [s[0], y0, s[1]], [e[0] - s[0], 0, e[1] - s[1]], [0, y1 - y0, 0]); } }); } };
-skirt(PLAN.plan, 0, CEIL);
-if (PLAN.slab) { cur = 'slab'; skirt(PLAN.slab.polys, -M(PLAN.slab.drop), 0); cur = 'base'; }
+skirt(/*low*/PLAN.fullWalls || /*endLow*/PLAN.plan, 0, CEIL);
+/*low*/for (const { height, polys } of PLAN.lowWalls || []) {
+  skirt(polys, 0, M(height));
+  for (const [outer, ...holes] of polys) {
+    const ring = points => points.map(([x, d]) => new T.Vector2(M(x), -M(d)));
+    const shape = new T.Shape(ring(outer));
+    shape.holes = holes.map(h => new T.Path(ring(h)));
+    part('wall', new T.ShapeGeometry(shape).rotateX(-PI / 2).translate(0, M(height), 0));
+  }
+}
+/*endLow*/if (PLAN.slab) { cur = 'slab'; skirt(PLAN.slab.polys, -M(PLAN.slab.drop), 0); cur = 'base'; }
 const fill = ([a, b, c, e], v, y0, y1, skip) => { if (y1 - y0 > .001) pan('wall', M(a), M(c), y0, y1, M(b), M(e), skip + (v ? 'ns' : 'ew')); };
 for (const [x, d, w, l] of PLAN.columns) pan('col', M(x - w / 2 - 4), M(x + w / 2 + 4), 0, CEIL, M(d - l / 2 - 4), M(d + l / 2 + 4), 't');
 // draw along an opening: u runs along the wall, t across it

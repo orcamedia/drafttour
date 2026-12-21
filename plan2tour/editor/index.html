@@ -20,6 +20,19 @@ footer{border-top:1px solid #d5dfe5;background:#f8fafc}
 #stage{background:radial-gradient(ellipse at center,#f8fbfc,#e6edf2)}
 #stage:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #168978;outline-offset:-3px}
 #drawing{cursor:move}
+#drawing.ruling,#drawing.ruling [data-id]{cursor:crosshair}
+#dimTools .rulerGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#dimTools button{white-space:normal;min-height:42px;padding:7px 4px}
+#dimTools button.active{background:#007769;color:white}
+#ruler-between,#rulerReadout,#rulerPrompt{grid-column:1/-1}
+#rulerPrompt{font-size:13px;color:#32566b}
+#rulerPrompt:empty{display:none}
+#rulerActions{margin-top:8px}
+#rulerReadout{padding:10px;border-radius:7px;background:#e7f6f2;color:#005c50;font:600 13px/1.6 Menlo,monospace}
+#rulerSnap{width:18px;height:18px;margin:0;accent-color:#008977}
+#rulerOptions{display:flex;align-items:center;gap:8px;margin-top:6px}
+#rulerOptions select{width:auto;margin:0 0 0 auto}
+#dimTools details{margin:6px 0 14px}
 #model{cursor:grab}
 #model:active,[data-id]:active{cursor:grabbing}
 #add{background:#15475a;color:white;border-color:#15475a}
@@ -62,12 +75,11 @@ main{grid-template-columns:minmax(0,1fr) 208px;grid-template-rows:minmax(0,1fr)}
 header,nav,footer{padding:4px 8px}nav{gap:3px}nav button{font-size:12px;padding:4px}
 footer{min-height:0;font-size:10px}aside{padding:10px}}
 .magnet{display:flex;align-items:center;gap:9px;min-height:40px;font:600 14px -apple-system,Arial;color:#15475a;cursor:pointer}
-:is(#magnet,#follow,#square){width:18px;flex:none;height:18px;min-height:0;margin:0;accent-color:#008977}
+:is(#magnet,#linkWalls,#follow,#square){width:18px;flex:none;height:18px;min-height:0;margin:0;accent-color:#008977}
 .layers{display:flex;flex-wrap:wrap;margin-bottom:20px;gap:3px}
 .layers button{font-size:12px;flex:auto;padding:7px 4px}
 .numbers{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
 .numbers label{min-width:0}
-#dimTools button{padding:8px 4px}
 #stage.split #drawing{left:0;top:0;width:46%}
 #stage.split #model,#stage.split #walkUI{left:46%;width:54%;top:0}
 #stage.split #model{background:linear-gradient(#a6cadd,#fffaf1);border-left:2px solid white}
@@ -226,7 +238,19 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #styleCards button[aria-pressed=true] small::before{content:"✓ "}
 #styleCards svg{display:block;width:100%;border-radius:4px;margin-bottom:6px}
 #styles #styleHint{font-size:12px;margin:6px 0 10px}
-#swatches button{cursor:grab}
+#swatches{max-height:clamp(165px,32dvh,420px);overflow:auto;padding:2px;align-items:start}
+#swatches button{width:100%;cursor:grab;white-space:normal;overflow-wrap:anywhere;overflow:hidden}
+#swatches .editSample{cursor:pointer;border:0;min-height:30px;color:#00695d;font-size:12px;background:#eef5f7}
+#materials #uploadTexture{border:1px dashed #007769;background:#edf9f6;color:#005d51;min-height:46px}
+#materials #uploadTexture.over{background:#b6efdf}
+#materials #libraryNotice,#storageInfo,#materialEmpty{font-size:12px;overflow-wrap:anywhere}
+#materials #libraryNotice:empty,#materials #storageInfo:empty{display:none}
+#materialSearch,#materialCollection{margin:0 0 8px}
+#sampleDialog{max-width:410px}
+#removeSample{color:#a3291c}
+#sampleError{color:#ac341d}
+#saveSample{width:100%;margin:6px 0 10px;background:#15475a;color:white}
+#materials #resetFinish{width:100%}
 #swatches canvas{width:100%;aspect-ratio:1.3;display:block;border-radius:4px;margin-bottom:6px}
 #materials p{margin:10px 0}
 #materials input[type=color]{height:38px;padding:3px}
@@ -253,6 +277,25 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #floorPanel p{font-size:13px;line-height:1.45}
 #floorPanel :is(input,select){display:block;width:100%;margin:4px 0 8px}
 #floorPanel :is(#saveLevel,#saveStair){background:#006b60;color:white}
+#drawTools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-bottom:14px}
+#drawTools:before{content:'Draw on plan';grid-column:1/-1;font-weight:600;margin-bottom:4px}
+#drawTools button,#drawStairArea,#addAndDraw{min-height:44px;font-size:13px;padding:6px 3px;background:#e6f5ef;color:#105e54;border-color:#9bcfc1}
+#drawStairArea,#addAndDraw{width:100%;margin-bottom:8px}
+#sketchDialog{width:min(940px,97vw);max-height:97dvh;padding:16px}
+#sketchMap{display:block;width:100%;height:clamp(185px,52dvh,610px);background:#e9eff3;touch-action:none;cursor:crosshair;border-radius:10px}
+#sketchInk circle{cursor:grab}
+#sketchDialog .row{flex-wrap:wrap}
+#sketchWalls{border-top:1px solid #ccdce3;margin-top:10px;padding-top:8px}
+#sketchWalls .row{align-items:end}
+#sketchWalls .magnet{margin-bottom:4px}
+#sketchWalls input[type=checkbox]{width:18px}
+#draftNext{border-color:#008977;color:#00695d}
+#sketchDialog .row>*{flex:1 1 85px}
+#sketchDialog button{min-height:44px;white-space:normal}
+#sketchDialog input[type=checkbox]{width:auto}
+#sketchDialog #sketchApply:enabled{background:#007769;color:white}
+#sketchNote{color:#096353;font-weight:600;margin:8px 0}
+#sketchDialog h2{margin-bottom:6px}
 #floorNote{color:#92400e}
 #levelTitle,#stairStats{color:#006b60;overflow-wrap:anywhere}
 #crossLevel{background:#006b60;color:white;pointer-events:auto}
@@ -381,6 +424,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 </dialog>
 <main><article>
 <nav aria-label="View and edit"><select id="floor" aria-label="Floor" hidden></select><button id="plan" class="active" aria-pressed="true">Floor plan</button><button id="preview" aria-pressed="false">3D model</button><button id="walk" aria-pressed="false">Walk</button>
+<button id="measureNow" aria-label="Measure distance" title="Measure between two points">Measure</button>
 <button id="undo">Undo</button><button id="redo">Redo</button>
 <button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="plus" aria-label="Zoom in">+</button></nav>
 <div id="stage" tabindex="0" role="group" aria-label="Plan workspace. Arrow keys move a selection. Escape cancels a drag or clears selection."><svg id="drawing" xmlns="http://www.w3.org/2000/svg" aria-label="Editable floor plan"></svg><canvas tabindex="0" aria-label="3D cutaway, drag to orbit" id="model" hidden></canvas>
@@ -419,14 +463,20 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <button id="targetFloor">Floor</button><button id="targetWalls">Walls</button><button id="targetCeiling">Ceiling</button>
 </div>
 <p id="finishHint" role="status"></p>
-<div id="swatches"></div>
-<input type="file" id="textureFile" accept="image/jpeg,image/png,image/webp" hidden>
-<button id="uploadTexture">+ Upload texture</button>
+<select id="materialCollection" aria-label="Material collection"><option value="catalog">Material library</option><option value="saved">Saved materials</option><option value="project">Used in this project</option></select>
+<input type="search" id="materialSearch" placeholder="Search by name or type" aria-label="Search materials">
+<div id="swatches" role="group" aria-label="Material swatches"></div>
+<p id="materialEmpty" hidden></p>
+<input type="file" id="textureFile" multiple accept="image/jpeg,image/png,image/webp" hidden>
+<button id="uploadTexture">+ Upload or drop textures</button>
+<p id="libraryNotice" role="status"></p>
+<p id="storageInfo">Uploads are saved in this browser. Only applied textures travel with the plan.</p>
 <label>Colour tint<input type="color" id="finishColor"></label>
 <div id="patternControls">
-<label>Repeat size <output id="scaleRead"></output><input type="range" id="finishScale" min="0.1" max="10" step="0.05"></label>
+<label>Repeat width <output id="scaleRead"></output><input type="range" id="finishScale" min="0.1" max="10" step="0.05"></label>
 <label>Rotation <output id="rotationRead"></output><input type="range" id="finishRotation" min="0" max="360"></label>
 </div>
+<button id="saveSample">Save a copy</button>
 <button id="resetFinish">Restore original</button>
 </section>
 <section id="lightingPanel" hidden aria-label="Lighting">
@@ -450,10 +500,12 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <button id="saveLevel">Apply settings</button>
 </div>
 <p id="floorNote" role="status"></p>
+<button id="addAndDraw" hidden>Add blank floor above &amp; draw stairs</button>
 <div class="row"><button id="addLevel">Add blank floor</button><button id="copyLevel">Duplicate floor</button>
 <button id="removeLevel">Remove top floor</button></div>
 <div id="stairTools" hidden>
 <hr><h2 id="stairTarget"></h2>
+<button id="drawStairArea">Draw area on plan</button>
 <select id="stairIndex" aria-label="Choose staircase or lift"></select>
 <p>Drag the stairs or the lift into place and drag a corner to change the size. Leave the landing markers clear. All sizes are in mm.</p>
 <div class="row">
@@ -469,6 +521,9 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><button id="saveStair">Add stairs</button><button id="turnStair">Reverse</button><button id="deleteStair">Remove</button></div>
 </div></section>
 <div id="properties">
+<div id="drawTools" role="group" aria-label="Draw on plan">
+<button id="drawWalls">Walls</button><button id="drawBoundary">Footprint</button><button id="drawPartition">Partition</button><button id="drawStairs">Stairs</button>
+</div>
 <button id="browseLevels" aria-controls="floorPanel"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 6l10-4 10 4-10 4zM2 11l10 4 10-4M2 16l10 4 10-4"/></svg>Floors, stairs &amp; lifts<span>→</span></button>
 <button id="browseFurniture" aria-controls="catalog" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 10V6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4M4 19v2m16-2v2M6 14h12v-2a2 2 0 0 1 4 0v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 4 0z"/></svg>3D furniture<span>→</span></button>
 <button id="openDetails" aria-haspopup="dialog">Project details <span>Name, date, firm</span></button>
@@ -486,17 +541,30 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <button id="fitPlan" style="margin-top:8px" hidden>Fit plan to walls</button><hr></div>
 <div class="layers" role="group" aria-label="Edit layer">
 <button id="layer-objects">Objects</button><button id="layer-rooms">Rooms</button><button id="layer-dimensions">Dimensions</button><button id="layer-outline">Footprint</button>
-</div><h2 id="heading">Plan objects</h2><div id="selection"></div><select id="objects" aria-label="Select an object"></select>
+</div><h2 id="heading">Plan objects</h2><div id="dimTools" hidden>
+<div class="rulerGrid" role="group" aria-label="Measure on plan">
+<button id="ruler-tape">Tape</button><button id="ruler-area">Area</button>
+<button id="ruler-across">Horizontal</button><button id="ruler-down">Vertical</button>
+<button id="ruler-between">Aligned dimension</button></div>
+<div id="rulerOptions"><label class="magnet"><input type="checkbox" id="rulerSnap" checked>Snap to plan</label>
+<select id="rulerUnits" aria-label="Display units"><option value="mm">mm</option><option value="m">m</option><option value="ft">ft / in</option></select></div>
+<div id="rulerActions" class="rulerGrid" hidden>
+<div id="rulerPrompt"></div>
+<output id="rulerReadout" aria-live="polite"></output>
+<button id="rulerBack">Undo point</button><button id="rulerCancel">Clear</button>
+<button id="rulerKeep" hidden>Place line</button><button id="rulerFinish" hidden>Finish area</button></div>
+<details><summary>Insert at view centre</summary>
+<div class="row"><button id="across">Horizontal</button><button id="down">Vertical</button></div></details>
+</div>
+<div id="selection"></div><select id="objects" aria-label="Select an object"></select>
 <div id="fields"></div><hr>
-<div id="dimTools" hidden><h2>Add dimension</h2>
-<div class="row"><button id="across">Horizontal</button><button id="down">Vertical</button></div><hr></div>
 <div id="outlineTools" hidden>
 <label class="magnet"><input type="checkbox" id="follow" checked>Walls, rooms and dimensions follow</label>
 <label class="magnet"><input type="checkbox" id="square" checked>Keep square corners</label><hr></div>
 <div id="tools"><h2>Add to plan</h2>
 <select id="library" aria-label="Object type"></select>
 <div class="row"><button id="add">Add object</button></div>
-<hr><label class="magnet"><input type="checkbox" id="magnet" checked>Snap walls and doors</label></div>
+<hr><label class="magnet"><input type="checkbox" id="magnet" checked>Snap walls and doors</label><label class="magnet"><input type="checkbox" id="linkWalls" checked>Keep wall joints and room edges linked</label></div>
 <label>Move increment (mm)<select id="snap"><option>10</option><option selected>50</option><option>100</option><option>250</option><option value="1">Off</option></select></label>
 <details><summary>Editing tips</summary><p>Use the arrow keys to move a selection. Hold Shift for 1 mm steps. Escape cancels a drag or clears the selection.</p><p>Measurements in millimetres from the top left. Drag the round handles to lengthen, turn or bend a wall or partition. Use Floors, stairs &amp; lifts to edit staircases and Footprint to change the outside of the building. Drag doors near a wall to fit the opening. Hold Alt or Option to bypass snapping. Moving a wall carries openings fitted to its thickness. Use Rooms to resize each part of a room and Dimensions to edit separate drawing measurements.</p>
 <p>Export a draft, then build with <code>--draft</code> to check walking routes and generate the finished tour.</p>
@@ -548,6 +616,13 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <p id="designStatus" role="status"></p>
 <div class="row"><button id="designCancel">Cancel</button><button id="designPreview">Preview edits</button><button id="designApply" disabled>Apply edits</button></div>
 </dialog>
+<dialog id="sampleDialog" aria-labelledby="sampleTitle">
+<h2 id="sampleTitle">Save a copy</h2>
+<label>Material name<input id="sampleName" maxlength="60" autocomplete="off"></label>
+<p id="sampleError" role="alert"></p>
+<p>Saved samples stay in this browser. Removing a sample leaves the finish on your plan.</p>
+<div class="row"><button id="removeSample" hidden>Remove</button><button id="sampleCancel">Cancel</button><button id="saveSampleName">Save</button></div>
+</dialog>
 <dialog id="furnishDialog" aria-labelledby="furnishTitle">
 <h2 id="furnishTitle">Auto-furnish room</h2>
 <div class="row">
@@ -558,6 +633,30 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <p id="furnishSummary" role="status"></p>
 <p>Green pieces are new. Existing furniture stays in place. Layouts that would block the way to a room, stairs, a lift or an outside door are left out.</p>
 <div class="row"><button id="cancelLayout">Cancel</button><button id="nextLayout">Next option</button><button id="applyLayout">Apply layout</button></div>
+</dialog>
+<dialog id="sketchDialog" aria-labelledby="sketchTitle">
+<h2 id="sketchTitle">Draw on plan</h2>
+<p>Drag a point to adjust it, or select it and enter coordinates in mm. The yellow point is selected.</p>
+<svg id="sketchMap" aria-label="Plan drawing area"><g id="sketchBase" opacity=".8" pointer-events="none"></g><g id="sketchInk"></g></svg>
+<p id="sketchNote" role="status"></p>
+<div class="row">
+<label>Grid (mm)<select id="sketchStep"><option>1</option><option>10</option><option selected>50</option><option>100</option><option>250</option></select></label>
+<div class="row" id="pointFields"><label>X<input type="number" id="pointX"></label><label>Y<input type="number" id="pointY"></label></div>
+<div class="row" id="sketchPartition">
+<label>Partition<select id="screenWidth"><option value="0">Glass</option><option value="100">100 mm solid</option><option value="150">150 mm solid</option></select></label>
+<label>Centre gap (mm)<input id="screenGap" type="number" min="0" step="50" value="0"></label></div>
+</div>
+<div id="sketchWalls">
+<div class="row"><label>Thickness (mm)<input id="draftWidth" type="number" min="20" max="2000" value="150"></label>
+<label>Height (mm)<input id="draftHeight" type="number" min="100"></label>
+<label class="magnet"><input id="draftOrtho" type="checkbox" checked>Orthogonal</label></div>
+<div class="row"><label>Length (mm)<input id="draftLength" type="number" min="100" placeholder="2000"></label>
+<label>Angle (° clockwise)<input id="draftAngle" type="number" value="0" step="any"></label>
+<button id="draftNext">Add segment</button><button id="draftClose">Close loop</button></div></div>
+<div id="sketchOutline"><p>Replaces this floor’s outline. Existing walls stay in place.</p>
+<div class="row"><label id="fitRoomLabel"><input id="fitSingleRoom" type="checkbox"> Match the single room to the new footprint</label>
+<label id="shellLabel">Perimeter walls<select id="shellWidth"><option value="0">None</option><option value="100">100 mm</option><option value="150">150 mm</option><option value="200">200 mm</option></select></label></div></div>
+<div class="row"><button id="sketchCancel">Cancel</button><button id="sketchBack">Undo point</button><button id="sketchApply">Apply</button></div>
 </dialog>
 <dialog id="scanDialog" aria-labelledby="scanTitle">
 <h2 id="scanTitle">Scan a room</h2>
@@ -632,5 +731,5 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><button id="cancelImport">Cancel</button><button id="importNow" disabled>Import plan</button></div>
 </dialog>
 
-<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--glass--><!--detect--><!--scan--><!--import--><!--tour--><!--save--><!--build--><!--logo--><!--details--><!--photos--><!--jobs--><!--seat--><!--gltf--><!--furniture--><!--furnish--><!--materials--><!--themes--><!--assistant--><!--estimate--><!--pricing--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--app-->
+<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--ruler--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--glass--><!--detect--><!--scan--><!--import--><!--tour--><!--save--><!--build--><!--logo--><!--details--><!--photos--><!--jobs--><!--seat--><!--gltf--><!--furniture--><!--furnish--><!--materials--><!--themes--><!--assistant--><!--estimate--><!--pricing--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--drafting--><!--sketch--><!--app-->
 </html>
