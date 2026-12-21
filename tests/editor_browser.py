@@ -1870,6 +1870,7 @@ class EditorBrowser(unittest.TestCase):
         words = [dict(text='9000', box=[*at(4300, -1050), *at(4700, -820)]),
                  dict(text='LIVINGROOM', box=[*at(1300, 3000), *at(2900, 3300)]),
                  dict(text='24 m2', box=[*at(1700, 3500), *at(2300, 3700)]),
+                 dict(text='DINING', box=[*at(1600, 4900), *at(2600, 5200)]),           # open to the living room
                  dict(text='KITCHEN', box=[*at(5800, 1300), *at(7000, 1600)]),
                  dict(text='BEDROOM', box=[*at(5800, 4300), *at(7000, 4600)])]
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
@@ -1885,11 +1886,16 @@ class EditorBrowser(unittest.TestCase):
             page.set_input_files('#file', base / 'flat.png')
             expect(page.locator('#matchCount')).to_contain_text('2 doors')
             page.click('#importNow')
-            expect(page.locator('#hint')).to_contain_text('3 rooms')
+            expect(page.locator('#hint')).to_contain_text('4 rooms')
             with page.expect_download() as download:
                 page.click('#export')
             draft = yaml.safe_load(download.value.path().read_text(encoding='utf-8'))
-            self.assertEqual(sorted(r['name'] for r in draft['rooms']), ['Bedroom', 'Kitchen', 'Living Room'])
+            self.assertEqual(sorted(r['name'] for r in draft['rooms']), ['Bedroom', 'Dining', 'Kitchen', 'Living Room'])
+            shape = {r['name']: r['shape'] for r in draft['rooms']}
+            living, dining = (sorted({p[1] for p in shape[n]}) for n in ('Living Room', 'Dining'))
+            self.assertEqual(living[-1], dining[0])             # cut across where they meet, in line with a wall face
+            faces = [w[k] for w in draft['walls'] if isinstance(w, list) for k in (1, 3)] + [d['at'][k] for d in draft['doors'] for k in (1, 3)]
+            self.assertTrue(any(abs(living[-1] - f) <= 25 for f in faces), (living, faces))
             built = model.parse(copy.deepcopy(draft), base / 'draft.yaml')
             self.assertEqual(built.warnings, [])            # each fits between the walls and can be reached
             kitchen = next(r for r in draft['rooms'] if r['name'] == 'Kitchen')['shape']
