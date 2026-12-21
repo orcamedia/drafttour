@@ -1,5 +1,5 @@
 (()=>{
-  const dialog=$('designDialog');
+  const dialog=$('optionsDialog');
   dialog.showModal=()=>dialog.open=true;
   dialog.close=()=>dialog.open=false;
   const open=()=>$('openDesigns').click();
@@ -28,7 +28,7 @@
   assert.ok($('designLeft').innerHTML.includes('B &#60;copy&#62;'));
   assert.ok($('designLeft').innerHTML.includes('1 unmatched'));
   assert.ok($('designRight').innerHTML.includes('0 unmatched'));
-  $('designChanges').checked=true;$('designChanges').onchange();
+  $('optionsChanges').checked=true;$('optionsChanges').onchange();
   assert.ok($('designRight').innerHTML.includes('opacity=".22"'));
   $('designName').value='Study';$('designRename').click();
   change();
