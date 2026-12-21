@@ -768,6 +768,9 @@ You can undo the import. Choose **Save** in Studio, or **Export YAML** in an edi
   floor set the left and top offsets to align the image. Pick pairs of wall endpoints on the
   plan to trace. Change the thickness in the sidebar and press Escape to finish.
   Then, in a new draft, choose **Fit plan to walls** to cut off the empty part of the image.
+  A new draft takes the footprint of its walls: an L or a U shape gets that outline, not the box around it.
+  Gaps under a metre in the outside wall are closed, and lines that stick out from the walls are left off.
+  Walls at an angle keep the box. Change the shape later with **Footprint**.
   For a first pass, choose **Detect walls, doors, windows & stairs** after setting the scale.
   The scale matters most: with a wrong one walls look too thin or too thick to be walls. The editor warns when the
   walls it finds have an unusual thickness.

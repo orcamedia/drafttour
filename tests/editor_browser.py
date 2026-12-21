@@ -1627,6 +1627,46 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(sum(d.screen for d in built.doors), 1)    # the cabin door stands in the glass
             browser.close()
 
+    def test_picture_footprint(self):
+        """An L-shaped building: the draft takes the shape of its walls, not the box around them."""
+        root = Path(__file__).resolve().parents[1]
+        im = Image.new('RGB', (1400, 1400), 'white')       # 10 mm to a pixel, the corner at 200, 200
+        pen = ImageDraw.Draw(im)
+        at = lambda *v: [u / 10 + 200 for u in v]
+        for box in [(0, 0, 10000, 200), (9800, 0, 10000, 6000), (4000, 5800, 10000, 6000), (4000, 5800, 4200, 10000),
+                    (0, 9800, 4200, 10000), (0, 0, 200, 4500), (0, 5300, 200, 10000), (4000, 200, 4100, 3000)]:
+            pen.rectangle(at(*box), fill='black')          # a gap in the left wall that nothing marks
+        pen.line(at(10000, 3000, 11500, 3000), fill=(120, 120, 120), width=2)    # a size line that touches the wall
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            im.save(base / 'ell.png')
+            browser = runtime.chromium.launch()
+            editor.write(model.load(root / 'projects/_starter/plan.yaml'), base / 'editor.html')
+            page = browser.new_page()
+            page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
+            page.set_default_timeout(5000)
+            page.click('#importFile')
+            page.set_input_files('#file', base / 'ell.png')
+            page.fill('#known', '14000')
+            page.click('#detect')
+            expect(page.locator('#importNow')).to_have_text('Import plan')
+            page.click('#importNow')
+            with page.expect_download() as download:
+                page.click('#export')
+            draft = yaml.safe_load(download.value.path().read_text(encoding='utf-8'))
+            built = model.parse(copy.deepcopy(draft), base / 'draft.yaml').floors[0]
+            ring = draft['outline']
+            self.assertEqual(len(ring), 6, ring)
+            ell = [(0, 0), (10000, 0), (10000, 6000), (4200, 6000), (4200, 10000), (0, 10000)]
+            for real in ell:
+                self.assertTrue(any(max(abs(p[0] - real[0]), abs(p[1] - real[1])) <= 30 for p in ring), (real, ring))
+            self.assertAlmostEqual(built.gross, 10 * 6 + 4.2 * 4, delta=1)
+            self.assertEqual(draft['rooms'][0]['shape'], ring)
+            page.click('#fitPlan')                          # fitting again keeps the shape
+            self.assertEqual(len(page.evaluate('all.outline')), 6)
+            expect(page.locator('#hint')).to_contain_text('with the shape of its walls')
+            browser.close()
+
     def test_crooked_scan(self):
         root = Path(__file__).resolve().parents[1]
         sheet = Image.new('RGB', (1200, 1000), (250, 246, 236))            # yellowed paper, 10 mm to a pixel
