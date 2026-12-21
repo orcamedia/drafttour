@@ -703,13 +703,16 @@ You can undo the import. Choose **Save** in Studio, or **Export YAML** in an edi
   - **A picture of the page** is for scans and photos, and works like an image, below. Crop to the plan first: it leaves out the
     title block and shows finer detail, so more doors and windows are found. Sizes are a few centimetres off.
 - **PNG, JPEG or WebP** up to 16 megapixels. Click the two ends of a known distance on the
-  preview and enter its length in mm, or enter the full width of the image. For an existing
+  preview and enter its length in mm, or enter the width of the whole picture with its margins. For an existing
   floor set the left and top offsets to align the image. Pick pairs of wall endpoints on the
   plan to trace. Change the thickness in the sidebar and press Escape to finish.
   Then, in a new draft, choose **Fit plan to walls** to cut off the empty part of the image.
   For a first pass, choose **Detect walls, doors, windows & stairs** after setting the scale.
+  The scale matters most: with a wrong one walls look too thin or too thick to be walls. The editor warns when the
+  walls it finds have an unusual thickness.
   The editor scans the image locally. Teal marks show walls, orange marks show doors,
-  blue marks show windows and purple marks show stairs. Click a mark to exclude or restore it. Excluding an
+  blue marks show windows, pink marks show glass walls and purple marks show stairs. Marks with a dashed edge were
+  left out because they look like letters or furniture. Click a mark to exclude or restore it. Excluding an
   opening fills that part of the wall. Excluding a wall also excludes its openings.
   On the current floor, the walls start in its top left corner. Change the offsets to move them.
   The walls have to fit on the floor, the margin of the image does not.
@@ -725,7 +728,8 @@ You can undo the import. Choose **Save** in Studio, or **Export YAML** in an edi
 
   Detection works best on high-contrast drawings. It looks for solid bands or
   paired outlines, door leaves or swing arcs, and parallel window lines between wall
-  sections. Unmarked gaps stay open. Walls at an angle are found too, with their doors and
+  sections. Sliding doors are found when the leaf is drawn beside the opening. A single thin dark line from wall to wall is read as a
+  glass wall, with its doors; screens with a free end are not. Unmarked gaps stay open. Walls at an angle are found too, with their doors and
   windows, when they are at least 5° off level, 700 mm long and join another wall.
   Straight, L-shaped and U-shaped stairs are read from evenly spaced step lines, and an arrow tells which way is up.
   They need a floor to lead to: open **Floors, stairs & lifts**, add a floor, go back down and choose **From the scan**.

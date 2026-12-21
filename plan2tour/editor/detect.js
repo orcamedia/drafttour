@@ -10,10 +10,10 @@ function readInk(image,threshold){
   ctx.fillRect(0,0,w,h);
   ctx.drawImage(image,0,0,w,h);
   const rgba=ctx.getImageData(0,0,w,h).data;
-  return {ink:findInk(rgba,threshold),faint:threshold<210?findInk(rgba,210):null,w,h}; // steps are often light grey
+  return {ink:findInk(rgba,threshold),faint:threshold<210?findInk(rgba,210):null,dark:findInk(rgba,140),w,h}; // steps and windows are often light grey
 }
-function detectImage(image,scale,threshold,{ink,faint,w,h}=readInk(image,threshold)){
-  return detectPlan(ink,w,h,image.naturalWidth*scale/w,image.naturalHeight*scale/h,faint);
+function detectImage(image,scale,threshold,{ink,faint,dark,w,h}=readInk(image,threshold)){
+  return detectPlan(ink,w,h,image.naturalWidth*scale/w,image.naturalHeight*scale/h,faint,dark);
 }
 
 // Ink is darker than the paper. On a dark background, as in a CAD program, it is
@@ -35,15 +35,29 @@ function findInk(rgba,threshold){
   return ink;
 }
 
-function detectPlan(ink,w,h,sx,sy=sx,faint=null){
-  const steps=scanStairs(ink,w,h,sx,sy,faint), walls=detectWalls(steps.ink,w,h,sx,sy);
-  return Object.assign(walls,{stairs:steps.finish(walls)});
+function detectPlan(ink,w,h,sx,sy=sx,faint=null,dark=null){
+  const steps=scanStairs(ink,w,h,sx,sy,faint), walls=detectWalls(steps.ink,w,h,sx,sy,steps.faint), stairs=steps.finish(walls);
+  if(dark||faint) walls.push(...glazedSides(steps.faint||steps.ink,w,h,sx,sy,walls));
+  leaveOut(walls);
+  if(dark) walls.push(...findGlass(dark,steps.ink,steps.faint||steps.ink,w,h,sx,sy,walls));
+  return Object.assign(walls,{stairs,wallPixels:usualWall(ink,w,h),pixel:(sx+sy)/2});
 }
-function detectWalls(ink,w,h,sx,sy){
-  const walls=scanWalls(ink,w,h,sx,sy), slants=findSlants(ink,w,h,(sx+sy)/2,walls);
+// Letters and furniture can look like a short wall. They start out excluded, one click brings them back.
+function leaveOut(walls){
+  const main=building(walls);
+  if(main.length<4) return;
+  const [a,b]=[0,1].map(k=>Math.min(...main.map(q=>q[k]))), [c,d]=[2,3].map(k=>Math.max(...main.map(q=>q[k])));
+  for(const wall of walls){
+    if(!wall.at||main.includes(wall.at)) continue;
+    const [x,y,r,f]=wall.at;
+    if(Math.max(r-x,f-y)<2500&&(wall.hollow&&!wall.openings.length||r<a||x>c||f<b||y>d)) wall.excluded=true;
+  }
+}
+function detectWalls(ink,w,h,sx,sy,faint){
+  const walls=scanWalls(ink,w,h,sx,sy,{faint}), slants=findSlants(ink,w,h,(sx+sy)/2,walls);
   if(!slants.length) return walls;
   // Beside an angled wall a straight one ends at an angle as well. Read them again with that in mind.
-  const again=scanWalls(ink,w,h,sx,sy,{bevelled:true}).filter(({at:[a,b,c,d]})=>{
+  const again=scanWalls(ink,w,h,sx,sy,{bevelled:true,faint}).filter(({at:[a,b,c,d]})=>{
     const t=Math.min(c-a,d-b), inside=[.1,.3,.5,.7,.9].filter(f=>{ // a piece of an angled wall
       const p=c-a>d-b?[a+(c-a)*f,(b+d)/2]:[(a+c)/2,b+(d-b)*f];
       return slants.some(s=>{
@@ -57,11 +71,12 @@ function detectWalls(ink,w,h,sx,sy){
 }
 
 // slanted: the picture was turned, read only what runs across. bevelled: the ends of a wall may be cut at an angle.
-function scanWalls(ink,w,h,sx,sy,{slanted=false,bevelled=slanted}={}){
+function scanWalls(ink,w,h,sx,sy,{slanted=false,bevelled=slanted,faint=null}={}){
   const walls=[];
   for(const vertical of slanted?[false]:[false,true]){
     const [length,depth,mm,across]=vertical?[h,w,sy,sx]:[w,h,sx,sy];
     const pixel=(u,v)=>u>=0&&u<length&&v>=0&&v<depth&&ink[vertical?u*w+v:v*w+u];
+    const soft=faint?(u,v)=>u>=0&&u<length&&v>=0&&v<depth&&faint[vertical?u*w+v:v*w+u]:pixel;
     const box=(a,b,c,d)=>(vertical?[b*across,a*mm,d*across,c*mm]:[a*mm,b*across,c*mm,d*across]).map(Math.round);
     const minRun=Math.max(10,Math.ceil((slanted?300:450)/mm)), minBand=Math.max(3,Math.ceil(65/across));
     const jitter=Math.max(1,Math.round(30/mm));
@@ -134,59 +149,55 @@ function scanWalls(ink,w,h,sx,sy,{slanted=false,bevelled=slanted}={}){
         if(slanted&&strokes.filter(r=>r!==p&&r!==q&&(r.d<p.b||r.b>q.d)&&r.b>p.b-2*thick&&r.d<q.d+2*thick&&
           Math.min(r.c,c)-Math.max(r.a,a)>.6*(c-a)).length>1) continue; // a pattern or steps
         if(bands.some((r,k)=>k<solidCount&&r.d>=p.b&&r.b<=q.d&&r.a<c&&r.c>a)) continue;
-        bands.push({a,b:p.b,c,d:q.d});
+        bands.push({a,b:p.b,c,d:q.d,hollow:true});
         q.used=true;
         break;
       }
     }
 
-    function opening(a,c,b,d){
+    function opening(a,c,b,d,strict=false){
       const gap=c-a;
-      if(gap*mm<350||gap*mm>3600||gap<6) return;
+      if(gap*mm<350||gap*mm>7000||gap<6) return;
       const at=box(a,b,c,d);
       // Two distinct strokes crossing the gap indicate glazing.
       // In a turned picture the outer ones can lie just beside the wall that was read.
-      let lines=0,previous=false,first=b,last=d;
+      let lines=0,first=b,last=d;
       const margin=slanted?Math.max(1,Math.round(45/across)):1;
-      for(let v=b-margin;v<d+margin;v++){
-        let hits=0;
-        for(let u=a;u<c;u++) hits+=Number(pixel(u,v));
-        const line=hits>=gap*.7;
-        if(line&&!previous) lines++;
-        if(line){first=Math.min(first,v+1);last=Math.max(last,v);}
-        previous=line;
+      for(const inked of soft===pixel?[pixel]:[pixel,soft]){
+        if(lines>=2) break;
+        let previous=false;
+        lines=0;
+        for(let v=b-margin;v<d+margin;v++){
+          let hits=0;
+          for(let u=a;u<c;u++) hits+=Number(inked(u,v));
+          const line=hits>=gap*(gap*mm>3600?.85:.7);
+          if(line&&!previous) lines++;
+          if(line){first=Math.min(first,v+1);last=Math.max(last,v);}
+          previous=line;
+        }
+      }
+      if(lines===2&&!slanted&&gap*mm>=1100){ // the threshold of a wide door can look like a window
+        const slides=slidingDoor(soft,a,c,b,d,mm,across,vertical), wide=doubleDoor(soft,a,c,b,d,mm,across,vertical)||slides?.double&&slides;
+        if(wide) return {kind:'doors',at,...wide};
       }
       if(lines>=2) return {kind:'windows',at,first,last};
-      if(gap*mm<550||gap*mm>1450) return;
-      // Look on both sides of each jamb for a leaf and/or a quarter-circle.
-      const radius=gap*mm/across;
-      const tolerance=Math.max(1,Math.round(55/mm));
-      let best=0,door;
-      for(const first of [true,false]) for(const sign of [-1,1]){
-        const pivot=first?a:c-1, edge=sign<0?b:d-1;
-        let leaf=0,arc=0;
-        for(let i=1;i<=12;i++){
-          const f=i/14,angle=f*Math.PI/2;
-          const y=Math.round(edge+sign*radius*f);
-          const x=Math.round(pivot+(first?1:-1)*gap*Math.cos(angle));
-          const z=Math.round(edge+sign*radius*Math.sin(angle));
-          let straight=false,curved=false;
-          for(let k=-tolerance;k<=tolerance;k++){
-            if(pixel(pivot+k,y)) straight=true;
-            if(pixel(x+k,z)||pixel(x,z+k)) curved=true;
-          }
-          if(straight) leaf++;
-          if(curved) arc++;
-        }
-        const score=leaf+arc;
-        if((arc>=8||leaf>=10)&&score>best){
-          best=score;
-          const swing=vertical?(sign<0?'left':'right'):(sign<0?'up':'down');
-          const hinge=vertical?(first?'top':'bottom'):(first?'left':'right');
-          door={kind:'doors',at,swing,hinge};
-        }
+      const door=swingDoor(pixel,a,c,b,d,mm,across,vertical,strict)||doubleDoor(soft,a,c,b,d,mm,across,vertical)||(slanted?null:slidingDoor(soft,a,c,b,d,mm,across,vertical));
+      return door&&gap*mm>=550?{kind:'doors',at,...door}:undefined;
+    }
+    // A short piece of solid wall between openings, or the side of a wall that crosses here.
+    const solid=(u,b,d)=>{let n=0;for(let v=b;v<d;v++) n+=Number(!!pixel(u,v));return n>=(d-b)*.75;};
+    function post(r,from,step){
+      const most=7000/mm, least=Math.max(3,60/mm);
+      for(let n=0;n<most;n++){
+        const u=from+step*n;
+        if(u<0||u>=length) return null;
+        if(!solid(u,r.b,r.d)) continue;
+        let m=1;
+        while(solid(u+step*m,r.b,r.d)) m++;
+        if(m>=least) return {near:u,far:m*mm>600?u:u+step*m};
+        n+=m;
       }
-      return door;
+      return null;
     }
     // A plan stores each wall continuously. Only bridge gaps with an
     // identified opening. Keeping the relationship makes review reversible.
@@ -196,28 +207,71 @@ function scanWalls(ink,w,h,sx,sy,{slanted=false,bevelled=slanted}={}){
       if(r.used) continue;
       const openings=[];
       let end=r.c;
+      const found=(a,c,strict)=>{
+        const o=opening(a,c,r.b,r.d,strict);
+        if(!o) return null;
+        const [x,y]=[(o.at[0]+o.at[2])/2,(o.at[1]+o.at[3])/2];
+        return walls.some(q=>q.openings.some(({at})=>Math.hypot((at[0]+at[2])/2-x,(at[1]+at[3])/2-y)<300))?null:o;
+      };
+      const plain=({first,last,...o})=>o;
       while(true){
+        const short=slanted?null:post(r,end,1);
         const next=bands.find(q=>!q.used&&q.a>=end&&Math.abs(q.b-r.b)<=aligned&&Math.abs(q.d-r.d)<=aligned);
+        if(short&&(!next||short.near<next.a-2)){
+          const o=found(end,short.near,true);
+          if(o){openings.push(plain(o));end=Math.max(short.far,short.near);continue;}
+        }
         if(!next) break;
-        const found=opening(end,next.a,r.b,r.d);
-        if(!found) break;
-        const {first,last,...o}=found;
+        const it=found(end,next.a);
+        if(!it) break;
+        const {first,last,...o}=it;
         if(slanted&&first<last){r.b=first;r.d=last;}
         openings.push(o);
         end=next.c;
         next.used=true;
       }
-      walls.push({at:box(r.a,r.b,end,r.d),openings});
+      for(let short;!slanted&&(short=post(r,r.a-1,-1));){ // and the other way
+        const o=found(short.near+1,r.a,true);
+        if(!o) break;
+        openings.unshift(plain(o));
+        r.a=Math.min(short.far,short.near)+1;
+      }
+      walls.push({at:box(r.a,r.b,end,r.d),openings,...(r.hollow?{hollow:true}:{})});
     }
   }
   return walls;
 }
 
+// How thick most of the solid walls are, in pixels: across a long dark band. 0 when there are none. Needs no scale.
+function usualWall(ink,w,h){
+  const count=new Map();
+  for(const vertical of [false,true]){
+    const [length,depth]=vertical?[h,w]:[w,h], pixel=(u,v)=>ink[vertical?u*w+v:v*w+u];
+    for(let u=2;u<length;u+=3) for(let v=0;v<depth;){
+      if(!pixel(u,v)){v++;continue;}
+      const from=v;
+      while(v<depth&&pixel(u,v)) v++;
+      const thick=v-from, mid=(from+v)>>1;
+      if(thick<3||thick>depth/12) continue;
+      let a=u,c=u;
+      while(a>0&&pixel(a-1,mid)&&u-a<8*thick) a--;
+      while(c<length-1&&pixel(c+1,mid)&&c-u<8*thick) c++;
+      if(c-a>=8*thick) count.set(thick,(count.get(thick)||0)+1);
+    }
+  }
+  const all=[...count].sort((a,b)=>a[0]-b[0]), total=all.reduce((n,[,k])=>n+k,0);
+  if(total*3<(w+h)/8) return 0;
+  let sum=0;
+  for(const [thick,n] of all) if((sum+=n)>=total/2) return thick;
+  return 0;
+}
+
 function selectedGeometry(matches){
-  const geometry={walls:[],doors:[],windows:[],stairs:(matches.stairs||[]).filter(s=>!s.excluded)};
+  const geometry={walls:[],doors:[],windows:[],partitions:[],stairs:(matches.stairs||[]).filter(s=>!s.excluded)};
   for(const wall of matches){
     if(wall.excluded) continue;
-    geometry.walls.push(wall.at||{path:wall.path,thickness:wall.thickness});
+    if(wall.line) geometry.partitions.push({line:wall.line});
+    else geometry.walls.push(wall.at||{path:wall.path,thickness:wall.thickness});
     for(const {kind,excluded,...opening} of wall.openings){
       if(!excluded) geometry[kind].push(opening);
     }
@@ -225,28 +279,33 @@ function selectedGeometry(matches){
   return geometry;
 }
 
+// How thick most walls are at the scale that was set, in mm. 0 when it is not known.
+const usual=matches=>(matches.wallPixels||0)*(matches.pixel||0);
 function reviewDetection(){
   const matches=pendingFile?.matches;
   $('reviewDetection').hidden=!matches;
   $('detect').textContent=matches?'Scan again':'Detect walls, doors, windows & stairs';
   if(!matches) return;
-  const {walls,doors,windows,stairs}=selectedGeometry(matches);
+  const {walls,doors,windows,partitions,stairs}=selectedGeometry(matches);
   const count=(rows,label)=>rows.length+' '+label+(rows.length===1?'':'s');
   $('matchCount').textContent=matches.length?
-    [count(walls,'wall'),count(doors,'door'),count(windows,'window'),...(matches.stairs?.length?[count(stairs,'staircase')]:[])].join(' · '):
+    [count(walls,'wall'),count(doors,'door'),count(windows,'window'),...(partitions.length?[count(partitions,'glass wall')]:[]),...(matches.stairs?.length?[count(stairs,'staircase')]:[])].join(' · '):
     'No matches. Check the scale, change the ink threshold or trace manually.';
+  const thick=usual(matches);
+  $('scaleCheck').hidden=!thick||thick>=70&&thick<=450;
+  $('scaleCheck').textContent='At this scale the walls are '+Math.round(thick)+' mm thick. That looks wrong, so check the scale: choose Clear scan & calibrate, click both ends of a written size and enter it.';
   const overlay=[];
   function mark(object,index,kind,hidden){
-    const color={walls:'#008679',doors:'#ec6500',windows:'#245bff'}[kind];
-    const title=kind==='doors'?'Door · swings '+object.swing+' · hinge '+object.hinge:kind==='walls'?'Wall':'Window';
-    const {at,path,line,thickness:t}=object, [p,q]=path||[line?.slice(0,2),line?.slice(2)];
+    const color={walls:'#008679',partitions:'#c2188f',doors:'#ec6500',windows:'#245bff'}[kind];
+    const title=kind==='doors'?'Door · swings '+object.swing+' · hinge '+object.hinge:{walls:'Wall',partitions:'Glass wall',windows:'Window'}[kind];
+    const {at,path,line,thickness:t=60}=object, [p,q]=path||[line?.slice(0,2),line?.slice(2)];
     const shape=at?`rect x="${at[0]}" y="${at[1]}" width="${at[2]-at[0]}" height="${at[3]-at[1]}"`:
       `polygon points="${posedBox([...p,heading(p,q)],[0,-t/2,Math.hypot(q[0]-p[0],q[1]-p[1]),t/2]).join(' ')}"`;
     overlay.push(`<${shape} data-match="${index}"
       fill="${color}" fill-opacity="${hidden ? .06 : .72}" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke"
       ${hidden?'stroke-dasharray="3 3"':''}><title>${title}</title></${at?'rect':'polygon'}>`);
   }
-  matches.forEach((wall,i)=>mark(wall,i,'walls',wall.excluded));
+  matches.forEach((wall,i)=>mark(wall,i,wall.line?'partitions':'walls',wall.excluded));
   matches.forEach((wall,i)=>{
     if(!wall.excluded) wall.openings.forEach((o,j)=>mark(o,i+':'+j,o.kind,o.excluded));
   });

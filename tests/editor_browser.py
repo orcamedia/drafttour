@@ -1557,6 +1557,73 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#catalogList button[data-model=custom_my_chair]')).to_be_visible()
             browser.close()
 
+    def test_picture_with_glass_cabins(self):
+        """Pale windows, sliding doors, glass walls and furniture, in the style and size of a drawing sent as a small picture."""
+        root = Path(__file__).resolve().parents[1]
+        im = Image.new('RGB', (3600, 2700), 'white')       # drawn three times as large. 15 mm to a pixel in the end, the corner at 100, 100
+        pen = ImageDraw.Draw(im)
+        at = lambda *v: [(u / 15 + 100) * 3 for u in v]
+        wall = lambda *v: pen.rectangle(at(*v), fill=(66, 74, 84))
+        line = lambda *v, c=0, w=3: pen.line(at(*v), fill=c if isinstance(c, tuple) else (c, c, c), width=w)
+        red, blue, grey = (190, 60, 50), (120, 170, 215), (200, 200, 205)
+        for box in [(0, 0, 12000, 150), (0, 0, 150, 9000), (11850, 0, 12000, 9000), (0, 8850, 12000, 9000), (7000, 150, 7100, 4000), (7000, 3900, 11850, 4000)]:
+            wall(*box)
+        for x in (1500, 4500, 8500):                       # windows
+            pen.rectangle(at(x, 0, x + 1500, 150), fill='white')
+            for d in (0, 75, 150): line(x, d, x + 1500, d, c=blue)
+        pen.rectangle(at(7500, 3890, 8400, 4010), fill='white')      # a door that swings, close to the corner
+        line(7500, 3000, 7500, 3900, c=red, w=4)
+        x, y, r = *at(7500, 3900), 900 / 5
+        pen.arc([x - r, y - r, x + r, y + r], 270, 360, fill=red, width=4)
+        pen.rectangle(at(10000, 3890, 10900, 4010), fill='white')    # one that slides to the left
+        pen.rectangle(at(9060, 4020, 10010, 4065), outline=red, width=3)
+        pen.rectangle(at(11840, 5500, 12010, 7300), fill='white')    # two that slide apart outside
+        pen.rectangle(at(12015, 4580, 12060, 5510), outline=red, width=3)
+        pen.rectangle(at(12015, 7290, 12060, 8220), outline=red, width=3)
+        line(150, 6000, 4000, 6000)                        # two glass cabins in the corner
+        line(150, 7400, 4000, 7400)
+        line(4000, 6000, 4000, 6500), line(4000, 7300, 4000, 8850)
+        pen.rectangle(at(3930, 5600, 3975, 6510), outline=red, width=3)
+        for x in (1000, 2200, 3400):                       # desks
+            pen.rectangle(at(x, 150, x + 1200, 3750), outline=grey, width=3)
+        line(7100, 2000, 11850, 2000, c=150)               # a size with ticks
+        for x in (7100, 11850): line(x - 100, 2100, x + 100, 1900, c=150)
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            im.resize((1200, 900), Image.LANCZOS).save(base / 'cabins.jpg', quality=88)
+            browser = runtime.chromium.launch()
+            editor.write(model.load(root / 'projects/_starter/plan.yaml'), base / 'editor.html')
+            page = browser.new_page()
+            page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
+            page.set_default_timeout(5000)
+            page.click('#importFile')
+            page.set_input_files('#file', base / 'cabins.jpg')
+            expect(page.locator('#known')).to_have_value('')           # the size of the open plan says nothing about this picture
+            expect(page.locator('#detect')).to_be_disabled()
+            expect(page.locator('#importNow')).to_be_disabled()
+            expect(page.locator('#summary')).to_contain_text('Set the scale first')
+            page.fill('#known', '6000')
+            expect(page.locator('#importNow')).to_have_text('Import without walls')
+            page.click('#detect')
+            expect(page.locator('#scaleCheck')).to_contain_text('mm thick')
+            page.fill('#known', '18000')
+            page.click('#detect')
+            expect(page.locator('#matchCount')).to_have_text('6 walls · 4 doors · 3 windows · 3 glass walls')
+            expect(page.locator('#scaleCheck')).to_be_hidden()
+            expect(page.locator('#importNow')).to_have_text('Import plan')
+            page.click('#importNow')
+            with page.expect_download() as download:
+                page.click('#export')
+            draft = yaml.safe_load(download.value.path().read_text(encoding='utf-8'))
+            built = model.parse(copy.deepcopy(draft), base / 'draft.yaml').floors[0]
+            self.assertEqual(sorted(bool(d.get('slide')) for d in draft['doors']), [False, True, True, True])
+            self.assertEqual([d['double'] for d in draft['doors'] if d.get('double')], [True])
+            near = lambda a, b: max(abs(x - y) for x, y in zip(a, b)) <= 45
+            for real in ([150, 6000, 4000, 6000], [150, 7400, 4000, 7400], [4000, 6000, 4000, 8850]):
+                self.assertTrue(any(near(p['line'], real) for p in draft['partitions']), (real, draft['partitions']))
+            self.assertEqual(sum(d.screen for d in built.doors), 1)    # the cabin door stands in the glass
+            browser.close()
+
     def test_crooked_scan(self):
         root = Path(__file__).resolve().parents[1]
         sheet = Image.new('RGB', (1200, 1000), (250, 246, 236))            # yellowed paper, 10 mm to a pixel

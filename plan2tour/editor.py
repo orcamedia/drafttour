@@ -41,7 +41,7 @@ def write(m, out, studio=None, home=None, profile=None):
                         ('finishes', (base / 'viewer/finishes.js').read_text(encoding='utf-8')),
                         ('things', (base / 'viewer/things.js').read_text(encoding='utf-8')),
                         ('data', 'const DATA=' + json.dumps(data, default=str, allow_nan=False).replace('<', r'\u003c')[:-1] + ',"library":' + models.script(library) + '};'),
-                        *((f, (base / f'editor/{f}.js').read_text(encoding='utf-8')) for f in ('angles', 'snap', 'shape', 'measure', 'outline', 'ceilings', 'walk', 'dxf', 'level', 'slants', 'steps', 'detect', 'scan', 'import', 'tour', 'save', 'build', 'logo', 'details', 'photos', 'jobs', 'seat', 'gltf', 'furniture', 'furnish', 'materials', 'themes', 'assistant', 'pricing', 'lighting', 'stairs', 'lifts', 'floors')),
+                        *((f, (base / f'editor/{f}.js').read_text(encoding='utf-8')) for f in ('angles', 'snap', 'shape', 'measure', 'outline', 'ceilings', 'walk', 'dxf', 'level', 'slants', 'steps', 'glass', 'detect', 'scan', 'import', 'tour', 'save', 'build', 'logo', 'details', 'photos', 'jobs', 'seat', 'gltf', 'furniture', 'furnish', 'materials', 'themes', 'assistant', 'pricing', 'lighting', 'stairs', 'lifts', 'floors')),
                         ('app', (base / 'editor/app.js').read_text(encoding='utf-8'))]:
         page = page.replace(f'<!--{name}-->', '<script>' + value.replace('</script', r'<\/script') + '</script>')
     out.write_text(page, encoding='utf-8')
