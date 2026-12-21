@@ -2,12 +2,12 @@
 
 **Turn floor plans into immersive 3D experiences.**
 
-### Live demos: [apartment](https://orcamedia.github.io/plan2tour/) and [two-storey house](https://orcamedia.github.io/plan2tour/house.html)
+### Live demos: [apartment](https://orcamedia.github.io/drafttour/) and [two-storey house](https://orcamedia.github.io/drafttour/house.html)
 
 Walk around a made-up apartment, or a house with stairs and angled walls, in your browser. Works on phones, and on VR
 headsets with **View in VR**.
 
-[![A walk through the Lagoon Apartment demo](docs/tour.webp)](https://orcamedia.github.io/plan2tour/)
+[![A walk through the Lagoon Apartment demo](docs/tour.webp)](https://orcamedia.github.io/drafttour/)
 
 | 3D overview | CAD drawing |
 | --- | --- |
@@ -36,7 +36,7 @@ so does a tour or a built file that you open. Closing the window quits the app.
 - Publishing to GitHub and the other options of `build.py` need the folder version below.
 
 **The Windows app** (Windows 10 or 11, 64-bit) is an installer of about 100 MB. It is new too, so there is no download page yet: open the
-[latest Windows run](https://github.com/orcamedia/plan2tour/actions/workflows/windows.yml) while signed in to GitHub, download
+[latest Windows run](https://github.com/orcamedia/drafttour/actions/workflows/windows.yml) while signed in to GitHub, download
 **DraftTour-windows** at the bottom, and open the installer in it. It needs no administrator. Studio opens in the app's own
 window, and so does a tour or a built file that you open. Closing the window quits the app.
 
@@ -53,7 +53,7 @@ window, and so does a tour or a built file that you open. Closing the window qui
 
 **From the folder on a Mac**, nothing has to be installed first either:
 
-1. On the [project page](https://github.com/orcamedia/plan2tour), choose **Code**, then **Download ZIP**, and open the file.
+1. On the [project page](https://github.com/orcamedia/drafttour), choose **Code**, then **Download ZIP**, and open the file.
 2. Put the folder where you want to keep it, such as your home folder.
 3. Double-click **Open Studio.command** in it.
 
@@ -70,8 +70,8 @@ sets the new folder up again. With `git pull`, it installs only what changed.
 
 **For the command line**, or on Linux, you need uv and Python 3.12 or newer:
 
-    git clone https://github.com/orcamedia/plan2tour.git
-    cd plan2tour
+    git clone https://github.com/orcamedia/drafttour.git
+    cd drafttour
     uv venv .venv --python 3.12
     uv pip install --python .venv/bin/python -r requirements.txt
     .venv/bin/python build.py _starter          # builds the example into projects/_starter/output/
@@ -1232,7 +1232,7 @@ settings that start with `PLAN2TOUR_` still count.
 One server can run Studio for the whole firm, so nobody else installs anything. You need a computer that stays on, with
 [Docker](https://docs.docker.com/get-started/get-docker/), about 2 GB of disk and 4 GB of memory.
 
-1. Get the program: `git clone https://github.com/orcamedia/plan2tour.git`, then go into the folder `plan2tour`.
+1. Get the program: `git clone https://github.com/orcamedia/drafttour.git`, then go into the folder `drafttour`.
 2. Copy `docker/example.env` to `.env` and set `DRAFTTOUR_PASSWORD`, at least 10 characters.
 3. Run `docker compose up -d --build`. The first time takes several minutes.
 4. Open `http://` followed by the server's name or address and `:8080`, such as `http://192.168.1.20:8080`. Enter your name and
