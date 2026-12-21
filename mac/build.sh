@@ -1,5 +1,6 @@
 #!/bin/bash
-# Make the Mac app and its disk image in dist/. Usage: mac/build.sh [arm64|x86_64]
+# Make the Mac app and its disk image in dist/. Usage: mac/build.sh [arm64|x86_64] [check]
+# check: an app that tests/mac_window.py can try, because it lets a script press its menus and answer its questions. It gets no disk image.
 # Needs uv and Apple's Command Line Tools. The app is not signed with an Apple developer account.
 # It works in a new temporary folder and deletes nothing: only what the app needs is copied into it.
 set -euo pipefail
@@ -10,6 +11,8 @@ case "$arch" in
   x86_64) python=cpython-3.13-macos-x86_64 chip=intel ;;   # on Apple silicon this needs Rosetta
   *) echo "Choose arm64 or x86_64"; exit 1 ;;
 esac
+check=${2:-}
+if [[ -n "$check" && "$check" != check ]]; then echo "The second word can only be: check"; exit 1; fi
 export MACOSX_DEPLOYMENT_TARGET=14.0
 version=$(date +%Y.%-m.%-d)
 work=$(mktemp -d)
@@ -38,7 +41,7 @@ py="$inside/python/bin/python3.13"
 (cd "$inside/program" && "$py" -s -E -B build.py --help >/dev/null)
 
 echo "App"
-swiftc -O -target "$arch-apple-macos14.0" mac/Plan2tour.swift -o "$app/Contents/MacOS/Plan2tour"
+swiftc -O ${check:+-D CHECK} -target "$arch-apple-macos14.0" mac/Plan2tour.swift -o "$app/Contents/MacOS/Plan2tour"
 sed "s/VERSION/$version/" mac/Info.plist > "$app/Contents/Info.plist"
 for size in 16 32 128 256 512; do
   sips -z $size $size mac/icon.png --out "$work/Plan2tour.iconset/icon_${size}x$size.png" >/dev/null
@@ -47,6 +50,7 @@ done
 iconutil -c icns "$work/Plan2tour.iconset" -o "$inside/Plan2tour.icns"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
+if [[ -n "$check" ]]; then echo "Try it with: .venv/bin/python tests/mac_window.py $app"; exit; fi
 
 echo "Disk image"
 ln -s /Applications "$work/image/Applications"

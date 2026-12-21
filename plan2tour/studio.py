@@ -693,7 +693,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def run(shelf, repo, name=None, m=None, app=False):
-    """Serve the start screen, and open one project if its name is given. app: the Mac app opens the browser, and closing our input stops Studio."""
+    """Serve the start screen, and open one project if its name is given. app: the Mac or Windows app shows the page, hears which job runs, and closing our input stops Studio."""
     shelf.check()
     desk = Desk(shelf, repo)
     if name:
@@ -705,6 +705,7 @@ def run(shelf, repo, name=None, m=None, app=False):
         target = f'Publish target {repo}.' if repo else 'Publishing is off. Add --pages-repo OWNER/REPOSITORY to turn it on.'
         print(f'Open {url} to edit. {target} Press Ctrl+C to stop.\nProjects are kept in {shelf.own}', flush=True)
         if app:
+            desk.jobs.tell = lambda title: print('Job: ' + title, flush=True)  # so the app can ask before it quits in the middle of one
             threading.Thread(target=lambda: (sys.stdin.buffer.read(), server.shutdown()), daemon=True).start()
         else:
             webbrowser.open(url)

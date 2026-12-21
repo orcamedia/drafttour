@@ -82,6 +82,7 @@ class Jobs:
 
     def __init__(self):
         self.lock, self.job, self.thread = threading.Lock(), None, None
+        self.tell = lambda title: None                     # hears the title when a job starts, and '' when it ends
 
     def running(self):
         return bool(self.job and self.job.state == 'running')
@@ -106,6 +107,8 @@ class Jobs:
                     job.error, end = 'This did not work. ' + (f'The details are in {log}.' if (log := os.environ.get('PLAN2TOUR_LOG')) else 'The Terminal window of Studio shows the details.'), 'failed'
                 job.ended = time.monotonic()
                 job.state = end
+                self.tell('')
+            self.tell(title)
             self.thread = threading.Thread(target=go, daemon=True)
             self.thread.start()
             return job

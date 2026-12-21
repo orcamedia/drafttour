@@ -12,6 +12,7 @@
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.graphics-design</string>
 <key>NSHighResolutionCapable</key><true/>
+<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 <key>NSHumanReadableCopyright</key><string>MIT licence. Copyright 2026 Orca Media Group.</string>
 <key>NSDocumentsFolderUsageDescription</key><string>Your projects are kept in Documents/Plan2tour.</string>
 <key>NSLocalNetworkUsageDescription</key><string>Shows a tour to a headset in the same Wi-Fi when you ask for it.</string>
