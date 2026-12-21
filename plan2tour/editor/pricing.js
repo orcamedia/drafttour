@@ -9,7 +9,8 @@ function costPlacements(){
   }));
 }
 function costSummary(){
-  if(libraryOpen)for(const card of $('catalogList').children){
+  if(libraryOpen)for(const tile of $('catalogList').children){
+    const card=tile.children[0];
     const value=all.pricing?.prices?.['model:'+card.dataset.model];
     const tag=card.querySelector('.piecePrice');
     tag.hidden=value==null;

@@ -54,8 +54,19 @@ class ModelTests(unittest.TestCase):
         for n in models.LIBRARY:
             q = models.read(models.find(n, self.home))
             self.assertLess(q['triangles'], 11000, n); self.assertLess(len(json.dumps(q)), 450_000, n)
-            self.assertTrue(all('map' in p for p in q['prims']) or models.LIBRARY[n]['source'] == 'make.py', n)
+            self.assertTrue(all('map' in p for p in q['prims']) or models.LIBRARY[n]['source'] in ('make.py', 'originals.cjs'), n)
         self.assertEqual({p.stem for p in models.HERE.glob('*.glb')}, set(models.LIBRARY))
+
+    def test_original_collection(self):
+        entries = {k: v for k, v in models.LIBRARY.items() if v['source'] == 'originals.cjs'}
+        self.assertEqual(len(entries), 205)
+        self.assertEqual(len({v['group'] for v in entries.values()}), 11)
+        self.assertEqual(len({v['style'] for v in entries.values()}), 8)
+        assets = {k: models.read(models.find(k, None)) for k in entries}
+        self.assertEqual(len({tuple(a['size']) for a in assets.values()}), len(entries))
+        self.assertEqual(len({tuple(p['pos']['d'] for p in a['prims']) for a in assets.values()}), len(entries))
+        self.assertLess(len(models.script(assets)), 1_000_000)
+        self.assertEqual(list(models.used([self.load(model='arc_lounge_chair')])), ['arc_lounge_chair'])
 
     def test_real_size(self):
         i = self.load(face='right').items[0]

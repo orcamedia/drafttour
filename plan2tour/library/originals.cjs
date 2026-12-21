@@ -1,0 +1,498 @@
+// Regenerate with node plan2tour/library/originals.cjs. Original static meshes,
+// in millimetres with +Y up and +Z facing the room. No external assets.
+'use strict';
+const T=require('../vendor/three.min.js'), fs=require('node:fs'), path=require('node:path');
+const target=file=>path.join(__dirname,file);
+const styles=[
+  ['Atoll','Tropical','ae7042','f5edda','337e74','593e30'],
+  ['Lagoon','Luxury resort','815338','fff5e6','39758a','b58a52'],
+  ['Birch','Scandinavian','d6ae80','ece9de','7c98a9','525858'],
+  ['Reed','Japandi','ad885f','e1d5bc','969880','48372c'],
+  ['Arc','Contemporary','715343','d7c7b5','ac6046','262c32'],
+  ['Line','Minimalist','c8b499','f1eee8','b5b2a9','444541'],
+  ['Forge','Industrial','936341','aab1ae','a55330','303738'],
+  ['Cove','Mediterranean','ba854f','fff3db','456fa4','8a5937']
+];
+const manifest=JSON.parse(fs.readFileSync(target('models.json')));
+const catalog=Object.fromEntries(Object.entries(manifest).filter(([,m])=>m.source!=='originals.cjs'));
+const signs=[-1,1], tau=2*Math.PI, {sin,cos}=Math;
+let pieces, palette;
+const cube=new T.BoxGeometry(1,1,1), sphere=new T.SphereGeometry(.5,12,8);
+const cylinder=new T.CylinderGeometry(.5,.5,1,16);
+function part(shape,mat,x,y,z,w,h,d,rx=0,ry=0,rz=0){
+  if(![w,h,d].every(n=>n>0))throw Error('Nonpositive dimensions');
+  const q=new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz));
+  pieces.push({shape,mat,translation:[x/1000,y/1000,z/1000],scale:[w/1000,h/1000,d/1000],rotation:q.toArray()});
+}
+const box=(...args)=>part(cube,...args);
+const oval=(...args)=>part(sphere,...args);
+const disc=(m,x,y,z,w,h,d=w,...r)=>part(cylinder,m,x,y,z,w,h,d,...r);
+function rod(m,start,end,diameter){
+  const a=new T.Vector3(...start), b=new T.Vector3(...end), delta=b.clone().sub(a);
+  const q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),delta.clone().normalize());
+  part(cylinder,m,...a.lerp(b,.5).toArray(),diameter,delta.length(),diameter);
+  pieces.at(-1).rotation=q.toArray();
+}
+// Soft upholstery with flat centres, rounded edges and shared corner normals.
+function pad(m,x,y,z,w,h,d,rx=0,ry=0,rz=0){
+  const g=new T.BoxGeometry(w,h,d,3,3,3), r=Math.min(w,h,d)*.3;
+  const {position:p,normal:n}=g.attributes, half=[w/2,h/2,d/2];
+  for(let i=0;i<p.count;i++){
+    const v=new T.Vector3().fromBufferAttribute(p,i);
+    const core=half.map((s,k)=>Math.sign(v.getComponent(k))*(s-r));
+    const normal=new T.Vector3(...half.map((s,k)=>Math.abs(v.getComponent(k))>s*.8?Math.sign(v.getComponent(k)):0)).normalize();
+    n.setXYZ(i,...normal.toArray());
+    p.setXYZ(i,...core.map((c,k)=>c+r*normal.getComponent(k)));
+  }
+  part(g,m,x,y,z,1,1,1,rx,ry,rz);
+}
+function lathe(m,x,y,z,profile,segments=20){
+  // Radii and elevations trace the outer skin upwards and the inner skin back down.
+  const points=profile.map(([r,h])=>new T.Vector2(r,h));
+  part(new T.LatheGeometry(points,segments),m,x,y,z,1,1,1);
+}
+function ring(m,x,y,z,r,t,vertical=false){
+  part(new T.TorusGeometry(r,t,6,24),m,x,y,z,1,1,1,vertical?0:Math.PI/2);
+}
+function legs(w,d,h,i,mat='wood',s=42){
+  for(const a of signs)for(const b of signs){
+    const x=a*(w/2-s),z=b*(d/2-s),spread=i===1||i===3?35:0;
+    if(i===0||i===4)box(mat,x,h/2,z,s,h,s);
+    else rod(mat,[x+a*spread,0,z+b*spread],[x,h,z],s);
+  }
+}
+function supports(w,d,h,i){
+  switch(i){
+    case 0: legs(w,d,h,i);break;
+    case 1: disc('wood',0,h/2,0,d*.32,h);disc('metal',0,16,0,d*.74,32);break;
+    case 2: for(const a of signs)box('wood',a*w*.32,h/2,0,60,h,d*.84);break;
+    case 3: for(const a of signs)for(const b of signs)rod('metal',[-a*w*.35,0,b*d*.35],[a*w*.35,h,b*d*.35],45);break;
+    case 4: for(const a of signs)disc('wood',a*w*.255,h/2,0,Math.min(d*.56,w*.28),h);break;
+  }
+}
+function bars(x,y,z,w,h,n,mat='wood',s=22){
+  for(let j=0;j<n;j++)box(mat,x+w*((j+.5)/n-.5),y,z,s,h,s);
+}
+
+// Reuse primitive accessors and mesh instances inside each binary glTF.
+function glb(){
+  const data=[], views=[], accessors=[], meshes=[], materials=[], shapes=new Map(), mats=new Map();
+  let length=0;
+  function store(attr,position=false){
+    const bytes=Buffer.from(attr.array.buffer,attr.array.byteOffset,attr.array.byteLength);
+    const info={buffer:0,byteOffset:length,byteLength:bytes.length};
+    const a={bufferView:views.length,componentType:attr.itemSize===1?5123:5126,count:attr.count,type:attr.itemSize===1?'SCALAR':'VEC3'};
+    if(position){
+      const bounds=new T.Box3().setFromBufferAttribute(attr);
+      a.min=bounds.min.toArray();a.max=bounds.max.toArray();
+    }
+    const padding=(4-bytes.length%4)%4;
+    views.push(info);data.push(bytes,Buffer.alloc(padding));length+=bytes.length+padding;
+    return accessors.push(a)-1;
+  }
+  const nodes=pieces.map(({shape,mat,...node})=>{
+    if(!mats.has(mat)){
+      const color=new T.Color('#'+palette[mat]).toArray();
+      mats.set(mat,materials.length);
+      materials.push({doubleSided:mat==='leaf'||mat==='tip',name:mat==='wood'?'palette oak':mat==='cloth'?'palette fabric':mat,
+        pbrMetallicRoughness:{baseColorFactor:[...color,1],roughnessFactor:mat==='metal' ? .38 : .74,metallicFactor:mat==='metal' ? .55 : 0}});
+    }
+    if(!shapes.has(shape))shapes.set(shape,{attributes:{POSITION:store(shape.attributes.position,true),NORMAL:store(shape.attributes.normal)},indices:store(shape.index)});
+    const geo=shapes.get(shape),material=mats.get(mat);
+    let mesh=meshes.findIndex(v=>v.primitives[0].indices===geo.indices&&v.primitives[0].material===material);
+    if(mesh<0)mesh=meshes.push({primitives:[{...geo,material}]})-1;
+    return {...node,mesh};
+  });
+  const doc={asset:{version:'2.0',generator:'plan2tour Originals'},scene:0,scenes:[{nodes:nodes.map((_,i)=>i)}],
+    nodes,meshes,materials,accessors,bufferViews:views,buffers:[{byteLength:length}]};
+  const text=Buffer.from(JSON.stringify(doc)),json=Buffer.concat([text,Buffer.alloc((4-text.length%4)%4,32)]);
+  const ints=(...values)=>{const b=Buffer.alloc(values.length*4);values.forEach((v,i)=>b.writeUInt32LE(v,i*4));return b;};
+  return Buffer.concat([ints(0x46546c67,2,28+json.length+length,json.length,0x4e4f534a),json,ints(length,0x004e4942),...data]);
+}
+let family=0;
+function series(group,name,type,draw,flags={}){
+  const offset=family++%8;
+  for(let i=0;i<5;i++){
+    const [line,style,wood,cloth,accent,metal]=styles[group==='Outdoor'?[0,1,3,7,2][i]:(offset+i)%8];
+    const key=line.toLowerCase()+'_'+name.replaceAll(' ','_');
+    if(catalog[key])throw Error('Duplicate '+key);
+    pieces=[];
+    palette={wood,cloth,accent,metal,stone:'d7c7b0',ceramic:'f4f0e7',dark:'302926',gold:'bd9355',light:'ffe3a6',
+      leaf:'387451',tip:'86a357',clay:'b56747',water:'82baba',chrome:'b6c1c2'};
+    draw(i);
+    catalog[key]={type,group,style,source:'originals.cjs',by:'plan2tour',...flags};
+    fs.writeFileSync(target(key+'.glb'),glb());
+  }
+}
+
+function sofa(i,n,chaise=false){
+  const unit=570+i*28,w=n*unit+220,low=110+i*10;
+  legs(w-80,780,low,i,'metal',50);
+  pad('cloth',0,low+85,0,w,170,850);
+  for(const a of signs)pad('cloth',a*(w/2-60),435,0,120,360+i*26,850);
+  for(let j=0;j<n;j++){
+    const x=(j-(n-1)/2)*unit,extension=chaise&&j===(i%2?n-1:0)?560+i*50:0;
+    if(extension){
+      pad('cloth',x,low+85,425+extension/2,unit,170,extension);
+      for(const a of signs)box('metal',x+a*(unit/2-55),low/2,extension+360,45,low,45);
+    }
+    pad('cloth',x,low+245,75+extension/2,unit-6,155,700+extension);
+    pad('cloth',x,low+425,-322,unit-4,510+i*20,200,-.11);
+    if(i===1||i===4||j===0)pad('accent',x-unit*.14,low+475,-86,290,295,115,-.22,0,.16);
+  }
+}
+series('Seating','loveseat','sofa',i=>sofa(i,2));
+series('Seating','sectional','sofa',i=>sofa(i,3,true));
+series('Seating','lounge chair','chair',i=>{
+  const w=645+30*i;
+  legs(w,680,310,i);
+  pad('cloth',0,365,0,w,124,690);
+  pad('accent',0,625,-290,w-20,545,132,-.18);
+  for(const a of signs){
+    const x=a*(w/2-20);
+    box('wood',x,563,0,55,40,650);
+    if(i%2)bars(x,448,240,30,210,1,'wood',38);
+    else box('wood',x,423,0,36,250,530);
+  }
+});
+series('Seating','window bench','bench',i=>{
+  const w=1050+175*i;
+  supports(w,440,365,i);
+  box('wood',0,385,0,w,40,440);
+  pad('cloth',0,448,0,w-35,90,420);
+});
+series('Seating','pouf','box',i=>{
+  const d=465+52*i,h=315+i*28;
+  disc('metal',0,35,0,d*.82,70);
+  if(i%2)pad('accent',0,70+h/2,0,d,h,d);
+  else lathe('accent',0,70,0,[[0,0],[d*.43,0],[d*.5,42],[d*.5,h-42],[d*.43,h],[0,h]]);
+  if(i%2===0)ring('cloth',0,h+27,0,d*.5,6);
+});
+
+function table(i,w,d,h){
+  supports(w,d,h-40,i);
+  if(i===1||i===4)disc('stone',0,h-20,0,w,40,d);
+  else pad('wood',0,h-20,0,w,40,d);
+}
+series('Dining','dining table','coffee_table',i=>table(i,1350+i*195,820+i*35,755));
+series('Dining','bistro table','coffee_table',i=>table(i,650+i*70,650+i*70,730));
+function chair(i,high){
+  const w=440+i*14,h=high?735:452;
+  legs(w,450,h-65,i,'wood',36);
+  pad('cloth',0,h-33,0,w,70,455);
+  const back=high?200+i*22:370+i*22;
+  for(const a of signs){
+    box('wood',a*(w/2-28),h+back/2-40,-199,34,back+80,34);
+    if(high)box('metal',0,275,a*185,w-64,24,25);
+  }
+  if(i===1||i===3)pad('accent',0,h+back*.65,-182,w,back*.72,65);
+  else{
+    bars(0,h+back/2,-199,w-85,back,4+i);
+    box('wood',0,h+back,-199,w,48,42);
+  }
+}
+series('Dining','dining chair','chair',i=>chair(i,false));
+series('Dining','counter stool','chair',i=>chair(i,true));
+
+function bed(i,w,posts){
+  const d=2050,h=810+i*85;
+  legs(w,d,145,i,'wood',65);
+  box('wood',0,230,0,w+70,170,d);
+  pad('ceramic',0,425,0,w,220,d);
+  pad('cloth',0,536,246,w+28,104,d-455);
+  pad('accent',0,595,662,w+48,52,405);
+  const n=w>1200?2:1;
+  for(let j=0;j<n;j++)pad('ceramic',(j-(n-1)/2)*w/n,594,-722,w/n-95,155,405,.11);
+  if(i%2)pad('cloth',0,h/2,-d/2-48,w+90,h,130);
+  else{
+    bars(0,h/2,-d/2-35,w,h,10+i*2,'wood',48);
+    box('wood',0,h-38,-d/2-35,w,76,62);
+  }
+  if(posts){
+    for(const a of signs){
+      for(const b of signs)box('wood',a*(w/2+30),1100,b*1010,55,2200,55);
+      box('wood',a*(w/2+30),2175,0,55,50,2050);
+      box('wood',0,2175,a*1010,w+60,50,55);
+      for(let k=0;k<4;k++)disc('cloth',a*(w/2+10),1140,-940+k*70,86,2020);
+    }
+  }
+}
+series('Bedroom','single bed','bed',i=>bed(i,850+50*i,false));
+series('Bedroom','platform bed','bed',i=>bed(i,1400+125*i,false));
+series('Bedroom','canopy bed','bed',i=>bed(i,1500+100*i,true));
+
+function casework(i,w,d,h,cols,rows,mode){
+  const lift=70+i*23,t=22,cw=(w-t)/cols,ch=(h-lift-t)/rows;
+  legs(w,d,lift,i,'metal',38);
+  box('wood',0,(h+lift)/2,-d/2+6,w,h-lift,12);
+  for(let c=0;c<=cols;c++)box('wood',-w/2+t/2+c*cw,(h+lift)/2,0,t,h-lift,d);
+  for(let c=0;c<cols;c++){
+    const x=(c-(cols-1)/2)*cw;
+    for(let r=0;r<=rows;r++){
+      const y=lift+t/2+ch*r;
+      box('wood',x,y,0,cw-t,t,d);
+      if(r===rows||mode==='open'||(mode==='mixed'&&r>0&&(r+c+i)%3))continue;
+      box(i%2?'cloth':'wood',x,y+ch/2,d/2-10,cw-t-5,ch-t-5,20);
+      if(mode==='tall')box('metal',x+cw*.34,y+ch/2,d/2+12,14,315,24);
+      else box('metal',x,y+ch*.72,d/2+12,Math.min(cw*.38,170),14,24);
+    }
+  }
+}
+series('Bedroom','nightstand','cabinet',i=>casework(i,425+i*37,395,560+i*23,1,1+i%3,i===3?'mixed':'closed'));
+series('Storage','wardrobe','cupboard',i=>casework(i,940+i*280,610,2020+i*56,2+Math.floor(i/2),1,'tall'));
+series('Storage','library shelves','cupboard',i=>casework(i,800+i*175,330,1510+i*160,2+i%2,4+i%3,'open'));
+series('Storage','sideboard','cabinet',i=>casework(i,1250+200*i,450,760+30*i,3+i%3,2,'mixed'));
+series('Storage','drawer chest','cabinet',i=>casework(i,700+i*130,510,860+i*112,1+i%2,3+i,'closed'));
+
+series('Office','writing desk','coffee_table',i=>{
+  const w=1150+i*165;
+  if(i===1){
+    legs(w,650,710,i);
+    pad('wood',0,730,0,w,40,650);
+    box('wood',0,655,40,w-210,110,520);
+    for(const a of signs){
+      box('cloth',a*270,655,307,524,94,20);
+      box('metal',a*270,667,327,125,16,22);
+    }
+  }else{
+    table(i,w,650,750);
+    box('wood',0,853,-242,w,205,22);
+    box('wood',0,958,-178,w,24,148);
+  }
+});
+series('Office','task chair','chair',i=>{
+  for(let k=0;k<5;k++){
+    const a=k*tau/5,x=300*sin(a),z=300*cos(a);
+    rod('metal',[0,120,0],[x,60,z],41);
+    oval('dark',x,38,z,76,76,76);
+  }
+  disc('chrome',0,255,0,66,350);
+  pad('cloth',0,458,0,535,105,510);
+  pad('accent',0,735+i*21,-230,480,515+i*52,100,-.12);
+  if(i%2===0)for(const a of signs){
+    box('metal',a*251,561,0,26,240,45);
+    pad('dark',a*251,686,0,62,39,290);
+  }
+  if(i>2)pad('cloth',0,1040+i*49,-251,300,141,100);
+});
+series('Office','file pedestal','cabinet',i=>casework(i,410+i*27,545,580+i*25,1,2+i,'closed'));
+
+series('Kitchen','serving island','cabinet',i=>{
+  const w=1300+i*220;
+  casework(i,w,780,880,3+i%2,2+i%2,'closed');
+  box('stone',0,907,0,w+94,54,875);
+});
+series('Kitchen','pantry','cupboard',i=>casework(i,690+i*115,520,1900+i*92,2,4+i%3,'mixed'));
+series('Kitchen','tea trolley','cabinet',i=>{
+  const w=560+i*65,h=720+i*38;
+  for(const a of signs)for(const b of signs){
+    const x=a*(w/2-20),z=b*184;
+    oval('dark',x,37,z,60,74,74);
+    box('metal',x,h/2+35,z,26,h-50,26);
+  }
+  const n=i%2+3;
+  for(let j=0;j<n;j++){
+    const y=110+(h-110)*j/(n-1);
+    box('wood',0,y,0,w,23,410);
+    box('metal',0,y+38,-194,w,55,15);
+  }
+});
+
+function bowl(x,y,z,d,h,m='ceramic'){
+  lathe(m,x,y,z,[[0,0],[d*.31,0],[d*.45,h*.45],[d*.5,h],[d*.45,h],[d*.39,h*.5],[d*.27,h*.18],[0,h*.18]]);
+}
+function tap(x,y,z,h){
+  disc('metal',x,y+h/2,z,28,h);
+  box('metal',x,y+h,z+84,28,28,195);
+  disc('metal',x,y+h-20,z+166,29,40);
+}
+series('Bathroom','wash stand','basin',i=>{
+  const w=760+205*i;
+  casework(i,w,520,690,2+i%2,2,'closed');
+  box('stone',0,707,0,w+40,34,565);
+  for(const x of i>2?[-w/4,w/4]:[0]){
+    bowl(x,724,48,411,142);
+    tap(x,724,-207,235);
+  }
+});
+series('Bathroom','soaking tub','box',i=>{
+  const w=1510+92*i,h=540+24*i;
+  lathe('ceramic',0,0,0,[[0,0],[.34,0],[.46,h*.37],[.5,h-15],[.49,h],[.456,h],[.41,h*.37],[.32,90],[0,90]],32);
+  pieces.at(-1).scale=[w/1000,.001,.73+i*.04];
+  disc('chrome',w*.24,94,0,58,7);
+  tap(0,0,-410-i*20,h+185);
+});
+series('Bathroom','towel ladder','box',i=>{
+  const w=420+40*i,h=1300+i*140;
+  for(const a of signs)rod('wood',[a*w/2,0,110],[a*w/2,h,-110],42);
+  for(let j=1;j<=4+i;j++){
+    const f=j/(5+i),z=110-220*f;
+    box('wood',0,h*f,z,w,34,26);
+    if(j===3+i)pad('cloth',0,h*f-200,z+57,w*.76,435,65,-.14);
+  }
+});
+
+series('Outdoor','sun lounger','bench',i=>{
+  const w=700+34*i,t=.29+i*.13;
+  legs(w,1860,220,i,'wood',52);
+  box('wood',0,248,0,w,56,1940);
+  for(let j=0;j<10;j++)box('wood',0,291,910-j*114,w-32,29,98);
+  pad('cloth',0,350,400,w-65,96,1100);
+  pad('cloth',0,350+390*sin(t),-150-390*cos(t),w-65,96,780,t);
+  pad('accent',0,350+610*sin(t)+80*cos(t),-150-610*cos(t)+80*sin(t),w*.68,110,220,t);
+});
+series('Outdoor','pool daybed','sofa',i=>{
+  const w=1800+i*130,d=1100+i*85;
+  legs(w,d,198,i,'wood',72);
+  box('wood',0,224,0,w,70,d);
+  pad('cloth',0,350,0,w-80,182,d-64);
+  for(const a of signs){
+    box('wood',a*(w/2-25),425,0,50,356,d);
+    rod('accent',[a*(w/2-148),532,-d/2+150],[a*(w/2-148),532,d/2-65],180);
+  }
+  for(let j=0;j<11+i;j++)box('wood',(j/(10+i)-.5)*(w-180),500,-d/2,62,530,45);
+  box('wood',0,765,-d/2,w,52,60);
+  for(let j=0;j<2+i%2;j++){
+    const span=(w-410)/(2+i%2);
+    pad(j%2?'accent':'cloth',(j-(1+i%2)/2)*span,633,148-d/2,span-10,405,192,-.18);
+  }
+});
+series('Outdoor','pool cabana','box',i=>{
+  const w=2150+i*175,h=2210+65*i;
+  for(const a of signs){
+    for(const b of signs)box('wood',a*(w/2-60),h/2,b*1080,114,h,114);
+    box('wood',0,h-60,a*1080,w,120,115);
+    for(let j=0;j<5+i;j++)disc('cloth',a*(w/2-55),h/2,-922+j*70,100,h-180,86);
+  }
+  for(let k=0;k<15+i;k++)box('wood',w*(k/(14+i)-.5),h+32,0,68,64,2430);
+  box('wood',0,156,0,w-262,312,2010);
+  pad('cloth',0,395,0,w-290,180,2000);
+  for(const a of signs)pad('accent',a*w*.21,565,-680,w*.37,176,440,.18);
+});
+series('Outdoor','garden shower','box',i=>{
+  const w=860+62*i;
+  for(let k=0;k<10;k++)box('wood',w*(k/10-.45),35,0,w/10-8,70,900);
+  bars(0,1100,-382,w,2200,9+i,'wood',54);
+  for(const y of [240,1850])box('wood',0,y,-420,w,52,46);
+  disc('metal',0,1160,-312,35,2200);
+  box('metal',0,2250,-90,39,32,470);
+  disc('metal',0,2216,120,200+i*26,42);
+  disc('chrome',0,1040,-278,82,64,82,Math.PI/2);
+});
+series('Outdoor','terrace parasol','box',i=>{
+  const d=1920+240*i,n=8+2*i;
+  disc('stone',0,68,0,540,136);
+  disc('wood',0,1250,0,54,2500);
+  lathe('cloth',0,0,0,[[0,2400],[d*.5,1980],[d*.5,2010],[d*.24,2330],[32,2460],[0,2460]],n);
+  for(let j=0;j<n;j++)rod('wood',[0,1650,0],[sin(tau*j/n)*d*.42,2060,cos(tau*j/n)*d*.42],18);
+});
+
+function shade(i,y,d){
+  const h=d*(.44+i*.06);
+  lathe('cloth',0,y,0,[[d*.48,0],[d*.5,0],[d*(.26+i*.04),h],[d*(.26+i*.04)-7,h],[d*.48,0]],16+4*i);
+  ring('gold',0,y,0,d*.49,7);
+  oval('light',0,y+h*.35,0,d*.36,d*.43,d*.36);
+}
+series('Lighting','floor lamp','box',i=>{
+  disc('metal',0,20,0,350,40);
+  const h=1190+i*85;
+  if(i%2)for(let j=0;j<3;j++)rod('wood',[sin(j*tau/3)*290,0,cos(j*tau/3)*290],[0,h,0],38);
+  else disc('metal',0,h/2,0,31,h);
+  shade(i,h-55,445+i*42);
+});
+series('Lighting','table lamp','decor',i=>{
+  const h=220+i*52;
+  lathe('accent',0,0,0,[[0,0],[76,0],[122,h*.36],[44,h*.76],[35,h],[0,h]]);
+  shade(i,h,295+i*27);
+},{rests:true});
+series('Lighting','woven pendant','decor',i=>{
+  const d=340+66*i,h=650+80*i;
+  disc('metal',0,h/2,0,9,h);
+  disc('gold',0,h-20,0,115,40);
+  shade(i,0,d);
+  for(let j=0;j<24;j++){
+    const a=tau*j/24,b=d*(.27+i*.04);
+    rod('wood',[sin(a)*d*.5,0,cos(a)*d*.5],[sin(a)*b,d*(.44+i*.06),cos(a)*b],9);
+  }
+},{hangs:'ceiling'});
+
+function planter(i,d,h){
+  lathe(i%2?'stone':'clay',0,0,0,[[0,0],[d*.34,0],[d*.49,h-30],[d*.5,h],[d*.42,h],[d*.41,h-42],[0,h-42]]);
+  disc('dark',0,h-31,0,d*.84,20);
+}
+series('Plants','potted palm','plant',i=>{
+  const h=915+i*180;
+  planter(i,420,375);
+  rod('wood',[0,330,0],[0,h,0],63);
+  // Folded leaflets along arching ribs. Each frond starts at the crown,
+  // with younger, more upright leaves in the centre.
+  for(let j=0;j<10+i;j++){
+    const a=j*2.4,reach=635-31*(j%5)**1.45,lift=510+53*(j%5);
+    const point=(t,x=0,drop=0)=>[x,lift*t-470*t*t+90*(j%5)*t-drop,reach*t];
+    const vertices=[],indices=[];
+    function strip(left,right){
+      const n=vertices.length/3;
+      vertices.push(...left,...right);
+      indices.push(n-2,n-1,n,n,n-1,n+1);
+    }
+    vertices.push(...point(0,-6),...point(0,6));
+    for(let k=1;k<=10;k++)strip(point(k/10,-5),point(k/10,5));
+    for(const side of signs)for(let k=1;k<=9;k++){
+      const t=k/11,w=side*100*sin(Math.PI*t)**.65;
+      vertices.push(...point(t),...point(t+.082));
+      strip(point(t+.045,w*.65,16),point(t+.116,w*.68,13));
+      strip(point(t+.17,w,69),point(t+.18,w,68));
+    }
+    const frond=new T.BufferGeometry();
+    frond.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+    frond.setIndex(indices);frond.computeVertexNormals();
+    part(frond,j%3?'leaf':'tip',0,h,0,1,1,1,0,a);
+  }
+});
+series('Plants','cactus','plant',i=>{
+  planter(i,300,266);
+  oval('leaf',0,515+i*32,0,135,580+i*64,145);
+  for(const a of signs){
+    const y=390+i*34+(a+1)*55;
+    rod('leaf',[0,y,0],[a*165,y+42,0],70);
+    oval('tip',a*152,y+130,0,90,264,98);
+    if(i%2)oval('accent',a*152,y+263,0,80,55,80);
+  }
+});
+series('Plants','herb pot','plant',i=>{
+  planter(i,162+i*15,144);
+  for(let j=0;j<8+i*2;j++){
+    const a=j*2.4,r=43+j*3;
+    oval(j%2?'leaf':'tip',sin(a)*r,196+j%3*28,cos(a)*r,64,197,38);
+    pieces.at(-1).rotation=new T.Quaternion().setFromEuler(new T.Euler(.54+j%3*.22,a,0,'YXZ')).toArray();
+  }
+},{rests:true});
+
+series('Decor','stoneware vase','decor',i=>{
+  const h=265+i*68,r=88+i*7;
+  lathe('accent',0,0,0,[[0,0],[r*.58,0],[r,h*(.25+i*.1)],[r*.72,h*.72],[r*.31,h*.81],[r*.38,h],[r*.28,h],[r*.22,h*.81],[r*.58,h*.68],[0,20]]);
+  ring('gold',0,h-6,0,r*.37,4);
+},{rests:true});
+series('Decor','fruit bowl','decor',i=>{
+  bowl(0,0,0,285+i*33,96+i*10,'wood');
+  for(let j=0;j<4+i;j++){
+    const a=j*tau/(4+i),r=61+11*i;
+    oval(j%2?'clay':'gold',r*cos(a),89+i*9,r*sin(a),71,77,71);
+  }
+  oval('tip',0,117+i*9,0,111,105,110);
+},{rests:true});
+series('Decor','halo sculpture','decor',i=>{
+  box('stone',0,29,0,270+i*33,58,130);
+  for(let j=0;j<=i+1;j++)ring(j%2?'metal':'gold',0,181+i*22,0,125+i*22-j*19,8,true);
+  disc('metal',0,114,0,16,144);
+},{rests:true});
+series('Decor','wall relief','decor',i=>{
+  const w=635+i*88,h=770+i*62;
+  box('wood',0,h/2,0,w,h,32);
+  box('cloth',0,h/2,20,w-52,h-52,12);
+  disc('clay',-w*.13,h*.65,34,w*.39,14,w*.39,Math.PI/2);
+  for(let j=0;j<4+i;j++)box(j%2?'accent':'gold',w*(j/(3+i)-.5)*.64,h*.34,48,28,h*.41,18,0,0,-.37);
+},{hangs:1100});
+if(family!==41)throw Error('Unexpected number of families');
+fs.writeFileSync(target('models.json'),'{\n'+Object.entries(catalog).map(([key,val])=>
+  '  '+JSON.stringify(key)+': '+JSON.stringify(val).replaceAll('":','": ').replaceAll(',"',', "')).join(',\n')+'\n}\n');

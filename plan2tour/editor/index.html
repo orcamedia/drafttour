@@ -169,19 +169,33 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #lightHead,#finishHead,#catalogHead{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:10px}
 #lightHead h2,#finishHead h2,#catalogHead h2{margin:0}
 #closeCatalog{padding:6px 10px}
-#modelStatus{font-size:12px;overflow-wrap:anywhere}#importModel{width:100%;margin-top:8px}#catalogList button{overflow-wrap:anywhere}
-#catalogSearch{margin:0 0 8px}
-#catalogFilters{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
-#catalogFilters button{font-size:12px;padding:4px 8px;min-height:30px;border-radius:16px}
-#catalogList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,105px),1fr));gap:9px}
-#catalogList button{display:flex;flex-direction:column;text-align:left;padding:5px 5px 9px;gap:6px;font-size:12px;cursor:grab;user-select:none;-webkit-user-select:none}
-#catalogList small{font-size:10px;letter-spacing:-.35px;margin-top:auto}
-#catalogList button[aria-pressed=true]{outline:2px solid #008977;outline-offset:-2px;background:#edfdf9}
-.pieceArt{width:100%;display:grid;grid-template:100% / 100%;place-items:center;height:86px;border-radius:5px;background:radial-gradient(ellipse 43% 10% at 50% 85%,#a1b0b77a,transparent),linear-gradient(#f4f6f8,#e5ebef);touch-action:none}
+#modelStatus{font-size:12px;overflow-wrap:anywhere;margin:5px 0}#modelStatus:empty{display:none}
+#catalogHead{position:sticky;top:0;z-index:2;background:white;padding:4px 0;box-shadow:0 -20px white}
+#catalogHead button{font-size:12px;padding:5px 8px;min-height:32px}
+#catalogHead h2{font-size:15px;letter-spacing:0;text-transform:none}
+#catalogShelves{display:flex;padding:3px;gap:2px;background:#eaf0f3;border-radius:9px;margin:0 0 8px}
+#catalogShelves button{flex:auto;border:none;background:transparent;font-size:11px;padding:5px 2px;min-height:31px;color:#425965}
+#catalogShelves [aria-pressed=true]{background:#16495a;color:white}
+#catalogSearch{margin:0;width:100%;padding:8px 10px}
+#catalogMenus{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:6px}
+#catalogMenus select{width:100%;font-size:12px;padding:7px 3px;margin:0;min-height:34px}
+#catalogSummary{display:flex;justify-content:space-between;align-items:center;color:#486270;font-size:12px;font-weight:600}
+#catalogReset{border:none;font-size:12px;color:#00776a;padding:5px;min-height:32px}
+#catalogList{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,108px),1fr));gap:8px}
+.catalogTile{position:relative;min-width:0}
+#catalogList [data-model]{display:flex;flex-direction:column;width:100%;height:100%;text-align:left;padding:4px 5px 9px;gap:4px;font-size:12px;overflow-wrap:anywhere;cursor:grab;user-select:none;-webkit-user-select:none;border-radius:10px}
+#catalogList small{font-size:10px;letter-spacing:-.25px;margin-top:auto;font-weight:450;color:#4a6371}
+#catalogList [data-model][aria-pressed=true]{outline:2px solid #008977;outline-offset:-2px;background:#edfdf9}
+.pieceStyle{font-size:10px;color:#086b61;font-weight:550;margin-top:2px}
+.catalogStar{position:absolute;right:4px;top:4px;width:31px;min-height:31px;padding:0;border:none;border-radius:50%;background:#ffffffdb;line-height:1;color:#405967;font-size:19px}
+.catalogStar:before{content:'☆'}.catalogStar[aria-pressed=true]:before{content:'★';color:#986115}
+.pieceArt{width:100%;display:grid;grid-template:100% / 100%;place-items:center;height:98px;padding:13px 0 0;border-radius:7px;background:radial-gradient(ellipse 44% 9% at 50% 86%,#7a6e5d45,transparent),linear-gradient(#faf9f6,#edeae3);touch-action:none}
 .pieceArt>*{grid-area:1/1;min-width:0;width:100%;height:100%;min-height:0;object-fit:contain;pointer-events:none}
-#catalogHelp{font-size:12px;margin:6px 0 12px}
+#catalogHelp{font-size:11px;margin:0 0 8px;color:#49616e}
+#catalogEmpty{font-size:13px;padding:14px;background:#f2f6f7;border-radius:8px}
+@media(max-width:750px){#catalogHelp{display:none}#catalogHead{margin-bottom:4px}#catalogShelves{margin-bottom:4px}#catalogMenus{margin-top:4px}#catalogList{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}}
 #stage>#pieceGhost{inset:0;pointer-events:none;z-index:3;overflow:hidden}
-#catalogControls{display:flex;gap:5px;position:sticky;bottom:0;background:white;padding:7px 0}
+#catalogControls{display:flex;gap:5px;position:sticky;bottom:0;z-index:1;background:white;padding:7px 0}
 #catalogControls button{flex:1;padding:7px;font-size:12px}
 @media(max-height:500px) and (min-width:751px){#catalogList{grid-template-columns:1fr 1fr}#catalogList small{font-size:9px}.pieceArt{height:66px}}
 #browseFurniture{margin-bottom:6px}
@@ -503,13 +517,17 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <footer><span id="hint" role="status">Select and drag an object · Drag empty space to pan</span><span id="scale"></span></footer>
 </article><aside id="inspector">
 <section id="catalog" hidden aria-label="3D furniture library">
-<div id="catalogHead"><h2>3D furniture</h2><button id="closeCatalog">Done</button></div>
-<button id="importModel">Import GLB / glTF</button>
+<div id="catalogHead"><h2>3D furniture</h2><button id="importModel" title="Import GLB or glTF">+ Import</button><button id="closeCatalog">Done</button></div>
 <input hidden id="modelFiles" type="file" multiple accept=".glb,.gltf,.bin,.png,.jpg,.jpeg,.webp">
-<p id="modelStatus" role="status">Choose or drop a model with its textures and buffers.</p>
-<input id="catalogSearch" type="search" placeholder="Search furniture" aria-label="Search furniture">
-<div id="catalogFilters" role="group" aria-label="Furniture category"></div>
-<p id="catalogHelp">Drag a model onto the plan or 3D floor. Or tap a model, then tap the floor. Sizes in mm.</p>
+<p id="modelStatus" role="status"></p>
+<div id="catalogShelves" role="group" aria-label="Furniture collection"><button>All</button><button>Originals</button><button>Favourites</button><button>Recent</button></div>
+<input id="catalogSearch" type="search" placeholder="Search furniture, styles…" aria-label="Search furniture">
+<div id="catalogMenus">
+<select id="catalogFilters" aria-label="Furniture category"><option value="All">All categories</option></select>
+<select id="catalogStyle" aria-label="Furniture style"><option value="">All styles</option></select>
+</div>
+<div id="catalogSummary"><span id="catalogCount" role="status"></span><button id="catalogReset">Reset</button></div>
+<p id="catalogHelp">Drag to the floor or tap a model, then the floor.</p>
 <div id="catalogList"></div><p id="catalogEmpty" hidden>No matching models. Try another search or category.</p>
 <div id="catalogControls" hidden><button id="turnPiece">Rotate 90°</button><button id="cancelPiece">Cancel</button></div>
 </section>

@@ -420,8 +420,17 @@ class EditorBrowser(unittest.TestCase):
             page.click('#browseFurniture')
             chair = page.locator('[data-model="armchair"]')
             expect(chair.locator('img')).to_be_visible()
+            page.click('#catalogShelves button:text-is("Originals")')
+            expect(page.locator('#catalogCount')).to_have_text('205 models')
+            page.select_option('#catalogFilters', 'Outdoor')
+            page.select_option('#catalogStyle', 'Tropical')
+            expect(page.locator('#catalogCount')).to_have_text('5 models')
+            page.click('[aria-label="Favourite Atoll pool cabana"]')
+            page.click('#catalogShelves button:text-is("Favourites")')
+            expect(page.locator('[data-model="atoll_pool_cabana"] img')).to_be_visible()
+            page.click('#catalogReset')
             page.fill('#catalogSearch', 'armchair')
-            expect(page.locator('#catalogList button:visible')).to_have_count(2)      # and the classic one
+            expect(page.locator('#catalogList button[data-model]:visible')).to_have_count(2)      # and the classic one
             target = page.locator('#drawing').evaluate("""svg=>{
                 const {x,y}=new DOMPoint(3300,1900).matrixTransform(svg.getScreenCTM());
                 return {x,y};
@@ -455,7 +464,7 @@ class EditorBrowser(unittest.TestCase):
             # the same spot twice: the hood hangs over the oven, a second unit on the floor would not fit
             for name in ('oven_unit', 'cooker_hood', 'drawer_unit'):
                 page.click('#browseFurniture')
-                page.click('#catalogFilters button:text-is("Kitchen")')
+                page.select_option('#catalogFilters', 'Kitchen')
                 page.click(f'[data-model="{name}"]')
                 target = page.locator('#drawing').evaluate("""svg=>{
                     const {x,y}=new DOMPoint(3300,1900).matrixTransform(svg.getScreenCTM());

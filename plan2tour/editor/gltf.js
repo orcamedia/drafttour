@@ -204,8 +204,7 @@ async function importFurniture(files){
     library[name]=model;
     furnitureTypes[name]='box';
     DATA.catalog[name]={type:'box',group:'Imported'};
-    furnitureCategory='Imported';
-    $('catalogSearch').value='';
+    resetCatalog('Imported');
     if($('catalogList').children.length) buildCatalog([name]);
     showFurniture(true);
     status.textContent=pieceLabel(name)+' · '+model.triangles.toLocaleString()+' triangles'+

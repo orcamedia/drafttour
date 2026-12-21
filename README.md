@@ -534,8 +534,18 @@ room first. The search does not know about plumbing or power points.
 
 ### Place 3D furniture
 
-Open **3D furniture** in the sidebar. Search by name or filter the built-in models by
-category. Cards show width × depth in millimetres. Drag a model onto the active floor in
+Open **3D furniture** in the sidebar. Choose **Originals** for 205 models across
+41 families, 11 categories and eight styles. Try searching for `tropical lounger`,
+or combine **Outdoor** and **Luxury resort**. **All** includes the existing library
+and imported models. **Reset** clears the filters. See the furnished
+[garden suite](examples/original-furniture.yaml) for a working example.
+
+Star a card to save it to **Favourites**. **Recent** shows the last 20 distinct models
+you placed, newest first. Both lists stay in the browser when local storage is available.
+Imported models only appear in these lists during the current editor session.
+These lists stay out of the plan and client tour.
+
+Cards show width × depth in millimetres. Drag a model onto the active floor in
 the plan, 3D cutaway or walkthrough. On touch screens you can also tap a card and then
 tap a spot. Aim at the floor in the walkthrough.
 
@@ -545,7 +555,7 @@ When using the keyboard, select a card with Enter, then press Enter again to pla
 the plan view centre if clear. Use the normal selection tools to move, rotate, delete
 or undo. Model dimensions stay at their original size.
 
-**Bring your own model.** Click **Import GLB / glTF** or drop a file anywhere in
+**Bring your own model.** Click **+ Import** or drop a file anywhere in
 the editor. For a `.gltf` with separate assets, select the model, its `.bin` buffers
 and PNG, JPEG or WebP textures together. Companion files are matched by filename.
 The editor reads local files only. Find the result under **Imported**, check its
@@ -1259,8 +1269,12 @@ MIT, see [LICENSE](LICENSE). Copyright 2026 Orca Media Group.
 
 Contributors: Ibrahim Areef, Hamdhoon W.
 
-The beds, sofas, wardrobe, nightstand, bar stool and kitchen units in `plan2tour/library` were made for this kit by `make.py` in
-that folder, with fabric and wood patterns from [Poly Haven](https://polyhaven.com). The other models come from Poly Haven and were made
+The Originals collection uses procedurally drawn geometry and solid colours. Run
+`node plan2tour/library/originals.cjs` from the repository root to rebuild its GLBs
+and catalogue entries with the included Three.js library.
+
+The original kit’s beds, sofas, wardrobe, nightstand, bar stool and kitchen units in `plan2tour/library` were made for this kit by `make.py` in
+that folder, with fabric and wood patterns from [Poly Haven](https://polyhaven.com). The models credited to individual artists in `models.json` come from Poly Haven and were made
 lighter for the web. Everything from Poly Haven is [CC0](https://polyhaven.com/license), free for any use. Thanks to Amin, Caspian Fortune, James Ray Cock, John Malcolm, Jorge Camacho, Kirill Sannikov, Kuutti Siitonen, Mateusz Sadek, Oliver Harries, Patrik Pangerl, Rico Cilliers, Serhii Khromov, Tina, Ulan Cabanilla, Vibrant Nordic, and for the patterns colormass, Rico Cilliers and Jenelle van Heerden.
 
 Includes [three.js](https://threejs.org) (MIT, `plan2tour/vendor/LICENSE`) and the font

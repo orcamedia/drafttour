@@ -30,16 +30,33 @@ let furnitureCategory='All',piece=null,libraryOpen=false;
 const pieceLabel=name=>name[0].toUpperCase()+name.slice(1).replaceAll('_',' ');
 
 // Render the actual packaged meshes once. Keep the plan symbol if WebGL is unavailable.
-async function renderCatalog(cards){
+const pendingCards=new Set();
+let catalogRenderer,renderingCards=false;
+const catalogObserver=typeof IntersectionObserver==='undefined'?null:new IntersectionObserver(entries=>{
+  for(const {target,isIntersecting} of entries){
+    if(isIntersecting)pendingCards.add(target);
+    else pendingCards.delete(target);
+  }
+  if(pendingCards.size)renderCatalog();
+},{rootMargin:'180px 0px'});
+
+async function renderCatalog(){
+  if(renderingCards||catalogRenderer===null)return;
+  renderingCards=true;
   const T=THREE;
-  let gl;
+
   try{
-    gl=new T.WebGLRenderer({alpha:true,antialias:true});
+    const gl=catalogRenderer??=new T.WebGLRenderer({alpha:true,antialias:true});
     gl.setSize(320,240);
     const world=new T.Scene(), key=new T.DirectionalLight(0xfff6e9,2);
     key.position.set(3,5,4);
     world.add(key,new T.HemisphereLight(0xffffff,0xcad3df,2));
-    for(const [name,card] of cards){
+    while(pendingCards.size){
+      const [card]=pendingCards;
+      pendingCards.delete(card);
+      if(!libraryOpen||card.parentElement.hidden)continue;
+      catalogObserver?.unobserve(card);
+      const name=card.dataset.model;
       const group=new T.Group();
       world.add(group);
       try{
@@ -63,45 +80,94 @@ async function renderCatalog(cards){
         camera.updateProjectionMatrix();
         gl.render(world,camera);
         const image=new Image();
-        image.alt='';image.draggable=false;image.src=gl.domElement.toDataURL();
+        image.alt='';image.draggable=false;image.src=gl.domElement.toDataURL('image/webp',.87);
         card.querySelector('.pieceArt').replaceChildren(image);
-      }finally{
+      }catch(error){console.warn('Preview unavailable',name,error);}
+      finally{
         world.remove(group);
         for(const mesh of group.children){
           mesh.geometry.dispose();mesh.material.map?.dispose();mesh.material.dispose();
         }
       }
+      if(pendingCards.size)await new Promise(resolve=>requestAnimationFrame(resolve));
     }
-  }catch(error){console.warn('Using plan symbols for furniture previews',error);}
-  finally{gl?.dispose();}
+  }catch(error){
+    catalogRenderer?.dispose();
+    catalogRenderer=null;
+    catalogObserver?.disconnect();
+    pendingCards.clear();
+    console.warn('Using plan symbols for furniture previews',error);
+  }finally{renderingCards=false;}
 }
 
+// Imports have project-local names. Keep their history in this editor only.
+function readShelf(key){
+  try{
+    const names=JSON.parse(localStorage.getItem('plan2tour.furniture.'+key));
+    if(Array.isArray(names))return [...new Set(names.filter(n=>typeof n==='string'&&Object.hasOwn(DATA.catalog,n)&&furnitureGroup(n)!=='Imported'))];
+  }catch{} // Private browsing or local files may disable storage.
+  return [];
+}
+function saveShelf(key,names){
+  try{localStorage.setItem('plan2tour.furniture.'+key,JSON.stringify(names.filter(n=>furnitureGroup(n)!=='Imported')));}catch{}
+}
+const favourites=new Set(readShelf('stars'));
+let recentPieces=readShelf('recent').slice(0,20),shelf='All';
+
+function resetCatalog(category='All'){
+  shelf='All';
+  furnitureCategory=category;
+  $('catalogSearch').value=$('catalogStyle').value='';
+  $('catalogFilters').value=category;
+}
 function filterFurniture(){
-  const query=$('catalogSearch').value.trim().toLowerCase();
+  const words=$('catalogSearch').value.trim().toLowerCase().split(/\s+/);
+  const style=$('catalogStyle').value;
   let count=0;
-  for(const card of $('catalogList').children){
-    const name=card.dataset.model;
-    card.hidden=(furnitureCategory!=='All'&&furnitureCategory!==furnitureGroup(name))||
-      !pieceLabel(name).toLowerCase().includes(query);
-    if(!card.hidden) count++;
+  for(const tile of $('catalogList').children){
+    const [card,star]=tile.children,name=card.dataset.model,meta=DATA.catalog[name];
+    const index=recentPieces.indexOf(name);
+    const matches=shelf==='All'||(shelf==='Originals'&&meta.source==='originals.cjs')||
+      (shelf==='Recent'&&index>=0)||(shelf==='Favourites'&&favourites.has(name));
+    tile.hidden=!matches||(furnitureCategory!=='All'&&furnitureCategory!==meta.group)||
+      (!!style&&style!==meta.style)||!words.every(word=>card.dataset.search.includes(word));
+    tile.style.order=shelf==='Recent'?String(index):'';
+    star.setAttribute('aria-pressed',String(favourites.has(name)));
+    if(!tile.hidden)count++;
   }
+  $('catalogCount').textContent=count+(count===1?' model':' models');
   $('catalogEmpty').hidden=!!count;
-  for(const button of $('catalogFilters').children){
-    const on=button.textContent===furnitureCategory;
-    button.classList.toggle('active',on);
-    button.setAttribute('aria-pressed',String(on));
-  }
+  $('catalogEmpty').textContent=shelf==='Favourites'&&!favourites.size?'Star a model to save it here.':
+    shelf==='Recent'&&!recentPieces.length?'Models appear here after placement.':'No matches. Try clearing the filters.';
+  for(const button of $('catalogShelves').children)button.setAttribute('aria-pressed',String(button.textContent===shelf));
 }
 
 function buildCatalog(names=Object.keys(furnitureTypes)){
-  const cards=[];
+  if(!$('catalogList').children.length){
+    const styles=new Set(Object.values(DATA.catalog).map(meta=>meta.style).filter(Boolean));
+    for(const style of [...styles].sort())$('catalogStyle').append(new Option(style,style));
+  }
   for(const name of names){
     const card=document.createElement('button'),[w,h,d]=library[name].size.map(Math.round);
+    const tile=document.createElement('div'),star=document.createElement('button');
+    const meta=DATA.catalog[name];
+    tile.className='catalogTile';
+    star.className='catalogStar';
+    star.title='Favourite '+pieceLabel(name);
+    star.setAttribute('aria-label',star.title);
+    star.onclick=()=>{
+      if(favourites.has(name))favourites.delete(name);
+      else favourites.add(name);
+      saveShelf('stars',[...favourites]);
+      if(shelf==='Favourites'&&piece?.name===name)cancelPiece();
+      filterFurniture();
+    };
     card.dataset.model=name;
+    card.dataset.search=[pieceLabel(name),meta.group,meta.style].join(' ').toLowerCase();
     card.setAttribute('aria-pressed','false');
     card.title=pieceLabel(name)+' · '+w+' wide × '+d+' deep × '+h+' high (mm)';
     card.innerHTML=`<span class="pieceArt"><svg viewBox="-700 -700 1400 1400" aria-hidden="true"><path d="${shapes[furnitureTypes[name]]}" fill="none" stroke="#37546b" stroke-width="22"/></svg></span>
-      ${pieceLabel(name)}<small>${w} × ${d} mm</small><span class="piecePrice" hidden></span>`;
+      <span class="pieceStyle">${escapeText(meta.style||meta.group)}</span>${escapeText(pieceLabel(name))}<small>${w} × ${d} mm</small><span class="piecePrice" hidden></span>`;
     card.onpointerdown=e=>{
       if(e.button!==0||!e.isPrimary||drag||orbit) return;
       choosePiece(name,card);
@@ -122,18 +188,16 @@ function buildCatalog(names=Object.keys(furnitureTypes)){
     };
     card.onlostpointercapture=e=>{if(piece?.pointer===e.pointerId) cancelPiece();};
     card.onclick=e=>{if(!e.detail) choosePiece(name,card);};
-    $('catalogList').append(card);
-    cards.push([name,card]);
+    tile.append(card);
+    tile.append(star);
+    $('catalogList').append(tile);
+    catalogObserver?.observe(card);
   }
-  for(const label of ['All',...new Set(Object.keys(furnitureTypes).map(furnitureGroup))]){
-    if([...$('catalogFilters').children].some(b=>b.textContent===label)) continue;
-    const button=document.createElement('button');
-    button.textContent=label;
-    button.onclick=()=>{cancelPiece();furnitureCategory=label;filterFurniture();};
-    $('catalogFilters').append(button);
+  for(const label of [...new Set(Object.keys(furnitureTypes).map(furnitureGroup))].sort()){
+    if(![...$('catalogFilters').children].some(o=>o.value===label))$('catalogFilters').append(new Option(label,label));
   }
+  $('catalogFilters').value=furnitureCategory;
   filterFurniture();
-  renderCatalog(cards);
 }
 
 function showFurniture(open){
@@ -144,6 +208,7 @@ function showFurniture(open){
     tracing=false;firstPoint=null;
     if(placing) togglePlacement(false);
     if(!$('catalogList').children.length) buildCatalog();
+    else filterFurniture();
     refresh();
   }
   $('properties').hidden=open;
@@ -286,6 +351,8 @@ function addPiece(target){
     selected='items-'+list.length;
     list.push({type:furnitureTypes[name],model:name,at:target.at,face:faces[turn],...standing(name,target.base)});
   });
+  recentPieces=[name,...recentPieces.filter(n=>n!==name)].slice(0,20);
+  saveShelf('recent',recentPieces);
   $('hint').textContent=pieceLabel(name)+' added · Rotate or adjust its position';
   return true;
 }
@@ -307,6 +374,12 @@ function setupFurniture(){
   $('browseFurniture').onclick=()=>showFurniture(true);
   $('closeCatalog').onclick=()=>showFurniture(false);
   $('catalogSearch').oninput=()=>{cancelPiece();filterFurniture();};
+  $('catalogFilters').onchange=()=>{cancelPiece();furnitureCategory=$('catalogFilters').value;filterFurniture();};
+  $('catalogStyle').onchange=()=>{cancelPiece();filterFurniture();};
+  $('catalogReset').onclick=()=>{cancelPiece();resetCatalog();filterFurniture();};
+  for(const button of $('catalogShelves').children||[]){
+    button.onclick=()=>{cancelPiece();shelf=button.textContent;filterFurniture();};
+  }
   $('turnPiece').onclick=turnPiece;
   $('cancelPiece').onclick=cancelPiece;
   $('stage').onpointermove=e=>{if(piece&&!piece.pointer) previewPiece(e);};
