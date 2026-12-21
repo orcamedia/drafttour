@@ -12,7 +12,7 @@ from unittest.mock import patch
 from http.server import ThreadingHTTPServer
 
 from playwright.sync_api import expect, sync_playwright
-from PIL import Image, ImageDraw, ImageOps
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
 import yaml
@@ -1731,6 +1731,61 @@ class EditorBrowser(unittest.TestCase):
             model.parse(copy.deepcopy(draft), base / 'draft.yaml')
             page.click('#undo')
             self.assertEqual(page.evaluate('all.outline')[2], corner)
+            browser.close()
+
+    def test_scale_from_written_sizes(self):
+        """Studio reads the sizes written on a picture; the editor pairs them with their lines and sets the scale."""
+        root = Path(__file__).resolve().parents[1]
+        im = Image.new('RGB', (1400, 1000), 'white')       # 12 mm to a pixel, the corner at 200, 250
+        pen = ImageDraw.Draw(im)
+        font = ImageFont.load_default(size=18)
+        at = lambda *v: [u / 12 + (200, 250)[i % 2] for i, u in enumerate(v)]
+        grey, words = (120, 120, 120), []
+        for box in [(0, 0, 10000, 200), (0, 0, 200, 6000), (9800, 0, 10000, 6000), (0, 5800, 10000, 6000), (6000, 200, 6100, 5800)]:
+            pen.rectangle(at(*box), fill='black')
+        def size(text, a, b, line, upright=False, toward=False):
+            """A size line with lines to what it measures and its number, written in the middle beside it."""
+            ends = [(a, line), (b, line)] if not upright else [(line, a), (line, b)]
+            pen.line(at(*ends[0], *ends[1]), fill=grey, width=1)
+            for e in ends:
+                lead = (e[0], e[1] + (-300 if toward else 300)) if not upright else (e[0] + (-300 if toward else 300), e[1])
+                pen.line(at(*e, *lead), fill=grey, width=1)
+            x, y = at((a + b) / 2, line) if not upright else at(line, (a + b) / 2)
+            if upright:
+                tile = Image.new('RGB', (70, 22), 'white')
+                ImageDraw.Draw(tile).text((2, 1), text, fill=grey, font=font)
+                tile = tile.rotate(90, expand=True)
+                im.paste(tile, (int(x - 24), int(y - 35)))
+                words.append(dict(text=text, box=[x - 24, y - 35, x - 2, y + 35]))
+            else:
+                left, top, right, bottom = pen.textbbox((0, 0), text, font=font)
+                pen.text((x - right / 2, y - bottom - 3), text, fill=grey, font=font)
+                words.append(dict(text=text, box=[x - right / 2, y - bottom - 2, x + right / 2, y - 3]))
+        size('10000', 0, 10000, -1500)
+        size('6000', 0, 6000, -800)                         # a chain on one line
+        size('4000', 6000, 10000, -800)
+        size('6000', 0, 6000, 11200, upright=True)          # upright, on the right
+        size('2400*', 0, 2400, 7000, toward=True)           # not sure, so left out
+        words.append(dict(text='OFFICE', box=[300, 400, 380, 420]))
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            im.save(base / 'sizes.png')
+            browser = runtime.chromium.launch()
+            editor.write(model.load(root / 'projects/_starter/plan.yaml'), base / 'editor.html')
+            page = browser.new_page(viewport={'width': 1440, 'height': 900})
+            page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
+            page.set_default_timeout(5000)
+            page.evaluate("words=>{DATA.studio={token:'t'};studioRequest=async(action,body)=>({json:async()=>({words,source:'picture'})});}", words)
+            page.click('#importFile')
+            page.set_input_files('#file', base / 'sizes.png')
+            expect(page.locator('#summary')).to_contain_text('Scale from 4 written sizes that agree')
+            expect(page.locator('#summary')).to_contain_text('left out as not sure: 2400*')
+            self.assertEqual(page.evaluate('calibration'), [[200, 125], [1033, 125]])   # the longest, as if clicked
+            expect(page.locator('#known')).to_have_value('10000')
+            expect(page.locator('#matchCount')).to_contain_text('5 walls')              # and detected at that scale
+            page.click('#importNow')
+            corner = page.evaluate('all.outline')[2]
+            for v, real in zip(corner, (10000, 6000)): self.assertAlmostEqual(v, real, delta=15)
             browser.close()
 
     def test_crooked_scan(self):

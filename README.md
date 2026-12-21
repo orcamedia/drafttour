@@ -72,6 +72,8 @@ Blender 5 and Node; if they are not found, set `BLENDER` or `NODE` to their full
 Still and panorama rendering needs Node and a C++17 compiler such as Clang or GCC. On macOS, install
 the Xcode Command Line Tools with `xcode-select --install`. Set `CXX` to the compiler's executable path
 if it is outside your PATH. Rendering uses the CPU and runs independently of the Blender bake.
+Reading the sizes written on a picture needs RapidOCR, about 165 MB with what it uses:
+`uv pip install --python .venv/bin/python rapidocr-onnxruntime==1.4.4`. It reads on this computer and sends nothing.
 Developed on macOS. Every pull request is also tested on Windows. On Linux, only the [team server](#run-it-for-your-team) has been tried.
 
 ## Use it with Claude
@@ -766,7 +768,12 @@ You can undo the import. Choose **Save** in Studio, or **Export YAML** in an edi
 - **PNG, JPEG or WebP** up to 16 megapixels. Click the two ends of a known distance on the
   preview and enter its length in mm, or enter the width of the whole picture with its margins. A magnifier follows
   the pointer, and each click goes to the nearest corner of lines, such as the end of a size line where it meets the
-  line leading to the wall. Hold Alt to place a point freely. Both points go on the same size line where they can,
+  line leading to the wall. Hold Alt to place a point freely. In Studio, the scale is read from the sizes written on
+  the drawing first: the text of a PDF page, or what a picture says when RapidOCR is installed (see above). Each
+  size is paired with its line, and the scale most of them agree on is set with the longest of them, as if its
+  ends had been clicked. Then the plan is detected at that scale. Sizes marked as not sure, such as `3200*` or
+  `~3900`, are left out, and the size lines that were read show on the preview: teal where they agree, orange
+  where not. **Read written sizes** reads them again. Both points go on the same size line where they can,
   a size drawn across or upright is measured straight, and the preview warns when the two points are on different
   lines. For an existing
   floor set the left and top offsets to align the image. Pick pairs of wall endpoints on the
