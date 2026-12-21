@@ -25,6 +25,10 @@ CloseApplications=yes
 [Files]
 Source: "{#Source}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
+[UninstallDelete]
+; What the window's pages kept: their cache. Projects are somewhere else and stay.
+Type: filesandordirs; Name: "{localappdata}\Plan2tour\WebView2"
+
 [Tasks]
 Name: desktopicon; Description: "Put an icon on the desktop"
 
