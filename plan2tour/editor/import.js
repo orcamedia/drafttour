@@ -77,6 +77,48 @@ function fitPlan(){
   $('fit').click();
   $('hint').textContent='The plan is now '+dimensionsLabel(width,height)+(all.outline.length>4?', with the shape of its walls':'');
 }
+// A draft from a picture, made larger or smaller about its top left corner: for a scale that was set a little off.
+// What came from the picture takes the new scale. Furniture and columns move with it and keep their size.
+function scaledPlan(level,f){
+  const by=p=>p.map(v=>tenth(v*f)), out={...level};
+  const each=(key,fn)=>{if(level[key]) out[key]=level[key].map(fn);};
+  const centre=at=>{if(at.length===2) return by(at);const [x,y,b,d]=at, u=(x+b)/2*(f-1), v=(y+d)/2*(f-1);return [x+u,y+v,b+u,d+v].map(tenth);};
+  out.outline=level.outline.map(by);
+  each('walls',w=>Array.isArray(w)?by(w):{...w,path:w.path.map(by)});
+  each('columns',([x,y,...size])=>[tenth(x*f),tenth(y*f),...size]);
+  for(const key of ['doors','windows','hoods','stairs','lifts']) each(key,o=>({...o,...(o.at?{at:by(o.at)}:{}),...(o.line?{line:by(o.line)}:{})}));
+  for(const key of ['items','labels','fittings']) each(key,o=>({...o,...(o.at?{at:centre(o.at)}:{}),...(o.line?{line:by(o.line)}:{})}));
+  each('partitions',o=>({...o,line:by(o.line),...(o.gaps?{gaps:o.gaps.map(by)}:{})}));
+  each('cladding',points=>points.map(by));
+  each('rooms',r=>({...r,...(r.rects?{rects:r.rects.map(by)}:{}),...(r.shape?{shape:r.shape.map(by)}:{}),...(r.ceiling?.over?{ceiling:{...r.ceiling,over:by(r.ceiling.over)}}:{}),...Object.fromEntries(['pin','stand','look'].filter(k=>r[k]).map(k=>[k,by(r[k])]))}));
+  each('dimensions',o=>{
+    if(o.between) return {...o,between:by(o.between)};
+    const key=o.down?'down':'across';
+    return {...o,[key]:by(o[key]),line:tenth(o.line*f),...(o.from===undefined?{}:{from:Array.isArray(o.from)?by(o.from):tenth(o.from*f)})};
+  });
+  if(level.start) out.start={...level.start,...Object.fromEntries(['at','look'].filter(k=>level.start[k]).map(k=>[k,by(level.start[k])]))};
+  if(level.reference) out.reference={...level.reference,mm_per_px:level.reference.mm_per_px*f}; // the image stays where the plan starts
+  if(level.context) out.context=Object.fromEntries(Object.entries(level.context).map(([key,list])=>[key,list.map(v=>key==='arcs'?[...by(v.slice(0,2)),...v.slice(2)]:by(v))]));
+  return out;
+}
+// Type the true length of the selected wall to correct the scale of the whole draft.
+function correctScale(){
+  const o=current(), want=$('trueLength').valueAsNumber;
+  if(o?.key!=='walls') return $('hint').textContent='Select a wall whose length you know first';
+  const now=o.points?o.points.slice(1).reduce((n,p,i)=>n+Math.hypot(p[0]-o.points[i][0],p[1]-o.points[i][1]),0):Math.max(o.w,o.h);
+  if(!(want>0)) return $('hint').textContent='Type the true length of the selected wall in mm';
+  const f=want/now;
+  if(f<.5||f>2) return $('hint').textContent='That would change the scale more than twice: import the picture again and set the scale there';
+  edit(()=>{
+    const scaled=scaledPlan(all,f), width=tenth(M.X*f), height=tenth(M.Y*f), {doc,model}=newSheet(all.name,width,height,scaled.outline);
+    if(M.found) model.found=M.found.map(s=>({...s,at:s.at.map(v=>tenth(v*f))}));
+    all={...scaled,outline:doc.outline};
+    plan=all;sheetModel=model;models=[model];selected=o.id;
+    show();
+  });
+  $('fit').click();
+  $('hint').textContent='Scale corrected by '+((f-1)*100).toFixed(1).replace(/^(?!-)/,'+')+'% · the plan is now '+dimensionsLabel(tenth(M.X),tenth(M.Y));
+}
 function applyImport(spec){
   const {fresh,name,walls,reference,width,height,left,top,shape}=spec;
   if(fresh&&(width<500||height<500||width>200000||height>200000||width*height>2e9))
@@ -466,7 +508,7 @@ function setupImport(){
       previewImport();
       return;
     }
-    const {x,y}=new DOMPoint(e.clientX,e.clientY).matrixTransform($('paper').getScreenCTM().inverse());
+    const [x,y]=pickPoint(e);
     if(cropping){
       cropping.push([Math.min(1,Math.max(0,x/img.naturalWidth)),Math.min(1,Math.max(0,y/img.naturalHeight))]);
       if(cropping.length<2) return previewImport();
@@ -481,6 +523,8 @@ function setupImport(){
     previewImport();
     if(calibration.length===2) $('known').focus();
   };
+  $('paper').onpointermove=drawLoupe;
+  $('paper').onpointerleave=()=>drawLoupe(null);
   $('importNow').onclick=()=>{
     try{
       if(allLayers()) applyLayers(pendingFile.whole);
@@ -491,6 +535,7 @@ function setupImport(){
   };
   $('opacity').oninput=draw;
   $('fitPlan').onclick=fitPlan;
+  $('correctScale').onclick=correctScale;
   $('removeRef').onclick=()=>edit(()=>{delete plan.reference;tracing=false;firstPoint=null;});
   $('trace').onclick=()=>{
     tracing=!tracing;firstPoint=null;selected='';layer='objects';mode(false);refresh();

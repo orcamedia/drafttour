@@ -764,13 +764,18 @@ You can undo the import. Choose **Save** in Studio, or **Export YAML** in an edi
   - **A picture of the page** is for scans and photos, and works like an image, below. Crop to the plan first: it leaves out the
     title block and shows finer detail, so more doors and windows are found. Sizes are a few centimetres off.
 - **PNG, JPEG or WebP** up to 16 megapixels. Click the two ends of a known distance on the
-  preview and enter its length in mm, or enter the width of the whole picture with its margins. For an existing
+  preview and enter its length in mm, or enter the width of the whole picture with its margins. A magnifier follows
+  the pointer, and each click goes to the nearest corner of lines, such as the end of a size line where it meets the
+  line leading to the wall. Hold Alt to place a point freely. For an existing
   floor set the left and top offsets to align the image. Pick pairs of wall endpoints on the
   plan to trace. Change the thickness in the sidebar and press Escape to finish.
   Then, in a new draft, choose **Fit plan to walls** to cut off the empty part of the image.
   A new draft takes the footprint of its walls: an L or a U shape gets that outline, not the box around it.
   Gaps under a metre in the outside wall are closed, and lines that stick out from the walls are left off.
   Walls at an angle keep the box. Change the shape later with **Footprint**.
+  If the scale turns out a little off, select a wall whose length you know, type it under **True length of the
+  selected wall** and choose **Correct scale**. The whole draft and the image under it take the new scale;
+  furniture moves along and keeps its size.
   For a first pass, choose **Detect walls, doors, windows & stairs** after setting the scale.
   The scale matters most: with a wrong one walls look too thin or too thick to be walls. The editor warns when the
   walls it finds have an unusual thickness.
