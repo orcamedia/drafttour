@@ -3,6 +3,7 @@ import base64
 import copy
 import io
 import json
+import os
 from pathlib import Path
 import struct
 import tempfile
@@ -21,6 +22,13 @@ from plan2tour import cad, editor, lifts, model, packet, places, stairs, studio,
 
 
 expect.set_options(timeout=30000)                          # a slow computer needs its time
+ENGINE = os.environ.get('PLAN2TOUR_BROWSER', 'chromium')     # webkit is the engine of the Mac app's window
+
+
+def launch(runtime, drawn=False):
+    """The browser to test in. Chromium draws 3D without a graphics card when a test looks at the picture."""
+    if ENGINE != 'chromium': return getattr(runtime, ENGINE).launch()
+    return runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] if drawn else [])
 
 
 class EditorBrowser(unittest.TestCase):
@@ -29,7 +37,7 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             html = Path(folder) / 'editor.html'
             editor.write(model.load(root / 'projects/_starter/plan.yaml'), html)
-            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            browser = launch(runtime, drawn=True)
             page = browser.new_page(viewport=dict(width=1280, height=850))
             page.set_default_timeout(10000)
             errors = []
@@ -56,7 +64,7 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             html = Path(folder) / 'editor.html'
             editor.write(model.load(root / 'projects/_starter/plan.yaml'), html)
-            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            browser = launch(runtime, drawn=True)
             page = browser.new_page(viewport=dict(width=1280, height=850))
             page.set_default_timeout(10000)
             errors = []
@@ -99,7 +107,7 @@ class EditorBrowser(unittest.TestCase):
             src, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
             src.write_text(yaml.safe_dump(raw), encoding='utf-8')
             editor.write(model.load(src), html)
-            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            browser = launch(runtime, drawn=True)
             page = browser.new_page(viewport=dict(width=1400, height=900))
             page.set_default_timeout(10000)
             errors = []
@@ -155,7 +163,7 @@ class EditorBrowser(unittest.TestCase):
             src, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
             src.write_text(yaml.safe_dump(dict(name='Spiral', start=dict(at=[6000, 6000]), floors=floors)), encoding='utf-8')
             editor.write(model.load(src), html)
-            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            browser = launch(runtime, drawn=True)
             page = browser.new_page(viewport=dict(width=1400, height=900))
             page.set_default_timeout(10000)
             errors = []
@@ -196,7 +204,7 @@ class EditorBrowser(unittest.TestCase):
             src, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
             src.write_text(yaml.safe_dump(dict(name='Lift', start=dict(at=[6000, 6000]), floors=floors)), encoding='utf-8')
             editor.write(model.load(src), html)
-            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            browser = launch(runtime, drawn=True)
             page = browser.new_page(viewport=dict(width=1400, height=900))
             page.set_default_timeout(10000)
             errors = []
@@ -249,7 +257,7 @@ class EditorBrowser(unittest.TestCase):
     def test_footprint_walls_and_partitions(self):
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
-            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            browser = launch(runtime, drawn=True)
             errors = []
 
             def start(project):
@@ -405,7 +413,7 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             html = Path(folder) / 'editor.html'
             editor.write(plan, html)
-            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            browser = launch(runtime, drawn=True)
             page = browser.new_page(viewport=dict(width=1280, height=850))
             page.set_default_timeout(10000)
             page.set_content(html.read_text(encoding='utf-8'))
@@ -440,7 +448,7 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             html = Path(folder) / 'editor.html'
             editor.write(plan, html)
-            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            browser = launch(runtime, drawn=True)
             page = browser.new_page(viewport=dict(width=1280, height=850))
             page.set_default_timeout(10000)
             page.set_content(html.read_text(encoding='utf-8'))
@@ -469,7 +477,7 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             html = Path(folder) / 'editor.html'
             editor.write(plan, html)
-            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            browser = launch(runtime, drawn=True)
             page = browser.new_page(viewport=dict(width=1280, height=850))
             page.set_default_timeout(10000)
             page.set_content(html.read_text(encoding='utf-8'))
@@ -508,7 +516,7 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             html = Path(folder) / 'editor.html'
             editor.write(plan, html)
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             page = browser.new_page()
             page.set_default_timeout(8000)
             page.set_content(html.read_text(encoding='utf-8'))
@@ -535,7 +543,7 @@ class EditorBrowser(unittest.TestCase):
             m = model.load(home / 'plan.yaml')
             editor.write(m, home / 'editor.html')
             (home / 'packet.html').write_bytes(packet.studio_page(m))
-            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            browser = launch(runtime, drawn=True)
             page = browser.new_page(viewport=dict(width=1280, height=800))
             page.goto((home / 'editor.html').as_uri())
             (home / 'tour.html').write_text(page.evaluate('offlineTour()'), encoding='utf-8')
@@ -571,7 +579,7 @@ class EditorBrowser(unittest.TestCase):
             server.desk = studio.Desk(projects, None)
             server.host = f'127.0.0.1:{server.server_port}'
             threading.Thread(target=server.serve_forever, daemon=True).start()
-            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            browser = launch(runtime, drawn=True)
             for width, height in [(1280, 850), (390, 844)]:
                 with self.subTest(width=width):
                     page = browser.new_page(viewport=dict(width=width, height=height))
@@ -623,7 +631,7 @@ class EditorBrowser(unittest.TestCase):
         threading.Thread(target=server.serve_forever, daemon=True).start()
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             saved, reply = Path(folder) / 'packet.html', Path(folder) / 'reply.html'
-            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            browser = launch(runtime, drawn=True)
             page = browser.new_page(viewport=dict(width=1280, height=800))
             page.goto(f'http://{server.host}/p/reef-house/')
             page.click('#generateTour')
@@ -681,7 +689,7 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base = Path(folder)
             cad.draw(model.load(projects / 'lagoon-apartment/plan.yaml'), base, 'flat')
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             page = browser.new_page()
             page.set_default_timeout(20000)
             errors = []
@@ -747,7 +755,7 @@ class EditorBrowser(unittest.TestCase):
             server.desk = studio.Desk(base / 'projects', None)
             server.host = f'127.0.0.1:{server.server_port}'
             threading.Thread(target=server.serve_forever, daemon=True).start()
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             page = browser.new_page()
             page.set_default_timeout(20000)
             errors = []
@@ -836,7 +844,7 @@ class EditorBrowser(unittest.TestCase):
             server.desk = studio.Desk(projects, None)
             server.host = f'127.0.0.1:{server.server_port}'
             threading.Thread(target=server.serve_forever, daemon=True).start()
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             page = browser.new_page()
             page.set_default_timeout(20000)
             errors = []
@@ -912,7 +920,7 @@ class EditorBrowser(unittest.TestCase):
             server.desk = studio.Desk(projects, None)
             server.host = f'127.0.0.1:{server.server_port}'
             threading.Thread(target=server.serve_forever, daemon=True).start()
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             page = browser.new_page()
             page.set_default_timeout(30000)
             errors = []
@@ -959,7 +967,7 @@ class EditorBrowser(unittest.TestCase):
             server.desk = studio.Desk(places.Shelf(projects, firm=base / 'firm'), None)
             server.host = f'127.0.0.1:{server.server_port}'
             threading.Thread(target=server.serve_forever, daemon=True).start()
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             page = browser.new_page()
             page.set_default_timeout(30000)
             errors = []
@@ -1027,7 +1035,7 @@ class EditorBrowser(unittest.TestCase):
             server.desk = studio.Desk(projects, None)
             server.host = f'127.0.0.1:{server.server_port}'
             threading.Thread(target=server.serve_forever, daemon=True).start()
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             page = browser.new_page()
             page.set_default_timeout(30000)
             errors = []
@@ -1096,7 +1104,7 @@ class EditorBrowser(unittest.TestCase):
             server.desk = studio.Desk(projects, None)
             server.host = f'127.0.0.1:{server.server_port}'
             threading.Thread(target=server.serve_forever, daemon=True).start()
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             page, other = browser.new_page(), browser.new_page()
             errors = []
             for p in (page, other):
@@ -1155,7 +1163,7 @@ class EditorBrowser(unittest.TestCase):
             self.addCleanup(server.desk.headset.stop)
             server.host = f'127.0.0.1:{server.server_port}'
             threading.Thread(target=server.serve_forever, daemon=True).start()
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             page = browser.new_page()
             page.set_default_timeout(60000)
             errors = []
@@ -1194,7 +1202,7 @@ class EditorBrowser(unittest.TestCase):
             self.addCleanup(server.shutdown)
             server.desk = studio.Desk(places.Shelf(data / 'projects', None, data / 'firm'), None, ['headset'], team.Team('one for all', data))
             threading.Thread(target=server.serve_forever, daemon=True).start()
-            browser, pages, errors = runtime.chromium.launch(), [], []
+            browser, pages, errors = launch(runtime), [], []
             for name in ('Aisha', 'Ben'):
                 page = browser.new_context().new_page()
                 page.set_default_timeout(20000)
@@ -1252,7 +1260,7 @@ class EditorBrowser(unittest.TestCase):
             server.desk = studio.Desk(places.Shelf(own, program), None)
             server.host = f'127.0.0.1:{server.server_port}'
             threading.Thread(target=server.serve_forever, daemon=True).start()
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             page, home = browser.new_page(), browser.new_page()
             page.set_default_timeout(20000)
             page.goto(f'http://{server.host}/p/beach-flat/')
@@ -1281,7 +1289,7 @@ class EditorBrowser(unittest.TestCase):
             pen.rectangle((390, 100, 749, 114), fill='black')
             pen.line((300, 115, 300, 204), fill='black', width=2)
             drawing.save(base / 'drawing.png')
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             page = browser.new_page()
             page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
             page.set_default_timeout(5000)
@@ -1353,7 +1361,7 @@ class EditorBrowser(unittest.TestCase):
             return im.resize((1200, 1000), Image.LANCZOS)
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base = Path(folder)
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             for solid in (True, False):
                 with self.subTest(solid=solid):
                     house(solid).save(base / 'house.png')
@@ -1392,7 +1400,7 @@ class EditorBrowser(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base = Path(folder)
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             editor.write(model.load(root / 'projects/_starter/plan.yaml'), base / 'editor.html')
             page = browser.new_page()
             page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
@@ -1447,7 +1455,7 @@ class EditorBrowser(unittest.TestCase):
             return sheet
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base = Path(folder)
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             editor.write(model.load(root / 'projects/lagoon-apartment/plan.yaml'), base / 'editor.html')
             page = browser.new_page()
             page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
@@ -1530,7 +1538,7 @@ class EditorBrowser(unittest.TestCase):
                     p['mode'] = 0
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base = Path(folder)
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             editor.write(model.load(root / 'projects/lagoon-apartment/plan.yaml'), base / 'editor.html')
             page = browser.new_page()
             page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
@@ -1594,7 +1602,7 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base = Path(folder)
             im.resize((1200, 900), Image.LANCZOS).save(base / 'cabins.jpg', quality=88)
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             editor.write(model.load(root / 'projects/_starter/plan.yaml'), base / 'editor.html')
             page = browser.new_page()
             page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
@@ -1640,7 +1648,7 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base = Path(folder)
             im.save(base / 'ell.png')
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             editor.write(model.load(root / 'projects/_starter/plan.yaml'), base / 'editor.html')
             page = browser.new_page()
             page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
@@ -1687,7 +1695,7 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base = Path(folder)
             im.save(base / 'sized.png')
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             editor.write(model.load(root / 'projects/_starter/plan.yaml'), base / 'editor.html')
             page = browser.new_page(viewport={'width': 1440, 'height': 900})
             page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
@@ -1770,7 +1778,7 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base = Path(folder)
             im.save(base / 'sizes.png')
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             editor.write(model.load(root / 'projects/_starter/plan.yaml'), base / 'editor.html')
             page = browser.new_page(viewport={'width': 1440, 'height': 900})
             page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
@@ -1797,7 +1805,7 @@ class EditorBrowser(unittest.TestCase):
         pen.line((510, 550, 599, 550), fill='black', width=2)
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base = Path(folder)
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             editor.write(model.load(root / 'projects/lagoon-apartment/plan.yaml'), base / 'editor.html')
             for tilt, kind in ((0, 'png'), (2, 'png'), (-3.5, 'jpg')):
                 with self.subTest(tilt=tilt):
@@ -1837,7 +1845,7 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base = Path(folder)
             scan.save(base / 'scan.png')
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             editor.write(model.load(root / 'projects/lagoon-apartment/plan.yaml'), base / 'editor.html')
             for points in (False, True):
                 with self.subTest(points=points):
@@ -1875,7 +1883,7 @@ class EditorBrowser(unittest.TestCase):
             base = Path(folder)
             light.save(base / 'light.png')
             dark.save(base / 'dark.png')
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
 
             def opened(project):
                 editor.write(model.load(root / f'projects/{project}/plan.yaml'), base / 'editor.html')
@@ -1965,7 +1973,7 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             html = Path(folder) / 'editor.html'
             editor.write(model.load(src), html)
-            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            browser = launch(runtime, drawn=True)
             for width, height in [(1280, 800), (390, 844), (844, 390), (320, 568)]:
                 with self.subTest(width=width):
                     phone = width < 1000
@@ -2041,7 +2049,7 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             html = Path(folder) / 'editor.html'
             editor.write(model.load(src), html)
-            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            browser = launch(runtime, drawn=True)
             for width, height in [(1280, 800), (390, 844), (844, 390)]:
                 with self.subTest(width=width):
                     page = browser.new_page(viewport=dict(width=width, height=height), has_touch=width < 1000, is_mobile=width < 1000)
@@ -2080,7 +2088,7 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             html = Path(folder) / 'editor.html'
             editor.write(model.load(src), html)
-            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            browser = launch(runtime, drawn=True)
             for width, height in [(1280, 800), (390, 844), (844, 390), (320, 568)]:
                 with self.subTest(width=width):
                     page = browser.new_page(viewport=dict(width=width, height=height), has_touch=width < 1000, is_mobile=width < 1000)

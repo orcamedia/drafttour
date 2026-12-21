@@ -420,6 +420,7 @@ function yaml(includeOptions=true){
 const planAt=i=>all.floors?.[i]||all;
 let saved=yaml();
 window.addEventListener('beforeunload',e=>{if(yaml()!==saved){e.preventDefault();e.returnValue='';}});
+window.unsavedWork=()=>yaml()!==saved;                    // the Mac app asks this itself: its window shows no question when a page is left
 $('export').onclick=()=>{
   const a=document.createElement('a');
   saved=yaml();

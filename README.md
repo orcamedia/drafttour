@@ -21,13 +21,15 @@ decimal inches (`5' 8.9"`).
 ## Install
 
 **The Mac app** needs nothing else and works offline. It is new, so there is no download yet: [make it yourself](#make-the-mac-app).
-Open the disk image, drag **Plan2tour** into **Applications** and open it from there. Studio opens in your browser; keep the app
-open while you work, and quit it when you are done.
+Open the disk image, drag **Plan2tour** into **Applications** and open it from there. Studio opens in the app's own window, and
+so does a tour or a built file that you open. Closing the window quits the app.
 
 - The app is not signed yet, so macOS blocks a downloaded copy the first time. Open **System Settings → Privacy & Security** and choose
   **Open Anyway**.
 - To update, quit it and drag the new one over the old one. To remove it, put it in the Trash. Your projects are
   [kept somewhere else](#where-projects-are-kept) either way.
+- Quitting asks first when your plan has changes that are not saved, or when pictures or light are still being made.
+- A download asks where to save it. Web addresses open in your browser, and **File → Open in Browser** shows Studio there too.
 - Room pictures work at once. The tour check needs Google Chrome, and realistic light needs [Blender](https://www.blender.org) 5.
 - Publishing to GitHub and the other options of `build.py` need the folder version below.
 
@@ -980,6 +982,11 @@ at four viewport sizes. It requires Chromium.
     .venv/bin/playwright install chromium
     .venv/bin/python -m unittest discover -s tests -p editor_browser.py
 
+The Mac app shows Studio with Safari's engine, so run the same suite in it too:
+
+    .venv/bin/playwright install webkit
+    PLAN2TOUR_BROWSER=webkit .venv/bin/python -m unittest discover -s tests -p editor_browser.py
+
 ## Walk on a phone
 
 Choose **Walk inside**. Drag to look, tap the floor to walk there, or use both
@@ -1198,8 +1205,17 @@ On a Mac with [uv](https://docs.astral.sh/uv/) and Apple's Command Line Tools (`
 The disk image, about 190 MB, is written to `dist/`. It contains Python, the packages, Node, the renderer and the three examples. Only
 files that are in git are put in, never your own projects. The app runs on macOS 14 or newer.
 
-`mac/Plan2tour.swift` is the app itself: a small window that starts `build.py --studio --app` and stops it again. What Studio
-says is in `~/Library/Logs/Plan2tour.log`.
+`mac/Plan2tour.swift` is the app itself: a window that starts `build.py --studio --app`, shows Studio in the web view of
+macOS, which is Safari's engine, and stops it again. What Studio says is in `~/Library/Logs/Plan2tour.log`.
+Start the app with `PLAN2TOUR_INSPECT=1` in its environment to look at its pages with Safari's Web Inspector.
+
+To try the window as a person would, make an app that a script can drive, and run the script on it:
+
+    mac/build.sh arm64 check
+    .venv/bin/python tests/mac_window.py /path/it/printed/Plan2tour.app
+
+It opens a project, chooses a file, downloads, opens a tour, and checks every question the app asks before work is lost.
+The window shows on your screen meanwhile. This app gets no disk image, because it is not for giving away.
 
 ## Make the Windows app
 

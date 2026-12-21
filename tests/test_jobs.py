@@ -61,6 +61,18 @@ class JobTests(unittest.TestCase):
         queue.thread.join(10)
         self.assertEqual((again.view()['state'], again.result, queue.of(1)), ('done', dict(n=1), None))
 
+    def test_the_app_hears_what_runs(self):
+        queue, heard = jobs.Jobs(), []
+        queue.tell = heard.append
+
+        def fail(task): raise RuntimeError('no')
+        queue.start('light', 'Light for every room', 1, lambda task: None)
+        queue.thread.join(10)
+        with patch('traceback.print_exc'):
+            queue.start('render', 'Pictures', 1, fail)
+            queue.thread.join(10)
+        self.assertEqual(heard, ['Light for every room', '', 'Pictures', ''])   # '' when it ended, however it ended
+
     def test_errors(self):
         queue = jobs.Jobs()
 
@@ -207,6 +219,7 @@ class StudioJobs(unittest.TestCase):
         with subprocess.Popen([sys.executable, '-u', 'build.py', '--studio', '--app', '--projects', str(self.shelf)], cwd=ROOT, env=os.environ | dict(BROWSER='false'),
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8') as process:
             self.assertRegex(process.stdout.readline(), r'^Open http://127\.0\.0\.1:\d+/ ')     # mac/Plan2tour.swift looks for this
+            self.assertRegex(process.stdout.readline(), r'^Projects are kept in .')             # and for this, to show the folder in Finder
             self.assertIsNone(process.poll())
             process.stdin.close()                          # the app quit or crashed
             self.assertEqual(process.wait(10), 0)
