@@ -91,9 +91,29 @@ function scanShell(ring,thickness){
     return p.map((v,j)=>Math.round(v+t*(a[j]+b[j])/k));
   });
   const outer=offset(thickness),walls=offset(thickness/2);
-  if(!simpleRing(outer)||!simpleRing(walls)||ring.some(p=>!insideRing(outer,p)))
+  // A negative offset builds inwards from a traced exterior.
+  const [inner,shell]=thickness<0?[outer,ring]:[ring,outer];
+  if(!simpleRing(outer)||!simpleRing(walls)||inner.some(p=>!insideRing(shell,p))||
+     (thickness<0&&outer.some((p,i)=>{
+       const q=outer[(i+1)%outer.length],n=normals[i];
+       return (q[1]-p[1])*n[0]-(q[0]-p[0])*n[1]<1;
+     })))
     throw Error('The wall thickness does not fit this outline.');
   return {outer,walls,normals};
+}
+
+function floorPin(shape){
+  let pin=middle(bounds(shape));
+  if(!insideRing(shape,pin)||edgeDistance(shape,pin)<250){
+    const [left,top,right,bottom]=bounds(shape);
+    let best=200;
+    for(let x=left+150;x<right;x+=200)for(let y=top+150;y<bottom;y+=200){
+      const p=[x,y],distance=edgeDistance(shape,p);
+      if(distance>best&&insideRing(shape,p)){pin=p;best=distance;}
+    }
+    if(best===200)throw Error('No clear place to stand inside this outline.');
+  }
+  return pin;
 }
 
 function scanDraft(input,name,thickness,ceiling){
@@ -117,15 +137,7 @@ function scanDraft(input,name,thickness,ceiling){
   const shape=ring.map(shift),outline=outer.map(shift);
   const {doc,model}=newSheet(name||'Scanned room',width,depth);
   const room={name:doc.name,shape};
-  let pin=middle(bounds(shape));
-  if(!insideRing(shape,pin)||edgeDistance(shape,pin)<250){
-    let best=200;
-    for(let x=150;x<width;x+=200)for(let y=150;y<depth;y+=200){
-      const p=[x,y],distance=edgeDistance(shape,p);
-      if(distance>best&&insideRing(shape,p)){pin=p;best=distance;}
-    }
-    if(best===200)throw Error('No clear place to stand inside this outline.');
-  }
+  const pin=floorPin(shape);
   room.pin=pin;
   const notes=['Single room estimate. Verify lengths, wall thickness, door swings and heights on site.'];
   Object.assign(doc,{outline,rooms:[room],ceiling,door_height:Math.min(2100,ceiling-50),doors:[],windows:[],notes});

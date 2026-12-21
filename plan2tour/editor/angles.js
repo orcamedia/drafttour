@@ -95,7 +95,7 @@ function openWalls(openings){
     const gaps=openings.map(({o,grow=0})=>{const s=spanOn(p,q,t,o);return s&&[s[0]-grow,s[1]+grow];}).filter(Boolean).sort((a,b)=>a[0]-b[0]);
     let from=-t/2;
     for(const [a,b] of [...gaps,[l+t/2,l+t/2]]){
-      if(a>from) parts.push({pose,box:[from,-t/2,a,t/2]});
+      if(a>from) parts.push({pose,height:w.height,box:[from,-t/2,a,t/2]});
       from=Math.max(from,b);
     }
   }

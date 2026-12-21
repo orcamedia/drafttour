@@ -114,8 +114,14 @@ function fields(){
       $('hint').textContent='Use numbers and positive sizes.';updateFields();return;
     }
     if(v[k]===o[k]) return;
+    if(o.key==='walls'){
+      const before=snapshot(),original=planIn(before);
+      const error=k==='x'||k==='y'?moveOnPlan(o,v.x,v.y,original,0).error:reviseWall(o.i,[v.x,v.y,v.x+v.w,v.y+v.h],original);
+      if(!error)remember(before);
+      refresh();$('hint').textContent=error||o.name+' updated';return;
+    }
     remember();
-    if(['walls','partitions'].includes(o.key) && (k==='x'||k==='y')) moveOnPlan(o,v.x,v.y,planIn(past.at(-1)),0);
+    if(o.key==='partitions' && (k==='x'||k==='y')) moveOnPlan(o,v.x,v.y,planIn(past.at(-1)),0);
     else place(o,v.x,v.y,v.w,v.h);
     $('hint').textContent=o.name+' updated';
     syncShapes();
@@ -291,6 +297,7 @@ drawing.onpointermove=e=>{
       return;
     }
     drag.guides=moveOnPlan(o,x,y,planIn(drag.before),radius);
+    if(drag.guides.error){$('hint').textContent=drag.guides.error;return;}
     const guide=drag.guides[0];
     $('hint').textContent=guide?'Snapped to '+standsIn(guide.wall):drag.hint;
     const moved=current();
@@ -427,7 +434,7 @@ function sceneObjects(live){
 function makeModel(live=walking){
   const T=THREE, scene=new T.Scene();
   const {items,windows,doors}=sceneObjects(live);
-  const building=buildScene(T,{...M,palette:all.palette||{},items:ownItems(items,doors,M.doorH),plan:[],doors,windows,solid:boxWalls(),lifts:live?liftData():[],
+  const building=buildScene(T,{...M,palette:all.palette||{},items:ownItems(items,doors,M.doorH),plan:[],fullWalls:[],lowWalls:[],doors,windows,solid:boxWalls(),lifts:live?liftData():[],
     rises:live?[...(M.rises||[]),...openShafts()]:[],open:[],fittings:live?hangFittings():[],hoods:live?M.hoods:[],slab:null});
   const mats=new Map();
   function mesh(geo,mat){
@@ -468,7 +475,8 @@ function makeModel(live=walking){
   }
   const {boxes:walls,parts}=openWalls([...allDoors().map((o,i)=>({o,grow:live?doors[i].frame:0})),...(plan.windows||[]).map(o=>({o}))]);
   const height=live?M.ceil/1000:1.05;
-  for(const {pose:[x,y,turn],box:[a,b,c,d]} of parts){
+  for(const {pose:[x,y,turn],box:[a,b,c,d],height:top} of parts){
+    const height=Math.min((top??M.ceil)/1000,live?Infinity:1.05);
     mesh(new T.BoxGeometry((c-a)/1000,height,(d-b)/1000).translate((a+c)/2000,height/2,0).rotateY(-turn*Math.PI/180).translate(x/1000,0,y/1000),'wall');
   }
   for(const [x,y,b,d] of walls){
@@ -628,11 +636,14 @@ window.addEventListener('keydown',e=>{
       }else $('hint').textContent=measureError(o);
       return;
     }
-    edit(()=>moveOnPlan(o,o.x+direction[0]*step,o.y+direction[1]*step,planIn(past.at(-1)),0));
+    const before=snapshot(),result=moveOnPlan(o,o.x+direction[0]*step,o.y+direction[1]*step,planIn(before),0);
+    if(result.error){$('hint').textContent=result.error;return;}
+    remember(before);refresh();
   }
   if(e.key==='Delete'&&selected) $('remove')?.click();
 });
 setupLevels();
+setupSketch();
 setupPricing();
 setupLighting();
 setupMaterials();
