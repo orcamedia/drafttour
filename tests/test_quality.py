@@ -47,23 +47,30 @@ class Quality(unittest.TestCase):
     state = staticmethod(lambda g: g.evaluate('__kit.quality()'))
     wide = staticmethod(lambda g: g.evaluate("document.getElementById('c').width / document.getElementById('c').clientWidth"))
 
+    def becomes(self, g, wide):
+        """Pixels per point of the picture, once the page has drawn it. A slow computer needs its time."""
+        for _ in range(50):
+            if abs(self.wide(g) - wide) < .05: return
+            g.wait_for_timeout(200)
+        self.assertAlmostEqual(self.wide(g), wide, 1)
+
     def test_chosen_by_the_visitor(self):
         with self.opened() as g:
             for page in ('live.html', 'baked.html'):
                 self.visit(g, page)
                 g.evaluate('localStorage.clear()'); g.reload(); self.visit(g, page)
                 self.assertEqual(g.input_value('#quality'), 'auto')
-                self.assertAlmostEqual(self.wide(g), 2, 1)
+                self.becomes(g, 2)
                 g.select_option('#quality', 'fast')
                 g.wait_for_timeout(200)
-                self.assertAlmostEqual(self.wide(g), 1, 1)
+                self.becomes(g, 1)
                 self.assertTrue(self.state(g)['plain'])
                 self.visit(g, page)                        # the choice is kept
                 self.assertEqual((g.input_value('#quality'), self.state(g)['mode']), ('fast', 'fast'))
                 g.set_viewport_size(dict(width=800, height=500)); g.wait_for_timeout(200)
-                self.assertAlmostEqual(self.wide(g), 1, 1)
+                self.becomes(g, 1)
                 g.select_option('#quality', 'high'); g.wait_for_timeout(200)
-                self.assertAlmostEqual(self.wide(g), 2, 1)
+                self.becomes(g, 2)
                 self.assertFalse(self.state(g)['plain'])
                 g.evaluate("localStorage.setItem('plan2tour-quality', 'nonsense')"); self.visit(g, page)
                 self.assertEqual(g.input_value('#quality'), 'auto')

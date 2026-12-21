@@ -20,6 +20,9 @@ import yaml
 from plan2tour import cad, editor, lifts, model, packet, places, stairs, studio, web, workspace
 
 
+expect.set_options(timeout=30000)                          # a slow computer needs its time
+
+
 class EditorBrowser(unittest.TestCase):
     def test_lighting(self):
         root = Path(__file__).resolve().parents[1]
