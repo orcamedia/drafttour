@@ -22,6 +22,11 @@ function tourFloor(){
   const {items,windows,doors}=sceneObjects(true);
   const used=records().filter(o=>o.key==='items');
   items.forEach((item,i)=>{
+    if(item.units&&['kitchen','cabinet'].includes(item.type)){
+      item.svg=`M${-item.w/2} ${-item.l/2}h${item.w}v${item.l}h${-item.w}Z`;
+      item.detail=cabinetPlan(item.units,item.w,item.l);
+      return;
+    }
     const source=M.items[used[i].i];
     const exact=source?.type===item.type&&source.w===item.w&&source.l===item.l;
     item.svg=exact?source.svg:item.type==='decor'?'':shapes[item.type];

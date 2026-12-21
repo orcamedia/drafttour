@@ -554,8 +554,19 @@ Small things such as a vase or a lamp land on top of the furniture you drop them
 again when you drag them off it. Fans and pendants go up to the ceiling. Pictures and mirrors get their usual height, so place
 them against a wall.
 
-Kitchen units are placed one by one here. Wall units and the cooker hood hang 1500 mm above the floor, so you can place
-them over other units. To fit a whole row to a wall, use a list of units in the plan file instead.
+**Kitchen & bathroom cabinetry** creates a whole run as one object. Start with a kitchen or bathroom vanity,
+choose each base and what hangs above it, and use the arrows to move units with their matching wall fittings.
+The front view updates as you work. Add up to 12 units. Tall units leave no room for a wall cabinet.
+The vanity uses the library sink and an arched mirror. Upper fittings start 1500 mm above the floor.
+
+Set the total width and depth in mm. Width scales all units together. **Standard width** restores the sum
+of the library widths. Select **Add to plan**, then drag and rotate the run to face the room. Check clearance
+around doors, windows and sloped ceilings in Walk. Select the run and choose **Edit cabinetry** to revise it.
+Changing the preset resets the draft. Cancel leaves the plan untouched.
+
+Runs use the existing `model` and `above` lists and count as one item in the estimate. Existing rows with
+custom models, base gaps or independently positioned upper units can still be moved as a group. Edit those
+lists in YAML to preserve their spacing.
 
 The editor includes the whole library for offline use. YAML stores placements and model
 names. Generated tours embed only the models the plan uses.
@@ -642,6 +653,46 @@ rename or remove it. Removing a swatch leaves applied finishes intact.
 Export the plan to keep its applied finishes independently of the library.
 The YAML and tour include applied texture images, so anyone with the files
 can access them. Unused library samples stay in your browser.
+
+### Lay out electrical, plumbing and lighting services
+
+Choose **Services** beside **Dimensions** in the editor. Select a floor, then show all systems
+together or filter to one. Tap a tool and then the plan. For a route, tap both endpoints.
+Tap opposite corners for a light panel. Track and cove runs follow the nearest horizontal
+or vertical axis. Escape or **Cancel placement** discards a pending line.
+
+- **Electrical** includes outlets, switches, distribution boards, data points and cable routes.
+- **Plumbing** includes water points, drains, valves, hot and cold supplies and waste routes.
+- **Lighting** shows the current ceiling fittings. Add downlights, pendants, tracks, coves,
+  panels or AC units. Select a pendant to change its length, height or orientation.
+
+Drag a symbol or a line endpoint, or enter coordinates in mm. Select an electrical or plumbing
+element to add a circuit name or note. Routes are independent straight segments. Repeat an
+endpoint to draw a bend. Moving a point does not move connected lines.
+
+**Download layout SVG** exports the visible systems on this floor with a key, counts and
+plan lengths. The DXF build includes separate layers **E-POWER**, **P-PIPE** and **E-LIGHT**.
+Turn them on in CAD. They start hidden to keep the architectural sheet clear. Electrical
+and plumbing are schematic annotations. The editor does not size circuits or pipes, calculate
+vertical runs or verify code compliance.
+
+Electrical and plumbing edits leave automatic lights alone. Editing a light saves the current
+set as explicit `fittings`, which appear in Walk and exported tours. Only explicit fittings go
+into the DXF. Rebuild baked lighting after changing fixtures. Remove the `fittings` key from
+the floor in YAML to regenerate automatic lighting on the next build.
+
+For a single storey use the top level of the plan. For several storeys put these lists inside each floor.
+
+```yaml
+services:
+  - {type: outlet, at: [400, 800], label: Desk}
+  - {type: wire, line: [400, 800, 1800, 800], label: C1}
+  - {type: tap, at: [3200, 750]}
+  - {type: cold, line: [3200, 750, 3200, 1800]}
+fittings:
+  - {type: downlight, at: [1400, 1800]}
+  - {type: track, line: [500, 2100, 3000, 2100]}
+```
 
 ### Adjust sunlight and shadows
 

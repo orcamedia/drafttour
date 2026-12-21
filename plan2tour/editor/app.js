@@ -71,7 +71,8 @@ function restore(from,to){
   show();
   if(reset) $('fit').click();
 }
-function show(){ // after all or floor changed
+function show(){
+  serviceTool=null; // after all or floor changed
   syncShapes();
   if(libraryOpen) showFurniture(false);
   const changed=M!==models[floor];
@@ -95,18 +96,22 @@ function updateFields(){
 }
 function fields(){
   const o=current();
+  if(!o&&layer==='services')selected='';
   $('fields').replaceChildren();
   if(!o) return updateFields();
   if(layer!=='objects') return measureFields(o);
+  const cabinetry=o.key==='items'&&cabinetBays(o.obj);
   const point=o.points||o.obj.at?.length===2;
   const numeric=(key,text)=>'<label>'+text+'<input type="number" id="'+key+'" value="'+o[key]+'" step="any"></label>';
   $('fields').innerHTML='<div class="row">'+numeric('x','Left')+numeric('y','Top')+'</div>'+
     (point?'':'<div class="row">'+numeric('w','Width')+numeric('h','Depth')+'</div>')+
     (o.key!=='doors'?'':'<label>Opens<select id="opens">'+Object.entries(openings).map(([k,t])=>'<option value="'+k+'"'+(k===(o.obj.fold?'fold':o.obj.slide||'')?' selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
       '<div class="row"><button id="side">Other side</button>'+(o.obj.double?'':'<button id="end">Other end</button>')+'</div>')+
+    (cabinetry?'<button id="cabEdit" aria-haspopup="dialog">Edit cabinetry</button>':'')+
     shapeFields(o)+'<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button>':'')+
     '<button id="remove">Delete</button></div>';
   updateFields();
+  if(cabinetry)$('cabEdit').onclick=()=>openCabinetry(o);
   wireShape();
   for(const k of ['x','y','w','h']) if($(k)) $(k).onchange=()=>{
     const o=current();
@@ -205,6 +210,11 @@ function symbol(o){
     }).join('');
   }
   const turn=faces.indexOf(a.face||'down'), original=M.items[o.i];
+  if(Array.isArray(a.model)&&['kitchen','cabinet'].includes(a.type)){
+    const wide=turn%2?h:w,deep=turn%2?w:h;
+    const detail=cabinetPlan(rowOf(a,wide).units,wide,deep);
+    return `<g transform="translate(${x+w/2} ${y+h/2}) rotate(${(a.angle||0)-90*turn})" stroke="#446273" stroke-width="15"><rect x="${-wide/2}" y="${-deep/2}" width="${wide}" height="${deep}" fill="#d9ebe6"/><path d="${detail}" fill="none"/></g>`;
+  }
   const exact=original?.type===a.type;
   const sx=(turn%2?h:w)/(exact?original.w:1000), sy=(turn%2?w:h)/(exact?original.l:1000);
   return `<g transform="rotate(${a.angle||0} ${x+w/2} ${y+h/2})">`+rect(a.type==='plant'?'#d6ecde':a.type==='rug'?'#f2e9da':'#e1e9ec')+
@@ -254,6 +264,7 @@ drawing.onpointerdown=e=>{
   if(libraryOpen) showFurniture(false);
   if(placing) return positionView(point(e));
   if(tracing) return tracePoint(point(e));
+  if(serviceTool&&layer==='services')return servicePick(e);
   if(ruler)return rulerPick(e);
   if(!e.target.dataset?.handle) selected=e.target.closest('[data-id]')?.dataset.id||'';
   drag={handle:e.target.dataset?.handle,id:e.pointerId,p:point(e),o:current(),before:snapshot(),hint:$('hint').textContent,cx,cy,size:[X,Y]};
@@ -350,7 +361,7 @@ $('add').onclick=()=>edit(()=>{
 });
 function section(now,before,text){ // the settings of a plan or of one floor, rewriting only the lists that changed
   const parts={...text};
-  for(const key of [...Object.keys(types),'outline','rooms','dimensions','columns','hoods','cladding','labels','stairs','lifts','fittings','context','start']){
+  for(const key of [...Object.keys(types),'outline','rooms','dimensions','columns','hoods','cladding','labels','stairs','lifts','services','fittings','context','start']){
     if(now[key]===undefined||JSON.stringify(now[key])===JSON.stringify(before[key])) continue;
     const rows=Array.isArray(now[key])&&key!=='outline'?now[key].map(o=>'  - '+JSON.stringify(o)):null;
     parts[key]=key+':'+(rows?.length?'\n'+rows.join('\n'):' '+JSON.stringify(now[key]))+'\n';
@@ -623,6 +634,7 @@ window.addEventListener('keydown',e=>{
       }
     }
   }
+  if(e.key==='Escape'&&serviceTool){$('serviceStop').click();return;}
   if(e.key==='Escape'&&tracing){tracing=false;firstPoint=null;refresh();$('hint').textContent=layerHint();return;}
   if(drag){
     if(e.key==='Escape') finishDrag(true);
@@ -657,6 +669,7 @@ setupPricing();
 setupLighting();
 setupMaterials();
 setupFurniture();
+const openCabinetry=setupCabinetry();
 setupFurnishing();
 setupDesignAssistant();
 setupImport();
@@ -672,6 +685,7 @@ setupSeat();
 setupBakes();
 setupRenders();
 setupLayers();
+setupServices();
 setupOptions();
 setupRuler();
 setupWalk();

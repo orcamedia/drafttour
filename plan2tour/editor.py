@@ -31,7 +31,7 @@ def write(m, out, studio=None, home=None, profile=None):
                 rows[i]['shellUnion'] = model.polys(design.floors[i-1].shell.union(f.shell))
         return rows
 
-    data = dict(raw=raw, source=source, models=scene(m), name=m.name, tour=m.tour, starts=[f.start for f in m.floors], shapes=shapes,
+    data = dict(serviceTypes=model.SERVICES, raw=raw, source=source, models=scene(m), name=m.name, tour=m.tour, starts=[f.start for f in m.floors], shapes=shapes,
                 custom=custom, catalog={**models.LIBRARY, **{k: dict(type='box', group='Imported') for k in custom}},
                 brand=firm.public(m.brand), firm=firm.public(profile or {}))
     data['floorKeys'] = model.KEYS['floor'].split()
@@ -55,7 +55,7 @@ def write(m, out, studio=None, home=None, profile=None):
                         ('finishes', (base / 'viewer/finishes.js').read_text(encoding='utf-8')),
                         ('things', (base / 'viewer/things.js').read_text(encoding='utf-8')),
                         ('data', 'const DATA=' + json.dumps(data, default=str, allow_nan=False).replace('<', r'\u003c')[:-1] + ',"library":' + models.script(library) + '};'),
-                        *((f, (base / f'editor/{f}.js').read_text(encoding='utf-8')) for f in ('angles', 'snap', 'shape', 'measure', 'ruler', 'outline', 'ceilings', 'walk', 'dxf', 'level', 'slants', 'steps', 'glass', 'footprint', 'detect', 'scan', 'pick', 'import', 'tour', 'save', 'build', 'logo', 'details', 'options', 'photos', 'jobs', 'seat', 'gltf', 'furniture', 'furnish', 'materials', 'themes', 'assistant', 'pricing', 'lighting', 'stairs', 'lifts', 'floors', 'drafting', 'sketch')),
+                        *((f, (base / f'editor/{f}.js').read_text(encoding='utf-8')) for f in ('angles', 'snap', 'shape', 'measure', 'services', 'ruler', 'outline', 'ceilings', 'walk', 'dxf', 'level', 'slants', 'steps', 'glass', 'footprint', 'detect', 'scan', 'pick', 'import', 'tour', 'save', 'build', 'logo', 'details', 'options', 'photos', 'jobs', 'seat', 'gltf', 'furniture', 'cabinetry', 'furnish', 'materials', 'themes', 'assistant', 'pricing', 'lighting', 'stairs', 'lifts', 'floors', 'drafting', 'sketch')),
                         ('app', (base / 'editor/app.js').read_text(encoding='utf-8'))]:
         page = page.replace(f'<!--{name}-->', '<script>' + value.replace('</script', r'<\/script') + '</script>')
     out.write_text(page, encoding='utf-8')
