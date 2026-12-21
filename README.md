@@ -334,6 +334,27 @@ The cutaway leaves the ceiling open to show how sunlight moves across the floor.
 
 A building with several floors has a floor menu.
 
+### Compare design options
+
+Open **Design options**, type a name and choose **Duplicate & edit**. The copy starts with
+every floor, the furniture, finishes, lighting and prices. Change the copy, then open
+**Design options** again. The left side shows the active plan. Choose another option on the
+right and a floor to compare. Both drawings use the same scale.
+
+**Dim matching walls, openings, partitions and furniture** leaves changed objects at full
+contrast. Moving a sofa shows its old position on one side and its new position on the other.
+The room list and furniture count cover the displayed floor. Estimates cover the whole project
+and are marked partial when prices are missing. Colour swatches show explicit finish and palette colours.
+
+Choose **Edit alternative** to switch. **Rename active** uses the name field. Delete applies
+to the alternative and asks for confirmation. Undo and redo include option changes.
+A project can hold up to eight designs. Large images and textures increase draft size.
+
+Studio Save and **Export YAML** keep all designs together. The active plan stays at the top
+level of the YAML file. Other layouts sit under `design_options.alternatives`. Imported models
+are shared across the project. Build, render and generate tours from the active option.
+Share the tour when you want clients to see only that layout.
+
 ### Draw on an imported plan
 
 The **Draw on plan** controls at the top of the sidebar open the current floor

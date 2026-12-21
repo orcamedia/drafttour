@@ -126,7 +126,7 @@ function setupTours(){
     busy(true);
     try{
       await new Promise(resolve=>setTimeout(resolve,0));
-      const draft=yaml();
+      const draft=yaml(false);
       if(tourResult?.draft!==draft){
         const response=DATA.studio?await studioRequest('generate',draft):null;
         const blob=response?await response.blob():new Blob([offlineTour()],{type:'text/html;charset=utf-8'});
@@ -224,7 +224,7 @@ function setupRenders(){
     run.disabled=true;
     try{
       const [room,kind,quality]=fields.map(id=>$(id).value);
-      await startJob('render',{draft:yaml(),room,kind,quality});
+      await startJob('render',{draft:yaml(false),room,kind,quality});
       dialog.close();
     }catch(error){status.textContent=error.message;}
     finally{run.disabled=false;}
