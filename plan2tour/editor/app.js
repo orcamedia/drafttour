@@ -161,7 +161,7 @@ function refresh(){
   historyButtons();
   $('referenceTools').hidden=!isRaster(plan.reference?.image);
   $('trace').classList.toggle('active',tracing);
-  $('fitPlan').hidden=!sheetModel||!!M.grid||!!all.floors||!plan.walls.length;
+  $('fitPlan').hidden=$('scaleFix').hidden=!sheetModel||!!M.grid||!!all.floors||!plan.walls.length;
   $('trace').setAttribute('aria-pressed',String(tracing));
   layerUI();
   $('objects').replaceChildren(new Option(layer==='rooms'?'Select a room':layer==='outline'?'Select an edge or corner':layer==='dimensions'?'Select a dimension':'Select an object',''),...entries().map(o=>new Option(o.name,o.id)));

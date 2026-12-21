@@ -115,7 +115,7 @@ footer{min-height:0;font-size:10px}aside{padding:10px}}
 dialog{width:min(560px,96vw);max-height:92dvh;overflow:auto;color:#172f42;border:0;padding:22px;border-radius:14px;box-shadow:0 20px 90px #102b4070}
 dialog::backdrop{background:#0f293c99}
 dialog p{margin:8px 0 12px}
-#paper{width:100%;height:clamp(110px,30vh,300px);display:block;background:#edf2f6;cursor:crosshair}
+#paper{width:100%;height:clamp(110px,30vh,300px);display:block;overflow:hidden;background:#edf2f6;cursor:crosshair}
 #reviewDetection{padding:10px;background:#eff6fa;border-radius:8px}
 #reviewDetection b{border-left:9px solid #008679;padding-left:5px}
 #reviewDetection b:nth-child(2){border-color:#ec6500}
@@ -538,7 +538,8 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <label>Opacity<input id="opacity" type="range" min="0" max="100" value="55"></label>
 <label>Wall thickness<select id="pen"><option value="100">100 mm</option><option value="150" selected>150 mm</option><option value="200">200 mm</option></select></label>
 <div class="row"><button id="trace" aria-pressed="false">Trace walls</button><button id="removeRef">Remove image</button></div>
-<button id="fitPlan" style="margin-top:8px" hidden>Fit plan to walls</button><hr></div>
+<button id="fitPlan" style="margin-top:8px" hidden>Fit plan to walls</button>
+<div id="scaleFix" style="margin-top:8px" hidden><label>True length of the selected wall (mm)<input id="trueLength" type="number" min="1" step="any"></label><button id="correctScale">Correct scale</button></div><hr></div>
 <div class="layers" role="group" aria-label="Edit layer">
 <button id="layer-objects">Objects</button><button id="layer-rooms">Rooms</button><button id="layer-dimensions">Dimensions</button><button id="layer-outline">Footprint</button>
 </div><h2 id="heading">Plan objects</h2><div id="dimTools" hidden>
@@ -699,7 +700,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <p id="pdfNote"></p>
 <div class="row"><button id="pdfCrop" aria-pressed="false">Crop to the plan</button><button id="pdfWhole">Whole page</button></div>
 </div>
-<p id="pictureHelp">Click both ends of a size that is written in the drawing and enter that size. Then choose Detect. Without it, the picture is imported for tracing by hand, with no walls.</p>
+<p id="pictureHelp">Click both ends of a size that is written in the drawing and enter that size. Clicks go to the nearest line ends; hold Alt to place them freely. Then choose Detect. Without it, the picture is imported for tracing by hand, with no walls.</p>
 <div class="row"><label><span id="knownText">Width of the whole picture, margins included (mm)</span><input id="known" type="number" min="1" step="any" required></label>
 <button id="resetPoints">Use the whole width</button></div>
 <div class="row" id="detectRow"><button id="detect">Detect walls, doors &amp; windows</button>
@@ -731,5 +732,5 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><button id="cancelImport">Cancel</button><button id="importNow" disabled>Import plan</button></div>
 </dialog>
 
-<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--ruler--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--glass--><!--footprint--><!--detect--><!--scan--><!--import--><!--tour--><!--save--><!--build--><!--logo--><!--details--><!--photos--><!--jobs--><!--seat--><!--gltf--><!--furniture--><!--furnish--><!--materials--><!--themes--><!--assistant--><!--estimate--><!--pricing--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--drafting--><!--sketch--><!--app-->
+<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--ruler--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--glass--><!--footprint--><!--detect--><!--scan--><!--pick--><!--import--><!--tour--><!--save--><!--build--><!--logo--><!--details--><!--photos--><!--jobs--><!--seat--><!--gltf--><!--furniture--><!--furnish--><!--materials--><!--themes--><!--assistant--><!--estimate--><!--pricing--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--drafting--><!--sketch--><!--app-->
 </html>

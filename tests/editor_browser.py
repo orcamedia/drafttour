@@ -1667,6 +1667,61 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#hint')).to_contain_text('with the shape of its walls')
             browser.close()
 
+    def test_picture_scale_points(self):
+        """Clicks a little off the ends of a size still find them, and a wrong scale can be put right after import."""
+        root = Path(__file__).resolve().parents[1]
+        im = Image.new('RGB', (1100, 900), 'white')        # 10 mm to a pixel, the corner at 150, 250
+        pen = ImageDraw.Draw(im)
+        at = lambda *v: [u / 10 + (150, 250)[i % 2] for i, u in enumerate(v)]
+        for box in [(0, 0, 8000, 200), (0, 0, 200, 5000), (7800, 0, 8000, 5000), (0, 4800, 8000, 5000)]:
+            pen.rectangle(at(*box), fill='black')
+        grey = (140, 140, 140)
+        pen.line(at(-200, -1200, 8200, -1200), fill=grey, width=1)                 # the size line, a little long
+        for x in (0, 8000):
+            pen.line(at(x, -1500, x, -100), fill=grey, width=1)                    # the lines that lead to the wall
+            pen.line(at(x - 120, -1080, x + 120, -1320), fill=grey, width=1)       # ticks
+        pen.text(at(3800, -1500), '8000', fill=grey)
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            im.save(base / 'sized.png')
+            browser = runtime.chromium.launch()
+            editor.write(model.load(root / 'projects/_starter/plan.yaml'), base / 'editor.html')
+            page = browser.new_page(viewport={'width': 1440, 'height': 900})
+            page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
+            page.set_default_timeout(5000)
+            page.click('#importFile')
+            page.set_input_files('#file', base / 'sized.png')
+            expect(page.locator('#paper image')).to_have_count(1)
+            a, d, e, f = page.evaluate("(()=>{const c=$('paper').getScreenCTM();return [c.a,c.d,c.e,c.f]})()")
+            ends = [at(0, -1200), at(8000, -1200)]
+            page.mouse.move(e + ends[0][0] * a - 2, f + ends[0][1] * d + 2)
+            expect(page.locator('#loupe')).to_have_count(1)                        # the magnifier follows the pointer
+            for (x, y), (dx, dy) in zip(ends, [(-2, 2), (2, -2)]):                 # two screen pixels off
+                page.mouse.click(e + x * a + dx, f + y * d + dy)
+            self.assertEqual(page.evaluate('calibration'), ends)
+            page.fill('#known', '8000')
+            page.click('#detect')
+            page.click('#importNow')
+            corner = page.evaluate('all.outline')[2]
+            for v, real in zip(corner, (8000, 5000)): self.assertAlmostEqual(v, real, delta=15)   # a drawn pixel each side
+            was = page.evaluate('all.walls[0][2]-all.walls[0][0]')
+            page.evaluate("selected='walls-0';refresh()")
+            page.fill('#trueLength', '8200')                # as if the scale had been set from the wrong size
+            page.click('#correctScale')
+            expect(page.locator('#hint')).to_contain_text('Scale corrected by +2.')
+            with page.expect_download() as download:
+                page.click('#export')
+            draft = yaml.safe_load(download.value.path().read_text(encoding='utf-8'))
+            wall = draft['walls'][0]
+            self.assertEqual(wall[2] - wall[0], 8200)
+            grow = 8200 / was                               # everything grows as much as the wall
+            for v, old in zip(draft['outline'][2], corner): self.assertAlmostEqual(v, old * grow, delta=.1)
+            self.assertAlmostEqual(draft['reference']['mm_per_px'], 10 * grow, delta=.01)
+            model.parse(copy.deepcopy(draft), base / 'draft.yaml')
+            page.click('#undo')
+            self.assertEqual(page.evaluate('all.outline')[2], corner)
+            browser.close()
+
     def test_crooked_scan(self):
         root = Path(__file__).resolve().parents[1]
         sheet = Image.new('RGB', (1200, 1000), (250, 246, 236))            # yellowed paper, 10 mm to a pixel
