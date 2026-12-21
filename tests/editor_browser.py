@@ -1784,8 +1784,60 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#known')).to_have_value('10000')
             expect(page.locator('#matchCount')).to_contain_text('5 walls')              # and detected at that scale
             page.click('#importNow')
-            corner = page.evaluate('all.outline')[2]
-            for v, real in zip(corner, (10000, 6000)): self.assertAlmostEqual(v, real, delta=15)
+            self.assertEqual(page.evaluate('all.outline')[2], [10000, 6000])         # fitted to the sizes
+            browser.close()
+
+    def test_walls_fitted_to_written_sizes(self):
+        """Where a picture is drawn a little off its written sizes, the walls are moved to come out as written."""
+        root = Path(__file__).resolve().parents[1]
+        im = Image.new('RGB', (1400, 1000), 'white')       # 12 mm to a pixel, the corner at 200, 250
+        pen = ImageDraw.Draw(im)
+        font = ImageFont.load_default(size=18)
+        at = lambda *v: [u / 12 + (200, 250)[i % 2] for i, u in enumerate(v)]
+        grey, words = (120, 120, 120), []
+        for box in [(0, 0, 10000, 200), (0, 0, 200, 6000), (9800, 0, 10000, 6000), (0, 5800, 10000, 6000), (6000, 200, 6100, 5800)]:
+            pen.rectangle(at(*box), fill='black')
+        def size(text, a, b, line, upright=False):
+            """A size line with lines to what it measures and its number, written in the middle beside it."""
+            ends = [(a, line), (b, line)] if not upright else [(line, a), (line, b)]
+            pen.line(at(*ends[0], *ends[1]), fill=grey, width=1)
+            for e in ends:
+                pen.line(at(*e, *((e[0], e[1] + 300) if not upright else (e[0] + 300, e[1]))), fill=grey, width=1)
+            x, y = at((a + b) / 2, line) if not upright else at(line, (a + b) / 2)
+            if upright:
+                tile = Image.new('RGB', (70, 22), 'white')
+                ImageDraw.Draw(tile).text((2, 1), text, fill=grey, font=font)
+                im.paste(tile.rotate(90, expand=True), (int(x - 24), int(y - 35)))
+                words.append(dict(text=text, box=[x - 24, y - 35, x - 2, y + 35]))
+            else:
+                left, top, right, bottom = pen.textbbox((0, 0), text, font=font)
+                pen.text((x - right / 2, y - bottom - 3), text, fill=grey, font=font)
+                words.append(dict(text=text, box=[x - right / 2, y - bottom - 2, x + right / 2, y - 3]))
+        size('10000', 0, 10000, -1500)
+        size('6000', 0, 6000, 11200, upright=True)
+        size('5970', 0, 6000, -800)                         # the room is drawn 30 mm too wide
+        size('4030', 6000, 10000, -800)
+        size('1400', 200, 1600, -400)                       # across nothing but a desk: left out
+        pen.rectangle(at(1600, 200, 2800, 800), outline='black')
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            im.save(base / 'sizes.png')
+            browser = runtime.chromium.launch()
+            editor.write(model.load(root / 'projects/_starter/plan.yaml'), base / 'editor.html')
+            page = browser.new_page(viewport={'width': 1440, 'height': 900})
+            page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
+            page.set_default_timeout(5000)
+            page.evaluate("words=>{DATA.studio={token:'t'};studioRequest=async(action,body)=>({json:async()=>({words,source:'picture'})});}", words)
+            page.click('#importFile')
+            page.set_input_files('#file', base / 'sizes.png')
+            expect(page.locator('#matchCount')).to_contain_text('5 walls')
+            found = page.evaluate("selectedGeometry(pendingFile.matches).walls.find(w=>w[0]>5000&&w[2]<9000)")
+            page.click('#importNow')
+            expect(page.locator('#hint')).to_contain_text('fitted to 4 written sizes')
+            self.assertEqual(page.evaluate('all.outline')[2], [10000, 6000])
+            inner = next(w for w in page.evaluate('all.walls') if isinstance(w, list) and w[0] > 5000 and w[2] < 9000)
+            self.assertEqual(inner[0], 5970)                # the room as written
+            self.assertAlmostEqual(inner[2] - inner[0], found[2] - found[0], delta=2)   # the wall keeps its thickness
             browser.close()
 
     def test_rooms_from_picture(self):
