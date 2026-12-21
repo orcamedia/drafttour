@@ -766,7 +766,9 @@ You can undo the import. Choose **Save** in Studio, or **Export YAML** in an edi
 - **PNG, JPEG or WebP** up to 16 megapixels. Click the two ends of a known distance on the
   preview and enter its length in mm, or enter the width of the whole picture with its margins. A magnifier follows
   the pointer, and each click goes to the nearest corner of lines, such as the end of a size line where it meets the
-  line leading to the wall. Hold Alt to place a point freely. For an existing
+  line leading to the wall. Hold Alt to place a point freely. Both points go on the same size line where they can,
+  a size drawn across or upright is measured straight, and the preview warns when the two points are on different
+  lines. For an existing
   floor set the left and top offsets to align the image. Pick pairs of wall endpoints on the
   plan to trace. Change the thickness in the sidebar and press Escape to finish.
   Then, in a new draft, choose **Fit plan to walls** to cut off the empty part of the image.
