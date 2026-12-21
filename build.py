@@ -23,6 +23,8 @@ from plan2tour.workspace import HOME
 
 
 def main():
+    for out in (sys.stdout, sys.stderr):
+        out.reconfigure(encoding='utf-8')                  # on Windows it is something else when another program reads it
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('project', nargs='?', help='folder name of the project')
     ap.add_argument('--new', metavar='NAME', help='start a new project')
@@ -110,9 +112,9 @@ def main():
         else:
             to.mkdir(parents=True)
         if not (a.dxf or a.pdf):
-            src = (HOME / '_starter' / 'plan.yaml').read_text()
+            src = (HOME / '_starter' / 'plan.yaml').read_text(encoding='utf-8')
             quoted = '"' + a.new.replace('\\', '\\\\').replace('"', '\\"') + '"'
-            (to / 'plan.yaml').write_text(re.sub(r'^name:.*$', lambda _: 'name: ' + quoted, src, count=1, flags=re.M))
+            (to / 'plan.yaml').write_text(re.sub(r'^name:.*$', lambda _: 'name: ' + quoted, src, count=1, flags=re.M), encoding='utf-8')
             print(f'Created {to}/plan.yaml. Edit it, then run: build.py {slug}')
             return
     if a.studio and not a.project:

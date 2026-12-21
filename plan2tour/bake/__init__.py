@@ -53,7 +53,7 @@ def floor_light(m, floors, project, bake, samples, job=None):
     plan['items'] = [{k: v for k, v in i.items() if k not in ('svg', 'detail')} for i in plan['items']]
     if any(i.files for i in m.items): plan['models'] = models.mark([m])
     text = json.dumps(plan, sort_keys=True)
-    drawn = (HERE.parent / 'viewer/scene.js').read_text()
+    drawn = (HERE.parent / 'viewer/scene.js').read_text(encoding='utf-8')
     # What was added to scene.js for doors in glass, between these marks, does nothing in other plans. Those keep the light they have.
     if not any(d.get('screen') for d in plan['doors']): drawn = re.sub(r'/\*\+\*/.*?/\*-\*/', '', drawn)
     if not plan.get('lowWalls'):
@@ -64,12 +64,12 @@ def floor_light(m, floors, project, bake, samples, job=None):
         kept.parent.mkdir(exist_ok=True)
         t = time.time()
         workspace.put(kept, run(text, key, samples, models.used([m]), job, m.title).encode())
-        return kept.read_text(), f'baked in {time.time() - t:.0f} s, {kept.stat().st_size / 1e6:.1f} MB'
+        return kept.read_text(encoding='utf-8'), f'baked in {time.time() - t:.0f} s, {kept.stat().st_size / 1e6:.1f} MB'
     if not kept.exists():
         return None, 'simple live light. Add --bake for realistic light'
-    if f'"{key}"' not in kept.read_text()[:100]:
+    if f'"{key}"' not in kept.read_text(encoding='utf-8')[:100]:
         return None, 'simple live light, because the layout or lighting changed since the last bake. Run again with --bake'
-    return kept.read_text(), 'baked'
+    return kept.read_text(encoding='utf-8'), 'baked'
 
 
 def program(name, env, *places):
@@ -114,8 +114,8 @@ def run(plan, key, samples, shapes, job=None, title=''):
     blender = program('blender', 'BLENDER', *BLENDER)
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
-        (d / 'plan.json').write_text(plan)
-        (d / 'models.json').write_text(json.dumps(shapes))
+        (d / 'plan.json').write_text(plan, encoding='utf-8')
+        (d / 'models.json').write_text(json.dumps(shapes), encoding='utf-8')
         code, _, errors = job.run([node, str(HERE / 'export.js'), str(d / 'plan.json'), str(d)])
         if code: raise BakeError(errors[-1500:])
         code, said, errors = job.run([blender, '-b', '--factory-startup', '--python-exit-code', '1', '-P', str(HERE / 'blender_bake.py'), '--', str(d), str(samples)], line)
@@ -126,7 +126,7 @@ def run(plan, key, samples, shapes, job=None, title=''):
 
 
 def pack(d, key):
-    S = json.loads((d / 'scene.json').read_text())
+    S = json.loads((d / 'scene.json').read_text(encoding='utf-8'))
     raw = {p.stem: np.maximum(np.nan_to_num(np.load(p)), 0) for p in d.glob('*.npy')}
     lit = raw['floor'].mean(2)
     on = lit > lit.max() * 1e-4

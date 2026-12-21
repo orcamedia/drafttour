@@ -1,0 +1,60 @@
+# Run the tests on Windows, and make and try the Windows app.
+name: Windows
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        files: ['test_[a-l]*.py', 'test_[m-z]*.py', 'editor_browser.py']
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with: {python-version: '3.13', cache: pip}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with: {node-version: 24}
+      - run: pip install -r requirements.txt
+      - run: playwright install chromium
+      - run: python -m unittest discover -s tests -p '${{ matrix.files }}'
+
+  app:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with: {python-version: '3.13'}
+      - run: pip install uv==0.11.23 playwright==1.66.1
+      - run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --no-progress -y }
+      - run: windows/build.ps1
+      - name: Install
+        run: |
+          $setup = Get-ChildItem dist -Filter *.exe | Select-Object -First 1
+          $done = Start-Process $setup.FullName '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+          if ($done.ExitCode) { throw "The installer ended with $($done.ExitCode)" }
+      - run: windows/try.ps1
+      - run: playwright install chromium
+      - run: python tests/packaged.py "$env:LOCALAPPDATA\Programs\Plan2tour"
+        env: {PYTHONUTF8: 1}
+      - name: Uninstall
+        run: |
+          Start-Process "$env:LOCALAPPDATA\Programs\Plan2tour\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES' -Wait
+          Start-Sleep 5
+          if (Test-Path "$env:LOCALAPPDATA\Programs\Plan2tour\Plan2tour.exe") { throw 'Not removed' }
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: Plan2tour-windows
+          path: dist/*
+          retention-days: 14

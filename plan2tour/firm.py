@@ -13,7 +13,7 @@ def load(folder):
     if not file.is_file():
         return {}
     try:
-        return brand.read(dict(brand=model.read_yaml(file.read_text())), file, folder)
+        return brand.read(dict(brand=model.read_yaml(file.read_text(encoding='utf-8'))), file, folder)
     except (OSError, ValueError, yaml.YAMLError, model.PlanError) as e:
         raise ValueError(f'The firm profile cannot be used. Correct it on the Projects page, or in {file}: {e}') from e
 

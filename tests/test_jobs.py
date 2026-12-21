@@ -82,7 +82,7 @@ class StudioJobs(unittest.TestCase):
         self.shelf = Path(folder.name)
         for name in ('flat', '_template'):
             (self.shelf / name).mkdir()
-            (self.shelf / name / 'plan.yaml').write_text((ROOT / 'projects/_starter/plan.yaml').read_text())
+            (self.shelf / name / 'plan.yaml').write_text((ROOT / 'projects/_starter/plan.yaml').read_text(encoding='utf-8'))
         self.desk = studio.Desk(self.shelf, None)
         self.session = self.desk.studio('flat')
         self.job = json.dumps(dict(version=workspace.version(self.shelf / 'flat/plan.yaml'), quality='quick'))
@@ -108,22 +108,22 @@ class StudioJobs(unittest.TestCase):
     def test_a_stopped_render_leaves_the_earlier_pictures(self):
         kept = self.shelf / 'flat/output/renders'
         kept.mkdir(parents=True)
-        (kept / 'gallery.html').write_text('before')
+        (kept / 'gallery.html').write_text('before', encoding='utf-8')
         ready = threading.Event()
 
         def slow(m, out, *_, job):
-            (out / 'gallery.html').write_text('half')
+            (out / 'gallery.html').write_text('half', encoding='utf-8')
             ready.set()
             while True:
                 job.check()
                 time.sleep(.01)
         with patch.object(render, 'run', slow), patch.object(render, 'missing', return_value=''):
-            self.session.room_images(json.dumps(dict(draft=(self.shelf / 'flat/plan.yaml').read_text(), room='', kind='still', quality='draft')))
+            self.session.room_images(json.dumps(dict(draft=(self.shelf / 'flat/plan.yaml').read_text(encoding='utf-8'), room='', kind='still', quality='draft')))
             self.assertTrue(ready.wait(10))
             with self.assertRaisesRegex(studio.StudioError, 'Wait until'):
                 self.desk.bring()
             self.desk.jobs.close()
-        self.assertEqual((self.session.job()['state'], (kept / 'gallery.html').read_text()), ('cancelled', 'before'))
+        self.assertEqual((self.session.job()['state'], (kept / 'gallery.html').read_text(encoding='utf-8')), ('cancelled', 'before'))
         with self.assertRaises(studio.StudioError):
             self.session.gallery()
 
@@ -205,7 +205,7 @@ class StudioJobs(unittest.TestCase):
 
     def test_the_mac_app(self):
         with subprocess.Popen([sys.executable, '-u', 'build.py', '--studio', '--app', '--projects', str(self.shelf)], cwd=ROOT, env=os.environ | dict(BROWSER='false'),
-                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as process:
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8') as process:
             self.assertRegex(process.stdout.readline(), r'^Open http://127\.0\.0\.1:\d+/ ')     # mac/Plan2tour.swift looks for this
             self.assertIsNone(process.poll())
             process.stdin.close()                          # the app quit or crashed
@@ -234,7 +234,7 @@ studio.Desk = Desk
 studio.run(places.Shelf({str(self.shelf)!r}), None)
 '''
         for name in (signal.SIGHUP, signal.SIGTERM):
-            with subprocess.Popen([sys.executable, '-uc', code], stdout=subprocess.PIPE, text=True) as process:
+            with subprocess.Popen([sys.executable, '-uc', code], stdout=subprocess.PIPE, text=True, encoding='utf-8') as process:
                 said = ''
                 while 'PID' not in said or 'Projects are kept' not in said:
                     said += process.stdout.readline()

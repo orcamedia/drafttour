@@ -34,7 +34,7 @@ class Dwg(unittest.TestCase):
 
     def program(self, name, body, end='to.write_bytes((Path(__file__).parent / "made.dxf").read_bytes())\n'):
         path = self.base / name
-        path.write_text(f'#!{sys.executable}\nimport sys, time\nfrom pathlib import Path\nwith open(Path(__file__).parent / "runs", "a") as f: f.write("x")\n{body}{end}')
+        path.write_text(f'#!{sys.executable}\nimport sys, time\nfrom pathlib import Path\nwith open(Path(__file__).parent / "runs", "a") as f: f.write("x")\n{body}{end}', encoding='utf-8')
         path.chmod(0o755)
         return str(path)
 
@@ -47,7 +47,7 @@ class Dwg(unittest.TestCase):
                 got = dxf.read(self.file)
                 self.assertEqual((got.walls, len(got.doors), len(got.windows), got.name), (want.walls, len(want.doors), len(want.windows), self.file.name))
                 self.assertTrue(dxf.all_layers(self.file))
-        self.assertEqual((self.base / 'runs').read_text(), 'xx')     # read twice, converted once each
+        self.assertEqual((self.base / 'runs').read_text(encoding='utf-8'), 'xx')     # read twice, converted once each
 
     def test_what_can_go_wrong(self):
         def says(words, found, file=self.file):
@@ -80,7 +80,7 @@ class Dwg(unittest.TestCase):
         cad.draw(model.load(ROOT / 'projects/_starter/plan.yaml'), self.base, 'made')
         self.program('ODAFileConverter', ODA)
         run = subprocess.run([sys.executable, ROOT / 'build.py', '--projects', self.base / 'p', '--new', 'From DWG', '--dxf', self.file],
-                             env=dict(os.environ, PATH=f'{self.base}:{os.environ["PATH"]}'), capture_output=True, text=True, timeout=120)
+                             env=dict(os.environ, PATH=f'{self.base}:{os.environ["PATH"]}'), capture_output=True, text=True, encoding='utf-8', timeout=120)
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertIn(f'Read {self.file.name}', run.stdout)
         self.assertTrue((self.base / 'p/from-dwg/output/from-dwg-tour.html').is_file())

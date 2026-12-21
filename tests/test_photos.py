@@ -32,13 +32,13 @@ class Photos(unittest.TestCase):
         self.plan = self.project / 'plan.yaml'
 
     def name(self, photo, room='Bedroom'):
-        text = self.plan.read_text().replace(f'  - {{name: {room},', f'  - {{name: {room}, photo: {json.dumps(photo)},')
-        self.plan.write_text(text)
+        text = self.plan.read_text(encoding='utf-8').replace(f'  - {{name: {room},', f'  - {{name: {room}, photo: {json.dumps(photo)},')
+        self.plan.write_text(text, encoding='utf-8')
         return model.load(self.plan, self.project)
 
     def images(self, m, **options):
         made = output.write(m, self.project, self.project / 'output', 'flat', client_packet=True, **options)
-        page = (self.project / 'output/flat-packet.html').read_text()
+        page = (self.project / 'output/flat-packet.html').read_text(encoding='utf-8')
         return json.loads(page.split('<script id="payload" type="application/json">')[1].split('</script>')[0])['images'], made.warnings
 
     def test_kept_without_private_details(self):
@@ -55,7 +55,7 @@ class Photos(unittest.TestCase):
         m = self.name(photos.add(self.project, jpeg()))
         images, warnings = self.images(m)
         self.assertEqual((list(images), warnings), ([str([r.name for r in m.rooms].index('Bedroom'))], []))
-        self.assertNotIn('photos/photo-', (self.project / 'output/flat-tour.html').read_text())
+        self.assertNotIn('photos/photo-', (self.project / 'output/flat-tour.html').read_text(encoding='utf-8'))
         self.assertNotIn('photo', json.dumps(web.whole(m)['floors'][0]['rooms']))
         other = self.project / 'other.png'
         Image.new('RGB', (30, 20)).save(other)
@@ -66,13 +66,13 @@ class Photos(unittest.TestCase):
         outside = self.project.parent / 'secret.jpg'
         outside.write_bytes(jpeg())
         (self.project / 'link.jpg').symlink_to(outside)
-        before = self.plan.read_text()
+        before = self.plan.read_text(encoding='utf-8')
         for photo, says in [('photos/gone.jpg', 'not found'), ('../secret.jpg', 'inside the project'), ('link.jpg', 'inside the project'), ('plan.yaml', 'has to be a PNG')]:
-            self.plan.write_text(before)
+            self.plan.write_text(before, encoding='utf-8')
             images, warnings = self.images(self.name(photo))
             self.assertEqual(images, {})
             self.assertIn(says, warnings[-1])
-        self.plan.write_text(before)
+        self.plan.write_text(before, encoding='utf-8')
         with self.assertRaisesRegex(model.PlanError, 'photo has to be'):
             self.name(5)
 
@@ -82,7 +82,7 @@ class Photos(unittest.TestCase):
         name = session.add_photo(json.dumps(dict(data=base64.b64encode(jpeg()).decode())))['name']
         m = self.name(name)
         self.assertEqual(m.rooms[-1].photo, name)
-        copy = desk.create('Copy', self.plan.read_text(), self.project)
+        copy = desk.create('Copy', self.plan.read_text(encoding='utf-8'), self.project)
         self.assertTrue((self.project.parent / copy / name).is_file())
         with self.assertRaises(studio.StudioError):
             session.add_photo('{"data":"YWJj"}')

@@ -1297,7 +1297,7 @@ def write(m, name, folder):
             o, p = (oy, ox) if d.v else (ox, oy)
             L.append(f'  - {{{"down" if d.v else "across"}: [{d.a - o}, {d.b - o}], line: {d.line - p}, mm: {d.b - d.a}, from: {d.ext - p}}}')
     L += ['', 'notes:', '  - Walls, doors and windows were read from the supplied CAD drawing.', '  - Ceiling, door and window heights are not in the drawing and are assumed.', '']
-    (folder / 'plan.yaml').write_text('\n'.join(L))
+    (folder / 'plan.yaml').write_text('\n'.join(L), encoding='utf-8')
 
 
 def report(m):

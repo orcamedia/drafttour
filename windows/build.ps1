@@ -1,0 +1,53 @@
+# Make the Windows app and its installer in dist\. Needs uv, git, Inno Setup 6 and a C++ compiler (g++ or clang++).
+# It works in a new temporary folder and deletes nothing: only what the app needs is copied into it.
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+Set-Location (Join-Path $PSScriptRoot '..')
+$version = Get-Date -Format 'yyyy.M.d'
+$work = Join-Path ([IO.Path]::GetTempPath()) ('plan2tour-' + [guid]::NewGuid().ToString('N'))
+$app = Join-Path $work 'app'
+$dist = Join-Path (Get-Location) 'dist'
+New-Item -ItemType Directory -Force $app, $dist | Out-Null
+
+function Copy-Tree($from, $to, [string[]]$folders = @(), [string[]]$files = @()) {
+    $more = @()
+    if ($folders) { $more += '/XD'; $more += $folders }
+    if ($files) { $more += '/XF'; $more += $files }
+    $PSNativeCommandUseErrorActionPreference = $false      # robocopy says 1 when it copied something
+    robocopy $from $to /E /NFL /NDL /NJH /NJS /NP @more | Out-Null
+    if ($LASTEXITCODE -ge 8) { throw "Could not copy $from" }
+    $global:LASTEXITCODE = 0
+}
+
+Write-Host 'Python and packages'
+uv python install --quiet --no-bin --install-dir "$work\pythons" cpython-3.13-windows-x86_64
+$python = (Get-ChildItem "$work\pythons" -Directory -Filter 'cpython-3.13.*' | Select-Object -First 1).FullName
+uv pip install --quiet --link-mode copy --python "$python\python.exe" --target "$work\packages" -r requirements.txt
+$lib = "$python\Lib"
+Copy-Tree $python "$app\python" @("$python\include", "$python\libs", "$python\tcl", "$python\Scripts", "$python\share", "$lib\test", "$lib\idlelib", "$lib\tkinter", "$lib\turtledemo", "$lib\ensurepip", "$lib\site-packages", '__pycache__') @('tcl*.dll', 'tk*.dll', '_tkinter.pyd')
+Copy-Tree "$work\packages" "$app\python\Lib\site-packages" @("$work\packages\bin", 'tests', '__pycache__')
+
+Write-Host 'Program'                                        # only files in git, so nobody's own projects can get in
+foreach ($file in (git -c core.quotepath=off ls-files build.py LICENSE plan2tour projects/_starter projects/lagoon-apartment projects/reef-house)) {
+    $to = Join-Path "$app\program" $file
+    New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null
+    Copy-Item -LiteralPath $file $to
+}
+$compiler = (Get-Command 'g++', 'clang++' -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+if (-not $compiler) { throw 'Install a C++ compiler: g++ or clang++' }
+& $compiler -O3 -std=c++17 -pthread -static plan2tour/render/trace.cpp -o "$app\trace.exe"
+& "$app\python\python.exe" -m compileall -q --invalidation-mode unchecked-hash "$app\python\Lib" "$app\program\plan2tour"
+Push-Location "$app\program"
+& "$app\python\python.exe" -s -E -B build.py --help | Out-Null
+Pop-Location
+
+Write-Host 'App'
+& "$app\python\python.exe" -c "import sys; from PIL import Image; Image.open(sys.argv[1]).save(sys.argv[2], sizes=[(s, s) for s in (16, 24, 32, 48, 64, 128, 256)])" mac/icon.png "$work\Plan2tour.ico"
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /target:winexe /optimize /platform:x64 "/win32icon:$work\Plan2tour.ico" "/out:$app\Plan2tour.exe" windows\Plan2tour.cs
+
+Write-Host 'Installer'
+$inno = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+if (-not $inno) { $inno = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+& $inno /Q "/DVersion=$version" "/DSource=$app" "/DWork=$work" "/DOutput=$dist" windows\Plan2tour.iss
+Get-ChildItem $dist -Filter '*.exe' | ForEach-Object { '{0}  {1:N0} MB' -f $_.FullName, ($_.Length / 1MB) }
+Write-Host "The working files are in $work. You can delete that folder."

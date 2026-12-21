@@ -9,7 +9,7 @@ from .symbols import SYMBOLS, svg
 
 
 def write(m, out, studio=None, home=None, profile=None):
-    raw = yaml.safe_load(m.path.read_text())
+    raw = yaml.safe_load(m.path.read_text(encoding='utf-8'))
     if studio:
         workspace.embed(raw, home or m.path.parent)
     custom = raw.pop('custom_models', {})
@@ -33,15 +33,15 @@ def write(m, out, studio=None, home=None, profile=None):
         data['studio'] = studio
     else:
         data['viewer'] = dict(page=web.template(), scripts=web.viewer_scripts())
-    page = (base / 'editor/index.html').read_text()
-    for name, value in [('three', (base / 'vendor/three.min.js').read_text()),
-                        ('scene', (base / 'viewer/scene.js').read_text()),
+    page = (base / 'editor/index.html').read_text(encoding='utf-8')
+    for name, value in [('three', (base / 'vendor/three.min.js').read_text(encoding='utf-8')),
+                        ('scene', (base / 'viewer/scene.js').read_text(encoding='utf-8')),
                         ('daylight', web.daylight()),
-                        ('estimate', (base / 'estimate.js').read_text()),
-                        ('finishes', (base / 'viewer/finishes.js').read_text()),
-                        ('things', (base / 'viewer/things.js').read_text()),
+                        ('estimate', (base / 'estimate.js').read_text(encoding='utf-8')),
+                        ('finishes', (base / 'viewer/finishes.js').read_text(encoding='utf-8')),
+                        ('things', (base / 'viewer/things.js').read_text(encoding='utf-8')),
                         ('data', 'const DATA=' + json.dumps(data, default=str, allow_nan=False).replace('<', r'\u003c')[:-1] + ',"library":' + models.script(library) + '};'),
-                        *((f, (base / f'editor/{f}.js').read_text()) for f in ('angles', 'snap', 'shape', 'measure', 'ruler', 'outline', 'ceilings', 'walk', 'dxf', 'level', 'slants', 'steps', 'glass', 'detect', 'scan', 'import', 'tour', 'save', 'build', 'logo', 'details', 'photos', 'jobs', 'seat', 'gltf', 'furniture', 'furnish', 'materials', 'themes', 'assistant', 'pricing', 'lighting', 'stairs', 'lifts', 'floors', 'drafting', 'sketch')),
-                        ('app', (base / 'editor/app.js').read_text())]:
+                        *((f, (base / f'editor/{f}.js').read_text(encoding='utf-8')) for f in ('angles', 'snap', 'shape', 'measure', 'ruler', 'outline', 'ceilings', 'walk', 'dxf', 'level', 'slants', 'steps', 'glass', 'detect', 'scan', 'import', 'tour', 'save', 'build', 'logo', 'details', 'photos', 'jobs', 'seat', 'gltf', 'furniture', 'furnish', 'materials', 'themes', 'assistant', 'pricing', 'lighting', 'stairs', 'lifts', 'floors', 'drafting', 'sketch')),
+                        ('app', (base / 'editor/app.js').read_text(encoding='utf-8'))]:
         page = page.replace(f'<!--{name}-->', '<script>' + value.replace('</script', r'<\/script') + '</script>')
-    out.write_text(page)
+    out.write_text(page, encoding='utf-8')

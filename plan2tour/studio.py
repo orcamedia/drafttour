@@ -36,7 +36,7 @@ def github(path, payload=None):
         command.extend(['--method', 'PUT', '--input', '-'])
     try:
         response = subprocess.run(command, input=json.dumps(payload) if payload else None,
-                                  text=True, capture_output=True, timeout=90)
+                                  text=True, encoding='utf-8', capture_output=True, timeout=90)
     except FileNotFoundError:
         raise StudioError('Install GitHub CLI and sign in with gh auth login.')
     except subprocess.TimeoutExpired:
@@ -115,7 +115,7 @@ def read_drawing(body):
             raise StudioError('This drawing could not be read. Open it in a CAD program, save it again as DXF and retry.')
         dxf.write(found, name, home)
         m = model.load(home / 'plan.yaml')
-        doc = model.read_yaml((home / 'plan.yaml').read_text())
+        doc = model.read_yaml((home / 'plan.yaml').read_text(encoding='utf-8'))
         picture = home / doc['reference']['image']
         doc['reference']['image'] = f'data:image/{picture.suffix[1:]};base64,' + base64.b64encode(picture.read_bytes()).decode()
     ox, oy = found.origin
@@ -421,7 +421,7 @@ def short(folder):
     if SERVER and folder.is_relative_to(SERVER):
         return folder.relative_to(SERVER).as_posix() + ' on the server'
     home = Path.home()
-    return '~/' + folder.relative_to(home).as_posix() if folder.is_relative_to(home) else str(folder)
+    return '~/' + folder.relative_to(home).as_posix() if os.name != 'nt' and folder.is_relative_to(home) else str(folder)
 
 
 class Desk:
@@ -471,7 +471,7 @@ class Desk:
             busy = {k: s.seat.holder() for k, s in self.open.items()}
         rows = [dict(r, who=busy.get(r['folder'], '')) for r in self.shelf.rows()]
         data = json.dumps(dict(team=name, firm=firm.public(profile), firmError=wrong, token=self.token, projects=rows, folder=short(self.shelf.own), left=len(self.shelf.left()))).replace('<', r'\u003c')
-        return (Path(__file__).parent / 'editor/home.html').read_text().replace('/*logo*/', (Path(__file__).parent / 'editor/logo.js').read_text()).replace('/*data*/', data).encode()
+        return (Path(__file__).parent / 'editor/home.html').read_text(encoding='utf-8').replace('/*logo*/', (Path(__file__).parent / 'editor/logo.js').read_text(encoding='utf-8')).replace('/*data*/', data).encode()
 
     def new(self, body):
         job = json.loads(body)

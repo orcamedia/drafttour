@@ -256,7 +256,7 @@ class Stairs(unittest.TestCase):
             cad.draw(ground, Path(tmp), 'ground')
             m = dxf.read(Path(tmp) / 'ground.dxf')
             dxf.write(m, 'Ground', Path(tmp) / 'b')
-            text = (Path(tmp) / 'b' / 'plan.yaml').read_text()
+            text = (Path(tmp) / 'b' / 'plan.yaml').read_text(encoding='utf-8')
             self.assertIn('#   - {at: [8700, 200, 10800, 3400], up: up, shape: u, turn: right}', text)
             model.load(Path(tmp) / 'b' / 'plan.yaml')                                # the draft itself is a valid plan
 

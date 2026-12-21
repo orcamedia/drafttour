@@ -15,7 +15,7 @@ PATH = Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml'
 
 class GlassDoors(unittest.TestCase):
     def load(self, part, *doors, **more):
-        raw = yaml.safe_load(PATH.read_text())
+        raw = yaml.safe_load(PATH.read_text(encoding='utf-8'))
         raw['partitions'] = [part]
         raw['doors'] += doors
         raw.update(more)
@@ -74,7 +74,7 @@ class GlassDoors(unittest.TestCase):
         self.assertEqual(part.segs, [[200, 1950], [2950, 4900]])
 
     def test_other_doors_are_left_alone(self):
-        raw = yaml.safe_load(PATH.read_text())
+        raw = yaml.safe_load(PATH.read_text(encoding='utf-8'))
         wall = raw['doors'][0]['at']
         middle = (wall[0] + wall[2]) / 2
         m, _, part = self.load(dict(line=[middle, 200, middle, 5800]))       # runs along the wall that holds the first door
@@ -84,7 +84,7 @@ class GlassDoors(unittest.TestCase):
 
     def test_additions_to_the_scene_are_marked(self):
         """The baked light of a plan without doors in glass must survive this feature: the key leaves the marked parts out."""
-        text = (PATH.parents[2] / 'plan2tour/viewer/scene.js').read_text()
+        text = (PATH.parents[2] / 'plan2tour/viewer/scene.js').read_text(encoding='utf-8')
         rest = re.sub(r'/\*\+\*/.*?/\*-\*/', '', text)
         self.assertNotRegex(rest, r'lift, screen|!screen|\|\| screen')
         self.assertEqual(text.count('/*+*/'), text.count('/*-*/'))

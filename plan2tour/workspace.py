@@ -190,7 +190,7 @@ def save(project, draft, seen, force=False):
     if version(file) != seen and not force:
         raise Conflict('The plan was changed outside this window since you opened it.')
     model.parse(model.read_yaml(draft), file, project)
-    old = file.read_text() if file.is_file() else ''
+    old = file.read_text(encoding='utf-8') if file.is_file() else ''
     before = None
     try:
         before = model.read_yaml(old)
@@ -281,7 +281,7 @@ def projects(root):
         row = dict(folder=file.parent.name, name=file.parent.name, example=is_example(file.parent), changed=0, floors=1, sketch=None)
         try:
             row['changed'] = file.stat().st_mtime
-            raw = model.read_yaml(file.read_text())
+            raw = model.read_yaml(file.read_text(encoding='utf-8'))
             row.update(name=str(raw.get('name') or row['name']), floors=len(raw.get('floors') or [1]))
             row['sketch'] = sketch(raw)
         except (OSError, yaml.YAMLError, model.PlanError, LookupError, TypeError, ValueError, AttributeError):

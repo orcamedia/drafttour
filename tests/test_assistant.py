@@ -16,7 +16,7 @@ class DesignAssistant(unittest.TestCase):
             page = Path(folder) / 'editor.html'
             editor.write(model.load(path), page)
             draft = subprocess.check_output(['node', root / 'tests/editor.cjs', page, 'assistant'],
-                                            text=True, timeout=45)
+                                            text=True, encoding='utf-8', timeout=45)
             plan = model.parse(model.read_yaml(draft), path)
             self.assertEqual(plan.finishes['wall']['color'], '#a3b59c')
             self.assertEqual(plan.palette['fabric'], '#aaaf98')
