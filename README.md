@@ -24,7 +24,7 @@ decimal inches (`5' 8.9"`).
 Open the disk image, drag **DraftTour** into **Applications** and open it from there. Studio opens in the app's own window, and
 so does a tour or a built file that you open. Closing the window quits the app.
 
-- The app is not signed yet, so macOS blocks a downloaded copy the first time. Open **System Settings → Privacy & Security** and choose
+- macOS blocks a downloaded copy the first time if Apple has not checked it, such as one that somebody else made. Open **System Settings → Privacy & Security** and choose
   **Open Anyway**.
 - To update, quit it and drag the new one over the old one. To remove it, put it in the Trash. Your projects are
   [kept somewhere else](#where-projects-are-kept) either way.
@@ -1273,6 +1273,15 @@ On a Mac with [uv](https://docs.astral.sh/uv/) and Apple's Command Line Tools (`
 
 The disk image, about 190 MB, is written to `dist/`. It contains Python, the packages, Node, the renderer and the three examples. Only
 files that are in git are put in, never your own projects. The app runs on macOS 14 or newer.
+
+**Signing:** with a **Developer ID Application** certificate in your keychain, the build signs the app with it. Without one it still builds,
+and the app is meant for your own Mac. To give the app to others without a warning from macOS, let Apple check it too. Sign in
+once, with an [app-specific password](https://support.apple.com/102654), and name the sign-in when you build:
+
+    xcrun notarytool store-credentials drafttour
+    NOTARY_PROFILE=drafttour mac/build.sh
+
+macOS keeps the sign-in in your keychain. The check usually takes a few minutes, and Apple's answer is attached to the disk image.
 
 `mac/DraftTour.swift` is the app itself: a window that starts `build.py --studio --app`, shows Studio in the web view of
 macOS, which is Safari's engine, and stops it again. What Studio says is in `~/Library/Logs/DraftTour.log`.
