@@ -11,8 +11,8 @@ function pickGray(img){
   for(let k=0;k<w*h;k++) lum[k]=(rgba[4*k]*299+rgba[4*k+1]*587+rgba[4*k+2]*114)/1000;
   return img.gray={src:img.src,w,h,lum};
 }
-// The point to use for a click at x, y (image pixels), looking up to r pixels around it.
-function snapPick(img,x,y,r){
+// The straight lines that run through much of the window around x, y (image pixels): their rows and columns.
+function pickLines(img,x,y,r){
   const {w,h,lum}=pickGray(img), x0=Math.max(0,Math.round(x-r)), x1=Math.min(w-1,Math.round(x+r)), y0=Math.max(0,Math.round(y-r)), y1=Math.min(h-1,Math.round(y+r));
   if(x1-x0<4||y1-y0<4) return null;
   const seen=[];
@@ -28,23 +28,65 @@ function snapPick(img,x,y,r){
       for(let b=along[0];b<=along[1];b++){run=ink(a,b)?run+1:0;best=Math.max(best,run);}
       out.push({a,best});
     }
-    const need=.4*(along[1]-along[0]+1);
+    const need=.25*(along[1]-along[0]+1); // at the end of a line, it fills only part of the window
     return out.filter((o,i)=>o.best>=need&&!(out[i-1]?.best>o.best)&&!(out[i+1]?.best>=o.best)).map(o=>o.a);
   };
-  const nearest=(list,v)=>list.length?list.reduce((p,q)=>Math.abs(q-v)<Math.abs(p-v)?q:p):null;
-  const column=nearest(lines([x0,x1],[y0,y1],(u,v)=>dark(u,v)),x), row=nearest(lines([y0,y1],[x0,x1],(v,u)=>dark(u,v)),y);
-  if(column===null&&row===null) return null;
-  return [column??x,row??y];
+  // Does the line at column c reach the row at r, or the row at r the column at c? Look just beside the crossing.
+  const reaches=(c,r,upright)=>[3,4,5,6,7].some(d=>[-d,d].some(s=>{
+    const [u,v]=upright?[c,r+s]:[c+s,r];
+    return u>=0&&v>=0&&u<w&&v<h&&dark(u,v);
+  }));
+  return {columns:lines([x0,x1],[y0,y1],(u,v)=>dark(u,v)),rows:lines([y0,y1],[x0,x1],(v,u)=>dark(u,v)),reaches};
+}
+const nearestOf=(list,v)=>list.length?list.reduce((p,q)=>Math.abs(q-v)<Math.abs(p-v)?q:p):null;
+// The point to use for a click at x, y, looking up to r pixels around it.
+function snapPick(img,x,y,r){
+  const found=pickLines(img,x,y,r);
+  if(!found) return null;
+  const row=nearestOf(found.rows,y), meet=row===null?found.columns:found.columns.filter(c=>found.reaches(c,row,true)), column=nearestOf(meet.length?meet:found.columns,x);
+  return column===null&&row===null?null:[column??x,row??y];
+}
+// Both ends of a size, from the two clicks: on the one line that passes both, where there is one.
+// Size lines often lie close together, and the end of the wrong one is easy to catch in a small preview.
+function pairPick(img,clicks,r){
+  const [a,b]=clicks, k=Math.abs(b[0]-a[0])>=Math.abs(b[1]-a[1])?1:0; // 1: a line across, the same y at both ends
+  const found=clicks.map(([x,y])=>pickLines(img,x,y,r)||{rows:[],columns:[],reaches:()=>false}), along=k?'rows':'columns', ends=k?'columns':'rows';
+  const shared=found[0][along].filter(v=>found[1][along].some(u=>Math.abs(u-v)<=2));
+  if(!shared.length) return {points:clicks.map(([x,y])=>snapPick(img,x,y,r)||[x,y]),same:false};
+  const v=nearestOf(shared,(a[k]+b[k])/2);
+  return {same:true,points:clicks.map((c,i)=>{ // each end where a line leads to the size line
+    const meet=found[i][ends].filter(e=>k?found[i].reaches(e,v,true):found[i].reaches(v,e,false)), p=[];
+    p[k]=v;p[1-k]=nearestOf(meet,c[1-k])??c[1-k];
+    return p;
+  })};
 }
 function picking(){
   const img=pendingFile?.image;
   return !!img&&!(pdfLines()&&allLayers())&&(!pendingFile.matches||!!cropping);
 }
+const pickReach=()=>Math.max(4,10/$('paper').getScreenCTM().a); // ten screen pixels, in image pixels
 function pickPoint(e){
   const {x,y}=new DOMPoint(e.clientX,e.clientY).matrixTransform($('paper').getScreenCTM().inverse());
   if(e.altKey||cropping) return [x,y];
-  const scale=$('paper').getScreenCTM().a; // screen pixels to an image pixel
-  return snapPick(pendingFile.image,x,y,Math.max(4,10/scale))||[x,y];
+  return snapPick(pendingFile.image,x,y,pickReach())||[x,y];
+}
+// Keeps the second click on the same size line as the first. Alt places points where they are clicked.
+function addScalePoint(e){
+  const {x,y}=new DOMPoint(e.clientX,e.clientY).matrixTransform($('paper').getScreenCTM().inverse());
+  if(calibration.length===2) calibration=[];
+  calibration.push(pickPoint(e));
+  (calibration.clicks??=[]).push(e.altKey?null:[x,y]);
+  delete calibration.same;
+  if(calibration.length===2&&calibration.clicks.every(Boolean)){
+    const pair=pairPick(pendingFile.image,calibration.clicks,pickReach());
+    calibration.splice(0,2,...pair.points);
+    calibration.same=pair.same;
+  }
+}
+// What the two points say about themselves, for the summary.
+function scaleNote(){
+  if(calibration.length!==2||calibration.same===undefined) return '';
+  return calibration.same?'Both points are on one size line':'The two points are not on one line: click both ends of the same size, or hold Alt to place them freely';
 }
 function drawLoupe(e){
   $('loupe')?.remove();

@@ -1681,6 +1681,9 @@ class EditorBrowser(unittest.TestCase):
             pen.line(at(x, -1500, x, -100), fill=grey, width=1)                    # the lines that lead to the wall
             pen.line(at(x - 120, -1080, x + 120, -1320), fill=grey, width=1)       # ticks
         pen.text(at(3800, -1500), '8000', fill=grey)
+        pen.line(at(200, -600, 4000, -600), fill=grey, width=1)                    # a shorter size from the inside of the wall
+        for x in (200, 4000):
+            pen.line(at(x, -800, x, -100), fill=grey, width=1)
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base = Path(folder)
             im.save(base / 'sized.png')
@@ -1696,8 +1699,16 @@ class EditorBrowser(unittest.TestCase):
             ends = [at(0, -1200), at(8000, -1200)]
             page.mouse.move(e + ends[0][0] * a - 2, f + ends[0][1] * d + 2)
             expect(page.locator('#loupe')).to_have_count(1)                        # the magnifier follows the pointer
+            click = lambda x, y, dx=0, dy=0: page.mouse.click(e + x * a + dx, f + y * d + dy)
+            click(*at(200, -600))                           # the end of the other size: the two do not meet
+            click(*ends[1])
+            expect(page.locator('#summary')).to_contain_text('The two points are not on one line')
             for (x, y), (dx, dy) in zip(ends, [(-2, 2), (2, -2)]):                 # two screen pixels off
-                page.mouse.click(e + x * a + dx, f + y * d + dy)
+                click(x, y, dx, dy)
+            self.assertEqual(page.evaluate('calibration'), ends)
+            expect(page.locator('#summary')).to_contain_text('Both points are on one size line')
+            click(*ends[0], 3, 9)                           # below the end, nearer the other size line
+            click(*ends[1], -3, 4)
             self.assertEqual(page.evaluate('calibration'), ends)
             page.fill('#known', '8000')
             page.click('#detect')

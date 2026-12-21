@@ -10,10 +10,67 @@ function readInk(image,threshold){
   ctx.fillRect(0,0,w,h);
   ctx.drawImage(image,0,0,w,h);
   const rgba=ctx.getImageData(0,0,w,h).data;
-  return {ink:findInk(rgba,threshold),faint:threshold<210?findInk(rgba,210):null,dark:findInk(rgba,140),w,h}; // steps and windows are often light grey
+  const grey=new Uint8Array(w*h);
+  for(let k=0;k<w*h;k++) grey[k]=rgba[4*k]*.299+rgba[4*k+1]*.587+rgba[4*k+2]*.114;
+  return {ink:findInk(rgba,threshold),faint:threshold<210?findInk(rgba,210):null,dark:findInk(rgba,140),grey,w,h}; // steps and windows are often light grey
 }
-function detectImage(image,scale,threshold,{ink,faint,dark,w,h}=readInk(image,threshold)){
-  return detectPlan(ink,w,h,image.naturalWidth*scale/w,image.naturalHeight*scale/h,faint,dark);
+function detectImage(image,scale,threshold,{ink,faint,dark,grey,w,h}=readInk(image,threshold)){
+  const sx=image.naturalWidth*scale/w, sy=image.naturalHeight*scale/h, walls=detectPlan(ink,w,h,sx,sy,faint,dark);
+  if(grey) faceWalls(walls,grey,w,h,sx,sy);
+  return walls;
+}
+// Wall faces where the drawing puts them. Ink read by a threshold also takes the soft pixels beside a wall and
+// counts whole pixels, which made each wall a pixel or two larger than the sizes drawn for it. A wall drawn with
+// a darker outline has its face in the middle of that line, as the ends of a size line are in the middle of
+// theirs. A solid wall has its face at the edge of its ink, with the share of the soft pixel beside it.
+// Faces where ink goes on, as where walls meet, stay as they are. Openings in the wall keep to its faces.
+function faceWalls(walls,grey,w,h,sx,sy){
+  const moves=[], kept=[]; // faces that moved, and faces that stayed because ink goes on beyond them
+  for(const wall of walls){
+    if(!wall.at) continue;
+    const old=wall.at, px=[old[0]/sx,old[1]/sy,old[2]/sx,old[3]/sy], next=old.slice();
+    for(const side of [0,1,2,3]){
+      const upright=side%2===0, edge=Math.round(px[side]), [lo,hi]=upright?[px[1],px[3]]:[px[0],px[2]];
+      if(hi-lo<4) continue;
+      const pixel=(k,along)=>{ // the k-th pixel inwards from this face; -1 is the one outside
+        const p=side<2?edge+k:edge-1-k, [u,v]=upright?[p,along]:[along,p];
+        return u>=0&&v>=0&&u<w&&v<h?grey[v*w+u]:255;
+      };
+      const steps=[];
+      for(let t=lo+(hi-lo)*.15;t<hi-(hi-lo)*.15;t+=Math.max(1,(hi-lo)/40)){
+        const along=Math.floor(t), outside=Math.max(pixel(-1,along),pixel(-2,along)), inside=Math.min(pixel(0,along),pixel(1,along),pixel(2,along));
+        if(outside-inside<80) continue; // no paper beside it, or none of the wall here
+        const half=(outside+inside)/2;
+        let k=0;
+        while(k<3&&pixel(k,along)>half) k++;
+        if(k>=3) continue;
+        const line=pixel(k,along), fill=Math.min(pixel(k+2,along),pixel(k+3,along)) ;
+        if(line<Math.max(pixel(k+2,along),pixel(k+3,along))-25&&line<=fill) steps.push(k+.5); // an outline: its middle
+        else{
+          const soft=pixel(k-1,along), share=Math.min(1,Math.max(0,(outside-soft)/Math.max(1,outside-line)));
+          steps.push(k-share); // solid: its edge, and as much of the soft pixel as it covers
+        }
+      }
+      if(steps.length<3){kept.push({wall,side});continue;}
+      steps.sort((a,b)=>a-b);
+      const k=steps[steps.length>>1];
+      next[side]=Math.round((side<2?edge+k:edge-k)*(upright?sx:sy));
+    }
+    if(next[2]-next[0]<1||next[3]-next[1]<1) continue;
+    for(const side of [0,1,2,3]) if(next[side]!==old[side]) moves.push({wall,side,old:old[side],now:next[side]});
+    for(const o of wall.openings||[]) if(o.at) o.at=o.at.map((v,k)=>v===old[k]?next[k]:v);
+    wall.was=old;wall.at=next;
+  }
+  // A wall that runs into another keeps meeting it: its end follows the face it ends on.
+  for(const {wall,side} of kept){
+    if(!wall.was) wall.was=wall.at.slice();
+    const k=side%2, reach=1.5*(k?sy:sx), [lo,hi]=k?[wall.was[0],wall.was[2]]:[wall.was[1],wall.was[3]];
+    const near=moves.filter(m=>m.wall!==wall&&m.side%2===k&&Math.abs(m.old-wall.was[side])<=reach&&
+      (k?m.wall.was[0]<=hi&&lo<=m.wall.was[2]:m.wall.was[1]<=hi&&lo<=m.wall.was[3]));
+    const face=near.find(m=>m.side!==side)||near.find(m=>m.side===side); // the face it ends on, or one it runs on from
+    if(face) wall.at[side]=face.now;
+  }
+  for(const wall of walls) delete wall.was;
 }
 
 // Ink is darker than the paper. On a dark background, as in a CAD program, it is
