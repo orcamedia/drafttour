@@ -69,6 +69,7 @@ function applyImport(spec){
   if(fresh&&(width<500||height<500||width>200000||height>200000||width*height>2e9))
     throw Error('Choose a drawing between 0.5 and 200 m per side, up to 2,000 m², or add it to this floor.');
   let shifted=walls.map(w=>Array.isArray(w)?slide(w,left,top):{...w,path:w.path.map(([x,y])=>[x+left,y+top])});
+  const partitions=(spec.partitions||[]).map(o=>({...o,line:slide(o.line,left,top)}));
   const openings=Object.fromEntries(['doors','windows'].map(key=>[key,(spec[key]||[]).map(o=>o.line?{...o,line:slide(o.line,left,top)}:{...o,at:slide(o.at,left,top)})]));
   if(!fresh&&walls.length){
     // Only the walls have to fit, not the margin of the image. Measuring from pixels can be a little off: trim that.
@@ -92,6 +93,7 @@ function applyImport(spec){
   for(const key of ['doors','windows']){
     if(openings[key].length) (plan[key]??=[]).push(...openings[key]);
   }
+  if(partitions.length) (plan.partitions??=[]).push(...partitions);
   const stairs=(spec.stairs||[]).map(({excluded,...s})=>({...s,at:slide(s.at,left,top)}));
   if(stairs.length||M?.found&&!fresh&&walls.length){ // they wait for a floor to lead to
     models=models.map((m,i)=>i===floor?{...m,found:stairs}:m);
@@ -228,9 +230,11 @@ function previewImport(){
   $('importNow').disabled=true;
   $('importError').textContent='';
   $('summary').textContent='';
-  $('knownText').textContent=calibration.length?'Known distance (mm)':'Full image width (mm)';
+  $('knownText').textContent=calibration.length?'Known distance (mm)':'Width of the whole picture, margins included (mm)';
   $('detect').disabled=true;
   $('reviewDetection').hidden=true;
+  $('scaleCheck').hidden=true;
+  $('importNow').textContent=isImage&&!pdfLines()&&!pendingFile.matches?'Import without walls':'Import plan';
   const whole=allLayers();
   $('cadAll').hidden=!whole;
   $('cadOne').hidden=whole;
@@ -246,7 +250,10 @@ function previewImport(){
       $('offsetX').value=String(-box[0]);$('offsetY').value=String(-box[1]);
     }
     if(pendingFile.cad&&!pendingFile.dxf) throw Error(pendingFile.unread);
-    if(pendingFile.pdf&&!calibration.length&&!$('known').value) return; // no scale yet
+    if(isImage&&!$('known').value&&(!pendingFile.pdf||!calibration.length)){ // no scale yet
+      if(!pendingFile.pdf) $('summary').textContent=calibration.length===1?'Now click the other end.':calibration.length?'Enter the length between the two points.':'Set the scale first: click both ends of a size that is written in the drawing, then enter that size.';
+      return;
+    }
     const {width,height,walls}=importSpec();
     if(pdfLines()) return; // cropping
     if(isImage){
@@ -361,7 +368,7 @@ async function loadImport(files){
     $('cadLayers').open=false;
     $('destination').value='new';
     $('offsetX').value=$('offsetY').value='0';
-    $('known').value=Math.round(M.X);
+    $('known').value=''; // nothing in a picture tells its scale
     $('pdfOptions').hidden=!result.pdf;
     if(result.pdf) return showPage(result.pdf.scales.length===1?result.pdf.scales[0]:'');
     if(result.dxf){
@@ -424,7 +431,7 @@ function setupImport(){
     delete file.matches;cropping=[];
     previewImport();
   };
-  $('resetPoints').onclick=()=>{delete pendingFile.matches;calibration=[];$('known').value=Math.round(M.X);$('pdfScale').value='';delete pendingFile.whole;previewImport();};
+  $('resetPoints').onclick=()=>{delete pendingFile.matches;calibration=[];$('known').value='';$('pdfScale').value='';delete pendingFile.whole;previewImport();};
   $('paper').onclick=e=>{
     const img=pendingFile?.image;
     if(!img||pdfLines()&&allLayers())return; // it shows the plan that was read

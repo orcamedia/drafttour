@@ -263,15 +263,16 @@ function scanStairs(ink,w,h,sx,sy,faint){
   };
   let best=read(ink);
   if(faint){const more=read(faint);if(more.steps>best.steps) best=more;}
-  const {shot,lines,found}=best, clean=ink.slice();
+  const {shot,lines,found}=best, clean=ink.slice(), pale=faint&&faint.slice();
   for(const {flights,shape,at,corner} of found){
     const parts=shape==='l'?[...flights.map(f=>f.rect),flights.reduce((c,f)=>f.v?[c[0],f.side[0],c[2],f.side[1]]:[f.side[0],c[1],f.side[1],c[3]],[0,0,0,0])]:[at];
     for(const rect of parts){ // the outside may be a wall, so leave that
       const [x0,y0,x1,y1]=rect.map((v,i)=>Math.round(v/(i%2?sy:sx)+(Math.abs(v-at[i])<100?1:-1)*(i<2?3:-3)));
-      for(let y=Math.max(0,y0);y<Math.min(h,y1);y++) clean.fill(0,y*w+Math.max(0,x0),Math.max(y*w+Math.max(0,x0),y*w+Math.min(w,x1)));
+      for(let y=Math.max(0,y0);y<Math.min(h,y1);y++)
+        for(const map of pale?[clean,pale]:[clean]) map.fill(0,y*w+Math.max(0,x0),Math.max(y*w+Math.max(0,x0),y*w+Math.min(w,x1)));
     }
   }
-  return {ink:clean,finish:walls=>{
+  return {ink:clean,faint:pale,finish:walls=>{
     const boxes=walls.map(q=>q.at||bounds(q.path));
     if(!boxes.length) return [];
     const [x0,y0,x1,y1]=bounds(boxes.flatMap(([a,b,c,d])=>[[a,b],[c,d]]));
