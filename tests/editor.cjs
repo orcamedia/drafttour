@@ -16,6 +16,12 @@ if(process.argv[3]==='ruler'){
   process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/ruler.js','utf8'),context));
   return;
 }
+if(process.argv[3]==='materials'){
+  context.textures=process.argv.slice(4).map(path=>'data:image/jpeg;base64,'+fs.readFileSync(path,'base64'));
+  vm.runInContext(fs.readFileSync(__dirname+'/materials.js','utf8'),context)
+    .then(draft=>process.stdout.write(draft)).catch(e=>{console.error(e);process.exitCode=1;});
+  return;
+}
 if(process.argv[3]==='pricing'){
   process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/pricing.js','utf8'),context));
   return;

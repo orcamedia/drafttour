@@ -429,14 +429,20 @@ function finishPattern(kind){
   finishPatterns.set(kind,c);
   return c;
 }
+// The width sets the real-world repeat. Preserve the photograph's aspect
+// ratio when the image decodes, including edits made while it was loading.
+function finishRepeat(map,width){
+  const image=map.image,ratio=image?.height?image.width/image.height:1;
+  map.repeat.set(1/width,ratio/width);
+}
 function finishOptions(T,s,redraw){
   const {kind,color,scale,rotation}=s;
   const options={color,roughness:finishPresets[kind]?.[3]??.75};
   if(kind==='paint') return options;
-  const map=kind==='custom'?new T.TextureLoader().load(s.image,()=>redraw()):new T.CanvasTexture(finishPattern(kind));
+  const map=kind==='custom'?new T.TextureLoader().load(s.image,texture=>{finishRepeat(texture,1/texture.repeat.x);redraw();}):new T.CanvasTexture(finishPattern(kind));
   map.colorSpace=T.SRGBColorSpace;
   map.wrapS=map.wrapT=T.RepeatWrapping;
-  map.repeat.set(1/scale,1/scale);
+  finishRepeat(map,scale);
   map.rotation=rotation*Math.PI/180;
   return {...options,map};
 }
