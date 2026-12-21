@@ -1830,7 +1830,7 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base = Path(folder)
             im.save(base / 'sizes.png')
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             editor.write(model.load(root / 'projects/_starter/plan.yaml'), base / 'editor.html')
             page = browser.new_page(viewport={'width': 1440, 'height': 900})
             page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
