@@ -19,7 +19,7 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 import yaml
 
-from . import bake, check, design, dxf, editor, firm, jobs, model, models, output, pdf, pdf_lines, photos, places, render, serve, team, web, workspace
+from . import bake, check, design, dxf, editor, firm, jobs, model, models, output, pdf, pdf_lines, photos, places, render, serve, sizes, team, web, workspace
 
 
 class StudioError(Exception):
@@ -620,7 +620,7 @@ class Handler(BaseHTTPRequestHandler):
         studio = desk.holder(token)
         if not self.own_page() or not (start or studio):
             return self.respond(403, b'This page is out of date. Choose Export YAML to keep your changes, then reload it.' if name else b'Reopen the editor from your local Studio session.')
-        if self.path not in (('/new', '/bring', '/firm') if start else ('/generate', '/publish', '/render', '/import', '/page', '/design', '/save', '/copy', '/drawing', '/build', '/photo', '/light', '/light-check', '/job', '/stop', '/gallery', '/check', '/headset', '/headset-state', '/headset-stop', '/seat', '/seat-leave')):
+        if self.path not in (('/new', '/bring', '/firm') if start else ('/generate', '/publish', '/render', '/import', '/page', '/sizes', '/design', '/save', '/copy', '/drawing', '/build', '/photo', '/light', '/light-check', '/job', '/stop', '/gallery', '/check', '/headset', '/headset-state', '/headset-stop', '/seat', '/seat-leave')):
             return self.respond(404, b'Not found')
         try:
             length = int(self.headers.get('Content-Length', 0))
@@ -664,6 +664,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(200, json.dumps(read_drawing(body), default=str, allow_nan=False).encode(), 'application/json')
             if self.path == '/page':
                 return self.respond(200, json.dumps(read_page(body)).encode(), 'application/json')
+            if self.path == '/sizes':
+                try:
+                    return self.respond(200, json.dumps(sizes.read(body)).encode(), 'application/json')
+                except sizes.SizesError as error:
+                    return self.respond(400, str(error).encode())
             if self.path == '/generate':
                 if self.headers.get('X-Client-Packet') == '1':
                     from .packet import studio_page

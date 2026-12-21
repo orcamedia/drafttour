@@ -146,6 +146,14 @@ class StudioTests(unittest.TestCase):
         self.assertIsNone(self.session.page)
         self.assertEqual(self.request('/generate', 'x', **{'X-Client-Packet': '1', 'X-Studio': 'wrong'})[0], 403)
 
+    def test_written_sizes(self):
+        from tests.test_sizes import sheet_pdf
+        data = base64.b64encode(sheet_pdf()).decode()
+        status, body, _ = self.request('/sizes', json.dumps(dict(data=data, page=1)))
+        self.assertEqual((status, sorted(w['text'] for w in json.loads(body)['words'])), (200, ['4200', '8000']))
+        self.assertEqual(self.request('/sizes', json.dumps(dict(data=data)), **{'X-Studio': ''})[0], 403)
+        self.assertEqual(self.request('/sizes', json.dumps(dict(image='nothing')))[0], 400)
+
     def test_pdf_page(self):
         with tempfile.TemporaryDirectory() as folder:
             cad.draw(model.load(self.project.parent / 'lagoon-apartment/plan.yaml'), Path(folder), 'flat')

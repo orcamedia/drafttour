@@ -164,7 +164,7 @@ function previewImage(){
   const markers=(corner?[corner]:calibration).map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${Math.max(w,h)/90}" fill="#008977" stroke="white" stroke-width="2"/>`).join('');
   const line=calibration.length===2?`<line x1="${calibration[0][0]}" y1="${calibration[0][1]}" x2="${calibration[1][0]}" y2="${calibration[1][1]}" stroke="#008977" stroke-width="3" vector-effect="non-scaling-stroke"/>`:'';
   $('paper').setAttribute('viewBox','0 0 '+w+' '+h);
-  $('paper').innerHTML=`<image href="${image.src}" width="${w}" height="${h}"/>`+line+markers;
+  $('paper').innerHTML=`<image href="${image.src}" width="${w}" height="${h}"/>`+(pendingFile.matches?'':sizeMarks())+line+markers;
 }
 function imageScale(w,h,points,mm){
   if(points.length===1) throw Error('Pick the second point on the image.');
@@ -314,7 +314,8 @@ function previewImport(){
     }
     if(pendingFile.cad&&!pendingFile.dxf) throw Error(pendingFile.unread);
     if(isImage&&!$('known').value&&(!pendingFile.pdf||!calibration.length)){ // no scale yet
-      if(!pendingFile.pdf) $('summary').textContent=calibration.length===1?'Now click the other end.':calibration.length?(calibration.same===false?scaleNote()+'.':(calibration.same?scaleNote()+'. ':'')+'Enter the length between the two points.'):'Set the scale first: click both ends of a size that is written in the drawing, then enter that size.';
+      if(pendingFile.sizes&&!calibration.length) $('summary').textContent=sizesNote();
+      else if(!pendingFile.pdf) $('summary').textContent=calibration.length===1?'Now click the other end.':calibration.length?(calibration.same===false?scaleNote()+'.':(calibration.same?scaleNote()+'. ':'')+'Enter the length between the two points.'):'Set the scale first: click both ends of a size that is written in the drawing, then enter that size.';
       return;
     }
     const {width,height,walls}=importSpec();
@@ -329,7 +330,7 @@ function previewImport(){
         `<polyline fill="none" stroke="#164958" stroke-width="${w.thickness}" points="${w.path.join(' ')}"/>`:
         `<rect fill="#164958" x="${w[0]}" y="${w[1]}" width="${w[2]-w[0]}" height="${w[3]-w[1]}"/>`).join('');
     }
-    $('summary').textContent=dimensionsLabel(width,height)+(isImage?(pendingFile.tilt?' · scan turned by '+Math.abs(pendingFile.tilt).toFixed(1)+'° to level it':'')+' · image included in YAML':' · '+walls.length+' walls · '+pendingFile.dxf.skipped+' unsupported or skipped entities')+(calibration.same===false?' · '+scaleNote():'');
+    $('summary').textContent=dimensionsLabel(width,height)+(isImage?(pendingFile.tilt?' · scan turned by '+Math.abs(pendingFile.tilt).toFixed(1)+'° to level it':'')+' · image included in YAML':' · '+walls.length+' walls · '+pendingFile.dxf.skipped+' unsupported or skipped entities')+(calibration.same===false?' · '+scaleNote():'')+(pendingFile.sizes?.agree?.length?' · '+sizesNote():'');
     $('importNow').disabled=false;
   }catch(e){$('importError').textContent=e.message;}
 }
@@ -433,7 +434,8 @@ async function loadImport(files){
     $('offsetX').value=$('offsetY').value='0';
     $('known').value=''; // nothing in a picture tells its scale
     $('pdfOptions').hidden=!result.pdf;
-    if(result.pdf) return showPage(result.pdf.scales.length===1?result.pdf.scales[0]:'');
+    $('readSizes').hidden=!DATA.studio||!result.image;
+    if(result.pdf){showPage(result.pdf.scales.length===1?result.pdf.scales[0]:'');if(!$('known').value) readSizes();return;}
     if(result.dxf){
       const layers=[...new Set(result.dxf.paths.map(p=>p.layer))];
       const preferred=layers.find(k=>/^A-WALL$/i.test(k))||layers.find(k=>/wall/i.test(k))||layers[0];
@@ -443,6 +445,7 @@ async function loadImport(files){
       $('styleMode').value=/^A-WALL$/i.test(preferred)?'fill':'line';
     }
     previewImport();
+    if(result.image&&DATA.studio) readSizes();
   }catch(e){
     if(ticket!==importTicket)return;
     $('drop').textContent='Choose another file';$('importError').textContent=e.message;
@@ -494,6 +497,7 @@ function setupImport(){
     delete file.matches;cropping=[];
     previewImport();
   };
+  $('readSizes').onclick=()=>{calibration=[];$('known').value='';$('pdfScale').value='';readSizes();};
   $('resetPoints').onclick=()=>{delete pendingFile.matches;calibration=[];$('known').value='';$('pdfScale').value='';delete pendingFile.whole;previewImport();};
   $('paper').onclick=e=>{
     const img=pendingFile?.image;
