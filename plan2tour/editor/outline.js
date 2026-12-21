@@ -420,7 +420,7 @@ function movedPlan(level,dx,dy){
 function movedModel(m,dx,dy){
   const by=([x,y,...more])=>[x+dx,y+dy,...more], box=q=>q.length===2?by(q):slide(q,dx,dy), rings=list=>list?.map(poly=>poly.map(ring=>ring.map(by)));
   const rail=q=>q.length===6?[q[0]+dx,q[1]+dy,q[2],q[3]+dx,q[4]+dy,q[5]]:slide(q,dx,dy);
-  return {...m,outline:m.outline.map(by),floor:rings(m.floor),roof:rings(m.roof),shellUnion:rings(m.shellUnion),slab:m.slab&&{...m.slab,polys:rings(m.slab.polys),over:rings(m.slab.over)},
+  return {...m,X:m.X+dx,Y:m.Y+dy,outline:m.outline.map(by),floor:rings(m.floor),roof:rings(m.roof),shellUnion:rings(m.shellUnion),slab:m.slab&&{...m.slab,polys:rings(m.slab.polys),over:rings(m.slab.over)},
     columns:m.columns.map(by),hoods:m.hoods.map(o=>({...o,at:box(o.at)})),fittings:m.fittings.map(o=>({...o,...(o.at?{at:box(o.at)}:{}),...(o.line?{line:slide(o.line,dx,dy)}:{})})),
     rooms:m.rooms.map(r=>({...r,...Object.fromEntries(['pin','spot','look'].filter(k=>r[k]).map(k=>[k,by(r[k])]))})),
     stairs:m.stairs.map(s=>({...s,at:box(s.at),flights:s.flights.map(f=>({...f,rect:box(f.rect)})),landings:s.landings.map(f=>({...f,rect:box(f.rect)})),rails:s.rails.map(rail),
