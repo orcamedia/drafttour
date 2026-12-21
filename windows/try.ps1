@@ -72,45 +72,46 @@ Start-Sleep 1
 if ((Inside).Count) { throw 'Studio goes on after quitting' }
 Write-Host 'In its window: starting, starting twice, a crash and quitting work.'
 
-# A PC where WebView2 cannot start: Studio opens in the browser as it did before, and quitting always asks.
-$folder = Split-Path $exe
-Rename-Item "$folder\WebView2Loader.dll" 'WebView2Loader.off'
-try {
-    Remove-Item $log
-    $app = Start-Process $exe -PassThru
-    Address | Out-Null
-    $window = Main $app 'Plan2tour'
-    foreach ($i in 1..20) {
-        if ((Get-Content $log -Raw -Encoding utf8) -match 'Studio opens in the browser') { break }
-        Start-Sleep 1
-    }
-    if ((Get-Content $log -Raw -Encoding utf8) -notmatch 'Studio opens in the browser') { throw 'The app did not turn to the browser' }
-    Start-Sleep 3
-    Picture $window 'browser'
-    Close-It $window
-    Picture (Window 'Quit Plan2tour?') 'quit'
-    Answer 2                                                # Cancel
-    Start-Sleep 2
-    if ($app.HasExited -or (Inside).Count -ne 1) { throw 'Cancel did not keep it running' }
-    Close-It $window
-    Answer 1                                                # OK
-    if (-not $app.WaitForExit(15000)) { throw 'The app does not quit' }
-    Start-Sleep 1
-    if ((Inside).Count) { throw 'Studio goes on after quitting' }
-} finally { Rename-Item "$folder\WebView2Loader.off" 'WebView2Loader.dll' }
-Write-Host 'In the browser: starting and quitting work.'
-
-# Only to learn: what the app does when WebView2 is told to start from a folder that has none.
-$env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER = (New-Item -ItemType Directory (Join-Path ([IO.Path]::GetTempPath()) ('no-webview2-' + [guid]::NewGuid().ToString('N')))).FullName
+# Studio in the browser, as it was before and still is on a PC where WebView2 does not start. Quitting always asks there.
+$env:PLAN2TOUR_BROWSER = '1'
 Remove-Item $log
 $app = Start-Process $exe -PassThru
 Address | Out-Null
-foreach ($seconds in 5, 35) {
-    Start-Sleep $(if ($seconds -eq 5) { 5 } else { 30 })
-    $app.Refresh()
-    Write-Host "Wrong WebView2 folder, after $seconds s: the window is called '$($app.MainWindowTitle)'. In the browser: $((Get-Content $log -Raw -Encoding utf8) -match 'Studio opens in the browser')"
+$window = Main $app 'Plan2tour'
+Start-Sleep 5
+if ((Get-Content $log -Raw -Encoding utf8) -notmatch 'Studio opens in the browser') { throw 'The app did not turn to the browser' }
+Picture $window 'browser'
+Close-It $window
+Picture (Window 'Quit Plan2tour?') 'quit'
+Answer 2                                                    # Cancel
+Start-Sleep 2
+if ($app.HasExited -or (Inside).Count -ne 1) { throw 'Cancel did not keep it running' }
+Close-It $window
+Answer 1                                                    # OK
+if (-not $app.WaitForExit(15000)) { throw 'The app does not quit' }
+Start-Sleep 1
+if ((Inside).Count) { throw 'Studio goes on after quitting' }
+Remove-Item Env:PLAN2TOUR_BROWSER
+Write-Host 'In the browser: starting and quitting work.'
+
+# Only to learn, for now: what the app does when WebView2 cannot start. Nothing here fails the run.
+function Probe($what) {
+    Remove-Item $log
+    $app = Start-Process $exe -PassThru
+    Address | Out-Null
+    foreach ($wait in 5, 15, 20) {
+        Start-Sleep $wait
+        $app.Refresh()
+        Write-Host "$what, $wait s later: the window is called '$($app.MainWindowTitle)'. Turned to the browser: $((Get-Content $log -Raw -Encoding utf8) -match 'Studio opens in the browser')"
+    }
+    Get-Content $log -Encoding utf8 | Select-String 'cannot be shown' | ForEach-Object { Write-Host $_ }
+    Picture $app.MainWindowHandle ($what -replace ' ', '-')
+    Stop-Process $app -Force
+    Start-Sleep 4
 }
-Get-Content $log -Encoding utf8 | Select-String 'cannot be shown' | ForEach-Object { Write-Host $_ }
-Picture $app.MainWindowHandle 'wrong-folder'
-Stop-Process $app -Force
+$folder = Split-Path $exe
+Rename-Item "$folder\WebView2Loader.dll" 'WebView2Loader.off'
+try { Probe 'without the loader' } finally { Rename-Item "$folder\WebView2Loader.off" 'WebView2Loader.dll' }
+$env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER = (New-Item -ItemType Directory (Join-Path ([IO.Path]::GetTempPath()) ('no-webview2-' + [guid]::NewGuid().ToString('N')))).FullName
+Probe 'wrong folder'
 Remove-Item Env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER

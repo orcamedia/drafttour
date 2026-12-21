@@ -56,7 +56,7 @@ class Window:
 
     def post(self, word, rest=''):
         """Send without waiting for the answer: the app may quit over it."""
-        (self.box / 'in.part').write_text(word + '\n' + rest, encoding='utf-8')
+        (self.box / 'in.part').write_text(word + '\n' + rest, encoding='utf-8', newline='\n')     # Windows would end the word with two characters
         os.replace(self.box / 'in.part', self.box / 'in')
 
     def js(self, body, word='js'):
@@ -66,7 +66,10 @@ class Window:
         return value
 
     def state(self):
-        return self.send('state')
+        state = self.send('state')
+        if 'error' in state:
+            raise SystemExit(f'The app could not say how it is: {state["error"]}')
+        return state
 
     def answers(self, **answers):
         (self.box / 'answers.json').write_text(json.dumps(answers), encoding='utf-8')

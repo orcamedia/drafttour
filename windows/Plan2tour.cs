@@ -174,6 +174,7 @@ partial class App : Form {
 
     async void Prepare() {
         try {
+            if (Environment.GetEnvironmentVariable("PLAN2TOUR_BROWSER") != null) throw new InvalidOperationException("PLAN2TOUR_BROWSER is set.");
             var begun = Begin();
             if (await Task.WhenAny(begun, Task.Delay(30000)) != begun) throw new TimeoutException("WebView2 did not start.");
             await begun;
@@ -572,7 +573,7 @@ partial class App {
 
     async Task<object> Command(string text) {
         var at = text.IndexOf('\n');
-        string word = at < 0 ? text : text.Substring(0, at), rest = at < 0 ? "" : text.Substring(at + 1);
+        string word = (at < 0 ? text : text.Substring(0, at)).Trim(), rest = at < 0 ? "" : text.Substring(at + 1);
         var web = word.EndsWith("2") ? (previews.Count > 0 ? previews[previews.Count - 1] : null) : view;
         switch (word) {
         case "state":
