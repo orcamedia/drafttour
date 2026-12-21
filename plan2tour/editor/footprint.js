@@ -33,11 +33,16 @@ function footprint(walls){
   let count=0, start=-1;
   for(let k=0;k<nx*ny;k++) if(inside[k]){count++;if(start<0) start=k;}
   if(count*cell*cell<.3*(x1-x0)*(y1-y0)) return null;
-  // Walk around the edge of the top-left piece, keeping it on the right.
-  const filled=(x,y)=>x>=0&&y>=0&&x<nx&&y<ny&&inside[at(x,y)];
-  const sx=start%nx, sy=(start-sx)/nx, ring=[];
-  let x=sx, y=sy, dir=0, steps=0; // corners of cells; 0 right, 1 down, 2 left, 3 up
-  const move=[[1,0],[0,1],[-1,0],[0,-1]];
+  const sx=start%nx, sy=(start-sx)/nx, corners=traceCells((x,y)=>x>=0&&y>=0&&x<nx&&y<ny&&!!inside[at(x,y)],sx,sy,4*nx*ny);
+  if(!corners) return null;
+  const xs=[...new Set(boxes.flatMap(q=>[q[0],q[2]]))], ys=[...new Set(boxes.flatMap(q=>[q[1],q[3]]))];
+  return onFaces(corners.map(([u,v])=>[(u-pad)*cell+x0,(v-pad)*cell+y0]),xs,ys,2*cell);
+}
+// The corners around a piece of filled cells, walking its edge with the piece on the right, from the top left
+// corner of its top left cell. In cell corners, or null when the walk does not come back.
+function traceCells(filled,sx,sy,limit){
+  const ring=[], move=[[1,0],[0,1],[-1,0],[0,-1]];
+  let x=sx, y=sy, dir=0, steps=0; // 0 right, 1 down, 2 left, 3 up
   do{
     ring.push([x,y]);
     for(const turn of [3,0,1,2]){ // left first
@@ -45,14 +50,16 @@ function footprint(walls){
       const ahead=[[filled(x,y),filled(x,y-1)],[filled(x-1,y),filled(x,y)],[filled(x-1,y-1),filled(x-1,y)],[filled(x,y-1),filled(x-1,y-1)]][d];
       if(ahead[0]&&!ahead[1]){dir=d;x+=dx;y+=dy;break;}
     }
-    if(++steps>4*nx*ny) return null;
+    if(++steps>limit) return null;
   }while(x!==sx||y!==sy);
-  const corners=ring.filter((p,i)=>{const a=ring.at(i-1),b=ring[(i+1)%ring.length];return (p[0]-a[0])*(b[1]-p[1])!==(p[1]-a[1])*(b[0]-p[0]);});
-  // Each edge onto the face of the wall beside it.
-  const xs=[...new Set(boxes.flatMap(q=>[q[0],q[2]]))], ys=[...new Set(boxes.flatMap(q=>[q[1],q[3]]))];
-  const near=(list,v)=>{const best=list.reduce((p,q)=>Math.abs(q-v)<Math.abs(p-v)?q:p);return Math.abs(best-v)<=2*cell?best:Math.round(v);};
-  const snapped=corners.map(([u,v])=>[near(xs,(u-pad)*cell+x0),near(ys,(v-pad)*cell+y0)]);
-  const merged=[0,1].map(k=>{ // edges closer than 40 mm become one
+  return ring.filter((p,i)=>{const a=ring.at(i-1),b=ring[(i+1)%ring.length];return (p[0]-a[0])*(b[1]-p[1])!==(p[1]-a[1])*(b[0]-p[0]);});
+}
+// A ring with square corners, in mm, with each edge moved onto the nearest face in xs or ys within reach.
+// Edges closer than 40 mm become one. Null when what is left is not a ring of square corners.
+function onFaces(points,xs,ys,reach){
+  const near=(list,v)=>{const best=list.length?list.reduce((p,q)=>Math.abs(q-v)<Math.abs(p-v)?q:p):v;return Math.abs(best-v)<=reach?best:Math.round(v);};
+  const snapped=points.map(([x,y])=>[near(xs,x),near(ys,y)]);
+  const merged=[0,1].map(k=>{
     const values=[...new Set(snapped.map(p=>p[k]))].sort((a,b)=>a-b), to=new Map();
     for(const v of values) to.set(v,v-(to.size?[...to.values()].at(-1):-1e9)<=40?[...to.values()].at(-1):v);
     return to;
