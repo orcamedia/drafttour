@@ -4,7 +4,7 @@ import subprocess
 import tempfile
 import unittest
 
-from plan2tour import editor, model, web
+from drafttour import editor, model, web
 
 
 @unittest.skipUnless(shutil.which('node'), 'Node needed for the editor')

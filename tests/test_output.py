@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from plan2tour import model, output, studio
+from drafttour import model, output, studio
 
 PROJECTS = Path(__file__).resolve().parents[1] / 'projects'
 
@@ -48,7 +48,7 @@ class OutputTests(unittest.TestCase):
     def test_a_failed_build_keeps_the_last_files(self):
         self.build(client_packet=True)
         before = {p.name: p.read_bytes() for p in self.out.iterdir()}
-        with patch('plan2tour.output.web.write', side_effect=OSError(28, 'No space left')), self.assertRaises(OSError):
+        with patch('drafttour.output.web.write', side_effect=OSError(28, 'No space left')), self.assertRaises(OSError):
             self.build()
         with self.assertRaisesRegex(output.BuildError, 'Unknown photo room'):
             self.build(photos=[('Nowhere', 'x.png')])
@@ -89,7 +89,7 @@ class OutputTests(unittest.TestCase):
     def test_examples_are_not_built_in_place(self):
         self.desk = studio.Desk(PROJECTS, None)
         self.session = self.desk.studio('_starter')
-        with patch('plan2tour.output.write') as write:
+        with patch('drafttour.output.write') as write:
             self.assertEqual(self.ask('POST', '/build', b'{"version":""}')[0], 400)
             write.assert_not_called()
 

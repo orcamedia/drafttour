@@ -13,7 +13,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from plan2tour import model, studio, workspace
+from drafttour import model, studio, workspace
 
 PLAN = '''# Measured on site by hand.
 name: Beach flat
@@ -128,7 +128,7 @@ class WorkspaceTests(unittest.TestCase):
         home = self.root / '_firm'
         (home / 'brand').mkdir(parents=True)
         (home / 'brand/logo.png').write_bytes(png())
-        (home / 'own.glb').write_bytes((ROOT / 'plan2tour/library/sofa_2.glb').read_bytes())
+        (home / 'own.glb').write_bytes((ROOT / 'drafttour/library/sofa_2.glb').read_bytes())
         (home / 'private.png').write_bytes(png('blue'))
         (self.root / 'secret.png').write_bytes(png())
         text = self.draft(brand=dict(firm='Acme', logo='brand/logo.png'), items=[dict(type='box', at=[3000, 2500], model='own.glb')], notes=['../secret.png', 'nothing.png'])

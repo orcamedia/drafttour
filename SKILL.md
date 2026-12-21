@@ -1,5 +1,5 @@
 ---
-name: plan2tour
+name: drafttour
 description: Turn a floor plan (image, PDF, CAD file or written measurements) into an editable CAD drawing, a print-ready A3 sheet and a furnished, to-scale 3D web tour that also works in VR. Use when someone wants a floor plan redrawn, measured in mm and feet, made into a 3D model, virtual tour or walkthrough, or viewed on a headset such as Meta Quest.
 ---
 
@@ -8,11 +8,11 @@ description: Turn a floor plan (image, PDF, CAD file or written measurements) in
 You write one file, `plan.yaml`. The scripts in this skill's folder (called SKILL below) do the rest. Do not edit the
 scripts for a normal job, and keep the person's project in their own folder, not in the skill.
 
-For a furniture layout from a written brief, follow the [layout skill](.agents/skills/plan2tour-layout/SKILL.md)
+For a furniture layout from a written brief, follow the [layout skill](.agents/skills/drafttour-layout/SKILL.md)
 once the room geometry is available. It includes a model catalogue and a placement checker.
 For an existing plan, start there and skip tracing.
 
-When there is a PDF, DXF or DWG, or an import went wrong, follow the [import skill](.agents/skills/plan2tour-import/SKILL.md).
+When there is a PDF, DXF or DWG, or an import went wrong, follow the [import skill](.agents/skills/drafttour-import/SKILL.md).
 It shows what each layer was taken for, lists the correction for each kind of mistake, and explains how to remake a drawing that cannot be imported.
 
 ## Set up once
@@ -75,7 +75,7 @@ it is the reference for the format. Replace the example's contents, do not add t
 
 ## Room scanning
 
-Use **Import → Scan a room** for a single-room draft. Choose Plan2Tour Scan
+Use **Import → Scan a room** for a single-room draft. Choose DraftTour Scan
 JSON from the iOS companion or a photo with every floor corner visible and a
 known rectangular reference on the floor. Mark the reference width first, then
 the remaining corners in sequence, then the floor perimeter. Use **Zoom in** to

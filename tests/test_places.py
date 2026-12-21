@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from plan2tour import places, studio, workspace
+from drafttour import places, studio, workspace
 
 
 class PlacesTests(unittest.TestCase):
@@ -28,17 +28,28 @@ class PlacesTests(unittest.TestCase):
         (folder / 'plan.yaml').write_text(text, encoding='utf-8')
 
     def test_data_folder(self):
-        with patch.dict(os.environ, PLAN2TOUR_HOME=str(self.top / 'x')):
+        with patch.dict(os.environ, DRAFTTOUR_HOME=str(self.top / 'x')):
             self.assertEqual(places.data_folder(), self.top / 'x')
             self.assertEqual(places.Shelf.usual().roots(), [self.top / 'x/projects', workspace.HOME])
         if os.name == 'nt':                                # Windows itself knows where Documents is
-            with patch.dict(os.environ, PLAN2TOUR_HOME=''):
-                self.assertEqual((places.data_folder().name, places.data_folder().parent.is_dir()), ('Plan2tour', True))
+            with patch.dict(os.environ, DRAFTTOUR_HOME=''):
+                self.assertEqual((places.data_folder().name, places.data_folder().parent.is_dir()), ('DraftTour', True))
             return
-        with patch.dict(os.environ, PLAN2TOUR_HOME=''), patch.object(Path, 'home', return_value=self.top):
-            self.assertEqual(places.data_folder(), self.top / 'Plan2tour')
+        with patch.dict(os.environ, DRAFTTOUR_HOME=''), patch.object(Path, 'home', return_value=self.top):
+            self.assertEqual(places.data_folder(), self.top / 'DraftTour')
             (self.top / 'Documents').mkdir()
+            self.assertEqual(places.data_folder(), self.top / 'Documents/DraftTour')
+            (self.top / 'Documents/Plan2tour').mkdir()       # projects made before the program was called DraftTour
             self.assertEqual(places.data_folder(), self.top / 'Documents/Plan2tour')
+            (self.top / 'Documents/DraftTour').mkdir()
+            self.assertEqual(places.data_folder(), self.top / 'Documents/DraftTour')
+
+    def test_settings_with_the_old_name(self):
+        env = {k: v for k, v in os.environ.items() if not k.startswith(('DRAFTTOUR_', 'PLAN2TOUR_'))}
+        say = lambda **more: subprocess.run([sys.executable, '-c', 'import os, drafttour; print(os.environ["DRAFTTOUR_HOME"])'], cwd=ROOT, env=env | more,
+                                            capture_output=True, text=True, encoding='utf-8', check=True).stdout.strip()
+        self.assertEqual(say(PLAN2TOUR_HOME='old'), 'old')
+        self.assertEqual(say(PLAN2TOUR_HOME='old', DRAFTTOUR_HOME='new'), 'new')
 
     def test_looking_does_not_create_anything(self):
         self.shelf.check()
@@ -80,11 +91,11 @@ class PlacesTests(unittest.TestCase):
     def test_a_locked_folder_is_not_an_empty_one(self):
         self.own.mkdir(parents=True); self.own.chmod(0)
         self.addCleanup(self.own.chmod, 0o755)
-        with self.assertRaisesRegex(places.NoAccess, 'PLAN2TOUR_HOME'):
+        with self.assertRaisesRegex(places.NoAccess, 'DRAFTTOUR_HOME'):
             self.shelf.check()
 
     def test_command_line(self):
-        run = lambda *a: subprocess.run([sys.executable, ROOT / 'build.py', *a], capture_output=True, text=True, encoding='utf-8', env={**os.environ, 'PLAN2TOUR_HOME': str(self.top / 'cli')})
+        run = lambda *a: subprocess.run([sys.executable, ROOT / 'build.py', *a], capture_output=True, text=True, encoding='utf-8', env={**os.environ, 'DRAFTTOUR_HOME': str(self.top / 'cli')})
         made = run('--new', 'Acme House')
         self.assertEqual(made.returncode, 0, made.stderr)
         built = run('acme-house')

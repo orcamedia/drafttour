@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from plan2tour import cad, dwg, dxf, model
+from drafttour import cad, dwg, dxf, model
 
 ROOT = Path(__file__).resolve().parents[1]
 # Both take the arguments of the real program, check them and hand out a drawing made earlier.
@@ -42,7 +42,7 @@ class Dwg(unittest.TestCase):
         cad.draw(model.load(ROOT / 'projects/lagoon-apartment/plan.yaml'), self.base, 'made')
         want = dxf.read(self.base / 'made.dxf')
         for kind, name, body in (('oda', 'ODAFileConverter', ODA), ('libredwg', 'dwg2dxf', LIBRE)):
-            with self.subTest(kind), patch('plan2tour.dwg.converter', return_value=(kind, self.program(name, body))):
+            with self.subTest(kind), patch('drafttour.dwg.converter', return_value=(kind, self.program(name, body))):
                 dwg.to_dxf.cache_clear()
                 got = dxf.read(self.file)
                 self.assertEqual((got.walls, len(got.doors), len(got.windows), got.name), (want.walls, len(want.doors), len(want.windows), self.file.name))
@@ -52,16 +52,16 @@ class Dwg(unittest.TestCase):
     def test_what_can_go_wrong(self):
         def says(words, found, file=self.file):
             dwg.to_dxf.cache_clear()
-            with patch('plan2tour.dwg.converter', return_value=found), self.assertRaisesRegex(dxf.ImportProblem, words):
+            with patch('drafttour.dwg.converter', return_value=found), self.assertRaisesRegex(dxf.ImportProblem, words):
                 dxf.read(file)
-            with patch('plan2tour.dwg.converter', return_value=found):
+            with patch('drafttour.dwg.converter', return_value=found):
                 self.assertEqual(dxf.all_layers(file), [])
         says('install the free ODA File Converter', None)
         says('damaged or locked', ('libredwg', self.program('nothing', LIBRE, 'sys.exit(1)\n')))
         says('damaged or locked', ('libredwg', self.program('empty', LIBRE, 'to.touch()\n')))
         says('damaged or not a DXF', ('libredwg', self.program('junk', LIBRE, 'to.write_text("junk")\n')))
         says('could not be started', ('oda', str(self.base)))
-        with patch('plan2tour.dwg.WAIT', .5):
+        with patch('drafttour.dwg.WAIT', .5):
             says('did not finish', ('oda', self.program('slow', ODA, 'time.sleep(30)\n')))
         other = self.base / 'photo.dwg'
         other.write_bytes(b'\x89PNG')
@@ -69,7 +69,7 @@ class Dwg(unittest.TestCase):
 
     def test_finding_one(self):
         names = {}
-        with patch('plan2tour.dwg.shutil.which', names.get), patch('plan2tour.dwg.sys.platform', 'linux'):
+        with patch('drafttour.dwg.shutil.which', names.get), patch('drafttour.dwg.sys.platform', 'linux'):
             self.assertIsNone(dwg.converter())
             names['dwg2dxf'] = self.program('dwg2dxf', LIBRE)
             self.assertEqual(dwg.converter()[0], 'libredwg')

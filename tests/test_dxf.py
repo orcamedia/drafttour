@@ -12,7 +12,7 @@ from shapely.ops import unary_union
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from plan2tour import cad, dxf, dxf_stairs, model, stairs
+from drafttour import cad, dxf, dxf_stairs, model, stairs
 
 
 class ReadBack(unittest.TestCase):

@@ -1,4 +1,4 @@
-# plan2tour
+# DraftTour
 
 **Turn floor plans into immersive 3D experiences.**
 
@@ -21,7 +21,7 @@ decimal inches (`5' 8.9"`).
 ## Install
 
 **The Mac app** needs nothing else and works offline. It is new, so there is no download yet: [make it yourself](#make-the-mac-app).
-Open the disk image, drag **Plan2tour** into **Applications** and open it from there. Studio opens in the app's own window, and
+Open the disk image, drag **DraftTour** into **Applications** and open it from there. Studio opens in the app's own window, and
 so does a tour or a built file that you open. Closing the window quits the app.
 
 - The app is not signed yet, so macOS blocks a downloaded copy the first time. Open **System Settings → Privacy & Security** and choose
@@ -37,7 +37,7 @@ so does a tour or a built file that you open. Closing the window quits the app.
 
 **The Windows app** (Windows 10 or 11, 64-bit) is an installer of about 100 MB. It is new too, so there is no download page yet: open the
 [latest Windows run](https://github.com/orcamedia/plan2tour/actions/workflows/windows.yml) while signed in to GitHub, download
-**Plan2tour-windows** at the bottom, and open the installer in it. It needs no administrator. Studio opens in the app's own
+**DraftTour-windows** at the bottom, and open the installer in it. It needs no administrator. Studio opens in the app's own
 window, and so does a tour or a built file that you open. Closing the window quits the app.
 
 - The installer is not signed yet, so Windows may say that it protected your PC. Choose **More info**, then **Run anyway**.
@@ -46,8 +46,8 @@ window, and so does a tour or a built file that you open. Closing the window qui
 - Closing asks first when your plan has changes that are not saved, or when pictures or light are still being made.
 - A download asks where to save it, and web addresses open in your browser.
 - The window is shown by WebView2, the part of Microsoft Edge that Windows 11 has and Windows 10 nearly always has. On a PC without
-  it, Studio opens in your browser as before; then keep the small Plan2tour window open while you work. To have it that way on any
-  PC, set the environment variable `PLAN2TOUR_BROWSER` to `1`.
+  it, Studio opens in your browser as before; then keep the small DraftTour window open while you work. To have it that way on any
+  PC, set the environment variable `DRAFTTOUR_BROWSER` to `1`.
 - The tour check uses Chrome or Edge, so nothing has to be installed. Realistic light needs Blender 5. **View on headset** needs
   `openssl`, which Windows does not have; putting the tour on an `https://` web host works instead.
 
@@ -90,7 +90,7 @@ Developed on macOS. Every pull request is also tested on Windows. On Linux, only
 ## Use it with Claude
 
 This folder is also a Claude Code skill: [SKILL.md](SKILL.md) teaches Claude to read a floor plan image, write the
-project file, build it and check the result. Clone it to `~/.claude/skills/plan2tour`, install it as above, then
+project file, build it and check the result. Clone it to `~/.claude/skills/drafttour`, install it as above, then
 give Claude a floor plan and ask for a 3D tour. Without Claude, write the project file yourself as described below.
 
 ## Make a new tour
@@ -99,7 +99,7 @@ give Claude a floor plan and ask for a 3D tour. Without Claude, write the projec
 
        .venv/bin/python build.py --new "Acme House"
 
-   Your projects go into `Documents/Plan2tour/projects`, apart from the program. See [where projects are kept](#where-projects-are-kept).
+   Your projects go into `Documents/DraftTour/projects`, apart from the program. See [where projects are kept](#where-projects-are-kept).
 2. **Edit `acme-house/plan.yaml` there.** It starts as a small working example with every setting explained.
    Ask the client for the original DWG or DXF first: a DXF can fill in most of the file, see below. With only an image,
    measure it in pixels and multiply by `mm_per_px` (a written dimension divided by its length in pixels).
@@ -194,7 +194,7 @@ Each model adds up to 0.3 MB to the tour; most kitchen units add less than 0.1 M
 several models use is stored once, and shapes are packed without losing detail. Your own `.glb` should have its pictures inside, be uncompressed and stay
 under 20,000 triangles. This makes a heavy model lighter (the last two numbers are triangles and texture pixels):
 
-    blender -b --factory-startup -P plan2tour/library/shrink.py -- heavy.glb ~/Documents/Plan2tour/projects/acme-house/my-sofa.glb 5000 1024
+    blender -b --factory-startup -P drafttour/library/shrink.py -- heavy.glb ~/Documents/DraftTour/projects/acme-house/my-sofa.glb 5000 1024
 
 Check the licence of a model before you share a tour with it: anyone with the file can take the model out of it. Models
 change the light, so bake again after adding them.
@@ -266,7 +266,7 @@ This writes a first draft of `plan.yaml` with the walls, doors, windows, columns
 furniture blocks, builds it, and draws it over the client's drawing in `output/check-against-original.png`. **It is a
 draft: compare the two before using it.** Whatever could not be worked out is printed, and listed at the top of the file.
 
-- With an AI agent, the [import skill](.agents/skills/plan2tour-import/SKILL.md) tells it how to compare the draft with the drawing,
+- With an AI agent, the [import skill](.agents/skills/drafttour-import/SKILL.md) tells it how to compare the draft with the drawing,
   correct it, or remake a plan that cannot be imported.
 - It goes by layer and block names (English, and some German, French and Spanish). If it finds no walls, it lists the
   layers. Then say which is which: `--layer "XYZ=wall" --layer "ABC=door"`.
@@ -280,7 +280,7 @@ draft: compare the two before using it.** Whatever could not be worked out is pr
 - Heights are not in a 2D drawing. Set `ceiling`, `door_height` and the window `sill` and `head` yourself.
 - A DWG works the same way, `--dxf acme.dwg`, once a converter is installed on your computer: the free
   [ODA File Converter](https://www.opendesign.com/guestfiles/oda_file_converter) or [LibreDWG](https://www.gnu.org/software/libredwg/)
-  (`brew install libredwg` on a Mac). plan2tour finds it by itself and the drawing stays on your computer. Without one,
+  (`brew install libredwg` on a Mac). DraftTour finds it by itself and the drawing stays on your computer. Without one,
   save the DWG as DXF in a CAD program.
 - Walls at an angle and curved walls are read too, with their doors and windows. Curves must be drawn as arcs, not as
   freehand curves (splines).
@@ -314,7 +314,7 @@ on the floor plane. Add doors and windows manually and enter the ceiling height.
 The photo is processed locally and omitted from the draft.
 
 **LiDAR on iPhone or iPad.** The companion uses [Apple RoomPlan](https://developer.apple.com/documentation/roomplan).
-Open [Plan2TourScan.xcodeproj](ios/Plan2TourScan.xcodeproj) in Xcode, select a
+Open [DraftTourScan.xcodeproj](ios/DraftTourScan.xcodeproj) in Xcode, select a
 signing team and unique bundle identifier, and run on a supported LiDAR device
 with iOS or iPadOS 17 or later. Tap **Start scan**, follow the prompts around
 one room with straight walls, then **Finish scan → Share scan → Save to Files**.
@@ -495,7 +495,7 @@ For more flexible requests, run Ollama with a locally installed model. Launch
 Studio with the model name from your installation, for example
 
 ```sh
-PLAN2TOUR_MODEL="your-installed-model" .venv/bin/python build.py _starter --studio
+DRAFTTOUR_MODEL="your-installed-model" .venv/bin/python build.py _starter --studio
 ```
 
 Select **Use Ollama** in the assistant. Studio sends the request and current
@@ -508,8 +508,8 @@ the offline commands again.
 
 ### Ask an AI assistant to lay out rooms
 
-Open this checkout in Codex and use [the layout skill](.agents/skills/plan2tour-layout/SKILL.md).
-For example, ask “Use `$plan2tour-layout` to add a reading chair to the living room
+Open this checkout in Codex and use [the layout skill](.agents/skills/drafttour-layout/SKILL.md).
+For example, ask “Use `$drafttour-layout` to add a reading chair to the living room
 and a bedside table to the bedroom in the starter project. Keep the current
 furniture and build a draft tour.” The assistant chooses placements from your
 brief and checks their footprints against the plan. The helper writes a new
@@ -859,7 +859,7 @@ still edit, generate and download. The repository needs a branch-based
 HTTPS GitHub Pages site serving the root or `/docs`, Pages read access and permission
 to commit to the publishing branch. Workflow-based Pages deployments are unsupported.
 
-To switch features off, for example on a shared computer, set `PLAN2TOUR_OFF` to any of `light`, `render`, `check` and
+To switch features off, for example on a shared computer, set `DRAFTTOUR_OFF` to any of `light`, `render`, `check` and
 `headset` before starting Studio, for example `light,headset`. Their buttons disappear and Studio refuses the work.
 
 Publishing creates a new `tours/<unique-id>/index.html` on the Pages branch with your
@@ -1041,7 +1041,7 @@ at four viewport sizes. It requires Chromium.
 The Mac app shows Studio with Safari's engine, so run the same suite in it too:
 
     .venv/bin/playwright install webkit
-    PLAN2TOUR_BROWSER=webkit .venv/bin/python -m unittest discover -s tests -p editor_browser.py
+    DRAFTTOUR_BROWSER=webkit .venv/bin/python -m unittest discover -s tests -p editor_browser.py
 
 ## Walk on a phone
 
@@ -1090,7 +1090,7 @@ in teleport-only mode. **Face room** points the view into the current room.
 Use **Previous** and **Next** for buildings with more than eight rooms.
 Choose **Resume** to dismiss the menu or **Leave VR** to return to the page.
 
-The VR part is `plan2tour/viewer/vr.js`. `build.py --check` does not test it.
+The VR part is `drafttour/viewer/vr.js`. `build.py --check` does not test it.
 
 ## Client packet in one HTML file
 
@@ -1175,7 +1175,7 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 - Set the look with `palette` and `sun`, and lift a dark room with `brightness`. The starter file explains them.
 - Set the firm's name, logo and disclaimer once on Studio's **Projects** page. They appear on the A3 sheet, the room schedule, the
   tour and the client packet of every project without details of its own, also when you run `build.py`. They are kept in
-  `Documents/Plan2tour/firm/`, or in `.firm` inside the folder given with `--projects`.
+  `Documents/DraftTour/firm/`, or in `.firm` inside the folder given with `--projects`.
 - For one project, choose **Project details** in the editor, or fill in `brand` in its plan. That project then uses only its own details,
   never a mix of the two. A logo is a PNG, JPEG or WebP inside the project folder. The DXF title block gets the firm name and
   disclaimer as text.
@@ -1202,7 +1202,7 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
   `reef-house` are the live demos.
 - `docs/`: the pictures above and the live demo. After a change, build both demos and copy
   `lagoon-apartment-tour.html` to `docs/index.html` and `reef-house-tour.html` to `docs/house.html`.
-- `plan2tour/`: the shared code. A change here reaches a project the next time it is built.
+- `drafttour/`: the shared code. A change here reaches a project the next time it is built.
   - `dxf.py` reads CAD drawings, `dwg.py` has a DWG converted first, `pdf.py` draws the pages of a PDF and `pdf_lines.py` reads their lines. Run the tests with `.venv/bin/python -m unittest discover tests`
   - `model.py` reads and checks the plan, `stairs.py` works out the steps, `lifts.py` the shafts, `cad.py` draws it, `web.py` writes the tour
   - `doors.py` works out sliding and folding doors, and doors in partitions; `editor/walk.js` and `editor/shape.js` have the same sums
@@ -1213,10 +1213,13 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 
 ## Where projects are kept
 
-Your projects are in `Documents/Plan2tour/projects`, outside the program. You can update or replace the program without touching
+Your projects are in `Documents/DraftTour/projects`, outside the program. You can update or replace the program without touching
 them, and client plans cannot end up in its git repository. The folder is made with your first project.
 
-- **Another place for good:** set `PLAN2TOUR_HOME` to a folder. Projects go into `projects` inside it.
+DraftTour was called plan2tour until December 2026. If you have only the older folder `Documents/Plan2tour`, it stays in use, and
+settings that start with `PLAN2TOUR_` still count.
+
+- **Another place for good:** set `DRAFTTOUR_HOME` to a folder. Projects go into `projects` inside it.
 - **Another place for one command:** add `--projects some/folder`.
 - **Projects from before**, still in the program's own `projects/` folder, keep working. Studio shows them too and offers to
   move them. If a project of the same name is already there, the moved one gets a number.
@@ -1230,7 +1233,7 @@ One server can run Studio for the whole firm, so nobody else installs anything. 
 [Docker](https://docs.docker.com/get-started/get-docker/), about 2 GB of disk and 4 GB of memory.
 
 1. Get the program: `git clone https://github.com/orcamedia/plan2tour.git`, then go into the folder `plan2tour`.
-2. Copy `docker/example.env` to `.env` and set `PLAN2TOUR_PASSWORD`, at least 10 characters.
+2. Copy `docker/example.env` to `.env` and set `DRAFTTOUR_PASSWORD`, at least 10 characters.
 3. Run `docker compose up -d --build`. The first time takes several minutes.
 4. Open `http://` followed by the server's name or address and `:8080`, such as `http://192.168.1.20:8080`. Enter your name and
    the team password.
@@ -1240,15 +1243,15 @@ One server can run Studio for the whole firm, so nobody else installs anything. 
 - **Everyone with the password can open and change everything.** There are no separate rights yet. Names are typed in, not checked.
   Change the password in `.env` and run step 3 again to sign everybody out.
 - **Data** is in the folder `data` beside the program: projects, backups and firm details. Copy that folder to back it up. To move
-  your own projects in, copy the `projects` and `firm` folders from `Documents/Plan2tour` into it before the first start.
+  your own projects in, copy the `projects` and `firm` folders from `Documents/DraftTour` into it before the first start.
 - **Update:** `git pull`, then step 3 again. Open pages can go on and save afterwards.
 - **Outside the office**, use a secure address, because without it the password can be read on the way. Point a domain name to the
-  server, open ports 80 and 443, set `PLAN2TOUR_DOMAIN` and `PLAN2TOUR_PORT=127.0.0.1:8080` in `.env`, and run
+  server, open ports 80 and 443, set `DRAFTTOUR_DOMAIN` and `DRAFTTOUR_PORT=127.0.0.1:8080` in `.env`, and run
   `docker compose --profile https up -d --build`. The certificate is made and renewed by itself. A VPN works too.
 - **Not included:** Blender, so **Make realistic light** is off. Someone with Blender can run `build.py NAME --bake` on a copy of
   the project and put its `light` folder back. Publishing to GitHub, **View on headset**, Ollama and DWG files are not
   available either; save a DWG as DXF first.
-- **Without Docker:** `PLAN2TOUR_PASSWORD='...' .venv/bin/python build.py --serve 8080` does the same on a computer where the program is
+- **Without Docker:** `DRAFTTOUR_PASSWORD='...' .venv/bin/python build.py --serve 8080` does the same on a computer where the program is
   installed.
 
 ## Make the Mac app
@@ -1261,14 +1264,14 @@ On a Mac with [uv](https://docs.astral.sh/uv/) and Apple's Command Line Tools (`
 The disk image, about 190 MB, is written to `dist/`. It contains Python, the packages, Node, the renderer and the three examples. Only
 files that are in git are put in, never your own projects. The app runs on macOS 14 or newer.
 
-`mac/Plan2tour.swift` is the app itself: a window that starts `build.py --studio --app`, shows Studio in the web view of
-macOS, which is Safari's engine, and stops it again. What Studio says is in `~/Library/Logs/Plan2tour.log`.
-Start the app with `PLAN2TOUR_INSPECT=1` in its environment to look at its pages with Safari's Web Inspector.
+`mac/DraftTour.swift` is the app itself: a window that starts `build.py --studio --app`, shows Studio in the web view of
+macOS, which is Safari's engine, and stops it again. What Studio says is in `~/Library/Logs/DraftTour.log`.
+Start the app with `DRAFTTOUR_INSPECT=1` in its environment to look at its pages with Safari's Web Inspector.
 
 To try the window as a person would, make an app that a script can drive, and run the script on it:
 
     mac/build.sh arm64 check
-    .venv/bin/python tests/app_window.py /path/it/printed/Plan2tour.app
+    .venv/bin/python tests/app_window.py /path/it/printed/DraftTour.app
 
 It opens a project, chooses a file, downloads, opens a tour, and checks every question the app asks before work is lost.
 The window shows on your screen meanwhile. This app gets no disk image, because it is not for giving away.
@@ -1279,15 +1282,15 @@ GitHub does this for every pull request: see `.github/workflows/windows.yml`. On
 [uv](https://docs.astral.sh/uv/), git, [Inno Setup 6](https://jrsoftware.org/isinfo.php) and a C++ compiler (g++ or clang++), run `windows/build.ps1` in
 PowerShell 7. The installer is written to `dist/`.
 
-`windows/Plan2tour.cs` is the window, `Plan2tour.iss` the installer. The window shows Studio with WebView2, which is the engine of
+`windows/DraftTour.cs` is the window, `DraftTour.iss` the installer. The window shows Studio with WebView2, which is the engine of
 Microsoft Edge. The build downloads Microsoft's library for it, checks that it is the expected file, and puts it beside the app with its
-licence. What Studio says is in `%LOCALAPPDATA%\Plan2tour\log.txt`. Start the app with `PLAN2TOUR_INSPECT=1` in its environment to look
+licence. What Studio says is in `%LOCALAPPDATA%\DraftTour\log.txt`. Start the app with `DRAFTTOUR_INSPECT=1` in its environment to look
 at its pages with the developer tools (F12).
 
 The same script as on the Mac tries the window as a person would. It needs an app that a script can drive, beside the installed one:
 
-    windows/build.ps1 -Check "$env:LOCALAPPDATA\Programs\Plan2tour\Plan2tour-check.exe"
-    python tests/app_window.py "$env:LOCALAPPDATA\Programs\Plan2tour\Plan2tour-check.exe"
+    windows/build.ps1 -Check "$env:LOCALAPPDATA\Programs\DraftTour\DraftTour-check.exe"
+    python tests/app_window.py "$env:LOCALAPPDATA\Programs\DraftTour\DraftTour-check.exe"
 
 `windows/try.ps1` starts the installed app itself, and also once with Studio in the browser.
 To try a finished Mac or Windows app from start to end, run `tests/packaged.py`.
@@ -1298,10 +1301,10 @@ MIT, see [LICENSE](LICENSE). Copyright 2026 Orca Media Group.
 
 Contributors: Ibrahim Areef, Hamdhoon W.
 
-The beds, sofas, wardrobe, nightstand, bar stool and kitchen units in `plan2tour/library` were made for this kit by `make.py` in
+The beds, sofas, wardrobe, nightstand, bar stool and kitchen units in `drafttour/library` were made for this kit by `make.py` in
 that folder, with fabric and wood patterns from [Poly Haven](https://polyhaven.com). The other models come from Poly Haven and were made
 lighter for the web. Everything from Poly Haven is [CC0](https://polyhaven.com/license), free for any use. Thanks to Amin, Caspian Fortune, James Ray Cock, John Malcolm, Jorge Camacho, Kirill Sannikov, Kuutti Siitonen, Mateusz Sadek, Oliver Harries, Patrik Pangerl, Rico Cilliers, Serhii Khromov, Tina, Ulan Cabanilla, Vibrant Nordic, and for the patterns colormass, Rico Cilliers and Jenelle van Heerden.
 
-Includes [three.js](https://threejs.org) (MIT, `plan2tour/vendor/LICENSE`) and the font
-[Instrument Sans](https://github.com/Instrument/instrument-sans) (SIL Open Font License, `plan2tour/vendor/instrument-sans/OFL.txt`). Parts of the
+Includes [three.js](https://threejs.org) (MIT, `drafttour/vendor/LICENSE`) and the font
+[Instrument Sans](https://github.com/Instrument/instrument-sans) (SIL Open Font License, `drafttour/vendor/instrument-sans/OFL.txt`). Parts of the
 viewer's page and styling are adapted from the `floorplan-walkthrough` skill by Hamdhoon W, used with permission.

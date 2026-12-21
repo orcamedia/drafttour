@@ -35,7 +35,7 @@ if [[ "$1" == venv ]]; then mkdir -p .venv/bin; printf '#!/bin/bash\\nexec "{sys
 
     def start(self, *args, **env):
         self.log.write_text('', encoding='utf-8')
-        done = subprocess.run(['bash', self.app / 'Open Studio.command', *args], capture_output=True, text=True, encoding='utf-8', env={**os.environ, 'PLAN2TOUR_PYTHON': '', **env})
+        done = subprocess.run(['bash', self.app / 'Open Studio.command', *args], capture_output=True, text=True, encoding='utf-8', env={**os.environ, 'DRAFTTOUR_PYTHON': '', **env})
         return done, [q.split(' -')[0] for q in self.log.read_text(encoding='utf-8').splitlines()]
 
     def test_first_and_later_starts(self):
@@ -63,7 +63,7 @@ if [[ "$1" == venv ]]; then mkdir -p .venv/bin; printf '#!/bin/bash\\nexec "{sys
         self.assertEqual((done.returncode, calls), (0, ['venv', 'pip install']), done.stderr)
 
     def test_own_python(self):
-        done, calls = self.start(PLAN2TOUR_PYTHON=sys.executable)
+        done, calls = self.start(DRAFTTOUR_PYTHON=sys.executable)
         self.assertEqual((done.returncode, calls), (0, []))
         self.assertFalse((self.app / '.venv').exists())
 

@@ -3,7 +3,7 @@ import tempfile
 import unittest
 import ezdxf
 import yaml
-from plan2tour import cad, model, web
+from drafttour import cad, model, web
 
 
 class PlanTests(unittest.TestCase):

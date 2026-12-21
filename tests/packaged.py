@@ -1,7 +1,7 @@
 """Try a finished Mac or Windows app as a person would, with nothing from this computer's own setup.
 
-    python tests/packaged.py "/Applications/Plan2tour.app/Contents/Resources"
-    python tests/packaged.py "%LOCALAPPDATA%\\Programs\\Plan2tour"
+    python tests/packaged.py "/Applications/DraftTour.app/Contents/Resources"
+    python tests/packaged.py "%LOCALAPPDATA%\\Programs\\DraftTour"
 
 Needs Playwright with Chromium. It is not part of the normal tests.
 """
@@ -24,8 +24,8 @@ def main(inside):
         home = Path(folder) / 'Büro’s folder'
         keep = ('SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP', 'TMPDIR', 'LOCALAPPDATA', 'USERPROFILE', 'PROGRAMFILES', 'PROGRAMFILES(X86)', 'HOME')
         env = {k: os.environ[k] for k in keep if k in os.environ}
-        env.update(PATH=f'{os.environ["SYSTEMROOT"]}\\System32' if windows else '/usr/bin:/bin:/usr/sbin:/sbin', PLAN2TOUR_HOME=str(home),
-                   MPLCONFIGDIR=str(Path(folder) / 'matplotlib'), PLAN2TOUR_TRACE=str(inside / ('trace.exe' if windows else 'trace')), NODE=str(node))
+        env.update(PATH=f'{os.environ["SYSTEMROOT"]}\\System32' if windows else '/usr/bin:/bin:/usr/sbin:/sbin', DRAFTTOUR_HOME=str(home),
+                   MPLCONFIGDIR=str(Path(folder) / 'matplotlib'), DRAFTTOUR_TRACE=str(inside / ('trace.exe' if windows else 'trace')), NODE=str(node))
         with open(Path(folder) / 'log.txt', 'w+', encoding='utf-8') as log, \
                 subprocess.Popen([python, '-s', '-E', '-B', '-u', '-X', 'utf8', 'build.py', '--studio', '--app'], cwd=inside / 'program', env=env, stdin=subprocess.PIPE,
                                  stdout=subprocess.PIPE, stderr=log, text=True, encoding='utf-8') as studio:

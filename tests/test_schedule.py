@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from plan2tour import model, schedule
+from drafttour import model, schedule
 
 
 class Schedule(unittest.TestCase):

@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from plan2tour import model, web
+from drafttour import model, web
 
 SLOW = """() => { const real = requestAnimationFrame; window.requestAnimationFrame = f => real(t => { const end = performance.now() + window.delay; while (performance.now() < end); f(t); }); window.delay = 0; }"""
 

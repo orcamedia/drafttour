@@ -5,8 +5,8 @@ set -eu
 cd "$(dirname "$0")"
 export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
 
-if [[ -n "${PLAN2TOUR_PYTHON:-}" ]]; then                  # your own Python: nothing is installed
-  exec "$PLAN2TOUR_PYTHON" build.py --studio "$@"
+if [[ -n "${DRAFTTOUR_PYTHON:=${PLAN2TOUR_PYTHON:-}}" ]]; then                  # your own Python: nothing is installed
+  exec "$DRAFTTOUR_PYTHON" build.py --studio "$@"
 fi
 python=.venv/bin/python
 
@@ -55,7 +55,7 @@ get_uv() {                                                 # uv installs Python 
 }
 
 if ! works || ! complete; then
-  [[ -w . ]] || stop "Studio cannot write to $PWD. Move the plan2tour folder somewhere else, such as your home folder."
+  [[ -w . ]] || stop "Studio cannot write to $PWD. Move the DraftTour folder somewhere else, such as your home folder."
   if works; then
     echo "Updating the parts Studio needs. This needs the internet."
   else

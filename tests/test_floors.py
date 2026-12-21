@@ -12,7 +12,7 @@ from shapely.geometry import LineString, Point, Polygon
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from plan2tour import cad, dxf, lifts, model, stairs, web
+from drafttour import cad, dxf, lifts, model, stairs, web
 
 HOUSE = ROOT / 'projects/reef-house/plan.yaml'
 
@@ -59,7 +59,7 @@ class House(unittest.TestCase):
     def test_editor_stairs_match_build(self):
         cases = [dict(at=[100, 200, 4300, 4100], shape=shape, up=up, turn=turn, width=900)
                  for shape in ('straight', 'l', 'u') for up in stairs.AHEAD for turn in ('left', 'right')]
-        js = ROOT / 'plan2tour/editor'
+        js = ROOT / 'drafttour/editor'
         code = (js / 'angles.js').read_text(encoding='utf-8') + (js / 'measure.js').read_text(encoding='utf-8')
         code += (js / 'stairs.js').read_text(encoding='utf-8') + """
 const faces=['up','down','left','right'];
@@ -80,7 +80,7 @@ console.log(JSON.stringify(JSON.parse(process.argv[1]).map(s=>staircase(s,3150))
     def test_editor_spirals_match_build(self):
         cases = [dict(at=[100, 200, 1900, 2100], shape='spiral', up=up, turn=turn, **({'leave': leave} if leave else {}))
                  for up in stairs.AHEAD for turn in ('left', 'right') for leave in (None, *stairs.AHEAD)]
-        js = ROOT / 'plan2tour/editor'
+        js = ROOT / 'drafttour/editor'
         code = ''.join((js / f'{n}.js').read_text(encoding='utf-8') for n in ('angles', 'shape', 'measure', 'stairs')) + """
 const faces=['up','down','left','right'];
 console.log(JSON.stringify(JSON.parse(process.argv.at(-1)).map(s=>{const t=staircase(s,3150);return {...t,opening:stairOpening(t)};})));

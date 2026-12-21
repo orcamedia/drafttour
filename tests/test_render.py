@@ -7,7 +7,7 @@ from pathlib import Path
 
 from PIL import Image, ImageStat
 
-from plan2tour import model, render
+from drafttour import model, render
 
 ROOT = Path(__file__).resolve().parents[1]
 

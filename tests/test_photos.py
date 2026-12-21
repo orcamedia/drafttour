@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from plan2tour import model, output, photos, studio, web
+from drafttour import model, output, photos, studio, web
 
 PROJECTS = Path(__file__).resolve().parents[1] / 'projects'
 

@@ -1,10 +1,10 @@
 """Try the window of the Mac or Windows app as a person would: Studio inside it, files in and out, and the questions before work is lost.
 
     mac/build.sh arm64 check                       # prints where the app is
-    python tests/app_window.py /path/to/Plan2tour.app
+    python tests/app_window.py /path/to/DraftTour.app
 
-    windows/build.ps1 -Check "$env:LOCALAPPDATA\\Programs\\Plan2tour\\Plan2tour-check.exe"       # beside the installed app
-    python tests/app_window.py "$env:LOCALAPPDATA\\Programs\\Plan2tour\\Plan2tour-check.exe"
+    windows/build.ps1 -Check "$env:LOCALAPPDATA\\Programs\\DraftTour\\DraftTour-check.exe"       # beside the installed app
+    python tests/app_window.py "$env:LOCALAPPDATA\\Programs\\DraftTour\\DraftTour-check.exe"
 
 The app has to be built for this. Only then can this script press its buttons and answer its questions.
 Its window shows on the screen meanwhile, without taking the keyboard. A second argument names a folder for pictures of it.
@@ -35,8 +35,8 @@ class Window:
         for old in ('in', 'out'):
             (self.box / old).unlink(missing_ok=True)
         self.answers()
-        env = dict(os.environ, PLAN2TOUR_CHECK=str(self.box), PLAN2TOUR_HOME=str(self.folder / 'home'))
-        program = Path(app) / 'Contents/MacOS/Plan2tour' if MAC else Path(app)
+        env = dict(os.environ, DRAFTTOUR_CHECK=str(self.box), DRAFTTOUR_HOME=str(self.folder / 'home'))
+        program = Path(app) / 'Contents/MacOS/DraftTour' if MAC else Path(app)
         self.process = subprocess.Popen([program], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def send(self, word, rest='', seconds=60):
@@ -153,7 +153,7 @@ def told(w, pictures):
             (pictures / 'failed.png').write_bytes(w.shot('failed.png').read_bytes())
     except (SystemExit, OSError):
         pass
-    log = Path.home() / 'Library/Logs/Plan2tour.log' if MAC else w.box / 'data/log.txt'
+    log = Path.home() / 'Library/Logs/DraftTour.log' if MAC else w.box / 'data/log.txt'
     if log.exists():
         print('Studio said last:\n' + '\n'.join(log.read_text(encoding='utf-8', errors='replace').splitlines()[-25:]), flush=True)
 
@@ -185,9 +185,9 @@ def run(w, pictures):
     keep('1-starting.png')
     w.until('the list of projects', lambda: not w.state()['waiting'], 90)
     state = w.state()
-    assert state['title'] == 'Plan2tour · Projects' and state['url'].startswith('http://127.0.0.1:'), state
+    assert state['title'] == 'DraftTour · Projects' and state['url'].startswith('http://127.0.0.1:'), state
     agent = w.js('return navigator.userAgent')
-    assert 'Plan2tour' in agent and ('Chrome' not in agent if MAC else 'Edg/' in agent), agent
+    assert 'DraftTour' in agent and ('Chrome' not in agent if MAC else 'Edg/' in agent), agent
     assert w.js('return !!document.createElement("canvas").getContext("webgl2")'), 'no 3D in this window'
     keep('2-projects.png')
     said(f'Studio shows its projects in the window after {time.monotonic() - started:.1f} s')
@@ -199,7 +199,7 @@ def run(w, pictures):
     w.click('saveGo')
     w.until('the copy called Villa', lambda: w.js(ON_PLAN))
     assert w.js('return unsavedWork()') is False
-    assert w.state()['title'] == 'Plan2tour · Drafting studio'
+    assert w.state()['title'] == 'DraftTour · Drafting studio'
     time.sleep(1.5)
     keep('3-editor.png')
     said('a copy of the example opens in the editor')
@@ -238,7 +238,7 @@ def run(w, pictures):
     w.answers(quit=False, leave=False)
     w.send('close')
     w.until('the question before closing', lambda: w.asked('quit'), 10)
-    assert w.asked('quit')[-1] == 'Quit Plan2tour? Your plan has changes that are not saved.', w.asked('quit')
+    assert w.asked('quit')[-1] == 'Quit DraftTour? Your plan has changes that are not saved.', w.asked('quit')
     time.sleep(0.5)
     assert w.state()['running'] and w.process.poll() is None
     said('closing the window with unsaved changes asks, and Cancel keeps everything')
@@ -286,7 +286,7 @@ def run(w, pictures):
         w.js(f'const a=document.createElement("a");a.href="{HELP}";a.target="{tab}";document.body.append(a);setTimeout(()=>{{a.click();a.remove()}},30)')
         w.until('the address for the browser', lambda: len(w.asked('outside')) == (2 if tab else 1), 10)
     if MAC:
-        assert w.send('menu', 'Plan2tour Help') == 'done'
+        assert w.send('menu', 'DraftTour Help') == 'done'
     assert set(w.asked('outside')) == {HELP} and w.js('return location.pathname') == '/p/villa/', w.asked('outside')
     assert not w.state()['previews']
     said('a web address is handed to the browser')
@@ -300,11 +300,11 @@ def run(w, pictures):
     job = w.until('the job to start', lambda: w.state()['job'], 30)
     before = len(w.asked('quit'))
     if MAC:
-        assert w.send('menu', 'Quit Plan2tour') == 'done'
+        assert w.send('menu', 'Quit DraftTour') == 'done'
     else:
         w.send('close')
     w.until('the question before quitting', lambda: len(w.asked('quit')) > before, 10)
-    assert w.asked('quit')[-1] == f'Quit Plan2tour? “{job}” is still running and stops here.', w.asked('quit')
+    assert w.asked('quit')[-1] == f'Quit DraftTour? “{job}” is still running and stops here.', w.asked('quit')
     assert w.state()['running']
     w.click('jobStop')
     w.until('the job to stop', lambda: not w.state()['job'], 60)
@@ -329,7 +329,7 @@ def run(w, pictures):
     upload('mac/icon.png')
     stop(w.state()['pid'])
     w.until('the notice that Studio stopped', lambda: w.asked('alert'), 15)
-    assert w.asked('alert') == ['Studio stopped Your plan has changes that are not saved. Choose Export YAML to keep them, then close Plan2tour and open it again.'], w.asked('alert')
+    assert w.asked('alert') == ['Studio stopped Your plan has changes that are not saved. Choose Export YAML to keep them, then close DraftTour and open it again.'], w.asked('alert')
     state = w.state()
     assert not state['waiting'] and not state['running'] and w.js('return unsavedWork()'), state
     keep('7-stopped-with-changes.png')
@@ -337,7 +337,7 @@ def run(w, pictures):
     w.answers(save=str(w.saved), quit=False)
     w.send('close')
     w.until('the question before closing', lambda: len(w.asked('quit')) > before, 10)
-    assert w.asked('quit')[-1] == 'Quit Plan2tour? Your plan has changes that are not saved.', w.asked('quit')
+    assert w.asked('quit')[-1] == 'Quit DraftTour? Your plan has changes that are not saved.', w.asked('quit')
     time.sleep(0.5)
     assert w.process.poll() is None
     (w.saved / 'draft.yaml').unlink()
@@ -354,7 +354,7 @@ def again(w, pictures):
     pid = w.state()['pid']
     assert runs(pid)
     w.answers(quit=False)                                  # a question would keep the app open
-    w.post('menu', 'Quit Plan2tour') if MAC else w.post('close')
+    w.post('menu', 'Quit DraftTour') if MAC else w.post('close')
     w.gone()
     time.sleep(0.5)
     if runs(pid):
