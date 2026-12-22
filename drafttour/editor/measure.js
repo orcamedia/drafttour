@@ -19,7 +19,7 @@ const sections=()=>plan.rooms.flatMap((room,i)=>room.shape?[{id:'room-'+i+'-0',i
 const annotations=()=>(plan.dimensions||[]).map((dim,i)=>({
   id:'dim-'+i,i,dim,name:(dim.between?'Angled ':dim.down?'Vertical ':'Horizontal ')+(i+1)
 }));
-const entries=()=>layer==='services'?serviceEntries():layer==='rooms'?sections():layer==='dimensions'?annotations():layer==='outline'?outlineParts():records();
+const entries=()=>layer==='services'?serviceEntries():layer==='rooms'?sections():layer==='dimensions'?[...annotations(),...noteEntries()]:layer==='outline'?outlineParts():records();
 const middle=([x,y,b,d])=>[(x+b)/2,(y+d)/2];
 const inBox=([x,y,b,d],[u,v])=>x<=u&&u<=b&&y<=v&&v<=d;
 const extent=(rects,k)=>Math.max(...rects.map(r=>r[k+2]))-Math.min(...rects.map(r=>r[k]));
@@ -166,6 +166,7 @@ function shiftMeasure(o,handle,dx,dy){
       b+(handle.includes('e')?dx:0),d+(handle.includes('s')?dy:0)
     ]:slide(o.box,dx,dy));
   }
+  if(o.note) return shiftNote(o,handle,dx,dy);
   if(o.dim.between){
     const points=o.dim.between.slice(),{out,off}=between(o.dim);
     if(!handle) return setBetween(o,points,Math.round(off+dot(out,[dx,dy])));
@@ -186,6 +187,7 @@ function measureValues(o){
     const [left,top,right,bottom]=o.box;
     return {left,top,width:right-left,depth:bottom-top};
   }
+  if(o.note) return noteValues(o);
   if(o.dim.between){
     const [x1,y1,x2,y2]=o.dim.between;
     return {length:o.dim.mm,offset:between(o.dim).off,x1,y1,x2,y2};
@@ -197,7 +199,7 @@ function measureValues(o){
 function syncMeasure(o){
   if(layer==='services')return syncService(o);
   const values=measureValues(o);
-  $('selection').textContent=layer==='outline'?o.name+' · '+ringArea(plan.outline).toFixed(1)+' m² in all':o.room?Math.round(o.box[2]-o.box[0])+' × '+Math.round(o.box[3]-o.box[1])+' mm · '+areaOf(o.room).toFixed(2)+' m²':rulerLength(values.length)+' · Edit in mm';
+  $('selection').textContent=layer==='outline'?o.name+' · '+ringArea(plan.outline).toFixed(1)+' m² in all':o.room?Math.round(o.box[2]-o.box[0])+' × '+Math.round(o.box[3]-o.box[1])+' mm · '+areaOf(o.room).toFixed(2)+' m²':o.note?'Text note · Letters '+tenth((o.note.height||NOTE_HEIGHT)/75)+' mm tall on the sheet':rulerLength(values.length)+' · Edit in mm';
   for(const [key,value] of Object.entries(values)) if($('m-'+key)) $('m-'+key).value=value;
 }
 // The name of a room, the short one the tour shows where space is tight, and its floor.
@@ -240,9 +242,9 @@ function measureFields(o){
   if(layer==='services')return serviceFields(o);
   const input=k=>'<label>'+title(k)+'<input type="number" step="any" id="m-'+k+'"></label>';
   const keys=Object.keys(measureValues(o));
-  $('fields').innerHTML=(o.room?roomFields(o.room):'')+'<div class="numbers">'+keys.map(input).join('')+'</div>'+
+  $('fields').innerHTML=(o.room?roomFields(o.room):o.note?noteFields(o):'')+'<div class="numbers">'+keys.map(input).join('')+'</div>'+
     (layer==='outline'?outlineButtons(o):o.shape?'<p>Drag a corner handle to change the shape.</p>':o.room?'<div class="row"><button id="extend">Add part</button>'+(o.room.rects.length>1?'<button id="remove">Remove part</button>':'')+'</div>':
-      '<button id="remove">Delete dimension</button>')+(o.room?ceilingFields(o.room):'');
+      o.note?noteButtons(o):'<button id="remove">Delete dimension</button>')+(o.room?ceilingFields(o.room):'');
   syncMeasure(o);
   for(const key of keys) $('m-'+key).onchange=()=>{
     const q=current(), values=measureValues(q), value=$('m-'+key).valueAsNumber;
@@ -259,7 +261,8 @@ function measureFields(o){
       else if(q.room){
         const {left,top,width,depth}=values;
         ok=setBox(q,[left,top,left+width,top+depth]);
-      }else if(q.dim.between){
+      }else if(q.note) ok=setNoteValues(q,values);
+      else if(q.dim.between){
         const {ends:[[a,b]],along}=between(q.dim), tenth=v=>Math.round(v*10)/10;
         ok=values.length>0&&setBetween(q,key==='length'?[a,b,tenth(a+along[0]*value),tenth(b+along[1]*value)]:[values.x1,values.y1,values.x2,values.y2],values.offset);
       }else{
@@ -274,6 +277,7 @@ function measureFields(o){
     syncMeasure(current()); historyButtons(); draw();
   };
   if(layer==='outline') return wireOutline();
+  if(o.note) return wireNote();
   if(o.room){wireRoom(o);wireCeiling(o);}
   if(o.shape) return;
   if(o.room) $('extend').onclick=()=>edit(()=>{
@@ -291,10 +295,14 @@ function measureFields(o){
     }else{plan.dimensions.splice(q.i,1);selected='';}
   });
 }
-const measureError=o=>layer==='services'?'Use distinct endpoints, straight light runs over 100 mm or panels over 200 × 100 mm':layer==='outline'?outlineError:o.room?'Keep a positive rectangle inside the footprint':'Use distinct endpoints and a positive length';
+const measureError=o=>layer==='services'?'Use distinct endpoints, straight light runs over 100 mm or panels over 200 × 100 mm':layer==='outline'?outlineError:o.room?'Keep a positive rectangle inside the footprint':o.note?noteError:'Use distinct endpoints and a positive length';
 let dimPadding=0;
 function fitDimensions(){
   dimPadding=span*.12;
+  for(const note of plan.labels||[]){
+    const [x,y,b,d]=noteBox(note), [u,v]=note.to||note.at;
+    dimPadding=Math.max(dimPadding,span*.06+Math.max(-x,-y,b-X,d-Y,-u,-v,u-X,v-Y));
+  }
   for(const dim of plan.dimensions||[]){
     if(dim.between){
       for(const [x,y] of between(dim).drawn) dimPadding=Math.max(dimPadding,span*.06+Math.max(-x,-y,x-X,y-Y));
@@ -334,7 +342,7 @@ function layerHint(){
   if(layer==='services')return 'Place points or draw routes · Select a symbol to edit';
   if(walking&&layer==='objects') return walkHint;
   return layer==='outline'?'Drag an edge or a corner of the building':layer==='rooms'?'Drag a room or resize with the handles · Walls stay fixed':
-    layer==='dimensions'?'Drag a line to reposition it or an endpoint to change its length':
+    layer==='dimensions'?'Drag a line or a note to move it, or an endpoint to change a length':
     'Drag an object to move · Shift-click to select several · Drag empty space to pan';
 }
 function addDimension(axis){
@@ -370,7 +378,8 @@ function measureOverlay(){
       if(active&&o.shape) o.shape.forEach(([i,j],k)=>{svg+=handle(i,j,'c'+k,'move');});
       else if(active) for(const [h,i,j,c] of [['n',u,y,'ns'],['s',u,d,'ns'],['e',b,v,'ew'],['w',x,v,'ew'],
         ['nw',x,y,'nwse'],['ne',b,y,'nesw'],['se',b,d,'nwse'],['sw',x,d,'nesw']]) svg+=handle(i,j,h,c+'-resize');
-    }else if(o.dim.between){
+    }else if(o.note) svg=noteOverlay(o,active,px,handle);
+    else if(o.dim.between){
       const {drawn:[p,q],ends:[r,s],along}=between(o.dim), tilt=Math.atan(along[1]/along[0])*180/Math.PI;
       svg=`<path d="M${r}L${p}M${s}L${q}" stroke="${color}" opacity=".45" stroke-width="${px}" pointer-events="none"/>
         <path d="M${p}L${q}" stroke="transparent" stroke-width="${16*px}"/>

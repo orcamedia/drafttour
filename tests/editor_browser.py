@@ -12,6 +12,7 @@ import unittest
 from unittest.mock import patch
 from http.server import ThreadingHTTPServer
 
+import ezdxf
 from playwright.sync_api import expect, sync_playwright
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 from shapely.geometry import Polygon
@@ -2542,6 +2543,141 @@ class EditorBrowser(unittest.TestCase):
             draft = yaml.safe_load(page.evaluate('planYaml()'))
             model.parse(copy.deepcopy(draft), starter)
             self.assertEqual(page.evaluate('planYaml()'), before)   # nothing of it is saved
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_text_notes(self):
+        """A note is written on the plan, with or without an arrow, then moved, changed and removed. It is saved and drawn on the sheet."""
+        root = Path(__file__).resolve().parents[1]
+        starter = root / 'projects' / '_starter' / 'plan.yaml'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            browser = launch(runtime)
+            errors = []
+            def opened(plan):
+                editor.write(plan, base / 'editor.html')
+                page = browser.new_page(viewport={'width': 1440, 'height': 900})
+                page.on('pageerror', errors.append)
+                page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
+                page.set_default_timeout(5000)
+                return page
+            page = opened(model.load(starter))
+            at = lambda x, y: page.evaluate('([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(drawing.getScreenCTM());return [p.x,p.y]}', [x, y])
+            notes = lambda: page.evaluate('plan.labels||null')
+            def tap(x, y):
+                page.mouse.move(*at(x, y))
+                page.mouse.click(*at(x, y))
+            def dragged(a, b):
+                page.mouse.move(*at(*a))
+                page.mouse.down()
+                page.mouse.move(*at(*b), steps=4)
+                page.mouse.up()
+            hint = lambda text: expect(page.locator('#hint')).to_have_text(text)
+            # T takes the text tool from any layer; Escape puts it down
+            page.focus('#stage')
+            page.keyboard.press('t')
+            hint('Pick where the text goes')
+            self.assertEqual(page.evaluate('[layer,ruler.kind,$("ruler-note").getAttribute("aria-pressed")]'), ['dimensions', 'note', 'true'])
+            page.keyboard.press('Escape')
+            self.assertEqual(page.evaluate('[ruler,plan.labels||null,past.length]'), [None, None, 0])
+            # one tap puts the note down, on the grid, and the words are typed straight away: they show on the plan as they are typed
+            page.click('#ruler-note')
+            tap(2512, 2004)
+            hint('Type the note · Drag it to move it')
+            expect(page.locator('#noteText')).to_be_focused()
+            self.assertEqual([notes(), page.evaluate('[selected,past.length,ruler]')], [[dict(text='Note', at=[2500, 2000])], ['note-0', 1, None]])
+            page.keyboard.type('Timber <floor>')
+            self.assertEqual([notes()[0]['text'], page.locator('#drawing text', has_text='Timber <floor>').count()], ['Note', 1])
+            page.keyboard.press('Enter')
+            hint('Note changed')
+            expect(page.locator('#stage')).to_be_focused()
+            self.assertEqual([notes(), page.evaluate('past.length'), page.locator('#objects option:checked').text_content()],
+                             [[dict(text='Timber <floor>', at=[2500, 2000])], 2, 'Note 1 · Timber <floor>'])
+            page.fill('#noteText', '   ')
+            page.press('#noteText', 'Enter')
+            hint('Write the note, or delete it')
+            self.assertEqual([notes()[0]['text'], page.input_value('#noteText'), page.evaluate('past.length')], ['Timber <floor>', 'Timber <floor>', 2])
+            # with an arrow: first what it points at, which takes a corner of the plan, then where the text goes
+            page.click('#ruler-arrow')
+            hint('Pick what the arrow points at')
+            tap(4940, 3560)
+            expect(page.locator('#rulerReadout')).to_have_text('Pick where the text goes')
+            tap(6400, 2500)
+            expect(page.locator('#noteText')).to_be_focused()
+            page.keyboard.type('Sliding door')
+            page.keyboard.press('Enter')
+            self.assertEqual([notes()[1], page.evaluate('[selected,past.length]')], [dict(text='Sliding door', at=[6400, 2500], to=[4900, 3600]), ['note-1', 4]])
+            self.assertEqual(page.locator('#drawing polygon[fill="#007462"]').count(), 1)       # its arrowhead, in the colour of the selection
+            # the text is dragged and the arrow keeps its point; the point is dragged by its handle; the arrow keys move the text
+            dragged((6400, 2500), (6600, 2300))
+            self.assertEqual([notes()[1], page.evaluate('past.length')], [dict(text='Sliding door', at=[6600, 2300], to=[4900, 3600]), 5])
+            dragged((4900, 3600), (5200, 4000))
+            self.assertEqual([notes()[1]['to'], notes()[1]['at'], page.evaluate('past.length')], [[5200, 4000], [6600, 2300], 6])
+            page.keyboard.press('ArrowLeft')
+            self.assertEqual([notes()[1]['at'], notes()[1]['to']], [[6550, 2300], [5200, 4000]])
+            # the fields: position, the point of the arrow, and the height of the letters
+            self.assertEqual(page.evaluate('["x","y","height","arrow_x","arrow_y"].map(k=>$("m-"+k).valueAsNumber)'), [6550, 2300, 220, 5200, 4000])
+            expect(page.locator('#selection')).to_have_text('Text note · Letters 2.9 mm tall on the sheet')
+            page.fill('#m-height', '300')
+            page.press('#m-height', 'Enter')
+            self.assertEqual(notes()[1]['height'], 300)
+            expect(page.locator('#selection')).to_have_text('Text note · Letters 4 mm tall on the sheet')
+            page.fill('#m-height', '5')
+            page.press('#m-height', 'Enter')
+            hint('Use a letter height from 50 to 2000 mm')
+            self.assertEqual([notes()[1]['height'], page.evaluate('$("m-height").valueAsNumber')], [300, 300])
+            page.fill('#m-arrow_x', '5000')
+            page.press('#m-arrow_x', 'Enter')
+            self.assertEqual(notes()[1], dict(text='Sliding door', at=[6550, 2300], to=[5000, 4000], height=300))
+            # an arrow is taken away and given again; a double-click on a note goes to its words
+            page.click('#noteArrow')
+            hint('Arrow removed')
+            self.assertEqual([notes()[1], page.locator('#m-arrow_x').count(), page.locator('#noteArrow').text_content()], [dict(text='Sliding door', at=[6550, 2300], height=300), 0, 'Add arrow'])
+            page.click('#noteArrow')
+            hint('Drag the round handle to what the note is about')
+            self.assertEqual(len(notes()[1]['to']), 2)
+            page.click('#undo')
+            page.click('#undo')
+            self.assertEqual(notes()[1], dict(text='Sliding door', at=[6550, 2300], to=[5000, 4000], height=300))
+            page.mouse.dblclick(*at(2500, 2000))
+            expect(page.locator('#noteText')).to_be_focused()
+            self.assertEqual(page.evaluate('[selected,$("noteText").value]'), ['note-0', 'Timber <floor>'])
+            page.keyboard.press('Escape')
+            # notes show on the other layers, where they are not in the way of a click; they are saved, and the sheet draws them
+            page.click('#layer-objects')
+            self.assertEqual([page.locator('#drawing text', has_text=t).count() for t in ('Timber <floor>', 'Sliding door')], [1, 1])
+            tap(6550, 2300)
+            self.assertNotIn('note', page.evaluate('selected'))
+            draft = yaml.safe_load(page.evaluate('planYaml()'))
+            self.assertEqual(draft['labels'], [dict(text='Timber <floor>', at=[2500, 2000]), dict(text='Sliding door', at=[6550, 2300], to=[5000, 4000], height=300)])
+            built = model.parse(copy.deepcopy(draft), starter)
+            cad.draw(built, base, 'sheet')
+            space = ezdxf.readfile(base / 'sheet.dxf').modelspace()
+            self.assertEqual([sorted(e.dxf.text for e in space.query('TEXT[layer=="A-TEXT"]') if e.dxf.text in ('Timber <floor>', 'Sliding door')), len(space.query('HATCH[layer=="A-TEXT"]'))],
+                             [['Sliding door', 'Timber <floor>'], 1])
+            self.assertEqual(page.evaluate('[sheetScale(),noteTall(plan.labels[1])]'), [cad.fit(built), 300 * cad.fit(built) / 75])   # as large here as on the sheet
+            # the whole plan moved or made larger: notes go along, arrows too
+            self.assertEqual(page.evaluate('[movedPlan(plan,100,-50).labels[1],scaledPlan(plan,2).labels[1]]'),
+                             [dict(text='Sliding door', at=[6650, 2250], to=[5100, 3950], height=300), dict(text='Sliding door', at=[13100, 4600], to=[10000, 8000], height=300)])
+            # Delete removes the selected note; with the last one gone nothing is left in the plan
+            page.click('#layer-dimensions')
+            tap(2500, 2000)
+            self.assertEqual(page.evaluate('selected'), 'note-0')
+            page.keyboard.press('Delete')
+            self.assertEqual([n['text'] for n in notes()], ['Sliding door'])
+            page.select_option('#objects', 'note-0')
+            page.click('#remove')
+            self.assertEqual([notes(), 'labels' in yaml.safe_load(page.evaluate('planYaml()'))], [None, False])
+            page.click('#undo')
+            page.click('#undo')
+            self.assertEqual(len(notes()), 2)
+            (base / 'plan.yaml').write_text(page.evaluate('yaml()'), encoding='utf-8')
+            page.close()
+            # a plan that has notes opens with them
+            page = opened(model.load(base / 'plan.yaml'))
+            self.assertEqual([notes(), page.locator('#drawing text', has_text='Sliding door').count()], [draft['labels'], 1])
+            page.click('#layer-dimensions')
+            self.assertEqual(page.locator('#objects option', has_text='Note 2 · Sliding door').count(), 1)
             self.assertEqual(errors, [])
             browser.close()
 

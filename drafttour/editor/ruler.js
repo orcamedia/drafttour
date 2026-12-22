@@ -1,7 +1,7 @@
 // Temporary measurements live outside the plan. Only a placed dimension
 // enters the undo stack, using the same millimetre coordinates as the CAD sheet.
 let ruler=null;
-const rulerTools={tape:'Tape',area:'Area',across:'Horizontal',down:'Vertical',between:'Aligned'};
+const rulerTools={tape:'Tape',area:'Area',across:'Horizontal',down:'Vertical',between:'Aligned',note:'Text note',arrow:'Note with arrow'};
 function rulerLength(mm){
   if($('rulerUnits').value==='m')return +(mm/1000).toFixed(4)+' m';
   if($('rulerUnits').value==='ft'){
@@ -44,7 +44,7 @@ function rulerPoint(e,tool=ruler){
   const {points,kind,vertices,edges}=tool;
   const {x,y}=point(e),raw=[x,y],step=+$('snap').value||1;
   let at=raw.map(v=>Math.round(v/step)*step),hit='';
-  const placing=points.length===2&&kind!=='area'&&kind!=='tape';
+  const placing=points.length===2&&kind!=='area'&&kind!=='tape'||kind==='note'||kind==='arrow'&&points.length===1; // a line or a text is put down freely
   if(!placing&&$('rulerSnap').checked&&!e.altKey){
     let best=snapRadius();
     for(const p of vertices){
@@ -102,6 +102,7 @@ function stopRuler(){
 }
 function rulerPaint(){
   if(!ruler)return;
+  if(noteTools.includes(ruler.kind))return notePaint();
   const {points,kind,hover,done}=ruler,n=points.length,px=1/drawing.getScreenCTM().a;
   const area=kind==='area',tape=kind==='tape',placingLine=!area&&!tape&&n===2;
   const atCorner=area&&hover&&n&&[points[0],points.at(-1)].some(p=>gapTo(p,hover.at)<1);
@@ -153,6 +154,7 @@ function rulerPick(e){
   if(ruler.done){points.length=0;ruler.done=false;}
   const {at}=rulerPoint(e);
   ruler.hover=null;
+  if(noteTools.includes(kind))return notePick(at);
   if(kind==='area'&&points.length>=3&&gapTo(at,points[0])<snapRadius())return finishArea();
   if(points.length===2&&kind!=='area'){
     const dim=rulerDimension(kind,...points,at);

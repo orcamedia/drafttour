@@ -175,5 +175,10 @@ function planKey(e){
   if(key==='r') return press('rotate');
   if(key==='w') return press('drawWalls');
   if(key==='m') return press('measureNow');
+  if(key==='t'){
+    if(drag) return false;
+    chooseLayer('dimensions');startRuler('note');
+    return true;
+  }
   return false;
 }

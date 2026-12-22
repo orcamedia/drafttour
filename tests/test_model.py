@@ -61,6 +61,32 @@ class PlanTests(unittest.TestCase):
         self.assertTrue(dims[0].dxf.text.startswith('<>*'))
         self.assertIn('8000*', [t.dxf.text for t in dims[0].virtual_entities() if t.dxftype() == 'TEXT'] + [t.text for t in dims[0].virtual_entities() if t.dxftype() == 'MTEXT'])
 
+    def test_notes_on_the_sheet(self):
+        """A note is written on the sheet. With "to" it has an arrow: a line from the text and a filled head at the point."""
+        self.raw['labels'] = [dict(text='Timber floor', at=[2500, 2000]), dict(text='Sliding door', at=[6400, 2500], to=[4900, 3600], height=300),
+                              dict(text='Covers its own point', at=[3000, 4000], to=[3100, 4050]), dict(text='North boundary', at=[4000, -2500], to=[9500, -1000])]
+        plan = self.load()
+        self.assertEqual([[t.text, t.at, t.to, t.height] for t in plan.labels][:2], [['Timber floor', [2500, 2000], None, 220], ['Sliding door', [6400, 2500], [4900, 3600], 300]])
+        self.assertEqual([plan.extent[1], plan.extent[2]], [-2500, 9500])              # a note outside the building is on the sheet too
+        with tempfile.TemporaryDirectory() as folder:
+            cad.draw(plan, Path(folder), 'sheet', 75)
+            space = ezdxf.readfile(Path(folder) / 'sheet.dxf').modelspace()
+            written = {e.dxf.text: e.dxf.height for e in space.query('TEXT[layer=="A-TEXT"]')}
+            self.assertEqual([written[t] for t in ('Timber floor', 'Sliding door', 'North boundary')], [220, 300, 220])
+            lines = [(e.dxf.start, e.dxf.end) for e in space.query('LINE[layer=="A-TEXT"]')]
+            heads = [[tuple(round(v) for v in p[:2]) for p in h.paths[0].vertices] for h in space.query('HATCH[layer=="A-TEXT"]')]
+            self.assertEqual([len(lines), len(heads)], [2, 2])                         # no arrow for the note that covers its own point
+            self.assertEqual([h[0] for h in heads], [(4900, plan.depth - 3600), (9500, plan.depth + 1000)])   # each head ends at the point
+            start, end = lines[0]
+            self.assertTrue(4900 < end.x < start.x < 6400 and plan.depth - 3600 < end.y < start.y < plan.depth - 2500)   # from the text toward the point
+        for bad, said in (([1, 2, 3], r'label 1\.to: expected 2 numbers'), ('there', r'label 1\.to: expected 2 numbers')):
+            self.raw['labels'] = [dict(text='Note', at=[2500, 2000], to=bad)]
+            with self.subTest(to=bad), self.assertRaisesRegex(model.PlanError, said):
+                self.load()
+        self.raw['labels'] = [dict(text='Note', at=[2500])]
+        with self.assertRaisesRegex(model.PlanError, r'label 1\.at: expected 2 numbers'):
+            self.load()
+
     def test_doors_open(self):
         self.assertNotIn('doorsOpen', web.data(self.load(), self.load().floors))
         self.raw['doors_open'] = True

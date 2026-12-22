@@ -190,7 +190,20 @@ def draw(m, out, stem, scale=None):
         if r.label:
             text(r.label, *r.pin, r.label_height * K)
     for t in m.labels:
-        text(t.text, *t.at, t.height * K)
+        h = t.height * K
+        text(t.text, *t.at, h)
+        if not t.to: continue
+        # an arrow from the edge of the text to what the note is about; none while that point lies under the text
+        (x, d), (u, v) = t.at, t.to
+        dx, dd, wide, tall = u - x, v - d, max(h, len(t.text) * h * .8) / 2 + h * .3, h * 1.1
+        if abs(dx) <= wide and abs(dd) <= tall: continue
+        k = min(wide / abs(dx) if dx else math.inf, tall / abs(dd) if dd else math.inf)
+        a, b = x + dx * k, d + dd * k
+        reach = math.hypot(u - a, v - b) or 1
+        ax, ad, head = (u - a) / reach, (v - b) / reach, min(h * .8, reach)
+        bx, bd, sx, sd = u - ax * head, v - ad * head, -ad * head * .33, ax * head * .33
+        line(a, b, bx, bd, 'A-TEXT')
+        solid([[(u, v), (bx + sx, bd + sd), (bx - sx, bd - sd)]], 'A-TEXT')
     for l in m.lifts: text('LIFT', l.inside[0], (l.inner[1] + l.inside[1]) / 2, min(130 * K, (l.inner[2] - l.inner[0]) / 8))
     for r in m.over:
         p = r.hole.representative_point() if not r.hole.contains(r.hole.centroid) else r.hole.centroid
