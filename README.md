@@ -357,6 +357,12 @@ repeat the same step: that makes a row of desks. Ctrl+C, Ctrl+X and Ctrl+V copy,
 another floor. Delete or Backspace removes the selection. Other keys on the floor plan: R rotates the selected furniture
 or door, F fits the plan, + and − zoom, W draws walls and M measures. On a Mac, ⌘ works as Ctrl.
 
+Under **Lock and hide** in the sidebar, **Lock** keeps walls, doors and windows, or furniture from being selected: clicks,
+selection boxes and Ctrl+A pass over them, and they look faded. Lock the walls to drag a box over a room's furniture
+without taking the walls along. A locked door or window still moves with its wall. **Hide** takes a kind off the floor
+plan, in every layer, to see the rest more clearly. The 3D model, the walkthrough and the tour still show it. Adding
+something of a locked or hidden kind unlocks and shows that kind again. Neither setting is saved with the plan.
+
 A building with several floors has a floor menu.
 
 ### Compare design options

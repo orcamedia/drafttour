@@ -68,6 +68,7 @@ function restore(from,to){
   const state=from.pop();
   ({all,floor,selected,layer,sheetModel,models,designName,alternatives}=state);
   picked=state.picked||[];pickedAs=null;repeat=null;
+  letGoHeld();
   firstPoint=null;tracing=false;
   lightGesture=null;
   if(layer!=='objects'&&!canvas.hidden&&!walking) mode(false);
@@ -189,7 +190,9 @@ function refresh(){
   $('fitPlan').hidden=$('scaleFix').hidden=!sheetModel||!!M.grid||!!all.floors||!plan.walls.length;
   $('trace').setAttribute('aria-pressed',String(tracing));
   layerUI();
-  $('objects').replaceChildren(new Option(layer==='rooms'?'Select a room':layer==='outline'?'Select an edge or corner':layer==='dimensions'?'Select a dimension':'Select an object',''),...entries().map(o=>new Option(o.name,o.id)));
+  settleHolds();
+  holdButtons();
+  $('objects').replaceChildren(new Option(layer==='rooms'?'Select a room':layer==='outline'?'Select an edge or corner':layer==='dimensions'?'Select a dimension':'Select an object',''),...entries().filter(o=>layer!=='objects'||!isHeld(o.key)).map(o=>new Option(o.name,o.id)));
   $('objects').value=selected;
   fields();
   draw();
@@ -261,7 +264,7 @@ function draw(){
     referenceLayer()+
     structureSymbols()+
     `<g opacity="${measuring ? .38 : 1}" pointer-events="${measuring?'none':'auto'}">`+
-    list.map(q=>`<g data-id="${q.id}"><title>${q.name}</title>${symbol(q)}</g>`).join('')+'</g>'+
+    list.filter(q=>!isHidden(q.key)).map(q=>!measuring&&isLocked(q.key)?`<g opacity=".5" pointer-events="none">${symbol(q)}</g>`:`<g data-id="${q.id}"><title>${q.name}</title>${symbol(q)}</g>`).join('')+'</g>'+
     liftSymbols()+stairOverlay()+snapGuides(drag?.guides||[])+
     (firstPoint?`<circle cx="${firstPoint[0]}" cy="${firstPoint[1]}" r="${6/drawing.getScreenCTM().a}" fill="#d44d11"/>`:'')+
     (layer==='rooms'?'':plan.rooms.map(r=>label(...roomCentre(r),r.name)).join(''))+
@@ -385,6 +388,7 @@ drawing.onlostpointercapture=e=>{
   stairHold=null;if(drag?.id===e.pointerId) finishDrag(false);};
 $('objects').onchange=e=>{selected=e.target.value;refresh();};
 $('undo').onclick=()=>restore(past,future);
+for(const k of Object.keys(HOLDS)) for(const what of ['lock','hide']) $(what+'-'+k).onclick=()=>setHold(k,what);
 $('redo').onclick=()=>restore(future,past);
 $('library').replaceChildren(...['walls','angled','doors','windows','partitions',...Object.keys(shapes).filter(k=>!['chair','decor'].includes(k)).sort()].map(k=>new Option(types[k]||(k==='angled'?'Wall at an angle':title(k)),k)));
 $('library').value='sofa';
@@ -628,7 +632,7 @@ function mode(preview,live=false){
   drawing.style.display=preview?'none':'';
   if(preview && layer!=='objects'){
     layer='objects';selected='';layerUI();fields();
-    $('objects').replaceChildren(new Option('Select an object',''),...records().map(o=>new Option(o.name,o.id)));
+    $('objects').replaceChildren(new Option('Select an object',''),...records().filter(o=>!isHeld(o.key)).map(o=>new Option(o.name,o.id)));
   }
   for(const [id,active] of [['plan',!preview&&!live],['preview',preview],['walk',live]]){
     $(id).setAttribute('aria-pressed',String(active));

@@ -139,7 +139,7 @@ function pickMore(e){
 function pickBox(){
   const [a,b,c,d]=drag.box, x0=Math.min(a,c), x1=Math.max(a,c), y0=Math.min(b,d), y1=Math.max(b,d), touch=c<a;
   if(x1-x0<1&&y1-y0<1) return;
-  const inside=records().filter(o=>touch?o.x<=x1&&o.x+o.w>=x0&&o.y<=y1&&o.y+o.h>=y0:o.x>=x0&&o.x+o.w<=x1&&o.y>=y0&&o.y+o.h<=y1).map(o=>o.id);
+  const inside=records().filter(o=>!isHeld(o.key)&&(touch?o.x<=x1&&o.x+o.w>=x0&&o.y<=y1&&o.y+o.h>=y0:o.x>=x0&&o.x+o.w<=x1&&o.y>=y0&&o.y+o.h<=y1)).map(o=>o.id);
   pick([...new Set([...drag.keep,...inside])]);
   const n=picked.length||(selected?1:0);
   drag.hint=n?countOf(n)+' selected'+(n>1?' · Drag one to move them all':''):'Nothing in the box · Drag to the left to take what it touches';
@@ -157,7 +157,7 @@ function planKey(e){
   if(command){
     if(!(canvas.hidden||walking)||layer!=='objects'||e.shiftKey) return false;
     if(key==='a'){
-      pick(records().map(o=>o.id),selected);refresh();
+      pick(records().filter(o=>!isHeld(o.key)).map(o=>o.id),selected);refresh();
       $('hint').textContent=picked.length?countOf(picked.length)+' selected · Drag one to move them all':layerHint();
     }
     else if(key==='d') duplicateChosen();
