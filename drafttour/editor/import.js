@@ -562,6 +562,7 @@ function setupImport(){
   };
   $('opacity').oninput=draw;
   $('fitPlan').onclick=fitPlan;
+  $('findRooms').onclick=findRoomsAgain;
   $('correctScale').onclick=correctScale;
   $('removeRef').onclick=()=>edit(()=>{delete plan.reference;tracing=false;firstPoint=null;});
   $('trace').onclick=()=>{

@@ -65,7 +65,11 @@ function onFaces(points,xs,ys,reach){
     return to;
   });
   const out=snapped.map(p=>[merged[0].get(p[0]),merged[1].get(p[1])]);
-  const tidy=out.filter((p,i)=>{const q=out[(i+1)%out.length];return p[0]!==q[0]||p[1]!==q[1];});
-  const level=tidy.filter((p,i)=>{const a=tidy.at(i-1),b=tidy[(i+1)%tidy.length];return !(a[0]===p[0]&&p[0]===b[0]||a[1]===p[1]&&p[1]===b[1]);});
+  let level=out, n;
+  do{ // again after each time: a thin wall that ends in the room folds up to nothing
+    n=level.length;
+    const tidy=level.filter((p,i)=>{const q=level[(i+1)%level.length];return p[0]!==q[0]||p[1]!==q[1];});
+    level=tidy.filter((p,i)=>{const a=tidy.at(i-1),b=tidy[(i+1)%tidy.length];return !(a[0]===p[0]&&p[0]===b[0]||a[1]===p[1]&&p[1]===b[1]);});
+  }while(level.length<n);
   return level.length>=4&&level.every((p,i)=>{const q=level[(i+1)%level.length];return p[0]===q[0]||p[1]===q[1];})?level:null;
 }

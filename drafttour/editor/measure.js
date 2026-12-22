@@ -289,6 +289,8 @@ function layerUI(){
   else serviceTool=null;
   $('tools').hidden=layer!=='objects';
   $('dimTools').hidden=layer!=='dimensions';
+  $('roomTools').hidden=layer!=='rooms';
+  $('findRooms').disabled=!plan.walls.length;
   $('outlineTools').hidden=layer!=='outline';
   $('heading').textContent=layer==='services'?'Building services':layer==='objects'?'Plan objects':layer==='rooms'?'Room boundaries':layer==='outline'?'Outer footprint':'Dimensions';
 }
