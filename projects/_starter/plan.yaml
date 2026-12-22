@@ -58,6 +58,7 @@ partitions:                      # glass from floor to ceiling, with gaps to wal
 items:
   # types: bar basin bed bench box cabinet coffee_table counter cupboard decor desk divider fridge kitchen plant rug screen shelf sofa table wc
   # box is for anything else: give height, and material (see palette). ends: true adds chairs at a table's ends.
+  # computer: laptop puts a laptop on a desk instead of a monitor.
   # chairs: dining gives a table wooden chairs instead of office chairs
   # a plant can stand on something: above_floor: 720 is the height of the surface in mm
   # model: shows a realistic piece, for example {type: chair, at: [2500, 3500], model: armchair}. See the README for the list
