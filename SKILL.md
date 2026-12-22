@@ -8,6 +8,11 @@ description: Turn a floor plan (image, PDF, CAD file or written measurements) in
 You write one file, `plan.yaml`. The scripts in this skill's folder (called SKILL below) do the rest. Do not edit the
 scripts for a normal job, and keep the person's project in their own folder, not in the skill.
 
+For a new single-storey concept in the editor, use the
+[floor plan prompt](examples/floor-plan-prompt.md) to turn the brief into a room
+list and footprint for **Generate floor plan**. The editor calculates the geometry.
+Keep this JSON separate from a full `plan.yaml` requested for a build.
+
 For a furniture layout from a written brief, follow the [layout skill](.agents/skills/drafttour-layout/SKILL.md)
 once the room geometry is available. It includes a model catalogue and a placement checker.
 For an existing plan, start there and skip tracing.

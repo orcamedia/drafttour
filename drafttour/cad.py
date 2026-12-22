@@ -321,8 +321,8 @@ def sheet(doc, m, scale, cx, cy):
             text(ft_in(v), x + (22 if len(vals) <= 16 else 14), 140 - 5.2 * i, 2.7, 150)
     line(318, 56, 410, 56)
     text('NOTES', X, 48, 2.5, 8)
-    notes = ['Dimensions are taken from the supplied plan.', 'Items without a dimension were scaled from the',
-             'supplied image and are approximate.'] + brand.site_note(mark)
+    notes = ['Dimensions reflect the current plan.', 'Where a source image was used, sizes scaled',
+             'from that image are approximate.'] + brand.site_note(mark)
     if mark.get('disclaimer'):
         # the whole disclaimer has to fit, so the notes sit closer together and wide text gets smaller
         lines = brand.wrap(mark['disclaimer'], 58)
