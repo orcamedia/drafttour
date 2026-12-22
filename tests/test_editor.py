@@ -44,7 +44,9 @@ class EditorTests(unittest.TestCase):
             with mock.patch.object(editor, 'EDITOR', copy):
                 names = [name for name, _ in editor.scripts()]
                 editor.write(model.load(root / 'projects/_starter/plan.yaml'), page)
-            self.assertEqual(names, [*editor.ORDER, 'aardvark', 'zebra', 'app'])
+            unnamed = sorted({p.stem for p in copy.glob('*.js')} - {*editor.ORDER, 'app'})   # the two here, and the tools that are named nowhere
+            self.assertEqual(names, [*editor.ORDER, *unnamed, 'app'])
+            self.assertLessEqual({'aardvark', 'zebra'}, set(unnamed))
             text = page.read_text(encoding='utf-8')
             self.assertNotIn('<!--scripts-->', text)
             begins = lambda name: text.index('<script>' + (copy / f'{name}.js').read_text(encoding='utf-8')[:200])
