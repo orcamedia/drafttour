@@ -1441,8 +1441,12 @@ macOS keeps the sign-in in your keychain. The check usually takes a few minutes,
 macOS, which is Safari's engine, and stops it again. What Studio says is in `~/Library/Logs/DraftTour.log`.
 Start the app with `DRAFTTOUR_INSPECT=1` in its environment to look at its pages with Safari's Web Inspector.
 
-GitHub makes and tries both apps for every pull request: see `.github/workflows/mac.yml`. It has no certificate, so those are not signed.
-GitHub's Macs are not always free. A job that was cancelled before it started can be run again from its page with **Re-run failed jobs**.
+GitHub makes and tries the Intel app for every pull request: see `.github/workflows/mac.yml`. It has no certificate, so the app is not signed.
+The app for Apple silicon is made and tried as well when that workflow is started by hand: on GitHub, **Actions**, **Mac**,
+**Run workflow**, and the branch. It is not part of every pull request, because GitHub's Macs with Apple silicon are often not free
+and a job that has waited 15 minutes for one is cancelled. Such a job can be run again from its page with **Re-run failed jobs**.
+GitHub's Intel Macs have no graphics card, so the tour is not drawn in the app's window there. That is tried on Apple silicon only:
+by the workflow started by hand, or on your own Mac with the two commands below.
 
 To try the window as a person would, make an app that a script can drive, and run the script on it:
 

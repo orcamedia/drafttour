@@ -1,7 +1,7 @@
 # Run every test, make and try the Windows app, and leave a draft release on GitHub for a person to try and publish.
 # Start it by hand: Actions, Release, Run workflow. The Mac apps of the release are made, tried and added afterwards
 # with mac/release.sh, on the Mac that has the certificate. So a release does not wait for one of GitHub's Macs, which
-# are often not free. They make and try the Mac app for every pull request, see mac.yml.
+# are often not free. They make and try the Intel app for every pull request, see mac.yml.
 name: Release
 on:
   workflow_dispatch:
