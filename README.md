@@ -1343,6 +1343,10 @@ The normal tour is only for viewing. To collect comments and a sign-off, build a
    **Approve** or **Request changes**.
 3. They press **Download review** and send you the small `.json` file.
 4. Open the same page, press **Load review** and choose that file to see the comments where they were pinned.
+5. To fix what they asked for, open the editor, choose **Client comments** in the sidebar and then **Load review**. Each
+   comment is pinned on the floor plan where the client put it, on its own floor. Tap a pin to read it, or a comment in
+   the list to centre the plan on it, and tick a comment off when it is dealt with. The editor keeps the comments and the
+   ticks in the browser, under the name of the plan, until you choose **Clear**. They are not written into the plan.
 
 Comments stay in the client's own browser until they are downloaded. Nothing is sent by itself. An approval belongs to the
 plan it was given for: after a change to the plan, the page says that it was for an earlier version.
