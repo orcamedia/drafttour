@@ -270,16 +270,39 @@ function applyRevision(spec){
   const [px,py]=made.put, dims=dimensionsKept(before,placedDims(spec.dims||[],spec.left+px,spec.top+py),was,facesOf(plan));
   if(dims.list.length||plan.dimensions) plan.dimensions=dims.list;
   if(dims.list.some(o=>o.suffix)&&!(all.notes||[]).includes(UNSURE_NOTE)) all.notes=[...(all.notes||[]),UNSURE_NOTE];
-  const found=roomsFound(), alike=(a,b)=>JSON.stringify(roomRings(a))===JSON.stringify(roomRings(b)), count=plan.rooms.length;
-  // A room that the new drawing did not touch stays as it was drawn, and a space left without a room stays without one.
-  found.rooms=found.rooms.filter((r,i)=>i<count||!drawnBefore.rooms.slice(count).some(q=>alike(q,r)))
-    .map((r,i)=>i<count&&r!==plan.rooms[i]&&drawnBefore.rooms[i]!==old.rooms[i]&&alike(r,drawnBefore.rooms[i])?plan.rooms[i]:r);
-  found.changed=found.changed.filter(name=>{const i=plan.rooms.findIndex(r=>r.name===name);return found.rooms[i]!==plan.rooms[i];});
-  found.added=found.added.filter(name=>found.rooms.slice(count).some(r=>r.name===name));
-  found.lost=found.lost.filter(name=>!drawnBefore.lost.includes(name));
-  const left=found.changed.length||found.added.length?takeRooms(found):[];
+  const alike=(a,b)=>JSON.stringify(roomRings(a))===JSON.stringify(roomRings(b)), wasDrawn=new Map(old.rooms.map((r,i)=>[r.name,[r,drawnBefore.rooms[i]]]));
+  // The rooms as the walls now give them. A room that the new drawing did not touch stays as it was drawn, and a space
+  // left without a room stays without one.
+  const settled=()=>{
+    const found=roomsFound(), count=plan.rooms.length;
+    found.rooms=found.rooms.filter((r,i)=>i<count||!drawnBefore.rooms.slice(old.rooms.length).some(q=>alike(q,r))).map((r,i)=>{
+      const [authored,drawn]=i<count&&wasDrawn.get(r.name)||[];
+      return drawn&&r!==plan.rooms[i]&&drawn!==authored&&alike(r,drawn)?plan.rooms[i]:r;
+    });
+    found.changed=found.changed.filter(name=>{const i=plan.rooms.findIndex(r=>r.name===name);return found.rooms[i]!==plan.rooms[i];});
+    found.added=found.added.filter(name=>found.rooms.slice(count).some(r=>r.name===name));
+    found.lost=found.lost.filter(name=>!drawnBefore.lost.includes(name));
+    return {...found,left:found.changed.length||found.added.length?takeRooms(found):[]};
+  };
+  const found=settled(), left=found.left;
+  const written=(found.changed.length||found.added.length)&&spec.labels?.length?findRooms(plan,spec.labels.map(l=>({...l,at:[l.at[0]+px,l.at[1]+py]}))):[];
+  // Rooms that were planned anew: a room whose name is written in another space of the new drawing goes there. What
+  // stood in that space goes, unless its own name is written somewhere too. The other rooms then settle once more.
+  const plain=s=>String(s).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim(), spaceOf=room=>written.find(w=>plain(w.name)===plain(room.name));
+  const within=(room,space)=>insideRing(space.shape,roomCentre(room));
+  const movers=plan.rooms.filter(r=>{const space=spaceOf(r);return space&&!within(r,space)&&r.ceiling===undefined;}), dropped=[];
+  if(movers.length){
+    const gone=new Set(movers.flatMap(r=>plan.rooms.filter(q=>q!==r&&!spaceOf(q)&&within(q,spaceOf(r)))));
+    dropped.push(...[...gone].map(q=>q.name));
+    plan.rooms=plan.rooms.filter(q=>!gone.has(q)).map(r=>movers.includes(r)?refitRoom(r,spaceOf(r).shape):r);
+    if(all.tour) all.tour=all.tour.filter(t=>!dropped.includes(t));
+    const again=settled(), now=new Set(plan.rooms.map(r=>r.name));
+    found.changed=[...new Set([...found.changed,...movers.map(r=>r.name),...again.changed])].filter(name=>now.has(name));
+    found.added=[...found.added,...again.added].filter(name=>now.has(name));
+    found.lost=again.lost;
+    left.push(...again.left.filter(name=>!left.includes(name)));
+  }
   // A room that is new takes the name written in it on the drawing.
-  const written=found.added.length&&spec.labels?.length?findRooms(plan,spec.labels.map(l=>({...l,at:[l.at[0]+px,l.at[1]+py]}))):[];
   const names=new Set((all.floors||[all]).flatMap(f=>f.rooms.map(r=>String(r.name)))), renamed=[];
   for(const name of found.added){
     const i=plan.rooms.findIndex(r=>r.name===name), at=i<0?null:roomCentre(plan.rooms[i]), own=at&&written.find(r=>roomRings(r).some(ring=>insideRing(ring,at)))?.name;
@@ -313,6 +336,7 @@ function applyRevision(spec){
   $('hint').textContent=['Updated from '+spec.name,tally('walls',walls)||'walls as they were',walls.untaken?'walls at an angle are not taken from a drawing: draw the new '+(walls.untaken>1?'ones':'one')+' by hand':'',
     tally('glass walls',partitions),tally('doors',doors),tally('windows',windows),
     done.length?'rooms changed: '+list(done):'',renamed.length?'new rooms: '+list(renamed):'',out.length?'rooms removed, outside the new drawing: '+list(out):'',
+    dropped.length?'rooms removed, another room is named in their place: '+list(dropped):'',
     still.length?'no space of their own found for: '+list(still):'',left.length?'left as they were, because of their ceiling: '+list(left):'',
     dims.gone?dims.gone+(dims.gone>1?' dimensions':' dimension')+' removed':'',dims.added?dims.added+(dims.added>1?' dimensions':' dimension')+' added':'',
     lost.length?countOf(lost.length)+' no longer '+(lost.length>1?'fit':'fits')+' and '+(lost.length>1?'are':'is')+' selected: '+list(pieces_):''].filter(Boolean).join(' · ');

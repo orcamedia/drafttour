@@ -2347,7 +2347,7 @@ class EditorBrowser(unittest.TestCase):
             old = page.evaluate('({walls:plan.walls,doors:plan.doors,windows:plan.windows,partitions:plan.partitions})')
             picture = dict(image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', mm_per_px=10, origin_px=[0, 0])
             def drawn(name, walls, **more):
-                spec = dict(fresh=True, update=True, name=name, left=0, top=0, shape=None, walls=walls, labels=[], **more)
+                spec = dict(dict(fresh=True, update=True, name=name, left=0, top=0, shape=None, walls=walls, labels=[]), **more)
                 return page.evaluate('s=>{try{applyImport(s);return $("hint").textContent}catch(e){return "Error: "+e.message}}', spec)
             def along(o, dx=1000):
                 key = 'at' if 'at' in o else 'line'
@@ -2374,6 +2374,28 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual([draft['walls'], draft['windows'], draft['doors'][1], draft['reference']['mm_per_px']],
                              [raw['walls'], raw['windows'], dict(raw['doors'][1], at=[4900, 3252, 5000, 4052]), 10])   # the drawing lay 3 mm right and 2 mm up
             page.click('#undo')
+            # rooms planned anew: a room goes to the space where the new picture names it, here with the wall between the two 500 mm lower
+            lower = [*old['walls'][:5], [5000, 2900, 7850, 3000]]
+            shown = dict(width=8000, height=6000, reference=picture, partitions=old['partitions'], doors=[plain(o) for o in old['doors']], windows=[plain(o) for o in old['windows']])
+            word = lambda text, x, y: dict(text=text, at=[x, y], tall=220)
+            said = drawn('swapped.png', lower, **shown, labels=[word('LIVING ROOM', 2500, 3000), word('BEDROOM', 6400, 1500), word('BATHROOM', 6400, 4500)])
+            self.assertIn(' · rooms changed: Bathroom, Bedroom · ', said)
+            draft, warnings = saved(page)
+            rooms = {r['name']: r for r in draft['rooms']}
+            self.assertEqual([list(rooms), rooms['Bedroom']['rects'], rooms['Bathroom']['rects'], rooms['Bathroom']['floor'], rooms['Bedroom']['short'], draft['tour']],
+                             [['Living room', 'Bathroom', 'Bedroom'], [[5000, 150, 7850, 2900]], [[5000, 3000, 7850, 5850]], 'tile', 'Bed', raw['tour']])
+            self.assertEqual(warnings, [])
+            page.click('#undo')
+            # the space of a room that the new picture does not name now carries the name of another: that room goes, and what is left is a new room
+            said = drawn('renamed.png', lower, **shown, labels=[word('LIVING ROOM', 2500, 3000), word('BEDROOM', 6400, 1500), word('STUDY', 6400, 4500)])
+            self.assertIn(' · rooms changed: Bedroom · new rooms: Study · rooms removed, another room is named in their place: Bathroom · ', said)
+            draft, warnings = saved(page)
+            rooms = {r['name']: r for r in draft['rooms']}
+            self.assertEqual([list(rooms), rooms['Bedroom']['rects'], sorted(map(tuple, rooms['Study']['shape'])), draft['tour']],
+                             [['Living room', 'Bedroom', 'Study'], [[5000, 150, 7850, 2900]], [(5000, 3000), (5000, 5850), (7850, 3000), (7850, 5850)], ['Living room', 'Bedroom', 'Study']])
+            self.assertEqual(warnings, [])
+            page.click('#undo')
+            self.assertEqual(page.evaluate('planYaml()'), before)
             # a DXF has the walls alone, with a gap at each opening. A smaller building: rooms with no space left go, the tour starts inside,
             # a door with wall now drawn through it goes, and what stood out there is selected
             page.evaluate("()=>{edit(()=>{all.start={at:[6500,4000],look:[6500,3000]};});}")

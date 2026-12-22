@@ -996,7 +996,9 @@ changed, and one **Undo** takes it all back. Check these by eye afterwards:
 - A DXF has the walls alone. A door or window stays in its gap, and goes with the gap when that moved up to 400 mm. Where wall
   is now drawn through a door, the door is removed. A window there stays to be checked.
 - Walls at an angle stay as they are. New ones are not taken from a drawing: draw those by hand.
-- Rooms keep their names by where they are. When the rooms were planned anew, check their names in the **Rooms** panel.
+- Rooms keep their names by where they are. On a picture the names are read too: a room whose name is written in another
+  space of the new drawing goes there, and a room whose space now carries the name of another room is removed. A DXF has no
+  names, so check them in the **Rooms** panel when the rooms were planned anew.
 - Stairs, lifts, fittings and services are not read from the new drawing. They stay where they are.
 
 A drawing that matches too few of the walls is not taken, as one of another building or at another scale. Check its scale, or
