@@ -148,6 +148,7 @@ function applyImport(spec){
       for(const key in openings) openings[key]=openings[key].map(o=>o.line?o:{...o,at:trim(o.at)}).filter(({at})=>!at||at[2]-at[0]>1&&at[3]-at[1]>1);
     }
   }
+  if(spec.update) return applyRevision({...spec,walls:shifted,partitions,...openings});
   mode(false);
   remember();
   if(fresh){
@@ -281,9 +282,9 @@ function applyLayers({doc,model}){
   $('hint').textContent='All layers imported · Compare the draft with the drawing underneath';
 }
 function importSpec(){
-  const fresh=$('destination').value==='new';
+  const fresh=$('destination').value!=='current', update=$('destination').value==='update';
   const left=fresh?0:numeric('offsetX'),top=fresh?0:numeric('offsetY');
-  const spec={fresh,name:pendingFile.name,left,top,walls:[]};
+  const spec={fresh,update,name:pendingFile.name,left,top,walls:[]};
   const {image,dxf}=pendingFile;
   if(image){
     const k=imageScale(image.naturalWidth,image.naturalHeight,calibration,numeric('known'));
@@ -312,7 +313,7 @@ function importSpec(){
 function previewImport(){
   if(!pendingFile) return;
   const isImage=!!pendingFile.image;
-  $('offsets').hidden=$('destination').value==='new';
+  $('offsets').hidden=$('destination').value!=='current';
   $('importNow').disabled=true;
   $('importError').textContent='';
   $('summary').textContent='';

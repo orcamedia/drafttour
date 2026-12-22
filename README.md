@@ -954,6 +954,24 @@ your device. The browser accepts one file at a time up to 16 MB. Check the previ
 A new draft is as large as the walls that were found. Make an L-shaped building with **Add step** under **Footprint**.
 You can undo the import. Choose **Save** in Studio, or **Export YAML** in an editor opened from disk, to keep your changes.
 
+**Update this floor** is for a revised drawing of a floor you have already worked on. The new drawing is laid over the walls
+you have, wherever it sits on its sheet. Walls that did not change stay exactly as they were, new walls are added and walls
+that are gone are removed. Doors and windows keep how they open, also one that moved a little along its wall. Furniture, room
+names, floors, finishes, heights and the tour stay. Rooms take their new shape, sizes on walls that are gone are removed, and
+furniture that now stands in a wall or outside the building is selected for you to move. The line under the plan says what
+changed, and one **Undo** takes it all back. Check these by eye afterwards:
+
+- A picture does not show every door and window. One that the new drawing does not show stays while its wall is there, and is
+  counted as *kept to check*.
+- A DXF has the walls alone. A door or window stays in its gap, and goes with the gap when that moved up to 400 mm. Where wall
+  is now drawn through a door, the door is removed. A window there stays to be checked.
+- Walls at an angle stay as they are. New ones are not taken from a drawing: draw those by hand.
+- Rooms keep their names by where they are. When the rooms were planned anew, check their names in the **Rooms** panel.
+- Stairs, lifts, fittings and services are not read from the new drawing. They stay where they are.
+
+A drawing that matches too few of the walls is not taken, as one of another building or at another scale. Check its scale, or
+choose **New draft**. A drawing with all its layers at once makes a new plan and cannot update a floor.
+
 - **PDF** (Studio only). Choose the page and enter the scale of the drawing, or click two points on a known span. If the sheet
   names one scale as text, it is filled in, also when the page is smaller or larger than the paper size written beside it.
   Check one size against a written dimension.

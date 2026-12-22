@@ -206,21 +206,27 @@ function refitRoom(before,shape){
 }
 // Stairs and lifts that stand on a floor or come up through it.
 const shaftsAt=i=>[planAt(i),...(i?[planAt(i-1)]:[])].flatMap(l=>[...l.stairs||[],...l.lifts||[]]).map(o=>o.at).filter(at=>at?.length===4);
-function findRoomsAgain(){
+// The rooms of the floor on screen as its walls are now.
+function roomsFound(level=plan){
   const others=(all.floors||[]).flatMap((f,i)=>i===floor?[]:f.rooms.map(r=>r.name));
-  const {rooms,changed,added,lost}=refindRooms(plan,others,shaftsAt(floor)), list=names=>names.slice(0,4).join(', ')+(names.length>4?' and '+(names.length-4)+' more':'');
+  return refindRooms(level,others,shaftsAt(floor));
+}
+// Takes them. Returns the names of the rooms left as they were, because of their ceiling.
+function takeRooms({rooms,added}){
+  const kept=[], before=plan.rooms;
+  plan.rooms=rooms;
+  before.forEach((room,i)=>{ // a ceiling open to the floor above may not fit the new shape
+    if(room!==rooms[i]&&room.ceiling!==undefined&&setCeiling(i,room.ceiling)){plan.rooms[i]=room;kept.push(room.name);}
+  });
+  if(added.length&&all.tour?.length) all.tour=[...all.tour,...added];
+  return kept;
+}
+function findRoomsAgain(){
+  const found=roomsFound(), {changed,added,lost}=found, list=names=>names.slice(0,4).join(', ')+(names.length>4?' and '+(names.length-4)+' more':'');
   const missing=lost.length?' · left as they were, no space of their own found: '+list(lost):'';
   if(!changed.length&&!added.length){$('hint').textContent='The rooms already match the walls'+missing;return;}
-  const kept=[];
-  edit(()=>{
-    const before=plan.rooms;
-    plan.rooms=rooms;
-    before.forEach((room,i)=>{ // a ceiling open to the floor above may not fit the new shape
-      if(room!==rooms[i]&&room.ceiling!==undefined&&setCeiling(i,room.ceiling)){plan.rooms[i]=room;kept.push(room.name);}
-    });
-    if(added.length&&all.tour?.length) all.tour=[...all.tour,...added];
-    selected='';
-  });
+  let kept=[];
+  edit(()=>{kept=takeRooms(found);selected='';});
   const done=changed.filter(name=>!kept.includes(name));
   $('hint').textContent=[done.length?'Changed: '+list(done):'',added.length?'New: '+list(added):'',kept.length?'Left as they were, because of their ceiling: '+list(kept):''].filter(Boolean).join(' · ')+missing;
 }
