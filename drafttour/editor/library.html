@@ -401,7 +401,7 @@ $('oneForm').onsubmit=async e=>{
     if(now) DATA.uses[id]=now;
     list();fill(id);show(id);
     const {w,h,d}=mm(entry),old=uses(id).filter(u=>!u.same).length;
-    notes(job.width?'Saved. It is now '+w+' wide, '+d+' deep and '+h+' high (mm).'+(old?' '+many(old,'project keeps','projects keep')+' the size saved before: update them on the left.':''):'Saved for every project.');
+    notes(job.width?'Saved. It is now '+w+' wide, '+d+' deep and '+h+' high (mm).'+(old?' '+many(old,'project keeps','projects keep')+' the size saved before: update them under Used in.':''):'Saved for every project.');
   }catch(error){notes(error.message,true);}
   finally{$('save').disabled=false;}
 };
@@ -421,7 +421,7 @@ $('other').onchange=async e=>{
     list();fill(id);show(id);
     const {w,h,d}=mm(entry),old=uses(id).filter(u=>!u.same).length;
     notes([same?'This is the file that is there already.':'Replaced. It is now '+w+' wide, '+d+' deep and '+h+' high (mm).',...about(entry,how).map(t=>t[0].toUpperCase()+t.slice(1)+'.'),
-      old?many(old,'project keeps','projects keep')+' the version saved before: update them on the left.':''].filter(Boolean).join(' '));
+      old?many(old,'project keeps','projects keep')+' the version saved before: update them under Used in.':''].filter(Boolean).join(' '));
   }catch(error){notes(error.message.includes(found[0].file.name)?error.message:found[0].file.name+': '+error.message,true);}
   finally{$('replace').disabled=false;}
 };
