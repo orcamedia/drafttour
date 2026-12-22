@@ -1987,6 +1987,126 @@ class EditorBrowser(unittest.TestCase):
             self.assertIn(min(p[1] for p in kitchen), [w[3] for w in walls])
             browser.close()
 
+    def test_several_objects(self):
+        """Several objects are selected, moved, lined up, duplicated, copied and deleted together."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            browser = launch(runtime)
+            editor.write(model.load(root / 'projects/_starter/plan.yaml'), base / 'editor.html')
+            page = browser.new_page(viewport={'width': 1440, 'height': 900})
+            errors = []
+            page.on('pageerror', lambda e: errors.append(str(e)))
+            page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
+            page.set_default_timeout(5000)
+            spot = lambda x, y: page.evaluate('([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(drawing.getScreenCTM());return [p.x,p.y]}', [x, y])
+            at = lambda i: page.evaluate('i=>plan.items[i].at', i)
+            state = lambda: page.evaluate('[selected,picked,past.length]')
+            def press(x, y, shift=False):
+                if shift: page.keyboard.down('Shift')
+                page.mouse.click(*spot(x, y))
+                if shift: page.keyboard.up('Shift')
+            def pull(a, b, shift=False):
+                if shift: page.keyboard.down('Shift')
+                page.mouse.move(*spot(*a))
+                page.mouse.down()
+                page.mouse.move(*spot((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
+                page.mouse.move(*spot(*b))
+                page.mouse.up()
+                if shift: page.keyboard.up('Shift')
+            press(600, 1000)                                # the sofa, then the desk with it
+            press(4100, 5200, shift=True)
+            self.assertEqual(state(), ['items-2', ['items-0', 'items-2'], 0])
+            expect(page.locator('#selection')).to_have_text('2 objects selected')
+            expect(page.locator('#drawing rect[fill="#00ae9726"]')).to_have_count(2)
+            pull((4100, 5200), (4300, 4900))                # drag one: both move, in one step to undo
+            self.assertEqual([at(0), at(2)], [[500, 300, 1400, 2300], [3700, 4600, 4950, 5230]])
+            self.assertEqual(state(), ['items-2', ['items-0', 'items-2'], 1])
+            page.keyboard.press('ArrowRight')
+            self.assertEqual([at(0), at(2)], [[550, 300, 1450, 2300], [3750, 4600, 5000, 5230]])
+            page.click('#line-top')
+            expect(page.locator('#hint')).to_have_text('Lined up on the top')
+            self.assertEqual([at(0), at(2)], [[550, 300, 1450, 2300], [3750, 300, 5000, 930]])
+            page.click('#line-top')
+            expect(page.locator('#hint')).to_have_text('Already lined up')
+            page.click('#undo')                             # the group comes back with the step
+            self.assertEqual(at(2), [3750, 4600, 5000, 5230])
+            self.assertEqual(state(), ['items-2', ['items-0', 'items-2'], 2])
+            press(4100, 4900)                               # a plain click on one of them selects it alone
+            self.assertEqual(state()[:2], ['items-2', []])
+            expect(page.locator('#selection')).to_have_text('1250 × 630 mm')
+
+            page.keyboard.press('Control+d')                # a copy beside it; moved, the next copy takes the same step
+            self.assertEqual((at(11), state()[0]), ([5000, 4600, 6250, 5230], 'items-11'))
+            page.keyboard.press('ArrowDown')
+            page.keyboard.press('ArrowLeft')
+            page.click('#duplicate')
+            self.assertEqual((at(12), state()[0]), ([6150, 4700, 7400, 5330], 'items-12'))
+            page.click('#undo')
+            page.click('#undo')
+            page.click('#undo')
+            page.keyboard.press('Control+d')                # after undo it starts again
+            self.assertEqual(at(12), [6250, 4600, 7500, 5230])
+
+            page.keyboard.press('Escape')
+            pull((5150, 1100), (7600, 100), shift=True)     # a box to the right: the basin and the toilet inside it
+            self.assertEqual(state()[1], ['items-3', 'items-4'])
+            expect(page.locator('#hint')).to_contain_text('2 objects selected')
+            page.keyboard.press('Escape')
+            pull((7600, 1100), (5150, 700), shift=True)     # to the left: what it touches
+            self.assertEqual(state()[:2], ['items-4', []])
+            page.keyboard.press('Control+c')
+            page.mouse.move(*spot(6200, 1500))
+            page.keyboard.press('Control+v')
+            self.assertEqual((at(13), state()[0]), ([6000, 1150, 6390, 1850], 'items-13'))
+
+            press(4950, 2500)                               # a wall goes with its doors
+            press(600, 1000, shift=True)
+            before = page.evaluate('[plan.walls.length,plan.items.length,plan.rooms]')
+            page.keyboard.press('ArrowRight')
+            self.assertEqual(page.evaluate('[plan.walls[4],plan.doors[0].at,plan.doors[1].at,plan.items[0].at,plan.rooms]'),
+                             [[4950, 150, 5050, 5850], [4950, 1200, 5050, 1900], [4950, 3000, 5050, 3800], [600, 300, 1500, 2300], before[2]])
+            page.keyboard.press('Backspace')
+            expect(page.locator('#hint')).to_have_text('2 objects deleted')
+            self.assertEqual(page.evaluate('[plan.walls.length,plan.items.length,selected,picked]'), [before[0] - 1, before[1] - 1, '', []])
+            page.click('#undo')
+            self.assertEqual(page.evaluate('[plan.walls.length,plan.items.length,picked]'), [before[0], before[1], ['walls-4', 'items-0']])
+            page.keyboard.press('Escape')
+            press(4500, 3600)                               # the glass with its gap, and the coffee table: cut, and pasted elsewhere
+            press(1800, 1700, shift=True)
+            self.assertEqual(state()[1], ['partitions-0', 'items-1'])
+            pull((1800, 1700), (2300, 2400))                # then a drag let go of with Escape, which changes nothing
+            page.mouse.move(*spot(2300, 2400))
+            page.mouse.down()
+            page.mouse.move(*spot(2500, 2700))
+            page.mouse.move(*spot(2900, 3000))
+            self.assertEqual(page.evaluate('plan.items[1].at'), [2700, 2500, 3200, 3400])
+            page.keyboard.press('Escape')
+            page.mouse.up()
+            self.assertEqual(page.evaluate('[plan.partitions[0],plan.items[1].at,picked.length]'), [dict(line=[3700, 4300, 5400, 4300], gaps=[[3700, 4500]]), [2100, 1900, 2600, 2800], 2])
+            count = page.evaluate('plan.items.length')
+            page.keyboard.press('Control+x')
+            self.assertEqual(page.evaluate('[plan.partitions.length,plan.items.length]'), [0, count - 1])
+            page.mouse.move(*spot(3000, 4000))
+            page.keyboard.press('Control+v')
+            expect(page.locator('#hint')).to_have_text('2 objects pasted')
+            self.assertEqual(page.evaluate('[plan.partitions,plan.items.at(-1).at]'), [[dict(line=[2950, 5200, 4650, 5200], gaps=[[2950, 3750]])], [1350, 2800, 1850, 3700]])     # their middle under the pointer
+            press(600, 1000)
+            press(4100, 4900, shift=True)
+            press(5550, 350, shift=True)                    # three: the same gap between them
+            expect(page.locator('#selection')).to_have_text('3 objects selected')
+            page.click('#space-across')
+            expect(page.locator('#hint')).to_contain_text('Spaced evenly')
+            gaps = page.evaluate('(()=>{const g=group().sort((a,b)=>a.x-b.x);return [g[1].x-g[0].x-g[0].w,g[2].x-g[1].x-g[1].w]})()')
+            self.assertAlmostEqual(gaps[0], gaps[1], delta=1)
+            page.keyboard.press('Control+a')
+            self.assertEqual(len(state()[1]), page.evaluate('records().length'))
+            page.keyboard.press('Escape')
+            page.keyboard.press('f')
+            self.assertEqual(errors, [])
+            model.parse(yaml.safe_load(page.evaluate('planYaml()')), root / 'projects/_starter/plan.yaml')    # copies are plain objects of the plan
+            browser.close()
+
     def test_find_rooms_again(self):
         """Find rooms fits the rooms to walls that changed, and keeps their names and settings."""
         root = Path(__file__).resolve().parents[1]

@@ -299,7 +299,7 @@ function layerHint(){
   if(walking&&layer==='objects') return walkHint;
   return layer==='outline'?'Drag an edge or a corner of the building':layer==='rooms'?'Drag a room or resize with the handles · Walls stay fixed':
     layer==='dimensions'?'Drag a line to reposition it or an endpoint to change its length':
-    'Drag an object to move · Drag empty space to pan';
+    'Drag an object to move · Shift-click to select several · Drag empty space to pan';
 }
 function addDimension(axis){
   edit(()=>{
