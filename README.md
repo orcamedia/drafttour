@@ -479,6 +479,36 @@ Moving a wall carries doors and windows that fit within its length and match bot
 Resizing a wall leaves the openings in place. Check the swing and the YAML `outside` flag
 when moving a door between interior and exterior walls.
 
+### Generate a floor plan from a brief
+
+Open **Generate floor plan** in the editor. Enter the outside dimensions or
+gross area and the rooms you need. Try “12 × 9 m, three bedrooms, two bathrooms,
+open kitchen” or “90 m², two bedrooms, a study and a separate kitchen”.
+
+- **Offline** reads simple English briefs with metres, millimetres, feet, m² or
+  square feet. Unmarked lengths are metres. The default is a combined living
+  room and kitchen with one bathroom. An area alone gives a rectangle with an
+  approximate 1.35 to 1 aspect ratio.
+- **ChatGPT, Codex, Claude, Gemini or another assistant** works by copy and paste.
+  Choose **Copy prompt**, send it to your preferred assistant and paste its JSON
+  reply into **Assistant reply**. The prompt contains the brief and format rules.
+  DraftTour never contacts these services directly. You can also use the
+  [standalone prompt](examples/floor-plan-prompt.md).
+- **Ollama** appears when Studio has a model configured as described below.
+  Only the brief is sent with the instructions. Review the resulting room list
+  because a model may misunderstand requirements.
+
+Choose **Generate layouts**, compare A and B and select **Add as new option**.
+The previous design stays in **Design options**. Undo reverses the change.
+The editor computes the walls, doors, windows, dimensions and walking route
+locally. Adjust the plan and use **Auto-furnish room** to place furniture.
+
+This generator handles one rectangular floor, 5–40 m per side, with 2–12
+requested rooms plus an entrance hall. It tries room groups on either side of
+a central hall or a compact entrance for a studio. Some combinations will not
+fit. The results are concepts. Check all dimensions, access and site constraints
+before relying on them.
+
 ### Design assistant
 
 Open **Design assistant** in the editor sidebar. Write a request, choose

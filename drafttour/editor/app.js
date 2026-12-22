@@ -722,6 +722,7 @@ const openCabinetry=setupCabinetry();
 const openParametric=setupParametric();
 setupFurnishing();
 setupDesignAssistant();
+setupPlanGenerator();
 setupImport();
 setupRoomScan();
 setupTours();

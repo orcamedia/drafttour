@@ -252,6 +252,23 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #costFoot button{min-height:44px;white-space:normal;padding:6px}
 #costSave:enabled{background:#007769;color:white}
 #costRawError{color:#962f21;font-size:13px}
+#generatePlan{width:100%;min-height:44px;color:#14574e;background:#dcf6ee;border-color:#a9d8cd;margin-bottom:8px}
+#generateDialog{width:min(800px,96vw);padding:clamp(14px,3vw,24px)}
+#generateDialog h2{font-size:21px;letter-spacing:-.5px;text-transform:none;margin:0 0 12px}
+#generateDialog p{font-size:13px;line-height:1.45;color:#425c70;margin:7px 0}
+#generateDialog textarea,#generateDialog select{width:100%;display:block;margin:5px 0 9px;padding:9px;font:inherit;border:1px solid #c1d2db;border-radius:8px;color:#153649;resize:vertical}
+#generateDialog label{font-size:13px}
+#generateDialog .row{flex-wrap:wrap}
+#generateExamples button{background:#f0f6f6;color:#14574e;font-size:12px;padding:6px 9px;text-align:left}
+#generateDialog #generateStatus{font-weight:600;color:#14574e}
+#generateActions{background:white;position:sticky;bottom:0;padding-top:10px}
+#generateActions button{flex:auto}#generateApply{background:#125754;color:white}
+#generateDrawing svg{width:100%;max-height:37dvh;background:#eef4f6;border-radius:10px}
+#generateDrawing h3{font-size:15px;margin:6px 0}
+#generateDrawing ul{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:6px 20px;padding:0;font-size:12px}
+#generateDrawing li{display:flex;justify-content:space-between}
+#generateDrawing .designStats{margin:6px 0}
+#generateDrawing .designColors,#generateDrawing p{display:none}
 #askDesign{width:100%;background:#16495a;color:white;min-height:44px;margin-bottom:8px}
 #designText{width:100%;min-height:86px;resize:vertical;padding:12px;font:16px/1.4 system-ui;color:inherit;border:1px solid #aac0c8;border-radius:10px}
 #designDialog .row{flex-wrap:wrap}
@@ -709,6 +726,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <button id="openDetails" aria-haspopup="dialog">Project details <span>Name, date, firm</span></button>
 <button id="openPhotos" aria-haspopup="dialog" hidden>Client photos <span>For the packet</span></button>
 <button id="openCosts" aria-haspopup="dialog">Project estimate <span id="costBadge"></span></button>
+<button id="generatePlan" aria-haspopup="dialog">Generate floor plan</button>
 <button id="askDesign" aria-haspopup="dialog">✧ Design assistant</button>
 <button id="autoFurnish" aria-haspopup="dialog">Auto-furnish room</button>
 <button id="browseMaterials" aria-controls="materials" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>Materials &amp; styles<span>→</span></button>
@@ -786,6 +804,29 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 </div>
 <div id="costFoot"><div role="alert" id="costRawError"></div>
 <div class="row"><button id="costCancel">Cancel</button><button id="costDownload">Download CSV</button><button id="costSave">Apply prices</button></div></div>
+</dialog>
+<dialog id="generateDialog" aria-labelledby="generateTitle">
+<h2 id="generateTitle">Generate floor plan</h2>
+<label>Describe a single-storey home<textarea id="generateBrief" rows="2" maxlength="600" placeholder="12 × 9 m, three bedrooms, two bathrooms and an open kitchen"></textarea></label>
+<div class="row" id="generateExamples"><button id="generateFamily">12 × 9 m, 3 bedrooms, 2 bathrooms, open kitchen</button><button id="generateCompact">90 m², 2 bedrooms, study, separate kitchen</button></div>
+<label>Read the brief with<select id="generateSource">
+<option value="offline">Offline · English room counts and measurements</option>
+<option value="external">ChatGPT, Codex, Claude, Gemini or another assistant</option>
+<option id="generateLocal" value="ollama" hidden>Ollama · send only the brief to the configured model</option>
+</select></label>
+<div id="generateExternal" hidden>
+<p>Copy the prompt into your assistant. Only the brief and format instructions are included. Nothing is sent automatically.</p>
+<label>Prompt<textarea id="generatePrompt" rows="3" readonly></textarea></label>
+<button id="generateCopy">Copy prompt</button>
+<label>Assistant reply<textarea id="generateReply" rows="3" maxlength="4096" placeholder="Paste the JSON reply here"></textarea></label>
+</div>
+<p>Use metres, feet or a gross area. Layouts include a living space, kitchen, bathroom and hall. Check the concept against site measurements and local requirements.</p>
+<p id="generateStatus" role="status"></p>
+<div id="generateResult" hidden>
+<label>Preview layout<select id="generateChoice"><option value="0">Layout A</option><option value="1">Layout B</option></select></label>
+<div id="generateDrawing"></div>
+</div>
+<div class="row" id="generateActions"><button id="generateCancel">Cancel</button><button id="generatePreview">Generate layouts</button><button id="generateApply" disabled>Add as new option</button></div>
 </dialog>
 <dialog id="designDialog" aria-labelledby="designTitle">
 <h2 id="designTitle">Design assistant</h2>
@@ -920,5 +961,5 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><button id="cancelImport">Cancel</button><button id="importNow" disabled>Import plan</button></div>
 </dialog>
 
-<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--services--><!--ruler--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--glass--><!--footprint--><!--detect--><!--scan--><!--pick--><!--sizes--><!--fit--><!--rooms--><!--import--><!--tour--><!--save--><!--build--><!--logo--><!--details--><!--options--><!--photos--><!--jobs--><!--seat--><!--gltf--><!--furniture--><!--configure--><!--cabinetry--><!--parametric--><!--furnish--><!--materials--><!--themes--><!--assistant--><!--estimate--><!--pricing--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--drafting--><!--sketch--><!--group--><!--app-->
+<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--services--><!--ruler--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--glass--><!--footprint--><!--detect--><!--scan--><!--pick--><!--sizes--><!--fit--><!--rooms--><!--import--><!--tour--><!--save--><!--build--><!--logo--><!--details--><!--options--><!--photos--><!--jobs--><!--seat--><!--gltf--><!--furniture--><!--configure--><!--cabinetry--><!--parametric--><!--furnish--><!--materials--><!--themes--><!--assistant--><!--generate--><!--estimate--><!--pricing--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--drafting--><!--sketch--><!--group--><!--app-->
 </html>
