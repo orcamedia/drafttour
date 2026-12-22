@@ -1,7 +1,7 @@
 // The scale from the sizes written on a drawing. Studio reads the words: the text of a PDF page, or what a
 // picture says, read on this computer. Each number is paired with the size line beside it, and each pair gives
 // a scale. The scale most of them agree on is set with the longest of them, as if its ends had been clicked.
-// Sizes marked as not sure, such as 3200* or ~3900, are left out.
+// Sizes marked as not sure, such as 3200* or ~3900, do not count for it; the line of one is kept in doubtful.
 function sizeValue(text){
   const t=text.trim().replace(/(\d)[,\u2009 ](?=\d{3}(?!\d))/g,'$1');
   return /^\d{3,6}$/.test(t)?+t:null;
@@ -33,7 +33,10 @@ function sizeLine(img,box){
     const near=(v0+v1)/2>v?1:-1;
     const leads=u=>[1,-1].some(s=>side(u,s,3,7)&&!side(u,-s,6,10)&&(s!==near||u<u0-2||u>u1+2));
     const end=(step,limit)=>{
-      for(let u=Math.round((u0+u1)/2);step<0?u>=limit:u<=limit;u+=step) if(leads(u)) return u;
+      for(let u=Math.round((u0+u1)/2);step<0?u>=limit:u<=limit;u+=step){
+        if(leads(u)) return u;
+        if((u<u0||u>u1)&&[0,1,2,3].every(i=>dark(u+step*i,v-6)&&dark(u+step*i,v+6))) return u; // the face of a wall it runs into
+      }
       return limit;
     };
     const a=end(-1,lo), b=end(1,hi);
@@ -44,9 +47,14 @@ function sizeLine(img,box){
 }
 // Sizes paired with their lines, and the ones that agree on one scale.
 function readScale(img,words){
-  const lines=[], unsure=[];
+  const lines=[], unsure=[], doubtful=[];
   for(const word of words){
-    if(unsureSize(word.text)){unsure.push(word.text.trim());continue;}
+    if(unsureSize(word.text)){
+      const value=sizeValue(word.text.replace(/[*~≈±?]/g,'')), line=value&&sizeLine(img,word.box);
+      unsure.push(word.text.trim());
+      if(line&&line.px>=10) doubtful.push({...line,value,unsure:true});
+      continue;
+    }
     const value=sizeValue(word.text), line=value&&sizeLine(img,word.box);
     if(line&&line.px>=10) lines.push({...line,value,text:word.text.trim()});
   }
@@ -57,7 +65,7 @@ function readScale(img,words){
     if(group.length>agree.length||group.length===agree.length&&length(group)>length(agree)) agree=group;
   }
   if(agree.length<2&&lines.length>1) agree=[];
-  return {lines,agree,unsure};
+  return {lines,agree,unsure,doubtful};
 }
 async function readSizes(){
   const file=pendingFile;

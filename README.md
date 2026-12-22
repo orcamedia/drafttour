@@ -927,7 +927,10 @@ You can undo the import. Choose **Save** in Studio, or **Export YAML** in an edi
   lines. On import the walls are fitted to the written sizes: where the picture is drawn a pixel or two off, the
   wall faces each size ends on are moved, as little as they can be, until it comes out as written. Sizes that do
   not end on two wall or glass faces, such as one across a desk, or that disagree with the rest are left out, and
-  the hint says how many were used. For an existing
+  the hint says how many were used. The sizes that fitted are drawn on the plan as dimensions, where the drawing has
+  them, so the CAD drawing and the tour show them too. One marked as not sure is drawn with a `*`, and a note that
+  explains it, when it ends on two faces about that far apart; nothing is fitted to it. A size inside a room only
+  counts when a wall stands where it ends. For an existing
   floor set the left and top offsets to align the image. Pick pairs of wall endpoints on the
   plan to trace. Change the thickness in the sidebar and press Escape to finish.
   Then, in a new draft, choose **Fit plan to walls** to cut off the empty part of the image.

@@ -4,9 +4,9 @@
 // moved, as little as they can be, until the sizes come out as written. Between them everything is stretched
 // evenly, and faces a few mm from a fitted one are lined up with it. A size that does not end on two faces, such
 // as one across a desk, whose line is far from its number, or that does not agree with the others, is left out.
-function fitAxis(lines,faces,reach,same){
-  const snap=v=>{let best=null,gap=reach;for(const f of faces) if(Math.abs(f-v)<=gap){gap=Math.abs(f-v);best=f;}return best;};
-  let rows=lines.map(l=>({...l,a:snap(l.a),b:snap(l.b)})).filter(l=>l.a!==null&&l.b!==null&&l.b-l.a>0&&Math.abs(l.b-l.a-l.value)<=Math.max(reach,l.value*.005));
+const nearFace=(faces,v,reach)=>{let best=null,gap=reach;for(const f of faces) if(Math.abs(f-v)<=gap){gap=Math.abs(f-v);best=f;}return best;};
+function fitAxis(lines,reach,same){
+  let rows=lines.map(l=>({...l,a:nearFace(l.faces,l.a,reach),b:nearFace(l.faces,l.b,reach)})).filter(l=>l.a!==null&&l.b!==null&&l.b-l.a>0&&Math.abs(l.b-l.a-l.value)<=Math.max(reach,l.value*.005));
   while(rows.length){
     const knots=[...new Set(rows.flatMap(l=>[l.a,l.b]))].sort((p,q)=>p-q), n=knots.length, at=v=>knots.indexOf(v);
     // Least squares: the sizes count most, then keeping each gap between faces as it was, then where the first one is.
@@ -40,14 +40,40 @@ function fitAxis(lines,faces,reach,same){
   }
   return {move:v=>v,rows:[]};
 }
+// The written sizes as dimensions of the plan: drawn where the drawing has them, from face to face, with the
+// number as written. The ones that fitted, and the ones marked as not sure whose two ends lie on faces about that
+// far apart: those get a *. X and Y are fitted already; doubtful holds the unsure ones along each.
+function writtenDims(X,Y,doubtful,reach){
+  const list=[];
+  [X,Y].forEach((axis,i)=>{
+    const across=[Y,X][i];
+    const unsure=doubtful[i].map(l=>({...l,unsure:true,a:nearFace(l.faces,l.a,reach),b:nearFace(l.faces,l.b,reach)})).filter(l=>l.a!==null&&l.b!==null);
+    for(const l of [...axis.rows,...unsure]){
+      const a=Math.round(axis.move(l.a)), line=Math.round(across.move(l.line));
+      if(Math.abs(axis.move(l.b)-axis.move(l.a)-l.value)>(l.unsure?Math.max(reach,l.value*.005):3)) continue;
+      if(list.some(o=>o.i===i&&o.a===a&&o.mm===l.value&&Math.abs(o.line-line)<100)) continue; // read twice
+      list.push({i,a,line,mm:l.value,unsure:!!l.unsure});
+    }
+  });
+  return list.map(({i,a,line,mm,unsure})=>({[i?'down':'across']:[a,a+mm],line,mm,...(unsure?{suffix:'*'}:{})}));
+}
 // The geometry found on a picture, fitted to the sizes paired with their lines. k is mm per pixel.
-function fitSizes(found,lines,k){
+function fitSizes(found,lines,k,doubtful=[]){
   const boxes=found.walls.filter(Array.isArray), reach=Math.max(3*k,20), same=Math.max(k,10);
-  const glass=i=>(found.partitions||[]).filter(({line})=>line[i]===line[i+2]).map(({line})=>line[i]);
-  const axis=i=>fitAxis(lines.filter(l=>l.a[1-i]===l.b[1-i]).map(l=>({value:l.value,a:Math.min(l.a[i],l.b[i])*k,b:Math.max(l.a[i],l.b[i])*k})),
-    [...new Set([...boxes.flatMap(w=>[w[i],w[i+2]]),...glass(i)])],reach,same);
+  const ring=footprint(found.walls);
+  // The wall and glass faces a size along axis i may end on. Written inside the building, it ends on a wall that is
+  // there: one that only lines up with it from another room is not what a desk or a column was measured from.
+  const faces=(i,l)=>{
+    const spot=i?[l.line,(l.a+l.b)/2]:[(l.a+l.b)/2,l.line], indoors=!ring||insideRing(ring,spot);
+    const there=(lo,hi)=>!indoors||l.line>=lo-reach&&l.line<=hi+reach;
+    return [...boxes.filter(w=>there(w[1-i],w[3-i])).flatMap(w=>[w[i],w[i+2]]),
+      ...(found.partitions||[]).filter(({line:q})=>q[i]===q[i+2]&&there(Math.min(q[1-i],q[3-i]),Math.max(q[1-i],q[3-i]))).map(({line:q})=>q[i])];
+  };
+  const along=(list,i)=>list.filter(l=>l.a[1-i]===l.b[1-i]).map(l=>({value:l.value,line:l.a[1-i]*k,a:Math.min(l.a[i],l.b[i])*k,b:Math.max(l.a[i],l.b[i])*k})).map(l=>({...l,faces:faces(i,l)}));
+  const axis=i=>fitAxis(along(lines,i),reach,same);
   const X=axis(0), Y=axis(1), fitted=X.rows.length+Y.rows.length;
-  if(!fitted) return {found,fitted,move:p=>p};
+  const dims=writtenDims(X,Y,[along(doubtful,0),along(doubtful,1)],reach);
+  if(!fitted) return {found,fitted,dims,move:p=>p};
   const point=([x,y])=>[Math.round(X.move(x)),Math.round(Y.move(y))];
   const ends=([a,b,c,d])=>[...point([a,b]),...point([c,d])];
   const box=q=>{ // lined up at both sides, a thin piece would vanish: it keeps its size from the side that moved
@@ -57,6 +83,6 @@ function fitSizes(found,lines,k){
   const each=o=>({...o,...(o.at?{at:box(o.at)}:{}),...(o.line?{line:ends(o.line)}:{}),...(o.path?{path:o.path.map(point)}:{})});
   return {
     found:{...found,walls:found.walls.map(w=>Array.isArray(w)?box(w):each(w)),...Object.fromEntries(['doors','windows','partitions','stairs'].map(key=>[key,(found[key]||[]).map(each)]))},
-    fitted,move:([x,y])=>[X.move(x),Y.move(y)]
+    fitted,dims,move:([x,y])=>[X.move(x),Y.move(y)]
   };
 }
