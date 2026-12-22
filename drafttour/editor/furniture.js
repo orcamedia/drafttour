@@ -278,23 +278,31 @@ function studioPiece(name){ // the name and group of the chosen model, for the s
   if(form.hidden) return;
   $('studioName').value=meta.name;
   $('studioGroup').value=meta.group;
+  $('studioWidth').value=Math.round(meta.size[0]);
   $('studioGroups').replaceChildren(...[...new Set(Object.values(DATA.catalog).map(m=>m.group))].sort().map(g=>new Option(g)));
 }
 async function saveStudioPiece(){
   const name=piece?.name,meta=name&&DATA.catalog[name];
   if(!meta?.studio) return;
   try{
-    const {entry}=await studioLibrary({do:'edit',id:meta.studio,name:$('studioName').value,group:$('studioGroup').value});
+    const job={do:'edit',id:meta.studio,name:$('studioName').value,group:$('studioGroup').value},width=Number($('studioWidth').value);
+    if(width&&width!==Math.round(meta.size[0])) job.width=width; // the real width, for a model that was drawn in other units
+    const {entry}=await studioLibrary(job);
     const card=piece?.name===name&&piece.card;
-    Object.assign(meta,{name:entry.name,group:entry.group});
+    Object.assign(meta,{name:entry.name,group:entry.group,size:entry.size});
+    if(job.width&&library[name]) library[name]=await fetch('/library/'+meta.studio+'.json').then(r=>r.ok?r.json():library[name]);
+    const [w,h,d]=entry.size.map(Math.round);
     if(card){
       card.dataset.search=[entry.name,entry.group].join(' ').toLowerCase();
       card.querySelector('.pieceStyle').textContent=entry.group;
       card.querySelector('.pieceName').textContent=entry.name;
+      card.querySelector('small').textContent=w+' × '+d+' mm';
+      card.title=entry.name+' · '+w+' wide × '+d+' deep × '+h+' high (mm)';
     }
     if(![...$('catalogFilters').children].some(o=>o.value===entry.group)) $('catalogFilters').append(new Option(entry.group,entry.group));
-    studioPiece(name);
-    $('studioNote').textContent='Saved for every project.';
+    if(job.width&&card&&library[name]) choosePiece(name,card); // the piece that follows the pointer has the new size
+    else studioPiece(name);
+    $('studioNote').textContent=job.width?'Saved. It is now '+w+' wide, '+d+' deep and '+h+' high (mm). Other projects that already use it keep their size.':'Saved for every project.';
     refresh();
   }catch(e){$('studioNote').textContent=e.message;}
 }
@@ -472,6 +480,10 @@ function setupFurniture(){
     button.onclick=()=>{cancelPiece();shelf=button.textContent;filterFurniture();};
   }
   for(const button of $('catalogShelves').children||[]) if(button.textContent==='Studio') button.hidden=!DATA.studio?.library;
+  if(DATA.studio?.library){ // Studio takes more kinds of model than the editor reads by itself, and the files they name
+    $('modelFiles').accept=[...MODEL_KINDS,'bin','mtl','png','jpg','jpeg','webp','tga','bmp','tif','tiff'].map(k=>'.'+k).join(',');
+    $('importModel').title='Add GLB, glTF, FBX, OBJ, STL, PLY or USD models to your studio library';
+  }
   $('studioPiece').onsubmit=e=>{e.preventDefault();saveStudioPiece();};
   $('studioRemove').onclick=removeStudioPiece;
   $('turnPiece').onclick=turnPiece;

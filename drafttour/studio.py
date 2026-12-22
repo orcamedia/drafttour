@@ -182,10 +182,11 @@ class Studio:
         info = dict(assistant=bool(self.assistant), token=self.token, repo=self.repo, save=True, version=seen, folder=self.project.name, example=workspace.is_example(self.project), team=name, page=secrets.token_hex(8) if name else '',
                     off=self.off, job=self.job() if self.jobs.running() and self.jobs.of(self) else None, headset=self.headset.view(self), draft=bool(self.draft), drawing=self.drawing[0] if self.drawing else None)
         if self.library:
+            info['libraryFolder'] = short(self.library)
+            info['libraryTakes'] = [kind[1:] for kind in collection.formats()]           # FBX and the like only with Blender
             try:
                 shown = 'name', 'group', 'type', 'size', 'triangles', 'picture'      # what the furniture list needs, for a library of any size
                 info['library'] = {k: {f: v.get(f) for f in shown} for k, v in collection.catalog(self.library).items()}
-                info['libraryFolder'] = short(self.library)
             except collection.LibraryError as error:
                 info['library'], info['libraryError'] = {}, str(error)
         with tempfile.TemporaryDirectory() as folder:
@@ -221,14 +222,21 @@ class Studio:
         if not self.library:
             raise StudioError('This copy of Studio has no library folder.')
         try:
-            if job['do'] == 'add':
-                key, entry = collection.add(self.library, str(job['name']), base64.b64decode(job['data'], validate=True))
-                return dict(id=key, entry=entry)
+            if job['do'] == 'add':                         # files: what the model names, such as its pictures
+                files = {str(f['name']): base64.b64decode(f['data'], validate=True) for f in job.get('files') or []}
+                key, entry, notes = collection.add(self.library, str(job['name']), base64.b64decode(job['data'], validate=True), files)
+                return dict(id=key, entry=entry, notes=notes)
             key = str(job['id'])
             if job['do'] == 'picture':
                 collection.picture(self.library, key, base64.b64decode(job['data'], validate=True))
             elif job['do'] == 'edit':
-                return dict(entry=collection.edit(self.library, key, job['name'], job.get('group', '')))
+                entry = collection.edit(self.library, key, job['name'], job.get('group', ''))
+                if job.get('width'):                       # as wide as it really is, for a file drawn in other units
+                    entry = collection.resize(self.library, key, job['width'])
+                    mine = self.project / 'models' / f'{key}.glb'
+                    if mine.is_file() and not workspace.is_example(self.project):       # the plan that is open shows the new size, so its copy has it too
+                        workspace.put(mine, collection.file(self.library, key).read_bytes())
+                return dict(entry=entry)
             elif job['do'] == 'remove':
                 mine, kept = self.project / 'models' / f'{key}.glb', collection.file(self.library, key)
                 if job.get('placed') and kept and not mine.is_file():     # this plan uses it: its project keeps a copy first

@@ -1,24 +1,37 @@
 """A studio's own models: one folder that every project can take from, on this computer or on the team's server.
 
     library.json          what the furniture list shows for each model: its name, group and size
-    models/<id>.glb       the model as it was added
+    models/<id>.glb       the model as it was added, or as it was converted from another format
     pictures/<id>.webp    its small picture, made by the editor
+
+A .glb is taken as it is, and a .gltf is packed with the files it names. FBX, OBJ, STL, PLY and USD are converted by
+Blender, when it is installed (library/convert.py).
 
 A plan names such a model models/<id>.glb. Saving a project copies the file into the project's own folder (see
 workspace.borrowed), so the project opens and builds without the library and keeps its model when the library changes.
 The id is the name of the file and stays; the name that people see can change.
 """
+import base64
 import functools
 import hashlib
 import io
 import json
 import re
+import struct
+import subprocess
+import tempfile
 import threading
 from datetime import date
+from pathlib import Path
+from urllib.parse import unquote
 
 from . import models, workspace
 
 MOST = 24 * 1024 * 1024                                    # bytes of one model, as for a model imported into a single plan
+PLAIN = '.glb', '.gltf'                                    # read without help
+CONVERTED = '.fbx', '.obj', '.stl', '.ply', '.usd', '.usda', '.usdc', '.usdz'      # through Blender
+WAIT = 180                                                 # seconds for Blender to convert one model
+SCRIPT = Path(__file__).parent / 'library/convert.py'
 ID = r'[a-z0-9][a-z0-9_-]{0,63}'
 LOCK = threading.Lock()                                    # one change to library.json at a time
 
@@ -49,6 +62,110 @@ def _text(value, most):
     return re.sub(r'[\x00-\x1f\x7f]', ' ', str(value)).strip()[:most].strip()
 
 
+def blender():
+    """The Blender that converts other formats, or None."""
+    from . import bake
+    try:
+        return bake.program('blender', 'BLENDER', *bake.BLENDER)
+    except bake.BakeError:
+        return None
+
+
+def formats():
+    """The kinds of file that can be added now."""
+    return PLAIN + CONVERTED * bool(blender())
+
+
+def _named(files, uri):
+    """A file that a model names, found by its name alone: a browser hands over files without their folders."""
+    name = unquote(str(uri)).replace('\\', '/').rsplit('/', 1)[-1].lower()
+    return next((content for other, content in files.items() if other.lower() == name), None)
+
+
+def pack(name, content, files):
+    """A .gltf and the files it names, as one .glb."""
+    try:
+        g = json.loads(content.decode('utf-8-sig'))
+        blob = bytearray()
+
+        def take(uri):
+            if str(uri).startswith('data:'):
+                return base64.b64decode(str(uri).split(',', 1)[1])
+            found = _named(files, uri)
+            if found is None:
+                raise LibraryError(f'{name} needs {unquote(str(uri)).rsplit("/", 1)[-1]}. Choose it together with the model.')
+            return found
+
+        def keep(raw):
+            blob.extend(bytes(-len(blob) % 4))
+            blob.extend(raw)
+            return len(blob) - len(raw)
+        starts = [keep(take(b['uri'])) for b in g.get('buffers', [])]
+        views = g.setdefault('bufferViews', [])
+        for v in views:
+            v['byteOffset'], v['buffer'] = v.get('byteOffset', 0) + starts[v['buffer']], 0
+        for image in g.get('images', []):
+            if 'uri' in image:
+                raw = take(image.pop('uri'))
+                kind = 'image/png' if raw[:4] == b'\x89PNG' else 'image/webp' if raw[8:12] == b'WEBP' else 'image/jpeg'
+                views.append(dict(buffer=0, byteOffset=keep(raw), byteLength=len(raw)))
+                image.update(bufferView=len(views) - 1, mimeType=image.get('mimeType', kind))
+        g['buffers'] = [dict(byteLength=len(blob))]
+    except LibraryError:
+        raise
+    except Exception:                                      # text that is not a glTF can fail anywhere
+        raise LibraryError(f'{name} could not be read as a glTF model.')
+    text = json.dumps(g, separators=(',', ':')).encode()
+    text += b' ' * (-len(text) % 4)
+    blob.extend(bytes(-len(blob) % 4))
+    return (b'glTF' + struct.pack('<II', 2, 28 + len(text) + len(blob)) + struct.pack('<I4s', len(text), b'JSON') + text
+            + struct.pack('<I4s', len(blob), b'BIN\0') + bytes(blob))
+
+
+def convert(name, content, files, most=models.MOST):
+    """Another format as a .glb, made by Blender, and what to tell about it."""
+    program = blender()
+    if not program:
+        raise LibraryError(f'{name}: FBX, OBJ, STL, PLY and USD files are converted with Blender, which is free. Install it from blender.org, then add the file again.')
+    kind = Path(name).suffix.lower()
+    with tempfile.TemporaryDirectory() as folder:
+        folder = Path(folder)
+        (folder / 'in').mkdir()
+        for other, raw in files.items():                   # its pictures and, for an OBJ, its materials, under the names the model uses
+            if re.fullmatch(r'[^\\/:*?"<>|\x00-\x1f]{1,120}', other) and not other.startswith('.'):
+                (folder / 'in' / other).write_bytes(raw)
+        source = folder / 'in' / (Path(name).name if re.fullmatch(r'[\w .()+-]{1,120}', Path(name).name) else 'model' + kind)
+        source.write_bytes(content)
+        said, pixels = [], 2048
+        while True:
+            out = folder / f'out{pixels}.glb'
+            try:
+                done = subprocess.run([program, '-b', '--factory-startup', '--disable-autoexec', '-P', str(SCRIPT), '--', str(source), str(out), str(most), str(pixels)],
+                                      stdin=subprocess.DEVNULL, capture_output=True, timeout=WAIT, cwd=folder)
+            except subprocess.TimeoutExpired:
+                raise LibraryError(f'{name} took Blender longer than {WAIT // 60} minutes to convert. Make it lighter, or export it as .glb.')
+            except OSError as error:
+                raise LibraryError(f'Blender could not be started ({error.strerror or error}).')
+            said = [line.split()[1:] for line in done.stdout.decode('utf-8', 'replace').splitlines() if line.startswith('CONVERT ')]
+            wrong = next((' '.join(words[1:]) for words in said if words[:1] == ['error']), None)
+            if wrong or ['done'] not in said or not out.is_file():
+                raise LibraryError(f'{name}: {wrong or "Blender could not convert it"}.')
+            if out.stat().st_size <= MOST or pixels <= 512:
+                break
+            pixels //= 2                                   # smaller pictures, until it fits
+        notes = []
+        unit = next((words[1] for words in said if words[0] == 'unit'), 'm')
+        if unit != 'm':
+            notes.append(f'read as {dict(cm="centimetres", mm="millimetres")[unit]}')
+        had, now = next(((int(words[1]), int(words[2])) for words in said if words[0] == 'triangles'), (0, 0))
+        if now < had:
+            notes.append(f'made lighter, from {had:,} to {now:,} triangles')
+        missing = sorted({' '.join(words[1:]) for words in said if words[0] == 'missing'})
+        if missing:
+            notes.append(f'without {", ".join(missing[:4])}{" and more" * (len(missing) > 4)}: choose the pictures together with the model')
+        return out.read_bytes(), notes
+
+
 def catalog(folder):
     """{id: name, group, size in mm, triangles, ...} for every model whose file is there. picture: whether it has one."""
     out = {}
@@ -60,35 +177,78 @@ def catalog(folder):
     return out
 
 
-def add(folder, name, content):
-    """Take a .glb into the library. Returns its id and what the list says about it. The same file twice is one model."""
-    if not str(name).lower().endswith('.glb'):
-        raise LibraryError('The studio library takes .glb files. Export one .glb file with everything inside.')
-    if len(content) > MOST:
+def add(folder, name, content, files=None):
+    """Take a model into the library: a .glb, or another format with the files it names. Returns its id, what the list
+    says about it, and notes on how it was converted. The same file twice is one model."""
+    name, files = str(name), files or {}
+    kind = Path(name).suffix.lower()
+    if kind not in PLAIN + CONVERTED:
+        raise LibraryError(f'{name}: the studio library takes GLB, glTF, FBX, OBJ, STL, PLY and USD files. Export the model as one of these.')
+    if len(content) > MOST and kind == '.glb':
         raise LibraryError(f'{name} is larger than {MOST // 1024 ** 2} MB. Make it lighter with drafttour/library/shrink.py.')
+    mark = hashlib.sha256(content).hexdigest()             # of the file that was chosen, so that choosing it again finds the model
+    same = next((k for k, v in _listed(folder).items() if mark in (v.get('sha256'), v.get('from')) and (folder / 'models' / f'{k}.glb').is_file()), None)
+    if same:
+        return same, catalog(folder)[same], []
+    notes, origin = [], {}
+    if kind != '.glb':
+        content, notes = (pack(name, content, files), []) if kind == '.gltf' else convert(name, content, files)
+        origin = {'from': mark, 'source': Path(name).name[:120]}
+        if len(content) > MOST:
+            raise LibraryError(f'{name} is larger than {MOST // 1024 ** 2} MB as a .glb. Make its pictures smaller, then add it again.')
     try:
         shape = models.unpack(content)
     except models.ModelError as error:
         raise LibraryError(f'{name}: {error}')
     except Exception as error:                             # a damaged file can fail anywhere in the reading
-        raise LibraryError(f'{name} could not be read as a .glb model ({type(error).__name__}).')
-    mark = hashlib.sha256(content).hexdigest()
+        raise LibraryError(f'{name} could not be read as a model ({type(error).__name__}).')
     with LOCK:
         listed = _listed(folder)
-        same = next((k for k, v in listed.items() if v.get('sha256') == mark and (folder / 'models' / f'{k}.glb').is_file()), None)
-        if same:
-            return same, catalog(folder)[same]
-        stem = re.sub(r'[^a-z0-9]+', '_', str(name)[:-4].lower()).strip('_')[:48].strip('_') or 'model'
+        stem = re.sub(r'[^a-z0-9]+', '_', name[:-len(kind)].lower()).strip('_')[:48].strip('_') or 'model'
         key, n = stem, 2
         while key in listed or (folder / 'models' / f'{key}.glb').exists():
             key, n = f'{stem}_{n}', n + 1
         (folder / 'models').mkdir(parents=True, exist_ok=True)
         workspace.put(folder / 'models' / f'{key}.glb', content)
-        label = _text(str(name)[:-4].replace('_', ' ').replace('-', ' '), 80) or 'Model'
+        label = _text(name[:-len(kind)].replace('_', ' ').replace('-', ' '), 80) or 'Model'
         listed[key] = dict(name=label[0].upper() + label[1:], group='Studio', type='box', size=shape['size'], triangles=shape['triangles'],
-                           bytes=len(content), sha256=mark, added=date.today().isoformat())
+                           bytes=len(content), sha256=hashlib.sha256(content).hexdigest(), added=date.today().isoformat(), **origin)
         _write(folder, listed)
-    return key, catalog(folder)[key]
+    return key, catalog(folder)[key], notes
+
+
+def resize(folder, key, width):
+    """Make a model as wide as it really is, in mm: for a file that was drawn in other units. It keeps its proportions.
+    A project that saved the model before keeps the size it has."""
+    try:
+        width = float(width)
+    except (TypeError, ValueError):
+        width = 0
+    if not 1 <= width <= 100000:
+        raise LibraryError('Give the width in mm, between 1 and 100,000.')
+    with LOCK:
+        listed, found = _listed(folder), file(folder, key)
+        if key not in listed or not found:
+            raise LibraryError('This model is not in the studio library any more.')
+        raw = found.read_bytes()
+        k = width / models.unpack(raw)['size'][0]
+        size, kind = struct.unpack_from('<I4s', raw, 12)
+        g, rest = json.loads(raw[20:20 + size]), raw[20 + size:]
+        scene = g['scenes'][g.get('scene', 0)]
+        mine = g['nodes'][scene['nodes'][0]] if len(scene['nodes']) == 1 else {}
+        if mine.get('name') == 'DraftTour size' and set(mine) == {'name', 'scale', 'children'}:
+            mine['scale'] = [v * k for v in mine['scale']]             # sized before: the one node is used again
+        else:
+            g['nodes'].append(dict(name='DraftTour size', scale=[k, k, k], children=scene['nodes']))
+            scene['nodes'] = [len(g['nodes']) - 1]
+        text = json.dumps(g, separators=(',', ':')).encode()
+        text += b' ' * (-len(text) % 4)
+        raw = b'glTF' + struct.pack('<II', 2, 20 + len(text) + len(rest)) + struct.pack('<I4s', len(text), b'JSON') + text + rest
+        shape = models.unpack(raw)
+        workspace.put(found, raw)
+        listed[key].update(size=shape['size'], bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest())
+        _write(folder, listed)
+    return catalog(folder)[key]
 
 
 def picture(folder, key, content):

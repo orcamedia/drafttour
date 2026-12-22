@@ -187,20 +187,36 @@ function placedModels(docs=[all]){
     if(typeof model==='string'&&DATA.catalog[model]?.group==='Imported') used[model]=library[model];
   return Object.keys(used).length?'custom_models: '+JSON.stringify(used)+'\n':'';
 }
-// In Studio a .glb goes into the studio's library, where every project finds it again. Anything else, and the
-// editor as a file without Studio, keeps the model inside this plan.
+// In Studio a model goes into the studio's library, where every project finds it again: a .glb as it is, a .gltf
+// packed with its files, and FBX, OBJ, STL, PLY and USD converted by Blender. The editor as a file without Studio
+// keeps a .glb or .gltf inside this plan.
+const MODEL_KINDS=['glb','gltf','fbx','obj','stl','ply','usd','usda','usdc','usdz'];
+const FOREIGN_KINDS=['dae','3ds','blend','skp','max','c4d','3dm']; // known, and not read: they are exported first
+const fileKind=name=>(/\.([a-z0-9]+)$/i.exec(name)||[])[1]?.toLowerCase()||'';
+const isModelFile=name=>[...MODEL_KINDS,...FOREIGN_KINDS].includes(fileKind(name));
+const MODEL_ROOM=32*1024*1024; // one model with the files it names, so that the request stays below Studio's limit
 async function keepModels(files){
-  const button=$('importModel'),status=$('modelStatus'),added=[],failed=[],heavy=[];
-  button.disabled=true;
+  const button=$('importModel'),status=$('modelStatus'),added=[],said=[],failed=[];
+  const takes=DATA.studio.libraryTakes||['glb'],chosen=files.filter(f=>isModelFile(f.name)),others=files.filter(f=>!isModelFile(f.name));
   if(materialsOpen) showMaterials(false);
   if(lightingOpen) showLighting(false);
   if($('importDialog').open) $('importDialog').close();
   showFurniture(true);
-  for(const [i,file] of files.entries()){
-    status.textContent='Adding '+(files.length>1?(i+1)+' of '+files.length+': ':'')+file.name+'…';
+  if(!chosen.length){status.textContent='Choose a model: a GLB, glTF, FBX, OBJ, STL, PLY or USD file, together with the pictures it uses.';return;}
+  button.disabled=true;
+  const read=async f=>modelBase64(new Uint8Array(await f.arrayBuffer()));
+  let extra; // the pictures, buffers and materials that the models name, read once
+  for(const [i,file] of chosen.entries()){
+    const kind=fileKind(file.name),count=chosen.length>1?(i+1)+' of '+chosen.length+': ':'';
+    status.textContent=(['glb','gltf'].includes(kind)?'Adding ':'Converting ')+count+file.name+'…';
     try{
-      if(file.size>24*1024*1024) throw Error('Choose a smaller model (24 MB maximum).');
-      const {id,entry}=await studioLibrary({do:'add',name:file.name,data:modelBase64(new Uint8Array(await file.arrayBuffer()))});
+      if(FOREIGN_KINDS.includes(kind)) throw Error('Export it as GLB, glTF, FBX or OBJ first.');
+      if(!takes.includes(kind)) throw Error('FBX, OBJ, STL, PLY and USD files are converted with Blender, which is free. Install it from blender.org, start Studio again, then add the file.');
+      const own=kind==='glb'?[]:others;
+      if(kind==='glb'?file.size>24*1024*1024:file.size+own.reduce((n,f)=>n+f.size,0)>MODEL_ROOM)
+        throw Error(kind==='glb'?'Choose a smaller model (24 MB maximum).':'With the files chosen beside it, it is larger than 32 MB. Choose fewer files at a time, or make the pictures smaller.');
+      if(own.length) extra??=await Promise.all(own.map(async f=>({name:f.name,data:await read(f)})));
+      const {id,entry,notes}=await studioLibrary({do:'add',name:file.name,data:await read(file),files:own.length?extra:[]});
       const name=studioModel(id);
       if(!DATA.catalog[name]){
         studioEntry(id,entry);
@@ -208,7 +224,8 @@ async function keepModels(files){
         buildCatalog([name]);
       }
       added.push(name);
-      if(entry.triangles>20000) heavy.push(entry.name+' has '+entry.triangles.toLocaleString()+' triangles and may be slow on phones.');
+      const about=[...notes||[],...(entry.triangles>20000?[entry.triangles.toLocaleString()+' triangles, which may be slow on phones']:[])];
+      if(about.length) said.push(entry.name+': '+about.join('; ')+'.');
     }catch(e){failed.push(e.message.includes(file.name)?e.message:file.name+': '+e.message);} // Studio names the file itself
   }
   button.disabled=false;
@@ -218,14 +235,14 @@ async function keepModels(files){
     filterFurniture();
   }
   status.textContent=[added.length===1?pieceLabel(added[0])+' is in your studio library. Choose a place for it.':
-    added.length?added.length+' models are in your studio library.':'',...heavy,...failed].filter(Boolean).join(' ');
+    added.length?added.length+' models are in your studio library.':'',...said,...failed].filter(Boolean).join(' ');
   const card=added.length===1&&[...$('catalogList').children].map(tile=>tile.children[0]).find(c=>c.dataset.model===added[0]);
   if(card) library[added[0]]?choosePiece(added[0],card):loadPiece(added[0],card);
 }
 async function importFurniture(files){
   const button=$('importModel'),status=$('modelStatus');
   if(button.disabled) return;
-  if(DATA.studio?.library&&files.every(f=>/\.glb$/i.test(f.name))) return keepModels(files);
+  if(DATA.studio?.library) return keepModels(files);
   if(materialsOpen) showMaterials(false);
   if(lightingOpen) showLighting(false);
   if($('importDialog').open) $('importDialog').close(); // the model would be hidden behind it
