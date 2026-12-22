@@ -1,0 +1,60 @@
+# Make and try the Mac app, for Macs with Apple silicon and with Intel.
+name: Mac
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      version: {description: 'Version, such as 2026.12.25. Empty means today', type: string}
+permissions:
+  contents: read
+concurrency:
+  group: mac-${{ github.ref }}                               # a newer push to the same branch takes the place of the run before
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash                                              # named, so that a step fails when the first command of a pipe does
+jobs:
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: arm64, runner: macos-15}
+          - {arch: x86_64, runner: macos-15-intel}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with: {python-version: '3.13'}
+      - run: pip install uv==0.11.23 playwright==1.66.1
+      - name: The window, tried as a person would
+        run: |
+          mac/build.sh ${{ matrix.arch }} check | tee "$RUNNER_TEMP/check.log"
+          python tests/app_window.py "$(sed -n 's/^Try it with: .*app_window\.py //p' "$RUNNER_TEMP/check.log")" dist/window
+        # GitHub's Intel Macs have no graphics card, so the tour cannot draw in the window there. Everything else is tried.
+        env: {WINDOW_WITHOUT_3D: "${{ matrix.arch == 'x86_64' && '1' || '' }}"}
+      # GitHub's computers have no certificate, so this app is not signed. The apps of a release are made by mac/release.sh.
+      - name: The app and its disk image
+        id: build
+        if: ${{ !cancelled() }}
+        run: mac/build.sh ${{ matrix.arch }} | tee "$RUNNER_TEMP/build.log"
+        env: {VERSION: '${{ inputs.version }}'}
+      - name: The app, from a new project to a checked tour
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          playwright install chromium
+          python tests/packaged.py "$(sed -n 's/^The working files are in \(.*\)\. macOS .*/\1/p' "$RUNNER_TEMP/build.log")/image/DraftTour.app/Contents/Resources"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: DraftTour-mac-${{ matrix.arch }}-not-signed
+          path: dist/*.dmg
+          retention-days: 14
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: DraftTour-mac-${{ matrix.arch }}-pictures
+          path: dist/window
+          retention-days: 14

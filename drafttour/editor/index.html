@@ -202,6 +202,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #catalogControls{flex-wrap:wrap}#catalogControls button{flex:1;padding:7px;font-size:12px}
 #studioPiece{flex:1 0 100%;display:grid;grid-template-columns:1fr 1fr;gap:5px;border-top:1px solid #dbe4e8;padding-top:7px}
 #studioPiece input{min-width:0;margin:0;padding:7px 8px;font-size:12px}
+#studioSize{grid-column:1/-1;display:flex;align-items:center;gap:6px;font:inherit;font-size:12px;color:#49616e}#studioSize input{flex:0 1 96px}
 #studioHead,#studioNote{grid-column:1/-1;margin:0;font-size:11px;color:#49616e}#studioNote:empty{display:none}
 #catalogShelves [hidden]{display:none}#catalogList [aria-busy]{opacity:.55}
 @media(max-height:500px) and (min-width:751px){#catalogList{grid-template-columns:1fr 1fr}#catalogList small{font-size:9px}.pieceArt{height:66px}}
@@ -625,6 +626,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div id="catalogList"></div><p id="catalogEmpty" hidden>No matching models. Try another search or category.</p>
 <div id="catalogControls" hidden><button id="turnPiece">Rotate 90°</button><button id="cancelPiece">Cancel</button>
 <form id="studioPiece" hidden aria-label="This model in the studio library"><p id="studioHead">In your studio library, for every project</p><input id="studioName" maxlength="80" required aria-label="Name" placeholder="Name"><input id="studioGroup" maxlength="40" list="studioGroups" aria-label="Category" placeholder="Category"><datalist id="studioGroups"></datalist>
+<label id="studioSize" title="Its real width. The whole model changes size with it.">Width <input id="studioWidth" type="number" min="1" max="100000" step="1" required> mm</label>
 <button>Save</button><button type="button" id="studioRemove">Remove</button><p id="studioNote" role="status"></p></form></div>
 </section>
 <section id="materials" hidden aria-label="Surface materials">

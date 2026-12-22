@@ -598,11 +598,27 @@ and PNG, JPEG or WebP textures together. Companion files are matched by filename
 The editor reads local files only. Find the result under **Imported**, check its
 dimensions, then place it like any other furniture.
 
-**Your studio's library.** In Studio, a `.glb` that you import goes into your studio's own library, and every project can
-use it from then on. Choose **+ Import** and pick one or several `.glb` files, or drop them on the editor. They appear under
-**Studio** in the furniture list, each with a picture. Choose one to give it a name and a category, or to remove it.
+**Your studio's library.** In Studio, a model that you import goes into your studio's own library, and every project can
+use it from then on. Choose **+ Import** and pick one or several models, or drop them on the editor. They appear under
+**Studio** in the furniture list, each with a picture. Choose one to give it a name and a category, to correct its size, or
+to remove it.
 
-- The models are kept in `Documents/DraftTour/library`, beside your projects: the files as you added them in `models`, their
+| Format | How it gets in |
+| --- | --- |
+| GLB | As it is |
+| glTF | Packed with the `.bin` and picture files it names. Choose them together with the model |
+| FBX, OBJ, STL, PLY, USD and USDZ | Converted by [Blender](https://www.blender.org/download/), which is free. Studio finds it when it is installed. Choose the pictures, and for an OBJ its `.mtl` file, together with the model |
+| SketchUp, 3ds Max, Collada, `.blend` and others | Export the model as one of the formats above first |
+
+- **Size.** OBJ, STL and PLY files do not say which units they were drawn in. Studio reads them as metres, centimetres or
+  millimetres, whichever gives a size that fits into a building, and tells you which. If a model still comes out too large
+  or too small, choose it and type its real **Width**. The whole model changes size with it. The project you have open
+  follows. Other projects that saved the model before keep the size they have.
+- **Heavy models.** A converted model with more than 200,000 triangles is made lighter on the way in, and Studio says so.
+  Pictures larger than 2048 pixels are made smaller.
+- **A model and the files it names** can be 32 MB together. The team server's Docker image has no Blender, so there the
+  library takes GLB and glTF.
+- The models are kept in `Documents/DraftTour/library`, beside your projects: the files as `.glb` in `models`, their
   pictures in `pictures`, and the list in `library.json`. Copy that folder to back the library up or to give it to a colleague.
   On a team server it is `data/library`, and everybody who signs in shares it.
 - A plan names such a model `models/<name>.glb`. When you save, the project gets its own copy of the file in its `models`
@@ -610,8 +626,8 @@ use it from then on. Choose **+ Import** and pick one or several `.glb` files, o
   or change the one in the library.
 - The list shows the library without loading it. A model is fetched when you choose it, so a large library does not slow
   the editor down.
-- A `.gltf` with separate files, and any model you import into the editor when it runs without Studio, is kept inside
-  that one plan, as described below.
+- A model that you import into the editor when it runs without Studio is kept inside that one plan, as described below.
+  There the editor reads GLB and glTF.
 
 Use static glTF 2.0 triangle meshes in metres, up to 24 MiB per selection and
 200,000 triangles per model. Keep below 20,000 triangles for mobile tours.
@@ -1356,6 +1372,9 @@ macOS keeps the sign-in in your keychain. The check usually takes a few minutes,
 macOS, which is Safari's engine, and stops it again. What Studio says is in `~/Library/Logs/DraftTour.log`.
 Start the app with `DRAFTTOUR_INSPECT=1` in its environment to look at its pages with Safari's Web Inspector.
 
+GitHub makes and tries both apps for every pull request: see `.github/workflows/mac.yml`. It has no certificate, so those are not signed.
+GitHub's Macs are not always free. A job that was cancelled before it started can be run again from its page with **Re-run failed jobs**.
+
 To try the window as a person would, make an app that a script can drive, and run the script on it:
 
     mac/build.sh arm64 check
@@ -1382,6 +1401,20 @@ The same script as on the Mac tries the window as a person would. It needs an ap
 
 `windows/try.ps1` starts the installed app itself, and also once with Studio in the browser.
 To try a finished Mac or Windows app from start to end, run `tests/packaged.py`.
+
+## Make a release
+
+1. On GitHub, open **Actions**, choose **Release**, then **Run workflow**. It runs every test, makes and tries the Windows app,
+   and leaves a draft release with the Windows installer. That takes about 15 minutes. The version is the date in UTC, unless
+   you give another.
+2. On a Mac with the Developer ID certificate, run `mac/release.sh`. It makes both Mac apps from the commit of the draft, signs
+   them, has Apple check them, tries them, and adds them to the draft. That takes about 12 minutes. See
+   [signing](#make-the-mac-app) for what it needs.
+3. Download each file from the draft and try it. Read the notes, then choose **Publish release**.
+
+The notes begin with `.github/release-notes.md`, and GitHub adds the list of changes since the release before. Only people who can
+write to the repository see a draft. Running the workflow again for the same version replaces the draft, so run `mac/release.sh` again
+after it.
 
 ## Licence and credits
 

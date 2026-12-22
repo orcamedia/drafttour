@@ -2,6 +2,7 @@ import base64
 import io
 import json
 import struct
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,6 +16,34 @@ from drafttour import collection, model, models, places, studio, workspace
 
 ROOT = Path(__file__).resolve().parents[1]
 POUF, CACTUS = (ROOT / 'drafttour/library' / f'{n}.glb' for n in ('arc_pouf', 'arc_cactus'))
+
+
+def apart(raw, stem):
+    """A .glb as a .gltf with its data and its pictures in files of their own: {name: content}."""
+    size = struct.unpack_from('<I', raw, 12)[0]
+    g, data = json.loads(raw[20:20 + size]), raw[28 + size:]
+    files = {}
+    for n, image in enumerate(g.get('images', [])):
+        view = g['bufferViews'][image.pop('bufferView')]
+        name = f'{stem} picture {n}.' + image.pop('mimeType').split('/')[1]
+        files[name] = data[view.get('byteOffset', 0):view.get('byteOffset', 0) + view['byteLength']]
+        image['uri'] = 'pictures/' + name.replace(' ', '%20')                 # as a program writes it: in a folder, with %20
+    g['buffers'][0]['uri'] = stem + '.bin'
+    files[stem + '.bin'] = data
+    files[stem + '.gltf'] = json.dumps(g).encode()
+    return files
+
+
+def crate(unit=1):
+    """A box of 600 x 450 x 400 mm with a picture on it, as an OBJ with its material: {name: content}. unit: how many of its units are a metre."""
+    w, h, d = .6 * unit, .45 * unit, .4 * unit
+    corners = [(x, y, z) for x in (0, w) for y in (0, h) for z in (0, d)]
+    faces = [(1, 2, 4, 3), (5, 7, 8, 6), (1, 5, 6, 2), (3, 4, 8, 7), (1, 3, 7, 5), (2, 6, 8, 4)]
+    obj = ['mtllib crate.mtl', 'o crate'] + [f'v {x} {y} {z}' for x, y, z in corners] + ['vt 0 0', 'vt 1 0', 'vt 1 1', 'vt 0 1', 'usemtl wood']
+    obj += ['f ' + ' '.join(f'{v}/{n + 1}' for n, v in enumerate(face)) for face in faces]
+    picture = io.BytesIO()
+    Image.new('RGB', (64, 64), (150, 100, 60)).save(picture, 'PNG')
+    return {'crate.obj': '\n'.join(obj).encode(), 'crate.mtl': b'newmtl wood\nKd 1 1 1\nmap_Kd textures\\Crate Wood.png\n', 'Crate Wood.png': picture.getvalue()}
 
 
 def plan_with(name, at=(3000, 2500)):
@@ -33,7 +62,8 @@ class CollectionTests(unittest.TestCase):
         models.SHARED = self.library
 
     def test_a_model_is_added_once_and_keeps_its_id(self):
-        key, entry = collection.add(self.library, 'Reading Pouf-2.GLB', POUF.read_bytes())
+        key, entry, notes = collection.add(self.library, 'Reading Pouf-2.GLB', POUF.read_bytes())
+        self.assertEqual(notes, [])
         self.assertEqual((key, entry['name'], entry['group'], entry['picture']), ('reading_pouf_2', 'Reading Pouf 2', 'Studio', False))
         self.assertEqual(entry['size'], models.read(POUF)['size'])
         self.assertEqual(collection.add(self.library, 'the same file.glb', POUF.read_bytes())[0], key)       # the same file is one model
@@ -50,7 +80,8 @@ class CollectionTests(unittest.TestCase):
             collection.edit(self.library, key, ' ', 'Seating')
 
     def test_what_it_refuses(self):
-        for name, content, says in (('chair.fbx', POUF.read_bytes(), 'takes .glb files'),
+        for name, content, says in (('chair.skp', POUF.read_bytes(), 'takes GLB, glTF, FBX, OBJ, STL, PLY and USD files'),
+                                    ('chair', POUF.read_bytes(), 'takes GLB'),
                                     ('chair.glb', b'glTF' + bytes(40), 'not a glTF 2 binary file'),
                                     ('chair.glb', b'glTF' + struct.pack('<II', 2, 1 << 30) + bytes(8), 'chair.glb'),
                                     ('chair.glb', bytes(collection.MOST + 1), 'larger than 24 MB')):
@@ -58,7 +89,7 @@ class CollectionTests(unittest.TestCase):
                 collection.add(self.library, name, content)
         self.assertFalse(self.library.exists())
         self.assertEqual(collection.catalog(self.library), {})
-        key, _ = collection.add(self.library, 'pouf.glb', POUF.read_bytes())
+        key, *_ = collection.add(self.library, 'pouf.glb', POUF.read_bytes())
         for wrong in (b'not a picture', b'<svg xmlns="http://www.w3.org/2000/svg"/>'):
             with self.assertRaises(collection.LibraryError):
                 collection.picture(self.library, key, wrong)
@@ -75,7 +106,7 @@ class CollectionTests(unittest.TestCase):
             collection.add(self.library, 'cactus.glb', CACTUS.read_bytes())
 
     def test_a_picture_is_kept_small_and_a_removed_model_is_gone(self):
-        key, _ = collection.add(self.library, 'pouf.glb', POUF.read_bytes())
+        key, *_ = collection.add(self.library, 'pouf.glb', POUF.read_bytes())
         png = io.BytesIO()
         Image.new('RGBA', (320, 240), (200, 90, 60, 255)).save(png, 'PNG')                 # Safari sends PNG
         collection.picture(self.library, key, png.getvalue())
@@ -89,7 +120,7 @@ class CollectionTests(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in self.library.rglob('*') if p.is_file()), ['library.json'])
 
     def test_a_project_gets_its_own_copy_when_it_is_saved(self):
-        key, _ = collection.add(self.library, 'pouf.glb', POUF.read_bytes())
+        key, *_ = collection.add(self.library, 'pouf.glb', POUF.read_bytes())
         shelf = places.Shelf(self.base / 'projects', None, library=self.library)
         project = shelf.own / shelf.create('First')
         name = f'models/{key}.glb'
@@ -107,6 +138,53 @@ class CollectionTests(unittest.TestCase):
         with self.assertRaisesRegex(model.PlanError, 'was not found'):
             model.parse(model.read_yaml(plan_with('models/never.glb')), project / 'plan.yaml')
 
+    def test_a_gltf_is_packed_with_its_files(self):
+        whole = (ROOT / 'drafttour/library/armchair.glb').read_bytes()
+        files = apart(whole, 'Arm chair')
+        self.assertGreater(len(files), 3)                                              # it has pictures
+        model = files.pop('Arm chair.gltf')
+        key, entry, notes = collection.add(self.library, 'Arm chair.gltf', model, {name.upper(): content for name, content in files.items()})
+        before, after = models.unpack(whole), models.unpack((self.library / f'models/{key}.glb').read_bytes())
+        self.assertEqual((key, entry['source'], notes), ('arm_chair', 'Arm chair.gltf', []))
+        self.assertEqual((after['size'], after['triangles'], [p.get('map') for p in after['prims']]), (before['size'], before['triangles'], [p.get('map') for p in before['prims']]))
+        self.assertEqual(collection.add(self.library, 'the same.gltf', model, files)[0], key)                # chosen again
+        self.assertEqual(collection.add(self.library, 'the same.gltf', model, dict(files, **{'other.png': b'x'}))[0], key)     # with a picture it does not use
+        self.assertEqual(collection.add(self.library, 'as one file.glb', (self.library / f'models/{key}.glb').read_bytes())[0], key)
+        files.pop('Arm chair.bin')
+        with self.assertRaisesRegex(collection.LibraryError, r'needs Arm chair\.bin\. Choose it together with the model'):
+            collection.add(self.library, 'other.gltf', model + b' ', files)
+        with self.assertRaisesRegex(collection.LibraryError, 'could not be read as a glTF'):
+            collection.add(self.library, 'other.gltf', b'{"buffers": 3}', files)
+        inside = json.loads(model)                                                         # everything in the one file
+        inside['buffers'][0]['uri'] = 'data:application/octet-stream;base64,' + base64.b64encode(apart(whole, 'a')['a.bin']).decode()
+        inside['images'] = [dict(i, uri='data:image/png;base64,' + base64.b64encode(files[i['uri'].rsplit('/', 1)[-1].replace('%20', ' ')]).decode()) for i in inside['images']]
+        self.assertEqual(collection.add(self.library, 'inside.gltf', json.dumps(inside).encode())[1]['size'], before['size'])
+
+    def test_a_model_is_made_as_wide_as_it_really_is(self):
+        key, entry, _ = collection.add(self.library, 'pouf.glb', POUF.read_bytes())
+        w, h, d = entry['size']
+        twice = collection.resize(self.library, key, w * 2)
+        self.assertEqual(twice['size'], [round(v * 2, 1) for v in (w, h, d)])
+        self.assertEqual(models.read(self.library / 'models/pouf.glb')['size'], twice['size'])
+        self.assertNotEqual(twice['sha256'], entry['sha256'])
+        again = collection.resize(self.library, key, w)                                # and back: the file does not grow a node each time
+        self.assertEqual(again['size'], entry['size'])
+        raw = (self.library / 'models/pouf.glb').read_bytes()
+        g = json.loads(raw[20:20 + struct.unpack_from('<I', raw, 12)[0]])
+        self.assertEqual([n.get('name') for n in g['nodes']].count('DraftTour size'), 1)
+        for wrong in (0, -5, 'wide', None, 1e9):
+            with self.subTest(wrong=wrong), self.assertRaisesRegex(collection.LibraryError, 'width in mm'):
+                collection.resize(self.library, key, wrong)
+        with self.assertRaises(collection.LibraryError):
+            collection.resize(self.library, 'nothing', 500)
+
+    def test_without_blender_other_formats_are_explained(self):
+        with unittest.mock.patch.object(collection, 'blender', return_value=None):
+            self.assertEqual(collection.formats(), ('.glb', '.gltf'))
+            with self.assertRaisesRegex(collection.LibraryError, r'crate\.obj: FBX, OBJ, STL, PLY and USD files are converted with Blender, which is free'):
+                collection.add(self.library, 'crate.obj', crate()['crate.obj'])
+            self.assertEqual(collection.add(self.library, 'pouf.glb', POUF.read_bytes())[0], 'pouf')
+
     def test_only_a_library_name_reaches_the_library(self):
         collection.add(self.library, 'pouf.glb', POUF.read_bytes())
         (self.library / 'secret.glb').write_bytes(POUF.read_bytes())
@@ -114,6 +192,106 @@ class CollectionTests(unittest.TestCase):
             self.assertIsNone(models.shared(name), name)
         self.assertEqual(models.shared('models/pouf.glb'), self.library / 'models/pouf.glb')
         self.assertEqual(workspace.borrowed('model: models/../secret.glb', None), {})
+
+
+@unittest.skipUnless(collection.blender(), 'Blender is needed to convert other formats')
+class ConvertTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        """The armchair of the built-in library in the other formats, written by Blender itself."""
+        cls.folder = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.folder.cleanup)
+        cls.made = Path(cls.folder.name)
+        script = cls.made / 'make.py'
+        script.write_text('''
+import sys
+from pathlib import Path
+import bpy
+from mathutils import Matrix
+src, out = sys.argv[sys.argv.index('--') + 1:]
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.gltf(filepath=src)
+bpy.ops.object.camera_add()                                # a file may bring more than the model
+bpy.ops.export_scene.fbx(filepath=out + '/chair.fbx', path_mode='COPY', embed_textures=True)
+bpy.ops.wm.usd_export(filepath=out + '/chair.usdz')
+for n, image in enumerate(bpy.data.images):                # and one that names its pictures where they were on this computer
+    image.filepath_raw, image.file_format = out + f'/somewhere/Chair {n}.png', 'PNG'
+    image.save()
+bpy.ops.export_scene.fbx(filepath=out + '/linked.fbx', path_mode='ABSOLUTE', embed_textures=False)
+bpy.ops.wm.ply_export(filepath=out + '/chair.ply')
+for o in bpy.context.scene.objects:                        # drawn in millimetres
+    if not o.parent: o.matrix_world = Matrix.Scale(1000, 4) @ o.matrix_world
+bpy.ops.wm.stl_export(filepath=out + '/chair mm.stl')
+''', encoding='utf-8')
+        subprocess.run([collection.blender(), '-b', '--factory-startup', '-P', str(script), '--', str(ROOT / 'drafttour/library/armchair.glb'), str(cls.made)],
+                       check=True, capture_output=True, timeout=120)
+        cls.chair = models.read(ROOT / 'drafttour/library/armchair.glb')
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.library = Path(folder.name) / 'library'
+
+    def near(self, size, expected, within=2):
+        for got, want in zip(size, expected):
+            self.assertAlmostEqual(got, want, delta=within)
+
+    def test_each_format_becomes_the_same_model(self):
+        for name, notes, pictures in (('chair.fbx', [], True), ('chair.usdz', [], True), ('chair.ply', [], False), ('chair mm.stl', ['read as millimetres'], False)):
+            with self.subTest(name=name):
+                key, entry, said = collection.add(self.library, name, (self.made / name).read_bytes())
+                self.near(entry['size'], self.chair['size'])
+                self.assertEqual((entry['triangles'], entry['source'], said), (self.chair['triangles'], name, notes))
+                shape = models.read(self.library / f'models/{key}.glb')
+                self.assertEqual(any('map' in p for p in shape['prims']), pictures)
+                self.assertEqual(collection.add(self.library, 'again' + Path(name).suffix, (self.made / name).read_bytes())[0], key)
+        self.assertEqual(sorted(collection.catalog(self.library)), ['chair', 'chair_2', 'chair_3', 'chair_mm'])
+
+    def test_an_fbx_finds_its_pictures_by_name(self):
+        pictures = {p.name: p.read_bytes() for p in (self.made / 'somewhere').iterdir()}
+        self.assertGreater(len(pictures), 1)
+        (self.made / 'somewhere').rename(self.made / 'moved')                        # where the model says they are, there is nothing now
+        self.addCleanup((self.made / 'moved').rename, self.made / 'somewhere')
+        linked = (self.made / 'linked.fbx').read_bytes()
+        self.assertLess(len(linked), len((self.made / 'chair.fbx').read_bytes()) / 2)      # the pictures are not inside
+        key, entry, said = collection.add(self.library, 'linked.fbx', linked, pictures)
+        self.assertEqual(said, [])
+        self.assertTrue(all('map' in p for p in models.read(self.library / f'models/{key}.glb')['prims']))
+        raw, said = collection.convert('linked.fbx', linked, {})
+        self.assertRegex(said[0], r'^without Chair \d\.png, .*: choose the pictures together with the model$')
+        self.assertFalse(any('map' in p for p in models.unpack(raw)['prims']))
+
+    def test_an_obj_with_its_material_and_picture(self):
+        files = crate(100)                                                             # drawn in centimetres
+        key, entry, said = collection.add(self.library, 'crate.obj', files.pop('crate.obj'), files)
+        self.near(entry['size'], [600, 450, 400])
+        self.assertEqual((key, entry['triangles'], said), ('crate', 12, ['read as centimetres']))
+        self.assertIn('map', models.read(self.library / 'models/crate.glb')['prims'][0])
+        files = crate()                                                                # in metres, and its picture was not chosen
+        del files['Crate Wood.png']
+        key, entry, said = collection.add(self.library, 'crate.obj', files.pop('crate.obj'), files)
+        self.near(entry['size'], [600, 450, 400])
+        self.assertEqual((key, said), ('crate_2', ['without Crate Wood.png: choose the pictures together with the model']))
+        self.assertNotIn('map', models.read(self.library / 'models/crate_2.glb')['prims'][0])
+        files = crate()                                                                # chosen again, now with its picture: that is another model
+        self.assertEqual(collection.add(self.library, 'crate.obj', files['crate.obj'], dict(files, **{'crate.obj': b''}))[0], 'crate_3')
+        self.assertIn('map', models.read(self.library / 'models/crate_3.glb')['prims'][0])
+        self.assertEqual(collection.add(self.library, 'crate.obj', files['crate.obj'], {'crate.mtl': files['crate.mtl']})[0], 'crate_2')   # and without it, the one there is
+
+    def test_a_heavy_model_is_made_lighter_and_a_bad_file_is_refused(self):
+        raw, notes = collection.convert('chair.fbx', (self.made / 'chair.fbx').read_bytes(), {}, most=1000)
+        shape = models.unpack(raw)
+        self.assertLessEqual(shape['triangles'], 1000)
+        self.assertGreater(shape['triangles'], 700)
+        self.near(shape['size'], self.chair['size'], 15)                               # with fewer corners its outline moves a little
+        self.assertRegex(notes[0], r'^made lighter, from 5,000 to \d+ triangles$')
+        for name, content, says in (('chair.fbx', b'not a model', r'^chair\.fbx: Blender could not read it'),
+                                    ('empty.obj', b'# nothing\n', r'^empty\.obj: there is nothing to show in it\.$'),
+                                    ('../../chair.obj', b'v 0 0 0\n', r'chair\.obj: there is nothing to show in it')):
+            with self.subTest(name=name), self.assertRaisesRegex(collection.LibraryError, says) as raised:
+                collection.add(self.library, name, content, {'../outside.mtl': b'newmtl a\n', '.hidden': b''})
+            self.assertNotIn(tempfile.gettempdir(), str(raised.exception))
+        self.assertEqual(collection.catalog(self.library), {})
 
 
 class StudioLibraryTests(unittest.TestCase):
@@ -156,7 +334,9 @@ class StudioLibraryTests(unittest.TestCase):
         status, got = self.ask(do='add', name='Pouf.glb', data=data)
         self.assertEqual((status, got['id'], got['entry']['name']), (200, 'pouf', 'Pouf'))
         self.assertEqual(self.ask(do='add', name='Pouf.glb', data='not base64 !')[0], 400)
-        self.assertEqual(self.ask(do='add', name='Pouf.txt', data=data), (400, 'The studio library takes .glb files. Export one .glb file with everything inside.'))
+        self.assertEqual(self.ask(do='add', name='Pouf.txt', data=data), (400, 'Pouf.txt: the studio library takes GLB, glTF, FBX, OBJ, STL, PLY and USD files. Export the model as one of these.'))
+        self.assertEqual(self.ask(do='add', name='Pouf.gltf', data=data, files=[dict(name='a.bin', data='not base64 !')])[0], 400)
+        self.assertEqual(self.info()['libraryTakes'][:2], ['glb', 'gltf'])
         self.assertEqual(self.ask(do='nothing', id='pouf')[0], 400)
         self.assertEqual(self.call('POST', '/library', json.dumps(dict(do='add', name='Pouf.glb', data=data)), **{'X-Studio': 'wrong'})[0], 403)
         self.assertEqual(self.call('POST', '/library', json.dumps(dict(do='add', name='Pouf.glb', data=data)), Origin='https://example.org')[0], 403)
@@ -182,6 +362,24 @@ class StudioLibraryTests(unittest.TestCase):
         self.assertEqual((self.session.project / 'models/pouf.glb').read_bytes(), POUF.read_bytes())
         self.assertIn('"models/pouf.glb":', self.session.editor().decode())
 
+        # made as wide as it really is: the list, the library's file and the copy of the project that is open follow, another project keeps its own
+        self.shelf.create('Other', draft)
+        other = self.shelf.own / 'other/models/pouf.glb'
+        status, sized = self.ask(do='edit', id='pouf', name='Wool pouf', group='Seating', width=954)
+        self.assertEqual((status, sized['entry']['size'][0]), (200, 954.0))
+        self.assertEqual(models.read(self.session.project / 'models/pouf.glb')['size'], sized['entry']['size'])
+        self.assertEqual(other.read_bytes(), POUF.read_bytes())
+        self.assertEqual(self.ask(do='edit', id='pouf', name='Wool pouf', group='Seating', width='wide')[0], 400)
+        self.assertEqual(json.loads(self.call('GET', '/library/pouf.json')[1])['size'], sized['entry']['size'])
+
+        # a .gltf comes with the files it names
+        files = apart(CACTUS.read_bytes(), 'cactus')
+        gltf = files.pop('cactus.gltf')
+        status, got = self.ask(do='add', name='cactus.gltf', data=base64.b64encode(gltf).decode(),
+                               files=[dict(name=name, data=base64.b64encode(content).decode()) for name, content in files.items()])
+        self.assertEqual((status, got['id'], got['notes'], got['entry']['size']), (200, 'cactus', [], models.read(CACTUS)['size']))
+        self.assertEqual(self.ask(do='remove', id='cactus'), (200, {}))
+
         # removed while a plan that is not saved yet uses it: that project keeps a copy, an example is not changed
         self.shelf.create('Second')
         second = self.desk.studio('second')
@@ -189,7 +387,7 @@ class StudioLibraryTests(unittest.TestCase):
         self.assertEqual(self.ask(example, do='remove', id='pouf', placed=True)[0], 400)
         self.assertTrue(collection.file(self.shelf.library, 'pouf'))
         self.assertEqual(self.ask(second, do='remove', id='pouf', placed=True), (200, {}))
-        self.assertEqual((second.project / 'models/pouf.glb').read_bytes(), POUF.read_bytes())
+        self.assertEqual(models.read(second.project / 'models/pouf.glb')['size'], sized['entry']['size'])
         self.assertEqual(collection.catalog(self.shelf.library), {})
         self.assertEqual(self.call('GET', '/library/pouf.json')[0], 404)
         self.assertEqual(self.ask(do='edit', id='pouf', name='Pouf', group='')[0], 400)

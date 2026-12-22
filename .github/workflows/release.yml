@@ -1,0 +1,71 @@
+# Run every test, make and try the Windows app, and leave a draft release on GitHub for a person to try and publish.
+# Start it by hand: Actions, Release, Run workflow. The Mac apps of the release are made, tried and added afterwards
+# with mac/release.sh, on the Mac that has the certificate. So a release does not wait for one of GitHub's Macs, which
+# are often not free. They make and try the Mac app for every pull request, see mac.yml.
+name: Release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, such as 2026.12.25. Empty means today's date in UTC
+        type: string
+permissions:
+  contents: read
+jobs:
+  version:                                                   # one for every app, even when midnight passes while they are made
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.pick.outputs.version }}
+    steps:
+      - id: pick
+        run: |
+          version=${ASKED:-$(date -u +%Y.%-m.%-d)}
+          if [[ ! "$version" =~ ^[0-9]{4}\.[0-9]{1,2}\.[0-9]{1,2}$ ]]; then echo "::error::A version looks like 2026.12.25"; exit 1; fi
+          if [[ "$(gh release view "v$version" --json isDraft --jq .isDraft 2>/dev/null)" == false ]]; then
+            echo "::error::DraftTour $version is published already. Give a later version."; exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+        env:
+          ASKED: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+
+  windows:
+    needs: version
+    uses: ./.github/workflows/windows.yml
+    with: {version: '${{ needs.version.outputs.version }}'}
+
+  draft:
+    needs: [version, windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write                                        # to make the draft release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with: {name: DraftTour-windows, path: files}
+      - name: Draft release
+        run: |
+          tag="v$VERSION"
+          if [[ "$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null)" == true ]]; then
+            gh release delete "$tag" --yes                   # an older draft of the same version, made from other code
+          fi
+          sed "s/VERSION/$VERSION/g" .github/release-notes.md > "$RUNNER_TEMP/notes.md"
+          gh release create "$tag" --draft --target "$GITHUB_SHA" --title "DraftTour $VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md" --generate-notes "files/DraftTour-$VERSION-windows.exe"
+          {
+            echo "### DraftTour $VERSION is a draft release"
+            echo
+            echo "It has the Windows installer. All tests passed, and the Windows app was made and tried."
+            echo
+            echo "1. On the Mac that has the certificate, run \`mac/release.sh\`. It makes and tries both Mac apps and adds them, signed and checked by Apple."
+            echo "2. Download each file from the [draft]($(gh release view "$tag" --json url --jq .url)) and try it."
+            echo "3. Read the notes, then choose **Publish release**."
+          } >> "$GITHUB_STEP_SUMMARY"
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

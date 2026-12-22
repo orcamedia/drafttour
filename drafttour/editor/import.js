@@ -483,7 +483,7 @@ function setupImport(){
   window.addEventListener('dragleave',e=>{if(!e.relatedTarget)$('dropShade').hidden=true;});
   window.addEventListener('drop',e=>{
     e.preventDefault();$('dropShade').hidden=true;
-    if([...e.dataTransfer.files].some(f=>/\.gl(?:b|tf)$/i.test(f.name))) return importFurniture([...e.dataTransfer.files]);
+    if([...e.dataTransfer.files].some(f=>DATA.studio?.library?isModelFile(f.name):/\.gl(?:b|tf)$/i.test(f.name))) return importFurniture([...e.dataTransfer.files]);
     if(e.dataTransfer.files.length) return loadImport([...e.dataTransfer.files]);
   });
   dialog.onclose=()=>{
