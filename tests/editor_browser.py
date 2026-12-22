@@ -2286,6 +2286,173 @@ class EditorBrowser(unittest.TestCase):
             model.parse(yaml.safe_load(page.evaluate('planYaml()')), root / 'projects/_starter/plan.yaml')    # copies are plain objects of the plan
             browser.close()
 
+    def test_revised_drawing(self):
+        """A revised drawing updates the walls of a floor and keeps its furniture, rooms and settings."""
+        root = Path(__file__).resolve().parents[1]
+        starter = root / 'projects/_starter/plan.yaml'
+        raw = yaml.safe_load(starter.read_text(encoding='utf-8'))
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            cad.draw(model.load(starter).floors[0], base, 'same')
+            revised = copy.deepcopy(raw)                    # the wall between bathroom and bedroom 500 lower, the front door 300 along
+            revised['walls'][5] = [5000, 2900, 7850, 3000]
+            revised['rooms'][1].update(rects=[[5000, 150, 7850, 2900]], size=[2850, '~2750'])
+            revised['rooms'][2].update(rects=[[5000, 3000, 7850, 5850]], size=[2850, '~2850'])
+            revised['doors'][2]['at'] = [1500, 5850, 3100, 6000]
+            del revised['dimensions']
+            cad.draw(model.parse(revised, starter).floors[0], base, 'revised')
+            browser = launch(runtime)
+            editor.write(model.load(starter), base / 'editor.html')
+            errors = []
+            def opened(name='editor'):
+                page = browser.new_page(viewport={'width': 1440, 'height': 900})
+                page.on('pageerror', lambda e: errors.append(str(e)))
+                page.set_content((base / f'{name}.html').read_text(encoding='utf-8'))
+                page.set_default_timeout(5000)
+                return page
+            def saved(page):
+                draft = yaml.safe_load(page.evaluate('planYaml()'))
+                return draft, model.parse(copy.deepcopy(draft), starter).warnings   # it still builds
+            def update(page, name):
+                page.click('#importFile')
+                page.set_input_files('#file', base / f'{name}.dxf')
+                expect(page.locator('#importNow')).to_be_enabled()
+                page.select_option('#destination', 'update')
+                expect(page.locator('#offsets')).to_be_hidden()
+                page.click('#importNow')
+            page = opened()
+            before = page.evaluate('planYaml()')
+            update(page, 'same')                            # the same drawing again: nothing changes
+            expect(page.locator('#hint')).to_have_text('Updated from same · walls as they were')
+            self.assertEqual([page.evaluate('planYaml()'), page.evaluate('past.length')], [before, 1])
+            page.click('#undo')
+            update(page, 'revised')
+            expect(page.locator('#hint')).to_have_text('Updated from revised · walls: 5 kept, 2 new, 1 removed · doors: 2 kept, 1 moved · '
+                                                       'rooms changed: Bathroom, Bedroom · 1 object no longer fits and is selected: Box 10')
+            draft, warnings = saved(page)
+            self.assertEqual(warnings, [])
+            self.assertEqual(draft['walls'][:5], raw['walls'][:5])                                    # the walls that did not change, as they were
+            self.assertEqual(draft['doors'], raw['doors'][:2] + [dict(raw['doors'][2], at=[1500, 5850, 3100, 6000])])   # the door went with its gap and opens as before
+            self.assertEqual([draft['items'], draft['windows'], draft['partitions'], draft.get('finishes'), draft['tour']],
+                             [raw['items'], raw['windows'], raw['partitions'], raw.get('finishes'), raw['tour']])
+            rooms = {r['name']: r for r in draft['rooms']}
+            self.assertEqual([rooms['Bathroom']['rects'], rooms['Bedroom']['rects'], rooms['Bedroom']['short'], rooms['Bathroom']['floor']],
+                             [[[5000, 150, 7850, 2900]], [[5000, 3000, 7850, 5850]], 'Bed', 'tile'])
+            self.assertEqual(page.evaluate('[selected,picked.length,past.length]'), ['items-9', 0, 1])
+            page.click('#undo')
+            self.assertEqual(page.evaluate('planYaml()'), before)
+            page.close()
+
+            page = opened()                                 # drawings as the readers of pictures and of DXF files give them
+            old = page.evaluate('({walls:plan.walls,doors:plan.doors,windows:plan.windows,partitions:plan.partitions})')
+            picture = dict(image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', mm_per_px=10, origin_px=[0, 0])
+            def drawn(name, walls, **more):
+                spec = dict(fresh=True, update=True, name=name, left=0, top=0, shape=None, walls=walls, labels=[], **more)
+                return page.evaluate('s=>{try{applyImport(s);return $("hint").textContent}catch(e){return "Error: "+e.message}}', spec)
+            def along(o, dx=1000):
+                key = 'at' if 'at' in o else 'line'
+                return {**o, key: [o[key][0] + dx, o[key][1], o[key][2] + dx, o[key][3]]}
+            plain = lambda o: {k: o[k] for k in ('at', 'line') if k in o}
+            # a picture with one metre more on the left: the plan still starts at its corner, so what was there moves along
+            wider = [[0, 0, 9000, 150], [0, 5850, 9000, 6000], [0, 0, 150, 6000], [8850, 0, 9000, 6000], [5900, 150, 6000, 5850], [6000, 2400, 8850, 2500]]
+            said = drawn('wider.png', wider, width=9000, height=6000, reference=picture, doors=[plain(along(o)) for o in old['doors']], partitions=[along(o) for o in old['partitions']],
+                         windows=[plain(along(o)) for i, o in enumerate(old['windows']) if i != 1] + [dict(at=[0, 2000, 150, 4400])])
+            self.assertEqual(said, 'Updated from wider.png · walls: 3 kept, 3 new, 3 removed · windows: 3 kept, 1 new, 1 removed · rooms changed: Living room · 2 dimensions removed')
+            draft, warnings = saved(page)
+            self.assertEqual(warnings, [])
+            self.assertEqual([draft['outline'], [i['at'] for i in draft['items']], draft['doors']], [[[0, 0], [9000, 0], [9000, 6000], [0, 6000]],
+                             [[v + 1000 * (k % 2 == 0) for k, v in enumerate(i['at'])] for i in raw['items']], [along(o) for o in raw['doors']]])
+            rooms = {r['name']: r for r in draft['rooms']}
+            self.assertEqual([rooms['Living room']['rects'], rooms['Bathroom']['rects'], draft['start']['at']], [[[150, 150, 5900, 5850]], [[6000, 150, 8850, 2400]], [3000, 5300]])
+            self.assertEqual([[d.get('across'), d.get('down')] for d in draft['dimensions']], [[[6000, 8850], None], [None, [0, 6000]]])   # the two that still end on a wall
+            page.click('#undo')
+            # a picture does not show every opening: a window it misses stays, to be checked, and a door a little along keeps how it opens
+            said = drawn('scan.png', [[w[0] + 3, w[1] - 2, w[2] + 3, w[3] - 2] for w in old['walls']], width=8000, height=6000, reference=picture, partitions=old['partitions'],
+                         doors=[plain(old['doors'][0]), dict(at=[4900, 3250, 5000, 4050]), plain(old['doors'][2])], windows=[plain(o) for o in old['windows'][:3]])
+            self.assertEqual(said, 'Updated from scan.png · walls as they were · doors: 2 kept, 1 moved · windows: 3 kept, 1 not on the new drawing, kept to check')
+            draft, warnings = saved(page)
+            self.assertEqual([draft['walls'], draft['windows'], draft['doors'][1], draft['reference']['mm_per_px']],
+                             [raw['walls'], raw['windows'], dict(raw['doors'][1], at=[4900, 3252, 5000, 4052]), 10])   # the drawing lay 3 mm right and 2 mm up
+            page.click('#undo')
+            # a DXF has the walls alone, with a gap at each opening. A smaller building: rooms with no space left go, the tour starts inside,
+            # a door with wall now drawn through it goes, and what stood out there is selected
+            page.evaluate("()=>{edit(()=>{all.start={at:[6500,4000],look:[6500,3000]};});}")
+            smaller = [[0, 0, 800, 150], [2000, 0, 5000, 150], [0, 5850, 1120, 6000], [2880, 5850, 5000, 6000], [0, 150, 150, 2000], [0, 4400, 150, 5850], [4900, 150, 5000, 5850]]
+            said = drawn('smaller.dxf', smaller, width=5000, height=6000)
+            self.assertEqual(said, 'Updated from smaller.dxf · walls: 2 kept, 2 new, 4 removed · doors: 1 kept, 2 removed · windows: 2 kept, 2 removed · rooms removed, outside the new drawing: Bathroom, Bedroom · '
+                                   '2 dimensions removed · 5 objects no longer fit and are selected: Basin 4, Wc 5, Bed 6, Cupboard 7 and 1 more')
+            draft, warnings = saved(page)
+            self.assertEqual([warnings, [r['name'] for r in draft['rooms']], draft['tour'], page.evaluate('picked.length'), len(draft['items'])], [[], ['Living room'], ['Living room'], 5, len(raw['items'])])
+            self.assertEqual([draft['walls'][2:], draft['doors'], draft['windows'], draft['partitions']],
+                             [[[0, 0, 5000, 150], [0, 5850, 5000, 6000]], raw['doors'][2:], raw['windows'][:2], raw['partitions']])   # each wall runs through its openings again
+            self.assertTrue(150 < draft['start']['at'][0] < 4900)
+            page.click('#undo')
+            page.click('#undo')
+            # some drawings draw their walls through the windows: those stay, to be checked
+            said = drawn('through.dxf', [[0, 0, 8000, 150], [0, 5850, 1120, 6000], [2880, 5850, 8000, 6000], [0, 150, 150, 5850], [7850, 150, 8000, 5850],
+                                         [4900, 150, 5000, 1150], [4900, 1950, 5000, 2950], [4900, 3850, 5000, 5850], [5000, 2400, 7850, 2500]], width=8000, height=6000)
+            self.assertEqual(said, 'Updated from through.dxf · walls as they were · windows: 4 not on the new drawing, kept to check')
+            self.assertEqual(page.evaluate('planYaml()'), before)
+            page.click('#undo')
+            # another building, or the same one at another scale, is not taken
+            said = drawn('other.dxf', [[0, 0, 5200, 120], [0, 4180, 5200, 4300], [0, 0, 120, 4300], [5080, 0, 5200, 4300], [2400, 120, 2520, 4180]], width=5200, height=4300)
+            self.assertEqual(said, 'Error: This drawing does not line up with the walls of this floor: too few of them match. Check its scale, or choose New draft.')
+            said = drawn('scaled.dxf', [[round(v * 1.1) for v in w] for w in old['walls']], width=8800, height=6600)
+            self.assertIn('does not line up', said)
+            self.assertEqual([page.evaluate('planYaml()'), page.evaluate('past.length')], [before, 0])
+            page.close()
+
+            # walls at an angle, several floors and an L-shaped building: each floor comes through its own drawing unchanged
+            for name in ('reef-house', 'lagoon-apartment'):
+                project = root / 'projects' / name / 'plan.yaml'
+                built = model.load(project)
+                editor.write(built, base / f'{name}.html')
+                for index, level in enumerate(built.floors):
+                    cad.draw(level, base, f'{name}-{index}')
+                    page = opened(name)
+                    if len(built.floors) > 1:
+                        page.select_option('#floor', str(index))
+                    before = page.evaluate('planYaml()')
+                    update(page, f'{name}-{index}')
+                    expect(page.locator('#hint')).to_have_text(f'Updated from {name}-{index} · walls as they were')
+                    self.assertEqual(page.evaluate('planYaml()'), before)
+                    page.close()
+            # a straight wall moves on a floor with walls at an angle: those stay, with the door and the window in them
+            project = root / 'projects/reef-house/plan.yaml'
+            raw = yaml.safe_load(project.read_text(encoding='utf-8'))
+            revised = copy.deepcopy(raw)
+            revised['floors'][0]['walls'][5] = [8900, 200, 9000, 3400]
+            revised['floors'][0]['walls'][7] = [6500, 2200, 8900, 2300]
+            cad.draw(model.parse(revised, project).floors[0], base, 'moved')
+            page = opened('reef-house')
+            update(page, 'moved')
+            expect(page.locator('#hint')).to_have_text('Updated from moved · walls: 7 kept, 3 new, 2 removed')
+            draft = yaml.safe_load(page.evaluate('planYaml()'))
+            self.assertEqual(model.parse(copy.deepcopy(draft), project).warnings, [])
+            ground, was = draft['floors'][0], raw['floors'][0]
+            self.assertEqual([ground['walls'][:7], ground['walls'][8], ground['doors'], ground['windows'], ground['outline'], ground['items'], draft['floors'][1]],
+                             [[was['walls'][i] for i in (0, 1, 2, 3, 4, 6, 8)], [6500, 2200, 9000, 2300], was['doors'], was['windows'], was['outline'], was['items'], raw['floors'][1]])
+            page.close()
+            # a wall at an angle that is new on the drawing is not taken, and one that is gone from it stays to be checked: both are said
+            def angled(name, change, said):
+                revised = copy.deepcopy(raw)
+                change(revised['floors'][0])
+                cad.draw(model.parse(revised, project).floors[0], base, name)
+                page = opened('reef-house')
+                before = page.evaluate('planYaml()')
+                update(page, name)
+                expect(page.locator('#hint')).to_have_text(f'Updated from {name} · {said}')
+                self.assertEqual(page.evaluate('planYaml()'), before)
+                page.close()
+            angled('added', lambda ground: ground['walls'].append({'path': [[4000, 4200], [5600, 5800]], 'thickness': 100}),
+                   'walls as they were · walls at an angle are not taken from a drawing: draw the new one by hand')
+            def without(ground):
+                del ground['walls'][8]
+                ground['doors'] = [door for door in ground['doors'] if 'line' not in door]
+            angled('gone', without, 'walls: 8 kept, 1 not on the new drawing, kept to check')
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_lock_and_hide(self):
         """Walls, openings or furniture are locked against selection, or hidden from the floor plan."""
         root = Path(__file__).resolve().parents[1]
