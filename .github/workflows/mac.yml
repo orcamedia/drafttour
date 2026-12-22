@@ -1,4 +1,6 @@
-# Make and try the Mac app, for Macs with Apple silicon and with Intel.
+# Make and try the Mac app. A pull request gets the one for Intel Macs. Started by hand (Actions, Mac, Run workflow, and the
+# branch), it makes the one for Apple silicon as well. GitHub's Macs with Apple silicon are often not free: a job that has
+# waited 15 minutes for one is cancelled, and that marked pull requests as failed that had nothing wrong.
 name: Mac
 on:
   pull_request:
@@ -18,10 +20,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {arch: arm64, runner: macos-15}
-          - {arch: x86_64, runner: macos-15-intel}
-    runs-on: ${{ matrix.runner }}
+        arch: ${{ fromJSON(github.event_name == 'pull_request' && '["x86_64"]' || '["arm64", "x86_64"]') }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'macos-15' || 'macos-15-intel' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -34,6 +34,7 @@ jobs:
           mac/build.sh ${{ matrix.arch }} check | tee "$RUNNER_TEMP/check.log"
           python tests/app_window.py "$(sed -n 's/^Try it with: .*app_window\.py //p' "$RUNNER_TEMP/check.log")" dist/window
         # GitHub's Intel Macs have no graphics card, so the tour cannot draw in the window there. Everything else is tried.
+        # The tour in the window is tried on Apple silicon: here when started by hand, or on your own Mac as the README says.
         env: {WINDOW_WITHOUT_3D: "${{ matrix.arch == 'x86_64' && '1' || '' }}"}
       # GitHub's computers have no certificate, so this app is not signed. The apps of a release are made by mac/release.sh.
       - name: The app and its disk image
