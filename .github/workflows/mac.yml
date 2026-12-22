@@ -3,13 +3,12 @@ name: Mac
 on:
   pull_request:
   workflow_dispatch:
-  workflow_call:                                             # from release.yml, which names the version
     inputs:
-      version: {type: string, default: ''}
+      version: {description: 'Version, such as 2026.12.25. Empty means today', type: string}
 permissions:
   contents: read
 concurrency:
-  group: mac-${{ github.workflow }}-${{ github.ref }}        # a release and a pull request do not stop each other
+  group: mac-${{ github.ref }}                               # a newer push to the same branch takes the place of the run before
   cancel-in-progress: true
 defaults:
   run:

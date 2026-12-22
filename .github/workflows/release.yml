@@ -1,6 +1,7 @@
-# Make and test every app, and leave a draft release on GitHub for a person to try and publish.
-# Start it by hand: Actions, Release, Run workflow. The Mac apps of the release are added afterwards with mac/release.sh,
-# on the Mac that has the certificate.
+# Run every test, make and try the Windows app, and leave a draft release on GitHub for a person to try and publish.
+# Start it by hand: Actions, Release, Run workflow. The Mac apps of the release are made, tried and added afterwards
+# with mac/release.sh, on the Mac that has the certificate. So a release does not wait for one of GitHub's Macs, which
+# are often not free. They make and try the Mac app for every pull request, see mac.yml.
 name: Release
 on:
   workflow_dispatch:
@@ -35,13 +36,8 @@ jobs:
     uses: ./.github/workflows/windows.yml
     with: {version: '${{ needs.version.outputs.version }}'}
 
-  mac:
-    needs: version
-    uses: ./.github/workflows/mac.yml
-    with: {version: '${{ needs.version.outputs.version }}'}
-
   draft:
-    needs: [version, windows, mac]
+    needs: [version, windows]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -63,9 +59,9 @@ jobs:
           {
             echo "### DraftTour $VERSION is a draft release"
             echo
-            echo "It has the Windows installer. All tests passed, and both Mac apps and the Windows app were made and tried."
+            echo "It has the Windows installer. All tests passed, and the Windows app was made and tried."
             echo
-            echo "1. On the Mac that has the certificate, run \`mac/release.sh\`. It adds both Mac apps, signed and checked by Apple."
+            echo "1. On the Mac that has the certificate, run \`mac/release.sh\`. It makes and tries both Mac apps and adds them, signed and checked by Apple."
             echo "2. Download each file from the [draft]($(gh release view "$tag" --json url --jq .url)) and try it."
             echo "3. Read the notes, then choose **Publish release**."
           } >> "$GITHUB_STEP_SUMMARY"
