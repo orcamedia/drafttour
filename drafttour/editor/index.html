@@ -255,6 +255,18 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #costFoot button{min-height:44px;white-space:normal;padding:6px}
 #costSave:enabled{background:#007769;color:white}
 #costRawError{color:#962f21;font-size:13px}
+#commentsPanel{margin:0 0 8px;padding:10px 12px;background:#fff4ec;border:1px solid #f0c9ad;border-radius:8px}
+#commentsPanel summary{color:#8a3a0c;display:flex;justify-content:space-between;align-items:center}
+#commentsBadge{font-weight:500;font-size:12px}
+#commentsState{font-size:13px;margin:8px 0;color:#5b4636}
+#commentsList{list-style:none;margin:0 0 8px;padding:0;max-height:260px;overflow:auto}
+#commentsList li{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:start;padding:6px 4px;border-top:1px solid #f0d9c8}
+#commentsList li[aria-current]{background:#ffe6d2;border-radius:6px}
+#commentsList li.done button{text-decoration:line-through;color:#6b7f8a}
+#commentsList input{width:auto;margin:4px 0 0}
+#commentsList button{min-height:0;padding:0;border:0;background:none;text-align:left;font-weight:500;white-space:normal;color:#3d2b1f}
+#commentsList small{grid-column:2;color:#8a6a55}
+#commentsPanel .row button{flex:1}
 #generatePlan{width:100%;min-height:44px;color:#14574e;background:#dcf6ee;border-color:#a9d8cd;margin-bottom:8px}
 #generateDialog{width:min(800px,96vw);padding:clamp(14px,3vw,24px)}
 #generateDialog h2{font-size:21px;letter-spacing:-.5px;text-transform:none;margin:0 0 12px}
@@ -729,6 +741,12 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <button id="openDetails" aria-haspopup="dialog">Project details <span>Name, date, firm</span></button>
 <button id="openPhotos" aria-haspopup="dialog" hidden>Client photos <span>For the packet</span></button>
 <button id="openCosts" aria-haspopup="dialog">Project estimate <span id="costBadge"></span></button>
+<details id="commentsPanel"><summary>Client comments <span id="commentsBadge"></span></summary>
+<p id="commentsState" role="status"></p>
+<ol id="commentsList"></ol>
+<div class="row"><button id="loadComments">Load review</button><button id="clearComments" hidden>Clear</button></div>
+<input id="commentsFile" type="file" accept=".json,application/json" hidden>
+</details>
 <button id="generatePlan" aria-haspopup="dialog">Generate floor plan</button>
 <button id="askDesign" aria-haspopup="dialog">✧ Design assistant</button>
 <button id="autoFurnish" aria-haspopup="dialog">Auto-furnish room</button>
@@ -781,7 +799,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="hold"><span>Furniture</span><button id="lock-furniture" aria-label="Lock furniture" aria-pressed="false">Lock</button><button id="hide-furniture" aria-label="Hide furniture" aria-pressed="false">Hide</button></div>
 <small>Locked things stay where they are when you click or drag a box. Hidden ones are only off the floor plan.</small><hr></div>
 <label>Move increment (mm)<select id="snap"><option>10</option><option selected>50</option><option>100</option><option>250</option><option value="1">Off</option></select></label>
-<details><summary>Editing tips</summary><p>Use the arrow keys to move a selection. Hold Shift for 1 mm steps. Escape cancels a drag or clears the selection.</p><p>For a revised drawing of this floor, choose Import and then Update this floor. Walls that did not change stay as they were, and furniture, rooms and finishes are kept. The line under the plan says what changed. Check doors, windows and room names by eye. One Undo takes it back.</p><p>Under Lock and hide, lock walls, doors and windows or furniture so that clicks and selection boxes pass over them, or hide them from the floor plan. Neither is saved.</p><p>Hold Shift and click objects to select several, or hold Shift and drag a box: to the right it takes what is inside, to the left also what it touches. Drag one to move them all.</p><p>Keys: Ctrl or ⌘ with D duplicates, C copies, X cuts, V pastes under the pointer, A selects everything on the floor, Z undoes. Delete or Backspace removes. R rotates, F fits the plan, + and − zoom, W draws walls, M measures.</p><p>Measurements in millimetres from the top left. Drag the round handles to lengthen, turn or bend a wall or partition. Use Floors, stairs &amp; lifts to edit staircases and Footprint to change the outside of the building. Drag doors near a wall to fit the opening. Hold Alt or Option to bypass snapping. Moving a wall carries openings fitted to its thickness. Use Rooms to resize each part of a room and Dimensions to edit separate drawing measurements.</p>
+<details><summary>Editing tips</summary><p>Use the arrow keys to move a selection. Hold Shift for 1 mm steps. Escape cancels a drag or clears the selection.</p><p>For a revised drawing of this floor, choose Import and then Update this floor. Walls that did not change stay as they were, and furniture, rooms and finishes are kept. The line under the plan says what changed. Check doors, windows and room names by eye. One Undo takes it back.</p><p>Under Lock and hide, lock walls, doors and windows or furniture so that clicks and selection boxes pass over them, or hide them from the floor plan. Neither is saved.</p><p>Hold Shift and click objects to select several, or hold Shift and drag a box: to the right it takes what is inside, to the left also what it touches. Drag one to move them all.</p><p>Keys: Ctrl or ⌘ with D duplicates, C copies, X cuts, V pastes under the pointer, A selects everything on the floor, Z undoes. Delete or Backspace removes. R rotates, F fits the plan, + and − zoom, W draws walls, M measures.</p><p>Measurements in millimetres from the top left. Drag the round handles to lengthen, turn or bend a wall or partition. Use Floors, stairs &amp; lifts to edit staircases and Footprint to change the outside of the building. Drag doors near a wall to fit the opening. Hold Alt or Option to bypass snapping. Moving a wall carries openings fitted to its thickness. Use Rooms to resize each part of a room and Dimensions to edit separate drawing measurements.</p><p>When a client sends back a review file, open Client comments and choose Load review. Each comment is pinned on the plan where the client put it. Tap a pin to read it, and tick a comment off when it is dealt with. The comments are kept in this browser, not in the plan.</p>
 <p>Export a draft, then build with <code>--draft</code> to check walking routes and generate the finished tour.</p>
 </details></div></aside></main>
 <div id="dropShade" hidden>Drop a floor plan or 3D model</div>
@@ -969,5 +987,5 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><button id="cancelImport">Cancel</button><button id="importNow" disabled>Import plan</button></div>
 </dialog>
 
-<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--services--><!--ruler--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--glass--><!--footprint--><!--detect--><!--scan--><!--pick--><!--sizes--><!--fit--><!--rooms--><!--import--><!--revise--><!--tour--><!--save--><!--build--><!--logo--><!--details--><!--options--><!--photos--><!--jobs--><!--seat--><!--gltf--><!--furniture--><!--configure--><!--cabinetry--><!--parametric--><!--furnish--><!--materials--><!--themes--><!--assistant--><!--generate--><!--estimate--><!--pricing--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--drafting--><!--sketch--><!--group--><!--hold--><!--app-->
+<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--services--><!--ruler--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--glass--><!--footprint--><!--detect--><!--scan--><!--pick--><!--sizes--><!--fit--><!--rooms--><!--import--><!--revise--><!--tour--><!--save--><!--build--><!--logo--><!--details--><!--options--><!--photos--><!--jobs--><!--seat--><!--gltf--><!--furniture--><!--configure--><!--cabinetry--><!--parametric--><!--furnish--><!--materials--><!--themes--><!--assistant--><!--generate--><!--estimate--><!--pricing--><!--comments--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--drafting--><!--sketch--><!--group--><!--hold--><!--app-->
 </html>
