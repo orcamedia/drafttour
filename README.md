@@ -1395,6 +1395,9 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
   - `model.py` reads and checks the plan, `stairs.py` works out the steps, `lifts.py` the shafts, `cad.py` draws it, `web.py` writes the tour
   - `doors.py` works out sliding and folding doors, and doors in partitions; `editor/walk.js` and `editor/shape.js` have the same sums
   - `viewer/doors.js` opens and closes the leaves in the walkthrough
+  - `editor.py` puts the editor into one page, and `editor/` has its scripts. A new script file there is loaded by itself, after
+    the ones `editor.py` names and before `app.js`, so a new tool adds its file and is named in no list. A test of it that
+    runs in Node is `tests/<name>.js`, started with `tests/editor.cjs <page> <name>`
   - `symbols.py` has the 2D furniture; `viewer/scene.js` has the 3D furniture (`MAKE`), materials and
     ceiling fittings. A new type needs both
   - `viewer/app.js` is the page itself, `bake/` runs Blender, `vendor/` is the copy of three.js the bake uses (MIT)
