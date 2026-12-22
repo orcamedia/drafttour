@@ -178,6 +178,7 @@ function historyButtons(){
 }
 function refresh(){
   if(ruler&&(ruler.target!==plan||layer!=='dimensions'||selected))stopRuler();
+  if(directTool&&(layer!=='objects'||directTool.floor!==floor)){directTool=null;directUI();} // the tool is for this floor
   $('title').textContent=all.name;
   $('designBadge').textContent=designName;
   costSummary();
@@ -274,6 +275,10 @@ function draw(){
     drawing.insertAdjacentHTML('beforeend','<g id="rulerInk" pointer-events="none"></g>');
     rulerPaint();
   }
+  if(directTool){
+    drawing.insertAdjacentHTML('beforeend','<g id="directInk" pointer-events="none"></g>');
+    directPaint();
+  }
   if(walking){
     drawing.insertAdjacentHTML('beforeend','<g id="walker" pointer-events="none"><path d="M0 0L-18 -28L18 -28Z" fill="#005be855"/><circle r="7" fill="#005be8" stroke="white" stroke-width="2"/><path d="M-4 -10L0 -16L4 -10Z" fill="#005be8"/></g>');
     updateWalk();
@@ -291,6 +296,7 @@ drawing.onpointerdown=e=>{
   if(tracing) return tracePoint(point(e));
   if(serviceTool&&layer==='services')return servicePick(e);
   if(ruler)return rulerPick(e);
+  if(directTool) return directPick(e);
   const handle=e.target.dataset?.handle, hit=handle?'':e.target.closest('[data-id]')?.dataset.id||'';
   if(layer==='objects'&&!handle&&(e.shiftKey||e.metaKey||e.ctrlKey||pickingSeveral)) return pickMore(e);
   const together=!handle&&group().some(o=>o.id===hit); // one of several: they move as one
@@ -312,6 +318,7 @@ drawing.onpointermove=e=>{
     return;
   }
   if(stairHold) return dragStair(e);
+  if(directTool&&!drag) return directHover(e);
   if(!drag||drag.id!==e.pointerId) return;
   const p=point(e), {o}=drag, step=+$('snap').value;
   if(drag.box){drag.box[2]=p.x;drag.box[3]=p.y;draw();return;}
@@ -621,6 +628,7 @@ canvas.onpointermove=e=>{
 canvas.onlostpointercapture=()=>orbit=null;
 function mode(preview,live=false){
   if(ruler)stopRuler();
+  if(directTool&&preview){directTool=null;directUI();}
   if(floorsOpen&&(preview||live)) showLevels(false);
   cancelPiece();
   if(walking){
@@ -677,6 +685,7 @@ window.addEventListener('keydown',e=>{
     }
     if(!e.ctrlKey&&!e.metaKey)return;
   }
+  if(directTool&&directKey(e)) return;
   if(ruler){
     if(e.key==='Escape'){stopRuler();draw();return;}
     if(!['INPUT','SELECT','BUTTON'].includes(e.target.tagName)){
@@ -724,6 +733,7 @@ window.addEventListener('keydown',e=>{
 });
 setupLevels();
 setupSketch();
+setupDirect();
 setupPricing();
 setupLighting();
 setupMaterials();

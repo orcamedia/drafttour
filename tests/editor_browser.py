@@ -15,7 +15,7 @@ from http.server import ThreadingHTTPServer
 import ezdxf
 from playwright.sync_api import expect, sync_playwright
 from PIL import Image, ImageDraw, ImageFont, ImageOps
-from shapely.geometry import Polygon
+from shapely.geometry import Point, Polygon
 from shapely.ops import unary_union
 import yaml
 
@@ -3000,6 +3000,186 @@ class EditorBrowser(unittest.TestCase):
             page.keyboard.press('Escape')                   # Escape ends it as well
             self.assertEqual([page.get_attribute('#pickSeveral', 'aria-pressed'), page.evaluate('pickingSeveral')], ['false', False])
             self.assertEqual(page.evaluate('planYaml()'), before)
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_draw_on_the_plan(self):
+        """Walls, partitions, doors and windows are drawn straight on the plan with a tool that stays in the hand."""
+        root = Path(__file__).resolve().parents[1]
+        starter = root / 'projects' / '_starter' / 'plan.yaml'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            browser = launch(runtime)
+            errors = []
+            editor.write(model.load(starter), base / 'editor.html')
+            page = browser.new_page(viewport={'width': 1440, 'height': 900})
+            page.on('pageerror', errors.append)
+            page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
+            page.set_default_timeout(5000)
+            at = lambda x, y: page.evaluate('([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(drawing.getScreenCTM());return [p.x,p.y]}', [x, y])
+            def over(x, y):
+                page.mouse.move(*at(x, y))
+            def tap(x, y, **how):
+                over(x, y)
+                if how.get('shift'): page.keyboard.down('Shift')
+                page.mouse.click(*at(x, y))
+                if how.get('shift'): page.keyboard.up('Shift')
+            hint = lambda text: expect(page.locator('#hint')).to_have_text(text)
+            state = lambda: page.evaluate('[directTool&&directTool.kind,directTool?directTool.points:null,past.length]')
+            walls = lambda n=None: page.evaluate('n=>plan.walls.slice(n)', -n if n else 6)
+            def built():
+                return model.parse(yaml.safe_load(page.evaluate('planYaml()')), starter)
+            before = page.evaluate('planYaml()')
+            # ---- the wall tool, by its key: corners are tapped, straight up or across from the one before
+            page.focus('#stage')
+            page.keyboard.press('w')
+            hint('Tap where the wall starts')
+            self.assertEqual([state(), page.get_attribute('#direct-wall', 'aria-pressed'), page.is_visible('#directOptions'), page.input_value('#directSize'), page.text_content('#directSizeText')],
+                             [['wall', [], 0], 'true', True, '150', 'Thickness (mm)'])
+            tap(1012, 4390)                                 # on the grid
+            hint('Tap the next corner · Enter, or a second tap on the last corner, ends the wall')
+            over(2500, 4440)
+            hint('1500 mm · Tap the next corner · Enter, or a second tap on the last corner, ends the wall')
+            self.assertEqual(page.locator('#directInk polyline').count(), 2)
+            tap(2500, 4440)                                 # nearly across: it is drawn across
+            tap(2540, 5400)
+            self.assertEqual(state(), ['wall', [[1000, 4400], [2500, 4400], [2500, 5400]], 0])
+            page.keyboard.press('Backspace')                # the last corner is taken back
+            self.assertEqual(state()[1], [[1000, 4400], [2500, 4400]])
+            tap(2540, 5400)
+            page.keyboard.press('Enter')
+            hint('2 walls added · Tap to start more, or Escape to finish')
+            # boxes as the other walls of a plan, each running on by half its thickness where the line turns: the corner is whole
+            self.assertEqual([walls(2), state(), page.evaluate('selected')], [[[1000, 4325, 2575, 4475], [2425, 4325, 2575, 5400]], ['wall', [], 1], 'walls-7'])
+            self.assertTrue(built().wall_shape.contains(Point(2560, 4340)))
+            page.click('#undo')                             # one step for the whole line, and the tool stays in the hand
+            self.assertEqual([len(walls(0)) if False else page.evaluate('plan.walls.length'), state()[0]], [6, 'wall'])
+            page.click('#redo')
+            # a wall that starts on the end of another runs on to fill that corner too; a second tap on the last corner ends it
+            over(1000, 4400)
+            hint('Joins a wall · Tap where the wall starts')
+            tap(1000, 4400)
+            tap(1000, 5400)
+            tap(1000, 5400)
+            hint('Wall added · Tap to start another, or Escape to finish')
+            self.assertEqual(walls(1), [[925, 4325, 1075, 5400]])
+            # a right-click ends the wall as Enter does, and no menu opens while drawing
+            tap(3000, 3000)
+            tap(3600, 3000)
+            page.mouse.click(*at(3800, 3300), button='right')
+            hint('Wall added · Tap to start another, or Escape to finish')
+            self.assertEqual([walls(1), page.evaluate('$("planMenu").hidden')], [[[3000, 2925, 3600, 3075]], True])
+            page.click('#undo')
+            # a start near a wall takes the middle of that wall, so the two are joined
+            over(120, 2000)
+            hint('Joins a wall · Tap where the wall starts')
+            tap(120, 2000)
+            self.assertEqual(state()[1], [[75, 2000]])
+            page.keyboard.press('Escape')                   # one corner alone is dropped; the tool stays
+            self.assertEqual(state(), ['wall', [], 2])
+            # four corners and back to the first: the walls close and end by themselves
+            for x, y in ((3000, 3000), (4000, 3000), (4000, 3800), (3000, 3800)):
+                tap(x, y)
+            over(3020, 3030)
+            hint('Closes the walls · 800 mm · Tap the next corner · Enter, or a second tap on the last corner, ends the wall')
+            tap(3020, 3030)
+            hint('4 walls added · Tap to start more, or Escape to finish')
+            self.assertEqual(walls(4), [[2925, 2925, 4075, 3075], [3925, 2925, 4075, 3875], [2925, 3725, 4075, 3875], [2925, 2925, 3075, 3875]])
+            page.click('#undo')
+            # the thickness is set beside the tools; a wrong one is refused
+            page.fill('#directSize', '100')
+            page.press('#directSize', 'Enter')
+            page.fill('#directSize', '5')
+            page.press('#directSize', 'Enter')
+            hint('Use a size from 20 to 2000 mm')
+            self.assertEqual(page.input_value('#directSize'), '100')
+            tap(3000, 3000)
+            tap(4000, 3000)
+            page.keyboard.press('Enter')
+            self.assertEqual(walls(1), [[3000, 2950, 4000, 3050]])
+            page.click('#undo')
+            # at an angle, with Straight up or across switched off: walls that follow each other are one wall with a bend
+            page.uncheck('#directStraight')
+            for x, y in ((3000, 3000), (3600, 3400), (4200, 3000)):
+                tap(x, y)
+            page.keyboard.press('Enter')
+            self.assertEqual(walls(1), [dict(path=[[3000, 3000], [3600, 3400], [4200, 3000]], thickness=100)])
+            page.click('#undo')
+            tap(3000, 3000)
+            tap(4000, 3040, shift=True)                     # Shift holds it straight for one corner
+            self.assertEqual(state()[1], [[3000, 3000], [4000, 3000]])
+            page.keyboard.press('Backspace')
+            page.keyboard.press('Backspace')
+            page.check('#directStraight')
+            # what cannot be a wall is said, and nothing is added
+            tap(3000, 3000)
+            tap(3050, 3000)
+            hint('Keep wall ends at least 100 mm apart.')
+            tap(3000, -500)                                 # past the outside wall
+            hint('Keep wall centrelines inside the footprint.')
+            self.assertEqual(state(), ['wall', [[3000, 3000]], 2])
+            page.keyboard.press('Escape')
+            # ---- a door goes into the wall that is pointed at, and opens to the side the pointer is on
+            page.keyboard.press('d')
+            self.assertEqual([state()[0], page.input_value('#directSize'), page.text_content('#directSizeText')], ['door', '900', 'Width (mm)'])
+            over(1750, 4430)
+            hint('Tap to put the door here · It opens to the side the pointer is on')
+            self.assertEqual(page.locator('#directInk rect[fill="#ffb04799"]').count(), 1)   # where the door will be
+            tap(1750, 4430)
+            hint('Door added · Tap for another, or Escape to finish')
+            self.assertEqual([page.evaluate('plan.doors.at(-1)'), page.evaluate('selected'), state()[0]], [dict(at=[1300, 4325, 2200, 4475], swing='down', hinge='left'), 'doors-3', 'door'])
+            page.click('#undo')
+            tap(1750, 4370)                                 # from the other side of the wall
+            self.assertEqual(page.evaluate('plan.doors.at(-1).swing'), 'up')
+            tap(2460, 4950)                                 # in a wall that runs down the plan
+            self.assertEqual(page.evaluate('plan.doors.at(-1)'), dict(at=[2425, 4500, 2575, 5400], swing='left', hinge='bottom'))
+            count = page.evaluate('plan.doors.length')
+            tap(3400, 2000)                                 # open floor
+            hint('No wall here that the door fits in · Point at a wall or partition')
+            self.assertEqual(page.evaluate('plan.doors.length'), count)
+            # ---- a window, with its width from the field; it takes the thickness of its wall
+            page.keyboard.press('n')
+            page.fill('#directSize', '1500')
+            page.press('#directSize', 'Enter')
+            tap(4000, 100)
+            hint('Window added · Tap for another, or Escape to finish')
+            self.assertEqual(page.evaluate('plan.windows.at(-1)'), dict(at=[3250, 0, 4750, 150]))
+            # ---- a partition, glass or solid, between two taps
+            page.keyboard.press('p')
+            self.assertEqual([page.is_visible('#directScreen'), page.is_visible('#directSize'), page.is_visible('#directStraightLabel')], [True, False, False])
+            tap(3000, 4600)
+            hint('Tap where the partition ends')
+            tap(4200, 4600)
+            hint('Partition added · Tap to start another, or Escape to finish')
+            page.select_option('#directScreen', '100')
+            tap(3000, 5000)
+            tap(4200, 5000)
+            self.assertEqual(page.evaluate('plan.partitions.slice(-2)'), [dict(line=[3000, 4600, 4200, 4600]), dict(line=[3000, 5000, 4200, 5000], thickness=100)])
+            # ---- the tool is put down by Escape, by its own button, by Done drawing and by leaving the layer
+            page.keyboard.press('Escape')
+            hint('Drag an object to move · Shift-click to select several · Drag empty space to pan')
+            self.assertEqual([state()[0], page.is_visible('#directOptions'), page.get_attribute('#direct-partition', 'aria-pressed')], [None, False, 'false'])
+            page.click('#direct-wall')
+            page.click('#direct-wall')
+            self.assertIsNone(state()[0])
+            page.click('#direct-door')
+            page.click('#directDone')
+            self.assertIsNone(state()[0])
+            page.click('#direct-window')
+            page.click('#layer-rooms')
+            self.assertEqual([state()[0], page.is_visible('#directOptions')], [None, False])
+            # from another layer the tool goes to Objects, and walls that were hidden or locked show again for drawing
+            page.click('#layer-objects')
+            page.click('#hide-structure')
+            page.click('#layer-rooms')
+            page.click('#direct-wall')
+            self.assertEqual(page.evaluate('[layer,directTool.kind,isHidden("walls"),isLocked("walls")]'), ['objects', 'wall', False, False])
+            page.keyboard.press('Escape')
+            # what was drawn is a plan that builds, and a plain click selects again
+            plan = built()
+            self.assertEqual([len(plan.walls) + len(plan.slants) >= 9, len(plan.doors) >= 5], [True, True])
+            tap(1500, 4400)
+            self.assertTrue(page.evaluate('selected').startswith('walls-') or page.evaluate('selected').startswith('doors-'))
             self.assertEqual(errors, [])
             browser.close()
 

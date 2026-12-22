@@ -46,6 +46,7 @@ footer{border-top:1px solid #d5dfe5;background:#f8fafc}
 #add:hover{background:#006b60}
 #export:hover{background:#94efda}
 #fields{font-variant-numeric:tabular-nums}
+
 #pickSeveral{width:100%;margin:6px 0 10px}
 #pickSeveral.active{background:#007769;color:white}
 #planMenu{position:fixed;z-index:60;min-width:190px;padding:5px;background:white;border:1px solid #b9c9d2;border-radius:8px;box-shadow:0 8px 28px #0d2b3a33;display:flex;flex-direction:column;gap:1px}
@@ -354,8 +355,14 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #floorPanel :is(input,select){display:block;width:100%;margin:4px 0 8px}
 #floorPanel :is(#saveLevel,#saveStair){background:#006b60;color:white}
 #drawTools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-bottom:14px}
-#drawTools:before{content:'Draw on plan';grid-column:1/-1;font-weight:600;margin-bottom:4px}
-#drawTools button,#drawStairArea,#addAndDraw{min-height:44px;font-size:13px;padding:6px 3px;background:#e6f5ef;color:#105e54;border-color:#9bcfc1}
+#drawTools:before{content:'Draw in a window';grid-column:1/-1;font-weight:600;margin-bottom:4px}
+#directTools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-bottom:8px}
+#directTools:before{content:'Draw on plan';grid-column:1/-1;font-weight:600;margin-bottom:4px}
+#directTools button.active{background:#007769;color:white;border-color:#007769}
+#directOptions{margin-bottom:10px}
+#directDone{width:100%;margin-top:6px}
+#drawing.directing,#drawing.directing *{cursor:crosshair}
+#directTools button,#drawTools button,#drawStairArea,#addAndDraw{min-height:44px;font-size:13px;padding:6px 3px;background:#e6f5ef;color:#105e54;border-color:#9bcfc1}
 #drawStairArea,#addAndDraw{width:100%;margin-bottom:8px}
 #sketchDialog{width:min(940px,97vw);max-height:97dvh;padding:16px}
 #sketchMap{display:block;width:100%;height:clamp(185px,52dvh,610px);background:#e9eff3;touch-action:none;cursor:crosshair;border-radius:10px}
@@ -725,7 +732,14 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><button id="saveStair">Add stairs</button><button id="turnStair">Reverse</button><button id="deleteStair">Remove</button></div>
 </div></section>
 <div id="properties">
-<div id="drawTools" role="group" aria-label="Draw on plan">
+<div id="directTools" role="group" aria-label="Draw on the plan">
+<button id="direct-wall" aria-pressed="false">Wall</button><button id="direct-partition" aria-pressed="false">Partition</button><button id="direct-door" aria-pressed="false">Door</button><button id="direct-window" aria-pressed="false">Window</button></div>
+<div id="directOptions" hidden>
+<label id="directSizeLabel"><span id="directSizeText">Thickness (mm)</span><input id="directSize" type="number" step="10"></label>
+<label id="directScreenLabel" hidden>Partition<select id="directScreen"><option value="0">Glass</option><option value="100">100 mm solid</option><option value="150">150 mm solid</option></select></label>
+<label class="magnet" id="directStraightLabel"><input type="checkbox" id="directStraight" checked>Straight up or across</label>
+<button id="directDone">Done drawing</button></div>
+<div id="drawTools" role="group" aria-label="Draw in a window">
 <button id="drawWalls">Walls</button><button id="drawBoundary">Footprint</button><button id="drawPartition">Partition</button><button id="drawStairs">Stairs</button>
 </div>
 <button id="browseLevels" aria-controls="floorPanel"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 6l10-4 10 4-10 4zM2 11l10 4 10-4M2 16l10 4 10-4"/></svg>Floors, stairs &amp; lifts<span>→</span></button>
@@ -790,7 +804,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="hold"><span>Furniture</span><button id="lock-furniture" aria-label="Lock furniture" aria-pressed="false">Lock</button><button id="hide-furniture" aria-label="Hide furniture" aria-pressed="false">Hide</button></div>
 <small>Locked things stay where they are when you click or drag a box. Hidden ones are only off the floor plan.</small><hr></div>
 <label>Move increment (mm)<select id="snap"><option>10</option><option selected>50</option><option>100</option><option>250</option><option value="1">Off</option></select></label>
-<details><summary>Editing tips</summary><p>Use the arrow keys to move a selection. Hold Shift for 1 mm steps. Escape cancels a drag or clears the selection.</p><p>For a revised drawing of this floor, choose Import and then Update this floor. Walls that did not change stay as they were, and furniture, rooms and finishes are kept. The line under the plan says what changed. Check doors, windows and room names by eye. One Undo takes it back.</p><p>Under Lock and hide, lock walls, doors and windows or furniture so that clicks and selection boxes pass over them, or hide them from the floor plan. Neither is saved.</p><p>Hold Shift and click objects to select several, or hold Shift and drag a box: to the right it takes what is inside, to the left also what it touches. Drag one to move them all.</p><p>With several selected, Rotate turns them a quarter about their middle. A right-click on the plan opens a menu for what is under the pointer. On a touch screen, choose Select several, tap the objects, then choose Done selecting.</p><p>Keys: Ctrl or ⌘ with D duplicates, C copies, X cuts, V pastes under the pointer, A selects everything on the floor, Z undoes. Delete or Backspace removes. R rotates, F fits the plan, + and − zoom, W draws walls, M measures.</p><p>Measurements in millimetres from the top left. Drag the round handles to lengthen, turn or bend a wall or partition. Use Floors, stairs &amp; lifts to edit staircases and Footprint to change the outside of the building. Drag doors near a wall to fit the opening. Hold Alt or Option to bypass snapping. Moving a wall carries openings fitted to its thickness. Use Rooms to resize each part of a room and Dimensions to edit separate drawing measurements.</p><p>To write on the plan, press T or choose Dimensions and then Text note, tap where the text goes and type it. Note with arrow first asks what the arrow points at. Drag a note to move it, and double-click it to change its words. Notes are drawn on the CAD sheet.</p>
+<details><summary>Editing tips</summary><p>Use the arrow keys to move a selection. Hold Shift for 1 mm steps. Escape cancels a drag or clears the selection.</p><p>For a revised drawing of this floor, choose Import and then Update this floor. Walls that did not change stay as they were, and furniture, rooms and finishes are kept. The line under the plan says what changed. Check doors, windows and room names by eye. One Undo takes it back.</p><p>Under Lock and hide, lock walls, doors and windows or furniture so that clicks and selection boxes pass over them, or hide them from the floor plan. Neither is saved.</p><p>Hold Shift and click objects to select several, or hold Shift and drag a box: to the right it takes what is inside, to the left also what it touches. Drag one to move them all.</p><p>With several selected, Rotate turns them a quarter about their middle. A right-click on the plan opens a menu for what is under the pointer. On a touch screen, choose Select several, tap the objects, then choose Done selecting.</p><p>Keys: Ctrl or ⌘ with D duplicates, C copies, X cuts, V pastes under the pointer, A selects everything on the floor, Z undoes. Delete or Backspace removes. R rotates, F fits the plan, + and − zoom, M measures.</p><p>To draw straight on the plan, choose Wall, Partition, Door or Window under Draw on plan, or press W, P, D or N. For a wall, tap each corner; Enter or a second tap on the last corner ends it, and Backspace takes a corner back. A door or window goes into the wall you point at. The tool stays until Escape.</p><p>Measurements in millimetres from the top left. Drag the round handles to lengthen, turn or bend a wall or partition. Use Floors, stairs &amp; lifts to edit staircases and Footprint to change the outside of the building. Drag doors near a wall to fit the opening. Hold Alt or Option to bypass snapping. Moving a wall carries openings fitted to its thickness. Use Rooms to resize each part of a room and Dimensions to edit separate drawing measurements.</p><p>To write on the plan, press T or choose Dimensions and then Text note, tap where the text goes and type it. Note with arrow first asks what the arrow points at. Drag a note to move it, and double-click it to change its words. Notes are drawn on the CAD sheet.</p>
 <p>Export a draft, then build with <code>--draft</code> to check walking routes and generate the finished tour.</p>
 </details></div></aside></main>
 <div id="planMenu" role="menu" aria-label="Plan commands" hidden></div>
@@ -979,5 +993,5 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><button id="cancelImport">Cancel</button><button id="importNow" disabled>Import plan</button></div>
 </dialog>
 
-<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--services--><!--ruler--><!--notes--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--glass--><!--footprint--><!--detect--><!--scan--><!--pick--><!--sizes--><!--fit--><!--rooms--><!--import--><!--revise--><!--tour--><!--save--><!--build--><!--logo--><!--details--><!--options--><!--photos--><!--jobs--><!--seat--><!--gltf--><!--furniture--><!--configure--><!--cabinetry--><!--parametric--><!--furnish--><!--materials--><!--themes--><!--assistant--><!--generate--><!--estimate--><!--pricing--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--drafting--><!--sketch--><!--group--><!--hold--><!--app-->
+<!--three--><!--scene--><!--daylight--><!--finishes--><!--things--><!--data--><!--angles--><!--snap--><!--shape--><!--measure--><!--services--><!--ruler--><!--notes--><!--outline--><!--ceilings--><!--walk--><!--dxf--><!--level--><!--slants--><!--steps--><!--glass--><!--footprint--><!--detect--><!--scan--><!--pick--><!--sizes--><!--fit--><!--rooms--><!--import--><!--revise--><!--tour--><!--save--><!--build--><!--logo--><!--details--><!--options--><!--photos--><!--jobs--><!--seat--><!--gltf--><!--furniture--><!--configure--><!--cabinetry--><!--parametric--><!--furnish--><!--materials--><!--themes--><!--assistant--><!--generate--><!--estimate--><!--pricing--><!--lighting--><!--stairs--><!--lifts--><!--floors--><!--drafting--><!--sketch--><!--direct--><!--group--><!--hold--><!--app-->
 </html>

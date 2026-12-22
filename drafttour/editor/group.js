@@ -179,6 +179,12 @@ function closePlanMenu(focus=true){
 }
 function menuAway(e){if(!$('planMenu').contains(e.target)) closePlanMenu(false);}
 function planMenu(e){
+  if(directTool){ // while drawing, a right-click ends the wall, as Enter does
+    e.preventDefault();
+    if(directTool.kind==='wall'&&directTool.points.length>1) finishWalls();
+    else if(directTool.points.length){directTool.points=[];directTool.hover=null;directPaint();}
+    return;
+  }
   if(layer!=='objects'||drag||ruler||tracing||placing||piece||libraryOpen||floorsOpen) return;
   e.preventDefault();
   const id=e.target.closest('[data-id]')?.dataset.id||'', p=point(e), menu=$('planMenu');
@@ -267,7 +273,12 @@ function planKey(e){
   if(!canvas.hidden||e.shiftKey) return false;
   if(key==='f') return press('fit');
   if(key==='r') return press('rotate');
-  if(key==='w') return press('drawWalls');
+  const tool={w:'wall',p:'partition',d:'door',n:'window'}[key];
+  if(tool){
+    if(drag||walking) return false;
+    startDirect(tool);
+    return true;
+  }
   if(key==='m') return press('measureNow');
   if(key==='t'){
     if(drag) return false;
