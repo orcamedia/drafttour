@@ -101,6 +101,43 @@ function pasteCopied(){
   $('hint').textContent=countOf(copied.parts.length)+' pasted';
   return true;
 }
+// An object turned a quarter about a point: counter-clockwise on the screen, as Rotate turns one object.
+function turnedObject(key,was,[px,py]){
+  const turn=([x,y])=>[tenth(px+y-py),tenth(py-x+px)];
+  const box=([x,y,b,d])=>{const p=turn([x,y]), q=turn([b,d]);return [Math.min(p[0],q[0]),Math.min(p[1],q[1]),Math.max(p[0],q[0]),Math.max(p[1],q[1])];};
+  if(key==='partitions') return structuredClone(partitionWith(was,turn(was.line.slice(0,2)),turn(was.line.slice(2)),gapsOf(was)));
+  if(Array.isArray(was)) return box(was);
+  const out=structuredClone(was);
+  if(out.path) out.path=out.path.map(turn);
+  else if(out.line) out.line=[...turn(out.line.slice(0,2)),...turn(out.line.slice(2))];
+  else out.at=out.at.length===2?turn(out.at):box(out.at);
+  if(key==='doors'){
+    out.swing=faces[(faces.indexOf(out.swing)+1)%4];
+    if(!out.double&&out.hinge) out.hinge=({left:'bottom',bottom:'right',right:'top',top:'left'})[out.hinge];
+  }else if(key==='items'&&!out.path&&!out.line) out.face=faces[(faces.indexOf(out.face||'down')+1)%4];
+  return out;
+}
+// The group turned a quarter about its middle, each object keeping its place among the others. Doors and windows in
+// a wall or partition that turns go along. Turning again uses the same middle, so four turns end where they began.
+let turnedAs=null;
+function rotateGroup(){
+  const g=group();
+  if(!g.length) return;
+  const before=snapshot(), original=planIn(before), ids=new Set(g.map(o=>o.id)), [x0,y0,x1,y1]=spanOf(g);
+  for(const o of g){
+    if(o.key==='walls') for(const key of ['doors','windows']) (original[key]||[]).forEach((q,n)=>{if(rides(original.walls[o.i],q,original.walls)) ids.add(key+'-'+n);});
+    if(o.key==='partitions') for(const {i} of doorsIn(original.partitions[o.i],original)) ids.add('doors-'+i);
+  }
+  const pivot=turnedAs?.as===JSON.stringify(g.map(o=>o.obj))?turnedAs.pivot:[Math.round((x0+x1)/2),Math.round((y0+y1)/2)];
+  for(const id of ids){
+    const cut=id.lastIndexOf('-'), key=id.slice(0,cut), i=+id.slice(cut+1);
+    plan[key][i]=turnedObject(key,original[key][i],pivot);
+  }
+  pickedAs=null;
+  remember(before);refresh();
+  turnedAs={pivot,as:JSON.stringify(group().map(o=>o.obj))};
+  $('hint').textContent=countOf(g.length)+' turned a quarter · Rotate again to go on';
+}
 function deleteChosen(){
   const g=group();
   if(!g.length) return;
@@ -110,14 +147,74 @@ function deleteChosen(){
 function groupFields(g){
   const button=(id,text)=>'<button id="'+id+'">'+text+'</button>', row=(...list)=>'<div class="row">'+list.join('')+'</div>';
   $('selection').textContent=countOf(g.length)+' selected';
-  $('fields').innerHTML=row(button('duplicate','Duplicate'),button('remove','Delete'))+
+  $('fields').innerHTML=row(button('rotate','Rotate'),button('duplicate','Duplicate'))+row(button('remove','Delete'))+
     '<small>Line up</small>'+row(button('line-left','Left'),button('line-centre','Centre'),button('line-right','Right'))+
     row(button('line-top','Top'),button('line-middle','Middle'),button('line-bottom','Bottom'))+
     (g.length>2?'<small>Space evenly</small>'+row(button('space-across','Across'),button('space-down','Down')):'');
+  $('rotate').onclick=rotateGroup;
   $('duplicate').onclick=duplicateChosen;
   $('remove').onclick=deleteChosen;
   for(const how of ['left','centre','right','top','middle','bottom']) $('line-'+how).onclick=()=>lineUp(how);
   if(g.length>2){$('space-across').onclick=()=>spaceOut(0);$('space-down').onclick=()=>spaceOut(1);}
+}
+// Select several: for a touch screen, where no key can be held. While it is on, each tap works as with Shift held.
+let pickingSeveral=false;
+function setSeveral(on){
+  pickingSeveral=on;
+  $('pickSeveral').classList.toggle('active',on);
+  $('pickSeveral').setAttribute('aria-pressed',String(on));
+  $('pickSeveral').textContent=on?'Done selecting':'Select several';
+}
+function allOnFloor(){
+  pick(records().filter(o=>!isHeld(o.key)).map(o=>o.id),selected);refresh();
+  $('hint').textContent=picked.length?countOf(picked.length)+' selected · Drag one to move them all':layerHint();
+}
+// The menu of a right-click on the plan, for what is under the pointer: the commands that also have keys.
+let menuAt=null;
+function closePlanMenu(focus=true){
+  if($('planMenu').hidden) return;
+  $('planMenu').hidden=true;
+  document.removeEventListener('pointerdown',menuAway,true);
+  if(focus) $('stage').focus({preventScroll:true});
+}
+function menuAway(e){if(!$('planMenu').contains(e.target)) closePlanMenu(false);}
+function planMenu(e){
+  if(layer!=='objects'||drag||ruler||tracing||placing||piece||libraryOpen||floorsOpen) return;
+  e.preventDefault();
+  const id=e.target.closest('[data-id]')?.dataset.id||'', p=point(e), menu=$('planMenu');
+  if(!id||!group().some(o=>o.id===id)){picked=[];selected=id;} // what is under the pointer, unless it is one of the group
+  refresh();
+  menuAt=[p.x,p.y];
+  const n=chosen().length, mac=/Mac|iPhone|iPad/.test(navigator.platform), cmd=k=>(mac?'⌘':'Ctrl+')+k;
+  const rows=n?[['duplicate','Duplicate',cmd('D')],['copy','Copy',cmd('C')],['cut','Cut',cmd('X')],...(copied?[['paste','Paste here',cmd('V')]]:[]),
+      ...($('rotate')?[['rotate','Rotate','R']]:[]),['remove','Delete'+(n>1?' '+countOf(n):''),'Del']]:
+    [['paste','Paste here',cmd('V'),!copied],['all','Select all',cmd('A'),!records().some(o=>!isHeld(o.key))],['fit','Fit plan','F']];
+  menu.innerHTML=rows.map(([what,text,key,off])=>'<button role="menuitem" data-do="'+what+'"'+(off?' disabled':'')+'><span>'+text+'</span><kbd>'+key+'</kbd></button>').join('');
+  menu.hidden=false;
+  const {width,height}=menu.getBoundingClientRect();
+  menu.style.left=Math.max(4,Math.min(e.clientX,innerWidth-width-4))+'px';
+  menu.style.top=Math.max(4,Math.min(e.clientY,innerHeight-height-4))+'px';
+  const items=()=>[...menu.querySelectorAll('button:not(:disabled)')];
+  for(const button of items()) button.onclick=()=>{
+    const what=button.dataset.do;
+    closePlanMenu();
+    if(what==='duplicate') duplicateChosen();
+    else if(what==='copy') copyChosen();
+    else if(what==='cut'){if(copyChosen()) $('remove')?.click();}
+    else if(what==='paste'){pointerAt=menuAt;pasteCopied();}
+    else if(what==='all') allOnFloor();
+    else $(what)?.click(); // rotate, remove and fit are the buttons of the page
+  };
+  menu.onkeydown=k=>{
+    k.stopPropagation();
+    const list=items(), at=list.indexOf(document.activeElement), step={ArrowDown:1,ArrowUp:-1}[k.key];
+    if(k.key==='Escape'||k.key==='Tab'){k.preventDefault();closePlanMenu();}
+    else if(step){k.preventDefault();list[(at+step+list.length)%list.length]?.focus();}
+    else if(k.key==='Home'||k.key==='End'){k.preventDefault();list.at(k.key==='Home'?0:-1)?.focus();}
+  };
+  menu.oncontextmenu=k=>k.preventDefault();
+  document.addEventListener('pointerdown',menuAway,true);
+  items()[0]?.focus();
 }
 // A press with Shift, Ctrl or ⌘ held: on an object it joins or leaves the group, on open floor it starts a box.
 function pickMore(e){
@@ -156,10 +253,7 @@ function planKey(e){
   const key=e.key.toLowerCase(), command=e.metaKey||e.ctrlKey, press=id=>{const b=$(id);if(!b||b.disabled||!b.getClientRects().length) return false;b.click();return true;};
   if(command){
     if(!(canvas.hidden||walking)||layer!=='objects'||e.shiftKey) return false;
-    if(key==='a'){
-      pick(records().filter(o=>!isHeld(o.key)).map(o=>o.id),selected);refresh();
-      $('hint').textContent=picked.length?countOf(picked.length)+' selected · Drag one to move them all':layerHint();
-    }
+    if(key==='a') allOnFloor();
     else if(key==='d') duplicateChosen();
     else if(key==='c'){if(String(getSelection())||!copyChosen()) return false;}
     else if(key==='x'){if(!copyChosen()) return false;$('remove')?.click();}

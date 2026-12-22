@@ -2545,6 +2545,130 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_selection_extras(self):
+        """Several objects are turned together, a right-click opens a menu of commands, and Select several stands in for Shift on a touch screen."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            browser = launch(runtime)
+            errors = []
+            editor.write(model.load(root / 'projects' / '_starter' / 'plan.yaml'), base / 'editor.html')
+            page = browser.new_page(viewport={'width': 1440, 'height': 900})
+            page.on('pageerror', errors.append)
+            page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
+            page.set_default_timeout(5000)
+            at = lambda x, y: page.evaluate('([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(drawing.getScreenCTM());return [p.x,p.y]}', [x, y])
+            middle = lambda ident: page.evaluate('id=>{const o=records().find(o=>o.id===id);return [o.x+o.w/2,o.y+o.h/2]}', ident)
+            box = lambda ident: page.evaluate('id=>{const o=records().find(o=>o.id===id);return [o.x,o.y,o.x+o.w,o.y+o.h]}', ident)
+            hint = lambda text: expect(page.locator('#hint')).to_have_text(text)
+            menu = lambda: page.evaluate('$("planMenu").hidden?null:[...$("planMenu").querySelectorAll("button")].map(b=>b.textContent+(b.disabled?" (off)":""))')
+            before = page.evaluate('planYaml()')
+            # ---- several turned together: each keeps its place among the others, and four turns end where they began
+            page.evaluate('pick(["items-0","items-1"],"items-0");refresh()')
+            was = [box('items-0'), box('items-1')]
+            faces = page.evaluate('[plan.items[0].face||"down",plan.items[1].face||"down"]')
+            x0, y0, x1, y1 = [f(b[k] for b in was) for k, f in ((0, min), (1, min), (2, max), (3, max))]
+            px, py = page.evaluate('([a,b])=>[Math.round(a),Math.round(b)]', [(x0 + x1) / 2, (y0 + y1) / 2])
+            turned = lambda b: [px + b[1] - py, py - b[2] + px, px + b[3] - py, py - b[0] + px]      # counter-clockwise on the screen, as Rotate turns one object
+            page.click('#rotate')
+            hint('2 objects turned a quarter · Rotate again to go on')
+            self.assertEqual([box('items-0'), box('items-1')], [turned(b) for b in was])
+            order = ['down', 'right', 'up', 'left']
+            self.assertEqual(page.evaluate('[plan.items[0].face||"down",plan.items[1].face||"down"]'), [order[(order.index(f) + 1) % 4] for f in faces])
+            self.assertEqual(page.evaluate('[picked.length,past.length]'), [2, 1])
+            page.focus('#stage')
+            for _ in range(3):
+                page.keyboard.press('r')                    # R turns the group too
+            self.assertEqual([[box('items-0'), box('items-1')], page.evaluate('[plan.items[0].face||"down",plan.items[1].face||"down"]'), page.evaluate('past.length')], [was, faces, 4])
+            for _ in range(4):
+                page.click('#undo')
+            self.assertEqual(page.evaluate('planYaml()'), before)
+            # a wall turned with a piece of furniture takes its door and window along, and the door still opens to the same side of it
+            riders = page.evaluate('["doors","windows"].flatMap(key=>(plan[key]||[]).map((o,i)=>plan.walls.findIndex(w=>rides(w,o,plan.walls))<0?null:[key+"-"+i,plan.walls.findIndex(w=>rides(w,o,plan.walls))])).filter(Boolean)')
+            door, wall = next((i, w) for i, w in riders if i.startswith('doors'))
+            swing = page.evaluate('i=>[plan.doors[i].swing,plan.doors[i].hinge||null]', int(door.split('-')[1]))
+            page.evaluate('([wall])=>{pick(["walls-"+wall,"items-0"],"items-0");refresh()}', [wall])
+            page.click('#rotate')
+            hint('2 objects turned a quarter · Rotate again to go on')
+            self.assertTrue(page.evaluate('([d,w])=>rides(plan.walls[w],plan.doors[d],plan.walls)', [int(door.split('-')[1]), wall]))
+            now = page.evaluate('i=>[plan.doors[i].swing,plan.doors[i].hinge||null]', int(door.split('-')[1]))
+            self.assertEqual(now, [order[(order.index(swing[0]) + 1) % 4], dict(left='bottom', bottom='right', right='top', top='left').get(swing[1])])
+            model.parse(yaml.safe_load(page.evaluate('planYaml()')), root / 'projects' / '_starter' / 'plan.yaml')    # still a plan
+            page.click('#undo')
+            self.assertEqual(page.evaluate('planYaml()'), before)
+            # ---- right-click: on an object it is selected and the menu has its commands
+            page.keyboard.press('Escape')
+            self.assertIsNone(menu())
+            page.mouse.click(*at(*middle('items-1')), button='right')
+            self.assertEqual([page.evaluate('[selected,picked.length]'), [t[:6] for t in menu()]], [['items-1', 0], ['Duplic', 'Copy' + menu()[1][4:6], 'Cut' + menu()[2][3:6], 'Rotate', 'Delete']])
+            expect(page.locator('#planMenu button').first).to_be_focused()
+            page.keyboard.press('ArrowDown')                # Copy, by the keyboard
+            page.keyboard.press('Enter')
+            hint('1 object copied')
+            self.assertIsNone(menu())
+            expect(page.locator('#stage')).to_be_focused()
+            # on open floor: paste where the pointer was, select everything, fit
+            count = page.evaluate('plan.items.length')
+            page.mouse.click(*at(2400, 4300), button='right')
+            self.assertEqual([page.evaluate('selected'), [t.split('Ctrl')[0].split('⌘')[0] for t in menu()]], ['', ['Paste here', 'Select all', 'Fit planF']])
+            page.click('#planMenu button >> text=Paste here')
+            hint('1 object pasted')
+            self.assertEqual([page.evaluate('plan.items.length'), middle(f'items-{count}'), page.evaluate('selected')], [count + 1, [2400, 4300], f'items-{count}'])
+            page.click('#undo')
+            # Escape and a press elsewhere close it; nothing was changed
+            page.mouse.click(*at(2400, 4300), button='right')
+            page.keyboard.press('Escape')
+            self.assertEqual([menu(), page.evaluate('past.length')], [None, 0])
+            page.mouse.click(*at(2400, 4300), button='right')
+            page.mouse.click(*at(7000, 5000))
+            self.assertIsNone(menu())
+            # on one of several it keeps them all, and Delete says how many
+            page.evaluate('pick(["items-0","items-1"],"items-0");refresh()')
+            page.mouse.click(*at(*middle('items-1')), button='right')
+            self.assertEqual([page.evaluate('picked.length'), menu()[-1][:16]], [2, 'Delete 2 objects'])
+            page.click('#planMenu button >> text=Delete 2 objects')
+            hint('2 objects deleted')
+            self.assertEqual(page.evaluate('plan.items.length'), count - 2)
+            page.click('#undo')
+            self.assertEqual(page.evaluate('planYaml()'), before)
+            # with nothing copied Paste is off; on the other layers the plan has no menu of its own
+            page.evaluate('copied=null')
+            page.mouse.click(*at(2400, 4300), button='right')
+            self.assertEqual(menu()[0][:10] + menu()[0][-6:], 'Paste here (off)')
+            page.keyboard.press('Escape')
+            page.click('#layer-rooms')
+            page.mouse.click(*at(2400, 4300), button='right')
+            self.assertIsNone(menu())
+            expect(page.locator('#pickSeveral')).to_be_hidden()
+            page.click('#layer-objects')
+            # ---- Select several: taps add and take out, a drag over open floor is a box; Done selecting, and one drag moves them all
+            page.keyboard.press('Escape')
+            page.click('#pickSeveral')
+            hint('Tap objects to add them or take them out · Drag over open floor for a box')
+            self.assertEqual([page.get_attribute('#pickSeveral', 'aria-pressed'), page.text_content('#pickSeveral')], ['true', 'Done selecting'])
+            a, b = middle('items-0'), middle('items-1')
+            page.mouse.click(*at(*a))
+            page.mouse.click(*at(*b))
+            self.assertEqual(page.evaluate('picked'), ['items-0', 'items-1'])
+            page.mouse.click(*at(*a))
+            self.assertEqual(page.evaluate('[picked,selected]'), [[], 'items-1'])
+            page.mouse.click(*at(*a))
+            self.assertEqual(sorted(page.evaluate('picked')), ['items-0', 'items-1'])
+            page.click('#pickSeveral')
+            self.assertEqual([page.get_attribute('#pickSeveral', 'aria-pressed'), page.text_content('#pickSeveral'), page.evaluate('picked.length')], ['false', 'Select several', 2])
+            page.mouse.move(*at(*a))
+            page.mouse.down()
+            page.mouse.move(*at(a[0] + 200, a[1] + 100), steps=4)
+            page.mouse.up()
+            self.assertEqual([middle('items-0'), middle('items-1')], [[a[0] + 200, a[1] + 100], [b[0] + 200, b[1] + 100]])
+            page.click('#undo')
+            page.click('#pickSeveral')
+            page.keyboard.press('Escape')                   # Escape ends it as well
+            self.assertEqual([page.get_attribute('#pickSeveral', 'aria-pressed'), page.evaluate('pickingSeveral')], ['false', False])
+            self.assertEqual(page.evaluate('planYaml()'), before)
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_room_details(self):
         """A room is renamed, given a short name and given tiles in the Rooms panel."""
         root = Path(__file__).resolve().parents[1]

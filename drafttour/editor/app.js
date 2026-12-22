@@ -292,7 +292,7 @@ drawing.onpointerdown=e=>{
   if(serviceTool&&layer==='services')return servicePick(e);
   if(ruler)return rulerPick(e);
   const handle=e.target.dataset?.handle, hit=handle?'':e.target.closest('[data-id]')?.dataset.id||'';
-  if(layer==='objects'&&!handle&&(e.shiftKey||e.metaKey||e.ctrlKey)) return pickMore(e);
+  if(layer==='objects'&&!handle&&(e.shiftKey||e.metaKey||e.ctrlKey||pickingSeveral)) return pickMore(e);
   const together=!handle&&group().some(o=>o.id===hit); // one of several: they move as one
   if(!handle){selected=hit;group();}
   drag={handle,id:e.pointerId,p:point(e),o:current(),before:snapshot(),hint:$('hint').textContent,cx,cy,size:[X,Y]};
@@ -382,6 +382,11 @@ function finishDrag(cancel){
   if(settle) return settleOutline(selected);
   refresh();
 }
+drawing.oncontextmenu=planMenu;
+$('pickSeveral').onclick=()=>{
+  setSeveral(!pickingSeveral);
+  $('hint').textContent=pickingSeveral?'Tap objects to add them or take them out · Drag over open floor for a box':layerHint();
+};
 drawing.onpointercancel=e=>{
   stairHold=null;if(drag?.id===e.pointerId) finishDrag(true);};
 drawing.onlostpointercapture=e=>{
@@ -691,7 +696,7 @@ window.addEventListener('keydown',e=>{
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){
     e.preventDefault();$(e.shiftKey?'redo':'undo').click();
   }
-  if(e.key==='Escape'){selected='';refresh();return;}
+  if(e.key==='Escape'){selected='';setSeveral(false);refresh();return;}
   const direction={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
   if(direction&&selected&&(canvas.hidden||walking)&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
     e.preventDefault();
