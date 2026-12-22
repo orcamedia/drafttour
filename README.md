@@ -350,7 +350,15 @@ To work on several objects at once, hold Shift and click each one, or hold Shift
 the right it takes what lies inside it, drawn to the left also what it touches. Ctrl+A selects everything on the floor.
 Drag one of them, or use the arrow keys, to move them all. Doors and windows in a wall that moves go along. Rooms stay
 where they are: choose **Find rooms** afterwards. In the sidebar, line them up on a side or on their middle, or space three
-or more evenly between the first and the last. A plain click selects one object again. Touch screens select one at a time.
+or more evenly between the first and the last. **Rotate**, or R, turns them a quarter about their middle, each keeping its
+place among the others; four turns end where they began. A plain click selects one object again.
+
+On a touch screen, choose **Select several** under the object list. Each tap then adds an object or takes it out, and a drag
+over open floor draws the box. Choose **Done selecting** to move them.
+
+A right-click on the plan opens a menu for what is under the pointer: Duplicate, Copy, Cut, Rotate and Delete on an object
+or on the selection, and Paste here, Select all and Fit plan on open floor. The arrow keys and Enter work in it, and Escape
+closes it.
 
 **Duplicate**, or Ctrl+D, puts a copy beside what is selected and selects the copy. Move the copy and duplicate again to
 repeat the same step: that makes a row of desks. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste under the pointer, also on

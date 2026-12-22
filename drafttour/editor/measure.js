@@ -332,6 +332,8 @@ function layerUI(){
   if(layer==='services')serviceTools();
   else serviceTool=null;
   $('tools').hidden=layer!=='objects';
+  $('pickSeveral').hidden=layer!=='objects';
+  if(layer!=='objects'&&pickingSeveral) setSeveral(false);
   $('dimTools').hidden=layer!=='dimensions';
   $('roomTools').hidden=layer!=='rooms';
   $('findRooms').disabled=!plan.walls.length;
