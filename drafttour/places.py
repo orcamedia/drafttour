@@ -32,13 +32,14 @@ class Shelf:
 
     Studio and build.py find, list and start projects only through this class."""
 
-    def __init__(self, own, shared=None, firm=None):
+    def __init__(self, own, shared=None, firm=None, library=None):
         self.own, self.shared = Path(own), shared and Path(shared)
         self.firm = Path(firm) if firm else self.own / '.firm'     # the firm profile, see firm.py
+        self.library = Path(library) if library else self.own / '.library'   # the studio's own models, see collection.py
 
     @classmethod
     def usual(cls):
-        return cls(data_folder() / 'projects', workspace.HOME, data_folder() / 'firm')
+        return cls(data_folder() / 'projects', workspace.HOME, data_folder() / 'firm', data_folder() / 'library')
 
     def roots(self):
         return [self.own] + [self.shared] * bool(self.shared)

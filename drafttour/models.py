@@ -25,8 +25,18 @@ KNOWN = {'KHR_materials_specular', 'KHR_materials_ior', 'KHR_materials_clearcoat
          'KHR_mesh_quantization'}                          # safe to ignore, or read below
 
 
+SHARED = None                                              # the folder of the studio's library while Studio runs, see collection.py
+
+
 class ModelError(Exception):
     pass
+
+
+def shared(name):
+    """The file in the studio's library that a plan calls models/<id>.glb, or None."""
+    found = SHARED and len(name) < 80 and re.fullmatch(r'models/([a-z0-9][a-z0-9_-]{0,63})\.glb', name)
+    file = found and SHARED / 'models' / f'{found[1]}.glb'
+    return file if file and file.is_file() else None
 
 
 def open_image(file, most=80_000_000):
@@ -46,7 +56,8 @@ def open_image(file, most=80_000_000):
 
 
 def find(name, home):
-    """The file behind the name in plan.yaml: a library model, or a .glb inside the project's folder."""
+    """The file behind the name in plan.yaml: a library model, or a .glb inside the project's folder. A model of the
+    studio's library that the project has no copy of yet is taken from there."""
     if name in LIBRARY:
         return HERE / f'{name}.glb'
     if not name.lower().endswith('.glb'):
@@ -54,6 +65,8 @@ def find(name, home):
     p = (home / name).resolve()
     if home.resolve() not in p.parents:
         raise ModelError(f'{name} has to be inside the project folder')
+    if not p.is_file():
+        p = shared(name) or p
     if not p.is_file():
         raise ModelError(f'{name} was not found in {home}')
     return p

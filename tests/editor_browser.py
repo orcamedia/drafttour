@@ -18,7 +18,7 @@ from shapely.geometry import Polygon
 from shapely.ops import unary_union
 import yaml
 
-from drafttour import cad, editor, lifts, model, packet, places, stairs, studio, web, workspace
+from drafttour import cad, editor, lifts, model, models, packet, places, stairs, studio, web, workspace
 
 
 expect.set_options(timeout=30000)                          # a slow computer needs its time
@@ -617,6 +617,103 @@ class EditorBrowser(unittest.TestCase):
                 expect(page.locator('#disclaimer')).to_have_text('Check sizes on site.')
                 self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
                 page.close()
+            browser.close()
+
+    def test_studio_library(self):
+        """A model goes into the studio's library once. Every project lists it, fetches it when it is chosen, and keeps a copy when it is saved."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            shelf = places.Shelf(base / 'projects', None, library=base / 'library')
+            self.addCleanup(setattr, models, 'SHARED', models.SHARED)
+            for name in ('First', 'Second'):
+                shelf.create(name)
+            pouf, cactus = ((root / 'drafttour/library' / f'arc_{n}.glb').read_bytes() for n in ('pouf', 'cactus'))
+            server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            server.desk = studio.Desk(shelf, None)
+            server.host = f'127.0.0.1:{server.server_port}'
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            browser = launch(runtime, drawn=True)
+            page = browser.new_page(viewport=dict(width=1280, height=850))
+            page.set_default_timeout(10000)
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            card = lambda key: page.locator(f'#catalogList [data-model="models/{key}.glb"]')
+            spot = lambda x, y: page.locator('#drawing').evaluate("(svg,[x,y])=>{const p=new DOMPoint(x,y).matrixTransform(svg.getScreenCTM());return [p.x,p.y];}", [x, y])
+
+            page.goto(f'http://{server.host}/p/first/')
+            page.click('#browseFurniture')
+            page.click('#catalogShelves button:text-is("Studio")')
+            expect(page.locator('#catalogEmpty')).to_contain_text('Your studio library is empty')
+            page.set_input_files('#modelFiles', [dict(name='Reading pouf.glb', mimeType='model/gltf-binary', buffer=pouf),
+                                                 dict(name='tall-cactus.glb', mimeType='model/gltf-binary', buffer=cactus),
+                                                 dict(name='broken.glb', mimeType='model/gltf-binary', buffer=b'glTF' + bytes(40))])
+            expect(page.locator('#modelStatus')).to_contain_text('2 models are in your studio library. broken.glb: this is not a glTF 2 binary file')
+            expect(page.locator('#catalogCount')).to_have_text('2 models')
+            for key in ('reading_pouf', 'tall_cactus'):                    # each gets a picture, which the library keeps
+                expect(card(key).locator('img')).to_be_visible()
+            kept = lambda: sorted(p.name for p in (shelf.library / 'pictures').glob('*.webp'))
+            for _ in range(100):                                           # sent after it is drawn
+                if len(kept()) == 2: break
+                page.wait_for_timeout(100)
+            self.assertEqual(kept(), ['reading_pouf.webp', 'tall_cactus.webp'])
+            self.assertEqual(sorted(p.name for p in (shelf.library / 'models').iterdir()), ['reading_pouf.glb', 'tall_cactus.glb'])
+            self.assertFalse(page.evaluate("'models/reading_pouf.glb' in library"))          # listed, and not loaded yet
+
+            card('reading_pouf').click()
+            expect(card('reading_pouf')).to_have_attribute('aria-pressed', 'true')
+            expect(page.locator('#studioName')).to_have_value('Reading pouf')
+            page.fill('#studioName', 'Wool pouf')
+            page.fill('#studioGroup', 'Seating')
+            page.click('#studioPiece button:text-is("Save")')
+            expect(page.locator('#studioNote')).to_have_text('Saved for every project.')
+            expect(card('reading_pouf')).to_contain_text('Wool pouf')
+            page.mouse.click(*spot(3300, 1900))
+            expect(page.locator('#hint')).to_contain_text('Wool pouf added')
+            page.click('#save')
+            expect(page.locator('#hint')).to_contain_text('Saved to first/plan.yaml')
+            self.assertEqual((shelf.own / 'first/models/reading_pouf.glb').read_bytes(), pouf)
+            placed = model.load(shelf.own / 'first/plan.yaml').items[-1]
+            self.assertEqual((list(placed.files), placed.x, placed.d), (['models/reading_pouf.glb'], 3300, 1900))
+
+            # another project sees both, with the pictures the library kept, and its page does not carry them
+            page.goto(f'http://{server.host}/p/second/')
+            page.click('#browseFurniture')
+            page.click('#catalogShelves button:text-is("Studio")')
+            expect(card('reading_pouf').locator('img')).to_have_attribute('src', '/library/reading_pouf.webp')
+            expect(card('reading_pouf')).to_contain_text('Seating')
+            self.assertFalse(page.evaluate("'models/tall_cactus.glb' in library"))
+            page.select_option('#catalogFilters', 'Seating')
+            expect(page.locator('#catalogCount')).to_have_text('1 model')
+            page.select_option('#catalogFilters', 'All')
+            card('tall_cactus').click()
+            expect(card('tall_cactus')).to_have_attribute('aria-pressed', 'true')
+            page.mouse.click(*spot(3300, 1900))
+            expect(page.locator('#hint')).to_contain_text('Tall cactus added')
+
+            # taken out of the library while this plan, not saved yet, uses it: the project keeps its copy
+            page.click('#browseFurniture')
+            card('tall_cactus').click()
+            page.click('#studioRemove')
+            expect(page.locator('#studioRemove')).to_have_text('Remove for all projects')
+            expect(page.locator('#studioNote')).to_contain_text('This plan keeps its own copy')
+            page.click('#studioRemove')
+            expect(page.locator('#hint')).to_have_text('Removed from the studio library')
+            expect(card('tall_cactus')).to_have_count(0)
+            self.assertEqual(sorted(p.name for p in (shelf.library / 'models').iterdir()), ['reading_pouf.glb'])
+            self.assertEqual((shelf.own / 'second/models/tall_cactus.glb').read_bytes(), cactus)
+            page.click('#closeCatalog')
+            page.click('#save')
+            expect(page.locator('#hint')).to_contain_text('Saved to second/plan.yaml')
+            page.reload()
+            page.click('#preview')
+            self.assertTrue(page.evaluate("yaml().includes('model: models/tall_cactus.glb')&&!!library['models/tall_cactus.glb']"))
+            page.click('#browseFurniture')
+            page.click('#catalogShelves button:text-is("Studio")')
+            expect(page.locator('#catalogCount')).to_have_text('1 model')
+            self.assertEqual(errors, [])
             browser.close()
 
     def test_scan_a_room(self):
