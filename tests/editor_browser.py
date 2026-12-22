@@ -2204,6 +2204,98 @@ class EditorBrowser(unittest.TestCase):
             model.parse(yaml.safe_load(page.evaluate('planYaml()')), root / 'projects/_starter/plan.yaml')    # copies are plain objects of the plan
             browser.close()
 
+    def test_lock_and_hide(self):
+        """Walls, openings or furniture are locked against selection, or hidden from the floor plan."""
+        root = Path(__file__).resolve().parents[1]
+        starter = root / 'projects/_starter/plan.yaml'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            browser = launch(runtime)
+            editor.write(model.load(starter), base / 'editor.html')
+            page = browser.new_page(viewport={'width': 1440, 'height': 900})
+            errors = []
+            page.on('pageerror', lambda e: errors.append(str(e)))
+            page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
+            page.set_default_timeout(5000)
+            spot = lambda x, y: page.evaluate('([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(drawing.getScreenCTM());return [p.x,p.y]}', [x, y])
+            state = lambda: page.evaluate('[selected,picked.length,past.length]')
+            drawn = lambda kind: page.locator(f'#drawing [data-id^="{kind}-"]').count()
+            listed = lambda: page.evaluate('[...$("objects").options].map(o=>o.value.split("-")[0]).filter(Boolean)')
+            pressed = lambda id: page.get_attribute('#' + id, 'aria-pressed')
+            def pull(a, b, shift=False):
+                if shift: page.keyboard.down('Shift')
+                page.mouse.move(*spot(*a))
+                page.mouse.down()
+                page.mouse.move(*spot((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
+                page.mouse.move(*spot(*b))
+                page.mouse.up()
+                if shift: page.keyboard.up('Shift')
+            before = page.evaluate('planYaml()')
+            counts = page.evaluate('Object.fromEntries(["walls","partitions","doors","windows","items"].map(k=>[k,(plan[k]||[]).length]))')
+            page.mouse.click(*spot(75, 1000))               # the wall on the left
+            self.assertEqual(state(), ['walls-2', 0, 0])
+            self.assertEqual([pressed('lock-structure'), pressed('hide-structure')], ['false', 'false'])
+            page.click('#lock-structure')                   # locked: let go of, faded, and not in the list
+            expect(page.locator('#hint')).to_have_text('Walls locked · Clicks and selection boxes pass over them')
+            self.assertEqual([state(), pressed('lock-structure'), drawn('walls'), drawn('partitions'), drawn('doors')], [['', 0, 0], 'true', 0, 0, counts['doors']])
+            self.assertEqual(sorted(set(listed())), ['doors', 'items', 'windows'])
+            self.assertEqual(page.locator('#drawing g[opacity=".5"]').count(), counts['walls'] + counts['partitions'])
+            view = page.evaluate('[cx,cy]')
+            page.mouse.click(*spot(75, 1000))
+            self.assertEqual(state(), ['', 0, 0])
+            pull((75, 1000), (600, 1400))                   # a drag on it moves the view, as on open floor
+            self.assertEqual([page.evaluate('planYaml()'), state()], [before, ['', 0, 0]])
+            self.assertNotEqual(page.evaluate('[cx,cy]'), view)
+            page.click('#fit')
+            free = counts['doors'] + counts['windows'] + counts['items']
+            page.locator('#stage').focus()
+            page.keyboard.press('Control+a')
+            self.assertEqual([state()[1], page.evaluate('picked.some(id=>isHeld(id.split("-")[0]))')], [free, False])
+            page.keyboard.press('Escape')
+            pull((8300, 6300), (-300, -300), shift=True)    # a box that touches everything takes the rest
+            self.assertEqual(state()[1], free)
+            page.click('#lock-furniture')                   # the furniture leaves the selection
+            expect(page.locator('#selection')).to_have_text(f"{counts['doors'] + counts['windows']} objects selected")
+            self.assertTrue(page.evaluate('picked.every(id=>/^(doors|windows)-/.test(id))&&picked.includes(selected)'))
+            page.click('#hide-openings')                    # hidden: gone from the floor plan and the selection
+            expect(page.locator('#hint')).to_have_text('Doors and windows hidden on the floor plan · The 3D views and the tour still show them')
+            self.assertEqual([state(), drawn('doors'), drawn('windows'), drawn('items'), listed()], [['', 0, 0], 0, 0, 0, []])
+            self.assertEqual(page.locator('#drawing g[opacity=".5"]').count(), counts['walls'] + counts['partitions'] + counts['items'])
+            page.click('#add')                              # what is added can be placed: its kind is unlocked
+            expect(page.locator('#hint')).to_have_text('Furniture unlocked for what was added')
+            self.assertEqual([state(), pressed('lock-furniture'), drawn('items')], [[f"items-{counts['items']}", 0, 1], 'false', counts['items'] + 1])
+            page.click('#undo')
+            page.mouse.click(*spot(600, 1000))              # the sofa moves, then furniture is locked: undo does not select it again
+            page.keyboard.press('ArrowRight')
+            self.assertEqual(state(), ['items-0', 0, 1])
+            page.click('#lock-furniture')
+            page.click('#undo')
+            self.assertEqual([state(), page.evaluate('planYaml()')], [['', 0, 0], before])
+            page.click('#lock-furniture')
+            page.click('#lock-structure')                   # a locked door still goes along with its wall
+            expect(page.locator('#hint')).to_have_text('Walls unlocked')
+            page.click('#hide-openings')
+            page.click('#lock-openings')
+            doors = page.evaluate('JSON.stringify(plan.doors)')
+            page.mouse.click(*spot(4950, 500))
+            self.assertEqual(state()[0], 'walls-4')
+            page.keyboard.press('ArrowRight')
+            self.assertNotEqual(page.evaluate('JSON.stringify(plan.doors)'), doors)
+            page.click('#undo')
+            self.assertEqual(page.evaluate('planYaml()'), before)
+            page.click('#layer-rooms')                      # hiding also clears the other layers; locking does not fade there
+            page.click('#hide-furniture')
+            self.assertEqual([drawn('items'), drawn('walls'), page.locator('#drawing g[opacity=".5"]').count()], [0, counts['walls'], 0])
+            page.click('#preview')                          # the 3D view shows everything
+            page.wait_for_function('!canvas.hidden')
+            page.click('#plan')
+            self.assertEqual(page.evaluate('[lockedKinds,hiddenKinds]'), [dict(structure=False, openings=True, furniture=False), dict(openings=False, furniture=True)])
+            draft = yaml.safe_load(page.evaluate('planYaml()'))
+            model.parse(copy.deepcopy(draft), starter)
+            self.assertEqual(page.evaluate('planYaml()'), before)   # nothing of it is saved
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_room_details(self):
         """A room is renamed, given a short name and given tiles in the Rooms panel."""
         root = Path(__file__).resolve().parents[1]
