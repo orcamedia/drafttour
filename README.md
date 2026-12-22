@@ -363,7 +363,7 @@ closes it.
 **Duplicate**, or Ctrl+D, puts a copy beside what is selected and selects the copy. Move the copy and duplicate again to
 repeat the same step: that makes a row of desks. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste under the pointer, also on
 another floor. Delete or Backspace removes the selection. Other keys on the floor plan: R rotates the selected furniture
-or door, F fits the plan, + and − zoom, W draws walls and M measures. On a Mac, ⌘ works as Ctrl.
+or door, F fits the plan, + and − zoom, M measures, and W, P, D and N draw a wall, partition, door or window. On a Mac, ⌘ works as Ctrl.
 
 Under **Lock and hide** in the sidebar, **Lock** keeps walls, doors and windows, or furniture from being selected: clicks,
 selection boxes and Ctrl+A pass over them, and they look faded. Lock the walls to drag a box over a room's furniture
@@ -394,10 +394,31 @@ level of the YAML file. Other layouts sit under `design_options.alternatives`. I
 are shared across the project. Build, render and generate tours from the active option.
 Share the tour when you want clients to see only that layout.
 
+### Draw straight on the plan
+
+Under **Draw on plan** at the top of the sidebar, choose **Wall**, **Partition**, **Door** or **Window**, or press W, P, D
+or N on the floor plan. The tool stays in the hand, so one door follows another. Escape, **Done drawing** or the same
+button again puts it down.
+
+- **Wall**: tap each corner. A corner goes straight up or across from the one before; switch **Straight up or across**
+  off for walls at an angle, or hold Shift to keep one corner straight. Enter, a right-click or a second tap on the last
+  corner ends the wall, and tapping the first corner again closes a room. Backspace takes the last corner back. A corner
+  near a wall takes the middle line of that wall, so the two are joined; hold Alt to leave the walls out of it. The walls
+  are added in one step for Undo, as boxes like the other walls of a plan, with whole corners. Set the thickness beside
+  the tools.
+- **Door** and **Window**: point at a wall and tap. The opening is fitted into that wall, beside other openings where it
+  has to be, at the width set beside the tools. A door opens to the side of the wall the pointer is on, and also fits in
+  a partition. Use **Other side** and **Other end** in the sidebar afterwards.
+- **Partition**: tap its two ends. Choose glass or a solid thickness beside the tools.
+
+A wall has to stay inside the building and cannot run along another wall. Rooms are not changed: choose **Find rooms**
+under Rooms when the walls are drawn.
+
 ### Draw on an imported plan
 
-The **Draw on plan** controls at the top of the sidebar open the current floor
-with its reference image and objects. Tap to place points. Drag a point to
+The **Draw in a window** controls under them open the current floor
+with its reference image and objects, for drawing by lengths and angles, for a wall lower than the ceiling, a partition
+with a gap, the outer footprint and stairs. Tap to place points. Drag a point to
 adjust it or select it and enter X and Y in millimetres. The grid sets the
 rounding step. **Undo point** removes the last point. Cancel discards the sketch.
 
