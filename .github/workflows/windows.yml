@@ -3,10 +3,13 @@ name: Windows
 on:
   pull_request:
   workflow_dispatch:
+  workflow_call:                                             # from release.yml, which names the version
+    inputs:
+      version: {type: string, default: ''}
 permissions:
   contents: read
 concurrency:
-  group: windows-${{ github.ref }}
+  group: windows-${{ github.workflow }}-${{ github.ref }}    # a release and a pull request do not stop each other
   cancel-in-progress: true
 jobs:
   tests:
@@ -48,6 +51,7 @@ jobs:
           if (-not (Found)) { throw 'WebView2 is not on this computer' }
           "WebView2 $(Found)"
       - run: windows/build.ps1 -Check "$env:RUNNER_TEMP\DraftTour-check.exe"
+        env: {VERSION: '${{ inputs.version }}'}
       - name: Install
         run: |
           $setup = Get-ChildItem dist -Filter *.exe | Select-Object -First 1

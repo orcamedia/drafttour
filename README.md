@@ -1328,6 +1328,8 @@ macOS keeps the sign-in in your keychain. The check usually takes a few minutes,
 macOS, which is Safari's engine, and stops it again. What Studio says is in `~/Library/Logs/DraftTour.log`.
 Start the app with `DRAFTTOUR_INSPECT=1` in its environment to look at its pages with Safari's Web Inspector.
 
+GitHub makes and tries both apps for every pull request: see `.github/workflows/mac.yml`. It has no certificate, so those are not signed.
+
 To try the window as a person would, make an app that a script can drive, and run the script on it:
 
     mac/build.sh arm64 check
@@ -1354,6 +1356,19 @@ The same script as on the Mac tries the window as a person would. It needs an ap
 
 `windows/try.ps1` starts the installed app itself, and also once with Studio in the browser.
 To try a finished Mac or Windows app from start to end, run `tests/packaged.py`.
+
+## Make a release
+
+1. On GitHub, open **Actions**, choose **Release**, then **Run workflow**. It runs every test, makes and tries the Windows app and
+   both Mac apps, and leaves a draft release with the Windows installer. That takes about 20 minutes. The version is the date in
+   UTC, unless you give another.
+2. On a Mac with the Developer ID certificate, run `mac/release.sh`. It makes both Mac apps from the commit of the draft, signs
+   them, has Apple check them, tries them, and adds them to the draft. See [signing](#make-the-mac-app) for what it needs.
+3. Download each file from the draft and try it. Read the notes, then choose **Publish release**.
+
+The notes begin with `.github/release-notes.md`, and GitHub adds the list of changes since the release before. Only people who can
+write to the repository see a draft. Running the workflow again for the same version replaces the draft, so run `mac/release.sh` again
+after it.
 
 ## Licence and credits
 
