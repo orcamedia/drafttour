@@ -63,9 +63,10 @@ class House(unittest.TestCase):
         code = (js / 'angles.js').read_text(encoding='utf-8') + (js / 'measure.js').read_text(encoding='utf-8')
         code += (js / 'stairs.js').read_text(encoding='utf-8') + """
 const faces=['up','down','left','right'];
-console.log(JSON.stringify(JSON.parse(process.argv[1]).map(s=>staircase(s,3150))));
-"""
-        results = json.loads(subprocess.check_output(['node', '-e', code, json.dumps(cases)]))
+console.log(JSON.stringify(%s.map(s=>staircase(s,3150))));
+""" % json.dumps(cases)
+        # On standard input: Windows takes at most 32,767 characters on a command line, and these files are about that long.
+        results = json.loads(subprocess.check_output(['node', '-'], input=code, text=True, encoding='utf-8'))
         for case, result in zip(cases, results):
             with self.subTest(**case):
                 expected = stairs.build(**case, rise=3150)
