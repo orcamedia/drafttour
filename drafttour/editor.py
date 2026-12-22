@@ -7,6 +7,22 @@ import yaml
 from . import firm, model, models, parametric, web, workspace
 from .symbols import SYMBOLS, svg
 
+HERE = Path(__file__).parent
+EDITOR = HERE / 'editor'
+# The editor's scripts that others build on, in the order they load. A new tool is a new file in editor/ and is named nowhere:
+# every script that is not named here loads after these, by name, and app.js loads last. Name a script here only when another
+# one needs it earlier.
+ORDER = '''
+    angles snap shape measure services ruler outline ceilings walk dxf level slants steps glass footprint detect scan pick sizes fit
+    rooms import revise tour save build logo details options photos jobs seat gltf furniture configure cabinetry parametric furnish
+    materials themes assistant generate estimate pricing lighting stairs lifts floors drafting sketch group hold'''.split()
+
+
+def scripts():
+    """The editor's own scripts in the order they load, as (name, file). estimate.js is beside this file: the client packet uses it too."""
+    rest = sorted(p.stem for p in EDITOR.glob('*.js') if p.stem not in ORDER and p.stem != 'app')
+    return [(name, HERE / 'estimate.js' if name == 'estimate' else EDITOR / f'{name}.js') for name in [*ORDER, *rest, 'app']]
+
 
 def write(m, out, studio=None, home=None, profile=None):
     raw = yaml.safe_load(m.path.read_text(encoding='utf-8'))
@@ -43,20 +59,14 @@ def write(m, out, studio=None, home=None, profile=None):
             entry['models'] = scene(design)
             if studio:
                 workspace.embed(entry['plan'], home or m.path.parent)
-    base = Path(__file__).parent
     if studio:
         data['studio'] = studio
     else:
         data['viewer'] = dict(page=web.template(), scripts=web.viewer_scripts())
-    page = (base / 'editor/index.html').read_text(encoding='utf-8')
-    for name, value in [('three', (base / 'vendor/three.min.js').read_text(encoding='utf-8')),
-                        ('scene', (base / 'viewer/scene.js').read_text(encoding='utf-8')),
-                        ('daylight', web.daylight()),
-                        ('estimate', (base / 'estimate.js').read_text(encoding='utf-8')),
-                        ('finishes', (base / 'viewer/finishes.js').read_text(encoding='utf-8')),
-                        ('things', (base / 'viewer/things.js').read_text(encoding='utf-8')),
-                        ('data', 'const DATA=' + json.dumps(data, default=str, allow_nan=False).replace('<', r'\u003c')[:-1] + ',"library":' + models.script(library) + '};'),
-                        *((f, (base / f'editor/{f}.js').read_text(encoding='utf-8')) for f in ('angles', 'snap', 'shape', 'measure', 'services', 'ruler', 'notes', 'outline', 'ceilings', 'walk', 'dxf', 'level', 'slants', 'steps', 'glass', 'footprint', 'detect', 'scan', 'pick', 'sizes', 'fit', 'rooms', 'import', 'revise', 'tour', 'save', 'build', 'logo', 'details', 'options', 'photos', 'jobs', 'seat', 'gltf', 'furniture', 'configure', 'cabinetry', 'parametric', 'furnish', 'materials', 'themes', 'assistant', 'generate', 'pricing', 'comments', 'lighting', 'stairs', 'lifts', 'floors', 'drafting', 'sketch', 'direct', 'group', 'hold')),
-                        ('app', (base / 'editor/app.js').read_text(encoding='utf-8'))]:
-        page = page.replace(f'<!--{name}-->', '<script>' + value.replace('</script', r'<\/script') + '</script>')
+    parts = [(HERE / 'vendor/three.min.js').read_text(encoding='utf-8'), (HERE / 'viewer/scene.js').read_text(encoding='utf-8'), web.daylight(),
+             (HERE / 'viewer/finishes.js').read_text(encoding='utf-8'), (HERE / 'viewer/things.js').read_text(encoding='utf-8'),
+             'const DATA=' + json.dumps(data, default=str, allow_nan=False).replace('<', r'\u003c')[:-1] + ',"library":' + models.script(library) + '};',
+             *(file.read_text(encoding='utf-8') for _, file in scripts())]
+    page = (EDITOR / 'index.html').read_text(encoding='utf-8')
+    page = page.replace('<!--scripts-->', ''.join('<script>' + part.replace('</script', r'<\/script') + '</script>' for part in parts))
     out.write_text(page, encoding='utf-8')
