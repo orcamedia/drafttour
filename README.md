@@ -345,6 +345,17 @@ chosen increment. Hold Shift for 1 mm steps. Escape cancels a drag or clears the
 Use **3D model** to orbit the cutaway with door openings and low walls.
 The cutaway leaves the ceiling open to show how sunlight moves across the floor.
 
+To work on several objects at once, hold Shift and click each one, or hold Shift and drag a box over open floor: drawn to
+the right it takes what lies inside it, drawn to the left also what it touches. Ctrl+A selects everything on the floor.
+Drag one of them, or use the arrow keys, to move them all. Doors and windows in a wall that moves go along. Rooms stay
+where they are: choose **Find rooms** afterwards. In the sidebar, line them up on a side or on their middle, or space three
+or more evenly between the first and the last. A plain click selects one object again. Touch screens select one at a time.
+
+**Duplicate**, or Ctrl+D, puts a copy beside what is selected and selects the copy. Move the copy and duplicate again to
+repeat the same step: that makes a row of desks. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste under the pointer, also on
+another floor. Delete or Backspace removes the selection. Other keys on the floor plan: R rotates the selected furniture
+or door, F fits the plan, + and − zoom, W draws walls and M measures. On a Mac, ⌘ works as Ctrl.
+
 A building with several floors has a floor menu.
 
 ### Compare design options

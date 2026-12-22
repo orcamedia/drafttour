@@ -51,10 +51,12 @@ function cloneFloor(fields){
 }
 function snapshot(){
   const copy=all.floors?{...all,floors:all.floors.map(cloneFloor)}:cloneFloor(all);
-  return {all:copy,floor,selected,layer,sheetModel,models,designName,alternatives};
+  return {all:copy,floor,selected,picked:picked.slice(),layer,sheetModel,models,designName,alternatives};
 }
 const planIn=state=>state.all.floors?.[state.floor]||state.all;
 function remember(state=snapshot()){
+  if(!repeatStays) repeat=null; // a duplicate repeats its step only while nothing but moves came after it
+  repeatStays=false;
   past.push(state);
   if(past.length>100){past.shift();savedStep??={};} // undo no longer reaches the plan as it was opened
   future.length=0;
@@ -63,7 +65,9 @@ function restore(from,to){
   if(!from.length) return;
   to.push(snapshot());
   const reset=sheetModel!==from.at(-1).sheetModel;
-  ({all,floor,selected,layer,sheetModel,models,designName,alternatives}=from.pop());
+  const state=from.pop();
+  ({all,floor,selected,layer,sheetModel,models,designName,alternatives}=state);
+  picked=state.picked||[];pickedAs=null;repeat=null;
   firstPoint=null;tracing=false;
   lightGesture=null;
   if(layer!=='objects'&&!canvas.hidden&&!walking) mode(false);
@@ -89,12 +93,15 @@ function show(){
 }
 function edit(fn){remember();fn();refresh();}
 function updateFields(){
+  if(group().length){$('selection').textContent=countOf(picked.length)+' selected';return;}
   const o=current();
   const tidy=v=>Math.round(v*10)/10;
   $('selection').textContent=!o?'':o.points?tidy(o.points.slice(1).reduce((n,p,i)=>n+Math.hypot(p[0]-o.points[i][0],p[1]-o.points[i][1]),0))+' mm long':tidy(o.w)+' × '+tidy(o.h)+' mm';
   if(o) for(const k of ['x','y','w','h']) if($(k)) $(k).value=o[k];
 }
 function fields(){
+  const g=group();
+  if(g.length) return groupFields(g);
   const o=current();
   if(!o&&layer==='services')selected='';
   $('fields').replaceChildren();
@@ -111,7 +118,7 @@ function fields(){
     (configurable?'<button id="configureModel" aria-haspopup="dialog">Configure furniture</button>':'')+
     (o.obj.parametric?'<button id="pfEdit" aria-haspopup="dialog">Edit custom furniture</button>':'')+
     (cabinetry?'<button id="cabEdit" aria-haspopup="dialog">Edit cabinetry</button>':'')+
-    shapeFields(o)+'<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button>':'')+
+    shapeFields(o)+'<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button><button id="duplicate">Duplicate</button></div><div class="row">':'<button id="duplicate">Duplicate</button>')+
     '<button id="remove">Delete</button></div>';
   updateFields();
   if(configurable)$('configureModel').onclick=()=>configureModel(current());
@@ -160,6 +167,7 @@ function fields(){
     } else a.face=faces[(faces.indexOf(a.face||'down')+1)%4];
     place(o,o.x+(o.w-o.h)/2,o.y+(o.h-o.w)/2,o.h,o.w);
   });
+  $('duplicate').onclick=duplicateChosen;
   $('remove').onclick=()=>edit(()=>{plan[o.key].splice(o.i,1);selected='';});
 }
 function historyButtons(){
@@ -245,7 +253,7 @@ function draw(){
   const pad=layer==='dimensions'?dimPadding:(drag?.size?Math.max(...drag.size):span)*.12, [wide,deep]=drag?.size||[X,Y], W=(wide+2*pad)/zoom,H=(deep+2*pad)/zoom; // the scale holds still during a drag
   drawing.setAttribute('viewBox',[cx-W/2,cy-H/2,W,H].join(' '));
   const list=records().sort((a,b)=>(a.obj.type==='rug'?-1:0)-(b.obj.type==='rug'?-1:0));
-  const o=measuring?null:current();
+  const together=measuring?[]:group(), o=measuring||together.length?null:current();
   const label=(x,y,s)=>`<text x="${x}" y="${y}" pointer-events="none" text-anchor="middle" fill="#29465a" font-family="Menlo,monospace" font-size="${span*.017}" stroke="white" stroke-width="50" paint-order="stroke">${escapeText(s)}</text>`;
   drawing.innerHTML=`<defs><pattern id="grid" width="500" height="500" patternUnits="userSpaceOnUse"><path d="M500 0H0V500" stroke="#b8cbd6" stroke-width="9" fill="none"/></pattern></defs>
     <polygon points="${M.outline.join(' ')}" fill="white" stroke="#9badb9" stroke-width="12"/>
@@ -258,7 +266,7 @@ function draw(){
     (firstPoint?`<circle cx="${firstPoint[0]}" cy="${firstPoint[1]}" r="${6/drawing.getScreenCTM().a}" fill="#d44d11"/>`:'')+
     (layer==='rooms'?'':plan.rooms.map(r=>label(...roomCentre(r),r.name)).join(''))+
     (measuring?measureOverlay():label(X/2,-span*.034,X+' mm')+label(-span*.059,Y/2,Y+' mm'))+
-    (o?`<rect pointer-events="none" transform="rotate(${o.obj.angle||0} ${o.x+o.w/2} ${o.y+o.h/2})" x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="#00ae9726" stroke="#008977" stroke-width="3" vector-effect="non-scaling-stroke"/>`+shapeHandles(o):'');
+    (o?`<rect pointer-events="none" transform="rotate(${o.obj.angle||0} ${o.x+o.w/2} ${o.y+o.h/2})" x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="#00ae9726" stroke="#008977" stroke-width="3" vector-effect="non-scaling-stroke"/>`+shapeHandles(o):'')+groupInk(together);
   if(ruler){
     drawing.insertAdjacentHTML('beforeend','<g id="rulerInk" pointer-events="none"></g>');
     rulerPaint();
@@ -280,8 +288,12 @@ drawing.onpointerdown=e=>{
   if(tracing) return tracePoint(point(e));
   if(serviceTool&&layer==='services')return servicePick(e);
   if(ruler)return rulerPick(e);
-  if(!e.target.dataset?.handle) selected=e.target.closest('[data-id]')?.dataset.id||'';
-  drag={handle:e.target.dataset?.handle,id:e.pointerId,p:point(e),o:current(),before:snapshot(),hint:$('hint').textContent,cx,cy,size:[X,Y]};
+  const handle=e.target.dataset?.handle, hit=e.target.closest('[data-id]')?.dataset.id||'';
+  if(layer==='objects'&&!handle&&(e.shiftKey||e.metaKey||e.ctrlKey)) return pickMore(e);
+  const together=!handle&&group().some(o=>o.id===hit); // one of several: they move as one
+  if(!handle){selected=hit;group();}
+  drag={handle,id:e.pointerId,p:point(e),o:current(),before:snapshot(),hint:$('hint').textContent,cx,cy,size:[X,Y]};
+  if(together) drag.group=group();
   if(drag.o?.dim&&drag.handle?.startsWith('anchor')){
     drag.reference={points:[],...rulerTargets()};
   }
@@ -297,10 +309,17 @@ drawing.onpointermove=e=>{
   if(stairHold) return dragStair(e);
   if(!drag||drag.id!==e.pointerId) return;
   const p=point(e), {o}=drag, step=+$('snap').value;
+  if(drag.box){drag.box[2]=p.x;drag.box[3]=p.y;draw();return;}
   const dx=p.x-drag.p.x,dy=p.y-drag.p.y;
   if(o){
     const tx=Math.round(dx/step)*step,ty=Math.round(dy/step)*step;
     if(!tx&&!ty&&!drag.moved) return;
+    if(drag.group){
+      shiftGroup(drag.group,()=>[tx,ty],planIn(drag.before));
+      drag.moved=tx!==0||ty!==0;drag.dragged=true;
+      draw();
+      return;
+    }
     if(layer!=='objects'){
       const valid=drag.reference?moveAnchor(o,Number(drag.handle.at(-1)),rulerPoint(e,drag.reference).at):shiftMeasure(o,drag.handle,tx,ty);
       if(valid){
@@ -335,23 +354,31 @@ drawing.onpointermove=e=>{
 };
 function finishDrag(cancel){
   if(!drag) return;
+  if(drag.box){
+    if(!cancel) pickBox();
+    $('hint').textContent=drag.hint;
+    drag=null;
+    return refresh();
+  }
   if(cancel){
     all=drag.before.all;plan=planIn(drag.before);
-    cx=drag.cx;cy=drag.cy;
+    cx=drag.cx;cy=drag.cy;pickedAs=null;
   }else if(drag.moved){
-    const o=current();
-    if(o?.key==='items'&&DATA.catalog[o.obj.model]?.rests){
+    for(const o of drag.group?group():[current()]) if(o?.key==='items'&&DATA.catalog[o.obj.model]?.rests){
       const {above_floor,...rest}=o.obj, base=topAt([o.x+o.w/2,o.y+o.h/2],o.i);
       plan.items[o.i]=base?{...rest,above_floor:base}:rest;
     }
+    pickedAs=null;repeatStays=layer==='objects'&&!drag.handle;
     remember(drag.before);
-  }
+  }else if(drag.group&&!drag.dragged) picked=[]; // a plain click on one of several selects it alone
   $('hint').textContent=drag.hint;
   const settle=!cancel&&drag.moved&&layer==='outline';
   drag=null;
   if(settle) return settleOutline(selected);
   refresh();
 }
+drawing.addEventListener('pointermove',e=>{const p=point(e);pointerAt=[p.x,p.y];});
+drawing.addEventListener('pointerleave',()=>{pointerAt=null;});
 drawing.onpointercancel=e=>{
   stairHold=null;if(drag?.id===e.pointerId) finishDrag(true);};
 drawing.onlostpointercapture=e=>{
@@ -656,6 +683,7 @@ window.addEventListener('keydown',e=>{
     return;
   }
   if(['INPUT','SELECT'].includes(e.target.tagName))return;
+  if(planKey(e)) return;
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){
     e.preventDefault();$(e.shiftKey?'redo':'undo').click();
   }
@@ -672,11 +700,17 @@ window.addEventListener('keydown',e=>{
       }else $('hint').textContent=measureError(o);
       return;
     }
-    const before=snapshot(),result=moveOnPlan(o,o.x+direction[0]*step,o.y+direction[1]*step,planIn(before),0);
+    const before=snapshot(), together=group();
+    if(together.length){
+      shiftGroup(together,()=>[direction[0]*step,direction[1]*step],planIn(before));
+      repeatStays=true;remember(before);refresh();
+      return;
+    }
+    const result=moveOnPlan(o,o.x+direction[0]*step,o.y+direction[1]*step,planIn(before),0);
     if(result.error){$('hint').textContent=result.error;return;}
-    remember(before);refresh();
+    repeatStays=true;remember(before);refresh();
   }
-  if(e.key==='Delete'&&selected) $('remove')?.click();
+  if((e.key==='Delete'||e.key==='Backspace')&&selected&&$('remove')){e.preventDefault();$('remove').click();}
 });
 setupLevels();
 setupSketch();
