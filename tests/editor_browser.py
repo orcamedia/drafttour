@@ -18,7 +18,8 @@ from shapely.geometry import Polygon
 from shapely.ops import unary_union
 import yaml
 
-from drafttour import cad, editor, lifts, model, models, packet, places, stairs, studio, web, workspace
+from drafttour import cad, collection, editor, lifts, model, models, packet, places, stairs, studio, web, workspace
+from test_collection import apart, crate
 
 
 expect.set_options(timeout=30000)                          # a slow computer needs its time
@@ -713,6 +714,87 @@ class EditorBrowser(unittest.TestCase):
             page.click('#browseFurniture')
             page.click('#catalogShelves button:text-is("Studio")')
             expect(page.locator('#catalogCount')).to_have_text('1 model')
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_studio_library_takes_other_formats(self):
+        """A .gltf comes with the files it names, an OBJ is converted when Blender is there, and a model can be made as wide as it really is."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            shelf = places.Shelf(base / 'projects', None, library=base / 'library')
+            self.addCleanup(setattr, models, 'SHARED', models.SHARED)
+            shelf.create('First')
+            server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            server.desk = studio.Desk(shelf, None)
+            server.host = f'127.0.0.1:{server.server_port}'
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            browser = launch(runtime, drawn=True)
+            page = browser.new_page(viewport=dict(width=1280, height=850))
+            page.set_default_timeout(10000)
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            card = lambda key: page.locator(f'#catalogList [data-model="models/{key}.glb"]')
+            chosen = lambda files: [dict(name=name, mimeType='application/octet-stream', buffer=content) for name, content in files.items()]
+            converts = bool(collection.blender())
+
+            page.goto(f'http://{server.host}/p/first/')
+            page.click('#browseFurniture')
+            self.assertIn('.fbx', page.get_attribute('#modelFiles', 'accept'))
+            # a chair as .gltf with its data and pictures, a crate as OBJ drawn in centimetres with its material and picture, and a format that is not read
+            chair = (root / 'drafttour/library/armchair.glb').read_bytes()
+            page.set_input_files('#modelFiles', chosen({**apart(chair, 'Arm chair'), **crate(100), 'house.skp': b'SketchUp'}))
+            expect(page.locator('#modelStatus')).to_contain_text('house.skp: Export it as GLB, glTF, FBX or OBJ first.', timeout=60000)
+            expect(card('arm_chair').locator('img')).to_be_visible()
+            self.assertEqual(collection.catalog(shelf.library)['arm_chair']['size'], models.unpack(chair)['size'])
+            if converts:
+                expect(page.locator('#modelStatus')).to_contain_text('2 models are in your studio library. Crate: read as centimetres.')
+                expect(card('crate')).to_contain_text('600 × 400 mm')
+                self.assertIn('map', models.read(shelf.library / 'models/crate.glb')['prims'][0])
+            else:
+                expect(page.locator('#modelStatus')).to_contain_text('crate.obj: FBX, OBJ, STL, PLY and USD files are converted with Blender, which is free.')
+                expect(card('crate')).to_have_count(0)
+
+            # only pictures: nothing to add
+            page.set_input_files('#modelFiles', chosen({'Crate Wood.png': crate()['Crate Wood.png']}))
+            expect(page.locator('#modelStatus')).to_have_text('Choose a model: a GLB, glTF, FBX, OBJ, STL, PLY or USD file, together with the pictures it uses.')
+
+            # the chair is really 900 wide: the list, the piece to place and the saved project follow
+            card('arm_chair').click()
+            expect(card('arm_chair')).to_have_attribute('aria-pressed', 'true')
+            expect(page.locator('#studioWidth')).to_have_value('820')
+            page.fill('#studioWidth', '900')
+            page.click('#studioPiece button:text-is("Save")')
+            expect(page.locator('#studioNote')).to_contain_text('It is now 900 wide, 1082 deep and 1122 high (mm).')
+            expect(card('arm_chair')).to_contain_text('900 × 1082 mm')
+            expect(card('arm_chair')).to_have_attribute('aria-pressed', 'true')
+            self.assertEqual(page.evaluate("Math.round(library['models/arm_chair.glb'].size[0])"), 900)
+            page.mouse.click(*page.locator('#drawing').evaluate("svg=>{const p=new DOMPoint(3300,1900).matrixTransform(svg.getScreenCTM());return [p.x,p.y];}"))
+            expect(page.locator('#hint')).to_contain_text('Arm chair added')
+            page.click('#save')
+            expect(page.locator('#hint')).to_contain_text('Saved to first/plan.yaml')
+            self.assertEqual(models.read(shelf.own / 'first/models/arm_chair.glb')['size'][0], 900)
+
+            # after that, 1000: the copy of this project follows too, and so does the piece that stands in the plan
+            page.click('#browseFurniture')
+            card('arm_chair').click()
+            page.fill('#studioWidth', '1000')
+            page.click('#studioPiece button:text-is("Save")')
+            expect(page.locator('#studioNote')).to_contain_text('It is now 1000 wide')
+            self.assertEqual(models.read(shelf.own / 'first/models/arm_chair.glb')['size'][0], 1000)
+            page.reload()
+            self.assertEqual(page.evaluate("Math.round(library['models/arm_chair.glb'].size[0])"), 1000)
+
+            # dropped on the editor, a model in any of these formats goes to the library and not to the plan's import
+            page.evaluate("""() => {
+                const dt = new DataTransfer();
+                dt.items.add(new File(['x'], 'villa.max'));
+                window.dispatchEvent(new DragEvent('drop', {dataTransfer: dt, bubbles: true, cancelable: true}));
+            }""")
+            expect(page.locator('#modelStatus')).to_have_text('villa.max: Export it as GLB, glTF, FBX or OBJ first.')
+            expect(page.locator('#importDialog')).to_be_hidden()
             self.assertEqual(errors, [])
             browser.close()
 

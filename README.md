@@ -592,11 +592,27 @@ and PNG, JPEG or WebP textures together. Companion files are matched by filename
 The editor reads local files only. Find the result under **Imported**, check its
 dimensions, then place it like any other furniture.
 
-**Your studio's library.** In Studio, a `.glb` that you import goes into your studio's own library, and every project can
-use it from then on. Choose **+ Import** and pick one or several `.glb` files, or drop them on the editor. They appear under
-**Studio** in the furniture list, each with a picture. Choose one to give it a name and a category, or to remove it.
+**Your studio's library.** In Studio, a model that you import goes into your studio's own library, and every project can
+use it from then on. Choose **+ Import** and pick one or several models, or drop them on the editor. They appear under
+**Studio** in the furniture list, each with a picture. Choose one to give it a name and a category, to correct its size, or
+to remove it.
 
-- The models are kept in `Documents/DraftTour/library`, beside your projects: the files as you added them in `models`, their
+| Format | How it gets in |
+| --- | --- |
+| GLB | As it is |
+| glTF | Packed with the `.bin` and picture files it names. Choose them together with the model |
+| FBX, OBJ, STL, PLY, USD and USDZ | Converted by [Blender](https://www.blender.org/download/), which is free. Studio finds it when it is installed. Choose the pictures, and for an OBJ its `.mtl` file, together with the model |
+| SketchUp, 3ds Max, Collada, `.blend` and others | Export the model as one of the formats above first |
+
+- **Size.** OBJ, STL and PLY files do not say which units they were drawn in. Studio reads them as metres, centimetres or
+  millimetres, whichever gives a size that fits into a building, and tells you which. If a model still comes out too large
+  or too small, choose it and type its real **Width**. The whole model changes size with it. The project you have open
+  follows. Other projects that saved the model before keep the size they have.
+- **Heavy models.** A converted model with more than 200,000 triangles is made lighter on the way in, and Studio says so.
+  Pictures larger than 2048 pixels are made smaller.
+- **A model and the files it names** can be 32 MB together. The team server's Docker image has no Blender, so there the
+  library takes GLB and glTF.
+- The models are kept in `Documents/DraftTour/library`, beside your projects: the files as `.glb` in `models`, their
   pictures in `pictures`, and the list in `library.json`. Copy that folder to back the library up or to give it to a colleague.
   On a team server it is `data/library`, and everybody who signs in shares it.
 - A plan names such a model `models/<name>.glb`. When you save, the project gets its own copy of the file in its `models`
@@ -604,8 +620,8 @@ use it from then on. Choose **+ Import** and pick one or several `.glb` files, o
   or change the one in the library.
 - The list shows the library without loading it. A model is fetched when you choose it, so a large library does not slow
   the editor down.
-- A `.gltf` with separate files, and any model you import into the editor when it runs without Studio, is kept inside
-  that one plan, as described below.
+- A model that you import into the editor when it runs without Studio is kept inside that one plan, as described below.
+  There the editor reads GLB and glTF.
 
 Use static glTF 2.0 triangle meshes in metres, up to 24 MiB per selection and
 200,000 triangles per model. Keep below 20,000 triangles for mobile tours.
