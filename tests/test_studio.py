@@ -57,6 +57,24 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(self.request('/design', job)[0], 400)
         self.assertIsNone(self.session.key)
 
+    @patch('drafttour.design.HTTPConnection')
+    def test_floorplan_brief(self, connect):
+        self.session.assistant = 'local'
+        job = json.dumps(dict(task='floorplan', request='9x8 m studio', rooms=['private'], draft='private'))
+        response = connect.return_value.getresponse.return_value
+        response.status = 200
+        for spec, expected in [({'width': 9, 'depth': 8, 'rooms': ['studio', 'bathroom']}, 200),
+                               ({'area': 90, 'rooms': ['open', 'bathroom']}, 200),
+                               ({'walls': []}, 400)]:
+            response.read.return_value = json.dumps(dict(message=dict(content=json.dumps(spec)))).encode()
+            status, body, *_ = self.request('/design', job)
+            self.assertEqual(status, expected)
+            if status == 200:
+                self.assertEqual(json.loads(body), spec)
+            payload = connect.return_value.request.call_args.args[2]
+            self.assertNotIn('private', payload)
+            self.assertEqual(json.loads(payload)['messages'][1]['content'], '9x8 m studio')
+
     def test_render_is_local_and_does_not_change_publish_key(self):
         draft = yaml.safe_dump(self.raw)
         key = self.request('/generate', draft)[3]
