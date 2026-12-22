@@ -1474,8 +1474,9 @@ To try a finished Mac or Windows app from start to end, run `tests/packaged.py`.
    and leaves a draft release with the Windows installer. That takes about 15 minutes. The version is the date in UTC, unless
    you give another.
 2. On a Mac with the Developer ID certificate, run `mac/release.sh`. It makes both Mac apps from the commit of the draft, signs
-   them, has Apple check them, tries them, and adds them to the draft. That takes about 12 minutes. See
-   [signing](#make-the-mac-app) for what it needs.
+   them, has Apple check them, tries them, and adds them to the draft. That takes about 12 minutes. Keep the Mac unlocked for
+   the first half: macOS does not give out the sign-in for Apple while the screen is locked. See [signing](#make-the-mac-app)
+   for what it needs.
 3. Download each file from the draft and try it. Read the notes, then choose **Publish release**.
 
 The notes begin with `.github/release-notes.md`, and GitHub adds the list of changes since the release before. Only people who can
