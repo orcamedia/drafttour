@@ -2,25 +2,37 @@
 // and laid against the faces around it, and named from the largest words written inside it. A space with two
 // room names in it, as a waiting area open to a workspace, is cut in two where it is narrowest between them.
 // labels: [{text, at:[x, y] in mm, tall: height of the letters in mm}]
-function findRooms(plan,labels=[]){
+// First the spaces themselves, on a grid laid over the plan: piece says which one each cell is in, and is -1 where
+// something stands. closed is 1 there, or 2 where it is only glass. outlineOf gives the shape of one in mm, with its
+// edges moved onto faces within reach. shut: whether a point is closed off for another reason.
+function openSpaces(plan,shut=()=>false,reach=0){
   const ring=plan.outline, [x0,y0,x1,y1]=bounds(ring);
   const cell=Math.max(25,Math.sqrt((x1-x0)*(y1-y0)/1.2e6)), nx=Math.ceil((x1-x0)/cell)+2, ny=Math.ceil((y1-y0)/cell)+2;
   const at=(i,j)=>j*nx+i, ci=x=>Math.floor((x-x0)/cell)+1, cj=y=>Math.floor((y-y0)/cell)+1;
-  const closed=new Uint8Array(nx*ny), xs=ring.map(p=>p[0]), ys=ring.map(p=>p[1]);
-  const block=([a,b,c,d])=>{ // every cell it touches
-    for(let j=Math.max(0,cj(b));j<=Math.min(ny-1,cj(d-.01));j++) for(let i=Math.max(0,ci(a));i<=Math.min(nx-1,ci(c-.01));i++) closed[at(i,j)]=1;
+  const closed=new Uint8Array(nx*ny), all=nx*ny, xs=ring.map(p=>p[0]), ys=ring.map(p=>p[1]);
+  const block=([a,b,c,d],kind=1)=>{ // every cell it touches
+    for(let j=Math.max(0,cj(b));j<=Math.min(ny-1,cj(d-.01));j++) for(let i=Math.max(0,ci(a));i<=Math.min(nx-1,ci(c-.01));i++) closed[at(i,j)]||=kind;
     xs.push(a,c);ys.push(b,d);
   };
-  const stroke=(p,q,thick)=>{ // a line, as small squares along it
-    const n=Math.max(1,Math.ceil(Math.hypot(q[0]-p[0],q[1]-p[1])/(cell/2))), r=Math.max(thick/2,cell*.3);
-    for(let k=0;k<=n;k++){const x=p[0]+(q[0]-p[0])*k/n, y=p[1]+(q[1]-p[1])*k/n;block([x-r,y-r,x+r,y+r]);xs.pop();xs.pop();ys.pop();ys.pop();}
-    if(p[0]===q[0]) xs.push(p[0]);
-    if(p[1]===q[1]) ys.push(p[1]);
+  const stroke=(p,q,thick,kind=1)=>{ // a line: every cell with its middle on it, and at an angle never so thin that a space leaks through
+    if(p[0]===q[0]||p[1]===q[1]){
+      const r=Math.max(thick/2,cell*.3);
+      block([Math.min(p[0],q[0])-r,Math.min(p[1],q[1])-r,Math.max(p[0],q[0])+r,Math.max(p[1],q[1])+r],kind);xs.pop();xs.pop();ys.pop();ys.pop();
+    }else{
+      const r=Math.max(thick/2,cell*.75), [dx,dy]=[q[0]-p[0],q[1]-p[1]], l=dx*dx+dy*dy;
+      for(let j=Math.max(0,cj(Math.min(p[1],q[1])-r));j<=Math.min(ny-1,cj(Math.max(p[1],q[1])+r));j++) for(let i=Math.max(0,ci(Math.min(p[0],q[0])-r));i<=Math.min(nx-1,ci(Math.max(p[0],q[0])+r));i++){
+        const x=x0+(i-.5)*cell-p[0], y=y0+(j-.5)*cell-p[1], t=Math.max(0,Math.min(1,(x*dx+y*dy)/l));
+        if(Math.hypot(x-t*dx,y-t*dy)<=r) closed[at(i,j)]||=kind;
+      }
+    }
+    const sides=v=>thick>60?[v-thick/2,v+thick/2]:[v]; // its faces, or the middle of glass
+    if(p[0]===q[0]) xs.push(...sides(p[0]));
+    if(p[1]===q[1]) ys.push(...sides(p[1]));
   };
   for(const w of plan.walls) if(Array.isArray(w)) block(w); else for(let k=1;k<w.path.length;k++) stroke(w.path[k-1],w.path[k],w.thickness||150);
   for(const o of [...plan.doors||[],...plan.windows||[]]) if(o.at) block(o.at); else if(o.line) stroke(o.line.slice(0,2),o.line.slice(2),60);
-  for(const o of plan.partitions||[]) stroke(o.line.slice(0,2),o.line.slice(2),40);
-  for(let j=0;j<ny;j++) for(let i=0;i<nx;i++) if(!insideRing(ring,[x0+(i-.5)*cell,y0+(j-.5)*cell])) closed[at(i,j)]=1;
+  for(const o of plan.partitions||[]) stroke(o.line.slice(0,2),o.line.slice(2),40,2);
+  for(let j=0;j<ny;j++) for(let i=0;i<nx;i++) {const p=[x0+(i-.5)*cell,y0+(j-.5)*cell];if(!insideRing(ring,p)||shut(p)) closed[at(i,j)]=1;}
   // Each open space, found by flooding it.
   const piece=new Int32Array(nx*ny).fill(-1), pieces=[];
   for(let k=0;k<nx*ny;k++){
@@ -33,6 +45,22 @@ function findRooms(plan,labels=[]){
     }
     pieces.push({start:k,count});
   }
+  const faces=[[...new Set(xs)],[...new Set(ys)]];
+  const outlineOf=(id,extra=[[],[]])=>{
+    const {start}=pieces[id], si=start%nx, sj=(start-si)/nx, corners=traceCells((i,j)=>i>=0&&j>=0&&i<nx&&j<ny&&piece[at(i,j)]===id,si,sj,4*all);
+    if(!corners) return null;
+    const edge=corners.map(([i,j])=>[x0+(i-1)*cell,y0+(j-1)*cell]), to=faces.map((f,k)=>[...f,...extra[k]]), far=Math.max(reach,1.5*cell);
+    const shape=plan.walls.some(w=>!Array.isArray(w))?sloped(edge,...to,cell,far):onFaces(edge,...to,far);
+    return shape&&simpleRing(shape)?shape:null;
+  };
+  const hasDoor=shape=>{
+    const [a,b,c,d]=bounds(shape), m=cell*1.5;
+    return (plan.doors||[]).some(o=>{const [p,q,r,t]=o.at||bounds([o.line.slice(0,2),o.line.slice(2)]);return p<=c+m&&r>=a-m&&q<=d+m&&t>=b-m;});
+  };
+  return {piece,pieces,closed,nx,ny,at,ci,cj,cell,x0,y0,faces,outlineOf,hasDoor};
+}
+function findRooms(plan,labels=[]){
+  const spaces=openSpaces(plan), {pieces,cell,outlineOf,hasDoor}=spaces;
   // Names: words that read as a name, not a size or a note; a name has at most three words. Reading sometimes
   // runs words together, as OPENWORKSPACE: those are parted where every part is a word known on plans.
   const named=text=>{
@@ -41,18 +69,14 @@ function findRooms(plan,labels=[]){
     if(letters<3||t.split(/\s+/).length>3||letters<t.replace(/\s/g,'').length*.6||/\d\s*[×x]\s*\d|\bmm\b|desks?\b|seats?\b|^\W/i.test(t)) return null;
     return t.toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase());
   };
-  const faces=[[...new Set(xs)],[...new Set(ys)]];
-  splitNamed(labels,named,{piece,pieces,nx,ny,at,ci,cj,cell,x0,y0,faces});
+  splitNamed(labels,named,spaces);
   const rooms=[];
-  for(const [id,{start,count}] of pieces.entries()){
+  for(const [id,{count}] of pieces.entries()){
     if(count*cell*cell<1e6) continue; // under a square metre: a gap, not a room
-    const si=start%nx, sj=(start-si)/nx, corners=traceCells((i,j)=>i>=0&&j>=0&&i<nx&&j<ny&&piece[at(i,j)]===id,si,sj,4*nx*ny);
-    let shape=corners&&onFaces(corners.map(([i,j])=>[x0+(i-1)*cell,y0+(j-1)*cell]),...faces,1.5*cell);
-    if(shape&&plan.walls.some(w=>!Array.isArray(w))) shape=straighter(shape,cell); // steps along walls at an angle become a slope
-    if(!shape||!simpleRing(shape)) continue;
-    const words=labels.filter(l=>insideRing(shape,l.at)), [a,b,c,d]=bounds(shape), m=cell*1.5;
-    const door=(plan.doors||[]).some(o=>{const [p,q,r,t]=o.at||bounds([o.line.slice(0,2),o.line.slice(2)]);return p<=c+m&&r>=a-m&&q<=d+m&&t>=b-m;});
-    if(!door&&!words.some(l=>named(l.text))) continue; // shut off and nameless, as a shower behind a screen: not a room
+    const shape=outlineOf(id);
+    if(!shape) continue;
+    const words=labels.filter(l=>insideRing(shape,l.at));
+    if(!hasDoor(shape)&&!words.some(l=>named(l.text))) continue; // shut off and nameless, as a shower behind a screen: not a room
     rooms.push({shape,labels:words});
   }
   const used=new Set();
@@ -65,6 +89,138 @@ function findRooms(plan,labels=[]){
     used.add(name);
     return {name,shape:r.shape};
   });
+}
+// The rooms of a plan found again after its walls changed. Each room stays with the space most like it and keeps its
+// name and settings. Rooms that share an open space keep the line between them, and take in what nobody has. A
+// space of its own that no room stays with becomes a new room. taken: names used on other floors. shafts: boxes of
+// stairs and lifts; where one is in no room now, it stays out.
+function refindRooms(plan,taken=[],shafts=[]){
+  const {piece,pieces,closed,nx,ny,at,ci,cj,cell,x0,y0,faces,outlineOf,hasDoor}=openSpaces(plan,
+    p=>shafts.some(([a,b,c,d])=>p[0]>a-250&&p[0]<c+250&&p[1]>b-250&&p[1]<d+250)&&!plan.rooms.some(r=>inRoom(r,p)),60), old=plan.rooms;
+  const owner=new Int32Array(nx*ny).fill(-1), sizes=old.map(()=>0), shared=old.map(()=>new Map());
+  old.forEach((room,r)=>{
+    const [a,b,c,d]=bounds(roomRings(room).flat());
+    for(let j=Math.max(1,cj(b));j<=Math.min(ny-2,cj(d));j++) for(let i=Math.max(1,ci(a));i<=Math.min(nx-2,ci(c));i++){
+      const k=at(i,j);
+      if(!inRoom(room,[x0+(i-.5)*cell,y0+(j-.5)*cell])) continue;
+      sizes[r]++;
+      if(piece[k]<0) continue;
+      if(owner[k]<0) owner[k]=r;
+      shared[r].set(piece[k],(shared[r].get(piece[k])||0)+1);
+    }
+  });
+  const home=old.map((_,r)=>{ // the space that is most like it
+    const best=[...shared[r]].map(([id,n])=>[id,n/(sizes[r]+pieces[id].count-n),n]).sort((p,q)=>q[1]-p[1])[0];
+    return best&&best[2]>=sizes[r]*.1?best[0]:-1;
+  });
+  const cover=pieces.map((_,id)=>shared.reduce((m,s,r)=>(s.get(id)||0)>(m<0?0:shared[m].get(id))?r:m,-1));
+  const next=(k,go)=>{for(const n of [k+1,k-1,k+nx,k-nx]) if(n>=0&&n<nx*ny) go(n);};
+  // A shower behind glass, with no door, stays part of the room it is in.
+  for(const [id,{start,count}] of pieces.entries()){
+    const r=cover[id];
+    if(home.includes(id)||r<0||home[r]<0||shared[r].get(id)<count/2) continue;
+    const shape=outlineOf(id);
+    if(shape&&hasDoor(shape)) continue;
+    const seen=new Set([start]), queue=[start];let meets=false;
+    while(queue.length) next(queue.pop(),n=>{
+      if(piece[n]===home[r]) meets=true;
+      else if(!seen.has(n)&&(piece[n]===id||closed[n]===2&&piece[n]<0&&owner[n]<0&&inRoom(old[r],[x0+(n%nx-.5)*cell,y0+(Math.floor(n/nx)-.5)*cell]))){seen.add(n);queue.push(n);}
+    });
+    if(!meets) continue;
+    for(const k of seen){piece[k]=home[r];owner[k]=r;}
+    pieces[home[r]].count+=seen.size;pieces[id].count=0;
+    pieces[home[r]].start=Math.min(pieces[home[r]].start,start);
+  }
+  // Open spaces with several rooms: each grows from the largest part of it that is left, until they meet.
+  const part=old.map(()=>-1), spare=[[],[]];
+  for(const id of new Set(home)){
+    if(id<0) continue;
+    const rooms=old.flatMap((_,r)=>home[r]===id?[r]:[]);
+    if(rooms.length<2){part[rooms[0]]=id;continue;}
+    const seen=new Uint8Array(nx*ny), best=new Map();
+    for(let k=0;k<nx*ny;k++){
+      const r=owner[k];
+      if(piece[k]!==id||seen[k]||!rooms.includes(r)) continue;
+      const cells=[k];seen[k]=1;
+      for(let q=0;q<cells.length;q++) next(cells[q],n=>{if(!seen[n]&&piece[n]===id&&owner[n]===r){seen[n]=1;cells.push(n);}});
+      if(cells.length>(best.get(r)?.length||0)) best.set(r,cells);
+    }
+    const queue=[], from=pieces.length;
+    for(const r of rooms){
+      if(!best.has(r)) continue;
+      part[r]=pieces.length;pieces.push({start:0,count:0});
+      for(const k of best.get(r)){piece[k]=part[r];queue.push(k);}
+    }
+    for(let q=0;q<queue.length;q++) next(queue[q],n=>{if(piece[n]===id){piece[n]=piece[queue[q]];queue.push(n);}});
+    for(let k=nx*ny-1;k>=0;k--) if(piece[k]>=from){pieces[piece[k]].start=k;pieces[piece[k]].count++;}
+    // The lines where two of them met are kept to the mm, unless a wall stands there now.
+    const lines=rooms.map(r=>[0,1].map(k=>new Set(roomRings(old[r]).flat().map(p=>p[k]))));
+    lines.forEach((l,n)=>l.forEach((set,k)=>{for(const v of set) if(lines.some((m,o)=>o!==n&&m[k].has(v))&&!faces[k].some(f=>Math.abs(f-v)<=1.5*cell)) spare[k].push(v);}));
+  }
+  const near=Math.max(30,plan.walls.some(w=>!Array.isArray(w))?3*cell:0), changed=[], lost=[], added=[];
+  const rooms=old.map((room,r)=>{
+    const shape=part[r]>=0&&outlineOf(part[r],spare);
+    if(!shape||ringArea(shape)<.3){lost.push(room.name);return room;}
+    if(sameShape(room,shape,near)) return room;
+    changed.push(room.name);
+    return refitRoom(room,shape);
+  });
+  const names=new Set([...taken,...old.map(r=>r.name)]);
+  for(const [id,{count}] of pieces.entries()){
+    if(part.includes(id)||home.includes(id)||count*cell*cell<1e6) continue;
+    const shape=outlineOf(id), from=cover[id]>=0&&shared[cover[id]].get(id)>=count/2?old[cover[id]]:null;
+    if(!shape||!from&&!hasDoor(shape)) continue; // shut off and never part of a room: a shaft
+    let n=1;
+    while(names.has('Room '+n)) n++;
+    names.add('Room '+n);added.push('Room '+n);
+    rooms.push({name:'Room '+n,shape,...(from?.floor?{floor:from.floor}:{}),...(typeof from?.ceiling==='number'?{ceiling:from.ceiling}:{})});
+  }
+  return {rooms,changed,added,lost};
+}
+// Whether a room already has this shape: every corner of one lies on the edge of the other. The sharp end of a room
+// beside a slanted wall is traced a little short, so its corners may be further off.
+function sameShape(room,shape,near){
+  const rings=roomRings(room), one=rings.length===1, box=bounds(rings.flat());
+  if(one){
+    const [ring]=rings, slant=i=>[i,(i+ring.length-1)%ring.length].some(k=>!isLevel([ring[k],ring[(k+1)%ring.length]]));
+    return shape.every(p=>edgeDistance(ring,p)<=near)&&ring.every((p,i)=>edgeDistance(shape,p)<=(slant(i)?near*2:near));
+  }
+  const edge=shape.reduce((n,p,i)=>n+gapTo(p,shape[(i+1)%shape.length]),0), on=(r,p)=>insideRing(r,p)||edgeDistance(r,p)<=near;
+  return bounds(shape).every((v,k)=>Math.abs(v-box[k])<=near)&&Math.abs(ringArea(shape)-roomArea(room.rects))<=edge*near/2e6&&
+    shape.every(p=>rings.some(r=>on(r,p)))&&rings.flat().every(p=>on(shape,p));
+}
+// A room with a new shape. A plain rectangle stays one, so it can still get parts.
+function refitRoom(before,shape){
+  const {rects,shape:was,...room}=before, box=bounds(shape), old=bounds(roomRings(before).flat());
+  if(rects&&shape.length===4&&shape.every((p,i)=>isLevel([p,shape[(i+1)%4]]))) room.rects=[box];
+  else room.shape=shape;
+  if(room.size) room.size=room.size.map((s,k)=>{
+    const from=old[k+2]-old[k], to=Math.round(box[k+2]-box[k]), value=parseInt(String(s).replace('~',''),10);
+    return Math.abs(from-to)<1?s:String(s).startsWith('~')||Math.abs(value-from)>1?'~'+to:to;
+  });
+  const middle=()=>{const mid=[0,1].map(k=>shape.reduce((n,p)=>n+p[k],0)/shape.length);return (insideRing(shape,mid)?mid:pointInside(shape,mid)).map(Math.round);};
+  for(const key of ['pin','stand']) if(room[key]&&!insideRing(shape,room[key])) room[key]=middle();
+  return room;
+}
+// Stairs and lifts that stand on a floor or come up through it.
+const shaftsAt=i=>[planAt(i),...(i?[planAt(i-1)]:[])].flatMap(l=>[...l.stairs||[],...l.lifts||[]]).map(o=>o.at).filter(at=>at?.length===4);
+function findRoomsAgain(){
+  const others=(all.floors||[]).flatMap((f,i)=>i===floor?[]:f.rooms.map(r=>r.name));
+  const {rooms,changed,added,lost}=refindRooms(plan,others,shaftsAt(floor)), list=names=>names.slice(0,4).join(', ')+(names.length>4?' and '+(names.length-4)+' more':'');
+  const missing=lost.length?' · left as they were, no space of their own found: '+list(lost):'';
+  if(!changed.length&&!added.length){$('hint').textContent='The rooms already match the walls'+missing;return;}
+  const kept=[];
+  edit(()=>{
+    const before=plan.rooms;
+    plan.rooms=rooms;
+    before.forEach((room,i)=>{ // a ceiling open to the floor above may not fit the new shape
+      if(room!==rooms[i]&&room.ceiling!==undefined&&setCeiling(i,room.ceiling)){plan.rooms[i]=room;kept.push(room.name);}
+    });
+    if(added.length&&all.tour?.length) all.tour=[...all.tour,...added];
+    selected='';
+  });
+  const done=changed.filter(name=>!kept.includes(name));
+  $('hint').textContent=[done.length?'Changed: '+list(done):'',added.length?'New: '+list(added):'',kept.length?'Left as they were, because of their ceiling: '+list(kept):''].filter(Boolean).join(' · ')+missing;
 }
 // Spaces holding more than one room name cut in two, again and again, each time along the shortest straight run
 // of the space across from one name to another. Names much smaller than the largest on the drawing, such as a
@@ -148,19 +304,26 @@ function planWords(word){
   let k=0;
   return best[w.length].map(part=>{const out=word.slice(k,k+part.length);k+=part.length;return out;}).join(' ');
 }
-// A ring with runs of small steps drawn as straight slopes: points closer than reach to the line through their
-// neighbours are left out, as long as the ring stays clear of itself.
-function straighter(ring,cell){
-  const reach=Math.max(cell,70), step=Math.max(cell*3,200);
-  let out=ring.slice(), changed=true;
-  while(changed&&out.length>4){
-    changed=false;
-    for(let i=0;i<out.length&&out.length>4;i++){
-      const a=out[(i+out.length-1)%out.length], p=out[i], b=out[(i+1)%out.length];
-      const long=Math.hypot(b[0]-a[0],b[1]-a[1]), off=Math.abs((b[0]-a[0])*(a[1]-p[1])-(a[0]-p[0])*(b[1]-a[1]))/Math.max(long,1e-9);
-      const short=Math.max(Math.hypot(p[0]-a[0],p[1]-a[1]),Math.hypot(b[0]-p[0],b[1]-p[1]))<=step;
-      if(off<=reach&&short){const next=out.filter((_,k)=>k!==i);if(simpleRing(next)){out=next;changed=true;i--;}}
-    }
+// The traced edge of a space with walls at an angle. Runs of small steps become straight slopes, between the ends
+// of its longer level and upright sides, and those sides are moved onto the faces within reach.
+function sloped(ring,xs,ys,cell,reach){
+  const n=ring.length, long=ring.map((p,i)=>gapTo(p,ring[(i+1)%n])>Math.max(cell*3,200)), fixed=ring.map((_,i)=>long[i]||long[(i+n-1)%n]);
+  if(fixed.filter(Boolean).length<2) for(const v of [Math.min(...ring.map(p=>p[0])),Math.max(...ring.map(p=>p[0]))]) fixed[ring.findIndex(p=>p[0]===v)]=true;
+  const first=fixed.indexOf(true), turned=ring.map((_,i)=>(i+first)%n), out=[];
+  const thin=list=>{ // the points of a run that lie further off its line than a step
+    const [a,b]=[list[0],list.at(-1)], far=gapTo(a,b)||1;let k=0, off=cell*1.1;
+    list.forEach((p,i)=>{const d=Math.abs((b[0]-a[0])*(a[1]-p[1])-(a[0]-p[0])*(b[1]-a[1]))/far;if(i&&i<list.length-1&&d>off){off=d;k=i;}});
+    return k?[...thin(list.slice(0,k+1)).slice(0,-1),...thin(list.slice(k))]:[a,b];
+  };
+  let run=[];
+  for(const i of [...turned,first]){
+    run.push(ring[i]);
+    if(run.length>1&&fixed[i]){out.push(...thin(run).slice(0,-1));run=[ring[i]];}
   }
-  return out.map(([x,y])=>[Math.round(x),Math.round(y)]);
+  const near=(list,v)=>{const best=list.reduce((p,q)=>Math.abs(q-v)<Math.abs(p-v)?q:p,Infinity);return Math.round(Math.abs(best-v)<=reach?best:v);};
+  const moved=out.map((p,i)=>{
+    const beside=[out.at(i-1),out[(i+1)%out.length]], side=k=>beside.some(q=>q[k]===p[k]&&gapTo(p,q)>cell*1.5);
+    return [side(0)?near(xs,p[0]):Math.round(p[0]),side(1)?near(ys,p[1]):Math.round(p[1])];
+  });
+  return moved.filter((p,i)=>gapTo(p,moved[(i+1)%moved.length])>cell*1.5);
 }

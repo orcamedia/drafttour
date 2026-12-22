@@ -1019,6 +1019,12 @@ once. The editor updates existing size labels and preserves the `~` marker on ap
 
 A room drawn with `shape` has a handle on each corner. It cannot get extra parts.
 
+After moving, adding or removing walls, choose **Find rooms** to fit the rooms of this floor to them. Each room stays with
+the space most like it and keeps its name and settings. A new space with a door, or one cut off from a room, becomes
+Room 1, Room 2 and so on. Rooms that share an open space keep the line between them, also where a wall between them
+was removed. A shower behind glass stays part of its room. The message below the plan names the rooms that changed, are
+new, or were left as they were. **Undo** takes it back.
+
 Room boundaries define floor regions. Walls, openings and independently annotated measurements
 stay in place. Check for overlaps with adjoining rooms and walls after moving a boundary.
 

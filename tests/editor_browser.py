@@ -1986,6 +1986,69 @@ class EditorBrowser(unittest.TestCase):
             self.assertIn(min(p[1] for p in kitchen), [w[3] for w in walls])
             browser.close()
 
+    def test_find_rooms_again(self):
+        """Find rooms fits the rooms to walls that changed, and keeps their names and settings."""
+        root = Path(__file__).resolve().parents[1]
+        starter = root / 'projects/_starter/plan.yaml'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            browser = launch(runtime)
+            def opened(path):
+                editor.write(model.load(path), base / 'editor.html')
+                page = browser.new_page(viewport={'width': 1440, 'height': 900})
+                page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
+                page.set_default_timeout(5000)
+                expect(page.locator('#findRooms')).to_be_hidden()
+                page.click('#layer-rooms')
+                return page
+            def rooms(page, change):
+                page.evaluate('()=>{edit(()=>{' + change + '});}')
+                page.click('#findRooms')
+                draft = yaml.safe_load(page.evaluate('planYaml()'))
+                model.parse(copy.deepcopy(draft), starter)  # it still builds
+                return {r['name']: r for r in draft['rooms']}, draft
+            page = opened(starter)
+            before = page.evaluate('plan.rooms')
+            page.click('#findRooms')                        # nothing to do, and nothing to undo
+            expect(page.locator('#hint')).to_have_text('The rooms already match the walls')
+            self.assertEqual(page.evaluate('[plan.rooms,past.length]'), [before, 0])
+
+            # The wall between the bathroom and the bedroom moves, and a closet with a door is built.
+            closet = ("plan.walls[5]=[5000,2700,7850,2800];plan.walls.push([6500,2800,6600,4000],[6500,4000,7850,4100]);"
+                      "plan.doors.push({at:[6500,3000,6600,3800],swing:'left',hinge:'top'});plan.items=[];plan.dimensions=[];")
+            found, draft = rooms(page, closet)
+            expect(page.locator('#hint')).to_have_text('Changed: Bathroom, Bedroom · New: Room 1')
+            self.assertEqual(found['Living room'], before[0])
+            bath = found['Bathroom']
+            self.assertEqual((bath['rects'], bath['size'], bath['floor']), ([[5000, 150, 7850, 2700]], [2850, '~2550'], 'tile'))
+            self.assertEqual(sorted(map(tuple, found['Bedroom']['shape'])), [(5000, 2800), (5000, 5850), (6500, 2800), (6500, 4100), (7850, 4100), (7850, 5850)])
+            self.assertEqual(found['Bedroom']['brightness'], 1.35)
+            self.assertEqual(sorted(map(tuple, found['Room 1']['shape'])), [(6600, 2800), (6600, 4000), (7850, 2800), (7850, 4000)])
+            self.assertEqual(draft['tour'], ['Living room', 'Bathroom', 'Bedroom', 'Room 1'])
+            page.click('#undo')
+            self.assertEqual(page.evaluate('plan.rooms'), before)
+
+            page = opened(starter)                          # without the wall they still meet where it was
+            found, _ = rooms(page, 'plan.walls.splice(5,1);plan.items=[];')
+            self.assertEqual(found['Bathroom']['rects'], [[5000, 150, 7850, 2450]])
+            self.assertEqual(found['Bedroom']['rects'], [[5000, 2450, 7850, 5850]])
+            page = opened(starter)                          # glass without a door does not make a room
+            page.evaluate("()=>{edit(()=>plan.partitions.push({line:[7000,150,7000,2400]}));}")
+            page.click('#findRooms')
+            expect(page.locator('#hint')).to_have_text('The rooms already match the walls')
+
+            page = opened(root / 'projects/reef-house/plan.yaml')       # slanted walls, stairs and two floors
+            page.click('#findRooms')
+            expect(page.locator('#hint')).to_have_text('The rooms already match the walls')
+            page.evaluate("()=>{edit(()=>{const w=plan.walls.find(w=>w.path&&w.thickness===200);w.path=w.path.map(p=>p.map(v=>v-212));});}")
+            page.click('#findRooms')
+            expect(page.locator('#hint')).to_have_text('Changed: Living room, Hall')
+            living = page.evaluate("plan.rooms[0].shape")
+            slope = [(p, q) for p, q in zip(living, living[1:] + living[:1]) if abs(p[0] - q[0]) > 2000 and abs(p[1] - q[1]) > 2000]
+            self.assertEqual(len(slope), 1)                 # one straight side along the wall, not steps
+            for x, y in slope[0]: self.assertAlmostEqual(x + y, 15434 - 141, delta=60)
+            browser.close()
+
     def test_crooked_scan(self):
         root = Path(__file__).resolve().parents[1]
         sheet = Image.new('RGB', (1200, 1000), (250, 246, 236))            # yellowed paper, 10 mm to a pixel
