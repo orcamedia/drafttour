@@ -186,8 +186,14 @@ def add(folder, name, content, files=None):
         raise LibraryError(f'{name}: the studio library takes GLB, glTF, FBX, OBJ, STL, PLY and USD files. Export the model as one of these.')
     if len(content) > MOST and kind == '.glb':
         raise LibraryError(f'{name} is larger than {MOST // 1024 ** 2} MB. Make it lighter with drafttour/library/shrink.py.')
-    mark = hashlib.sha256(content).hexdigest()             # of the file that was chosen, so that choosing it again finds the model
-    same = next((k for k, v in _listed(folder).items() if mark in (v.get('sha256'), v.get('from')) and (folder / 'models' / f'{k}.glb').is_file()), None)
+    # The mark of what was chosen, so that choosing it again finds the model and does not convert it once more. The files
+    # beside it count: a model that was added without its pictures is converted again when they come with it.
+    mark = hashlib.sha256(content)
+    for other in sorted(files, key=str.lower) if kind != '.glb' else ():
+        mark.update(other.lower().encode() + hashlib.sha256(files[other]).digest())
+    mark = mark.hexdigest()
+    there = lambda listed, *marks: next((k for k, v in listed.items() if {v.get('sha256'), v.get('from')} & set(marks) and (folder / 'models' / f'{k}.glb').is_file()), None)
+    same = there(_listed(folder), mark)
     if same:
         return same, catalog(folder)[same], []
     notes, origin = [], {}
@@ -204,6 +210,9 @@ def add(folder, name, content, files=None):
         raise LibraryError(f'{name} could not be read as a model ({type(error).__name__}).')
     with LOCK:
         listed = _listed(folder)
+        same = there(listed, hashlib.sha256(content).hexdigest())      # the same model from other files, or added by someone else meanwhile
+        if same:
+            return same, catalog(folder)[same], notes
         stem = re.sub(r'[^a-z0-9]+', '_', name[:-len(kind)].lower()).strip('_')[:48].strip('_') or 'model'
         key, n = stem, 2
         while key in listed or (folder / 'models' / f'{key}.glb').exists():

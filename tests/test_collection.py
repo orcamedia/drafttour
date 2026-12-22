@@ -148,6 +148,8 @@ class CollectionTests(unittest.TestCase):
         self.assertEqual((key, entry['source'], notes), ('arm_chair', 'Arm chair.gltf', []))
         self.assertEqual((after['size'], after['triangles'], [p.get('map') for p in after['prims']]), (before['size'], before['triangles'], [p.get('map') for p in before['prims']]))
         self.assertEqual(collection.add(self.library, 'the same.gltf', model, files)[0], key)                # chosen again
+        self.assertEqual(collection.add(self.library, 'the same.gltf', model, dict(files, **{'other.png': b'x'}))[0], key)     # with a picture it does not use
+        self.assertEqual(collection.add(self.library, 'as one file.glb', (self.library / f'models/{key}.glb').read_bytes())[0], key)
         files.pop('Arm chair.bin')
         with self.assertRaisesRegex(collection.LibraryError, r'needs Arm chair\.bin\. Choose it together with the model'):
             collection.add(self.library, 'other.gltf', model + b' ', files)
@@ -271,6 +273,10 @@ bpy.ops.wm.stl_export(filepath=out + '/chair mm.stl')
         self.near(entry['size'], [600, 450, 400])
         self.assertEqual((key, said), ('crate_2', ['without Crate Wood.png: choose the pictures together with the model']))
         self.assertNotIn('map', models.read(self.library / 'models/crate_2.glb')['prims'][0])
+        files = crate()                                                                # chosen again, now with its picture: that is another model
+        self.assertEqual(collection.add(self.library, 'crate.obj', files['crate.obj'], dict(files, **{'crate.obj': b''}))[0], 'crate_3')
+        self.assertIn('map', models.read(self.library / 'models/crate_3.glb')['prims'][0])
+        self.assertEqual(collection.add(self.library, 'crate.obj', files['crate.obj'], {'crate.mtl': files['crate.mtl']})[0], 'crate_2')   # and without it, the one there is
 
     def test_a_heavy_model_is_made_lighter_and_a_bad_file_is_refused(self):
         raw, notes = collection.convert('chair.fbx', (self.made / 'chair.fbx').read_bytes(), {}, most=1000)
