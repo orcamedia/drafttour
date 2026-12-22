@@ -92,9 +92,9 @@ function scaledPlan(level,f){
   each('cladding',points=>points.map(by));
   each('rooms',r=>({...r,...(r.rects?{rects:r.rects.map(by)}:{}),...(r.shape?{shape:r.shape.map(by)}:{}),...(r.ceiling?.over?{ceiling:{...r.ceiling,over:by(r.ceiling.over)}}:{}),...Object.fromEntries(['pin','stand','look'].filter(k=>r[k]).map(k=>[k,by(r[k])]))}));
   each('dimensions',o=>{
-    if(o.between) return {...o,between:by(o.between)};
-    const key=o.down?'down':'across';
-    return {...o,[key]:by(o[key]),line:tenth(o.line*f),...(o.from===undefined?{}:{from:Array.isArray(o.from)?by(o.from):tenth(o.from*f)})};
+    if(o.between){const between=by(o.between);return {...o,between,mm:Math.round(Math.hypot(between[2]-between[0],between[3]-between[1]))};}
+    const key=o.down?'down':'across', pair=by(o[key]);
+    return {...o,[key]:pair,mm:lengthOf(pair),line:tenth(o.line*f),...(o.from===undefined?{}:{from:Array.isArray(o.from)?by(o.from):tenth(o.from*f)})};
   });
   if(level.start) out.start={...level.start,...Object.fromEntries(['at','look'].filter(k=>level.start[k]).map(k=>[k,by(level.start[k])]))};
   if(level.reference) out.reference={...level.reference,mm_per_px:level.reference.mm_per_px*f}; // the image stays where the plan starts
@@ -118,6 +118,18 @@ function correctScale(){
   });
   $('fit').click();
   $('hint').textContent='Scale corrected by '+((f-1)*100).toFixed(1).replace(/^(?!-)/,'+')+'% · the plan is now '+dimensionsLabel(tenth(M.X),tenth(M.Y));
+}
+const UNSURE_NOTE='Sizes marked * are marked as not sure on the original drawing. Check them on site.';
+// The sizes read from a picture, moved with its walls. A line outside the building is led to the side it is
+// beside, also in the corner of an L; one inside it stays as it is, without lines across the rooms.
+function placedDims(dims,left,top){
+  return dims.map(o=>{
+    const down=!!o.down, key=down?'down':'across', line=o.line+(down?left:top), pair=o[key].map(v=>v+(down?top:left)), mid=(pair[0]+pair[1])/2;
+    const side=down?0:1, ring=plan.outline; // which coordinate the line keeps
+    if(insideRing(ring,down?[line,mid]:[mid,line])) return {...o,[key]:pair,line,from:line};
+    const beside=ring.map((p,i)=>[p,ring[(i+1)%ring.length]]).filter(([p,q])=>p[side]===q[side]&&(p[1-side]-mid)*(q[1-side]-mid)<=0).map(([p])=>p[side]);
+    return {...o,[key]:pair,line,...(beside.length?{from:beside.reduce((m,v)=>Math.abs(v-line)<Math.abs(m-line)?v:m)}:{})};
+  });
 }
 function applyImport(spec){
   const {fresh,name,walls,reference,width,height,left,top,shape}=spec;
@@ -149,6 +161,9 @@ function applyImport(spec){
     if(openings[key].length) (plan[key]??=[]).push(...openings[key]);
   }
   if(partitions.length) (plan.partitions??=[]).push(...partitions);
+  const dims=placedDims(spec.dims||[],left,top);
+  if(dims.length) (plan.dimensions??=[]).push(...dims);
+  if(dims.some(o=>o.suffix)&&!(all.notes||[]).includes(UNSURE_NOTE)) all.notes=[...(all.notes||[]),UNSURE_NOTE];
   const rooms=fresh&&walls.length?findRooms(plan,spec.labels):[];
   if(rooms.length) plan.rooms=rooms;
   const stairs=(spec.stairs||[]).map(({excluded,...s})=>({...s,at:slide(s.at,left,top)}));
@@ -158,7 +173,7 @@ function applyImport(spec){
   }
   selected='';layer='objects';tracing=!!reference&&!walls.length;firstPoint=null;
   show();$('fit').click();
-  $('hint').textContent=tracing?'Pick two points to trace a wall · Escape to stop':walls.length+' editable wall objects imported'+(spec.fitted?' · fitted to '+spec.fitted+' written size'+(spec.fitted>1?'s':''):'')+(rooms.length?' · '+rooms.length+(rooms.length>1?' rooms':' room'):'')+(stairs.length?' · '+stairs.length+(stairs.length>1?' staircases':' staircase')+' found, see Floors & stairs':'');
+  $('hint').textContent=tracing?'Pick two points to trace a wall · Escape to stop':walls.length+' editable wall objects imported'+(spec.fitted?' · fitted to '+spec.fitted+' written size'+(spec.fitted>1?'s':''):'')+(dims.length?' · '+dims.length+(dims.length>1?' dimensions':' dimension')+' drawn':'')+(rooms.length?' · '+rooms.length+(rooms.length>1?' rooms':' room'):'')+(stairs.length?' · '+stairs.length+(stairs.length>1?' staircases':' staircase')+' found, see Floors & stairs':'');
 }
 function previewImage(){
   const {image}=pendingFile,w=image.naturalWidth,h=image.naturalHeight;
@@ -274,7 +289,7 @@ function importSpec(){
     const k=imageScale(image.naturalWidth,image.naturalHeight,calibration,numeric('known'));
     if(pendingFile.scale!==k) delete pendingFile.matches;
     const read=pendingFile.words?.src===image.src; // read before a scan was turned level, the words and sizes no longer fit
-    const fit=read&&pendingFile.sizes?.lines?.length?fitSizes(selectedGeometry(pendingFile.matches||[]),pendingFile.sizes.lines,k):{fitted:0,move:p=>p};
+    const fit=read&&(pendingFile.sizes?.lines?.length||pendingFile.sizes?.doubtful?.length)?fitSizes(selectedGeometry(pendingFile.matches||[]),pendingFile.sizes.lines,k,pendingFile.sizes.doubtful):{fitted:0,dims:[],move:p=>p};
     const found=fit.found||selectedGeometry(pendingFile.matches||[]), box=spread(found);
     const size={left,top,width:Math.round(image.naturalWidth*k),height:Math.round(image.naturalHeight*k)};
     let shape=null;
@@ -290,7 +305,7 @@ function importSpec(){
       const [x,y]=fit.move([(a+c)/2*k,(b+d)/2*k]);
       return {text,at:[x+size.left,y+size.top],tall:Math.min(c-a,d-b)*k};
     });
-    return {...spec,...found,...size,shape,labels,fitted:fit.fitted,reference:{image:image.src,mm_per_px:k,origin_px:[-size.left/k,-size.top/k]}};
+    return {...spec,...found,...size,shape,labels,fitted:fit.fitted,dims:fit.dims,reference:{image:image.src,mm_per_px:k,origin_px:[-size.left/k,-size.top/k]}};
   }
   return {...spec,...drawingWalls(dxf,$('cadLayer').value,+$('units').value,numeric('thickness'),$('styleMode').value==='fill')};
 }

@@ -1878,6 +1878,8 @@ class EditorBrowser(unittest.TestCase):
         size('5970', 0, 6000, -800)                         # the room is drawn 30 mm too wide
         size('4030', 6000, 10000, -800)
         size('1400', 200, 1600, -400)                       # across nothing but a desk: left out
+        size('3700*', 6100, 9800, -1150)                    # not sure: drawn with its mark, but nothing is fitted to it
+        size('5600', 200, 5800, 3000, upright=True)         # inside the room
         pen.rectangle(at(1600, 200, 2800, 800), outline='black')
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base = Path(folder)
@@ -1893,8 +1895,28 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#matchCount')).to_contain_text('5 walls')
             found = page.evaluate("selectedGeometry(pendingFile.matches).walls.find(w=>w[0]>5000&&w[2]<9000)")
             page.click('#importNow')
-            expect(page.locator('#hint')).to_contain_text('fitted to 4 written sizes')
+            expect(page.locator('#hint')).to_contain_text('fitted to 5 written sizes · 6 dimensions drawn')
             self.assertEqual(page.evaluate('all.outline')[2], [10000, 6000])
+            drawn = page.evaluate('all.dimensions')
+            wanted = [('across', 0, 10000, -1500, 0, ''), ('across', 0, 5970, -800, 0, ''), ('across', 5970, 10000, -800, 0, ''), ('down', 0, 6000, 11200, 10000, ''),
+                      ('down', 200, 5800, 3000, 3000, ''), ('across', 6070, 9770, -1150, 0, '*')]     # where the drawing has them, as written
+            self.assertEqual(len(drawn), len(wanted))
+            for way, a, b, line, side, mark in wanted:
+                near = [d for d in drawn if way in d and d['mm'] == b - a and d.get('suffix', '') == mark]
+                self.assertEqual(len(near), 1, (way, a, b))
+                self.assertEqual(near[0][way][1] - near[0][way][0], b - a)
+                for got, want in ((near[0][way][0], a), (near[0]['line'], line), (near[0]['from'], side)): self.assertAlmostEqual(got, want, delta=18)    # a pixel and a half
+            self.assertIn('marked as not sure', page.evaluate('all.notes')[0])
+            (base / 'plan.yaml').write_text(page.evaluate('planYaml()'), encoding='utf-8')
+            built = model.load(base / 'plan.yaml')          # the build checks each number against its two ends
+            self.assertEqual(len(built.dims), 6)
+            cad.draw(built, base, 'sheet')
+            self.assertTrue((base / 'sheet.pdf').exists())
+            # From a desk to a wall, while a wall of another room lines up with the desk: not a size between walls.
+            walls = [[0, 0, 9000, 200], [0, 0, 200, 9000], [8800, 0, 9000, 9000], [0, 8800, 9000, 9000], [200, 5000, 8800, 5200], [3000, 5200, 3200, 8800], [7000, 200, 7200, 5000]]
+            fit = "([walls,y])=>fitSizes({walls},[{a:[3215,y],b:[7000,y],px:3785,value:3800}],1).fitted"
+            self.assertEqual([page.evaluate(fit, [walls, y]) for y in (2500, -500)], [0, 1])       # outside the building it is one
+            self.assertEqual(page.evaluate("scaledPlan(all,2).dimensions.find(d=>d.suffix).mm"), 7400)  # a corrected scale is measured again
             inner = next(w for w in page.evaluate('all.walls') if isinstance(w, list) and w[0] > 5000 and w[2] < 9000)
             self.assertEqual(inner[0], 5970)                # the room as written
             self.assertAlmostEqual(inner[2] - inner[0], found[2] - found[0], delta=2)   # the wall keeps its thickness
