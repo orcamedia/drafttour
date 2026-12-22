@@ -6,6 +6,7 @@
 # SIGN_AS="Developer ID Application: ..." picks a certificate, and SIGN_AS=- leaves it out.
 # NOTARY_PROFILE=drafttour also sends the disk image to Apple to be checked, so that a downloaded copy opens without a warning.
 # Make that profile once: xcrun notarytool store-credentials drafttour
+# VERSION=2026.12.25 names the version. Without it, it is today's date.
 # It works in a new temporary folder and deletes nothing: only what the app needs is copied into it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -21,7 +22,8 @@ sign_as=${SIGN_AS:-$(security find-identity -v -p codesigning | sed -n 's/.*"\(D
 sign_as=${sign_as:--}
 if [[ -n "${NOTARY_PROFILE:-}" && "$sign_as" == - ]]; then echo "Apple only checks signed apps, and there is no Developer ID Application certificate here."; exit 1; fi
 export MACOSX_DEPLOYMENT_TARGET=14.0
-version=$(date +%Y.%-m.%-d)
+version=${VERSION:-$(date +%Y.%-m.%-d)}
+if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "VERSION must be three numbers, such as 2026.12.25"; exit 1; fi
 work=$(mktemp -d)
 app="$work/image/DraftTour.app"
 inside="$app/Contents/Resources"

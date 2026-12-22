@@ -1,12 +1,14 @@
 # Make the Windows app and its installer in dist\. Needs uv, git, Inno Setup 6 and a C++ compiler (g++ or clang++).
 # It works in a new temporary folder and deletes nothing: only what the app needs is copied into it.
 # -Check <file>: also make, as that file, an app that tests/app_window.py can try. It runs beside the installed DraftTour.exe.
+# $env:VERSION = '2026.12.25' names the version. Without it, it is today's date.
 param([string]$Check)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $PSNativeCommandUseErrorActionPreference = $true
 Set-Location (Join-Path $PSScriptRoot '..')
-$version = Get-Date -Format 'yyyy.M.d'
+$version = if ($env:VERSION) { $env:VERSION } else { Get-Date -Format 'yyyy.M.d' }
+if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'VERSION must be three numbers, such as 2026.12.25' }
 $work = Join-Path ([IO.Path]::GetTempPath()) ('drafttour-' + [guid]::NewGuid().ToString('N'))
 $app = Join-Path $work 'app'
 $dist = Join-Path (Get-Location) 'dist'
