@@ -27,7 +27,7 @@ KEYS = dict(
           'context services fittings finishes stairs lifts', wall='path thickness height', stairs='at up shape turn width leave',
     door='at line thickness hinge swing slide fold double inset outside glass', window='at line thickness sill head glazed joints', hood='at sill head',
     partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs computer angle model above', fitting='type at line length height along', service='type at line label',
-    room='name rects shape size floor ceiling label label_height pin stand look short brightness photo', dim='across down between offset line from mm suffix tour_only', label='text at height',
+    room='name rects shape size floor ceiling label label_height pin stand look short brightness photo', dim='across down between offset line from mm suffix tour_only', label='text at height to',
     context='lines rects arcs', reference='image mm_per_px origin_px', start='at look')
 
 
@@ -668,8 +668,8 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         m.rooms.append(NS(name=str(o['name']), rects=rs, free_form=free_form, polys=[[list(p) for p in o['shape']]] if free_form else [[[a, b], [c1, b], [c1, e], [a, e]] for a, b, c1, e in rs], size=size, box=[round(B[2] - B[0]), round(B[3] - B[1])], area=round(U.area / 1e6, 2),
                           tile=o.get('floor') == 'tile', label=o.get('label', str(o['name']).upper()), label_height=o.get('label_height', 220),
                           pin=o.get('pin', c), stand=o.get('stand', c), look=o.get('look'), U=U, over=over, heights=(m.ceiling, m.ceiling), short=str(o['short']) if o.get('short') else None, brightness=o.get('brightness', 1), photo=o.get('photo')))
-    m.labels = [NS(text=str(o['text']), at=o['at'], height=o.get('height', 220)) for i, o in enumerate(raw.get('labels') or [])
-                if keys(o, 'label', f'label {i + 1}', ('text', 'at'))]
+    m.labels = [NS(text=str(o['text']), at=o['at'], height=o.get('height', 220), to=o.get('to')) for i, o in enumerate(raw.get('labels') or [])
+                if keys(o, 'label', f'label {i + 1}', ('text', 'at')) and nums(o['at'], 2, f'label {i + 1}.at') and (o.get('to') is None or nums(o['to'], 2, f'label {i + 1}.to'))]
     for i, o in enumerate(raw.get('dimensions') or []):
         w = f'dimension {i + 1}'
         if not keys(o, 'dim', w, ('mm',)): continue
@@ -952,8 +952,9 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         m.hung.append((f, mid))
     if raw.get('fittings') is None: m.fittings = [f for f in m.fittings if f['type'] == 'pendant' or f.get('top', m.ceiling) > 2000]
     tilted = [p for d in m.dims if d.free for p in d.free]
-    xs = [0, m.width] + [d.line for d in m.dims if d.v] + [p[0] for p in tilted]
-    ds = [0, m.depth] + [d.line for d in m.dims if not d.v and not d.free] + [p[1] for p in tilted]
+    written = [p for t in m.labels for p in (t.at, t.to) if p]   # notes outside the building are on the sheet too
+    xs = [0, m.width] + [d.line for d in m.dims if d.v] + [p[0] for p in tilted + written]
+    ds = [0, m.depth] + [d.line for d in m.dims if not d.v and not d.free] + [p[1] for p in tilted + written]
     m.extent = [min(xs), min(ds), max(xs), max(ds)]
     m.notes = notes_of(raw)
     return m

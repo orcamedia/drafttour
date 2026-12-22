@@ -267,7 +267,7 @@ function draw(){
     list.filter(q=>!isHidden(q.key)).map(q=>!measuring&&isLocked(q.key)?`<g opacity=".5" pointer-events="none">${symbol(q)}</g>`:`<g data-id="${q.id}"><title>${q.name}</title>${symbol(q)}</g>`).join('')+'</g>'+
     liftSymbols()+stairOverlay()+snapGuides(drag?.guides||[])+
     (firstPoint?`<circle cx="${firstPoint[0]}" cy="${firstPoint[1]}" r="${6/drawing.getScreenCTM().a}" fill="#d44d11"/>`:'')+
-    (layer==='rooms'?'':plan.rooms.map(r=>label(...roomCentre(r),r.name)).join(''))+
+    (layer==='rooms'?'':plan.rooms.map(r=>label(...roomCentre(r),r.name)).join(''))+(layer==='dimensions'?'':notesInk())+
     (measuring?measureOverlay():label(X/2,-span*.034,X+' mm')+label(-span*.059,Y/2,Y+' mm'))+
     (o?`<rect pointer-events="none" transform="rotate(${o.obj.angle||0} ${o.x+o.w/2} ${o.y+o.h/2})" x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="#00ae9726" stroke="#008977" stroke-width="3" vector-effect="non-scaling-stroke"/>`+shapeHandles(o):'')+groupInk(together);
   if(ruler){
@@ -377,10 +377,11 @@ function finishDrag(cancel){
     remember(drag.before);
   }else if(drag.group&&!drag.dragged) picked=[]; // a plain click on one of several selects it alone
   $('hint').textContent=drag.hint;
-  const settle=!cancel&&drag.moved&&layer==='outline';
+  const settle=!cancel&&drag.moved&&layer==='outline', tapped=!cancel&&!drag.moved&&!drag.handle;
   drag=null;
   if(settle) return settleOutline(selected);
   refresh();
+  if(tapped) tappedNote();
 }
 drawing.onpointercancel=e=>{
   stairHold=null;if(drag?.id===e.pointerId) finishDrag(true);};

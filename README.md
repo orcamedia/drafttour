@@ -1179,6 +1179,25 @@ Changing the length holds the first point fixed. **Insert at view centre**
 adds a horizontal or vertical line without picking points. **Fit** brings
 off-screen measurements into view.
 
+### Write notes on the plan
+
+Under **Dimensions**, choose **Text note** and tap where the text goes, or press **T** on the plan. Type the words and
+press Enter. **Note with arrow** first asks what the arrow points at, which takes a nearby corner or edge of the plan,
+then where the text goes.
+
+- Drag a note to move it. Its arrow keeps pointing at the same place. Drag the round handle to move the point.
+- Double-click a note to change its words, or select it and use the **Text** field.
+- **Add arrow** and **Remove arrow** are in the sidebar, with the position and the height of the letters. A height of
+  220 gives letters about 3 mm tall on the printed sheet at any scale. The editor shows a note as large as the sheet draws it.
+- Delete or Backspace removes the selected note.
+
+Notes are saved with the floor and drawn on the CAD sheet. They do not appear in the tour. In `plan.yaml` they are
+listed under `labels`, each with `text`, `at` and optionally `to` for the point of the arrow and `height`:
+
+    labels:
+      - {text: "Timber floor", at: [2500, 2000]}
+      - {text: "Sliding door", at: [6400, 2500], to: [4900, 3600]}
+
 In an editor opened from disk, choose **Export YAML** before closing or reloading; the page warns you if you have not. The downloaded draft contains the plan settings
 without the original comments or formatting. Build it separately to validate the layout and continue editing.
 
