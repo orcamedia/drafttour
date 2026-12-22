@@ -12,9 +12,10 @@ import unittest
 from unittest.mock import patch
 from http.server import ThreadingHTTPServer
 
+import ezdxf
 from playwright.sync_api import expect, sync_playwright
 from PIL import Image, ImageDraw, ImageFont, ImageOps
-from shapely.geometry import Polygon
+from shapely.geometry import Point, Polygon
 from shapely.ops import unary_union
 import yaml
 
@@ -2523,7 +2524,7 @@ class EditorBrowser(unittest.TestCase):
             old = page.evaluate('({walls:plan.walls,doors:plan.doors,windows:plan.windows,partitions:plan.partitions})')
             picture = dict(image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', mm_per_px=10, origin_px=[0, 0])
             def drawn(name, walls, **more):
-                spec = dict(fresh=True, update=True, name=name, left=0, top=0, shape=None, walls=walls, labels=[], **more)
+                spec = dict(dict(fresh=True, update=True, name=name, left=0, top=0, shape=None, walls=walls, labels=[]), **more)
                 return page.evaluate('s=>{try{applyImport(s);return $("hint").textContent}catch(e){return "Error: "+e.message}}', spec)
             def along(o, dx=1000):
                 key = 'at' if 'at' in o else 'line'
@@ -2550,6 +2551,28 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual([draft['walls'], draft['windows'], draft['doors'][1], draft['reference']['mm_per_px']],
                              [raw['walls'], raw['windows'], dict(raw['doors'][1], at=[4900, 3252, 5000, 4052]), 10])   # the drawing lay 3 mm right and 2 mm up
             page.click('#undo')
+            # rooms planned anew: a room goes to the space where the new picture names it, here with the wall between the two 500 mm lower
+            lower = [*old['walls'][:5], [5000, 2900, 7850, 3000]]
+            shown = dict(width=8000, height=6000, reference=picture, partitions=old['partitions'], doors=[plain(o) for o in old['doors']], windows=[plain(o) for o in old['windows']])
+            word = lambda text, x, y: dict(text=text, at=[x, y], tall=220)
+            said = drawn('swapped.png', lower, **shown, labels=[word('LIVING ROOM', 2500, 3000), word('BEDROOM', 6400, 1500), word('BATHROOM', 6400, 4500)])
+            self.assertIn(' · rooms changed: Bathroom, Bedroom · ', said)
+            draft, warnings = saved(page)
+            rooms = {r['name']: r for r in draft['rooms']}
+            self.assertEqual([list(rooms), rooms['Bedroom']['rects'], rooms['Bathroom']['rects'], rooms['Bathroom']['floor'], rooms['Bedroom']['short'], draft['tour']],
+                             [['Living room', 'Bathroom', 'Bedroom'], [[5000, 150, 7850, 2900]], [[5000, 3000, 7850, 5850]], 'tile', 'Bed', raw['tour']])
+            self.assertEqual(warnings, [])
+            page.click('#undo')
+            # the space of a room that the new picture does not name now carries the name of another: that room goes, and what is left is a new room
+            said = drawn('renamed.png', lower, **shown, labels=[word('LIVING ROOM', 2500, 3000), word('BEDROOM', 6400, 1500), word('STUDY', 6400, 4500)])
+            self.assertIn(' · rooms changed: Bedroom · new rooms: Study · rooms removed, another room is named in their place: Bathroom · ', said)
+            draft, warnings = saved(page)
+            rooms = {r['name']: r for r in draft['rooms']}
+            self.assertEqual([list(rooms), rooms['Bedroom']['rects'], sorted(map(tuple, rooms['Study']['shape'])), draft['tour']],
+                             [['Living room', 'Bedroom', 'Study'], [[5000, 150, 7850, 2900]], [(5000, 3000), (5000, 5850), (7850, 3000), (7850, 5850)], ['Living room', 'Bedroom', 'Study']])
+            self.assertEqual(warnings, [])
+            page.click('#undo')
+            self.assertEqual(page.evaluate('planYaml()'), before)
             # a DXF has the walls alone, with a gap at each opening. A smaller building: rooms with no space left go, the tour starts inside,
             # a door with wall now drawn through it goes, and what stood out there is selected
             page.evaluate("()=>{edit(()=>{all.start={at:[6500,4000],look:[6500,3000]};});}")
@@ -2718,6 +2741,445 @@ class EditorBrowser(unittest.TestCase):
             draft = yaml.safe_load(page.evaluate('planYaml()'))
             model.parse(copy.deepcopy(draft), starter)
             self.assertEqual(page.evaluate('planYaml()'), before)   # nothing of it is saved
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_text_notes(self):
+        """A note is written on the plan, with or without an arrow, then moved, changed and removed. It is saved and drawn on the sheet."""
+        root = Path(__file__).resolve().parents[1]
+        starter = root / 'projects' / '_starter' / 'plan.yaml'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            browser = launch(runtime)
+            errors = []
+            def opened(plan):
+                editor.write(plan, base / 'editor.html')
+                page = browser.new_page(viewport={'width': 1440, 'height': 900})
+                page.on('pageerror', errors.append)
+                page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
+                page.set_default_timeout(5000)
+                return page
+            page = opened(model.load(starter))
+            at = lambda x, y: page.evaluate('([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(drawing.getScreenCTM());return [p.x,p.y]}', [x, y])
+            notes = lambda: page.evaluate('plan.labels||null')
+            def tap(x, y):
+                page.mouse.move(*at(x, y))
+                page.mouse.click(*at(x, y))
+            def dragged(a, b):
+                page.mouse.move(*at(*a))
+                page.mouse.down()
+                page.mouse.move(*at(*b), steps=4)
+                page.mouse.up()
+            hint = lambda text: expect(page.locator('#hint')).to_have_text(text)
+            # T takes the text tool from any layer; Escape puts it down
+            page.focus('#stage')
+            page.keyboard.press('t')
+            hint('Pick where the text goes')
+            self.assertEqual(page.evaluate('[layer,ruler.kind,$("ruler-note").getAttribute("aria-pressed")]'), ['dimensions', 'note', 'true'])
+            page.keyboard.press('Escape')
+            self.assertEqual(page.evaluate('[ruler,plan.labels||null,past.length]'), [None, None, 0])
+            # one tap puts the note down, on the grid, and the words are typed straight away: they show on the plan as they are typed
+            page.click('#ruler-note')
+            tap(2512, 2004)
+            hint('Type the note · Drag it to move it')
+            expect(page.locator('#noteText')).to_be_focused()
+            self.assertEqual([notes(), page.evaluate('[selected,past.length,ruler]')], [[dict(text='Note', at=[2500, 2000])], ['note-0', 1, None]])
+            page.keyboard.type('Timber <floor>')
+            self.assertEqual([notes()[0]['text'], page.locator('#drawing text', has_text='Timber <floor>').count()], ['Note', 1])
+            page.keyboard.press('Enter')
+            hint('Note changed')
+            expect(page.locator('#stage')).to_be_focused()
+            self.assertEqual([notes(), page.evaluate('past.length'), page.locator('#objects option:checked').text_content()],
+                             [[dict(text='Timber <floor>', at=[2500, 2000])], 2, 'Note 1 · Timber <floor>'])
+            page.fill('#noteText', '   ')
+            page.press('#noteText', 'Enter')
+            hint('Write the note, or delete it')
+            self.assertEqual([notes()[0]['text'], page.input_value('#noteText'), page.evaluate('past.length')], ['Timber <floor>', 'Timber <floor>', 2])
+            # with an arrow: first what it points at, which takes a corner of the plan, then where the text goes
+            page.click('#ruler-arrow')
+            hint('Pick what the arrow points at')
+            tap(4940, 3560)
+            expect(page.locator('#rulerReadout')).to_have_text('Pick where the text goes')
+            tap(6400, 2500)
+            expect(page.locator('#noteText')).to_be_focused()
+            page.keyboard.type('Sliding door')
+            page.keyboard.press('Enter')
+            self.assertEqual([notes()[1], page.evaluate('[selected,past.length]')], [dict(text='Sliding door', at=[6400, 2500], to=[4900, 3600]), ['note-1', 4]])
+            self.assertEqual(page.locator('#drawing polygon[fill="#007462"]').count(), 1)       # its arrowhead, in the colour of the selection
+            # the text is dragged and the arrow keeps its point; the point is dragged by its handle; the arrow keys move the text
+            dragged((6400, 2500), (6600, 2300))
+            self.assertEqual([notes()[1], page.evaluate('past.length')], [dict(text='Sliding door', at=[6600, 2300], to=[4900, 3600]), 5])
+            dragged((4900, 3600), (5200, 4000))
+            self.assertEqual([notes()[1]['to'], notes()[1]['at'], page.evaluate('past.length')], [[5200, 4000], [6600, 2300], 6])
+            page.keyboard.press('ArrowLeft')
+            self.assertEqual([notes()[1]['at'], notes()[1]['to']], [[6550, 2300], [5200, 4000]])
+            # the fields: position, the point of the arrow, and the height of the letters
+            self.assertEqual(page.evaluate('["x","y","height","arrow_x","arrow_y"].map(k=>$("m-"+k).valueAsNumber)'), [6550, 2300, 220, 5200, 4000])
+            expect(page.locator('#selection')).to_have_text('Text note · Letters 2.9 mm tall on the sheet')
+            page.fill('#m-height', '300')
+            page.press('#m-height', 'Enter')
+            self.assertEqual(notes()[1]['height'], 300)
+            expect(page.locator('#selection')).to_have_text('Text note · Letters 4 mm tall on the sheet')
+            page.fill('#m-height', '5')
+            page.press('#m-height', 'Enter')
+            hint('Use a letter height from 50 to 2000 mm')
+            self.assertEqual([notes()[1]['height'], page.evaluate('$("m-height").valueAsNumber')], [300, 300])
+            page.fill('#m-arrow_x', '5000')
+            page.press('#m-arrow_x', 'Enter')
+            self.assertEqual(notes()[1], dict(text='Sliding door', at=[6550, 2300], to=[5000, 4000], height=300))
+            # an arrow is taken away and given again; a double-click on a note goes to its words
+            page.click('#noteArrow')
+            hint('Arrow removed')
+            self.assertEqual([notes()[1], page.locator('#m-arrow_x').count(), page.locator('#noteArrow').text_content()], [dict(text='Sliding door', at=[6550, 2300], height=300), 0, 'Add arrow'])
+            page.click('#noteArrow')
+            hint('Drag the round handle to what the note is about')
+            self.assertEqual(len(notes()[1]['to']), 2)
+            page.click('#undo')
+            page.click('#undo')
+            self.assertEqual(notes()[1], dict(text='Sliding door', at=[6550, 2300], to=[5000, 4000], height=300))
+            page.mouse.dblclick(*at(2500, 2000))
+            expect(page.locator('#noteText')).to_be_focused()
+            self.assertEqual(page.evaluate('[selected,$("noteText").value]'), ['note-0', 'Timber <floor>'])
+            page.keyboard.press('Escape')
+            # notes show on the other layers, where they are not in the way of a click; they are saved, and the sheet draws them
+            page.click('#layer-objects')
+            self.assertEqual([page.locator('#drawing text', has_text=t).count() for t in ('Timber <floor>', 'Sliding door')], [1, 1])
+            tap(6550, 2300)
+            self.assertNotIn('note', page.evaluate('selected'))
+            draft = yaml.safe_load(page.evaluate('planYaml()'))
+            self.assertEqual(draft['labels'], [dict(text='Timber <floor>', at=[2500, 2000]), dict(text='Sliding door', at=[6550, 2300], to=[5000, 4000], height=300)])
+            built = model.parse(copy.deepcopy(draft), starter)
+            cad.draw(built, base, 'sheet')
+            space = ezdxf.readfile(base / 'sheet.dxf').modelspace()
+            self.assertEqual([sorted(e.dxf.text for e in space.query('TEXT[layer=="A-TEXT"]') if e.dxf.text in ('Timber <floor>', 'Sliding door')), len(space.query('HATCH[layer=="A-TEXT"]'))],
+                             [['Sliding door', 'Timber <floor>'], 1])
+            self.assertEqual(page.evaluate('[sheetScale(),noteTall(plan.labels[1])]'), [cad.fit(built), 300 * cad.fit(built) / 75])   # as large here as on the sheet
+            # the whole plan moved or made larger: notes go along, arrows too
+            self.assertEqual(page.evaluate('[movedPlan(plan,100,-50).labels[1],scaledPlan(plan,2).labels[1]]'),
+                             [dict(text='Sliding door', at=[6650, 2250], to=[5100, 3950], height=300), dict(text='Sliding door', at=[13100, 4600], to=[10000, 8000], height=300)])
+            # Delete removes the selected note; with the last one gone nothing is left in the plan
+            page.click('#layer-dimensions')
+            tap(2500, 2000)
+            self.assertEqual(page.evaluate('selected'), 'note-0')
+            page.keyboard.press('Delete')
+            self.assertEqual([n['text'] for n in notes()], ['Sliding door'])
+            page.select_option('#objects', 'note-0')
+            page.click('#remove')
+            self.assertEqual([notes(), 'labels' in yaml.safe_load(page.evaluate('planYaml()'))], [None, False])
+            page.click('#undo')
+            page.click('#undo')
+            self.assertEqual(len(notes()), 2)
+            (base / 'plan.yaml').write_text(page.evaluate('yaml()'), encoding='utf-8')
+            page.close()
+            # a plan that has notes opens with them
+            page = opened(model.load(base / 'plan.yaml'))
+            self.assertEqual([notes(), page.locator('#drawing text', has_text='Sliding door').count()], [draft['labels'], 1])
+            page.click('#layer-dimensions')
+            self.assertEqual(page.locator('#objects option', has_text='Note 2 · Sliding door').count(), 1)
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_selection_extras(self):
+        """Several objects are turned together, a right-click opens a menu of commands, and Select several stands in for Shift on a touch screen."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            browser = launch(runtime)
+            errors = []
+            editor.write(model.load(root / 'projects' / '_starter' / 'plan.yaml'), base / 'editor.html')
+            page = browser.new_page(viewport={'width': 1440, 'height': 900})
+            page.on('pageerror', errors.append)
+            page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
+            page.set_default_timeout(5000)
+            at = lambda x, y: page.evaluate('([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(drawing.getScreenCTM());return [p.x,p.y]}', [x, y])
+            middle = lambda ident: page.evaluate('id=>{const o=records().find(o=>o.id===id);return [o.x+o.w/2,o.y+o.h/2]}', ident)
+            box = lambda ident: page.evaluate('id=>{const o=records().find(o=>o.id===id);return [o.x,o.y,o.x+o.w,o.y+o.h]}', ident)
+            hint = lambda text: expect(page.locator('#hint')).to_have_text(text)
+            menu = lambda: page.evaluate('$("planMenu").hidden?null:[...$("planMenu").querySelectorAll("button")].map(b=>b.textContent+(b.disabled?" (off)":""))')
+            before = page.evaluate('planYaml()')
+            # ---- several turned together: each keeps its place among the others, and four turns end where they began
+            page.evaluate('pick(["items-0","items-1"],"items-0");refresh()')
+            was = [box('items-0'), box('items-1')]
+            faces = page.evaluate('[plan.items[0].face||"down",plan.items[1].face||"down"]')
+            x0, y0, x1, y1 = [f(b[k] for b in was) for k, f in ((0, min), (1, min), (2, max), (3, max))]
+            px, py = page.evaluate('([a,b])=>[Math.round(a),Math.round(b)]', [(x0 + x1) / 2, (y0 + y1) / 2])
+            turned = lambda b: [px + b[1] - py, py - b[2] + px, px + b[3] - py, py - b[0] + px]      # counter-clockwise on the screen, as Rotate turns one object
+            page.click('#rotate')
+            hint('2 objects turned a quarter · Rotate again to go on')
+            self.assertEqual([box('items-0'), box('items-1')], [turned(b) for b in was])
+            order = ['down', 'right', 'up', 'left']
+            self.assertEqual(page.evaluate('[plan.items[0].face||"down",plan.items[1].face||"down"]'), [order[(order.index(f) + 1) % 4] for f in faces])
+            self.assertEqual(page.evaluate('[picked.length,past.length]'), [2, 1])
+            page.focus('#stage')
+            for _ in range(3):
+                page.keyboard.press('r')                    # R turns the group too
+            self.assertEqual([[box('items-0'), box('items-1')], page.evaluate('[plan.items[0].face||"down",plan.items[1].face||"down"]'), page.evaluate('past.length')], [was, faces, 4])
+            for _ in range(4):
+                page.click('#undo')
+            self.assertEqual(page.evaluate('planYaml()'), before)
+            # a wall turned with a piece of furniture takes its door and window along, and the door still opens to the same side of it
+            riders = page.evaluate('["doors","windows"].flatMap(key=>(plan[key]||[]).map((o,i)=>plan.walls.findIndex(w=>rides(w,o,plan.walls))<0?null:[key+"-"+i,plan.walls.findIndex(w=>rides(w,o,plan.walls))])).filter(Boolean)')
+            door, wall = next((i, w) for i, w in riders if i.startswith('doors'))
+            swing = page.evaluate('i=>[plan.doors[i].swing,plan.doors[i].hinge||null]', int(door.split('-')[1]))
+            page.evaluate('([wall])=>{pick(["walls-"+wall,"items-0"],"items-0");refresh()}', [wall])
+            page.click('#rotate')
+            hint('2 objects turned a quarter · Rotate again to go on')
+            self.assertTrue(page.evaluate('([d,w])=>rides(plan.walls[w],plan.doors[d],plan.walls)', [int(door.split('-')[1]), wall]))
+            now = page.evaluate('i=>[plan.doors[i].swing,plan.doors[i].hinge||null]', int(door.split('-')[1]))
+            self.assertEqual(now, [order[(order.index(swing[0]) + 1) % 4], dict(left='bottom', bottom='right', right='top', top='left').get(swing[1])])
+            model.parse(yaml.safe_load(page.evaluate('planYaml()')), root / 'projects' / '_starter' / 'plan.yaml')    # still a plan
+            page.click('#undo')
+            self.assertEqual(page.evaluate('planYaml()'), before)
+            # ---- right-click: on an object it is selected and the menu has its commands
+            page.keyboard.press('Escape')
+            self.assertIsNone(menu())
+            page.mouse.click(*at(*middle('items-1')), button='right')
+            self.assertEqual([page.evaluate('[selected,picked.length]'), [t[:6] for t in menu()]], [['items-1', 0], ['Duplic', 'Copy' + menu()[1][4:6], 'Cut' + menu()[2][3:6], 'Rotate', 'Delete']])
+            expect(page.locator('#planMenu button').first).to_be_focused()
+            page.keyboard.press('ArrowDown')                # Copy, by the keyboard
+            page.keyboard.press('Enter')
+            hint('1 object copied')
+            self.assertIsNone(menu())
+            expect(page.locator('#stage')).to_be_focused()
+            # on open floor: paste where the pointer was, select everything, fit
+            count = page.evaluate('plan.items.length')
+            page.mouse.click(*at(2400, 4300), button='right')
+            self.assertEqual([page.evaluate('selected'), [t.split('Ctrl')[0].split('⌘')[0] for t in menu()]], ['', ['Paste here', 'Select all', 'Fit planF']])
+            page.click('#planMenu button >> text=Paste here')
+            hint('1 object pasted')
+            self.assertEqual([page.evaluate('plan.items.length'), middle(f'items-{count}'), page.evaluate('selected')], [count + 1, [2400, 4300], f'items-{count}'])
+            page.click('#undo')
+            # Escape and a press elsewhere close it; nothing was changed
+            page.mouse.click(*at(2400, 4300), button='right')
+            page.keyboard.press('Escape')
+            self.assertEqual([menu(), page.evaluate('past.length')], [None, 0])
+            page.mouse.click(*at(2400, 4300), button='right')
+            page.mouse.click(*at(7000, 5000))
+            self.assertIsNone(menu())
+            # on one of several it keeps them all, and Delete says how many
+            page.evaluate('pick(["items-0","items-1"],"items-0");refresh()')
+            page.mouse.click(*at(*middle('items-1')), button='right')
+            self.assertEqual([page.evaluate('picked.length'), menu()[-1][:16]], [2, 'Delete 2 objects'])
+            page.click('#planMenu button >> text=Delete 2 objects')
+            hint('2 objects deleted')
+            self.assertEqual(page.evaluate('plan.items.length'), count - 2)
+            page.click('#undo')
+            self.assertEqual(page.evaluate('planYaml()'), before)
+            # with nothing copied Paste is off; on the other layers the plan has no menu of its own
+            page.evaluate('copied=null')
+            page.mouse.click(*at(2400, 4300), button='right')
+            self.assertEqual(menu()[0][:10] + menu()[0][-6:], 'Paste here (off)')
+            page.keyboard.press('Escape')
+            page.click('#layer-rooms')
+            page.mouse.click(*at(2400, 4300), button='right')
+            self.assertIsNone(menu())
+            expect(page.locator('#pickSeveral')).to_be_hidden()
+            page.click('#layer-objects')
+            # ---- Select several: taps add and take out, a drag over open floor is a box; Done selecting, and one drag moves them all
+            page.keyboard.press('Escape')
+            page.click('#pickSeveral')
+            hint('Tap objects to add them or take them out · Drag over open floor for a box')
+            self.assertEqual([page.get_attribute('#pickSeveral', 'aria-pressed'), page.text_content('#pickSeveral')], ['true', 'Done selecting'])
+            a, b = middle('items-0'), middle('items-1')
+            page.mouse.click(*at(*a))
+            page.mouse.click(*at(*b))
+            self.assertEqual(page.evaluate('picked'), ['items-0', 'items-1'])
+            page.mouse.click(*at(*a))
+            self.assertEqual(page.evaluate('[picked,selected]'), [[], 'items-1'])
+            page.mouse.click(*at(*a))
+            self.assertEqual(sorted(page.evaluate('picked')), ['items-0', 'items-1'])
+            page.click('#pickSeveral')
+            self.assertEqual([page.get_attribute('#pickSeveral', 'aria-pressed'), page.text_content('#pickSeveral'), page.evaluate('picked.length')], ['false', 'Select several', 2])
+            page.mouse.move(*at(*a))
+            page.mouse.down()
+            page.mouse.move(*at(a[0] + 200, a[1] + 100), steps=4)
+            page.mouse.up()
+            self.assertEqual([middle('items-0'), middle('items-1')], [[a[0] + 200, a[1] + 100], [b[0] + 200, b[1] + 100]])
+            page.click('#undo')
+            page.click('#pickSeveral')
+            page.keyboard.press('Escape')                   # Escape ends it as well
+            self.assertEqual([page.get_attribute('#pickSeveral', 'aria-pressed'), page.evaluate('pickingSeveral')], ['false', False])
+            self.assertEqual(page.evaluate('planYaml()'), before)
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_draw_on_the_plan(self):
+        """Walls, partitions, doors and windows are drawn straight on the plan with a tool that stays in the hand."""
+        root = Path(__file__).resolve().parents[1]
+        starter = root / 'projects' / '_starter' / 'plan.yaml'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            browser = launch(runtime)
+            errors = []
+            editor.write(model.load(starter), base / 'editor.html')
+            page = browser.new_page(viewport={'width': 1440, 'height': 900})
+            page.on('pageerror', errors.append)
+            page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
+            page.set_default_timeout(5000)
+            at = lambda x, y: page.evaluate('([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(drawing.getScreenCTM());return [p.x,p.y]}', [x, y])
+            def over(x, y):
+                page.mouse.move(*at(x, y))
+            def tap(x, y, **how):
+                over(x, y)
+                if how.get('shift'): page.keyboard.down('Shift')
+                page.mouse.click(*at(x, y))
+                if how.get('shift'): page.keyboard.up('Shift')
+            hint = lambda text: expect(page.locator('#hint')).to_have_text(text)
+            state = lambda: page.evaluate('[directTool&&directTool.kind,directTool?directTool.points:null,past.length]')
+            walls = lambda n=None: page.evaluate('n=>plan.walls.slice(n)', -n if n else 6)
+            def built():
+                return model.parse(yaml.safe_load(page.evaluate('planYaml()')), starter)
+            before = page.evaluate('planYaml()')
+            # ---- the wall tool, by its key: corners are tapped, straight up or across from the one before
+            page.focus('#stage')
+            page.keyboard.press('w')
+            hint('Tap where the wall starts')
+            self.assertEqual([state(), page.get_attribute('#direct-wall', 'aria-pressed'), page.is_visible('#directOptions'), page.input_value('#directSize'), page.text_content('#directSizeText')],
+                             [['wall', [], 0], 'true', True, '150', 'Thickness (mm)'])
+            tap(1012, 4390)                                 # on the grid
+            hint('Tap the next corner · Enter, or a second tap on the last corner, ends the wall')
+            over(2500, 4440)
+            hint('1500 mm · Tap the next corner · Enter, or a second tap on the last corner, ends the wall')
+            self.assertEqual(page.locator('#directInk polyline').count(), 2)
+            tap(2500, 4440)                                 # nearly across: it is drawn across
+            tap(2540, 5400)
+            self.assertEqual(state(), ['wall', [[1000, 4400], [2500, 4400], [2500, 5400]], 0])
+            page.keyboard.press('Backspace')                # the last corner is taken back
+            self.assertEqual(state()[1], [[1000, 4400], [2500, 4400]])
+            tap(2540, 5400)
+            page.keyboard.press('Enter')
+            hint('2 walls added · Tap to start more, or Escape to finish')
+            # boxes as the other walls of a plan, each running on by half its thickness where the line turns: the corner is whole
+            self.assertEqual([walls(2), state(), page.evaluate('selected')], [[[1000, 4325, 2575, 4475], [2425, 4325, 2575, 5400]], ['wall', [], 1], 'walls-7'])
+            self.assertTrue(built().wall_shape.contains(Point(2560, 4340)))
+            page.click('#undo')                             # one step for the whole line, and the tool stays in the hand
+            self.assertEqual([len(walls(0)) if False else page.evaluate('plan.walls.length'), state()[0]], [6, 'wall'])
+            page.click('#redo')
+            # a wall that starts on the end of another runs on to fill that corner too; a second tap on the last corner ends it
+            over(1000, 4400)
+            hint('Joins a wall · Tap where the wall starts')
+            tap(1000, 4400)
+            tap(1000, 5400)
+            tap(1000, 5400)
+            hint('Wall added · Tap to start another, or Escape to finish')
+            self.assertEqual(walls(1), [[925, 4325, 1075, 5400]])
+            # a right-click ends the wall as Enter does, and no menu opens while drawing
+            tap(3000, 3000)
+            tap(3600, 3000)
+            page.mouse.click(*at(3800, 3300), button='right')
+            hint('Wall added · Tap to start another, or Escape to finish')
+            self.assertEqual([walls(1), page.evaluate('$("planMenu").hidden')], [[[3000, 2925, 3600, 3075]], True])
+            page.click('#undo')
+            # a start near a wall takes the middle of that wall, so the two are joined
+            over(120, 2000)
+            hint('Joins a wall · Tap where the wall starts')
+            tap(120, 2000)
+            self.assertEqual(state()[1], [[75, 2000]])
+            page.keyboard.press('Escape')                   # one corner alone is dropped; the tool stays
+            self.assertEqual(state(), ['wall', [], 2])
+            # four corners and back to the first: the walls close and end by themselves
+            for x, y in ((3000, 3000), (4000, 3000), (4000, 3800), (3000, 3800)):
+                tap(x, y)
+            over(3020, 3030)
+            hint('Closes the walls · 800 mm · Tap the next corner · Enter, or a second tap on the last corner, ends the wall')
+            tap(3020, 3030)
+            hint('4 walls added · Tap to start more, or Escape to finish')
+            self.assertEqual(walls(4), [[2925, 2925, 4075, 3075], [3925, 2925, 4075, 3875], [2925, 3725, 4075, 3875], [2925, 2925, 3075, 3875]])
+            page.click('#undo')
+            # the thickness is set beside the tools; a wrong one is refused
+            page.fill('#directSize', '100')
+            page.press('#directSize', 'Enter')
+            page.fill('#directSize', '5')
+            page.press('#directSize', 'Enter')
+            hint('Use a size from 20 to 2000 mm')
+            self.assertEqual(page.input_value('#directSize'), '100')
+            tap(3000, 3000)
+            tap(4000, 3000)
+            page.keyboard.press('Enter')
+            self.assertEqual(walls(1), [[3000, 2950, 4000, 3050]])
+            page.click('#undo')
+            # at an angle, with Straight up or across switched off: walls that follow each other are one wall with a bend
+            page.uncheck('#directStraight')
+            for x, y in ((3000, 3000), (3600, 3400), (4200, 3000)):
+                tap(x, y)
+            page.keyboard.press('Enter')
+            self.assertEqual(walls(1), [dict(path=[[3000, 3000], [3600, 3400], [4200, 3000]], thickness=100)])
+            page.click('#undo')
+            tap(3000, 3000)
+            tap(4000, 3040, shift=True)                     # Shift holds it straight for one corner
+            self.assertEqual(state()[1], [[3000, 3000], [4000, 3000]])
+            page.keyboard.press('Backspace')
+            page.keyboard.press('Backspace')
+            page.check('#directStraight')
+            # what cannot be a wall is said, and nothing is added
+            tap(3000, 3000)
+            tap(3050, 3000)
+            hint('Keep wall ends at least 100 mm apart.')
+            tap(3000, -500)                                 # past the outside wall
+            hint('Keep wall centrelines inside the footprint.')
+            self.assertEqual(state(), ['wall', [[3000, 3000]], 2])
+            page.keyboard.press('Escape')
+            # ---- a door goes into the wall that is pointed at, and opens to the side the pointer is on
+            page.keyboard.press('d')
+            self.assertEqual([state()[0], page.input_value('#directSize'), page.text_content('#directSizeText')], ['door', '900', 'Width (mm)'])
+            over(1750, 4430)
+            hint('Tap to put the door here · It opens to the side the pointer is on')
+            self.assertEqual(page.locator('#directInk rect[fill="#ffb04799"]').count(), 1)   # where the door will be
+            tap(1750, 4430)
+            hint('Door added · Tap for another, or Escape to finish')
+            self.assertEqual([page.evaluate('plan.doors.at(-1)'), page.evaluate('selected'), state()[0]], [dict(at=[1300, 4325, 2200, 4475], swing='down', hinge='left'), 'doors-3', 'door'])
+            page.click('#undo')
+            tap(1750, 4370)                                 # from the other side of the wall
+            self.assertEqual(page.evaluate('plan.doors.at(-1).swing'), 'up')
+            tap(2460, 4950)                                 # in a wall that runs down the plan
+            self.assertEqual(page.evaluate('plan.doors.at(-1)'), dict(at=[2425, 4500, 2575, 5400], swing='left', hinge='bottom'))
+            count = page.evaluate('plan.doors.length')
+            tap(3400, 2000)                                 # open floor
+            hint('No wall here that the door fits in · Point at a wall or partition')
+            self.assertEqual(page.evaluate('plan.doors.length'), count)
+            # ---- a window, with its width from the field; it takes the thickness of its wall
+            page.keyboard.press('n')
+            page.fill('#directSize', '1500')
+            page.press('#directSize', 'Enter')
+            tap(4000, 100)
+            hint('Window added · Tap for another, or Escape to finish')
+            self.assertEqual(page.evaluate('plan.windows.at(-1)'), dict(at=[3250, 0, 4750, 150]))
+            # ---- a partition, glass or solid, between two taps
+            page.keyboard.press('p')
+            self.assertEqual([page.is_visible('#directScreen'), page.is_visible('#directSize'), page.is_visible('#directStraightLabel')], [True, False, False])
+            tap(3000, 4600)
+            hint('Tap where the partition ends')
+            tap(4200, 4600)
+            hint('Partition added · Tap to start another, or Escape to finish')
+            page.select_option('#directScreen', '100')
+            tap(3000, 5000)
+            tap(4200, 5000)
+            self.assertEqual(page.evaluate('plan.partitions.slice(-2)'), [dict(line=[3000, 4600, 4200, 4600]), dict(line=[3000, 5000, 4200, 5000], thickness=100)])
+            # ---- the tool is put down by Escape, by its own button, by Done drawing and by leaving the layer
+            page.keyboard.press('Escape')
+            hint('Drag an object to move · Shift-click to select several · Drag empty space to pan')
+            self.assertEqual([state()[0], page.is_visible('#directOptions'), page.get_attribute('#direct-partition', 'aria-pressed')], [None, False, 'false'])
+            page.click('#direct-wall')
+            page.click('#direct-wall')
+            self.assertIsNone(state()[0])
+            page.click('#direct-door')
+            page.click('#directDone')
+            self.assertIsNone(state()[0])
+            page.click('#direct-window')
+            page.click('#layer-rooms')
+            self.assertEqual([state()[0], page.is_visible('#directOptions')], [None, False])
+            # from another layer the tool goes to Objects, and walls that were hidden or locked show again for drawing
+            page.click('#layer-objects')
+            page.click('#hide-structure')
+            page.click('#layer-rooms')
+            page.click('#direct-wall')
+            self.assertEqual(page.evaluate('[layer,directTool.kind,isHidden("walls"),isLocked("walls")]'), ['objects', 'wall', False, False])
+            page.keyboard.press('Escape')
+            # what was drawn is a plan that builds, and a plain click selects again
+            plan = built()
+            self.assertEqual([len(plan.walls) + len(plan.slants) >= 9, len(plan.doors) >= 5], [True, True])
+            tap(1500, 4400)
+            self.assertTrue(page.evaluate('selected').startswith('walls-') or page.evaluate('selected').startswith('doors-'))
             self.assertEqual(errors, [])
             browser.close()
 

@@ -350,12 +350,20 @@ To work on several objects at once, hold Shift and click each one, or hold Shift
 the right it takes what lies inside it, drawn to the left also what it touches. Ctrl+A selects everything on the floor.
 Drag one of them, or use the arrow keys, to move them all. Doors and windows in a wall that moves go along. Rooms stay
 where they are: choose **Find rooms** afterwards. In the sidebar, line them up on a side or on their middle, or space three
-or more evenly between the first and the last. A plain click selects one object again. Touch screens select one at a time.
+or more evenly between the first and the last. **Rotate**, or R, turns them a quarter about their middle, each keeping its
+place among the others; four turns end where they began. A plain click selects one object again.
+
+On a touch screen, choose **Select several** under the object list. Each tap then adds an object or takes it out, and a drag
+over open floor draws the box. Choose **Done selecting** to move them.
+
+A right-click on the plan opens a menu for what is under the pointer: Duplicate, Copy, Cut, Rotate and Delete on an object
+or on the selection, and Paste here, Select all and Fit plan on open floor. The arrow keys and Enter work in it, and Escape
+closes it.
 
 **Duplicate**, or Ctrl+D, puts a copy beside what is selected and selects the copy. Move the copy and duplicate again to
 repeat the same step: that makes a row of desks. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste under the pointer, also on
 another floor. Delete or Backspace removes the selection. Other keys on the floor plan: R rotates the selected furniture
-or door, F fits the plan, + and − zoom, W draws walls and M measures. On a Mac, ⌘ works as Ctrl.
+or door, F fits the plan, + and − zoom, M measures, and W, P, D and N draw a wall, partition, door or window. On a Mac, ⌘ works as Ctrl.
 
 Under **Lock and hide** in the sidebar, **Lock** keeps walls, doors and windows, or furniture from being selected: clicks,
 selection boxes and Ctrl+A pass over them, and they look faded. Lock the walls to drag a box over a room's furniture
@@ -386,10 +394,31 @@ level of the YAML file. Other layouts sit under `design_options.alternatives`. I
 are shared across the project. Build, render and generate tours from the active option.
 Share the tour when you want clients to see only that layout.
 
+### Draw straight on the plan
+
+Under **Draw on plan** at the top of the sidebar, choose **Wall**, **Partition**, **Door** or **Window**, or press W, P, D
+or N on the floor plan. The tool stays in the hand, so one door follows another. Escape, **Done drawing** or the same
+button again puts it down.
+
+- **Wall**: tap each corner. A corner goes straight up or across from the one before; switch **Straight up or across**
+  off for walls at an angle, or hold Shift to keep one corner straight. Enter, a right-click or a second tap on the last
+  corner ends the wall, and tapping the first corner again closes a room. Backspace takes the last corner back. A corner
+  near a wall takes the middle line of that wall, so the two are joined; hold Alt to leave the walls out of it. The walls
+  are added in one step for Undo, as boxes like the other walls of a plan, with whole corners. Set the thickness beside
+  the tools.
+- **Door** and **Window**: point at a wall and tap. The opening is fitted into that wall, beside other openings where it
+  has to be, at the width set beside the tools. A door opens to the side of the wall the pointer is on, and also fits in
+  a partition. Use **Other side** and **Other end** in the sidebar afterwards.
+- **Partition**: tap its two ends. Choose glass or a solid thickness beside the tools.
+
+A wall has to stay inside the building and cannot run along another wall. Rooms are not changed: choose **Find rooms**
+under Rooms when the walls are drawn.
+
 ### Draw on an imported plan
 
-The **Draw on plan** controls at the top of the sidebar open the current floor
-with its reference image and objects. Tap to place points. Drag a point to
+The **Draw in a window** controls under them open the current floor
+with its reference image and objects, for drawing by lengths and angles, for a wall lower than the ceiling, a partition
+with a gap, the outer footprint and stairs. Tap to place points. Drag a point to
 adjust it or select it and enter X and Y in millimetres. The grid sets the
 rounding step. **Undo point** removes the last point. Cancel discards the sketch.
 
@@ -1014,7 +1043,9 @@ changed, and one **Undo** takes it all back. Check these by eye afterwards:
 - A DXF has the walls alone. A door or window stays in its gap, and goes with the gap when that moved up to 400 mm. Where wall
   is now drawn through a door, the door is removed. A window there stays to be checked.
 - Walls at an angle stay as they are. New ones are not taken from a drawing: draw those by hand.
-- Rooms keep their names by where they are. When the rooms were planned anew, check their names in the **Rooms** panel.
+- Rooms keep their names by where they are. On a picture the names are read too: a room whose name is written in another
+  space of the new drawing goes there, and a room whose space now carries the name of another room is removed. A DXF has no
+  names, so check them in the **Rooms** panel when the rooms were planned anew.
 - Stairs, lifts, fittings and services are not read from the new drawing. They stay where they are.
 
 A drawing that matches too few of the walls is not taken, as one of another building or at another scale. Check its scale, or
@@ -1176,6 +1207,25 @@ handle to move the measured point. Use the sidebar to enter exact values.
 Changing the length holds the first point fixed. **Insert at view centre**
 adds a horizontal or vertical line without picking points. **Fit** brings
 off-screen measurements into view.
+
+### Write notes on the plan
+
+Under **Dimensions**, choose **Text note** and tap where the text goes, or press **T** on the plan. Type the words and
+press Enter. **Note with arrow** first asks what the arrow points at, which takes a nearby corner or edge of the plan,
+then where the text goes.
+
+- Drag a note to move it. Its arrow keeps pointing at the same place. Drag the round handle to move the point.
+- Double-click a note to change its words, or select it and use the **Text** field.
+- **Add arrow** and **Remove arrow** are in the sidebar, with the position and the height of the letters. A height of
+  220 gives letters about 3 mm tall on the printed sheet at any scale. The editor shows a note as large as the sheet draws it.
+- Delete or Backspace removes the selected note.
+
+Notes are saved with the floor and drawn on the CAD sheet. They do not appear in the tour. In `plan.yaml` they are
+listed under `labels`, each with `text`, `at` and optionally `to` for the point of the arrow and `height`:
+
+    labels:
+      - {text: "Timber floor", at: [2500, 2000]}
+      - {text: "Sliding door", at: [6400, 2500], to: [4900, 3600]}
 
 In an editor opened from disk, choose **Export YAML** before closing or reloading; the page warns you if you have not. The downloaded draft contains the plan settings
 without the original comments or formatting. Build it separately to validate the layout and continue editing.

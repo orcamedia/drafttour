@@ -178,6 +178,7 @@ function historyButtons(){
 }
 function refresh(){
   if(ruler&&(ruler.target!==plan||layer!=='dimensions'||selected))stopRuler();
+  if(directTool&&(layer!=='objects'||directTool.floor!==floor)){directTool=null;directUI();} // the tool is for this floor
   $('title').textContent=all.name;
   $('designBadge').textContent=designName;
   costSummary();
@@ -267,12 +268,16 @@ function draw(){
     list.filter(q=>!isHidden(q.key)).map(q=>!measuring&&isLocked(q.key)?`<g opacity=".5" pointer-events="none">${symbol(q)}</g>`:`<g data-id="${q.id}"><title>${q.name}</title>${symbol(q)}</g>`).join('')+'</g>'+
     liftSymbols()+stairOverlay()+snapGuides(drag?.guides||[])+
     (firstPoint?`<circle cx="${firstPoint[0]}" cy="${firstPoint[1]}" r="${6/drawing.getScreenCTM().a}" fill="#d44d11"/>`:'')+
-    (layer==='rooms'?'':plan.rooms.map(r=>label(...roomCentre(r),r.name)).join(''))+
+    (layer==='rooms'?'':plan.rooms.map(r=>label(...roomCentre(r),r.name)).join(''))+(layer==='dimensions'?'':notesInk())+
     (measuring?measureOverlay():label(X/2,-span*.034,X+' mm')+label(-span*.059,Y/2,Y+' mm'))+
     (o?`<rect pointer-events="none" transform="rotate(${o.obj.angle||0} ${o.x+o.w/2} ${o.y+o.h/2})" x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="#00ae9726" stroke="#008977" stroke-width="3" vector-effect="non-scaling-stroke"/>`+shapeHandles(o):'')+groupInk(together);
   if(ruler){
     drawing.insertAdjacentHTML('beforeend','<g id="rulerInk" pointer-events="none"></g>');
     rulerPaint();
+  }
+  if(directTool){
+    drawing.insertAdjacentHTML('beforeend','<g id="directInk" pointer-events="none"></g>');
+    directPaint();
   }
   if(walking){
     drawing.insertAdjacentHTML('beforeend','<g id="walker" pointer-events="none"><path d="M0 0L-18 -28L18 -28Z" fill="#005be855"/><circle r="7" fill="#005be8" stroke="white" stroke-width="2"/><path d="M-4 -10L0 -16L4 -10Z" fill="#005be8"/></g>');
@@ -291,8 +296,9 @@ drawing.onpointerdown=e=>{
   if(tracing) return tracePoint(point(e));
   if(serviceTool&&layer==='services')return servicePick(e);
   if(ruler)return rulerPick(e);
+  if(directTool) return directPick(e);
   const handle=e.target.dataset?.handle, hit=handle?'':e.target.closest('[data-id]')?.dataset.id||'';
-  if(layer==='objects'&&!handle&&(e.shiftKey||e.metaKey||e.ctrlKey)) return pickMore(e);
+  if(layer==='objects'&&!handle&&(e.shiftKey||e.metaKey||e.ctrlKey||pickingSeveral)) return pickMore(e);
   const together=!handle&&group().some(o=>o.id===hit); // one of several: they move as one
   if(!handle){selected=hit;group();}
   drag={handle,id:e.pointerId,p:point(e),o:current(),before:snapshot(),hint:$('hint').textContent,cx,cy,size:[X,Y]};
@@ -312,6 +318,7 @@ drawing.onpointermove=e=>{
     return;
   }
   if(stairHold) return dragStair(e);
+  if(directTool&&!drag) return directHover(e);
   if(!drag||drag.id!==e.pointerId) return;
   const p=point(e), {o}=drag, step=+$('snap').value;
   if(drag.box){drag.box[2]=p.x;drag.box[3]=p.y;draw();return;}
@@ -377,11 +384,17 @@ function finishDrag(cancel){
     remember(drag.before);
   }else if(drag.group&&!drag.dragged) picked=[]; // a plain click on one of several selects it alone
   $('hint').textContent=drag.hint;
-  const settle=!cancel&&drag.moved&&layer==='outline';
+  const settle=!cancel&&drag.moved&&layer==='outline', tapped=!cancel&&!drag.moved&&!drag.handle;
   drag=null;
   if(settle) return settleOutline(selected);
   refresh();
+  if(tapped) tappedNote();
 }
+drawing.oncontextmenu=planMenu;
+$('pickSeveral').onclick=()=>{
+  setSeveral(!pickingSeveral);
+  $('hint').textContent=pickingSeveral?'Tap objects to add them or take them out · Drag over open floor for a box':layerHint();
+};
 drawing.onpointercancel=e=>{
   stairHold=null;if(drag?.id===e.pointerId) finishDrag(true);};
 drawing.onlostpointercapture=e=>{
@@ -615,6 +628,7 @@ canvas.onpointermove=e=>{
 canvas.onlostpointercapture=()=>orbit=null;
 function mode(preview,live=false){
   if(ruler)stopRuler();
+  if(directTool&&preview){directTool=null;directUI();}
   if(floorsOpen&&(preview||live)) showLevels(false);
   cancelPiece();
   if(walking){
@@ -671,6 +685,7 @@ window.addEventListener('keydown',e=>{
     }
     if(!e.ctrlKey&&!e.metaKey)return;
   }
+  if(directTool&&directKey(e)) return;
   if(ruler){
     if(e.key==='Escape'){stopRuler();draw();return;}
     if(!['INPUT','SELECT','BUTTON'].includes(e.target.tagName)){
@@ -691,7 +706,7 @@ window.addEventListener('keydown',e=>{
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){
     e.preventDefault();$(e.shiftKey?'redo':'undo').click();
   }
-  if(e.key==='Escape'){selected='';refresh();return;}
+  if(e.key==='Escape'){selected='';setSeveral(false);refresh();return;}
   const direction={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
   if(direction&&selected&&(canvas.hidden||walking)&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
     e.preventDefault();
@@ -718,6 +733,7 @@ window.addEventListener('keydown',e=>{
 });
 setupLevels();
 setupSketch();
+setupDirect();
 setupPricing();
 setupLighting();
 setupMaterials();
