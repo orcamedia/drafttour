@@ -149,6 +149,46 @@ def switched_off():
 NO_REPO = 'To publish, start Studio again with --pages-repo OWNER/REPOSITORY.'
 
 
+def stock(library, job, project=None):
+    """Add a model to the studio's library, or change what is there. project: the one whose page asks, if it is one."""
+    if not library:
+        raise StudioError('This copy of Studio has no library folder.')
+    try:
+        files = lambda: {str(f['name']): base64.b64decode(f['data'], validate=True) for f in job.get('files') or []}    # what the model names, such as its pictures
+        if job['do'] == 'add':
+            key, entry, notes = collection.add(library, str(job['name']), base64.b64decode(job['data'], validate=True), files())
+            return dict(id=key, entry=entry, notes=notes)
+        key = str(job['id'])
+        if job['do'] == 'replace':                         # another file for the same model
+            entry, notes = collection.replace(library, key, str(job['name']), base64.b64decode(job['data'], validate=True), files())
+            return dict(entry=entry, notes=notes)
+        if job['do'] == 'picture':
+            collection.picture(library, key, base64.b64decode(job['data'], validate=True))
+        elif job['do'] == 'edit':
+            entry = collection.edit(library, key, job['name'], job.get('group', ''), job.get('more'))
+            if job.get('width'):                           # as wide as it really is, for a file drawn in other units
+                entry = collection.resize(library, key, job['width'])
+                mine = project and project / 'models' / f'{key}.glb'
+                if mine and mine.is_file() and not workspace.is_example(project):       # the plan that is open shows the new size, so its copy has it too
+                    workspace.put(mine, collection.file(library, key).read_bytes())
+            return dict(entry=entry)
+        elif job['do'] == 'remove':
+            mine, kept = project and project / 'models' / f'{key}.glb', collection.file(library, key)
+            if mine and job.get('placed') and kept and not mine.is_file():     # this plan uses it: its project keeps a copy first
+                if workspace.is_example(project):
+                    raise StudioError('This model is placed in this plan, and an example is not changed. Save the plan as a new project first, or delete the pieces.')
+                mine.parent.mkdir(exist_ok=True)
+                workspace.put(mine, kept.read_bytes())
+            collection.remove(library, key)
+        else:
+            raise StudioError('Unknown library request.')
+        return {}
+    except collection.LibraryError as error:
+        raise StudioError(str(error))
+    except OSError as error:
+        raise StudioError(f'Cannot write to {short(library)}: {error.strerror or error}.')
+
+
 class Studio:
     def __init__(self, m, project, repo, firm_folder=None, queue=None, headset=None, library=None):
         if repo is not None and (not re.fullmatch(r'[A-Za-z0-9-]+/[A-Za-z0-9_.-]+', repo) or repo.split('/')[1] in ('.', '..')):
@@ -217,41 +257,7 @@ class Studio:
         return dict(version=seen, backup=backup)
 
     def stock(self, body):
-        """Add a model to the studio's library, or change what is there."""
-        job = json.loads(body)
-        if not self.library:
-            raise StudioError('This copy of Studio has no library folder.')
-        try:
-            if job['do'] == 'add':                         # files: what the model names, such as its pictures
-                files = {str(f['name']): base64.b64decode(f['data'], validate=True) for f in job.get('files') or []}
-                key, entry, notes = collection.add(self.library, str(job['name']), base64.b64decode(job['data'], validate=True), files)
-                return dict(id=key, entry=entry, notes=notes)
-            key = str(job['id'])
-            if job['do'] == 'picture':
-                collection.picture(self.library, key, base64.b64decode(job['data'], validate=True))
-            elif job['do'] == 'edit':
-                entry = collection.edit(self.library, key, job['name'], job.get('group', ''))
-                if job.get('width'):                       # as wide as it really is, for a file drawn in other units
-                    entry = collection.resize(self.library, key, job['width'])
-                    mine = self.project / 'models' / f'{key}.glb'
-                    if mine.is_file() and not workspace.is_example(self.project):       # the plan that is open shows the new size, so its copy has it too
-                        workspace.put(mine, collection.file(self.library, key).read_bytes())
-                return dict(entry=entry)
-            elif job['do'] == 'remove':
-                mine, kept = self.project / 'models' / f'{key}.glb', collection.file(self.library, key)
-                if job.get('placed') and kept and not mine.is_file():     # this plan uses it: its project keeps a copy first
-                    if workspace.is_example(self.project):
-                        raise StudioError('This model is placed in this plan, and an example is not changed. Save the plan as a new project first, or delete the pieces.')
-                    mine.parent.mkdir(exist_ok=True)
-                    workspace.put(mine, kept.read_bytes())
-                collection.remove(self.library, key)
-            else:
-                raise StudioError('Unknown library request.')
-            return {}
-        except collection.LibraryError as error:
-            raise StudioError(str(error))
-        except OSError as error:
-            raise StudioError(f'Cannot write to {short(self.library)}: {error.strerror or error}.')
+        return stock(self.library, json.loads(body), self.project)
 
     def build_files(self, body):
         """Make every file from the saved plan, the same way as build.py."""
@@ -517,8 +523,63 @@ class Desk:
         with self.lock:
             busy = {k: s.seat.holder() for k, s in self.open.items()}
         rows = [dict(r, who=busy.get(r['folder'], '')) for r in self.shelf.rows()]
-        data = json.dumps(dict(team=name, firm=firm.public(profile), firmError=wrong, token=self.token, projects=rows, folder=short(self.shelf.own), left=len(self.shelf.left()))).replace('<', r'\u003c')
+        try:
+            models_ = len(collection.catalog(self.shelf.library))
+        except collection.LibraryError:
+            models_ = None                                 # the Library screen says what is wrong
+        data = json.dumps(dict(team=name, firm=firm.public(profile), firmError=wrong, token=self.token, projects=rows, folder=short(self.shelf.own), left=len(self.shelf.left()), library=models_)).replace('<', r'\u003c')
         return (Path(__file__).parent / 'editor/home.html').read_text(encoding='utf-8').replace('/*logo*/', (Path(__file__).parent / 'editor/logo.js').read_text(encoding='utf-8')).replace('/*data*/', data).encode()
+
+    def mine(self):
+        """The person's own projects, the last changed first: (what the start screen says of it, its folder)."""
+        return [(r, self.shelf.find(r['folder'])) for r in self.shelf.rows() if not r['example']]
+
+    def uses(self):
+        """Which projects use each model of the library: {id: [folder, name, same: whether it has the library's version]}."""
+        mine = self.mine()
+        names = {folder: r for r, folder in mine}
+        found = collection.used(self.shelf.library, [folder for _, folder in mine])
+        return {key: [dict(folder=names[folder]['folder'], name=names[folder]['name'], same=same) for folder, same in users] for key, users in found.items()}
+
+    def library_page(self, name=''):
+        """The Library screen: every model of the studio, to add, describe, replace and remove."""
+        shown = ('name', 'group', 'size', 'triangles', 'bytes', 'added', 'changed', 'source', 'picture') + collection.NOTED
+        try:
+            listed, uses, wrong = collection.catalog(self.shelf.library), self.uses(), ''
+        except collection.LibraryError as error:
+            listed, uses, wrong = {}, {}, str(error)
+        data = json.dumps(dict(team=name, token=self.token, folder=short(self.shelf.library), takes=[kind[1:] for kind in collection.formats()], error=wrong, uses=uses,
+                               models={key: {f: entry[f] for f in shown if f in entry} for key, entry in listed.items()})).replace('<', r'\u003c')
+        base = Path(__file__).parent
+        page = (base / 'editor/library.html').read_text(encoding='utf-8')
+        for mark, text in ('/*three*/', (base / 'vendor/three.min.js').read_text(encoding='utf-8')), ('/*things*/', (base / 'viewer/things.js').read_text(encoding='utf-8')), ('/*data*/', data):
+            page = page.replace(mark, text.replace('</script', r'<\/script'))
+        return page.encode()
+
+    def stock(self, body):
+        """What the Library screen asks. No project is open there, so one is named when it is meant."""
+        job, library = json.loads(body), self.shelf.library
+        key = str(job.get('id', ''))
+        try:
+            if job.get('do') == 'renew':                   # a project takes the library's version in the place of the copy it saved
+                wanted = str(job['project'])
+                folder = next((folder for r, folder in self.mine() if r['folder'] == wanted), None)
+                if not folder or not collection.used(library, [folder]).get(key):
+                    raise StudioError('This project does not use the model any more. Reload this page.')
+                collection.renew(library, key, folder)
+                return dict(uses=self.uses().get(key, []))
+            if job.get('do') == 'remove':                  # a plan that names it and has no copy yet keeps one first
+                for folder, _ in collection.used(library, [folder for _, folder in self.mine()]).get(key, []):
+                    if not (folder / 'models' / f'{key}.glb').is_file():
+                        collection.renew(library, key, folder)
+        except collection.LibraryError as error:
+            raise StudioError(str(error))
+        except OSError as error:
+            raise StudioError(f'Cannot write to a project: {error.strerror or error}.')
+        result = stock(library, job)
+        if job.get('do') == 'replace' or job.get('do') == 'edit' and job.get('width'):       # the copies in projects are now another version
+            result['uses'] = self.uses().get(key, [])
+        return result
 
     def new(self, body):
         job = json.loads(body)
@@ -629,6 +690,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(404, b'Not found')
         if self.path == '/':
             return self.respond(200, desk.home(name), page)
+        if self.path == '/library/':
+            return self.respond(200, desk.library_page(name), page)
         found = re.fullmatch(rf'/library/({collection.ID})\.(json|webp)', self.path)
         if found:                                          # a model of the studio's library as the editor draws it, or its small picture
             try:
@@ -671,11 +734,11 @@ class Handler(BaseHTTPRequestHandler):
             if not name:
                 return self.respond(403, b'You were signed out. Open this address in another tab and sign in, then try again here.')
         desk, token = self.server.desk, (self.headers.get('X-Studio') or '').encode('ascii', 'replace').decode()
-        start = secrets.compare_digest(token, desk.token)   # the start screen can only start projects
+        start = secrets.compare_digest(token, desk.token)   # the start screen and the Library screen: they start projects and keep the library
         studio = desk.holder(token)
         if not self.own_page() or not (start or studio):
             return self.respond(403, b'This page is out of date. Choose Export YAML to keep your changes, then reload it.' if name else b'Reopen the editor from your local Studio session.')
-        if self.path not in (('/new', '/bring', '/firm') if start else ('/generate', '/publish', '/render', '/import', '/page', '/sizes', '/design', '/save', '/copy', '/drawing', '/build', '/photo', '/light', '/light-check', '/job', '/stop', '/gallery', '/check', '/headset', '/headset-state', '/headset-stop', '/seat', '/seat-leave', '/library')):
+        if self.path not in (('/new', '/bring', '/firm', '/library') if start else ('/generate', '/publish', '/render', '/import', '/page', '/sizes', '/design', '/save', '/copy', '/drawing', '/build', '/photo', '/light', '/light-check', '/job', '/stop', '/gallery', '/check', '/headset', '/headset-state', '/headset-stop', '/seat', '/seat-leave', '/library')):
             return self.respond(404, b'Not found')
         try:
             length = int(self.headers.get('Content-Length', 0))
@@ -700,7 +763,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == '/photo':
                 return self.respond(200, json.dumps(studio.add_photo(body)).encode(), 'application/json')
             if self.path == '/library':
-                return self.respond(200, json.dumps(studio.stock(body)).encode(), 'application/json')
+                return self.respond(200, json.dumps(desk.stock(body) if start else studio.stock(body)).encode(), 'application/json')
             if self.path == '/build':
                 return self.respond(200, json.dumps(studio.build_files(body)).encode(), 'application/json')
             if self.path == '/drawing':

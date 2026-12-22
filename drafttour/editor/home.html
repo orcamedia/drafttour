@@ -4,7 +4,10 @@
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:#edf2f6;color:#172f42;font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 header{background:#132f42;color:white;padding:18px 24px}
-header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}#out{display:flex;gap:12px;align-items:center;min-width:0}#me{overflow-wrap:anywhere}#out button{background:#244458;border-color:#5c7888;color:white}.grid small.busy{color:#8a5200;font-weight:600;margin-bottom:0}
+header{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center}header nav{display:flex;gap:6px;margin-right:auto}
+header nav a{color:#c9d8e1;text-decoration:none;font-weight:600;padding:8px 12px;border-radius:7px}header nav a:hover,header nav a[aria-current]{background:#244458;color:white}
+header nav small{font-weight:400;margin-left:6px;color:#9fb6c3}
+#out{display:flex;gap:12px;align-items:center;min-width:0}#me{overflow-wrap:anywhere}#out button{background:#244458;border-color:#5c7888;color:white}.grid small.busy{color:#8a5200;font-weight:600;margin-bottom:0}
 strong{font:bold 21px Avenir,Arial;letter-spacing:-1px}strong span{color:#65deca}
 main{max-width:1080px;margin:0 auto;padding:28px 24px 60px}
 h1,h2{font-family:Avenir,Arial;margin:0 0 14px}h1{font-size:26px}h2{font-size:18px;margin-top:38px}
@@ -28,7 +31,7 @@ button.main{background:#105e57;border-color:#105e57;color:white}button.main:hove
 .grid svg{display:block;width:100%;height:140px;background:#f8fafc;padding:14px}
 .grid b,.grid small{display:block;padding:0 14px;overflow-wrap:anywhere}.grid b{margin-top:12px}.grid small{margin:3px 0 14px;color:#50677a}
 </style></head><body>
-<header><strong>draft<span>tour</span></strong><form id="out" method="post" action="/logout" hidden><span id="me"></span><button>Sign out</button></form></header>
+<header><strong>draft<span>tour</span></strong><nav aria-label="Studio"><a href="/" aria-current="page">Projects</a><a href="/library/" id="library">Library</a></nav><form id="out" method="post" action="/logout" hidden><span id="me"></span><button>Sign out</button></form></header>
 <main>
 <h1>Projects</h1>
 <form id="start">
@@ -78,6 +81,7 @@ for(const p of DATA.projects){
   $(p.example?'examples':'mine').append(a);
 }
 $('out').hidden=!DATA.team;$('me').textContent=DATA.team;
+if(DATA.library){const n=document.createElement('small');n.textContent=DATA.library;$('library').append(n);$('library').title=DATA.library===1?'1 model that every project can use':DATA.library+' models that every project can use';}
 $('place').textContent='Kept in '+DATA.folder;
 $('move').hidden=!DATA.left;
 $('moveText').textContent=(DATA.left===1?'1 project is':DATA.left+' projects are')+' still inside the program folder, where replacing the program could delete '+(DATA.left===1?'it':'them')+'. Move to '+DATA.folder+'?';
