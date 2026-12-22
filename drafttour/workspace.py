@@ -197,6 +197,7 @@ def save(project, draft, seen, force=False):
     except (yaml.YAMLError, model.PlanError):
         pass
     text, files = unembed(draft, project, before if isinstance(before, dict) else {})
+    files.update(borrowed(text, project))
     text = merge(old, text) if old else text
     if text == old:
         return version(file), None
@@ -214,6 +215,17 @@ def save(project, draft, seen, force=False):
             extra.unlink()
     put(file, text.encode())
     return version(file), kept
+
+
+def borrowed(text, home):
+    """The models a plan takes from the studio's library and the project has no copy of: {name: content}.
+    With its own copy a project opens without the library, and keeps its model when the library's changes."""
+    out = {}
+    for name in set(re.findall(r'models/[a-z0-9][a-z0-9_-]{0,63}\.glb', text)):
+        file = models.shared(name)
+        if file and not (home and (home / name).is_file()):
+            out[name] = file.read_bytes()
+    return out
 
 
 def belongings(doc, home):
@@ -240,6 +252,7 @@ def create(root, name, draft=EMPTY, source=None, taken=lambda folder: False):
     with tempfile.TemporaryDirectory() as empty:           # checked before there is a folder
         model.parse(model.read_yaml(text), Path(empty) / 'plan.yaml', source)
         text, files = unembed(text, Path(empty), {})
+    files.update(borrowed(text, source))
     if source:
         files.update({k: file.read_bytes() for k, file in belongings(model.read_yaml(text), source).items()})
     root.mkdir(parents=True, exist_ok=True)

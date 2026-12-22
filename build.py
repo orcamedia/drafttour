@@ -149,7 +149,7 @@ def main():
     if a.studio:
         from drafttour import studio
         try:
-            return studio.run(shelf if project.parent in shelf.roots() else places.Shelf(project.parent, firm=shelf.firm), a.pages_repo, project.name, m)
+            return studio.run(shelf if project.parent in shelf.roots() else places.Shelf(project.parent, firm=shelf.firm, library=shelf.library), a.pages_repo, project.name, m)
         except (studio.StudioError, OSError) as error:
             sys.exit(str(error))
     try:

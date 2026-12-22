@@ -1,5 +1,16 @@
 // The catalogue says what each model is: its plan symbol, its group, and whether it hangs or stands on other furniture.
 Object.assign(DATA.library,DATA.custom);
+// The studio's own library is listed here with its pictures. A model is fetched when it is first chosen, so the
+// page stays small however many there are. A plan names one models/<id>.glb, and Studio keeps a copy in the project.
+const studioModel=id=>'models/'+id+'.glb';
+const studioEntry=(id,e)=>DATA.catalog[studioModel(id)]={type:e.type||'box',group:e.group||'Studio',name:e.name,size:e.size,studio:id,picture:e.picture};
+for(const [id,e] of Object.entries(DATA.studio?.library||{})) studioEntry(id,e);
+async function studioLibrary(job){
+  const response=await fetch('/library',{method:'POST',headers:{'X-Studio':DATA.studio.token,'Content-Type':'text/plain'},body:JSON.stringify(job)})
+    .catch(()=>{throw Error('Studio is not running.');});
+  if(!response.ok) throw Error(await response.text());
+  return response.json();
+}
 const furnitureTypes=Object.fromEntries(Object.entries(DATA.catalog).map(([name,o])=>[name,o.type]));
 const furnitureGroup=name=>DATA.catalog[name].group;
 // Height of the underside in mm, as model.py does it, unless the plan gives above_floor.
@@ -27,7 +38,10 @@ function topAt([x,y],except=-1){
   return hit?Math.max(0,Math.round(hit.point.y*1000)):0;
 }
 let furnitureCategory='All',piece=null,libraryOpen=false;
-const pieceLabel=name=>name[0].toUpperCase()+name.slice(1).replaceAll('_',' ');
+const pieceLabel=name=>{
+  const plain=name.replace(/^.*\//,'').replace(/\.glb$/i,''); // a model in the project's folder is named by its file
+  return DATA.catalog[name]?.name||plain[0].toUpperCase()+plain.slice(1).replaceAll('_',' ');
+};
 
 // Render the actual packaged meshes once. Keep the plan symbol if WebGL is unavailable.
 const pendingCards=new Set();
@@ -60,7 +74,9 @@ async function renderCatalog(){
       const group=new T.Group();
       world.add(group);
       try{
-        for(const {geo,p:own} of modelParts(T,library[name])){
+        // a studio model that has no picture yet is fetched for this one drawing, and its picture is kept for every later page
+        const shape=library[name]||await fetch('/library/'+DATA.catalog[name].studio+'.json').then(r=>r.ok?r.json():Promise.reject(Error('gone')));
+        for(const {geo,p:own} of modelParts(T,shape)){
           const p=dyed(own,M.palette);
           const material=new T.MeshStandardMaterial({color:p.mean,side:T.DoubleSide,roughness:.8});
           group.add(new T.Mesh(geo,material));
@@ -82,6 +98,11 @@ async function renderCatalog(){
         const image=new Image();
         image.alt='';image.draggable=false;image.src=gl.domElement.toDataURL('image/webp',.87);
         card.querySelector('.pieceArt').replaceChildren(image);
+        const meta=DATA.catalog[name];
+        if(meta?.studio&&!meta.picture){ // the library keeps it, so that the next page shows it without the model
+          meta.picture=true;
+          studioLibrary({do:'picture',id:meta.studio,data:image.src.slice(image.src.indexOf(',')+1)}).catch(()=>{meta.picture=false;});
+        }
       }catch(error){console.warn('Preview unavailable',name,error);}
       finally{
         world.remove(group);
@@ -127,7 +148,7 @@ function filterFurniture(){
   for(const tile of $('catalogList').children){
     const [card,star]=tile.children,name=card.dataset.model,meta=DATA.catalog[name];
     const index=recentPieces.indexOf(name);
-    const matches=shelf==='All'||(shelf==='Originals'&&meta.source==='originals.cjs')||
+    const matches=shelf==='All'||(shelf==='Originals'&&meta.source==='originals.cjs')||(shelf==='Studio'&&!!meta.studio)||
       (shelf==='Recent'&&index>=0)||(shelf==='Favourites'&&favourites.has(name));
     tile.hidden=!matches||(furnitureCategory!=='All'&&furnitureCategory!==meta.group)||
       (!!style&&style!==meta.style)||!words.every(word=>card.dataset.search.includes(word));
@@ -137,7 +158,9 @@ function filterFurniture(){
   }
   $('catalogCount').textContent=count+(count===1?' model':' models');
   $('catalogEmpty').hidden=!!count;
-  $('catalogEmpty').textContent=shelf==='Favourites'&&!favourites.size?'Star a model to save it here.':
+  $('catalogEmpty').textContent=shelf==='Studio'&&!Object.values(DATA.catalog).some(meta=>meta.studio)?
+      (DATA.studio.libraryError||'Your studio library is empty. Choose + Import and pick .glb models: every project can then use them. They are kept in '+DATA.studio.libraryFolder+'.'):
+    shelf==='Favourites'&&!favourites.size?'Star a model to save it here.':
     shelf==='Recent'&&!recentPieces.length?'Models appear here after placement.':'No matches. Try clearing the filters.';
   for(const button of $('catalogShelves').children)button.setAttribute('aria-pressed',String(button.textContent===shelf));
 }
@@ -148,9 +171,9 @@ function buildCatalog(names=Object.keys(furnitureTypes)){
     for(const style of [...styles].sort())$('catalogStyle').append(new Option(style,style));
   }
   for(const name of names){
-    const card=document.createElement('button'),[w,h,d]=library[name].size.map(Math.round);
-    const tile=document.createElement('div'),star=document.createElement('button');
     const meta=DATA.catalog[name];
+    const card=document.createElement('button'),[w,h,d]=(library[name]||meta).size.map(Math.round);
+    const tile=document.createElement('div'),star=document.createElement('button');
     tile.className='catalogTile';
     star.className='catalogStar';
     star.title='Favourite '+pieceLabel(name);
@@ -167,9 +190,10 @@ function buildCatalog(names=Object.keys(furnitureTypes)){
     card.setAttribute('aria-pressed','false');
     card.title=pieceLabel(name)+' · '+w+' wide × '+d+' deep × '+h+' high (mm)';
     card.innerHTML=`<span class="pieceArt"><svg viewBox="-700 -700 1400 1400" aria-hidden="true"><path d="${shapes[furnitureTypes[name]]}" fill="none" stroke="#37546b" stroke-width="22"/></svg></span>
-      <span class="pieceStyle">${escapeText(meta.style||meta.group)}</span>${escapeText(pieceLabel(name))}<small>${w} × ${d} mm</small><span class="piecePrice" hidden></span>`;
+      <span class="pieceStyle">${escapeText(meta.style||meta.group)}</span><span class="pieceName">${escapeText(pieceLabel(name))}</span><small>${w} × ${d} mm</small><span class="piecePrice" hidden></span>`;
     card.onpointerdown=e=>{
       if(e.button!==0||!e.isPrimary||drag||orbit) return;
+      if(!library[name]) return loadPiece(name,card);
       choosePiece(name,card);
       piece.pointer=e.pointerId;
       piece.start=[e.clientX,e.clientY];
@@ -187,11 +211,12 @@ function buildCatalog(names=Object.keys(furnitureTypes)){
       if(piece.moved) dropPiece(e);
     };
     card.onlostpointercapture=e=>{if(piece?.pointer===e.pointerId) cancelPiece();};
-    card.onclick=e=>{if(!e.detail) choosePiece(name,card);};
+    card.onclick=e=>{if(!e.detail) library[name]?choosePiece(name,card):loadPiece(name,card);};
     tile.append(card);
     tile.append(star);
     $('catalogList').append(tile);
-    catalogObserver?.observe(card);
+    if(library[name]||!meta.picture) catalogObserver?.observe(card);
+    else card.querySelector('.pieceArt').innerHTML='<img alt="" draggable="false" src="/library/'+meta.studio+'.webp">';
   }
   for(const label of [...new Set(Object.keys(furnitureTypes).map(furnitureGroup))].sort()){
     if(![...$('catalogFilters').children].some(o=>o.value===label))$('catalogFilters').append(new Option(label,label));
@@ -228,13 +253,79 @@ function cancelPiece(){
   piece=null;
   hideGhost(true);
   $('catalogControls').hidden=true;
+  studioPiece(null);
   $('hint').textContent=layerHint();
+}
+// A model of the studio library comes from Studio the first time it is chosen. It is then selected, to be placed with a tap.
+async function loadPiece(name,card){
+  if(card.getAttribute('aria-busy')) return;
+  cancelPiece();
+  card.setAttribute('aria-busy','true');
+  $('hint').textContent='Loading '+pieceLabel(name)+'…';
+  try{
+    const response=await fetch('/library/'+DATA.catalog[name].studio+'.json');
+    if(!response.ok) throw Error();
+    library[name]=await response.json();
+    if(libraryOpen&&!card.parentElement.hidden) choosePiece(name,card);
+  }catch{$('hint').textContent=pieceLabel(name)+' could not be loaded from the studio library. Reload the page to see what is in it now.';}
+  finally{card.removeAttribute('aria-busy');}
+}
+function studioPiece(name){ // the name and group of the chosen model, for the studio's whole library
+  const meta=name&&DATA.catalog[name],form=$('studioPiece');
+  form.hidden=!meta?.studio;
+  $('studioNote').textContent='';
+  $('studioRemove').textContent='Remove';
+  if(form.hidden) return;
+  $('studioName').value=meta.name;
+  $('studioGroup').value=meta.group;
+  $('studioGroups').replaceChildren(...[...new Set(Object.values(DATA.catalog).map(m=>m.group))].sort().map(g=>new Option(g)));
+}
+async function saveStudioPiece(){
+  const name=piece?.name,meta=name&&DATA.catalog[name];
+  if(!meta?.studio) return;
+  try{
+    const {entry}=await studioLibrary({do:'edit',id:meta.studio,name:$('studioName').value,group:$('studioGroup').value});
+    const card=piece?.name===name&&piece.card;
+    Object.assign(meta,{name:entry.name,group:entry.group});
+    if(card){
+      card.dataset.search=[entry.name,entry.group].join(' ').toLowerCase();
+      card.querySelector('.pieceStyle').textContent=entry.group;
+      card.querySelector('.pieceName').textContent=entry.name;
+    }
+    if(![...$('catalogFilters').children].some(o=>o.value===entry.group)) $('catalogFilters').append(new Option(entry.group,entry.group));
+    studioPiece(name);
+    $('studioNote').textContent='Saved for every project.';
+    refresh();
+  }catch(e){$('studioNote').textContent=e.message;}
+}
+async function removeStudioPiece(){
+  const name=piece?.name,meta=name&&DATA.catalog[name],button=$('studioRemove');
+  if(!meta?.studio) return;
+  const placed=yaml().includes(name);
+  if(button.textContent==='Remove'){ // asked twice, because it goes for every project
+    button.textContent='Remove for all projects';
+    $('studioNote').textContent=placed?'This plan keeps its own copy. Other projects keep the copy they saved.':'Projects that saved it keep their copy.';
+    return;
+  }
+  try{
+    await studioLibrary({do:'remove',id:meta.studio,placed});
+    const tile=piece.card.parentElement;
+    cancelPiece();
+    tile.remove();
+    favourites.delete(name);
+    recentPieces=recentPieces.filter(n=>n!==name);
+    delete DATA.catalog[name];
+    delete furnitureTypes[name];
+    filterFurniture();
+    $('hint').textContent='Removed from the studio library';
+  }catch(e){$('studioNote').textContent=e.message;}
 }
 function choosePiece(name,card){
   cancelPiece();
   piece={name,card,turn:0,blocks:walkObstacles(DATA.catalog[name].hangs||DATA.catalog[name].rests?'wall':true)};
   card.setAttribute('aria-pressed','true');
   $('catalogControls').hidden=false;
+  studioPiece(name);
   $('hint').textContent=pieceLabel(name)+' · Choose a floor position · R rotates · Esc cancels';
 }
 
@@ -380,6 +471,9 @@ function setupFurniture(){
   for(const button of $('catalogShelves').children||[]){
     button.onclick=()=>{cancelPiece();shelf=button.textContent;filterFurniture();};
   }
+  for(const button of $('catalogShelves').children||[]) if(button.textContent==='Studio') button.hidden=!DATA.studio?.library;
+  $('studioPiece').onsubmit=e=>{e.preventDefault();saveStudioPiece();};
+  $('studioRemove').onclick=removeStudioPiece;
   $('turnPiece').onclick=turnPiece;
   $('cancelPiece').onclick=cancelPiece;
   $('stage').onpointermove=e=>{if(piece&&!piece.pointer) previewPiece(e);};

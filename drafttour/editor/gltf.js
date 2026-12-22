@@ -187,9 +187,45 @@ function placedModels(docs=[all]){
     if(typeof model==='string'&&DATA.catalog[model]?.group==='Imported') used[model]=library[model];
   return Object.keys(used).length?'custom_models: '+JSON.stringify(used)+'\n':'';
 }
+// In Studio a .glb goes into the studio's library, where every project finds it again. Anything else, and the
+// editor as a file without Studio, keeps the model inside this plan.
+async function keepModels(files){
+  const button=$('importModel'),status=$('modelStatus'),added=[],failed=[],heavy=[];
+  button.disabled=true;
+  if(materialsOpen) showMaterials(false);
+  if(lightingOpen) showLighting(false);
+  if($('importDialog').open) $('importDialog').close();
+  showFurniture(true);
+  for(const [i,file] of files.entries()){
+    status.textContent='Adding '+(files.length>1?(i+1)+' of '+files.length+': ':'')+file.name+'…';
+    try{
+      if(file.size>24*1024*1024) throw Error('Choose a smaller model (24 MB maximum).');
+      const {id,entry}=await studioLibrary({do:'add',name:file.name,data:modelBase64(new Uint8Array(await file.arrayBuffer()))});
+      const name=studioModel(id);
+      if(!DATA.catalog[name]){
+        studioEntry(id,entry);
+        furnitureTypes[name]=DATA.catalog[name].type;
+        buildCatalog([name]);
+      }
+      added.push(name);
+      if(entry.triangles>20000) heavy.push(entry.name+' has '+entry.triangles.toLocaleString()+' triangles and may be slow on phones.');
+    }catch(e){failed.push(e.message.includes(file.name)?e.message:file.name+': '+e.message);} // Studio names the file itself
+  }
+  button.disabled=false;
+  if(added.length){
+    resetCatalog();
+    shelf='Studio';
+    filterFurniture();
+  }
+  status.textContent=[added.length===1?pieceLabel(added[0])+' is in your studio library. Choose a place for it.':
+    added.length?added.length+' models are in your studio library.':'',...heavy,...failed].filter(Boolean).join(' ');
+  const card=added.length===1&&[...$('catalogList').children].map(tile=>tile.children[0]).find(c=>c.dataset.model===added[0]);
+  if(card) library[added[0]]?choosePiece(added[0],card):loadPiece(added[0],card);
+}
 async function importFurniture(files){
   const button=$('importModel'),status=$('modelStatus');
   if(button.disabled) return;
+  if(DATA.studio?.library&&files.every(f=>/\.glb$/i.test(f.name))) return keepModels(files);
   if(materialsOpen) showMaterials(false);
   if(lightingOpen) showLighting(false);
   if($('importDialog').open) $('importDialog').close(); // the model would be hidden behind it

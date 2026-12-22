@@ -554,7 +554,7 @@ and imported models. **Reset** clears the filters. See the furnished
 
 Star a card to save it to **Favourites**. **Recent** shows the last 20 distinct models
 you placed, newest first. Both lists stay in the browser when local storage is available.
-Imported models only appear in these lists during the current editor session.
+Models of your studio's library stay in these lists. A model imported into one plan only appears in them during the current editor session.
 These lists stay out of the plan and client tour.
 
 Cards show width × depth in millimetres. Drag a model onto the active floor in
@@ -592,13 +592,28 @@ and PNG, JPEG or WebP textures together. Companion files are matched by filename
 The editor reads local files only. Find the result under **Imported**, check its
 dimensions, then place it like any other furniture.
 
+**Your studio's library.** In Studio, a `.glb` that you import goes into your studio's own library, and every project can
+use it from then on. Choose **+ Import** and pick one or several `.glb` files, or drop them on the editor. They appear under
+**Studio** in the furniture list, each with a picture. Choose one to give it a name and a category, or to remove it.
+
+- The models are kept in `Documents/DraftTour/library`, beside your projects: the files as you added them in `models`, their
+  pictures in `pictures`, and the list in `library.json`. Copy that folder to back the library up or to give it to a colleague.
+  On a team server it is `data/library`, and everybody who signs in shares it.
+- A plan names such a model `models/<name>.glb`. When you save, the project gets its own copy of the file in its `models`
+  folder. So a project still opens and builds on a computer that has no library, and it keeps its model when you remove
+  or change the one in the library.
+- The list shows the library without loading it. A model is fetched when you choose it, so a large library does not slow
+  the editor down.
+- A `.gltf` with separate files, and any model you import into the editor when it runs without Studio, is kept inside
+  that one plan, as described below.
+
 Use static glTF 2.0 triangle meshes in metres, up to 24 MiB per selection and
 200,000 triangles per model. Keep below 20,000 triangles for mobile tours.
 Export without Draco, Meshopt, skins or sparse accessors. Animation is ignored.
 The editor centres the model, sets its base on the floor and reduces textures to
 768 pixels on the longest edge. The plan uses a rectangular symbol.
 
-Each placed model is embedded once in the draft under `custom_models`, even when
+Outside the studio library, each placed model is embedded once in the draft under `custom_models`, even when
 used across floors. Rebuilding the editor or tour from the draft needs no companion
 files. Unplaced imports stay in the current session only. Removing the last instance
 omits that model from the next export. Shared tours include the placed geometry and
@@ -1270,8 +1285,9 @@ them, and client plans cannot end up in its git repository. The folder is made w
 DraftTour was called plan2tour until December 2026. If you have only the older folder `Documents/Plan2tour`, it stays in use, and
 settings that start with `PLAN2TOUR_` still count.
 
-- **Another place for good:** set `DRAFTTOUR_HOME` to a folder. Projects go into `projects` inside it.
-- **Another place for one command:** add `--projects some/folder`.
+- **Another place for good:** set `DRAFTTOUR_HOME` to a folder. Projects go into `projects` inside it, and
+  [your studio's library](#place-3d-furniture) into `library`.
+- **Another place for one command:** add `--projects some/folder`. The library is then `.library` inside that folder.
 - **Projects from before**, still in the program's own `projects/` folder, keep working. Studio shows them too and offers to
   move them. If a project of the same name is already there, the moved one gets a number.
 - On a Mac, the first start may ask whether Terminal may use your Documents folder. If it was refused, allow it under
@@ -1293,8 +1309,9 @@ One server can run Studio for the whole firm, so nobody else installs anything. 
   A project is free again when its editor closes the page, or about three minutes after their computer goes to sleep.
 - **Everyone with the password can open and change everything.** There are no separate rights yet. Names are typed in, not checked.
   Change the password in `.env` and run step 3 again to sign everybody out.
-- **Data** is in the folder `data` beside the program: projects, backups and firm details. Copy that folder to back it up. To move
-  your own projects in, copy the `projects` and `firm` folders from `Documents/DraftTour` into it before the first start.
+- **Data** is in the folder `data` beside the program: projects, backups, firm details and the studio's library of models. Copy
+  that folder to back it up. To move your own projects in, copy the `projects`, `firm` and `library` folders from
+  `Documents/DraftTour` into it before the first start.
 - **Update:** `git pull`, then step 3 again. Open pages can go on and save afterwards.
 - **Outside the office**, use a secure address, because without it the password can be read on the way. Point a domain name to the
   server, open ports 80 and 443, set `DRAFTTOUR_DOMAIN` and `DRAFTTOUR_PORT=127.0.0.1:8080` in `.env`, and run

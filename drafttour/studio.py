@@ -19,7 +19,7 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 import yaml
 
-from . import bake, check, design, dxf, editor, firm, jobs, model, models, output, pdf, pdf_lines, photos, places, render, serve, sizes, team, web, workspace
+from . import bake, check, collection, design, dxf, editor, firm, jobs, model, models, output, pdf, pdf_lines, photos, places, render, serve, sizes, team, web, workspace
 
 
 class StudioError(Exception):
@@ -150,7 +150,7 @@ NO_REPO = 'To publish, start Studio again with --pages-repo OWNER/REPOSITORY.'
 
 
 class Studio:
-    def __init__(self, m, project, repo, firm_folder=None, queue=None, headset=None):
+    def __init__(self, m, project, repo, firm_folder=None, queue=None, headset=None, library=None):
         if repo is not None and (not re.fullmatch(r'[A-Za-z0-9-]+/[A-Za-z0-9_.-]+', repo) or repo.split('/')[1] in ('.', '..')):
             raise StudioError('Use OWNER/REPOSITORY for the Pages repository.')
         self.lock = threading.Lock()
@@ -158,6 +158,7 @@ class Studio:
         self.headset = headset or Headset()
         self.off = switched_off()
         self.project, self.repo, self.firm_folder = project, repo, firm_folder
+        self.library = library                             # the folder of the studio's own models, see collection.py
         self.assistant = os.environ.get("DRAFTTOUR_MODEL", "").strip()
         self.token = secrets.token_urlsafe(32)
         self.page = self.key = self.url = None
@@ -180,6 +181,13 @@ class Studio:
         m = self.draft or model.load(plan, self.project)
         info = dict(assistant=bool(self.assistant), token=self.token, repo=self.repo, save=True, version=seen, folder=self.project.name, example=workspace.is_example(self.project), team=name, page=secrets.token_hex(8) if name else '',
                     off=self.off, job=self.job() if self.jobs.running() and self.jobs.of(self) else None, headset=self.headset.view(self), draft=bool(self.draft), drawing=self.drawing[0] if self.drawing else None)
+        if self.library:
+            try:
+                shown = 'name', 'group', 'type', 'size', 'triangles', 'picture'      # what the furniture list needs, for a library of any size
+                info['library'] = {k: {f: v.get(f) for f in shown} for k, v in collection.catalog(self.library).items()}
+                info['libraryFolder'] = short(self.library)
+            except collection.LibraryError as error:
+                info['library'], info['libraryError'] = {}, str(error)
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'editor.html'
             try:
@@ -206,6 +214,36 @@ class Studio:
             seen, backup = workspace.save(self.project, job['draft'], job['version'], job.get('force') is True)
             self.draft = None
         return dict(version=seen, backup=backup)
+
+    def stock(self, body):
+        """Add a model to the studio's library, or change what is there."""
+        job = json.loads(body)
+        if not self.library:
+            raise StudioError('This copy of Studio has no library folder.')
+        try:
+            if job['do'] == 'add':
+                key, entry = collection.add(self.library, str(job['name']), base64.b64decode(job['data'], validate=True))
+                return dict(id=key, entry=entry)
+            key = str(job['id'])
+            if job['do'] == 'picture':
+                collection.picture(self.library, key, base64.b64decode(job['data'], validate=True))
+            elif job['do'] == 'edit':
+                return dict(entry=collection.edit(self.library, key, job['name'], job.get('group', '')))
+            elif job['do'] == 'remove':
+                mine, kept = self.project / 'models' / f'{key}.glb', collection.file(self.library, key)
+                if job.get('placed') and kept and not mine.is_file():     # this plan uses it: its project keeps a copy first
+                    if workspace.is_example(self.project):
+                        raise StudioError('This model is placed in this plan, and an example is not changed. Save the plan as a new project first, or delete the pieces.')
+                    mine.parent.mkdir(exist_ok=True)
+                    workspace.put(mine, kept.read_bytes())
+                collection.remove(self.library, key)
+            else:
+                raise StudioError('Unknown library request.')
+            return {}
+        except collection.LibraryError as error:
+            raise StudioError(str(error))
+        except OSError as error:
+            raise StudioError(f'Cannot write to {short(self.library)}: {error.strerror or error}.')
 
     def build_files(self, body):
         """Make every file from the saved plan, the same way as build.py."""
@@ -434,6 +472,7 @@ class Desk:
         self.lock = threading.Lock()
         self.open = {}
         self.jobs, self.headset = jobs.Jobs(), Headset()
+        models.SHARED = self.shelf.library                  # a plan may name a model of the studio's library before its project has a copy
         Studio(None, self.shelf.own, repo)                           # refuses a wrong repository name at the start
 
     def studio(self, name, m=None):
@@ -444,7 +483,7 @@ class Desk:
             if not folder:
                 return None
             if name not in self.open or m or self.open[name].project != folder:
-                self.open[name] = Studio(m, folder, self.repo, self.shelf.firm, self.jobs, self.headset)
+                self.open[name] = Studio(m, folder, self.repo, self.shelf.firm, self.jobs, self.headset, self.shelf.library)
                 self.open[name].off += self.off
                 if self.team:
                     self.open[name].token = self.page_key(name)
@@ -582,6 +621,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(404, b'Not found')
         if self.path == '/':
             return self.respond(200, desk.home(name), page)
+        found = re.fullmatch(rf'/library/({collection.ID})\.(json|webp)', self.path)
+        if found:                                          # a model of the studio's library as the editor draws it, or its small picture
+            try:
+                if found[2] == 'json':
+                    return self.respond(200, collection.mesh(desk.shelf.library, found[1]), 'application/json')
+                return self.respond(200, (desk.shelf.library / 'pictures' / f'{found[1]}.webp').read_bytes(), 'image/webp')
+            except (OSError, collection.LibraryError, models.ModelError):
+                return self.respond(404, b'This model is not in the studio library any more.')
         found = re.fullmatch(r'/p/([^/?]+)/(?:(output|photo)/([^/?]+))?', self.path)
         studio = desk.studio(unquote(found[1])) if found else None
         if not studio:
@@ -620,7 +667,7 @@ class Handler(BaseHTTPRequestHandler):
         studio = desk.holder(token)
         if not self.own_page() or not (start or studio):
             return self.respond(403, b'This page is out of date. Choose Export YAML to keep your changes, then reload it.' if name else b'Reopen the editor from your local Studio session.')
-        if self.path not in (('/new', '/bring', '/firm') if start else ('/generate', '/publish', '/render', '/import', '/page', '/sizes', '/design', '/save', '/copy', '/drawing', '/build', '/photo', '/light', '/light-check', '/job', '/stop', '/gallery', '/check', '/headset', '/headset-state', '/headset-stop', '/seat', '/seat-leave')):
+        if self.path not in (('/new', '/bring', '/firm') if start else ('/generate', '/publish', '/render', '/import', '/page', '/sizes', '/design', '/save', '/copy', '/drawing', '/build', '/photo', '/light', '/light-check', '/job', '/stop', '/gallery', '/check', '/headset', '/headset-state', '/headset-stop', '/seat', '/seat-leave', '/library')):
             return self.respond(404, b'Not found')
         try:
             length = int(self.headers.get('Content-Length', 0))
@@ -644,6 +691,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(200, json.dumps(result).encode(), 'application/json')
             if self.path == '/photo':
                 return self.respond(200, json.dumps(studio.add_photo(body)).encode(), 'application/json')
+            if self.path == '/library':
+                return self.respond(200, json.dumps(studio.stock(body)).encode(), 'application/json')
             if self.path == '/build':
                 return self.respond(200, json.dumps(studio.build_files(body)).encode(), 'application/json')
             if self.path == '/drawing':
