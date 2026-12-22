@@ -20,12 +20,15 @@ decimal inches (`5' 8.9"`).
 
 ## Install
 
-**The Mac app** needs nothing else and works offline. It is new, so there is no download yet: [make it yourself](#make-the-mac-app).
-Open the disk image, drag **DraftTour** into **Applications** and open it from there. Studio opens in the app's own window, and
+Download the app for your computer from the [latest release](https://github.com/orcamedia/drafttour/releases/latest).
+
+**The Mac app** (macOS 14 or newer) needs nothing else and works offline. Choose **apple-silicon** for an M1 or newer, or **intel**
+for an older Mac; **About This Mac** in the Apple menu says which you have. Open the disk image, drag **DraftTour** into **Applications** and open it from there. Studio opens in the app's own window, and
 so does a tour or a built file that you open. Closing the window quits the app.
 
-- macOS blocks a downloaded copy the first time if Apple has not checked it, such as one that somebody else made. Open **System Settings → Privacy & Security** and choose
-  **Open Anyway**.
+- The app from the release is signed and checked by Apple, so macOS only asks once whether to open it. A copy that
+  [somebody made themselves](#make-the-mac-app) without Apple's check is blocked the first time: open
+  **System Settings → Privacy & Security** and choose **Open Anyway**.
 - To update, quit it and drag the new one over the old one. To remove it, put it in the Trash. Your projects are
   [kept somewhere else](#where-projects-are-kept) either way.
 - Quitting asks first when your plan has changes that are not saved, or when pictures or light are still being made.
@@ -35,9 +38,7 @@ so does a tour or a built file that you open. Closing the window quits the app.
 - Room pictures work at once. The tour check needs Google Chrome, and realistic light needs [Blender](https://www.blender.org) 5.
 - Publishing to GitHub and the other options of `build.py` need the folder version below.
 
-**The Windows app** (Windows 10 or 11, 64-bit) is an installer of about 100 MB. It is new too, so there is no download page yet: open the
-[latest Windows run](https://github.com/orcamedia/drafttour/actions/workflows/windows.yml) while signed in to GitHub, download
-**DraftTour-windows** at the bottom, and open the installer in it. It needs no administrator. Studio opens in the app's own
+**The Windows app** (Windows 10 or 11, 64-bit) is an installer of about 110 MB. Open it and follow the steps. It needs no administrator. Studio opens in the app's own
 window, and so does a tour or a built file that you open. Closing the window quits the app.
 
 - The installer is not signed yet, so Windows may say that it protected your PC. Choose **More info**, then **Run anyway**.
