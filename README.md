@@ -920,7 +920,7 @@ For a batch or a higher resolution, use the command line.
   default to 16 per pixel. Use 4 for framing and 40 or more to reduce grain.
   Doubling width roughly quadruples render time at the same sample count.
 - Open `output/renders/gallery.html` and drag or use the arrow keys to turn.
-  Scroll to zoom. Without WebGL the viewer shows the flat panorama. A draft
+  Scroll to zoom. Without WebGPU or WebGL 2 the viewer shows the flat panorama. A draft
   build writes to `output/draft/renders/`. The gallery lists the latest batch.
 
 The renderer traces direct and bounced light through the tour geometry, including
@@ -1187,15 +1187,29 @@ The original plan and build stay in place. Check warnings and compare the drawin
 the build names doors and windows that are not in a wall, and rooms nobody can walk to.
 For a new light bake, first save the approved plan as the project's `plan.yaml`.
 
+### 3D graphics
+
+The editor, furniture previews, live tours and panorama galleries try WebGPU first.
+If the browser lacks WebGPU or initialization fails, they use WebGL 2. If the
+editor loses its WebGPU device during a session, it rebuilds the preview in WebGL 2
+without reloading the plan or resetting the camera. Tours with
+baked lighting use WebGL 2 for their custom shaders, as do tours on devices that
+support immersive VR. The Three.js r180 bundle travels inside the HTML and works offline.
+
+For troubleshooting, append `?renderer=webgl` to the page URL to force WebGL 2.
+Inspect the 3D canvas's `data-renderer` attribute to see which backend started.
+To rebuild the bundled library, follow the commands in `tools/build-three.sh`.
+
 ### Test the editor
 
 Run the standard suite with Node installed to include the offline editor and navigation checks.
-The separate Playwright suite exercises mouse and touch controls, layout, WebGL and YAML downloads
+The separate Playwright suite exercises mouse and touch controls, layout, 3D rendering and YAML downloads
 at four viewport sizes. It requires Chromium.
 
     .venv/bin/python -m unittest discover -s tests
     .venv/bin/playwright install chromium
     .venv/bin/python -m unittest discover -s tests -p editor_browser.py
+    .venv/bin/python -m unittest discover -s tests -p renderer_browser.py
 
 The Mac app shows Studio with Safari's engine, so run the same suite in it too:
 
@@ -1273,7 +1287,7 @@ up to 1920 pixels in `photos/` in the project, without the place and camera deta
 In a plan you edit by hand, add `photo: photos/kitchen.jpg` to a room.
 With `build.py`, you can also use `--packet-photo "Room name" path/to/image.png` once per room to include your
 own renders. If two floors use the same room name, write `"First floor / Bathroom"`. Only explicitly selected images are embedded. Live 3D and generated
-views need WebGL. The plan, areas, inventory, supplied photos and review work
+views need WebGPU or WebGL 2. The plan, areas, inventory, supplied photos and review work
 without it.
 
 In **Review**, add comments for a room or the whole project, enter a name,

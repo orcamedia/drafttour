@@ -49,7 +49,7 @@ def write(m, out, studio=None, home=None, profile=None):
     else:
         data['viewer'] = dict(page=web.template(), scripts=web.viewer_scripts())
     page = (base / 'editor/index.html').read_text(encoding='utf-8')
-    for name, value in [('three', (base / 'vendor/three.min.js').read_text(encoding='utf-8')),
+    for name, value in [('three', web.three_script()),
                         ('scene', (base / 'viewer/scene.js').read_text(encoding='utf-8')),
                         ('daylight', web.daylight()),
                         ('estimate', (base / 'estimate.js').read_text(encoding='utf-8')),

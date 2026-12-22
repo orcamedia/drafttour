@@ -1,6 +1,6 @@
 // Client review: pin comments on a wall or a room, then sign off. Only a page built with --review has it, the tour has REVIEW=null.
 // Everything stays in this browser until it is downloaded as a file. A file can come from anyone, so clean() trusts nothing in it.
-(() => {
+window.tourReady.then(() => {
   if (typeof REVIEW === 'undefined' || !REVIEW || !window.__view) return;
   const V = __view, $ = V.$, small = matchMedia('(max-width:640px)'), store = 'plan2tour-review:' + PLAN.name;
   let notes = [], sign = null, on = false, draft = null, marks = [];
@@ -69,4 +69,4 @@
     room: r => { if (!on) return false; start(...r.pin, 0, r, false); return true; } };
   fold(small.matches); try { const q = localStorage.getItem(store); if (q) use(clean(JSON.parse(q))); else draw(); } catch (e) { draw(); }
   if (window.__kit) __kit.review = { notes: () => notes, sign: () => sign, open: () => on };
-})();
+}, () => {});

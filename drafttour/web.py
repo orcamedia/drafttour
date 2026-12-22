@@ -20,9 +20,13 @@ def daylight():
     return 'const lightDefaults=' + json.dumps(LIGHT_DEFAULTS) + ';\n' + (VIEWER / 'daylight.js').read_text(encoding='utf-8')
 
 
+def three_script():
+    return (VIEWER.parent / 'vendor/three.min.js').read_text(encoding='utf-8') + '\n' + (VIEWER / 'renderer.js').read_text(encoding='utf-8')
+
+
 def viewer_scripts():
     files = ('scene.js', 'finishes.js', 'things.js', 'doors.js', 'mobile.js', 'vr.js', 'quality.js', 'app.js', 'review.js')
-    return {'three.min.js': (VIEWER.parent / 'vendor/three.min.js').read_text(encoding='utf-8'), 'daylight.js': daylight(),
+    return {'three.min.js': three_script(), 'daylight.js': daylight(),
             **{f: (VIEWER / f).read_text(encoding='utf-8') for f in files}}
 
 

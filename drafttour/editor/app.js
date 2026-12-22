@@ -557,7 +557,7 @@ function makeModel(live=walking){
       mesh.castShadow=mesh.receiveShadow=true;
     }
   }
-  scene.userData.daylight=createDaylight(T,scene,X/1000,Y/1000,Math.max(M.ceil,...(M.rises||[]).flatMap(r=>r.slice(4)),...(M.open||[]).map(o=>o.top))/1000,Math.min(2048,renderer?.capabilities.maxTextureSize||2048));
+  scene.userData.daylight=createDaylight(T,scene,X/1000,Y/1000,Math.max(M.ceil,...(M.rises||[]).flatMap(r=>r.slice(4)),...(M.open||[]).map(o=>o.top))/1000,Math.min(2048,textureLimit(renderer)));
   scene.userData.fittings=liveFittings(building.lights);
   scene.userData.lamp=mats.get('lamp');
   scene.userData.materials=[...mats.values()].filter(m=>m.isMeshStandardMaterial);
@@ -565,21 +565,56 @@ function makeModel(live=walking){
   return scene;
 }
 let renderer,environment,scene,angle=-.35,orbit;
-const canvas=$('model');
-function renderModel(){
+let canvas=$('model'),startingRenderer=false,preferWebGL=false;
+function bindModelCanvas(next){
+  canvas=next;
+  orbit=null;
+  bindOrbit();
+  bindFinishDrops();
+}
+function disposeModel(){
+  if(!scene)return;
+  const previous=scene;
+  scene=null;
+  previous.userData.daylight.sun.shadow.dispose();
+  const materials=new Set();
+  previous.traverse(o=>{o.geometry?.dispose();if(o.material) materials.add(o.material);});
+  for(const material of materials){material.map?.dispose();material.dispose();}
+}
+function recoverPreview(lost,info){
+  if(renderer!==lost)return;
+  console.warn('WebGPU device lost. Switching the editor to WebGL 2.',info);
+  preferWebGL=true;
+  renderer=null;
+  // The old canvas is bound to the lost device. Keep the draft, camera and
+  // current mode, and rebuild only the graphics resources on a fresh canvas.
+  const next=canvas.cloneNode(false);
+  delete next.dataset.renderer;
+  canvas.replaceWith(next);
+  bindModelCanvas(next);
+  try{disposeModel();environment?.dispose();}
+  catch(error){console.warn('Could not release the old scene.',error);}
+  environment=null;
+  try{lost.dispose();}catch(error){console.warn('Could not release the lost device.',error);}
+  if(!canvas.hidden)return renderModel();
+}
+async function renderModel(){
   try{
     if(!renderer){
-      renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});
-      renderer.toneMapping=THREE.ACESFilmicToneMapping;
-      Object.assign(renderer.shadowMap,{enabled:true,type:THREE.PCFShadowMap,autoUpdate:false});
-      environment=reflectionStudio(THREE,renderer);
+      if(startingRenderer)return;
+      startingRenderer=true;
+      try{({renderer,environment}=await createRenderer(canvas,{studio:true,webgl:preferWebGL}));}
+      finally{startingRenderer=false;}
+      if(renderer.backend?.isWebGPUBackend){
+        const active=renderer;
+        active.onDeviceLost=info=>recoverPreview(active,info);
+      }
+      if(canvas!==renderer.domElement)bindModelCanvas(renderer.domElement);
+      if(canvas.hidden)return;
     }
-    scene?.userData.daylight.sun.shadow.dispose();
-    const materials=new Set();
-    scene?.traverse(o=>{o.geometry?.dispose();if(o.material) materials.add(o.material);});
-    for(const material of materials){material.map?.dispose();material.dispose();}
+    disposeModel();
     scene=makeModel();scene.environment=environment.texture;paint();
-  }catch(e){mode(false);$('hint').textContent='3D preview unavailable. Check WebGL support.';console.error(e);}
+  }catch(e){mode(false);$('hint').textContent='3D preview unavailable. Check WebGPU or WebGL 2 support.';console.error(e);}
 }
 function cutawayCamera(aspect){
   const range=span*.00078/zoom*Math.max(1,1/aspect);
@@ -596,23 +631,26 @@ function paint(){
   renderer.setPixelRatio(Math.min(2,devicePixelRatio));renderer.setSize(w,h,false);renderer.render(scene,camera);
   $('scale').textContent=Math.round(zoom*100)+'% · Cutaway';
 }
-canvas.onpointerdown=e=>{
-  if(orbit||(!view&&walking)) return;
-  if(piece) return dropPiece(e);
-  if(libraryOpen) showFurniture(false);
-  canvas.focus({preventScroll:true});
-  orbit={id:e.pointerId,x:e.clientX,y:e.clientY,angle,yaw:view?.yaw,pitch:view?.pitch};
-  canvas.setPointerCapture(e.pointerId);
-};
-canvas.onpointermove=e=>{
-  if(!orbit||orbit.id!==e.pointerId) return;
-  if(walking&&view){
-    view.yaw=orbit.yaw+(e.clientX-orbit.x)*.006;
-    view.pitch=Math.max(-1.3,Math.min(1.3,orbit.pitch-(e.clientY-orbit.y)*.006));
-  }else angle=orbit.angle+(e.clientX-orbit.x)*.01;
-  paint();
-};
-canvas.onlostpointercapture=()=>orbit=null;
+bindOrbit();
+function bindOrbit(){
+  canvas.onpointerdown=e=>{
+    if(orbit||(!view&&walking)) return;
+    if(piece) return dropPiece(e);
+    if(libraryOpen) showFurniture(false);
+    canvas.focus({preventScroll:true});
+    orbit={id:e.pointerId,x:e.clientX,y:e.clientY,angle,yaw:view?.yaw,pitch:view?.pitch};
+    canvas.setPointerCapture(e.pointerId);
+  };
+  canvas.onpointermove=e=>{
+    if(!orbit||orbit.id!==e.pointerId) return;
+    if(walking&&view){
+      view.yaw=orbit.yaw+(e.clientX-orbit.x)*.006;
+      view.pitch=Math.max(-1.3,Math.min(1.3,orbit.pitch-(e.clientY-orbit.y)*.006));
+    }else angle=orbit.angle+(e.clientX-orbit.x)*.01;
+    paint();
+  };
+  canvas.onlostpointercapture=()=>orbit=null;
+}
 function mode(preview,live=false){
   if(ruler)stopRuler();
   if(floorsOpen&&(preview||live)) showLevels(false);

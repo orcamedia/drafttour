@@ -105,10 +105,14 @@ let loaded,active='plans',request=0;
 function loadTour(){
   if(!loaded){
     loaded=new Promise((resolve,reject)=>{
-      frame.onload=()=>{
+      frame.onload=async ()=>{
         const w=frame.contentWindow;
-        if(w.__view&&w.__kit) resolve(w);
-        else reject(Error('3D is unavailable in this browser. The plans and review still work offline.'));
+        // The frame can finish loading before the graphics device is ready.
+        try{
+          await w.tourReady;
+          if(w.__view&&w.__kit)return resolve(w);
+        }catch{ /* keep the plan and review available */ }
+        reject(Error('3D is unavailable in this browser. The plans and review still work offline.'));
       };
       frame.srcdoc=data.tour;
       data.tour=null;

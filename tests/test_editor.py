@@ -21,6 +21,14 @@ class EditorTests(unittest.TestCase):
 
 
     @unittest.skipUnless(shutil.which('node'), 'Node is needed to exercise the editor scripts')
+    def test_device_loss(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder:
+            page = Path(folder) / 'editor.html'
+            editor.write(model.load(root / 'projects/_starter/plan.yaml'), page)
+            subprocess.run(['node', root / 'tests/editor.cjs', page, 'device-loss'], check=True, timeout=30)
+
+    @unittest.skipUnless(shutil.which('node'), 'Node is needed to exercise the editor scripts')
     def test_export(self):
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder:

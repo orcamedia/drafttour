@@ -4,7 +4,7 @@ const nodes = {}, events = {};
 function node(id) {
   return nodes[id] ??= {insertAdjacentHTML(_,s){this.innerHTML+=s;},focus(){},setPointerCapture(){},getScreenCTM(){return {a:.1,inverse(){}};},style:{},classList:{contains:()=>false,toggle(){}},setAttribute(){},replaceChildren(){},click(){this.onclick();}};
 }
-const context=vm.createContext({
+const context=vm.createContext({AbortController,
   performance:{now:()=>0},requestAnimationFrame:cb=>{events.frame=cb;return 1;},cancelAnimationFrame(){},
   structuredClone,atob,console,setTimeout:()=>1,clearTimeout(){},document:{getElementById:node},window:{addEventListener(k,fn){const old=events[k];events[k]=e=>{old?.(e);fn(e);};}},events,
   DOMPoint:class{constructor(x,y){this.x=x;this.y=y;}matrixTransform(){return this;}},
@@ -14,6 +14,37 @@ const html=fs.readFileSync(process.argv[2],'utf8');
 for(const [,script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) vm.runInContext(script,context);
 if(process.argv[3]==='configure'){
   process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/configure.js','utf8'),context));
+  return;
+}
+if(process.argv[3]==='device-loss'){
+  vm.runInContext(`(async()=>{
+    const starts=[],frames=[],draft=plan,position={x:200,y:350,yaw:.3};
+    walking=true;view=position;
+    const next={dataset:{renderer:'webgpu'},hidden:false};
+    canvas.hidden=false;canvas.dataset={};
+    canvas.cloneNode=()=>next;
+    canvas.replaceWith=node=>assert.equal(node,next);
+    createRenderer=async (surface,{webgl})=>{
+      starts.push(webgl);
+      surface.dataset.renderer=webgl?'webgl':'webgpu';
+      const renderer={domElement:surface,backend:{isWebGPUBackend:!webgl},shadowMap:{},dispose(){this.disposed=true;}};
+      return {renderer,environment:{texture:{},dispose(){}}};
+    };
+    paint=()=>frames.push(renderer.domElement.dataset.renderer);
+    await renderModel();
+    const first=renderer;
+    await first.onDeviceLost({reason:'unknown'});
+    await first.onDeviceLost({reason:'unknown'});
+    assert.equal(first.disposed,true);
+    assert.equal(canvas,next);
+    assert.equal(typeof canvas.ondrop,'function');
+    assert.equal(typeof canvas.onpointerdown,'function');
+    assert.equal(plan,draft);
+    assert.equal(view,position);
+    assert.ok(walking && scene);
+    assert.deepEqual(starts,[false,true]);
+    assert.deepEqual(frames,['webgpu','webgl']);
+  })()`,context).catch(error=>{console.error(error);process.exitCode=1;});
   return;
 }
 if(process.argv[3]==='parametric'){

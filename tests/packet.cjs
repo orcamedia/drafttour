@@ -61,3 +61,20 @@ const approved=openPacket(reply.ctx.reply);
 assert.match(approved.get('status').textContent,/Approved by Test reviewer/);
 assert.equal(approved.get('payload').textContent,get('payload').textContent);
 assert.equal(approved.get('composer').hidden,true);
+
+// Loading the iframe is independent of requesting the GPU device.
+(async()=>{
+  const frame=get('iframe');
+  let ready,entered=false;
+  frame.contentWindow={tourReady:new Promise(resolve=>ready=resolve)};
+  get('scene').value='0';
+  const visit=get('visit').onclick();
+  const loaded=frame.onload();
+  await Promise.resolve();
+  assert.equal(entered,false);
+  Object.assign(frame.contentWindow,{__kit:{enter(){entered=true;}},__view:{}});
+  ready();
+  await loaded;
+  await visit;
+  assert.equal(entered,true);
+})().catch(error=>{console.error(error);process.exitCode=1;});
