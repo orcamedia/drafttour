@@ -72,7 +72,12 @@ if [[ -n "$check" ]]; then echo "Try it with: .venv/bin/python tests/app_window.
 echo "Disk image"
 ln -s /Applications "$work/image/Applications"
 image="dist/DraftTour-$version-$chip.dmg"
-hdiutil create -quiet -ov -volname DraftTour -srcfolder "$work/image" -format ULFO "$image"
+for try in 1 2 3; do                                       # hdiutil is known to fail for a moment ("Resource busy"), mostly on GitHub's Macs
+  if said=$(hdiutil create -ov -volname DraftTour -srcfolder "$work/image" -format ULFO "$image" 2>&1); then break; fi
+  echo "The disk image was not made, try $try of 3: ${said:-hdiutil gave no reason}"
+  if [[ $try == 3 ]]; then exit 1; fi
+  sleep $((try * 10))
+done
 if [[ "$sign_as" != - ]]; then codesign --sign "$sign_as" --timestamp "$image"; fi
 if [[ -n "${NOTARY_PROFILE:-}" ]]; then
   echo "Apple's check, usually a few minutes"
