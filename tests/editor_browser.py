@@ -3183,6 +3183,111 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_client_comments(self):
+        """The review file a client sends back is loaded in the editor: its comments are pinned on the plan and ticked off there."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            browser = launch(runtime)
+            context = browser.new_context(viewport={'width': 1440, 'height': 900})
+            errors = []
+            def opened(name):                               # from an address, so that the browser keeps what the page stores
+                editor.write(model.load(root / 'projects' / name / 'plan.yaml'), base / f'{name}.html')
+                page = context.new_page()
+                page.on('pageerror', errors.append)
+                page.route(f'http://{name}.test/', lambda r: r.fulfill(body=(base / f'{name}.html').read_text(encoding='utf-8'), content_type='text/html'))
+                page.goto(f'http://{name}.test/')
+                page.set_default_timeout(5000)
+                return page
+            def sent(page, review, name='review.json'):
+                (base / name).write_text(review if isinstance(review, str) else json.dumps(review), encoding='utf-8')
+                page.set_input_files('#commentsFile', str(base / name))
+            at = lambda page, x, y: page.evaluate('([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(drawing.getScreenCTM());return [p.x,p.y]}', [x, y])
+            hint = lambda page, text: expect(page.locator('#hint')).to_have_text(text)
+            pins = lambda page: page.locator('#drawing [data-comment]').count()
+            rows = lambda page: page.locator('#commentsList li').all_text_contents()
+            page = opened('_starter')
+            name = page.evaluate('all.name')
+            before = page.evaluate('yaml()')
+            note = lambda text, x, d, **more: dict(dict(floor=0, x=x, d=d, y=0, room='', wall=False, text=text), **more)
+            review = dict(plan=name, sign=dict(name=' Aisha ', decision='changes', at='2026-12-20', version='0123456789ab'), comments=[
+                note('Can the sofa face the window?', 2400.4, 3000, room='Living room'),
+                note('Tiles <b>up to the ceiling</b> on this wall', 4950, 1200, y=1400, room='Bathroom', wall=True),
+                note('A wardrobe here', 6400, 4500, room='Bedroom'),
+                note('', 1000, 1000), note('On a floor that is not there', 1000, 1000, floor=3), note('Far outside', 90000, 1000), 'not a comment'])
+            self.assertEqual([page.evaluate('$("commentsPanel").open'), page.text_content('#commentsBadge'), pins(page), page.is_hidden('#clearComments')], [False, '', 0, True])
+            page.click('#commentsPanel summary')
+            expect(page.locator('#commentsState')).to_have_text('Load the review file your client sent back to see the comments on the plan.')
+            # what the file holds that cannot be a comment is left out and counted
+            sent(page, review)
+            hint(page, '3 comments pinned on the plan · Tap a pin to read it · 4 could not be read')
+            expect(page.locator('#commentsState')).to_have_text('Changes requested by Aisha on 2026-12-20 · 3 comments · 4 could not be read')
+            self.assertEqual([page.text_content('#commentsBadge'), pins(page), page.text_content('#loadComments'), page.is_visible('#clearComments')], ['3 to do', 3, 'Load another', True])
+            self.assertEqual(rows(page), ['1. Can the sofa face the window?Living room', '2. Tiles <b>up to the ceiling</b> on this wallBathroom, wall', '3. A wardrobe hereBedroom'])
+            self.assertEqual(page.locator('#commentsList b').count(), 0)       # words of a client are text, never a part of the page
+            self.assertEqual(page.evaluate('review.comments[0]'), dict(floor=0, x=2400, d=3000, y=0, room='Living room', wall=False, text='Can the sofa face the window?', done=False))
+            # a tap on a pin reads it out, and selects nothing on the plan
+            page.mouse.click(*at(page, 4950, 1200))
+            hint(page, 'Comment 2 · Bathroom, wall · Tiles <b>up to the ceiling</b> on this wall')
+            self.assertEqual([page.evaluate('selected'), page.locator('#commentsList li[aria-current]').text_content()[:8], page.evaluate('past.length')], ['', '2. Tiles', 0])
+            # from the list the plan is centred on the comment
+            page.locator('#commentsList button').nth(2).click()
+            hint(page, 'Comment 3 · Bedroom · A wardrobe here')
+            self.assertEqual(page.evaluate('[cx,cy,reviewShown]'), [6400, 4500, 2])
+            page.click('#fit')
+            # a comment that is dealt with is ticked off: its pin turns grey and it is no longer counted
+            page.locator('#commentsList input').nth(2).check()
+            self.assertEqual([page.text_content('#commentsBadge'), page.locator('#commentsList li.done').count(), page.locator('#drawing [data-comment="2"] circle').get_attribute('fill')], ['2 to do', 1, '#6b7f8a'])
+            # pins show on every layer, and working on the plan goes on under them
+            page.click('#layer-rooms')
+            self.assertEqual(pins(page), 3)
+            page.click('#layer-objects')
+            page.evaluate('selected="items-0";refresh()')
+            page.keyboard.press('ArrowRight')
+            self.assertEqual([page.evaluate('past.length'), pins(page)], [1, 3])
+            page.click('#undo')
+            self.assertEqual(page.evaluate('yaml()'), before)                  # nothing of the review is in the plan
+            # the page opened again has the comments, with what was ticked off
+            page.close()
+            page = opened('_starter')
+            self.assertEqual([pins(page), page.text_content('#commentsBadge'), page.evaluate('review.comments.map(c=>c.done)')], [3, '2 to do', [False, False, True]])
+            # the same review loaded again keeps the ticks; files that are no review, or for another plan, change nothing
+            sent(page, review)
+            hint(page, '3 comments pinned on the plan · Tap a pin to read it · 4 could not be read')
+            self.assertEqual(page.evaluate('review.comments.map(c=>c.done)'), [False, False, True])
+            for text, said in ((dict(review, plan='Another house'), 'This review is for another plan: Another house.'), ('{not json', 'This file is not a review.'),
+                               (dict(plan=name), 'This file is not a review.'), (json.dumps(dict(review, pad='x' * 2_100_000)), 'This file is too large to be a review.')):
+                sent(page, text, 'other.json')
+                hint(page, said)
+                expect(page.locator('#commentsState')).to_have_text(said)
+                self.assertEqual([pins(page), page.evaluate('review.comments.length')], [3, 3])
+            # an approval says so; a review without comments has none to do
+            sent(page, dict(plan=name, comments=[], sign=dict(name='Aisha', decision='approved', at='2026-12-21', version='x')))
+            expect(page.locator('#commentsState')).to_have_text('Approved by Aisha on 2026-12-21 · 0 comments')
+            self.assertEqual([page.text_content('#commentsBadge'), pins(page)], ['None', 0])
+            # Clear takes them off, here and for the next time
+            sent(page, review)
+            page.once('dialog', lambda d: d.dismiss())
+            page.click('#clearComments')
+            self.assertEqual(pins(page), 3)
+            page.once('dialog', lambda d: d.accept())
+            page.click('#clearComments')
+            hint(page, 'Comments cleared')
+            self.assertEqual([pins(page), page.text_content('#commentsBadge'), page.evaluate('review'), page.evaluate('localStorage.getItem(reviewStore())')], [0, '', None, None])
+            page.close()
+            # several floors: a pin shows on its own floor, and its comment in the list brings that floor on screen
+            page = opened('reef-house')
+            name = page.evaluate('all.name')
+            page.click('#commentsPanel summary')
+            sent(page, dict(plan=name, comments=[note('Wider stairs', 3000, 3000, room='Hall'), note('A balcony door', 4000, 2500, floor=1, room='Bedroom', wall=True)]))
+            hint(page, '2 comments pinned on the plan · Tap a pin to read it')
+            upper = page.evaluate('models[1].title||"floor 2"')
+            self.assertEqual([page.evaluate('floor'), pins(page), page.locator('#drawing [data-comment="0"]').count(), rows(page)[1]], [0, 1, 1, f'2. A balcony doorBedroom, wall, {upper}'])
+            page.locator('#commentsList button').nth(1).click()
+            self.assertEqual([page.evaluate('floor'), pins(page), page.locator('#drawing [data-comment="1"]').count(), page.evaluate('[cx,cy]')], [1, 1, 1, [4000, 2500]])
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_room_details(self):
         """A room is renamed, given a short name and given tiles in the Rooms panel."""
         root = Path(__file__).resolve().parents[1]
