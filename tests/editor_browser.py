@@ -1931,7 +1931,7 @@ class EditorBrowser(unittest.TestCase):
         red, grey = (190, 60, 50), (120, 120, 120)
         for box in [(0, 0, 9000, 200), (0, 0, 200, 6000), (8800, 0, 9000, 6000), (0, 5800, 9000, 6000),
                     (4000, 200, 4150, 2500), (4000, 3400, 4150, 5800),          # between the living room and the rest
-                    (4150, 3000, 6000, 3150), (6900, 3000, 8800, 3150),         # between the kitchen and the bedroom
+                    (4150, 3000, 6000, 3150), (6900, 3000, 8800, 3150),         # between the kitchen and the bathroom
                     (1400, 200, 1500, 1300), (200, 1200, 1500, 1300)]:          # a closet with no way in
             pen.rectangle(at(*box), fill='black')
         def door(x, y, upright):
@@ -1954,7 +1954,7 @@ class EditorBrowser(unittest.TestCase):
                  dict(text='24 m2', box=[*at(1700, 3500), *at(2300, 3700)]),
                  dict(text='DINING', box=[*at(1600, 4900), *at(2600, 5200)]),           # open to the living room
                  dict(text='KITCHEN', box=[*at(5800, 1300), *at(7000, 1600)]),
-                 dict(text='BEDROOM', box=[*at(5800, 4300), *at(7000, 4600)])]
+                 dict(text='BATHROOM', box=[*at(5800, 4300), *at(7000, 4600)])]
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base = Path(folder)
             im.save(base / 'flat.png')
@@ -1972,7 +1972,8 @@ class EditorBrowser(unittest.TestCase):
             with page.expect_download() as download:
                 page.click('#export')
             draft = yaml.safe_load(download.value.path().read_text(encoding='utf-8'))
-            self.assertEqual(sorted(r['name'] for r in draft['rooms']), ['Bedroom', 'Dining', 'Kitchen', 'Living Room'])
+            self.assertEqual(sorted(r['name'] for r in draft['rooms']), ['Bathroom', 'Dining', 'Kitchen', 'Living Room'])
+            self.assertEqual([r['name'] for r in draft['rooms'] if r.get('floor') == 'tile'], ['Bathroom'])
             shape = {r['name']: r['shape'] for r in draft['rooms']}
             living, dining = (sorted({p[1] for p in shape[n]}) for n in ('Living Room', 'Dining'))
             self.assertEqual(living[-1], dining[0])             # cut across where they meet, in line with a wall face

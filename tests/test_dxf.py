@@ -342,6 +342,12 @@ class OfficeFloor(unittest.TestCase):
         self.assertEqual(given('HALL', 'OFFICE', 'OFFICE', 'OFFICE 1'), ['Hall', 'Office 1', 'Office 2', 'Office 3'])
         self.assertEqual(given('HALL', 'OFFICE 2', 'OFFICE 2', 'OFFICE 1'), ['Hall', 'Office 1', 'Office 2', 'Office 3'])
 
+    def test_wet_rooms_get_tiles(self):
+        for name in ('Bathroom 2', 'Ensuite', 'En-suite', 'WC', 'Toilet', 'Restroom', 'Powder Room', 'Laundry'): self.assertTrue(dxf.WET.search(name), name)
+        for name in ('Bedroom', 'Kitchen', 'Office', 'Newcastle', 'Hall'): self.assertFalse(dxf.WET.search(name), name)
+        editor = (ROOT / 'drafttour/editor/rooms.js').read_text(encoding='utf-8')
+        self.assertIn(f'const WET_ROOMS=/{dxf.WET.pattern}/i;', editor)     # pictures and CAD drawings go by the same words
+
 
 if __name__ == '__main__':
     unittest.main()
