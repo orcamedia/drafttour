@@ -200,11 +200,47 @@ function syncMeasure(o){
   $('selection').textContent=layer==='outline'?o.name+' · '+ringArea(plan.outline).toFixed(1)+' m² in all':o.room?Math.round(o.box[2]-o.box[0])+' × '+Math.round(o.box[3]-o.box[1])+' mm · '+areaOf(o.room).toFixed(2)+' m²':rulerLength(values.length)+' · Edit in mm';
   for(const [key,value] of Object.entries(values)) if($('m-'+key)) $('m-'+key).value=value;
 }
+// The name of a room, the short one the tour shows where space is tight, and its floor.
+function roomFields(room){
+  const now=room.floor||'', option=(v,text)=>'<option value="'+escapeText(v)+'"'+(v===now?' selected':'')+'>'+escapeText(text)+'</option>';
+  return '<label>Name<input id="r-name" maxlength="60" value="'+escapeText(room.name)+'"></label>'+
+    '<label>Short name<input id="r-short" maxlength="24" placeholder="Optional, for tight spaces" value="'+escapeText(room.short||'')+'"></label>'+
+    '<label>Floor<select id="r-floor">'+option('','As the rest of this floor')+option('tile','Tiles')+(now&&now!=='tile'?option(now,title(String(now))):'')+'</select></label>';
+}
+// A room under a new name. The tour visits it under that name, and a short name or drawing label written for the
+// old one goes: a label left empty to keep the name off the drawing stays. Returns what is wrong, or nothing.
+function renameRoom(i,name){
+  const room=plan.rooms[i], was=String(room.name), {short,label,...rest}=room, next={...rest,name,...(label===undefined||label?{}:{label})};
+  if(!name) return 'Give the room a name';
+  if((all.floors||[all]).some((f,n)=>f.rooms.some((r,j)=>(n!==floor||j!==i)&&String(r.name)===name))) return 'Another room is called '+name+' · Each room needs its own name';
+  const at=roomCentre(room);
+  if(String(roomCentre(next))!==String(at)) next.pin=at.map(Math.round); // the build chose where its name goes: it stays there
+  plan.rooms[i]=next;
+  if(all.tour) all.tour=all.tour.map(t=>t===was?name:t);
+  return '';
+}
+function wireRoom(o){
+  const text=id=>$(id).value.trim().replace(/\s+/g,' '), room=()=>plan.rooms[o.i];
+  const change=(fn,said)=>{const before=snapshot(), error=fn();if(!error) remember(before);refresh();$('hint').textContent=error||said();};
+  $('r-name').onchange=()=>{
+    const {name,short,label}=room();
+    if(text('r-name')===String(name)) return refresh();
+    change(()=>renameRoom(o.i,text('r-name')),()=>'Renamed to '+room().name+(short||label?' · Its '+[short&&'short name',label&&'drawing label'].filter(Boolean).join(' and ')+' for the old name '+(short&&label?'are':'is')+' removed':''));
+  };
+  $('r-short').onchange=()=>change(()=>{
+    const {short,...rest}=room();
+    plan.rooms[o.i]=text('r-short')?{...room(),short:text('r-short')}:rest;
+  },()=>room().short?room().name+' is '+room().short+' where space is tight':room().name+' has no short name');
+  $('r-floor').onchange=()=>change(()=>{
+    const {floor:had,...rest}=room(), kind=$('r-floor').value;
+    plan.rooms[o.i]=kind?{...room(),floor:kind}:rest;
+  },()=>room().floor==='tile'?room().name+' has tiles'+(plan.finishes?.floor?' · They show where this floor has no finish chosen in Materials':''):room().name+' has the floor of the rest');
+}
 function measureFields(o){
   if(layer==='services')return serviceFields(o);
   const input=k=>'<label>'+title(k)+'<input type="number" step="any" id="m-'+k+'"></label>';
   const keys=Object.keys(measureValues(o));
-  $('fields').innerHTML='<div class="numbers">'+keys.map(input).join('')+'</div>'+
+  $('fields').innerHTML=(o.room?roomFields(o.room):'')+'<div class="numbers">'+keys.map(input).join('')+'</div>'+
     (layer==='outline'?outlineButtons(o):o.shape?'<p>Drag a corner handle to change the shape.</p>':o.room?'<div class="row"><button id="extend">Add part</button>'+(o.room.rects.length>1?'<button id="remove">Remove part</button>':'')+'</div>':
       '<button id="remove">Delete dimension</button>')+(o.room?ceilingFields(o.room):'');
   syncMeasure(o);
@@ -238,7 +274,7 @@ function measureFields(o){
     syncMeasure(current()); historyButtons(); draw();
   };
   if(layer==='outline') return wireOutline();
-  if(o.room) wireCeiling(o);
+  if(o.room){wireRoom(o);wireCeiling(o);}
   if(o.shape) return;
   if(o.room) $('extend').onclick=()=>edit(()=>{
     const q=current(),[x,y,b,d]=q.box;

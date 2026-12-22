@@ -2107,6 +2107,91 @@ class EditorBrowser(unittest.TestCase):
             model.parse(yaml.safe_load(page.evaluate('planYaml()')), root / 'projects/_starter/plan.yaml')    # copies are plain objects of the plan
             browser.close()
 
+    def test_room_details(self):
+        """A room is renamed, given a short name and given tiles in the Rooms panel."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            browser = launch(runtime)
+            errors = []
+            def opened(name):
+                editor.write(model.load(root / 'projects' / name / 'plan.yaml'), base / 'editor.html')
+                page = browser.new_page(viewport={'width': 1440, 'height': 900})
+                page.on('pageerror', errors.append)
+                page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
+                page.set_default_timeout(5000)
+                page.click('#layer-rooms')
+                return page
+            def named(page, text, key='Enter'):
+                page.fill('#r-name', text)
+                page.press('#r-name', key)
+            def saved(page, name):
+                draft = yaml.safe_load(page.evaluate('planYaml()'))
+                model.parse(copy.deepcopy(draft), root / 'projects' / name / 'plan.yaml')  # it still builds
+                return draft
+            page = opened('_starter')
+            expect(page.locator('#r-name')).to_have_count(0)
+            page.select_option('#objects', label='Bedroom')
+            self.assertEqual(page.evaluate('[$("r-name").value,$("r-short").value,$("r-floor").value]'), ['Bedroom', 'Bed', ''])
+            named(page, '  Guest   room ')                  # spaces tidied; the short name was for the old one
+            expect(page.locator('#hint')).to_have_text('Renamed to Guest room · Its short name for the old name is removed')
+            self.assertEqual(page.evaluate('[plan.rooms[2].name,"short" in plan.rooms[2],plan.rooms[2].brightness,all.tour,past.length]'),
+                             ['Guest room', False, 1.35, ['Living room', 'Bathroom', 'Guest room'], 1])
+            expect(page.locator('#objects option:checked')).to_have_text('Guest room')
+            self.assertIn('Guest room', page.locator('#drawing').text_content())
+            for text, said in (('Bathroom', 'Another room is called Bathroom · Each room needs its own name'), ('', 'Give the room a name')):
+                named(page, text, 'Tab')
+                expect(page.locator('#hint')).to_have_text(said)
+                self.assertEqual(page.evaluate('[plan.rooms[2].name,$("r-name").value,past.length]'), ['Guest room', 'Guest room', 1])
+            named(page, 'Guest room')                       # the same name is no step to undo
+            self.assertEqual(page.evaluate('past.length'), 1)
+            page.fill('#r-short', 'Guest')
+            page.press('#r-short', 'Tab')
+            expect(page.locator('#hint')).to_have_text('Guest room is Guest where space is tight')
+            page.select_option('#r-floor', 'tile')
+            expect(page.locator('#hint')).to_have_text('Guest room has tiles')
+            page.click('#r-name')                           # typing a name leaves the plan alone
+            for key in ('End', 'Backspace', 'r', 'f', 'Delete'):
+                page.keyboard.press(key)
+            self.assertEqual(page.evaluate('[$("r-name").value,plan.rooms.length,past.length]'), ['Guest roorf', 3, 3])
+            page.keyboard.press('Enter')
+            expect(page.locator('#hint')).to_have_text('Renamed to Guest roorf · Its short name for the old name is removed')
+            named(page, "Director's office: 2")
+            expect(page.locator('#hint')).to_have_text("Renamed to Director's office: 2")
+            draft = saved(page, '_starter')
+            self.assertEqual([(r['name'], r.get('short'), r.get('floor')) for r in draft['rooms']],
+                             [('Living room', None, None), ('Bathroom', None, 'tile'), ("Director's office: 2", None, 'tile')])
+            self.assertEqual(draft['tour'], ['Living room', 'Bathroom', "Director's office: 2"])
+            page.select_option('#objects', label='Bathroom')
+            page.select_option('#r-floor', '')
+            expect(page.locator('#hint')).to_have_text('Bathroom has the floor of the rest')
+            self.assertNotIn('floor', saved(page, '_starter')['rooms'][1])
+            for _ in range(6):
+                page.click('#undo')
+            expect(page.locator('#undo')).to_be_disabled()
+            self.assertEqual(page.evaluate('[plan.rooms.map(r=>[r.name,r.short||"",r.floor||""]),all.tour]'),
+                             [[['Living room', '', ''], ['Bathroom', '', 'tile'], ['Bedroom', 'Bed', '']], ['Living room', 'Bathroom', 'Bedroom']])
+            page.close()
+            page = opened('reef-house')                     # a name on another floor is taken too, and the visiting order follows
+            page.select_option('#objects', label='Living room')
+            named(page, 'Landing')
+            expect(page.locator('#hint')).to_have_text('Another room is called Landing · Each room needs its own name')
+            at = page.evaluate('roomCentre(plan.rooms[0])')
+            named(page, 'Great room')
+            self.assertEqual(page.evaluate('[all.tour.indexOf("Great room"),all.tour.includes("Living room"),roomCentre(plan.rooms[0])]'), [1, False, at])
+            page.evaluate("()=>{edit(()=>{plan.rooms[0]={...plan.rooms[0],label:'GREAT ROOM',short:'Great'};plan.rooms[1]={...plan.rooms[1],label:''};});}")
+            page.select_option('#objects', label='Great room')
+            named(page, 'Lounge')                           # a label written for the old name goes with it
+            expect(page.locator('#hint')).to_have_text('Renamed to Lounge · Its short name and drawing label for the old name are removed')
+            page.select_option('#objects', label='Kitchen and dining · Part 2')
+            named(page, 'Kitchen')                          # an empty one keeps the name off the drawing
+            expect(page.locator('#hint')).to_have_text('Renamed to Kitchen · Its short name for the old name is removed')
+            draft = saved(page, 'reef-house')
+            self.assertEqual([(r['name'], r.get('label'), r.get('short')) for r in draft['floors'][0]['rooms'][:2]], [('Lounge', None, None), ('Kitchen', '', None)])
+            self.assertEqual(draft['tour'][1], 'Lounge')
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_find_rooms_again(self):
         """Find rooms fits the rooms to walls that changed, and keeps their names and settings."""
         root = Path(__file__).resolve().parents[1]
