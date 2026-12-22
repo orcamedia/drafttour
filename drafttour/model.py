@@ -561,6 +561,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
                 opts['seats'] = 0
         if opts.get('chairs', 'office') not in ('office', 'dining'): bad.append(f'{w} ({t}): chairs must be office or dining')
         if 'computer' in o and (t != 'desk' or got or o['computer'] not in ('monitor', 'laptop')): bad.append(f'{w} ({t}): computer must be monitor or laptop, on a desk without a model')
+        if opts.get('computer') == 'monitor': del opts['computer']          # what a desk has anyway, so the plan keeps its light
         if opts.get('material', 'oak') not in MATERIALS: bad.append(f'{w} ({t}): unknown material "{opts["material"]}". Available: {", ".join(MATERIALS)}')
         added, angle = bool(o.get('added')), o.get('angle', 0)
         mid = ((at[0] + at[2]) / 2, (at[1] + at[3]) / 2)

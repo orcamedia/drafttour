@@ -44,9 +44,9 @@ class PlanTests(unittest.TestCase):
 
     def test_laptop_on_a_desk(self):
         desk = dict(type='desk', at=[3500, 4900, 4750, 5530])
-        for value in ('laptop', 'monitor'):
+        for value, kept in (('laptop', 'laptop'), ('monitor', None)):
             self.raw['items'] = [dict(desk, computer=value)]
-            self.assertEqual(web.data(self.load(), self.load().floors)['items'][0]['computer'], value)
+            self.assertEqual(web.data(self.load(), self.load().floors)['items'][0].get('computer'), kept)
         for item in (dict(desk, computer='tablet'), dict(desk, computer=['laptop']), dict(desk, type='table', computer='laptop'), dict(desk, model='wooden_table', computer='laptop')):
             self.raw['items'] = [item]
             with self.subTest(item=item), self.assertRaisesRegex(model.PlanError, 'computer must be'):
