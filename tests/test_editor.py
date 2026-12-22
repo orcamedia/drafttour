@@ -3,6 +3,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 import yaml
 
@@ -19,6 +20,41 @@ class EditorTests(unittest.TestCase):
             with self.subTest(change=change), self.assertRaisesRegex(model.PlanError, 'finishes'):
                 model.parse(dict(raw, finishes={'floor': {**valid, **change}}), src)
 
+
+    def test_every_script_is_loaded_once(self):
+        found = editor.scripts()
+        names = [name for name, _ in found]
+        self.assertEqual(len(names), len(set(names)))
+        self.assertEqual(names[-1], 'app')                     # it starts the editor, so it comes last
+        for name, file in found:
+            self.assertTrue(file.is_file(), name)
+        self.assertEqual({file for _, file in found if file.parent == editor.EDITOR}, set(editor.EDITOR.glob('*.js')))
+        self.assertEqual((editor.EDITOR / 'index.html').read_text(encoding='utf-8').count('<!--scripts-->'), 1)
+
+    @unittest.skipUnless(shutil.which('node'), 'Node is needed to exercise the editor scripts')
+    def test_a_new_tool_is_only_a_new_file(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder:
+            copy = Path(folder) / 'editor'
+            shutil.copytree(editor.EDITOR, copy)
+            # named nowhere else. Each uses a function of hold.js, which editor.py names, and says that it ran
+            for name in ('zebra', 'aardvark'):
+                (copy / f'{name}.js').write_text(f"if(typeof isHeld!=='function') throw new Error('{name} came too early');\nconsole.error('{name} is loaded');\n", encoding='utf-8')
+            page = Path(folder) / 'editor.html'
+            with mock.patch.object(editor, 'EDITOR', copy):
+                names = [name for name, _ in editor.scripts()]
+                editor.write(model.load(root / 'projects/_starter/plan.yaml'), page)
+            self.assertEqual(names, [*editor.ORDER, 'aardvark', 'zebra', 'app'])
+            text = page.read_text(encoding='utf-8')
+            self.assertNotIn('<!--scripts-->', text)
+            begins = lambda name: text.index('<script>' + (copy / f'{name}.js').read_text(encoding='utf-8')[:200])
+            self.assertLess(begins(editor.ORDER[-1]), begins('aardvark'))
+            self.assertLess(begins('aardvark'), begins('zebra'))
+            self.assertLess(begins('zebra'), begins('app'))
+            ran = subprocess.run(['node', root / 'tests/editor.cjs', page], capture_output=True, text=True, encoding='utf-8', timeout=60)
+            self.assertEqual(ran.returncode, 0, ran.stderr[-600:])
+            self.assertEqual([line for line in ran.stderr.split('\n') if line.endswith('is loaded')], ['aardvark is loaded', 'zebra is loaded'])
+            self.assertIn('rooms:', ran.stdout)                # the editor still works with them in the page
 
     @unittest.skipUnless(shutil.which('node'), 'Node is needed to exercise the editor scripts')
     def test_device_loss(self):

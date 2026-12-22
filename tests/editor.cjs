@@ -12,10 +12,6 @@ const context=vm.createContext({AbortController,
 });
 const html=fs.readFileSync(process.argv[2],'utf8');
 for(const [,script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) vm.runInContext(script,context);
-if(process.argv[3]==='configure'){
-  process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/configure.js','utf8'),context));
-  return;
-}
 if(process.argv[3]==='device-loss'){
   vm.runInContext(`(async()=>{
     const starts=[],frames=[],draft=plan,position={x:200,y:350,yaw:.3};
@@ -47,71 +43,29 @@ if(process.argv[3]==='device-loss'){
   })()`,context).catch(error=>{console.error(error);process.exitCode=1;});
   return;
 }
-if(process.argv[3]==='parametric'){
-  process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/parametric.js','utf8'),context));
-  return;
-}
-if(process.argv[3]==='cabinetry'){
-  process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/cabinetry.js','utf8'),context));
-  return;
-}
-if(process.argv[3]==='services'){
-  process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/services.js','utf8'),context));
-  return;
-}
-if(process.argv[3]==='options'){
-  for(const id of ['designDialog','designChanges','optionsDialog','optionsChanges']){
-    assert.equal(html.split('id="'+id+'"').length,2,'Expected exactly one '+id);
-  }
-  context.reopen=process.argv[4]==='reopen';
-  process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/options.js','utf8'),context));
-  return;
-}
-if(process.argv[3]==='ruler'){
-  process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/ruler.js','utf8'),context));
-  return;
-}
-if(process.argv[3]==='materials'){
-  context.textures=process.argv.slice(4).map(path=>'data:image/jpeg;base64,'+fs.readFileSync(path,'base64'));
-  vm.runInContext(fs.readFileSync(__dirname+'/materials.js','utf8'),context)
-    .then(draft=>process.stdout.write(draft)).catch(e=>{console.error(e);process.exitCode=1;});
-  return;
-}
-if(process.argv[3]==='pricing'){
-  process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/pricing.js','utf8'),context));
-  return;
-}
-if(process.argv[3]==='drafting'){
-  process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/drafting.js','utf8'),context));
-  return;
-}
-if(process.argv[3]==='sketch'){
-  process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/sketch.js','utf8'),context));
-  return;
-}
-if(process.argv[3]==='scan'){
-  context.sourceScan=JSON.parse(fs.readFileSync(__dirname+'/../examples/room-scan.json','utf8'));
-  Object.assign(context,{
-    Image:class{width=800;height=600;async decode(){}},
-    URL:{createObjectURL:()=>'blob:photo',revokeObjectURL(){}}
-  });
-  vm.runInContext(fs.readFileSync(__dirname+'/scan.js','utf8'),context)
+const tool=process.argv[3];
+if(tool){
+  // A tool's test is tests/<tool>.js, and it runs without a line here. Only what a test needs beforehand is named.
+  const before={
+    options(){
+      for(const id of ['designDialog','designChanges','optionsDialog','optionsChanges']){
+        assert.equal(html.split('id="'+id+'"').length,2,'Expected exactly one '+id);
+      }
+      context.reopen=process.argv[4]==='reopen';
+    },
+    materials(){context.textures=process.argv.slice(4).map(path=>'data:image/jpeg;base64,'+fs.readFileSync(path,'base64'));},
+    scan(){
+      context.sourceScan=JSON.parse(fs.readFileSync(__dirname+'/../examples/room-scan.json','utf8'));
+      Object.assign(context,{
+        Image:class{width=800;height=600;async decode(){}},
+        URL:{createObjectURL:()=>'blob:photo',revokeObjectURL(){}}
+      });
+    },
+    generate(){context.navigator={clipboard:{async writeText(value){this.saved=value;}}};}
+  };
+  if(Object.hasOwn(before,tool)) before[tool]();
+  Promise.resolve(vm.runInContext(fs.readFileSync(__dirname+'/'+tool+'.js','utf8'),context))   // some tests answer later
     .then(result=>process.stdout.write(result)).catch(error=>{console.error(error);process.exitCode=1;});
-  return;
-}
-if(['assistant','generate'].includes(process.argv[3])){
-  if(process.argv[3]==='generate')context.navigator={clipboard:{async writeText(value){this.saved=value;}}};
-  vm.runInContext(fs.readFileSync(__dirname+'/'+process.argv[3]+'.js','utf8'),context)
-    .then(result=>process.stdout.write(result)).catch(error=>{console.error(error);process.exitCode=1;});
-  return;
-}
-if(process.argv[3]==='themes'){
-  process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/themes.js','utf8'),context));
-  return;
-}
-if(process.argv[3]==='furnish'){
-  const result=vm.runInContext(fs.readFileSync(__dirname+'/furnish.js','utf8'),context);
-  process.stdout.write(result);
   return;
 }
 const draft=vm.runInContext(`
