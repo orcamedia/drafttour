@@ -878,6 +878,10 @@ class EditorBrowser(unittest.TestCase):
             until(lambda: 'cactus.webp' in kept(), 'the picture of an added model was not kept')
             page.set_input_files('#files', [dict(name='cactus.glb', mimeType='model/gltf-binary', buffer=(shelf.library / 'models/cactus.glb').read_bytes())])
             expect(page.locator('#status')).to_have_text('1 was there already.')
+            dropped = page.evaluate_handle("bytes=>{const t=new DataTransfer();t.items.add(new File([new Uint8Array(bytes)],'dropped.glb'));return t;}", list(b'glTF' + bytes(40)))
+            page.dispatch_event('#add', 'drop', dict(dataTransfer=dropped))            # dropped on the page
+            expect(page.locator('#status')).to_have_text('1 file was not added.')
+            expect(page.locator('#said')).to_have_text('dropped.glb: this is not a glTF 2 binary file')
 
             # what the studio notes about a model
             card('cactus').click()

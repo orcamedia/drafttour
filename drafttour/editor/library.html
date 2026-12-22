@@ -306,8 +306,13 @@ $('chooseFolder').onclick=()=>$('folder').click();
 $('stop').onclick=()=>{stopped=true;$('stop').hidden=true;};
 for(const id of ['files','folder']) $(id).onchange=e=>{const chosen=picked(e.target);e.target.value='';if(chosen.length) take(chosen);};
 async function dropped(transfer){ // what was dropped, with the folder each file was in: folders are read to their end
-  const entries=[...transfer.items||[]].map(i=>i.webkitGetAsEntry?.()).filter(Boolean),out=[];
-  if(!entries.length) return [...transfer.files].map(file=>({file,folder:''}));
+  const out=[],folders=[];
+  if(!transfer.items?.length) return [...transfer.files].map(file=>({file,folder:''}));
+  for(const item of transfer.items){ // asked now: when the drop is over, the list is empty
+    const entry=item.webkitGetAsEntry?.();
+    if(entry?.isDirectory) folders.push(entry);
+    else{const file=item.getAsFile();if(file) out.push({file,folder:''});}
+  }
   const walk=async(entry,folder)=>{
     if(out.length>4000) return;
     if(entry.isFile) return void out.push({file:await new Promise((resolve,reject)=>entry.file(resolve,reject)),folder});
@@ -315,10 +320,10 @@ async function dropped(transfer){ // what was dropped, with the folder each file
     for(;;){ // a folder is handed over in parts
       const part=await new Promise((resolve,reject)=>reader.readEntries(resolve,reject));
       if(!part.length) break;
-      for(const e of part) await walk(e,folder+entry.name+'/');
+      for(const e of part) await walk(e,folder+entry.name+'/').catch(()=>{}); // a file that cannot be read is left out, the others stay
     }
   };
-  for(const entry of entries) await walk(entry,'').catch(()=>{});
+  for(const entry of folders) await walk(entry,'').catch(()=>{});
   return out;
 }
 addEventListener('dragover',e=>{e.preventDefault();if(!$('one').open)$('add').classList.add('over');});
