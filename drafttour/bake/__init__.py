@@ -61,6 +61,8 @@ def floor_light(m, floors, project, bake, samples, job=None):
     if not any(d.get('screen') for d in plan['doors']): drawn = re.sub(r'/\*\+\*/.*?/\*-\*/', '', drawn)
     if not plan.get('lowWalls'):
         drawn = re.sub(r'/\*low\*/.*?/\*endLow\*/', '', drawn, flags=re.S)
+    if not any(item.get('computer') == 'laptop' for item in plan['items']):
+        drawn = re.sub(r'/\*laptop\*/.*?/\*endLaptop\*/', '', drawn, flags=re.S)
     key = hashlib.sha256((text + drawn).encode()).hexdigest()[:16]
     kept = project / 'light' / (f'light-{m.level + 1}.js' if m.level else 'light.js')
     if bake:

@@ -45,6 +45,12 @@
     assert.equal(scene.parts.length-empty,furnitureBoards(item).length);
     assert.ok(scene.parts.every(p=>p.geo.attributes.position.array.every(Number.isFinite)));
   }
+  const desk=computer=>buildScene(THREE,{...M,items:ownItems([{type:'desk',x:3000,d:3000,w:1200,l:600,turn:0,angle:0,computer}])});
+  const tops=[undefined,'laptop'].map(c=>{ // how high the screen reaches: a laptop is lower than a monitor
+    const high=desk(c).parts.filter(p=>p.mat==='screen').flatMap(p=>[...p.geo.attributes.position.array].filter((_,k)=>k%3===1));
+    return Math.max(...high);
+  });
+  assert.ok(tops[0]>1.2&&tops[1]>.9&&tops[1]<1,tops.join());
   assert.ok(offlineTour().includes('"parametric":{"panel":36'));
   return yaml();
 })()

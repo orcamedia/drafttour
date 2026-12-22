@@ -163,7 +163,7 @@ walking routes work as before.
 `oven_unit` has a hob, `tall_oven` a microwave, and `wardrobe` is 900 wide, so put several in a row.
 
 `type` decides the symbol on the drawing; `chair` always needs a model. For a table or bar with separate seats, give it
-`seats: 0`.
+`seats: 0`. A desk without a model has a monitor on it; `computer: laptop` puts an open laptop there instead.
 
 **Small things** use `type: decor`. They show in the tour, stay off the drawing and are never in the way of walking. Pendants and
 fans hang from the ceiling, and pictures, mirrors and wall units on the wall, at a height you can change with `above_floor`. For something
