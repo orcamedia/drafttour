@@ -98,7 +98,9 @@ def missing():
 
 
 NODE = '/usr/local/bin/node', '/opt/homebrew/bin/node'
-BLENDER = '/Applications/Blender.app/Contents/MacOS/Blender', r'C:\Program Files\Blender Foundation\Blender\blender.exe'
+# On Windows the installer puts each version in a folder of its own, such as Blender 5.2: the newest one is taken.
+BLENDER = ('/Applications/Blender.app/Contents/MacOS/Blender', r'C:\Program Files\Blender Foundation\Blender\blender.exe',
+           *sorted(map(str, Path(r'C:\Program Files\Blender Foundation').glob('Blender*/blender.exe')), reverse=True))
 STEPS = dict(atlas='walls and furniture', floor='floor', ceil='ceiling', small='small parts', atlas0='walls without the added furniture', floor0='floor without the added furniture')
 
 
