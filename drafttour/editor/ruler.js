@@ -193,7 +193,10 @@ function setupRuler(){
   };
   rulerUI();
   $('rulerUnits').onchange=()=>{draw();if(current()?.dim)syncMeasure(current());};
-  drawing.onpointerleave=()=>{if(ruler){ruler.hover=null;rulerPaint();}};
+  drawing.onpointerleave=()=>{
+    pointerAt=null; // paste then goes to the middle of the view
+    if(ruler){ruler.hover=null;rulerPaint();}
+  };
 }
 
 // The round handles on the dimension line edit its span. The orange anchors

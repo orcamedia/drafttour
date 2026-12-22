@@ -288,7 +288,7 @@ drawing.onpointerdown=e=>{
   if(tracing) return tracePoint(point(e));
   if(serviceTool&&layer==='services')return servicePick(e);
   if(ruler)return rulerPick(e);
-  const handle=e.target.dataset?.handle, hit=e.target.closest('[data-id]')?.dataset.id||'';
+  const handle=e.target.dataset?.handle, hit=handle?'':e.target.closest('[data-id]')?.dataset.id||'';
   if(layer==='objects'&&!handle&&(e.shiftKey||e.metaKey||e.ctrlKey)) return pickMore(e);
   const together=!handle&&group().some(o=>o.id===hit); // one of several: they move as one
   if(!handle){selected=hit;group();}
@@ -302,6 +302,8 @@ drawing.onpointerdown=e=>{
   refresh();
 };
 drawing.onpointermove=e=>{
+  const under=point(e);
+  pointerAt=[under.x,under.y];
   if(ruler){
     if(!ruler.done){ruler.hover=rulerPoint(e);rulerPaint();}
     return;
@@ -377,8 +379,6 @@ function finishDrag(cancel){
   if(settle) return settleOutline(selected);
   refresh();
 }
-drawing.addEventListener('pointermove',e=>{const p=point(e);pointerAt=[p.x,p.y];});
-drawing.addEventListener('pointerleave',()=>{pointerAt=null;});
 drawing.onpointercancel=e=>{
   stairHold=null;if(drag?.id===e.pointerId) finishDrag(true);};
 drawing.onlostpointercapture=e=>{
