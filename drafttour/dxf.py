@@ -767,6 +767,11 @@ def find_doors(raw, walls, gaps, windows, warn):
 
 
 # ---------- rooms
+
+# Rooms that get a tiled floor from their name. editor/rooms.js has the same words
+WET = re.compile(r'bath|toilet|\bwc\b|shower|en-?suite|laundry|wash|restroom|powder', re.I)
+
+
 def parts(g):
     return [p for p in getattr(g, 'geoms', [g]) if p.geom_type == 'Polygon' and p.area > 1]
 
@@ -1280,7 +1285,7 @@ def write(m, name, folder):
     L += ['', 'rooms:']
     for r in m.rooms:
         q = r.rects[0]
-        tile = ', floor: tile' if re.search(r'bath|toilet|\bwc\b|shower|ensuite|laundry|wash', r.name, re.I) else ''
+        tile = ', floor: tile' if WET.search(r.name) else ''
         if r.shape:
             L.append(f'  - {{name: {quote(r.name)}, shape: [{", ".join(f"[{x - ox}, {y - oy}]" for x, y in r.shape)}]{tile}}}')
             continue

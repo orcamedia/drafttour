@@ -943,7 +943,8 @@ You can undo the import. Choose **Save** in Studio, or **Export YAML** in an edi
   A space with two room names in it, such as a waiting area open to a workspace, is cut in two where it is
   narrowest between them, in line with a wall or door face where it can be.
   A space with no door and no name, such as a shower behind a glass screen, is left out. Rooms without a name are
-  called Room 1, Room 2 and so on.
+  called Room 1, Room 2 and so on. Rooms named as a bathroom, toilet, shower, laundry or the like get a tiled floor;
+  change it in the plan with `floor`.
   If the scale turns out a little off, select a wall whose length you know, type it under **True length of the
   selected wall** and choose **Correct scale**. The whole draft and the image under it take the new scale;
   furniture moves along and keeps its size.

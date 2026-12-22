@@ -59,6 +59,8 @@ function openSpaces(plan,shut=()=>false,reach=0){
   };
   return {piece,pieces,closed,nx,ny,at,ci,cj,cell,x0,y0,faces,outlineOf,hasDoor};
 }
+// Rooms that get a tiled floor from their name. dxf.py has the same words.
+const WET_ROOMS=/bath|toilet|\bwc\b|shower|en-?suite|laundry|wash|restroom|powder/i;
 function findRooms(plan,labels=[]){
   const spaces=openSpaces(plan), {pieces,cell,outlineOf,hasDoor}=spaces;
   // Names: words that read as a name, not a size or a note; a name has at most three words. Reading sometimes
@@ -87,7 +89,7 @@ function findRooms(plan,labels=[]){
     let name=best?.name||'Room '+(i+1), n=2;
     while(used.has(name)) name=(best?.name||'Room')+' '+n++;
     used.add(name);
-    return {name,shape:r.shape};
+    return {name,shape:r.shape,...(WET_ROOMS.test(name)?{floor:'tile'}:{})};
   });
 }
 // The rooms of a plan found again after its walls changed. Each room stays with the space most like it and keeps its
