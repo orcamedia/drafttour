@@ -8,7 +8,7 @@ from pathlib import Path
 
 import yaml
 
-from plan2tour import bake, model, web
+from drafttour import bake, model, web
 
 ROOT = Path(__file__).resolve().parents[1]
 NODE = shutil.which('node') or next((p for p in bake.NODE if Path(p).exists()), None)
@@ -25,7 +25,7 @@ class BakeDoors(unittest.TestCase):
             home = Path(folder)
             (home / 'plan.json').write_text(json.dumps(web.data(m, m.floors)), encoding='utf-8')
             (home / 'models.json').write_text('{}', encoding='utf-8')
-            subprocess.run([NODE, ROOT / 'plan2tour/bake/export.js', home / 'plan.json', home], check=True, timeout=60)
+            subprocess.run([NODE, ROOT / 'drafttour/bake/export.js', home / 'plan.json', home], check=True, timeout=60)
             scene = json.loads((home / 'scene.json').read_text(encoding='utf-8'))
         leaves = sum(bool(p.get('leaf')) for p in scene['panels'])
         return [sum(bool(p.get('free')) for p in scene[k]) for k in ('panels', 'parts')], leaves

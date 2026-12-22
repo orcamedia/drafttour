@@ -10,7 +10,7 @@
   .venv/bin/python build.py --new "Acme House" --dxf plan.dxf    start from a client's CAD drawing
   .venv/bin/python build.py --new "Acme House" --pdf plan.pdf --scale 100    the same from a PDF made by a CAD program
 
-Projects are kept in Documents/Plan2tour/projects. For another place, set PLAN2TOUR_HOME, or add --projects some/folder to any of these.
+Projects are kept in Documents/DraftTour/projects. For another place, set DRAFTTOUR_HOME, or add --projects some/folder to any of these.
 """
 import argparse
 import os
@@ -18,8 +18,8 @@ import re
 import shutil
 import sys
 from pathlib import Path
-from plan2tour import check, dxf, firm, model, output, pdf, pdf_lines, places, serve
-from plan2tour.workspace import HOME
+from drafttour import check, dxf, firm, model, output, pdf, pdf_lines, places, serve
+from drafttour.workspace import HOME
 
 
 def main():
@@ -52,7 +52,7 @@ def main():
     ap.add_argument('--pages-repo', metavar='OWNER/REPOSITORY', help='with --studio: the GitHub Pages repository that tours may be published to. Without it, publishing is off')
     ap.add_argument('--vr', action='store_true', help='show the built tour to a headset in the same Wi-Fi')
     ap.add_argument('--projects', metavar='DIR', type=Path, help='folder that holds the projects, instead of the usual one')
-    ap.add_argument('--serve', metavar='PORT', type=int, nargs='?', const=8080, help='run Studio for a team on this port of a server. The password comes from PLAN2TOUR_PASSWORD')
+    ap.add_argument('--serve', metavar='PORT', type=int, nargs='?', const=8080, help='run Studio for a team on this port of a server. The password comes from DRAFTTOUR_PASSWORD')
     ap.add_argument('--app', action='store_true', help=argparse.SUPPRESS)      # used by the Mac app with --studio
     a = ap.parse_args()
     if a.room and not (a.render or a.panorama):
@@ -65,9 +65,9 @@ def main():
     except places.NoAccess as error:
         sys.exit(str(error))
     if a.serve:
-        from plan2tour import studio, team
+        from drafttour import studio, team
         try:
-            return studio.serve_team(shelf, os.environ.get('PLAN2TOUR_PASSWORD', ''), a.serve)
+            return studio.serve_team(shelf, os.environ.get('DRAFTTOUR_PASSWORD', ''), a.serve)
         except (team.TeamError, studio.StudioError, OSError) as error:
             sys.exit(str(error))
     if (a.dxf or a.pdf) and not a.new:
@@ -99,7 +99,7 @@ def main():
                 if a.pdf:
                     data = a.pdf.expanduser().read_bytes()
                     if not pdf.page(data, a.page)['lines']:
-                        sys.exit('This page has no lines to read: it is a scan or a photo. Use Import in Studio, or trace it. Agents: see "Remake" in .agents/skills/plan2tour-import/SKILL.md')
+                        sys.exit('This page has no lines to read: it is a scan or a photo. Use Import in Studio, or trace it. Agents: see "Remake" in .agents/skills/drafttour-import/SKILL.md')
                     m = pdf_lines.read(data, a.pdf.name, a.page, crop, a.scale, kinds)
                 else:
                     m = dxf.read(a.dxf.expanduser(), a.units, kinds)
@@ -120,7 +120,7 @@ def main():
     if a.studio and not a.project:
         if a.draft:
             ap.error('--draft needs the project it belongs to')
-        from plan2tour import studio
+        from drafttour import studio
         try:
             return studio.run(shelf, a.pages_repo, app=a.app)
         except (studio.StudioError, OSError) as error:
@@ -147,7 +147,7 @@ def main():
     except model.PlanError as e:
         sys.exit(str(e))
     if a.studio:
-        from plan2tour import studio
+        from drafttour import studio
         try:
             return studio.run(shelf if project.parent in shelf.roots() else places.Shelf(project.parent, firm=shelf.firm), a.pages_repo, project.name, m)
         except (studio.StudioError, OSError) as error:
@@ -159,14 +159,14 @@ def main():
     firm.use(m, profile)
     out.mkdir(parents=True, exist_ok=True)
     if a.render or a.panorama:
-        from plan2tour import render
+        from drafttour import render
         try:
             shots = render.run(m, out/'renders', a.room, a.render, a.panorama, a.render_width, a.render_samples)
         except (render.RenderError, OSError) as error:
             sys.exit(f'Render failed: {error}')
         print(f'  {len(shots)} room images: {out / "renders/gallery.html"}')
     if a.edit:
-        from plan2tour import editor
+        from drafttour import editor
         editor.write(m, out / 'editor.html', profile=profile)
     stem = a.project.strip('_')
     try:

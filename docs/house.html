@@ -113,6 +113,47 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 //   part   small or round pieces, lit per corner
 //   lamp   glowing faces, lights the light sources used by the bake
 // A panel with cut shows only that part of it: the corners as [along u, along v] from 0 to 1.
+/*parametric*/
+// Local bounds in millimetres. Front is +z. The editor projects these same
+// boards for its preview, without allocating a WebGL context per change.
+function furnitureBoards({type,w,l,height:h,material='oak',parametric:p}){
+  const boards=[], t=p.panel, x=w/2, z=l/2;
+  const add=(a,b,c,d,e,f,mat=material)=>boards.push({mat,a,b,c,d,e,f});
+  function legs(high,side,inset){
+    if(!high)return;
+    for(const v of [-z+inset,z-inset-side])for(const u of [-x+inset,x-inset-side])
+      add(u,u+side,0,high,v,v+side,type==='table'?material:'black');
+  }
+  if(type==='table'){
+    legs(h-t,p.leg,p.inset);
+    add(-x,x,h-t,h,-z,z);
+    return boards;
+  }
+  legs(p.feet,36,24);
+  const cw=(w-t)/p.columns, ch=(h-p.feet-t)/p.rows;
+  // Full-width shelves with short vertical webs between them. Doors fill
+  // the lower cells first. Each drawer insert has two recessed pulls.
+  for(let r=0;r<p.rows;r++){
+    const y=p.feet+r*ch;
+    add(-x,x,y,y+t,-z,z);
+    for(let col=0;col<=p.columns;col++){
+      const u=-x+col*cw;
+      add(u,u+t,y+t,y+ch,-z,z);
+      const n=r*p.columns+col;
+      if(col===p.columns||n>=p.doors+p.drawers)continue;
+      const count=n<p.doors?1:2, step=(ch-t)/count;
+      for(let j=0;j<count;j++){
+        const bottom=y+t+j*step, top=bottom+step;
+        const mid=count===1?u+cw-22:u+(cw+t)/2;
+        add(u+t+2,u+cw-2,bottom+2,top-2,z-t-6,z-6);
+        add(mid-12,mid+12,top-21,top-13,z-6,z,'black');
+      }
+    }
+  }
+  add(-x,x,h-t,h,-z,z);
+  return boards;
+}
+/*endParametric*/
 function buildScene(T, PLAN) {
 const M = v => v / 1000, CEIL = M(PLAN.ceil), DH = M(PLAN.doorH), PI = Math.PI;
 const MATS = { // c colour, t texture, r roughness, m metalness
@@ -269,7 +310,8 @@ const MAKE = {
   screen: w => { box('black', 0, 1.485, 0, w, .67, .05); box('screen', 0, 1.485, .027, w - .03, .64, .006); },
   plant: (w, l, o) => plant(o.size || w / .48, M(o.above_floor || 0), o.above_floor ? .4 : .34),
 };
-for (const i of PLAN.items) { cur = i.added ? 'style' : 'base'; at(M(i.x), 0, M(i.d), i.turn * PI / 2 - i.angle * PI / 180, () => MAKE[i.type](M(i.w), M(i.l), i)); }
+for (const i of PLAN.items) { cur = i.added ? 'style' : 'base'; at(M(i.x), 0, M(i.d), i.turn * PI / 2 - i.angle * PI / 180, () => /*parametric*/i.parametric ? furnitureBoards(i).forEach(({mat,a,b,c,d,e,f}) =>
+  bar(mat,M(a),M(b),M(c+(i.above_floor||0)),M(d+(i.above_floor||0)),M(e),M(f))) : /*endParametric*/MAKE[i.type](M(i.w), M(i.l), i)); }
 
 // ---------- ceiling fittings (assumed, see model.py). Shown when walking, they light the model in every view
 cur = 'ceil'; let C = CEIL;
@@ -458,7 +500,7 @@ function finishUV(T,geo){
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   return geo;
 }
-</script><script>// Furniture shown with a model (plan2tour/models.py). Used by the web tour, the editor and the light bake, like scene.js.
+</script><script>// Furniture shown with a model (drafttour/models.py). Used by the web tour, the editor and the light bake, like scene.js.
 // MODELS holds each model once. A plan can place it many times, and every copy shares the same numbers.
 const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 // Opens deflated bytes (RFC 1951). Browsers can do this too, but only later, and the first picture should not wait.
@@ -1215,7 +1257,7 @@ const card = r => { sel = r; $('card').hidden = !r; $('room').value = r ? ROOMS.
 const setMode = m => { releaseInputs(); halt(); ride = null; if (climb) { land(); [me.x, me.d] = near(me.x, me.d); } if (m !== 'tour') tour = null; if (m === 'walk' || m === 'tour') { meas = false; pts = []; card(null); goal = null; mode = 'walk'; say(m === 'tour' ? '' : `Drag to look around. Tap a door to open or close it, tap the floor to walk there, or use the joysticks${matchMedia('(pointer:coarse)').matches ? '' : ' or W A S D'}.`); if (m === 'tour') startTour(); } else { const from = mode; mode = m; say(meas ? 'Tap two points to measure' : ''); if (from === 'walk') V = fit(m === 'plan' ? { ...PLANV, el: 1.2 } : { ...HOME, span: HOME.span * .65 }); tween(fit(m === 'plan' ? PLANV : HOME)); } apply(); };
 const face = (x, d) => Math.atan2(-(x - me.x), -(d - me.d));
 const enter = r => { setMode('walk'); setFloor(r.f.i); [me.x, me.d] = near(...r.spot); me.yaw = face(...r.look); me.pitch = -Math.min(.32, Math.atan2(500, Math.hypot(r.look[0] - me.x, r.look[1] - me.d))); say(''); redraw(); };
-let routeError = ''; // set when the tour has to stop, read by plan2tour/check.py
+let routeError = ''; // set when the tour has to stop, read by drafttour/check.py
 const startTour = () => { routeError = ''; const stops = PLAN.tour.map(n => ROOMS.find(r => r.name === n)); setFloor(0); [me.x, me.d] = near(...PLAN.start.at); me.yaw = face(...PLAN.start.look); me.pitch = -.06; tour = { stops, i: 0, wait: 1.2 }; nextStop(); };
 const nextStop = () => { const r = tour.stops[tour.i]; if (!r) { tour = null; say('End of the tour. You can walk on from here.'); apply(); return; } if (!travel(r.spot, r.f)) { routeError = `No walking route to ${r.name}. Check the doors, furniture and stairs.`; tour = null; say(esc(routeError)); apply(); return; } look = r.look; say(`<b>${esc(r.name)}<\/b>${r.size ? `<br>${r.size.map(([v, g]) => (g ? '' : '~') + v).join(' × ')} mm, ${r.size.map(([v, g]) => (g ? '' : '~') + ft(v)).join(' × ')}` : ''}`); };
 const stopTour = () => { if (tour) { tour = null; todo = []; say('Tour paused. Choose Play tour to start again.'); apply(); } };
@@ -1336,7 +1378,7 @@ window.__view = { $, esc, say, proj,
 window.__kit = { vr: vr.state, quality: quality.state, floors: FL.map(f => f.P.title), floor: () => F.i, height: () => F.y + M(me.h), setFloor, stairs: STAIRS.length, lifts: LIFTS.map(l => l.floors.map(f => f.i)),
   ride: (i, from, to) => { const l = LIFTS[i]; setMode('walk'); setFloor(from); [me.x, me.d] = near(...l.front); if (!callLift(l, FL[to])) return { floor: F.i, free: false }; let n = 0; do step(.05); while ((ride || path || todo.length) && ++n < 1200); return { floor: F.i, free: ok(me.x, me.d), out: !inLift(l, me.x, me.d) }; },
   climb: (i, up) => { const q = STAIRS[i]; setMode('walk'); setFloor((up ? q.lo : q.hi).i); [me.x, me.d] = near(...(up ? q.foot : q.head)); todo = [{ climb: q, dir: up ? 1 : -1 }]; let n = 0, ys = []; do { step(.05); ys.push(F.y + M(me.h)); } while ((climb || todo.length) && ++n < 2000); return { floor: F.i, free: ok(me.x, me.d), ys }; },
-  hidden: () => F.rooms.filter(r => r.el.hidden).map(r => r.name), // used by plan2tour/check.py
+  hidden: () => F.rooms.filter(r => r.el.hidden).map(r => r.name), // used by drafttour/check.py
   rooms: ROOMS.map(r => r.name), enter: i => enter(ROOMS[i]), free: () => ok(me.x, me.d), at: () => [me.x, me.d], inRoom: () => roomAt(me.x, me.d)?.name,
   ahead: () => { aim(); const list = FL.filter(f => f.g.base.visible).flatMap(f => ['base', 'style', 'ceil'].flatMap(n => f.g[n].children.filter(m => m.visible && !m.material.transparent))), q = [[0, 0], [-.35, 0], [.35, 0], [0, -.3]].map(([x, y]) => { ray.setFromCamera({ x, y }, cam); return ray.intersectObjects(list, false)[0]?.distance ?? 99; }); return Math.max(...q); },
   tour: () => { setMode('tour'); const bad = new Set(); let n = 0, p = [me.x, me.d]; for (; tour && n < 20000; n++) { step(.05); if (Math.hypot(me.x - p[0], me.d - p[1]) > 250) bad.add(`the tour jumps near ${Math.round(me.x)}, ${Math.round(me.d)} because there is no way through on foot`); if (!climb && !ok(me.x, me.d)) bad.add(`the tour goes through something near ${Math.round(me.x / 100) * 100}, ${Math.round(me.d / 100) * 100}`); p = [me.x, me.d]; } if (routeError) bad.add(routeError); return { bad: [...bad], done: !tour && !routeError, seconds: n * .05 }; } };

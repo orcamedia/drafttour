@@ -3,20 +3,27 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const html=fs.readFileSync(process.argv[2],'utf8');
 const nodes={},events={};
 function node(id){
-  return nodes[id]??={style:{},dataset:{},children:[],parts:{},querySelector(q){return this.parts[q]??={};},focus(){},shown:{},toggleAttribute(k,on){this.shown[k]=on;},setPointerCapture(){},append(item){this.children.push(item);},
+  return nodes[id]??={style:{},dataset:{},children:[],parts:{},querySelector(q){return this.parts[q]??={};},focus(){},shown:{},toggleAttribute(k,on){this.shown[k]=on;},setPointerCapture(){},append(item){this.children.push(item);item.parentElement=this;},
     getBoundingClientRect(){return {left:0,top:0,right:800,bottom:600,width:800,height:600};},classList:{toggle(){},contains:()=>false},
     insertAdjacentHTML(_,s){this.innerHTML+=s;},
     showModal(){this.open=true;},close(){this.open=false;this.onclose?.();},
     getScreenCTM(){return {a:.1,inverse(){return {a:10};}};},setAttribute(){},replaceChildren(){},click(){this.onclick();},checkValidity:()=>true,
     get valueAsNumber(){return Number(this.value);}};
 }
+node('catalogShelves').children=['All','Originals','Favourites','Recent'].map(textContent=>({textContent,setAttribute(){}}));
 const pixels=fs.readFileSync(process.argv[4].replace('.png','.rgba'));
 const canvas={getContext:()=>({fillRect(){},drawImage(){},getImageData:()=>({data:pixels})})};
 const context=vm.createContext({
-  sample:new Uint8Array(fs.readFileSync(require('node:path').join(__dirname,'../plan2tour/library/armchair.glb'))),
+  localStorage:{getItem(k){return this[k]??null;},setItem(k,v){this[k]=v;}},
+  IntersectionObserver:class{
+    constructor(callback){this.callback=callback;this.targets=new Set();}
+    observe(card){this.targets.add(card);}
+    unobserve(card){this.targets.delete(card);}
+  },
+  sample:new Uint8Array(fs.readFileSync(require('node:path').join(__dirname,'../drafttour/library/armchair.glb'))),
   pixels,DOMPoint:class{constructor(x,y){this.x=x;this.y=y;}matrixTransform(m){return {x:this.x*m.a,y:this.y*m.a};}},
   atob,btoa,TextDecoder,setTimeout,clearTimeout,navigator:{},URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},
-  structuredClone,console,assert,events,document:{getElementById:node,createElement:tag=>tag==='button'?node(Symbol()):canvas},Option:class{},
+  structuredClone,console,assert,events,document:{getElementById:node,createElement:tag=>tag==='button'||tag==='div'?node(Symbol()):canvas},Option:class{},
   window:{addEventListener(k,fn){events[k]=fn;}},
   text:fs.readFileSync(process.argv[3],'utf8'),
   image:'data:image/png;base64,'+fs.readFileSync(process.argv[4],'base64'),
@@ -215,10 +222,13 @@ vm.runInContext(`(async()=>{
   assert.equal(JSON.stringify(plan.windows[0].at),'[4700,2000,5900,2150]');
   assert.ok(makeModel(true).isScene);
   const detected=yaml();
-  renderCatalog=()=>{}; // The VM has no WebGL. Exercise real meshes with Three.js below.
+  // Only the final GPU draw is stubbed. Use real geometry, lighting and camera setup.
+  let previews=0;
+  catalogRenderer={setSize(){},render(){previews++;},domElement:{toDataURL:()=>image}};
+  const openShelf=label=>$('catalogShelves').children.find(b=>b.textContent===label).onclick();
   $('catalogSearch').value='';
   $('browseFurniture').click();
-  const cards=$('catalogList').children;
+  const cards=$('catalogList').children.map(t=>t.children[0]);
   assert.equal(cards.length,Object.keys(library).length);
   for(const card of cards){
     const model=library[card.dataset.model];
@@ -226,8 +236,27 @@ vm.runInContext(`(async()=>{
     const parts=modelParts(THREE,model);
     assert.equal(parts.reduce((n,p)=>n+p.geo.index.count/3,0),model.triangles);
   }
+  openShelf('Originals');
+  assert.equal($('catalogCount').textContent,'205 models');
+  $('catalogSearch').value='lounger tropical';$('catalogSearch').oninput();
+  assert.equal($('catalogCount').textContent,'1 model');
+  const [lounger,star]=$('catalogList').children.find(t=>!t.hidden).children;
+  assert.equal(previews,0);
+  assert.equal(catalogObserver.targets.size,cards.length);
+  let thumbnail;
+  lounger.querySelector('.pieceArt').replaceChildren=img=>{thumbnail=img.src;};
+  catalogObserver.callback([{target:lounger,isIntersecting:true}]);
+  assert.equal(previews,1);
+  assert.equal(thumbnail,image);
+  assert.ok(!catalogObserver.targets.has(lounger));
+  star.click();openShelf('Favourites');
+  assert.equal(readShelf('stars').join(),'atoll_sun_lounger');
+  assert.equal(lounger.dataset.model,'atoll_sun_lounger');
+  assert.equal($('catalogCount').textContent,'1 model');
+  star.click();assert.ok(!$('catalogEmpty').hidden);
+  $('catalogReset').click();
   $('catalogSearch').value='arm';$('catalogSearch').oninput();
-  assert.equal(cards.filter(c=>!c.hidden).map(c=>c.dataset.model).join(),'armchair,classic_armchair');
+  assert.equal($('catalogList').children.filter(t=>!t.hidden).map(t=>t.children[0]).map(c=>c.dataset.model).join(),'armchair,classic_armchair');
   const chair=cards.find(c=>c.dataset.model==='armchair');
   const start={button:0,pointerId:3,isPrimary:true,clientX:900,clientY:400};
   const end={...start,clientX:304,clientY:399};
@@ -246,7 +275,9 @@ vm.runInContext(`(async()=>{
   const meshFile=(name,data)=>({name,size:data.length,arrayBuffer:async()=>data.buffer});
   const jsonFile=()=>meshFile('Wedge.gltf',Uint8Array.from(JSON.stringify(doc),c=>c.charCodeAt(0)));
   await assert.rejects(readFurniture([jsonFile()]),/mesh.bin/);
+  openShelf('Originals');$('catalogStyle').value='Japandi';
   await events.drop({preventDefault(){},dataTransfer:{files:[jsonFile(),meshFile('mesh.bin',bin)]}});
+  assert.equal($('catalogCount').textContent,'1 model');
   assert.equal(JSON.stringify(library.custom_wedge.size),'[500,1000,500]');
   assert.equal(yaml(),detected);
   doc.buffers[0].uri='https://example.org/file';
@@ -263,11 +294,18 @@ vm.runInContext(`(async()=>{
   doc.buffers[0].uri='mesh.bin';
   doc.nodes[0].children=[0];
   await assert.rejects(readFurniture([jsonFile(),meshFile('mesh.bin',bin)]));
-  const customCard=cards.find(c=>c.dataset.model==='custom_wedge_2');
+  const customCard=$('catalogList').children.map(t=>t.children[0]).find(c=>c.dataset.model==='custom_wedge_2');
   customCard.onpointerdown(start);
   customCard.onpointermove(end);
   customCard.onpointerup(end);
   assert.equal(current().obj.model,'custom_wedge_2');
+  $('configureModel').click();
+  $('modelWidth').value=380;$('modelHeight').value=600;
+  $('modelForm').onsubmit({preventDefault(){}});
+  assert.equal(current().w,380,$('modelError').textContent);
+  assert.equal(current().obj.height,600);
+  assert.equal(library.custom_wedge_2.size[0],500);
+  $('undo').click();
   const custom=yaml();
   assert.ok(custom.includes('custom_models:'));
   assert.ok(!custom.includes('"custom_wedge"'));
@@ -285,6 +323,8 @@ vm.runInContext(`(async()=>{
   $('turnPiece').click();
   chair.onpointerup(end);
   assert.equal(current().obj.model,'armchair');
+  assert.equal(recentPieces.join(),'armchair,custom_wedge_2');
+  assert.equal(readShelf('recent').join(),'armchair');
   assert.equal(current().obj.face,'right');
   assert.equal(current().w,987);
   assert.equal(JSON.stringify(current().obj.at),'[3050,4000]');

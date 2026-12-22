@@ -8,7 +8,7 @@ from pathlib import Path
 
 import yaml
 
-from plan2tour import cad, model, web
+from drafttour import cad, model, web
 
 PATH = Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml'
 
@@ -84,7 +84,7 @@ class GlassDoors(unittest.TestCase):
 
     def test_additions_to_the_scene_are_marked(self):
         """The baked light of a plan without doors in glass must survive this feature: the key leaves the marked parts out."""
-        text = (PATH.parents[2] / 'plan2tour/viewer/scene.js').read_text(encoding='utf-8')
+        text = (PATH.parents[2] / 'drafttour/viewer/scene.js').read_text(encoding='utf-8')
         rest = re.sub(r'/\*\+\*/.*?/\*-\*/', '', text)
         self.assertNotRegex(rest, r'lift, screen|!screen|\|\| screen')
         self.assertEqual(text.count('/*+*/'), text.count('/*-*/'))

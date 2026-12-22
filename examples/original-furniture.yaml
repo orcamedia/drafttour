@@ -1,0 +1,32 @@
+# Display suite with pieces from the Originals collection. All dimensions in mm.
+name: Atoll garden suite
+ceiling: 3200
+outline: [[0, 0], [9000, 0], [9000, 6900], [0, 6900]]
+walls:
+  - [0, 0, 9000, 150]
+  - [0, 6750, 9000, 6900]
+  - [0, 150, 150, 6750]
+  - [8850, 150, 9000, 6750]
+doors:
+  - {at: [4050, 6750, 4950, 6900], swing: up, hinge: left, outside: true}
+windows:
+  - {at: [0, 550, 150, 6150], sill: 180, head: 2900}
+  - {at: [8850, 550, 9000, 6150], sill: 180, head: 2900}
+  - {at: [500, 0, 3000, 150], sill: 450, head: 2900}
+  - {at: [6000, 0, 8500, 150], sill: 450, head: 2900}
+rooms:
+  - {name: Garden suite, rects: [[150, 150, 8850, 6750]], stand: [4500, 6220], look: [4500, 1050]}
+items:
+  - {type: box, model: lagoon_pool_cabana, at: [1920, 1560]}
+  - {type: plant, model: arc_potted_palm, at: [3390, 3620]}
+  - {type: cabinet, model: lagoon_sideboard, at: [4500, 420]}
+  - {type: decor, model: atoll_wall_relief, at: [4110, 190]}
+  - {type: decor, model: lagoon_wall_relief, at: [4890, 190]}
+  - {type: decor, model: atoll_stoneware_vase, at: [3910, 430], above_floor: 820}
+  - {type: decor, model: lagoon_fruit_bowl, at: [4930, 440], above_floor: 820}
+  - {type: plant, model: forge_potted_palm, at: [5980, 820]}
+  - {type: sofa, model: atoll_pool_daybed, at: [7620, 1090]}
+  - {type: bench, model: lagoon_sun_lounger, at: [6020, 3220]}
+  - {type: bench, model: lagoon_sun_lounger, at: [7120, 3220]}
+  - {type: cabinet, model: atoll_tea_trolley, at: [2120, 3240]}
+  - {type: decor, model: lagoon_woven_pendant, at: [4500, 1710]}

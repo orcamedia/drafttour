@@ -1,0 +1,740 @@
+"""Local editing session. Only a generated tour can be sent to GitHub Pages."""
+import base64
+import html
+import json
+import os
+import re
+import secrets
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import webbrowser
+from http.client import HTTPException
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, quote, unquote, urlsplit
+
+import yaml
+
+from . import bake, check, design, dxf, editor, firm, jobs, model, models, output, pdf, pdf_lines, photos, places, render, serve, sizes, team, web, workspace
+
+
+class StudioError(Exception):
+    pass
+
+
+class Taken(Exception):
+    """Someone else is editing the project."""
+
+
+def github(path, payload=None):
+    command = ['gh', 'api', '--hostname', 'github.com', path]
+    if payload is not None:
+        command.extend(['--method', 'PUT', '--input', '-'])
+    try:
+        response = subprocess.run(command, input=json.dumps(payload) if payload else None,
+                                  text=True, encoding='utf-8', capture_output=True, timeout=90)
+    except FileNotFoundError:
+        raise StudioError('Install GitHub CLI and sign in with gh auth login.')
+    except subprocess.TimeoutExpired:
+        raise StudioError('GitHub timed out. Check your repository before retrying.')
+    if response.returncode:
+        raise StudioError('GitHub request failed. Check gh auth status, repository write access and Pages settings.')
+    return json.loads(response.stdout)
+
+
+def publish(repo, page, key):
+    site = github(f'repos/{repo}/pages')
+    source = site.get('source') or {}
+    root = source.get('path')
+    url = site.get('html_url', '')
+    if (site.get('build_type') == 'workflow' or root not in ('/', '/docs') or
+            not source.get('branch') or urlsplit(url).scheme != 'https' or not urlsplit(url).hostname):
+        raise StudioError('Use a branch-based HTTPS Pages site served from /docs or the repository root.')
+    user = github('user')
+    login = user['login']
+    identity = dict(name=login, email=f"{user['id']}+{login}@users.noreply.github.com")
+    path = f'tours/{key}/index.html'
+    # No sha is supplied, so the Contents API cannot overwrite an existing file.
+    github(f"repos/{repo}/contents{root.rstrip('/')}/{path}", dict(
+        message=f'Publish interactive tour {key}', branch=source['branch'],
+        author=identity, committer=identity, content=base64.b64encode(page).decode('ascii')))
+    return url.rstrip('/') + '/' + path.removesuffix('index.html')
+
+
+def generate(draft, project, profile=None):
+    raw = model.read_yaml(draft)
+    if not isinstance(raw, dict):
+        raise StudioError('Expected a plan document.')
+    m = firm.use(model.parse(raw, Path('draft.yaml'), project), profile or {})
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / 'tour.html'
+        web.write(m, path)
+        return path.read_bytes()
+
+
+def plain(text):
+    """An importer message without its command line options."""
+    text = text.split('\nLayers in this file')[0]
+    for a, b in ((' with --layer "NAME=wall"', ' in the list below'), ('use --layer.', 'change it in the list of layers.'), ('; --units changes it.', ' and change the units here if it is wrong.'),
+                 (' Give the unit yourself: --units mm, cm, m, in or ft', ' Choose the drawing units.'), ('are on layers taken for walls:', 'are on layers taken for walls.'),
+                 ('so they are written as comments. Join the floors under floors: and take the # away.', 'so add a floor first, then find them under Floors, stairs & lifts.')):
+        text = text.replace(a, b)
+    return text.split('\n')[0] or 'No walls were found. Choose Wall for the layer that holds them.'
+
+
+def read_drawing(body):
+    """Read every layer of a DXF or DWG with the same importer as build.py --dxf. Nothing is saved in the project."""
+    job = json.loads(body)
+    kinds, units = job.get('layers') or {}, job.get('units') or None
+    if not isinstance(kinds, dict) or set(kinds.values()) - set(dxf.KINDS) or units not in (None, *dxf.UNITS):
+        raise StudioError('Choose a listed type for each layer and a listed unit.')
+    name = re.sub(r'[\x00-\x1f\x7f/\\]', ' ', str(job['name'])).strip()[:80] or 'Untitled'
+    data, page = base64.b64decode(job['data'], validate=True), job.get('page')
+    with tempfile.TemporaryDirectory() as folder:
+        home = Path(folder)
+        file = home / 'drawing.dxf'
+        try:
+            if page:                                       # a PDF: its lines become a drawing first
+                number, clip, scale = int(page['number']), [float(v) for v in page['clip']], float(page['scale'])
+                if not 1 <= scale <= 5000 or len(clip) != 4:
+                    raise StudioError('Enter a drawing scale from 1:1 to 1:5000.')
+                found = pdf_lines.read(data, name + '.pdf', number, clip, scale, kinds)
+                kinds = found.kinds
+            else:
+                file.write_bytes(data)
+                found = dxf.read(file, units, kinds)
+        except pdf.PdfError as error:
+            raise StudioError(str(error))
+        except dxf.ImportProblem as error:
+            return dict(error=plain(str(error)), layers=getattr(error, 'layers', None) or ([] if page else dxf.all_layers(file, kinds)))
+        except (ArithmeticError, LookupError, TypeError, ValueError, AttributeError):
+            raise StudioError('This drawing could not be read. Open it in a CAD program, save it again as DXF and retry.')
+        dxf.write(found, name, home)
+        m = model.load(home / 'plan.yaml')
+        doc = model.read_yaml((home / 'plan.yaml').read_text(encoding='utf-8'))
+        picture = home / doc['reference']['image']
+        doc['reference']['image'] = f'data:image/{picture.suffix[1:]};base64,' + base64.b64encode(picture.read_bytes()).decode()
+    ox, oy = found.origin
+    # A single floor cannot have stairs. The editor offers these once there is a floor above.
+    stairs = [dict(at=[round(v - (oy if i % 2 else ox)) for i, v in enumerate(q.at)], up=q.up, shape=q.shape or 'straight', sure=q.sure, steps=q.n, note=q.note or '',
+                   **({'turn': q.turn} if q.turn else {}), **({'width': q.width} if q.width else {})) for q in found.stairs if not q.down]
+    checks = [plain(w) for w in found.warn]
+    if len(stairs) < len(found.stairs):
+        checks.append(f'{len(found.stairs) - len(stairs)} staircase(s) lead down, so they belong to the floor below. They were left out.')
+    return dict(doc=doc, model=dict(web.data(m, m.floors), start=m.start, **({'found': stairs} if stairs else {})), unit=found.unit, layers=dxf.layers(found.raw, {k.lower(): v for k, v in kinds.items()}),
+                unknown=len(found.unknown), checks=checks)
+
+
+MIME = dict(html='text/html; charset=utf-8', pdf='application/pdf', png='image/png', csv='text/csv; charset=utf-8', dxf='image/vnd.dxf')
+def read_page(body):
+    """A page of a PDF, or a part of it, as a picture to trace."""
+    job = json.loads(body)
+    try:
+        return pdf.page(base64.b64decode(job['data'], validate=True), int(job.get('page') or 1), job.get('clip') or (0, 0, 1, 1))
+    except pdf.PdfError as error:
+        raise StudioError(str(error))
+
+
+FEATURES = 'light', 'render', 'check', 'headset'                             # what can be switched off with DRAFTTOUR_OFF, for example on a shared computer
+
+
+def switched_off():
+    return [f for f in FEATURES if f in re.split(r'[,\s]+', os.environ.get('DRAFTTOUR_OFF', '').lower())]
+
+
+NO_REPO = 'To publish, start Studio again with --pages-repo OWNER/REPOSITORY.'
+
+
+class Studio:
+    def __init__(self, m, project, repo, firm_folder=None, queue=None, headset=None):
+        if repo is not None and (not re.fullmatch(r'[A-Za-z0-9-]+/[A-Za-z0-9_.-]+', repo) or repo.split('/')[1] in ('.', '..')):
+            raise StudioError('Use OWNER/REPOSITORY for the Pages repository.')
+        self.lock = threading.Lock()
+        self.jobs = queue or jobs.Jobs()
+        self.headset = headset or Headset()
+        self.off = switched_off()
+        self.project, self.repo, self.firm_folder = project, repo, firm_folder
+        self.assistant = os.environ.get("DRAFTTOUR_MODEL", "").strip()
+        self.token = secrets.token_urlsafe(32)
+        self.page = self.key = self.url = None
+        self.draft = m if m and m.path.resolve() != (project / 'plan.yaml').resolve() else None   # opened with --draft
+        self.seat = team.Seat()
+        self.files = []                                    # the names of the last build, all in the output folder
+        self.drawing = None                                # chosen on the start screen: (ending, bytes)
+
+    def profile(self):
+        """The firm's details as they are now. A broken profile stops a build, so that nothing goes out without its brand."""
+        try:
+            return firm.load(self.firm_folder) if self.firm_folder else {}
+        except ValueError as error:
+            raise StudioError(str(error))
+
+    def editor(self, name=''):
+        """The editor with the plan as it is on disk now."""
+        plan = self.project / 'plan.yaml'
+        seen = workspace.version(plan)                     # before reading, so that a later change is noticed
+        m = self.draft or model.load(plan, self.project)
+        info = dict(assistant=bool(self.assistant), token=self.token, repo=self.repo, save=True, version=seen, folder=self.project.name, example=workspace.is_example(self.project), team=name, page=secrets.token_hex(8) if name else '',
+                    off=self.off, job=self.job() if self.jobs.running() and self.jobs.of(self) else None, headset=self.headset.view(self), draft=bool(self.draft), drawing=self.drawing[0] if self.drawing else None)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'editor.html'
+            try:
+                profile = self.profile()
+            except StudioError:
+                profile = {}                               # the plan can still be edited
+            editor.write(firm.use(m, profile), path, info, self.project, profile)
+            return path.read_bytes()
+
+    def sit(self, body, page, name):
+        """Tell who edits this project. On a team's server each open page asks every few seconds."""
+        job, version = json.loads(body), workspace.version(self.project / 'plan.yaml')
+        if not page or workspace.is_example(self.project):
+            return dict(mine=True, who='', version=version)
+        return dict(self.seat.sit(page, name, job.get('version') == version, job.get('take') is True), version=version)
+
+    def save(self, body, page='', name=''):
+        job = json.loads(body)
+        with self.lock:
+            if name:
+                seat = self.sit(json.dumps(dict(version=job['version'])), page, name)
+                if not seat['mine'] and seat['who']:
+                    raise Taken(f'{seat["who"]} is editing this project now. Choose Save a copy to keep your changes, or take over.')
+            seen, backup = workspace.save(self.project, job['draft'], job['version'], job.get('force') is True)
+            self.draft = None
+        return dict(version=seen, backup=backup)
+
+    def build_files(self, body):
+        """Make every file from the saved plan, the same way as build.py."""
+        seen = json.loads(body)['version']
+        if workspace.is_example(self.project):
+            raise StudioError('The examples are not changed. Save this as a new project, then build it.')
+        with self.lock:
+            plan = self.project / 'plan.yaml'
+            if workspace.version(plan) != seen:
+                raise workspace.Conflict('The plan was changed outside this window since you opened it. Reload the page, then build again.')
+            out = self.project / 'output'
+            try:
+                made = output.write(firm.use(model.load(plan, self.project), self.profile()), self.project, out, self.project.name, client_packet=True, review=True)
+            except output.BuildError as error:
+                raise StudioError(str(error))
+            except OSError as error:
+                raise StudioError(f'Cannot write to {short(out)}: {error.strerror or error}. If one of its files is open in another program, close it and build again.')
+            self.files = made.files
+            return dict(files=[dict(name=n, size=(out / n).stat().st_size) for n in made.files], folder=short(out), scale=made.scale, baked=made.baked,
+                        stale=not made.baked and (self.project / 'light').is_dir(), warnings=made.warnings)
+
+    def built(self, name):
+        """One file of the last build, or None. Nothing else in the project can be asked for."""
+        return (self.project / 'output' / name).read_bytes() if name in self.files else None
+
+    def add_photo(self, body):
+        try:
+            return dict(name=photos.add(self.project, base64.b64decode(json.loads(body)['data'], validate=True)))
+        except OSError as error:
+            raise StudioError(f'Cannot keep the photo in {short(self.project)}: {error.strerror or error}.')
+        except ValueError as error:
+            raise StudioError(str(error))
+
+    def take_drawing(self):
+        with self.lock:
+            drawing, self.drawing = self.drawing, None     # once: reloading the page does not import again
+        if not drawing:
+            raise StudioError('The drawing was already opened.')
+        return drawing[1]
+
+    def build(self, draft):
+        page = generate(draft, self.project, self.profile())
+        with self.lock:
+            self.page = page
+            self.key = secrets.token_hex(12)
+            self.url = None
+            return page, self.key
+
+    def allow(self, feature):
+        if feature in self.off:
+            raise StudioError('This is switched off in this copy of Studio.')
+
+    def light_check(self):
+        """What is missing to make light, and what light the saved plan has."""
+        state = bake.light(model.load(self.project / 'plan.yaml', self.project), self.project, False, 1)[0]
+        return dict(missing=bake.missing(), light='ready' if state else 'old' if (self.project / 'light').is_dir() else 'none')
+
+    def make_light(self, body):
+        """Work out the realistic light of the saved plan in Blender."""
+        self.allow('light')
+        job = json.loads(body)
+        samples = {'quick': 64, 'normal': 256}[job['quality']]
+        if workspace.is_example(self.project):
+            raise StudioError('The examples are not changed. Save this as a new project first.')
+        with self.lock:
+            plan, project = self.project / 'plan.yaml', self.project
+            if workspace.version(plan) != job['version']:
+                raise workspace.Conflict('The plan was changed outside this window since you opened it. Reload the page, then try again.')
+            m = model.load(plan, project)
+        if bake.missing():
+            raise StudioError(bake.missing())
+        return self.begin('light', 'Realistic light', lambda task: dict(light=bake.light(m, project, True, samples, task)[1]), bake.BakeError)
+
+    def room_images(self, body):
+        """Render one room, or all of them, of the draft."""
+        self.allow('render')
+        job = json.loads(body)
+        room, kind = job['room'], job['kind']
+        if not isinstance(room, str) or kind not in ('still', 'pano', 'both'):
+            raise StudioError('Choose a room and an image format.')
+        width, samples = {'draft': (640, 4), 'standard': (1280, 16), 'high': (2048, 48)}[job['quality']]
+        m = model.parse(model.read_yaml(job['draft']), Path('draft.yaml'), self.project)
+        rooms, project = [room] if room else [], self.project
+        render.cameras(m, rooms, kind != 'pano', kind != 'still', width, samples)        # an unknown room is refused at once
+        if render.missing():
+            raise StudioError(render.missing())
+
+        def work(task):
+            with tempfile.TemporaryDirectory() as folder:  # moved at the end, so that nothing half finished stays
+                made = Path(folder)
+                shots = render.run(m, made, rooms, kind != 'pano', kind != 'still', width, samples, job=task)
+                task.data = (made / 'gallery.html').read_bytes()
+                if workspace.is_example(project):
+                    return dict(count=len(shots))
+                kept = project / 'output/renders'
+                kept.mkdir(parents=True, exist_ok=True)
+                for file in made.iterdir():
+                    shutil.copyfile(file, kept / file.name)
+                return dict(count=len(shots), folder=short(kept))
+        return self.begin('render', f'Pictures of {room or "every room"}', work, render.RenderError)
+
+    def tour(self, body):
+        """The tour to check or show: the generated one with this key, or the one of the last build."""
+        key = json.loads(body)['key']
+        with self.lock:
+            if key:
+                if key != self.key:
+                    raise StudioError('This preview expired. Close this window and generate again.')
+                return self.page
+            name = next((n for n in self.files if n.endswith('-tour.html')), None)
+            try:
+                return (self.project / 'output' / name).read_bytes()
+            except (OSError, TypeError):
+                raise StudioError('The tour is not there any more. Choose Build files again.')
+
+    def check_tour(self, body):
+        """Go through every room of a tour in a hidden browser."""
+        self.allow('check')
+        page, project, kept = self.tour(body), self.project, not json.loads(body)['key']
+
+        def work(task):
+            with tempfile.TemporaryDirectory() as folder:
+                tour, shots = Path(folder) / 'tour.html', Path(folder) / 'check'
+                tour.write_bytes(page)
+                found = check.run(tour, shots, task)
+                task.data = (shots / 'check.html').read_bytes()
+                result = dict(problems=found)
+                if kept:                                   # the check of a built tour belongs to its files
+                    to = project / 'output/check'
+                    to.mkdir(parents=True, exist_ok=True)
+                    for old in to.glob('*.png'):
+                        old.unlink()
+                    for file in shots.iterdir():
+                        shutil.copyfile(file, to / file.name)
+                    result['folder'] = short(to)
+                return result
+        return self.begin('check', 'Tour check', work, check.CheckError)
+
+    def show_headset(self, body):
+        self.allow('headset')
+        try:
+            return self.headset.show(self, self.tour(body))
+        except serve.ServeError as error:
+            raise StudioError(f'{error}.')
+
+    def begin(self, kind, title, work, *known):
+        try:
+            return self.jobs.start(kind, title, self, work, known).view()
+        except jobs.Busy as error:
+            raise StudioError(str(error))
+
+    def job(self):
+        job = self.jobs.of(self)
+        return job.view() if job else {}
+
+    def stop(self):
+        job = self.jobs.of(self)
+        if job:
+            job.cancel()
+        return self.job()
+
+    def gallery(self):
+        job = self.jobs.of(self)
+        if not job or job.kind not in ('render', 'check') or job.state != 'done':
+            raise StudioError('There are no new pictures. Start again.')
+        return job.data
+
+    def share(self, key):
+        if not self.repo:                                  # never guess where a client's plan becomes public
+            raise StudioError(NO_REPO)
+        with self.lock:
+            if not self.key or key != self.key:
+                raise StudioError('This preview expired. Close this window and generate again.')
+            if not self.url:
+                self.url = publish(self.repo, self.page, key)
+            return self.url
+
+
+class Headset:
+    """The one tour that other devices in the Wi-Fi can open now."""
+
+    def __init__(self):
+        self.lock, self.shown, self.owner = threading.Lock(), None, None
+
+    def show(self, owner, page):
+        with self.lock:
+            if self.shown and self.shown.ip != serve.address():     # another network since
+                self.shown.stop()
+                self.shown = None
+            if self.shown:                                 # the same address, so the headset only has to reload
+                self.shown.body, self.shown.visits = page, 0
+            else:
+                self.shown = serve.Show(page, range(8443, 8453))
+                self.shown.start()
+            self.owner = owner
+        return self.view(owner)
+
+    def view(self, owner):
+        shown = self.shown
+        return dict(url=shown.url, visits=shown.visits) if shown and self.owner is owner else {}
+
+    def stop(self, owner=None):
+        with self.lock:
+            if self.shown and owner in (None, self.owner):
+                self.shown.stop()
+                self.shown = self.owner = None
+
+
+SERVER = None                                              # the data folder of a team's server, whose full path means nothing to the team
+
+
+def short(folder):
+    if SERVER and folder.is_relative_to(SERVER):
+        return folder.relative_to(SERVER).as_posix() + ' on the server'
+    home = Path.home()
+    return '~/' + folder.relative_to(home).as_posix() if os.name != 'nt' and folder.is_relative_to(home) else str(folder)
+
+
+class Desk:
+    """All projects on a shelf, each with its own Studio session."""
+
+    def __init__(self, shelf, repo, off=(), members=None):
+        self.off, self.team = list(off), members             # members: who may come in, if this serves a team
+        self.shelf, self.repo = shelf if isinstance(shelf, places.Shelf) else places.Shelf(shelf), repo
+        self.token = members.sign('start screen') if members else secrets.token_urlsafe(32)
+        self.lock = threading.Lock()
+        self.open = {}
+        self.jobs, self.headset = jobs.Jobs(), Headset()
+        Studio(None, self.shelf.own, repo)                           # refuses a wrong repository name at the start
+
+    def studio(self, name, m=None):
+        if not name or '/' in name or '\\' in name or name.startswith('.'):
+            return None
+        with self.lock:
+            folder = self.shelf.find(name)
+            if not folder:
+                return None
+            if name not in self.open or m or self.open[name].project != folder:
+                self.open[name] = Studio(m, folder, self.repo, self.shelf.firm, self.jobs, self.headset)
+                self.open[name].off += self.off
+                if self.team:
+                    self.open[name].token = self.page_key(name)
+            return self.open[name]
+
+    def page_key(self, name):
+        """The token of a project's pages on a team's server. It stays the same, so that open pages can still save after an update."""
+        return self.team.sign('project ' + name)
+
+    def holder(self, token):
+        with self.lock:
+            found = next((s for s in self.open.values() if secrets.compare_digest(s.token, token)), None)
+        if found or not self.team:
+            return found
+        return next((self.studio(r['folder']) for r in self.shelf.rows() if secrets.compare_digest(self.page_key(r['folder']), token)), None)
+
+    def home(self, name=''):
+        wrong = ''
+        try:
+            profile = firm.load(self.shelf.firm)
+        except ValueError as error:
+            profile, wrong = {}, str(error)
+        with self.lock:
+            busy = {k: s.seat.holder() for k, s in self.open.items()}
+        rows = [dict(r, who=busy.get(r['folder'], '')) for r in self.shelf.rows()]
+        data = json.dumps(dict(team=name, firm=firm.public(profile), firmError=wrong, token=self.token, projects=rows, folder=short(self.shelf.own), left=len(self.shelf.left()))).replace('<', r'\u003c')
+        return (Path(__file__).parent / 'editor/home.html').read_text(encoding='utf-8').replace('/*logo*/', (Path(__file__).parent / 'editor/logo.js').read_text(encoding='utf-8')).replace('/*data*/', data).encode()
+
+    def new(self, body):
+        job = json.loads(body)
+        drawing = None
+        if job.get('drawing'):
+            ending = Path(str(job['drawing']['name'])).suffix.lower()
+            if ending not in ('.dxf', '.dwg', '.pdf', '.png', '.jpg', '.jpeg', '.webp'):
+                raise StudioError('Choose a DXF, DWG, PDF, PNG, JPEG or WebP drawing.')
+            drawing = ending, base64.b64decode(job['drawing']['data'], validate=True)
+        folder = self.create(job['name'])
+        self.studio(folder).drawing = drawing
+        return dict(folder=folder)
+
+    def copy(self, body, project):
+        job = json.loads(body)
+        return dict(folder=self.create(job['name'], job['draft'], project))
+
+    def create(self, name, *draft):
+        try:
+            return self.shelf.create(name, *draft)
+        except ValueError as error:
+            raise StudioError(str(error))
+        except OSError as error:
+            raise StudioError(f'Cannot write to {short(self.shelf.own)}: {error.strerror}.')
+
+    def save_firm(self, body):
+        with self.lock:
+            try:
+                firm.save(self.shelf.firm, json.loads(body))
+            except OSError as error:
+                raise StudioError(f'Cannot write to {short(self.shelf.firm)}: {error.strerror or error}.')
+            except ValueError as error:
+                raise StudioError(str(error))
+        return {}
+
+    def bring(self):
+        """Move projects out of the program's folder. Windows that have one open go on working."""
+        moved = 0
+        if self.jobs.running():
+            raise StudioError('Studio is busy with “' + self.jobs.job.title + '”. Wait until it is ready.')
+        with self.lock:
+            try:
+                for old, new in self.shelf.bring():
+                    moved += 1
+                    session = self.open.get(old.name)
+                    if session and session.project == old:
+                        del self.open[old.name]
+                        session.project = new
+                        self.open[new.name] = session
+            except OSError as error:
+                raise StudioError(f'{moved} moved. The next one could not be: {error.strerror}. It is still in its old place.')
+        return dict(moved=moved)
+
+
+class Handler(BaseHTTPRequestHandler):
+    timeout = 120                                          # seconds without a byte from the browser
+
+    def respond(self, status, body, mime='text/plain; charset=utf-8', key=None, more=()):
+        self.send_response(status)
+        self.send_header('Content-Type', mime)
+        self.send_header('Content-Length', str(len(body)))
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Frame-Options', 'DENY')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Referrer-Policy', 'same-origin' if self.server.desk.team else 'no-referrer')   # neither tells other websites anything. The forms to sign in and out need the first
+        for name, value in more:
+            self.send_header(name, value)
+        if key:
+            self.send_header('X-Tour', key)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def own_page(self):
+        """Does this request come from a page of this server? Other websites cannot set these headers."""
+        if not self.server.desk.team:
+            return self.headers.get('Host') == self.server.host and self.headers.get('Origin') == 'http://' + self.server.host
+        origin = urlsplit(self.headers.get('Origin') or '')   # a team's server can have any name, also behind a proxy
+        return origin.scheme in ('http', 'https') and bool(origin.netloc) and origin.netloc == self.headers.get('Host')
+
+    def sign(self, team_):
+        """Sign in or out."""
+        length = int(self.headers.get('Content-Length') or 0)
+        if not self.own_page() or not 0 <= length <= 4096:
+            return self.respond(403, b'Open the sign-in page again.')
+        form = {k: v[0] for k, v in parse_qs(self.rfile.read(length).decode('utf-8', 'replace')).items()}
+        if self.path == '/logout':
+            return self.respond(303, b'', more=[('Location', '/'), ('Set-Cookie', f'{team.COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0')])
+        to = form.get('to', '/')
+        to = to if re.fullmatch(r'/(p/[^/?\\\x00-\x20]+/)?', to) else '/'
+        name = team.person(form.get('name', ''))
+        try:
+            wrong = '' if name and team_.enter(form.get('password', '')) else 'This password is not right.' if name else 'Enter your name.'
+        except team.TeamError as error:
+            wrong = str(error)
+        if wrong:
+            return self.respond(401, team_.page(to, wrong, name), 'text/html; charset=utf-8')
+        self.respond(303, b'', more=[('Location', to), ('Set-Cookie', team_.cookie(name, self.headers['Origin'].startswith('https:')))])
+
+    def do_GET(self):
+        desk, page, name = self.server.desk, 'text/html; charset=utf-8', ''
+        if self.server.desk.team:
+            if self.path == '/health':
+                return self.respond(200, b'ok')
+            name = self.server.desk.team.who(self.headers.get('Cookie'))
+            if not name:
+                return self.respond(401, self.server.desk.team.page(self.path), page)
+        elif self.headers.get('Host') != self.server.host:
+            return self.respond(404, b'Not found')
+        if self.path == '/':
+            return self.respond(200, desk.home(name), page)
+        found = re.fullmatch(r'/p/([^/?]+)/(?:(output|photo)/([^/?]+))?', self.path)
+        studio = desk.studio(unquote(found[1])) if found else None
+        if not studio:
+            return self.respond(404, b'Not found')
+        if found[2] == 'photo':                            # small, and only a picture that is inside the project
+            try:
+                return self.respond(200, photos.shrink(photos.find(unquote(found[3]), studio.project), 360), 'image/jpeg')
+            except (OSError, ValueError):
+                return self.respond(404, b'Not found')
+        if found[2]:
+            name = unquote(found[3])
+            try:
+                content = studio.built(name)
+            except OSError:
+                content = None
+            if content is None:
+                return self.respond(404, b'This file is not there any more. Choose Build files in Studio again.')
+            return self.respond(200, content, MIME.get(name.rsplit('.', 1)[-1], 'application/octet-stream'))
+        try:
+            self.respond(200, studio.editor(name), page)
+        except (OSError, ValueError, yaml.YAMLError, model.PlanError, models.ModelError) as error:
+            self.respond(400, ('<!DOCTYPE html><meta charset="utf-8"><title>DraftTour</title><body style="font:16px/1.5 sans-serif;max-width:46em;margin:3em auto;padding:0 1em">'
+                               f'<h1>This plan cannot be opened</h1><pre style="white-space:pre-wrap">{html.escape(str(error))}</pre><p>Correct plan.yaml in the project folder and reload. '
+                               'Earlier versions saved by Studio are in its backups folder.</p><p><a href="/">Projects</a></p>').encode(), page)
+
+    def do_POST(self):
+        name = ''
+        if self.server.desk.team:
+            if self.path in ('/login', '/logout'):
+                return self.sign(self.server.desk.team)
+            name = self.server.desk.team.who(self.headers.get('Cookie'))
+            if not name:
+                return self.respond(403, b'You were signed out. Open this address in another tab and sign in, then try again here.')
+        desk, token = self.server.desk, (self.headers.get('X-Studio') or '').encode('ascii', 'replace').decode()
+        start = secrets.compare_digest(token, desk.token)   # the start screen can only start projects
+        studio = desk.holder(token)
+        if not self.own_page() or not (start or studio):
+            return self.respond(403, b'This page is out of date. Choose Export YAML to keep your changes, then reload it.' if name else b'Reopen the editor from your local Studio session.')
+        if self.path not in (('/new', '/bring', '/firm') if start else ('/generate', '/publish', '/render', '/import', '/page', '/sizes', '/design', '/save', '/copy', '/drawing', '/build', '/photo', '/light', '/light-check', '/job', '/stop', '/gallery', '/check', '/headset', '/headset-state', '/headset-stop', '/seat', '/seat-leave')):
+            return self.respond(404, b'Not found')
+        try:
+            length = int(self.headers.get('Content-Length', 0))
+            if not 0 < length <= (64 if self.path == '/publish' else 48 * 1024 * 1024):
+                return self.respond(413, b'Empty or oversized request.')
+            if self.path == '/design' and (not studio.assistant or length > 65536):
+                return self.respond(400, b'Enable a model in Studio and use a shorter request.')
+            body = self.rfile.read(length).decode('utf-8')
+            if self.path == '/design':
+                try:
+                    edits = design.suggest(body, studio.assistant)
+                    return self.respond(200, json.dumps(edits, allow_nan=False).encode(), 'application/json')
+                except (OSError, HTTPException, ValueError, TypeError, KeyError, IndexError):
+                    return self.respond(400, b'Check your Ollama model or turn off Ollama to use offline commands.')
+            if self.path in ('/new', '/copy', '/save', '/bring', '/firm'):
+                result = desk.bring() if self.path == '/bring' else desk.save_firm(body) if self.path == '/firm' else desk.new(body) if start else desk.copy(body, studio.project) if self.path == '/copy' else studio.save(body, self.headers.get('X-Page') or '', name)
+                return self.respond(200, json.dumps(result).encode(), 'application/json')
+            if self.path in ('/seat', '/seat-leave'):
+                seat = self.headers.get('X-Page') or ''
+                result = studio.sit(body, seat, name) if self.path == '/seat' else studio.seat.leave(seat) or {}
+                return self.respond(200, json.dumps(result).encode(), 'application/json')
+            if self.path == '/photo':
+                return self.respond(200, json.dumps(studio.add_photo(body)).encode(), 'application/json')
+            if self.path == '/build':
+                return self.respond(200, json.dumps(studio.build_files(body)).encode(), 'application/json')
+            if self.path == '/drawing':
+                return self.respond(200, studio.take_drawing(), 'application/octet-stream')
+            if self.path == '/render':
+                return self.respond(200, json.dumps(studio.room_images(body)).encode(), 'application/json')
+            if self.path == '/gallery':
+                return self.respond(200, studio.gallery(), 'text/html; charset=utf-8')
+            if self.path in ('/check', '/headset', '/headset-state', '/headset-stop'):
+                if self.path == '/headset-stop':
+                    studio.headset.stop(studio)
+                result = studio.check_tour(body) if self.path == '/check' else studio.show_headset(body) if self.path == '/headset' else studio.headset.view(studio)
+                return self.respond(200, json.dumps(result).encode(), 'application/json')
+            if self.path in ('/light', '/light-check', '/job', '/stop'):
+                result = studio.make_light(body) if self.path == '/light' else studio.light_check() if self.path == '/light-check' else studio.job() if self.path == '/job' else studio.stop()
+                return self.respond(200, json.dumps(result).encode(), 'application/json')
+            if self.path == '/import':
+                return self.respond(200, json.dumps(read_drawing(body), default=str, allow_nan=False).encode(), 'application/json')
+            if self.path == '/page':
+                return self.respond(200, json.dumps(read_page(body)).encode(), 'application/json')
+            if self.path == '/sizes':
+                try:
+                    return self.respond(200, json.dumps(sizes.read(body)).encode(), 'application/json')
+                except sizes.SizesError as error:
+                    return self.respond(400, str(error).encode())
+            if self.path == '/generate':
+                if self.headers.get('X-Client-Packet') == '1':
+                    from .packet import studio_page
+                    m = firm.use(model.parse(model.read_yaml(body), Path('draft.yaml'), studio.project), studio.profile())
+                    with output.DRAWING:
+                        page = studio_page(m, studio.project)
+                    return self.respond(200, page, 'text/html; charset=utf-8')
+                page, key = studio.build(body)
+                return self.respond(200, page, 'text/html; charset=utf-8', key)
+            url = studio.share(body)
+            self.respond(200, json.dumps(dict(url=url)).encode(), 'application/json')
+        except Taken as error:
+            self.respond(423, str(error).encode())
+        except workspace.Conflict as error:
+            self.respond(409, str(error).encode())
+        except (StudioError, model.PlanError, render.RenderError) as error:
+            self.respond(400, str(error).encode())
+        except (yaml.YAMLError, ValueError, KeyError, TypeError, AttributeError, IndexError):
+            self.respond(400, b'Check your plan data and try again.')
+        except Exception:
+            self.respond(500, b'Unable to complete this action. Check your project and Studio setup.')
+
+
+def run(shelf, repo, name=None, m=None, app=False):
+    """Serve the start screen, and open one project if its name is given. app: the Mac or Windows app shows the page, hears which job runs, and closing our input stops Studio."""
+    shelf.check()
+    desk = Desk(shelf, repo)
+    if name:
+        desk.studio(name, m)
+    with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
+        server.desk = desk
+        server.host = '127.0.0.1:' + str(server.server_port)
+        url = 'http://' + server.host + '/' + (f'p/{quote(name)}/' if name else '')
+        target = f'Publish target {repo}.' if repo else 'Publishing is off. Add --pages-repo OWNER/REPOSITORY to turn it on.'
+        print(f'Open {url} to edit. {target} Press Ctrl+C to stop.\nProjects are kept in {shelf.own}', flush=True)
+        if app:
+            desk.jobs.tell = lambda title: print('Job: ' + title, flush=True)  # so the app can ask before it quits in the middle of one
+            threading.Thread(target=lambda: (sys.stdin.buffer.read(), server.shutdown()), daemon=True).start()
+        else:
+            webbrowser.open(url)
+        until_stopped(server)
+
+
+def serve_team(shelf, password, port):
+    """Studio for everyone who can reach this computer and knows the password. shelf.own is in the data folder."""
+    global SERVER
+    shelf.check()
+    data = shelf.own.parent
+    members = team.Team(password, data)
+    SERVER = data
+    with ThreadingHTTPServer(('0.0.0.0', port), Handler) as server:
+        server.desk = Desk(shelf, None, ['headset'], members)   # a headset opens tours from the server's own address
+        print(f'Studio for your team is ready on port {server.server_port}. Data folder: {data}', flush=True)
+        until_stopped(server)
+
+
+def until_stopped(server):
+    def leave(*_):
+        raise KeyboardInterrupt
+    for name in ('SIGHUP', 'SIGTERM'):                     # the Terminal window was closed, or the container stops
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), leave)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.desk.jobs.close()
+        server.desk.headset.stop()

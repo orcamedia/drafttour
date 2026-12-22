@@ -10,7 +10,7 @@ from unittest.mock import Mock, patch
 import yaml
 from PIL import Image
 
-from plan2tour import cad, model, studio
+from drafttour import cad, model, studio
 
 
 class StudioTests(unittest.TestCase):
@@ -34,7 +34,7 @@ class StudioTests(unittest.TestCase):
         handler.do_POST()
         return handler.respond.call_args.args
 
-    @patch('plan2tour.design.HTTPConnection')
+    @patch('drafttour.design.HTTPConnection')
     def test_design(self, connect):
         self.session.assistant = ''
         job = json.dumps(dict(request='Make it cosy', rooms=['Study'], draft='private'))
@@ -65,7 +65,7 @@ class StudioTests(unittest.TestCase):
             self.assertEqual((rooms, still, panorama, width, samples), (['Living room'], True, True, 640, 4))
             (out/'gallery.html').write_text('gallery', encoding='utf-8')
             return [1, 2]
-        with patch('plan2tour.studio.render.run', side_effect=make_gallery) as run, patch('plan2tour.studio.render.missing', return_value=''):
+        with patch('drafttour.studio.render.run', side_effect=make_gallery) as run, patch('drafttour.studio.render.missing', return_value=''):
             self.assertEqual(self.request('/render', json.dumps(job), Origin='https://example.com')[0], 403)
             self.assertEqual(self.request('/render', json.dumps(dict(job, quality='bad')))[0], 400)
             self.assertEqual(self.request('/render', json.dumps(dict(job, room='Attic')))[0], 400)
@@ -76,7 +76,7 @@ class StudioTests(unittest.TestCase):
             run.assert_called_once()
         self.assertEqual(self.session.key, key)
 
-    @patch('plan2tour.studio.github')
+    @patch('drafttour.studio.github')
     def test_generate_and_publish(self, gh):
         self.raw['name'] = 'Edited studio'
         self.raw['reference'] = dict(image='data:image/png;base64,YWJj', mm_per_px=5, origin_px=[0, 0])
@@ -103,7 +103,7 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(self.request('/publish', key)[1], body)
         self.assertEqual(gh.call_count, 3)
 
-    @patch('plan2tour.studio.github')
+    @patch('drafttour.studio.github')
     def test_reject_stale_or_external_requests(self, gh):
         draft = yaml.safe_dump(self.raw)
         old = self.request('/generate', draft)[3]
@@ -114,7 +114,7 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(self.request('/generate', 'walls: []')[0], 400)
         gh.assert_not_called()
 
-    @patch('plan2tour.studio.github')
+    @patch('drafttour.studio.github')
     def test_publishing_needs_a_repository(self, gh):
         self.desk = studio.Desk(self.project.parent, None)
         self.session = self.desk.studio('_starter')
@@ -128,7 +128,7 @@ class StudioTests(unittest.TestCase):
             with self.assertRaises(studio.StudioError):
                 studio.Studio(None, self.project, name)
 
-    @patch('plan2tour.studio.github')
+    @patch('drafttour.studio.github')
     def test_unsupported_pages_config(self, gh):
         gh.return_value = dict(build_type='workflow', html_url='https://example.github.io/')
         key = self.request('/generate', yaml.safe_dump(self.raw))[3]
@@ -145,6 +145,14 @@ class StudioTests(unittest.TestCase):
         self.assertNotIn(self.session.token.encode(), page)
         self.assertIsNone(self.session.page)
         self.assertEqual(self.request('/generate', 'x', **{'X-Client-Packet': '1', 'X-Studio': 'wrong'})[0], 403)
+
+    def test_written_sizes(self):
+        from tests.test_sizes import sheet_pdf
+        data = base64.b64encode(sheet_pdf()).decode()
+        status, body, _ = self.request('/sizes', json.dumps(dict(data=data, page=1)))
+        self.assertEqual((status, sorted(w['text'] for w in json.loads(body)['words'])), (200, ['4200', '8000']))
+        self.assertEqual(self.request('/sizes', json.dumps(dict(data=data)), **{'X-Studio': ''})[0], 403)
+        self.assertEqual(self.request('/sizes', json.dumps(dict(image='nothing')))[0], 400)
 
     def test_pdf_page(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -173,11 +181,11 @@ class StudioTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             cad.draw(model.load(self.project.parent / 'lagoon-apartment/plan.yaml'), Path(folder), 'flat')
             drawing = (Path(folder) / 'flat.dxf').read_bytes()
-        with patch('plan2tour.dwg.converter', return_value=None):
+        with patch('drafttour.dwg.converter', return_value=None):
             read = json.loads(self.request('/import', json.dumps(dict(name='Flat', data=data)))[1])
         self.assertIn('ODA File Converter', read['error'])
         self.assertEqual(read['layers'], [])
-        with patch('plan2tour.dwg.to_dxf', return_value=drawing):
+        with patch('drafttour.dwg.to_dxf', return_value=drawing):
             read = json.loads(self.request('/import', json.dumps(dict(name='Flat', data=data)))[1])
         self.assertTrue(read['doc']['walls'] and read['doc']['doors'])
 

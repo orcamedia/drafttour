@@ -7,8 +7,8 @@ from unittest.mock import Mock, patch
 
 import yaml
 
-from plan2tour import bake, model, web
-from plan2tour.bake.blender_lighting import set_daylight
+from drafttour import bake, model, web
+from drafttour.bake.blender_lighting import set_daylight
 
 
 class LightingTests(unittest.TestCase):

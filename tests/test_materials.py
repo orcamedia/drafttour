@@ -6,7 +6,7 @@ import unittest
 
 from PIL import Image
 
-from plan2tour import editor, model, web
+from drafttour import editor, model, web
 
 
 @unittest.skipUnless(shutil.which('node'), 'Node needed for the editor')

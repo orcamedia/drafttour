@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from PIL import Image
-from plan2tour import model, packet, schedule, web
+from drafttour import model, packet, schedule, web
 
 ROOT = Path(__file__).resolve().parents[1]
 

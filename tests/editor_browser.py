@@ -3,6 +3,7 @@ import base64
 import copy
 import io
 import json
+import os
 from pathlib import Path
 import struct
 import tempfile
@@ -12,24 +13,62 @@ from unittest.mock import patch
 from http.server import ThreadingHTTPServer
 
 from playwright.sync_api import expect, sync_playwright
-from PIL import Image, ImageDraw, ImageOps
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
 import yaml
 
-from plan2tour import cad, editor, lifts, model, packet, places, stairs, studio, web, workspace
+from drafttour import cad, editor, lifts, model, packet, places, stairs, studio, web, workspace
 
 
 expect.set_options(timeout=30000)                          # a slow computer needs its time
+ENGINE = os.environ.get('DRAFTTOUR_BROWSER', 'chromium')     # webkit is the engine of the Mac app's window
+
+
+def launch(runtime, drawn=False):
+    """The browser to test in. Chromium draws 3D without a graphics card when a test looks at the picture."""
+    if ENGINE != 'chromium': return getattr(runtime, ENGINE).launch()
+    return runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] if drawn else [])
 
 
 class EditorBrowser(unittest.TestCase):
+    def test_parametric_furniture(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'
+            editor.write(model.load(root / 'projects/_starter/plan.yaml'), html)
+            browser = launch(runtime, drawn=True)
+            page = browser.new_page(viewport=dict(width=1280, height=850))
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.set_content(html.read_text(encoding='utf-8'))
+            page.click('#pfNew')
+            page.select_option('#pfPreset', 'console')
+            expect(page.locator('#pfInfo')).to_contain_text('8 compartments')
+            page.fill('#pf-columns', '1')
+            expect(page.locator('#pfApply')).to_be_disabled()
+            page.fill('#pf-columns', '3')
+            expect(page.locator('#pfInfo')).to_contain_text('6 compartments')
+            page.click('#pfApply')
+            page.click('#rotate')
+            page.click('#pfEdit')
+            expect(page.locator('#pf-columns')).to_have_value('3')
+            page.set_viewport_size(dict(width=375, height=700))
+            page.select_option('#pfPreset', 'coffee')
+            expect(page.locator('#pfStorage')).to_be_hidden()
+            expect(page.locator('#pfView svg')).to_be_visible()
+            self.assertTrue(page.locator('#pfDialog').evaluate('el=>el.scrollWidth<=el.clientWidth'))
+            page.click('#pfCancel')
+            expect(page.locator('#pfDialog')).to_be_hidden()
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_lighting(self):
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             html = Path(folder) / 'editor.html'
             editor.write(model.load(root / 'projects/_starter/plan.yaml'), html)
-            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            browser = launch(runtime, drawn=True)
             page = browser.new_page(viewport=dict(width=1280, height=850))
             page.set_default_timeout(10000)
             errors = []
@@ -56,7 +95,7 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             html = Path(folder) / 'editor.html'
             editor.write(model.load(root / 'projects/_starter/plan.yaml'), html)
-            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            browser = launch(runtime, drawn=True)
             page = browser.new_page(viewport=dict(width=1280, height=850))
             page.set_default_timeout(10000)
             errors = []
@@ -99,7 +138,7 @@ class EditorBrowser(unittest.TestCase):
             src, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
             src.write_text(yaml.safe_dump(raw), encoding='utf-8')
             editor.write(model.load(src), html)
-            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            browser = launch(runtime, drawn=True)
             page = browser.new_page(viewport=dict(width=1400, height=900))
             page.set_default_timeout(10000)
             errors = []
@@ -155,7 +194,7 @@ class EditorBrowser(unittest.TestCase):
             src, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
             src.write_text(yaml.safe_dump(dict(name='Spiral', start=dict(at=[6000, 6000]), floors=floors)), encoding='utf-8')
             editor.write(model.load(src), html)
-            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            browser = launch(runtime, drawn=True)
             page = browser.new_page(viewport=dict(width=1400, height=900))
             page.set_default_timeout(10000)
             errors = []
@@ -196,7 +235,7 @@ class EditorBrowser(unittest.TestCase):
             src, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
             src.write_text(yaml.safe_dump(dict(name='Lift', start=dict(at=[6000, 6000]), floors=floors)), encoding='utf-8')
             editor.write(model.load(src), html)
-            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            browser = launch(runtime, drawn=True)
             page = browser.new_page(viewport=dict(width=1400, height=900))
             page.set_default_timeout(10000)
             errors = []
@@ -249,7 +288,7 @@ class EditorBrowser(unittest.TestCase):
     def test_footprint_walls_and_partitions(self):
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
-            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            browser = launch(runtime, drawn=True)
             errors = []
 
             def start(project):
@@ -405,15 +444,24 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             html = Path(folder) / 'editor.html'
             editor.write(plan, html)
-            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            browser = launch(runtime, drawn=True)
             page = browser.new_page(viewport=dict(width=1280, height=850))
             page.set_default_timeout(10000)
             page.set_content(html.read_text(encoding='utf-8'))
             page.click('#browseFurniture')
             chair = page.locator('[data-model="armchair"]')
             expect(chair.locator('img')).to_be_visible()
+            page.click('#catalogShelves button:text-is("Originals")')
+            expect(page.locator('#catalogCount')).to_have_text('205 models')
+            page.select_option('#catalogFilters', 'Outdoor')
+            page.select_option('#catalogStyle', 'Tropical')
+            expect(page.locator('#catalogCount')).to_have_text('5 models')
+            page.click('[aria-label="Favourite Atoll pool cabana"]')
+            page.click('#catalogShelves button:text-is("Favourites")')
+            expect(page.locator('[data-model="atoll_pool_cabana"] img')).to_be_visible()
+            page.click('#catalogReset')
             page.fill('#catalogSearch', 'armchair')
-            expect(page.locator('#catalogList button:visible')).to_have_count(2)      # and the classic one
+            expect(page.locator('#catalogList button[data-model]:visible')).to_have_count(2)      # and the classic one
             target = page.locator('#drawing').evaluate("""svg=>{
                 const {x,y}=new DOMPoint(3300,1900).matrixTransform(svg.getScreenCTM());
                 return {x,y};
@@ -425,6 +473,18 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#pieceGhost')).to_be_visible()
             page.keyboard.press('r')
             page.mouse.up()
+            expect(page.locator('#selection')).to_contain_text('987 × 820')
+            page.click('#configureModel')
+            expect(page.locator('#modelImage')).to_be_visible()
+            expect(page.locator('#modelWidth')).to_have_value('820')
+            page.fill('#modelHeight', '3000')
+            expect(page.locator('#modelApply')).to_be_disabled()
+            page.fill('#modelHeight', '860')
+            page.fill('#modelWidth', '900')
+            page.fill('#modelDepth', '740')
+            page.click('#modelApply')
+            expect(page.locator('#selection')).to_contain_text('740 × 900')
+            page.click('#undo')
             expect(page.locator('#selection')).to_contain_text('987 × 820')
             page.click('#undo')
             page.click('#redo')
@@ -440,14 +500,14 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             html = Path(folder) / 'editor.html'
             editor.write(plan, html)
-            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            browser = launch(runtime, drawn=True)
             page = browser.new_page(viewport=dict(width=1280, height=850))
             page.set_default_timeout(10000)
             page.set_content(html.read_text(encoding='utf-8'))
             # the same spot twice: the hood hangs over the oven, a second unit on the floor would not fit
             for name in ('oven_unit', 'cooker_hood', 'drawer_unit'):
                 page.click('#browseFurniture')
-                page.click('#catalogFilters button:text-is("Kitchen")')
+                page.select_option('#catalogFilters', 'Kitchen')
                 page.click(f'[data-model="{name}"]')
                 target = page.locator('#drawing').evaluate("""svg=>{
                     const {x,y}=new DOMPoint(3300,1900).matrixTransform(svg.getScreenCTM());
@@ -469,7 +529,7 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             html = Path(folder) / 'editor.html'
             editor.write(plan, html)
-            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            browser = launch(runtime, drawn=True)
             page = browser.new_page(viewport=dict(width=1280, height=850))
             page.set_default_timeout(10000)
             page.set_content(html.read_text(encoding='utf-8'))
@@ -508,7 +568,7 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             html = Path(folder) / 'editor.html'
             editor.write(plan, html)
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             page = browser.new_page()
             page.set_default_timeout(8000)
             page.set_content(html.read_text(encoding='utf-8'))
@@ -535,7 +595,7 @@ class EditorBrowser(unittest.TestCase):
             m = model.load(home / 'plan.yaml')
             editor.write(m, home / 'editor.html')
             (home / 'packet.html').write_bytes(packet.studio_page(m))
-            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            browser = launch(runtime, drawn=True)
             page = browser.new_page(viewport=dict(width=1280, height=800))
             page.goto((home / 'editor.html').as_uri())
             (home / 'tour.html').write_text(page.evaluate('offlineTour()'), encoding='utf-8')
@@ -571,7 +631,7 @@ class EditorBrowser(unittest.TestCase):
             server.desk = studio.Desk(projects, None)
             server.host = f'127.0.0.1:{server.server_port}'
             threading.Thread(target=server.serve_forever, daemon=True).start()
-            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            browser = launch(runtime, drawn=True)
             for width, height in [(1280, 850), (390, 844)]:
                 with self.subTest(width=width):
                     page = browser.new_page(viewport=dict(width=width, height=height))
@@ -623,7 +683,7 @@ class EditorBrowser(unittest.TestCase):
         threading.Thread(target=server.serve_forever, daemon=True).start()
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             saved, reply = Path(folder) / 'packet.html', Path(folder) / 'reply.html'
-            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            browser = launch(runtime, drawn=True)
             page = browser.new_page(viewport=dict(width=1280, height=800))
             page.goto(f'http://{server.host}/p/reef-house/')
             page.click('#generateTour')
@@ -681,7 +741,7 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base = Path(folder)
             cad.draw(model.load(projects / 'lagoon-apartment/plan.yaml'), base, 'flat')
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             page = browser.new_page()
             page.set_default_timeout(20000)
             errors = []
@@ -710,11 +770,11 @@ class EditorBrowser(unittest.TestCase):
             page.select_option('#cadMode', 'all')
             expect(page.locator('#summary')).to_contain_text('windows')
             (base / 'flat.dwg').write_bytes(b'AC1032 a closed drawing')
-            with patch('plan2tour.dwg.converter', return_value=None):
+            with patch('drafttour.dwg.converter', return_value=None):
                 page.set_input_files('#file', base / 'flat.dwg')
                 expect(page.locator('#importError')).to_contain_text('ODA File Converter')
                 expect(page.locator('#importNow')).to_be_disabled()
-            with patch('plan2tour.dwg.to_dxf', return_value=(base / 'flat.dxf').read_bytes()):
+            with patch('drafttour.dwg.to_dxf', return_value=(base / 'flat.dxf').read_bytes()):
                 page.set_input_files('#file', base / 'flat.dwg')
                 expect(page.locator('#importNow')).to_be_enabled(timeout=20000)
                 expect(page.locator('#cadMode')).to_be_disabled()
@@ -747,7 +807,7 @@ class EditorBrowser(unittest.TestCase):
             server.desk = studio.Desk(base / 'projects', None)
             server.host = f'127.0.0.1:{server.server_port}'
             threading.Thread(target=server.serve_forever, daemon=True).start()
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             page = browser.new_page()
             page.set_default_timeout(20000)
             errors = []
@@ -836,7 +896,7 @@ class EditorBrowser(unittest.TestCase):
             server.desk = studio.Desk(projects, None)
             server.host = f'127.0.0.1:{server.server_port}'
             threading.Thread(target=server.serve_forever, daemon=True).start()
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             page = browser.new_page()
             page.set_default_timeout(20000)
             errors = []
@@ -912,7 +972,7 @@ class EditorBrowser(unittest.TestCase):
             server.desk = studio.Desk(projects, None)
             server.host = f'127.0.0.1:{server.server_port}'
             threading.Thread(target=server.serve_forever, daemon=True).start()
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             page = browser.new_page()
             page.set_default_timeout(30000)
             errors = []
@@ -959,7 +1019,7 @@ class EditorBrowser(unittest.TestCase):
             server.desk = studio.Desk(places.Shelf(projects, firm=base / 'firm'), None)
             server.host = f'127.0.0.1:{server.server_port}'
             threading.Thread(target=server.serve_forever, daemon=True).start()
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             page = browser.new_page()
             page.set_default_timeout(30000)
             errors = []
@@ -1027,7 +1087,7 @@ class EditorBrowser(unittest.TestCase):
             server.desk = studio.Desk(projects, None)
             server.host = f'127.0.0.1:{server.server_port}'
             threading.Thread(target=server.serve_forever, daemon=True).start()
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             page = browser.new_page()
             page.set_default_timeout(30000)
             errors = []
@@ -1084,8 +1144,8 @@ class EditorBrowser(unittest.TestCase):
                 return None, 'simple'
             slow(job, 'Light on the floor')
             return 'x', 'baked'
-        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime, patch('plan2tour.render.run', pictures), patch('plan2tour.render.missing', return_value=''), \
-                patch('plan2tour.bake.light', light), patch('plan2tour.bake.missing', side_effect=['Install Blender first.', '', '']):
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime, patch('drafttour.render.run', pictures), patch('drafttour.render.missing', return_value=''), \
+                patch('drafttour.bake.light', light), patch('drafttour.bake.missing', side_effect=['Install Blender first.', '', '']):
             projects = Path(folder)
             for name in ('flat', 'other'):
                 (projects / name).mkdir()
@@ -1096,7 +1156,7 @@ class EditorBrowser(unittest.TestCase):
             server.desk = studio.Desk(projects, None)
             server.host = f'127.0.0.1:{server.server_port}'
             threading.Thread(target=server.serve_forever, daemon=True).start()
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             page, other = browser.new_page(), browser.new_page()
             errors = []
             for p in (page, other):
@@ -1144,7 +1204,7 @@ class EditorBrowser(unittest.TestCase):
 
     def test_check_and_headset(self):
         source = Path(__file__).resolve().parents[1] / 'projects'
-        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime, patch('plan2tour.serve.address', return_value='192.0.2.7'):
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime, patch('drafttour.serve.address', return_value='192.0.2.7'):
             projects = Path(folder)
             (projects / 'flat').mkdir()
             (projects / 'flat/plan.yaml').write_text((source / '_starter/plan.yaml').read_text(encoding='utf-8'))
@@ -1155,7 +1215,7 @@ class EditorBrowser(unittest.TestCase):
             self.addCleanup(server.desk.headset.stop)
             server.host = f'127.0.0.1:{server.server_port}'
             threading.Thread(target=server.serve_forever, daemon=True).start()
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             page = browser.new_page()
             page.set_default_timeout(60000)
             errors = []
@@ -1183,7 +1243,7 @@ class EditorBrowser(unittest.TestCase):
             browser.close()
 
     def test_team(self):
-        from plan2tour import places, team
+        from drafttour import places, team
         source = Path(__file__).resolve().parents[1] / 'projects'
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             data = Path(folder)
@@ -1194,7 +1254,7 @@ class EditorBrowser(unittest.TestCase):
             self.addCleanup(server.shutdown)
             server.desk = studio.Desk(places.Shelf(data / 'projects', None, data / 'firm'), None, ['headset'], team.Team('one for all', data))
             threading.Thread(target=server.serve_forever, daemon=True).start()
-            browser, pages, errors = runtime.chromium.launch(), [], []
+            browser, pages, errors = launch(runtime), [], []
             for name in ('Aisha', 'Ben'):
                 page = browser.new_context().new_page()
                 page.set_default_timeout(20000)
@@ -1252,7 +1312,7 @@ class EditorBrowser(unittest.TestCase):
             server.desk = studio.Desk(places.Shelf(own, program), None)
             server.host = f'127.0.0.1:{server.server_port}'
             threading.Thread(target=server.serve_forever, daemon=True).start()
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             page, home = browser.new_page(), browser.new_page()
             page.set_default_timeout(20000)
             page.goto(f'http://{server.host}/p/beach-flat/')
@@ -1281,7 +1341,7 @@ class EditorBrowser(unittest.TestCase):
             pen.rectangle((390, 100, 749, 114), fill='black')
             pen.line((300, 115, 300, 204), fill='black', width=2)
             drawing.save(base / 'drawing.png')
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             page = browser.new_page()
             page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
             page.set_default_timeout(5000)
@@ -1353,7 +1413,7 @@ class EditorBrowser(unittest.TestCase):
             return im.resize((1200, 1000), Image.LANCZOS)
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base = Path(folder)
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             for solid in (True, False):
                 with self.subTest(solid=solid):
                     house(solid).save(base / 'house.png')
@@ -1392,7 +1452,7 @@ class EditorBrowser(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base = Path(folder)
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             editor.write(model.load(root / 'projects/_starter/plan.yaml'), base / 'editor.html')
             page = browser.new_page()
             page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
@@ -1447,7 +1507,7 @@ class EditorBrowser(unittest.TestCase):
             return sheet
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base = Path(folder)
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             editor.write(model.load(root / 'projects/lagoon-apartment/plan.yaml'), base / 'editor.html')
             page = browser.new_page()
             page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
@@ -1508,7 +1568,7 @@ class EditorBrowser(unittest.TestCase):
 
     def test_own_models(self):
         root = Path(__file__).resolve().parents[1]
-        good = (root / 'plan2tour/library/armchair.glb').read_bytes()
+        good = (root / 'drafttour/library/armchair.glb').read_bytes()
         size = struct.unpack_from('<I', good, 12)[0]
         doc, data = json.loads(good[20:20 + size]), good[28 + size:]
 
@@ -1530,7 +1590,7 @@ class EditorBrowser(unittest.TestCase):
                     p['mode'] = 0
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base = Path(folder)
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             editor.write(model.load(root / 'projects/lagoon-apartment/plan.yaml'), base / 'editor.html')
             page = browser.new_page()
             page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
@@ -1594,7 +1654,7 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base = Path(folder)
             im.resize((1200, 900), Image.LANCZOS).save(base / 'cabins.jpg', quality=88)
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             editor.write(model.load(root / 'projects/_starter/plan.yaml'), base / 'editor.html')
             page = browser.new_page()
             page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
@@ -1627,6 +1687,369 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(sum(d.screen for d in built.doors), 1)    # the cabin door stands in the glass
             browser.close()
 
+    def test_picture_footprint(self):
+        """An L-shaped building: the draft takes the shape of its walls, not the box around them."""
+        root = Path(__file__).resolve().parents[1]
+        im = Image.new('RGB', (1400, 1400), 'white')       # 10 mm to a pixel, the corner at 200, 200
+        pen = ImageDraw.Draw(im)
+        at = lambda *v: [u / 10 + 200 for u in v]
+        for box in [(0, 0, 10000, 200), (9800, 0, 10000, 6000), (4000, 5800, 10000, 6000), (4000, 5800, 4200, 10000),
+                    (0, 9800, 4200, 10000), (0, 0, 200, 4500), (0, 5300, 200, 10000), (4000, 200, 4100, 3000)]:
+            pen.rectangle(at(*box), fill='black')          # a gap in the left wall that nothing marks
+        pen.line(at(10000, 3000, 11500, 3000), fill=(120, 120, 120), width=2)    # a size line that touches the wall
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            im.save(base / 'ell.png')
+            browser = launch(runtime)
+            editor.write(model.load(root / 'projects/_starter/plan.yaml'), base / 'editor.html')
+            page = browser.new_page()
+            page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
+            page.set_default_timeout(5000)
+            page.click('#importFile')
+            page.set_input_files('#file', base / 'ell.png')
+            page.fill('#known', '14000')
+            page.click('#detect')
+            expect(page.locator('#importNow')).to_have_text('Import plan')
+            page.click('#importNow')
+            with page.expect_download() as download:
+                page.click('#export')
+            draft = yaml.safe_load(download.value.path().read_text(encoding='utf-8'))
+            built = model.parse(copy.deepcopy(draft), base / 'draft.yaml').floors[0]
+            ring = draft['outline']
+            self.assertEqual(len(ring), 6, ring)
+            ell = [(0, 0), (10000, 0), (10000, 6000), (4200, 6000), (4200, 10000), (0, 10000)]
+            for real in ell:
+                self.assertTrue(any(max(abs(p[0] - real[0]), abs(p[1] - real[1])) <= 30 for p in ring), (real, ring))
+            self.assertAlmostEqual(built.gross, 10 * 6 + 4.2 * 4, delta=1)
+            self.assertEqual(draft['rooms'][0]['shape'], ring)
+            page.click('#fitPlan')                          # fitting again keeps the shape
+            self.assertEqual(len(page.evaluate('all.outline')), 6)
+            expect(page.locator('#hint')).to_contain_text('with the shape of its walls')
+            browser.close()
+
+    def test_picture_scale_points(self):
+        """Clicks a little off the ends of a size still find them, and a wrong scale can be put right after import."""
+        root = Path(__file__).resolve().parents[1]
+        im = Image.new('RGB', (1100, 900), 'white')        # 10 mm to a pixel, the corner at 150, 250
+        pen = ImageDraw.Draw(im)
+        at = lambda *v: [u / 10 + (150, 250)[i % 2] for i, u in enumerate(v)]
+        for box in [(0, 0, 8000, 200), (0, 0, 200, 5000), (7800, 0, 8000, 5000), (0, 4800, 8000, 5000)]:
+            pen.rectangle(at(*box), fill='black')
+        grey = (140, 140, 140)
+        pen.line(at(-200, -1200, 8200, -1200), fill=grey, width=1)                 # the size line, a little long
+        for x in (0, 8000):
+            pen.line(at(x, -1500, x, -100), fill=grey, width=1)                    # the lines that lead to the wall
+            pen.line(at(x - 120, -1080, x + 120, -1320), fill=grey, width=1)       # ticks
+        pen.text(at(3800, -1500), '8000', fill=grey)
+        pen.line(at(200, -600, 4000, -600), fill=grey, width=1)                    # a shorter size from the inside of the wall
+        for x in (200, 4000):
+            pen.line(at(x, -800, x, -100), fill=grey, width=1)
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            im.save(base / 'sized.png')
+            browser = launch(runtime)
+            editor.write(model.load(root / 'projects/_starter/plan.yaml'), base / 'editor.html')
+            page = browser.new_page(viewport={'width': 1440, 'height': 900})
+            page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
+            page.set_default_timeout(5000)
+            page.click('#importFile')
+            page.set_input_files('#file', base / 'sized.png')
+            expect(page.locator('#paper image')).to_have_count(1)
+            a, d, e, f = page.evaluate("(()=>{const c=$('paper').getScreenCTM();return [c.a,c.d,c.e,c.f]})()")
+            ends = [at(0, -1200), at(8000, -1200)]
+            page.mouse.move(e + ends[0][0] * a - 2, f + ends[0][1] * d + 2)
+            expect(page.locator('#loupe')).to_have_count(1)                        # the magnifier follows the pointer
+            click = lambda x, y, dx=0, dy=0: page.mouse.click(e + x * a + dx, f + y * d + dy)
+            click(*at(200, -600))                           # the end of the other size: the two do not meet
+            click(*ends[1])
+            expect(page.locator('#summary')).to_contain_text('The two points are not on one line')
+            for (x, y), (dx, dy) in zip(ends, [(-2, 2), (2, -2)]):                 # two screen pixels off
+                click(x, y, dx, dy)
+            self.assertEqual(page.evaluate('calibration'), ends)
+            expect(page.locator('#summary')).to_contain_text('Both points are on one size line')
+            click(*ends[0], 3, 9)                           # below the end, nearer the other size line
+            click(*ends[1], -3, 4)
+            self.assertEqual(page.evaluate('calibration'), ends)
+            page.fill('#known', '8000')
+            page.click('#detect')
+            page.click('#importNow')
+            corner = page.evaluate('all.outline')[2]
+            for v, real in zip(corner, (8000, 5000)): self.assertAlmostEqual(v, real, delta=15)   # a drawn pixel each side
+            was = page.evaluate('all.walls[0][2]-all.walls[0][0]')
+            page.evaluate("selected='walls-0';refresh()")
+            page.fill('#trueLength', '8200')                # as if the scale had been set from the wrong size
+            page.click('#correctScale')
+            expect(page.locator('#hint')).to_contain_text('Scale corrected by +2.')
+            with page.expect_download() as download:
+                page.click('#export')
+            draft = yaml.safe_load(download.value.path().read_text(encoding='utf-8'))
+            wall = draft['walls'][0]
+            self.assertEqual(wall[2] - wall[0], 8200)
+            grow = 8200 / was                               # everything grows as much as the wall
+            for v, old in zip(draft['outline'][2], corner): self.assertAlmostEqual(v, old * grow, delta=.1)
+            self.assertAlmostEqual(draft['reference']['mm_per_px'], 10 * grow, delta=.01)
+            model.parse(copy.deepcopy(draft), base / 'draft.yaml')
+            page.click('#undo')
+            self.assertEqual(page.evaluate('all.outline')[2], corner)
+            browser.close()
+
+    def test_scale_from_written_sizes(self):
+        """Studio reads the sizes written on a picture; the editor pairs them with their lines and sets the scale."""
+        root = Path(__file__).resolve().parents[1]
+        im = Image.new('RGB', (1400, 1000), 'white')       # 12 mm to a pixel, the corner at 200, 250
+        pen = ImageDraw.Draw(im)
+        font = ImageFont.load_default(size=18)
+        at = lambda *v: [u / 12 + (200, 250)[i % 2] for i, u in enumerate(v)]
+        grey, words = (120, 120, 120), []
+        for box in [(0, 0, 10000, 200), (0, 0, 200, 6000), (9800, 0, 10000, 6000), (0, 5800, 10000, 6000), (6000, 200, 6100, 5800)]:
+            pen.rectangle(at(*box), fill='black')
+        def size(text, a, b, line, upright=False, toward=False):
+            """A size line with lines to what it measures and its number, written in the middle beside it."""
+            ends = [(a, line), (b, line)] if not upright else [(line, a), (line, b)]
+            pen.line(at(*ends[0], *ends[1]), fill=grey, width=1)
+            for e in ends:
+                lead = (e[0], e[1] + (-300 if toward else 300)) if not upright else (e[0] + (-300 if toward else 300), e[1])
+                pen.line(at(*e, *lead), fill=grey, width=1)
+            x, y = at((a + b) / 2, line) if not upright else at(line, (a + b) / 2)
+            if upright:
+                tile = Image.new('RGB', (70, 22), 'white')
+                ImageDraw.Draw(tile).text((2, 1), text, fill=grey, font=font)
+                tile = tile.rotate(90, expand=True)
+                im.paste(tile, (int(x - 24), int(y - 35)))
+                words.append(dict(text=text, box=[x - 24, y - 35, x - 2, y + 35]))
+            else:
+                left, top, right, bottom = pen.textbbox((0, 0), text, font=font)
+                pen.text((x - right / 2, y - bottom - 3), text, fill=grey, font=font)
+                words.append(dict(text=text, box=[x - right / 2, y - bottom - 2, x + right / 2, y - 3]))
+        size('10000', 0, 10000, -1500)
+        size('6000', 0, 6000, -800)                         # a chain on one line
+        size('4000', 6000, 10000, -800)
+        size('6000', 0, 6000, 11200, upright=True)          # upright, on the right
+        size('2400*', 0, 2400, 7000, toward=True)           # not sure, so left out
+        words.append(dict(text='OFFICE', box=[300, 400, 380, 420]))
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            im.save(base / 'sizes.png')
+            browser = launch(runtime)
+            editor.write(model.load(root / 'projects/_starter/plan.yaml'), base / 'editor.html')
+            page = browser.new_page(viewport={'width': 1440, 'height': 900})
+            page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
+            page.set_default_timeout(5000)
+            page.evaluate("words=>{DATA.studio={token:'t'};studioRequest=async(action,body)=>({json:async()=>({words,source:'picture'})});}", words)
+            page.click('#importFile')
+            page.set_input_files('#file', base / 'sizes.png')
+            expect(page.locator('#summary')).to_contain_text('Scale from 4 written sizes that agree')
+            expect(page.locator('#summary')).to_contain_text('left out as not sure: 2400*')
+            self.assertEqual(page.evaluate('calibration'), [[200, 125], [1033, 125]])   # the longest, as if clicked
+            expect(page.locator('#known')).to_have_value('10000')
+            expect(page.locator('#matchCount')).to_contain_text('5 walls')              # and detected at that scale
+            page.click('#importNow')
+            self.assertEqual(page.evaluate('all.outline')[2], [10000, 6000])         # fitted to the sizes
+            browser.close()
+
+    def test_walls_fitted_to_written_sizes(self):
+        """Where a picture is drawn a little off its written sizes, the walls are moved to come out as written."""
+        root = Path(__file__).resolve().parents[1]
+        im = Image.new('RGB', (1400, 1000), 'white')       # 12 mm to a pixel, the corner at 200, 250
+        pen = ImageDraw.Draw(im)
+        font = ImageFont.load_default(size=18)
+        at = lambda *v: [u / 12 + (200, 250)[i % 2] for i, u in enumerate(v)]
+        grey, words = (120, 120, 120), []
+        for box in [(0, 0, 10000, 200), (0, 0, 200, 6000), (9800, 0, 10000, 6000), (0, 5800, 10000, 6000), (6000, 200, 6100, 5800)]:
+            pen.rectangle(at(*box), fill='black')
+        def size(text, a, b, line, upright=False):
+            """A size line with lines to what it measures and its number, written in the middle beside it."""
+            ends = [(a, line), (b, line)] if not upright else [(line, a), (line, b)]
+            pen.line(at(*ends[0], *ends[1]), fill=grey, width=1)
+            for e in ends:
+                pen.line(at(*e, *((e[0], e[1] + 300) if not upright else (e[0] + 300, e[1]))), fill=grey, width=1)
+            x, y = at((a + b) / 2, line) if not upright else at(line, (a + b) / 2)
+            if upright:
+                tile = Image.new('RGB', (70, 22), 'white')
+                ImageDraw.Draw(tile).text((2, 1), text, fill=grey, font=font)
+                im.paste(tile.rotate(90, expand=True), (int(x - 24), int(y - 35)))
+                words.append(dict(text=text, box=[x - 24, y - 35, x - 2, y + 35]))
+            else:
+                left, top, right, bottom = pen.textbbox((0, 0), text, font=font)
+                pen.text((x - right / 2, y - bottom - 3), text, fill=grey, font=font)
+                words.append(dict(text=text, box=[x - right / 2, y - bottom - 2, x + right / 2, y - 3]))
+        size('10000', 0, 10000, -1500)
+        size('6000', 0, 6000, 11200, upright=True)
+        size('5970', 0, 6000, -800)                         # the room is drawn 30 mm too wide
+        size('4030', 6000, 10000, -800)
+        size('1400', 200, 1600, -400)                       # across nothing but a desk: left out
+        size('3700*', 6100, 9800, -1150)                    # not sure: drawn with its mark, but nothing is fitted to it
+        size('5600', 200, 5800, 3000, upright=True)         # inside the room
+        pen.rectangle(at(1600, 200, 2800, 800), outline='black')
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            im.save(base / 'sizes.png')
+            browser = launch(runtime)
+            editor.write(model.load(root / 'projects/_starter/plan.yaml'), base / 'editor.html')
+            page = browser.new_page(viewport={'width': 1440, 'height': 900})
+            page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
+            page.set_default_timeout(5000)
+            page.evaluate("words=>{DATA.studio={token:'t'};studioRequest=async(action,body)=>({json:async()=>({words,source:'picture'})});}", words)
+            page.click('#importFile')
+            page.set_input_files('#file', base / 'sizes.png')
+            expect(page.locator('#matchCount')).to_contain_text('5 walls')
+            found = page.evaluate("selectedGeometry(pendingFile.matches).walls.find(w=>w[0]>5000&&w[2]<9000)")
+            page.click('#importNow')
+            expect(page.locator('#hint')).to_contain_text('fitted to 5 written sizes · 6 dimensions drawn')
+            self.assertEqual(page.evaluate('all.outline')[2], [10000, 6000])
+            drawn = page.evaluate('all.dimensions')
+            wanted = [('across', 0, 10000, -1500, 0, ''), ('across', 0, 5970, -800, 0, ''), ('across', 5970, 10000, -800, 0, ''), ('down', 0, 6000, 11200, 10000, ''),
+                      ('down', 200, 5800, 3000, 3000, ''), ('across', 6070, 9770, -1150, 0, '*')]     # where the drawing has them, as written
+            self.assertEqual(len(drawn), len(wanted))
+            for way, a, b, line, side, mark in wanted:
+                near = [d for d in drawn if way in d and d['mm'] == b - a and d.get('suffix', '') == mark]
+                self.assertEqual(len(near), 1, (way, a, b))
+                self.assertEqual(near[0][way][1] - near[0][way][0], b - a)
+                for got, want in ((near[0][way][0], a), (near[0]['line'], line), (near[0]['from'], side)): self.assertAlmostEqual(got, want, delta=18)    # a pixel and a half
+            self.assertIn('marked as not sure', page.evaluate('all.notes')[0])
+            (base / 'plan.yaml').write_text(page.evaluate('planYaml()'), encoding='utf-8')
+            built = model.load(base / 'plan.yaml')          # the build checks each number against its two ends
+            self.assertEqual(len(built.dims), 6)
+            cad.draw(built, base, 'sheet')
+            self.assertTrue((base / 'sheet.pdf').exists())
+            # From a desk to a wall, while a wall of another room lines up with the desk: not a size between walls.
+            walls = [[0, 0, 9000, 200], [0, 0, 200, 9000], [8800, 0, 9000, 9000], [0, 8800, 9000, 9000], [200, 5000, 8800, 5200], [3000, 5200, 3200, 8800], [7000, 200, 7200, 5000]]
+            fit = "([walls,y])=>fitSizes({walls},[{a:[3215,y],b:[7000,y],px:3785,value:3800}],1).fitted"
+            self.assertEqual([page.evaluate(fit, [walls, y]) for y in (2500, -500)], [0, 1])       # outside the building it is one
+            self.assertEqual(page.evaluate("scaledPlan(all,2).dimensions.find(d=>d.suffix).mm"), 7400)  # a corrected scale is measured again
+            inner = next(w for w in page.evaluate('all.walls') if isinstance(w, list) and w[0] > 5000 and w[2] < 9000)
+            self.assertEqual(inner[0], 5970)                # the room as written
+            self.assertAlmostEqual(inner[2] - inner[0], found[2] - found[0], delta=2)   # the wall keeps its thickness
+            browser.close()
+
+    def test_rooms_from_picture(self):
+        """A new draft from a picture gets the rooms its walls and doors close off, named from the words in them."""
+        root = Path(__file__).resolve().parents[1]
+        im = Image.new('RGB', (1200, 900), 'white')        # 10 mm to a pixel, the corner at 150, 200
+        pen = ImageDraw.Draw(im)
+        at = lambda *v: [u / 10 + (150, 200)[i % 2] for i, u in enumerate(v)]
+        red, grey = (190, 60, 50), (120, 120, 120)
+        for box in [(0, 0, 9000, 200), (0, 0, 200, 6000), (8800, 0, 9000, 6000), (0, 5800, 9000, 6000),
+                    (4000, 200, 4150, 2500), (4000, 3400, 4150, 5800),          # between the living room and the rest
+                    (4150, 3000, 6000, 3150), (6900, 3000, 8800, 3150),         # between the kitchen and the bathroom
+                    (1400, 200, 1500, 1300), (200, 1200, 1500, 1300)]:          # a closet with no way in
+            pen.rectangle(at(*box), fill='black')
+        def door(x, y, upright):
+            """A door that swings, drawn as its leaf and the arc it sweeps."""
+            r = 90
+            px, py = at(x, y)
+            if upright:
+                pen.line([px, py, px + r, py], fill=red, width=3)
+                pen.arc([px - r, py - r, px + r, py + r], 0, 90, fill=red, width=3)
+            else:
+                pen.line([px, py, px, py - r], fill=red, width=3)
+                pen.arc([px - r, py - r, px + r, py + r], 270, 360, fill=red, width=3)
+        door(4150, 2500, True)
+        door(6000, 3000, False)
+        pen.line(at(0, -800, 9000, -800), fill=grey, width=1)
+        for x in (0, 9000):
+            pen.line(at(x, -1000, x, -100), fill=grey, width=1)
+        words = [dict(text='9000', box=[*at(4300, -1050), *at(4700, -820)]),
+                 dict(text='LIVINGROOM', box=[*at(1300, 3000), *at(2900, 3300)]),
+                 dict(text='24 m2', box=[*at(1700, 3500), *at(2300, 3700)]),
+                 dict(text='DINING', box=[*at(1600, 4900), *at(2600, 5200)]),           # open to the living room
+                 dict(text='KITCHEN', box=[*at(5800, 1300), *at(7000, 1600)]),
+                 dict(text='BATHROOM', box=[*at(5800, 4300), *at(7000, 4600)])]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            im.save(base / 'flat.png')
+            browser = launch(runtime)
+            editor.write(model.load(root / 'projects/_starter/plan.yaml'), base / 'editor.html')
+            page = browser.new_page(viewport={'width': 1440, 'height': 900})
+            page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
+            page.set_default_timeout(5000)
+            page.evaluate("words=>{DATA.studio={token:'t'};studioRequest=async(action,body)=>({json:async()=>({words,source:'picture'})});}", words)
+            page.click('#importFile')
+            page.set_input_files('#file', base / 'flat.png')
+            expect(page.locator('#matchCount')).to_contain_text('2 doors')
+            page.click('#importNow')
+            expect(page.locator('#hint')).to_contain_text('4 rooms')
+            with page.expect_download() as download:
+                page.click('#export')
+            draft = yaml.safe_load(download.value.path().read_text(encoding='utf-8'))
+            self.assertEqual(sorted(r['name'] for r in draft['rooms']), ['Bathroom', 'Dining', 'Kitchen', 'Living Room'])
+            self.assertEqual([r['name'] for r in draft['rooms'] if r.get('floor') == 'tile'], ['Bathroom'])
+            shape = {r['name']: r['shape'] for r in draft['rooms']}
+            living, dining = (sorted({p[1] for p in shape[n]}) for n in ('Living Room', 'Dining'))
+            self.assertEqual(living[-1], dining[0])             # cut across where they meet, in line with a wall face
+            faces = [w[k] for w in draft['walls'] if isinstance(w, list) for k in (1, 3)] + [d['at'][k] for d in draft['doors'] for k in (1, 3)]
+            self.assertTrue(any(abs(living[-1] - f) <= 25 for f in faces), (living, faces))
+            built = model.parse(copy.deepcopy(draft), base / 'draft.yaml')
+            self.assertEqual(built.warnings, [])            # each fits between the walls and can be reached
+            kitchen = next(r for r in draft['rooms'] if r['name'] == 'Kitchen')['shape']
+            walls = [w for w in draft['walls'] if isinstance(w, list)]
+            self.assertIn(min(p[0] for p in kitchen), [w[2] for w in walls])   # against the faces of the walls around it
+            self.assertIn(min(p[1] for p in kitchen), [w[3] for w in walls])
+            browser.close()
+
+    def test_find_rooms_again(self):
+        """Find rooms fits the rooms to walls that changed, and keeps their names and settings."""
+        root = Path(__file__).resolve().parents[1]
+        starter = root / 'projects/_starter/plan.yaml'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            browser = launch(runtime)
+            def opened(path):
+                editor.write(model.load(path), base / 'editor.html')
+                page = browser.new_page(viewport={'width': 1440, 'height': 900})
+                page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
+                page.set_default_timeout(5000)
+                expect(page.locator('#findRooms')).to_be_hidden()
+                page.click('#layer-rooms')
+                return page
+            def rooms(page, change):
+                page.evaluate('()=>{edit(()=>{' + change + '});}')
+                page.click('#findRooms')
+                draft = yaml.safe_load(page.evaluate('planYaml()'))
+                model.parse(copy.deepcopy(draft), starter)  # it still builds
+                return {r['name']: r for r in draft['rooms']}, draft
+            page = opened(starter)
+            before = page.evaluate('plan.rooms')
+            page.click('#findRooms')                        # nothing to do, and nothing to undo
+            expect(page.locator('#hint')).to_have_text('The rooms already match the walls')
+            self.assertEqual(page.evaluate('[plan.rooms,past.length]'), [before, 0])
+
+            # The wall between the bathroom and the bedroom moves, and a closet with a door is built.
+            closet = ("plan.walls[5]=[5000,2700,7850,2800];plan.walls.push([6500,2800,6600,4000],[6500,4000,7850,4100]);"
+                      "plan.doors.push({at:[6500,3000,6600,3800],swing:'left',hinge:'top'});plan.items=[];plan.dimensions=[];")
+            found, draft = rooms(page, closet)
+            expect(page.locator('#hint')).to_have_text('Changed: Bathroom, Bedroom · New: Room 1')
+            self.assertEqual(found['Living room'], before[0])
+            bath = found['Bathroom']
+            self.assertEqual((bath['rects'], bath['size'], bath['floor']), ([[5000, 150, 7850, 2700]], [2850, '~2550'], 'tile'))
+            self.assertEqual(sorted(map(tuple, found['Bedroom']['shape'])), [(5000, 2800), (5000, 5850), (6500, 2800), (6500, 4100), (7850, 4100), (7850, 5850)])
+            self.assertEqual(found['Bedroom']['brightness'], 1.35)
+            self.assertEqual(sorted(map(tuple, found['Room 1']['shape'])), [(6600, 2800), (6600, 4000), (7850, 2800), (7850, 4000)])
+            self.assertEqual(draft['tour'], ['Living room', 'Bathroom', 'Bedroom', 'Room 1'])
+            page.click('#undo')
+            self.assertEqual(page.evaluate('plan.rooms'), before)
+
+            page = opened(starter)                          # without the wall they still meet where it was
+            found, _ = rooms(page, 'plan.walls.splice(5,1);plan.items=[];')
+            self.assertEqual(found['Bathroom']['rects'], [[5000, 150, 7850, 2450]])
+            self.assertEqual(found['Bedroom']['rects'], [[5000, 2450, 7850, 5850]])
+            page = opened(starter)                          # glass without a door does not make a room
+            page.evaluate("()=>{edit(()=>plan.partitions.push({line:[7000,150,7000,2400]}));}")
+            page.click('#findRooms')
+            expect(page.locator('#hint')).to_have_text('The rooms already match the walls')
+
+            page = opened(root / 'projects/reef-house/plan.yaml')       # slanted walls, stairs and two floors
+            page.click('#findRooms')
+            expect(page.locator('#hint')).to_have_text('The rooms already match the walls')
+            page.evaluate("()=>{edit(()=>{const w=plan.walls.find(w=>w.path&&w.thickness===200);w.path=w.path.map(p=>p.map(v=>v-212));});}")
+            page.click('#findRooms')
+            expect(page.locator('#hint')).to_have_text('Changed: Living room, Hall')
+            living = page.evaluate("plan.rooms[0].shape")
+            slope = [(p, q) for p, q in zip(living, living[1:] + living[:1]) if abs(p[0] - q[0]) > 2000 and abs(p[1] - q[1]) > 2000]
+            self.assertEqual(len(slope), 1)                 # one straight side along the wall, not steps
+            for x, y in slope[0]: self.assertAlmostEqual(x + y, 15434 - 141, delta=60)
+            browser.close()
+
     def test_crooked_scan(self):
         root = Path(__file__).resolve().parents[1]
         sheet = Image.new('RGB', (1200, 1000), (250, 246, 236))            # yellowed paper, 10 mm to a pixel
@@ -1636,7 +2059,7 @@ class EditorBrowser(unittest.TestCase):
         pen.line((510, 550, 599, 550), fill='black', width=2)
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base = Path(folder)
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             editor.write(model.load(root / 'projects/lagoon-apartment/plan.yaml'), base / 'editor.html')
             for tilt, kind in ((0, 'png'), (2, 'png'), (-3.5, 'jpg')):
                 with self.subTest(tilt=tilt):
@@ -1676,7 +2099,7 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base = Path(folder)
             scan.save(base / 'scan.png')
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
             editor.write(model.load(root / 'projects/lagoon-apartment/plan.yaml'), base / 'editor.html')
             for points in (False, True):
                 with self.subTest(points=points):
@@ -1714,7 +2137,7 @@ class EditorBrowser(unittest.TestCase):
             base = Path(folder)
             light.save(base / 'light.png')
             dark.save(base / 'dark.png')
-            browser = runtime.chromium.launch()
+            browser = launch(runtime)
 
             def opened(project):
                 editor.write(model.load(root / f'projects/{project}/plan.yaml'), base / 'editor.html')
@@ -1804,7 +2227,7 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             html = Path(folder) / 'editor.html'
             editor.write(model.load(src), html)
-            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            browser = launch(runtime, drawn=True)
             for width, height in [(1280, 800), (390, 844), (844, 390), (320, 568)]:
                 with self.subTest(width=width):
                     phone = width < 1000
@@ -1841,7 +2264,7 @@ class EditorBrowser(unittest.TestCase):
                     click('#redo')
                     expect(page.locator('#w')).to_have_value('2000')
                     click('#undo')
-                    click('#preview')
+                    click('#preview', timeout=30000)       # the first 3D view takes seconds without a graphics card
                     expect(page.locator('#model')).to_be_visible()
                     click('#walk')
                     expect(page.locator('#model')).to_be_visible()
@@ -1880,7 +2303,7 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             html = Path(folder) / 'editor.html'
             editor.write(model.load(src), html)
-            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            browser = launch(runtime, drawn=True)
             for width, height in [(1280, 800), (390, 844), (844, 390)]:
                 with self.subTest(width=width):
                     page = browser.new_page(viewport=dict(width=width, height=height), has_touch=width < 1000, is_mobile=width < 1000)
@@ -1919,7 +2342,7 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             html = Path(folder) / 'editor.html'
             editor.write(model.load(src), html)
-            browser = runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            browser = launch(runtime, drawn=True)
             for width, height in [(1280, 800), (390, 844), (844, 390), (320, 568)]:
                 with self.subTest(width=width):
                     page = browser.new_page(viewport=dict(width=width, height=height), has_touch=width < 1000, is_mobile=width < 1000)

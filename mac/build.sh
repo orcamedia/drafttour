@@ -1,6 +1,11 @@
 #!/bin/bash
-# Make the Mac app and its disk image in dist/. Usage: mac/build.sh [arm64|x86_64]
-# Needs uv and Apple's Command Line Tools. The app is not signed with an Apple developer account.
+# Make the Mac app and its disk image in dist/. Usage: mac/build.sh [arm64|x86_64] [check]
+# check: an app that tests/app_window.py can try, because it lets a script press its menus and answer its questions. It gets no disk image.
+# Needs uv and Apple's Command Line Tools.
+# With a "Developer ID Application" certificate in the keychain the app is signed with it. Without one it still builds, for your own use.
+# SIGN_AS="Developer ID Application: ..." picks a certificate, and SIGN_AS=- leaves it out.
+# NOTARY_PROFILE=drafttour also sends the disk image to Apple to be checked, so that a downloaded copy opens without a warning.
+# Make that profile once: xcrun notarytool store-credentials drafttour
 # It works in a new temporary folder and deletes nothing: only what the app needs is copied into it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -10,12 +15,17 @@ case "$arch" in
   x86_64) python=cpython-3.13-macos-x86_64 chip=intel ;;   # on Apple silicon this needs Rosetta
   *) echo "Choose arm64 or x86_64"; exit 1 ;;
 esac
+check=${2:-}
+if [[ -n "$check" && "$check" != check ]]; then echo "The second word can only be: check"; exit 1; fi
+sign_as=${SIGN_AS:-$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -1)}
+sign_as=${sign_as:--}
+if [[ -n "${NOTARY_PROFILE:-}" && "$sign_as" == - ]]; then echo "Apple only checks signed apps, and there is no Developer ID Application certificate here."; exit 1; fi
 export MACOSX_DEPLOYMENT_TARGET=14.0
 version=$(date +%Y.%-m.%-d)
 work=$(mktemp -d)
-app="$work/image/Plan2tour.app"
+app="$work/image/DraftTour.app"
 inside="$app/Contents/Resources"
-mkdir -p dist "$app/Contents/MacOS" "$inside/program" "$inside/python/bin" "$inside/python/lib/python3.13/site-packages" "$work/Plan2tour.iconset"
+mkdir -p dist "$app/Contents/MacOS" "$inside/program" "$inside/python/bin" "$inside/python/lib/python3.13/site-packages" "$work/DraftTour.iconset"
 
 echo "Python and packages"
 uv python install --quiet --no-bin --install-dir "$work/pythons" "$python"
@@ -30,27 +40,43 @@ rsync -a --exclude=/bin --exclude=tests --exclude=__pycache__ "$work/packages/" 
 ln -s python/lib/python3.13/site-packages/playwright/driver/node "$inside/node"
 
 echo "Program"                                             # only files in git, so nobody's own projects can get in
-git ls-files -z build.py LICENSE plan2tour projects/_starter projects/lagoon-apartment projects/reef-house |
+git ls-files -z build.py LICENSE drafttour projects/_starter projects/lagoon-apartment projects/reef-house |
   rsync -a --from0 --files-from=- ./ "$inside/program/"
-clang++ -arch "$arch" -O3 -std=c++17 -pthread plan2tour/render/trace.cpp -o "$inside/trace"
+clang++ -arch "$arch" -O3 -std=c++17 -pthread drafttour/render/trace.cpp -o "$inside/trace"
 py="$inside/python/bin/python3.13"
 "$py" -m compileall -q --invalidation-mode unchecked-hash "$lib" "$inside/program" >/dev/null || true
 (cd "$inside/program" && "$py" -s -E -B build.py --help >/dev/null)
 
 echo "App"
-swiftc -O -target "$arch-apple-macos14.0" mac/Plan2tour.swift -o "$app/Contents/MacOS/Plan2tour"
+swiftc -O ${check:+-D CHECK} -target "$arch-apple-macos14.0" mac/DraftTour.swift -o "$app/Contents/MacOS/DraftTour"
 sed "s/VERSION/$version/" mac/Info.plist > "$app/Contents/Info.plist"
 for size in 16 32 128 256 512; do
-  sips -z $size $size mac/icon.png --out "$work/Plan2tour.iconset/icon_${size}x$size.png" >/dev/null
-  sips -z $((size * 2)) $((size * 2)) mac/icon.png --out "$work/Plan2tour.iconset/icon_${size}x$size@2x.png" >/dev/null
+  sips -z $size $size mac/icon.png --out "$work/DraftTour.iconset/icon_${size}x$size.png" >/dev/null
+  sips -z $((size * 2)) $((size * 2)) mac/icon.png --out "$work/DraftTour.iconset/icon_${size}x$size@2x.png" >/dev/null
 done
-iconutil -c icns "$work/Plan2tour.iconset" -o "$inside/Plan2tour.icns"
-codesign --force --sign - "$app"
-codesign --verify --strict "$app"
+iconutil -c icns "$work/DraftTour.iconset" -o "$inside/DraftTour.icns"
+
+echo "Signature: $sign_as"
+sign=(codesign --force --sign "$sign_as")
+if [[ "$sign_as" != - ]]; then sign+=(--timestamp --options runtime); fi    # Apple's check asks for both
+node="$lib/site-packages/playwright/driver/node"
+find "$inside" -type f -print0 | LC_ALL=C xargs -0 file --no-pad | LC_ALL=C grep -v "(for architecture" | LC_ALL=C sed -n 's/: Mach-O.*//p' > "$work/programs"
+grep -vxF "$node" "$work/programs" | tr '\n' '\0' | xargs -0 -n 25 -P 4 "${sign[@]}" 2> "$work/signing.log" || { cat "$work/signing.log"; exit 1; }
+"${sign[@]}" --entitlements mac/node.entitlements "$node"    # it compiles as it runs. Its own signature allows debugging, which Apple refuses
+"${sign[@]}" "$app"                                          # last, because it seals everything inside
+codesign --verify --strict --deep "$app"
+if [[ -n "$check" ]]; then echo "Try it with: .venv/bin/python tests/app_window.py $app"; exit; fi
 
 echo "Disk image"
 ln -s /Applications "$work/image/Applications"
-image="dist/Plan2tour-$version-$chip.dmg"
-hdiutil create -quiet -ov -volname Plan2tour -srcfolder "$work/image" -format ULFO "$image"
+image="dist/DraftTour-$version-$chip.dmg"
+hdiutil create -quiet -ov -volname DraftTour -srcfolder "$work/image" -format ULFO "$image"
+if [[ "$sign_as" != - ]]; then codesign --sign "$sign_as" --timestamp "$image"; fi
+if [[ -n "${NOTARY_PROFILE:-}" ]]; then
+  echo "Apple's check, usually a few minutes"
+  xcrun notarytool submit "$image" --keychain-profile "$NOTARY_PROFILE" --wait
+  xcrun stapler staple "$image"                              # stops here if Apple refused it. xcrun notarytool log says why
+  spctl --assess --type open --context context:primary-signature --verbose "$image"
+fi
 du -h "$image"
 echo "The working files are in $work. macOS clears that folder by itself."

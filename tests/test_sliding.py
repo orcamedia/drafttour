@@ -13,7 +13,7 @@ from shapely.geometry import box
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from plan2tour import cad, doors, dxf, model
+from drafttour import cad, doors, dxf, model
 
 
 def flat(x):
@@ -66,7 +66,7 @@ class Sliding(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which('node'), 'needs Node')
     def test_editor_draws_the_same(self):
-        text = (ROOT / 'plan2tour/editor/walk.js').read_text(encoding='utf-8')
+        text = (ROOT / 'drafttour/editor/walk.js').read_text(encoding='utf-8')
         code = text[text.index('function slideDoor'):text.index('function walkObstacles')]
         for slide, double, v, sign, first in itertools.product(doors.KINDS, (False, True), (False, True), (-1, 1), (False, True)):
             at, s = ([100, 1000, 250, 3400], [sign, 0]) if v else ([1000, 100, 3400, 250], [0, sign])

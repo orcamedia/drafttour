@@ -1,0 +1,42 @@
+# Measurements in millimetres. Select a piece in the editor to change its construction.
+name: Furniture studio
+ceiling: 2900
+outline: [[0, 0], [6800, 0], [6800, 5000], [0, 5000]]
+walls:
+  - [0, 0, 6800, 150]
+  - [0, 4850, 6800, 5000]
+  - [0, 150, 150, 4850]
+  - [6650, 150, 6800, 4850]
+doors:
+  - {at: [2950, 4850, 3850, 5000], swing: up, hinge: left, outside: true}
+windows:
+  - {at: [6650, 1100, 6800, 3900], sill: 500, head: 2500}
+rooms:
+  - {name: Studio, rects: [[150, 150, 6650, 4850]], stand: [3400, 4380], look: [3400, 350]}
+items:
+  - type: cabinet
+    at: [600, 180, 1500, 500]
+    material: white
+    height: 2000
+    parametric: {panel: 18, rows: 5, columns: 2, doors: 2, drawers: 0, feet: 60}
+  - type: cabinet
+    at: [2600, 180, 4200, 600]
+    material: oakD
+    height: 650
+    parametric: {panel: 22, rows: 2, columns: 4, doors: 2, drawers: 2, feet: 120}
+  - type: cabinet
+    at: [5000, 180, 6200, 560]
+    height: 1200
+    material: oak
+    parametric: {panel: 22, rows: 3, columns: 3, doors: 0, drawers: 0, feet: 0}
+  - type: table
+    at: [1180, 1480, 2080, 3280]
+    face: right
+    material: oak
+    height: 750
+    parametric: {panel: 36, leg: 65, inset: 80}
+  - type: table
+    at: [4470, 1420, 5470, 2020]
+    material: char
+    height: 420
+    parametric: {panel: 28, leg: 45, inset: 40}

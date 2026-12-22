@@ -6,7 +6,7 @@ import unittest
 
 import yaml
 
-from plan2tour import editor, model
+from drafttour import editor, model
 
 
 class EditorTests(unittest.TestCase):

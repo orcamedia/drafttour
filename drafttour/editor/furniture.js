@@ -1,0 +1,393 @@
+// The catalogue says what each model is: its plan symbol, its group, and whether it hangs or stands on other furniture.
+Object.assign(DATA.library,DATA.custom);
+const furnitureTypes=Object.fromEntries(Object.entries(DATA.catalog).map(([name,o])=>[name,o.type]));
+const furnitureGroup=name=>DATA.catalog[name].group;
+// Height of the underside in mm, as model.py does it, unless the plan gives above_floor.
+function hangAt(obj,w,h){
+  const at=DATA.catalog[obj.model]?.hangs;
+  if(at!=='ceiling') return at||0;
+  const [a,tall,b]=library[obj.model].size;
+  return (obj.at?ceilingOver(obj.at.length===2?obj.at:middle(obj.at)):M.ceil)-(obj.height||tall*Math.sqrt(w*h/a/b));
+}
+// The top of whatever stands at this point, up to 1600 mm, so a vase lands on the table and not inside it.
+function topAt([x,y],except=-1){
+  const T=THREE;
+  const items=sceneObjects(false).items.filter((o,i)=>i!==except&&o.type!=='rug'&&!hangAt(o,o.w,o.l)&&Math.hypot(x-o.x,y-o.d)<=Math.hypot(o.w,o.l)/2);
+  if(!items.length) return 0;
+  const empty=Object.fromEntries(Object.keys(M).filter(k=>Array.isArray(M[k])&&k!=='outline').map(k=>[k,[]]));
+  const built=buildScene(T,{...M,...empty,items:ownItems(items),slab:null}), parts=built.parts.map(p=>p.geo);
+  for(const {o,u,v} of built.panels){ // flat sheets, such as table tops
+    const corners=[[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]].flatMap(([i,j])=>o.map((p,k)=>p+u[k]*i+v[k]*j));
+    parts.push(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(corners,3)));
+  }
+  for(const {geo,matrix} of buildThings(T,{items,palette:M.palette},library)) parts.push(geo.clone().applyMatrix4(matrix));
+  const ray=new T.Raycaster(new T.Vector3(x/1000,1.6,y/1000),new T.Vector3(0,-1,0)), skin=new T.MeshBasicMaterial({side:T.DoubleSide});
+  const hit=ray.intersectObjects(parts.map(g=>new T.Mesh(g,skin)))[0];
+  for(const g of parts) g.dispose();
+  return hit?Math.max(0,Math.round(hit.point.y*1000)):0;
+}
+let furnitureCategory='All',piece=null,libraryOpen=false;
+const pieceLabel=name=>name[0].toUpperCase()+name.slice(1).replaceAll('_',' ');
+
+// Render the actual packaged meshes once. Keep the plan symbol if WebGL is unavailable.
+const pendingCards=new Set();
+let catalogRenderer,renderingCards=false;
+const catalogObserver=typeof IntersectionObserver==='undefined'?null:new IntersectionObserver(entries=>{
+  for(const {target,isIntersecting} of entries){
+    if(isIntersecting)pendingCards.add(target);
+    else pendingCards.delete(target);
+  }
+  if(pendingCards.size)renderCatalog();
+},{rootMargin:'180px 0px'});
+
+async function renderCatalog(){
+  if(renderingCards||catalogRenderer===null)return;
+  renderingCards=true;
+  const T=THREE;
+
+  try{
+    const gl=catalogRenderer??=new T.WebGLRenderer({alpha:true,antialias:true});
+    gl.setSize(320,240);
+    const world=new T.Scene(), key=new T.DirectionalLight(0xfff6e9,2);
+    key.position.set(3,5,4);
+    world.add(key,new T.HemisphereLight(0xffffff,0xcad3df,2));
+    while(pendingCards.size){
+      const [card]=pendingCards;
+      pendingCards.delete(card);
+      if(!libraryOpen||card.parentElement.hidden)continue;
+      catalogObserver?.unobserve(card);
+      const name=card.dataset.model;
+      const group=new T.Group();
+      world.add(group);
+      try{
+        for(const {geo,p:own} of modelParts(T,library[name])){
+          const p=dyed(own,M.palette);
+          const material=new T.MeshStandardMaterial({color:p.mean,side:T.DoubleSide,roughness:.8});
+          group.add(new T.Mesh(geo,material));
+          if(p.map){
+            const map=await new T.TextureLoader().loadAsync(p.map);
+            map.flipY=false;map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;
+            material.map=map;material.color.set(p.c);material.alphaTest=p.holes||0;
+          }
+        }
+        const camera=new T.OrthographicCamera(-1,1,1,-1,.01,30);
+        const centre=new T.Box3().setFromObject(group).getCenter(new T.Vector3());
+        camera.position.copy(centre).add(new T.Vector3(4,3,6));
+        camera.lookAt(centre);camera.updateMatrixWorld();
+        const box=new T.Box3().setFromObject(group).applyMatrix4(camera.matrixWorldInverse);
+        const size=box.getSize(new T.Vector3()),half=Math.max(size.y,size.x*.75)*.54;
+        camera.left=-half*4/3;camera.right=-camera.left;camera.top=half;camera.bottom=-half;
+        camera.updateProjectionMatrix();
+        gl.render(world,camera);
+        const image=new Image();
+        image.alt='';image.draggable=false;image.src=gl.domElement.toDataURL('image/webp',.87);
+        card.querySelector('.pieceArt').replaceChildren(image);
+      }catch(error){console.warn('Preview unavailable',name,error);}
+      finally{
+        world.remove(group);
+        for(const mesh of group.children){
+          mesh.geometry.dispose();mesh.material.map?.dispose();mesh.material.dispose();
+        }
+      }
+      if(pendingCards.size)await new Promise(resolve=>requestAnimationFrame(resolve));
+    }
+  }catch(error){
+    catalogRenderer?.dispose();
+    catalogRenderer=null;
+    catalogObserver?.disconnect();
+    pendingCards.clear();
+    console.warn('Using plan symbols for furniture previews',error);
+  }finally{renderingCards=false;}
+}
+
+// Imports have project-local names. Keep their history in this editor only.
+function readShelf(key){
+  try{
+    const names=JSON.parse(localStorage.getItem('drafttour.furniture.'+key));
+    if(Array.isArray(names))return [...new Set(names.filter(n=>typeof n==='string'&&Object.hasOwn(DATA.catalog,n)&&furnitureGroup(n)!=='Imported'))];
+  }catch{} // Private browsing or local files may disable storage.
+  return [];
+}
+function saveShelf(key,names){
+  try{localStorage.setItem('drafttour.furniture.'+key,JSON.stringify(names.filter(n=>furnitureGroup(n)!=='Imported')));}catch{}
+}
+const favourites=new Set(readShelf('stars'));
+let recentPieces=readShelf('recent').slice(0,20),shelf='All';
+
+function resetCatalog(category='All'){
+  shelf='All';
+  furnitureCategory=category;
+  $('catalogSearch').value=$('catalogStyle').value='';
+  $('catalogFilters').value=category;
+}
+function filterFurniture(){
+  const words=$('catalogSearch').value.trim().toLowerCase().split(/\s+/);
+  const style=$('catalogStyle').value;
+  let count=0;
+  for(const tile of $('catalogList').children){
+    const [card,star]=tile.children,name=card.dataset.model,meta=DATA.catalog[name];
+    const index=recentPieces.indexOf(name);
+    const matches=shelf==='All'||(shelf==='Originals'&&meta.source==='originals.cjs')||
+      (shelf==='Recent'&&index>=0)||(shelf==='Favourites'&&favourites.has(name));
+    tile.hidden=!matches||(furnitureCategory!=='All'&&furnitureCategory!==meta.group)||
+      (!!style&&style!==meta.style)||!words.every(word=>card.dataset.search.includes(word));
+    tile.style.order=shelf==='Recent'?String(index):'';
+    star.setAttribute('aria-pressed',String(favourites.has(name)));
+    if(!tile.hidden)count++;
+  }
+  $('catalogCount').textContent=count+(count===1?' model':' models');
+  $('catalogEmpty').hidden=!!count;
+  $('catalogEmpty').textContent=shelf==='Favourites'&&!favourites.size?'Star a model to save it here.':
+    shelf==='Recent'&&!recentPieces.length?'Models appear here after placement.':'No matches. Try clearing the filters.';
+  for(const button of $('catalogShelves').children)button.setAttribute('aria-pressed',String(button.textContent===shelf));
+}
+
+function buildCatalog(names=Object.keys(furnitureTypes)){
+  if(!$('catalogList').children.length){
+    const styles=new Set(Object.values(DATA.catalog).map(meta=>meta.style).filter(Boolean));
+    for(const style of [...styles].sort())$('catalogStyle').append(new Option(style,style));
+  }
+  for(const name of names){
+    const card=document.createElement('button'),[w,h,d]=library[name].size.map(Math.round);
+    const tile=document.createElement('div'),star=document.createElement('button');
+    const meta=DATA.catalog[name];
+    tile.className='catalogTile';
+    star.className='catalogStar';
+    star.title='Favourite '+pieceLabel(name);
+    star.setAttribute('aria-label',star.title);
+    star.onclick=()=>{
+      if(favourites.has(name))favourites.delete(name);
+      else favourites.add(name);
+      saveShelf('stars',[...favourites]);
+      if(shelf==='Favourites'&&piece?.name===name)cancelPiece();
+      filterFurniture();
+    };
+    card.dataset.model=name;
+    card.dataset.search=[pieceLabel(name),meta.group,meta.style].join(' ').toLowerCase();
+    card.setAttribute('aria-pressed','false');
+    card.title=pieceLabel(name)+' · '+w+' wide × '+d+' deep × '+h+' high (mm)';
+    card.innerHTML=`<span class="pieceArt"><svg viewBox="-700 -700 1400 1400" aria-hidden="true"><path d="${shapes[furnitureTypes[name]]}" fill="none" stroke="#37546b" stroke-width="22"/></svg></span>
+      <span class="pieceStyle">${escapeText(meta.style||meta.group)}</span>${escapeText(pieceLabel(name))}<small>${w} × ${d} mm</small><span class="piecePrice" hidden></span>`;
+    card.onpointerdown=e=>{
+      if(e.button!==0||!e.isPrimary||drag||orbit) return;
+      choosePiece(name,card);
+      piece.pointer=e.pointerId;
+      piece.start=[e.clientX,e.clientY];
+      card.setPointerCapture(e.pointerId);
+    };
+    card.onpointercancel=e=>{if(piece?.pointer===e.pointerId) cancelPiece();};
+    card.onpointermove=e=>{
+      if(piece?.pointer!==e.pointerId)return;
+      if(Math.hypot(e.clientX-piece.start[0],e.clientY-piece.start[1])>5) piece.moved=true;
+      if(piece.moved) previewPiece(e);
+    };
+    card.onpointerup=e=>{
+      if(piece?.pointer!==e.pointerId)return;
+      piece.pointer=null;
+      if(piece.moved) dropPiece(e);
+    };
+    card.onlostpointercapture=e=>{if(piece?.pointer===e.pointerId) cancelPiece();};
+    card.onclick=e=>{if(!e.detail) choosePiece(name,card);};
+    tile.append(card);
+    tile.append(star);
+    $('catalogList').append(tile);
+    catalogObserver?.observe(card);
+  }
+  for(const label of [...new Set(Object.keys(furnitureTypes).map(furnitureGroup))].sort()){
+    if(![...$('catalogFilters').children].some(o=>o.value===label))$('catalogFilters').append(new Option(label,label));
+  }
+  $('catalogFilters').value=furnitureCategory;
+  filterFurniture();
+}
+
+function showFurniture(open){
+  cancelPiece();
+  libraryOpen=open;
+  if(open){
+    if(layer!=='objects') chooseLayer('objects');
+    tracing=false;firstPoint=null;
+    if(placing) togglePlacement(false);
+    if(!$('catalogList').children.length) buildCatalog();
+    else filterFurniture();
+    refresh();
+  }
+  $('properties').hidden=open;
+  $('catalog').hidden=!open;
+  $('browseFurniture').setAttribute('aria-expanded',String(open));
+  $('inspector').scrollTop=0;
+  (open?$('closeCatalog'):$('browseFurniture')).focus({preventScroll:true});
+}
+const hideGhost=on=>$('pieceGhost').toggleAttribute('hidden',on); // an SVG has no .hidden
+function cancelPiece(){
+  if(!piece)return;
+  if(piece.ghost){
+    previewMesh(null);
+    for(const mesh of piece.ghost.children){mesh.geometry.dispose();mesh.material.dispose();}
+  }
+  piece.card.setAttribute('aria-pressed','false');
+  piece=null;
+  hideGhost(true);
+  $('catalogControls').hidden=true;
+  $('hint').textContent=layerHint();
+}
+function choosePiece(name,card){
+  cancelPiece();
+  piece={name,card,turn:0,blocks:walkObstacles(DATA.catalog[name].hangs||DATA.catalog[name].rests?'wall':true)};
+  card.setAttribute('aria-pressed','true');
+  $('catalogControls').hidden=false;
+  $('hint').textContent=pieceLabel(name)+' · Choose a floor position · R rotates · Esc cancels';
+}
+
+// Clip each polygon edge to the inside of the footprint. This catches thin
+// walls and concave notches even if all four corners are on clear floor.
+function crossesFootprint(ring,[x,y,b,d]){
+  return ring.some(([u,v],i)=>{
+    const [s,t]=ring[(i+1)%ring.length];
+    let start=0,end=1;
+    for(const [a,delta,lo,hi] of [[u,s-u,x,b],[v,t-v,y,d]]){
+      if(!delta){if(a<=lo||a>=hi)return false;continue;}
+      const p=(lo-a)/delta,q=(hi-a)/delta;
+      start=Math.max(start,Math.min(p,q));end=Math.min(end,Math.max(p,q));
+    }
+    return start<end;
+  });
+}
+function piecePosition(x,y){
+  const step=+$('snap').value||1;
+  const at=[x,y].map(n=>Math.round(n/step)*step);
+  const [width,height,depth]=library[piece.name].size.map(Math.round);
+  const [w,h]=piece.turn%2?[depth,width]:[width,depth];
+  const box=[at[0]-w/2,at[1]-h/2,at[0]+w/2,at[1]+h/2];
+  const base=DATA.catalog[piece.name].rests?topAt(at):hangAt({model:piece.name,at},w,h);
+  const clear=base>=0&&Math.floor(base+height)<=ceilingOver(at)+1&&insideRing(M.outline,at)&&!crossesFootprint(M.outline,box)&&
+    !piece.blocks.some(q=>Array.isArray(q[0])?insideRing(q,at)||crossesFootprint(q,box):overlaps(box,q));
+  return {at,box,clear,height,base};
+}
+
+function pieceTarget(e){
+  const hit=node=>{
+    const r=node.getBoundingClientRect();
+    return e.clientX>=r.left&&e.clientX<r.right&&e.clientY>=r.top&&e.clientY<r.bottom;
+  };
+  if(drawing.style.display!=='none'&&hit(drawing)){
+    const p=point(e);
+    return {...piecePosition(p.x,p.y),project:([x,y])=>new DOMPoint(x,y).matrixTransform(drawing.getScreenCTM())};
+  }
+  if(canvas.hidden||!hit(canvas)||(walking&&!view))return null;
+  const rect=canvas.getBoundingClientRect(),T=THREE,aspect=rect.width/rect.height;
+  const camera=walking?walkCamera(aspect):cutawayCamera(aspect);
+  camera.updateMatrixWorld();
+  const ray=new T.Raycaster();
+  ray.setFromCamera({x:2*(e.clientX-rect.left)/rect.width-1,y:1-2*(e.clientY-rect.top)/rect.height},camera);
+  const p=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),new T.Vector3());
+  if(!p)return null;
+  const project=([x,y],z=0)=>{
+    const q=new T.Vector3(x/1000,z/1000,y/1000).project(camera);
+    return {x:rect.left+(1+q.x)*rect.width/2,y:rect.top+(1-q.y)*rect.height/2};
+  };
+  return {...piecePosition(p.x*1000,p.z*1000),project,volume:true};
+}
+
+// The temporary mesh belongs only to the preview, never to YAML or undo history.
+function previewMesh(target){
+  if(!target||!scene||canvas.hidden){
+    if(piece.ghost?.parent){
+      piece.ghost.removeFromParent();
+      paint();
+    }
+    return;
+  }
+  if(!piece.ghost){
+    piece.ghost=new THREE.Group();
+    for(const {geo,p} of modelParts(THREE,library[piece.name])){
+      const material=new THREE.MeshStandardMaterial({color:dyed(p,M.palette).mean,transparent:true,opacity:.68,side:THREE.DoubleSide});
+      piece.ghost.add(new THREE.Mesh(geo,material));
+    }
+  }
+  const group=piece.ghost;
+  if(group.parent!==scene) scene.add(group);
+  group.position.set(target.at[0]/1000,target.base/1000,target.at[1]/1000);
+  group.rotation.y=piece.turn*Math.PI/2;
+  for(const mesh of group.children) mesh.material.emissive.setHex(target.clear?0x003127:0x810d08);
+  paint();
+}
+
+function previewPiece(e){
+  const ghost=$('pieceGhost'),target=pieceTarget(e);
+  piece.last={clientX:e.clientX,clientY:e.clientY};
+  hideGhost(!target);
+  previewMesh(target);
+  if(!target)return;
+  const {left,top}=$('stage').getBoundingClientRect();
+  const corners=posedBox([0,0,0],target.box);
+  const screen=(q,z)=>{
+    const p=target.project(q,z);
+    return [p.x-left,p.y-top].join(',');
+  };
+  const base=corners.map(q=>screen(q,target.base)), color=target.clear?'#00816e':'#c54426';
+  let lines='';
+  if(target.volume){
+    const roof=corners.map(q=>screen(q,target.base+target.height));
+    lines='<polygon points="'+roof.join(' ')+'"/><path d="'+base.map((p,i)=>'M'+p+'L'+roof[i]).join('')+'"/>';
+  }
+  ghost.innerHTML=`<g fill="${color}" fill-opacity=".22" stroke="${color}" stroke-width="2">
+    <polygon points="${base.join(' ')}"/>${lines}<path stroke-width="5" d="M${base[(2-piece.turn+4)%4]}L${base[(3-piece.turn+4)%4]}"/></g>`;
+  $('hint').textContent=target.clear?pieceLabel(piece.name)+' · '+target.at.join(', ')+' mm · '+faces[piece.turn]+(DATA.catalog[piece.name].rests&&target.base?' · on top, at '+target.base+' mm':''):'Choose clear space inside the floor';
+}
+function turnPiece(){
+  if(!piece)return;
+  piece.turn=(piece.turn+1)%4;
+  if(piece.last) previewPiece(piece.last);
+  else $('hint').textContent=pieceLabel(piece.name)+' · Facing '+faces[piece.turn];
+}
+// Only what stands on something needs a height. A piece that hangs gets its own.
+const standing=(name,base)=>!DATA.catalog[name].rests||!base?{}:{above_floor:base,...(furnitureTypes[name]==='decor'?{}:{walk_through:true})};
+function addPiece(target){
+  if(!target?.clear)return false;
+  const {name,turn}=piece;
+  showFurniture(false);
+  edit(()=>{
+    const list=plan.items??=[];
+    selected='items-'+list.length;
+    list.push({type:furnitureTypes[name],model:name,at:target.at,face:faces[turn],...standing(name,target.base)});
+  });
+  recentPieces=[name,...recentPieces.filter(n=>n!==name)].slice(0,20);
+  saveShelf('recent',recentPieces);
+  $('hint').textContent=pieceLabel(name)+' added · Rotate or adjust its position';
+  return true;
+}
+function dropPiece(e){
+  const target=pieceTarget(e);
+  if(!addPiece(target)){
+    if(!target) cancelPiece();
+    else previewPiece(e);
+  }
+}
+
+function setupFurniture(){
+  $('importModel').onclick=()=>$('modelFiles').click();
+  $('modelFiles').onchange=e=>{
+    const files=[...e.target.files];
+    e.target.value='';
+    if(files.length) return importFurniture(files);
+  };
+  $('browseFurniture').onclick=()=>showFurniture(true);
+  $('closeCatalog').onclick=()=>showFurniture(false);
+  $('catalogSearch').oninput=()=>{cancelPiece();filterFurniture();};
+  $('catalogFilters').onchange=()=>{cancelPiece();furnitureCategory=$('catalogFilters').value;filterFurniture();};
+  $('catalogStyle').onchange=()=>{cancelPiece();filterFurniture();};
+  $('catalogReset').onclick=()=>{cancelPiece();resetCatalog();filterFurniture();};
+  for(const button of $('catalogShelves').children||[]){
+    button.onclick=()=>{cancelPiece();shelf=button.textContent;filterFurniture();};
+  }
+  $('turnPiece').onclick=turnPiece;
+  $('cancelPiece').onclick=cancelPiece;
+  $('stage').onpointermove=e=>{if(piece&&!piece.pointer) previewPiece(e);};
+  $('stage').onpointerleave=()=>{
+    if(!piece)return;
+    hideGhost(true);
+    piece.last=null;
+    previewMesh(null);
+  };
+  window.addEventListener('blur',cancelPiece);
+}

@@ -1,13 +1,13 @@
-# plan2tour
+# DraftTour
 
 **Turn floor plans into immersive 3D experiences.**
 
-### Live demos: [apartment](https://orcamedia.github.io/plan2tour/) and [two-storey house](https://orcamedia.github.io/plan2tour/house.html)
+### Live demos: [apartment](https://orcamedia.github.io/drafttour/) and [two-storey house](https://orcamedia.github.io/drafttour/house.html)
 
 Walk around a made-up apartment, or a house with stairs and angled walls, in your browser. Works on phones, and on VR
 headsets with **View in VR**.
 
-[![A walk through the Lagoon Apartment demo](docs/tour.webp)](https://orcamedia.github.io/plan2tour/)
+[![A walk through the Lagoon Apartment demo](docs/tour.webp)](https://orcamedia.github.io/drafttour/)
 
 | 3D overview | CAD drawing |
 | --- | --- |
@@ -20,30 +20,41 @@ decimal inches (`5' 8.9"`).
 
 ## Install
 
-Download the app for your computer from the [latest release](https://github.com/orcamedia/plan2tour/releases/latest).
+Download the app for your computer from the [latest release](https://github.com/orcamedia/drafttour/releases/latest).
 
 **The Mac app** (macOS 14 or newer) needs nothing else and works offline. Choose **apple-silicon** for an M1 or newer, or **intel**
-for an older Mac; **About This Mac** in the Apple menu says which you have. Open the disk image, drag **Plan2tour** into **Applications** and open it from there. Studio opens in your browser; keep the app
-open while you work, and quit it when you are done.
+for an older Mac; **About This Mac** in the Apple menu says which you have. Open the disk image, drag **DraftTour** into **Applications** and open it from there. Studio opens in the app's own window, and
+so does a tour or a built file that you open. Closing the window quits the app.
 
-- The app is not signed yet, so macOS blocks a downloaded copy the first time. Open **System Settings → Privacy & Security** and choose
-  **Open Anyway**.
+- The app from the release is signed and checked by Apple, so macOS only asks once whether to open it. A copy that
+  [somebody made themselves](#make-the-mac-app) without Apple's check is blocked the first time: open
+  **System Settings → Privacy & Security** and choose **Open Anyway**.
 - To update, quit it and drag the new one over the old one. To remove it, put it in the Trash. Your projects are
   [kept somewhere else](#where-projects-are-kept) either way.
+- Quitting asks first when your plan has changes that are not saved, or when pictures or light are still being made.
+- A download asks where to save it. Web addresses open in your browser, and **File → Open in Browser** shows Studio there too.
+- If Studio ever stops while your plan has changes, the plan stays on screen: choose **Export YAML** to keep them. The Windows app
+  does the same.
 - Room pictures work at once. The tour check needs Google Chrome, and realistic light needs [Blender](https://www.blender.org) 5.
 - Publishing to GitHub and the other options of `build.py` need the folder version below.
 
-**The Windows app** (Windows 10 or 11, 64-bit) is an installer of about 100 MB. Open it and follow the steps. It needs no
-administrator.
+**The Windows app** (Windows 10 or 11, 64-bit) is an installer of about 110 MB. Open it and follow the steps. It needs no administrator. Studio opens in the app's own
+window, and so does a tour or a built file that you open. Closing the window quits the app.
 
 - The installer is not signed yet, so Windows may say that it protected your PC. Choose **More info**, then **Run anyway**.
-- Closing the Plan2tour window stops Studio. To update, run a newer installer. To remove it, use **Settings → Apps**.
+- To update, run a newer installer. To remove it, use **Settings → Apps**. Your projects are
+  [kept somewhere else](#where-projects-are-kept) either way.
+- Closing asks first when your plan has changes that are not saved, or when pictures or light are still being made.
+- A download asks where to save it, and web addresses open in your browser.
+- The window is shown by WebView2, the part of Microsoft Edge that Windows 11 has and Windows 10 nearly always has. On a PC without
+  it, Studio opens in your browser as before; then keep the small DraftTour window open while you work. To have it that way on any
+  PC, set the environment variable `DRAFTTOUR_BROWSER` to `1`.
 - The tour check uses Chrome or Edge, so nothing has to be installed. Realistic light needs Blender 5. **View on headset** needs
   `openssl`, which Windows does not have; putting the tour on an `https://` web host works instead.
 
 **From the folder on a Mac**, nothing has to be installed first either:
 
-1. On the [project page](https://github.com/orcamedia/plan2tour), choose **Code**, then **Download ZIP**, and open the file.
+1. On the [project page](https://github.com/orcamedia/drafttour), choose **Code**, then **Download ZIP**, and open the file.
 2. Put the folder where you want to keep it, such as your home folder.
 3. Double-click **Open Studio.command** in it.
 
@@ -60,8 +71,8 @@ sets the new folder up again. With `git pull`, it installs only what changed.
 
 **For the command line**, or on Linux, you need uv and Python 3.12 or newer:
 
-    git clone https://github.com/orcamedia/plan2tour.git
-    cd plan2tour
+    git clone https://github.com/orcamedia/drafttour.git
+    cd drafttour
     uv venv .venv --python 3.12
     uv pip install --python .venv/bin/python -r requirements.txt
     .venv/bin/python build.py _starter          # builds the example into projects/_starter/output/
@@ -73,12 +84,14 @@ Blender 5 and Node; if they are not found, set `BLENDER` or `NODE` to their full
 Still and panorama rendering needs Node and a C++17 compiler such as Clang or GCC. On macOS, install
 the Xcode Command Line Tools with `xcode-select --install`. Set `CXX` to the compiler's executable path
 if it is outside your PATH. Rendering uses the CPU and runs independently of the Blender bake.
+Reading the sizes written on a picture needs RapidOCR, about 165 MB with what it uses:
+`uv pip install --python .venv/bin/python rapidocr-onnxruntime==1.4.4`. It reads on this computer and sends nothing.
 Developed on macOS. Every pull request is also tested on Windows. On Linux, only the [team server](#run-it-for-your-team) has been tried.
 
 ## Use it with Claude
 
 This folder is also a Claude Code skill: [SKILL.md](SKILL.md) teaches Claude to read a floor plan image, write the
-project file, build it and check the result. Clone it to `~/.claude/skills/plan2tour`, install it as above, then
+project file, build it and check the result. Clone it to `~/.claude/skills/drafttour`, install it as above, then
 give Claude a floor plan and ask for a 3D tour. Without Claude, write the project file yourself as described below.
 
 ## Make a new tour
@@ -87,7 +100,7 @@ give Claude a floor plan and ask for a 3D tour. Without Claude, write the projec
 
        .venv/bin/python build.py --new "Acme House"
 
-   Your projects go into `Documents/Plan2tour/projects`, apart from the program. See [where projects are kept](#where-projects-are-kept).
+   Your projects go into `Documents/DraftTour/projects`, apart from the program. See [where projects are kept](#where-projects-are-kept).
 2. **Edit `acme-house/plan.yaml` there.** It starts as a small working example with every setting explained.
    Ask the client for the original DWG or DXF first: a DXF can fill in most of the file, see below. With only an image,
    measure it in pixels and multiply by `mm_per_px` (a written dimension divided by its length in pixels).
@@ -151,7 +164,7 @@ walking routes work as before.
 `oven_unit` has a hob, `tall_oven` a microwave, and `wardrobe` is 900 wide, so put several in a row.
 
 `type` decides the symbol on the drawing; `chair` always needs a model. For a table or bar with separate seats, give it
-`seats: 0`.
+`seats: 0`. A desk without a model has a monitor on it; `computer: laptop` puts an open laptop there instead.
 
 **Small things** use `type: decor`. They show in the tour, stay off the drawing and are never in the way of walking. Pendants and
 fans hang from the ceiling, and pictures, mirrors and wall units on the wall, at a height you can change with `above_floor`. For something
@@ -182,7 +195,7 @@ Each model adds up to 0.3 MB to the tour; most kitchen units add less than 0.1 M
 several models use is stored once, and shapes are packed without losing detail. Your own `.glb` should have its pictures inside, be uncompressed and stay
 under 20,000 triangles. This makes a heavy model lighter (the last two numbers are triangles and texture pixels):
 
-    blender -b --factory-startup -P plan2tour/library/shrink.py -- heavy.glb ~/Documents/Plan2tour/projects/acme-house/my-sofa.glb 5000 1024
+    blender -b --factory-startup -P drafttour/library/shrink.py -- heavy.glb ~/Documents/DraftTour/projects/acme-house/my-sofa.glb 5000 1024
 
 Check the licence of a model before you share a tour with it: anyone with the file can take the model out of it. Models
 change the light, so bake again after adding them.
@@ -254,7 +267,7 @@ This writes a first draft of `plan.yaml` with the walls, doors, windows, columns
 furniture blocks, builds it, and draws it over the client's drawing in `output/check-against-original.png`. **It is a
 draft: compare the two before using it.** Whatever could not be worked out is printed, and listed at the top of the file.
 
-- With an AI agent, the [import skill](.agents/skills/plan2tour-import/SKILL.md) tells it how to compare the draft with the drawing,
+- With an AI agent, the [import skill](.agents/skills/drafttour-import/SKILL.md) tells it how to compare the draft with the drawing,
   correct it, or remake a plan that cannot be imported.
 - It goes by layer and block names (English, and some German, French and Spanish). If it finds no walls, it lists the
   layers. Then say which is which: `--layer "XYZ=wall" --layer "ABC=door"`.
@@ -268,7 +281,7 @@ draft: compare the two before using it.** Whatever could not be worked out is pr
 - Heights are not in a 2D drawing. Set `ceiling`, `door_height` and the window `sill` and `head` yourself.
 - A DWG works the same way, `--dxf acme.dwg`, once a converter is installed on your computer: the free
   [ODA File Converter](https://www.opendesign.com/guestfiles/oda_file_converter) or [LibreDWG](https://www.gnu.org/software/libredwg/)
-  (`brew install libredwg` on a Mac). plan2tour finds it by itself and the drawing stays on your computer. Without one,
+  (`brew install libredwg` on a Mac). DraftTour finds it by itself and the drawing stays on your computer. Without one,
   save the DWG as DXF in a CAD program.
 - Walls at an angle and curved walls are read too, with their doors and windows. Curves must be drawn as arcs, not as
   freehand curves (splines).
@@ -302,7 +315,7 @@ on the floor plane. Add doors and windows manually and enter the ceiling height.
 The photo is processed locally and omitted from the draft.
 
 **LiDAR on iPhone or iPad.** The companion uses [Apple RoomPlan](https://developer.apple.com/documentation/roomplan).
-Open [Plan2TourScan.xcodeproj](ios/Plan2TourScan.xcodeproj) in Xcode, select a
+Open [DraftTourScan.xcodeproj](ios/DraftTourScan.xcodeproj) in Xcode, select a
 signing team and unique bundle identifier, and run on a supported LiDAR device
 with iOS or iPadOS 17 or later. Tap **Start scan**, follow the prompts around
 one room with straight walls, then **Finish scan → Share scan → Save to Files**.
@@ -334,6 +347,27 @@ Use **3D model** to orbit the cutaway with door openings and low walls.
 The cutaway leaves the ceiling open to show how sunlight moves across the floor.
 
 A building with several floors has a floor menu.
+
+### Compare design options
+
+Open **Design options**, type a name and choose **Duplicate & edit**. The copy starts with
+every floor, the furniture, finishes, lighting and prices. Change the copy, then open
+**Design options** again. The left side shows the active plan. Choose another option on the
+right and a floor to compare. Both drawings use the same scale.
+
+**Dim matching walls, openings, partitions and furniture** leaves changed objects at full
+contrast. Moving a sofa shows its old position on one side and its new position on the other.
+The room list and furniture count cover the displayed floor. Estimates cover the whole project
+and are marked partial when prices are missing. Colour swatches show explicit finish and palette colours.
+
+Choose **Edit alternative** to switch. **Rename active** uses the name field. Delete applies
+to the alternative and asks for confirmation. Undo and redo include option changes.
+A project can hold up to eight designs. Large images and textures increase draft size.
+
+Studio Save and **Export YAML** keep all designs together. The active plan stays at the top
+level of the YAML file. Other layouts sit under `design_options.alternatives`. Imported models
+are shared across the project. Build, render and generate tours from the active option.
+Share the tour when you want clients to see only that layout.
 
 ### Draw on an imported plan
 
@@ -462,7 +496,7 @@ For more flexible requests, run Ollama with a locally installed model. Launch
 Studio with the model name from your installation, for example
 
 ```sh
-PLAN2TOUR_MODEL="your-installed-model" .venv/bin/python build.py _starter --studio
+DRAFTTOUR_MODEL="your-installed-model" .venv/bin/python build.py _starter --studio
 ```
 
 Select **Use Ollama** in the assistant. Studio sends the request and current
@@ -475,8 +509,8 @@ the offline commands again.
 
 ### Ask an AI assistant to lay out rooms
 
-Open this checkout in Codex and use [the layout skill](.agents/skills/plan2tour-layout/SKILL.md).
-For example, ask “Use `$plan2tour-layout` to add a reading chair to the living room
+Open this checkout in Codex and use [the layout skill](.agents/skills/drafttour-layout/SKILL.md).
+For example, ask “Use `$drafttour-layout` to add a reading chair to the living room
 and a bedside table to the bedroom in the starter project. Keep the current
 furniture and build a draft tour.” The assistant chooses placements from your
 brief and checks their footprints against the plan. The helper writes a new
@@ -501,8 +535,18 @@ room first. The search does not know about plumbing or power points.
 
 ### Place 3D furniture
 
-Open **3D furniture** in the sidebar. Search by name or filter the built-in models by
-category. Cards show width × depth in millimetres. Drag a model onto the active floor in
+Open **3D furniture** in the sidebar. Choose **Originals** for 205 models across
+41 families, 11 categories and eight styles. Try searching for `tropical lounger`,
+or combine **Outdoor** and **Luxury resort**. **All** includes the existing library
+and imported models. **Reset** clears the filters. See the furnished
+[garden suite](examples/original-furniture.yaml) for a working example.
+
+Star a card to save it to **Favourites**. **Recent** shows the last 20 distinct models
+you placed, newest first. Both lists stay in the browser when local storage is available.
+Imported models only appear in these lists during the current editor session.
+These lists stay out of the plan and client tour.
+
+Cards show width × depth in millimetres. Drag a model onto the active floor in
 the plan, 3D cutaway or walkthrough. On touch screens you can also tap a card and then
 tap a spot. Aim at the floor in the walkthrough.
 
@@ -510,9 +554,28 @@ The preview turns red where the footprint would cross a wall, overlap solid furn
 or leave the floor. Press **R** or **Rotate 90°** before placing, or **Escape** to cancel.
 When using the keyboard, select a card with Enter, then press Enter again to place at
 the plan view centre if clear. Use the normal selection tools to move, rotate, delete
-or undo. Model dimensions stay at their original size.
+or undo. A new placement starts at its original size.
 
-**Bring your own model.** Click **Import GLB / glTF** or drop a file anywhere in
+**Configure furniture.** Select an individual 3D model on the plan or in the object
+list, then choose **Configure furniture**. This works with built-in and imported models.
+
+- Enter width, depth and height in millimetres. Width follows the front of the piece
+  even after rotation. **Lock proportions** scales all three dimensions together.
+  Use **−10%**, **+10%** or **Original size** for quick adjustments.
+- Keep the centre fixed or anchor the midpoint of the back edge to resize against
+  a wall. Enter an extra clockwise angle relative to the current facing.
+- Set **Base** to the height of the underside above the floor. Clear it to restore
+  automatic placement, including ceiling fixtures and tabletop objects.
+- Check the preview and clearance message, then **Apply changes**. Undo restores
+  the previous configuration. Other instances and the library asset stay unchanged.
+
+The preview uses simplified colours. Resizing scales the whole mesh, including
+legs and panels. For adjustable construction details use **Custom furniture**
+or **Edit cabinetry**. A resized model saves its footprint in `at` and can use
+`height`, `angle` and `above_floor`. Large changes can trigger a stretch warning
+when building the plan.
+
+**Bring your own model.** Click **+ Import** or drop a file anywhere in
 the editor. For a `.gltf` with separate assets, select the model, its `.bin` buffers
 and PNG, JPEG or WebP textures together. Companion files are matched by filename.
 The editor reads local files only. Find the result under **Imported**, check its
@@ -534,11 +597,59 @@ Small things such as a vase or a lamp land on top of the furniture you drop them
 again when you drag them off it. Fans and pendants go up to the ceiling. Pictures and mirrors get their usual height, so place
 them against a wall.
 
-Kitchen units are placed one by one here. Wall units and the cooker hood hang 1500 mm above the floor, so you can place
-them over other units. To fit a whole row to a wall, use a list of units in the plan file instead.
+**Kitchen & bathroom cabinetry** creates a whole run as one object. Start with a kitchen or bathroom vanity,
+choose each base and what hangs above it, and use the arrows to move units with their matching wall fittings.
+The front view updates as you work. Add up to 12 units. Tall units leave no room for a wall cabinet.
+The vanity uses the library sink and an arched mirror. Upper fittings start 1500 mm above the floor.
+
+Set the total width and depth in mm. Width scales all units together. **Standard width** restores the sum
+of the library widths. Select **Add to plan**, then drag and rotate the run to face the room. Check clearance
+around doors, windows and sloped ceilings in Walk. Select the run and choose **Edit cabinetry** to revise it.
+Changing the preset resets the draft. Cancel leaves the plan untouched.
+
+Runs use the existing `model` and `above` lists and count as one item in the estimate. Existing rows with
+custom models, base gaps or independently positioned upper units can still be moved as a group. Edit those
+lists in YAML to preserve their spacing.
 
 The editor includes the whole library for offline use. YAML stores placements and model
 names. Generated tours embed only the models the plan uses.
+
+### Design custom furniture
+
+Try the [sample furniture studio](examples/parametric-furniture.yaml) or open your own plan.
+Open **Custom furniture** below **3D furniture**. Start with cube storage, a bookcase,
+a media console, a dining table or a coffee table. Changing the preset replaces the
+settings in the dialog. Change the finish and dimensions in millimetres and check the
+preview. **Add to plan** places one editable item. Drag it to move it, rotate it, or select
+**Edit custom furniture** to change it again. Cancel discards the draft. Undo and redo
+apply to the whole piece.
+
+Storage has 1–8 rows and columns. Doors fill compartments from left to right, starting
+at the bottom. Each drawer pair takes one more compartment. Set the foot height to zero
+for a flush base. Tables have four square legs. The inset is measured from the outside
+edge of the top to the outside face of each leg. Add chairs separately.
+
+The footprint in `at` supplies width and depth. For a piece facing left or right these
+axes swap. Save or export YAML to keep the settings. Here are two examples under `items`.
+
+```yaml
+items:
+  - type: cabinet
+    at: [200, 200, 1800, 620]
+    height: 650
+    material: oakD
+    parametric: {panel: 22, rows: 2, columns: 4, doors: 2, drawers: 2, feet: 120}
+  - type: table
+    at: [2000, 1500, 3800, 2400]
+    height: 750
+    material: oak
+    parametric: {panel: 36, leg: 65, inset: 80}
+```
+
+Choose `oak`, `oakD`, `white` or `char`. The same geometry is generated for the editor,
+tour, lighting bake and still renderer. No model file is required. These are visual
+layouts with fixed fronts. Check actual construction, room clearances and sloped
+ceilings separately.
 
 ### Price furniture and estimate project costs
 
@@ -622,6 +733,46 @@ rename or remove it. Removing a swatch leaves applied finishes intact.
 Export the plan to keep its applied finishes independently of the library.
 The YAML and tour include applied texture images, so anyone with the files
 can access them. Unused library samples stay in your browser.
+
+### Lay out electrical, plumbing and lighting services
+
+Choose **Services** beside **Dimensions** in the editor. Select a floor, then show all systems
+together or filter to one. Tap a tool and then the plan. For a route, tap both endpoints.
+Tap opposite corners for a light panel. Track and cove runs follow the nearest horizontal
+or vertical axis. Escape or **Cancel placement** discards a pending line.
+
+- **Electrical** includes outlets, switches, distribution boards, data points and cable routes.
+- **Plumbing** includes water points, drains, valves, hot and cold supplies and waste routes.
+- **Lighting** shows the current ceiling fittings. Add downlights, pendants, tracks, coves,
+  panels or AC units. Select a pendant to change its length, height or orientation.
+
+Drag a symbol or a line endpoint, or enter coordinates in mm. Select an electrical or plumbing
+element to add a circuit name or note. Routes are independent straight segments. Repeat an
+endpoint to draw a bend. Moving a point does not move connected lines.
+
+**Download layout SVG** exports the visible systems on this floor with a key, counts and
+plan lengths. The DXF build includes separate layers **E-POWER**, **P-PIPE** and **E-LIGHT**.
+Turn them on in CAD. They start hidden to keep the architectural sheet clear. Electrical
+and plumbing are schematic annotations. The editor does not size circuits or pipes, calculate
+vertical runs or verify code compliance.
+
+Electrical and plumbing edits leave automatic lights alone. Editing a light saves the current
+set as explicit `fittings`, which appear in Walk and exported tours. Only explicit fittings go
+into the DXF. Rebuild baked lighting after changing fixtures. Remove the `fittings` key from
+the floor in YAML to regenerate automatic lighting on the next build.
+
+For a single storey use the top level of the plan. For several storeys put these lists inside each floor.
+
+```yaml
+services:
+  - {type: outlet, at: [400, 800], label: Desk}
+  - {type: wire, line: [400, 800, 1800, 800], label: C1}
+  - {type: tap, at: [3200, 750]}
+  - {type: cold, line: [3200, 750, 3200, 1800]}
+fittings:
+  - {type: downlight, at: [1400, 1800]}
+  - {type: track, line: [500, 2100, 3000, 2100]}
+```
 
 ### Adjust sunlight and shadows
 
@@ -738,7 +889,7 @@ still edit, generate and download. The repository needs a branch-based
 HTTPS GitHub Pages site serving the root or `/docs`, Pages read access and permission
 to commit to the publishing branch. Workflow-based Pages deployments are unsupported.
 
-To switch features off, for example on a shared computer, set `PLAN2TOUR_OFF` to any of `light`, `render`, `check` and
+To switch features off, for example on a shared computer, set `DRAFTTOUR_OFF` to any of `light`, `render`, `check` and
 `headset` before starting Studio, for example `light,headset`. Their buttons disappear and Studio refuses the work.
 
 Publishing creates a new `tours/<unique-id>/index.html` on the Pages branch with your
@@ -765,10 +916,39 @@ You can undo the import. Choose **Save** in Studio, or **Export YAML** in an edi
   - **A picture of the page** is for scans and photos, and works like an image, below. Crop to the plan first: it leaves out the
     title block and shows finer detail, so more doors and windows are found. Sizes are a few centimetres off.
 - **PNG, JPEG or WebP** up to 16 megapixels. Click the two ends of a known distance on the
-  preview and enter its length in mm, or enter the width of the whole picture with its margins. For an existing
+  preview and enter its length in mm, or enter the width of the whole picture with its margins. A magnifier follows
+  the pointer, and each click goes to the nearest corner of lines, such as the end of a size line where it meets the
+  line leading to the wall. Hold Alt to place a point freely. In Studio, the scale is read from the sizes written on
+  the drawing first: the text of a PDF page, or what a picture says when RapidOCR is installed (see above). Each
+  size is paired with its line, and the scale most of them agree on is set with the longest of them, as if its
+  ends had been clicked. Then the plan is detected at that scale. Sizes marked as not sure, such as `3200*` or
+  `~3900`, are left out, and the size lines that were read show on the preview: teal where they agree, orange
+  where not. **Read written sizes** reads them again. Both points go on the same size line where they can,
+  a size drawn across or upright is measured straight, and the preview warns when the two points are on different
+  lines. On import the walls are fitted to the written sizes: where the picture is drawn a pixel or two off, the
+  wall faces each size ends on are moved, as little as they can be, until it comes out as written. Sizes that do
+  not end on two wall or glass faces, such as one across a desk, or that disagree with the rest are left out, and
+  the hint says how many were used. The sizes that fitted are drawn on the plan as dimensions, where the drawing has
+  them, so the CAD drawing and the tour show them too. One marked as not sure is drawn with a `*`, and a note that
+  explains it, when it ends on two faces about that far apart; nothing is fitted to it. A size inside a room only
+  counts when a wall stands where it ends. For an existing
   floor set the left and top offsets to align the image. Pick pairs of wall endpoints on the
   plan to trace. Change the thickness in the sidebar and press Escape to finish.
   Then, in a new draft, choose **Fit plan to walls** to cut off the empty part of the image.
+  A new draft takes the footprint of its walls: an L or a U shape gets that outline, not the box around it.
+  Gaps under a metre in the outside wall are closed, and lines that stick out from the walls are left off.
+  Walls at an angle keep the box. Change the shape later with **Footprint**.
+  A new draft also gets its rooms: the spaces its walls, glass walls and doors close off, each laid against the
+  wall faces around it. Each room takes the largest name written inside it when Studio has read the words; notes
+  such as sizes, `18 desks` or long lines are skipped, and words run together such as `MEETINGROOM` are parted.
+  A space with two room names in it, such as a waiting area open to a workspace, is cut in two where it is
+  narrowest between them, in line with a wall or door face where it can be.
+  A space with no door and no name, such as a shower behind a glass screen, is left out. Rooms without a name are
+  called Room 1, Room 2 and so on. Rooms named as a bathroom, toilet, shower, laundry or the like get a tiled floor;
+  change it in the plan with `floor`.
+  If the scale turns out a little off, select a wall whose length you know, type it under **True length of the
+  selected wall** and choose **Correct scale**. The whole draft and the image under it take the new scale;
+  furniture moves along and keeps its size.
   For a first pass, choose **Detect walls, doors, windows & stairs** after setting the scale.
   The scale matters most: with a wrong one walls look too thin or too thick to be walls. The editor warns when the
   walls it finds have an unusual thickness.
@@ -841,6 +1021,12 @@ once. The editor updates existing size labels and preserves the `~` marker on ap
 
 A room drawn with `shape` has a handle on each corner. It cannot get extra parts.
 
+After moving, adding or removing walls, choose **Find rooms** to fit the rooms of this floor to them. Each room stays with
+the space most like it and keeps its name and settings. A new space with a door, or one cut off from a room, becomes
+Room 1, Room 2 and so on. Rooms that share an open space keep the line between them, also where a wall between them
+was removed. A shower behind glass stays part of its room. The message below the plan names the rooms that changed, are
+new, or were left as they were. **Undo** takes it back.
+
 Room boundaries define floor regions. Walls, openings and independently annotated measurements
 stay in place. Check for overlaps with adjoining rooms and walls after moving a boundary.
 
@@ -892,6 +1078,11 @@ at four viewport sizes. It requires Chromium.
     .venv/bin/playwright install chromium
     .venv/bin/python -m unittest discover -s tests -p editor_browser.py
 
+The Mac app shows Studio with Safari's engine, so run the same suite in it too:
+
+    .venv/bin/playwright install webkit
+    DRAFTTOUR_BROWSER=webkit .venv/bin/python -m unittest discover -s tests -p editor_browser.py
+
 ## Walk on a phone
 
 Choose **Walk inside**. Drag to look, tap the floor to walk there, or use both
@@ -939,7 +1130,7 @@ in teleport-only mode. **Face room** points the view into the current room.
 Use **Previous** and **Next** for buildings with more than eight rooms.
 Choose **Resume** to dismiss the menu or **Leave VR** to return to the page.
 
-The VR part is `plan2tour/viewer/vr.js`. `build.py --check` does not test it.
+The VR part is `drafttour/viewer/vr.js`. `build.py --check` does not test it.
 
 ## Client packet in one HTML file
 
@@ -1024,7 +1215,7 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 - Set the look with `palette` and `sun`, and lift a dark room with `brightness`. The starter file explains them.
 - Set the firm's name, logo and disclaimer once on Studio's **Projects** page. They appear on the A3 sheet, the room schedule, the
   tour and the client packet of every project without details of its own, also when you run `build.py`. They are kept in
-  `Documents/Plan2tour/firm/`, or in `.firm` inside the folder given with `--projects`.
+  `Documents/DraftTour/firm/`, or in `.firm` inside the folder given with `--projects`.
 - For one project, choose **Project details** in the editor, or fill in `brand` in its plan. That project then uses only its own details,
   never a mix of the two. A logo is a PNG, JPEG or WebP inside the project folder. The DXF title block gets the firm name and
   disclaimer as text.
@@ -1051,7 +1242,7 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
   `reef-house` are the live demos.
 - `docs/`: the pictures above and the live demo. After a change, build both demos and copy
   `lagoon-apartment-tour.html` to `docs/index.html` and `reef-house-tour.html` to `docs/house.html`.
-- `plan2tour/`: the shared code. A change here reaches a project the next time it is built.
+- `drafttour/`: the shared code. A change here reaches a project the next time it is built.
   - `dxf.py` reads CAD drawings, `dwg.py` has a DWG converted first, `pdf.py` draws the pages of a PDF and `pdf_lines.py` reads their lines. Run the tests with `.venv/bin/python -m unittest discover tests`
   - `model.py` reads and checks the plan, `stairs.py` works out the steps, `lifts.py` the shafts, `cad.py` draws it, `web.py` writes the tour
   - `doors.py` works out sliding and folding doors, and doors in partitions; `editor/walk.js` and `editor/shape.js` have the same sums
@@ -1062,10 +1253,13 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 
 ## Where projects are kept
 
-Your projects are in `Documents/Plan2tour/projects`, outside the program. You can update or replace the program without touching
+Your projects are in `Documents/DraftTour/projects`, outside the program. You can update or replace the program without touching
 them, and client plans cannot end up in its git repository. The folder is made with your first project.
 
-- **Another place for good:** set `PLAN2TOUR_HOME` to a folder. Projects go into `projects` inside it.
+DraftTour was called plan2tour until December 2026. If you have only the older folder `Documents/Plan2tour`, it stays in use, and
+settings that start with `PLAN2TOUR_` still count.
+
+- **Another place for good:** set `DRAFTTOUR_HOME` to a folder. Projects go into `projects` inside it.
 - **Another place for one command:** add `--projects some/folder`.
 - **Projects from before**, still in the program's own `projects/` folder, keep working. Studio shows them too and offers to
   move them. If a project of the same name is already there, the moved one gets a number.
@@ -1078,8 +1272,8 @@ them, and client plans cannot end up in its git repository. The folder is made w
 One server can run Studio for the whole firm, so nobody else installs anything. You need a computer that stays on, with
 [Docker](https://docs.docker.com/get-started/get-docker/), about 2 GB of disk and 4 GB of memory.
 
-1. Get the program: `git clone https://github.com/orcamedia/plan2tour.git`, then go into the folder `plan2tour`.
-2. Copy `docker/example.env` to `.env` and set `PLAN2TOUR_PASSWORD`, at least 10 characters.
+1. Get the program: `git clone https://github.com/orcamedia/drafttour.git`, then go into the folder `drafttour`.
+2. Copy `docker/example.env` to `.env` and set `DRAFTTOUR_PASSWORD`, at least 10 characters.
 3. Run `docker compose up -d --build`. The first time takes several minutes.
 4. Open `http://` followed by the server's name or address and `:8080`, such as `http://192.168.1.20:8080`. Enter your name and
    the team password.
@@ -1089,15 +1283,15 @@ One server can run Studio for the whole firm, so nobody else installs anything. 
 - **Everyone with the password can open and change everything.** There are no separate rights yet. Names are typed in, not checked.
   Change the password in `.env` and run step 3 again to sign everybody out.
 - **Data** is in the folder `data` beside the program: projects, backups and firm details. Copy that folder to back it up. To move
-  your own projects in, copy the `projects` and `firm` folders from `Documents/Plan2tour` into it before the first start.
+  your own projects in, copy the `projects` and `firm` folders from `Documents/DraftTour` into it before the first start.
 - **Update:** `git pull`, then step 3 again. Open pages can go on and save afterwards.
 - **Outside the office**, use a secure address, because without it the password can be read on the way. Point a domain name to the
-  server, open ports 80 and 443, set `PLAN2TOUR_DOMAIN` and `PLAN2TOUR_PORT=127.0.0.1:8080` in `.env`, and run
+  server, open ports 80 and 443, set `DRAFTTOUR_DOMAIN` and `DRAFTTOUR_PORT=127.0.0.1:8080` in `.env`, and run
   `docker compose --profile https up -d --build`. The certificate is made and renewed by itself. A VPN works too.
 - **Not included:** Blender, so **Make realistic light** is off. Someone with Blender can run `build.py NAME --bake` on a copy of
   the project and put its `light` folder back. Publishing to GitHub, **View on headset**, Ollama and DWG files are not
   available either; save a DWG as DXF first.
-- **Without Docker:** `PLAN2TOUR_PASSWORD='...' .venv/bin/python build.py --serve 8080` does the same on a computer where the program is
+- **Without Docker:** `DRAFTTOUR_PASSWORD='...' .venv/bin/python build.py --serve 8080` does the same on a computer where the program is
   installed.
 
 ## Make the Mac app
@@ -1110,8 +1304,26 @@ On a Mac with [uv](https://docs.astral.sh/uv/) and Apple's Command Line Tools (`
 The disk image, about 190 MB, is written to `dist/`. It contains Python, the packages, Node, the renderer and the three examples. Only
 files that are in git are put in, never your own projects. The app runs on macOS 14 or newer.
 
-`mac/Plan2tour.swift` is the app itself: a small window that starts `build.py --studio --app` and stops it again. What Studio
-says is in `~/Library/Logs/Plan2tour.log`.
+**Signing:** with a **Developer ID Application** certificate in your keychain, the build signs the app with it. Without one it still builds,
+and the app is meant for your own Mac. To give the app to others without a warning from macOS, let Apple check it too. Sign in
+once, with an [app-specific password](https://support.apple.com/102654), and name the sign-in when you build:
+
+    xcrun notarytool store-credentials drafttour
+    NOTARY_PROFILE=drafttour mac/build.sh
+
+macOS keeps the sign-in in your keychain. The check usually takes a few minutes, and Apple's answer is attached to the disk image.
+
+`mac/DraftTour.swift` is the app itself: a window that starts `build.py --studio --app`, shows Studio in the web view of
+macOS, which is Safari's engine, and stops it again. What Studio says is in `~/Library/Logs/DraftTour.log`.
+Start the app with `DRAFTTOUR_INSPECT=1` in its environment to look at its pages with Safari's Web Inspector.
+
+To try the window as a person would, make an app that a script can drive, and run the script on it:
+
+    mac/build.sh arm64 check
+    .venv/bin/python tests/app_window.py /path/it/printed/DraftTour.app
+
+It opens a project, chooses a file, downloads, opens a tour, and checks every question the app asks before work is lost.
+The window shows on your screen meanwhile. This app gets no disk image, because it is not for giving away.
 
 ## Make the Windows app
 
@@ -1119,7 +1331,17 @@ GitHub does this for every pull request: see `.github/workflows/windows.yml`. On
 [uv](https://docs.astral.sh/uv/), git, [Inno Setup 6](https://jrsoftware.org/isinfo.php) and a C++ compiler (g++ or clang++), run `windows/build.ps1` in
 PowerShell 7. The installer is written to `dist/`.
 
-`windows/Plan2tour.cs` is the window, `Plan2tour.iss` the installer. What Studio says is in `%LOCALAPPDATA%\Plan2tour\log.txt`.
+`windows/DraftTour.cs` is the window, `DraftTour.iss` the installer. The window shows Studio with WebView2, which is the engine of
+Microsoft Edge. The build downloads Microsoft's library for it, checks that it is the expected file, and puts it beside the app with its
+licence. What Studio says is in `%LOCALAPPDATA%\DraftTour\log.txt`. Start the app with `DRAFTTOUR_INSPECT=1` in its environment to look
+at its pages with the developer tools (F12).
+
+The same script as on the Mac tries the window as a person would. It needs an app that a script can drive, beside the installed one:
+
+    windows/build.ps1 -Check "$env:LOCALAPPDATA\Programs\DraftTour\DraftTour-check.exe"
+    python tests/app_window.py "$env:LOCALAPPDATA\Programs\DraftTour\DraftTour-check.exe"
+
+`windows/try.ps1` starts the installed app itself, and also once with Studio in the browser.
 To try a finished Mac or Windows app from start to end, run `tests/packaged.py`.
 
 ## Licence and credits
@@ -1128,10 +1350,14 @@ MIT, see [LICENSE](LICENSE). Copyright 2026 Orca Media Group.
 
 Contributors: Ibrahim Areef, Hamdhoon W.
 
-The beds, sofas, wardrobe, nightstand, bar stool and kitchen units in `plan2tour/library` were made for this kit by `make.py` in
-that folder, with fabric and wood patterns from [Poly Haven](https://polyhaven.com). The other models come from Poly Haven and were made
+The Originals collection uses procedurally drawn geometry and solid colours. Run
+`node drafttour/library/originals.cjs` from the repository root to rebuild its GLBs
+and catalogue entries with the included Three.js library.
+
+The original kit’s beds, sofas, wardrobe, nightstand, bar stool and kitchen units in `drafttour/library` were made for this kit by `make.py` in
+that folder, with fabric and wood patterns from [Poly Haven](https://polyhaven.com). The models credited to individual artists in `models.json` come from Poly Haven and were made
 lighter for the web. Everything from Poly Haven is [CC0](https://polyhaven.com/license), free for any use. Thanks to Amin, Caspian Fortune, James Ray Cock, John Malcolm, Jorge Camacho, Kirill Sannikov, Kuutti Siitonen, Mateusz Sadek, Oliver Harries, Patrik Pangerl, Rico Cilliers, Serhii Khromov, Tina, Ulan Cabanilla, Vibrant Nordic, and for the patterns colormass, Rico Cilliers and Jenelle van Heerden.
 
-Includes [three.js](https://threejs.org) (MIT, `plan2tour/vendor/LICENSE`) and the font
-[Instrument Sans](https://github.com/Instrument/instrument-sans) (SIL Open Font License, `plan2tour/vendor/instrument-sans/OFL.txt`). Parts of the
+Includes [three.js](https://threejs.org) (MIT, `drafttour/vendor/LICENSE`) and the font
+[Instrument Sans](https://github.com/Instrument/instrument-sans) (SIL Open Font License, `drafttour/vendor/instrument-sans/OFL.txt`). Parts of the
 viewer's page and styling are adapted from the `floorplan-walkthrough` skill by Hamdhoon W, used with permission.

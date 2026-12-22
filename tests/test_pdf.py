@@ -7,7 +7,7 @@ from unittest.mock import patch
 import pypdfium2 as pdfium
 from PIL import Image, ImageDraw
 
-from plan2tour import pdf
+from drafttour import pdf
 
 A3 = (420, 297)
 
@@ -82,7 +82,7 @@ class Pdf(unittest.TestCase):
         for data in (b'', b'no pdf', drawing()[:200]):
             with self.assertRaisesRegex(pdf.PdfError, 'could not be read'):
                 pdf.page(data)
-        with patch('plan2tour.pdf.pdfium.PdfDocument', side_effect=pdfium.PdfiumError('Failed to load document (PDFium: Incorrect password error).')):
+        with patch('drafttour.pdf.pdfium.PdfDocument', side_effect=pdfium.PdfiumError('Failed to load document (PDFium: Incorrect password error).')):
             with self.assertRaisesRegex(pdf.PdfError, 'password'):
                 pdf.page(b'')
 

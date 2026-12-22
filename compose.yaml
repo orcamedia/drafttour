@@ -2,23 +2,23 @@
 services:
   studio:
     build: .
-    image: plan2tour
+    image: drafttour
     init: true
     restart: unless-stopped
     ports:
-      - "${PLAN2TOUR_PORT:-8080}:8080"
+      - "${DRAFTTOUR_PORT:-${PLAN2TOUR_PORT:-8080}}:8080"
     environment:
-      PLAN2TOUR_PASSWORD: ${PLAN2TOUR_PASSWORD:?Set PLAN2TOUR_PASSWORD in the file .env}
-      PLAN2TOUR_OFF: ${PLAN2TOUR_OFF:-light}
+      DRAFTTOUR_PASSWORD: ${DRAFTTOUR_PASSWORD:-${PLAN2TOUR_PASSWORD:?Set DRAFTTOUR_PASSWORD in the file .env}}
+      DRAFTTOUR_OFF: ${DRAFTTOUR_OFF:-${PLAN2TOUR_OFF:-light}}
     volumes:
-      - ${PLAN2TOUR_DATA:-./data}:/data
+      - ${DRAFTTOUR_DATA:-${PLAN2TOUR_DATA:-./data}}:/data
 
   # A secure address for use over the internet: docker compose --profile https up -d --build
   https:
     image: caddy:2
     profiles: [https]
     restart: unless-stopped
-    command: caddy reverse-proxy --from ${PLAN2TOUR_DOMAIN:-localhost} --to studio:8080
+    command: caddy reverse-proxy --from ${DRAFTTOUR_DOMAIN:-${PLAN2TOUR_DOMAIN:-localhost}} --to studio:8080
     ports: ["80:80", "443:443"]
     volumes: [certificates:/data]
 

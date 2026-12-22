@@ -12,6 +12,30 @@ const context=vm.createContext({
 });
 const html=fs.readFileSync(process.argv[2],'utf8');
 for(const [,script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) vm.runInContext(script,context);
+if(process.argv[3]==='configure'){
+  process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/configure.js','utf8'),context));
+  return;
+}
+if(process.argv[3]==='parametric'){
+  process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/parametric.js','utf8'),context));
+  return;
+}
+if(process.argv[3]==='cabinetry'){
+  process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/cabinetry.js','utf8'),context));
+  return;
+}
+if(process.argv[3]==='services'){
+  process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/services.js','utf8'),context));
+  return;
+}
+if(process.argv[3]==='options'){
+  for(const id of ['designDialog','designChanges','optionsDialog','optionsChanges']){
+    assert.equal(html.split('id="'+id+'"').length,2,'Expected exactly one '+id);
+  }
+  context.reopen=process.argv[4]==='reopen';
+  process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/options.js','utf8'),context));
+  return;
+}
 if(process.argv[3]==='ruler'){
   process.stdout.write(vm.runInContext(fs.readFileSync(__dirname+'/ruler.js','utf8'),context));
   return;
@@ -414,7 +438,7 @@ for(const floor of exported.floors){
 context.exported=exported;
 
 // Run the viewer's real router and tour-stop logic without a graphics context.
-const viewer=fs.readFileSync(require.resolve('../plan2tour/viewer/app.js'),'utf8');
+const viewer=fs.readFileSync(require.resolve('../drafttour/viewer/app.js'),'utf8');
 const section=(start,end)=>{
   const a=viewer.indexOf(start), b=viewer.indexOf(end,a);
   assert.ok(a>=0&&b>a,'viewer/app.js no longer has the part from "'+start+'" to "'+end+'"');

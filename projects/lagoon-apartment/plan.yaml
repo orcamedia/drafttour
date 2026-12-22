@@ -47,7 +47,7 @@ partitions:
   - {line: [4500, 1200, 6500, 1200], gaps: [[5600, 6500]]}       # showers
   - {line: [13100, 1200, 14800, 1200], gaps: [[13100, 13900]]}
 
-items:                            # model: a realistic piece from plan2tour/library. at: [x, d] keeps its real size
+items:                            # model: a realistic piece from drafttour/library. at: [x, d] keeps its real size
   # living room
   - {type: rug, at: [500, 5500, 3600, 8300]}
   - {type: sofa, at: [2000, 8075], face: up, model: sofa_3}
@@ -179,6 +179,6 @@ dimensions:
   - {across: [0, 10200], line: 11000, mm: 10200, from: 10200}
 
 notes:
-  - This is a made-up apartment that shows what plan2tour can do. It is not a real home.
-  - Make a tour of your own plan with github.com/orcamedia/plan2tour.
+  - This is a made-up apartment that shows what DraftTour can do. It is not a real home.
+  - Make a tour of your own plan with github.com/orcamedia/drafttour.
   - Ceilings are {2900} high and doors {2100}.
