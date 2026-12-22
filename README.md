@@ -2,12 +2,12 @@
 
 **Turn floor plans into immersive 3D experiences.**
 
-### Live demos: [apartment](https://orcamedia.github.io/drafttour/) and [two-storey house](https://orcamedia.github.io/drafttour/house.html)
+### Live demos: [apartment](https://drafttour.app/) and [two-storey house](https://drafttour.app/house.html)
 
 Walk around a made-up apartment, or a house with stairs and angled walls, in your browser. Works on phones, and on VR
 headsets with **View in VR**.
 
-[![A walk through the Lagoon Apartment demo](docs/tour.webp)](https://orcamedia.github.io/drafttour/)
+[![A walk through the Lagoon Apartment demo](docs/tour.webp)](https://drafttour.app/)
 
 | 3D overview | CAD drawing |
 | --- | --- |
@@ -1239,7 +1239,7 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 
 - `projects/`: the examples. `_starter` is the example that new projects copy. `lagoon-apartment` and
   `reef-house` are the live demos.
-- `docs/`: the pictures above and the live demo. After a change, build both demos and copy
+- `docs/`: the pictures above and the live demo at [drafttour.app](https://drafttour.app/), whose address is in `docs/CNAME`. After a change, build both demos and copy
   `lagoon-apartment-tour.html` to `docs/index.html` and `reef-house-tour.html` to `docs/house.html`.
 - `drafttour/`: the shared code. A change here reaches a project the next time it is built.
   - `dxf.py` reads CAD drawings, `dwg.py` has a DWG converted first, `pdf.py` draws the pages of a PDF and `pdf_lines.py` reads their lines. Run the tests with `.venv/bin/python -m unittest discover tests`
