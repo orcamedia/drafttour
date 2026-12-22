@@ -24,6 +24,9 @@ MAC = sys.platform == 'darwin'
 KEY = 'command' if MAC else 'control'                      # the key that goes with Z to undo
 EL = 'const el=id=>document.getElementById(id);'
 HELP = 'https://github.com/orcamedia/drafttour#readme'
+# A computer without a graphics card, such as GitHub's Intel Macs, gives the window a 3D context that is lost at once.
+DRAWS = ('const g=document.createElement("canvas").getContext("webgl2");'
+         'return !!g&&!g.isContextLost()&&!!g.getShaderPrecisionFormat(g.VERTEX_SHADER,g.HIGH_FLOAT)')
 ON_PLAN = 'return location.pathname==="/p/villa/"&&typeof unsavedWork==="function"&&document.readyState==="complete"'
 
 
@@ -189,6 +192,9 @@ def run(w, pictures):
     agent = w.js('return navigator.userAgent')
     assert 'DraftTour' in agent and ('Chrome' not in agent if MAC else 'Edg/' in agent), agent
     assert w.js('return !!document.createElement("canvas").getContext("webgl2")'), 'no 3D in this window'
+    draws = w.js(DRAWS)
+    assert draws or os.environ.get('WINDOW_WITHOUT_3D') == '1', ('This window cannot draw 3D. On a computer without a graphics card, '
+                                                                 'set WINDOW_WITHOUT_3D=1 to try everything else.')
     keep('2-projects.png')
     said(f'Studio shows its projects in the window after {time.monotonic() - started:.1f} s')
 
@@ -272,14 +278,15 @@ def run(w, pictures):
     time.sleep(3)
     keep('5-tour.png', 'shot2')
     assert w.state()['previews'][0][1].startswith('blob:'), w.state()['previews']
-    assert not w.js('return window.pageErrors||[]', 'js2'), w.js('return window.pageErrors', 'js2')
+    if draws:                                              # without 3D the tour has nothing to draw with, and its page says so
+        assert not w.js('return window.pageErrors||[]', 'js2'), w.js('return window.pageErrors', 'js2')
     w.send('close', '2')
     tour = w.js('return el("saveTour").download')
     (w.saved / tour).unlink(missing_ok=True)               # the built tour has the same name
     w.click('saveTour')
     w.until(f'{tour} on disk', lambda: (w.saved / tour).exists() and (w.saved / tour).stat().st_size > 100000, 30)
     w.js('el("closeTour").click()')
-    said(f'“{opened}” and the tour open in their own windows, and {tour} downloads')
+    said(f'“{opened}” and the tour open in their own windows, and {tour} downloads' + ('' if draws else '. The tour could not draw: this computer has no 3D'))
 
     # a web address goes to the browser: from a link, from a link that wants a new tab, and on a Mac from the Help menu
     for tab in ('', '_blank'):

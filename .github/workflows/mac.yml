@@ -11,6 +11,9 @@ permissions:
 concurrency:
   group: mac-${{ github.workflow }}-${{ github.ref }}        # a release and a pull request do not stop each other
   cancel-in-progress: true
+defaults:
+  run:
+    shell: bash                                              # named, so that a step fails when the first command of a pipe does
 jobs:
   app:
     strategy:
@@ -31,6 +34,8 @@ jobs:
         run: |
           mac/build.sh ${{ matrix.arch }} check | tee "$RUNNER_TEMP/check.log"
           python tests/app_window.py "$(sed -n 's/^Try it with: .*app_window\.py //p' "$RUNNER_TEMP/check.log")" dist/window
+        # GitHub's Intel Macs have no graphics card, so the tour cannot draw in the window there. Everything else is tried.
+        env: {WINDOW_WITHOUT_3D: "${{ matrix.arch == 'x86_64' && '1' || '' }}"}
       # GitHub's computers have no certificate, so this app is not signed. The apps of a release are made by mac/release.sh.
       - name: The app and its disk image
         id: build
