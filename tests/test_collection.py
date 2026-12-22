@@ -46,6 +46,12 @@ def crate(unit=1):
     return {'crate.obj': '\n'.join(obj).encode(), 'crate.mtl': b'newmtl wood\nKd 1 1 1\nmap_Kd textures\\Crate Wood.png\n', 'Crate Wood.png': picture.getvalue()}
 
 
+def PICTURE():
+    png = io.BytesIO()
+    Image.new('RGB', (320, 240), '#c85').save(png, 'PNG')
+    return png.getvalue()
+
+
 def plan_with(name, at=(3000, 2500)):
     raw = yaml.safe_load((ROOT / 'projects/_starter/plan.yaml').read_text(encoding='utf-8'))
     raw['items'] = [dict(type='box', model=name, at=list(at))]
@@ -184,6 +190,59 @@ class CollectionTests(unittest.TestCase):
             with self.assertRaisesRegex(collection.LibraryError, r'crate\.obj: FBX, OBJ, STL, PLY and USD files are converted with Blender, which is free'):
                 collection.add(self.library, 'crate.obj', crate()['crate.obj'])
             self.assertEqual(collection.add(self.library, 'pouf.glb', POUF.read_bytes())[0], 'pouf')
+
+    def test_what_a_studio_notes_about_a_model(self):
+        key = collection.add(self.library, 'pouf.glb', POUF.read_bytes())[0]
+        got = collection.edit(self.library, key, 'Wool pouf', 'Seating', dict(tags='Outdoor, wool ,, outdoor', supplier=' Island Living ', price=1250.5, currency='mvr', licence='Bought\nfor client work'))
+        self.assertEqual([got[f] for f in collection.NOTED], [['Outdoor', 'wool'], 'Island Living', 1250.5, 'MVR', 'Bought for client work'])
+        self.assertEqual(collection.edit(self.library, key, 'Pouf', '')['tags'], ['Outdoor', 'wool'])          # the small form of the editor leaves them
+        got = collection.edit(self.library, key, 'Pouf', '', dict(tags=[], price='', supplier=''))           # empty takes a note away
+        self.assertEqual(sorted(set(collection.NOTED) & set(got)), ['licence'])
+        self.assertNotIn('supplier', json.loads((self.library / 'library.json').read_text(encoding='utf-8'))['models'][key])
+        for more, said in ((dict(price=12), 'currency'), (dict(price=12.345, currency='USD'), 'two decimals'), (dict(price=-1, currency='USD'), 'two decimals'),
+                           (dict(price='12', currency='USD'), 'two decimals'), (dict(price=float('nan'), currency='USD'), 'two decimals'),
+                           (dict(tags=', '.join(map(str, range(13)))), '12 tags'), (dict(colour='red'), 'Give the details'), ('tags', 'Give the details')):
+            with self.assertRaisesRegex(collection.LibraryError, said, msg=more):
+                collection.edit(self.library, key, 'Pouf', '', more)
+        self.assertEqual(sorted(set(collection.NOTED) & set(collection.catalog(self.library)[key])), ['licence'])   # a refused change changes nothing
+
+    def test_another_file_takes_the_place_of_a_model(self):
+        key = collection.add(self.library, 'pouf.glb', POUF.read_bytes())[0]
+        collection.edit(self.library, key, 'Wool pouf', 'Seating', dict(tags='wool'))
+        collection.picture(self.library, key, PICTURE())
+        before = collection.catalog(self.library)[key]
+        same, notes = collection.replace(self.library, key, 'again.glb', POUF.read_bytes())                   # the file that is there: nothing changes
+        self.assertEqual((same, notes), (before, []))
+        files = apart(CACTUS.read_bytes(), 'cactus')
+        got, notes = collection.replace(self.library, key, 'cactus.gltf', files.pop('cactus.gltf'), files)
+        self.assertEqual((got['name'], got['group'], got['tags'], got['added'], got['source'], got['picture']), ('Wool pouf', 'Seating', ['wool'], before['added'], 'cactus.gltf', False))
+        self.assertEqual((got['size'], got['triangles']), (models.read(CACTUS)['size'], models.read(CACTUS)['triangles']))
+        self.assertEqual(models.read(self.library / f'models/{key}.glb')['size'], got['size'])
+        self.assertEqual(json.loads(collection.mesh(self.library, key))['size'], got['size'])
+        self.assertEqual(collection.add(self.library, 'pouf.glb', POUF.read_bytes())[0], 'pouf_2')            # the model it was is not in the library any more
+        self.assertNotIn('source', collection.replace(self.library, key, 'pouf.glb', POUF.read_bytes())[0])   # and what it was made from goes with the file
+        with self.assertRaisesRegex(collection.LibraryError, 'this is not a glTF 2 binary file'):
+            collection.replace(self.library, key, 'broken.glb', b'glTF' + bytes(40))
+        with self.assertRaisesRegex(collection.LibraryError, 'takes GLB, glTF'):
+            collection.replace(self.library, key, 'pouf.skp', POUF.read_bytes())
+        with self.assertRaisesRegex(collection.LibraryError, 'not in the studio library any more'):
+            collection.replace(self.library, 'nothing', 'pouf.glb', POUF.read_bytes())
+        self.assertEqual(models.read(self.library / f'models/{key}.glb')['size'], models.read(POUF)['size'])
+
+    def test_which_projects_use_a_model(self):
+        pouf, cactus = (collection.add(self.library, f'{n}.glb', f.read_bytes())[0] for n, f in (('pouf', POUF), ('cactus', CACTUS)))
+        one, two, three = (Path(workspace.create(self.base, name, plan_with('models/pouf.glb')) and self.base / name.lower()) for name in ('One', 'Two', 'Three'))
+        (three / 'models/pouf.glb').unlink()                                         # named, and no copy yet: it takes the library's
+        (two / 'plan.yaml').write_text(plan_with('models/elsewhere.glb'), encoding='utf-8')
+        self.assertEqual(collection.used(self.library, [one, two, three, self.base / 'gone']), {pouf: [(one, True), (three, True)]})
+        collection.resize(self.library, pouf, 700)
+        self.assertEqual(collection.used(self.library, [one, three]), {pouf: [(one, False), (three, True)]})
+        collection.renew(self.library, pouf, one)
+        collection.renew(self.library, pouf, three)
+        self.assertEqual(collection.used(self.library, [one, three]), {pouf: [(one, True), (three, True)]})
+        self.assertEqual(models.read(three / 'models/pouf.glb')['size'][0], 700)
+        with self.assertRaisesRegex(collection.LibraryError, 'not in the studio library any more'):
+            collection.renew(self.library, 'nothing', one)
 
     def test_only_a_library_name_reaches_the_library(self):
         collection.add(self.library, 'pouf.glb', POUF.read_bytes())
@@ -393,6 +452,74 @@ class StudioLibraryTests(unittest.TestCase):
         self.assertEqual(self.ask(do='edit', id='pouf', name='Pouf', group='')[0], 400)
         self.assertEqual(len(model.load(self.session.project / 'plan.yaml').items), 1)       # the first project still opens
 
+    def start(self, **job):
+        """Ask as the Library screen does: with the key of the start screen, and no project."""
+        status, body, *_ = self.call('POST', '/library', json.dumps(job), SimpleNamespace(token=self.desk.token))
+        return status, json.loads(body) if status == 200 else body.decode()
+
+    def shown(self):
+        status, body, mime = self.call('GET', '/library/')
+        self.assertEqual((status, mime), (200, 'text/html; charset=utf-8'))
+        return json.loads(body.decode().split('const DATA=', 1)[1].split(';\n', 1)[0])
+
+    def test_the_library_screen(self):
+        page = self.shown()
+        self.assertEqual((page['models'], page['uses'], page['error'], page['token'], page['takes'][:2]), ({}, {}, '', self.desk.token, ['glb', 'gltf']))
+        self.assertIsNone(json.loads(self.desk.home().decode().split('const DATA=', 1)[1].split(';\n', 1)[0])['library'] or None)
+        data = lambda file: base64.b64encode(file.read_bytes()).decode()
+        status, got = self.start(do='add', name='Pouf.glb', data=data(POUF))
+        self.assertEqual((status, got['id']), (200, 'pouf'))
+        self.assertEqual(self.start(do='picture', id='pouf', data=base64.b64encode(PICTURE()).decode()), (200, {}))
+        status, got = self.start(do='edit', id='pouf', name='Wool pouf', group='Seating', more=dict(tags='wool, round', supplier='Island Living', price=1250, currency='MVR', licence=''))
+        self.assertEqual((status, got['entry']['tags'], got['entry']['price'], 'uses' in got), (200, ['wool', 'round'], 1250, False))
+        self.assertEqual(self.start(do='edit', id='pouf', name='Wool pouf', group='Seating', more=dict(price=1))[0], 400)
+
+        # two projects place it and save: each has its copy. An example and a project that does not name it are not counted
+        draft = plan_with('models/pouf.glb')
+        for name in ('Villa', 'Office'):
+            self.shelf.create(name, draft)
+        page = self.shown()
+        self.assertEqual(sorted(page['uses']['pouf'], key=lambda u: u['folder']), [dict(folder=f.lower(), name=f, same=True) for f in ('Office', 'Villa')])
+        shown = page['models']['pouf']
+        self.assertEqual((shown['name'], shown['supplier'], shown['picture'], shown['bytes'], 'sha256' in shown), ('Wool pouf', 'Island Living', True, POUF.stat().st_size, False))
+        self.assertEqual(json.loads(self.desk.home().decode().split('const DATA=', 1)[1].split(';\n', 1)[0])['library'], 1)
+
+        # made as wide as it really is from here: no project is open, so every copy is an earlier version until its project takes the new one
+        status, got = self.start(do='edit', id='pouf', name='Wool pouf', group='Seating', width=700)
+        self.assertEqual((status, got['entry']['size'][0], got['entry']['tags'], {u['folder']: u['same'] for u in got['uses']}), (200, 700.0, ['wool', 'round'], dict(office=False, villa=False)))
+        status, got = self.start(do='renew', id='pouf', project='villa')
+        self.assertEqual((status, {u['folder']: u['same'] for u in got['uses']}), (200, dict(office=False, villa=True)))
+        self.assertEqual(models.read(self.shelf.own / 'villa/models/pouf.glb')['size'][0], 700)
+        self.assertEqual((self.shelf.own / 'office/models/pouf.glb').read_bytes(), POUF.read_bytes())
+        for project in ('first', '_starter', 'nothing', '../villa', ''):               # it does not use the model, is an example, or is not there
+            self.assertEqual(self.start(do='renew', id='pouf', project=project)[0], 400, project)
+        self.assertEqual(self.start(do='renew', id='nothing', project='villa')[0], 400)
+        self.assertEqual(self.ask(do='renew', id='pouf', project='office'), (400, 'Unknown library request.'))     # only the Library screen names another project
+
+        # another file in its place: the picture goes, the notes stay, and both projects keep what they have
+        status, got = self.start(do='replace', id='pouf', name='cactus.glb', data=data(CACTUS))
+        self.assertEqual((status, got['notes'], got['entry']['name'], got['entry']['picture'], got['entry']['size']), (200, [], 'Wool pouf', False, models.read(CACTUS)['size']))
+        self.assertEqual({u['folder']: u['same'] for u in got['uses']}, dict(office=False, villa=False))
+        self.assertEqual(self.call('GET', '/library/pouf.webp')[0], 404)
+        self.assertEqual(self.start(do='replace', id='pouf', name='broken.glb', data=base64.b64encode(b'glTF' + bytes(40)).decode())[0], 400)
+        self.assertEqual(self.start(do='replace', id='nothing', name='cactus.glb', data=data(CACTUS))[0], 400)
+
+        # removed while a plan names it and has no copy: that project gets one first
+        (self.shelf.own / 'office/models/pouf.glb').unlink()
+        self.assertEqual(self.start(do='remove', id='pouf'), (200, {}))
+        self.assertEqual(models.read(self.shelf.own / 'office/models/pouf.glb')['size'], models.read(CACTUS)['size'])
+        self.assertEqual(models.read(self.shelf.own / 'villa/models/pouf.glb')['size'][0], 700)
+        self.assertEqual((self.shown()['models'], self.shown()['uses']), ({}, {}))
+        for name in ('villa', 'office'):
+            self.assertEqual(len(model.load(self.shelf.own / name / 'plan.yaml').items), 1)
+
+        # only this server's own pages may ask, and only with a key
+        job = json.dumps(dict(do='add', name='Pouf.glb', data=data(POUF)))
+        self.assertEqual(self.call('POST', '/library', job, SimpleNamespace(token='wrong'))[0], 403)
+        self.assertEqual(self.call('POST', '/library', job, SimpleNamespace(token=self.desk.token), Origin='https://example.org')[0], 403)
+        self.assertEqual(self.call('GET', '/library/', Host='example.org')[0], 404)
+        self.assertEqual(self.call('GET', '/library')[0], 404)
+
     def test_a_list_that_cannot_be_read_is_said_and_not_replaced(self):
         self.shelf.library.mkdir()
         (self.shelf.library / 'library.json').write_text('[]', encoding='utf-8')
@@ -402,6 +529,10 @@ class StudioLibraryTests(unittest.TestCase):
         status, said = self.ask(do='add', name='Pouf.glb', data=base64.b64encode(POUF.read_bytes()).decode())
         self.assertEqual(status, 400)
         self.assertIn('cannot be read', said)
+        page = self.shown()
+        self.assertEqual(page['models'], {})
+        self.assertIn('The list of the studio library cannot be read', page['error'])
+        self.assertEqual(self.start(do='add', name='Pouf.glb', data=base64.b64encode(POUF.read_bytes()).decode())[0], 400)
         self.assertEqual((self.shelf.library / 'library.json').read_text(encoding='utf-8'), '[]')
 
     def test_where_the_library_is(self):

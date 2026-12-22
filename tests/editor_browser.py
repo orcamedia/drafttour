@@ -798,6 +798,182 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_library_screen(self):
+        """The Library screen: add a folder of models, note what the studio knows of one, give it its real size, put another file in its place, update a project and remove it."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            shelf = places.Shelf(base / 'projects', None, library=base / 'library')
+            self.addCleanup(setattr, models, 'SHARED', models.SHARED)
+            pouf, cactus = ((root / 'drafttour/library' / f'arc_{n}.glb').read_bytes() for n in ('pouf', 'cactus'))
+            server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            server.desk = studio.Desk(shelf, None)
+            server.host = f'127.0.0.1:{server.server_port}'
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            collection.add(shelf.library, 'Reading pouf.glb', pouf)
+            raw = yaml.safe_load((root / 'projects/_starter/plan.yaml').read_text(encoding='utf-8'))
+            raw['items'] = [dict(type='box', model='models/reading_pouf.glb', at=[3000, 2500])]
+            shelf.create('Beach villa', yaml.safe_dump(raw, sort_keys=False))                 # it places the pouf, and has its copy
+            converts = bool(collection.blender())
+
+            # a folder as a studio keeps it: each model with its own files, and things that are no models
+            given = base / 'given'
+            for name, content in apart(cactus, 'cactus').items():
+                file = given / 'plants' / ('pictures/' * name.startswith('cactus picture') + name)
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_bytes(content)
+            for name, content in crate(100).items():
+                file = given / 'storage' / ('textures/' * name.endswith('.png') + name)
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_bytes(content)
+            (given / 'broken.glb').write_bytes(b'glTF' + bytes(40))
+            (given / 'Villa.skp').write_bytes(b'x')
+            (given / 'read me.txt').write_text('Models of the studio', encoding='utf-8')
+            (given / 'plants/.DS_Store').write_bytes(b'x')
+
+            browser = launch(runtime, drawn=True)
+            page = browser.new_page(viewport=dict(width=1280, height=900))
+            page.set_default_timeout(10000)
+            errors, sent = [], []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.on('request', lambda r: sent.append(json.loads(r.post_data)) if r.method == 'POST' and r.url.endswith('/library') else None)
+            card = lambda key: page.locator(f'#list .card[data-id="{key}"]')
+            kept = lambda: sorted(p.name for p in (shelf.library / 'pictures').glob('*.webp'))
+            listed = lambda key: json.loads((shelf.library / 'library.json').read_text(encoding='utf-8'))['models'][key]
+
+            def until(test, what):
+                for _ in range(100):
+                    if test(): return
+                    page.wait_for_timeout(100)
+                self.fail(what)
+
+            page.goto(f'http://{server.host}/')
+            expect(page.locator('#library')).to_have_text('Library1')
+            page.click('#library')
+            expect(page.locator('h1')).to_have_text('Studio library')
+            expect(page.locator('#count')).to_have_text('1 model')
+            expect(card('reading_pouf')).to_contain_text('In 1 project')
+            expect(card('reading_pouf').locator('img')).to_be_visible()                # drawn here, and kept by the library
+            until(lambda: kept() == ['reading_pouf.webp'], 'the picture was not kept')
+            expect(page.locator('#takes')).to_contain_text('FBX, OBJ, STL, PLY and USD models' if converts else 'converted with Blender, which is free')
+
+            page.set_input_files('#folder', str(given))
+            expect(page.locator('#choose')).to_be_enabled(timeout=120000)
+            expect(page.locator('#status')).to_have_text(f'{1 + converts} model{" is" if not converts else "s are"} now in your library. {3 - converts} files were not added.')
+            expect(page.locator('#said')).to_contain_text('broken.glb: this is not a glTF 2 binary file')
+            expect(page.locator('#said')).to_contain_text('Villa.skp: Export it as GLB, glTF, FBX or OBJ first.')
+            expect(page.locator('#said')).to_contain_text('Crate: read as centimetres.' if converts else 'crate.obj: FBX, OBJ, STL, PLY and USD files are converted with Blender')
+            expect(page.locator('#count')).to_have_text(f'{2 + converts} models')
+            adds = {job['name']: sorted(f['name'] for f in job['files']) for job in sent if job['do'] == 'add'}
+            self.assertEqual(adds['cactus.gltf'], sorted(n for n in apart(cactus, 'cactus') if n != 'cactus.gltf'))    # each model goes with its own files only
+            self.assertEqual(adds['broken.glb'], [])
+            if converts:
+                self.assertEqual(adds['crate.obj'], ['Crate Wood.png', 'crate.mtl'])
+                self.assertEqual([round(v) for v in listed('crate')['size']], [600, 450, 400])
+                self.assertIn('map', models.read(shelf.library / 'models/crate.glb')['prims'][0])
+            self.assertEqual(listed('cactus')['size'], models.read(root / 'drafttour/library/arc_cactus.glb')['size'])
+            expect(card('cactus').locator('img')).to_be_visible()
+            until(lambda: 'cactus.webp' in kept(), 'the picture of an added model was not kept')
+            page.set_input_files('#files', [dict(name='cactus.glb', mimeType='model/gltf-binary', buffer=(shelf.library / 'models/cactus.glb').read_bytes())])
+            expect(page.locator('#status')).to_have_text('1 was there already.')
+            dropped = page.evaluate_handle("bytes=>{const t=new DataTransfer();t.items.add(new File([new Uint8Array(bytes)],'dropped.glb'));return t;}", list(b'glTF' + bytes(40)))
+            page.dispatch_event('#add', 'drop', dict(dataTransfer=dropped))            # dropped on the page
+            expect(page.locator('#status')).to_have_text('1 file was not added.')
+            expect(page.locator('#said')).to_have_text('dropped.glb: this is not a glTF 2 binary file')
+
+            # what the studio notes about a model
+            card('cactus').click()
+            expect(page.locator('#one')).to_be_visible()
+            expect(page.locator('#facts')).to_contain_text('Made from cactus.gltf')
+            expect(page.locator('#unused')).to_be_visible()
+            page.fill('#name', 'Tall cactus')
+            page.fill('#groupOf', 'Plants')
+            page.fill('#tags', 'Outdoor, desert,  outdoor')
+            page.fill('#supplier', 'Island Living')
+            page.fill('#price', '89,5')
+            page.click('#save')
+            expect(page.locator('#note')).to_have_text('Give the currency of the price as three letters, such as USD or MVR.')
+            page.fill('#currency', 'mvr')
+            page.fill('#licence', 'Bought for client work')
+            page.click('#save')
+            expect(page.locator('#note')).to_have_text('Saved for every project.')
+            expect(page.locator('#oneName')).to_have_text('Tall cactus')
+            expect(page.locator('#tags')).to_have_value('Outdoor, desert')
+            now = listed('cactus')
+            self.assertEqual([now[f] for f in ('name', 'group', 'tags', 'supplier', 'price', 'currency', 'licence')], ['Tall cactus', 'Plants', ['Outdoor', 'desert'], 'Island Living', 89.5, 'MVR', 'Bought for client work'])
+            page.click('#shut')
+            expect(page.locator('#one')).to_be_hidden()
+            expect(card('cactus')).to_contain_text('Plants')
+            expect(card('cactus')).to_contain_text('Tall cactus')
+            page.fill('#find', 'island desert')
+            expect(page.locator('#count')).to_have_text(f'1 of {2 + converts} models')
+            expect(card('reading_pouf')).to_be_hidden()
+            page.fill('#find', 'nothing like it')
+            expect(page.locator('#none')).to_have_text('No model fits this search.')
+            page.fill('#find', '')
+            page.select_option('#group', 'Plants')
+            expect(page.locator('#count')).to_have_text(f'1 of {2 + converts} models')
+            page.select_option('#group', '')
+
+            # its real size: the project that saved it keeps what it has, until it is told to take the library's
+            card('reading_pouf').click()
+            expect(page.locator('#users li')).to_have_text('Beach villa')
+            expect(page.locator('#currency')).to_have_value('MVR')                     # the currency used last
+            page.fill('#width', '700')
+            page.click('#save')
+            expect(page.locator('#note')).to_contain_text('Saved. It is now 700 wide')
+            expect(page.locator('#note')).to_contain_text('1 project keeps the size saved before')
+            expect(page.locator('#users li')).to_contain_text('has an earlier version')
+            expect(card('reading_pouf')).to_contain_text('1 with an earlier version')
+            mine = shelf.own / 'beach-villa/models/reading_pouf.glb'
+            self.assertEqual(mine.read_bytes(), pouf)
+            page.click('#users button')
+            expect(page.locator('#note')).to_contain_text('The copy it saved before is not kept.')
+            self.assertEqual(mine.read_bytes(), pouf)                                  # asked first
+            page.click('#users button')
+            expect(page.locator('#note')).to_contain_text('Beach villa has the library’s version now.')
+            expect(page.locator('#users li')).to_have_text('Beach villa')
+            self.assertEqual(models.read(mine)['size'][0], 700)
+            expect(card('reading_pouf')).to_contain_text('In 1 project')
+            expect(card('reading_pouf')).not_to_contain_text('earlier version')
+
+            # another file in its place: its name and its notes stay, and its picture is drawn again
+            before = (shelf.library / 'pictures/reading_pouf.webp').read_bytes()
+            page.set_input_files('#other', [dict(name='a.glb', mimeType='model/gltf-binary', buffer=pouf), dict(name='b.glb', mimeType='model/gltf-binary', buffer=cactus)])
+            expect(page.locator('#note')).to_have_text('Choose one model, together with the pictures it uses.')
+            page.set_input_files('#other', [dict(name='better pouf.glb', mimeType='model/gltf-binary', buffer=cactus)])
+            expect(page.locator('#note')).to_contain_text('Replaced. It is now 394 wide')
+            expect(page.locator('#note')).to_contain_text('1 project keeps the version saved before')
+            expect(page.locator('#oneName')).to_have_text('Reading pouf')
+            expect(page.locator('#oneArt img')).to_be_visible()
+            until(lambda: 'reading_pouf.webp' in kept() and (shelf.library / 'pictures/reading_pouf.webp').read_bytes() != before, 'the picture was not drawn again')
+            self.assertEqual(models.read(shelf.library / 'models/reading_pouf.glb')['size'], models.read(root / 'drafttour/library/arc_cactus.glb')['size'])
+            self.assertEqual(models.read(mine)['size'][0], 700)
+
+            # removed: asked twice, and the project keeps its copy
+            page.click('#remove')
+            expect(page.locator('#remove')).to_have_text('Remove for all projects')
+            expect(page.locator('#note')).to_have_text('1 project uses it. It keeps the copy saved with the project.')
+            page.click('#remove')
+            expect(page.locator('#one')).to_be_hidden()
+            expect(page.locator('#status')).to_have_text('Removed from your library.')
+            expect(card('reading_pouf')).to_have_count(0)
+            expect(page.locator('#count')).to_have_text(f'{1 + converts} model{"s" * converts}')
+            self.assertFalse((shelf.library / 'models/reading_pouf.glb').exists())
+            self.assertEqual(models.read(mine)['size'][0], 700)
+
+            # the editor of a project lists what the Library screen made
+            page.click('header nav a:text-is("Projects")')
+            page.click('a:has-text("Beach villa")')
+            page.click('#browseFurniture')
+            page.click('#catalogShelves button:text-is("Studio")')
+            expect(page.locator('#catalogList [data-model="models/cactus.glb"]')).to_contain_text('Tall cactus')
+            expect(page.locator('#catalogList [data-model="models/cactus.glb"] img')).to_be_visible()
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_scan_a_room(self):
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:

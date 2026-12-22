@@ -643,7 +643,7 @@ to remove it.
 - **Size.** OBJ, STL and PLY files do not say which units they were drawn in. Studio reads them as metres, centimetres or
   millimetres, whichever gives a size that fits into a building, and tells you which. If a model still comes out too large
   or too small, choose it and type its real **Width**. The whole model changes size with it. The project you have open
-  follows. Other projects that saved the model before keep the size they have.
+  follows. Other projects that saved the model before keep the size they have, until you update them on the Library screen.
 - **Heavy models.** A converted model with more than 200,000 triangles is made lighter on the way in, and Studio says so.
   Pictures larger than 2048 pixels are made smaller.
 - **A model and the files it names** can be 32 MB together. The team server's Docker image has no Blender, so there the
@@ -658,6 +658,24 @@ to remove it.
   the editor down.
 - A model that you import into the editor when it runs without Studio is kept inside that one plan, as described below.
   There the editor reads GLB and glTF.
+
+**The Library screen.** Choose **Library** at the top of Studio's start page to see every model of your studio in one
+place, each with its picture, its size, its weight and the projects that use it. Search by name, tag or supplier, show one
+group, or put the newest, the heaviest or the most used first.
+
+- **Add many at once.** Choose **Add models** or **Add a folder**, or drop files or a folder on the page. Each model is
+  sent with the files it names: a glTF with its `.bin` and pictures, an OBJ with its `.mtl` and the pictures in it, an FBX
+  or USD with the other files of its own folder and the folders inside it. So keep each such model in a folder of its
+  own. Studio says which files it could not take and why, and **Stop** ends a long run after the model that is being added.
+- **What you know about a model.** Choose one to change its name, group and width, and to note its tags, its supplier, the
+  price for one with its currency, and a licence or any other note. These notes are for your studio. They are kept in
+  `library.json` and do not change a plan or its cost estimate.
+- **Replace the file** puts another file in a model's place, for a better version from the supplier. Its name and notes
+  stay, and plans go on naming it.
+- **Used in** lists the projects that place the model. After you changed its size or replaced its file, a project that
+  saved it before *has an earlier version*, and **Update its copy** gives that project the library's version. Its plan is
+  not changed, and the copy it had is not kept. Reload the project if it is open.
+- **Remove** asks twice. Projects that use the model keep their copy.
 
 Use static glTF 2.0 triangle meshes in metres, up to 24 MiB per selection and
 200,000 triangles per model. Keep below 20,000 triangles for mobile tours.
@@ -1458,8 +1476,9 @@ To try a finished Mac or Windows app from start to end, run `tests/packaged.py`.
    and leaves a draft release with the Windows installer. That takes about 15 minutes. The version is the date in UTC, unless
    you give another.
 2. On a Mac with the Developer ID certificate, run `mac/release.sh`. It makes both Mac apps from the commit of the draft, signs
-   them, has Apple check them, tries them, and adds them to the draft. That takes about 12 minutes. See
-   [signing](#make-the-mac-app) for what it needs.
+   them, has Apple check them, tries them, and adds them to the draft. That takes about 12 minutes. Keep the Mac unlocked for
+   the first half: macOS does not give out the sign-in for Apple while the screen is locked. See [signing](#make-the-mac-app)
+   for what it needs.
 3. Download each file from the draft and try it. Read the notes, then choose **Publish release**.
 
 The notes begin with `.github/release-notes.md`, and GitHub adds the list of changes since the release before. Only people who can

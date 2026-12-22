@@ -1,0 +1,458 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DraftTour · Library</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#edf2f6;color:#172f42;font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{background:#132f42;color:white;padding:18px 24px;display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center}
+header nav{display:flex;gap:6px;margin-right:auto}
+header nav a{color:#c9d8e1;text-decoration:none;font-weight:600;padding:8px 12px;border-radius:7px}
+header nav a:hover{background:#244458;color:white}header nav a[aria-current]{background:#244458;color:white}
+#out{display:flex;gap:12px;align-items:center;min-width:0}#me{overflow-wrap:anywhere}#out button{background:#244458;border-color:#5c7888;color:white}
+strong{font:bold 21px Avenir,Arial;letter-spacing:-1px}strong span{color:#65deca}
+main{max-width:1080px;margin:0 auto;padding:28px 24px 60px}
+h1,h2,h3{font-family:Avenir,Arial;margin:0 0 14px}h1{font-size:26px}h3{font-size:15px;margin:22px 0 8px}
+p{color:#526675;line-height:1.5;margin:0 0 14px}
+button,input,select,textarea{font:inherit;color:inherit;border:1px solid #cdd8df;border-radius:7px;padding:10px 14px;min-height:44px;background:white}
+button{cursor:pointer;font-weight:600}button:hover:not(:disabled){background:#dbf6ef;border-color:#28a693}button:disabled{opacity:.5;cursor:default}
+button.main{background:#105e57;border-color:#105e57;color:white}button.main:hover:not(:disabled){background:#0b4a44}
+button.risk{color:#8f2413}button.risk:hover:not(:disabled){background:#fdebe7;border-color:#c9553f}
+:focus-visible{outline:3px solid #168978;outline-offset:2px}
+#place{font-size:13px;overflow-wrap:anywhere}
+#add{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:white;border:2px dashed #b9cad3;border-radius:12px;padding:18px}
+#add.over{border-color:#008977;background:#e1fcf3}
+#takes,#status{flex-basis:100%;margin:0;font-size:14px;overflow-wrap:anywhere}#status{color:#172f42}#status:empty{display:none}#status.bad{color:#ac2d19}
+#said{flex-basis:100%;margin:0;padding-left:20px;font-size:14px;color:#526675;line-height:1.5;max-height:11em;overflow:auto}#said:empty{display:none}#said li.bad{color:#ac2d19}
+#tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:22px 0 14px}
+#tools input{flex:1 1 240px}#tools select{flex:0 1 190px}#count{font-size:13px;color:#50677a;margin-left:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}
+.card{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;width:100%;padding:0;text-align:left;font-weight:400;background:white;border:1px solid #d5dfe5;border-radius:12px;overflow:hidden;min-height:0}
+.card:hover:not(:disabled){background:white;border-color:#28a693;box-shadow:0 4px 18px #102b4018}
+.art{display:grid;place-items:center;flex:none;aspect-ratio:4/3;background:linear-gradient(#f8fafc,#eef3f6)}
+.art img{display:block;width:100%;height:100%;object-fit:contain}
+.art svg{width:44px;height:44px;color:#a9bbc6}
+.card b,.card small{display:block;padding:0 14px;overflow-wrap:anywhere}.card b{margin-top:12px}
+.card small{margin-top:3px;color:#50677a;font-size:13px}.card small:last-child{margin-bottom:14px}
+.card .kind{margin-top:12px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#0f6e63}.card .kind+b{margin-top:2px}
+.card small.old{color:#8a5200;font-weight:600}
+dialog{width:min(860px,calc(100vw - 24px));max-height:calc(100vh - 24px);border:0;border-radius:14px;padding:0;color:inherit;box-shadow:0 18px 60px #0b1f2c55}
+dialog::backdrop{background:#0b1f2c88}
+#one form{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:0 24px;padding:22px 24px}
+#one h2{grid-column:1/-1;font-size:21px;overflow-wrap:anywhere;margin-bottom:16px;padding-right:70px}
+#shut{position:absolute;top:14px;right:14px;min-height:40px;padding:6px 12px}
+#oneArt{border:1px solid #d5dfe5;border-radius:10px;overflow:hidden}
+#facts{margin:12px 0 0;font-size:13px;color:#50677a;line-height:1.6}#facts b{color:#8a5200;font-weight:600}
+#users{list-style:none;margin:0;padding:0;font-size:14px}#users li{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;padding:6px 0;border-top:1px solid #e4ebef}
+#users a{color:#0f5f8c;font-weight:600;overflow-wrap:anywhere}#users small{color:#8a5200}#users button{min-height:34px;padding:4px 10px;font-size:13px;margin-left:auto}
+#unused{font-size:14px;margin:0}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-content:start}
+.fields label{display:block;font-size:13px;color:#50677a;min-width:0}.fields label.wide{grid-column:1/-1}
+.fields :is(input,textarea){display:block;width:100%;margin-top:4px;font-size:16px;color:#172f42}.fields textarea{resize:vertical;font-family:inherit}
+.fields .pair{display:flex;gap:8px}.fields .pair input:last-child{flex:0 0 5.2em;text-transform:uppercase}
+.fields .unit{display:flex;gap:8px;align-items:center}.fields .unit input{flex:1}.fields .unit span{margin-top:4px}
+#note{grid-column:1/-1;margin:16px 0 0;font-size:14px;color:#172f42}#note:empty{display:none}#note.bad{color:#ac2d19}
+#acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}#remove{margin-left:auto}
+@media(max-width:680px){#one form{grid-template-columns:1fr}.fields{margin-top:18px}header{padding:12px 14px}main{padding:20px 14px 48px}}
+</style></head><body>
+<header><strong>draft<span>tour</span></strong><nav aria-label="Studio"><a href="/">Projects</a><a href="/library/" aria-current="page">Library</a></nav>
+<form id="out" method="post" action="/logout" hidden><span id="me"></span><button>Sign out</button></form></header>
+<main>
+<h1>Studio library</h1>
+<p id="place"></p>
+<form id="add">
+<button type="button" class="main" id="choose">Add models</button><button type="button" id="chooseFolder">Add a folder</button><button type="button" id="stop" hidden>Stop</button>
+<input type="file" id="files" multiple hidden><input type="file" id="folder" webkitdirectory multiple hidden><input type="file" id="other" multiple hidden>
+<p id="takes"></p>
+<p id="status" role="status"></p>
+<ul id="said"></ul>
+</form>
+<div id="tools" hidden>
+<input type="search" id="find" placeholder="Search by name, tag or supplier" aria-label="Search the library" autocomplete="off">
+<select id="group" aria-label="Group"></select>
+<select id="order" aria-label="Order"><option value="name">Name, A to Z</option><option value="new">Newest first</option><option value="heavy">Heaviest first</option><option value="used">Most used first</option></select>
+<span id="count"></span>
+</div>
+<p id="none" hidden></p>
+<div class="grid" id="list"></div>
+</main>
+<dialog id="one" aria-labelledby="oneName"><form id="oneForm">
+<h2 id="oneName"></h2><button type="button" id="shut">Close</button>
+<div>
+<div class="art" id="oneArt"></div>
+<p id="facts"></p>
+<h3>Used in</h3>
+<ul id="users"></ul><p id="unused">No project uses it yet.</p>
+</div>
+<div class="fields">
+<label class="wide">Name<input id="name" maxlength="80" required autocomplete="off"></label>
+<label>Group<input id="groupOf" maxlength="40" list="groups" autocomplete="off"></label><datalist id="groups"></datalist>
+<label>Width<span class="unit"><input id="width" type="number" min="1" max="100000" step="1" required><span>mm</span></span></label>
+<label class="wide">Tags, with commas between them<input id="tags" maxlength="400" autocomplete="off" placeholder="outdoor, teak, lounge"></label>
+<label>Supplier<input id="supplier" maxlength="80" autocomplete="off"></label>
+<label>Price for one<span class="pair"><input id="price" inputmode="decimal" maxlength="12" autocomplete="off" aria-label="Price for one"><input id="currency" maxlength="3" autocomplete="off" placeholder="USD" aria-label="Currency, three letters"></span></label>
+<label class="wide">Licence or note<textarea id="licence" rows="2" maxlength="200" placeholder="Where it came from and what it may be used for"></textarea></label>
+</div>
+<p id="note" role="status"></p>
+<div id="acts"><button class="main" id="save">Save</button><button type="button" id="replace">Replace the file</button><button type="button" class="risk" id="remove">Remove</button></div>
+</form></dialog>
+<script>/*three*/</script>
+<script>/*things*/</script>
+<script>
+const DATA=/*data*/;
+const $=id=>document.getElementById(id),M=DATA.models;
+const KINDS=['glb','gltf','fbx','obj','stl','ply','usd','usda','usdc','usdz'],FOREIGN=['dae','3ds','blend','skp','max','c4d','3dm']; // FOREIGN: known, and exported first
+const ROOM=32*1024*1024; // one model with the files it names, so that the request stays below Studio's limit
+const BOX='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3.5 7.5v9L12 21l8.5-4.5v-9zM3.5 7.5 12 12l8.5-4.5M12 12v9"/></svg>';
+const kind=name=>(/\.([a-z0-9]+)$/i.exec(name)||[])[1]?.toLowerCase()||'';
+const mm=m=>{const [w,h,d]=m.size.map(Math.round);return {w,h,d};};
+const weight=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
+const day=text=>text?new Date(text+'T00:00').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'';
+const many=(n,one,more)=>n===1?'1 '+one:n.toLocaleString()+' '+(more||one+'s');
+const uses=id=>DATA.uses[id]||[];
+async function send(job){
+  const response=await fetch('/library',{method:'POST',headers:{'X-Studio':DATA.token,'Content-Type':'text/plain'},body:JSON.stringify(job)})
+    .catch(()=>{throw Error('Studio is not running. Start it again and reload this page.');});
+  if(!response.ok) throw Error(await response.text());
+  return response.json();
+}
+const base64=file=>new Promise((resolve,reject)=>{
+  const reader=new FileReader();
+  reader.onload=()=>resolve(reader.result.slice(reader.result.indexOf(',')+1));
+  reader.onerror=()=>reject(Error('This file could not be read.'));
+  reader.readAsDataURL(file);
+});
+
+// ---------- the list
+const cards={};
+function art(id,into){ // the picture of a model, or a plain box until it is drawn
+  const m=M[id];
+  if(!m.picture&&!m.drawn) return void(into.innerHTML=BOX);
+  const image=new Image();
+  image.alt='';image.draggable=false;image.src=m.drawn||'/library/'+id+'.webp';
+  into.replaceChildren(image);
+}
+function fill(id){
+  const m=M[id],card=cards[id],{w,h,d}=mm(m),users=uses(id),old=users.filter(u=>!u.same).length;
+  const part=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;e.textContent=text;return e;};
+  const picture=part('span','art','');
+  art(id,picture);
+  card.replaceChildren(picture,part('small','kind',m.group),part('b','',m.name),part('small','',w+' × '+d+' × '+h+' mm'),
+    part('small','',weight(m.bytes||0)+' · '+many(m.triangles||0,'triangle')),
+    part('small',old?'old':'',users.length?'In '+many(users.length,'project')+(old?' · '+old+' with an earlier version':''):'Not used yet'));
+  card.title=m.name+' · '+w+' wide × '+d+' deep × '+h+' high (mm)';
+  card.dataset.search=[m.name,m.group,id,m.supplier||'',...(m.tags||[])].join(' ').toLowerCase();
+}
+function card(id){
+  const b=cards[id]=document.createElement('button');
+  b.type='button';b.className='card';b.dataset.id=id;
+  b.onclick=()=>show(id);
+  fill(id);
+  return b;
+}
+function list(){ // every card in the chosen order, and only those that are asked for
+  const ids=Object.keys(M),word=$('find').value.trim().toLowerCase(),group=$('group').value,by=$('order').value;
+  const groups=[...new Set(ids.map(id=>M[id].group))].sort((a,b)=>a.localeCompare(b));
+  $('group').replaceChildren(new Option('All groups',''),...groups.map(g=>new Option(g,g)));
+  $('group').value=groups.includes(group)?group:'';
+  $('groups').replaceChildren(...groups.map(g=>new Option(g)));
+  const name=(a,b)=>M[a].name.localeCompare(M[b].name,undefined,{numeric:true,sensitivity:'base'});
+  ids.sort(by==='new'?(a,b)=>(M[b].added||'').localeCompare(M[a].added||'')||name(a,b):by==='heavy'?(a,b)=>(M[b].triangles||0)-(M[a].triangles||0)||name(a,b):
+    by==='used'?(a,b)=>uses(b).length-uses(a).length||name(a,b):name);
+  let shown=0;
+  for(const id of ids){
+    const c=cards[id]||card(id);
+    c.hidden=!!(word&&!word.split(/\s+/).every(part=>c.dataset.search.includes(part)))||!!($('group').value&&M[id].group!==$('group').value);
+    shown+=!c.hidden;
+    $('list').append(c);
+    if(!c.hidden&&!M[id].picture&&!M[id].drawn) seen?seen.observe(c):waiting.add(c); // drawn when it comes into view
+  }
+  if(waiting.size) paint();
+  for(const id of Object.keys(cards)) if(!(id in M)){cards[id].remove();delete cards[id];}
+  $('tools').hidden=!ids.length;
+  $('count').textContent=shown===ids.length?many(ids.length,'model'):shown+' of '+many(ids.length,'model');
+  $('none').hidden=shown>0;
+  $('none').textContent=DATA.error||(ids.length?'No model fits this search.':'Your studio library is empty. Add models here, or import them while you furnish a plan. Every project can then use them.');
+}
+
+// ---------- pictures, in the same view as the furniture list of the editor. The library keeps each one, so it is drawn once.
+const waiting=new Set();
+let painter,painting=false; // painter null: this browser cannot draw 3D, and the plain box stays
+const seen=typeof IntersectionObserver==='undefined'?null:new IntersectionObserver(entries=>{
+  for(const {target,isIntersecting} of entries) isIntersecting?waiting.add(target):waiting.delete(target);
+  if(waiting.size) paint();
+},{rootMargin:'200px 0px'});
+async function paint(){
+  if(painting||painter===null) return;
+  painting=true;
+  const T=THREE;
+  try{
+    const gl=painter??=new T.WebGLRenderer({alpha:true,antialias:true});
+    gl.setSize(320,240);
+    const world=new T.Scene(),key=new T.DirectionalLight(0xfff6e9,2);
+    key.position.set(3,5,4);
+    world.add(key,new T.HemisphereLight(0xffffff,0xcad3df,2));
+    while(waiting.size){
+      const [card]=waiting;
+      waiting.delete(card);seen?.unobserve(card);
+      const id=card.dataset.id,m=M[id];
+      if(!m||m.picture||m.drawn||card.hidden) continue;
+      const group=new T.Group();
+      world.add(group);
+      try{
+        const shape=await fetch('/library/'+id+'.json').then(r=>r.ok?r.json():Promise.reject(Error('gone')));
+        for(const {geo,p} of modelParts(T,shape)){
+          const material=new T.MeshStandardMaterial({color:p.mean,side:T.DoubleSide,roughness:.8});
+          group.add(new T.Mesh(geo,material));
+          if(p.map){
+            const map=await new T.TextureLoader().loadAsync(p.map);
+            map.flipY=false;map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;
+            material.map=map;material.color.set(p.c);material.alphaTest=p.holes||0;
+          }
+        }
+        const camera=new T.OrthographicCamera(-1,1,1,-1,.01,30);
+        const centre=new T.Box3().setFromObject(group).getCenter(new T.Vector3());
+        camera.position.copy(centre).add(new T.Vector3(4,3,6));
+        camera.lookAt(centre);camera.updateMatrixWorld();
+        const box=new T.Box3().setFromObject(group).applyMatrix4(camera.matrixWorldInverse);
+        const size=box.getSize(new T.Vector3()),half=Math.max(size.y,size.x*.75)*.54;
+        camera.left=-half*4/3;camera.right=-camera.left;camera.top=half;camera.bottom=-half;
+        camera.updateProjectionMatrix();
+        gl.render(world,camera);
+        if(M[id]!==m||m.picture) continue; // removed or replaced while it was drawn
+        m.drawn=gl.domElement.toDataURL('image/webp',.87);
+        fill(id);
+        if(open===id) art(id,$('oneArt'));
+        send({do:'picture',id,data:m.drawn.slice(m.drawn.indexOf(',')+1)}).then(()=>{m.picture=true;}).catch(()=>{});
+      }catch(error){console.warn('No picture of',id,error);}
+      finally{
+        world.remove(group);
+        for(const mesh of group.children){mesh.geometry.dispose();mesh.material.map?.dispose();mesh.material.dispose();}
+      }
+      if(waiting.size) await new Promise(resolve=>requestAnimationFrame(resolve));
+    }
+  }catch(error){
+    painter?.dispose();painter=null;seen?.disconnect();waiting.clear();
+    console.warn('Models are shown without pictures',error);
+  }finally{painting=false;}
+}
+
+// ---------- adding
+let adding=false,stopped=false;
+const says=(text,bad)=>{$('status').textContent=text;$('status').classList.toggle('bad',!!bad);};
+const named=(text,name)=>{const low=name.toLowerCase();return text.includes(low)||text.includes(encodeURI(name).toLowerCase());};
+const words=async file=>(await file.text()).toLowerCase();
+// The files that one model names, out of all that were chosen with it: its pictures, and for a glTF its data and for an OBJ
+// its materials. Other formats name their pictures inside, so they get those of their own folder and the folders in it.
+async function beside(one,others){
+  const near=others.filter(o=>o.folder.startsWith(one.folder)),type=kind(one.file.name);
+  if(['glb','stl','ply','usdz'].includes(type)) return []; // these carry all they need
+  if(type==='gltf'){
+    let text=await words(one.file);
+    try{text+=decodeURIComponent(text);}catch{}
+    return near.filter(o=>named(text,o.file.name));
+  }
+  if(type==='obj'){
+    const stem=one.file.name.slice(0,-4).toLowerCase(),head=(await one.file.slice(0,65536).text()).toLowerCase();
+    const lines=(head.match(/^mtllib\s.+$/gm)||[]).join('\n');
+    const sheets=near.filter(o=>/\.mtl$/i.test(o.file.name)&&(named(lines,o.file.name)||o.file.name.slice(0,-4).toLowerCase()===stem));
+    const text=(await Promise.all(sheets.map(o=>words(o.file)))).join('\n');
+    return [...sheets,...near.filter(o=>!/\.mtl$/i.test(o.file.name)&&named(text,o.file.name))];
+  }
+  return near.filter(o=>!/\.(mtl|bin)$/i.test(o.file.name));
+}
+async function sendModel(job,one,others){ // one model with the files it names, as Studio takes it
+  const type=kind(one.file.name);
+  if(FOREIGN.includes(type)) throw Error('Export it as GLB, glTF, FBX or OBJ first.');
+  if(!DATA.takes.includes(type)) throw Error('FBX, OBJ, STL, PLY and USD files are converted with Blender, which is free. Install it from blender.org, start Studio again, then add the file.');
+  const own=await beside(one,others);
+  if(type==='glb'?one.file.size>24*1024*1024:one.file.size+own.reduce((n,o)=>n+o.file.size,0)>ROOM)
+    throw Error(type==='glb'?'It is larger than 24 MB.':'With the '+many(own.length,'file')+' beside it, it is larger than 32 MB. Make the pictures smaller, or keep each model in a folder of its own.');
+  return send({...job,name:one.file.name,data:await base64(one.file),files:await Promise.all(own.map(async o=>({name:o.file.name,data:await base64(o.file)})))});
+}
+const about=(entry,notes)=>[...notes||[],...(entry.triangles>20000?[entry.triangles.toLocaleString()+' triangles, which may be slow on phones']:[])];
+async function take(chosen){ // chosen: [{file, folder}]
+  if(adding) return;
+  const isModel=o=>[...KINDS,...FOREIGN].includes(kind(o.file.name)),hidden=o=>o.file.name.startsWith('.');
+  const found=chosen.filter(o=>isModel(o)&&!hidden(o)),others=chosen.filter(o=>!isModel(o)&&!hidden(o));
+  $('said').replaceChildren();
+  if(!found.length) return says('Choose a model: a GLB, glTF, FBX, OBJ, STL, PLY or USD file, together with the pictures it uses.',true);
+  adding=true;stopped=false;
+  $('choose').disabled=$('chooseFolder').disabled=true;$('stop').hidden=found.length<2;
+  let added=0,known=0,failed=0;
+  const tell=(text,bad)=>{const li=document.createElement('li');li.textContent=text;if(bad)li.className='bad';$('said').append(li);li.scrollIntoView?.({block:'nearest'});};
+  for(const [i,one] of found.entries()){
+    if(stopped) break;
+    const name=one.file.name;
+    says((['glb','gltf'].includes(kind(name))?'Adding ':'Converting ')+(found.length>1?(i+1)+' of '+found.length+': ':'')+name+'…');
+    try{
+      const {id,entry,notes}=await sendModel({do:'add'},one,others);
+      if(id in M) known++;
+      else{
+        added++;M[id]=entry;
+        const notesOf=about(entry,notes);
+        if(notesOf.length) tell(entry.name+': '+notesOf.join('; ')+'.');
+        list();
+      }
+    }catch(error){failed++;tell(error.message.includes(name)?error.message:name+': '+error.message,true);} // Studio names the file itself
+  }
+  adding=false;
+  $('choose').disabled=$('chooseFolder').disabled=false;$('stop').hidden=true;
+  const left=found.length-added-known-failed;
+  says([added?many(added,'model is','models are')+' now in your library.':'',known?many(known,'was','were')+' there already.':'',
+    failed?many(failed,'file was','files were')+' not added.':'',left?'Stopped: '+many(left,'file was','files were')+' left out.':''].filter(Boolean).join(' '),!added&&!known);
+}
+const picked=input=>[...input.files].map(file=>({file,folder:(file.webkitRelativePath||'').replace(/[^/]*$/,'')}));
+$('choose').onclick=()=>$('files').click();
+$('chooseFolder').onclick=()=>$('folder').click();
+$('stop').onclick=()=>{stopped=true;$('stop').hidden=true;};
+for(const id of ['files','folder']) $(id).onchange=e=>{const chosen=picked(e.target);e.target.value='';if(chosen.length) take(chosen);};
+async function dropped(transfer){ // what was dropped, with the folder each file was in: folders are read to their end
+  const out=[],folders=[];
+  if(!transfer.items?.length) return [...transfer.files].map(file=>({file,folder:''}));
+  for(const item of transfer.items){ // asked now: when the drop is over, the list is empty
+    const entry=item.webkitGetAsEntry?.();
+    if(entry?.isDirectory) folders.push(entry);
+    else{const file=item.getAsFile();if(file) out.push({file,folder:''});}
+  }
+  const walk=async(entry,folder)=>{
+    if(out.length>4000) return;
+    if(entry.isFile) return void out.push({file:await new Promise((resolve,reject)=>entry.file(resolve,reject)),folder});
+    const reader=entry.createReader();
+    for(;;){ // a folder is handed over in parts
+      const part=await new Promise((resolve,reject)=>reader.readEntries(resolve,reject));
+      if(!part.length) break;
+      for(const e of part) await walk(e,folder+entry.name+'/').catch(()=>{}); // a file that cannot be read is left out, the others stay
+    }
+  };
+  for(const entry of folders) await walk(entry,'').catch(()=>{});
+  return out;
+}
+addEventListener('dragover',e=>{e.preventDefault();if(!$('one').open)$('add').classList.add('over');});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)$('add').classList.remove('over');});
+addEventListener('drop',async e=>{
+  e.preventDefault();$('add').classList.remove('over');
+  if($('one').open||DATA.error) return;
+  const chosen=await dropped(e.dataTransfer);
+  if(chosen.length) take(chosen);
+});
+
+// ---------- one model
+let open=null; // its id
+const notes=(text,bad)=>{$('note').textContent=text;$('note').classList.toggle('bad',!!bad);};
+function users(id){
+  const all=uses(id);
+  $('unused').hidden=!!all.length;
+  $('users').replaceChildren(...all.map(u=>{
+    const li=document.createElement('li'),a=document.createElement('a');
+    a.href='/p/'+encodeURIComponent(u.folder)+'/';a.textContent=u.name;
+    li.append(a);
+    if(!u.same){
+      const old=document.createElement('small'),renew=document.createElement('button');
+      old.textContent='has an earlier version';
+      renew.type='button';renew.textContent='Update its copy';
+      renew.onclick=async()=>{
+        if(renew.textContent==='Update its copy'){ // asked twice: the copy that the project saved is not kept
+          renew.textContent='Replace its copy';
+          return notes(u.name+' then shows the model as it is in the library now. The copy it saved before is not kept.');
+        }
+        renew.disabled=true;
+        try{
+          DATA.uses[id]=(await send({do:'renew',id,project:u.folder})).uses;
+          users(id);fill(id);
+          notes(u.name+' has the library’s version now. If the project is open, reload it.');
+        }catch(error){notes(error.message,true);renew.disabled=false;}
+      };
+      li.append(old,renew);
+    }
+    return li;
+  }));
+}
+function facts(id){
+  const m=M[id],{w,h,d}=mm(m),p=$('facts'),line=(text,warn)=>{const e=document.createElement(warn?'b':'span');e.textContent=text;p.append(e,document.createElement('br'));};
+  p.replaceChildren();
+  line(w+' wide × '+d+' deep × '+h+' high (mm)');
+  line(many(m.triangles||0,'triangle')+' · '+weight(m.bytes||0));
+  if(m.triangles>20000) line('Heavy: it may be slow on phones.',true);
+  line('Added '+day(m.added)+(m.changed&&m.changed!==m.added?' · changed '+day(m.changed):''));
+  if(m.source) line('Made from '+m.source);
+  line('Kept as models/'+id+'.glb');
+}
+function show(id){
+  const m=M[id];
+  open=id;
+  $('oneName').textContent=m.name;
+  art(id,$('oneArt'));
+  $('name').value=m.name;$('groupOf').value=m.group;$('width').value=mm(m).w;
+  $('tags').value=(m.tags||[]).join(', ');$('supplier').value=m.supplier||'';$('licence').value=m.licence||'';
+  $('price').value=m.price??'';$('currency').value=m.currency||(m.price==null?localStorage.getItem('drafttour-currency')||'':'');
+  $('remove').textContent='Remove';
+  notes('');facts(id);users(id);
+  if(!$('one').open) $('one').showModal();
+}
+$('shut').onclick=()=>$('one').close();
+$('one').onclose=()=>{open=null;};
+$('oneForm').oninput=()=>{notes('');$('remove').textContent='Remove';};
+$('oneForm').onsubmit=async e=>{
+  e.preventDefault();
+  const id=open,m=M[id],text=$('price').value.trim().replace(',','.'),width=Number($('width').value);
+  if(text&&!/^\d{1,8}(\.\d{1,2})?$/.test(text)) return notes('Give the price as a number with up to two decimals, such as 1250 or 89.50.',true);
+  const more={tags:$('tags').value,supplier:$('supplier').value,licence:$('licence').value,price:text?Number(text):'',currency:$('currency').value.trim().toUpperCase()};
+  const job={do:'edit',id,name:$('name').value,group:$('groupOf').value,more};
+  if(width&&width!==mm(m).w) job.width=width; // the real width, for a model that was drawn in other units
+  $('save').disabled=true;
+  try{
+    const {entry,uses:now}=await send(job);
+    if(text) localStorage.setItem('drafttour-currency',more.currency);
+    M[id]={...entry,drawn:m.drawn};
+    if(now) DATA.uses[id]=now;
+    list();fill(id);show(id);
+    const {w,h,d}=mm(entry),old=uses(id).filter(u=>!u.same).length;
+    notes(job.width?'Saved. It is now '+w+' wide, '+d+' deep and '+h+' high (mm).'+(old?' '+many(old,'project keeps','projects keep')+' the size saved before: update them under Used in.':''):'Saved for every project.');
+  }catch(error){notes(error.message,true);}
+  finally{$('save').disabled=false;}
+};
+$('replace').onclick=()=>$('other').click();
+$('other').onchange=async e=>{
+  const chosen=picked(e.target),id=open,m=M[id];
+  e.target.value='';
+  const found=chosen.filter(o=>[...KINDS,...FOREIGN].includes(kind(o.file.name)));
+  if(found.length!==1) return notes('Choose one model, together with the pictures it uses.',true);
+  $('replace').disabled=true;
+  notes((['glb','gltf'].includes(kind(found[0].file.name))?'Reading ':'Converting ')+found[0].file.name+'…');
+  try{
+    const {entry,notes:how,uses:now}=await sendModel({do:'replace',id},found[0],chosen.filter(o=>o!==found[0]));
+    const same=entry.changed===m.changed&&entry.bytes===m.bytes&&entry.picture;
+    M[id]=same?{...entry,drawn:m.drawn}:entry; // another model: its picture is drawn again
+    if(now) DATA.uses[id]=now;
+    list();fill(id);show(id);
+    const {w,h,d}=mm(entry),old=uses(id).filter(u=>!u.same).length;
+    notes([same?'This is the file that is there already.':'Replaced. It is now '+w+' wide, '+d+' deep and '+h+' high (mm).',...about(entry,how).map(t=>t[0].toUpperCase()+t.slice(1)+'.'),
+      old?many(old,'project keeps','projects keep')+' the version saved before: update them under Used in.':''].filter(Boolean).join(' '));
+  }catch(error){notes(error.message.includes(found[0].file.name)?error.message:found[0].file.name+': '+error.message,true);}
+  finally{$('replace').disabled=false;}
+};
+$('remove').onclick=async()=>{
+  const id=open,button=$('remove'),n=uses(id).length;
+  if(button.textContent==='Remove'){ // asked twice, because it goes for every project
+    button.textContent='Remove for all projects';
+    return notes(n?many(n,'project uses','projects use')+' it. '+(n===1?'It keeps':'They keep')+' the copy saved with the project.':'No project uses it.');
+  }
+  button.disabled=true;
+  try{
+    await send({do:'remove',id});
+    delete M[id];delete DATA.uses[id];
+    $('one').close();list();
+    says('Removed from your library.');$('said').replaceChildren();
+  }catch(error){notes(error.message,true);}
+  finally{button.disabled=false;}
+};
+
+// ---------- start
+$('out').hidden=!DATA.team;$('me').textContent=DATA.team;
+$('place').textContent='Kept in '+DATA.folder+'. Every project can use these models, and keeps its own copy of those it uses.';
+$('takes').textContent=DATA.takes.includes('fbx')?'Or drop files or a folder here: GLB, glTF, FBX, OBJ, STL, PLY and USD models, together with the pictures they use.':
+  'Or drop files or a folder here: GLB and glTF models, together with the files they name. FBX, OBJ, STL, PLY and USD are converted with Blender, which is free: install it from blender.org and start Studio again.';
+if(DATA.error){$('add').hidden=true;}
+for(const id of ['find','group','order']) $(id).oninput=list;
+addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
+list();
+</script></body></html>

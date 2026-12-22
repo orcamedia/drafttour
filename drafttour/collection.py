@@ -1,8 +1,8 @@
 """A studio's own models: one folder that every project can take from, on this computer or on the team's server.
 
-    library.json          what the furniture list shows for each model: its name, group and size
+    library.json          what is known about each model: its name, group and size, and what the studio notes about it
     models/<id>.glb       the model as it was added, or as it was converted from another format
-    pictures/<id>.webp    its small picture, made by the editor
+    pictures/<id>.webp    its small picture, made by the page that showed it first
 
 A .glb is taken as it is, and a .gltf is packed with the files it names. FBX, OBJ, STL, PLY and USD are converted by
 Blender, when it is installed (library/convert.py).
@@ -20,8 +20,10 @@ import re
 import struct
 import subprocess
 import tempfile
+import math
 import threading
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -34,6 +36,8 @@ WAIT = 180                                                 # seconds for Blender
 SCRIPT = Path(__file__).parent / 'library/convert.py'
 ID = r'[a-z0-9][a-z0-9_-]{0,63}'
 LOCK = threading.Lock()                                    # one change to library.json at a time
+GONE = 'This model is not in the studio library any more.'
+NOTED = 'tags', 'supplier', 'price', 'currency', 'licence'  # what a studio notes about a model. None of it changes a plan
 
 
 class LibraryError(Exception):
@@ -177,25 +181,26 @@ def catalog(folder):
     return out
 
 
-def add(folder, name, content, files=None):
-    """Take a model into the library: a .glb, or another format with the files it names. Returns its id, what the list
-    says about it, and notes on how it was converted. The same file twice is one model."""
-    name, files = str(name), files or {}
+def _kind(name, content):
     kind = Path(name).suffix.lower()
     if kind not in PLAIN + CONVERTED:
         raise LibraryError(f'{name}: the studio library takes GLB, glTF, FBX, OBJ, STL, PLY and USD files. Export the model as one of these.')
     if len(content) > MOST and kind == '.glb':
         raise LibraryError(f'{name} is larger than {MOST // 1024 ** 2} MB. Make it lighter with drafttour/library/shrink.py.')
-    # The mark of what was chosen, so that choosing it again finds the model and does not convert it once more. The files
-    # beside it count: a model that was added without its pictures is converted again when they come with it.
+    return kind
+
+
+def _mark(kind, content, files):
+    """The mark of what was chosen, so that choosing it again finds the model and does not convert it once more. The files
+    beside it count: a model that was added without its pictures is converted again when they come with it."""
     mark = hashlib.sha256(content)
     for other in sorted(files, key=str.lower) if kind != '.glb' else ():
         mark.update(other.lower().encode() + hashlib.sha256(files[other]).digest())
-    mark = mark.hexdigest()
-    there = lambda listed, *marks: next((k for k, v in listed.items() if {v.get('sha256'), v.get('from')} & set(marks) and (folder / 'models' / f'{k}.glb').is_file()), None)
-    same = there(_listed(folder), mark)
-    if same:
-        return same, catalog(folder)[same], []
+    return mark.hexdigest()
+
+
+def _made(name, kind, content, files, mark):
+    """What was chosen as a .glb that the editor reads: the file, notes on how it was converted, where it came from, and its shape."""
     notes, origin = [], {}
     if kind != '.glb':
         content, notes = (pack(name, content, files), []) if kind == '.gltf' else convert(name, content, files)
@@ -208,6 +213,20 @@ def add(folder, name, content, files=None):
         raise LibraryError(f'{name}: {error}')
     except Exception as error:                             # a damaged file can fail anywhere in the reading
         raise LibraryError(f'{name} could not be read as a model ({type(error).__name__}).')
+    return content, notes, origin, shape
+
+
+def add(folder, name, content, files=None):
+    """Take a model into the library: a .glb, or another format with the files it names. Returns its id, what the list
+    says about it, and notes on how it was converted. The same file twice is one model."""
+    name, files = str(name), files or {}
+    kind = _kind(name, content)
+    mark = _mark(kind, content, files)
+    there = lambda listed, *marks: next((k for k, v in listed.items() if {v.get('sha256'), v.get('from')} & set(marks) and (folder / 'models' / f'{k}.glb').is_file()), None)
+    same = there(_listed(folder), mark)
+    if same:
+        return same, catalog(folder)[same], []
+    content, notes, origin, shape = _made(name, kind, content, files, mark)
     with LOCK:
         listed = _listed(folder)
         same = there(listed, hashlib.sha256(content).hexdigest())      # the same model from other files, or added by someone else meanwhile
@@ -226,6 +245,30 @@ def add(folder, name, content, files=None):
     return key, catalog(folder)[key], notes
 
 
+def replace(folder, key, name, content, files=None):
+    """Put another file in the place of a model. Its id, its name and what the studio noted about it stay, so plans go
+    on naming it. A project that saved the model keeps the copy it has (see renew). Returns what the list says now, and
+    notes on how the file was converted."""
+    name, files = str(name), files or {}
+    kind = _kind(name, content)
+    mark = _mark(kind, content, files)
+    if key not in _listed(folder) or not file(folder, key):
+        raise LibraryError(GONE)
+    content, notes, origin, shape = _made(name, kind, content, files, mark)
+    with LOCK:
+        listed, found = _listed(folder), file(folder, key)
+        if key not in listed or not found:
+            raise LibraryError(GONE)
+        now = hashlib.sha256(content).hexdigest()
+        if listed[key].get('sha256') != now:               # the file that is there already changes nothing
+            workspace.put(found, content)
+            entry = {k: v for k, v in listed[key].items() if k not in ('from', 'source')}
+            listed[key] = dict(entry, size=shape['size'], triangles=shape['triangles'], bytes=len(content), sha256=now, changed=date.today().isoformat(), **origin)
+            _write(folder, listed)
+            (folder / 'pictures' / f'{key}.webp').unlink(missing_ok=True)     # it showed the model that was there before
+    return catalog(folder)[key], notes
+
+
 def resize(folder, key, width):
     """Make a model as wide as it really is, in mm: for a file that was drawn in other units. It keeps its proportions.
     A project that saved the model before keeps the size it has."""
@@ -238,7 +281,7 @@ def resize(folder, key, width):
     with LOCK:
         listed, found = _listed(folder), file(folder, key)
         if key not in listed or not found:
-            raise LibraryError('This model is not in the studio library any more.')
+            raise LibraryError(GONE)
         raw = found.read_bytes()
         k = width / models.unpack(raw)['size'][0]
         size, kind = struct.unpack_from('<I4s', raw, 12)
@@ -255,7 +298,7 @@ def resize(folder, key, width):
         raw = b'glTF' + struct.pack('<II', 2, 20 + len(text) + len(rest)) + struct.pack('<I4s', len(text), b'JSON') + text + rest
         shape = models.unpack(raw)
         workspace.put(found, raw)
-        listed[key].update(size=shape['size'], bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest())
+        listed[key].update(size=shape['size'], bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest(), changed=date.today().isoformat())
         _write(folder, listed)
     return catalog(folder)[key]
 
@@ -274,16 +317,52 @@ def picture(folder, key, content):
     workspace.put(folder / 'pictures' / f'{key}.webp', small.getvalue())
 
 
-def edit(folder, key, name, group):
-    """Change the name and the group that people see. The file and its id stay, so no plan is touched."""
+def _noted(more):
+    """What a studio notes about a model, as it is kept: {field: value}. An empty value takes the field away."""
+    out = {}
+    if not isinstance(more, dict) or set(more) - set(NOTED):
+        raise LibraryError('Give the details as tags, supplier, price, currency and licence.')
+    if 'tags' in more:
+        words = more['tags'] if isinstance(more['tags'], list) else str(more['tags'] or '').split(',')
+        tags = []
+        for word in words:
+            word = _text(word, 30)
+            if word and word.lower() not in [t.lower() for t in tags]:
+                tags.append(word)
+        if len(tags) > 12:
+            raise LibraryError('Give 12 tags at most.')
+        out['tags'] = tags
+    for field, most in ('supplier', 80), ('licence', 200):
+        if field in more:
+            out[field] = _text(more[field] or '', most)
+    if 'price' in more:
+        price = more['price']
+        if price in ('', None):
+            out['price'] = out['currency'] = ''
+        else:
+            if (type(price) not in (int, float) or not math.isfinite(price) or not 0 <= price <= 99999999.99
+                    or Decimal(str(price)).normalize().as_tuple().exponent < -2):
+                raise LibraryError('Give the price as a number with up to two decimals, such as 1250 or 89.50.')
+            currency = str(more.get('currency') or '').strip().upper()
+            if not re.fullmatch('[A-Z]{3}', currency):
+                raise LibraryError('Give the currency of the price as three letters, such as USD or MVR.')
+            out['price'], out['currency'] = price, currency
+    return out
+
+
+def edit(folder, key, name, group, more=None):
+    """Change the name and the group that people see, and with more what the studio notes about the model (NOTED).
+    The file and its id stay, so no plan is touched."""
     name, group = _text(name, 80), _text(group, 40) or 'Studio'
     if not name:
         raise LibraryError('Give the model a name.')
+    noted = _noted(more) if more is not None else {}
     with LOCK:
         listed = _listed(folder)
         if key not in listed:
-            raise LibraryError('This model is not in the studio library any more.')
-        listed[key].update(name=name, group=group)
+            raise LibraryError(GONE)
+        listed[key].update(name=name, group=group, **noted)
+        listed[key] = {k: v for k, v in listed[key].items() if k not in NOTED or v not in ('', [], None)}
         _write(folder, listed)
     return catalog(folder).get(key)
 
@@ -310,7 +389,7 @@ def mesh(folder, key):
     """A model as the editor draws it: the same packed numbers as the models that come inside the page."""
     found = file(folder, key)
     if not found:
-        raise LibraryError('This model is not in the studio library any more.')
+        raise LibraryError(GONE)
     s = found.stat()
     return _mesh(found, s.st_mtime_ns, s.st_size)
 
@@ -319,3 +398,37 @@ def mesh(folder, key):
 def _mesh(found, *_):
     shape = models.unpack(found.read_bytes())
     return json.dumps(dict(shape, prims=[models.packed(p) for p in shape['prims']]), separators=(',', ':')).encode()
+
+
+@functools.lru_cache(256)
+def _hash(found, *_):
+    return hashlib.sha256(found.read_bytes()).hexdigest()
+
+
+def used(folder, projects):
+    """Which projects use each model: {id: [(project folder, whether it has the library's version)]}. projects: their
+    folders. A plan that names a model and has no copy of its own yet takes the library's when it is saved or built."""
+    listed, out = catalog(folder), {}
+    for project in projects:
+        try:
+            text = (project / 'plan.yaml').read_text(encoding='utf-8')
+        except (OSError, ValueError):
+            continue
+        for key in sorted({name[7:-4] for name in re.findall(rf'models/{ID}\.glb', text)} & set(listed)):
+            mine, same = project / 'models' / f'{key}.glb', True
+            try:
+                s = mine.stat()
+                same = s.st_size == listed[key].get('bytes') and _hash(mine, s.st_mtime_ns, s.st_size) == listed[key].get('sha256')
+            except OSError:
+                pass
+            out.setdefault(key, []).append((project, same))
+    return out
+
+
+def renew(folder, key, project):
+    """Give a project the library's version of a model, in the place of the copy it saved before."""
+    found = file(folder, key)
+    if not found or key not in catalog(folder):
+        raise LibraryError(GONE)
+    (project / 'models').mkdir(exist_ok=True)
+    workspace.put(project / 'models' / f'{key}.glb', found.read_bytes())
