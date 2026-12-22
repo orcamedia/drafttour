@@ -1026,6 +1026,11 @@ Walk shows one floor at a time: change floor with the floor menu, or with **Go u
 Choose **Rooms** and select a room on the drawing or in the sidebar. Drag its body to move it,
 or drag an edge or corner handle to resize. You can also enter the left and top coordinates,
 width and depth in millimetres. **Add part** adds another rectangle to the selected room.
+
+With a room selected, **Name** renames it on the drawing, in the tour and in its visiting order. Every room needs its own
+name, also on different floors. **Short name** is what the tour shows where space is tight. A short name or drawing label
+written for the old name is removed when you rename. **Floor** gives this room tiles, as for a bathroom, or the floor of
+the rest. A floor finish chosen in **Materials & styles** covers tiled rooms too.
 Move and resize it to describe a recess or an L-shaped space. The area counts overlapping parts
 once. The editor updates existing size labels and preserves the `~` marker on approximate sizes.
 
