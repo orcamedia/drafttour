@@ -86,6 +86,11 @@ items:
 #   - {type: panel, at: [600, 600, 3000, 2600]}                               # oak ceiling panel with lit edges
 #   - {type: cove, line: [200, 180, 4800, 180]}                               # light strip washing a wall
 #   - {type: aircon, at: [2500, 4000]}
+# A ceiling without tiles shows its services. They hang on rods: drop is from the ceiling to their top. Keep the lights in the list too
+#   - {type: duct, line: [400, 1000, 4700, 1000], width: 350}                 # round air duct. depth: 250 makes it a box
+#   - {type: pipe, line: [400, 1500, 4700, 1500], width: 60, material: black}
+#   - {type: tray, line: [400, 3000, 3300, 3000], width: 300, drop: 250}      # cable tray
+#   - {type: aircon, at: [2500, 4000], drop: 60}                              # the whole unit, hanging 60 mm under the ceiling
 
 # Optional look. Both change the light, so bake again afterwards
 # palette: {oak: "#b48a5a", floor: "#a98560", wall: "#f0ece4", fabric: "#5a6b70"}   # a wrong name lists them all
