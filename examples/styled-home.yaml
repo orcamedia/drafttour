@@ -1,0 +1,71 @@
+# One home for all eight styles. All dimensions in mm.
+# Every kind of the Originals comes in every style, under the same name after the style's word. To change the whole home,
+# replace "birch_" everywhere: arc_ (Contemporary), line_ (Minimalist), forge_ (Industrial), birch_ (Scandinavian),
+# reed_ (Japandi), cove_ (Mediterranean), atoll_ (Tropical), lagoon_ (Luxury resort).
+name: Styled home
+ceiling: 2700
+outline: [[0, 0], [11000, 0], [11000, 8000], [0, 8000]]
+walls:
+  - [0, 0, 11000, 150]
+  - [0, 7850, 11000, 8000]
+  - [0, 150, 150, 7850]
+  - [10850, 150, 11000, 7850]
+  - [6500, 150, 6600, 7850]
+  - [6600, 3900, 10850, 4000]
+  - [8700, 4000, 8800, 7850]
+doors:
+  - {at: [4900, 7850, 5800, 8000], swing: up, hinge: right, outside: true}
+  - {at: [6500, 2950, 6600, 3750], swing: right, hinge: bottom}
+  - {at: [6500, 4700, 6600, 5500], swing: right, hinge: top}
+  - {at: [8950, 3900, 9700, 4000], swing: down, hinge: left}
+windows:
+  - {at: [1000, 0, 3400, 150], sill: 900}
+  - {at: [0, 3800, 150, 5600], sill: 300}
+  - {at: [7700, 0, 9750, 150], sill: 1500}
+  - {at: [6950, 7850, 8350, 8000], sill: 1100}
+  - {at: [9200, 7850, 10400, 8000], sill: 1500}
+rooms:
+  - {name: Living room, rects: [[150, 150, 6500, 7850]], stand: [5200, 5800], look: [2200, 2000]}
+  - {name: Bedroom, rects: [[6600, 150, 10850, 3900]], stand: [7100, 3400], look: [9000, 1200]}
+  - {name: Study, rects: [[6600, 4000, 8700, 7850]], stand: [7100, 5100], look: [7650, 7400]}
+  - {name: Bathroom, rects: [[8800, 4000, 10850, 7850]], stand: [9850, 4500], look: [9900, 7000]}
+items:
+  # living and dining
+  - {type: rug, at: [900, 1100, 3700, 3300]}
+  - {type: sofa, model: birch_sectional, at: [2200, 1050]}
+  - {type: coffee_table, model: birch_coffee_table, at: [2200, 2550]}
+  - {type: decor, model: birch_stoneware_vase, at: [2200, 2550], above_floor: 390}      # coffee tables are 390 high in every style, desks 750
+  - {type: chair, model: birch_lounge_chair, at: [4150, 2100], face: left}
+  - {type: box, model: birch_floor_lamp, at: [560, 560]}
+  - {type: cabinet, model: birch_sideboard, at: [6230, 1500], face: left}
+  - {type: decor, model: birch_wall_relief, at: [6460, 1700], face: left, above_floor: 1250}
+  - {type: plant, model: birch_potted_palm, at: [5750, 700]}
+  - {type: coffee_table, model: birch_dining_table, at: [2200, 4900]}
+  - {type: chair, model: birch_dining_chair, at: [1750, 4200], face: down}
+  - {type: chair, model: birch_dining_chair, at: [2650, 4200], face: down}
+  - {type: chair, model: birch_dining_chair, at: [1750, 5600], face: up}
+  - {type: chair, model: birch_dining_chair, at: [2650, 5600], face: up}
+  - {type: decor, model: birch_chandelier, at: [2200, 4900]}
+  # the kitchen units take the colours oak, char and stone of the plan's palette
+  - {type: kitchen, at: [200, 7250, 3200, 7850], face: up, model: [tall_unit, drawer_unit, sink_unit, oven_unit, dishwasher]}
+  - {type: cupboard, model: birch_pantry, at: [3850, 7550], face: up}
+  # bedroom
+  - {type: bed, model: birch_platform_bed, at: [8725, 1290]}
+  - {type: cabinet, model: birch_nightstand, at: [7360, 400]}
+  - {type: cabinet, model: birch_nightstand, at: [10090, 400]}
+  - {type: decor, model: birch_wall_sconce, at: [7360, 240]}
+  - {type: decor, model: birch_wall_sconce, at: [10090, 240]}
+  - {type: cupboard, model: birch_wardrobe, at: [10500, 2750], face: left}
+  - {type: decor, model: birch_flush_ceiling_light, at: [8725, 2500]}
+  # study
+  - {type: coffee_table, model: birch_writing_desk, at: [7650, 7490], face: up}
+  - {type: decor, model: birch_table_lamp, at: [7250, 7380], above_floor: 750}
+  - {type: chair, model: birch_task_chair, at: [7650, 6800], face: down}
+  - {type: cupboard, model: birch_library_shelves, at: [7850, 4210]}
+  - {type: decor, model: birch_woven_pendant, at: [7650, 6000]}
+  # bathroom
+  - {type: box, model: birch_soaking_tub, at: [9825, 7340], face: up}
+  - {type: basin, model: birch_wash_stand, at: [10550, 5600], face: left}
+  - {type: decor, model: birch_vanity_light, at: [10780, 5600], face: left}
+  - {type: wc, at: [8800, 5700, 9500, 6100], face: right}
+  - {type: decor, model: birch_flush_ceiling_light, at: [9825, 5700]}

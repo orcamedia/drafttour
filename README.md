@@ -154,7 +154,7 @@ walking routes work as before.
 
 - **Seating:** `armchair`, `lounge_chair`, `classic_armchair`, `rocking_chair`, `dining_chair`, `bar_stool`, `round_stool`, `pedestal_stool`, `ottoman`, `sofa_2`, `sofa_3`, `corner_sofa`
 - **Tables:** `round_coffee_table`, `stone_coffee_table`, `side_table`, `plant_stand`, `wooden_table`, `round_table`
-- **Beds:** `double_bed`, `single_bed`, `nightstand`
+- **Bedroom:** `double_bed`, `single_bed`, `nightstand`
 - **Storage:** `sideboard`, `drawer_chest`, `drawer_shelf`, `steel_shelf`, `cube_shelf`, `slim_shelf`, `wardrobe`
 - **Kitchen:** `base_unit`, `drawer_unit`, `sink_unit`, `oven_unit`, `dishwasher`, `washing_machine`, `tall_unit`, `tall_oven`, `fridge`, `wall_unit`, `cooker_hood`
 - **Lighting:** `globe_pendant`, `ceiling_fan`, `desk_lamp`, `lagoon_wall_sconce`, `arc_vanity_light`, `reed_flush_ceiling_light`, `line_chandelier`
@@ -617,11 +617,14 @@ room first. The search does not know about plumbing or power points.
 
 ### Place 3D furniture
 
-Open **3D furniture** in the sidebar. Choose **Originals** for 225 models across
-45 families, 11 categories and eight styles. Try searching for `tropical lounger`,
+Open **3D furniture** in the sidebar. Choose **Originals** for 368 models: 46 kinds
+of furniture in 11 categories, each kind in all eight styles. Try searching for `tropical lounger`,
 or combine **Outdoor** and **Luxury resort**. **All** includes the existing library
 and imported models. **Reset** clears the filters. See the furnished
 [garden suite](examples/original-furniture.yaml) for a working example.
+
+To furnish a whole home in one style, start from the [styled home](examples/styled-home.yaml). It has a living room, kitchen,
+bedroom, study and bathroom, and changing one word in it gives the same home in any of the eight styles.
 
 Choose **Lighting** in the furniture browser to see the [20 new light designs](docs/lighting-collection.png)
 alongside the existing lamps. Search for `wall sconce`, `vanity light`, `flush ceiling`
