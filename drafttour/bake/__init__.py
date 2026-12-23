@@ -55,6 +55,9 @@ def floor_light(m, floors, project, bake, samples, job=None):
     text = json.dumps(plan, sort_keys=True)
     drawn = (HERE.parent / 'viewer/scene.js').read_text(encoding='utf-8')
     # Keep existing light maps for plans without library lights or generated furniture.
+    drawn = re.sub(r'/\*taskLamp\*/.*?/\*endTaskLamp\*/\n?', '', drawn, flags=re.S)      # the bulb of a desk's lamp only glows: no bake sees it
+    if not any(item.get('lampAt') for item in plan['items']):     # no lamp that stands on the floor or on a table
+        drawn = re.sub(r'/\*stands\*/.*?/\*endStands\*/\n?', '', drawn, flags=re.S)
     if not any(item.get('lampWatts') for item in plan['items']):
         drawn = re.sub(r'/\*fixture\*/.*?/\*endFixture\*/', '', drawn, flags=re.S)
     if not any('parametric' in item for item in plan['items']):

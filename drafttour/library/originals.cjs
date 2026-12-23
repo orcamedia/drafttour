@@ -120,7 +120,10 @@ function series(group,name,type,draw,flags={}){
     palette={wood,cloth,accent,metal,stone:'d7c7b0',ceramic:'f4f0e7',dark:'302926',gold:'bd9355',light:'ffe3a6',
       leaf:'387451',tip:'86a357',clay:'b56747',water:'82baba',chrome:'b6c1c2'};
     draw(i);
-    catalog[key]={type,group,style,source:'originals.cjs',by:'DraftTour',...flags};
+    // A lamp that stands gives its light from under its bulb: lampAt is that height above its foot, in mm.
+    const bulbs=pieces.filter(p=>p.mat==='light').map(p=>(p.translation[1]-p.scale[1]/2)*1000);
+    const lamp=flags.lampWatts&&!flags.hangs?{lampAt:Math.round(Math.min(...bulbs))}:{};
+    catalog[key]={type,group,style,source:'originals.cjs',by:'DraftTour',...flags,...lamp};
     fs.writeFileSync(target(key+'.glb'),glb());
   }
 }
@@ -399,12 +402,12 @@ series('Lighting','floor lamp','box',i=>{
   if(i%2)for(let j=0;j<3;j++)rod('wood',[sin(j*tau/3)*290,0,cos(j*tau/3)*290],[0,h,0],38);
   else disc('metal',0,h/2,0,31,h);
   shade(i,h-55,445+i*42);
-});
+},{lampWatts:18});
 series('Lighting','table lamp','decor',i=>{
   const h=220+i*52;
   lathe('accent',0,0,0,[[0,0],[76,0],[122,h*.36],[44,h*.76],[35,h],[0,h]]);
   shade(i,h,295+i*27);
-},{rests:true});
+},{rests:true,lampWatts:9});
 series('Lighting','woven pendant','decor',i=>{
   const d=340+66*i,h=650+80*i;
   disc('metal',0,h/2,0,9,h);
@@ -414,7 +417,7 @@ series('Lighting','woven pendant','decor',i=>{
     const a=tau*j/24,b=d*(.27+i*.04);
     rod('wood',[sin(a)*d*.5,0,cos(a)*d*.5],[sin(a)*b,d*(.44+i*.06),cos(a)*b],9);
   }
-},{hangs:'ceiling'});
+},{hangs:'ceiling',lampWatts:20});
 
 function planter(i,d,h){
   lathe(i%2?'stone':'clay',0,0,0,[[0,0],[d*.34,0],[d*.49,h-30],[d*.5,h],[d*.42,h],[d*.41,h-42],[0,h-42]]);

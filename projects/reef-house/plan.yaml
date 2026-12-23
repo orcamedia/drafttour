@@ -5,6 +5,7 @@ name: Reef House
 accent: "#2c6075"
 accent_dark: "#8cc4d8"
 ceiling: 2700
+lighting: {lamps: 1}             # the lamps are on. Without this line a plan with a lamp from the library starts with them off
 palette: {floor: "#c7a77d", char: "#2f4350", fabric: "#8794a0", leather: "#a8643f", rug: "#d3c8b6"}
 start: {at: [9900, 4300], look: [6500, 5600]}
 tour: [Hall, Living room, Study, Kitchen and dining, Landing, Bathroom, Guest bedroom, Children's room, Main bedroom]

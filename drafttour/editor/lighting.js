@@ -28,11 +28,12 @@ function planLighting(){
   return settings;
 }
 function updateLighting(world,live,recast=true){
-  const {daylight,fittings,lamp,materials}=world.userData;
+  const {daylight,fittings,lamp,shades,materials}=world.userData;
   const settings=previewLighting(planLighting(),nightPreview);
   world.environmentIntensity=nightPreview ? .16 : 1;
   daylight.update(all.sun,settings,live,fittings);
   if(lamp)setLampSurface(lamp,settings.lamps);
+  for(const shade of shades||[])setLampShade(shade,settings.lamps);
   for(const material of materials) material.envMapIntensity=.55*settings.sky;
   world.background=live?daylightSky(THREE,settings):null;
   if(renderer){

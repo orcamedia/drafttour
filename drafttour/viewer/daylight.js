@@ -8,6 +8,13 @@ function setLampSurface(material,intensity){
   material.emissiveIntensity=3.5*intensity;
 }
 
+// A shade of fabric or glass keeps its own colour and is lit from inside while the lamp is on.
+function setLampShade(material,intensity){
+  material.emissive.copy(material.color).multiply({r:1,g:.86,b:.66});
+  material.emissiveMap=material.map;
+  material.emissiveIntensity=.85*intensity;
+}
+
 // Night is a temporary view. Keep the saved sun, brightness and lamp settings intact.
 function previewLighting(day,night){
   const settings={...lightDefaults,...day};

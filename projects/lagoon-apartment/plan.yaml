@@ -5,6 +5,7 @@ name: Lagoon Apartment
 accent: "#2f6b5f"
 accent_dark: "#8fc9ba"
 ceiling: 2900
+lighting: {lamps: 1}             # the lamps are on. Without this line a plan with a lamp from the library starts with them off
 palette: {floor: "#c39a6e", char: "#37493f", fabric: "#7d8c80", leather: "#b0623c", rug: "#cdc2ae", oak: "#c09a6c"}
 
 outline: [[0, 0], [15000, 0], [15000, 7200], [10200, 7200], [10200, 10200], [0, 10200]]
