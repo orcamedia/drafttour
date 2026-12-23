@@ -59,7 +59,8 @@ window, and so does a tour or a built file that you open. Closing the window qui
 3. Double-click **Open Studio.command** in it.
 
 The first start needs the internet and takes a few minutes. It downloads Python and the parts Studio needs into
-the folder itself, which then takes about 500 MB. If you already have [uv](https://docs.astral.sh/uv/), it uses that. Later starts are immediate and work offline.
+the folder itself, which then takes about 500 MB, and 34 furniture models (16 MB) that are [kept once](#models-that-are-kept-once)
+beside your projects. If you already have [uv](https://docs.astral.sh/uv/), it uses that. Later starts are immediate and work offline.
 
 If macOS says that the file cannot be opened because it was downloaded, open **System Settings → Privacy & Security** and choose
 **Open Anyway** next to its name. This is needed once.
@@ -151,13 +152,13 @@ walking routes work as before.
 
 ![Every model in the library](docs/library.webp)
 
-- **Seating:** `armchair`, `lounge_chair`, `classic_armchair`, `rocking_chair`, `dining_chair`, `bar_stool`, `ottoman`, `sofa_2`, `sofa_3`, `corner_sofa`
+- **Seating:** `armchair`, `lounge_chair`, `classic_armchair`, `rocking_chair`, `dining_chair`, `bar_stool`, `round_stool`, `pedestal_stool`, `ottoman`, `sofa_2`, `sofa_3`, `corner_sofa`
 - **Tables:** `round_coffee_table`, `stone_coffee_table`, `side_table`, `plant_stand`, `wooden_table`, `round_table`
 - **Beds:** `double_bed`, `single_bed`, `nightstand`
 - **Storage:** `sideboard`, `drawer_chest`, `drawer_shelf`, `steel_shelf`, `cube_shelf`, `slim_shelf`, `wardrobe`
 - **Kitchen:** `base_unit`, `drawer_unit`, `sink_unit`, `oven_unit`, `dishwasher`, `washing_machine`, `tall_unit`, `tall_oven`, `fridge`, `wall_unit`, `cooker_hood`
 - **Lighting:** `globe_pendant`, `ceiling_fan`, `desk_lamp`, `lagoon_wall_sconce`, `arc_vanity_light`, `reed_flush_ceiling_light`, `line_chandelier`
-- **Decor:** `wall_picture`, `arched_mirror`, `photo_frame`, `books`, `slim_vase`, `wide_vase`, `wooden_bowl`, `basket`, `whale_statue`
+- **Decor:** `wall_picture`, `arched_mirror`, `wall_aircon`, `photo_frame`, `books`, `slim_vase`, `wide_vase`, `wooden_bowl`, `basket`, `whale_statue`
 - **Plants:** `small_plant`, `leafy_plant`
 - **Outdoor:** `garden_set`, `picnic_table`
 
@@ -167,7 +168,7 @@ walking routes work as before.
 `seats: 0`. A desk without a model has a monitor on it; `computer: laptop` puts an open laptop there instead.
 
 **Small things** use `type: decor`. They show in the tour, stay off the drawing and are never in the way of walking. Pendants and
-fans hang from the ceiling, and pictures, mirrors and wall units on the wall, at a height you can change with `above_floor`. For something
+fans hang from the ceiling, and pictures, mirrors, wall units and the air conditioner `wall_aircon` on the wall, at a height you can change with `above_floor`. For something
 on a table, `above_floor` is the height of the table. The editor fills that in when you drop it there:
 
     items:
@@ -882,7 +883,7 @@ Export the plan to keep its applied finishes independently of the library.
 The YAML and tour include applied texture images, so anyone with the files
 can access them. Unused library samples stay in your browser.
 
-### Lay out electrical, plumbing and lighting services
+### Lay out electrical, plumbing, lighting and air services
 
 Choose **Services** beside **Dimensions** in the editor. Select a floor, then show all systems
 together or filter to one. Tap a tool and then the plan. For a route, tap both endpoints.
@@ -891,23 +892,33 @@ or vertical axis. Escape or **Cancel placement** discards a pending line.
 
 - **Electrical** includes outlets, switches, distribution boards, data points and cable routes.
 - **Plumbing** includes water points, drains, valves, hot and cold supplies and waste routes.
-- **Lighting** shows the current ceiling fittings. Add downlights, pendants, tracks, coves,
-  panels or AC units. Select a pendant to change its length, height or orientation.
+- **Lighting** shows the current ceiling lights. Add downlights, pendants, tracks, coves
+  or panels. Select a pendant to change its length, height or orientation.
+- **Mechanical** has AC units and air ducts.
+
+Air ducts, pipes and cable trays are for a ceiling without tiles, where the services stay in
+view. Each is in the group of its trade and shows in Walk and exported tours, hung from the
+ceiling on rods. Tap both ends. A run follows the nearest horizontal or vertical axis.
+Select one to set its width and how far its top hangs below the ceiling. A duct is round
+until you give it a depth. An AC unit sits in the ceiling until you give it a drop, which
+shows the whole unit hanging.
 
 Drag a symbol or a line endpoint, or enter coordinates in mm. Select an electrical or plumbing
 element to add a circuit name or note. Routes are independent straight segments. Repeat an
 endpoint to draw a bend. Moving a point does not move connected lines.
 
 **Download layout SVG** exports the visible systems on this floor with a key, counts and
-plan lengths. The DXF build includes separate layers **E-POWER**, **P-PIPE** and **E-LIGHT**.
-Turn them on in CAD. They start hidden to keep the architectural sheet clear. Electrical
-and plumbing are schematic annotations. The editor does not size circuits or pipes, calculate
-vertical runs or verify code compliance.
+plan lengths. The DXF build includes separate layers **E-POWER**, **P-PIPE**, **E-LIGHT** and
+**M-HVAC**. Turn them on in CAD. They start hidden to keep the architectural sheet clear.
+Ducts, pipes and trays are drawn at their width. Electrical and plumbing points and routes are
+schematic annotations. The editor does not size circuits, pipes or ducts, calculate vertical
+runs or verify code compliance.
 
-Electrical and plumbing edits leave automatic lights alone. Editing a light saves the current
-set as explicit `fittings`, which appear in Walk and exported tours. Only explicit fittings go
-into the DXF. Rebuild baked lighting after changing fixtures. Remove the `fittings` key from
-the floor in YAML to regenerate automatic lighting on the next build.
+Electrical and plumbing points and routes leave automatic lights alone. Editing a light, or
+adding an AC unit, duct, pipe or tray, saves the current set as explicit `fittings`, which
+appear in Walk and exported tours. Only explicit fittings go into the DXF. Rebuild baked
+lighting after changing fixtures. Remove the `fittings` key from the floor in YAML to
+regenerate automatic lighting on the next build.
 
 For a single storey use the top level of the plan. For several storeys put these lists inside each floor.
 
@@ -920,7 +931,13 @@ services:
 fittings:
   - {type: downlight, at: [1400, 1800]}
   - {type: track, line: [500, 2100, 3000, 2100]}
+  - {type: duct, line: [400, 1000, 4700, 1000], width: 350}
+  - {type: tray, line: [400, 3000, 3300, 3000]}
 ```
+
+A `duct`, `pipe` or `tray` takes `width`, `drop` (from the ceiling to its top) and `material`.
+Left out, a duct is 300 mm wide and hangs 100 mm down, a pipe 60 and 60, a tray 300 and 250.
+`depth` makes a duct rectangular. The build warns when one hangs lower than 2000 mm above the floor.
 
 ### Adjust sunlight and shadows
 
@@ -1421,7 +1438,9 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 - Put `~` before any room side that was scaled from an image, so it is shown as approximate.
 - Mark furniture that is not on the client's plan with `added: true`. It stays off the CAD drawing.
 - Ceiling fittings are placed automatically. To design them, use `fittings` (track, pendant, downlight, panel, cove,
-  aircon); the starter file shows each one.
+  aircon); the starter file shows each one. For a ceiling without tiles it can also hold what hangs in the open: `duct`,
+  `pipe` and `tray`, and an aircon with `drop`. Once you write `fittings`, list the lights too, because nothing is placed
+  automatically any more.
 - Set the look with `palette` and `sun`, and lift a dark room with `brightness`. The starter file explains them.
 - Set the firm's name, logo and disclaimer once on Studio's **Projects** page. They appear on the A3 sheet, the room schedule, the
   tour and the client packet of every project without details of its own, also when you run `build.py`. They are kept in
@@ -1463,9 +1482,11 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
   - `symbols.py` has the 2D furniture; `viewer/scene.js` has the 3D furniture (`MAKE`), materials and
     ceiling fittings. A new type needs both
   - `viewer/app.js` is the page itself, `bake/` runs Blender, `vendor/` is the copy of three.js the bake uses (MIT)
-  - `library/` has the models that come with the app. Models beyond this starter set are kept in
-    [drafttour-assets](https://github.com/drafttour/drafttour-assets), which also has a copy of the 34 from Poly Haven with their credits.
+  - `library/` has the models of our own that come with the app. The 34 from Poly Haven that come with it too, and models
+    beyond this starter set, are kept in [drafttour-assets](https://github.com/drafttour/drafttour-assets) with their credits.
     The [assets skill](.agents/skills/drafttour-assets/SKILL.md) tells an AI agent which model goes where
+  - `packs.py` keeps the models of a collection once on a computer, for every project there. `library/collections.json` names each
+    of them with its size and checksum. See [Models that are kept once](#models-that-are-kept-once)
 
 ## Where projects are kept
 
@@ -1483,6 +1504,24 @@ settings that start with `PLAN2TOUR_` still count.
 - On a Mac, the first start may ask whether Terminal may use your Documents folder. If it was refused, allow it under
   System Settings, Privacy & Security, Files and Folders.
 - If Documents is kept in iCloud or another cloud, so are your projects. Choose another folder if client plans may not be there.
+
+## Models that are kept once
+
+The 34 models from [Poly Haven](https://polyhaven.com) are a collection. DraftTour knows each of them by its checksum and needs
+the file once on a computer, for every project there. A plan names such a model, for example `armchair`, and holds no copy of it.
+
+- **The apps for Mac and Windows** and the team server's image have these models inside them and download nothing.
+- **Run from the source code,** DraftTour downloads them once from [drafttour-assets](https://github.com/drafttour/drafttour-assets):
+  when Studio starts, or when a build needs one. That is 16 MB and takes a few seconds. They are kept in
+  `Documents/DraftTour/collections`. For another place, set `DRAFTTOUR_COLLECTIONS`.
+- **Only the right file is used.** A file that is not exactly the one this version of DraftTour knows is refused, when it is
+  downloaded and when it is read.
+- **Without a connection,** a plain box of the model's size stands in for it, in the tour and in Studio's furniture list, and
+  the plan's warnings say which models these are. Everything else works, and DraftTour tries again the next time it starts.
+- **Before working without a connection,** start Studio once, or run `.venv/bin/python -m drafttour.packs`.
+- **The tests need them** and take them the same way. To make an app or a server image, the build puts them inside it
+  with `python -m drafttour.packs --into drafttour/library`.
+- **To never download,** set `DRAFTTOUR_OFF=download`.
 
 ## Run it for your team
 
@@ -1520,7 +1559,8 @@ On a Mac with [uv](https://docs.astral.sh/uv/) and Apple's Command Line Tools (`
     mac/build.sh x86_64     # for Intel Macs
 
 The disk image, about 190 MB, is written to `dist/`. It contains Python, the packages, Node, the renderer and the three examples. Only
-files that are in git are put in, never your own projects. The app runs on macOS 14 or newer.
+files that are in git are put in, never your own projects, and the 34 models that are [kept once](#models-that-are-kept-once), which the
+build takes from this computer or downloads. The app runs on macOS 14 or newer.
 
 **Signing:** with a **Developer ID Application** certificate in your keychain, the build signs the app with it. Without one it still builds,
 and the app is meant for your own Mac. To give the app to others without a warning from macOS, let Apple check it too. Sign in
@@ -1596,7 +1636,7 @@ The Originals collection uses procedurally drawn geometry and solid colours. Run
 and catalogue entries with the included Three.js library.
 
 The original kit’s beds, sofas, wardrobe, nightstand, bar stool and kitchen units in `drafttour/library` were made for this kit by `make.py` in
-that folder, with fabric and wood patterns from [Poly Haven](https://polyhaven.com). The models credited to individual artists in `models.json` come from Poly Haven and were made
+that folder, with fabric and wood patterns from [Poly Haven](https://polyhaven.com). The models credited to individual artists in `models.json` come from Poly Haven, are kept in [drafttour-assets](https://github.com/drafttour/drafttour-assets/blob/main/poly-haven/CREDITS.md), and were made
 lighter for the web. Everything from Poly Haven is [CC0](https://polyhaven.com/license), free for any use. Thanks to Amin, Caspian Fortune, James Ray Cock, John Malcolm, Jorge Camacho, Kirill Sannikov, Kuutti Siitonen, Mateusz Sadek, Oliver Harries, Patrik Pangerl, Rico Cilliers, Serhii Khromov, Tina, Ulan Cabanilla, Vibrant Nordic, and for the patterns colormass, Rico Cilliers and Jenelle van Heerden.
 
 Includes [three.js](https://threejs.org) (MIT, `drafttour/vendor/LICENSE`) and the font

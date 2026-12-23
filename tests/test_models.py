@@ -10,7 +10,7 @@ import zlib
 from pathlib import Path
 import numpy as np
 import yaml
-from drafttour import model, models, web
+from drafttour import model, models, packs, web
 from drafttour.symbols import SYMBOLS
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -55,7 +55,7 @@ class ModelTests(unittest.TestCase):
             q = models.read(models.find(n, self.home))
             self.assertLess(q['triangles'], 11000, n); self.assertLess(len(json.dumps(q)), 450_000, n)
             self.assertTrue(all('map' in p or p.get('diffuser') for p in q['prims']) or models.LIBRARY[n]['source'] in ('make.py', 'originals.cjs'), n)     # a bulb needs no picture
-        self.assertEqual({p.stem for p in models.HERE.glob('*.glb')}, set(models.LIBRARY))
+        self.assertEqual({p.stem for p in models.HERE.glob('*.glb')}, set(models.LIBRARY) - set(packs.known()))     # our own; those of a collection are kept once on the computer
 
     def test_original_collection(self):
         entries = {k: v for k, v in models.LIBRARY.items() if v['source'] == 'originals.cjs'}

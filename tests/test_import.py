@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -8,7 +9,7 @@ import unittest
 from PIL import Image, ImageDraw
 import yaml
 
-from drafttour import cad, editor, model, web
+from drafttour import cad, editor, model, models, web
 
 
 class DrawingImport(unittest.TestCase):
@@ -32,7 +33,7 @@ class DrawingImport(unittest.TestCase):
             sheet.save(base / 'sheet.png')
             (base / 'sheet.rgba').write_bytes(sheet.convert('RGBA').tobytes())
             output = subprocess.check_output(['node', root / 'tests/import.cjs', base / 'editor.html',
-                                              base / 'studio.dxf', base / 'sheet.png'], timeout=60)
+                                              base / 'studio.dxf', base / 'sheet.png'], timeout=60, env={**os.environ, 'SAMPLE_MODEL': str(models.find('armchair', None))})
             drafts = json.loads(output)
             for key, body in drafts.items():
                 with self.subTest(key=key):

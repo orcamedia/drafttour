@@ -145,7 +145,7 @@ class CollectionTests(unittest.TestCase):
             model.parse(model.read_yaml(plan_with('models/never.glb')), project / 'plan.yaml')
 
     def test_a_gltf_is_packed_with_its_files(self):
-        whole = (ROOT / 'drafttour/library/armchair.glb').read_bytes()
+        whole = models.find('armchair', None).read_bytes()
         files = apart(whole, 'Arm chair')
         self.assertGreater(len(files), 3)                                              # it has pictures
         model = files.pop('Arm chair.gltf')
@@ -282,9 +282,9 @@ for o in bpy.context.scene.objects:                        # drawn in millimetre
     if not o.parent: o.matrix_world = Matrix.Scale(1000, 4) @ o.matrix_world
 bpy.ops.wm.stl_export(filepath=out + '/chair mm.stl')
 ''', encoding='utf-8')
-        subprocess.run([collection.blender(), '-b', '--factory-startup', '-P', str(script), '--', str(ROOT / 'drafttour/library/armchair.glb'), str(cls.made)],
+        subprocess.run([collection.blender(), '-b', '--factory-startup', '-P', str(script), '--', str(models.find('armchair', None)), str(cls.made)],
                        check=True, capture_output=True, timeout=120)
-        cls.chair = models.read(ROOT / 'drafttour/library/armchair.glb')
+        cls.chair = models.read(models.find('armchair', None))
 
     def setUp(self):
         folder = tempfile.TemporaryDirectory()

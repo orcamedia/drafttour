@@ -5,6 +5,8 @@
 
 Needs Playwright with Chromium. It is not part of the normal tests.
 """
+import hashlib
+import json
 import os
 import re
 import subprocess
@@ -16,8 +18,18 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 
+def carried(inside):
+    """The app has every model of the collections inside it, as the file that is known."""
+    library = inside / 'program/drafttour/library'
+    known = [(key, entry) for collection in json.loads((library / 'collections.json').read_text(encoding='utf-8')).values() for key, entry in collection['models'].items()]
+    for key, entry in known:
+        assert hashlib.sha256((library / f'{key}.glb').read_bytes()).hexdigest() == entry['sha256'], f'{key}.glb is not the known file'
+    print(f'{len(known)} models of the collections are inside the app')
+
+
 def main(inside):
     windows = os.name == 'nt'
+    carried(inside)
     python = inside / ('python/python.exe' if windows else 'python/bin/python3.13')
     node = inside / ('python/Lib/site-packages/playwright/driver/node.exe' if windows else 'node')
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
@@ -25,7 +37,8 @@ def main(inside):
         keep = ('SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP', 'TMPDIR', 'LOCALAPPDATA', 'USERPROFILE', 'PROGRAMFILES', 'PROGRAMFILES(X86)', 'HOME')
         env = {k: os.environ[k] for k in keep if k in os.environ}
         env.update(PATH=f'{os.environ["SYSTEMROOT"]}\\System32' if windows else '/usr/bin:/bin:/usr/sbin:/sbin', DRAFTTOUR_HOME=str(home),
-                   MPLCONFIGDIR=str(Path(folder) / 'matplotlib'), DRAFTTOUR_TRACE=str(inside / ('trace.exe' if windows else 'trace')), NODE=str(node))
+                   MPLCONFIGDIR=str(Path(folder) / 'matplotlib'), DRAFTTOUR_TRACE=str(inside / ('trace.exe' if windows else 'trace')), NODE=str(node),
+                   DRAFTTOUR_OFF='download')               # an app never has to download a model
         with open(Path(folder) / 'log.txt', 'w+', encoding='utf-8') as log, \
                 subprocess.Popen([python, '-s', '-E', '-B', '-u', '-X', 'utf8', 'build.py', '--studio', '--app'], cwd=inside / 'program', env=env, stdin=subprocess.PIPE,
                                  stdout=subprocess.PIPE, stderr=log, text=True, encoding='utf-8') as studio:

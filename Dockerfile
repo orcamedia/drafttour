@@ -14,6 +14,8 @@ RUN apt-get update \
 COPY build.py LICENSE ./
 COPY drafttour drafttour
 COPY projects projects
+# The models of the collections are not in git. The image gets them inside it, so the server never has to download one.
+RUN python -m drafttour.packs --into drafttour/library
 COPY docker/start.sh /start.sh
 
 # Blender is not included, so realistic light is switched off.

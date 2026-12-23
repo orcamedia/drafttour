@@ -1,4 +1,5 @@
-"""Realistic 3D models for the furniture: the ones in library/, or a .glb file of your own.
+"""Realistic 3D models for the furniture: the ones in library/, those of a collection that is kept once on this computer
+(packs.py), or a .glb file of your own.
 
 A model is read once, its pictures are made smaller, and it goes into the tour as packed numbers, so the page needs no
 extra library and no internet connection.
@@ -15,6 +16,8 @@ import zlib
 from pathlib import Path
 import numpy as np
 from PIL import Image
+
+from . import packs
 
 HERE = Path(__file__).parent / 'library'
 LIBRARY = json.loads((HERE / 'models.json').read_text(encoding='utf-8'))  # hangs: mm above the floor, or ceiling. rests: stands on other furniture
@@ -56,11 +59,40 @@ def open_image(file, most=80_000_000):
     return im
 
 
+def box(size):
+    """A plain grey box of this width, height and depth in mm, as a .glb."""
+    w, h, d = size[0] / 2000, size[1] / 1000, size[2] / 2000
+    corner = lambda k: (w if k & 4 else -w, h if k & 2 else 0, d if k & 1 else -d)
+    sides = (0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)        # each seen from outside, anticlockwise
+    pos = np.array([corner(k) for side in sides for k in side], '<f4')
+    idx = np.array([[4 * k + c for c in (0, 1, 2, 0, 2, 3)] for k in range(6)], '<u2')
+    data = pos.tobytes() + idx.tobytes()
+    g = dict(asset=dict(version='2.0'), scene=0, scenes=[dict(nodes=[0])], nodes=[dict(mesh=0)],
+             meshes=[dict(primitives=[dict(attributes=dict(POSITION=0), indices=1, material=0)])],
+             materials=[dict(pbrMetallicRoughness=dict(baseColorFactor=[.45, .45, .45, 1], roughnessFactor=.9, metallicFactor=0))],
+             accessors=[dict(bufferView=0, componentType=5126, count=24, type='VEC3'), dict(bufferView=1, componentType=5123, count=36, type='SCALAR')],
+             bufferViews=[dict(buffer=0, byteOffset=0, byteLength=288), dict(buffer=0, byteOffset=288, byteLength=72)], buffers=[dict(byteLength=360)])
+    text = json.dumps(g, separators=(',', ':')).encode()
+    text += b' ' * (-len(text) % 4)
+    return b'glTF' + struct.pack('<II', 2, 28 + len(text) + len(data)) + struct.pack('<I4s', len(text), b'JSON') + text + struct.pack('<I4s', len(data), b'BIN\0') + data
+
+
+@functools.lru_cache(None)
+def stand_in(name):
+    """What is shown for a model of a collection while it is not on this computer: a box of its size. missing: the collection."""
+    _, collection, _, entry = packs.known()[name]
+    return dict(unpack(box(entry['size'])), missing=collection)
+
+
 def find(name, home):
     """The file behind the name in plan.yaml: a library model, or a .glb inside the project's folder. A model of the
-    studio's library that the project has no copy of yet is taken from there."""
+    studio's library that the project has no copy of yet is taken from there. A model of a collection is taken from where
+    this computer keeps it (packs.py); while it cannot be had, the answer is a box that stands in for it."""
     if name in LIBRARY:
-        return HERE / f'{name}.glb'
+        file = HERE / f'{name}.glb'
+        if name not in packs.known() or file.is_file():
+            return file
+        return packs.ready(name) or stand_in(name)
     if not name.lower().endswith('.glb'):
         raise ModelError(f'there is no model "{name}". Available: {", ".join(LIBRARY)}, or a .glb file in the project folder')
     p = (home / name).resolve()
@@ -82,7 +114,7 @@ def read(path):
 @functools.lru_cache(None)
 def _read(path, *_):
     try:
-        fixture = path.parent == HERE and bool(LIBRARY.get(path.stem, {}).get('lampWatts'))
+        fixture = (path.parent == HERE or packs.holds(path)) and bool(LIBRARY.get(path.stem, {}).get('lampWatts'))
         return unpack(path.read_bytes(), fixture=fixture)
     except ModelError as e:
         raise ModelError(f'{path.name}: {e}')

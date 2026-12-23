@@ -1,0 +1,42 @@
+{
+ "poly-haven": {
+  "name": "Poly Haven",
+  "from": "https://raw.githubusercontent.com/drafttour/drafttour-assets/b9b31fc761cb2bda14dee3b6c4ff2d3a80781925/poly-haven",
+  "models": {
+   "arched_mirror": {"bytes": 147888, "sha256": "e220fcdc95622de1655fca3078c7a2d92da60c92799ee9143dfba217f194b45d", "size": [486.4, 744.1, 26.0]},
+   "armchair": {"bytes": 937428, "sha256": "592eddb845a0cbfb5dab3180504630761a82b5417eaf3e1bbff8e3de7d860738", "size": [820.4, 1023.0, 986.6]},
+   "basket": {"bytes": 224136, "sha256": "7a32a7f8068056fa4d85268d964b9c0631fc4364ed7bfc55b6eebc38be6e36d3", "size": [384.9, 118.1, 293.6]},
+   "books": {"bytes": 534340, "sha256": "19f970113348e3b7c1509d4b2487f1ea0d9dc4e01e3fa1b6dfd9bcd5432e7fc9", "size": [551.3, 237.4, 163.2]},
+   "ceiling_fan": {"bytes": 202928, "sha256": "31b0640836d09658ef97acdfd66123766a567feaa7ba6a3e6748c4e139e1aaf0", "size": [1462.8, 516.4, 1462.8]},
+   "classic_armchair": {"bytes": 399452, "sha256": "6344151ff20d5c92146e78f6582777d79e759af1006a355870f68d244b35b89f", "size": [848.2, 1065.3, 765.5]},
+   "cube_shelf": {"bytes": 293664, "sha256": "c1d90de983ddf427a4d443f77a2df80b5e32c76fe4dcedf3f88bc67294c183c7", "size": [1077.8, 1556.2, 371.5]},
+   "desk_lamp": {"bytes": 184584, "sha256": "18639898e5bd48cfae0a5de463aa6125733d3082554300cfe6f1fb77f34e5a81", "size": [262.0, 364.1, 183.0]},
+   "dining_chair": {"bytes": 132384, "sha256": "ccfdb63e19c03f89303a9fcf1b14996e38426a66362eec727671450f37f764e9", "size": [433.2, 973.2, 576.8]},
+   "drawer_chest": {"bytes": 900484, "sha256": "1219d8da3a476c6e758e6c5fe0648d2c3567ed877cb25fab99a19d2e1e7953b4", "size": [1029.1, 654.5, 604.1]},
+   "drawer_shelf": {"bytes": 427688, "sha256": "183e8200b753419ab2f5d63911968ff0200e33e3d39a24896ef82a81e5fb26dd", "size": [1140.9, 1880.8, 488.2]},
+   "garden_set": {"bytes": 758160, "sha256": "fa907820f3a23666aab0087ca11f9c5b3149f77f75e3233ba604c2444f7ce0ed", "size": [1717.7, 858.6, 741.8]},
+   "globe_pendant": {"bytes": 107020, "sha256": "211ab103bab1234228c032c9a243df95d29dfc5fec0e792e81149f4f5381bda7", "size": [431.6, 951.6, 431.7]},
+   "leafy_plant": {"bytes": 1791540, "sha256": "60f20c3ef29b01a6292ba502e34b72e8fa9c31d9b6347dcb1ba87fc6d0d4fc8b", "size": [700.9, 841.1, 659.4]},
+   "lounge_chair": {"bytes": 836008, "sha256": "9b979a7729d5ce9529f2a9643703a863d942f4b09689fbbf89c39bfc05367806", "size": [1008.7, 1169.1, 1190.4]},
+   "ottoman": {"bytes": 320964, "sha256": "0a48260a1dacfcdd8412b24995b754e00b941847e1701464fabdb1c4e3365512", "size": [884.6, 624.3, 621.1]},
+   "photo_frame": {"bytes": 130356, "sha256": "adf5cd5c382b2e92a4c20f3a4b7ad094bc10e3efad4c6a135b3c16c5e6088793", "size": [216.9, 266.4, 102.3]},
+   "picnic_table": {"bytes": 1653180, "sha256": "c2973901dfc527c1008268db01079c44f10a9b71b139acf10aba96afb046ca1c", "size": [3022.3, 746.0, 2241.0]},
+   "plant_stand": {"bytes": 137388, "sha256": "7e67975dc0352014a6c87308c7741bd8c9c5707f302f7db2065177e9d2cd675a", "size": [383.8, 761.1, 383.7]},
+   "rocking_chair": {"bytes": 347344, "sha256": "326d33fcfe293a5ad0bae9765f0a3246edef147e82f9d42cbb180f37537192a9", "size": [707.6, 994.6, 833.7]},
+   "round_coffee_table": {"bytes": 631436, "sha256": "070938b0ae46c0e62e9f9bad49887e2147e62bc1dc60a10de3569aaebe6b6057", "size": [1301.3, 491.0, 1301.3]},
+   "round_table": {"bytes": 289676, "sha256": "e8bf731402e21664bd7b73eaa7fa2cdeb5039f1f3b12c0736b2a249957109655", "size": [1049.5, 753.4, 1049.5]},
+   "side_table": {"bytes": 173600, "sha256": "2ee58f575efc3aa8353424d24eb8eb03a95ec463fbed9d3974a0527f2d7789bf", "size": [550.0, 550.7, 450.0]},
+   "sideboard": {"bytes": 1087300, "sha256": "6297d8f36f4aa53c5ed9feb4f843189694a63785ef5145e926f743de3d507d22", "size": [2440.0, 680.1, 520.4]},
+   "slim_shelf": {"bytes": 188520, "sha256": "297ce9ac0f5908d68005a0faf0933d45a64e27225386ad409100bd3f7887649f", "size": [1097.4, 2140.5, 502.1]},
+   "slim_vase": {"bytes": 56356, "sha256": "bda4e08f312257c6765d1b2446e82b3e4ff773ef3d00d094199b312ebd3201eb", "size": [203.4, 400.2, 203.4]},
+   "small_plant": {"bytes": 166280, "sha256": "aef91aa8337a1149101c4af58ffd285ac4dcf2dfc9cd9b586d39154f3c82aa4c", "size": [168.0, 267.7, 184.6]},
+   "steel_shelf": {"bytes": 1327256, "sha256": "9c715e6ea4d86ee1bf5003a0ac0977566083d3199b8208df2c7408006c0b8156", "size": [2351.1, 2311.8, 721.2]},
+   "stone_coffee_table": {"bytes": 603412, "sha256": "c346fe88b94c1a15e3efed9ed320f2cf38cba523b6073122135a6123877aa6f8", "size": [1201.8, 390.0, 600.0]},
+   "wall_picture": {"bytes": 410636, "sha256": "81f31c23873808faf2db7855d4a88e82056713b6743bcb8efc1ceb79cc3a4935", "size": [751.8, 500.0, 33.1]},
+   "whale_statue": {"bytes": 120660, "sha256": "de400f19bd26f470b80a2addf4fd7a7fc65d12a9cbff25b1f62275b25c3cf68a", "size": [279.7, 321.9, 409.8]},
+   "wide_vase": {"bytes": 74612, "sha256": "66ce42e9ddedeaa004920a03cad6edaf08a896ab1ff3b74ca3d7f0d17e53338b", "size": [218.3, 309.3, 218.5]},
+   "wooden_bowl": {"bytes": 91288, "sha256": "4b0e440b12952316fcec095a6fb715e384cc4afb2a2b8aff341b2986278938f5", "size": [313.2, 93.5, 309.0]},
+   "wooden_table": {"bytes": 245064, "sha256": "52e5aa70477b8582947cd8d2a2ee6d86f4513fbb187baee9c942d22d8af751cf", "size": [1134.4, 799.5, 706.0]}
+  }
+ }
+}

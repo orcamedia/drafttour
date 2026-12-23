@@ -10,7 +10,7 @@ from ezdxf.addons.drawing.config import BackgroundPolicy, Configuration
 from ezdxf.fonts import fonts
 from ezdxf.enums import TextEntityAlignment as TA
 from . import brand, lifts, stairs
-from .model import SERVICES, ft_in, polys
+from .model import EXPOSED, SERVICES, ft_in, polys
 from .models import LIBRARY
 from .symbols import SYMBOLS
 
@@ -164,12 +164,17 @@ def draw(m, out, stem, scale=None):
         msp.add_blockref(name, P(i.x, i.d), dxfattribs={'layer': layer, 'rotation': i.turn * 90 - i.angle})
     # Separate overlays keep the architectural sheet unchanged. Turn them on in CAD.
     for obj in m.services + (m.fittings if m.explicit_lights else []):
-        _, group, _, code = SERVICES.get(obj['type'], ('', 'Lighting', '', obj['type'].upper()))
-        layer = {'Electrical': 'E-POWER', 'Lighting': 'E-LIGHT', 'Plumbing': 'P-PIPE'}[group]
+        kind = obj['type']
+        _, group, _, code = SERVICES.get(kind) or ((*EXPOSED[kind][:2], '', EXPOSED[kind][2]) if kind in EXPOSED else ('', 'Mechanical' if kind == 'aircon' else 'Lighting', '', kind.upper()))
+        layer = {'Electrical': 'E-POWER', 'Lighting': 'E-LIGHT', 'Plumbing': 'P-PIPE', 'Mechanical': 'M-HVAC'}[group]
         if layer not in doc.layers:
-            doc.layers.add(layer, color={'E-POWER': 30, 'E-LIGHT': 6, 'P-PIPE': 5}[layer], lineweight=25).off()
+            doc.layers.add(layer, color={'E-POWER': 30, 'E-LIGHT': 6, 'P-PIPE': 5, 'M-HVAC': 3}[layer], lineweight=25).off()
         coords = obj.get('line') or obj['at']
-        if len(coords) == 4:
+        if kind in EXPOSED:                                # at its real width
+            half, down = obj['width'] / 2, coords[0] == coords[2]
+            rect(coords[0] - half * down, coords[1] - half * (not down), coords[2] + half * down, coords[3] + half * (not down), layer)
+            x, y = [(a + b) / 2 for a, b in zip(coords, coords[2:])]
+        elif len(coords) == 4:
             (rect if obj['type'] == 'panel' else line)(*coords, layer)
             x, y = [(a + b) / 2 for a, b in zip(coords, coords[2:])]
         else:

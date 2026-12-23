@@ -43,6 +43,8 @@ if (-not $compiler) { throw 'Install a C++ compiler: g++ or clang++' }
 & $compiler -O3 -std=c++17 -pthread -static drafttour/render/trace.cpp -o "$app\trace.exe"
 & "$app\python\python.exe" -m compileall -q --invalidation-mode unchecked-hash "$app\python\Lib" "$app\program\drafttour"
 Push-Location "$app\program"
+# The models of the collections are not in git. The app gets them inside it, so it never has to download one.
+& "$app\python\python.exe" -s -E -B -m drafttour.packs --into drafttour\library
 & "$app\python\python.exe" -s -E -B build.py --help | Out-Null
 Pop-Location
 
