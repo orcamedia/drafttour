@@ -21,6 +21,7 @@ from . import packs
 
 HERE = Path(__file__).parent / 'library'
 LIBRARY = json.loads((HERE / 'models.json').read_text(encoding='utf-8'))  # hangs: mm above the floor, or ceiling. rests: stands on other furniture
+SHADES = ('fabric', 'cloth', 'shade', 'glass')              # in a lamp of the library, a part with one of these in its name is its shade
 HEAVY, MOST = 20000, 200000                                # triangles: say something, refuse
 KIND = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 WIDE = dict(SCALAR=1, VEC2=2, VEC3=3, VEC4=4, MAT4=16)
@@ -207,12 +208,30 @@ def unpack(raw, *, fixture=False):
     def small(a):                                          # 16 bits between the lowest and the highest value
         a0 = a.min(0); k = np.maximum(a.max(0) - a0, 1e-9) / 65535
         return dict(lo=[round(float(v), 7) for v in a0], k=[float(f'{v:.6g}') for v in k], d=code(np.round((a - a0) / k), np.uint16))
+    if fixture:                                            # what the file of a lamp lets glow is its bulb, like a part named light
+        for n, (mat, pos, nor, uv, idx) in enumerate(list(found)):
+            M = g['materials'][mat] if mat is not None else {}
+            if M.get('name') == 'light' or not any(M.get('emissiveFactor') or ()): continue
+            lit, glow = np.ones(len(idx) // 3, bool), M.get('emissiveTexture')
+            if glow and uv is not None:                    # only where its picture of the glow is bright
+                q = g['images'][g['textures'][glow['index']]['source']]
+                if 'bufferView' not in q: continue
+                im = np.asarray(open_image(io.BytesIO(view(q['bufferView'])[0])).convert('RGB'), float).max(2) / 255
+                c = uv[idx.reshape(-1, 3)].mean(1) % 1     # the middle of every triangle on that picture
+                lit = im[np.minimum((c[:, 1] * im.shape[0]).astype(int), im.shape[0] - 1), np.minimum((c[:, 0] * im.shape[1]).astype(int), im.shape[1] - 1)] > .5
+            tri = idx.reshape(-1, 3)
+            if not lit.any(): continue
+            own, at = np.unique(tri[lit], return_inverse=True)   # the bulb takes only its own corners along
+            found[n] = (mat, pos, nor, uv, tri[~lit].ravel())
+            found.append((('bulb', mat), pos[own], nor[own], None, at.ravel()))
+        found = [q for q in found if len(q[4])]
     prims = []
     for mat in dict.fromkeys(q[0] for q in found):         # one piece for every material
         qs, at = [q for q in found if q[0] == mat], 0
         ix = []
         for q in qs: ix.append(q[4] + at); at += len(q[1])
-        M = g['materials'][mat] if mat is not None else {}
+        bulb = isinstance(mat, tuple)
+        M = g['materials'][mat[1] if bulb else mat] if mat is not None else {}
         pbr = M.get('pbrMetallicRoughness', {})
         c = np.array(pbr.get('baseColorFactor', (1, 1, 1, 1)), float)
         uv = np.concatenate([q[3] for q in qs]) if all(q[3] is not None for q in qs) else None
@@ -225,8 +244,9 @@ def unpack(raw, *, fixture=False):
         e = dict(n=at, pos=small(np.concatenate([q[1] for q in qs]) - move), nor=code(np.round(np.concatenate([q[2] for q in qs]) * 127), np.int8),
                  idx=code(np.concatenate(ix), np.uint16 if at < 65536 else np.uint32), c=hexa(srgb), mean=hexa(srgb * (mean if mean is not None else 1)),
                  r=pbr.get('roughnessFactor', 1), m=pbr.get('metallicFactor', 1))
-        if fixture and M.get('name') == 'light':
+        if fixture and (bulb or M.get('name') == 'light'):
             e.update(diffuser=True, c='#ffffff', mean='#ffffff')
+        elif fixture and any(w in M.get('name', '') for w in SHADES): e['shade'] = 1      # lit from inside when the lamp is on
         if M.get('name', '').startswith('palette '):        # takes its colour from the plan, see things.js
             e['dye'], e['tone'] = M['name'].split()[1].split('.')[0], tone
         if uv is not None: e['uv'] = small(uv)
@@ -286,7 +306,7 @@ def script(shapes):
 
 def mark(floors):
     """A fingerprint of the shapes and colours that block and bounce the light."""
-    keep = lambda p: {k: v for k, v in p.items() if k not in ('map', 'bump', 'rough')}
+    keep = lambda p: {k: v for k, v in p.items() if k not in ('map', 'bump', 'rough', 'shade')}
     return {n: hashlib.sha256(json.dumps([keep(p) for p in q['prims']], sort_keys=True).encode()).hexdigest()[:16] for n, q in used(floors).items()}
 
 

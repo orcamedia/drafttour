@@ -54,7 +54,7 @@ class ModelTests(unittest.TestCase):
         for n in models.LIBRARY:
             q = models.read(models.find(n, self.home))
             self.assertLess(q['triangles'], 11000, n); self.assertLess(len(json.dumps(q)), 450_000, n)
-            self.assertTrue(all('map' in p for p in q['prims']) or models.LIBRARY[n]['source'] in ('make.py', 'originals.cjs'), n)
+            self.assertTrue(all('map' in p or p.get('diffuser') for p in q['prims']) or models.LIBRARY[n]['source'] in ('make.py', 'originals.cjs'), n)     # a bulb needs no picture
         self.assertEqual({p.stem for p in models.HERE.glob('*.glb')}, set(models.LIBRARY) - set(packs.known()))     # our own; those of a collection are kept once on the computer
 
     def test_original_collection(self):
@@ -70,22 +70,25 @@ class ModelTests(unittest.TestCase):
 
     def test_library_lights(self):
         lamps = {k: v for k, v in models.LIBRARY.items() if v.get('lampWatts')}
-        self.assertEqual(len(lamps), 20)
+        self.assertEqual(len(lamps), 37)
         for name, meta in lamps.items():
             with self.subTest(name=name):
-                m = self.load(type='decor', model=name)
+                m = self.load(type=meta['type'], model=name)
                 item = web.data(m)['items'][0]
                 self.assertEqual(item['lampWatts'], meta['lampWatts'])
                 self.assertEqual(m.lighting['lamps'], 0)
                 parts = models.used([m])[name]['prims']
                 self.assertEqual([p['c'] for p in parts if p.get('diffuser')], ['#ffffff'])
                 self.assertTrue(any(not p.get('diffuser') for p in parts))
-                self.assertFalse(m.items[0].solid)
-                if meta['hangs'] == 'ceiling':
+                self.assertEqual(m.items[0].solid, meta['type'] == 'box')          # only a floor lamp is in the way
+                if meta.get('hangs') == 'ceiling':
                     height = models.read(models.find(name, None))['size'][1]
                     self.assertAlmostEqual(item['above_floor'] + height, m.ceiling, delta=1)
-                else:
+                elif 'hangs' in meta:
                     self.assertEqual(item['above_floor'], meta['hangs'])
+                else:                                                               # it stands on the floor or on a table
+                    self.assertNotIn('above_floor', item)
+                    self.assertAlmostEqual(item['lampAt'], meta['lampAt'], delta=1)
         self.assertNotIn('lampWatts', web.data(self.load())['items'][0])
         self.assertNotIn('lamps', self.load().lighting)
         self.raw['lighting'] = dict(lamps=.65)

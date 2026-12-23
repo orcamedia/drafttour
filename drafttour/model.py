@@ -608,6 +608,8 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             if max(sx, sz) / min(sx, sz) > 1.15 or not .75 < sx < 1.33: warn.append(f'{w} ({t}): {o["model"]} is really {real[0]} wide and {real[2]} deep, so it looks stretched or resized here. Write at: [x, d] of its middle to keep the real size')
             hangs = models.LIBRARY.get(str(o['model']), {}).get('hangs')
             if hangs and 'above_floor' not in o: opts['above_floor'] = hangs if hangs != 'ceiling' else round(m.ceiling - (tall := o.get('height') or got['size'][1] * (sx * sz) ** .5), 1)
+            stands = models.LIBRARY.get(str(o['model']), {}).get('lampAt')      # a lamp that stands: its light leaves under its bulb, this far above its foot
+            if stands: opts['lampAt'] = round(stands * (o['height'] / got['size'][1] if o.get('height') else (sx * sz) ** .5), 1)
             if got['triangles'] > models.HEAVY: warn.append(f'{w} ({t}): {o["model"]} has {got["triangles"]} triangles, which is slow on phones and headsets. Make it lighter with drafttour/library/shrink.py')
         if row:
             total, wide = sum(u[1] for u in row), b if r % 2 else a

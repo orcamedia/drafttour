@@ -20,6 +20,13 @@ function hangAt(obj,w,h){
   const [a,tall,b]=library[obj.model].size;
   return (obj.at?ceilingOver(obj.at.length===2?obj.at:middle(obj.at)):M.ceil)-(obj.height||tall*Math.sqrt(w*h/a/b));
 }
+// Where the light of a lamp that stands leaves, in mm above its foot, as model.py does it.
+function lampHeight(obj,w,h){
+  const at=DATA.catalog[obj.model]?.lampAt;
+  if(!at) return undefined;
+  const [a,tall,b]=library[obj.model].size;
+  return at*(obj.height?obj.height/tall:Math.sqrt(w*h/a/b));
+}
 // The top of whatever stands at this point, up to 1600 mm, so a vase lands on the table and not inside it.
 function topAt([x,y],except=-1){
   const T=THREE;
@@ -186,7 +193,7 @@ function buildCatalog(names=Object.keys(furnitureTypes)){
       filterFurniture();
     };
     card.dataset.model=name;
-    const mount=meta.lampWatts?(meta.hangs==='ceiling'?'Ceiling':'Wall'):'';
+    const mount=meta.lampWatts&&meta.hangs?(meta.hangs==='ceiling'?'Ceiling':'Wall'):'';      // floor and table lamps stand
     card.dataset.search=[pieceLabel(name),meta.group,meta.style,mount].join(' ').toLowerCase();
     card.setAttribute('aria-pressed','false');
     card.title=pieceLabel(name)+' · '+w+' wide × '+d+' deep × '+h+' high (mm)'+

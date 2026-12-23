@@ -110,6 +110,20 @@ const draft=vm.runInContext(`
     assert.equal(lamp.emissiveIntensity,0);
     assert.equal(lamp.color.getHex(),0xffffff);
     assert.ok(daylight.lamps.every(l=>!l.visible));
+    // An older lamp that stands lights from under its bulb, and its shade glows with the bulb.
+    plan.items=[{type:'box',model:'cove_floor_lamp',at:[2500,3500]}];
+    all.lighting={};
+    const lampRoom=makeModel(true),standing=lampRoom.userData.fittings,shade=lampRoom.userData.shades[0];
+    assert.equal(standing.length,1);
+    assert.ok(Math.abs(standing[0].p[1]-(DATA.catalog.cove_floor_lamp.lampAt/1000-.012))<.003);
+    assert.equal(lampRoom.userData.shades.length,1);
+    assert.equal(shade.emissiveIntensity,0);
+    $('viewNight').click();
+    updateLighting(lampRoom,true);
+    assert.ok(shade.emissiveIntensity>0 && shade.emissive.r>shade.emissive.b && lampRoom.userData.lamp.emissiveIntensity>1);
+    $('viewDay').click();
+    updateLighting(lampRoom,true);
+    assert.equal(shade.emissiveIntensity,0);
     plan.items=savedItems;plan.fittings=savedFittings;all.lighting=savedLighting;
   }
   // Exercise the actual controls, shadow cameras and scene geometry on every example.

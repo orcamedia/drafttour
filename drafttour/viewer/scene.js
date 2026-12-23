@@ -164,7 +164,9 @@ const monitor = () => { box('silver', 0, .36, 0, .6, .38, .03); box('screen', 0,
 const laptop = () => at(0, 0, .12, 0, () => { box('silver', 0, .009, .04, .33, .018, .23, { r: .006 }); box('black', 0, .019, .01, .28, .002, .1); box('steel', 0, .019, .105, .11, .002, .065);
   const t = .28, up = (d, out) => [.018 + d * Math.cos(t) + out * Math.sin(t), -.075 - d * Math.sin(t) + out * Math.cos(t)], [y, z] = up(.11, 0), [sy, sz] = up(.112, .005); box('silver', 0, y, z, .33, .22, .008, { rx: -t }); box('screen', 0, sy, sz, .31, .195, .003, { rx: -t }); });
 /*endLaptop*/const pens = () => { box('black', 0, .05, 0, .075, .1, 0, { cyl: 1, seg: 12 }); box('oakP', .012, .1, 0, .008, .17, .008, { rz: .1 }); box('leather', -.012, .1, .01, .008, .17, .008, { rz: -.13 }); };
-const deskLamp = () => { box('black', 0, .01, 0, .16, .02, 0, { cyl: 1 }); box('black', 0, .18, .03, .018, .36, .018, { rx: .2 }); box('black', 0, .41, .12, .018, .26, .018, { rx: 1.1 }); box('black', 0, .42, .24, .06, .1, 0, { cyl: 1, b: .15 }); };
+/*taskLamp*/// a small glowing block, its underside and four sides: the bulb that shows under a shade
+const bulb = (x, y, z, r, h) => { glow(x - r, x + r, y, z - r, z + r); for (const [a, b, u] of [[-r, -r, [2 * r, 0, 0]], [r, -r, [0, 0, 2 * r]], [r, r, [-2 * r, 0, 0]], [-r, r, [0, 0, -2 * r]]]) quad('w', [x + a, y, z + b], u, [0, h, 0], lamps); };
+/*endTaskLamp*/const deskLamp = () => { box('black', 0, .01, 0, .16, .02, 0, { cyl: 1 }); box('black', 0, .18, .03, .018, .36, .018, { rx: .2 }); box('black', 0, .41, .12, .018, .26, .018, { rx: 1.1 }); box('black', 0, .42, .24, .06, .1, 0, { cyl: 1, b: .15 });/*taskLamp*/ bulb(0, .34, .24, .042, .04);/*endTaskLamp*/ };
 const drawers = (x, z) => { pan('oak', x - .2, x + .2, .06, .62, z - .25, z + .25, ''); for (const s of [-1, 1]) for (const y of [.24, .43]) bar('black', x - .198, x + .198, y, y + .008, z + s * .2515 - .0015, z + s * .2515 + .0015); };
 const legs = (x, z0, z1, h) => { for (const z of [z0, z1 - .048]) bar('black', x - .025, x + .025, 0, h, z, z + .048); bar('black', x - .025, x + .025, h - .05, h, z0, z1); bar('black', x - .025, x + .025, 0, .04, z0, z1); };
 // is a point inside a ring, the building outline?
@@ -208,9 +210,10 @@ const MAKE = {
 for (const i of PLAN.items) {/*fixture*/
   if (i.lampWatts) {
     // The GLB supplies the geometry. Emit just below its underside to avoid self-shadowing.
-    cur = i.added ? 'style' : 'ceil';
+/*stands*/    // A lamp that stands on the floor or on a table emits under its bulb, lampAt above its foot.
+/*endStands*/    cur = i.added ? 'style' : 'ceil';
     at(M(i.x), M(i.above_floor || 0), M(i.d), i.turn * PI / 2 - (i.angle || 0) * PI / 180,
-      () => light(0, -.012, 0, M(i.w) * .65, M(i.l) * .55, i.lampWatts));
+      () => light(0, -.012/*stands*/ + M(i.lampAt || 0)/*endStands*/, 0, M(i.w) * .65, M(i.l) * .55, i.lampWatts));
     lights[lights.length - 1].fixture = true;
     continue;
   }

@@ -624,11 +624,18 @@ or `chandelier`. Place wall lights against a wall and rotate the front into the 
 Sconces start 1,450 mm above the floor and vanity lights start at 1,950 mm.
 Chandeliers and flush lights follow the ceiling above their centre.
 
-Plans with these new fixtures start with the lights off unless a lamp intensity
+Every lamp of the library is a light: the fixtures above, and also the floor lamps,
+table lamps, woven pendants, `globe_pendant` and `desk_lamp`. Its bulb glows, its shade
+of fabric or glass is lit from inside, and it casts light. A lamp that stands on the
+floor or on a table casts it from under its bulb. The task lamp on a desk has a bulb
+that glows with the others. `ceiling_fan` has no lamp.
+
+Plans with a lamp from the library start with the lights off unless a lamp intensity
 is saved. Choose **Day** or **Night** in the editor's **Lighting** panel or
 in the live tour. Day shows the saved lighting. Night previews a dark blue sky
 with no direct sun and warm, glowing fixtures. Switching views leaves the plan
-unchanged. Baked tours keep their fixed lighting.
+unchanged. Baked tours keep their fixed lighting: save `lighting: {lamps: 1}` to
+bake a tour with its lamps on.
 
 In **Walk**, the live preview selects up to four downward lights per floor for performance. The realistic
 bake and room renders include all 20 designs as light sources when placed.

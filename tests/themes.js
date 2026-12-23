@@ -17,9 +17,10 @@
   });
   $('styleScope').value='keep';
   $('styleLight').checked=false;
+  const lightBefore=JSON.stringify(all.lighting);        // a sample with lamps keeps them on
   $('style-2').click();
   assert.equal(plan.finishes,undefined);
-  assert.equal(all.lighting,undefined);
+  assert.equal(JSON.stringify(all.lighting),lightBefore);
   assert.equal(all.palette.fabric,'#43888e');
   const data=tourData();
   assert.ok(data.floors.every(f=>f.palette.fabric==='#43888e'));

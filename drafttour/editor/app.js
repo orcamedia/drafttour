@@ -505,7 +505,7 @@ function rowOf(obj,wide){
 function sceneObjects(live){
   const items=records().filter(o=>o.key==='items').map(({obj,x,y,w,h})=>{
     const turn=faces.indexOf(obj.face||'down');
-    return {angle:0,above_floor:hangAt(obj,w,h),...obj,lampWatts:DATA.catalog[obj.model]?.lampWatts,...rowOf(obj,turn%2?h:w),x:x+w/2,d:y+h/2,turn,w:turn%2?h:w,l:turn%2?w:h};
+    return {angle:0,above_floor:hangAt(obj,w,h),...obj,lampWatts:DATA.catalog[obj.model]?.lampWatts,lampAt:lampHeight(obj,w,h),...rowOf(obj,turn%2?h:w),x:x+w/2,d:y+h/2,turn,w:turn%2?h:w,l:turn%2?w:h};
   });
   const windows=(plan.windows||[]).map(o=>{const at=flat(o);return at?{...o,at}:upright(o);})
     .map(o=>({...o,z0:o.sill??(o.glazed?100:900),z1:o.head??(o.glazed?M.ceil-200:M.doorH),v:!o.pose&&vertical(o.at)}));
@@ -521,7 +521,7 @@ function makeModel(live=walking){
   function mesh(geo,mat){
     if(!mats.has(mat)){
       const finish=plan.finishes?.[mat];
-      const options=finish?finishOptions(T,finish,paint):{color:mat==='lamp'?0xffffff:building.MATS[mat]?.c||mat};
+      const options=finish?finishOptions(T,finish,paint):{color:mat==='lamp'?0xffffff:building.MATS[mat]?.c||mat.replace('shade ','')};
       const material=new T.MeshStandardMaterial({...options,side:T.DoubleSide});
       if(['wall','floor','ceil','tile'].includes(mat)) material.userData.surface=mat==='tile'?'floor':mat;
       mats.set(mat,material);
@@ -533,7 +533,7 @@ function makeModel(live=walking){
     if(live||g!=='ceil')mesh(geo,mat);
   }
   for(const {geo,p,matrix} of buildThings(T,{items,palette:all.palette},library)){
-    mesh(geo.clone().applyMatrix4(matrix),p.diffuser?'lamp':p.mean);
+    mesh(geo.clone().applyMatrix4(matrix),p.diffuser?'lamp':p.shade?'shade '+p.mean:p.mean);
   }
   const panels=live?[...building.panels,...building.lamps.map(l=>({...l,mat:'lamp'}))]:building.panels.filter(p=>p.g!=='ceil');
   for(const {o,u,v,mat,cut} of panels){
@@ -579,6 +579,7 @@ function makeModel(live=walking){
   scene.userData.daylight=createDaylight(T,scene,X/1000,Y/1000,Math.max(M.ceil,...(M.rises||[]).flatMap(r=>r.slice(4)),...(M.open||[]).map(o=>o.top))/1000,Math.min(2048,textureLimit(renderer)));
   scene.userData.fittings=liveFittings(building.lights);
   scene.userData.lamp=mats.get('lamp');
+  scene.userData.shades=[...mats].filter(([key])=>String(key).startsWith('shade ')).map(([,material])=>material);
   scene.userData.materials=[...mats.values()].filter(m=>m.isMeshStandardMaterial);
   updateLighting(scene,live);
   return scene;
