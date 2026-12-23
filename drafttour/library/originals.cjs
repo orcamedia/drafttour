@@ -18,29 +18,40 @@ const catalog=Object.fromEntries(Object.entries(manifest).filter(([,m])=>m.sourc
 const signs=[-1,1], tau=2*Math.PI, {sin,cos}=Math;
 let pieces, palette;
 const cube=new T.BoxGeometry(1,1,1), sphere=new T.SphereGeometry(.5,12,8);
-const cylinder=new T.CylinderGeometry(.5,.5,1,16);
+// A round part gets the sides that its size needs. A leg of 40 mm is round with 16, and a table top of two metres shows
+// every corner with them. Each count is one shape, shared by all the parts of a model that use it.
+const shared={};
+const sides=d=>d<250?16:d<650?32:d<1300?48:64;
+const cylinder=d=>shared['c'+sides(d)]||=new T.CylinderGeometry(.5,.5,1,sides(d));
+// What glows shows only its outline, so a globe needs more of them than a ball that is shaded.
+const fine=d=>d<120?[12,8]:d<220?[20,14]:[28,18];
+const ball=d=>shared['b'+fine(d)]||=new T.SphereGeometry(.5,...fine(d));
 function part(shape,mat,x,y,z,w,h,d,rx=0,ry=0,rz=0){
   if(![w,h,d].every(n=>n>0))throw Error('Nonpositive dimensions');
   const q=new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz));
   pieces.push({shape,mat,translation:[x/1000,y/1000,z/1000],scale:[w/1000,h/1000,d/1000],rotation:q.toArray()});
 }
 const box=(...args)=>part(cube,...args);
-const oval=(...args)=>part(sphere,...args);
-const disc=(m,x,y,z,w,h,d=w,...r)=>part(cylinder,m,x,y,z,w,h,d,...r);
+const oval=(m,x,y,z,w,h,d,...r)=>part(m==='light'?ball(Math.max(w,h,d)):sphere,m,x,y,z,w,h,d,...r);
+const disc=(m,x,y,z,w,h,d=w,...r)=>part(cylinder(Math.max(w,d)),m,x,y,z,w,h,d,...r);
 function rod(m,start,end,diameter){
   const a=new T.Vector3(...start), b=new T.Vector3(...end), delta=b.clone().sub(a);
   const q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),delta.clone().normalize());
-  part(cylinder,m,...a.lerp(b,.5).toArray(),diameter,delta.length(),diameter);
+  part(cylinder(diameter),m,...a.lerp(b,.5).toArray(),diameter,delta.length(),diameter);
   pieces.at(-1).rotation=q.toArray();
 }
-// Soft upholstery with flat centres, rounded edges and shared corner normals.
-function pad(m,x,y,z,w,h,d,rx=0,ry=0,rz=0){
-  const g=new T.BoxGeometry(w,h,d,3,3,3), r=Math.min(w,h,d)*.3;
+// Soft upholstery with flat centres, rounded edges and shared corner normals. steps: how many pieces round an edge
+// from a face to the middle of the edge. One is enough for a seat cushion. A pouf is all cushion and needs more.
+function pad(m,x,y,z,w,h,d,rx=0,ry=0,rz=0,steps=1){
+  const across=2*steps+1, g=new T.BoxGeometry(w,h,d,across,across,across), r=Math.min(w,h,d)*.3;
   const {position:p,normal:n}=g.attributes, half=[w/2,h/2,d/2];
   for(let i=0;i<p.count;i++){
     const v=new T.Vector3().fromBufferAttribute(p,i);
-    const core=half.map((s,k)=>Math.sign(v.getComponent(k))*(s-r));
-    const normal=new T.Vector3(...half.map((s,k)=>Math.abs(v.getComponent(k))>s*.8?Math.sign(v.getComponent(k)):0)).normalize();
+    // Along each side the corners lie on a grid: its middle piece is the flat centre, the others turn the edge.
+    const at=half.map((s,k)=>Math.round((v.getComponent(k)/s+1)/2*across));
+    const side=at.map(j=>j>steps?1:-1), turn=at.map(j=>j>steps?j-steps-1:steps-j);
+    const core=half.map((s,k)=>side[k]*(s-r));
+    const normal=new T.Vector3(...turn.map((j,k)=>j===0?0:side[k]*(j===steps?1:Math.tan(Math.PI/4*j/steps)))).normalize();
     n.setXYZ(i,...normal.toArray());
     p.setXYZ(i,...core.map((c,k)=>c+r*normal.getComponent(k)));
   }
@@ -167,7 +178,7 @@ series('Seating','window bench','bench',i=>{
 series('Seating','pouf','box',i=>{
   const d=465+52*i,h=315+i*28;
   disc('metal',0,35,0,d*.82,70);
-  if(i%2)pad('accent',0,70+h/2,0,d,h,d);
+  if(i%2)pad('accent',0,70+h/2,0,d,h,d,0,0,0,3);
   else lathe('accent',0,70,0,[[0,0],[d*.43,0],[d*.5,42],[d*.5,h-42],[d*.43,h],[0,h]]);
   if(i%2===0)ring('cloth',0,h+27,0,d*.5,6);
 });
@@ -177,16 +188,17 @@ function table(i,w,d,h){
   if(i===1||i===4)disc('stone',0,h-20,0,w,40,d);
   else pad('wood',0,h-20,0,w,40,d);
 }
-series('Dining','dining table','coffee_table',i=>table(i,1350+i*195,820+i*35,755));
-series('Dining','bistro table','coffee_table',i=>table(i,650+i*70,650+i*70,730));
+series('Tables','dining table','coffee_table',i=>table(i,1350+i*195,820+i*35,755));
+series('Tables','bistro table','coffee_table',i=>table(i,650+i*70,650+i*70,730));
 function chair(i,high){
-  const w=440+i*14,h=high?735:452;
+  // The seat of a counter stool is 650 above the floor, for a counter of 900 to 940. 750 would be for a bar.
+  const w=440+i*14,h=high?648:452;
   legs(w,450,h-65,i,'wood',36);
   pad('cloth',0,h-33,0,w,70,455);
   const back=high?200+i*22:370+i*22;
   for(const a of signs){
     box('wood',a*(w/2-28),h+back/2-40,-199,34,back+80,34);
-    if(high)box('metal',0,275,a*185,w-64,24,25);
+    if(high)box('metal',0,h-460,a*185,w-64,24,25);
   }
   if(i===1||i===3)pad('accent',0,h+back*.65,-182,w,back*.72,65);
   else{
@@ -194,8 +206,8 @@ function chair(i,high){
     box('wood',0,h+back,-199,w,48,42);
   }
 }
-series('Dining','dining chair','chair',i=>chair(i,false));
-series('Dining','counter stool','chair',i=>chair(i,true));
+series('Seating','dining chair','chair',i=>chair(i,false));
+series('Seating','counter stool','chair',i=>chair(i,true));
 
 function bed(i,w,posts){
   const d=2050,h=810+i*85;
@@ -259,8 +271,9 @@ series('Office','writing desk','coffee_table',i=>{
     }
   }else{
     table(i,w,650,750);
-    box('wood',0,853,-242,w,205,22);
-    box('wood',0,958,-178,w,24,148);
+    const rail=i===4?w*.6:w; // an oval top is narrower at its back
+    box('wood',0,853,-242,rail,205,22);
+    box('wood',0,958,-178,rail,24,148);
   }
 });
 series('Office','task chair','chair',i=>{
