@@ -297,6 +297,18 @@ def bar_stool():
     for s in (-1, 1): rod('black', (s * .13, .15, .64), (s * .13, .212, .9), .009, 8)
 
 
+def round_stool():
+    """A plain stool without a back, at bar height: a round seat on four splayed legs, held by a ring for the feet."""
+    top, thick, r = .75, .036, .18
+    bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=True, segments=40, radius1=r, radius2=r, depth=thick)
+    bmesh.ops.bevel(bm, geom=[e for e in bm.edges if abs(e.verts[0].co.z - e.verts[1].co.z) < 1e-6], offset=.009, segments=3, profile=.5, affect='EDGES')
+    sharp(add(done(bm), 'palette oak', turn=Matrix.Translation((0, 0, top - thick / 2))))
+    add(disk(.13, .012, 24), 'black', turn=Matrix.Translation((0, 0, top - thick - .006)))
+    under, a, b = top - thick - .01, .105, .165            # the legs start under the seat and reach the floor further out
+    for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)): rod('black', (sx * a, sy * a, under), (sx * b, sy * b, 0), .014, 10, .011)
+    z = .24; ring('black', 0, 0, z, (b - (b - a) * z / under) * math.sqrt(2), .008, 32)
+
+
 # ---------- kitchen: units of 600 x 600 that stand in a row. Worktop at 900. Wall units hang at 1500 and end with the tall units
 D, TOP, HIGH = .6, .9, 2.22
 
@@ -435,7 +447,7 @@ def cooker_hood():
 
 
 PIECES = dict(double_bed=lambda: bed(1.6, 2), single_bed=lambda: bed(.9, 1), sofa_2=lambda: sofa(1.75, 2), sofa_3=lambda: sofa(2.35, 3), corner_sofa=lambda: sofa(2.7, 3, True),
-              nightstand=nightstand, wardrobe=wardrobe, bar_stool=bar_stool, base_unit=base_unit, drawer_unit=drawer_unit, sink_unit=sink_unit, oven_unit=oven_unit, dishwasher=dishwasher,
+              nightstand=nightstand, wardrobe=wardrobe, bar_stool=bar_stool, round_stool=round_stool, base_unit=base_unit, drawer_unit=drawer_unit, sink_unit=sink_unit, oven_unit=oven_unit, dishwasher=dishwasher,
               washing_machine=washing_machine, tall_unit=tall_unit, tall_oven=tall_oven, fridge=fridge, wall_unit=wall_unit, cooker_hood=cooker_hood)
 for name in names or PIECES:
     bpy.ops.wm.read_factory_settings(use_empty=True)

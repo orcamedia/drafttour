@@ -5,6 +5,7 @@
   "rocking_chair": {"type": "chair", "group": "Seating", "source": "Rockingchair_01", "by": "Jorge Camacho"},
   "dining_chair": {"type": "chair", "group": "Seating", "source": "dining_chair_02", "by": "James Ray Cock"},
   "bar_stool": {"type": "chair", "group": "Seating", "source": "make.py", "by": "DraftTour"},
+  "round_stool": {"type": "chair", "group": "Seating", "source": "make.py", "by": "DraftTour"},
   "ottoman": {"type": "box", "group": "Seating", "source": "Ottoman_01", "by": "Caspian Fortune"},
   "sofa_2": {"type": "sofa", "group": "Seating", "source": "make.py", "by": "DraftTour"},
   "sofa_3": {"type": "sofa", "group": "Seating", "source": "make.py", "by": "DraftTour"},
