@@ -285,7 +285,7 @@ def row(units, home):
             name = u.get('unit'); file = find(name, home) if isinstance(name, str) else None
             try: out.append(cabinets.unit(u, read(file)['size'] if file else None))
             except cabinets.CabinetError as e: raise ModelError(e) from None
-            if name not in cabinets.DRAWN: files[name] = file      # a cabinet is drawn to size and needs no model
+            if name not in cabinets.DRAWN and 'with' not in out[-1][2]: files[name] = file      # a cabinet is drawn to size and needs no model
             continue
         if not isinstance(u, str): raise ModelError(f'"{u}" in the row is not a name, or a gap in mm')
         files[u] = find(u, home); out.append([u, round(read(files[u])['size'][0])])

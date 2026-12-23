@@ -48,7 +48,21 @@ function modelParts(T, m) { // the pieces of one model as three.js geometry, in 
 // Cabinets drawn to size, for the units of a run that have settings (cabinets.py). mm: width w, height h, depth l, back at -l/2,
 // front at +l/2. fronts: how many doors or drawers. They look like the library units, which make.py draws 600 wide.
 const DRAWN = { base_unit: 600, drawer_unit: 600, tall_unit: 600, wall_unit: 350, cupboard: 600 }, HIGH = 2220;
-function cabinetBoxes({ name, w, h, l, fronts }) {
+const isDrawn = u => !!u[2] && !!(DRAWN[u[0]] || u[2].with), FRIDGE = [900, 1800, 699];
+function hobBoxes(kind, w, l) { // on a worktop at 900, in its middle: plate, burners, iron grates and knobs, or glass with rings
+  const X = Math.min(w - 40, w >= 800 ? 780 : 580) / 2, Z = l * 250 / 600, five = X > 350, out = [['gloss', -X, X, 900, 906, -Z, Z]], disc = (mat, x, z, r, c, d) => out.push([mat, x - r, x + r, c, d, z - r, z + r, 'round']);
+  const spots = five ? [[-.66, -.42, 42], [-.66, .3, 32], [0, -.06, 58], [.66, -.42, 32], [.66, .3, 42]] : [[-.5, -.42, 42], [-.5, .3, 32], [.5, -.42, 32], [.5, .3, 50]];
+  if (kind === 'induction_hob') { for (const [a, b, r] of spots) out.push(['mark', a * X - r * 2, a * X + r * 2, 906.6, 907.2, b * Z - r * 2, b * Z + r * 2, 'ring']); return out; }
+  for (const [a, b, r] of spots) { disc('steel', a * X, b * Z, r + 12, 906, 912); disc('black', a * X, b * Z, r, 912, 926); }
+  const n = five ? 3 : 2, back = -Z + 18, front = Z * .7, bar = (a, b, e, f) => out.push(['black', a, b, 936, 946, e, f]);
+  for (let k = 0; k < n; k++) { const a = -X + 14 + (2 * X - 28) * k / n + 3, b = -X + 14 + (2 * X - 28) * (k + 1) / n - 3, m = (a + b) / 2;
+    bar(a, b, back, back + 10); bar(a, b, front - 10, front); bar(a, a + 10, back + 10, front - 10); bar(b - 10, b, back + 10, front - 10); bar(m - 5, m + 5, back + 10, front - 10);
+    for (const [u, v] of spots) if (u * X > a && u * X < b) { bar(a + 10, m - 5, v * Z - 5, v * Z + 5); bar(m + 5, b - 10, v * Z - 5, v * Z + 5); }
+    for (const x of [a, b - 10]) for (const z of [back, front - 10]) out.push(['black', x, x + 10, 906, 936, z, z + 10]); }
+  for (let k = 0; k < spots.length; k++) disc('steel', (k - (spots.length - 1) / 2) * 58, Z * .86, 16, 906, 928);
+  return out;
+}
+function cabinetBoxes({ name, w, h, l, fronts, with: extra }) {
   const out = [], x = w / 2, z = l / 2, put = (mat, a, b, c, d, e, f) => out.push([mat, a, b, c, d, e, f]);
   const n = name === 'drawer_unit' ? fronts || 3 : fronts || (w > 500 ? 2 : 1);
   const door = (a, b, c, d, pull) => { put('char', a + 1.5, b - 1.5, c + 1.5, d - 1.5, z - 21, z - 2);
@@ -57,23 +71,37 @@ function cabinetBoxes({ name, w, h, l, fronts }) {
   const doors = (c, d, pull) => { for (let i = 0; i < n; i++) door(-x + w * i / n, -x + w * (i + 1) / n, c, d, pull); };
   if (name === 'cupboard') { // on top of a fridge or an oven tower. Less than 200 is closed with a plain board
     put('char', -x, x, 0, h, -z, z - 22); if (h < 200) door(-x, x, 0, h); else doors(0, h, 'bottom'); return out; }
+  if (name === 'fridge') { // two tall black doors
+    put('black', -x + 8, x - 8, 20, h - 8, -z, z - 62); for (const s of [-1, 1]) { put('gloss', Math.min(s * 2, s * (x - 1)), Math.max(s * 2, s * (x - 1)), 45, h, z - 60, z - 12); put('steel', s > 0 ? 14 : -26, s > 0 ? 26 : -14, 560, 1500, z - 8, z); for (const y of [580, 1468]) put('steel', s > 0 ? 14 : -26, s > 0 ? 26 : -14, y, y + 12, z - 12, z - 8); }
+    return out; }
+  if (extra === 'glass_doors' || extra === 'open_shelves') { // a case that you can look into
+    const glass = extra === 'glass_doors', f = glass ? z - 22 : z, t = 18, k = Math.max(1, Math.round(h / 340)); put('char', -x, x, 0, t, -z, f); put('char', -x, x, h - t, h, -z, f); put('char', -x, -x + t, t, h - t, -z, f); put('char', x - t, x, t, h - t, -z, f); put('char', -x + t, x - t, t, h - t, -z, -z + 8);
+    for (let i = 1; i < k; i++) put('char', -x + t, x - t, h * i / k - t / 2, h * i / k + t / 2, -z + 8, f - 12);
+    put('glow', -x + 30, x - 30, h - t - 6, h - t - .5, f - 34, f - 20);
+    if (glass) for (let i = 0; i < n; i++) { const a = -x + w * i / n + 1.5, b = -x + w * (i + 1) / n - 1.5, e = 22; put('black', a, a + e, 1.5, h - 1.5, z - 21, z - 2); put('black', b - e, b, 1.5, h - 1.5, z - 21, z - 2); put('black', a + e, b - e, 1.5, 1.5 + e, z - 21, z - 2); put('black', a + e, b - e, h - 1.5 - e, h - 1.5, z - 21, z - 2); put('pane', a + e, b - e, 1.5 + e, h - 1.5 - e, z - 14, z - 9); }
+    return out; }
+  if (extra === 'hood') { // a slim hood under a closed cabinet. Its visor stands out a little
+    put('char', -x, x, 42, h, -z, z - 22); doors(42, h, 'bottom'); put('steel', -x + 1, x - 1, 0, 40, -z, z + 24); put('black', -x + 40, x - 40, -3, 0, -z + 40, z - 70); put('glow', -x + 60, x - 60, -3, 0, z - 40, z - 22);
+    put('black', -45, 45, 14, 26, z + 24, z + 25); return out; }
   if (name === 'wall_unit') { put('char', -x, x, 0, h, -z, z - 22); doors(0, h, 'bottom'); put('light', -x + 30, x - 30, -4, 2, z - 90, z - 75); return out; }
   const top = name === 'tall_unit' ? h : 870;
   put('black', -x, x, 0, 100, -z + 20, z - 70); put('char', -x, x, 100, top, -z, z - 22);
   if (name === 'tall_unit') { const cuts = [105, 1235, ...(h - HIGH >= 200 ? [HIGH] : []), h - 3]; for (let i = 1; i < cuts.length; i++) doors(cuts[i - 1], cuts[i], i === 3 ? 'bottom' : 'side'); return out; }
-  put('stone', -x, x, 870, 900, -z, z);
+  put('stone', -x, x, 870, 900, -z, z); if (extra) out.push(...hobBoxes(extra, w, l));
   if (name === 'base_unit') doors(105, 865, 'top');
   else { const small = n > 1 ? Math.min(170, 760 / n) : 760, each = (760 - small) / Math.max(1, n - 1); for (let i = 0; i < n; i++) door(-x, x, i < n - 1 ? 105 + i * each : 865 - small, i < n - 1 ? 105 + (i + 1) * each : 865, 'top'); }
   return out;
 }
-const CABINET_LOOK = { char: { c: '#3b3a38', r: .5, dye: 'char', tone: 1 }, stone: { c: '#d3cabd', r: .3, dye: 'stone', tone: 1 }, black: { c: '#1b1b1c', r: .45 }, light: { c: '#dfe9ee', r: .3 } };
+const CABINET_LOOK = { char: { c: '#3b3a38', r: .5, dye: 'char', tone: 1 }, stone: { c: '#d3cabd', r: .3, dye: 'stone', tone: 1 }, black: { c: '#1b1b1c', r: .45 }, light: { c: '#dfe9ee', r: .3 },
+  steel: { c: '#b9bbbd', r: .32, m: .85 }, gloss: { c: '#0f1012', r: .12 }, mark: { c: '#8f9296', r: .4 }, glow: { c: '#fff1d9', r: .75, diffuser: 1 }, pane: { c: '#dfeef0', r: .05, clear: .22 } }; // clear: how much of a pane you see
 function cabinetParts(T, cabinet) { // one piece for each material, with the fields that a piece of a model has
   const look = CABINET_LOOK, sorted = {};
   if (cabinet.slab) { const geo = slabPart(T, cabinet.slab); return [{ geo, p: { n: geo.attributes.position.count, m: 0, mean: look.stone.c, ...look.stone } }]; }
-  for (const [mat, a, b, c, d, e, f] of cabinet.boxes || cabinetBoxes(cabinet)) (sorted[mat] ||= []).push(new T.BoxGeometry((b - a) / 1000, (d - c) / 1000, (f - e) / 1000).translate((a + b) / 2000, (c + d) / 2000, (e + f) / 2000));
-  return Object.entries(sorted).map(([mat, list]) => { const g = new T.BufferGeometry(), n = list.length * 24;
-    for (const [key, w] of [['position', 3], ['normal', 3], ['uv', 2]]) { const a = new Float32Array(n * w); list.forEach((q, i) => a.set(q.attributes[key].array, i * 24 * w)); g.setAttribute(key, new T.BufferAttribute(a, w)); }
-    g.setIndex(new T.BufferAttribute(Uint16Array.from(list.flatMap((q, i) => Array.from(q.index.array, v => v + i * 24))), 1));
+  const solid = (kind, x, y, z) => kind === 'round' ? new T.CylinderGeometry(x / 2, x / 2, y, 20) : kind === 'ring' ? new T.RingGeometry(x / 2 - .0025, x / 2, 32).rotateX(-Math.PI / 2) : new T.BoxGeometry(x, y, z);
+  for (const [mat, a, b, c, d, e, f, kind] of cabinet.boxes || cabinetBoxes(cabinet)) (sorted[mat] ||= []).push(solid(kind, (b - a) / 1000, (d - c) / 1000, (f - e) / 1000).translate((a + b) / 2000, (c + d) / 2000, (e + f) / 2000));
+  return Object.entries(sorted).map(([mat, list]) => { const g = new T.BufferGeometry(), first = []; let n = 0; for (const q of list) { first.push(n); n += q.attributes.position.count; }
+    for (const [key, w] of [['position', 3], ['normal', 3], ['uv', 2]]) { const a = new Float32Array(n * w); list.forEach((q, i) => a.set(q.attributes[key].array, first[i] * w)); g.setAttribute(key, new T.BufferAttribute(a, w)); }
+    g.setIndex(new T.BufferAttribute(Uint16Array.from(list.flatMap((q, i) => Array.from(q.index.array, v => v + first[i]))), 1));
     return { geo: g, p: { n, m: 0, mean: look[mat].c, ...look[mat] } }; });
 }
 // Runs joined around a corner, and what is one piece along a whole run: the worktop, the splashback and the back of a free side.
@@ -99,7 +127,7 @@ function cabinetJoinery(i) { // [{ front, boxes or slab }] in mm from the item's
   const over = q => i[q.side]?.overhang || 0, high = i.splashback, splash = [];
   if (high) for (const q of legs) if (!over(q)) for (const [a, b] of spans(q)) splash.push(['stone', ...place(q, [a, b, -D / 2, -D / 2 + 10])]);
   if (joined) {
-    const tops = [], holes = [], corners = [], walls = [], seen = (u, y) => u && u[0] === 'wall_unit' && (u[2]?.height || (u[2] ? 720 : 724));
+    const tops = [], holes = [], corners = [], walls = [], seen = (u, y) => u && u[0] === 'wall_unit' && u[2]?.with !== 'open_shelves' && (u[2]?.height || (u[2] ? 720 : 724));
     for (const q of legs) {
       for (const [a, b] of spans(q)) tops.push(place(q, [a, b, -D / 2 - over(q), D / 2]));
       let x = -q.w / 2; for (const [name, wide] of q.units) { if (name === 'sink_unit') holes.push(place(q, [x + wide * .1, x + wide * .9, -D * .17 / .6, D / 3])); x += wide; }
@@ -138,7 +166,7 @@ function slabPart(T, { tops, holes, low, high }) { // rectangles [x0, x1, z0, z1
   return g;
 }
 /*endCabinets*/
-const modelNames = i => i.model ? [i.model] : [i, i.left, i.right].filter(Boolean).flatMap(q => [...(q.units || []), ...(q.above || [])]).filter(u => u[0] && !(u[2] && DRAWN[u[0]])).map(u => u[0]);
+const modelNames = i => i.model ? [i.model] : [i, i.left, i.right].filter(Boolean).flatMap(q => [...(q.units || []), ...(q.above || [])]).filter(u => u[0] && !isDrawn(u)).map(u => u[0]);
 // where every model of an item stands: x and z from the item's middle and the height above its floor, in metres, then its size
 function placed(i, MODELS) {
   if (i.model) { const [w, h, l] = MODELS[i.model].size, sx = i.w / w, sz = i.l / l; return [{ name: i.model, x: 0, y: 0, z: 0, s: [sx, i.height ? i.height / h : Math.sqrt(sx * sz), sz] }]; }
@@ -148,11 +176,12 @@ function placed(i, MODELS) {
   return [...rowPlaced(i, MODELS), ...extra];
 }
 function rowPlaced(i, MODELS, most = Infinity) { // units side by side. most: what is deeper is pressed to this, so that a joined run keeps one line
-  const own = (name, made) => Math.min(most, made && (DRAWN[name] || made.height && 600) || MODELS[name].size[2]), // a fridge that is built in is as deep as the cabinets
+  const own = (name, made) => Math.min(most, made && (DRAWN[name] || made.height && 600 || made.with && FRIDGE[2]) || MODELS[name].size[2]), // a fridge that is built in is as deep as the cabinets
      deep = most < Infinity ? most : Math.max(...i.units.map(u => u[0] ? own(u[0], u[2]) : 0)), k = i.l / deep; // the deepest unit fills the place, and all stand against the back
   const row = (units, y) => { let x = -i.w / 2; return units.flatMap(([name, wide, made]) => { const x0 = x; x += wide; if (!name) return [];
     const at = (name, l, y, more) => ({ name, x: (x0 + wide / 2) / 1000, y, z: (l * k - i.l) / 2000, front: y >= 1.5 && !more?.over ? 'wall' : TALL_UNITS.includes(name) || more?.over ? 'tall' : 'base', ...more });
-    const drawn = (name, h, y, over) => { const c = { name, w: wide, h, l: DRAWN[name], fronts: made.fronts }; return at(name, c.l, y, { over, name: `${name} ${wide} ${h} ${c.fronts || ''}`, cabinet: c, s: [1, 1, k] }); };
+    const drawn = (name, h, y, over) => { const c = { name, w: wide, h, l: DRAWN[name] || own(name, made), fronts: made.fronts, with: over ? undefined : made.with }; return at(name, c.l, y, { over, name: `${name} ${wide} ${h} ${c.fronts || ''} ${c.with || ''}${DRAWN[name] ? '' : ` ${c.l}`}`, cabinet: c, s: [1, 1, k] }); };
+    if (made?.with && !DRAWN[name]) return [drawn(name, FRIDGE[1], y), ...(made.height > FRIDGE[1] + 1 ? [drawn('cupboard', made.height - FRIDGE[1], FRIDGE[1] / 1000, true)] : [])];
     if (made && DRAWN[name]) return [drawn(name, made.height || (name === 'wall_unit' ? 720 : HIGH), y)];
     const [w, h, deepest] = MODELS[name].size, l = own(name, made), piece = at(name, l, y, { s: [wide / w, 1, k * l / deepest] });
     return made?.height > h + 1 ? [piece, drawn('cupboard', made.height - h, h / 1000, true)] : [piece]; }); };

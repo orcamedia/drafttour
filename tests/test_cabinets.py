@@ -33,6 +33,31 @@ class Cabinets(unittest.TestCase):
                              ('fronts needs', dict(fronts=dict(door='#ffffff'))), ('needs a colour', dict(fronts=dict(base='red')))):
             with self.subTest(text=text), self.assertRaisesRegex(model.PlanError, text): self.plan(**change)
 
+    def test_made_with(self):
+        """Hobs, hood, glass, shelves and the black fridge: what is allowed, and that a drawing keeps them."""
+        path = ROOT / 'examples/kitchen-details.yaml'; m = model.parse(model.read_yaml(path.read_text(encoding='utf-8')), path); o = m.items[0].opts
+        self.assertEqual(m.warnings, [])
+        self.assertEqual({u[2]['with'] for q in (o['units'], o['above'], o['left']['units']) for u in q if len(u) > 2 and 'with' in u[2]}, {k for v in cabinets.WITH.values() for k in v} - {'induction_hob'})
+        self.assertEqual(set(models.used([m])), {'tall_oven', 'sink_unit', 'dishwasher'})      # the black fridge needs no model
+        for name, options in cabinets.WITH.items():
+            for extra in options: self.assertEqual(cabinets.written(cabinets.label([name, 700, {'with': extra}]).lower()), (name, f'{{unit: {name}, width: 700, with: {extra}}}'))
+        for text, unit in (('with must be gas_hob or induction_hob', dict(unit='base_unit', **{'with': 'hood'})), ('hob needs a width of 500', dict(unit='base_unit', width=450, **{'with': 'gas_hob'})), ('cannot have with', dict(unit='sink_unit', **{'with': 'gas_hob'})),
+                           ('cannot have doors', dict(unit='wall_unit', doors=2, **{'with': 'open_shelves'}))):
+            with self.subTest(text=text), self.assertRaisesRegex(model.PlanError, text): self.plan(model=[unit], above=None)
+
+    @unittest.skipUnless(shutil.which('node'), 'Node is needed to draw the cabinets')
+    def test_pieces_stay_in_their_place(self):
+        js = """const T=require('./drafttour/vendor/three.min.js'),{buildThings,cabinetBoxes}=require('./drafttour/viewer/things.js'),bad=[];
+          for(const [name,extra,l,top,out] of [['base_unit','gas_hob',600,946,0],['drawer_unit','gas_hob',600,946,0],['base_unit','induction_hob',600,907.2,0],['wall_unit','glass_doors',350,0,0],['wall_unit','open_shelves',350,0,0],['wall_unit','hood',350,0,25],['fridge','black_doors',699,1800,0]])
+            for(const w of [500,600,900,1200])for(const h of name==='wall_unit'?[300,720,1500]:[name==='fridge'?1800:0]){let high=0;for(const [mat,a,b,c,d,e,f] of cabinetBoxes({name,w,h,l,with:extra})){high=Math.max(high,d);if(!(a<b&&c<d&&e<f&&a>=-w/2-.01&&b<=w/2+.01&&c>=-4&&e>=-l/2-.01&&f<=l/2+out+.01))bad.push([extra,w,h,mat,a,b,c,d,e,f]);}if(Math.abs(high-(top||h))>.01)bad.push([extra,w,h,'reaches',high]);}
+          const item=(units,above)=>({type:'kitchen',units,above,w:900,l:600,x:0,d:0,turn:0}),make=(...q)=>buildThings(T,{items:[item(...q)]},{});
+          const glass=make([['base_unit',900,{}]],[['wall_unit',900,{with:'glass_doors'}]]).filter(t=>t.p.clear),built=new T.Box3();for(const t of make([['fridge',900,{with:'black_doors',height:2400}]])){const g=t.geo.clone().applyMatrix4(t.matrix);g.computeBoundingBox();built.union(g.boundingBox);if(t.p.n!==g.attributes.position.count||Math.max(...g.index.array)>=t.p.n)bad.push(t.name);}
+          console.log(JSON.stringify({bad:bad.slice(0,4),glass:glass.length,built:[...built.min.toArray(),...built.max.toArray()]}))"""
+        r = subprocess.run(['node', '-e', js], capture_output=True, text=True, encoding='utf-8', cwd=ROOT)
+        self.assertEqual(r.returncode, 0, r.stderr[-800:]); got = json.loads(r.stdout)
+        self.assertEqual((got['bad'], got['glass']), ([], 1))
+        for a, b in zip(got['built'], (-.45, 0, -.3, .45, 2.4, .3)): self.assertAlmostEqual(a, b, delta=.021)
+
     def test_drawing_comes_back(self):
         """The DXF names every unit with its size, so that importing it gives the same run."""
         with tempfile.TemporaryDirectory() as folder:

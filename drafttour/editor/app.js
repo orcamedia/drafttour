@@ -526,7 +526,8 @@ function makeModel(live=walking){
   function mesh(geo,mat){
     if(!mats.has(mat)){
       const finish=plan.finishes?.[mat];
-      const options=finish?finishOptions(T,finish,paint):{color:mat==='lamp'?0xffffff:building.MATS[mat]?.c||mat.replace('shade ','')};
+      const options=finish?finishOptions(T,finish,paint):{color:mat==='lamp'?0xffffff:building.MATS[mat]?.c||mat.replace(/^(shade|clear) /,'')};
+      if(mat.startsWith('clear '))Object.assign(options,{transparent:true,opacity:.25,depthWrite:false});
       const material=new T.MeshStandardMaterial({...options,side:T.DoubleSide});
       if(['wall','floor','ceil','tile'].includes(mat)) material.userData.surface=mat==='tile'?'floor':mat;
       mats.set(mat,material);
@@ -538,7 +539,7 @@ function makeModel(live=walking){
     if(live||g!=='ceil')mesh(geo,mat);
   }
   for(const {geo,p,matrix} of buildThings(T,{items,palette:all.palette},library)){
-    mesh(geo.clone().applyMatrix4(matrix),p.diffuser?'lamp':p.shade?'shade '+p.mean:p.mean);
+    mesh(geo.clone().applyMatrix4(matrix),p.diffuser?'lamp':p.clear?'clear '+p.mean:p.shade?'shade '+p.mean:p.mean);
   }
   const panels=live?[...building.panels,...building.lamps.map(l=>({...l,mat:'lamp'}))]:building.panels.filter(p=>p.g!=='ceil');
   for(const {o,u,v,mat,cut} of panels){

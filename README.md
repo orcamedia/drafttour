@@ -211,6 +211,20 @@ the sink, the hob and the tall units.
 | `tall_oven`, `fridge` | `width`, `height`: from its own height up, the rest becomes a cupboard |
 | other units | `width`. They are stretched, from 65% to 150% of their own width |
 
+**Hobs, hoods, glass and a black fridge.** `with` says what a unit is made with:
+
+| Unit | `with` can be |
+|---|---|
+| `base_unit`, `drawer_unit` | `gas_hob` or `induction_hob`, on a unit at least 500 wide. From 840 wide a gas hob has five burners |
+| `wall_unit` | `glass_doors`, `open_shelves`, or `hood` for a slim hood under a closed cabinet |
+| `fridge` | `black_doors`, for two tall black doors |
+
+    model: [{unit: drawer_unit, width: 900, with: gas_hob}, {unit: fridge, height: 2600, with: black_doors}]
+    above: [{unit: wall_unit, width: 900, with: hood}]
+
+Glass cabinets and shelves have a strip of light that glows with the lamps, but does not light the room. See the
+[kitchen with all of them](examples/kitchen-details.yaml).
+
 **L and U shapes.** One item can hold a run along the wall and a side at its left, its right or both. The corners, one worktop without
 seams and the wall cabinets around the corner are drawn for you:
 
@@ -822,7 +836,8 @@ The front view updates as you work. Add up to 12 units. Tall units leave no room
 The vanity uses the library sink and an arched mirror. Upper fittings start 1500 mm above the floor.
 
 **Top of the cabinets** is one line for all wall and tall cabinets, and **Up to the ceiling** closes the gap above them.
-**Fridge + cupboards** builds the fridge in up to that line. The colours belong to this run only.
+**Fridge + cupboards** builds the fridge in up to that line. The hobs, the black fridge, glass doors, open shelves and the slim
+hood are in the same two lists. The colours belong to this run only.
 
 Choose an L or a U under **Shape**, then fill in each side in its own tab. Give a side an overhang to let it stand free, as a bar with stools.
 

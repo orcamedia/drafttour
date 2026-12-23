@@ -7,6 +7,10 @@ import re
 DRAWN = dict(base_unit=600, drawer_unit=600, tall_unit=600, wall_unit=350)        # how deep they are
 SPLIT = dict(base_unit='doors', drawer_unit='drawers', tall_unit='doors', wall_unit='doors')      # what their front can be divided into
 TOWERS = ('tall_oven', 'fridge')                         # built in when they get a height: cupboards fill what is above them
+HOBS = 'gas_hob', 'induction_hob'
+WITH = dict(base_unit=HOBS, drawer_unit=HOBS, wall_unit=('glass_doors', 'open_shelves', 'hood'), fridge=('black_doors',))      # what a unit can be made with
+MARKS = dict(gas_hob='G', induction_hob='I', glass_doors='V', open_shelves='O', hood='E', black_doors='B')      # the same in the name of a block
+HOB = 500                                                # the least width under a hob
 WALL = 1500                                              # where wall units start above the floor
 LIMITS = dict(width=(150, 1200), doors=(1, 4), drawers=(1, 5), wall=(300, 1500), tall=(1800, 3600), stretch=(.65, 1.5))
 COLOURS = 'base wall tall worktop splashback'.split()
@@ -23,6 +27,8 @@ def unit(u, size):
     name = u.get('unit')
     if not isinstance(name, str): raise CabinetError('a unit with settings needs its name, such as {unit: base_unit, width: 450}')
     allowed = {'unit', 'width'} | ({SPLIT[name]} if name in SPLIT else set()) | ({'height'} if name in ('wall_unit', 'tall_unit', *TOWERS) else set())
+    if name in WITH: allowed.add('with')
+    if u.get('with') == 'open_shelves': allowed.discard('doors')
     if set(u) - allowed: raise CabinetError(f'{name} cannot have {", ".join(sorted(map(str, set(u) - allowed)))}. Allowed: {", ".join(sorted(allowed))}')
 
     def within(key, low, high, whole=False):
@@ -33,6 +39,10 @@ def unit(u, size):
     wide, high = round(size[0]), round(size[1])
     if 'width' in u: wide = within('width', *(LIMITS['width'] if name in DRAWN else (round(wide * v) for v in LIMITS['stretch'])))
     made = {}
+    if 'with' in u:
+        if u['with'] not in WITH[name]: raise CabinetError(f'{name}: with must be {" or ".join(WITH[name])}')
+        if u['with'] in HOBS and wide < HOB: raise CabinetError(f'{name}: a hob needs a width of {HOB} or more')
+        made['with'] = u['with']
     if name in SPLIT and SPLIT[name] in u: made['fronts'] = within(SPLIT[name], *LIMITS[SPLIT[name]], whole=True)
     if SPLIT.get(name) == 'doors' and made.get('fronts', 1) * 100 > wide: raise CabinetError(f'{name}: {made["fronts"]} doors need a width of {made["fronts"] * 100} or more')
     if 'height' in u: made['height'] = within('height', *(LIMITS['wall'] if name == 'wall_unit' else (max(high, LIMITS['tall'][0]) if name in TOWERS else LIMITS['tall'][0], LIMITS['tall'][1])))
@@ -55,15 +65,16 @@ def colours(o):
 def label(u):
     """A unit as part of a block's name in a drawing: BASE_UNIT, or BASE_UNIT_W450H2700N2."""
     if len(u) < 3: return u[0] or f'{u[1]:.0f}'
-    return f'{u[0]}_W{u[1]:.0f}' + (f'H{u[2]["height"]:.0f}' if 'height' in u[2] else '') + (f'N{u[2]["fronts"]}' if 'fronts' in u[2] else '')
+    return f'{u[0]}_W{u[1]:.0f}' + (f'H{u[2]["height"]:.0f}' if 'height' in u[2] else '') + (f'N{u[2]["fronts"]}' if 'fronts' in u[2] else '') + (f'X{MARKS[u[2]["with"]]}' if 'with' in u[2] else '')
 
 
 def written(text):
     """(name, how the plan writes it) of such a part."""
-    q = re.fullmatch(r'(\w+?)_w(\d+)(?:h(\d+))?(?:n(\d+))?', text)
+    q = re.fullmatch(r'(\w+?)_w(\d+)(?:h(\d+))?(?:n(\d+))?(?:x([a-z]))?', text)
     if not q: return text, text
-    name, w, h, n = q.groups()
-    return name, f'{{unit: {name}, width: {w}' + (f', height: {h}' if h else '') + (f', {SPLIT[name]}: {n}' if n and name in SPLIT else '') + '}'
+    name, w, h, n, x = q.groups()
+    extra = next((k for k in WITH.get(name, ()) if MARKS[k].lower() == x), None)
+    return name, f'{{unit: {name}, width: {w}' + (f', height: {h}' if h else '') + (f', {SPLIT[name]}: {n}' if n and name in SPLIT else '') + (f', with: {extra}' if extra else '') + '}'
 
 
 def settings(o):
