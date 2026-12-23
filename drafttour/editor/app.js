@@ -505,7 +505,7 @@ function rowOf(obj,wide){
 function sceneObjects(live){
   const items=records().filter(o=>o.key==='items').map(({obj,x,y,w,h})=>{
     const turn=faces.indexOf(obj.face||'down');
-    return {angle:0,above_floor:hangAt(obj,w,h),...obj,...rowOf(obj,turn%2?h:w),x:x+w/2,d:y+h/2,turn,w:turn%2?h:w,l:turn%2?w:h};
+    return {angle:0,above_floor:hangAt(obj,w,h),...obj,lampWatts:DATA.catalog[obj.model]?.lampWatts,...rowOf(obj,turn%2?h:w),x:x+w/2,d:y+h/2,turn,w:turn%2?h:w,l:turn%2?w:h};
   });
   const windows=(plan.windows||[]).map(o=>{const at=flat(o);return at?{...o,at}:upright(o);})
     .map(o=>({...o,z0:o.sill??(o.glazed?100:900),z1:o.head??(o.glazed?M.ceil-200:M.doorH),v:!o.pose&&vertical(o.at)}));
@@ -516,22 +516,26 @@ function makeModel(live=walking){
   const T=THREE, scene=new T.Scene();
   const {items,windows,doors}=sceneObjects(live);
   const building=buildScene(T,{...M,palette:all.palette||{},items:ownItems(items,doors,M.doorH),plan:[],fullWalls:[],lowWalls:[],doors,windows,solid:boxWalls(),lifts:live?liftData():[],
-    rises:live?[...(M.rises||[]),...openShafts()]:[],open:[],fittings:live?hangFittings():[],hoods:live?M.hoods:[],slab:null});
+    rises:live?[...(M.rises||[]),...openShafts()]:[],open:[],fittings:hangFittings(),hoods:live?M.hoods:[],slab:null});
   const mats=new Map();
   function mesh(geo,mat){
     if(!mats.has(mat)){
       const finish=plan.finishes?.[mat];
-      const options=finish?finishOptions(T,finish,paint):{color:building.MATS[mat]?.c||mat};
+      const options=finish?finishOptions(T,finish,paint):{color:mat==='lamp'?0xffffff:building.MATS[mat]?.c||mat};
       const material=new T.MeshStandardMaterial({...options,side:T.DoubleSide});
       if(['wall','floor','ceil','tile'].includes(mat)) material.userData.surface=mat==='tile'?'floor':mat;
       mats.set(mat,material);
     }
     scene.add(new T.Mesh(geo,mats.get(mat)));
   }
-  for(const {geo,mat} of building.parts) mesh(geo,mat);
-  for(const {geo,p,matrix} of buildThings(T,{items,palette:all.palette},library)) mesh(geo.clone().applyMatrix4(matrix),p.mean);
-  if(live) mats.set('lamp',new T.MeshBasicMaterial({color:0xfff3da,side:T.DoubleSide}));
-  const panels=live?[...building.panels,...building.lamps.map(l=>({...l,mat:'lamp'}))]:building.panels;
+  // Ceiling fittings illuminate the night cutaway without obscuring the floor.
+  for(const {geo,mat,g} of building.parts){
+    if(live||g!=='ceil')mesh(geo,mat);
+  }
+  for(const {geo,p,matrix} of buildThings(T,{items,palette:all.palette},library)){
+    mesh(geo.clone().applyMatrix4(matrix),p.diffuser?'lamp':p.mean);
+  }
+  const panels=live?[...building.panels,...building.lamps.map(l=>({...l,mat:'lamp'}))]:building.panels.filter(p=>p.g!=='ceil');
   for(const {o,u,v,mat,cut} of panels){
     const [p0,p1,p2,p3]=cut||[[0,0],[1,0],[1,1],[0,1]];
     const points=[p0,p1,p2,p0,p2,p3].flatMap(([i,j])=>o.map((p,k)=>p+u[k]*i+v[k]*j));

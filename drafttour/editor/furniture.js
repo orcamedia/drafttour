@@ -186,11 +186,13 @@ function buildCatalog(names=Object.keys(furnitureTypes)){
       filterFurniture();
     };
     card.dataset.model=name;
-    card.dataset.search=[pieceLabel(name),meta.group,meta.style].join(' ').toLowerCase();
+    const mount=meta.lampWatts?(meta.hangs==='ceiling'?'Ceiling':'Wall'):'';
+    card.dataset.search=[pieceLabel(name),meta.group,meta.style,mount].join(' ').toLowerCase();
     card.setAttribute('aria-pressed','false');
-    card.title=pieceLabel(name)+' · '+w+' wide × '+d+' deep × '+h+' high (mm)';
+    card.title=pieceLabel(name)+' · '+w+' wide × '+d+' deep × '+h+' high (mm)'+
+      (mount==='Wall'?' · Wall light, underside '+meta.hangs+' mm above floor':mount?' · Ceiling light':'');
     card.innerHTML=`<span class="pieceArt"><svg viewBox="-700 -700 1400 1400" aria-hidden="true"><path d="${shapes[furnitureTypes[name]]}" fill="none" stroke="#37546b" stroke-width="22"/></svg></span>
-      <span class="pieceStyle">${escapeText(meta.style||meta.group)}</span><span class="pieceName">${escapeText(pieceLabel(name))}</span><small>${w} × ${d} mm</small><span class="piecePrice" hidden></span>`;
+      <span class="pieceStyle">${escapeText(meta.style||meta.group)}</span><span class="pieceName">${escapeText(pieceLabel(name))}</span><small>${mount?mount+' · ':''}${w} × ${d} mm</small><span class="piecePrice" hidden></span>`;
     card.onpointerdown=e=>{
       if(e.button!==0||!e.isPrimary||drag||orbit) return;
       if(!library[name]) return loadPiece(name,card);

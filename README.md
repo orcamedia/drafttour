@@ -156,7 +156,7 @@ walking routes work as before.
 - **Beds:** `double_bed`, `single_bed`, `nightstand`
 - **Storage:** `sideboard`, `drawer_chest`, `drawer_shelf`, `steel_shelf`, `cube_shelf`, `slim_shelf`, `wardrobe`
 - **Kitchen:** `base_unit`, `drawer_unit`, `sink_unit`, `oven_unit`, `dishwasher`, `washing_machine`, `tall_unit`, `tall_oven`, `fridge`, `wall_unit`, `cooker_hood`
-- **Lighting:** `globe_pendant`, `ceiling_fan`, `desk_lamp`
+- **Lighting:** `globe_pendant`, `ceiling_fan`, `desk_lamp`, `lagoon_wall_sconce`, `arc_vanity_light`, `reed_flush_ceiling_light`, `line_chandelier`
 - **Decor:** `wall_picture`, `arched_mirror`, `photo_frame`, `books`, `slim_vase`, `wide_vase`, `wooden_bowl`, `basket`, `whale_statue`
 - **Plants:** `small_plant`, `leafy_plant`
 - **Outdoor:** `garden_set`, `picnic_table`
@@ -611,11 +611,27 @@ room first. The search does not know about plumbing or power points.
 
 ### Place 3D furniture
 
-Open **3D furniture** in the sidebar. Choose **Originals** for 205 models across
-41 families, 11 categories and eight styles. Try searching for `tropical lounger`,
+Open **3D furniture** in the sidebar. Choose **Originals** for 225 models across
+45 families, 11 categories and eight styles. Try searching for `tropical lounger`,
 or combine **Outdoor** and **Luxury resort**. **All** includes the existing library
 and imported models. **Reset** clears the filters. See the furnished
 [garden suite](examples/original-furniture.yaml) for a working example.
+
+Choose **Lighting** in the furniture browser to see the [20 new light designs](docs/lighting-collection.png)
+alongside the existing lamps. Search for `wall sconce`, `vanity light`, `flush ceiling`
+or `chandelier`. Place wall lights against a wall and rotate the front into the room.
+Sconces start 1,450 mm above the floor and vanity lights start at 1,950 mm.
+Chandeliers and flush lights follow the ceiling above their centre.
+
+Plans with these new fixtures start with the lights off unless a lamp intensity
+is saved. Choose **Day** or **Night** in the editor's **Lighting** panel or
+in the live tour. Day shows the saved lighting. Night previews a dark blue sky
+with no direct sun and warm, glowing fixtures. Switching views leaves the plan
+unchanged. Baked tours keep their fixed lighting.
+
+In **Walk**, the live preview selects up to four downward lights per floor for performance. The realistic
+bake and room renders include all 20 designs as light sources when placed.
+Avoid adding a second fitting at the same spot.
 
 Star a card to save it to **Favourites**. **Recent** shows the last 20 distinct models
 you placed, newest first. Both lists stay in the browser when local storage is available.
@@ -910,7 +926,7 @@ in the opened project. Undo and redo work for individual changes.
   light comes from the right. Lower **Elevation** for longer shadows.
 - Adjust **Sunlight** and **Sky fill** to balance direct light against shaded areas.
   **Warmth** changes the sun colour. **Shadow softness** adjusts the edge of the shadow.
-- Switch to **Walk** to see the ceiling, sunlight through windows and **Ceiling lights**.
+- Switch to **Walk** to see the ceiling, sunlight through windows and the effect of **Lamp intensity**.
   The live view uses up to four down-facing fittings on the current level. Only the sun
   casts live shadows. **Exposure** adjusts overall brightness.
 
