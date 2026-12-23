@@ -1456,6 +1456,9 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
   - `symbols.py` has the 2D furniture; `viewer/scene.js` has the 3D furniture (`MAKE`), materials and
     ceiling fittings. A new type needs both
   - `viewer/app.js` is the page itself, `bake/` runs Blender, `vendor/` is the copy of three.js the bake uses (MIT)
+  - `library/` has the models that come with the app. Models beyond this starter set are kept in
+    [drafttour-assets](https://github.com/drafttour/drafttour-assets), which also has a copy of the 34 from Poly Haven with their credits.
+    The [assets skill](.agents/skills/drafttour-assets/SKILL.md) tells an AI agent which model goes where
 
 ## Where projects are kept
 

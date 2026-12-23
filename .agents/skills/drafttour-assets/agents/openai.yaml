@@ -1,0 +1,4 @@
+interface:
+  display_name: "DraftTour Assets"
+  short_description: "Know where DraftTour's models live"
+  default_prompt: "Use $drafttour-assets to find where this model belongs before adding it."
