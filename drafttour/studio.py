@@ -19,7 +19,7 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 import yaml
 
-from . import bake, check, collection, design, dxf, editor, firm, jobs, model, models, output, pdf, pdf_lines, photos, places, render, serve, sizes, team, web, workspace
+from . import bake, check, collection, design, dxf, editor, firm, jobs, model, models, output, packs, pdf, pdf_lines, photos, places, render, serve, sizes, team, web, workspace
 
 
 class StudioError(Exception):
@@ -822,6 +822,7 @@ def run(shelf, repo, name=None, m=None, app=False):
         server.desk = desk
         server.host = '127.0.0.1:' + str(server.server_port)
         url = 'http://' + server.host + '/' + (f'p/{quote(name)}/' if name else '')
+        threading.Thread(target=packs.prepare, daemon=True).start()          # models that are kept once on this computer and are not here yet
         target = f'Publish target {repo}.' if repo else 'Publishing is off. Add --pages-repo OWNER/REPOSITORY to turn it on.'
         print(f'Open {url} to edit. {target} Press Ctrl+C to stop.\nProjects are kept in {shelf.own}', flush=True)
         if app:
@@ -841,6 +842,7 @@ def serve_team(shelf, password, port):
     SERVER = data
     with ThreadingHTTPServer(('0.0.0.0', port), Handler) as server:
         server.desk = Desk(shelf, None, ['headset'], members)   # a headset opens tours from the server's own address
+        threading.Thread(target=packs.prepare, daemon=True).start()
         print(f'Studio for your team is ready on port {server.server_port}. Data folder: {data}', flush=True)
         until_stopped(server)
 

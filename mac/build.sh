@@ -47,7 +47,8 @@ git ls-files -z build.py LICENSE drafttour projects/_starter projects/lagoon-apa
 clang++ -arch "$arch" -O3 -std=c++17 -pthread drafttour/render/trace.cpp -o "$inside/trace"
 py="$inside/python/bin/python3.13"
 "$py" -m compileall -q --invalidation-mode unchecked-hash "$lib" "$inside/program" >/dev/null || true
-(cd "$inside/program" && "$py" -s -E -B build.py --help >/dev/null)
+# The models of the collections are not in git. The app gets them inside it, so it never has to download one.
+(cd "$inside/program" && "$py" -s -E -B -m drafttour.packs --into drafttour/library && "$py" -s -E -B build.py --help >/dev/null)
 
 echo "App"
 swiftc -O ${check:+-D CHECK} -target "$arch-apple-macos14.0" mac/DraftTour.swift -o "$app/Contents/MacOS/DraftTour"
