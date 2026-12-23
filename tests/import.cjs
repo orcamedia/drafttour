@@ -13,7 +13,7 @@ function node(id){
 node('catalogShelves').children=['All','Originals','Favourites','Recent'].map(textContent=>({textContent,setAttribute(){}}));
 const pixels=fs.readFileSync(process.argv[4].replace('.png','.rgba'));
 const canvas={getContext:()=>({fillRect(){},drawImage(){},getImageData:()=>({data:pixels})})};
-const context=vm.createContext({
+const context=vm.createContext({AbortController,
   localStorage:{getItem(k){return this[k]??null;},setItem(k,v){this[k]=v;}},
   IntersectionObserver:class{
     constructor(callback){this.callback=callback;this.targets=new Set();}

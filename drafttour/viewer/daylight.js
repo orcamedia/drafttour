@@ -76,7 +76,8 @@ function createDaylight(T,scene,width,depth,height,resolution){
 function reflectionStudio(T,rend){
   const e = new T.Scene(), add = (c, w, h, l, x, y, z) => { const m = new T.Mesh(new T.BoxGeometry(w, h, l), new T.MeshBasicMaterial({ color: c, side: T.BackSide })); m.material.color.multiplyScalar(w > 9 ? 1 : 7); if (w < 9) m.material.side = T.FrontSide; m.position.set(x, y, z); e.add(m); };
   add(0x8d8880, 10, 5, 10, 0, 0, 0); add(0xffffff, 6, .1, 1, 0, 2.3, -2); add(0xffffff, 6, .1, 1, 0, 2.3, 2); add(0xfff4e4, .1, 3, 6, -4.8, 0, 0);
-  const pm = new T.PMREMGenerator(rend); const target = pm.fromScene(e, .04); pm.dispose();
+  const Generator = rend.isWebGPURenderer ? T.WebGPUPMREMGenerator : T.PMREMGenerator;
+  const pm = new Generator(rend); const target = pm.fromScene(e, .04); pm.dispose();
   for(const mesh of e.children){mesh.geometry.dispose();mesh.material.dispose();}
   return target;
 }

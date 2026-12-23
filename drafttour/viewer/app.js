@@ -1,5 +1,5 @@
-{ // Floor plan viewer, shared by every project. Everything about the building comes from PLAN (plan-data.js), in mm: x right, d down. World is metres: x, y up, z = d.
-const $ = i => document.getElementById(i), T = THREE, M = v => v / 1000, stage = $('stage'), cv = $('c');
+window.tourReady = (async () => { // Floor plan viewer, shared by every project. Everything about the building comes from PLAN (plan-data.js), in mm: x right, d down. World is metres: x, y up, z = d.
+const $ = i => document.getElementById(i), T = THREE, M = v => v / 1000, stage = $('stage');
 const ft = mm => { const t = Math.round(mm / 25.4 * 10); return `${Math.floor(t / 120)}' ${(t % 120 / 10).toFixed(1)}"`; };
 const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
@@ -11,20 +11,27 @@ const posed = (pose, [x, d]) => { if (!pose) return [x, d]; const t = pose[2] * 
 const CX = M(X) / 2, CZ = M(Y) / 2, SIZE = Math.max(M(X), M(Y)), E = PLAN.extent;
 const roomAt = (x, d) => F.rooms.find(r => r.poly ? within(r.poly, x, d) : r.rects.some(q => x >= q[0] && x <= q[2] && d >= q[1] && d <= q[3]));
 
-// ---------- renderer, light
-let rend;
-try { rend = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); }
-catch (e) { $('say').textContent = 'This browser could not start 3D graphics. Try another browser or device.'; throw e; }
-rend.setPixelRatio(Math.min(devicePixelRatio, 2)); rend.shadowMap.type = T.PCFShadowMap;
-rend.shadowMap.autoUpdate = false; rend.toneMapping = T.ACESFilmicToneMapping;
-const scene = new T.Scene(), cam = new T.PerspectiveCamera(40, 1, .05, 300);
-let dirty = true; const redraw = sh => { dirty = true; if (sh) rend.shadowMap.needsUpdate = true; };
-const lighting = {...lightDefaults, ...PLAN.lighting};
-scene.environment = reflectionStudio(T,rend).texture;
-
 // ---------- building and furniture (scene.js), coloured here and lit by the baked light when there is one
 const shared = {}; for (const f of FL) { f.SC = buildScene(T, { ...f.P, items: ownItems(f.P.items, f.P.doors, f.P.doorH) }); f.TH = buildThings(T, f.P, MODELS, shared); f.more = f.TH.reduce((a, t) => a + t.p.n, 0); f.total = f.SC.parts.reduce((a, p) => a + p.geo.attributes.position.count, 0); }
 const SC = FL[0].SC, BAKED = typeof LIGHT !== 'undefined' && LIGHT && FL.every(f => LIGHT[f.i]?.n === f.total && (LIGHT[f.i].m || 0) === f.more), KL = BAKED ? LIGHT[0].top * Math.PI : 0;
+
+// ---------- renderer, light
+let rend, environment;
+// The bake injects GLSL, and immersive WebXR sessions need the WebGL path.
+const immersive = navigator.xr?.isSessionSupported && await navigator.xr.isSessionSupported('immersive-vr').catch(() => false);
+try { ({renderer:rend, environment} = await createRenderer($('c'), {studio:true, webgl:BAKED || immersive})); }
+catch (e) { $('say').textContent = 'This browser could not start 3D graphics. Try another browser or device.'; throw e; }
+const cv = rend.domElement;
+rend.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new T.Scene(), cam = new T.PerspectiveCamera(40, 1, .05, 300);
+let dirty = true; const redraw = sh => { dirty = true; if (sh) rend.shadowMap.needsUpdate = true; };
+const lighting = {...lightDefaults, ...PLAN.lighting};
+scene.environment = environment.texture;
+// The node renderer clips descendants of a ClippingGroup.
+const building = rend.isWebGPURenderer ? new T.ClippingGroup() : scene;
+if (building !== scene) scene.add(building);
+const clip = rend.isWebGPURenderer ? building : rend;
+
 if (BAKED) for (const f of FL) f.L = LIGHT[f.i];
 if (BAKED) { // read the light maps inside each surface only: at its edge the map next to it would show as a dotted line
   for (const n of ['uv_pars_vertex', 'uv_pars_fragment']) T.ShaderChunk[n] = T.ShaderChunk[n].replace('varying vec2 vLightMapUv;', n === 'uv_pars_vertex' ? 'centroid out vec2 vLightMapUv;' : 'centroid in vec2 vLightMapUv;');
@@ -37,13 +44,13 @@ if (BAKED) { // read the light maps inside each surface only: at its edge the ma
 #endif
 	radiance *= min( 1.0, dot( irradiance, vec3( .1, .17, .05 ) ) );
 #endif`; }
-const daylight = BAKED ? null : createDaylight(T,scene,M(X),M(Y),Math.max(...FL.map(f=>f.y+Math.max(M(f.P.ceil),...(f.P.rises||[]).flatMap(r=>r.slice(4)).map(M)))),Math.min(4096,rend.capabilities.maxTextureSize));
+const daylight = BAKED ? null : createDaylight(T,scene,M(X),M(Y),Math.max(...FL.map(f=>f.y+Math.max(M(f.P.ceil),...(f.P.rises||[]).flatMap(r=>r.slice(4)).map(M)))),Math.min(4096,textureLimit(rend)));
 rend.shadowMap.enabled = !!daylight;
 const lm = (n, { maps, L } = now) => { if (!BAKED) return null; n = L[n] ? n : n.replace('0', ''); if (!maps[n]) { const t = maps[n] = new T.Texture(); t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.channel = 1; t.anisotropy = 4; if (n.startsWith('atlas')) { t.generateMipmaps = false; t.minFilter = T.LinearFilter; } } return maps[n]; };
 
 // painted textures, sized in metres
 let now = FL[0]; // the floor being put together
-let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, aniso = rend.capabilities.getMaxAnisotropy();
+let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, aniso = rend.capabilities?.getMaxAnisotropy() ?? rend.getMaxAnisotropy();
 const tex = (w, h, f, sx, sy) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = aniso; if (sx) { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / sx, 1 / sy); } return t; };
 const grain = (g, x, y, w, h, n, rgb) => { g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); for (let i = 0; i < n; i++) { const a = y + rnd() * h, b = rnd() * h * .14; rnd(); g.strokeStyle = `rgba(${rgb},${.03 + rnd() * .1})`; g.lineWidth = .6 + rnd() * 2.2; g.beginPath(); g.moveTo(x, a); g.bezierCurveTo(x + w * .3, a + b, x + w * .6, a - b, x + w, a + b * .4); g.stroke(); } g.restore(); };
 const mottle = (g, w, h, n, k) => { for (let i = 0; i < n; i++) { const x = rnd() * w, y = rnd() * h, r = 20 + rnd() * 110, c = rnd() > .5 ? '255,255,255' : '120,104,84'; for (const a of [-w, 0, w]) for (const b of [-h, 0, h]) { const X0 = x + a, Y0 = y + b; if (X0 + r < 0 || X0 - r > w || Y0 + r < 0 || Y0 - r > h) continue; const q = g.createRadialGradient(X0, Y0, 0, X0, Y0, r); q.addColorStop(0, `rgba(${c},${k})`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(X0 - r, Y0 - r, 2 * r, 2 * r); } } };
@@ -70,7 +77,7 @@ const shapeOf = (r, holes = []) => { const P = q => q.map(p => new T.Vector2(M(p
 const FULL = [[0, 0], [1, 0], [1, 1], [0, 1]], fan = p => { const c = p.cut || FULL, out = []; for (let i = 2; i < c.length; i++) out.push(c[0], c[i - 1], c[i]); return out; }; // the triangles of a panel
 const sheet = (g, shapes, y, up, mat, shadow) => { const [h, hx, hz] = y.length ? y : [y, 0, 0], k = (up ? 1 : -1) / Math.hypot(hx, 1, hz), P = [], N = [], U = [], L = []; for (const s of shapes) { const q = new T.ShapeGeometry(s), a = q.attributes.position, ix = q.index.array; for (let i = 0; i < ix.length; i += 3) { const t = [0, 1, 2].map(k => [a.getX(ix[i + k]), a.getY(ix[i + k])]), cw = (t[1][0] - t[0][0]) * (t[2][1] - t[0][1]) - (t[1][1] - t[0][1]) * (t[2][0] - t[0][0]) > 0; if (cw === up) t.reverse(); for (const [x, z] of t) { P.push(x, h + hx * x + hz * z, z); N.push(-hx * k, k, -hz * k); U.push(x, z); L.push((x + .1) / now.SC.span, (z + .1) / now.SC.span); } } } return add(g, geoOf([['position', new Float32Array(P), 3], ['normal', new Float32Array(N), 3], ['uv', new Float32Array(U), 2], ['uv1', new Float32Array(L), 2]]), mat, shadow); };
 const whole = polys => polys.map(p => shapeOf(p[0], p.slice(1))), plain = c => new T.MeshBasicMaterial({ color: c, toneMapped: false });
-const raise = f => { now = f; f.fittings = liveFittings(f.SC.lights); const { P, SC, total } = f, CEIL = P.ceil, root = new T.Group(); root.position.y = f.y; scene.add(root); for (const n of ['base', 'style', 'ceil', 'top', 'cap', 'slab']) root.add(f.g[n] = new T.Group());
+const raise = f => { now = f; f.fittings = liveFittings(f.SC.lights); const { P, SC, total } = f, CEIL = P.ceil, root = new T.Group(); root.position.y = f.y; building.add(root); for (const n of ['base', 'style', 'ceil', 'top', 'cap', 'slab']) root.add(f.g[n] = new T.Group());
 const finish = (key, light, fallback) => {
   const s = P.finishes?.[key];
   if (!s) return fallback();
@@ -100,14 +107,14 @@ if (P.slab) { sheet('slab', whole(P.slab.polys), -.012, true, plain('#cfc8bc'), 
 if (!f.i) { const k = 1024 / (SIZE * 1.3), o = SIZE * .15, t = tex(1024, 1024, g => { g.filter = 'blur(14px)'; g.fillStyle = 'rgba(30,26,20,.5)'; g.beginPath(); P.outline.forEach((p, i) => g[i ? 'lineTo' : 'moveTo']((M(p[0]) + o) * k, (M(p[1]) + o) * k)); g.fill(); }), g = new T.PlaneGeometry(SIZE * 1.3, SIZE * 1.3); g.rotateX(-Math.PI / 2); g.translate(SIZE * .5, -.03, SIZE * .5); add('top', g, new T.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, opacity: .55 }), false).renderOrder = -1; }
 };
 FL.forEach(raise); scene.updateMatrixWorld(true);
-const DOORS = setupDoors(T, FL, scene, { M, posed, lit, baked: BAKED });
+const DOORS = setupDoors(T, FL, building, { M, posed, lit, baked: BAKED });
 
 // load the light images, then start drawing
 const colours = async (src, n) => { const i = await image(src), c = document.createElement('canvas'), V = new Uint8Array(n * 3); c.width = i.width; c.height = i.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; for (let k = 0; k < n; k++) for (let j = 0; j < 3; j++) V[k * 3 + j] = d[k * 4 + j]; return V; };
 const ready = Promise.all(waiting).then(() => BAKED ? Promise.all(FL.flatMap(f => [...['atlas', 'atlas0', 'floor', 'floor0', 'ceil'].filter(n => f.L[n]).map(async n => { const t = lm(n, f); t.image = await image(f.L[n]); t.needsUpdate = true; }), colours(f.L.small, f.total).then(V0 => { f.VL = V0; for (const [V, to, from, n] of f.vAttr) V.set(f.VL.subarray(from, from + n), to); }), ...(f.more ? [colours(f.L.things, f.more).then(all => { for (const [V, o] of f.tLight) V.set(all.subarray(o * 3, o * 3 + V.length)); })] : [])])) : null);
 
 // ---------- dimensions lying on the ground
-const dimG = new T.Group(); scene.add(dimG);
+const dimG = new T.Group(); building.add(dimG);
 const css = v => { const s = document.createElement('i'); s.style.color = `var(${v})`; document.body.append(s); const c = getComputedStyle(s).color; s.remove(); return c; };
 const DK = Math.max(E[2] - E[0], E[3] - E[1]) / 18700; // text and tick size follow the size of the drawing
 const drawDims = () => { const list = F.P.dims; dimG.position.y = F.y; for (const o of dimG.children) { o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); } dimG.clear(); if (!list.length) return redraw(); const ink = css('--ink'), ac = css('--ac'), L = [], LI = [], seg = (a, b, c, d, i) => i ? LI.push(M(a), .02, M(b), M(c), .02, M(d)) : L.push(M(a), 0, M(b), M(c), 0, M(d)), flat = line && mode === 'plan', n = list.length, H = 128;
@@ -190,7 +197,7 @@ const apply = () => { const w = mode === 'walk', ln = line && mode === 'plan'; d
   $('walk').hidden = !w; $('tools').hidden = w; $('bLine').hidden = mode !== 'plan'; $('bLine').setAttribute('aria-pressed', line); $('bMeas').setAttribute('aria-pressed', meas); cv.classList.toggle('measure', meas); $('draw').toggleAttribute('hidden', !ln);
   for (const i of ['tDim', 'tLab', 'tLow']) $(i).disabled = w; $('tSty').disabled = ln; $('tLow').disabled ||= ln;
   const low = $('tLow').checked && !w, sty = $('tSty').checked; showFloors(); DOORS.show(w); for (const f of FL) for (const m of f.leaf) m.visible = !w && f.g.base.visible; document.querySelectorAll('#floors button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.f === F.i)); dimG.visible = $('tDim').checked && !w;
-  rend.clippingPlanes = low ? [new T.Plane(new T.Vector3(0, -1, 0), F.y + .9)] : MANY && !w ? [new T.Plane(new T.Vector3(0, -1, 0), F.y + M(F.P.ceil) + .15)] : []; if (BAKED) for (const f of FL) for (const [m, n] of f.swap) m.lightMap = lm(sty ? n : n + '0', f);
+  clip.clippingPlanes = low ? [new T.Plane(new T.Vector3(0, -1, 0), F.y + .9)] : MANY && !w ? [new T.Plane(new T.Vector3(0, -1, 0), F.y + M(F.P.ceil) + .15)] : []; if (BAKED) for (const f of FL) for (const [m, n] of f.swap) m.lightMap = lm(sty ? n : n + '0', f);
   daylight?.update(PLAN.sun,lighting,w,F.fittings,F.y);
   rend.toneMappingExposure = w ? glowHere() : lighting.exposure * (BAKED ? 1.2 : 1);
   scene.background = w ? daylightSky(T,lighting) : null;
@@ -298,7 +305,7 @@ const step = dt => { if (goal) { goal.t = Math.min(1, goal.t + dt / .9); const e
     dirty = true;
   }
 };
-const quality = setupQuality({ rend, daylight, select: $('quality'), redraw, most: Math.min(4096, rend.capabilities.maxTextureSize) });
+const quality = setupQuality({ rend, daylight, select: $('quality'), redraw, most: Math.min(4096, textureLimit(rend)) });
 let last = 0; const frame = t => { const dt = Math.min(.05, (t - last) / 1000); last = t; if (rend.xr.isPresenting) { requestAnimationFrame(frame); return; } step(dt); if (quality.frame(t, dirty)) { dirty = false; aim(); rend.render(scene, cam); overlay(); } requestAnimationFrame(frame); };
 me.yaw = face(...PLAN.start.look); if (!FL.some(f => f.P.items.some(i => i.added))) $('tSty').parentElement.hidden = true; if (!FL.some(f => f.P.dims.length)) $('tDim').parentElement.hidden = true;
 // ---------- virtual reality (vr.js)
@@ -326,4 +333,4 @@ window.__kit = { vr: vr.state, quality: quality.state, floors: FL.map(f => f.P.t
   ahead: () => { aim(); const list = FL.filter(f => f.g.base.visible).flatMap(f => ['base', 'style', 'ceil'].flatMap(n => f.g[n].children.filter(m => m.visible && !m.material.transparent))), q = [[0, 0], [-.35, 0], [.35, 0], [0, -.3]].map(([x, y]) => { ray.setFromCamera({ x, y }, cam); return ray.intersectObjects(list, false)[0]?.distance ?? 99; }); return Math.max(...q); },
   tour: () => { setMode('tour'); const bad = new Set(); let n = 0, p = [me.x, me.d]; for (; tour && n < 20000; n++) { step(.05); if (Math.hypot(me.x - p[0], me.d - p[1]) > 250) bad.add(`the tour jumps near ${Math.round(me.x)}, ${Math.round(me.d)} because there is no way through on foot`); if (!climb && !ok(me.x, me.d)) bad.add(`the tour goes through something near ${Math.round(me.x / 100) * 100}, ${Math.round(me.d / 100) * 100}`); p = [me.x, me.d]; } if (routeError) bad.add(routeError); return { bad: [...bad], done: !tour && !routeError, seconds: n * .05 }; } };
 ready.then(() => { if (BAKED) DOORS.light(); say(''); apply(); drawDims(); requestAnimationFrame(frame); }, () => say('The light images could not be read. Reload the page to try again.'));
-}
+})();

@@ -233,7 +233,8 @@ def gallery(name, folder, shots):
         mime = 'jpeg' if shot['pano'] else 'png'
         views.append(dict(shot, url=f'data:image/{mime};base64,{data}'))
     payload = json.dumps(dict(name=name, views=views)).replace('<', r'\u003c')
-    three = (HERE.parent/'vendor/three.min.js').read_text(encoding='utf-8') if any(s['pano'] for s in shots) else ''
+    from ..web import three_script
+    three = three_script() if any(s['pano'] for s in shots) else ''
     page = (HERE/'gallery.html').read_text(encoding='utf-8').replace('/* three */', three).replace('/* data */', payload)
     (folder/'gallery.html').write_text(page, encoding='utf-8')
 

@@ -282,6 +282,8 @@ function showMaterials(open){
   }
   (open?$('closeMaterials'):$('browseMaterials')).focus({preventScroll:true});
 }
+const textureDrop=e=>e.dataTransfer.files.length&&
+    ![...e.dataTransfer.files].some(f=>/\.(glb|gltf|dxf|pdf)$/i.test(f.name));
 function setupMaterials(){
   setupThemes();
   $('browseMaterials').onclick=()=>showMaterials(true);
@@ -316,8 +318,6 @@ function setupMaterials(){
   };
   $('saveSampleName').onclick=()=>editSample(false);
   $('removeSample').onclick=()=>editSample(true);
-  const textureDrop=e=>e.dataTransfer.files.length&&
-    ![...e.dataTransfer.files].some(f=>/\.(glb|gltf|dxf|pdf)$/i.test(f.name));
   $('materials').ondragover=e=>{
     if(!e.dataTransfer.types.includes('Files'))return;
     e.preventDefault();e.stopPropagation();$('dropShade').hidden=true;
@@ -329,6 +329,9 @@ function setupMaterials(){
     e.preventDefault();e.stopPropagation();$('materials').ondragleave();
     $('dropShade').hidden=true;uploadTextures([...e.dataTransfer.files]);
   };
+  bindFinishDrops();
+}
+function bindFinishDrops(){
   for(const [target,key] of [[canvas,null],...Object.entries(finishTargets).map(([k,id])=>[$(id),k])]){
     target.ondragover=e=>{
       if(!dragFinish&&!(materialsOpen&&e.dataTransfer.types.includes('Files')))return;

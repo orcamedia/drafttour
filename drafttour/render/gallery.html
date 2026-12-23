@@ -24,11 +24,11 @@ footer{justify-content:center;color:#d6dfde}
 <script>/* three */</script>
 <script>
 const gallery=/* data */;
-const byId=id=>document.getElementById(id), menu=byId('view'), canvas=byId('sphere'), photo=byId('photo');
+const byId=id=>document.getElementById(id), menu=byId('view'), photo=byId('photo');
 const views=gallery.views;
 document.title=byId('title').textContent=gallery.name;
 views.forEach(({name,pano,floor},i)=>menu.add(new Option([floor,name,pano?'360°':'Still'].filter(Boolean).join(' · '),i)));
-let renderer,camera,scene,material,yaw=0,pitch=0,drag,version=0;
+let canvas=byId('sphere'),starting,renderer,camera,scene,material,yaw=0,pitch=0,drag,version=0;
 function paint(){
   if(!renderer||canvas.hidden||!canvas.clientHeight)return;
   const w=canvas.clientWidth,h=canvas.clientHeight;
@@ -39,8 +39,10 @@ function paint(){
   camera.lookAt(-Math.cos(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.sin(yaw)*Math.cos(pitch));
   renderer.render(scene,camera);
 }
-function init(){
-  renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+async function init(){
+  ({renderer}=await createRenderer(canvas,{alpha:false}));
+  canvas=renderer.domElement;
+  bindPanorama();
   renderer.setPixelRatio(Math.min(2,devicePixelRatio));
   camera=new THREE.PerspectiveCamera(75,1,.1,10);
   scene=new THREE.Scene();
@@ -48,7 +50,7 @@ function init(){
   const ball=new THREE.SphereGeometry(5,96,64).scale(-1,1,1);
   scene.add(new THREE.Mesh(ball,material));
 }
-function show(i){
+async function show(i){
   const item=views[i],token=++version;
   menu.selectedIndex=i;
   const save=byId('save');
@@ -62,10 +64,11 @@ function show(i){
   function flat(){
     if(token!==version)return;
     photo.src=item.url;photo.hidden=false;canvas.hidden=byId('reset').hidden=true;
-    byId('help').textContent='Flat 360° image · Interactive viewing requires WebGL';
+    byId('help').textContent='Flat 360° image · Interactive viewing requires WebGPU or WebGL 2';
   }
   try{
-    if(!renderer)init();
+    if(!renderer)await (starting??=init());
+    if(token!==version)return;
     yaw=pitch=0;camera.fov=75;
     new THREE.TextureLoader().load(item.url,map=>{
       if(token!==version){map.dispose();return;}
@@ -74,21 +77,23 @@ function show(i){
     },undefined,flat);
   }catch{flat();}
 }
-canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=e;};
-canvas.onpointermove=e=>{
-  if(!drag||e.pointerId!==drag.pointerId)return;
-  const rate=camera.fov*Math.PI/180/canvas.clientHeight;
-  yaw-=(e.clientX-drag.clientX)*rate;pitch+=(e.clientY-drag.clientY)*rate;drag=e;paint();
-};
-canvas.onlostpointercapture=e=>{if(drag?.pointerId===e.pointerId)drag=null;};
-canvas.onwheel=e=>{e.preventDefault();camera.fov=Math.max(35,Math.min(105,camera.fov+e.deltaY*.04));paint();};
-canvas.onkeydown=e=>{
-  if(!e.key.startsWith('Arrow'))return;
-  yaw+=.14*((e.key==='ArrowRight')-(e.key==='ArrowLeft'));
-  pitch+=.14*((e.key==='ArrowUp')-(e.key==='ArrowDown'));
-  e.preventDefault();paint();
-};
-byId('reset').onclick=()=>{yaw=pitch=0;camera.fov=75;paint();};
+function bindPanorama(){
+  canvas.onpointerdown=e=>{if(!camera)return;canvas.setPointerCapture(e.pointerId);drag=e;};
+  canvas.onpointermove=e=>{
+    if(!drag||e.pointerId!==drag.pointerId)return;
+    const rate=camera.fov*Math.PI/180/canvas.clientHeight;
+    yaw-=(e.clientX-drag.clientX)*rate;pitch+=(e.clientY-drag.clientY)*rate;drag=e;paint();
+  };
+  canvas.onlostpointercapture=e=>{if(drag?.pointerId===e.pointerId)drag=null;};
+  canvas.onwheel=e=>{e.preventDefault();camera.fov=Math.max(35,Math.min(105,camera.fov+e.deltaY*.04));paint();};
+  canvas.onkeydown=e=>{
+    if(!e.key.startsWith('Arrow'))return;
+    yaw+=.14*((e.key==='ArrowRight')-(e.key==='ArrowLeft'));
+    pitch+=.14*((e.key==='ArrowUp')-(e.key==='ArrowDown'));
+    e.preventDefault();paint();
+  };
+}
+byId('reset').onclick=()=>{if(!camera)return;yaw=pitch=0;camera.fov=75;paint();};
 byId('back').hidden=byId('next').hidden=views.length<2;
 byId('back').onclick=()=>show((menu.selectedIndex+views.length-1)%views.length);
 byId('next').onclick=()=>show((menu.selectedIndex+1)%views.length);

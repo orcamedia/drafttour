@@ -43,7 +43,7 @@ const pieceLabel=name=>{
   return DATA.catalog[name]?.name||plain[0].toUpperCase()+plain.slice(1).replaceAll('_',' ');
 };
 
-// Render the actual packaged meshes once. Keep the plan symbol if WebGL is unavailable.
+// Render the actual packaged meshes once. Keep the plan symbol if 3D is unavailable.
 const pendingCards=new Set();
 let catalogRenderer,renderingCards=false;
 const catalogObserver=typeof IntersectionObserver==='undefined'?null:new IntersectionObserver(entries=>{
@@ -60,7 +60,7 @@ async function renderCatalog(){
   const T=THREE;
 
   try{
-    const gl=catalogRenderer??=new T.WebGLRenderer({alpha:true,antialias:true});
+    const gl=catalogRenderer??=(await createRenderer(document.createElement('canvas'))).renderer;
     gl.setSize(320,240);
     const world=new T.Scene(), key=new T.DirectionalLight(0xfff6e9,2);
     key.position.set(3,5,4);

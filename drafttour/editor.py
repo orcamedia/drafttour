@@ -63,7 +63,7 @@ def write(m, out, studio=None, home=None, profile=None):
         data['studio'] = studio
     else:
         data['viewer'] = dict(page=web.template(), scripts=web.viewer_scripts())
-    parts = [(HERE / 'vendor/three.min.js').read_text(encoding='utf-8'), (HERE / 'viewer/scene.js').read_text(encoding='utf-8'), web.daylight(),
+    parts = [web.three_script(), (HERE / 'viewer/scene.js').read_text(encoding='utf-8'), web.daylight(),
              (HERE / 'viewer/finishes.js').read_text(encoding='utf-8'), (HERE / 'viewer/things.js').read_text(encoding='utf-8'),
              'const DATA=' + json.dumps(data, default=str, allow_nan=False).replace('<', r'\u003c')[:-1] + ',"library":' + models.script(library) + '};',
              *(file.read_text(encoding='utf-8') for _, file in scripts())]
