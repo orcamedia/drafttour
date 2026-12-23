@@ -26,7 +26,7 @@ KEYS = dict(
     floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions items rooms labels dimensions '
           'context services fittings finishes stairs lifts', wall='path thickness height', stairs='at up shape turn width leave',
     door='at line thickness hinge swing slide fold double inset outside glass', window='at line thickness sill head glazed joints', hood='at sill head',
-    partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs computer angle model above', fitting='type at line length height along', service='type at line label',
+    partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs computer angle model above', fitting='type at line length height along width depth drop material', service='type at line label',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness photo', dim='across down between offset line from mm suffix tour_only', label='text at height to',
     context='lines rects arcs', reference='image mm_per_px origin_px', start='at look')
 
@@ -45,13 +45,23 @@ SERVICES = {
     'hot': ('Hot water', 'Plumbing', 'line', 'HW'),
     'waste': ('Waste pipe', 'Plumbing', 'line', 'DW'),
 }
-FITTINGS = dict(track='line', cove='line', pendant='at', downlight='at', aircon='at', panel='at')   # what each ceiling fitting needs
+# Services in the open under a ceiling without tiles: name, group on the drawings, code, then width and drop in mm when the plan gives none
+EXPOSED = {'duct': ('Air duct', 'Mechanical', 'AD', 300, 100), 'pipe': ('Pipe', 'Plumbing', 'PP', 60, 60), 'tray': ('Cable tray', 'Electrical', 'CT', 300, 250)}
+FITTINGS = dict(track='line', cove='line', pendant='at', downlight='at', aircon='at', panel='at', **dict.fromkeys(EXPOSED, 'line'))   # what each ceiling fitting needs
+LIGHTS = ('track', 'cove', 'pendant', 'downlight', 'panel')
 
 MATERIALS = re.findall(r"(\w+): \{ c: '#", (Path(__file__).parent / 'viewer/scene.js').read_text(encoding='utf-8'))
 
 
 class PlanError(Exception):
     pass
+
+
+def away(absent):
+    """What a plan says about the models of a collection that are not on this computer. absent: {name: its collection}."""
+    one = len(absent) == 1
+    return (f'{", ".join(sorted(absent))} {"is" if one else "are"} not on this computer yet, so a plain box stands in {"its" if one else "their"} place. '
+            f'{"It belongs" if one else "They belong"} to {" and ".join(sorted(set(absent.values())))}, which DraftTour downloads once, the next time it starts with a connection')
 
 
 def ft_in(mm):
@@ -184,6 +194,7 @@ def _parse_design(raw, path, home=None):
         if m.stairs:
             raise PlanError(f'{path}: stairs need a floor to lead to. Write the plan as floors: (see projects/_starter/plan.yaml)')
         m.floors, m.level, m.elevation, m.title = [m], 0, 0, ''
+        m.warnings += low_hung(m)
         return m
     own = set(KEYS['floor'].split()) - {'name', 'ceiling', 'door_height'}
     lost = sorted(own & set(raw))
@@ -226,6 +237,7 @@ def _parse_design(raw, path, home=None):
     for i, m in enumerate(floors[1:], 1):
         if not floors[i - 1].stairs and not any(l.lo < i <= l.hi for l in shafts):
             m.warnings.append(f'{m.title}: no stairs lead here and no lift stops here, so visitors cannot get here. Add stairs to {floors[i - 1].title}')
+    for f in floors: f.warnings += [f'{f.title}: {w}' for w in low_hung(f)]
     m = floors[0]
     m.floors = floors
     m.tour = raw.get('tour') or names
@@ -236,6 +248,17 @@ def _parse_design(raw, path, home=None):
     m.area = str(raw.get('area') or f'{sum(f.gross for f in floors):.0f} Sqm / {sum(f.gross for f in floors) * 10.7639:.0f} Sqft')
     m.notes = notes_of(raw)
     return m
+
+
+def low_hung(m):
+    """Warnings for what hangs in the open too low to walk under. Asked once every floor is read: a room open to the floor above has its ceiling up there."""
+    for f in m.fittings:
+        if 'drop' not in f: continue
+        thick = 70 if f['type'] == 'tray' else 210 if f['type'] == 'aircon' else f.get('depth', f['width'])
+        low = f.get('top', m.ceiling) - f['drop'] - thick
+        if low < 2000:
+            yield (f'{EXPOSED[f["type"]][0].lower() if f["type"] in EXPOSED else "air conditioner"} at {", ".join(f"{v:g}" for v in (f.get("line") or f["at"])[:2])}: '
+                   f'its underside is {low:g} mm above the floor. People need 2000 mm to walk under it')
 
 
 def notes_of(raw):
@@ -514,6 +537,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
                     bad.append(f'{w}: gaps must fit within the partition without overlapping')
                 previous = b
             m.partitions.append(NS(pose=pose, line=L, v=v, gaps=sorted(gaps), drawn=o.get('gaps_on_plan', True), thickness=o.get('thickness', 0)))
+    absent = {}                                            # models of a collection that are not on this computer: {name: its collection}
     for i, o in enumerate(raw.get('items') or []):
         w = f'item {i + 1}'
         if not keys(o, 'item', w, ('type', 'at')):
@@ -533,6 +557,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             except models.ModelError as e:
                 bad.append(f'{w} ({t}): model: {e}'); continue
             if 'height' in o: bad.append(f'{w} ({t}): units in a row keep their own height, so leave height out'); continue
+            absent |= {n: f['missing'] for n, f in files.items() if isinstance(f, dict) and f.get('missing')}
         elif o.get('model') is not None:
             try:
                 file = raw.get('custom_models', {}).get(str(o['model']))
@@ -542,6 +567,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             except models.ModelError as e:
                 bad.append(f'{w} ({t}): model: {e}'); continue
             if 'height' in o and o['height'] <= 0: bad.append(f'{w} ({t}): height must be more than 0'); continue
+            if got.get('missing'): absent[str(o['model'])] = got['missing']
         elif t in ('chair', 'decor'): bad.append(f'{w}: a {t} needs a model, such as {dict(chair="dining_chair", decor="slim_vase")[t]}'); continue
         if not nums(at, (2, 4) if t == 'plant' or got else 4, w): continue
         if 'size' in o and (not number(o['size']) or o['size'] <= 0):
@@ -595,6 +621,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
 
     if bad: stop()
     doors.in_partitions(m, raw.get('doors') or [], unary_union(m.wall_boxes + slanted))
+    if absent: warn.append(away(absent))
     solid_walls = unary_union(m.wall_boxes + slanted + [shape_of(w) for w in m.windows])
     m.slab = 300
     m.height = height or m.ceiling + m.slab
@@ -921,8 +948,19 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if need == 'line' and (o['line'][0] != o['line'][2] and o['line'][1] != o['line'][3] or o['line'][2] < o['line'][0] or o['line'][3] < o['line'][1]):
             bad.append(f'{w}: the line must run straight, from left to right or from top to bottom'); continue
         if o.get('along', 'across') not in ('across', 'down'): bad.append(f'{w}: along must be across or down'); continue
-        m.fittings.append({**{k: o[k] for k in ('type', need, 'length', 'height') if k in o}, **({'v': 1} if o.get('along') == 'down' else {})})
+        t, hangs = o['type'], {}                           # sizes of what hangs in the open
+        for k, most, fits in (('width', 3000, t in EXPOSED), ('depth', 2000, t == 'duct'), ('drop', 3000, t in EXPOSED or t == 'aircon'), ('material', 0, t in EXPOSED)):
+            if k not in o: continue
+            if not fits: bad.append(f'{w} ({t}): {k} is for {"a duct" if k == "depth" else "a duct, pipe or tray" + (" and an air conditioner that hangs down" if k == "drop" else "")}')
+            elif k == 'material':
+                if o[k] not in MATERIALS: bad.append(f'{w} ({t}): unknown material "{o[k]}". Available: {", ".join(MATERIALS)}')
+            elif not number(o[k]) or not (0 if k == 'drop' else 10) <= o[k] <= most: bad.append(f'{w} ({t}): {k} must be between {0 if k == "drop" else 10} and {most} mm')
+            hangs[k] = o[k]
+        if t in EXPOSED: hangs = dict(width=EXPOSED[t][3], drop=EXPOSED[t][4]) | hangs
+        m.fittings.append({**{k: o[k] for k in ('type', need, 'length', 'height') if k in o}, **({'v': 1} if o.get('along') == 'down' else {}), **hangs})
     stop()
+    if m.fittings and not any(f['type'] in LIGHTS for f in m.fittings):
+        warn.append('fittings: no lights are listed, so the ceilings have none. Lights are placed automatically only while the plan has no fittings')
     if raw.get('fittings') is None:                         # none given: tracks in larger rooms, downlights in small ones
         for r in m.rooms:
             if r.free_form:                                # spots on a grid that fits inside the shape

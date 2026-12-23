@@ -875,7 +875,7 @@ Export the plan to keep its applied finishes independently of the library.
 The YAML and tour include applied texture images, so anyone with the files
 can access them. Unused library samples stay in your browser.
 
-### Lay out electrical, plumbing and lighting services
+### Lay out electrical, plumbing, lighting and air services
 
 Choose **Services** beside **Dimensions** in the editor. Select a floor, then show all systems
 together or filter to one. Tap a tool and then the plan. For a route, tap both endpoints.
@@ -884,23 +884,33 @@ or vertical axis. Escape or **Cancel placement** discards a pending line.
 
 - **Electrical** includes outlets, switches, distribution boards, data points and cable routes.
 - **Plumbing** includes water points, drains, valves, hot and cold supplies and waste routes.
-- **Lighting** shows the current ceiling fittings. Add downlights, pendants, tracks, coves,
-  panels or AC units. Select a pendant to change its length, height or orientation.
+- **Lighting** shows the current ceiling lights. Add downlights, pendants, tracks, coves
+  or panels. Select a pendant to change its length, height or orientation.
+- **Mechanical** has AC units and air ducts.
+
+Air ducts, pipes and cable trays are for a ceiling without tiles, where the services stay in
+view. Each is in the group of its trade and shows in Walk and exported tours, hung from the
+ceiling on rods. Tap both ends. A run follows the nearest horizontal or vertical axis.
+Select one to set its width and how far its top hangs below the ceiling. A duct is round
+until you give it a depth. An AC unit sits in the ceiling until you give it a drop, which
+shows the whole unit hanging.
 
 Drag a symbol or a line endpoint, or enter coordinates in mm. Select an electrical or plumbing
 element to add a circuit name or note. Routes are independent straight segments. Repeat an
 endpoint to draw a bend. Moving a point does not move connected lines.
 
 **Download layout SVG** exports the visible systems on this floor with a key, counts and
-plan lengths. The DXF build includes separate layers **E-POWER**, **P-PIPE** and **E-LIGHT**.
-Turn them on in CAD. They start hidden to keep the architectural sheet clear. Electrical
-and plumbing are schematic annotations. The editor does not size circuits or pipes, calculate
-vertical runs or verify code compliance.
+plan lengths. The DXF build includes separate layers **E-POWER**, **P-PIPE**, **E-LIGHT** and
+**M-HVAC**. Turn them on in CAD. They start hidden to keep the architectural sheet clear.
+Ducts, pipes and trays are drawn at their width. Electrical and plumbing points and routes are
+schematic annotations. The editor does not size circuits, pipes or ducts, calculate vertical
+runs or verify code compliance.
 
-Electrical and plumbing edits leave automatic lights alone. Editing a light saves the current
-set as explicit `fittings`, which appear in Walk and exported tours. Only explicit fittings go
-into the DXF. Rebuild baked lighting after changing fixtures. Remove the `fittings` key from
-the floor in YAML to regenerate automatic lighting on the next build.
+Electrical and plumbing points and routes leave automatic lights alone. Editing a light, or
+adding an AC unit, duct, pipe or tray, saves the current set as explicit `fittings`, which
+appear in Walk and exported tours. Only explicit fittings go into the DXF. Rebuild baked
+lighting after changing fixtures. Remove the `fittings` key from the floor in YAML to
+regenerate automatic lighting on the next build.
 
 For a single storey use the top level of the plan. For several storeys put these lists inside each floor.
 
@@ -913,7 +923,13 @@ services:
 fittings:
   - {type: downlight, at: [1400, 1800]}
   - {type: track, line: [500, 2100, 3000, 2100]}
+  - {type: duct, line: [400, 1000, 4700, 1000], width: 350}
+  - {type: tray, line: [400, 3000, 3300, 3000]}
 ```
+
+A `duct`, `pipe` or `tray` takes `width`, `drop` (from the ceiling to its top) and `material`.
+Left out, a duct is 300 mm wide and hangs 100 mm down, a pipe 60 and 60, a tray 300 and 250.
+`depth` makes a duct rectangular. The build warns when one hangs lower than 2000 mm above the floor.
 
 ### Adjust sunlight and shadows
 
@@ -1414,7 +1430,9 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 - Put `~` before any room side that was scaled from an image, so it is shown as approximate.
 - Mark furniture that is not on the client's plan with `added: true`. It stays off the CAD drawing.
 - Ceiling fittings are placed automatically. To design them, use `fittings` (track, pendant, downlight, panel, cove,
-  aircon); the starter file shows each one.
+  aircon); the starter file shows each one. For a ceiling without tiles it can also hold what hangs in the open: `duct`,
+  `pipe` and `tray`, and an aircon with `drop`. Once you write `fittings`, list the lights too, because nothing is placed
+  automatically any more.
 - Set the look with `palette` and `sun`, and lift a dark room with `brightness`. The starter file explains them.
 - Set the firm's name, logo and disclaimer once on Studio's **Projects** page. They appear on the A3 sheet, the room schedule, the
   tour and the client packet of every project without details of its own, also when you run `build.py`. They are kept in
@@ -1459,6 +1477,8 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
   - `library/` has the models that come with the app. Models beyond this starter set are kept in
     [drafttour-assets](https://github.com/drafttour/drafttour-assets), which also has a copy of the 34 from Poly Haven with their credits.
     The [assets skill](.agents/skills/drafttour-assets/SKILL.md) tells an AI agent which model goes where
+  - `packs.py` keeps the models of a collection once on a computer, for every project there. `library/collections.json` names each
+    of them with its size and checksum. See [Models that are kept once](#models-that-are-kept-once)
 
 ## Where projects are kept
 
@@ -1476,6 +1496,22 @@ settings that start with `PLAN2TOUR_` still count.
 - On a Mac, the first start may ask whether Terminal may use your Documents folder. If it was refused, allow it under
   System Settings, Privacy & Security, Files and Folders.
 - If Documents is kept in iCloud or another cloud, so are your projects. Choose another folder if client plans may not be there.
+
+## Models that are kept once
+
+The 34 models from [Poly Haven](https://polyhaven.com) are a collection. DraftTour knows each of them by its checksum and needs
+the file once on a computer, for every project there. A plan names such a model, for example `armchair`, and holds no copy of it.
+
+- **The apps for Mac and Windows** have these models inside them and download nothing.
+- **Run from the source code,** DraftTour looks in `drafttour/library` first. A model that is not there is downloaded once from
+  [drafttour-assets](https://github.com/drafttour/drafttour-assets), the first time a plan or Studio needs one, together with
+  the others that are missing. They are kept in `Documents/DraftTour/collections`. For another place, set `DRAFTTOUR_COLLECTIONS`.
+- **Only the right file is used.** A file that is not exactly the one this version of DraftTour knows is refused, when it is
+  downloaded and when it is read.
+- **Without a connection,** a plain box of the model's size stands in for it, in the tour and in Studio's furniture list, and
+  the plan's warnings say which models these are. Everything else works, and DraftTour tries again the next time it starts.
+- **Before working without a connection,** run `.venv/bin/python -m drafttour.packs` once. It downloads what is missing.
+- **To never download,** set `DRAFTTOUR_OFF=download`.
 
 ## Run it for your team
 
