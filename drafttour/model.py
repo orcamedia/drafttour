@@ -26,7 +26,7 @@ KEYS = dict(
     floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions items rooms labels dimensions '
           'context services fittings finishes stairs lifts', wall='path thickness height', stairs='at up shape turn width leave',
     door='at line thickness hinge swing slide fold double inset outside glass', window='at line thickness sill head glazed joints', hood='at sill head',
-    partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs computer angle model above fronts left right depth corner splashback', fitting='type at line length height along width depth drop material', service='type at line label',
+    partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs computer angle model above fronts left right depth tall_depth corner splashback handles plinth under_lights', fitting='type at line length height along width depth drop material', service='type at line label',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness photo', dim='across down between offset line from mm suffix tour_only', label='text at height to',
     context='lines rects arcs', reference='image mm_per_px origin_px', start='at look')
 
@@ -642,10 +642,10 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             if got['triangles'] > models.HEAVY: warn.append(f'{w} ({t}): {o["model"]} has {got["triangles"]} triangles, which is slow on phones and headsets. Make it lighter with drafttour/library/shrink.py')
         if row:
             total, wide, k2 = sum(u[1] for u in row), b if r % 2 else a, 1
-            for k in ('depth', 'corner', 'splashback'):
+            for k in ('depth', 'tall_depth', 'corner', 'splashback', *cabinets.LOOK):
                 if k in o: opts[k] = o[k]
             if sides:
-                opts |= {k: {q: o[k][q] for q in ('overhang',) if q in o[k]} for k in sides}
+                opts |= {k: {q: o[k][q] for q in ('overhang', 'depth') if q in o[k]} for k in sides}
                 k1, k2 = cabinets.fit(wide, a if r % 2 else b, opts, dict(main=total, **{k: sum(u[1] for u in q[0]) for k, q in sides.items()}))
                 if min(k1, k2) < .3: bad.append(f'{w} ({t}): the place is too small for its corners and units'); continue
                 if not .87 < k2 < 1.15: warn.append(f'{w} ({t}): the units along its sides are stretched to {k2:.0%} of their width. Change the depth of the place')
