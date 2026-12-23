@@ -60,6 +60,18 @@
   const drawn=buildThings(THREE,{items:tourData().floors[0].items.slice(-1),palette:{}},library);
   assert.ok(drawn.some(t=>t.p.c==='#efe9dd'));assert.ok(drawn.every(t=>t.p.n===t.geo.attributes.position.count));
   while(yaml()!==sized)$('undo').click();
+  // what a unit is made with
+  $('cabNew').click();
+  change({base:0},'drawer_unit+gas_hob');change({top:0},'wall_unit+hood');change({base:2},'tower+black_doors');change({top:1},'wall_unit+glass_doors');change({top:3},'wall_unit+open_shelves');
+  assert.ok(rows.innerHTML.includes('value="drawer_unit+gas_hob" selected'));
+  change({wide:0},'450');submit();assert.equal(dialog.open,true);change({wide:0},'900'); // too narrow for a hob
+  submit();assert.equal(dialog.open,false);
+  const made=current().obj;
+  assert.deepEqual(plain(made.model),[{unit:'drawer_unit',width:900,with:'gas_hob'},'sink_unit',{unit:'fridge',height:2220,with:'black_doors'},'base_unit']);
+  assert.deepEqual(plain(made.above),[{unit:'wall_unit',width:900,with:'hood'},{unit:'wall_unit',with:'glass_doors'},900,{unit:'wall_unit',with:'open_shelves'}]);
+  assert.ok(symbol(current()).includes('a66'));
+  const same=yaml();$('cabEdit').click();submit();assert.equal(yaml(),same);
+  while(yaml()!==sized)$('undo').click();
   // joined around corners
   const shape=v=>{$('cabShape').value=v;$('cabShape').onchange();},tab=side=>$('cabSides').onclick({target:{dataset:{side}}}),type=(id,v)=>{$(id).value=v;$(id).oninput();};
   $('cabNew').click();shape('both');
