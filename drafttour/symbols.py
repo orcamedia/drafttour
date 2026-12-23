@@ -45,8 +45,11 @@ def desk(w, l, o):
     pc = [[(-225, -50), (-45, -50), (-45, -220), (-165, -220), (-225, -270)],
           [(15, -230), (135, -110), (385, -380), (265, -500)], [(95, -240), (150, -190), (310, -370), (255, -420)],
           [(175, -90), (235, -35), (500, -310), (440, -365)]]
+    k = dict(left=-1, right=1).get(o.get('drawers'), 0)     # a unit of three drawers under one end, and the person sits further to the other
+    a, b = sorted((k * w / 2, k * (w / 2 - 300)))
+    unit = [rect(a, -t, b, t), *(line(a, t - 2 * t * n / 3, b, t - 2 * t * n / 3) for n in (1, 2))] if k else []
     return 'A-FURNITURE', [rounded(-w / 2, -t, w / 2, t, 70)], \
-        [*(poly(*[(x, y + t) for x, y in p]) for p in pc if l >= 550 and w >= 1050), *chair(-5, -t)]
+        [*(poly(*[(x, y + t) for x, y in p]) for p in pc if l >= 550 and w >= 1050 and not k), *unit, *chair(-5 - 150 * k, -t)]
 
 
 def bench(w, l, o):
@@ -143,13 +146,18 @@ def kitchen(w, l, o):
     return 'A-JOINERY', [box(w, l)], out
 
 
+def locker(w, l, o):
+    n = max(1, round(w / 600))                              # a door about every 600 mm, as the tour shows them
+    return 'A-JOINERY', [box(w, l)], [line(-w / 2 + w * i / n, -l / 2, -w / 2 + w * i / n, l / 2) for i in range(1, n)]
+
+
 def plant(w, l, o):
     return 'A-FURNITURE', [('c', 0, 0, w / 2)], [line(-w / 2, 0, w / 2, 0), line(0, -w / 2, 0, w / 2)]
 
 
 SYMBOLS = dict(desk=desk, bench=bench, sofa=sofa, coffee_table=coffee_table, table=table, basin=basin, wc=wc, bed=bed,
                plant=plant, counter=plain('A-JOINERY'), kitchen=kitchen, shelf=plain('A-JOINERY', True),
-               cupboard=plain('A-JOINERY', True), cabinet=kitchen, rug=plain('A-FURNITURE'), box=plain('A-FURNITURE'), bar=bar, fridge=plain('A-JOINERY', True), divider=plain('A-WORKSTATION'),
+               cupboard=plain('A-JOINERY', True), locker=locker, cabinet=kitchen, rug=plain('A-FURNITURE'), box=plain('A-FURNITURE'), bar=bar, fridge=plain('A-JOINERY', True), divider=plain('A-WORKSTATION'),
                screen=plain('A-FURNITURE'), chair=seat, decor=decor)
 
 

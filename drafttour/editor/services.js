@@ -1,12 +1,12 @@
 // Power and pipe routes are schematic. What hangs from the ceiling uses the tour's fittings and is shown in 3D:
-// the lights, the air conditioner, and the ducts, pipes and cable trays of a ceiling without tiles.
+// the lights, the air conditioner, and the ducts, pipes, cable trays and beams of a ceiling without tiles.
 const ceilingTypes={
   downlight:['Downlight','Lighting','at','DL'],pendant:['Pendant','Lighting','at','P'],
   track:['Track','Lighting','line','TR'],cove:['Cove','Lighting','line','CV'],
   panel:['Light panel','Lighting','at','LP'],aircon:['Air conditioner','Mechanical','at','AC'],
   ...Object.fromEntries(Object.entries(DATA.exposed).map(([k,[name,system,code]])=>[k,[name,system,'line',code]]))};
 const serviceTypes={...DATA.serviceTypes,...ceilingTypes};
-const serviceColors={Electrical:'#99460c',Plumbing:'#1267a1',Lighting:'#733dac',Mechanical:'#2c6e49'};
+const serviceColors={Electrical:'#99460c',Plumbing:'#1267a1',Lighting:'#733dac',Mechanical:'#2c6e49',Structure:'#5d5a55'};
 const runsStraight=type=>type in DATA.exposed||['track','cove'].includes(type);
 // The width and drop a duct, pipe or tray has until the plan gives its own.
 const exposedSizes=type=>type in DATA.exposed?{width:DATA.exposed[type][3],drop:DATA.exposed[type][4]}:{};
@@ -99,14 +99,15 @@ function syncService(o){
   o.coords.forEach((n,i)=>$('svc'+i).value=n);
 }
 function serviceFields(o){
-  const pendant=o.obj.type==='pendant', sized=o.obj.type in DATA.exposed, air=o.obj.type==='aircon';
+  const pendant=o.obj.type==='pendant', sized=o.obj.type in DATA.exposed, air=o.obj.type==='aircon', hangs=air||o.obj.type==='track', can=o.obj.type==='downlight';
   const number=(name,id,v)=>'<label>'+name+'<input id="'+id+'" type="number" step="any" value="'+v+'"></label>';
   $('fields').innerHTML='<div class="serviceGrid">'+o.coords.map((n,i)=>number(['X','Y','End X','End Y'][i],'svc'+i,n)).join('')+'</div>'+
     (o.key==='services'?'<label>Circuit or note<input id="svcLabel" maxlength="48"></label>':'')+
     (pendant?'<div class="serviceGrid">'+number('Length','svcLength',o.obj.length??1200)+number('Height','svcHeight',o.obj.height??1950)+'</div><button id="svcTurn">Rotate pendant</button>':'')+
-    (sized||air?'<div class="serviceGrid">'+(sized?number(o.obj.type==='pipe'?'Diameter':'Width','svcWidth',o.obj.width??exposedSizes(o.obj.type).width):'')+
-      (o.obj.type==='duct'?number('Depth (empty: round)','svcDepth',o.obj.depth??''):'')+
-      number(air?'Drop (empty: in the ceiling)':'Drop below the ceiling','svcDrop',o.obj.drop??(air?'':exposedSizes(o.obj.type).drop))+'</div>':'')+
+    (sized||hangs?'<div class="serviceGrid">'+(sized?number(o.obj.type==='pipe'?'Diameter':'Width','svcWidth',o.obj.width??exposedSizes(o.obj.type).width):'')+
+      (o.obj.type==='duct'||o.obj.type==='beam'?number(o.obj.type==='beam'?'Depth (empty: as wide)':'Depth (empty: round)','svcDepth',o.obj.depth??''):'')+
+      number(air?'Drop (empty: in the ceiling)':hangs?'Drop on wires (empty: on the ceiling)':'Drop below the ceiling','svcDrop',o.obj.drop??(hangs?'':exposedSizes(o.obj.type).drop))+'</div>':'')+
+    (can?number('Height of its can (empty: set into the ceiling)','svcSurface',o.obj.surface??''):'')+
     '<button id="remove">Delete '+serviceTypes[o.obj.type][0].toLowerCase()+'</button>';
   syncService(o);
   const update=changes=>edit(()=>{serviceList(o.key)[o.i]={...o.obj,...changes};});
@@ -132,12 +133,12 @@ function serviceFields(o){
       };
     }
   }
-  for(const [k,low,most] of [['width',10,3000],['depth',10,2000],['drop',0,3000]]){
+  for(const [k,low,most] of [['width',10,3000],['depth',10,2000],['drop',0,3000],['surface',20,300]]){
     const input=$('svc'+title(k));
-    if(!input||!(sized||air))continue;
+    if(!input||!(sized||hangs||can))continue;
     input.onchange=()=>{
       const v=input.valueAsNumber;
-      if(input.value===''&&(k==='depth'||air)){              // a round duct, or an air conditioner set into the ceiling
+      if(input.value===''&&(k==='depth'||hangs||can)){       // a round duct, or what sits in or on the ceiling again
         const {[k]:gone,...rest}=o.obj;
         edit(()=>{serviceList(o.key)[o.i]=rest;});return;
       }
