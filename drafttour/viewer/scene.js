@@ -219,16 +219,39 @@ for (const i of PLAN.items) {/*fixture*/
 
 // ---------- ceiling fittings (assumed, see model.py). Shown when walking, they light the model in every view
 cur = 'ceil'; let C = CEIL;
-const FIT = {
+/*exposed*/// Services in the open under a ceiling without tiles (model.py EXPOSED): air ducts, pipes and cable trays, and an air
+// conditioner that hangs down. Each runs along x from 0 to its length with its top `drop` under the ceiling, on rods. Long
+// ones are made in short lengths, because a part keeps its light at its corners.
+const hung = ({ line: [a, b, c, e] }, f) => { const v = a === c, L = M(v ? e - b : c - a); at(M(a), 0, M(b), v ? -PI / 2 : 0, () => f(L)); };
+const lengths = (L, most, f) => { const n = Math.max(1, Math.ceil(L / most)); for (let i = 0; i < n; i++) f(L * i / n, L * (i + 1) / n, i + 1 < n); };
+const tube = (mat, x0, x1, y, z, d, seg) => box(mat, (x0 + x1) / 2, y, z, d, x1 - x0, 0, { cyl: 1, seg, rz: PI / 2 });
+const rods = (x, y, z) => { for (const s of z ? [-1, 1] : [0]) bar('steel', x - .004, x + .004, y, C, s * z - .004, s * z + .004); };
+const hangers = (L, f) => { const n = Math.max(1, Math.round(L / 1.5)); for (let i = 0; i < n; i++) f(L * (i + .5) / n); };
+const cassette = drop => { const y1 = C - drop, y0 = y1 - .25; box('white', 0, (y0 + y1) / 2, 0, .84, .25, .84, { r: .02 }); box('white', 0, y0 - .014, 0, .95, .03, .95, { r: .012 }); box('steel', 0, y0 - .032, 0, .5, .006, .5);
+  if (drop > .005) four((p, q) => bar('steel', p * .39 - .004, p * .39 + .004, y1, C, q * .39 - .004, q * .39 + .004)); };
+/*endExposed*/const FIT = {
   track: ({ line: [a, b, c, e] }) => { const v = a === c, L = M(v ? e - b : c - a); at(M(a), 0, M(b), v ? -PI / 2 : 0, () => { bar('black', 0, L, C - .035, C - .001, -.018, .018); const n = Math.max(1, Math.round(L / 1.9)); for (let i = 0; i < n; i++) { const x = (i + .5) / n * L; bar('black', x - .3, x + .3, C - .075, C - .035, -.024, .024); glow(x - .3, x + .3, C - .077, -.015, .015); light(x, C - .09, 0, .6, .05, 15);
     if (x + .7 < L) { box('black', x + .62, C - .1, 0, .06, .13, 0, { cyl: 1, rx: .45 }); box('black', x + .62, C - .04, 0, .015, .05, 0, { cyl: 1, seg: 6 }); } } }); },
   pendant: ({ at: [x, d], length: L = 1200, height: h = 1950, v }) => at(M(x), 0, M(d), v ? PI / 2 : 0, () => { const w = M(L) / 2, y = M(h); bar('black', -w, w, y, y + .07, -.025, .025); glow(-w + .005, w - .005, y - .002, -.02, .02); for (const s of [-1, 1]) bar('black', s * w * .7 - .003, s * w * .7 + .003, y + .07, C, -.003, .003); light(0, y - .02, 0, 2 * w, .05, 20); }),
   downlight: ({ at: [x, d] }) => at(M(x), 0, M(d), 0, () => { glow(-.045, .045, C - .004, -.045, .045); light(0, C - .02, 0, .1, .1, 14); }),
-  aircon: ({ at: [x, d] }) => at(M(x), 0, M(d), 0, () => { box('white', 0, C - .016, 0, .84, .03, .84, { r: .012 }); box('steel', 0, C - .034, 0, .5, .006, .5); }),
+  aircon: ({ at: [x, d]/*exposed*/, drop/*endExposed*/ }) => at(M(x), 0, M(d), 0, () => { /*exposed*/if (drop !== undefined) return cassette(M(drop)); /*endExposed*/box('white', 0, C - .016, 0, .84, .03, .84, { r: .012 }); box('steel', 0, C - .034, 0, .5, .006, .5); }),
   panel: ({ at: [a, b, c, e] }) => { const [x0, z0, x1, z1] = [a, b, c, e].map(M), k = .04, y = C - .05; pan('oakD', x0, x1, C - .14, C - .02, z0, z1, 't'); glow(x0 - k, x0 - .005, C - .012, z0 - .03, z1, 'c'); glow(x1 + .005, x1 + k, C - .012, z0 - .03, z1, 'c'); glow(x0 - k, x1 + k, C - .012, z0 - k, z0 - .005, 'c');
     const zc = (z0 + z1) / 2, l = z1 - z0 - .1, w = x1 - x0 - .2; light(x0 - .02, y, zc, .05, l, 9 * l, [-1, -.1, 0]); light(x1 + .02, y, zc, .05, l, 9 * l, [1, -.1, 0]); light((x0 + x1) / 2, y, z0 - .02, w, .05, 8 * w, [0, -.1, -1]); },
   cove: ({ line: [a, b, c, e] }) => { const v = a === c, L = M(v ? e - b : c - a); at(M(a), 0, M(b), v ? -PI / 2 : 0, () => { glow(0, L, C - .02, -.012, .012, 'c'); light(L / 2, C - .05, 0, L - .1, .05, 5.6 * L); }); },
-};
+/*exposed*/  // an air duct: round, or with depth a box of width x depth. A joint every 1.2 m
+  duct: ({ width, depth, drop, material: m = 'silver', ...f }) => hung(f, L => { const w = M(width), h = M(depth || width), y1 = C - M(drop), y0 = y1 - h, y = (y0 + y1) / 2;
+    lengths(L, 1.2, (p, q, more) => { depth ? bar(m, p, q, y0, y1, -w / 2, w / 2) : tube(m, p, q, y, 0, w, 20); if (more) depth ? bar(m, q - .012, q + .012, y0 - .015, y1 + .015, -w / 2 - .015, w / 2 + .015) : tube(m, q - .015, q + .015, y, 0, w + .016, 20); });
+    hangers(L, x => { if (depth) { bar('steel', x - .015, x + .015, y0 - .02, y0, -w / 2 - .03, w / 2 + .03); rods(x, y0 - .02, w / 2 + .022); } else { tube('steel', x - .012, x + .012, y, 0, w + .01, 20); rods(x, y, w / 2 + .009); } }); }),
+  // a pipe in a clip on a rod
+  pipe: ({ width, drop, material: m = 'white', ...f }) => hung(f, L => { const w = M(width), y = C - M(drop) - w / 2; lengths(L, 1.5, (p, q) => tube(m, p, q, y, 0, w, 12));
+    hangers(L, x => { tube('steel', x - .01, x + .01, y, 0, w + .008, 12); rods(x, y, 0); }); }),
+  // a cable tray like a ladder, so the cables on its rungs show from below. It hangs on a bar between two rods
+  tray: ({ width, drop, material: m = 'silver', ...f }) => hung(f, L => { const w = M(width), y1 = C - M(drop), y0 = y1 - .05, k = Math.min(1, w / .3), n = Math.max(2, Math.round(L / .3));
+    lengths(L, 1.5, (p, q) => { for (const s of [-1, 1]) bar(m, p, q, y0, y1, s * (w / 2 - .004) - .004, s * (w / 2 - .004) + .004);
+      [[-.3, .022], [-.13, .016], [.07, .022], [.27, .016]].forEach(([z, d]) => tube('black', p, q, y0 + .012 + d * k / 2, z * w, d * k, 8)); });
+    for (let i = 0; i < n; i++) { const x = L * (i + .5) / n; bar(m, x - .012, x + .012, y0, y0 + .012, -w / 2 + .008, w / 2 - .008); }
+    hangers(L, x => { bar('steel', x - .012, x + .012, y0 - .02, y0, -w / 2 - .03, w / 2 + .03); rods(x, y0 - .02, w / 2 + .022); }); }),
+/*endExposed*/};
 for (const f of PLAN.fittings) { C = f.top ? M(f.top) : CEIL; FIT[f.type](f); }
 
 // ---------- light map layout: every panel gets a patch, long side across. Outer faces get fewer pixels

@@ -1,9 +1,15 @@
-// Power and pipe routes are schematic. Ceiling lights use the tour's fittings.
-const serviceTypes={...DATA.serviceTypes,
+// Power and pipe routes are schematic. What hangs from the ceiling uses the tour's fittings and is shown in 3D:
+// the lights, the air conditioner, and the ducts, pipes and cable trays of a ceiling without tiles.
+const ceilingTypes={
   downlight:['Downlight','Lighting','at','DL'],pendant:['Pendant','Lighting','at','P'],
   track:['Track','Lighting','line','TR'],cove:['Cove','Lighting','line','CV'],
-  panel:['Light panel','Lighting','at','LP'],aircon:['Air conditioner','Lighting','at','AC']};
-const serviceColors={Electrical:'#99460c',Plumbing:'#1267a1',Lighting:'#733dac'};
+  panel:['Light panel','Lighting','at','LP'],aircon:['Air conditioner','Mechanical','at','AC'],
+  ...Object.fromEntries(Object.entries(DATA.exposed).map(([k,[name,system,code]])=>[k,[name,system,'line',code]]))};
+const serviceTypes={...DATA.serviceTypes,...ceilingTypes};
+const serviceColors={Electrical:'#99460c',Plumbing:'#1267a1',Lighting:'#733dac',Mechanical:'#2c6e49'};
+const runsStraight=type=>type in DATA.exposed||['track','cove'].includes(type);
+// The width and drop a duct, pipe or tray has until the plan gives its own.
+const exposedSizes=type=>type in DATA.exposed?{width:DATA.exposed[type][3],drop:DATA.exposed[type][4]}:{};
 let serviceTool=null;
 function editableLights(){
   return plan.fittings??M.fittings.map(({top,v,...f})=>v?{...f,along:'down'}:f);
@@ -50,7 +56,7 @@ function servicePick(e){
   if(field==='line'||type==='panel'){
     if(!start){serviceTool.start=end;serviceStatus();draw();return;}
     const [x,y]=start;
-    if(system==='Lighting'){
+    if(type in ceilingTypes){
       if(type!=='panel'){
         if(Math.abs(x-end[0])>=Math.abs(y-end[1]))end[1]=y;
         else end[0]=x;
@@ -59,12 +65,12 @@ function servicePick(e){
     }else coords=[...start,...end];
     if(!validService(type,coords)){$('servicePrompt').textContent='Choose another endpoint with more space.';return;}
   }
-  const key=system==='Lighting'?'fittings':'services';
+  const key=type in ceilingTypes?'fittings':'services';
   serviceTool=null;
   edit(()=>{
     const list=serviceList(key);
     selected=key+'-'+list.length;
-    list.push({type,[field]:coords});
+    list.push({type,[field]:coords,...exposedSizes(type)});
   });
 }
 function validService(type,c){
@@ -72,7 +78,7 @@ function validService(type,c){
   if(c.length===2)return true;
   const dx=c[2]-c[0],dy=c[3]-c[1];
   if(type==='panel')return dx>200&&dy>100;
-  if(['track','cove'].includes(type))return (dx===0||dy===0)&&dx+dy>100;
+  if(runsStraight(type))return (dx===0||dy===0)&&dx+dy>100;
   return dx!==0||dy!==0;
 }
 function setService(o,coords){
@@ -82,7 +88,7 @@ function setService(o,coords){
 }
 function shiftService(o,handle,dx,dy){
   const c=o.coords.map((v,i)=>handle==null||Number(handle)===Math.floor(i/2)?v+(i%2?dy:dx):v);
-  if(handle!=null&&['track','cove'].includes(o.obj.type)){
+  if(handle!=null&&runsStraight(o.obj.type)){
     const fixed=o.coords[0]===o.coords[2]?0:1;
     c[2*Number(handle)+fixed]=o.coords[fixed];
   }
@@ -93,11 +99,14 @@ function syncService(o){
   o.coords.forEach((n,i)=>$('svc'+i).value=n);
 }
 function serviceFields(o){
-  const pendant=o.obj.type==='pendant';
+  const pendant=o.obj.type==='pendant', sized=o.obj.type in DATA.exposed, air=o.obj.type==='aircon';
   const number=(name,id,v)=>'<label>'+name+'<input id="'+id+'" type="number" step="any" value="'+v+'"></label>';
   $('fields').innerHTML='<div class="serviceGrid">'+o.coords.map((n,i)=>number(['X','Y','End X','End Y'][i],'svc'+i,n)).join('')+'</div>'+
     (o.key==='services'?'<label>Circuit or note<input id="svcLabel" maxlength="48"></label>':'')+
     (pendant?'<div class="serviceGrid">'+number('Length','svcLength',o.obj.length??1200)+number('Height','svcHeight',o.obj.height??1950)+'</div><button id="svcTurn">Rotate pendant</button>':'')+
+    (sized||air?'<div class="serviceGrid">'+(sized?number(o.obj.type==='pipe'?'Diameter':'Width','svcWidth',o.obj.width??exposedSizes(o.obj.type).width):'')+
+      (o.obj.type==='duct'?number('Depth (empty: round)','svcDepth',o.obj.depth??''):'')+
+      number(air?'Drop (empty: in the ceiling)':'Drop below the ceiling','svcDrop',o.obj.drop??(air?'':exposedSizes(o.obj.type).drop))+'</div>':'')+
     '<button id="remove">Delete '+serviceTypes[o.obj.type][0].toLowerCase()+'</button>';
   syncService(o);
   const update=changes=>edit(()=>{serviceList(o.key)[o.i]={...o.obj,...changes};});
@@ -123,6 +132,19 @@ function serviceFields(o){
       };
     }
   }
+  for(const [k,low,most] of [['width',10,3000],['depth',10,2000],['drop',0,3000]]){
+    const input=$('svc'+title(k));
+    if(!input||!(sized||air))continue;
+    input.onchange=()=>{
+      const v=input.valueAsNumber;
+      if(input.value===''&&(k==='depth'||air)){              // a round duct, or an air conditioner set into the ceiling
+        const {[k]:gone,...rest}=o.obj;
+        edit(()=>{serviceList(o.key)[o.i]=rest;});return;
+      }
+      if(!(v>=low&&v<=most)){fields();$('hint').textContent='Use a size from '+low+' to '+most+' mm.';return;}
+      update({[k]:v});
+    };
+  }
   $('remove').onclick=()=>edit(()=>{serviceList(o.key).splice(o.i,1);selected='';});
 }
 function serviceOverlay(px,printing=false){
@@ -135,7 +157,7 @@ function serviceOverlay(px,printing=false){
     const radius=(active?14:11)*px;
     let shape='';
     if(obj.type==='panel')shape=`<rect x="${x}" y="${y}" width="${b-x}" height="${d-y}" fill="${color}" fill-opacity=".12"/>`;
-    else if(coords.length===4)shape=`<path d="M${x} ${y}L${b} ${d}" stroke="transparent" stroke-width="${18*px}"/><path d="M${x} ${y}L${b} ${d}" ${obj.type==='wire'?'stroke-dasharray="'+8*px+' '+4*px+'"':''}/>`;
+    else if(coords.length===4)shape=(obj.type in DATA.exposed?`<path d="M${x} ${y}L${b} ${d}" stroke-width="${obj.width??exposedSizes(obj.type).width}" stroke-opacity=".22"/>`:'')+`<path d="M${x} ${y}L${b} ${d}" stroke="transparent" stroke-width="${18*px}"/><path d="M${x} ${y}L${b} ${d}" ${obj.type==='wire'?'stroke-dasharray="'+8*px+' '+4*px+'"':''}/>`;
     if(obj.type==='pendant'){
       const half=(obj.length??1200)/2;
       shape+=obj.along==='down'?`<path d="M${x} ${y-half}v${2*half}"/>`:`<path d="M${x-half} ${y}h${2*half}"/>`;

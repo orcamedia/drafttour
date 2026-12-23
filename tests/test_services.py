@@ -34,9 +34,12 @@ class Services(unittest.TestCase):
             m = model.parse(model.read_yaml(data['saved']), out/'plan.yaml')
             self.assertEqual(m.services[0]['label'], 'C1 <test>')
             self.assertEqual(m.services[1]['line'], [500, 600, 1500, 800])
-            self.assertEqual(web.data(m, m.floors)['fittings'][-1]['v'], 1)
+            hung = web.data(m, m.floors)['fittings']
+            self.assertEqual(next(f for f in hung if f['type'] == 'pendant' and f.get('height') == 2150)['v'], 1)
+            self.assertEqual(hung[-3:], [dict(type='duct', line=[1000, 2500, 3400, 2500], width=300, drop=150), dict(type='aircon', at=[2500, 3000], drop=60),
+                                         dict(type='tray', line=[1000, 3200, 1000, 4400], width=300, drop=250)])
             cad.draw(m, out, 'services')
             doc = ezdxf.readfile(out/'services.dxf')
-            for name in ('E-POWER', 'P-PIPE', 'E-LIGHT'):
+            for name in ('E-POWER', 'P-PIPE', 'E-LIGHT', 'M-HVAC'):
                 self.assertTrue(doc.layers.get(name).is_off())
                 self.assertTrue(any(e.dxf.layer == name for e in doc.modelspace()))
