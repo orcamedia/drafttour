@@ -28,6 +28,15 @@ HELP = 'https://github.com/orcamedia/drafttour#readme'
 DRAWS = ('const g=document.createElement("canvas").getContext("webgl2");'
          'return !!g&&!g.isContextLost()&&!!g.getShaderPrecisionFormat(g.VERTEX_SHADER,g.HIGH_FLOAT)')
 ON_PLAN = 'return location.pathname==="/p/villa/"&&typeof unsavedWork==="function"&&document.readyState==="complete"'
+# Press a view button of the tour and say how much of the tour's own picture is lit while the view moves there, from 0 to 1, and
+# whether the button is pressed. The picture is read right after the tour has drawn it, which is why each turn is asked for late:
+# a moment later the browser may have cleared it.
+LIT = ('const c=el("c"),s=document.createElement("canvas"),g=s.getContext("2d",{willReadFrequently:true});s.width=96;s.height=64;'
+       'const turn=()=>new Promise(r=>{setTimeout(r,250);setTimeout(()=>requestAnimationFrame(r))});'
+       'el("NAME").click();let most=0;for(const end=performance.now()+3000;performance.now()<end&&most<.2;){await turn();'
+       'g.clearRect(0,0,96,64);g.drawImage(c,0,0,96,64);const d=g.getImageData(0,0,96,64).data;let n=0;'
+       'for(let k=0;k<d.length;k+=4)if(d[k]+d[k+1]+d[k+2]>450)n++;most=Math.max(most,n/6144)}'
+       'return [most,el("NAME").getAttribute("aria-pressed")]')
 
 
 class Window:
@@ -167,10 +176,13 @@ def said(text):
 
 def run(w, pictures):
     def keep(name, word='shot'):
-        path = w.shot(name, word)
+        """Keep a picture of a window: the fullest of three taken one after another. Where WebGPU draws a 3D view, WebKit holds the
+        last three pictures of it, and a picture of the window shows the next of them in turn, also one that was never drawn into.
+        The screen shows the newest. A view that is empty makes a far smaller file."""
+        best = max((w.shot(name, word).read_bytes() for _ in range(3)), key=len)
         if pictures:
             pictures.mkdir(parents=True, exist_ok=True)
-            (pictures / name).write_bytes(path.read_bytes())
+            (pictures / name).write_bytes(best)
 
     def upload(picture):
         """Choose a picture as a texture, which also changes the plan."""
@@ -275,18 +287,26 @@ def run(w, pictures):
     w.click('previewTour')
     w.until('a window for the tour', lambda: len(w.state()['previews']) == 1, 15)
     w.until('the tour in it', lambda: w.js('return document.readyState==="complete"&&!!document.querySelector("canvas")', 'js2'), 60)
-    time.sleep(3)
-    keep('5-tour.png', 'shot2')
     assert w.state()['previews'][0][1].startswith('blob:'), w.state()['previews']
     if draws:                                              # without 3D the tour has nothing to draw with, and its page says so
+        w.until('the tour ready to draw', lambda: w.js('return !!window.__kit', 'js2'), 60)
+        for view, name in (('mPlan', 'Top down'), ('m3d', 'Overview')):
+            lit, pressed = w.js(LIT.replace('NAME', view), 'js2')
+            assert pressed == 'true', f'The tour did not turn to {name}'
+            assert lit > .05, f'The tour drew next to nothing for {name}: {lit:.1%} of its picture is lit. Is its window covered by another?'
         assert not w.js('return window.pageErrors||[]', 'js2'), w.js('return window.pageErrors', 'js2')
+        time.sleep(1.5)                                    # the view has arrived, drawn many times over
+    else:
+        time.sleep(3)
+    keep('5-tour.png', 'shot2')
     w.send('close', '2')
     tour = w.js('return el("saveTour").download')
     (w.saved / tour).unlink(missing_ok=True)               # the built tour has the same name
     w.click('saveTour')
     w.until(f'{tour} on disk', lambda: (w.saved / tour).exists() and (w.saved / tour).stat().st_size > 100000, 30)
     w.js('el("closeTour").click()')
-    said(f'“{opened}” and the tour open in their own windows, and {tour} downloads' + ('' if draws else '. The tour could not draw: this computer has no 3D'))
+    said(f'“{opened}” and the tour open in their own windows, and {tour} downloads. '
+         + ('The tour draws the plan from above and as a model' if draws else 'The tour could not draw: this computer has no 3D'))
 
     # a web address goes to the browser: from a link, from a link that wants a new tab, and on a Mac from the Help menu
     for tab in ('', '_blank'):

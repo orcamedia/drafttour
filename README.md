@@ -1537,7 +1537,8 @@ To try the window as a person would, make an app that a script can drive, and ru
     mac/build.sh arm64 check
     .venv/bin/python tests/app_window.py /path/it/printed/DraftTour.app
 
-It opens a project, chooses a file, downloads, opens a tour, and checks every question the app asks before work is lost.
+It opens a project, chooses a file, downloads, opens a tour and sees that it draws the plan, and checks every question the app asks
+before work is lost.
 The window shows on your screen meanwhile. This app gets no disk image, because it is not for giving away.
 
 ## Make the Windows app
