@@ -3,12 +3,15 @@ import functools
 import hashlib
 import http.server
 import json
+import os
 import re
 import ssl
+import struct
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -89,7 +92,7 @@ class Kept(unittest.TestCase):
         self.home = self.top / 'house'; self.home.mkdir()
 
     def fresh(self):
-        packs.known.cache_clear(); models.stand_in.cache_clear()
+        packs.known.cache_clear(); packs.with_drafttour.cache_clear(); models._stand_in.cache_clear()
 
     def stop(self):
         self.server.shutdown(); self.server.server_close()
@@ -154,7 +157,7 @@ class Kept(unittest.TestCase):
         with mock.patch.object(packs, '_get', wraps=packs._get) as get:
             m = self.plan()
             self.assertEqual(m.warnings, ['kept_chair is not on this computer yet, so a plain box stands in its place. It belongs to Test Collection, '
-                                          'which DraftTour downloads once, the next time it starts with a connection'])
+                                          'which DraftTour downloads once, the next time it has a connection'])
             item = m.items[0]
             self.assertEqual([item.at[2] - item.at[0], item.at[3] - item.at[1]], [450, 520])        # the place it will have when the model is here
             self.assertEqual(models.used([m])['kept_chair']['triangles'], 12)
@@ -212,6 +215,234 @@ class Kept(unittest.TestCase):
         self.assertLessEqual({'kept_chair', 'kept_vase', 'base_unit'}, set(catalog))       # what its room presets and lists name is all there
         self.assertIn('"kept_chair":{"size":[450.0,900.0,520.0],"triangles":12', page)
         self.assertIn('"kept_vase":{"size":[200.0,400.0,200.0],"triangles":12', page)
+
+
+class Offered(unittest.TestCase):
+    """A collection that an address offers: "kit", with a stool and a shelf that hangs on the wall. A plan names them kit/stool
+    and kit/shelf."""
+    WEBP = b'RIFF' + struct.pack('<I', 4) + b'WEBP'
+
+    def setUp(self):
+        d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup); self.top = Path(d.name).resolve()
+        self.served = self.top / 'served'
+        self.offer(stool=CHAIR, shelf=VASE)
+        self.asked = []
+
+        class Answer(http.server.SimpleHTTPRequestHandler):
+            def do_GET(handler):
+                self.asked.append(handler.path)
+                super().do_GET()
+
+            def log_message(handler, *a):
+                pass
+        self.server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Answer, directory=str(self.served)))
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.stop)
+        given = dict(given={'name': 'Given', 'from': 'https://example.invalid/given', 'models': {}})       # one that comes with DraftTour, with nothing in it
+        (self.top / 'pins.json').write_text(json.dumps(given), encoding='utf-8')
+        ours = {name: entry for name, entry in models.LIBRARY.items() if entry['by'] == 'DraftTour'}      # so that no other collection is asked for
+        for patch in (mock.patch.object(packs, 'PINS', self.top / 'pins.json'), mock.patch.object(packs, 'SECURE', ('https://', 'http://127.0.0.1:')),
+                      mock.patch.dict(models.LIBRARY, ours, clear=True),
+                      mock.patch.dict('os.environ', DRAFTTOUR_COLLECTIONS=str(self.top / 'kept'), DRAFTTOUR_ASSETS=f'http://127.0.0.1:{self.server.server_port}', DRAFTTOUR_OFF='')):
+            patch.start(); self.addCleanup(patch.stop)
+        self.fresh(); self.addCleanup(self.fresh)
+        self.said = []
+        said = mock.patch('builtins.print', lambda *a, **k: self.said.append(' '.join(map(str, a))) if k.get('file') is sys.stderr else None)
+        said.start(); self.addCleanup(said.stop)
+        self.home = self.top / 'house'; self.home.mkdir()
+        self.kept = self.top / 'kept/kit'
+
+    def offer(self, **files):
+        """Lay the address out as the assets repository is, with these models in the collection "kit"."""
+        kit = self.served / 'kit'
+        (kit / 'models').mkdir(parents=True, exist_ok=True); (kit / 'pictures').mkdir(exist_ok=True)
+        listed = {}
+        for key, content in files.items():
+            (kit / 'models' / f'{key}.glb').write_bytes(content); (kit / 'pictures' / f'{key}.webp').write_bytes(self.WEBP)
+            listed[key] = dict(name=key.capitalize(), group='Seating' if key == 'stool' else 'Storage', type='chair' if key == 'stool' else 'shelf', size=models.unpack(content)['size'],
+                               triangles=models.unpack(content)['triangles'], bytes=len(content), sha256=hashlib.sha256(content).hexdigest(), licence='CC0 1.0', source=key, by='Someone',
+                               **(dict(hangs=1400) if key == 'shelf' else {}))
+        (kit / 'preview.webp').write_bytes(self.WEBP)
+        (kit / 'library.json').write_text(json.dumps(dict(format=1, name='Kit', about='Two models', licence='CC0 1.0', models=listed)), encoding='utf-8')
+        (self.served / 'collections.json').write_text(json.dumps(dict(format=1, collections=dict(kit=dict(name='Kit', about='Two models', licence='CC0 1.0', models=len(listed),
+                                                                                                         bytes=sum(m['bytes'] for m in listed.values()))))), encoding='utf-8')
+
+    def fresh(self):
+        packs.known.cache_clear(); packs.with_drafttour.cache_clear(); packs._described.cache_clear(); models._stand_in.cache_clear()
+        for kept in packs.ASKED, packs.MISSED, packs.TAKING:
+            kept.clear()
+
+    def stop(self):
+        self.server.shutdown(); self.server.server_close()
+
+    def plan(self, *named):
+        raw = yaml.safe_load(STARTER.read_text(encoding='utf-8'))
+        raw['items'] = [dict(type='chair', at=[2000 + 700 * n, 3500], model=name) for n, name in enumerate(named or ['kit/stool'])]
+        (self.home / 'plan.yaml').write_text(yaml.safe_dump(raw, sort_keys=False), encoding='utf-8')
+        return model.load(self.home / 'plan.yaml')
+
+    def files(self):
+        return sorted(p.relative_to(self.kept).as_posix() for p in self.kept.rglob('*') if p.is_file()) if self.kept.exists() else []
+
+    def test_the_list_says_what_is_offered_and_what_is_here(self):
+        told = packs.state()
+        self.assertEqual((told['error'], told['source']), ('', os.environ['DRAFTTOUR_ASSETS']))
+        self.assertEqual(told['collections'], [dict(id='kit', name='Kit', about='Two models', licence='CC0 1.0', models=2, bytes=len(CHAIR) + len(VASE), here=0, kept=0, comes=False,
+                                                    offered=True, taking=None)])
+        packs.state()
+        self.assertEqual(self.asked, ['/collections.json'])                # the address is asked once, and nothing is taken yet
+        self.assertEqual(packs.shown(), {})
+        self.assertFalse((self.top / 'kept').exists())
+
+    def test_a_collection_is_downloaded_once_and_only_named_in_a_plan(self):
+        done = packs.download('kit')
+        self.assertEqual(done, dict(done=2, of=2, error='', over=True))
+        self.assertEqual(self.files(), ['library.json', 'models/shelf.glb', 'models/stool.glb', 'pictures/shelf.webp', 'pictures/stool.webp', 'preview.webp'])
+        self.assertEqual((self.kept / 'models/stool.glb').read_bytes(), CHAIR)
+        told = packs.state()['collections'][0]
+        self.assertEqual((told['here'], told['kept'], told['models']), (2, len(CHAIR) + len(VASE), 2))
+        self.assertEqual(packs.shown()['kit/shelf'], dict(name='Shelf', group='Storage', size=models.unpack(VASE)['size'], triangles=models.unpack(VASE)['triangles'], hangs=1400,
+                                                          type='shelf', style='Kit', collection='kit', picture=True))
+        before = len(self.asked)
+        m = self.plan('kit/stool', 'kit/shelf')
+        self.assertEqual(m.warnings, [])
+        self.assertEqual([i.files for i in m.items], [{'kit/stool': self.kept / 'models/stool.glb'}, {'kit/shelf': self.kept / 'models/shelf.glb'}])
+        self.assertEqual(m.items[1].opts['above_floor'], 1400)             # it hangs where its collection says
+        self.assertEqual(models.read(m.items[0].files['kit/stool']), models.read(models.HERE / 'base_unit.glb'))
+        self.assertEqual([p.name for p in self.home.iterdir()], ['plan.yaml'])          # the project has no copy
+        self.assertEqual(len(self.asked), before)                          # and a plan asks nobody for what is here
+        packs.download('kit')
+        self.assertEqual(sorted(self.asked[before:]), ['/kit/library.json'])            # no model is taken twice
+
+    def test_another_computer_takes_what_the_plan_names(self):
+        m = self.plan('kit/shelf')
+        self.assertEqual(m.warnings, [])
+        self.assertEqual(m.items[0].files, {'kit/shelf': self.kept / 'models/shelf.glb'})
+        self.assertEqual(sorted(self.asked), ['/kit/library.json', '/kit/models/shelf.glb'])
+        self.assertEqual(self.files(), ['library.json', 'models/shelf.glb'])
+        told = packs.state()['collections'][0]
+        self.assertEqual((told['here'], told['models']), (1, 2))           # the Library screen offers the rest
+        self.assertEqual(list(packs.shown()), ['kit/shelf'])               # and the editor lists what is here
+        self.plan('kit/shelf')
+        self.assertEqual(len(self.asked), 3)                               # the list of collections, and nothing else again
+
+    def test_without_a_connection_a_box_stands_in_and_the_plan_says_so(self):
+        self.stop()
+        with mock.patch.object(packs, '_get', wraps=packs._get) as get:
+            m = self.plan('kit/stool', 'kit/shelf')
+        self.assertEqual(get.call_count, 1)                                # one wait, not one for each model
+        self.assertEqual(m.warnings, ['kit/shelf, kit/stool are not on this computer yet, so a plain box stands in their place. They belong to kit, '
+                                      'which DraftTour downloads once, the next time it has a connection'])
+        self.assertEqual([(i.files[i.model]['missing'], i.files[i.model]['size'], i.files[i.model]['triangles']) for i in m.items], [('kit', [600.0, 600.0, 600.0], 12)] * 2)
+        self.assertRegex(self.said[0], r'^2 models of kit are not on this computer, and could not be taken: .*\. A plain box stands in for each of them\.$')
+        self.assertFalse(self.kept.exists())
+
+    def test_a_box_has_the_size_of_a_model_that_is_known(self):
+        packs.download('kit')
+        (self.kept / 'models/stool.glb').unlink()
+        self.stop(); packs.MISSED.clear()
+        m = self.plan()
+        self.assertEqual(m.items[0].files['kit/stool']['missing'], 'Kit')
+        self.assertEqual(m.items[0].files['kit/stool']['size'], [float(v) for v in models.unpack(CHAIR)['size']])
+        self.assertIn('They belong to Kit' if len(m.items) > 1 else 'It belongs to Kit', m.warnings[0])
+
+    def test_a_name_that_the_address_does_not_have(self):
+        m = self.plan('kit/stool', 'kit/sofa', 'nowhere/chair')
+        self.assertEqual(m.items[0].files, {'kit/stool': self.kept / 'models/stool.glb'})
+        self.assertEqual(m.warnings[0], f'kit/sofa, nowhere/chair are named as part of Kit and nowhere, but {os.environ["DRAFTTOUR_ASSETS"]} does not have them, '
+                                        'so a plain box stands in their place. Check the names, or the address the collection comes from')
+        self.assertTrue(all(i.files[i.model]['unknown'] for i in m.items[1:]))
+        self.assertEqual(self.said, [])
+        with self.assertRaisesRegex(models.ModelError, 'there is no model "models/chair"'):      # that is how the studio library names its own, with .glb
+            models.find('models/chair', self.home)
+
+    def test_a_model_that_was_published_stays_the_file_it_was(self):
+        packs.download('kit')
+        self.offer(stool=VASE, shelf=VASE, lamp=CHAIR)                     # the address now describes another file as the stool
+        done = packs.download('kit')
+        self.assertRegex(done['error'], r'describes another file for "stool" than the one this computer took\. A model that was published has to stay as it is$')
+        self.assertEqual((self.kept / 'models/stool.glb').read_bytes(), CHAIR)
+        self.assertEqual(sorted(packs.described('kit')['models']), ['shelf', 'stool'])
+        self.offer(shelf=VASE, lamp=CHAIR)                                 # and one where the stool is gone and a lamp is new
+        self.assertEqual(packs.download('kit')['error'], '')
+        self.assertEqual(sorted(packs.described('kit')['models']), ['lamp', 'shelf', 'stool'])        # what a plan may name is still known
+        self.assertEqual(self.plan('kit/stool', 'kit/lamp').warnings, [])
+
+    def test_a_file_that_is_not_the_described_one_is_refused(self):
+        (self.served / 'kit/models/stool.glb').write_bytes(CHAIR[:-1] + b'!')
+        done = packs.download('kit')
+        self.assertRegex(done['error'], r'kit/models/stool\.glb is not the file that the list of the collection describes$')
+        self.assertFalse((self.kept / 'models/stool.glb').exists())
+        self.assertEqual([p.name for p in (self.kept / 'models').iterdir() if p.name.startswith('.')], [])        # and no half of one
+
+    def test_a_list_that_cannot_be_read_takes_nothing(self):
+        (self.served / 'kit/library.json').write_text('{"format": 2, "models": {}}', encoding='utf-8')
+        self.assertRegex(packs.download('kit')['error'], r'kit/library\.json is not a list of models that this version of DraftTour reads$')
+        (self.served / 'kit/library.json').write_text(json.dumps(dict(format=1, models={'../up': dict(size=[1, 1, 1], bytes=4, sha256='0' * 64), 'stool': dict(size=[1, 1], bytes=4, sha256='0' * 64),
+                                                                                         'big': dict(size=[1, 1, 1], bytes=packs.MOST + 1, sha256='0' * 64)})), encoding='utf-8')
+        self.assertEqual(packs.download('kit'), dict(done=0, of=0, error='', over=True))           # no name that leaves the folder, no size that is wrong
+        self.assertEqual(self.files(), ['library.json', 'preview.webp'])
+        (self.served / 'collections.json').write_text('[]', encoding='utf-8')
+        self.assertRegex(packs.state(True)['error'], r'collections\.json is not a list of collections that this version of DraftTour reads$')
+
+    def test_a_collection_is_taken_off_this_computer(self):
+        packs.download('kit')
+        packs.forget('kit')
+        self.assertFalse(self.kept.exists())
+        self.assertEqual((packs.state()['collections'][0]['here'], packs.shown()), (0, {}))
+        packs.forget('kit')                                                # nothing to do, and no error
+        for name in 'given', '../kept', 'models':
+            with self.assertRaisesRegex(packs.Unreachable, 'is not a collection that was downloaded' if name != 'models' else 'no collection to download'):
+                packs.forget(name) if name != 'models' else packs.start(name)
+        self.assertEqual(self.plan().warnings, [])                         # a plan that names a model takes it again
+        self.assertEqual(self.files(), ['library.json', 'models/stool.glb'])
+
+    def test_studio_downloads_beside_everything_else(self):
+        desk = studio.Desk(places.Shelf(self.top / 'projects', None, library=self.top / 'library'), None)
+        ask = lambda **job: desk.stock(json.dumps(job))
+        self.assertEqual([(c['id'], c['here']) for c in ask(do='collections')['collections']], [('kit', 0)])
+        told = ask(do='download', collection='kit')
+        for _ in range(200):
+            if told['collections'][0]['taking']['over']: break
+            time.sleep(.05); told = ask(do='collections')
+        self.assertEqual((told['collections'][0]['taking'], told['collections'][0]['here']), (dict(done=2, of=2, error='', over=True), 2))
+        self.assertEqual(ask(do='forget', collection='kit')['collections'][0]['here'], 0)
+        with self.assertRaisesRegex(studio.StudioError, r'^"given" is no collection to download\.$'):
+            ask(do='download', collection='given')
+
+    def test_downloading_can_be_switched_off(self):
+        with mock.patch.dict('os.environ', DRAFTTOUR_OFF='download'):
+            self.assertEqual(packs.state()['error'], 'downloading is switched off with DRAFTTOUR_OFF')
+            self.assertEqual(packs.download('kit')['error'], 'downloading is switched off with DRAFTTOUR_OFF')
+            self.assertIn('not on this computer yet', self.plan().warnings[0])
+        self.assertEqual(self.asked, [])
+
+    def test_a_folder_serves_as_the_address(self):
+        self.stop()
+        with mock.patch.dict('os.environ', DRAFTTOUR_ASSETS=str(self.served), DRAFTTOUR_OFF='download'):         # a shared drive is not a download
+            self.assertEqual([(c['name'], c['models']) for c in packs.state()['collections']], [('Kit', 2)])
+            self.assertEqual(self.plan('kit/stool', 'kit/sofa').items[0].files, {'kit/stool': self.kept / 'models/stool.glb'})
+            self.assertEqual(packs.download('kit'), dict(done=2, of=2, error='', over=True))
+            env = dict(os.environ, PYTHONPATH=str(ROOT))
+            told = subprocess.run([sys.executable, '-m', 'drafttour.packs', '--list'], cwd=ROOT, env=env, capture_output=True, text=True, encoding='utf-8')
+            self.assertEqual((told.returncode, told.stdout.split('\n')[0]), (0, 'kit                     Kit: 2 models, ' + f'{max(1, round((len(CHAIR) + len(VASE)) / 1e3))} KB. All of it is on this computer.'))
+            packs.forget('kit')
+            got = subprocess.run([sys.executable, '-m', 'drafttour.packs', '--get', 'kit'], cwd=ROOT, env=env, capture_output=True, text=True, encoding='utf-8')
+            self.assertEqual((got.returncode, got.stdout.strip().split('\n')[-1]), (0, '2 models of Kit are on this computer.'))
+            self.assertEqual(len(self.files()), 6)
+        with mock.patch.dict('os.environ', DRAFTTOUR_ASSETS=str(self.top / 'unplugged')):
+            packs.MISSED.clear(); packs.ASKED.clear()
+            self.assertRegex(packs.state()['error'], r'unplugged.collections\.json is not there$')
+
+    def test_the_editor_lists_what_the_plan_uses(self):
+        packs.download('kit')
+        editor.write(self.plan('kit/stool', 'kit/gone'), self.top / 'editor.html')
+        page = (self.top / 'editor.html').read_text(encoding='utf-8')
+        catalog = json.loads(re.search(r'"catalog": (\{.*?\}\}), "', page)[1])
+        self.assertEqual(catalog['kit/stool'], dict(name='Stool', group='Seating', size=models.unpack(CHAIR)['size'], triangles=models.unpack(CHAIR)['triangles'], type='chair', style='Kit',
+                                                    collection='kit', picture=True))
+        self.assertEqual(catalog['kit/gone'], dict(type='box', group='Collection', collection='kit'))
+        self.assertIn('"kit/gone":{"size":[600.0,600.0,600.0],"triangles":12', page)
 
 
 if __name__ == '__main__':

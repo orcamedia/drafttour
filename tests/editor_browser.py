@@ -1,9 +1,11 @@
 """Run with python -m unittest discover -s tests -p editor_browser.py."""
 import base64
 import copy
+import hashlib
 import io
 import json
 import os
+import shutil
 from pathlib import Path
 import struct
 import tempfile
@@ -19,7 +21,7 @@ from shapely.geometry import Point, Polygon
 from shapely.ops import unary_union
 import yaml
 
-from drafttour import cad, collection, editor, lifts, model, models, packet, places, stairs, studio, web, workspace
+from drafttour import cad, collection, editor, lifts, model, models, packet, packs, places, stairs, studio, web, workspace
 from test_collection import apart, crate
 
 
@@ -796,6 +798,97 @@ class EditorBrowser(unittest.TestCase):
             }""")
             expect(page.locator('#modelStatus')).to_have_text('villa.max: Export it as GLB, glTF, FBX or OBJ first.')
             expect(page.locator('#importDialog')).to_be_hidden()
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_collections(self):
+        """A collection is downloaded once in the Library screen. Every project lists its models, and a plan only names the ones it uses."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder).resolve()
+            kit, listed, picture = base / 'offered/kit', {}, io.BytesIO()
+            Image.new('RGB', (8, 6), '#c8d2d8').save(picture, 'WEBP')
+            (kit / 'models').mkdir(parents=True); (kit / 'pictures').mkdir()
+            for key in 'pouf', 'cactus':                                   # an address laid out as the assets repository is, here a folder
+                content = (root / 'drafttour/library' / f'arc_{key}.glb').read_bytes()
+                (kit / 'models' / f'{key}.glb').write_bytes(content); (kit / 'pictures' / f'{key}.webp').write_bytes(picture.getvalue())
+                listed[key] = dict(name=f'Garden {key}', group='Garden', type='plant' if key == 'cactus' else 'box', size=models.unpack(content)['size'],
+                                   triangles=models.unpack(content)['triangles'], bytes=len(content), sha256=hashlib.sha256(content).hexdigest())
+            (kit / 'preview.webp').write_bytes(picture.getvalue())
+            (kit / 'library.json').write_text(json.dumps(dict(format=1, name='Garden Kit', about='Two models for outside', licence='CC0 1.0', models=listed)), encoding='utf-8')
+            (base / 'offered/collections.json').write_text(json.dumps(dict(format=1, collections=dict(kit=dict(name='Garden Kit', about='Two models for outside', licence='CC0 1.0', models=2,
+                                                                                                                bytes=sum(m['bytes'] for m in listed.values()))))), encoding='utf-8')
+            for given in packs.with_drafttour():                           # the models that come with DraftTour stay where this computer keeps them
+                if (packs.folder() / given).is_dir(): shutil.copytree(packs.folder() / given, base / 'kept' / given)
+            where = patch.dict('os.environ', DRAFTTOUR_COLLECTIONS=str(base / 'kept'), DRAFTTOUR_ASSETS=str(base / 'offered'))
+            where.start(); self.addCleanup(where.stop)
+            forget = lambda: [kept.clear() for kept in (packs.ASKED, packs.MISSED, packs.TAKING)]
+            forget(); self.addCleanup(forget)
+            shelf = places.Shelf(base / 'projects', None, library=base / 'library')
+            self.addCleanup(setattr, models, 'SHARED', models.SHARED)
+            shelf.create('First')
+            server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            server.desk = studio.Desk(shelf, None)
+            server.host = f'127.0.0.1:{server.server_port}'
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            browser = launch(runtime, drawn=True)
+            page = browser.new_page(viewport=dict(width=1280, height=850))
+            page.set_default_timeout(10000)
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            row = page.locator('#kitsList li[data-collection="kit"]')
+            card = lambda key: page.locator(f'#catalogList [data-model="kit/{key}"]')
+            spot = lambda x, y: page.locator('#drawing').evaluate("(svg,[x,y])=>{const p=new DOMPoint(x,y).matrixTransform(svg.getScreenCTM());return [p.x,p.y];}", [x, y])
+            kept = lambda: sorted(p.relative_to(base / 'kept/kit').as_posix() for p in (base / 'kept/kit').rglob('*') if p.is_file())
+
+            # the Library screen offers it, and nothing is on this computer yet
+            page.goto(f'http://{server.host}/library/')
+            expect(row.locator('b')).to_have_text('Garden Kit')
+            expect(row).to_contain_text('2 models')
+            expect(row).to_contain_text('CC0 1.0')
+            expect(row.locator('img')).to_have_js_property('naturalWidth', 8)          # its picture comes through Studio
+            self.assertFalse((base / 'kept/kit').exists())
+            row.locator('button:text-is("Download")').click()
+            expect(row.locator('.state')).to_have_text('On this computer')
+            self.assertEqual(kept(), ['library.json', 'models/cactus.glb', 'models/pouf.glb', 'pictures/cactus.webp', 'pictures/pouf.webp', 'preview.webp'])
+
+            # every project lists its models. One is fetched when it is chosen, and the plan only names it
+            page.goto(f'http://{server.host}/p/first/')
+            page.click('#browseFurniture')
+            page.click('#catalogShelves button:text-is("Collections")')
+            expect(page.locator('#catalogCount')).to_have_text('2 models')
+            expect(card('pouf').locator('img')).to_have_attribute('src', '/collections/kit/pouf.webp')
+            expect(card('pouf')).to_contain_text('Garden Kit')
+            expect(card('pouf')).to_contain_text('Garden pouf')
+            self.assertFalse(page.evaluate("'kit/pouf' in library"))        # listed, and not loaded yet
+            card('pouf').click()
+            expect(card('pouf')).to_have_attribute('aria-pressed', 'true')
+            expect(page.locator('#studioPiece')).to_be_hidden()            # not the studio's own, so nothing to rename here
+            page.mouse.click(*spot(3300, 1900))
+            expect(page.locator('#hint')).to_contain_text('Garden pouf added')
+            page.click('#save')
+            expect(page.locator('#hint')).to_contain_text('Saved to first/plan.yaml')
+            placed = model.load(shelf.own / 'first/plan.yaml').items[-1]
+            self.assertEqual((placed.files, placed.x, placed.d), ({'kit/pouf': base / 'kept/kit/models/pouf.glb'}, 3300, 1900))
+            self.assertFalse((shelf.own / 'first/models').exists())         # no copy in the project
+            page.reload()
+            self.assertTrue(page.evaluate("'kit/pouf' in library && !('kit/cactus' in library)"))      # the page carries what the plan uses
+
+            # taken off this computer, asked twice. A project that names a model takes that one again
+            page.goto(f'http://{server.host}/library/')
+            row.locator('button:text-is("Remove")').click()
+            expect(row.locator('.say')).to_contain_text('downloads them again when it is opened')
+            row.locator('button:text-is("Remove from this computer")').click()
+            expect(row.locator('button:text-is("Download")')).to_be_visible()
+            self.assertFalse((base / 'kept/kit').exists())
+            page.goto(f'http://{server.host}/p/first/')
+            self.assertTrue(page.evaluate("library['kit/pouf'].prims.length>0"))
+            self.assertEqual(kept(), ['library.json', 'models/pouf.glb'])
+            page.goto(f'http://{server.host}/library/')
+            expect(row.locator('.state')).to_have_text('1 of 2 on this computer')
+            expect(row.locator('button:text-is("Download the rest")')).to_be_visible()
             self.assertEqual(errors, [])
             browser.close()
 

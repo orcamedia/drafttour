@@ -12,8 +12,20 @@ A file is kept and used only if it is exactly the file the program knows, so a c
 model cannot be had, a plain box of its size stands in its place, in the tour and in the editor, and the plan says so
 (models.find).
 
+More collections are offered at an address (ASSETS), which lists them in collections.json. One that is downloaded is kept
+in the same place, with its own list beside its models:
+
+    <data folder>/collections/<collection>/library.json, models/<id>.glb, pictures/<id>.webp
+
+A plan names such a model collection/id, and nothing is copied into the project. A computer that opens the plan without
+the collection takes the models the plan names. The collection's list says the size and SHA-256 of each file, and a model
+that was taken once stays that file: a list that describes another one for the same name is refused. For another
+address, or a folder that is laid out the same (a shared drive), set DRAFTTOUR_ASSETS.
+
     .venv/bin/python -m drafttour.packs                  take what is missing now, for work without a connection later
     .venv/bin/python -m drafttour.packs --into FOLDER    put every model in this folder: how the apps are built with them inside
+    .venv/bin/python -m drafttour.packs --list           the collections that are offered, and what of them is here
+    .venv/bin/python -m drafttour.packs --get NAME       download a whole collection
 
 To never download, set DRAFTTOUR_OFF=download.
 """
@@ -22,10 +34,12 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import ssl
 import sys
 import tempfile
 import threading
+import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -38,10 +52,23 @@ SECURE = ('https://',)                                     # what an address may
 WAIT = 20                                                  # seconds for one answer
 LOCK = threading.Lock()
 TRIED = None                                               # what this run's one try to take the missing models ended with: '' if it worked
+ASSETS = 'https://raw.githubusercontent.com/drafttour/drafttour-assets/main'      # where more collections are offered
+ID = r'[a-z0-9][a-z0-9_-]{0,63}'
+LINK = re.compile(rf'({ID})/({ID})')                       # how a plan names a model of a collection that was downloaded
+LIST, PICTURE, MOST = 4 << 20, 2 << 20, 24 << 20           # the most bytes of a list, of a picture and of a model
+AGAIN = 60                                                 # seconds before an address that did not help is asked again
+SIZE = [600, 600, 600]                                     # the box for a model that nothing is known about
+ASKED, MISSED, TAKING = {}, {}, {}                         # what an address offered; what could not be had, and when; what is being downloaded
+LINKS = threading.Lock()                                   # one plan at a time takes the models it names
+COUNT = threading.Lock()                                   # for what TAKING says
 
 
 class Unreachable(Exception):
     pass
+
+
+class Missing(Unreachable):
+    """The address answers, and does not have this."""
 
 
 @functools.lru_cache(None)
@@ -104,16 +131,32 @@ def _trusted():
     return context
 
 
-def _get(address, most):
-    if off():
-        raise Unreachable('downloading is switched off with DRAFTTOUR_OFF')
-    if not address.startswith(SECURE):
+def _beside(address, most):
+    """The same from a folder that is laid out as an address is: on this computer, or on a drive that it reaches."""
+    file = Path(address)
+    if '://' in address or not file.is_absolute():
         raise Unreachable(f'{address} is not a secure address')
     try:
+        with open(file, 'rb') as found:
+            return found.read(most + 1)
+    except (FileNotFoundError, NotADirectoryError):
+        raise (Missing if Path(source()).is_dir() else Unreachable)(f'{file} is not there')
+    except OSError as error:
+        raise Unreachable(f'{file}: {error.strerror or error}')
+
+
+def _get(address, most):
+    if not address.startswith(SECURE):
+        return _beside(address, most)
+    if off():
+        raise Unreachable('downloading is switched off with DRAFTTOUR_OFF')
+    try:
         with urllib.request.urlopen(urllib.request.Request(address, headers={'User-Agent': 'DraftTour'}), timeout=WAIT, context=_trusted()) as answer:
+            if not answer.geturl().startswith(SECURE):     # sent on to an address that is not secure
+                raise Unreachable(f'{address} sends on to {answer.geturl()}, which is not a secure address')
             return answer.read(most + 1)
     except urllib.error.HTTPError as error:
-        raise Unreachable(f'{address} answers {error.code}')
+        raise (Missing if error.code == 404 else Unreachable)(f'{address} answers {error.code}')
     except (OSError, HTTPException, ValueError) as error:  # no connection, a wrong name, an answer that stops halfway
         raise Unreachable(f'{getattr(error, "reason", None) or error or type(error).__name__}')
 
@@ -186,6 +229,353 @@ def fetch(into=None, say=lambda line: None):
     return len(missing)
 
 
+# ---------- more collections: offered at an address, downloaded when somebody chooses one, and named collection/id in a plan
+
+def source():
+    """Where more collections are offered: an address, or a folder that is laid out the same."""
+    chosen = os.environ.get('DRAFTTOUR_ASSETS', '').strip()
+    return (chosen if '://' in chosen else os.path.expanduser(chosen)).rstrip('/\\') if chosen else ASSETS
+
+
+def _said(value, most):
+    return ' '.join(value.split())[:most] if isinstance(value, str) else ''
+
+
+def _count(value):
+    return value if type(value) is int and 0 <= value < 1 << 40 else 0
+
+
+@functools.lru_cache(None)
+def with_drafttour():
+    """The collections whose models every version of DraftTour has, under their plain names."""
+    return frozenset(json.loads(PINS.read_text(encoding='utf-8')))
+
+
+def named(name):
+    """(collection, id) when this name in a plan is a model of a collection: collection/id."""
+    found = isinstance(name, str) and len(name) < 140 and LINK.fullmatch(name)
+    return (found[1], found[2]) if found and found[1] != 'models' else None     # models/<id>.glb is the studio's own library
+
+
+def offered(again=False):
+    """What the address offers: {collection: its name, what it holds, its licence, how many models and bytes}. It is asked
+    once in ten minutes."""
+    at, now = source(), time.monotonic()
+    since, found = ASKED.get(at, (0, None))
+    if found is not None and not again and now - since < 600:
+        return found
+    since, why = MISSED.get(at, (0, ''))
+    if why and not again and now - since < AGAIN:
+        raise Unreachable(why)
+    try:
+        try:
+            raw = _get(f'{at}/collections.json', LIST)
+            read = json.loads(raw) if len(raw) <= LIST else None
+            listed = read['collections']
+            if read.get('format') != 1 or not isinstance(listed, dict):
+                raise ValueError
+        except Missing:
+            raise Unreachable(f'{at} has no list of collections')
+        except (ValueError, KeyError, TypeError, AttributeError):
+            raise Unreachable(f'{at}/collections.json is not a list of collections that this version of DraftTour reads')
+    except Unreachable as error:
+        MISSED[at] = now, str(error)
+        raise
+    MISSED.pop(at, None)
+    found = {key: dict(name=_said(c.get('name'), 80) or key, about=_said(c.get('about'), 200), licence=_said(c.get('licence'), 200), models=_count(c.get('models')), bytes=_count(c.get('bytes')))
+             for key, c in listed.items() if isinstance(key, str) and re.fullmatch(ID, key) and key != 'models' and isinstance(c, dict)}
+    ASKED[at] = time.monotonic(), found
+    return found
+
+
+def _checked(raw):
+    """The list of a collection as far as DraftTour reads it: {name, about, licence, models: {id: what is known of it}}. A model
+    that it could not use is left out."""
+    found = json.loads(raw)
+    if not isinstance(found, dict) or found.get('format') != 1 or not isinstance(found.get('models'), dict):
+        raise ValueError
+    listed = {}
+    for key, m in found['models'].items():
+        size = m.get('size') if isinstance(m, dict) else None
+        if (isinstance(key, str) and re.fullmatch(ID, key) and isinstance(size, list) and len(size) == 3 and all(type(v) in (int, float) and 0 < v < 1e5 for v in size)
+                and type(m.get('bytes')) is int and 0 < m['bytes'] <= MOST and isinstance(m.get('sha256'), str) and re.fullmatch('[0-9a-f]{64}', m['sha256'])):
+            hangs = m.get('hangs')
+            listed[key] = dict(name=_said(m.get('name'), 80) or key, group=_said(m.get('group'), 40) or 'Collection', type=_said(m.get('type'), 30) or 'box', size=size,
+                               triangles=_count(m.get('triangles')), bytes=m['bytes'], sha256=m['sha256'],
+                               **({'hangs': hangs} if hangs == 'ceiling' or type(hangs) in (int, float) and 0 < hangs < 1e4 else {}), **({'rests': True} if m.get('rests') is True else {}))
+    return dict(name=_said(found.get('name'), 80), about=_said(found.get('about'), 200), licence=_said(found.get('licence'), 200), models=listed)
+
+
+@functools.lru_cache(32)
+def _described(file, *_):
+    try:
+        return _checked(file.read_bytes())
+    except (OSError, ValueError):
+        return None
+
+
+def described(collection):
+    """What this computer keeps about a collection: {name, about, licence, models: {id: what is known}}. None: it has no list of it."""
+    file = folder() / collection / 'library.json'
+    try:
+        s = file.stat()
+    except OSError:
+        return None
+    return _described(file, s.st_mtime_ns, s.st_size)
+
+
+def title(collection):
+    """What a collection is called, as far as this computer knows."""
+    return (described(collection) or {}).get('name') or (ASKED.get(source(), (0, None))[1] or {}).get(collection, {}).get('name') or collection
+
+
+def entry(name):
+    """What this computer knows about the model that a plan calls collection/id, or None."""
+    found = named(name)
+    return ((described(found[0]) or {}).get('models') or {}).get(found[1]) if found else None
+
+
+def spot(collection, key):
+    """Where a model of a collection is kept, whether it is there or not."""
+    return folder() / collection / 'models' / f'{key}.glb'
+
+
+def _there(collection, key, known):
+    """Whether the file is there, by its size alone: quick enough for a whole list."""
+    try:
+        return spot(collection, key).stat().st_size == known['bytes']
+    except OSError:
+        return False
+
+
+def _learn(collection):
+    """Ask the address for the list of a collection, and keep it. A model that this computer knows stays the file it was."""
+    at = f'{source()}/{collection}'
+    try:
+        raw = _get(f'{at}/library.json', LIST)
+    except Missing:
+        raise Missing(f'{source()} has no collection "{collection}"')
+    try:
+        new = _checked(raw) if len(raw) <= LIST else None
+        whole = json.loads(raw)
+        if not new:
+            raise ValueError
+    except ValueError:
+        raise Unreachable(f'{at}/library.json is not a list of models that this version of DraftTour reads')
+    old, file = described(collection), folder() / collection / 'library.json'
+    for key, was in (old or {}).get('models', {}).items():
+        if key in new['models'] and new['models'][key]['sha256'] != was['sha256']:
+            raise Unreachable(f'{at} describes another file for "{key}" than the one this computer took. A model that was published has to stay as it is')
+    if old:                                                # a model that the address no longer lists is still known here
+        try:
+            before = json.loads(file.read_bytes())['models']
+            whole['models'] = {**{key: m for key, m in before.items() if key in old['models']}, **whole['models']}
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    try:
+        _put(file, json.dumps(whole, ensure_ascii=False, indent=1).encode())
+    except OSError as error:
+        raise Unreachable(f'cannot write to {folder()}: {error.strerror or error}')
+    return described(collection)
+
+
+def _bring(collection, key, known):
+    """One model of a collection, to its place on this computer."""
+    to, near = spot(collection, key), HERE / f'{key}.glb'
+    if _is(to, known):
+        return to
+    content = near.read_bytes() if collection in with_drafttour() and _is(near, known) else _get(f'{source()}/{collection}/models/{key}.glb', known['bytes'])
+    if len(content) != known['bytes'] or hashlib.sha256(content).hexdigest() != known['sha256']:
+        raise Unreachable(f'{source()}/{collection}/models/{key}.glb is not the file that the list of the collection describes')
+    try:
+        _put(to, content)
+    except OSError as error:
+        raise Unreachable(f'cannot write to {folder()}: {error.strerror or error}')
+    return to
+
+
+def _reach(collection, some):
+    """Take the models of one collection that a plan names and that are not here: {name: its file, or why there is none}."""
+    at, now = (source(), collection), time.monotonic()
+    since, why = MISSED.get(at, (0, ''))
+    if why and now - since < AGAIN:                        # asked a moment ago: a plan without a connection waits once, not for each model
+        return {name: why for name, _ in some}
+    MISSED.pop(at, None)
+    try:
+        listed = (described(collection) or {}).get('models', {})
+        if not listed or any(key not in listed for _, key in some) and now - ASKED.get(at, (-AGAIN,))[0] >= AGAIN:      # the list may have grown
+            listed = _learn(collection)['models']
+            ASKED[at] = now,
+
+        def one(pair):
+            try:
+                return _bring(collection, pair[1], listed[pair[1]]) if pair[1] in listed else 'unknown'
+            except Missing:
+                return 'unknown'
+        with ThreadPoolExecutor(6) as pool:
+            return dict(zip((name for name, _ in some), pool.map(one, some)))
+    except Missing:
+        MISSED[at] = now, 'unknown'
+    except Unreachable as error:
+        MISSED[at] = now, 'later'
+        print(f'{len(some)} {"model" if len(some) == 1 else "models"} of {title(collection)} {"is" if len(some) == 1 else "are"} not on this computer, and could not be taken: {error}. '
+              f'A plain box stands in for {"it" if len(some) == 1 else "each of them"}.', file=sys.stderr, flush=True)
+    return {name: MISSED[at][1] for name, _ in some}
+
+
+def gather(names):
+    """Where the models are that a plan calls collection/id: {name: its kept file, or why there is none}. What is not on this
+    computer is taken first, all of it together. 'later': it could not be reached now. 'unknown': the address does not have it."""
+    out, wanted = {}, {}
+    for name in dict.fromkeys(names):
+        collection, key = named(name)
+        known = entry(name)
+        if known and _is(spot(collection, key), known):
+            out[name] = spot(collection, key)
+        else:
+            wanted.setdefault(collection, []).append((name, key))
+    for collection, some in wanted.items():
+        with LINKS:
+            out.update(_reach(collection, some))
+    return out
+
+
+def linked(name):
+    """The kept file of the model that a plan calls collection/id, taken first if it is not here. Or why there is none."""
+    return gather([name])[name]
+
+
+def _picture(collection, name):
+    """A picture of a collection, kept beside its models. One that the address does not have is done without."""
+    to = folder() / collection / name
+    if to.is_file():
+        return
+    try:
+        content = _get(f'{source()}/{collection}/{name}', PICTURE)
+    except Missing:
+        return
+    if len(content) <= PICTURE and content[:4] == b'RIFF' and content[8:12] == b'WEBP':
+        _put(to, content)
+
+
+def download(collection, state=None):
+    """Everything of a collection onto this computer: its list, its models and its pictures. state says how far it is."""
+    state = state if state is not None else {}
+    state.update(done=0, of=0, error='', over=False)
+    try:
+        if not re.fullmatch(ID, collection) or collection == 'models':
+            raise Unreachable(f'"{collection}" is no name of a collection')
+        listed = _learn(collection)['models']
+        state.update(of=len(listed))
+        failed = threading.Event()                         # after the first that fails the others are not tried
+
+        def one(key):
+            if not failed.is_set():
+                try:
+                    _bring(collection, key, listed[key])
+                    _picture(collection, f'pictures/{key}.webp')
+                    with COUNT:
+                        state['done'] += 1
+                except BaseException:
+                    failed.set()
+                    raise
+        _picture(collection, 'preview.webp')
+        with ThreadPoolExecutor(6) as pool:
+            list(pool.map(one, listed))
+    except Unreachable as error:
+        state['error'] = str(error)
+    except OSError as error:
+        state['error'] = f'cannot write to {folder()}: {error.strerror or error}'
+    finally:
+        state['over'] = True
+    return state
+
+
+def start(collection):
+    """Begin to download a collection, beside everything else. While one is on its way, asking again changes nothing."""
+    if not re.fullmatch(ID, collection) or collection == 'models' or collection in with_drafttour():
+        raise Unreachable(f'"{collection}" is no collection to download')
+    with COUNT:
+        if TAKING.get(collection, {}).get('over', True):
+            TAKING[collection] = dict(done=0, of=0, error='', over=False)
+            threading.Thread(target=download, args=(collection, TAKING[collection]), daemon=True).start()
+
+
+def forget(collection):
+    """Take a collection off this computer. A plan that names its models takes them again the next time it is opened."""
+    if not re.fullmatch(ID, collection) or collection in with_drafttour():
+        raise Unreachable(f'"{collection}" is not a collection that was downloaded')
+    if not TAKING.get(collection, {}).get('over', True):
+        raise Unreachable(f'{title(collection)} is being downloaded now')
+    try:
+        shutil.rmtree(folder() / collection)
+    except FileNotFoundError:
+        pass
+    except OSError as error:
+        raise Unreachable(f'cannot change {folder()}: {error.strerror or error}')
+    TAKING.pop(collection, None)
+
+
+def _kept():
+    """The collections that this computer has a list of."""
+    try:
+        return sorted(d.name for d in folder().iterdir() if d.is_dir() and re.fullmatch(ID, d.name) and described(d.name))
+    except OSError:
+        return []
+
+
+def state(again=False):
+    """Every collection, for the Library screen: what the address offers and what this computer has of it."""
+    try:
+        offer, wrong = offered(again), ''
+    except Unreachable as error:
+        offer, wrong = {}, str(error)
+    out = []
+    for collection in [*offer, *(c for c in _kept() if c not in offer)]:
+        listed, o = (described(collection) or {}).get('models', {}), offer.get(collection, {})
+        here = [m['bytes'] for key, m in listed.items() if _there(collection, key, m)]
+        out.append(dict(id=collection, name=title(collection), about=o.get('about') or (described(collection) or {}).get('about', ''), licence=o.get('licence') or (described(collection) or {}).get('licence', ''),
+                        models=max(o.get('models', 0), len(listed)), bytes=o.get('bytes') or sum(m['bytes'] for m in listed.values()), here=len(here), kept=sum(here),
+                        comes=collection in with_drafttour(), offered=collection in offer, taking=dict(TAKING[collection]) if collection in TAKING else None))
+    return dict(collections=out, error=wrong, source='' if source() == ASSETS else source())
+
+
+def card(name):
+    """What the editor's list of furniture says about the model that a plan calls collection/id. None: nothing is known of it."""
+    from .symbols import SYMBOLS
+    known = entry(name)
+    if not known:
+        return None
+    collection, key = named(name)
+    return dict({f: known[f] for f in ('name', 'group', 'size', 'triangles', 'hangs', 'rests') if f in known}, type=known['type'] if known['type'] in SYMBOLS else 'box',
+                style=title(collection), collection=collection, picture=(folder() / collection / 'pictures' / f'{key}.webp').is_file())
+
+
+def shown():
+    """The models of downloaded collections that are on this computer, for the editor's list: {collection/id: its card}."""
+    return {f'{collection}/{key}': card(f'{collection}/{key}') for collection in _kept() if collection not in with_drafttour()
+            for key, m in (described(collection) or {}).get('models', {}).items() if _there(collection, key, m)}
+
+
+def preview(collection):
+    """The picture of a whole collection: from this computer, or from the address, which is asked once in each run."""
+    kept = folder() / collection / 'preview.webp'
+    if kept.is_file():
+        return kept.read_bytes()
+    if collection not in (ASKED.get(source(), (0, None))[1] or {}):       # only of a collection that the address offers
+        return None
+    at = f'{source()}/{collection}/preview.webp'
+    if at not in ASKED:
+        try:
+            content = _get(at, PICTURE)
+            ASKED[at] = content if len(content) <= PICTURE and content[:4] == b'RIFF' and content[8:12] == b'WEBP' else None
+        except Missing:
+            ASKED[at] = None
+        except Unreachable:
+            return None                                    # asked again the next time
+    return ASKED[at]
+
+
 def prepare():
     """Take everything that is missing, once in each run of the program, and say what happened. Studio runs this beside its
     start, so that it works without a connection later. A model that is asked for meanwhile waits until this is done."""
@@ -209,8 +599,23 @@ def ready(key):
     return file(key)
 
 
+def _told():
+    """The collections as lines for a person."""
+    told = state(True)
+    rows = [f'{c["id"]:<24}{c["name"]}: {c["models"]} models, {f"""{c["bytes"] / 1e6:.0f} MB""" if c["bytes"] >= 1e6 else f"""{max(1, round(c["bytes"] / 1e3))} KB"""}. '
+            + ('Comes with DraftTour.' if c['comes'] else 'All of it is on this computer.' if c['here'] and c['here'] >= c['models'] else
+               f'{c["here"]} of them are on this computer.' if c['here'] else 'Not on this computer.') for c in told['collections']]
+    return rows + ([f'The list of {source()} could not be read: {told["error"]}.'] if told['error'] else [])
+
+
 if __name__ == '__main__':
     into = sys.argv[2] if len(sys.argv) == 3 and sys.argv[1] == '--into' else None
+    if sys.argv[1:] == ['--list']:
+        sys.exit(print('\n'.join(_told()) or 'No collection is offered.'))
+    if len(sys.argv) == 3 and sys.argv[1] == '--get':
+        print(f'Getting {sys.argv[2]} from {source()}. It is kept in {folder()}')
+        done = download(sys.argv[2])
+        sys.exit(f'{sys.argv[2]} could not be taken: {done["error"]}.' if done['error'] else print(f'{done["done"]} models of {title(sys.argv[2])} are on this computer.'))
     if len(sys.argv) > 1 and not into:
         sys.exit(__doc__)
     try:

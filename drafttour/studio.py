@@ -229,6 +229,7 @@ class Studio:
                 info['library'] = {k: {f: v.get(f) for f in shown} for k, v in collection.catalog(self.library).items()}
             except collection.LibraryError as error:
                 info['library'], info['libraryError'] = {}, str(error)
+        info['collections'] = packs.shown()                # the models of downloaded collections. A plan only names them: collection/id
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'editor.html'
             try:
@@ -548,7 +549,7 @@ class Desk:
             listed, uses, wrong = collection.catalog(self.shelf.library), self.uses(), ''
         except collection.LibraryError as error:
             listed, uses, wrong = {}, {}, str(error)
-        data = json.dumps(dict(team=name, token=self.token, folder=short(self.shelf.library), takes=[kind[1:] for kind in collection.formats()], error=wrong, uses=uses,
+        data = json.dumps(dict(team=name, token=self.token, folder=short(self.shelf.library), collections=short(packs.folder()), takes=[kind[1:] for kind in collection.formats()], error=wrong, uses=uses,
                                models={key: {f: entry[f] for f in shown if f in entry} for key, entry in listed.items()})).replace('<', r'\u003c')
         base = Path(__file__).parent
         page = (base / 'editor/library.html').read_text(encoding='utf-8')
@@ -556,9 +557,22 @@ class Desk:
             page = page.replace(mark, text.replace('</script', r'<\/script'))
         return page.encode()
 
+    def kept(self, job):
+        """What the Library screen asks about collections: sets of models that are downloaded once and kept on this computer."""
+        try:
+            if job['do'] == 'download':
+                packs.start(str(job.get('collection', '')))
+            elif job['do'] == 'forget':
+                packs.forget(str(job.get('collection', '')))
+        except packs.Unreachable as error:
+            raise StudioError(f'{str(error)[:1].upper()}{str(error)[1:]}.')
+        return packs.state(bool(job.get('again')))
+
     def stock(self, body):
         """What the Library screen asks. No project is open there, so one is named when it is meant."""
         job, library = json.loads(body), self.shelf.library
+        if job.get('do') in ('collections', 'download', 'forget'):
+            return self.kept(job)
         key = str(job.get('id', ''))
         try:
             if job.get('do') == 'renew':                   # a project takes the library's version in the place of the copy it saved
@@ -700,6 +714,19 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(200, (desk.shelf.library / 'pictures' / f'{found[1]}.webp').read_bytes(), 'image/webp')
             except (OSError, collection.LibraryError, models.ModelError):
                 return self.respond(404, b'This model is not in the studio library any more.')
+        found = re.fullmatch(rf'/collections/({packs.ID})(?:/({packs.ID})\.(json|webp)|\.webp)', self.path)
+        if found:                                          # a model of a downloaded collection as the editor draws it, its picture, or the picture of the collection
+            try:
+                if not found[2]:
+                    picture = packs.preview(found[1])
+                    return self.respond(200, picture, 'image/webp') if picture else self.respond(404, b'This collection has no picture.')
+                if found[3] == 'webp':
+                    return self.respond(200, (packs.folder() / found[1] / 'pictures' / f'{found[2]}.webp').read_bytes(), 'image/webp')
+                if packs.named(f'{found[1]}/{found[2]}') and isinstance(packs.linked(f'{found[1]}/{found[2]}'), Path):
+                    return self.respond(200, collection.mesh(packs.folder() / found[1], found[2]), 'application/json')
+            except (OSError, collection.LibraryError, models.ModelError):
+                pass
+            return self.respond(404, b'This model is not on this computer.')
         found = re.fullmatch(r'/p/([^/?]+)/(?:(output|photo)/([^/?]+))?', self.path)
         studio = desk.studio(unquote(found[1])) if found else None
         if not studio:

@@ -17,7 +17,17 @@ button{cursor:pointer;font-weight:600}button:hover:not(:disabled){background:#db
 button.main{background:#105e57;border-color:#105e57;color:white}button.main:hover:not(:disabled){background:#0b4a44}
 button.risk{color:#8f2413}button.risk:hover:not(:disabled){background:#fdebe7;border-color:#c9553f}
 :focus-visible{outline:3px solid #168978;outline-offset:2px}
-#place{font-size:13px;overflow-wrap:anywhere}
+#place{font-size:13px;overflow-wrap:anywhere}#place a{color:#0f5f8c;font-weight:600;white-space:nowrap}
+#kits{margin-top:44px;padding-top:28px;border-top:1px solid #d5dfe5;scroll-margin-top:12px}#kits h2{font-size:21px;margin-bottom:8px}
+#kitsPlace{font-size:13px;overflow-wrap:anywhere}#kitsNote{font-size:14px;color:#172f42}#kitsNote:empty{display:none}#kitsNote.bad{color:#ac2d19}
+#kitsList{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+#kitsList li{display:grid;grid-template-columns:132px minmax(0,1fr) auto;gap:8px 18px;align-items:center;background:white;border:1px solid #d5dfe5;border-radius:12px;padding:12px 16px 12px 12px}
+#kitsList .art{width:132px;border-radius:8px;overflow:hidden}
+#kitsList b{display:block;font-size:16px;overflow-wrap:anywhere}#kitsList small{display:block;color:#50677a;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+#kitsList .acts{display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:flex-end;align-items:center;max-width:340px}
+#kitsList .state{font-size:13px;font-weight:600;color:#0f6e63;overflow-wrap:anywhere}#kitsList .state.bad{color:#ac2d19}
+#kitsList progress{width:140px;accent-color:#105e57}
+#kitsList .say{grid-column:1/-1;margin:0;font-size:13px;color:#172f42}
 #add{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:white;border:2px dashed #b9cad3;border-radius:12px;padding:18px}
 #add.over{border-color:#008977;background:#e1fcf3}
 #takes,#status{flex-basis:100%;margin:0;font-size:14px;overflow-wrap:anywhere}#status{color:#172f42}#status:empty{display:none}#status.bad{color:#ac2d19}
@@ -51,7 +61,8 @@ dialog::backdrop{background:#0b1f2c88}
 .fields .unit{display:flex;gap:8px;align-items:center}.fields .unit input{flex:1}.fields .unit span{margin-top:4px}
 #note{grid-column:1/-1;margin:16px 0 0;font-size:14px;color:#172f42}#note:empty{display:none}#note.bad{color:#ac2d19}
 #acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}#remove{margin-left:auto}
-@media(max-width:680px){#one form{grid-template-columns:1fr}.fields{margin-top:18px}header{padding:12px 14px}main{padding:20px 14px 48px}}
+@media(max-width:680px){#one form{grid-template-columns:1fr}.fields{margin-top:18px}header{padding:12px 14px}main{padding:20px 14px 48px}
+  #kitsList li{grid-template-columns:88px minmax(0,1fr)}#kitsList .art{width:88px}#kitsList .acts{grid-column:1/-1;justify-content:flex-start;max-width:none}}
 </style></head><body>
 <header><strong>draft<span>tour</span></strong><nav aria-label="Studio"><a href="/">Projects</a><a href="/library/" aria-current="page">Library</a></nav>
 <form id="out" method="post" action="/logout" hidden><span id="me"></span><button>Sign out</button></form></header>
@@ -73,6 +84,12 @@ dialog::backdrop{background:#0b1f2c88}
 </div>
 <p id="none" hidden></p>
 <div class="grid" id="list"></div>
+<section id="kits" aria-labelledby="kitsHead">
+<h2 id="kitsHead">Collections</h2>
+<p id="kitsPlace"></p>
+<p id="kitsNote" role="status">Looking for collections…</p>
+<ul id="kitsList"></ul>
+</section>
 </main>
 <dialog id="one" aria-labelledby="oneName"><form id="oneForm">
 <h2 id="oneName"></h2><button type="button" id="shut">Close</button>
@@ -446,13 +463,66 @@ $('remove').onclick=async()=>{
   finally{button.disabled=false;}
 };
 
+// ---------- collections: sets of models that are downloaded once. A plan only names the ones it uses.
+let kitTimer=0;
+function showKits(told){
+  const part=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;e.textContent=text;return e;};
+  $('kitsNote').className=told.error?'bad':'';
+  $('kitsNote').textContent=told.error?'The list of collections could not be read: '+told.error+'.'+(told.collections.length?' These are on this computer.':''):
+    told.collections.length?'':'No collection is offered yet.';
+  $('kitsList').replaceChildren(...told.collections.map(c=>{
+    const row=document.createElement('li'),art=part('span','art',''),text=document.createElement('div'),acts=part('div','acts','');
+    const image=new Image(),t=c.taking,busy=!!t&&!t.over,whole=c.here>0&&c.here>=c.models;
+    row.dataset.collection=c.id;
+    image.alt='';image.onerror=()=>{art.innerHTML=BOX;};image.src='/collections/'+c.id+'.webp';
+    art.append(image);
+    text.append(part('b','',c.name),part('small','',[many(c.models,'model'),weight(c.bytes),c.licence].filter(Boolean).join(' · ')),part('small','',c.about));
+    row.append(art,text,acts);
+    if(c.comes) acts.append(part('span','state','Comes with DraftTour'));
+    else if(busy){
+      const bar=document.createElement('progress');
+      bar.max=t.of||1;bar.value=t.done;
+      acts.append(part('span','state',t.of?'Downloading '+t.done+' of '+t.of:'Starting…'),bar);
+    }else{
+      if(t?.error) acts.append(part('span','state bad','Stopped: '+t.error+'.'));
+      else if(c.here) acts.append(part('span','state',whole?'On this computer':c.here+' of '+c.models+' on this computer'));
+      if(!whole&&c.offered){
+        const get=part('button',c.here?'':'main',t?.error?'Try again':c.here?'Download the rest':'Download');
+        get.onclick=()=>{get.disabled=true;kits({do:'download',collection:c.id});};
+        acts.append(get);
+      }
+      if(c.here){
+        const drop=part('button','risk','Remove');
+        drop.onclick=()=>{ // asked twice, because every project that uses it needs it again
+          if(drop.textContent==='Remove'){
+            drop.textContent='Remove from this computer';
+            return void row.append(part('p','say','A project that uses these models downloads them again when it is opened. Without a connection, plain boxes stand in for them.'));
+          }
+          drop.disabled=true;kits({do:'forget',collection:c.id});
+        };
+        acts.append(drop);
+      }
+    }
+    return row;
+  }));
+  clearTimeout(kitTimer);
+  if(told.collections.some(c=>c.taking&&!c.taking.over)) kitTimer=setTimeout(()=>kits({do:'collections'}),700);
+}
+async function kits(job){
+  try{showKits(await send(job));}
+  catch(error){$('kitsNote').className='bad';$('kitsNote').textContent=error.message;}
+}
+
 // ---------- start
 $('out').hidden=!DATA.team;$('me').textContent=DATA.team;
-$('place').textContent='Kept in '+DATA.folder+'. Every project can use these models, and keeps its own copy of those it uses.';
+$('place').textContent='Kept in '+DATA.folder+'. Every project can use these models, and keeps its own copy of those it uses. ';
+$('place').append(Object.assign(document.createElement('a'),{href:'#kits',textContent:'Collections to download'}));
+$('kitsPlace').textContent='Sets of models to download once. They are kept in '+DATA.collections+', and a plan only names the models it uses, so no project gets a copy.';
 $('takes').textContent=DATA.takes.includes('fbx')?'Or drop files or a folder here: GLB, glTF, FBX, OBJ, STL, PLY and USD models, together with the pictures they use.':
   'Or drop files or a folder here: GLB and glTF models, together with the files they name. FBX, OBJ, STL, PLY and USD are converted with Blender, which is free: install it from blender.org and start Studio again.';
 if(DATA.error){$('add').hidden=true;}
 for(const id of ['find','group','order']) $(id).oninput=list;
 addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
 list();
+kits({do:'collections'});
 </script></body></html>

@@ -77,10 +77,24 @@ def box(size):
 
 
 @functools.lru_cache(None)
-def stand_in(name):
-    """What is shown for a model of a collection while it is not on this computer: a box of its size. missing: the collection."""
-    _, collection, _, entry = packs.known()[name]
-    return dict(unpack(box(entry['size'])), missing=collection)
+def _stand_in(size, collection, unknown):
+    return dict(unpack(box(list(size))), missing=collection, **({'unknown': True} if unknown else {}))
+
+
+def stand_in(name, why=''):
+    """What is shown for a model of a collection while it is not on this computer: a box of its size. missing: the collection.
+    unknown: the address of the collections does not have it, so waiting does not bring it."""
+    if name in packs.known():
+        _, collection, _, known = packs.known()[name]
+    else:
+        collection, known = packs.title(packs.named(name)[0]), packs.entry(name) or dict(size=packs.SIZE)
+    return _stand_in(tuple(known['size']), collection, why == 'unknown')
+
+
+def entry(name):
+    """What the catalogue says about a model, by the name a plan has for it: one that comes with DraftTour, or one of a
+    collection that was downloaded."""
+    return LIBRARY.get(name) or packs.entry(name) or {}
 
 
 def find(name, home):
@@ -92,8 +106,11 @@ def find(name, home):
         if name not in packs.known() or file.is_file():
             return file
         return packs.ready(name) or stand_in(name)
+    if packs.named(name):                                  # collection/id: kept once on this computer, and only named here
+        found = packs.linked(name)
+        return found if isinstance(found, Path) else stand_in(name, found)
     if not name.lower().endswith('.glb'):
-        raise ModelError(f'there is no model "{name}". Available: {", ".join(LIBRARY)}, or a .glb file in the project folder')
+        raise ModelError(f'there is no model "{name}". Available: {", ".join(LIBRARY)}, a model of a downloaded collection as collection/id, or a .glb file in the project folder')
     p = (home / name).resolve()
     if home.resolve() not in p.parents:
         raise ModelError(f'{name} has to be inside the project folder')
