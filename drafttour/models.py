@@ -275,6 +275,17 @@ def unpack(raw, *, fixture=False):
     return dict(size=[round(float(v) * 1000, 1) for v in hi - lo], triangles=tris, prims=prims)
 
 
+def better(name, wide):
+    """The end of a note about a model that does not fit a place this wide: the bed whose mattress is nearer to it, or a wardrobe made to measure. Or nothing."""
+    beds = {n: e['mattress'] for n, e in LIBRARY.items() if 'mattress' in e}
+    if name in beds:
+        best = min(beds, key=lambda n: abs(beds[n] - wide))
+        return '' if best == name else f', or use {best}: its mattress is {beds[best]} wide'
+    if name == 'wardrobe' and 300 <= wide <= 4000:
+        return f', or make a wardrobe of this width in its place: height: 2200 and parametric: {{panel: 18, columns: {min(8, max(1, round(wide / 450)))}, feet: 70}}'
+    return ''
+
+
 def row(units, home):
     """Units that stand side by side: {name: file} and [[name or nothing for a gap, width], ...] in mm, from left to right."""
     if not isinstance(units, list) or not units: raise ModelError('a row has to be a list of names, such as [drawer_unit, sink_unit, oven_unit]')

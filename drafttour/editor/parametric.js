@@ -5,7 +5,8 @@ const furniturePresets={
   bookcase: {type:'cabinet',w:900,l:320,height:2000,material:'white',parametric:{panel:18,rows:5,columns:2,doors:2,drawers:0,feet:60}},
   console:  {type:'cabinet',w:1600,l:420,height:650,material:'oakD',parametric:{panel:22,rows:2,columns:4,doors:2,drawers:2,feet:120}},
   dining:   {type:'table',w:1800,l:900,height:750,material:'oak',parametric:{panel:36,leg:65,inset:80}},
-  coffee:   {type:'table',w:1000,l:600,height:420,material:'char',parametric:{panel:28,leg:45,inset:40}}
+  coffee:   {type:'table',w:1000,l:600,height:420,material:'char',parametric:{panel:28,leg:45,inset:40}},
+  wardrobe: {type:'cupboard',w:1350,l:600,height:2200,material:'oak',parametric:{panel:18,columns:3,feet:70}}
 };
 function furnitureProblem({type,w,l,height,above_floor=0,parametric:p},ceil){
   const {limits,families}=DATA.furnitureRules;
@@ -18,6 +19,10 @@ function furnitureProblem({type,w,l,height,above_floor=0,parametric:p},ceil){
   if(height+above_floor>ceil)return 'This piece is taller than the available height.';
   if(type==='table'){
     if(2*(p.inset+p.leg)+40>Math.min(w,l))return 'Leave at least 40 mm between table legs.';
+  }else if(type==='cupboard'){
+    const [least,most]=DATA.furnitureRules.door;
+    if(w/p.columns<least||w/p.columns>most)return 'Each door must be '+least+' to '+most+' mm wide. Change their number.';
+    if(height-p.feet<600)return 'The doors need at least 600 mm above the plinth.';
   }else{
     if(p.doors+p.drawers>p.rows*p.columns)return 'There are more inserts than compartments.';
     if(w<p.columns*100+(p.columns+1)*p.panel||height-p.feet<p.rows*100+(p.rows+1)*p.panel)
@@ -28,6 +33,7 @@ function furnitureProblem({type,w,l,height,above_floor=0,parametric:p},ceil){
 function furniturePlan(type,w,l,p){
   let detail='';
   if(type==='cabinet')for(let i=1;i<p.columns;i++)detail+='M'+(w*(i/p.columns-.5))+' '+(-l/2)+'v'+l;
+  if(type==='cupboard')detail='M'+(-w/2)+' '+(-l/2)+'l'+w+' '+l+'M'+(-w/2)+' '+(l/2)+'l'+w+' '+(-l);     // crossed, as every cupboard is on the drawing
   return {svg:'M'+(-w/2)+' '+(-l/2)+'h'+w+'v'+l+'h'+(-w)+'Z',detail};
 }
 function furniturePreview(piece){
@@ -67,15 +73,21 @@ function setupParametric(){
     if(!error)$('pfView').innerHTML=furniturePreview(piece);
     $('pfView').style.opacity=error ? .35 : 1;
     $('pfInfo').textContent=error?'':type==='table'?
-      Math.round(piece.height-p.panel)+' mm clear under top':
+      Math.round(piece.height-p.panel)+' mm clear under top':type==='cupboard'?
+      p.columns+(p.columns>1?' doors · ':' door · ')+Math.round(piece.w/p.columns)+' mm wide each':
       p.rows*p.columns+' compartments · '+Math.floor((piece.w-p.panel)/p.columns-p.panel)+' × '+
       Math.floor((piece.height-p.feet-p.panel)/p.rows-p.panel)+' mm clear each';
     return !error;
   }
   function load(piece){
     type=piece.type;
-    $('pfStorage').hidden=type!=='cabinet';
+    $('pfStorage').hidden=type==='table';
     $('pfTable').hidden=type!=='table';
+    const robe=type==='cupboard';                        // a wardrobe has a door in each column and a plinth, so the other boxes go
+    for(const key of ['Rows','Doors','Drawers'])$('pf'+key+'Box').hidden=robe;
+    $('pfColumnsName').textContent=robe?'Doors':'Columns';
+    $('pfFeetName').textContent=robe?'Plinth height (mm)':'Foot height (mm)';
+    $('pfStorageHint').textContent=robe?'A door in each column, with long handles where two doors meet. Set the plinth to 0 for doors down to the floor.':'Doors fill the bottom row first, then drawers. Set feet to 0 for a flush base.';
     $('pfFinish').value=piece.material||'oak';
     for(const [k,v] of Object.entries({width:piece.w,depth:piece.l,height:piece.height,...piece.parametric}))input(k).value=v;
     preview();
