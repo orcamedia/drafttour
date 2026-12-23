@@ -152,13 +152,13 @@ walking routes work as before.
 
 ![Every model in the library](docs/library.webp)
 
-- **Seating:** `armchair`, `lounge_chair`, `classic_armchair`, `rocking_chair`, `dining_chair`, `bar_stool`, `ottoman`, `sofa_2`, `sofa_3`, `corner_sofa`
+- **Seating:** `armchair`, `lounge_chair`, `classic_armchair`, `rocking_chair`, `dining_chair`, `bar_stool`, `round_stool`, `pedestal_stool`, `ottoman`, `sofa_2`, `sofa_3`, `corner_sofa`
 - **Tables:** `round_coffee_table`, `stone_coffee_table`, `side_table`, `plant_stand`, `wooden_table`, `round_table`
 - **Beds:** `double_bed`, `single_bed`, `nightstand`
 - **Storage:** `sideboard`, `drawer_chest`, `drawer_shelf`, `steel_shelf`, `cube_shelf`, `slim_shelf`, `wardrobe`
 - **Kitchen:** `base_unit`, `drawer_unit`, `sink_unit`, `oven_unit`, `dishwasher`, `washing_machine`, `tall_unit`, `tall_oven`, `fridge`, `wall_unit`, `cooker_hood`
 - **Lighting:** `globe_pendant`, `ceiling_fan`, `desk_lamp`, `lagoon_wall_sconce`, `arc_vanity_light`, `reed_flush_ceiling_light`, `line_chandelier`
-- **Decor:** `wall_picture`, `arched_mirror`, `photo_frame`, `books`, `slim_vase`, `wide_vase`, `wooden_bowl`, `basket`, `whale_statue`
+- **Decor:** `wall_picture`, `arched_mirror`, `wall_aircon`, `photo_frame`, `books`, `slim_vase`, `wide_vase`, `wooden_bowl`, `basket`, `whale_statue`
 - **Plants:** `small_plant`, `leafy_plant`
 - **Outdoor:** `garden_set`, `picnic_table`
 
@@ -168,7 +168,7 @@ walking routes work as before.
 `seats: 0`. A desk without a model has a monitor on it; `computer: laptop` puts an open laptop there instead.
 
 **Small things** use `type: decor`. They show in the tour, stay off the drawing and are never in the way of walking. Pendants and
-fans hang from the ceiling, and pictures, mirrors and wall units on the wall, at a height you can change with `above_floor`. For something
+fans hang from the ceiling, and pictures, mirrors, wall units and the air conditioner `wall_aircon` on the wall, at a height you can change with `above_floor`. For something
 on a table, `above_floor` is the height of the table. The editor fills that in when you drop it there:
 
     items:
