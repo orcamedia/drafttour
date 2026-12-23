@@ -27,6 +27,16 @@ def carried(inside):
     print(f'{len(known)} models of the collections are inside the app')
 
 
+def reaches(python, inside, env):
+    """The app's own Python trusts the address that offers more collections. Downloading one is the only thing an app ever takes
+    from the internet, and a Python that trusts no certificate could not. Without a connection this cannot be told, and says so."""
+    ask = 'from drafttour import packs\ntry:\n    print(len(packs.offered()), "collections are offered at", packs.source())\nexcept packs.Unreachable as error:\n    print("not read:", error)'
+    done = subprocess.run([python, '-s', '-E', '-B', '-X', 'utf8', '-c', ask], cwd=inside / 'program', env=env, capture_output=True, text=True, encoding='utf-8', timeout=120)
+    said = done.stdout.strip()
+    assert done.returncode == 0 and said and not re.search('certificate|ssl', said, re.I), f'{said}\n{done.stderr[-2000:]}'
+    print(said)
+
+
 def main(inside):
     windows = os.name == 'nt'
     carried(inside)
@@ -39,6 +49,7 @@ def main(inside):
         env.update(PATH=f'{os.environ["SYSTEMROOT"]}\\System32' if windows else '/usr/bin:/bin:/usr/sbin:/sbin', DRAFTTOUR_HOME=str(home),
                    MPLCONFIGDIR=str(Path(folder) / 'matplotlib'), DRAFTTOUR_TRACE=str(inside / ('trace.exe' if windows else 'trace')), NODE=str(node),
                    DRAFTTOUR_OFF='download')               # an app never has to download a model
+        reaches(python, inside, {k: v for k, v in env.items() if k != 'DRAFTTOUR_OFF'})
         with open(Path(folder) / 'log.txt', 'w+', encoding='utf-8') as log, \
                 subprocess.Popen([python, '-s', '-E', '-B', '-u', '-X', 'utf8', 'build.py', '--studio', '--app'], cwd=inside / 'program', env=env, stdin=subprocess.PIPE,
                                  stdout=subprocess.PIPE, stderr=log, text=True, encoding='utf-8') as studio:

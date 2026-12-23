@@ -3,8 +3,11 @@ Object.assign(DATA.library,DATA.custom);
 // The studio's own library is listed here with its pictures. A model is fetched when it is first chosen, so the
 // page stays small however many there are. A plan names one models/<id>.glb, and Studio keeps a copy in the project.
 const studioModel=id=>'models/'+id+'.glb';
-const studioEntry=(id,e)=>DATA.catalog[studioModel(id)]={type:e.type||'box',group:e.group||'Studio',name:e.name,size:e.size,studio:id,picture:e.picture};
+const studioEntry=(id,e)=>DATA.catalog[studioModel(id)]={type:e.type||'box',group:e.group||'Studio',name:e.name,size:e.size,studio:id,picture:e.picture,at:'/library/'+id};
 for(const [id,e] of Object.entries(DATA.studio?.library||{})) studioEntry(id,e);
+// A collection that was downloaded in the Library screen is kept once on this computer. A plan names its models
+// collection/id, and nothing is copied into the project. at: where Studio has the model and its picture.
+for(const [name,e] of Object.entries(DATA.studio?.collections||{})) DATA.catalog[name]={...e,at:'/collections/'+name};
 async function studioLibrary(job){
   const response=await fetch('/library',{method:'POST',headers:{'X-Studio':DATA.studio.token,'Content-Type':'text/plain'},body:JSON.stringify(job)})
     .catch(()=>{throw Error('Studio is not running.');});
@@ -82,7 +85,7 @@ async function renderCatalog(){
       world.add(group);
       try{
         // a studio model that has no picture yet is fetched for this one drawing, and its picture is kept for every later page
-        const shape=library[name]||await fetch('/library/'+DATA.catalog[name].studio+'.json').then(r=>r.ok?r.json():Promise.reject(Error('gone')));
+        const shape=library[name]||await fetch(DATA.catalog[name].at+'.json').then(r=>r.ok?r.json():Promise.reject(Error('gone')));
         for(const {geo,p:own} of modelParts(T,shape)){
           const p=dyed(own,M.palette);
           const material=new T.MeshStandardMaterial({color:p.mean,side:T.DoubleSide,roughness:.8});
@@ -155,7 +158,7 @@ function filterFurniture(){
   for(const tile of $('catalogList').children){
     const [card,star]=tile.children,name=card.dataset.model,meta=DATA.catalog[name];
     const index=recentPieces.indexOf(name);
-    const matches=shelf==='All'||(shelf==='Originals'&&meta.source==='originals.cjs')||(shelf==='Studio'&&!!meta.studio)||
+    const matches=shelf==='All'||(shelf==='Originals'&&meta.source==='originals.cjs')||(shelf==='Studio'&&!!meta.studio)||(shelf==='Collections'&&!!meta.collection)||
       (shelf==='Recent'&&index>=0)||(shelf==='Favourites'&&favourites.has(name));
     tile.hidden=!matches||(furnitureCategory!=='All'&&furnitureCategory!==meta.group)||
       (!!style&&style!==meta.style)||!words.every(word=>card.dataset.search.includes(word));
@@ -225,7 +228,7 @@ function buildCatalog(names=Object.keys(furnitureTypes)){
     tile.append(star);
     $('catalogList').append(tile);
     if(library[name]||!meta.picture) catalogObserver?.observe(card);
-    else card.querySelector('.pieceArt').innerHTML='<img alt="" draggable="false" src="/library/'+meta.studio+'.webp">';
+    else card.querySelector('.pieceArt').innerHTML='<img alt="" draggable="false" src="'+meta.at+'.webp">';
   }
   for(const label of [...new Set(Object.keys(furnitureTypes).map(furnitureGroup))].sort()){
     if(![...$('catalogFilters').children].some(o=>o.value===label))$('catalogFilters').append(new Option(label,label));
@@ -272,11 +275,11 @@ async function loadPiece(name,card){
   card.setAttribute('aria-busy','true');
   $('hint').textContent='Loading '+pieceLabel(name)+'…';
   try{
-    const response=await fetch('/library/'+DATA.catalog[name].studio+'.json');
+    const response=await fetch(DATA.catalog[name].at+'.json');
     if(!response.ok) throw Error();
     library[name]=await response.json();
     if(libraryOpen&&!card.parentElement.hidden) choosePiece(name,card);
-  }catch{$('hint').textContent=pieceLabel(name)+' could not be loaded from the studio library. Reload the page to see what is in it now.';}
+  }catch{$('hint').textContent=pieceLabel(name)+' could not be loaded from '+(DATA.catalog[name].studio?'the studio library':'its collection')+'. Reload the page to see what is in it now.';}
   finally{card.removeAttribute('aria-busy');}
 }
 function studioPiece(name){ // the name and group of the chosen model, for the studio's whole library
@@ -299,7 +302,7 @@ async function saveStudioPiece(){
     const {entry}=await studioLibrary(job);
     const card=piece?.name===name&&piece.card;
     Object.assign(meta,{name:entry.name,group:entry.group,size:entry.size});
-    if(job.width&&library[name]) library[name]=await fetch('/library/'+meta.studio+'.json').then(r=>r.ok?r.json():library[name]);
+    if(job.width&&library[name]) library[name]=await fetch(meta.at+'.json').then(r=>r.ok?r.json():library[name]);
     const [w,h,d]=entry.size.map(Math.round);
     if(card){
       card.dataset.search=[entry.name,entry.group].join(' ').toLowerCase();
@@ -489,6 +492,7 @@ function setupFurniture(){
     button.onclick=()=>{cancelPiece();shelf=button.textContent;filterFurniture();};
   }
   for(const button of $('catalogShelves').children||[]) if(button.textContent==='Studio') button.hidden=!DATA.studio?.library;
+    else if(button.textContent==='Collections') button.hidden=!Object.values(DATA.catalog).some(meta=>meta.collection);
   if(DATA.studio?.library){ // Studio takes more kinds of model than the editor reads by itself, and the files they name
     $('modelFiles').accept=[...MODEL_KINDS,'bin','mtl','png','jpg','jpeg','webp','tga','bmp','tif','tiff'].map(k=>'.'+k).join(',');
     $('importModel').title='Add GLB, glTF, FBX, OBJ, STL, PLY or USD models to your studio library';

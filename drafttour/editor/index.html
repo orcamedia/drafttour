@@ -184,8 +184,8 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #catalogHead{position:sticky;top:0;z-index:2;background:white;padding:4px 0;box-shadow:0 -20px white}
 #catalogHead button{font-size:12px;padding:5px 8px;min-height:32px}
 #catalogHead h2{font-size:15px;letter-spacing:0;text-transform:none}
-#catalogShelves{display:flex;padding:3px;gap:2px;background:#eaf0f3;border-radius:9px;margin:0 0 8px}
-#catalogShelves button{flex:auto;border:none;background:transparent;font-size:11px;padding:5px 2px;min-height:31px;color:#425965}
+#catalogShelves{display:flex;flex-wrap:wrap;padding:3px;gap:2px;background:#eaf0f3;border-radius:9px;margin:0 0 8px}
+#catalogShelves button{flex:auto;border:none;background:transparent;font-size:11px;padding:5px 6px;min-height:31px;color:#425965;white-space:nowrap}
 #catalogShelves [aria-pressed=true]{background:#16495a;color:white}
 #catalogSearch{margin:0;width:100%;padding:8px 10px}
 #catalogMenus{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:6px}
@@ -662,7 +662,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div id="catalogHead"><h2>3D furniture</h2><button id="importModel" title="Import GLB or glTF">+ Import</button><button id="closeCatalog">Done</button></div>
 <input hidden id="modelFiles" type="file" multiple accept=".glb,.gltf,.bin,.png,.jpg,.jpeg,.webp">
 <p id="modelStatus" role="status"></p>
-<div id="catalogShelves" role="group" aria-label="Furniture collection"><button>All</button><button>Originals</button><button hidden>Studio</button><button>Favourites</button><button>Recent</button></div>
+<div id="catalogShelves" role="group" aria-label="Furniture collection"><button>All</button><button>Originals</button><button hidden>Studio</button><button hidden>Collections</button><button>Favourites</button><button>Recent</button></div>
 <input id="catalogSearch" type="search" placeholder="Search furniture, styles…" aria-label="Search furniture">
 <div id="catalogMenus">
 <select id="catalogFilters" aria-label="Furniture category"><option value="All">All categories</option></select>

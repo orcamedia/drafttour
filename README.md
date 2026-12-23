@@ -730,6 +730,20 @@ group, or put the newest, the heaviest or the most used first.
   not changed, and the copy it had is not kept. Reload the project if it is open.
 - **Remove** asks twice. Projects that use the model keep their copy.
 
+**Collections.** Below your own models, the Library screen lists collections: sets of models that are offered in
+[drafttour-assets](https://github.com/drafttour/drafttour-assets), each with its picture, its size and its licence.
+
+- **Download** takes a whole collection once. It is kept on this computer, for every project, in the place the screen names.
+- **In a project,** open **3D furniture** and choose **Collections**. A model is placed like any other.
+- **Nothing is copied into the project.** The plan only names the model, as `collection/id`, for example
+  `garden-kit/pouf`. A hundred projects that use a collection share one copy of it. Tours and built files carry the
+  models they show, as always, so a tour still works by itself.
+- **On another computer,** opening the project downloads the models its plan names, and nothing more. The Library
+  screen there offers the rest. Without a connection, plain boxes stand in and the plan's warnings say so.
+- **Remove** takes a collection off this computer. It asks twice, because a project that uses it then needs a connection.
+- **A model that was downloaded stays the file it was.** Each collection lists the checksum of every file. A file that
+  does not match is refused, and so is a list that describes another file under a name this computer already has.
+
 Use static glTF 2.0 triangle meshes in metres, up to 24 MiB per selection and
 200,000 triangles per model. Keep below 20,000 triangles for mobile tours.
 Export without Draco, Meshopt, skins or sparse accessors. Animation is ignored.
@@ -1522,6 +1536,19 @@ the file once on a computer, for every project there. A plan names such a model,
 - **The tests need them** and take them the same way. To make an app or a server image, the build puts them inside it
   with `python -m drafttour.packs --into drafttour/library`.
 - **To never download,** set `DRAFTTOUR_OFF=download`.
+
+**More collections** are downloaded in the Library screen, as [Place 3D furniture](#place-3d-furniture) describes, or from a terminal:
+
+    .venv/bin/python -m drafttour.packs --list         # what is offered, and what of it is on this computer
+    .venv/bin/python -m drafttour.packs --get NAME     # download a whole collection
+
+They are kept in the same place, each with its list and pictures beside its models. On a team server that place is on
+the server, so one download serves everyone.
+
+- **Your own address.** Collections are read from drafttour-assets on GitHub. To offer your own, lay a folder out the
+  same way (a `collections.json`, and a folder for each collection with `library.json`, `models` and `pictures`) and set
+  `DRAFTTOUR_ASSETS` to its `https://` address, or to the folder itself when every computer reaches it, such as a
+  shared drive. DraftTour reads one address at a time.
 
 ## Run it for your team
 

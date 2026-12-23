@@ -4,7 +4,7 @@ from pathlib import Path
 
 import yaml
 
-from . import firm, model, models, parametric, web, workspace
+from . import firm, model, models, packs, parametric, web, workspace
 from .symbols import SYMBOLS, svg
 
 HERE = Path(__file__).parent
@@ -59,6 +59,8 @@ def write(m, out, studio=None, home=None, profile=None):
             entry['models'] = scene(design)
             if studio:
                 workspace.embed(entry['plan'], home or m.path.parent)
+    # A model of a downloaded collection that the plan uses, named collection/id: what is known of it, or a box while nothing is.
+    data['catalog'].update({name: packs.card(name) or dict(type='box', group='Collection', collection=packs.named(name)[0]) for name in library if packs.named(name)})
     if studio:
         data['studio'] = studio
     else:

@@ -12,7 +12,7 @@ from shapely import prepare, contains_xy
 from shapely.affinity import rotate
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
-from . import brand, ceilings, doors, lifts, models, parametric, pricing, stairs
+from . import brand, ceilings, doors, lifts, models, packs, parametric, pricing, stairs
 from .symbols import SYMBOLS
 
 TURN = {'down': 0, 'right': 1, 'up': 2, 'left': 3}       # quarter turns; a symbol's front faces down at 0
@@ -57,11 +57,24 @@ class PlanError(Exception):
     pass
 
 
+def linked(items):
+    """The models that these items name as collection/id: those of a collection that was downloaded."""
+    named = [n for o in items if isinstance(o, dict) for k in ('model', 'above') for n in (o.get(k) if isinstance(o.get(k), list) else [o.get(k)])]
+    return {n for n in named if isinstance(n, str) and packs.named(n)}
+
+
 def away(absent):
-    """What a plan says about the models of a collection that are not on this computer. absent: {name: its collection}."""
-    one = len(absent) == 1
-    return (f'{", ".join(sorted(absent))} {"is" if one else "are"} not on this computer yet, so a plain box stands in {"its" if one else "their"} place. '
-            f'{"It belongs" if one else "They belong"} to {" and ".join(sorted(set(absent.values())))}, which DraftTour downloads once, the next time it starts with a connection')
+    """What a plan says about the models of a collection that are not on this computer. absent: {name: (its collection,
+    whether the address of the collections does not have it)}."""
+    said = []
+    for unknown in False, True:
+        some = {name: collection for name, (collection, gone) in absent.items() if gone == unknown}
+        if some:
+            one, of = len(some) == 1, ' and '.join(sorted(set(some.values())))
+            said.append(f'{", ".join(sorted(some))} {"is" if one else "are"} ' + (
+                f'named as part of {of}, but {packs.source()} does not have {"it" if one else "them"}, so a plain box stands in {"its" if one else "their"} place. Check the {"name" if one else "names"}, or the address the collection comes from' if unknown else
+                f'not on this computer yet, so a plain box stands in {"its" if one else "their"} place. {"It belongs" if one else "They belong"} to {of}, which DraftTour downloads once, the next time it has a connection'))
+    return '. '.join(said)
 
 
 def ft_in(mm):
@@ -537,7 +550,9 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
                     bad.append(f'{w}: gaps must fit within the partition without overlapping')
                 previous = b
             m.partitions.append(NS(pose=pose, line=L, v=v, gaps=sorted(gaps), drawn=o.get('gaps_on_plan', True), thickness=o.get('thickness', 0)))
-    absent = {}                                            # models of a collection that are not on this computer: {name: its collection}
+    absent = {}                                            # models of a collection that are not on this computer: {name: (its collection, whether it is unknown)}
+    gone = lambda found: (found['missing'], bool(found.get('unknown')))
+    packs.gather(linked(raw.get('items') or []))           # those of a downloaded collection that are not here are taken together
     for i, o in enumerate(raw.get('items') or []):
         w = f'item {i + 1}'
         if not keys(o, 'item', w, ('type', 'at')):
@@ -557,7 +572,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             except models.ModelError as e:
                 bad.append(f'{w} ({t}): model: {e}'); continue
             if 'height' in o: bad.append(f'{w} ({t}): units in a row keep their own height, so leave height out'); continue
-            absent |= {n: f['missing'] for n, f in files.items() if isinstance(f, dict) and f.get('missing')}
+            absent |= {n: gone(f) for n, f in files.items() if isinstance(f, dict) and f.get('missing')}
         elif o.get('model') is not None:
             try:
                 file = raw.get('custom_models', {}).get(str(o['model']))
@@ -567,7 +582,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             except models.ModelError as e:
                 bad.append(f'{w} ({t}): model: {e}'); continue
             if 'height' in o and o['height'] <= 0: bad.append(f'{w} ({t}): height must be more than 0'); continue
-            if got.get('missing'): absent[str(o['model'])] = got['missing']
+            if got.get('missing'): absent[str(o['model'])] = gone(got)
         elif t in ('chair', 'decor'): bad.append(f'{w}: a {t} needs a model, such as {dict(chair="dining_chair", decor="slim_vase")[t]}'); continue
         if not nums(at, (2, 4) if t == 'plant' or got else 4, w): continue
         if 'size' in o and (not number(o['size']) or o['size'] <= 0):
@@ -606,7 +621,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             real = [round(v) for v in got['size']]
             sx, sz = (b if r % 2 else a) / got['size'][0], (a if r % 2 else b) / got['size'][2]
             if max(sx, sz) / min(sx, sz) > 1.15 or not .75 < sx < 1.33: warn.append(f'{w} ({t}): {o["model"]} is really {real[0]} wide and {real[2]} deep, so it looks stretched or resized here. Write at: [x, d] of its middle to keep the real size')
-            hangs = models.LIBRARY.get(str(o['model']), {}).get('hangs')
+            hangs = models.entry(str(o['model'])).get('hangs')
             if hangs and 'above_floor' not in o: opts['above_floor'] = hangs if hangs != 'ceiling' else round(m.ceiling - (tall := o.get('height') or got['size'][1] * (sx * sz) ** .5), 1)
             stands = models.LIBRARY.get(str(o['model']), {}).get('lampAt')      # a lamp that stands: its light leaves under its bulb, this far above its foot
             if stands: opts['lampAt'] = round(stands * (o['height'] / got['size'][1] if o.get('height') else (sx * sz) ** .5), 1)
