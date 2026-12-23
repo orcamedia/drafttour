@@ -1,0 +1,41 @@
+# A U-shaped kitchen as one item: a run along the wall, a side with tall cabinets, and a side that stands free with a bar. In mm.
+name: Joined kitchen
+ceiling: 2650
+outline: [[0, 0], [6400, 0], [6400, 5200], [0, 5200]]
+walls:
+  - [0, 0, 6400, 150]
+  - [0, 5050, 6400, 5200]
+  - [0, 150, 150, 5050]
+  - [6250, 150, 6400, 5050]
+doors:
+  - {at: [4900, 5050, 5800, 5200], swing: up, hinge: right, outside: true}
+windows:
+  - {at: [6250, 1500, 6400, 3400], sill: 900}
+rooms:
+  - {name: Kitchen, rects: [[150, 150, 6250, 5050]], pin: [2100, 2300], stand: [3300, 4300], look: [1900, 300]}
+items:
+  - type: kitchen
+    at: [150, 150, 4150, 2900]                             # around the whole U
+    model:                                                 # between the corners
+      - base_unit
+      - {unit: sink_unit, width: 800}
+      - dishwasher
+      - {unit: base_unit, width: 400}
+    above:
+      - {unit: wall_unit, height: 1150}
+      - {unit: wall_unit, width: 800, height: 1150}
+      - {unit: wall_unit, height: 1150}
+      - {unit: wall_unit, width: 400, height: 1150}
+    left:                                                  # from left to right when you face it, so it ends at the corner
+      model:
+        - {unit: fridge, width: 700, height: 2650}
+        - {unit: tall_oven, height: 2650}
+        - {unit: drawer_unit, width: 800}
+      above: [1300, {unit: wall_unit, width: 800, height: 1150}]
+    right:                                                 # this one starts at the corner
+      model: [drawer_unit, oven_unit, {unit: base_unit, width: 900}]
+      overhang: 300                                        # stands free, with room for stools
+    splashback: 600
+    fronts: {base: "#8a9a86", tall: "#8a9a86", wall: "#f1ede4", worktop: "#e9e4da", splashback: "#dcd6ca"}
+  - {type: chair, model: bar_stool, at: [4330, 1500], face: left}
+  - {type: chair, model: bar_stool, at: [4330, 2300], face: left}

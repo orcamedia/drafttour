@@ -26,7 +26,7 @@ KEYS = dict(
     floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions items rooms labels dimensions '
           'context services fittings finishes stairs lifts', wall='path thickness height', stairs='at up shape turn width leave',
     door='at line thickness hinge swing slide fold double inset outside glass', window='at line thickness sill head glazed joints', hood='at sill head',
-    partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs computer angle model above fronts', fitting='type at line length height along width depth drop material', service='type at line label',
+    partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs computer angle model above fronts left right depth corner splashback', fitting='type at line length height along width depth drop material', service='type at line label',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness photo', dim='across down between offset line from mm suffix tour_only', label='text at height to',
     context='lines rects arcs', reference='image mm_per_px origin_px', start='at look')
 
@@ -59,7 +59,8 @@ class PlanError(Exception):
 
 def linked(items):
     """The models that these items name as collection/id: those of a collection that was downloaded."""
-    named = [n for o in items if isinstance(o, dict) for k in ('model', 'above') for n in (o.get(k) if isinstance(o.get(k), list) else [o.get(k)])]
+    runs = [q for o in items if isinstance(o, dict) for q in (o, o.get('left'), o.get('right')) if isinstance(q, dict)]
+    named = [n for o in runs for k in ('model', 'above') for n in (o.get(k) if isinstance(o.get(k), list) else [o.get(k)])]
     named = [n.get('unit') if isinstance(n, dict) else n for n in named]
     return {n for n in named if isinstance(n, str) and packs.named(n)}
 
@@ -565,15 +566,24 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             bad.append(f'{w}: parametric furniture cannot include model or above'); continue
         got, files, row, above = None, {}, None, None
         if 'fronts' in o and (wrong := cabinets.colours(o)): bad.append(f'{w} ({t}): {wrong}'); continue
+        if wrong := cabinets.settings(o): bad.append(f'{w} ({t}): {wrong}'); continue
+        sides = {}                                         # the runs around a corner: {left or right: (units, above)}
         if isinstance(o.get('model'), list) or o.get('above') is not None:      # units side by side, and more on the wall above
             try:
                 if not isinstance(o.get('model'), list): raise models.ModelError('above needs a list of units in model')
                 files, row = models.row(o['model'], home or path.parent)
                 if o.get('above') is not None:
                     more, above = models.row(o['above'], home or path.parent); files |= more
+                for k in ('left', 'right'):
+                    if k not in o: continue
+                    more, side_row = models.row(o[k]['model'], home or path.parent); files |= more
+                    side_above = None
+                    if o[k].get('above') is not None:
+                        more, side_above = models.row(o[k]['above'], home or path.parent); files |= more
+                    sides[k] = side_row, side_above
             except models.ModelError as e:
                 bad.append(f'{w} ({t}): model: {e}'); continue
-            high = max(cabinets.tallest(row), cabinets.tallest(above, True))
+            high = max(max(cabinets.tallest(a), cabinets.tallest(b, True)) for a, b in ((row, above), *sides.values()))
             if high and high + (o.get('above_floor') or 0) > m.ceiling + 1: bad.append(f'{w} ({t}): its units reach {high + (o.get("above_floor") or 0):g}, higher than the ceiling at {m.ceiling:g}'); continue
             if 'height' in o: bad.append(f'{w} ({t}): units in a row keep their own height, so leave height out'); continue
             absent |= {n: gone(f) for n, f in files.items() if isinstance(f, dict) and f.get('missing')}
@@ -631,15 +641,34 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             if stands: opts['lampAt'] = round(stands * (o['height'] / got['size'][1] if o.get('height') else (sx * sz) ** .5), 1)
             if got['triangles'] > models.HEAVY: warn.append(f'{w} ({t}): {o["model"]} has {got["triangles"]} triangles, which is slow on phones and headsets. Make it lighter with drafttour/library/shrink.py')
         if row:
-            total, wide = sum(u[1] for u in row), b if r % 2 else a
+            total, wide, k2 = sum(u[1] for u in row), b if r % 2 else a, 1
+            for k in ('depth', 'corner', 'splashback'):
+                if k in o: opts[k] = o[k]
+            if sides:
+                opts |= {k: {q: o[k][q] for q in ('overhang',) if q in o[k]} for k in sides}
+                k1, k2 = cabinets.fit(wide, a if r % 2 else b, opts, dict(main=total, **{k: sum(u[1] for u in q[0]) for k, q in sides.items()}))
+                if min(k1, k2) < .3: bad.append(f'{w} ({t}): the place is too small for its corners and units'); continue
+                if not .87 < k2 < 1.15: warn.append(f'{w} ({t}): the units along its sides are stretched to {k2:.0%} of their width. Change the depth of the place')
+                wide = k1 * total
             if not .87 < wide / total < 1.15: warn.append(f'{w} ({t}): the units are {total:g} wide together, but the place is {wide:g} wide, so they look stretched or squeezed')
             if above and sum(u[1] for u in above) > total + 1: bad.append(f'{w} ({t}): above is {sum(u[1] for u in above):g} wide, more than the {total:g} of the units below it'); continue
+            if long := next((k for k, (units, more) in sides.items() if more and sum(u[1] for u in more) > sum(u[1] for u in units) + 1), None): bad.append(f'{w} ({t}): {long}: above is wider than the units below it'); continue
             opts['units'] = [[n, round(v * wide / total, 1), *made] for n, v, *made in row]
+            for k, (units, more) in sides.items():
+                opts[k] = dict(units=[[n, round(v * k2, 1), *made] for n, v, *made in units]) | ({'above': [[n, round(v * k2, 1), *made] for n, v, *made in more]} if more else {}) | opts[k]
             if above: opts['above'] = [[n, round(v * wide / total, 1), *made] for n, v, *made in above]
             if o.get('fronts'): opts['fronts'] = o['fronts']
         if got and t == 'kitchen': opts['units'] = [[str(o['model']), b if r % 2 else a]]      # for its symbol
+        area = box(*at)
+        if sides:                                          # not a rectangle: the floor inside an L or a U is free
+            c, s = ((1, 0), (0, 1), (-1, 0), (0, -1))[r]
+            area = Polygon([(mid[0] + x * c + z * s, mid[1] - x * s + z * c) for x, z in cabinets.ring(b if r % 2 else a, a if r % 2 else b, opts)])
+        if row and 'splashback' in opts:
+            back = {0: (at[0], at[1], at[2], at[1]), 1: (at[0], at[1], at[0], at[3]), 2: (at[0], at[3], at[2], at[3]), 3: (at[2], at[1], at[2], at[3])}[r]
+            behind = rotate(LineString([back[:2], back[2:]]), angle, mid).buffer(60)
+            if any(win.sill < 900 + opts['splashback'] and shape_of(win).intersection(behind).length > 100 for win in m.windows): warn.append(f'{w} ({t}): its splashback covers part of a window. Give splashback a lower height')
         m.items.append(NS(type=t, at=at, x=(at[0] + at[2]) / 2, d=(at[1] + at[3]) / 2, w=b if r % 2 else a, l=a if r % 2 else b,
-                          turn=r, angle=angle, hang=tall if got and hangs == 'ceiling' and 'above_floor' not in o else None, model=str(o['model']) if got else None, files=files, area=rotate(box(*at), angle, mid), opts=opts, added=added, solid=not (added or t in ('rug', 'decor') or got and hangs or o.get('walk_through'))))
+                          turn=r, angle=angle, hang=tall if got and hangs == 'ceiling' and 'above_floor' not in o else None, model=str(o['model']) if got else None, files=files, area=rotate(area, angle, mid), opts=opts, added=added, solid=not (added or t in ('rug', 'decor') or got and hangs or o.get('walk_through'))))
 
     if bad: stop()
     doors.in_partitions(m, raw.get('doors') or [], unary_union(m.wall_boxes + slanted))

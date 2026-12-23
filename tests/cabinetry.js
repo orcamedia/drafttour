@@ -60,6 +60,28 @@
   const drawn=buildThings(THREE,{items:tourData().floors[0].items.slice(-1),palette:{}},library);
   assert.ok(drawn.some(t=>t.p.c==='#efe9dd'));assert.ok(drawn.every(t=>t.p.n===t.geo.attributes.position.count));
   while(yaml()!==sized)$('undo').click();
+  // joined around corners
+  const shape=v=>{$('cabShape').value=v;$('cabShape').onchange();},tab=side=>$('cabSides').onclick({target:{dataset:{side}}}),type=(id,v)=>{$(id).value=v;$(id).oninput();};
+  $('cabNew').click();shape('both');
+  assert.equal(+$('cabWidth').value,2400+650*2);assert.equal(+$('cabLong').value,650+1500);
+  tab('right');change({wide:0},'900');type('cabFree','300');
+  assert.equal(+$('cabWidth').value,2400+650*2+300);assert.equal(+$('cabLong').value,650+1500);
+  type('cabFree','900');submit();assert.equal(dialog.open,true);type('cabFree','300');
+  change({top:0},'wall_unit');submit();assert.equal(dialog.open,true);change({top:0},''); // nothing hangs above a side that stands free
+  type('cabCorner','900');type('cabSplash','500');$('cab-splashback').value='#dcd6ca';$('cab-splashback').oninput();
+  submit();assert.equal(dialog.open,false);
+  const u=current();
+  assert.deepEqual(plain(u.obj.left),{model:['fridge','base_unit'],above:[900,'wall_unit']});
+  assert.deepEqual(plain(u.obj.right),{model:[{unit:'base_unit',width:900},'drawer_unit'],overhang:300});
+  assert.deepEqual([u.obj.corner,u.obj.splashback,u.obj.fronts.splashback,u.w,u.h],[900,500,'#dcd6ca',4500,2400]);
+  const once=yaml();$('cabEdit').click();submit();assert.equal(yaml(),once);
+  const ground=walkObstacles(true).find(q=>Array.isArray(q[0])&&q.length===8);
+  assert.ok(ground&&insideRing(ground,[u.x+300,u.y+2300])&&!insideRing(ground,[u.x+2000,u.y+1500])); // the floor inside the U is free
+  $('rotate').click();assert.equal(current().w,2400);
+  const saved=yaml();$('cabEdit').click();submit();assert.equal(yaml(),saved);
+  $('cabEdit').click();shape('left');submit();assert.equal(current().obj.right,undefined);
+  $('cabEdit').click();shape('');submit();assert.equal(current().obj.left,undefined);assert.equal(current().obj.corner,undefined);assert.equal(current().w,600);
+  while(yaml()!==sized)$('undo').click();
   const items=tourData().floors[0].items;
   const vanity=items.at(-1);
   assert.equal(vanity.units.length,3);assert.ok(vanity.detail);
