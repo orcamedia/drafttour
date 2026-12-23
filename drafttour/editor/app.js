@@ -108,7 +108,7 @@ function fields(){
   $('fields').replaceChildren();
   if(!o) return updateFields();
   if(layer!=='objects') return measureFields(o);
-  const cabinetry=o.key==='items'&&cabinetBays(o.obj);
+  const cabinetry=o.key==='items'&&cabinetRun(o.obj);
   const configurable=o.key==='items'&&typeof o.obj.model==='string';
   const point=configurable||o.points||o.obj.at?.length===2;
   const numeric=(key,text)=>'<label>'+text+'<input type="number" id="'+key+'" value="'+o[key]+'" step="any"></label>';
@@ -498,8 +498,8 @@ function cut([x,y,b,d],[l,t,r,f]){
 // A list of units as {units, above}, [name, width] each, stretched to the place as model.py does it.
 function rowOf(obj,wide){
   if(!Array.isArray(obj.model)) return {};
-  const read=list=>list.map(u=>typeof u==='number'?[null,u]:[u,Math.round(library[u].size[0])]);
-  const units=read(obj.model), k=wide/units.reduce((a,u)=>a+u[1],0), fit=list=>list.map(([n,v])=>[n,v*k]);
+  const read=list=>list.map(cabinetUnit);
+  const units=read(obj.model), k=wide/units.reduce((a,u)=>a+u[1],0), fit=list=>list.map(([n,v,...made])=>[n,v*k,...made]);
   return {model:undefined,units:fit(units),above:obj.above&&fit(read(obj.above))};
 }
 function sceneObjects(live){

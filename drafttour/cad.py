@@ -9,7 +9,7 @@ from ezdxf.addons.drawing.matplotlib import MatplotlibBackend
 from ezdxf.addons.drawing.config import BackgroundPolicy, Configuration
 from ezdxf.fonts import fonts
 from ezdxf.enums import TextEntityAlignment as TA
-from . import brand, lifts, stairs
+from . import brand, cabinets, lifts, stairs
 from .model import EXPOSED, SERVICES, ft_in, polys
 from .models import LIBRARY
 from .symbols import SYMBOLS
@@ -24,7 +24,7 @@ VW, VH = 302, 277                                        # drawing area on the A
 
 def named(opts, key):
     """The units of a kitchen as a part of the block's name, such as _units-sink_unit-600. A number is a gap."""
-    return f'_{key}-' + '-'.join(n or f'{v:.0f}' for n, v in opts[key]) if key in opts and all(n in LIBRARY for n, _ in opts[key] if n) else ''
+    return f'_{key}-' + '-'.join(map(cabinets.label, opts[key])) if key in opts and all(u[0] in LIBRARY for u in opts[key] if u[0]) else ''
 
 
 def fit(m):
