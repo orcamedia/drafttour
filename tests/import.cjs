@@ -237,10 +237,10 @@ vm.runInContext(`(async()=>{
     assert.equal(parts.reduce((n,p)=>n+p.geo.index.count/3,0),model.triangles);
   }
   openShelf('Originals');
-  assert.equal($('catalogCount').textContent,'225 models');
+  assert.equal($('catalogCount').textContent,'368 models');
   for(const term of ['wall sconce','vanity light','flush ceiling','chandelier']){
     $('catalogSearch').value=term;$('catalogSearch').oninput();
-    assert.equal($('catalogCount').textContent,'5 models',term);
+    assert.equal($('catalogCount').textContent,'8 models',term);
   }
   $('catalogSearch').value='lounger tropical';$('catalogSearch').oninput();
   assert.equal($('catalogCount').textContent,'1 model');

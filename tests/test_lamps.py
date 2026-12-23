@@ -24,7 +24,7 @@ class Lamps(unittest.TestCase):
 
     def test_every_lamp_of_the_library_is_a_light(self):
         self.assertEqual({k for k, v in models.LIBRARY.items() if v['group'] == 'Lighting'} - set(LAMPS), {'ceiling_fan'})
-        self.assertEqual(len(STAND), 11)
+        self.assertEqual(len(STAND), 17)
         for name in ('cove_floor_lamp', 'atoll_table_lamp', 'lagoon_woven_pendant', 'globe_pendant', 'desk_lamp'):
             with self.subTest(name=name):
                 prims = models.read(models.find(name, None))['prims']

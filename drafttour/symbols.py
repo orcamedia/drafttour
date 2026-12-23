@@ -6,6 +6,8 @@ or ('c', x, y, radius).
 """
 import math
 
+from . import cabinets
+
 
 def rect(x0, y0, x1, y1):
     return ('p', [(x0, y0, 0), (x1, y0, 0), (x1, y1, 0), (x0, y1, 0)], True)
@@ -126,13 +128,20 @@ def kitchen(w, l, o):
         cols = o['parametric']['columns']
         return 'A-JOINERY', [box(w, l)], [line(x, -l / 2, x, l / 2) for x in
                                            (w * (i / cols - .5) for i in range(1, cols))]
+    if cabinets.joined(o):                                 # each run on its own, turned to where it stands. y is up here, z is down
+        put = lambda q, x, y: (lambda p: (p[0], -p[1]))(cabinets.turned(q, x, -y))
+        out = []
+        for q in cabinets.legs(w, l, o):
+            for s in [*kitchen(q['w'], q['l'], dict(units=q['units']))[2], line(-q['w'] / 2, -q['l'] / 2, -q['w'] / 2, q['l'] / 2), line(q['w'] / 2, -q['l'] / 2, q['w'] / 2, q['l'] / 2)]:
+                out.append(('c', *put(q, s[1], s[2]), s[3]) if s[0] == 'c' else ('p', [(*put(q, x, y), bulge) for x, y, bulge in s[1]], s[2]))
+        return 'A-JOINERY', [poly(*[(x, -z) for x, z in cabinets.ring(w, l, o)])], out
     out, x = [], -w / 2
-    for name, wide in o.get('units', []):
+    for name, wide, *made in o.get('units', []):
         x0, x = x, x + wide
         if x < w / 2 - 1: out.append(line(x, -l / 2, x, l / 2))
         mid = (x0 + x) / 2
         if name == 'sink_unit': out += [rounded(mid - wide * .4, -l * .33, mid + wide * .4, l * .28, 40), ('c', mid, 0, 40)]
-        if name == 'oven_unit': out += [('c', mid + wide * a, l * b, l * r) for a, b, r in ((-.23, -.18, .15), (.23, -.18, .125), (-.23, .2, .125), (.23, .2, .17))]
+        if name == 'oven_unit' or made and made[0].get('with') in cabinets.HOBS: out += [('c', mid + wide * a, l * b, l * r) for a, b, r in ((-.23, -.18, .15), (.23, -.18, .125), (-.23, .2, .125), (.23, .2, .17))]
         if name in ('tall_unit', 'tall_oven', 'fridge'): out += [line(x0, -l / 2, x, l / 2), line(x0, l / 2, x, -l / 2)]
     return 'A-JOINERY', [box(w, l)], out
 

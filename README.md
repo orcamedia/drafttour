@@ -154,7 +154,7 @@ walking routes work as before.
 
 - **Seating:** `armchair`, `lounge_chair`, `classic_armchair`, `rocking_chair`, `dining_chair`, `bar_stool`, `round_stool`, `pedestal_stool`, `ottoman`, `sofa_2`, `sofa_3`, `corner_sofa`
 - **Tables:** `round_coffee_table`, `stone_coffee_table`, `side_table`, `plant_stand`, `wooden_table`, `round_table`
-- **Beds:** `double_bed`, `single_bed`, `nightstand`
+- **Bedroom:** `double_bed`, `single_bed`, `nightstand`
 - **Storage:** `sideboard`, `drawer_chest`, `drawer_shelf`, `steel_shelf`, `cube_shelf`, `slim_shelf`, `wardrobe`
 - **Kitchen:** `base_unit`, `drawer_unit`, `sink_unit`, `oven_unit`, `dishwasher`, `washing_machine`, `tall_unit`, `tall_oven`, `fridge`, `wall_unit`, `cooker_hood`
 - **Lighting:** `globe_pendant`, `ceiling_fan`, `desk_lamp`, `lagoon_wall_sconce`, `arc_vanity_light`, `reed_flush_ceiling_light`, `line_chandelier`
@@ -192,6 +192,72 @@ second row on the wall, for wall units and the cooker hood. A number leaves a ga
 
 The units are 600 wide (`fridge` and `wardrobe` 900) and are stretched a little to fill the place; the build warns you when that is too much. The drawing shows
 the sink, the hob and the tall units.
+
+**Cabinets with a size of their own.** Write a unit as `{unit: ..., width: ...}` instead of only its name:
+
+    items:
+      - type: kitchen
+        at: [150, 150, 3950, 750]
+        model:
+          - {unit: fridge, height: 2650}                     # cupboards fill the place above it
+          - {unit: tall_oven, height: 2650}
+          - {unit: base_unit, width: 450}
+          - {unit: sink_unit, width: 800}
+          - {unit: drawer_unit, width: 1050, drawers: 2}
+        above: [1500, {unit: wall_unit, width: 450, height: 1150}, 800, {unit: wall_unit, width: 1050, height: 1150, doors: 3}]
+        fronts: {base: "#b9ad94", tall: "#b9ad94", wall: "#efe9dd", worktop: "#f4f1ea"}
+
+| Unit | You can set |
+|---|---|
+| `base_unit` | `width` 150 to 1200, `doors` 1 to 4, each 100 or wider |
+| `drawer_unit` | `width` 150 to 1200, `drawers` 1 to 5 |
+| `wall_unit` | `width` 150 to 1200, `doors` 1 to 4, `height` 300 to 1500, from 1500 above the floor |
+| `tall_unit` | `width` 150 to 1200, `doors` 1 to 4, `height` 1800 to 3600 |
+| `tall_oven`, `fridge` | `width`, `height`: from its own height up, the rest becomes a cupboard |
+| other units | `width`. They are stretched, from 65% to 150% of their own width |
+
+**Hobs, hoods, glass and a black fridge.** `with` says what a unit is made with:
+
+| Unit | `with` can be |
+|---|---|
+| `base_unit`, `drawer_unit` | `gas_hob` or `induction_hob`, on a unit at least 500 wide. From 840 wide a gas hob has five burners |
+| `wall_unit` | `glass_doors`, `open_shelves`, or `hood` for a slim hood under a closed cabinet |
+| `fridge` | `black_doors`, for two tall black doors |
+
+    model: [{unit: drawer_unit, width: 900, with: gas_hob}, {unit: fridge, height: 2600, with: black_doors}]
+    above: [{unit: wall_unit, width: 900, with: hood}]
+
+Glass cabinets and shelves have a strip of light that glows with the lamps, but does not light the room. See the
+[kitchen with all of them](examples/kitchen-details.yaml).
+
+**L and U shapes.** One item can hold a run along the wall and a side at its left, its right or both. The corners, one worktop without
+seams and the wall cabinets around the corner are drawn for you:
+
+    items:
+      - type: kitchen
+        at: [150, 150, 4150, 2900]                       # around the whole kitchen
+        model: [base_unit, {unit: sink_unit, width: 800}, dishwasher, {unit: base_unit, width: 400}]
+        left:
+          model: [fridge, tall_oven, {unit: drawer_unit, width: 800}]
+          above: [1500, {unit: wall_unit, width: 800}]
+        right:
+          model: [drawer_unit, oven_unit, {unit: base_unit, width: 900}]
+          overhang: 300
+        splashback: 600
+
+| Setting | What it does |
+|---|---|
+| `left`, `right` | A side in front of the run, with its own `model` and `above`. Units go from left to right when you face that side, so the left one ends at the corner and the right one starts there |
+| `overhang` | On a side: it stands free, with a closed back and a worktop that reaches this far past it, 20 to 600. It cannot have `above` |
+| `corner` | How far a corner reaches along both walls. Normally 650, a closed corner. From 800 it has doors |
+| `depth` | How deep the cabinets are, 350 to 900. Normally 600 |
+| `splashback` | A panel this high above the worktop, 50 to 600. Also for a straight run. Colour it with `splashback` in `fronts` |
+
+`model` holds only the units between the corners. A wall unit beside a corner is carried on into it; start or end with a gap to leave
+that corner open. See the [U-shaped kitchen](examples/joined-kitchen.yaml).
+
+These four cabinets are drawn to size, so a narrow one keeps normal doors and handles. `fronts` colours one run and works for ordinary units
+too. See the [fitted kitchen](examples/fitted-kitchen.yaml).
 
 **Colours:** the beds, sofas, stools, wardrobes and kitchen units follow the plan's `palette`: `char` for kitchen fronts, `stone` for
 worktops, `oak` for wood, `fabric` for upholstery, `leather` for seats and cushions, `linen` and `white` for bedding. A material called
@@ -617,11 +683,14 @@ room first. The search does not know about plumbing or power points.
 
 ### Place 3D furniture
 
-Open **3D furniture** in the sidebar. Choose **Originals** for 225 models across
-45 families, 11 categories and eight styles. Try searching for `tropical lounger`,
+Open **3D furniture** in the sidebar. Choose **Originals** for 368 models: 46 kinds
+of furniture in 11 categories, each kind in all eight styles. Try searching for `tropical lounger`,
 or combine **Outdoor** and **Luxury resort**. **All** includes the existing library
 and imported models. **Reset** clears the filters. See the furnished
 [garden suite](examples/original-furniture.yaml) for a working example.
+
+To furnish a whole home in one style, start from the [styled home](examples/styled-home.yaml). It has a living room, kitchen,
+bedroom, study and bathroom, and changing one word in it gives the same home in any of the eight styles.
 
 Choose **Lighting** in the furniture browser to see the [20 new light designs](docs/lighting-collection.png)
 alongside the existing lamps. Search for `wall sconce`, `vanity light`, `flush ceiling`
@@ -767,11 +836,17 @@ them against a wall.
 
 **Kitchen & bathroom cabinetry** creates a whole run as one object. Start with a kitchen or bathroom vanity,
 choose each base and what hangs above it, and use the arrows to move units with their matching wall fittings.
+Give each unit its own width, and its number of doors or drawers, or leave that empty to follow the width.
 The front view updates as you work. Add up to 12 units. Tall units leave no room for a wall cabinet.
 The vanity uses the library sink and an arched mirror. Upper fittings start 1500 mm above the floor.
 
-Set the total width and depth in mm. Width scales all units together. **Standard width** restores the sum
-of the library widths. Select **Add to plan**, then drag and rotate the run to face the room. Check clearance
+**Top of the cabinets** is one line for all wall and tall cabinets, and **Up to the ceiling** closes the gap above them.
+**Fridge + cupboards** builds the fridge in up to that line. The hobs, the black fridge, glass doors, open shelves and the slim
+hood are in the same two lists. The colours belong to this run only.
+
+Choose an L or a U under **Shape**, then fill in each side in its own tab. Give a side an overhang to let it stand free, as a bar with stools.
+
+Set the total width and depth in mm. Width scales all units together. **Standard widths** gives every unit its library width again. Select **Add to plan**, then drag and rotate the run to face the room. Check clearance
 around doors, windows and sloped ceilings in Walk. Select the run and choose **Edit cabinetry** to revise it.
 Changing the preset resets the draft. Cancel leaves the plan untouched.
 

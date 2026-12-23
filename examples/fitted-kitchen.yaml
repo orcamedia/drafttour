@@ -1,0 +1,34 @@
+# A kitchen made to measure: units with widths of their own, cabinets up to the ceiling and two colours. In mm.
+name: Fitted kitchen
+ceiling: 2650
+outline: [[0, 0], [5200, 0], [5200, 4200], [0, 4200]]
+walls:
+  - [0, 0, 5200, 150]
+  - [0, 4050, 5200, 4200]
+  - [0, 150, 150, 4050]
+  - [5050, 150, 5200, 4050]
+doors:
+  - {at: [3700, 4050, 4600, 4200], swing: up, hinge: right, outside: true}
+windows:
+  - {at: [5050, 1500, 5200, 3000], sill: 900}
+rooms:
+  - {name: Kitchen, rects: [[150, 150, 5050, 4050]], stand: [3600, 3300], look: [2200, 300]}
+items:
+  - type: kitchen
+    at: [150, 150, 4700, 750]
+    model:
+      - {unit: fridge, width: 700, height: 2650}
+      - {unit: tall_oven, height: 2650}
+      - {unit: base_unit, width: 450}
+      - {unit: sink_unit, width: 800}
+      - {unit: base_unit, width: 300}
+      - oven_unit
+      - {unit: drawer_unit, width: 1100}
+    above:
+      - 1300
+      - {unit: wall_unit, width: 450, height: 1150}
+      - {unit: wall_unit, width: 800, height: 1150}
+      - {unit: wall_unit, width: 300, height: 1150}
+      - cooker_hood
+      - {unit: wall_unit, width: 1100, height: 1150, doors: 3}
+    fronts: {base: "#b9ad94", tall: "#b9ad94", wall: "#efe9dd", worktop: "#f4f1ea"}

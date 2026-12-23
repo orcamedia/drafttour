@@ -51,7 +51,7 @@ for (const floor of floors) {
   for (const p of scene.lamps) panel(p,material('lamp',{color:'#fff1d9',kind:'lamp'}));
   for (const p of scene.glass) geometry(p.geo,material('glass',{color:'#edf8ff',kind:'glass'}));
   for (const {name,k,p,geo,matrix} of buildThings(T,floor,models)) {
-    const id = material('model '+name+' '+k,{color:p.c,r:p.r,m:p.m,image:p.map,holes:p.holes,kind:p.diffuser?'lamp':undefined});
+    const id = material('model '+name+' '+k,{color:p.c,r:p.r,m:p.m,image:p.map,holes:p.holes,kind:p.diffuser?'lamp':p.clear?'glass':undefined});
     geometry(geo.clone().applyMatrix4(matrix),id,true);
   }
   // Flat on the plan, or at a slope: plane is the height in mm at 0, 0 and the rise per metre along x and z.

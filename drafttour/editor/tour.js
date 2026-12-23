@@ -29,8 +29,8 @@ function tourFloor(){
       return;
     }
     if(item.units&&['kitchen','cabinet'].includes(item.type)){
-      item.svg=`M${-item.w/2} ${-item.l/2}h${item.w}v${item.l}h${-item.w}Z`;
-      item.detail=cabinetPlan(item.units,item.w,item.l);
+      item.svg=cabinetOutline(item);
+      item.detail=cabinetPlan(item);
       return;
     }
     const source=M.items[used[i].i];

@@ -1,4 +1,5 @@
 """Draw the plan as a 1:1 mm DXF with native dimensions, plus an A3 PDF and PNG."""
+import hashlib
 import math
 import ezdxf
 import matplotlib
@@ -9,7 +10,7 @@ from ezdxf.addons.drawing.matplotlib import MatplotlibBackend
 from ezdxf.addons.drawing.config import BackgroundPolicy, Configuration
 from ezdxf.fonts import fonts
 from ezdxf.enums import TextEntityAlignment as TA
-from . import brand, lifts, stairs
+from . import brand, cabinets, lifts, stairs
 from .model import EXPOSED, SERVICES, ft_in, polys
 from .models import LIBRARY
 from .symbols import SYMBOLS
@@ -24,7 +25,7 @@ VW, VH = 302, 277                                        # drawing area on the A
 
 def named(opts, key):
     """The units of a kitchen as a part of the block's name, such as _units-sink_unit-600. A number is a gap."""
-    return f'_{key}-' + '-'.join(n or f'{v:.0f}' for n, v in opts[key]) if key in opts and all(n in LIBRARY for n, _ in opts[key] if n) else ''
+    return f'_{key}-' + '-'.join(map(cabinets.label, opts[key])) if key in opts and all(u[0] in LIBRARY for u in opts[key] if u[0]) else ''
 
 
 def fit(m):
@@ -151,11 +152,14 @@ def draw(m, out, stem, scale=None):
         if i.added:
             continue
         name = f'{i.type}_{i.w:g}x{i.l:g}' + (f'_{i.opts["seats"]}' if 'seats' in i.opts else '') + ('_ends' if i.opts.get('ends') else '') + (f'_m_{i.model}' if i.model in LIBRARY else named(i.opts, 'units')) + named(i.opts, 'above')     # dxf.py reads these names back
+        note = cabinets.note(i.opts) if cabinets.joined(i.opts) else ''
+        if note: name = f'{i.type}_{i.w:g}x{i.l:g}_J{hashlib.sha256(note.encode()).hexdigest()[:8]}'
         name = name.upper().replace('.', '_')
         layer, outline, detail = SYMBOLS[i.type](i.w, i.l, i.opts)
         if not outline: continue
         if name not in doc.blocks:
             blk = doc.blocks.new(name)
+            if note: blk.block.dxf.description = note        # dxf.py reads it back
             for s in outline + detail:
                 if s[0] == 'c':
                     blk.add_circle(s[1:3], s[3], dxfattribs={'layer': layer})

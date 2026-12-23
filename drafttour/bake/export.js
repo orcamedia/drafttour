@@ -11,7 +11,7 @@ const own = s.parts.reduce((a, p) => a + p.geo.attributes.position.count, 0), in
 for (const t of things) { // models are measured like small parts, and index tells which corner of the model each value belongs to
   const mat = `model ${t.name} ${t.k}`; mats[mat] = t.p.mean; for (const i of t.geo.index.array) index.push(first + i); first += t.p.n;
   const geo = t.geo.toNonIndexed().applyMatrix4(t.matrix), q = geo.attributes.normal; for (let i = 0; i < q.count; i++) { const l = Math.hypot(q.getX(i), q.getY(i), q.getZ(i)) || 1; q.setXYZ(i, q.getX(i) / l, q.getY(i) / l, q.getZ(i) / l); }
-  s.parts.push({ g: t.g, mat, geo });
+  s.parts.push({ g: t.g, mat, geo, ...(t.p.clear && { free: 1 }) }); // light goes through glass
 }
 const parts = s.parts.map(p => ({ g: p.g, mat: p.mat, n: p.geo.attributes.position.count, free: p.free })), total = parts.reduce((a, p) => a + p.n, 0);
 const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3); let o = 0;

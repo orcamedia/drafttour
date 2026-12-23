@@ -59,18 +59,48 @@ class ModelTests(unittest.TestCase):
 
     def test_original_collection(self):
         entries = {k: v for k, v in models.LIBRARY.items() if v['source'] == 'originals.cjs'}
-        self.assertEqual(len(entries), 225)
+        self.assertEqual(len(entries), 368)
+        kinds = {}
+        for k, v in entries.items(): kinds.setdefault(k.split('_', 1)[1], set()).add(v['style'])
+        self.assertEqual((len(kinds), {len(styles) for styles in kinds.values()}), (46, {8}))       # every kind in every style
         self.assertEqual(len({v['group'] for v in entries.values()}), 11)
         self.assertEqual(len({v['style'] for v in entries.values()}), 8)
         assets = {k: models.read(models.find(k, None)) for k in entries}
         self.assertEqual(len({tuple(a['size']) for a in assets.values()}), len(entries))
-        self.assertEqual(len({tuple(p['pos']['d'] for p in a['prims']) for a in assets.values()}), len(entries))
-        self.assertLess(len(models.script(assets)), 1_000_000)
+        # a shape of its own, but for three in each of five kinds (four lamps and the herb pot), which are another one made larger or smaller
+        self.assertGreaterEqual(len({tuple(p['pos']['d'] for p in a['prims']) for a in assets.values()}), len(entries) - 15)
+        self.assertLess(len(models.script(assets)), 1_250_000)
         self.assertEqual(list(models.used([self.load(model='arc_lounge_chair')])), ['arc_lounge_chair'])
+
+    def test_styled_home(self):
+        """The example home can be furnished in each of the eight styles by changing one word."""
+        text = (ROOT / 'examples/styled-home.yaml').read_text(encoding='utf-8')
+        styles = {k.split('_', 1)[0]: v['style'] for k, v in models.LIBRARY.items() if v['source'] == 'originals.cjs'}
+        self.assertEqual(len(styles), 8)
+        for word, style in styles.items():
+            with self.subTest(style=style), tempfile.TemporaryDirectory() as home:
+                plan = Path(home) / 'plan.yaml'; plan.write_text(text.replace('birch_', word + '_'), encoding='utf-8')
+                m = model.load(plan)
+                self.assertEqual(m.warnings, [])
+                self.assertEqual({models.LIBRARY[n]['style'] for n in models.used([m]) if 'style' in models.LIBRARY[n]}, {style})
+
+    def test_original_shapes(self):
+        """A round part has the sides that its size needs, and a counter stool fits under a counter."""
+        for key, meta in models.LIBRARY.items():
+            if meta['source'] != 'originals.cjs': continue
+            raw = models.find(key, None).read_bytes(); g = json.loads(raw[20:20 + struct.unpack_from('<I', raw, 12)[0]])
+            for node in g['nodes']:
+                part = g['meshes'][node['mesh']]['primitives'][0]; corners = g['accessors'][part['attributes']['POSITION']]['count']
+                wide, tall, deep = (v * 1000 for v in node['scale'])
+                if corners == 100: self.assertLess(max(wide, deep), 250, key)       # a cylinder of 16 sides
+                if corners == 117 and g['materials'][part['material']]['name'] == 'light': self.assertLess(max(wide, tall, deep), 135, key)     # a ball of 12, up to 120 before a lamp is made larger
+            if key.endswith('counter_stool'):
+                seat = next(p['pos'] for p in models.read(models.find(key, None))['prims'] if p.get('dye') == 'fabric')
+                self.assertAlmostEqual((seat['lo'][1] + seat['k'][1] * 65535) * 1000, 650, delta=3, msg=key)
 
     def test_library_lights(self):
         lamps = {k: v for k, v in models.LIBRARY.items() if v.get('lampWatts')}
-        self.assertEqual(len(lamps), 37)
+        self.assertEqual(len(lamps), 58)
         for name, meta in lamps.items():
             with self.subTest(name=name):
                 m = self.load(type=meta['type'], model=name)
