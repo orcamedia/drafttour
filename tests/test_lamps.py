@@ -37,7 +37,7 @@ class Lamps(unittest.TestCase):
         self.assertEqual([bool(p.get('diffuser')) for p in globe], [False, False, True])
         self.assertEqual([bool(p.get('diffuser')) for p in desk], [False, True])
         self.assertLess(desk[1]['n'], desk[0]['n'] / 20)           # only the bulb, not the whole lamp
-        raw = (models.HERE / 'desk_lamp.glb').read_bytes()
+        raw = models.find('desk_lamp', None).read_bytes()         # wherever the file is kept
         self.assertEqual(len(models.unpack(raw)['prims']), 1)     # a model that is not a lamp of the library stays whole
         self.assertEqual(models.unpack(raw)['triangles'], models.unpack(raw, fixture=True)['triangles'])
 
