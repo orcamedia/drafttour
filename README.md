@@ -1459,6 +1459,8 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
   - `library/` has the models that come with the app. Models beyond this starter set are kept in
     [drafttour-assets](https://github.com/drafttour/drafttour-assets), which also has a copy of the 34 from Poly Haven with their credits.
     The [assets skill](.agents/skills/drafttour-assets/SKILL.md) tells an AI agent which model goes where
+  - `packs.py` keeps the models of a collection once on a computer, for every project there. `library/collections.json` names each
+    of them with its size and checksum. See [Models that are kept once](#models-that-are-kept-once)
 
 ## Where projects are kept
 
@@ -1476,6 +1478,22 @@ settings that start with `PLAN2TOUR_` still count.
 - On a Mac, the first start may ask whether Terminal may use your Documents folder. If it was refused, allow it under
   System Settings, Privacy & Security, Files and Folders.
 - If Documents is kept in iCloud or another cloud, so are your projects. Choose another folder if client plans may not be there.
+
+## Models that are kept once
+
+The 34 models from [Poly Haven](https://polyhaven.com) are a collection. DraftTour knows each of them by its checksum and needs
+the file once on a computer, for every project there. A plan names such a model, for example `armchair`, and holds no copy of it.
+
+- **The apps for Mac and Windows** have these models inside them and download nothing.
+- **Run from the source code,** DraftTour looks in `drafttour/library` first. A model that is not there is downloaded once from
+  [drafttour-assets](https://github.com/drafttour/drafttour-assets), the first time a plan or Studio needs one, together with
+  the others that are missing. They are kept in `Documents/DraftTour/collections`. For another place, set `DRAFTTOUR_COLLECTIONS`.
+- **Only the right file is used.** A file that is not exactly the one this version of DraftTour knows is refused, when it is
+  downloaded and when it is read.
+- **Without a connection,** a plain box of the model's size stands in for it, in the tour and in Studio's furniture list, and
+  the plan's warnings say which models these are. Everything else works, and DraftTour tries again the next time it starts.
+- **Before working without a connection,** run `.venv/bin/python -m drafttour.packs` once. It downloads what is missing.
+- **To never download,** set `DRAFTTOUR_OFF=download`.
 
 ## Run it for your team
 
