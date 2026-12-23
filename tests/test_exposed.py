@@ -39,7 +39,7 @@ class Exposed(unittest.TestCase):
     def test_validation(self):
         line = [400, 1000, 4700, 1000]
         for entry, said in ((dict(type='duct', line=[400, 1000, 4700, 1200]), 'straight'), (dict(type='duct', at=[400, 1000]), 'line'),
-                            (dict(type='pipe', line=line, depth=100), 'depth is for a duct'), (dict(type='track', line=line, width=100), 'width is for a duct, pipe or tray'),
+                            (dict(type='pipe', line=line, depth=100), 'depth is for a duct'), (dict(type='track', line=line, width=100), 'width is for a duct, pipe, tray or beam'),
                             (dict(type='downlight', at=[400, 1000], drop=100), 'drop is for'), (dict(type='tray', line=line, material='gold'), 'unknown material "gold"'),
                             (dict(type='duct', line=line, width=5), 'width must be between 10 and 3000'), (dict(type='duct', line=line, depth='deep'), 'depth must be'),
                             (dict(type='aircon', at=[2200, 4300], drop=-1), 'drop must be between 0 and 3000'), (dict(type='aircon', at=[2200, 4300], width=900), 'width is for')):
@@ -73,7 +73,7 @@ class Exposed(unittest.TestCase):
         text = START.read_text(encoding='utf-8')
         lines = text[text.index('# fittings:'):].split('\n\n')[0].splitlines()
         shown = model.read_yaml('\n'.join(l[2:] for l in lines if l.startswith(('# fittings:', '#   - '))))['fittings']
-        self.assertEqual([f['type'] for f in shown], ['track', 'pendant', 'downlight', 'panel', 'cove', 'aircon', 'duct', 'pipe', 'tray', 'aircon'])
+        self.assertEqual([f['type'] for f in shown], ['track', 'pendant', 'downlight', 'panel', 'cove', 'aircon', 'duct', 'pipe', 'tray', 'aircon', 'beam', 'track', 'downlight'])
         m = model.parse(dict(self.raw, fittings=shown[:5] + shown[6:]), START)        # one air conditioner at that place
         self.assertEqual(m.warnings, [])
 
@@ -95,6 +95,7 @@ class Exposed(unittest.TestCase):
         """The baked light of a plan without these must survive this feature: the key leaves the marked parts out."""
         text = SCENE.read_text(encoding='utf-8')
         rest = re.sub(r'/\*exposed\*/.*?/\*endExposed\*/', '', text, flags=re.S)
+        rest = re.sub(r'/\*beam\*/.*?/\*endBeam\*/\n?|/\*bends\*/.*?/\*endBends\*/', '', rest, flags=re.S)     # added later with marks of their own (test_fitout.py)
         self.assertEqual(text.count('/*exposed*/'), text.count('/*endExposed*/'))
         self.assertNotRegex(rest, r'duct|tray|pipe:|cassette|hung\(')
         simulate = lambda plan, key, *rest: 'const LIGHT=' + json.dumps(dict(key=key)) + ';'

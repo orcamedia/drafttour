@@ -63,8 +63,31 @@
   tool('tray');tap(1000,3200);tap(1000,4400);
   assert.deepEqual(current().obj,{type:'tray',line:[1000,3200,1000,4400],width:300,drop:250});
   assert.equal(entries().length,3);
+  // a beam, in a group of its own
+  $('serviceGroup').value='Structure';$('serviceGroup').onchange();
+  assert.ok($('serviceButtons').innerHTML.includes('data-tool="beam"')&&!$('serviceButtons').innerHTML.includes('data-tool="duct"'));
+  tool('beam');tap(1000,3600);tap(3000,3650);
+  assert.deepEqual(current().obj,{type:'beam',line:[1000,3600,3000,3600],width:200,drop:0});
+  $('svcDepth').value='300';$('svcDepth').valueAsNumber=300;$('svcDepth').onchange();
+  assert.equal(current().obj.depth,300);
+  assert.equal(entries().length,1);
   $('serviceGroup').value='Lighting';$('serviceGroup').onchange();
   assert.equal(entries().length,auto+2);
+  // under a slab a track hangs on wires and a downlight sits on the ceiling in a can
+  tool('track');tap(1200,4000);tap(3200,4000);
+  assert.equal('drop' in current().obj,false);
+  $('svcDrop').value='300';$('svcDrop').valueAsNumber=300;$('svcDrop').onchange();
+  assert.equal(current().obj.drop,300);
+  $('svcDrop').value='';$('svcDrop').onchange();
+  assert.equal('drop' in current().obj,false);
+  $('svcDrop').value='300';$('svcDrop').valueAsNumber=300;$('svcDrop').onchange();
+  tool('downlight');tap(3600,4000);
+  assert.ok($('fields').innerHTML.includes('svcSurface')&&!$('fields').innerHTML.includes('svcDrop'));
+  $('svcSurface').value='500';$('svcSurface').valueAsNumber=500;$('svcSurface').onchange();
+  assert.equal('surface' in current().obj,false);
+  $('svcSurface').value='90';$('svcSurface').valueAsNumber=90;$('svcSurface').onchange();
+  assert.equal(current().obj.surface,90);
+  assert.equal(entries().length,auto+4);
   const scaled=scaledPlan(plan,2);
   assert.equal(scaled.services[0].at.join(),'1000,1200');
   assert.equal(scaled.services[1].line.join(),'1000,1200,3000,1600');

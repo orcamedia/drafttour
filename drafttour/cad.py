@@ -166,9 +166,9 @@ def draw(m, out, stem, scale=None):
     for obj in m.services + (m.fittings if m.explicit_lights else []):
         kind = obj['type']
         _, group, _, code = SERVICES.get(kind) or ((*EXPOSED[kind][:2], '', EXPOSED[kind][2]) if kind in EXPOSED else ('', 'Mechanical' if kind == 'aircon' else 'Lighting', '', kind.upper()))
-        layer = {'Electrical': 'E-POWER', 'Lighting': 'E-LIGHT', 'Plumbing': 'P-PIPE', 'Mechanical': 'M-HVAC'}[group]
+        layer = {'Electrical': 'E-POWER', 'Lighting': 'E-LIGHT', 'Plumbing': 'P-PIPE', 'Mechanical': 'M-HVAC', 'Structure': 'S-BEAM'}[group]
         if layer not in doc.layers:
-            doc.layers.add(layer, color={'E-POWER': 30, 'E-LIGHT': 6, 'P-PIPE': 5, 'M-HVAC': 3}[layer], lineweight=25).off()
+            doc.layers.add(layer, color={'E-POWER': 30, 'E-LIGHT': 6, 'P-PIPE': 5, 'M-HVAC': 3, 'S-BEAM': 8}[layer], lineweight=25).off()
         coords = obj.get('line') or obj['at']
         if kind in EXPOSED:                                # at its real width
             half, down = obj['width'] / 2, coords[0] == coords[2]
