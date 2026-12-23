@@ -188,6 +188,32 @@ second row on the wall, for wall units and the cooker hood. A number leaves a ga
 The units are 600 wide (`fridge` and `wardrobe` 900) and are stretched a little to fill the place; the build warns you when that is too much. The drawing shows
 the sink, the hob and the tall units.
 
+**Cabinets with a size of their own.** Write a unit as `{unit: ..., width: ...}` instead of only its name:
+
+    items:
+      - type: kitchen
+        at: [150, 150, 3950, 750]
+        model:
+          - {unit: fridge, height: 2650}                     # cupboards fill the place above it
+          - {unit: tall_oven, height: 2650}
+          - {unit: base_unit, width: 450}
+          - {unit: sink_unit, width: 800}
+          - {unit: drawer_unit, width: 1050, drawers: 2}
+        above: [1500, {unit: wall_unit, width: 450, height: 1150}, 800, {unit: wall_unit, width: 1050, height: 1150, doors: 3}]
+        fronts: {base: "#b9ad94", tall: "#b9ad94", wall: "#efe9dd", worktop: "#f4f1ea"}
+
+| Unit | You can set |
+|---|---|
+| `base_unit` | `width` 150 to 1200, `doors` 1 to 4, each 100 or wider |
+| `drawer_unit` | `width` 150 to 1200, `drawers` 1 to 5 |
+| `wall_unit` | `width` 150 to 1200, `doors` 1 to 4, `height` 300 to 1500, from 1500 above the floor |
+| `tall_unit` | `width` 150 to 1200, `doors` 1 to 4, `height` 1800 to 3600 |
+| `tall_oven`, `fridge` | `width`, `height`: from its own height up, the rest becomes a cupboard |
+| other units | `width`. They are stretched, from 65% to 150% of their own width |
+
+These four cabinets are drawn to size, so a narrow one keeps normal doors and handles. `fronts` colours one run and works for ordinary units
+too. See the [fitted kitchen](examples/fitted-kitchen.yaml).
+
 **Colours:** the beds, sofas, stools, wardrobes and kitchen units follow the plan's `palette`: `char` for kitchen fronts, `stone` for
 worktops, `oak` for wood, `fabric` for upholstery, `leather` for seats and cushions, `linen` and `white` for bedding. A material called
 `palette fabric` in your own `.glb` does the same.
@@ -765,11 +791,14 @@ them against a wall.
 
 **Kitchen & bathroom cabinetry** creates a whole run as one object. Start with a kitchen or bathroom vanity,
 choose each base and what hangs above it, and use the arrows to move units with their matching wall fittings.
+Give each unit its own width, and its number of doors or drawers, or leave that empty to follow the width.
 The front view updates as you work. Add up to 12 units. Tall units leave no room for a wall cabinet.
 The vanity uses the library sink and an arched mirror. Upper fittings start 1500 mm above the floor.
 
-Set the total width and depth in mm. Width scales all units together. **Standard width** restores the sum
-of the library widths. Select **Add to plan**, then drag and rotate the run to face the room. Check clearance
+**Top of the cabinets** is one line for all wall and tall cabinets, and **Up to the ceiling** closes the gap above them.
+**Fridge + cupboards** builds the fridge in up to that line. The four colours belong to this run only.
+
+Set the total width and depth in mm. Width scales all units together. **Standard widths** gives every unit its library width again. Select **Add to plan**, then drag and rotate the run to face the room. Check clearance
 around doors, windows and sloped ceilings in Walk. Select the run and choose **Edit cabinetry** to revise it.
 Changing the preset resets the draft. Cancel leaves the plan untouched.
 

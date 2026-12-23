@@ -20,7 +20,7 @@ from PIL import Image, ImageDraw
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.ops import unary_union
 from shapely.strtree import STRtree
-from . import dwg, dxf_stairs
+from . import cabinets, dwg, dxf_stairs
 from .model import ft_in
 from .models import LIBRARY
 from .symbols import SYMBOLS
@@ -966,7 +966,8 @@ def find_items(raw, outline, solid):
             for key, word in (('UNITS', 'model'), ('ABOVE', 'above')):
                 row = re.search(rf'_{key}-([A-Z0-9_-]+?)(?=_ABOVE-|\$|$)', k.name)
                 row = [u.lower() for u in row[1].split('-')] if row else []
-                if row and all(u in LIBRARY or u.isdigit() for u in row): items[-1].extra += f', {word}: [{", ".join(row)}]'
+                row = [cabinets.written(u) for u in row]
+                if row and all(n in LIBRARY or n.isdigit() for n, _ in row): items[-1].extra += f', {word}: [{", ".join(u for _, u in row)}]'
             taken.add(k.group)
             continue
         if min(w, l) < 100:

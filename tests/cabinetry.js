@@ -1,4 +1,5 @@
 (()=>{
+  const plain=v=>JSON.parse(JSON.stringify(v));
   const dialog=$('cabDialog'),rows=$('cabRows');
   dialog.showModal=()=>dialog.open=true;
   dialog.close=()=>dialog.open=false;
@@ -41,6 +42,24 @@
   $('x').valueAsNumber=5200;$('x').onchange();
   $('y').valueAsNumber=150;$('y').onchange();
   $('cabEdit').click();submit();
+  // units with sizes and colours of their own
+  const sized=yaml();
+  $('cabNew').click();
+  change({wide:0},'450');change({fronts:0},'2');change({wide:3},'1000');change({base:1},'tower');
+  assert.equal(+$('cabWidth').value,2950);
+  $('cabTop').value=1000;$('cabTop').oninput();submit();assert.equal(dialog.open,true);
+  $('cabCeil').click();
+  change({wide:0},'50');submit();assert.equal(dialog.open,true);change({wide:0},'450');
+  $('cab-wall').value='#efe9dd';$('cab-wall').oninput();
+  submit();assert.equal(dialog.open,false);
+  const run=current().obj,tall=M.ceil;
+  assert.deepEqual(plain(run.model),[{unit:'drawer_unit',width:450,drawers:2},{unit:'fridge',height:tall},'oven_unit',{unit:'base_unit',width:1000}]);
+  assert.deepEqual(plain(run.above),[{unit:'wall_unit',width:450,height:tall-1500},900,'cooker_hood',{unit:'wall_unit',width:1000,height:tall-1500}]);
+  assert.deepEqual(plain(run.fronts),{wall:'#efe9dd'});
+  const kept=yaml();$('cabEdit').click();submit();assert.equal(yaml(),kept); // opened and saved again, nothing changes
+  const drawn=buildThings(THREE,{items:tourData().floors[0].items.slice(-1),palette:{}},library);
+  assert.ok(drawn.some(t=>t.p.c==='#efe9dd'));assert.ok(drawn.every(t=>t.p.n===t.geo.attributes.position.count));
+  while(yaml()!==sized)$('undo').click();
   const items=tourData().floors[0].items;
   const vanity=items.at(-1);
   assert.equal(vanity.units.length,3);assert.ok(vanity.detail);

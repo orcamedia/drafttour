@@ -124,7 +124,7 @@ def kitchen(w, l, o):
         return 'A-JOINERY', [box(w, l)], [line(x, -l / 2, x, l / 2) for x in
                                            (w * (i / cols - .5) for i in range(1, cols))]
     out, x = [], -w / 2
-    for name, wide in o.get('units', []):
+    for name, wide, *_ in o.get('units', []):
         x0, x = x, x + wide
         if x < w / 2 - 1: out.append(line(x, -l / 2, x, l / 2))
         mid = (x0 + x) / 2

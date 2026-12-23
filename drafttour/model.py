@@ -12,7 +12,7 @@ from shapely import prepare, contains_xy
 from shapely.affinity import rotate
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
-from . import brand, ceilings, doors, lifts, models, packs, parametric, pricing, stairs
+from . import brand, cabinets, ceilings, doors, lifts, models, packs, parametric, pricing, stairs
 from .symbols import SYMBOLS
 
 TURN = {'down': 0, 'right': 1, 'up': 2, 'left': 3}       # quarter turns; a symbol's front faces down at 0
@@ -26,7 +26,7 @@ KEYS = dict(
     floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions items rooms labels dimensions '
           'context services fittings finishes stairs lifts', wall='path thickness height', stairs='at up shape turn width leave',
     door='at line thickness hinge swing slide fold double inset outside glass', window='at line thickness sill head glazed joints', hood='at sill head',
-    partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs computer angle model above', fitting='type at line length height along width depth drop material', service='type at line label',
+    partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs computer angle model above fronts', fitting='type at line length height along width depth drop material', service='type at line label',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness photo', dim='across down between offset line from mm suffix tour_only', label='text at height to',
     context='lines rects arcs', reference='image mm_per_px origin_px', start='at look')
 
@@ -60,6 +60,7 @@ class PlanError(Exception):
 def linked(items):
     """The models that these items name as collection/id: those of a collection that was downloaded."""
     named = [n for o in items if isinstance(o, dict) for k in ('model', 'above') for n in (o.get(k) if isinstance(o.get(k), list) else [o.get(k)])]
+    named = [n.get('unit') if isinstance(n, dict) else n for n in named]
     return {n for n in named if isinstance(n, str) and packs.named(n)}
 
 
@@ -563,6 +564,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if 'parametric' in o and ('model' in o or 'above' in o):
             bad.append(f'{w}: parametric furniture cannot include model or above'); continue
         got, files, row, above = None, {}, None, None
+        if 'fronts' in o and (wrong := cabinets.colours(o)): bad.append(f'{w} ({t}): {wrong}'); continue
         if isinstance(o.get('model'), list) or o.get('above') is not None:      # units side by side, and more on the wall above
             try:
                 if not isinstance(o.get('model'), list): raise models.ModelError('above needs a list of units in model')
@@ -571,6 +573,8 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
                     more, above = models.row(o['above'], home or path.parent); files |= more
             except models.ModelError as e:
                 bad.append(f'{w} ({t}): model: {e}'); continue
+            high = max(cabinets.tallest(row), cabinets.tallest(above, True))
+            if high and high + (o.get('above_floor') or 0) > m.ceiling + 1: bad.append(f'{w} ({t}): its units reach {high + (o.get("above_floor") or 0):g}, higher than the ceiling at {m.ceiling:g}'); continue
             if 'height' in o: bad.append(f'{w} ({t}): units in a row keep their own height, so leave height out'); continue
             absent |= {n: gone(f) for n, f in files.items() if isinstance(f, dict) and f.get('missing')}
         elif o.get('model') is not None:
@@ -630,8 +634,9 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             total, wide = sum(u[1] for u in row), b if r % 2 else a
             if not .87 < wide / total < 1.15: warn.append(f'{w} ({t}): the units are {total:g} wide together, but the place is {wide:g} wide, so they look stretched or squeezed')
             if above and sum(u[1] for u in above) > total + 1: bad.append(f'{w} ({t}): above is {sum(u[1] for u in above):g} wide, more than the {total:g} of the units below it'); continue
-            opts['units'] = [[n, round(v * wide / total, 1)] for n, v in row]
-            if above: opts['above'] = [[n, round(v * wide / total, 1)] for n, v in above]
+            opts['units'] = [[n, round(v * wide / total, 1), *made] for n, v, *made in row]
+            if above: opts['above'] = [[n, round(v * wide / total, 1), *made] for n, v, *made in above]
+            if o.get('fronts'): opts['fronts'] = o['fronts']
         if got and t == 'kitchen': opts['units'] = [[str(o['model']), b if r % 2 else a]]      # for its symbol
         m.items.append(NS(type=t, at=at, x=(at[0] + at[2]) / 2, d=(at[1] + at[3]) / 2, w=b if r % 2 else a, l=a if r % 2 else b,
                           turn=r, angle=angle, hang=tall if got and hangs == 'ceiling' and 'above_floor' not in o else None, model=str(o['model']) if got else None, files=files, area=rotate(box(*at), angle, mid), opts=opts, added=added, solid=not (added or t in ('rug', 'decor') or got and hangs or o.get('walk_through'))))
