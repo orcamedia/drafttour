@@ -6,6 +6,8 @@ or ('c', x, y, radius).
 """
 import math
 
+from . import cabinets
+
 
 def rect(x0, y0, x1, y1):
     return ('p', [(x0, y0, 0), (x1, y0, 0), (x1, y1, 0), (x0, y1, 0)], True)
@@ -123,6 +125,13 @@ def kitchen(w, l, o):
         cols = o['parametric']['columns']
         return 'A-JOINERY', [box(w, l)], [line(x, -l / 2, x, l / 2) for x in
                                            (w * (i / cols - .5) for i in range(1, cols))]
+    if cabinets.joined(o):                                 # each run on its own, turned to where it stands. y is up here, z is down
+        put = lambda q, x, y: (lambda p: (p[0], -p[1]))(cabinets.turned(q, x, -y))
+        out = []
+        for q in cabinets.legs(w, l, o):
+            for s in [*kitchen(q['w'], q['l'], dict(units=q['units']))[2], line(-q['w'] / 2, -q['l'] / 2, -q['w'] / 2, q['l'] / 2), line(q['w'] / 2, -q['l'] / 2, q['w'] / 2, q['l'] / 2)]:
+                out.append(('c', *put(q, s[1], s[2]), s[3]) if s[0] == 'c' else ('p', [(*put(q, x, y), bulge) for x, y, bulge in s[1]], s[2]))
+        return 'A-JOINERY', [poly(*[(x, -z) for x, z in cabinets.ring(w, l, o)])], out
     out, x = [], -w / 2
     for name, wide, *_ in o.get('units', []):
         x0, x = x, x + wide

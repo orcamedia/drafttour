@@ -1,5 +1,7 @@
 """Units of a kitchen run with a size of their own: {unit: base_unit, width: 450}. In millimetres, shared with the
 offline cabinetry designer. The cabinets are drawn to size (viewer/things.js); appliances come from the library."""
+import json
+import math
 import re
 
 DRAWN = dict(base_unit=600, drawer_unit=600, tall_unit=600, wall_unit=350)        # how deep they are
@@ -7,7 +9,9 @@ SPLIT = dict(base_unit='doors', drawer_unit='drawers', tall_unit='doors', wall_u
 TOWERS = ('tall_oven', 'fridge')                         # built in when they get a height: cupboards fill what is above them
 WALL = 1500                                              # where wall units start above the floor
 LIMITS = dict(width=(150, 1200), doors=(1, 4), drawers=(1, 5), wall=(300, 1500), tall=(1800, 3600), stretch=(.65, 1.5))
-COLOURS = 'base wall tall worktop'.split()
+COLOURS = 'base wall tall worktop splashback'.split()
+FILLER = 50                                              # the least board beside a corner, so that doors around it can open
+JOINED = dict(depth=(350, 900), overhang=(20, 600), splashback=(50, 600))
 
 
 class CabinetError(Exception):
@@ -60,3 +64,94 @@ def written(text):
     if not q: return text, text
     name, w, h, n = q.groups()
     return name, f'{{unit: {name}, width: {w}' + (f', height: {h}' if h else '') + (f', {SPLIT[name]}: {n}' if n and name in SPLIT else '') + '}'
+
+
+def settings(o):
+    """What is wrong with the settings that join runs around a corner, or nothing. left and right are read as they stand in
+    front of the main run: each has a model of its own, from left to right when you face it."""
+    if 'splashback' in o and not isinstance(o.get('model'), list): return 'splashback is for a list of units in model'
+    sides = [k for k in ('left', 'right') if k in o]
+    if sides and not isinstance(o.get('model'), list): return f'{sides[0]} needs a list of units in model for the run between the corners'
+    if not sides and (lost := next((k for k in ('depth', 'corner') if k in o), None)): return f'{lost} is for a run with a left or right side'
+    for k in sides:
+        s = o[k]
+        if not isinstance(s, dict) or set(s) - {'model', 'above', 'overhang'} or not isinstance(s.get('model'), list): return f'{k} needs its own model, and can have above and overhang'
+        if 'overhang' in s and s.get('above') is not None: return f'{k}: a side with an overhang stands free of the wall, so it cannot have above'
+
+    def wrong(q, key, low, high): return None if key not in q or type(q[key]) in (int, float) and low <= q[key] <= high else f'{key} must be from {low:g} to {high:g}'
+    if error := next((e for q in (o, *(o[k] for k in sides)) for key, limit in JOINED.items() if (e := wrong(q, key, *limit))), None): return error
+    return wrong(o, 'corner', o.get('depth', 600) + FILLER, 1500)
+
+
+def joined(opts):
+    return 'left' in opts or 'right' in opts
+
+
+def legs(w, l, opts):
+    """The runs of a joined kitchen that is w wide and l deep, as dict(side, units, w, l, x, z, turn). x and z are from its middle,
+    with the back at -l/2, and turn is in quarter turns. Mirrored by cabinetLegs in viewer/things.js."""
+    left, right = opts.get('left'), opts.get('right')
+    d = opts.get('depth', 600); c = opts.get('corner', d + FILLER)
+    x0, x1, z = -w / 2 + (left or {}).get('overhang', 0), w / 2 - (right or {}).get('overhang', 0), -l / 2
+    a, b = x0 + (c if left else 0), x1 - (c if right else 0)
+    out = [dict(side='main', units=opts.get('units'), w=b - a, l=d, x=(a + b) / 2, z=z + d / 2, turn=0)]
+    for side, q, x, turn in (('left', left, x0 + d / 2, 1), ('right', right, x1 - d / 2, -1)):
+        if q:
+            wide = sum(u[1] for u in q['units'])
+            out.append(dict(side=side, units=q['units'], w=wide, l=d, x=x, z=z + c + wide / 2, turn=turn))
+    return out
+
+
+def fit(w, l, opts, sizes):
+    """How much the units have to stretch: (along the main run, along the sides). sizes: how wide the units of each run are."""
+    d = opts.get('depth', 600); c = opts.get('corner', d + FILLER)
+    free = w - sum(c + opts[k].get('overhang', 0) for k in ('left', 'right') if k in opts)
+    return free / sizes['main'], (l - c) / max(sizes.get('left', 0), sizes.get('right', 0))
+
+
+def ring(w, l, opts):
+    """The outline of a joined kitchen around its worktop, as [x, z] from its middle."""
+    q = {k['side']: k for k in legs(w, l, opts)}
+    d, x, z = opts.get('depth', 600), w / 2, -l / 2
+    out = [[-x, z], [x, z]]
+    for side, s in (('right', 1), ('left', -1)):
+        if side in q:
+            end, inner = q[side]['z'] + q[side]['w'] / 2, s * (x - opts[side].get('overhang', 0) - d)
+            out += [[s * x, end], [inner, end], [inner, z + d]][::s]
+        else: out.append([s * x, z + d])
+    return out
+
+
+def turned(q, x, z):
+    """A point of a run as a point of the joined kitchen."""
+    a = q['turn'] * math.pi / 2
+    return q['x'] + x * math.cos(a) + z * math.sin(a), q['z'] - x * math.sin(a) + z * math.cos(a)
+
+
+def note(opts):
+    """A joined kitchen as the description of its block in a drawing, where a name would become too long."""
+    row = lambda units: '-'.join(map(label, units))
+    out = dict(model=row(opts['units'])) | ({'above': row(opts['above'])} if opts.get('above') else {}) | {k: opts[k] for k in ('depth', 'corner', 'splashback') if k in opts}
+    for k in ('left', 'right'):
+        if k in opts: out[k] = dict(model=row(opts[k]['units'])) | ({'above': row(opts[k]['above'])} if opts[k].get('above') else {}) | ({'overhang': opts[k]['overhang']} if 'overhang' in opts[k] else {})
+    return 'DraftTour ' + json.dumps(out, separators=(',', ':'))
+
+
+def noted(text, known):
+    """The settings of such a description as the plan writes them, or '' when it holds anything else."""
+    def row(v):
+        parts = [written(u.lower()) for u in v.split('-')]
+        if not all(n in known or n.isdigit() for n, _ in parts): raise ValueError
+        return f'[{", ".join(u for _, u in parts)}]'
+
+    def write(o, allowed):
+        if not isinstance(o, dict) or set(o) - set(allowed): raise ValueError
+        out = []
+        for k, v in o.items():
+            if k in ('model', 'above'): v = row(v)
+            elif k in ('left', 'right'): v = '{' + write(v, ('model', 'above', 'overhang')) + '}'
+            elif type(v) not in (int, float): raise ValueError
+            out.append(f'{k}: {v}')
+        return ', '.join(out)
+    try: return ', ' + write(json.loads(text.removeprefix('DraftTour ')), ('model', 'above', 'left', 'right', 'depth', 'corner', 'splashback'))
+    except (ValueError, AttributeError, TypeError, RecursionError): return ''

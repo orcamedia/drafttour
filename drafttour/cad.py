@@ -1,4 +1,5 @@
 """Draw the plan as a 1:1 mm DXF with native dimensions, plus an A3 PDF and PNG."""
+import hashlib
 import math
 import ezdxf
 import matplotlib
@@ -151,11 +152,14 @@ def draw(m, out, stem, scale=None):
         if i.added:
             continue
         name = f'{i.type}_{i.w:g}x{i.l:g}' + (f'_{i.opts["seats"]}' if 'seats' in i.opts else '') + ('_ends' if i.opts.get('ends') else '') + (f'_m_{i.model}' if i.model in LIBRARY else named(i.opts, 'units')) + named(i.opts, 'above')     # dxf.py reads these names back
+        note = cabinets.note(i.opts) if cabinets.joined(i.opts) else ''
+        if note: name = f'{i.type}_{i.w:g}x{i.l:g}_J{hashlib.sha256(note.encode()).hexdigest()[:8]}'
         name = name.upper().replace('.', '_')
         layer, outline, detail = SYMBOLS[i.type](i.w, i.l, i.opts)
         if not outline: continue
         if name not in doc.blocks:
             blk = doc.blocks.new(name)
+            if note: blk.block.dxf.description = note        # dxf.py reads it back
             for s in outline + detail:
                 if s[0] == 'c':
                     blk.add_circle(s[1:3], s[3], dxfattribs={'layer': layer})

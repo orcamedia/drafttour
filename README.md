@@ -211,6 +211,32 @@ the sink, the hob and the tall units.
 | `tall_oven`, `fridge` | `width`, `height`: from its own height up, the rest becomes a cupboard |
 | other units | `width`. They are stretched, from 65% to 150% of their own width |
 
+**L and U shapes.** One item can hold a run along the wall and a side at its left, its right or both. The corners, one worktop without
+seams and the wall cabinets around the corner are drawn for you:
+
+    items:
+      - type: kitchen
+        at: [150, 150, 4150, 2900]                       # around the whole kitchen
+        model: [base_unit, {unit: sink_unit, width: 800}, dishwasher, {unit: base_unit, width: 400}]
+        left:
+          model: [fridge, tall_oven, {unit: drawer_unit, width: 800}]
+          above: [1500, {unit: wall_unit, width: 800}]
+        right:
+          model: [drawer_unit, oven_unit, {unit: base_unit, width: 900}]
+          overhang: 300
+        splashback: 600
+
+| Setting | What it does |
+|---|---|
+| `left`, `right` | A side in front of the run, with its own `model` and `above`. Units go from left to right when you face that side, so the left one ends at the corner and the right one starts there |
+| `overhang` | On a side: it stands free, with a closed back and a worktop that reaches this far past it, 20 to 600. It cannot have `above` |
+| `corner` | How far a corner reaches along both walls. Normally 650, a closed corner. From 800 it has doors |
+| `depth` | How deep the cabinets are, 350 to 900. Normally 600 |
+| `splashback` | A panel this high above the worktop, 50 to 600. Also for a straight run. Colour it with `splashback` in `fronts` |
+
+`model` holds only the units between the corners. A wall unit beside a corner is carried on into it; start or end with a gap to leave
+that corner open. See the [U-shaped kitchen](examples/joined-kitchen.yaml).
+
 These four cabinets are drawn to size, so a narrow one keeps normal doors and handles. `fronts` colours one run and works for ordinary units
 too. See the [fitted kitchen](examples/fitted-kitchen.yaml).
 
@@ -793,7 +819,9 @@ The front view updates as you work. Add up to 12 units. Tall units leave no room
 The vanity uses the library sink and an arched mirror. Upper fittings start 1500 mm above the floor.
 
 **Top of the cabinets** is one line for all wall and tall cabinets, and **Up to the ceiling** closes the gap above them.
-**Fridge + cupboards** builds the fridge in up to that line. The four colours belong to this run only.
+**Fridge + cupboards** builds the fridge in up to that line. The colours belong to this run only.
+
+Choose an L or a U under **Shape**, then fill in each side in its own tab. Give a side an overhang to let it stand free, as a bar with stools.
 
 Set the total width and depth in mm. Width scales all units together. **Standard widths** gives every unit its library width again. Select **Add to plan**, then drag and rotate the run to face the room. Check clearance
 around doors, windows and sloped ceilings in Walk. Select the run and choose **Edit cabinetry** to revise it.

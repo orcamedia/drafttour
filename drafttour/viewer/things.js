@@ -66,24 +66,92 @@ function cabinetBoxes({ name, w, h, l, fronts }) {
   else { const small = n > 1 ? Math.min(170, 760 / n) : 760, each = (760 - small) / Math.max(1, n - 1); for (let i = 0; i < n; i++) door(-x, x, i < n - 1 ? 105 + i * each : 865 - small, i < n - 1 ? 105 + (i + 1) * each : 865, 'top'); }
   return out;
 }
+const CABINET_LOOK = { char: { c: '#3b3a38', r: .5, dye: 'char', tone: 1 }, stone: { c: '#d3cabd', r: .3, dye: 'stone', tone: 1 }, black: { c: '#1b1b1c', r: .45 }, light: { c: '#dfe9ee', r: .3 } };
 function cabinetParts(T, cabinet) { // one piece for each material, with the fields that a piece of a model has
-  const look = { char: { c: '#3b3a38', r: .5, dye: 'char', tone: 1 }, stone: { c: '#d3cabd', r: .3, dye: 'stone', tone: 1 }, black: { c: '#1b1b1c', r: .45 }, light: { c: '#dfe9ee', r: .3 } }, sorted = {};
-  for (const [mat, a, b, c, d, e, f] of cabinetBoxes(cabinet)) (sorted[mat] ||= []).push(new T.BoxGeometry((b - a) / 1000, (d - c) / 1000, (f - e) / 1000).translate((a + b) / 2000, (c + d) / 2000, (e + f) / 2000));
+  const look = CABINET_LOOK, sorted = {};
+  if (cabinet.slab) { const geo = slabPart(T, cabinet.slab); return [{ geo, p: { n: geo.attributes.position.count, m: 0, mean: look.stone.c, ...look.stone } }]; }
+  for (const [mat, a, b, c, d, e, f] of cabinet.boxes || cabinetBoxes(cabinet)) (sorted[mat] ||= []).push(new T.BoxGeometry((b - a) / 1000, (d - c) / 1000, (f - e) / 1000).translate((a + b) / 2000, (c + d) / 2000, (e + f) / 2000));
   return Object.entries(sorted).map(([mat, list]) => { const g = new T.BufferGeometry(), n = list.length * 24;
     for (const [key, w] of [['position', 3], ['normal', 3], ['uv', 2]]) { const a = new Float32Array(n * w); list.forEach((q, i) => a.set(q.attributes[key].array, i * 24 * w)); g.setAttribute(key, new T.BufferAttribute(a, w)); }
     g.setIndex(new T.BufferAttribute(Uint16Array.from(list.flatMap((q, i) => Array.from(q.index.array, v => v + i * 24))), 1));
     return { geo: g, p: { n, m: 0, mean: look[mat].c, ...look[mat] } }; });
 }
+// Runs joined around a corner, and what is one piece along a whole run: the worktop, the splashback and the back of a free side.
+// The runs of an item, each with its place from the item's middle and its quarter turn. Mirrors legs() in cabinets.py.
+const FILLER = 50;
+function cabinetLegs({ w, l, units, above, left, right, depth, corner }) {
+  const D = left || right ? depth || 600 : l, C = corner || D + FILLER, x0 = -w / 2 + (left?.overhang || 0), x1 = w / 2 - (right?.overhang || 0), z = -l / 2, a = x0 + (left ? C : 0), b = x1 - (right ? C : 0);
+  const out = [{ side: 'main', units, above, w: b - a, l: D, x: (a + b) / 2, z: z + D / 2, turn: 0 }];
+  for (const [side, q, x, turn] of [['left', left, x0 + D / 2, 1], ['right', right, x1 - D / 2, -1]]) if (q) { const wide = q.units.reduce((s, u) => s + u[1], 0); out.push({ side, units: q.units, above: q.above, w: wide, l: D, x, z: z + C + wide / 2, turn }); }
+  return Object.assign(out, { D, C, x0, x1, z0: z });
+}
+function cabinetRing(i) { // the outline around the worktop, [x, z] from the middle. Mirrors ring() in cabinets.py
+  const legs = cabinetLegs(i), z = legs.z0 + legs.D, x = i.w / 2, out = [[-x, legs.z0], [x, legs.z0]];
+  for (const [side, s] of [['right', 1], ['left', -1]]) { const q = legs.find(q => q.side === side), inner = s * (x - (i[side]?.overhang || 0) - legs.D);
+    if (!q) out.push([s * x, z]); else { const end = q.z + q.w / 2, more = [[s * x, end], [inner, end], [inner, z]]; out.push(...s > 0 ? more : more.reverse()); } }
+  return out;
+}
+const TALL_UNITS = ['tall_unit', 'tall_oven', 'fridge'], reach = units => units.reduce((s, u) => s + u[1], 0);
+function cabinetJoinery(i) { // [{ front, boxes or slab }] in mm from the item's middle, the height from its floor
+  const legs = cabinetLegs(i), { D, C, x0, x1, z0 } = legs, out = [], joined = i.left || i.right;
+  const spans = q => { const list = []; let x = -q.w / 2; for (const [name, wide] of q.units) { if (!TALL_UNITS.includes(name)) { const last = list.at(-1); if (last && Math.abs(last[1] - x) < .1) last[1] = x + wide; else list.push([x, x + wide]); } x += wide; } return list; };
+  const place = (q, [a, b, e, f]) => { const c = [1, 0, -1, 0][(q.turn + 4) % 4], s = [0, 1, 0, -1][(q.turn + 4) % 4], X = [a, b].flatMap(x => [e, f].map(z => q.x + x * c + z * s)), Z = [a, b].flatMap(x => [e, f].map(z => q.z - x * s + z * c)); return [Math.min(...X), Math.max(...X), Math.min(...Z), Math.max(...Z)]; };
+  const over = q => i[q.side]?.overhang || 0, high = i.splashback, splash = [];
+  if (high) for (const q of legs) if (!over(q)) for (const [a, b] of spans(q)) splash.push(['stone', ...place(q, [a, b, -D / 2, -D / 2 + 10])]);
+  if (joined) {
+    const tops = [], holes = [], corners = [], walls = [], seen = (u, y) => u && u[0] === 'wall_unit' && (u[2]?.height || (u[2] ? 720 : 724));
+    for (const q of legs) {
+      for (const [a, b] of spans(q)) tops.push(place(q, [a, b, -D / 2 - over(q), D / 2]));
+      let x = -q.w / 2; for (const [name, wide] of q.units) { if (name === 'sink_unit') holes.push(place(q, [x + wide * .1, x + wide * .9, -D * .17 / .6, D / 3])); x += wide; }
+    }
+    const leaf = (a, b, c, d, at, pull) => [['char', a + 1.5, b - 1.5, c + 1.5, d - 1.5, at - 21, at - 2], ...(pull ? [['black', a + 20, b - 20, ...(pull === 'top' ? [d - 12, d - .5] : [c + .5, c + 12]), at - 20, at]] : [])];
+    const row = (a, b, c, d, at, pull) => { const n = b - a > 500 ? 2 : 1; return Array.from({ length: n }, (_, k) => leaf(a + (b - a) * k / n, a + (b - a) * (k + 1) / n, c, d, at, pull)).flat(); };
+    for (const side of ['left', 'right']) if (i[side]) {
+      const s = side === 'left' ? 1 : -1, edge = s > 0 ? x0 : x1, q = legs.find(q => q.side === side), o = over(q), main = legs[0];
+      const put = ([mat, a, b, c, d, e, f], swap) => { const [p, r, t, u] = swap ? [e, f, a, b] : [a, b, e, f]; return [mat, Math.min(edge + s * p, edge + s * r), Math.max(edge + s * p, edge + s * r), c, d, z0 + t, z0 + u]; }; // a from the side, e from the back
+      const both = list => [...list.map(b => put(b)), ...list.map(b => put(b, true))], wide = C - D;
+      corners.push(...[['black', 0, C, 0, 100, 0, D - 70], ['char', 0, C, 100, 870, 0, D - 22]].map(b => put(b)), ...[['black', D - 70, C, 0, 100, 0, D - 70], ['char', D - 22, C, 100, 870, 0, D - 22]].map(b => put(b, true)),
+        ...both(leaf(D, C, 105, 865, D, wide >= 200 && 'top')));
+      const t = put(['', 0, C, 0, 0, 0, D]), u = put(['', D, C, 0, 0, 0, D], true); tops.push([t[1] - (s > 0 ? o : 0), t[2] + (s < 0 ? o : 0), t[5], t[6]], [u[1] - (s > 0 ? o : 0), u[2] + (s < 0 ? o : 0), u[5], u[6]]);
+      if (high) { splash.push(['stone', ...(b => [b[1], b[2], b[5], b[6]])(put(['', 0, C, 0, 0, 0, 10]))]); if (!o) splash.push(['stone', ...(b => [b[1], b[2], b[5], b[6]])(put(['', 10, C, 0, 0, 0, 10], true))]); }
+      if (o) corners.push(put(['char', -20, 0, 0, 870, 0, C + q.w])); // the back of a side that stands free
+      // wall units that reach the corner are carried on into it
+      const touch = (units, last, w) => units && (last ? reach(units) > w - 1 && units.at(-1) : units[0]), m = seen(touch(main.above, s < 0, main.w)), n = seen(touch(q.above, s > 0, q.w)), W = 350 * D / 600, y = 1500, h = m && n ? Math.min(m, n) : m || n;
+      if (m && n) walls.push(put(['char', 0, C, y, y + h, 0, W - 22]), put(['char', W - 22, C, y, y + h, 0, W - 22], true), ...both(row(W, C, y, y + h, W, 'bottom')));
+      else if (h) walls.push(...[['char', 0, C, y, y + h, 0, W - 22], ...row(0, C, y, y + h, W, 'bottom')].map(b => put(b, !m)));
+    }
+    out.push({ front: 'base', cabinet: { boxes: corners } }, { front: 'worktop', cabinet: { slab: { tops, holes, low: 870, high: 900 } } });
+    if (walls.length) out.push({ front: 'wall', cabinet: { boxes: walls } });
+  }
+  if (splash.length) out.push({ front: 'splashback', cabinet: { slab: { tops: splash.map(b => b.slice(1)), holes: [], low: 900, high: 900 + high } } });
+  return out;
+}
+function slabPart(T, { tops, holes, low, high }) { // rectangles [x0, x1, z0, z1] as one piece without seams. It has points along the way, because the light is kept in them
+  const near = list => list.sort((a, b) => a - b).filter((v, k, all) => !k || v - all[k - 1] > .2), cuts = k => { const at = near([...tops, ...holes].flatMap(r => [r[k], r[k + 1]])); return at.flatMap((v, j) => { const n = j ? Math.ceil((v - at[j - 1]) / 400) : 1; return Array.from({ length: n }, (_, m) => j ? at[j - 1] + (v - at[j - 1]) * (m + 1) / n : v); }); };
+  const X = cuts(0), Z = cuts(2), inside = (list, x, z) => list.some(r => x > r[0] && x < r[1] && z > r[2] && z < r[3]), full = (a, b) => a >= 0 && b >= 0 && a < X.length - 1 && b < Z.length - 1 && (x => (z => inside(tops, x, z) && !inside(holes, x, z))((Z[b] + Z[b + 1]) / 2))((X[a] + X[a + 1]) / 2);
+  const pos = [], nor = [], uv = [], idx = [], quad = (n, ...p) => { const at = pos.length / 3; for (const [x, y, z] of p) { pos.push(x / 1000, y / 1000, z / 1000); nor.push(...n); uv.push(n[0] ? z / 1000 : x / 1000, n[1] ? z / 1000 : y / 1000); } idx.push(at, at + 1, at + 2, at, at + 2, at + 3); };
+  for (let a = 0; a < X.length - 1; a++) for (let b = 0; b < Z.length - 1; b++) if (full(a, b)) { const [x, X1, z, Z1] = [X[a], X[a + 1], Z[b], Z[b + 1]];
+    quad([0, 1, 0], [x, high, z], [x, high, Z1], [X1, high, Z1], [X1, high, z]); quad([0, -1, 0], [x, low, z], [X1, low, z], [X1, low, Z1], [x, low, Z1]);
+    if (!full(a - 1, b)) quad([-1, 0, 0], [x, low, z], [x, low, Z1], [x, high, Z1], [x, high, z]); if (!full(a + 1, b)) quad([1, 0, 0], [X1, low, z], [X1, high, z], [X1, high, Z1], [X1, low, Z1]);
+    if (!full(a, b - 1)) quad([0, 0, -1], [x, low, z], [x, high, z], [X1, high, z], [X1, low, z]); if (!full(a, b + 1)) quad([0, 0, 1], [x, low, Z1], [X1, low, Z1], [X1, high, Z1], [x, high, Z1]); }
+  const g = new T.BufferGeometry(); for (const [k, v, w] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2]]) g.setAttribute(k, new T.BufferAttribute(Float32Array.from(v), w)); g.setIndex(new T.BufferAttribute(Uint16Array.from(idx), 1));
+  return g;
+}
 /*endCabinets*/
-const modelNames = i => i.model ? [i.model] : [...(i.units || []), ...(i.above || [])].filter(u => u[0] && !(u[2] && DRAWN[u[0]])).map(u => u[0]);
-const TALL = ['tall_unit', 'tall_oven', 'fridge'];
+const modelNames = i => i.model ? [i.model] : [i, i.left, i.right].filter(Boolean).flatMap(q => [...(q.units || []), ...(q.above || [])]).filter(u => u[0] && !(u[2] && DRAWN[u[0]])).map(u => u[0]);
 // where every model of an item stands: x and z from the item's middle and the height above its floor, in metres, then its size
 function placed(i, MODELS) {
   if (i.model) { const [w, h, l] = MODELS[i.model].size, sx = i.w / w, sz = i.l / l; return [{ name: i.model, x: 0, y: 0, z: 0, s: [sx, i.height ? i.height / h : Math.sqrt(sx * sz), sz] }]; }
-  const own = (name, made) => made && (DRAWN[name] || made.height && 600) || MODELS[name].size[2], // a fridge that is built in is as deep as the cabinets
-     deep = Math.max(...i.units.map(u => u[0] ? own(u[0], u[2]) : 0)), k = i.l / deep; // the deepest unit fills the place, and all stand against the back
+  const joined = i.left || i.right, extra = joined || i.splashback ? cabinetJoinery(i).map(q => ({ name: JSON.stringify(q.cabinet), x: 0, y: 0, z: 0, s: [1, 1, 1], ...q })) : [];
+  if (joined) return [...cabinetLegs(i).flatMap(q => { const c = [1, 0, -1, 0][(q.turn + 4) % 4], n = [0, 1, 0, -1][(q.turn + 4) % 4]; // the worktop is one piece, so the units come without theirs
+    return rowPlaced(q, MODELS, 600).map(p => ({ ...p, bare: true, r: q.turn * Math.PI / 2, x: q.x / 1000 + p.x * c + p.z * n, z: q.z / 1000 - p.x * n + p.z * c })); }), ...extra];
+  return [...rowPlaced(i, MODELS), ...extra];
+}
+function rowPlaced(i, MODELS, most = Infinity) { // units side by side. most: what is deeper is pressed to this, so that a joined run keeps one line
+  const own = (name, made) => Math.min(most, made && (DRAWN[name] || made.height && 600) || MODELS[name].size[2]), // a fridge that is built in is as deep as the cabinets
+     deep = most < Infinity ? most : Math.max(...i.units.map(u => u[0] ? own(u[0], u[2]) : 0)), k = i.l / deep; // the deepest unit fills the place, and all stand against the back
   const row = (units, y) => { let x = -i.w / 2; return units.flatMap(([name, wide, made]) => { const x0 = x; x += wide; if (!name) return [];
-    const at = (name, l, y, more) => ({ name, x: (x0 + wide / 2) / 1000, y, z: (l * k - i.l) / 2000, front: y >= 1.5 && !more?.over ? 'wall' : TALL.includes(name) || more?.over ? 'tall' : 'base', ...more });
+    const at = (name, l, y, more) => ({ name, x: (x0 + wide / 2) / 1000, y, z: (l * k - i.l) / 2000, front: y >= 1.5 && !more?.over ? 'wall' : TALL_UNITS.includes(name) || more?.over ? 'tall' : 'base', ...more });
     const drawn = (name, h, y, over) => { const c = { name, w: wide, h, l: DRAWN[name], fronts: made.fronts }; return at(name, c.l, y, { over, name: `${name} ${wide} ${h} ${c.fronts || ''}`, cabinet: c, s: [1, 1, k] }); };
     if (made && DRAWN[name]) return [drawn(name, made.height || (name === 'wall_unit' ? 720 : HIGH), y)];
     const [w, h, deepest] = MODELS[name].size, l = own(name, made), piece = at(name, l, y, { s: [wide / w, 1, k * l / deepest] });
@@ -94,10 +162,10 @@ const dyed = (p, palette) => { const c = p.dye && palette?.[p.dye]; if (!c) retu
   return { ...p, c, mean: '#' + [1, 3, 5].map(a => Math.round(parseInt(c.slice(a, a + 2), 16) * p.tone).toString(16).padStart(2, '0')).join('') }; };
 // one entry for every piece of every placed model: g group, name and k which piece, matrix where it stands
 function buildThings(T, PLAN, MODELS, ready = {}) {
-  return PLAN.items.filter(i => i.model || i.units).flatMap(i => placed(i, MODELS).flatMap(({ name, x, y, z, s, front, cabinet }) => {
+  return PLAN.items.filter(i => i.model || i.units).flatMap(i => placed(i, MODELS).flatMap(({ name, x, y, z, s, front, cabinet, r = 0, bare }) => {
     const a = i.turn * Math.PI / 2 - (i.angle || 0) * Math.PI / 180, c = Math.cos(a), n = Math.sin(a);
-    const matrix = new T.Matrix4().makeRotationY(a).multiply(new T.Matrix4().makeScale(...s)).setPosition(i.x / 1000 + x * c + z * n, (i.above_floor || 0) / 1000 + y, i.d / 1000 - x * n + z * c);
-    const hue = front && i.fronts, own = hue ? { ...PLAN.palette, ...(hue[front] && { char: hue[front] }), ...(hue.worktop && { stone: hue.worktop }) } : PLAN.palette, look = hue ? `${name} ${hue[front] || ''} ${hue.worktop || ''}` : name; // a run can have colours of its own
-    return (ready[name] ||= cabinet ? cabinetParts(T, cabinet) : modelParts(T, MODELS[name])).map(({ geo, p }, k) => ({ g: i.added ? 'style' : 'base', name: look, k, p: dyed(p, own), geo, matrix })); }));
+    const matrix = new T.Matrix4().makeRotationY(a + r).multiply(new T.Matrix4().makeScale(...s)).setPosition(i.x / 1000 + x * c + z * n, (i.above_floor || 0) / 1000 + y, i.d / 1000 - x * n + z * c);
+    const hue = front && i.fronts, top = hue && (front === 'splashback' && hue.splashback || hue.worktop), own = hue ? { ...PLAN.palette, ...(hue[front] && { char: hue[front] }), ...(top && { stone: top }) } : PLAN.palette, look = hue ? `${name} ${hue[front] || ''} ${top || ''}` : name; // a run can have colours of its own
+    return (ready[name] ||= cabinet ? cabinetParts(T, cabinet) : modelParts(T, MODELS[name])).map(({ geo, p }, k) => bare && p.dye === 'stone' ? null : ({ g: i.added ? 'style' : 'base', name: look, k, p: dyed(p, own), geo, matrix })).filter(Boolean); }));
 }
-if (typeof module !== 'undefined') module.exports = { cabinetBoxes, placed, inflate, unpack, shape, modelNames, ownItems, modelParts, buildThings };
+if (typeof module !== 'undefined') module.exports = { cabinetBoxes, cabinetLegs, cabinetRing, cabinetJoinery, slabPart, placed, inflate, unpack, shape, modelNames, ownItems, modelParts, buildThings };

@@ -238,8 +238,8 @@ function symbol(o){
   }
   if(Array.isArray(a.model)&&['kitchen','cabinet'].includes(a.type)){
     const wide=turn%2?h:w,deep=turn%2?w:h;
-    const detail=cabinetPlan(rowOf(a,wide).units,wide,deep);
-    return `<g transform="translate(${x+w/2} ${y+h/2}) rotate(${(a.angle||0)-90*turn})" stroke="#446273" stroke-width="15"><rect x="${-wide/2}" y="${-deep/2}" width="${wide}" height="${deep}" fill="#d9ebe6"/><path d="${detail}" fill="none"/></g>`;
+    const run={...a,...rowOf(a,wide,deep),w:wide,l:deep},detail=cabinetPlan(run);
+    return `<g transform="translate(${x+w/2} ${y+h/2}) rotate(${(a.angle||0)-90*turn})" stroke="#446273" stroke-width="15"><path d="${cabinetOutline(run)}" fill="#d9ebe6"/><path d="${detail}" fill="none"/></g>`;
   }
   const exact=original?.type===a.type;
   const sx=(turn%2?h:w)/(exact?original.w:1000), sy=(turn%2?w:h)/(exact?original.l:1000);
@@ -496,16 +496,21 @@ function cut([x,y,b,d],[l,t,r,f]){
   return [[x,y,b,a],[x,z,b,d],[x,a,l,z],[r,a,b,z]].filter(([i,j,k,h])=>i<k&&j<h);
 }
 // A list of units as {units, above}, [name, width] each, stretched to the place as model.py does it.
-function rowOf(obj,wide){
+function rowOf(obj,wide,deep){
   if(!Array.isArray(obj.model)) return {};
   const read=list=>list.map(cabinetUnit);
-  const units=read(obj.model), k=wide/units.reduce((a,u)=>a+u[1],0), fit=list=>list.map(([n,v,...made])=>[n,v*k,...made]);
-  return {model:undefined,units:fit(units),above:obj.above&&fit(read(obj.above))};
+  const units=read(obj.model), fit=(list,k)=>list.map(([n,v,...made])=>[n,v*k,...made]);
+  if(!obj.left&&!obj.right){
+    const k=wide/reach(units);
+    return {model:undefined,units:fit(units,k),above:obj.above&&fit(read(obj.above),k)};
+  }
+  const {k,k2,sides}=joinedFit(obj,wide,deep), side=s=>({units:fit(sides[s],k2),above:obj[s].above&&fit(read(obj[s].above),k2),overhang:obj[s].overhang});
+  return {model:undefined,units:fit(units,k),above:obj.above&&fit(read(obj.above),k),left:obj.left&&side('left'),right:obj.right&&side('right')};
 }
 function sceneObjects(live){
   const items=records().filter(o=>o.key==='items').map(({obj,x,y,w,h})=>{
     const turn=faces.indexOf(obj.face||'down');
-    return {angle:0,above_floor:hangAt(obj,w,h),...obj,lampWatts:DATA.catalog[obj.model]?.lampWatts,lampAt:lampHeight(obj,w,h),...rowOf(obj,turn%2?h:w),x:x+w/2,d:y+h/2,turn,w:turn%2?h:w,l:turn%2?w:h};
+    return {angle:0,above_floor:hangAt(obj,w,h),...obj,lampWatts:DATA.catalog[obj.model]?.lampWatts,lampAt:lampHeight(obj,w,h),...rowOf(obj,turn%2?h:w,turn%2?w:h),x:x+w/2,d:y+h/2,turn,w:turn%2?h:w,l:turn%2?w:h};
   });
   const windows=(plan.windows||[]).map(o=>{const at=flat(o);return at?{...o,at}:upright(o);})
     .map(o=>({...o,z0:o.sill??(o.glazed?100:900),z1:o.head??(o.glazed?M.ceil-200:M.doorH),v:!o.pose&&vertical(o.at)}));
