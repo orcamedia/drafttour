@@ -5,8 +5,8 @@ The models of a collection are not in the program's source. The program knows ea
 
     <data folder>/collections/<collection>/models/<id>.glb
 
-where every project on this computer finds it. For another place, set DRAFTTOUR_COLLECTIONS. An installed app has the
-files inside it, in library/, and downloads nothing.
+where every project on this computer finds it. For another place, set DRAFTTOUR_COLLECTIONS. Studio takes what is
+missing when it starts. An installed app has the files inside it, in library/, and downloads nothing.
 
 A file is kept and used only if it is exactly the file the program knows, so a changed or broken one is refused. Where a
 model cannot be had, a plain box of its size stands in its place, in the tour and in the editor, and the plan says so
@@ -159,7 +159,8 @@ def _of(keys):
 def fetch(into=None, say=lambda line: None):
     """Take every model of a collection that is not on this computer, and say what happens. into: the folder that gets all
     of them side by side, as an app has them. Returns how many it took."""
-    to = (lambda key: Path(into) / f'{key}.glb') if into else place
+    into = into and Path(into).resolve()
+    to = (lambda key: into / f'{key}.glb') if into else place
     missing = [key for key, found in known().items() if not _is(to(key), found[3])] if into else lacking()
     if not missing:
         return 0
@@ -185,11 +186,10 @@ def fetch(into=None, say=lambda line: None):
     return len(missing)
 
 
-def ready(key):
-    """The kept file of a model. If it is not here, everything that is missing is taken first, once in each run of the program."""
+def prepare():
+    """Take everything that is missing, once in each run of the program, and say what happened. Studio runs this beside its
+    start, so that it works without a connection later. A model that is asked for meanwhile waits until this is done."""
     global TRIED
-    if key not in known() or file(key):
-        return file(key)
     with LOCK:
         if TRIED is None:
             say = lambda line: print(line, file=sys.stderr, flush=True)
@@ -200,6 +200,12 @@ def ready(key):
                 TRIED = str(error)
                 say(f'{_of(lacking())} are not on this computer, and could not be taken: {error}. A plain box stands in for each of them.'
                     + ('' if off() else ' DraftTour tries again when it starts the next time.'))
+
+
+def ready(key):
+    """The kept file of a model. If it is not here, everything that is missing is taken first."""
+    if key in known() and not file(key):
+        prepare()
     return file(key)
 
 

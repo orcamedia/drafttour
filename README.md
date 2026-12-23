@@ -59,7 +59,8 @@ window, and so does a tour or a built file that you open. Closing the window qui
 3. Double-click **Open Studio.command** in it.
 
 The first start needs the internet and takes a few minutes. It downloads Python and the parts Studio needs into
-the folder itself, which then takes about 500 MB. If you already have [uv](https://docs.astral.sh/uv/), it uses that. Later starts are immediate and work offline.
+the folder itself, which then takes about 500 MB, and 34 furniture models (16 MB) that are [kept once](#models-that-are-kept-once)
+beside your projects. If you already have [uv](https://docs.astral.sh/uv/), it uses that. Later starts are immediate and work offline.
 
 If macOS says that the file cannot be opened because it was downloaded, open **System Settings → Privacy & Security** and choose
 **Open Anyway** next to its name. This is needed once.
@@ -1456,8 +1457,8 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
   - `symbols.py` has the 2D furniture; `viewer/scene.js` has the 3D furniture (`MAKE`), materials and
     ceiling fittings. A new type needs both
   - `viewer/app.js` is the page itself, `bake/` runs Blender, `vendor/` is the copy of three.js the bake uses (MIT)
-  - `library/` has the models that come with the app. Models beyond this starter set are kept in
-    [drafttour-assets](https://github.com/drafttour/drafttour-assets), which also has a copy of the 34 from Poly Haven with their credits.
+  - `library/` has the models of our own that come with the app. The 34 from Poly Haven that come with it too, and models
+    beyond this starter set, are kept in [drafttour-assets](https://github.com/drafttour/drafttour-assets) with their credits.
     The [assets skill](.agents/skills/drafttour-assets/SKILL.md) tells an AI agent which model goes where
   - `packs.py` keeps the models of a collection once on a computer, for every project there. `library/collections.json` names each
     of them with its size and checksum. See [Models that are kept once](#models-that-are-kept-once)
@@ -1484,15 +1485,17 @@ settings that start with `PLAN2TOUR_` still count.
 The 34 models from [Poly Haven](https://polyhaven.com) are a collection. DraftTour knows each of them by its checksum and needs
 the file once on a computer, for every project there. A plan names such a model, for example `armchair`, and holds no copy of it.
 
-- **The apps for Mac and Windows** have these models inside them and download nothing.
-- **Run from the source code,** DraftTour looks in `drafttour/library` first. A model that is not there is downloaded once from
-  [drafttour-assets](https://github.com/drafttour/drafttour-assets), the first time a plan or Studio needs one, together with
-  the others that are missing. They are kept in `Documents/DraftTour/collections`. For another place, set `DRAFTTOUR_COLLECTIONS`.
+- **The apps for Mac and Windows** and the team server's image have these models inside them and download nothing.
+- **Run from the source code,** DraftTour downloads them once from [drafttour-assets](https://github.com/drafttour/drafttour-assets):
+  when Studio starts, or when a build needs one. That is 16 MB and takes a few seconds. They are kept in
+  `Documents/DraftTour/collections`. For another place, set `DRAFTTOUR_COLLECTIONS`.
 - **Only the right file is used.** A file that is not exactly the one this version of DraftTour knows is refused, when it is
   downloaded and when it is read.
 - **Without a connection,** a plain box of the model's size stands in for it, in the tour and in Studio's furniture list, and
   the plan's warnings say which models these are. Everything else works, and DraftTour tries again the next time it starts.
-- **Before working without a connection,** run `.venv/bin/python -m drafttour.packs` once. It downloads what is missing.
+- **Before working without a connection,** start Studio once, or run `.venv/bin/python -m drafttour.packs`.
+- **The tests need them** and take them the same way. To make an app or a server image, the build puts them inside it
+  with `python -m drafttour.packs --into drafttour/library`.
 - **To never download,** set `DRAFTTOUR_OFF=download`.
 
 ## Run it for your team
@@ -1531,7 +1534,8 @@ On a Mac with [uv](https://docs.astral.sh/uv/) and Apple's Command Line Tools (`
     mac/build.sh x86_64     # for Intel Macs
 
 The disk image, about 190 MB, is written to `dist/`. It contains Python, the packages, Node, the renderer and the three examples. Only
-files that are in git are put in, never your own projects. The app runs on macOS 14 or newer.
+files that are in git are put in, never your own projects, and the 34 models that are [kept once](#models-that-are-kept-once), which the
+build takes from this computer or downloads. The app runs on macOS 14 or newer.
 
 **Signing:** with a **Developer ID Application** certificate in your keychain, the build signs the app with it. Without one it still builds,
 and the app is meant for your own Mac. To give the app to others without a warning from macOS, let Apple check it too. Sign in
@@ -1607,7 +1611,7 @@ The Originals collection uses procedurally drawn geometry and solid colours. Run
 and catalogue entries with the included Three.js library.
 
 The original kit’s beds, sofas, wardrobe, nightstand, bar stool and kitchen units in `drafttour/library` were made for this kit by `make.py` in
-that folder, with fabric and wood patterns from [Poly Haven](https://polyhaven.com). The models credited to individual artists in `models.json` come from Poly Haven and were made
+that folder, with fabric and wood patterns from [Poly Haven](https://polyhaven.com). The models credited to individual artists in `models.json` come from Poly Haven, are kept in [drafttour-assets](https://github.com/drafttour/drafttour-assets/blob/main/poly-haven/CREDITS.md), and were made
 lighter for the web. Everything from Poly Haven is [CC0](https://polyhaven.com/license), free for any use. Thanks to Amin, Caspian Fortune, James Ray Cock, John Malcolm, Jorge Camacho, Kirill Sannikov, Kuutti Siitonen, Mateusz Sadek, Oliver Harries, Patrik Pangerl, Rico Cilliers, Serhii Khromov, Tina, Ulan Cabanilla, Vibrant Nordic, and for the patterns colormass, Rico Cilliers and Jenelle van Heerden.
 
 Includes [three.js](https://threejs.org) (MIT, `drafttour/vendor/LICENSE`) and the font

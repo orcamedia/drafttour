@@ -745,7 +745,7 @@ class EditorBrowser(unittest.TestCase):
             page.click('#browseFurniture')
             self.assertIn('.fbx', page.get_attribute('#modelFiles', 'accept'))
             # a chair as .gltf with its data and pictures, a crate as OBJ drawn in centimetres with its material and picture, and a format that is not read
-            chair = (root / 'drafttour/library/armchair.glb').read_bytes()
+            chair = models.find('armchair', None).read_bytes()
             page.set_input_files('#modelFiles', chosen({**apart(chair, 'Arm chair'), **crate(100), 'house.skp': b'SketchUp'}))
             expect(page.locator('#modelStatus')).to_contain_text('house.skp: Export it as GLB, glTF, FBX or OBJ first.', timeout=60000)
             expect(card('arm_chair').locator('img')).to_be_visible()
@@ -1924,7 +1924,7 @@ class EditorBrowser(unittest.TestCase):
 
     def test_own_models(self):
         root = Path(__file__).resolve().parents[1]
-        good = (root / 'drafttour/library/armchair.glb').read_bytes()
+        good = models.find('armchair', None).read_bytes()
         size = struct.unpack_from('<I', good, 12)[0]
         doc, data = json.loads(good[20:20 + size]), good[28 + size:]
 

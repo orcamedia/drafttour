@@ -20,7 +20,7 @@ const context=vm.createContext({AbortController,
     observe(card){this.targets.add(card);}
     unobserve(card){this.targets.delete(card);}
   },
-  sample:new Uint8Array(fs.readFileSync(require('node:path').join(__dirname,'../drafttour/library/armchair.glb'))),
+  sample:new Uint8Array(fs.readFileSync(process.env.SAMPLE_MODEL)),
   pixels,DOMPoint:class{constructor(x,y){this.x=x;this.y=y;}matrixTransform(m){return {x:this.x*m.a,y:this.y*m.a};}},
   atob,btoa,TextDecoder,setTimeout,clearTimeout,navigator:{},URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},
   structuredClone,console,assert,events,document:{getElementById:node,createElement:tag=>tag==='button'||tag==='div'?node(Symbol()):canvas},Option:class{},

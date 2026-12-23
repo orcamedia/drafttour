@@ -15,7 +15,7 @@ from unittest import mock
 
 import yaml
 
-from drafttour import editor, model, models, packs
+from drafttour import editor, model, models, packs, places, studio
 
 ROOT = Path(__file__).resolve().parents[1]
 STARTER = ROOT / 'projects/_starter/plan.yaml'
@@ -32,11 +32,16 @@ class Pins(unittest.TestCase):
             self.assertEqual(set(entry), {'bytes', 'sha256', 'size'}, name)
             self.assertTrue(len(entry['size']) == 3 and all(type(v) in (int, float) and v > 0 for v in entry['size']), name)
 
-    def test_a_model_that_is_still_in_the_source_is_the_one_of_its_collection(self):
+    def test_the_source_has_none_of_them(self):
+        tracked = subprocess.run(['git', 'ls-files', 'drafttour/library'], cwd=ROOT, capture_output=True, text=True, encoding='utf-8').stdout.split()
+        self.assertFalse({Path(name).stem for name in tracked if name.endswith('.glb')} & set(packs.known()))
+
+    def test_they_are_on_this_computer(self):
+        missing = [name for name in packs.known() if isinstance(models.find(name, None), dict)]         # asking takes them, once
+        self.assertEqual(missing, [], 'The tests need these models: run python -m drafttour.packs with a connection')
         for name, (_, _, _, entry) in packs.known().items():
-            file = models.HERE / f'{name}.glb'
-            if file.is_file():
-                self.assertEqual((file.stat().st_size, hashlib.sha256(file.read_bytes()).hexdigest()), (entry['bytes'], entry['sha256']), name)
+            file = models.find(name, None)
+            self.assertEqual((file.stat().st_size, hashlib.sha256(file.read_bytes()).hexdigest()), (entry['bytes'], entry['sha256']), name)
 
     def test_an_address_has_to_prove_who_it_is(self):
         trusted = packs._trusted()
@@ -72,8 +77,9 @@ class Kept(unittest.TestCase):
                           'models': dict(kept_chair=entry(CHAIR, [450, 900, 520]), kept_vase=entry(VASE, [200, 400, 200]))})
         (self.top / 'collections.json').write_text(json.dumps(pins), encoding='utf-8')
         more = dict(kept_chair=dict(type='chair', group='Dining', source='x', by='Someone'), kept_vase=dict(type='decor', group='Decor', source='y', by='Someone', rests=True))
+        ours = {name: entry for name, entry in models.LIBRARY.items() if entry['by'] == 'DraftTour'}      # in this catalogue the two are the only ones of a collection
         for patch in (mock.patch.object(packs, 'PINS', self.top / 'collections.json'), mock.patch.object(packs, 'SECURE', ('https://', 'http://127.0.0.1:')),
-                      mock.patch.object(packs, 'TRIED', None), mock.patch.dict(models.LIBRARY, more),
+                      mock.patch.object(packs, 'TRIED', None), mock.patch.dict(models.LIBRARY, {**ours, **more}, clear=True),
                       mock.patch.dict('os.environ', DRAFTTOUR_COLLECTIONS=str(self.top / 'kept'), DRAFTTOUR_OFF='')):
             patch.start(); self.addCleanup(patch.stop)
         self.fresh(); self.addCleanup(self.fresh)
@@ -112,6 +118,16 @@ class Kept(unittest.TestCase):
         self.assertEqual(m.warnings, [])
         self.assertEqual(m.items[0].files, {'kept_chair': found})
         self.assertEqual([p.name for p in self.home.iterdir()], ['plan.yaml'])          # and the project has no copy of it
+
+    def test_studio_takes_them_when_it_starts(self):
+        packs.prepare()
+        self.assertEqual(sorted(p.name for p in (self.top / 'kept/test/models').iterdir()), ['kept_chair.glb', 'kept_vase.glb'])
+        packs.prepare(); models.find('kept_chair', self.home)
+        self.assertEqual(len(self.asked), 2)
+        began = threading.Event()
+        with mock.patch.object(packs, 'prepare', began.set), mock.patch.object(studio, 'until_stopped'), mock.patch('webbrowser.open'):
+            studio.run(places.Shelf(self.top / 'projects', None), None)
+            self.assertTrue(began.wait(10))                # beside the start, which does not wait for it
 
     def test_a_file_that_is_not_the_known_one_is_refused(self):
         for wrong in (CHAIR[:-1] + bytes([CHAIR[-1] ^ 1]), CHAIR + b' ', CHAIR[:100], b''):
