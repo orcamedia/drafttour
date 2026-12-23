@@ -20,7 +20,7 @@ LOOKS = {
     'palette fabric': ('#8d8880', .95, 0, 'weave', .27), 'palette linen': ('#e6dfd3', .95, 0, 'cotton', .26), 'palette white': ('#f3f1ec', .9, 0, 'cotton', .26),
     'palette leather': ('#9a6a43', .6, 0, 'weave', .27), 'palette oak': ('#c2a37d', .55, 0, 'grain', 1.2), 'palette char': ('#3b3a38', .5, 0, None, 1),
     'palette stone': ('#d3cabd', .3, 0, None, 1), 'steel': ('#b9bbbd', .32, .85, None, 1), 'black': ('#1b1b1c', .45, 0, None, 1), 'glass black': ('#0d0e10', .06, 0, None, 1),
-    'enamel': ('#eeeeec', .25, 0, None, 1), 'inside': ('#565452', .8, 0, None, 1), 'mark': ('#8f9296', .4, 0, None, 1), 'light': ('#dfe9ee', .3, 0, None, 1)}
+    'bronze': ('#7c6751', .42, .3, None, 1), 'enamel': ('#eeeeec', .25, 0, None, 1), 'inside': ('#565452', .8, 0, None, 1), 'mark': ('#8f9296', .4, 0, None, 1), 'light': ('#dfe9ee', .3, 0, None, 1)}
 parts = []
 
 
@@ -309,6 +309,32 @@ def round_stool():
     z = .24; ring('black', 0, 0, z, (b - (b - a) * z / under) * math.sqrt(2), .008, 32)
 
 
+def pedestal_stool():
+    """A stool at bar height on one column: a round padded seat, a ring for the feet and a round plate on the floor."""
+    top, thick, r, plate = .75, .058, .19, .016
+    def puck(mat, radius, depth, z, round_off, both=True):     # a disc with its edges rounded off, its middle at z
+        bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=True, segments=40, radius1=radius, radius2=radius, depth=depth)
+        rim = [e for e in bm.edges if abs(e.verts[0].co.z - e.verts[1].co.z) < 1e-6 and (both or e.verts[0].co.z > 0)]
+        bmesh.ops.bevel(bm, geom=rim, offset=round_off, segments=4, profile=.5, affect='EDGES')
+        sharp(add(done(bm), mat, turn=Matrix.Translation((0, 0, z))))
+    puck('palette leather', r, thick, top - thick / 2, .02)
+    add(disk(.11, .012, 32), 'bronze', turn=Matrix.Translation((0, 0, top - thick - .006)))
+    rod('bronze', (0, 0, plate - .002), (0, 0, top - thick - .01), .026, 20)
+    puck('bronze', .21, plate, plate / 2, .008, False)
+    z, out = .29, .152                                     # the ring, held by four spokes
+    ring('bronze', 0, 0, z, out, .01, 36, 8)
+    for i in range(4): rod('bronze', (0, 0, z), (out * math.cos(math.pi * (i / 2 + .25)), out * math.sin(math.pi * (i / 2 + .25)), z), .007, 8)
+
+
+def wall_aircon():
+    """The indoor unit of a split air conditioner, for high on a wall. Air leaves through the slot along the bottom of its front."""
+    w, d, h = .8, .21, .3
+    box('enamel', -w / 2, w / 2, -d / 2, d / 2, 0, h, .03, 4)
+    box('glass black', -w / 2 + .04, w / 2 - .04, -d / 2 - .003, -d / 2 + .02, .012, .042, .002)       # the outlet
+    box('mark', -w / 2 + .012, w / 2 - .012, -d / 2 - .001, -d / 2 + .01, .098, .101, 0)                # where the front panel opens
+    box('light', w / 2 - .09, w / 2 - .06, -d / 2 - .001, -d / 2 + .01, .068, .074, 0)                  # its small display
+
+
 # ---------- kitchen: units of 600 x 600 that stand in a row. Worktop at 900. Wall units hang at 1500 and end with the tall units
 D, TOP, HIGH = .6, .9, 2.22
 
@@ -447,7 +473,7 @@ def cooker_hood():
 
 
 PIECES = dict(double_bed=lambda: bed(1.6, 2), single_bed=lambda: bed(.9, 1), sofa_2=lambda: sofa(1.75, 2), sofa_3=lambda: sofa(2.35, 3), corner_sofa=lambda: sofa(2.7, 3, True),
-              nightstand=nightstand, wardrobe=wardrobe, bar_stool=bar_stool, round_stool=round_stool, base_unit=base_unit, drawer_unit=drawer_unit, sink_unit=sink_unit, oven_unit=oven_unit, dishwasher=dishwasher,
+              nightstand=nightstand, wardrobe=wardrobe, bar_stool=bar_stool, round_stool=round_stool, pedestal_stool=pedestal_stool, wall_aircon=wall_aircon, base_unit=base_unit, drawer_unit=drawer_unit, sink_unit=sink_unit, oven_unit=oven_unit, dishwasher=dishwasher,
               washing_machine=washing_machine, tall_unit=tall_unit, tall_oven=tall_oven, fridge=fridge, wall_unit=wall_unit, cooker_hood=cooker_hood)
 for name in names or PIECES:
     bpy.ops.wm.read_factory_settings(use_empty=True)
