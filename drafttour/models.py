@@ -81,14 +81,15 @@ def read(path):
 @functools.lru_cache(None)
 def _read(path, *_):
     try:
-        return unpack(path.read_bytes())
+        fixture = path.parent == HERE and bool(LIBRARY.get(path.stem, {}).get('lampWatts'))
+        return unpack(path.read_bytes(), fixture=fixture)
     except ModelError as e:
         raise ModelError(f'{path.name}: {e}')
     except (KeyError, IndexError, ValueError, TypeError, AttributeError, struct.error, OSError) as e:
         raise ModelError(f'{path.name} could not be read as a .glb model ({type(e).__name__}: {e})')
 
 
-def unpack(raw):
+def unpack(raw, *, fixture=False):
     """The size in mm and, for every material, the corners, triangles and pictures."""
     if raw[:4] != b'glTF' or struct.unpack_from('<I', raw, 4)[0] != 2:
         raise ModelError('this is not a glTF 2 binary file')
@@ -192,6 +193,8 @@ def unpack(raw):
         e = dict(n=at, pos=small(np.concatenate([q[1] for q in qs]) - move), nor=code(np.round(np.concatenate([q[2] for q in qs]) * 127), np.int8),
                  idx=code(np.concatenate(ix), np.uint16 if at < 65536 else np.uint32), c=hexa(srgb), mean=hexa(srgb * (mean if mean is not None else 1)),
                  r=pbr.get('roughnessFactor', 1), m=pbr.get('metallicFactor', 1))
+        if fixture and M.get('name') == 'light':
+            e.update(diffuser=True, c='#ffffff', mean='#ffffff')
         if M.get('name', '').startswith('palette '):        # takes its colour from the plan, see things.js
             e['dye'], e['tone'] = M['name'].split()[1].split('.')[0], tone
         if uv is not None: e['uv'] = small(uv)

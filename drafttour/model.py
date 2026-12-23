@@ -161,6 +161,17 @@ def parse(raw, path, home=None):
 
 
 def parse_design(raw, path, home=None):
+    m = _parse_design(raw, path, home)
+    # A library fixture starts off unless the plan already specifies an intensity.
+    # All floors share the switch. Older plans keep their existing lighting.
+    if 'lamps' not in m.lighting and any(models.LIBRARY.get(i.model, {}).get('lampWatts')
+                                         for f in m.floors for i in f.items):
+        for floor in m.floors:
+            floor.lighting = dict(floor.lighting, lamps=0)
+    return m
+
+
+def _parse_design(raw, path, home=None):
     """Check one floor, or a list of floors."""
     if isinstance(raw, dict) and 'custom_models' in raw:
         try:

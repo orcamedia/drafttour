@@ -104,6 +104,11 @@ def write_job(folder, m):
             if image:
                 (folder/f'{i}.rgba').write_bytes(image.tobytes())
             rgb = np.array(list(bytes.fromhex(material['color'][1:]))) / 255
+            if kind == 'lamp':
+                if settings['lamps']:
+                    rgb = np.array([1., .82, .5])
+                else:
+                    kind, rgb = 'plain', np.ones(3)
             angle = math.radians(material.get('rotation', 0))
             scale = material.get('scale', {'wood': 2, 'tile': .6}.get(kind, 1))
             rough = material.get('r', {'tile': .28, 'wood': .48, 'marble': .2}.get(kind, .8))

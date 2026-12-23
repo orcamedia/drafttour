@@ -8,9 +8,9 @@ const lightPresets={
 const lightFields={
   bearing:['Sun direction',0,359],altitude:['Elevation',1,89],
   direct:['Sunlight',0,200],sky:['Sky fill',0,200],warmth:['Warmth',0,100],
-  softness:['Shadow softness',0,100],lamps:['Ceiling lights',0,200],exposure:['Exposure',50,200]
+  softness:['Shadow softness',0,100],lamps:['Lamp intensity',0,200],exposure:['Exposure',50,200]
 };
-let lightingOpen=false,lightGesture=null;
+let lightingOpen=false,lightGesture=null,nightPreview=false;
 function sunAngles(direction){
   const [x,y,z]=direction||defaultSun;
   return {bearing:(Math.round(Math.atan2(x,-z)*180/Math.PI)+360)%360,
@@ -20,11 +20,19 @@ function sunVector(bearing,altitude){
   const a=bearing*Math.PI/180,h=altitude*Math.PI/180;
   return [Math.sin(a)*Math.cos(h),Math.sin(h),-Math.cos(a)*Math.cos(h)].map(v=>+v.toFixed(6));
 }
+function planLighting(){
+  const settings=all.lighting||{};
+  if(settings.lamps===undefined && (all.floors||[all]).some(f=>f.items?.some(i=>DATA.catalog[i.model]?.lampWatts))){
+    return {...settings,lamps:0};
+  }
+  return settings;
+}
 function updateLighting(world,live,recast=true){
   const {daylight,fittings,lamp,materials}=world.userData;
-  const settings={...lightDefaults,...all.lighting};
+  const settings=previewLighting(planLighting(),nightPreview);
+  world.environmentIntensity=nightPreview ? .16 : 1;
   daylight.update(all.sun,settings,live,fittings);
-  if(lamp) lamp.color.set(0xfff3da).multiplyScalar(.08+.92*settings.lamps);
+  if(lamp)setLampSurface(lamp,settings.lamps);
   for(const material of materials) material.envMapIntensity=.55*settings.sky;
   world.background=live?daylightSky(THREE,settings):null;
   if(renderer){
@@ -33,7 +41,7 @@ function updateLighting(world,live,recast=true){
   }
 }
 function syncLighting(){
-  const angles=sunAngles(all.sun),s={...lightDefaults,...all.lighting};
+  const angles=sunAngles(all.sun),s={...lightDefaults,...planLighting()};
   for(const key of Object.keys(lightFields)){
     const value=angles[key]??Math.round(100*s[key]);
     $('light-'+key).value=value;
@@ -72,6 +80,15 @@ function showLighting(open){
   (open?$('closeLighting'):$('browseLighting')).focus({preventScroll:true});
 }
 function setupLighting(){
+  bindTimeOfDay($,night=>{
+    nightPreview=night;
+    $('dayControls').hidden=night;
+    $('nightNote').hidden=!night;
+    if(scene&&!canvas.hidden){
+      updateLighting(scene,walking);
+      paint();
+    }
+  });
   $('browseLighting').onclick=()=>showLighting(true);
   $('closeLighting').onclick=()=>showLighting(false);
   $('lightPresets').innerHTML=Object.keys(lightPresets).map(name=>'<button id="preset-'+name+'">'+name+'</button>').join('');

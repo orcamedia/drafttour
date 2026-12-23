@@ -454,7 +454,7 @@ class EditorBrowser(unittest.TestCase):
             chair = page.locator('[data-model="armchair"]')
             expect(chair.locator('img')).to_be_visible()
             page.click('#catalogShelves button:text-is("Originals")')
-            expect(page.locator('#catalogCount')).to_have_text('205 models')
+            expect(page.locator('#catalogCount')).to_have_text('225 models')
             page.select_option('#catalogFilters', 'Outdoor')
             page.select_option('#catalogStyle', 'Tropical')
             expect(page.locator('#catalogCount')).to_have_text('5 models')

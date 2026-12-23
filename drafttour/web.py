@@ -68,7 +68,8 @@ def data(m, floors=()):
 
     def item(i):
         _, outline, detail = SYMBOLS[i.type](i.w, i.l, i.opts)
-        return dict(type=i.type, x=i.x, d=i.d, w=i.w, l=i.l, turn=i.turn, angle=i.angle, added=i.added, svg=svg(outline), detail=svg(detail), **({'model': i.model} if i.model else {}), **i.opts)
+        watts = models.LIBRARY.get(i.model, {}).get('lampWatts')
+        return dict(**({'lampWatts': watts} if watts else {}), type=i.type, x=i.x, d=i.d, w=i.w, l=i.l, turn=i.turn, angle=i.angle, added=i.added, svg=svg(outline), detail=svg(detail), **({'model': i.model} if i.model else {}), **i.opts)
     special = {}                                           # only in plans that have them, so that other plans keep their light
     if m.low_walls:
         special.update(fullWalls=polys(m.full_walls), lowWalls=[dict(height=h, polys=polys(g)) for g, h in m.low_walls])
