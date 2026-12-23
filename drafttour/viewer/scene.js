@@ -51,11 +51,11 @@ const M = v => v / 1000, CEIL = M(PLAN.ceil), DH = M(PLAN.doorH), PI = Math.PI;
 const MATS = { // c colour, t texture, r roughness, m metalness
   wall: { c: '#e9e2d6', t: 'plaster' }, col: { c: '#ddd5c8', t: 'plaster' }, ceil: { c: '#e9e4db', t: 'plaster' }, stone: { c: '#d3cabd', t: 'plaster', r: .35 },
   oak: { c: '#c2a37d', t: 'wood', r: .55 }, oakD: { c: '#a5835c', t: 'wood', r: .6 }, door: { c: '#bd9d78', t: 'wood', r: .55 }, box: { c: '#b5936c', t: 'wood' }, oakP: { c: '#a98a63', r: .6 },
-  char: { c: '#3b3a38', r: .6 }, /*locker*/locker: { c: '#e4d6b0', r: .5 }, /*endLocker*/shelf: { c: '#4a4038', r: .7 }, clad: { c: '#8c8a86', r: .7 }, black: { c: '#1d1d1e', r: .5 }, /*frame*/frame: { c: '#1d1d1e', r: .5 }, /*endFrame*/silver: { c: '#c9cacb', r: .35, m: .6 }, steel: { c: '#8a8c8e', r: .35, m: .6 },
+  char: { c: '#3b3a38', r: .6 }, /*locker*/locker: { c: '#e4d6b0', r: .5 }, /*endLocker*/shelf: { c: '#4a4038', r: .7 }, clad: { c: '#8c8a86', r: .7 }, black: { c: '#1d1d1e', r: .5 }, /*frame*/frame: { c: '#1d1d1e', r: .38, m: .25 }, /*endFrame*/silver: { c: '#c9cacb', r: .35, m: .6 }, steel: { c: '#8a8c8e', r: .35, m: .6 },
   mesh: { c: '#55585b' }, fabric: { c: '#8d8880' }, linen: { c: '#e6dfd3' }, leather: { c: '#9a6a43', r: .55 }, white: { c: '#f3f1ec', r: .3 }, paper: { c: '#efe9dd' }, screen: { c: '#101214', r: .18 }, mirror: { c: '#c8d0d2', r: .05, m: 1 },
   leaf: { c: '#5f7f4a', two: 1 }, leaf2: { c: '#7d9a5e', two: 1 }, pot: { c: '#b9b1a5' }, rug: { c: '#b8ab98', t: 'weave' }, floor: { c: '#c5a984' }, tile: { c: '#bdbab4' } };
 for (const k in PLAN.palette) MATS[k].c = PLAN.palette[k];
-/*frame*/const FRAME = PLAN.palette && PLAN.palette.frame && 'frame'; // palette colour frame: the frames of glass partitions and of doors in glass, and door handles
+/*frame*/const FRAME = PLAN.palette && PLAN.palette.frame && 'frame'; // palette colour frame: the frames of glass partitions and of doors in glass, door handles and the rails of sliding doors
 /*endFrame*/let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 let cur = 'base', mx = new T.Matrix4();
 const panels = [], parts = [], lamps = [], glass = [], lights = [], v3 = (x, y, z) => new T.Vector3(x, y, z);

@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path'), [, , planFile, out] = process.argv;
 const T = require('../vendor/three.min.js'), build = require('../viewer/scene.js'), { ownItems, buildThings } = require('../viewer/things.js');
 const plan = JSON.parse(fs.readFileSync(planFile, 'utf8')), models = JSON.parse(fs.readFileSync(path.join(path.dirname(planFile), 'models.json'), 'utf8'));
-const s = build(T, { ...plan, items: ownItems(plan.items, plan.doors, plan.doorH) }), things = buildThings(T, plan, models), mats = Object.fromEntries(Object.entries(s.MATS).map(([k, v]) => [k, v.c]));
+const s = build(T, { ...plan, items: ownItems(plan.items, plan.doors, plan.doorH, plan.palette) }), things = buildThings(T, plan, models), mats = Object.fromEntries(Object.entries(s.MATS).map(([k, v]) => [k, v.c]));
 // A door that slides along the wall is drawn open, flat against it. The tour starts with it closed, so it must not keep the light off that wall
 const hung = plan.doors.filter(d => d.slide === 'wall').length ? build(T, { ...plan, items: [], doors: plan.doors.map(d => d.slide === 'wall' ? { ...d, leaves: [] } : d) }) : null;
 const spot = p => p.geo ? Array.from(p.geo.attributes.position.array.slice(0, 9)).join() : [...p.o, ...p.u, ...p.v].join();

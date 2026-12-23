@@ -206,11 +206,11 @@ const M = v => v / 1000, CEIL = M(PLAN.ceil), DH = M(PLAN.doorH), PI = Math.PI;
 const MATS = { // c colour, t texture, r roughness, m metalness
   wall: { c: '#e9e2d6', t: 'plaster' }, col: { c: '#ddd5c8', t: 'plaster' }, ceil: { c: '#e9e4db', t: 'plaster' }, stone: { c: '#d3cabd', t: 'plaster', r: .35 },
   oak: { c: '#c2a37d', t: 'wood', r: .55 }, oakD: { c: '#a5835c', t: 'wood', r: .6 }, door: { c: '#bd9d78', t: 'wood', r: .55 }, box: { c: '#b5936c', t: 'wood' }, oakP: { c: '#a98a63', r: .6 },
-  char: { c: '#3b3a38', r: .6 }, /*locker*/locker: { c: '#e4d6b0', r: .5 }, /*endLocker*/shelf: { c: '#4a4038', r: .7 }, clad: { c: '#8c8a86', r: .7 }, black: { c: '#1d1d1e', r: .5 }, /*frame*/frame: { c: '#1d1d1e', r: .5 }, /*endFrame*/silver: { c: '#c9cacb', r: .35, m: .6 }, steel: { c: '#8a8c8e', r: .35, m: .6 },
+  char: { c: '#3b3a38', r: .6 }, /*locker*/locker: { c: '#e4d6b0', r: .5 }, /*endLocker*/shelf: { c: '#4a4038', r: .7 }, clad: { c: '#8c8a86', r: .7 }, black: { c: '#1d1d1e', r: .5 }, /*frame*/frame: { c: '#1d1d1e', r: .38, m: .25 }, /*endFrame*/silver: { c: '#c9cacb', r: .35, m: .6 }, steel: { c: '#8a8c8e', r: .35, m: .6 },
   mesh: { c: '#55585b' }, fabric: { c: '#8d8880' }, linen: { c: '#e6dfd3' }, leather: { c: '#9a6a43', r: .55 }, white: { c: '#f3f1ec', r: .3 }, paper: { c: '#efe9dd' }, screen: { c: '#101214', r: .18 }, mirror: { c: '#c8d0d2', r: .05, m: 1 },
   leaf: { c: '#5f7f4a', two: 1 }, leaf2: { c: '#7d9a5e', two: 1 }, pot: { c: '#b9b1a5' }, rug: { c: '#b8ab98', t: 'weave' }, floor: { c: '#c5a984' }, tile: { c: '#bdbab4' } };
 for (const k in PLAN.palette) MATS[k].c = PLAN.palette[k];
-/*frame*/const FRAME = PLAN.palette && PLAN.palette.frame && 'frame'; // palette colour frame: the frames of glass partitions and of doors in glass, and door handles
+/*frame*/const FRAME = PLAN.palette && PLAN.palette.frame && 'frame'; // palette colour frame: the frames of glass partitions and of doors in glass, door handles and the rails of sliding doors
 /*endFrame*/let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 let cur = 'base', mx = new T.Matrix4();
 const panels = [], parts = [], lamps = [], glass = [], lights = [], v3 = (x, y, z) => new T.Vector3(x, y, z);
@@ -671,9 +671,9 @@ function shape(p) {
   q = { pos: get(p.pos.d, Uint16Array, p.n, 3), nor: get(p.nor, Int8Array, p.n, 3), uv: p.uv && get(p.uv.d, Uint16Array, p.n, 2), idx: get(p.idx, Index, p.t, 3) };
   opened.set(p, q); return q;
 }
-const rails = (doors, top) => doors.filter(d => d.rail).map(({ rail: [a, b, c, e], pose }) => { const x = (a + c) / 2, y = (b + e) / 2, t = (pose ? pose[2] : 0) * Math.PI / 180; // the rail a sliding door hangs from
-  return { type: 'box', material: 'black', turn: 0, angle: pose ? pose[2] : 0, x: pose ? pose[0] + x * Math.cos(t) - y * Math.sin(t) : x, d: pose ? pose[1] + x * Math.sin(t) + y * Math.cos(t) : y, w: c - a, l: e - b, height: 50, above_floor: top - 45 }; });
-const ownItems = (items, doors = [], top = 0) => [...items.filter(i => i.lampWatts || (!i.model && !i.units)).map(i => i.type === 'table' && i.seats === 0 ? { ...i, seats: -1 } : i), ...rails(doors, top)]; // what scene.js builds. It reads 0 seats as "choose yourself"
+const rails = (doors, top, mat) => doors.filter(d => d.rail).map(({ rail: [a, b, c, e], pose }) => { const x = (a + c) / 2, y = (b + e) / 2, t = (pose ? pose[2] : 0) * Math.PI / 180; // the rail a sliding door hangs from
+  return { type: 'box', material: mat, turn: 0, angle: pose ? pose[2] : 0, x: pose ? pose[0] + x * Math.cos(t) - y * Math.sin(t) : x, d: pose ? pose[1] + x * Math.sin(t) + y * Math.cos(t) : y, w: c - a, l: e - b, height: 50, above_floor: top - 45 }; });
+const ownItems = (items, doors = [], top = 0, palette) => [...items.filter(i => i.lampWatts || (!i.model && !i.units)).map(i => i.type === 'table' && i.seats === 0 ? { ...i, seats: -1 } : i), ...rails(doors, top, palette && palette.frame ? 'frame' : 'black')]; // what scene.js builds. It reads 0 seats as "choose yourself". A rail takes the colour the palette gives frames
 function modelParts(T, m) { // the pieces of one model as three.js geometry, in metres, standing on the floor around its middle
   const open = (q, a, w) => { const out = new Float32Array(a.length); for (let i = 0; i < a.length; i++) out[i] = q.lo[i % w] + a[i] * q.k[i % w]; return new T.BufferAttribute(out, w); };
   return m.prims.map(p => { const q = shape(p), g = new T.BufferGeometry(); g.setAttribute('position', open(p.pos, q.pos, 3)); g.setAttribute('normal', new T.BufferAttribute(Float32Array.from(q.nor, v => v / 127), 3)); if (p.uv) g.setAttribute('uv', open(p.uv, q.uv, 2));
@@ -704,7 +704,7 @@ const mats = {
   door: lit(new T.MeshStandardMaterial({ color: '#bd9d78', roughness: .55 })),
   steel: lit(new T.MeshStandardMaterial({ color: '#8a8c8e', roughness: .35, metalness: baked ? .36 : .6 })),
   black: lit(new T.MeshStandardMaterial({ color: '#1d1d1e', roughness: .5 })),
-  frame: lit(new T.MeshStandardMaterial({ color: frame, roughness: .5 })),          // black unless the palette gives frames a colour
+  frame: lit(new T.MeshStandardMaterial({ color: frame, roughness: .38, metalness: baked ? .125 : .25 })),          // black unless the palette gives frames a colour: then coated metal
   glass: new T.MeshBasicMaterial({ color: 0xb9c5c0, transparent: true, opacity: .18, depthWrite: false })
 };
 const box = (mat, w, h, l) => { const m = new T.Mesh(new T.BoxGeometry(w, h, l), mats[mat]); m.castShadow = m.receiveShadow = mat !== 'glass'; if (mat === 'glass') m.renderOrder = 3;
@@ -1203,7 +1203,7 @@ const CX = M(X) / 2, CZ = M(Y) / 2, SIZE = Math.max(M(X), M(Y)), E = PLAN.extent
 const roomAt = (x, d) => F.rooms.find(r => r.poly ? within(r.poly, x, d) : r.rects.some(q => x >= q[0] && x <= q[2] && d >= q[1] && d <= q[3]));
 
 // ---------- building and furniture (scene.js), coloured here and lit by the baked light when there is one
-const shared = {}; for (const f of FL) { f.SC = buildScene(T, { ...f.P, items: ownItems(f.P.items, f.P.doors, f.P.doorH) }); f.TH = buildThings(T, f.P, MODELS, shared); f.more = f.TH.reduce((a, t) => a + t.p.n, 0); f.total = f.SC.parts.reduce((a, p) => a + p.geo.attributes.position.count, 0); }
+const shared = {}; for (const f of FL) { f.SC = buildScene(T, { ...f.P, items: ownItems(f.P.items, f.P.doors, f.P.doorH, f.P.palette) }); f.TH = buildThings(T, f.P, MODELS, shared); f.more = f.TH.reduce((a, t) => a + t.p.n, 0); f.total = f.SC.parts.reduce((a, p) => a + p.geo.attributes.position.count, 0); }
 const SC = FL[0].SC, BAKED = typeof LIGHT !== 'undefined' && LIGHT && FL.every(f => LIGHT[f.i]?.n === f.total && (LIGHT[f.i].m || 0) === f.more), KL = BAKED ? LIGHT[0].top * Math.PI : 0;
 
 // ---------- renderer, light
@@ -1301,7 +1301,7 @@ if (P.slab) { sheet('slab', whole(P.slab.polys), -.012, true, plain('#cfc8bc'), 
 if (!f.i) { const k = 1024 / (SIZE * 1.3), o = SIZE * .15, t = tex(1024, 1024, g => { g.filter = 'blur(14px)'; g.fillStyle = 'rgba(30,26,20,.5)'; g.beginPath(); P.outline.forEach((p, i) => g[i ? 'lineTo' : 'moveTo']((M(p[0]) + o) * k, (M(p[1]) + o) * k)); g.fill(); }), g = new T.PlaneGeometry(SIZE * 1.3, SIZE * 1.3); g.rotateX(-Math.PI / 2); g.translate(SIZE * .5, -.03, SIZE * .5); add('top', g, new T.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, opacity: .55 }), false).renderOrder = -1; }
 };
 FL.forEach(raise); scene.updateMatrixWorld(true);
-const DOORS = setupDoors(T, FL, building, { M, posed, lit, baked: BAKED, frame: (PLAN.palette || {}).frame });
+const DOORS = setupDoors(T, FL, building, { M, posed, lit, baked: BAKED, frame: (FL[0].P.palette || {}).frame });
 
 // load the light images, then start drawing
 const colours = async (src, n) => { const i = await image(src), c = document.createElement('canvas'), V = new Uint8Array(n * 3); c.width = i.width; c.height = i.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; for (let k = 0; k < n; k++) for (let j = 0; j < 3; j++) V[k * 3 + j] = d[k * 4 + j]; return V; };

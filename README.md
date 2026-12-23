@@ -973,8 +973,8 @@ Under a slab there is no room to set lights into the ceiling. `drop` on a `track
 the ceiling on wires. `surface` on a `downlight` is the height of its can, from 20 to 300 mm, which then sits
 on the ceiling.
 
-The palette colour `frame` colours the frames of glass partitions and of doors in glass, and the handles of
-doors. Without it they are black. Window frames stay black.
+The palette colour `frame` colours the frames of glass partitions and of doors in glass, the handles of
+doors and the rail of a sliding door, as coated metal. Without it they are black. Window frames stay black.
 
 ### Adjust sunlight and shadows
 

@@ -98,7 +98,7 @@ items:
 
 # Optional look. Both change the light, so bake again afterwards
 # palette: {oak: "#b48a5a", floor: "#a98560", wall: "#f0ece4", fabric: "#5a6b70"}   # a wrong name lists them all
-# frame in the palette colours the frames of glass partitions and of doors in glass, which are black without it
+# frame in the palette colours the frames of glass partitions and of doors in glass, door handles and sliding door rails, which are black without it
 # lighting: {direct: 1, sky: 1, lamps: 1, warmth: 0.4, softness: 0.35, exposure: 1}
 # direct, sky and lamps range from 0 to 2. Warmth and softness range from 0 to 1. Exposure ranges from 0.5 to 2.
 # sun: [-15.8, 15, 13.4]         # where the sun stands: right, up, down the page

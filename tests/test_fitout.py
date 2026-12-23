@@ -2,6 +2,7 @@
 glass walls, lights that hang or sit on a ceiling without tiles, bends where ducts meet, and beams."""
 from pathlib import Path
 from unittest.mock import patch
+import copy
 import json
 import re
 import shutil
@@ -98,6 +99,11 @@ class FitOut(unittest.TestCase):
         self.assertEqual(self.of(black, 'frame'), [])
         self.assertTrue(self.of(brown, 'frame'))
         self.assertEqual(len(self.of(black, 'black')) - len(self.of(brown, 'black')), len(self.of(brown, 'frame')))     # the same parts, in another colour
+        slide = copy.deepcopy(self.raw); slide['doors'][0]['slide'] = 'wall'          # the rail a sliding door hangs from is a frame too
+        rail = lambda scene, mat: [p for p in self.of(scene, mat, 'panels') if abs(p['hi'][1] - p['lo'][1] - .05) < 1e-4 and p['lo'][1] > 2]
+        black, brown = self.scene(model.parse(slide, START)), self.scene(model.parse(dict(slide, palette=dict(frame='#7a5c3e')), START))
+        self.assertTrue(rail(black, 'black') and not rail(black, 'frame'))
+        self.assertTrue(rail(brown, 'frame') and not rail(brown, 'black'))
         post = self.load(dict(type='box', at=[2000, 2000, 2050, 2050], above_floor=745, height=1900, material='frame'))
         self.assertEqual(post.items[0].opts['material'], 'frame')
 
