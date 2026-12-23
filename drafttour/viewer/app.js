@@ -25,7 +25,7 @@ const cv = rend.domElement;
 rend.setPixelRatio(Math.min(devicePixelRatio, 2));
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(40, 1, .05, 300);
 let dirty = true; const redraw = sh => { dirty = true; if (sh) rend.shadowMap.needsUpdate = true; };
-const lighting = {...lightDefaults, ...PLAN.lighting};
+let lighting = previewLighting(PLAN.lighting, false);
 scene.environment = environment.texture;
 // The node renderer clips descendants of a ClippingGroup.
 const building = rend.isWebGPURenderer ? new T.ClippingGroup() : scene;
@@ -68,7 +68,9 @@ const lit = m => { if (!BAKED) return m; m.defines = { ...m.defines, USE_VLIGHT:
 // pictures of the models (things.js): one material for each piece, shared by every copy
 const pictures = new Map(), picture = (src, srgb) => { const key = (srgb ? 'colour ' : 'detail ') + src; if (pictures.has(key)) return pictures.get(key); const t = new T.Texture(); pictures.set(key, t); // models that share a picture also share its memory
   if (srgb) t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = aniso; waiting.push(image(src).then(i => { t.image = i; t.needsUpdate = true; })); return t; }, waiting = [], image = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
-const skins = {}, skin = ({ name, k, p }) => skins[name + '|' + k] ||= (() => { const rough = p.rough ? picture(p.rough) : null; return lit(std({ color: p.c, map: p.map ? picture(p.map, true) : null, normalMap: p.bump ? picture(p.bump) : null, roughnessMap: rough, metalnessMap: rough, roughness: p.r, metalness: BAKED ? p.m * .6 : p.m, side: p.two ? T.DoubleSide : T.FrontSide, alphaTest: p.holes || 0 })); })();
+const lampSurface = new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.75});
+setLampSurface(lampSurface,lighting.lamps);
+const skins = {}, skin = ({ name, k, p }) => p.diffuser ? lampSurface : (skins[name + '|' + k] ||= (() => { const rough = p.rough ? picture(p.rough) : null; return lit(std({ color: p.c, map: p.map ? picture(p.map, true) : null, normalMap: p.bump ? picture(p.bump) : null, roughnessMap: rough, metalnessMap: rough, roughness: p.r, metalness: BAKED ? p.m * .6 : p.m, side: p.two ? T.DoubleSide : T.FrontSide, alphaTest: p.holes || 0 })); })());
 const geoOf = a => { const g = new T.BufferGeometry(); for (const [k, v, n, norm] of a) g.setAttribute(k, new T.BufferAttribute(v, n, norm)); return g; };
 const add = (g, geo, mat, shadow = true) => { const m = new T.Mesh(mat.userData.finish ? finishUV(T, geo) : geo, mat); m.matrixAutoUpdate = false; m.castShadow = m.receiveShadow = shadow; now.g[g].add(m); return m; };
 const sorted = (list, f) => { const o = {}; for (const i of list) (o[i.g + '|' + i.mat] ||= []).push(i); for (const k in o) f(...k.split('|'), o[k]); };
@@ -77,7 +79,7 @@ const shapeOf = (r, holes = []) => { const P = q => q.map(p => new T.Vector2(M(p
 const FULL = [[0, 0], [1, 0], [1, 1], [0, 1]], fan = p => { const c = p.cut || FULL, out = []; for (let i = 2; i < c.length; i++) out.push(c[0], c[i - 1], c[i]); return out; }; // the triangles of a panel
 const sheet = (g, shapes, y, up, mat, shadow) => { const [h, hx, hz] = y.length ? y : [y, 0, 0], k = (up ? 1 : -1) / Math.hypot(hx, 1, hz), P = [], N = [], U = [], L = []; for (const s of shapes) { const q = new T.ShapeGeometry(s), a = q.attributes.position, ix = q.index.array; for (let i = 0; i < ix.length; i += 3) { const t = [0, 1, 2].map(k => [a.getX(ix[i + k]), a.getY(ix[i + k])]), cw = (t[1][0] - t[0][0]) * (t[2][1] - t[0][1]) - (t[1][1] - t[0][1]) * (t[2][0] - t[0][0]) > 0; if (cw === up) t.reverse(); for (const [x, z] of t) { P.push(x, h + hx * x + hz * z, z); N.push(-hx * k, k, -hz * k); U.push(x, z); L.push((x + .1) / now.SC.span, (z + .1) / now.SC.span); } } } return add(g, geoOf([['position', new Float32Array(P), 3], ['normal', new Float32Array(N), 3], ['uv', new Float32Array(U), 2], ['uv1', new Float32Array(L), 2]]), mat, shadow); };
 const whole = polys => polys.map(p => shapeOf(p[0], p.slice(1))), plain = c => new T.MeshBasicMaterial({ color: c, toneMapped: false });
-const raise = f => { now = f; f.fittings = liveFittings(f.SC.lights); const { P, SC, total } = f, CEIL = P.ceil, root = new T.Group(); root.position.y = f.y; building.add(root); for (const n of ['base', 'style', 'ceil', 'top', 'cap', 'slab']) root.add(f.g[n] = new T.Group());
+const raise = f => { now = f; const { P, SC, total } = f, CEIL = P.ceil, root = new T.Group(); root.position.y = f.y; building.add(root); for (const n of ['base', 'style', 'ceil', 'top', 'cap', 'slab']) root.add(f.g[n] = new T.Group());
 const finish = (key, light, fallback) => {
   const s = P.finishes?.[key];
   if (!s) return fallback();
@@ -92,7 +94,7 @@ sorted(SC.panels, (g, mat, list) => { for (const leaf of [false, true]) { const 
 f.VL = new Uint8Array(BAKED ? total * 3 : 0); { let o = 0; for (const p of SC.parts) { p.at = o; o += p.geo.attributes.position.count; } } // filled when the light images arrive
 sorted(SC.parts, (g, mat, list) => { for (const leaf of [false, true]) { const chunk = take(list, leaf); if (!chunk.length) continue; const n = chunk.reduce((a, p) => a + p.geo.attributes.position.count, 0), P = new Float32Array(n * 3), N = new Float32Array(n * 3), V = new Uint8Array(BAKED ? n * 3 : 0); let o = 0; for (const p of chunk) { const k = p.geo.attributes.position.count * 3; P.set(p.geo.attributes.position.array, o); N.set(p.geo.attributes.normal.array, o); f.vAttr.push([V, o, p.at * 3, k]); o += k; } const m = add(g, geoOf([['position', P, 3], ['normal', N, 3], ...(BAKED ? [['light', V, 3, true]] : [])]), lit(matOf(mat))); if (leaf) f.leaf.push(m); } });
 sorted(SC.glass.map(p => ({ ...p, mat: 'glass' })), (g, _, list) => { for (const leaf of [false, true]) { const chunk = take(list, leaf); if (!chunk.length) continue; const P = new Float32Array(chunk.reduce((a, p) => a + p.geo.attributes.position.array.length, 0)); let o = 0; for (const p of chunk) { P.set(p.geo.attributes.position.array, o); o += p.geo.attributes.position.array.length; } const m = add(g, geoOf([['position', P, 3]]), new T.MeshBasicMaterial({ color: 0xb9c5c0, transparent: true, opacity: .13, depthWrite: false }), false); m.renderOrder = 3; if (leaf) f.leaf.push(m); } });
-sorted(SC.lamps, (g, mat, list) => { const P = []; for (const p of list) for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) for (let i = 0; i < 3; i++) P.push(p.o[i] + p.u[i] * a + p.v[i] * b); add(g, geoOf([['position', new Float32Array(P), 3]]), new T.MeshBasicMaterial({ color: new T.Color(mat === 'c' ? 0xffd79a : 0xfff5e6).multiplyScalar(.08+.92*lighting.lamps), toneMapped: false }), false); });
+sorted(SC.lamps, (g, mat, list) => { const P = []; for (const p of list) for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) for (let i = 0; i < 3; i++) P.push(p.o[i] + p.u[i] * a + p.v[i] * b); add(g, geoOf([['position', new Float32Array(P), 3]]), lampSurface, false); });
 
 f.tLight = []; { let o = 0; for (const t of f.TH) { let g = t.geo; if (BAKED) { g = new T.BufferGeometry(); g.setIndex(t.geo.index); for (const n in t.geo.attributes) g.setAttribute(n, t.geo.attributes[n]); const V = new Uint8Array(t.p.n * 3); g.setAttribute('light', new T.BufferAttribute(V, 3, true)); f.tLight.push([V, o]); } o += t.p.n; add(t.g, g, skin(t)).matrix.copy(t.matrix); } }
 
@@ -198,7 +200,7 @@ const apply = () => { const w = mode === 'walk', ln = line && mode === 'plan'; d
   for (const i of ['tDim', 'tLab', 'tLow']) $(i).disabled = w; $('tSty').disabled = ln; $('tLow').disabled ||= ln;
   const low = $('tLow').checked && !w, sty = $('tSty').checked; showFloors(); DOORS.show(w); for (const f of FL) for (const m of f.leaf) m.visible = !w && f.g.base.visible; document.querySelectorAll('#floors button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.f === F.i)); dimG.visible = $('tDim').checked && !w;
   clip.clippingPlanes = low ? [new T.Plane(new T.Vector3(0, -1, 0), F.y + .9)] : MANY && !w ? [new T.Plane(new T.Vector3(0, -1, 0), F.y + M(F.P.ceil) + .15)] : []; if (BAKED) for (const f of FL) for (const [m, n] of f.swap) m.lightMap = lm(sty ? n : n + '0', f);
-  daylight?.update(PLAN.sun,lighting,w,F.fittings,F.y);
+  daylight?.update(PLAN.sun,lighting,w,liveFittings(F.SC.lights,sty),F.y);
   rend.toneMappingExposure = w ? glowHere() : lighting.exposure * (BAKED ? 1.2 : 1);
   scene.background = w ? daylightSky(T,lighting) : null;
   redraw(true);
@@ -246,6 +248,16 @@ $('map').addEventListener('click', e => { const m = $('map').getScreenCTM().inve
 document.querySelector('.seg').addEventListener('click', e => { const m = e.target.dataset.m; if (m) setMode(m); });
 $('bMeas').onclick = () => { meas = !meas; pts = []; card(null); say(meas ? 'Tap two points to measure. Points snap to wall corners.' : ''); apply(); };
 $('bLine').onclick = () => { line = !line; apply(); drawDims(); }; $('bReset').onclick = () => { card(null); tween(fit(mode === 'plan' ? PLANV : HOME)); };
+// Baked shadows and bounce light cannot be switched without another bake.
+if (!BAKED) {
+  $('timeOfDay').hidden = false;
+  bindTimeOfDay($, night => {
+    lighting = previewLighting(PLAN.lighting, night);
+    scene.environmentIntensity = night ? .16 : 1;
+    setLampSurface(lampSurface, lighting.lamps);
+    apply();
+  });
+}
 $('x').onclick = () => card(null); $('go').onclick = () => enter(sel); for (const i of ['tDim', 'tLab', 'tLow', 'tSty']) $(i).onchange = apply;
 $('room').insertAdjacentHTML('beforeend', FL.map(f => { const t = f.rooms.map(r => `<option value="${ROOMS.indexOf(r)}">${esc(r.name)}</option>`).join(''); return MANY ? `<optgroup label="${esc(f.P.title)}">${t}</optgroup>` : t; }).join(''));
 $('room').onchange = e => { const r = ROOMS[e.target.value]; if (!r) return card(null); if (mode === 'walk') { enter(r); $('room').value = ''; } else { setFloor(r.f.i); card(r); tween({ ...V, y: F.y, x: M(r.pin[0]), z: M(r.pin[1]), span: Math.max(8, 8 * Hh / W) }); } };

@@ -38,7 +38,7 @@ function shape(p) {
 }
 const rails = (doors, top) => doors.filter(d => d.rail).map(({ rail: [a, b, c, e], pose }) => { const x = (a + c) / 2, y = (b + e) / 2, t = (pose ? pose[2] : 0) * Math.PI / 180; // the rail a sliding door hangs from
   return { type: 'box', material: 'black', turn: 0, angle: pose ? pose[2] : 0, x: pose ? pose[0] + x * Math.cos(t) - y * Math.sin(t) : x, d: pose ? pose[1] + x * Math.sin(t) + y * Math.cos(t) : y, w: c - a, l: e - b, height: 50, above_floor: top - 45 }; });
-const ownItems = (items, doors = [], top = 0) => [...items.filter(i => !i.model && !i.units).map(i => i.type === 'table' && i.seats === 0 ? { ...i, seats: -1 } : i), ...rails(doors, top)]; // what scene.js builds. It reads 0 seats as "choose yourself"
+const ownItems = (items, doors = [], top = 0) => [...items.filter(i => i.lampWatts || (!i.model && !i.units)).map(i => i.type === 'table' && i.seats === 0 ? { ...i, seats: -1 } : i), ...rails(doors, top)]; // what scene.js builds. It reads 0 seats as "choose yourself"
 function modelParts(T, m) { // the pieces of one model as three.js geometry, in metres, standing on the floor around its middle
   const open = (q, a, w) => { const out = new Float32Array(a.length); for (let i = 0; i < a.length; i++) out[i] = q.lo[i % w] + a[i] * q.k[i % w]; return new T.BufferAttribute(out, w); };
   return m.prims.map(p => { const q = shape(p), g = new T.BufferGeometry(); g.setAttribute('position', open(p.pos, q.pos, 3)); g.setAttribute('normal', new T.BufferAttribute(Float32Array.from(q.nor, v => v / 127), 3)); if (p.uv) g.setAttribute('uv', open(p.uv, q.uv, 2));

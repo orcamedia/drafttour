@@ -59,7 +59,7 @@ class ModelTests(unittest.TestCase):
 
     def test_original_collection(self):
         entries = {k: v for k, v in models.LIBRARY.items() if v['source'] == 'originals.cjs'}
-        self.assertEqual(len(entries), 205)
+        self.assertEqual(len(entries), 225)
         self.assertEqual(len({v['group'] for v in entries.values()}), 11)
         self.assertEqual(len({v['style'] for v in entries.values()}), 8)
         assets = {k: models.read(models.find(k, None)) for k in entries}
@@ -67,6 +67,29 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(len({tuple(p['pos']['d'] for p in a['prims']) for a in assets.values()}), len(entries))
         self.assertLess(len(models.script(assets)), 1_000_000)
         self.assertEqual(list(models.used([self.load(model='arc_lounge_chair')])), ['arc_lounge_chair'])
+
+    def test_library_lights(self):
+        lamps = {k: v for k, v in models.LIBRARY.items() if v.get('lampWatts')}
+        self.assertEqual(len(lamps), 20)
+        for name, meta in lamps.items():
+            with self.subTest(name=name):
+                m = self.load(type='decor', model=name)
+                item = web.data(m)['items'][0]
+                self.assertEqual(item['lampWatts'], meta['lampWatts'])
+                self.assertEqual(m.lighting['lamps'], 0)
+                parts = models.used([m])[name]['prims']
+                self.assertEqual([p['c'] for p in parts if p.get('diffuser')], ['#ffffff'])
+                self.assertTrue(any(not p.get('diffuser') for p in parts))
+                self.assertFalse(m.items[0].solid)
+                if meta['hangs'] == 'ceiling':
+                    height = models.read(models.find(name, None))['size'][1]
+                    self.assertAlmostEqual(item['above_floor'] + height, m.ceiling, delta=1)
+                else:
+                    self.assertEqual(item['above_floor'], meta['hangs'])
+        self.assertNotIn('lampWatts', web.data(self.load())['items'][0])
+        self.assertNotIn('lamps', self.load().lighting)
+        self.raw['lighting'] = dict(lamps=.65)
+        self.assertEqual(self.load(type='decor', model='arc_chandelier').lighting['lamps'], .65)
 
     def test_real_size(self):
         i = self.load(face='right').items[0]

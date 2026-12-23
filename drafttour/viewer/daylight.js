@@ -1,7 +1,30 @@
 // World coordinates are metres, +X right, +Y up, +Z down the plan.
 const defaultSun=[-15.8,15,13.4];
 // web.daylight() supplies lightDefaults from the same settings as the bake.
+// Only the glass or diffuser emits. Keep the housing lit by its surroundings.
+function setLampSurface(material,intensity){
+  material.color.setHex(intensity>0 ? 0xffdfa0 : 0xffffff);
+  material.emissive.setHex(0xffc35c);
+  material.emissiveIntensity=3.5*intensity;
+}
+
+// Night is a temporary view. Keep the saved sun, brightness and lamp settings intact.
+function previewLighting(day,night){
+  const settings={...lightDefaults,...day};
+  if(!night)return settings;
+  return {...settings,night:true,direct:0,sky:.16,lamps:settings.lamps||1};
+}
+function bindTimeOfDay(get,change){
+  function select(night){
+    get('viewDay').setAttribute('aria-pressed',String(!night));
+    get('viewNight').setAttribute('aria-pressed',String(night));
+    change(night);
+  }
+  get('viewDay').onclick=()=>select(false);
+  get('viewNight').onclick=()=>select(true);
+}
 function daylightSky(T,settings){
+  if(settings.night)return new T.Color(0x152847);
   const {direct,sky,warmth}={...lightDefaults,...settings};
   return new T.Color(0xcce5fa).lerp(new T.Color(0xffc18a),warmth*warmth)
     .multiplyScalar(.15+.7*sky+.5*direct);
@@ -9,8 +32,8 @@ function daylightSky(T,settings){
 
 // Use a small, spatially distributed set of fittings for the live preview.
 // Full area lighting and bounced light are computed by the optional Blender bake.
-function liveFittings(lights){
-  const pool=lights.filter(l=>l.g==='ceil'&&!l.bake&&l.dir[1]<-.5).sort((a,b)=>b.e-a.e);
+function liveFittings(lights,styled=true){
+  const pool=lights.filter(l=>(l.g==='ceil'||(styled&&l.fixture&&l.g==='style'))&&!l.bake&&l.dir[1]<-.5).sort((a,b)=>b.e-a.e);
   const chosen=[];
   while(pool.length&&chosen.length<4){
     const light=pool.shift();
@@ -50,8 +73,10 @@ function createDaylight(T,scene,width,depth,height,resolution){
     sun.color.setRGB(1,1-.45*s.warmth,1-.8*s.warmth);
     sun.intensity=(walk?5:2.6)*s.direct;
     shadow.radius=.5+3.5*s.softness;
+    sky.color.setHex(s.night?0x93b5f0:0xe3efff);
+    sky.groundColor.setHex(s.night?0x717b96:0xd9c3a3);
     sky.intensity=(walk?1.5:1.05)*s.sky;
-    const active=walk?fittings:[];
+    const active=walk||s.night?fittings:[];
     for(let i=0;i<Math.max(active.length,lamps.length);i++){
       if(!active[i]){lamps[i].visible=false;continue;}
       const {p,c,e,dir}=active[i];

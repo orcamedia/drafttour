@@ -205,7 +205,16 @@ const MAKE = {
   screen: w => { box('black', 0, 1.485, 0, w, .67, .05); box('screen', 0, 1.485, .027, w - .03, .64, .006); },
   plant: (w, l, o) => plant(o.size || w / .48, M(o.above_floor || 0), o.above_floor ? .4 : .34),
 };
-for (const i of PLAN.items) { cur = i.added ? 'style' : 'base'; at(M(i.x), 0, M(i.d), i.turn * PI / 2 - i.angle * PI / 180, () => /*parametric*/i.parametric ? furnitureBoards(i).forEach(({mat,a,b,c,d,e,f}) =>
+for (const i of PLAN.items) {/*fixture*/
+  if (i.lampWatts) {
+    // The GLB supplies the geometry. Emit just below its underside to avoid self-shadowing.
+    cur = i.added ? 'style' : 'ceil';
+    at(M(i.x), M(i.above_floor || 0), M(i.d), i.turn * PI / 2 - (i.angle || 0) * PI / 180,
+      () => light(0, -.012, 0, M(i.w) * .65, M(i.l) * .55, i.lampWatts));
+    lights[lights.length - 1].fixture = true;
+    continue;
+  }
+  /*endFixture*/ cur = i.added ? 'style' : 'base'; at(M(i.x), 0, M(i.d), i.turn * PI / 2 - i.angle * PI / 180, () => /*parametric*/i.parametric ? furnitureBoards(i).forEach(({mat,a,b,c,d,e,f}) =>
   bar(mat,M(a),M(b),M(c+(i.above_floor||0)),M(d+(i.above_floor||0)),M(e),M(f))) : /*endParametric*/MAKE[i.type](M(i.w), M(i.l), i)); }
 
 // ---------- ceiling fittings (assumed, see model.py). Shown when walking, they light the model in every view

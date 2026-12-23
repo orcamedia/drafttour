@@ -45,6 +45,11 @@ hgroup{flex:1 1 200px}h1{font-size:26px;line-height:1.05;margin:0}hgroup p{margi
 #mini{pointer-events:auto;width:min(210px,40vw);background:var(--panel);border-radius:8px;padding:8px;box-shadow:0 2px 12px #0004;text-align:center;font-size:14px;font-weight:600}#map{display:block;width:100%;cursor:pointer}#map .fu,#map .st,#map .sw,#map .gl,#map .th{stroke-width:var(--k,70)}
 #me path{fill:var(--ac);opacity:.35}#me circle{fill:var(--ac);stroke:#fff;stroke-width:90}
 footer select{height:44px;border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:0 10px;font-size:16px}
+#timeOfDay{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+#timeOfDay button{border:0;background:none;min-height:40px;padding:0 12px;font-size:14px}
+#timeOfDay button:focus-visible{outline-offset:-4px}
+#viewDay[aria-pressed=true]{background:#ffe5ad;color:#563809}
+#viewNight[aria-pressed=true]{background:#26395d;color:white}
 footer label{display:flex;gap:7px;align-items:center;min-height:44px;font-size:15px}footer label:has(:disabled){opacity:.45}footer input{width:18px;height:18px;margin:0;accent-color:var(--ac)}
 details{margin-left:auto}summary{min-height:44px;display:flex;align-items:center;font-weight:600;font-size:15px;color:var(--ac)}
 details div{position:absolute;right:16px;bottom:calc(100% + 10px);width:min(460px,calc(100% - 32px));max-height:60vh;overflow:auto;background:var(--panel);border-radius:8px;padding:14px 18px;box-shadow:0 4px 24px #0005;font-size:15px}details ul{margin:0;padding-left:18px}li+li{margin-top:8px}
@@ -94,6 +99,9 @@ body.focusWalk #walk{padding:12px max(10px,env(safe-area-inset-right)) calc(30px
 <div class="row"><button class="btn go" id="saveNote">Save comment</button><button class="btn" id="dropNote">Delete</button><button class="btn" id="closeNote">Cancel</button></div></section></main>
 <footer><select id="room" aria-label="Go to a room"><option value="">Go to a room</option></select>
 <label><input type="checkbox" id="tDim" checked>Dimensions</label><label><input type="checkbox" id="tLab" checked>Room names</label><label><input type="checkbox" id="tLow">Low walls</label><label><input type="checkbox" id="tSty" checked>Added furniture</label>
+<div id="timeOfDay" hidden role="group" aria-label="Time of day">
+<button type="button" id="viewDay" aria-pressed="true">Day</button>
+<button type="button" id="viewNight" aria-pressed="false">Night</button></div>
 <label id="qual">Quality<select id="quality" aria-label="Picture quality"><option value="auto">Auto</option><option value="high">High</option><option value="fast">Fast</option></select></label>
 <details><summary>What is assumed</summary><div><ul>
 <li>Dimension lines show the sizes written on the floor plan. Sizes marked ~ were scaled from its image.</li>
@@ -352,7 +360,16 @@ const MAKE = {
   screen: w => { box('black', 0, 1.485, 0, w, .67, .05); box('screen', 0, 1.485, .027, w - .03, .64, .006); },
   plant: (w, l, o) => plant(o.size || w / .48, M(o.above_floor || 0), o.above_floor ? .4 : .34),
 };
-for (const i of PLAN.items) { cur = i.added ? 'style' : 'base'; at(M(i.x), 0, M(i.d), i.turn * PI / 2 - i.angle * PI / 180, () => /*parametric*/i.parametric ? furnitureBoards(i).forEach(({mat,a,b,c,d,e,f}) =>
+for (const i of PLAN.items) {/*fixture*/
+  if (i.lampWatts) {
+    // The GLB supplies the geometry. Emit just below its underside to avoid self-shadowing.
+    cur = i.added ? 'style' : 'ceil';
+    at(M(i.x), M(i.above_floor || 0), M(i.d), i.turn * PI / 2 - (i.angle || 0) * PI / 180,
+      () => light(0, -.012, 0, M(i.w) * .65, M(i.l) * .55, i.lampWatts));
+    lights[lights.length - 1].fixture = true;
+    continue;
+  }
+  /*endFixture*/ cur = i.added ? 'style' : 'base'; at(M(i.x), 0, M(i.d), i.turn * PI / 2 - i.angle * PI / 180, () => /*parametric*/i.parametric ? furnitureBoards(i).forEach(({mat,a,b,c,d,e,f}) =>
   bar(mat,M(a),M(b),M(c+(i.above_floor||0)),M(d+(i.above_floor||0)),M(e),M(f))) : /*endParametric*/MAKE[i.type](M(i.w), M(i.l), i)); }
 
 // ---------- ceiling fittings (assumed, see model.py). Shown when walking, they light the model in every view
@@ -383,7 +400,30 @@ if (typeof module !== 'undefined') module.exports = buildScene;
 // World coordinates are metres, +X right, +Y up, +Z down the plan.
 const defaultSun=[-15.8,15,13.4];
 // web.daylight() supplies lightDefaults from the same settings as the bake.
+// Only the glass or diffuser emits. Keep the housing lit by its surroundings.
+function setLampSurface(material,intensity){
+  material.color.setHex(intensity>0 ? 0xffdfa0 : 0xffffff);
+  material.emissive.setHex(0xffc35c);
+  material.emissiveIntensity=3.5*intensity;
+}
+
+// Night is a temporary view. Keep the saved sun, brightness and lamp settings intact.
+function previewLighting(day,night){
+  const settings={...lightDefaults,...day};
+  if(!night)return settings;
+  return {...settings,night:true,direct:0,sky:.16,lamps:settings.lamps||1};
+}
+function bindTimeOfDay(get,change){
+  function select(night){
+    get('viewDay').setAttribute('aria-pressed',String(!night));
+    get('viewNight').setAttribute('aria-pressed',String(night));
+    change(night);
+  }
+  get('viewDay').onclick=()=>select(false);
+  get('viewNight').onclick=()=>select(true);
+}
 function daylightSky(T,settings){
+  if(settings.night)return new T.Color(0x152847);
   const {direct,sky,warmth}={...lightDefaults,...settings};
   return new T.Color(0xcce5fa).lerp(new T.Color(0xffc18a),warmth*warmth)
     .multiplyScalar(.15+.7*sky+.5*direct);
@@ -391,8 +431,8 @@ function daylightSky(T,settings){
 
 // Use a small, spatially distributed set of fittings for the live preview.
 // Full area lighting and bounced light are computed by the optional Blender bake.
-function liveFittings(lights){
-  const pool=lights.filter(l=>l.g==='ceil'&&!l.bake&&l.dir[1]<-.5).sort((a,b)=>b.e-a.e);
+function liveFittings(lights,styled=true){
+  const pool=lights.filter(l=>(l.g==='ceil'||(styled&&l.fixture&&l.g==='style'))&&!l.bake&&l.dir[1]<-.5).sort((a,b)=>b.e-a.e);
   const chosen=[];
   while(pool.length&&chosen.length<4){
     const light=pool.shift();
@@ -432,8 +472,10 @@ function createDaylight(T,scene,width,depth,height,resolution){
     sun.color.setRGB(1,1-.45*s.warmth,1-.8*s.warmth);
     sun.intensity=(walk?5:2.6)*s.direct;
     shadow.radius=.5+3.5*s.softness;
+    sky.color.setHex(s.night?0x93b5f0:0xe3efff);
+    sky.groundColor.setHex(s.night?0x717b96:0xd9c3a3);
     sky.intensity=(walk?1.5:1.05)*s.sky;
-    const active=walk?fittings:[];
+    const active=walk||s.night?fittings:[];
     for(let i=0;i<Math.max(active.length,lamps.length);i++){
       if(!active[i]){lamps[i].visible=false;continue;}
       const {p,c,e,dir}=active[i];
@@ -583,7 +625,7 @@ function shape(p) {
 }
 const rails = (doors, top) => doors.filter(d => d.rail).map(({ rail: [a, b, c, e], pose }) => { const x = (a + c) / 2, y = (b + e) / 2, t = (pose ? pose[2] : 0) * Math.PI / 180; // the rail a sliding door hangs from
   return { type: 'box', material: 'black', turn: 0, angle: pose ? pose[2] : 0, x: pose ? pose[0] + x * Math.cos(t) - y * Math.sin(t) : x, d: pose ? pose[1] + x * Math.sin(t) + y * Math.cos(t) : y, w: c - a, l: e - b, height: 50, above_floor: top - 45 }; });
-const ownItems = (items, doors = [], top = 0) => [...items.filter(i => !i.model && !i.units).map(i => i.type === 'table' && i.seats === 0 ? { ...i, seats: -1 } : i), ...rails(doors, top)]; // what scene.js builds. It reads 0 seats as "choose yourself"
+const ownItems = (items, doors = [], top = 0) => [...items.filter(i => i.lampWatts || (!i.model && !i.units)).map(i => i.type === 'table' && i.seats === 0 ? { ...i, seats: -1 } : i), ...rails(doors, top)]; // what scene.js builds. It reads 0 seats as "choose yourself"
 function modelParts(T, m) { // the pieces of one model as three.js geometry, in metres, standing on the floor around its middle
   const open = (q, a, w) => { const out = new Float32Array(a.length); for (let i = 0; i < a.length; i++) out[i] = q.lo[i % w] + a[i] * q.k[i % w]; return new T.BufferAttribute(out, w); };
   return m.prims.map(p => { const q = shape(p), g = new T.BufferGeometry(); g.setAttribute('position', open(p.pos, q.pos, 3)); g.setAttribute('normal', new T.BufferAttribute(Float32Array.from(q.nor, v => v / 127), 3)); if (p.uv) g.setAttribute('uv', open(p.uv, q.uv, 2));
@@ -1125,7 +1167,7 @@ const cv = rend.domElement;
 rend.setPixelRatio(Math.min(devicePixelRatio, 2));
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(40, 1, .05, 300);
 let dirty = true; const redraw = sh => { dirty = true; if (sh) rend.shadowMap.needsUpdate = true; };
-const lighting = {...lightDefaults, ...PLAN.lighting};
+let lighting = previewLighting(PLAN.lighting, false);
 scene.environment = environment.texture;
 // The node renderer clips descendants of a ClippingGroup.
 const building = rend.isWebGPURenderer ? new T.ClippingGroup() : scene;
@@ -1168,7 +1210,9 @@ const lit = m => { if (!BAKED) return m; m.defines = { ...m.defines, USE_VLIGHT:
 // pictures of the models (things.js): one material for each piece, shared by every copy
 const pictures = new Map(), picture = (src, srgb) => { const key = (srgb ? 'colour ' : 'detail ') + src; if (pictures.has(key)) return pictures.get(key); const t = new T.Texture(); pictures.set(key, t); // models that share a picture also share its memory
   if (srgb) t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = aniso; waiting.push(image(src).then(i => { t.image = i; t.needsUpdate = true; })); return t; }, waiting = [], image = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
-const skins = {}, skin = ({ name, k, p }) => skins[name + '|' + k] ||= (() => { const rough = p.rough ? picture(p.rough) : null; return lit(std({ color: p.c, map: p.map ? picture(p.map, true) : null, normalMap: p.bump ? picture(p.bump) : null, roughnessMap: rough, metalnessMap: rough, roughness: p.r, metalness: BAKED ? p.m * .6 : p.m, side: p.two ? T.DoubleSide : T.FrontSide, alphaTest: p.holes || 0 })); })();
+const lampSurface = new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.75});
+setLampSurface(lampSurface,lighting.lamps);
+const skins = {}, skin = ({ name, k, p }) => p.diffuser ? lampSurface : (skins[name + '|' + k] ||= (() => { const rough = p.rough ? picture(p.rough) : null; return lit(std({ color: p.c, map: p.map ? picture(p.map, true) : null, normalMap: p.bump ? picture(p.bump) : null, roughnessMap: rough, metalnessMap: rough, roughness: p.r, metalness: BAKED ? p.m * .6 : p.m, side: p.two ? T.DoubleSide : T.FrontSide, alphaTest: p.holes || 0 })); })());
 const geoOf = a => { const g = new T.BufferGeometry(); for (const [k, v, n, norm] of a) g.setAttribute(k, new T.BufferAttribute(v, n, norm)); return g; };
 const add = (g, geo, mat, shadow = true) => { const m = new T.Mesh(mat.userData.finish ? finishUV(T, geo) : geo, mat); m.matrixAutoUpdate = false; m.castShadow = m.receiveShadow = shadow; now.g[g].add(m); return m; };
 const sorted = (list, f) => { const o = {}; for (const i of list) (o[i.g + '|' + i.mat] ||= []).push(i); for (const k in o) f(...k.split('|'), o[k]); };
@@ -1177,7 +1221,7 @@ const shapeOf = (r, holes = []) => { const P = q => q.map(p => new T.Vector2(M(p
 const FULL = [[0, 0], [1, 0], [1, 1], [0, 1]], fan = p => { const c = p.cut || FULL, out = []; for (let i = 2; i < c.length; i++) out.push(c[0], c[i - 1], c[i]); return out; }; // the triangles of a panel
 const sheet = (g, shapes, y, up, mat, shadow) => { const [h, hx, hz] = y.length ? y : [y, 0, 0], k = (up ? 1 : -1) / Math.hypot(hx, 1, hz), P = [], N = [], U = [], L = []; for (const s of shapes) { const q = new T.ShapeGeometry(s), a = q.attributes.position, ix = q.index.array; for (let i = 0; i < ix.length; i += 3) { const t = [0, 1, 2].map(k => [a.getX(ix[i + k]), a.getY(ix[i + k])]), cw = (t[1][0] - t[0][0]) * (t[2][1] - t[0][1]) - (t[1][1] - t[0][1]) * (t[2][0] - t[0][0]) > 0; if (cw === up) t.reverse(); for (const [x, z] of t) { P.push(x, h + hx * x + hz * z, z); N.push(-hx * k, k, -hz * k); U.push(x, z); L.push((x + .1) / now.SC.span, (z + .1) / now.SC.span); } } } return add(g, geoOf([['position', new Float32Array(P), 3], ['normal', new Float32Array(N), 3], ['uv', new Float32Array(U), 2], ['uv1', new Float32Array(L), 2]]), mat, shadow); };
 const whole = polys => polys.map(p => shapeOf(p[0], p.slice(1))), plain = c => new T.MeshBasicMaterial({ color: c, toneMapped: false });
-const raise = f => { now = f; f.fittings = liveFittings(f.SC.lights); const { P, SC, total } = f, CEIL = P.ceil, root = new T.Group(); root.position.y = f.y; building.add(root); for (const n of ['base', 'style', 'ceil', 'top', 'cap', 'slab']) root.add(f.g[n] = new T.Group());
+const raise = f => { now = f; const { P, SC, total } = f, CEIL = P.ceil, root = new T.Group(); root.position.y = f.y; building.add(root); for (const n of ['base', 'style', 'ceil', 'top', 'cap', 'slab']) root.add(f.g[n] = new T.Group());
 const finish = (key, light, fallback) => {
   const s = P.finishes?.[key];
   if (!s) return fallback();
@@ -1192,7 +1236,7 @@ sorted(SC.panels, (g, mat, list) => { for (const leaf of [false, true]) { const 
 f.VL = new Uint8Array(BAKED ? total * 3 : 0); { let o = 0; for (const p of SC.parts) { p.at = o; o += p.geo.attributes.position.count; } } // filled when the light images arrive
 sorted(SC.parts, (g, mat, list) => { for (const leaf of [false, true]) { const chunk = take(list, leaf); if (!chunk.length) continue; const n = chunk.reduce((a, p) => a + p.geo.attributes.position.count, 0), P = new Float32Array(n * 3), N = new Float32Array(n * 3), V = new Uint8Array(BAKED ? n * 3 : 0); let o = 0; for (const p of chunk) { const k = p.geo.attributes.position.count * 3; P.set(p.geo.attributes.position.array, o); N.set(p.geo.attributes.normal.array, o); f.vAttr.push([V, o, p.at * 3, k]); o += k; } const m = add(g, geoOf([['position', P, 3], ['normal', N, 3], ...(BAKED ? [['light', V, 3, true]] : [])]), lit(matOf(mat))); if (leaf) f.leaf.push(m); } });
 sorted(SC.glass.map(p => ({ ...p, mat: 'glass' })), (g, _, list) => { for (const leaf of [false, true]) { const chunk = take(list, leaf); if (!chunk.length) continue; const P = new Float32Array(chunk.reduce((a, p) => a + p.geo.attributes.position.array.length, 0)); let o = 0; for (const p of chunk) { P.set(p.geo.attributes.position.array, o); o += p.geo.attributes.position.array.length; } const m = add(g, geoOf([['position', P, 3]]), new T.MeshBasicMaterial({ color: 0xb9c5c0, transparent: true, opacity: .13, depthWrite: false }), false); m.renderOrder = 3; if (leaf) f.leaf.push(m); } });
-sorted(SC.lamps, (g, mat, list) => { const P = []; for (const p of list) for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) for (let i = 0; i < 3; i++) P.push(p.o[i] + p.u[i] * a + p.v[i] * b); add(g, geoOf([['position', new Float32Array(P), 3]]), new T.MeshBasicMaterial({ color: new T.Color(mat === 'c' ? 0xffd79a : 0xfff5e6).multiplyScalar(.08+.92*lighting.lamps), toneMapped: false }), false); });
+sorted(SC.lamps, (g, mat, list) => { const P = []; for (const p of list) for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) for (let i = 0; i < 3; i++) P.push(p.o[i] + p.u[i] * a + p.v[i] * b); add(g, geoOf([['position', new Float32Array(P), 3]]), lampSurface, false); });
 
 f.tLight = []; { let o = 0; for (const t of f.TH) { let g = t.geo; if (BAKED) { g = new T.BufferGeometry(); g.setIndex(t.geo.index); for (const n in t.geo.attributes) g.setAttribute(n, t.geo.attributes[n]); const V = new Uint8Array(t.p.n * 3); g.setAttribute('light', new T.BufferAttribute(V, 3, true)); f.tLight.push([V, o]); } o += t.p.n; add(t.g, g, skin(t)).matrix.copy(t.matrix); } }
 
@@ -1298,7 +1342,7 @@ const apply = () => { const w = mode === 'walk', ln = line && mode === 'plan'; d
   for (const i of ['tDim', 'tLab', 'tLow']) $(i).disabled = w; $('tSty').disabled = ln; $('tLow').disabled ||= ln;
   const low = $('tLow').checked && !w, sty = $('tSty').checked; showFloors(); DOORS.show(w); for (const f of FL) for (const m of f.leaf) m.visible = !w && f.g.base.visible; document.querySelectorAll('#floors button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.f === F.i)); dimG.visible = $('tDim').checked && !w;
   clip.clippingPlanes = low ? [new T.Plane(new T.Vector3(0, -1, 0), F.y + .9)] : MANY && !w ? [new T.Plane(new T.Vector3(0, -1, 0), F.y + M(F.P.ceil) + .15)] : []; if (BAKED) for (const f of FL) for (const [m, n] of f.swap) m.lightMap = lm(sty ? n : n + '0', f);
-  daylight?.update(PLAN.sun,lighting,w,F.fittings,F.y);
+  daylight?.update(PLAN.sun,lighting,w,liveFittings(F.SC.lights,sty),F.y);
   rend.toneMappingExposure = w ? glowHere() : lighting.exposure * (BAKED ? 1.2 : 1);
   scene.background = w ? daylightSky(T,lighting) : null;
   redraw(true);
@@ -1346,6 +1390,16 @@ $('map').addEventListener('click', e => { const m = $('map').getScreenCTM().inve
 document.querySelector('.seg').addEventListener('click', e => { const m = e.target.dataset.m; if (m) setMode(m); });
 $('bMeas').onclick = () => { meas = !meas; pts = []; card(null); say(meas ? 'Tap two points to measure. Points snap to wall corners.' : ''); apply(); };
 $('bLine').onclick = () => { line = !line; apply(); drawDims(); }; $('bReset').onclick = () => { card(null); tween(fit(mode === 'plan' ? PLANV : HOME)); };
+// Baked shadows and bounce light cannot be switched without another bake.
+if (!BAKED) {
+  $('timeOfDay').hidden = false;
+  bindTimeOfDay($, night => {
+    lighting = previewLighting(PLAN.lighting, night);
+    scene.environmentIntensity = night ? .16 : 1;
+    setLampSurface(lampSurface, lighting.lamps);
+    apply();
+  });
+}
 $('x').onclick = () => card(null); $('go').onclick = () => enter(sel); for (const i of ['tDim', 'tLab', 'tLow', 'tSty']) $(i).onchange = apply;
 $('room').insertAdjacentHTML('beforeend', FL.map(f => { const t = f.rooms.map(r => `<option value="${ROOMS.indexOf(r)}">${esc(r.name)}<\/option>`).join(''); return MANY ? `<optgroup label="${esc(f.P.title)}">${t}<\/optgroup>` : t; }).join(''));
 $('room').onchange = e => { const r = ROOMS[e.target.value]; if (!r) return card(null); if (mode === 'walk') { enter(r); $('room').value = ''; } else { setFloor(r.f.i); card(r); tween({ ...V, y: F.y, x: M(r.pin[0]), z: M(r.pin[1]), span: Math.max(8, 8 * Hh / W) }); } };

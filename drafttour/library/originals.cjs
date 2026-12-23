@@ -387,11 +387,11 @@ series('Outdoor','terrace parasol','box',i=>{
   for(let j=0;j<n;j++)rod('wood',[0,1650,0],[sin(tau*j/n)*d*.42,2060,cos(tau*j/n)*d*.42],18);
 });
 
-function shade(i,y,d){
+function shade(i,y,d,x=0,z=0){
   const h=d*(.44+i*.06);
-  lathe('cloth',0,y,0,[[d*.48,0],[d*.5,0],[d*(.26+i*.04),h],[d*(.26+i*.04)-7,h],[d*.48,0]],16+4*i);
-  ring('gold',0,y,0,d*.49,7);
-  oval('light',0,y+h*.35,0,d*.36,d*.43,d*.36);
+  lathe('cloth',x,y,z,[[d*.48,0],[d*.5,0],[d*(.26+i*.04),h],[d*(.26+i*.04)-7,h],[d*.48,0]],16+4*i);
+  ring('gold',x,y,z,d*.49,7);
+  oval('light',x,y+h*.35,z,d*.36,d*.43,d*.36);
 }
 series('Lighting','floor lamp','box',i=>{
   disc('metal',0,20,0,350,40);
@@ -493,6 +493,135 @@ series('Decor','wall relief','decor',i=>{
   disc('clay',-w*.13,h*.65,34,w*.39,14,w*.39,Math.PI/2);
   for(let j=0;j<4+i;j++)box(j%2?'accent':'gold',w*(j/(3+i)-.5)*.64,h*.34,48,28,h*.41,18,0,0,-.37);
 },{hangs:1100});
-if(family!==41)throw Error('Unexpected number of families');
+// Backplates face -Z. Mounting heights measure to the lowest point of the
+// mesh, so the light source stays below the shade even when resized.
+function backplate(w,h){
+  pad('metal',0,h/2,12,w,h,24);
+}
+function globe(x,y,z,d){
+  oval('light',x,y,z,d,d,d);
+}
+series('Lighting','wall sconce','decor',i=>{
+  if(i===0){ // Eclipse, with the lamp floating in front of a brass disc
+    disc('gold',0,140,12,280,24,280,Math.PI/2);
+    rod('metal',[0,140,20],[0,140,110],32);
+    globe(0,140,115,174);
+  }else if(i===1){ // Turned timber arm and linen cone
+    backplate(84,260);
+    box('wood',0,65,118,34,30,212);
+    disc('gold',0,100,200,42,60);
+    lathe('cloth',0,120,200,[[132,0],[138,0],[76,178],[70,178],[132,0]]);
+    globe(0,150,200,94);
+  }else if(i===2){ // Fluted vertical lantern
+    backplate(92,320);
+    disc('light',0,160,81,116,284);
+    for(const y of [17,303])disc('wood',0,y,81,140,34);
+    for(let j=0;j<12;j++)disc('wood',65*sin(j*tau/12),160,81+65*cos(j*tau/12),7,266);
+  }else if(i===3){ // Offset pair
+    backplate(78,356);
+    for(const s of signs){
+      rod('metal',[0,178,15],[s*84,178+s*87,90],18);
+      globe(s*84,178+s*87,90,145);
+    }
+  }else{
+    backplate(60,445);
+    box('gold',0,222,46,38,409,48);
+    pad('light',0,222,73,32,392,22);
+  }
+},{hangs:1450,lampWatts:14});
+
+series('Lighting','vanity light','decor',i=>{
+  const w=[480,620,780,920,1080][i];
+  if(i===1||i===3){
+    backplate(w,78);
+    if(i===1){
+      pad('light',0,39,46,w-28,46,55);
+      for(const s of signs)box('wood',s*(w/2-12),39,44,24,65,58);
+    }else{
+      for(const y of [18,60])rod('light',[-w/2,y,50],[w/2,y,50],25);
+      for(const x of [-400,0,400])box('gold',x,39,35,14,75,42);
+    }
+  }else{
+    const n=3+i/2;
+    backplate(w,75);
+    for(let j=0;j<n;j++){
+      const x=(j/(n-1)-.5)*(w-145);
+      rod('gold',[x,38,18],[x,38,104],34);
+      if(i===4){
+        disc('metal',x,67,96,104,78);
+        disc('light',x,16,96,92,32);
+      }else globe(x,38,102,108+i*10);
+    }
+  }
+},{hangs:1950,lampWatts:22});
+
+series('Lighting','flush ceiling light','decor',i=>{
+  if(i===0){
+    disc('wood',0,74,0,360,40);
+    oval('light',0,53,0,318,106,318);
+  }else if(i===1){
+    for(let j=0;j<3;j++){
+      const a=j*tau/3;
+      disc('metal',130*cos(a),80,130*sin(a),206,80);
+      disc('light',130*cos(a),28,130*sin(a),192,56);
+    }
+  }else if(i===2){
+    pad('metal',0,45,0,442,54,442);
+    pad('light',0,14,0,412,28,412);
+  }else if(i===3){
+    disc('metal',0,69,0,475,32);
+    for(const r of [92,199])ring('light',0,38,0,r,22);
+  }else{
+    disc('wood',0,128,0,540,24);
+    disc('light',0,63,0,462,115);
+    for(let j=0;j<32;j++){
+      const a=j*tau/32;
+      box('wood',252*sin(a),61,252*cos(a),15,122,30,0,a);
+    }
+  }
+},{hangs:'ceiling',lampWatts:32});
+
+series('Lighting','chandelier','decor',i=>{
+  const top=660+i*55;
+  disc('metal',0,top-15,0,156,30);
+  if(i===0){ // Two floating halos
+    for(const [r,y] of [[380,185],[225,25]]){
+      ring('gold',0,y+21,0,r,18);
+      ring('light',0,y,0,r,15);
+      for(let j=0;j<3;j++){
+        const a=j*tau/3;
+        rod('metal',[r*cos(a),y+25,r*sin(a)],[60*cos(a),top-20,60*sin(a)],5);
+      }
+    }
+  }else if(i===1){ // Staggered glass drops
+    for(let j=0;j<7;j++){
+      const a=j*tau/7,r=246,y=94+j*55;
+      rod('gold',[r*sin(a),y,r*cos(a)],[58*sin(a),top-25,58*cos(a)],6);
+      globe(r*sin(a),y,r*cos(a),184);
+    }
+  }else if(i===2){ // Linear island fixture
+    box('metal',0,223,0,1340,38,44);
+    for(const s of signs)rod('metal',[s*470,230,0],[s*60,top-24,0],10);
+    for(let j=-2;j<=2;j++){
+      disc('gold',j*285,177,0,34,82);
+      lathe('metal',j*285,58,0,[[107,0],[114,0],[40,92],[0,92],[0,86],[36,86],[107,0]]);
+      globe(j*285,69,0,125);
+    }
+  }else{
+    const n=i===3?8:6,r=i===3?442:395;
+    disc('metal',0,(top+194)/2,0,32,top-194);
+    disc('gold',0,204,0,98,82);
+    for(let j=0;j<n;j++){
+      const a=j*tau/n,x=r*cos(a),z=r*sin(a),y=i===3?104+(j%2)*185:90;
+      rod(i===3?'metal':'wood',[0,204,0],[x,y,z],i===3?19:32);
+      if(i===3)globe(x,y,z,176);
+      else{
+        disc('gold',x,121,z,44,86);
+        shade(0,155,210,x,z);
+      }
+    }
+  }
+},{hangs:'ceiling',lampWatts:44});
+if(family!==45)throw Error('Unexpected number of families');
 fs.writeFileSync(target('models.json'),'{\n'+Object.entries(catalog).map(([key,val])=>
   '  '+JSON.stringify(key)+': '+JSON.stringify(val).replaceAll('":','": ').replaceAll(',"',', "')).join(',\n')+'\n}\n');

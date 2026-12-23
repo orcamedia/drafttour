@@ -70,6 +70,48 @@ if(tool){
 }
 const draft=vm.runInContext(`
   const original=yaml();
+  if(!all.floors){
+    const savedItems=plan.items,savedFittings=plan.fittings,savedLighting=all.lighting;
+    plan.items=[{type:'decor',model:'arc_chandelier',at:[2500,3500]},
+      {type:'decor',model:'arc_vanity_light',at:[4200,3200],face:'right',above_floor:1800,added:true}];
+    plan.fittings=[];
+    all.lighting={sky:.6};
+    const world=makeModel(true),{fittings,daylight,lamp}=world.userData;
+    assert.equal(lamp.color.getHex(),0xffffff);
+    assert.equal(lamp.emissiveIntensity,0);
+    assert.equal(tourData().lighting.lamps,0);
+    assert.ok(daylight.lamps.every(l=>!l.visible));
+    const daySky=world.background.clone(),daySun=daylight.sun.intensity,savedDay=yaml();
+    $('viewNight').click();
+    updateLighting(world,true);
+    assert.equal(yaml(),savedDay);
+    assert.equal(tourData().lighting.lamps,0);
+    assert.equal(daylight.sun.intensity,0);
+    assert.ok(world.background.b>world.background.r && world.background.b<daySky.b);
+    assert.ok(makeModel(false).userData.daylight.lamps.some(l=>l.visible));
+    assert.ok(lamp.emissiveIntensity>1 && lamp.emissive.r>lamp.emissive.b);
+    assert.ok(world.children.some(m=>m.isMesh && m.material!==lamp && m.material.emissive?.getHex()===0));
+    assert.equal(fittings.length,2);
+    assert.equal(liveFittings(fittings,false).length,1);
+    assert.equal(daylight.lamps.length,2);
+    assert.ok(daylight.lamps.every(l=>l.visible && l.intensity>0));
+    const [chandelier,vanity]=tourData().floors[0].items;
+    assert.equal(chandelier.lampWatts,44);
+    assert.ok(Math.abs(chandelier.above_floor+library.arc_chandelier.size[1]-ceilingOver([2500,3500]))<1);
+    assert.equal(vanity.lampWatts,22);
+    const source=fittings.find(l=>l.e===22);
+    assert.ok(Math.abs(source.p[1]-1.788)<.001 && Math.abs(source.ax[2])>.99);
+    $('viewDay').click();
+    updateLighting(world,true);
+    assert.ok(world.background.equals(daySky));
+    assert.equal(daylight.sun.intensity,daySun);
+    assert.equal(world.environmentIntensity,1);
+    assert.equal(yaml(),savedDay);
+    assert.equal(lamp.emissiveIntensity,0);
+    assert.equal(lamp.color.getHex(),0xffffff);
+    assert.ok(daylight.lamps.every(l=>!l.visible));
+    plan.items=savedItems;plan.fittings=savedFittings;all.lighting=savedLighting;
+  }
   // Exercise the actual controls, shadow cameras and scene geometry on every example.
   $('preset-Sunset').click();
   const sunset=yaml();
