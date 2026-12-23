@@ -168,7 +168,6 @@ function cabinetJoinery(i) { // [{ front, boxes or slab }] in mm from the item's
     for (const side of ['left', 'right']) if (i[side]) {
       const s = side === 'left' ? 1 : -1, edge = s > 0 ? x0 : x1, q = legs.find(q => q.side === side), o = over(q), main = legs[0], S = q.l, Cx = q.Cx; // the side is S deep
       const put = ([mat, a, b, c, d, e, f], swap) => { const [p, r, t, u] = swap ? [e, f, a, b] : [a, b, e, f]; return [mat, Math.min(edge + s * p, edge + s * r), Math.max(edge + s * p, edge + s * r), c, d, z0 + t, z0 + u]; }; // a from the side, e from the back
-      
       const low = kick + 5, span = b => [b[1], b[2], b[5], b[6]];
       corners.push(...[['plinth', 0, Cx, 0, kick, 0, D - 70], ['char', 0, Cx, kick, 870, 0, D - 22], ...leaf(S, Cx, low, 865, D, Cx - S >= 200 && 'top')].map(b => put(b)),
         ...[['plinth', D - 70, C, 0, kick, 0, S - 70], ['char', D - 22, C, kick, 870, 0, S - 22], ...leaf(D, C, low, 865, S, C - D >= 200 && 'top')].map(b => put(b, true)));
