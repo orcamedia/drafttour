@@ -54,7 +54,7 @@ class Exposed(unittest.TestCase):
         m = self.load(dict(duct, width=400, drop=400), dict(type='aircon', at=[2200, 4300], drop=500))
         self.assertEqual(len(m.warnings), 2)
         self.assertIn('air duct at 400, 1000: its underside is 1900 mm above the floor', m.warnings[0])
-        self.assertIn('air conditioner at 2200, 4300: its underside is 1910 mm', m.warnings[1])
+        self.assertIn('air conditioner at 2200, 4300: its underside is 1990 mm', m.warnings[1])
         self.assertEqual(model.parse(dict(self.raw, fittings=[]), START).warnings, [])
 
     def test_a_room_open_to_the_floor_above_has_room_for_more(self):

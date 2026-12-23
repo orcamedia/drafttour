@@ -247,7 +247,7 @@ def low_hung(m):
     """Warnings for what hangs in the open too low to walk under. Asked once every floor is read: a room open to the floor above has its ceiling up there."""
     for f in m.fittings:
         if 'drop' not in f: continue
-        thick = 70 if f['type'] == 'tray' else 290 if f['type'] == 'aircon' else f.get('depth', f['width'])
+        thick = 70 if f['type'] == 'tray' else 210 if f['type'] == 'aircon' else f.get('depth', f['width'])
         low = f.get('top', m.ceiling) - f['drop'] - thick
         if low < 2000:
             yield (f'{EXPOSED[f["type"]][0].lower() if f["type"] in EXPOSED else "air conditioner"} at {", ".join(f"{v:g}" for v in (f.get("line") or f["at"])[:2])}: '

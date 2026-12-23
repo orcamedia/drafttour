@@ -227,8 +227,10 @@ const lengths = (L, most, f) => { const n = Math.max(1, Math.ceil(L / most)); fo
 const tube = (mat, x0, x1, y, z, d, seg) => box(mat, (x0 + x1) / 2, y, z, d, x1 - x0, 0, { cyl: 1, seg, rz: PI / 2 });
 const rods = (x, y, z) => { for (const s of z ? [-1, 1] : [0]) bar('steel', x - .004, x + .004, y, C, s * z - .004, s * z + .004); };
 const hangers = (L, f) => { const n = Math.max(1, Math.round(L / 1.5)); for (let i = 0; i < n; i++) f(L * (i + .5) / n); };
-const cassette = drop => { const y1 = C - drop, y0 = y1 - .25; box('white', 0, (y0 + y1) / 2, 0, .84, .25, .84, { r: .02 }); box('white', 0, y0 - .014, 0, .95, .03, .95, { r: .012 }); box('steel', 0, y0 - .032, 0, .5, .006, .5);
-  if (drop > .005) four((p, q) => bar('steel', p * .39 - .004, p * .39 + .004, y1, C, q * .39 - .004, q * .39 + .004)); };
+// the whole unit of an air conditioner: air goes in through the grille in the middle of its face and out through the four slots around it
+const cassette = drop => { const y1 = C - drop, y0 = y1 - .2; box('white', 0, (y0 + y1) / 2, 0, .95, .2, .95, { r: .02 }); box('steel', 0, y0 - .002, 0, .5, .008, .5);
+  for (const s of [-1, 1]) { bar('black', -.33, .33, y0 - .003, y0 + .001, s * .375 - .022, s * .375 + .022); bar('black', s * .375 - .022, s * .375 + .022, y0 - .003, y0 + .001, -.33, .33); }
+  if (drop > .005) four((p, q) => bar('steel', p * .38 - .005, p * .38 + .005, y1, C, q * .38 - .005, q * .38 + .005)); };
 /*endExposed*/const FIT = {
   track: ({ line: [a, b, c, e] }) => { const v = a === c, L = M(v ? e - b : c - a); at(M(a), 0, M(b), v ? -PI / 2 : 0, () => { bar('black', 0, L, C - .035, C - .001, -.018, .018); const n = Math.max(1, Math.round(L / 1.9)); for (let i = 0; i < n; i++) { const x = (i + .5) / n * L; bar('black', x - .3, x + .3, C - .075, C - .035, -.024, .024); glow(x - .3, x + .3, C - .077, -.015, .015); light(x, C - .09, 0, .6, .05, 15);
     if (x + .7 < L) { box('black', x + .62, C - .1, 0, .06, .13, 0, { cyl: 1, rx: .45 }); box('black', x + .62, C - .04, 0, .015, .05, 0, { cyl: 1, seg: 6 }); } } }); },
