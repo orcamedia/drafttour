@@ -47,7 +47,7 @@ def write(m, out, studio=None, home=None, profile=None):
                 rows[i]['shellUnion'] = model.polys(design.floors[i-1].shell.union(f.shell))
         return rows
 
-    data = dict(serviceTypes=model.SERVICES, exposed=model.EXPOSED, wallPoints=model.POINTS, raw=raw, source=source, models=scene(m), name=m.name, tour=m.tour, starts=[f.start for f in m.floors], shapes=shapes,
+    data = dict(serviceTypes=model.SERVICES, exposed=model.EXPOSED, led=dict(model.LED, shines=model.SHINES, tones=model.TONES), wallPoints=model.POINTS, raw=raw, source=source, models=scene(m), name=m.name, tour=m.tour, starts=[f.start for f in m.floors], shapes=shapes,
                 custom=custom, catalog={**models.LIBRARY, **{k: dict(type='box', group='Imported') for k in custom}},
                 brand=firm.public(m.brand), firm=firm.public(profile or {}))
     data['cabinetRules'] = dict(limits=cabinets.LIMITS, split=cabinets.SPLIT, towers=cabinets.TOWERS, colours=cabinets.COLOURS, filler=cabinets.FILLER, boards=cabinets.BOARDS, hob=cabinets.HOB, joined=cabinets.JOINED, low=cabinets.LOW, ends=cabinets.ENDS, flue=cabinets.FLUE, knees=cabinets.KNEES)

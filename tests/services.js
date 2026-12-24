@@ -95,6 +95,30 @@
   $('svcSurface').value='90';$('svcSurface').valueAsNumber=90;$('svcSurface').onchange();
   assert.equal(current().obj.surface,90);
   assert.equal(entries().length,auto+4);
+  // hidden light: a lowered ceiling with a strip behind its edge, and a long light on wires
+  const keep=JSON.stringify(plan.fittings), put=(k,v)=>{const o=$('svc'+k);o.value=String(v);o.valueAsNumber=Number(v);o.onchange();};
+  tool('led_ceiling');tap(200,3400);tap(900,4100);
+  assert.ok(serviceTool);                                   // too small for a border around a raised middle
+  tap(3800,5600);
+  assert.deepEqual(current().obj,{type:'led_ceiling',at:[200,3400,3800,5600],width:500,drop:150,form:'border'});
+  assert.ok(drawing.innerHTML.includes('x="700" y="3900" width="2600" height="1200"'));
+  put('Width',1200);assert.equal(current().obj.width,500);  // no middle would be left
+  put('Width',600);put('Drop',200);put('Tone','cool');
+  assert.deepEqual([current().obj.width,current().obj.drop,current().obj.tone],[600,200,'cool']);
+  const led=current().obj;
+  plan.fittings=[led,{type:'downlight',at:[400,3600]},{type:'downlight',at:[2000,4500]}];
+  assert.deepEqual(hangFittings().slice(1).map(q=>q.top??M.ceil),[M.ceil-200,M.ceil]);
+  plan.fittings=[...JSON.parse(keep),led];
+  put('Form','panel');
+  assert.deepEqual(current().obj,{type:'led_ceiling',at:[200,3400,3800,5600],drop:200,form:'panel',tone:'cool'});
+  put('Form','border');assert.equal(current().obj.width,500);
+  $('remove').click();
+  tool('floating');tap(1000,4400);tap(3000,4500);
+  assert.deepEqual(current().obj,{type:'floating',line:[1000,4400,3000,4400],width:200,drop:400,depth:100});
+  put('Shine','both');put('Depth',60);put('Depth',5);
+  assert.deepEqual([current().obj.shine,current().obj.depth],['both',60]);
+  $('remove').click();
+  assert.equal(JSON.stringify(plan.fittings),keep);
   const scaled=scaledPlan(plan,2);
   assert.equal(scaled.services[0].at.join(),'1000,1200');
   assert.equal(scaled.services[1].line.join(),'1000,1200,3000,1600');

@@ -597,6 +597,7 @@ function makeModel(live=walking){
     mesh(new T.BoxGeometry((b-x)/1000,height,(d-y)/1000).translate((x+b)/2000,height/2,(y+d)/2000),'wall');
   }
   if(live) batchSurfaces(scene);
+  if(live&&building.halos.length){const glow=haloMesh(T,building.halos);scene.add(glow);scene.userData.halo=glow.material;}
   for(const mesh of scene.children){
     if((mesh.material?.userData.surface||mesh.material?.userData.patterned) && mesh.material.map) finishUV(T,mesh.geometry);
   }

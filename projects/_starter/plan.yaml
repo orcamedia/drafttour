@@ -98,6 +98,9 @@ items:
 #   - {type: beam, line: [150, 2600, 4850, 2600], width: 200, depth: 300}     # a beam under the ceiling
 #   - {type: track, line: [600, 2000, 4500, 2000], drop: 300}                 # a track that hangs 300 mm down on wires
 #   - {type: downlight, at: [6400, 1300], surface: 90}                        # a downlight in a can on the ceiling, 90 mm tall
+# Hidden light. tone: warm, neutral or cool
+#   - {type: led_ceiling, at: [150, 150, 4900, 5850], width: 600, drop: 200}  # a lowered border with light behind its edge. form: panel lowers the middle instead
+#   - {type: floating, line: [6000, 600, 6000, 3000], width: 200, drop: 400}  # a long light on wires. shine: up, down or both
 
 # Optional look. Both change the light, so bake again afterwards
 # palette: {oak: "#b48a5a", floor: "#a98560", wall: "#f0ece4", fabric: "#5a6b70"}   # a wrong name lists them all

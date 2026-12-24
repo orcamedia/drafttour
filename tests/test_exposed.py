@@ -73,7 +73,7 @@ class Exposed(unittest.TestCase):
         text = START.read_text(encoding='utf-8')
         lines = text[text.index('# fittings:'):].split('\n\n')[0].splitlines()
         shown = model.read_yaml('\n'.join(l[2:] for l in lines if l.startswith(('# fittings:', '#   - '))))['fittings']
-        self.assertEqual([f['type'] for f in shown], ['track', 'pendant', 'downlight', 'panel', 'cove', 'aircon', 'duct', 'pipe', 'tray', 'aircon', 'beam', 'track', 'downlight'])
+        self.assertEqual([f['type'] for f in shown], ['track', 'pendant', 'downlight', 'panel', 'cove', 'aircon', 'duct', 'pipe', 'tray', 'aircon', 'beam', 'track', 'downlight', 'led_ceiling', 'floating'])
         m = model.parse(dict(self.raw, fittings=shown[:5] + shown[6:]), START)        # one air conditioner at that place
         self.assertEqual(m.warnings, [])
 
@@ -95,6 +95,7 @@ class Exposed(unittest.TestCase):
         """The baked light of a plan without these must survive this feature: the key leaves the marked parts out."""
         text = SCENE.read_text(encoding='utf-8')
         rest = re.sub(r'/\*exposed\*/.*?/\*endExposed\*/', '', text, flags=re.S)
+        rest = re.sub(r'/\*led\*/.*?/\*endLed\*/', '', rest, flags=re.S)     # test_led_ceiling.py
         rest = re.sub(r'/\*beam\*/.*?/\*endBeam\*/\n?|/\*bends\*/.*?/\*endBends\*/', '', rest, flags=re.S)     # added later with marks of their own (test_fitout.py)
         self.assertEqual(text.count('/*exposed*/'), text.count('/*endExposed*/'))
         self.assertNotRegex(rest, r'duct|tray|pipe:|cassette|hung\(')

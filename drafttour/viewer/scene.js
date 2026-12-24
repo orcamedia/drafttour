@@ -73,7 +73,7 @@ for (const k in PLAN.palette) MATS[k].c = PLAN.palette[k];
 /*frame*/const FRAME = PLAN.palette && PLAN.palette.frame && 'frame'; // palette colour frame: the frames of glass partitions and of doors in glass, door handles and the rails of sliding doors
 /*endFrame*/let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 let cur = 'base', mx = new T.Matrix4();
-const panels = [], parts = [], lamps = [], glass = [], lights = [], v3 = (x, y, z) => new T.Vector3(x, y, z);
+const panels = [], parts = [], lamps = [], glass = [], lights = [], /*led*/halos = [], /*endLed*/v3 = (x, y, z) => new T.Vector3(x, y, z);
 
 const at = (x, y, z, r, f) => { const old = mx; mx = old.clone().multiply(new T.Matrix4().makeRotationY(r).setPosition(x, y, z)); f(); mx = old; };
 const quad = (mat, o, u, v, list = panels) => { const a = v3(...o).applyMatrix4(mx), d = w => v3(...w).transformDirection(mx).multiplyScalar(Math.hypot(...w)); list.push({ g: cur, mat, o: a.toArray(), u: d(u).toArray(), v: d(v).toArray() }); };
@@ -286,7 +286,14 @@ const hangers = (L, f) => { const n = Math.max(1, Math.round(L / 1.5)); for (let
 const cassette = drop => { const y1 = C - drop, y0 = y1 - .2; box('white', 0, (y0 + y1) / 2, 0, .95, .2, .95, { r: .02 }); box('steel', 0, y0 - .002, 0, .5, .008, .5);
   for (const s of [-1, 1]) { bar('black', -.33, .33, y0 - .003, y0 + .001, s * .375 - .022, s * .375 + .022); bar('black', s * .375 - .022, s * .375 + .022, y0 - .003, y0 + .001, -.33, .33); }
   if (drop > .005) four((p, q) => bar('steel', p * .38 - .005, p * .38 + .005, y1, C, q * .38 - .005, q * .38 + .005)); };
-/*endExposed*/const FIT = {
+/*endExposed*//*led*/const TONE = { warm: WARM, neutral: [1, .93, .82], cool: [.9, .95, 1] };
+// Where a hidden strip washes the ceiling while no light is worked out: a glow that fades from an edge. reach: how far it gets, less where a wall
+// comes first. halo: from half h at z0, the way it goes, and how much its left and right ends grow (or shrink) on the way
+const reach = (x, z0, h, way, most = 1.1) => { const mid = v3(x, 0, z0).applyMatrix4(mx), d = v3(0, 0, way).transformDirection(mx), wide = Math.abs(d.x) > .5; let far = most;
+  for (const [a, b, p, q] of (PLAN.solid || []).map(r => r.map(M))) { const g = wide ? d.x > 0 ? a - mid.x : mid.x - p : d.z > 0 ? b - mid.z : mid.z - q, m = wide ? mid.z : mid.x, [from, to] = wide ? [b, q] : [a, p]; if (g > -.05 && g < far && from < m + h - .05 && to > m - h + .05) far = Math.max(0, g); }
+  return far; };
+const halo = (x, z0, h, way, far, c, l = 0, r = 0) => { if (far < .05) return; const P = (u, w) => v3(u, C - .003, w).applyMatrix4(mx).toArray(); halos.push({ g: cur, p: [P(x - h, z0), P(x + h, z0), P(x + h + r, z0 + way * far), P(x - h - l, z0 + way * far)], c }); };
+/*endLed*/const FIT = {
   track: ({ line: [a, b, c, e]/*hung*/, drop/*endHung*/ }) => { const v = a === c, L = M(v ? e - b : c - a); at(M(a), 0, M(b), v ? -PI / 2 : 0, () => { /*hung*/if (drop) { const top = C, n = Math.max(1, Math.ceil((L - .1) / 2)); C -= M(drop); for (let i = 0; i <= n; i++) { const x = .05 + (L - .1) * i / n; bar('black', x - .003, x + .003, C - .001, top, -.003, .003); } } /*endHung*/bar('black', 0, L, C - .035, C - .001, -.018, .018); const n = Math.max(1, Math.round(L / 1.9)); for (let i = 0; i < n; i++) { const x = (i + .5) / n * L; bar('black', x - .3, x + .3, C - .075, C - .035, -.024, .024); glow(x - .3, x + .3, C - .077, -.015, .015); light(x, C - .09, 0, .6, .05, 15);
     if (x + .7 < L) { box('black', x + .62, C - .1, 0, .06, .13, 0, { cyl: 1, rx: .45 }); box('black', x + .62, C - .04, 0, .015, .05, 0, { cyl: 1, seg: 6 }); } } }); },
   pendant: ({ at: [x, d], length: L = 1200, height: h = 1950, v }) => at(M(x), 0, M(d), v ? PI / 2 : 0, () => { const w = M(L) / 2, y = M(h); bar('black', -w, w, y, y + .07, -.025, .025); glow(-w + .005, w - .005, y - .002, -.02, .02); for (const s of [-1, 1]) bar('black', s * w * .7 - .003, s * w * .7 + .003, y + .07, C, -.003, .003); light(0, y - .02, 0, 2 * w, .05, 20); }),
@@ -310,7 +317,29 @@ const cassette = drop => { const y1 = C - drop, y0 = y1 - .2; box('white', 0, (y
     hangers(L, x => { bar('steel', x - .012, x + .012, y0 - .02, y0, -w / 2 - .03, w / 2 + .03); rods(x, y0 - .02, w / 2 + .022); }); }),
 /*endExposed*//*beam*/  // a beam under the ceiling, or a header over a glass wall: width x depth, its top `drop` under the ceiling. In short lengths, as a duct is
   beam: ({ width, depth, drop, material: m = 'white', ...f }) => hung(f, L => { const w = M(width), y1 = C - M(drop), y0 = y1 - M(depth || width); lengths(L, 1.2, (p, q) => bar(m, p, q, y0, y1, -w / 2, w / 2)); }),
-/*endBeam*/};
+/*endBeam*//*led*/  // a long body on wires that lights the ceiling, the floor or both. The strip lies in its top, out of sight from below
+  floating: ({ width = 200, depth = 100, drop = 400, material: m = 'white', shine = 'up', tone, ...f }) => hung(f, L => { const w = M(width) / 2, y1 = C - M(drop), y0 = y1 - M(depth), c = TONE[tone] || WARM, n = Math.max(1, Math.round(L / 2.5));
+    pan(m, 0, L, y0, y1, -w, w, shine === 'down' ? '' : 't');
+    for (let i = 0; i <= n; i++) { const x = .06 + (L - .12) * i / n; for (const s of [-1, 1]) bar('steel', x - .0015, x + .0015, y1 - .02, C, s * w * .7 - .0015, s * w * .7 + .0015); }
+    if (shine !== 'down') { quad('w', [.02, y1 - .012, w - .015], [L - .04, 0, 0], [0, 0, .03 - 2 * w], lamps); light(L / 2, y1 + .004, 0, L - .06, 2 * w - .04, 16 * L, [0, 1, 0], c); for (const s of [-1, 1]) halo(L / 2, 0, L / 2, s, reach(L / 2, 0, L / 2, s), c); }
+    if (shine !== 'up') { glow(.03, L - .03, y0 - .002, -Math.min(w - .01, .04), Math.min(w - .01, .04)); light(L / 2, y0 - .006, 0, L - .06, Math.min(2 * w - .02, .08), 10 * L, [0, -1, 0], c); } }),
+  // a lowered border around a raised middle, or a lowered panel. Its edge is a tray with a low lip, and the strip lies behind the lip.
+  // The strip is not drawn, as nobody in the room can see it. Its light is
+  // Each side is made on its own, with x along it and z away from the middle
+  led_ceiling: ({ at: [a, b, c, e], width = 0, drop = 150, form, material: m = 'ceil', tone }) => { const out = form !== 'panel', W = out ? M(width) : 0, X = M(c - a) / 2 - W, Z = M(e - b) / 2 - W, y0 = C - M(drop), y1 = y0 + .02, lip = y0 + .05, T = .12, t = .012, s = out ? 1 : -1, col = TONE[tone] || WARM;
+    at(M(a + c) / 2, 0, M(b + e) / 2, 0, () => { if (!out) pan(m, -X, X, y0, y1, -Z, Z, 'tnsew');
+      const fars = [0, 1, 2, 3].map(k => { let far; const [H, D] = k % 2 ? [Z, X] : [X, Z]; at(0, 0, 0, k * PI / 2, () => { far = reach(0, D, H, -s, out ? Math.min(1.1, D) : 1.1); }); return far; });
+      for (let k = 0; k < 4; k++) { const [H, D] = k % 2 ? [Z, X] : [X, Z], full = k % 2 ? 0 : 1, z = q => [D + s * q[0], D + s * q[1]].sort((p, q) => p - q), side = (o, i) => full ? H + s * o : H + s * i; // the two long sides take the corners
+        at(0, 0, 0, k * PI / 2, () => {
+          if (out) { const h = H + full * W; pan(m, -h, h, y0, y1, D, D + W, 'tnsew'); pan(m, -H - W, H + W, y0, C, D + W - .01, D + W, 'tbnew'); }
+          else pan(m, -H, H, y0, lip, D - t, D, 'tbnew');
+          if (out) pan(m, -H, H, y0, lip, D, D + t, 'tbsew');
+          { const h = side(t, 0), [p, q] = z([0, t]); quad(m, [-h, lip, q], [2 * h, 0, 0], [0, 0, p - q]); }
+          { const h = out ? side(T, t) : side(t, T), [p, q] = z([t, T]); quad(m, [-h, y1, q], [2 * h, 0, 0], [0, 0, p - q]); } // the tray that carries the strip
+          { const h = H + s * T, v = D + s * T; quad(m, out ? [h, y1, v] : [-h, y1, v], [out ? -2 * h : 2 * h, 0, 0], [0, C - y1, 0]); }
+          { const h = H + s * .05; light(0, y1 + .008, D + s * .06, 2 * h, .02, 11 * 2 * h, [0, .9, -s * .43], col); }
+          const far = fars[k], end = j => out ? -Math.min(H, far) : Math.min(far, fars[(k + j) % 4]); halo(0, D, H, -s, far, col, end(3), end(1)); }); } }); },
+/*endLed*/};
 for (const f of PLAN.fittings) { C = f.top ? M(f.top) : CEIL; FIT[f.type](f); }/*bends*/
 // Where two ducts or two pipes of one size end at the same point and turn, the corner is closed: a ball for round ones, a block for a box
 { const met = {}; for (const f of PLAN.fittings) if (f.type === 'duct' || f.type === 'pipe') for (const k of [0, 2]) { const [x, d] = f.line.slice(k), key = [f.type, x, d, f.width, f.depth, f.drop, f.top, f.material].join(), v = f.line[0] === f.line[2];
@@ -324,6 +353,6 @@ for (let den = 90; ; den *= .97) { const s = panels.map((p, i) => { let w = Math
   for (const q of s) { if (x + q.w + 2 > SIZE) { x = 1; y += row + 2; row = 0; } if (q.w + 3 > SIZE) { fits = false; break; } q.x = x; q.y = y; x += q.w + 2; row = Math.max(row, q.h); }
   if (fits && y + row + 1 <= SIZE) { for (const q of s) panels[q.i].lm = [q.x, q.y, q.w, q.h, q.t ? 1 : 0]; break; } }
 const span = Math.max(PLAN.X, PLAN.Y) / 1000 + .2; // floor and ceiling maps cover this square, starting 0.1 m outside the corner
-return { MATS, panels, parts, lamps, glass, lights, SIZE, span };
+return { MATS, panels, parts, lamps, glass, lights, /*led*/halos, /*endLed*/SIZE, span };
 }
 if (typeof module !== 'undefined') module.exports = buildScene;
