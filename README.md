@@ -803,6 +803,13 @@ For kitchens, fitted wardrobes, storage and tables with exact sizes, use [the ca
 “Use `$drafttour-cabinetry` to build the kitchen in this drawing.” Its helper works out the place a kitchen needs and
 where every unit stands, without changing the plan.
 
+For a room that also has to look good, use [the design skill](.agents/skills/drafttour-design/SKILL.md):
+“Use `$drafttour-design` to design the kitchen and the living room, in oak and dark green.” It has a page each for kitchens, living and
+dining rooms, bedrooms with wardrobes, bathrooms, and light, colour and materials. Its helper checks what belongs together, such as the
+worktop beside a hob, a rug under a sofa, a lamp over a table and both sides of a bed:
+
+    .venv/bin/python .agents/skills/drafttour-design/scripts/check.py projects/NAME/plan.yaml
+
 To find out how well a layout works, use [the review skill](.agents/skills/drafttour-review/SKILL.md):
 “Use `$drafttour-review` to review this office and propose better layouts.” Its helper also runs by itself:
 

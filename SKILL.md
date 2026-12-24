@@ -20,6 +20,9 @@ For an existing plan, start there and skip tracing.
 For a kitchen, a vanity, fitted wardrobes, storage or a table with its own sizes, follow the [cabinetry skill](.agents/skills/drafttour-cabinetry/SKILL.md).
 It covers L and U shapes, bars, finishes and how to match a supplier's drawing, with a helper that does the sums.
 
+To design a kitchen, a living room, a bedroom with wardrobes, a bathroom or a whole home well, start with the [design skill](.agents/skills/drafttour-design/SKILL.md).
+It helps to choose the arrangement, cabinets, light, colours and materials, and its helper checks the result.
+
 To check whether a layout is good, improve it or compare layouts, follow the [review skill](.agents/skills/drafttour-review/SKILL.md).
 Its helper measures routes, seats, doors, daylight and the way out.
 

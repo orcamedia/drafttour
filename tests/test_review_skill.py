@@ -103,6 +103,15 @@ class ReviewSkill(unittest.TestCase):
         _, found = self.review(office(1000, items=bed))
         self.assertEqual(self.kinds(found, 'corridor') + self.kinds(found, 'exit'), [])
 
+    def test_what_belongs_together_is_not_in_the_way(self):
+        stool = [dict(type='kitchen', at=[1500, 8000, 3300, 8900], face='down', model=['base_unit'] * 3), dict(type='chair', model='birch_counter_stool', at=[2300, 8950], face='up')]
+        self.assertEqual(self.kinds(self.review(office(items=stool))[1], 'clash'), [])
+        self.assertEqual(self.review(office(items=[dict(type='bench', model='birch_window_bench', at=[3000, 8000])]))[0]['seats'], [])
+        living = [dict(type='sofa', at=[1000, 3000, 3000, 3900], face='down'), dict(type='coffee_table', at=[1500, 4300, 2500, 4800])]
+        sofa = lambda items: [o for o in self.kinds(self.review(office(items=items))[1], 'front') if 'Sofa' in o['text']]
+        self.assertTrue(sofa(living))                                               # an office
+        self.assertEqual(sofa(living + [dict(type='bed', at=[500, 7500, 2100, 9500], face='up')]), [])
+
     def test_compare_and_files(self):
         with tempfile.TemporaryDirectory() as folder:
             paths = []

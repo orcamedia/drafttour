@@ -1,0 +1,4 @@
+interface:
+  display_name: "DraftTour Design"
+  short_description: "Design kitchens, living rooms, bedrooms, wardrobes and bathrooms well"
+  default_prompt: "Use $drafttour-design to design this room, check it and show me the result."
