@@ -3381,6 +3381,108 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_wall_finishes_layer(self):
+        """A finish is put on one wall and on a whole room, changed, cut to part of the wall, and it goes where its wall goes."""
+        root = Path(__file__).resolve().parents[1]
+        start = root / 'projects/_starter/plan.yaml'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'
+            editor.write(model.load(start), html)
+            browser = launch(runtime, drawn=True)
+            page = browser.new_page(viewport={'width': 1440, 'height': 900})
+            errors = []
+            page.on('pageerror', errors.append)
+            page.set_content(html.read_text(encoding='utf-8'))
+            page.set_default_timeout(5000)
+            at = lambda x, y: page.evaluate('([x,y])=>{const m=drawing.getScreenCTM();return [m.a*x+m.e,m.d*y+m.f];}', [x, y])
+            finishes = lambda: page.evaluate('plan.wall_finishes')
+            def drag(a, b):
+                page.mouse.move(*a); page.mouse.down(); page.mouse.move((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, steps=3); page.mouse.move(*b, steps=3); page.mouse.up()
+            def built():
+                draft = yaml.safe_load(page.evaluate('planYaml()'))
+                return model.parse(copy.deepcopy(draft), start)
+
+            page.click('#layer-wallfinish')
+            expect(page.locator('#heading')).to_have_text('Wall finishes')
+            expect(page.locator('#wfCount')).to_have_text('No wall finishes on this floor')
+            page.click('#wf-wall')
+            page.mouse.click(*at(6500, 4200))                # the middle of the bedroom: no wall is near
+            expect(page.locator('#wfPrompt')).to_have_text('Tap closer to a wall of a room.')
+            page.mouse.click(*at(6500, 2700))                # beside the wall to the bathroom
+            self.assertEqual(finishes(), [dict(room='Bedroom', line=[5000, 2500, 7850, 2500])])
+            expect(page.locator('#selection')).to_have_text('2850 mm of wall · 7.70 m²')
+            expect(page.locator('#objects option:checked')).to_have_text('WF1 · Paint · Bedroom')
+
+            inset = page.evaluate('Math.max(40,5/drawing.getScreenCTM().a)*.8')       # the band is drawn this far into the room
+            drag(at(7850, 2500 + inset), at(6650, 2900))                               # an end goes along the wall only
+            self.assertEqual(finishes()[0]['line'], [5000, 2500, 6650, 2500])
+            drag(at(5800, 2500 + inset), at(6300, 2500))                               # the whole of it slides
+            self.assertEqual(finishes()[0]['line'], [5500, 2500, 7150, 2500])
+            drag(at(6300, 2500 + inset), at(9300, 2500))                               # and stops at the end of the wall
+            self.assertEqual(finishes()[0]['line'], [6200, 2500, 7850, 2500])
+            self.assertEqual(page.evaluate('past.length'), 4)
+
+            page.select_option('#wfKind', 'slats')
+            expect(page.locator('#hint')).to_have_text('WF1 is slats')
+            page.fill('#wfTo', '2000'); page.press('#wfTo', 'Enter')
+            page.fill('#wfFrom', '2500'); page.press('#wfFrom', 'Enter')
+            expect(page.locator('#hint')).to_have_text('Heights are above the floor, from 0 to the ceiling at 2700 mm, with the first below the second')
+            expect(page.locator('#wfFrom')).to_have_value('0')
+            page.check('#wfGlow')
+            page.click('#wfWhole')
+            self.assertEqual(finishes(), [dict(room='Bedroom', line=[5000, 2500, 7850, 2500], kind='slats', to=2000, glow=True)])
+
+            page.click('#wf-room')
+            page.mouse.click(*at(2000, 2000))
+            expect(page.locator('#hint')).to_have_text('Every wall of Living room has slats · Choose another finish in the panel')     # the kind that was chosen last
+            page.select_option('#wfKind', 'wallpaper')
+            page.select_option('#wfPattern', 'leaves')
+            page.evaluate("$('wfColor').value='#9fb8a0';$('wfColor').onchange()")
+            self.assertEqual(finishes()[1], dict(room='Living room', kind='wallpaper', pattern='leaves', color='#9fb8a0'))
+            expect(page.locator('#wfTop')).to_be_disabled()   # it is the last one: it shows where finishes meet
+            expect(page.locator('#wfCount')).to_have_text('2 finishes · 47.7 m²')
+            m = built()
+            self.assertEqual(m.warnings, [])
+            self.assertEqual(page.evaluate('wallFinishRuns().map(q=>Math.round(q.area*100)/100)'), [round(f.area, 2) for f in m.wall_finishes])
+            self.assertEqual(page.locator('#drawing [data-id^="wf-"]').count(), 2)
+
+            page.select_option('#objects', 'wf-0')
+            page.click('#wfTop')
+            self.assertEqual([f['room'] for f in finishes()], ['Living room', 'Bedroom'])
+            expect(page.locator('#objects option:checked')).to_have_text('WF2 · Slats · Bedroom')
+            page.click('#undo')
+            self.assertEqual([f['room'] for f in finishes()], ['Bedroom', 'Living room'])
+            page.click('#redo')
+
+            walls = page.evaluate('plan.walls')
+            i = next(n for n, w in enumerate(walls) if w == [5000, 2400, 7850, 2500])
+            page.click('#layer-objects')
+            page.select_option('#objects', f'walls-{i}')
+            page.fill('#y', '2700'); page.press('#y', 'Enter')                         # the wall moves, and the room and the finish with it
+            self.assertEqual(page.evaluate('[plan.rooms[2].rects[0],plan.wall_finishes[1].line]'), [[5000, 2800, 7850, 5850], [5000, 2800, 7850, 2800]])
+            self.assertEqual(built().warnings, [])
+            page.click('#undo')
+            self.assertEqual(finishes()[1]['line'], [5000, 2500, 7850, 2500])
+            self.assertEqual(page.evaluate('wallFinishRuns().map(q=>q.note)'), ['', ''])
+
+            page.evaluate('plan.wall_finishes[1]={...plan.wall_finishes[1],line:[6000,4000,7000,4000]};refresh()')    # a finish that is on no wall says so
+            page.click('#layer-wallfinish')
+            expect(page.locator('#wfCount')).to_have_text('2 finishes · 42.0 m² · 1 not on a wall')
+            page.select_option('#objects', 'wf-1')
+            expect(page.locator('#selection')).to_have_text('It is not on a wall of Bedroom · It is left out of the tour')
+            page.keyboard.press('Delete')
+            self.assertEqual(len(finishes()), 1)
+
+            page.set_default_timeout(30000)                    # Walk takes a while to start on a computer without a graphics card
+            page.click('#walk')
+            page.wait_for_function('walking && !walkTimer')
+            self.assertEqual(page.evaluate('scene.userData.materials.filter(m=>m.userData.patterned).map(m=>!!m.map)'), [True])     # the leaves are on the walls
+            page.click('#layer-wallfinish')                    # and Walk follows a finish that is changed meanwhile
+            page.evaluate("edit(()=>{plan.wall_finishes[0]={...plan.wall_finishes[0],color:'#ff0000'};})")
+            page.wait_for_function("!walkTimer && scene.userData.materials.some(m=>m.color.getHexString()==='ff0000')")
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_room_details(self):
         """A room is renamed, given a short name and given tiles in the Rooms panel."""
         root = Path(__file__).resolve().parents[1]
