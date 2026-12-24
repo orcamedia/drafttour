@@ -23,10 +23,10 @@ footer{border-top:1px solid #d5dfe5;background:#f8fafc}
 #drawing.ruling,#drawing.ruling [data-id]{cursor:crosshair}
 .serviceGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 #serviceButtons button{font-size:13px;min-height:42px;text-align:left;padding:6px;overflow-wrap:anywhere}
-#serviceButtons button[aria-pressed=true]{background:#e0f5ee;border-color:#007763}
+#serviceButtons button[aria-pressed=true],#finishTools button[aria-pressed=true]{background:#e0f5ee;border-color:#007763}
 #serviceButtons b{display:inline-block;min-width:22px}
-#servicePrompt{color:#00675e;font-weight:600}
-#serviceCount{display:block;margin:10px 0 14px}
+#servicePrompt,#wfPrompt{color:#00675e;font-weight:600}
+#serviceCount,#wfCount{display:block;margin:10px 0 14px}
 #serviceStop{width:100%;margin-bottom:8px}
 #dimTools .rulerGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #dimTools button{white-space:normal;min-height:42px;padding:7px 4px}
@@ -345,7 +345,8 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #materials #resetFinish{width:100%}
 #swatches canvas{width:100%;aspect-ratio:1.3;display:block;border-radius:4px;margin-bottom:6px}
 #materials p{margin:10px 0}
-#materials input[type=color]{height:38px;padding:3px}
+#materials input[type=color],#fields input[type=color]{height:38px;padding:3px}
+#fields input[type=checkbox]{width:18px;min-height:0;flex:none}
 #materials input[type=range]{accent-color:#00816e;padding:0}
 #materials output{float:right}
 #uploadTexture{width:100%;margin:7px 0 12px}
@@ -551,6 +552,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="cabLabels"><small>Base unit</small><small>Width</small><small>Fronts</small><small id="cabAboveWord">Above</small></div>
 <div id="cabRows"></div>
 <div id="cabFreeRow" class="row" hidden><label id="cabSideDeep"><span id="cabSideWord">Depth of this side (mm)</span><input id="cabSideDepth" type="number" step="any" placeholder="As the back"></label><label><span id="cabFreeWord">Stands free, overhang (mm)</span><input id="cabFree" type="number" step="any" placeholder="Against the wall"></label><label id="cabEndsRow">Ends<select id="cabEnds"><option value="">Open</option><option value="panel">Panel</option><option value="waterfall">Waterfall</option></select></label></div>
+<div id="cabIsleRow" class="row" hidden><label>Hood above the hob, width (mm)<input id="cabHood" type="number" step="any" placeholder="None"></label><label>Raised bar, height (mm)<input id="cabBar" type="number" step="any" placeholder="None"></label></div>
 <div class="row"><button type="button" id="cabMore">+ Unit</button><button type="button" id="cabFit">Standard widths</button></div>
 <div id="cabWallRow" class="row"><label>Splashback height (mm)<input id="cabSplash" type="number" step="any" placeholder="None"></label><label>Lights under wall cabinets<select id="cabLights"><option value="">None</option><option value="on">Strip of light</option></select></label></div>
 <div class="row"><label>Fronts<select id="cabHandles"><option value="">Black bars</option><option value="channel">Plain</option></select></label><label>Plinth height (mm)<input id="cabPlinth" type="number" step="any" placeholder="100"></label><label id="cabBoardLabel">Board above (mm)<input id="cabPanel" type="number" step="any" placeholder="None"></label></div>
@@ -803,12 +805,16 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div id="scaleFix" style="margin-top:8px" hidden><label>True length of the selected wall (mm)<input id="trueLength" type="number" min="1" step="any"></label><button id="correctScale">Correct scale</button></div><hr></div>
 <div class="layers" role="group" aria-label="Edit layer">
 <button id="layer-objects">Objects</button><button id="layer-rooms">Rooms</button><button id="layer-dimensions">Dimensions</button><button id="layer-outline">Footprint</button>
-<button id="layer-services">Services</button>
+<button id="layer-services">Services</button><button id="layer-wallfinish">Wall finishes</button>
 </div><h2 id="heading">Plan objects</h2><div id="serviceTools" hidden>
 <label>Show systems<select id="serviceGroup"><option value="">All systems</option><option>Electrical</option><option>Plumbing</option><option>Lighting</option><option>Mechanical</option><option>Structure</option></select></label>
 <div id="serviceButtons" class="serviceGrid"></div>
 <p id="servicePrompt" role="status"></p><button id="serviceStop">Cancel placement</button>
 <small id="serviceCount"></small><button id="serviceExport">Download layout SVG</button><hr></div>
+<div id="finishTools" hidden>
+<div class="serviceGrid"><button id="wf-room" aria-pressed="false">Whole room</button><button id="wf-wall" aria-pressed="false">One wall</button></div>
+<p id="wfPrompt" role="status"></p><button id="wfStop">Cancel</button>
+<small id="wfCount"></small><hr></div>
 <div id="dimTools" hidden>
 <div class="rulerGrid" role="group" aria-label="Measure on plan">
 <button id="ruler-tape">Tape</button><button id="ruler-area">Area</button>

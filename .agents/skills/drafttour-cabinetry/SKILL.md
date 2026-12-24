@@ -135,11 +135,15 @@ An island is an item of its own. `at` is around its whole worktop, and `face` is
     depth: 350                               # the cabinets at the back
     overhang: 300                            # the worktop past the back, for stools
     ends: waterfall                          # or panel. Without it the ends are open
+    # hood: 900                              # how wide, over the hob of the island
+    # bar: 1100                              # a raised bar over the overhang: how high its top is
 ```
 
 - **Its depth:** the `at` minus `overhang`, minus the cabinets at the back, is what the main units get: here 1250 - 300 - 350 = 600. There is no `depth` beside `island`.
 - **Its back:** `model` inside `island` is listed from left to right as you face the back. Both sides are as wide as the island, so make their totals equal. Leave `model` out for a closed back.
 - **Its ends:** `waterfall` takes 30 at each end, `panel` 20. Add that to the units: 2500 + 60 = 2560.
+- **Hood:** 500 to 1500 wide. It needs a hob in the island, hangs 1650 above the floor and reaches the ceiling, which must be 1900 or higher.
+- **Raised bar:** 1000 to 1200 high, and as deep as the overhang plus 40, or plus 20 with a closed back. It needs an `overhang` of 150 or more, better 300. Put the sink and the hob in the main `model`, not at the back.
 - **Units:** only what fits under a worktop: `base_unit`, `drawer_unit`, `sink_unit`, `oven_unit`, `dishwasher`, `washing_machine` and `filler`. It has no `above`, `splashback` or `under_lights`.
 - **Stools** are items of their own, such as `{type: chair, model: bar_stool, at: [2600, 3850], face: up}`, half under the overhang. Allow 600 for each.
 - **Free floor:** about 1000 to 1200 between the island and the run, and 900 behind the stools.
@@ -151,7 +155,7 @@ Say which of these the drawing has, and what you used instead:
 - a gas hob above an oven
 - a worktop that is not at 900, wall cabinets that do not start at 1500, a different wall cabinet depth
 - corners that differ in size when `corner` is set, or that are not square
-- a hood above an island, a raised bar on it, or an overhang at its ends
+- an overhang at the ends of an island, or a bar at its end
 
 ## 4. Let the helper do the sums
 
@@ -197,6 +201,6 @@ Fix every error and read each `check:` line. Then look, do not trust the numbers
 3. Finishes and lights, after the bake or in a photo: `--render --room "Kitchen"`. Baking needs Blender and Node. Bake again after any change to the cabinets.
 
 4. The cabinet list, `output/name-cabinet-list.csv` and `.pdf`: every cabinet with its mark and size, and the lengths of worktop and plinth. Compare its widths with the drawing. In Studio's **Project estimate**, **Price kitchens and fitted furniture by cabinet** prices the same cabinets.
-5. The elevations, `output/name-elevations.pdf` and `.dxf`: every wall from the front with sizes and the same marks. Compare them with the drawing wall by wall. When the drawing also gives sockets, switches or water points, add them under `services` (inside the floor, when the plan has floors), at the wall behind the cabinets: `{type: outlet, at: [500, 150], height: 480, label: Fridge}`. `height` is to the middle, so take half a box (43) off a height that the drawing measures to the top edge, and add half to a distance measured to the left edge. `count` is for boxes side by side, `amps` for a stronger outlet. Water points are `tap` and `drain`. They get their own drawing, `output/name-services.pdf`: compare it too. A point past the end of the cabinets is not on it.
+5. The elevations, `output/name-elevations.pdf` and `.dxf`: every wall from the front with sizes and the same marks. Compare them with the drawing wall by wall. When the drawing also gives sockets, switches or water points, add them under `services` (inside the floor, when the plan has floors), at the wall behind the cabinets: `{type: outlet, at: [500, 150], height: 480, label: Fridge}`. `height` is to the middle, so take half a box (43) off a height that the drawing measures to the top edge, and add half to a distance measured to the left edge. `count` is for boxes side by side, `amps` for a stronger outlet. Water points are `tap` and `drain`. They get their own drawing, `output/name-services.pdf`: compare it too. A point past the end of the cabinets is on it as well, when it is on the same wall, in the same room and at most 2 m away.
 
 Tell the person what matches, what you measured or assumed, what could not be made, and that sizes must be checked on site before ordering. In Studio they can change the kitchen under **Edit cabinetry** and a `parametric` piece under **Edit custom furniture**.

@@ -78,6 +78,7 @@ function restore(from,to){
 }
 function show(){
   serviceTool=null; // after all or floor changed
+  wallFinishTool=null;wallFinishSeen=null;
   syncShapes();
   if(libraryOpen) showFurniture(false);
   const changed=M!==models[floor];
@@ -183,6 +184,7 @@ function refresh(){
   $('designBadge').textContent=designName;
   costSummary();
   syncShapes();
+  settleWallFinishes();
   if(materialsOpen) syncMaterials();
   if(lightingOpen) syncLighting();
   historyButtons();
@@ -193,7 +195,7 @@ function refresh(){
   layerUI();
   settleHolds();
   holdButtons();
-  $('objects').replaceChildren(new Option(layer==='rooms'?'Select a room':layer==='outline'?'Select an edge or corner':layer==='dimensions'?'Select a dimension':'Select an object',''),...entries().filter(o=>layer!=='objects'||!isHeld(o.key)).map(o=>new Option(o.name,o.id)));
+  $('objects').replaceChildren(new Option(layer==='wallfinish'?'Select a wall finish':layer==='rooms'?'Select a room':layer==='outline'?'Select an edge or corner':layer==='dimensions'?'Select a dimension':'Select an object',''),...entries().filter(o=>layer!=='objects'||!isHeld(o.key)).map(o=>new Option(o.name,o.id)));
   $('objects').value=selected;
   fields();
   draw();
@@ -295,6 +297,7 @@ drawing.onpointerdown=e=>{
   if(placing) return positionView(point(e));
   if(tracing) return tracePoint(point(e));
   if(serviceTool&&layer==='services')return servicePick(e);
+  if(wallFinishTool&&layer==='wallfinish') return wallFinishPick(e);
   if(ruler)return rulerPick(e);
   if(directTool) return directPick(e);
   const pin=review&&e.target.closest?.('[data-comment]');
@@ -499,6 +502,12 @@ function cut([x,y,b,d],[l,t,r,f]){
   const a=Math.max(y,t),z=Math.min(d,f);
   return [[x,y,b,a],[x,z,b,d],[x,a,l,z],[r,a,b,z]].filter(([i,j,k,h])=>i<k&&j<h);
 }
+// How high the ceiling is above the hood of an island, from the island's floor. As hood_top in model.py.
+function hoodTop(obj,[x,z]){
+  const [a,b,c,d]=obj.at,X=(a+c)/2,Y=(b+d)/2,t=['down','right','up','left'].indexOf(obj.face||'down')*Math.PI/2-(obj.angle||0)*Math.PI/180;
+  const spots=[-150,150].flatMap(u=>[-150,150].map(v=>[X+(x+u)*Math.cos(t)+(z+v)*Math.sin(t),Y-(x+u)*Math.sin(t)+(z+v)*Math.cos(t)]));
+  return tenth(Math.min(...spots.map(p=>ceilingOver(p)))-(obj.above_floor||0));
+}
 // A list of units as {units, above}, [name, width] each, stretched to the place as model.py does it.
 function rowOf(obj,wide,deep){
   if(!Array.isArray(obj.model)) return {};
@@ -506,7 +515,10 @@ function rowOf(obj,wide,deep){
   const units=read(obj.model), fit=(list,k)=>list.map(([n,v,...made])=>[n,v*k,...made]);
   if(obj.island){ // both sides are as wide as the island, without its closed ends
     const {model,...island}=obj.island,inner=wide-2*islandParts({l:deep,island}).end,own=model&&read(model);
-    return {model:undefined,units:fit(units,inner/reach(units)),island:{...island,...(own&&{units:fit(own,inner/reach(own))})}};
+    const row={model:undefined,units:fit(units,inner/reach(units)),island:{...island,...(own&&{units:fit(own,inner/reach(own))})}};
+    const hood=islandHood({...row,w:wide,l:deep});
+    if(hood&&obj.at)row.island.top=hoodTop(obj,hood);
+    return row;
   }
   if(!obj.left&&!obj.right){
     const k=wide/reach(units);
@@ -527,17 +539,18 @@ function sceneObjects(live){
 }
 function makeModel(live=walking){
   const T=THREE, scene=new T.Scene();
-  const {items,windows,doors}=sceneObjects(live);
-  const building=buildScene(T,{...M,palette:all.palette||{},items:ownItems(items,doors,M.doorH,all.palette),plan:[],fullWalls:[],lowWalls:[],doors,windows,solid:boxWalls(),lifts:live?liftData():[],
+  const {items,windows,doors}=sceneObjects(live), wallFinishes=wallFinishData(live?Infinity:1050);       // the cutaway stops at its low walls
+  const building=buildScene(T,{...M,wallFinishes,palette:all.palette||{},items:ownItems(items,doors,M.doorH,all.palette),plan:[],fullWalls:[],lowWalls:[],doors,windows,solid:boxWalls(),lifts:live?liftData():[],
     rises:live?[...(M.rises||[]),...openShafts()]:[],open:[],fittings:hangFittings(),hoods:live?M.hoods:[],slab:null});
   const mats=new Map();
   function mesh(geo,mat){
     if(!mats.has(mat)){
-      const finish=plan.finishes?.[mat];
+      const onWall=/^wf\d+$/.test(mat)&&wallFinishes[mat.slice(2)]?.finish, finish=onWall||plan.finishes?.[mat];
       const options=finish?finishOptions(T,finish,paint):{color:mat==='lamp'?0xffffff:building.MATS[mat]?.c||mat.replace(/^(shade|clear) /,'')};
       if(mat.startsWith('clear '))Object.assign(options,{transparent:true,opacity:.25,depthWrite:false});
       const material=new T.MeshStandardMaterial({...options,side:T.DoubleSide});
       if(['wall','floor','ceil','tile'].includes(mat)) material.userData.surface=mat==='tile'?'floor':mat;
+      if(onWall) material.userData.patterned=true;
       mats.set(mat,material);
     }
     scene.add(new T.Mesh(geo,mats.get(mat)));
@@ -584,7 +597,7 @@ function makeModel(live=walking){
   if(live) batchSurfaces(scene);
   if(live&&building.halos.length){const glow=haloMesh(T,building.halos);scene.add(glow);scene.userData.halo=glow.material;}
   for(const mesh of scene.children){
-    if(mesh.material?.userData.surface && mesh.material.map) finishUV(T,mesh.geometry);
+    if((mesh.material?.userData.surface||mesh.material?.userData.patterned) && mesh.material.map) finishUV(T,mesh.geometry);
   }
   for(const mesh of scene.children){
     if(mesh.isMesh&&!mesh.material.transparent&&mesh.material.isMeshStandardMaterial){
@@ -818,6 +831,7 @@ setupBakes();
 setupRenders();
 setupLayers();
 setupServices();
+setupWallFinishes();
 setupOptions();
 setupRuler();
 setupWalk();

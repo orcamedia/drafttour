@@ -305,6 +305,15 @@ def notes_of(raw):
     return [re.sub(r'\{(\d+)\}', lambda q: f'{q[1]} mm ({ft_in(int(q[1]))})', str(n)) for n in raw.get('notes') or []]
 
 
+def hood_top(f, i, up=0):
+    """Let the hood above an island reach the ceiling of floor f. Returns how high that is above the island's floor, or None."""
+    if 'island' not in i.opts or not (hood := cabinets.island_hood(i.w, i.l, i.opts)): return None
+    c, s = ((1, 0), (0, 1), (-1, 0), (0, -1))[i.turn]; x, z = hood[:2]
+    spots = [rotate(Point(i.x + u * c + w * s, i.d - u * s + w * c), i.angle, (i.x, i.d)) for u in (x - 150, x + 150) for w in (z - 150, z + 150)]
+    i.opts['island']['top'] = round(up + min(ceilings.high(f, p.x, p.y) for p in spots) - (i.opts.get('above_floor') or 0), 1)
+    return i.opts['island']['top']
+
+
 def load_floor(raw, path, title='', below=None, last=True, height=None, home=None, shafts=()):
     bad, warn = [], []
 
@@ -889,6 +898,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             if r.region.distance(Point(p)) < 1: f['top'] = round(below.height + ceilings.high(m, *p), 1)
         for i in below.items:
             if i.hang and r.region.distance(Point(i.x, i.d)) < 1: i.opts['above_floor'] = round(below.height + ceilings.high(m, i.x, i.d) - i.hang, 1)
+            elif r.region.distance(Point(i.x, i.d)) < 1: hood_top(m, i, below.height)
     if m.over:                                             # no railing in the air where stairs come up beside the open part
         for v, st in zip(m.voids, m.below):
             v['rails'] = stairs.edge(st, solid_walls, unary_union([r.hole for r in m.over]))
@@ -896,6 +906,8 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     for st in m.stairs: st.inside = any(r.region.buffer(5).contains(st.hole) for r in m.opens)
     for i in m.items:
         if i.hang: i.opts['above_floor'] = round(ceilings.high(m, i.x, i.d) - i.hang, 1)
+        if (low := hood_top(m, i)) is not None and low < cabinets.HOOD + cabinets.FLUE: bad.append(f'{i.type} near {i.x:.0f}, {i.d:.0f}: the ceiling is {low:.0f} high above the hood of its island, and that must be {cabinets.HOOD + cabinets.FLUE} or more')
+    stop()
     for r in m.tall:                                       # doors and windows have to fit under it
         for word, top, o in [('door', m.door_height, d) for d in m.doors] + [('window', w.head, w) for w in m.windows]:
             low = ceilings.lowest(r, shape_of(o).buffer(30))

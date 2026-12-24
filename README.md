@@ -286,8 +286,12 @@ that corner open. The gap can be `0` when the units below are just as wide. See 
 | `overhang` | How far the worktop reaches past the back, 20 to 600. Leave about 300 for stools |
 | `ends` | `waterfall` takes the worktop down to the floor at both ends, 30 thick. `panel` closes them with a board of 20. Without it you see the sides of the cabinets |
 
-The main units get the depth that is left. Only units that fit under a worktop can be used. An island has no wall cabinets, splashback or
-hood. Add stools as items of their own. See the [island kitchen](examples/island-kitchen.yaml).
+| `hood` | A flat steel hood this wide, 500 to 1500, over the first hob of the island. It hangs 1650 above the floor, and its duct reaches the ceiling |
+| `bar` | A raised bar over the overhang, with its top this high above the floor, 1000 to 1200. A low panel on the worktop carries it. It needs an `overhang` of 150 or more |
+
+The main units get the depth that is left. Only units that fit under a worktop can be used. An island has no wall cabinets or
+splashback, and a sink or hob cannot be at the back when there is a bar. Add stools as items of their own. See the [island kitchen](examples/island-kitchen.yaml) and the
+[island with a hood and a bar](examples/bar-island.yaml).
 
 **Plain fronts, plinth and lights.** These finish a whole kitchen, straight or joined:
 
@@ -327,8 +331,8 @@ services:
 ```
 
 `height` is to the middle of the point, from the finished floor. `count` is how many boxes stand side by side, 1 to 6. `amps` is for an outlet, and one
-of 15 or more is drawn with round pins. Only points along the cabinets are drawn, on the nearest wall of the kitchen: not one past their end, or in the next
-room. In an island, a point under the front cabinets is on its front, and one further back is on its back. DraftTour does not check
+of 15 or more is drawn with round pins. Each point is drawn on the nearest wall of the kitchen. One past the end of the cabinets is drawn too, when it is on the same
+wall, in the same room and not more than 2 m away. A point to the left of them is listed as `1500 before`. In an island, a point under the front cabinets is on its front, and one further back is on its back. DraftTour does not check
 the positions against the rules for wiring and plumbing. See the [island kitchen](examples/island-kitchen.yaml).
 
 The cabinets and boards are drawn to size, so a narrow one keeps normal doors and handles. `fronts` colours one run and works for ordinary units
@@ -1111,7 +1115,19 @@ The floor plan marks each finish with a line just inside the wall and `WF1`, `WF
 `A-WALL-FINISH`. `<name>-wall-finishes.pdf`, `.png` and `.csv` list every mark with its room, finish, colour, heights and
 area without doors and windows. See the [feature walls](examples/wall-finishes.yaml).
 
-The editor keeps wall finishes and renames them with their room. It does not show or change them yet: write them in `plan.yaml`.
+In the editor, choose **Wall finishes** beside **Services**:
+
+- **One wall** puts a finish on the wall you tap from inside its room, from end to end. Drag an end along the wall, or the
+  whole of it, to cover part of the wall. **Whole wall** takes it back to both ends.
+- **Whole room** finishes every wall of the room you tap.
+- The panel sets the finish, its pattern and colour, the two heights and the light behind its ends. A new finish starts as
+  the kind you chose last. **Show on top** moves a finish to the end of the list, where it covers the others.
+- Each finish is a band beside its wall, in its own colour and with its mark. The finishes of one room stand in their
+  order, the later ones further into the room. **3D model** and **Walk** show them as the tour will.
+- A finish goes with its wall when the wall is moved, and with its room when the room is renamed or removed. One that is
+  on no wall any more is drawn in red, and is left out of the tour until you move or delete it.
+
+The editor draws a wall at an angle half its thickness longer than the build does, so a finish on one ends that much later there.
 
 ### Lay out electrical, plumbing, lighting and air services
 

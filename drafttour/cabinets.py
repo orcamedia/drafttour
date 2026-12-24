@@ -16,11 +16,13 @@ WALL = 1500                                              # where wall units star
 LIMITS = dict(width=(150, 1200), board=(10, 150), niche=(100, 600), top_drawers=(1, 2), doors=(1, 4), drawers=(1, 5), wall=(300, 1500), tall=(1800, 3600), stretch=(.65, 1.5))
 COLOURS = 'base wall tall worktop splashback plinth'.split()
 FILLER = 50                                              # the least board beside a corner, so that doors around it can open
-JOINED = dict(depth=(350, 900), tall_depth=(350, 900), overhang=(20, 600), splashback=(50, 600), plinth=(60, 200), top_panel=(10, 400))
+JOINED = dict(depth=(350, 900), tall_depth=(350, 900), overhang=(20, 600), splashback=(50, 600), plinth=(60, 200), top_panel=(10, 400), hood=(500, 1500), bar=(1000, 1200))
 HANDLES = 'bar', 'channel'                               # a slim black bar, or none: fronts end below a gap to put your fingers in
 TALL = 'tall_unit', 'side_panel', *TOWERS
 LOW = 'base_unit', 'drawer_unit', 'filler', 'sink_unit', 'oven_unit', 'dishwasher', 'washing_machine'      # what fits under the worktop of an island
 ENDS = dict(panel=20, waterfall=30)                      # how thick the closed ends of an island are
+HOOD, FLUE = 1650, 250                                   # where a hood above an island starts, and the least height it needs up to the ceiling
+KNEES, UPSTAND = 150, 40                                 # the least overhang under a raised bar, and how thick the panel is that carries it
 LOOK = 'handles', 'plinth', 'under_lights', 'top_panel'                # how a whole run is finished
 
 
@@ -116,17 +118,18 @@ def settings(o):
 
 def island_settings(o):
     """What is wrong with the settings of an island, or nothing."""
-    s, allowed = o['island'], {'model', 'overhang', 'depth', 'ends'}
+    s, allowed = o['island'], {'model', 'overhang', 'depth', 'ends', 'hood', 'bar'}
     if not isinstance(o.get('model'), list): return 'island needs a list of units in model, for the side that face looks to'
     if lost := next((k for k in ('left', 'right', 'above', 'splashback', 'corner', 'tall_depth', 'under_lights', 'top_panel') if o.get(k) is not None), None): return f'{lost} cannot be used with island, which stands free of the walls'
     if 'depth' in o: return 'an island is as deep as its at, so leave depth out. Cabinets at its back can have a depth, inside island'
-    if not isinstance(s, dict) or set(s) - allowed: return 'island can have model, overhang, depth and ends, such as {overhang: 300}'
+    if not isinstance(s, dict) or set(s) - allowed: return 'island can have model, overhang, depth, ends, hood and bar, such as {overhang: 300}'
     if 'model' in s and not isinstance(s['model'], list): return 'island: model needs a list of units'
     if 'depth' in s and 'model' not in s: return 'island: depth is for the cabinets at its back, so it needs a model as well'
     if 'ends' in s and s['ends'] not in tuple(ENDS): return f'island: ends must be {" or ".join(ENDS)}'
-    for key in ('overhang', 'depth'):
+    for key in ('overhang', 'depth', 'hood', 'bar'):
         low, high = JOINED[key]
         if key in s and (type(s[key]) not in (int, float) or not low <= s[key] <= high): return f'island: {key} must be from {low:g} to {high:g}'
+    if 'bar' in s and s.get('overhang', 0) < KNEES: return f'island: a raised bar needs an overhang of {KNEES} or more, for the knees'
     return None
 
 
@@ -138,10 +141,37 @@ def island(l, opts):
     return ENDS.get(q.get('ends'), 0), over, back, l - over - back
 
 
+def hob(u):
+    """Whether you cook on this unit."""
+    return u[0] == 'oven_unit' or len(u) > 2 and u[2].get('with') in HOBS
+
+
+def raised(l, opts):
+    """(how far from the back the worktop at 900 begins, how deep the raised bar is), or nothing. Mirrored by islandParts."""
+    if not opts['island'].get('bar'): return None
+    _, over, back, _ = island(l, opts); step = over - (0 if back else 20)      # it ends with the panel that closes the back
+    return step, step + UPSTAND
+
+
+def island_hood(w, l, opts):
+    """(x, z, width, depth) of the hood above an island, over its first hob and from the middle of the island, or nothing. Mirrored by islandHood."""
+    wide = opts['island'].get('hood')
+    for q in legs(w, l, opts) if wide else ():
+        x = -q['w'] / 2
+        for u in q['units']:
+            if hob(u):
+                wide, deep = min(wide, w), min(600, l); a, b = turned(q, x + u[1] / 2, 0)
+                return max(wide / 2 - w / 2, min(w / 2 - wide / 2, a)), max(deep / 2 - l / 2, min(l / 2 - deep / 2, b)), wide, deep
+            x += u[1]
+    return None
+
+
 def island_problem(w, l, opts):
     """Why an island does not fit its place, or nothing."""
     end, over, back, deep = island(l, opts); low, high = JOINED['depth']
     if wrong := next((u[0] for q in (opts, opts['island']) for u in q.get('units') or [] if u[0] and u[0] not in LOW), None): return f'{wrong} does not fit under the worktop of an island. Use {", ".join(LOW)}'
+    if opts['island'].get('hood') and not any(hob(u) for q in (opts, opts['island']) for u in q.get('units') or []): return 'island: hood needs a hob below it, such as {unit: drawer_unit, width: 900, with: induction_hob}'
+    if opts['island'].get('bar') and any(hob(u) or u[0] == 'sink_unit' for u in opts['island'].get('units') or []): return 'island: a sink or a hob at the back would be under the raised bar. Put it in model, at the front'
     for word, v in (('its cabinets', deep), *([('the cabinets at its back', back)] if back else [])):
         if not low <= v <= high: return f'an island {l:g} deep leaves {v:g} for {word}, and that must be from {low:g} to {high:g}. Change at' + (', overhang or depth' if back else ' or overhang')
     return None if w - 2 * end >= 150 else 'the place is too small for an island'
@@ -237,7 +267,7 @@ def note(opts):
     out = dict(model=row(opts['units'])) | ({'above': row(opts['above'])} if opts.get('above') else {}) | {k: opts[k] for k in ('depth', 'tall_depth', 'corner', 'splashback') if k in opts}
     for k in ('left', 'right'):
         if k in opts: out[k] = dict(model=row(opts[k]['units'])) | ({'above': row(opts[k]['above'])} if opts[k].get('above') else {}) | {q: opts[k][q] for q in ('overhang', 'depth') if q in opts[k]}
-    if 'island' in opts: out['island'] = ({'model': row(opts['island']['units'])} if opts['island'].get('units') else {}) | {k: opts['island'][k] for k in ('overhang', 'depth', 'ends') if k in opts['island']}
+    if 'island' in opts: out['island'] = ({'model': row(opts['island']['units'])} if opts['island'].get('units') else {}) | {k: opts['island'][k] for k in ('overhang', 'depth', 'ends', 'hood', 'bar') if k in opts['island']}
     return 'DraftTour ' + json.dumps(out, separators=(',', ':'))
 
 
@@ -254,7 +284,7 @@ def noted(text, known):
         for k, v in o.items():
             if k in ('model', 'above'): v = row(v)
             elif k in ('left', 'right'): v = '{' + write(v, ('model', 'above', 'overhang', 'depth')) + '}'
-            elif k == 'island': v = '{' + write(v, ('model', 'overhang', 'depth', 'ends')) + '}'
+            elif k == 'island': v = '{' + write(v, ('model', 'overhang', 'depth', 'ends', 'hood', 'bar')) + '}'
             elif type(v) not in (int, float) and not (k == 'ends' and v in ENDS): raise ValueError
             out.append(f'{k}: {v}')
         return ', '.join(out)

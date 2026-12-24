@@ -15,6 +15,8 @@ EXAMPLE = ROOT / 'examples/island-kitchen.yaml'
 UNITS = ['dishwasher', dict(unit='sink_unit', width=800), dict(unit='drawer_unit', width=600, **{'with': 'gas_hob'})]
 KINDS = dict(open=dict(overhang=300), plain={}, panel=dict(overhang=250, ends='panel'), both=dict(model=[dict(unit='base_unit', width=1000), 'sink_unit', dict(unit='filler')], overhang=300, depth=350, ends='waterfall'), halves=dict(model=['base_unit'] * 3))
 FACES = 'down', 'right', 'up', 'left'
+BARS = dict(bar=dict(overhang=300, bar=1100), hood=dict(overhang=300, hood=900), all=dict(overhang=300, hood=1200, bar=1050, ends='waterfall'), panel=dict(overhang=250, bar=1000, hood=600, ends='panel'),
+            back=dict(model=[dict(unit='base_unit', width=1000)] * 2, depth=350, overhang=300, bar=1150, hood=700, ends='waterfall'), turned=dict(model=[dict(unit='drawer_unit', width=900, **{'with': 'gas_hob'}), dict(unit='base_unit', width=1100)], depth=400, hood=800))
 
 
 def plan(island, face='down', deep=1200, wide=2000, **more):
@@ -71,8 +73,48 @@ class Island(unittest.TestCase):
             for _, x0, x1, y0, y1, z0, z1 in (b for _, boxes, _ in got['parts'] for b in boxes or []):
                 self.assertTrue(-i['w'] / 2 - .1 <= x0 < x1 <= i['w'] / 2 + .1 and -i['l'] / 2 - .1 <= z0 < z1 <= i['l'] / 2 + .1 and (y0, y1) == (0, 870))
 
+    @unittest.skipUnless(shutil.which('node'), 'Node is needed to draw the cabinets')
+    def test_hood_and_bar_as_planned(self):
+        js = """const t=require('./drafttour/viewer/things.js');console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(i=>({hood:t.islandHood(i),parts:t.cabinetJoinery(i).map(q=>[q.cabinet.boxes,q.cabinet.slab])}))))"""
+        plans = [(k, parse(plan(k, face, **size(k)))) for k in BARS.values() for face in FACES]; items = [web.data(m)['items'][0] for _, m in plans]
+        for (k, m), i, got in zip(plans, items, node(js, items), strict=True):
+            with self.subTest(island=k, face=m.items[0].turn):
+                q, hood = m.items[0], cabinets.island_hood(i['w'], i['l'], i); self.assertEqual(hood is None, 'hood' not in k)
+                boxes = [b for b, _ in got['parts'] for b in b or []]; slabs = [s for _, s in got['parts'] if s]; x, z = i['w'] / 2, i['l'] / 2
+                if hood:
+                    for a, b in zip(hood, got['hood'], strict=True): self.assertAlmostEqual(a, b, places=6)
+                    self.assertEqual(hood[2], k['hood']); self.assertEqual(max(b[4] for b in boxes), 2600); self.assertEqual(i['island']['top'], 2600)
+                    self.assertTrue(abs(hood[0]) + hood[2] / 2 <= x + .1 and abs(hood[1]) + hood[3] / 2 <= z + .1)
+                self.assertEqual(len(slabs), 2 if 'bar' in k else 1)
+                if 'bar' in k:                             # the worktop and the bar cover the island, and the panel stands between them
+                    work, bar = slabs[0]['tops'][0], slabs[1]['tops'][0]; step, deep = cabinets.raised(i['l'], i)
+                    self.assertEqual((work, bar), ([-x, x, step - z, z], [-x, x, -z, deep - z])); self.assertEqual((slabs[1]['low'], slabs[1]['high']), (k['bar'] - 30, k['bar']))
+                    self.assertEqual([b[1:7] for b in boxes if b[3] == 900], [[-x, x, 900, k['bar'] - 30, step - z, deep - z]])
+
+    def test_hood_and_bar_refused(self):
+        for wrong, island in (('hood must be', dict(hood=300)), ('hood must be', dict(hood=True)), ('bar must be', dict(overhang=300, bar=900)), ('needs an overhang', dict(bar=1100)), ('needs an overhang', dict(overhang=100, bar=1100)),
+                              ('under the raised bar', dict(model=['sink_unit', dict(unit='base_unit', width=1200)], overhang=300, depth=350, bar=1100))):
+            with self.subTest(island=island), self.assertRaisesRegex(model.PlanError, wrong): parse(plan(island))
+        with self.assertRaisesRegex(model.PlanError, 'needs a hob'): parse(plan(dict(hood=900), model=['sink_unit', 'base_unit'], deep=900))
+        with self.assertRaisesRegex(model.PlanError, 'the ceiling is 1800 high above the hood'): parse(plan(dict(hood=900), deep=900) | dict(ceiling=1800))
+
+    def test_hood_follows_the_ceiling(self):
+        """Under a sloping ceiling its duct ends at the lowest point above it."""
+        raw = plan(dict(hood=900), deep=900); raw['rooms'][0]['ceiling'] = dict(low=2400, high=3600, rise='right')
+        i = parse(raw).items[0]
+        hood = cabinets.island_hood(i.w, i.l, i.opts); at = 2400 + 1200 * (i.x + hood[0] - 150) / 6000
+        self.assertAlmostEqual(i.opts['island']['top'], at, delta=.2)
+
+    def test_bar_on_the_drawings(self):
+        i = parse(plan(BARS['all'], deep=900)).items[0]; r = joinery.run(i, ROOT); front, back = r.views
+        self.assertEqual([(q.what, q.long, q.size.split(' ')[0]) for q in r.lengths if 'thick' in q.size], [('Worktop', 2000, '620'), ('Raised bar', 2000, '320'), ('Panel under the bar', 2000, '120'),
+                         *[('Worktop, down to the floor', 870, '620')] * 2, *[('Raised bar, down to the floor', 1020, '280')] * 2])
+        self.assertEqual([u.name for u in r.units].count('island_hood'), 1)
+        mid = lambda v: v.hood.x + v.hood.w / 2
+        self.assertAlmostEqual(mid(front) + mid(back), front.wide); self.assertEqual([b[3] for b in front.boards + back.boards if b[2]], [870, 870, 1020, 1020])
+
     def test_dxf_goes_back(self):
-        for kind, island in KINDS.items():
+        for kind, island in (KINDS | {'+' + k: v for k, v in BARS.items()}).items():
             with self.subTest(kind=kind):
                 i = parse(plan(island, **size(island))).items[0]; text = cabinets.note(i.opts)
                 again = model.read_yaml('{' + cabinets.noted(text, {*(u[0] for u in i.opts['units']), 'base_unit', 'filler'}).lstrip(', ') + '}')
@@ -92,7 +134,7 @@ class Island(unittest.TestCase):
         m = model.load(EXAMPLE); wall, isle = joinery.runs(m)
         self.assertTrue(isle.name.endswith('island')); self.assertEqual([v.title for v in isle.views], ['Front', 'Back']); self.assertEqual(sum(q.long for q in isle.lengths if q.what.startswith('Worktop')), 2560 + 2 * 870)
         with tempfile.TemporaryDirectory() as folder:
-            for kind, island in KINDS.items():
+            for kind, island in (KINDS | {'+' + k: v for k, v in BARS.items()}).items():
                 with self.subTest(kind=kind):
                     r = joinery.runs(m := parse(plan(island, **size(island)))); self.assertEqual(len(r[0].views), 2)
                     self.assertEqual(any(q.what == 'Back panel' for q in r[0].lengths), 'model' not in island); self.assertEqual(sum(q.what == 'End panel' for q in r[0].lengths), 2 * (island.get('ends') == 'panel'))
@@ -106,12 +148,12 @@ class Island(unittest.TestCase):
             def run(raw, tool):
                 file.write_text(raw if isinstance(raw, str) else json.dumps(raw), encoding='utf-8'); editor.write(model.load(file), page)
                 return subprocess.check_output(['node', ROOT / 'tests/editor.cjs', page, tool], text=True, encoding='utf-8', timeout=45)
-            for kind, island in KINDS.items():
+            for kind, island in (KINDS | {'+' + k: v for k, v in BARS.items()}).items():
                 for face in ('down', 'left'):
                     with self.subTest(kind=kind, face=face):
                         raw = plan(island, face, **size(island)); m = parse(raw)
                         self.assertEqual(sorted(json.loads(run(raw, 'cabinetlist'))), sorted(map(list, joinery.prices(m.items[0], ROOT))))
-            for raw in (EXAMPLE.read_text(encoding='utf-8'), plan(KINDS['panel'], 'right', deep=900)):
+            for raw in (EXAMPLE.read_text(encoding='utf-8'), (ROOT / 'examples/bar-island.yaml').read_text(encoding='utf-8'), plan(KINDS['panel'], 'right', deep=900)):
                 saved = run(raw, 'island'); model.parse(model.read_yaml(saved), file)      # what the designer writes builds
 
 
