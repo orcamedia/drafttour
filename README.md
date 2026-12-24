@@ -1780,6 +1780,18 @@ new, or were left as they were. **Undo** takes it back.
 Room boundaries define floor regions. Walls, openings and independently annotated measurements
 stay in place. Check for overlaps with adjoining rooms and walls after moving a boundary.
 
+### Feet and inches
+
+Choose **ft / in** under **Units**, below the plan. Every field that takes a length then shows feet and inches, and so do
+the sizes on the plan and the messages. The browser remembers the choice. **m** does the same in metres.
+
+Type a length as you would write it: `5' 8 1/2"`, `5'8.5"`, `5 ft 8 in` or `3/4"`. A number alone is in inches, so `36`
+is three feet. You can always give another unit: `900 mm`, `90 cm` or `2.4 m`. The up and down arrows step by an inch,
+and by a foot with Shift.
+
+The plan itself stays in mm, and a size that you do not edit is not changed. Fields show the nearest 1/16". The CAD sheet
+and the tour give both units whatever you choose here. **Move increment** and the drawing grid stay in mm.
+
 ### Measure and place dimensions
 
 Choose **Measure** in the toolbar and tap two points. **Tape** shows the
@@ -1797,8 +1809,8 @@ Under **Dimensions** you can also choose a tool directly.
   **Undo point** removes the last corner. **Clear** or Escape ends the tool.
 - **Snap to plan** picks nearby corners and edges. Hold Alt to bypass it
   or Shift to keep a segment horizontal or vertical. The move increment
-  controls grid rounding. Choose mm, m or ft / in for the display. Area
-  uses square metres or square feet. Numeric edits and YAML use millimetres.
+  controls grid rounding. Readings follow **Units** below the plan. Area
+  uses square metres or square feet. The YAML uses millimetres.
 
 Tape and area readings are temporary. Placed dimensions are saved with this
 floor and appear in the tour and CAD output. Select a line and drag its body

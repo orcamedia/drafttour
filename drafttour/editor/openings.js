@@ -74,13 +74,13 @@ function openingProblem(o,key){
   }
   const at=(flat(o)?{at:flat(o)}:upright(o)).at, thick=!o.line&&['left','right'].includes(o.swing)?at[2]-at[0]:at[3]-at[1];
   if(o.height!==undefined&&onGlass(o)) return 'A door in a glass wall is as high as the doors of its floor';
-  if(o.height!==undefined&&(o.height<1800||o.height>M.ceil)) return 'The height must be from 1800 to the ceiling at '+M.ceil+' mm';
-  if(o.slide==='panel'&&thick<Math.max(90,44*doorPanels(o,thick)[1])) return `The wall is ${Math.round(thick)} mm thick. ${doorPanels(o,thick)[1]} tracks need ${Math.max(90,44*doorPanels(o,thick)[1])}`;
+  if(o.height!==undefined&&(o.height<1800||o.height>M.ceil)) return 'The height must be from 1800 mm to the ceiling at '+M.ceil+' mm';
+  if(o.slide==='panel'&&thick<Math.max(90,44*doorPanels(o,thick)[1])) return `The wall is ${Math.round(thick)} mm thick. ${doorPanels(o,thick)[1]} tracks need ${Math.max(90,44*doorPanels(o,thick)[1])} mm`;
   return '';
 }
 function openingFields(o){
   if(!['windows','doors'].includes(o.key)) return '';
-  const a=o.obj, wrong=openingProblem(a,o.key), num=(id,text,v,more='')=>`<label>${text}<input id="${id}" type="number" step="any" value="${v}" ${more}></label>`;
+  const a=o.obj, wrong=openingProblem(a,o.key), num=(id,text,v,more='')=>`<label>${text}<input id="${id}" type="number" data-mm step="any" value="${v}" ${more}></label>`;
   const pick=(id,text,list,value)=>`<label>${text}<select id="${id}">`+list.map(([k,t])=>`<option value="${k}"${String(k)===String(value)?' selected':''}>${t}</option>`).join('')+'</select></label>';
   let out='';
   if(o.key==='windows'){

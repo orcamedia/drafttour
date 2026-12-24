@@ -68,6 +68,83 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_feet_and_inches(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'
+            editor.write(model.load(root / 'projects/_starter/plan.yaml'), html)
+            browser = launch(runtime, drawn=True)
+            page = browser.new_page(viewport=dict(width=1280, height=850))
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(html.as_uri())                             # from an address, so that the browser keeps the choice
+            seen = lambda field: page.eval_on_selector(field, "e=>Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').get.call(e)")
+            def type_in(field, text):
+                page.fill(field, text)
+                page.press(field, 'Tab')
+            before = page.evaluate('yaml()')
+            page.evaluate("selected=records().find(o=>o.key==='items').id;refresh()")
+            page.select_option('#rulerUnits', 'ft')
+            self.assertEqual([seen('#w'), page.evaluate("$('w').valueAsNumber")], ["2' 11 7/16\"", 900])
+            expect(page.locator('#selection')).to_have_text("2' 11 7/16\" × 6' 6 3/4\"")
+            page.focus('#w')
+            page.press('#w', 'Tab')                              # looking at a field changes nothing
+            self.assertEqual(page.evaluate('yaml()'), before)
+            type_in('#w', "6' 2 1/2\"")
+            self.assertEqual([page.evaluate('current().obj.at'), seen('#w')], [[300, 600, 2192.3, 2600], "6' 2 1/2\""])
+            type_in('#w', '900 mm')
+            self.assertEqual(page.evaluate('yaml()'), before)
+            type_in('#w', 'wide')
+            expect(page.locator('#hint')).to_contain_text('That is not a length')
+            self.assertEqual([page.evaluate('yaml()') == before, seen('#w')], [True, "2' 11 7/16\""])
+            page.focus('#w')
+            page.press('#w', 'ArrowUp')                          # an inch
+            self.assertEqual(page.evaluate('current().obj.at[2]'), 1225.4)
+            page.click('#undo')
+
+            page.evaluate("selected=records().find(o=>o.key==='walls').id;refresh()")
+            self.assertEqual(page.get_attribute('#s-angle', 'type'), 'number')      # an angle is no length
+            type_in('#s-thick', "9'")
+            expect(page.locator('#hint')).to_have_text("Use 13/16\" to 6' 6 3/4\".")
+            page.click('#layer-rooms')
+            page.evaluate("selected=entries()[0].id;refresh()")
+            type_in('#m-width', "15'")
+            self.assertEqual(page.evaluate('current().box[2]-current().box[0]'), 4572)
+            self.assertIn("15' 0\" × ", page.inner_html('#drawing'))
+            page.click('#undo')
+            self.assertEqual(page.evaluate('yaml()'), before)
+
+            page.click('#layer-objects')
+            page.click('#cabNew')
+            expect(page.locator('#cabDialog')).to_contain_text('Width (ft in)')
+            type_in('#cabWidth', "5'")
+            expect(page.locator('#cabError')).to_have_text("Enter a width from 5' 10 7/8\" to 9' 10 1/8\".")
+            type_in('#cabWidth', "8'")
+            type_in('#cabSplash', 'high')                        # not taken for an empty field
+            expect(page.locator('#cabError')).to_contain_text('or leave it empty')
+            type_in('#cabSplash', '')
+            expect(page.locator('#cabError')).to_be_empty()
+            self.assertTrue(page.eval_on_selector('#cabRows [data-wide]', 'e=>e.scrollWidth<=e.clientWidth'))
+            page.click('#cabApply')
+            self.assertAlmostEqual(page.evaluate('current().w'), 2438.4, 6)
+            self.assertNotRegex(page.evaluate('yaml()'), r'\d\.\d{4}')               # no noise from sums in the plan
+            drawn = Path(folder) / 'plan.yaml'
+            drawn.write_text(page.evaluate('yaml()'), encoding='utf-8')
+            self.assertIn(2438.4, [round(i.w, 1) for i in model.load(drawn).items])
+
+            page.on('dialog', lambda box: box.accept())
+            page.reload()
+            self.assertEqual(page.input_value('#rulerUnits'), 'ft')                 # this computer keeps the choice
+            page.select_option('#rulerUnits', 'm')
+            page.evaluate("selected=records().find(o=>o.key==='items').id;refresh()")
+            type_in('#w', '1.2')
+            self.assertEqual(page.evaluate('current().w'), 1200)
+            page.select_option('#rulerUnits', 'mm')
+            self.assertEqual([page.get_attribute('#w', 'type'), page.input_value('#w')], ['number', '1200'])
+            expect(page.locator('#selection')).to_have_text('1200 × 2000 mm')
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_lighting(self):
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:

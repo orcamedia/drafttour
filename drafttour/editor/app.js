@@ -29,7 +29,7 @@ const records = () => Object.keys(types).flatMap(key => (plan[key] || []).map((o
 }));
 const current = () => entries().find(o => o.id===selected);
 function place(o,x,y,w=o.w,h=o.h) {
-  const box = [x,y,x+w,y+h];
+  const box = [x,y,x+w,y+h].map(v=>+v.toFixed(3)); // sizes in inches are not whole mm, and their sums are not exact
   if(o.points){
     const moved=o.points.map(p=>[p[0]+x-o.x,p[1]+y-o.y]);
     if(o.obj.path) o.obj.path=moved;
@@ -37,7 +37,7 @@ function place(o,x,y,w=o.w,h=o.h) {
     else o.obj.line=moved.flat();
   }
   else if(o.key==='walls') plan.walls[o.i]=box;
-  else if(o.obj.at.length===2) o.obj.at=[x+w/2,y+h/2];
+  else if(o.obj.at.length===2) o.obj.at=[x+w/2,y+h/2].map(v=>+v.toFixed(3));
   else o.obj.at=box;
 }
 // Reference images are immutable and may be large. Share them across undo states.
@@ -113,7 +113,7 @@ function fields(){
   const cabinetry=o.key==='items'&&cabinetRun(o.obj);
   const configurable=o.key==='items'&&typeof o.obj.model==='string';
   const point=configurable||o.points||o.obj.at?.length===2;
-  const numeric=(key,text)=>'<label>'+text+'<input type="number" id="'+key+'" value="'+o[key]+'" step="any"></label>';
+  const numeric=(key,text)=>'<label>'+text+'<input type="number" data-mm id="'+key+'" value="'+o[key]+'" step="any"></label>';
   $('fields').innerHTML='<div class="row">'+numeric('x','Left')+numeric('y','Top')+'</div>'+
     (point?'':'<div class="row">'+numeric('w','Width')+numeric('h','Depth')+'</div>')+
     (o.key!=='doors'||o.obj.passage?'':'<label>Opens<select id="opens">'+Object.entries(openings).map(([k,t])=>'<option value="'+k+'"'+(k===(o.obj.fold?'fold':o.obj.slide||'')?' selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
@@ -329,7 +329,7 @@ function draw(){
     sashInk()+curtainInk()+liftSymbols()+stairOverlay()+snapGuides(drag?.guides||[])+
     (firstPoint?`<circle cx="${firstPoint[0]}" cy="${firstPoint[1]}" r="${6/drawing.getScreenCTM().a}" fill="#d44d11"/>`:'')+
     (layer==='rooms'?'':plan.rooms.map(r=>label(...roomCentre(r),r.name)).join(''))+(layer==='dimensions'?'':notesInk())+
-    (measuring?measureOverlay():label(X/2,-span*.034,X+' mm')+label(-span*.059,Y/2,Y+' mm'))+
+    (measuring?measureOverlay():label(X/2,-span*.034,lengthText(X))+label(-span*.059,Y/2,lengthText(Y)))+
     (o?`<rect pointer-events="none" transform="rotate(${o.obj.angle||0} ${o.x+o.w/2} ${o.y+o.h/2})" x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="#00ae9726" stroke="#008977" stroke-width="3" vector-effect="non-scaling-stroke"/>`+shapeHandles(o):'')+groupInk(together)+reviewPins();
   if(ruler){
     drawing.insertAdjacentHTML('beforeend','<g id="rulerInk" pointer-events="none"></g>');
@@ -901,6 +901,7 @@ setupWallFinishes();
 setupRailings();
 setupOptions();
 setupRuler();
+setupUnits(()=>{draw();rulerPaint();if(current()?.dim)syncMeasure(current());});
 setupWalk();
 $('floor').onchange=e=>{floor=+e.target.value;selected='';tracing=false;firstPoint=null;show();};
 $('floor').replaceChildren(...models.map((m,i)=>new Option(m.title||'Floor '+(i+1),i)));

@@ -206,7 +206,7 @@ function syncWallFinish(o){
 }
 function wallFinishFields(o){
   const f=o.obj, kind=f.kind||'paint', colour=wallFinishKind(f)?.[1]||'#e9e2d6', own=()=>plan.wall_finishes[o.i];
-  const number=(name,id,v)=>'<label>'+name+'<input id="'+id+'" type="number" step="any" value="'+v+'"></label>';
+  const number=(name,id,v)=>'<label>'+name+'<input id="'+id+'" type="number" data-mm step="any" value="'+v+'"></label>';
   const pick=(id,list,now)=>'<select id="'+id+'">'+list.map(([v,text])=>'<option value="'+escapeText(v)+'"'+(v===now?' selected':'')+'>'+escapeText(text)+'</option>').join('')+'</select>';
   $('fields').innerHTML='<label>Finish'+pick('wfKind',Object.entries(WALL_FINISH.kinds).map(([k,v])=>[k,v[0]]),kind)+'</label>'+
     (kind==='wallpaper'?'<label>Pattern'+pick('wfPattern',[...Object.keys(WALL_FINISH.patterns).map(k=>[k,title(k)]),...(f.image?[['','Its own picture']]:[])],f.image?'':f.pattern||'stripes')+'</label>':'')+

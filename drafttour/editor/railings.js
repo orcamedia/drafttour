@@ -114,7 +114,7 @@ function syncRailing(o){
   (o.obj.line||[]).forEach((n,i)=>{if($('rl'+i)) $('rl'+i).value=n;});
 }
 function railingFields(o){
-  const number=(name,id,v)=>'<label>'+name+'<input id="'+id+'" type="number" step="any" value="'+v+'"></label>';
+  const number=(name,id,v)=>'<label>'+name+'<input id="'+id+'" type="number" data-mm step="any" value="'+v+'"></label>';
   const pick=(id,list,now)=>'<select id="'+id+'">'+list.map(([v,text])=>'<option value="'+escapeText(v)+'"'+(v===now?' selected':'')+'>'+escapeText(text)+'</option>').join('')+'</select>';
   const refuse=said=>{fields();$('hint').textContent=said;}, kinds=Object.entries(RAIL.types);
   const height=()=>{const v=$('rlHeight').valueAsNumber;return v>=RAIL.lowest&&v<=RAIL.highest?v:null;}, limits='A railing is from '+RAIL.lowest+' to '+RAIL.highest+' mm high';

@@ -252,7 +252,7 @@ function measureFields(o){
   if(layer==='wallfinish') return wallFinishFields(o);
   if(layer==='railings') return railingFields(o);
   if(o.room&&roomAspect!=='shape') return roomAspectPanel(o);
-  const input=k=>'<label>'+title(k)+'<input type="number" step="any" id="m-'+k+'"></label>';
+  const input=k=>'<label>'+title(k)+'<input type="number" data-mm step="any" id="m-'+k+'"></label>';
   const keys=Object.keys(measureValues(o));
   $('fields').innerHTML=(o.room?roomAspectRow()+roomFields(o.room):o.note?noteFields(o):'')+'<div class="numbers">'+keys.map(input).join('')+'</div>'+
     (layer==='outline'?outlineButtons(o):o.shape?'<p>Drag a corner handle to change the shape.</p>':o.room?'<div class="row"><button id="extend">Add part</button>'+(o.room.rects.length>1?'<button id="remove">Remove part</button>':'')+'</div>':
@@ -402,7 +402,7 @@ function measureOverlay(){
       const [x,y,b,d]=o.box,[u,v]=o.shape?roomCentre(o.room):middle(o.box);
       svg=(o.shape?`<polygon points="${o.shape.join(' ')}"`:`<rect x="${x}" y="${y}" width="${b-x}" height="${d-y}"`)+` stroke="${color}" stroke-width="${px*(active?3:1.5)}" fill="${color}" fill-opacity="${active ? .16 : .06}"/>`;
       if(roomAspect!=='shape') svg+=(active||roomAspect==='label'?'':note(u,v+24*px,o.name))+roomMarks(o,active,px); // the name, the tour or the camera in place of the sizes and the handles of the shape
-      else svg+=note(u,v,o.name)+note(u,v+16*px,Math.round(b-x)+' × '+Math.round(d-y)+' mm')+(ceilingNote(o.room)?note(u,v+32*px,ceilingNote(o.room)):'');
+      else svg+=note(u,v,o.name)+note(u,v+16*px,showLength(Math.round(b-x))+' × '+lengthText(Math.round(d-y)))+(ceilingNote(o.room)?note(u,v+32*px,ceilingNote(o.room)):'');
       if(!active||roomAspect!=='shape') return `<g data-id="${o.id}">${svg}</g>`;
       if(o.shape) o.shape.forEach(([i,j],k)=>{svg+=handle(i,j,'c'+k,'move');});
       else for(const [h,i,j,c] of [['n',u,y,'ns'],['s',u,d,'ns'],['e',b,v,'ew'],['w',x,v,'ew'],

@@ -207,7 +207,7 @@ function setOpeningWidth(o,wide){
 
 // Number fields and buttons for these shapes, below the position of the selected object.
 function shapeFields(o){
-  const field=(id,text,value,more='')=>`<label>${text}<input type="number" step="any" id="${id}" value="${tenth(value)}" ${more}></label>`;
+  const field=(id,text,value,more='')=>`<label>${text}<input type="number"${id==='s-angle'?'':' data-mm'} step="any" id="${id}" value="${tenth(value)}" ${more}></label>`;
   if(o.key==='doors'||o.key==='windows') return o.points?field('s-wide','Width',gapTo(...o.points)):'';
   if(o.key==='walls')return precisionFields(o,field);
   if(!o.points) return '';

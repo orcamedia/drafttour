@@ -129,7 +129,7 @@ function directPaint(){
       svg+='<path stroke="#ae4800" stroke-width="'+2*px+'" d="M'+(x-10*px)+' '+y+'h'+20*px+'M'+x+' '+(y-10*px)+'v'+20*px+'"/>';
       if(last&&gapTo(last,hover.at)>=1){
         const [u,v]=middle([...last,...hover.at]), long=tenth(gapTo(last,hover.at));
-        svg+='<text x="'+u+'" y="'+(v-10*px)+'" text-anchor="middle" font-family="Menlo,monospace" font-size="'+13*px+'" fill="#005f55" stroke="white" stroke-width="'+4*px+'" paint-order="stroke">'+long+'</text>';
+        svg+='<text x="'+u+'" y="'+(v-10*px)+'" text-anchor="middle" font-family="Menlo,monospace" font-size="'+13*px+'" fill="#005f55" stroke="white" stroke-width="'+4*px+'" paint-order="stroke">'+showLength(long)+'</text>';
         hint=long+' mm · '+hint;
       }
       if(hover.hit) hint=hover.hit+' · '+hint;
