@@ -25,7 +25,7 @@ VW, VH = 302, 277                                        # drawing area on the A
 
 def named(opts, key):
     """The units of a kitchen as a part of the block's name, such as _units-sink_unit-600. A number is a gap."""
-    return f'_{key}-' + '-'.join(map(cabinets.label, opts[key])) if key in opts and all(u[0] in LIBRARY for u in opts[key] if u[0]) else ''
+    return f'_{key}-' + '-'.join(map(cabinets.label, opts[key])) if key in opts and all(u[0] in LIBRARY or u[0] in cabinets.BOARDS for u in opts[key] if u[0]) else ''
 
 
 def fit(m):
@@ -282,19 +282,25 @@ def draw(m, out, stem, scale=None):
     errors = d2.audit().errors
     if errors:
         raise RuntimeError(f'The DXF has errors: {errors[:3]}')
-    fig = Figure(figsize=(420 / 25.4, 297 / 25.4), dpi=200, facecolor='white')      # A3, so 1 drawing unit prints as 1 mm
-    FigureCanvasAgg(fig)
-    ax = fig.add_axes((0, 0, 1, 1))
-    config = Configuration(background_policy=BackgroundPolicy.WHITE, lineweight_scaling=72 / 25.4, min_lineweight=.14)
-    Frontend(RenderContext(d2), MatplotlibBackend(ax, adjust_figure=False), config=config).draw_layout(d2.paperspace('A3 Sheet'))
-    ax.set(xlim=(0, 420), ylim=(0, 297), aspect='auto')
-    mark = getattr(m, 'brand', None) or {}
-    if mark.get('path'):
-        brand.stamp(ax, m, 324, 273, 11, most=30 if mark.get('firm') else 80)
+    fig = picture(d2, 'A3 Sheet', m)
     with matplotlib.rc_context({'pdf.fonttype': 42}):
         fig.savefig(pdf, metadata={'Creator': 'DraftTour'})
     fig.savefig(out / f'{stem}.png')
     return scale
+
+
+def picture(doc, name, m):
+    """A sheet of a drawing as a figure, with the firm's logo."""
+    fig = Figure(figsize=(420 / 25.4, 297 / 25.4), dpi=200, facecolor='white')      # A3, so 1 drawing unit prints as 1 mm
+    FigureCanvasAgg(fig)
+    ax = fig.add_axes((0, 0, 1, 1))
+    config = Configuration(background_policy=BackgroundPolicy.WHITE, lineweight_scaling=72 / 25.4, min_lineweight=.14, min_dash_length=.001)
+    Frontend(RenderContext(doc), MatplotlibBackend(ax, adjust_figure=False), config=config).draw_layout(doc.paperspace(name))
+    ax.set(xlim=(0, 420), ylim=(0, 297), aspect='auto')
+    mark = getattr(m, 'brand', None) or {}
+    if mark.get('path'):
+        brand.stamp(ax, m, 324, 273, 11, most=30 if mark.get('firm') else 80)
+    return fig
 
 
 def sheet(doc, m, scale, cx, cy):

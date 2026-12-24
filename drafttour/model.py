@@ -26,7 +26,7 @@ KEYS = dict(
     floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions items rooms labels dimensions '
           'context services fittings finishes wall_finishes stairs lifts', wall='path thickness height', stairs='at up shape turn width leave',
     door='at line thickness hinge swing slide fold double inset outside glass', window='at line thickness sill head glazed joints', hood='at sill head',
-    partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs computer drawers lamp angle model above fronts left right depth tall_depth corner splashback handles plinth under_lights', fitting='type at line length height along width depth drop surface material', service='type at line label',
+    partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs computer drawers lamp angle model above fronts left right island depth tall_depth corner splashback handles plinth under_lights top_panel', fitting='type at line length height along width depth drop surface material', service='type at line label height count amps',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness photo', dim='across down between offset line from mm suffix tour_only', label='text at height to',
     context='lines rects arcs', reference='image mm_per_px origin_px', start='at look', wall_finish='room line kind color from to pattern image scale rotation glow face')
 
@@ -45,6 +45,8 @@ SERVICES = {
     'hot': ('Hot water', 'Plumbing', 'line', 'HW'),
     'waste': ('Waste pipe', 'Plumbing', 'line', 'DW'),
 }
+# A point on a wall can have more: the least, the most, and which points take it
+POINTS = {'height': (0, 6000, ('outlet', 'switch', 'board', 'data', 'tap', 'drain', 'valve')), 'count': (1, 6, ('outlet', 'switch', 'data')), 'amps': (1, 125, ('outlet',))}
 # Services in the open under a ceiling without tiles, and beams: name, group on the drawings, code, then width and drop in mm when the plan gives none
 EXPOSED = {'duct': ('Air duct', 'Mechanical', 'AD', 300, 100), 'pipe': ('Pipe', 'Plumbing', 'PP', 60, 60), 'tray': ('Cable tray', 'Electrical', 'CT', 300, 250),
            'beam': ('Beam', 'Structure', 'BM', 200, 0)}
@@ -60,7 +62,7 @@ class PlanError(Exception):
 
 def linked(items):
     """The models that these items name as collection/id: those of a collection that was downloaded."""
-    runs = [q for o in items if isinstance(o, dict) for q in (o, o.get('left'), o.get('right')) if isinstance(q, dict)]
+    runs = [q for o in items if isinstance(o, dict) for q in (o, o.get('left'), o.get('right'), o.get('island')) if isinstance(q, dict)]
     named = [n for o in runs for k in ('model', 'above') for n in (o.get(k) if isinstance(o.get(k), list) else [o.get(k)])]
     named = [n.get('unit') if isinstance(n, dict) else n for n in named]
     return {n for n in named if isinstance(n, str) and packs.named(n)}
@@ -582,9 +584,14 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
                     if o[k].get('above') is not None:
                         more, side_above = models.row(o[k]['above'], home or path.parent); files |= more
                     sides[k] = side_row, side_above
+                if 'island' in o and 'model' in o['island']:
+                    more, side_row = models.row(o['island']['model'], home or path.parent); files |= more
+                    sides['back'] = side_row, None
             except models.ModelError as e:
                 bad.append(f'{w} ({t}): model: {e}'); continue
+            if wrong := next((e for a, b in ((row, above), *sides.values()) if (e := cabinets.misplaced(a) or cabinets.misplaced(b, True))), None): bad.append(f'{w} ({t}): {wrong}'); continue
             high = max(max(cabinets.tallest(a), cabinets.tallest(b, True)) for a, b in ((row, above), *sides.values()))
+            if 'top_panel' in o: high = max(high, 2220) + o['top_panel']
             if high and high + (o.get('above_floor') or 0) > m.ceiling + 1: bad.append(f'{w} ({t}): its units reach {high + (o.get("above_floor") or 0):g}, higher than the ceiling at {m.ceiling:g}'); continue
             if 'height' in o: bad.append(f'{w} ({t}): units in a row keep their own height, so leave height out'); continue
             absent |= {n: gone(f) for n, f in files.items() if isinstance(f, dict) and f.get('missing')}
@@ -652,6 +659,15 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             total, wide, k2 = sum(u[1] for u in row), b if r % 2 else a, 1
             for k in ('depth', 'tall_depth', 'corner', 'splashback', *cabinets.LOOK):
                 if k in o: opts[k] = o[k]
+            if 'island' in o:
+                back = sides.pop('back', None)
+                opts['island'] = {q: v for q, v in o['island'].items() if q != 'model'} | ({'units': back[0]} if back else {})
+                if wrong := cabinets.island_problem(wide, a if r % 2 else b, opts | dict(units=row)): bad.append(f'{w} ({t}): {wrong}'); continue
+                k1, k2 = cabinets.fit(wide, a if r % 2 else b, opts, dict(main=total) | ({'back': sum(u[1] for u in back[0])} if back else {}))
+                if back:
+                    opts['island']['units'] = [[n, round(v * k2, 1), *made] for n, v, *made in back[0]]
+                    if not .87 < k2 < 1.15: warn.append(f'{w} ({t}): the units at the back of the island are stretched to {k2:.0%} of their width. Both sides are as wide as the island')
+                wide = k1 * total
             if sides:
                 opts |= {k: {q: o[k][q] for q in ('overhang', 'depth') if q in o[k]} for k in sides}
                 k1, k2 = cabinets.fit(wide, a if r % 2 else b, opts, dict(main=total, **{k: sum(u[1] for u in q[0]) for k, q in sides.items()}))
@@ -997,6 +1013,10 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         label = o.get('label', '')
         if not isinstance(label, str) or len(label) > 48 or (label and not label.isprintable()):
             bad.append(f'{w}: label must be a single line of up to 48 printable characters')
+        for k, (low, most, takes) in POINTS.items():
+            if k not in o: continue
+            if o['type'] not in takes: bad.append(f'{w}: "{k}" is for {", ".join(takes)}')
+            elif not number(o[k]) or not low <= o[k] <= most or k == 'count' and o[k] != int(o[k]): bad.append(f'{w}: {k} must be {"a whole number" if k == "count" else "a number"} from {low} to {most}')
         m.services.append(o)
     m.explicit_lights = raw.get('fittings') is not None
     m.fittings = []

@@ -134,6 +134,9 @@ def kitchen(w, l, o):
         for q in cabinets.legs(w, l, o):
             for s in [*kitchen(q['w'], q['l'], dict(units=q['units'], tall=q['tall']))[2], line(-q['w'] / 2, -q['l'] / 2, -q['w'] / 2, q['l'] / 2), line(q['w'] / 2, -q['l'] / 2, q['w'] / 2, q['l'] / 2)]:
                 out.append(('c', *put(q, s[1], s[2]), s[3]) if s[0] == 'c' else ('p', [(*put(q, x, y), bulge) for x, y, bulge in s[1]], s[2]))
+        if 'island' in o:                                  # the cabinets under the worktop: their back, and their ends when those are closed
+            end, over, back, deep = cabinets.island(l, o); x = w / 2 - end
+            out += [line(-x, l / 2 - v, x, l / 2 - v) for v in dict.fromkeys((over, over + back)) if v]
         return 'A-JOINERY', [poly(*[(x, -z) for x, z in cabinets.ring(w, l, o)])], out
     out, x, front = [], -w / 2, l / 2 - o.get('tall', l)      # front: that of the tall cabinets, which can be deeper
     for name, wide, *made in o.get('units', []):
@@ -142,7 +145,7 @@ def kitchen(w, l, o):
         mid = (x0 + x) / 2
         if name == 'sink_unit': out += [rounded(mid - wide * .4, -l * .33, mid + wide * .4, l * .28, 40), ('c', mid, 0, 40)]
         if name == 'oven_unit' or made and made[0].get('with') in cabinets.HOBS: out += [('c', mid + wide * a, l * b, l * r) for a, b, r in ((-.23, -.18, .15), (.23, -.18, .125), (-.23, .2, .125), (.23, .2, .17))]
-        if name in cabinets.TALL: out += [line(x0, front, x, l / 2), line(x0, l / 2, x, front)]
+        if name in cabinets.TALL and name != 'side_panel': out += [line(x0, front, x, l / 2), line(x0, l / 2, x, front)]
     return 'A-JOINERY', [box(w, l)], out
 
 

@@ -504,6 +504,10 @@ function rowOf(obj,wide,deep){
   if(!Array.isArray(obj.model)) return {};
   const read=list=>list.map(cabinetUnit);
   const units=read(obj.model), fit=(list,k)=>list.map(([n,v,...made])=>[n,v*k,...made]);
+  if(obj.island){ // both sides are as wide as the island, without its closed ends
+    const {model,...island}=obj.island,inner=wide-2*islandParts({l:deep,island}).end,own=model&&read(model);
+    return {model:undefined,units:fit(units,inner/reach(units)),island:{...island,...(own&&{units:fit(own,inner/reach(own))})}};
+  }
   if(!obj.left&&!obj.right){
     const k=wide/reach(units);
     return {model:undefined,units:fit(units,k),above:obj.above&&fit(read(obj.above),k)};

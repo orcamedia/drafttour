@@ -10,6 +10,8 @@ const serviceColors={Electrical:'#99460c',Plumbing:'#1267a1',Lighting:'#733dac',
 const runsStraight=type=>type in DATA.exposed||['track','cove'].includes(type);
 // The width and drop a duct, pipe or tray has until the plan gives its own.
 const exposedSizes=type=>type in DATA.exposed?{width:DATA.exposed[type][3],drop:DATA.exposed[type][4]}:{};
+// What a point on a wall can have besides its place. With a height it is on the drawing of the kitchen wall behind it.
+const pointWords={height:'Height above floor',count:'Side by side',amps:'Amps'};
 let serviceTool=null;
 function editableLights(){
   return plan.fittings??M.fittings.map(({top,v,...f})=>v?{...f,along:'down'}:f);
@@ -100,9 +102,11 @@ function syncService(o){
 }
 function serviceFields(o){
   const pendant=o.obj.type==='pendant', sized=o.obj.type in DATA.exposed, air=o.obj.type==='aircon', hangs=air||o.obj.type==='track', can=o.obj.type==='downlight';
+  const own=Object.keys(DATA.wallPoints).filter(k=>DATA.wallPoints[k][2].includes(o.obj.type));
   const number=(name,id,v)=>'<label>'+name+'<input id="'+id+'" type="number" step="any" value="'+v+'"></label>';
   $('fields').innerHTML='<div class="serviceGrid">'+o.coords.map((n,i)=>number(['X','Y','End X','End Y'][i],'svc'+i,n)).join('')+'</div>'+
     (o.key==='services'?'<label>Circuit or note<input id="svcLabel" maxlength="48"></label>':'')+
+    (own.length?'<div class="serviceGrid">'+own.map(k=>number(pointWords[k],'svc'+title(k),o.obj[k]??'')).join('')+'</div>':'')+
     (pendant?'<div class="serviceGrid">'+number('Length','svcLength',o.obj.length??1200)+number('Height','svcHeight',o.obj.height??1950)+'</div><button id="svcTurn">Rotate pendant</button>':'')+
     (sized||hangs?'<div class="serviceGrid">'+(sized?number(o.obj.type==='pipe'?'Diameter':'Width','svcWidth',o.obj.width??exposedSizes(o.obj.type).width):'')+
       (o.obj.type==='duct'||o.obj.type==='beam'?number(o.obj.type==='beam'?'Depth (empty: as wide)':'Depth (empty: round)','svcDepth',o.obj.depth??''):'')+
@@ -119,6 +123,15 @@ function serviceFields(o){
   if(o.key==='services'){
     $('svcLabel').value=o.obj.label||'';
     $('svcLabel').onchange=()=>update({label:$('svcLabel').value.trim()});
+  }
+  for(const k of own){
+    const input=$('svc'+title(k)),[low,most]=DATA.wallPoints[k];
+    input.onchange=()=>{
+      const v=input.valueAsNumber,{[k]:gone,...rest}=o.obj;
+      if(input.value===''){edit(()=>{serviceList(o.key)[o.i]=rest;});return;}
+      if(!(v>=low&&v<=most)||k==='count'&&v%1){fields();$('hint').textContent='Use '+(k==='count'?'a whole number':'a number')+' from '+low+' to '+most+'.';return;}
+      update({[k]:v});
+    };
   }
   if(pendant){
     $('svcTurn').onclick=()=>update({along:o.obj.along==='down'?'across':'down'});

@@ -48,7 +48,7 @@ $('brand').hidden=!firm&&!logo;
 $('disclaimer').textContent=disclaimer;
 $('disclaimer').hidden=!disclaimer;
 if(data.pricing){
-  const c=estimateCosts(data.pricing,floors.flatMap(f=>f.items.map(item=>({...item,level:f.title}))));
+  const c=estimateCosts(data.pricing,floors.flatMap(f=>f.items.flatMap(item=>item.parts.map(([key,qty])=>({...item,key,qty,level:f.title})))));
   const card=$('estimate');
   card.hidden=false;
   card.append(element('h3',c.missing?'Partial project estimate':'Project estimate'),
@@ -75,9 +75,10 @@ floors.forEach((f,i)=>{
       const item=JSON.parse(key);
       const row=line(n+' × '+item.name,item.width+' × '+item.depth);
       if(data.pricing){
-        const price=data.pricing.prices[item.key];
-        row.firstChild.append(element('small',price==null?'Unpriced':
-          (data.pricing.currency||'USD')+' '+costText(Math.round(price*100))+' each · '+costText(n*Math.round(price*100))+' total'));
+        const known=item.parts.filter(([key])=>data.pricing.prices[key]!=null),missing=item.parts.length-known.length;
+        const each=known.reduce((sum,[key,qty])=>sum+Math.round(Math.round(data.pricing.prices[key]*100)*qty),0);
+        row.firstChild.append(element('small',!known.length?'Unpriced':
+          (data.pricing.currency||'USD')+' '+costText(each)+' each · '+costText(n*each)+' total'+(missing?' · '+missing+' of its '+item.parts.length+' parts unpriced':'')));
       }
       if(item.suggested) row.firstChild.append(element('small','Suggested'));
       card.append(row);

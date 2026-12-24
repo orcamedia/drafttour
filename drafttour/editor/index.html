@@ -231,7 +231,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #cabDialog{width:min(590px,96vw);padding:clamp(12px,4vw,24px)}
 #cabView{background:#edf3f4;border-radius:10px;padding:10px}
 #cabView{display:flex;gap:12px}#cabView svg+svg{flex:0 0 32%}#cabView svg{display:block;flex:1;min-width:0;height:clamp(98px,20dvh,180px)}
-#cabSides{display:flex;gap:5px;margin:10px 0}#cabSides[hidden],#cabJoin[hidden],#cabFreeRow[hidden],#cabColours label[hidden]{display:none}#cabSides button{flex:1;margin:0;padding:8px 4px}#cabSides button[aria-selected=true]{background:#155e56;color:#fff}
+#cabSides{display:flex;gap:5px;margin:10px 0}#cabSides[hidden],#cabJoin[hidden],#cabFreeRow[hidden],#cabTopRow[hidden],#cabWallRow[hidden],#cabDialog label[hidden],#cabColours label[hidden]{display:none}#cabSides button{flex:1;margin:0;padding:8px 4px}#cabSides button[aria-selected=true]{background:#155e56;color:#fff}
 #cabSize{display:block;margin:6px 0 12px}
 #cabRows>div,.cabLabels{display:grid;grid-template-columns:minmax(0,1.3fr) 68px 62px minmax(0,1fr) 34px 34px;gap:5px;align-items:center;margin-bottom:6px}
 #cabRows select,#cabRows button,#cabRows input{margin:0;padding:6px;height:42px;width:100%;min-width:0}
@@ -254,7 +254,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #costBody small{display:block}
 #costBody input{font-size:16px;min-width:0;min-height:40px;margin:4px 0;width:100%}
 #costFields{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:9px}
-#costBody #costShare{width:auto;min-height:auto;accent-color:#007769}
+#costBody #costShare,#costBody #costCabinets{width:auto;min-height:auto;accent-color:#007769}
 #costBody h3{font-size:15px;margin:16px 0 4px}
 .piecePrice{font-weight:600;color:#006b60}
 #costUnused label{display:grid;grid-template-columns:1fr minmax(100px,33%);gap:8px;align-items:center}
@@ -541,19 +541,19 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <dialog id="cabDialog" aria-labelledby="cabTitle"><form id="cabForm">
 <h2 id="cabTitle">Cabinetry designer</h2>
 <label>Start with a layout · changing this resets the run<select id="cabKind"><option value="kitchen">Kitchen</option><option value="cabinet">Bathroom vanity</option></select></label>
-<label>Shape<select id="cabShape"><option value="">Straight</option><option value="left">L · corner on the left</option><option value="right">L · corner on the right</option><option value="both">U · two corners</option></select></label>
+<label>Shape<select id="cabShape"><option value="">Straight</option><option value="left">L · corner on the left</option><option value="right">L · corner on the right</option><option value="both">U · two corners</option><option value="island">Island</option><option value="island2">Island · cabinets on both sides</option></select></label>
 <div id="cabView"></div><small id="cabSize" aria-live="polite"></small>
 <div class="row"><label>Width (mm)<input id="cabWidth" type="number" required step="any"></label><label>Depth (mm)<input id="cabDepth" type="number" required step="any"></label></div>
 <div id="cabJoin" class="row" hidden><label>Length of the sides (mm)<input id="cabLong" type="number" step="any"></label><label>Corner size (mm)<input id="cabCorner" type="number" step="any" placeholder="Closed corner"></label><label>Tall cabinets deep (mm)<input id="cabTall" type="number" step="any" placeholder="As the rest"></label></div>
-<div class="row"><label>Top of the cabinets (mm)<input id="cabTop" type="number" required step="any"></label><button type="button" id="cabCeil">Up to the ceiling</button></div>
-<p>Arrange from left to right, facing the cabinets. Wall units start at 1,500 mm.</p>
+<div id="cabTopRow" class="row"><label>Top of the cabinets (mm)<input id="cabTop" type="number" required step="any"></label><button type="button" id="cabCeil">Up to the ceiling</button></div>
+<p>Arrange from left to right, facing the cabinets.<span id="cabWallWord"> Wall units start at 1,500 mm.</span></p>
 <div id="cabSides" role="tablist" aria-label="Side of the kitchen" hidden></div>
-<div class="cabLabels"><small>Base unit</small><small>Width</small><small>Fronts</small><small>Above</small></div>
+<div class="cabLabels"><small>Base unit</small><small>Width</small><small>Fronts</small><small id="cabAboveWord">Above</small></div>
 <div id="cabRows"></div>
-<div id="cabFreeRow" class="row" hidden><label>Depth of this side (mm)<input id="cabSideDepth" type="number" step="any" placeholder="As the back"></label><label>Stands free, overhang (mm)<input id="cabFree" type="number" step="any" placeholder="Against the wall"></label></div>
+<div id="cabFreeRow" class="row" hidden><label id="cabSideDeep"><span id="cabSideWord">Depth of this side (mm)</span><input id="cabSideDepth" type="number" step="any" placeholder="As the back"></label><label><span id="cabFreeWord">Stands free, overhang (mm)</span><input id="cabFree" type="number" step="any" placeholder="Against the wall"></label><label id="cabEndsRow">Ends<select id="cabEnds"><option value="">Open</option><option value="panel">Panel</option><option value="waterfall">Waterfall</option></select></label></div>
 <div class="row"><button type="button" id="cabMore">+ Unit</button><button type="button" id="cabFit">Standard widths</button></div>
-<div class="row"><label>Splashback height (mm)<input id="cabSplash" type="number" step="any" placeholder="None"></label><label>Lights under wall cabinets<select id="cabLights"><option value="">None</option><option value="on">Strip of light</option></select></label></div>
-<div class="row"><label>Fronts<select id="cabHandles"><option value="">Black bars</option><option value="channel">Plain</option></select></label><label>Plinth height (mm)<input id="cabPlinth" type="number" step="any" placeholder="100"></label></div>
+<div id="cabWallRow" class="row"><label>Splashback height (mm)<input id="cabSplash" type="number" step="any" placeholder="None"></label><label>Lights under wall cabinets<select id="cabLights"><option value="">None</option><option value="on">Strip of light</option></select></label></div>
+<div class="row"><label>Fronts<select id="cabHandles"><option value="">Black bars</option><option value="channel">Plain</option></select></label><label>Plinth height (mm)<input id="cabPlinth" type="number" step="any" placeholder="100"></label><label id="cabBoardLabel">Board above (mm)<input id="cabPanel" type="number" step="any" placeholder="None"></label></div>
 <div id="cabColours"></div>
 <p id="cabError" role="alert"></p>
 <div id="cabActions" class="row"><button id="cabApply">Add to plan</button><button type="button" id="cabCancel">Cancel</button></div>
@@ -864,6 +864,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <p>Changing currency only changes the label. Tax and contingency each apply to priced furniture plus all three extra costs.</p>
 <h3>Furniture · all floors</h3>
 <p>One price per model, or per type for plan symbols and grouped units. Includes suggested pieces. Leave unknown prices blank. Enter 0 for items already owned.</p>
+<label id="costByCabinet"><input type="checkbox" id="costCabinets"> Price kitchens and fitted furniture by cabinet, and their worktops by the metre</label>
 <div class="costColumns"><small>Item / quantity</small><small>Unit price</small><span>Amount</span></div>
 <div id="costRows"></div>
 <details id="costLibrary"><summary>Price other library models</summary>
