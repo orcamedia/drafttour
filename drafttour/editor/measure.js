@@ -59,7 +59,7 @@ function shapedRoom(before,shape,whole=false){
     if(whole) room[key]=room[key].map((v,k)=>v+shape[0][k]-before.shape[0][k]);
     else if(!insideRing(shape,room[key])) room[key]=roomCentre(room,null);
   }
-  return room;
+  return whole?carryView(room,shape[0][0]-before.shape[0][0],shape[0][1]-before.shape[0][1]):room;
 }
 
 // A room with walls at an angle: move all of it, or one corner.
@@ -130,6 +130,7 @@ function setBox(o,box){
         room[key]=o.room[key].map((n,k)=>n+box[k]-o.box[k]);
       }
     }
+    if(o.room.rects.length===1){plan.rooms[o.i]=carryView(room,box[0]-o.box[0],box[1]-o.box[1]);return true;}
   }
   plan.rooms[o.i]=room;
   return true;
@@ -157,6 +158,7 @@ function shiftMeasure(o,handle,dx,dy){
   if(layer==='wallfinish') return shiftWallFinish(o,handle,dx,dy);
   if(layer==='railings') return shiftRailing(o,handle,dx,dy);
   if(layer==='outline') return shiftOutline(o,dx,dy);
+  if(o.room&&ROOM_MARKS.includes(handle)) return shiftRoomMark(o,handle,dx,dy);
   if(o.shape){
     const corner=/^c\d+$/.test(handle||'')?Number(handle.slice(1)):null;
     return setShape(o,o.shape.map((p,i)=>corner===null||corner===i?[p[0]+dx,p[1]+dy]:p),corner===null);
@@ -249,11 +251,12 @@ function measureFields(o){
   if(layer==='services')return serviceFields(o);
   if(layer==='wallfinish') return wallFinishFields(o);
   if(layer==='railings') return railingFields(o);
+  if(o.room&&roomAspect!=='shape') return roomAspectPanel(o);
   const input=k=>'<label>'+title(k)+'<input type="number" step="any" id="m-'+k+'"></label>';
   const keys=Object.keys(measureValues(o));
-  $('fields').innerHTML=(o.room?roomFields(o.room):o.note?noteFields(o):'')+'<div class="numbers">'+keys.map(input).join('')+'</div>'+
+  $('fields').innerHTML=(o.room?roomAspectRow()+roomFields(o.room):o.note?noteFields(o):'')+'<div class="numbers">'+keys.map(input).join('')+'</div>'+
     (layer==='outline'?outlineButtons(o):o.shape?'<p>Drag a corner handle to change the shape.</p>':o.room?'<div class="row"><button id="extend">Add part</button>'+(o.room.rects.length>1?'<button id="remove">Remove part</button>':'')+'</div>':
-      o.note?noteButtons(o):'<button id="remove">Delete dimension</button>')+(o.room?ceilingFields(o.room):'');
+      o.note?noteButtons(o):'<button id="remove">Delete dimension</button>')+(o.room?ceilingFields(o.room)+'<button id="r-delete" class="aspectEnd">Delete room</button>':'');
   syncMeasure(o);
   for(const key of keys) $('m-'+key).onchange=()=>{
     const q=current(), values=measureValues(q), value=$('m-'+key).valueAsNumber;
@@ -287,7 +290,7 @@ function measureFields(o){
   };
   if(layer==='outline') return wireOutline();
   if(o.note) return wireNote();
-  if(o.room){wireRoom(o);wireCeiling(o);}
+  if(o.room){wireRoom(o);wireCeiling(o);wireRoomAspect(o);}
   if(o.shape) return;
   if(o.room) $('extend').onclick=()=>edit(()=>{
     const q=current(),[x,y,b,d]=q.box;
@@ -304,7 +307,7 @@ function measureFields(o){
     }else{plan.dimensions.splice(q.i,1);selected='';}
   });
 }
-const measureError=o=>layer==='railings'?railingHint:layer==='wallfinish'?wallFinishHint:layer==='services'?'Use distinct endpoints, straight light runs over 100 mm or panels over 200 × 100 mm. An LED ceiling needs 600 mm each way, and a raised middle of 400 mm inside its border':layer==='outline'?outlineError:o.room?'Keep a positive rectangle inside the footprint':o.note?noteError:'Use distinct endpoints and a positive length';
+const measureError=o=>layer==='railings'?railingHint:layer==='wallfinish'?wallFinishHint:layer==='services'?'Use distinct endpoints, straight light runs over 100 mm or panels over 200 × 100 mm. An LED ceiling needs 600 mm each way, and a raised middle of 400 mm inside its border':layer==='outline'?outlineError:o.room?(ROOM_MARKS.includes(drag?.handle)?roomMarkError:'Keep a positive rectangle inside the footprint'):o.note?noteError:'Use distinct endpoints and a positive length';
 let dimPadding=0;
 function fitDimensions(){
   dimPadding=span*.12;
@@ -353,6 +356,7 @@ function layerUI(){
   if(layer!=='objects'&&pickingSeveral) setSeveral(false);
   $('dimTools').hidden=layer!=='dimensions';
   $('roomTools').hidden=layer!=='rooms';
+  if(layer!=='rooms') roomAspect='shape';
   $('findRooms').disabled=!plan.walls.length;
   $('outlineTools').hidden=layer!=='outline';
   $('heading').textContent=layer==='railings'?'Balconies and railings':layer==='wallfinish'?'Wall finishes':layer==='services'?'Building services':layer==='objects'?'Plan objects':layer==='rooms'?'Room boundaries':layer==='outline'?'Outer footprint':'Dimensions';
@@ -362,7 +366,7 @@ function layerHint(){
   if(layer==='wallfinish') return 'Select a finish to change it · Drag its ends along the wall';
   if(layer==='railings') return 'Select a balcony or a railing to change it · Drag the ends of a railing you drew';
   if(walking&&layer==='objects') return walkHint;
-  return layer==='outline'?'Drag an edge or a corner of the building':layer==='rooms'?'Drag a room or resize with the handles · Walls stay fixed':
+  return layer==='outline'?'Drag an edge or a corner of the building':layer==='rooms'?roomHint():
     layer==='dimensions'?'Drag a line or a note to move it, or an endpoint to change a length':
     'Drag an object to move · Shift-click to select several · Drag empty space to pan';
 }
@@ -397,9 +401,11 @@ function measureOverlay(){
     if(o.room){
       const [x,y,b,d]=o.box,[u,v]=o.shape?roomCentre(o.room):middle(o.box);
       svg=(o.shape?`<polygon points="${o.shape.join(' ')}"`:`<rect x="${x}" y="${y}" width="${b-x}" height="${d-y}"`)+` stroke="${color}" stroke-width="${px*(active?3:1.5)}" fill="${color}" fill-opacity="${active ? .16 : .06}"/>`;
-      svg+=note(u,v,o.name)+note(u,v+16*px,Math.round(b-x)+' × '+Math.round(d-y)+' mm')+(ceilingNote(o.room)?note(u,v+32*px,ceilingNote(o.room)):'');
-      if(active&&o.shape) o.shape.forEach(([i,j],k)=>{svg+=handle(i,j,'c'+k,'move');});
-      else if(active) for(const [h,i,j,c] of [['n',u,y,'ns'],['s',u,d,'ns'],['e',b,v,'ew'],['w',x,v,'ew'],
+      if(roomAspect!=='shape') svg+=(active||roomAspect==='label'?'':note(u,v+24*px,o.name))+roomMarks(o,active,px); // the name, the tour or the camera in place of the sizes and the handles of the shape
+      else svg+=note(u,v,o.name)+note(u,v+16*px,Math.round(b-x)+' × '+Math.round(d-y)+' mm')+(ceilingNote(o.room)?note(u,v+32*px,ceilingNote(o.room)):'');
+      if(!active||roomAspect!=='shape') return `<g data-id="${o.id}">${svg}</g>`;
+      if(o.shape) o.shape.forEach(([i,j],k)=>{svg+=handle(i,j,'c'+k,'move');});
+      else for(const [h,i,j,c] of [['n',u,y,'ns'],['s',u,d,'ns'],['e',b,v,'ew'],['w',x,v,'ew'],
         ['nw',x,y,'nwse'],['ne',b,y,'nesw'],['se',b,d,'nwse'],['sw',x,d,'nesw']]) svg+=handle(i,j,h,c+'-resize');
     }else if(o.note) svg=noteOverlay(o,active,px,handle);
     else if(o.dim.between){

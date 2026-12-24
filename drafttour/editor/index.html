@@ -102,7 +102,9 @@ footer{min-height:0;font-size:10px}aside{padding:10px}}
 #stage.split #model,#stage.split #walkUI{left:46%;width:54%;top:0}
 #stage.split #model{background:linear-gradient(#a6cadd,#fffaf1);border-left:2px solid white}
 #walkUI{pointer-events:none;padding:10px;color:#153748}
-.walkTop{display:flex;gap:6px;align-items:center}
+.walkTop{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.aspects{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-bottom:12px}.aspects button{min-height:32px;padding:5px 2px;font-size:13px}.aspects button[aria-pressed=true]{background:#16495a;color:white;border-color:#16495a}
+#fields .aspectEnd{width:100%;margin-top:14px}#fields .aspectLine{display:flex;align-items:center;gap:6px;margin:6px 0}#fields .aspectNote{margin:8px 0;font-size:13px;color:#4a6272}
 #walkUI button,#walkUI select{pointer-events:auto;margin:0;font-size:13px;box-shadow:0 2px 7px #152a4325}
 #jump{max-width:180px;flex:1}
 #placeView{white-space:nowrap;padding:6px}
@@ -664,7 +666,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div id="stage" tabindex="0" role="group" aria-label="Plan workspace. Arrow keys move a selection. Escape cancels a drag or clears selection."><svg id="drawing" xmlns="http://www.w3.org/2000/svg" aria-label="Editable floor plan"></svg><canvas tabindex="0" aria-label="3D cutaway, drag to orbit" id="model" hidden></canvas>
 <svg id="pieceGhost" hidden aria-hidden="true"></svg>
 <div id="walkUI" hidden>
-<div class="walkTop"><select id="jump" aria-label="Go to room"></select><button id="placeView" aria-pressed="false">Set position</button></div>
+<div class="walkTop"><select id="jump" aria-label="Go to room"></select><button id="placeView" aria-pressed="false">Set position</button><select id="viewFor" aria-label="Use this view"></select></div>
 <button id="crossLevel" hidden>Use stairs</button><div id="location" role="status"></div>
 <div class="pad" aria-label="Walk controls">
 <button id="KeyW" aria-label="Forward">↑</button><button id="KeyA" aria-label="Step left">←</button>
@@ -840,7 +842,9 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div id="selection"></div><select id="objects" aria-label="Select an object"></select>
 <button id="pickSeveral" aria-pressed="false">Select several</button>
 <div id="fields"></div><hr>
-<div id="roomTools" hidden><button id="findRooms" style="width:100%">Find rooms</button>
+<div id="roomTools" hidden><button id="addRoom" style="width:100%">Add a room</button>
+<small style="display:block;margin:8px 0 14px">A square to drag and size, for a space that the walls do not close off.</small>
+<button id="findRooms" style="width:100%">Find rooms</button>
 <small style="display:block;margin-top:8px">Fits the rooms to the walls as they are now. Names stay.</small><hr></div>
 <div id="outlineTools" hidden>
 <label class="magnet"><input type="checkbox" id="follow" checked>Walls, rooms and dimensions follow</label>
