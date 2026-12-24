@@ -1,7 +1,7 @@
 """Railings: on the open sides of a balcony or terrace, and wherever a plan draws one.
 
-A room marked as a balcony gets a railing along each of its sides that lies on the edge of the building with no wall
-on it. The editor finds the same pieces with drafttour/editor/railings.js: keep the two alike.
+A room marked as a balcony gets a railing along each of its sides that lies on the edge of the building with no wall,
+column, door or window on it. The editor finds the same pieces with drafttour/editor/railings.js: keep the two alike.
 """
 import math
 
@@ -73,7 +73,8 @@ def open_sides(outline, edges, blockers):
             off = [(v[0] - a[0]) * inn[0] + (v[1] - a[1]) * inn[1] for v in (p, q)]
             if min(off) < -NEAR or max(off) > NEAR: continue
             t = sorted((v[0] - a[0]) * u[0] + (v[1] - a[1]) * u[1] for v in (p, q))
-            if min(L, t[1]) - max(0, t[0]) > 1: spans.append([max(0, t[0]), min(L, t[1])])
+            lo, hi = (0 if t[0] <= NEAR else t[0]), (L if t[1] >= L - NEAR else t[1])     # a room that stops just short of a corner of the building has its railing reach it
+            if hi - lo > 1: spans.append([lo, hi])
         spans = merge(spans)
         c = (a[0] + inn[0] * INSET, a[1] + inn[1] * INSET)
         for ring in blockers if spans else []:

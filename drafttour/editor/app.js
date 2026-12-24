@@ -79,6 +79,7 @@ function restore(from,to){
 function show(){
   serviceTool=null; // after all or floor changed
   wallFinishTool=null;wallFinishSeen=null;
+  railTool=null;
   syncShapes();
   if(libraryOpen) showFurniture(false);
   const changed=M!==models[floor];
@@ -195,7 +196,7 @@ function refresh(){
   layerUI();
   settleHolds();
   holdButtons();
-  $('objects').replaceChildren(new Option(layer==='wallfinish'?'Select a wall finish':layer==='rooms'?'Select a room':layer==='outline'?'Select an edge or corner':layer==='dimensions'?'Select a dimension':'Select an object',''),...entries().filter(o=>layer!=='objects'||!isHeld(o.key)).map(o=>new Option(o.name,o.id)));
+  $('objects').replaceChildren(new Option(layer==='railings'?'Select a balcony or a railing':layer==='wallfinish'?'Select a wall finish':layer==='rooms'?'Select a room':layer==='outline'?'Select an edge or corner':layer==='dimensions'?'Select a dimension':'Select an object',''),...entries().filter(o=>layer!=='objects'||!isHeld(o.key)).map(o=>new Option(o.name,o.id)));
   $('objects').value=selected;
   fields();
   draw();
@@ -265,7 +266,7 @@ function draw(){
     <polygon points="${M.outline.join(' ')}" fill="white" stroke="#9badb9" stroke-width="12"/>
     <rect x="${-span*5}" y="${-span*5}" width="${span*11}" height="${span*11}" fill="url(#grid)"/>`+
     referenceLayer()+
-    structureSymbols()+
+    structureSymbols()+railingInk()+
     `<g opacity="${measuring ? .38 : 1}" pointer-events="${measuring?'none':'auto'}">`+
     list.filter(q=>!isHidden(q.key)).map(q=>!measuring&&isLocked(q.key)?`<g opacity=".5" pointer-events="none">${symbol(q)}</g>`:`<g data-id="${q.id}"><title>${q.name}</title>${symbol(q)}</g>`).join('')+'</g>'+
     liftSymbols()+stairOverlay()+snapGuides(drag?.guides||[])+
@@ -298,6 +299,7 @@ drawing.onpointerdown=e=>{
   if(tracing) return tracePoint(point(e));
   if(serviceTool&&layer==='services')return servicePick(e);
   if(wallFinishTool&&layer==='wallfinish') return wallFinishPick(e);
+  if(railTool&&layer==='railings') return railPick(e);
   if(ruler)return rulerPick(e);
   if(directTool) return directPick(e);
   const pin=review&&e.target.closest?.('[data-comment]');
@@ -428,7 +430,7 @@ function section(now,before,text){ // the settings of a plan or of one floor, re
     const names=now.rooms.map(r=>String(r.name)), kept=now.wall_finishes.filter(f=>names.includes(String(f.room)));
     if(kept.length!==now.wall_finishes.length) now={...now,wall_finishes:kept};
   }
-  for(const key of [...Object.keys(types),'outline','rooms','dimensions','columns','hoods','cladding','labels','stairs','lifts','services','fittings','context','start','wall_finishes']){
+  for(const key of [...Object.keys(types),'outline','rooms','dimensions','columns','hoods','cladding','labels','stairs','lifts','services','fittings','context','start','wall_finishes','railings']){
     if(now[key]===undefined||JSON.stringify(now[key])===JSON.stringify(before[key])) continue;
     const rows=Array.isArray(now[key])&&key!=='outline'?now[key].map(o=>'  - '+JSON.stringify(o)):null;
     parts[key]=key+':'+(rows?.length?'\n'+rows.join('\n'):' '+JSON.stringify(now[key]))+'\n';
@@ -531,7 +533,7 @@ function sceneObjects(live){
 function makeModel(live=walking){
   const T=THREE, scene=new T.Scene();
   const {items,windows,doors}=sceneObjects(live), wallFinishes=wallFinishData(live?Infinity:1050);       // the cutaway stops at its low walls
-  const building=buildScene(T,{...M,wallFinishes,palette:all.palette||{},items:ownItems(items,doors,M.doorH,all.palette),plan:[],fullWalls:[],lowWalls:[],doors,windows,solid:boxWalls(),lifts:live?liftData():[],
+  const building=buildScene(T,{...M,wallFinishes,railings:railingData(),palette:all.palette||{},items:ownItems(items,doors,M.doorH,all.palette),plan:[],fullWalls:[],lowWalls:[],doors,windows,solid:boxWalls(),lifts:live?liftData():[],
     rises:live?[...(M.rises||[]),...openShafts()]:[],open:[],fittings:hangFittings(),hoods:live?M.hoods:[],slab:null});
   const mats=new Map();
   function mesh(geo,mat){
@@ -569,7 +571,7 @@ function makeModel(live=walking){
   };
   for(const part of M.floor) sheet(part,0,'floor');
   if(live){
-    for(const room of plan.rooms) if(!plan.finishes?.floor&&room.floor==='tile') for(const ring of roomRings(room)) sheet([ring],.002,'tile');
+    for(const room of plan.rooms) if(!plan.finishes?.floor&&roomTiled(room)) for(const ring of roomRings(room)) sheet([ring],.002,'tile');
     for(const part of M.roof) sheet(part,M.ceil/1000,'ceil');
     for(const {polys,plane} of M.tops||[]) for(const part of polys) sheet(part,0,'ceil',plane);
     for(const {polys,top} of M.open||[]) for(const part of polys) sheet(part,top/1000,'ceil');
@@ -759,6 +761,7 @@ window.addEventListener('keydown',e=>{
     }
   }
   if(e.key==='Escape'&&serviceTool){$('serviceStop').click();return;}
+  if(e.key==='Escape'&&railTool){$('rlStop').click();return;}
   if(e.key==='Escape'&&tracing){tracing=false;firstPoint=null;refresh();$('hint').textContent=layerHint();return;}
   if(drag){
     if(e.key==='Escape') finishDrag(true);
@@ -822,6 +825,7 @@ setupRenders();
 setupLayers();
 setupServices();
 setupWallFinishes();
+setupRailings();
 setupOptions();
 setupRuler();
 setupWalk();

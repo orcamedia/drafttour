@@ -791,12 +791,12 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     m.railings = []
     stands = [[[a, b], [c, b], [c, e], [a, e]] for a, b, c, e in m.walls + [[x - cw / 2, d - cl / 2, x + cw / 2, d + cl / 2] for x, d, cw, cl in m.columns]] + [railings.band(q[:2], q[2:], t) for q, t in m.slants]
     stands += [[list(p) for p in g.exterior.coords[:-1]] for g in [shape_of(w) for w in m.windows] + [d.pose.poly(d.hole) if d.pose else box(*d.hole) for d in m.doors]]     # a window or a door in an open side stands in its place
+    open_sides = lambda rooms: railings.open_sides([list(p) for p in raw['outline']], [(p, q) for r in rooms for ring in r.polys for p, q in zip(ring, ring[1:] + ring[:1])], stands)
     for kind in sorted({r.railing for r in m.rooms if r.railing}):
-        edges = [(p, q) for r in m.rooms if r.railing == kind for ring in r.polys for p, q in zip(ring, ring[1:] + ring[:1])]
-        found = railings.open_sides([list(p) for p in raw['outline']], edges, stands)
-        m.railings += [NS(type=kind[0], height=kind[1], path=p) for p in found]
-        for r in m.rooms:
-            if r.railing == kind and not any(r.U.distance(LineString(p)) < railings.NEAR + railings.INSET for p in found):
+        alike = [r for r in m.rooms if r.railing == kind]  # together, so that the railing of two balconies side by side is one
+        m.railings += [NS(type=kind[0], height=kind[1], path=p) for p in open_sides(alike)]
+        for r in alike:
+            if not open_sides([r]):
                 warn.append(f'room "{r.name}": none of its sides is open at the edge of the building, so it has no railing. Draw one under railings, or write balcony: none')
     for i, o in enumerate(raw.get('railings') or []):
         w = f'railing {i + 1}'

@@ -23,10 +23,10 @@ footer{border-top:1px solid #d5dfe5;background:#f8fafc}
 #drawing.ruling,#drawing.ruling [data-id]{cursor:crosshair}
 .serviceGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 #serviceButtons button{font-size:13px;min-height:42px;text-align:left;padding:6px;overflow-wrap:anywhere}
-#serviceButtons button[aria-pressed=true],#finishTools button[aria-pressed=true]{background:#e0f5ee;border-color:#007763}
+#serviceButtons button[aria-pressed=true],#finishTools button[aria-pressed=true],#railTools button[aria-pressed=true]{background:#e0f5ee;border-color:#007763}
 #serviceButtons b{display:inline-block;min-width:22px}
-#servicePrompt,#wfPrompt{color:#00675e;font-weight:600}
-#serviceCount,#wfCount{display:block;margin:10px 0 14px}
+#servicePrompt,#wfPrompt,#rlPrompt{color:#00675e;font-weight:600}
+#serviceCount,#wfCount,#rlCount{display:block;margin:10px 0 14px}
 #serviceStop{width:100%;margin-bottom:8px}
 #dimTools .rulerGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #dimTools button{white-space:normal;min-height:42px;padding:7px 4px}
@@ -804,7 +804,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div id="scaleFix" style="margin-top:8px" hidden><label>True length of the selected wall (mm)<input id="trueLength" type="number" min="1" step="any"></label><button id="correctScale">Correct scale</button></div><hr></div>
 <div class="layers" role="group" aria-label="Edit layer">
 <button id="layer-objects">Objects</button><button id="layer-rooms">Rooms</button><button id="layer-dimensions">Dimensions</button><button id="layer-outline">Footprint</button>
-<button id="layer-services">Services</button><button id="layer-wallfinish">Wall finishes</button>
+<button id="layer-services">Services</button><button id="layer-wallfinish">Wall finishes</button><button id="layer-railings">Balconies</button>
 </div><h2 id="heading">Plan objects</h2><div id="serviceTools" hidden>
 <label>Show systems<select id="serviceGroup"><option value="">All systems</option><option>Electrical</option><option>Plumbing</option><option>Lighting</option><option>Mechanical</option><option>Structure</option></select></label>
 <div id="serviceButtons" class="serviceGrid"></div>
@@ -814,6 +814,10 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="serviceGrid"><button id="wf-room" aria-pressed="false">Whole room</button><button id="wf-wall" aria-pressed="false">One wall</button></div>
 <p id="wfPrompt" role="status"></p><button id="wfStop">Cancel</button>
 <small id="wfCount"></small><hr></div>
+<div id="railTools" hidden>
+<div class="serviceGrid"><button id="rl-deck" aria-pressed="false">Balcony</button><button id="rl-draw" aria-pressed="false">Railing</button></div>
+<p id="rlPrompt" role="status"></p><button id="rlStop">Cancel</button>
+<small id="rlCount"></small><hr></div>
 <div id="dimTools" hidden>
 <div class="rulerGrid" role="group" aria-label="Measure on plan">
 <button id="ruler-tape">Tape</button><button id="ruler-area">Area</button>

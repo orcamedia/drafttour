@@ -1,0 +1,45 @@
+# Measurements in millimetres. A room with balcony: gets a railing on each of its sides that lies open at the edge of the building.
+name: Sea view flat
+ceiling: 2800
+outline: [[0, 0], [11000, 0], [11000, 8000], [0, 8000]]
+walls:
+  - [0, 0, 11000, 150]
+  - [0, 0, 150, 5500]
+  - [10850, 0, 11000, 5500]
+  - [0, 5350, 11000, 5500]              # between the rooms and the balconies
+  - [6500, 150, 6620, 5350]
+doors:
+  - {at: [1500, 0, 2400, 150], hinge: left, swing: down, outside: true}
+  - {at: [6500, 1200, 6620, 2100], hinge: top, swing: right}
+  - {at: [800, 5350, 3200, 5500], hinge: left, swing: down, slide: panel}       # glass doors to the balcony
+  - {at: [7400, 5350, 9800, 5500], hinge: left, swing: down, slide: panel}      # and to the terrace
+windows:
+  - {at: [10850, 1800, 11000, 3600], sill: 900, head: 2200}
+  - {at: [4300, 5350, 6100, 5500], sill: 300, head: 2400}
+rooms:
+  - {name: Living room, rects: [[150, 150, 6500, 5350]]}
+  - {name: Bedroom, rects: [[6620, 150, 10850, 5350]]}
+  # Glass on the two open sides, around the corner of the building. It keeps the ceiling of the flat
+  - {name: Balcony, rects: [[0, 5500, 4000, 8000]], balcony: glass}
+  # A low wall with glass on it, 1200 high, and nothing overhead
+  - {name: Terrace, rects: [[4120, 5500, 11000, 8000]], balcony: parapet_glass, railing_height: 1200, ceiling: sky}
+railings:
+  # One that no edge of the building gives: upright bars between the balcony and the terrace
+  - {line: [4060, 5500, 4060, 7940], type: bars}
+items:
+  - {type: sofa, model: lagoon_sectional, at: [3000, 3900], face: up}
+  - {type: coffee_table, model: lagoon_coffee_table, at: [3000, 2500]}
+  - {type: bed, model: lagoon_platform_bed, at: [8700, 1300], face: down}
+  - {type: table, model: lagoon_bistro_table, at: [1500, 6900]}
+  - {type: chair, model: lagoon_lounge_chair, at: [700, 6900], face: right}
+  - {type: chair, model: lagoon_lounge_chair, at: [2300, 6900], face: left}
+  - {type: plant, model: lagoon_potted_palm, at: [3500, 7450]}
+  - {type: bench, model: lagoon_sun_lounger, at: [5300, 6700], face: down}
+  - {type: bench, model: lagoon_sun_lounger, at: [6400, 6700], face: down}
+  - {type: decor, model: lagoon_terrace_parasol, at: [8700, 6700]}
+  - {type: table, model: lagoon_bistro_table, at: [8700, 6700]}
+  - {type: chair, model: lagoon_dining_chair, at: [7950, 6700], face: right}
+  - {type: chair, model: lagoon_dining_chair, at: [9450, 6700], face: left}
+  - {type: plant, model: lagoon_potted_palm, at: [10350, 7400]}
+start: {at: [3000, 1500], look: [3000, 6000]}
+tour: [Living room, Balcony, Terrace, Bedroom]

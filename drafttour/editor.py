@@ -4,7 +4,7 @@ from pathlib import Path
 
 import yaml
 
-from . import cabinets, firm, model, models, packs, parametric, wall_finishes, web, workspace
+from . import cabinets, firm, model, models, packs, parametric, railings, wall_finishes, web, workspace
 from .symbols import SYMBOLS, svg
 
 HERE = Path(__file__).parent
@@ -53,6 +53,7 @@ def write(m, out, studio=None, home=None, profile=None):
     data['cabinetRules'] = dict(limits=cabinets.LIMITS, split=cabinets.SPLIT, towers=cabinets.TOWERS, colours=cabinets.COLOURS, filler=cabinets.FILLER, boards=cabinets.BOARDS, hob=cabinets.HOB, joined=cabinets.JOINED, low=cabinets.LOW, ends=cabinets.ENDS)
     data['furnitureRules'] = dict(limits=parametric.LIMITS, families=parametric.FAMILIES, finishes=parametric.FINISHES, door=parametric.DOOR)
     data['floorKeys'] = model.KEYS['floor'].split()
+    data['railings'] = dict(types=railings.TYPES, words=railings.WORDS, width=railings.WIDTH, height=railings.HEIGHT, lowest=railings.LOWEST, highest=railings.HIGHEST, inset=railings.INSET, near=railings.NEAR, short=railings.SHORT)
     data['wallFinishes'] = dict(kinds=wall_finishes.KINDS, flat=list(wall_finishes.FLAT), patterns=wall_finishes.PATTERNS, glow=wall_finishes.GLOW, near=wall_finishes.NEAR, inside=wall_finishes.INSIDE)
     if options:
         data['designs'] = options

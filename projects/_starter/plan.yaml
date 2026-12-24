@@ -149,6 +149,12 @@ rooms:                           # size: put ~ before a side that was not writte
   - {name: Bathroom, rects: [[5000, 150, 7850, 2400]], size: [2850, ~2250], floor: tile, stand: [5900, 1900], look: [6600, 200]}
   - {name: Bedroom, short: Bed, brightness: 1.35, rects: [[5000, 2500, 7850, 5850]], size: [2850, ~3350], stand: [5400, 5000], look: [7600, 3300]}
 
+# A balcony gets a railing on its sides that lie open at the edge of the building. balcony: glass bars rails parapet parapet_glass none
+# rooms:
+#   - {name: Balcony, rects: [[150, 6000, 3000, 7500]], balcony: glass, railing_height: 1100, ceiling: sky}   # ceiling: sky = open to the sky
+# railings:
+#   - {line: [3000, 6000, 3000, 7500], type: bars}                              # one drawn by hand: the two ends, inside the outline
+
 # A finish for one room, one wall or part of a wall. line = the two ends of the stretch, on the face of the wall. from and to = heights above the floor
 # kinds: paint wallpaper tile wood marble concrete slats fluted panels. Wallpaper patterns: stripes lattice grasscloth leaves
 # wall_finishes:
