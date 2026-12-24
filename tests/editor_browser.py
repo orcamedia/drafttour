@@ -433,6 +433,41 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_low_walls_in_the_picture(self):
+        """Low walls take as much out of the picture with the node renderer as with the WebGL one. It once cut nothing where a browser has WebGPU and no adapter for it."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html, errors, cut = Path(folder) / 'tour.html', [], {}
+            web.write(model.load(root / 'projects/_starter/plan.yaml'), html)
+            browser = launch(runtime, drawn=True)
+            for renderer in ('webgl', 'webgpu'):
+                page = browser.new_page(viewport=dict(width=1100, height=760))
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                page.goto(html.as_uri() + ('?renderer=webgl' if renderer == 'webgl' else ''))
+                page.evaluate('window.tourReady')
+
+                def picture():
+                    """The 3D view in grey, once the note about the switch is gone and the picture stands still."""
+                    expect(page.locator('#say')).to_have_text('')
+                    last = None
+                    for _ in range(40):
+                        page.wait_for_timeout(250)
+                        shot = page.locator('#c').screenshot()
+                        if shot == last: break
+                        last = shot
+                    return Image.open(io.BytesIO(last)).convert('L').tobytes()
+                differs = lambda a, b: sum(abs(x - y) > 24 for x, y in zip(a, b)) / len(a)   # the share of the picture that is not the same
+                high = picture()
+                page.check('#tLow')
+                cut[renderer] = differs(high, picture())
+                page.uncheck('#tLow')
+                self.assertLess(differs(high, picture()), .01, renderer)                    # and the walls come back
+                page.close()
+            self.assertGreater(cut['webgl'], .03, cut)
+            self.assertGreater(cut['webgpu'], cut['webgl'] * .7, cut)
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_tour_controls(self):
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
