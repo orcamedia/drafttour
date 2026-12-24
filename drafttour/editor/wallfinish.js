@@ -57,11 +57,11 @@ function wfWalls(){
   return [...boxes.map(box=>({ring:wfRing(null,box)})),...parts.map(p=>({ring:posedBox(p.pose,p.box),height:p.height})),
     ...(plan.windows||[]).map(o=>{const at=flat(o), w=at?{at}:upright(o);return {ring:wfRing(w.pose,w.at)};})];
 }
-// What a finish leaves free: each door up to the height of doors, each window from its sill to its head.
+// What a finish leaves free: each door up to the height of doors, each window from its sill to its head. It runs on beside the curve of an arch, and the 3D view cuts it there.
 function wfOpenings(){
-  const doors=allDoors().map(o=>{const g=doorGeometry(o);return {ring:wfRing(g.pose,g.hole),z0:0,z1:o.height??M.doorH};});
+  const doors=allDoors().map(o=>{const g=doorGeometry(o), arch=archable(o,'doors')?doorArch(o):undefined;return {ring:wfRing(g.pose,g.hole),z0:0,z1:(o.height??M.doorH)-(arch?.rise||0),arch};});
   const windows=(plan.windows||[]).map(o=>{const at=flat(o);return at?{...o,at}:upright(o);})
-    .map(o=>({ring:wfRing(o.pose,o.at),z0:o.sill??(o.glazed?100:900),z1:o.head??(o.glazed?M.ceil-200:M.doorH)}));
+    .map(o=>({ring:wfRing(o.pose,o.at),z0:o.sill??(o.glazed?100:900),z1:(o.head??(o.glazed?M.ceil-200:M.doorH))-(o.arch?windowArch(o).rise:0),arch:o.arch?windowArch(o):undefined}));
   return [...doors,...windows];
 }
 // The faces of walls along the line from a to b that look towards n: [from, to, how far towards n, height of the wall].
@@ -137,19 +137,25 @@ function wallFinishRuns(cap=Infinity,list=plan.wall_finishes||[]){
         const cuts=openings.map(o=>{const hit=wfClip(o.ring,behind,t,U[0],U[1]);return hit&&[tenth(hit[0]),tenth(hit[1]),o.z0,o.z1];}).filter(Boolean);
         const rects=wfLess([[tenth(U[0]),tenth(U[1]),low,top]],cuts);
         if(!rects.length) continue;
-        placed.push({q,face:n.map(v=>Math.round(v*1000)/1000)+' '+Math.round(c),n,c,rects});got++;
+        const curves=openings.filter(o=>o.arch).map(o=>{const hit=wfClip(o.ring,behind,t,U[0]-1e5,U[1]+1e5);return hit&&{a:hit[0],wide:hit[1]-hit[0],...o};}).filter(Boolean);
+        placed.push({curves,q,face:n.map(v=>Math.round(v*1000)/1000)+' '+Math.round(c),n,c,rects});got++;
         if(f.glow) q.glows.push(...U.map((u,k)=>{const s=k?1:-1, r=v=>Math.round(v*1e4)/1e4;
           return [tenth(t[0]*u+n[0]*c),tenth(t[1]*u+n[1]*c),low,high,s*r(t[0]),s*r(t[1]),r(n[0]),r(n[1])];}));
       }
     }
     if(!got) q.note=f.line?'No wall is along it':room.name+' has no walls along its edges';
   }
-  placed.forEach(({q,face,n,c,rects},k)=>{                 // a later finish on the same face covers this one
+  placed.forEach(({q,face,n,c,rects,curves},k)=>{                 // a later finish on the same face covers this one
     const t=[n[1],-n[0]];
     for(const [u0,u1,z0,z1] of wfLess(rects,placed.slice(k+1).filter(p=>p.face===face&&p.q!==q).flatMap(p=>p.rects))){
       if(u1-u0<5||z1-z0<5) continue;
       q.runs.push([tenth(t[0]*u0+n[0]*c),tenth(t[1]*u0+n[1]*c),tenth(t[0]*u1+n[0]*c),tenth(t[1]*u1+n[1]*c),z0,z1]);
       q.area+=(u1-u0)*(z1-z0)/1e6;
+      for(const {a,wide,arch,z1:spring} of curves){         // less what is open below the curve
+        const from=Math.max(a,u0), step=(Math.min(a+wide,u1)-from)/64;
+        if(z1<=spring||step<=0) continue;
+        for(let i=0;i<64;i++) q.area-=Math.max(0,Math.min(z1,spring+archHeight(arch,wide,from+step*(i+.5)-a))-z0)*step/1e6;
+      }
     }
   });
   return out;

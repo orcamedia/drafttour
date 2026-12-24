@@ -38,6 +38,7 @@ Living rooms and bedrooms need at least two layers, one of them below the eyes o
 - Lamps from the library are off until `lighting: {lamps: 1}`. Add `night: true` to bake the evening too: that is where a light plan shows whether it works. DraftTour does not calculate lux.
 - Daylight: keep tall pieces out of the way of windows, and plants beside them, not in front. Curtains go on the window or glass door itself.
 - Windows: one frame colour and width through the whole home, the same head height as the doors, and few large panes rather than many small ones. Say what opens: every living room and bedroom needs a pane that does, a bathroom a `top` or `louvre` with `frosted` glass. Wide openings to a terrace: `slide: panel` with three `panels` opens two thirds.
+- Arches: one shape through the whole home, for the openings people walk through rather than for every window. `passage: true` with `arch: round` and `height: 2400` joins a hall to a living room.
 - Curtains: `curtains: both` in living rooms and bedrooms, `sheer` where only the view in matters, `{kind: blind}` in kitchens, bathrooms and studies. They hang from the ceiling to the floor, which makes a room look higher. `to: sill` only above a worktop, a desk or a radiator. Keep 200 free of furniture in front of them, and take one colour for the whole room: a tone of the wall, or of the rug.
 
 ## Things on top

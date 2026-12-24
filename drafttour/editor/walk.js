@@ -11,10 +11,11 @@ function doorGeometry(given){
   const [x,y,b,d]=door.at;
   const open={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[door.swing];
   const panel=door.slide==='panel';
-  const v=!!open[0], frame=door.double||panel||door.fold?80:50, sign=open[0]+open[1];
+  const v=!!open[0], frame=door.passage?0:door.double||panel||door.fold?80:50, sign=open[0]+open[1];
   const start=v?y:x, end=v?d:b;
   const surface=(v?(sign>0?b:x):(sign>0?d:y))-sign*(door.inset||0);
   const sides=door.double?[true,false]:[['left','top'].includes(door.hinge)];
+  if(door.passage) return {pose:door.pose||null,v,frame,screen,double:false,leaves:[],hole:[x,y,b,d],at:door.at};
   if(door.slide){
     const hole=v?[x,y-frame,b,d+frame]:[x-frame,y,b+frame,d];
     return {pose:door.pose||null,v,frame,screen,double:!!door.double||panel,hole,slide:door.slide,at:door.at,...slideDoor(door,v,open,sides)};

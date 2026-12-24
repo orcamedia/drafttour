@@ -12,6 +12,8 @@ from types import SimpleNamespace as NS
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
+from . import arches
+
 # What a finish is called, its colour when the plan gives none, how rough it is, how wide one repeat of its pattern is in metres, and how thick it is
 FLAT = dict(paint=('Paint', '#e9e2d6', .9, 1, 3), wallpaper=('Wallpaper', '#e4dccb', .85, None, 3), tile=('Tiles', '#ece9e2', .3, .3, 10), wood=('Wood', '#b9966b', .55, 2, 14),
             marble=('Marble', '#eeeae3', .25, 1.5, 18), concrete=('Concrete', '#b8b5ae', .92, 2, 12))
@@ -121,9 +123,13 @@ def less(rects, cuts):
     return boxes(cells)
 
 
-def resolve(m, finishes, bands):
-    """Give every finish its runs on the walls of this floor, and return what could not be placed. bands: the solid walls between each pair of heights."""
+def resolve(m, finishes, bands, curved=()):
+    """Give every finish its runs on the walls of this floor, and return what could not be placed. bands: the solid walls between each pair of heights.
+    curved: openings with an arch, as (shape on the plan, arch, top). A finish runs on beside the curve, and the tour cuts it there."""
     notes = []
+    for g, arch, top in curved:                            # solid from where its curve starts
+        spring = top - arch['rise']
+        bands = [q for z0, z1, s in bands for q in ([(z0, z1, s)] if z1 <= spring or z0 >= top else [(z0, spring, s)] * (z0 < spring) + [(max(z0, spring), z1, s.union(g.intersection(m.solid_walls)))])]
     placed = []                                            # (finish, face, rectangles), face = (n, how far the face is from the corner of the plan along n)
     for f in finishes:
         region = unary_union([Polygon(p).buffer(0) for p in f.room.polys])     # a shape drawn by hand may cross itself
@@ -186,6 +192,13 @@ def resolve(m, finishes, bands):
             if u1 - u0 < 5 or z1 - z0 < 5: continue
             f.runs.append([round(t[0] * u0 + n[0] * c, 1), round(t[1] * u0 + n[1] * c, 1), round(t[0] * u1 + n[0] * c, 1), round(t[1] * u1 + n[1] * c, 1), z0, z1])
             f.area += (u1 - u0) * (z1 - z0) / 1e6
+            for g, arch, top in curved:                    # less what is open below the curve
+                hit = LineString([(t[0] * u + n[0] * (c - INSIDE), t[1] * u + n[1] * (c - INSIDE)) for u in (u0, u1)]).intersection(g)
+                if z1 <= top - arch['rise'] or hit.is_empty or hit.length < 1: continue
+                whole = LineString([(t[0] * u + n[0] * (c - INSIDE), t[1] * u + n[1] * (c - INSIDE)) for u in (u0 - 1e5, u1 + 1e5)]).intersection(g)
+                along = lambda q: sorted(x * t[0] + y * t[1] for x, y in q.coords)
+                (a0, a1), (b0, b1) = along(hit), along(whole); step = (a1 - a0) / 64
+                f.area -= sum(max(0, min(z1, top - arch['rise'] + arches.height(arch, b1 - b0, a0 + step * (k + .5) - b0)) - z0) for k in range(64)) * step / 1e6
     return notes
 
 

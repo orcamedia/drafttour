@@ -66,6 +66,7 @@ function sashInk(){ // on the plan, over the plain window
   }).join('');
 }
 function openingProblem(o,key){
+  const bent=archProblem(o,key);if(bent) return bent;
   if(key==='windows'){
     const [sill,head]=windowHeights(o);
     if(!(0<=sill&&sill<head&&head<=M.ceil)) return 'Sill and head must fit under the ceiling at '+M.ceil+' mm, with the sill lower';
@@ -95,7 +96,7 @@ function openingFields(o){
     }
   }else{
     const glass=typeof a.glass==='string'?a.glass:glassDoor(a)?'clear':'wood', [each,tracks]=doorPanels(a);
-    out=num('doorHigh','Height',a.height??M.doorH,'min="1800"')+pick('doorGlass','Made of',[...(a.slide==='panel'?[]:[['wood','Wood']]),...Object.entries(GLAZING).map(([k,t])=>[k,t+' glass'])],glass);
+    out=num('doorHigh','Height',a.height??M.doorH,'min="1800"')+(a.passage?'':pick('doorGlass','Made of',[...(a.slide==='panel'?[]:[['wood','Wood']]),...Object.entries(GLAZING).map(([k,t])=>[k,t+' glass'])],glass));
     if(a.slide==='panel'){
       const halves=a.double?2:1;
       out+='<div class="numbers">'+pick('doorPanels','Panels',[2,3,4,5,6].map(n=>[n*halves,n*halves]),each*halves)+pick('doorTracks','Tracks',Array.from({length:Math.min(each,4)-1},(_,i)=>[i+2,i+2]),tracks)+'</div>'+

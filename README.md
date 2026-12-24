@@ -437,6 +437,32 @@ See [a room with several](examples/windows-and-doors.yaml).
 
 A DXF that is read back has the windows and doors, but not their panes, number of panels or heights: set those again.
 
+## Arches and passages
+
+`arch` gives a door, a window or a passage a curved top. A passage is an opening with no door in it:
+
+```yaml
+doors:
+  - {at: [4400, 1200, 4550, 2600], swing: right, hinge: top, passage: true, height: 2400, arch: round}
+  - {at: [4400, 3500, 4550, 4400], swing: right, hinge: top, height: 2300, arch: round}
+windows:
+  - {at: [6900, 0, 8100, 150], sill: 900, head: 2300, arch: corners, rise: 300}
+```
+
+| `arch` | Its top | `rise`, unless you say otherwise |
+| --- | --- | --- |
+| `round` | Half a circle, or half an oval with another `rise` | Half the width |
+| `shallow` | A flat curve | A sixth of the width |
+| `pointed` | Two curves that meet in a point | Three quarters of the width |
+| `corners` | Flat, with round corners | 200 mm |
+
+`rise` is the height of the curve in mm. The `height` of a door and the `head` of a window are at the highest point. A door needs 1000 mm of
+straight side below the curve, so a wide round arch needs a high door or less `rise`. The leaves of a door that swings follow the curve, and so do
+paint, wood, slats and reeded panels on the wall around it. A door that folds, that slides in panels or that stands in a glass partition has a
+flat top. The floor plan shows a passage with dashed lines, on the layer `A-OVERHEAD`, and says nothing about the curve.
+
+In Studio, select a door or a window and choose its **Top**. **No door, only an opening** makes a passage. See [rooms with arches](examples/arches.yaml).
+
 ## Sliding doors
 
 Add `slide` to a door. `swing` is then the side of the wall it hangs on, and `hinge` the end it slides to.

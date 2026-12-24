@@ -116,13 +116,13 @@ function fields(){
   const numeric=(key,text)=>'<label>'+text+'<input type="number" id="'+key+'" value="'+o[key]+'" step="any"></label>';
   $('fields').innerHTML='<div class="row">'+numeric('x','Left')+numeric('y','Top')+'</div>'+
     (point?'':'<div class="row">'+numeric('w','Width')+numeric('h','Depth')+'</div>')+
-    (o.key!=='doors'?'':'<label>Opens<select id="opens">'+Object.entries(openings).map(([k,t])=>'<option value="'+k+'"'+(k===(o.obj.fold?'fold':o.obj.slide||'')?' selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
+    (o.key!=='doors'||o.obj.passage?'':'<label>Opens<select id="opens">'+Object.entries(openings).map(([k,t])=>'<option value="'+k+'"'+(k===(o.obj.fold?'fold':o.obj.slide||'')?' selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
       '<div class="row"><button id="side">Other side</button>'+(o.obj.double?'':'<button id="end">Other end</button>')+'</div>')+
     (configurable?'<button id="configureModel" aria-haspopup="dialog">Configure furniture</button>':'')+
     (o.obj.parametric?'<button id="pfEdit" aria-haspopup="dialog">Edit custom furniture</button>':'')+
     (cabinetry?'<button id="cabEdit" aria-haspopup="dialog">Edit cabinetry</button>':'')+
     (o.key==='items'&&o.obj.type==='basin'&&!o.obj.model?basinFields(o.obj):'')+(o.key==='items'&&o.obj.type==='shower'&&!o.obj.model?showerFields(o.obj):'')+
-    shapeFields(o)+openingFields(o)+curtainFields(o)+'<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button><button id="duplicate">Duplicate</button></div><div class="row">':'<button id="duplicate">Duplicate</button>')+
+    shapeFields(o)+archFields(o)+openingFields(o)+curtainFields(o)+'<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button><button id="duplicate">Duplicate</button></div><div class="row">':'<button id="duplicate">Duplicate</button>')+
     '<button id="remove">Delete</button></div>';
   updateFields();
   if(configurable)$('configureModel').onclick=()=>configureModel(current());
@@ -130,6 +130,7 @@ function fields(){
   if(cabinetry)$('cabEdit').onclick=()=>openCabinetry(o);
   wireBasin();
   wireShower();
+  wireArches();
   wireOpenings();
   wireCurtains();
   wireShape();
@@ -162,8 +163,8 @@ function fields(){
   };
   if(o.key==='doors'){
     const other={up:'down',down:'up',left:'right',right:'left',top:'bottom',bottom:'top'};
-    $('opens').onchange=()=>edit(()=>{const a=current().obj;delete a.slide;delete a.fold;if($('opens').value==='fold'){a.fold=true;delete a.inset;}else if($('opens').value){a.slide=$('opens').value;delete a.inset;}});
-    $('side').onclick=()=>edit(()=>{const a=current().obj;a.swing=other[a.swing];});
+    if($('opens')) $('opens').onchange=()=>edit(()=>{const a=current().obj;delete a.slide;delete a.fold;if($('opens').value==='fold'){a.fold=true;delete a.inset;}else if($('opens').value){a.slide=$('opens').value;delete a.inset;}});
+    if($('side')) $('side').onclick=()=>edit(()=>{const a=current().obj;a.swing=other[a.swing];});
     if($('end')) $('end').onclick=()=>edit(()=>{const a=current().obj;a.hinge=other[a.hinge];});
   }
   if($('rotate')) $('rotate').onclick=()=>edit(()=>{
@@ -266,6 +267,10 @@ function symbol(o){
   const rect=fill=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`;
   if(key==='walls') return rect('#203c50');
   if(key==='windows') return rect('#a6e1f8')+`<path stroke="#297da1" stroke-width="16" d="M${x+(w<h?w/2:0)} ${y+(w<h?0:h/2)}${w<h?'v'+h:'h'+w}"/>`;
+  if(key==='doors'&&a.passage){
+    const v=['left','right'].includes(a.swing);
+    return rect('#fff')+`<path fill="none" stroke="#49687b" stroke-width="12" stroke-dasharray="100 60" d="${v?`M${x} ${y}v${h}M${x+w} ${y}v${h}`:`M${x} ${y}h${w}M${x} ${y+h}h${w}`}"/>`;
+  }
   if(key==='doors'&&a.fold){
     const v=['left','right'].includes(a.swing);
     return rect('#fff')+`<path fill="none" stroke="#49687b" stroke-width="18" d="${v?`M${x} ${y}L${x+w} ${y+h/2}L${x} ${y+h}`:`M${x} ${y}L${x+w/2} ${y+h}L${x+w} ${y}`}"/>`;
@@ -588,8 +593,8 @@ function sceneObjects(live){
   });
   const designs=designsOf(plan.windows||[]);
   const windows=(plan.windows||[]).map(o=>{const at=flat(o);return at?{...o,at}:upright(o);})
-    .map((o,i)=>({...o,design:designs[i]||undefined,z0:o.sill??(o.glazed?100:900),z1:o.head??(o.glazed?M.ceil-200:M.doorH),v:!o.pose&&vertical(o.at)}));
-  const doors=live?[...(plan.doors||[]).map(o=>({...doorGeometry(o),height:o.height,look:typeof o.glass==='string'&&o.glass!=='clear'?o.glass:undefined})),...liftsOn().map(l=>({...doorGeometry(l.entry),lift:l.id}))]:[];
+    .map((o,i)=>({...o,design:designs[i]||undefined,arch:windowArch(o),z0:o.sill??(o.glazed?100:900),z1:o.head??(o.glazed?M.ceil-200:M.doorH),v:!o.pose&&vertical(o.at)}));
+  const doors=live?[...(plan.doors||[]).map(o=>({...doorGeometry(o),height:o.height,arch:doorArch(o),look:typeof o.glass==='string'&&o.glass!=='clear'?o.glass:undefined})),...liftsOn().map(l=>({...doorGeometry(l.entry),lift:l.id}))]:[];
   return {items,windows,doors};
 }
 function makeModel(live=walking){

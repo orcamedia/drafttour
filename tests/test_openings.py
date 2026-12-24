@@ -56,7 +56,7 @@ class Openings(unittest.TestCase):
     def test_a_window_without_a_design_is_as_it_was(self):
         m = plan(window(0)); self.assertIsNone(m.windows[0].design); self.assertNotIn('design', web.data(m, m.floors)['windows'][0])
         text = (ROOT / 'drafttour/viewer/scene.js').read_text(encoding='utf-8')
-        self.assertFalse(re.search(r'designed\(|design\)|frosted|look\b', re.sub(r'/\*design\*/.*?/\*endDesign\*/', '', text, flags=re.S)))
+        self.assertFalse(re.search(r'designed\(|design\)|frosted|look\b', re.sub(r'/\*(design|arch)\*/.*?/\*end(Design|Arch)\*/', '', text, flags=re.S)))
 
     def test_panels_and_tracks(self):
         q = doors.slide('panel', [0, 0, 3000, 150], False, [0, 1], [True], False, True, 3, 3)

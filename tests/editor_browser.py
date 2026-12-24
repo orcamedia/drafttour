@@ -194,6 +194,48 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_arches(self):
+        """Studio has the same curves, passages and areas as the build, and gives an opening a curved top."""
+        errors = []
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            start, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            start.write_text((Path(__file__).resolve().parents[1] / 'examples/arches.yaml').read_text(encoding='utf-8'), encoding='utf-8')
+            m = model.load(start)
+            editor.write(m, html)
+            browser = launch(runtime)
+            page = browser.new_page(viewport={'width': 1440, 'height': 900})
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.set_content(html.read_text(encoding='utf-8'))
+            page.set_default_timeout(10000)
+            mine, his = page.evaluate('tourData().floors[0]'), web.data(m, m.floors)
+            for kind in ('windows', 'doors'):
+                for a, b in zip(mine[kind], his[kind], strict=True): self.assertEqual(a.get('arch'), b.get('arch'))
+            for a, b in zip(mine['doors'], his['doors'], strict=True): self.assertEqual((a['hole'], len(a['leaves'])), (b['hole'], len(b['leaves'])))
+            for a, b in zip(page.evaluate('wallFinishRuns().map(q=>q.area)'), m.wall_finishes, strict=True): self.assertAlmostEqual(a, b.area, places=2)
+            page.evaluate('makeModel(true)')
+            change = lambda at, value: page.locator(at).evaluate("(e,v)=>{e.value=v;e.dispatchEvent(new Event('change'));}", value)
+            page.evaluate("selected='doors-1';refresh()")
+            page.select_option('#archShape', 'corners')
+            self.assertEqual(page.evaluate("(({at,...o})=>o)(plan.doors[1])"), dict(swing='right', hinge='top', height=2300, arch='corners'))
+            change('#archRise', '300')
+            self.assertEqual(page.evaluate('plan.doors[1].rise'), 300)
+            change('#archRise', '900')
+            expect(page.locator('#openingWrong')).to_contain_text('from 20 to 500')
+            change('#archRise', '200')                                              # the usual one is not written
+            self.assertIsNone(page.evaluate('plan.doors[1].rise??null'))
+            page.check('#doorPassage')
+            self.assertEqual(page.evaluate("(({at,...o})=>o)(plan.doors[1])"), dict(swing='right', hinge='top', height=2300, arch='corners', passage=True))
+            self.assertEqual(page.locator('#opens').count(), 0)
+            model.parse(yaml.safe_load(page.evaluate('planYaml()')), start)
+            page.uncheck('#doorPassage'); page.select_option('#archShape', '')
+            self.assertEqual(page.evaluate("(({at,...o})=>o)(plan.doors[1])"), dict(swing='right', hinge='top', height=2300))
+            page.evaluate("selected='windows-0';refresh()")
+            page.select_option('#archShape', 'pointed')
+            self.assertEqual(page.evaluate('windowArch(plan.windows[0])'), dict(shape='pointed', rise=900))
+            model.parse(yaml.safe_load(page.evaluate('planYaml()')), start)
+            browser.close()
+        self.assertEqual(errors, [])
+
     def test_windows_and_panels(self):
         """Studio designs a window and a glass door as the build does, and a tour made there has them."""
         errors = []

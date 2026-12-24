@@ -17,7 +17,7 @@ from .symbols import SYMBOLS
 
 SCALES = [10, 20, 25, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500]
 LAYERS = [('A-WALL', 7, 35), ('A-WALL-FILL', 8, 0), ('A-COLUMN', 134, 30), ('A-COLUMN-GRID', 1, 9), ('A-DOOR', 32, 25),
-          ('A-DOOR-SWING', 1, 13), ('A-WINDOW', 150, 18), ('A-SASH', 150, 9), ('A-CURTAIN', 9, 13), ('A-EXT-FEATURE', 42, 18), ('A-PARTITION', 7, 18), ('A-RAILING', 7, 18), ('A-FIXTURE', 1, 18),
+          ('A-DOOR-SWING', 1, 13), ('A-WINDOW', 150, 18), ('A-SASH', 150, 9), ('A-OVERHEAD', 8, 13), ('A-CURTAIN', 9, 13), ('A-EXT-FEATURE', 42, 18), ('A-PARTITION', 7, 18), ('A-RAILING', 7, 18), ('A-FIXTURE', 1, 18),
           ('A-JOINERY', 8, 18), ('A-WALL-FINISH', 30, 30), ('A-STAIR', 8, 18), ('A-FURNITURE', 8, 18), ('A-WORKSTATION', 94, 20), ('A-CONTEXT', 9, 13), ('A-TEXT', 7, 18),
           ('A-DIM', 8, 13), ('S-TITLE', 7, 35), ('S-VIEWPORT', 9, 0)]
 VW, VH = 302, 277                                        # drawing area on the A3 sheet, mm
@@ -53,6 +53,10 @@ def draw(m, out, stem, scale=None):
 
     def line(a, b, c, e, layer):
         msp.add_line(P(a, b), P(c, e), dxfattribs={'layer': layer})
+
+    def dashes(a, b, c, e, layer):
+        n = max(1, round((math.hypot(c - a, e - b) + 60) / 160)); at = lambda t: (a + (c - a) * t, b + (e - b) * t)
+        for i in range(n): line(*at(i / (n - .375)), *at(min(1, (i + .625) / (n - .375))), layer)
 
     def ring(pts, layer, close=True):
         msp.add_lwpolyline([P(*p) for p in pts], close=close, dxfattribs={'layer': layer})
@@ -109,6 +113,9 @@ def draw(m, out, stem, scale=None):
         pose = o.pose
         a, b, c, e = o.at
         f = o.frame
+        if o.passage:                                      # the wall goes on above it: its two faces, dashed
+            for q in ([(a, b, a, e), (c, b, c, e)] if o.v else [(a, b, c, b), (a, e, c, e)]): dashes(*q, 'A-OVERHEAD')
+            continue
         for q in ([(a, b - f, c, b), (a, e, c, e + f)] if o.v else [(a - f, b, a, e), (c, b, c + f, e)]):
             rect(*q, 'A-DOOR')
         if o.double:
