@@ -82,7 +82,7 @@ const sheet = (g, shapes, y, up, mat, shadow) => { const [h, hx, hz] = y.length 
 const whole = polys => polys.map(p => shapeOf(p[0], p.slice(1))), plain = c => new T.MeshBasicMaterial({ color: c, toneMapped: false });
 const raise = f => { now = f; const { P, SC, total } = f, CEIL = P.ceil, root = new T.Group(); root.position.y = f.y; building.add(root); for (const n of ['base', 'style', 'ceil', 'top', 'cap', 'slab']) root.add(f.g[n] = new T.Group());
 const finish = (key, light, fallback) => {
-  const s = P.finishes?.[key];
+  const s = P.finishes?.[key] || (/^wf\d+$/.test(key) ? P.wallFinishes[key.slice(2)].finish : null); // a finish of the level, or of one wall
   if (!s) return fallback();
   const material = std(finishOptions(T, s, redraw), lm(light));
   material.userData.finish = true;

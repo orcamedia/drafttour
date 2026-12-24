@@ -5,7 +5,7 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.figure import Figure
 from matplotlib.patches import Rectangle
-from . import brand
+from . import brand, wall_finishes
 from .model import ft_in
 
 SQFT = 10.7639
@@ -86,7 +86,8 @@ def ft_pair(r):
     return f"{mark(r['across'], r['across_approx'])}  ×  {mark(r['down'], r['down_approx'])}"
 
 
-def sheet(m, page, lines, many, n, pages):
+def frame(m, what, n, pages):
+    """An empty A3 sheet with its heading, and what draws on it."""
     fig = Figure(figsize=(420 / 25.4, 297 / 25.4), dpi=200, facecolor='white')
     FigureCanvasAgg(fig)
     ax = fig.add_axes((0, 0, 1, 1))
@@ -106,13 +107,28 @@ def sheet(m, page, lines, many, n, pages):
     wide = title.get_window_extent(fig.canvas.get_renderer()).width / fig.bbox.width * 420
     title.set_fontsize(16 * min(1, (340 - (left - 18)) / max(wide, 1)))    # a long name gets smaller only when it would reach the date
     firm = mark.get('firm')
-    text(('Room schedule' + (f'  ·  {firm}' if firm else '')) + (f'  ·  sheet {n} of {pages}' if pages > 1 else ''), left, 262, 9, MUTED)
+    text((what + (f'  ·  {firm}' if firm else '')) + (f'  ·  sheet {n} of {pages}' if pages > 1 else ''), left, 262, 9, MUTED)
     if m.date:
         text(m.date, 402, 274, 8, MUTED, ha='right')
     gross = sum(f.gross for f in m.floors)
     text(f'Outline  {gross:.0f} sq m  /  {gross * SQFT:.0f} sq ft', 402, 262, 8, MUTED, ha='right')
     line(18, 254, 402, 254, lw=.9)
+    return fig, ax, text, line
 
+
+def foot(m, text, line, notes):
+    """The small print at the bottom of a sheet."""
+    mark = getattr(m, 'brand', None) or {}
+    line(18, 36, 402, 36, RULE, .4)
+    notes = notes + brand.site_note(mark) + brand.wrap(mark.get('disclaimer', ''), 240)
+    step = 5.5 if len(notes) < 4 else min(4.5, 15.5 / (len(notes) - 1))
+    for i, s in enumerate(notes):
+        text(s, 18, 28 - step * i, 7, MUTED)
+
+
+def sheet(m, page, lines, many, n, pages):
+    fig, ax, text, line = frame(m, 'Room schedule', n, pages)
+    gross = sum(f.gross for f in m.floors)
     cols = columns(many)
     y = 244
     ax.add_patch(Rectangle((18, y - 10), 384, 16, facecolor=BAND, edgecolor='none'))
@@ -151,13 +167,73 @@ def sheet(m, page, lines, many, n, pages):
         text(f'{gross:.2f}', area_m[1], y, 8, MUTED, ha=area_m[2])
         text(f'{gross * SQFT:.1f}', area_f[1], y, 8, IMP, ha=area_f[2])
 
-    line(18, 36, 402, 36, RULE, .4)
-    notes = ['Sizes marked ~ were scaled from the image, or are the overall extent of a room with no written size.',
-             'Room areas are measured inside the walls. The outline is the outside of the building.']
-    notes += brand.site_note(mark) + brand.wrap(mark.get('disclaimer', ''), 240)
-    step = 5.5 if len(notes) < 4 else min(4.5, 15.5 / (len(notes) - 1))
-    for i, s in enumerate(notes):
-        text(s, 18, 28 - step * i, 7, MUTED)
+    foot(m, text, line, ['Sizes marked ~ were scaled from the image, or are the overall extent of a room with no written size.',
+                         'Room areas are measured inside the walls. The outline is the outside of the building.'])
+    return fig
+
+
+def wall_rows(m):
+    """One line per finish on a wall, lowest floor first. The mark is the one on the floor plan."""
+    many = len(m.floors) > 1
+    return [dict(floor=f.title if many else '', mark=f'WF{w.n}', room=w.room.name, finish=wall_finishes.words(w), color=w.color,
+                 low=w.low, high=w.high, area=w.area) for f in m.floors for w in f.wall_finishes if w.runs]
+
+
+def walls(m, out, stem):
+    """PDF, PNG and CSV of the finishes on walls, for a plan that has any."""
+    lines, many = wall_rows(m), len(m.floors) > 1
+    if not lines:
+        return None
+    pages = split(lines)
+    pdf = out / f'{stem}.pdf'
+    with matplotlib.rc_context({'pdf.fonttype': 42, 'font.family': 'sans-serif', 'font.sans-serif': ['Arial', 'Helvetica', 'DejaVu Sans']}):
+        with PdfPages(pdf, metadata={'Creator': 'DraftTour'}) as book:
+            for i, page in enumerate(pages, 1):
+                fig = wall_sheet(m, page, lines, many, i, len(pages))
+                book.savefig(fig)
+                fig.savefig(out / (f'{stem}.png' if i == 1 else f'{stem}-{i}.png'))
+    with (out / f'{stem}.csv').open('w', newline='', encoding='utf-8-sig') as f:
+        w = csv.writer(f)
+        w.writerow(['floor', 'mark', 'room', 'finish', 'colour', 'from_mm', 'to_mm', 'area_sqm', 'area_sqft'])
+        for r in lines:
+            w.writerow([r['floor'], r['mark'], r['room'], r['finish'], r['color'], f"{r['low']:g}", f"{r['high']:g}", f"{r['area']:.2f}", f"{r['area'] * SQFT:.1f}"])
+        total = sum(r['area'] for r in lines)
+        w.writerow(['', '', 'Total', '', '', '', '', f'{total:.2f}', f'{total * SQFT:.1f}'])
+    return pdf
+
+
+def wall_sheet(m, page, lines, many, n, pages):
+    fig, ax, text, line = frame(m, 'Wall finishes', n, pages)
+    shift = 34 if many else 0
+    cols = [('mark', 20, 'left', 'MARK', ''), *([('floor', 40, 'left', 'FLOOR', '')] if many else []), ('room', 44 + shift, 'left', 'ROOM', ''),
+            ('finish', 124 + shift, 'left', 'FINISH', ''), ('color', 236, 'left', 'COLOUR', ''), ('height', 296, 'left', 'HEIGHT', 'mm above the floor'),
+            ('area_m', 372, 'right', 'AREA', 'sq m'), ('area_f', 400, 'right', '', 'sq ft')]
+    y = 244
+    ax.add_patch(Rectangle((18, y - 10), 384, 16, facecolor=BAND, edgecolor='none'))
+    for key, x, ha, label, sub in cols:
+        text(label, x, y + 1.5, 7, MUTED, ha=ha, weight='bold')
+        if sub:
+            text(sub, x, y - 5.5, 6.5, MUTED, ha=ha)
+    y = 226
+    for i, r in enumerate(page):
+        if i % 2:
+            ax.add_patch(Rectangle((18, y - 7), 384, 14, facecolor='#fafafa', edgecolor='none'))
+        values = dict(r, height=f"{r['low']:g}  –  {r['high']:g}", area_m=f"{r['area']:.2f}", area_f=f"{r['area'] * SQFT:.1f}")
+        for key, x, ha, *_ in cols:
+            if key == 'color':
+                ax.add_patch(Rectangle((x, y - 3), 9, 6, facecolor=r['color'], edgecolor=RULE, lw=.4))
+                x += 12
+            text(clip(values[key], 26 if key == 'room' else 22 if key == 'floor' else 38), x, y, 8, IMP if key == 'area_f' else INK, ha=ha,
+                 weight='bold' if key == 'mark' else 'normal')
+        line(18, y - 7, 402, y - 7, RULE, .4)
+        y -= 14
+    if n == pages:
+        total = sum(r['area'] for r in lines)
+        text('Total', cols[1][1], y - 2, 8, weight='bold')
+        text(f'{total:.2f}', 372, y - 2, 8, ha='right', weight='bold')
+        text(f'{total * SQFT:.1f}', 400, y - 2, 8, IMP, ha='right', weight='bold')
+    foot(m, text, line, ['Areas are of the finish itself, without doors and windows. Each mark is on the floor plan, beside the wall.',
+                         'Colours are a guide to the tone, not a paint reference.'])
     return fig
 
 

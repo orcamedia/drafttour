@@ -421,7 +421,11 @@ $('add').onclick=()=>edit(()=>{
 });
 function section(now,before,text){ // the settings of a plan or of one floor, rewriting only the lists that changed
   const parts={...text};
-  for(const key of [...Object.keys(types),'outline','rooms','dimensions','columns','hoods','cladding','labels','stairs','lifts','services','fittings','context','start']){
+  if(now.wall_finishes){ // a finish goes with the room whose walls it is on
+    const names=now.rooms.map(r=>String(r.name)), kept=now.wall_finishes.filter(f=>names.includes(String(f.room)));
+    if(kept.length!==now.wall_finishes.length) now={...now,wall_finishes:kept};
+  }
+  for(const key of [...Object.keys(types),'outline','rooms','dimensions','columns','hoods','cladding','labels','stairs','lifts','services','fittings','context','start','wall_finishes']){
     if(now[key]===undefined||JSON.stringify(now[key])===JSON.stringify(before[key])) continue;
     const rows=Array.isArray(now[key])&&key!=='outline'?now[key].map(o=>'  - '+JSON.stringify(o)):null;
     parts[key]=key+':'+(rows?.length?'\n'+rows.join('\n'):' '+JSON.stringify(now[key]))+'\n';

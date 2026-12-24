@@ -10,7 +10,7 @@ from ezdxf.addons.drawing.matplotlib import MatplotlibBackend
 from ezdxf.addons.drawing.config import BackgroundPolicy, Configuration
 from ezdxf.fonts import fonts
 from ezdxf.enums import TextEntityAlignment as TA
-from . import brand, cabinets, lifts, stairs
+from . import brand, cabinets, lifts, stairs, wall_finishes
 from .model import EXPOSED, SERVICES, ft_in, polys
 from .models import LIBRARY
 from .symbols import SYMBOLS
@@ -18,7 +18,7 @@ from .symbols import SYMBOLS
 SCALES = [10, 20, 25, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500]
 LAYERS = [('A-WALL', 7, 35), ('A-WALL-FILL', 8, 0), ('A-COLUMN', 134, 30), ('A-COLUMN-GRID', 1, 9), ('A-DOOR', 32, 25),
           ('A-DOOR-SWING', 1, 13), ('A-WINDOW', 150, 18), ('A-EXT-FEATURE', 42, 18), ('A-PARTITION', 7, 18), ('A-FIXTURE', 1, 18),
-          ('A-JOINERY', 8, 18), ('A-STAIR', 8, 18), ('A-FURNITURE', 8, 18), ('A-WORKSTATION', 94, 20), ('A-CONTEXT', 9, 13), ('A-TEXT', 7, 18),
+          ('A-JOINERY', 8, 18), ('A-WALL-FINISH', 30, 30), ('A-STAIR', 8, 18), ('A-FURNITURE', 8, 18), ('A-WORKSTATION', 94, 20), ('A-CONTEXT', 9, 13), ('A-TEXT', 7, 18),
           ('A-DIM', 8, 13), ('S-TITLE', 7, 35), ('S-VIEWPORT', 9, 0)]
 VW, VH = 302, 277                                        # drawing area on the A3 sheet, mm
 
@@ -195,6 +195,20 @@ def draw(m, out, stem, scale=None):
 
     def text(s, x, d, h):
         msp.add_text(s, height=h, dxfattribs={'layer': 'A-TEXT', 'style': 'PLAN'}).set_placement(P(x, d), align=TA.MIDDLE_CENTER)
+    marks = []
+    for f in m.wall_finishes:                              # a line just inside the face of the wall, and the mark that the schedule of wall finishes lists
+        drawn = wall_finishes.on_plan(f, m.door_height)
+        for a, b, c, e in drawn:
+            line(a, b, c, e, 'A-WALL-FINISH')
+        if drawn:
+            a, b, c, e = max(drawn, key=lambda q: math.hypot(q[2] - q[0], q[3] - q[1]))
+            long = math.hypot(c - a, e - b); tx, td = (c - a) / long, (e - b) / long
+            x, d = (a + c) / 2 - td * 110 * K, (b + e) / 2 + tx * 110 * K     # into the room: a run has it on its right
+            while any(math.hypot(x - p, d - q) < 300 * K for p, q in marks):  # beside the mark of another finish on the same wall
+                x, d = x + tx * 330 * K, d + td * 330 * K
+            marks.append((x, d))
+            turn = math.degrees(math.atan2(-td, tx)); turn += 180 if turn <= -90 else -180 if turn > 90 else 0     # the mark reads along the wall
+            msp.add_text(f'WF{f.n}', height=70 * K, dxfattribs={'layer': 'A-WALL-FINISH', 'style': 'PLAN', 'rotation': turn}).set_placement(P(x, d), align=TA.MIDDLE_CENTER)
     for r in m.rooms:
         if r.label:
             text(r.label, *r.pin, r.label_height * K)

@@ -1014,6 +1014,42 @@ Export the plan to keep its applied finishes independently of the library.
 The YAML and tour include applied texture images, so anyone with the files
 can access them. Unused library samples stay in your browser.
 
+### Finish one room, one wall or part of a wall
+
+A finish from **Materials & styles** covers every wall of a level. For one room, one wall or a stretch of a wall,
+list it under `wall_finishes` in `plan.yaml`:
+
+```yaml
+wall_finishes:
+  - {room: Bedroom, kind: wallpaper, pattern: leaves, color: "#b9c4b0"}             # every wall of the room
+  - {room: Bedroom, kind: panels, to: 1000}                                         # panelling up to 1 m: the wallpaper shows above it
+  - {room: Lounge, line: [5200, 150, 5200, 5050], kind: slats, color: "#a97f52"}    # one wall, from end to end
+  - {room: Lounge, line: [2200, 150, 3800, 150], color: "#2f3b3a", from: 300, to: 2500, glow: true}   # part of a wall, between two heights
+```
+
+- `room` is the room that sees the finish. `line` is a stretch of one of its walls: the two ends, on the face of the wall
+  or within 60 mm of it. Without a line the finish covers every wall of the room.
+- `kind` is `paint`, `wallpaper`, `tile`, `wood`, `marble`, `concrete`, `slats` (battens with a gap between them),
+  `fluted` (a reeded panel) or `panels` (framed panelling). Left out, it is paint.
+- `from` and `to` are heights in millimetres above the floor. Left out, the finish runs from the floor to the ceiling.
+- `color` tints it. `scale` is the width of one repeat of a pattern in metres and `rotation` turns it, as for the finish of a level.
+- Wallpaper takes a `pattern`: `stripes`, `lattice`, `grasscloth` or `leaves`. For a paper of your own, give `image` an
+  embedded JPEG in its place, as the Materials panel writes one for a level.
+- `glow: true` makes the finish a board that stands 45 mm off the wall, with a strip of light behind its two ends.
+  It needs a line. The light on the wall beside it shows in a tour with baked light.
+- A wall that stands free in its room has two faces in that room. Add `face: up`, `down`, `left` or `right` to say
+  which way the finished face looks.
+
+Doors and windows stay free: a finish goes around them, over a door and under and over a window. Where two finishes
+cover the same place, the later one in the list shows. A line that is on no wall of its room leaves a note under
+**What is assumed** and draws nothing.
+
+The floor plan marks each finish with a line just inside the wall and `WF1`, `WF2` and so on, on the layer
+`A-WALL-FINISH`. `<name>-wall-finishes.pdf`, `.png` and `.csv` list every mark with its room, finish, colour, heights and
+area without doors and windows. See the [feature walls](examples/wall-finishes.yaml).
+
+The editor keeps wall finishes and renames them with their room. It does not show or change them yet: write them in `plan.yaml`.
+
 ### Lay out electrical, plumbing, lighting and air services
 
 Choose **Services** beside **Dimensions** in the editor. Select a floor, then show all systems
@@ -1566,6 +1602,7 @@ host it behind a password. The name is what the client typed, not a checked iden
 | `<name>-floor-plan.dxf` | Editable CAD drawing, 1:1 in mm. AutoCAD can save it as DWG |
 | `<name>-floor-plan.pdf` and `.png` | A3 sheet. Print at 100% |
 | `<name>-room-schedule.pdf`, `.png` and `.csv` | Room names, sizes, areas, finishes and ceiling heights, in mm and feet |
+| `<name>-wall-finishes.pdf`, `.png` and `.csv` | For a plan with `wall_finishes`: each finish with its room, heights and area |
 | With several floors | One drawing and sheet for each floor, with the floor's name at the end. The schedule covers the whole building |
 | `renders/gallery.html` with `--render` or `--panorama` | Offline gallery alongside PNG stills and 360° JPEGs |
 | `<name>-tour.html` | The tour, all in one file. Send it, host it or double-click it. Works offline and asks no other website for anything |

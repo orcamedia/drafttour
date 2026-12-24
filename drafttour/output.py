@@ -38,6 +38,7 @@ def write(m, project, out, stem, *, bake_light=False, samples=256, client_packet
         common = None if len(m.floors) == 1 else max(f.scale or cad.fit(f) for f in m.floors)   # every floor at the same scale
         scales = [cad.draw(f, new, name, common) for f, name in zip(m.floors, names)]
         schedule.write(m, new, f'{stem}-room-schedule')
+        schedule.walls(m, new, f'{stem}-wall-finishes')
         tour = new / f'{stem}-tour.html'
         web.write(m, tour, light)
         if client_packet or photos:
@@ -59,5 +60,8 @@ def write(m, project, out, stem, *, bake_light=False, samples=256, client_packet
             os.replace(new / name, out / name)
     for old in out.glob(f'{stem}-room-schedule-*.png'):    # sheets of an earlier, longer schedule
         if old.name not in files and re.fullmatch(r'\d+', old.stem.rsplit('-', 1)[1]):
+            old.unlink()
+    for old in out.glob(f'{stem}-wall-finishes*'):         # and of finishes that the plan no longer has
+        if old.name not in files and re.fullmatch(r'(-\d+)?\.(pdf|png|csv)', old.name[len(f'{stem}-wall-finishes'):]):
             old.unlink()
     return NS(files=files, scale=scales[0], baked=bool(light), light=state, warnings=warnings)
