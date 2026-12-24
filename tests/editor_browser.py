@@ -6,6 +6,7 @@ import io
 import json
 import math
 import os
+import re
 import shutil
 from pathlib import Path
 import struct
@@ -1267,6 +1268,7 @@ class EditorBrowser(unittest.TestCase):
             browser = launch(runtime, drawn=True)
             page = browser.new_page(viewport=dict(width=1280, height=850))
             page.set_default_timeout(10000)
+            page.set_default_navigation_timeout(60000)      # Studio reads every model for its first page, 9 s on GitHub's Windows
             errors = []
             page.on('pageerror', lambda error: errors.append(str(error)))
             row = page.locator('#kitsList li[data-collection="kit"]')
@@ -2104,7 +2106,10 @@ class EditorBrowser(unittest.TestCase):
             page.goto(f'http://{server.host}/p/flat/')
             page.click('#buildFiles')
             page.click('#buildCheck')                      # the real check, of the real tour
-            expect(page.locator('#jobText')).to_contain_text('Everything works', timeout=120000)
+            expect(page.locator('#jobText')).to_contain_text(re.compile('Everything works|to look at'), timeout=120000)
+            found = re.findall(r'<li>(.*?)</li>', (projects / 'flat/output/check/check.html').read_text(encoding='utf-8'))
+            self.assertEqual(found, [])                        # says what is wrong, not only how much
+            expect(page.locator('#jobText')).to_contain_text('Everything works')
             self.assertTrue((projects / 'flat/output/check/check.html').is_file())
             with page.expect_popup() as report:
                 page.click('#openGallery')
