@@ -129,7 +129,10 @@ class StudioJobs(unittest.TestCase):
             while True:
                 job.check()
                 time.sleep(.01)
-        with patch.object(render, 'run', slow), patch.object(render, 'missing', return_value=''):
+        early = AssertionError('the cameras are found in the job, not while Studio answers')
+        with patch.object(render, 'run', slow), patch.object(render, 'missing', return_value=''), patch.object(render, 'cameras', side_effect=early):
+            with self.assertRaisesRegex(render.RenderError, "Unknown room 'Attic'"):      # refused at once all the same
+                self.session.room_images(json.dumps(dict(draft=(self.shelf / 'flat/plan.yaml').read_text(encoding='utf-8'), room='Attic', kind='still', quality='draft')))
             self.session.room_images(json.dumps(dict(draft=(self.shelf / 'flat/plan.yaml').read_text(encoding='utf-8'), room='', kind='still', quality='draft')))
             self.assertTrue(ready.wait(10))
             with self.assertRaisesRegex(studio.StudioError, 'Wait until'):

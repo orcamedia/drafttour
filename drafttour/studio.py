@@ -344,7 +344,7 @@ class Studio:
         samples = rays[by == render.PHOTO]
         m = model.parse(model.read_yaml(job['draft']), Path('draft.yaml'), self.project)
         rooms, project = [room] if room else [], self.project
-        render.cameras(m, rooms, kind != 'pano', kind != 'still', width, samples)        # an unknown room is refused at once
+        render.check(m, rooms, kind != 'pano', kind != 'still', width, samples)          # an unknown room is refused at once. Where each camera stands is found in the job: it takes a while
         if render.missing():
             raise StudioError(render.missing())
 
