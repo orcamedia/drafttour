@@ -502,6 +502,12 @@ function cut([x,y,b,d],[l,t,r,f]){
   const a=Math.max(y,t),z=Math.min(d,f);
   return [[x,y,b,a],[x,z,b,d],[x,a,l,z],[r,a,b,z]].filter(([i,j,k,h])=>i<k&&j<h);
 }
+// How high the ceiling is above the hood of an island, from the island's floor. As hood_top in model.py.
+function hoodTop(obj,[x,z]){
+  const [a,b,c,d]=obj.at,X=(a+c)/2,Y=(b+d)/2,t=['down','right','up','left'].indexOf(obj.face||'down')*Math.PI/2-(obj.angle||0)*Math.PI/180;
+  const spots=[-150,150].flatMap(u=>[-150,150].map(v=>[X+(x+u)*Math.cos(t)+(z+v)*Math.sin(t),Y-(x+u)*Math.sin(t)+(z+v)*Math.cos(t)]));
+  return tenth(Math.min(...spots.map(p=>ceilingOver(p)))-(obj.above_floor||0));
+}
 // A list of units as {units, above}, [name, width] each, stretched to the place as model.py does it.
 function rowOf(obj,wide,deep){
   if(!Array.isArray(obj.model)) return {};
@@ -509,7 +515,10 @@ function rowOf(obj,wide,deep){
   const units=read(obj.model), fit=(list,k)=>list.map(([n,v,...made])=>[n,v*k,...made]);
   if(obj.island){ // both sides are as wide as the island, without its closed ends
     const {model,...island}=obj.island,inner=wide-2*islandParts({l:deep,island}).end,own=model&&read(model);
-    return {model:undefined,units:fit(units,inner/reach(units)),island:{...island,...(own&&{units:fit(own,inner/reach(own))})}};
+    const row={model:undefined,units:fit(units,inner/reach(units)),island:{...island,...(own&&{units:fit(own,inner/reach(own))})}};
+    const hood=islandHood({...row,w:wide,l:deep});
+    if(hood&&obj.at)row.island.top=hoodTop(obj,hood);
+    return row;
   }
   if(!obj.left&&!obj.right){
     const k=wide/reach(units);
