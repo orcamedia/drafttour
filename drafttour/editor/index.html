@@ -507,7 +507,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="pfGrid">
 <label>Start with<select id="pfPreset">
 <option disabled value="">Current piece</option><option value="grid">Cube storage</option><option value="bookcase">Bookcase</option>
-<option value="console">Media console</option><option value="dining">Dining table</option><option value="coffee">Coffee table</option>
+<option value="console">Media console</option><option value="wardrobe">Wardrobe</option><option value="dining">Dining table</option><option value="coffee">Coffee table</option>
 </select></label>
 <label>Finish<select id="pfFinish"></select></label>
 </div>
@@ -523,12 +523,12 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 </div>
 <div id="pfStorage">
 <div class="pfGrid">
-<label>Rows<input type="number" id="pf-rows"></label>
-<label>Columns<input type="number" id="pf-columns"></label>
-<label>Doors<input type="number" id="pf-doors"></label>
-<label>Drawer pairs<input type="number" id="pf-drawers"></label>
-<label>Foot height (mm)<input type="number" id="pf-feet"></label>
-<small>Doors fill the bottom row first, then drawers. Set feet to 0 for a flush base.</small>
+<label id="pfRowsBox">Rows<input type="number" id="pf-rows"></label>
+<label><span id="pfColumnsName">Columns</span><input type="number" id="pf-columns"></label>
+<label id="pfDoorsBox">Doors<input type="number" id="pf-doors"></label>
+<label id="pfDrawersBox">Drawer pairs<input type="number" id="pf-drawers"></label>
+<label><span id="pfFeetName">Foot height (mm)</span><input type="number" id="pf-feet"></label>
+<small id="pfStorageHint">Doors fill the bottom row first, then drawers. Set feet to 0 for a flush base.</small>
 </div>
 </div>
 <div id="pfTable" hidden><div class="pfGrid">
