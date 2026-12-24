@@ -596,6 +596,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
                 got = models.read(file); files = {str(o['model']): file}
             except models.ModelError as e:
                 bad.append(f'{w} ({t}): model: {e}'); continue
+            size = models.plan_size(str(o['model']), got)   # a newer bed of the library is its mattress on the plan, and its covers hang past it
             if 'height' in o and o['height'] <= 0: bad.append(f'{w} ({t}): height must be more than 0'); continue
             if got.get('missing'): absent[str(o['model'])] = gone(got)
         elif t in ('chair', 'decor'): bad.append(f'{w}: a {t} needs a model, such as {dict(chair="dining_chair", decor="slim_vase")[t]}'); continue
@@ -608,7 +609,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             continue
         if got and len(at) == 2:                          # a place: the model keeps its real size
             side = o.get('face', 'down') in ('left', 'right')
-            a, b = (round(v) / 2 for v in (got['size'][2 if side else 0], got['size'][0 if side else 2]))
+            a, b = (round(v) / 2 for v in (size[2 if side else 0], size[0 if side else 2]))
             at = [round(at[0] - a, 1), round(at[1] - b, 1), round(at[0] + a, 1), round(at[1] + b, 1)]
         if t == 'plant' and len(at) == 2:
             r = 240 * o.get('size', 1)
@@ -636,9 +637,12 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         added, angle = bool(o.get('added')), o.get('angle', 0)
         mid = ((at[0] + at[2]) / 2, (at[1] + at[3]) / 2)
         if got:
-            real = [round(v) for v in got['size']]
-            sx, sz = (b if r % 2 else a) / got['size'][0], (a if r % 2 else b) / got['size'][2]
-            if max(sx, sz) / min(sx, sz) > 1.15 or not .75 < sx < 1.33: warn.append(f'{w} ({t}): {o["model"]} is really {real[0]} wide and {real[2]} deep, so it looks stretched or resized here. Write at: [x, d] of its middle to keep the real size')
+            real = [round(v) for v in size]
+            sx, sz = (b if r % 2 else a) / size[0], (a if r % 2 else b) / size[2]
+            if size != got['size']: opts['past'] = models.LIBRARY[str(o['model'])]['past']
+            wide = b if r % 2 else a
+            if max(sx, sz) / min(sx, sz) > 1.15 or not .75 < sx < 1.33: warn.append(f'{w} ({t}): {o["model"]} is really {real[0]} wide and {real[2]} deep, so it looks stretched or resized here. Write at: [x, d] of its middle to keep the real size' + models.better(str(o['model']), wide))
+            elif sx < .9 and 'mattress' in models.LIBRARY.get(str(o['model']), {}) and 'past' not in opts: warn.append(f'{w} ({t}): {o["model"]} is {real[0]} wide with its covers, so it is made smaller to fit a place {wide:g} wide. Write at: [x, d] of its middle to keep the real size' + models.better(str(o['model']), wide))
             hangs = models.entry(str(o['model'])).get('hangs')
             if hangs and 'above_floor' not in o: opts['above_floor'] = hangs if hangs != 'ceiling' else round(m.ceiling - (tall := o.get('height') or got['size'][1] * (sx * sz) ** .5), 1)
             stands = models.LIBRARY.get(str(o['model']), {}).get('lampAt')      # a lamp that stands: its light leaves under its bulb, this far above its foot
@@ -654,7 +658,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
                 if min(k1, k2) < .3: bad.append(f'{w} ({t}): the place is too small for its corners and units'); continue
                 if not .87 < k2 < 1.15: warn.append(f'{w} ({t}): the units along its sides are stretched to {k2:.0%} of their width. Change the depth of the place')
                 wide = k1 * total
-            if not .87 < wide / total < 1.15: warn.append(f'{w} ({t}): the units are {total:g} wide together, but the place is {wide:g} wide, so they look stretched or squeezed')
+            if not .87 < wide / total < 1.15: warn.append(f'{w} ({t}): the units are {total:g} wide together, but the place is {wide:g} wide, so they look stretched or squeezed' + (models.better('wardrobe', wide) if {u[0] for u in row} == {'wardrobe'} else '. A cabinet can have a width of its own, such as {unit: base_unit, width: 450}' if any(u[0] in cabinets.DRAWN for u in row) else ''))
             if above and sum(u[1] for u in above) > total + 1: bad.append(f'{w} ({t}): above is {sum(u[1] for u in above):g} wide, more than the {total:g} of the units below it'); continue
             if long := next((k for k, (units, more) in sides.items() if more and sum(u[1] for u in more) > sum(u[1] for u in units) + 1), None): bad.append(f'{w} ({t}): {long}: above is wider than the units below it'); continue
             opts['units'] = [[n, round(v * wide / total, 1), *made] for n, v, *made in row]
