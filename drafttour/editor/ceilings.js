@@ -109,11 +109,25 @@ function syncCeilings(){
 }
 function hangFittings(){ // lamps follow the ceiling above them
   const shafts=liftsOn(), clear=f=>!shafts.some(({at:[x,y,b,d]})=>f.at?f.at[0]>x&&f.at[0]<b&&f.at[1]>y&&f.at[1]<d:overlaps([Math.min(f.line[0],f.line[2])-1,Math.min(f.line[1],f.line[3])-1,Math.max(f.line[0],f.line[2])+1,Math.max(f.line[1],f.line[3])+1],[x,y,b,d]));
-  const lights=plan.fittings?.map(({along,...f})=>({...exposedSizes(f.type),...f,...(along==='down'?{v:1}:{})}))??M.fittings;
-  return lights.filter(clear).map(f=>{
+  const lights=plan.fittings?.map(({along,...f})=>({...exposedSizes(f.type,f.form),...f,...(along==='down'?{v:1}:{})}))??M.fittings;
+  return underLed(lights.filter(clear).map(f=>{
     const spots=f.line?[f.line.slice(0,2),f.line.slice(2)]:f.at.length===2?[f.at]:[f.at.slice(0,2),f.at.slice(2)], {top,...rest}=f, now=tenth(Math.min(...spots.map(p=>ceilingOver(p))));
     return now===M.ceil?rest:{...rest,top:now,...(f.type==='pendant'?{height:Math.min(f.height??1950,now-150)}:{})};
-  });
+  }));
+}
+// What hangs from the lowered part of an LED ceiling starts there. As under_led in model.py.
+function underLed(lights){
+  for(const q of lights.filter(f=>f.type==='led_ceiling')){
+    const [a,b,c,d]=q.at,k=q.width||0,top=q.top??M.ceil,within=([x,y],i)=>x>=a+i&&x<=c-i&&y>=b+i&&y<=d-i;
+    const low=p=>within(p,0)&&(q.form==='panel'||!(p[0]>a+k&&p[0]<c-k&&p[1]>b+k&&p[1]<d-k));
+    lights=lights.map(f=>{
+      if(['led_ceiling','cove','beam','duct','pipe','tray'].includes(f.type)||(f.top??M.ceil)!==top)return f;
+      const spots=f.line?[f.line.slice(0,2),f.line.slice(2)]:f.at.length===2?[f.at]:[f.at.slice(0,2),f.at.slice(2)];
+      const now=tenth(top-q.drop);
+      return spots.every(low)?{...f,top:now,...(f.type==='pendant'?{height:Math.min(f.height??1950,now-150)}:{})}:f;
+    });
+  }
+  return lights;
 }
 // Places where the ceiling is too low to walk under.
 const lowPlaces=()=>tallRooms(plan).flatMap(({room,planes})=>roomRings(room).flatMap(ring=>planes.map(p=>ringUnder(ring,p,[headRoom,0,0])).filter(Boolean)));

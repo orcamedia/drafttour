@@ -4,12 +4,16 @@ const ceilingTypes={
   downlight:['Downlight','Lighting','at','DL'],pendant:['Pendant','Lighting','at','P'],
   track:['Track','Lighting','line','TR'],cove:['Cove','Lighting','line','CV'],
   panel:['Light panel','Lighting','at','LP'],aircon:['Air conditioner','Mechanical','at','AC'],
+  led_ceiling:[DATA.led.name,'Lighting','at',DATA.led.code],
   ...Object.fromEntries(Object.entries(DATA.exposed).map(([k,[name,system,code]])=>[k,[name,system,'line',code]]))};
 const serviceTypes={...DATA.serviceTypes,...ceilingTypes};
 const serviceColors={Electrical:'#99460c',Plumbing:'#1267a1',Lighting:'#733dac',Mechanical:'#2c6e49',Structure:'#5d5a55'};
 const runsStraight=type=>type in DATA.exposed||['track','cove'].includes(type);
 // The width and drop a duct, pipe or tray has until the plan gives its own.
-const exposedSizes=type=>type in DATA.exposed?{width:DATA.exposed[type][3],drop:DATA.exposed[type][4]}:{};
+const exposedSizes=(type,form)=>type==='floating'?{width:DATA.exposed[type][3],depth:100,drop:DATA.exposed[type][4]}:type in DATA.exposed?{width:DATA.exposed[type][3],drop:DATA.exposed[type][4]}:
+  type==='led_ceiling'?{...(form!=='panel'&&{width:DATA.led.width}),drop:DATA.led.drop,form:form||'border'}:{};
+const isArea=type=>type==='panel'||type==='led_ceiling'; // drawn from corner to corner
+const lightWords={border:'Lowered border',panel:'Lowered panel',up:'Up',down:'Down',both:'Up and down',warm:'Warm',neutral:'Neutral',cool:'Cool'};
 // What a point on a wall can have besides its place. With a height it is on the drawing of the kitchen wall behind it.
 const pointWords={height:'Height above floor',count:'Side by side',amps:'Amps'};
 let serviceTool=null;
@@ -55,11 +59,11 @@ function servicePick(e){
   const p=point(e),step=+$('snap').value||1;
   const end=[p.x,p.y].map(v=>Math.round(v/step)*step);
   let coords=end;
-  if(field==='line'||type==='panel'){
+  if(field==='line'||isArea(type)){
     if(!start){serviceTool.start=end;serviceStatus();draw();return;}
     const [x,y]=start;
     if(type in ceilingTypes){
-      if(type!=='panel'){
+      if(!isArea(type)){
         if(Math.abs(x-end[0])>=Math.abs(y-end[1]))end[1]=y;
         else end[0]=x;
       }
@@ -69,22 +73,25 @@ function servicePick(e){
   }
   const key=type in ceilingTypes?'fittings':'services';
   serviceTool=null;
+  const sizes=exposedSizes(type);
+  if(type==='led_ceiling')sizes.width=Math.max(200,Math.min(sizes.width,Math.round(Math.min(coords[2]-coords[0],coords[3]-coords[1])/40)*10)); // a small room gets a narrow border
   edit(()=>{
     const list=serviceList(key);
     selected=key+'-'+list.length;
-    list.push({type,[field]:coords,...exposedSizes(type)});
+    list.push({type,[field]:coords,...sizes});
   });
 }
-function validService(type,c){
+function validService(type,c,obj={}){
   if(!c.every(Number.isFinite))return false;
   if(c.length===2)return true;
   const dx=c[2]-c[0],dy=c[3]-c[1];
   if(type==='panel')return dx>200&&dy>100;
+  if(type==='led_ceiling')return Math.min(dx,dy)>=(obj.form==='panel'?DATA.led.least:2*(obj.width??200)+DATA.led.middle);
   if(runsStraight(type))return (dx===0||dy===0)&&dx+dy>100;
   return dx!==0||dy!==0;
 }
 function setService(o,coords){
-  if(!validService(o.obj.type,coords))return false;
+  if(!validService(o.obj.type,coords,o.obj))return false;
   serviceList(o.key)[o.i]={...o.obj,[o.field]:coords};
   return true;
 }
@@ -101,23 +108,26 @@ function syncService(o){
   o.coords.forEach((n,i)=>$('svc'+i).value=n);
 }
 function serviceFields(o){
-  const pendant=o.obj.type==='pendant', sized=o.obj.type in DATA.exposed, air=o.obj.type==='aircon', hangs=air||o.obj.type==='track', can=o.obj.type==='downlight';
+  const pendant=o.obj.type==='pendant', sized=o.obj.type in DATA.exposed, led=o.obj.type==='led_ceiling', floats=o.obj.type==='floating', air=o.obj.type==='aircon', hangs=air||o.obj.type==='track', can=o.obj.type==='downlight';
   const own=Object.keys(DATA.wallPoints).filter(k=>DATA.wallPoints[k][2].includes(o.obj.type));
   const number=(name,id,v)=>'<label>'+name+'<input id="'+id+'" type="number" step="any" value="'+v+'"></label>';
+  const pick=(id,name,words,now)=>'<label>'+name+'<select id="'+id+'">'+words.map(k=>'<option value="'+k+'"'+(k===(now||words[0])?' selected':'')+'>'+lightWords[k]+'</option>').join('')+'</select></label>';
   $('fields').innerHTML='<div class="serviceGrid">'+o.coords.map((n,i)=>number(['X','Y','End X','End Y'][i],'svc'+i,n)).join('')+'</div>'+
     (o.key==='services'?'<label>Circuit or note<input id="svcLabel" maxlength="48"></label>':'')+
     (own.length?'<div class="serviceGrid">'+own.map(k=>number(pointWords[k],'svc'+title(k),o.obj[k]??'')).join('')+'</div>':'')+
     (pendant?'<div class="serviceGrid">'+number('Length','svcLength',o.obj.length??1200)+number('Height','svcHeight',o.obj.height??1950)+'</div><button id="svcTurn">Rotate pendant</button>':'')+
     (sized||hangs?'<div class="serviceGrid">'+(sized?number(o.obj.type==='pipe'?'Diameter':'Width','svcWidth',o.obj.width??exposedSizes(o.obj.type).width):'')+
-      (o.obj.type==='duct'||o.obj.type==='beam'?number(o.obj.type==='beam'?'Depth (empty: as wide)':'Depth (empty: round)','svcDepth',o.obj.depth??''):'')+
+      (o.obj.type==='duct'||o.obj.type==='beam'||floats?number(floats?'Thickness':o.obj.type==='beam'?'Depth (empty: as wide)':'Depth (empty: round)','svcDepth',o.obj.depth??''):'')+
       number(air?'Drop (empty: in the ceiling)':hangs?'Drop on wires (empty: on the ceiling)':'Drop below the ceiling','svcDrop',o.obj.drop??(hangs?'':exposedSizes(o.obj.type).drop))+'</div>':'')+
+    (led?pick('svcForm','Shape',DATA.led.forms,o.obj.form)+'<div class="serviceGrid">'+(o.obj.form==='panel'?'':number('Border width','svcWidth',o.obj.width??DATA.led.width))+number('Drop below the ceiling','svcDrop',o.obj.drop??DATA.led.drop)+'</div>':'')+
+    (floats?pick('svcShine','Light shines',DATA.led.shines,o.obj.shine):'')+(led||floats?pick('svcTone','Light color',DATA.led.tones,o.obj.tone):'')+
     (can?number('Height of its can (empty: set into the ceiling)','svcSurface',o.obj.surface??''):'')+
     '<button id="remove">Delete '+serviceTypes[o.obj.type][0].toLowerCase()+'</button>';
   syncService(o);
   const update=changes=>edit(()=>{serviceList(o.key)[o.i]={...o.obj,...changes};});
   o.coords.forEach((n,i)=>$('svc'+i).onchange=()=>{
     const c=o.coords.slice();c[i]=$('svc'+i).valueAsNumber;
-    if(!validService(o.obj.type,c)){syncService(o);$('hint').textContent=measureError(o);return;}
+    if(!validService(o.obj.type,c,o.obj)){syncService(o);$('hint').textContent=measureError(o);return;}
     update({[o.field]:c});
   });
   if(o.key==='services'){
@@ -146,12 +156,18 @@ function serviceFields(o){
       };
     }
   }
-  for(const [k,low,most] of [['width',10,3000],['depth',10,2000],['drop',0,3000],['surface',20,300]]){
+  if(led||floats)for(const k of ['form','shine','tone'])if($('svc'+title(k)))$('svc'+title(k)).onchange=()=>{
+    const {width,...rest}=o.obj,v=$('svc'+title(k)).value,small=Math.min(o.coords[2]-o.coords[0],o.coords[3]-o.coords[1]);
+    if(k==='form'&&v==='border'&&small<400+DATA.led.middle){fields();$('hint').textContent='A border needs at least '+(400+DATA.led.middle)+' mm each way.';return;}
+    edit(()=>{serviceList(o.key)[o.i]=k!=='form'?{...o.obj,[k]:v}:v==='panel'?{...rest,form:v}:{...rest,form:v,width:Math.max(200,Math.min(DATA.led.width,Math.floor((small-DATA.led.middle)/2)))};});
+  };
+  const small=led?Math.min(o.coords[2]-o.coords[0],o.coords[3]-o.coords[1]):0;
+  for(const [k,low,most] of led?[['width',200,Math.floor((small-DATA.led.middle)/2)],['drop',80,1000]]:floats?[['width',60,3000],['depth',30,2000],['drop',50,3000]]:[['width',10,3000],['depth',10,2000],['drop',0,3000],['surface',20,300]]){
     const input=$('svc'+title(k));
-    if(!input||!(sized||hangs||can))continue;
+    if(!input||!(sized||hangs||can||led))continue;
     input.onchange=()=>{
       const v=input.valueAsNumber;
-      if(input.value===''&&(k==='depth'||hangs||can)){       // a round duct, or what sits in or on the ceiling again
+      if(input.value===''&&(k==='depth'&&!floats||hangs||can)){       // a round duct, or what sits in or on the ceiling again
         const {[k]:gone,...rest}=o.obj;
         edit(()=>{serviceList(o.key)[o.i]=rest;});return;
       }
@@ -170,7 +186,7 @@ function serviceOverlay(px,printing=false){
     const [u,v]=coords.length===2?coords:middle(coords);
     const radius=(active?14:11)*px;
     let shape='';
-    if(obj.type==='panel')shape=`<rect x="${x}" y="${y}" width="${b-x}" height="${d-y}" fill="${color}" fill-opacity=".12"/>`;
+    if(isArea(obj.type))shape=`<rect x="${x}" y="${y}" width="${b-x}" height="${d-y}" fill="${color}" fill-opacity="${obj.type==='panel'?.12:.04}"/>`+(obj.type==='led_ceiling'&&obj.form!=='panel'?`<rect x="${x+(obj.width??500)}" y="${y+(obj.width??500)}" width="${Math.max(0,b-x-2*(obj.width??500))}" height="${Math.max(0,d-y-2*(obj.width??500))}" stroke-dasharray="${8*px} ${4*px}"/>`:'');
     else if(coords.length===4)shape=(obj.type in DATA.exposed?`<path d="M${x} ${y}L${b} ${d}" stroke-width="${obj.width??exposedSizes(obj.type).width}" stroke-opacity=".22"/>`:'')+`<path d="M${x} ${y}L${b} ${d}" stroke="transparent" stroke-width="${18*px}"/><path d="M${x} ${y}L${b} ${d}" ${obj.type==='wire'?'stroke-dasharray="'+8*px+' '+4*px+'"':''}/>`;
     if(obj.type==='pendant'){
       const half=(obj.length??1200)/2;

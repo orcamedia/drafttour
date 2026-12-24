@@ -11,7 +11,7 @@ from ezdxf.addons.drawing.config import BackgroundPolicy, Configuration
 from ezdxf.fonts import fonts
 from ezdxf.enums import TextEntityAlignment as TA
 from . import brand, cabinets, lifts, stairs, wall_finishes
-from .model import EXPOSED, SERVICES, ft_in, polys
+from .model import EXPOSED, LED, SERVICES, ft_in, polys
 from .models import LIBRARY
 from .symbols import SYMBOLS
 
@@ -169,7 +169,7 @@ def draw(m, out, stem, scale=None):
     # Separate overlays keep the architectural sheet unchanged. Turn them on in CAD.
     for obj in m.services + (m.fittings if m.explicit_lights else []):
         kind = obj['type']
-        _, group, _, code = SERVICES.get(kind) or ((*EXPOSED[kind][:2], '', EXPOSED[kind][2]) if kind in EXPOSED else ('', 'Mechanical' if kind == 'aircon' else 'Lighting', '', kind.upper()))
+        _, group, _, code = SERVICES.get(kind) or ((*EXPOSED[kind][:2], '', EXPOSED[kind][2]) if kind in EXPOSED else ('', 'Mechanical' if kind == 'aircon' else 'Lighting', '', LED['name'].upper() if kind == 'led_ceiling' else kind.upper()))
         layer = {'Electrical': 'E-POWER', 'Lighting': 'E-LIGHT', 'Plumbing': 'P-PIPE', 'Mechanical': 'M-HVAC', 'Structure': 'S-BEAM'}[group]
         if layer not in doc.layers:
             doc.layers.add(layer, color={'E-POWER': 30, 'E-LIGHT': 6, 'P-PIPE': 5, 'M-HVAC': 3, 'S-BEAM': 8}[layer], lineweight=25).off()
@@ -179,7 +179,8 @@ def draw(m, out, stem, scale=None):
             rect(coords[0] - half * down, coords[1] - half * (not down), coords[2] + half * down, coords[3] + half * (not down), layer)
             x, y = [(a + b) / 2 for a, b in zip(coords, coords[2:])]
         elif len(coords) == 4:
-            (rect if obj['type'] == 'panel' else line)(*coords, layer)
+            (rect if obj['type'] in ('panel', 'led_ceiling') else line)(*coords, layer)
+            if obj.get('form') == 'border': k = obj['width']; rect(coords[0] + k, coords[1] + k, coords[2] - k, coords[3] - k, layer)      # its edge with the strip
             x, y = [(a + b) / 2 for a, b in zip(coords, coords[2:])]
         else:
             x, y = coords

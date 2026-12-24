@@ -1,0 +1,31 @@
+# Ceilings with hidden light: a lowered border around a dining room, and long lights that float under the ceiling of a gallery. In mm.
+name: Ceiling lights
+ceiling: 3000
+outline: [[0, 0], [11600, 0], [11600, 7000], [0, 7000]]
+walls:
+  - [0, 0, 11600, 150]
+  - [0, 6850, 11600, 7000]
+  - [0, 150, 150, 6850]
+  - [11450, 150, 11600, 6850]
+  - [5400, 150, 5550, 6850]
+doors:
+  - {at: [5400, 5400, 5550, 6300], swing: left, hinge: bottom}
+  - {at: [8800, 6850, 9700, 7000], swing: up, hinge: right, outside: true}
+windows:
+  - {at: [0, 1800, 150, 4600], sill: 300, head: 2400}
+rooms:
+  - {name: Dining room, rects: [[150, 150, 5400, 6850]], pin: [2700, 6200], stand: [2775, 6300], look: [2775, 1500]}
+  - {name: Gallery, rects: [[5550, 150, 11450, 6850]], pin: [8500, 6200], stand: [6300, 6300], look: [9200, 1000]}
+items:
+  - {type: table, model: arc_dining_table, at: [2775, 3300], face: right}
+  - {type: decor, model: arc_chandelier, at: [2775, 3300]}
+  - {type: sofa, at: [8000, 3000, 9000, 5000], face: right}
+fittings:
+  - {type: led_ceiling, at: [150, 150, 5400, 6850], width: 700, drop: 200}     # light behind the edge of a border around the room
+  - {type: downlight, at: [500, 500]}                                          # in the border, so it sits in its underside
+  - {type: downlight, at: [5050, 500]}
+  - {type: downlight, at: [500, 6500]}
+  - {type: downlight, at: [5050, 6500]}
+  - {type: floating, line: [7000, 700, 7000, 6300], width: 260, depth: 90, drop: 500}     # shines up, so the ceiling lights the room
+  - {type: floating, line: [10000, 700, 10000, 6300], width: 260, depth: 90, drop: 500}
+lighting: {lamps: 1}
