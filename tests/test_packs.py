@@ -189,6 +189,22 @@ class Kept(unittest.TestCase):
         self.assertEqual(self.said, ['2 models of Test Collection are not on this computer, and could not be taken: downloading is switched off with DRAFTTOUR_OFF. '
                                      'A plain box stands in for each of them.'])
 
+    def test_a_busy_server_is_asked_again(self):
+        """GitHub now and then answers 429 or 503. Two more tries, and an answer that will not change is not asked for again."""
+        def ask(*codes):
+            left = list(codes)
+            def answer(address, most):
+                if left: raise packs.urllib.error.HTTPError(address, left.pop(0), '', {}, None)
+                return b'model'
+            with mock.patch.object(packs, '_ask', side_effect=answer) as asked, mock.patch.object(packs.time, 'sleep') as slept, mock.patch.object(packs, 'off', return_value=False):
+                try: got = packs._get('https://example.org/a.glb', 9)
+                except packs.Unreachable as error: got = type(error).__name__, str(error)
+                return got, asked.call_count, [c.args[0] for c in slept.call_args_list]
+        self.assertEqual(ask(503, 429), (b'model', 3, [2, 6]))
+        self.assertEqual(ask(503, 503, 503), (('Unreachable', 'https://example.org/a.glb answers 503'), 3, [2, 6]))
+        self.assertEqual(ask(404), (('Missing', 'https://example.org/a.glb answers 404'), 1, []))
+        self.assertEqual(ask(403)[1:], (1, []))
+
     def test_only_a_secure_address_is_asked(self):
         with mock.patch.object(packs, 'SECURE', ('https://',)), self.assertRaisesRegex(packs.Unreachable, 'is not a secure address'):
             packs.fetch()

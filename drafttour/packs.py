@@ -145,20 +145,30 @@ def _beside(address, most):
         raise Unreachable(f'{file}: {error.strerror or error}')
 
 
+BUSY, PAUSES = (429, 500, 502, 503, 504), (2, 6)         # answers of a server that is busy, and the seconds before each new try
+
+
 def _get(address, most):
     if not address.startswith(SECURE):
         return _beside(address, most)
     if off():
         raise Unreachable('downloading is switched off with DRAFTTOUR_OFF')
-    try:
-        with urllib.request.urlopen(urllib.request.Request(address, headers={'User-Agent': 'DraftTour'}), timeout=WAIT, context=_trusted()) as answer:
-            if not answer.geturl().startswith(SECURE):     # sent on to an address that is not secure
-                raise Unreachable(f'{address} sends on to {answer.geturl()}, which is not a secure address')
-            return answer.read(most + 1)
-    except urllib.error.HTTPError as error:
-        raise (Missing if error.code == 404 else Unreachable)(f'{address} answers {error.code}')
-    except (OSError, HTTPException, ValueError) as error:  # no connection, a wrong name, an answer that stops halfway
-        raise Unreachable(f'{getattr(error, "reason", None) or error or type(error).__name__}')
+    pauses = list(PAUSES)
+    while True:
+        try:
+            return _ask(address, most)
+        except urllib.error.HTTPError as error:
+            if error.code not in BUSY or not pauses: raise (Missing if error.code == 404 else Unreachable)(f'{address} answers {error.code}')
+            time.sleep(pauses.pop(0))
+        except (OSError, HTTPException, ValueError) as error:  # no connection, a wrong name, an answer that stops halfway
+            raise Unreachable(f'{getattr(error, "reason", None) or error or type(error).__name__}')
+
+
+def _ask(address, most):
+    with urllib.request.urlopen(urllib.request.Request(address, headers={'User-Agent': 'DraftTour'}), timeout=WAIT, context=_trusted()) as answer:
+        if not answer.geturl().startswith(SECURE):         # sent on to an address that is not secure
+            raise Unreachable(f'{address} sends on to {answer.geturl()}, which is not a secure address')
+        return answer.read(most + 1)
 
 
 def _put(to, content):
