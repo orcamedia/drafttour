@@ -1,5 +1,15 @@
 # Measurements in millimetres. A room with balcony: gets a railing on each of its sides that lies open at the edge of the building.
 name: Sea view flat
+north: 20                             # north lies 20 degrees to the right of the top of the plan: an arrow on the sales plan
+sales_plan:
+  subtitle: Two rooms, a balcony and a terrace
+  key_plan:                           # the floor of the building, small, with this flat marked. Its own measurements: only the shape counts
+    floor: [[0, 0], [33000, 0], [33000, 12000], [0, 12000]]
+    unit: [[22000, 4000], [33000, 4000], [33000, 12000], [22000, 12000]]
+    parts:                            # the two other flats and the corridor
+      - [[0, 4000], [11000, 4000], [11000, 12000], [0, 12000]]
+      - [[11000, 4000], [22000, 4000], [22000, 12000], [11000, 12000]]
+      - [[0, 0], [33000, 0], [33000, 4000], [0, 4000]]
 ceiling: 2800
 outline: [[0, 0], [11000, 0], [11000, 8000], [0, 8000]]
 walls:

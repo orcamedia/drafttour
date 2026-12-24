@@ -1725,6 +1725,38 @@ Choose **Resume** to dismiss the menu or **Leave VR** to return to the page.
 
 The VR part is `drafttour/viewer/vr.js`. `build.py --check` does not test it.
 
+## Sales plan
+
+Every build makes `<name>-sales-plan.pdf` and `.png` beside the drawings: the floor in colour and furnished, on an A3
+sheet at a round scale, for a listing or a sales sheet. Nothing has to be set for it.
+
+- Each room has its name, its area and its size. The words keep clear of the furniture. In a room too small for them
+  they get smaller, then the size and the area are left off.
+- Floors are boards, small tiles in a room with `floor: tile` and large tiles on balconies and terraces, in the colours
+  of `palette` and `finishes`. Furniture is drawn from above with a soft shadow, also what is marked `added: true`.
+- Beside the plan are the logo and firm of `brand`, the name of the plan, its area, a table of the rooms with their
+  sizes and areas (indoor rooms and balconies each with a total), a scale bar and your `disclaimer`.
+- With several floors there is a sheet for each, all at one scale.
+
+Three settings are optional:
+
+```yaml
+north: 35                          # degrees from the top of the plan to north, clockwise. Draws a north arrow
+sales_plan:
+  subtitle: Type B · Level 4       # under the name
+  units: both                      # both, metric or imperial. Without it: both
+  key_plan:                        # the whole floor of the building, small, with this home marked
+    floor: [[0, 0], [33000, 0], [33000, 12000], [0, 12000]]
+    unit: [[22000, 4000], [33000, 4000], [33000, 12000], [22000, 12000]]
+    parts:                         # other homes, the corridor, the lift: outlines only
+      - [[0, 4000], [11000, 4000], [11000, 12000], [0, 12000]]
+```
+
+The key plan has measurements of its own, from any corner and in any unit, because only its shape counts. It is drawn
+the same way up as the plan. The area at the top is the plan's `area` when it has one. Without it, it is the gross
+area, measured to the outside of the walls, so it is larger than the total of the rooms under the table.
+`examples/balconies.yaml` has all three settings.
+
 ## Client packet in one HTML file
 
 In Studio, choose **Generate Tour** and then **Download client packet**. It uses
@@ -1786,12 +1818,13 @@ host it behind a password. The name is what the client typed, not a checked iden
 |---|---|
 | `<name>-floor-plan.dxf` | Editable CAD drawing, 1:1 in mm. AutoCAD can save it as DWG |
 | `<name>-floor-plan.pdf` and `.png` | A3 sheet. Print at 100% |
+| `<name>-sales-plan.pdf` and `.png` | The floor in colour and furnished, with the name, size and area of each room, for a listing or a sales sheet. A3, to scale |
 | `<name>-room-schedule.pdf`, `.png` and `.csv` | Room names, sizes, areas, finishes and ceiling heights, in mm and feet. Balconies and terraces have a total of their own |
 | `<name>-cabinet-list.pdf`, `.png` and `.csv` | With a kitchen or furniture written as a list of units: every cabinet with a mark, its size, doors, drawers and colour, and the lengths of worktop, splashback and plinth. For quotes and orders |
 | `<name>-services.dxf`, `.pdf` and `.png` | The sockets, switches and water points on those walls, for plans that give them a height |
 | `<name>-elevations.dxf`, `.pdf` and `.png` | The same kitchens and furniture from the front, wall by wall, with sizes and the marks of the cabinet list. The DXF is 1:1 in mm and has the A3 sheets as layouts |
 | `<name>-wall-finishes.pdf`, `.png` and `.csv` | For a plan with `wall_finishes`: each finish with its room, heights and area |
-| With several floors | One drawing and sheet for each floor, with the floor's name at the end. The schedule covers the whole building |
+| With several floors | One drawing, sheet and sales plan for each floor, with the floor's name at the end. The schedule covers the whole building |
 | `renders/gallery.html` with `--render` or `--panorama` | Offline gallery alongside PNG stills and 360° JPEGs |
 | `<name>-tour.html` | The tour, all in one file. Send it, host it or double-click it. Works offline and asks no other website for anything |
 | `<name>-packet.html` | With `--packet`, a single client presentation with measured plans, areas, furniture, photos, Live 3D and review |
@@ -1810,7 +1843,7 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 ## Rules worth keeping
 
 - Put `~` before any room side that was scaled from an image, so it is shown as approximate.
-- Mark furniture that is not on the client's plan with `added: true`. It stays off the CAD drawing.
+- Mark furniture that is not on the client's plan with `added: true`. It stays off the CAD drawing. The sales plan shows it.
 - Ceiling fittings are placed automatically. To design them, use `fittings` (track, pendant, downlight, panel, cove,
   aircon, led_ceiling, floating); the starter file shows each one. For a ceiling without tiles it can also hold what hangs in the open: `duct`,
   `pipe` and `tray`, and an aircon with `drop`. Once you write `fittings`, list the lights too, because nothing is placed
@@ -1839,6 +1872,8 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
   3D view opens the roof over the walls around a room that is open to the sky. The tour keeps it on them.
 - Spiral stairs are round, with one post in the middle. Lifts have one door, on the same side on every floor. They
   are not read from drawings or scans. Folding doors can be written with `fold: true`.
+- The sales plan is drawn from above with flat symbols and plain colours. It is not a rendered picture: a 3D model is
+  shown as the symbol of its kind, and a material as its colour.
 - In CAD, stretching a dimension updates the mm but not the feet and inches. Change `plan.yaml` and rebuild instead.
 
 ## Where things are

@@ -19,15 +19,17 @@ TURN = {'down': 0, 'right': 1, 'up': 2, 'left': 3}       # quarter turns; a symb
 DIR = {'down': (0, 1), 'right': (1, 0), 'up': (0, -1), 'left': (-1, 0), 'top': (0, -1), 'bottom': (0, 1)}
 CELL, BODY = 100, 190                                     # walking grid, and half the width of a person
 # This order also defines the six values in the editor's lighting presets.
+SALES_UNITS = ('both', 'metric', 'imperial')              # what the sales plan writes sizes and areas in
 LIGHT_DEFAULTS = dict(direct=1, sky=1, warmth=.4, softness=.35, lamps=1, exposure=1)
 KEYS = dict(
     top='name area date accent accent_dark scale ceiling door_height doors_open reference outline walls columns doors windows hoods '
-        'cladding partitions railings items rooms labels dimensions context tour start services fittings palette finishes wall_finishes sun lighting notes stairs lifts floors custom_models brand pricing',
+        'cladding partitions railings items rooms labels dimensions context tour start services fittings palette finishes wall_finishes sun lighting notes stairs lifts floors custom_models brand pricing north sales_plan',
     floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions railings items rooms labels dimensions '
           'context services fittings finishes wall_finishes stairs lifts', wall='path thickness height', stairs='at up shape turn width leave',
     door='at line thickness hinge swing slide fold double inset outside glass', window='at line thickness sill head glazed joints', hood='at sill head',
     partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs computer drawers lamp design mirror wall_lights angle model above fronts left right island depth tall_depth corner splashback handles plinth under_lights top_panel wood', fitting='type at line length height along width depth drop surface material form shine tone', service='type at line label height count amps',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness photo balcony railing_height', railing='line path type height', dim='across down between offset line from mm suffix tour_only', label='text at height to',
+    sales_plan='subtitle units key_plan', key_plan='floor unit parts',
     context='lines rects arcs', reference='image mm_per_px origin_px', start='at look', wall_finish='room line kind color from to pattern image scale rotation glow face')
 
 
@@ -358,7 +360,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     for key in 'outline walls rooms columns doors windows hoods partitions railings items labels dimensions services fittings tour notes stairs wall_finishes'.split():
         if key in raw and not isinstance(raw[key], list) and (raw[key] is not None or key in ('outline', 'walls', 'rooms')):
             bad.append(f'{key}: expected a list')
-    for key in 'start context reference palette finishes lighting brand'.split():
+    for key in 'start context reference palette finishes lighting brand sales_plan'.split():
         if raw.get(key) is not None and not isinstance(raw[key], dict):
             bad.append(f'{key}: expected key: value settings')
     stop()
@@ -376,11 +378,26 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     stop()
     if type(raw.get('doors_open', False)) is not bool:
         bad.append('doors_open: write true or false')
+    north = raw.get('north')                               # which way is north, for the arrow on the sales plan
+    if north is not None and (not number(north) or not 0 <= north < 360):
+        bad.append('north: write how many degrees north lies from the top of the plan, clockwise, from 0 to below 360')
+    sale, sold = NS(subtitle='', units='both', key=None), raw.get('sales_plan') or {}
+    if keys(sold, 'sales_plan', 'sales_plan'):
+        if not isinstance(sold.get('subtitle', ''), str): bad.append('sales_plan: subtitle must be text')
+        elif sold.get('units', 'both') not in SALES_UNITS: bad.append(f'sales_plan: units must be one of {", ".join(SALES_UNITS)}')
+        else: sale.subtitle, sale.units = sold.get('subtitle', '').strip(), sold.get('units', 'both')
+        k = sold.get('key_plan')
+        ring = lambda q: isinstance(q, list) and len(q) >= 3 and all(isinstance(p, list) and len(p) == 2 and all(number(v) for v in p) for p in q) and Polygon(q).area > 0
+        if k is not None and keys(k, 'key_plan', 'sales_plan.key_plan', ('floor', 'unit')):
+            if not ring(k['floor']) or not ring(k['unit']) or not isinstance(k.get('parts') or [], list) or not all(ring(q) for q in k.get('parts') or []):
+                bad.append('sales_plan.key_plan: floor, unit and each of parts are outlines of three or more [x, d] points')
+            else:
+                sale.key = NS(floor=k['floor'], unit=k['unit'], parts=k.get('parts') or [])
     stop()
     m = NS(name=str(raw['name']), doors_open=raw.get('doors_open', False), area=raw.get('area'), date=str(raw.get('date') or ''), path=path, warnings=warn,
            accent=raw.get('accent', '#6f4a37'), accent_dark=raw.get('accent_dark', '#cfa587'), scale=raw.get('scale'),
            ceiling=raw.get('ceiling', 2700), door_height=raw.get('door_height', 2100), columns=[], doors=[], windows=[], hoods=[],
-           partitions=[], items=[], rooms=[], dims=[], reference=raw.get('reference'), brand=mark)
+           partitions=[], items=[], rooms=[], dims=[], reference=raw.get('reference'), brand=mark, north=north, sales=sale, area_given=str(raw['area']) if raw.get('area') else '')
     for c in ('accent', 'accent_dark'):
         if not re.fullmatch(r'#[0-9a-fA-F]{6}', str(getattr(m, c))):
             bad.append(f'{c}: use a colour such as "#0a5fd0"')
