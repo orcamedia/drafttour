@@ -8,6 +8,8 @@ name: Example studio
 # date: 1 January 2027           # shown on the A3 sheet
 accent: "#8a5622"                # button and label colour; accent_dark is used in dark mode
 accent_dark: "#e0b27c"
+# north: 35                      # degrees from the top of the plan to north, clockwise: a north arrow on the sales plan
+# sales_plan: {subtitle: "Type B, Level 4", units: both}    # units: both metric imperial. A key_plan can mark this home on its floor: see the README
 # brand:                         # shown on the A3 sheet, room schedule, tour and client packet. Without it, the firm profile from Studio is used
 #   firm: Acme Architects
 #   logo: brand/logo.png         # PNG, JPEG or WebP inside this folder

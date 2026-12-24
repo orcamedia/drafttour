@@ -177,6 +177,19 @@ place those by their middle, `at: [x, d]`. When a bed does not fit its place, th
 `drawers: left` or `drawers: right` puts three drawers under that end of the desk, as the person sitting at it sees
 it, in place of the legs there. `lamp: false` leaves the lamp off the desk.
 
+A `basin` without a model is a washbasin on two drawers, with a tap and a mirror. From 750 mm wide it is a bowl on a
+worktop, and from 1400 mm it has two. `design: vanity` makes it a floating wooden vanity with a brass tap, a lit open
+shelf, an arched mirror and, from 1000 mm wide, round wall lights. `mirror: arched`, `square` or `none` chooses the mirror
+of either one, and `wall_lights: false` leaves the lights of a vanity off. A basin in front of a window has no mirror. In
+Studio, select the basin to choose all of these.
+
+    items:
+      - {type: basin, at: [350, 150, 1450, 600], design: vanity}
+      - {type: basin, at: [2300, 150, 2850, 600], mirror: arched}
+
+See the [bathroom](examples/bathroom.yaml). These mirrors show the room, and what moves in it, to someone who walks up to them in the tour. The two nearest ones
+do so at a time. In a headset, in the overview and beyond 6 m they are plain grey glass.
+
 A `locker` is a row of steel lockers with a door about every 600 mm. It is 1800 mm tall, and a `shelf` 2100, until
 you give `height`. A post is a `box` with `height`, `above_floor` and `material`.
 
@@ -303,7 +316,8 @@ splashback, and a sink or hob cannot be at the back when there is a bar. Add sto
 
 | Setting | What it does |
 |---|---|
-| `handles` | `bar` for slim black bars, as usual, or `channel` for plain fronts with a finger gap above them |
+| `handles` | `bar` for slim black bars, as usual, `brass` for short brass bars, or `channel` for plain fronts with a finger gap above them |
+| `wood` | `true` gives the fronts and sides a wood grain, in the colours of `fronts`. Photo renders show the colour without the grain |
 | `plinth` | How high the plinth is, 60 to 200. Normally 100. The worktop stays at 900 |
 | `under_lights` | `true` for a strip of light under every wall cabinet. It lights the worktop in realistic light (`--bake`) and in photo renders, as bright as the plan's lamps. In the simple live light it only glows |
 | `top_panel` | A board this high on top of the wall and tall cabinets, 10 to 400, to close the space up to the ceiling |
@@ -427,7 +441,7 @@ In the editor, choose **Balconies** beside **Wall finishes**:
 
 ## Picture quality
 
-Visitors can set **Quality** below the picture. The choice is kept in their browser.
+Visitors can set the picture quality with the sliders icon below the picture. The choice is kept in their browser.
 
 - **Auto** (the start setting) is sharp. On a slow phone or computer it draws fewer pixels while the picture moves, and a
   sharp picture again as soon as it stands still. In a tour without baked light it can also use simpler shadows.
@@ -837,8 +851,9 @@ Plans with a lamp from the library start with the lights off unless a lamp inten
 is saved. Choose **Day** or **Night** in the editor's **Lighting** panel or
 in the live tour. Day shows the saved lighting. Night previews a dark blue sky
 with no direct sun and warm, glowing fixtures. Switching views leaves the plan
-unchanged. Baked tours keep their fixed lighting: save `lighting: {lamps: 1}` to
-bake a tour with its lamps on.
+unchanged. A tour with realistic light keeps the light it was baked with: save
+`lighting: {lamps: 1}` to bake it with its lamps on, and add `night: true` to give it
+[Day and Night](#day-and-night-in-realistic-light) as well.
 
 In **Walk**, the live preview selects up to four downward lights per floor for performance. The realistic
 bake and room renders include all 20 designs as light sources when placed.
@@ -1145,6 +1160,7 @@ wall_finishes:
 - `color` tints it. `scale` is the width of one repeat of a pattern in metres and `rotation` turns it, as for the finish of a level.
 - Wallpaper takes a `pattern`: `stripes`, `lattice`, `grasscloth` or `leaves`. For a paper of your own, give `image` an
   embedded JPEG in its place, as the Materials panel writes one for a level.
+- Tiles are square. `pattern: handmade` makes them tall and narrow, about 60 by 250 mm, with a glaze that differs a little from tile to tile.
 - `glow: true` makes the finish a board that stands 45 mm off the wall, with a strip of light behind its two ends.
   It needs a line. The light on the wall beside it shows in a tour with baked light.
 - A wall that stands free in its room has two faces in that room. Add `face: up`, `down`, `left` or `right` to say
@@ -1291,6 +1307,24 @@ When it is ready, choose **Build files** to use it in the tours. It is not offer
 Export YAML to keep the project-wide `sun` vector and `lighting` settings. Generated tours
 include them automatically. For indirect illumination and all fittings, bake again after
 changing the lighting. Exposure alone can change without a new bake.
+
+#### Day and night in realistic light
+
+Tick **Realistic light for the night too** above **Make realistic light**, or write it in the plan:
+
+```yaml
+lighting: {lamps: 1, night: true}
+```
+
+The light is then worked out twice: by day as before, and by night with only the lamps on under a dark blue sky.
+The finished tour has **Day** and **Night** buttons, also while walking.
+
+- It takes about twice as long, and the tour file grows by about the size of its light. The office this was tried on
+  went from 4.2 to 6.3 MB.
+- The night uses the plan's lamp intensity. If the lamps are off by day, they are fully on at night.
+- Each has a file of its own in `light/`. Ticking the box later only works out the night, and moving the sun only the day.
+- When the night is missing or too old, the tour shows the day without the buttons, and the build says so.
+- Like the day, the night is shown at a brightness that suits the eye. It does not tell whether a room has enough light.
 
 ### Render still images and 360° panoramas
 
@@ -1660,8 +1694,15 @@ The Mac app shows Studio with Safari's engine, so run the same suite in it too:
 
 Choose **Walk inside**. Drag to look, tap the floor to walk there, or use both
 thumbs on the Walk and Look pads. Tap a door to open it or tap the mini map
-to jump to a spot. **Full view** hides the page controls and requests full
-screen where available. **Exit full view** brings back the room picker.
+to jump to a spot. The map button above the view hides the map and leaves only the
+name of the room; the browser remembers the choice.
+
+The **Person** button in the bar below adds someone 1.70 m tall to compare the rooms with. They walk with the pads, the keys
+and the taps on the floor, and you look from behind them. Where there is no room for that, as in a small bathroom, you
+look through their eyes; a mirror still shows them. The browser remembers this choice too.
+
+**Full view** hides the page controls
+and requests full screen where available. **Exit full view** brings back the room picker.
 
 On supported phones, open the tour over HTTPS and tap **Motion** to look around
 by turning the phone. Grant permission if prompted. **Level view** resets the
@@ -1704,6 +1745,38 @@ Use **Previous** and **Next** for buildings with more than eight rooms.
 Choose **Resume** to dismiss the menu or **Leave VR** to return to the page.
 
 The VR part is `drafttour/viewer/vr.js`. `build.py --check` does not test it.
+
+## Sales plan
+
+Every build makes `<name>-sales-plan.pdf` and `.png` beside the drawings: the floor in colour and furnished, on an A3
+sheet at a round scale, for a listing or a sales sheet. Nothing has to be set for it.
+
+- Each room has its name, its area and its size. The words keep clear of the furniture. In a room too small for them
+  they get smaller, then the size and the area are left off.
+- Floors are boards, small tiles in a room with `floor: tile` and large tiles on balconies and terraces, in the colours
+  of `palette` and `finishes`. Furniture is drawn from above with a soft shadow, also what is marked `added: true`.
+- Beside the plan are the logo and firm of `brand`, the name of the plan, its area, a table of the rooms with their
+  sizes and areas (indoor rooms and balconies each with a total), a scale bar and your `disclaimer`.
+- With several floors there is a sheet for each, all at one scale.
+
+Three settings are optional:
+
+```yaml
+north: 35                          # degrees from the top of the plan to north, clockwise. Draws a north arrow
+sales_plan:
+  subtitle: Type B · Level 4       # under the name
+  units: both                      # both, metric or imperial. Without it: both
+  key_plan:                        # the whole floor of the building, small, with this home marked
+    floor: [[0, 0], [33000, 0], [33000, 12000], [0, 12000]]
+    unit: [[22000, 4000], [33000, 4000], [33000, 12000], [22000, 12000]]
+    parts:                         # other homes, the corridor, the lift: outlines only
+      - [[0, 4000], [11000, 4000], [11000, 12000], [0, 12000]]
+```
+
+The key plan has measurements of its own, from any corner and in any unit, because only its shape counts. It is drawn
+the same way up as the plan. The area at the top is the plan's `area` when it has one. Without it, it is the gross
+area, measured to the outside of the walls, so it is larger than the total of the rooms under the table.
+`examples/balconies.yaml` has all three settings.
 
 ## Client packet in one HTML file
 
@@ -1766,12 +1839,13 @@ host it behind a password. The name is what the client typed, not a checked iden
 |---|---|
 | `<name>-floor-plan.dxf` | Editable CAD drawing, 1:1 in mm. AutoCAD can save it as DWG |
 | `<name>-floor-plan.pdf` and `.png` | A3 sheet. Print at 100% |
+| `<name>-sales-plan.pdf` and `.png` | The floor in colour and furnished, with the name, size and area of each room, for a listing or a sales sheet. A3, to scale |
 | `<name>-room-schedule.pdf`, `.png` and `.csv` | Room names, sizes, areas, finishes and ceiling heights, in mm and feet. Balconies and terraces have a total of their own |
 | `<name>-cabinet-list.pdf`, `.png` and `.csv` | With a kitchen or furniture written as a list of units: every cabinet with a mark, its size, doors, drawers and colour, and the lengths of worktop, splashback and plinth. For quotes and orders |
 | `<name>-services.dxf`, `.pdf` and `.png` | The sockets, switches and water points on those walls, for plans that give them a height |
 | `<name>-elevations.dxf`, `.pdf` and `.png` | The same kitchens and furniture from the front, wall by wall, with sizes and the marks of the cabinet list. The DXF is 1:1 in mm and has the A3 sheets as layouts |
 | `<name>-wall-finishes.pdf`, `.png` and `.csv` | For a plan with `wall_finishes`: each finish with its room, heights and area |
-| With several floors | One drawing and sheet for each floor, with the floor's name at the end. The schedule covers the whole building |
+| With several floors | One drawing, sheet and sales plan for each floor, with the floor's name at the end. The schedule covers the whole building |
 | `renders/gallery.html` with `--render` or `--panorama` | Offline gallery alongside PNG stills and 360° JPEGs |
 | `<name>-tour.html` | The tour, all in one file. Send it, host it or double-click it. Works offline and asks no other website for anything |
 | `<name>-packet.html` | With `--packet`, a single client presentation with measured plans, areas, furniture, photos, Live 3D and review |
@@ -1790,7 +1864,7 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 ## Rules worth keeping
 
 - Put `~` before any room side that was scaled from an image, so it is shown as approximate.
-- Mark furniture that is not on the client's plan with `added: true`. It stays off the CAD drawing.
+- Mark furniture that is not on the client's plan with `added: true`. It stays off the CAD drawing. The sales plan shows it.
 - Ceiling fittings are placed automatically. To design them, use `fittings` (track, pendant, downlight, panel, cove,
   aircon, led_ceiling, floating); the starter file shows each one. For a ceiling without tiles it can also hold what hangs in the open: `duct`,
   `pipe` and `tray`, and an aircon with `drop`. Once you write `fittings`, list the lights too, because nothing is placed
@@ -1819,6 +1893,8 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
   3D view opens the roof over the walls around a room that is open to the sky. The tour keeps it on them.
 - Spiral stairs are round, with one post in the middle. Lifts have one door, on the same side on every floor. They
   are not read from drawings or scans. Folding doors can be written with `fold: true`.
+- The sales plan is drawn from above with flat symbols and plain colours. It is not a rendered picture: a 3D model is
+  shown as the symbol of its kind, and a material as its colour.
 - In CAD, stretching a dimension updates the mm but not the feet and inches. Change `plan.yaml` and rebuild instead.
 
 ## Where things are

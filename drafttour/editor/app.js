@@ -121,12 +121,14 @@ function fields(){
     (configurable?'<button id="configureModel" aria-haspopup="dialog">Configure furniture</button>':'')+
     (o.obj.parametric?'<button id="pfEdit" aria-haspopup="dialog">Edit custom furniture</button>':'')+
     (cabinetry?'<button id="cabEdit" aria-haspopup="dialog">Edit cabinetry</button>':'')+
+    (o.key==='items'&&o.obj.type==='basin'&&!o.obj.model?basinFields(o.obj):'')+
     shapeFields(o)+'<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button><button id="duplicate">Duplicate</button></div><div class="row">':'<button id="duplicate">Duplicate</button>')+
     '<button id="remove">Delete</button></div>';
   updateFields();
   if(configurable)$('configureModel').onclick=()=>configureModel(current());
   if(o.obj.parametric)$('pfEdit').onclick=()=>openParametric(o);
   if(cabinetry)$('cabEdit').onclick=()=>openCabinetry(o);
+  wireBasin();
   wireShape();
   for(const k of ['x','y','w','h']) if($(k)) $(k).onchange=()=>{
     const o=current();
@@ -172,6 +174,20 @@ function fields(){
   });
   $('duplicate').onclick=duplicateChosen;
   $('remove').onclick=()=>edit(()=>{plan[o.key].splice(o.i,1);selected='';});
+}
+const BASIN_MIRROR={washbasin:'square',vanity:'arched'};  // what each design has when the plan says nothing
+function basinFields(a){
+  const design=a.design||'washbasin', mirror=a.mirror||BASIN_MIRROR[design];
+  const pick=(id,text,list,value)=>`<label>${text}<select id="${id}">`+list.map(([k,t])=>`<option value="${k}"${k===value?' selected':''}>${t}</option>`).join('')+'</select></label>';
+  return pick('basinDesign','Design',[['washbasin','Washbasin'],['vanity','Floating wooden vanity']],design)+
+    pick('basinMirror','Mirror',[['square','Straight'],['arched','Arched'],['none','No mirror']],mirror)+
+    (design==='vanity'?`<label class="check"><input type="checkbox" id="basinLights"${a.wall_lights===false?'':' checked'}> Wall lights, from 1000 wide</label>`:'');
+}
+function wireBasin(){
+  if(!$('basinDesign')) return;
+  $('basinDesign').onchange=()=>edit(()=>{const a=current().obj;delete a.mirror;delete a.wall_lights;if($('basinDesign').value==='vanity')a.design='vanity';else delete a.design;});
+  $('basinMirror').onchange=()=>edit(()=>{const a=current().obj,v=$('basinMirror').value;if(v===BASIN_MIRROR[a.design||'washbasin'])delete a.mirror;else a.mirror=v;});
+  if($('basinLights')) $('basinLights').onchange=()=>edit(()=>{const a=current().obj;if($('basinLights').checked)delete a.wall_lights;else a.wall_lights=false;});
 }
 function historyButtons(){
   $('undo').disabled=!past.length;

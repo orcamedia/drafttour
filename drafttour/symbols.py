@@ -89,6 +89,14 @@ def turned(a):
 
 def basin(w, l, o):
     t = l / 2
+    if w >= 750 or o.get('design') == 'vanity':            # one or two bowls on a worktop, as in the tour
+        n = 2 if w >= 1400 else 1
+        a, b = min(240, w * .3 / n), min(185, l * .38)
+        side = n == 1 and w >= 750 and o.get('design') == 'vanity'               # the tap stands beside the bowl
+        shift = -50 if side and w >= 1000 and o.get('wall_lights') is not False else 0
+        bowls = [-w / 4, w / 4] if n == 2 else [shift]
+        return 'A-FIXTURE', [box(w, l)], [s for x in bowls for s in (rounded(x - a, -20 - b, x + a, -20 + b, b), ('c', x, -20, 22),
+                                                                     ('c', x + a + 50 if side else x, t - (70 if side else 45), 20))]
     return 'A-FIXTURE', [box(w, l)], [rounded(-w / 2 + 50, -t + 50, w / 2 - 50, t - 130, 50), line(0, t - 30, 0, t - 200),
                                       ('c', 0, t - 270, 22)]
 

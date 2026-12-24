@@ -91,6 +91,9 @@ def pattern(kind):
         a -= 52*((y % 32 == 0) | (joint == 0))
     elif kind == 'tile':
         a -= 68*((x < 3) | (y < 3))
+    elif kind == 'handmade':                               # glazed tiles, 16 across and 4 up
+        a = a - 3 + rng.normal(0, 9, (4, 16))[y//128, x//32] - 5
+        a[(x % 32 == 0) | (y % 128 == 0)] = 255
     elif kind == 'marble':
         a -= 60*np.exp(-18*np.abs(noise(40)+.12*noise(6)))
     elif kind == 'grain':                                  # the timber of furniture and doors: fine lines along the piece, no joints
@@ -128,7 +131,7 @@ def surfaces(folder, m):
                 kind, rgb = 'plain', np.ones(3)
         angle = math.radians(material.get('rotation', 0))
         materials.append(dict(
-            color=[float(c) for c in rgb**2.2], rough=material.get('r', {'tile': .28, 'wood': .48, 'marble': .2}.get(kind, .8)), metal=material.get('m', 0),
+            color=[float(c) for c in rgb**2.2], rough=material.get('r', {'tile': .28, 'handmade': .16, 'wood': .48, 'marble': .2}.get(kind, .8)), metal=material.get('m', 0),
             holes=material.get('holes', 0), scale=material.get('scale', {'wood': 2, 'tile': .6}.get(kind, 1)), cos=math.cos(angle), sin=math.sin(angle),
             kind=kind or 'plain', own=bool(material.get('image')), size=list(image.size) if image else [0, 0]))
     return scene['lights'], settings, materials

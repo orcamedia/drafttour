@@ -3,6 +3,8 @@ const buildKinds=[ // heading, what it is for, which files. The first match wins
   ['For your client','Interactive tour',/-tour\.html$/],
   ['For your client','Client packet · plans, areas, furniture and tour in one file',/-packet\.html$/],
   ['For your client','Review tour · the client can pin comments and sign off',/-review\.html$/],
+  ['For your client','Sales plan · in colour and furnished, with room sizes and areas',/-sales-plan(-[a-z0-9-]+)?\.pdf$/],
+  ['For your client','Picture of the sales plan',/-sales-plan(-[a-z0-9-]+)?\.png$/],
   ['Room schedule','Printable room schedule',/-room-schedule\.pdf$/],
   ['Room schedule','Spreadsheet',/-room-schedule\.csv$/],
   ['Room schedule','Picture',/-room-schedule(-\d+)?\.png$/],

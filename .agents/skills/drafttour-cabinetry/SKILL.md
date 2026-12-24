@@ -21,7 +21,8 @@ You write items in `plan.yaml`. DraftTour draws the cabinets, the worktop, the c
 |---|---|
 | Kitchen along one wall, L, U, or with a bar | `type: kitchen` with a list of units in `model` |
 | Wall of wardrobes up to the ceiling | `type: cabinet` with `{unit: tall_unit, width: 1000, height: 2700}` for each part |
-| Bathroom vanity | `type: cabinet` with `sink_unit` and `drawer_unit`, and `arched_mirror` in `above` |
+| Washbasin or bathroom vanity | `type: basin` without a `model`. `design: vanity` is a floating wooden one with a brass tap, and wall lights from 1000 wide. `mirror: arched`, `square` or `none`, `wall_lights: false`. From 1400 wide it has two bowls. Its back is on the wall, and it brings its own mirror |
+| Vanity with cabinets of exact widths | `type: cabinet` with `sink_unit` and `drawer_unit`, and `arched_mirror` in `above` |
 | Shelves, cube storage, media console, low cabinet, with their own rows and columns | `type: cabinet` with `parametric` |
 | Table of an exact size | `type: table` with `parametric` |
 | Desk with drawers under one end | `type: desk` with `drawers: left` or `right`, and no `model` |
@@ -99,7 +100,7 @@ The units, and what `with` can add to them:
 | `side_panel` | `width` 10 to 150, normally 18, `height` 1800 to 3600 | |
 | `sink_unit`, `dishwasher`, `washing_machine` | `width` 390 to 900 | |
 
-`handles: channel` gives plain fronts without handles, and without it they have slim black bars. `plinth` is 60 to 200, normally 100. `top_panel` is a board of 10 to 400 on top of the wall and tall cabinets, up to the ceiling. A `niche` cannot be combined with `open_shelves` or `hood`.
+`handles: channel` gives plain fronts without handles, `brass` short brass bars, and without it they have slim black bars. `wood: true` gives the fronts and sides a wood grain in the colours of `fronts`, for example `"#b98a5c"` for oak. `plinth` is 60 to 200, normally 100. `top_panel` is a board of 10 to 400 on top of the wall and tall cabinets, up to the ceiling. A `niche` cannot be combined with `open_shelves` or `hood`.
 
 The same with a side on the left, against the bottom wall of the page. The side stands on the right wall, and its list ends at the corner:
 

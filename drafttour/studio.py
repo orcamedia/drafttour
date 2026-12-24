@@ -313,8 +313,9 @@ class Studio:
 
     def light_check(self):
         """What is missing to make light, and what light the saved plan has."""
-        state = bake.light(model.load(self.project / 'plan.yaml', self.project), self.project, False, 1)[0]
-        return dict(missing=bake.missing(), light='ready' if state else 'old' if (self.project / 'light').is_dir() else 'none')
+        m = model.load(self.project / 'plan.yaml', self.project)
+        state = bake.light(m, self.project, False, 1)[0]
+        return dict(missing=bake.missing(), light='day' if bake.no_night(m, state) else 'ready' if state else 'old' if (self.project / 'light').is_dir() else 'none')
 
     def make_light(self, body):
         """Work out the realistic light of the saved plan in Blender."""
