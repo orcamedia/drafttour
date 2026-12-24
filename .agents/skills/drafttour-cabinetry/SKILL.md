@@ -175,4 +175,6 @@ Fix every error and read each `check:` line. Then look, do not trust the numbers
 2. The tour from the same place as the drawing's picture: set `stand` and `look` on the room, and compare them side by side. The pictures are in `output/check/`. The top-level `start` gives a second view. Do not judge colours there: the simple light washes them out.
 3. Finishes and lights, after the bake or in a photo: `--render --room "Kitchen"`. Baking needs Blender and Node. Bake again after any change to the cabinets.
 
+4. The cabinet list, `output/name-cabinet-list.csv` and `.pdf`: every cabinet with its mark and size, and the lengths of worktop and plinth. Compare its widths with the drawing. In Studio's **Project estimate**, **Price kitchens and fitted furniture by cabinet** prices the same cabinets.
+
 Tell the person what matches, what you measured or assumed, what could not be made, and that sizes must be checked on site before ordering. In Studio they can change the kitchen under **Edit cabinetry** and a `parametric` piece under **Edit custom furniture**.

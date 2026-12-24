@@ -275,6 +275,10 @@ that corner open. The gap can be `0` when the units below are just as wide. See 
 
 See the [plain kitchen](examples/plain-kitchen.yaml), and the [framed kitchen](examples/framed-kitchen.yaml) with framed glass, a niche, side panels and a board above.
 
+**The cabinet list.** Every build of a plan with such a run also makes a list of its cabinets, as an A3 sheet and as a spreadsheet. Each has
+a mark: B for base, W for wall, T for tall, P for a board and A for an appliance. Sizes are what is drawn, after any stretching. Heights
+are without the worktop. Check them on site before you order.
+
 The cabinets and boards are drawn to size, so a narrow one keeps normal doors and handles. `fronts` colours one run and works for ordinary units
 too. See the [fitted kitchen](examples/fitted-kitchen.yaml).
 
@@ -874,7 +878,7 @@ Set the total width and depth in mm. Width scales all units together. **Standard
 around doors, windows and sloped ceilings in Walk. Select the run and choose **Edit cabinetry** to revise it.
 Changing the preset resets the draft. Cancel leaves the plan untouched.
 
-Runs use the existing `model` and `above` lists and count as one item in the estimate. Existing rows with
+Runs use the existing `model` and `above` lists and count as one item in the estimate, unless you price by cabinet. Existing rows with
 custom models, base gaps or independently positioned upper units can still be moved as a group. Edit those
 lists in YAML to preserve their spacing.
 
@@ -924,6 +928,13 @@ Open **Project estimate** in the editor. Enter prices in your project currency.
 Repeated models share one unit price across floors, including imported and
 auto-placed models. A plan symbol without a model uses its type. A grouped run of
 units counts as one placement under its type. Suggested items are included.
+
+Check **Price kitchens and fitted furniture by cabinet** to give every cabinet a
+price of its own instead. Cabinets of the same make and size share one price, and
+worktops and splashbacks are priced by the metre. The price of a whole kitchen is
+kept for when you switch back. In the plan this is `cabinets: true` under `pricing`,
+with keys such as `unit:base_unit 600` and `unit:worktop 600 deep`. A cabinet that
+gets another size needs a new price.
 
 - Leave unknown prices blank. The total is marked partial until every placement
   has a price. Enter zero for existing items with no purchase cost.
@@ -1553,6 +1564,7 @@ host it behind a password. The name is what the client typed, not a checked iden
 | `<name>-floor-plan.dxf` | Editable CAD drawing, 1:1 in mm. AutoCAD can save it as DWG |
 | `<name>-floor-plan.pdf` and `.png` | A3 sheet. Print at 100% |
 | `<name>-room-schedule.pdf`, `.png` and `.csv` | Room names, sizes, areas, finishes and ceiling heights, in mm and feet |
+| `<name>-cabinet-list.pdf`, `.png` and `.csv` | With a kitchen or furniture written as a list of units: every cabinet with a mark, its size, doors, drawers and colour, and the lengths of worktop, splashback and plinth. For quotes and orders |
 | With several floors | One drawing and sheet for each floor, with the floor's name at the end. The schedule covers the whole building |
 | `renders/gallery.html` with `--render` or `--panorama` | Offline gallery alongside PNG stills and 360° JPEGs |
 | `<name>-tour.html` | The tour, all in one file. Send it, host it or double-click it. Works offline and asks no other website for anything |

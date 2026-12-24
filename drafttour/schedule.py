@@ -48,17 +48,8 @@ def write(m, out, stem):
     """PDF and PNG of the schedule, plus a CSV of the same numbers. Extra sheets are numbered from 2."""
     lines, many = rows(m), len(m.floors) > 1
     pages = split(lines)
-    pdf = out / f'{stem}.pdf'
-    with matplotlib.rc_context({'pdf.fonttype': 42, 'font.family': 'sans-serif', 'font.sans-serif': ['Arial', 'Helvetica', 'DejaVu Sans']}):
-        with PdfPages(pdf, metadata={'Creator': 'DraftTour'}) as book:
-            for i, page in enumerate(pages, 1):
-                fig = sheet(m, page, lines, many, i, len(pages))
-                book.savefig(fig)
-                fig.savefig(out / (f'{stem}.png' if i == 1 else f'{stem}-{i}.png'))
-    old = len(pages) + 1
-    while (out / f'{stem}-{old}.png').exists():            # sheets of an earlier, longer schedule
-        (out / f'{stem}-{old}.png').unlink()
-        old += 1
+    figures = (sheet(m, page, lines, many, i, len(pages)) for i, page in enumerate(pages, 1))
+    pdf = book(figures, out, stem)
     with (out / f'{stem}.csv').open('w', newline='', encoding='utf-8-sig') as f:    # the mark tells Excel that accents are UTF-8
         w = csv.writer(f)
         w.writerow(['floor', 'room', 'across_mm', 'down_mm', 'across_approx', 'down_approx', 'across_ft', 'down_ft',
@@ -74,6 +65,20 @@ def write(m, out, stem):
     return pdf
 
 
+def book(figures, out, stem):
+    """All sheets in one PDF, and a picture of each. Extra pictures are numbered from 2."""
+    pdf, i = out / f'{stem}.pdf', 0
+    with matplotlib.rc_context({'pdf.fonttype': 42, 'font.family': 'sans-serif', 'font.sans-serif': ['Arial', 'Helvetica', 'DejaVu Sans']}):
+        with PdfPages(pdf, metadata={'Creator': 'DraftTour'}) as pages:
+            for i, fig in enumerate(figures, 1):
+                pages.savefig(fig)
+                fig.savefig(out / (f'{stem}.png' if i == 1 else f'{stem}-{i}.png'))
+    while (out / f'{stem}-{i + 1}.png').exists():          # sheets of an earlier, longer one
+        (out / f'{stem}-{i + 1}.png').unlink()
+        i += 1
+    return pdf
+
+
 def mark(mm, approx):
     return ('~' if approx else '') + ft_in(mm)
 
@@ -86,7 +91,8 @@ def ft_pair(r):
     return f"{mark(r['across'], r['across_approx'])}  ×  {mark(r['down'], r['down_approx'])}"
 
 
-def sheet(m, page, lines, many, n, pages):
+def frame(m, what, n, pages, area=True):
+    """An A3 sheet with its border, name and logo: (fig, ax, text, line, the firm's details)."""
     fig = Figure(figsize=(420 / 25.4, 297 / 25.4), dpi=200, facecolor='white')
     FigureCanvasAgg(fig)
     ax = fig.add_axes((0, 0, 1, 1))
@@ -106,13 +112,18 @@ def sheet(m, page, lines, many, n, pages):
     wide = title.get_window_extent(fig.canvas.get_renderer()).width / fig.bbox.width * 420
     title.set_fontsize(16 * min(1, (340 - (left - 18)) / max(wide, 1)))    # a long name gets smaller only when it would reach the date
     firm = mark.get('firm')
-    text(('Room schedule' + (f'  ·  {firm}' if firm else '')) + (f'  ·  sheet {n} of {pages}' if pages > 1 else ''), left, 262, 9, MUTED)
+    text((what + (f'  ·  {firm}' if firm else '')) + (f'  ·  sheet {n} of {pages}' if pages > 1 else ''), left, 262, 9, MUTED)
     if m.date:
         text(m.date, 402, 274, 8, MUTED, ha='right')
     gross = sum(f.gross for f in m.floors)
-    text(f'Outline  {gross:.0f} sq m  /  {gross * SQFT:.0f} sq ft', 402, 262, 8, MUTED, ha='right')
+    if area: text(f'Outline  {gross:.0f} sq m  /  {gross * SQFT:.0f} sq ft', 402, 262, 8, MUTED, ha='right')
     line(18, 254, 402, 254, lw=.9)
+    return fig, ax, text, line, mark
 
+
+def sheet(m, page, lines, many, n, pages):
+    fig, ax, text, line, mark = frame(m, 'Room schedule', n, pages)
+    gross = sum(f.gross for f in m.floors)
     cols = columns(many)
     y = 244
     ax.add_patch(Rectangle((18, y - 10), 384, 16, facecolor=BAND, edgecolor='none'))
@@ -154,11 +165,15 @@ def sheet(m, page, lines, many, n, pages):
     line(18, 36, 402, 36, RULE, .4)
     notes = ['Sizes marked ~ were scaled from the image, or are the overall extent of a room with no written size.',
              'Room areas are measured inside the walls. The outline is the outside of the building.']
-    notes += brand.site_note(mark) + brand.wrap(mark.get('disclaimer', ''), 240)
+    foot(text, mark, notes)
+    return fig
+
+
+def foot(text, mark, notes):
+    notes = notes + brand.site_note(mark) + brand.wrap(mark.get('disclaimer', ''), 240)
     step = 5.5 if len(notes) < 4 else min(4.5, 15.5 / (len(notes) - 1))
     for i, s in enumerate(notes):
         text(s, 18, 28 - step * i, 7, MUTED)
-    return fig
 
 
 def columns(many):
