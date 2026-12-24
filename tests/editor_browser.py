@@ -3473,6 +3473,7 @@ class EditorBrowser(unittest.TestCase):
             page.keyboard.press('Delete')
             self.assertEqual(len(finishes()), 1)
 
+            page.set_default_timeout(30000)                    # the first picture of Walk takes a slow machine more than five seconds
             page.click('#walk')
             page.wait_for_function('walking && !walkTimer')
             self.assertEqual(page.evaluate('scene.userData.materials.filter(m=>m.userData.patterned).map(m=>!!m.map)'), [True])     # the leaves are on the walls
