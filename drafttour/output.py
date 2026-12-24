@@ -30,6 +30,8 @@ def write(m, project, out, stem, *, bake_light=False, samples=256, client_packet
         raise BuildError(f'Light bake failed: {e}') from e
     out.mkdir(parents=True, exist_ok=True)
     warnings = list(m.warnings)
+    if bake.no_night(m, light):
+        warnings.append('The tour has realistic light by day only, so it has no Day and Night buttons. Make the realistic light again for the night')
     if not m.brand.get('disclaimer') and not brand.site_note(m.brand):
         warnings.append('The sheets have no disclaimer, and their line about checking sizes on site is turned off')
     with DRAWING, tempfile.TemporaryDirectory(dir=out, prefix='.building-') as folder:

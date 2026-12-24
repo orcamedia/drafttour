@@ -90,7 +90,7 @@ function designProposal(actions){
       if(seen.size)throw Error('Choose one time of day before any light adjustments.');
       const [bearing,altitude,...values]=lightPresets[preset];
       sun=sunVector(bearing,altitude);
-      lighting=Object.fromEntries(Object.keys(lightDefaults).map((k,i)=>[k,values[i]]));
+      lighting=presetLighting(values);
       seen.add('preset');
     }else{
       if(!Object.hasOwn(lightEdits,v))throw Error('Try warmer, cooler, brighter, dimmer or softer lighting.');

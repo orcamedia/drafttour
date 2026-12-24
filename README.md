@@ -794,8 +794,9 @@ Plans with a lamp from the library start with the lights off unless a lamp inten
 is saved. Choose **Day** or **Night** in the editor's **Lighting** panel or
 in the live tour. Day shows the saved lighting. Night previews a dark blue sky
 with no direct sun and warm, glowing fixtures. Switching views leaves the plan
-unchanged. Baked tours keep their fixed lighting: save `lighting: {lamps: 1}` to
-bake a tour with its lamps on.
+unchanged. A tour with realistic light keeps the light it was baked with: save
+`lighting: {lamps: 1}` to bake it with its lamps on, and add `night: true` to give it
+[Day and Night](#day-and-night-in-realistic-light) as well.
 
 In **Walk**, the live preview selects up to four downward lights per floor for performance. The realistic
 bake and room renders include all 20 designs as light sources when placed.
@@ -1248,6 +1249,24 @@ When it is ready, choose **Build files** to use it in the tours. It is not offer
 Export YAML to keep the project-wide `sun` vector and `lighting` settings. Generated tours
 include them automatically. For indirect illumination and all fittings, bake again after
 changing the lighting. Exposure alone can change without a new bake.
+
+#### Day and night in realistic light
+
+Tick **Realistic light for the night too** above **Make realistic light**, or write it in the plan:
+
+```yaml
+lighting: {lamps: 1, night: true}
+```
+
+The light is then worked out twice: by day as before, and by night with only the lamps on under a dark blue sky.
+The finished tour has **Day** and **Night** buttons, also while walking.
+
+- It takes about twice as long, and the tour file grows by about the size of its light. The office this was tried on
+  went from 4.2 to 6.3 MB.
+- The night uses the plan's lamp intensity. If the lamps are off by day, they are fully on at night.
+- Each has a file of its own in `light/`. Ticking the box later only works out the night, and moving the sun only the day.
+- When the night is missing or too old, the tour shows the day without the buttons, and the build says so.
+- Like the day, the night is shown at a brightness that suits the eye. It does not tell whether a room has enough light.
 
 ### Render still images and 360° panoramas
 

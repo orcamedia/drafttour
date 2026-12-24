@@ -94,6 +94,60 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_light_for_the_night(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            home = Path(folder)
+            m = model.load(root / 'projects/_starter/plan.yaml')
+            editor.write(m, home / 'editor.html')
+            web.write(m, home / 'tour.html')
+            browser = launch(runtime, drawn=True)
+            page = browser.new_page(viewport=dict(width=1280, height=850))
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.set_content((home / 'editor.html').read_text(encoding='utf-8'))
+            page.click('#browseLighting')
+            page.check('#bakeNight')
+            page.click('#preset-Sunset')                   # a preset keeps the choice
+            expect(page.locator('#bakeNight')).to_be_checked()
+            self.assertIs(yaml.safe_load(page.evaluate('yaml()'))['lighting']['night'], True)
+            page.uncheck('#bakeNight')
+            self.assertNotIn('night', yaml.safe_load(page.evaluate('yaml()'))['lighting'])
+
+            # The viewer with light that was not made in Blender: even, bright by day and dim by night.
+            page.goto((home / 'tour.html').as_uri())
+            page.evaluate('window.tourReady')
+            corners, more = page.evaluate("""() => { const P = PLAN.floors[0], items = ownItems(P.items, P.doors, P.doorH, P.palette);
+                return [buildScene(THREE, {...P, items}).parts.reduce((n, p) => n + p.geo.attributes.position.count, 0),
+                        buildThings(THREE, P, MODELS, {}).reduce((n, t) => n + t.p.n, 0)]; }""")
+
+            def even(name, level):
+                def picture(side):
+                    out = io.BytesIO()
+                    Image.new('RGB', (side, side), (level,) * 3).save(out, 'PNG')
+                    return 'data:image/png;base64,' + base64.b64encode(out.getvalue()).decode()
+                light = dict(key='test', top=3.2, n=corners, small=picture(int(corners ** .5) + 1), **{k: picture(64) for k in ('atlas', 'floor', 'ceil')})
+                if more: light |= dict(m=more, things=picture(int(more ** .5) + 1))
+                return f'const {name}=[{json.dumps(light)}];'
+            shown = lambda: ImageOps.grayscale(Image.open(io.BytesIO(base64.b64decode(page.evaluate('window.__view.roomPhoto(0)').split(',')[1])))).resize((1, 1)).getpixel((0, 0))
+            for light, both in ((even('LIGHT', 150), False), (even('LIGHT', 150) + even('NIGHT', 60), True)):
+                web.write(m, home / 'baked.html', light)
+                page.goto((home / 'baked.html').as_uri())
+                page.evaluate('window.tourReady')
+                self.assertEqual(page.locator('#timeOfDay').is_visible(), both)
+            page.select_option('#quality', 'high')
+            day = shown()
+            page.click('#viewNight')
+            expect(page.locator('#viewNight')).to_have_attribute('aria-pressed', 'true')
+            page.wait_for_function('window.__view.night()')
+            self.assertLess(shown(), day - 30)
+            page.evaluate("for (const id of ['viewDay', 'viewNight', 'viewDay']) document.getElementById(id).click()")     # the last one counts
+            page.wait_for_function('!window.__view.night()')
+            page.wait_for_timeout(500)
+            self.assertAlmostEqual(shown(), day, delta=1)
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_materials(self):
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
