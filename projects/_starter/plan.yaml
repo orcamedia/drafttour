@@ -56,9 +56,10 @@ partitions:                      # glass from floor to ceiling, with gaps to wal
   - {line: [3200, 3600, 4900, 3600], gaps: [[3200, 4000]]}
 
 items:
-  # types: bar basin bed bench box cabinet coffee_table counter cupboard decor desk divider fridge kitchen plant rug screen shelf sofa table wc
+  # types: bar basin bed bench box cabinet coffee_table counter cupboard decor desk divider fridge kitchen locker plant rug screen shelf sofa table wc
   # box is for anything else: give height, and material (see palette). ends: true adds chairs at a table's ends.
-  # computer: laptop puts a laptop on a desk instead of a monitor.
+  # computer: laptop puts a laptop on a desk instead of a monitor. drawers: left or right puts three drawers under that end. lamp: false leaves its lamp off
+  # locker is a row of steel lockers. It and a shelf take height
   # chairs: dining gives a table wooden chairs instead of office chairs
   # a plant can stand on something: above_floor: 720 is the height of the surface in mm
   # model: shows a realistic piece, for example {type: chair, at: [2500, 3500], model: armchair}. See the README for the list
@@ -91,9 +92,13 @@ items:
 #   - {type: pipe, line: [400, 1500, 4700, 1500], width: 60, material: black}
 #   - {type: tray, line: [400, 3000, 3300, 3000], width: 300, drop: 250}      # cable tray
 #   - {type: aircon, at: [2500, 4000], drop: 60}                              # the whole unit, hanging 60 mm under the ceiling
+#   - {type: beam, line: [150, 2600, 4850, 2600], width: 200, depth: 300}     # a beam under the ceiling
+#   - {type: track, line: [600, 2000, 4500, 2000], drop: 300}                 # a track that hangs 300 mm down on wires
+#   - {type: downlight, at: [6400, 1300], surface: 90}                        # a downlight in a can on the ceiling, 90 mm tall
 
 # Optional look. Both change the light, so bake again afterwards
 # palette: {oak: "#b48a5a", floor: "#a98560", wall: "#f0ece4", fabric: "#5a6b70"}   # a wrong name lists them all
+# frame in the palette colours the frames of glass partitions and of doors in glass, door handles and sliding door rails, which are black without it
 # lighting: {direct: 1, sky: 1, lamps: 1, warmth: 0.4, softness: 0.35, exposure: 1}
 # direct, sky and lamps range from 0 to 2. Warmth and softness range from 0 to 1. Exposure ranges from 0.5 to 2.
 # sun: [-15.8, 15, 13.4]         # where the sun stands: right, up, down the page

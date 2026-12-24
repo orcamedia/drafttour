@@ -72,6 +72,20 @@ def floor_light(m, floors, project, bake, samples, job=None):
         drawn = re.sub(r'/\*low\*/.*?/\*endLow\*/', '', drawn, flags=re.S)
     if not any(item.get('computer') == 'laptop' for item in plan['items']):
         drawn = re.sub(r'/\*laptop\*/.*?/\*endLaptop\*/', '', drawn, flags=re.S)
+    if not any('drawers' in item or item.get('lamp') is False for item in plan['items']):     # no desk with drawers or without its lamp
+        drawn = re.sub(r'/\*desk\*/.*?/\*endDesk\*/\n?', '', drawn, flags=re.S)
+    if 'frame' not in (plan.get('palette') or {}):          # frames keep their black
+        drawn = re.sub(r'/\*frame\*/.*?/\*endFrame\*/\n?', '', drawn, flags=re.S)
+    used = {item['type'] for item in plan['items']}
+    if 'locker' not in used: drawn = re.sub(r'/\*locker\*/.*?/\*endLocker\*/', '', drawn, flags=re.S)
+    if not any(item['type'] == 'shelf' and 'height' in item for item in plan['items']):     # every rack is as tall as racks were
+        drawn = re.sub(r'/\*rack\*/.*?/\*endRack\*/', '', drawn, flags=re.S)
+    hangs = plan['fittings']
+    if not any(f['type'] == 'track' and 'drop' in f or 'surface' in f for f in hangs):     # no track on wires and no downlight on the surface
+        drawn = re.sub(r'/\*hung\*/.*?/\*endHung\*/', '', drawn, flags=re.S)
+    if not any(f['type'] == 'beam' for f in hangs): drawn = re.sub(r'/\*beam\*/.*?/\*endBeam\*/\n?', '', drawn, flags=re.S)
+    ends = [tuple(f['line'][k:k + 2]) for f in hangs if f['type'] in ('duct', 'pipe') for k in (0, 2)]
+    if len(ends) == len(set(ends)): drawn = re.sub(r'/\*bends\*/.*?/\*endBends\*/', '', drawn, flags=re.S)     # no two ducts or pipes meet at their ends
     if not any('drop' in f for f in plan['fittings']):     # no duct, pipe or tray, and no air conditioner that hangs down
         drawn = re.sub(r'/\*exposed\*/.*?/\*endExposed\*/', '', drawn, flags=re.S)
     key = hashlib.sha256((text + drawn).encode()).hexdigest()[:16]
