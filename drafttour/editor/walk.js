@@ -239,12 +239,13 @@ function setupWalk(){
   $('crossLevel').onclick=crossLevel;
   $('walk').onclick=()=>mode(false,true);
   $('placeView').onclick=()=>togglePlacement(!placing);
+  setupRoomViews();
   newFloor();
   $('jump').onchange=e=>{
     const room=plan.rooms[e.target.value];
     e.target.value='';
     if(!room) return;
-    if(setView(room.stand||roomCentre(room),room.look||roomRings(room)[0][0],room)){
+    if(setView(tourStand(room),tourLook(room),room)){
       togglePlacement(false);paintWalk();
     }else $('hint').textContent='No clear standing space in '+room.name;
     canvas.focus({preventScroll:true});

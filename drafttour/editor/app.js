@@ -399,7 +399,7 @@ drawing.onpointermove=e=>{
     if(layer!=='objects'){
       const valid=drag.reference?moveAnchor(o,Number(drag.handle.at(-1)),rulerPoint(e,drag.reference).at):shiftMeasure(o,drag.handle,tx,ty);
       if(valid){
-        drag.moved=layer==='outline'?tx!==0||ty!==0:
+        drag.moved=layer==='outline'||ROOM_MARKS.includes(drag.handle)?tx!==0||ty!==0:
           JSON.stringify(measureValues(current()))!==JSON.stringify(measureValues(o));
         syncMeasure(current());
         draw();
@@ -525,6 +525,10 @@ function planYaml(){
     if(JSON.stringify(raw[key])===JSON.stringify(all[key])) continue;
     if(all[key]===undefined) delete fields[key];
     else fields[key]=key+':'+(key==='notes'?'\n'+all.notes.map(n=>'  - '+JSON.stringify(n)).join('\n'):' '+JSON.stringify(all[key]))+'\n';
+  }
+  if(all.floors&&JSON.stringify(raw.start)!==JSON.stringify(all.start)){ // where the tour starts: with floors it is not a setting of one of them
+    if(all.start) fields.start='start: '+JSON.stringify(all.start)+'\n';
+    else delete fields.start;
   }
   if(!all.floors) return section(all,raw,fields).join('\n');
   const floors='floors:\n'+all.floors.map((f,i)=>'  - '+section(f,raw.floors[i],source.floors[i]).join('').trimEnd().replaceAll('\n','\n    ')+'\n').join('\n');

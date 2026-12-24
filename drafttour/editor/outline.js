@@ -404,7 +404,7 @@ function movedPlan(level,dx,dy){
   each('partitions',o=>partitionWith(o,...[o.line.slice(0,2),o.line.slice(2)].map(by),gapsOf(o)));
   each('cladding',points=>points.map(by));
   each('railings',o=>({...o,...(o.line?{line:slide(o.line,dx,dy)}:{}),...(o.path?{path:o.path.map(by)}:{})}));
-  each('rooms',r=>({...r,...(r.rects?{rects:r.rects.map(at)}:{}),...(r.shape?{shape:r.shape.map(by)}:{}),...(r.ceiling?.over?{ceiling:{...r.ceiling,over:at(r.ceiling.over)}}:{}),...Object.fromEntries(['pin','stand','look'].filter(k=>r[k]).map(k=>[k,by(r[k])]))}));
+  each('rooms',r=>({...r,...(r.rects?{rects:r.rects.map(at)}:{}),...(r.shape?{shape:r.shape.map(by)}:{}),...(r.ceiling?.over?{ceiling:{...r.ceiling,over:at(r.ceiling.over)}}:{}),...Object.fromEntries(['pin','stand','look'].filter(k=>r[k]).map(k=>[k,by(r[k])])),...movedCamera(r,by)}));
   each('dimensions',o=>{
     if(o.between) return {...o,between:slide(o.between,dx,dy)};
     const [key,along,side]=o.down?['down',dy,dx]:['across',dx,dy], move=v=>Array.isArray(v)?v.map(u=>u+side):v+side;
@@ -462,7 +462,8 @@ function slabBetween(outline,below,voids,drop){
   return JSON.stringify(outline)===JSON.stringify(below)?{drop,over:[],polys:[[outline,...rings]]}:{drop,over:combineRings([outline],[below]),polys:combineRings([outline,below],rings)};
 }
 // Bring what the model derives from outlines and partitions up to date with the plan, also after undo.
-const startOf=i=>models[i].start!==undefined?models[i].start:DATA.starts[i];
+// Where the tour starts on a floor. What the plan says for the first floor goes before what the build chose.
+const startOf=i=>!i&&all.start?.at?{...(models[0].start??DATA.starts?.[0]),...all.start}:models[i].start!==undefined?models[i].start:DATA.starts[i];
 const partitionText=new WeakMap();
 function syncShapes(){
   syncOutlines();

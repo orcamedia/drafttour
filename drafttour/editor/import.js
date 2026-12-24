@@ -91,7 +91,7 @@ function scaledPlan(level,f){
   each('partitions',o=>({...o,line:by(o.line),...(o.gaps?{gaps:o.gaps.map(by)}:{})}));
   each('cladding',points=>points.map(by));
   each('railings',o=>({...o,...(o.line?{line:by(o.line)}:{}),...(o.path?{path:o.path.map(by)}:{})}));
-  each('rooms',r=>({...r,...(r.rects?{rects:r.rects.map(by)}:{}),...(r.shape?{shape:r.shape.map(by)}:{}),...(r.ceiling?.over?{ceiling:{...r.ceiling,over:by(r.ceiling.over)}}:{}),...Object.fromEntries(['pin','stand','look'].filter(k=>r[k]).map(k=>[k,by(r[k])]))}));
+  each('rooms',r=>({...r,...(r.rects?{rects:r.rects.map(by)}:{}),...(r.shape?{shape:r.shape.map(by)}:{}),...(r.ceiling?.over?{ceiling:{...r.ceiling,over:by(r.ceiling.over)}}:{}),...Object.fromEntries(['pin','stand','look'].filter(k=>r[k]).map(k=>[k,by(r[k])])),...movedCamera(r,by)}));
   each('dimensions',o=>{
     if(o.between){const between=by(o.between);return {...o,between,mm:Math.round(Math.hypot(between[2]-between[0],between[3]-between[1]))};}
     const key=o.down?'down':'across', pair=by(o[key]);
