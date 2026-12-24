@@ -79,6 +79,10 @@ def report(label, item, home, out=print):
             raise ValueError(wrong)
         end, over, back, front = cabinets.island(want[1], opts)
         out(f'  island: cabinets {front:g} deep at the front' + (f', {back:g} at the back' if back else '') + f', worktop {over:g} past the back, closed ends {end:g} thick')
+        if hood := cabinets.island_hood(*want, opts):
+            out(f'  hood: {hood[2]:g} wide and {hood[3]:g} deep, from {cabinets.HOOD} above the floor up to the ceiling')
+        if bar := cabinets.raised(want[1], opts):
+            out(f'  raised bar: {bar[1]:g} deep with its top at {opts["island"]["bar"]:g}, and {want[1] - bar[0]:g} of worktop in front of it')
         both = [sum(u[1] for u in q) for q in (opts['units'], opts['island'].get('units') or []) if q]
         if len(both) > 1 and abs(both[0] - both[1]) > 1:
             out(f'  WRONG: the units at the front are {both[0]:g} wide together and those at the back {both[1]:g}. Make them equal, or the shorter side is stretched')

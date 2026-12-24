@@ -34,7 +34,10 @@ function cabinetCosts(item){
   };
   if(item.island){
     for(const q of legs)for(const [name,wide,made] of q.units)if(name)out.push(unitCost(name,wide,made,q.l));
-    for(const long of [w,...(item.island.ends==='waterfall'?[870,870]:[])])metres('worktop',long,Math.round(l)+' deep');
+    const {step}=islandParts(run),{bar,ends}=run.island,hood=islandHood(run),down=ends==='waterfall';
+    if(hood)out.push(unitCost('island_hood',hood[2]));
+    for(const long of [w,...(down?[870,870]:[])])metres('worktop',long,Math.round(l-step)+' deep');
+    if(bar){metres('worktop',w,Math.round(step+UPSTAND)+' deep');if(down)for(const long of [bar-30,bar-30])metres('worktop',long,Math.round(step)+' deep');}
     return out;
   }
   for(const q of legs){

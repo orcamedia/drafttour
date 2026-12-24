@@ -25,13 +25,19 @@ def views(runs):
     return out
 
 
+def past(v):
+    """How much of the wall is drawn past each end of the cabinets, for the points that are there."""
+    ends = -v.over[0] - min(p.x for p in v.points), max(p.x for p in v.points) - v.wide - v.over[1]
+    return [n + 200 if n > .5 else 0 for n in ends]
+
+
 def pointed(runs):
     """The walls with sockets or water points, with the space their sizes take around them."""
     out = []
     for r, v, wide, high in views(runs):
         if not v.points: continue
         left, right = ({p.y for p in v.points if (p.x > v.wide / 2) == far and p.y} for far in (False, True))
-        out.append((r, v, wide, max(high, *(p.y + 100 for p in v.points)), (12 + STEP * len(left), max(RIGHT, 10 + STEP * len(right)), 22 + STEP * len({round(p.x) for p in v.points}), 8)))
+        out.append((r, v, wide + sum(past(v)), max(high, *(p.y + 100 for p in v.points)), (12 + STEP * len(left), max(RIGHT, 10 + STEP * len(right)), 22 + STEP * len({round(p.x) for p in v.points}), 8)))
     return out
 
 
@@ -60,7 +66,8 @@ def arrange(walls):
 
 class Wall:
     """One wall in the model space. Its left end stands at x, and its floor at y."""
-    def __init__(self, doc, r, v, x, y, scale):
+    def __init__(self, doc, r, v, x, y, scale, more=(0, 0)):
+        self.more = more                                   # how much of the wall is drawn past the cabinets
         self.doc, self.msp, self.r, self.v, self.x, self.y, self.k = doc, doc.modelspace(), r, v, x, y, scale
 
     def line(self, a, b, c, d, layer): self.msp.add_line((self.x + a, self.y + b), (self.x + c, self.y + d), dxfattribs={'layer': layer})
@@ -111,7 +118,7 @@ class Wall:
         """The wall without its marks and sizes. Returns the heights worth a size, and the marks."""
         r, v, lift = self.r, self.v, self.r.lift
         kick, cap = (r.finish['plinth'], r.finish['top']) if r.finish else (100, 0)
-        left, right = -v.over[0], v.wide + v.over[1]
+        left, right = -v.over[0] - self.more[0], v.wide + v.over[1] + self.more[1]
         self.line(left - 4 * self.k, 0, right + 4 * self.k, 0, 'E-ROOM')
         if r.ceiling: self.line(left - 4 * self.k, r.ceiling, right + 4 * self.k, r.ceiling, 'E-ROOM')
         for a, b, c, d in v.cuts: self.rect(a, b, c + lift, d + lift, 'E-CORNER', fill=True)
@@ -133,8 +140,13 @@ class Wall:
             if u.made.get('with', '').endswith('_hob') or u.name == 'oven_unit': self.rect(mid - u.w * .42, mid + u.w * .42, lift + 900, lift + (946 if u.made.get('with') == 'gas_hob' else 907), 'E-APPLIANCE')
             if u.w < 7.5 * self.k: marks.append((u.mark, mid, None if not u.y else y + u.h + cap))      # a board: its mark stands below or above it
             else: marks.append((u.mark, mid, y + (u.h / 2 if u.y or u.h < 1000 else 1480 if u.name in ('tall_oven', 'fridge') else 1000)))
-        for a, b, stone in v.boards: self.rect(a, b, lift, lift + joinery.CARCASE, 'E-WORKTOP' if stone else 'E-CABINET')
+        for a, b, stone, high in v.boards: self.rect(a, b, lift, lift + high, 'E-WORKTOP' if stone else 'E-CABINET')
         for a, b in v.tops: self.rect(a, b, lift + joinery.CARCASE, lift + joinery.TOP, 'E-WORKTOP'); tops |= {lift + joinery.TOP}
+        if v.bar:                                          # the raised bar, and the panel on the worktop that carries it
+            a, b = v.tops[0]; self.rect(a, b, lift + joinery.TOP, lift + v.bar - 30, 'E-CABINET'); self.rect(-v.over[0], v.wide + v.over[1], lift + v.bar - 30, lift + v.bar, 'E-WORKTOP'); tops |= {lift + v.bar}
+        if v.hood:
+            y = lift + v.hood.unit.y; self.faces(v.hood.unit.faces, v.hood.x, y); tops |= {y, y + v.hood.unit.h}
+            marks.append((v.hood.unit.mark, v.hood.x + v.hood.w / 2, y + 60 + (v.hood.unit.h - 60) / 2))
         for a, b in v.splash: self.rect(a, b, lift + joinery.TOP, lift + joinery.TOP + r.item.opts['splashback'], 'E-FRONT')
         return tops, marks
 
@@ -148,6 +160,7 @@ class Wall:
         k = self.k; base, wall = {left, right, 0, v.wide}, set()
         for u in v.units: (wall if u.y else base).update((u.x, u.x + u.w))
         for c in v.corners: (wall if c.y else base).update((0, v.start) if c.x + c.w / 2 < v.start else (v.end, v.wide))
+        if v.hood: wall |= {v.hood.x, v.hood.x + v.hood.w}
         self.chain(base, -11.5 * k); self.chain({left, right}, -18.5 * k)
         high = max(tops)
         if wall: self.chain(wall | {0, v.wide}, high + 6 * k)
@@ -156,12 +169,12 @@ class Wall:
         self.title(-26 * k)
 
     def title(self, y):
-        r, v = self.r, self.v; mid = (v.wide + v.over[1] - v.over[0]) / 2
+        r, v = self.r, self.v; mid = (v.wide + v.over[1] + self.more[1] - v.over[0] - self.more[0]) / 2
         self.text(' · '.join(filter(None, (r.floor, r.name, v.title))), mid, y, 3.5); self.text(f'1:{self.k:g} at A3', mid, y - 5 * self.k, 2.2)
 
     def serve(self):
-        """The wall with its sockets and water points. Each is measured to its middle, from the left end and from the floor."""
-        self.cabinets(); v, k = self.v, self.k; left, right = -v.over[0], v.wide + v.over[1]
+        """The wall with its sockets and water points. Each is measured to its middle, from the left end of the cabinets and from the floor."""
+        self.cabinets(); v, k = self.v, self.k; left, right = -v.over[0], v.wide + v.over[1]; edges = left - self.more[0], right + self.more[1]
         across = sorted({round(p.x): p for p in sorted(v.points, key=lambda p: -p.y)}.values(), key=lambda p: p.x)
         for n, p in enumerate(across):
             y = -(9 + STEP * n) * k; self.chain({left, p.x}, y); self.line(p.x, p.y, p.x, y - k, 'A-DIM')
@@ -169,7 +182,7 @@ class Wall:
         for far in (False, True):
             side = [p for p in v.points if (p.x > v.wide / 2) == far and p.y]
             for n, y in enumerate(sorted({p.y for p in side})):
-                x = right + (10 + STEP * n) * k if far else left - (9 + STEP * n) * k; end = (min if far else max)(p.x for p in side if p.y == y)
+                x = edges[1] + (10 + STEP * n) * k if far else edges[0] - (9 + STEP * n) * k; end = (min if far else max)(p.x for p in side if p.y == y)
                 self.chain({0, y}, x, upright=True); self.line(end, y, x + (k if far else -k), y, 'A-DIM')
         for p in v.points: self.point(p)
         self.title(-(9 + STEP * len(across) + 4) * k)
@@ -214,7 +227,8 @@ def write(m, out, stem, runs, points=False):
     names, far = [], (cad.VW + 40) * scale                 # the sheets lie side by side in the model space
     for i, page in enumerate(sheets):
         for w, x, y in page:
-            r, v, _, high, *_ = w; left, _, _, above = around(w); one = Wall(doc, r, v, i * far + (x + left) * scale + v.over[0], -(y + above) * scale - high, scale)
+            r, v, _, high, *_ = w; left, _, _, above = around(w); more = past(v) if points else (0, 0)
+            one = Wall(doc, r, v, i * far + (x + left) * scale + v.over[0] + more[0], -(y + above) * scale - high, scale, more)
             one.serve() if points else one.draw()
         used = max(x + w[2] / scale + sum(around(w)[:2]) for w, x, _ in page), max(y + w[3] / scale + sum(around(w)[2:]) for w, _, y in page)
         names.append(sheet(doc, m, i, len(sheets), page, scale, (i * far + used[0] * scale / 2, -used[1] * scale / 2), points))
@@ -249,7 +263,7 @@ def sheet(doc, m, i, many, page, scale, middle, points):
     if points: listed(page, text)
     seen = {}
     for (r, v, *_), *_ in [] if points else page:
-        for u in [*v.units, *(c.unit for c in v.corners)]: seen[u.mark] = (u, r)
+        for u in [*v.units, *(c.unit for c in v.corners), *([v.hood.unit] if v.hood else [])]: seen[u.mark] = (u, r)
     order = sorted(seen, key=lambda s: ('BWTPA'.index(s[0]), int(s[1:])))
     step = min(4.6, 152 / max(1, len(order)))
     if not points: text('CABINETS · width × height × depth', X, 218, 2.5, 8)
@@ -257,7 +271,7 @@ def sheet(doc, m, i, many, page, scale, middle, points):
         c = cabinetlist.cabinet(*seen[s]); y = 211 - step * n; h = min(2.4, step * .62)
         text(s, X, y, h); text(c['cabinet'], X + 10, y, h, most=38); text(f'{c["width"]} × {c["height"]} × {c["depth"]}', X + 50, y, h, most=32)
     line(318, 54, 410, 54); text('NOTES', X, 47, 2.5, 8)
-    notes = ['Dashed lines meet at the hinge side of a door.', 'Grey: the corner, where the other wall begins.', 'Sizes in mm, as drawn in the plan.'] * (not points) + ['Sizes in mm, to the middle of each point: from the left', 'end of the wall as drawn, and from the finished floor.', 'Cabinets in grey. Points can be behind them.'] * points + brand.site_note(mark) + (brand.wrap(mark['disclaimer'], 58) if mark.get('disclaimer') else [])
+    notes = ['Dashed lines meet at the hinge side of a door.', 'Grey: the corner, where the other wall begins.', 'Sizes in mm, as drawn in the plan.'] * (not points) + ['Sizes in mm, to the middle of each point: from the left', 'end of the cabinets, and from the finished floor.', 'Cabinets in grey. Points can be behind them.'] * points + brand.site_note(mark) + (brand.wrap(mark['disclaimer'], 58) if mark.get('disclaimer') else [])
     gap = min(4.6, 29 / max(1, len(notes) - 1))
     for n, s in enumerate(notes): text(s, X, 41 - gap * n, min(2.4, gap * .7))
     return name
@@ -271,4 +285,4 @@ def listed(page, text):
     for n, (p, v) in enumerate(rows):
         y, h = 211 - step * n, min(2.4, step * .62)
         what = SERVICES[p.type][0] + (f' ×{p.count}' if p.count > 1 else '') + (f', {p.amps:g} A' if p.amps else '') + (f' · {p.label}' if p.label else '')
-        text(p.mark, X, y, h); text(what, X + 7, y, h, most=41); text(f'{joinery.half_up(p.x + v.over[0])}', X + 50, y, h); text(f'{p.y:g}', X + 69, y, h)
+        text(p.mark, X, y, h); text(what, X + 7, y, h, most=41); at = joinery.half_up(p.x + v.over[0]); text(f'{at}' if at >= 0 else f'{-at} before', X + 50, y, h); text(f'{p.y:g}', X + 69, y, h)

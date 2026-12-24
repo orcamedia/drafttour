@@ -49,7 +49,26 @@ class WallPoints(unittest.TestCase):
         m = plan([dict(type='kitchen', at=[1000, 1000, 3300, 1600], face='down', model=UNITS)],
                  [dict(type='outlet', at=[1300, 1000], label='flat'), dict(type='outlet', at=[1300, 900], height=300, label='next room'), dict(type='outlet', at=[3500, 1000], height=300, label='past the end'), dict(type='outlet', at=[1300, 1700], height=300, label='in front')],
                  walls=[[150, 900, 5850, 1000]], rooms=rooms)
-        self.assertEqual(found(m), {})
+        self.assertEqual(found(m), {'past the end': ('main', 2500, 300)})
+
+    def test_past_the_end(self):
+        """Points further along the same wall belong to it, up to 2 m away and not around a corner."""
+        kitchen = [dict(type='kitchen', at=[2500, 150, 4800, 750], face='down', model=UNITS)]
+        spots = dict(left=(1000, 150), right=(5600, 150), far=(400, 150), round_the_corner=(5850, 900), floor=(5200, 600))
+        m = plan(kitchen, [dict(type='outlet', at=list(p), height=300, label=k) for k, p in spots.items()])
+        self.assertEqual(found(m), dict(left=('main', -1500, 300), right=('main', 3100, 300)))
+        nib = plan(kitchen, [dict(type='outlet', at=[1000, 150], height=300, label='left')], walls=[[1800, 150, 1900, 900]], rooms=[dict(name='Kitchen', rects=[[150, 900, 5850, 5850], [150, 150, 1800, 900], [1900, 150, 5850, 900]], pin=[3000, 3000])])
+        self.assertEqual(found(nib), {})                   # a piece of wall stands between them
+        with tempfile.TemporaryDirectory() as folder:
+            elevations.write(m, Path(folder), 'k', joinery.runs(m), points=True); msp = ezdxf.readfile(Path(folder) / 'k.dxf').modelspace()
+            self.assertLessEqual({1500, 3100}, {round(d.get_measurement()) for d in msp.query('DIMENSION')})
+            floor = [e for e in msp.query('LINE') if e.dxf.layer == 'E-ROOM']; self.assertGreater(floor[0].dxf.end.x - floor[0].dxf.start.x, 1500 + 3100 + 400)
+
+    def test_nearest_of_two_runs(self):
+        """A point between two runs goes to the closest end, and one behind cabinets stays with those."""
+        run = lambda x: dict(type='kitchen', at=[x, 150, x + 900, 750], face='down', model=[dict(unit='base_unit', width=900)])
+        m = plan([run(500), run(2500)], [dict(type='outlet', at=[x, 150], height=300, label=str(x)) for x in (1500, 2300, 2700)])
+        self.assertEqual([[p.label for p in r.views[0].points] for r in joinery.runs(m)], [['1500'], ['2300', '2700']])
 
     def test_wrong_settings(self):
         kitchen = [dict(type='kitchen', at=[1000, 150, 3300, 750], face='down', model=UNITS)]

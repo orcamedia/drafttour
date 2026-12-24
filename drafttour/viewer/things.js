@@ -140,9 +140,13 @@ function cabinetParts(T, cabinet) { // one piece for each material, with the fie
 // Runs joined around a corner, and what is one piece along a whole run: the worktop, the splashback and the back of a free side.
 // The runs of an item, each with its place from the item's middle and its quarter turn. Mirrors legs() in cabinets.py.
 const FILLER = 50;
-const ENDS = { panel: 20, waterfall: 30 };
-function islandParts({ l, island: q }) { // how thick its ends are, the worktop past its back, and how deep its cabinets are. Mirrors island() in cabinets.py
-  const over = q.overhang ?? (q.units ? 0 : 20), back = q.units ? q.depth ?? (l - over) / 2 : 0; return { end: ENDS[q.ends] || 0, over, back, deep: l - over - back }; }
+const ENDS = { panel: 20, waterfall: 30 }, HOOD_LOW = 1650, UPSTAND = 40; // where a hood above an island starts, and how thick the panel under a raised bar is
+function islandParts({ l, island: q }) { // how thick its ends are, the worktop past its back, how deep its cabinets are, and how far from the back the worktop begins when there is a raised bar. Mirrors island() and raised() in cabinets.py
+  const over = q.overhang ?? (q.units ? 0 : 20), back = q.units ? q.depth ?? (l - over) / 2 : 0; return { end: ENDS[q.ends] || 0, over, back, deep: l - over - back, step: q.bar ? over - (back ? 0 : 20) : 0 }; }
+const hobUnit = u => u[0] === 'oven_unit' || !!u[2]?.with?.endsWith('_hob');
+function islandHood(i) { // [x, z, width, depth] of the hood above its first hob, from the middle of the island. Mirrors island_hood() in cabinets.py
+  if (i.island.hood) for (const q of cabinetLegs(i)) { let x = -q.w / 2; for (const u of q.units) { if (hobUnit(u)) { const w = Math.min(i.island.hood, i.w), l = Math.min(600, i.l), [a, b] = legPoint(q, x + u[1] / 2, 0), within = (v, most) => Math.max(-most, Math.min(most, v)); return [within(a, (i.w - w) / 2), within(b, (i.l - l) / 2), w, l]; } x += u[1]; } }
+  return null; }
 function cabinetLegs({ w, l, units, above, left, right, island, depth, tall_depth, corner }) {
   if (island) { const { end, over, back, deep } = islandParts({ l, island }), long = w - 2 * end, out = [{ side: 'main', units, w: long, l: deep, tall: deep, x: 0, z: (l - deep) / 2, turn: 0 }];
     if (back) out.push({ side: 'back', units: island.units, w: long, l: back, tall: back, x: 0, z: over + (back - l) / 2, turn: 2 });
@@ -168,11 +172,15 @@ function cabinetRing(i) { // the outline around the worktop, [x, z] from the mid
 }
 const TALL_UNITS = ['tall_unit', 'side_panel', 'tall_oven', 'fridge'], reach = units => units.reduce((s, u) => s + u[1], 0);
 function islandJoinery(i) { // one worktop over all of it, a panel where it has no cabinets, and its closed ends
-  const { end, over, back } = islandParts(i), x = i.w / 2, z = i.l / 2, edge = over - z, holes = [], panels = [], stone = [];
+  const { end, over, back, step } = islandParts(i), x = i.w / 2, z = i.l / 2, edge = over - z, holes = [], panels = [], stone = [], bar = i.island.bar, low = step - z, hood = islandHood(i), air = [];
   for (const q of cabinetLegs(i)) { let a = -q.w / 2; for (const [name, wide] of q.units) { if (name === 'sink_unit') { const at = [[a + wide * .1, -q.l * .17 / .6], [a + wide * .9, q.l / 3]].map(p => legPoint(q, ...p)), X = at.map(p => p[0]), Z = at.map(p => p[1]); holes.push([Math.min(...X), Math.max(...X), Math.min(...Z), Math.max(...Z)]); } a += wide; } }
   if (!back) panels.push(['char', end - x, x - end, 0, 870, edge - 20, edge]);
-  for (const s of end ? [-1, 1] : []) (i.island.ends === 'panel' ? panels : stone).push([i.island.ends === 'panel' ? 'char' : 'stone', Math.min(s * x, s * (x - end)), Math.max(s * x, s * (x - end)), 0, 870, i.island.ends === 'panel' ? edge - (back ? 0 : 20) : -z, z]);
-  return [...(panels.length ? [{ front: 'base', cabinet: { boxes: panels } }] : []), { front: 'worktop', cabinet: { slab: { tops: [[-x, x, -z, z]], holes, low: 870, high: 900 } } }, ...(stone.length ? [{ front: 'worktop', cabinet: { boxes: stone } }] : [])];
+  for (const s of end ? [-1, 1] : []) (i.island.ends === 'panel' ? panels : stone).push([i.island.ends === 'panel' ? 'char' : 'stone', Math.min(s * x, s * (x - end)), Math.max(s * x, s * (x - end)), 0, 870, i.island.ends === 'panel' ? edge - (back ? 0 : 20) : low, z]);
+  if (bar) { panels.push(['char', -x, x, 900, bar - 30, low, low + UPSTAND]); if (stone.length) for (const s of [-1, 1]) stone.push(['stone', Math.min(s * x, s * (x - end)), Math.max(s * x, s * (x - end)), 0, bar - 30, -z, low]); } // a panel on the worktop carries the bar
+  if (hood) { const [a, b, w, l] = hood, y = HOOD_LOW, top = i.island.top ?? 2600; // a flat steel hood with its lights, and the duct up to the ceiling
+    air.push(['steel', a - w / 2, a + w / 2, y, y + 60, b - l / 2, b + l / 2], ['steel', a - 150, a + 150, y + 60, top, b - 150, b + 150], ['black', a - w / 2 + 60, a + w / 2 - 60, y - 3, y, b - l / 2 + 110, b + l / 2 - 110], ...[-1, 1].map(s => ['glow', a - w / 2 + 80, a + w / 2 - 80, y - 3, y, b + s * (l / 2 - 65) - 10, b + s * (l / 2 - 65) + 10])); }
+  return [...(panels.length ? [{ front: 'base', cabinet: { boxes: panels } }] : []), { front: 'worktop', cabinet: { slab: { tops: [[-x, x, low, z]], holes, low: 870, high: 900 } } }, ...(bar ? [{ front: 'worktop', cabinet: { slab: { tops: [[-x, x, -z, low + UPSTAND]], holes: [], low: bar - 30, high: bar } } }] : []),
+    ...(stone.length ? [{ front: 'worktop', cabinet: { boxes: stone } }] : []), ...(air.length ? [{ front: 'base', cabinet: { boxes: air } }] : [])];
 }
 function cabinetJoinery(i) { // [{ front, boxes or slab }] in mm from the item's middle, the height from its floor
   if (i.island) return islandJoinery(i);
@@ -264,4 +272,4 @@ function buildThings(T, PLAN, MODELS, ready = {}) {
     const hue = front && i.fronts, top = hue && (front === 'splashback' && hue.splashback || hue.worktop), own = hue ? { ...PLAN.palette, ...(hue[front] && { char: hue[front] }), ...(top && { stone: top }), ...(hue.plinth && { plinth: hue.plinth }) } : PLAN.palette, look = hue ? `${name} ${hue[front] || ''} ${top || ''}${hue.plinth ? ' ' + hue.plinth : ''}` : name; // a run can have colours of its own
     return (ready[name] ||= cabinet ? cabinetParts(T, cabinet) : only ? (q => black ? blackened(q) : q)(bareModel ? appliance(T, modelParts(T, MODELS[only]), only) : modelParts(T, MODELS[only])) : modelParts(T, MODELS[name])).map(({ geo, p }, k) => bare && p.dye === 'stone' ? null : ({ g: i.added ? 'style' : 'base', name: look, k, p: dyed(p, own), geo, matrix })).filter(Boolean); }));
 }
-if (typeof module !== 'undefined') module.exports = { cabinetBoxes, cabinetLegs, cabinetRing, cabinetJoinery, cabinetLights, slabPart, placed, inflate, unpack, shape, modelNames, ownItems, modelParts, buildThings };
+if (typeof module !== 'undefined') module.exports = { islandHood, cabinetBoxes, cabinetLegs, cabinetRing, cabinetJoinery, cabinetLights, slabPart, placed, inflate, unpack, shape, modelNames, ownItems, modelParts, buildThings };
