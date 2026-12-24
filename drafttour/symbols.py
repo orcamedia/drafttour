@@ -6,7 +6,7 @@ or ('c', x, y, radius).
 """
 import math
 
-from . import cabinets, showers
+from . import cabinets, showers, walllights
 
 
 def rect(x0, y0, x1, y1):
@@ -183,10 +183,14 @@ def plant(w, l, o):
     return 'A-FURNITURE', [('c', 0, 0, w / 2)], [line(-w / 2, 0, w / 2, 0), line(0, -w / 2, 0, w / 2)]
 
 
+def wall_light(w, l, o):
+    p = walllights.parts(w, l); return 'A-FURNITURE', [('c', *p['tube'])], [rect(*p["arm"])]
+
+
 SYMBOLS = dict(desk=desk, bench=bench, sofa=sofa, coffee_table=coffee_table, table=table, basin=basin, wc=wc, shower=shower, bed=bed,
                plant=plant, counter=plain('A-JOINERY'), kitchen=kitchen, shelf=plain('A-JOINERY', True),
                cupboard=plain('A-JOINERY', True), locker=locker, cabinet=kitchen, rug=plain('A-FURNITURE'), box=plain('A-FURNITURE'), bar=bar, fridge=plain('A-JOINERY', True), divider=plain('A-WORKSTATION'),
-               screen=plain('A-FURNITURE'), chair=seat, decor=decor)
+               screen=plain('A-FURNITURE'), chair=seat, decor=decor, wall_light=wall_light)
 
 
 def svg(shapes):

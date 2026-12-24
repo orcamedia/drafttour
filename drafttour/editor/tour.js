@@ -34,6 +34,12 @@ function tourFloor(){
       return;
     }
     if(item.type==='shower'&&!item.model){Object.assign(item,showerPlan(item.w,item.l,item));return;}
+    if(item.type==='wall_light'){
+      const problem=wallLightProblem(item,item.w,item.l,M.ceil);
+      if(problem)throw Error('Wall light: '+problem);
+      Object.assign(item,{...DATA.wallLights.usual,...item},wallLightPlan(item.w,item.l));
+      return;
+    }
     const source=M.items[used[i].i];
     const exact=source?.type===item.type&&source.w===item.w&&source.l===item.l;
     item.svg=exact?source.svg:item.type==='decor'?'':shapes[item.type];

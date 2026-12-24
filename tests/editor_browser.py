@@ -69,6 +69,39 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_wall_light(self):
+        """Added from the list, set in the sidebar, and the same light in the exported plan and in the tour."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'
+            editor.write(model.load(root / 'projects/_starter/plan.yaml'), html)
+            browser = launch(runtime, drawn=True)
+            page = browser.new_page(viewport=dict(width=1280, height=850))
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.set_content(html.read_text(encoding='utf-8'))
+            page.select_option('#library', 'wall_light')
+            page.click('#add')
+            expect(page.locator('#w')).to_have_value('60')
+            expect(page.locator('#h')).to_have_value('110')
+            page.select_option('#wl-metal', 'black')
+            page.select_option('#wl-shine', 'both')
+            page.fill('#wl-height', '5000'); page.press('#wl-height', 'Tab')
+            expect(page.locator('#hint')).to_contain_text('Height must be between 150 and 2400')
+            expect(page.locator('#wl-height')).to_have_value('650')
+            page.fill('#wl-height', '900'); page.press('#wl-height', 'Tab')
+            item = page.evaluate('plan.items.at(-1)')
+            self.assertEqual({k: item.get(k) for k in ('type', 'metal', 'shine', 'height', 'tone')}, dict(type='wall_light', metal='black', shine='both', height=900, tone=None))
+            made = page.evaluate('tourData().floors[0].items.at(-1)')
+            self.assertEqual((made['above_floor'], made['tone'], made['height']), (1250, 'warm', 900))
+            self.assertTrue(made['svg'].startswith('M-30 '))
+            page.select_option('#wl-metal', 'brass')                 # the usual value is left out again
+            self.assertNotIn('metal', page.evaluate('plan.items.at(-1)'))
+            page.click('#rotate')
+            expect(page.locator('#w')).to_have_value('110')
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_sales_plan_settings(self):
         """Subtitle, units, north and the key plan: set in Studio, read by the build, and gone again with Undo."""
         root = Path(__file__).resolve().parents[1]

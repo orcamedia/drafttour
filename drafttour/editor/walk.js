@@ -94,7 +94,7 @@ function walkObstacles(placement=false,except=null){ // 'wall': for a piece that
     }
   }
   for(const {key,obj,x,y,w,h} of records()){
-    if(key==='items'&&obj!==except&&placement!=='wall'&&(placement||!obj.added)&&!obj.walk_through&&!['rug','decor'].includes(obj.type)&&!DATA.catalog[obj.model]?.hangs) boxes.push(obj.left||obj.right?cabinetFootprint(obj,x,y,w,h):obj.angle?posedBox([x+w/2,y+h/2,obj.angle],[-w/2,-h/2,w/2,h/2]):[x,y,x+w,y+h]);
+    if(key==='items'&&obj!==except&&placement!=='wall'&&(placement||!obj.added)&&!obj.walk_through&&!['rug','decor','wall_light'].includes(obj.type)&&!DATA.catalog[obj.model]?.hangs) boxes.push(obj.left||obj.right?cabinetFootprint(obj,x,y,w,h):obj.angle?posedBox([x+w/2,y+h/2,obj.angle],[-w/2,-h/2,w/2,h/2]):[x,y,x+w,y+h]);
   }
   return boxes;
 }
