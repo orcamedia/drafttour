@@ -148,6 +148,58 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_tour_controls(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'tour.html'
+            web.write(model.load(root / 'projects/_starter/plan.yaml'), html)
+            browser = launch(runtime, drawn=True)
+            errors = []
+
+            def show(**how):
+                page = browser.new_page(**how)
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                page.goto(html.as_uri())
+                page.evaluate('window.tourReady')
+                return page
+            page = show(viewport=dict(width=1100, height=760))
+            unnamed = page.evaluate("[...document.querySelectorAll('button, input, select, summary')].filter(e => !e.hidden && !e.getAttribute('aria-label') && !e.textContent.trim() && !e.closest('label')).map(e => e.id)")
+            self.assertEqual(unnamed, [])                  # an icon says what it does
+            self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), 1100)
+            pins = page.locator('.pin:visible')
+            self.assertGreater(pins.count(), 0)
+            page.uncheck('#tLab')
+            expect(pins).to_have_count(0)
+            page.focus('#tLab')
+            page.keyboard.press('Space')
+            expect(page.locator('#tLab')).to_be_checked()
+            page.click('#mWalk')
+            expect(page.locator('#tDim')).to_be_hidden()   # nothing to see of it inside
+            page.click('#bMap')
+            expect(page.locator('#map')).to_be_hidden()
+            expect(page.locator('#where')).to_be_visible()
+            page.reload()                                  # the choice is kept
+            page.evaluate('window.tourReady')
+            page.click('#mWalk')
+            expect(page.locator('#map')).to_be_hidden()
+            page.click('#bMap')
+            expect(page.locator('#map')).to_be_visible()
+            page.close()
+            for width in (320, 390):
+                phone = show(viewport=dict(width=width, height=700), has_touch=True, is_mobile=True)
+                self.assertLessEqual(phone.evaluate('document.documentElement.scrollWidth'), width)
+                boxes = [b.bounding_box() for b in phone.locator('footer .ib, #room').all() if b.is_visible()]
+                self.assertTrue(all(b['x'] >= 0 and b['x'] + b['width'] <= width for b in boxes))
+                for i, a in enumerate(boxes):
+                    for b in boxes[i + 1:]:
+                        self.assertTrue(a['x'] + a['width'] <= b['x'] + 1 or b['x'] + b['width'] <= a['x'] + 1 or a['y'] + a['height'] <= b['y'] + 1 or b['y'] + b['height'] <= a['y'] + 1, (a, b))
+                phone.tap('#tLow')
+                expect(phone.locator('#say')).to_have_text('Low walls on')
+                expect(phone.locator('#say')).to_have_text('')
+                phone.close()
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_materials(self):
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:

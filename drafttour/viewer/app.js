@@ -277,7 +277,14 @@ if (!BAKED || BOTH) {
     apply();
   });
 }
-$('x').onclick = () => card(null); $('go').onclick = () => enter(sel); for (const i of ['tDim', 'tLab', 'tLow', 'tSty']) $(i).onchange = apply;
+$('x').onclick = () => card(null); $('go').onclick = () => enter(sel);
+// A finger cannot rest on an icon to read its name, so a tap says it for a moment.
+const named = (name, on) => { if (!matchMedia('(hover:none)').matches) return; const text = `${name} ${on ? 'on' : 'off'}`; say(text); setTimeout(() => { if ($('say').textContent === text) say(''); }, 1600); };
+for (const i of ['tDim', 'tLab', 'tLow', 'tSty']) $(i).onchange = () => { apply(); named($(i).getAttribute('aria-label'), $(i).checked); };
+const showMap = on => { $('bMap').setAttribute('aria-pressed', on); $('mini').classList.toggle('shut', !on); };
+$('bMap').onclick = () => { const on = $('bMap').getAttribute('aria-pressed') !== 'true'; showMap(on); named('Map', on); try { localStorage.setItem('drafttour-map', on ? 'on' : 'off'); } catch (e) { /* not allowed here: the choice lasts for this visit */ } };
+try { showMap(localStorage.getItem('drafttour-map') !== 'off'); } catch (e) { /* as above */ }
+
 $('room').insertAdjacentHTML('beforeend', FL.map(f => { const t = f.rooms.map(r => `<option value="${ROOMS.indexOf(r)}">${esc(r.name)}</option>`).join(''); return MANY ? `<optgroup label="${esc(f.P.title)}">${t}</optgroup>` : t; }).join(''));
 $('room').onchange = e => { const r = ROOMS[e.target.value]; if (!r) return card(null); if (mode === 'walk') { enter(r); $('room').value = ''; } else { setFloor(r.f.i); card(r); tween({ ...V, y: F.y, x: M(r.pin[0]), z: M(r.pin[1]), span: Math.max(8, 8 * Hh / W) }); } };
 if (MANY) { $('floors').hidden = false; $('floors').innerHTML = [...FL].reverse().map(f => `<button data-f="${f.i}" aria-pressed="${f === F}">${esc(f.P.title)}</button>`).join(''); $('floors').onclick = e => { const i = e.target.dataset.f; if (i === undefined) return; card(null); setFloor(+i); say(meas ? 'Tap two points to measure' : ''); const v = fit(mode === 'plan' ? PLANV : HOME); tween({ ...V, y: v.y, span: Math.max(V.span, v.span) }); }; }
