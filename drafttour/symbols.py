@@ -145,6 +145,9 @@ def plain(layer, cross=False):
 
 def kitchen(w, l, o):
     """A worktop. With units in it: a line between them, the sink, the hob, and a cross for what is as high as a wall unit."""
+    if 'fronts' in o.get('parametric', {}):                # round at its two front corners. y is up here, so the front is below
+        r = o['parametric']['radius']; k = math.tan(math.pi / 8) if r else 0; x, y = w / 2, l / 2
+        return 'A-JOINERY', [('p', [(-x, y, 0), (-x, r - y, k), (r - x, -y, 0), (x - r, -y, k), (x, r - y, 0), (x, y, 0)], True)], []
     if 'parametric' in o:
         cols = o['parametric']['columns']
         return 'A-JOINERY', [box(w, l)], [line(x, -l / 2, x, l / 2) for x in

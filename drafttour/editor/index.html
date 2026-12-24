@@ -28,6 +28,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 #stage:focus-visible{outline:2px solid var(--sand-35);outline-offset:-2px}
 #drawing{cursor:move}
 #drawing.ruling,#drawing.ruling [data-id]{cursor:crosshair}
+#wfCorners{border:0;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr}#wfCorners legend{padding:0;font:inherit;font-size:13px}#wfCorners label{margin:0}
 .serviceGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 #serviceButtons button{font-size:13px;min-height:42px;text-align:left;padding:6px;overflow-wrap:anywhere}
 #serviceButtons button[aria-pressed=true],#finishTools button[aria-pressed=true],#railTools button[aria-pressed=true],#structTools button[aria-pressed=true]{background:var(--sand-93);border-color:var(--sand-11)}
@@ -230,6 +231,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #pfDialog h3{font-size:14px;margin:12px 0}
 #pfDialog .pfGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;align-items:center}
 #pfDialog input,#pfDialog select{margin:4px 0;width:100%;min-height:40px}
+#pfDialog [hidden]{display:none}#pfDialog .check{display:flex;align-items:center;gap:8px}#pfDialog input[type=checkbox]{width:18px;min-height:18px;height:18px}
 #pfView{margin-top:8px;border-radius:12px;background:linear-gradient(var(--sand-93),var(--hue-f5f6ef))}
 #pfView svg{display:block;width:100%;height:clamp(110px,22dvh,220px);padding:10px}
 #pfInfo,#pfError{font-size:13px;margin:6px 0;color:var(--sand-11)}
@@ -681,9 +683,9 @@ main #rail button{width:100%}
 <div class="pfGrid">
 <label>Start with<select id="pfPreset">
 <option disabled value="">Current piece</option><option value="grid">Cube storage</option><option value="bookcase">Bookcase</option>
-<option value="console">Media console</option><option value="wardrobe">Wardrobe</option><option value="dining">Dining table</option><option value="coffee">Coffee table</option>
+<option value="console">Media console</option><option value="sideboard">TV cabinet with round ends</option><option value="wardrobe">Wardrobe</option><option value="dining">Dining table</option><option value="coffee">Coffee table</option>
 </select></label>
-<label>Finish<select id="pfFinish"></select></label>
+<label id="pfFinishBox">Finish<select id="pfFinish"></select></label>
 </div>
 <div id="pfView"></div>
 <p id="pfInfo" aria-live="polite"></p>
@@ -693,7 +695,7 @@ main #rail button{width:100%}
 <label>Width<input type="number" data-mm id="pf-width" step="any"></label>
 <label>Depth<input type="number" data-mm id="pf-depth" step="any"></label>
 <label>Height<input type="number" data-mm id="pf-height" step="any"></label>
-<label>Panel thickness<input type="number" data-mm id="pf-panel"></label>
+<label id="pfPanelBox">Panel thickness<input type="number" data-mm id="pf-panel"></label>
 </div>
 <div id="pfStorage">
 <div class="pfGrid">
@@ -705,6 +707,16 @@ main #rail button{width:100%}
 <small id="pfStorageHint">Doors fill the bottom row first, then drawers. Set feet to 0 for a flush base.</small>
 </div>
 </div>
+<div id="pfRound" hidden><div class="pfGrid">
+<label>Fronts<input type="number" id="pf-fronts"></label>
+<label>Corner radius<input type="number" data-mm id="pf-radius"></label>
+<label>Top thickness<input type="number" data-mm id="pf-top"></label>
+<label>Height above the floor<input type="number" data-mm id="pf-lift"></label>
+<label>Fronts colour<input type="color" id="pf-color"></label>
+<label>Top colour<input type="color" id="pf-top_color"></label>
+<label>Strip under the top<select id="pf-strip"></select></label>
+<label class="check"><input type="checkbox" id="pf-light"> Light underneath</label>
+</div></div>
 <div id="pfTable" hidden><div class="pfGrid">
 <label>Leg width<input type="number" data-mm id="pf-leg"></label>
 <label>Edge inset<input type="number" data-mm id="pf-inset"></label>

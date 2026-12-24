@@ -3,6 +3,7 @@ from pathlib import Path
 from unittest.mock import patch
 import csv
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -70,6 +71,46 @@ class WallFinishes(unittest.TestCase):
         self.assertEqual(sorted(g[:4] for g in got['glow']), [[5400, 5850, 300, 2400], [7400, 5850, 300, 2400]])
         self.assertEqual({tuple(g[4:6]) for g in got['glow']}, {(-1, 0), (1, 0)})       # each shines away from the board
         self.assertIn('glow needs a line', self.bad(line=None, glow=True))
+
+    def test_round_corners_and_an_edge(self):
+        """The wall runs from right to left as the bedroom sees it: a board with one round corner, and the paint that shows behind it."""
+        paint, reeds = dict(room='Bedroom', line=BED_WALL), dict(room='Bedroom', line=[5400, 5850, 6400, 5850], kind='fluted', corners='top_right', radius=400, edge='brass')
+        m = self.load(paint, reeds); under, over = m.wall_finishes; gone = .16 * (1 - math.pi / 4)
+        self.assertAlmostEqual(over.area, 2.7 - gone, delta=.002)
+        self.assertAlmostEqual(under.area, 2.7 + .16, delta=.002)              # it goes on under the square around the corner
+        got = web.data(m, None)['wallFinishes'][1]
+        self.assertEqual((got['deep'], got['board']['corners'], got['board']['edge']), (wall_finishes.BOARD, [False, True, False, False], 'brass'))
+        self.assertEqual(got['board']['spans'], [[6400, 5850, 5400, 5850, 0, 2700, 400, *got['board']['spans'][0][7:]]])
+        self.assertTrue(got['board']['spans'][0][7])                          # its left end is free
+        self.assertEqual(wall_finishes.words(over), 'Fluted panel, round corners, brass edge')
+        arch, = self.load(dict(paint, corners=['top_left', 'top_right'], radius=3000)).wall_finishes
+        self.assertEqual(arch.boards[0][6], 1000)                             # as much as fits
+        self.assertAlmostEqual(arch.area, 5.4 - 2 * (1 - math.pi / 4), delta=.005)
+        lit, = self.load(dict(paint, corners=['top_left'], glow=True)).wall_finishes
+        self.assertEqual(sorted(g[3] for g in lit.glows), [2500, 2700])       # the light stops where the curve starts
+        for words, change in (('corners are the round ones', dict(corners='left')), ('corners are the round ones', dict(corners=7)), ('radius must be', dict(corners='top_left', radius=5)),
+                              ('radius goes with corners', dict(radius=100)), ('edge must be one of brass, black, steel', dict(edge='gold')), ('corners need a line', dict(line=None, corners='top_left')),
+                              ('edge needs a line', dict(line=None, edge='black')), ('frames of their own', dict(kind='panels', corners='top_left'))):
+            with self.subTest(change=change): self.assertIn(words, self.bad(**change))
+
+    @unittest.skipUnless(shutil.which('node'), 'needs Node')
+    def test_nothing_stands_outside_a_round_corner(self):
+        plain = dict(room='Bedroom', line=BED_WALL, corners=['top_left', 'top_right', 'bottom_left'], radius=500, edge='steel', **{'from': 300, 'to': 2300})
+        js = """const T=require('./drafttour/vendor/three.min.js'),build=require('./drafttour/viewer/scene.js');let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const r=build(T,JSON.parse(s)),out=[];
+          for(const p of r.parts){const a=p.geo.attributes.position.array;if([...a].some(v=>!Number.isFinite(v)))throw Error('not a number in '+p.mat);if(p.mat.startsWith('wf')||p.mat==='silver')for(let i=0;i<a.length;i+=3)out.push([p.mat,a[i],a[i+1],a[i+2]]);}
+          for(const p of r.panels)if(p.mat.startsWith('wf'))for(const [i,j] of p.cut||[[0,0],[1,0],[1,1],[0,1]])out.push([p.mat,...[0,1,2].map(k=>p.o[k]+p.u[k]*i+p.v[k]*j)]);console.log(JSON.stringify(out));});"""
+        for kind in ('wood', 'fluted', 'slats'):
+            m = self.load(dict(plain, kind=kind))
+            done = subprocess.run(['node', '-e', js], cwd=ROOT, input=json.dumps(web.data(m, None)), capture_output=True, text=True, encoding='utf-8', timeout=60)
+            self.assertEqual(done.returncode, 0, done.stderr[-600:]); points = [p for p in json.loads(done.stdout) if 5.8 < p[3] < 5.86 and 5.39 < p[1] < 7.41]
+            with self.subTest(kind=kind):
+                self.assertGreater(len(points), 100)
+                for _, x, y, _ in points:
+                    u = 7.4 - x                                               # from the left, as the room sees it
+                    for right, top in ((0, 1), (1, 1), (0, 0)):
+                        a, b = .5 - (2 - u if right else u), (y - 1.8 if top else .8 - y)
+                        if a > 0 and b > 0: self.assertLess(math.hypot(a, b), .5025)
+                self.assertTrue(any(7.4 - x > 1.98 and y < .31 for _, x, y, _ in points))         # the fourth corner stays square
 
     def test_validation(self):
         self.assertIn('kind must be one of paint, wallpaper, tile, wood, marble, concrete, slats, fluted, panels', self.bad(kind='brick'))
@@ -192,10 +233,11 @@ class WallFinishes(unittest.TestCase):
                                   dict(room='Hall', line=[2000, 2700, 2000, 4000], kind='wood', **{'from': 200, 'to': 2200}), dict(room='Hall', line=[5000, 150, 5000, 5850], kind='slats'),
                                   dict(room='Hall', line=[600, 150, 3200, 150], color='#2f3b3a', glow=True, **{'from': 300, 'to': 2500}), dict(room='Den', kind='wallpaper', pattern='grasscloth'),
                                   dict(room='Den', kind='panels', to=1000), dict(room='Den', line=[5600, 150, 9000, 150], kind='marble'), dict(room='Den', line=[5120, 1950, 7000, 1950], kind='fluted'),
+                                  dict(room='Hall', line=[3500, 150, 4600, 150], kind='slats', corners=['top_left', 'bottom_right'], radius=350, edge='brass', glow=True, to=2370),
                                   dict(room='Gone', kind='tile'), dict(room='Den', line=[6000, 3000, 7000, 3000], kind='wood')])       # the last two have no wall
         m, got = self.in_editor(raw)
-        self.assertEqual(len(got['build']), 9)
-        self.assertEqual(len(got['own']), 9)
+        self.assertEqual(len(got['build']), 10)
+        self.assertEqual(len(got['own']), 10)
         ends = lambda r: (r[4], r[5], *sorted([(round(r[0]), round(r[1])), (round(r[2]), round(r[3]))]))
         for own, build in zip(got['own'], got['build']):
             self.assertEqual({k: v for k, v in own.items() if k != 'runs'}, {k: v for k, v in build.items() if k != 'runs'})       # the look, and the ends of a glow
@@ -203,10 +245,10 @@ class WallFinishes(unittest.TestCase):
             self.assertEqual(len(mine), len(theirs), own['kind'])
             for a, b in zip(mine, theirs):
                 self.assertLess(max(abs(p - q) for p, q in zip(a, b)), .11, (own['kind'], a, b))
-        self.assertEqual(got['areas'][:9], [round(f.area, 2) for f in m.wall_finishes[:9]])
-        self.assertEqual(got['notes'], [''] * 9 + ['There is no room called Gone', 'It is not on a wall of Den'])
+        self.assertEqual(got['areas'][:10], [round(f.area, 2) for f in m.wall_finishes[:10]])
+        self.assertEqual(got['notes'], [''] * 10 + ['There is no room called Gone', 'It is not on a wall of Den'])
         self.assertEqual(got['cutaway'], 1050)                 # the cutaway stops at its low walls, and so do the finishes on them
-        self.assertEqual(got['tour'], 9)                        # a tour made in the editor has them too
+        self.assertEqual(got['tour'], 10)                        # a tour made in the editor has them too
         self.assertEqual(got['names'][5:7], ['WF6 · Wallpaper · Den · every wall', 'WF7 · Panelling · Den · every wall'])
 
     @unittest.skipUnless(shutil.which('node'), 'Node needed for the editor')

@@ -1244,8 +1244,13 @@ A wardrobe is as wide, deep and high as you write, from 300 to 4000 wide. It has
 250 to 750 wide, with long handles where two doors meet, and stands on a plinth. Set the plinth to zero for doors
 down to the floor.
 
+**TV cabinet with round ends** is a low cabinet whose two front corners are round, with plain fronts and a stone top that
+follows the curve. It is 600 to 6000 wide and 200 to 1200 high. Lift it off the floor to hang it on the wall, and it can have
+a strip of light underneath. A thin band of brass or black stands between the fronts and the top, or none. The drawing shows
+its real outline. The [example](examples/round-cabinet.yaml) has one under a television and one on the floor.
+
 The footprint in `at` supplies width and depth. For a piece facing left or right these
-axes swap. Save or export YAML to keep the settings. Here are three examples under `items`.
+axes swap. Save or export YAML to keep the settings. Here are four examples under `items`.
 
 ```yaml
 items:
@@ -1264,9 +1269,14 @@ items:
     height: 2200
     material: oak
     parametric: {panel: 18, columns: 3, feet: 70}
+  - type: cabinet                 # round ends: a cabinet that names its fronts
+    at: [1000, 150, 5000, 600]
+    height: 420
+    above_floor: 180              # light needs 40 or more
+    parametric: {fronts: 6, radius: 180, top: 40, light: true}      # and color, top_color, strip: brass, black or none
 ```
 
-Choose `oak`, `oakD`, `white` or `char`. The same geometry is generated for the editor,
+Choose `oak`, `oakD`, `white` or `char`. A cabinet with round ends has colours instead. The same geometry is generated for the editor,
 tour, lighting bake and still renderer. No model file is required. These are visual
 layouts with fixed fronts. Check actual construction, room clearances and sloped
 ceilings separately.
@@ -1385,6 +1395,11 @@ wall_finishes:
 - Tiles are square. `pattern: handmade` makes them tall and narrow, about 60 by 250 mm, with a glaze that differs a little from tile to tile.
 - `glow: true` makes the finish a board that stands 45 mm off the wall, with a strip of light behind its two ends.
   It needs a line. The light on the wall beside it shows in a tour with baked light.
+- `corners` makes corners round: `top_left`, `top_right`, `bottom_left`, `bottom_right`, one or a list, as you look at the wall from the
+  room. `radius` is their radius in mm, 200 unless you say otherwise. A board that is too small takes as much as fits, so a large radius with both
+  corners at the top makes an arch. `edge: brass`, `black` or `steel` puts a thin strip of metal along the curves and the free sides.
+  Both make the finish a board 30 mm thick, and what is on the wall behind it shows at its round corners. They need a line.
+  `panels` cannot have round corners. See the [rounded wall panels](examples/rounded-panels.yaml).
 - A wall that stands free in its room has two faces in that room. Add `face: up`, `down`, `left` or `right` to say
   which way the finished face looks.
 
@@ -1401,7 +1416,7 @@ In the editor, choose **Wall finishes** beside **Services**:
 - **One wall** puts a finish on the wall you tap from inside its room, from end to end. Drag an end along the wall, or the
   whole of it, to cover part of the wall. **Whole wall** takes it back to both ends.
 - **Whole room** finishes every wall of the room you tap.
-- The panel sets the finish, its pattern and colour, the two heights and the light behind its ends. A new finish starts as
+- The panel sets the finish, its pattern and colour, the two heights, the round corners, the edge and the light behind its ends. A new finish starts as
   the kind you chose last. **Show on top** moves a finish to the end of the list, where it covers the others.
 - Each finish is a band beside its wall, in its own colour and with its mark. The finishes of one room stand in their
   order, the later ones further into the room. **3D model** and **Walk** show them as the tour will.

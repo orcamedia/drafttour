@@ -30,7 +30,7 @@ KEYS = dict(
     partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs computer drawers lamp design mirror wall_lights glass opening metal angle model above fronts left right island depth tall_depth corner splashback handles plinth under_lights top_panel wood', fitting='type at line length height along width depth drop surface material form shine tone', service='type at line label height count amps',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness photo balcony railing_height camera', camera='at look height lens', railing='line path type height', dim='across down between offset line from mm suffix tour_only', label='text at height to',
     sales_plan='subtitle units key_plan', key_plan='floor unit parts',
-    context='lines rects arcs', reference='image mm_per_px origin_px', start='at look', wall_finish='room line kind color from to pattern image scale rotation glow face')
+    context='lines rects arcs', reference='image mm_per_px origin_px', start='at look', wall_finish='room line kind color from to pattern image scale rotation glow face corners radius edge')
 
 
 # Editor name, drawing layer, geometry, plan abbreviation.
@@ -721,7 +721,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             error = parametric.problem(o, b if r % 2 else a, a if r % 2 else b, m.ceiling)
             if error:
                 bad.append(f'{w}: parametric: {error}'); continue
-            opts['parametric'] = {key: int(value) for key, value in o['parametric'].items()}
+            opts['parametric'] = parametric.settings(o)
             if t == 'table':
                 opts['seats'] = 0
         if opts.get('chairs', 'office') not in ('office', 'dining'): bad.append(f'{w} ({t}): chairs must be office or dining')

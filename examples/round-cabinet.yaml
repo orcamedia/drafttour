@@ -1,0 +1,17 @@
+# Cabinets with round ends. A cabinet whose parametric names fronts gets them: radius is that of its two front corners.
+name: Cabinets with round ends
+ceiling: 2700
+outline: [[0,0],[6000,0],[6000,4500],[0,4500]]
+walls: [[0,0,6000,150],[0,4350,6000,4500],[0,0,150,4500],[5850,0,6000,4500]]
+doors:
+  - {at: [600,4350,1500,4500], swing: up, hinge: left}
+windows:
+  - {at: [5850,1000,6000,2500], sill: 300, head: 2300}
+rooms:
+  - {name: Living room, rects: [[150,150,5850,4350]], stand: [3000,3900], look: [3000,150]}
+items:
+  # Under a television: on the wall, 180 above the floor, with a strip of light below it
+  - {type: cabinet, at: [1000,150,5000,600], height: 420, above_floor: 180, parametric: {fronts: 6, radius: 180, top: 40, light: true}}
+  # On the floor, in other colours, without the strip under its top
+  - {type: cabinet, at: [5450,3000,5850,4200], face: left, height: 750, parametric: {fronts: 3, radius: 120, top: 25, color: '#6f7f6a', top_color: '#c9a77a', strip: none}}
+  - {type: sofa, at: [1900,2900,4100,3800], face: up, model: sofa_3}

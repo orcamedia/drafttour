@@ -1,0 +1,20 @@
+# Wall panels with round corners and a thin metal edge. corners are named as you look at the wall from the room.
+name: Rounded wall panels
+ceiling: 2700
+outline: [[0,0],[6000,0],[6000,4500],[0,4500]]
+walls: [[0,0,6000,150],[0,4350,6000,4500],[0,0,150,4500],[5850,0,6000,4500]]
+doors:
+  - {at: [600,4350,1500,4500], swing: up, hinge: left}
+windows:
+  - {at: [5850,1500,6000,3000], sill: 300, head: 2300}
+rooms:
+  - {name: Living room, rects: [[150,150,5850,4350]], stand: [3000,3900], look: [3000,150]}
+wall_finishes:
+  - {room: Living room, line: [150,150,5850,150], kind: paint, color: '#e6d3bb'}
+  # A reeded panel on each side of the wall. The paint shows behind the round corner
+  - {room: Living room, line: [150,150,1050,150], kind: fluted, color: '#cdbba5', corners: top_right, edge: brass}
+  - {room: Living room, line: [4950,150,5850,150], kind: fluted, color: '#cdbba5', corners: top_left, edge: brass}
+  # A radius of half its width makes an arch
+  - {room: Living room, line: [150,1500,150,3300], kind: slats, to: 2300, corners: [top_left, top_right], radius: 900}
+items:
+  - {type: sofa, at: [1900,2900,4100,3800], face: up, model: sofa_3}
