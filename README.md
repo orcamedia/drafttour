@@ -157,6 +157,7 @@ walking routes work as before.
 - **Bedroom:** `single_bed`, `small_double_bed`, `queen_bed`, `double_bed`, `king_bed`, `nightstand`
 - **Storage:** `sideboard`, `drawer_chest`, `drawer_shelf`, `steel_shelf`, `cube_shelf`, `slim_shelf`, `wardrobe`
 - **Kitchen:** `base_unit`, `drawer_unit`, `sink_unit`, `oven_unit`, `dishwasher`, `washing_machine`, `tall_unit`, `tall_oven`, `fridge`, `wall_unit`, `cooker_hood`
+- **Pantry:** `coffee_machine`, `electric_kettle`, `kettle`, `teapot`, `toaster`, `microwave`, `air_fryer`, `rice_cooker`, `dish_rack`, `mugs`, `canisters`, `water_dispenser`
 - **Lighting:** `globe_pendant`, `ceiling_fan`, `desk_lamp`, `lagoon_wall_sconce`, `arc_vanity_light`, `reed_flush_ceiling_light`, `line_chandelier`
 - **Decor:** `wall_picture`, `arched_mirror`, `wall_aircon`, `photo_frame`, `books`, `slim_vase`, `wide_vase`, `wooden_bowl`, `basket`, `whale_statue`
 - **Plants:** `small_plant`, `leafy_plant`
@@ -212,6 +213,16 @@ second row on the wall, for wall units and the cooker hood. A number leaves a ga
 
 The units are 600 wide (`fridge` and `wardrobe` 900) and are stretched a little to fill the place; the build warns you when that is too much. The drawing shows
 the sink, the hob and the tall units.
+
+**What stands on the worktop** is in the Pantry group: a coffee machine, an electric kettle and one for the hob, a teapot, a
+toaster, a microwave, an air fryer, a rice cooker, a dish rack with plates in it, mugs on a tray and jars. They are small
+things, so give each the height of the worktop it stands on, 900 for these units. `face` turns its front. The editor does
+both when you drop one on a worktop, a table or a shelf. `water_dispenser` stands on the floor:
+
+    items:
+      - {type: decor, at: [3400, 520], above_floor: 900, face: down, model: coffee_machine}
+      - {type: decor, at: [4700, 480], above_floor: 900, face: down, model: dish_rack}
+      - {type: box, at: [6300, 450], face: down, model: water_dispenser}
 
 **Cabinets with a size of their own.** Write a unit as `{unit: ..., width: ...}` instead of only its name:
 

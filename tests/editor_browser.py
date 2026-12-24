@@ -771,6 +771,11 @@ class EditorBrowser(unittest.TestCase):
             vase = last()['items'][-1]
             self.assertNotIn('above_floor', vase)               # taken off the table it stands on the floor
             self.assertGreater(vase['at'][0], 3000)
+            put('electric_kettle', 3300, 450)                   # on the worktop of the kitchen
+            kettle = last()['items'][-1]
+            self.assertEqual((kettle['type'], kettle['model']), ('decor', 'electric_kettle'))
+            self.assertTrue(850 < kettle['above_floor'] < 950, kettle)
+            self.assertIn('Pantry', page.locator('#catalogFilters option').all_inner_texts())
             browser.close()
 
     def test_tour_buttons(self):
