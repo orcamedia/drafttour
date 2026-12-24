@@ -281,11 +281,12 @@ def row(units, home):
     files, out = {}, []
     for u in units:
         if type(u) in (int, float) and 0 <= u < 1e5: out.append([None, u]); continue      # 0 at the end beside a corner keeps that corner open
+        if isinstance(u, str) and u in cabinets.BOARDS: u = dict(unit=u)
         if isinstance(u, dict):                            # a unit with a size of its own
-            name = u.get('unit'); file = find(name, home) if isinstance(name, str) else None
+            name = u.get('unit'); file = find(name, home) if isinstance(name, str) and name not in cabinets.BOARDS else None
             try: out.append(cabinets.unit(u, read(file)['size'] if file else None))
             except cabinets.CabinetError as e: raise ModelError(e) from None
-            if name not in cabinets.DRAWN and 'with' not in out[-1][2]: files[name] = file      # a cabinet is drawn to size and needs no model
+            if name not in cabinets.DRAWN and not (name == 'fridge' and 'with' in out[-1][2]): files[name] = file      # a cabinet is drawn to size and needs no model
             continue
         if not isinstance(u, str): raise ModelError(f'"{u}" in the row is not a name, or a gap in mm')
         files[u] = find(u, home); out.append([u, round(read(files[u])['size'][0])])

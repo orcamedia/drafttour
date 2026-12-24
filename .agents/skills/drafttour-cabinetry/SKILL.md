@@ -41,7 +41,7 @@ Look at the plan and every elevation, enlarged. Before you write anything, note 
 4. where the wall cabinets end, the ceiling height, the plinth and the splashback
 5. handles, colours, lights under the wall cabinets, and the hob, oven and fridge
 
-Add up each wall and compare it with the room. Side panels and fillers of 18 to 100 mm have no unit of their own: add each to the cabinet beside it, and say so. The narrowest cabinet is 150.
+Add up each wall and compare it with the room. Write the boards between cabinets too: `filler` for a strip in the base run, `wall_filler` for one in `above`, and `side_panel` for a full-height board beside a fridge or a tower. The narrowest cabinet is 150.
 
 Turn the elevations into a plan with this table. `face` is the way the fronts look:
 
@@ -88,15 +88,18 @@ The units, and what `with` can add to them:
 
 | Unit | Settings | `with` |
 |---|---|---|
-| `base_unit` | `width` 150 to 1200, `doors` | `gas_hob`, `induction_hob` |
+| `base_unit` | `width` 150 to 1200, `doors`, `drawers` 1 or 2 side by side above the doors | `gas_hob`, `induction_hob` |
 | `drawer_unit` | `width` 150 to 1200, `drawers` 1 to 5 | `gas_hob`, `induction_hob` |
-| `wall_unit` | `width` 150 to 1200, `doors`, `height` 300 to 1500 | `glass_doors`, `open_shelves`, `hood` (a slim hood under a closed cabinet) |
+| `wall_unit` | `width` 150 to 1200, `doors`, `height` 300 to 1500, `niche` 100 to 600: open below the doors, a part of `height` | `glass_doors` (slim black frames), `framed_glass` (frames in the colour of the fronts), `open_shelves`, `hood` (a slim hood under a closed cabinet) |
 | `tall_unit` | `width` 150 to 1200, `doors`, `height` 1800 to 3600 | |
 | `fridge` | `width` 585 to 1350, `height` | `black_doors` (two tall doors), `black_bottom_freezer`. Without it: steel |
-| `tall_oven` | `width` 390 to 900, `height` from 2220 | |
-| `sink_unit`, `oven_unit`, `dishwasher`, `washing_machine` | `width` 390 to 900 | |
+| `tall_oven` | `width` 390 to 900, `height` from 2220 | `black_oven` |
+| `oven_unit` | `width` 390 to 900 | `black_oven` |
+| `filler`, `wall_filler` | `width` 10 to 150, normally 50. `wall_filler` also has `height`, and stands in `above` | |
+| `side_panel` | `width` 10 to 150, normally 18, `height` 1800 to 3600 | |
+| `sink_unit`, `dishwasher`, `washing_machine` | `width` 390 to 900 | |
 
-`handles: channel` gives plain fronts without handles, and without it they have slim black bars. `plinth` is 60 to 200, normally 100.
+`handles: channel` gives plain fronts without handles, and without it they have slim black bars. `plinth` is 60 to 200, normally 100. `top_panel` is a board of 10 to 400 on top of the wall and tall cabinets, up to the ceiling. A `niche` cannot be combined with `open_shelves` or `hood`.
 
 The same with a side on the left, against the bottom wall of the page. The side stands on the right wall, and its list ends at the corner:
 
@@ -114,7 +117,7 @@ The same with a side on the left, against the bottom wall of the page. The side 
 - **Sides:** `left` is listed towards the corner, so its last unit stands at the corner. `right` starts at the corner. Each has its own `model` and `above`. Neither the corner nor its worktop is a unit: leave them out.
 - **Corners:** along each wall a corner takes the `depth` of the cabinets on the other wall plus 50; `tall_depth` does not count. An L with 1850 of units and a side of the normal depth needs 650 + 1850 = 2500 along the back wall. Set `corner` only when the drawing shows a wider one. It is then the same for every corner and along both walls.
 - **Depth:** `depth`, `tall_depth` and `corner` are for a kitchen with a side. A straight run is as deep as its `at`, normally 600.
-- **Up to the ceiling:** wall cabinets start at 1500, so their `height` is the ceiling minus 1500, at most 1500. Tall units, ovens and fridges get the height of the ceiling itself. The rest above an oven or a fridge becomes a cupboard.
+- **Up to the ceiling:** wall cabinets start at 1500, so their `height` is the ceiling minus 1500, at most 1500. With a `top_panel`, take that off as well. Tall units, ovens and fridges get the height of the ceiling itself. The rest above an oven or a fridge becomes a cupboard.
 - **Above:** put a gap over tall units, and over a window. A side with `overhang` cannot have `above`. A wall cabinet that reaches a corner is carried on into it, over the corner of the worktop. To keep that corner open, put a gap at that end of `above`: `0` when the cabinets above are as wide as the units below.
 - **Hob:** `with: gas_hob` or `induction_hob` needs a `base_unit` or `drawer_unit` of 500 or wider. `oven_unit` is low, with an oven and an induction hob on top. `tall_oven` is the tower, always with a microwave above the oven. Put the `hood` in the wall unit straight above, with the same width.
 - **Colours:** `fronts` colours this kitchen only. Take the colours from the drawing or a photo in even light, not from a part in shadow. Without `fronts` it follows the plan's `palette`.
@@ -124,9 +127,7 @@ The same with a side on the left, against the bottom wall of the page. The side 
 
 Say which of these the drawing has, and what you used instead:
 
-- a drawer above doors in one base unit, or a niche below a wall cabinet
-- glass doors with frames in the colour of the fronts: they are black
-- a gas hob above an oven, or black ovens
+- a gas hob above an oven
 - a worktop that is not at 900, wall cabinets that do not start at 1500, a different wall cabinet depth
 - corners that differ in size when `corner` is set, or that are not square
 - an island with an overhang

@@ -25,7 +25,7 @@ VW, VH = 302, 277                                        # drawing area on the A
 
 def named(opts, key):
     """The units of a kitchen as a part of the block's name, such as _units-sink_unit-600. A number is a gap."""
-    return f'_{key}-' + '-'.join(map(cabinets.label, opts[key])) if key in opts and all(u[0] in LIBRARY for u in opts[key] if u[0]) else ''
+    return f'_{key}-' + '-'.join(map(cabinets.label, opts[key])) if key in opts and all(u[0] in LIBRARY or u[0] in cabinets.BOARDS for u in opts[key] if u[0]) else ''
 
 
 def fit(m):

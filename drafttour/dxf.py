@@ -963,12 +963,12 @@ def find_items(raw, outline, solid):
             look = re.search(r'_M_([A-Z0-9_]+?)(?:\$|$)', k.name)      # the model it is shown with
             look = look[1].lower() if look and look[1].lower() in LIBRARY else 'dining_chair' if kind == 'chair' else None
             items[-1].extra = (', seats: 0' if re.search(r'X\d+_0(_|$)', k.name) and kind in ('table', 'bar') else '') + (f', model: {look}' if look else '')
-            if re.search(r'_J[0-9A-F]{8}', k.name): items[-1].extra += cabinets.noted(k.note, LIBRARY)      # runs joined around a corner
+            if re.search(r'_J[0-9A-F]{8}', k.name): items[-1].extra += cabinets.noted(k.note, {*LIBRARY, *cabinets.BOARDS})      # runs joined around a corner
             for key, word in (('UNITS', 'model'), ('ABOVE', 'above')):
                 row = re.search(rf'_{key}-([A-Z0-9_-]+?)(?=_ABOVE-|\$|$)', k.name)
                 row = [u.lower() for u in row[1].split('-')] if row else []
                 row = [cabinets.written(u) for u in row]
-                if row and all(n in LIBRARY or n.isdigit() for n, _ in row): items[-1].extra += f', {word}: [{", ".join(u for _, u in row)}]'
+                if row and all(n in LIBRARY or n in cabinets.BOARDS or n.isdigit() for n, _ in row): items[-1].extra += f', {word}: [{", ".join(u for _, u in row)}]'
             taken.add(k.group)
             continue
         if min(w, l) < 100:
