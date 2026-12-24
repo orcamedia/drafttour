@@ -6,22 +6,23 @@ import math
 from types import SimpleNamespace as NS
 
 from shapely.affinity import rotate
-from shapely.geometry import Point
+from shapely.geometry import LineString, Point
 
 from . import cabinets, models
 
 CARCASE, TOP, HIGH, GAP = 870, 900, 2220, 24              # below the worktop, above it, a tall cabinet, and the gap above a front without a bar
 NAMES = dict(base_unit='Base cabinet', drawer_unit='Drawer cabinet', sink_unit='Sink cabinet', tall_unit='Tall cabinet', wall_unit='Wall cabinet', filler='Filler', side_panel='Side panel',
              wall_filler='Wall filler', oven_unit='Oven and hob', tall_oven='Oven tower', fridge='Fridge', dishwasher='Dishwasher', washing_machine='Washing machine', cooker_hood='Cooker hood',
-             arched_mirror='Mirror', corner_base='Corner base cabinet', corner_wall='Corner wall cabinet')
+             arched_mirror='Mirror', island_hood='Island hood', corner_base='Corner base cabinet', corner_wall='Corner wall cabinet')
 MADE = dict(gas_hob='gas hob', induction_hob='induction hob', glass_doors='glass doors', framed_glass='framed glass doors', black_oven='black', open_shelves='open shelves', hood='slim hood',
             black_doors='black, two doors', black_bottom_freezer='black, freezer below')
 VIEWS = dict(left='Left side', main='Back wall', right='Right side', back='Back')
 ISLAND = dict(main='Front', back='Back')
 WORK = 'base_unit', 'drawer_unit', 'filler', 'sink_unit', 'oven_unit', 'dishwasher', 'washing_machine', 'corner'      # what a worktop lies on
-FREE = 'fridge', 'dishwasher', 'washing_machine', 'cooker_hood', 'arched_mirror'      # bought as they are
+FREE = 'fridge', 'dishwasher', 'washing_machine', 'cooker_hood', 'arched_mirror', 'island_hood'      # bought as they are
 OVEN = [('drawer', 105, 400, 'top'), ('drawer', 400, 695, 'top'), ('appliance', 700, 1290, ''), ('appliance', 1300, 1680, ''), ('door', 1685, 2217, 'bottom')]
 COLOUR = dict(char='#3b3a38', stone='#d3cabd')
+PAST = 2000                                               # how far past the end of the cabinets a point still belongs to their wall
 
 
 def half_up(v):
@@ -124,7 +125,7 @@ def run(i, home, palette=None):
         q = legs[side]
         before = corner['left'][0] if side == 'main' and 'left' in corner else corner['right'][1] if side == 'right' else 0
         after = corner['right'][0] if side == 'main' and 'right' in corner else corner['left'][1] if side == 'left' else 0
-        v = NS(side=side, title=(ISLAND if island else VIEWS)[side] if joined else '', wide=before + q['w'] + after, start=before, end=before + q['w'], units=[], cuts=[], tops=[], over=[0, 0], free=0, deep=q['l'], corners=[], pair=[], boards=[], points=[])
+        v = NS(side=side, title=(ISLAND if island else VIEWS)[side] if joined else '', wide=before + q['w'] + after, start=before, end=before + q['w'], units=[], cuts=[], tops=[], over=[0, 0], free=0, deep=q['l'], corners=[], pair=[], boards=[], points=[], hood=None, bar=0)
         for row in ('base', 'above'):
             x = before
             for u in q['units'] if row == 'base' else above(side):
@@ -164,7 +165,7 @@ def run(i, home, palette=None):
         free = o[s].get('overhang', 0); side.free = free
         if free: main.over[0 if s == 'left' else 1] = free; lengths.append(NS(what='Back panel', side=s, long=C + legs[s]['w'], size=f'{CARCASE} high', colour=hue('base'), key=None))
     if island: around_island(o['island'], island, i, views, lengths, hue)
-    listed = [u for v in views for u in (v.units + v.pair if v.side == 'left' else v.pair + v.units if v.side == 'right' else v.units)]      # as you walk along them
+    listed = [u for v in views for u in (v.units + v.pair if v.side == 'left' else v.pair + v.units if v.side == 'right' else v.units + v.pair)]      # as you walk along them
     for v in [] if island else views:
         on = [(u.name, u.x, u.x + u.w) for u in v.units if u.y == 0]
         first, last = [('corner', 0, v.start)] if v.start else [], [('corner', v.end, v.wide)] if v.end < v.wide - .1 else []
@@ -191,17 +192,26 @@ def run(i, home, palette=None):
 
 def around_island(q, sizes, i, views, lengths, hue):
     """What an island has besides its cabinets: the worktop over all of it, closed ends, and a panel at the back. A view's boards are
-    [x0, x1, whether it is worktop], from the floor up to the worktop."""
-    end, over, back, deep = sizes; long = i.w - 2 * end; fall = q.get('ends') == 'waterfall'
+    [x0, x1, whether it is worktop, how high]. bar: the top of a raised bar."""
+    end, over, back, deep = sizes; long = i.w - 2 * end; fall = q.get('ends') == 'waterfall'; bar = q.get('bar') or 0; step, wide = cabinets.raised(i.l, i.opts) or (0, 0)
     if not back:
-        views.append(NS(side='back', title=ISLAND['back'], wide=long, start=0, end=long, units=[], cuts=[], tops=[], over=[0, 0], free=over, deep=0, corners=[], pair=[], boards=[[0, long, False]], points=[]))
+        views.append(NS(side='back', title=ISLAND['back'], wide=long, start=0, end=long, units=[], cuts=[], tops=[], over=[0, 0], free=over, deep=0, corners=[], pair=[], boards=[[0, long, False, CARCASE]], points=[], hood=None, bar=0))
         lengths.append(NS(what='Back panel', side='', long=long, size=f'{CARCASE} high', colour=hue('base'), key=None))
     for v in views:
         v.over, v.splash = [end, end], []
-        v.tops = [(-end, long + end)]
-        if end: v.boards += [[-end, 0, fall], [long, long + end, fall]]
-    lengths.append(NS(what='Worktop', side='', long=i.w, size=f'{half_up(i.l)} deep, 30 thick', colour=hue('worktop'), key=f'unit:worktop {half_up(i.l)} deep'))
-    if fall: lengths.extend(NS(what='Worktop, down to the floor', side='', long=CARCASE, size=f'{half_up(i.l)} deep, 30 thick', colour=hue('worktop'), key=f'unit:worktop {half_up(i.l)} deep') for _ in range(2))
+        high = bar - 30 if bar and fall and v.side == 'back' else CARCASE      # at the back its ends go up to the bar
+        v.bar, v.tops = bar, [(-end, long + end) if high == CARCASE else (0, long)]
+        if end: v.boards += [[-end, 0, fall, high], [long, long + end, fall, high]]
+    lengths.append(NS(what='Worktop', side='', long=i.w, size=f'{half_up(i.l - step)} deep, 30 thick', colour=hue('worktop'), key=f'unit:worktop {half_up(i.l - step)} deep'))
+    if bar:
+        lengths.append(NS(what='Raised bar', side='', long=i.w, size=f'{half_up(wide)} deep, 30 thick', colour=hue('worktop'), key=f'unit:worktop {half_up(wide)} deep'))
+        lengths.append(NS(what='Panel under the bar', side='', long=i.w, size=f'{bar - TOP - 30:g} high, {cabinets.UPSTAND} thick', colour=hue('base'), key=None))
+    if hood := cabinets.island_hood(i.w, i.l, i.opts):
+        x, _, w, l = hood; high = q.get('top', 2600) - cabinets.HOOD
+        unit = NS(kind='A', name='island_hood', side='main', x=0, y=cabinets.HOOD, w=w, h=high, deep=l, made={}, along=0, faces=[['appliance', 0, w, 0, 60, ''], ['appliance', w / 2 - 150, w / 2 + 150, 60, high, '']], colour='', key=key('island_hood', w))
+        for v in views: v.hood = NS(unit=unit, x=v.wide / 2 + (x if v.side == 'main' else -x) - w / 2, w=w)
+        next(v for v in views if v.side == 'main').pair = [unit]
+    if fall: lengths.extend(NS(what=f'{what}, down to the floor', side='', long=long, size=f'{half_up(d)} deep, 30 thick', colour=hue('worktop'), key=f'unit:worktop {half_up(d)} deep') for what, long, d in (('Worktop', CARCASE, i.l - step), *([('Raised bar', bar - 30, step)] if bar else [])) for _ in range(2))
     elif end: lengths.extend(NS(what='End panel', side='', long=deep + (back or 20), size=f'{CARCASE} high, {end} thick', colour=hue('base'), key=None) for _ in range(2))
 
 
@@ -215,7 +225,7 @@ def runs(m):
             room = next((q for q in f.rooms if q.U.covers(Point(i.x, i.d))), None)
             r.floor, r.room, r.ceiling = f.title if len(m.floors) > 1 else '', room.name if room else '', room.heights[0] if room and room.heights[0] == room.heights[1] else None
             r.name = (room.name + ' · ' if room and room.name.lower() != i.type else '') + i.type.capitalize() + (' island' if r.island else '') + (' (suggested)' if i.added else '')
-            if r.island: r.ceiling = None                  # it is far below it
+            if r.island and not r.views[0].hood: r.ceiling = None      # it is far below it
             for u in r.units: count[u.kind] += 1; u.mark = f'{u.kind}{count[u.kind]}'
             r.inside = room; out.append(r)
         points(f, [r for r in out if r.item in f.items])
@@ -228,29 +238,38 @@ def runs(m):
 
 
 def spot(r, x, d):
-    """Where a point of the plan is on the walls of a run: [(how far from the wall, view, x in that view), ...]."""
+    """Where a point of the plan is on the walls of a run: [(how far from the wall, how far past the end of the cabinets, view, x in that
+    view, the way there along the wall), ...]."""
     i = r.item; p = rotate(Point(x, d), -i.angle, (i.x, i.d)); u, w = p.x - i.x, p.y - i.d
     c, s = ((1, 0), (0, 1), (-1, 0), (0, -1))[i.turn % 4]; x, z = u * c - w * s, u * s + w * c
     by, out = {v.side: v for v in r.views}, []
     if r.island:                                           # nothing but the cabinets themselves: the front ones, or what is behind them
         if abs(z) > i.l / 2 or abs(x) > i.w / 2: return []
         v = by['main'] if z >= i.l / 2 - by['main'].deep else by['back']
-        return [(0, v, v.wide / 2 + (x if v.side == 'main' else -x))]
+        return [(0, 0, v, v.wide / 2 + (x if v.side == 'main' else -x), None)]
     for q in cabinets.legs(i.w, i.l, i.opts) if r.joined else [dict(side='main', w=i.w, l=i.l, x=0, z=0, turn=0)]:
         a = q['turn'] * math.pi / 2; e, g = x - q['x'], z - q['z']; v = by[q['side']]
         along, far = e * math.cos(a) - g * math.sin(a) + q['w'] / 2 + v.start, e * math.sin(a) + g * math.cos(a) + q['l'] / 2
-        if -100 <= far <= q['l'] and -v.over[0] <= along <= v.wide + v.over[1]: out.append((abs(far), v, along))
+        first, last = -v.over[0], v.wide + v.over[1]
+        if first <= along <= last:
+            if -100 <= far <= q['l']: out.append((abs(far), 0, v, along, None))
+        elif abs(far) <= 100 and (past := max(first - along, along - last)) <= PAST and not v.free:      # further along the same wall
+            way = []
+            for t in (max(first, min(last, along)), along):      # just in front of the wall, back on the plan
+                X, Z = t - v.start - q['w'] / 2, 60 - q['l'] / 2; e, g = q['x'] + X * math.cos(a) + Z * math.sin(a), q['z'] - X * math.sin(a) + Z * math.cos(a)
+                way.append(rotate(Point(i.x + e * c + g * s, i.d - e * s + g * c), i.angle, (i.x, i.d)))
+            out.append((abs(far), past, v, along, LineString(way)))
     return out
 
 
 def points(f, runs):
-    """Give every socket and water point with a height to the wall it is on. One in the next room belongs to nothing here."""
+    """Give every socket and water point with a height to the wall it is on. One in the next room, or behind a corner, belongs to nothing here."""
     for o in f.services:
         if 'height' not in o: continue
         at = Point(o['at']); rooms = [q for q in f.rooms if q.U.covers(at)]
-        near = [(*q, r) for r in runs if not rooms or r.inside is None or r.inside in rooms for q in spot(r, *o['at'])]
+        near = [(*q, r) for r in runs if not rooms or r.inside is None or r.inside in rooms for q in spot(r, *o['at']) if q[4] is None or r.inside and r.inside.U.covers(q[4])]
         if near:
-            _, v, x, _ = min(near, key=lambda q: q[0])
+            _, _, v, x, *_ = min(near, key=lambda q: (round(q[0]), q[1]))
             v.points.append(NS(type=o['type'], x=x, y=o['height'], count=int(o.get('count', 1)), amps=o.get('amps'), label=o.get('label', '')))
 
 
