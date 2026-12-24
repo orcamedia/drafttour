@@ -1345,8 +1345,23 @@ A panorama is taken where a visitor of the tour stands: at the room's `stand`, 1
 **What the pictures show.** The same model as the tour, with its placed models, glass, stair openings, sloped ceilings and
 rooms open to the floor above, in the plan's `lighting`: the sun, the light of the sky and every lamp, with the light they
 throw on to other surfaces. Each picture is exposed for its room, as a photographer would, and `exposure` makes all of them
-lighter or darker. Materials are approximations: a colour, a pattern, and how much it shines. Beyond the windows there is
-a sky and flat ground. A panorama lets you turn at a fixed point. Use the interactive tour to walk between viewpoints.
+lighter or darker. Beyond the windows there is a sky and flat ground. A panorama lets you turn at a fixed point. Use the
+interactive tour to walk between viewpoints.
+
+**What things are made of.** With Blender every surface has a colour, a relief and a shine of its own, so that it answers
+the light of the room as the real thing does:
+
+- Floors and walls: boards with joints, tiles with grout that lies lower and is dull, marble with veins, concrete with
+  pores, carpet, and paint with the faint mark of the roller. The finishes of walls show as in the tour: wood, marble,
+  tiles, concrete and the wallpapers, and slats and fluted panels are timber.
+- Furniture: cloth and linen have their weave and are lighter where the eye skims them, leather has its folds, timber its
+  grain and a worktop of stone its flecks. A part of a model that takes a colour of the plan is made of what that colour
+  names: `fabric`, `linen`, `leather`, `oak` or `stone`.
+- A model that brings pictures along is drawn with all of them, as large as its file has them: its colour, its normal map,
+  and how rough and how much of a metal each part of it is.
+
+All of it is worked out by the program from numbers, so there is nothing to download and no licence to keep. The renderer
+that comes along shows the colour and the pattern of each finish, without relief.
 
 ### Generate, download and share a tour
 
