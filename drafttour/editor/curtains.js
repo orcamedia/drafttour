@@ -52,12 +52,18 @@ function curtainCloths({kind,drawn,u0,u1}){
   }
   return out;
 }
+function curtainLines(q){ // points along the opening: a wave for each piece of cloth, a straight line for a blind
+  const [a,b,x1,d1]=q.at, mid=q.v?(a+x1)/2:(b+d1)/2, start=q.v?b:a, spot=(u,off)=>{const t=mid+q.k*(q.half+off);return (q.v?[t,start+u]:[start+u,t]).map(n=>+n.toFixed(1));};
+  return q.kind==='blind'?[[spot(q.u0,30),spot(q.u1,30)]]:curtainCloths(q).map(([p,r,off,folds,deep])=>Array.from({length:folds*6+1},(_,i)=>spot(p+(r-p)*i/(folds*6),off+deep*Math.sin(Math.PI*i/3))));
+}
 function curtainInk(){ // on the plan, as the drawing has them
+  return curtainsHung().map(q=>`<path pointer-events="none" fill="none" stroke="#7d6a86" stroke-width="12"${q.pose?` transform="translate(${q.pose[0]} ${q.pose[1]}) rotate(${q.pose[2]})"`:''} d="${curtainLines(q).map(l=>'M'+l.map(p=>p.join(' ')).join('L')).join('')}"/>`).join('');
+}
+function curtainData(){ // for a tour made here, with their lines where they stand on the plan
   return curtainsHung().map(q=>{
-    const [a,b,x1,d1]=q.at, mid=q.v?(a+x1)/2:(b+d1)/2, start=q.v?b:a, spot=(u,off)=>{const t=mid+q.k*(q.half+off);return (q.v?[t,start+u]:[start+u,t]).map(n=>+n.toFixed(1)).join(' ');};
-    const lines=q.kind==='blind'?[[spot(q.u0,30),spot(q.u1,30)]]:curtainCloths(q).map(([p,r,off,folds,deep])=>Array.from({length:folds*6+1},(_,i)=>spot(p+(r-p)*i/(folds*6),off+deep*Math.sin(Math.PI*i/3))));
-    return `<path pointer-events="none" fill="none" stroke="#7d6a86" stroke-width="12"${q.pose?` transform="translate(${q.pose[0]} ${q.pose[1]}) rotate(${q.pose[2]})"`:''} d="${lines.map(l=>'M'+l.join('L')).join('')}"/>`;
-  }).join('');
+    const [x,d,turn]=q.pose||[0,0,0], c=Math.cos(turn*Math.PI/180), s=Math.sin(turn*Math.PI/180);
+    return {...q,lines:curtainLines(q).map(l=>l.map(([u,t])=>[x+u*c-t*s,d+u*s+t*c].map(Math.round)))};
+  });
 }
 function curtainFields(o){
   if(o.key!=='windows'&&(o.key!=='doors'||!o.obj.curtains&&!glassDoor(o.obj))) return '';
