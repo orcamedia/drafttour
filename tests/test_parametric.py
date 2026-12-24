@@ -7,12 +7,14 @@ import subprocess
 import tempfile
 import unittest
 
-from drafttour import bake, editor, model, web
+from drafttour import bake, editor, model, symbols, web
 
 ROOT = Path(__file__).resolve().parents[1]
 START = ROOT / 'projects/_starter/plan.yaml'
 SCENE = ROOT / 'drafttour/viewer/scene.js'
 ROBE = dict(type='cupboard', at=[200, 200, 1550, 800], height=2200, material='oak', parametric=dict(panel=18, columns=3, feet=70))
+
+TV = dict(type='cabinet', at=[200, 200, 2600, 650], height=420, above_floor=180, parametric=dict(fronts=4, radius=180, top=30))
 
 
 class Parametric(unittest.TestCase):
@@ -45,6 +47,24 @@ class Parametric(unittest.TestCase):
             model.parse(dict(plan, items=[ROBE | dict(height=800, parametric=dict(panel=18, columns=3, feet=300))]), START)
         with self.assertRaisesRegex(model.PlanError, 'parametric'): model.parse(dict(plan, items=[ROBE | dict(model='wardrobe')]), START)
 
+    def test_round_ends(self):
+        """A cabinet with fronts is a sideboard: round at its front corners, lifted off the floor if you like."""
+        plan = model.read_yaml(START.read_text(encoding='utf-8'))
+        read = lambda spec=None, **more: model.parse(dict(plan, items=[TV | more | dict(parametric=TV['parametric'] | (spec or {}))]), START)
+        m = read()
+        item = web.data(m, m.floors)['items'][0]
+        self.assertEqual(item['parametric'], dict(fronts=4, radius=180, top=30, color='#e3d3bd', top_color='#eeeae3', strip='brass', light=False))
+        self.assertEqual(m.warnings, [])
+        layer, outline, detail = symbols.kitchen(2400, 450, dict(parametric=item['parametric']))
+        self.assertEqual((layer, len(outline[0][1]), detail), ('A-JOINERY', 6, []))
+        self.assertAlmostEqual(outline[0][1][1][2], .41421, 4)                                   # a quarter of a circle, turning out
+        self.assertEqual({p[2] for p in symbols.kitchen(2400, 450, dict(parametric=item['parametric'] | dict(radius=0)))[1][0][1]}, {0})
+        read(at=[200, 200, 4600, 650], spec=dict(fronts=6))                                      # wider than other custom furniture
+        for wrong, spec, more in (('radius', dict(radius=440), {}), ('200 mm wide', dict(fronts=10, radius=0, light=True), dict(at=[200, 200, 1200, 650])), ('gap below', dict(light=True), dict(above_floor=0)), ('color', dict(color='red'), {}),
+                                  ('color', dict(color=None), {}), ('strip', dict(strip='gold'), {}), ('strip', dict(strip=[]), {}), ('light', dict(light=1), {}), ('expected', dict(rows=2), {}), ('expected', dict(panel=18), {}),
+                                  ('150 mm of height', dict(top=80), dict(height=220)), ('height', {}, dict(height=1300)), ('in place of a material', {}, dict(material='oak')), ('type', {}, dict(type='sideboard')), ('expected', {}, dict(type='table'))):
+            with self.subTest(wrong=wrong, spec=spec, more=more), self.assertRaisesRegex(model.PlanError, wrong): read(spec, **more)
+
     def test_notes_name_what_fits(self):
         """A wardrobe or a bed of the library that is stretched or squeezed into its place: the note says what fits there."""
         plan = model.read_yaml(START.read_text(encoding='utf-8'))
@@ -59,6 +79,8 @@ class Parametric(unittest.TestCase):
         """The baked light of a plan with other custom furniture must survive this feature: the key leaves the marked part out."""
         text = SCENE.read_text(encoding='utf-8')
         rest = re.sub(r'  /\*robe\*/.*?/\*endRobe\*/\n', '', text, flags=re.S)
+        self.assertEqual((text.count('/*round*/'), text.count('/*endRound*/')), (3, 3))
+        self.assertNotIn('ideboard', re.sub(r'/\*round\*/.*?/\*endRound\*/', '', text, flags=re.S))
         self.assertEqual((text.count('/*robe*/'), text.count('/*endRobe*/')), (1, 1))
         self.assertNotIn('cupboard', re.search(r'/\*parametric\*/.*?/\*endParametric\*/', rest, re.S)[0])
         simulate = lambda plan, key, *rest: 'const LIGHT=' + json.dumps(dict(key=key)) + ';'
@@ -84,7 +106,8 @@ class Parametric(unittest.TestCase):
             path = page.with_suffix('.yaml')
             path.write_text(draft, encoding='utf-8')
             m = model.load(path)
-            cabinet, table, robe = web.data(m, m.floors)['items'][-3:]
+            cabinet, table, robe, tv = web.data(m, m.floors)['items'][-4:]
+            self.assertEqual((tv['type'], tv['w'], tv['l'], tv['height'], tv['above_floor'], tv['parametric']['fronts']), ('cabinet', 2400, 450, 420, 150, 3))
             self.assertEqual((robe['type'], robe['w'], robe['l'], robe['height'], robe['parametric']), ('cupboard', 1500, 600, 2200, dict(panel=18, columns=3, feet=70)))
             self.assertEqual((cabinet['w'], cabinet['l'], cabinet['height']), (1500, 420, 800))
             self.assertEqual(cabinet['parametric']['drawers'], 2)

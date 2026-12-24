@@ -60,7 +60,31 @@ function furnitureBoards({type,w,l,height:h,material='oak',parametric:p}){
   add(-x,x,h-t,h,-z,z);
   return boards;
 }
-/*endParametric*/
+/*round*/// A cabinet with round ends, as shells that stand on their outline: path holds straight pieces [x, z, normal x, normal z, and the same of
+// the other end] in mm, from the back of the left side around the front to the back of the right side. cap: a flat face at its top, its bottom or both.
+function sideboardShells({w,l,height:h,parametric:p}){
+  const x=w/2, z=l/2, turns=12, gap=3, band=p.strip==='none'?0:18, y1=h-p.top, y0=y1-band;
+  const outline=(i,from=-Infinity,to=Infinity)=>{ // i: how far it stands back at the front and the sides
+    const r=Math.max(0,p.radius-i), a=x-i, b=z-i, out=[], put=(...q)=>out.push(q);
+    const arc=(side)=>{for(let k=0;k<turns&&r;k++){
+      const at=t=>{const q=(side<0?t:turns-t)/turns*Math.PI/2, n=[side*Math.cos(q),Math.sin(q)];return [side*(a-r)+n[0]*r,b-r+n[1]*r,...n];};
+      put(...at(k),...at(k+1));
+    }};
+    if(from<-a){put(-a,-z,-1,0,-a,b-r,-1,0);arc(-1);}
+    const u=Math.max(from,-a+r), v=Math.min(to,a-r);
+    if(v>u)put(u,b,0,1,v,b,0,1);
+    if(to>a){arc(1);put(a,b-r,1,0,a,-z,1,0);}
+    return out;
+  };
+  const shells=[], add=(mat,path,c,d,cap='')=>shells.push({mat,path,c,d,cap});
+  add('black',outline(12),2,y0);                             // shows as the line between two fronts
+  for(let k=0;k<p.fronts;k++)add('body',outline(6,k?-x+k*w/p.fronts+gap/2:undefined,k<p.fronts-1?-x+(k+1)*w/p.fronts-gap/2:undefined),0,y0);
+  add('body',outline(6),0,y0,'only');
+  if(band)add(p.strip,outline(9),y0,y1);
+  add('top',outline(0),y1,h,'both');
+  return shells;
+}
+/*endRound*//*endParametric*/
 function buildScene(T, PLAN) {
 const M = v => v / 1000, CEIL = M(PLAN.ceil), DH = M(PLAN.doorH), PI = Math.PI;
 const MATS = { // c colour, t texture, r roughness, m metalness
@@ -98,7 +122,24 @@ const glow = (x0, x1, y, z0, z1, c = 'w') => quad(c, [x0, y, z0], [x1 - x0, 0, 0
 const WARM = [1, .85, .68], light = (x, y, z, w, l, e, dir = [0, -1, 0], c = WARM) => { const d = a => v3(...a).transformDirection(mx).toArray(), long = w >= l ? [1, 0, 0] : [0, 0, 1]; lights.push({ g: cur, p: v3(x, y, z).applyMatrix4(mx).toArray(), w: Math.max(w, l), l: Math.min(w, l), e, dir: d(dir), ax: d(long), c }); };
 // run f where something at an angle stands: pose is [x, d, degrees clockwise on the plan]
 const posed = (pose, f) => pose ? at(M(pose[0]), 0, M(pose[1]), -pose[2] * PI / 180, f) : f();
-const four = (f) => { for (const a of [-1, 1]) for (const b of [-1, 1]) f(a, b); };
+/*round*/const sideboard = o => { const lift = M(o.above_floor || 0), p = o.parametric, L = M(o.l), hex = (c, r) => { const n = 'c' + c.slice(1) + (r < .3 ? 's' : ''); MATS[n] ||= { c, r }; return n; }, mats = { body: hex(p.color, .45), top: hex(p.top_color, .22) };
+  for (const { mat: m, path, c, d, cap } of sideboardShells(o)) { const mat = mats[m] || m, P = [], N = [], y0 = lift + M(c), y1 = lift + M(d), H = y1 - y0, put = (x, y, z, n) => { P.push(M(x), y, M(z)); N.push(...n); };
+    const four = (a, u, v, na, nb) => { const e = a.map((q, k) => q + u[k]), f = e.map((q, k) => q + v[k]), g = a.map((q, k) => q + v[k]); for (const [q, n] of [[a, na], [e, nb], [f, nb], [a, na], [f, nb], [g, na]]) put(...q, n); };
+    // flat pieces are panels, which take their light at many points. The round corners are parts, in rows of small pieces for the same reason
+    if (cap !== 'only') { const rows = H > .1 ? 4 : 1;
+      for (const [a, b, nx, nz, e, f, mx, mz] of path) { if (nx === mx && nz === mz) quad(mat, [M(a), y0, M(b)], [M(e - a), 0, M(f - b)], [0, H, 0]);
+        else for (let k = 0; k < rows; k++) four([a, y0 + H * k / rows, b], [e - a, 0, f - b], [0, H / rows, 0], [nx, 0, nz], [mx, 0, mz]); }
+      const [a, b] = path[0], e = path.at(-1)[4]; if (path[0][2] === -1 && path.at(-1)[6] === 1) quad(mat, [M(e), y0, M(b)], [M(a - e), 0, 0], [0, H, 0]); } // its back, when it goes all the way around
+    if (cap) { const turned = path.filter(q => q[2] !== q[6] || q[3] !== q[7]), x = -path[0][0], z0 = path[0][1];
+      const z1 = Math.max(...path.map(q => q[5])), R = turned.length ? z1 - path[0][5] : 0, rings = 4;
+      for (const [y, up] of [[y1, 1], [y0, -1]]) { if (y < .02) continue;
+        const flat = (u, v, s, w) => quad(mat, up > 0 ? [M(u), y, M(w)] : [M(u), y, M(s)], [M(v - u), 0, 0], [0, 0, up * M(s - w)]);
+        flat(-x + R, x - R, z0, z1); if (R) { flat(-x, -x + R, z0, z1 - R); flat(x - R, x, z0, z1 - R); }
+        for (const [a, b, , , e, f] of turned) { const cx = Math.sign(a + e) * (x - R), cz = z1 - R, on = (q, s, k) => [cx + (q - cx) * k / rings, y, cz + (s - cz) * k / rings];
+          for (let k = 0; k < rings; k++) { const A = on(a, b, k), B = on(a, b, k + 1), C = on(e, f, k + 1), D = on(e, f, k), n = [0, up, 0]; for (const q of up > 0 ? [A, B, C, ...(k ? [A, C, D] : [])] : [A, C, B, ...(k ? [A, D, C] : [])]) put(...q, n); } } } }
+    if (P.length) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); part(mat, g); } }
+  if (p.light) { const w = M(o.w) - 2 * Math.max(.06, M(p.radius) * .6), y = lift - .003; glow(-w / 2, w / 2, y, L / 2 - .09, L / 2 - .075); light(0, y - .006, L / 2 - .082, w, .015, 5 * w); } }; // a strip of light below it, near the front
+/*endRound*/const four = (f) => { for (const a of [-1, 1]) for (const b of [-1, 1]) f(a, b); };
 
 // ---------- walls: full-height faces, then the solid bits above and below each opening
 /*curve*/// curved walls: straight pieces that are shaded as round. bowOf: the curve that the piece from a to b belongs to (mm), as curves.py finds it, with which face it is
@@ -454,7 +495,7 @@ const showerBits = (w, l, o) => { const k = -l / 2, f = l / 2, W = w / 2, m = o.
     lights[lights.length - 1].fixture = true;
     continue;
   }
-  /*endFixture*/ cur = i.added ? 'style' : 'base'; at(M(i.x), 0, M(i.d), i.turn * PI / 2 - i.angle * PI / 180, () => /*parametric*/i.parametric ? furnitureBoards(i).forEach(({mat,a,b,c,d,e,f}) =>
+  /*endFixture*/ cur = i.added ? 'style' : 'base'; at(M(i.x), 0, M(i.d), i.turn * PI / 2 - i.angle * PI / 180, () => /*parametric*//*round*/i.parametric?.fronts ? sideboard(i) : /*endRound*/i.parametric ? furnitureBoards(i).forEach(({mat,a,b,c,d,e,f}) =>
   bar(mat,M(a),M(b),M(c+(i.above_floor||0)),M(d+(i.above_floor||0)),M(e),M(f))) : /*endParametric*/MAKE[i.type](M(i.w), M(i.l), i)); }/*whole*/ whole(since);/*endWhole*/
 
 // ---------- ceiling fittings (assumed, see model.py). Shown when walking, they light the model in every view

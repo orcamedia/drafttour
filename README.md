@@ -1220,8 +1220,13 @@ A wardrobe is as wide, deep and high as you write, from 300 to 4000 wide. It has
 250 to 750 wide, with long handles where two doors meet, and stands on a plinth. Set the plinth to zero for doors
 down to the floor.
 
+**TV cabinet with round ends** is a low cabinet whose two front corners are round, with plain fronts and a stone top that
+follows the curve. It is 600 to 6000 wide and 200 to 1200 high. Lift it off the floor to hang it on the wall, and it can have
+a strip of light underneath. A thin band of brass or black stands between the fronts and the top, or none. The drawing shows
+its real outline. The [example](examples/round-cabinet.yaml) has one under a television and one on the floor.
+
 The footprint in `at` supplies width and depth. For a piece facing left or right these
-axes swap. Save or export YAML to keep the settings. Here are three examples under `items`.
+axes swap. Save or export YAML to keep the settings. Here are four examples under `items`.
 
 ```yaml
 items:
@@ -1240,9 +1245,14 @@ items:
     height: 2200
     material: oak
     parametric: {panel: 18, columns: 3, feet: 70}
+  - type: cabinet                 # round ends: a cabinet that names its fronts
+    at: [1000, 150, 5000, 600]
+    height: 420
+    above_floor: 180              # light needs 40 or more
+    parametric: {fronts: 6, radius: 180, top: 40, light: true}      # and color, top_color, strip: brass, black or none
 ```
 
-Choose `oak`, `oakD`, `white` or `char`. The same geometry is generated for the editor,
+Choose `oak`, `oakD`, `white` or `char`. A cabinet with round ends has colours instead. The same geometry is generated for the editor,
 tour, lighting bake and still renderer. No model file is required. These are visual
 layouts with fixed fronts. Check actual construction, room clearances and sloped
 ceilings separately.

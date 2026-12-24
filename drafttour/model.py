@@ -721,7 +721,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             error = parametric.problem(o, b if r % 2 else a, a if r % 2 else b, m.ceiling)
             if error:
                 bad.append(f'{w}: parametric: {error}'); continue
-            opts['parametric'] = {key: int(value) for key, value in o['parametric'].items()}
+            opts['parametric'] = parametric.settings(o)
             if t == 'table':
                 opts['seats'] = 0
         if opts.get('chairs', 'office') not in ('office', 'dining'): bad.append(f'{w} ({t}): chairs must be office or dining')
