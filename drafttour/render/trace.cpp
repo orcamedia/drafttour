@@ -117,7 +117,7 @@ bool intersect(V p,V d,Hit& hit,bool shadow=false){
             float dist=dot(f,m)/det;
             if(dist<eps||dist>=hit.t)continue;
             const Surface& mat=materials[int(t.a.id)];
-            if(shadow && (mat.kind==1 || mat.kind==3 && rnd()<.6f))continue;
+            if(shadow && (mat.kind==1 || mat.kind==4 || mat.kind==3 && rnd()<.6f))continue;
             if(shadow && mat.alpha<=0)return true;
             float w=1-u-v,alpha;
             V color=mat.sample(w*t.a.u+u*t.b.u+v*t.c.u,w*t.a.v+u*t.b.v+v*t.c.v,alpha);
@@ -170,10 +170,10 @@ V trace(V p,V d,Pixel& guide){
         p=p+d*h.t;
         distance+=h.t;
         const auto& m=*h.mat;
-        if(m.kind==1 && glass++<12){
+        if((m.kind==1 || m.kind==4) && glass++<12){
             // Thin window panes transmit daylight. Fresnel reflections grow at grazing angles.
             if(rnd()<.035f+.965f*powf(1+dot(d,n),5))d=d-n*(2*dot(d,n));
-            else weight=weight*V{.982f,.991f,.997f};
+            else weight=weight*(m.kind==4?h.color*.6f+white*.4f:V{.982f,.991f,.997f});
             p=p+d*eps;
             --bounce;continue;
         }

@@ -6,14 +6,21 @@ const mats = {
   steel: lit(new T.MeshStandardMaterial({ color: '#8a8c8e', roughness: .35, metalness: baked ? .36 : .6 })),
   black: lit(new T.MeshStandardMaterial({ color: '#1d1d1e', roughness: .5 })),
   frame: lit(new T.MeshStandardMaterial({ color: frame, roughness: .38, metalness: baked ? .125 : .25 })),          // black unless the palette gives frames a colour: then coated metal
+  frosted: lit(new T.MeshStandardMaterial({ color: '#e8eeec', roughness: .6, transparent: true, opacity: .78, depthWrite: false })),
+  tinted: lit(new T.MeshStandardMaterial({ color: '#39464a', roughness: .15, transparent: true, opacity: .55, depthWrite: false })),
   glass: new T.MeshBasicMaterial({ color: 0xb9c5c0, transparent: true, opacity: .18, depthWrite: false })
 };
-const box = (mat, w, h, l) => { const m = new T.Mesh(new T.BoxGeometry(w, h, l), mats[mat]); m.castShadow = m.receiveShadow = mat !== 'glass'; if (mat === 'glass') m.renderOrder = 3;
-  else if (baked) m.geometry.setAttribute('light', new T.BufferAttribute(new Uint8Array(m.geometry.attributes.position.count * 3).fill(150), 3, true)); return m; };
-const leafMesh = (leaf, DH, lift) => {
+const box = (mat, w, h, l) => { const m = new T.Mesh(new T.BoxGeometry(w, h, l), mats[mat]); m.castShadow = m.receiveShadow = !mats[mat].transparent; if (mats[mat].transparent) m.renderOrder = 3;
+  if (mat !== 'glass' && baked) m.geometry.setAttribute('light', new T.BufferAttribute(new Uint8Array(m.geometry.attributes.position.count * 3).fill(150), 3, true)); return m; };
+const leafMesh = (leaf, DH, lift, look = 'glass', d) => {
   const g = new T.Group(), W = M(leaf.w), thick = .04;
+  if (d.arch && !d.slide) { // under a curve
+    const f = M(d.frame), len = M(d.v ? d.hole[3] - d.hole[1] : d.hole[2] - d.hole[0]);
+    for (const { mat, geo } of buildScene.archLeaf(T, { shape: d.arch.shape, rise: d.arch.rise - d.frame }, W, len - 2 * f, DH - f, leaf.glass)) { const m = box(mat === 'glass' ? look : mat, 1, 1, 1); if (m.geometry.attributes.light) geo.setAttribute('light', new T.BufferAttribute(new Uint8Array(geo.attributes.position.count * 3).fill(150), 3, true)); m.geometry.dispose(); m.geometry = geo; g.add(m); }
+    const handle = box('frame', .025, .45, .1); handle.position.set(W - .08, 1.02, .05); g.add(handle); g.userData.leaf = leaf; return g;
+  }
   if (leaf.glass) {
-    const pane = box('glass', W - .02, DH - .12, .016); pane.position.set(W / 2, DH / 2, 0); g.add(pane);
+    const pane = box(look, W - .02, DH - .12, .016); pane.position.set(W / 2, DH / 2, 0); g.add(pane);
     for (const [x, y, w, h] of [[W / 2, .04, W, .08], [W / 2, DH - .08, W, .06], [.022, DH / 2, .045, DH - .16], [W - .022, DH / 2, .045, DH - .16]]) {
       const b = box('frame', w, h, .04); b.position.set(x, y, 0); g.add(b);
     }
@@ -27,7 +34,8 @@ const leafMesh = (leaf, DH, lift) => {
 };
 const doors = [];
 for (const f of FL) for (const d of f.P.doors) {
-  const DH = M(f.P.doorH), item = { f, d, t: 1, to: 1, leaves: d.leaves.map(leaf => { const m = leafMesh(leaf, DH, d.lift !== undefined); m.userData.door = null; group.add(m); return m; }) };
+  if (!d.leaves.length) continue; // a passage
+  const DH = M(d.height || f.P.doorH), item = { f, d, t: 1, to: 1, leaves: d.leaves.map(leaf => { const m = leafMesh(leaf, DH, d.lift !== undefined, d.look, d); m.userData.door = null; group.add(m); return m; }) };
   item.leaves.forEach(m => m.userData.door = item); doors.push(item);
 }
 const put = (item, leaf, mesh, origin, dir) => {

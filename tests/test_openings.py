@@ -1,0 +1,108 @@
+"""Designed windows and doors of glass panels: what a plan may say, and that the tour, the drawing and the light have them."""
+import copy
+import json
+import re
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+import ezdxf
+import yaml
+
+from drafttour import cad, doors, dxf, model, openings, web
+from drafttour.bake import NODE, program
+
+ROOT = Path(__file__).resolve().parents[1]
+PLAN = ROOT / 'examples/windows-and-doors.yaml'
+RAW = yaml.safe_load(PLAN.read_text(encoding='utf-8'))
+
+
+def plan(change=lambda raw: None):
+    raw = copy.deepcopy(RAW); change(raw)
+    return model.parse(raw, PLAN)
+
+
+def window(i=0, **o):
+    def change(raw): raw['windows'][i] = {k: v for k, v in raw['windows'][i].items() if k in ('at', 'sill', 'head')} | o
+    return change
+
+
+def door(i=0, **o):
+    def change(raw): raw['doors'][i].update(o)
+    return change
+
+
+class Openings(unittest.TestCase):
+    def test_panes_share_the_window(self):
+        q = plan().windows[0].design
+        self.assertEqual((q['us'][0], q['us'][-1], q['zs'][0], q['zs'][-1]), (22.5, 2377.5, 1977.5, 22.5))
+        wide = [b - a - 45 for a, b in zip(q['us'], q['us'][1:])]
+        self.assertAlmostEqual(wide[1], 2 * wide[0], delta=.3); self.assertAlmostEqual(wide[0], wide[2], delta=.3)
+        self.assertEqual(q['opens'], [['fixed'] * 3, ['left', 'fixed', 'right']])             # a list is for the highest row
+
+    def test_left_is_left_from_inside(self):
+        """On each of the four walls: the side of the plan where the hinge of a pane on the left is."""
+        walls = dict(top=[1000, 0, 2000, 150], bottom=[7600, 5350, 8600, 5500], left=[0, 1000, 150, 2000], right=[8850, 200, 9000, 1100])
+        for wall, low in (('top', True), ('bottom', False), ('left', False), ('right', True)):
+            def change(raw): raw['windows'] = [dict(at=walls[wall], sill=900, head=2100, opens='left')]
+            w = plan(change).windows[0]; hinge = openings.lines(w)[1][0][0]
+            with self.subTest(wall=wall):
+                along = hinge[1] - w.at[1] if w.v else hinge[0] - w.at[0]
+                self.assertEqual(along < 300, low)
+                across = [p[0] if w.v else p[1] for p in openings.lines(w)[1][0]]                  # it turns away from the room
+                self.assertTrue(max(across) <= 150 if wall in ('top', 'left') else min(across) >= (8850 if w.v else 5350))
+
+    def test_a_window_without_a_design_is_as_it_was(self):
+        m = plan(window(0)); self.assertIsNone(m.windows[0].design); self.assertNotIn('design', web.data(m, m.floors)['windows'][0])
+        text = (ROOT / 'drafttour/viewer/scene.js').read_text(encoding='utf-8')
+        self.assertFalse(re.search(r'designed\(|design\)|frosted|look\b', re.sub(r'/\*(design|arch)\*/.*?/\*end(Design|Arch)\*/', '', text, flags=re.S)))
+
+    def test_panels_and_tracks(self):
+        q = doors.slide('panel', [0, 0, 3000, 150], False, [0, 1], [True], False, True, 3, 3)
+        self.assertEqual([k['stay'] for k in q['leaves']], [True, False, False]); self.assertEqual([k['rest'][0] for k in q['leaves']], [0, 1000, 2000])
+        self.assertEqual(sorted({k['h'][1] for k in q['leaves']}), [9, 53, 97])                    # each on a track of its own
+        q = doors.slide('panel', [0, 0, 4000, 150], False, [0, 1], [True], False, True, 4, 2)
+        self.assertEqual([k['stay'] for k in q['leaves']], [True] * 3 + [False]); self.assertEqual(q['leaves'][3]['rest'][0], 3000)
+        self.assertEqual(json.dumps(doors.slide('panel', [0, 0, 3000, 150], False, [0, 1], [True], False, True)), json.dumps(doors.slide('panel', [0, 0, 3000, 150], False, [0, 1], [True], False, True, 2, 2)))
+        thin = plan(lambda raw: (raw['walls'].__setitem__(1, [0, 5400, 9000, 5500]), raw['doors'][0].update(at=[1200, 5400, 5400, 5500]), raw['doors'][2].update(at=[6500, 5400, 7400, 5500]), raw['rooms'][0].update(rects=[[150, 150, 8850, 5400]])))
+        self.assertEqual(sum(not k['stay'] for k in thin.doors[0].leaves), 1)                       # a wall of 100 has room for two tracks
+
+    def test_height_of_a_door(self):
+        m = plan(); self.assertEqual([d.high for d in m.doors], [2500, 2100, 2300])
+        at = lambda x, d, z: any(z0 <= z < z1 and any(model.Polygon(p[0], p[1:]).contains(model.Point(x, d)) for p in polys) for z0, z1, polys in m.bands)
+        self.assertFalse(at(3000, 5425, 2400)); self.assertTrue(at(3000, 5425, 2600)); self.assertTrue(at(8925, 3000, 2200))
+
+    def test_what_is_wrong_is_said(self):
+        for change, words in ((window(columns=0), 'columns must be'), (window(columns=True), 'columns must be'), (window(rows=[1, -1]), 'rows must be'), (window(columns=2, opens=['left']), 'opens must be'), (window(opens='up'), 'does not know up'),
+                              (window(opens=[[['left']]]), 'does not know'), (window(columns=2, opens=[1, 2]), 'opens must be'), (window(frame='white'), 'frame must be'), (window(frame_width=5), 'frame_width'), (window(glass='green'), 'glass must be'), (window(opens_in='yes'), 'opens_in'),
+                              (window(columns=2, inside='left'), 'along the wall'), (window(3, columns=9), 'less than 100'), (door(panels=1), 'from 2 to 6'), (door(tracks=4), 'tracks must be'), (door(1, panels=5), 'even number'), (door(2, panels=3), 'are for slide: panel'),
+                              (door(height=900), 'from 1800'), (door(height=3500), 'from 1800'), (door(glass='milk'), 'glass must be')):
+            with self.subTest(words=words), self.assertRaisesRegex(model.PlanError, words): plan(change)
+
+    def test_drawing_reads_back(self):
+        m = plan()
+        with tempfile.TemporaryDirectory() as folder:
+            cad.draw(m, Path(folder), 'w'); path = next(Path(folder).glob('*.dxf'))
+            self.assertGreater(len(ezdxf.readfile(path).modelspace().query('LWPOLYLINE[layer=="A-SASH"]')), 5)
+            got = dxf.read(path)
+        x, y = got.origin
+        self.assertEqual(sorted([w.at[0] - x, w.at[1] - y, w.at[2] - x, w.at[3] - y] for w in got.windows), sorted(w.at for w in m.windows)); self.assertEqual(len(got.doors), 3)
+
+    def test_the_tour_has_every_pane(self):
+        data = web.data(m := plan(), m.floors)
+        js = '''const T=require('./drafttour/vendor/three.min.js'),build=require('./drafttour/viewer/scene.js');let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const r=build(T,JSON.parse(s));
+          const size=l=>{const b=new T.Box3();for(const p of l){p.geo.computeBoundingBox();b.union(p.geo.boundingBox);}return [...b.min.toArray(),...b.max.toArray()];};
+          console.log(JSON.stringify({frames:[0,1,2,3,4].map(i=>size(r.parts.filter(p=>p.mat==='frame'+i))),colour:r.MATS.frame0.c,panes:r.glass.filter(p=>!p.leaf).length,through:r.panels.filter(p=>['frosted','tinted'].includes(p.mat)).every(p=>p.free),frosted:r.panels.filter(p=>p.mat==='frosted').length,bad:r.parts.some(p=>[...p.geo.attributes.position.array].some(v=>!Number.isFinite(v)))}));})'''
+        done = subprocess.run([program('node', 'NODE', *NODE), '-e', js], cwd=ROOT, input=json.dumps(data), capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr[-800:]); got = json.loads(done.stdout)
+        for w, (x0, y0, z0, x1, y1, z1) in zip(m.windows, got['frames']):
+            along = (z0, z1, w.at[1], w.at[3]) if w.v else (x0, x1, w.at[0], w.at[2])
+            with self.subTest(at=w.at):
+                self.assertAlmostEqual(along[0] * 1000, along[2], delta=1); self.assertAlmostEqual(along[1] * 1000, along[3], delta=1)
+                self.assertAlmostEqual(y0 * 1000, w.sill, delta=1); self.assertAlmostEqual(y1 * 1000, w.head, delta=1)
+        self.assertEqual((got['colour'], got['panes'], got['through'], got['frosted'], got['bad']), ('#f4f3ef', 6 + 2 + 1, True, 4, False))      # frosted: a pane and a door, seen from both sides
+
+
+if __name__ == '__main__':
+    unittest.main()

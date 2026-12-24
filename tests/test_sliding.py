@@ -77,6 +77,16 @@ class Sliding(unittest.TestCase):
             with self.subTest(slide=slide, double=double, v=v, sign=sign, first=first):
                 self.assertEqual(flat(got), flat({k: want[k] for k in got}))
 
+    def test_editor_draws_more_panels_the_same(self):
+        text = (ROOT / 'drafttour/editor/walk.js').read_text(encoding='utf-8')
+        code = text[text.index('function slideDoor'):text.index('function walkObstacles')]
+        at = [1000, 100, 7000, 250]; cases = [(double, each, tracks) for double in (False, True) for each in range(2, 7) for tracks in range(2, min(each, 4) + 1)]
+        calls = [f'slideDoor({json.dumps(dict(at=at, slide="panel", double=double, panels=each * (2 if double else 1), tracks=tracks))},false,[0,1],{json.dumps([True, False] if double else [True])})' for double, each, tracks in cases]
+        got = json.loads(subprocess.check_output(['node', '-e', f'{code}\nconsole.log(JSON.stringify([{",".join(calls)}]))'], text=True, encoding='utf-8'))
+        for (double, each, tracks), mine in zip(cases, got, strict=True):
+            want = doors.slide('panel', at, False, [0, 1], [True, False] if double else [True], double, True, each, tracks)
+            with self.subTest(double=double, each=each, tracks=tracks): self.assertEqual(flat(mine), flat({k: want[k] for k in mine}))
+
     def test_on_a_wall_at_an_angle(self):
         raw = plan(dict(line=[3500, 2500, 4500, 3500], swing='up', hinge='left', slide='wall'))
         raw['walls'][4] = dict(path=[[1100, 100], [7900, 6900]], thickness=100)

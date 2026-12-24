@@ -56,9 +56,9 @@ def material(i, o):
         gain = new('ShaderNodeMath', operation='MULTIPLY'); gain.inputs[1].default_value = 6 * lighting['lamps']
         link(seen_only(t, new, link), gain.inputs[0]); link(gain.outputs[0], glow.inputs[1]); link(glow.outputs[0], out.inputs[0])
         return m
-    if kind == 'glass':                                               # a thin pane: light goes straight through, the eye sees a little shine on it
+    if kind in ('glass', 'tinted'):                                               # a thin pane: light goes straight through, the eye sees a little shine on it
         clear, shine, mix, fresnel, some = new('ShaderNodeBsdfTransparent'), new('ShaderNodeBsdfGlossy'), new('ShaderNodeMixShader'), new('ShaderNodeFresnel'), new('ShaderNodeMath', operation='MULTIPLY')
-        clear.inputs[0].default_value = (.965, .98, .99, 1); shine.inputs['Roughness'].default_value = .02; fresnel.inputs[0].default_value = 1.45
+        clear.inputs[0].default_value = (*(.4 + .6 * c for c in o['color']), 1) if kind == 'tinted' else (.965, .98, .99, 1); shine.inputs['Roughness'].default_value = .02; fresnel.inputs[0].default_value = 1.45
         part = new('ShaderNodeMath', operation='MULTIPLY'); part.inputs[1].default_value = .6
         link(fresnel.outputs[0], part.inputs[0]); link(part.outputs[0], some.inputs[0]); link(seen_only(t, new, link), some.inputs[1])
         link(some.outputs[0], mix.inputs[0]); link(clear.outputs[0], mix.inputs[1]); link(shine.outputs[0], mix.inputs[2]); link(mix.outputs[0], out.inputs[0])
