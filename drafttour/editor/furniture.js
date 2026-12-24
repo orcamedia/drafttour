@@ -259,7 +259,7 @@ function showFurniture(open){
   $('properties').hidden=open;
   $('catalog').hidden=!open;
   $('browseFurniture').setAttribute('aria-expanded',String(open));
-  $('inspector').scrollTop=0;
+  panelTop();
   (open?$('closeCatalog'):$('browseFurniture')).focus({preventScroll:true});
 }
 const hideGhost=on=>$('pieceGhost').toggleAttribute('hidden',on); // an SVG has no .hidden

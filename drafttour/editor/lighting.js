@@ -77,7 +77,7 @@ function showLighting(open){
   $('lightingPanel').hidden=!open;
   $('properties').hidden=open;
   $('browseLighting').setAttribute('aria-expanded',String(open));
-  $('inspector').scrollTop=0;
+  panelTop();
   if(open){
     if(canvas.hidden) mode(true);
     syncLighting();

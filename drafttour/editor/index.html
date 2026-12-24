@@ -479,6 +479,128 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #modelDialog button{font-size:13px;padding:8px 10px}
 #modelDialog #modelApply{background:#105d55;color:white;flex:1}
 #modelDialog #modelApply:disabled{opacity:.5}
+/* ---------- the workspace. Tools stand on a rail, what can be added is in the panel beside it, the plan is in the middle, and what is selected is in the inspector ---------- */
+:root{--ink:#132f42;--soft:#4b6373;--faint:#5d7484;--line:#d5dfe5;--hair:#e6ecf0;--paper:#f3f6f8;--deep:#00594f;--mint:#dff5ef;--mintline:#9fd6c9}
+main{grid-template-columns:auto clamp(248px,19vw,288px) minmax(0,1fr) 272px;grid-template-areas:"rail panel stage inspector"}
+/* the panel put away, for more room to draw */
+main:has(>.bare){grid-template-columns:auto 0 minmax(0,1fr) 272px}.bare #panel{display:none}
+article{grid-area:stage}
+#dock{display:contents}
+#rail{grid-area:rail;display:flex;flex-direction:column;gap:2px;width:74px;padding:2px 6px 10px;background:#fff;border-right:1px solid var(--line);overflow:hidden auto;scrollbar-width:thin}
+#panel{grid-area:panel;border-left:0;border-right:1px solid var(--line);padding:4px 12px 24px}
+#inspector{grid-area:inspector;padding:14px 14px 24px}
+
+#rail [data-name],#rail .measure{display:flex;flex-direction:column;flex-wrap:nowrap;gap:2px;margin:0;flex:none}
+#rail [data-name]:before{content:attr(data-name);display:block;margin:10px 0 3px;font:600 10px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);text-align:center}
+#rail .measure{margin-top:8px;padding-top:8px;border-top:1px solid var(--hair)}
+main #rail button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:100%;min-height:50px;padding:5px 1px;border:1px solid transparent;border-radius:9px;background:none;color:var(--soft);font:500 11px/1.15 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;white-space:normal;flex:none}
+main #rail button svg{width:21px;height:21px;flex:none}
+main #rail button:hover:not(:disabled){background:var(--paper);color:var(--ink);border-color:transparent}
+main #rail button.active,main #rail button[aria-pressed=true]{background:var(--mint);color:var(--deep);border-color:var(--mintline)}
+
+/* a heading in a panel is drawn as a dimension line: its words, then the line to the edge with a tick at its end */
+.group>h3,#inspector h3,#holds h2,#referenceTools h2{display:flex;align-items:center;gap:8px;margin:16px 0 6px;font:600 11px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}
+.group>h3:after,#inspector h3:after,#holds h2:after,#referenceTools h2:after{content:"";flex:1;height:9px;background:linear-gradient(135deg,transparent 44%,var(--faint) 44% 56%,transparent 56%) 100% 50%/9px 9px no-repeat,linear-gradient(var(--line),var(--line)) 0 50%/100% 1px no-repeat}
+.group{margin:0 0 4px}
+main #properties .group>button,main #commentsPanel>summary{display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-start;gap:10px;width:100%;min-height:38px;margin:0 0 1px;padding:6px 8px;border:1px solid transparent;border-radius:8px;background:none;color:var(--ink);font:550 13.5px/1.25 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-align:left}
+main #properties .group>button:hover:not(:disabled),main #commentsPanel>summary:hover{background:var(--paper);color:var(--ink);border-color:transparent}
+main #properties .group>button>svg,main #commentsPanel>summary>svg{width:19px;height:19px;flex:none;color:#0b7d6e}
+main #properties .group>button>span,main #commentsPanel>summary>span{margin-left:auto;font:500 12px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--faint);text-align:right}
+/* what a button is for, in a second line under its name */
+main #properties #openDetails,main #properties #openPhotos{flex-wrap:wrap;row-gap:1px}
+main #properties #openDetails>span,main #properties #openPhotos>span{flex-basis:100%;margin-left:29px;text-align:left}
+main #commentsPanel{margin:0 0 1px;padding:0;background:none;border:0}
+main #commentsPanel>summary{list-style:none;color:var(--ink)}
+main #commentsPanel>summary::-webkit-details-marker{display:none}
+main #commentsPanel[open]{padding-bottom:10px}
+main #commentsPanel[open]>:not(summary){margin-left:8px;margin-right:8px}
+main #drawTools{margin:6px 8px 4px}
+main #drawTools:before{font:12px/1.5 ui-monospace,Menlo,monospace;color:#50677a;margin-bottom:2px}
+main #drawTools button{min-height:34px;background:#fff;color:var(--ink);border-color:var(--line);font-weight:550}
+main #drawTools button:hover:not(:disabled){background:#dbf6ef;color:#006b60;border-color:#28a693}
+main #tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 6px;align-items:center;margin:6px 8px 0}
+main #tools h2{grid-column:1/-1;margin:0;font:12px/1.5 ui-monospace,Menlo,monospace;color:#50677a}
+main #tools select{margin:0}
+main #tools .row{display:contents}
+main #tools #add{min-height:36px;padding:6px 12px;white-space:nowrap}
+main #referenceTools{margin:0 8px}
+
+@media(min-width:1180px){#panel #catalogList{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#inspector #heading{margin:0 0 10px;font:600 16px/1.2 Avenir,Arial}
+#inspector hr{margin:14px 0;border-top-color:var(--hair)}
+#fields:empty:before{content:"Click something on the plan to change it here.";display:block;padding:12px;border:1px dashed var(--line);border-radius:8px;color:var(--soft);font-size:13px;line-height:1.45}
+#snapping{margin-bottom:8px}
+#inspector .magnet input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;flex:none;accent-color:#008977}
+#directOptions h3{margin-top:0}
+#holds hr{display:none}
+
+.seg{display:inline-flex;gap:2px;padding:2px;background:var(--paper);border:1px solid var(--line);border-radius:9px;flex:none}
+nav .seg button{min-height:30px;padding:5px 12px;border:0;border-radius:7px;background:none}
+nav .seg button:hover:not(:disabled){background:#fff;color:var(--deep)}
+nav .seg button.active{background:#fff;color:var(--deep);box-shadow:0 1px 2px #132f4233}
+#panelToggle{display:grid;place-items:center;min-height:34px;width:36px;padding:0;color:var(--soft)}
+#panelToggle[aria-expanded=false]{background:var(--mint);color:var(--deep);border-color:var(--mintline)}
+#undo,#redo{display:inline-flex;align-items:center;gap:6px}
+.zoom{display:inline-flex;gap:3px;flex:none}
+footer .zoom button{min-width:32px;min-height:28px;padding:2px 8px;font:600 13px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink)}
+/* the line under the plan has room for two lines of words, so the plan does not move when a long one comes */
+@media(min-width:751px){nav{padding:7px 12px}footer{padding:5px 12px;gap:12px;flex-wrap:nowrap;min-height:47px}#hint{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}}
+@media(min-width:1241px){header{padding:9px 16px}}
+
+/* a narrower window: the panel and the inspector share one column that scrolls. What is selected comes first, unless the library or another list is open */
+/* a low window: the rail's tools draw closer so that all twelve stay in reach, and lower still they show their pictures alone */
+@media(min-width:751px) and (max-height:839px){
+#rail{gap:1px;padding-bottom:6px}
+#rail [data-name],#rail .measure{gap:1px}
+#rail [data-name]:before{margin:7px 0 2px}
+#rail .measure{margin-top:5px;padding-top:5px}
+main #rail button{min-height:43px;gap:2px;padding:3px 1px}
+main #rail button svg{width:19px;height:19px}
+}
+@media(min-width:551px) and (max-height:640px){
+main #rail button,main #rail button[id]{min-height:34px;padding:0;font-size:0;gap:0}
+}
+@media(max-width:1179px){
+main,main:has(>.bare){grid-template-columns:auto minmax(0,1fr) 284px;grid-template-areas:"rail stage dock"}
+.bare #panel{display:block}#panelToggle{display:none}
+#dock{grid-area:dock;display:flex;flex-direction:column;min-height:0;overflow:hidden auto;background:#fff;border-left:1px solid var(--line)}
+#panel,#inspector{flex:none;overflow:visible;border:0}
+#inspector{order:-1;border-bottom:1px solid var(--line)}
+#dock:has(#properties[hidden]) #inspector{order:1;border-bottom:0;border-top:1px solid var(--line)}
+}
+/* a phone held upright: the plan, the tools in a row under it, then the same column */
+@media(max-width:750px){
+main,main:has(>.bare){grid-template-columns:100%;grid-template-rows:56% auto minmax(0,1fr);grid-template-areas:"stage" "rail" "dock"}
+#rail{flex-direction:row;align-items:stretch;width:auto;padding:4px 6px;border-right:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);overflow:auto hidden}
+#rail [data-name],#rail .measure{flex-direction:row}
+#rail [data-name]:before{display:none}
+#rail [data-name]+[data-name],#rail .measure{margin:0 0 0 6px;padding:0 0 0 6px;border-top:0;border-left:1px solid var(--hair)}
+/* a tool cut by the edge of the screen says that the row goes on */
+main #rail button{flex:0 0 auto;width:max(62px,calc((100vw - 14px)/5.5));min-height:48px}
+nav{flex-wrap:nowrap;gap:5px}
+#dock{border-left:0}
+#panel,#inspector{padding:10px 14px 16px}
+footer .zoom button{min-width:40px;min-height:36px}
+}
+/* a narrow phone: Undo and Redo keep their names for a screen reader and show their arrows */
+@media(max-width:480px){
+#scale{display:none}
+nav .seg button{padding:5px 9px}
+#undo,#redo{padding:0 10px}
+#undo span,#redo span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
+@media(max-width:750px) and (min-height:501px){main:has(.split){grid-template-rows:66% auto minmax(0,1fr)}}
+/* a phone on its side: the rail stays at the left, and everything is smaller */
+@media(max-height:500px) and (min-width:550px){
+main,main:has(>.bare){grid-template-columns:auto minmax(0,1fr) 216px;grid-template-rows:minmax(0,1fr);grid-template-areas:"rail stage dock"}
+#rail{flex-direction:column;width:58px;padding:0 4px 6px;border:0;border-right:1px solid var(--line);overflow:hidden auto}
+#rail [data-name],#rail .measure{flex-direction:column}
+#rail [data-name]+[data-name],#rail .measure{margin:6px 0 0;padding:6px 0 0;border-left:0;border-top:1px solid var(--hair)}
+main #rail button{width:100%}
+#dock{border-left:1px solid var(--line)}
+#panel,#inspector{padding:8px 10px 12px}
+}
+@media(prefers-reduced-motion:no-preference){main #rail button,main #properties .group>button,nav .seg button{transition:background-color .15s,color .15s}}
 </style>
 <header><strong>draft<span>tour</span></strong><a id="home" href="/" hidden>Projects</a><div id="title"></div><button id="importFile">Import</button><button id="save" hidden>Save</button><button id="export">Export YAML ↓</button>
 <button id="jobPill" hidden></button><button id="headsetPill" hidden>Headset on</button><button id="seatPill" hidden></button><div id="tourActions"><button id="buildFiles" hidden>Build files</button><button id="generateTour">Generate Tour</button><button id="downloadTour">Download Tour</button><button id="publishTour">Publish &amp; Share</button></div></header>
@@ -659,10 +781,8 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><button id="closeTour">Close</button><button id="confirmPublish" hidden>Publish publicly</button></div>
 </dialog>
 <main><article>
-<nav aria-label="View and edit"><select id="floor" aria-label="Floor" hidden></select><button id="plan" class="active" aria-pressed="true">Floor plan</button><button id="preview" aria-pressed="false">3D model</button><button id="walk" aria-pressed="false">Walk</button>
-<button id="measureNow" aria-label="Measure distance" title="Measure between two points">Measure</button>
-<button id="undo">Undo</button><button id="redo">Redo</button>
-<button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="plus" aria-label="Zoom in">+</button></nav>
+<nav aria-label="View and edit"><button id="panelToggle" aria-controls="panel" aria-expanded="true" aria-label="Hide the panel" title="Hide the panel"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 4.5h17v15h-17zM9.5 4.5v15M6 8.5h1M6 11.5h1"/></svg></button><select id="floor" aria-label="Floor" hidden></select><span class="seg" role="group" aria-label="View"><button id="plan" class="active" aria-pressed="true">Floor plan</button><button id="preview" aria-pressed="false">3D model</button><button id="walk" aria-pressed="false">Walk</button></span>
+<button id="undo"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 5 4 9.5 8.5 14M4.5 9.5h9a6 6 0 0 1 0 12H10"/></svg><span>Undo</span></button><button id="redo"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 5 20 9.5 15.5 14M19.5 9.5h-9a6 6 0 0 0 0 12H14"/></svg><span>Redo</span></button></nav>
 <div id="stage" tabindex="0" role="group" aria-label="Plan workspace. Arrow keys move a selection. Escape cancels a drag or clears selection."><svg id="drawing" xmlns="http://www.w3.org/2000/svg" aria-label="Editable floor plan"></svg><canvas tabindex="0" aria-label="3D cutaway, drag to orbit" id="model" hidden></canvas>
 <svg id="pieceGhost" hidden aria-hidden="true"></svg>
 <div id="walkUI" hidden>
@@ -672,8 +792,18 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <button id="KeyW" aria-label="Forward">↑</button><button id="KeyA" aria-label="Step left">←</button>
 <button id="KeyS" aria-label="Backward">↓</button><button id="KeyD" aria-label="Step right">→</button>
 </div></div></div>
-<footer><span id="hint" role="status">Select and drag an object · Shift-click to select several · Drag empty space to pan</span><span id="scale"></span></footer>
-</article><aside id="inspector">
+<footer><span id="hint" role="status">Select and drag an object · Shift-click to select several · Drag empty space to pan</span><span id="scale"></span><span class="zoom" role="group" aria-label="Zoom"><button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="plus" aria-label="Zoom in">+</button></span></footer>
+</article>
+<div id="rail">
+<div class="layers" role="group" aria-label="Edit layer" data-name="Edit">
+<button id="layer-objects" title="Select, move and change walls, openings and furniture"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3l13.5 7.5-5.8 1.8-1.9 5.9z"/></svg>Objects</button><button id="layer-rooms" title="Change the rooms: their edges, names and floors"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 3.5h17v17h-17zM3.5 12H12v8.5M12 12V8"/></svg>Rooms</button><button id="layer-dimensions" title="Dimension lines, areas and notes"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7v10M20 7v10M4 12h16M7.5 9.5l-3 2.5 3 2.5M16.5 9.5l3 2.5-3 2.5"/></svg>Dimensions</button><button id="layer-outline" title="Change the outer footprint of the building"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v9h-6v7H4z"/></svg>Footprint</button>
+<button id="layer-services" title="Sockets, switches, lights and other services"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2.5L5.5 13.5H11l-1 8 7.5-11H12z"/></svg>Services</button><button id="layer-wallfinish" title="Paint, wallpaper and panels on walls"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5h12v5H4zM16 7h3.5v5.5H11v3M9.5 15.5h3V21h-3z"/></svg>Wall finishes</button><button id="layer-railings" title="Balconies and their railings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5h18M3 19.5h18M5.5 8.5v11M9.8 8.5v11M14.2 8.5v11M18.5 8.5v11"/></svg>Balconies</button>
+</div>
+<div id="directTools" role="group" aria-label="Draw on the plan" data-name="Draw">
+<button id="direct-wall" title="Draw walls · W" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h18v6H3zM7 15l4-6M12 15l4-6"/></svg>Wall</button><button id="direct-partition" title="Draw a partition · P" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11h18v2H3zM3 8.5v7M21 8.5v7"/></svg>Partition</button><button id="direct-door" title="Place doors · D" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V4.5M5 20h15M5 4.5c8.5 0 15 6.5 15 15.5"/></svg>Door</button><button id="direct-window" title="Place windows · N" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9.5h18v5H3zM8 9.5v5M16 9.5v5M8 12h8"/></svg>Window</button></div>
+<div class="measure" role="group" aria-label="Measure"><button id="measureNow" aria-label="Measure distance" title="Measure between two points · M"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 16.5l13-13 4 4-13 13zM7.5 12.5l1.8 1.8M10.5 9.5l1.8 1.8M13.5 6.5l1.8 1.8"/></svg>Measure</button></div>
+</div>
+<div id="dock"><aside id="panel" aria-label="Add to the plan, and the project">
 <section id="catalog" hidden aria-label="3D furniture library">
 <div id="catalogHead"><h2>3D furniture</h2><button id="importModel" title="Import GLB or glTF">+ Import</button><button id="closeCatalog">Done</button></div>
 <input hidden id="modelFiles" type="file" multiple accept=".glb,.gltf,.bin,.png,.jpg,.jpeg,.webp">
@@ -771,46 +901,55 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><button id="saveStair">Add stairs</button><button id="turnStair">Reverse</button><button id="deleteStair">Remove</button></div>
 </div></section>
 <div id="properties">
-<div id="directTools" role="group" aria-label="Draw on the plan">
-<button id="direct-wall" aria-pressed="false">Wall</button><button id="direct-partition" aria-pressed="false">Partition</button><button id="direct-door" aria-pressed="false">Door</button><button id="direct-window" aria-pressed="false">Window</button></div>
-<div id="directOptions" hidden>
-<label id="directSizeLabel"><span id="directSizeText">Thickness (mm)</span><input id="directSize" type="number" step="10"></label>
-<label id="directScreenLabel" hidden>Partition<select id="directScreen"><option value="0">Glass</option><option value="100">100 mm solid</option><option value="150">150 mm solid</option></select></label>
-<label class="magnet" id="directStraightLabel"><input type="checkbox" id="directStraight" checked>Straight up or across</label>
-<button id="directDone">Done drawing</button></div>
-<div id="drawTools" role="group" aria-label="Draw in a window">
-<button id="drawWalls">Walls</button><button id="drawBoundary">Footprint</button><button id="drawPartition">Partition</button><button id="drawStairs">Stairs</button>
-</div>
-<button id="browseLevels" aria-controls="floorPanel"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 6l10-4 10 4-10 4zM2 11l10 4 10-4M2 16l10 4 10-4"/></svg>Floors, stairs &amp; lifts<span>→</span></button>
-<button id="browseFurniture" aria-controls="catalog" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 10V6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4M4 19v2m16-2v2M6 14h12v-2a2 2 0 0 1 4 0v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 4 0z"/></svg>3D furniture<span>→</span></button>
-<button id="pfNew" aria-haspopup="dialog">Custom furniture</button>
-<button id="cabNew" aria-haspopup="dialog">Kitchen &amp; bathroom cabinetry</button>
-<button id="openDesigns" aria-haspopup="dialog">Design options <span id="designBadge"></span></button>
-<button id="openDetails" aria-haspopup="dialog">Project details <span>Name, date, firm</span></button>
-<button id="openPhotos" aria-haspopup="dialog" hidden>Client photos <span>For the packet</span></button>
-<button id="openCosts" aria-haspopup="dialog">Project estimate <span id="costBadge"></span></button>
-<details id="commentsPanel"><summary>Client comments <span id="commentsBadge"></span></summary>
-<p id="commentsState" role="status"></p>
-<ol id="commentsList"></ol>
-<div class="row"><button id="loadComments">Load review</button><button id="clearComments" hidden>Clear</button></div>
-<input id="commentsFile" type="file" accept=".json,application/json" hidden>
-</details>
-<button id="generatePlan" aria-haspopup="dialog">Generate floor plan</button>
-<button id="askDesign" aria-haspopup="dialog">✧ Design assistant</button>
-<button id="autoFurnish" aria-haspopup="dialog">Auto-furnish room</button>
-<button id="browseMaterials" aria-controls="materials" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>Materials &amp; styles<span>→</span></button>
-<button id="browseLighting" aria-controls="lightingPanel" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3"/></svg>Lighting<span>→</span></button>
-<button id="roomImages" aria-haspopup="dialog"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg>Renders &amp; 360°<span>→</span></button>
 <div id="referenceTools" hidden><h2>Tracing image</h2>
 <label>Opacity<input id="opacity" type="range" min="0" max="100" value="55"></label>
 <label>Wall thickness<select id="pen"><option value="100">100 mm</option><option value="150" selected>150 mm</option><option value="200">200 mm</option></select></label>
 <div class="row"><button id="trace" aria-pressed="false">Trace walls</button><button id="removeRef">Remove image</button></div>
 <button id="fitPlan" style="margin-top:8px" hidden>Fit plan to walls</button>
 <div id="scaleFix" style="margin-top:8px" hidden><label>True length of the selected wall (mm)<input id="trueLength" type="number" min="1" step="any"></label><button id="correctScale">Correct scale</button></div><hr></div>
-<div class="layers" role="group" aria-label="Edit layer">
-<button id="layer-objects">Objects</button><button id="layer-rooms">Rooms</button><button id="layer-dimensions">Dimensions</button><button id="layer-outline">Footprint</button>
-<button id="layer-services">Services</button><button id="layer-wallfinish">Wall finishes</button><button id="layer-railings">Balconies</button>
-</div><h2 id="heading">Plan objects</h2><div id="serviceTools" hidden>
+<div class="group" role="group" aria-labelledby="groupBuild"><h3 id="groupBuild">Build</h3>
+<button id="browseLevels" aria-controls="floorPanel"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 6l10-4 10 4-10 4zM2 11l10 4 10-4M2 16l10 4 10-4"/></svg>Floors, stairs &amp; lifts<span>→</span></button>
+<button id="generatePlan" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zM4 12h8v8M12 7v5"/></svg>Generate floor plan</button>
+<div id="drawTools" role="group" aria-label="Draw in a window">
+<button id="drawWalls">Walls</button><button id="drawBoundary">Footprint</button><button id="drawPartition">Partition</button><button id="drawStairs">Stairs</button>
+</div>
+</div>
+<div class="group" role="group" aria-labelledby="groupFurnish"><h3 id="groupFurnish">Furnish</h3>
+<button id="browseFurniture" aria-controls="catalog" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 10V6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4M4 19v2m16-2v2M6 14h12v-2a2 2 0 0 1 4 0v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 4 0z"/></svg>3D furniture<span>→</span></button>
+<button id="pfNew" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5h14v15H5zM12 3.5v15M9.5 11h.01M14.5 11h.01M7 18.5v2M17 18.5v2"/></svg>Custom furniture</button>
+<button id="cabNew" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h18v10.5H3zM10 10v10.5M3 14h7M14 10V6.5h3.5V8"/></svg>Kitchen &amp; bathroom cabinetry</button>
+<button id="autoFurnish" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 19.5L14 10M13 4v3M11.5 5.5h3M18.5 9v3M17 10.5h3M8 3.5v2M7 4.5h2"/></svg>Auto-furnish room</button>
+<div id="tools"><h2>Add to plan</h2>
+<select id="library" aria-label="Object type"></select>
+<div class="row"><button id="add">Add object</button></div>
+</div>
+</div>
+<div class="group" role="group" aria-labelledby="groupStyle"><h3 id="groupStyle">Style</h3>
+<button id="browseMaterials" aria-controls="materials" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>Materials &amp; styles<span>→</span></button>
+<button id="browseLighting" aria-controls="lightingPanel" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3"/></svg>Lighting<span>→</span></button>
+<button id="askDesign" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4l1.8 5.2L18 11l-5.2 1.8L11 18l-1.8-5.2L4 11l5.2-1.8zM18.5 15.5v4M16.5 17.5h4"/></svg>Design assistant</button>
+</div>
+<div class="group" role="group" aria-labelledby="groupProject"><h3 id="groupProject">Project</h3>
+<button id="openDesigns" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h11v11H4zM9 8V5h11v11h-5"/></svg>Design options <span id="designBadge"></span></button>
+<button id="openDetails" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8.5L19 7.5V21H6zM14.5 3v4.5H19M9 12.5h7M9 16.5h7"/></svg>Project details <span>Name, date, firm</span></button>
+<button id="openPhotos" aria-haspopup="dialog" hidden><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5h17v14h-17zM3.5 16l5-5 4 4 3-3 5 5M15.5 9.2h.01"/></svg>Client photos <span>For the packet</span></button>
+<button id="openCosts" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>Project estimate <span id="costBadge"></span></button>
+<details id="commentsPanel"><summary><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg>Client comments <span id="commentsBadge"></span></summary>
+<p id="commentsState" role="status"></p>
+<ol id="commentsList"></ol>
+<div class="row"><button id="loadComments">Load review</button><button id="clearComments" hidden>Clear</button></div>
+<input id="commentsFile" type="file" accept=".json,application/json" hidden>
+</details>
+<button id="roomImages" aria-haspopup="dialog"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg>Renders &amp; 360°<span>→</span></button>
+</div>
+</div></aside>
+<aside id="inspector" aria-label="What is selected, and settings">
+<div id="directOptions" hidden><h3>Drawing</h3>
+<label id="directSizeLabel"><span id="directSizeText">Thickness (mm)</span><input id="directSize" type="number" step="10"></label>
+<label id="directScreenLabel" hidden>Partition<select id="directScreen"><option value="0">Glass</option><option value="100">100 mm solid</option><option value="150">150 mm solid</option></select></label>
+<label class="magnet" id="directStraightLabel"><input type="checkbox" id="directStraight" checked>Straight up or across</label>
+<button id="directDone">Done drawing</button></div>
+<h2 id="heading">Plan objects</h2><div id="serviceTools" hidden>
 <label>Show systems<select id="serviceGroup"><option value="">All systems</option><option>Electrical</option><option>Plumbing</option><option>Lighting</option><option>Mechanical</option><option>Structure</option></select></label>
 <div id="serviceButtons" class="serviceGrid"></div>
 <p id="servicePrompt" role="status"></p><button id="serviceStop">Cancel placement</button>
@@ -849,19 +988,18 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div id="outlineTools" hidden>
 <label class="magnet"><input type="checkbox" id="follow" checked>Walls, rooms and dimensions follow</label>
 <label class="magnet"><input type="checkbox" id="square" checked>Keep square corners</label><hr></div>
-<div id="tools"><h2>Add to plan</h2>
-<select id="library" aria-label="Object type"></select>
-<div class="row"><button id="add">Add object</button></div>
-<hr><label class="magnet"><input type="checkbox" id="magnet" checked>Snap walls and doors</label><label class="magnet"><input type="checkbox" id="linkWalls" checked>Keep wall joints and room edges linked</label><hr></div>
+<h3>Plan settings</h3>
+<div id="snapping"><label class="magnet"><input type="checkbox" id="magnet" checked>Snap walls and doors</label><label class="magnet"><input type="checkbox" id="linkWalls" checked>Keep wall joints and room edges linked</label></div>
+<label>Move increment (mm)<select id="snap"><option>10</option><option selected>50</option><option>100</option><option>250</option><option value="1">Off</option></select></label>
 <div id="holds"><h2>Lock and hide</h2>
 <div class="hold"><span>Walls</span><button id="lock-structure" aria-label="Lock walls" aria-pressed="false">Lock</button><button id="hide-structure" aria-label="Hide walls" aria-pressed="false">Hide</button></div>
 <div class="hold"><span>Doors and windows</span><button id="lock-openings" aria-label="Lock doors and windows" aria-pressed="false">Lock</button><button id="hide-openings" aria-label="Hide doors and windows" aria-pressed="false">Hide</button></div>
 <div class="hold"><span>Furniture</span><button id="lock-furniture" aria-label="Lock furniture" aria-pressed="false">Lock</button><button id="hide-furniture" aria-label="Hide furniture" aria-pressed="false">Hide</button></div>
 <small>Locked things stay where they are when you click or drag a box. Hidden ones are only off the floor plan.</small><hr></div>
-<label>Move increment (mm)<select id="snap"><option>10</option><option selected>50</option><option>100</option><option>250</option><option value="1">Off</option></select></label>
 <details><summary>Editing tips</summary><p>Use the arrow keys to move a selection. Hold Shift for 1 mm steps. Escape cancels a drag or clears the selection.</p><p>For a revised drawing of this floor, choose Import and then Update this floor. Walls that did not change stay as they were, and furniture, rooms and finishes are kept. The line under the plan says what changed. Check doors, windows and room names by eye. One Undo takes it back.</p><p>Under Lock and hide, lock walls, doors and windows or furniture so that clicks and selection boxes pass over them, or hide them from the floor plan. Neither is saved.</p><p>Hold Shift and click objects to select several, or hold Shift and drag a box: to the right it takes what is inside, to the left also what it touches. Drag one to move them all.</p><p>With several selected, Rotate turns them a quarter about their middle. A right-click on the plan opens a menu for what is under the pointer. On a touch screen, choose Select several, tap the objects, then choose Done selecting.</p><p>Keys: Ctrl or ⌘ with D duplicates, C copies, X cuts, V pastes under the pointer, A selects everything on the floor, Z undoes. Delete or Backspace removes. R rotates, F fits the plan, + and − zoom, M measures.</p><p>To draw straight on the plan, choose Wall, Partition, Door or Window under Draw on plan, or press W, P, D or N. For a wall, tap each corner; Enter or a second tap on the last corner ends it, and Backspace takes a corner back. A door or window goes into the wall you point at. The tool stays until Escape.</p><p>Measurements in millimetres from the top left. Drag the round handles to lengthen, turn or bend a wall or partition. Use Floors, stairs &amp; lifts to edit staircases and Footprint to change the outside of the building. Drag doors near a wall to fit the opening. Hold Alt or Option to bypass snapping. Moving a wall carries openings fitted to its thickness. Use Rooms to resize each part of a room and Dimensions to edit separate drawing measurements.</p><p>To write on the plan, press T or choose Dimensions and then Text note, tap where the text goes and type it. Note with arrow first asks what the arrow points at. Drag a note to move it, and double-click it to change its words. Notes are drawn on the CAD sheet.</p><p>When a client sends back a review file, open Client comments and choose Load review. Each comment is pinned on the plan where the client put it. Tap a pin to read it, and tick a comment off when it is dealt with. The comments are kept in this browser, not in the plan.</p>
 <p>Export a draft, then build with <code>--draft</code> to check walking routes and generate the finished tour.</p>
-</details></div></aside></main>
+</details>
+</aside></div></main>
 <div id="planMenu" role="menu" aria-label="Plan commands" hidden></div>
 <div id="dropShade" hidden>Drop a floor plan or 3D model</div>
 <dialog id="costDialog" aria-labelledby="costTitle">
