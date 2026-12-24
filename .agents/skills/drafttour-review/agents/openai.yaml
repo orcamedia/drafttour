@@ -1,0 +1,4 @@
+interface:
+  display_name: "DraftTour Review"
+  short_description: "Measure how well a layout works and improve it"
+  default_prompt: "Use $drafttour-review to review this DraftTour plan and propose better layouts."

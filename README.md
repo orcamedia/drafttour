@@ -803,6 +803,15 @@ For kitchens, fitted wardrobes, storage and tables with exact sizes, use [the ca
 “Use `$drafttour-cabinetry` to build the kitchen in this drawing.” Its helper works out the place a kitchen needs and
 where every unit stands, without changing the plan.
 
+To find out how well a layout works, use [the review skill](.agents/skills/drafttour-review/SKILL.md):
+“Use `$drafttour-review` to review this office and propose better layouts.” Its helper also runs by itself:
+
+    .venv/bin/python .agents/skills/drafttour-review/scripts/review.py projects/NAME/plan.yaml --out review
+
+It measures corridors, doors, the space behind desks and in front of cupboards, daylight, what guests walk past and the
+walk to the way out, lists what is tight, and draws it on the plan. Give it several plans to compare them. The targets
+are planning guidance, not the building rules of your country.
+
 ### Auto-furnish a room
 
 Open **Auto-furnish room** in the sidebar. Select a room on the current floor and

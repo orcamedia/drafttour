@@ -1,0 +1,136 @@
+"""The review skill: what it measures in rooms whose sizes are known."""
+import io
+import json
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+import runpy
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import yaml
+
+from drafttour import model
+
+ROOT = Path(__file__).resolve().parents[1]
+SKILL = ROOT / '.agents/skills/drafttour-review'
+SCRIPT = SKILL / 'scripts/review.py'
+
+
+def office(hall=1500, items=(), door=900, column=(), name='Meeting room', **more):
+    """A workroom of 6 x 6 m, a hall and a room at its end. The way out is at the left of the workroom."""
+    x = 6200 + hall
+    return dict(name='Office', ceiling=2700, outline=[[0, 0], [x + 100, 0], [x + 100, 10000], [0, 10000]],
+                walls=[[0, 0, x + 100, 100], [0, 100, 100, 9900], [x, 100, x + 100, 9900], [0, 9900, x + 100, 10000], [6100, 1200, 6200, 6200], [100, 6100, x, 6200]],
+                doors=[dict(at=[0, 2000, 100, 3000], swing='right', hinge='top'), dict(at=[x - 200 - door, 6100, x - 200, 6200], swing='down', hinge='left')],
+                windows=[dict(at=[1000, 0, 3000, 100], sill=900, head=2100)], columns=list(column),
+                rooms=[dict(name='Work', rects=[[100, 100, 6100, 6100]]), dict(name='Hall', rects=[[6200, 1200, x, 6100]]), dict(name=name, rects=[[100, 6200, x, 9900]])],
+                start=dict(at=[800, 2500], look=[5000, 2500]), items=list(items), **more)
+
+
+class ReviewSkill(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        with patch.object(sys, 'path', sys.path.copy()):
+            cls.tool = runpy.run_path(str(SCRIPT))
+
+    def review(self, plan, **how):
+        facts, found = self.tool['review'](model.parse(plan, ROOT / 'plan.yaml'), **how)
+        return facts['floors'][0], found
+
+    def kinds(self, found, kind, level=None):
+        return [o for o in found if o['kind'] == kind and level in (None, o['level'])]
+
+    def test_corridor(self):
+        for hall, level in ((1500, None), (1000, 'better'), (850, 'problem')):
+            with self.subTest(hall=hall):
+                _, found = self.review(office(hall, door=700))
+                told = self.kinds(found, 'corridor')
+                self.assertEqual([(o['level'], o['mm']) for o in told], [(level, hall)] if level else [])
+
+    def test_doors(self):
+        for door, level in ((900, None), (800, 'better'), (700, 'problem')):       # 40 is taken off for the leaf
+            with self.subTest(door=door):
+                facts, found = self.review(office(door=door))
+                self.assertEqual(facts['doors'][1]['clear'], door - 40)
+                self.assertEqual([o['level'] for o in self.kinds(found, 'door')], [level] if level else [])
+
+    def test_space_behind_a_desk(self):
+        for gap, level in ((1100, None), (900, 'better'), (700, 'problem')):
+            with self.subTest(gap=gap):
+                facts, found = self.review(office(items=[dict(type='desk', at=[100 + gap, 3500, 700 + gap, 4700], face='left')]))
+                self.assertAlmostEqual(facts['seats'][0]['behind'], gap, delta=2)
+                self.assertEqual([o['level'] for o in self.kinds(found, 'behind')], [level] if level else [])
+        # two people back to back share the space
+        facts, _ = self.review(office(items=[dict(type='desk', at=[1500, 3500, 2100, 4700], face='right'), dict(type='desk', at=[3900, 3500, 4500, 4700], face='left')]))
+        self.assertEqual([s['behind'] for s in facts['seats']], [900, 900])
+
+    def test_each_seat_of_a_table_is_measured(self):
+        facts, _ = self.review(office(items=[dict(type='table', at=[1500, 7600, 3900, 8400], seats=3)]))
+        self.assertEqual(sorted(s['behind'] for s in facts['seats']), [1400] * 3 + [1500] * 3)
+        self.assertEqual(len({tuple(s['at']) for s in facts['seats']}), 6)
+
+    def test_seats_behind_others(self):
+        row = lambda gap: [dict(type='desk', at=[100 + 1200 * k, 6100 - gap - 600, 1300 + 1200 * k, 6100 - gap], face='down') for k in range(3)]
+        _, found = self.review(office(items=row(900)))              # 300 is left behind people who sit
+        told, = self.kinds(found, 'pass')
+        self.assertEqual(told['level'], 'problem')
+        self.assertIn('2 of 3 seats', told['text'])
+        self.assertEqual(self.kinds(self.review(office(items=row(1500)))[1], 'pass'), [])
+
+    def test_guests_daylight_and_the_way_out(self):
+        desks = [dict(type='desk', at=[1500 + 1200 * k, 3200, 2700 + 1200 * k, 3800], face='down') for k in range(3)] + [dict(type='desk', at=[4000, 500, 5200, 1100], face='down')]
+        facts, found = self.review(office(items=desks))
+        self.assertGreater(facts['rooms']['Meeting room']['desks_passed'], 3)
+        self.assertTrue(self.kinds(found, 'privacy'))
+        self.assertEqual(facts['exits'], 1)
+        self.assertAlmostEqual(facts['exit_walk'], 19000, delta=700)      # by hand: 7.3 m in the far room, 5 in the hall, 6.3 to the door
+        self.assertEqual([o['level'] for o in self.kinds(found, 'exit')], ['problem'])
+        self.assertEqual([o['level'] for o in self.kinds(self.review(office(items=desks), targets=dict(exit_one_way=dict(good=25000)))[1], 'exit')], ['note'])
+        self.assertTrue(all(s['window'] for s in facts['seats']))
+        far = [dict(type='desk', at=[1500, 8000, 2700, 8600], face='down')]
+        self.assertTrue(self.kinds(self.review(office(items=far))[1], 'daylight'))      # no window in that room
+        self.assertFalse(self.kinds(self.review(office(items=desks), visitors=['work'])[1], 'privacy'))
+
+    def test_a_desk_in_a_column(self):
+        desk = [dict(type='desk', at=[2000, 3000, 3200, 3600], face='down')]
+        self.assertEqual(len(self.kinds(self.review(office(items=desk, column=[[2100, 2900, 300]]))[1], 'clash')), 1)
+        self.assertEqual(self.kinds(self.review(office(items=desk))[1], 'clash'), [])
+
+    def test_a_home_has_other_targets(self):
+        bed = [dict(type='bed', at=[500, 7500, 2100, 9500], face='up')]
+        _, found = self.review(office(1000, items=bed))
+        self.assertEqual(self.kinds(found, 'corridor') + self.kinds(found, 'exit'), [])
+
+    def test_compare_and_files(self):
+        with tempfile.TemporaryDirectory() as folder:
+            paths = []
+            for name, hall in (('narrow', 850), ('wide', 1500)):
+                p = Path(folder) / name / 'plan.yaml'
+                p.parent.mkdir()
+                p.write_text(yaml.safe_dump(office(hall, door=700) | dict(name=name)), encoding='utf-8')
+                paths.append(str(p))
+            out, before = io.StringIO(), [Path(p).read_bytes() for p in paths]
+            with patch.object(sys, 'argv', [str(SCRIPT), *paths, '--out', folder + '/out']), redirect_stdout(out):
+                self.tool['main']()
+            self.assertIn('| | narrow | wide |', out.getvalue())
+            self.assertEqual([Path(p).read_bytes() for p in paths], before)
+            found = json.loads(Path(folder, 'out/narrow-review.json').read_text(encoding='utf-8'))['findings']
+            self.assertIn('corridor', [o['kind'] for o in found])
+            self.assertTrue(Path(folder, 'out/wide-review.png').stat().st_size > 1000)
+            with patch.object(sys, 'argv', [str(SCRIPT), folder + '/none.yaml']), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                self.tool['main']()
+
+    def test_the_examples_and_the_instructions(self):
+        for name in ('_starter', 'lagoon-apartment', 'reef-house'):
+            facts, found = self.tool['review'](model.load(ROOT / 'projects' / name / 'plan.yaml'))
+            self.assertTrue(facts['home'] and found)
+        text = (SKILL / 'SKILL.md').read_text(encoding='utf-8')
+        self.assertTrue(text.startswith('---\nname: drafttour-review\n'))
+        for path in (ROOT / 'SKILL.md', ROOT / 'README.md'):
+            self.assertIn('.agents/skills/drafttour-review/SKILL.md', path.read_text(encoding='utf-8'))
+
+
+if __name__ == '__main__':
+    unittest.main()
