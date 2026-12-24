@@ -1,0 +1,19 @@
+# Curtains and blinds: thin curtains with heavy ones in front, a roller blind, half drawn curtains, and thin ones over a sliding glass door.
+name: Room with curtains
+ceiling: 2700
+outline: [[0,0],[7000,0],[7000,5000],[0,5000]]
+walls: [[0,0,7000,150],[0,4850,7000,5000],[0,0,150,5000],[6850,0,7000,5000]]
+windows:
+  - {at: [900,0,3100,150], sill: 300, head: 2400, curtains: both}
+  - {at: [4200,0,5800,150], sill: 900, head: 2300, curtains: {kind: blind, color: '#8a7f70'}}
+  - {at: [6850,1500,7000,3500], sill: 900, head: 2300, curtains: {kind: drapes, drawn: 0.3, color: '#8f9a84'}}
+doors:
+  - {at: [0,1500,150,3900], swing: right, hinge: top, slide: panel, curtains: sheer}
+  - {at: [5600,4850,6500,5000], swing: up, hinge: right}
+rooms:
+  - {name: Living room, rects: [[150,150,6850,4850]], stand: [4400,4200], look: [2400,1200]}
+items:
+  - {type: rug, at: [1900,1500,4900,3500]}
+  - {type: sofa, at: [2400,2900,4600,3750], face: up}
+  - {type: coffee_table, at: [2900,1800,4100,2400]}
+  - {type: plant, at: [250,4250,700,4700]}

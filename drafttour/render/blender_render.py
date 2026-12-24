@@ -63,6 +63,11 @@ def material(i, o):
         link(fresnel.outputs[0], part.inputs[0]); link(part.outputs[0], some.inputs[0]); link(seen_only(t, new, link), some.inputs[1])
         link(some.outputs[0], mix.inputs[0]); link(clear.outputs[0], mix.inputs[1]); link(shine.outputs[0], mix.inputs[2]); link(mix.outputs[0], out.inputs[0])
         return m
+    if kind == 'sheer':                                               # thin curtains: some light goes straight through, the rest is spread to both sides
+        clear, front, back, spread, mix = new('ShaderNodeBsdfTransparent'), new('ShaderNodeBsdfDiffuse'), new('ShaderNodeBsdfTranslucent'), new('ShaderNodeMixShader'), new('ShaderNodeMixShader')
+        front.inputs[0].default_value = back.inputs[0].default_value = colour; spread.inputs[0].default_value = .5; mix.inputs[0].default_value = .55
+        link(front.outputs[0], spread.inputs[1]); link(back.outputs[0], spread.inputs[2]); link(clear.outputs[0], mix.inputs[1]); link(spread.outputs[0], mix.inputs[2]); link(mix.outputs[0], out.inputs[0])
+        return m
     p = new('ShaderNodeBsdfPrincipled')
     maps = o['maps']
     p.inputs['Base Color'].default_value = colour; p.inputs['Roughness'].default_value = o['rough']; p.inputs['Metallic'].default_value = o['metal']

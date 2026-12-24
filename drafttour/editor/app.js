@@ -122,7 +122,7 @@ function fields(){
     (o.obj.parametric?'<button id="pfEdit" aria-haspopup="dialog">Edit custom furniture</button>':'')+
     (cabinetry?'<button id="cabEdit" aria-haspopup="dialog">Edit cabinetry</button>':'')+
     (o.key==='items'&&o.obj.type==='basin'&&!o.obj.model?basinFields(o.obj):'')+(o.key==='items'&&o.obj.type==='shower'&&!o.obj.model?showerFields(o.obj):'')+
-    shapeFields(o)+'<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button><button id="duplicate">Duplicate</button></div><div class="row">':'<button id="duplicate">Duplicate</button>')+
+    shapeFields(o)+curtainFields(o)+'<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button><button id="duplicate">Duplicate</button></div><div class="row">':'<button id="duplicate">Duplicate</button>')+
     '<button id="remove">Delete</button></div>';
   updateFields();
   if(configurable)$('configureModel').onclick=()=>configureModel(current());
@@ -130,6 +130,7 @@ function fields(){
   if(cabinetry)$('cabEdit').onclick=()=>openCabinetry(o);
   wireBasin();
   wireShower();
+  wireCurtains();
   wireShape();
   for(const k of ['x','y','w','h']) if($(k)) $(k).onchange=()=>{
     const o=current();
@@ -319,7 +320,7 @@ function draw(){
     structureSymbols()+railingInk()+
     `<g opacity="${measuring ? .38 : 1}" pointer-events="${measuring?'none':'auto'}">`+
     list.filter(q=>!isHidden(q.key)).map(q=>!measuring&&isLocked(q.key)?`<g opacity=".5" pointer-events="none">${symbol(q)}</g>`:`<g data-id="${q.id}"><title>${q.name}</title>${symbol(q)}</g>`).join('')+'</g>'+
-    liftSymbols()+stairOverlay()+snapGuides(drag?.guides||[])+
+    curtainInk()+liftSymbols()+stairOverlay()+snapGuides(drag?.guides||[])+
     (firstPoint?`<circle cx="${firstPoint[0]}" cy="${firstPoint[1]}" r="${6/drawing.getScreenCTM().a}" fill="#d44d11"/>`:'')+
     (layer==='rooms'?'':plan.rooms.map(r=>label(...roomCentre(r),r.name)).join(''))+(layer==='dimensions'?'':notesInk())+
     (measuring?measureOverlay():label(X/2,-span*.034,X+' mm')+label(-span*.059,Y/2,Y+' mm'))+
@@ -592,13 +593,14 @@ function sceneObjects(live){
 function makeModel(live=walking){
   const T=THREE, scene=new T.Scene();
   const {items,windows,doors}=sceneObjects(live), wallFinishes=wallFinishData(live?Infinity:1050);       // the cutaway stops at its low walls
-  const building=buildScene(T,{...M,wallFinishes,railings:railingData(),palette:all.palette||{},items:ownItems(items,doors,M.doorH,all.palette),plan:[],fullWalls:[],lowWalls:[],doors,windows,solid:boxWalls(),lifts:live?liftData():[],
+  const building=buildScene(T,{...M,wallFinishes,railings:railingData(),curtains:live?curtainsHung():[],palette:all.palette||{},items:ownItems(items,doors,M.doorH,all.palette),plan:[],fullWalls:[],lowWalls:[],doors,windows,solid:boxWalls(),lifts:live?liftData():[],
     rises:live?[...(M.rises||[]),...openShafts()]:[],open:[],fittings:hangFittings(),hoods:live?M.hoods:[],slab:null});
   const mats=new Map();
   function mesh(geo,mat){
     if(!mats.has(mat)){
       const onWall=/^wf\d+$/.test(mat)&&wallFinishes[mat.slice(2)]?.finish, finish=onWall||plan.finishes?.[mat];
       const options=finish?finishOptions(T,finish,paint):{color:mat==='lamp'?0xffffff:building.MATS[mat]?.c||mat.replace(/^(shade|clear) /,'')};
+      if(building.MATS[mat]?.clear)Object.assign(options,{transparent:true,opacity:building.MATS[mat].clear,depthWrite:false});
       if(mat.startsWith('clear '))Object.assign(options,{transparent:true,opacity:.25,depthWrite:false});
       const material=new T.MeshStandardMaterial({...options,side:T.DoubleSide});
       if(['wall','floor','ceil','tile'].includes(mat)) material.userData.surface=mat==='tile'?'floor':mat;

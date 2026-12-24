@@ -117,7 +117,7 @@ bool intersect(V p,V d,Hit& hit,bool shadow=false){
             float dist=dot(f,m)/det;
             if(dist<eps||dist>=hit.t)continue;
             const Surface& mat=materials[int(t.a.id)];
-            if(shadow && mat.kind==1)continue;
+            if(shadow && (mat.kind==1 || mat.kind==3 && rnd()<.6f))continue;
             if(shadow && mat.alpha<=0)return true;
             float w=1-u-v,alpha;
             V color=mat.sample(w*t.a.u+u*t.b.u+v*t.c.u,w*t.a.v+u*t.b.v+v*t.c.v,alpha);
@@ -176,6 +176,11 @@ V trace(V p,V d,Pixel& guide){
             else weight=weight*V{.982f,.991f,.997f};
             p=p+d*eps;
             --bounce;continue;
+        }
+        // Thin curtains: some of the light goes straight through, the rest is spread to both sides.
+        if(m.kind==3){
+            if(glass<12 && rnd()<.45f){++glass;p=p+d*eps;--bounce;continue;}
+            if(rnd()<.5f)n=n*(-1);
         }
         if(!bounce){guide.normal=n;guide.depth=distance;guide.albedo=h.color;}
         if(m.kind==2){result=result+weight*h.color*glow;break;}

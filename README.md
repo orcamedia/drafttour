@@ -428,6 +428,32 @@ With `double: true` two doors slide apart. The drawing has an arrow in the direc
 
 Add `fold: true`. `swing` is the side the leaves stack on, and `hinge` the end they stack to. `double: true` stacks a pair to each end.
 
+## Curtains and blinds
+
+A window or a glass door gets curtains with one word:
+
+```yaml
+windows:
+  - {at: [900, 0, 3100, 150], sill: 300, head: 2400, curtains: both}
+  - {at: [4200, 0, 5800, 150], curtains: {kind: blind, drawn: 0.6, color: '#8a7f70'}}
+```
+
+| `kind` | What hangs there |
+|---|---|
+| `drapes` | Heavy curtains, open at the sides unless `drawn` says otherwise |
+| `sheer` | Thin curtains that let the light in, closed |
+| `both` | Thin curtains with heavy ones in front. `drawn` is for the heavy ones |
+| `blind` | A roller blind, 40% down |
+
+`drawn` goes from 0, open, to 1, closed. `color` is for the cloth, otherwise it takes the `linen` of the plan's palette.
+Curtains hang from a rail on the ceiling down to the floor, and `to: sill` ends them just under the window. They hang on the side
+where the room is. With a room on both sides, `side` says which: `up`, `down`, `left` or `right` on the plan.
+A glass door that swings has to open away from its curtains.
+
+In the tour, in baked light and in photo renders thin curtains let light through and heavy ones keep it out. On the floor plan
+curtains are waves on a layer of their own, `A-CURTAIN`. A DXF that is read again does not bring them back.
+In Studio, select a window or a glass door and choose **Curtains**. See [a room with all of them](examples/curtains.yaml).
+
 ## Balconies, terraces and railings
 
 Write `balcony` on a room, and it gets a railing on each side that lies open at the edge of the building:

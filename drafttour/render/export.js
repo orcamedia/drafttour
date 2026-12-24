@@ -25,7 +25,7 @@ for (const floor of floors) {
       const finish = floor.finishes[name] || (on && !wall[2] && on.finish) || null;         // of the level, or of one wall
       // boards on the floor, but plain grain on the timber of furniture and doors. On a wall: paint, or the battens and reeds that stand out from it
       const kind = finish?.kind || (on ? (wall[2] ? (on.kind==='panels'?'plain':'grain') : on.kind==='paint'?'plaster':'plain')
-        : LOOK[name] || (base.t==='wood'?'grain':base.t) || (name==='floor'?'wood':name));
+        : LOOK[name] || (/^drape\d+$/.test(name) ? 'linen' : base.t==='wood'?'grain':base.t) || (name==='floor'?'wood':name));
       const m = spec || {color:finish?.color || base.c, kind, r:base.r, m:base.m, scale:finish?.scale, rotation:finish?.rotation, image:finish?.image};
       if (box) m.box = 1;
       ids.set(key, materials.push(m) - 1);
@@ -57,7 +57,7 @@ for (const floor of floors) {
       vertex(id,...o.map((x,i)=>x+a*u[i]+b*v[i]),...normal);
   }
   for (const p of scene.panels) panel(p,material(p.mat));
-  for (const p of scene.parts) geometry(p.geo,material(p.mat,undefined,true));
+  for (const p of scene.parts) geometry(p.geo,p.mat==='sheer'?material('sheer',{color:scene.MATS.sheer.c,kind:'sheer'}):material(p.mat,undefined,true));
   for (const p of scene.lamps) panel(p,material('lamp',{color:'#fff1d9',kind:'lamp'}));
   for (const p of scene.glass) geometry(p.geo,material('glass',{color:'#edf8ff',kind:'glass'}));
   for (const {name,k,p,geo,matrix} of buildThings(T,floor,models)) {
