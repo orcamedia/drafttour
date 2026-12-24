@@ -33,7 +33,7 @@ class LedCeiling(unittest.TestCase):
 
     def test_validation(self):
         led, floating = dict(type='led_ceiling', at=AT), dict(type='floating', line=LINE)
-        for entry, said in ((dict(led, at=[200, 200]), 'at'), (dict(led, at=[200, 200, 1500, 5800]), 'at least 1400 each way'), (dict(led, width=2200), 'at least 4800 each way'),
+        for entry, said in ((dict(led, at=[200, 200]), 'expected 4 numbers'), (dict(led, at=[200, 200, 1500, 5800]), 'at least 1400 each way'), (dict(led, width=2200), 'at least 4800 each way'),
                             (dict(led, width=100), 'width must be 200 or more'), (dict(led, drop=20), 'drop must be from 80 to 1000'), (dict(led, form='round'), 'form must be border or panel'),
                             (dict(led, form='panel', width=300), 'width is for a border'), (dict(led, form='panel', at=[200, 200, 700, 5800]), 'at least 600 each way'),
                             (dict(led, tone='pink'), 'tone must be warm, neutral or cool'), (dict(led, shine='up'), 'shine is for floating'), (dict(led, depth=100), 'depth is for a duct'),
