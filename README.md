@@ -1728,11 +1728,15 @@ Choose **Walk** to keep the editable plan and an eye-level view open together. D
 shows your position and direction. Use **Go to room** to jump to a room, or choose **Set position**
 and click clear floor on the plan. Press Escape to cancel placement.
 
+**Use this view** keeps what is on screen. **As the tour's stop in this room** makes the tour stop where you stand in
+the room you are in, facing what you face. **For the picture of this room** puts the camera of its rendered picture
+there. **As the start of the tour** is where a visitor begins, on the first floor.
+
 Edits, undo and redo update the preview. If an edit blocks the camera, the editor looks for a
 nearby clear spot, preferring the same room. Walking respects the outline, internal openings,
 columns, partitions, windows and solid furniture. The preview uses live lighting and continuous
 collision checks. The exported tour uses its own navigation grid. Camera movements leave the YAML
-start position unchanged.
+start position unchanged, unless you choose **Use this view**.
 Walk shows one floor at a time: change floor with the floor menu, or with **Go upstairs** and **Go downstairs** beside the stairs, or **Take the lift** at a lift. Choose **Floor plan** to return to the full drawing.
 
 ### Edit room boundaries and dimensions
@@ -1749,6 +1753,23 @@ Move and resize it to describe a recess or an L-shaped space. The area counts ov
 once. The editor updates existing size labels and preserves the `~` marker on approximate sizes.
 
 A room drawn with `shape` has a handle on each corner. It cannot get extra parts.
+
+Four buttons above the fields of a selected room choose what you set, and what the plan shows of every room.
+**Shape** is all of the above.
+
+- **Label** is the name on the CAD drawing and the sales plan. The plan shows each name as large as the sheet draws it.
+  Drag the name of the selected room to move it, write it another way under **Written as**, set the **Height of the
+  letters**, or clear **Name on the drawing** to leave this room without one.
+- **Tour** shows the stops of the tour as numbered dots, each with the way it faces. Drag the dot of the selected room
+  to where the tour stops, and the ring to what it faces. **Stop in the tour** moves the room in the visiting order
+  or takes it out, so that the tour passes it by. **Brightness** shows a dark room brighter: 1 is as the other rooms.
+- **Picture** is the camera of the room's rendered picture, which is placed for you. Tick **Place the camera myself**
+  to drag it and the point it faces; the shaded part is what the lens takes in. **Camera height** and **Lens** can be
+  set either way.
+
+**Add a room** puts a square on the floor that is on screen, to drag and to size: for a space that the walls do not
+close off, as a dining corner in a living room. **Delete room** takes the selected room off the plan. The tour then
+passes it by and the finishes on its walls go with it. What stands in it stays.
 
 After moving, adding or removing walls, choose **Find rooms** to fit the rooms of this floor to them. Each room stays with
 the space most like it and keeps its name and settings. A new space with a door, or one cut off from a room, becomes
