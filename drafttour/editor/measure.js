@@ -19,7 +19,7 @@ const sections=()=>plan.rooms.flatMap((room,i)=>room.shape?[{id:'room-'+i+'-0',i
 const annotations=()=>(plan.dimensions||[]).map((dim,i)=>({
   id:'dim-'+i,i,dim,name:(dim.between?'Angled ':dim.down?'Vertical ':'Horizontal ')+(i+1)
 }));
-const entries=()=>layer==='wallfinish'?wallFinishEntries():layer==='services'?serviceEntries():layer==='rooms'?sections():layer==='dimensions'?[...annotations(),...noteEntries()]:layer==='outline'?outlineParts():records();
+const entries=()=>layer==='railings'?railingEntries():layer==='wallfinish'?wallFinishEntries():layer==='services'?serviceEntries():layer==='rooms'?sections():layer==='dimensions'?[...annotations(),...noteEntries()]:layer==='outline'?outlineParts():records();
 const middle=([x,y,b,d])=>[(x+b)/2,(y+d)/2];
 const inBox=([x,y,b,d],[u,v])=>x<=u&&u<=b&&y<=v&&v<=d;
 const extent=(rects,k)=>Math.max(...rects.map(r=>r[k+2]))-Math.min(...rects.map(r=>r[k]));
@@ -155,6 +155,7 @@ function setDimension(o,pair,line){
 function shiftMeasure(o,handle,dx,dy){
   if(layer==='services')return shiftService(o,handle,dx,dy);
   if(layer==='wallfinish') return shiftWallFinish(o,handle,dx,dy);
+  if(layer==='railings') return shiftRailing(o,handle,dx,dy);
   if(layer==='outline') return shiftOutline(o,dx,dy);
   if(o.shape){
     const corner=/^c\d+$/.test(handle||'')?Number(handle.slice(1)):null;
@@ -183,6 +184,7 @@ function shiftMeasure(o,handle,dx,dy){
 function measureValues(o){
   if(layer==='services')return o.coords;
   if(layer==='wallfinish') return {line:o.obj.line};
+  if(layer==='railings') return railingValues(o);
   if(layer==='outline') return outlineValues(o);
   if(o.shape) return {left:o.box[0],top:o.box[1]};
   if(o.room){
@@ -201,6 +203,7 @@ function measureValues(o){
 function syncMeasure(o){
   if(layer==='services')return syncService(o);
   if(layer==='wallfinish') return syncWallFinish(o);
+  if(layer==='railings') return syncRailing(o);
   const values=measureValues(o);
   $('selection').textContent=layer==='outline'?o.name+' · '+ringArea(plan.outline).toFixed(1)+' m² in all':o.room?Math.round(o.box[2]-o.box[0])+' × '+Math.round(o.box[3]-o.box[1])+' mm · '+areaOf(o.room).toFixed(2)+' m²':o.note?'Text note · Letters '+tenth((o.note.height||NOTE_HEIGHT)/75)+' mm tall on the sheet':rulerLength(values.length)+' · Edit in mm';
   for(const [key,value] of Object.entries(values)) if($('m-'+key)) $('m-'+key).value=value;
@@ -245,6 +248,7 @@ function wireRoom(o){
 function measureFields(o){
   if(layer==='services')return serviceFields(o);
   if(layer==='wallfinish') return wallFinishFields(o);
+  if(layer==='railings') return railingFields(o);
   const input=k=>'<label>'+title(k)+'<input type="number" step="any" id="m-'+k+'"></label>';
   const keys=Object.keys(measureValues(o));
   $('fields').innerHTML=(o.room?roomFields(o.room):o.note?noteFields(o):'')+'<div class="numbers">'+keys.map(input).join('')+'</div>'+
@@ -300,7 +304,7 @@ function measureFields(o){
     }else{plan.dimensions.splice(q.i,1);selected='';}
   });
 }
-const measureError=o=>layer==='wallfinish'?wallFinishHint:layer==='services'?'Use distinct endpoints, straight light runs over 100 mm or panels over 200 × 100 mm. An LED ceiling needs 600 mm each way, and a raised middle of 400 mm inside its border':layer==='outline'?outlineError:o.room?'Keep a positive rectangle inside the footprint':o.note?noteError:'Use distinct endpoints and a positive length';
+const measureError=o=>layer==='railings'?railingHint:layer==='wallfinish'?wallFinishHint:layer==='services'?'Use distinct endpoints, straight light runs over 100 mm or panels over 200 × 100 mm. An LED ceiling needs 600 mm each way, and a raised middle of 400 mm inside its border':layer==='outline'?outlineError:o.room?'Keep a positive rectangle inside the footprint':o.note?noteError:'Use distinct endpoints and a positive length';
 let dimPadding=0;
 function fitDimensions(){
   dimPadding=span*.12;
@@ -320,6 +324,7 @@ function fitDimensions(){
 function chooseLayer(next){
   serviceTool=null;
   wallFinishTool=null;
+  railTool=null;
   if(ruler)stopRuler();
   tracing=false;firstPoint=null;
   if(next==='dimensions') fitDimensions();
@@ -330,7 +335,7 @@ function chooseLayer(next){
   refresh();
 }
 function layerUI(){
-  for(const k of ['objects','rooms','dimensions','outline','services','wallfinish']){
+  for(const k of ['objects','rooms','dimensions','outline','services','wallfinish','railings']){
     $('layer-'+k).classList.toggle('active',layer===k);
     $('layer-'+k).setAttribute('aria-pressed',String(layer===k));
   }
@@ -338,6 +343,9 @@ function layerUI(){
   $('finishTools').hidden=layer!=='wallfinish';
   if(layer==='wallfinish') wallFinishStatus();
   else wallFinishTool=null;
+  $('railTools').hidden=layer!=='railings';
+  if(layer==='railings') railStatus();
+  else railTool=null;
   if(layer==='services')serviceTools();
   else serviceTool=null;
   $('tools').hidden=layer!=='objects';
@@ -347,11 +355,12 @@ function layerUI(){
   $('roomTools').hidden=layer!=='rooms';
   $('findRooms').disabled=!plan.walls.length;
   $('outlineTools').hidden=layer!=='outline';
-  $('heading').textContent=layer==='wallfinish'?'Wall finishes':layer==='services'?'Building services':layer==='objects'?'Plan objects':layer==='rooms'?'Room boundaries':layer==='outline'?'Outer footprint':'Dimensions';
+  $('heading').textContent=layer==='railings'?'Balconies and railings':layer==='wallfinish'?'Wall finishes':layer==='services'?'Building services':layer==='objects'?'Plan objects':layer==='rooms'?'Room boundaries':layer==='outline'?'Outer footprint':'Dimensions';
 }
 function layerHint(){
   if(layer==='services')return 'Place points or draw routes · Select a symbol to edit';
   if(layer==='wallfinish') return 'Select a finish to change it · Drag its ends along the wall';
+  if(layer==='railings') return 'Select a balcony or a railing to change it · Drag the ends of a railing you drew';
   if(walking&&layer==='objects') return walkHint;
   return layer==='outline'?'Drag an edge or a corner of the building':layer==='rooms'?'Drag a room or resize with the handles · Walls stay fixed':
     layer==='dimensions'?'Drag a line or a note to move it, or an endpoint to change a length':
@@ -368,7 +377,7 @@ function addDimension(axis){
   });
 }
 function setupLayers(){
-  for(const k of ['objects','rooms','dimensions','outline','services','wallfinish']) $('layer-'+k).onclick=()=>chooseLayer(k);
+  for(const k of ['objects','rooms','dimensions','outline','services','wallfinish','railings']) $('layer-'+k).onclick=()=>chooseLayer(k);
   $('across').onclick=()=>addDimension('across');
   $('down').onclick=()=>addDimension('down');
 }
@@ -378,6 +387,7 @@ function measureOverlay(){
   const px=1/drawing.getScreenCTM().a;
   if(layer==='services')return serviceOverlay(px);
   if(layer==='wallfinish') return wallFinishOverlay(px);
+  if(layer==='railings') return railingOverlay(px);
   if(layer==='outline') return outlineOverlay(px);
   const handle=(x,y,key,cursor)=>`<circle data-handle="${key}" cx="${x}" cy="${y}" r="${6*px}" fill="white" stroke="#007462" stroke-width="${2*px}" style="cursor:${cursor}"/>`;
   const note=(x,y,s)=>`<text x="${x}" y="${y}" text-anchor="middle" font-family="Menlo,monospace" font-size="${12*px}" fill="#143c51" stroke="white" stroke-width="${4*px}" paint-order="stroke">${escapeText(s)}</text>`;

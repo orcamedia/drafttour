@@ -17,7 +17,7 @@ function tourFloor(){
     const [a,b,c,d]=bounds(roomRings(r).flat());
     const size=r.size?.map(v=>[Number(String(v).replace(/^~/,'')),!String(v).startsWith('~')]);
     return {name:r.name,rects:r.rects,poly:r.shape,short:r.short,pin,spot,area:areaOf(r),size,
-      box:[c-a,d-b],look:r.look||[spot[0],spot[1]-1000],tile:r.floor==='tile',bright:r.brightness};
+      box:[c-a,d-b],look:r.look||[spot[0],spot[1]-1000],tile:roomTiled(r),bright:r.brightness};
   });
   const {items,windows,doors}=sceneObjects(true);
   const used=records().filter(o=>o.key==='items');
@@ -57,8 +57,8 @@ function tourFloor(){
     return [...line,o.mm+(o.suffix||''),Math.floor(inches/120)+"' "+(inches%120/10)+'"',0];
   });
   const extent=bounds([...M.outline,...dims.flatMap(d=>[d.slice(0,2),d.slice(2,4)])]);
-  const wallFinishes=wallFinishData();
-  return {...M,wallFinishes:wallFinishes.length?wallFinishes:undefined,palette:all.palette||{},sun:all.sun||defaultSun,finishes:plan.finishes||{},y:M.y??0,extent,rooms,items,doors,windows,dims,plan:walls,bands,fullWalls,lowWalls,
+  const wallFinishes=wallFinishData(), railings=railingData();
+  return {...M,wallFinishes:wallFinishes.length?wallFinishes:undefined,railings:railings.length?railings:undefined,palette:all.palette||{},sun:all.sun||defaultSun,finishes:plan.finishes||{},y:M.y??0,extent,rooms,items,doors,windows,dims,plan:walls,bands,fullWalls,lowWalls,
     fittings:hangFittings(),lifts:liftData(),solid:boxWalls(),leans:openWalls([]).parts.map(p=>posedBox(p.pose,p.box)),grid:{nx,ny,cell:100,runs}};
 }
 

@@ -382,6 +382,48 @@ With `double: true` two doors slide apart. The drawing has an arrow in the direc
 
 Add `fold: true`. `swing` is the side the leaves stack on, and `hinge` the end they stack to. `double: true` stacks a pair to each end.
 
+## Balconies, terraces and railings
+
+Write `balcony` on a room, and it gets a railing on each side that lies open at the edge of the building:
+
+```yaml
+rooms:
+  - {name: Balcony, rects: [[0, 5500, 4000, 8000]], balcony: glass}
+  - {name: Terrace, rects: [[4120, 5500, 11000, 8000]], balcony: parapet_glass, railing_height: 1200, ceiling: sky}
+railings:
+  - {line: [4060, 5500, 4060, 7940], type: bars}          # one drawn by hand, between the two
+```
+
+- `balcony` is `glass` (panes under a handrail), `bars` (upright bars), `rails` (five level rails), `parapet` (a low wall),
+  `parapet_glass` (a low wall with glass on it) or `none` for a balcony without a railing. `balcony: true` is glass.
+- A side is open where the room reaches the `outline`, or comes within 250 mm of it, and no wall, column, door or window
+  stands there. The railing sits 60 mm inside the edge, turns the corners of the building and stops at each wall and column.
+  Two balconies of the same kind side by side share one railing.
+- `railing_height` is its height in millimetres, from 300 to 1500. Left out, it is 1100.
+- `ceiling: sky` leaves the room open to the sky: no ceiling, no roof and no lamps over it. Without it, a balcony keeps
+  the ceiling of its floor, as one under the balcony of the flat above does. A room that is open to the sky needs no
+  balcony: a yard between walls is `ceiling: sky` alone. A floor above may not lie over such a room.
+- A balcony, and a room open to the sky, has a tiled floor unless you write `floor`.
+- `railings` draws one where no edge of the building gives it: along a landing, around a void, or between two balconies.
+  Give a `line` with its two ends, or a `path` with more points, and a `type` and a `height` as above. Left out, it is
+  glass, 1100 high. It must lie inside the outline.
+
+Nobody walks through a railing. Railings take the colour of the window frames. A balcony with walls
+all around it has no open side: the build says so under **What is assumed**, and you draw its railing or write `balcony: none`.
+
+The floor plan draws railings as a double line on the layer `A-RAILING`. The room schedule names the railing of each
+balcony, writes "open sky" for a room that is open to the sky, and adds up indoor rooms and balconies and terraces apart. See the
+[flat with a balcony and a terrace](examples/balconies.yaml).
+
+In the editor, choose **Balconies** beside **Wall finishes**:
+
+- **Balcony** makes the room you tap a balcony, with the railing you chose last. The panel sets its railing and height, and
+  **Open to the sky**. **Not a balcony** makes it a room indoors again.
+- **Railing** draws one between two points you tap. Drag an end, or the whole of it, and set its ends, kind and height in
+  the panel. It stays inside the building.
+- The plan shows each railing as a line with the kind written in its room. **3D model**, **Walk** and the downloaded tour
+  show them as the build makes them.
+
 ## Picture quality
 
 Visitors can set **Quality** below the picture. The choice is kept in their browser.
@@ -627,7 +669,7 @@ draft. **Generate Tour** uses the edited footprint, partitions and staircases.
 ### Give a room its own ceiling
 
 Choose **Rooms**, select a room and set **Ceiling**: the floor's own height, another height, one slope, two slopes with a
-ridge, or open to the floor above. **Walk** shows it at once, and lamps move to the new height. You cannot walk where the
+ridge, open to the floor above, or open to the sky. **Walk** shows it at once, and lamps move to the new height. You cannot walk where the
 ceiling is lower than 1.85 m. A ceiling that would reach into the floor above is refused.
 
 ### Edit floors, stairs and lifts
@@ -1703,7 +1745,7 @@ host it behind a password. The name is what the client typed, not a checked iden
 |---|---|
 | `<name>-floor-plan.dxf` | Editable CAD drawing, 1:1 in mm. AutoCAD can save it as DWG |
 | `<name>-floor-plan.pdf` and `.png` | A3 sheet. Print at 100% |
-| `<name>-room-schedule.pdf`, `.png` and `.csv` | Room names, sizes, areas, finishes and ceiling heights, in mm and feet |
+| `<name>-room-schedule.pdf`, `.png` and `.csv` | Room names, sizes, areas, finishes and ceiling heights, in mm and feet. Balconies and terraces have a total of their own |
 | `<name>-cabinet-list.pdf`, `.png` and `.csv` | With a kitchen or furniture written as a list of units: every cabinet with a mark, its size, doors, drawers and colour, and the lengths of worktop, splashback and plinth. For quotes and orders |
 | `<name>-services.dxf`, `.pdf` and `.png` | The sockets, switches and water points on those walls, for plans that give them a height |
 | `<name>-elevations.dxf`, `.pdf` and `.png` | The same kitchens and furniture from the front, wall by wall, with sizes and the marks of the cabinet list. The DXF is 1:1 in mm and has the A3 sheets as layouts |
@@ -1752,6 +1794,8 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
   are windows above the floor's own `ceiling`. A floor is one level, without steps inside it.
 - With baked light, sun through the upper windows of a double-height room does not reach its floor.
 - Curved walls are made of short straight pieces.
+- A railing is straight between its points, and a balcony is level with its floor, without a step or a drain. The editor's
+  3D view opens the roof over the walls around a room that is open to the sky. The tour keeps it on them.
 - Spiral stairs are round, with one post in the middle. Lifts have one door, on the same side on every floor. They
   are not read from drawings or scans. Folding doors can be written with `fold: true`.
 - In CAD, stretching a dimension updates the mm but not the feet and inches. Change `plan.yaml` and rebuild instead.
