@@ -10,6 +10,7 @@ description: Where DraftTour's 3D models and other large assets live. Use before
 `models.json` in `drafttour/library` lists the models that come with the app. They work without internet in the installed apps, and the examples, the tests and the installers use them.
 
 - Our own models are made by `drafttour/library/originals.cjs` and `drafttour/library/make.py`. A new model of ours for the starter set is added there, when the user asks for one.
+- The README's picture of the starter models, `docs/library.webp`, is kept up to date by `drafttour/library/picture.py`: its first lines say how to add the tile of a new model.
 - 34 models come from Poly Haven. Their files are not in this repository: `drafttour/library/collections.json` names the size and checksum of each, at one exact version of drafttour-assets, and `drafttour/packs.py` keeps them once on a computer. To get them, start Studio once or run `python -m drafttour.packs`. In a test, ask `models.find('armchair', None)` for the file; do not build a path into `drafttour/library`.
 
 ## Everything else, in drafttour-assets
