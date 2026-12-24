@@ -64,7 +64,7 @@ def data(m, floors=()):
         return dict(drop=m.drop, polys=polys(m.shell.union(low).difference(gone)), over=polys(m.shell.difference(low)))
 
     def window(w):
-        return dict(pose=pose(w), at=w.at, z0=w.sill, z1=w.head, glazed=w.glazed, v=w.v, **({'arch': w.arch} if w.arch else {}), **({'design': w.design | dict(moves=[[[round(q, 1) for q in p] for p in l] for l in openings.lines(w)[1]])} if w.design else {}))
+        return dict(pose=pose(w), at=w.at, z0=w.sill, z1=w.head, glazed=w.glazed, v=w.v, **({'hatch': 1} if w.hatch else {}), **({'arch': w.arch} if w.arch else {}), **({'design': w.design | dict(moves=[[[round(q, 1) for q in p] for p in l] for l in openings.lines(w)[1]])} if w.design else {}))
 
     def item(i):
         _, outline, detail = SYMBOLS[i.type](i.w, i.l, i.opts)

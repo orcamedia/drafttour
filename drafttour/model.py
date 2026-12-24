@@ -595,11 +595,18 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             s, h = o.get('sill', 100 if g else 900), o.get('head', m.ceiling - 200 if g else m.door_height)
             if not 0 <= s < h <= m.ceiling:
                 bad.append(f'{w}: sill {s} and head {h} must fit under the {m.ceiling} ceiling'); continue
-            m.windows.append(NS(arch=arches.read(o, max(o['at'][2] - o['at'][0], o['at'][3] - o['at'][1]), h - s, False, w, bad), own=openings.read(o, w, bad), design=None, at=o['at'], hung=curtains.read(o['curtains'], w, bad) if 'curtains' in o else None, sill=s, head=h, glazed=g, joints=o.get('joints') or [], v=not pose and o['at'][3] - o['at'][1] > o['at'][2] - o['at'][0], pose=pose))
+            m.windows.append(NS(hatch=openings.hatch(o, w, bad), arch=arches.read(o, max(o['at'][2] - o['at'][0], o['at'][3] - o['at'][1]), h - s, False, w, bad), own=openings.read(o, w, bad), design=None, at=o['at'], hung=curtains.read(o['curtains'], w, bad) if 'curtains' in o else None, sill=s, head=h, glazed=g, joints=o.get('joints') or [], v=not pose and o['at'][3] - o['at'][1] > o['at'][2] - o['at'][0], pose=pose))
     for i, o in enumerate(raw.get('hoods') or []):
         if keys(o, 'hood', f'hood {i + 1}', ('at',)) and rects([o['at']], f'hood {i + 1}'):
-            m.hoods.append(NS(at=o['at'], sill=o.get('sill', 250), head=o.get('head', 2400)))
+            sill, head = o.get('sill', 250), o.get('head', 2400)
+            if not 0 <= sill < head: bad.append(f'hood {i + 1}: head {head} must be above sill {sill}, and sill cannot be below the floor'); continue
+            m.hoods.append(NS(at=o['at'], sill=sill, head=head))
     m.cladding = raw.get('cladding') or []
+    if not isinstance(m.cladding, list): bad.append('cladding: expected a list of shapes'); m.cladding = []
+    for i, points in enumerate(m.cladding):
+        w = f'cladding {i + 1}'
+        if not isinstance(points, list) or len(points) < 3: bad.append(f'{w}: expected three or more points, such as [[0, 0], [600, 0], [600, 40]]')
+        else: [nums(p, 2, f'{w} point {k + 1}') for k, p in enumerate(points)]
     for i, o in enumerate(raw.get('partitions') or []):
         w = f'partition {i + 1}'
         if keys(o, 'partition', w, ('line',)) and nums(o['line'], 4, w):
@@ -927,7 +934,11 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if not nums(f, 2, f'{w} from'): continue
         m.dims.append(NS(free=None, v=v, a=a, b=b, line=o['line'], ext=f, mm=o['mm'], suffix=str(o.get('suffix', '')), tour_only=bool(o.get('tour_only'))))
     ctx = raw.get('context') or {}
-    keys(ctx, 'context', 'context')
+    if keys(ctx, 'context', 'context'):
+        for key, n in (('lines', 4), ('rects', 4), ('arcs', 5)):
+            if not isinstance(ctx.get(key) or [], list): bad.append(f'context.{key}: expected a list')
+            else: [nums(v, n, f'context.{key} {i + 1}') for i, v in enumerate(ctx.get(key) or [])]
+    else: ctx = {}
     m.context = NS(lines=ctx.get('lines') or [], rects=ctx.get('rects') or [], arcs=ctx.get('arcs') or [])
     m.tour = (raw.get('tour') if not title else None) or [r.name for r in m.rooms]
     for t in m.tour:

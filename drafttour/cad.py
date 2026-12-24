@@ -77,6 +77,7 @@ def draw(m, out, stem, scale=None):
         pose = w.pose
         a, b, c, e = w.at
         rect(a, b, c, e, 'A-WINDOW')
+        if w.hatch: continue                               # only an opening: the wall below it, without glass
         u0, u1, s0, s1 = (b, e, a, c) if w.v else (a, c, b, e)
         along = lambda s, p, q: line(s, p, s, q, 'A-WINDOW') if w.v else line(p, s, q, s, 'A-WINDOW')
         cross = lambda u: line(s0, u, s1, u, 'A-WINDOW') if w.v else line(u, s0, u, s1, 'A-WINDOW')
