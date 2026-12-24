@@ -45,10 +45,9 @@ def parts(lines):
     return [('Indoor rooms', sum(r['area'] for r in lines) - out), ('Balconies and terraces', out)] if out else []
 
 
-def split(lines):
+def split(lines, last=LAST):
     """The rooms of each sheet. The totals need some room of their own on the last one."""
     pages = [lines[i:i + ROWS] for i in range(0, len(lines), ROWS)] or [[]]
-    last = LAST - 1 if parts(lines) else LAST
     if len(pages[-1]) > last:
         pages[-1:] = [pages[-1][:last], pages[-1][last:]]
     return pages
@@ -57,7 +56,7 @@ def split(lines):
 def write(m, out, stem):
     """PDF and PNG of the schedule, plus a CSV of the same numbers. Extra sheets are numbered from 2."""
     lines, many = rows(m), len(m.floors) > 1
-    pages = split(lines)
+    pages = split(lines, LAST - 1 if parts(lines) else LAST)      # the areas indoors and outdoors take a row more
     figures = (sheet(m, page, lines, many, i, len(pages)) for i, page in enumerate(pages, 1))
     pdf = book(figures, out, stem)
     with (out / f'{stem}.csv').open('w', newline='', encoding='utf-8-sig') as f:    # the mark tells Excel that accents are UTF-8

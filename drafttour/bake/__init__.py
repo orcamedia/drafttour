@@ -68,7 +68,7 @@ def floor_light(m, floors, project, bake, samples, job=None):
         drawn += re.search(r'/\*cabinets\*/.*?/\*endCabinets\*/', (HERE.parent / 'viewer/things.js').read_text(encoding='utf-8'), re.S)[0]
     # What was added to scene.js for doors in glass, between these marks, does nothing in other plans. Those keep the light they have.
     if not any(d.get('screen') for d in plan['doors']): drawn = re.sub(r'/\*\+\*/.*?/\*-\*/', '', drawn)
-    if not plan.get('railings'): drawn = re.sub(r'\n/\*rail\*/.*?/\*endRail\*/', '', drawn, flags=re.S)     # no balcony and no railing
+    if not plan.get('railings'): drawn = re.sub(r'/\*rail\*/.*?/\*endRail\*/\n', '', drawn, flags=re.S)     # no balcony and no railing
     if not plan.get('lowWalls'):
         drawn = re.sub(r'/\*low\*/.*?/\*endLow\*/', '', drawn, flags=re.S)
     if not plan.get('wallFinishes'):                       # no finish on a wall of its own

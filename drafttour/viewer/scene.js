@@ -134,7 +134,7 @@ for (const { pose, line: [a, b, c, e], v, segs, gaps, thick } of PLAN.partitions
   for (const [p, q] of segs) unit(M(p), M(q), 0); for (const [p, q] of gaps) unit(M(p), M(q), DH); });
 
 /*rail*/// railings of balconies and terraces, in the frame colour: glass, upright bars, level rails, a low wall, or a low wall with glass on it. Each straight piece runs along x from 0
-for (const { type, height, path } of PLAN.railings || []) { const h = M(height), m = FRAME || 'black', low = type.startsWith('parapet'), top = type === 'parapet' ? h - .03 : Math.min(.6, h - .35);
+for (const { type, height, path } of PLAN.railings || []) { const h = M(height), m = /*frame*/FRAME || /*endFrame*/'black', low = type.startsWith('parapet'), top = type === 'parapet' ? h - .03 : Math.min(.6, h - .35);
   path.slice(1).forEach((q, i) => { const x0 = M(path[i][0]), z0 = M(path[i][1]), x1 = M(q[0]), z1 = M(q[1]), len = Math.hypot(x1 - x0, z1 - z0), more = i < path.length - 2;
     at(x0, 0, z0, -Math.atan2(z1 - z0, x1 - x0), () => { const run = (k, y0, y1, t = k, mat = m) => bar(mat, i ? -k : 0, len + (more ? k : 0), y0, y1, -t, t);     // from corner to corner
       const posts = (gap, k) => { const n = Math.max(1, Math.ceil(len / gap)); for (let j = i ? 1 : 0; j <= n; j++) { const u = Math.min(Math.max(len * j / n, i ? 0 : k), more ? len : len - k); bar(m, u - k, u + k, 0, h - .02, -k, k); } };

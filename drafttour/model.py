@@ -790,6 +790,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     # railings: on the open sides of balconies, then the ones the plan draws
     m.railings = []
     stands = [[[a, b], [c, b], [c, e], [a, e]] for a, b, c, e in m.walls + [[x - cw / 2, d - cl / 2, x + cw / 2, d + cl / 2] for x, d, cw, cl in m.columns]] + [railings.band(q[:2], q[2:], t) for q, t in m.slants]
+    stands += [[list(p) for p in g.exterior.coords[:-1]] for g in [shape_of(w) for w in m.windows] + [d.pose.poly(d.hole) if d.pose else box(*d.hole) for d in m.doors]]     # a window or a door in an open side stands in its place
     for kind in sorted({r.railing for r in m.rooms if r.railing}):
         edges = [(p, q) for r in m.rooms if r.railing == kind for ring in r.polys for p, q in zip(ring, ring[1:] + ring[:1])]
         found = railings.open_sides([list(p) for p in raw['outline']], edges, stands)
