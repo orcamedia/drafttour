@@ -1,0 +1,53 @@
+# An island with the hob under a hood that hangs from the ceiling, and a raised bar for the stools. In mm.
+name: Island with a bar
+ceiling: 2700
+outline: [[0, 0], [6000, 0], [6000, 5200], [0, 5200]]
+walls:
+  - [0, 0, 6000, 150]
+  - [0, 5050, 6000, 5200]
+  - [0, 150, 150, 5050]
+  - [5850, 150, 6000, 5050]
+doors:
+  - {at: [4600, 5050, 5500, 5200], swing: up, hinge: right, outside: true}
+windows:
+  - {at: [5850, 1600, 6000, 3600], sill: 900}
+rooms:
+  - {name: Kitchen, rects: [[150, 150, 5850, 5050]], pin: [2300, 4500], stand: [5200, 4500], look: [2300, 1500]}
+items:
+  - type: kitchen
+    at: [150, 150, 3950, 750]
+    face: down
+    model:
+      - {unit: fridge, width: 700, height: 2400, with: black_bottom_freezer}
+      - {unit: tall_oven, height: 2400}
+      - {unit: base_unit, width: 800}
+      - {unit: sink_unit, width: 800}
+      - {unit: drawer_unit, width: 900}
+    above: [1300, {unit: wall_unit, width: 800, height: 900}, {unit: wall_unit, width: 800, height: 900}, {unit: wall_unit, width: 900, height: 900}]
+    handles: channel
+    splashback: 600
+    fronts: &colours {base: "#7b5d45", tall: "#ece7dc", wall: "#ece7dc", worktop: "#e9e4da"}
+  - type: kitchen
+    at: [1000, 1900, 3460, 2900]
+    face: up                                               # you cook with your back to the wall units
+    model: [{unit: base_unit, width: 750}, {unit: drawer_unit, width: 900, with: induction_hob}, {unit: base_unit, width: 750}]
+    island:
+      overhang: 350                                        # room for the knees
+      ends: waterfall
+      hood: 900                                            # how wide. It hangs above the hob
+      bar: 1100                                            # how high its top is
+    handles: channel
+    fronts: *colours
+  - {type: chair, model: bar_stool, at: [1500, 3050], face: up}
+  - {type: chair, model: bar_stool, at: [2230, 3050], face: up}
+  - {type: chair, model: bar_stool, at: [2960, 3050], face: up}
+services:
+  - {type: outlet, at: [500, 150], height: 480, label: Fridge}
+  - {type: outlet, at: [1150, 150], height: 2200, amps: 15, label: Oven}
+  - {type: tap, at: [2600, 150], height: 550, label: Cold}
+  - {type: drain, at: [2450, 150], height: 400, label: Sink}
+  - {type: outlet, at: [3500, 150], height: 1200, count: 2}
+  - {type: switch, at: [4400, 150], height: 1200, label: Lights}  # past the end of the cabinets, on the same wall
+  - {type: outlet, at: [5000, 150], height: 300, count: 2, label: Vacuum}
+  - {type: outlet, at: [2230, 2200], height: 400, amps: 32, label: Hob}
+  - {type: outlet, at: [2230, 2150], height: 2600, label: Hood}
