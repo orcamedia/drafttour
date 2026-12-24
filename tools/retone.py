@@ -1,7 +1,8 @@
-"""retone.py <page.html> [--report]: move the colours of a page's stylesheet onto the tour's palette, warm black and walnut, with a light and a dark value each.
+"""retone.py <page.html> [--report]: move the colours of a page's stylesheet onto the editor's palette, close to black and white, with a light and a dark value each.
 
-Every colour in a declaration becomes a token: sand (the neutrals), walnut (the accent), and the few reds, ambers and blues that mean something, kept as they are.
-The tokens are written once at the top of the stylesheet, plain for a browser without light-dark() and as pairs for the others.
+Every colour in a declaration becomes a token: sand (the neutrals, on the tour's warm black and paper), walnut (the mark in the bar at the top, and nothing
+else), and the few reds, ambers and blues that mean something, kept as they are. What is chosen or pressed is ink, not a colour.
+The tokens are written once at the top of the stylesheet, plain for a browser without light-dark() and as pairs for the others. Only tokens in use are written.
 Run again on a page that already has tokens, it only moves the colours added since.
 """
 import colorsys, re, sys
@@ -10,6 +11,9 @@ from pathlib import Path
 HEX = re.compile(r'#[0-9a-fA-F]{8}\b|#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3,4}\b|(?<![\w-])(?:white|black)(?![\w-])')
 SAND = [100, 98, 97, 95, 93, 91, 88, 85, 80, 75, 65, 55, 50, 40, 35, 30, 25, 20, 15, 11]
 WALNUT = [96, 94, 92, 88, 84, 78, 72, 67, 60, 50, 45, 40, 36, 33, 30, 27]
+# The old teal said what was chosen or pressed. That is ink now, and its tints are greys: each step of walnut it would have had, as a step of sand.
+# The bright steps, 60 and 67, are the mark in the bar at the top and stay walnut
+INK = {27: 11, 30: 11, 33: 11, 36: 15, 40: 20, 45: 35, 50: 40, 72: 80, 78: 85, 84: 88, 88: 91, 92: 93, 94: 95, 96: 97}
 FIXED = {('sand', 100): ('#ffffff', '#282522'), ('sand', 97): ('#f8f7f4', '#1d1b19'), ('sand', 85): ('#dddbd6', '#443f39'), ('sand', 40): ('#6c6760', '#aaa39a'),
          ('sand', 11): ('#1d1b19', '#f3f0ea'), ('walnut', 33): ('#6f4a37', '#cfa587')}          # the tour's own values
 START, END = '/* tokens: made by the palette script */', '/* end of tokens */'
@@ -55,10 +59,11 @@ def token(text, prop):
     words = prop in ('color',)
     if sat < .05 or light > 99.5:
         return 'sand', nearest(SAND, light, words and 40 < light < 60), alpha
-    if 140 <= hue < 188 and not (sat < .3 and light > 80):                   # the old teal: the accent
+    if 140 <= hue < 188 and not (sat < .3 and light > 80):                   # the old teal: what is chosen or pressed
         if light <= 34: light += 10
         elif light <= 45: light += 6
-        return 'walnut', nearest(WALNUT, light), alpha
+        step = nearest(WALNUT, light)
+        return ('sand', INK[step], alpha) if step in INK else ('walnut', step, alpha)
     if 140 <= hue < 250:                                                     # the old navy and its greys: the neutrals
         if 188 <= hue and sat >= .4 and chroma >= 40 and light >= 30: return 'keep', text.lower(), alpha     # a sky or a blue mark
         t = max(0, min(1, (light - 20) / 25)); light *= .6 + .4 * t * t * (3 - 2 * t)
@@ -75,7 +80,7 @@ def pair(family, step):
         return hexa(38, sat, step), hexa(33, .08, dark_light(step))
     if family == 'walnut':
         if step <= 45: return hexa(20, .34, step), hexa(25, .43, 100 - step)
-        if step <= 80: return hexa(24, .4, step), hexa(25, .35, max(30, min(50, 100 - step)))
+        if step <= 80: return hexa(24, .4, step), hexa(25, .35, max(30, min(45, 100 - step)))      # 45 at most: a ring of it shows on a dark panel and on a light button
         return hexa(26, .42, step), hexa(25, .2, 14 + (100 - step) * .9)
     hue, sat, light, chroma, alpha = parts(step)                              # kept: the same colour, as light or as dark as a neutral would be
     turned = dark_light(light)
@@ -119,7 +124,10 @@ def retone(css):
     # comments are left alone: a colon and the word black in one would read as a declaration
     css = ''.join(part if part.startswith('/*') else re.sub(r'([\w-]+)\s*:\s*([^;{}]+)(?=[;}])', declaration, part) for part in re.split(r'(/\*.*?\*/)', css, flags=re.S))
     order = lambda n: (0 if '-sand-' in n else 1 if '-walnut-' in n else 2, -int(re.search(r'-(\d+)', n).group(1)) if '-hue-' not in n else 0, n)
-    names = sorted(used, key=order)
+    for m in re.finditer(r'var\((--(sand|walnut|hue)-(\w+?)(?:-([as])(\w\w))?)\)', css):                 # a token written by hand: its name says its values too
+        family, step = ('keep', '#' + m.group(3)) if m.group(2) == 'hue' else (m.group(2), int(m.group(3)))
+        used.setdefault(m.group(1), values(family, step, m.group(5) or '', m.group(4) == 's'))
+    names = sorted((n for n in used if f'var({n})' in css), key=order)
     plain = ''.join(f'{n}:{used[n][0]};' for n in names)
     both = ''.join(f'{n}:light-dark({used[n][0]},{used[n][1]});' for n in names)
     block = (f'{START}\n:root{{{plain}}}\n@supports (color:light-dark(#fff,#000)){{:root{{color-scheme:light dark;{both}}}\n'

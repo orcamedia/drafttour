@@ -3584,7 +3584,7 @@ class EditorBrowser(unittest.TestCase):
             browser.close()
 
     def test_light_and_dark(self):
-        """The editor has the tour's colours in a light and a dark mode. It follows the computer until the button on the rail is used, and remembers the choice."""
+        """The editor is close to black and white in a light and a dark mode. It follows the computer until the button on the rail is used, and remembers the choice."""
         root = Path(__file__).resolve().parents[1]
         starter = root / 'projects' / '_starter' / 'plan.yaml'
         light = """sel => { const c = getComputedStyle(document.querySelector(sel)).backgroundColor.match(/[\\d.]+/g).map(Number); return (c[0] + c[1] + c[2]) / 3; }"""
@@ -3618,6 +3618,17 @@ class EditorBrowser(unittest.TestCase):
                     page.evaluate("selected='items-0';refresh()")
                     for sel in ('#layer-objects', '#layer-rooms', '#browseFurniture', '#heading', '#groupBuild', '#holds small', '#x', '#hint', '#plan', '#walk', '#theme', '#export', '#title'):
                         readable(sel)
+                    # the ring that shows where the keyboard is can be seen on paper and on a button filled with ink
+                    ring = """() => { const e = document.activeElement, st = getComputedStyle(e), lum = s => { const c = s.match(/[\\d.]+/g).slice(0, 3).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
+                        return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+                        let back = e; while (getComputedStyle(back).backgroundColor.endsWith(', 0)')) back = back.parentElement;
+                        const a = lum(st.outlineColor), b = lum(getComputedStyle(back).backgroundColor); return [e.id, st.outlineStyle, parseFloat(st.outlineWidth), (Math.max(a, b) + .05) / (Math.min(a, b) + .05)]; }"""
+                    page.keyboard.press('Tab')
+                    for name in (None, 'add', 'x', 'layer-objects'):
+                        if name: page.locator('#' + name).focus()
+                        at, style, width, seen = page.evaluate(ring)
+                        self.assertEqual((style, width >= 2), ('solid', True), at)
+                        self.assertGreaterEqual(seen, 3, at)
                     expect(page.locator('#themeName')).to_have_text(other.capitalize())
                     page.click('#theme')
                     expect(page.locator('html')).to_have_attribute('data-theme', other)
