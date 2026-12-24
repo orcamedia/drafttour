@@ -15,6 +15,24 @@ for(const use of Object.keys(roomUses)){
     }
   }
 }
+// A bedroom gets the widest bed that takes up to a third of its floor, with a nightstand on each side, clear of its covers.
+assert.deepEqual(furnishingGroups('Bedroom').map(g=>g[0][0]),furnishingBeds);
+{
+  const living=plan;
+  for(const [wide,deep,bed] of [[2400,3000,'single_bed'],[2700,3000,'small_double_bed'],[3000,3600,'queen_bed'],[4000,4000,'king_bed']]){
+    const bedroom={name:'Bedroom',rects:[[0,0,wide,deep]]};
+    plan={rooms:[bedroom],items:[],walls:[]};
+    const [first]=furnishingOptions(bedroom,'Bedroom');
+    assert.deepEqual(first.map(p=>p.item.model),[bed,'nightstand','nightstand'],bed);
+    const [x,y,b,d]=first[0].box,[w,,l]=planSize(bed),turned=['left','right'].includes(first[0].item.face);
+    assert.deepEqual([b-x,d-y].map(Math.round),(turned?[l,w]:[w,l]).map(Math.round),bed+' is as large as its place on the plan');
+    for(const {item} of first.slice(1)){
+      const apart=Math.max(Math.abs(item.at[0]-first[0].item.at[0]),Math.abs(item.at[1]-first[0].item.at[1]));
+      assert.ok(Math.abs(apart-library[bed].size[0]/2-310)<=1,bed+' has its nightstands clear of its covers');
+    }
+  }
+  plan=living;
+}
 // A lift must stay empty on every served floor, including its approach.
 const shaft={at:[2800,0,5200,2000],door:'down'};
 all.floors=[{...plan,lifts:[shaft]}, {rooms:[],walls:[]}];

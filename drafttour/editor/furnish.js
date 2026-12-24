@@ -48,14 +48,20 @@ function furnishingBlocks(room){
   return blocks;
 }
 
+// The beds from the widest down. A room is offered those that take up to a third of its floor, and always the single bed.
+const furnishingBeds=['king_bed','queen_bed','double_bed','small_double_bed','single_bed'];
 // A group is expressed relative to the centre of its main piece, facing down.
 // Required companions (e.g. a desk chair) must fit for the group to be useful.
-function furnishingGroups(use){
+function furnishingGroups(use,room){
   const group=(model,...extras)=>[[model,0,0,0,true],...extras];
   switch(use){
-    case 'Bedroom':return ['double_bed','single_bed'].map(model=>{
-      const offset=library[model].size[0]/2+310;
-      return group(model,['nightstand',-offset,-900],['nightstand',offset,-900]);
+    case 'Bedroom':return furnishingBeds.filter(model=>{
+      const [w,,l]=planSize(model);
+      return !room||model==='single_bed'||w*l/1e6<=areaOf(room)/3;
+    }).map(model=>{
+      // The nightstands stand clear of the covers, which hang past the place of a newer bed, and as far from its head as ever.
+      const [wide,,long]=library[model].size,offset=wide/2+310,back=(long-planSize(model)[2])/2-900;
+      return group(model,['nightstand',-offset,back],['nightstand',offset,back]);
     });
     case 'Lounge':return ['sofa_3','sofa_2'].map(model=>
       group(model,['stone_coffee_table',0,1200],['side_table',library[model].size[0]/2+350,0]));
@@ -133,14 +139,14 @@ function furnishingOptions(room,use){
   const blocks=furnishingBlocks(room),options=[];
   const hits=(box,at)=>blocks.some(q=>Array.isArray(q[0])?
     insideRing(q,at)||crossesFootprint(q,box):overlaps(box,q));
-  const groups=furnishingGroups(use);
+  const groups=furnishingGroups(use,room);
   const prior=furnishingPrior(room,use,groups);
   for(const ring of roomRings(room)){
     const [x,y,b,d]=bounds(ring),cx=(x+b)/2,cy=(y+d)/2;
     for(const [rank,group] of groups.entries()) for(let turn=0;turn<4;turn++){
       const [fx,fy]=unit[faces[turn]];
       const width=fx?d-y:b-x,depth=fx?b-x:d-y;
-      const [w,,l]=library[group[0][0]].size;
+      const [w,,l]=planSize(group[0][0]);
       const side=(width-w)/2-60,back=(depth-l)/2-60;
       if(side<0||back<0) continue;
       const centre=use==='Dining';
@@ -153,7 +159,7 @@ function furnishingOptions(room,use){
             const a=side*across+u,t=along+v;
             const at=[Math.round(cx+fy*a+fx*t),Math.round(cy-fx*a+fy*t)];
             const facing=(turn+rotation)%4;
-            const [wide,height,long]=library[model].size.map(Math.round);
+            const [wide,height,long]=planSize(model).map(Math.round);
             const [rx,ry]=facing%2?[long/2,wide/2]:[wide/2,long/2];
             const box=[at[0]-rx,at[1]-ry,at[0]+rx,at[1]+ry];
             if(height>ceilingOver(at)||!insideRing(ring,at)||crossesFootprint(ring,box)||
