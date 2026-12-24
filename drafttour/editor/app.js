@@ -29,7 +29,7 @@ const records = () => Object.keys(types).flatMap(key => (plan[key] || []).map((o
 }));
 const current = () => entries().find(o => o.id===selected);
 function place(o,x,y,w=o.w,h=o.h) {
-  const box = [x,y,x+w,y+h];
+  const box = [x,y,x+w,y+h].map(v=>+v.toFixed(3)); // sizes in inches are not whole mm, and their sums are not exact
   if(o.points){
     const moved=o.points.map(p=>[p[0]+x-o.x,p[1]+y-o.y]);
     if(o.obj.path) o.obj.path=moved;
@@ -37,7 +37,7 @@ function place(o,x,y,w=o.w,h=o.h) {
     else o.obj.line=moved.flat();
   }
   else if(o.key==='walls') plan.walls[o.i]=box;
-  else if(o.obj.at.length===2) o.obj.at=[x+w/2,y+h/2];
+  else if(o.obj.at.length===2) o.obj.at=[x+w/2,y+h/2].map(v=>+v.toFixed(3));
   else o.obj.at=box;
 }
 // Reference images are immutable and may be large. Share them across undo states.
@@ -79,7 +79,7 @@ function restore(from,to){
 function show(){
   serviceTool=null; // after all or floor changed
   wallFinishTool=null;wallFinishSeen=null;
-  railTool=null;
+  railTool=null;structTool=null;
   syncShapes();
   if(libraryOpen) showFurniture(false);
   const changed=M!==models[floor];
@@ -113,7 +113,7 @@ function fields(){
   const cabinetry=o.key==='items'&&cabinetRun(o.obj);
   const configurable=o.key==='items'&&typeof o.obj.model==='string';
   const point=configurable||o.points||o.obj.at?.length===2;
-  const numeric=(key,text)=>'<label>'+text+'<input type="number" id="'+key+'" value="'+o[key]+'" step="any"></label>';
+  const numeric=(key,text)=>'<label>'+text+'<input type="number" data-mm id="'+key+'" value="'+o[key]+'" step="any"></label>';
   $('fields').innerHTML='<div class="row">'+numeric('x','Left')+numeric('y','Top')+'</div>'+
     (point?'':'<div class="row">'+numeric('w','Width')+numeric('h','Depth')+'</div>')+
     (o.key!=='doors'||o.obj.passage?'':'<label>Opens<select id="opens">'+Object.entries(openings).map(([k,t])=>'<option value="'+k+'"'+(k===(o.obj.fold?'fold':o.obj.slide||'')?' selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
@@ -233,6 +233,7 @@ function refresh(){
   $('title').textContent=all.name;
   $('designBadge').textContent=designName;
   costSummary();
+  salesSummary();
   syncShapes();
   settleWallFinishes();
   if(materialsOpen) syncMaterials();
@@ -245,7 +246,7 @@ function refresh(){
   layerUI();
   settleHolds();
   holdButtons();
-  $('objects').replaceChildren(new Option(layer==='railings'?'Select a balcony or a railing':layer==='wallfinish'?'Select a wall finish':layer==='rooms'?'Select a room':layer==='outline'?'Select an edge or corner':layer==='dimensions'?'Select a dimension':'Select an object',''),...entries().filter(o=>layer!=='objects'||!isHeld(o.key)).map(o=>new Option(o.name,o.id)));
+  $('objects').replaceChildren(new Option(layer==='structure'?'Select a column or another shape':layer==='railings'?'Select a balcony or a railing':layer==='wallfinish'?'Select a wall finish':layer==='rooms'?'Select a room':layer==='outline'?'Select an edge or corner':layer==='dimensions'?'Select a dimension':'Select an object',''),...entries().filter(o=>layer!=='objects'||!isHeld(o.key)).map(o=>new Option(o.name,o.id)));
   $('objects').value=selected;
   fields();
   draw();
@@ -262,10 +263,11 @@ function symbol(o){
   }
   if(o.points){
     const line=(color,width)=>`<polyline points="${o.points.join(' ')}" fill="none" stroke="${color}" stroke-width="${width}"/>`, t=key==='walls'?a.thickness||100:thickness(a);
-    return key==='walls'?line('#203c50',t):line('#a6e1f8',t)+line('#297da1',16);
+    return key==='walls'?line('#203c50',t):key==='windows'&&isHatch(a)?line('#fff',t):line('#a6e1f8',t)+line('#297da1',16);
   }
   const rect=fill=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`;
   if(key==='walls') return rect('#203c50');
+  if(key==='windows'&&isHatch(a)) return rect('#fff')+`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="#49687b" stroke-width="12"/>`;
   if(key==='windows') return rect('#a6e1f8')+`<path stroke="#297da1" stroke-width="16" d="M${x+(w<h?w/2:0)} ${y+(w<h?0:h/2)}${w<h?'v'+h:'h'+w}"/>`;
   if(key==='doors'&&a.passage){
     const v=['left','right'].includes(a.swing);
@@ -307,14 +309,14 @@ function symbol(o){
     `<path transform="translate(${x+w/2} ${y+h/2}) rotate(${-90*turn}) scale(${sx} ${sy})" d="${exact?original.svg+original.detail:shapes[a.type]}" fill="none" stroke="#446273" stroke-width="15"/></g>`;
 }
 function structureSymbols(){
-  return M.columns.map(([x,y,w,h])=>`<rect x="${x-w/2}" y="${y-h/2}" width="${w}" height="${h}" fill="#516475"/>`).join('')+
+  return floorColumns().map(([x,y,w,h])=>`<rect x="${x-w/2}" y="${y-h/2}" width="${w}" height="${h}" fill="#516475"/>`).join('')+
     M.stairs.map(q=>`<path d="${q.symbol.map(([a,b,c,d])=>`M${a} ${b}L${c} ${d}`).join('')}" stroke="#8fa3b0" stroke-width="18" fill="none"/>`).join('')+
     M.voids.map(q=>`<polygon points="${q.ring.join(' ')}" fill="#dfe7ec" stroke="#8fa3b0" stroke-width="18" stroke-dasharray="90 60"/>`).join('');
 }
 function draw(){
   if(drawing.hidden===true || $('preview').classList.contains('active')) return renderModel();
   const measuring=layer!=='objects';
-  const pad=layer==='dimensions'?dimPadding:(drag?.size?Math.max(...drag.size):span)*.12, [wide,deep]=drag?.size||[X,Y], W=(wide+2*pad)/zoom,H=(deep+2*pad)/zoom; // the scale holds still during a drag
+  const pad=layer==='dimensions'||layer==='structure'?dimPadding:(drag?.size?Math.max(...drag.size):span)*.12, [wide,deep]=drag?.size||[X,Y], W=(wide+2*pad)/zoom,H=(deep+2*pad)/zoom; // the scale holds still during a drag
   drawing.setAttribute('viewBox',[cx-W/2,cy-H/2,W,H].join(' '));
   const list=records().sort((a,b)=>(a.obj.type==='rug'?-1:0)-(b.obj.type==='rug'?-1:0));
   const together=measuring?[]:group(), o=measuring||together.length?null:current();
@@ -323,13 +325,13 @@ function draw(){
     <polygon points="${M.outline.join(' ')}" fill="white" stroke="#9badb9" stroke-width="12"/>
     <rect x="${-span*5}" y="${-span*5}" width="${span*11}" height="${span*11}" fill="url(#grid)"/>`+
     referenceLayer()+
-    structureSymbols()+railingInk()+
+    structureSymbols()+structInk()+railingInk()+
     `<g opacity="${measuring ? .38 : 1}" pointer-events="${measuring?'none':'auto'}">`+
     list.filter(q=>!isHidden(q.key)).map(q=>!measuring&&isLocked(q.key)?`<g opacity=".5" pointer-events="none">${symbol(q)}</g>`:`<g data-id="${q.id}"><title>${q.name}</title>${symbol(q)}</g>`).join('')+'</g>'+
     sashInk()+curtainInk()+liftSymbols()+stairOverlay()+snapGuides(drag?.guides||[])+
     (firstPoint?`<circle cx="${firstPoint[0]}" cy="${firstPoint[1]}" r="${6/drawing.getScreenCTM().a}" fill="#d44d11"/>`:'')+
     (layer==='rooms'?'':plan.rooms.map(r=>label(...roomCentre(r),r.name)).join(''))+(layer==='dimensions'?'':notesInk())+
-    (measuring?measureOverlay():label(X/2,-span*.034,X+' mm')+label(-span*.059,Y/2,Y+' mm'))+
+    (measuring?measureOverlay():label(X/2,-span*.034,lengthText(X))+label(-span*.059,Y/2,lengthText(Y)))+
     (o?`<rect pointer-events="none" transform="rotate(${o.obj.angle||0} ${o.x+o.w/2} ${o.y+o.h/2})" x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="#00ae9726" stroke="#008977" stroke-width="3" vector-effect="non-scaling-stroke"/>`+shapeHandles(o):'')+groupInk(together)+reviewPins();
   if(ruler){
     drawing.insertAdjacentHTML('beforeend','<g id="rulerInk" pointer-events="none"></g>');
@@ -338,6 +340,10 @@ function draw(){
   if(directTool){
     drawing.insertAdjacentHTML('beforeend','<g id="directInk" pointer-events="none"></g>');
     directPaint();
+  }
+  if(structTool){
+    drawing.insertAdjacentHTML('beforeend','<g id="structInk" pointer-events="none"></g>');
+    structPaint();
   }
   if(walking){
     drawing.insertAdjacentHTML('beforeend','<g id="walker" pointer-events="none"><path d="M0 0L-18 -28L18 -28Z" fill="#005be855"/><circle r="7" fill="#005be8" stroke="white" stroke-width="2"/><path d="M-4 -10L0 -16L4 -10Z" fill="#005be8"/></g>');
@@ -357,6 +363,7 @@ drawing.onpointerdown=e=>{
   if(serviceTool&&layer==='services')return servicePick(e);
   if(wallFinishTool&&layer==='wallfinish') return wallFinishPick(e);
   if(railTool&&layer==='railings') return railPick(e);
+  if(structTool&&layer==='structure') return structPick(e);
   if(ruler)return rulerPick(e);
   if(directTool) return directPick(e);
   const pin=review&&e.target.closest?.('[data-comment]');
@@ -383,6 +390,7 @@ drawing.onpointermove=e=>{
   }
   if(stairHold) return dragStair(e);
   if(directTool&&!drag) return directHover(e);
+  if(structTool&&!drag) return structHover(e);
   if(!drag||drag.id!==e.pointerId) return;
   const p=point(e), {o}=drag, step=+$('snap').value;
   if(drag.box){drag.box[2]=p.x;drag.box[3]=p.y;draw();return;}
@@ -521,7 +529,7 @@ function planYaml(){
     if(all[key]) fields[key]=key+': '+JSON.stringify(all[key])+'\n';
     else delete fields[key];
   }
-  for(const key of ['name','date','brand','notes','tour']){
+  for(const key of ['name','date','brand','notes','tour','north','sales_plan']){
     if(JSON.stringify(raw[key])===JSON.stringify(all[key])) continue;
     if(all[key]===undefined) delete fields[key];
     else fields[key]=key+':'+(key==='notes'?'\n'+all.notes.map(n=>'  - '+JSON.stringify(n)).join('\n'):' '+JSON.stringify(all[key]))+'\n';
@@ -597,7 +605,7 @@ function sceneObjects(live){
   });
   const designs=designsOf(plan.windows||[]);
   const windows=(plan.windows||[]).map(o=>{const at=flat(o);return at?{...o,at}:upright(o);})
-    .map((o,i)=>({...o,design:designs[i]||undefined,arch:windowArch(o),z0:o.sill??(o.glazed?100:900),z1:o.head??(o.glazed?M.ceil-200:M.doorH),v:!o.pose&&vertical(o.at)}));
+    .map((o,i)=>({...o,design:designs[i]||undefined,hatch:isHatch(o)?1:undefined,arch:windowArch(o),z0:o.sill??(o.glazed?100:900),z1:o.head??(o.glazed?M.ceil-200:M.doorH),v:!o.pose&&vertical(o.at)}));
   const doors=live?[...(plan.doors||[]).map(o=>({...doorGeometry(o),height:o.height,arch:doorArch(o),look:typeof o.glass==='string'&&o.glass!=='clear'?o.glass:undefined})),...liftsOn().map(l=>({...doorGeometry(l.entry),lift:l.id}))]:[];
   return {items,windows,doors};
 }
@@ -605,7 +613,7 @@ function makeModel(live=walking){
   const T=THREE, scene=new T.Scene();
   const {items,windows,doors}=sceneObjects(live), wallFinishes=wallFinishData(live?Infinity:1050);       // the cutaway stops at its low walls
   const building=buildScene(T,{...M,wallFinishes,railings:railingData(),curtains:live?curtainsHung():[],palette:all.palette||{},items:ownItems(items,doors,M.doorH,all.palette),plan:[],fullWalls:[],lowWalls:[],doors,windows,solid:boxWalls(),lifts:live?liftData():[],
-    rises:live?[...(M.rises||[]),...openShafts()]:[],open:[],fittings:hangFittings(),hoods:live?M.hoods:[],slab:null});
+    rises:live?[...(M.rises||[]),...openShafts()]:[],open:[],fittings:hangFittings(),columns:floorColumns(),hoods:live?floorSurrounds():[],slab:null});
   const mats=new Map();
   function mesh(geo,mat){
     if(!mats.has(mat)){
@@ -835,6 +843,11 @@ window.addEventListener('keydown',e=>{
   }
   if(e.key==='Escape'&&serviceTool){$('serviceStop').click();return;}
   if(e.key==='Escape'&&railTool){$('rlStop').click();return;}
+  if(structTool&&!['INPUT','SELECT'].includes(e.target.tagName)){
+    if(e.key==='Escape'){$('stStop').click();return;}
+    if(e.key==='Enter'&&!$('stFinish').hidden&&e.target.tagName!=='BUTTON'){e.preventDefault();finishCladding();return;}
+    if(e.key==='Backspace'&&structTool.points.length){e.preventDefault();structTool.points.pop();structStatus();draw();return;}
+  }
   if(e.key==='Escape'&&tracing){tracing=false;firstPoint=null;refresh();$('hint').textContent=layerHint();return;}
   if(drag){
     if(e.key==='Escape') finishDrag(true);
@@ -875,6 +888,7 @@ setupSketch();
 setupDirect();
 setupComments();
 setupPricing();
+setupSales();
 setupLighting();
 setupMaterials();
 setupFurniture();
@@ -901,6 +915,8 @@ setupWallFinishes();
 setupRailings();
 setupOptions();
 setupRuler();
+setupStructure();
+setupUnits(()=>{draw();rulerPaint();if(current()?.dim)syncMeasure(current());});
 setupWalk();
 $('floor').onchange=e=>{floor=+e.target.value;selected='';tracing=false;firstPoint=null;show();};
 $('floor').replaceChildren(...models.map((m,i)=>new Option(m.title||'Floor '+(i+1),i)));

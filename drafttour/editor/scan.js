@@ -271,7 +271,7 @@ function setupRoomScan(){
         }).join('')+
         ring.map((p,i)=>{
           const q=ring[(i+1)%ring.length],[x,y]=middle([...p,...q]);
-          return '<text text-anchor="middle" x="'+x+'" y="'+y+'" font-size="'+scale+'" stroke="white" stroke-width="'+scale*.24+'" paint-order="stroke">'+Math.round(gapTo(p,q))+'</text>';
+          return '<text text-anchor="middle" x="'+x+'" y="'+y+'" font-size="'+scale+'" stroke="white" stroke-width="'+scale*.24+'" paint-order="stroke">'+showLength(Math.round(gapTo(p,q)))+'</text>';
         }).join('');
       preview.hidden=false;
       const some=(n,what)=>n+' '+what+(n===1?'':'s');

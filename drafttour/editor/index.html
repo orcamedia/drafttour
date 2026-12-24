@@ -23,10 +23,10 @@ footer{border-top:1px solid #d5dfe5;background:#f8fafc}
 #drawing.ruling,#drawing.ruling [data-id]{cursor:crosshair}
 .serviceGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 #serviceButtons button{font-size:13px;min-height:42px;text-align:left;padding:6px;overflow-wrap:anywhere}
-#serviceButtons button[aria-pressed=true],#finishTools button[aria-pressed=true],#railTools button[aria-pressed=true]{background:#e0f5ee;border-color:#007763}
+#serviceButtons button[aria-pressed=true],#finishTools button[aria-pressed=true],#railTools button[aria-pressed=true],#structTools button[aria-pressed=true]{background:#e0f5ee;border-color:#007763}
 #serviceButtons b{display:inline-block;min-width:22px}
-#servicePrompt,#wfPrompt,#rlPrompt{color:#00675e;font-weight:600}
-#serviceCount,#wfCount,#rlCount{display:block;margin:10px 0 14px}
+#servicePrompt,#wfPrompt,#rlPrompt,#stPrompt{color:#00675e;font-weight:600}
+#serviceCount,#wfCount,#rlCount,#stCount{display:block;margin:10px 0 14px}
 #serviceStop{width:100%;margin-bottom:8px}
 #dimTools .rulerGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #dimTools button{white-space:normal;min-height:42px;padding:7px 4px}
@@ -65,7 +65,8 @@ nav button{font-size:13px}
 #floor{width:auto;margin:0;font-size:13px}
 #undo{margin-left:auto}
 footer,small,label{font:12px/1.5 ui-monospace,Menlo,monospace;color:#50677a}
-footer{justify-content:space-between}
+footer{justify-content:space-between}#hint{flex:1;min-width:0}#unitChoice{display:flex;align-items:center;gap:6px}#unitChoice select{width:auto;margin:0;padding:3px 6px;font-size:12px}
+@media(max-width:750px){#hint{line-height:1.25}#unitChoice span{display:none}#unitChoice select{min-height:0;height:30px;padding:2px 4px}}
 aside{background:white;border-left:1px solid #d5dfe5;padding:20px;overflow:auto}
 h2{font:600 18px Avenir,Arial;margin:0 0 14px}
 hr{border:0;border-top:1px solid #e1e7ec;margin:22px 0}
@@ -238,13 +239,17 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #cabRows>div,.cabLabels{display:grid;grid-template-columns:minmax(0,1.3fr) 68px 62px minmax(0,1fr) 34px 34px;gap:5px;align-items:center;margin-bottom:6px}
 #cabRows select,#cabRows button,#cabRows input{margin:0;padding:6px;height:42px;width:100%;min-width:0}
 @media(max-width:520px){.cabLabels{display:none}#cabRows>div{grid-template-columns:minmax(0,1fr) 76px 76px;padding-bottom:8px;border-bottom:1px solid #d5e2e4}#cabRows>div>:nth-child(4){grid-column:1}}
+body[data-shows=ft] #cabRows>div,body[data-shows=ft] .cabLabels{grid-template-columns:minmax(0,1.2fr) 100px 54px minmax(0,1fr) 34px 34px}
+@media(max-width:520px){body[data-shows=ft] #cabRows>div{grid-template-columns:minmax(0,1fr) 100px 60px}}
 #cabColours{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}#cabColours label{min-width:0;font-size:12px}#cabColours input{width:100%;height:36px;padding:3px}
 #cabError{color:#a7352b}
 #cabApply{background:#125754;color:white}
 #cabActions{position:sticky;bottom:0;background:white;padding:8px 0}
 #cabDialog .row{display:flex;gap:8px}
-#openDetails span,#openPhotos span{font-weight:500;font-size:12px}#openCosts,#openDetails,#openPhotos:not([hidden]){width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px;align-items:center;background:#ebf6f2;color:#105e54;min-height:44px;margin-bottom:8px}
+#openDetails span,#openPhotos span,#openSales span{font-weight:500;font-size:12px}#openCosts,#openSales,#openDetails,#openPhotos:not([hidden]){width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px;align-items:center;background:#ebf6f2;color:#105e54;min-height:44px;margin-bottom:8px}
 #costBadge{font-weight:500;font-size:12px}
+#salesDialog{width:min(640px,96vw)}#salesDialog h3{margin:16px 0 6px}#salesDialog .check{display:flex;align-items:center;gap:8px;margin:4px 0 8px}#salesDialog input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;flex:none}#spNorthRow{display:flex;align-items:center;gap:16px}#spNorthRow[hidden],#spKey[hidden]{display:none}#spDial{width:84px;height:84px;flex:none;cursor:grab;touch-action:none}
+#spBoard{display:block;width:100%;height:min(300px,42dvh);background:#f8fbfc;border:1px solid #c9d6dc;border-radius:8px;touch-action:none;margin:8px 0}#spTools,#spMore{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#spTools button[aria-pressed=true]{background:#e0f5ee;border-color:#007763}#spPrompt{color:#00675e;font-weight:600}#spWrong{color:#9b3d00;min-height:1.3em}
 #costDialog{width:min(670px,96vw);padding:0;font-variant-numeric:tabular-nums}
 #costHead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;position:sticky;top:0;background:#153e43;color:white;padding:16px}
 #costHead h2{margin:0;font-size:16px}
@@ -469,7 +474,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #modelDialog p{margin:6px 0;font-size:13px;color:#416071}
 #modelDialog .modelGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:10px 0}
 #modelDialog label{font-size:12px;min-width:0;display:block}
-#modelDialog input[type=number],#modelDialog select{display:block;width:100%;font-size:15px;margin:4px 0 0;padding:8px 6px;height:41px}
+#modelDialog input[type=number],#modelDialog input[data-mm],#modelDialog select{display:block;width:100%;font-size:15px;margin:4px 0 0;padding:8px 6px;height:41px}
 #modelDialog input[type=checkbox]{width:17px;height:17px;vertical-align:middle;margin:0 5px 0 0;accent-color:#087269}
 #modelDialog .modelBar{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
 #modelPreview{background:linear-gradient(150deg,#f4f6f2,#e2ecec);border-radius:10px;margin:12px 0;padding:8px}
@@ -492,12 +497,12 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div><button type="button" id="modelSmall">−10%</button> <button type="button" id="modelLarge">+10%</button></div>
 </div>
 <div class="modelGrid">
-<label>Width (mm)<input id="modelWidth" type="number" min="0.1" step="any"></label>
-<label>Depth (mm)<input id="modelDepth" type="number" min="0.1" step="any"></label>
-<label>Height (mm)<input id="modelHeight" type="number" min="0.1" step="any"></label>
+<label>Width (mm)<input id="modelWidth" type="number" data-mm min="0.1" step="any"></label>
+<label>Depth (mm)<input id="modelDepth" type="number" data-mm min="0.1" step="any"></label>
+<label>Height (mm)<input id="modelHeight" type="number" data-mm min="0.1" step="any"></label>
 <label>Keep fixed<select id="modelAnchor"><option value="centre">Centre</option><option value="back">Back edge</option></select></label>
 <label>Angle (°)<input id="modelAngle" type="number" step="any"></label>
-<label>Base (mm)<input id="modelBase" type="number" min="0" step="any" placeholder="Auto"></label>
+<label>Base (mm)<input id="modelBase" type="number" data-mm min="0" step="any" placeholder="Auto"></label>
 </div>
 <p>Angle is clockwise from the current facing. Leave base blank for automatic placement.</p>
 <p id="modelInfo" role="status"></p>
@@ -520,10 +525,10 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <p id="pfError" role="alert"></p>
 <h3>Dimensions in millimetres</h3>
 <div class="pfGrid">
-<label>Width<input type="number" id="pf-width" step="any"></label>
-<label>Depth<input type="number" id="pf-depth" step="any"></label>
-<label>Height<input type="number" id="pf-height" step="any"></label>
-<label>Panel thickness<input type="number" id="pf-panel"></label>
+<label>Width<input type="number" data-mm id="pf-width" step="any"></label>
+<label>Depth<input type="number" data-mm id="pf-depth" step="any"></label>
+<label>Height<input type="number" data-mm id="pf-height" step="any"></label>
+<label>Panel thickness<input type="number" data-mm id="pf-panel"></label>
 </div>
 <div id="pfStorage">
 <div class="pfGrid">
@@ -531,13 +536,13 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <label><span id="pfColumnsName">Columns</span><input type="number" id="pf-columns"></label>
 <label id="pfDoorsBox">Doors<input type="number" id="pf-doors"></label>
 <label id="pfDrawersBox">Drawer pairs<input type="number" id="pf-drawers"></label>
-<label><span id="pfFeetName">Foot height (mm)</span><input type="number" id="pf-feet"></label>
+<label><span id="pfFeetName">Foot height (mm)</span><input type="number" data-mm id="pf-feet"></label>
 <small id="pfStorageHint">Doors fill the bottom row first, then drawers. Set feet to 0 for a flush base.</small>
 </div>
 </div>
 <div id="pfTable" hidden><div class="pfGrid">
-<label>Leg width<input type="number" id="pf-leg"></label>
-<label>Edge inset<input type="number" id="pf-inset"></label>
+<label>Leg width<input type="number" data-mm id="pf-leg"></label>
+<label>Edge inset<input type="number" data-mm id="pf-inset"></label>
 </div></div>
 <div class="pfGrid" id="pfActions"><button id="pfCancel" type="button">Cancel</button><button id="pfApply" type="submit">Add to plan</button></div>
 </form>
@@ -547,18 +552,18 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <label>Start with a layout · changing this resets the run<select id="cabKind"><option value="kitchen">Kitchen</option><option value="cabinet">Bathroom vanity</option><option value="wardrobe">Wardrobe or dressing room</option></select></label>
 <label>Shape<select id="cabShape"><option value="">Straight</option><option value="left">L · corner on the left</option><option value="right">L · corner on the right</option><option value="both">U · two corners</option><option value="island">Island</option><option value="island2">Island · cabinets on both sides</option></select></label>
 <div id="cabView"></div><small id="cabSize" aria-live="polite"></small>
-<div class="row"><label>Width (mm)<input id="cabWidth" type="number" required step="any"></label><label>Depth (mm)<input id="cabDepth" type="number" required step="any"></label></div>
-<div id="cabJoin" class="row" hidden><label>Length of the sides (mm)<input id="cabLong" type="number" step="any"></label><label>Corner size (mm)<input id="cabCorner" type="number" step="any" placeholder="Closed corner"></label><label>Tall cabinets deep (mm)<input id="cabTall" type="number" step="any" placeholder="As the rest"></label></div>
-<div id="cabTopRow" class="row"><label>Top of the cabinets (mm)<input id="cabTop" type="number" required step="any"></label><button type="button" id="cabCeil">Up to the ceiling</button></div>
+<div class="row"><label>Width (mm)<input id="cabWidth" type="number" data-mm required step="any"></label><label>Depth (mm)<input id="cabDepth" type="number" data-mm required step="any"></label></div>
+<div id="cabJoin" class="row" hidden><label>Length of the sides (mm)<input id="cabLong" type="number" data-mm step="any"></label><label>Corner size (mm)<input id="cabCorner" type="number" data-mm step="any" placeholder="Closed corner"></label><label>Tall cabinets deep (mm)<input id="cabTall" type="number" data-mm step="any" placeholder="As the rest"></label></div>
+<div id="cabTopRow" class="row"><label>Top of the cabinets (mm)<input id="cabTop" type="number" data-mm required step="any"></label><button type="button" id="cabCeil">Up to the ceiling</button></div>
 <p>Arrange from left to right, facing the cabinets.<span id="cabWallWord"> Wall units start at 1,500 mm.</span></p>
 <div id="cabSides" role="tablist" aria-label="Side of the kitchen" hidden></div>
 <div class="cabLabels"><small>Base unit</small><small>Width</small><small>Fronts</small><small id="cabAboveWord">Above</small></div>
 <div id="cabRows"></div>
-<div id="cabFreeRow" class="row" hidden><label id="cabSideDeep"><span id="cabSideWord">Depth of this side (mm)</span><input id="cabSideDepth" type="number" step="any" placeholder="As the back"></label><label><span id="cabFreeWord">Stands free, overhang (mm)</span><input id="cabFree" type="number" step="any" placeholder="Against the wall"></label><label id="cabEndsRow">Ends<select id="cabEnds"><option value="">Open</option><option value="panel">Panel</option><option value="waterfall">Waterfall</option></select></label></div>
-<div id="cabIsleRow" class="row" hidden><label>Hood above the hob, width (mm)<input id="cabHood" type="number" step="any" placeholder="None"></label><label>Raised bar, height (mm)<input id="cabBar" type="number" step="any" placeholder="None"></label></div>
+<div id="cabFreeRow" class="row" hidden><label id="cabSideDeep"><span id="cabSideWord">Depth of this side (mm)</span><input id="cabSideDepth" type="number" data-mm step="any" placeholder="As the back"></label><label><span id="cabFreeWord">Stands free, overhang (mm)</span><input id="cabFree" type="number" data-mm step="any" placeholder="Against the wall"></label><label id="cabEndsRow">Ends<select id="cabEnds"><option value="">Open</option><option value="panel">Panel</option><option value="waterfall">Waterfall</option></select></label></div>
+<div id="cabIsleRow" class="row" hidden><label>Hood above the hob, width (mm)<input id="cabHood" type="number" data-mm step="any" placeholder="None"></label><label>Raised bar, height (mm)<input id="cabBar" type="number" data-mm step="any" placeholder="None"></label></div>
 <div class="row"><button type="button" id="cabMore">+ Unit</button><button type="button" id="cabFit">Standard widths</button></div>
-<div id="cabWallRow" class="row"><label>Splashback height (mm)<input id="cabSplash" type="number" step="any" placeholder="None"></label><label>Lights under wall cabinets<select id="cabLights"><option value="">None</option><option value="on">Strip of light</option></select></label></div>
-<div class="row"><label>Fronts<select id="cabHandles"><option value="">Black bars</option><option value="channel">Plain</option><option value="brass">Brass bars</option></select></label><label>Surface<select id="cabWood"><option value="">Painted</option><option value="on">Wood grain</option></select></label><label>Plinth height (mm)<input id="cabPlinth" type="number" step="any" placeholder="100"></label><label id="cabBoardLabel">Board above (mm)<input id="cabPanel" type="number" step="any" placeholder="None"></label></div>
+<div id="cabWallRow" class="row"><label>Splashback height (mm)<input id="cabSplash" type="number" data-mm step="any" placeholder="None"></label><label>Lights under wall cabinets<select id="cabLights"><option value="">None</option><option value="on">Strip of light</option></select></label></div>
+<div class="row"><label>Fronts<select id="cabHandles"><option value="">Black bars</option><option value="channel">Plain</option><option value="brass">Brass bars</option></select></label><label>Surface<select id="cabWood"><option value="">Painted</option><option value="on">Wood grain</option></select></label><label>Plinth height (mm)<input id="cabPlinth" type="number" data-mm step="any" placeholder="100"></label><label id="cabBoardLabel">Board above (mm)<input id="cabPanel" type="number" data-mm step="any" placeholder="None"></label></div>
 <div id="cabColours"></div>
 <p id="cabError" role="alert"></p>
 <div id="cabActions" class="row"><button id="cabApply">Add to plan</button><button type="button" id="cabCancel">Cancel</button></div>
@@ -672,7 +677,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <button id="KeyW" aria-label="Forward">↑</button><button id="KeyA" aria-label="Step left">←</button>
 <button id="KeyS" aria-label="Backward">↓</button><button id="KeyD" aria-label="Step right">→</button>
 </div></div></div>
-<footer><span id="hint" role="status">Select and drag an object · Shift-click to select several · Drag empty space to pan</span><span id="scale"></span></footer>
+<footer><span id="hint" role="status">Select and drag an object · Shift-click to select several · Drag empty space to pan</span><label id="unitChoice"><span>Units</span><select id="rulerUnits" aria-label="Units" title="How lengths are shown and typed. The plan itself is kept in mm."><option value="mm">mm</option><option value="m">m</option><option value="ft">ft / in</option></select></label><span id="scale"></span></footer>
 </article><aside id="inspector">
 <section id="catalog" hidden aria-label="3D furniture library">
 <div id="catalogHead"><h2>3D furniture</h2><button id="importModel" title="Import GLB or glTF">+ Import</button><button id="closeCatalog">Done</button></div>
@@ -689,7 +694,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div id="catalogList"></div><p id="catalogEmpty" hidden>No matching models. Try another search or category.</p>
 <div id="catalogControls" hidden><button id="turnPiece">Rotate 90°</button><button id="cancelPiece">Cancel</button>
 <form id="studioPiece" hidden aria-label="This model in the studio library"><p id="studioHead">In your studio library, for every project</p><input id="studioName" maxlength="80" required aria-label="Name" placeholder="Name"><input id="studioGroup" maxlength="40" list="studioGroups" aria-label="Category" placeholder="Category"><datalist id="studioGroups"></datalist>
-<label id="studioSize" title="Its real width. The whole model changes size with it.">Width <input id="studioWidth" type="number" min="1" max="100000" step="1" required> mm</label>
+<label id="studioSize" title="Its real width. The whole model changes size with it.">Width <input id="studioWidth" type="number" data-mm min="1" max="100000" step="1" required> mm</label>
 <button>Save</button><button type="button" id="studioRemove">Remove</button><p id="studioNote" role="status"></p></form></div>
 </section>
 <section id="materials" hidden aria-label="Surface materials">
@@ -746,7 +751,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <p id="levelTitle"></p>
 <div id="levelSettings">
 <label>Floor name<input id="levelName" maxlength="80"></label>
-<label>Floor-to-floor height (mm)<input type="number" id="levelHeight"></label>
+<label>Floor-to-floor height (mm)<input type="number" data-mm id="levelHeight"></label>
 <button id="saveLevel">Apply settings</button>
 </div>
 <p id="floorNote" role="status"></p>
@@ -762,19 +767,19 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <label>Shape<select id="stairShape"><option value="straight">Straight</option><option value="l">L-shaped</option><option value="u">U-shaped</option><option value="spiral">Spiral</option><option value="lift">Lift</option></select></label>
 <label><span id="upLabel">Climb</span><select id="stairUp"><option value="up">↑ Up</option><option value="right">→ Right</option><option value="down">↓ Down</option><option value="left">← Left</option></select></label></div>
 <div class="row"><label id="turnField">Turn<select id="stairTurn"><option value="right">Right</option><option value="left">Left</option></select></label>
-<label id="widthField">Flight width<input id="flightWidth" type="number" placeholder="Auto"></label></div>
+<label id="widthField">Flight width<input id="flightWidth" type="number" data-mm placeholder="Auto"></label></div>
 <label id="leaveField" hidden>Walk off at the top<select id="stairLeave"><option value="">On the side you came from</option><option value="up">↑ Up</option><option value="right">→ Right</option><option value="down">↓ Down</option><option value="left">← Left</option></select></label>
 <label id="servedField" hidden>Goes up to<select id="liftTop"></select></label>
-<div class="row"><label>Left<input id="stairX" type="number"></label><label>Top<input id="stairY" type="number"></label></div>
-<div class="row"><label>Width<input id="stairW" type="number"></label><label>Depth<input id="stairD" type="number"></label></div>
+<div class="row"><label>Left<input id="stairX" type="number" data-mm></label><label>Top<input id="stairY" type="number" data-mm></label></div>
+<div class="row"><label>Width<input id="stairW" type="number" data-mm></label><label>Depth<input id="stairD" type="number" data-mm></label></div>
 <p id="stairStats"></p>
 <div class="row"><button id="saveStair">Add stairs</button><button id="turnStair">Reverse</button><button id="deleteStair">Remove</button></div>
 </div></section>
 <div id="properties">
 <div id="directTools" role="group" aria-label="Draw on the plan">
-<button id="direct-wall" aria-pressed="false">Wall</button><button id="direct-partition" aria-pressed="false">Partition</button><button id="direct-door" aria-pressed="false">Door</button><button id="direct-window" aria-pressed="false">Window</button></div>
+<button id="direct-wall" aria-pressed="false">Wall</button><button id="direct-partition" aria-pressed="false">Partition</button><button id="direct-door" aria-pressed="false">Door</button><button id="direct-window" aria-pressed="false">Window</button><button id="direct-opening" aria-pressed="false" title="A hole in the wall with a sill and no glass">Opening</button></div>
 <div id="directOptions" hidden>
-<label id="directSizeLabel"><span id="directSizeText">Thickness (mm)</span><input id="directSize" type="number" step="10"></label>
+<label id="directSizeLabel"><span id="directSizeText">Thickness (mm)</span><input id="directSize" type="number" data-mm step="10"></label>
 <label id="directScreenLabel" hidden>Partition<select id="directScreen"><option value="0">Glass</option><option value="100">100 mm solid</option><option value="150">150 mm solid</option></select></label>
 <label class="magnet" id="directStraightLabel"><input type="checkbox" id="directStraight" checked>Straight up or across</label>
 <button id="directDone">Done drawing</button></div>
@@ -788,6 +793,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <button id="openDesigns" aria-haspopup="dialog">Design options <span id="designBadge"></span></button>
 <button id="openDetails" aria-haspopup="dialog">Project details <span>Name, date, firm</span></button>
 <button id="openPhotos" aria-haspopup="dialog" hidden>Client photos <span>For the packet</span></button>
+<button id="openSales" aria-haspopup="dialog">Sales plan <span id="salesBadge"></span></button>
 <button id="openCosts" aria-haspopup="dialog">Project estimate <span id="costBadge"></span></button>
 <details id="commentsPanel"><summary>Client comments <span id="commentsBadge"></span></summary>
 <p id="commentsState" role="status"></p>
@@ -806,10 +812,10 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <label>Wall thickness<select id="pen"><option value="100">100 mm</option><option value="150" selected>150 mm</option><option value="200">200 mm</option></select></label>
 <div class="row"><button id="trace" aria-pressed="false">Trace walls</button><button id="removeRef">Remove image</button></div>
 <button id="fitPlan" style="margin-top:8px" hidden>Fit plan to walls</button>
-<div id="scaleFix" style="margin-top:8px" hidden><label>True length of the selected wall (mm)<input id="trueLength" type="number" min="1" step="any"></label><button id="correctScale">Correct scale</button></div><hr></div>
+<div id="scaleFix" style="margin-top:8px" hidden><label>True length of the selected wall (mm)<input id="trueLength" type="number" data-mm min="1" step="any"></label><button id="correctScale">Correct scale</button></div><hr></div>
 <div class="layers" role="group" aria-label="Edit layer">
 <button id="layer-objects">Objects</button><button id="layer-rooms">Rooms</button><button id="layer-dimensions">Dimensions</button><button id="layer-outline">Footprint</button>
-<button id="layer-services">Services</button><button id="layer-wallfinish">Wall finishes</button><button id="layer-railings">Balconies</button>
+<button id="layer-services">Services</button><button id="layer-wallfinish">Wall finishes</button><button id="layer-railings">Balconies</button><button id="layer-structure">Structure</button>
 </div><h2 id="heading">Plan objects</h2><div id="serviceTools" hidden>
 <label>Show systems<select id="serviceGroup"><option value="">All systems</option><option>Electrical</option><option>Plumbing</option><option>Lighting</option><option>Mechanical</option><option>Structure</option></select></label>
 <div id="serviceButtons" class="serviceGrid"></div>
@@ -823,14 +829,19 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="serviceGrid"><button id="rl-deck" aria-pressed="false">Balcony</button><button id="rl-draw" aria-pressed="false">Railing</button></div>
 <p id="rlPrompt" role="status"></p><button id="rlStop">Cancel</button>
 <small id="rlCount"></small><hr></div>
+<div id="structTools" hidden>
+<div class="serviceGrid"><button id="st-tool-column" aria-pressed="false">Column</button><button id="st-opening">Wall opening</button><button id="st-tool-surround" aria-pressed="false" style="grid-column:span 2">Window surround</button></div>
+<label style="margin-top:8px">On the drawings only</label>
+<div class="serviceGrid"><button id="st-tool-cladding" aria-pressed="false">Cladding</button><button id="st-tool-lines" aria-pressed="false">Line around</button><button id="st-tool-rects" aria-pressed="false">Box around</button><button id="st-tool-arcs" aria-pressed="false">Arc around</button></div>
+<p id="stPrompt" role="status"></p><button id="stFinish" hidden>Finish cladding</button><button id="stStop">Cancel</button>
+<small id="stCount"></small><hr></div>
 <div id="dimTools" hidden>
 <div class="rulerGrid" role="group" aria-label="Measure on plan">
 <button id="ruler-tape">Tape</button><button id="ruler-area">Area</button>
 <button id="ruler-across">Horizontal</button><button id="ruler-down">Vertical</button>
 <button id="ruler-between">Aligned dimension</button>
 <button id="ruler-note">Text note</button><button id="ruler-arrow">Note with arrow</button></div>
-<div id="rulerOptions"><label class="magnet"><input type="checkbox" id="rulerSnap" checked>Snap to plan</label>
-<select id="rulerUnits" aria-label="Display units"><option value="mm">mm</option><option value="m">m</option><option value="ft">ft / in</option></select></div>
+<div id="rulerOptions"><label class="magnet"><input type="checkbox" id="rulerSnap" checked>Snap to plan</label></div>
 <div id="rulerActions" class="rulerGrid" hidden>
 <div id="rulerPrompt"></div>
 <output id="rulerReadout" aria-live="polite"></output>
@@ -858,12 +869,33 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="hold"><span>Doors and windows</span><button id="lock-openings" aria-label="Lock doors and windows" aria-pressed="false">Lock</button><button id="hide-openings" aria-label="Hide doors and windows" aria-pressed="false">Hide</button></div>
 <div class="hold"><span>Furniture</span><button id="lock-furniture" aria-label="Lock furniture" aria-pressed="false">Lock</button><button id="hide-furniture" aria-label="Hide furniture" aria-pressed="false">Hide</button></div>
 <small>Locked things stay where they are when you click or drag a box. Hidden ones are only off the floor plan.</small><hr></div>
-<label>Move increment (mm)<select id="snap"><option>10</option><option selected>50</option><option>100</option><option>250</option><option value="1">Off</option></select></label>
+<label data-units="keep">Move increment (mm)<select id="snap"><option>10</option><option selected>50</option><option>100</option><option>250</option><option value="1">Off</option></select></label>
 <details><summary>Editing tips</summary><p>Use the arrow keys to move a selection. Hold Shift for 1 mm steps. Escape cancels a drag or clears the selection.</p><p>For a revised drawing of this floor, choose Import and then Update this floor. Walls that did not change stay as they were, and furniture, rooms and finishes are kept. The line under the plan says what changed. Check doors, windows and room names by eye. One Undo takes it back.</p><p>Under Lock and hide, lock walls, doors and windows or furniture so that clicks and selection boxes pass over them, or hide them from the floor plan. Neither is saved.</p><p>Hold Shift and click objects to select several, or hold Shift and drag a box: to the right it takes what is inside, to the left also what it touches. Drag one to move them all.</p><p>With several selected, Rotate turns them a quarter about their middle. A right-click on the plan opens a menu for what is under the pointer. On a touch screen, choose Select several, tap the objects, then choose Done selecting.</p><p>Keys: Ctrl or ⌘ with D duplicates, C copies, X cuts, V pastes under the pointer, A selects everything on the floor, Z undoes. Delete or Backspace removes. R rotates, F fits the plan, + and − zoom, M measures.</p><p>To draw straight on the plan, choose Wall, Partition, Door or Window under Draw on plan, or press W, P, D or N. For a wall, tap each corner; Enter or a second tap on the last corner ends it, and Backspace takes a corner back. A door or window goes into the wall you point at. The tool stays until Escape.</p><p>Measurements in millimetres from the top left. Drag the round handles to lengthen, turn or bend a wall or partition. Use Floors, stairs &amp; lifts to edit staircases and Footprint to change the outside of the building. Drag doors near a wall to fit the opening. Hold Alt or Option to bypass snapping. Moving a wall carries openings fitted to its thickness. Use Rooms to resize each part of a room and Dimensions to edit separate drawing measurements.</p><p>To write on the plan, press T or choose Dimensions and then Text note, tap where the text goes and type it. Note with arrow first asks what the arrow points at. Drag a note to move it, and double-click it to change its words. Notes are drawn on the CAD sheet.</p><p>When a client sends back a review file, open Client comments and choose Load review. Each comment is pinned on the plan where the client put it. Tap a pin to read it, and tick a comment off when it is dealt with. The comments are kept in this browser, not in the plan.</p>
 <p>Export a draft, then build with <code>--draft</code> to check walking routes and generate the finished tour.</p>
 </details></div></aside></main>
 <div id="planMenu" role="menu" aria-label="Plan commands" hidden></div>
 <div id="dropShade" hidden>Drop a floor plan or 3D model</div>
+<dialog id="salesDialog" aria-labelledby="salesTitle">
+<h2 id="salesTitle">Sales plan</h2>
+<p>The sheet for your client, in colour. <b>Build files</b> makes it with these settings.</p>
+<label>Line under the name<input id="spSubtitle" maxlength="120" placeholder="Type B · Level 4"></label>
+<label>Sizes and areas<select id="spUnits"><option value="both">Metric and imperial</option><option value="metric">Metric only</option><option value="imperial">Imperial only</option></select></label>
+<p id="spSample"></p>
+<h3>North</h3>
+<label class="check"><input id="spNorthOn" type="checkbox"> Show a north arrow</label>
+<div id="spNorthRow"><svg id="spDial" viewBox="0 0 100 100" role="img" aria-label="Which way north is on the plan. Drag to turn"><circle cx="50" cy="50" r="34" fill="#fff" stroke="#1f1f1d" stroke-width="2"/><g id="spNeedle"><path d="M50 22L61 70L50 61Z" fill="#fff" stroke="#1f1f1d" stroke-width="2"/><path d="M50 22L39 70L50 61Z" fill="#1f1f1d" stroke="#1f1f1d" stroke-width="2"/><text x="50" y="12" text-anchor="middle" font-size="13" font-weight="700" fill="#1f1f1d">N</text></g></svg>
+<label>Degrees from the top of the plan, clockwise<input id="spNorth" type="number" min="0" max="359" step="any"></label></div>
+<h3>Key plan</h3>
+<label class="check"><input id="spKeyOn" type="checkbox"> Show the whole floor of the building, small, with this home marked</label>
+<div id="spKey">
+<div id="spTools"><button id="spDraw-floor" type="button" aria-pressed="false">Whole floor</button><button id="spDraw-unit" type="button" aria-pressed="false">This home</button><button id="spDraw-part" type="button" aria-pressed="false">Another part</button></div>
+<svg id="spBoard" tabindex="0" role="application" aria-label="Key plan"></svg>
+<p id="spPrompt" role="status"></p>
+<div id="spMore"><button id="spUndo" type="button">Undo</button><button id="spDelete" type="button">Delete</button><button id="spOwn" type="button">Use my outline</button></div>
+</div>
+<p id="spWrong" role="alert"></p>
+<div class="row"><button id="spCancel" type="button">Cancel</button><button id="spSave" type="button">Save settings</button></div>
+</dialog>
 <dialog id="costDialog" aria-labelledby="costTitle">
 <div id="costHead" aria-live="polite"><div><h2 id="costTitle">Project estimate</h2><strong id="costAmount"></strong></div>
 <div><div id="costStatus"></div><div id="costBalance"></div></div></div>
@@ -958,17 +990,17 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <svg id="sketchMap" aria-label="Plan drawing area"><g id="sketchBase" opacity=".8" pointer-events="none"></g><g id="sketchInk"></g></svg>
 <p id="sketchNote" role="status"></p>
 <div class="row">
-<label>Grid (mm)<select id="sketchStep"><option>1</option><option>10</option><option selected>50</option><option>100</option><option>250</option></select></label>
-<div class="row" id="pointFields"><label>X<input type="number" id="pointX"></label><label>Y<input type="number" id="pointY"></label></div>
+<label data-units="keep">Grid (mm)<select id="sketchStep"><option>1</option><option>10</option><option selected>50</option><option>100</option><option>250</option></select></label>
+<div class="row" id="pointFields"><label>X<input type="number" data-mm id="pointX"></label><label>Y<input type="number" data-mm id="pointY"></label></div>
 <div class="row" id="sketchPartition">
 <label>Partition<select id="screenWidth"><option value="0">Glass</option><option value="100">100 mm solid</option><option value="150">150 mm solid</option></select></label>
-<label>Centre gap (mm)<input id="screenGap" type="number" min="0" step="50" value="0"></label></div>
+<label>Centre gap (mm)<input id="screenGap" type="number" data-mm min="0" step="50" value="0"></label></div>
 </div>
 <div id="sketchWalls">
-<div class="row"><label>Thickness (mm)<input id="draftWidth" type="number" min="20" max="2000" value="150"></label>
-<label>Height (mm)<input id="draftHeight" type="number" min="100"></label>
+<div class="row"><label>Thickness (mm)<input id="draftWidth" type="number" data-mm min="20" max="2000" value="150"></label>
+<label>Height (mm)<input id="draftHeight" type="number" data-mm min="100"></label>
 <label class="magnet"><input id="draftOrtho" type="checkbox" checked>Orthogonal</label></div>
-<div class="row"><label>Length (mm)<input id="draftLength" type="number" min="100" placeholder="2000"></label>
+<div class="row"><label>Length (mm)<input id="draftLength" type="number" data-mm min="100" placeholder="2000"></label>
 <label>Angle (° clockwise)<input id="draftAngle" type="number" value="0" step="any"></label>
 <button id="draftNext">Add segment</button><button id="draftClose">Close loop</button></div></div>
 <div id="sketchOutline"><p>Replaces this floor’s outline. Existing walls stay in place.</p>
@@ -986,15 +1018,15 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 </div>
 <p>For a photo, include every floor corner and a large rectangular reference such as a measured rug. Use a high angle and avoid wide-angle distortion. Zoom in to mark each corner exactly.</p>
 <div id="scanPhotoTools" hidden>
-<div class="row"><label>Reference width (mm)<input type="number" id="refWidth" placeholder="Edge 1–2"></label>
-<label>Depth (mm)<input type="number" id="refDepth" placeholder="Edge 2–3"></label></div>
+<div class="row"><label>Reference width (mm)<input type="number" data-mm id="refWidth" placeholder="Edge 1–2"></label>
+<label>Depth (mm)<input type="number" data-mm id="refDepth" placeholder="Edge 2–3"></label></div>
 <p id="scanHint" role="status"></p>
 <div id="scanView"><svg id="scanImage" aria-label="Mark the reference and floor corners"></svg></div>
 <div class="row"><button id="undoPoint">Undo last point</button><button id="scanZoom" aria-pressed="false">Zoom in</button></div></div>
 <div id="scanFields" hidden>
 <label>Room name<input id="scanName" maxlength="80" placeholder="Scanned room"></label>
-<div class="row"><label>Ceiling (mm)<input id="scanHeight" type="number" value="2700"></label>
-<label>Wall (mm)<input id="scanThickness" type="number" value="100"></label></div>
+<div class="row"><label>Ceiling (mm)<input id="scanHeight" type="number" data-mm value="2700"></label>
+<label>Wall (mm)<input id="scanThickness" type="number" data-mm value="100"></label></div>
 <div id="scanPreview" hidden><svg id="scanPlan" aria-label="Estimated wall lengths in millimetres"></svg></div>
 </div>
 <p id="scanMessage" role="status"></p>
@@ -1018,7 +1050,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><button id="pdfCrop" aria-pressed="false">Crop to the plan</button><button id="pdfWhole">Whole page</button></div>
 </div>
 <p id="pictureHelp">In Studio the scale is read from the sizes written on the drawing. Otherwise click both ends of a size that is written in the drawing and enter that size. Clicks go to the nearest line ends; hold Alt to place them freely. Then choose Detect. Without it, the picture is imported for tracing by hand, with no walls.</p>
-<div class="row"><label><span id="knownText">Width of the whole picture, margins included (mm)</span><input id="known" type="number" min="1" step="any" required></label>
+<div class="row"><label><span id="knownText">Width of the whole picture, margins included (mm)</span><input id="known" type="number" data-mm min="1" step="any" required></label>
 <button id="resetPoints">Use the whole width</button><button id="readSizes" hidden>Read written sizes</button></div>
 <div class="row" id="detectRow"><button id="detect">Detect walls, doors &amp; windows</button>
 <label>Ink threshold<select id="ink"><option value="90">Dark only</option><option value="155" selected>Standard</option><option value="210">Include faint lines</option></select></label></div>
@@ -1034,7 +1066,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><label>What to import<select id="cadMode"><option value="all">All layers</option><option value="one">Walls from one layer</option></select></label><label>Drawing units<select id="units"><option value="1">Millimetres</option><option value="10">Centimetres</option><option value="100">Decimetres</option><option value="1000">Metres</option><option value="25.4">Inches</option><option value="304.8">Feet</option></select></label></div>
 <div id="cadOne">
 <div class="row"><label>Wall layer<select id="cadLayer"></select></label><label>Closed outlines<select id="styleMode"><option value="line">Wall centrelines</option><option value="fill">Fill orthogonal outlines</option></select></label></div>
-<label>Line thickness (mm)<input id="thickness" type="number" min="1" max="2000" value="150" required></label>
+<label>Line thickness (mm)<input id="thickness" type="number" data-mm min="1" max="2000" value="150" required></label>
 <p>Imports straight LINE and LWPOLYLINE walls from one layer.<span id="cadOffline"> To read every layer with its doors, windows and rooms, open the project in local Studio: <code>python build.py PROJECT --studio</code>.</span></p>
 </div>
 </div>
@@ -1043,7 +1075,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <details id="cadLayers"><summary>Layers in this drawing</summary><p>Change what a layer holds if it was read wrongly. The preview is read again.</p><div id="layerKinds"></div></details>
 </div>
 <label id="destinationField">Destination<select id="destination"><option value="new">New draft · one room, undo to restore current work</option><option value="current">Current floor · add walls or replace tracing image</option><option value="update">Update this floor · a revised drawing, keeping furniture, rooms and finishes</option></select></label>
-<div id="offsets" class="row" hidden><label>Left offset (mm)<input type="number" id="offsetX" required></label><label>Top offset (mm)<input type="number" id="offsetY" required></label></div>
+<div id="offsets" class="row" hidden><label>Left offset (mm)<input type="number" data-mm id="offsetX" required></label><label>Top offset (mm)<input type="number" data-mm id="offsetY" required></label></div>
 </div>
 <p id="importError" role="alert"></p>
 <div class="row"><button id="cancelImport">Cancel</button><button id="importNow" disabled>Import plan</button></div>

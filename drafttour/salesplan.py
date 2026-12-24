@@ -238,7 +238,8 @@ def draw(ax, f, units, rows):
 
     for w in f.windows:
         P, (a, b, c, e) = turned(w.pose), w.at
-        ax.add_patch(Flat([P(a, b), P(c, b), P(c, e), P(a, e)], closed=True, fc=GLASS, zorder=7, **edge))
+        ax.add_patch(Flat([P(a, b), P(c, b), P(c, e), P(a, e)], closed=True, fc='white' if w.hatch else GLASS, zorder=7, **edge))
+        if w.hatch: continue
         if w.design:
             glass, moves = openings.lines(w)
             strokes([[P(*p) for p in l] for l in glass], 7.1, GLASS_LINE, .5); strokes([[P(*p) for p in l] for l in moves], 7.1, tint(WALL, .4), .35)

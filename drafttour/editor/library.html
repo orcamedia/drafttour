@@ -102,7 +102,7 @@ dialog::backdrop{background:#0b1f2c88}
 <div class="fields">
 <label class="wide">Name<input id="name" maxlength="80" required autocomplete="off"></label>
 <label>Group<input id="groupOf" maxlength="40" list="groups" autocomplete="off"></label><datalist id="groups"></datalist>
-<label>Width<span class="unit"><input id="width" type="number" min="1" max="100000" step="1" required><span>mm</span></span></label>
+<label>Width<span class="unit"><input id="width" type="number" data-mm min="1" max="100000" step="1" required><span>mm</span></span></label>
 <label class="wide">Tags, with commas between them<input id="tags" maxlength="400" autocomplete="off" placeholder="outdoor, teak, lounge"></label>
 <label>Supplier<input id="supplier" maxlength="80" autocomplete="off"></label>
 <label>Price for one<span class="pair"><input id="price" inputmode="decimal" maxlength="12" autocomplete="off" aria-label="Price for one"><input id="currency" maxlength="3" autocomplete="off" placeholder="USD" aria-label="Currency, three letters"></span></label>
@@ -113,6 +113,7 @@ dialog::backdrop{background:#0b1f2c88}
 </form></dialog>
 <script>/*three*/</script>
 <script>/*things*/</script>
+<script>/*units*/</script>
 <script>
 const DATA=/*data*/;
 const $=id=>document.getElementById(id),M=DATA.models;
@@ -386,7 +387,7 @@ function users(id){
 function facts(id){
   const m=M[id],{w,h,d}=mm(m),p=$('facts'),line=(text,warn)=>{const e=document.createElement(warn?'b':'span');e.textContent=text;p.append(e,document.createElement('br'));};
   p.replaceChildren();
-  line(w+' wide × '+d+' deep × '+h+' high (mm)');
+  line(units==='mm'?w+' wide × '+d+' deep × '+h+' high (mm)':lengthText(w)+' wide × '+lengthText(d)+' deep × '+lengthText(h)+' high');
   line(many(m.triangles||0,'triangle')+' · '+weight(m.bytes||0));
   if(m.triangles>20000) line('Heavy: it may be slow on phones.',true);
   line('Added '+day(m.added)+(m.changed&&m.changed!==m.added?' · changed '+day(m.changed):''));
@@ -525,4 +526,5 @@ for(const id of ['find','group','order']) $(id).oninput=list;
 addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
 list();
 kits({do:'collections'});
+watchLengths();useUnits(keptUnits()); // as chosen in the editor
 </script></body></html>
