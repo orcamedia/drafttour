@@ -67,6 +67,10 @@ class Unreachable(Exception):
     pass
 
 
+class Busy(Unreachable):
+    """The address is there, and has no time now."""
+
+
 class Missing(Unreachable):
     """The address answers, and does not have this."""
 
@@ -158,7 +162,7 @@ def _get(address, most):
         try:
             return _ask(address, most)
         except urllib.error.HTTPError as error:
-            if error.code not in BUSY or not pauses: raise (Missing if error.code == 404 else Unreachable)(f'{address} answers {error.code}')
+            if error.code not in BUSY or not pauses: raise (Missing if error.code == 404 else Busy if error.code in BUSY else Unreachable)(f'{address} answers {error.code}')
             time.sleep(pauses.pop(0))
         except (OSError, HTTPException, ValueError) as error:  # no connection, a wrong name, an answer that stops halfway
             raise Unreachable(f'{getattr(error, "reason", None) or error or type(error).__name__}')
@@ -237,6 +241,17 @@ def fetch(into=None, say=lambda line: None):
     except OSError as error:
         raise Unreachable(f'cannot write to {into or folder()}: {error.strerror or error}')
     return len(missing)
+
+
+def insist(into=None, say=lambda line: None):
+    """fetch for the command, which builds and tests wait for: a busy server gets minutes. What was taken already stays."""
+    for pause in 15, 30, 60, 120:
+        try:
+            return fetch(into, say)
+        except Busy as error:
+            say(f'{error}. Trying again in {pause} seconds')
+            time.sleep(pause)
+    return fetch(into, say)
 
 
 # ---------- more collections: offered at an address, downloaded when somebody chooses one, and named collection/id in a plan
@@ -629,7 +644,7 @@ if __name__ == '__main__':
     if len(sys.argv) > 1 and not into:
         sys.exit(__doc__)
     try:
-        took = fetch(into, print)
+        took = insist(into, lambda line: print(line, flush=True))
     except Unreachable as error:
         sys.exit(f'The models could not be taken: {error}.')
     print(f'{took} models taken.' if took else f'All {len(known())} models of the collections are here already.')
