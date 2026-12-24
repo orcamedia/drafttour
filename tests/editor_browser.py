@@ -1613,6 +1613,7 @@ class EditorBrowser(unittest.TestCase):
                 p.on('pageerror', lambda error: errors.append(str(error)))
             page.goto(f'http://{server.host}/p/flat/')
             page.click('#roomImages')
+            expect(page.locator('#renderStatus')).to_contain_text('The camera stands where it shows the most of the room.')
             page.select_option('#renderRoom', label='Every room')
             page.click('#renderNow')
             expect(page.locator('#jobText')).to_contain_text('Hall')

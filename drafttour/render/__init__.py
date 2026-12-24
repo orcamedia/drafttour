@@ -1,4 +1,8 @@
-"""Offline room photographs and latitude/longitude panoramas from the tour scene."""
+"""Room pictures and 360° panoramas of the tour's model.
+
+Blender draws them when it is installed: its renderer, Cycles, gives the quality of a photo in seconds. Without Blender the
+small renderer in trace.cpp does, which needs a compiler only. Both get the same scene, the same light and the same cameras.
+"""
 import base64
 import io
 import json
@@ -15,10 +19,13 @@ import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter
 
-from .. import jobs, models, web
+from .. import bake, jobs, models, web
 from ..model import LIGHT_DEFAULTS
+from . import view
 
 HERE = Path(__file__).resolve().parent
+PHOTO, QUICK = 'photo', 'quick'                            # drawn by Blender, or by the renderer that comes along
+SAMPLES = {PHOTO: 128, QUICK: 16}                          # rays for each pixel when none are asked for
 
 
 class RenderError(Exception):
@@ -28,8 +35,8 @@ class RenderError(Exception):
 def cameras(m, rooms, still, panorama, width, samples):
     if not still and not panorama:
         raise RenderError('Choose a still, a panorama or both.')
-    if not 160 <= width <= 4096 or width % 2 or not 1 <= samples <= 512:
-        raise RenderError('Use an even width from 160 to 4096 and 1 to 512 samples.')
+    if not 160 <= width <= 4096 or width % 2 or not 1 <= samples <= 4096:
+        raise RenderError('Use an even width from 160 to 4096 and 1 to 4096 samples.')
     names = {r.name for floor in m.floors for r in floor.rooms}
     missing = set(rooms) - names
     if missing:
@@ -41,19 +48,25 @@ def cameras(m, rooms, still, panorama, width, samples):
             index += 1
             if rooms and room.name not in rooms:
                 continue
-            x, z = room.stand
-            y = floor.elevation + min(1500, floor.ceiling - 150)
-            position = [x/1000, y/1000, z/1000]
-            dx, dz = room.look[0]-x, room.look[1]-z
-            length = math.hypot(dx, dz)
-            direction = [dx/length, 0, dz/length] if length else [0, 0, -1]
             slug = re.sub('[^a-z0-9]+', '-', room.name.lower()).strip('-') or 'room'
             for pano in [False, True]:
                 if not (panorama if pano else still):
                     continue
+                if pano:                                   # where a visitor of the tour stands, at the height of the eye
+                    spot, look, lens, eye = room.stand, room.look, view.SENSOR / 2, 1500
+                else:                                      # where a photographer would: see view.py. The room's camera setting goes first
+                    own = room.camera
+                    lens = own.get('lens') or view.lens_for(room)
+                    spot, look = view.compose(floor, room, lens, own.get('at'), own.get('look'))
+                    eye = own.get('height', view.EYE)
+                x, z = spot
+                y = floor.elevation + min(eye, floor.ceiling - 150)
+                dx, dz = look[0]-x, look[1]-z
+                length = math.hypot(dx, dz)
+                direction = [dx/length, 0, dz/length] if length else [0, 0, -1]
                 filename = f'{index:02}-{slug}' + ('-360.jpg' if pano else '.png')
-                shots.append(dict(name=room.name, floor=floor.title, filename=filename, pano=pano, position=position,
-                                  direction=direction, width=width, height=width//2 if pano else round(width*9/16)))
+                shots.append(dict(name=room.name, floor=floor.title, filename=filename, pano=pano, position=[x/1000, y/1000, z/1000],
+                                  direction=direction, lens=round(lens, 2), shift=0 if pano else view.SHIFT, width=width, height=width//2 if pano else round(width*9/16)))
     return shots
 
 
@@ -74,54 +87,76 @@ def pattern(kind):
         a -= 68*((x < 3) | (y < 3))
     elif kind == 'marble':
         a -= 60*np.exp(-18*np.abs(noise(40)+.12*noise(6)))
-    elif kind in ('concrete', 'plaster', 'carpet', 'weave'):
+    elif kind == 'grain':                                  # the timber of furniture and doors: fine lines along the piece, no joints
+        a += 7*noise((22, .6)) + 3*noise((60, 2.5))
+    elif kind == 'plaster':                                # a painted wall is even: clouds on it read as dirt
+        a += 1.2*noise(14) + 1.5*noise(1)
+    elif kind in ('concrete', 'carpet', 'weave'):
         a += 5*noise(14) + (12 if kind in ('weave', 'carpet') else 2)*noise(1)
     else:
         return None
     return Image.fromarray(a.clip(0, 255).astype('uint8')).convert('RGBA')
 
 
-def write_job(folder, m):
+def surfaces(folder, m):
+    """(the lamps, the light settings, every material as the renderers need it). Their pictures are written as <number>.rgba."""
     scene = json.loads((folder/'surfaces.json').read_text(encoding='utf-8'))
     settings = LIGHT_DEFAULTS | m.lighting
+    patterns, materials = {}, []
+    for i, material in enumerate(scene['materials']):
+        kind = material.get('kind')
+        if material.get('image'):
+            image = models.open_image(io.BytesIO(base64.b64decode(material['image'].split(',', 1)[1]))).convert('RGBA')
+            image.thumbnail((2048, 2048))
+        else:
+            if kind not in patterns:
+                patterns[kind] = pattern(kind)
+            image = patterns[kind]
+        if image:
+            (folder/f'{i}.rgba').write_bytes(image.tobytes())
+        rgb = np.array(list(bytes.fromhex(material['color'][1:]))) / 255
+        if kind == 'lamp':
+            if settings['lamps']:
+                rgb = np.array([1., .82, .5])
+            else:
+                kind, rgb = 'plain', np.ones(3)
+        angle = math.radians(material.get('rotation', 0))
+        materials.append(dict(
+            color=[float(c) for c in rgb**2.2], rough=material.get('r', {'tile': .28, 'wood': .48, 'marble': .2}.get(kind, .8)), metal=material.get('m', 0),
+            holes=material.get('holes', 0), scale=material.get('scale', {'wood': 2, 'tile': .6}.get(kind, 1)), cos=math.cos(angle), sin=math.sin(angle),
+            kind=kind or 'plain', own=bool(material.get('image')), size=list(image.size) if image else [0, 0]))
+    return scene['lights'], settings, materials
+
+
+def write_job(folder, m):
+    """The scene for trace.cpp, as plain numbers."""
+    lights, settings, materials = surfaces(folder, m)
     warmth = settings['warmth']
     solar = np.array([1, 1-.45*warmth, 1-.8*warmth]) * settings['direct'] * 13/math.pi
     sky = np.array([.78, .88, 1]) * 2.2 * settings['sky']
     with (folder/'job.txt').open('w', encoding='utf-8') as file:
         def row(*fields):
             print(*fields, file=file)
-        row(*m.sun, *solar, *sky, .002+.02*settings['softness'], 6*settings['lamps'], len(scene['materials']))
-        patterns = {}
-        for i, material in enumerate(scene['materials']):
-            kind = material.get('kind')
-            if material.get('image'):
-                image = models.open_image(io.BytesIO(base64.b64decode(material['image'].split(',', 1)[1]))).convert('RGBA')
-                image.thumbnail((2048, 2048))
-            else:
-                if kind not in patterns:
-                    patterns[kind] = pattern(kind)
-                image = patterns[kind]
-            if image:
-                (folder/f'{i}.rgba').write_bytes(image.tobytes())
-            rgb = np.array(list(bytes.fromhex(material['color'][1:]))) / 255
-            if kind == 'lamp':
-                if settings['lamps']:
-                    rgb = np.array([1., .82, .5])
-                else:
-                    kind, rgb = 'plain', np.ones(3)
-            angle = math.radians(material.get('rotation', 0))
-            scale = material.get('scale', {'wood': 2, 'tile': .6}.get(kind, 1))
-            rough = material.get('r', {'tile': .28, 'wood': .48, 'marble': .2}.get(kind, .8))
-            row(*rgb**2.2, rough, material.get('m', 0), material.get('holes', 0), scale,
-                math.cos(angle), math.sin(angle), {'glass': 1, 'lamp': 2}.get(kind, 0), *(image.size if image else (0, 0)))
-        row(len(scene['lights']))
-        for lamp in scene['lights']:
+        row(*m.sun, *solar, *sky, .002+.02*settings['softness'], 6*settings['lamps'], len(materials))
+        for o in materials:
+            row(*o['color'], o['rough'], o['metal'], o['holes'], o['scale'], o['cos'], o['sin'], {'glass': 1, 'lamp': 2}.get(o['kind'], 0), *o['size'])
+        row(len(lights))
+        for lamp in lights:
             direction = np.array(lamp['dir'], float)
             direction /= np.linalg.norm(direction)
             side = np.cross(direction, lamp['ax'])
             side /= np.linalg.norm(side)
             power = np.array(lamp['c']) * lamp['e'] * settings['lamps'] / math.pi**2
             row(*lamp['p'], *np.cross(side, direction)*lamp['w'], *side*lamp['l'], *direction, *power)
+
+
+def write_photo(folder, m, shots, samples):
+    """The scene for blender_render.py."""
+    lights, settings, materials = surfaces(folder, m)
+    (folder/'photo.json').write_text(json.dumps(dict(
+        materials=materials, lights=lights, sun=list(m.sun), lighting={k: float(v) for k, v in settings.items()}, samples=samples,
+        shots=[dict(file=f'shot-{i}.png', pano=s['pano'], position=s['position'], direction=s['direction'], lens=s['lens'], shift=s['shift'], width=s['width'], height=s['height'])
+               for i, s in enumerate(shots)])), encoding='utf-8')
 
 
 def develop(path, shot, exposure):
@@ -178,8 +213,27 @@ def tools():
     return compiler, shutil.which(os.getenv('NODE') or 'node')
 
 
+def blender():
+    """(Blender, Node) when both are there for pictures of photo quality, or None."""
+    try:
+        return bake.program('blender', 'BLENDER', *bake.BLENDER), bake.program('node', 'NODE', *bake.NODE)
+    except bake.BakeError:
+        return None
+
+
+def engine_for(asked=None):
+    """Which renderer draws: the one asked for, or Blender when it is installed."""
+    if asked not in (None, PHOTO, QUICK):
+        raise RenderError(f'Unknown renderer {asked!r}. Use {PHOTO} or {QUICK}.')
+    if asked == PHOTO and not blender():
+        raise RenderError('Pictures of photo quality need Blender 5, which is free, and Node.js. Install Blender from blender.org, then try again.')
+    return asked or (PHOTO if blender() else QUICK)
+
+
 def missing():
     """What has to be installed before rooms can be rendered, or ''."""
+    if blender():
+        return ''
     compiler, node = tools()
     if not node:
         return 'Rendering needs Node.js. Install it from nodejs.org, then try again.'
@@ -191,41 +245,76 @@ def missing():
     return ''
 
 
-def run(m, out, rooms=(), still=True, panorama=False, width=1280, samples=16, job=None):
+def run(m, out, rooms=(), still=True, panorama=False, width=1280, samples=None, job=None, engine=None):
+    """Draw the rooms into out. engine: PHOTO, QUICK, or None for the best one this computer has. Every shot tells which drew it."""
     job = job or jobs.Job()
-    shots = cameras(m, rooms, still, panorama, width, samples)
+    by = engine_for(engine)
+    shots = cameras(m, rooms, still, panorama, width, samples or SAMPLES[by])
+    samples = samples or SAMPLES[by]
+    if by == QUICK and samples > 512:
+        raise RenderError('Without Blender, use 1 to 512 samples.')
     compiler, node = tools()
-    if not (compiler or tracer()) or not node:
+    if by == PHOTO:
+        program, node = blender()
+    elif not (compiler or tracer()) or not node:
         raise RenderError('Rendering requires Node.js and a C++17 compiler. Set NODE and CXX to their executable paths.')
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
         def invoke(*args, line=None):
-            code, _, errors = job.run(args, line, folder)
+            code, said, errors = job.run(args, line, folder)
             if code:
-                raise RenderError(f'{args[0]} exited with {code}. {errors[-1000:]}')
+                raise RenderError(f'{Path(args[0]).name} exited with {code}. {(errors or said)[-1000:]}')
+            return said
         job.at(0, 'Preparing the model')
-        binary = tracer() or folder/('trace.exe' if os.name == 'nt' else 'trace')
-        if not tracer():
-            invoke(Path(compiler).absolute(), '-O3', '-std=c++17', '-pthread', HERE/'trace.cpp', '-o', binary)
         scene = dict(floors=[web.data(f, m.floors) for f in m.floors], models=models.used(m.floors))
         (folder/'scene.json').write_text(json.dumps(scene, allow_nan=False), encoding='utf-8')
         invoke(Path(node).absolute(), HERE/'export.js')
-        write_job(folder, m)
         out.mkdir(parents=True, exist_ok=True)
-        # Reuse one scratch image even for a full building at 4K.
-        for i, shot in enumerate(shots):
-            job.stretch(.04 + .96*i/len(shots), .04 + .96*(i+1)/len(shots))
-            job.at(0, shot['name'] + (' · 360°' if shot['pano'] else '') + (f' · picture {i+1} of {len(shots)}' if len(shots) > 1 else ''))
-            rows = lambda text, height=shot['height']: job.at(.92*int(text.split()[1])/height) if text.startswith('ROW ') else None
-            with (folder/'camera.txt').open('w', encoding='utf-8') as file:
-                print(shot['width'], shot['height'], samples, int(shot['pano']), *shot['position'], *shot['direction'], file=file)
-            invoke(binary, line=rows)
-            job.at(.92)
-            image = develop(folder/'frame.raw', shot, m.lighting.get('exposure', 1))
-            if shot['pano']:
-                image.save(out/shot['filename'], quality=95, subsampling=0, xmp=panorama_xmp(*image.size))
-            else:
-                image.save(out/shot['filename'])
+        title = lambda i, shot: shot['name'] + (' · 360°' if shot['pano'] else '') + (f' · picture {i+1} of {len(shots)}' if len(shots) > 1 else '')
+        if by == PHOTO:
+            write_photo(folder, m, shots, samples)
+            at = [0]
+
+            def line(text):                                # PHOTO shot 2, PHOTO exposed after its small first picture, then Sample 12/128 from a Blender that says so
+                if text.startswith('PHOTO shot '):
+                    at[0] = int(text.split()[2])
+                    job.stretch(.04 + .96*at[0]/len(shots), .04 + .96*(at[0]+1)/len(shots))
+                    job.at(0, title(at[0], shots[at[0]]))
+                elif text == 'PHOTO exposed':
+                    job.at(.1)
+                elif found := re.search(r'Sample (\d+)/(\d+)', text):
+                    job.at(.1 + .87*int(found[1])/int(found[2]))
+            said = invoke(program, '-b', '--factory-startup', '--python-exit-code', '1', '-P', HERE/'blender_render.py', '--', folder, line=line)
+            if 'PHOTO done' not in said:
+                raise RenderError('Blender stopped before the pictures were made. ' + said[-1000:])
+            if 'PHOTO device CPU' in said: print('  no graphics chip found for Blender, so the pictures were made on the processor')
+            for i, shot in enumerate(shots):
+                with Image.open(folder/f'shot-{i}.png') as image:
+                    image = image.convert('RGB')
+                    if shot['pano']:
+                        image.save(out/shot['filename'], quality=95, subsampling=0, xmp=panorama_xmp(*image.size))
+                    else:
+                        image.save(out/shot['filename'])
+        else:
+            binary = tracer() or folder/('trace.exe' if os.name == 'nt' else 'trace')
+            if not tracer():
+                invoke(Path(compiler).absolute(), '-O3', '-std=c++17', '-pthread', HERE/'trace.cpp', '-o', binary)
+            write_job(folder, m)
+            # Reuse one scratch image even for a full building at 4K.
+            for i, shot in enumerate(shots):
+                job.stretch(.04 + .96*i/len(shots), .04 + .96*(i+1)/len(shots))
+                job.at(0, title(i, shot))
+                rows = lambda text, height=shot['height']: job.at(.92*int(text.split()[1])/height) if text.startswith('ROW ') else None
+                with (folder/'camera.txt').open('w', encoding='utf-8') as file:
+                    print(shot['width'], shot['height'], samples, int(shot['pano']), *shot['position'], *shot['direction'], view.SENSOR/shot['lens'], shot['shift'], file=file)
+                invoke(binary, line=rows)
+                job.at(.92)
+                image = develop(folder/'frame.raw', shot, m.lighting.get('exposure', 1))
+                if shot['pano']:
+                    image.save(out/shot['filename'], quality=95, subsampling=0, xmp=panorama_xmp(*image.size))
+                else:
+                    image.save(out/shot['filename'])
+        for shot in shots: shot['engine'] = by
         gallery(m.name, out, shots)
     return shots
 

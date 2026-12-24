@@ -35,7 +35,7 @@ so does a tour or a built file that you open. Closing the window quits the app.
 - A download asks where to save it. Web addresses open in your browser, and **File → Open in Browser** shows Studio there too.
 - If Studio ever stops while your plan has changes, the plan stays on screen: choose **Export YAML** to keep them. The Windows app
   does the same.
-- Room pictures work at once. The tour check needs Google Chrome, and realistic light needs [Blender](https://www.blender.org) 5.
+- Room pictures work at once. With [Blender](https://www.blender.org) 5 installed they have the quality of a photo, and realistic light needs it too. The tour check needs Google Chrome.
 - Publishing to GitHub and the other options of `build.py` need the folder version below.
 
 **The Windows app** (Windows 10 or 11, 64-bit) is an installer of about 110 MB. Open it and follow the steps. It needs no administrator. Studio opens in the app's own
@@ -82,9 +82,10 @@ On a Mac, starting Studio once also does the two `uv` steps.
 
 Optional: the tour check needs a browser (`.venv/bin/playwright install chromium`, or Chrome). Baking indirect light needs
 Blender 5 and Node; if they are not found, set `BLENDER` or `NODE` to their full path. The VR test server needs openssl.
-Still and panorama rendering needs Node and a C++17 compiler such as Clang or GCC. On macOS, install
-the Xcode Command Line Tools with `xcode-select --install`. Set `CXX` to the compiler's executable path
-if it is outside your PATH. Rendering uses the CPU and runs independently of the Blender bake.
+Still and panorama rendering needs Node, and Blender 5 or a C++17 compiler. With Blender the pictures have the quality of
+a photo and are made on the graphics chip. Without it the renderer that comes along draws them on the processor: it needs
+a compiler such as Clang or GCC. On macOS, install the Xcode Command Line Tools with `xcode-select --install`. Set `CXX` to
+the compiler's executable path if it is outside your PATH.
 Reading the sizes written on a picture needs RapidOCR, about 165 MB with what it uses:
 `uv pip install --python .venv/bin/python rapidocr-onnxruntime==1.4.4`. It reads on this computer and sends nothing.
 Developed on macOS. Every pull request is also tested on Windows. On Linux, only the [team server](#run-it-for-your-team) has been tried.
@@ -1298,7 +1299,8 @@ Open the project in Studio and choose **Renders & 360°** in the sidebar.
     .venv/bin/python build.py lagoon-apartment --studio
 
 Select a room or **Every room**, a format and a quality level. **Start** uses your current edits.
-Start with **Preview** to check framing. High quality panoramas can take more than ten minutes each. You can go on
+With Blender a picture takes about 10 seconds at **Standard** and about a minute at **High** (on an M5 Pro). Without Blender,
+start with **Preview** to check the framing: high quality panoramas can then take more than ten minutes each. You can go on
 editing meanwhile, and **Stop** ends it without keeping anything. Studio makes one set of pictures or light at a time.
 The pictures also go into the project's `output/renders/` folder, except for the examples. **Open gallery** lets you look around and
 download each original image. **Save gallery** keeps the images and viewer in one
@@ -1307,25 +1309,44 @@ in an offline editor, export YAML first and run Studio with `--draft FILE`.
 
 For a batch or a higher resolution, use the command line.
 
-    .venv/bin/python build.py lagoon-apartment --render --panorama --room "Living room" --render-width 1536 --render-samples 40
+    .venv/bin/python build.py lagoon-apartment --render --panorama --room "Living room" --render-width 1920 --render-samples 256
 
 - `--render` makes 16:9 perspective PNGs. `--panorama` makes 2:1 equirectangular
   JPEGs with GPano metadata. Use either option or both.
 - Repeat `--room` for more rooms, or omit it to render every room on every floor.
-  Each view uses the room's checked `stand` position and faces its `look` point.
-  The camera sits 1.5 m above the floor where ceiling height permits.
-- Width defaults to 1280 pixels. Use an even value from 160 to 4096. Samples
-  default to 16 per pixel. Use 4 for framing and 40 or more to reduce grain.
+- Width defaults to 1280 pixels. Use an even value from 160 to 4096.
   Doubling width roughly quadruples render time at the same sample count.
+- Blender draws the pictures when it is installed. Samples default to 128 per pixel, up to 4096: 32 is enough to check the
+  framing, 256 or more is for print. `--render-with quick` uses the renderer that comes along all the same. Its samples
+  default to 16, up to 512: use 4 for framing and 40 or more to reduce grain.
 - Open `output/renders/gallery.html` and drag or use the arrow keys to turn.
   Scroll to zoom. Without WebGPU or WebGL 2 the viewer shows the flat panorama. A draft
   build writes to `output/draft/renders/`. The gallery lists the latest batch.
 
-The renderer traces direct and bounced light through the tour geometry, including
-placed models, glass, stair openings, sloped ceilings and rooms open to the floor above. It uses the plan's lighting and surface
-settings. Materials are approximations. The view beyond the windows is a neutral
-sky and ground gradient. A panorama lets you turn at a fixed point. Use the
-interactive tour to walk between viewpoints.
+**Where the camera stands.** As a photographer would, the camera of a picture backs into the corner from which it shows the
+most of the room: its floor, its furniture and its windows, with no open door or furniture right in front of the lens. In an
+entry or a passage, which has little of its own to show, it looks into the home. It stands 1250 mm above the floor and stays
+level, so that walls come out upright, and its lens is wide in a small room (17 mm) and longer in a large one (24 mm). To
+choose yourself, give the room a `camera`. Every part of it is optional, and what you leave out is still chosen for you:
+
+```yaml
+rooms:
+  - name: Living room
+    rects: [[200, 4500, 4700, 10000]]
+    camera: {at: [4400, 9700], look: [1500, 6000], height: 1100, lens: 28}
+```
+
+- `at` is where it stands and `look` a point it faces, both on the plan in mm.
+- `height` is above the floor, 300 to 3000 mm.
+- `lens` is in mm as on a full-frame camera, 12 to 50: a small number shows more of the room and stretches what is near.
+
+A panorama is taken where a visitor of the tour stands: at the room's `stand`, 1.5 m above the floor, facing its `look`.
+
+**What the pictures show.** The same model as the tour, with its placed models, glass, stair openings, sloped ceilings and
+rooms open to the floor above, in the plan's `lighting`: the sun, the light of the sky and every lamp, with the light they
+throw on to other surfaces. Each picture is exposed for its room, as a photographer would, and `exposure` makes all of them
+lighter or darker. Materials are approximations: a colour, a pattern, and how much it shines. Beyond the windows there is
+a sky and flat ground. A panorama lets you turn at a fixed point. Use the interactive tour to walk between viewpoints.
 
 ### Generate, download and share a tour
 

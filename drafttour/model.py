@@ -27,7 +27,7 @@ KEYS = dict(
           'context services fittings finishes wall_finishes stairs lifts', wall='path thickness height', stairs='at up shape turn width leave',
     door='at line thickness hinge swing slide fold double inset outside glass', window='at line thickness sill head glazed joints', hood='at sill head',
     partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs computer drawers lamp angle model above fronts left right island depth tall_depth corner splashback handles plinth under_lights top_panel', fitting='type at line length height along width depth drop surface material form shine tone', service='type at line label height count amps',
-    room='name rects shape size floor ceiling label label_height pin stand look short brightness photo balcony railing_height', railing='line path type height', dim='across down between offset line from mm suffix tour_only', label='text at height to',
+    room='name rects shape size floor ceiling label label_height pin stand look short brightness photo balcony railing_height camera', camera='at look height lens', railing='line path type height', dim='across down between offset line from mm suffix tour_only', label='text at height to',
     context='lines rects arcs', reference='image mm_per_px origin_px', start='at look', wall_finish='room line kind color from to pattern image scale rotation glow face')
 
 
@@ -770,6 +770,13 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             point(o, key, w, key == 'stand')
         if o.get('photo') is not None and (not isinstance(o['photo'], str) or not o['photo'].strip()):
             bad.append(f'{w}: photo has to be the name of a picture in the project folder')
+        shot = o.get('camera')                              # for the picture of the room: where the camera stands, where it looks, how high, which lens
+        if shot is not None and keys(shot, 'camera', f'{w}.camera'):
+            for key in ('at', 'look'):
+                point(shot, key, f'{w}.camera', key == 'at')
+            for key, low, high in (('height', 300, 3000), ('lens', 12, 50)):
+                if key in shot and not (number(shot[key]) and low <= shot[key] <= high):
+                    bad.append(f'{w}.camera.{key}: expected {low} to {high}{" mm above the floor" if key == "height" else " mm, as on a full-frame camera"}')
         if o.get('shape'):                                 # any outline, for rooms with walls at an angle
             if not isinstance(o['shape'], list) or len(o['shape']) < 3 or not all(nums(p, 2, w) for p in o['shape']): bad.append(f'{w}: shape needs three or more [x, d] points'); continue
             free_form = Polygon(o['shape'])
@@ -817,7 +824,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if not isinstance(o.get('brightness', 1), (int, float)) or not .3 <= o.get('brightness', 1) <= 3: bad.append(f'{w}: brightness must be between 0.3 and 3 (1 is normal)'); continue
         m.rooms.append(NS(name=str(o['name']), rects=rs, free_form=free_form, polys=[[list(p) for p in o['shape']]] if free_form else [[[a, b], [c1, b], [c1, e], [a, e]] for a, b, c1, e in rs], size=size, box=[round(B[2] - B[0]), round(B[3] - B[1])], area=round(U.area / 1e6, 2),
                           tile=o.get('floor', 'tile' if deck or sky else None) == 'tile', outdoor=bool(deck) or sky, sky=sky, railing=(deck, o.get('railing_height', railings.HEIGHT)) if deck in railings.TYPES else None, label=o.get('label', str(o['name']).upper()), label_height=o.get('label_height', 220),
-                          pin=o.get('pin', c), stand=o.get('stand', c), look=o.get('look'), U=U, over=over, heights=(m.ceiling, m.ceiling), short=str(o['short']) if o.get('short') else None, brightness=o.get('brightness', 1), photo=o.get('photo')))
+                          pin=o.get('pin', c), stand=o.get('stand', c), look=o.get('look'), U=U, over=over, heights=(m.ceiling, m.ceiling), short=str(o['short']) if o.get('short') else None, brightness=o.get('brightness', 1), photo=o.get('photo'), camera=o.get('camera') or {}))
     # railings: on the open sides of balconies, then the ones the plan draws
     m.railings = []
     stands = [[[a, b], [c, b], [c, e], [a, e]] for a, b, c, e in m.walls + [[x - cw / 2, d - cl / 2, x + cw / 2, d + cl / 2] for x, d, cw, cl in m.columns]] + [railings.band(q[:2], q[2:], t) for q, t in m.slants]

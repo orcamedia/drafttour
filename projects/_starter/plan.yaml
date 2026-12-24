@@ -116,6 +116,7 @@ items:
 # items:       - {type: sofa, at: [1000, 1000, 3000, 1900], face: down, angle: 45}   # degrees clockwise around its middle
 # rooms:       - {name: Study, shape: [[200, 200], [4000, 200], [4000, 3000], [2000, 5000], [200, 5000]]}    # instead of rects
 # rooms:       - {name: Study, photo: photos/study.jpg, ...}   # your own photo of the room, only for the client packet
+# rooms:       - {name: Study, camera: {at: [3500, 400], look: [800, 2600], height: 1250, lens: 24}, ...}   # for the rendered picture of the room. Each part is optional: what is left out is chosen
 # dimensions:  - {between: [0, 3000, 2000, 5000], mm: 2828, offset: -700}            # offset: how far to the side it is drawn
 
 # ---------- Rooms with their own ceiling. Add ceiling to a room. Walls, lamps, the walk and the room schedule follow

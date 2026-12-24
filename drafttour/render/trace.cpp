@@ -225,13 +225,10 @@ int main(){
     build(0,int(tris.size()));
     int w,h,samples,pano;
     V origin,forward;
+    float wide,shift;                                  // the picture's width at a distance of 1, and how far the lens is moved up, in widths
     ifstream camera("camera.txt");
-    if(!(camera>>w>>h>>samples>>pano>>origin>>forward))return 8;
+    if(!(camera>>w>>h>>samples>>pano>>origin>>forward>>wide>>shift))return 8;
     V right=unit(cross(forward,{0,1,0})),up=cross(right,forward);
-    if(!pano){
-        forward=unit(forward-up*.13f);
-        up=cross(right,forward);
-    }
     vector<Pixel> pixels(w*h);
     atomic<int> row{0};
     auto render=[&](){
@@ -243,7 +240,7 @@ int main(){
                 for(int i=0;i<samples;i++){
                     float u=(x+rnd())/w-.5f,v=.5f-(y+rnd())/h;
                     V d=pano?(forward*cosf(2*pi*u)+right*sinf(2*pi*u))*cosf(pi*v)+up*sinf(pi*v)
-                            :unit(forward+right*(2.15f*u)+up*(2.15f*v*h/w));
+                            :unit(forward+right*(wide*u)+up*(wide*(v*h/w+shift)));
                     Pixel g;
                     pixel.light=pixel.light+trace(origin,d,g)*(1.f/samples);
                     pixel.albedo=pixel.albedo+g.albedo*(1.f/samples);
