@@ -485,6 +485,41 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_low_walls(self):
+        """Low walls lowers the walls of the tour and leaves the furniture, the window and the curtains as tall as they are, with either way of drawing."""
+        from test_low_walls import ROOM
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'tour.html'
+            web.write(model.parse(ROOM, root / 'examples/room.yaml'), html)
+            browser = launch(runtime, drawn=True)
+            for query in ('?renderer=webgl', ''):
+                with self.subTest(query=query):
+                    errors = []
+                    page = browser.new_page(viewport=dict(width=1100, height=760))
+                    page.on('pageerror', lambda error: errors.append(str(error)))
+                    page.goto(html.as_uri() + query)
+                    page.evaluate('window.tourReady')
+                    page.wait_for_function('!!window.__kit')
+                    whole = page.evaluate('__kit.lowered()')
+                    self.assertEqual((whole['at'], whole['lowered']), ([], 0))
+                    page.check('#tLow')
+                    low = page.evaluate('__kit.lowered()')
+                    self.assertEqual(low['at'], [900])
+                    self.assertGreater(low['lowered'], 3)                            # walls, the door, the glass partition and the finish on a wall
+                    self.assertGreater(low['kept'], 3)
+                    self.assertEqual(low['lowered'] + low['kept'], whole['kept'])
+                    self.assertGreater(low['top'], 2000)                             # the cupboard and the curtains, to their tops
+                    page.click('#mWalk', timeout=30000)
+                    page.wait_for_function('__kit.lowered().at.length === 0')        # inside, every wall has its height
+                    page.click('#m3d')
+                    page.wait_for_function('__kit.lowered().at[0] === 900')
+                    page.uncheck('#tLow')
+                    self.assertEqual(page.evaluate('__kit.lowered()'), whole)
+                    self.assertEqual(errors, [])
+                    page.close()
+            browser.close()
+
     def test_materials(self):
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
