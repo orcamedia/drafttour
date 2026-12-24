@@ -1274,6 +1274,17 @@ tour, lighting bake and still renderer. No model file is required. These are vis
 layouts with fixed fronts. Check actual construction, room clearances and sloped
 ceilings separately.
 
+### Make a TV wall
+
+**TV wall**, below Custom furniture, makes a whole television wall in one go: paint, a reeded panel with a round corner on each
+side, a cabinet with round ends, the television, wall lights, and a vase and a bowl. Choose the room and the wall, then set the widths,
+the size of the television, the colours and which pieces you want. The picture shows the wall as you look at it. It goes on any
+straight wall with 2400 mm or more free of doors and windows. In a room of one rectangle it can add an LED ceiling with spots over the wall.
+Lights that Studio placed by itself in that room make way for them, and lights you placed stay.
+
+Open **TV wall** again on the same wall to resize it or change its colours. Every piece is an ordinary one, so you can also select
+it and change it on its own. One Undo takes the whole wall away. The [example](examples/tv-wall.yaml) shows what it writes.
+
 ### Price furniture and estimate project costs
 
 Open **Project estimate** in the editor. Enter prices in your project currency.
