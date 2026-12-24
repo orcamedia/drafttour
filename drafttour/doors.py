@@ -10,8 +10,9 @@ from shapely.geometry import LineString
 KINDS = dict(wall='hangs on the face of the wall', pocket='slides into the wall', panel='glass panels inside the opening')
 
 
-def slide(kind, at, v, s, firsts, double, glass):
-    """s: the side it hangs on. firsts: for each leaf, whether it slides to the top or left end."""
+def slide(kind, at, v, s, firsts, double, glass, panels=2, tracks=2):
+    """s: the side it hangs on. firsts: for each leaf, whether it slides to the top or left end.
+    panels, tracks: of glass panels, on each side. All but tracks - 1 of them stay shut, and the others slide in front of the last of those."""
     a, b = (at[1], at[3]) if v else (at[0], at[2])
     lo, hi = (at[0], at[2]) if v else (at[1], at[3])
     mid, half, sign = (lo + hi) / 2, (hi - lo) / 2, sum(s)
@@ -35,11 +36,13 @@ def slide(kind, at, v, s, firsts, double, glass):
             leaf(u - n * (long - 100), -22, long, (u, 0))
             out['back'].append(rect(u - n * (long - 100), u, -half, half))
         else:                                              # half of it stays shut, the other half slides in front of that
-            w = long / 2 + 20
-            leaf(u, -44, w, (u, -44), True)
-            leaf(u + n * 60, 0, w, (u + n * (long / 2), 0))
-            out['block'].append(rect(u, u + n * (w + 60), -half, half))
-            tail, tip = long * .95, long / 2 + 130
+            p, still = long / panels, panels - tracks + 1
+            w, back = p + 20, -22 * tracks
+            gone = (still - 1) * p if still > 1 else 0      # whole numbers stay whole, so that plans of before keep their light
+            for i in range(still): leaf(at_ := u + n * i * p if i else u, back, w, (at_, back), True)
+            for j in range(1, tracks): leaf(u + n * (gone + 60 * j), back + 44 * j, w, (u + n * (still - 1 + j) * p, back + 44 * j))
+            out['block'].append(rect(u, u + n * (gone + w + 60 * (tracks - 1)), -half, half))
+            tail, tip = long * .95, min(still * p + 60 * tracks + 10, long * .9)
         x, y, c = u + n * tip, u + n * tail, n * 70
         out['arrow'] += [[*pt(y, 0), *pt(x, 0)], [*pt(x, 0), *pt(x + c, 50)], [*pt(x, 0), *pt(x + c, -50)]]
     if kind == 'wall':

@@ -17,7 +17,7 @@ from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 from shapely.prepared import prep
 
-from . import brand, curtains, lifts, railings, schedule, stairs
+from . import brand, curtains, lifts, openings, railings, schedule, stairs
 from .symbols import SYMBOLS
 
 SQFT = 10.7639
@@ -239,7 +239,10 @@ def draw(ax, f, units, rows):
     for w in f.windows:
         P, (a, b, c, e) = turned(w.pose), w.at
         ax.add_patch(Flat([P(a, b), P(c, b), P(c, e), P(a, e)], closed=True, fc=GLASS, zorder=7, **edge))
-        strokes([[P((a + c) / 2, b), P((a + c) / 2, e)] if w.v else [P(a, (b + e) / 2), P(c, (b + e) / 2)]], 7.1, GLASS_LINE, .5)
+        if w.design:
+            glass, moves = openings.lines(w)
+            strokes([[P(*p) for p in l] for l in glass], 7.1, GLASS_LINE, .5); strokes([[P(*p) for p in l] for l in moves], 7.1, tint(WALL, .4), .35)
+        else: strokes([[P((a + c) / 2, b), P((a + c) / 2, e)] if w.v else [P(a, (b + e) / 2), P(c, (b + e) / 2)]], 7.1, GLASS_LINE, .5)
     for q, turn in f.curtains: strokes(curtains.lines(q, turn), 7.2, MUTED, .4)
     for p in f.partitions:                                 # glass walls and cabins
         P, (a, b, c, e), half = turned(p.pose), p.line, max(p.thickness / 2, 12)
