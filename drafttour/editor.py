@@ -51,7 +51,7 @@ def write(m, out, studio=None, home=None, profile=None):
                 custom=custom, catalog={**models.LIBRARY, **{k: dict(type='box', group='Imported') for k in custom}},
                 brand=firm.public(m.brand), firm=firm.public(profile or {}))
     data['cabinetRules'] = dict(limits=cabinets.LIMITS, split=cabinets.SPLIT, towers=cabinets.TOWERS, colours=cabinets.COLOURS, filler=cabinets.FILLER, boards=cabinets.BOARDS, hob=cabinets.HOB, joined=cabinets.JOINED)
-    data['furnitureRules'] = dict(limits=parametric.LIMITS, families=parametric.FAMILIES, finishes=parametric.FINISHES)
+    data['furnitureRules'] = dict(limits=parametric.LIMITS, families=parametric.FAMILIES, finishes=parametric.FINISHES, door=parametric.DOOR)
     data['floorKeys'] = model.KEYS['floor'].split()
     if options:
         data['designs'] = options

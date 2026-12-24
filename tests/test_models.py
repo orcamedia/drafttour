@@ -10,7 +10,7 @@ import zlib
 from pathlib import Path
 import numpy as np
 import yaml
-from drafttour import model, models, packs, web
+from drafttour import editor, model, models, packs, web
 from drafttour.symbols import SYMBOLS
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -130,6 +130,37 @@ class ModelTests(unittest.TestCase):
         self.assertEqual([round(i.at[2] - i.at[0]), round(i.at[3] - i.at[1])], [987, 820])
         self.assertEqual(self.load().warnings, [])
         self.assertIn('stretched', str(self.load(at=[1500, 3000, 3500, 3600]).warnings))
+
+    def test_bed_on_the_plan(self):
+        """A newer bed of the library is its mattress on the plan. Its covers hang past that in 3D only, so they are in nobody's way."""
+        i = self.load(type='bed', model='queen_bed', at=[4000, 3000]).items[0]
+        self.assertEqual((i.w, i.l, i.opts['past']), (1499, 2060, [183, 182]))
+        drawn = self.load(type='bed', model='queen_bed', at=[3250, 2000, 4750, 4000])            # as on a drawing: 1500 by 2000
+        self.assertNotIn('item 1', str(drawn.warnings)); self.assertEqual(web.data(drawn)['items'][0]['past'], [183, 182])
+        self.assertIn('use king_bed: its mattress is 1800 wide', str(self.load(type='bed', model='queen_bed', at=[3100, 2000, 4900, 4000]).warnings))
+        old = self.load(type='bed', model='double_bed', at=[4000, 3000]).items[0]                # as it always was: as large as its covers
+        self.assertEqual((old.w, old.l), (1959, 2248)); self.assertNotIn('past', old.opts)
+        for name in ('small_double_bed', 'queen_bed', 'king_bed'):
+            wide, _, long = models.plan_size(name, models.read(models.find(name, None)))
+            self.assertLess(abs(wide - models.LIBRARY[name]['mattress']), 2, name); self.assertLess(abs(long - 2060), 2, name)
+
+    @unittest.skipUnless(shutil.which('node'), 'Node is needed to place the models')
+    def test_covers_hang_past_the_place(self):
+        js = """const {placed}=require('./drafttour/viewer/things.js'),M={bed:{size:[1865,1050,2242]}};
+          console.log(JSON.stringify([placed({model:'bed',w:1499,l:2060,past:[183,182]},M),placed({model:'bed',w:1865,l:2242},M),placed({model:'bed',w:749.5,l:2060,past:[183,182]},M)].map(q=>q[0])))"""
+        new, old, half = json.loads(subprocess.run(['node', '-e', js], capture_output=True, text=True, encoding='utf-8', check=True, cwd=ROOT).stdout)
+        self.assertEqual((old['s'], old['z']), ([1, 1, 1], 0))                                  # without past: as before
+        self.assertEqual([round(v, 3) for v in new['s']], [1, 1, 1]); self.assertEqual(new['z'], .091)      # its head stays at the head of its place
+        self.assertEqual(round(half['s'][0], 3), .5)
+
+    @unittest.skipUnless(shutil.which('node'), 'Node is needed for the editor')
+    def test_editor_places_a_bed_alike(self):
+        self.raw['items'] = [dict(type='bed', model='queen_bed', at=[4000, 3000], face='right'), dict(type='bed', model='double_bed', at=[4000, 1200], face='down')]
+        plan = self.home / 'plan.yaml'; plan.write_text(yaml.safe_dump(self.raw), encoding='utf-8')
+        m = model.load(plan); editor.write(m, self.home / 'editor.html')
+        ours, old = web.data(m, m.floors)['items']
+        got = json.loads(subprocess.check_output(['node', ROOT / 'tests/editor.cjs', self.home / 'editor.html', 'beds'], text=True, timeout=45))
+        self.assertEqual(got, dict(x=ours['x'], d=ours['d'], w=ours['w'], l=ours['l'], turn=ours['turn'], past=ours['past'], box=[2060, 1499], old=[old['w'], old['l']]))
 
     def test_page(self):
         m = self.load()

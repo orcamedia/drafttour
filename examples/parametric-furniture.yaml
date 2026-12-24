@@ -40,3 +40,9 @@ items:
     material: char
     height: 420
     parametric: {panel: 28, leg: 45, inset: 40}
+  - type: cupboard                # a wardrobe: a door in each column, on a plinth as high as feet
+    at: [4400, 4250, 5750, 4850]
+    face: up
+    material: white
+    height: 2300
+    parametric: {panel: 18, columns: 3, feet: 80}
