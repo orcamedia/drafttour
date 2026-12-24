@@ -8,6 +8,22 @@ function setLampSurface(material,intensity){
   material.emissiveIntensity=3.5*intensity;
 }
 
+// The glow of hidden strips on a ceiling, for a view without baked light: brightest at the strip, fading to nothing.
+function haloMesh(T,halos){
+  const spots=[],colors=[],n=8;
+  for(const {p:[a,b,c,d],c:tint} of halos){
+    const at=(u,v)=>[0,1,2].map(k=>(a[k]+(b[k]-a[k])*u)*(1-v)+(d[k]+(c[k]-d[k])*u)*v);
+    for(let i=0;i<n;i++)for(const [u,j] of [[0,i],[1,i],[1,i+1],[0,i],[1,i+1],[0,i+1]]){
+      spots.push(...at(u,j/n));colors.push(...tint.map(v=>v*(1-j/n)**2));
+    }
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(spots,3));
+  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  return new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}));
+}
+const setHalo=(material,intensity)=>material.color.setScalar(.75*Math.min(1.5,intensity));
+
 // A shade of fabric or glass keeps its own colour and is lit from inside while the lamp is on.
 function setLampShade(material,intensity){
   material.emissive.copy(material.color).multiply({r:1,g:.86,b:.66});

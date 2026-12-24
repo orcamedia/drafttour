@@ -1117,13 +1117,13 @@ The editor keeps wall finishes and renames them with their room. It does not sho
 
 Choose **Services** beside **Dimensions** in the editor. Select a floor, then show all systems
 together or filter to one. Tap a tool and then the plan. For a route, tap both endpoints.
-Tap opposite corners for a light panel. Track and cove runs follow the nearest horizontal
+Tap opposite corners for a light panel or an LED ceiling. Track and cove runs follow the nearest horizontal
 or vertical axis. Escape or **Cancel placement** discards a pending line.
 
 - **Electrical** includes outlets, switches, distribution boards, data points and cable routes.
 - **Plumbing** includes water points, drains, valves, hot and cold supplies and waste routes.
-- **Lighting** shows the current ceiling lights. Add downlights, pendants, tracks, coves
-  or panels. Select a pendant to change its length, height or orientation.
+- **Lighting** shows the current ceiling lights. Add downlights, pendants, tracks, coves,
+  panels, [LED ceilings and floating lights](#ceilings-with-hidden-light). Select a pendant to change its length, height or orientation.
 - **Mechanical** has AC units and air ducts.
 - **Structure** has beams under the ceiling.
 
@@ -1175,6 +1175,29 @@ A `duct`, `pipe` or `tray` takes `width`, `drop` (from the ceiling to its top) a
 Left out, a duct is 300 mm wide and hangs 100 mm down, a pipe 60 and 60, a tray 300 and 250.
 `depth` makes a duct rectangular. The build warns when one hangs lower than 2000 mm above the floor.
 Where two ducts or two pipes of the same size end at the same point and turn, the corner is closed.
+
+#### Ceilings with hidden light
+
+An **LED ceiling** is a lowered ceiling with a light strip behind its edge. Tap two opposite corners of the room.
+Its shape is a **lowered border** around a raised middle, or a **lowered panel** with light all round it. Set how wide
+the border is and how far it drops. Downlights, tracks and pendants that you place under the lowered part hang from it.
+
+A **floating light** is a long body on thin wires. Tap both ends. It shines up at the ceiling, down, or both ways.
+Set its width, its thickness and how far its top hangs below the ceiling.
+
+Both have a warm, neutral or cool light. In Walk and in a tour without baked light, the glow on the ceiling is a simple one.
+Build with `--bake` for the real spread of the light. The build warns when a lowered ceiling covers the top of a door or a window.
+
+```yaml
+fittings:
+  - {type: led_ceiling, at: [150, 150, 5400, 6850], width: 700, drop: 200}            # a border around the room
+  - {type: led_ceiling, at: [6200, 900, 9000, 4200], form: panel, tone: neutral}      # a panel in the middle
+  - {type: floating, line: [7000, 700, 7000, 6300], width: 260, depth: 90, drop: 500, shine: both}
+```
+
+Left out, a border is 500 mm wide and drops 150 mm, and a floating light is 200 mm wide, 100 mm thick and hangs 400 mm down, shining up.
+`tone` is `warm`, `neutral` or `cool`, `shine` is `up`, `down` or `both`, and `material` is a color of the palette.
+In the DXF they are on **E-LIGHT**. See the [example with both](examples/ceiling-lights.yaml).
 
 A `beam` takes `width`, `depth`, `drop` and `material` too. It is 200 mm wide, as deep as it is wide and right
 under the ceiling until the plan says otherwise. With a `drop` and a `material` it is also the header over a
@@ -1690,7 +1713,7 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 - Put `~` before any room side that was scaled from an image, so it is shown as approximate.
 - Mark furniture that is not on the client's plan with `added: true`. It stays off the CAD drawing.
 - Ceiling fittings are placed automatically. To design them, use `fittings` (track, pendant, downlight, panel, cove,
-  aircon); the starter file shows each one. For a ceiling without tiles it can also hold what hangs in the open: `duct`,
+  aircon, led_ceiling, floating); the starter file shows each one. For a ceiling without tiles it can also hold what hangs in the open: `duct`,
   `pipe` and `tray`, and an aircon with `drop`. Once you write `fittings`, list the lights too, because nothing is placed
   automatically any more.
 - Set the look with `palette` and `sun`, and lift a dark room with `brightness`. The starter file explains them.

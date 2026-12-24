@@ -26,7 +26,7 @@ KEYS = dict(
     floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions items rooms labels dimensions '
           'context services fittings finishes wall_finishes stairs lifts', wall='path thickness height', stairs='at up shape turn width leave',
     door='at line thickness hinge swing slide fold double inset outside glass', window='at line thickness sill head glazed joints', hood='at sill head',
-    partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs computer drawers lamp angle model above fronts left right island depth tall_depth corner splashback handles plinth under_lights top_panel', fitting='type at line length height along width depth drop surface material', service='type at line label height count amps',
+    partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs computer drawers lamp angle model above fronts left right island depth tall_depth corner splashback handles plinth under_lights top_panel', fitting='type at line length height along width depth drop surface material form shine tone', service='type at line label height count amps',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness photo', dim='across down between offset line from mm suffix tour_only', label='text at height to',
     context='lines rects arcs', reference='image mm_per_px origin_px', start='at look', wall_finish='room line kind color from to pattern image scale rotation glow face')
 
@@ -49,9 +49,12 @@ SERVICES = {
 POINTS = {'height': (0, 6000, ('outlet', 'switch', 'board', 'data', 'tap', 'drain', 'valve')), 'count': (1, 6, ('outlet', 'switch', 'data')), 'amps': (1, 125, ('outlet',))}
 # Services in the open under a ceiling without tiles, and beams: name, group on the drawings, code, then width and drop in mm when the plan gives none
 EXPOSED = {'duct': ('Air duct', 'Mechanical', 'AD', 300, 100), 'pipe': ('Pipe', 'Plumbing', 'PP', 60, 60), 'tray': ('Cable tray', 'Electrical', 'CT', 300, 250),
-           'beam': ('Beam', 'Structure', 'BM', 200, 0)}
-FITTINGS = dict(track='line', cove='line', pendant='at', downlight='at', aircon='at', panel='at', **dict.fromkeys(EXPOSED, 'line'))   # what each ceiling fitting needs
-LIGHTS = ('track', 'cove', 'pendant', 'downlight', 'panel')
+           'beam': ('Beam', 'Structure', 'BM', 200, 0), 'floating': ('Floating light', 'Lighting', 'FL', 200, 400)}
+# A lowered ceiling with light behind its edge: around the room, or a panel that floats in the middle. Then the light of a strip, its first the usual one
+LED = dict(name='LED ceiling', code='LC', width=500, drop=150, forms=('border', 'panel'), middle=400, least=600)
+SHINES, TONES = ('up', 'down', 'both'), ('warm', 'neutral', 'cool')
+FITTINGS = dict(track='line', cove='line', pendant='at', downlight='at', aircon='at', panel='at', led_ceiling='at', **dict.fromkeys(EXPOSED, 'line'))   # what each ceiling fitting needs
+LIGHTS = ('track', 'cove', 'pendant', 'downlight', 'panel', 'floating', 'led_ceiling')
 
 MATERIALS = re.findall(r"(\w+): \{ c: '#", (Path(__file__).parent / 'viewer/scene.js').read_text(encoding='utf-8'))
 
@@ -268,14 +271,33 @@ def _parse_design(raw, path, home=None):
     return m
 
 
+def under_led(m, warn):
+    """What hangs from the lowered part of an LED ceiling starts there. As underLed in editor/ceilings.js."""
+    for q in (f for f in m.fittings if f['type'] == 'led_ceiling'):
+        x0, y0, x1, y1 = q['at']; k = q.get('width', 0)
+        whole = box(*q['at']); low = whole.difference(box(x0 + k, y0 + k, x1 - k, y1 - k)) if q['form'] == 'border' else whole
+        heights = {round(ceilings.high(m, *p)) for p in ((x0 + 5, y0 + 5), (x1 - 5, y0 + 5), (x1 - 5, y1 - 5), (x0 + 5, y1 - 5), ((x0 + x1) / 2, (y0 + y1) / 2))}
+        if len(heights) > 1: warn.append(f'LED ceiling at {x0:g}, {y0:g}: the ceiling above it is not level, so it is drawn under its lowest part')
+        top = q.get('top', m.ceiling)
+        for word, high, o in [('door', m.door_height, d) for d in m.doors] + [('window', w.head, w) for w in m.windows]:
+            if top - q['drop'] < high - 1 and shape_of(o).buffer(100).intersection(low).area > 20000: warn.append(f'LED ceiling at {x0:g}, {y0:g}: its underside is {top - q["drop"]:g} high and covers the top of a {word}, which is {high:g} high')
+        for f in m.fittings:
+            if f['type'] in ('led_ceiling', 'cove', 'beam', 'duct', 'pipe', 'tray') or f.get('top', m.ceiling) != top: continue
+            spots = [f['at'][:2]] if len(f.get('at', ())) == 2 else [f['line'][:2], f['line'][2:]] if 'line' in f else [f['at'][:2], f['at'][2:]]
+            if all(low.covers(Point(p)) for p in spots):
+                f['top'] = round(top - q['drop'], 1)
+                if f['type'] == 'pendant': f['height'] = min(f.get('height', 1950), f['top'] - 150)
+
+
 def low_hung(m):
     """Warnings for what hangs in the open too low to walk under. Asked once every floor is read: a room open to the floor above has its ceiling up there."""
     for f in m.fittings:
         if 'drop' not in f: continue
-        thick = {'tray': 70, 'aircon': 210, 'track': 170}.get(f['type']) or f.get('depth', f['width'])      # a track with its spots
+        thick = {'tray': 70, 'aircon': 210, 'track': 170, 'led_ceiling': 0}.get(f['type'])      # a track with its spots
+        if thick is None: thick = f.get('depth', f.get('width'))
         low = f.get('top', m.ceiling) - f['drop'] - thick
         if low < 2000:
-            yield (f'{EXPOSED[f["type"]][0].lower() if f["type"] in EXPOSED else "track light" if f["type"] == "track" else "air conditioner"} at {", ".join(f"{v:g}" for v in (f.get("line") or f["at"])[:2])}: '
+            yield (f'{EXPOSED[f["type"]][0].lower() if f["type"] in EXPOSED else "track light" if f["type"] == "track" else "LED ceiling" if f["type"] == "led_ceiling" else "air conditioner"} at {", ".join(f"{v:g}" for v in (f.get("line") or f["at"])[:2])}: '
                    f'its underside is {low:g} mm above the floor. People need 2000 mm to walk under it')
 
 
@@ -1026,19 +1048,35 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         need = FITTINGS.get(str(o['type']))
         if not need: bad.append(f'{w}: unknown type "{o["type"]}". Available: {", ".join(FITTINGS)}'); continue
         if o.get(need) is None: bad.append(f'{w} ({o["type"]}): "{need}" is missing'); continue
-        if not nums(o[need], 4 if need == 'line' or o['type'] == 'panel' else 2, f'{w} ({o["type"]})'): continue
+        if not nums(o[need], 4 if need == 'line' or o['type'] in ('panel', 'led_ceiling') else 2, f'{w} ({o["type"]})'): continue
         if need == 'line' and (o['line'][0] != o['line'][2] and o['line'][1] != o['line'][3] or o['line'][2] < o['line'][0] or o['line'][3] < o['line'][1]):
             bad.append(f'{w}: the line must run straight, from left to right or from top to bottom'); continue
         if o.get('along', 'across') not in ('across', 'down'): bad.append(f'{w}: along must be across or down'); continue
         t, hangs = o['type'], {}                           # sizes of what hangs in the open
-        for k, most, fits in (('width', 3000, t in EXPOSED), ('depth', 2000, t in ('duct', 'beam')), ('drop', 3000, t in EXPOSED or t in ('aircon', 'track')), ('material', 0, t in EXPOSED)):
+        for k, most, fits in (('width', 3000, t in EXPOSED or t == 'led_ceiling'), ('depth', 2000, t in ('duct', 'beam', 'floating')), ('drop', 3000, t in EXPOSED or t in ('aircon', 'track', 'led_ceiling')), ('material', 0, t in EXPOSED or t == 'led_ceiling')):
             if k not in o: continue
-            if not fits: bad.append(f'{w} ({t}): {k} is for {"a duct or a beam" if k == "depth" else "a duct, pipe, tray or beam" + (", and a track or an air conditioner that hangs down" if k == "drop" else "")}')
+            if not fits: bad.append(f'{w} ({t}): {k} is for {"a duct, a beam or a floating light" if k == "depth" else "a duct, pipe, tray or beam, a floating light or an LED ceiling" + (", and a track or an air conditioner that hangs down" if k == "drop" else "")}')
             elif k == 'material':
                 if o[k] not in MATERIALS: bad.append(f'{w} ({t}): unknown material "{o[k]}". Available: {", ".join(MATERIALS)}')
             elif not number(o[k]) or not (0 if k == 'drop' else 10) <= o[k] <= most: bad.append(f'{w} ({t}): {k} must be between {0 if k == "drop" else 10} and {most} mm')
             hangs[k] = o[k]
         if t in EXPOSED: hangs = dict(width=EXPOSED[t][3], drop=EXPOSED[t][4]) | hangs
+        for k, words, fits in (('form', LED['forms'], ('led_ceiling',)), ('shine', SHINES, ('floating',)), ('tone', TONES, ('floating', 'led_ceiling'))):
+            if k not in o: continue
+            if t not in fits: bad.append(f'{w} ({t}): {k} is for {" or ".join(fits)}')
+            elif o[k] not in words: bad.append(f'{w} ({t}): {k} must be {", ".join(words[:-1])} or {words[-1]}')
+            hangs[k] = o[k]
+        if t == 'floating':
+            hangs.setdefault('depth', 100)
+            if number(hangs['width']) and number(hangs['depth']) and number(hangs['drop']) and not (hangs['width'] >= 60 and hangs['depth'] >= 30 and hangs['drop'] >= 50): bad.append(f'{w} ({t}): width must be 60 or more, depth 30 or more, and drop 50 or more')
+        if t == 'led_ceiling':
+            hangs = dict(drop=LED['drop'], form='border') | hangs; border = hangs['form'] == 'border'
+            if border: hangs.setdefault('width', LED['width'])
+            elif 'width' in o: bad.append(f'{w} ({t}): width is for a border. A panel is as large as its at')
+            x0, y0, x1, y1 = o['at']; need_ = 2 * hangs['width'] + LED['middle'] if border and number(hangs['width']) else LED['least']
+            if min(x1 - x0, y1 - y0) < need_: bad.append(f'{w} ({t}): at must be left, top, right, bottom and at least {need_:g} each way' + (', so that a raised middle of 400 is left between its borders' if border else ''))
+            if number(hangs['drop']) and not 80 <= hangs['drop'] <= 1000: bad.append(f'{w} ({t}): drop must be from 80 to 1000 mm')
+            if border and number(hangs['width']) and hangs['width'] < 200: bad.append(f'{w} ({t}): width must be 200 or more, for the strip behind its edge')
         if 'surface' in o:                                 # a downlight that sits on the ceiling, as under a slab: the height of its can
             if t != 'downlight' or not number(o['surface']) or not 20 <= o['surface'] <= 300: bad.append(f'{w} ({t}): surface is for a downlight, the height of its can from 20 to 300 mm')
             hangs['surface'] = o['surface']
@@ -1084,6 +1122,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if top != m.ceiling: f['top'] = top
         if f['type'] == 'pendant' and f.get('height', 1950) > top - 150: f['height'] = top - 150
         m.hung.append((f, mid))
+    under_led(m, warn)
     if raw.get('fittings') is None: m.fittings = [f for f in m.fittings if f['type'] == 'pendant' or f.get('top', m.ceiling) > 2000]
     tilted = [p for d in m.dims if d.free for p in d.free]
     written = [p for t in m.labels for p in (t.at, t.to) if p]   # notes outside the building are on the sheet too
