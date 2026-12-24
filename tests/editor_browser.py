@@ -3476,6 +3476,9 @@ class EditorBrowser(unittest.TestCase):
             page.click('#walk')
             page.wait_for_function('walking && !walkTimer')
             self.assertEqual(page.evaluate('scene.userData.materials.filter(m=>m.userData.patterned).map(m=>!!m.map)'), [True])     # the leaves are on the walls
+            page.click('#layer-wallfinish')                    # and Walk follows a finish that is changed meanwhile
+            page.evaluate("edit(()=>{plan.wall_finishes[0]={...plan.wall_finishes[0],color:'#ff0000'};})")
+            page.wait_for_function("!walkTimer && scene.userData.materials.some(m=>m.color.getHexString()==='ff0000')")
             self.assertEqual(errors, [])
             browser.close()
 
