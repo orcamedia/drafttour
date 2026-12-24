@@ -106,7 +106,10 @@ function wallFinishRuns(cap=Infinity,list=plan.wall_finishes||[]){
     const {f}=q, room=plan.rooms.find(r=>String(r.name)===String(f.room));
     if(!room||!wallFinishKind(f)){q.note=room?'This kind of finish is not known':'There is no room called '+f.room;continue;}
     const low=f.from??0, high=Math.min(f.to??M.ceil,cap);
-    if(f.line){
+    const curve=f.line&&curveUnder(f.line);
+    if(curve&&f.glow){q.note='A glow goes on a straight wall';continue;}
+    if(curve) q.lines=curveLines(curve,f.line,wfRoomLines(room));
+    else if(f.line){
       const a=f.line.slice(0,2), b=f.line.slice(2), long=Math.hypot(b[0]-a[0],b[1]-a[1]), way=[(b[0]-a[0])/long,(b[1]-a[1])/long];
       if(!(long>=10)){q.note='Its two ends need to be apart';continue;}
       let n=f.face&&unit[f.face];

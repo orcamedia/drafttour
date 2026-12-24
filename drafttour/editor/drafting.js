@@ -6,7 +6,7 @@ function wallAxis(w){
 }
 function wallBox(w){
   const [a,b]=w.path,t=w.thickness/2;
-  if(w.path.length!==2||w.height||gapTo(a,b)<=2*t)return w;
+  if(w.path.length!==2||w.bow||w.height||gapTo(a,b)<=2*t)return w;
   if(a[0]===b[0])return [a[0]-t,Math.min(a[1],b[1]),a[0]+t,Math.max(a[1],b[1])];
   if(a[1]===b[1])return [Math.min(a[0],b[0]),a[1]-t,Math.max(a[0],b[0]),a[1]+t];
   return w;
@@ -98,11 +98,13 @@ function reviseWall(i,replacement,original){
   const staged={walls:original.walls.slice(),doors:original.doors?.slice(),windows:original.windows?.slice()};
   for(const [j,w] of changed){
     const old=original.walls[j],from=wallAxis(old),to=wallAxis(w);
-    if(j!==i&&pieces(from).some(([p,q],n)=>{
-      const [a,b]=pieces(to)[n];
+    const legs=w=>pieces(w,w.path), wrong=isCurve(to)&&curveProblem(to);
+    if(wrong)return wrong;
+    if(j!==i&&legs(from).some(([p,q],n)=>{
+      const [a,b]=legs(to)[n];
       return dot([q[0]-p[0],q[1]-p[1]],[b[0]-a[0],b[1]-a[1]])<=0;
     }))return 'This move would reverse a connected wall.';
-    if(pieces(to).some(([a,b])=>gapTo(a,b)<(w.path?100:50)))return 'Keep adjacent wall ends apart.';
+    if(legs(to).some(([a,b])=>gapTo(a,b)<(w.path?100:50)))return 'Keep adjacent wall ends apart.';
     if((w.height??M.ceil)<M.ceil&&wallOpenings(original).some(o=>rides(old,o,original.walls)))return 'Use full height for walls with openings.';
     const delta=to.path[0].map((v,k)=>v-from.path[0][k]);
     const translates=!!w.path===!!old.path&&wallWidth(from)===wallWidth(to)&&
@@ -158,7 +160,7 @@ function joinStraight(o){
   const w=wallAxis(o.obj),[a,b]=w.path;
   for(const [i,other] of plan.walls.entries()){
     const v=wallAxis(other);
-    if(i===o.i||v.path.length!==2||wallWidth(v)!==wallWidth(w)||(w.height??M.ceil)!==(v.height??M.ceil))continue;
+    if(i===o.i||v.bow||v.path.length!==2||wallWidth(v)!==wallWidth(w)||(w.height??M.ceil)!==(v.height??M.ceil))continue;
     for(const [p,q] of [v.path,v.path.slice().reverse()]){
       const start=gapTo(a,p)<.1,end=gapTo(b,p)<.1;
       if(!start&&!end)continue;
@@ -175,14 +177,15 @@ function joinStraight(o){
 }
 function precisionFields(o,field){
   const w=wallAxis(o.obj),one=w.path.length===2,[a,b]=w.path,long=gapTo(a,b);
-  return (one?'<div class="row">'+field('s-long','Length',long)+field('s-angle','Angle °',heading(a,b))+'</div>':'')+
+  return curveFields(o,field)+(one?'<div class="row">'+field('s-long','Length',long)+field('s-angle','Angle °',heading(a,b))+'</div>':'')+
     '<div class="row">'+field('s-thick','Thickness',wallWidth(w))+field('s-height','Height',w.height??M.ceil)+'</div>'+
-    (one?'<div class="row">'+field('s-splitAt','From start',long/2)+'<button id="s-split">Split</button><button id="s-join">Join</button></div>':'')+
-    (o.points?'<button id="s-bend">Add bend</button>':'');
+    (one&&!w.bow?'<div class="row">'+field('s-splitAt','From start',long/2)+'<button id="s-split">Split</button><button id="s-join">Join</button></div>':'')+
+    (o.points&&!w.bow?'<button id="s-bend">Add bend</button>':'');
 }
 function wirePrecision(o,change){
   const w=wallAxis(o.obj),[a,b]=w.path;
   const revise=(original,next)=>reviseWall(o.i,o.points?next:wallBox(next),original);
+  wireCurve(o,change);
   if(w.path.length===2){
     const turn=(length,angle,original)=>length>=100&&length<=200000?
       revise(original,{...w,path:[a,polarEnd(a,length,angle)]}):'Use a length from 100 to 200000 mm.';
@@ -198,5 +201,5 @@ function wirePrecision(o,change){
     if(v===M.ceil)delete next.height;
     return revise(original,next);
   });
-  if(o.points)change('s-bend','onclick',addBend);
+  if(o.points&&!w.bow)change('s-bend','onclick',addBend);
 }

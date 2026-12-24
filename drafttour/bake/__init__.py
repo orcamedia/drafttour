@@ -26,7 +26,7 @@ HERE = Path(__file__).parent
 TOP = 3.2                                                  # brightest light that can be stored
 FLOOR = dict(day=.78, night=.5)                            # how bright the middle of the floor is shown
 NIGHT = dict(direct=0., sky=.02, warmth=0., softness=0.)   # no sun and a dark blue sky. The lamps are those of the plan
-GEOMETRY = 'X Y y ceil doorH outline floor roof plan fullWalls lowWalls columns solid leans windows hoods doors partitions items fittings palette sun stairs voids slab tops caps rises open lifts wallFinishes railings curtains'.split()
+GEOMETRY = 'X Y y ceil doorH outline floor roof plan fullWalls lowWalls columns solid leans windows hoods doors partitions items fittings palette sun stairs voids slab tops caps rises open lifts wallFinishes railings curtains curves'.split()
 
 
 # The basin and the toilet as scene.js drew them before December 2026. The light of a plan without either was baked with these lines in the file.
@@ -106,6 +106,7 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
     if not any('design' in w for w in plan['windows']) and not any('height' in d or 'look' in d for d in plan['doors']): drawn = re.sub(r'/\*design\*/.*?/\*endDesign\*/', '', drawn, flags=re.S)
     if not any('hatch' in w for w in plan['windows']): drawn = re.sub(r'/\*hatch\*/.*?/\*endHatch\*/', '', drawn, flags=re.S)      # no opening without glass
     if not any('arch' in o for o in plan['windows'] + plan['doors']): drawn = re.sub(r'/\*arch\*/.*?/\*endArch\*/', '', drawn, flags=re.S)
+    if not plan.get('curves'): drawn = re.sub(r'/\*curve\*/.*?/\*endCurve\*/', '', drawn, flags=re.S)
     if not plan.get('curtains'): drawn = re.sub(r'/\*curtains\*/.*?/\*endCurtains\*/\n?', '', drawn, flags=re.S)
     if not plan.get('railings'): drawn = re.sub(r'/\*rail\*/.*?/\*endRail\*/\n', '', drawn, flags=re.S)     # no balcony and no railing
     if not plan.get('lowWalls'):

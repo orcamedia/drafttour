@@ -133,7 +133,7 @@ give Claude a floor plan and ask for a 3D tour. Without Claude, write the projec
 ## Angled walls and several floors
 
 - **Angled walls:** give a wall as a `path` with a `thickness`, and the doors and windows in it as a `line`. Furniture
-  takes an `angle`, and a room with slanted sides a `shape`. A curved wall is a path with many points.
+  takes an `angle`, and a room with slanted sides a `shape`.
 - **Several floors:** list them under `floors`, lowest first, and add `stairs` (straight, L, U or spiral) or `lifts`. The tour gets a button
   for each floor. Visitors walk up the stairs, or tap them, and choose a floor in front of a
   lift. In VR, pointing at the stairs moves you to their other end, and pointing into a lift to its next floor.
@@ -486,6 +486,25 @@ In Studio, choose **Structure**:
 - **Line, Box and Arc around:** for what lies around the building. For an arc, tap the middle of its circle, then its two ends.
 
 Select a shape to drag it, drag its handles, type its place and size, duplicate it or delete it. Points snap to corners and edges of the plan; hold Alt to stop that.
+
+## Curved walls
+
+`bow` makes a wall with a path of two points part of a circle:
+
+```yaml
+walls:
+  - {path: [[4500, 75], [4500, 4000]], thickness: 120, bow: 900}
+```
+
+`bow` is how far the middle of the wall stands out from the straight line between its ends, in mm: at least 10, and at most half of its length,
+which is half a circle. It stands out to the right as you go from the first point to the second. With a number less than 0 it stands out to the left.
+
+Write the rooms beside it as if the wall were straight. Their edges, their areas and the finishes on the wall then follow the curve: paint, tiles,
+wallpaper, wood, slats, reeded panels and wall panels, on both sides. A few things stay straight: the outer walls of the building, a `glow` on a wall
+finish, and doors and windows. For a door beside a curve, end the curved wall there and go on with a straight one.
+
+In Studio, select a wall inside the building and choose **Curve this wall**. Drag the handle in its middle, or type **Curve depth** or **Radius**.
+**Other side** turns the curve over and **Straighten** takes it away. See [a room with a curved wall](examples/curved-wall.yaml).
 
 ## Arches and passages
 

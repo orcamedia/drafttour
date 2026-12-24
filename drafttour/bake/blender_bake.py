@@ -60,6 +60,13 @@ style = []
 mats = {k: material(k, linear(c)) for k, c in S['mats'].items()}
 
 # ---------- flat panels
+def rounded(ob, which, corners=4):
+    """Pieces of a curved wall take light as if they were round: their normals turn from one end to the other."""
+    if not any('bent' in P[k] for k in which) or corners != 4: return
+    n = [P[k]['bent'][a] if 'bent' in P[k] else P[k]['n'] for k in which for a in (0, 1, 1, 0)]
+    ob.data.normals_split_custom_set(W(np.array(n, float)).tolist())
+
+
 FULL = [[0, 0], [1, 0], [1, 1], [0, 1]]                                # its corners, or the part of it that is there
 P = S['panels']
 o, u, v, nrm = (np.array([p[k] for p in P]) for k in 'ouvn')
@@ -69,6 +76,7 @@ for g in {p['g'] for p in P}:
         if not i: continue
         q = np.stack([o[i] + u[i] * a[:, None] + v[i] * b[:, None] for a, b in np.array([P[k].get('cut', FULL) for k in i], float).transpose(1, 2, 0)], 1).reshape(-1, 3)
         ob = mesh(f'{g}-{mt}', W(q), np.arange(len(q)).reshape(-1, 4).tolist(), mats[mt])
+        rounded(ob, i, len(P[i[0]].get('cut', FULL)))
         if g == 'style': style.append(ob)
 size = S['size']
 img = {k: bpy.data.images.new(k, n, n, float_buffer=True, is_data=True) for k, n in (('atlas', size), ('floor', size), ('ceil', 1024))}
@@ -82,6 +90,7 @@ for k, p in enumerate(P):
         q.append(o[k] + u[k] * f(a, nu, iu) + v[k] * f(b, nv, iv) + nrm[k] * .002)
         t.append(((x + (b if turn else a) * w) / size, (y + (a if turn else b) * h) / size))
 atlas = measuring(mesh('atlas', W(np.array(q)), np.arange(len(q)).reshape(-1, 4).tolist(), material('m-atlas', (.8,) * 3, img['atlas']), t))
+rounded(atlas, range(len(P)))
 
 # ---------- small parts
 pos = np.fromfile(folder / 'pos.f32', np.float32).reshape(-1, 3)
