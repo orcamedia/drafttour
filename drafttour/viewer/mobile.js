@@ -6,7 +6,8 @@ function setupMobileWalk({ T, me, $, say, redraw, release, manual }) {
   motion.hidden = !(window.isSecureContext && orientation && navigator.maxTouchPoints);
   const label = (button, on, text) => {
     button.setAttribute('aria-pressed', String(on));
-    button.textContent = text;
+    button.setAttribute('aria-label', text);
+    button.setAttribute('data-tip', text);
   };
   function focus(on) {
     full = on;
@@ -58,7 +59,7 @@ function setupMobileWalk({ T, me, $, say, redraw, release, manual }) {
     previous = null;
     clearTimeout(timer);
     window.removeEventListener('deviceorientation', sample);
-    label(motion, false, 'Motion');
+    label(motion, false, 'Look around by turning the phone');
     centre.hidden = true;
   }
   motion.onclick = async () => {
@@ -68,7 +69,7 @@ function setupMobileWalk({ T, me, $, say, redraw, release, manual }) {
       if (orientation.requestPermission && await orientation.requestPermission() !== 'granted') throw Error();
       if (id !== generation) return;
       enabled = true;
-      label(motion, true, 'Motion on');
+      label(motion, true, 'Stop looking by turning the phone');
       centre.hidden = false;
       say('');
       window.addEventListener('deviceorientation', sample);

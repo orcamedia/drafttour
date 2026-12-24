@@ -426,7 +426,7 @@ In the editor, choose **Balconies** beside **Wall finishes**:
 
 ## Picture quality
 
-Visitors can set **Quality** below the picture. The choice is kept in their browser.
+Visitors can set the picture quality with the sliders icon below the picture. The choice is kept in their browser.
 
 - **Auto** (the start setting) is sharp. On a slow phone or computer it draws fewer pixels while the picture moves, and a
   sharp picture again as soon as it stands still. In a tour without baked light it can also use simpler shadows.
@@ -1658,8 +1658,9 @@ The Mac app shows Studio with Safari's engine, so run the same suite in it too:
 
 Choose **Walk inside**. Drag to look, tap the floor to walk there, or use both
 thumbs on the Walk and Look pads. Tap a door to open it or tap the mini map
-to jump to a spot. **Full view** hides the page controls and requests full
-screen where available. **Exit full view** brings back the room picker.
+to jump to a spot. The map button above the view hides the map and leaves only the
+name of the room; the browser remembers the choice. **Full view** hides the page controls
+and requests full screen where available. **Exit full view** brings back the room picker.
 
 On supported phones, open the tour over HTTPS and tap **Motion** to look around
 by turning the phone. Grant permission if prompted. **Level view** resets the

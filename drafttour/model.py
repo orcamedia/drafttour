@@ -378,7 +378,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         bad.append('doors_open: write true or false')
     stop()
     m = NS(name=str(raw['name']), doors_open=raw.get('doors_open', False), area=raw.get('area'), date=str(raw.get('date') or ''), path=path, warnings=warn,
-           accent=raw.get('accent', '#0a5fd0'), accent_dark=raw.get('accent_dark', '#7db4ff'), scale=raw.get('scale'),
+           accent=raw.get('accent', '#6f4a37'), accent_dark=raw.get('accent_dark', '#cfa587'), scale=raw.get('scale'),
            ceiling=raw.get('ceiling', 2700), door_height=raw.get('door_height', 2100), columns=[], doors=[], windows=[], hoods=[],
            partitions=[], items=[], rooms=[], dims=[], reference=raw.get('reference'), brand=mark)
     for c in ('accent', 'accent_dark'):
