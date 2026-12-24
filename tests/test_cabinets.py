@@ -37,13 +37,39 @@ class Cabinets(unittest.TestCase):
         """Hobs, hood, glass, shelves and the black fridge: what is allowed, and that a drawing keeps them."""
         path = ROOT / 'examples/kitchen-details.yaml'; m = model.parse(model.read_yaml(path.read_text(encoding='utf-8')), path); o = m.items[0].opts
         self.assertEqual(m.warnings, [])
-        self.assertEqual({u[2]['with'] for q in (o['units'], o['above'], o['left']['units']) for u in q if len(u) > 2 and 'with' in u[2]}, {k for v in cabinets.WITH.values() for k in v} - {'induction_hob', 'black_bottom_freezer'})
+        self.assertEqual({u[2]['with'] for q in (o['units'], o['above'], o['left']['units']) for u in q if len(u) > 2 and 'with' in u[2]}, {k for v in cabinets.WITH.values() for k in v} - {'induction_hob', 'black_bottom_freezer', 'framed_glass', 'black_oven'})
         self.assertEqual(set(models.used([m])), {'tall_oven', 'sink_unit', 'dishwasher'})      # the black fridge needs no model
         for name, options in cabinets.WITH.items():
             for extra in options: self.assertEqual(cabinets.written(cabinets.label([name, 700, {'with': extra}]).lower()), (name, f'{{unit: {name}, width: 700, with: {extra}}}'))
         for text, unit in (('with must be gas_hob or induction_hob', dict(unit='base_unit', **{'with': 'hood'})), ('hob needs a width of 500', dict(unit='base_unit', width=450, **{'with': 'gas_hob'})), ('cannot have with', dict(unit='sink_unit', **{'with': 'gas_hob'})),
                            ('cannot have doors', dict(unit='wall_unit', doors=2, **{'with': 'open_shelves'}))):
             with self.subTest(text=text), self.assertRaisesRegex(model.PlanError, text): self.plan(model=[unit], above=None)
+
+    def test_joinery_details(self):
+        """Drawers above doors, a niche, boards, framed glass and black ovens: what is allowed, and that a drawing keeps them."""
+        path = ROOT / 'examples/framed-kitchen.yaml'; m = model.parse(model.read_yaml(path.read_text(encoding='utf-8')), path); o = m.items[0].opts
+        self.assertEqual(m.warnings, []); self.assertEqual(set(models.used([m])), {'tall_oven', 'sink_unit'})      # boards need no model
+        self.assertEqual((o['units'][0], o['units'][-1], o['above'][0][2]), (['base_unit', 900, {'drawers': 2}], ['filler', 50, {}], {'height': 1000, 'niche': 250, 'with': 'framed_glass'}))
+        with tempfile.TemporaryDirectory() as folder:
+            cad.draw(m, Path(folder), 'kitchen'); text = str([i.extra for i in dxf.read(next(Path(folder).glob('*.dxf'))).items])
+        for u in o['units'] + o['above'] + o['left']['units'] + o['left']['above']:
+            if len(u) > 2: self.assertIn(cabinets.written(cabinets.label(u).lower())[1], text)
+        for text, change in (('from 10 to 150', dict(model=[dict(unit='filler', width=300)])), ('wall_filler belongs in above', dict(model=['wall_filler'], above=None)), ('side_panel belongs in model', dict(model=['base_unit'], above=['side_panel'])),
+                             ('from 1 to 2', dict(model=[dict(unit='base_unit', drawers=3)], above=None)), ('leaves less than 250', dict(model=['base_unit'], above=[dict(unit='wall_unit', niche=500)])), ('cannot have niche', dict(model=['base_unit'], above=[dict(unit='wall_unit', niche=200, **{'with': 'hood'})])),
+                             ('top_panel must be from 10 to 400', dict(top_panel=5)), ('higher than the ceiling', dict(top_panel=400))):
+            with self.subTest(text=text), self.assertRaisesRegex(model.PlanError, text): self.plan(**change)
+
+    @unittest.skipUnless(shutil.which('node'), 'Node is needed to draw the cabinets')
+    def test_joinery_is_drawn(self):
+        """Every piece stays inside its cabinet, the niche is open, and only a black oven is black."""
+        js = """const T=require('./drafttour/vendor/three.min.js'),{buildThings,cabinetBoxes}=require('./drafttour/viewer/things.js'),models=JSON.parse(require('fs').readFileSync(0)),bad=[];
+          for(const [name,more,h,l,top] of [['base_unit',{drawers:1},0,600,900],['base_unit',{drawers:2},0,600,900],['filler',{},0,600,900],['side_panel',{cap:90},2300,600,2390],['wall_filler',{cap:90},720,350,810],['wall_unit',{niche:200,with:'framed_glass'},900,350,900],['wall_unit',{niche:200,cap:90,lights:true},900,350,990],['wall_unit',{with:'framed_glass'},720,350,720]])
+            for(const w of name.startsWith('base')||name==='wall_unit'?[150,600,1200]:[10,50,150])for(const look of [{},{bare:true,plinth:180}]){let high=0;for(const [mat,a,b,c,d,e,f] of cabinetBoxes({name,w,h,l,...more,...look})){high=Math.max(high,d);if(!(a<b&&c<d&&e<f&&a>=-w/2-.01&&b<=w/2+.01&&c>=-8&&e>=-l/2-.01&&f<=l/2+.01))bad.push([name,w,mat,a,b,c,d,e,f]);
+              if(more.niche&&c<more.niche-5&&d>19&&f>0&&b-a>20&&mat!=='glow')bad.push(['closed niche',w,mat,a,b,c,d,e,f]);}if(Math.abs(high-top)>.01)bad.push([name,w,'reaches',high]);}
+          const oven=(made,handles)=>buildThings(T,{items:[{type:'kitchen',units:[['tall_oven',600,made],['oven_unit',600,made.with?made:undefined]],w:1200,l:600,x:0,d:0,turn:0,handles}]},models).map(t=>t.p).filter(p=>p.m>0&&p.c==='#b9bbbd').length;
+          console.log(JSON.stringify({bad:bad.slice(0,4),steel:[oven({}),oven({},'channel'),oven({with:'black_oven'}),oven({with:'black_oven'},'channel')].map(n=>n>0)}))"""
+        r = subprocess.run(['node', '-e', js], input=json.dumps(models.used([self.plan(model=['tall_oven', 'oven_unit'], above=None)])), capture_output=True, text=True, encoding='utf-8', cwd=ROOT)
+        self.assertEqual(r.returncode, 0, r.stderr[-800:]); self.assertEqual(json.loads(r.stdout), dict(bad=[], steel=[True, True, False, False]))
 
     def test_finish_settings(self):
         for text, change in (('handles must be bar or channel', dict(handles='knob')), ('plinth must be from 60 to 200', dict(plinth=300)), ('under_lights must be true', dict(under_lights='yes')), ('tall_depth is for a run with', dict(tall_depth=650))):

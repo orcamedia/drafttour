@@ -32,7 +32,7 @@ class Services(unittest.TestCase):
             data = json.loads(draft)
             self.assertEqual(ET.fromstring(data['sheet']).tag, '{http://www.w3.org/2000/svg}svg')
             m = model.parse(model.read_yaml(data['saved']), out/'plan.yaml')
-            self.assertEqual(m.services[0]['label'], 'C1 <test>')
+            self.assertEqual(m.services[0]['label'], 'C1 <test>'); self.assertEqual([m.services[0].get(k) for k in ('height', 'count', 'amps')], [450, 2, None])
             self.assertEqual(m.services[1]['line'], [500, 600, 1500, 800])
             hung = web.data(m, m.floors)['fittings']
             self.assertEqual(next(f for f in hung if f['type'] == 'pendant' and f.get('height') == 2150)['v'], 1)

@@ -1,0 +1,56 @@
+# A kitchen along one wall and an island with a sink, cabinets at its back, stools and a worktop down to the floor.
+# Its sockets and water points have a height, so they get a drawing of their own. In mm.
+name: Island kitchen
+ceiling: 2600
+outline: [[0, 0], [5600, 0], [5600, 5000], [0, 5000]]
+walls:
+  - [0, 0, 5600, 150]
+  - [0, 4850, 5600, 5000]
+  - [0, 150, 150, 4850]
+  - [5450, 150, 5600, 4850]
+doors:
+  - {at: [4300, 4850, 5200, 5000], swing: up, hinge: right, outside: true}
+windows:
+  - {at: [5450, 1500, 5600, 3400], sill: 900}
+rooms:
+  - {name: Kitchen, rects: [[150, 150, 5450, 4850]], pin: [2300, 4100], stand: [4900, 4300], look: [2200, 900]}
+items:
+  - type: kitchen
+    at: [150, 150, 4250, 750]
+    face: down
+    model:
+      - {unit: fridge, width: 700, height: 2600, with: black_bottom_freezer}
+      - {unit: tall_oven, height: 2600}
+      - {unit: drawer_unit, width: 900, with: induction_hob}
+      - {unit: base_unit, width: 1000}
+      - {unit: drawer_unit, width: 900}
+    above: [1300, {unit: wall_unit, width: 900, height: 1100, with: hood}, {unit: wall_unit, width: 1000, height: 1100}, {unit: wall_unit, width: 900, height: 1100}]
+    handles: channel
+    splashback: 600
+    fronts: &colours {base: "#5f6f64", tall: "#5f6f64", wall: "#ece7dc", worktop: "#e9e4da"}
+  - type: kitchen                                          # the island: at is around its whole worktop
+    at: [1000, 1850, 3560, 3100]
+    face: up                                               # the side with the sink looks at the wall
+    model: [dishwasher, {unit: sink_unit, width: 800}, {unit: drawer_unit, width: 600}, {unit: base_unit, width: 500}]
+    island:
+      model: [{unit: base_unit, width: 900}, {unit: drawer_unit, width: 700}, {unit: base_unit, width: 900}]
+      depth: 350                                           # the cabinets at the back
+      overhang: 300                                        # the worktop past them, for the stools
+      ends: waterfall
+    handles: channel
+    fronts: *colours
+  - {type: chair, model: bar_stool, at: [1650, 3200], face: up}
+  - {type: chair, model: bar_stool, at: [2280, 3200], face: up}
+  - {type: chair, model: bar_stool, at: [2910, 3200], face: up}
+services:
+  - {type: outlet, at: [500, 150], height: 480, label: Fridge}
+  - {type: outlet, at: [1150, 150], height: 2300, amps: 15, label: Oven}
+  - {type: outlet, at: [1900, 150], height: 600, amps: 32, label: Hob}
+  - {type: outlet, at: [2050, 150], height: 2100, label: Hood}
+  - {type: outlet, at: [2850, 150], height: 1200, count: 2}
+  - {type: switch, at: [4050, 150], height: 1200, label: Lights}
+  - {type: tap, at: [2650, 2400], height: 550, label: Cold}       # in the island, at the back of the sink cabinet
+  - {type: tap, at: [2500, 2400], height: 550, label: Hot}
+  - {type: drain, at: [2350, 2400], height: 400, label: Sink}
+  - {type: outlet, at: [3230, 2400], height: 400, label: Dishwasher}
+  - {type: outlet, at: [1450, 2790], height: 700, count: 2, label: Stools}

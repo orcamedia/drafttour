@@ -26,7 +26,7 @@ You write items in `plan.yaml`. DraftTour draws the cabinets, the worktop, the c
 | Table of an exact size | `type: table` with `parametric` |
 | Desk with drawers under one end | `type: desk` with `drawers: left` or `right`, and no `model` |
 | Row of steel lockers | `type: locker`, with `height` |
-| Kitchen island | No setting for it. A straight run that stands free, or a library island such as `lagoon_serving_island` |
+| Kitchen island | `type: kitchen` with `island`. For a ready-made one, a library island such as `lagoon_serving_island` |
 | The person's own or a maker's model | Their `.glb` in the project folder: `model: name.glb`. See the main [skill](../../../SKILL.md) |
 
 A list of units and `parametric` cannot be combined in one item.
@@ -41,7 +41,7 @@ Look at the plan and every elevation, enlarged. Before you write anything, note 
 4. where the wall cabinets end, the ceiling height, the plinth and the splashback
 5. handles, colours, lights under the wall cabinets, and the hob, oven and fridge
 
-Add up each wall and compare it with the room. Side panels and fillers of 18 to 100 mm have no unit of their own: add each to the cabinet beside it, and say so. The narrowest cabinet is 150.
+Add up each wall and compare it with the room. Write the boards between cabinets too: `filler` for a strip in the base run, `wall_filler` for one in `above`, and `side_panel` for a full-height board beside a fridge or a tower. The narrowest cabinet is 150.
 
 Turn the elevations into a plan with this table. `face` is the way the fronts look:
 
@@ -88,15 +88,18 @@ The units, and what `with` can add to them:
 
 | Unit | Settings | `with` |
 |---|---|---|
-| `base_unit` | `width` 150 to 1200, `doors` | `gas_hob`, `induction_hob` |
+| `base_unit` | `width` 150 to 1200, `doors`, `drawers` 1 or 2 side by side above the doors | `gas_hob`, `induction_hob` |
 | `drawer_unit` | `width` 150 to 1200, `drawers` 1 to 5 | `gas_hob`, `induction_hob` |
-| `wall_unit` | `width` 150 to 1200, `doors`, `height` 300 to 1500 | `glass_doors`, `open_shelves`, `hood` (a slim hood under a closed cabinet) |
+| `wall_unit` | `width` 150 to 1200, `doors`, `height` 300 to 1500, `niche` 100 to 600: open below the doors, a part of `height` | `glass_doors` (slim black frames), `framed_glass` (frames in the colour of the fronts), `open_shelves`, `hood` (a slim hood under a closed cabinet) |
 | `tall_unit` | `width` 150 to 1200, `doors`, `height` 1800 to 3600 | |
 | `fridge` | `width` 585 to 1350, `height` | `black_doors` (two tall doors), `black_bottom_freezer`. Without it: steel |
-| `tall_oven` | `width` 390 to 900, `height` from 2220 | |
-| `sink_unit`, `oven_unit`, `dishwasher`, `washing_machine` | `width` 390 to 900 | |
+| `tall_oven` | `width` 390 to 900, `height` from 2220 | `black_oven` |
+| `oven_unit` | `width` 390 to 900 | `black_oven` |
+| `filler`, `wall_filler` | `width` 10 to 150, normally 50. `wall_filler` also has `height`, and stands in `above` | |
+| `side_panel` | `width` 10 to 150, normally 18, `height` 1800 to 3600 | |
+| `sink_unit`, `dishwasher`, `washing_machine` | `width` 390 to 900 | |
 
-`handles: channel` gives plain fronts without handles, and without it they have slim black bars. `plinth` is 60 to 200, normally 100.
+`handles: channel` gives plain fronts without handles, and without it they have slim black bars. `plinth` is 60 to 200, normally 100. `top_panel` is a board of 10 to 400 on top of the wall and tall cabinets, up to the ceiling. A `niche` cannot be combined with `open_shelves` or `hood`.
 
 The same with a side on the left, against the bottom wall of the page. The side stands on the right wall, and its list ends at the corner:
 
@@ -114,22 +117,41 @@ The same with a side on the left, against the bottom wall of the page. The side 
 - **Sides:** `left` is listed towards the corner, so its last unit stands at the corner. `right` starts at the corner. Each has its own `model` and `above`. Neither the corner nor its worktop is a unit: leave them out.
 - **Corners:** along each wall a corner takes the `depth` of the cabinets on the other wall plus 50; `tall_depth` does not count. An L with 1850 of units and a side of the normal depth needs 650 + 1850 = 2500 along the back wall. Set `corner` only when the drawing shows a wider one. It is then the same for every corner and along both walls.
 - **Depth:** `depth`, `tall_depth` and `corner` are for a kitchen with a side. A straight run is as deep as its `at`, normally 600.
-- **Up to the ceiling:** wall cabinets start at 1500, so their `height` is the ceiling minus 1500, at most 1500. Tall units, ovens and fridges get the height of the ceiling itself. The rest above an oven or a fridge becomes a cupboard.
+- **Up to the ceiling:** wall cabinets start at 1500, so their `height` is the ceiling minus 1500, at most 1500. With a `top_panel`, take that off as well. Tall units, ovens and fridges get the height of the ceiling itself. The rest above an oven or a fridge becomes a cupboard.
 - **Above:** put a gap over tall units, and over a window. A side with `overhang` cannot have `above`. A wall cabinet that reaches a corner is carried on into it, over the corner of the worktop. To keep that corner open, put a gap at that end of `above`: `0` when the cabinets above are as wide as the units below.
 - **Hob:** `with: gas_hob` or `induction_hob` needs a `base_unit` or `drawer_unit` of 500 or wider. `oven_unit` is low, with an oven and an induction hob on top. `tall_oven` is the tower, always with a microwave above the oven. Put the `hood` in the wall unit straight above, with the same width.
 - **Colours:** `fronts` colours this kitchen only. Take the colours from the drawing or a photo in even light, not from a part in shadow. Without `fronts` it follows the plan's `palette`.
 - **Lights:** `under_lights` lights the worktop only after `--bake` or in a photo render. A plan with a library lamp starts with its lamps off: add `lighting: {lamps: 1}`.
 
+An island is an item of its own. `at` is around its whole worktop, and `face` is the way its main units look:
+
+```yaml
+- type: kitchen
+  at: [2000, 2500, 4560, 3750]
+  face: up                                   # the side with the sink
+  model: [dishwasher, {unit: sink_unit, width: 800}, drawer_unit, {unit: base_unit, width: 500}]
+  island:
+    model: [{unit: base_unit, width: 900}, {unit: drawer_unit, width: 700}, {unit: base_unit, width: 900}]
+    depth: 350                               # the cabinets at the back
+    overhang: 300                            # the worktop past the back, for stools
+    ends: waterfall                          # or panel. Without it the ends are open
+```
+
+- **Its depth:** the `at` minus `overhang`, minus the cabinets at the back, is what the main units get: here 1250 - 300 - 350 = 600. There is no `depth` beside `island`.
+- **Its back:** `model` inside `island` is listed from left to right as you face the back. Both sides are as wide as the island, so make their totals equal. Leave `model` out for a closed back.
+- **Its ends:** `waterfall` takes 30 at each end, `panel` 20. Add that to the units: 2500 + 60 = 2560.
+- **Units:** only what fits under a worktop: `base_unit`, `drawer_unit`, `sink_unit`, `oven_unit`, `dishwasher`, `washing_machine` and `filler`. It has no `above`, `splashback` or `under_lights`.
+- **Stools** are items of their own, such as `{type: chair, model: bar_stool, at: [2600, 3850], face: up}`, half under the overhang. Allow 600 for each.
+- **Free floor:** about 1000 to 1200 between the island and the run, and 900 behind the stools.
+
 ### What cannot be made yet
 
 Say which of these the drawing has, and what you used instead:
 
-- a drawer above doors in one base unit, or a niche below a wall cabinet
-- glass doors with frames in the colour of the fronts: they are black
-- a gas hob above an oven, or black ovens
+- a gas hob above an oven
 - a worktop that is not at 900, wall cabinets that do not start at 1500, a different wall cabinet depth
 - corners that differ in size when `corner` is set, or that are not square
-- an island with an overhang
+- a hood above an island, a raised bar on it, or an overhang at its ends
 
 ## 4. Let the helper do the sums
 
@@ -173,5 +195,8 @@ Fix every error and read each `check:` line. Then look, do not trust the numbers
 1. The sheet, `output/name-floor-plan.png`: order, sink, hob, crosses on the tall units, doors that can open. Leave about 900 in front of the units and 1000 to 1200 between two runs, unless the drawing shows otherwise.
 2. The tour from the same place as the drawing's picture: set `stand` and `look` on the room, and compare them side by side. The pictures are in `output/check/`. The top-level `start` gives a second view. Do not judge colours there: the simple light washes them out.
 3. Finishes and lights, after the bake or in a photo: `--render --room "Kitchen"`. Baking needs Blender and Node. Bake again after any change to the cabinets.
+
+4. The cabinet list, `output/name-cabinet-list.csv` and `.pdf`: every cabinet with its mark and size, and the lengths of worktop and plinth. Compare its widths with the drawing. In Studio's **Project estimate**, **Price kitchens and fitted furniture by cabinet** prices the same cabinets.
+5. The elevations, `output/name-elevations.pdf` and `.dxf`: every wall from the front with sizes and the same marks. Compare them with the drawing wall by wall. When the drawing also gives sockets, switches or water points, add them under `services` (inside the floor, when the plan has floors), at the wall behind the cabinets: `{type: outlet, at: [500, 150], height: 480, label: Fridge}`. `height` is to the middle, so take half a box (43) off a height that the drawing measures to the top edge, and add half to a distance measured to the left edge. `count` is for boxes side by side, `amps` for a stronger outlet. Water points are `tap` and `drain`. They get their own drawing, `output/name-services.pdf`: compare it too. A point past the end of the cabinets is not on it.
 
 Tell the person what matches, what you measured or assumed, what could not be made, and that sizes must be checked on site before ordering. In Studio they can change the kitchen under **Edit cabinetry** and a `parametric` piece under **Edit custom furniture**.

@@ -48,17 +48,8 @@ def write(m, out, stem):
     """PDF and PNG of the schedule, plus a CSV of the same numbers. Extra sheets are numbered from 2."""
     lines, many = rows(m), len(m.floors) > 1
     pages = split(lines)
-    pdf = out / f'{stem}.pdf'
-    with matplotlib.rc_context({'pdf.fonttype': 42, 'font.family': 'sans-serif', 'font.sans-serif': ['Arial', 'Helvetica', 'DejaVu Sans']}):
-        with PdfPages(pdf, metadata={'Creator': 'DraftTour'}) as book:
-            for i, page in enumerate(pages, 1):
-                fig = sheet(m, page, lines, many, i, len(pages))
-                book.savefig(fig)
-                fig.savefig(out / (f'{stem}.png' if i == 1 else f'{stem}-{i}.png'))
-    old = len(pages) + 1
-    while (out / f'{stem}-{old}.png').exists():            # sheets of an earlier, longer schedule
-        (out / f'{stem}-{old}.png').unlink()
-        old += 1
+    figures = (sheet(m, page, lines, many, i, len(pages)) for i, page in enumerate(pages, 1))
+    pdf = book(figures, out, stem)
     with (out / f'{stem}.csv').open('w', newline='', encoding='utf-8-sig') as f:    # the mark tells Excel that accents are UTF-8
         w = csv.writer(f)
         w.writerow(['floor', 'room', 'across_mm', 'down_mm', 'across_approx', 'down_approx', 'across_ft', 'down_ft',
@@ -74,6 +65,20 @@ def write(m, out, stem):
     return pdf
 
 
+def book(figures, out, stem):
+    """All sheets in one PDF, and a picture of each. Extra pictures are numbered from 2."""
+    pdf, i = out / f'{stem}.pdf', 0
+    with matplotlib.rc_context({'pdf.fonttype': 42, 'font.family': 'sans-serif', 'font.sans-serif': ['Arial', 'Helvetica', 'DejaVu Sans']}):
+        with PdfPages(pdf, metadata={'Creator': 'DraftTour'}) as pages:
+            for i, fig in enumerate(figures, 1):
+                pages.savefig(fig)
+                fig.savefig(out / (f'{stem}.png' if i == 1 else f'{stem}-{i}.png'))
+    while (out / f'{stem}-{i + 1}.png').exists():          # sheets of an earlier, longer one
+        (out / f'{stem}-{i + 1}.png').unlink()
+        i += 1
+    return pdf
+
+
 def mark(mm, approx):
     return ('~' if approx else '') + ft_in(mm)
 
@@ -86,8 +91,8 @@ def ft_pair(r):
     return f"{mark(r['across'], r['across_approx'])}  ×  {mark(r['down'], r['down_approx'])}"
 
 
-def frame(m, what, n, pages):
-    """An empty A3 sheet with its heading, and what draws on it."""
+def frame(m, what, n, pages, area=True):
+    """An A3 sheet with its border, name and logo: (fig, ax, text, line, the firm's details)."""
     fig = Figure(figsize=(420 / 25.4, 297 / 25.4), dpi=200, facecolor='white')
     FigureCanvasAgg(fig)
     ax = fig.add_axes((0, 0, 1, 1))
@@ -111,23 +116,13 @@ def frame(m, what, n, pages):
     if m.date:
         text(m.date, 402, 274, 8, MUTED, ha='right')
     gross = sum(f.gross for f in m.floors)
-    text(f'Outline  {gross:.0f} sq m  /  {gross * SQFT:.0f} sq ft', 402, 262, 8, MUTED, ha='right')
+    if area: text(f'Outline  {gross:.0f} sq m  /  {gross * SQFT:.0f} sq ft', 402, 262, 8, MUTED, ha='right')
     line(18, 254, 402, 254, lw=.9)
-    return fig, ax, text, line
-
-
-def foot(m, text, line, notes):
-    """The small print at the bottom of a sheet."""
-    mark = getattr(m, 'brand', None) or {}
-    line(18, 36, 402, 36, RULE, .4)
-    notes = notes + brand.site_note(mark) + brand.wrap(mark.get('disclaimer', ''), 240)
-    step = 5.5 if len(notes) < 4 else min(4.5, 15.5 / (len(notes) - 1))
-    for i, s in enumerate(notes):
-        text(s, 18, 28 - step * i, 7, MUTED)
+    return fig, ax, text, line, mark
 
 
 def sheet(m, page, lines, many, n, pages):
-    fig, ax, text, line = frame(m, 'Room schedule', n, pages)
+    fig, ax, text, line, mark = frame(m, 'Room schedule', n, pages)
     gross = sum(f.gross for f in m.floors)
     cols = columns(many)
     y = 244
@@ -167,9 +162,18 @@ def sheet(m, page, lines, many, n, pages):
         text(f'{gross:.2f}', area_m[1], y, 8, MUTED, ha=area_m[2])
         text(f'{gross * SQFT:.1f}', area_f[1], y, 8, IMP, ha=area_f[2])
 
-    foot(m, text, line, ['Sizes marked ~ were scaled from the image, or are the overall extent of a room with no written size.',
-                         'Room areas are measured inside the walls. The outline is the outside of the building.'])
+    line(18, 36, 402, 36, RULE, .4)
+    notes = ['Sizes marked ~ were scaled from the image, or are the overall extent of a room with no written size.',
+             'Room areas are measured inside the walls. The outline is the outside of the building.']
+    foot(text, mark, notes)
     return fig
+
+
+def foot(text, mark, notes):
+    notes = notes + brand.site_note(mark) + brand.wrap(mark.get('disclaimer', ''), 240)
+    step = 5.5 if len(notes) < 4 else min(4.5, 15.5 / (len(notes) - 1))
+    for i, s in enumerate(notes):
+        text(s, 18, 28 - step * i, 7, MUTED)
 
 
 def wall_rows(m):
@@ -203,7 +207,7 @@ def walls(m, out, stem):
 
 
 def wall_sheet(m, page, lines, many, n, pages):
-    fig, ax, text, line = frame(m, 'Wall finishes', n, pages)
+    fig, ax, text, line, mark = frame(m, 'Wall finishes', n, pages)
     shift = 34 if many else 0
     cols = [('mark', 20, 'left', 'MARK', ''), *([('floor', 40, 'left', 'FLOOR', '')] if many else []), ('room', 44 + shift, 'left', 'ROOM', ''),
             ('finish', 124 + shift, 'left', 'FINISH', ''), ('color', 236, 'left', 'COLOUR', ''), ('height', 296, 'left', 'HEIGHT', 'mm above the floor'),
@@ -232,7 +236,8 @@ def wall_sheet(m, page, lines, many, n, pages):
         text('Total', cols[1][1], y - 2, 8, weight='bold')
         text(f'{total:.2f}', 372, y - 2, 8, ha='right', weight='bold')
         text(f'{total * SQFT:.1f}', 400, y - 2, 8, IMP, ha='right', weight='bold')
-    foot(m, text, line, ['Areas are of the finish itself, without doors and windows. Each mark is on the floor plan, beside the wall.',
+    line(18, 36, 402, 36, RULE, .4)
+    foot(text, mark, ['Areas are of the finish itself, without doors and windows. Each mark is on the floor plan, beside the wall.',
                          'Colours are a guide to the tone, not a paint reference.'])
     return fig
 
