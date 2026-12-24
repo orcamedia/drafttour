@@ -1665,7 +1665,7 @@ sheet at a round scale, for a listing or a sales sheet. Nothing has to be set fo
 - Each room has its name, its area and its size. The words keep clear of the furniture. In a room too small for them
   they get smaller, then the size and the area are left off.
 - Floors are boards, small tiles in a room with `floor: tile` and large tiles on balconies and terraces, in the colours
-  of `palette` and `finishes`. Furniture is drawn from above with a soft shadow.
+  of `palette` and `finishes`. Furniture is drawn from above with a soft shadow, also what is marked `added: true`.
 - Beside the plan are the logo and firm of `brand`, the name of the plan, its area, a table of the rooms with their
   sizes and areas (indoor rooms and balconies each with a total), a scale bar and your `disclaimer`.
 - With several floors there is a sheet for each, all at one scale.
@@ -1775,7 +1775,7 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 ## Rules worth keeping
 
 - Put `~` before any room side that was scaled from an image, so it is shown as approximate.
-- Mark furniture that is not on the client's plan with `added: true`. It stays off the CAD drawing.
+- Mark furniture that is not on the client's plan with `added: true`. It stays off the CAD drawing. The sales plan shows it.
 - Ceiling fittings are placed automatically. To design them, use `fittings` (track, pendant, downlight, panel, cove,
   aircon); the starter file shows each one. For a ceiling without tiles it can also hold what hangs in the open: `duct`,
   `pipe` and `tray`, and an aircon with `drop`. Once you write `fittings`, list the lights too, because nothing is placed

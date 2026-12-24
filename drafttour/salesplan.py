@@ -24,6 +24,7 @@ SQFT = 10.7639
 SCALES = [20, 25, 40, 50, 60, 75, 100, 125, 150, 200, 250, 300, 400, 500]
 VIEW = (14, 14, 292, 283)                                 # where the floor is drawn on the A3 sheet: left, bottom, right, top in mm
 SIDE = (304, 406)                                         # the column of words beside it
+NAME, WORDS, STEP = 7.6, 6.1, 3.2                         # a room's name and the lines under it, in points, and from line to line in mm
 INK, MUTED, RULE = '#1f1f1d', '#6a6862', '#d3d0c8'
 WALL, LOW, POST, SLAB = '#4b4945', '#c2beb5', '#32312e', '#ebe9e3'
 GLASS, GLASS_LINE = '#d6e4e9', '#6c8a96'
@@ -204,7 +205,7 @@ def draw(ax, f, units, rows):
 
     # furniture: rugs first, then each piece on a soft shadow
     drawn = []                                             # where furniture is, for the words to keep clear of
-    for i in sorted((i for i in f.items if not i.added and not i.hang), key=lambda i: i.type != 'rug'):
+    for i in sorted((i for i in f.items if not i.hang), key=lambda i: i.type != 'rug'):      # also what is marked added: true, which stays off the CAD drawing
         _, outline, detail = SYMBOLS[i.type](i.w, i.l, i.opts)
         t = math.radians(i.turn * 90 - i.angle)
         c, s = math.cos(t), math.sin(t)
@@ -288,7 +289,7 @@ def draw(ax, f, units, rows):
               for o in f.doors if not o.slide and not o.fold for k in o.leaves]
     screens = [(p.pose.poly if p.pose else lambda q: box(*q))([p.line[0] - 40, u, p.line[0] + 40, v] if p.v else [u, p.line[1] - 40, v, p.line[1] + 40]) for p in f.partitions for u, v in p.shown]
     stuff = drawn + swings + screens + [q.hole for q in f.stairs]
-    rugs = [i.area for i in f.items if i.type == 'rug' and not i.added]
+    rugs = [i.area for i in f.items if i.type == 'rug']
     blocked, clear = prep(unary_union(stuff).buffer(30)), prep(unary_union(stuff + [g.boundary.buffer(60) for g in rugs]).buffer(30))      # words lie on a rug or off it, not across its edge
     for r, (_, _, color) in zip(f.rooms, made):
         if not r.label: continue
@@ -296,15 +297,15 @@ def draw(ax, f, units, rows):
         widths = [wide(s, n == 0) for n, s in enumerate(words)]
         room = prep(r.U.buffer(-40))
         for k, n, shut in ((1, 3, clear), (.86, 3, clear), (1, 3, blocked), (.86, 3, blocked), (.86, 2, blocked), (.72, 2, blocked), (.72, 1, blocked), (.6, 1, blocked)):      # smaller, then fewer, until they fit
-            at = spot(r, max(w * (6.4 if j == 0 else 5.3) for j, w in enumerate(widths[:n])) * k + 60, n * 2.7 * k * scale + 40, room, shut)
+            at = spot(r, max(w * (NAME if j == 0 else WORDS) for j, w in enumerate(widths[:n])) * k + 60, n * STEP * k * scale + 40, room, shut)
             if at: break
         else:
             at = r.pin
         if any(g.contains(Point(at)) for g in rugs): color = RUG
         halo = [patheffects.withStroke(linewidth=1.7, foreground=color)]
-        step = 2.7 * k * scale
+        step = STEP * k * scale
         for j, s in enumerate(words[:n]):
-            ax.text(at[0], -at[1] + step * ((n - 1) / 2 - j), s, fontsize=(6.4 if j == 0 else 5.3) * k, fontweight='bold' if j == 0 else 'normal',
+            ax.text(at[0], -at[1] + step * ((n - 1) / 2 - j), s, fontsize=(NAME if j == 0 else WORDS) * k, fontweight='bold' if j == 0 else 'normal',
                     color=INK if j == 0 else tint(INK, .2), ha='center', va='center', zorder=10, path_effects=halo, clip_on=False)
     for l in f.lifts:
         ax.text(l.inside[0], -(l.inner[1] + l.inside[1]) / 2, 'LIFT', fontsize=5, color=MUTED, ha='center', va='center', zorder=10)

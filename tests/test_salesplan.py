@@ -21,7 +21,7 @@ PLAN = dict(
            dict(at=[2000, 4850, 2900, 5000], hinge='left', swing='up')],
     windows=[dict(at=[3500, 4850, 5500, 5000])],
     items=[dict(type='sofa', at=[1900, 2050, 4100, 2950]), dict(type='rug', at=[1500, 1500, 4500, 3500]), dict(type='wc', at=[8150, 400, 8850, 790], face='left'),
-           dict(type='plant', at=[500, 6400])],
+           dict(type='plant', at=[500, 6400], added=True)],           # not on the client's plan: off the CAD drawing, on the sales plan
     rooms=[dict(name='Living room', rects=[[150, 150, 6000, 4850]], size=[5850, 4700], pin=[3000, 2500]),
            dict(name='Bathroom', rects=[[6100, 150, 8850, 4850]], floor='tile'),
            dict(name='Balcony', rects=[[60, 5000, 8940, 6940]], balcony='glass')])
