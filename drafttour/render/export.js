@@ -5,6 +5,10 @@ const build = require('../viewer/scene.js'), {ownItems, buildThings, cabinetLigh
 const {floors, models} = JSON.parse(fs.readFileSync('scene.json', 'utf8'));
 const out = fs.openSync('vertices.bin', 'w'), materials = [], lights = [];
 const buffer = new Float32Array(9 * 16384);
+// What a thing is made of when its name says it: a material of the scene, or the colour of the plan that a part of a model takes.
+// looks.py has the pattern, the relief and the shine of each.
+const LOOK = {fabric:'fabric', linen:'linen', leather:'leather', stone:'stone', oak:'grain'}, WALL = /^wf(\d+)(f?)$/;
+const CLOTH = ['fabric', 'linen'];                         // with a picture of its own it is still cloth, and shines as cloth does
 let offset = 0;
 function flush() {
   fs.writeFileSync(out, buffer.subarray(0, offset));
@@ -13,15 +17,20 @@ function flush() {
 for (const floor of floors) {
   const scene = build(T, {...floor, items:ownItems(floor.items, floor.doors, floor.doorH)});
   const elevation = floor.y / 1000, ids = new Map();
-  function material(name, spec) {
-    if (!ids.has(name)) {
-      const base = scene.MATS[name] || {}, finish = floor.finishes[name];
-      // boards on the floor, but plain grain on the timber of furniture and doors
-      const m = spec || {color:finish?.color || base.c, kind:finish?.kind || (base.t==='wood'?'grain':base.t) || (name==='floor'?'wood':name),
-        r:base.r, m:base.m, scale:finish?.scale, rotation:finish?.rotation, image:finish?.image};
-      ids.set(name, materials.push(m) - 1);
+  // box: on a solid thing the pattern is laid on from the six sides, as its faces have no measure of their own
+  function material(name, spec, box) {
+    const key = box ? name+' box' : name;
+    if (!ids.has(key)) {
+      const base = scene.MATS[name] || {}, wall = WALL.exec(name), on = wall && floor.wallFinishes[+wall[1]];
+      const finish = floor.finishes[name] || (on && !wall[2] && on.finish) || null;         // of the level, or of one wall
+      // boards on the floor, but plain grain on the timber of furniture and doors. On a wall: paint, or the battens and reeds that stand out from it
+      const kind = finish?.kind || (on ? (wall[2] ? (on.kind==='panels'?'plain':'grain') : on.kind==='paint'?'plaster':'plain')
+        : LOOK[name] || (base.t==='wood'?'grain':base.t) || (name==='floor'?'wood':name));
+      const m = spec || {color:finish?.color || base.c, kind, r:base.r, m:base.m, scale:finish?.scale, rotation:finish?.rotation, image:finish?.image};
+      if (box) m.box = 1;
+      ids.set(key, materials.push(m) - 1);
     }
-    return ids.get(name);
+    return ids.get(key);
   }
   function vertex(id,x,y,z,nx,ny,nz,u,v) {
     if (offset === buffer.length) flush();
@@ -48,11 +57,14 @@ for (const floor of floors) {
       vertex(id,...o.map((x,i)=>x+a*u[i]+b*v[i]),...normal);
   }
   for (const p of scene.panels) panel(p,material(p.mat));
-  for (const p of scene.parts) geometry(p.geo,material(p.mat));
+  for (const p of scene.parts) geometry(p.geo,material(p.mat,undefined,true));
   for (const p of scene.lamps) panel(p,material('lamp',{color:'#fff1d9',kind:'lamp'}));
   for (const p of scene.glass) geometry(p.geo,material('glass',{color:'#edf8ff',kind:'glass'}));
   for (const {name,k,p,geo,matrix} of buildThings(T,floor,models)) {
-    const id = material('model '+name+' '+k,{color:p.c,r:p.r,m:p.m,image:p.map,holes:p.holes,kind:p.diffuser?'lamp':p.clear?'glass':undefined});
+    // its own pictures: the colour, the relief and how it shines. Without a picture, a part in a colour of the plan is made of what that colour names
+    const look = !p.map && !p.bump && LOOK[p.dye];
+    const id = material('model '+name+' '+k,{color:p.c,r:p.r,m:p.m,image:p.map,normal:p.bump,shine:p.rough,holes:p.holes,
+      kind:p.diffuser?'lamp':p.clear?'glass':look||undefined,box:look?1:undefined,model:1,cloth:CLOTH.includes(p.dye)?1:undefined});
     geometry(geo.clone().applyMatrix4(matrix),id,true);
   }
   // Flat on the plan, or at a slope: plane is the height in mm at 0, 0 and the rise per metre along x and z.

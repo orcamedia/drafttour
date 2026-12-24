@@ -30,6 +30,7 @@ KNOWN = {'KHR_materials_specular', 'KHR_materials_ior', 'KHR_materials_clearcoat
          'KHR_mesh_quantization'}                          # safe to ignore, or read below
 
 
+FINE = 2048                                                # the most pixels across a picture of a model in a rendered picture
 SHARED = None                                              # the folder of the studio's library while Studio runs, see collection.py
 
 
@@ -123,25 +124,26 @@ def find(name, home):
     return p
 
 
-def read(path):
+def read(path, fine=False):
     if isinstance(path, dict): return path  # validated embedded model
     s = path.stat()
-    return _read(path, s.st_mtime_ns, s.st_size)
+    return _read(path, s.st_mtime_ns, s.st_size, fine)
 
 
 @functools.lru_cache(None)
-def _read(path, *_):
+def _read(path, changed, size, fine=False):
     try:
         fixture = (path.parent == HERE or packs.holds(path)) and bool(LIBRARY.get(path.stem, {}).get('lampWatts'))
-        return unpack(path.read_bytes(), fixture=fixture)
+        return unpack(path.read_bytes(), fixture=fixture, fine=fine)
     except ModelError as e:
         raise ModelError(f'{path.name}: {e}')
     except (KeyError, IndexError, ValueError, TypeError, AttributeError, struct.error, OSError) as e:
         raise ModelError(f'{path.name} could not be read as a .glb model ({type(e).__name__}: {e})')
 
 
-def unpack(raw, *, fixture=False):
-    """The size in mm and, for every material, the corners, triangles and pictures."""
+def unpack(raw, *, fixture=False, fine=False):
+    """The size in mm and, for every material, the corners, triangles and pictures. fine: the pictures as large as the file has
+    them, for a rendered picture. A web page gets them small."""
     if raw[:4] != b'glTF' or struct.unpack_from('<I', raw, 4)[0] != 2:
         raise ModelError('this is not a glTF 2 binary file')
     at, chunks = 12, {}
@@ -176,10 +178,15 @@ def unpack(raw, *, fixture=False):
         if 'bufferView' not in q: raise ModelError('its pictures are in other files. Export one .glb file with everything inside')
         im = open_image(io.BytesIO(view(q['bufferView'])[0]))
         im = im.convert('RGBA' if 'A' in im.mode or 'transparency' in im.info else 'RGB')
+        if fine:                                           # made quickly, and nothing is lost that the eye could find
+            large = im.copy(); large.thumbnail((FINE, FINE)); b = io.BytesIO()
+            if large.mode == 'RGB': large.save(b, 'JPEG', quality=94, subsampling=0)
+            else: large.save(b, 'WEBP', quality=94, method=1)
         im.thumbnail((1024, 1024)); mean = np.asarray(im, float)[..., :3].reshape(-1, 3).mean(0) / 255
-        im.thumbnail((size, size))
-        b = io.BytesIO(); im.save(b, 'WEBP', quality=quality, method=6)
-        return 'data:image/webp;base64,' + base64.b64encode(b.getvalue()).decode(), mean
+        if not fine:
+            im.thumbnail((size, size))
+            b = io.BytesIO(); im.save(b, 'WEBP', quality=quality, method=6)
+        return f'data:image/{"jpeg" if b.getvalue()[:2] == bytes([255, 216]) else "webp"};base64,' + base64.b64encode(b.getvalue()).decode(), mean
 
     def place(n):
         if 'matrix' in n: return np.array(n['matrix'], float).reshape(4, 4).T
@@ -312,9 +319,9 @@ def row(units, home):
     return files, out
 
 
-def used(floors):
-    """Every model the plan uses, by the name written in it."""
-    return {n: read(p) for f in floors for i in f.items for n, p in i.files.items()}
+def used(floors, fine=False):
+    """Every model the plan uses, by the name written in it. fine: with its pictures at full size, see unpack."""
+    return {n: read(p, fine) for f in floors for i in f.items for n, p in i.files.items()}
 
 
 def pack(text, t, w):

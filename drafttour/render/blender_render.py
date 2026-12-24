@@ -1,7 +1,8 @@
 """Runs inside Blender: blender -b --factory-startup -P blender_render.py -- <folder>
 
 Draws the pictures listed in photo.json with Cycles. The folder holds what export.js and render.write_photo left there:
-vertices.bin with every triangle of the scene, and one <number>.rgba for each material that has a picture.
+vertices.bin with every triangle of the scene, and the pictures that the materials name: their colour, their relief and
+how their shine varies (looks.py), or the pictures a model brought along.
 The light is the plan's, as in the bake: a sun, an even sky and the lamps. What the eye sees outside is a real sky.
 """
 import json
@@ -18,7 +19,7 @@ lighting = J['lighting']
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
 W = lambda a: np.stack([a[..., 0], -a[..., 2], a[..., 1]], -1)        # y up -> z up
-RELIEF = dict(wood=.25, tile=.35, grain=.1, weave=.5, carpet=.5)      # how strongly the joints and threads of a pattern stand out
+PICTURES = {}
 
 
 def nodes(owner):
@@ -29,6 +30,14 @@ def nodes(owner):
         for k, value in values.items(): setattr(n, k, value)
         return n
     return t, new, t.links.new
+
+
+def picture(name, colour):
+    """A picture of the folder, read once however many materials use it. Not a colour: numbers, which no colour space may change."""
+    if name not in PICTURES:
+        PICTURES[name] = bpy.data.images.load(str(folder / name))
+        if not colour: PICTURES[name].colorspace_settings.name = 'Non-Color'
+    return PICTURES[name]
 
 
 def seen_only(t, new, link):
@@ -55,20 +64,53 @@ def material(i, o):
         link(some.outputs[0], mix.inputs[0]); link(clear.outputs[0], mix.inputs[1]); link(shine.outputs[0], mix.inputs[2]); link(mix.outputs[0], out.inputs[0])
         return m
     p = new('ShaderNodeBsdfPrincipled')
+    maps = o['maps']
     p.inputs['Base Color'].default_value = colour; p.inputs['Roughness'].default_value = o['rough']; p.inputs['Metallic'].default_value = o['metal']
-    w, h = o['size']
-    if w:
-        a = np.frombuffer((folder / f'{i}.rgba').read_bytes(), np.uint8).reshape(h, w, 4)[::-1].astype(np.float32) / 255
-        im = bpy.data.images.new(f't{i}', w, h, alpha=True); im.pixels.foreach_set(a.ravel()); im.update(); im.pack()
-        tex = new('ShaderNodeTexImage'); tex.image = im
+    if o['sheen']:                                                    # cloth and carpet are lighter where the eye skims them
+        p.inputs['Sheen Weight'].default_value = o['sheen']; p.inputs['Sheen Roughness'].default_value = .5
+    here = None
+    if o['box'] and maps:                                             # laid on from the six sides, by the metre
+        place = new('ShaderNodeMapping'); place.inputs['Scale'].default_value = (1 / o['scale'],) * 3
+        link(new('ShaderNodeTexCoord').outputs['Object'], place.inputs['Vector']); here = place.outputs[0]
+
+    def value(kind, k, **more):
+        n = new('ShaderNodeMath', operation=kind, **more); n.inputs[1].default_value = k
+        return n
+
+    def tex(name, colour=False, smooth=False):
+        n = new('ShaderNodeTexImage'); n.image = picture(maps[name], colour)
+        if smooth: n.interpolation = 'Cubic'                          # a relief with straight steps between its pixels would show them
+        if here: n.projection = 'BOX'; n.projection_blend = .2; link(here, n.inputs['Vector'])
+        return n
+    if 'colour' in maps:
+        shown = tex('colour', True)
         tint = new('ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); tint.inputs[0].default_value = 1; tint.inputs[6].default_value = colour
-        link(tex.outputs[0], tint.inputs[7]); link(tint.outputs[2], p.inputs['Base Color'])
+        link(shown.outputs[0], tint.inputs[7]); tone = tint.outputs[2]
+        if o['wander']:                                               # a little lighter here and darker there, so that no repeat can be counted
+            cloud, span, shade = new('ShaderNodeTexNoise'), new('ShaderNodeMapRange'), new('ShaderNodeHueSaturation')
+            cloud.inputs['Scale'].default_value = 1.4; cloud.inputs['Detail'].default_value = 3
+            span.inputs['From Min'].default_value = .3; span.inputs['From Max'].default_value = .7
+            span.inputs['To Min'].default_value = 1 - o['wander']; span.inputs['To Max'].default_value = 1 + o['wander']
+            link(new('ShaderNodeTexCoord').outputs['Object'], cloud.inputs['Vector']); link(cloud.outputs[0], span.inputs['Value'])
+            link(span.outputs[0], shade.inputs['Value']); link(tone, shade.inputs['Color']); tone = shade.outputs[0]
+        link(tone, p.inputs['Base Color'])
         if o['holes'] > 0:
-            cut = new('ShaderNodeMath', operation='GREATER_THAN'); cut.inputs[1].default_value = o['holes']
-            link(tex.outputs['Alpha'], cut.inputs[0]); link(cut.outputs[0], p.inputs['Alpha'])
-        if not o['own'] and kind in RELIEF:
-            bump = new('ShaderNodeBump'); bump.inputs['Strength'].default_value = RELIEF[kind]; bump.inputs['Distance'].default_value = .002
-            link(tex.outputs[0], bump.inputs['Height']); link(bump.outputs[0], p.inputs['Normal'])
+            cut = value('GREATER_THAN', o['holes'])
+            link(shown.outputs['Alpha'], cut.inputs[0]); link(cut.outputs[0], p.inputs['Alpha'])
+    if 'rough' in maps:                                               # of a finish: stored with a half for 1
+        by = value('MULTIPLY', 2 * o['rough'], use_clamp=True)
+        link(tex('rough').outputs[0], by.inputs[0]); link(by.outputs[0], p.inputs['Roughness'])
+    if 'shine' in maps:                                               # of a model, as its file has it: green is how rough, blue how much of a metal
+        parts = new('ShaderNodeSeparateColor'); link(tex('shine').outputs[0], parts.inputs[0])
+        for channel, name, k in (('Green', 'Roughness', o['rough']), ('Blue', 'Metallic', o['metal'])):
+            by = value('MULTIPLY', k, use_clamp=True)
+            link(parts.outputs[channel], by.inputs[0]); link(by.outputs[0], p.inputs[name])
+    if 'normal' in maps:                                              # of a model: which way every point of its surface faces
+        turn = new('ShaderNodeNormalMap', uv_map='uv')
+        link(tex('normal').outputs[0], turn.inputs['Color']); link(turn.outputs[0], p.inputs['Normal'])
+    elif 'height' in maps:                                            # of a finish: its joints, threads and pores, as deep as they are
+        bump = new('ShaderNodeBump'); bump.inputs['Strength'].default_value = 1; bump.inputs['Distance'].default_value = o['relief']
+        link(tex('height', smooth=True).outputs[0], bump.inputs['Height']); link(bump.outputs[0], p.inputs['Normal'])
     link(p.outputs[0], out.inputs[0])
     return m
 
@@ -88,7 +130,7 @@ for i in np.unique(ids):
     me.vertices.add(n); me.vertices.foreach_set('co', W(a[:, 0:3]).astype(np.float32).ravel())
     me.loops.add(n); me.loops.foreach_set('vertex_index', np.arange(n, dtype=np.int32))
     me.polygons.add(n // 3); me.polygons.foreach_set('loop_start', np.arange(0, n, 3, dtype=np.int32)); me.polygons.foreach_set('loop_total', np.full(n // 3, 3, np.int32))
-    x, y = (a[:, 6] * o['cos'] - a[:, 7] * o['sin']) / o['scale'], (a[:, 7] * o['cos'] + a[:, 6] * o['sin']) / o['scale']
+    x, y = (a[:, 6] * o['cos'] - a[:, 7] * o['sin']) / o['scale'], (a[:, 7] * o['cos'] + a[:, 6] * o['sin']) / o['scale'] / o.get('tall', 1)
     me.uv_layers.new(name='uv').data.foreach_set('uv', np.stack([x, 1 - y], -1).astype(np.float32).ravel())
     me.update(calc_edges=True)
     me.polygons.foreach_set('use_smooth', np.ones(n // 3, bool))

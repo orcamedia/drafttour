@@ -17,11 +17,10 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import gaussian_filter
 
 from .. import bake, jobs, models, web
 from ..model import LIGHT_DEFAULTS
-from . import view
+from . import looks, view
 
 HERE = Path(__file__).resolve().parent
 PHOTO, QUICK = 'photo', 'quick'                            # drawn by Blender, or by the renderer that comes along
@@ -77,69 +76,41 @@ def cameras(m, rooms, still, panorama, width, samples):
 
 
 def pattern(kind):
-    """Seamless finish textures repeating in world units."""
-    rng = np.random.default_rng(173)
-    y, x = np.indices((512, 512))
-    def noise(scale):
-        a = gaussian_filter(rng.normal(size=x.shape), scale, mode='wrap')
-        return a / a.std()
-    a = 238 + 3*noise(.5)
-    if kind == 'wood':
-        board = y//32
-        joint = (x + rng.integers(0, 256, 16)[board]) % 256
-        a += rng.normal(0, 9, 16)[board] + 6*noise((1, 32)) + 4*noise((.5, 10))
-        a -= 52*((y % 32 == 0) | (joint == 0))
-    elif kind == 'tile':
-        a -= 68*((x < 3) | (y < 3))
-    elif kind == 'handmade':                               # glazed tiles, 16 across and 4 up
-        a = a - 3 + rng.normal(0, 9, (4, 16))[y//128, x//32] - 5
-        a[(x % 32 == 0) | (y % 128 == 0)] = 255
-    elif kind == 'marble':
-        a -= 60*np.exp(-18*np.abs(noise(40)+.12*noise(6)))
-    elif kind == 'grain':                                  # the timber of furniture and doors: fine lines along the piece, no joints
-        a += 7*noise((22, .6)) + 3*noise((60, 2.5))
-    elif kind == 'plaster':                                # a painted wall is even: clouds on it read as dirt
-        a += 1.2*noise(14) + 1.5*noise(1)
-    elif kind in ('concrete', 'carpet', 'weave'):
-        a += 5*noise(14) + (12 if kind in ('weave', 'carpet') else 2)*noise(1)
-    else:
-        return None
-    return Image.fromarray(a.clip(0, 255).astype('uint8')).convert('RGBA')
+    """The colour of a finish as a seamless picture of one repeat, or None for a plain one. looks.py has all of it."""
+    return looks.pattern(kind)
+
+
+def _opened(text, mode):
+    image = models.open_image(io.BytesIO(base64.b64decode(text.split(',', 1)[1]))).convert(mode)
+    image.thumbnail((2048, 2048))
+    return image
 
 
 def surfaces(folder, m):
-    """(the lamps, the light settings, every material as the renderers need it). Their pictures are written as <number>.rgba."""
+    """(the lamps, the light settings, every material as numbers, the same as export.js described them)."""
     scene = json.loads((folder/'surfaces.json').read_text(encoding='utf-8'))
     settings = LIGHT_DEFAULTS | m.lighting
-    patterns, materials = {}, []
-    for i, material in enumerate(scene['materials']):
+    materials = []
+    for material in scene['materials']:
         kind = material.get('kind')
-        if material.get('image'):
-            image = models.open_image(io.BytesIO(base64.b64decode(material['image'].split(',', 1)[1]))).convert('RGBA')
-            image.thumbnail((2048, 2048))
-        else:
-            if kind not in patterns:
-                patterns[kind] = pattern(kind)
-            image = patterns[kind]
-        if image:
-            (folder/f'{i}.rgba').write_bytes(image.tobytes())
         rgb = np.array(list(bytes.fromhex(material['color'][1:]))) / 255
         if kind == 'lamp':
             if settings['lamps']:
                 rgb = np.array([1., .82, .5])
             else:
                 kind, rgb = 'plain', np.ones(3)
+        repeat, relief, rough, sheen, wander = looks.spec(kind)
         angle = math.radians(material.get('rotation', 0))
         materials.append(dict(
-            color=[float(c) for c in rgb**2.2], rough=material.get('r', {'tile': .28, 'handmade': .16, 'wood': .48, 'marble': .2}.get(kind, .8)), metal=material.get('m', 0),
-            holes=material.get('holes', 0), scale=material.get('scale', {'wood': 2, 'tile': .6}.get(kind, 1)), cos=math.cos(angle), sin=math.sin(angle),
-            kind=kind or 'plain', own=bool(material.get('image')), size=list(image.size) if image else [0, 0]))
-    return scene['lights'], settings, materials
+            color=[float(c) for c in rgb**2.2], rough=material.get('r', rough), metal=material.get('m', 0), holes=material.get('holes', 0),
+            scale=material.get('scale', repeat), cos=math.cos(angle), sin=math.sin(angle), kind=kind or 'plain', own=bool(material.get('image')),
+            relief=relief, sheen=sheen or (looks.spec('fabric')[3] if material.get('cloth') else 0), wander=wander, box=bool(material.get('box')), model=bool(material.get('model'))))
+    return scene['lights'], settings, materials, scene['materials']
 
 
 def write_job(folder, m):
-    """The scene for trace.cpp, as plain numbers."""
-    lights, settings, materials = surfaces(folder, m)
+    """The scene for trace.cpp, as plain numbers, with the colour of every material that has a picture in <number>.rgba."""
+    lights, settings, materials, described = surfaces(folder, m)
     warmth = settings['warmth']
     solar = np.array([1, 1-.45*warmth, 1-.8*warmth]) * settings['direct'] * 13/math.pi
     sky = np.array([.78, .88, 1]) * 2.2 * settings['sky']
@@ -147,8 +118,12 @@ def write_job(folder, m):
         def row(*fields):
             print(*fields, file=file)
         row(*m.sun, *solar, *sky, .002+.02*settings['softness'], 6*settings['lamps'], len(materials))
-        for o in materials:
-            row(*o['color'], o['rough'], o['metal'], o['holes'], o['scale'], o['cos'], o['sin'], {'glass': 1, 'lamp': 2}.get(o['kind'], 0), *o['size'])
+        for i, (o, said) in enumerate(zip(materials, described)):
+            # a part of a model has no measure for a pattern here: it keeps its plain colour, or its own picture
+            image = _opened(said['image'], 'RGBA') if o['own'] else None if said.get('model') else pattern(o['kind'])
+            if image:
+                (folder/f'{i}.rgba').write_bytes(image.tobytes())
+            row(*o['color'], o['rough'], o['metal'], o['holes'], o['scale'], o['cos'], o['sin'], {'glass': 1, 'lamp': 2}.get(o['kind'], 0), *(image.size if image else (0, 0)))
         row(len(lights))
         for lamp in lights:
             direction = np.array(lamp['dir'], float)
@@ -160,8 +135,31 @@ def write_job(folder, m):
 
 
 def write_photo(folder, m, shots, samples):
-    """The scene for blender_render.py."""
-    lights, settings, materials = surfaces(folder, m)
+    """The scene for blender_render.py. Every material names its pictures in maps: colour, and where it has them height and
+    rough (of a finish, from looks.py), or normal and shine (a model's own). A picture that several use is written once."""
+    lights, settings, materials, described = surfaces(folder, m)
+    files, tall = {}, {}
+
+    def kept(key, make):
+        if key not in files:
+            files[key] = f'map-{len(files)}.png'
+            image = make()
+            image.save(folder/files[key], compress_level=1)
+            tall[files[key]] = image.height / image.width
+        return files[key]
+    for o, said in zip(materials, described):
+        maps = o['maps'] = {}
+        if o['own']:
+            maps['colour'] = kept(said['image'], lambda: _opened(said['image'], 'RGBA'))
+            if not o['model']:                             # a picture of a finish keeps its shape: its width is one repeat
+                o['tall'] = tall[maps['colour']]
+        elif look := looks.look(o['kind']):
+            for name, a in zip(('colour', 'height', 'rough'), look):
+                if a is not None and (name != 'height' or o['relief']):
+                    maps[name] = kept((o['kind'], name), lambda a=a: Image.fromarray(a))
+        for name, key in (('normal', 'normal'), ('shine', 'shine')):
+            if said.get(key):
+                maps[name] = kept(said[key], lambda key=key: _opened(said[key], 'RGB'))
     (folder/'photo.json').write_text(json.dumps(dict(
         materials=materials, lights=lights, sun=list(m.sun), lighting={k: float(v) for k, v in settings.items()}, samples=samples,
         shots=[dict(file=f'shot-{i}.png', pano=s['pano'], position=s['position'], direction=s['direction'], lens=s['lens'], shift=s['shift'], width=s['width'], height=s['height'])
@@ -275,7 +273,7 @@ def run(m, out, rooms=(), still=True, panorama=False, width=1280, samples=None, 
                 raise RenderError(f'{Path(args[0]).name} exited with {code}. {(errors or said)[-1000:]}')
             return said
         job.at(0, 'Preparing the model')
-        scene = dict(floors=[web.data(f, m.floors) for f in m.floors], models=models.used(m.floors))
+        scene = dict(floors=[web.data(f, m.floors) for f in m.floors], models=models.used(m.floors, fine=by == PHOTO))
         (folder/'scene.json').write_text(json.dumps(scene, allow_nan=False), encoding='utf-8')
         invoke(Path(node).absolute(), HERE/'export.js')
         out.mkdir(parents=True, exist_ok=True)
