@@ -5,7 +5,7 @@ import tempfile
 import threading
 from types import SimpleNamespace as NS
 
-from . import bake, brand, cabinetlist, cad, elevations, joinery, packet, schedule, web
+from . import bake, brand, cabinetlist, cad, elevations, joinery, packet, salesplan, schedule, web
 
 DRAWING = threading.Lock()                                 # matplotlib keeps settings for the whole program, so Studio draws one project at a time
 
@@ -38,6 +38,7 @@ def write(m, project, out, stem, *, bake_light=False, samples=256, client_packet
         common = None if len(m.floors) == 1 else max(f.scale or cad.fit(f) for f in m.floors)   # every floor at the same scale
         scales = [cad.draw(f, new, name, common) for f, name in zip(m.floors, names)]
         schedule.write(m, new, f'{stem}-room-schedule')
+        salesplan.write(m, new, stem)
         if kitchens := joinery.runs(m):
             cabinetlist.write(m, new, f'{stem}-cabinet-list', kitchens)
             elevations.write(m, new, f'{stem}-elevations', kitchens)
@@ -70,5 +71,8 @@ def write(m, project, out, stem, *, bake_light=False, samples=256, client_packet
             if old.name not in files and re.fullmatch(r'(-\d+)?\.png|\.pdf|\.csv|\.dxf', old.name.removeprefix(what)): old.unlink()
     for old in out.glob(f'{stem}-wall-finishes*'):         # and of finishes that the plan no longer has
         if old.name not in files and re.fullmatch(r'(-\d+)?\.(pdf|png|csv)', old.name[len(f'{stem}-wall-finishes'):]):
+            old.unlink()
+    for old in out.glob(f'{stem}-sales-plan*'):            # and the sales plan of a floor that has another name now
+        if old.name not in files and re.fullmatch(r'(-[a-z0-9-]+)?\.(pdf|png)', old.name[len(f'{stem}-sales-plan'):]):
             old.unlink()
     return NS(files=files, scale=scales[0], baked=bool(light), light=state, warnings=warnings)
