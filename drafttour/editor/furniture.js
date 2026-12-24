@@ -17,17 +17,22 @@ async function studioLibrary(job){
 const furnitureTypes=Object.fromEntries(Object.entries(DATA.catalog).map(([name,o])=>[name,o.type]));
 const furnitureGroup=name=>DATA.catalog[name].group;
 // Height of the underside in mm, as model.py does it, unless the plan gives above_floor.
+// How wide, high and deep a model is on the plan, as model.py has it: the covers of a bed hang past that.
+function planSize(name){
+  const s=library[name].size, p=DATA.catalog[name]?.past;
+  return p?[s[0]-2*p[0],s[1],s[2]-p[1]]:s;
+}
 function hangAt(obj,w,h){
   const at=DATA.catalog[obj.model]?.hangs;
   if(at!=='ceiling') return at||0;
-  const [a,tall,b]=library[obj.model].size;
+  const [a,tall,b]=planSize(obj.model);
   return (obj.at?ceilingOver(obj.at.length===2?obj.at:middle(obj.at)):M.ceil)-(obj.height||tall*Math.sqrt(w*h/a/b));
 }
 // Where the light of a lamp that stands leaves, in mm above its foot, as model.py does it.
 function lampHeight(obj,w,h){
   const at=DATA.catalog[obj.model]?.lampAt;
   if(!at) return undefined;
-  const [a,tall,b]=library[obj.model].size;
+  const [a,tall,b]=planSize(obj.model);
   return at*(obj.height?obj.height/tall:Math.sqrt(w*h/a/b));
 }
 // The top of whatever stands at this point, up to 1600 mm, so a vase lands on the table and not inside it.
@@ -182,7 +187,7 @@ function buildCatalog(names=Object.keys(furnitureTypes)){
   }
   for(const name of names){
     const meta=DATA.catalog[name];
-    const card=document.createElement('button'),[w,h,d]=(library[name]||meta).size.map(Math.round);
+    const card=document.createElement('button'),[w,h,d]=(library[name]?planSize(name):meta.size).map(Math.round);
     const tile=document.createElement('div'),star=document.createElement('button');
     tile.className='catalogTile';
     star.className='catalogStar';
@@ -366,7 +371,7 @@ function crossesFootprint(ring,[x,y,b,d]){
 function piecePosition(x,y){
   const step=+$('snap').value||1;
   const at=[x,y].map(n=>Math.round(n/step)*step);
-  const [width,height,depth]=library[piece.name].size.map(Math.round);
+  const [width,height,depth]=planSize(piece.name).map(Math.round);
   const [w,h]=piece.turn%2?[depth,width]:[width,depth];
   const box=[at[0]-w/2,at[1]-h/2,at[0]+w/2,at[1]+h/2];
   const base=DATA.catalog[piece.name].rests?topAt(at):hangAt({model:piece.name,at},w,h);

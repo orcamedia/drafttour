@@ -154,7 +154,7 @@ walking routes work as before.
 
 - **Seating:** `armchair`, `lounge_chair`, `classic_armchair`, `rocking_chair`, `dining_chair`, `bar_stool`, `round_stool`, `pedestal_stool`, `ottoman`, `sofa_2`, `sofa_3`, `corner_sofa`
 - **Tables:** `round_coffee_table`, `stone_coffee_table`, `side_table`, `plant_stand`, `wooden_table`, `round_table`
-- **Bedroom:** `double_bed`, `single_bed`, `nightstand`
+- **Bedroom:** `single_bed`, `small_double_bed`, `queen_bed`, `double_bed`, `king_bed`, `nightstand`
 - **Storage:** `sideboard`, `drawer_chest`, `drawer_shelf`, `steel_shelf`, `cube_shelf`, `slim_shelf`, `wardrobe`
 - **Kitchen:** `base_unit`, `drawer_unit`, `sink_unit`, `oven_unit`, `dishwasher`, `washing_machine`, `tall_unit`, `tall_oven`, `fridge`, `wall_unit`, `cooker_hood`
 - **Lighting:** `globe_pendant`, `ceiling_fan`, `desk_lamp`, `lagoon_wall_sconce`, `arc_vanity_light`, `reed_flush_ceiling_light`, `line_chandelier`
@@ -162,7 +162,14 @@ walking routes work as before.
 - **Plants:** `small_plant`, `leafy_plant`
 - **Outdoor:** `garden_set`, `picnic_table`
 
-`oven_unit` has a hob, `tall_oven` a microwave, and `wardrobe` is 900 wide, so put several in a row.
+`oven_unit` has a hob, `tall_oven` a microwave, and `wardrobe` is 900 wide, so put several in a row. For a wardrobe of any
+other width, [make one to measure](#design-custom-furniture).
+
+The beds go by the width of their mattress: `single_bed` 900, `small_double_bed` 1200, `queen_bed` 1500, `double_bed` 1600
+and `king_bed` 1800. On the plan `small_double_bed`, `queen_bed` and `king_bed` are as wide as their mattress and 2060 long,
+so the four numbers of a bed on a drawing fit them as drawn. Their covers hang past that in the tour only, and are in
+nobody's way. `single_bed` and `double_bed` are older and as large as their covers, 1238 by 2244 and 1959 by 2248, so
+place those by their middle, `at: [x, d]`. When a bed does not fit its place, the build names the one that does.
 
 `type` decides the symbol on the drawing; `chair` always needs a model. For a table or bar with separate seats, give it
 `seats: 0`. A desk without a model has a monitor on it; `computer: laptop` puts an open laptop there instead.
@@ -192,6 +199,140 @@ second row on the wall, for wall units and the cooker hood. A number leaves a ga
 
 The units are 600 wide (`fridge` and `wardrobe` 900) and are stretched a little to fill the place; the build warns you when that is too much. The drawing shows
 the sink, the hob and the tall units.
+
+**Cabinets with a size of their own.** Write a unit as `{unit: ..., width: ...}` instead of only its name:
+
+    items:
+      - type: kitchen
+        at: [150, 150, 3950, 750]
+        model:
+          - {unit: fridge, height: 2650}                     # cupboards fill the place above it
+          - {unit: tall_oven, height: 2650}
+          - {unit: base_unit, width: 450}
+          - {unit: sink_unit, width: 800}
+          - {unit: drawer_unit, width: 1050, drawers: 2}
+        above: [1500, {unit: wall_unit, width: 450, height: 1150}, 800, {unit: wall_unit, width: 1050, height: 1150, doors: 3}]
+        fronts: {base: "#b9ad94", tall: "#b9ad94", wall: "#efe9dd", worktop: "#f4f1ea"}
+
+| Unit | You can set |
+|---|---|
+| `base_unit` | `width` 150 to 1200, `doors` 1 to 4, each 100 or wider, `drawers` 1 or 2 side by side above the doors |
+| `drawer_unit` | `width` 150 to 1200, `drawers` 1 to 5 |
+| `wall_unit` | `width` 150 to 1200, `doors` 1 to 4, `height` 300 to 1500, from 1500 above the floor, `niche` 100 to 600: open below the doors, as a part of the height |
+| `tall_unit` | `width` 150 to 1200, `doors` 1 to 4, `height` 1800 to 3600 |
+| `tall_oven`, `fridge` | `width`, `height`: from its own height up, the rest becomes a cupboard |
+| `filler`, `side_panel`, `wall_filler` | Plain boards, `width` 10 to 150: a strip in the base run, a full-height board (`height` 1800 to 3600), and a strip in `above` (`height` 300 to 1500) |
+| other units | `width`. They are stretched, from 65% to 150% of their own width |
+
+**Hobs, hoods, glass and a black fridge.** `with` says what a unit is made with:
+
+| Unit | `with` can be |
+|---|---|
+| `base_unit`, `drawer_unit` | `gas_hob` or `induction_hob`, on a unit at least 500 wide. From 840 wide a gas hob has five burners |
+| `wall_unit` | `glass_doors` with slim black frames, `framed_glass` with frames in the colour of the fronts, `open_shelves`, or `hood` for a slim hood under a closed cabinet |
+| `tall_oven`, `oven_unit` | `black_oven` |
+| `fridge` | `black_doors`, for two tall black doors, or `black_bottom_freezer`, for one wide door with a freezer below |
+
+    model: [{unit: drawer_unit, width: 900, with: gas_hob}, {unit: fridge, height: 2600, with: black_doors}]
+    above: [{unit: wall_unit, width: 900, with: hood}]
+
+Glass cabinets and shelves have a strip of light that glows with the lamps, but does not light the room. See the
+[kitchen with all of them](examples/kitchen-details.yaml).
+
+**L and U shapes.** One item can hold a run along the wall and a side at its left, its right or both. The corners, one worktop without
+seams and the wall cabinets around the corner are drawn for you:
+
+    items:
+      - type: kitchen
+        at: [150, 150, 4150, 2900]                       # around the whole kitchen
+        model: [base_unit, {unit: sink_unit, width: 800}, dishwasher, {unit: base_unit, width: 400}]
+        left:
+          model: [fridge, tall_oven, {unit: drawer_unit, width: 800}]
+          above: [1500, {unit: wall_unit, width: 800}]
+        right:
+          model: [drawer_unit, oven_unit, {unit: base_unit, width: 900}]
+          overhang: 300
+        splashback: 600
+
+| Setting | What it does |
+|---|---|
+| `left`, `right` | A side in front of the run, with its own `model` and `above`. Units go from left to right when you face that side, so the left one ends at the corner and the right one starts there |
+| `overhang` | On a side: it stands free, with a closed back and a worktop that reaches this far past it, 20 to 600. It cannot have `above` |
+| `corner` | How far a corner reaches along both walls. Normally 50 more than the cabinets are deep, a closed corner. With 150 more, or above, it has doors |
+| `depth` | How deep the cabinets are, 350 to 900. Normally 600. Give a side its own `depth` when it is slimmer or deeper than the run along the wall |
+| `tall_depth` | How deep the tall cabinets, ovens and fridges are, 350 to 900, when they stand out from the rest |
+| `splashback` | A panel this high above the worktop, 50 to 600. Also for a straight run. Colour it with `splashback` in `fronts` |
+
+`model` holds only the units between the corners. A wall unit beside a corner is carried on into it; start or end with a gap to leave
+that corner open. The gap can be `0` when the units below are just as wide. See the [U-shaped kitchen](examples/joined-kitchen.yaml).
+
+**Islands.** Add `island` to a run and it stands free, with one worktop over all of it:
+
+    items:
+      - type: kitchen
+        at: [1000, 1850, 3560, 3100]                     # around the whole worktop
+        face: up                                         # the way the units in model look
+        model: [dishwasher, {unit: sink_unit, width: 800}, drawer_unit, {unit: base_unit, width: 500}]
+        island:
+          model: [{unit: base_unit, width: 900}, {unit: drawer_unit, width: 700}, {unit: base_unit, width: 900}]
+          depth: 350
+          overhang: 300
+          ends: waterfall
+
+| Setting in `island` | What it does |
+|---|---|
+| `model` | Cabinets on the other side, from left to right when you face them. Without it the back is closed with a panel |
+| `depth` | How deep those cabinets are, 350 to 900. Normally both sides are equally deep |
+| `overhang` | How far the worktop reaches past the back, 20 to 600. Leave about 300 for stools |
+| `ends` | `waterfall` takes the worktop down to the floor at both ends, 30 thick. `panel` closes them with a board of 20. Without it you see the sides of the cabinets |
+
+The main units get the depth that is left. Only units that fit under a worktop can be used. An island has no wall cabinets, splashback or
+hood. Add stools as items of their own. See the [island kitchen](examples/island-kitchen.yaml).
+
+**Plain fronts, plinth and lights.** These finish a whole kitchen, straight or joined:
+
+    handles: channel
+    plinth: 140
+    under_lights: true
+    fronts: {plinth: "#59645d"}
+
+| Setting | What it does |
+|---|---|
+| `handles` | `bar` for slim black bars, as usual, or `channel` for plain fronts with a finger gap above them |
+| `plinth` | How high the plinth is, 60 to 200. Normally 100. The worktop stays at 900 |
+| `under_lights` | `true` for a strip of light under every wall cabinet. It lights the worktop in realistic light (`--bake`) and in photo renders, as bright as the plan's lamps. In the simple live light it only glows |
+| `top_panel` | A board this high on top of the wall and tall cabinets, 10 to 400, to close the space up to the ceiling |
+
+See the [plain kitchen](examples/plain-kitchen.yaml), and the [framed kitchen](examples/framed-kitchen.yaml) with framed glass, a niche, side panels and a board above.
+
+**The cabinet list.** Every build of a plan with such a run also makes a list of its cabinets, as an A3 sheet and as a spreadsheet. Each has
+a mark: B for base, W for wall, T for tall, P for a board and A for an appliance. Sizes are what is drawn, after any stretching. Heights
+are without the worktop. Check them on site before you order.
+
+**Elevations.** The same build draws every wall of the run from the front, for a workshop or an installer: cabinets with their marks, doors with
+dashed lines that meet at the hinge, drawers, worktop, plinth, ceiling and sizes. An island is drawn from its front and its back. Where two walls meet, the corner is grey. Print the PDF at
+100%, or open the DXF in CAD, where it is 1:1 in mm.
+
+**Sockets and water points.** Give an outlet, switch, data point, water point, drain, valve or board of `services` a `height`, and the build
+makes one more drawing for the electrician and the plumber, `<name>-services`: the same walls with the cabinets in grey, and every point numbered,
+listed and measured from the left end and from the floor. In the editor, choose **Services**, place the point at the wall behind the cabinets
+and type its height.
+
+```yaml
+services:
+  - {type: outlet, at: [500, 150], height: 480, label: Fridge}
+  - {type: outlet, at: [2850, 150], height: 1200, count: 2}
+  - {type: outlet, at: [1150, 150], height: 2300, amps: 15, label: Oven}
+  - {type: tap, at: [2650, 2400], height: 550, label: Cold}
+```
+
+`height` is to the middle of the point, from the finished floor. `count` is how many boxes stand side by side, 1 to 6. `amps` is for an outlet, and one
+of 15 or more is drawn with round pins. Only points along the cabinets are drawn, on the nearest wall of the kitchen: not one past their end, or in the next
+room. In an island, a point under the front cabinets is on its front, and one further back is on its back. DraftTour does not check
+the positions against the rules for wiring and plumbing. See the [island kitchen](examples/island-kitchen.yaml).
+
+The cabinets and boards are drawn to size, so a narrow one keeps normal doors and handles. `fronts` colours one run and works for ordinary units
+too. See the [fitted kitchen](examples/fitted-kitchen.yaml).
 
 **Colours:** the beds, sofas, stools, wardrobes and kitchen units follow the plan's `palette`: `char` for kitchen fronts, `stone` for
 worktops, `oak` for wood, `fabric` for upholstery, `leather` for seats and cushions, `linen` and `white` for bedding. A material called
@@ -598,6 +739,10 @@ furniture and build a draft tour.” The assistant chooses placements from your
 brief and checks their footprints against the plan. The helper writes a new
 YAML file and leaves the source intact.
 
+For kitchens, fitted wardrobes, storage and tables with exact sizes, use [the cabinetry skill](.agents/skills/drafttour-cabinetry/SKILL.md):
+“Use `$drafttour-cabinetry` to build the kitchen in this drawing.” Its helper works out the place a kitchen needs and
+where every unit stands, without changing the plan.
+
 ### Auto-furnish a room
 
 Open **Auto-furnish room** in the sidebar. Select a room on the current floor and
@@ -605,6 +750,9 @@ check its suggested use (bedroom, lounge, dining, study, kitchen or reading).
 **Next option** cycles through up to six layouts. Green pieces are additions.
 **Apply layout** adds them as editable 3D furniture. **Undo** removes the set
 in one step. Cancel leaves the plan unchanged.
+
+A bedroom gets the widest bed that takes up to a third of its floor, from `king_bed` down to `single_bed`, with a
+nightstand on each side where they fit.
 
 The assistant runs offline without an API key. It matches the room name to
 examples, then searches rotated arrangements of built-in models. When similar
@@ -770,15 +918,23 @@ them against a wall.
 
 **Kitchen & bathroom cabinetry** creates a whole run as one object. Start with a kitchen or bathroom vanity,
 choose each base and what hangs above it, and use the arrows to move units with their matching wall fittings.
+Give each unit its own width, and its number of doors or drawers, or leave that empty to follow the width.
 The front view updates as you work. Add up to 12 units. Tall units leave no room for a wall cabinet.
 The vanity uses the library sink and an arched mirror. Upper fittings start 1500 mm above the floor.
 
-Set the total width and depth in mm. Width scales all units together. **Standard width** restores the sum
-of the library widths. Select **Add to plan**, then drag and rotate the run to face the room. Check clearance
+**Top of the cabinets** is one line for all wall and tall cabinets, and **Up to the ceiling** closes the gap above them.
+**Fridge + cupboards** builds the fridge in up to that line. The hobs, the black fridges, glass doors, open shelves and the slim
+hood are in the same two lists. The colours belong to this run only.
+
+Choose an L or a U under **Shape**, then fill in each side in its own tab. Give a side an overhang to let it stand free, as a bar with stools,
+and a depth of its own when it is slimmer. Choose **Island** for one that stands free, with a closed back or with cabinets on both sides,
+an overhang for stools and closed ends. **Fronts**, **Plinth height** and **Lights under wall cabinets** finish the whole kitchen.
+
+Set the total width and depth in mm. Width scales all units together. **Standard widths** gives every unit its library width again. Select **Add to plan**, then drag and rotate the run to face the room. Check clearance
 around doors, windows and sloped ceilings in Walk. Select the run and choose **Edit cabinetry** to revise it.
 Changing the preset resets the draft. Cancel leaves the plan untouched.
 
-Runs use the existing `model` and `above` lists and count as one item in the estimate. Existing rows with
+Runs use the existing `model` and `above` lists and count as one item in the estimate, unless you price by cabinet. Existing rows with
 custom models, base gaps or independently positioned upper units can still be moved as a group. Edit those
 lists in YAML to preserve their spacing.
 
@@ -789,7 +945,7 @@ names. Generated tours embed only the models the plan uses.
 
 Try the [sample furniture studio](examples/parametric-furniture.yaml) or open your own plan.
 Open **Custom furniture** below **3D furniture**. Start with cube storage, a bookcase,
-a media console, a dining table or a coffee table. Changing the preset replaces the
+a media console, a wardrobe, a dining table or a coffee table. Changing the preset replaces the
 settings in the dialog. Change the finish and dimensions in millimetres and check the
 preview. **Add to plan** places one editable item. Drag it to move it, rotate it, or select
 **Edit custom furniture** to change it again. Cancel discards the draft. Undo and redo
@@ -800,8 +956,12 @@ at the bottom. Each drawer pair takes one more compartment. Set the foot height 
 for a flush base. Tables have four square legs. The inset is measured from the outside
 edge of the top to the outside face of each leg. Add chairs separately.
 
+A wardrobe is as wide, deep and high as you write, from 300 to 4000 wide. It has 1 to 8 doors side by side, each
+250 to 750 wide, with long handles where two doors meet, and stands on a plinth. Set the plinth to zero for doors
+down to the floor.
+
 The footprint in `at` supplies width and depth. For a piece facing left or right these
-axes swap. Save or export YAML to keep the settings. Here are two examples under `items`.
+axes swap. Save or export YAML to keep the settings. Here are three examples under `items`.
 
 ```yaml
 items:
@@ -815,6 +975,11 @@ items:
     height: 750
     material: oak
     parametric: {panel: 36, leg: 65, inset: 80}
+  - type: cupboard                # a wardrobe: columns is its number of doors, feet the height of its plinth
+    at: [4200, 200, 5550, 800]
+    height: 2200
+    material: oak
+    parametric: {panel: 18, columns: 3, feet: 70}
 ```
 
 Choose `oak`, `oakD`, `white` or `char`. The same geometry is generated for the editor,
@@ -828,6 +993,13 @@ Open **Project estimate** in the editor. Enter prices in your project currency.
 Repeated models share one unit price across floors, including imported and
 auto-placed models. A plan symbol without a model uses its type. A grouped run of
 units counts as one placement under its type. Suggested items are included.
+
+Check **Price kitchens and fitted furniture by cabinet** to give every cabinet a
+price of its own instead. Cabinets of the same make and size share one price, and
+worktops and splashbacks are priced by the metre. The price of a whole kitchen is
+kept for when you switch back. In the plan this is `cabinets: true` under `pricing`,
+with keys such as `unit:base_unit 600` and `unit:worktop 600 deep`. A cabinet that
+gets another size needs a new price.
 
 - Leave unknown prices blank. The total is marked partial until every placement
   has a price. Enter zero for existing items with no purchase cost.
@@ -905,6 +1077,42 @@ Export the plan to keep its applied finishes independently of the library.
 The YAML and tour include applied texture images, so anyone with the files
 can access them. Unused library samples stay in your browser.
 
+### Finish one room, one wall or part of a wall
+
+A finish from **Materials & styles** covers every wall of a level. For one room, one wall or a stretch of a wall,
+list it under `wall_finishes` in `plan.yaml`:
+
+```yaml
+wall_finishes:
+  - {room: Bedroom, kind: wallpaper, pattern: leaves, color: "#b9c4b0"}             # every wall of the room
+  - {room: Bedroom, kind: panels, to: 1000}                                         # panelling up to 1 m: the wallpaper shows above it
+  - {room: Lounge, line: [5200, 150, 5200, 5050], kind: slats, color: "#a97f52"}    # one wall, from end to end
+  - {room: Lounge, line: [2200, 150, 3800, 150], color: "#2f3b3a", from: 300, to: 2500, glow: true}   # part of a wall, between two heights
+```
+
+- `room` is the room that sees the finish. `line` is a stretch of one of its walls: the two ends, on the face of the wall
+  or within 60 mm of it. Without a line the finish covers every wall of the room.
+- `kind` is `paint`, `wallpaper`, `tile`, `wood`, `marble`, `concrete`, `slats` (battens with a gap between them),
+  `fluted` (a reeded panel) or `panels` (framed panelling). Left out, it is paint.
+- `from` and `to` are heights in millimetres above the floor. Left out, the finish runs from the floor to the ceiling.
+- `color` tints it. `scale` is the width of one repeat of a pattern in metres and `rotation` turns it, as for the finish of a level.
+- Wallpaper takes a `pattern`: `stripes`, `lattice`, `grasscloth` or `leaves`. For a paper of your own, give `image` an
+  embedded JPEG in its place, as the Materials panel writes one for a level.
+- `glow: true` makes the finish a board that stands 45 mm off the wall, with a strip of light behind its two ends.
+  It needs a line. The light on the wall beside it shows in a tour with baked light.
+- A wall that stands free in its room has two faces in that room. Add `face: up`, `down`, `left` or `right` to say
+  which way the finished face looks.
+
+Doors and windows stay free: a finish goes around them, over a door and under and over a window. Where two finishes
+cover the same place, the later one in the list shows. A line that is on no wall of its room leaves a note under
+**What is assumed** and draws nothing.
+
+The floor plan marks each finish with a line just inside the wall and `WF1`, `WF2` and so on, on the layer
+`A-WALL-FINISH`. `<name>-wall-finishes.pdf`, `.png` and `.csv` list every mark with its room, finish, colour, heights and
+area without doors and windows. See the [feature walls](examples/wall-finishes.yaml).
+
+The editor keeps wall finishes and renames them with their room. It does not show or change them yet: write them in `plan.yaml`.
+
 ### Lay out electrical, plumbing, lighting and air services
 
 Choose **Services** beside **Dimensions** in the editor. Select a floor, then show all systems
@@ -929,7 +1137,7 @@ A track sits on the ceiling until you give it a drop, which hangs it on wires. A
 the ceiling until you give its can a height, which puts it on the ceiling.
 
 Drag a symbol or a line endpoint, or enter coordinates in mm. Select an electrical or plumbing
-element to add a circuit name or note. Routes are independent straight segments. Repeat an
+element to add a circuit name or note, and the height of a point above the floor, which puts it on the [drawing of its kitchen wall](#realistic-furniture). Routes are independent straight segments. Repeat an
 endpoint to draw a bend. Moving a point does not move connected lines.
 
 **Download layout SVG** exports the visible systems on this floor with a key, counts and
@@ -1457,6 +1665,10 @@ host it behind a password. The name is what the client typed, not a checked iden
 | `<name>-floor-plan.dxf` | Editable CAD drawing, 1:1 in mm. AutoCAD can save it as DWG |
 | `<name>-floor-plan.pdf` and `.png` | A3 sheet. Print at 100% |
 | `<name>-room-schedule.pdf`, `.png` and `.csv` | Room names, sizes, areas, finishes and ceiling heights, in mm and feet |
+| `<name>-cabinet-list.pdf`, `.png` and `.csv` | With a kitchen or furniture written as a list of units: every cabinet with a mark, its size, doors, drawers and colour, and the lengths of worktop, splashback and plinth. For quotes and orders |
+| `<name>-services.dxf`, `.pdf` and `.png` | The sockets, switches and water points on those walls, for plans that give them a height |
+| `<name>-elevations.dxf`, `.pdf` and `.png` | The same kitchens and furniture from the front, wall by wall, with sizes and the marks of the cabinet list. The DXF is 1:1 in mm and has the A3 sheets as layouts |
+| `<name>-wall-finishes.pdf`, `.png` and `.csv` | For a plan with `wall_finishes`: each finish with its room, heights and area |
 | With several floors | One drawing and sheet for each floor, with the floor's name at the end. The schedule covers the whole building |
 | `renders/gallery.html` with `--render` or `--panorama` | Offline gallery alongside PNG stills and 360° JPEGs |
 | `<name>-tour.html` | The tour, all in one file. Send it, host it or double-click it. Works offline and asks no other website for anything |

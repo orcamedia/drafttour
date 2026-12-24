@@ -1,4 +1,5 @@
 """Draw the plan as a 1:1 mm DXF with native dimensions, plus an A3 PDF and PNG."""
+import hashlib
 import math
 import ezdxf
 import matplotlib
@@ -9,7 +10,7 @@ from ezdxf.addons.drawing.matplotlib import MatplotlibBackend
 from ezdxf.addons.drawing.config import BackgroundPolicy, Configuration
 from ezdxf.fonts import fonts
 from ezdxf.enums import TextEntityAlignment as TA
-from . import brand, lifts, railings, stairs
+from . import brand, cabinets, lifts, railings, stairs, wall_finishes
 from .model import EXPOSED, SERVICES, ft_in, polys
 from .models import LIBRARY
 from .symbols import SYMBOLS
@@ -17,14 +18,14 @@ from .symbols import SYMBOLS
 SCALES = [10, 20, 25, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500]
 LAYERS = [('A-WALL', 7, 35), ('A-WALL-FILL', 8, 0), ('A-COLUMN', 134, 30), ('A-COLUMN-GRID', 1, 9), ('A-DOOR', 32, 25),
           ('A-DOOR-SWING', 1, 13), ('A-WINDOW', 150, 18), ('A-EXT-FEATURE', 42, 18), ('A-PARTITION', 7, 18), ('A-RAILING', 7, 18), ('A-FIXTURE', 1, 18),
-          ('A-JOINERY', 8, 18), ('A-STAIR', 8, 18), ('A-FURNITURE', 8, 18), ('A-WORKSTATION', 94, 20), ('A-CONTEXT', 9, 13), ('A-TEXT', 7, 18),
+          ('A-JOINERY', 8, 18), ('A-WALL-FINISH', 30, 30), ('A-STAIR', 8, 18), ('A-FURNITURE', 8, 18), ('A-WORKSTATION', 94, 20), ('A-CONTEXT', 9, 13), ('A-TEXT', 7, 18),
           ('A-DIM', 8, 13), ('S-TITLE', 7, 35), ('S-VIEWPORT', 9, 0)]
 VW, VH = 302, 277                                        # drawing area on the A3 sheet, mm
 
 
 def named(opts, key):
     """The units of a kitchen as a part of the block's name, such as _units-sink_unit-600. A number is a gap."""
-    return f'_{key}-' + '-'.join(n or f'{v:.0f}' for n, v in opts[key]) if key in opts and all(n in LIBRARY for n, _ in opts[key] if n) else ''
+    return f'_{key}-' + '-'.join(map(cabinets.label, opts[key])) if key in opts and all(u[0] in LIBRARY or u[0] in cabinets.BOARDS for u in opts[key] if u[0]) else ''
 
 
 def fit(m):
@@ -155,11 +156,14 @@ def draw(m, out, stem, scale=None):
         if i.added:
             continue
         name = f'{i.type}_{i.w:g}x{i.l:g}' + (f'_{i.opts["seats"]}' if 'seats' in i.opts else '') + ('_ends' if i.opts.get('ends') else '') + (f'_m_{i.model}' if i.model in LIBRARY else named(i.opts, 'units')) + named(i.opts, 'above')     # dxf.py reads these names back
+        note = cabinets.note(i.opts) if cabinets.joined(i.opts) else ''
+        if note: name = f'{i.type}_{i.w:g}x{i.l:g}_J{hashlib.sha256(note.encode()).hexdigest()[:8]}'
         name = name.upper().replace('.', '_')
         layer, outline, detail = SYMBOLS[i.type](i.w, i.l, i.opts)
         if not outline: continue
         if name not in doc.blocks:
             blk = doc.blocks.new(name)
+            if note: blk.block.dxf.description = note        # dxf.py reads it back
             for s in outline + detail:
                 if s[0] == 'c':
                     blk.add_circle(s[1:3], s[3], dxfattribs={'layer': layer})
@@ -195,6 +199,20 @@ def draw(m, out, stem, scale=None):
 
     def text(s, x, d, h):
         msp.add_text(s, height=h, dxfattribs={'layer': 'A-TEXT', 'style': 'PLAN'}).set_placement(P(x, d), align=TA.MIDDLE_CENTER)
+    marks = []
+    for f in m.wall_finishes:                              # a line just inside the face of the wall, and the mark that the schedule of wall finishes lists
+        drawn = wall_finishes.on_plan(f, m.door_height)
+        for a, b, c, e in drawn:
+            line(a, b, c, e, 'A-WALL-FINISH')
+        if drawn:
+            a, b, c, e = max(drawn, key=lambda q: math.hypot(q[2] - q[0], q[3] - q[1]))
+            long = math.hypot(c - a, e - b); tx, td = (c - a) / long, (e - b) / long
+            x, d = (a + c) / 2 - td * 110 * K, (b + e) / 2 + tx * 110 * K     # into the room: a run has it on its right
+            while any(math.hypot(x - p, d - q) < 300 * K for p, q in marks):  # beside the mark of another finish on the same wall
+                x, d = x + tx * 330 * K, d + td * 330 * K
+            marks.append((x, d))
+            turn = math.degrees(math.atan2(-td, tx)); turn += 180 if turn <= -90 else -180 if turn > 90 else 0     # the mark reads along the wall
+            msp.add_text(f'WF{f.n}', height=70 * K, dxfattribs={'layer': 'A-WALL-FINISH', 'style': 'PLAN', 'rotation': turn}).set_placement(P(x, d), align=TA.MIDDLE_CENTER)
     for r in m.rooms:
         if r.label:
             text(r.label, *r.pin, r.label_height * K)
@@ -268,19 +286,25 @@ def draw(m, out, stem, scale=None):
     errors = d2.audit().errors
     if errors:
         raise RuntimeError(f'The DXF has errors: {errors[:3]}')
-    fig = Figure(figsize=(420 / 25.4, 297 / 25.4), dpi=200, facecolor='white')      # A3, so 1 drawing unit prints as 1 mm
-    FigureCanvasAgg(fig)
-    ax = fig.add_axes((0, 0, 1, 1))
-    config = Configuration(background_policy=BackgroundPolicy.WHITE, lineweight_scaling=72 / 25.4, min_lineweight=.14)
-    Frontend(RenderContext(d2), MatplotlibBackend(ax, adjust_figure=False), config=config).draw_layout(d2.paperspace('A3 Sheet'))
-    ax.set(xlim=(0, 420), ylim=(0, 297), aspect='auto')
-    mark = getattr(m, 'brand', None) or {}
-    if mark.get('path'):
-        brand.stamp(ax, m, 324, 273, 11, most=30 if mark.get('firm') else 80)
+    fig = picture(d2, 'A3 Sheet', m)
     with matplotlib.rc_context({'pdf.fonttype': 42}):
         fig.savefig(pdf, metadata={'Creator': 'DraftTour'})
     fig.savefig(out / f'{stem}.png')
     return scale
+
+
+def picture(doc, name, m):
+    """A sheet of a drawing as a figure, with the firm's logo."""
+    fig = Figure(figsize=(420 / 25.4, 297 / 25.4), dpi=200, facecolor='white')      # A3, so 1 drawing unit prints as 1 mm
+    FigureCanvasAgg(fig)
+    ax = fig.add_axes((0, 0, 1, 1))
+    config = Configuration(background_policy=BackgroundPolicy.WHITE, lineweight_scaling=72 / 25.4, min_lineweight=.14, min_dash_length=.001)
+    Frontend(RenderContext(doc), MatplotlibBackend(ax, adjust_figure=False), config=config).draw_layout(doc.paperspace(name))
+    ax.set(xlim=(0, 420), ylim=(0, 297), aspect='auto')
+    mark = getattr(m, 'brand', None) or {}
+    if mark.get('path'):
+        brand.stamp(ax, m, 324, 273, 11, most=30 if mark.get('firm') else 80)
+    return fig
 
 
 def sheet(doc, m, scale, cx, cy):

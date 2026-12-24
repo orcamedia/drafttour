@@ -22,7 +22,7 @@ const records = () => Object.keys(types).flatMap(key => (plan[key] || []).map((o
     return {id,key,i,obj,name,points,x,y,w:Math.max(...xs)-x,h:Math.max(...ys)-y};
   }
   const pos = Array.isArray(obj.at) ? obj.at : obj;
-  const real = typeof obj.model==='string' && library[obj.model].size, side = ['left','right'].includes(obj.face); // a model at a point has its own size
+  const real = typeof obj.model==='string' && planSize(obj.model), side = ['left','right'].includes(obj.face); // a model at a point has its own size
   const [rx,ry] = real ? (side?[real[2],real[0]]:[real[0],real[2]]).map(v=>Math.round(v)/2) : [240*(obj.size||1),240*(obj.size||1)];
   const [x,y,b,d] = pos.length===2 ? [pos[0]-rx,pos[1]-ry,pos[0]+rx,pos[1]+ry] : pos;
   return {id,key,i,obj,name,x,y,w:b-x,h:d-y};
@@ -108,7 +108,7 @@ function fields(){
   $('fields').replaceChildren();
   if(!o) return updateFields();
   if(layer!=='objects') return measureFields(o);
-  const cabinetry=o.key==='items'&&cabinetBays(o.obj);
+  const cabinetry=o.key==='items'&&cabinetRun(o.obj);
   const configurable=o.key==='items'&&typeof o.obj.model==='string';
   const point=configurable||o.points||o.obj.at?.length===2;
   const numeric=(key,text)=>'<label>'+text+'<input type="number" id="'+key+'" value="'+o[key]+'" step="any"></label>';
@@ -238,8 +238,8 @@ function symbol(o){
   }
   if(Array.isArray(a.model)&&['kitchen','cabinet'].includes(a.type)){
     const wide=turn%2?h:w,deep=turn%2?w:h;
-    const detail=cabinetPlan(rowOf(a,wide).units,wide,deep);
-    return `<g transform="translate(${x+w/2} ${y+h/2}) rotate(${(a.angle||0)-90*turn})" stroke="#446273" stroke-width="15"><rect x="${-wide/2}" y="${-deep/2}" width="${wide}" height="${deep}" fill="#d9ebe6"/><path d="${detail}" fill="none"/></g>`;
+    const run={...a,...rowOf(a,wide,deep),w:wide,l:deep},detail=cabinetPlan(run);
+    return `<g transform="translate(${x+w/2} ${y+h/2}) rotate(${(a.angle||0)-90*turn})" stroke="#446273" stroke-width="15"><path d="${cabinetOutline(run)}" fill="#d9ebe6"/><path d="${detail}" fill="none"/></g>`;
   }
   const exact=original?.type===a.type;
   const sx=(turn%2?h:w)/(exact?original.w:1000), sy=(turn%2?w:h)/(exact?original.l:1000);
@@ -421,7 +421,11 @@ $('add').onclick=()=>edit(()=>{
 });
 function section(now,before,text){ // the settings of a plan or of one floor, rewriting only the lists that changed
   const parts={...text};
-  for(const key of [...Object.keys(types),'outline','rooms','dimensions','columns','hoods','cladding','labels','stairs','lifts','services','fittings','context','start']){
+  if(now.wall_finishes){ // a finish goes with the room whose walls it is on
+    const names=now.rooms.map(r=>String(r.name)), kept=now.wall_finishes.filter(f=>names.includes(String(f.room)));
+    if(kept.length!==now.wall_finishes.length) now={...now,wall_finishes:kept};
+  }
+  for(const key of [...Object.keys(types),'outline','rooms','dimensions','columns','hoods','cladding','labels','stairs','lifts','services','fittings','context','start','wall_finishes']){
     if(now[key]===undefined||JSON.stringify(now[key])===JSON.stringify(before[key])) continue;
     const rows=Array.isArray(now[key])&&key!=='outline'?now[key].map(o=>'  - '+JSON.stringify(o)):null;
     parts[key]=key+':'+(rows?.length?'\n'+rows.join('\n'):' '+JSON.stringify(now[key]))+'\n';
@@ -496,16 +500,25 @@ function cut([x,y,b,d],[l,t,r,f]){
   return [[x,y,b,a],[x,z,b,d],[x,a,l,z],[r,a,b,z]].filter(([i,j,k,h])=>i<k&&j<h);
 }
 // A list of units as {units, above}, [name, width] each, stretched to the place as model.py does it.
-function rowOf(obj,wide){
+function rowOf(obj,wide,deep){
   if(!Array.isArray(obj.model)) return {};
-  const read=list=>list.map(u=>typeof u==='number'?[null,u]:[u,Math.round(library[u].size[0])]);
-  const units=read(obj.model), k=wide/units.reduce((a,u)=>a+u[1],0), fit=list=>list.map(([n,v])=>[n,v*k]);
-  return {model:undefined,units:fit(units),above:obj.above&&fit(read(obj.above))};
+  const read=list=>list.map(cabinetUnit);
+  const units=read(obj.model), fit=(list,k)=>list.map(([n,v,...made])=>[n,v*k,...made]);
+  if(obj.island){ // both sides are as wide as the island, without its closed ends
+    const {model,...island}=obj.island,inner=wide-2*islandParts({l:deep,island}).end,own=model&&read(model);
+    return {model:undefined,units:fit(units,inner/reach(units)),island:{...island,...(own&&{units:fit(own,inner/reach(own))})}};
+  }
+  if(!obj.left&&!obj.right){
+    const k=wide/reach(units);
+    return {model:undefined,units:fit(units,k),above:obj.above&&fit(read(obj.above),k)};
+  }
+  const {k,k2,sides}=joinedFit(obj,wide,deep), side=s=>({units:fit(sides[s],k2),above:obj[s].above&&fit(read(obj[s].above),k2),overhang:obj[s].overhang,depth:obj[s].depth});
+  return {model:undefined,units:fit(units,k),above:obj.above&&fit(read(obj.above),k),left:obj.left&&side('left'),right:obj.right&&side('right')};
 }
 function sceneObjects(live){
   const items=records().filter(o=>o.key==='items').map(({obj,x,y,w,h})=>{
     const turn=faces.indexOf(obj.face||'down');
-    return {angle:0,above_floor:hangAt(obj,w,h),...obj,lampWatts:DATA.catalog[obj.model]?.lampWatts,lampAt:lampHeight(obj,w,h),...rowOf(obj,turn%2?h:w),x:x+w/2,d:y+h/2,turn,w:turn%2?h:w,l:turn%2?w:h};
+    return {angle:0,above_floor:hangAt(obj,w,h),...obj,lampWatts:DATA.catalog[obj.model]?.lampWatts,past:typeof obj.model==='string'&&DATA.catalog[obj.model]?.past||undefined,lampAt:lampHeight(obj,w,h),...rowOf(obj,turn%2?h:w,turn%2?w:h),x:x+w/2,d:y+h/2,turn,w:turn%2?h:w,l:turn%2?w:h};
   });
   const windows=(plan.windows||[]).map(o=>{const at=flat(o);return at?{...o,at}:upright(o);})
     .map(o=>({...o,z0:o.sill??(o.glazed?100:900),z1:o.head??(o.glazed?M.ceil-200:M.doorH),v:!o.pose&&vertical(o.at)}));
@@ -521,7 +534,8 @@ function makeModel(live=walking){
   function mesh(geo,mat){
     if(!mats.has(mat)){
       const finish=plan.finishes?.[mat];
-      const options=finish?finishOptions(T,finish,paint):{color:mat==='lamp'?0xffffff:building.MATS[mat]?.c||mat.replace('shade ','')};
+      const options=finish?finishOptions(T,finish,paint):{color:mat==='lamp'?0xffffff:building.MATS[mat]?.c||mat.replace(/^(shade|clear) /,'')};
+      if(mat.startsWith('clear '))Object.assign(options,{transparent:true,opacity:.25,depthWrite:false});
       const material=new T.MeshStandardMaterial({...options,side:T.DoubleSide});
       if(['wall','floor','ceil','tile'].includes(mat)) material.userData.surface=mat==='tile'?'floor':mat;
       mats.set(mat,material);
@@ -533,7 +547,7 @@ function makeModel(live=walking){
     if(live||g!=='ceil')mesh(geo,mat);
   }
   for(const {geo,p,matrix} of buildThings(T,{items,palette:all.palette},library)){
-    mesh(geo.clone().applyMatrix4(matrix),p.diffuser?'lamp':p.shade?'shade '+p.mean:p.mean);
+    mesh(geo.clone().applyMatrix4(matrix),p.diffuser?'lamp':p.clear?'clear '+p.mean:p.shade?'shade '+p.mean:p.mean);
   }
   const panels=live?[...building.panels,...building.lamps.map(l=>({...l,mat:'lamp'}))]:building.panels.filter(p=>p.g!=='ceil');
   for(const {o,u,v,mat,cut} of panels){

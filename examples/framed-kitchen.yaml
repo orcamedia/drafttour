@@ -1,0 +1,46 @@
+# An L-shaped kitchen with the details a joiner draws: framed glass, an open niche, drawers above doors, black ovens,
+# fillers, side panels beside the tall units, and a board that closes the space up to the ceiling. In mm.
+name: Framed kitchen
+ceiling: 2600
+outline: [[0, 0], [5200, 0], [5200, 4600], [0, 4600]]
+walls:
+  - [0, 0, 5200, 150]
+  - [0, 4450, 5200, 4600]
+  - [0, 150, 150, 4450]
+  - [5050, 150, 5200, 4450]
+doors:
+  - {at: [3700, 4450, 4600, 4600], swing: up, hinge: right, outside: true}
+windows:
+  - {at: [5050, 1500, 5200, 3300], sill: 900}
+rooms:
+  - {name: Kitchen, rects: [[150, 150, 5050, 4450]], pin: [3000, 2700], stand: [3500, 3700], look: [1500, 300]}
+items:
+  - type: kitchen
+    at: [150, 150, 3950, 2754]
+    face: down
+    model:
+      - {unit: base_unit, width: 900, drawers: 2}
+      - {unit: sink_unit, width: 800}
+      - {unit: base_unit, width: 500, drawers: 1}
+      - {unit: base_unit, width: 900, drawers: 1}
+      - filler
+    above:
+      - {unit: wall_unit, width: 900, height: 1000, with: framed_glass, niche: 250}
+      - {unit: wall_unit, width: 800, height: 1000}
+      - {unit: wall_unit, width: 500, height: 1000}
+      - {unit: wall_unit, width: 900, height: 1000, with: framed_glass, niche: 250}
+      - {unit: wall_filler, height: 1000}
+    left:
+      model:
+        - {unit: side_panel, height: 2500}
+        - {unit: tall_oven, height: 2500, with: black_oven}
+        - {unit: side_panel, height: 2500}
+        - {unit: drawer_unit, width: 900, with: induction_hob}
+        - {unit: base_unit, width: 418}
+      above:
+        - 636
+        - {unit: wall_unit, width: 900, height: 1000, with: hood}
+        - {unit: wall_unit, width: 418, height: 1000}
+    handles: channel
+    top_panel: 90
+    fronts: {base: "#8c9a86", tall: "#8c9a86", wall: "#f0ece2", worktop: "#e9e4d9"}

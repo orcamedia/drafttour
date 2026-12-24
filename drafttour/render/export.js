@@ -1,7 +1,7 @@
 // Expand the tour's geometry once for all cameras. Vertex layout is
 // position XYZ, shading normal XYZ, UV, material number, all float32.
 const fs = require('fs'), T = require('../vendor/three.min.js');
-const build = require('../viewer/scene.js'), {ownItems, buildThings} = require('../viewer/things.js');
+const build = require('../viewer/scene.js'), {ownItems, buildThings, cabinetLights} = require('../viewer/things.js');
 const {floors, models} = JSON.parse(fs.readFileSync('scene.json', 'utf8'));
 const out = fs.openSync('vertices.bin', 'w'), materials = [], lights = [];
 const buffer = new Float32Array(9 * 16384);
@@ -51,7 +51,7 @@ for (const floor of floors) {
   for (const p of scene.lamps) panel(p,material('lamp',{color:'#fff1d9',kind:'lamp'}));
   for (const p of scene.glass) geometry(p.geo,material('glass',{color:'#edf8ff',kind:'glass'}));
   for (const {name,k,p,geo,matrix} of buildThings(T,floor,models)) {
-    const id = material('model '+name+' '+k,{color:p.c,r:p.r,m:p.m,image:p.map,holes:p.holes,kind:p.diffuser?'lamp':undefined});
+    const id = material('model '+name+' '+k,{color:p.c,r:p.r,m:p.m,image:p.map,holes:p.holes,kind:p.diffuser?'lamp':p.clear?'glass':undefined});
     geometry(geo.clone().applyMatrix4(matrix),id,true);
   }
   // Flat on the plan, or at a slope: plane is the height in mm at 0, 0 and the rise per metre along x and z.
@@ -76,7 +76,7 @@ for (const floor of floors) {
     const rings = r.poly ? [r.poly] : r.rects.map(([a,b,c,d])=>[[a,b],[c,b],[c,d],[a,d]]);
     for (const ring of rings) sheet([ring],.002,1,'tile');
   }
-  for (const l of scene.lights) lights.push({...l,p:[l.p[0],l.p[1]+elevation,l.p[2]]});
+  for (const l of [...scene.lights, ...cabinetLights(T, floor.items, models)]) lights.push({...l,p:[l.p[0],l.p[1]+elevation,l.p[2]]});
 }
 flush();
 fs.closeSync(out);

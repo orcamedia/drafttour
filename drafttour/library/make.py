@@ -472,7 +472,7 @@ def cooker_hood():
     for x in (-.2, .2): disc('light', x, -.215, -.0035, .022, 16)
 
 
-PIECES = dict(double_bed=lambda: bed(1.6, 2), single_bed=lambda: bed(.9, 1), sofa_2=lambda: sofa(1.75, 2), sofa_3=lambda: sofa(2.35, 3), corner_sofa=lambda: sofa(2.7, 3, True),
+PIECES = dict(double_bed=lambda: bed(1.6, 2), single_bed=lambda: bed(.9, 1), small_double_bed=lambda: bed(1.2, 2), queen_bed=lambda: bed(1.5, 2), king_bed=lambda: bed(1.8, 2), sofa_2=lambda: sofa(1.75, 2), sofa_3=lambda: sofa(2.35, 3), corner_sofa=lambda: sofa(2.7, 3, True),
               nightstand=nightstand, wardrobe=wardrobe, bar_stool=bar_stool, round_stool=round_stool, pedestal_stool=pedestal_stool, wall_aircon=wall_aircon, base_unit=base_unit, drawer_unit=drawer_unit, sink_unit=sink_unit, oven_unit=oven_unit, dishwasher=dishwasher,
               washing_machine=washing_machine, tall_unit=tall_unit, tall_oven=tall_oven, fridge=fridge, wall_unit=wall_unit, cooker_hood=cooker_hood)
 for name in names or PIECES:

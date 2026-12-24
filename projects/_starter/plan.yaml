@@ -65,6 +65,7 @@ items:
   # model: shows a realistic piece, for example {type: chair, at: [2500, 3500], model: armchair}. See the README for the list
   # decor needs a model, such as slim_vase or ceiling_fan. It shows in the tour and stays off the drawing
   # a kitchen can be a row of units, left to right: model: [drawer_unit, oven_unit, sink_unit], and above: [wall_unit, cooker_hood]
+  # units can have sizes of their own, sides around a corner, colours and lights: see "Realistic furniture" in the README
   # at = footprint, face = the way its front points (up, down, left, right)
   - {type: sofa, at: [300, 600, 1200, 2600], face: right}
   - {type: coffee_table, at: [1600, 1200, 2100, 2100]}
@@ -147,6 +148,13 @@ rooms:                           # size: put ~ before a side that was not writte
   - {name: Living room, rects: [[150, 150, 4900, 5850]], size: [4750, ~5700], pin: [2300, 2900], stand: [2600, 4800], look: [1500, 500]}
   - {name: Bathroom, rects: [[5000, 150, 7850, 2400]], size: [2850, ~2250], floor: tile, stand: [5900, 1900], look: [6600, 200]}
   - {name: Bedroom, short: Bed, brightness: 1.35, rects: [[5000, 2500, 7850, 5850]], size: [2850, ~3350], stand: [5400, 5000], look: [7600, 3300]}
+
+# A finish for one room, one wall or part of a wall. line = the two ends of the stretch, on the face of the wall. from and to = heights above the floor
+# kinds: paint wallpaper tile wood marble concrete slats fluted panels. Wallpaper patterns: stripes lattice grasscloth leaves
+# wall_finishes:
+#   - {room: Bedroom, kind: wallpaper, pattern: leaves, color: "#b9c4b0"}      # every wall of the room
+#   - {room: Bedroom, line: [5400, 5850, 7400, 5850], kind: slats}             # two metres of the wall at the foot of the bed
+#   - {room: Living room, line: [150, 600, 150, 1900], color: "#2f3b3a", from: 300, to: 2400, glow: true}   # a board with light behind its ends
 
 start: {at: [2000, 5300], look: [2000, 500]}
 tour: [Living room, Bathroom, Bedroom]

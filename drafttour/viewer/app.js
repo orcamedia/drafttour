@@ -71,7 +71,7 @@ const pictures = new Map(), picture = (src, srgb) => { const key = (srgb ? 'colo
 const lampSurface = new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.75});
 setLampSurface(lampSurface,lighting.lamps);
 const lampShades = []; // the shades of the lamps, which glow with them
-const skins = {}, skin = ({ name, k, p }) => p.diffuser ? lampSurface : (skins[name + '|' + k] ||= (() => { const rough = p.rough ? picture(p.rough) : null; const m = lit(std({ color: p.c, map: p.map ? picture(p.map, true) : null, normalMap: p.bump ? picture(p.bump) : null, roughnessMap: rough, metalnessMap: rough, roughness: p.r, metalness: BAKED ? p.m * .6 : p.m, side: p.two ? T.DoubleSide : T.FrontSide, alphaTest: p.holes || 0 })); if (p.shade) { lampShades.push(m); setLampShade(m, lighting.lamps); } return m; })());
+const skins = {}, skin = ({ name, k, p }) => p.diffuser ? lampSurface : (skins[name + '|' + k] ||= (() => { const rough = p.rough ? picture(p.rough) : null; const m = lit(std({ color: p.c, map: p.map ? picture(p.map, true) : null, normalMap: p.bump ? picture(p.bump) : null, roughnessMap: rough, metalnessMap: rough, roughness: p.r, metalness: BAKED ? p.m * .6 : p.m, side: p.two ? T.DoubleSide : T.FrontSide, alphaTest: p.holes || 0, ...(p.clear && { transparent: true, opacity: p.clear, depthWrite: false }) })); if (p.shade) { lampShades.push(m); setLampShade(m, lighting.lamps); } return m; })());
 const geoOf = a => { const g = new T.BufferGeometry(); for (const [k, v, n, norm] of a) g.setAttribute(k, new T.BufferAttribute(v, n, norm)); return g; };
 const add = (g, geo, mat, shadow = true) => { const m = new T.Mesh(mat.userData.finish ? finishUV(T, geo) : geo, mat); m.matrixAutoUpdate = false; m.castShadow = m.receiveShadow = shadow; now.g[g].add(m); return m; };
 const sorted = (list, f) => { const o = {}; for (const i of list) (o[i.g + '|' + i.mat] ||= []).push(i); for (const k in o) f(...k.split('|'), o[k]); };
@@ -82,7 +82,7 @@ const sheet = (g, shapes, y, up, mat, shadow) => { const [h, hx, hz] = y.length 
 const whole = polys => polys.map(p => shapeOf(p[0], p.slice(1))), plain = c => new T.MeshBasicMaterial({ color: c, toneMapped: false });
 const raise = f => { now = f; const { P, SC, total } = f, CEIL = P.ceil, root = new T.Group(); root.position.y = f.y; building.add(root); for (const n of ['base', 'style', 'ceil', 'top', 'cap', 'slab']) root.add(f.g[n] = new T.Group());
 const finish = (key, light, fallback) => {
-  const s = P.finishes?.[key];
+  const s = P.finishes?.[key] || (/^wf\d+$/.test(key) ? P.wallFinishes[key.slice(2)].finish : null); // a finish of the level, or of one wall
   if (!s) return fallback();
   const material = std(finishOptions(T, s, redraw), lm(light));
   material.userData.finish = true;
@@ -97,7 +97,7 @@ sorted(SC.parts, (g, mat, list) => { for (const leaf of [false, true]) { const c
 sorted(SC.glass.map(p => ({ ...p, mat: 'glass' })), (g, _, list) => { for (const leaf of [false, true]) { const chunk = take(list, leaf); if (!chunk.length) continue; const P = new Float32Array(chunk.reduce((a, p) => a + p.geo.attributes.position.array.length, 0)); let o = 0; for (const p of chunk) { P.set(p.geo.attributes.position.array, o); o += p.geo.attributes.position.array.length; } const m = add(g, geoOf([['position', P, 3]]), new T.MeshBasicMaterial({ color: 0xb9c5c0, transparent: true, opacity: .13, depthWrite: false }), false); m.renderOrder = 3; if (leaf) f.leaf.push(m); } });
 sorted(SC.lamps, (g, mat, list) => { const P = []; for (const p of list) for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) for (let i = 0; i < 3; i++) P.push(p.o[i] + p.u[i] * a + p.v[i] * b); add(g, geoOf([['position', new Float32Array(P), 3]]), lampSurface, false); });
 
-f.tLight = []; { let o = 0; for (const t of f.TH) { let g = t.geo; if (BAKED) { g = new T.BufferGeometry(); g.setIndex(t.geo.index); for (const n in t.geo.attributes) g.setAttribute(n, t.geo.attributes[n]); const V = new Uint8Array(t.p.n * 3); g.setAttribute('light', new T.BufferAttribute(V, 3, true)); f.tLight.push([V, o]); } o += t.p.n; add(t.g, g, skin(t)).matrix.copy(t.matrix); } }
+f.tLight = []; { let o = 0; for (const t of f.TH) { let g = t.geo; if (BAKED) { g = new T.BufferGeometry(); g.setIndex(t.geo.index); for (const n in t.geo.attributes) g.setAttribute(n, t.geo.attributes[n]); const V = new Uint8Array(t.p.n * 3); g.setAttribute('light', new T.BufferAttribute(V, 3, true)); f.tLight.push([V, o]); } o += t.p.n; add(t.g, g, skin(t), !t.p.clear).matrix.copy(t.matrix); } }
 
 const fm = finish('floor', 'floor', () => std({ map: planks, roughness: .5 }, lm('floor'))), tm = std({ map: tiles, roughness: .35 }, lm('floor')); f.swap.push([fm, 'floor'], [tm, 'floor']);
 sheet('base', whole(P.floor), 0, true, fm); const tiled = P.finishes?.floor ? [] : f.rooms.filter(r => r.tile).flatMap(r => r.poly ? [shapeOf(r.poly)] : r.rects.map(([a, b, c, e]) => shapeOf([[a, b], [c, b], [c, e], [a, e]]))); if (tiled.length) sheet('base', tiled, .004, true, tm);

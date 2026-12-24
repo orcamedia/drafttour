@@ -17,10 +17,11 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from . import packs
+from . import cabinets, packs
 
 HERE = Path(__file__).parent / 'library'
 LIBRARY = json.loads((HERE / 'models.json').read_text(encoding='utf-8'))  # hangs: mm above the floor, or ceiling. rests: stands on other furniture
+# past: how far the covers of a bed reach past its place on the plan, at each side and at its foot. mattress: how wide that is
 SHADES = ('fabric', 'cloth', 'shade', 'glass')              # in a lamp of the library, a part with one of these in its name is its shade
 HEAVY, MOST = 20000, 200000                                # triangles: say something, refuse
 KIND = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
@@ -275,15 +276,39 @@ def unpack(raw, *, fixture=False):
     return dict(size=[round(float(v) * 1000, 1) for v in hi - lo], triangles=tris, prims=prims)
 
 
+def plan_size(name, shape):
+    """How wide, high and deep a model of the library is on the plan, in mm. The covers of a bed hang past that (past in models.json)."""
+    w, h, l = shape['size']; side, foot = LIBRARY.get(name, {}).get('past', (0, 0))
+    return [w - 2 * side, h, l - foot]
+
+
+def better(name, wide):
+    """The end of a note about a model that does not fit a place this wide: the bed whose mattress is nearer to it, or a wardrobe made to measure. Or nothing."""
+    beds = {n: e['mattress'] for n, e in LIBRARY.items() if 'mattress' in e}
+    if name in beds:
+        best = min(beds, key=lambda n: abs(beds[n] - wide))
+        return '' if best == name else f', or use {best}: its mattress is {beds[best]} wide'
+    if name == 'wardrobe' and 300 <= wide <= 4000:
+        return f', or make a wardrobe of this width in its place: height: 2200 and parametric: {{panel: 18, columns: {min(8, max(1, round(wide / 450)))}, feet: 70}}'
+    return ''
+
+
 def row(units, home):
     """Units that stand side by side: {name: file} and [[name or nothing for a gap, width], ...] in mm, from left to right."""
     if not isinstance(units, list) or not units: raise ModelError('a row has to be a list of names, such as [drawer_unit, sink_unit, oven_unit]')
     files, out = {}, []
     for u in units:
-        if type(u) in (int, float) and 0 < u < 1e5: out.append([None, u]); continue
+        if type(u) in (int, float) and 0 <= u < 1e5: out.append([None, u]); continue      # 0 at the end beside a corner keeps that corner open
+        if isinstance(u, str) and u in cabinets.BOARDS: u = dict(unit=u)
+        if isinstance(u, dict):                            # a unit with a size of its own
+            name = u.get('unit'); file = find(name, home) if isinstance(name, str) and name not in cabinets.BOARDS else None
+            try: out.append(cabinets.unit(u, read(file)['size'] if file else None))
+            except cabinets.CabinetError as e: raise ModelError(e) from None
+            if name not in cabinets.DRAWN and not (name == 'fridge' and 'with' in out[-1][2]): files[name] = file      # a cabinet is drawn to size and needs no model
+            continue
         if not isinstance(u, str): raise ModelError(f'"{u}" in the row is not a name, or a gap in mm')
         files[u] = find(u, home); out.append([u, round(read(files[u])['size'][0])])
-    if not files: raise ModelError('a row needs at least one unit')
+    if not any(u[0] for u in out): raise ModelError('a row needs at least one unit')
     return files, out
 
 

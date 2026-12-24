@@ -16,12 +16,12 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter
-from .. import jobs, models, web, workspace
+from .. import cabinets, jobs, models, web, workspace
 from ..model import LIGHT_DEFAULTS
 
 HERE = Path(__file__).parent
 TOP = 3.2                                                  # brightest light that can be stored
-GEOMETRY = 'X Y y ceil doorH outline floor roof plan fullWalls lowWalls columns solid leans windows hoods doors partitions railings items fittings palette sun stairs voids slab tops caps rises open lifts'.split()
+GEOMETRY = 'X Y y ceil doorH outline floor roof plan fullWalls lowWalls columns solid leans windows hoods doors partitions items fittings palette sun stairs voids slab tops caps rises open lifts wallFinishes railings'.split()
 
 
 class BakeError(Exception):
@@ -62,11 +62,17 @@ def floor_light(m, floors, project, bake, samples, job=None):
         drawn = re.sub(r'/\*fixture\*/.*?/\*endFixture\*/', '', drawn, flags=re.S)
     if not any('parametric' in item for item in plan['items']):
         drawn = re.sub(r'/\*parametric\*/.*?/\*endParametric\*/\n?', '', drawn, flags=re.S)
+    if not any('parametric' in item and item['type'] == 'cupboard' for item in plan['items']):     # no wardrobe made to measure
+        drawn = re.sub(r'  /\*robe\*/.*?/\*endRobe\*/\n', '', drawn, flags=re.S)
+    if any({'left', 'right', 'island', 'splashback', *cabinets.LOOK} & set(i) or any(len(u) > 2 for k in ('units', 'above') for u in i.get(k) or []) for i in plan['items']):     # cabinets drawn to size
+        drawn += re.search(r'/\*cabinets\*/.*?/\*endCabinets\*/', (HERE.parent / 'viewer/things.js').read_text(encoding='utf-8'), re.S)[0]
     # What was added to scene.js for doors in glass, between these marks, does nothing in other plans. Those keep the light they have.
     if not any(d.get('screen') for d in plan['doors']): drawn = re.sub(r'/\*\+\*/.*?/\*-\*/', '', drawn)
     if not plan.get('railings'): drawn = re.sub(r'\n/\*rail\*/.*?/\*endRail\*/', '', drawn, flags=re.S)     # no balcony and no railing
     if not plan.get('lowWalls'):
         drawn = re.sub(r'/\*low\*/.*?/\*endLow\*/', '', drawn, flags=re.S)
+    if not plan.get('wallFinishes'):                       # no finish on a wall of its own
+        drawn = re.sub(r'/\*wallFinish\*/.*?/\*endWallFinish\*/\n', '', drawn, flags=re.S)
     if not any(item.get('computer') == 'laptop' for item in plan['items']):
         drawn = re.sub(r'/\*laptop\*/.*?/\*endLaptop\*/', '', drawn, flags=re.S)
     if not any('drawers' in item or item.get('lamp') is False for item in plan['items']):     # no desk with drawers or without its lamp

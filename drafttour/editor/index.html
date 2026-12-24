@@ -230,10 +230,13 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #configureModel,#pfNew,#pfEdit,#cabNew,#cabEdit{width:100%;margin-bottom:8px;background:#edf7f5;color:#135958;border-color:#bad9d4}
 #cabDialog{width:min(590px,96vw);padding:clamp(12px,4vw,24px)}
 #cabView{background:#edf3f4;border-radius:10px;padding:10px}
-#cabView svg{display:block;width:100%;height:clamp(98px,20dvh,180px)}
+#cabView{display:flex;gap:12px}#cabView svg+svg{flex:0 0 32%}#cabView svg{display:block;flex:1;min-width:0;height:clamp(98px,20dvh,180px)}
+#cabSides{display:flex;gap:5px;margin:10px 0}#cabSides[hidden],#cabJoin[hidden],#cabFreeRow[hidden],#cabTopRow[hidden],#cabWallRow[hidden],#cabDialog label[hidden],#cabColours label[hidden]{display:none}#cabSides button{flex:1;margin:0;padding:8px 4px}#cabSides button[aria-selected=true]{background:#155e56;color:#fff}
 #cabSize{display:block;margin:6px 0 12px}
-#cabRows>div,.cabLabels{display:grid;grid-template-columns:1fr 1fr 40px 40px;gap:5px;align-items:center;margin-bottom:6px}
-#cabRows select,#cabRows button{margin:0;padding:6px;height:42px;width:100%}
+#cabRows>div,.cabLabels{display:grid;grid-template-columns:minmax(0,1.3fr) 68px 62px minmax(0,1fr) 34px 34px;gap:5px;align-items:center;margin-bottom:6px}
+#cabRows select,#cabRows button,#cabRows input{margin:0;padding:6px;height:42px;width:100%;min-width:0}
+@media(max-width:520px){.cabLabels{display:none}#cabRows>div{grid-template-columns:minmax(0,1fr) 76px 76px;padding-bottom:8px;border-bottom:1px solid #d5e2e4}#cabRows>div>:nth-child(4){grid-column:1}}
+#cabColours{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}#cabColours label{min-width:0;font-size:12px}#cabColours input{width:100%;height:36px;padding:3px}
 #cabError{color:#a7352b}
 #cabApply{background:#125754;color:white}
 #cabActions{position:sticky;bottom:0;background:white;padding:8px 0}
@@ -251,7 +254,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #costBody small{display:block}
 #costBody input{font-size:16px;min-width:0;min-height:40px;margin:4px 0;width:100%}
 #costFields{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:9px}
-#costBody #costShare{width:auto;min-height:auto;accent-color:#007769}
+#costBody #costShare,#costBody #costCabinets{width:auto;min-height:auto;accent-color:#007769}
 #costBody h3{font-size:15px;margin:16px 0 4px}
 .piecePrice{font-weight:600;color:#006b60}
 #costUnused label{display:grid;grid-template-columns:1fr minmax(100px,33%);gap:8px;align-items:center}
@@ -504,7 +507,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="pfGrid">
 <label>Start with<select id="pfPreset">
 <option disabled value="">Current piece</option><option value="grid">Cube storage</option><option value="bookcase">Bookcase</option>
-<option value="console">Media console</option><option value="dining">Dining table</option><option value="coffee">Coffee table</option>
+<option value="console">Media console</option><option value="wardrobe">Wardrobe</option><option value="dining">Dining table</option><option value="coffee">Coffee table</option>
 </select></label>
 <label>Finish<select id="pfFinish"></select></label>
 </div>
@@ -520,12 +523,12 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 </div>
 <div id="pfStorage">
 <div class="pfGrid">
-<label>Rows<input type="number" id="pf-rows"></label>
-<label>Columns<input type="number" id="pf-columns"></label>
-<label>Doors<input type="number" id="pf-doors"></label>
-<label>Drawer pairs<input type="number" id="pf-drawers"></label>
-<label>Foot height (mm)<input type="number" id="pf-feet"></label>
-<small>Doors fill the bottom row first, then drawers. Set feet to 0 for a flush base.</small>
+<label id="pfRowsBox">Rows<input type="number" id="pf-rows"></label>
+<label><span id="pfColumnsName">Columns</span><input type="number" id="pf-columns"></label>
+<label id="pfDoorsBox">Doors<input type="number" id="pf-doors"></label>
+<label id="pfDrawersBox">Drawer pairs<input type="number" id="pf-drawers"></label>
+<label><span id="pfFeetName">Foot height (mm)</span><input type="number" id="pf-feet"></label>
+<small id="pfStorageHint">Doors fill the bottom row first, then drawers. Set feet to 0 for a flush base.</small>
 </div>
 </div>
 <div id="pfTable" hidden><div class="pfGrid">
@@ -538,12 +541,20 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <dialog id="cabDialog" aria-labelledby="cabTitle"><form id="cabForm">
 <h2 id="cabTitle">Cabinetry designer</h2>
 <label>Start with a layout · changing this resets the run<select id="cabKind"><option value="kitchen">Kitchen</option><option value="cabinet">Bathroom vanity</option></select></label>
+<label>Shape<select id="cabShape"><option value="">Straight</option><option value="left">L · corner on the left</option><option value="right">L · corner on the right</option><option value="both">U · two corners</option><option value="island">Island</option><option value="island2">Island · cabinets on both sides</option></select></label>
 <div id="cabView"></div><small id="cabSize" aria-live="polite"></small>
 <div class="row"><label>Width (mm)<input id="cabWidth" type="number" required step="any"></label><label>Depth (mm)<input id="cabDepth" type="number" required step="any"></label></div>
-<p>Arrange from left to right, facing the cabinets. Wall units start at 1,500 mm.</p>
-<div class="cabLabels"><small>Base unit</small><small>Above</small></div>
+<div id="cabJoin" class="row" hidden><label>Length of the sides (mm)<input id="cabLong" type="number" step="any"></label><label>Corner size (mm)<input id="cabCorner" type="number" step="any" placeholder="Closed corner"></label><label>Tall cabinets deep (mm)<input id="cabTall" type="number" step="any" placeholder="As the rest"></label></div>
+<div id="cabTopRow" class="row"><label>Top of the cabinets (mm)<input id="cabTop" type="number" required step="any"></label><button type="button" id="cabCeil">Up to the ceiling</button></div>
+<p>Arrange from left to right, facing the cabinets.<span id="cabWallWord"> Wall units start at 1,500 mm.</span></p>
+<div id="cabSides" role="tablist" aria-label="Side of the kitchen" hidden></div>
+<div class="cabLabels"><small>Base unit</small><small>Width</small><small>Fronts</small><small id="cabAboveWord">Above</small></div>
 <div id="cabRows"></div>
-<div class="row"><button type="button" id="cabMore">+ Unit</button><button type="button" id="cabFit">Standard width</button></div>
+<div id="cabFreeRow" class="row" hidden><label id="cabSideDeep"><span id="cabSideWord">Depth of this side (mm)</span><input id="cabSideDepth" type="number" step="any" placeholder="As the back"></label><label><span id="cabFreeWord">Stands free, overhang (mm)</span><input id="cabFree" type="number" step="any" placeholder="Against the wall"></label><label id="cabEndsRow">Ends<select id="cabEnds"><option value="">Open</option><option value="panel">Panel</option><option value="waterfall">Waterfall</option></select></label></div>
+<div class="row"><button type="button" id="cabMore">+ Unit</button><button type="button" id="cabFit">Standard widths</button></div>
+<div id="cabWallRow" class="row"><label>Splashback height (mm)<input id="cabSplash" type="number" step="any" placeholder="None"></label><label>Lights under wall cabinets<select id="cabLights"><option value="">None</option><option value="on">Strip of light</option></select></label></div>
+<div class="row"><label>Fronts<select id="cabHandles"><option value="">Black bars</option><option value="channel">Plain</option></select></label><label>Plinth height (mm)<input id="cabPlinth" type="number" step="any" placeholder="100"></label><label id="cabBoardLabel">Board above (mm)<input id="cabPanel" type="number" step="any" placeholder="None"></label></div>
+<div id="cabColours"></div>
 <p id="cabError" role="alert"></p>
 <div id="cabActions" class="row"><button id="cabApply">Add to plan</button><button type="button" id="cabCancel">Cancel</button></div>
 </form></dialog>
@@ -853,6 +864,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <p>Changing currency only changes the label. Tax and contingency each apply to priced furniture plus all three extra costs.</p>
 <h3>Furniture · all floors</h3>
 <p>One price per model, or per type for plan symbols and grouped units. Includes suggested pieces. Leave unknown prices blank. Enter 0 for items already owned.</p>
+<label id="costByCabinet"><input type="checkbox" id="costCabinets"> Price kitchens and fitted furniture by cabinet, and their worktops by the metre</label>
 <div class="costColumns"><small>Item / quantity</small><small>Unit price</small><span>Amount</span></div>
 <div id="costRows"></div>
 <details id="costLibrary"><summary>Price other library models</summary>

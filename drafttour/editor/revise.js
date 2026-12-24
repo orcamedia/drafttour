@@ -310,6 +310,7 @@ function applyRevision(spec){
     names.add(own);renamed.push(own);
     plan.rooms[i]={...plan.rooms[i],name:own};
     if(all.tour) all.tour=all.tour.map(t=>t===name?own:t);
+    if(plan.wall_finishes) plan.wall_finishes=plan.wall_finishes.map(f=>f.room===name?{...f,room:own}:f);
   }
   // A room that has no space of its own left and lies outside the new drawing goes.
   const out=outsideOf(plan).filter(name=>found.lost.includes(name));

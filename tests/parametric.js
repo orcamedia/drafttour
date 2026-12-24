@@ -52,5 +52,16 @@
   });
   assert.ok(tops[0]>1.2&&tops[1]>.9&&tops[1]<1,tops.join());
   assert.ok(offlineTour().includes('"parametric":{"panel":36'));
+  $('pfNew').click();load('wardrobe');
+  assert.equal($('pfRowsBox').hidden,true);assert.equal($('pfColumnsName').textContent,'Doors');
+  field('columns').value=1;submit();assert.ok(dialog.open);                 // one door 1350 wide is not a door
+  field('columns').value=3;field('width').value=1500;submit();
+  assert.equal(current().obj.type,'cupboard');assert.equal(current().w,1500);
+  assert.deepEqual(current().obj.parametric,{panel:18,columns:3,feet:70});
+  const robe=tourData().floors[0].items.at(-1), doors=furnitureBoards(robe).filter(b=>b.mat==='oak'&&b.f===robe.l/2-24);
+  assert.equal(doors.length,3);assert.ok(doors.every(b=>Math.abs(b.b-b.a-497)<1));
+  assert.equal(furnitureBoards(robe).filter(b=>b.mat==='black').length,5);   // the plinth, the dark board behind the doors, and three handles
+  assert.equal(robe.detail.split('M').length,3);                             // crossed on the plan
+  $('pfEdit').click();assert.equal($('pfRowsBox').hidden,true);load('grid');assert.equal($('pfRowsBox').hidden,false);assert.equal($('pfColumnsName').textContent,'Columns');$('pfCancel').click();
   return yaml();
 })()

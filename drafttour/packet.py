@@ -67,7 +67,7 @@ def write(m, dest, tour, sheets, chosen=(), home=None):
         payload['pricing'] = estimate
         for page, floor in zip(pages, m.floors):
             for row, item in zip(page['items'], floor.items):
-                row['key'] = 'model:' + item.model if item.model else 'type:' + item.type
+                row['parts'] = pricing.parts(m.pricing, floor, item)
     # Keep client decisions scoped to this particular packet, including supplied photos.
     payload['version'] = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()[:16]
     script = (HERE / 'app.js').read_text(encoding='utf-8')

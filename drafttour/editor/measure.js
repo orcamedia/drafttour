@@ -219,6 +219,7 @@ function renameRoom(i,name){
   if(String(roomCentre(next))!==String(at)) next.pin=at.map(Math.round); // the build chose where its name goes: it stays there
   plan.rooms[i]=next;
   if(all.tour) all.tour=all.tour.map(t=>t===was?name:t);
+  if(plan.wall_finishes) plan.wall_finishes=plan.wall_finishes.map(f=>String(f.room)===was?{...f,room:name}:f); // the finishes on its walls stay with it
   return '';
 }
 function wireRoom(o){
