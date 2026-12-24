@@ -88,7 +88,7 @@ function openingFields(o){
     if(own){
       const text=(v=1)=>Array.isArray(v)?v.join(', '):v, grid=paneGrid(a), cols=grid[0].length;
       out+=`<div class="numbers"><label>Columns<input id="winCols" value="${text(a.columns)}" title="A number, or how wide each is: 1, 2, 1"></label><label>Rows<input id="winRows" value="${text(a.rows)}" title="A number, or how high each is from the top: 1, 3"></label></div>`+
-        `<div class="panes" role="group" aria-label="What each pane does, as you see it from inside" style="display:grid;gap:4px;grid-template-columns:repeat(${Math.min(cols,3)},minmax(0,1fr))">`+
+        `<div class="panes" id="winPanes" role="group" aria-label="What each pane does, as you see it from inside" style="display:grid;gap:4px;grid-template-columns:repeat(${Math.min(cols,3)},minmax(0,1fr))">`+
         grid.map((r,j)=>r.map((w,i)=>`<select data-pane="${j},${i}" aria-label="Row ${j+1}, column ${i+1}" title="Row ${j+1}, column ${i+1}">`+Object.entries(PANES).map(([k,t])=>`<option value="${k}"${k===w?' selected':''}>${t}</option>`).join('')+'</select>').join('')).join('')+'</div>'+
         '<div class="numbers">'+`<label>Frame colour<input id="winFrame" type="color" value="${escapeText(a.frame||'#1d1d1e')}"></label>`+num('winWide','Frame width',a.frame_width??45,'min="20" max="150"')+'</div>'+
         pick('winGlass','Glass',Object.entries(GLAZING),a.glass||'clear')+`<label class="check"><input id="winIn" type="checkbox"${a.opens_in?' checked':''}> Opens into the room</label>`;
@@ -114,7 +114,7 @@ function wireOpenings(){
     if(!good){refresh();$('hint').textContent='Use a number from 1 to 12, or sizes such as 1, 2, 1';return;}
     edit(()=>{const a=current().obj, was=paneGrid(a);a[k]=v.length>1?v:v[0];keepPanes(a,paneShares(a.rows).map((_,j)=>paneShares(a.columns).map((_,i)=>was[j]?.[i]||'fixed')));});
   });
-  if($('winCols')) for(const el of document.querySelectorAll('[data-pane]')) el.onchange=()=>edit(()=>{const a=current().obj,[j,i]=el.dataset.pane.split(',').map(Number),q=paneGrid(a).map(r=>[...r]);q[j][i]=el.value;keepPanes(a,q);});
+  if($('winPanes')) $('winPanes').onchange=({target:el})=>edit(()=>{const a=current().obj,[j,i]=el.dataset.pane.split(',').map(Number),q=paneGrid(a).map(r=>[...r]);q[j][i]=el.value;keepPanes(a,q);});
   on('winFrame',el=>set('frame',el.value));on('winGlass',el=>set('glass',el.value,'clear'));on('winIn',el=>set('opens_in',el.checked,false));
   on('doorGlass',el=>edit(()=>{
     const a=current().obj;delete a.glass;
