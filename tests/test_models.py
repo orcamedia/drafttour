@@ -101,7 +101,7 @@ class ModelTests(unittest.TestCase):
     def test_pantry(self):
         """What stands on a worktop is small, lands on what is under it and is in nobody's way. The water stands on the floor."""
         pantry = {n: e for n, e in models.LIBRARY.items() if e['group'] == 'Pantry'}
-        self.assertEqual(len(pantry), 12)
+        self.assertEqual(len(pantry), 14)
         for n, e in pantry.items():
             w, h, d = models.read(models.find(n, None))['size']
             if n == 'water_dispenser':
