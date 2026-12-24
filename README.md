@@ -176,6 +176,19 @@ place those by their middle, `at: [x, d]`. When a bed does not fit its place, th
 `drawers: left` or `drawers: right` puts three drawers under that end of the desk, as the person sitting at it sees
 it, in place of the legs there. `lamp: false` leaves the lamp off the desk.
 
+A `basin` without a model is a washbasin on two drawers, with a tap and a mirror. From 750 mm wide it is a bowl on a
+worktop, and from 1400 mm it has two. `design: vanity` makes it a floating wooden vanity with a brass tap, a lit open
+shelf, an arched mirror and, from 1000 mm wide, round wall lights. `mirror: arched`, `square` or `none` chooses the mirror
+of either one, and `wall_lights: false` leaves the lights of a vanity off. A basin in front of a window has no mirror. In
+Studio, select the basin to choose all of these.
+
+    items:
+      - {type: basin, at: [350, 150, 1450, 600], design: vanity}
+      - {type: basin, at: [2300, 150, 2850, 600], mirror: arched}
+
+See the [bathroom](examples/bathroom.yaml). These mirrors show the room, and what moves in it, to someone who walks up to them in the tour. The two nearest ones
+do so at a time. In a headset, in the overview and beyond 6 m they are plain grey glass.
+
 A `locker` is a row of steel lockers with a door about every 600 mm. It is 1800 mm tall, and a `shelf` 2100, until
 you give `height`. A post is a `box` with `height`, `above_floor` and `material`.
 
@@ -302,7 +315,8 @@ splashback, and a sink or hob cannot be at the back when there is a bar. Add sto
 
 | Setting | What it does |
 |---|---|
-| `handles` | `bar` for slim black bars, as usual, or `channel` for plain fronts with a finger gap above them |
+| `handles` | `bar` for slim black bars, as usual, `brass` for short brass bars, or `channel` for plain fronts with a finger gap above them |
+| `wood` | `true` gives the fronts and sides a wood grain, in the colours of `fronts`. Photo renders show the colour without the grain |
 | `plinth` | How high the plinth is, 60 to 200. Normally 100. The worktop stays at 900 |
 | `under_lights` | `true` for a strip of light under every wall cabinet. It lights the worktop in realistic light (`--bake`) and in photo renders, as bright as the plan's lamps. In the simple live light it only glows |
 | `top_panel` | A board this high on top of the wall and tall cabinets, 10 to 400, to close the space up to the ceiling |
@@ -1145,6 +1159,7 @@ wall_finishes:
 - `color` tints it. `scale` is the width of one repeat of a pattern in metres and `rotation` turns it, as for the finish of a level.
 - Wallpaper takes a `pattern`: `stripes`, `lattice`, `grasscloth` or `leaves`. For a paper of your own, give `image` an
   embedded JPEG in its place, as the Materials panel writes one for a level.
+- Tiles are square. `pattern: handmade` makes them tall and narrow, about 60 by 250 mm, with a glaze that differs a little from tile to tile.
 - `glow: true` makes the finish a board that stands 45 mm off the wall, with a strip of light behind its two ends.
   It needs a line. The light on the wall beside it shows in a tour with baked light.
 - A wall that stands free in its room has two faces in that room. Add `face: up`, `down`, `left` or `right` to say

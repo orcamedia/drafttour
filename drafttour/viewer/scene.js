@@ -68,12 +68,12 @@ const MATS = { // c colour, t texture, r roughness, m metalness
   oak: { c: '#c2a37d', t: 'wood', r: .55 }, oakD: { c: '#a5835c', t: 'wood', r: .6 }, door: { c: '#bd9d78', t: 'wood', r: .55 }, box: { c: '#b5936c', t: 'wood' }, oakP: { c: '#a98a63', r: .6 },
   char: { c: '#3b3a38', r: .6 }, /*locker*/locker: { c: '#e4d6b0', r: .5 }, /*endLocker*/shelf: { c: '#4a4038', r: .7 }, clad: { c: '#8c8a86', r: .7 }, black: { c: '#1d1d1e', r: .5 }, /*frame*/frame: { c: '#1d1d1e', r: .38, m: .25 }, /*endFrame*/silver: { c: '#c9cacb', r: .35, m: .6 }, steel: { c: '#8a8c8e', r: .35, m: .6 },
   mesh: { c: '#55585b' }, fabric: { c: '#8d8880' }, linen: { c: '#e6dfd3' }, leather: { c: '#9a6a43', r: .55 }, white: { c: '#f3f1ec', r: .3 }, paper: { c: '#efe9dd' }, screen: { c: '#101214', r: .18 }, mirror: { c: '#c8d0d2', r: .05, m: 1 },
-  leaf: { c: '#5f7f4a', two: 1 }, leaf2: { c: '#7d9a5e', two: 1 }, pot: { c: '#b9b1a5' }, rug: { c: '#b8ab98', t: 'weave' }, floor: { c: '#c5a984' }, tile: { c: '#bdbab4' } };
+  leaf: { c: '#5f7f4a', two: 1 }, leaf2: { c: '#7d9a5e', two: 1 }, pot: { c: '#b9b1a5' }, rug: { c: '#b8ab98', t: 'weave' }, floor: { c: '#c5a984' }, tile: { c: '#bdbab4' }/*bath*/, china: { c: '#f5f4f0', r: .1 }, brass: { c: '#c3a063', r: .28, m: .7 }, amber: { c: '#5a3216', r: .15 }, lamp: { c: '#fff1da' }/*endBath*/ };
 for (const k in PLAN.palette) MATS[k].c = PLAN.palette[k];
 /*frame*/const FRAME = PLAN.palette && PLAN.palette.frame && 'frame'; // palette colour frame: the frames of glass partitions and of doors in glass, door handles and the rails of sliding doors
 /*endFrame*/let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 let cur = 'base', mx = new T.Matrix4();
-const panels = [], parts = [], lamps = [], glass = [], lights = [], /*led*/halos = [], /*endLed*/v3 = (x, y, z) => new T.Vector3(x, y, z);
+const panels = [], parts = [], lamps = [], glass = [], lights = [], /*led*/halos = [], /*endLed*//*bath*/mirrors = [], /*endBath*/v3 = (x, y, z) => new T.Vector3(x, y, z);
 
 const at = (x, y, z, r, f) => { const old = mx; mx = old.clone().multiply(new T.Matrix4().makeRotationY(r).setPosition(x, y, z)); f(); mx = old; };
 const quad = (mat, o, u, v, list = panels) => { const a = v3(...o).applyMatrix4(mx), d = w => v3(...w).transformDirection(mx).multiplyScalar(Math.hypot(...w)); list.push({ g: cur, mat, o: a.toArray(), u: d(u).toArray(), v: d(v).toArray() }); };
@@ -230,7 +230,61 @@ const plant = (e, y = 0, s = .34) => { box('pot', 0, y + s * e * .475, 0, s * e,
 const sofaBits = (w, l, seats, f = 'fabric') => { box(f, 0, .22, 0, w, .2, l, { r: .04 }); box(f, 0, .52, -l / 2 + .11, w, .5, .2, { r: .07 }); for (const s of [-1, 1]) box(f, s * (w / 2 - .095), .37, 0, .19, .4, l, { r: .07 }); const k = (w - .4) / seats; for (let i = 0; i < seats; i++) box(f, -w / 2 + .2 + k * (i + .5), .4, .1, k - .01, .15, l - .24, { r: .05 }); four((a, b) => box('black', a * (w / 2 - .11), .06, b * (l / 2 - .08), .04, .12, .04)); };
 const stool = () => { box('leather', 0, .68, 0, .32, .05, .34, { r: .02 }); four((a, b) => box('oakP', a * .13, .335, b * .14, .028, .67, .028, { rx: -b * .07, rz: a * .07 })); for (const s of [-1, 1]) box('black', s * .14, .28, 0, .015, .015, .3); };
 const byWindow = (w, z) => [-.5, 0, .5].some(k => { const q = v3(k * w, 0, z).applyMatrix4(mx); return PLAN.windows.some(({ pose, at: [a, b, c, e], z1 }) => { const p = pose ? q.clone().sub(v3(M(pose[0]), 0, M(pose[1]))).applyAxisAngle(v3(0, 1, 0), pose[2] * PI / 180) : q; return z1 > 1100 && p.x > M(a) - .05 && p.x < M(c) + .05 && p.z > M(b) - .05 && p.z < M(e) + .05; }); }); // no mirror across a window
-const MAKE = {
+/*bath*/// ---------- bathrooms: ceramics with real curves
+// A skin over rings that lie above one another. Each ring is [height, half width, how far it goes back, how far forward, and how square its
+// back and its front are: 2 is an ellipse, 8 a square with round corners]. The last value moves it forward. One number closes the skin at that height.
+const skinned = (mat, x, z, rings, n = 40) => { const P = [], I = [], S = [];
+  const ring = ([y, rx, zb, zf, eb = 2, ef = eb, mid = 0], f = 1) => { S.push([P.length / 3, n]); for (let i = 0; i < n; i++) { const a = i / n * 2 * PI, c = Math.cos(a), s = Math.sin(a), e = 2 / (s < 0 ? eb : ef), k = (v, p) => Math.sign(v) * Math.abs(v) ** p; P.push(x + f * rx * k(c, e), y, z + mid + f * (s < 0 ? zb : zf) * k(s, e)); } };
+  const flat = (r, last) => { for (const f of last ? [1, .55, 0] : [0, .55, 1]) f ? ring(r, f) : (S.push([P.length / 3, 1]), P.push(x, r[0], z + (r[6] || 0))); }; // a lid of its own corners, so that it is shaded flat
+  rings.forEach((r, i) => typeof r !== 'number' ? ring(r) : flat([r, ...rings[i ? i - 1 : 1].slice(1)], i));
+  for (let j = 0; j + 1 < S.length; j++) { const [p, u] = S[j], [q, v] = S[j + 1]; for (let i = 0; i < n; i++) { const k = (i + 1) % n; if (u > 1 && v > 1) I.push(p + i, q + i, q + k, p + i, q + k, p + k); else if (u > 1) I.push(p + i, q, p + k); else I.push(p, q + i, q + k); } }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); part(mat, g); };
+// a block with round corners and soft edges at its top and bottom
+const slab = (mat, x, y0, y1, z, w, l, e = 8, r = .008) => skinned(mat, x, z, [y0, ...[[0, r], [r * .3, r * .3], [r, 0]].map(([h, d]) => [y0 + h, w / 2 - d, l / 2 - d, l / 2 - d, e]), ...[[r, 0], [r * .3, r * .3], [0, r]].map(([h, d]) => [y1 - h, w / 2 - d, l / 2 - d, l / 2 - d, e]), y1]);
+const pipe = (mat, points, d, n = 14) => part(mat, new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p => v3(...p))), n, d / 2, 12));
+const round = (mat, x, y, z, d, h, o = {}) => box(mat, x, y, z, d, h, 0, { cyl: 1, seg: 28, ...o });
+// a mixer tap that stands at x, y, z and reaches forward, its lever on top
+const mixer = (mat, x, y, z, h, far = .13) => { round(mat, x, y + .004, z, .05, .008); round(mat, x, y + h / 2, z, .034, h); round(mat, x, y + h + .009, z, .036, .014); box(mat, x, y + h + .022, z + .022, .014, .008, .075, { r: .003, rx: -.12 });
+  pipe(mat, [[x, y + h * .72, z], [x, y + h * .8, z + far * .35], [x, y + h * .8, z + far * .75], [x, y + h * .66, z + far]], .02); };
+// a bowl that stands on a worktop: an oval cup with a thin rim and its drain
+const bowl = (x, y, z, rx, rz, h, metal) => { const r = (k, f, m = 0) => [y + h * k, rx * f - m, rz * f - m, rz * f - m];
+  skinned('china', x, z, [y, r(0, .5), r(.05, .57), r(.25, .75), r(.55, .91), r(.85, .985), r(.97, 1), r(1, 1, .004), r(1, 1, .009), r(.96, 1, .013), r(.8, .97, .014), r(.5, .87, .014), r(.27, .68, .014), r(.17, .42, .012), r(.15, .2), y + h * .15], 48);
+  round(metal, x, y + h * .15 + .002, z, .042, .005); };
+// a mirror on the wall behind, its glass r half as wide and top at y1. An arch is round from y1 - r up. The tour gives it a real reflection
+const looking = (x, y0, y1, z, r, arch, frame) => { const s = arch ? y1 - r : y1, edge = (Q, d) => { Q.moveTo(x - r - d, y0 - d); Q.lineTo(x + r + d, y0 - d); Q.lineTo(x + r + d, arch ? s : s + d); arch ? Q.absarc(x, s, r + d, 0, PI, false) : Q.lineTo(x - r - d, s + d); Q.lineTo(x - r - d, y0 - d); return Q; }, ring = edge(new T.Shape(), .012); ring.holes.push(edge(new T.Path(), -.001));
+  const g = new T.ExtrudeGeometry(ring, { depth: .024, bevelEnabled: false, curveSegments: 28 }); g.translate(0, 0, z); part(frame, g);
+  const glass = new T.ShapeGeometry(edge(new T.Shape(), 0), 28); glass.translate(0, 0, z + .016); part('mirror', glass); mirrors.push({ g: cur, m: mx.toArray(), x, y0, y1, z: z + .0168, r, arch }); };
+// a round light on the wall behind: a dish of metal with a dome of milk glass
+const wallLight = (x, y, z, metal) => { round(metal, x, y, z + .011, .14, .022, { rx: PI / 2, b: .128 }); const g = new T.SphereGeometry(.052, 28, 10, 0, 2 * PI, 0, PI / 2); g.scale(1, .62, 1); g.rotateX(PI / 2); g.translate(x, y, z + .022); part('lamp', g);
+  light(x, y, z + .062, .09, .09, 1.5, [0, 0, 1]); for (const s of [-1, 1]) light(x, y + s * .062, z + .036, .08, .03, .35, [0, s, .25]); };
+const bottle = (x, y, z) => { round('amber', x, y + .058, z, .058, .116); round('amber', x, y + .124, z, .024, .016, { b: .054 }); round('black', x, y + .143, z, .02, .024); box('black', x + .012, y + .163, z, .046, .008, .012); round('paper', x, y + .058, z, .0592, .056); };
+const towels = (x, y, z, w, l, n) => { for (let i = 0; i < n; i++) for (const s of [0, 1]) box('linen', x + (i % 2 ? .004 : 0), y + .017 + i * .064 + s * .031, z - s * .004, w, .031, l, { r: .0145 }); };
+const reflects = (o, normal) => o.mirror || normal, twice = w => w >= 1.4 ? [-w / 4, w / 4] : [0];
+// a floating vanity in wood: a drawer, an open shelf with a light over it, a bowl with a brass tap, a mirror, and from 1000 wide two round lights
+const vanity = (w, l, o) => { const k = -l / 2, f = l / 2, lit = w >= 1 && o.wall_lights !== false, two = twice(w).length > 1, t = .02, W = w / 2;
+  pan('oak', -W, W, .8, .835, k, f); pan('oak', -W, -W + t, .3, .8, k, f, 't'); pan('oak', W - t, W, .3, .8, k, f, 't'); pan('oak', -W, W, .27, .3, k, f); pan('oak', -W + t, W - t, .3, .8, k, k + .012, 'ntbew');
+  const n = two ? 2 : 1, d = (w - 2 * t) / n; for (let i = 0; i < n; i++) pan('oak', -W + t + d * i + .002, -W + t + d * (i + 1) - .002, .53, .782, k, f - .004, 'n'); pan('black', -W + t, W - t, .53, .8, f - .03, f - .028, 'tbnew');
+  glow(-W + .05, W - .05, .528, k + .03, k + .045); light(0, .52, k + .05, w - .1, .02, 1.6 * w, [0, -1, .3]);
+  const X = lit && !two ? -.05 : 0; for (const x of twice(w)) { const c = x + X, rx = Math.min(.24, W * .62 / n), rz = Math.min(.185, l * .4); bowl(c, .835, .02, rx, rz, .13, 'brass'); two || w < .75 ? mixer('brass', c, .835, k + .05, .25, .15) : mixer('brass', c + rx + .05, .835, k + .07, .24, .13); if (!two && w >= .75) continue; }
+  bottle(-W + .09, .835, k + .11); if (w >= .75) { towels(-W + .06 + .18, .3, k + .22, .34, .27, 2); towels(W - .28, .3, k + .22, .2, .2, 2); bottle(W - .11, .3, k + .2); }
+  const m = reflects(o, 'arched'), R = Math.min(.38, W - .06 - (lit ? .13 : 0)), at0 = lit ? (two ? 0 : X - .04) : 0; if (m !== 'none' && !byWindow(2 * R, k)) looking(at0, 1.04, 2.2, k, two && m === 'square' ? W * .72 : R, m === 'arched', 'brass');
+  if (lit) for (const y of [1.5, 1.78]) for (const s of two ? [-1, 1] : [1]) wallLight(two ? s * (W - .12) : Math.min(W - .085, at0 + R + .13), y, k, 'brass'); };
+// a washbasin on a cabinet with two drawers that hangs on the wall. Narrow ones are one piece of china; from 750 wide a bowl stands on a worktop
+const washbasin = (w, l, o) => { const k = -l / 2, f = l / 2, W = w / 2, wide = w >= .75, top = wide ? .82 : .85, low = .4;
+  pan('oak', -W, W, low, wide ? .79 : .76, k, f - .02, wide ? '' : 't'); pan('black', -W + .01, W - .01, low + .01, wide ? .79 : .76, f - .02, f - .019, 'tbnew');
+  const mid = (low + (wide ? .79 : .76)) / 2; for (const [a, b] of [[low, mid - .008], [mid + .008, (wide ? .79 : .76) - .012]]) pan('oak', -W, W, a, b, f - .018, f, 'n');
+  if (wide) { pan('stone', -W, W, .79, top, k, f); for (const x of twice(w)) { bowl(x, top, .025, Math.min(.23, w * .3), Math.min(.18, l * .38), .125, 'silver'); mixer('silver', x, top, k + .05, .235, .14); } }
+  else { const c = .035, b = Math.min(.13, l * .28), z = (b - c) / 2, a = W - c, d = l / 2 - (b + c) / 2, e = (y, q, sq) => [y, a - q, d - q, d - q, sq, sq, z];
+    skinned('china', 0, 0, [[.755, W - .006, f - .006, f - .006, 14], [.757, W - .002, f - .002, f - .002, 14], [.763, W, f, f, 14], [top - .008, W, f, f, 14], [top - .002, W - .002, f - .002, f - .002, 14], [top, W - .008, f - .008, f - .008, 14], e(top, .004, 6), e(top, 0, 6), e(top - .004, .004, 6), e(top - .014, .008, 6), e(top - .06, .018, 5), e(top - .1, .04, 4), e(top - .118, .08, 3), [top - .124, .03, .03, .03, 2, 2, z]], 56); round('china', 0, top - .124, z, .066, .004); round('silver', 0, top - .12, z, .044, .005);
+    mixer('silver', 0, top, k + b * .48, .15, Math.min(.12, l * .26)); round('silver', 0, top - .03, z - d + .0135, .022, .004, { rx: PI / 2 }); }
+  const m = reflects(o, 'square'), r = Math.min(w * .46, wide ? w * .46 : .3, .75); if (m !== 'none' && !byWindow(2 * r, k)) m === 'arched' ? looking(0, 1.12, 2.08, k, Math.min(r, .38), 1, 'black') : looking(0, 1.12, 1.95, k, r, 0, 'black'); };
+// a toilet with a closed skirt, its seat and lid down, and a cistern with two buttons
+const toilet = (w, l) => { const k = -l / 2, f = l / 2, W = w / 2, deep = Math.min(.17, l * .3), nose = Math.min(W * 1.12, (l - deep) * .62), z = f - nose, back = z - k, seat = z - (k + deep) - .012;
+  const e = (y, a, b) => [y, W * a, back - .004, nose - b, 7, 2.15]; skinned('china', 0, z, [e(0, .72, .085), e(.012, .72, .085), e(.1, .73, .082), e(.2, .78, .066), e(.29, .88, .034), e(.345, .955, .01), e(.375, .975, .004), e(.388, .97, .006), e(.394, .95, .014), .394], 48);
+  const s = (y, d) => [y, W - d, seat - d, nose - d, 5, 2.15], flat = (a, b) => skinned('china', 0, z, [a, s(a, .012), s(a + .001, .006), s(a + .006, .001), s(b - .006, .001), s(b - .002, .005), s(b, .014), b], 48); flat(.398, .414); flat(.417, .439);
+  for (const x of [-1, 1]) round('silver', x * W * .42, .42, k + deep + .02, .02, .07, { rz: PI / 2 });
+  slab('china', 0, .39, .775, k + deep / 2, w * .94, deep - .012, 9, .012); slab('china', 0, .778, .803, k + deep / 2, w * .97, deep, 9, .008); round('silver', 0, .8045, k + deep / 2, .058, .005); box('black', 0, .8072, k + deep / 2, .0016, .0006, .054); };
+/*endBath*/const MAKE = {
   desk: (w, l, o) => { /*desk*/const k = o.drawers === 'right' ? 1 : o.drawers === 'left' ? -1 : 0, c = -k * .15; /*endDesk*/pan('oak', -w / 2, w / 2, .71, .745, -l / 2, l / 2); for (const s of [-1, 1]) /*desk*/if (s === k) pedestal(s * (w / 2 - .15), l); else /*endDesk*/legs(s * (w / 2 - .045), -l / 2 + .013, l / 2 - .013, .71); at(0/*desk*/ + c/*endDesk*/, .745, -.1, 0, /*laptop*/o.computer === 'laptop' ? laptop : /*endLaptop*/monitor); if (w > 1.1) { at(w / 2 - .17, .745, -l / 2 + .17, 0, pens); /*desk*/if (o.lamp !== false) /*endDesk*/at(-w / 2 + .2, .745, -l / 2 + .2, .5, deskLamp); } at(.03/*desk*/ + c/*endDesk*/, 0, l / 2 + .28, (rnd() - .5) * .35, chair); },
   bench: (w, l, o) => { const n = o.seats || Math.max(1, Math.round(w / 1.2)), k = w / n, h = l / 2; pan('oak', -w / 2 + .01, w / 2 - .01, .74, 1.1, -.012, .012, 'b'); for (const s of [-1, 1]) pan('oak', -w / 2, w / 2, .71, .742, s > 0 ? .003 : -h, s > 0 ? h : -.003);
     for (let i = 0; i <= n; i++) { const x = Math.min(Math.max(-w / 2 + i * k, -w / 2 + .025), w / 2 - .025); legs(x, -h + .012, h - .012, .71); }
@@ -241,8 +295,9 @@ const MAKE = {
   table: (w, l, o) => { const dine = o.chairs === 'dining', seat = dine ? diningChair : chair, n = o.seats || Math.max(1, Math.round(w / .85)); pan('oak', -w / 2, w / 2, .71, .75, -l / 2, l / 2); four((a, b) => box('black', a * (w / 2 - .33), .355, b * (l / 2 - .08), .055, .71, .05)); box('black', 0, .675, 0, w - .66, .07, .05); for (let i = 0; i < n; i++) for (const s of [-1, 1]) at(-w / 2 + w * (i + .5) / n, 0, s * (l / 2 + .27), s > 0 ? 0 : PI, () => at(0, 0, 0, (rnd() - .5) * (dine ? .12 : .35), seat)); if (o.ends) for (const s of [-1, 1]) at(s * (w / 2 + .2), 0, 0, s * PI / 2, seat); },
   rug: (w, l) => pan('rug', -w / 2, w / 2, .003, .012, -l / 2, l / 2),
   box: (w, l, o) => { const h = M(o.height || 750), y = M(o.above_floor || 0); pan(o.material || 'oak', -w / 2, w / 2, y, y + h, -l / 2, l / 2); },
-  basin: (w, l) => { const q = Math.min(w, l); pan('oak', -w / 2, w / 2, .5, .74, -l / 2, l / 2); box('white', 0, .805, .02, Math.min(.46, w * .86), .13, Math.min(.36, l * .76), { r: .04 }); box('black', 0, .89, -l / 2 + .045, .025, .3, .025); box('black', 0, 1.03, -l / 2 + .11, .025, .02, .14); if (!byWindow(Math.min(.6, w + .04), -l / 2)) { box('mirror', 0, 1.5, -l / 2 + .012, Math.min(.6, w + .04), .8, .016); box('black', 0, 1.5, -l / 2 + .006, Math.min(.62, w + .06), .82, .012); } },
-  wc: (w, l) => { box('white', 0, .62, -l / 2 + .1, w, .4, .18, { r: .03 }); const z = l / 2 - .26; box('white', 0, .2, z, w - .02, .4, 0, { cyl: 1, b: .26, sz: 1.3, seg: 24 }); box('white', 0, .42, z, w, .04, 0, { cyl: 1, sz: 1.32, seg: 24 }); box('white', 0, .2, -l / 2 + .16, .24, .4, .3); },
+/*bath*/  basin: (w, l, o) => o.design === 'vanity' ? vanity(w, l, o) : washbasin(w, l, o),
+  wc: (w, l) => toilet(w, l),
+/*endBath*/
   counter: (w, l) => { pan('oak', -w / 2, w / 2, .08, .84, -l / 2, l / 2 - .02); pan('stone', -w / 2, w / 2, .84, .88, -l / 2, l / 2); const n = Math.max(1, Math.round(w / .5)); for (let i = 1; i < n; i++) box('black', -w / 2 + w * i / n, .46, l / 2 - .019, .006, .74, .004); },
   kitchen: (w, l) => { const z = l / 2, u = -l / 2 + .355; pan('char', -w / 2, w / 2, 0, .87, -l / 2, z - .015); pan('stone', -w / 2, w / 2, .87, .91, -l / 2, z); pan('char', -w / 2, w / 2, 1.5, 2.3, -l / 2, u); const n = Math.max(1, Math.round(w / .5)); for (let i = 1; i < n; i++) { const x = -w / 2 + w * i / n; box('black', x, .47, z - .0125, .006, .78, .005); box('black', x, 1.905, u + .0025, .006, .77, .005); }
     box('black', 0, .807, z - .0125, w - .02, .015, .005); box('black', w * .25, .916, 0, .5, .008, .44); box('steel', -w * .2, .915, .02, .5, .01, .42); box('silver', -w * .2, 1.06, -l / 2 + .1, .025, .3, .025); box('silver', -w * .2, 1.2, -l / 2 + .18, .025, .02, .17); glow(-w / 2 + .03, w / 2 - .03, 1.498, u - .035, u - .01); light(0, 1.48, u - .05, w - .1, .04, w * .95); if (w > 1.8) at(-w / 2 + .2, 0, -.05, 0, () => plant(.3, .91, .4)); },
@@ -353,6 +408,6 @@ for (let den = 90; ; den *= .97) { const s = panels.map((p, i) => { let w = Math
   for (const q of s) { if (x + q.w + 2 > SIZE) { x = 1; y += row + 2; row = 0; } if (q.w + 3 > SIZE) { fits = false; break; } q.x = x; q.y = y; x += q.w + 2; row = Math.max(row, q.h); }
   if (fits && y + row + 1 <= SIZE) { for (const q of s) panels[q.i].lm = [q.x, q.y, q.w, q.h, q.t ? 1 : 0]; break; } }
 const span = Math.max(PLAN.X, PLAN.Y) / 1000 + .2; // floor and ceiling maps cover this square, starting 0.1 m outside the corner
-return { MATS, panels, parts, lamps, glass, lights, /*led*/halos, /*endLed*/SIZE, span };
+return { MATS, panels, parts, lamps, glass, lights, /*led*/halos, /*endLed*//*bath*/mirrors, /*endBath*/SIZE, span };
 }
 if (typeof module !== 'undefined') module.exports = buildScene;

@@ -25,6 +25,14 @@ function finishPattern(kind){
       g.fillStyle='#4a260d88';g.fillRect(0,y,n,1);
       for(const x of [offset,offset+256]) g.fillRect(x,y,1,32);
     }
+  }else if(kind==='grain'){                                // a sheet of veneer: straight grain along v, with the arches of a flat cut here and there
+    const wave=(y,a,b)=>Math.sin(2*Math.PI*y/n+a)*5+Math.sin(4*Math.PI*y/n+b)*2.5;
+    const streak=(x,a,b,tone,width)=>{for(const dx of [-n,0,n]){g.strokeStyle='rgba(92,50,18,'+tone+')';g.lineWidth=width;g.beginPath();for(let y=0;y<=n;y+=16)g.lineTo(x+dx+wave(y,a,b),y);g.stroke();}};
+    for(let i=0;i<14;i++)streak(random()*n,random(),random(),.03+random()*.05,14+random()*30);
+    for(let i=0;i<330;i++)streak(i/330*n+random()*2,.3+Math.sin(i/330*6.283)*.5,.8,.04+random()*.17,.5+random()*.9);
+    for(const cx of [n*.24,n*.71])for(let k=1;k<9;k++){     // each arch rises through the sheet and closes in the next repeat
+      for(const dy of [-n,0,n]){g.strokeStyle='rgba(88,46,16,'+(.1+random()*.1)+')';g.lineWidth=1.1;g.beginPath();for(let t=-1;t<=1.001;t+=.05)g.lineTo(cx+t*(6+k*6.5),n*.5+dy-k*13+Math.abs(t)**2.4*n*(.32+k*.02)-60);g.stroke();}
+    }
   }else if(kind==='marble'){
     // Periodic veins wrap continuously across neighbouring repeats.
     const pixels=g.createImageData(n,n), tau=2*Math.PI;
@@ -45,6 +53,15 @@ function finishPattern(kind){
     g.moveTo(0,0);g.lineTo(n,n);g.moveTo(n,0);g.lineTo(0,n);g.stroke();
     g.fillStyle='#a9a9a9';
     for(const [x,y] of [[0,0],[n,0],[0,n],[n,n],[n/2,n/2]]){g.beginPath();g.arc(x,y,15,0,7);g.fill();}
+  }else if(kind==='handmade'){                             // glazed tiles, 16 across and 4 up. No two are quite the same
+    const w=n/16,h=n/4;
+    for(let i=0;i<16;i++) for(let j=0;j<4;j++){
+      const tone=212+random()*34, x=i*w, y=j*h, glaze=g.createLinearGradient(x,y,x+w*(random()*2-.5),y+h), shade=v=>'rgb('+v+','+v+','+v+')';
+      glaze.addColorStop(0,shade(tone+random()*9));glaze.addColorStop(.3+random()*.4,shade(tone-random()*12));glaze.addColorStop(1,shade(tone+random()*9));
+      g.fillStyle=glaze;g.fillRect(x+.8,y+.8,w-1.6,h-1.6);
+      for(let k=0;k<5;k++){g.fillStyle='rgba(255,255,255,'+random()*.1+')';g.beginPath();g.ellipse(x+w*(.2+random()*.6),y+h*random(),w*.18,h*(.04+random()*.12),0,0,7);g.fill();}
+      g.fillStyle='rgba(60,60,50,.13)';g.fillRect(x+.8,y+h-2.2,w-1.6,1.4);
+    }
   }else if(kind==='grasscloth'){
     for(let y=0;y<n;y+=2){g.fillStyle='rgba(60,50,38,'+(.04+random()*.2)+')';g.fillRect(0,y,n,1+random());}
     for(let i=0;i<2600;i++){
@@ -82,7 +99,7 @@ function finishRepeat(map,width){
 }
 function finishOptions(T,s,redraw){
   const {kind,color,scale,rotation}=s;
-  const options={color,roughness:finishPresets[kind]?.[3]??.75};
+  const options={color,roughness:kind==='handmade'?.16:finishPresets[kind]?.[3]??.75};
   if(kind==='paint') return options;
   const map=kind==='custom'?new T.TextureLoader().load(s.image,texture=>{finishRepeat(texture,1/texture.repeat.x);redraw();}):new T.CanvasTexture(finishPattern(kind));
   map.colorSpace=T.SRGBColorSpace;
