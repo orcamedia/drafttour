@@ -83,7 +83,8 @@ class StudioTests(unittest.TestCase):
             self.assertEqual((rooms, still, panorama, width, samples), (['Living room'], True, True, 640, 4))
             (out/'gallery.html').write_text('gallery', encoding='utf-8')
             return [1, 2]
-        with patch('drafttour.studio.render.run', side_effect=make_gallery) as run, patch('drafttour.studio.render.missing', return_value=''):
+        with patch('drafttour.studio.render.run', side_effect=make_gallery) as run, patch('drafttour.studio.render.missing', return_value=''), \
+                patch('drafttour.studio.render.blender', return_value=None):       # as on a computer without Blender. With it, each quality has more rays: see test_render
             self.assertEqual(self.request('/render', json.dumps(job), Origin='https://example.com')[0], 403)
             self.assertEqual(self.request('/render', json.dumps(dict(job, quality='bad')))[0], 400)
             self.assertEqual(self.request('/render', json.dumps(dict(job, room='Attic')))[0], 400)
@@ -93,6 +94,17 @@ class StudioTests(unittest.TestCase):
             self.assertEqual(self.request('/gallery', '{}')[:2], (200, b'gallery'))
             run.assert_called_once()
         self.assertEqual(self.session.key, key)
+        rays = []                                          # Blender is given more rays for a pixel: its pictures are finished sooner all the same
+
+        def by_blender(m, out, rooms, still, panorama, width, samples, job):
+            rays.append((width, samples))
+            (out/'gallery.html').write_text('gallery', encoding='utf-8')
+            return [1]
+        for quality in ('draft', 'standard', 'high'):
+            with patch('drafttour.studio.render.run', side_effect=by_blender), patch('drafttour.studio.render.missing', return_value=''), patch('drafttour.studio.render.blender', return_value=('blender', 'node')):
+                self.assertEqual(self.request('/render', json.dumps(dict(job, quality=quality)))[0], 200)
+                self.desk.jobs.thread.join(10)
+        self.assertEqual(rays, [(640, 32), (1280, 128), (2048, 256)])
 
     @patch('drafttour.studio.github')
     def test_generate_and_publish(self, gh):

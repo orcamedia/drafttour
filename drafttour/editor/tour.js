@@ -210,7 +210,7 @@ function setupRenders(){
   const fields=['renderRoom','renderKind','renderQuality'];
   const off=DATA.studio?.off?.includes('render');
   $('roomImages').hidden=!!off;
-  function clear(){status.textContent='Use the room’s walk position and direction. Higher quality takes longer. You can go on editing meanwhile.';}
+  function clear(){status.textContent='The camera stands where it shows the most of the room. '+(DATA.studio?.photo?'Blender draws the pictures, in the quality of a photo.':'With Blender 5 installed, which is free, the pictures have the quality of a photo.')+' You can go on editing meanwhile.';}
   $('roomImages').onclick=()=>{
     if(drag||dialog.open)return;
     if(jobRuns()) return void $('jobDialog').showModal();

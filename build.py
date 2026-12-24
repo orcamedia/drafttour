@@ -41,7 +41,8 @@ def main():
     ap.add_argument('--panorama', action='store_true', help='render full 360 degree JPEGs and an offline viewer')
     ap.add_argument('--room', action='append', default=[], help='render only this room, repeat to select several')
     ap.add_argument('--render-width', type=int, default=1280, help='even image width in pixels, 160 to 4096')
-    ap.add_argument('--render-samples', type=int, default=16, help='rays per pixel for room images, 1 to 512')
+    ap.add_argument('--render-samples', type=int, help='rays per pixel for room images. Blender: 128 unless given, up to 4096. Without it: 16, up to 512')
+    ap.add_argument('--render-with', choices=['photo', 'quick'], help='photo: Blender draws the room images, the usual choice when it is installed. quick: the renderer that comes along')
     ap.add_argument('--check', action='store_true', help='open the finished tour and test every room, the walk and the phone layout')
     ap.add_argument('--edit', action='store_true', help='generate an offline visual editor beside the tour')
     ap.add_argument('--packet', action='store_true', help='also write a single client HTML with plans, room views, inventory, live tour and sign-off')
@@ -55,8 +56,8 @@ def main():
     ap.add_argument('--serve', metavar='PORT', type=int, nargs='?', const=8080, help='run Studio for a team on this port of a server. The password comes from DRAFTTOUR_PASSWORD')
     ap.add_argument('--app', action='store_true', help=argparse.SUPPRESS)      # used by the Mac app with --studio
     a = ap.parse_args()
-    if a.room and not (a.render or a.panorama):
-        ap.error('--room needs --render or --panorama')
+    if (a.room or a.render_with) and not (a.render or a.panorama):
+        ap.error('--room and --render-with need --render or --panorama')
     if (a.render or a.panorama) and (a.vr or a.new or a.studio):
         ap.error('Run --render or --panorama separately from --vr, --new and --studio.')
     shelf = places.Shelf(a.projects.expanduser().resolve()) if a.projects else places.Shelf.usual()
@@ -161,10 +162,12 @@ def main():
     if a.render or a.panorama:
         from drafttour import render
         try:
-            shots = render.run(m, out/'renders', a.room, a.render, a.panorama, a.render_width, a.render_samples)
+            shots = render.run(m, out/'renders', a.room, a.render, a.panorama, a.render_width, a.render_samples, engine=a.render_with)
         except (render.RenderError, OSError) as error:
             sys.exit(f'Render failed: {error}')
         print(f'  {len(shots)} room images: {out / "renders/gallery.html"}')
+        if shots[0]['engine'] == render.QUICK and not a.render_with:
+            print('  made by the renderer that comes along. With Blender 5 installed, which is free, they have the quality of a photo')
     if a.edit:
         from drafttour import editor
         editor.write(m, out / 'editor.html', profile=profile)

@@ -220,7 +220,7 @@ class Studio:
         seen = workspace.version(plan)                     # before reading, so that a later change is noticed
         m = self.draft or model.load(plan, self.project)
         info = dict(assistant=bool(self.assistant), token=self.token, repo=self.repo, save=True, version=seen, folder=self.project.name, example=workspace.is_example(self.project), team=name, page=secrets.token_hex(8) if name else '',
-                    off=self.off, job=self.job() if self.jobs.running() and self.jobs.of(self) else None, headset=self.headset.view(self), draft=bool(self.draft), drawing=self.drawing[0] if self.drawing else None)
+                    off=self.off, photo=render.engine_for() == render.PHOTO, job=self.job() if self.jobs.running() and self.jobs.of(self) else None, headset=self.headset.view(self), draft=bool(self.draft), drawing=self.drawing[0] if self.drawing else None)
         if self.library:
             info['libraryFolder'] = short(self.library)
             info['libraryTakes'] = [kind[1:] for kind in collection.formats()]           # FBX and the like only with Blender
@@ -340,10 +340,12 @@ class Studio:
         room, kind = job['room'], job['kind']
         if not isinstance(room, str) or kind not in ('still', 'pano', 'both'):
             raise StudioError('Choose a room and an image format.')
-        width, samples = {'draft': (640, 4), 'standard': (1280, 16), 'high': (2048, 48)}[job['quality']]
+        by = render.engine_for()                           # Blender when it is installed. It needs more rays for a pixel, and is still the faster one
+        width, rays = {'draft': (640, (4, 32)), 'standard': (1280, (16, 128)), 'high': (2048, (48, 256))}[job['quality']]
+        samples = rays[by == render.PHOTO]
         m = model.parse(model.read_yaml(job['draft']), Path('draft.yaml'), self.project)
         rooms, project = [room] if room else [], self.project
-        render.cameras(m, rooms, kind != 'pano', kind != 'still', width, samples)        # an unknown room is refused at once
+        render.check(m, rooms, kind != 'pano', kind != 'still', width, samples)          # an unknown room is refused at once. Where each camera stands is found in the job: it takes a while
         if render.missing():
             raise StudioError(render.missing())
 

@@ -16,7 +16,8 @@ for (const floor of floors) {
   function material(name, spec) {
     if (!ids.has(name)) {
       const base = scene.MATS[name] || {}, finish = floor.finishes[name];
-      const m = spec || {color:finish?.color || base.c, kind:finish?.kind || base.t || (name==='floor'?'wood':name),
+      // boards on the floor, but plain grain on the timber of furniture and doors
+      const m = spec || {color:finish?.color || base.c, kind:finish?.kind || (base.t==='wood'?'grain':base.t) || (name==='floor'?'wood':name),
         r:base.r, m:base.m, scale:finish?.scale, rotation:finish?.rotation, image:finish?.image};
       ids.set(name, materials.push(m) - 1);
     }
