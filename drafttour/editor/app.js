@@ -22,7 +22,7 @@ const records = () => Object.keys(types).flatMap(key => (plan[key] || []).map((o
     return {id,key,i,obj,name,points,x,y,w:Math.max(...xs)-x,h:Math.max(...ys)-y};
   }
   const pos = Array.isArray(obj.at) ? obj.at : obj;
-  const real = typeof obj.model==='string' && library[obj.model].size, side = ['left','right'].includes(obj.face); // a model at a point has its own size
+  const real = typeof obj.model==='string' && planSize(obj.model), side = ['left','right'].includes(obj.face); // a model at a point has its own size
   const [rx,ry] = real ? (side?[real[2],real[0]]:[real[0],real[2]]).map(v=>Math.round(v)/2) : [240*(obj.size||1),240*(obj.size||1)];
   const [x,y,b,d] = pos.length===2 ? [pos[0]-rx,pos[1]-ry,pos[0]+rx,pos[1]+ry] : pos;
   return {id,key,i,obj,name,x,y,w:b-x,h:d-y};
@@ -510,7 +510,7 @@ function rowOf(obj,wide,deep){
 function sceneObjects(live){
   const items=records().filter(o=>o.key==='items').map(({obj,x,y,w,h})=>{
     const turn=faces.indexOf(obj.face||'down');
-    return {angle:0,above_floor:hangAt(obj,w,h),...obj,lampWatts:DATA.catalog[obj.model]?.lampWatts,lampAt:lampHeight(obj,w,h),...rowOf(obj,turn%2?h:w,turn%2?w:h),x:x+w/2,d:y+h/2,turn,w:turn%2?h:w,l:turn%2?w:h};
+    return {angle:0,above_floor:hangAt(obj,w,h),...obj,lampWatts:DATA.catalog[obj.model]?.lampWatts,past:typeof obj.model==='string'&&DATA.catalog[obj.model]?.past||undefined,lampAt:lampHeight(obj,w,h),...rowOf(obj,turn%2?h:w,turn%2?w:h),x:x+w/2,d:y+h/2,turn,w:turn%2?h:w,l:turn%2?w:h};
   });
   const windows=(plan.windows||[]).map(o=>{const at=flat(o);return at?{...o,at}:upright(o);})
     .map(o=>({...o,z0:o.sill??(o.glazed?100:900),z1:o.head??(o.glazed?M.ceil-200:M.doorH),v:!o.pose&&vertical(o.at)}));

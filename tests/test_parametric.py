@@ -52,8 +52,8 @@ class Parametric(unittest.TestCase):
         self.assertIn('parametric: {panel: 18, columns: 3, feet: 70}', notes(type='cupboard', at=[200, 200, 1550, 800], model='wardrobe'))
         self.assertIn('parametric: {panel: 18, columns: 4, feet: 70}', notes(type='cupboard', at=[200, 200, 2000, 800], model=['wardrobe']))
         self.assertIn('use queen_bed: its mattress is 1500 wide', notes(type='bed', at=[200, 200, 1700, 2200], model='double_bed'))
-        self.assertRegex(notes(type='bed', at=[200, 200, 1700, 2200], model='queen_bed'), 'made smaller to fit a place 1500 wide. Write at: .x, d. of its middle to keep the real size\'')
-        self.assertEqual(notes(type='bed', at=[1200, 1400], model='queen_bed'), '[]')
+        self.assertRegex(notes(type='bed', at=[200, 200, 1200, 2200], model='single_bed'), 'made smaller to fit a place 1000 wide. Write at: .x, d. of its middle to keep the real size\'')      # an older bed is as large as its covers
+        self.assertNotIn('item 1', notes(type='bed', at=[200, 200, 1700, 2200], model='queen_bed'))      # a newer one is its mattress, so it fits as drawn
 
     def test_wardrobe_is_marked_in_the_scene(self):
         """The baked light of a plan with other custom furniture must survive this feature: the key leaves the marked part out."""

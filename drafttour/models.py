@@ -21,6 +21,7 @@ from . import cabinets, packs
 
 HERE = Path(__file__).parent / 'library'
 LIBRARY = json.loads((HERE / 'models.json').read_text(encoding='utf-8'))  # hangs: mm above the floor, or ceiling. rests: stands on other furniture
+# past: how far the covers of a bed reach past its place on the plan, at each side and at its foot. mattress: how wide that is
 SHADES = ('fabric', 'cloth', 'shade', 'glass')              # in a lamp of the library, a part with one of these in its name is its shade
 HEAVY, MOST = 20000, 200000                                # triangles: say something, refuse
 KIND = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
@@ -273,6 +274,12 @@ def unpack(raw, *, fixture=False):
         if M.get('alphaMode', 'OPAQUE') != 'OPAQUE': e['holes'] = M.get('alphaCutoff', .5)
         prims.append(e)
     return dict(size=[round(float(v) * 1000, 1) for v in hi - lo], triangles=tris, prims=prims)
+
+
+def plan_size(name, shape):
+    """How wide, high and deep a model of the library is on the plan, in mm. The covers of a bed hang past that (past in models.json)."""
+    w, h, l = shape['size']; side, foot = LIBRARY.get(name, {}).get('past', (0, 0))
+    return [w - 2 * side, h, l - foot]
 
 
 def better(name, wide):

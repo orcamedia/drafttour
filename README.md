@@ -165,9 +165,11 @@ walking routes work as before.
 `oven_unit` has a hob, `tall_oven` a microwave, and `wardrobe` is 900 wide, so put several in a row. For a wardrobe of any
 other width, [make one to measure](#design-custom-furniture).
 
-The beds are 2000 long and go by the width of the mattress: `single_bed` 900, `small_double_bed` 1200, `queen_bed` 1500,
-`double_bed` 1600 and `king_bed` 1800. Their covers hang about 180 past each side, so place a bed by its middle, `at: [x, d]`.
-A bed fitted to the four numbers of the bed on a drawing comes out smaller than it is, and the build says which bed fits.
+The beds go by the width of their mattress: `single_bed` 900, `small_double_bed` 1200, `queen_bed` 1500, `double_bed` 1600
+and `king_bed` 1800. On the plan `small_double_bed`, `queen_bed` and `king_bed` are as wide as their mattress and 2060 long,
+so the four numbers of a bed on a drawing fit them as drawn. Their covers hang past that in the tour only, and are in
+nobody's way. `single_bed` and `double_bed` are older and as large as their covers, 1238 by 2244 and 1959 by 2248, so
+place those by their middle, `at: [x, d]`. When a bed does not fit its place, the build names the one that does.
 
 `type` decides the symbol on the drawing; `chair` always needs a model. For a table or bar with separate seats, give it
 `seats: 0`. A desk without a model has a monitor on it; `computer: laptop` puts an open laptop there instead.
