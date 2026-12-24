@@ -284,7 +284,7 @@ function setupPlanGenerator(){
     let n=1;
     while(existing.has('concept '+n))n++;
     const previous=keepDesign();
-    for(const key of ['name','date','brand','accent','accent_dark','palette','sun','lighting','pricing']){
+    for(const key of ['name','date','brand','accent','accent_dark','palette','sun','lighting','pricing','north','sales_plan']){
       if(all[key]!==undefined)doc[key]=structuredClone(all[key]);
     }
     mode(false);
