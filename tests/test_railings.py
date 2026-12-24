@@ -103,6 +103,19 @@ class Railings(unittest.TestCase):
         self.assertEqual(schedule.high('sky'), ('open sky', 'open sky'))
         self.assertIn('sky', self.bad(rooms=self.rooms(0, ceiling='heaven')))
 
+    def test_no_floor_over_the_sky(self):
+        """A floor above may not lie over a room that is open to the sky: it is drawn around it."""
+        shell, walls = [[0, 0], [8000, 0], [8000, 6000], [0, 6000]], [[0, 0, 8000, 200], [0, 5800, 8000, 6000], [0, 0, 200, 6000], [3900, 0, 4100, 6000]]
+        ground = dict(name='G', outline=shell, walls=walls, rooms=[dict(name='Hall', rects=[[200, 200, 3900, 5800]]), dict(name='Yard', rects=[[4100, 200, 8000, 5800]], balcony='rails', ceiling='sky')])
+        upper = lambda right: dict(name='F', outline=[[0, 0], [right, 0], [right, 6000], [0, 6000]], walls=[[0, 0, right, 200], [0, 5800, right, 6000], [0, 0, 200, 6000], [right - 200, 0, right, 6000]],
+                                   rooms=[dict(name='Loft', rects=[[200, 200, right - 200, 5800]])])
+        house = lambda right: model.parse(dict(name='T', ceiling=2700, start=dict(at=[1000, 1000]), floors=[copy.deepcopy(ground), upper(right)]), START)
+        with self.assertRaises(model.PlanError) as e:
+            house(8000)
+        self.assertIn('room "Yard" on the floor below is open to the sky, but this floor lies over it', str(e.exception))
+        m = house(4100)                                                    # the floor above stops at the wall of the yard
+        self.assertEqual([(r.type, [[round(v) for v in q] for q in r.path]) for r in m.floors[0].railings], [('rails', [[7940, 200], [7940, 5800]])])
+
     def test_what_is_wrong_is_said(self):
         self.assertIn('balcony must be one of glass, bars, rails, parapet, parapet_glass, or none', self.bad(rooms=self.rooms(1, balcony='wood')))
         self.assertIn('railing_height goes with balcony, and must be from 300 to 1500', self.bad(rooms=self.rooms(0, railing_height=1000)))
