@@ -78,7 +78,7 @@ Positions are in mm from the outer top left corner, x right and d down. `project
 | Solid thin wall became a glass partition | Move it to `walls` with its thickness |
 | Piece of wall missing beside an opening | Short pieces are sometimes left out. Draw them again |
 | Furniture read as walls | Delete those walls. Add the furniture under `items` |
-| Furniture missing | Add what the drawing shows under `items`. Use the [layout skill](../drafttour-layout/SKILL.md) for a new arrangement |
+| Furniture missing | Add what the drawing shows under `items`. Use the [layout skill](../drafttour-layout/SKILL.md) for a new arrangement, and the [cabinetry skill](../drafttour-cabinetry/SKILL.md) for a kitchen or fitted furniture |
 | Chairs at the short ends of a table | `seats` counts each long side when `face` points to a long side: `left` or `right` for a table that runs down the page |
 | A room name runs over a wall | `label_height: 170` on the room (220 is normal), or `pin: [x, d]` to move it |
 | Dimension lines start too far away | `from` on the dimension: where its extension lines start |

@@ -262,7 +262,7 @@ seams and the wall cabinets around the corner are drawn for you:
 | `splashback` | A panel this high above the worktop, 50 to 600. Also for a straight run. Colour it with `splashback` in `fronts` |
 
 `model` holds only the units between the corners. A wall unit beside a corner is carried on into it; start or end with a gap to leave
-that corner open. See the [U-shaped kitchen](examples/joined-kitchen.yaml).
+that corner open. The gap can be `0` when the units below are just as wide. See the [U-shaped kitchen](examples/joined-kitchen.yaml).
 
 **Plain fronts, plinth and lights.** These finish a whole kitchen, straight or joined:
 
@@ -686,6 +686,10 @@ and a bedside table to the bedroom in the starter project. Keep the current
 furniture and build a draft tour.” The assistant chooses placements from your
 brief and checks their footprints against the plan. The helper writes a new
 YAML file and leaves the source intact.
+
+For kitchens, fitted wardrobes, storage and tables with exact sizes, use [the cabinetry skill](.agents/skills/drafttour-cabinetry/SKILL.md):
+“Use `$drafttour-cabinetry` to build the kitchen in this drawing.” Its helper works out the place a kitchen needs and
+where every unit stands, without changing the plan.
 
 ### Auto-furnish a room
 

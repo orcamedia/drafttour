@@ -103,6 +103,9 @@
   $('cabEdit').click();shape('left');submit();assert.equal(current().obj.right,undefined);
   $('cabEdit').click();shape('');submit();assert.equal(current().obj.left,undefined);assert.equal(current().obj.corner,undefined);assert.equal(current().w,600);
   while(yaml()!==sized)$('undo').click();
+  // a gap that only keeps a corner open is not lost: such a kitchen is edited in the YAML
+  assert.ok(cabinetRun({type:'kitchen',model:['base_unit'],above:['wall_unit']}));
+  assert.equal(cabinetRun({type:'kitchen',model:['base_unit'],above:['wall_unit',0]}),null);
   const items=tourData().floors[0].items;
   const vanity=items.at(-1);
   assert.equal(vanity.units.length,3);assert.ok(vanity.detail);
