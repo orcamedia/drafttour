@@ -42,6 +42,7 @@ def write(m, project, out, stem, *, bake_light=False, samples=256, client_packet
             cabinetlist.write(m, new, f'{stem}-cabinet-list', kitchens)
             elevations.write(m, new, f'{stem}-elevations', kitchens)
             if any(v.points for r in kitchens for v in r.views): elevations.write(m, new, f'{stem}-services', kitchens, points=True)
+        schedule.walls(m, new, f'{stem}-wall-finishes')
         tour = new / f'{stem}-tour.html'
         web.write(m, tour, light)
         if client_packet or photos:
@@ -67,4 +68,7 @@ def write(m, project, out, stem, *, bake_light=False, samples=256, client_packet
     for what in (f'{stem}-cabinet-list', f'{stem}-elevations', f'{stem}-services'):     # the same, and those of a kitchen that is no longer in the plan
         for old in out.glob(f'{what}*'):
             if old.name not in files and re.fullmatch(r'(-\d+)?\.png|\.pdf|\.csv|\.dxf', old.name.removeprefix(what)): old.unlink()
+    for old in out.glob(f'{stem}-wall-finishes*'):         # and of finishes that the plan no longer has
+        if old.name not in files and re.fullmatch(r'(-\d+)?\.(pdf|png|csv)', old.name[len(f'{stem}-wall-finishes'):]):
+            old.unlink()
     return NS(files=files, scale=scales[0], baked=bool(light), light=state, warnings=warnings)

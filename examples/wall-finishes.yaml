@@ -1,0 +1,35 @@
+# Measurements in millimetres. Each wall finish names its room. With a line it covers that stretch of a wall, without one every wall of the room.
+name: Feature walls
+ceiling: 2800
+outline: [[0, 0], [9000, 0], [9000, 5200], [0, 5200]]
+walls:
+  - [0, 0, 9000, 150]
+  - [0, 5050, 9000, 5200]
+  - [0, 0, 150, 5200]
+  - [8850, 0, 9000, 5200]
+  - [5200, 150, 5320, 5050]
+doors:
+  - {at: [5200, 3600, 5320, 4500], hinge: top, swing: left}
+  - {at: [1000, 5050, 1900, 5200], hinge: left, swing: up, outside: true}
+windows:
+  - {at: [0, 1500, 150, 3700], sill: 300, head: 2400}
+  - {at: [8850, 1800, 9000, 3400], sill: 900, head: 2200}
+rooms:
+  - {name: Lounge, rects: [[150, 150, 5200, 5050]]}
+  - {name: Bedroom, rects: [[5320, 150, 8850, 5050]]}
+wall_finishes:
+  # A dark board with light behind its two ends, between two reeded panels
+  - {room: Lounge, line: [1200, 150, 2200, 150], kind: fluted}
+  - {room: Lounge, line: [2200, 150, 3800, 150], kind: paint, color: "#2f3b3a", from: 300, to: 2500, glow: true}
+  - {room: Lounge, line: [3800, 150, 4800, 150], kind: fluted}
+  # One whole wall in timber battens. They pass over the door
+  - {room: Lounge, line: [5200, 150, 5200, 5050], kind: slats, color: "#a97f52"}
+  - {room: Lounge, line: [2600, 5050, 5200, 5050], kind: marble}
+  # Every wall of a room, then panelling up to 1 m and a timber wall behind the bed. Where finishes meet, the later one shows
+  - {room: Bedroom, kind: wallpaper, pattern: leaves, color: "#b9c4b0"}
+  - {room: Bedroom, kind: panels, to: 1000, color: "#e9e4d8"}
+  - {room: Bedroom, line: [6200, 150, 8000, 150], kind: wood, color: "#8a6a45"}
+items:
+  - {type: sofa, at: [1900, 2900, 4100, 3800], face: up}
+  - {type: coffee_table, at: [2500, 1900, 3500, 2500]}
+  - {type: bed, at: [6300, 160, 7900, 2200], face: down}

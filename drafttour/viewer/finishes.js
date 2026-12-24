@@ -36,6 +36,31 @@ function finishPattern(kind){
       pixels.data.set([tone,tone,tone,255],4*(y*n+x));
     }
     g.putImageData(pixels,0,0);
+  }else if(kind==='stripes'){
+    // Wallpapers: one repeat is two stripes, a diamond of trellis, a width of woven grass or a scatter of leaves.
+    g.fillStyle='#d6d6d6';g.fillRect(0,0,n/2,n);
+    for(let i=0;i<12000;i++){g.fillStyle='rgba(40,35,30,'+random()*.07+')';g.fillRect(random()*n,random()*n,1,3);}
+  }else if(kind==='lattice'){
+    g.strokeStyle='#bcbcbc';g.lineWidth=9;g.beginPath();
+    g.moveTo(0,0);g.lineTo(n,n);g.moveTo(n,0);g.lineTo(0,n);g.stroke();
+    g.fillStyle='#a9a9a9';
+    for(const [x,y] of [[0,0],[n,0],[0,n],[n,n],[n/2,n/2]]){g.beginPath();g.arc(x,y,15,0,7);g.fill();}
+  }else if(kind==='grasscloth'){
+    for(let y=0;y<n;y+=2){g.fillStyle='rgba(60,50,38,'+(.04+random()*.2)+')';g.fillRect(0,y,n,1+random());}
+    for(let i=0;i<2600;i++){
+      const x=random()*n,y=random()*n,w=20+random()*90;
+      g.fillStyle='rgba(60,50,38,'+random()*.16+')';g.fillRect(x,y,w,1.5);g.fillRect(x-n,y,w,1.5);
+    }
+  }else if(kind==='leaves'){
+    for(let i=0;i<34;i++){
+      const x=random()*n,y=random()*n,s=26+random()*22,turn=random()*6.283,tone=random()>.5?'#c2c2c2':'#d8d8d8';
+      for(const dx of [-n,0,n]) for(const dy of [-n,0,n]){
+        g.save();g.translate(x+dx,y+dy);g.rotate(turn);
+        g.fillStyle=tone;g.beginPath();g.moveTo(0,-s);g.quadraticCurveTo(s*.62,0,0,s);g.quadraticCurveTo(-s*.62,0,0,-s);g.fill();
+        g.strokeStyle='#ffffffaa';g.lineWidth=1.5;g.beginPath();g.moveTo(0,-s*.8);g.lineTo(0,s*.9);g.stroke();
+        g.restore();
+      }
+    }
   }else{
     const tufts=kind==='carpet';
     for(let i=0;i<(tufts?80000:42000);i++){

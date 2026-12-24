@@ -21,7 +21,7 @@ from ..model import LIGHT_DEFAULTS
 
 HERE = Path(__file__).parent
 TOP = 3.2                                                  # brightest light that can be stored
-GEOMETRY = 'X Y y ceil doorH outline floor roof plan fullWalls lowWalls columns solid leans windows hoods doors partitions items fittings palette sun stairs voids slab tops caps rises open lifts'.split()
+GEOMETRY = 'X Y y ceil doorH outline floor roof plan fullWalls lowWalls columns solid leans windows hoods doors partitions items fittings palette sun stairs voids slab tops caps rises open lifts wallFinishes'.split()
 
 
 class BakeError(Exception):
@@ -70,6 +70,8 @@ def floor_light(m, floors, project, bake, samples, job=None):
     if not any(d.get('screen') for d in plan['doors']): drawn = re.sub(r'/\*\+\*/.*?/\*-\*/', '', drawn)
     if not plan.get('lowWalls'):
         drawn = re.sub(r'/\*low\*/.*?/\*endLow\*/', '', drawn, flags=re.S)
+    if not plan.get('wallFinishes'):                       # no finish on a wall of its own
+        drawn = re.sub(r'/\*wallFinish\*/.*?/\*endWallFinish\*/\n', '', drawn, flags=re.S)
     if not any(item.get('computer') == 'laptop' for item in plan['items']):
         drawn = re.sub(r'/\*laptop\*/.*?/\*endLaptop\*/', '', drawn, flags=re.S)
     if not any('drawers' in item or item.get('lamp') is False for item in plan['items']):     # no desk with drawers or without its lamp

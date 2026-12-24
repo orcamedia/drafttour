@@ -133,6 +133,25 @@ for (const { pose, line: [a, b, c, e], v, segs, gaps, thick } of PLAN.partitions
   const unit = (u0, u1, y0) => { const n = Math.max(1, Math.round((u1 - u0) / 1.1)); B(u0, u1, y0, y0 + .05, .022); B(u0, u1, CEIL - .05, CEIL, .022); for (let i = 0; i <= n; i++) { const u = u0 + (u1 - u0 - .04) * i / n; B(u, u + .04, y0 + .05, CEIL - .05, .02); } put(pane, u0, u1, y0 + .05, CEIL - .05, .004); };
   for (const [p, q] of segs) unit(M(p), M(q), 0); for (const [p, q] of gaps) unit(M(p), M(q), DH); });
 
+/*wallFinish*/// ---------- finishes on walls: a thin layer on the face of a wall. Battens, reeds and frames of moulding stand out from it, and a glow lights the wall beside its two ends
+for (const [i, f] of (PLAN.wallFinishes || []).entries()) { const mat = 'wf' + i, formed = mat + 'f', D = M(f.deep);
+  MATS[mat] = { c: f.kind === 'slats' ? '#' + new T.Color(f.color).multiplyScalar(.4).getHexString() : f.color, r: f.rough }; MATS[formed] = { c: f.color, r: f.rough };
+  for (const [x0, d0, x1, d1, lo, hi] of f.runs) { const L = M(Math.hypot(x1 - x0, d1 - d0)), tx = M(x1 - x0) / L, tz = M(d1 - d0) / L, y0 = M(lo), y1 = M(hi), H = y1 - y0, top = y1 < CEIL - .01, P = [], N = [];
+    const face = (a, b, c, e) => { const n = v3(...b).sub(v3(...a)).cross(v3(...e).sub(v3(...a))).normalize().toArray(); for (const p of [a, b, c, a, c, e]) { P.push(...p); N.push(...n); } }; // four corners, so that neighbours share theirs exactly
+    at(M(x0), 0, M(d0), Math.atan2(-tz, tx), () => { quad(mat, [-.0004, y0, D], [L + .0008, 0, 0], [0, H, 0]); // the wall is behind z = 0 here, and the room in front. Neighbours overlap by a hair, so that no crack shows the wall
+      if (D >= .008) { quad(mat, [0, y0, 0], [0, 0, D], [0, H, 0]); quad(mat, [L, y0, D], [0, 0, -D], [0, H, 0]); if (top) quad(mat, [0, y1, D], [L, 0, 0], [0, 0, -D]); if (y0 > .02) quad(mat, [0, y0, 0], [L, 0, 0], [0, 0, D]); }
+      if (f.kind === 'slats' || f.kind === 'fluted') { const [pitch, wide, front, deep] = f.kind === 'slats' ? [.05, .03, .03, .02] : [.04, .04, .018, .009], s0 = M(x0) * tx + M(d0) * tz, slope = (wide - front) / 2, n = Math.ceil(H / .6), h = H / n;
+        for (let x = Math.ceil((s0 + .004) / pitch) * pitch - s0; x + wide <= L - .003; x += pitch) { const a = x + slope, b = a + front, c = wide === pitch ? x + pitch : x + wide, z = D + deep; // counted from the corner of the plan, so that the pieces of one wall line up
+          for (let j = 0; j < n; j++) { const p = y0 + h * j, q = y0 + h * (j + 1); face([a, p, z], [b, p, z], [b, q, z], [a, q, z]); face([x, p, D], [a, p, z], [a, q, z], [x, q, D]); face([b, p, z], [c, p, D], [c, q, D], [b, q, z]); }
+          if (top) face([a, y1, z], [b, y1, z], [b, y1, D], [a, y1, D]); } }
+      if (f.kind === 'panels' && L > .3 && H > .3) { const n = Math.max(1, Math.round(L / .8)), w = L / n, m = .09, b = .028, z = D + .014, rows = y0 < .02 && H > 1.8 ? [[y0, .9 + m / 2], [.9 - m / 2, y1]] : [[y0, y1]];
+        for (let k = 0; k < n; k++) for (const [a, c] of rows) { const l = k * w + m, r = (k + 1) * w - m, p = a + m, q = c - m; if (r - l < .12 || q - p < .12) continue;
+          bar(formed, l, r, p, p + b, D, z); bar(formed, l, r, q - b, q, D, z); bar(formed, l, l + b, p + b, q - b, D, z); bar(formed, r - b, r, p + b, q - b, D, z); } }
+      if (P.length) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); part(formed, g); } }); }
+  for (const [x, d, lo, hi, ox, oz, nx, nz] of f.glow || []) { const y0 = M(lo) + .03, H = M(hi - lo) - .06, px = M(x), pz = M(d), w = D - .02, k = D - .008; // a strip of light up the end of the board and a line of it on the wall, shining on the wall beside the board
+    quad('w', [px + ox * .002 + nx * .012, y0, pz + oz * .002 + nz * .012], [nx * w, 0, nz * w], [0, H, 0], lamps); quad('w', [px + ox * .003 + nx * .002, y0, pz + oz * .003 + nz * .002], [ox * .012, 0, oz * .012], [0, H, 0], lamps);
+    lights.push({ g: cur, p: [px + ox * .01 + nx * k, y0 + H / 2, pz + oz * .01 + nz * k], w: H, l: .02, e: 5 * H, dir: [(ox - nx) * .7071, 0, (oz - nz) * .7071], ax: [0, 1, 0], c: WARM }); } }
+/*endWallFinish*/
 // ---------- stairs to the next floor, and the railing around the opening they come up through
 const RUN = { right: 0, up: PI / 2, left: PI, down: -PI / 2 };
 const railing = (x0, z0, y0, x1, z1, y1, post = .018) => { const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / .13)), tilt = Math.atan2(y1 - y0, len); at(x0, 0, z0, -Math.atan2(z1 - z0, x1 - x0), () => {

@@ -12,7 +12,7 @@ from shapely import prepare, contains_xy
 from shapely.affinity import rotate
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
-from . import brand, cabinets, ceilings, doors, lifts, models, packs, parametric, pricing, stairs
+from . import brand, cabinets, ceilings, doors, lifts, models, packs, parametric, pricing, stairs, wall_finishes
 from .symbols import SYMBOLS
 
 TURN = {'down': 0, 'right': 1, 'up': 2, 'left': 3}       # quarter turns; a symbol's front faces down at 0
@@ -22,13 +22,13 @@ CELL, BODY = 100, 190                                     # walking grid, and ha
 LIGHT_DEFAULTS = dict(direct=1, sky=1, warmth=.4, softness=.35, lamps=1, exposure=1)
 KEYS = dict(
     top='name area date accent accent_dark scale ceiling door_height doors_open reference outline walls columns doors windows hoods '
-        'cladding partitions items rooms labels dimensions context tour start services fittings palette finishes sun lighting notes stairs lifts floors custom_models brand pricing',
+        'cladding partitions items rooms labels dimensions context tour start services fittings palette finishes wall_finishes sun lighting notes stairs lifts floors custom_models brand pricing',
     floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions items rooms labels dimensions '
-          'context services fittings finishes stairs lifts', wall='path thickness height', stairs='at up shape turn width leave',
+          'context services fittings finishes wall_finishes stairs lifts', wall='path thickness height', stairs='at up shape turn width leave',
     door='at line thickness hinge swing slide fold double inset outside glass', window='at line thickness sill head glazed joints', hood='at sill head',
     partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs computer drawers lamp angle model above fronts left right island depth tall_depth corner splashback handles plinth under_lights top_panel', fitting='type at line length height along width depth drop surface material', service='type at line label height count amps',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness photo', dim='across down between offset line from mm suffix tour_only', label='text at height to',
-    context='lines rects arcs', reference='image mm_per_px origin_px', start='at look')
+    context='lines rects arcs', reference='image mm_per_px origin_px', start='at look', wall_finish='room line kind color from to pattern image scale rotation glow face')
 
 
 # Editor name, drawing layer, geometry, plan abbreviation.
@@ -324,7 +324,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
 
     keys(raw, 'top', 'plan', ('name', 'outline', 'walls', 'rooms'))
     stop()
-    for key in 'outline walls rooms columns doors windows hoods partitions items labels dimensions services fittings tour notes stairs'.split():
+    for key in 'outline walls rooms columns doors windows hoods partitions items labels dimensions services fittings tour notes stairs wall_finishes'.split():
         if key in raw and not isinstance(raw[key], list) and (raw[key] is not None or key in ('outline', 'walls', 'rooms')):
             bad.append(f'{key}: expected a list')
     for key in 'start context reference palette finishes lighting brand'.split():
@@ -841,14 +841,17 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             m.low_walls.append((shape, h))
             covered = covered.union(shape)
     cuts = sorted({0, 900, m.ceiling, *wall_heights, *(z for o in ops for z in o[1:])})
-    m.bands = []
+    m.bands, solid_bands = [], []
     for z0, z1 in zip(cuts, cuts[1:]):
         g = solid_walls.difference(unary_union([o[0] for o in ops if o[1] <= z0 and o[2] >= z1]))
         if low:
             g = g.difference(unary_union([s for s, h in m.low_walls if h <= z0]))
         m.bands.append((z0, z1, polys(g)))
+        solid_bands.append((z0, z1, g))
     m.wall_shape = unary_union(m.wall_boxes + slanted).difference(unary_union([o[0] for o in ops]))
     m.solid_walls = solid_walls
+    m.wall_finishes = wall_finishes.read(raw.get('wall_finishes'), m.rooms, m.ceiling, keys, nums, number, bad, warn)
+    warn += wall_finishes.resolve(m, m.wall_finishes, solid_bands)
     ceilings.build(m, solid_walls, [d.cut for d in m.doors])
     above_below = ceilings.join(below, m, solid_walls) if below else ([], [])
     bad += above_below[0]
