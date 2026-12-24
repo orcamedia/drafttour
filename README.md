@@ -439,7 +439,7 @@ windows:
 | `opens` | What a pane does: `fixed`, `left`, `right`, `top` or `bottom` (the side its hinges are on), `slide_left`, `slide_right` or `louvre`. One word for all, a list with one for each column of the highest row, or a list for each row |
 | `opens_in` | `true` when panes turn into the room. Otherwise they turn outwards |
 | `frame`, `frame_width` | The colour of the frame, and its width in mm: 45 unless you say otherwise |
-| `glass` | `clear`, `frosted` or `tinted` |
+| `glass` | `clear`, `frosted` or `tinted`, or `none` for an opening without glass and frame |
 
 Left and right are as you see the window from inside the room. With a room on both sides, or none, `inside` says which side is inside: `up`,
 `down`, `left` or `right` on the plan. The floor plan shows where panes turn and slide to, on a layer of their own, `A-SASH`.
@@ -447,6 +447,45 @@ In Studio, select a window for its sill and top height, and choose **My own desi
 See [a room with several](examples/windows-and-doors.yaml).
 
 A DXF that is read back has the windows and doors, but not their panes, number of panels or heights: set those again.
+
+### An opening with a sill
+
+`glass: none` makes a window an opening in the wall with nothing in it, such as a serving hatch. Give it a `sill` and a `head`, and an `arch` when you like:
+
+```yaml
+windows:
+  - {at: [4400, 2000, 4550, 3400], sill: 1000, head: 2100, glass: none}
+```
+
+In Studio, choose **Opening** under **Draw** on the tool rail and tap a wall. For a window that is there, choose **No glass, only an opening** under **Panes**.
+
+## Structure and surroundings
+
+```yaml
+columns:                                        # the middle, then the width and the depth. One size alone is a square
+  - [2500, 3000, 300]
+hoods:                                          # a frame around a window that stands out from the wall. sill and head are its bottom and top
+  - {at: [540, -200, 1960, 150], sill: 840, head: 2160}
+cladding:                                       # the corners of each piece
+  - [[3000, 6000], [4800, 6000], [4800, 6120], [3000, 6120]]
+context:                                        # what lies around the building: a road, a neighbour, a tree
+  lines: [[-900, -600, -900, 6900]]
+  rects: [[9300, 1000, 9900, 2600]]
+  arcs: [[-900, 3000, 700, 0, 90]]              # the middle, the radius, and from which angle to which, counter-clockwise
+```
+
+Columns and surrounds stand in the 3D view and in the tour, and nobody walks through a column. A surround does not cut the wall. Cladding and
+the surroundings are on the drawings only, on the layers `A-EXT-FEATURE` and `A-CONTEXT`.
+
+In Studio, choose **Structure** under **Edit** on the tool rail:
+
+- **Column:** tap where its middle goes. The tool stays for the next column, with the size of the last one, until Escape.
+- **Wall opening:** the same tool as **Opening**.
+- **Window surround:** tap a window. The frame stands 200 mm out on the outside. Type its **Bottom** and **Top**.
+- **Cladding:** tap its corners, and the first one again to finish. Drag a small dot between two corners to add one.
+- **Line, Box and Arc around:** for what lies around the building. For an arc, tap the middle of its circle, then its two ends.
+
+Select a shape to drag it, drag its handles, type its place and size, duplicate it or delete it. Points snap to corners and edges of the plan; hold Alt to stop that.
 
 ## Arches and passages
 
@@ -681,18 +720,19 @@ The cutaway leaves the ceiling open to show how sunlight moves across the floor.
 The editor is laid out like a drawing program, around the plan:
 
 - The **tool rail** at the left edge holds what the pointer does: under **Edit**, the kind of thing to work on (objects,
-  rooms, dimensions, the footprint, services, wall finishes, balconies); under **Draw**, the wall, partition, door and
-  window tools; and **Measure**. Point at a tool for what it does and its key.
+  rooms, dimensions, the footprint, services, wall finishes, balconies, structure); under **Draw**, the wall, partition,
+  door, window and opening tools; and **Measure**. Point at a tool for what it does and its key.
 - The **panel** beside it holds what can be added, in four groups: **Build**, **Furnish**, **Style** and **Project**. The
   furniture library, materials, lighting and floors open in its place, beside the plan. The button at the left of the
   bar above the plan puts the panel away for more room to draw.
 - The **inspector** at the right shows what is selected, with its position, size and actions at the top, and under them
   the plan's settings: snapping, the move increment, and locking and hiding.
 - Above the plan are the floor, the view (**Floor plan**, **3D model**, **Walk**), Undo and Redo. Under it are the hint
-  for the tool in hand and the zoom.
+  for the tool in hand, the units and the zoom.
 
 In a narrower window the panel and the inspector share one column at the right. On a phone the plan is on top, the tool
-rail runs across under it, and the inspector and the panel follow.
+rail runs across under it, and the inspector and the panel follow. In a low window the tools on the rail draw closer, and
+lower still they show their pictures alone; point at one for its name.
 
 The editor is close to black and white, on the tour's warm black and paper, in a light and a dark mode. What is chosen or
 pressed is ink, not a colour; walnut is kept for the mark in the bar at the top and for the ring that shows where the
@@ -1803,6 +1843,18 @@ new, or were left as they were. **Undo** takes it back.
 Room boundaries define floor regions. Walls, openings and independently annotated measurements
 stay in place. Check for overlaps with adjoining rooms and walls after moving a boundary.
 
+### Feet and inches
+
+Choose **ft / in** under **Units**, below the plan. Every field that takes a length then shows feet and inches, and so do
+the sizes on the plan and the messages. The browser remembers the choice. **m** does the same in metres.
+
+Type a length as you would write it: `5' 8 1/2"`, `5'8.5"`, `5 ft 8 in` or `3/4"`. A number alone is in inches, so `36`
+is three feet. You can always give another unit: `900 mm`, `90 cm` or `2.4 m`. The up and down arrows step by an inch,
+and by a foot with Shift.
+
+The plan itself stays in mm, and a size that you do not edit is not changed. Fields show the nearest 1/16". The CAD sheet
+and the tour give both units whatever you choose here. **Move increment** and the drawing grid stay in mm.
+
 ### Measure and place dimensions
 
 Choose **Measure** on the tool rail and tap two points. **Tape** shows the
@@ -1820,8 +1872,8 @@ Under **Dimensions** you can also choose a tool directly.
   **Undo point** removes the last corner. **Clear** or Escape ends the tool.
 - **Snap to plan** picks nearby corners and edges. Hold Alt to bypass it
   or Shift to keep a segment horizontal or vertical. The move increment
-  controls grid rounding. Choose mm, m or ft / in for the display. Area
-  uses square metres or square feet. Numeric edits and YAML use millimetres.
+  controls grid rounding. Readings follow **Units** below the plan. Area
+  uses square metres or square feet. The YAML uses millimetres.
 
 Tape and area readings are temporary. Placed dimensions are saved with this
 floor and appear in the tour and CAD output. Select a line and drag its body
@@ -1900,6 +1952,9 @@ The **Person** button in the bar below adds someone 1.70 m tall to compare the r
 and the taps on the floor, and you look from behind them. Where there is no room for that, as in a small bathroom, you
 look through their eyes; a mirror still shows them. The browser remembers this choice too.
 
+**Low walls**, in the same bar, is for looking into the rooms from outside. It lowers the walls, partitions, columns and doors to 900 mm.
+Furniture, cabinets on a wall, windows, curtains, railings and stairs keep their height.
+
 **Full view** hides the page controls
 and requests full screen where available. **Exit full view** brings back the room picker.
 
@@ -1957,6 +2012,9 @@ sheet at a round scale, for a listing or a sales sheet. Nothing has to be set fo
 - Beside the plan are the logo and firm of `brand`, the name of the plan, its area, a table of the rooms with their
   sizes and areas (indoor rooms and balconies each with a total), a scale bar and your `disclaimer`.
 - With several floors there is a sheet for each, all at one scale.
+
+In Studio, choose **Sales plan** in the panel, under **Project**, for the settings below. Turn the dial for north. For the key plan, start with the outline of your
+plan, then drag boxes or tap corners for the whole floor and for its other parts. **Build files** makes the sheet.
 
 Three settings are optional:
 

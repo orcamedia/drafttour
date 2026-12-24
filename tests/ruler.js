@@ -18,7 +18,7 @@
   assert.ok($('rulerReadout').textContent.includes('53.1°'));
   assert.equal(yaml(),initial);
   $('rulerUnits').value='ft';$('rulerUnits').onchange();
-  assert.ok($('rulerReadout').textContent.includes('16′ 4.9″'));
+  assert.ok($('rulerReadout').textContent.includes('16\' 4 7/8"'));
   $('rulerUnits').value='m';$('rulerUnits').onchange();
   assert.ok($('rulerReadout').textContent.includes('5 m'));
   $('rulerKeep').click();tap(-400,300);

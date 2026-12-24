@@ -54,11 +54,11 @@ function railOpenSides(outline,edges,blockers){
   return paths.map(p=>p.map(q=>q.map(tenth)));
 }
 const railStands=()=>[...wfWalls().map(w=>w.ring),...allDoors().map(o=>{const g=doorGeometry(o);return wfRing(g.pose,g.hole);}),
-  ...M.columns.map(([x,y,w,h])=>wfRing(null,[x-w/2,y-h/2,x+w/2,y+h/2]))];
+  ...floorColumns().map(([x,y,w,h])=>wfRing(null,[x-w/2,y-h/2,x+w/2,y+h/2]))];
 // Every railing of this floor as the build makes them: those of the balconies first, then the ones drawn by hand.
 function railingRuns(){
   if(!plan.rooms.some(railingOf)&&!plan.railings?.length){railSeen=null;return [];}
-  const key=JSON.stringify([floor,plan.outline,plan.rooms,plan.walls,plan.doors,plan.windows,plan.railings,M.columns]);
+  const key=JSON.stringify([floor,plan.outline,plan.rooms,plan.walls,plan.doors,plan.windows,plan.railings,plan.columns]);
   if(railSeen?.key===key) return railSeen.runs;
   const kinds=new Map(), runs=[], own=new Map();
   plan.rooms.forEach((room,i)=>{const r=railingOf(room);if(r) (kinds.get(String(r))||kinds.set(String(r),{r,rooms:[]}).get(String(r))).rooms.push(i);});
@@ -114,7 +114,7 @@ function syncRailing(o){
   (o.obj.line||[]).forEach((n,i)=>{if($('rl'+i)) $('rl'+i).value=n;});
 }
 function railingFields(o){
-  const number=(name,id,v)=>'<label>'+name+'<input id="'+id+'" type="number" step="any" value="'+v+'"></label>';
+  const number=(name,id,v)=>'<label>'+name+'<input id="'+id+'" type="number" data-mm step="any" value="'+v+'"></label>';
   const pick=(id,list,now)=>'<select id="'+id+'">'+list.map(([v,text])=>'<option value="'+escapeText(v)+'"'+(v===now?' selected':'')+'>'+escapeText(text)+'</option>').join('')+'</select>';
   const refuse=said=>{fields();$('hint').textContent=said;}, kinds=Object.entries(RAIL.types);
   const height=()=>{const v=$('rlHeight').valueAsNumber;return v>=RAIL.lowest&&v<=RAIL.highest?v:null;}, limits='A railing is from '+RAIL.lowest+' to '+RAIL.highest+' mm high';

@@ -3,12 +3,7 @@
 let ruler=null;
 const rulerTools={tape:'Tape',area:'Area',across:'Horizontal',down:'Vertical',between:'Aligned',note:'Text note',arrow:'Note with arrow'};
 function rulerLength(mm){
-  if($('rulerUnits').value==='m')return +(mm/1000).toFixed(4)+' m';
-  if($('rulerUnits').value==='ft'){
-    const inches=Math.round(Math.abs(mm)/25.4*10);
-    return (mm<0?'−':'')+Math.floor(inches/120)+'′ '+inches%120/10+'″';
-  }
-  return tenth(mm)+' mm';
+  return lengthText(units==='mm'?tenth(mm):mm);
 }
 function rulerTargets(){
   const vertices=[],edges=[];
@@ -113,7 +108,7 @@ function rulerPaint(){
   if(area&&path.length>=3){
     const valid=simpleRing(path);
     const perimeter=path.reduce((sum,p,i)=>sum+gapTo(path.at(i-1),p),0);
-    const imperial=$('rulerUnits').value==='ft';
+    const imperial=units==='ft';
     summary=valid?(ringArea(path)*(imperial?10.7639104:1)).toFixed(2)+(imperial?' ft²':' m²')+' · Perimeter '+rulerLength(perimeter):'Avoid crossing edges or repeating corners';
     ink+='<polygon points="'+path.join(' ')+'" fill="'+(valid?'#00897725':'#c44f3c25')+'"/>';
     if(done)hint='Area measured · Choose another tool or clear';
@@ -194,7 +189,6 @@ function setupRuler(){
     ruler.kind='between';ruler.done=false;rulerUI();rulerPaint();
   };
   rulerUI();
-  $('rulerUnits').onchange=()=>{draw();if(current()?.dim)syncMeasure(current());};
   drawing.onpointerleave=()=>{
     pointerAt=null; // paste then goes to the middle of the view
     if(ruler){ruler.hover=null;rulerPaint();}

@@ -86,6 +86,7 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
     text = json.dumps(plan, sort_keys=True)
     drawn = (HERE.parent / 'viewer/scene.js').read_text(encoding='utf-8')
     # Keep existing light maps for plans without library lights or generated furniture.
+    drawn = re.sub(r'/\*whole\*/.*?/\*endWhole\*/', '', drawn, flags=re.S)          # what keeps its height under Low walls: the light is the same
     drawn = re.sub(r'/\*taskLamp\*/.*?/\*endTaskLamp\*/\n?', '', drawn, flags=re.S)      # the bulb of a desk's lamp only glows: no bake sees it
     if not any(item.get('lampAt') for item in plan['items']):     # no lamp that stands on the floor or on a table
         drawn = re.sub(r'/\*stands\*/.*?/\*endStands\*/\n?', '', drawn, flags=re.S)
@@ -103,6 +104,7 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
     # What was added to scene.js for doors in glass, between these marks, does nothing in other plans. Those keep the light they have.
     if not any(d.get('screen') for d in plan['doors']): drawn = re.sub(r'/\*\+\*/.*?/\*-\*/', '', drawn)
     if not any('design' in w for w in plan['windows']) and not any('height' in d or 'look' in d for d in plan['doors']): drawn = re.sub(r'/\*design\*/.*?/\*endDesign\*/', '', drawn, flags=re.S)
+    if not any('hatch' in w for w in plan['windows']): drawn = re.sub(r'/\*hatch\*/.*?/\*endHatch\*/', '', drawn, flags=re.S)      # no opening without glass
     if not any('arch' in o for o in plan['windows'] + plan['doors']): drawn = re.sub(r'/\*arch\*/.*?/\*endArch\*/', '', drawn, flags=re.S)
     if not plan.get('curtains'): drawn = re.sub(r'/\*curtains\*/.*?/\*endCurtains\*/\n?', '', drawn, flags=re.S)
     if not plan.get('railings'): drawn = re.sub(r'/\*rail\*/.*?/\*endRail\*/\n', '', drawn, flags=re.S)     # no balcony and no railing
