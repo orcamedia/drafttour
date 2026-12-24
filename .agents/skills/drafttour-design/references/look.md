@@ -37,6 +37,7 @@ Living rooms and bedrooms need at least two layers, one of them below the eyes o
 - Warm in homes: `lighting: {warmth: 0.5}` or more. About 2700 to 3000 K in living rooms and bedrooms, a little cooler at a worktop.
 - Lamps from the library are off until `lighting: {lamps: 1}`. Add `night: true` to bake the evening too: that is where a light plan shows whether it works. DraftTour does not calculate lux.
 - Daylight: keep tall pieces out of the way of windows, and plants beside them, not in front. Curtains go on the window or glass door itself.
+- Windows: one frame colour and width through the whole home, the same head height as the doors, and few large panes rather than many small ones. Say what opens: every living room and bedroom needs a pane that does, a bathroom a `top` or `louvre` with `frosted` glass. Wide openings to a terrace: `slide: panel` with three `panels` opens two thirds.
 - Curtains: `curtains: both` in living rooms and bedrooms, `sheer` where only the view in matters, `{kind: blind}` in kitchens, bathrooms and studies. They hang from the ceiling to the floor, which makes a room look higher. `to: sill` only above a worktop, a desk or a radiator. Keep 200 free of furniture in front of them, and take one colour for the whole room: a tone of the wall, or of the rug.
 
 ## Things on top

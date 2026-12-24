@@ -194,6 +194,53 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_windows_and_panels(self):
+        """Studio designs a window and a glass door as the build does, and a tour made there has them."""
+        errors = []
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            start, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            start.write_text((Path(__file__).resolve().parents[1] / 'examples/windows-and-doors.yaml').read_text(encoding='utf-8'), encoding='utf-8')
+            m = model.load(start)
+            editor.write(m, html)
+            browser = launch(runtime)
+            page = browser.new_page(viewport={'width': 1440, 'height': 900})
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.set_content(html.read_text(encoding='utf-8'))
+            page.set_default_timeout(10000)
+            mine, his = page.evaluate('tourData().floors[0]'), web.data(m, m.floors)
+            for a, b in zip(mine['windows'], his['windows'], strict=True):
+                self.assertEqual({k: a['design'][k] for k in b['design'] if k != 'moves'}, {k: v for k, v in b['design'].items() if k != 'moves'})
+                for l, n in zip(a['design']['moves'], b['design']['moves'], strict=True):
+                    for p, q in zip(l, n, strict=True): self.assertLess(max(abs(p[0] - q[0]), abs(p[1] - q[1])), .2)
+            for a, b in zip(mine['doors'], his['doors'], strict=True):
+                self.assertEqual((a.get('height'), a.get('look'), len(a['leaves'])), (b.get('height'), b.get('look'), len(b['leaves'])))
+            change = lambda at, value: page.locator(at).evaluate("(e,v)=>{e.value=v;e.dispatchEvent(new Event('change'));}", value)
+            window = lambda: page.evaluate("(({at,...o})=>o)(plan.windows[0])")
+            page.evaluate("selected='windows-0';refresh()")
+            page.select_option('#winDesign', '')
+            self.assertEqual(window(), dict(sill=500, head=2500))
+            page.select_option('#winDesign', 'own')
+            change('#winCols', '1, 2, 1')
+            page.select_option('[data-pane="0,0"]', 'louvre')
+            page.select_option('[data-pane="0,2"]', 'slide_left')
+            change('#winRows', '2'); change('#winHead', '2400'); page.select_option('#winGlass', 'frosted'); page.check('#winIn')
+            self.assertEqual(window(), dict(sill=500, head=2400, columns=[1, 2, 1], rows=2, opens=['louvre', 'fixed', 'slide_left'], glass='frosted', opens_in=True))
+            change('#winCols', 'many')                                             # not a number: nothing changes
+            self.assertEqual(window()['columns'], [1, 2, 1])
+            model.parse(yaml.safe_load(page.evaluate('planYaml()')), start)
+            change('#winSill', '2390')
+            expect(page.locator('#openingWrong')).to_contain_text('less than 100')
+            change('#winSill', '500')
+            page.evaluate("selected='doors-0';refresh()")
+            page.select_option('#doorPanels', '4'); page.select_option('#doorTracks', '2'); page.select_option('#doorGlass', 'tinted'); change('#doorHigh', '2100')
+            self.assertEqual(page.evaluate("(({at,...o})=>o)(plan.doors[0])"), dict(swing='up', hinge='left', slide='panel', panels=4, tracks=2, glass='tinted'))
+            page.evaluate("selected='doors-2';refresh()")
+            page.select_option('#doorGlass', 'wood')
+            self.assertEqual(page.evaluate("(({at,...o})=>o)(plan.doors[2])"), dict(swing='up', hinge='right', height=2300))
+            model.parse(yaml.safe_load(page.evaluate('planYaml()')), start)
+            browser.close()
+        self.assertEqual(errors, [])
+
     def test_curtains(self):
         """Studio hangs curtains where the build does, shows them on the plan and in the walk, and says what is wrong."""
         errors = []

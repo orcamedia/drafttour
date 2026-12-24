@@ -59,7 +59,7 @@ function wfWalls(){
 }
 // What a finish leaves free: each door up to the height of doors, each window from its sill to its head.
 function wfOpenings(){
-  const doors=allDoors().map(o=>{const g=doorGeometry(o);return {ring:wfRing(g.pose,g.hole),z0:0,z1:M.doorH};});
+  const doors=allDoors().map(o=>{const g=doorGeometry(o);return {ring:wfRing(g.pose,g.hole),z0:0,z1:o.height??M.doorH};});
   const windows=(plan.windows||[]).map(o=>{const at=flat(o);return at?{...o,at}:upright(o);})
     .map(o=>({ring:wfRing(o.pose,o.at),z0:o.sill??(o.glazed?100:900),z1:o.head??(o.glazed?M.ceil-200:M.doorH)}));
   return [...doors,...windows];

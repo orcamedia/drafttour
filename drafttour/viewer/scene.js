@@ -117,7 +117,7 @@ for (const [x, d, w, l] of PLAN.columns) pan('col', M(x - w / 2 - 4), M(x + w / 
 const along = ([a, b, c, e], v) => { const mid = M(v ? a + c : b + e) / 2, o = M(v ? b : a); return (f, u0, u1, y0, y1, t0, t1) => v ? f(mid + t0, mid + t1, y0, y1, o + u0, o + u1) : f(o + u0, o + u1, y0, y1, mid + t0, mid + t1); };
 /*design*/// a pane of glass that is not clear, or that belongs to a designed window: seen from both sides, and light goes through it
 MATS.frosted = { c: '#e8eeec', r: .6, clear: .78 }; MATS.tinted = { c: '#39464a', r: .15, clear: .55 };
-const sheer = (look, put, u0, u1, y0, y1, t) => { if (!look || look === 'clear') { put(pane, u0, u1, y0, y1, t - .004, t + .004); return; } const n = panels.length; put((...p) => pan(look, ...p, 'tb'), u0, u1, y0, y1, t - .004, t + .004); for (let i = n; i < panels.length; i++) panels[i].free = 1; };
+const sheer = (look, put, u0, u1, y0, y1, t) => { if (!look || look === 'clear') { put(pane, u0, u1, y0, y1, t - .004, t + .004); return; } const n = panels.length; put((...p) => pan(look, ...p, p[1] - p[0] > p[5] - p[4] ? 'tbew' : 'tbns'), u0, u1, y0, y1, t - .004, t + .004); for (let i = n; i < panels.length; i++) panels[i].free = 1; };
 const designed = (put, v, len, lo, hi, { us, zs, opens, wide, k, inward, frame, glass: look }, name) => { const w = M(wide) / 2, t = .03, side = -k * (inward ? -1 : 1), U = us.map(M), Z = zs.map(z => lo + M(z));
   MATS[name] = { c: frame || MATS.black.c, r: .5 }; const B = (...q) => put((...p) => bar(name, ...p), ...q);
   for (const [i, z] of Z.entries()) B(0, len, i ? z - w : z - w, z + w, -t, t);

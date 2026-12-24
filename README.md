@@ -412,6 +412,31 @@ doors:
 The door is glass too, unless you add `glass: false`. It can also slide along the glass with `slide: wall`. On a partition at an
 angle, give the door a `line` on it instead of `at`. A partition with a `thickness` of 40 or more is a solid wall, and its doors are wooden.
 
+## Windows of your own design
+
+A window has black panes that follow from its size. Any of these gives it a design of its own:
+
+```yaml
+windows:
+  - {at: [600, 0, 3000, 150], sill: 500, head: 2500, columns: [1, 2, 1], rows: [1, 3], opens: [left, fixed, right], frame: '#f4f3ef'}
+  - {at: [3600, 0, 5200, 150], columns: 2, opens: [slide_right, slide_left], frame_width: 60, glass: frosted}
+```
+
+| Setting | What it does |
+| --- | --- |
+| `columns`, `rows` | How many panes, or how large each is against the others: `[1, 2, 1]`. Rows count from the top |
+| `opens` | What a pane does: `fixed`, `left`, `right`, `top` or `bottom` (the side its hinges are on), `slide_left`, `slide_right` or `louvre`. One word for all, a list with one for each column of the highest row, or a list for each row |
+| `opens_in` | `true` when panes turn into the room. Otherwise they turn outwards |
+| `frame`, `frame_width` | The colour of the frame, and its width in mm: 45 unless you say otherwise |
+| `glass` | `clear`, `frosted` or `tinted` |
+
+Left and right are as you see the window from inside the room. With a room on both sides, or none, `inside` says which side is inside: `up`,
+`down`, `left` or `right` on the plan. The floor plan shows where panes turn and slide to, on a layer of their own, `A-SASH`.
+In Studio, select a window for its sill and top height, and choose **My own design** under **Panes**.
+See [a room with several](examples/windows-and-doors.yaml).
+
+A DXF that is read back has the windows and doors, but not their panes, number of panels or heights: set those again.
+
 ## Sliding doors
 
 Add `slide` to a door. `swing` is then the side of the wall it hangs on, and `hinge` the end it slides to.
@@ -421,6 +446,11 @@ Add `slide` to a door. `swing` is then the side of the wall it hangs on, and `hi
 | `wall` | hangs on a rail and slides along the wall | free wall beside the opening, a little wider than the door |
 | `pocket` | slides into the wall | a wall of 90 mm or more, without other openings beside it |
 | `panel` | glass panels, as on a balcony. Half of the opening stays closed | an opening wide enough to walk through half of it |
+
+A `panel` door can have more panels: `panels: 3` puts each on a track of its own, as far as the wall is thick enough: 44 mm for each. With
+fewer `tracks` than panels some of them stay shut: `panels: 4, tracks: 2` slides one of the four. With `double: true` half of the `panels` slide to each side.
+
+Any door can have a `height` of its own, instead of the `door_height` of its floor, and `glass: frosted` or `glass: tinted`.
 
 With `double: true` two doors slide apart. The drawing has an arrow in the direction they open. The build warns when a wall is too short or furniture stands in the way. `projects/reef-house` has all three.
 

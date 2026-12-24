@@ -45,15 +45,22 @@ function slideDoor(door,v,s,firsts){
       const w=long+(door.double?30:60);leaf(u-n*w,half+28,w,[u,half+28]);ends.push(u-n*w,u);
     }else if(door.slide==='pocket') leaf(u-n*(long-100),-22,long,[u,0]);
     else{
-      const w=long/2+20;leaf(u,-44,w,[u,-44],true);leaf(u+n*60,0,w,[u+n*(long/2),0]);
-      block.push(rect(u,u+n*(w+60),-half,half));
-      tail=long*.95;tip=long/2+130;
+      const [each,tracks]=doorPanels(door,hi-lo),p=long/each,still=each-tracks+1,w=p+20,back=-22*tracks,gone=(still-1)*p;
+      for(let i=0;i<still;i++) leaf(u+n*i*p,back,w,[u+n*i*p,back],true);
+      for(let j=1;j<tracks;j++) leaf(u+n*(gone+60*j),back+44*j,w,[u+n*(still-1+j)*p,back+44*j]);
+      block.push(rect(u,u+n*(gone+w+60*(tracks-1)),-half,half));
+      tail=long*.95;tip=Math.min(still*p+60*tracks+10,long*.9);
     }
     const at=u+n*tip;
     arrow.push([...pt(u+n*tail,0),...pt(at,0)],[...pt(at,0),...pt(at+n*70,50)],[...pt(at,0),...pt(at+n*70,-50)]);
   }
   if(ends.length&&!door.double) ends.push(firsts[0]?b+60:a-60);
   return {leaves,arrow,block,rail:ends.length?rect(Math.min(...ends),Math.max(...ends),half+14,half+72):null};
+}
+function doorPanels(door,thick){ // on each side: how many panels, on how many tracks
+  const each=(door.panels??(door.double?4:2))/(door.double?2:1);
+  if(thick===undefined){const [a,b,c,d]=(flat(door)?{at:flat(door)}:upright(door)).at;thick=!door.line&&['left','right'].includes(door.swing)?c-a:d-b;}
+  return [each,door.tracks??Math.min(each,Math.max(2,Math.min(3,Math.floor(thick/44))))];
 }
 function foldDoor(door,v,s,firsts){
   const [x,y,r,f]=door.at, [a,b]=v?[y,f]:[x,r], [lo,hi]=v?[x,r]:[y,f];
