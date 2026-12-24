@@ -80,6 +80,22 @@ class Bathroom(unittest.TestCase):
                 self.assertGreaterEqual(lo_x, x0 - .001); self.assertLessEqual(hi_x, x1 + .001)
                 self.assertGreaterEqual(lo_z, d0 - .001); self.assertLessEqual(hi_z, d1 + .001)
 
+    def test_the_tap_beside_a_bowl_reaches_over_it(self):
+        ends = """
+const T = require('./drafttour/vendor/three.min.js'), build = require('./drafttour/viewer/scene.js');
+const s = build(T, JSON.parse(require('fs').readFileSync(0, 'utf8'))), size = p => { p.geo.computeBoundingBox(); const b = p.geo.boundingBox; return [b.min.toArray(), b.max.toArray()]; };
+const bowl = size(s.parts.filter(p => p.mat === 'china').sort((a, b) => b.geo.attributes.position.count - a.geo.attributes.position.count)[0]);
+console.log(JSON.stringify({ bowl, brass: s.parts.filter(p => p.mat === 'brass').map(size) }));
+"""
+        for o in (dict(at=[300, 150, 1400, 600]), dict(at=[300, 150, 1100, 600]), dict(at=[150, 300, 600, 1400], face='right')):
+            with self.subTest(o=o):
+                m = self.load(BASIN | dict(design='vanity', mirror='none', wall_lights=False) | o)
+                done = subprocess.run([program('node', 'NODE', *NODE), '-e', ends], cwd=ROOT, input=json.dumps(web.data(m, m.floors)), capture_output=True, text=True, timeout=60)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                s = json.loads(done.stdout); (x0, _, z0), (x1, top, z1) = s['bowl']
+                above = [((a[0] + b[0]) / 2, (a[2] + b[2]) / 2) for a, b in s['brass'] if a[1] > top]      # the parts of the tap that hang over the bowl
+                self.assertTrue(any(x0 + .05 < x < x1 - .05 and z0 + .05 < z < z1 - .05 for x, z in above), above)
+
     def test_the_drawing_shows_the_bowls(self):
         rounds = lambda w, **o: sorted(round(s[1]) for s in symbols.basin(w, 500, o)[2] if s[0] == 'c')
         self.assertEqual(rounds(900), [0, 0])                            # one bowl with its tap behind it
