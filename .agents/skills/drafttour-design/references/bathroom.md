@@ -6,6 +6,7 @@ The drain of the toilet fixes the plan: leave it where it is unless the user agr
 2. **Washbasin** near the door and the daylight. 600 to 1000 wide for one, 1200 to 1400 or more for two bowls. Mirror as wide as the vanity, light at both sides of it or a strip along it, not only above the head.
 3. **Toilet** with 450 from its middle to a wall or the next piece, 380 at the least, and 600 to 750 free in front.
 4. **Shower** at the end, away from the door: 900 x 900 is comfortable, 800 x 1200 easier to step into, 760 square the smallest. A fixed glass panel of 800 to 1000 without a door when the shower is 1200 or longer.
+   DraftTour has no indoor shower. Draw the glass as a line in `partitions`, tile its walls in `wall_finishes`, and write the shower, its drain and its size in `notes`. The `_garden_shower` of the library, made of wood, can stand in when you say that it does.
 5. **Bath** along a wall, 1700 x 750. Free-standing only with 150 or more around it, better 300.
 6. Free floor of 750 in front of everything. 1500 round for someone in a wheelchair.
 7. A closed cabinet, hooks or a rail within reach of the shower, a shelf in the shower.

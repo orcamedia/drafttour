@@ -29,6 +29,8 @@ Write the idea down in two sentences before you place anything: *what the room i
 
 ## 2. Zones and one focal point
 
+Build and review the empty plan first, and keep that list. What is wrong there already, such as two doors that hit each other, is not yours to hide: tell the user and offer the change.
+
 1. Mark doors, windows, columns, water, drains, sockets, and the route between the doors. The route is free floor: nothing stands in it.
 2. Give each activity a zone, the most important one the best light and view.
 3. Choose one focal point for each room: a window with a view, a bed wall, a dining table under its lamp, a wall of cabinets. The main piece faces it. Everything else is quieter.
@@ -40,21 +42,24 @@ Built-in pieces, then the main piece, then what belongs to it, then light, then 
 
 - Write cabinets with the [cabinetry skill](../drafttour-cabinetry/SKILL.md) and its `fit.py`.
 - Place library furniture with the [layout skill](../drafttour-layout/SKILL.md) and its catalogue. Use real model sizes; never stretch a model to fill a gap.
-- Work on a copy of the plan. Offer a second design when there is a real choice, such as an island or a table.
+- Pendants, wall and table lamps, vases, pictures and mirrors: `layout.py --small` lists them with sizes. `docs/library.webp` and `docs/lighting-collection.png` show many.
+- Work on a copy: DraftTour reads `plan.yaml` in a project folder, so copy the folder, or keep the first version as `original-plan.yaml` beside it. Offer a second design when there is a real choice, such as an island or a table.
 
 ## 4. Measure
 
     .venv/bin/python .agents/skills/drafttour-design/scripts/check.py FOLDER/name/plan.yaml
     .venv/bin/python .agents/skills/drafttour-review/scripts/review.py FOLDER/name/plan.yaml --out REVIEW_FOLDER
 
-The first checks what belongs together: worktop beside the hob and the sink, sofa and table, rug, lamp over the table, both sides of the bed, wardrobe for each person, a second kind of light. The second checks routes, doors and free floor. Correct every problem. For each "better" that you leave, have a reason.
+The first checks what belongs together: worktop beside the hob and the sink, sofa and table, rug, lamp over the table, both sides of the bed, wardrobe for each person, a second kind of light. The second checks routes, doors and free floor. Correct every problem that you can, and give a reason for each finding that you leave. Some stay when walls and doors are fixed, such as a bathroom that opens into the living room.
 
 ## 5. Look, and correct
 
     .venv/bin/python build.py --projects FOLDER name --check
-    .venv/bin/python build.py --projects FOLDER name --bake
+    .venv/bin/python build.py --projects FOLDER name --bake --samples 48
 
-Set `stand` and `look` of the room so that the picture shows the focal point from the door. Open the pictures in `output/check/` and look at each as a stranger would. Go through this list, change the plan, and build again until every answer is yes:
+For light at all, a plan with a library lamp needs `lighting: {lamps: 1}`. 48 samples are enough to judge, leave them out for the last version. With `night: true`, open the tour and choose **Night** as well: `--check` takes its pictures by day.
+
+Set `stand` and `look` of the room so that the picture shows the focal point from the door. That is one picture for each room, plus `start`. To see the other zones of an open room, a wardrobe wall or the toilet, copy the project folder, change `stand` and `look` there and build the copy with `--check`. Open the pictures in `output/check/` and look at each as a stranger would. Go through this list, change the plan, and build again until every answer is yes:
 
 - Do I see at once what the room is for, and one thing to look at?
 - Does everything stand on the floor or a wall, face the right way, and have a believable size beside a door?

@@ -34,6 +34,7 @@ def role(i):
     """What an item is for. Library tables and lamps are told apart by their names."""
     n = str(i.model or '')
     if lamp(i): return 'lamp'
+    if i.opts.get('material') == 'screen': return 'screen'
     if i.type == 'sofa': return None if 'daybed' in n else 'sofa'
     if i.type == 'chair': return 'armchair' if any(w in n for w in ('lounge', 'armchair', 'rocking')) else 'stool' if 'stool' in n else 'chair'
     if i.type == 'table' or any(w in n for w in ('dining_table', 'bistro_table')) or n in ('wooden_table', 'round_table'): return 'table'
@@ -48,6 +49,11 @@ def role(i):
 def lamp(i):
     entry = models.LIBRARY.get(str(i.model or '').split('/')[-1]) or {}
     return bool(entry.get('lampWatts'))
+
+
+def hangs(i):
+    """Whether a lamp comes down from the ceiling, also when the plan says how high it is."""
+    return bool(i.hang) or (models.LIBRARY.get(str(i.model or '').split('/')[-1]) or {}).get('hangs') == 'ceiling'
 
 
 def heading(i):
@@ -158,9 +164,9 @@ class Design:
             legs = dict(zip(('hob to sink', 'sink to fridge', 'fridge to hob'), (math.dist(a, b), math.dist(b, c), math.dist(c, a))))
             self.facts[f'{room.name}: triangle'] = {k: round(v) for k, v in legs.items()}
             if sum(legs.values()) > TRIANGLE: self.say('better', room, f'Hob, sink and fridge are {sum(legs.values()):.0f} mm around, aim for at most {TRIANGLE}')
-            one_wall = len(lines) == 1 and not any(cabinets.joined(i.opts) for i in kitchens)
+            one_wall = any({'hob', 'sink_unit', 'fridge'} <= {'hob' if u['hob'] else u['name'] for u in run} and not any(u['name'] == 'corner' for u in run) for run in lines)
             for k, v in legs.items():
-                if v > LEG[1] and not one_wall: self.say('better', room, f'From {k} is {v:.0f} mm, aim for at most {LEG[1]}')
+                if v > LEG[1] and not (one_wall and v == max(legs.values())): self.say('better', room, f'From {k} is {v:.0f} mm, aim for at most {LEG[1]}')
         for i in kitchens:
             o = i.opts
             rows = [(q.get('units') or [], q.get('above') or []) for q in (o, o.get('left') or {}, o.get('right') or {}) if q]
@@ -204,8 +210,8 @@ class Design:
 
     # ---- eating
     def hanging(self, room):
-        """(x, y, height of the underside, width) of each lamp that hangs in the room."""
-        out = [(*middle(i), i.opts.get('above_floor', 0), max(i.w, i.l)) for i in self.of(room, 'lamp') if i.hang]
+        """(x, y, height of the underside, how far it reaches across the page and down it) of each lamp that hangs in the room."""
+        out = [(*middle(i), i.opts.get('above_floor', 0), (i.at[2] - i.at[0], i.at[3] - i.at[1])) for i in self.of(room, 'lamp') if hangs(i)]
         return out + [(*q['at'], q['height'], None) for q in self.f.fittings if q['type'] == 'pendant' and q.get('height') and room.U.buffer(60).contains(Point(q['at']))]
 
     def dining(self, room):
@@ -226,7 +232,9 @@ class Design:
             for x, y, low, across in over[:1]:
                 if low and not OVER_TABLE[0] - 10 <= low - top <= OVER_TABLE[1] + 10: self.say('better', room, f'The lamp hangs {low - top:.0f} mm above the table, aim for {OVER_TABLE[0]} to {OVER_TABLE[1]}')
                 if len(over) == 1 and math.dist((x, y), middle(t)) > 200: self.say('better', room, 'The lamp is not over the middle of the table')
-                if across and across > deep - 200: self.say('better', room, f'The lamp is {across:.0f} mm wide over a table of {deep:.0f}. Keep it at least 300 narrower')
+                size = t.at[2] - t.at[0], t.at[3] - t.at[1]
+                for a, b in zip(across or (), size):
+                    if a > b - 295: self.say('better', room, f'The lamp is {a:.0f} mm over a table of {b:.0f}. Keep it at least 300 smaller'); break
 
     # ---- bedrooms
     def sleeping(self, room):
@@ -255,10 +263,18 @@ class Design:
 
     # ---- bathrooms
     def bathroom(self, room):
+        named = lambda *words: any(w in room.name.lower() for w in words)
+        bath = named('bath', 'ensuite', 'en-suite', 'shower')
+        if bath or named('toilet', 'wc', 'powder'):
+            here = [i for i in self.f.items if room.U.buffer(60).contains(Point(middle(i)))]
+            basins = [i for i in here if i.type == 'basin' or any(u[0] == 'sink_unit' for u in i.opts.get('units') or [])]
+            if not basins: self.say('better', room, 'No washbasin')
+            elif not any(i.opts.get('design') == 'vanity' and i.w >= 1000 and i.opts.get('wall_lights') is not False for i in basins) and not any(b.area.distance(i.area) < 700 for b in basins for i in here if lamp(i) and not hangs(i)): self.say('better', room, 'No light at the mirror')
+            if bath and not any(w in str(i.model or '') + i.type for i in here for w in ('tub', 'shower')): self.say('better', room, 'No bath or shower that this can recognise. When it is made of tiles and glass, say so in notes')
         for t in self.of(room, 'wc'):
             around = [i.area for i in self.f.items if i is not t and i.solid and not i.hang and i.area.distance(t.area) < 600]
             for side in (-1, 1):
-                free = next((far - 25 for far in range(25, 501, 25) if (s := side_strip(t, side, far, (.1, .9))).difference(room.U.buffer(5)).area > 2000 or any(s.intersection(o).area > 2000 for o in around)), 500)
+                free = next((far - 5 for far in range(5, 501, 5) if (s := side_strip(t, side, far, (.1, .9))).difference(room.U.buffer(1)).area > 500 or any(s.intersection(o).area > 500 for o in around)), 500)
                 self.rate(room, t.w / 2 + free, *WC_SIDE, 'Middle of the toilet to what is beside it')
 
     # ---- light and the whole home
@@ -266,8 +282,8 @@ class Design:
         near = room.U.buffer(60)
         spots = [q for q in self.f.fittings if q['type'] in model.LIGHTS]
         at = lambda q: Point(q['at'][:2] if len(q['at']) == 2 else ((q['at'][0] + q['at'][2]) / 2, (q['at'][1] + q['at'][3]) / 2)) if q.get('at') else Point((q['line'][0] + q['line'][2]) / 2, (q['line'][1] + q['line'][3]) / 2)
-        low = [i for i in self.of(room, 'lamp') if not i.hang]
-        return dict(ceiling=sum(near.contains(at(q)) for q in spots) + sum(1 for i in self.of(room, 'lamp') if i.hang), low=len(low))
+        low = [i for i in self.of(room, 'lamp') if not hangs(i)]
+        return dict(ceiling=sum(near.contains(at(q)) for q in spots) + sum(1 for i in self.of(room, 'lamp') if hangs(i)), low=len(low))
 
     def light(self, room, lit):
         q = lit[room.name]; self.facts[f'{room.name}: lights'] = q
@@ -299,7 +315,8 @@ def main():
         p.error(f'{a.plan} {e}')
     found, facts = check(m, a.room)
     for n, o in enumerate(found, 1): print(f'{n:3} {o["level"]:8} {(o.get("floor") or "") + " " if o.get("floor") else ""}{o["room"] or "Everywhere"}: {o["text"]}')
-    if not found: print('Nothing to correct among the things this can measure. Now look at the tour.')
+    if not found: print('Nothing to correct among the things this can measure.')
+    print('Not measured: whether something you wanted is missing, colours, lines and gaps, views, pictures and plants. Look at the tour for those.')
     if a.json: a.json.write_text(json.dumps(dict(findings=found, facts=facts), indent=1), encoding='utf-8')
 
 

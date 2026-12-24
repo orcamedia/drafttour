@@ -20,7 +20,7 @@ When the brief leaves the design to you, or asks for a room that looks good, rea
     helper=.agents/skills/drafttour-layout/scripts/layout.py
     .venv/bin/python "$helper" --catalog
 
-Choose actual catalogue names. Start with the main activity and its largest piece. Face seating toward the conversation or view, leave space to pull chairs out and keep bed access, appliance fronts, windows and service points usable. Check continuous paths from doors to each activity and to other rooms. Compare alternative orientations when a set is tight. Drop optional pieces before compromising the brief. The helper places library models only: for a kitchen, fitted wardrobes or a piece that must have an exact size, follow the [cabinetry skill](../drafttour-cabinetry/SKILL.md).
+`--catalog` lists free-standing pieces. `--small` lists lamps, pictures, mirrors and things that stand on others, which you write as items yourself. Choose actual catalogue names. Start with the main activity and its largest piece. Face seating toward the conversation or view, leave space to pull chairs out and keep bed access, appliance fronts, windows and service points usable. Check continuous paths from doors to each activity and to other rooms. Compare alternative orientations when a set is tight. Drop optional pieces before compromising the brief. The helper places library models only: for a kitchen, fitted wardrobes or a piece that must have an exact size, follow the [cabinetry skill](../drafttour-cabinetry/SKILL.md).
 
 Write a small placements YAML file using exact room names. Each row holds a model, centre x, centre y and front direction. Left and right swap the printed width and depth. These example coordinates fit the bundled starter project only.
 

@@ -17,6 +17,14 @@ def catalog():
             yield name, info['type'], models.read(models.find(name, Path.cwd()))['size']
 
 
+def small():
+    """What the helper does not place: lamps, pictures and things on top. Written as items by hand."""
+    for name, info in models.LIBRARY.items():
+        if info.get('rests') or info.get('hangs'):
+            where = 'on something: above_floor is its height' if info.get('rests') else 'from the ceiling' if info['hangs'] == 'ceiling' else f'on the wall, from {info["hangs"]} up'
+            yield name, info['type'], models.read(models.find(name, Path.cwd()))['size'], where
+
+
 def obstacles(floor):
     yield 'wall or window', floor.solid_walls
     for x, y, w, d in floor.columns:
@@ -85,9 +93,15 @@ def propose(source, proposal, home):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--catalog', action='store_true')
+    parser.add_argument('--small', action='store_true', help='Lamps, pictures and things on top, which you write as items yourself')
     parser.add_argument('--home', type=Path, help='Project directory when using an exported draft')
     parser.add_argument('paths', nargs='*', type=Path, help='source.yaml placements.yaml new-draft.yaml')
     args = parser.parse_args()
+    if args.small:
+        print('model type width depth height (mm) where')
+        for name, kind, (w, h, d), where in small():
+            print(name, kind, round(w), round(d), round(h), where)
+        return
     if args.catalog:
         print('model type width depth height (mm)')
         for name, kind, (w, h, d) in catalog():

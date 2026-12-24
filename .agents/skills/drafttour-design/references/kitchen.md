@@ -31,6 +31,7 @@ Work goes from fridge to sink to preparing to hob to plate. Along one wall: **ta
 - **To the ceiling.** Wall and tall cabinets that end 300 below the ceiling look cheap and collect dust. Give them the height, or a `top_panel`.
 - **Or none above.** One wall without wall cabinets, with a low splashback or one long shelf, makes a small kitchen feel wide. Then plan more tall units.
 - **Two colours at most** on the fronts: the island or the base in one, tall and wall cabinets in another, the colour of the wall. Worktop calm. Wood on one of them, not on all.
+- **Wood:** `wood: true` gives the grain to every front of that item. Oak below and painted cabinets above cannot be one item: paint all of it, or put the wood on the island or the tall wall.
 - **Handles:** one kind. `channel` for a quiet modern front, `brass` with painted fronts, the black bars otherwise.
 - **Light:** `under_lights: true` with wall cabinets. Two or three pendants over an island or a bar. General light in front of the cabinets, about 600 from the wall ones, not behind the cook.
 - **Splashback** 60 high for a quiet look, or tiles from 900 to 1500 as a `wall_finishes` entry.

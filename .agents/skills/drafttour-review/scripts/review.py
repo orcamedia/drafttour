@@ -98,6 +98,7 @@ class Floor:
         return np.minimum(d, np.where(free, distance_transform_edt(np.pad(self.inside, 1))[1:-1, 1:-1] * CELL, 0))
 
     def seats_of(self, i):
+        if i.type == 'bench' and i.model: return              # a library bench is to sit on, not to work at
         if i.type == 'desk' or i.type == 'bench':
             n = 1 if i.type == 'desk' else i.opts.get('seats', max(1, round(i.w / 1200)))
             places = [(i.turn, (k + .5) / n - .5) for k in range(n)]
@@ -197,6 +198,7 @@ def review(m, visitors=None, targets=None):
             over = i.area.buffer(-5).intersection(q.walls)
             if over.area > 5000: say('problem', 'clash', f'{i.type.capitalize()} in {q.name(i.area.centroid.coords[0])} stands in a wall or column, {min(over.bounds[2] - over.bounds[0], over.bounds[3] - over.bounds[1]) + 5:.0f} deep', over.centroid.coords[0], floor=title)
             for o in q.things[n1 + 1:]:
+                if 'chair' in (i.type, o.type) and {i.type, o.type} & {'kitchen', 'bar'}: continue      # stools go under the worktop
                 if not o.added and o.type != 'box' and i.type != 'box' and i.area.intersection(o.area).area > 2e4: say('problem', 'clash', f'{i.type.capitalize()} and {o.type} overlap in {q.name(i.area.centroid.coords[0])}', i.area.intersection(o.area).centroid.coords[0], floor=title)
 
         # ---- doorways
@@ -302,6 +304,8 @@ def review(m, visitors=None, targets=None):
 
         # ---- space in front of things that are opened or used
         found = {}
+        # a low table belongs in front of a sofa, and of a low cabinet across from it
+        low = unary_union([i.area.buffer(2) for i in q.things if home and i.type == 'coffee_table' and not any(w in str(i.model or '') for w in ('dining', 'bistro', 'desk'))])
         for i in q.things:
             t = T['front'].get(i.type)
             if not t: continue
@@ -311,7 +315,7 @@ def review(m, visitors=None, targets=None):
             a = (c.x + x * i.l / 2, c.y + y * i.l / 2)
             line = LineString([(a[0] - y * half, a[1] + x * half), (a[0] + y * half, a[1] - x * half)])
             strip = shapely.Polygon([*line.coords, (a[0] + y * half + x * 3000, a[1] - x * half + y * 3000), (a[0] - y * half + x * 3000, a[1] + x * half + y * 3000)])
-            hit = strip.intersection(q.solid.difference(i.area.buffer(2)))
+            hit = strip.intersection(q.solid.difference(i.area.buffer(2)).difference(low))
             # what most of its width has: a corner of something else in front of one end is not in the way
             parts = [line.interpolate(v, normalized=True) for v in (.1, .3, .5, .7, .9)]
             free = sorted(min(3000, LineString([(p.x, p.y), (p.x + x * 3000, p.y + y * 3000)]).intersection(hit).distance(p)) if LineString([(p.x, p.y), (p.x + x * 3000, p.y + y * 3000)]).intersects(hit) else 3000 for p in parts)[2]

@@ -15,16 +15,12 @@ Furniture of the library comes in eight styles. The word in front of the name is
 - Avoid pure white `#ffffff` and pure black `#000000`, and strong colours on large surfaces.
 
 ```yaml
-finishes:                                      # the whole level
-  floor: {kind: wood, color: "#c9aa81", scale: 1.2, rotation: 0}
-  wall: {kind: paint, color: "#f1ece2", scale: 1, rotation: 0}
-  ceil: {kind: paint, color: "#faf8f3", scale: 1, rotation: 0}
-palette: {oak: "#b38c60", oakD: "#6f513a", fabric: "#aaaf98", rug: "#d6c9b5", linen: "#f5f0e4", frame: "#2b2927"}
+palette: {floor: "#c9aa81", tile: "#cbc3b4", wall: "#f1ece2", ceil: "#faf8f3", oak: "#b38c60", oakD: "#6f513a", fabric: "#aaaf98", rug: "#d6c9b5", linen: "#f5f0e4", frame: "#2b2927"}
 wall_finishes:
   - {room: Bedroom, line: [150, 150, 4150, 150], kind: slats, color: "#a97f52"}
 ```
 
-`kind` for a level is `wood`, `tile`, `marble`, `carpet`, `concrete` or `paint`. Wood boards run along the length of the room or towards the window (`rotation`). Tiles belong in wet rooms and, large and calm, in a warm climate everywhere. `wall_finishes` also takes `wallpaper`, `slats`, `fluted` and `panels`: **one feature wall for each room**, the one with the focal point. `glow: true` lights its edges. See `examples/wall-finishes.yaml`.
+`floor` in the palette is the wooden floor, and `tile` the floor of the rooms with `floor: tile`: write that on bathrooms and toilets. For another material on a whole level use `finishes: {floor: {kind: marble, color: "#e1d9c9", scale: 1.2, rotation: 0}}`, with `wood`, `tile`, `marble`, `carpet`, `concrete` or `paint`. It covers the tiled rooms as well, so do not use it for wood when a bathroom is on that level. Tiles belong in wet rooms and, large and calm, in a warm climate everywhere. `wall_finishes` also takes `wallpaper`, `slats`, `fluted` and `panels`: **one feature wall for each room**, the one with the focal point. `glow: true` lights its edges. See `examples/wall-finishes.yaml`.
 
 ## Three layers of light
 
@@ -36,10 +32,11 @@ wall_finishes:
 
 Living rooms and bedrooms need at least two layers, one of them below the eyes of someone who stands. A grid of downlights alone makes a home look like a shop.
 
+- As soon as you write one light in `fittings`, the automatic ones of the whole floor are gone. Then give every room its own.
 - Downlights 600 to 900 from the walls and 1200 to 1800 apart, in line with furniture or cabinets. Not straight above a pillow or the head of someone who sits.
 - Warm in homes: `lighting: {warmth: 0.5}` or more. About 2700 to 3000 K in living rooms and bedrooms, a little cooler at a worktop.
 - Lamps from the library are off until `lighting: {lamps: 1}`. Add `night: true` to bake the evening too: that is where a light plan shows whether it works. DraftTour does not calculate lux.
-- Daylight: keep tall pieces out of the way of windows, and curtains or plants beside them, not in front.
+- Daylight: keep tall pieces out of the way of windows, and plants beside them, not in front. The library has no curtains: write them in `notes` when the room needs them.
 
 ## Things on top
 

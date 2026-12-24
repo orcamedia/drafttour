@@ -109,6 +109,28 @@ class DesignSkill(unittest.TestCase):
         self.assertEqual(self.told(room('Bathroom', [wc(2000)]), 'Middle of the toilet'), [])
         self.assertEqual([k for k, _ in self.told(room('Bathroom', [wc(200)]), 'Middle of the toilet')], ['problem'])
 
+    def test_the_distance_to_the_wall_is_exact(self):
+        self.assertIn(': 435 mm', self.told(room('Bathroom', [dict(type='wc', at=[395, 150, 775, 850], face='down')]), 'Middle of the toilet')[0][1])
+        self.assertEqual(self.told(room('Bathroom', [dict(type='wc', at=[410, 150, 790, 850], face='down')]), 'Middle of the toilet'), [])
+
+    def test_what_a_bathroom_lacks(self):
+        texts = lambda *items, name='Bathroom': [o['text'][:20] for o in self.check(room(name, items))[0]]
+        self.assertEqual(texts(), ['No washbasin', 'No bath or shower th'])
+        self.assertEqual(texts(dict(type='basin', at=[2000, 150, 2600, 600])), ['No light at the mirr', 'No bath or shower th'])
+        self.assertEqual(texts(dict(type='basin', at=[2000, 150, 3200, 650], design='vanity'), dict(type='box', model='birch_soaking_tub', at=[4500, 900])), [])
+        self.assertEqual(texts(dict(type='basin', at=[2000, 150, 3200, 650], design='vanity'), name='Guest toilet'), [])
+
+    def test_an_island_leaves_a_row_as_it_is(self):
+        row = kitchen(wide('fridge', 700), wide('base_unit', 900), wide('sink_unit', 800), wide('base_unit', 900), HOB, wide('base_unit', 600))
+        island = dict(type='kitchen', at=[1500, 1900, 3340, 2800], face='up', model=[wide('drawer_unit', 900)] * 2, island=dict(overhang=300, ends='panel'))
+        for items in ([row], [row, island]): self.assertEqual(self.told(room('Kitchen', items), 'fridge to hob'), [])
+
+    def test_a_long_lamp_and_one_with_a_height(self):
+        table = dict(type='table', at=[2000, 2000, 3800, 2900], seats=3)
+        lamp = lambda **more: dict(type='decor', model='birch_woven_pendant', at=[2900, 2450], **more)
+        self.assertEqual(self.told(room('Dining', [table, lamp(above_floor=1500)]), 'lamp'), [])
+        self.assertTrue(self.told(room('Dining', [table, dict(lamp(above_floor=1500), model='birch_chandelier')]), 'Keep it at least 300 smaller'))
+
     def test_too_many_styles(self):
         chairs = [dict(type='chair', model=s + '_lounge_chair', at=[1200 + 1200 * n, 2500]) for n, s in enumerate(('arc', 'birch', 'forge'))]
         self.assertTrue(self.told(room('Den', chairs), '3 library styles'))
@@ -123,7 +145,7 @@ class DesignSkill(unittest.TestCase):
                 plan = room('Bedroom', part) if isinstance(part, list) else room('Bedroom') | part
                 if 'wall_finishes' in plan: plan['rooms'][0]['name'] = 'Bedroom'
                 with self.subTest(page.name): model.parse(plan, ROOT / 'plan.yaml')
-        self.assertEqual(n, 2)
+        self.assertEqual(n, 4)
 
     def test_the_pages_name_what_exists(self):
         text = '\n'.join(p.read_text(encoding='utf-8') for p in PAGES)
@@ -144,7 +166,7 @@ class DesignSkill(unittest.TestCase):
             self.assertTrue(json.loads(Path(folder, 'out.json').read_text(encoding='utf-8'))['findings'])
             out = io.StringIO()
             with patch.object(sys, 'argv', ['check.py', str(plan), '--room', 'kitchen']), redirect_stdout(out): self.tool['main']()
-            self.assertIn('Nothing to correct', out.getvalue())
+            self.assertIn('Nothing to correct', out.getvalue()); self.assertIn('Not measured', out.getvalue())
             with patch.object(sys, 'argv', ['check.py', folder + '/none.yaml']), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit): self.tool['main']()
 
 
