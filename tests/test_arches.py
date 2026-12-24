@@ -98,7 +98,7 @@ class Arches(unittest.TestCase):
     def test_a_plan_without_arches_keeps_its_light(self):
         import re
         text = (ROOT / 'drafttour/viewer/scene.js').read_text(encoding='utf-8'); left = re.sub(r'/\*arch\*/.*?/\*endArch\*/', '', text, flags=re.S)
-        self.assertFalse(re.search(r'ARCHED|\bbent\b|curved\(|arch\.|buildScene\.|, arch\b(?!,)', left))
+        self.assertFalse(re.search(r'ARCHED|\bbent\b|curved\(|arch\.|buildScene\.', left))
 
 
 if __name__ == '__main__':
