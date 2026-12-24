@@ -496,7 +496,7 @@ class EditorBrowser(unittest.TestCase):
             errors = []
             page.on('pageerror', lambda error: errors.append(str(error)))
             page.set_content(html.read_text(encoding='utf-8'))
-            page.click('#browseMaterials')
+            page.click('#browseMaterials', timeout=30000)                   # the first picture is drawn without a graphics card: 7 seconds on a busy computer
             expect(page.locator('#model')).to_be_visible()
             page.locator('[data-kind="wood"][title="Oak"]').drag_to(page.locator('#targetWalls'))
             expect(page.locator('#finishHint')).to_contain_text('Oak')
