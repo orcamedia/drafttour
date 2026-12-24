@@ -2,7 +2,8 @@
 const PANES={fixed:'Fixed',left:'Turns, hinges left',right:'Turns, hinges right',top:'Turns, hinges on top',bottom:'Turns, hinges below',slide_left:'Slides left',slide_right:'Slides right',louvre:'Louvre'};
 const GLAZING={clear:'Clear',frosted:'Frosted',tinted:'Tinted'};
 const WINDOW_KEYS=['columns','rows','opens','frame','frame_width','glass','opens_in','inside'];
-const ownWindow=o=>WINDOW_KEYS.some(k=>k in o);
+const isHatch=o=>o.glass==='none';   // only an opening in the wall, with a sill
+const ownWindow=o=>!isHatch(o)&&WINDOW_KEYS.some(k=>k in o);
 const paneShares=(v=1)=>Array.isArray(v)?v:Array(v).fill(1);
 function paneGrid(o){ // what every pane does, row by row from the top
   const cols=paneShares(o.columns), rows=paneShares(o.rows); let q=o.opens??'fixed';
@@ -85,7 +86,7 @@ function openingFields(o){
   let out='';
   if(o.key==='windows'){
     const [sill,head]=windowHeights(a), own=ownWindow(a);
-    out='<div class="numbers">'+num('winSill','Sill height',sill,'min="0"')+num('winHead','Top height',head,'min="0"')+'</div>'+pick('winDesign','Panes',[['','Automatic'],['own','My own design']],own?'own':'');
+    out='<div class="numbers">'+num('winSill','Sill height',sill,'min="0"')+num('winHead','Top height',head,'min="0"')+'</div>'+pick('winDesign','Panes',[['','Automatic'],['own','My own design'],['none','No glass, only an opening']],isHatch(a)?'none':own?'own':'');
     if(own){
       const text=(v=1)=>Array.isArray(v)?v.join(', '):v, grid=paneGrid(a), cols=grid[0].length;
       out+=`<div class="numbers"><label>Columns<input id="winCols" value="${text(a.columns)}" title="A number, or how wide each is: 1, 2, 1"></label><label>Rows<input id="winRows" value="${text(a.rows)}" title="A number, or how high each is from the top: 1, 3"></label></div>`+
@@ -109,7 +110,7 @@ function wireOpenings(){
   const on=(id,fn)=>{if($(id)) $(id).onchange=()=>fn($(id));}, set=(k,v,usual)=>edit(()=>{const a=current().obj;if(v===usual)delete a[k];else a[k]=v;});
   const size=(id,k,usual)=>on(id,el=>{if(Number.isFinite(el.valueAsNumber)) set(k,el.valueAsNumber,usual?.());else refresh();});
   size('winSill','sill');size('winHead','head');size('winWide','frame_width',()=>45);size('doorHigh','height',()=>M.doorH);
-  on('winDesign',el=>edit(()=>{const a=current().obj;if(el.value) a.columns=2;else for(const k of WINDOW_KEYS) delete a[k];}));
+  on('winDesign',el=>edit(()=>{const a=current().obj;for(const k of WINDOW_KEYS) delete a[k];if(el.value==='own') a.columns=2;if(el.value==='none'){for(const k of ['glazed','joints','curtains']) delete a[k];a.glass='none';}}));
   for(const [id,k] of [['winCols','columns'],['winRows','rows']]) on(id,el=>{
     const v=el.value.split(/[,;\s]+/).filter(Boolean).map(Number), good=v.length&&v.length<=12&&v.every(n=>n>0&&Number.isFinite(n))&&(v.length>1||Number.isInteger(v[0])&&v[0]<=12);
     if(!good){refresh();$('hint').textContent='Use a number from 1 to 12, or sizes such as 1, 2, 1';return;}

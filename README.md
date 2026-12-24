@@ -439,7 +439,7 @@ windows:
 | `opens` | What a pane does: `fixed`, `left`, `right`, `top` or `bottom` (the side its hinges are on), `slide_left`, `slide_right` or `louvre`. One word for all, a list with one for each column of the highest row, or a list for each row |
 | `opens_in` | `true` when panes turn into the room. Otherwise they turn outwards |
 | `frame`, `frame_width` | The colour of the frame, and its width in mm: 45 unless you say otherwise |
-| `glass` | `clear`, `frosted` or `tinted` |
+| `glass` | `clear`, `frosted` or `tinted`, or `none` for an opening without glass and frame |
 
 Left and right are as you see the window from inside the room. With a room on both sides, or none, `inside` says which side is inside: `up`,
 `down`, `left` or `right` on the plan. The floor plan shows where panes turn and slide to, on a layer of their own, `A-SASH`.
@@ -447,6 +447,45 @@ In Studio, select a window for its sill and top height, and choose **My own desi
 See [a room with several](examples/windows-and-doors.yaml).
 
 A DXF that is read back has the windows and doors, but not their panes, number of panels or heights: set those again.
+
+### An opening with a sill
+
+`glass: none` makes a window an opening in the wall with nothing in it, such as a serving hatch. Give it a `sill` and a `head`, and an `arch` when you like:
+
+```yaml
+windows:
+  - {at: [4400, 2000, 4550, 3400], sill: 1000, head: 2100, glass: none}
+```
+
+In Studio, choose **Opening** and tap a wall. For a window that is there, choose **No glass, only an opening** under **Panes**.
+
+## Structure and surroundings
+
+```yaml
+columns:                                        # the middle, then the width and the depth. One size alone is a square
+  - [2500, 3000, 300]
+hoods:                                          # a frame around a window that stands out from the wall. sill and head are its bottom and top
+  - {at: [540, -200, 1960, 150], sill: 840, head: 2160}
+cladding:                                       # the corners of each piece
+  - [[3000, 6000], [4800, 6000], [4800, 6120], [3000, 6120]]
+context:                                        # what lies around the building: a road, a neighbour, a tree
+  lines: [[-900, -600, -900, 6900]]
+  rects: [[9300, 1000, 9900, 2600]]
+  arcs: [[-900, 3000, 700, 0, 90]]              # the middle, the radius, and from which angle to which, counter-clockwise
+```
+
+Columns and surrounds stand in the 3D view and in the tour, and nobody walks through a column. A surround does not cut the wall. Cladding and
+the surroundings are on the drawings only, on the layers `A-EXT-FEATURE` and `A-CONTEXT`.
+
+In Studio, choose **Structure**:
+
+- **Column:** tap where its middle goes. The tool stays for the next column, with the size of the last one, until Escape.
+- **Wall opening:** the same tool as **Opening**.
+- **Window surround:** tap a window. The frame stands 200 mm out on the outside. Type its **Bottom** and **Top**.
+- **Cladding:** tap its corners, and the first one again to finish. Drag a small dot between two corners to add one.
+- **Line, Box and Arc around:** for what lies around the building. For an arc, tap the middle of its circle, then its two ends.
+
+Select a shape to drag it, drag its handles, type its place and size, duplicate it or delete it. Points snap to corners and edges of the plan; hold Alt to stop that.
 
 ## Arches and passages
 

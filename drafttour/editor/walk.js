@@ -81,7 +81,7 @@ function walkObstacles(placement=false,except=null){ // 'wall': for a piece that
     for(const b of block) boxes.push(pose?posedBox(pose,b):b);
   }
   for(const w of plan.windows||[]){const at=flat(w),q=upright(w);boxes.push(at||posedBox(q.pose,q.at));}
-  for(const [x,y,w,h] of M.columns) boxes.push([x-w/2,y-h/2,x+w/2,y+h/2]);
+  for(const [x,y,w,h] of floorColumns()) boxes.push([x-w/2,y-h/2,x+w/2,y+h/2]);
   boxes.push(...railObstacles());
   for(const s of M.stairs) boxes.push(s.hole);
   for(const s of M.voids) boxes.push(s.ring);
@@ -182,7 +182,7 @@ function paintWalk(){
 function updateWalk(){
   if(!walking) return;
   markView();
-  const version=JSON.stringify([floor,all.sun,all.lighting,all.palette,plan.finishes,plan.wall_finishes,plan.outline,plan.partitions,plan.walls,plan.windows,plan.doors,plan.items,plan.fittings,plan.rooms.filter(r=>roomTiled(r)||r.ceiling!==undefined).map(r=>[r.ceiling,roomRings(r)]),railingData(),M.voids.length]);
+  const version=JSON.stringify([floor,all.sun,all.lighting,all.palette,plan.finishes,plan.wall_finishes,plan.outline,plan.partitions,plan.walls,plan.columns,plan.hoods,plan.windows,plan.doors,plan.items,plan.fittings,plan.rooms.filter(r=>roomTiled(r)||r.ceiling!==undefined).map(r=>[r.ceiling,roomRings(r)]),railingData(),M.voids.length]);
   if(walkVersion===version) return;
   walkVersion=version;
   syncFloor();

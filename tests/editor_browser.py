@@ -68,6 +68,114 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_structure(self):
+        """Columns, surrounds, cladding and the surroundings are drawn with the mouse, changed, undone and built."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'
+            editor.write(model.load(root / 'projects/_starter/plan.yaml'), html)
+            browser = launch(runtime, drawn=True)
+            page = browser.new_page(viewport=dict(width=1280, height=850))
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(html.as_uri())
+            spot = lambda x, d: page.evaluate('([x,d])=>{const p=new DOMPoint(x,d).matrixTransform(drawing.getScreenCTM());return [p.x,p.y];}', [x, d])
+            tap = lambda x, d: page.mouse.click(*spot(x, d))
+            def drag(a, b):
+                page.mouse.move(*spot(*a)); page.mouse.down(); page.mouse.move(*spot(*b), steps=4); page.mouse.up()
+            def type_in(field, text):
+                page.fill(field, text); page.press(field, 'Tab')
+            near = lambda got, want, off=30: self.assertTrue(len(got) == len(want) and all(abs(a - b) <= off for a, b in zip(got, want)), (got, want))
+            before = page.evaluate('yaml()')
+            page.click('#layer-structure')
+            expect(page.locator('#stCount')).to_have_text('1 column')
+            self.assertEqual(page.evaluate('yaml()'), before)
+
+            page.click('#st-tool-column')                        # the tool stays for a row of columns
+            tap(2500, 3000); tap(3500, 3000)
+            page.keyboard.press('Escape')
+            self.assertTrue(page.is_hidden('#stStop'))
+            columns = page.evaluate('plan.columns')
+            near(columns[1], [2500, 3000, 300, 300]); near(columns[2], [3500, 3000, 300, 300])
+            type_in('#st-x', '3400'); type_in('#st-width', '400')
+            self.assertEqual(page.evaluate('[plan.columns[2][0],plan.columns[2][2]]'), [3400, 400])
+            x, d = page.evaluate('plan.columns[2]')[:2]
+            drag((x, d), (x, d + 500))
+            self.assertEqual(page.evaluate('plan.columns[2][1]'), d + 500)
+            self.assertEqual(page.eval_on_selector_all('#drawing [data-handle]', 'l=>l.map(e=>e.dataset.handle)'), ['se'])
+            corner = page.evaluate('columnBox(plan.columns[2])')[2:]
+            drag(corner, (corner[0] + 200, corner[1] + 100))
+            self.assertEqual(page.evaluate('plan.columns[2]'), [x + 100, d + 550, 600, 400])
+            page.click('#undo')
+            kept = page.evaluate('yaml()')
+            type_in('#st-width', '10')
+            expect(page.locator('#hint')).to_contain_text('from 50 to 5000 mm')
+            self.assertEqual([page.evaluate('yaml()') == kept, page.evaluate("$('st-width').valueAsNumber")], [True, 400])
+            self.assertTrue(page.evaluate('walkObstacles().some(b=>b.length===4&&b[2]-b[0]===400)'))
+            self.assertEqual(page.evaluate('[tourData().floors[0].columns.length,floorColumns().length]'), [3, 3])
+            page.click('#st-copy')
+            self.assertEqual(page.evaluate('plan.columns.length'), 4)
+            page.keyboard.press('Delete')
+            self.assertEqual(page.evaluate('plan.columns.length'), 3)
+
+            page.click('#st-tool-surround')
+            tap(2500, 4500)
+            expect(page.locator('#stPrompt')).to_have_text('Tap a window.')
+            window = page.evaluate('plan.windows.find(o=>o.at).at')
+            tap((window[0] + window[2]) / 2, (window[1] + window[3]) / 2)
+            hood = page.evaluate('plan.hoods[0]')
+            self.assertEqual(sorted(a - b for a, b in zip(hood['at'], window)), [-200, -60, 0, 60] if window[0] == 0 or window[1] == 0 else [-60, 0, 60, 200])
+            page.click('#st-tool-surround')
+            tap((window[0] + window[2]) / 2, (window[1] + window[3]) / 2)
+            expect(page.locator('#stPrompt')).to_have_text('This window has a surround already.')
+            page.click('#stStop')
+
+            page.click('#st-opening')                            # a hole in a wall with a sill, among the doors and windows
+            wall = page.evaluate("plan.walls.filter(Array.isArray).map(w=>[w,Math.max(w[2]-w[0],w[3]-w[1])]).filter(([w])=>w[0]>500&&w[1]>500&&w[2]<M.X-500&&w[3]<M.Y-500).sort((a,b)=>b[1]-a[1])[0]?.[0]||null")
+            spots = page.evaluate("([a,b,c,d])=>Array.from({length:19},(_,i)=>{const t=(i+1)/20;return [d-b>c-a?(a+c)/2:a+(c-a)*t,d-b>c-a?b+(d-b)*t:(b+d)/2];})", wall or page.evaluate('plan.walls.filter(Array.isArray)[1]'))
+            count = page.evaluate('plan.windows.length')
+            for x, d in spots:
+                tap(x, d)
+                if page.evaluate('plan.windows.length') > count: break
+            self.assertEqual(page.evaluate('[plan.windows.length,plan.windows.at(-1).glass,plan.windows.at(-1).sill,layer]'), [count + 1, 'none', 900, 'objects'])
+            page.keyboard.press('Escape')
+            self.assertEqual(page.input_value('#winDesign'), 'none')
+            type_in('#winSill', '1000')
+            self.assertEqual(page.evaluate("[sceneObjects(true).windows.at(-1).hatch,plan.windows.at(-1).sill]"), [1, 1000])
+            page.select_option('#winDesign', 'own')
+            self.assertEqual(page.evaluate("['glass' in plan.windows.at(-1),plan.windows.at(-1).columns]"), [False, 2])
+            page.select_option('#winDesign', 'none')
+            page.click('#layer-structure')
+
+            X, Y = page.evaluate('[M.X,M.Y]')
+            page.click('#st-tool-lines'); tap(-500, 1000); tap(-500, 3000)
+            near(page.evaluate('plan.context.lines[0]'), [-500, 1000, -500, 3000])
+            page.click('#st-tool-rects'); tap(X + 600, 2000); tap(X + 200, 1000)      # from any corner
+            near(page.evaluate('plan.context.rects[0]'), [X + 200, 1000, X + 600, 2000])
+            page.click('#st-tool-arcs'); tap(-500, 4000); tap(-500, 3600); tap(-100, 4000)
+            arc = page.evaluate('plan.context.arcs[0]')
+            near(arc, [-500, 4000, 400, 0, 90])
+            page.click('#st-tool-cladding'); tap(1000, Y + 100); tap(2000, Y + 100); tap(2000, Y + 300); tap(1000, Y + 300); tap(1000, Y + 100)
+            self.assertEqual(page.evaluate('[plan.cladding.length,plan.cladding[0].length]'), [1, 4])
+            mid = page.evaluate('middle([...plan.cladding[0][0],...plan.cladding[0][1]])')
+            drag(mid, (mid[0], mid[1] + 100))                  # the dot in the middle of a side is a new corner
+            self.assertEqual(page.evaluate('plan.cladding[0].length'), 5)
+            page.select_option('#st-out', '1')
+            self.assertEqual(page.evaluate('plan.cladding[0].length'), 4)
+            expect(page.locator('#stCount')).to_have_text('3 columns · 1 surround · 1 piece of cladding · 3 around the building')
+
+            made = Path(folder) / 'plan.yaml'
+            made.write_text(page.evaluate('yaml()'), encoding='utf-8')
+            m = model.load(made)
+            self.assertEqual([len(m.columns), len(m.hoods), len(m.cladding), len(m.context.lines), len(m.context.rects), len(m.context.arcs)], [3, 1, 1, 1, 1, 1])
+            self.assertEqual([page.evaluate('floorColumns()'), [w.hatch for w in m.windows][-1]], [m.columns, True])
+            for _ in range(100):
+                if page.is_disabled('#undo'): break
+                page.click('#undo')
+            self.assertEqual(page.evaluate('yaml()'), before)
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_feet_and_inches(self):
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:

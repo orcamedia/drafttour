@@ -80,6 +80,23 @@ class Openings(unittest.TestCase):
                               (door(height=900), 'from 1800'), (door(height=3500), 'from 1800'), (door(glass='milk'), 'glass must be')):
             with self.subTest(words=words), self.assertRaisesRegex(model.PlanError, words): plan(change)
 
+    def test_opening_without_glass(self):
+        """glass: none is a hole in the wall with a sill: nothing stands in it, and its drawing has no strokes."""
+        m = plan(window(glass='none', arch='round')); w = m.windows[0]
+        self.assertEqual((w.hatch, w.own, w.design, m.windows[1].hatch), (True, None, None, False))
+        data = web.data(m, m.floors); self.assertEqual([q.get('hatch') for q in data['windows']], [1] + [None] * (len(m.windows) - 1))
+        js = """const T=require('./drafttour/vendor/three.min.js'),build=require('./drafttour/viewer/scene.js');let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const p=JSON.parse(s);
+          const n=(...w)=>{const r=build(T,{...p,windows:w,doors:[],partitions:[]});return [r.parts.filter(p=>/^frame|black/.test(p.mat)).length,r.glass.length,r.panels.filter(p=>p.mat==='black').length];};
+          const [w]=p.windows,{hatch,arch,...rest}=w;console.log(JSON.stringify([n(w),n(),n({...w,arch:undefined}),n(rest)]));});"""
+        done = subprocess.run([program('node', 'NODE', *NODE), '-e', js], cwd=ROOT, input=json.dumps(data), capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr[-800:]); arched, none, flat, glazed = json.loads(done.stdout)
+        self.assertEqual([arched, flat], [none, none]); self.assertNotEqual(glazed, none)
+        with tempfile.TemporaryDirectory() as folder:
+            count = lambda q: (cad.draw(q, Path(folder), 'w'), len(ezdxf.readfile(next(Path(folder).glob('*.dxf'))).modelspace().query('*[layer=="A-WINDOW"]')))[1]
+            self.assertLess(count(m), count(plan(window())))
+        for o in (dict(columns=2), dict(frame='#ffffff'), dict(glazed=True), dict(curtains='blind')):
+            with self.subTest(o=o), self.assertRaisesRegex(model.PlanError, 'only an opening'): plan(window(glass='none', **o))
+
     def test_drawing_reads_back(self):
         m = plan()
         with tempfile.TemporaryDirectory() as folder:
