@@ -162,6 +162,53 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_curved_walls(self):
+        """A wall is curved, dragged, typed, turned over and made straight. Rooms and finishes follow as the build draws them."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html, plan = Path(folder) / 'editor.html', root / 'examples/curved-wall.yaml'
+            built = model.load(plan); editor.write(built, html)
+            browser = launch(runtime, drawn=True)
+            page = browser.new_page(viewport=dict(width=1280, height=850))
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(html.as_uri())
+            spot = lambda x, d: page.evaluate('([x,d])=>{const p=new DOMPoint(x,d).matrixTransform(drawing.getScreenCTM());return [p.x,p.y];}', [x, d])
+            wall = lambda: page.evaluate('plan.walls[4]')
+            hint = lambda words: expect(page.locator('#hint')).to_contain_text(words)
+            def type_in(field, text):
+                page.fill(field, text); page.press(field, 'Tab')
+            before = page.evaluate('yaml()')
+            self.assertIn('bow: -900', before)
+            got, want = page.evaluate('curveData(plan)')[0], built.curved[0][0].data()
+            for key in ('r', 't', 'half'): self.assertAlmostEqual(got[key], want[key], delta=.1)
+            for key in ('c', 'out'):
+                for a, b in zip(got[key], want[key]): self.assertAlmostEqual(a, b, delta=.1)
+            for area, room in zip(page.evaluate('plan.rooms.map(r=>areaOf(r))'), built.rooms): self.assertAlmostEqual(area, room.area, delta=.06)
+            for q, f in zip(page.evaluate('wallFinishRuns().map(q=>({area:q.area,note:q.note}))'), built.wall_finishes):
+                self.assertEqual(q['note'], ''); self.assertAlmostEqual(q['area'], f.area, delta=.15)
+            self.assertEqual(page.evaluate('tourData().floors[0].curves.length'), 1)
+
+            page.select_option('#objects', 'walls-4')
+            x, d = page.evaluate('curveMiddle(plan.walls[4])')
+            page.mouse.move(*spot(x, d)); page.mouse.down(); page.mouse.move(*spot(x - 300, d + 80), steps=4); page.mouse.up()
+            self.assertAlmostEqual(wall()['bow'], -600, delta=60)
+            type_in('#s-radius', '3000'); self.assertAlmostEqual(wall()['bow'], -730.9, delta=.1)
+            type_in('#s-radius', '100'); hint('Use a radius from 1963'); self.assertAlmostEqual(wall()['bow'], -730.9, delta=.1)
+            type_in('#s-bow', '5000'); hint('Use a curve from 10 to 1962')
+            type_in('#s-bow', '500'); self.assertEqual(wall()['bow'], -500)
+            page.click('#s-turn'); self.assertEqual(wall()['bow'], 500)
+            page.click('#s-straight'); self.assertEqual(wall(), [4440, 75, 4560, 4000])
+            page.click('#s-curve'); self.assertGreaterEqual(abs(wall()['bow']), 10)
+            for i, words in ((0, 'Doors and windows go in straight walls'), (2, 'outer walls are straight')):
+                page.select_option('#objects', f'walls-{i}'); page.click('#s-curve'); hint(words)
+            for _ in range(6): page.click("#undo")
+            self.assertEqual(page.evaluate('yaml()'), before)
+            page.evaluate('mode(true)')                          # the 3D view draws it
+            page.wait_for_function('scene')
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_structure(self):
         """Columns, surrounds, cladding and the surroundings are drawn with the mouse, changed, undone and built."""
         root = Path(__file__).resolve().parents[1]

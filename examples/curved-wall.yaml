@@ -1,0 +1,27 @@
+# A curved wall: bow is how far its middle stands out from the straight line. Rooms, their areas and the finishes on both sides follow it.
+name: Rooms with a curved wall
+ceiling: 2800
+outline: [[0,0],[9000,0],[9000,6000],[0,6000]]
+walls:
+  - [0,0,9000,150]
+  - [0,5850,9000,6000]
+  - [0,0,150,6000]
+  - [8850,0,9000,6000]
+  - {path: [[4500,75],[4500,4000]], thickness: 120, bow: -900}     # to the left, going from the first point to the second
+  - {path: [[4500,4000],[4500,5925]], thickness: 120}              # a door needs a straight wall
+doors:
+  - {line: [4500,4500,4500,5400], swing: right, hinge: top}
+  - {at: [1000,5850,1900,6000], swing: up, hinge: left}
+windows:
+  - {at: [1000,0,2600,150], sill: 500, head: 2300}
+  - {at: [6400,0,8000,150], sill: 500, head: 2300}
+rooms:                                                             # drawn as if the wall were straight
+  - {name: Living room, rects: [[150,150,4440,5850]], stand: [1200,5000], look: [4800,1800]}
+  - {name: Study, rects: [[4560,150,8850,5850]], stand: [7600,4600], look: [5300,1800]}
+items:
+  - {type: sofa, at: [150,1200,1050,3300], face: right, model: sofa_3}
+  - {type: coffee_table, at: [2300,2250], model: round_coffee_table}
+  - {type: cabinet, at: [8590,2400], face: left, model: sideboard}
+wall_finishes:
+  - {room: Living room, line: [4440,150,4440,4000], kind: fluted}
+  - {room: Study, line: [4560,150,4560,4000], kind: paint, color: '#a9b4a2'}

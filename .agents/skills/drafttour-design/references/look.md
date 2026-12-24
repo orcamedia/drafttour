@@ -39,6 +39,7 @@ Living rooms and bedrooms need at least two layers, one of them below the eyes o
 - Daylight: keep tall pieces out of the way of windows, and plants beside them, not in front. Curtains go on the window or glass door itself.
 - Windows: one frame colour and width through the whole home, the same head height as the doors, and few large panes rather than many small ones. Say what opens: every living room and bedroom needs a pane that does, a bathroom a `top` or `louvre` with `frosted` glass. Wide openings to a terrace: `slide: panel` with three `panels` opens two thirds.
 - Arches: one shape through the whole home, for the openings people walk through rather than for every window. `passage: true` with `arch: round` and `height: 2400` joins a hall to a living room.
+- Curved walls: `bow` on a wall with a path of two points. One is enough in a home: around the living room, or at the end of a hall. Slats and reeded panels (`fluted`) show the curve best. Doors, windows and glowing finishes go on straight walls.
 - Curtains: `curtains: both` in living rooms and bedrooms, `sheer` where only the view in matters, `{kind: blind}` in kitchens, bathrooms and studies. They hang from the ceiling to the floor, which makes a room look higher. `to: sill` only above a worktop, a desk or a radiator. Keep 200 free of furniture in front of them, and take one colour for the whole room: a tone of the wall, or of the rug.
 
 ## Things on top
