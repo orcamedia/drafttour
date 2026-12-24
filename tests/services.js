@@ -10,6 +10,13 @@
   assert.equal(current().coords.join(),'500,600');
   $('svcLabel').value='C1 <test>'; $('svcLabel').onchange();
   assert.ok(drawing.innerHTML.includes('C1 &#60;test&#62;'));
+  // a height puts it on the drawing of the wall. Empty takes a setting away, and a wrong one changes nothing
+  for(const [k,v] of [['Height',450],['Count',2],['Amps',15]]){$('svc'+k).value=v;$('svc'+k).valueAsNumber=v;$('svc'+k).onchange();}
+  assert.deepEqual([current().obj.height,current().obj.count,current().obj.amps],[450,2,15]);
+  for(const [k,v] of [['Height',9000],['Count',1.5],['Amps',0]]){$('svc'+k).value=v;$('svc'+k).valueAsNumber=v;$('svc'+k).onchange();}
+  assert.deepEqual([current().obj.height,current().obj.count,current().obj.amps],[450,2,15]);
+  $('svcAmps').value='';$('svcAmps').onchange();
+  assert.equal('amps' in current().obj,false);
   tool('wire');tap(500,600);tap(500,600);
   assert.ok(serviceTool);tap(1100,800);
   assert.equal(current().coords.join(),'500,600,1100,800');

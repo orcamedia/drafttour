@@ -311,7 +311,25 @@ are without the worktop. Check them on site before you order.
 
 **Elevations.** The same build draws every wall of the run from the front, for a workshop or an installer: cabinets with their marks, doors with
 dashed lines that meet at the hinge, drawers, worktop, plinth, ceiling and sizes. An island is drawn from its front and its back. Where two walls meet, the corner is grey. Print the PDF at
-100%, or open the DXF in CAD, where it is 1:1 in mm. Sockets and water points are not drawn yet.
+100%, or open the DXF in CAD, where it is 1:1 in mm.
+
+**Sockets and water points.** Give an outlet, switch, data point, water point, drain, valve or board of `services` a `height`, and the build
+makes one more drawing for the electrician and the plumber, `<name>-services`: the same walls with the cabinets in grey, and every point numbered,
+listed and measured from the left end and from the floor. In the editor, choose **Services**, place the point at the wall behind the cabinets
+and type its height.
+
+```yaml
+services:
+  - {type: outlet, at: [500, 150], height: 480, label: Fridge}
+  - {type: outlet, at: [2850, 150], height: 1200, count: 2}
+  - {type: outlet, at: [1150, 150], height: 2300, amps: 15, label: Oven}
+  - {type: tap, at: [2650, 2400], height: 550, label: Cold}
+```
+
+`height` is to the middle of the point, from the finished floor. `count` is how many boxes stand side by side, 1 to 6. `amps` is for an outlet, and one
+of 15 or more is drawn with round pins. Only points along the cabinets are drawn, on the nearest wall of the kitchen: not one past their end, or in the next
+room. In an island, a point under the front cabinets is on its front, and one further back is on its back. DraftTour does not check
+the positions against the rules for wiring and plumbing. See the [island kitchen](examples/island-kitchen.yaml).
 
 The cabinets and boards are drawn to size, so a narrow one keeps normal doors and handles. `fronts` colours one run and works for ordinary units
 too. See the [fitted kitchen](examples/fitted-kitchen.yaml).
@@ -1080,7 +1098,7 @@ A track sits on the ceiling until you give it a drop, which hangs it on wires. A
 the ceiling until you give its can a height, which puts it on the ceiling.
 
 Drag a symbol or a line endpoint, or enter coordinates in mm. Select an electrical or plumbing
-element to add a circuit name or note. Routes are independent straight segments. Repeat an
+element to add a circuit name or note, and the height of a point above the floor, which puts it on the [drawing of its kitchen wall](#realistic-furniture). Routes are independent straight segments. Repeat an
 endpoint to draw a bend. Moving a point does not move connected lines.
 
 **Download layout SVG** exports the visible systems on this floor with a key, counts and
@@ -1609,6 +1627,7 @@ host it behind a password. The name is what the client typed, not a checked iden
 | `<name>-floor-plan.pdf` and `.png` | A3 sheet. Print at 100% |
 | `<name>-room-schedule.pdf`, `.png` and `.csv` | Room names, sizes, areas, finishes and ceiling heights, in mm and feet |
 | `<name>-cabinet-list.pdf`, `.png` and `.csv` | With a kitchen or furniture written as a list of units: every cabinet with a mark, its size, doors, drawers and colour, and the lengths of worktop, splashback and plinth. For quotes and orders |
+| `<name>-services.dxf`, `.pdf` and `.png` | The sockets, switches and water points on those walls, for plans that give them a height |
 | `<name>-elevations.dxf`, `.pdf` and `.png` | The same kitchens and furniture from the front, wall by wall, with sizes and the marks of the cabinet list. The DXF is 1:1 in mm and has the A3 sheets as layouts |
 | With several floors | One drawing and sheet for each floor, with the floor's name at the end. The schedule covers the whole building |
 | `renders/gallery.html` with `--render` or `--panorama` | Offline gallery alongside PNG stills and 360° JPEGs |

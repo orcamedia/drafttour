@@ -1,12 +1,17 @@
 """Draw the walls of every kitchen and fitted cabinet from the front: a 1:1 mm DXF with native dimensions, and A3 sheets."""
+import math
+
 import ezdxf
 from ezdxf.enums import TextEntityAlignment as TA
 from ezdxf.fonts import fonts
 
 from . import brand, cabinetlist, cad, joinery, schedule
+from .model import SERVICES
 
 LAYERS = [('E-CABINET', 7, 35), ('E-FRONT', 8, 18), ('E-HINGE', 8, 13), ('E-WORKTOP', 7, 35), ('E-CORNER', 254, 0), ('E-APPLIANCE', 150, 18), ('E-ROOM', 7, 50), ('A-DIM', 8, 13), ('A-TEXT', 7, 18), ('S-TITLE', 7, 35), ('S-VIEWPORT', 9, 0)]
+PALE = 'E-CABINET', 'E-FRONT', 'E-HINGE', 'E-WORKTOP', 'E-APPLIANCE'      # what stands back on the drawing of the sockets
 SCALES = [10, 20, 25, 50, 75, 100]
+STEP, BOX = 5, 86                                         # between two rows of sizes on the sheet, and how wide a socket is, in mm
 LEFT, RIGHT, BELOW, ABOVE = 25, 8, 36, 16                 # what the dimensions and the title take around a wall, in mm on the sheet
 WIDE, HIGH = cad.VW - 8, cad.VH - 8                       # the space for walls on a sheet
 
@@ -20,11 +25,25 @@ def views(runs):
     return out
 
 
+def pointed(runs):
+    """The walls with sockets or water points, with the space their sizes take around them."""
+    out = []
+    for r, v, wide, high in views(runs):
+        if not v.points: continue
+        left, right = ({p.y for p in v.points if (p.x > v.wide / 2) == far and p.y} for far in (False, True))
+        out.append((r, v, wide, max(high, *(p.y + 100 for p in v.points)), (12 + STEP * len(left), max(RIGHT, 10 + STEP * len(right)), 22 + STEP * len({round(p.x) for p in v.points}), 8)))
+    return out
+
+
+def around(wall):
+    return wall[4] if len(wall) > 4 else (LEFT, RIGHT, BELOW, ABOVE)
+
+
 def pack(walls, scale):
     """The sheets at this scale: [[(wall, x, y), ...], ...] in mm on the sheet, from its upper left corner. None when a wall is too large."""
     sheets, x, y, row = [[]], 0, 0, 0
     for wall in walls:
-        w, h = wall[2] / scale + LEFT + RIGHT, wall[3] / scale + ABOVE + BELOW
+        left, right, below, above = around(wall); w, h = wall[2] / scale + left + right, wall[3] / scale + above + below
         if w > WIDE or h > HIGH: return None
         if x + w > WIDE + .01: x, y, row = 0, y + row, 0
         if y + h > HIGH + .01: sheets.append([]); x = y = row = 0
@@ -88,7 +107,8 @@ class Wall:
                 n = max(1, round((d - c) / 340))
                 for i in range(1, n): self.line(a, c + (d - c) * i / n, b, c + (d - c) * i / n, 'E-FRONT')
 
-    def draw(self):
+    def cabinets(self):
+        """The wall without its marks and sizes. Returns the heights worth a size, and the marks."""
         r, v, lift = self.r, self.v, self.r.lift
         kick, cap = (r.finish['plinth'], r.finish['top']) if r.finish else (100, 0)
         left, right = -v.over[0], v.wide + v.over[1]
@@ -116,6 +136,11 @@ class Wall:
         for a, b, stone in v.boards: self.rect(a, b, lift, lift + joinery.CARCASE, 'E-WORKTOP' if stone else 'E-CABINET')
         for a, b in v.tops: self.rect(a, b, lift + joinery.CARCASE, lift + joinery.TOP, 'E-WORKTOP'); tops |= {lift + joinery.TOP}
         for a, b in v.splash: self.rect(a, b, lift + joinery.TOP, lift + joinery.TOP + r.item.opts['splashback'], 'E-FRONT')
+        return tops, marks
+
+    def draw(self):
+        v, lift = self.v, self.r.lift; left, right, (tops, marks) = -v.over[0], v.wide + v.over[1], self.cabinets()
+        kick = self.r.finish['plinth'] if self.r.finish else 100
         for s, a, b in marks:
             if b is None: self.text(s, a, -2.6 * self.k, 1.8)
             elif any(u.mark == s and u.w < 7.5 * self.k for u in v.units): self.text(s, a, b + 2.4 * self.k, 1.8)
@@ -128,15 +153,59 @@ class Wall:
         if wall: self.chain(wall | {0, v.wide}, high + 6 * k)
         if any(u.name in ('tall_unit', 'tall_oven', *joinery.WORK) for u in v.units): tops |= {lift + kick}
         self.chain(tops, left - 9 * k, upright=True); self.chain({0, high}, left - 17 * k, upright=True)
-        self.text(' · '.join(filter(None, (r.floor, r.name, v.title))), (left + right) / 2, -26 * k, 3.5); self.text(f'1:{self.k:g} at A3', (left + right) / 2, -31 * k, 2.2)
+        self.title(-26 * k)
+
+    def title(self, y):
+        r, v = self.r, self.v; mid = (v.wide + v.over[1] - v.over[0]) / 2
+        self.text(' · '.join(filter(None, (r.floor, r.name, v.title))), mid, y, 3.5); self.text(f'1:{self.k:g} at A3', mid, y - 5 * self.k, 2.2)
+
+    def serve(self):
+        """The wall with its sockets and water points. Each is measured to its middle, from the left end and from the floor."""
+        self.cabinets(); v, k = self.v, self.k; left, right = -v.over[0], v.wide + v.over[1]
+        across = sorted({round(p.x): p for p in sorted(v.points, key=lambda p: -p.y)}.values(), key=lambda p: p.x)
+        for n, p in enumerate(across):
+            y = -(9 + STEP * n) * k; self.chain({left, p.x}, y); self.line(p.x, p.y, p.x, y - k, 'A-DIM')
+        if across: self.line(left, 0, left, -(10 + STEP * (len(across) - 1)) * k, 'A-DIM')
+        for far in (False, True):
+            side = [p for p in v.points if (p.x > v.wide / 2) == far and p.y]
+            for n, y in enumerate(sorted({p.y for p in side})):
+                x = right + (10 + STEP * n) * k if far else left - (9 + STEP * n) * k; end = (min if far else max)(p.x for p in side if p.y == y)
+                self.chain({0, y}, x, upright=True); self.line(end, y, x + (k if far else -k), y, 'A-DIM')
+        for p in v.points: self.point(p)
+        self.title(-(9 + STEP * len(across) + 4) * k)
+
+    def point(self, p):
+        layer = 'E-POWER' if p.type in ('outlet', 'switch', 'data', 'board') else 'P-PIPE'
+        s = max(BOX, 3 * self.k); x, y = p.x, p.y; spot = lambda a, b: (self.x + a, self.y + b)
+        def white(pts): h = self.msp.add_hatch(color=7, dxfattribs={'layer': layer}); h.rgb = (255, 255, 255); h.paths.add_polyline_path([spot(*q) for q in pts], is_closed=True)
+        def dot(a, b, r): self.msp.add_circle(spot(a, b), r, dxfattribs={'layer': layer})
+        box = lambda a, b, c, d: [(a, c), (b, c), (b, d), (a, d)]
+        up = s / 2
+        if p.type in ('outlet', 'switch', 'data'):
+            for n in range(p.count):
+                m = x + (n - (p.count - 1) / 2) * s; white(box(m - s / 2, m + s / 2, y - s / 2, y + s / 2)); self.rect(m - s / 2, m + s / 2, y - s / 2, y + s / 2, layer)
+                if p.type == 'data': self.text('D', m, y, s * .5 / self.k, layer=layer)
+                elif p.type == 'switch': self.line(m, y - s * .2, m + s * .12, y + s * .22, layer)
+                elif (p.amps or 0) >= 15:                  # round pins for a strong one
+                    for a, b, r in ((0, .2, .1), (-.22, -.18, .08), (.22, -.18, .08)): dot(m + a * s, y + b * s, r * s)
+                else:
+                    for a, b, c, d in ((-.05, .05, .08, .32), (-.32, -.14, -.22, -.12), (.14, .32, -.22, -.12)): self.rect(m + a * s, m + b * s, y + c * s, y + d * s, layer)
+        elif p.type == 'board': up = 200; white(box(x - 150, x + 150, y - 200, y + 200)); self.rect(x - 150, x + 150, y - 200, y + 200, layer); self.text('DB', x, y, 2.5, layer=layer)
+        else:
+            r = s / 2; white([(x + r * math.cos(n * math.pi / 12), y + r * math.sin(n * math.pi / 12)) for n in range(24)]); dot(x, y, r)
+            if p.type == 'tap': dot(x, y, r * .35)         # a pipe that comes out of the wall
+            elif p.type == 'drain': q = r * .707; self.line(x - q, y - q, x + q, y + q, layer); self.line(x - q, y + q, x + q, y - q, layer)
+            else: self.msp.add_lwpolyline([spot(x + a * r, y + b * r) for a, b in ((-.6, .4), (-.6, -.4), (.6, .4), (.6, -.4))], close=True, dxfattribs={'layer': layer})
+        self.text(p.mark, x, y + up + 2 * self.k, 2.5, layer=layer)
 
 
-def write(m, out, stem, runs):
+def write(m, out, stem, runs, points=False):
+    """The walls with their cabinets, or with points only those that have sockets or water points, the cabinets in grey."""
     doc = ezdxf.new('R2013'); doc.units = ezdxf.units.MM
     doc.styles.add('PLAN', font='arial.ttf')
-    for n, c, lw in LAYERS: doc.layers.add(n, color=c, lineweight=lw)
+    for n, c, lw in LAYERS + ([('E-POWER', 30, 35), ('P-PIPE', 5, 35)] if points else []): doc.layers.add(n, color=9 if points and n in PALE else c, lineweight=18 if points and n in PALE else lw)
     doc.layers.get('S-VIEWPORT').dxf.plot = 0
-    walls = views(runs); scale, sheets = arrange(walls)
+    walls = pointed(runs) if points else views(runs); scale, sheets = arrange(walls)
     doc.linetypes.add('HINGE', [3, 2, -1], description='Hinge side __ __ __')       # in mm on the sheet
     doc.layers.get('E-HINGE').dxf.linetype = 'HINGE'; doc.header['$LTSCALE'] = 1; doc.header['$PSLTSCALE'] = 1
     ds = doc.dimstyles.new('ELEVATION')
@@ -144,9 +213,11 @@ def write(m, out, stem, runs):
                            dimclrd=8, dimclre=8, dimclrt=7, dimtih=0, dimtoh=0, dimtix=1, dimtofl=1, dimse1=1, dimse2=1).items(): ds.dxf.set(key, value)
     names, far = [], (cad.VW + 40) * scale                 # the sheets lie side by side in the model space
     for i, page in enumerate(sheets):
-        for (r, v, *_, high), x, y in page: Wall(doc, r, v, i * far + (x + LEFT) * scale + v.over[0], -(y + ABOVE) * scale - high, scale).draw()
-        used = max(x + w[2] / scale + LEFT + RIGHT for w, x, _ in page), max(y + w[3] / scale + ABOVE + BELOW for w, _, y in page)
-        names.append(sheet(doc, m, i, len(sheets), page, scale, (i * far + used[0] * scale / 2, -used[1] * scale / 2)))
+        for w, x, y in page:
+            r, v, _, high, *_ = w; left, _, _, above = around(w); one = Wall(doc, r, v, i * far + (x + left) * scale + v.over[0], -(y + above) * scale - high, scale)
+            one.serve() if points else one.draw()
+        used = max(x + w[2] / scale + sum(around(w)[:2]) for w, x, _ in page), max(y + w[3] / scale + sum(around(w)[2:]) for w, _, y in page)
+        names.append(sheet(doc, m, i, len(sheets), page, scale, (i * far + used[0] * scale / 2, -used[1] * scale / 2), points))
     doc.layouts.delete('Layout1') if 'Layout1' in doc.layouts and len(doc.layouts) > 2 else None
     doc.set_modelspace_vport(height=cad.VH * scale, center=(WIDE * scale / 2, -HIGH * scale / 2))
     dxf = out / f'{stem}.dxf'; doc.saveas(dxf)
@@ -157,7 +228,7 @@ def write(m, out, stem, runs):
     return scale
 
 
-def sheet(doc, m, i, many, page, scale, middle):
+def sheet(doc, m, i, many, page, scale, middle, points):
     name = f'A3 Sheet {i + 1}'; ps = doc.layouts.new(name)
     ps.page_setup(size=(420, 297), margins=(0, 0, 0, 0), units='mm')
     ps.add_viewport(center=(10 + cad.VW / 2, 148.5), size=(cad.VW, cad.VH), view_center_point=middle, view_height=cad.VH * scale, status=2).dxf.layer = 'S-VIEWPORT'
@@ -171,21 +242,33 @@ def sheet(doc, m, i, many, page, scale, middle):
     ps.add_lwpolyline([(10, 10), (410, 10), (410, 287), (10, 287)], close=True, dxfattribs={'layer': 'S-TITLE', 'lineweight': 50})
     line(318, 10, 318, 287, lw=50)
     if mark.get('firm'): left = X + (brand.fit(m, 11, 30)[0] + 3 if mark.get('path') else 0); text(mark['firm'], left, 277, 3.4, most=X + 82 - left)
-    text(m.name.upper(), X, 264, 7); text('Elevations' + (f' · sheet {i + 1} of {many}' if many > 1 else ''), X, 255, 4.5); line(318, 249, 410, 249)
+    text(m.name.upper(), X, 264, 7); text(('Sockets and water' if points else 'Elevations') + (f' · sheet {i + 1} of {many}' if many > 1 else ''), X, 255, 4.5); line(318, 249, 410, 249)
     text('SCALE', X, 240, 2.5, 8); text(f'1:{scale} at A3', X, 233, 4)
     if m.date: text('DATE', X + 42, 240, 2.5, 8); text(str(m.date), X + 42, 233, 4, most=40)
     line(318, 226, 410, 226)
+    if points: listed(page, text)
     seen = {}
-    for (r, v, *_), *_ in page:
+    for (r, v, *_), *_ in [] if points else page:
         for u in [*v.units, *(c.unit for c in v.corners)]: seen[u.mark] = (u, r)
     order = sorted(seen, key=lambda s: ('BWTPA'.index(s[0]), int(s[1:])))
     step = min(4.6, 152 / max(1, len(order)))
-    text('CABINETS · width × height × depth', X, 218, 2.5, 8)
+    if not points: text('CABINETS · width × height × depth', X, 218, 2.5, 8)
     for n, s in enumerate(order):
         c = cabinetlist.cabinet(*seen[s]); y = 211 - step * n; h = min(2.4, step * .62)
         text(s, X, y, h); text(c['cabinet'], X + 10, y, h, most=38); text(f'{c["width"]} × {c["height"]} × {c["depth"]}', X + 50, y, h, most=32)
     line(318, 54, 410, 54); text('NOTES', X, 47, 2.5, 8)
-    notes = ['Dashed lines meet at the hinge side of a door.', 'Grey: the corner, where the other wall begins.', 'Sizes in mm, as drawn in the plan.'] + brand.site_note(mark) + (brand.wrap(mark['disclaimer'], 58) if mark.get('disclaimer') else [])
+    notes = ['Dashed lines meet at the hinge side of a door.', 'Grey: the corner, where the other wall begins.', 'Sizes in mm, as drawn in the plan.'] * (not points) + ['Sizes in mm, to the middle of each point: from the left', 'end of the wall as drawn, and from the finished floor.', 'Cabinets in grey. Points can be behind them.'] * points + brand.site_note(mark) + (brand.wrap(mark['disclaimer'], 58) if mark.get('disclaimer') else [])
     gap = min(4.6, 29 / max(1, len(notes) - 1))
     for n, s in enumerate(notes): text(s, X, 41 - gap * n, min(2.4, gap * .7))
     return name
+
+
+def listed(page, text):
+    """The points of a sheet in its title block: number, what it is and for what, from the left, above the floor."""
+    X, rows = 324, [(p, w[1]) for w, *_ in page for p in w[1].points]
+    text('POINTS', X, 218, 2.5, 8); text('FROM LEFT', X + 50, 218, 1.9, 8); text('HEIGHT', X + 69, 218, 1.9, 8)
+    step = min(4.6, 152 / max(1, len(rows)))
+    for n, (p, v) in enumerate(rows):
+        y, h = 211 - step * n, min(2.4, step * .62)
+        what = SERVICES[p.type][0] + (f' ×{p.count}' if p.count > 1 else '') + (f', {p.amps:g} A' if p.amps else '') + (f' · {p.label}' if p.label else '')
+        text(p.mark, X, y, h); text(what, X + 7, y, h, most=41); text(f'{joinery.half_up(p.x + v.over[0])}', X + 50, y, h); text(f'{p.y:g}', X + 69, y, h)

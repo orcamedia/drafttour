@@ -5,6 +5,7 @@ The sizes are those of viewer/things.js, in mm. A wall is seen from the front, x
 import math
 from types import SimpleNamespace as NS
 
+from shapely.affinity import rotate
 from shapely.geometry import Point
 
 from . import cabinets, models
@@ -123,7 +124,7 @@ def run(i, home, palette=None):
         q = legs[side]
         before = corner['left'][0] if side == 'main' and 'left' in corner else corner['right'][1] if side == 'right' else 0
         after = corner['right'][0] if side == 'main' and 'right' in corner else corner['left'][1] if side == 'left' else 0
-        v = NS(side=side, title=(ISLAND if island else VIEWS)[side] if joined else '', wide=before + q['w'] + after, start=before, end=before + q['w'], units=[], cuts=[], tops=[], over=[0, 0], free=0, deep=q['l'], corners=[], pair=[], boards=[])
+        v = NS(side=side, title=(ISLAND if island else VIEWS)[side] if joined else '', wide=before + q['w'] + after, start=before, end=before + q['w'], units=[], cuts=[], tops=[], over=[0, 0], free=0, deep=q['l'], corners=[], pair=[], boards=[], points=[])
         for row in ('base', 'above'):
             x = before
             for u in q['units'] if row == 'base' else above(side):
@@ -193,7 +194,7 @@ def around_island(q, sizes, i, views, lengths, hue):
     [x0, x1, whether it is worktop], from the floor up to the worktop."""
     end, over, back, deep = sizes; long = i.w - 2 * end; fall = q.get('ends') == 'waterfall'
     if not back:
-        views.append(NS(side='back', title=ISLAND['back'], wide=long, start=0, end=long, units=[], cuts=[], tops=[], over=[0, 0], free=over, deep=0, corners=[], pair=[], boards=[[0, long, False]]))
+        views.append(NS(side='back', title=ISLAND['back'], wide=long, start=0, end=long, units=[], cuts=[], tops=[], over=[0, 0], free=over, deep=0, corners=[], pair=[], boards=[[0, long, False]], points=[]))
         lengths.append(NS(what='Back panel', side='', long=long, size=f'{CARCASE} high', colour=hue('base'), key=None))
     for v in views:
         v.over, v.splash = [end, end], []
@@ -216,8 +217,41 @@ def runs(m):
             r.name = (room.name + ' · ' if room and room.name.lower() != i.type else '') + i.type.capitalize() + (' island' if r.island else '') + (' (suggested)' if i.added else '')
             if r.island: r.ceiling = None                  # it is far below it
             for u in r.units: count[u.kind] += 1; u.mark = f'{u.kind}{count[u.kind]}'
-            out.append(r)
+            r.inside = room; out.append(r)
+        points(f, [r for r in out if r.item in f.items])
+    n = 0
+    for r in out:
+        for v in r.views:
+            v.points.sort(key=lambda p: (p.x, p.y))
+            for p in v.points: n += 1; p.mark = str(n)
     return out
+
+
+def spot(r, x, d):
+    """Where a point of the plan is on the walls of a run: [(how far from the wall, view, x in that view), ...]."""
+    i = r.item; p = rotate(Point(x, d), -i.angle, (i.x, i.d)); u, w = p.x - i.x, p.y - i.d
+    c, s = ((1, 0), (0, 1), (-1, 0), (0, -1))[i.turn % 4]; x, z = u * c - w * s, u * s + w * c
+    by, out = {v.side: v for v in r.views}, []
+    if r.island:                                           # nothing but the cabinets themselves: the front ones, or what is behind them
+        if abs(z) > i.l / 2 or abs(x) > i.w / 2: return []
+        v = by['main'] if z >= i.l / 2 - by['main'].deep else by['back']
+        return [(0, v, v.wide / 2 + (x if v.side == 'main' else -x))]
+    for q in cabinets.legs(i.w, i.l, i.opts) if r.joined else [dict(side='main', w=i.w, l=i.l, x=0, z=0, turn=0)]:
+        a = q['turn'] * math.pi / 2; e, g = x - q['x'], z - q['z']; v = by[q['side']]
+        along, far = e * math.cos(a) - g * math.sin(a) + q['w'] / 2 + v.start, e * math.sin(a) + g * math.cos(a) + q['l'] / 2
+        if -100 <= far <= q['l'] and -v.over[0] <= along <= v.wide + v.over[1]: out.append((abs(far), v, along))
+    return out
+
+
+def points(f, runs):
+    """Give every socket and water point with a height to the wall it is on. One in the next room belongs to nothing here."""
+    for o in f.services:
+        if 'height' not in o: continue
+        at = Point(o['at']); rooms = [q for q in f.rooms if q.U.covers(at)]
+        near = [(*q, r) for r in runs if not rooms or r.inside is None or r.inside in rooms for q in spot(r, *o['at'])]
+        if near:
+            _, v, x, _ = min(near, key=lambda q: q[0])
+            v.points.append(NS(type=o['type'], x=x, y=o['height'], count=int(o.get('count', 1)), amps=o.get('amps'), label=o.get('label', '')))
 
 
 def prices(i, home, palette=None):
