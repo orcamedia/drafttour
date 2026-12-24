@@ -9,8 +9,9 @@ BOARDS = dict(filler=50, side_panel=18, wall_filler=50)  # plain boards between 
 SPLIT = dict(base_unit='doors', drawer_unit='drawers', tall_unit='doors', wall_unit='doors')      # what their front can be divided into
 TOWERS = ('tall_oven', 'fridge')                         # built in when they get a height: cupboards fill what is above them
 HOBS = 'gas_hob', 'induction_hob'
-WITH = dict(base_unit=HOBS, drawer_unit=HOBS, wall_unit=('glass_doors', 'framed_glass', 'open_shelves', 'hood'), tall_oven=('black_oven',), oven_unit=('black_oven',), fridge=('black_doors', 'black_bottom_freezer'))      # what a unit can be made with
-MARKS = dict(gas_hob='G', induction_hob='I', glass_doors='V', framed_glass='R', black_oven='K', open_shelves='O', hood='E', black_doors='B', black_bottom_freezer='F')      # the same in the name of a block
+INSIDE = 'hanging', 'double_hanging', 'shelves', 'hanging_drawers'      # a wardrobe that shows what is in it: open, or behind glass when it gets doors
+WITH = dict(base_unit=HOBS, drawer_unit=HOBS, wall_unit=('glass_doors', 'framed_glass', 'open_shelves', 'hood'), tall_unit=INSIDE, tall_oven=('black_oven',), oven_unit=('black_oven',), fridge=('black_doors', 'black_bottom_freezer'))      # what a unit can be made with
+MARKS = dict(gas_hob='G', induction_hob='I', glass_doors='V', framed_glass='R', black_oven='K', open_shelves='O', hood='E', black_doors='B', black_bottom_freezer='F', hanging='H', double_hanging='D', shelves='S', hanging_drawers='L')      # the same in the name of a block
 HOB = 500                                                # the least width under a hob
 WALL = 1500                                              # where wall units start above the floor
 LIMITS = dict(width=(150, 1200), board=(10, 150), niche=(100, 600), top_drawers=(1, 2), doors=(1, 4), drawers=(1, 5), wall=(300, 1500), tall=(1800, 3600), stretch=(.65, 1.5))
@@ -61,6 +62,19 @@ def unit(u, size):
         made['niche'] = within('niche', *LIMITS['niche'])
         if made.get('height', 720) - made['niche'] < 250: raise CabinetError(f'{name}: a niche of {made["niche"]:g} leaves less than 250 for the doors')
     return [name, wide, made]
+
+
+def inside(kind, h, kick=100):
+    """The heights in such a wardrobe: the underside of its shelves and rails, and its drawers from and to. As insideOf in viewer/things.js."""
+    low, top = kick + 18, h - 18
+    over = min(top - 300, 2100); middle = low + (over - low) / 2                  # the shelf above the clothes
+    n = max(1, math.floor((top - over) / 400 + .5))
+    shelves, rails, drawers = [over + (top - over) * i / n for i in range(n)], [over - 60], []
+    if kind == 'double_hanging': shelves.append(middle); rails.append(middle - 60)
+    if kind == 'hanging_drawers': drawers = [[low + 190 * i, low + 190 * (i + 1)] for i in range(3)]; shelves.append(low + 570)
+    if kind == 'shelves':
+        n = max(1, math.floor((over - low) / 350 + .5)); rails = []; shelves += [low + (over - low) * i / n for i in range(1, n)]
+    return dict(shelves=shelves, rails=rails, drawers=drawers)
 
 
 def misplaced(units, above=False):

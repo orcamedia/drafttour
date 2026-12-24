@@ -12,7 +12,7 @@ from shapely import prepare, contains_xy
 from shapely.affinity import rotate
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
-from . import brand, cabinets, ceilings, doors, lifts, models, packs, parametric, pricing, railings, stairs, wall_finishes
+from . import brand, cabinets, ceilings, doors, lifts, models, packs, parametric, pricing, railings, showers, stairs, wall_finishes
 from .symbols import SYMBOLS
 
 TURN = {'down': 0, 'right': 1, 'up': 2, 'left': 3}       # quarter turns; a symbol's front faces down at 0
@@ -27,7 +27,7 @@ KEYS = dict(
     floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions railings items rooms labels dimensions '
           'context services fittings finishes wall_finishes stairs lifts', wall='path thickness height', stairs='at up shape turn width leave',
     door='at line thickness hinge swing slide fold double inset outside glass', window='at line thickness sill head glazed joints', hood='at sill head',
-    partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs computer drawers lamp design mirror wall_lights angle model above fronts left right island depth tall_depth corner splashback handles plinth under_lights top_panel wood', fitting='type at line length height along width depth drop surface material form shine tone', service='type at line label height count amps',
+    partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs computer drawers lamp design mirror wall_lights glass opening metal angle model above fronts left right island depth tall_depth corner splashback handles plinth under_lights top_panel wood', fitting='type at line length height along width depth drop surface material form shine tone', service='type at line label height count amps',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness photo balcony railing_height', railing='line path type height', dim='across down between offset line from mm suffix tour_only', label='text at height to',
     sales_plan='subtitle units key_plan', key_plan='floor unit parts',
     context='lines rects arcs', reference='image mm_per_px origin_px', start='at look', wall_finish='room line kind color from to pattern image scale rotation glow face')
@@ -676,7 +676,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             continue
         r = TURN[o.get('face', 'down')]
         a, b = at[2] - at[0], at[3] - at[1]
-        opts = {k: o[k] for k in ('seats', 'size', 'above_floor', 'plants', 'ends', 'height', 'material', 'chairs', 'computer', 'drawers', 'lamp', 'design', 'mirror', 'wall_lights') if k in o}
+        opts = {k: o[k] for k in ('seats', 'size', 'above_floor', 'plants', 'ends', 'height', 'material', 'chairs', 'computer', 'drawers', 'lamp', 'design', 'mirror', 'wall_lights', 'glass', 'opening', 'metal') if k in o}
         if 'parametric' in o:
             error = parametric.problem(o, b if r % 2 else a, a if r % 2 else b, m.ceiling)
             if error:
@@ -693,6 +693,17 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         for k, known in dict(design=('washbasin', 'vanity'), mirror=('arched', 'square', 'none'), wall_lights=(True, False)).items():
             if k in o and (t != 'basin' or got or not any(o[k] is v or isinstance(v, str) and o[k] == v for v in known)): bad.append(f'{w} ({t}): {k} must be {" or ".join(str(v).lower() for v in known)}, on a basin without a model')
         if 'wall_lights' in o and o.get('design') != 'vanity': bad.append(f'{w} ({t}): wall_lights needs design: vanity')
+        if (lost := [k for k in ('glass', 'opening', 'metal') if k in o]) and (t != 'shower' or got): bad.append(f'{w} ({t}): {lost[0]} is for a shower without a model'); continue
+        if t == 'shower' and not got:
+            panes = o.get('glass', 'front'); panes = [] if panes == 'none' else panes if isinstance(panes, list) else [panes]
+            if any(s not in showers.SIDES for s in panes): bad.append(f'{w} ({t}): glass must be front, left, right or a list of them, or none'); continue
+            for k, known in dict(opening=('left', 'right'), metal=tuple(showers.METALS)).items():
+                if k in o and (not isinstance(o[k], str) or o[k] not in known): bad.append(f'{w} ({t}): {k} must be {" or ".join(known)}')
+            if 'opening' in o and 'front' not in panes: bad.append(f'{w} ({t}): opening needs glass at the front')
+            if min(a, b) < 700: bad.append(f'{w} ({t}): a shower needs 700 mm or more each way'); continue
+            opts |= dict(glass=[s for s in showers.SIDES if s in panes])
+            for k, usual in dict(glass=['front'], opening='right', metal='chrome').items():
+                if opts.get(k) == usual: del opts[k]             # what a shower is anyway
         if opts.get('design') == 'washbasin': del opts['design']            # what a basin is anyway
         if opts.get('wall_lights') is True: del opts['wall_lights']
         if opts.get('material', 'oak') not in MATERIALS: bad.append(f'{w} ({t}): unknown material "{opts["material"]}". Available: {", ".join(MATERIALS)}')

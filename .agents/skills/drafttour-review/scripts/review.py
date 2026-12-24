@@ -33,13 +33,13 @@ TARGETS = dict(
     behind=dict(low=750, good=1050),            # from a desk to what is behind the chair
     pass_seated=dict(low=500, good=750),        # what is left to walk through when everyone sits
     turn=dict(low=1200, good=1500),             # the largest free circle on the floor of a toilet
-    front=dict(kitchen=(900, 1100), fridge=(800, 1000), cabinet=(700, 900), shelf=(700, 900), locker=(700, 900), cupboard=(700, 900), wc=(500, 700), basin=(600, 700), sofa=(400, 600)),
+    front=dict(kitchen=(900, 1100), fridge=(800, 1000), cabinet=(700, 900), shelf=(700, 900), locker=(700, 900), cupboard=(700, 900), wc=(500, 700), basin=(600, 700), shower=(600, 700), sofa=(400, 600)),
     window=dict(good=6000),                     # from a seat to the nearest window it can see
     exit_one_way=dict(good=18000),              # the walk to the way out when there is only one
     area_each=dict(good=6.0),                    # sq m of the workroom for each desk
 )
 HOME = dict(route=dict(low=700, good=900), door=dict(low=700, good=750), turn=dict(low=900, good=1200), behind=dict(low=700, good=900))      # a plan with beds
-WC, MEET, STORE, WET = ('toilet', 'wc', 'bath', 'restroom', 'washroom', 'powder'), ('meeting', 'conference', 'board'), ('stor', 'archive', 'server', 'utility'), ('wc', 'basin')
+WC, MEET, STORE, WET = ('toilet', 'wc', 'bath', 'restroom', 'washroom', 'powder'), ('meeting', 'conference', 'board'), ('stor', 'archive', 'server', 'utility'), ('wc', 'basin', 'shower')
 is_a = lambda room, words: any(w in room.name.lower() for w in words)
 AWAY = {0: (0, 1), 1: (1, 0), 2: (0, -1), 3: (-1, 0)}      # where the front of an item looks
 

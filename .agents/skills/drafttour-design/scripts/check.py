@@ -271,6 +271,10 @@ class Design:
             if not basins: self.say('better', room, 'No washbasin')
             elif not any(i.opts.get('design') == 'vanity' and i.w >= 1000 and i.opts.get('wall_lights') is not False for i in basins) and not any(b.area.distance(i.area) < 700 for b in basins for i in here if lamp(i) and not hangs(i)): self.say('better', room, 'No light at the mirror')
             if bath and not any(w in str(i.model or '') + i.type for i in here for w in ('tub', 'shower')): self.say('better', room, 'No bath or shower that this can recognise. When it is made of tiles and glass, say so in notes')
+        for i in self.f.items:
+            if i.type != 'shower' or i.model or not room.U.buffer(60).contains(Point(middle(i))): continue
+            x, y = heading(i); mx, my = middle(i); back = Point(mx - x * (i.l / 2 + 30), my - y * (i.l / 2 + 30))
+            if self.f.solid_walls.distance(back) > 30: self.say('problem', room, 'The shower has no wall behind it, so its taps hang in the air. Its back is across from face')
         for t in self.of(room, 'wc'):
             around = [i.area for i in self.f.items if i is not t and i.solid and not i.hang and i.area.distance(t.area) < 600]
             for side in (-1, 1):

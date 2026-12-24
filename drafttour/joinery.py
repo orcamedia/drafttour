@@ -15,7 +15,8 @@ NAMES = dict(base_unit='Base cabinet', drawer_unit='Drawer cabinet', sink_unit='
              wall_filler='Wall filler', oven_unit='Oven and hob', tall_oven='Oven tower', fridge='Fridge', dishwasher='Dishwasher', washing_machine='Washing machine', cooker_hood='Cooker hood',
              arched_mirror='Mirror', island_hood='Island hood', corner_base='Corner base cabinet', corner_wall='Corner wall cabinet')
 MADE = dict(gas_hob='gas hob', induction_hob='induction hob', glass_doors='glass doors', framed_glass='framed glass doors', black_oven='black', open_shelves='open shelves', hood='slim hood',
-            black_doors='black, two doors', black_bottom_freezer='black, freezer below')
+            black_doors='black, two doors', black_bottom_freezer='black, freezer below',
+            hanging='hanging rail', double_hanging='two hanging rails', shelves='shelves', hanging_drawers='hanging rail over drawers')
 VIEWS = dict(left='Left side', main='Back wall', right='Right side', back='Back')
 ISLAND = dict(main='Front', back='Back')
 WORK = 'base_unit', 'drawer_unit', 'filler', 'sink_unit', 'oven_unit', 'dishwasher', 'washing_machine', 'corner'      # what a worktop lies on
@@ -55,6 +56,10 @@ def faces(name, w, h, made, finish):
         if extra == 'hood': return [['appliance', 0, w, 0, 40, ''], *leaves(w, h, n, 42, h, 'bottom', bare)]
         return leaves(w, h, n, 0, h, 'bottom', bare, 'glass' if extra else 'door')
     if name == 'cupboard': return leaves(w, h, 1, 0, h, '', bare, 'board') if h < 200 else leaves(w, h, 2 if w > 500 else 1, 0, h, 'bottom', bare)
+    if extra in cabinets.INSIDE:                           # what is in it, with glass doors in front when it has doors
+        q = cabinets.inside(extra, h, kick); cuts = sorted([kick, *(y for y in q['shelves']), h - 18])
+        return ([['bay', 18, w - 18, a + 18, b, ''] for a, b in zip(cuts, cuts[1:]) if not q['drawers'] or a != kick] + [['rail', 18, w - 18, y, y + 25, ''] for y in q['rails']]
+                + [['drawer', 20, w - 20, a + 2, b - 22, ''] for a, b in q['drawers']] + (leaves(w, h, made['fronts'], low, h - 3, 'side', bare, 'glass') if made.get('fronts') else []))
     if name == 'tall_unit':
         cuts = [low, 1235, *([HIGH] if h - HIGH >= 200 else []), h - 3]
         return [q for i in range(1, len(cuts)) for q in leaves(w, h, n, cuts[i - 1], cuts[i], 'bottom' if i == 3 else 'side', bare)]
@@ -76,7 +81,7 @@ def key(name, w, made=None, deep=600):
     """What a cabinet is called in the price book. Mirrored by unitKey in editor/cabinetlist.js."""
     made = made or {}; w = half_up(w)
     out = f'{name} {w}' + (f'x{half_up(made["height"])}' if made.get('height') and made['height'] != dict(wall_unit=720, wall_filler=720, tall_unit=HIGH, side_panel=HIGH, tall_oven=HIGH).get(name) else '')
-    usual = 3 if name == 'drawer_unit' else 2 if w > 500 else 1
+    usual = 0 if made.get('with') in cabinets.INSIDE else 3 if name == 'drawer_unit' else 2 if w > 500 else 1
     if made.get('fronts', usual) != usual: out += f' {cabinets.SPLIT[name]} {made["fronts"]}'
     if made.get('drawers'): out += f' over {made["drawers"]}'
     if made.get('niche'): out += f' niche {half_up(made["niche"])}'

@@ -6,7 +6,7 @@ or ('c', x, y, radius).
 """
 import math
 
-from . import cabinets
+from . import cabinets, showers
 
 
 def rect(x0, y0, x1, y1):
@@ -107,6 +107,19 @@ def wc(w, l, o):
     return 'A-FIXTURE', [rect(-w / 2, t - 200, w / 2, t), bowl(r, t - 200)], [bowl(r - 60, t - 270)]
 
 
+def shower(w, l, o):
+    """The drain, the rain head, the glass as double lines, and the swing of a door."""
+    o = showers.parts(w, o); t, drain = l / 2, min(400, w / 2 - abs(o['head']) - 60)
+    out = [rect(o['head'] - drain, t - 110, o['head'] + drain, t - 60), ('c', o['head'], t - min(450, l / 2), 125)]
+    if q := o['panel']: out += [line(q[0], -t + y, q[1], -t + y) for y in (12, 24)]
+    if q := o['door']:
+        k = 1 if o['hinge'] > 0 else -1; wide = q[1] - q[0]
+        out += [line(q[0], -t + 12, q[1], -t + 12), line(o['hinge'], -t, o['hinge'], -t - wide), ('p', [(o['hinge'], -t - wide, k * -.41421), (o['hinge'] - k * wide, -t, 0)], False)]
+    for s in (-1, 1):
+        if ('left' if s < 0 else 'right') in o['glass']: out += [line(s * (w / 2 - x), -t, s * (w / 2 - x), t) for x in (12, 24)]
+    return 'A-FIXTURE', [box(w, l)], out
+
+
 def bed(w, l, o):
     t, n = l / 2, 2 if w > 1200 else 1
     pw = (w - 100 * (n + 1)) / n
@@ -167,7 +180,7 @@ def plant(w, l, o):
     return 'A-FURNITURE', [('c', 0, 0, w / 2)], [line(-w / 2, 0, w / 2, 0), line(0, -w / 2, 0, w / 2)]
 
 
-SYMBOLS = dict(desk=desk, bench=bench, sofa=sofa, coffee_table=coffee_table, table=table, basin=basin, wc=wc, bed=bed,
+SYMBOLS = dict(desk=desk, bench=bench, sofa=sofa, coffee_table=coffee_table, table=table, basin=basin, wc=wc, shower=shower, bed=bed,
                plant=plant, counter=plain('A-JOINERY'), kitchen=kitchen, shelf=plain('A-JOINERY', True),
                cupboard=plain('A-JOINERY', True), locker=locker, cabinet=kitchen, rug=plain('A-FURNITURE'), box=plain('A-FURNITURE'), bar=bar, fridge=plain('A-JOINERY', True), divider=plain('A-WORKSTATION'),
                screen=plain('A-FURNITURE'), chair=seat, decor=decor)

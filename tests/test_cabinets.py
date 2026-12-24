@@ -37,7 +37,7 @@ class Cabinets(unittest.TestCase):
         """Hobs, hood, glass, shelves and the black fridge: what is allowed, and that a drawing keeps them."""
         path = ROOT / 'examples/kitchen-details.yaml'; m = model.parse(model.read_yaml(path.read_text(encoding='utf-8')), path); o = m.items[0].opts
         self.assertEqual(m.warnings, [])
-        self.assertEqual({u[2]['with'] for q in (o['units'], o['above'], o['left']['units']) for u in q if len(u) > 2 and 'with' in u[2]}, {k for v in cabinets.WITH.values() for k in v} - {'induction_hob', 'black_bottom_freezer', 'framed_glass', 'black_oven'})
+        self.assertEqual({u[2]['with'] for q in (o['units'], o['above'], o['left']['units']) for u in q if len(u) > 2 and 'with' in u[2]}, {k for v in cabinets.WITH.values() for k in v} - {'induction_hob', 'black_bottom_freezer', 'framed_glass', 'black_oven', *cabinets.INSIDE})
         self.assertEqual(set(models.used([m])), {'tall_oven', 'sink_unit', 'dishwasher'})      # the black fridge needs no model
         for name, options in cabinets.WITH.items():
             for extra in options: self.assertEqual(cabinets.written(cabinets.label([name, 700, {'with': extra}]).lower()), (name, f'{{unit: {name}, width: 700, with: {extra}}}'))
