@@ -118,6 +118,17 @@ for (const { pose, line: [a, b, c, e], v, segs, gaps, thick } of PLAN.partitions
   const unit = (u0, u1, y0) => { const n = Math.max(1, Math.round((u1 - u0) / 1.1)); B(u0, u1, y0, y0 + .05, .022); B(u0, u1, CEIL - .05, CEIL, .022); for (let i = 0; i <= n; i++) { const u = u0 + (u1 - u0 - .04) * i / n; B(u, u + .04, y0 + .05, CEIL - .05, .02); } put(pane, u0, u1, y0 + .05, CEIL - .05, .004); };
   for (const [p, q] of segs) unit(M(p), M(q), 0); for (const [p, q] of gaps) unit(M(p), M(q), DH); });
 
+/*rail*/// railings of balconies and terraces, in the frame colour: glass, upright bars, level rails, a low wall, or a low wall with glass on it. Each straight piece runs along x from 0
+for (const { type, height, path } of PLAN.railings || []) { const h = M(height), m = FRAME || 'black', low = type.startsWith('parapet'), top = type === 'parapet' ? h - .03 : Math.min(.6, h - .35);
+  path.slice(1).forEach((q, i) => { const x0 = M(path[i][0]), z0 = M(path[i][1]), x1 = M(q[0]), z1 = M(q[1]), len = Math.hypot(x1 - x0, z1 - z0), more = i < path.length - 2;
+    at(x0, 0, z0, -Math.atan2(z1 - z0, x1 - x0), () => { const run = (k, y0, y1, t = k, mat = m) => bar(mat, i ? -k : 0, len + (more ? k : 0), y0, y1, -t, t);     // from corner to corner
+      const posts = (gap, k) => { const n = Math.max(1, Math.ceil(len / gap)); for (let j = i ? 1 : 0; j <= n; j++) { const u = Math.min(Math.max(len * j / n, i ? 0 : k), more ? len : len - k); bar(m, u - k, u + k, 0, h - .02, -k, k); } };
+      if (low) { pan('wall', i ? -.05 : 0, len + (more ? .05 : 0), 0, top, -.05, .05, 'b'); run(.065, top, top + .03, .065, 'white'); }
+      if (type === 'glass') run(.03, 0, .1);
+      if (type === 'glass' || type === 'parapet_glass') { const n = Math.max(1, Math.ceil(len / 1.5)), y0 = low ? top + .03 : .1; for (let j = 0; j < n; j++) pane(len * j / n + .01, len * (j + 1) / n - .01, y0, h - .03, -.006, .006); run(.025, h - .03, h); }
+      if (type === 'bars') { posts(1.8, .02); run(.025, h - .04, h); run(.015, .08, .11); const n = Math.max(1, Math.round(len / .11)); for (let j = 1; j < n; j++) bar(m, len * j / n - .007, len * j / n + .007, .11, h - .04, -.007, .007); }
+      if (type === 'rails') { posts(1.5, .0225); run(.03, h - .04, h); for (let j = 0; j < 5; j++) { const y = .12 + (h - .28) * j / 4; run(.008, y - .008, y + .008); } } }); }); }
+/*endRail*/
 // ---------- stairs to the next floor, and the railing around the opening they come up through
 const RUN = { right: 0, up: PI / 2, left: PI, down: -PI / 2 };
 const railing = (x0, z0, y0, x1, z1, y1, post = .018) => { const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / .13)), tilt = Math.atan2(y1 - y0, len); at(x0, 0, z0, -Math.atan2(z1 - z0, x1 - x0), () => {

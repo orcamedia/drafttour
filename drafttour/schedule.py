@@ -5,7 +5,7 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.figure import Figure
 from matplotlib.patches import Rectangle
-from . import brand
+from . import brand, railings
 from .model import ft_in
 
 SQFT = 10.7639
@@ -25,22 +25,32 @@ def rows(m):
                 aa, da = not ae, not de
             else:
                 across, down, aa, da = r.box[0], r.box[1], True, True
-            out.append(dict(floor=f.title if many else '', room=r.name, across=across, down=down, across_approx=aa, down_approx=da,
-                            area=r.area, finish=kind.title() or ('Tile' if r.tile else '—'), ceiling=r.heights if r.heights[0] != r.heights[1] else r.heights[0]))
+            finish = kind.title() or ('Tile' if r.tile else '—')
+            if r.railing: finish = (finish + ' · ' if finish != '—' else '') + railings.WORDS[r.railing[0]]      # what guards a balcony
+            out.append(dict(floor=f.title if many else '', room=r.name, across=across, down=down, across_approx=aa, down_approx=da, outdoor=r.outdoor,
+                            area=r.area, finish=finish, ceiling='sky' if r.sky else r.heights if r.heights[0] != r.heights[1] else r.heights[0]))
     return out
 
 
 def high(heights):
     """2700, or 2200-3600 under a slope, in mm and in feet."""
+    if heights == 'sky': return 'open sky', 'open sky'
     a, b = heights if isinstance(heights, tuple) else (heights, heights)
     return (f'{a:g}', ft_in(a)) if a == b else (f'{a:g}-{b:g}', f'{ft_in(a)} - {ft_in(b)}')
+
+
+def parts(lines):
+    """With a balcony or terrace: the areas indoors and outdoors, which come before the total."""
+    out = sum(r['area'] for r in lines if r['outdoor'])
+    return [('Indoor rooms', sum(r['area'] for r in lines) - out), ('Balconies and terraces', out)] if out else []
 
 
 def split(lines):
     """The rooms of each sheet. The totals need some room of their own on the last one."""
     pages = [lines[i:i + ROWS] for i in range(0, len(lines), ROWS)] or [[]]
-    if len(pages[-1]) > LAST:
-        pages[-1:] = [pages[-1][:LAST], pages[-1][LAST:]]
+    last = LAST - 1 if parts(lines) else LAST
+    if len(pages[-1]) > last:
+        pages[-1:] = [pages[-1][:last], pages[-1][last:]]
     return pages
 
 
@@ -68,6 +78,8 @@ def write(m, out, stem):
                         mark(r['across'], r['across_approx']), mark(r['down'], r['down_approx']),
                         f"{r['area']:.2f}", f"{r['area'] * SQFT:.1f}", r['finish'], *high(r['ceiling'])])
         rooms = sum(r['area'] for r in lines)
+        for name, area in parts(lines):
+            w.writerow(['', name, '', '', '', '', '', '', f'{area:.2f}', f'{area * SQFT:.1f}', '', '', ''])
         w.writerow(['', 'Rooms total', '', '', '', '', '', '', f'{rooms:.2f}', f'{rooms * SQFT:.1f}', '', '', ''])
         gross = sum(f.gross for f in m.floors)
         w.writerow(['', 'Outline', '', '', '', '', '', '', f'{gross:.2f}', f'{gross * SQFT:.1f}', '', '', ''])
@@ -141,9 +153,14 @@ def sheet(m, page, lines, many, n, pages):
     if n == pages:
         rooms = sum(r['area'] for r in lines)
         y -= 2
-        text('Rooms total', cols[1][1] if many else cols[0][1], y, 8, weight='bold')
         area_m = next(c for c in cols if c[0] == 'area_m')
         area_f = next(c for c in cols if c[0] == 'area_f')
+        for name, area in parts(lines):
+            text(name, cols[1][1] if many else cols[0][1], y, 8)
+            text(f'{area:.2f}', area_m[1], y, 8, ha=area_m[2])
+            text(f'{area * SQFT:.1f}', area_f[1], y, 8, IMP, ha=area_f[2])
+            y -= 8
+        text('Rooms total', cols[1][1] if many else cols[0][1], y, 8, weight='bold')
         text(f'{rooms:.2f}', area_m[1], y, 8, ha=area_m[2], weight='bold')
         text(f'{rooms * SQFT:.1f}', area_f[1], y, 8, IMP, ha=area_f[2], weight='bold')
         y -= 8
