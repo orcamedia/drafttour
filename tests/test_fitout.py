@@ -174,7 +174,7 @@ class FitOut(unittest.TestCase):
         self.assertEqual(m.fittings[2], dict(type='beam', line=[2400, 150, 2400, 5850], width=36, depth=202, drop=48, material='frame'))
         self.assertEqual(m.warnings, [])
         self.assertRegex(self.hung(dict(type='beam', line=LINE, depth=800)).warnings[0], r'beam at 400, 1000: its underside is 1900 mm')
-        with self.assertRaisesRegex(model.PlanError, 'depth is for a duct or a beam'):
+        with self.assertRaisesRegex(model.PlanError, 'depth is for a duct, a beam or a floating light'):
             self.hung(dict(type='tray', line=LINE, depth=100))
         with tempfile.TemporaryDirectory() as folder:
             cad.draw(m, Path(folder), 'plan')
