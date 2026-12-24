@@ -85,5 +85,5 @@ def sheet(m, page, n, pages):
             line(18, y - STEP / 2, 402, y - STEP / 2, RULE, .3)
         y -= STEP
     line(18, 36, 402, 36, RULE, .4)
-    schedule.foot(text, mark, ['Sizes in mm. Heights are without the 30 mm worktop, with the plinth.', 'B base, W wall, T tall, P board, A appliance.'])
+    schedule.foot(text, mark, ['Sizes in mm. Heights are without the 30 mm worktop, with the plinth.', 'B base, W wall, T tall, P board, A appliance. The marks are the same on the elevations.'])
     return fig
