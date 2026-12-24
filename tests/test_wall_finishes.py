@@ -74,7 +74,7 @@ class WallFinishes(unittest.TestCase):
     def test_validation(self):
         self.assertIn('kind must be one of paint, wallpaper, tile, wood, marble, concrete, slats, fluted, panels', self.bad(kind='brick'))
         self.assertIn('color needs to be written like', self.bad(color='green'))
-        self.assertIn('only wallpaper has a pattern', self.bad(kind='paint', pattern='leaves'))
+        self.assertIn('only wallpaper and tiles have a pattern', self.bad(kind='paint', pattern='leaves'))
         self.assertIn('pattern must be one of stripes, lattice, grasscloth, leaves', self.bad(kind='wallpaper', pattern='dots'))
         self.assertIn('from below to', self.bad(to=2800))
         self.assertIn('from below to', self.bad(**{'from': 1500, 'to': 1500}))

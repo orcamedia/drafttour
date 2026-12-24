@@ -1,0 +1,29 @@
+# Washbasins, vanities and a toilet, with handmade tiles on one wall. Copy it to projects/bathroom/plan.yaml and run: build.py bathroom --bake
+name: Bathroom
+ceiling: 2700
+outline: [[0,0],[5200,0],[5200,4200],[0,4200]]
+walls:
+  - [0,0,5200,150]
+  - [0,150,150,4200]
+  - [5050,150,5200,4200]
+  - [150,4050,5050,4200]
+doors:
+  - {at: [3900,4050,4700,4200], swing: up, hinge: left}
+windows:
+  - {at: [5050,1200,5200,2600], sill: 1000, head: 2100}
+rooms:
+  - {name: Bath, rects: [[150,150,5050,4050]], floor: tile, stand: [2600,2700], look: [1200,150]}
+items:
+  - {type: basin, at: [350,150,1450,600], design: vanity}
+  - {type: wc, at: [1700,150,2070,830]}
+  - {type: basin, at: [2300,150,2850,600]}
+  - {type: basin, at: [3100,150,4700,650]}
+  - {type: basin, at: [150,1200,600,2700], face: right, design: vanity}
+  - {type: basin, at: [150,3000,570,3600], face: right, design: vanity, mirror: square}
+fittings:
+  - {type: downlight, at: [1300,1300]}
+  - {type: downlight, at: [3800,1300]}
+  - {type: downlight, at: [1300,3000]}
+  - {type: downlight, at: [3800,3000]}
+wall_finishes:
+  - {room: Bath, kind: tile, pattern: handmade, line: [150,150,5050,150], color: "#c3d0ba"}

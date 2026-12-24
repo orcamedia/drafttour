@@ -174,7 +174,7 @@ function cabinetPosition(w,h){
   return {x:left,y:top,occupied:true};
 }
 function setupCabinetry(){
-  const dialog=$('cabDialog'), list=$('cabRows'), width=$('cabWidth'),depth=$('cabDepth'),top=$('cabTop'),long=$('cabLong'),corner=$('cabCorner'),free=$('cabFree'),ends=$('cabEnds'),splash=$('cabSplash'),sideDepth=$('cabSideDepth'),tallDepth=$('cabTall'),handles=$('cabHandles'),plinth=$('cabPlinth'),board=$('cabPanel'),lights=$('cabLights'),hood=$('cabHood'),bar=$('cabBar');
+  const dialog=$('cabDialog'), list=$('cabRows'), width=$('cabWidth'),depth=$('cabDepth'),top=$('cabTop'),long=$('cabLong'),corner=$('cabCorner'),free=$('cabFree'),ends=$('cabEnds'),splash=$('cabSplash'),sideDepth=$('cabSideDepth'),tallDepth=$('cabTall'),handles=$('cabHandles'),plinth=$('cabPlinth'),board=$('cabPanel'),lights=$('cabLights'),wood=$('cabWood'),hood=$('cabHood'),bar=$('cabBar');
   const {limits,split,colours,filler,joined,hob,flue,knees,ends:thick}=DATA.cabinetRules;
   dialog.onkeydown=e=>e.stopPropagation();
   // sides holds the bays of every run. bays are those of the run on screen, side is its name
@@ -274,6 +274,7 @@ function setupCabinetry(){
     if(handles.value)obj.handles=handles.value;
     if(plinth.value!=='')obj.plinth=+plinth.value;
     if(lights.value)obj.under_lights=true;
+    if(wood.value)obj.wood=true;
     if(board.value!=='')obj.top_panel=+board.value;
     const own=Object.fromEntries(Object.entries(paint).filter(([k])=>k!=='splashback'||splash.value!==''));
     if(Object.keys(own).length)obj.fronts=own;
@@ -419,7 +420,7 @@ function setupCabinetry(){
     const turned=['left','right'].includes(target?.obj.face),deep=round()?+long.value:+depth.value;
     const [w,h]=turned?[deep,+width.value]:[+width.value,deep];
     const {x,y,occupied}=target||cabinetPosition(w,h);
-    const {model,above,left,right,island,depth:d,tall_depth,corner:c,splashback,handles:h1,plinth:p1,under_lights,top_panel,fronts,...kept}=target?.obj||{};
+    const {model,above,left,right,island,depth:d,tall_depth,corner:c,splashback,handles:h1,plinth:p1,under_lights,top_panel,wood:w1,fronts,...kept}=target?.obj||{};
     const made={...kept,...built(),at:[x,y,x+w,y+h]}, keys=new Set([...Object.keys(target?.obj||{}),...Object.keys(made)]);
     const obj=Object.fromEntries([...keys].filter(k=>k in made).map(k=>[k,made[k]])); // the settings stay in the order they had
     dialog.close();
@@ -438,7 +439,7 @@ function setupCabinetry(){
       const run=cabinetRun(o.obj);
       sides=run.sides;overhang=run.free;deep=run.deep;top.value=run.high;paint={...o.obj.fronts};
       corner.value=o.obj.corner??'';splash.value=o.obj.splashback??'';
-      tallDepth.value=o.obj.tall_depth??'';plinth.value=o.obj.plinth??'';board.value=o.obj.top_panel??'';lights.value=o.obj.under_lights?'on':'';handles.value=o.obj.handles==='channel'?'channel':'';
+      tallDepth.value=o.obj.tall_depth??'';plinth.value=o.obj.plinth??'';board.value=o.obj.top_panel??'';lights.value=o.obj.under_lights?'on':'';handles.value=['channel','brass'].includes(o.obj.handles)?o.obj.handles:'';wood.value=o.obj.wood?'on':'';
       $('cabShape').value=sides.left&&sides.right?'both':sides.left?'left':sides.right?'right':o.obj.island?sides.back?'island2':'island':'';
       ends.value=o.obj.island?.ends??'';hood.value=o.obj.island?.hood??'';bar.value=o.obj.island?.bar??'';wasIsle=isle();
       const [w,l]=['left','right'].includes(o.obj.face)?[o.h,o.w]:[o.w,o.h];

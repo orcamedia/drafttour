@@ -26,7 +26,7 @@ KEYS = dict(
     floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions railings items rooms labels dimensions '
           'context services fittings finishes wall_finishes stairs lifts', wall='path thickness height', stairs='at up shape turn width leave',
     door='at line thickness hinge swing slide fold double inset outside glass', window='at line thickness sill head glazed joints', hood='at sill head',
-    partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs computer drawers lamp angle model above fronts left right island depth tall_depth corner splashback handles plinth under_lights top_panel', fitting='type at line length height along width depth drop surface material form shine tone', service='type at line label height count amps',
+    partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs computer drawers lamp design mirror wall_lights angle model above fronts left right island depth tall_depth corner splashback handles plinth under_lights top_panel wood', fitting='type at line length height along width depth drop surface material form shine tone', service='type at line label height count amps',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness photo balcony railing_height', railing='line path type height', dim='across down between offset line from mm suffix tour_only', label='text at height to',
     context='lines rects arcs', reference='image mm_per_px origin_px', start='at look', wall_finish='room line kind color from to pattern image scale rotation glow face')
 
@@ -659,7 +659,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             continue
         r = TURN[o.get('face', 'down')]
         a, b = at[2] - at[0], at[3] - at[1]
-        opts = {k: o[k] for k in ('seats', 'size', 'above_floor', 'plants', 'ends', 'height', 'material', 'chairs', 'computer', 'drawers', 'lamp') if k in o}
+        opts = {k: o[k] for k in ('seats', 'size', 'above_floor', 'plants', 'ends', 'height', 'material', 'chairs', 'computer', 'drawers', 'lamp', 'design', 'mirror', 'wall_lights') if k in o}
         if 'parametric' in o:
             error = parametric.problem(o, b if r % 2 else a, a if r % 2 else b, m.ceiling)
             if error:
@@ -673,6 +673,11 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if 'drawers' in o and (t != 'desk' or got or o['drawers'] not in ('left', 'right')): bad.append(f'{w} ({t}): drawers must be left or right, as the person at the desk sees it, on a desk without a model')
         if 'lamp' in o and (t != 'desk' or got or not isinstance(o['lamp'], bool)): bad.append(f'{w} ({t}): lamp must be true or false, on a desk without a model')
         if opts.get('lamp') is True: del opts['lamp']                       # what a desk has anyway
+        for k, known in dict(design=('washbasin', 'vanity'), mirror=('arched', 'square', 'none'), wall_lights=(True, False)).items():
+            if k in o and (t != 'basin' or got or not any(o[k] is v or isinstance(v, str) and o[k] == v for v in known)): bad.append(f'{w} ({t}): {k} must be {" or ".join(str(v).lower() for v in known)}, on a basin without a model')
+        if 'wall_lights' in o and o.get('design') != 'vanity': bad.append(f'{w} ({t}): wall_lights needs design: vanity')
+        if opts.get('design') == 'washbasin': del opts['design']            # what a basin is anyway
+        if opts.get('wall_lights') is True: del opts['wall_lights']
         if opts.get('material', 'oak') not in MATERIALS: bad.append(f'{w} ({t}): unknown material "{opts["material"]}". Available: {", ".join(MATERIALS)}')
         added, angle = bool(o.get('added')), o.get('angle', 0)
         mid = ((at[0] + at[2]) / 2, (at[1] + at[3]) / 2)

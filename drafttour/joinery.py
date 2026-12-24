@@ -32,7 +32,7 @@ def half_up(v):
 
 def look(opts):
     """How a run is finished, or None. As runLook in viewer/things.js."""
-    if not (opts.get('handles') == 'channel' or opts.get('plinth') or opts.get('under_lights') or opts.get('top_panel') or (opts.get('fronts') or {}).get('plinth')): return None
+    if not (opts.get('handles') in ('channel', 'brass') or opts.get('wood') or opts.get('plinth') or opts.get('under_lights') or opts.get('top_panel') or (opts.get('fronts') or {}).get('plinth')): return None
     return dict(bare=opts.get('handles') == 'channel', plinth=opts.get('plinth') or 100, top=opts.get('top_panel') or 0)
 
 

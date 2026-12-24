@@ -17,13 +17,13 @@ LIMITS = dict(width=(150, 1200), board=(10, 150), niche=(100, 600), top_drawers=
 COLOURS = 'base wall tall worktop splashback plinth'.split()
 FILLER = 50                                              # the least board beside a corner, so that doors around it can open
 JOINED = dict(depth=(350, 900), tall_depth=(350, 900), overhang=(20, 600), splashback=(50, 600), plinth=(60, 200), top_panel=(10, 400), hood=(500, 1500), bar=(1000, 1200))
-HANDLES = 'bar', 'channel'                               # a slim black bar, or none: fronts end below a gap to put your fingers in
+HANDLES = 'bar', 'channel', 'brass'                      # a slim black bar, a short brass one, or none: fronts end below a gap to put your fingers in
 TALL = 'tall_unit', 'side_panel', *TOWERS
 LOW = 'base_unit', 'drawer_unit', 'filler', 'sink_unit', 'oven_unit', 'dishwasher', 'washing_machine'      # what fits under the worktop of an island
 ENDS = dict(panel=20, waterfall=30)                      # how thick the closed ends of an island are
 HOOD, FLUE = 1650, 250                                   # where a hood above an island starts, and the least height it needs up to the ceiling
 KNEES, UPSTAND = 150, 40                                 # the least overhang under a raised bar, and how thick the panel is that carries it
-LOOK = 'handles', 'plinth', 'under_lights', 'top_panel'                # how a whole run is finished
+LOOK = 'handles', 'plinth', 'under_lights', 'top_panel', 'wood'        # how a whole run is finished
 
 
 class CabinetError(Exception):
@@ -101,8 +101,9 @@ def settings(o):
     front of the main run: each has a model of its own, from left to right when you face it."""
     if not isinstance(o.get('model'), list) and (lost := next((k for k in ('splashback', *LOOK) if k in o), None)): return f'{lost} is for a list of units in model'
     if 'island' in o and (wrong := island_settings(o)): return wrong
-    if 'handles' in o and o['handles'] not in HANDLES: return f'handles must be {" or ".join(HANDLES)}'
+    if 'handles' in o and o['handles'] not in HANDLES: return f'handles must be one of {", ".join(HANDLES)}'
     if 'under_lights' in o and type(o['under_lights']) is not bool: return 'under_lights must be true or false'
+    if 'wood' in o and type(o['wood']) is not bool: return 'wood must be true or false'
     sides = [k for k in ('left', 'right') if k in o]
     if sides and not isinstance(o.get('model'), list): return f'{sides[0]} needs a list of units in model for the run between the corners'
     if not sides and (lost := next((k for k in ('depth', 'tall_depth', 'corner') if k in o), None)): return f'{lost} is for a run with a left or right side'

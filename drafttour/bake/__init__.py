@@ -18,6 +18,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter
+from scipy.spatial import cKDTree
 from .. import cabinets, jobs, models, web, workspace
 from ..model import LIGHT_DEFAULTS
 
@@ -26,6 +27,12 @@ TOP = 3.2                                                  # brightest light tha
 FLOOR = dict(day=.78, night=.5)                            # how bright the middle of the floor is shown
 NIGHT = dict(direct=0., sky=.02, warmth=0., softness=0.)   # no sun and a dark blue sky. The lamps are those of the plan
 GEOMETRY = 'X Y y ceil doorH outline floor roof plan fullWalls lowWalls columns solid leans windows hoods doors partitions items fittings palette sun stairs voids slab tops caps rises open lifts wallFinishes railings'.split()
+
+
+# The basin and the toilet as scene.js drew them before December 2026. The light of a plan without either was baked with these lines in the file.
+PLAIN_BATHROOM = r'''  basin: (w, l) => { const q = Math.min(w, l); pan('oak', -w / 2, w / 2, .5, .74, -l / 2, l / 2); box('white', 0, .805, .02, Math.min(.46, w * .86), .13, Math.min(.36, l * .76), { r: .04 }); box('black', 0, .89, -l / 2 + .045, .025, .3, .025); box('black', 0, 1.03, -l / 2 + .11, .025, .02, .14); if (!byWindow(Math.min(.6, w + .04), -l / 2)) { box('mirror', 0, 1.5, -l / 2 + .012, Math.min(.6, w + .04), .8, .016); box('black', 0, 1.5, -l / 2 + .006, Math.min(.62, w + .06), .82, .012); } },
+  wc: (w, l) => { box('white', 0, .62, -l / 2 + .1, w, .4, .18, { r: .03 }); const z = l / 2 - .26; box('white', 0, .2, z, w - .02, .4, 0, { cyl: 1, b: .26, sz: 1.3, seg: 24 }); box('white', 0, .42, z, w, .04, 0, { cyl: 1, sz: 1.32, seg: 24 }); box('white', 0, .2, -l / 2 + .16, .24, .4, .3); },
+'''
 
 
 class BakeError(Exception):
@@ -88,7 +95,9 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
     if not any('parametric' in item and item['type'] == 'cupboard' for item in plan['items']):     # no wardrobe made to measure
         drawn = re.sub(r'  /\*robe\*/.*?/\*endRobe\*/\n', '', drawn, flags=re.S)
     if any({'left', 'right', 'island', 'splashback', *cabinets.LOOK} & set(i) or any(len(u) > 2 for k in ('units', 'above') for u in i.get(k) or []) for i in plan['items']):     # cabinets drawn to size
-        drawn += re.search(r'/\*cabinets\*/.*?/\*endCabinets\*/', (HERE.parent / 'viewer/things.js').read_text(encoding='utf-8'), re.S)[0]
+        cabinetry = re.search(r'/\*cabinets\*/.*?/\*endCabinets\*/', (HERE.parent / 'viewer/things.js').read_text(encoding='utf-8'), re.S)[0]
+        if not any(i.get('wood') or i.get('handles') == 'brass' for i in plan['items']): cabinetry = re.sub(r'/\*wood\*/.*?/\*endWood\*/\n?', '', cabinetry, flags=re.S)
+        drawn += cabinetry
     # What was added to scene.js for doors in glass, between these marks, does nothing in other plans. Those keep the light they have.
     if not any(d.get('screen') for d in plan['doors']): drawn = re.sub(r'/\*\+\*/.*?/\*-\*/', '', drawn)
     if not plan.get('railings'): drawn = re.sub(r'/\*rail\*/.*?/\*endRail\*/\n', '', drawn, flags=re.S)     # no balcony and no railing
@@ -103,6 +112,9 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
     if 'frame' not in (plan.get('palette') or {}):          # frames keep their black
         drawn = re.sub(r'/\*frame\*/.*?/\*endFrame\*/\n?', '', drawn, flags=re.S)
     used = {item['type'] for item in plan['items']}
+    if not used & {'basin', 'wc'} and not re.search(r'"(china|brass|amber|lamp)"', text):     # no bathroom: as scene.js was before it had these
+        drawn = re.sub(r'(/\*bath\*/  basin: .*?/\*endBath\*/\n)', lambda _: PLAIN_BATHROOM, drawn, flags=re.S)
+        drawn = re.sub(r'/\*bath\*/.*?/\*endBath\*/', '', drawn, flags=re.S)
     if 'locker' not in used: drawn = re.sub(r'/\*locker\*/.*?/\*endLocker\*/', '', drawn, flags=re.S)
     if not any(item['type'] == 'shelf' and 'height' in item for item in plan['items']):     # every rack is as tall as racks were
         drawn = re.sub(r'/\*rack\*/.*?/\*endRack\*/', '', drawn, flags=re.S)
@@ -198,7 +210,7 @@ def pack(d, key, bright=FLOOR['day']):
                 x, y, w, h, _ = p['lm']
                 raw[n][y:y + h, x:x + w] = smooth(raw[n][y:y + h, x:x + w], .6)
     out = dict(key=key, top=TOP, n=S['total'])
-    small = weld(raw.pop('small'), d)
+    small = glaze(weld(raw.pop('small'), d), d, S['parts'])
     raw['small'] = small[:S['total']]
     if S['corners']:                                       # a model has one value for each of its corners
         i = np.fromfile(d / 'index.u32', np.uint32)
@@ -217,6 +229,24 @@ def pack(d, key, bright=FLOOR['day']):
         Image.fromarray((im * 255 + .5).astype(np.uint8)).save(b, fmt, **o)
         out[n] = f'data:image/{fmt.lower()};base64,' + base64.b64encode(b.getvalue()).decode()
     return 'const LIGHT=' + json.dumps(out, separators=(',', ':')) + ';\n'
+
+
+def glaze(a, d, parts):
+    """China is white, smooth and measured at many points close together, so the grain of the bake would show as smudges:
+    every point takes the mean of those within a few centimetres that face its way."""
+    pos = np.fromfile(d / 'pos.f32', np.float32).reshape(-1, 3)
+    nor = np.fromfile(d / 'nor.f32', np.float32).reshape(-1, 3)
+    a, first = a.copy(), 0
+    for p in parts:
+        part = slice(first, first + p['n'])
+        first += p['n']
+        if p['mat'] != 'china': continue
+        _, at, back = np.unique(np.column_stack([np.round(pos[part] * 1000), np.round(nor[part] * 8)]).astype(np.int32), axis=0, return_index=True, return_inverse=True)
+        x, n, light = pos[part][at], nor[part][at], a[part][at]
+        far, near = cKDTree(x).query(x, k=min(64, len(x)))
+        w = np.exp(-(far / .03) ** 2) * np.clip((n[near] * n[:, None]).sum(2), 0, 1) ** 4
+        a[part] = ((light[near] * w[..., None]).sum(1) / w.sum(1)[:, None])[back.ravel()]
+    return a
 
 
 def weld(a, d):

@@ -20,6 +20,7 @@ FORMED = dict(slats=('Slats', '#b9966b', .6, 1, 6), fluted=('Fluted panel', '#dd
 GLOW = 45                                                  # a finish with a glow stands this far off the wall, and the light is behind its ends
 KINDS = FLAT | FORMED
 PATTERNS = dict(stripes=.24, lattice=.3, grasscloth=.6, leaves=.9)          # of wallpaper: the width of one repeat in metres
+TILES = dict(handmade=1.)                                  # of tiles: tall glazed ones that all differ a little, 16 across and 4 up in one repeat
 FACES = dict(up=(0, -1), down=(0, 1), left=(-1, 0), right=(1, 0))
 NEAR = 60                                                  # a line this close to the face of a wall is on it
 INSIDE = 5                                                 # where the wall behind a face is looked for
@@ -49,9 +50,10 @@ def read(raw, rooms, ceiling, keys, nums, number, bad, warn):
         if image is not None and (kind != 'wallpaper' or 'pattern' in o or not isinstance(image, str) or len(image) > 2_000_000 or not re.fullmatch(r'data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}', image)):
             bad.append(f'{w}: ' + ('image is an embedded JPEG picture, in place of a pattern' if kind == 'wallpaper' else 'only wallpaper has an image')); continue
         pattern = o.get('pattern', 'stripes' if kind == 'wallpaper' and not image else None)
-        if pattern is not None and (kind != 'wallpaper' or pattern not in PATTERNS):
-            bad.append(f'{w}: ' + (f'pattern must be one of {", ".join(PATTERNS)}' if kind == 'wallpaper' else 'only wallpaper has a pattern')); continue
-        scale = o.get('scale', PATTERNS[pattern] if pattern else 1 if image else KINDS[kind][3])
+        patterns = dict(wallpaper=PATTERNS, tile=TILES).get(kind, {})
+        if pattern is not None and pattern not in patterns:
+            bad.append(f'{w}: ' + (f'pattern must be one of {", ".join(patterns)}' if patterns else 'only wallpaper and tiles have a pattern')); continue
+        scale = o.get('scale', patterns[pattern] if pattern else 1 if image else KINDS[kind][3])
         if not number(scale) or not .05 <= scale <= 10: bad.append(f'{w}: scale is the width of one repeat in metres, from 0.05 to 10'); continue
         turn = o.get('rotation', 90 if kind == 'wood' else 0)                 # the grain of wood runs up a wall
         if not number(turn) or not 0 <= turn <= 360: bad.append(f'{w}: rotation must be between 0 and 360'); continue
