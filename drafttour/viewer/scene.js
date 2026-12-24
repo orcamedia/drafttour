@@ -298,7 +298,9 @@ const round = (mat, x, y, z, d, h, o = {}) => box(mat, x, y, z, d, h, 0, { cyl: 
 // a mixer tap that stands at x, y, z and reaches forward, its lever on top
 const mixer = (mat, x, y, z, h, far = .13) => { round(mat, x, y + .004, z, .05, .008); round(mat, x, y + h / 2, z, .034, h); round(mat, x, y + h + .009, z, .036, .014); box(mat, x, y + h + .022, z + .022, .014, .008, .075, { r: .003, rx: -.12 });
   pipe(mat, [[x, y + h * .72, z], [x, y + h * .8, z + far * .35], [x, y + h * .8, z + far * .75], [x, y + h * .66, z + far]], .02); };
-// a bowl that stands on a worktop: an oval cup with a thin rim and its drain
+/*vanity*/// a tall tap that stands at the right of a bowl. Its straight spout reaches to the left, over the bowl
+const besideTap = (mat, x, y, z, h, far) => { const s = y + h * .8; round(mat, x, y + .003, z, .046, .006); round(mat, x, y + h / 2, z, .032, h); box(mat, x - far / 2, s, z, far, .018, .022, { r: .004 }); box(mat, x - far + .011, s - .02, z, .022, .04, .022, { r: .004 }); box(mat, x - .045, y + h - .014, z, .09, .008, .012, { r: .003 }); };
+/*endVanity*/// a bowl that stands on a worktop: an oval cup with a thin rim and its drain
 const bowl = (x, y, z, rx, rz, h, metal) => { const r = (k, f, m = 0) => [y + h * k, rx * f - m, rz * f - m, rz * f - m];
   skinned('china', x, z, [y, r(0, .5), r(.05, .57), r(.25, .75), r(.55, .91), r(.85, .985), r(.97, 1), r(1, 1, .004), r(1, 1, .009), r(.96, 1, .013), r(.8, .97, .014), r(.5, .87, .014), r(.27, .68, .014), r(.17, .42, .012), r(.15, .2), y + h * .15], 48);
   round(metal, x, y + h * .15 + .002, z, .042, .005); };
@@ -317,9 +319,9 @@ const vanity = (w, l, o) => { const k = -l / 2, f = l / 2, lit = w >= 1 && o.wal
   pan('oak', -W, W, .8, .835, k, f); pan('oak', -W, -W + t, .3, .8, k, f, 't'); pan('oak', W - t, W, .3, .8, k, f, 't'); pan('oak', -W, W, .27, .3, k, f); pan('oak', -W + t, W - t, .3, .8, k, k + .012, 'ntbew');
   const n = two ? 2 : 1, d = (w - 2 * t) / n; for (let i = 0; i < n; i++) pan('oak', -W + t + d * i + .002, -W + t + d * (i + 1) - .002, .53, .782, k, f - .004, 'n'); pan('black', -W + t, W - t, .53, .8, f - .03, f - .028, 'tbnew');
   glow(-W + .05, W - .05, .528, k + .03, k + .045); light(0, .52, k + .05, w - .1, .02, 1.6 * w, [0, -1, .3]);
-  const X = lit && !two ? -.05 : 0; for (const x of twice(w)) { const c = x + X, rx = Math.min(.24, W * .62 / n), rz = Math.min(.185, l * .4); bowl(c, .835, .02, rx, rz, .13, 'brass'); two || w < .75 ? mixer('brass', c, .835, k + .05, .25, .15) : mixer('brass', c + rx + .05, .835, k + .07, .24, .13); if (!two && w >= .75) continue; }
+  const X = lit && !two ? -.05 : 0; for (const x of twice(w)) { const c = x + X, rx = Math.min(.24, W * .62 / n), rz = Math.min(.185, l * .4); bowl(c, .835, .02, rx, rz, .13, 'brass'); two || w < .75 ? mixer('brass', c, .835, k + .05, .25, .15) : /*vanity*/besideTap('brass', c + rx + .045, .835, -.02, .3, .16)/*endVanity*/; if (!two && w >= .75) continue; }
   bottle(-W + .09, .835, k + .11); if (w >= .75) { towels(-W + .06 + .18, .3, k + .22, .34, .27, 2); towels(W - .28, .3, k + .22, .2, .2, 2); bottle(W - .11, .3, k + .2); }
-  const m = reflects(o, 'arched'), R = Math.min(.38, W - .06 - (lit ? .13 : 0)), at0 = lit ? (two ? 0 : X - .04) : 0; if (m !== 'none' && !byWindow(2 * R, k)) looking(at0, 1.04, 2.2, k, two && m === 'square' ? W * .72 : R, m === 'arched', 'brass');
+  const m = reflects(o, 'arched'), R = /*vanity*/lit ? Math.min(.4, W - .15) : Math.min(.38, W - .06)/*endVanity*/, at0 = lit ? (two ? 0 : X - .04) : 0; if (m !== 'none' && !byWindow(2 * R, k)) looking(at0, 1.04, /*vanity*/2.27/*endVanity*/, k, two && m === 'square' ? W * .72 : R, m === 'arched', 'brass');
   if (lit) for (const y of [1.5, 1.78]) for (const s of two ? [-1, 1] : [1]) wallLight(two ? s * (W - .12) : Math.min(W - .085, at0 + R + .13), y, k, 'brass'); };
 // a washbasin on a cabinet with two drawers that hangs on the wall. Narrow ones are one piece of china; from 750 wide a bowl stands on a worktop
 const washbasin = (w, l, o) => { const k = -l / 2, f = l / 2, W = w / 2, wide = w >= .75, top = wide ? .82 : .85, low = .4;

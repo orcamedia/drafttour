@@ -30,6 +30,7 @@ GEOMETRY = 'X Y y ceil doorH outline floor roof plan fullWalls lowWalls columns 
 
 
 # The basin and the toilet as scene.js drew them before December 2026. The light of a plan without either was baked with these lines in the file.
+VANITY_BEFORE = '', "mixer('brass', c + rx + .05, .835, k + .07, .24, .13)", 'Math.min(.38, W - .06 - (lit ? .13 : 0))', '2.2'
 PLAIN_BATHROOM = r'''  basin: (w, l) => { const q = Math.min(w, l); pan('oak', -w / 2, w / 2, .5, .74, -l / 2, l / 2); box('white', 0, .805, .02, Math.min(.46, w * .86), .13, Math.min(.36, l * .76), { r: .04 }); box('black', 0, .89, -l / 2 + .045, .025, .3, .025); box('black', 0, 1.03, -l / 2 + .11, .025, .02, .14); if (!byWindow(Math.min(.6, w + .04), -l / 2)) { box('mirror', 0, 1.5, -l / 2 + .012, Math.min(.6, w + .04), .8, .016); box('black', 0, 1.5, -l / 2 + .006, Math.min(.62, w + .06), .82, .012); } },
   wc: (w, l) => { box('white', 0, .62, -l / 2 + .1, w, .4, .18, { r: .03 }); const z = l / 2 - .26; box('white', 0, .2, z, w - .02, .4, 0, { cyl: 1, b: .26, sz: 1.3, seg: 24 }); box('white', 0, .42, z, w, .04, 0, { cyl: 1, sz: 1.32, seg: 24 }); box('white', 0, .2, -l / 2 + .16, .24, .4, .3); },
 '''
@@ -119,6 +120,9 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
     if not used & {'basin', 'wc', 'shower'} and not re.search(r'"(china|brass|amber|lamp)"', text):     # no bathroom: as scene.js was before it had these
         drawn = re.sub(r'(/\*bath\*/  basin: .*?/\*endBath\*/\n)', lambda _: PLAIN_BATHROOM, drawn, flags=re.S)
         drawn = re.sub(r'/\*bath\*/.*?/\*endBath\*/', '', drawn, flags=re.S)
+    if not any(item.get('design') == 'vanity' for item in plan['items']):     # as scene.js was before the tap of a vanity turned to its bowl
+        before = iter(VANITY_BEFORE)
+        drawn = re.sub(r'/\*vanity\*/.*?/\*endVanity\*/', lambda _: next(before), drawn, flags=re.S)
     if 'shower' not in used: drawn = re.sub(r'/\*shower\*/.*?/\*endShower\*/', '', drawn, flags=re.S)
     if 'locker' not in used: drawn = re.sub(r'/\*locker\*/.*?/\*endLocker\*/', '', drawn, flags=re.S)
     if not any(item['type'] == 'shelf' and 'height' in item for item in plan['items']):     # every rack is as tall as racks were
