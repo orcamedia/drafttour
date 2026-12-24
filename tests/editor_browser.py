@@ -4143,6 +4143,32 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_round_corners_of_a_finish(self):
+        """Corners, their radius and the edge are set in the panel, undone in one step each, and are the ones that the build draws."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'; editor.write(model.load(root / 'examples/rounded-panels.yaml'), html)
+            browser = launch(runtime, drawn=True)
+            page = browser.new_page(viewport=dict(width=1280, height=850)); errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(html.as_uri())
+            before, own = page.evaluate('yaml()'), lambda: page.evaluate('plan.wall_finishes[1]')
+            self.assertEqual(page.evaluate('JSON.stringify(wallFinishData().map(f=>f.board))'), page.evaluate('JSON.stringify(M.wallFinishes.map(f=>f.board))'))
+            page.click('#layer-wallfinish'); page.select_option('#objects', 'wf-1')
+            self.assertTrue(page.is_checked('[data-corner=top_right]')); self.assertEqual(page.input_value('#wfRadius'), '200')
+            page.check('[data-corner=bottom_right]'); self.assertEqual(own()['corners'], ['top_right', 'bottom_right'])
+            page.fill('#wfRadius', '350'); page.press('#wfRadius', 'Tab'); self.assertEqual(own()['radius'], 350)
+            page.fill('#wfRadius', '5'); page.press('#wfRadius', 'Tab'); expect(page.locator('#hint')).to_contain_text('radius from 20'); self.assertEqual(own()['radius'], 350)
+            page.select_option('#wfEdge', 'black'); self.assertEqual(own()['edge'], 'black')
+            page.select_option('#wfKind', 'panels')              # its frames are square
+            self.assertFalse(page.query_selector('#wfCorners')); self.assertNotIn('corners', own()); self.assertNotIn('radius', own())
+            for _ in range(4): page.click('#undo')
+            self.assertEqual(page.evaluate('yaml()'), before)
+            page.uncheck('[data-corner=top_right]'); self.assertNotIn('corners', own()); self.assertFalse(page.query_selector('#wfRadius'))
+            page.evaluate('mode(true)'); page.wait_for_function('scene')
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_wall_finishes_layer(self):
         """A finish is put on one wall and on a whole room, changed, cut to part of the wall, and it goes where its wall goes."""
         root = Path(__file__).resolve().parents[1]
