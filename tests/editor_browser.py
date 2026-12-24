@@ -215,6 +215,9 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual([len(l) for l in points], [len(l) for l in drawn])
             for a, b in zip(points, drawn):
                 for p, q in zip(a, b): self.assertLess(max(abs(p[0] - q[0]), abs(p[1] - q[1])), .2)
+            lines = lambda list: [[tuple(p) for p in l] for q in list for l in q['lines']]
+            for a, b in zip(lines(page.evaluate('tourData().floors[0].curtains')), lines(web.data(m, m.floors)['curtains']), strict=True):
+                for p, q in zip(a, b, strict=True): self.assertLessEqual(max(abs(p[0] - q[0]), abs(p[1] - q[1])), 1)
             page.evaluate("selected='windows-0';refresh()")
             page.select_option('#curtainKind', 'drapes')
             page.locator('#curtainDrawn').evaluate("e=>{e.value=50;e.dispatchEvent(new Event('change'));}")
@@ -228,6 +231,7 @@ class EditorBrowser(unittest.TestCase):
             page.select_option('#curtainKind', '')
             self.assertFalse(page.evaluate("'curtains' in plan.windows[0]"))
             self.assertEqual(page.evaluate('curtainsHung().length'), 3)
+            self.assertEqual(page.evaluate('tourData().floors[0].curtains.length'), 3)            # a tour made in Studio has the curtains of now
             page.evaluate("selected='doors-0';refresh()")
             expect(page.locator('#curtainKind')).to_have_value('sheer')
             page.evaluate("selected='doors-1';refresh()")                        # a door of wood has none
