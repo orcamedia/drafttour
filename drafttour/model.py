@@ -26,7 +26,7 @@ KEYS = dict(
     floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions items rooms labels dimensions '
           'context services fittings finishes stairs lifts', wall='path thickness height', stairs='at up shape turn width leave',
     door='at line thickness hinge swing slide fold double inset outside glass', window='at line thickness sill head glazed joints', hood='at sill head',
-    partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs computer drawers lamp angle model above fronts left right island depth tall_depth corner splashback handles plinth under_lights top_panel', fitting='type at line length height along width depth drop surface material', service='type at line label',
+    partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs computer drawers lamp angle model above fronts left right island depth tall_depth corner splashback handles plinth under_lights top_panel', fitting='type at line length height along width depth drop surface material', service='type at line label height count amps',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness photo', dim='across down between offset line from mm suffix tour_only', label='text at height to',
     context='lines rects arcs', reference='image mm_per_px origin_px', start='at look')
 
@@ -45,6 +45,8 @@ SERVICES = {
     'hot': ('Hot water', 'Plumbing', 'line', 'HW'),
     'waste': ('Waste pipe', 'Plumbing', 'line', 'DW'),
 }
+# A point on a wall can have more: the least, the most, and which points take it
+POINTS = {'height': (0, 6000, ('outlet', 'switch', 'board', 'data', 'tap', 'drain', 'valve')), 'count': (1, 6, ('outlet', 'switch', 'data')), 'amps': (1, 125, ('outlet',))}
 # Services in the open under a ceiling without tiles, and beams: name, group on the drawings, code, then width and drop in mm when the plan gives none
 EXPOSED = {'duct': ('Air duct', 'Mechanical', 'AD', 300, 100), 'pipe': ('Pipe', 'Plumbing', 'PP', 60, 60), 'tray': ('Cable tray', 'Electrical', 'CT', 300, 250),
            'beam': ('Beam', 'Structure', 'BM', 200, 0)}
@@ -1008,6 +1010,10 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         label = o.get('label', '')
         if not isinstance(label, str) or len(label) > 48 or (label and not label.isprintable()):
             bad.append(f'{w}: label must be a single line of up to 48 printable characters')
+        for k, (low, most, takes) in POINTS.items():
+            if k not in o: continue
+            if o['type'] not in takes: bad.append(f'{w}: "{k}" is for {", ".join(takes)}')
+            elif not number(o[k]) or not low <= o[k] <= most or k == 'count' and o[k] != int(o[k]): bad.append(f'{w}: {k} must be {"a whole number" if k == "count" else "a number"} from {low} to {most}')
         m.services.append(o)
     m.explicit_lights = raw.get('fittings') is not None
     m.fittings = []

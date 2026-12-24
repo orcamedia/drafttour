@@ -146,6 +146,7 @@ class Kept(unittest.TestCase):
     def test_a_kept_file_that_was_changed_is_not_used(self):
         kept = models.find('kept_chair', self.home)
         kept.write_bytes(CHAIR[:-1] + bytes([CHAIR[-1] ^ 1]))
+        later = kept.stat().st_mtime_ns + 10 ** 9; os.utime(kept, ns=(later, later))        # the clock of Windows can give both writes the same time
         self.assertIsNone(packs.file('kept_chair'))
         self.assertEqual(models.find('kept_chair', self.home)['missing'], 'Test Collection')        # this run has had its try
         self.again()
