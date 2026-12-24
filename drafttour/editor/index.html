@@ -66,6 +66,7 @@ nav button{font-size:13px}
 #undo{margin-left:auto}
 footer,small,label{font:12px/1.5 ui-monospace,Menlo,monospace;color:#50677a}
 footer{justify-content:space-between}#hint{flex:1;min-width:0}#unitChoice{display:flex;align-items:center;gap:6px}#unitChoice select{width:auto;margin:0;padding:3px 6px;font-size:12px}
+@media(max-width:750px){#hint{line-height:1.25}#unitChoice span{display:none}#unitChoice select{min-height:0;height:30px;padding:2px 4px}}
 aside{background:white;border-left:1px solid #d5dfe5;padding:20px;overflow:auto}
 h2{font:600 18px Avenir,Arial;margin:0 0 14px}
 hr{border:0;border-top:1px solid #e1e7ec;margin:22px 0}
@@ -674,7 +675,7 @@ body[data-shows=ft] #cabRows>div,body[data-shows=ft] .cabLabels{grid-template-co
 <button id="KeyW" aria-label="Forward">↑</button><button id="KeyA" aria-label="Step left">←</button>
 <button id="KeyS" aria-label="Backward">↓</button><button id="KeyD" aria-label="Step right">→</button>
 </div></div></div>
-<footer><span id="hint" role="status">Select and drag an object · Shift-click to select several · Drag empty space to pan</span><label id="unitChoice">Units <select id="rulerUnits" title="How lengths are shown and typed. The plan itself is kept in mm."><option value="mm">mm</option><option value="m">m</option><option value="ft">ft / in</option></select></label><span id="scale"></span></footer>
+<footer><span id="hint" role="status">Select and drag an object · Shift-click to select several · Drag empty space to pan</span><label id="unitChoice"><span>Units</span><select id="rulerUnits" aria-label="Units" title="How lengths are shown and typed. The plan itself is kept in mm."><option value="mm">mm</option><option value="m">m</option><option value="ft">ft / in</option></select></label><span id="scale"></span></footer>
 </article><aside id="inspector">
 <section id="catalog" hidden aria-label="3D furniture library">
 <div id="catalogHead"><h2>3D furniture</h2><button id="importModel" title="Import GLB or glTF">+ Import</button><button id="closeCatalog">Done</button></div>
