@@ -1877,6 +1877,9 @@ The **Person** button in the bar below adds someone 1.70 m tall to compare the r
 and the taps on the floor, and you look from behind them. Where there is no room for that, as in a small bathroom, you
 look through their eyes; a mirror still shows them. The browser remembers this choice too.
 
+**Low walls**, in the same bar, is for looking into the rooms from outside. It lowers the walls, partitions, columns and doors to 900 mm.
+Furniture, cabinets on a wall, windows, curtains, railings and stairs keep their height.
+
 **Full view** hides the page controls
 and requests full screen where available. **Exit full view** brings back the room picker.
 
