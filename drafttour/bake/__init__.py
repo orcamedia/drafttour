@@ -2,6 +2,8 @@
 
 The result is kept in projects/<name>/light/. It belongs to one exact layout: after a change to walls, furniture or
 ceiling fittings the tour goes back to simple live light until it is baked again.
+
+A plan with `lighting: {night: true}` is baked twice, by day and with only its lamps on. The tour then has Day and Night.
 """
 import base64
 import hashlib
@@ -16,12 +18,21 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter
+from scipy.spatial import cKDTree
 from .. import cabinets, jobs, models, web, workspace
 from ..model import LIGHT_DEFAULTS
 
 HERE = Path(__file__).parent
 TOP = 3.2                                                  # brightest light that can be stored
+FLOOR = dict(day=.78, night=.5)                            # how bright the middle of the floor is shown
+NIGHT = dict(direct=0., sky=.02, warmth=0., softness=0.)   # no sun and a dark blue sky. The lamps are those of the plan
 GEOMETRY = 'X Y y ceil doorH outline floor roof plan fullWalls lowWalls columns solid leans windows hoods doors partitions items fittings palette sun stairs voids slab tops caps rises open lifts wallFinishes railings'.split()
+
+
+# The basin and the toilet as scene.js drew them before December 2026. The light of a plan without either was baked with these lines in the file.
+PLAIN_BATHROOM = r'''  basin: (w, l) => { const q = Math.min(w, l); pan('oak', -w / 2, w / 2, .5, .74, -l / 2, l / 2); box('white', 0, .805, .02, Math.min(.46, w * .86), .13, Math.min(.36, l * .76), { r: .04 }); box('black', 0, .89, -l / 2 + .045, .025, .3, .025); box('black', 0, 1.03, -l / 2 + .11, .025, .02, .14); if (!byWindow(Math.min(.6, w + .04), -l / 2)) { box('mirror', 0, 1.5, -l / 2 + .012, Math.min(.6, w + .04), .8, .016); box('black', 0, 1.5, -l / 2 + .006, Math.min(.62, w + .06), .82, .012); } },
+  wc: (w, l) => { box('white', 0, .62, -l / 2 + .1, w, .4, .18, { r: .03 }); const z = l / 2 - .26; box('white', 0, .2, z, w - .02, .4, 0, { cyl: 1, b: .26, sz: 1.3, seg: 24 }); box('white', 0, .42, z, w, .04, 0, { cyl: 1, sz: 1.32, seg: 24 }); box('white', 0, .2, -l / 2 + .16, .24, .4, .3); },
+'''
 
 
 class BakeError(Exception):
@@ -30,26 +41,45 @@ class BakeError(Exception):
 
 def light(m, project, bake, samples, job=None):
     """Return (the script with the light of every floor or None, one line saying which light the tour has)."""
-    had = [floor_light(f, m.floors, project, False, samples) for f in m.floors]
+    views = [(f, night) for night in ([False, True] if m.lighting.get('night') else [False]) for f in m.floors]
+    had = [floor_light(f, m.floors, project, False, samples, night=night) for f, night in views]
     if bake:                                               # floors that did not change keep their light
         again = [t is None for t, _ in had]
         job = job or jobs.Job()
-        todo = [f for f, a in zip(m.floors, again) if a or not any(again)]
-        for i, f in enumerate(todo):
-            job.stretch(i / len(todo), (i + 1) / len(todo))
-            job.at(0, f.title or 'Preparing the model')
-            had[m.floors.index(f)] = floor_light(f, m.floors, project, True, samples, job)
-    missing = next((s for t, s in had if t is None), None)
+        todo = [i for i, a in enumerate(again) if a or not any(again)]
+        for n, i in enumerate(todo):
+            f, night = views[i]
+            job.stretch(n / len(todo), (n + 1) / len(todo))
+            job.at(0, name(f, night) or 'Preparing the model')
+            had[i] = floor_light(f, m.floors, project, True, samples, job, night)
+    count = len(m.floors)
+    missing = next((s for t, s in had[:count] if t is None), None)
     if missing:                                            # one floor without light would look out of place, so then all use the simple light
         return None, missing
-    return 'const LIGHT=[' + ','.join(t.removeprefix('const LIGHT=').rstrip().rstrip(';') for t, _ in had) + '];', '; '.join((f'{f.title}: ' if f.title else '') + s for f, (_, s) in zip(m.floors, had))
+    whole = lambda had: '[' + ','.join(t.removeprefix('const LIGHT=').rstrip().rstrip(';') for t, _ in had) + '];'
+    had[count:] = [(t, s if t else 'not worked out for this layout yet. Add --bake for it') for t, s in had[count:]]
+    said = '; '.join((f'{name(f, night)}: ' if name(f, night) else '') + s for (f, night), (_, s) in zip(views, had))
+    after = had[count:]
+    return 'const LIGHT=' + whole(had[:count]) + ('const NIGHT=' + whole(after) if after and all(t for t, _ in after) else ''), said
 
 
-def floor_light(m, floors, project, bake, samples, job=None):
+def name(f, night):
+    return ' '.join(filter(None, [f.title, 'at night' if f.title else 'Night'])) if night else f.title
+
+
+def no_night(m, light):
+    """True for a tour with baked light by day whose plan asks for the night, which is not baked yet or too old."""
+    return bool(light and m.lighting.get('night') and 'const NIGHT=' not in light)
+
+
+def floor_light(m, floors, project, bake, samples, job=None, night=False):
     plan = {k: v for k, v in web.data(m, floors).items() if k in GEOMETRY} | dict(sun=m.sun)
     # Hash effective values so a partial edit and explicit defaults share one bake.
     # Exposure is applied by the viewer and never reaches Blender.
     plan['lighting'] = {k: float(m.lighting.get(k, v)) for k, v in LIGHT_DEFAULTS.items() if k != 'exposure'}
+    if night:                                              # the sun plays no part, so moving it keeps the light of the night
+        plan['sun'] = [0, 1, 0]
+        plan['lighting'] |= NIGHT | dict(night=1., lamps=plan['lighting']['lamps'] or 1.)
     plan['items'] = [{k: v for k, v in i.items() if k not in ('svg', 'detail')} for i in plan['items']]
     if any(i.files for i in m.items): plan['models'] = models.mark([m])
     text = json.dumps(plan, sort_keys=True)
@@ -65,7 +95,9 @@ def floor_light(m, floors, project, bake, samples, job=None):
     if not any('parametric' in item and item['type'] == 'cupboard' for item in plan['items']):     # no wardrobe made to measure
         drawn = re.sub(r'  /\*robe\*/.*?/\*endRobe\*/\n', '', drawn, flags=re.S)
     if any({'left', 'right', 'island', 'splashback', *cabinets.LOOK} & set(i) or any(len(u) > 2 for k in ('units', 'above') for u in i.get(k) or []) for i in plan['items']):     # cabinets drawn to size
-        drawn += re.search(r'/\*cabinets\*/.*?/\*endCabinets\*/', (HERE.parent / 'viewer/things.js').read_text(encoding='utf-8'), re.S)[0]
+        cabinetry = re.search(r'/\*cabinets\*/.*?/\*endCabinets\*/', (HERE.parent / 'viewer/things.js').read_text(encoding='utf-8'), re.S)[0]
+        if not any(i.get('wood') or i.get('handles') == 'brass' for i in plan['items']): cabinetry = re.sub(r'/\*wood\*/.*?/\*endWood\*/\n?', '', cabinetry, flags=re.S)
+        drawn += cabinetry
     # What was added to scene.js for doors in glass, between these marks, does nothing in other plans. Those keep the light they have.
     if not any(d.get('screen') for d in plan['doors']): drawn = re.sub(r'/\*\+\*/.*?/\*-\*/', '', drawn)
     if not plan.get('railings'): drawn = re.sub(r'/\*rail\*/.*?/\*endRail\*/\n', '', drawn, flags=re.S)     # no balcony and no railing
@@ -80,6 +112,9 @@ def floor_light(m, floors, project, bake, samples, job=None):
     if 'frame' not in (plan.get('palette') or {}):          # frames keep their black
         drawn = re.sub(r'/\*frame\*/.*?/\*endFrame\*/\n?', '', drawn, flags=re.S)
     used = {item['type'] for item in plan['items']}
+    if not used & {'basin', 'wc'} and not re.search(r'"(china|brass|amber|lamp)"', text):     # no bathroom: as scene.js was before it had these
+        drawn = re.sub(r'(/\*bath\*/  basin: .*?/\*endBath\*/\n)', lambda _: PLAIN_BATHROOM, drawn, flags=re.S)
+        drawn = re.sub(r'/\*bath\*/.*?/\*endBath\*/', '', drawn, flags=re.S)
     if 'locker' not in used: drawn = re.sub(r'/\*locker\*/.*?/\*endLocker\*/', '', drawn, flags=re.S)
     if not any(item['type'] == 'shelf' and 'height' in item for item in plan['items']):     # every rack is as tall as racks were
         drawn = re.sub(r'/\*rack\*/.*?/\*endRack\*/', '', drawn, flags=re.S)
@@ -93,11 +128,11 @@ def floor_light(m, floors, project, bake, samples, job=None):
     if not any('drop' in f for f in plan['fittings']):     # no duct, pipe or tray, and no air conditioner that hangs down
         drawn = re.sub(r'/\*exposed\*/.*?/\*endExposed\*/', '', drawn, flags=re.S)
     key = hashlib.sha256((text + drawn).encode()).hexdigest()[:16]
-    kept = project / 'light' / (f'light-{m.level + 1}.js' if m.level else 'light.js')
+    kept = project / 'light' / ('light' + (f'-{m.level + 1}' if m.level else '') + ('-night' if night else '') + '.js')
     if bake:
         kept.parent.mkdir(exist_ok=True)
         t = time.time()
-        workspace.put(kept, run(text, key, samples, models.used([m]), job, m.title).encode())
+        workspace.put(kept, run(text, key, samples, models.used([m]), job, name(m, night)).encode())
         return kept.read_text(encoding='utf-8'), f'baked in {time.time() - t:.0f} s, {kept.stat().st_size / 1e6:.1f} MB'
     if not kept.exists():
         return None, 'simple live light. Add --bake for realistic light'
@@ -158,16 +193,16 @@ def run(plan, key, samples, shapes, job=None, title=''):
         if code or 'BAKE done' not in said: raise BakeError((said + errors)[-2500:])
         if 'BAKE device CPU' in said: print('  no graphics chip found for Blender, so the bake ran on the processor')
         if os.environ.get('BAKE_KEEP'): shutil.copytree(d, os.environ['BAKE_KEEP'], dirs_exist_ok=True)
-        return pack(d, key)
+        return pack(d, key, FLOOR['night' if json.loads(plan)['lighting'].get('night') else 'day'])
 
 
-def pack(d, key):
+def pack(d, key, bright=FLOOR['day']):
     S = json.loads((d / 'scene.json').read_text(encoding='utf-8'))
     raw = {p.stem: np.maximum(np.nan_to_num(np.load(p)), 0) for p in d.glob('*.npy')}
     lit = raw['floor'].mean(2)
     on = lit > lit.max() * 1e-4
     tint = np.maximum(np.median(raw['floor'][on], axis=0), 1e-6) if on.any() else np.ones(3)
-    k = .78 / np.median(lit[on]) * (tint.mean() / tint) ** .45 if on.any() else 1   # same brightness for every project, and part of the yellow taken out
+    k = bright / np.median(lit[on]) * (tint.mean() / tint) ** .45 if on.any() else 1   # same brightness for every project, and part of the yellow taken out
     smooth = lambda a, s: np.stack([gaussian_filter(a[..., c], s, mode='nearest') for c in range(3)], -1)
     for n in ('atlas', 'atlas0'):
         if n in raw:
@@ -175,7 +210,7 @@ def pack(d, key):
                 x, y, w, h, _ = p['lm']
                 raw[n][y:y + h, x:x + w] = smooth(raw[n][y:y + h, x:x + w], .6)
     out = dict(key=key, top=TOP, n=S['total'])
-    small = weld(raw.pop('small'), d)
+    small = glaze(weld(raw.pop('small'), d), d, S['parts'])
     raw['small'] = small[:S['total']]
     if S['corners']:                                       # a model has one value for each of its corners
         i = np.fromfile(d / 'index.u32', np.uint32)
@@ -194,6 +229,24 @@ def pack(d, key):
         Image.fromarray((im * 255 + .5).astype(np.uint8)).save(b, fmt, **o)
         out[n] = f'data:image/{fmt.lower()};base64,' + base64.b64encode(b.getvalue()).decode()
     return 'const LIGHT=' + json.dumps(out, separators=(',', ':')) + ';\n'
+
+
+def glaze(a, d, parts):
+    """China is white, smooth and measured at many points close together, so the grain of the bake would show as smudges:
+    every point takes the mean of those within a few centimetres that face its way."""
+    pos = np.fromfile(d / 'pos.f32', np.float32).reshape(-1, 3)
+    nor = np.fromfile(d / 'nor.f32', np.float32).reshape(-1, 3)
+    a, first = a.copy(), 0
+    for p in parts:
+        part = slice(first, first + p['n'])
+        first += p['n']
+        if p['mat'] != 'china': continue
+        _, at, back = np.unique(np.column_stack([np.round(pos[part] * 1000), np.round(nor[part] * 8)]).astype(np.int32), axis=0, return_index=True, return_inverse=True)
+        x, n, light = pos[part][at], nor[part][at], a[part][at]
+        far, near = cKDTree(x).query(x, k=min(64, len(x)))
+        w = np.exp(-(far / .03) ** 2) * np.clip((n[near] * n[:, None]).sum(2), 0, 1) ** 4
+        a[part] = ((light[near] * w[..., None]).sum(1) / w.sum(1)[:, None])[back.ravel()]
+    return a
 
 
 def weld(a, d):

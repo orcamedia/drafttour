@@ -106,7 +106,7 @@ function glb(){
       const color=new T.Color('#'+palette[mat]).toArray();
       mats.set(mat,materials.length);
       materials.push({doubleSided:mat==='leaf'||mat==='tip',name:mat==='wood'?'palette oak':mat==='cloth'?'palette fabric':mat,
-        pbrMetallicRoughness:{baseColorFactor:[...color,1],roughnessFactor:mat==='metal' ? .38 : .74,metallicFactor:mat==='metal' ? .55 : 0}});
+        pbrMetallicRoughness:{baseColorFactor:[...color,1],roughnessFactor:{metal:.38,china:.12,amber:.18}[mat]??.74,metallicFactor:mat==='metal' ? .55 : 0}});
     }
     if(!shapes.has(shape))shapes.set(shape,{attributes:{POSITION:store(shape.attributes.position,true),NORMAL:store(shape.attributes.normal)},indices:store(shape.index)});
     const geo=shapes.get(shape),material=mats.get(mat);
@@ -134,7 +134,7 @@ function series(group,name,type,draw,{grow,...flags}={}){
     if(catalog[key])throw Error('Duplicate '+key);
     pieces=[];
     palette={wood,cloth,accent,metal,stone:'d7c7b0',ceramic:'f4f0e7',dark:'302926',gold:'bd9355',light:'ffe3a6',
-      leaf:'387451',tip:'86a357',clay:'b56747',water:'82baba',chrome:'b6c1c2'};
+      leaf:'387451',tip:'86a357',clay:'b56747',water:'82baba',chrome:'b6c1c2',china:'f6f5f1',amber:'5a3216',paper:'f4f1ea'};
     draw(i,u);
     if(grow&&k>4)for(const p of pieces)for(const f of ['translation','scale'])p[f]=p[f].map(v=>v*[.9,1.12,1.06][k-5]);
     // A lamp that stands gives its light from under its bulb: lampAt is that height above its foot, in mm.
@@ -323,35 +323,92 @@ series('Kitchen','tea trolley','cabinet',(i,u)=>{
 function bowl(x,y,z,d,h,m='ceramic'){
   lathe(m,x,y,z,[[0,0],[d*.31,0],[d*.45,h*.45],[d*.5,h],[d*.45,h],[d*.39,h*.5],[d*.27,h*.18],[0,h*.18]]);
 }
-function tap(x,y,z,h){
-  disc('metal',x,y+h/2,z,28,h);
-  box('metal',x,y+h,z+84,28,28,195);
-  disc('metal',x,y+h-20,z+166,29,40);
+// Bathrooms. China is glazed, so its curves have to be true: every profile here turns in small steps.
+function basin(x,y,z,d,h){
+  const r=d/2,skin=[[0,0],[r*.5,0],[r*.57,h*.05],[r*.75,h*.25],[r*.91,h*.55],[r*.985,h*.85],[r,h*.97],[r-3,h],[r-8,h],[r-12,h*.96],[r*.97-12,h*.8],[r*.87-12,h*.5],[r*.68-12,h*.27],[r*.42-10,h*.17],[r*.2,h*.15],[0,h*.15]];
+  lathe('china',x,y,z,skin,32);
+  disc('chrome',x,y+h*.15+2,z,44,5);
+}
+function pipe(m,points,d){
+  part(new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p))),12,d/2,8),m,0,0,0,1,1,1);
+}
+function tap(x,y,z,h,far=145){
+  disc('metal',x,y+4,z,52,8);
+  disc('metal',x,y+h/2,z,34,h);
+  disc('metal',x,y+h+9,z,36,14);
+  box('metal',x,y+h+22,z+24,14,8,76,-.12);
+  pipe('metal',[[x,y+h*.76,z],[x,y+h*.85,z+far*.35],[x,y+h*.85,z+far*.75],[x,y+h*.7,z+far]],21);
+}
+function bottle(x,y,z){
+  lathe('amber',x,y,z,[[0,0],[27,0],[30,4],[30,108],[26,118],[13,124],[13,132],[0,132]],24);
+  disc('paper',x,y+58,z,61,54);
+  disc('dark',x,y+143,z,20,22);
+  box('dark',x+12,y+162,z,46,8,12);
+}
+// A towel over a rung: down to the front it lies on the ladder, which leans back by lean, and behind it hangs free.
+function drape(m,x,y,z,w,front,back,lean){
+  const t=11,r=22,path=[];
+  for(let k=0;k<=8;k++)path.push([-front*(1-k/8),1,front*(1-k/8)*lean]);
+  for(let k=1;k<8;k++)path.push([r*sin(Math.PI*k/8),cos(Math.PI*k/8),0]);
+  for(let k=0;k<=6;k++)path.push([-back*k/6,-1,0]);
+  const across=10,P=[],I=[],row=2*path.length;
+  for(let a=0;a<=across;a++){
+    const u=a/across-.5;
+    for(const out of [t,0])for(const [h,side,shift] of path){
+      const fold=5*sin(a*2.1)*Math.min(1,Math.max(0,-h)/200);
+      P.push(x+u*w,y+h+(h>0?out*h/r:0),z+shift+side*(r+out)+fold);
+    }
+  }
+  const quad=(a,b,c,d)=>I.push(a,b,c,a,c,d),n=path.length;
+  for(let a=0;a<across;a++)for(let k=0;k<n-1;k++){
+    const p=a*row+k,q=p+row;
+    quad(p,q,q+1,p+1);quad(p+n,p+n+1,q+n+1,q+n);
+  }
+  for(const k of [0,n-1])for(let a=0;a<across;a++){const p=a*row+k,q=p+row;k?quad(p,q,q+n,p+n):quad(p,p+n,q+n,q);}
+  for(const a of [0,across])for(let k=0;k<n-1;k++){const p=a*row+k;a?quad(p,p+n,p+n+1,p+1):quad(p,p+1,p+n+1,p+n);}
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();
+  part(g,m,0,0,0,1,1,1);
 }
 series('Bathroom','wash stand','basin',(i,u)=>{
   const w=760+205*u;
   casework(i,w,520,690,2+i%2,2,'closed');
-  box('stone',0,707,0,w+40,34,565);
+  pad('stone',0,707,0,w+40,34,565);
   for(const x of u>2?[-w/4,w/4]:[0]){
-    bowl(x,724,48,411,142);
+    basin(x,724,48,411,136);
     tap(x,724,-207,235);
   }
+  bottle(u>2?0:-w/2+75,724,-150);
 });
 series('Bathroom','soaking tub','box',(i,u)=>{
-  const w=1510+92*u,h=540+24*u;
-  lathe('ceramic',0,0,0,[[0,0],[.34,0],[.46,h*.37],[.5,h-15],[.49,h],[.456,h],[.41,h*.37],[.32,90],[0,90]],32);
-  pieces.at(-1).scale=[w/1000,.001,.73+u*.04];
-  disc('chrome',w*.24,94,0,58,7);
-  tap(0,0,-410-u*20,h+185);
+  const w=1510+92*u,h=540+24*u,deep=.73+u*.04;
+  const skin=[[0,0],[.31,0],[.335,6],[.35,20],[.385,h*.18],[.425,h*.42],[.46,h*.7],[.485,h*.9],[.496,h-26],[.5,h-13],[.497,h-4],[.49,h],[.476,h],[.468,h-4],[.462,h-14],[.45,h*.86],[.43,h*.66],[.4,h*.42],[.37,h*.27],[.33,118],[.28,100],[.2,93],[0,90]];
+  lathe('china',0,0,0,skin,48);
+  pieces.at(-1).scale=[w/1000,.001,deep];
+  disc('chrome',w*.24,94,0,62,7);
+  disc('chrome',w*.437,h*.75,0,58,7,58,0,0,Math.PI/2-.16);
+  // the tap stands on the floor behind the tub, with a hand shower beside its spout
+  const z=-(w*deep/2+70),top=h+185;
+  disc('metal',0,6,z,110,12);
+  disc('metal',0,top/2,z,34,top);
+  pipe('metal',[[0,top-14,z],[0,top+8,z+60],[0,top+4,z+150],[0,top-40,z+205]],27);
+  box('metal',0,top-120,z,190,30,30);
+  for(const a of signs)disc('metal',a*95,top-120,z,40,34,40,0,0,Math.PI/2);
+  rod('metal',[62,top-96,z+22],[62,top+118,z+22],22);
+  pipe('metal',[[62,top-96,z+22],[80,top-260,z+30],[52,top-330,z+34],[20,top-230,z+26],[12,top-130,z+16]],9);
 });
 series('Bathroom','towel ladder','box',(i,u)=>{
-  const w=420+40*u,h=1300+u*140;
-  for(const a of signs)rod('wood',[a*w/2,0,110],[a*w/2,h,-110],42);
-  for(let j=1;j<=4+i;j++){
-    const f=j/(5+i),z=110-220*f;
-    box('wood',0,h*f,z,w,34,26);
-    if(j===3+i)pad('cloth',0,h*f-200,z+57,w*.76,435,65,-.14);
+  const w=420+40*u,h=1300+u*140,n=4+i;
+  for(const a of signs)rod('wood',[a*w/2,0,110],[a*w/2,h,-110],38);
+  const at=j=>[h*j/(n+1),110-220*j/(n+1)];
+  for(let j=1;j<=n;j++){
+    const [y,z]=at(j);
+    rod('wood',[-w/2,y,z],[w/2,y,z],26);
   }
+  const hang=(m,j,wide,long,x=0)=>{const [y,z]=at(j);drape(m,x,y,z,wide,Math.min(long,y-60),Math.min(long*.7,y-90),220/h);};
+  const long=470+u*24,low=n-Math.ceil((long+40)/(h/(n+1)));   // the small one hangs below the end of the large one
+  hang('cloth',n,w*.74,long);
+  if(low>1)hang('accent',low,w*.5,300,-w*.1);
 });
 
 series('Outdoor','sun lounger','bench',(i,u)=>{

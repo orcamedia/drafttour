@@ -313,8 +313,9 @@ class Studio:
 
     def light_check(self):
         """What is missing to make light, and what light the saved plan has."""
-        state = bake.light(model.load(self.project / 'plan.yaml', self.project), self.project, False, 1)[0]
-        return dict(missing=bake.missing(), light='ready' if state else 'old' if (self.project / 'light').is_dir() else 'none')
+        m = model.load(self.project / 'plan.yaml', self.project)
+        state = bake.light(m, self.project, False, 1)[0]
+        return dict(missing=bake.missing(), light='day' if bake.no_night(m, state) else 'ready' if state else 'old' if (self.project / 'light').is_dir() else 'none')
 
     def make_light(self, body):
         """Work out the realistic light of the saved plan in Blender."""
@@ -344,7 +345,7 @@ class Studio:
         samples = rays[by == render.PHOTO]
         m = model.parse(model.read_yaml(job['draft']), Path('draft.yaml'), self.project)
         rooms, project = [room] if room else [], self.project
-        render.cameras(m, rooms, kind != 'pano', kind != 'still', width, samples)        # an unknown room is refused at once
+        render.check(m, rooms, kind != 'pano', kind != 'still', width, samples)          # an unknown room is refused at once. Where each camera stands is found in the job: it takes a while
         if render.missing():
             raise StudioError(render.missing())
 

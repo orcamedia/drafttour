@@ -4,6 +4,7 @@ import copy
 import hashlib
 import io
 import json
+import math
 import os
 import shutil
 from pathlib import Path
@@ -91,6 +92,212 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#read-exposure')).to_have_text('109%')
             page.click('#undo')
             expect(page.locator('#read-exposure')).to_have_text('108%')
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_light_for_the_night(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            home = Path(folder)
+            m = model.load(root / 'projects/_starter/plan.yaml')
+            editor.write(m, home / 'editor.html')
+            web.write(m, home / 'tour.html')
+            browser = launch(runtime, drawn=True)
+            page = browser.new_page(viewport=dict(width=1280, height=850))
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.set_content((home / 'editor.html').read_text(encoding='utf-8'))
+            page.click('#browseLighting')
+            page.check('#bakeNight')
+            page.click('#preset-Sunset')                   # a preset keeps the choice
+            expect(page.locator('#bakeNight')).to_be_checked()
+            self.assertIs(yaml.safe_load(page.evaluate('yaml()'))['lighting']['night'], True)
+            page.uncheck('#bakeNight')
+            self.assertNotIn('night', yaml.safe_load(page.evaluate('yaml()'))['lighting'])
+
+            # The viewer with light that was not made in Blender: even, bright by day and dim by night.
+            page.goto((home / 'tour.html').as_uri())
+            page.evaluate('window.tourReady')
+            corners, more = page.evaluate("""() => { const P = PLAN.floors[0], items = ownItems(P.items, P.doors, P.doorH, P.palette);
+                return [buildScene(THREE, {...P, items}).parts.reduce((n, p) => n + p.geo.attributes.position.count, 0),
+                        buildThings(THREE, P, MODELS, {}).reduce((n, t) => n + t.p.n, 0)]; }""")
+
+            def even(name, level):
+                def picture(side):
+                    out = io.BytesIO()
+                    Image.new('RGB', (side, side), (level,) * 3).save(out, 'PNG')
+                    return 'data:image/png;base64,' + base64.b64encode(out.getvalue()).decode()
+                light = dict(key='test', top=3.2, n=corners, small=picture(int(corners ** .5) + 1), **{k: picture(64) for k in ('atlas', 'floor', 'ceil')})
+                if more: light |= dict(m=more, things=picture(int(more ** .5) + 1))
+                return f'const {name}=[{json.dumps(light)}];'
+            shown = lambda: ImageOps.grayscale(Image.open(io.BytesIO(base64.b64decode(page.evaluate('window.__view.roomPhoto(0)').split(',')[1])))).resize((1, 1)).getpixel((0, 0))
+            for light, both in ((even('LIGHT', 150), False), (even('LIGHT', 150) + even('NIGHT', 60), True)):
+                web.write(m, home / 'baked.html', light)
+                page.goto((home / 'baked.html').as_uri())
+                page.evaluate('window.tourReady')
+                self.assertEqual(page.locator('#timeOfDay').is_visible(), both)
+            page.select_option('#quality', 'high')
+            day = shown()
+            page.click('#viewNight')
+            expect(page.locator('#viewNight')).to_have_attribute('aria-pressed', 'true')
+            page.wait_for_function('window.__view.night()')
+            self.assertLess(shown(), day - 30)
+            page.evaluate("for (const id of ['viewDay', 'viewNight', 'viewDay']) document.getElementById(id).click()")     # the last one counts
+            page.wait_for_function('!window.__view.night()')
+            page.wait_for_timeout(500)
+            self.assertAlmostEqual(shown(), day, delta=1)
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_the_person(self):
+        """Someone who walks with the visitor: the camera stands behind them, or in their eyes where there is no room."""
+        room = dict(name='Room', ceiling=2700, outline=[[0, 0], [6000, 0], [6000, 6000], [0, 6000]],
+                    walls=[[0, 0, 6000, 150], [0, 150, 150, 6000], [5850, 150, 6000, 6000], [150, 5850, 5850, 6000]],
+                    rooms=[dict(name='Room', rects=[[150, 150, 5850, 5850]], stand=[3000, 3000], look=[3000, 150])], items=[])
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            tour, errors = Path(folder) / 'tour.html', []
+            web.write(model.parse(room, Path(folder) / 'plan.yaml'), tour)
+            browser = launch(runtime, drawn=True)
+            for renderer in ('webgl', 'webgpu'):
+                with self.subTest(renderer=renderer):
+                    context = browser.new_context(viewport=dict(width=900, height=800))
+                    page = context.new_page()
+                    page.on('pageerror', lambda error: errors.append(str(error)))
+                    url = tour.as_uri() + ('?renderer=webgl' if renderer == 'webgl' else '')
+                    page.goto(url)
+                    page.evaluate('window.tourReady')
+                    person = lambda: page.evaluate('__view.person()')
+                    self.assertFalse(person()['on'])
+                    page.evaluate('__view.stand(3000,3000);__view.face(3000,150,0)')
+                    page.wait_for_timeout(500)
+                    alone = page.locator('#c').screenshot()
+                    page.check('#tPerson')
+                    page.wait_for_timeout(500)
+                    self.assertTrue(person()['shown'])
+                    self.assertGreater(person()['back'], 2)
+                    self.assertNotEqual(page.locator('#c').screenshot(), alone)
+                    # they walk with the keys, also right after the box was ticked, and face the way they go
+                    start = person()['at']
+                    page.keyboard.down('d')
+                    page.wait_for_function('__view.person().at[0]>%f && __view.person().pace>.5' % (start[0] + .8))
+                    page.keyboard.up('d')
+                    self.assertAlmostEqual(math.sin(person()['heading']), 1, delta=.1)
+                    page.wait_for_function('__view.person().pace===0')
+                    page.evaluate('__view.stand(3000,5500);__view.face(3000,150,0)')   # their back to the wall
+                    page.wait_for_function('!__view.person().shown')
+                    page.reload()                                                       # the browser remembers them
+                    page.evaluate('window.tourReady')
+                    self.assertTrue(page.is_checked('#tPerson') and person()['on'])
+                    page.uncheck('#tPerson')
+                    self.assertFalse(person()['on'])
+                    context.close()
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_basin_and_its_mirror(self):
+        """Studio chooses what a basin is, and its mirror shows the room the right way up in both renderers."""
+        root = Path(__file__).resolve().parents[1]
+        start = root / 'projects/_starter/plan.yaml'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html, tour = Path(folder) / 'editor.html', Path(folder) / 'tour.html'
+            editor.write(model.load(start), html)
+            browser = launch(runtime, drawn=True)
+            errors = []
+            page = browser.new_page(viewport={'width': 1440, 'height': 900})
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.set_content(html.read_text(encoding='utf-8'))
+            page.set_default_timeout(10000)
+            basin = lambda: page.evaluate("(({at,...o})=>o)(plan.items.find(i=>i.type==='basin'))")
+            page.evaluate("selected='items-'+plan.items.findIndex(i=>i.type==='basin');refresh()")
+            expect(page.locator('#basinMirror')).to_have_value('square')
+            expect(page.locator('#basinLights')).to_have_count(0)
+            page.select_option('#basinDesign', 'vanity')
+            self.assertEqual(basin(), dict(type='basin', design='vanity'))
+            expect(page.locator('#basinMirror')).to_have_value('arched')
+            page.uncheck('#basinLights')
+            page.select_option('#basinMirror', 'square')
+            self.assertEqual(basin(), dict(type='basin', design='vanity', mirror='square', wall_lights=False))
+            model.parse(yaml.safe_load(page.evaluate('planYaml()')), start)
+            page.select_option('#basinDesign', 'washbasin')
+            self.assertEqual(basin(), dict(type='basin'))
+            page.close()
+
+            # a green floor and a red ceiling: a mirror that is upside down shows them the other way round
+            room = dict(name='Bath', ceiling=2700, outline=[[0, 0], [4000, 0], [4000, 4000], [0, 4000]], palette=dict(floor='#00ff00', ceil='#ff0000', tile='#00ff00'),
+                        walls=[[0, 0, 4000, 150], [0, 150, 150, 4000], [3850, 150, 4000, 4000], [150, 3850, 3850, 4000]],
+                        rooms=[dict(name='Bath', rects=[[150, 150, 3850, 3850]], stand=[2000, 1200], look=[2000, 150])],
+                        items=[dict(type='basin', at=[1400, 150, 2600, 600])])
+            web.write(model.parse(room, Path(folder) / 'plan.yaml'), tour)
+            for renderer in ('webgl', 'webgpu'):
+                with self.subTest(renderer=renderer):
+                    page = browser.new_page(viewport=dict(width=900, height=800))
+                    page.on('pageerror', lambda error: errors.append(str(error)))
+                    page.goto(tour.as_uri() + ('?renderer=webgl' if renderer == 'webgl' else ''))
+                    page.evaluate('window.tourReady')
+                    self.assertEqual(page.evaluate('__view.mirrors()'), 0)      # plain in the overview
+                    page.evaluate('__view.stand(2000,1300);__view.face(2000,150,0)')
+                    page.click('#bMap')                                         # the map would cover the floor in the mirror
+                    page.wait_for_function('__view.mirrors()===1')
+                    page.wait_for_timeout(500)
+                    shot = Image.open(io.BytesIO(page.locator('#c').screenshot())).convert('RGB')
+                    # how much greener than red each row is, down the middle of the mirror
+                    rows = [sum(shot.getpixel((x, y))[1] - shot.getpixel((x, y))[0] for x in range(shot.width // 2 - 15, shot.width // 2 + 15)) / 30 for y in range(shot.height)]
+                    self.assertGreater(rows.index(max(rows[:shot.height * 7 // 8])), rows.index(min(rows[:shot.height * 7 // 8])))
+                    page.evaluate('__view.face(2000,3800,0)')
+                    page.wait_for_function('__view.mirrors()===0')              # behind the visitor
+                    page.close()
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_tour_controls(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'tour.html'
+            web.write(model.load(root / 'projects/_starter/plan.yaml'), html)
+            browser = launch(runtime, drawn=True)
+            errors = []
+
+            def show(**how):
+                page = browser.new_page(**how)
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                page.goto(html.as_uri())
+                page.evaluate('window.tourReady')
+                return page
+            page = show(viewport=dict(width=1100, height=760))
+            unnamed = page.evaluate("[...document.querySelectorAll('button, input, select, summary')].filter(e => !e.hidden && !e.getAttribute('aria-label') && !e.textContent.trim() && !e.closest('label')).map(e => e.id)")
+            self.assertEqual(unnamed, [])                  # an icon says what it does
+            self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), 1100)
+            pins = page.locator('.pin:visible')
+            self.assertGreater(pins.count(), 0)
+            page.uncheck('#tLab')
+            expect(pins).to_have_count(0)
+            page.focus('#tLab')
+            page.keyboard.press('Space')
+            expect(page.locator('#tLab')).to_be_checked()
+            page.click('#mWalk')
+            expect(page.locator('#tDim')).to_be_hidden()   # nothing to see of it inside
+            page.click('#bMap')
+            expect(page.locator('#map')).to_be_hidden()
+            expect(page.locator('#where')).to_be_visible()
+            page.reload()                                  # the choice is kept
+            page.evaluate('window.tourReady')
+            page.click('#mWalk')
+            expect(page.locator('#map')).to_be_hidden()
+            page.click('#bMap')
+            expect(page.locator('#map')).to_be_visible()
+            page.close()
+            for width in (320, 390):
+                phone = show(viewport=dict(width=width, height=700), has_touch=True, is_mobile=True)
+                self.assertLessEqual(phone.evaluate('document.documentElement.scrollWidth'), width)
+                boxes = [b.bounding_box() for b in phone.locator('footer .ib, #room').all() if b.is_visible()]
+                self.assertTrue(all(b['x'] >= 0 and b['x'] + b['width'] <= width for b in boxes))
+                for i, a in enumerate(boxes):
+                    for b in boxes[i + 1:]:
+                        self.assertTrue(a['x'] + a['width'] <= b['x'] + 1 or b['x'] + b['width'] <= a['x'] + 1 or a['y'] + a['height'] <= b['y'] + 1 or b['y'] + b['height'] <= a['y'] + 1, (a, b))
+                phone.tap('#tLow')
+                expect(phone.locator('#say')).to_have_text('Low walls on')
+                expect(phone.locator('#say')).to_have_text('')
+                phone.close()
             self.assertEqual(errors, [])
             browser.close()
 

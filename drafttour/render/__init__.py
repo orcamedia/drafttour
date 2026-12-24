@@ -31,7 +31,8 @@ class RenderError(Exception):
     pass
 
 
-def cameras(m, rooms, still, panorama, width, samples):
+def check(m, rooms, still, panorama, width, samples):
+    """Refuse what cannot be drawn: no kind of picture, a wrong size, a room the plan does not have. It takes no time, so it can be asked before the work begins."""
     if not still and not panorama:
         raise RenderError('Choose a still, a panorama or both.')
     if not 160 <= width <= 4096 or width % 2 or not 1 <= samples <= 4096:
@@ -40,6 +41,11 @@ def cameras(m, rooms, still, panorama, width, samples):
     missing = set(rooms) - names
     if missing:
         raise RenderError(f'Unknown room {sorted(missing)[0]!r}. Available rooms: {", ".join(sorted(names))}')
+
+
+def cameras(m, rooms, still, panorama, width, samples):
+    """Where the camera of each picture stands and looks. Finding the best corner of a room takes a moment, more so with many rooms."""
+    check(m, rooms, still, panorama, width, samples)
     shots = []
     index = 0
     for floor in m.floors:

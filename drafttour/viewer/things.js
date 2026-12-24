@@ -63,7 +63,7 @@ function hobBoxes(kind, w, l) { // on a worktop at 900, in its middle: plate, bu
   return out;
 }
 // How a whole run is finished: { bare: fronts without a bar, plinth: its height, lights: strips of light under the wall units, top: a board this high above the wall and tall cabinets }
-const runLook = i => i.handles === 'channel' || i.plinth || i.under_lights || i.top_panel || i.fronts?.plinth ? { bare: i.handles === 'channel', plinth: i.plinth || 100, lights: !!i.under_lights, top: i.top_panel || 0 } : null;
+const runLook = i => i.handles === 'channel' || i.plinth || i.under_lights || i.top_panel || i.fronts?.plinth/*wood*/ || i.wood || i.handles === 'brass'/*endWood*/ ? { bare: i.handles === 'channel', plinth: i.plinth || 100, lights: !!i.under_lights, top: i.top_panel || 0/*wood*/, brass: i.handles === 'brass'/*endWood*/ } : null;
 const GAP = 24; // between a front without a bar and what is above it, so that fingers fit in
 function cabinetBoxes(cabinet) {
   const { name, w, h, l, fronts, with: extra, bare, plinth: kick = 100, lights, cap, niche, drawers } = cabinet;
@@ -74,7 +74,10 @@ function cabinetBoxes(cabinet) {
   const out = [], x = w / 2, z = l / 2, put = (mat, a, b, c, d, e, f) => out.push([mat, a, b, c, d, e, f]);
   const n = name === 'drawer_unit' ? fronts || 3 : fronts || (w > 500 ? 2 : 1);
   const door = (a, b, c, d, pull) => { if (bare) { if (pull === 'top') d -= GAP; pull = ''; } put('char', a + 1.5, b - 1.5, c + 1.5, d - 1.5, z - 21, z - 2);
-    if (pull === 'top') put('black', a + 20, b - 20, d - 12, d - .5, z - 20, z); if (pull === 'bottom') put('black', a + 20, b - 20, c + .5, c + 12, z - 20, z);
+/*wood*/    if (cabinet.brass && pull) { const m = (a + b) / 2, e = Math.min(80, (b - a) * .3), u = b > x - 1 && n > 1 ? a + 32 : b - 32, y = pull === 'top' ? d - 42 : c + 36, q = Math.min(300, (d - c) * .4), v = c < 600 ? d - 60 - q : c + 60; // short bars on two feet
+      if (pull === 'side') { put('brass', u - 6, u + 6, v, v + q, z + 14, z + 26); for (const k of [v + 25, v + q - 37]) put('brass', u - 5, u + 5, k, k + 12, z - 2, z + 14); }
+      else { put('brass', m - e, m + e, y, y + 12, z + 14, z + 26); for (const k of [m - e + 15, m + e - 27]) put('brass', k, k + 12, y + 1, y + 11, z - 2, z + 14); } return; }
+/*endWood*/    if (pull === 'top') put('black', a + 20, b - 20, d - 12, d - .5, z - 20, z); if (pull === 'bottom') put('black', a + 20, b - 20, c + .5, c + 12, z - 20, z);
     if (pull === 'side') { const u = pull && b > x - 1 && n > 1 ? a + 12 : b - 12; put('black', u - 6, u + 6, c + 20, d - 20, z - 20, z); } };
   const doors = (c, d, pull) => { for (let i = 0; i < n; i++) door(-x + w * i / n, -x + w * (i + 1) / n, c, d, pull); };
   if (name === 'wall_filler' || name === 'side_panel') { put('char', -x, x, 0, h, -z, z - 2); return out; }
@@ -124,7 +127,7 @@ function appliance(T, parts, name) { // the model without its cabinet
     if (!stay.length) return null; const g = new T.BufferGeometry(); for (const [key, v] of Object.entries(a)) g.setAttribute(key, new T.BufferAttribute(Float32Array.from([...at.keys()].flatMap(i => Array.from({ length: v.itemSize }, (_, j) => v.array[i * v.itemSize + j]))), v.itemSize));
     g.setIndex(new T.BufferAttribute(Uint16Array.from(stay), 1)); return { geo: g, p: { ...q.p, n: at.size } }; }).filter(Boolean);
 }
-const CABINET_LOOK = { plinth: { c: '#1b1b1c', r: .45, dye: 'plinth', tone: 1 }, char: { c: '#3b3a38', r: .5, dye: 'char', tone: 1 }, stone: { c: '#d3cabd', r: .3, dye: 'stone', tone: 1 }, black: { c: '#1b1b1c', r: .45 }, light: { c: '#dfe9ee', r: .3 },
+const CABINET_LOOK = { /*wood*/brass: { c: '#c3a063', r: .28, m: .7 }, /*endWood*/plinth: { c: '#1b1b1c', r: .45, dye: 'plinth', tone: 1 }, char: { c: '#3b3a38', r: .5, dye: 'char', tone: 1 }, stone: { c: '#d3cabd', r: .3, dye: 'stone', tone: 1 }, black: { c: '#1b1b1c', r: .45 }, light: { c: '#dfe9ee', r: .3 },
   steel: { c: '#b9bbbd', r: .32, m: .85 }, gloss: { c: '#0f1012', r: .12 }, satin: { c: '#141517', r: .6 }, // satin: large black doors. Shinier ones reflect the dark floor as a black half
   mark: { c: '#8f9296', r: .4 }, glow: { c: '#fff1d9', r: .75, diffuser: 1 }, pane: { c: '#dfeef0', r: .05, clear: .22 } }; // clear: how much of a pane you see
 function cabinetParts(T, cabinet) { // one piece for each material, with the fields that a piece of a model has
@@ -135,7 +138,8 @@ function cabinetParts(T, cabinet) { // one piece for each material, with the fie
   return Object.entries(sorted).map(([mat, list]) => { const g = new T.BufferGeometry(), first = []; let n = 0; for (const q of list) { first.push(n); n += q.attributes.position.count; }
     for (const [key, w] of [['position', 3], ['normal', 3], ['uv', 2]]) { const a = new Float32Array(n * w); list.forEach((q, i) => a.set(q.attributes[key].array, first[i] * w)); g.setAttribute(key, new T.BufferAttribute(a, w)); }
     g.setIndex(new T.BufferAttribute(Uint16Array.from(list.flatMap((q, i) => Array.from(q.index.array, v => v + first[i]))), 1));
-    return { geo: g, p: { n, m: 0, mean: look[mat].c, ...look[mat] } }; });
+/*wood*/    if (mat === 'char') { const { position: P, normal: N, uv: U } = g.attributes; list.forEach((q, i) => { for (let k = first[i]; k < first[i] + q.attributes.position.count; k++) { const up = Math.abs(N.getY(k)) > .5; U.setXY(k, P.getX(k) + (up || Math.abs(N.getX(k)) < .5 ? 0 : P.getZ(k)) + i * .37, (up ? P.getZ(k) : P.getY(k)) + i * .61); } }); } // in metres, each board from another place of the wood
+/*endWood*/    return { geo: g, p: { n, m: 0, mean: look[mat].c, ...look[mat] } }; });
 }
 // Runs joined around a corner, and what is one piece along a whole run: the worktop, the splashback and the back of a free side.
 // The runs of an item, each with its place from the item's middle and its quarter turn. Mirrors legs() in cabinets.py.
@@ -255,7 +259,7 @@ function rowPlaced(i, MODELS, most = Infinity, look = null) { // units side by s
       const k = TALL_UNITS.includes(name) ? tallK : y >= 1.5 ? wallK : ownK;
     const at = (name, l, y, more) => ({ name, x: (x0 + wide / 2) / 1000, y, z: (l * k - i.l) / 2000, front: y >= 1.5 && !more?.over ? 'wall' : TALL_UNITS.includes(name) || more?.over ? 'tall' : 'base', ...more });
     const closed = over => over || ['wall_unit', 'wall_filler', 'tall_unit', 'side_panel'].includes(name) || name === 'tall_oven' && !(made?.height > HIGH + 1); // reaches the board above the cabinets
-    const drawn = (name, h, y, over) => { const c = { name, w: wide, h, l: DRAWN[name] || own(name, made), fronts: made?.fronts, with: over ? undefined : made?.with, ...look, ...(look?.top && closed(over) && { cap: look.top }), ...(!over && made?.niche && { niche: made.niche }), ...(!over && made?.drawers && { drawers: made.drawers }) }; return at(name, c.l, y, { over, name: `${name} ${wide} ${h} ${c.fronts || ''} ${c.with || ''}${DRAWN[name] ? '' : ` ${c.l}`}${look ? ` ${look.bare} ${look.plinth} ${look.lights} ${c.cap || 0}` : ''} ${c.niche || ''} ${c.drawers || ''}`, cabinet: c, s: [1, 1, k] }); };
+    const drawn = (name, h, y, over) => { const c = { name, w: wide, h, l: DRAWN[name] || own(name, made), fronts: made?.fronts, with: over ? undefined : made?.with, ...look, ...(look?.top && closed(over) && { cap: look.top }), ...(!over && made?.niche && { niche: made.niche }), ...(!over && made?.drawers && { drawers: made.drawers }) }; return at(name, c.l, y, { over, name: `${name} ${wide} ${h} ${c.fronts || ''} ${c.with || ''}${DRAWN[name] ? '' : ` ${c.l}`}${look ? ` ${look.bare} ${look.plinth} ${look.lights} ${c.cap || 0}${look.brass ? ' brass' : ''}` : ''} ${c.niche || ''} ${c.drawers || ''}`, cabinet: c, s: [1, 1, k] }); };
     if (made?.with && name === 'fridge') return [drawn(name, FRIDGE[1], y), ...(made.height > FRIDGE[1] + 1 ? [drawn('cupboard', made.height - FRIDGE[1], FRIDGE[1] / 1000, true)] : [])];
     if (made && DRAWN[name]) return [drawn(name, made.height || (name === 'wall_unit' || name === 'wall_filler' ? 720 : HIGH), y)];
     const [w, h, deepest] = MODELS[name].size, l = own(name, made), shell = look && SHELLS[name], piece = at(name, l, y, { s: [wide / w, 1, k * l / deepest], ...((shell || made?.with) && { name: name + (shell ? ' appliance' : '') + (made?.with ? ' black' : ''), only: name, bareModel: !!shell, black: !!made?.with }) });
@@ -269,7 +273,7 @@ function buildThings(T, PLAN, MODELS, ready = {}) {
   return PLAN.items.filter(i => i.model || i.units).flatMap(i => placed(i, MODELS).flatMap(({ name, x, y, z, s, front, cabinet, only, bareModel, black, r = 0, bare }) => {
     const a = i.turn * Math.PI / 2 - (i.angle || 0) * Math.PI / 180, c = Math.cos(a), n = Math.sin(a);
     const matrix = new T.Matrix4().makeRotationY(a + r).multiply(new T.Matrix4().makeScale(...s)).setPosition(i.x / 1000 + x * c + z * n, (i.above_floor || 0) / 1000 + y, i.d / 1000 - x * n + z * c);
-    const hue = front && i.fronts, top = hue && (front === 'splashback' && hue.splashback || hue.worktop), own = hue ? { ...PLAN.palette, ...(hue[front] && { char: hue[front] }), ...(top && { stone: top }), ...(hue.plinth && { plinth: hue.plinth }) } : PLAN.palette, look = hue ? `${name} ${hue[front] || ''} ${top || ''}${hue.plinth ? ' ' + hue.plinth : ''}` : name; // a run can have colours of its own
-    return (ready[name] ||= cabinet ? cabinetParts(T, cabinet) : only ? (q => black ? blackened(q) : q)(bareModel ? appliance(T, modelParts(T, MODELS[only]), only) : modelParts(T, MODELS[only])) : modelParts(T, MODELS[name])).map(({ geo, p }, k) => bare && p.dye === 'stone' ? null : ({ g: i.added ? 'style' : 'base', name: look, k, p: dyed(p, own), geo, matrix })).filter(Boolean); }));
+    const hue = front && i.fronts, top = hue && (front === 'splashback' && hue.splashback || hue.worktop), own = hue ? { ...PLAN.palette, ...(hue[front] && { char: hue[front] }), ...(top && { stone: top }), ...(hue.plinth && { plinth: hue.plinth }) } : PLAN.palette, look = /*wood*/(i.wood ? 'wood ' : '') + /*endWood*/(hue ? `${name} ${hue[front] || ''} ${top || ''}${hue.plinth ? ' ' + hue.plinth : ''}` : name); // a run can have colours of its own
+    return (ready[name] ||= cabinet ? cabinetParts(T, cabinet) : only ? (q => black ? blackened(q) : q)(bareModel ? appliance(T, modelParts(T, MODELS[only]), only) : modelParts(T, MODELS[only])) : modelParts(T, MODELS[name])).map(({ geo, p }, k) => bare && p.dye === 'stone' ? null : ({ g: i.added ? 'style' : 'base', name: look, k, p: /*wood*/i.wood && cabinet && p.dye === 'char' ? { ...dyed(p, own), grain: 1 } : /*endWood*/dyed(p, own), geo, matrix })).filter(Boolean); }));
 }
 if (typeof module !== 'undefined') module.exports = { islandHood, cabinetBoxes, cabinetLegs, cabinetRing, cabinetJoinery, cabinetLights, slabPart, placed, inflate, unpack, shape, modelNames, ownItems, modelParts, buildThings };

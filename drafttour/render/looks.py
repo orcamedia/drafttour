@@ -22,7 +22,7 @@ BASE = 238 / 255                                           # a tone of 1 as it i
 # kind: metres of one repeat, depth of the relief in mm, how rough it is from 0 (a mirror) to 1 (chalk), how much it shines at a
 # flat angle as cloth does, and how much its colour wanders over a large surface, so that the repeats do not show
 SPEC = dict(
-    wood=(2, .5, .48, 0, .03), grain=(1, .06, .5, 0, .02), tile=(.6, 1.2, .28, 0, 0), marble=(1.5, 0, .2, 0, .02), stone=(.5, 0, .3, 0, .02),
+    wood=(2, .5, .48, 0, .03), grain=(1, .06, .5, 0, .02), tile=(.6, 1.2, .28, 0, 0), handmade=(1, .8, .16, 0, 0), marble=(1.5, 0, .2, 0, .02), stone=(.5, 0, .3, 0, .02),
     plaster=(1, .1, .8, 0, 0), concrete=(2, .7, .9, 0, .03), carpet=(.45, 3, 1, .5, .03), weave=(.32, 1.5, .95, .3, .03), fabric=(.1, .45, .95, .4, .03),
     linen=(.064, .25, .95, .3, .03), leather=(.2, .25, .5, 0, .03), stripes=(.24, 0, .85, 0, 0), lattice=(.3, 0, .85, 0, 0), grasscloth=(.6, .3, .9, .15, .02),
     leaves=(.9, 0, .85, 0, 0))
@@ -82,6 +82,23 @@ def _tile(noise, rng):
     tone = (1 - .3 * grout) * (1 + .012 * noise(60) + .008 * noise(1))
     height = (1 - grout) * (.92 - .2 * edge + .05 * noise(120)) + grout * (.12 + .05 * noise(1.5))
     return tone, height, 1 + .06 * noise(80) + 1.6 * grout
+
+
+def _handmade(noise, rng):
+    """Glazed tiles made by hand, 16 across and 4 up: no two have the same tone, the glaze lies thicker at one end, and each sits a little askew in pale grout."""
+    y, x = np.indices((N, N))
+    w, h = N // 16, N // 4
+    u, v = x % w, y % h
+    d = np.minimum(np.minimum(u, w - 1 - u), np.minimum(v, h - 1 - v))       # pixels to the edge of the tile
+    grout = np.clip(1 - (d - .5) / 1.5, 0, 1)
+    edge = np.clip(1 - (d - 2) / 6, 0, 1) ** 2
+
+    def each(spread):                                      # a number for every tile
+        return rng.normal(0, spread, (4, 16))[y // h, x // w]
+    across, up = (u + .5) / w - .5, (v + .5) / h - .5
+    glaze = .96 + each(.035) + each(.03) * up + .012 * noise(40)
+    height = (1 - grout) * (.78 - .22 * edge + each(.07) * across + each(.07) * up + .05 * noise(50)) + grout * .1
+    return glaze * (1 - grout) + 1.06 * grout, height, 1 + .1 * noise(60) + 4 * grout
 
 
 def _marble(noise, rng):
@@ -180,7 +197,7 @@ def _leaves(noise, rng):
     return tone * (1 + .006 * noise(1)), None, None
 
 
-MADE = dict(wood=_wood, grain=_grain, tile=_tile, marble=_marble, stone=_stone, plaster=_plaster, concrete=_concrete, carpet=_carpet,
+MADE = dict(wood=_wood, grain=_grain, tile=_tile, handmade=_handmade, marble=_marble, stone=_stone, plaster=_plaster, concrete=_concrete, carpet=_carpet,
             weave=lambda n, r: _woven(n, r, 64, 0, 0), fabric=lambda n, r: _woven(n, r, 64, .06, .012), linen=lambda n, r: _woven(n, r, 64, .3, .03),
             leather=_leather, stripes=_stripes, lattice=_lattice, grasscloth=_grasscloth, leaves=_leaves)
 

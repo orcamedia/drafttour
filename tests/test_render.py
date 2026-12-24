@@ -102,6 +102,11 @@ class RoomViews(unittest.TestCase):
         for room, width, samples in [('missing', 640, 4), ('Hall', 641, 4), ('Hall', 640, 0), ('Hall', 640, 5000)]:
             with self.assertRaises(render.RenderError):
                 render.cameras(self.house, [room], True, True, width, samples)
+        # Studio asks this before the work begins. It must not go looking for the best corner of every room: that takes seconds on a slow computer
+        with patch.object(view, 'compose', side_effect=AssertionError('no camera is needed yet')):
+            render.check(self.house, ['Hall'], True, True, 640, 4)
+            with self.assertRaisesRegex(render.RenderError, "Unknown room 'missing'"):
+                render.check(self.house, ['missing'], True, True, 640, 4)
 
     def test_the_camera_backs_into_a_corner(self):
         m = flat()

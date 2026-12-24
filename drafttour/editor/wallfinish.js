@@ -161,7 +161,7 @@ function wallFinishData(cap=Infinity){
     const pattern=f.pattern??(kind==='wallpaper'&&!f.image?'stripes':undefined);
     const d={kind,color,rough,deep:Math.max(deep,f.glow?WALL_FINISH.glow:0),runs};
     if(WALL_FINISH.flat.includes(kind)&&kind!=='paint') d.finish={kind:f.image?'custom':pattern||kind,color,
-      scale:f.scale??(pattern?WALL_FINISH.patterns[pattern]:f.image?1:repeat),rotation:f.rotation??(kind==='wood'?90:0),...(f.image?{image:f.image}:{})};
+      scale:f.scale??(pattern?(kind==='tile'?WALL_FINISH.tiles:WALL_FINISH.patterns)[pattern]:f.image?1:repeat),rotation:f.rotation??(kind==='wood'?90:0),...(f.image?{image:f.image}:{})};
     if(glows.length) d.glow=glows;
     return d;
   });
@@ -204,6 +204,7 @@ function wallFinishFields(o){
   const pick=(id,list,now)=>'<select id="'+id+'">'+list.map(([v,text])=>'<option value="'+escapeText(v)+'"'+(v===now?' selected':'')+'>'+escapeText(text)+'</option>').join('')+'</select>';
   $('fields').innerHTML='<label>Finish'+pick('wfKind',Object.entries(WALL_FINISH.kinds).map(([k,v])=>[k,v[0]]),kind)+'</label>'+
     (kind==='wallpaper'?'<label>Pattern'+pick('wfPattern',[...Object.keys(WALL_FINISH.patterns).map(k=>[k,title(k)]),...(f.image?[['','Its own picture']]:[])],f.image?'':f.pattern||'stripes')+'</label>':'')+
+    (kind==='tile'?'<label>Pattern'+pick('wfPattern',[['','Square'],...Object.keys(WALL_FINISH.tiles).map(k=>[k,title(k)])],f.pattern||'')+'</label>':'')+
     '<label>Colour<input id="wfColor" type="color" value="'+escapeText(f.color||colour)+'"></label>'+
     '<div class="serviceGrid">'+number('From the floor','wfFrom',f.from??0)+number('Up to','wfTo',f.to??M.ceil)+'</div>'+
     (f.line?'<div class="serviceGrid">'+f.line.map((n,i)=>number(['X','Y','End X','End Y'][i],'wf'+i,n)).join('')+'</div>'+
@@ -221,9 +222,10 @@ function wallFinishFields(o){
   };
   if($('wfPattern')) $('wfPattern').onchange=()=>{
     const {image,...rest}=own(), pattern=$('wfPattern').value;
-    if(!pattern) return;                                   // its own picture stays
-    wallFinishLast={...wallFinishLast,kind:'wallpaper',pattern};
-    update({...rest,pattern});
+    if(!pattern&&kind==='wallpaper') return;               // its own picture stays
+    const {pattern:was,scale,...plain}=rest;               // the repeat was that of the other pattern
+    wallFinishLast={...wallFinishLast,kind,pattern:pattern||undefined};
+    update(pattern?{...(kind==='tile'?plain:rest),pattern}:plain);
   };
   $('wfColor').onchange=()=>{wallFinishLast={kind,...wallFinishLast,color:$('wfColor').value};update({...own(),color:$('wfColor').value});};
   for(const id of ['wfFrom','wfTo']) $(id).onchange=()=>{

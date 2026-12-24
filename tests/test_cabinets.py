@@ -72,7 +72,7 @@ class Cabinets(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr[-800:]); self.assertEqual(json.loads(r.stdout), dict(bad=[], steel=[True, True, False, False]))
 
     def test_finish_settings(self):
-        for text, change in (('handles must be bar or channel', dict(handles='knob')), ('plinth must be from 60 to 200', dict(plinth=300)), ('under_lights must be true', dict(under_lights='yes')), ('tall_depth is for a run with', dict(tall_depth=650))):
+        for text, change in (('handles must be one of bar, channel, brass', dict(handles='knob')), ('plinth must be from 60 to 200', dict(plinth=300)), ('under_lights must be true', dict(under_lights='yes')), ('wood must be true', dict(wood='oak')), ('tall_depth is for a run with', dict(tall_depth=650))):
             with self.subTest(text=text), self.assertRaisesRegex(model.PlanError, text): self.plan(**change)
         with self.assertRaisesRegex(model.PlanError, 'plinth is for a list of units'): model.parse(dict(name='x', outline=[[0, 0], [4000, 0], [4000, 4000], [0, 4000]], walls=[[0, 0, 4000, 100]], rooms=[dict(name='Room', rects=[[0, 100, 4000, 4000]])], items=[dict(type='kitchen', at=[0, 0, 600, 600], plinth=120)]), EXAMPLE)
 

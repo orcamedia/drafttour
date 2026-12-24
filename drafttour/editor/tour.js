@@ -73,7 +73,7 @@ function tourData(){
     const tour=(all.tour?.length?all.tour:names).filter(n=>names.includes(n));
     const extent=bounds(floors.flatMap(f=>[f.extent.slice(0,2),f.extent.slice(2)]));
     return {name:all.name,X,Y,extent,floors,tour:tour.length?tour:names,
-      start:startOf(0),sun:all.sun||defaultSun,lighting:planLighting(),accent:all.accent||'#0a5fd0'};
+      start:startOf(0),sun:all.sun||defaultSun,lighting:planLighting(),accent:all.accent||'#6f4a37'};
   }finally{({floor,M,plan,obstacles}=saved);}
 }
 
@@ -94,7 +94,7 @@ function offlineTour(){
     'models.js':'const MODELS='+modelScript(modelsUsed)+';','light.js':'const LIGHT=null;'};
   const mark=brandNow(), firm=escapeText(mark.firm||''), logo=mark.logo||'';
   const labels={NAME:escapeText(data.name),AREA:escapeText(all.area||'Interactive tour'),ACCENT:data.accent,
-    ACCENT_DARK:all.accent_dark||'#7db4ff',NOTES:'<li>Generated from the edited floor plan. Check measurements on site.</li>',
+    ACCENT_DARK:all.accent_dark||'#cfa587',NOTES:'<li>Generated from the edited floor plan. Check measurements on site.</li>',
     BRAND:firm||logo?`<p class="brand">${logo?`<img src="${logo}" alt="">`:''}${firm?`<span>${firm}</span>`:''}</p>`:'',
     DISCLAIMER:mark.disclaimer?`<p class="disclaimer">${escapeText(mark.disclaimer)}</p>`:''};
   // Replace trusted template slots in one pass so user text cannot introduce slots.

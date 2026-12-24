@@ -87,3 +87,54 @@ class LightingTests(unittest.TestCase):
                     self.assertIsNone(bake.light(m, Path(folder), False, 1)[0])
             m.sun = [1, 2, 3]
             self.assertIsNone(bake.light(m, Path(folder), False, 1)[0])
+
+    def test_night_has_light_of_its_own(self):
+        path = Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml'
+        m = model.load(path)
+        m.lighting = dict(lamps=0)
+        ran = []
+
+        def simulate(plan, key, samples, shapes, job, title):
+            ran.append((title, json.loads(plan)))
+            return 'const LIGHT=' + json.dumps(dict(key=key)) + ';\\n'
+
+        with tempfile.TemporaryDirectory() as folder, patch.object(bake, 'run', simulate):
+            project = Path(folder)
+            day = bake.light(m, project, True, 1)[0]
+            m.lighting['night'] = True
+            text, said = bake.light(m, project, False, 1)
+            self.assertEqual(text, day)                    # the day keeps its light, and the tour goes without the night
+            self.assertIn('Night: not worked out', said)
+            self.assertTrue(bake.no_night(m, text))
+            text = bake.light(m, project, True, 1)[0]      # only the night is worked out
+            self.assertEqual([title for title, _ in ran], [m.title, 'Night'])
+            self.assertEqual(ran[1][1]['lighting'], dict(direct=0, sky=.02, warmth=0, softness=0, lamps=1, night=1))
+            self.assertTrue(text.startswith(day) and 'const NIGHT=[{' in text)
+            self.assertFalse(bake.no_night(m, text))
+            self.assertEqual(sorted(p.name for p in (project / 'light').iterdir()), ['light-night.js', 'light.js'])
+            m.sun = [1, 2, 3]
+            bake.light(m, project, True, 1)                # the sun does not reach the night
+            self.assertEqual([title for title, _ in ran], [m.title, 'Night', m.title])
+            m.lighting['lamps'] = .5
+            bake.light(m, project, True, 1)
+            self.assertEqual(ran[-1][1]['lighting']['lamps'], .5)
+            self.assertEqual(len(ran), 5)
+            del m.lighting['night']
+            self.assertNotIn('NIGHT', bake.light(m, project, False, 1)[0])
+
+    def test_night_is_yes_or_no(self):
+        path = Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml'
+        raw = yaml.safe_load(path.read_text(encoding='utf-8'))
+        raw['lighting'] = dict(night=True)
+        self.assertIs(model.parse(raw, path).lighting['night'], True)
+        raw['lighting'] = dict(night=1)
+        with self.assertRaisesRegex(model.PlanError, 'night must be true or false'):
+            model.parse(raw, path)
+
+    def test_night_sky_is_dark_blue(self):
+        sun, sky = SimpleNamespace(data=SimpleNamespace()), SimpleNamespace(inputs=[SimpleNamespace(), SimpleNamespace()])
+        set_daylight(sun, sky, dict(sun=[0, 1, 0], lighting=dict(bake.NIGHT, lamps=1, night=1)), Mock())
+        self.assertEqual(sun.data.energy, 0)
+        red, _, blue, _ = sky.inputs[0].default_value
+        self.assertGreater(blue, 3 * red)
+        self.assertLess(sky.inputs[1].default_value, .1)

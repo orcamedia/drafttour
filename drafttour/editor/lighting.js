@@ -20,6 +20,8 @@ function sunVector(bearing,altitude){
   const a=bearing*Math.PI/180,h=altitude*Math.PI/180;
   return [Math.sin(a)*Math.cos(h),Math.sin(h),-Math.cos(a)*Math.cos(h)].map(v=>+v.toFixed(6));
 }
+// A preset sets the six values. Whether the finished tour also gets light for the night stays as it was.
+const presetLighting=values=>({...Object.fromEntries(Object.keys(lightDefaults).map((k,i)=>[k,values[i]])),...(all.lighting?.night?{night:true}:{})});
 function planLighting(){
   const settings=all.lighting||{};
   if(settings.lamps===undefined && (all.floors||[all]).some(f=>f.items?.some(i=>DATA.catalog[i.model]?.lampWatts))){
@@ -49,6 +51,7 @@ function syncLighting(){
     $('light-'+key).value=value;
     $('read-'+key).textContent=value+(key in angles?'°':'%');
   }
+  $('bakeNight').checked=!!s.night;
   $('sunCompass').style.transform='rotate('+angles.bearing+'deg)';
   for(const [name,[bearing,altitude,...values]] of Object.entries(lightPresets)){
     const active=bearing===angles.bearing&&altitude===angles.altitude&&Object.keys(lightDefaults).every((k,i)=>s[k]===values[i]);
@@ -97,7 +100,7 @@ function setupLighting(){
   for(const [name,[bearing,altitude,...values]] of Object.entries(lightPresets)){
     $('preset-'+name).onclick=()=>changeLight(()=>{
       all.sun=sunVector(bearing,altitude);
-      all.lighting=Object.fromEntries(Object.keys(lightDefaults).map((k,i)=>[k,values[i]]));
+      all.lighting=presetLighting(values);
     });
   }
   $('lightControls').innerHTML=Object.entries(lightFields).map(([key,[label,min,max]])=>
@@ -112,6 +115,10 @@ function setupLighting(){
     },input);
     input.onchange=input.onblur=()=>{lightGesture=null;};
   }
+  $('bakeNight').onchange=()=>changeLight(()=>{
+    const {night,...rest}=all.lighting||{};
+    all.lighting=$('bakeNight').checked?{...rest,night:true}:rest;
+  });
   $('resetLighting').onclick=()=>changeLight(()=>{
     for(const key of ['lighting','sun']){
       if(!sheetModel&&raw[key]) all[key]=structuredClone(raw[key]);
