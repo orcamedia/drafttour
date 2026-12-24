@@ -2,10 +2,11 @@
 const ceilingWays={right:[0,1],left:[0,-1],down:[1,1],up:[1,-1]};
 const headRoom=1850;
 const ceilingLow=(planes,[x,y])=>Math.min(...planes.map(([a,b,c])=>a+b*x+c*y));
-function ceilingPlanes(room){ // null without one, [] when open to the floor above
+const openToSky=room=>room.ceiling==='sky';               // a terrace or a yard: nothing over it
+function ceilingPlanes(room){ // null without one, [] when open to the floor above or to the sky
   const o=room.ceiling;
   if(o===undefined) return null;
-  if(o==='open') return [];
+  if(o==='open'||o==='sky') return [];
   if(typeof o==='number') return [[o,0,0]];
   const over=o.over||bounds(roomRings(room).flat()), k=o.ridge==='across'?1:0;
   const ways=o.rise?[[ceilingWays[o.rise],1]]:[[[k,1],2],[[k,-1],2]];
@@ -69,7 +70,7 @@ const tallRooms=level=>level.rooms.map(room=>({room,planes:ceilingPlanes(room)})
 // Height of the ceiling over a point on this floor. An open room reaches up to the ceiling above it.
 function ceilingOver(p,i=floor){
   const o=tallRooms(planAt(i)).find(o=>inRoom(o.room,p));
-  return !o?models[i].ceil:o.planes.length?ceilingLow(o.planes,p):models[i+1]?models[i+1].y-models[i].y+ceilingOver(p,i+1):models[i].ceil;
+  return !o||openToSky(o.room)?models[i].ceil:o.planes.length?ceilingLow(o.planes,p):models[i+1]?models[i+1].y-models[i].y+ceilingOver(p,i+1):models[i].ceil;
 }
 function guardRails(room,level,m){ // railings around an opening, where there is floor beside it and no wall
   const walls=[...level.walls.filter(Array.isArray).map(([x,y,b,d])=>[[x-80,y-80],[b+80,y-80],[b+80,d+80],[x-80,d+80]]),
@@ -80,36 +81,52 @@ function guardRails(room,level,m){ // railings around an opening, where there is
     return gapTo(a,b)>150&&!walls.some(r=>insideRing(r,mid))&&!holes.some(r=>insideRing(r,[mid[0]-n[0]*20,mid[1]-n[1]*20]));
   }).map(([a,b])=>[...a,...b].map(Math.round));
 }
+// What a room open to the sky leaves open: itself, and on to the edge of the building where it stops just short of it.
+function skyRings(room,outline){
+  const rings=roomRings(room), n=outline.length, out=[...rings];
+  for(const ring of rings) ring.forEach((p,k)=>{
+    const q=ring[(k+1)%ring.length], l=gapTo(p,q);
+    for(let i=0;i<n&&l>=1;i++){
+      const a=outline[i], b=outline[(i+1)%n], L=gapTo(a,b), u=L<1?[1,0]:[(b[0]-a[0])/L,(b[1]-a[1])/L], off=[p,q].map(v=>Math.abs((v[0]-a[0])*u[1]-(v[1]-a[1])*u[0]));
+      if(L<1||Math.abs((q[0]-p[0])*u[1]-(q[1]-p[1])*u[0])/l>.02||Math.max(...off)>DATA.railings.near||Math.max(...off)<1) continue;
+      const foot=v=>{const t=Math.min(L,Math.max(0,(v[0]-a[0])*u[0]+(v[1]-a[1])*u[1]));return [a[0]+u[0]*t,a[1]+u[1]*t];};
+      out.push([p,q,foot(q),foot(p)]);
+    }
+  });
+  return out;
+}
 // Bring the ceilings and the openings between floors up to date with the plan. A floor that did not change keeps what the build made.
-const ceilingText=new WeakMap();
-const ceilingKey=i=>{const l=planAt(i),u=i?planAt(i-1):null,f=q=>q.rooms.filter(r=>r.ceiling!==undefined).map(r=>[r.ceiling,roomRings(r)]);return JSON.stringify([f(l),u&&f(u).filter(r=>r[0]==='open'),l.outline,l.walls,models[i].stairs.map(s=>s.hole),i&&models[i-1].stairs.map(s=>s.hole),models[i].y]);};
+const ceilingText=new WeakMap(), skySeen=new WeakMap();     // skySeen: floors whose roof or slab was cut for a room open to the sky
+const ceilingKey=i=>{const l=planAt(i),u=i?planAt(i-1):null,f=q=>q.rooms.filter(r=>r.ceiling!==undefined).map(r=>[r.ceiling,roomRings(r)]);return JSON.stringify([f(l),u&&f(u).filter(r=>r[0]==='open'||r[0]==='sky'),l.outline,l.walls,models[i].stairs.map(s=>s.hole),i&&models[i-1].stairs.map(s=>s.hole),models[i].y]);};
 function syncCeilings(){
   models.forEach((m,i)=>{
     const key=ceilingKey(i);
     if(ceilingText.get(m)===key) return;
-    const first=!ceilingText.has(m)&&DATA.models.includes(m);
+    const first=!ceilingText.has(m)&&DATA.models.includes(m), level=planAt(i), below=i?planAt(i-1).rooms.filter(openToSky):[], skies=level.rooms.some(openToSky)||below.length>0, hadSky=skySeen.get(m);
     ceilingText.set(m,key);
+    skySeen.set(m,skies);
     if(first) return;
-    const level=planAt(i), rooms=tallRooms(level), tall=rooms.filter(o=>o.planes.length), under=i?tallRooms(planAt(i-1)).filter(o=>!o.planes.length):[], had=m.tops||m.open||m.voids.some(v=>v.open);
-    if(!rooms.length&&!under.length&&!had) return;
+    const rooms=tallRooms(level), tall=rooms.filter(o=>o.planes.length), under=i?tallRooms(planAt(i-1)).filter(o=>!o.planes.length&&!openToSky(o.room)):[], had=m.tops||m.open||m.voids.some(v=>v.open);
+    if(!rooms.length&&!under.length&&!had&&!skies&&!hadSky) return;
     const rings=list=>list.flatMap(o=>roomRings(o.room));
     m.tops=tall.flatMap(({room,planes})=>combineRings(roomRings(room),[]).flatMap(([ring])=>planes.map((p,k)=>({plane:p,ring:planes[1]?ringUnder(ring,p,planes[1-k]):ring})).filter(o=>o.ring).map(({plane,ring})=>({polys:[[ring]],plane}))));
     m.caps=[];
     m.rises=tall.flatMap(o=>ceilingFaces(o.room,o.planes,tall.filter(q=>q!==o),m.ceil));
-    m.open=rooms.filter(o=>!o.planes.length&&models[i+1]).map(({room})=>({polys:combineRings(roomRings(room),[]),rise:models[i+1].y-m.y,top:models[i+1].y-m.y+models[i+1].ceil}));
-    m.roof=combineRings([m.outline],[...m.stairs.map(s=>s.hole),...rings(rooms)]);
+    m.open=rooms.filter(o=>!o.planes.length&&models[i+1]&&!openToSky(o.room)).map(({room})=>({polys:combineRings(roomRings(room),[]),rise:models[i+1].y-m.y,top:models[i+1].y-m.y+models[i+1].ceil}));
+    m.roof=combineRings([m.outline],[...m.stairs.map(s=>s.hole),...rooms.flatMap(o=>openToSky(o.room)?skyRings(o.room,m.outline):roomRings(o.room))]);
     if(!m.tops.length){delete m.tops;delete m.caps;delete m.rises;}
     if(!m.open.length) delete m.open;
     m.voids=m.voids.filter(v=>!v.open);
     const closed=m.voids;
     for(const {room} of under){const rails=guardRails(room,level,{voids:closed});roomRings(room).forEach((ring,k)=>m.voids=[...m.voids,{ring,rails:k?[]:rails,open:1}]);}
     m.floor=combineRings([m.outline],m.voids.map(v=>v.ring));
-    if(i){const lower=models[i-1].outline,drop=m.slab?.drop??m.y-models[i-1].y-models[i-1].ceil;m.slab={drop,over:combineRings([m.outline],[lower]),polys:combineRings([m.outline,lower],m.voids.map(v=>v.ring))};}
+    if(i){const lower=models[i-1].outline,drop=m.slab?.drop??m.y-models[i-1].y-models[i-1].ceil;m.slab={drop,over:combineRings([m.outline],[lower]),polys:combineRings([m.outline,lower],[...m.voids.map(v=>v.ring),...below.flatMap(r=>skyRings(r,lower))])};}
   });
 }
 function hangFittings(){ // lamps follow the ceiling above them
   const shafts=liftsOn(), clear=f=>!shafts.some(({at:[x,y,b,d]})=>f.at?f.at[0]>x&&f.at[0]<b&&f.at[1]>y&&f.at[1]<d:overlaps([Math.min(f.line[0],f.line[2])-1,Math.min(f.line[1],f.line[3])-1,Math.max(f.line[0],f.line[2])+1,Math.max(f.line[1],f.line[3])+1],[x,y,b,d]));
-  const lights=plan.fittings?.map(({along,...f})=>({...exposedSizes(f.type,f.form),...f,...(along==='down'?{v:1}:{})}))??M.fittings;
+  const outside=plan.rooms.filter(openToSky), under=f=>outside.some(r=>inRoom(r,f.at?f.at.slice(0,2):[(f.line[0]+f.line[2])/2,(f.line[1]+f.line[3])/2]));
+  const lights=plan.fittings?.map(({along,...f})=>({...exposedSizes(f.type,f.form),...f,...(along==='down'?{v:1}:{})}))??M.fittings.filter(f=>!under(f));     // the lights the build chose need a ceiling
   return underLed(lights.filter(clear).map(f=>{
     const spots=f.line?[f.line.slice(0,2),f.line.slice(2)]:f.at.length===2?[f.at]:[f.at.slice(0,2),f.at.slice(2)], {top,...rest}=f, now=tenth(Math.min(...spots.map(p=>ceilingOver(p))));
     return now===M.ceil?rest:{...rest,top:now,...(f.type==='pendant'?{height:Math.min(f.height??1950,now-150)}:{})};
@@ -132,18 +149,18 @@ function underLed(lights){
 // Places where the ceiling is too low to walk under.
 const lowPlaces=()=>tallRooms(plan).flatMap(({room,planes})=>roomRings(room).flatMap(ring=>planes.map(p=>ringUnder(ring,p,[headRoom,0,0])).filter(Boolean)));
 // The walls of an open room between this floor's ceiling and the one above, for the walk on this floor.
-const openShafts=()=>tallRooms(plan).filter(o=>!o.planes.length&&models[floor+1]).flatMap(({room})=>{const top=models[floor+1].y-M.y+models[floor+1].ceil;return ceilingFaces(room,[[top,0,0]],[],M.ceil);});
+const openShafts=()=>tallRooms(plan).filter(o=>!o.planes.length&&models[floor+1]&&!openToSky(o.room)).flatMap(({room})=>{const top=models[floor+1].y-M.y+models[floor+1].ceil;return ceilingFaces(room,[[top,0,0]],[],M.ceil);});
 
 // ---------- settings of the selected room
-const ceilingKind=o=>o===undefined?'floor':o==='open'?'open':typeof o==='number'?'flat':o.rise?'rise':'ridge';
+const ceilingKind=o=>o===undefined?'floor':o==='open'?'open':o==='sky'?'sky':typeof o==='number'?'flat':o.rise?'rise':'ridge';
 function ceilingNote(room){
   const o=room.ceiling, kind=ceilingKind(o);
-  return kind==='floor'?'':kind==='open'?'open to the floor above':kind==='flat'?'ceiling '+o:'ceiling '+o.low+' to '+o.high+(o.rise?' '+{up:'↑',down:'↓',left:'←',right:'→'}[o.rise]:o.ridge==='across'?' ↔ ridge':' ↕ ridge');
+  return kind==='floor'?'':kind==='open'?'open to the floor above':kind==='sky'?'open to the sky':kind==='flat'?'ceiling '+o:'ceiling '+o.low+' to '+o.high+(o.rise?' '+{up:'↑',down:'↓',left:'←',right:'→'}[o.rise]:o.ridge==='across'?' ↔ ridge':' ↕ ridge');
 }
 function ceilingFields(room){
   const o=room.ceiling,kind=ceilingKind(o),option=(v,text,now)=>`<option value="${v}"${v===now?' selected':''}>${text}</option>`;
   const field=(id,text,v)=>`<label>${text}<input type="number" id="${id}" value="${v}"></label>`;
-  return '<label>Ceiling<select id="c-kind">'+[['floor',`As the floor · ${M.ceil} mm`],['flat','Own height'],['rise','One slope'],['ridge','Two slopes with a ridge'],...(models[floor+1]||kind==='open'?[['open','Open to the floor above']]:[])].map(([v,t])=>option(v,t,kind)).join('')+'</select></label>'+
+  return '<label>Ceiling<select id="c-kind">'+[['floor',`As the floor · ${M.ceil} mm`],['flat','Own height'],['rise','One slope'],['ridge','Two slopes with a ridge'],...(models[floor+1]||kind==='open'?[['open','Open to the floor above']]:[]),['sky','Open to the sky']].map(([v,t])=>option(v,t,kind)).join('')+'</select></label>'+
     (kind==='flat'?field('c-flat','Height',o):kind==='rise'||kind==='ridge'?'<div class="row">'+field('c-low','Lowest',o.low)+field('c-high','Highest',o.high)+'</div><label>'+(kind==='rise'?'Goes up to the':'Ridge runs')+'<select id="c-way">'+
       (kind==='rise'?[['up','Top of the plan'],['right','Right'],['down','Bottom of the plan'],['left','Left']]:[['across','Left to right'],['down','Top to bottom']]).map(([v,t])=>option(v,t,o.rise||o.ridge)).join('')+'</select></label>':'');
 }
@@ -153,6 +170,7 @@ function setCeiling(i,value){ // returns what is wrong, or nothing
   if(value?.low!==undefined&&(!ok(value.low)||!ok(value.high)||value.low<200||value.high<=value.low||value.high<headRoom)) return 'The highest point must be above the lowest, and at least '+headRoom+' mm';
   const {ceiling,...rest}=plan.rooms[i], top=typeof value==='number'?value:value?.high, next=models[floor+1];
   const room=value===undefined?rest:{...rest,ceiling:value}, above=next&&roomRings(room).some(r=>combineRings([r],[]).some(([q])=>q.some(p=>insideRing(next.outline,p))));
+  if(value==='sky'&&above) return 'The floor above lies over this room · Choose "Open to the floor above", or draw the floor above around it';
   if(top&&above&&top>next.y-M.y-50) return 'That reaches into the floor above. Choose "Open to the floor above", or stay under '+(next.y-M.y-50)+' mm';
   if(value==='open'&&roomRings(room).some(r=>combineRings([r],[next.outline]).some(([q])=>ringArea(q)>.005))) return 'The floor above does not reach over this whole room. Give the height instead';
   plan.rooms[i]=room;
@@ -169,7 +187,7 @@ function wireCeiling(o){
     };
   };
   const now=o.room.ceiling, next=models[floor+1], most=next?next.y-M.y-60:Infinity, high=Math.max(Math.min(M.ceil+900,most),headRoom), low=Math.min(M.ceil,high-300,2400);
-  change('c-kind',el=>({floor:undefined,open:'open',flat:M.ceil+300<most?M.ceil+300:M.ceil-300,rise:{low,high,rise:'up'},ridge:{low,high,ridge:'across'}})[el.value]);
+  change('c-kind',el=>({floor:undefined,open:'open',sky:'sky',flat:M.ceil+300<most?M.ceil+300:M.ceil-300,rise:{low,high,rise:'up'},ridge:{low,high,ridge:'across'}})[el.value]);
   change('c-flat',el=>el.valueAsNumber);
   change('c-low',el=>({...now,low:el.valueAsNumber}));
   change('c-high',el=>({...now,high:el.valueAsNumber}));

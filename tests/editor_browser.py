@@ -3537,6 +3537,113 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_balconies_layer(self):
+        """A room becomes a balcony with a railing on its open sides, its railing and its sky are chosen, and a railing is drawn by hand."""
+        raw = dict(name='Balconies', ceiling=2700, outline=[[0, 0], [12000, 0], [12000, 6000], [9000, 9000], [0, 9000]],
+                   walls=[[0, 0, 12000, 150], [0, 0, 150, 6000], [11850, 0, 12000, 6000], [0, 5850, 12000, 6000], [2950, 6000, 3050, 9000], [8000, 150, 8100, 5850]],
+                   doors=[dict(at=[5000, 0, 5900, 150], hinge='left', swing='down', outside=True), dict(at=[1000, 5850, 1900, 6000], hinge='left', swing='up'),
+                          dict(at=[7000, 5850, 7900, 6000], hinge='left', swing='up'), dict(at=[8000, 2500, 8100, 3400], hinge='top', swing='left')],
+                   rooms=[dict(name='Living', rects=[[150, 150, 8000, 5850]]), dict(name='Front', rects=[[100, 6000, 2950, 8900]]),
+                          dict(name='Loggia', shape=[[3050, 6000], [11850, 6000], [9000, 8850], [3050, 8850]]), dict(name='Nook', rects=[[8100, 150, 11850, 5850]])])
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            start, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            start.write_text(yaml.safe_dump(raw, sort_keys=False), encoding='utf-8')
+            editor.write(model.load(start), html)
+            browser = launch(runtime, drawn=True)
+            page = browser.new_page(viewport={'width': 1440, 'height': 900})
+            errors = []
+            page.on('pageerror', errors.append)
+            page.set_content(html.read_text(encoding='utf-8'))
+            page.set_default_timeout(5000)
+            at = lambda x, y: page.evaluate('([x,y])=>{const m=drawing.getScreenCTM();return [m.a*x+m.e,m.d*y+m.f];}', [x, y])
+            room = lambda i: page.evaluate('i=>plan.rooms[i]', i)
+            def drag(a, b):
+                page.mouse.move(*a); page.mouse.down(); page.mouse.move((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, steps=3); page.mouse.move(*b, steps=3); page.mouse.up()
+            def built():
+                m = model.parse(copy.deepcopy(yaml.safe_load(page.evaluate('planYaml()'))), start)
+                return m, [(r.type, r.height, [[round(v) for v in p] for p in r.path]) for r in m.railings]
+
+            page.click('#layer-railings')
+            expect(page.locator('#heading')).to_have_text('Balconies and railings')
+            expect(page.locator('#rlCount')).to_have_text('No balconies or railings on this floor')
+            page.click('#rl-deck')
+            page.mouse.click(*at(1500, 7500))
+            self.assertEqual(room(1), dict(name='Front', rects=[[100, 6000, 2950, 8900]], balcony='glass'))
+            expect(page.locator('#hint')).to_have_text('Front is a balcony · Choose its railing in the panel')
+            expect(page.locator('#selection')).to_have_text('5830 mm of railing along its open sides')      # it stops 100 mm short of the edge, and its railing turns the corner
+            expect(page.locator('#objects option:checked')).to_have_text('Front · Glass')
+            self.assertEqual(page.evaluate('railingData()'), [dict(type='glass', height=1100, path=[[2950, 8940], [60, 8940], [60, 6000]])])
+
+            page.select_option('#rlType', 'bars')
+            expect(page.locator('#hint')).to_have_text('Front has a railing of upright bars')
+            page.fill('#rlHeight', '2000'); page.press('#rlHeight', 'Enter')
+            expect(page.locator('#hint')).to_have_text('A railing is from 300 to 1500 mm high')
+            page.fill('#rlHeight', '1000'); page.press('#rlHeight', 'Enter')
+            page.check('#rlSky')
+            expect(page.locator('#hint')).to_have_text('Front is open to the sky')
+            self.assertEqual(room(1), dict(name='Front', rects=[[100, 6000, 2950, 8900]], balcony='bars', railing_height=1000, ceiling='sky'))
+            self.assertLess(page.evaluate('M.roof.flat().reduce((n,ring)=>n+ringArea(ring),0)'), page.evaluate('ringArea(M.outline)') - 8)       # the roof is open over it, out to the edge
+            page.click('#undo')
+            self.assertNotIn('ceiling', room(1))
+            self.assertAlmostEqual(page.evaluate('M.roof.flat().reduce((n,ring)=>n+ringArea(ring),0)'), page.evaluate('ringArea(M.outline)'), places=3)
+            page.click('#redo')
+
+            page.click('#rl-deck')
+            page.mouse.click(*at(10000, 3000))               # the nook has walls all around
+            expect(page.locator('#hint')).to_have_text('Nook is a balcony, but none of its sides is open at the edge of the building · Draw a railing along it')
+            expect(page.locator('#selection')).to_have_text('None of its sides is open at the edge of the building · Draw a railing along it')
+            self.assertEqual(room(3)['balcony'], 'bars')      # the railing that was chosen last
+            page.click('#remove')
+            expect(page.locator('#hint')).to_have_text('Nook is a room indoors again')
+            self.assertEqual(room(3), dict(name='Nook', rects=[[8100, 150, 11850, 5850]]))
+            page.click('#rl-deck')
+            page.mouse.click(*at(6000, 7500))
+            page.select_option('#rlType', 'parapet_glass')
+            expect(page.locator('#rlCount')).to_have_text('2 balconies · 15.9 m of railing')
+
+            page.click('#rl-draw')
+            page.mouse.click(*at(1000, 3000))
+            expect(page.locator('#rlPrompt')).to_have_text('Tap the other end of the railing')
+            page.mouse.click(*at(1100, 3050))
+            expect(page.locator('#rlPrompt')).to_have_text('Tap the other end further away.')
+            page.mouse.click(*at(4000, 3100))                # nearly straight is straight
+            self.assertEqual(page.evaluate('plan.railings'), [dict(line=[1000, 3000, 4000, 3000], type='parapet_glass')])
+            expect(page.locator('#objects option:checked')).to_have_text('Railing 1 · Low wall with glass · 3000 mm')
+            drag(at(4000, 3000), at(4000, 4000))             # an end
+            self.assertEqual(page.evaluate('plan.railings[0].line'), [1000, 3000, 4000, 4000])
+            drag(at(2500, 3500), at(2500, 3000))             # the whole of it
+            self.assertEqual(page.evaluate('plan.railings[0].line'), [1000, 2500, 4000, 3500])
+            drag(at(1000, 2500), at(-900, 2500))             # not out of the building
+            self.assertTrue(0 <= page.evaluate('plan.railings[0].line[0]') < 1000)
+            page.fill('#rl0', '1000'); page.press('#rl0', 'Enter')
+            page.fill('#rl3', '2500'); page.press('#rl3', 'Enter')
+            page.fill('#rl2', '20000'); page.press('#rl2', 'Enter')
+            expect(page.locator('#hint')).to_have_text('Keep the railing inside the building')
+            page.select_option('#rlType', 'rails')
+            page.fill('#rlHeight', '900'); page.press('#rlHeight', 'Enter')
+            self.assertEqual(page.evaluate('plan.railings'), [dict(line=[1000, 2500, 4000, 2500], type='rails', height=900)])
+
+            m, made = built()
+            self.assertEqual(m.warnings, [])
+            self.assertEqual(made, [('bars', 1000, [[2950, 8940], [60, 8940], [60, 6000]]), ('parapet_glass', 1100, [[11915, 6000], [8975, 8940], [3050, 8940]]), ('rails', 900, [[1000, 2500], [4000, 2500]])])
+            self.assertEqual([[r['type'], r['height'], [[round(v) for v in p] for p in r['path']]] for r in page.evaluate('railingData()')], [list(r) for r in made])       # the draft shows what the build makes
+            self.assertEqual(page.evaluate('obstacles=walkObstacles(),[canStand(2500,2550),canStand(2500,3100),canStand(300,7500),canStand(60,7500)]'), [False, True, True, False])
+            self.assertEqual([r['tile'] for r in page.evaluate('tourData().floors[0].rooms')], [False, True, True, False])
+
+            page.click('#layer-rooms')                        # the ceiling of the room says so too
+            page.select_option('#objects', 'room-1-0')
+            expect(page.locator('#c-kind')).to_have_value('sky')
+            page.click('#layer-railings')
+            page.select_option('#objects', 'rail-0')
+            page.keyboard.press('Delete')
+            self.assertEqual(page.evaluate('plan.railings'), [])
+            expect(page.locator('#hint')).to_have_text('Railing 1 is deleted')
+            page.set_default_timeout(30000)                    # the first picture of Walk takes a slow machine more than five seconds
+            page.click('#walk')
+            page.wait_for_function('walking && !walkTimer')
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_room_details(self):
         """A room is renamed, given a short name and given tiles in the Rooms panel."""
         root = Path(__file__).resolve().parents[1]

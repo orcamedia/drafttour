@@ -403,6 +403,7 @@ function movedPlan(level,dx,dy){
   for(const key of ['doors','windows','hoods','items','labels','stairs','lifts','services','fittings']) each(key,o=>({...o,...(o.at?{at:at(o.at)}:{}),...(o.line?{line:slide(o.line,dx,dy)}:{}),...(key==='labels'&&o.to?{to:by(o.to)}:{})}));
   each('partitions',o=>partitionWith(o,...[o.line.slice(0,2),o.line.slice(2)].map(by),gapsOf(o)));
   each('cladding',points=>points.map(by));
+  each('railings',o=>({...o,...(o.line?{line:slide(o.line,dx,dy)}:{}),...(o.path?{path:o.path.map(by)}:{})}));
   each('rooms',r=>({...r,...(r.rects?{rects:r.rects.map(at)}:{}),...(r.shape?{shape:r.shape.map(by)}:{}),...(r.ceiling?.over?{ceiling:{...r.ceiling,over:at(r.ceiling.over)}}:{}),...Object.fromEntries(['pin','stand','look'].filter(k=>r[k]).map(k=>[k,by(r[k])]))}));
   each('dimensions',o=>{
     if(o.between) return {...o,between:slide(o.between,dx,dy)};

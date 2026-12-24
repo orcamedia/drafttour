@@ -10,14 +10,14 @@ from ezdxf.addons.drawing.matplotlib import MatplotlibBackend
 from ezdxf.addons.drawing.config import BackgroundPolicy, Configuration
 from ezdxf.fonts import fonts
 from ezdxf.enums import TextEntityAlignment as TA
-from . import brand, cabinets, lifts, stairs, wall_finishes
+from . import brand, cabinets, lifts, railings, stairs, wall_finishes
 from .model import EXPOSED, LED, SERVICES, ft_in, polys
 from .models import LIBRARY
 from .symbols import SYMBOLS
 
 SCALES = [10, 20, 25, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500]
 LAYERS = [('A-WALL', 7, 35), ('A-WALL-FILL', 8, 0), ('A-COLUMN', 134, 30), ('A-COLUMN-GRID', 1, 9), ('A-DOOR', 32, 25),
-          ('A-DOOR-SWING', 1, 13), ('A-WINDOW', 150, 18), ('A-EXT-FEATURE', 42, 18), ('A-PARTITION', 7, 18), ('A-FIXTURE', 1, 18),
+          ('A-DOOR-SWING', 1, 13), ('A-WINDOW', 150, 18), ('A-EXT-FEATURE', 42, 18), ('A-PARTITION', 7, 18), ('A-RAILING', 7, 18), ('A-FIXTURE', 1, 18),
           ('A-JOINERY', 8, 18), ('A-WALL-FINISH', 30, 30), ('A-STAIR', 8, 18), ('A-FURNITURE', 8, 18), ('A-WORKSTATION', 94, 20), ('A-CONTEXT', 9, 13), ('A-TEXT', 7, 18),
           ('A-DIM', 8, 13), ('S-TITLE', 7, 35), ('S-VIEWPORT', 9, 0)]
 VW, VH = 302, 277                                        # drawing area on the A3 sheet, mm
@@ -136,6 +136,10 @@ def draw(m, out, stem, scale=None):
             for s in ((-p.thickness / 2, p.thickness / 2) if p.thickness else (0,)):
                 line(*((a + s, u, a + s, v) if p.v else (u, b + s, v, b + s)), 'A-PARTITION')
     pose = None
+    for r in m.railings:                                   # two lines, as wide as it is. Glass on a low wall is the line down the middle
+        for rings in polys(railings.footprint(r.path, r.type)):
+            for q in rings: ring(q, 'A-RAILING')
+        if r.type == 'parapet_glass': ring(r.path, 'A-RAILING', close=False)
     for st in m.stairs + m.below:
         for q in stairs.symbol(st):
             line(*q, 'A-STAIR')

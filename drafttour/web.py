@@ -60,7 +60,7 @@ def data(m, floors=()):
 
     def slab():                                            # between this floor and the one below. Where that floor is larger it is a flat roof
         if not m.below and not m.level: return None
-        low, gone = floors[m.level - 1].shell, unary_union(holes + [r.region.buffer(2) for r in floors[m.level - 1].tall if r.room.heights[1] > floors[m.level - 1].ceiling and r.region.intersection(m.shell).area < 1e4])
+        low, gone = floors[m.level - 1].shell, unary_union(holes + [r.region.buffer(2) for r in floors[m.level - 1].tall if r.room.heights[1] > floors[m.level - 1].ceiling and r.region.intersection(m.shell).area < 1e4] + floors[m.level - 1].skies)
         return dict(drop=m.drop, polys=polys(m.shell.union(low).difference(gone)), over=polys(m.shell.difference(low)))
 
     def window(w):
@@ -73,6 +73,7 @@ def data(m, floors=()):
     special = {}                                           # only in plans that have them, so that other plans keep their light
     if m.low_walls:
         special.update(fullWalls=polys(m.full_walls), lowWalls=[dict(height=h, polys=polys(g)) for g, h in m.low_walls])
+    if m.railings: special['railings'] = [dict(type=r.type, height=r.height, path=r.path) for r in m.railings]
     if m.tall: special |= dict(tops=[dict(polys=polys(s), plane=p) for s, p in m.tops], caps=[dict(polys=polys(s), plane=p) for s, p in m.caps], rises=m.rises)
     if m.lifts: special['lifts'] = [lifts.data(l) for l in m.lifts]
     if m.opens: special['open'] = [dict(polys=polys(r.hole), rise=m.height, top=r.top) for r in m.opens]
@@ -80,7 +81,7 @@ def data(m, floors=()):
     if wall_finishes.data(m.wall_finishes): special['wallFinishes'] = wall_finishes.data(m.wall_finishes)
     return dict(
         **special,
-        title=m.title, level=m.level, y=m.elevation, floor=polys(m.shell.difference(unary_union(holes))), roof=polys(m.shell.difference(unary_union([q.hole for q in m.stairs] + [r.region for r in m.tall] + [r.hole for r in m.opens]))),
+        title=m.title, level=m.level, y=m.elevation, floor=polys(m.shell.difference(unary_union(holes))), roof=polys(m.shell.difference(unary_union([q.hole for q in m.stairs] + [r.region for r in m.tall] + [r.hole for r in m.opens] + m.skies))),
         stairs=[steps(q) for q in m.stairs], voids=m.voids, slab=slab(), leans=[ring(LineString([q[:2], q[2:]]).buffer(t / 2 + 20, cap_style='square')) for q, t in m.slants],
         X=m.width, Y=m.depth, extent=m.extent, ceil=m.ceiling, doorH=m.door_height, outline=m.outline,
         bands=[dict(z0=a, z1=b, polys=p) for a, b, p in m.bands], plan=polys(m.wall_shape), columns=m.columns,
@@ -102,6 +103,8 @@ def write(m, out, light=None, review=False):
     h = high(m) if len({(f.ceiling, f.door_height) for f in m.floors}) == 1 else ', '.join(f'{high(f)} on {f.title}' for f in m.floors)
     other = [f'{r.name} ' + (f'{r.heights[0]} mm' if r.heights[0] == r.heights[1] else f'{r.heights[0]} to {r.heights[1]} mm') for f in m.floors for r in f.rooms if r.over]
     if other: h += '. Other ceilings: ' + ', '.join(other)
+    sky = [r.name for f in m.floors for r in f.rooms if r.sky]
+    if sky: h += '. Open to the sky: ' + ', '.join(sky)
     notes = ['Dimension lines show the sizes written on the floor plan. Sizes marked ~ were scaled from its image.',
              f'This model uses a {h}. Heights, colours, finishes and sunlight are assumed unless the plan gives them.', *m.notes]
     for k, v in dict(NAME=html.escape(m.name), AREA=html.escape(area), ACCENT=m.accent, ACCENT_DARK=m.accent_dark,
@@ -155,6 +158,8 @@ def overlay(m, out):
     for p in m.partitions:
         put = p.pose.out if p.pose else same
         g.line([P(*put(*p.line[:2])), P(*put(*p.line[2:]))], fill=(255, 30, 60), width=2)
+    for r in m.railings:
+        g.line([P(*q) for q in r.path], fill=(255, 30, 60), width=2)
     for o in m.doors:
         put = o.pose.out if o.pose else same
         for f in o.leaves:

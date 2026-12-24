@@ -175,7 +175,8 @@ function refindRooms(plan,taken=[],shafts=[]){
     let n=1;
     while(names.has('Room '+n)) n++;
     names.add('Room '+n);added.push('Room '+n);
-    rooms.push({name:'Room '+n,shape,...(from?.floor?{floor:from.floor}:{}),...(typeof from?.ceiling==='number'?{ceiling:from.ceiling}:{})});
+    rooms.push({name:'Room '+n,shape,...(from?.floor?{floor:from.floor}:{}),...(typeof from?.ceiling==='number'||from?.ceiling==='sky'?{ceiling:from.ceiling}:{}),
+      ...Object.fromEntries(['balcony','railing_height'].filter(k=>from?.[k]!==undefined).map(k=>[k,from[k]]))});       // a balcony stays one
   }
   return {rooms,changed,added,lost};
 }

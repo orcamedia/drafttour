@@ -11,7 +11,7 @@ from shapely.ops import unary_union
 
 TOWARD = {'right': (0, 1), 'left': (0, -1), 'down': (1, 1), 'up': (1, -1)}
 HEAD, ROOF, LONG = 1850, 150, 6000                         # room to walk upright, thickness of the roof, longest face
-FORMS = 'a height, open, {low: 2200, high: 3600, rise: right} or {low: 2200, high: 3600, ridge: across}'
+FORMS = 'a height, open, sky, {low: 2200, high: 3600, rise: right} or {low: 2200, high: 3600, ridge: across}'
 
 
 def read(o, bounds):
