@@ -90,6 +90,7 @@ class Bathroom(unittest.TestCase):
     def test_plans_without_a_bathroom_keep_their_light(self):
         """The bake compares the code that draws. What bathrooms added is marked, so that it can be left out."""
         text = (ROOT / 'drafttour/viewer/scene.js').read_text(encoding='utf-8')
+        text = re.sub(r'/\*shower\*/.*?/\*endShower\*/', '', text, flags=re.S)      # a plan without a shower
         plain = re.sub(r'(/\*bath\*/  basin: .*?/\*endBath\*/\n)', '', text, flags=re.S)
         plain = re.sub(r'/\*bath\*/.*?/\*endBath\*/', '', plain, flags=re.S)
         for word in ('china', 'brass', 'skinned', 'mirrors', 'vanity', 'toilet'):

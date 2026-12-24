@@ -100,7 +100,23 @@ function cabinetBoxes(cabinet) {
     put('char', -x, x, 42, h, -z, z - 22); doors(42, h, 'bottom'); put('steel', -x + 1, x - 1, 0, 40, -z, z + 24); put('black', -x + 40, x - 40, -3, 0, -z + 40, z - 70); put('glow', -x + 60, x - 60, -3, 0, z - 40, z - 22);
     put('black', -45, 45, 14, 26, z + 24, z + 25); return out; }
   if (name === 'wall_unit') { put('char', -x, x, 0, h, -z, z - 22); doors(0, h, 'bottom'); if (!lights) put('light', -x + 30, x - 30, -4, 2, z - 90, z - 75); return out; }
-  const top = name === 'tall_unit' || name === 'tall_oven' ? h : 870;
+/*inside*/  if (INSIDE[extra]) { // a wardrobe that shows what is in it. fronts: glass doors in slim black frames
+    const q = insideOf(extra, h, kick), t = 18, f = z - 24, b = -z + 8, L = -x + t, R = x - t, rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(Math.round(w * 31 + h * 7) + INSIDE[extra] * 977);
+    put('plinth', -x, x, 0, kick, -z + 20, z - 70); put('char', -x, -x + t, kick, h, -z, f); put('char', x - t, x, kick, h, -z, f); put('char', L, R, kick, h, -z, b); put('char', L, R, kick, kick + t, b, f); put('char', L, R, h - t, h, b, f);
+    for (const y of q.shelves) put('char', L, R, y, y + t, b, f - 8);
+    const over = q.shelves[0]; if (lights) put('glow', L + 10, R - 10, over - 8, over, f - 45, f - 30);
+    const cloth = () => 'cloth' + Math.floor(rnd() * 5), stack = (y, room) => { for (let a = L + 35; a + 210 < R; a += 300) { const wide = Math.min(265, R - a - 30), n = Math.min(Math.floor((room - 60) / 32), 2 + Math.floor(rnd() * 4)); if (rnd() < .15) continue; for (let i = 0; i < n; i++) { const d = rnd() * 8; put(cloth(), a + d, a + wide - rnd() * 8, y + i * 32, y + i * 32 + 29, f - 370 + rnd() * 10, f - 40 - rnd() * 12); } } };
+    q.rails.forEach((y, i) => { // a flat rail, and clothes on hangers of about 45 mm each
+      put('steel', L, R, y, y + 25, -8, 8); const floor = i ? q.floor : q.under, longest = extra === 'hanging' ? 1350 : 1000, mid = (b + f) / 2;
+      for (let a = L + 25 + rnd() * 20; a + 60 < R;) { if (rnd() < .12) { a += 60 + rnd() * 60; continue; } const thick = 28 + rnd() * 22, c = cloth(), long = Math.min(y - 60 - floor, longest * (.62 + rnd() * .38)), half = 205 + rnd() * 25, top = y - 45, m = a + thick / 2;
+        put('steel', m - 2, m + 2, top, y + 27, -2, 2); out.push([c, a, a + thick, top - 75, top, mid - half, mid + half, 'shoulder']); put(c, a, a + thick, top - long, top - 75, mid - half, mid + half); a += thick + 8 + rnd() * 22; } });
+    for (const [c, d] of q.drawers) { put('black', L, R, c, d, b, f - 48); put('char', L + 2, R - 2, c + 2, d - 22, f - 48, f - 28); } // the gap above a drawer is its grip
+    if (extra === 'shelves') { const up = [kick + t, ...q.shelves.slice(q.top).map(y => y + t)].sort((a, b) => a - b); up.forEach((y, i) => stack(y, (up[i + 1] ?? over) - y)); }
+    for (let i = 0; i < q.top; i++) { const y = q.shelves[i] + t, high = Math.min(230, (q.shelves[i + 1 < q.top ? i + 1 : -1] ?? h - t) - y - 40); for (let a = L + 20; a + 230 < R; a += 390) { const wide = Math.min(360, R - a - 20); put('basket', a, a + wide, y, y + high, f - 420, f - 30); put('black', a + wide / 2 - 40, a + wide / 2 + 40, y + high * .62, y + high * .62 + 22, f - 30, f - 29); } } // boxes on the shelf above
+    for (let i = 0; i < (fronts || 0); i++) { const a = -x + w * i / fronts + 1.5, e = -x + w * (i + 1) / fronts - 1.5, c = kick + 6.5, d = h - 4.5, s = 22; put('black', a, a + s, c, d, z - 21, z - 2); put('black', e - s, e, c, d, z - 21, z - 2); put('black', a + s, e - s, c, c + s, z - 21, z - 2); put('black', a + s, e - s, d - s, d, z - 21, z - 2); put('pane', a + s, e - s, c + s, d - s, z - 14, z - 9);
+      if (!bare) { const u = fronts > 1 && i === fronts - 1 ? a + 11 : e - 11, grip = cabinet.brass ? 'brass' : 'black'; put(grip, u - 5, u + 5, 950, 1250, z + 10, z + 20); for (const y of [960, 1230]) put(grip, u - 4, u + 4, y, y + 10, z - 2, z + 10); } }
+    return out; }
+/*endInside*/  const top = name === 'tall_unit' || name === 'tall_oven' ? h : 870;
   if (name === 'filler') { put('plinth', -x, x, 0, kick, -z + 20, z - 70); put('char', -x, x, kick, 870, -z, z - 2); put('stone', -x, x, 870, 900, -z, z); return out; }
   const low = kick + 5; put('plinth', -x, x, 0, kick, -z + 20, z - 70); if (name !== 'sink_unit') put('char', -x, x, kick, top, -z, z - 22);
   if (name === 'tall_unit') { const cuts = [low, 1235, ...(h - HIGH >= 200 ? [HIGH] : []), h - 3]; for (let i = 1; i < cuts.length; i++) doors(cuts[i - 1], cuts[i], i === 3 ? 'bottom' : 'side'); return out; }
@@ -113,7 +129,18 @@ function cabinetBoxes(cabinet) {
   else { const all = 865 - low, small = n > 1 ? Math.min(170, all / n) : all, each = (all - small) / Math.max(1, n - 1); for (let i = 0; i < n; i++) door(-x, x, i < n - 1 ? low + i * each : 865 - small, i < n - 1 ? low + (i + 1) * each : 865, 'top'); }
   return out;
 }
-// Library units with a cabinet of their own. When a run is finished in its own way their cabinet is drawn here, and the model gives only the
+/*inside*/function sloped(g) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) p.setXYZ(i, p.getX(i) * .5, p.getY(i), p.getZ(i) * .3); g.computeVertexNormals(); return g; } // a block that is narrow at its top
+// The heights in a wardrobe that shows what is in it, as inside() in cabinets.py. top: how many of its shelves are above the clothes, floor and under: what the clothes hang over
+const INSIDE = { hanging: 1, double_hanging: 2, shelves: 3, hanging_drawers: 4 };
+function insideOf(kind, h, kick = 100) {
+  const low = kick + 18, high = h - 18, over = Math.min(high - 300, 2100), middle = low + (over - low) / 2, top = Math.max(1, Math.floor((high - over) / 400 + .5));
+  const shelves = Array.from({ length: top }, (_, i) => over + (high - over) * i / top), rails = [over - 60], drawers = []; let under = low;
+  if (kind === 'double_hanging') { shelves.push(middle); rails.push(middle - 60); under = middle + 18; }
+  if (kind === 'hanging_drawers') { for (let i = 0; i < 3; i++) drawers.push([low + 190 * i, low + 190 * (i + 1)]); shelves.push(low + 570); under = low + 588; }
+  if (kind === 'shelves') { const n = Math.max(1, Math.floor((over - low) / 350 + .5)); rails.length = 0; for (let i = 1; i < n; i++) shelves.push(low + (over - low) * i / n); }
+  return { shelves, rails, drawers, top, floor: low, under };
+}
+/*endInside*/// Library units with a cabinet of their own. When a run is finished in its own way their cabinet is drawn here, and the model gives only the
 // appliance. SHELLS: its fronts, from, to and pull. The numbers are those of make.py. KEEP: which of the
 // model's black parts belong to the appliance, as [lowest, highest, furthest to the front], in metres.
 const SHELLS = { sink_unit: [[105, 865, 'top']], oven_unit: [[105, 270, 'top']], dishwasher: [], tall_oven: [[105, 400, 'top'], [400, 695, 'top'], [1685, 2217, 'bottom']] };
@@ -127,13 +154,13 @@ function appliance(T, parts, name) { // the model without its cabinet
     if (!stay.length) return null; const g = new T.BufferGeometry(); for (const [key, v] of Object.entries(a)) g.setAttribute(key, new T.BufferAttribute(Float32Array.from([...at.keys()].flatMap(i => Array.from({ length: v.itemSize }, (_, j) => v.array[i * v.itemSize + j]))), v.itemSize));
     g.setIndex(new T.BufferAttribute(Uint16Array.from(stay), 1)); return { geo: g, p: { ...q.p, n: at.size } }; }).filter(Boolean);
 }
-const CABINET_LOOK = { /*wood*/brass: { c: '#c3a063', r: .28, m: .7 }, /*endWood*/plinth: { c: '#1b1b1c', r: .45, dye: 'plinth', tone: 1 }, char: { c: '#3b3a38', r: .5, dye: 'char', tone: 1 }, stone: { c: '#d3cabd', r: .3, dye: 'stone', tone: 1 }, black: { c: '#1b1b1c', r: .45 }, light: { c: '#dfe9ee', r: .3 },
+const CABINET_LOOK = { /*inside*/cloth0: { c: '#e4ddd0', r: .9 }, cloth1: { c: '#8b8f94', r: .9 }, cloth2: { c: '#2f3a4a', r: .9 }, cloth3: { c: '#b08d6b', r: .9 }, cloth4: { c: '#6d7462', r: .9 }, basket: { c: '#c9b697', r: .85 }, /*endInside*//*wood*/brass: { c: '#c3a063', r: .28, m: .7 }, /*endWood*/plinth: { c: '#1b1b1c', r: .45, dye: 'plinth', tone: 1 }, char: { c: '#3b3a38', r: .5, dye: 'char', tone: 1 }, stone: { c: '#d3cabd', r: .3, dye: 'stone', tone: 1 }, black: { c: '#1b1b1c', r: .45 }, light: { c: '#dfe9ee', r: .3 },
   steel: { c: '#b9bbbd', r: .32, m: .85 }, gloss: { c: '#0f1012', r: .12 }, satin: { c: '#141517', r: .6 }, // satin: large black doors. Shinier ones reflect the dark floor as a black half
   mark: { c: '#8f9296', r: .4 }, glow: { c: '#fff1d9', r: .75, diffuser: 1 }, pane: { c: '#dfeef0', r: .05, clear: .22 } }; // clear: how much of a pane you see
 function cabinetParts(T, cabinet) { // one piece for each material, with the fields that a piece of a model has
   const look = CABINET_LOOK, sorted = {};
   if (cabinet.slab) { const geo = slabPart(T, cabinet.slab); return [{ geo, p: { n: geo.attributes.position.count, m: 0, mean: look.stone.c, ...look.stone } }]; }
-  const solid = (kind, x, y, z) => kind === 'round' ? new T.CylinderGeometry(x / 2, x / 2, y, 20) : kind === 'ring' ? new T.RingGeometry(x / 2 - .0025, x / 2, 32).rotateX(-Math.PI / 2) : new T.BoxGeometry(x, y, z, ...[x, y, z].map(v => v > .7 ? Math.ceil(v / .4) : 1)); // light is kept at the points of a shape, so a large one has some along the way
+  const solid = (kind, x, y, z) => /*inside*/kind === 'shoulder' ? sloped(new T.BoxGeometry(x, y, z)) : /*endInside*/kind === 'round' ? new T.CylinderGeometry(x / 2, x / 2, y, 20) : kind === 'ring' ? new T.RingGeometry(x / 2 - .0025, x / 2, 32).rotateX(-Math.PI / 2) : new T.BoxGeometry(x, y, z, ...[x, y, z].map(v => v > .7 ? Math.ceil(v / .4) : 1)); // light is kept at the points of a shape, so a large one has some along the way
   for (const [mat, a, b, c, d, e, f, kind] of cabinet.boxes || cabinetBoxes(cabinet)) (sorted[mat] ||= []).push(solid(kind, (b - a) / 1000, (d - c) / 1000, (f - e) / 1000).translate((a + b) / 2000, (c + d) / 2000, (e + f) / 2000));
   return Object.entries(sorted).map(([mat, list]) => { const g = new T.BufferGeometry(), first = []; let n = 0; for (const q of list) { first.push(n); n += q.attributes.position.count; }
     for (const [key, w] of [['position', 3], ['normal', 3], ['uv', 2]]) { const a = new Float32Array(n * w); list.forEach((q, i) => a.set(q.attributes[key].array, first[i] * w)); g.setAttribute(key, new T.BufferAttribute(a, w)); }
@@ -237,8 +264,8 @@ function slabPart(T, { tops, holes, low, high }) { // rectangles [x0, x1, z0, z1
 // The strips of light under the wall units, as the lamps of scene.js in metres. Only the bake and photo renders use them.
 function cabinetLights(T, items, MODELS) {
   return items.filter(i => i.units && i.under_lights).flatMap(i => { const a = i.turn * Math.PI / 2 - (i.angle || 0) * Math.PI / 180, c = Math.cos(a), n = Math.sin(a);
-    return placed(i, MODELS).filter(p => p.cabinet?.name === 'wall_unit').map(p => { const r = p.r || 0, z = (p.cabinet.l / 2 - 52) / 1000 * p.s[2], u = p.x + z * Math.sin(r), v = p.z + z * Math.cos(r), w = (p.cabinet.w - 20) / 1000;
-      return { g: i.added ? 'style' : 'base', p: [i.x / 1000 + u * c + v * n, (i.above_floor || 0) / 1000 + p.y - .011, i.d / 1000 - u * n + v * c], w, l: .015, e: UNDER * w, dir: [0, -1, 0], ax: [Math.cos(a + r), 0, -Math.sin(a + r)], c: [1, .85, .68] }; }); });
+    return placed(i, MODELS).filter(p => p.cabinet?.name === 'wall_unit'/*inside*/ || INSIDE[p.cabinet?.with]/*endInside*/).map(p => { const r = p.r || 0, z = (p.cabinet.l / 2 - 52) / 1000 * p.s[2], u = p.x + z * Math.sin(r), v = p.z + z * Math.cos(r), w = (p.cabinet.w - 20) / 1000;
+      return { g: i.added ? 'style' : 'base', p: [i.x / 1000 + u * c + v * n, (i.above_floor || 0) / 1000 + p.y/*inside*/ + (INSIDE[p.cabinet.with] ? insideOf(p.cabinet.with, p.cabinet.h, p.cabinet.plinth).shelves[0] / 1000 : 0)/*endInside*/ - .011, i.d / 1000 - u * n + v * c], w, l: .015, e: UNDER * w, dir: [0, -1, 0], ax: [Math.cos(a + r), 0, -Math.sin(a + r)], c: [1, .85, .68] }; }); });
 }
 const UNDER = 4; // watts for each metre
 /*endCabinets*/
@@ -276,4 +303,4 @@ function buildThings(T, PLAN, MODELS, ready = {}) {
     const hue = front && i.fronts, top = hue && (front === 'splashback' && hue.splashback || hue.worktop), own = hue ? { ...PLAN.palette, ...(hue[front] && { char: hue[front] }), ...(top && { stone: top }), ...(hue.plinth && { plinth: hue.plinth }) } : PLAN.palette, look = /*wood*/(i.wood ? 'wood ' : '') + /*endWood*/(hue ? `${name} ${hue[front] || ''} ${top || ''}${hue.plinth ? ' ' + hue.plinth : ''}` : name); // a run can have colours of its own
     return (ready[name] ||= cabinet ? cabinetParts(T, cabinet) : only ? (q => black ? blackened(q) : q)(bareModel ? appliance(T, modelParts(T, MODELS[only]), only) : modelParts(T, MODELS[only])) : modelParts(T, MODELS[name])).map(({ geo, p }, k) => bare && p.dye === 'stone' ? null : ({ g: i.added ? 'style' : 'base', name: look, k, p: /*wood*/i.wood && cabinet && p.dye === 'char' ? { ...dyed(p, own), grain: 1 } : /*endWood*/dyed(p, own), geo, matrix })).filter(Boolean); }));
 }
-if (typeof module !== 'undefined') module.exports = { islandHood, cabinetBoxes, cabinetLegs, cabinetRing, cabinetJoinery, cabinetLights, slabPart, placed, inflate, unpack, shape, modelNames, ownItems, modelParts, buildThings };
+if (typeof module !== 'undefined') module.exports = { insideOf, islandHood, cabinetBoxes, cabinetLegs, cabinetRing, cabinetJoinery, cabinetLights, slabPart, placed, inflate, unpack, shape, modelNames, ownItems, modelParts, buildThings };

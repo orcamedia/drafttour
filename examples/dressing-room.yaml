@@ -1,0 +1,30 @@
+# Open wardrobes with rails, shelves and drawers, two of them behind glass. Copy it to projects/dressing-room/plan.yaml and run: build.py dressing-room --bake
+name: Dressing room
+ceiling: 2700
+outline: [[0,0],[4700,0],[4700,3900],[0,3900]]
+walls:
+  - [0,0,4700,150]
+  - [0,150,150,3900]
+  - [4550,150,4700,3900]
+  - [150,3750,4550,3900]
+doors:
+  - {at: [3400,3750,4200,3900], swing: up, hinge: right}
+windows:
+  - {at: [150,3750,2150,3900], sill: 1000, head: 2100}
+rooms:
+  - {name: Dressing room, rects: [[150,150,4550,3750]], stand: [2350,3000], look: [2350,150]}
+items:
+  - type: cabinet
+    at: [150,150,4550,750]
+    model:
+      - {unit: tall_unit, width: 900, height: 2400, with: hanging}
+      - {unit: tall_unit, width: 900, height: 2400, with: double_hanging}
+      - {unit: tall_unit, width: 700, height: 2400, with: shelves}
+      - {unit: tall_unit, width: 900, height: 2400, with: hanging_drawers}
+      - {unit: tall_unit, width: 1000, height: 2400, with: double_hanging, doors: 2}
+    under_lights: true
+    wood: true
+    fronts: {tall: "#b98a5c"}
+fittings:
+  - {type: downlight, at: [1300,2000]}
+  - {type: downlight, at: [3400,2000]}

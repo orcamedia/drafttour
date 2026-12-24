@@ -4,6 +4,7 @@
 // the top of all wall and tall cabinets. topN: the doors of a wall cabinet, which only the YAML can set. They are kept.
 // over: drawers above the doors of a base unit. topNiche: the open niche below a wall cabinet, in mm.
 const cabinetBases={base_unit:'Doors',drawer_unit:'Drawers',sink_unit:'Sink',tall_unit:'Tall cupboard',
+  'tall_unit+hanging':'Wardrobe: long rail','tall_unit+double_hanging':'Wardrobe: two rails','tall_unit+shelves':'Wardrobe: shelves','tall_unit+hanging_drawers':'Wardrobe: rail over drawers',
   'drawer_unit+gas_hob':'Gas hob on drawers','base_unit+gas_hob':'Gas hob on doors',
   'drawer_unit+induction_hob':'Induction hob on drawers','base_unit+induction_hob':'Induction hob on doors',
   'base_unit+1_over':'Drawer over doors','base_unit+2_over':'Two drawers over doors',
@@ -20,6 +21,7 @@ const cabinetRise=['tall_unit','side_panel','tall_oven'], cabinetHangs=top=>['wa
 const cabinetBoard=name=>Object.hasOwn(DATA.cabinetRules.boards,name);
 const cabinetModel=base=>base==='tower'?'fridge':base;
 const cabinetSizes=name=>cabinetBoard(name)?[DATA.cabinetRules.boards[name],{filler:900,side_panel:cabinetHigh,wall_filler:720}[name],600]:library[cabinetModel(name)].size.map(Math.round);
+const cabinetInside=add=>DATA.cabinetRules.inside.includes(add); // a wardrobe that shows what is in it. Its doors are glass, and without a number it has none
 const cabinetTall=name=>cabinetSizes(name)[1]>1500;
 // [name, width, how it is made] of one entry in a row, as cabinets.py reads it.
 function cabinetUnit(u){
@@ -264,7 +266,7 @@ function setupCabinetry(){
       const above=cabinetAbove(bays,high);
       return {model:bays.map(b=>cabinetBase(b,high)),...(above.length&&{above})};
     };
-    const obj={type:$('cabKind').value,...run(sides.main)};
+    const obj={type:$('cabKind').value==='kitchen'?'kitchen':'cabinet',...run(sides.main)};
     for(const s of ['left','right'])if(sides[s])obj[s]={...run(sides[s]),...(overhang[s]&&{overhang:overhang[s]}),...(deep[s]&&{depth:deep[s]})};
     if(isle())obj.island={...(sides.back&&{model:run(sides.back).model}),...(overhang.back&&{overhang:overhang.back}),...(sides.back&&deep.back&&{depth:deep.back}),...(ends.value&&{ends:ends.value}),...(hood.value!==''&&{hood:+hood.value}),...(bar.value!==''&&{bar:+bar.value})};
     if(round()&&+depth.value!==600)obj.depth=+depth.value;
@@ -303,6 +305,14 @@ function setupCabinetry(){
         art+=panel(x,0,w,base==='fridge'?own:high,color);
         if(board.value>0&&base!=='fridge')art+=panel(x,high,w,+board.value,color);
         if(base==='side_panel');
+        else if(cabinetInside(add)){ // rails, shelves and drawers, and the frames of glass doors
+          const q=insideOf(add,high,Number(plinth.value)||100),dark='#8d857a';
+          art+=panel(x+18,q.floor,w-36,high-18-q.floor,dark);
+          for(const y of q.shelves)art+=panel(x+18,y,w-36,18,color);
+          for(const y of q.rails)art+=panel(x+18,y,w-36,25,'#d5dadd');
+          for(const [a,b] of q.drawers)art+=panel(x+18,a+2,w-36,b-a-24,color);
+          for(let j=0;j<(bay.n||0);j++)art+='<rect x="'+(x+j*w/bay.n+12)+'" y="'+(roof-high+8)+'" width="'+(w/bay.n-24)+'" height="'+(high-120)+'" fill="#cfe3e8" fill-opacity=".45" stroke="#1d1e20" stroke-width="20"/>';
+        }
         else if(base==='tall_unit'){across(w,n,105,1120,color);across(w,n,1235,high-1240,color);}
         else if(base==='tall_oven'){
           for(const y of [700,1300])art+=panel(x+10,y,w-20,y===700?590:380,add?'#1d1e20':'#193946');
@@ -340,12 +350,12 @@ function setupCabinetry(){
   }
   function rows(){
     const options=(names,value)=>Object.entries(names).map(([n,label])=>'<option value="'+n+'"'+(n===value?' selected':'')+'>'+label+'</option>').join('');
-    const bath=$('cabKind').value==='cabinet',fits=([name])=>!isle()||DATA.cabinetRules.low.includes(name.split('+')[0]);
+    const bath=$('cabKind').value!=='kitchen',fits=([name])=>!isle()||DATA.cabinetRules.low.includes(name.split('+')[0]);
     const choices=(names,key)=>Object.fromEntries(Object.entries(names).filter(([name])=>!bath||name===key||
       !/hob|oven|dishwasher|fridge|tower|hood/.test(name)));
-    list.innerHTML=bays.map((bay,i)=>[bay,i,cabinetBaseKey(bay),cabinetTopKey(bay)]).map(([{base,w,n},i,key,topKey])=>'<div><select aria-label="Base '+(i+1)+'" data-base="'+i+'">'+options(Object.fromEntries(Object.entries(choices(cabinetBases,key)).filter(fits)),key)+'</select>'+
+    list.innerHTML=bays.map((bay,i)=>[bay,i,cabinetBaseKey(bay),cabinetTopKey(bay)]).map(([{base,w,n,add},i,key,topKey])=>'<div><select aria-label="Base '+(i+1)+'" data-base="'+i+'">'+options(Object.fromEntries(Object.entries(choices(cabinetBases,key)).filter(fits)),key)+'</select>'+
       '<input type="number" step="any" required aria-label="Width of unit '+(i+1)+' in mm" data-wide="'+i+'" value="'+w+'">'+
-      '<input type="number" step="1" min="1" placeholder="Auto" aria-label="Doors or drawers of unit '+(i+1)+'" data-fronts="'+i+'" value="'+(n||'')+'"'+(split[base]?'':' disabled')+'>'+
+      '<input type="number" step="1" min="1" placeholder="'+(cabinetInside(add)?'Open':'Auto')+'" aria-label="Doors or drawers of unit '+(i+1)+'" data-fronts="'+i+'" value="'+(n||'')+'"'+(split[base]?'':' disabled')+'>'+
       '<select'+(isle()?' style="visibility:hidden"':'')+' aria-label="Above '+(i+1)+'" data-top="'+i+'"'+(cabinetTall(base)||isle()?' disabled':'')+'>'+options(Object.fromEntries(Object.entries(choices(cabinetTops,topKey)).filter(([k])=>!k||k===topKey||(k==='wall_filler')===(base==='filler'))),topKey)+'</select>'+
       '<button type="button" data-left="'+i+'" aria-label="Move unit '+(i+1)+' left"'+(!i?' disabled':'')+'>←</button>'+
       '<button type="button" data-remove="'+i+'" aria-label="Remove unit '+(i+1)+'"'+(bays.length===1?' disabled':'')+'>×</button></div>').join('');
@@ -398,13 +408,13 @@ function setupCabinetry(){
   ends.onchange=()=>{refit();preview();};
   corner.oninput=()=>{refit();preview();};
   function preset(){
-    const kitchen=$('cabKind').value==='kitchen';
+    const kitchen=$('cabKind').value==='kitchen',robe=$('cabKind').value==='wardrobe';
     overhang={};deep={};wasIsle=false;hood.value=bar.value=ends.value=corner.value=lights.value=splash.value=tallDepth.value=handles.value=plinth.value=board.value='';$('cabShape').value='';
     sides={main:kitchen?[bay('drawer_unit','wall_unit'),bay('sink_unit'),bay('oven_unit','cooker_hood'),bay('base_unit','wall_unit')]:
-      [bay('sink_unit','arched_mirror'),bay('drawer_unit')]};
+      robe?[['hanging',900],['double_hanging',900],['shelves',600],['hanging_drawers',900]].map(([add,w])=>({...bay('tall_unit'),add,w})):[bay('sink_unit','arched_mirror'),bay('drawer_unit')]};
     turn('main');
     paint={};top.value=cabinetHigh;
-    depth.value=kitchen?600:500;refit();
+    depth.value=kitchen||robe?600:500;if(robe)lights.value='on';refit();
     rows();
   }
   $('cabKind').onchange=preset;

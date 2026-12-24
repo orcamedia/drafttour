@@ -97,6 +97,7 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
     if any({'left', 'right', 'island', 'splashback', *cabinets.LOOK} & set(i) or any(len(u) > 2 for k in ('units', 'above') for u in i.get(k) or []) for i in plan['items']):     # cabinets drawn to size
         cabinetry = re.search(r'/\*cabinets\*/.*?/\*endCabinets\*/', (HERE.parent / 'viewer/things.js').read_text(encoding='utf-8'), re.S)[0]
         if not any(i.get('wood') or i.get('handles') == 'brass' for i in plan['items']): cabinetry = re.sub(r'/\*wood\*/.*?/\*endWood\*/\n?', '', cabinetry, flags=re.S)
+        if not any(len(u) > 2 and u[2].get('with') in cabinets.INSIDE for i in plan['items'] for q in (i, i.get('left'), i.get('right')) if q for u in q.get('units') or []): cabinetry = re.sub(r'/\*inside\*/.*?/\*endInside\*/', '', cabinetry, flags=re.S)     # no open wardrobe
         drawn += cabinetry
     # What was added to scene.js for doors in glass, between these marks, does nothing in other plans. Those keep the light they have.
     if not any(d.get('screen') for d in plan['doors']): drawn = re.sub(r'/\*\+\*/.*?/\*-\*/', '', drawn)
@@ -112,9 +113,10 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
     if 'frame' not in (plan.get('palette') or {}):          # frames keep their black
         drawn = re.sub(r'/\*frame\*/.*?/\*endFrame\*/\n?', '', drawn, flags=re.S)
     used = {item['type'] for item in plan['items']}
-    if not used & {'basin', 'wc'} and not re.search(r'"(china|brass|amber|lamp)"', text):     # no bathroom: as scene.js was before it had these
+    if not used & {'basin', 'wc', 'shower'} and not re.search(r'"(china|brass|amber|lamp)"', text):     # no bathroom: as scene.js was before it had these
         drawn = re.sub(r'(/\*bath\*/  basin: .*?/\*endBath\*/\n)', lambda _: PLAIN_BATHROOM, drawn, flags=re.S)
         drawn = re.sub(r'/\*bath\*/.*?/\*endBath\*/', '', drawn, flags=re.S)
+    if 'shower' not in used: drawn = re.sub(r'/\*shower\*/.*?/\*endShower\*/', '', drawn, flags=re.S)
     if 'locker' not in used: drawn = re.sub(r'/\*locker\*/.*?/\*endLocker\*/', '', drawn, flags=re.S)
     if not any(item['type'] == 'shelf' and 'height' in item for item in plan['items']):     # every rack is as tall as racks were
         drawn = re.sub(r'/\*rack\*/.*?/\*endRack\*/', '', drawn, flags=re.S)

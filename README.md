@@ -187,6 +187,18 @@ Studio, select the basin to choose all of these.
       - {type: basin, at: [350, 150, 1450, 600], design: vanity}
       - {type: basin, at: [2300, 150, 2850, 600], mirror: arched}
 
+**A shower** is `type: shower`, with its back against the wall and `face` to where you step in. It has a level floor with a
+drain, a rain head, a hand shower and glass:
+
+    items:
+      - {type: shower, at: [150, 150, 1650, 1050], glass: [front, right], opening: left, metal: brass}
+
+`glass` is `front` (as it is without the word), `left`, `right`, a list of them, or `none`. Left and right are as you see
+the shower from the front. Leave out the sides that are walls. From 1200 mm wide it is a walk-in shower: fixed glass at the
+front, and a way in of 500 to 700 mm beside it, at the `opening`: `right` (the usual one) or `left`. A narrower one has a
+glass door that opens outwards, hinged at that side, and its swing is on the drawing. `metal` is `chrome`, `black` or `brass`. A shower needs
+700 mm or more each way. In Studio, choose shower under Add to plan, then select it for these settings.
+
 See the [bathroom](examples/bathroom.yaml). These mirrors show the room, and what moves in it, to someone who walks up to them in the tour. The two nearest ones
 do so at a time. In a headset, in the overview and beyond 6 m they are plain grey glass.
 
@@ -244,6 +256,7 @@ the sink, the hob and the tall units.
 |---|---|
 | `base_unit`, `drawer_unit` | `gas_hob` or `induction_hob`, on a unit at least 500 wide. From 840 wide a gas hob has five burners |
 | `wall_unit` | `glass_doors` with slim black frames, `framed_glass` with frames in the colour of the fronts, `open_shelves`, or `hood` for a slim hood under a closed cabinet |
+| `tall_unit` | A wardrobe that shows what is in it: `hanging` (one rail for long clothes), `double_hanging` (two rails), `shelves`, or `hanging_drawers` (a rail over three drawers) |
 | `tall_oven`, `oven_unit` | `black_oven` |
 | `fridge` | `black_doors`, for two tall black doors, or `black_bottom_freezer`, for one wide door with a freezer below |
 
@@ -252,6 +265,24 @@ the sink, the hob and the tall units.
 
 Glass cabinets and shelves have a strip of light that glows with the lamps, but does not light the room. See the
 [kitchen with all of them](examples/kitchen-details.yaml).
+
+**Wardrobes and dressing rooms.** A `tall_unit` with one of those four is open, with clothes in it, and has a shelf with boxes at the top.
+With `doors` it gets that many glass doors in slim black frames. `under_lights: true` adds a strip of light under its top shelf.
+Rails, shelves and drawers are on the elevations and in the cabinet list:
+
+    items:
+      - type: cabinet
+        at: [150, 150, 3450, 750]
+        model:
+          - {unit: tall_unit, width: 900, height: 2400, with: hanging}
+          - {unit: tall_unit, width: 900, height: 2400, with: double_hanging}
+          - {unit: tall_unit, width: 600, height: 2400, with: shelves}
+          - {unit: tall_unit, width: 900, height: 2400, with: hanging_drawers, doors: 2}
+        under_lights: true
+        wood: true
+        fronts: {tall: "#b98a5c"}
+
+See the [dressing room](examples/dressing-room.yaml). In Studio, open the cabinet designer and start with Wardrobe or dressing room.
 
 **L and U shapes.** One item can hold a run along the wall and a side at its left, its right or both. The corners, one worktop without
 seams and the wall cabinets around the corner are drawn for you:

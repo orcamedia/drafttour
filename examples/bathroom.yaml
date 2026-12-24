@@ -1,4 +1,4 @@
-# Washbasins, vanities and a toilet, with handmade tiles on one wall. Copy it to projects/bathroom/plan.yaml and run: build.py bathroom --bake
+# Washbasins, vanities, a toilet and a shower, with handmade tiles on one wall. Copy it to projects/bathroom/plan.yaml and run: build.py bathroom --bake
 name: Bathroom
 ceiling: 2700
 outline: [[0,0],[5200,0],[5200,4200],[0,4200]]
@@ -20,6 +20,7 @@ items:
   - {type: basin, at: [3100,150,4700,650]}
   - {type: basin, at: [150,1200,600,2700], face: right, design: vanity}
   - {type: basin, at: [150,3000,570,3600], face: right, design: vanity, mirror: square}
+  - {type: shower, at: [2200,3150,3600,4050], face: up, glass: [front, left, right], metal: brass}
 fittings:
   - {type: downlight, at: [1300,1300]}
   - {type: downlight, at: [3800,1300]}
