@@ -17,8 +17,8 @@ let designName=DATA.designs?.active||'Option A', alternatives=DATA.designs?.alte
 const records = () => Object.keys(types).flatMap(key => (plan[key] || []).map((obj,i) => {
   const id = key+'-'+i, name = (typeof obj.model==='string'&&Object.hasOwn(furnitureTypes,obj.model) ? pieceLabel(obj.model) : obj.type ? title(obj.type) : types[key])+' '+(i+1);
   const points = obj.path || (obj.line && [obj.line.slice(0,2),obj.line.slice(2)]);
-  if(points){ // at an angle: placed by its points, shown by the box around them
-    const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),x=Math.min(...xs),y=Math.min(...ys);
+  if(points){ // at an angle or curved: placed by its points, shown by the box around them
+    const seen=isCurve(obj)?curvePoints(obj):points, xs=seen.map(p=>p[0]),ys=seen.map(p=>p[1]),x=Math.min(...xs),y=Math.min(...ys);
     return {id,key,i,obj,name,points,x,y,w:Math.max(...xs)-x,h:Math.max(...ys)-y};
   }
   const pos = Array.isArray(obj.at) ? obj.at : obj;
@@ -99,7 +99,7 @@ function updateFields(){
   if(group().length){$('selection').textContent=countOf(picked.length)+' selected';return;}
   const o=current();
   const tidy=v=>Math.round(v*10)/10;
-  $('selection').textContent=!o?'':o.points?tidy(o.points.slice(1).reduce((n,p,i)=>n+Math.hypot(p[0]-o.points[i][0],p[1]-o.points[i][1]),0))+' mm long':tidy(o.w)+' × '+tidy(o.h)+' mm';
+  $('selection').textContent=!o?'':o.points?tidy(isCurve(o.obj)?2*curveOf(o.obj).r*curveOf(o.obj).half:o.points.slice(1).reduce((n,p,i)=>n+Math.hypot(p[0]-o.points[i][0],p[1]-o.points[i][1]),0))+' mm long':tidy(o.w)+' × '+tidy(o.h)+' mm';
   if(o) for(const k of ['x','y','w','h']) if($(k)) $(k).value=o[k];
 }
 function fields(){
@@ -263,7 +263,7 @@ function symbol(o){
     return `<g transform="${pose?`translate(${pose[0]} ${pose[1]}) rotate(${pose[2]})`:''}">${ends}<path d="${path(shown)}" stroke="transparent" stroke-width="160"/><path d="${path(segs)}" stroke="${thick>=40?'#203c50':'#6198ac'}" stroke-width="${Math.max(34,thick)}"/></g>`;
   }
   if(o.points){
-    const line=(color,width)=>`<polyline points="${o.points.join(' ')}" fill="none" stroke="${color}" stroke-width="${width}"/>`, t=key==='walls'?a.thickness||100:thickness(a);
+    const line=(color,width)=>`<polyline points="${(isCurve(a)?curvePoints(a):o.points).join(' ')}" fill="none" stroke="${color}" stroke-width="${width}"/>`, t=key==='walls'?a.thickness||100:thickness(a);
     return key==='walls'?line('#203c50',t):key==='windows'&&isHatch(a)?line('#fff',t):line('#a6e1f8',t)+line('#297da1',16);
   }
   const rect=fill=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`;
@@ -616,7 +616,7 @@ function sceneObjects(live){
 function makeModel(live=walking){
   const T=THREE, scene=new T.Scene();
   const {items,windows,doors}=sceneObjects(live), wallFinishes=wallFinishData(live?Infinity:1050);       // the cutaway stops at its low walls
-  const building=buildScene(T,{...M,wallFinishes,railings:railingData(),curtains:live?curtainsHung():[],palette:all.palette||{},items:ownItems(items,doors,M.doorH,all.palette),plan:[],fullWalls:[],lowWalls:[],doors,windows,solid:boxWalls(),lifts:live?liftData():[],
+  const building=buildScene(T,{...M,wallFinishes,curves:curveData(plan),railings:railingData(),curtains:live?curtainsHung():[],palette:all.palette||{},items:ownItems(items,doors,M.doorH,all.palette),plan:[],fullWalls:[],lowWalls:[],doors,windows,solid:boxWalls(),lifts:live?liftData():[],
     rises:live?[...(M.rises||[]),...openShafts()]:[],open:[],fittings:hangFittings(),columns:floorColumns(),hoods:live?floorSurrounds():[],slab:null});
   const mats=new Map();
   function mesh(geo,mat){
@@ -664,9 +664,17 @@ function makeModel(live=walking){
   }
   const {boxes:walls,parts}=openWalls([...allDoors().map((o,i)=>({o,grow:live?doors[i].frame:0})),...(plan.windows||[]).map(o=>({o}))]);
   const height=live?M.ceil/1000:1.05;
-  for(const {pose:[x,y,turn],box:[a,b,c,d],height:top} of parts){
+  for(const {pose:[x,y,turn],box:[a,b,c,d],height:top,curve} of parts){
     const height=Math.min((top??M.ceil)/1000,live?Infinity:1.05);
-    mesh(new T.BoxGeometry((c-a)/1000,height,(d-b)/1000).translate((a+c)/2000,height/2,0).rotateY(-turn*Math.PI/180).translate(x/1000,0,y/1000),'wall');
+    const solid=new T.BoxGeometry((c-a)/1000,height,(d-b)/1000).translate((a+c)/2000,height/2,0).rotateY(-turn*Math.PI/180).translate(x/1000,0,y/1000);
+    if(curve){ // its two faces are shaded as round
+      const p=solid.attributes.position,n=solid.attributes.normal;
+      for(let i=0;i<p.count;i++){
+        const u=p.getX(i)-curve.c[0]/1000,v=p.getZ(i)-curve.c[1]/1000,far=Math.hypot(u,v),s=(n.getX(i)*u+n.getZ(i)*v)/far;
+        if(Math.abs(s)>.9) n.setXYZ(i,Math.sign(s)*u/far,0,Math.sign(s)*v/far);
+      }
+    }
+    mesh(solid,'wall');
   }
   for(const [x,y,b,d] of walls){
     mesh(new T.BoxGeometry((b-x)/1000,height,(d-y)/1000).translate((x+b)/2000,height/2,(y+d)/2000),'wall');

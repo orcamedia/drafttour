@@ -90,7 +90,7 @@ function fitDoor(door,box,walls,occupied,radius){
       result={door:fitted,guides:[{axis:b,at:mid,wall:i}]};
     }
   }
-  for(const [i,wall] of walls.entries()) for(const [p,q] of pieces(wall)){ // walls at an angle
+  for(const [i,wall] of walls.entries()) for(const [p,q] of isCurve(wall)?[]:pieces(wall)){ // walls at an angle
     if(wall.height&&wall.height<M.ceil)continue;
     const {l,along:middleAt,off}=beside(center,p,q);
     if(off>best||l<length) continue;
@@ -115,6 +115,7 @@ function rides(wall,o,walls){
     const box=flat(o,walls);
     return !!box&&followsWall(wall.map(Math.round),box.map(Math.round));
   }
+  if(isCurve(wall)) return false;                          // nothing opens in a curve
   const t=wall.thickness||100;
   return pieces(wall).some(([p,q])=>{
     const s=spanOn(p,q,t,o), [a,b,c,d]=o.at||o.line;
@@ -150,7 +151,7 @@ function moveOnPlan(o,x,y,original,radius){
 function snapGuides(guides){
   const walls=doorWalls(plan);
   return guides.map(({axis,at,wall})=>{
-    if(walls[wall].path) return `<polyline pointer-events="none" points="${walls[wall].path.join(' ')}" fill="none" stroke="#ffb047" stroke-opacity=".55" stroke-width="${(walls[wall].thickness||100)+40}"/>`;
+    if(walls[wall].path) return `<polyline pointer-events="none" points="${(isCurve(walls[wall])?curvePoints(walls[wall]):walls[wall].path).join(' ')}" fill="none" stroke="#ffb047" stroke-opacity=".55" stroke-width="${(walls[wall].thickness||100)+40}"/>`;
     const [x,y,b,d]=walls[wall];
     const path=axis===0?'M'+at+' '+(-span)+'v'+3*span:'M'+(-span)+' '+at+'h'+3*span;
     return `<g pointer-events="none" stroke="#ac4c08"><rect x="${x}" y="${y}" width="${b-x}" height="${d-y}" fill="#ffb04755" vector-effect="non-scaling-stroke" stroke-width="2"/><path d="${path}" fill="none" stroke-dasharray="6 4" vector-effect="non-scaling-stroke" stroke-width="1.5"/></g>`;

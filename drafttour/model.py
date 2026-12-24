@@ -12,7 +12,7 @@ from shapely import prepare, contains_xy
 from shapely.affinity import rotate
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
-from . import arches, brand, cabinets, ceilings, curtains, doors, lifts, models, openings, packs, parametric, pricing, railings, showers, stairs, wall_finishes
+from . import arches, brand, cabinets, ceilings, curtains, curves, doors, lifts, models, openings, packs, parametric, pricing, railings, showers, stairs, wall_finishes
 from .symbols import SYMBOLS
 
 TURN = {'down': 0, 'right': 1, 'up': 2, 'left': 3}       # quarter turns; a symbol's front faces down at 0
@@ -25,7 +25,7 @@ KEYS = dict(
     top='name area date accent accent_dark scale ceiling door_height doors_open reference outline walls columns doors windows hoods '
         'cladding partitions railings items rooms labels dimensions context tour start services fittings palette finishes wall_finishes sun lighting notes stairs lifts floors custom_models brand pricing north sales_plan',
     floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions railings items rooms labels dimensions '
-          'context services fittings finishes wall_finishes stairs lifts', wall='path thickness height', stairs='at up shape turn width leave',
+          'context services fittings finishes wall_finishes stairs lifts', wall='path thickness height bow', stairs='at up shape turn width leave',
     door='at line thickness hinge swing slide fold double inset outside glass curtains panels tracks height arch rise passage', window='at line thickness sill head arch rise glazed joints curtains columns rows opens frame frame_width glass opens_in inside', hood='at sill head',
     partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs computer drawers lamp design mirror wall_lights glass opening metal angle model above fronts left right island depth tall_depth corner splashback handles plinth under_lights top_panel wood', fitting='type at line length height along width depth drop surface material form shine tone', service='type at line label height count amps',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness photo balcony railing_height camera', camera='at look height lens', railing='line path type height', dim='across down between offset line from mm suffix tour_only', label='text at height to',
@@ -466,7 +466,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     m.lifts = list(shafts)
     m.walls = m.walls + [q for l in m.lifts for q in l.walls]
     m.slants = []                                          # walls along a path, one shape per straight piece, and their thickness
-    slanted, wall_heights = [], []
+    slanted, wall_heights, m.curved = [], [], []
     for i, o in enumerate(w for w in raw['walls'] if isinstance(w, dict)):
         w = f'wall with a path {i + 1}'
         if not keys(o, 'wall', w, ('path',)): continue
@@ -480,11 +480,26 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if t <= 0:
             bad.append(f'{w}: thickness must be positive')
             continue
+        if 'bow' in o:                                     # part of a circle, from here on a path with many points
+            if wrong := curves.problem(o): bad.append(f'{w}: {wrong}'); continue
+            bent = curves.Curve(o); o = {**o, 'path': bent.points}
+            m.curved.append([bent, len(slanted), top])
         wall_heights.append(top)
         line = Polygon(o['path']).exterior if closed else LineString(o['path'])
         slanted.append(line.buffer(t / 2, cap_style='flat', join_style='mitre').intersection(shell))
         for p, q in zip(o['path'], o['path'][1:]):
             m.slants.append(([*p, *q], t))
+        if 'bow' in o and LineString(o['path']).difference(shell).length > 10: bad.append(f'{w}: its curve leaves the building. The outer walls are straight')
+    if m.curved:                                           # close the corners where a curve meets the end of another wall
+        ends = [(p, q, o.get('thickness', 100), o.get('height', m.ceiling)) for o in raw['walls'] if isinstance(o, dict) and isinstance(o.get('path'), list) and 'bow' not in o and len(o['path']) > 1
+                for p, q in ((o['path'][0], o['path'][1]), (o['path'][-1], o['path'][-2]))]
+        ends += [(c.points[k], c.points[n], c.t, top) for c, _, top in m.curved for k, n in ((0, 1), (-1, -2))]
+        for a, b, c, e in m.walls:
+            v = e - b > c - a; one, two = ([(a + c) / 2, b], [(a + c) / 2, e]) if v else ([a, (b + e) / 2], [c, (b + e) / 2])
+            ends += [(one, two, min(c - a, e - b), m.ceiling), (two, one, min(c - a, e - b), m.ceiling)]
+        for k, (c, i, top) in enumerate(m.curved):
+            slanted[i] = unary_union([slanted[i], *curves.joints(c, [q[:3] for q in ends if q[3] == top])]).intersection(shell)
+            m.curved[k] = (c, slanted[i])
     m.wall_boxes = [box(*q) for q in m.walls]
 
     def leaning(o, w):
@@ -788,6 +803,10 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     if bad: stop()
     doors.in_partitions(m, raw.get('doors') or [], unary_union(m.wall_boxes + slanted))
     if absent: warn.append(away(absent))
+    for word, them in ('door', m.doors), ('window', m.windows):
+        for i, o in enumerate(them):
+            if any((o.pose.poly(o.hole) if o.pose else box(*o.hole)).intersection(s).area > 5e3 if word == 'door' else shape_of(o).intersection(s).area > 5e3 for _, s in m.curved):
+                bad.append(f'{word} {i + 1}: it is in a curved wall. Doors and windows go in the straight parts')
     solid_walls = unary_union(m.wall_boxes + slanted + [shape_of(w) for w in m.windows])
     m.slab = 300
     m.height = height or m.ceiling + m.slab
@@ -868,6 +887,12 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
                 if free_form: real += [math.dist(p, n) for p, n in zip(o['shape'], o['shape'][1:] + o['shape'][:1])]
                 if all(abs(int(q[2]) - n) > 5 for n in real): bad.append(f'{w}: size says {v} but its rects measure {real[0]:g}')
                 size.append([int(q[2]), not q[1]])
+        if m.curved:                                       # its edge follows a curved wall
+            rings = [[list(p) for p in o['shape']]] if free_form else [[[a, b], [c, b], [c, e], [a, e]] for a, b, c, e in rs]
+            was = free_form or unary_union([box(*r) for r in rs]); bent = curves.bend(was, rings, m.curved)
+            if bent is not was and bent.symmetric_difference(was).area > 1e3:
+                if bent.geom_type != 'Polygon' or bent.interiors: bad.append(f'{w}: a curved wall cuts it into pieces. Give the wall less bow, or draw the room on one side of it'); continue
+                free_form = bent; o = {**o, 'shape': [list(p) for p in bent.exterior.coords[:-1]]}; rs = [[*bent.bounds]]
         U = free_form or unary_union([box(*r) for r in rs])
         if m.lifts: U = U.difference(unary_union([box(*l.at) for l in m.lifts]))
         if U.is_empty: bad.append(f'{w}: a lift takes all of it'); continue
@@ -983,7 +1008,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     m.solid_walls = solid_walls
     m.wall_finishes = wall_finishes.read(raw.get('wall_finishes'), m.rooms, m.ceiling, keys, nums, number, bad, warn)
     curved = [(o.cut if hasattr(o, 'cut') else shape_of(o), o.arch, top) for them in ([(d, d.high) for d in m.doors], [(w, w.head) for w in m.windows]) for o, top in them if o.arch]
-    warn += wall_finishes.resolve(m, m.wall_finishes, solid_bands, curved)
+    warn += wall_finishes.resolve(m, m.wall_finishes, solid_bands, curved, [c for c, _ in m.curved])
     ceilings.build(m, solid_walls, [d.cut for d in m.doors])
     m.skies = []                                           # what is open to the sky: the room, and on to the edge of the building where it stops short of it
     for r in m.rooms:

@@ -123,9 +123,10 @@ def less(rects, cuts):
     return boxes(cells)
 
 
-def resolve(m, finishes, bands, curved=()):
+def resolve(m, finishes, bands, curved=(), bows=()):
     """Give every finish its runs on the walls of this floor, and return what could not be placed. bands: the solid walls between each pair of heights.
-    curved: openings with an arch, as (shape on the plan, arch, top). A finish runs on beside the curve, and the tour cuts it there."""
+    curved: openings with an arch, as (shape on the plan, arch, top). A finish runs on beside the curve, and the tour cuts it there.
+    bows: curved walls. A line between the two ends of one covers its curve, as far as the line goes."""
     notes = []
     for g, arch, top in curved:                            # solid from where its curve starts
         spring = top - arch['rise']
@@ -134,7 +135,9 @@ def resolve(m, finishes, bands, curved=()):
     for f in finishes:
         region = unary_union([Polygon(p).buffer(0) for p in f.room.polys])     # a shape drawn by hand may cross itself
         lines = []
-        if f.line:
+        bow = next((w for w in bows if f.line and w.under(f.line)), None)
+        if bow and f.glow: notes.append(f'wall finish {f.n}: a glow goes on a straight wall'); continue
+        if f.line and not bow:
             a, b = f.line[:2], f.line[2:]
             if f.face: n = FACES[f.face]
             else:                                          # the faces beside the line that look into the room: the nearer side, if both do
@@ -154,6 +157,8 @@ def resolve(m, finishes, bands, curved=()):
             for ring in [r for g in getattr(region, 'geoms', [region]) for r in (g.exterior, *g.interiors)]:
                 q = list(ring.coords)
                 for a, b in zip(q, q[1:]):
+                    if bow and not (bow.beside(a, b) and (cut := bow.within(a, b, f.line))): continue
+                    if bow: a, b = cut
                     long = math.hypot(b[0] - a[0], b[1] - a[1])
                     if long < 10: continue
                     across = ((b[1] - a[1]) / long, -(b[0] - a[0]) / long); mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)

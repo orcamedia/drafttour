@@ -16,7 +16,7 @@ function tourFloor(){
     if(!spot) throw Error('No standing space in '+r.name+'. Check its boundaries and furniture.');
     const [a,b,c,d]=bounds(roomRings(r).flat());
     const size=r.size?.map(v=>[Number(String(v).replace(/^~/,'')),!String(v).startsWith('~')]);
-    return {name:r.name,rects:r.rects,poly:r.shape,short:r.short,pin,spot,area:areaOf(r),size,
+    return {name:r.name,rects:r.rects,poly:r.shape||curvesHere(r)&&r.rects.length===1?roomRings(r)[0]:undefined,short:r.short,pin,spot,area:areaOf(r),size,
       box:[c-a,d-b],look:tourLook(r,spot),tile:roomTiled(r),bright:r.brightness};
   });
   const {items,windows,doors}=sceneObjects(true);
@@ -60,7 +60,7 @@ function tourFloor(){
   const extent=bounds([...M.outline,...dims.flatMap(d=>[d.slice(0,2),d.slice(2,4)])]);
   const wallFinishes=wallFinishData(), railings=railingData(), curtains=curtainData();
   return {...M,columns:floorColumns(),hoods:floorSurrounds(),wallFinishes:wallFinishes.length?wallFinishes:undefined,railings:railings.length?railings:undefined,curtains:curtains.length?curtains:undefined,palette:all.palette||{},sun:all.sun||defaultSun,finishes:plan.finishes||{},y:M.y??0,extent,rooms,items,doors,windows,dims,plan:walls,bands,fullWalls,lowWalls,
-    fittings:hangFittings(),lifts:liftData(),solid:boxWalls(),leans:openWalls([]).parts.map(p=>posedBox(p.pose,p.box)),grid:{nx,ny,cell:100,runs}};
+    fittings:hangFittings(),lifts:liftData(),solid:boxWalls(),curves:curveData(plan),leans:openWalls([]).parts.map(p=>posedBox(p.pose,p.box)),grid:{nx,ny,cell:100,runs}};
 }
 
 function tourData(){

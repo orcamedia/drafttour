@@ -17,7 +17,7 @@ function rulerTargets(){
   for(const w of plan.walls){
     if(!w.path)add(posedBox([0,0,0],w));
     else{
-      add(w.path,false);
+      add(isCurve(w)?curvePoints(w):w.path,false);
       for(const [p,q] of pieces(w)){
         const half=(w.thickness||100)/2;
         add(posedBox([...p,heading(p,q)],[0,-half,gapTo(p,q),half]));

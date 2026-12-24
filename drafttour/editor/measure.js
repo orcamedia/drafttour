@@ -3,8 +3,9 @@
 let layer='objects';
 const dimAxis=d=>d.down?'down':'across';
 const bounds=ring=>[0,1].map(k=>Math.min(...ring.map(p=>p[k]))).concat([0,1].map(k=>Math.max(...ring.map(p=>p[k]))));
-const roomRings=room=>room.shape?[room.shape]:room.rects.map(([x,y,b,d])=>[[x,y],[b,y],[b,d],[x,d]]);
-const inRoom=(room,p)=>room.shape?insideRing(room.shape,p):room.rects.some(r=>inBox(r,p));
+const writtenRings=room=>room.shape?[room.shape]:room.rects.map(([x,y,b,d])=>[[x,y],[b,y],[b,d],[x,d]]);
+const roomRings=room=>curvedRings(room,writtenRings(room)); // as it is, beside a curved wall
+const inRoom=(room,p)=>curvesHere(room)?roomRings(room).some(r=>insideRing(r,p)):room.shape?insideRing(room.shape,p):room.rects.some(r=>inBox(r,p));
 // A point inside the room for its name and for standing: the middle of its main part, or a place the build chose.
 function roomCentre(room,pin=room.pin){
   if(pin) return pin;
@@ -41,6 +42,10 @@ function roomArea(rects){
 }
 
 function areaOf(room){
+  if(curvesHere(room)){
+    const rings=roomRings(room);
+    return (rings.length>1?combineRings(rings,[]).map(([ring])=>ring):rings).reduce((n,ring)=>n+ringArea(ring),0)-shaftArea(room);
+  }
   if(!room.shape) return roomArea(room.rects)-shaftArea(room);
   return Math.abs(room.shape.reduce((n,[a,b],i)=>{const [c,d]=room.shape[(i+1)%room.shape.length];return n+a*d-c*b;},0))/2e6-shaftArea(room);
 }
@@ -411,7 +416,8 @@ function measureOverlay(){
     let svg='';
     if(o.room){
       const [x,y,b,d]=o.box,[u,v]=o.shape?roomCentre(o.room):middle(o.box);
-      svg=(o.shape?`<polygon points="${o.shape.join(' ')}"`:`<rect x="${x}" y="${y}" width="${b-x}" height="${d-y}"`)+` stroke="${color}" stroke-width="${px*(active?3:1.5)}" fill="${color}" fill-opacity="${active ? .16 : .06}"/>`;
+      const bent=curvesHere(o.room)&&roomRings(o.room)[o.j];
+      svg=(o.shape||bent?`<polygon points="${(bent||o.shape).join(' ')}"`:`<rect x="${x}" y="${y}" width="${b-x}" height="${d-y}"`)+` stroke="${color}" stroke-width="${px*(active?3:1.5)}" fill="${color}" fill-opacity="${active ? .16 : .06}"/>`;
       if(roomAspect!=='shape') svg+=(active||roomAspect==='label'?'':note(u,v+24*px,o.name))+roomMarks(o,active,px); // the name, the tour or the camera in place of the sizes and the handles of the shape
       else svg+=note(u,v,o.name)+note(u,v+16*px,showLength(Math.round(b-x))+' × '+lengthText(Math.round(d-y)))+(ceilingNote(o.room)?note(u,v+32*px,ceilingNote(o.room)):'');
       if(!active||roomAspect!=='shape') return `<g data-id="${o.id}">${svg}</g>`;

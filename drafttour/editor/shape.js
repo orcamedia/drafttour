@@ -77,7 +77,7 @@ function handlesOf(o){ // the places to drag, each with its name
     const [x,y,b,d]=[o.x,o.y,o.x+o.w,o.y+o.h];
     return vertical([x,y,b,d])?[['n',(x+b)/2,y],['s',(x+b)/2,d]]:[['w',x,(y+d)/2],['e',b,(y+d)/2]];
   }
-  if(o.key==='walls') return o.points.slice(0,isClosed(o.points)?-1:undefined).map(([x,y],i)=>['p'+i,x,y]);
+  if(o.key==='walls') return [...o.points.slice(0,isClosed(o.points)?-1:undefined).map(([x,y],i)=>['p'+i,x,y]),...(isCurve(o.obj)?[['bow',...curveMiddle(o.obj)]]:[])];
   if(o.key!=='partitions') return [];
   const [p,q]=o.points, long=gapTo(p,q), spot=v=>p.map((n,k)=>n+(q[k]-n)*v/long);
   const gaps=gapsOf(o.obj).flatMap(([a,b],i)=>[['g'+i+'a',a],['g'+i+'b',b]]).filter(([,v])=>v>1&&v<long-1); // not on top of the ends
@@ -137,6 +137,10 @@ function reshape(o,handle,dx,dy,original,radius){
     if(to){at[side]=to.at;guides.push(to);}
     if(at[axis+2]-at[axis]<50) return {error:'Keep the wall at least 50 mm long',guides:[]};
     return {error:reviseWall(o.i,at,original),guides};
+  }
+  if(handle==='bow'){ // the middle of a curved wall, across its straight line. It does not become straight under the hand
+    const {way}=curveOf(o.obj), h=o.obj.bow+dy*way[0]-dx*way[1], step=+$('snap').value||1, most=gapTo(...o.points)/2, bow=Math.max(-most,Math.min(most,Math.round(h/step)*step));
+    return {error:setBow(o,Math.abs(bow)<CURVE_LEAST?CURVE_LEAST*(Math.sign(h)||1):bow,original),guides};
   }
   if(handle[0]==='g'){
     const [p,q]=o.points, long=gapTo(p,q), by=((q[0]-p[0])*dx+(q[1]-p[1])*dy)/long, gaps=gapsOf(o.obj), n=parseInt(handle.slice(1),10), end=handle.at(-1)==='a'?0:1;

@@ -109,12 +109,13 @@ function finishOptions(T,s,redraw){
   return {...options,map};
 }
 
-// Project world coordinates onto each face, keeping grain aligned across openings.
+// Project world coordinates onto each face, keeping grain aligned across openings. On a curved wall the pattern runs along the curve.
 function finishUV(T,geo){
-  const {position:p,normal:n}=geo.attributes,uv=[];
+  const {position:p,normal:n,bent}=geo.attributes,uv=[];
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
-    if(Math.abs(n.getY(i))>.5) uv.push(x,-z);
+    if(bent?.getX(i)) uv.push(bent.getY(i),y);
+    else if(Math.abs(n.getY(i))>.5) uv.push(x,-z);
     else uv.push(x*n.getZ(i)-z*n.getX(i),y);
   }
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
