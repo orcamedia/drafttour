@@ -417,8 +417,10 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     m.lighting = raw.get('lighting') or {}
     limits = dict(direct=(0, 2), sky=(0, 2), warmth=(0, 1), softness=(0, 1), lamps=(0, 2), exposure=(.5, 2))
     for key, value in m.lighting.items():
-        if key not in limits:
-            bad.append(f'lighting: unknown setting "{key}". Allowed: {", ".join(limits)}')
+        if key == 'night':                                 # baked light for the evening as well, see bake
+            if not isinstance(value, bool): bad.append('lighting: night must be true or false')
+        elif key not in limits:
+            bad.append(f'lighting: unknown setting "{key}". Allowed: {", ".join(limits)}, night')
         else:
             low, high = limits[key]
             if not number(value) or not low <= value <= high:

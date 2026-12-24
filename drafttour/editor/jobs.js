@@ -97,6 +97,7 @@ function setupBakes(){
     try{
       const {missing,light}=await (await studioRequest('light-check','{}')).json();
       status.textContent=missing||({ready:'This layout already has realistic light. Start only to make it again, for example in better quality.',
+        day:'This layout has realistic light by day. Start to make it for the night.',
         old:'The layout or lighting changed since the light was made.',none:'This project has simple light now.'})[light];
       $('bakeNow').disabled=!!missing;
       if(light==='ready') $('bakeNow').textContent='Make again';

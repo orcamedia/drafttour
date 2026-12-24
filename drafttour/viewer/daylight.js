@@ -33,7 +33,7 @@ function setLampShade(material,intensity){
 
 // Night is a temporary view. Keep the saved sun, brightness and lamp settings intact.
 function previewLighting(day,night){
-  const settings={...lightDefaults,...day};
+  const settings={...lightDefaults,...day,night:false}; // in a plan, night asks for baked light by night as well
   if(!night)return settings;
   return {...settings,night:true,direct:0,sky:.16,lamps:settings.lamps||1};
 }

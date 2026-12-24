@@ -14,6 +14,7 @@ const roomAt = (x, d) => F.rooms.find(r => r.poly ? within(r.poly, x, d) : r.rec
 // ---------- building and furniture (scene.js), coloured here and lit by the baked light when there is one
 const shared = {}; for (const f of FL) { f.SC = buildScene(T, { ...f.P, items: ownItems(f.P.items, f.P.doors, f.P.doorH, f.P.palette) }); f.TH = buildThings(T, f.P, MODELS, shared); f.more = f.TH.reduce((a, t) => a + t.p.n, 0); f.total = f.SC.parts.reduce((a, p) => a + p.geo.attributes.position.count, 0); }
 const SC = FL[0].SC, BAKED = typeof LIGHT !== 'undefined' && LIGHT && FL.every(f => LIGHT[f.i]?.n === f.total && (LIGHT[f.i].m || 0) === f.more), KL = BAKED ? LIGHT[0].top * Math.PI : 0;
+const BOTH = BAKED && typeof NIGHT !== 'undefined' && FL.every(f => NIGHT[f.i]?.n === f.total && (NIGHT[f.i].m || 0) === f.more); // baked by day and by night
 
 // ---------- renderer, light
 let rend, environment;
@@ -94,12 +95,12 @@ const take = (list, leaf) => list.filter(p => !!p.leaf === leaf);
 sorted(SC.panels, (g, mat, list) => { for (const leaf of [false, true]) { const chunk = take(list, leaf); if (!chunk.length) continue; const P = [], N = [], U = [], L = [], Z = SC.SIZE; for (const p of chunk) { const [x, y, w, h, turn] = p.lm, s = p.o[0] * .37 + p.o[2] * .61, wide = p.len[0] >= p.len[1]; for (const [a, b] of fan(p)) { for (let i = 0; i < 3; i++) P.push(p.o[i] + p.u[i] * a + p.v[i] * b); N.push(...p.n); const u = p.len[0] * a, v = p.len[1] * b; U.push(...(wide ? [u + s, v + s] : [v + s, u + s])); const [i, j] = turn ? [b, a] : [a, b]; L.push((x + .5 + (w - 1) * i) / Z, (y + .5 + (h - 1) * j) / Z); } }
   const m = finish(mat, 'atlas', () => matOf(mat, true)); f.swap.push([m, 'atlas']); const mesh = add(g, geoOf([['position', new Float32Array(P), 3], ['normal', new Float32Array(N), 3], ['uv', new Float32Array(U), 2], ['uv1', new Float32Array(L), 2]]), m); if (leaf) f.leaf.push(mesh); } });
 f.VL = new Uint8Array(BAKED ? total * 3 : 0); { let o = 0; for (const p of SC.parts) { p.at = o; o += p.geo.attributes.position.count; } } // filled when the light images arrive
-sorted(SC.parts, (g, mat, list) => { for (const leaf of [false, true]) { const chunk = take(list, leaf); if (!chunk.length) continue; const n = chunk.reduce((a, p) => a + p.geo.attributes.position.count, 0), P = new Float32Array(n * 3), N = new Float32Array(n * 3), V = new Uint8Array(BAKED ? n * 3 : 0); let o = 0; for (const p of chunk) { const k = p.geo.attributes.position.count * 3; P.set(p.geo.attributes.position.array, o); N.set(p.geo.attributes.normal.array, o); f.vAttr.push([V, o, p.at * 3, k]); o += k; } const m = add(g, geoOf([['position', P, 3], ['normal', N, 3], ...(BAKED ? [['light', V, 3, true]] : [])]), lit(matOf(mat))); if (leaf) f.leaf.push(m); } });
+sorted(SC.parts, (g, mat, list) => { for (const leaf of [false, true]) { const chunk = take(list, leaf); if (!chunk.length) continue; const n = chunk.reduce((a, p) => a + p.geo.attributes.position.count, 0), P = new Float32Array(n * 3), N = new Float32Array(n * 3), V = new Uint8Array(BAKED ? n * 3 : 0); let o = 0; for (const p of chunk) { const k = p.geo.attributes.position.count * 3; P.set(p.geo.attributes.position.array, o); N.set(p.geo.attributes.normal.array, o); f.vAttr.push([V, o, p.at * 3, k]); o += k; } const m = add(g, geoOf([['position', P, 3], ['normal', N, 3], ...(BAKED ? [['light', V, 3, true]] : [])]), lit(matOf(mat))); if (BAKED) for (const q of f.vAttr.slice(-chunk.length)) q.push(m.geometry.attributes.light); if (leaf) f.leaf.push(m); } });
 sorted(SC.glass.map(p => ({ ...p, mat: 'glass' })), (g, _, list) => { for (const leaf of [false, true]) { const chunk = take(list, leaf); if (!chunk.length) continue; const P = new Float32Array(chunk.reduce((a, p) => a + p.geo.attributes.position.array.length, 0)); let o = 0; for (const p of chunk) { P.set(p.geo.attributes.position.array, o); o += p.geo.attributes.position.array.length; } const m = add(g, geoOf([['position', P, 3]]), new T.MeshBasicMaterial({ color: 0xb9c5c0, transparent: true, opacity: .13, depthWrite: false }), false); m.renderOrder = 3; if (leaf) f.leaf.push(m); } });
 sorted(SC.lamps, (g, mat, list) => { const P = []; for (const p of list) for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) for (let i = 0; i < 3; i++) P.push(p.o[i] + p.u[i] * a + p.v[i] * b); add(g, geoOf([['position', new Float32Array(P), 3]]), lampSurface, false); });
 if (!BAKED && SC.halos.length) { const m = haloMesh(T, SC.halos); setHalo(m.material, lighting.lamps); haloLight.push(m.material); f.g.ceil.add(m); }
 
-f.tLight = []; { let o = 0; for (const t of f.TH) { let g = t.geo; if (BAKED) { g = new T.BufferGeometry(); g.setIndex(t.geo.index); for (const n in t.geo.attributes) g.setAttribute(n, t.geo.attributes[n]); const V = new Uint8Array(t.p.n * 3); g.setAttribute('light', new T.BufferAttribute(V, 3, true)); f.tLight.push([V, o]); } o += t.p.n; add(t.g, g, skin(t), !t.p.clear).matrix.copy(t.matrix); } }
+f.tLight = []; { let o = 0; for (const t of f.TH) { let g = t.geo; if (BAKED) { g = new T.BufferGeometry(); g.setIndex(t.geo.index); for (const n in t.geo.attributes) g.setAttribute(n, t.geo.attributes[n]); const V = new Uint8Array(t.p.n * 3), a = new T.BufferAttribute(V, 3, true); g.setAttribute('light', a); f.tLight.push([V, o, a]); } o += t.p.n; add(t.g, g, skin(t), !t.p.clear).matrix.copy(t.matrix); } }
 
 const fm = finish('floor', 'floor', () => std({ map: planks, roughness: .5 }, lm('floor'))), tm = std({ map: tiles, roughness: .35 }, lm('floor')); f.swap.push([fm, 'floor'], [tm, 'floor']);
 sheet('base', whole(P.floor), 0, true, fm); const tiled = P.finishes?.floor ? [] : f.rooms.filter(r => r.tile).flatMap(r => r.poly ? [shapeOf(r.poly)] : r.rects.map(([a, b, c, e]) => shapeOf([[a, b], [c, b], [c, e], [a, e]]))); if (tiled.length) sheet('base', tiled, .004, true, tm);
@@ -116,7 +117,11 @@ const DOORS = setupDoors(T, FL, building, { M, posed, lit, baked: BAKED, frame: 
 
 // load the light images, then start drawing
 const colours = async (src, n) => { const i = await image(src), c = document.createElement('canvas'), V = new Uint8Array(n * 3); c.width = i.width; c.height = i.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; for (let k = 0; k < n; k++) for (let j = 0; j < 3; j++) V[k * 3 + j] = d[k * 4 + j]; return V; };
-const ready = Promise.all(waiting).then(() => BAKED ? Promise.all(FL.flatMap(f => [...['atlas', 'atlas0', 'floor', 'floor0', 'ceil'].filter(n => f.L[n]).map(async n => { const t = lm(n, f); t.image = await image(f.L[n]); t.needsUpdate = true; }), colours(f.L.small, f.total).then(V0 => { f.VL = V0; for (const [V, to, from, n] of f.vAttr) V.set(f.VL.subarray(from, from + n), to); }), ...(f.more ? [colours(f.L.things, f.more).then(all => { for (const [V, o] of f.tLight) V.set(all.subarray(o * 3, o * 3 + V.length)); })] : [])])) : null);
+// Every picture is read first and put in place after that, so that a change between day and night shows at once. Both use the same textures.
+const readLight = set => Promise.all(FL.flatMap(f => { const L = set[f.i]; return [...['atlas', 'atlas0', 'floor', 'floor0', 'ceil'].filter(n => L[n]).map(async n => { const i = await image(L[n]); return () => { const t = lm(n, f); t.image = i; t.needsUpdate = true; }; }),
+  colours(L.small, f.total).then(V0 => () => { f.VL = V0; for (const [V, to, from, n, a] of f.vAttr) { V.set(V0.subarray(from, from + n), to); a.needsUpdate = true; } }),
+  ...(f.more ? [colours(L.things, f.more).then(all => () => { for (const [V, o, a] of f.tLight) { V.set(all.subarray(o * 3, o * 3 + V.length)); a.needsUpdate = true; } })] : [])]; }));
+const ready = Promise.all(waiting).then(async () => { if (BAKED) for (const put of await readLight(LIGHT)) put(); });
 
 // ---------- dimensions lying on the ground
 const dimG = new T.Group(); building.add(dimG);
@@ -252,10 +257,18 @@ $('map').addEventListener('click', e => { const m = $('map').getScreenCTM().inve
 document.querySelector('.seg').addEventListener('click', e => { const m = e.target.dataset.m; if (m) setMode(m); });
 $('bMeas').onclick = () => { meas = !meas; pts = []; card(null); say(meas ? 'Tap two points to measure. Points snap to wall corners.' : ''); apply(); };
 $('bLine').onclick = () => { line = !line; apply(); drawDims(); }; $('bReset').onclick = () => { card(null); tween(fit(mode === 'plan' ? PLANV : HOME)); };
-// Baked shadows and bounce light cannot be switched without another bake.
-if (!BAKED) {
+// Baked light can only be switched when the night was baked as well.
+if (!BAKED || BOTH) {
+  let wanted = false;
   $('timeOfDay').hidden = false;
-  bindTimeOfDay($, night => {
+  bindTimeOfDay($, async night => {
+    wanted = night;
+    if (BAKED) {
+      const [puts] = await Promise.all([readLight(night ? NIGHT : LIGHT), ready]);
+      if (wanted !== night) return; // the other button was pressed meanwhile
+      for (const put of puts) put();
+      DOORS.light();
+    }
     lighting = previewLighting(PLAN.lighting, night);
     scene.environmentIntensity = night ? .16 : 1;
     setLampSurface(lampSurface, lighting.lamps);
@@ -340,6 +353,7 @@ const hitAt = (cx, cy) => { const floor = floorAt(cx, cy), list = FL.flatMap(f =
   const room = roomAt(x + n.x * 100, d + n.z * 100) || roomBy(x, d); return { x, d, y: (hit.point.y - F.y) * 1000, room, wall: Math.abs(n.y) < .5 && roomAt(x - n.x * 200, d - n.z * 200) !== room }; };
 window.__view = { $, esc, say, proj,
   // Capture the rendered frame before WebGL releases its drawing buffer.
+  night: () => lighting.night,
   roomPhoto: async i => { await ready; enter(ROOMS[i]); size(); aim(); rend.render(scene, cam); return cv.toDataURL('image/jpeg', .88); },
   many: MANY, floor: () => F.i, mode: () => mode, setFloor, canvas: () => cv, size: () => [W, Hh], hit: hitAt,
   stand: (x, d) => { setMode('walk'); [me.x, me.d] = near(x, d); say(''); redraw(); }, lookAt: (x, d) => { if (mode === 'walk') setMode('over'); tween({ ...V, y: F.y, x: M(x), z: M(d), span: Math.max(6, V.span * .7) }); } };

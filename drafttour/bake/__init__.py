@@ -2,6 +2,8 @@
 
 The result is kept in projects/<name>/light/. It belongs to one exact layout: after a change to walls, furniture or
 ceiling fittings the tour goes back to simple live light until it is baked again.
+
+A plan with `lighting: {night: true}` is baked twice, by day and with only its lamps on. The tour then has Day and Night.
 """
 import base64
 import hashlib
@@ -21,6 +23,8 @@ from ..model import LIGHT_DEFAULTS
 
 HERE = Path(__file__).parent
 TOP = 3.2                                                  # brightest light that can be stored
+FLOOR = dict(day=.78, night=.5)                            # how bright the middle of the floor is shown
+NIGHT = dict(direct=0., sky=.02, warmth=0., softness=0.)   # no sun and a dark blue sky. The lamps are those of the plan
 GEOMETRY = 'X Y y ceil doorH outline floor roof plan fullWalls lowWalls columns solid leans windows hoods doors partitions items fittings palette sun stairs voids slab tops caps rises open lifts wallFinishes railings'.split()
 
 
@@ -30,26 +34,45 @@ class BakeError(Exception):
 
 def light(m, project, bake, samples, job=None):
     """Return (the script with the light of every floor or None, one line saying which light the tour has)."""
-    had = [floor_light(f, m.floors, project, False, samples) for f in m.floors]
+    views = [(f, night) for night in ([False, True] if m.lighting.get('night') else [False]) for f in m.floors]
+    had = [floor_light(f, m.floors, project, False, samples, night=night) for f, night in views]
     if bake:                                               # floors that did not change keep their light
         again = [t is None for t, _ in had]
         job = job or jobs.Job()
-        todo = [f for f, a in zip(m.floors, again) if a or not any(again)]
-        for i, f in enumerate(todo):
-            job.stretch(i / len(todo), (i + 1) / len(todo))
-            job.at(0, f.title or 'Preparing the model')
-            had[m.floors.index(f)] = floor_light(f, m.floors, project, True, samples, job)
-    missing = next((s for t, s in had if t is None), None)
+        todo = [i for i, a in enumerate(again) if a or not any(again)]
+        for n, i in enumerate(todo):
+            f, night = views[i]
+            job.stretch(n / len(todo), (n + 1) / len(todo))
+            job.at(0, name(f, night) or 'Preparing the model')
+            had[i] = floor_light(f, m.floors, project, True, samples, job, night)
+    count = len(m.floors)
+    missing = next((s for t, s in had[:count] if t is None), None)
     if missing:                                            # one floor without light would look out of place, so then all use the simple light
         return None, missing
-    return 'const LIGHT=[' + ','.join(t.removeprefix('const LIGHT=').rstrip().rstrip(';') for t, _ in had) + '];', '; '.join((f'{f.title}: ' if f.title else '') + s for f, (_, s) in zip(m.floors, had))
+    whole = lambda had: '[' + ','.join(t.removeprefix('const LIGHT=').rstrip().rstrip(';') for t, _ in had) + '];'
+    had[count:] = [(t, s if t else 'not worked out for this layout yet. Add --bake for it') for t, s in had[count:]]
+    said = '; '.join((f'{name(f, night)}: ' if name(f, night) else '') + s for (f, night), (_, s) in zip(views, had))
+    after = had[count:]
+    return 'const LIGHT=' + whole(had[:count]) + ('const NIGHT=' + whole(after) if after and all(t for t, _ in after) else ''), said
 
 
-def floor_light(m, floors, project, bake, samples, job=None):
+def name(f, night):
+    return ' '.join(filter(None, [f.title, 'at night' if f.title else 'Night'])) if night else f.title
+
+
+def no_night(m, light):
+    """True for a tour with baked light by day whose plan asks for the night, which is not baked yet or too old."""
+    return bool(light and m.lighting.get('night') and 'const NIGHT=' not in light)
+
+
+def floor_light(m, floors, project, bake, samples, job=None, night=False):
     plan = {k: v for k, v in web.data(m, floors).items() if k in GEOMETRY} | dict(sun=m.sun)
     # Hash effective values so a partial edit and explicit defaults share one bake.
     # Exposure is applied by the viewer and never reaches Blender.
     plan['lighting'] = {k: float(m.lighting.get(k, v)) for k, v in LIGHT_DEFAULTS.items() if k != 'exposure'}
+    if night:                                              # the sun plays no part, so moving it keeps the light of the night
+        plan['sun'] = [0, 1, 0]
+        plan['lighting'] |= NIGHT | dict(night=1., lamps=plan['lighting']['lamps'] or 1.)
     plan['items'] = [{k: v for k, v in i.items() if k not in ('svg', 'detail')} for i in plan['items']]
     if any(i.files for i in m.items): plan['models'] = models.mark([m])
     text = json.dumps(plan, sort_keys=True)
@@ -93,11 +116,11 @@ def floor_light(m, floors, project, bake, samples, job=None):
     if not any('drop' in f for f in plan['fittings']):     # no duct, pipe or tray, and no air conditioner that hangs down
         drawn = re.sub(r'/\*exposed\*/.*?/\*endExposed\*/', '', drawn, flags=re.S)
     key = hashlib.sha256((text + drawn).encode()).hexdigest()[:16]
-    kept = project / 'light' / (f'light-{m.level + 1}.js' if m.level else 'light.js')
+    kept = project / 'light' / ('light' + (f'-{m.level + 1}' if m.level else '') + ('-night' if night else '') + '.js')
     if bake:
         kept.parent.mkdir(exist_ok=True)
         t = time.time()
-        workspace.put(kept, run(text, key, samples, models.used([m]), job, m.title).encode())
+        workspace.put(kept, run(text, key, samples, models.used([m]), job, name(m, night)).encode())
         return kept.read_text(encoding='utf-8'), f'baked in {time.time() - t:.0f} s, {kept.stat().st_size / 1e6:.1f} MB'
     if not kept.exists():
         return None, 'simple live light. Add --bake for realistic light'
@@ -158,16 +181,16 @@ def run(plan, key, samples, shapes, job=None, title=''):
         if code or 'BAKE done' not in said: raise BakeError((said + errors)[-2500:])
         if 'BAKE device CPU' in said: print('  no graphics chip found for Blender, so the bake ran on the processor')
         if os.environ.get('BAKE_KEEP'): shutil.copytree(d, os.environ['BAKE_KEEP'], dirs_exist_ok=True)
-        return pack(d, key)
+        return pack(d, key, FLOOR['night' if json.loads(plan)['lighting'].get('night') else 'day'])
 
 
-def pack(d, key):
+def pack(d, key, bright=FLOOR['day']):
     S = json.loads((d / 'scene.json').read_text(encoding='utf-8'))
     raw = {p.stem: np.maximum(np.nan_to_num(np.load(p)), 0) for p in d.glob('*.npy')}
     lit = raw['floor'].mean(2)
     on = lit > lit.max() * 1e-4
     tint = np.maximum(np.median(raw['floor'][on], axis=0), 1e-6) if on.any() else np.ones(3)
-    k = .78 / np.median(lit[on]) * (tint.mean() / tint) ** .45 if on.any() else 1   # same brightness for every project, and part of the yellow taken out
+    k = bright / np.median(lit[on]) * (tint.mean() / tint) ** .45 if on.any() else 1   # same brightness for every project, and part of the yellow taken out
     smooth = lambda a, s: np.stack([gaussian_filter(a[..., c], s, mode='nearest') for c in range(3)], -1)
     for n in ('atlas', 'atlas0'):
         if n in raw:
