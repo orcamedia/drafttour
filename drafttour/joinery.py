@@ -15,7 +15,8 @@ NAMES = dict(base_unit='Base cabinet', drawer_unit='Drawer cabinet', sink_unit='
              arched_mirror='Mirror', corner_base='Corner base cabinet', corner_wall='Corner wall cabinet')
 MADE = dict(gas_hob='gas hob', induction_hob='induction hob', glass_doors='glass doors', framed_glass='framed glass doors', black_oven='black', open_shelves='open shelves', hood='slim hood',
             black_doors='black, two doors', black_bottom_freezer='black, freezer below')
-VIEWS = dict(left='Left side', main='Back wall', right='Right side')
+VIEWS = dict(left='Left side', main='Back wall', right='Right side', back='Back')
+ISLAND = dict(main='Front', back='Back')
 WORK = 'base_unit', 'drawer_unit', 'filler', 'sink_unit', 'oven_unit', 'dishwasher', 'washing_machine', 'corner'      # what a worktop lies on
 FREE = 'fridge', 'dishwasher', 'washing_machine', 'cooker_hood', 'arched_mirror'      # bought as they are
 OVEN = [('drawer', 105, 400, 'top'), ('drawer', 400, 695, 'top'), ('appliance', 700, 1290, ''), ('appliance', 1300, 1680, ''), ('door', 1685, 2217, 'bottom')]
@@ -101,7 +102,7 @@ def spans(parts, use):
 def run(i, home, palette=None):
     """One item with a list of units: views (left, main, right), each with its cabinets, and the lengths of what is made in one piece."""
     o, finish, joined = i.opts, look(i.opts), cabinets.joined(i.opts)
-    sizes = {n: (models.read(i.files[n])['size'] if n in i.files else models.read(models.find(n, home))['size']) for q in (o, o.get('left', {}), o.get('right', {})) for u in (q.get('units') or []) + (q.get('above') or []) if (n := u[0]) and n not in cabinets.BOARDS}
+    sizes = {n: (models.read(i.files[n])['size'] if n in i.files else models.read(models.find(n, home))['size']) for q in (o, *(o.get(k, {}) for k in ('left', 'right', 'island'))) for u in (q.get('units') or []) + (q.get('above') or []) if (n := u[0]) and n not in cabinets.BOARDS}
     legs = {q['side']: q for q in (cabinets.legs(i.w, i.l, o) if joined else [dict(side='main', units=o['units'], w=i.w, l=i.l, tall=i.l, x=0, z=0, turn=0)])}
     D = legs['main']['l']; hue = lambda k: (o.get('fronts') or {}).get(k) or (palette or {}).get('stone' if k in ('worktop', 'splashback') else 'char') or COLOUR['stone' if k in ('worktop', 'splashback') else 'char']
     splash_hue = hue('splashback' if 'splashback' in (o.get('fronts') or {}) else 'worktop')
@@ -113,15 +114,16 @@ def run(i, home, palette=None):
     most = 600 if joined else max((own(u[0], u[2] if len(u) > 2 else None) for u in o['units'] if u[0]), default=600)
     lift, views, lengths = o.get('above_floor') or 0, [], []
     W = 350 * D / most
-    order = [s for s in ('left', 'main', 'right') if s in legs]
-    corner = {s: cabinets.corner(o, s) for s in order if s != 'main'}     # along the main run, along the side
-    above = lambda s: (o if s == 'main' else o[s]).get('above') or []
+    island = cabinets.island(i.l, o) if 'island' in o else None      # (how thick its ends are, the overhang, how deep the cabinets at its back are, and at the front)
+    order = [s for s in ('left', 'main', 'right', 'back') if s in legs]
+    corner = {s: cabinets.corner(o, s) for s in order if s in ('left', 'right')}     # along the main run, along the side
+    above = lambda s: (o if s == 'main' else o.get(s, {})).get('above') or []
     shut = {s: (closes(above('main'), s == 'right', legs['main']['w']), closes(above(s), s == 'left', legs[s]['w'])) for s in corner}
     for side in order:
         q = legs[side]
         before = corner['left'][0] if side == 'main' and 'left' in corner else corner['right'][1] if side == 'right' else 0
         after = corner['right'][0] if side == 'main' and 'right' in corner else corner['left'][1] if side == 'left' else 0
-        v = NS(side=side, title=VIEWS[side] if joined else '', wide=before + q['w'] + after, start=before, end=before + q['w'], units=[], cuts=[], tops=[], over=[0, 0], free=0, deep=q['l'], corners=[], pair=[])
+        v = NS(side=side, title=(ISLAND if island else VIEWS)[side] if joined else '', wide=before + q['w'] + after, start=before, end=before + q['w'], units=[], cuts=[], tops=[], over=[0, 0], free=0, deep=q['l'], corners=[], pair=[], boards=[])
         for row in ('base', 'above'):
             x = before
             for u in q['units'] if row == 'base' else above(side):
@@ -160,8 +162,9 @@ def run(i, home, palette=None):
         elif m: side.cuts.append((*at(side, 0, W), cabinets.WALL, cabinets.WALL + h))
         free = o[s].get('overhang', 0); side.free = free
         if free: main.over[0 if s == 'left' else 1] = free; lengths.append(NS(what='Back panel', side=s, long=C + legs[s]['w'], size=f'{CARCASE} high', colour=hue('base'), key=None))
+    if island: around_island(o['island'], island, i, views, lengths, hue)
     listed = [u for v in views for u in (v.units + v.pair if v.side == 'left' else v.pair + v.units if v.side == 'right' else v.units)]      # as you walk along them
-    for v in views:
+    for v in [] if island else views:
         on = [(u.name, u.x, u.x + u.w) for u in v.units if u.y == 0]
         first, last = [('corner', 0, v.start)] if v.start else [], [('corner', v.end, v.wide)] if v.end < v.wide - .1 else []
         for a, b in spans([*first, *on, *last], lambda n: n in WORK):
@@ -182,7 +185,23 @@ def run(i, home, palette=None):
     if o.get('under_lights'):
         long = sum(u.w for v in views for u in v.units if u.name == 'wall_unit') + sum(c.w for v in views for c in v.corners if c.unit.name == 'corner_wall')
         if long: lengths.append(NS(what='Strip light', side='', long=long, size='under the wall cabinets', colour='', key=None))
-    return NS(item=i, views=views, units=listed, lengths=lengths, joined=joined, lift=lift, finish=finish, colour=hue, worktop=hue('worktop'), wall_deep=W)
+    return NS(item=i, views=views, units=listed, lengths=lengths, joined=joined, island=bool(island), titles=ISLAND if island else VIEWS, lift=lift, finish=finish, colour=hue, worktop=hue('worktop'), wall_deep=W)
+
+
+def around_island(q, sizes, i, views, lengths, hue):
+    """What an island has besides its cabinets: the worktop over all of it, closed ends, and a panel at the back. A view's boards are
+    [x0, x1, whether it is worktop], from the floor up to the worktop."""
+    end, over, back, deep = sizes; long = i.w - 2 * end; fall = q.get('ends') == 'waterfall'
+    if not back:
+        views.append(NS(side='back', title=ISLAND['back'], wide=long, start=0, end=long, units=[], cuts=[], tops=[], over=[0, 0], free=over, deep=0, corners=[], pair=[], boards=[[0, long, False]]))
+        lengths.append(NS(what='Back panel', side='', long=long, size=f'{CARCASE} high', colour=hue('base'), key=None))
+    for v in views:
+        v.over, v.splash = [end, end], []
+        v.tops = [(-end, long + end)]
+        if end: v.boards += [[-end, 0, fall], [long, long + end, fall]]
+    lengths.append(NS(what='Worktop', side='', long=i.w, size=f'{half_up(i.l)} deep, 30 thick', colour=hue('worktop'), key=f'unit:worktop {half_up(i.l)} deep'))
+    if fall: lengths.extend(NS(what='Worktop, down to the floor', side='', long=CARCASE, size=f'{half_up(i.l)} deep, 30 thick', colour=hue('worktop'), key=f'unit:worktop {half_up(i.l)} deep') for _ in range(2))
+    elif end: lengths.extend(NS(what='End panel', side='', long=deep + (back or 20), size=f'{CARCASE} high, {end} thick', colour=hue('base'), key=None) for _ in range(2))
 
 
 def runs(m):
@@ -194,7 +213,8 @@ def runs(m):
             r = run(i, m.path.parent, f.palette)
             room = next((q for q in f.rooms if q.U.covers(Point(i.x, i.d))), None)
             r.floor, r.room, r.ceiling = f.title if len(m.floors) > 1 else '', room.name if room else '', room.heights[0] if room and room.heights[0] == room.heights[1] else None
-            r.name = (room.name + ' · ' if room and room.name.lower() != i.type else '') + i.type.capitalize() + (' (suggested)' if i.added else '')
+            r.name = (room.name + ' · ' if room and room.name.lower() != i.type else '') + i.type.capitalize() + (' island' if r.island else '') + (' (suggested)' if i.added else '')
+            if r.island: r.ceiling = None                  # it is far below it
             for u in r.units: count[u.kind] += 1; u.mark = f'{u.kind}{count[u.kind]}'
             out.append(r)
     return out

@@ -140,7 +140,13 @@ function cabinetParts(T, cabinet) { // one piece for each material, with the fie
 // Runs joined around a corner, and what is one piece along a whole run: the worktop, the splashback and the back of a free side.
 // The runs of an item, each with its place from the item's middle and its quarter turn. Mirrors legs() in cabinets.py.
 const FILLER = 50;
-function cabinetLegs({ w, l, units, above, left, right, depth, tall_depth, corner }) {
+const ENDS = { panel: 20, waterfall: 30 };
+function islandParts({ l, island: q }) { // how thick its ends are, the worktop past its back, and how deep its cabinets are. Mirrors island() in cabinets.py
+  const over = q.overhang ?? (q.units ? 0 : 20), back = q.units ? q.depth ?? (l - over) / 2 : 0; return { end: ENDS[q.ends] || 0, over, back, deep: l - over - back }; }
+function cabinetLegs({ w, l, units, above, left, right, island, depth, tall_depth, corner }) {
+  if (island) { const { end, over, back, deep } = islandParts({ l, island }), long = w - 2 * end, out = [{ side: 'main', units, w: long, l: deep, tall: deep, x: 0, z: (l - deep) / 2, turn: 0 }];
+    if (back) out.push({ side: 'back', units: island.units, w: long, l: back, tall: back, x: 0, z: over + (back - l) / 2, turn: 2 });
+    return Object.assign(out, { D: deep, C: 0, x0: -long / 2, x1: long / 2, z0: -l / 2 }); }
   const D = left || right ? depth || 600 : l, deep = q => q?.depth || D, Cx = q => corner || deep(q) + FILLER, C = corner || D + FILLER, tall = l => left || right ? tall_depth || l : l, x0 = -w / 2 + (left?.overhang || 0), x1 = w / 2 - (right?.overhang || 0), z = -l / 2, a = x0 + (left ? Cx(left) : 0), b = x1 - (right ? Cx(right) : 0); // Cx, C: how far a corner reaches along the main run, and along a side
   const out = [{ side: 'main', units, above, w: b - a, l: D, tall: tall(D), x: (a + b) / 2, z: z + D / 2, turn: 0 }];
   for (const [side, q, x, turn] of [['left', left, x0 + deep(left) / 2, 1], ['right', right, x1 - deep(right) / 2, -1]]) if (q) { const wide = q.units.reduce((s, u) => s + u[1], 0); out.push({ side, units: q.units, above: q.above, w: wide, l: deep(q), tall: tall(deep(q)), Cx: Cx(q), x, z: z + C + wide / 2, turn }); }
@@ -153,6 +159,7 @@ function cabinetFront(q) { // the front of a run, from left to right. Mirrors fr
   return out.map(p => legPoint(q, ...p));
 }
 function cabinetRing(i) { // the outline around the worktop, [x, z] from the middle. Mirrors ring() in cabinets.py
+  if (i.island) return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [a * i.w / 2, b * i.l / 2]);
   const legs = cabinetLegs(i), z = legs.z0 + legs.D, x = i.w / 2, out = [[-x, legs.z0], [x, legs.z0]], [right, left] = ['right', 'left'].map(s => legs.find(q => q.side === s)), end = q => q.z + q.w / 2;
   const around = q => cabinetFront(q).reverse(), inner = (q, s) => [s * (x - (i[q.side].overhang || 0) - q.l), z];
   if (right) out.push([x, end(right)], ...around(right), inner(right, 1)); out.push(...around(legs[0])); if (left) out.push(inner(left, -1), ...around(left), [-x, end(left)]);
@@ -160,7 +167,15 @@ function cabinetRing(i) { // the outline around the worktop, [x, z] from the mid
   return some.filter((b, k) => { const a = some[(k + n - 1) % n], c = some[(k + 1) % n]; return Math.abs((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])) >= .1 * Math.hypot(c[0] - a[0], c[1] - a[1]); });
 }
 const TALL_UNITS = ['tall_unit', 'side_panel', 'tall_oven', 'fridge'], reach = units => units.reduce((s, u) => s + u[1], 0);
+function islandJoinery(i) { // one worktop over all of it, a panel where it has no cabinets, and its closed ends
+  const { end, over, back } = islandParts(i), x = i.w / 2, z = i.l / 2, edge = over - z, holes = [], panels = [], stone = [];
+  for (const q of cabinetLegs(i)) { let a = -q.w / 2; for (const [name, wide] of q.units) { if (name === 'sink_unit') { const at = [[a + wide * .1, -q.l * .17 / .6], [a + wide * .9, q.l / 3]].map(p => legPoint(q, ...p)), X = at.map(p => p[0]), Z = at.map(p => p[1]); holes.push([Math.min(...X), Math.max(...X), Math.min(...Z), Math.max(...Z)]); } a += wide; } }
+  if (!back) panels.push(['char', end - x, x - end, 0, 870, edge - 20, edge]);
+  for (const s of end ? [-1, 1] : []) (i.island.ends === 'panel' ? panels : stone).push([i.island.ends === 'panel' ? 'char' : 'stone', Math.min(s * x, s * (x - end)), Math.max(s * x, s * (x - end)), 0, 870, i.island.ends === 'panel' ? edge - (back ? 0 : 20) : -z, z]);
+  return [...(panels.length ? [{ front: 'base', cabinet: { boxes: panels } }] : []), { front: 'worktop', cabinet: { slab: { tops: [[-x, x, -z, z]], holes, low: 870, high: 900 } } }, ...(stone.length ? [{ front: 'worktop', cabinet: { boxes: stone } }] : [])];
+}
 function cabinetJoinery(i) { // [{ front, boxes or slab }] in mm from the item's middle, the height from its floor
+  if (i.island) return islandJoinery(i);
   const legs = cabinetLegs(i), { D, C, x0, x1, z0 } = legs, out = [], joined = i.left || i.right, look = runLook(i), kick = look?.plinth || 100;
   const spans = q => { const list = []; let x = -q.w / 2; for (const [name, wide] of q.units) { if (!TALL_UNITS.includes(name)) { const last = list.at(-1); if (last && Math.abs(last[1] - x) < .1) last[1] = x + wide; else list.push([x, x + wide]); } x += wide; } return list; };
   const place = (q, [a, b, e, f]) => { const at = [a, b].flatMap(x => [e, f].map(z => legPoint(q, x, z))), X = at.map(p => p[0]), Z = at.map(p => p[1]); return [Math.min(...X), Math.max(...X), Math.min(...Z), Math.max(...Z)]; };
@@ -215,11 +230,11 @@ function cabinetLights(T, items, MODELS) {
 }
 const UNDER = 4; // watts for each metre
 /*endCabinets*/
-const modelNames = i => i.model ? [i.model] : [i, i.left, i.right].filter(Boolean).flatMap(q => [...(q.units || []), ...(q.above || [])]).filter(u => u[0] && !isDrawn(u)).map(u => u[0]);
+const modelNames = i => i.model ? [i.model] : [i, i.left, i.right, i.island].filter(Boolean).flatMap(q => [...(q.units || []), ...(q.above || [])]).filter(u => u[0] && !isDrawn(u)).map(u => u[0]);
 // where every model of an item stands: x and z from the item's middle and the height above its floor, in metres, then its size
 function placed(i, MODELS) {
   if (i.model) { const [w, h, l] = MODELS[i.model].size, [side, foot] = i.past || [0, 0], sx = i.w / (w - 2 * side), sz = i.l / (l - foot); return [{ name: i.model, x: 0, y: 0, z: foot * sz / 2000, s: [sx, i.height ? i.height / h : Math.sqrt(sx * sz), sz] }]; } // past: the covers of a bed hang past its place, at each side and at its foot
-  const joined = i.left || i.right, extra = joined || i.splashback ? cabinetJoinery(i).map(q => ({ name: JSON.stringify(q.cabinet), x: 0, y: 0, z: 0, s: [1, 1, 1], ...q })) : [];
+  const joined = i.left || i.right || i.island, extra = joined || i.splashback ? cabinetJoinery(i).map(q => ({ name: JSON.stringify(q.cabinet), x: 0, y: 0, z: 0, s: [1, 1, 1], ...q })) : [];
   const legs = joined && cabinetLegs(i);
   if (joined) return [...legs.flatMap(q => { const c = [1, 0, -1, 0][(q.turn + 4) % 4], n = [0, 1, 0, -1][(q.turn + 4) % 4]; // the worktop is one piece, so the units come without theirs
     return rowPlaced({ ...q, wall: legs.D }, MODELS, 600, runLook(i)).map(p => ({ ...p, bare: true, r: q.turn * Math.PI / 2, x: q.x / 1000 + p.x * c + p.z * n, z: q.z / 1000 - p.x * n + p.z * c })); }), ...extra];

@@ -25,12 +25,18 @@ function cabinetCosts(item){
   const [x,y,r,b]=item.at,turned=['left','right'].includes(item.face),w=turned?b-y:r-x,l=turned?r-x:b-y;
   const tidy=list=>list?.map(([name,wide,...made])=>[name,Math.round(wide*10)/10,...made]),row=rowOf(item,w,l),run={...item,...row,w,l,units:tidy(row.units),above:tidy(row.above)};
   for(const s of ['left','right'])if(run[s])run[s]={...run[s],units:tidy(run[s].units),above:tidy(run[s].above)};
+  if(run.island?.units)run.island={...run.island,units:tidy(run.island.units)};
   const legs=cabinetLegs(run),{D,C}=legs,out=[],metres=(name,long,size)=>out.push({key:'unit:'+name+' '+size,name:pieceLabel(name)+' '+size,qty:Math.round(long/10)/100});
   const shut=(above,last,wide)=>{ // how high the wall cabinet is that is carried on into the corner
     if(!above?.length||last&&reach(above)<=wide-1)return 0;
     const u=last?above.at(-1):above[0];
     return cabinetHangs(u[0])&&u[2]?.with!=='open_shelves'?u[2]?.height||720:0;
   };
+  if(item.island){
+    for(const q of legs)for(const [name,wide,made] of q.units)if(name)out.push(unitCost(name,wide,made,q.l));
+    for(const long of [w,...(item.island.ends==='waterfall'?[870,870]:[])])metres('worktop',long,Math.round(l)+' deep');
+    return out;
+  }
   for(const q of legs){
     const main=q.side==='main',left=q.side==='left',free=run[q.side]?.overhang||0;
     for(const [name,wide,made] of q.units)if(name)out.push(unitCost(name,wide,made,TALL_UNITS.includes(name)?q.tall:q.l));

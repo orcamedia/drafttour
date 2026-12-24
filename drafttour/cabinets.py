@@ -19,6 +19,8 @@ FILLER = 50                                              # the least board besid
 JOINED = dict(depth=(350, 900), tall_depth=(350, 900), overhang=(20, 600), splashback=(50, 600), plinth=(60, 200), top_panel=(10, 400))
 HANDLES = 'bar', 'channel'                               # a slim black bar, or none: fronts end below a gap to put your fingers in
 TALL = 'tall_unit', 'side_panel', *TOWERS
+LOW = 'base_unit', 'drawer_unit', 'filler', 'sink_unit', 'oven_unit', 'dishwasher', 'washing_machine'      # what fits under the worktop of an island
+ENDS = dict(panel=20, waterfall=30)                      # how thick the closed ends of an island are
 LOOK = 'handles', 'plinth', 'under_lights', 'top_panel'                # how a whole run is finished
 
 
@@ -96,6 +98,7 @@ def settings(o):
     """What is wrong with the settings that join runs around a corner, or nothing. left and right are read as they stand in
     front of the main run: each has a model of its own, from left to right when you face it."""
     if not isinstance(o.get('model'), list) and (lost := next((k for k in ('splashback', *LOOK) if k in o), None)): return f'{lost} is for a list of units in model'
+    if 'island' in o and (wrong := island_settings(o)): return wrong
     if 'handles' in o and o['handles'] not in HANDLES: return f'handles must be {" or ".join(HANDLES)}'
     if 'under_lights' in o and type(o['under_lights']) is not bool: return 'under_lights must be true or false'
     sides = [k for k in ('left', 'right') if k in o]
@@ -111,8 +114,42 @@ def settings(o):
     return wrong(o, 'corner', max(depth(o), *(depth(o, k) for k in sides)) + FILLER, 1500) if sides else None
 
 
+def island_settings(o):
+    """What is wrong with the settings of an island, or nothing."""
+    s, allowed = o['island'], {'model', 'overhang', 'depth', 'ends'}
+    if not isinstance(o.get('model'), list): return 'island needs a list of units in model, for the side that face looks to'
+    if lost := next((k for k in ('left', 'right', 'above', 'splashback', 'corner', 'tall_depth', 'under_lights', 'top_panel') if o.get(k) is not None), None): return f'{lost} cannot be used with island, which stands free of the walls'
+    if 'depth' in o: return 'an island is as deep as its at, so leave depth out. Cabinets at its back can have a depth, inside island'
+    if not isinstance(s, dict) or set(s) - allowed: return 'island can have model, overhang, depth and ends, such as {overhang: 300}'
+    if 'model' in s and not isinstance(s['model'], list): return 'island: model needs a list of units'
+    if 'depth' in s and 'model' not in s: return 'island: depth is for the cabinets at its back, so it needs a model as well'
+    if 'ends' in s and s['ends'] not in tuple(ENDS): return f'island: ends must be {" or ".join(ENDS)}'
+    for key in ('overhang', 'depth'):
+        low, high = JOINED[key]
+        if key in s and (type(s[key]) not in (int, float) or not low <= s[key] <= high): return f'island: {key} must be from {low:g} to {high:g}'
+    return None
+
+
+def island(l, opts):
+    """(how thick its ends are, how far its worktop reaches past the back, how deep the cabinets at the back are, and at the front).
+    l: how deep the whole island is. Mirrored by islandParts in viewer/things.js."""
+    q = opts['island']; over = q.get('overhang', 0 if q.get('units') else 20)      # without cabinets at the back a panel of 20 closes it
+    back = q.get('depth', (l - over) / 2) if q.get('units') else 0
+    return ENDS.get(q.get('ends'), 0), over, back, l - over - back
+
+
+def island_problem(w, l, opts):
+    """Why an island does not fit its place, or nothing."""
+    end, over, back, deep = island(l, opts); low, high = JOINED['depth']
+    if wrong := next((u[0] for q in (opts, opts['island']) for u in q.get('units') or [] if u[0] and u[0] not in LOW), None): return f'{wrong} does not fit under the worktop of an island. Use {", ".join(LOW)}'
+    for word, v in (('its cabinets', deep), *([('the cabinets at its back', back)] if back else [])):
+        if not low <= v <= high: return f'an island {l:g} deep leaves {v:g} for {word}, and that must be from {low:g} to {high:g}. Change at' + (', overhang or depth' if back else ' or overhang')
+    return None if w - 2 * end >= 150 else 'the place is too small for an island'
+
+
 def joined(opts):
-    return 'left' in opts or 'right' in opts
+    """Whether it is more than one straight run against a wall: with sides around a corner, or an island."""
+    return 'left' in opts or 'right' in opts or 'island' in opts
 
 
 def depth(opts, side='main'):
@@ -129,6 +166,10 @@ def legs(w, l, opts):
     """The runs of a joined kitchen that is w wide and l deep, as dict(side, units, w, l, tall, x, z, turn). l is how deep the
     run is, and tall how deep its tall cabinets are. x and z are from its middle,
     with the back at -l/2, and turn is in quarter turns. Mirrored by cabinetLegs in viewer/things.js."""
+    if 'island' in opts:
+        end, over, back, deep = island(l, opts)
+        out = [dict(side='main', units=opts.get('units'), w=w - 2 * end, l=deep, tall=deep, x=0, z=(l - deep) / 2, turn=0)]
+        return out + ([dict(side='back', units=opts['island']['units'], w=w - 2 * end, l=back, tall=back, x=0, z=over + (back - l) / 2, turn=2)] if back else [])
     left, right = opts.get('left'), opts.get('right')
     d = depth(opts); deep = lambda k: dict(l=(q := depth(opts, k)), tall=opts.get('tall_depth', q))
     x0, x1, z = -w / 2 + (left or {}).get('overhang', 0), w / 2 - (right or {}).get('overhang', 0), -l / 2
@@ -143,6 +184,7 @@ def legs(w, l, opts):
 
 def fit(w, l, opts, sizes):
     """How much the units have to stretch: (along the main run, along the sides). sizes: how wide the units of each run are."""
+    if 'island' in opts: return tuple((w - 2 * island(l, opts)[0]) / sizes.get(k, sizes['main']) for k in ('main', 'back'))
     c = opts.get('corner', depth(opts) + FILLER)
     free = w - sum(corner(opts, k)[0] + opts[k].get('overhang', 0) for k in ('left', 'right') if k in opts)
     return free / sizes['main'], (l - c) / max(sizes.get('left', 0), sizes.get('right', 0))
@@ -160,8 +202,9 @@ def front(q):
 
 def ring(w, l, opts):
     """The outline of a joined kitchen around its worktop, as [x, z] from its middle."""
-    q = {k['side']: k for k in legs(w, l, opts)}
     x, z = w / 2, -l / 2
+    if 'island' in opts: return [[-x, z], [x, z], [x, -z], [-x, -z]]
+    q = {k['side']: k for k in legs(w, l, opts)}
     d = z + depth(opts)
     around = lambda side: [turned(q[side], *p) for p in reversed(front(q[side]))]
     inner = lambda side, s: [s * (x - opts[side].get('overhang', 0) - depth(opts, side)), d]
@@ -194,6 +237,7 @@ def note(opts):
     out = dict(model=row(opts['units'])) | ({'above': row(opts['above'])} if opts.get('above') else {}) | {k: opts[k] for k in ('depth', 'tall_depth', 'corner', 'splashback') if k in opts}
     for k in ('left', 'right'):
         if k in opts: out[k] = dict(model=row(opts[k]['units'])) | ({'above': row(opts[k]['above'])} if opts[k].get('above') else {}) | {q: opts[k][q] for q in ('overhang', 'depth') if q in opts[k]}
+    if 'island' in opts: out['island'] = ({'model': row(opts['island']['units'])} if opts['island'].get('units') else {}) | {k: opts['island'][k] for k in ('overhang', 'depth', 'ends') if k in opts['island']}
     return 'DraftTour ' + json.dumps(out, separators=(',', ':'))
 
 
@@ -210,8 +254,9 @@ def noted(text, known):
         for k, v in o.items():
             if k in ('model', 'above'): v = row(v)
             elif k in ('left', 'right'): v = '{' + write(v, ('model', 'above', 'overhang', 'depth')) + '}'
-            elif type(v) not in (int, float): raise ValueError
+            elif k == 'island': v = '{' + write(v, ('model', 'overhang', 'depth', 'ends')) + '}'
+            elif type(v) not in (int, float) and not (k == 'ends' and v in ENDS): raise ValueError
             out.append(f'{k}: {v}')
         return ', '.join(out)
-    try: return ', ' + write(json.loads(text.removeprefix('DraftTour ')), ('model', 'above', 'left', 'right', 'depth', 'tall_depth', 'corner', 'splashback'))
+    try: return ', ' + write(json.loads(text.removeprefix('DraftTour ')), ('model', 'above', 'left', 'right', 'island', 'depth', 'tall_depth', 'corner', 'splashback'))
     except (ValueError, AttributeError, TypeError, RecursionError): return ''

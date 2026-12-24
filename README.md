@@ -266,6 +266,29 @@ seams and the wall cabinets around the corner are drawn for you:
 `model` holds only the units between the corners. A wall unit beside a corner is carried on into it; start or end with a gap to leave
 that corner open. The gap can be `0` when the units below are just as wide. See the [U-shaped kitchen](examples/joined-kitchen.yaml).
 
+**Islands.** Add `island` to a run and it stands free, with one worktop over all of it:
+
+    items:
+      - type: kitchen
+        at: [1000, 1850, 3560, 3100]                     # around the whole worktop
+        face: up                                         # the way the units in model look
+        model: [dishwasher, {unit: sink_unit, width: 800}, drawer_unit, {unit: base_unit, width: 500}]
+        island:
+          model: [{unit: base_unit, width: 900}, {unit: drawer_unit, width: 700}, {unit: base_unit, width: 900}]
+          depth: 350
+          overhang: 300
+          ends: waterfall
+
+| Setting in `island` | What it does |
+|---|---|
+| `model` | Cabinets on the other side, from left to right when you face them. Without it the back is closed with a panel |
+| `depth` | How deep those cabinets are, 350 to 900. Normally both sides are equally deep |
+| `overhang` | How far the worktop reaches past the back, 20 to 600. Leave about 300 for stools |
+| `ends` | `waterfall` takes the worktop down to the floor at both ends, 30 thick. `panel` closes them with a board of 20. Without it you see the sides of the cabinets |
+
+The main units get the depth that is left. Only units that fit under a worktop can be used. An island has no wall cabinets, splashback or
+hood. Add stools as items of their own. See the [island kitchen](examples/island-kitchen.yaml).
+
 **Plain fronts, plinth and lights.** These finish a whole kitchen, straight or joined:
 
     handles: channel
@@ -287,7 +310,7 @@ a mark: B for base, W for wall, T for tall, P for a board and A for an appliance
 are without the worktop. Check them on site before you order.
 
 **Elevations.** The same build draws every wall of the run from the front, for a workshop or an installer: cabinets with their marks, doors with
-dashed lines that meet at the hinge, drawers, worktop, plinth, ceiling and sizes. Where two walls meet, the corner is grey. Print the PDF at
+dashed lines that meet at the hinge, drawers, worktop, plinth, ceiling and sizes. An island is drawn from its front and its back. Where two walls meet, the corner is grey. Print the PDF at
 100%, or open the DXF in CAD, where it is 1:1 in mm. Sockets and water points are not drawn yet.
 
 The cabinets and boards are drawn to size, so a narrow one keeps normal doors and handles. `fronts` colours one run and works for ordinary units
@@ -883,7 +906,8 @@ The vanity uses the library sink and an arched mirror. Upper fittings start 1500
 hood are in the same two lists. The colours belong to this run only.
 
 Choose an L or a U under **Shape**, then fill in each side in its own tab. Give a side an overhang to let it stand free, as a bar with stools,
-and a depth of its own when it is slimmer. **Fronts**, **Plinth height** and **Lights under wall cabinets** finish the whole kitchen.
+and a depth of its own when it is slimmer. Choose **Island** for one that stands free, with a closed back or with cabinets on both sides,
+an overhang for stools and closed ends. **Fronts**, **Plinth height** and **Lights under wall cabinets** finish the whole kitchen.
 
 Set the total width and depth in mm. Width scales all units together. **Standard widths** gives every unit its library width again. Select **Add to plan**, then drag and rotate the run to face the room. Check clearance
 around doors, windows and sloped ceilings in Walk. Select the run and choose **Edit cabinetry** to revise it.

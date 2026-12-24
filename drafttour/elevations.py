@@ -113,6 +113,7 @@ class Wall:
             if u.made.get('with', '').endswith('_hob') or u.name == 'oven_unit': self.rect(mid - u.w * .42, mid + u.w * .42, lift + 900, lift + (946 if u.made.get('with') == 'gas_hob' else 907), 'E-APPLIANCE')
             if u.w < 7.5 * self.k: marks.append((u.mark, mid, None if not u.y else y + u.h + cap))      # a board: its mark stands below or above it
             else: marks.append((u.mark, mid, y + (u.h / 2 if u.y or u.h < 1000 else 1480 if u.name in ('tall_oven', 'fridge') else 1000)))
+        for a, b, stone in v.boards: self.rect(a, b, lift, lift + joinery.CARCASE, 'E-WORKTOP' if stone else 'E-CABINET')
         for a, b in v.tops: self.rect(a, b, lift + joinery.CARCASE, lift + joinery.TOP, 'E-WORKTOP'); tops |= {lift + joinery.TOP}
         for a, b in v.splash: self.rect(a, b, lift + joinery.TOP, lift + joinery.TOP + r.item.opts['splashback'], 'E-FRONT')
         for s, a, b in marks:
