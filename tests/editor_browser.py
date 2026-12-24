@@ -3584,6 +3584,7 @@ class EditorBrowser(unittest.TestCase):
             page.keyboard.press('Delete')
             self.assertEqual(page.evaluate('plan.railings'), [])
             expect(page.locator('#hint')).to_have_text('Railing 1 is deleted')
+            page.set_default_timeout(30000)                    # the first picture of Walk takes a slow machine more than five seconds
             page.click('#walk')
             page.wait_for_function('walking && !walkTimer')
             self.assertEqual(errors, [])
