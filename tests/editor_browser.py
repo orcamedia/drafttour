@@ -4,6 +4,7 @@ import copy
 import hashlib
 import io
 import json
+import math
 import os
 import shutil
 from pathlib import Path
@@ -148,6 +149,51 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_the_person(self):
+        """Someone who walks with the visitor: the camera stands behind them, or in their eyes where there is no room."""
+        room = dict(name='Room', ceiling=2700, outline=[[0, 0], [6000, 0], [6000, 6000], [0, 6000]],
+                    walls=[[0, 0, 6000, 150], [0, 150, 150, 6000], [5850, 150, 6000, 6000], [150, 5850, 5850, 6000]],
+                    rooms=[dict(name='Room', rects=[[150, 150, 5850, 5850]], stand=[3000, 3000], look=[3000, 150])], items=[])
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            tour, errors = Path(folder) / 'tour.html', []
+            web.write(model.parse(room, Path(folder) / 'plan.yaml'), tour)
+            browser = launch(runtime, drawn=True)
+            for renderer in ('webgl', 'webgpu'):
+                with self.subTest(renderer=renderer):
+                    context = browser.new_context(viewport=dict(width=900, height=800))
+                    page = context.new_page()
+                    page.on('pageerror', lambda error: errors.append(str(error)))
+                    url = tour.as_uri() + ('?renderer=webgl' if renderer == 'webgl' else '')
+                    page.goto(url)
+                    page.evaluate('window.tourReady')
+                    person = lambda: page.evaluate('__view.person()')
+                    self.assertFalse(person()['on'])
+                    page.evaluate('__view.stand(3000,3000);__view.face(3000,150,0)')
+                    page.wait_for_timeout(500)
+                    alone = page.locator('#c').screenshot()
+                    page.check('#tPerson')
+                    page.wait_for_timeout(500)
+                    self.assertTrue(person()['shown'])
+                    self.assertGreater(person()['back'], 2)
+                    self.assertNotEqual(page.locator('#c').screenshot(), alone)
+                    # they walk with the keys, also right after the box was ticked, and face the way they go
+                    start = person()['at']
+                    page.keyboard.down('d')
+                    page.wait_for_function('__view.person().at[0]>%f && __view.person().pace>.5' % (start[0] + .8))
+                    page.keyboard.up('d')
+                    self.assertAlmostEqual(math.sin(person()['heading']), 1, delta=.1)
+                    page.wait_for_function('__view.person().pace===0')
+                    page.evaluate('__view.stand(3000,5500);__view.face(3000,150,0)')   # their back to the wall
+                    page.wait_for_function('!__view.person().shown')
+                    page.reload()                                                       # the browser remembers them
+                    page.evaluate('window.tourReady')
+                    self.assertTrue(page.is_checked('#tPerson') and person()['on'])
+                    page.uncheck('#tPerson')
+                    self.assertFalse(person()['on'])
+                    context.close()
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_basin_and_its_mirror(self):
         """Studio chooses what a basin is, and its mirror shows the room the right way up in both renderers."""
         root = Path(__file__).resolve().parents[1]
@@ -190,12 +236,13 @@ class EditorBrowser(unittest.TestCase):
                     page.evaluate('window.tourReady')
                     self.assertEqual(page.evaluate('__view.mirrors()'), 0)      # plain in the overview
                     page.evaluate('__view.stand(2000,1300);__view.face(2000,150,0)')
+                    page.click('#bMap')                                         # the map would cover the floor in the mirror
                     page.wait_for_function('__view.mirrors()===1')
                     page.wait_for_timeout(500)
                     shot = Image.open(io.BytesIO(page.locator('#c').screenshot())).convert('RGB')
                     # how much greener than red each row is, down the middle of the mirror
                     rows = [sum(shot.getpixel((x, y))[1] - shot.getpixel((x, y))[0] for x in range(shot.width // 2 - 15, shot.width // 2 + 15)) / 30 for y in range(shot.height)]
-                    self.assertGreater(rows.index(max(rows[:shot.height * 3 // 5])), rows.index(min(rows[:shot.height * 3 // 5])))
+                    self.assertGreater(rows.index(max(rows[:shot.height * 7 // 8])), rows.index(min(rows[:shot.height * 7 // 8])))
                     page.evaluate('__view.face(2000,3800,0)')
                     page.wait_for_function('__view.mirrors()===0')              # behind the visitor
                     page.close()

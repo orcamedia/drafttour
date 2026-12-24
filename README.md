@@ -1674,7 +1674,13 @@ The Mac app shows Studio with Safari's engine, so run the same suite in it too:
 Choose **Walk inside**. Drag to look, tap the floor to walk there, or use both
 thumbs on the Walk and Look pads. Tap a door to open it or tap the mini map
 to jump to a spot. The map button above the view hides the map and leaves only the
-name of the room; the browser remembers the choice. **Full view** hides the page controls
+name of the room; the browser remembers the choice.
+
+The **Person** button in the bar below adds someone 1.70 m tall to compare the rooms with. They walk with the pads, the keys
+and the taps on the floor, and you look from behind them. Where there is no room for that, as in a small bathroom, you
+look through their eyes; a mirror still shows them. The browser remembers this choice too.
+
+**Full view** hides the page controls
 and requests full screen where available. **Exit full view** brings back the room picker.
 
 On supported phones, open the tour over HTTPS and tap **Motion** to look around
