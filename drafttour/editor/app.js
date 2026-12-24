@@ -468,6 +468,8 @@ $('objects').onchange=e=>{selected=e.target.value;refresh();};
 $('undo').onclick=()=>restore(past,future);
 for(const k of Object.keys(HOLDS)) for(const what of ['lock','hide']) $(what+'-'+k).onclick=()=>setHold(k,what);
 $('panelToggle').onclick=()=>showPanel($('panelToggle').getAttribute('aria-expanded')!=='true');
+$('theme').onclick=()=>setTheme(themeNow()==='dark'?'light':'dark');
+watchTheme();
 $('redo').onclick=()=>restore(future,past);
 $('library').replaceChildren(...['walls','angled','doors','windows','partitions',...Object.keys(shapes).filter(k=>!['chair','decor'].includes(k)).sort()].map(k=>new Option(types[k]||(k==='angled'?'Wall at an angle':title(k)),k)));
 $('library').value='sofa';

@@ -694,6 +694,12 @@ The editor is laid out like a drawing program, around the plan:
 In a narrower window the panel and the inspector share one column at the right. On a phone the plan is on top, the tool
 rail runs across under it, and the inspector and the panel follow.
 
+The editor has the tour's colours, warm black and walnut, in a light and a dark mode. It follows the computer; **Dark** or
+**Light** at the foot of the tool rail changes it, and the choice is kept for the next visit. The drawing board stays paper
+in both modes: a plan is drawn in ink. The colours are tokens at the top of the editor's stylesheet, each with a light and
+a dark value. After adding styles with plain colours, `python tools/retone.py drafttour/editor/index.html` moves them
+onto the tokens.
+
 To work on several objects at once, hold Shift and click each one, or hold Shift and drag a box over open floor: drawn to
 the right it takes what lies inside it, drawn to the left also what it touches. Ctrl+A selects everything on the floor.
 Drag one of them, or use the arrow keys, to move them all. Doors and windows in a wall that moves go along. Rooms stay

@@ -21,3 +21,27 @@ function showPanel(on){
   const button=$('panelToggle'),says=on?'Hide the panel':'Show the panel';
   button.setAttribute('aria-expanded',String(on));button.setAttribute('aria-label',says);button.title=says;
 }
+// Light or dark. The page follows the computer until the button at the foot of the rail is used. The choice is kept for the next visit,
+// and choosing what the computer has anyway goes back to following it.
+function systemTheme(){
+  return typeof matchMedia==='function'&&matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light';
+}
+function themeNow(){
+  return document.documentElement?.dataset.theme||systemTheme();
+}
+function showTheme(){
+  const dark=themeNow()==='dark';
+  $('theme').title=dark?'Light mode':'Dark mode';
+  $('themeName').textContent=dark?'Light':'Dark';
+}
+function setTheme(to){
+  const follows=to===systemTheme();
+  if(follows) delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=to;
+  try{if(follows) localStorage.removeItem('drafttour-theme');else localStorage.setItem('drafttour-theme',to);}catch{}
+  showTheme();
+}
+// The button says what a click gives. Called when the page is ready, and again when the computer changes between light and dark.
+function watchTheme(){
+  showTheme();
+  if(typeof matchMedia==='function') matchMedia('(prefers-color-scheme:dark)').addEventListener('change',showTheme);
+}

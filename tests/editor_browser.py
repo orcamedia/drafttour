@@ -3573,8 +3573,71 @@ class EditorBrowser(unittest.TestCase):
                         page.evaluate('showLevels(true)')
                         expect(page.locator('#floorPanel')).to_be_visible()
                         expect(page.locator('#panelToggle')).to_have_attribute('aria-expanded', 'true')
+                        # the cards of the design options stand side by side: a rule for the plan's own article must not reach them
+                        page.click('#closeLevels')
+                        page.click('#openDesigns')
+                        cards = page.evaluate("[...document.querySelectorAll('dialog[open] article')].map(a => { const r = a.getBoundingClientRect(); return [r.left, r.right]; })")
+                        self.assertEqual(len(cards), 2)
+                        self.assertLessEqual(cards[0][1], cards[1][0])
                     self.assertEqual(errors, [])
                     page.close()
+            browser.close()
+
+    def test_light_and_dark(self):
+        """The editor has the tour's colours in a light and a dark mode. It follows the computer until the button on the rail is used, and remembers the choice."""
+        root = Path(__file__).resolve().parents[1]
+        starter = root / 'projects' / '_starter' / 'plan.yaml'
+        light = """sel => { const c = getComputedStyle(document.querySelector(sel)).backgroundColor.match(/[\\d.]+/g).map(Number); return (c[0] + c[1] + c[2]) / 3; }"""
+        ratio = """sel => { const e = document.querySelector(sel), lum = s => { const c = s.match(/[\\d.]+/g).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
+            return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+            let back = e; while (getComputedStyle(back).backgroundColor.endsWith(', 0)')) back = back.parentElement;
+            const a = lum(getComputedStyle(e).color), b = lum(getComputedStyle(back).backgroundColor); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); }"""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'
+            editor.write(model.load(starter), html)
+            browser = launch(runtime)
+            for scheme in ('light', 'dark'):
+                with self.subTest(scheme=scheme):
+                    other = 'dark' if scheme == 'light' else 'light'
+                    context = browser.new_context(viewport=dict(width=1280, height=800), color_scheme=scheme)
+                    page = context.new_page()
+                    errors = []
+                    page.on('pageerror', lambda error: errors.append(str(error)))
+                    page.goto(html.as_uri())
+                    page.set_default_timeout(5000)
+                    dark = lambda: [page.evaluate(light, sel) < 90 for sel in ('#panel', '#inspector', '#rail', 'nav', 'footer')]
+                    def readable(sel):                                           # waited for: a tool's colours take a moment to change
+                        try: page.wait_for_function(f'sel => ({ratio})(sel) >= 4.5', arg=sel, timeout=2000)
+                        except Exception: self.fail(f'{sel}: {page.evaluate(ratio, sel):.2f} to 1')
+                    self.assertEqual(dark(), [scheme == 'dark'] * 5)
+                    # the bar at the top is black and the drawing board is paper in both
+                    self.assertLess(page.evaluate(light, 'header'), 60)
+                    paper = page.evaluate("getComputedStyle(document.querySelector('#stage')).backgroundImage.match(/rgb\\(([^)]+)\\)/)[1].split(',').map(Number)")
+                    self.assertGreater(min(paper), 200)
+                    # words can be read: names of tools, a launcher, a heading, small print, a field and the hint
+                    page.evaluate("selected='items-0';refresh()")
+                    for sel in ('#layer-objects', '#layer-rooms', '#browseFurniture', '#heading', '#groupBuild', '#holds small', '#x', '#hint', '#plan', '#walk', '#theme', '#export', '#title'):
+                        readable(sel)
+                    expect(page.locator('#themeName')).to_have_text(other.capitalize())
+                    page.click('#theme')
+                    expect(page.locator('html')).to_have_attribute('data-theme', other)
+                    expect(page.locator('#themeName')).to_have_text(scheme.capitalize())
+                    self.assertEqual(dark(), [other == 'dark'] * 5)
+                    for sel in ('#layer-objects', '#browseFurniture', '#heading', '#x', '#hint'):
+                        readable(sel)
+                    kept = page.evaluate("(() => { try { return localStorage.getItem('drafttour-theme'); } catch (e) { return 'no store'; } })()")
+                    if kept != 'no store':
+                        self.assertEqual(kept, other)
+                        page.reload()                                           # the choice of last time, before anything is drawn
+                        expect(page.locator('html')).to_have_attribute('data-theme', other)
+                        self.assertEqual(dark(), [other == 'dark'] * 5)
+                    # choosing what the computer has anyway goes back to following it
+                    page.click('#theme')
+                    self.assertIsNone(page.evaluate("document.documentElement.getAttribute('data-theme')"))
+                    self.assertEqual(dark(), [scheme == 'dark'] * 5)
+                    if kept != 'no store': self.assertIsNone(page.evaluate("localStorage.getItem('drafttour-theme')"))
+                    self.assertEqual(errors, [])
+                    context.close()
             browser.close()
 
     def test_draw_on_the_plan(self):
