@@ -699,6 +699,9 @@ check its suggested use (bedroom, lounge, dining, study, kitchen or reading).
 **Apply layout** adds them as editable 3D furniture. **Undo** removes the set
 in one step. Cancel leaves the plan unchanged.
 
+A bedroom gets the widest bed that takes up to a third of its floor, from `king_bed` down to `single_bed`, with a
+nightstand on each side where they fit.
+
 The assistant runs offline without an API key. It matches the room name to
 examples, then searches rotated arrangements of built-in models. When similar
 rooms in the draft have matching models, the three closest in area influence
