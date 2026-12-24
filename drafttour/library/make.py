@@ -21,7 +21,8 @@ LOOKS = {
     'palette leather': ('#9a6a43', .6, 0, 'weave', .27), 'palette oak': ('#c2a37d', .55, 0, 'grain', 1.2), 'palette char': ('#3b3a38', .5, 0, None, 1),
     'palette stone': ('#d3cabd', .3, 0, None, 1), 'steel': ('#b9bbbd', .32, .85, None, 1), 'black': ('#1b1b1c', .45, 0, None, 1), 'glass black': ('#0d0e10', .06, 0, None, 1),
     'bronze': ('#7c6751', .42, .3, None, 1), 'enamel': ('#eeeeec', .25, 0, None, 1), 'inside': ('#565452', .8, 0, None, 1), 'mark': ('#8f9296', .4, 0, None, 1), 'light': ('#dfe9ee', .3, 0, None, 1),
-    'polished': ('#d6d8da', .14, 1, None, 1), 'water': ('#a9cde3', .1, 0, None, 1), 'cold': ('#2e6db4', .4, 0, None, 1), 'hot': ('#c23b2e', .4, 0, None, 1)}
+    'polished': ('#d6d8da', .14, 1, None, 1), 'water': ('#a9cde3', .1, 0, None, 1), 'cold': ('#2e6db4', .4, 0, None, 1), 'hot': ('#c23b2e', .4, 0, None, 1),
+    'white': ('#f6f5f2', .22, 0, None, 1), 'clear': ('#c3d6d4', .05, 0, None, 1), 'clear base': ('#a9c2c0', .05, 0, None, 1)}
 parts = []
 
 
@@ -579,6 +580,17 @@ def electric_kettle():
     rod('light', (.128, -.0108, .075), (.128, -.0112, .1), .0035, 8)                                    # lit when it is on
 
 
+def white_kettle():
+    """An electric kettle in white, with a thin line of steel above its base. The lip is on the left and the handle on the right."""
+    turned('white', [(0, 0), (.082, 0), (.086, .005), (.086, .015), (.08, .02), (0, .02)], 36)
+    turned('steel', [(0, .02), (.0775, .02), (.0775, .027), (0, .027)], 36)
+    turned('white', [(0, .026), (.079, .026), (.082, .032), (.081, .042), (.07, .2), (.067, .214), (0, .214)], 40)
+    turned('white', [(.067, .213), (.066, .219), (.058, .228), (.03, .235), (0, .236)], 36)
+    turned('black', [(0, .234), (.011, .234), (.011, .241), (.015, .247), (.012, .253), (0, .254)], 16)
+    tube('white', [(-.05, 0, .19), (-.072, 0, .204), (-.088, 0, .217)], (.03, .017), 14)
+    tube('white', soft([(.062, 0, .21), (.105, 0, .222), (.132, 0, .2), (.132, 0, .1), (.118, 0, .045), (.078, 0, .04)], 3), .011, 12)
+
+
 def kettle():
     """A kettle for the hob, of polished steel: a wide body, a short spout that whistles and a handle over the lid."""
     turned('polished', [(0, 0), (.084, 0), (.1, .012), (.108, .045), (.1, .085), (.076, .114), (.05, .127), (0, .127)], 40)
@@ -615,6 +627,21 @@ def dish_rack():
         tip = Matrix.Rotation(math.radians(turn), 4, 'Z') @ Matrix.Rotation(math.radians(lean), 4, 'X') @ Vector((0, 0, .15 + .01 * i))
         rod('polished', (.15, -.075, low + .01), (.15 + tip.x, -.075 + tip.y, low + .01 + tip.z), .0035, 6, .006)
     cup('enamel', .12, .06, low + .003, .038, .085, 140, True); cup('palette stone', .185, .02, low + .003, .038, .085, 20, True)
+
+
+def glass_holder():
+    """Eight glasses upside down to dry, in a rack of steel wire over a tray. The tour has no see-through models, so they are pale and shiny."""
+    w, d, z = .165, .31, .03
+    box('black', -w / 2, w / 2, -d / 2, d / 2, 0, .01, .004)
+    k = [(sx * (w / 2 - .006), sy * (d / 2 - .006)) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    for h in (z, .07): tube('steel', soft([(x, y, h) for x, y in k], 2, True), .003, 6, True)
+    for x, y in k: rod('steel', (x * .97, y * .985, .008), (x * .97, y * .985, .07), .003, 6)
+    for x in (-.055, -.022, .022, .055): rod('steel', (x, -d / 2 + .008, z), (x, d / 2 - .008, z), .0022, 6)
+    for i in range(2):
+        for j in range(4):                                 # tumblers upside down, to drip dry
+            x, y, r, h = -.038 + i * .076, -.111 + j * .074, .0335, .115
+            turned('clear', [(r - .003, 0), (r, 0), (r * .86, h - .004), (r * .82, h), (0, h)], 24, (x, y, z + .003))
+            turned('clear base', [(0, h - .0005), (r * .62, h - .0005), (r * .62, h + .001), (0, h + .001)], 24, (x, y, z + .003))
 
 
 def microwave():
@@ -722,7 +749,7 @@ def canisters():
 PIECES = dict(double_bed=lambda: bed(1.6, 2), single_bed=lambda: bed(.9, 1), small_double_bed=lambda: bed(1.2, 2), queen_bed=lambda: bed(1.5, 2), king_bed=lambda: bed(1.8, 2), sofa_2=lambda: sofa(1.75, 2), sofa_3=lambda: sofa(2.35, 3), corner_sofa=lambda: sofa(2.7, 3, True),
               nightstand=nightstand, wardrobe=wardrobe, bar_stool=bar_stool, round_stool=round_stool, pedestal_stool=pedestal_stool, wall_aircon=wall_aircon, base_unit=base_unit, drawer_unit=drawer_unit, sink_unit=sink_unit, oven_unit=oven_unit, dishwasher=dishwasher,
               washing_machine=washing_machine, tall_unit=tall_unit, tall_oven=tall_oven, fridge=fridge, wall_unit=wall_unit, cooker_hood=cooker_hood,
-              coffee_machine=coffee_machine, teapot=teapot, electric_kettle=electric_kettle, kettle=kettle, dish_rack=dish_rack, microwave=microwave, air_fryer=air_fryer, toaster=toaster,
+              coffee_machine=coffee_machine, teapot=teapot, electric_kettle=electric_kettle, white_kettle=white_kettle, kettle=kettle, dish_rack=dish_rack, glass_holder=glass_holder, microwave=microwave, air_fryer=air_fryer, toaster=toaster,
               rice_cooker=rice_cooker, water_dispenser=water_dispenser, mugs=mugs, canisters=canisters)
 for name in names or PIECES:
     bpy.ops.wm.read_factory_settings(use_empty=True)
