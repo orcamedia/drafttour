@@ -478,6 +478,8 @@ fewer `tracks` than panels some of them stay shut: `panels: 4, tracks: 2` slides
 
 Any door can have a `height` of its own, instead of the `door_height` of its floor, and `glass: frosted` or `glass: tinted`.
 
+In Studio, select a window and tick **Glass from floor to ceiling**, or a door and tick **Two leaves**. Hold Shift and select several windows, or several doors, to give them a height or a tick together: a field is empty where they differ. With one door selected, **All doors** at the end of the panel has the **Usual height** of the doors on that floor and **Start open in the tour**.
+
 With `double: true` two doors slide apart. The drawing has an arrow in the direction they open. The build warns when a wall is too short or furniture stands in the way. `projects/reef-house` has all three.
 
 ## Folding doors
