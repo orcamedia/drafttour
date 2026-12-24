@@ -5,7 +5,7 @@ const unitWork=['base_unit','drawer_unit','filler','sink_unit','oven_unit','dish
 function unitCost(name,w,made={},deep=600){
   const usual={wall_unit:720,wall_filler:720,tall_unit:2220,side_panel:2220,tall_oven:2220}[name];
   w=Math.round(w);deep=Math.round(deep);
-  const high=made.height&&made.height!==usual?Math.round(made.height):0,n=name==='drawer_unit'?3:w>500?2:1,rest=[],words=[],kind=DATA.cabinetRules.split[name];
+  const high=made.height&&made.height!==usual?Math.round(made.height):0,n=cabinetInside(made.with)?0:name==='drawer_unit'?3:w>500?2:1,rest=[],words=[],kind=DATA.cabinetRules.split[name];
   if((made.fronts||n)!==n){rest.push(kind+' '+made.fronts);words.push(made.fronts+' '+(made.fronts===1?kind.slice(0,-1):kind));}
   if(made.drawers){rest.push('over '+made.drawers);words.push(made.drawers===1?'drawer over doors':'two drawers over doors');}
   if(made.niche){rest.push('niche '+Math.round(made.niche));words.push('niche '+Math.round(made.niche));}

@@ -31,10 +31,20 @@ For two people, two thirds hanging and one third shelves and drawers. Hanging ne
 - **From wall to wall and up to the ceiling**, with a panel at each end and a plinth of 60 to 100. All doors equally wide. That one line makes it look built in.
 - **Quiet fronts:** the colour of the wall makes the room larger, wood makes it warmer. A long row can have one open niche of 600 to 900 with light, for a seat or a dressing table. Not more.
 
-DraftTour draws the outside. Make a wall as `type: cabinet` with `tall_unit`, for example five parts of 500 with `height: 2600`, or with library wardrobes. Only `parametric` shows open compartments, all of the same size. **Write the inside in `notes`**, part by part from left to right, because it is not drawn:
+Make a wall as `type: cabinet` with `tall_unit`. Closed ones do not show their inside: write it in `notes`, part by part from left to right.
 
 ```yaml
 - {type: cabinet, at: [150, 150, 3150, 750], face: down, model: [{unit: side_panel, width: 50, height: 2600}, {unit: tall_unit, width: 1000, height: 2600}, {unit: tall_unit, width: 1000, height: 2600}, {unit: tall_unit, width: 900, height: 2600}, {unit: side_panel, width: 50, height: 2600}]}
+```
+
+To show the inside, give a unit `with`: `hanging`, `double_hanging`, `shelves` or `hanging_drawers`. It is open, with clothes in it, and drawn on the elevations. `doors` puts glass doors in front. Best for a dressing room, or for one or two parts of a closed wall:
+
+```yaml
+- type: cabinet
+  at: [150, 150, 3450, 750]
+  face: down
+  model: [{unit: tall_unit, width: 900, height: 2400, with: hanging}, {unit: tall_unit, width: 900, height: 2400, with: double_hanging}, {unit: tall_unit, width: 600, height: 2400, with: shelves}, {unit: tall_unit, width: 900, height: 2400, with: hanging_drawers, doors: 2}]
+  under_lights: true
 ```
 
 `side_panel` closes the gap to the wall. `filler` is only as high as a worktop, so it does not suit tall units.

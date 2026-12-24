@@ -136,6 +136,11 @@ class DesignSkill(unittest.TestCase):
         self.assertTrue(self.told(room('Den', chairs), '3 library styles'))
         self.assertFalse(self.told(room('Den', chairs[:2]), 'library styles'))
 
+    def test_shower_stands_against_a_wall(self):
+        shower = lambda y: room('Bathroom', [dict(type='shower', at=[2000, y, 3400, y + 900], face='down')])
+        self.assertEqual(self.told(shower(150), 'no wall behind'), [])
+        self.assertEqual([k for k, _ in self.told(shower(1000), 'no wall behind')], ['problem'])
+
     def test_the_examples_of_the_pages(self):
         """Every piece of YAML in the skill is a part of a plan that DraftTour accepts."""
         n = 0
@@ -145,7 +150,7 @@ class DesignSkill(unittest.TestCase):
                 plan = room('Bedroom', part) if isinstance(part, list) else room('Bedroom') | part
                 if 'wall_finishes' in plan: plan['rooms'][0]['name'] = 'Bedroom'
                 with self.subTest(page.name): model.parse(plan, ROOT / 'plan.yaml')
-        self.assertEqual(n, 4)
+        self.assertEqual(n, 6)
 
     def test_the_pages_name_what_exists(self):
         text = '\n'.join(p.read_text(encoding='utf-8') for p in PAGES)

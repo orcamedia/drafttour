@@ -94,7 +94,7 @@ The units, and what `with` can add to them:
 | `base_unit` | `width` 150 to 1200, `doors`, `drawers` 1 or 2 side by side above the doors | `gas_hob`, `induction_hob` |
 | `drawer_unit` | `width` 150 to 1200, `drawers` 1 to 5 | `gas_hob`, `induction_hob` |
 | `wall_unit` | `width` 150 to 1200, `doors`, `height` 300 to 1500, `niche` 100 to 600: open below the doors, a part of `height` | `glass_doors` (slim black frames), `framed_glass` (frames in the colour of the fronts), `open_shelves`, `hood` (a slim hood under a closed cabinet) |
-| `tall_unit` | `width` 150 to 1200, `doors`, `height` 1800 to 3600 | |
+| `tall_unit` | `width` 150 to 1200, `doors`, `height` 1800 to 3600 | An open wardrobe with clothes: `hanging`, `double_hanging`, `shelves`, `hanging_drawers`. Then `doors` are of glass, and without `doors` it has none |
 | `fridge` | `width` 585 to 1350, `height` | `black_doors` (two tall doors), `black_bottom_freezer`. Without it: steel |
 | `tall_oven` | `width` 390 to 900, `height` from 2220 | `black_oven` |
 | `oven_unit` | `width` 390 to 900 | `black_oven` |

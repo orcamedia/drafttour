@@ -121,7 +121,7 @@ function fields(){
     (configurable?'<button id="configureModel" aria-haspopup="dialog">Configure furniture</button>':'')+
     (o.obj.parametric?'<button id="pfEdit" aria-haspopup="dialog">Edit custom furniture</button>':'')+
     (cabinetry?'<button id="cabEdit" aria-haspopup="dialog">Edit cabinetry</button>':'')+
-    (o.key==='items'&&o.obj.type==='basin'&&!o.obj.model?basinFields(o.obj):'')+
+    (o.key==='items'&&o.obj.type==='basin'&&!o.obj.model?basinFields(o.obj):'')+(o.key==='items'&&o.obj.type==='shower'&&!o.obj.model?showerFields(o.obj):'')+
     shapeFields(o)+'<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button><button id="duplicate">Duplicate</button></div><div class="row">':'<button id="duplicate">Duplicate</button>')+
     '<button id="remove">Delete</button></div>';
   updateFields();
@@ -129,6 +129,7 @@ function fields(){
   if(o.obj.parametric)$('pfEdit').onclick=()=>openParametric(o);
   if(cabinetry)$('cabEdit').onclick=()=>openCabinetry(o);
   wireBasin();
+  wireShower();
   wireShape();
   for(const k of ['x','y','w','h']) if($(k)) $(k).onchange=()=>{
     const o=current();
@@ -176,6 +177,35 @@ function fields(){
   $('remove').onclick=()=>edit(()=>{plan[o.key].splice(o.i,1);selected='';});
 }
 const BASIN_MIRROR={washbasin:'square',vanity:'arched'};  // what each design has when the plan says nothing
+// A shower as parts() in showers.py has it: its glass, its door and where you stand, in mm from the middle.
+const showerGlass=a=>a.glass===undefined?['front']:a.glass==='none'?[]:[].concat(a.glass);
+function showerPlan(w,l,a){
+  const glass=showerGlass(a),front=glass.includes('front'),k=a.opening==='left'?-1:1,f=l/2;
+  const head=w>=1200?-k*(w/2-Math.min(500,w*.32)):0,edge=k*(w/2-(w>=1200?Math.min(700,Math.max(500,w*.45)):w>800?700:w));
+  const drain=Math.min(400,w/2-Math.abs(head)-60),line=(...p)=>'M'+p.slice(0,2).join(' ')+'L'+p.slice(2).join(' '),y=Math.min(450,l/2)-l/2;
+  let detail='M'+(head-drain)+' '+(60-l/2)+'h'+2*drain+'v50h'+-2*drain+'ZM'+(head-125)+' '+y+'a125 125 0 1 0 250 0a125 125 0 1 0 -250 0';
+  if(front&&w>800)for(const v of [12,24])detail+=line(-k*w/2,f-v,edge,f-v);
+  if(front&&w<1200){const r=Math.abs(k*w/2-edge);detail+=line(edge,f-12,k*w/2,f-12)+line(k*w/2,f,k*w/2,f+r)+'A'+r+' '+r+' 0 0 '+(k>0?1:0)+' '+edge+' '+f;}
+  for(const [side,s] of [['left',-1],['right',1]])if(glass.includes(side))for(const v of [12,24])detail+=line(s*(w/2-v),-f,s*(w/2-v),f);
+  return {svg:'M'+-w/2+' '+-f+'h'+w+'v'+l+'h'+-w+'Z',detail};
+}
+function showerFields(a){
+  const glass=showerGlass(a),tick=(k,t)=>`<label class="check"><input type="checkbox" data-glass="${k}"${glass.includes(k)?' checked':''}> ${t}</label>`;
+  const pick=(id,text,list,value)=>`<label>${text}<select id="${id}">`+list.map(([k,t])=>`<option value="${k}"${k===value?' selected':''}>${t}</option>`).join('')+'</select></label>';
+  return '<div id="showerGlass" role="group" aria-label="Glass, as you see it from the front">'+tick('front','Glass at the front')+tick('left','Glass at the left')+tick('right','Glass at the right')+'</div>'+
+    (glass.includes('front')?pick('showerOpening','Way in',[['right','At the right'],['left','At the left']],a.opening||'right'):'')+
+    pick('showerMetal','Taps and frame',[['chrome','Chrome'],['black','Black'],['brass','Brass']],a.metal||'chrome');
+}
+function wireShower(){
+  if(!$('showerGlass')) return;
+  const set=(k,v,usual)=>edit(()=>{const a=current().obj;if(v===usual)delete a[k];else a[k]=v;});
+  $('showerGlass').onchange=()=>{
+    const on=[...$('showerGlass').querySelectorAll('input:checked')].map(q=>q.dataset.glass);
+    edit(()=>{const a=current().obj;if(on.join()==='front')delete a.glass;else a.glass=on.length?on:'none';if(!on.includes('front'))delete a.opening;});
+  };
+  if($('showerOpening'))$('showerOpening').onchange=()=>set('opening',$('showerOpening').value,'right');
+  $('showerMetal').onchange=()=>set('metal',$('showerMetal').value,'chrome');
+}
 function basinFields(a){
   const design=a.design||'washbasin', mirror=a.mirror||BASIN_MIRROR[design];
   const pick=(id,text,list,value)=>`<label>${text}<select id="${id}">`+list.map(([k,t])=>`<option value="${k}"${k===value?' selected':''}>${t}</option>`).join('')+'</select></label>';
@@ -259,6 +289,10 @@ function symbol(o){
     const wide=turn%2?h:w,deep=turn%2?w:h;
     const run={...a,...rowOf(a,wide,deep),w:wide,l:deep},detail=cabinetPlan(run);
     return `<g transform="translate(${x+w/2} ${y+h/2}) rotate(${(a.angle||0)-90*turn})" stroke="#446273" stroke-width="15"><path d="${cabinetOutline(run)}" fill="#d9ebe6"/><path d="${detail}" fill="none"/></g>`;
+  }
+  if(a.type==='shower'&&!a.model){
+    const {svg,detail}=showerPlan(turn%2?h:w,turn%2?w:h,a);
+    return `<path transform="translate(${x+w/2} ${y+h/2}) rotate(${(a.angle||0)-90*turn})" stroke="#446273" stroke-width="15" fill="#e1e9ec" d="${svg}"/><path transform="translate(${x+w/2} ${y+h/2}) rotate(${(a.angle||0)-90*turn})" stroke="#446273" stroke-width="15" fill="none" d="${detail}"/>`;
   }
   const exact=original?.type===a.type;
   const sx=(turn%2?h:w)/(exact?original.w:1000), sy=(turn%2?w:h)/(exact?original.l:1000);
@@ -430,7 +464,7 @@ $('library').replaceChildren(...['walls','angled','doors','windows','partitions'
 $('library').value='sofa';
 $('add').onclick=()=>edit(()=>{
   const t=$('library').value, key=types[t]?t:t==='angled'?'walls':'items';
-  const [w,h]=({walls:[2000,150],doors:[900,150],windows:[1200,150],sofa:[2000,850],bed:[1600,2000],partitions:[2000,0],angled:[1500,1500],plant:[480,480]})[t]||[1000,700];
+  const [w,h]=({walls:[2000,150],doors:[900,150],windows:[1200,150],sofa:[2000,850],bed:[1600,2000],shower:[1400,900],partitions:[2000,0],angled:[1500,1500],plant:[480,480]})[t]||[1000,700];
   const x=Math.round((cx-w/2)/10)*10,y=Math.round((cy-h/2)/10)*10,at=[x,y,x+w,y+h];
   const list=plan[key]??=[];
   selected=key+'-'+list.length;

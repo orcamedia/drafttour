@@ -194,6 +194,54 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_shower_and_wardrobe(self):
+        """A shower gets its glass and its way in from the fields, and the cabinet designer starts a dressing room."""
+        errors = []
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            start, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            start.write_text((Path(__file__).resolve().parents[1] / 'examples/dressing-room.yaml').read_text(encoding='utf-8'), encoding='utf-8')
+            editor.write(model.load(start), html)
+            browser = launch(runtime)
+            page = browser.new_page(viewport={'width': 1440, 'height': 900})
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.set_content(html.read_text(encoding='utf-8'))
+            page.set_default_timeout(10000)
+            page.evaluate("$('library').value='shower';$('add').click()")
+            shower = lambda: page.evaluate("(({at,...o})=>o)(plan.items.find(i=>i.type==='shower'))")
+            glass = lambda: page.evaluate("showerPlan(1400,900,current().obj).detail")
+            before = glass()
+            page.check('[data-glass=right]')
+            page.select_option('#showerOpening', 'left')
+            page.select_option('#showerMetal', 'brass')
+            self.assertEqual(shower(), dict(type='shower', glass=['front', 'right'], opening='left', metal='brass'))
+            self.assertNotEqual(glass(), before)
+            self.assertIn(glass(), page.locator('#drawing').inner_html())       # the plan shows it at once
+            model.parse(yaml.safe_load(page.evaluate('planYaml()')), start)
+            page.uncheck('[data-glass=front]')
+            expect(page.locator('#showerOpening')).to_have_count(0)
+            page.uncheck('[data-glass=right]')
+            self.assertEqual(shower(), dict(type='shower', glass='none', metal='brass'))
+            page.check('[data-glass=front]')
+            page.select_option('#showerMetal', 'chrome')
+            self.assertEqual(shower(), dict(type='shower'))
+
+            page.evaluate("selected='items-0';refresh()")                      # the wardrobes of the example come back as they were
+            was = page.evaluate('plan.items[0]')
+            page.click('#cabEdit')
+            expect(page.locator('[data-base="1"]')).to_have_value('tall_unit+double_hanging')
+            expect(page.locator('[data-fronts="4"]')).to_have_value('2')
+            page.click('#cabApply')
+            self.assertEqual(page.evaluate('plan.items[0]'), was)
+            page.evaluate("$('cabNew').click()")
+            page.select_option('#cabKind', 'wardrobe')
+            expect(page.locator('#cabError')).to_have_text('')
+            page.click('#cabApply')
+            item = page.evaluate('plan.items.at(-1)')
+            self.assertEqual((item['type'], [u['with'] for u in item['model']], item['under_lights']), ('cabinet', ['hanging', 'double_hanging', 'shelves', 'hanging_drawers'], True))
+            model.parse(yaml.safe_load(page.evaluate('planYaml()')), start)
+            browser.close()
+        self.assertEqual(errors, [])
+
     def test_basin_and_its_mirror(self):
         """Studio chooses what a basin is, and its mirror shows the room the right way up in both renderers."""
         root = Path(__file__).resolve().parents[1]
