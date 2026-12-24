@@ -304,7 +304,7 @@ function measureFields(o){
     }else{plan.dimensions.splice(q.i,1);selected='';}
   });
 }
-const measureError=o=>layer==='railings'?railingHint:layer==='wallfinish'?wallFinishHint:layer==='services'?'Use distinct endpoints, straight light runs over 100 mm or panels over 200 × 100 mm':layer==='outline'?outlineError:o.room?'Keep a positive rectangle inside the footprint':o.note?noteError:'Use distinct endpoints and a positive length';
+const measureError=o=>layer==='railings'?railingHint:layer==='wallfinish'?wallFinishHint:layer==='services'?'Use distinct endpoints, straight light runs over 100 mm or panels over 200 × 100 mm. An LED ceiling needs 600 mm each way, and a raised middle of 400 mm inside its border':layer==='outline'?outlineError:o.room?'Keep a positive rectangle inside the footprint':o.note?noteError:'Use distinct endpoints and a positive length';
 let dimPadding=0;
 function fitDimensions(){
   dimPadding=span*.12;
