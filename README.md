@@ -1051,7 +1051,19 @@ The floor plan marks each finish with a line just inside the wall and `WF1`, `WF
 `A-WALL-FINISH`. `<name>-wall-finishes.pdf`, `.png` and `.csv` list every mark with its room, finish, colour, heights and
 area without doors and windows. See the [feature walls](examples/wall-finishes.yaml).
 
-The editor keeps wall finishes and renames them with their room. It does not show or change them yet: write them in `plan.yaml`.
+In the editor, choose **Wall finishes** beside **Services**:
+
+- **One wall** puts a finish on the wall you tap from inside its room, from end to end. Drag an end along the wall, or the
+  whole of it, to cover part of the wall. **Whole wall** takes it back to both ends.
+- **Whole room** finishes every wall of the room you tap.
+- The panel sets the finish, its pattern and colour, the two heights and the light behind its ends. A new finish starts as
+  the kind you chose last. **Show on top** moves a finish to the end of the list, where it covers the others.
+- Each finish is a band beside its wall, in its own colour and with its mark. The finishes of one room stand in their
+  order, the later ones further into the room. **3D model** and **Walk** show them as the tour will.
+- A finish goes with its wall when the wall is moved, and with its room when the room is renamed or removed. One that is
+  on no wall any more is drawn in red, and is left out of the tour until you move or delete it.
+
+The editor draws a wall at an angle half its thickness longer than the build does, so a finish on one ends that much later there.
 
 ### Lay out electrical, plumbing, lighting and air services
 
