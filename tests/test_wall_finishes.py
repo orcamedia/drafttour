@@ -172,6 +172,54 @@ class WallFinishes(unittest.TestCase):
         self.assertEqual(renamed.warnings, [])
         self.assertEqual(model.read_yaml(got['gone'])['wall_finishes'], [dict(room='Living room', kind='paint', color='#d8cfc0')])
 
+    def in_editor(self, raw):
+        """What the editor makes of a plan's wall finishes, and the plan as the build reads it."""
+        with tempfile.TemporaryDirectory() as folder:
+            plan = Path(folder) / 'plan.yaml'; plan.write_text(yaml.safe_dump(raw, sort_keys=False), encoding='utf-8')
+            m = model.load(plan); editor.write(m, Path(folder) / 'editor.html')
+            return m, json.loads(subprocess.check_output(['node', ROOT / 'tests/editor.cjs', Path(folder) / 'editor.html', 'wallfinish'], text=True, timeout=45))
+
+    @unittest.skipUnless(shutil.which('node'), 'Node needed for the editor')
+    def test_editor_places_them_as_the_build_does(self):
+        """The 3D view of the editor works the runs out by itself. On walls that run straight they are the build's, to a tenth of a millimetre."""
+        raw = dict(name='Walls', ceiling=2800, outline=[[0, 0], [10000, 0], [10000, 6000], [0, 6000]],
+                   walls=[[0, 0, 10000, 150], [0, 5850, 10000, 6000], [0, 0, 150, 6000], [9850, 0, 10000, 6000], [5000, 150, 5120, 3000], [5000, 3900, 5120, 5850],
+                          [2000, 2500, 2100, 4200], dict(path=[[5120, 2000], [7000, 2000]], thickness=100, height=1100)],        # one stands free, one is low
+                   doors=[dict(at=[5000, 3000, 5120, 3900], hinge='top', swing='left'), dict(at=[1000, 5850, 1900, 6000], hinge='left', swing='up', outside=True)],
+                   windows=[dict(at=[0, 1500, 150, 3300], sill=300, head=2400), dict(at=[9850, 3000, 10000, 4400], sill=900, head=2200), dict(at=[6000, 0, 7600, 150], sill=1100)],
+                   rooms=[dict(name='Hall', rects=[[150, 150, 5000, 5850]]), dict(name='Den', rects=[[5120, 150, 9850, 2000], [5120, 2000, 8000, 5850], [8000, 2000, 9850, 4000]])],
+                   wall_finishes=[dict(room='Hall', color='#d9d2c3'), dict(room='Hall', line=[2100, 2500, 2100, 4200], kind='tile', face='right'),
+                                  dict(room='Hall', line=[2000, 2700, 2000, 4000], kind='wood', **{'from': 200, 'to': 2200}), dict(room='Hall', line=[5000, 150, 5000, 5850], kind='slats'),
+                                  dict(room='Hall', line=[600, 150, 3200, 150], color='#2f3b3a', glow=True, **{'from': 300, 'to': 2500}), dict(room='Den', kind='wallpaper', pattern='grasscloth'),
+                                  dict(room='Den', kind='panels', to=1000), dict(room='Den', line=[5600, 150, 9000, 150], kind='marble'), dict(room='Den', line=[5120, 1950, 7000, 1950], kind='fluted'),
+                                  dict(room='Gone', kind='tile'), dict(room='Den', line=[6000, 3000, 7000, 3000], kind='wood')])       # the last two have no wall
+        m, got = self.in_editor(raw)
+        self.assertEqual(len(got['build']), 9)
+        self.assertEqual(len(got['own']), 9)
+        ends = lambda r: (r[4], r[5], *sorted([(round(r[0]), round(r[1])), (round(r[2]), round(r[3]))]))
+        for own, build in zip(got['own'], got['build']):
+            self.assertEqual({k: v for k, v in own.items() if k != 'runs'}, {k: v for k, v in build.items() if k != 'runs'})       # the look, and the ends of a glow
+            mine, theirs = sorted(own['runs'], key=ends), sorted(build['runs'], key=ends)
+            self.assertEqual(len(mine), len(theirs), own['kind'])
+            for a, b in zip(mine, theirs):
+                self.assertLess(max(abs(p - q) for p, q in zip(a, b)), .11, (own['kind'], a, b))
+        self.assertEqual(got['areas'][:9], [round(f.area, 2) for f in m.wall_finishes[:9]])
+        self.assertEqual(got['notes'], [''] * 9 + ['There is no room called Gone', 'It is not on a wall of Den'])
+        self.assertEqual(got['cutaway'], 1050)                 # the cutaway stops at its low walls, and so do the finishes on them
+        self.assertEqual(got['tour'], 9)                        # a tour made in the editor has them too
+        self.assertEqual(got['names'][5:7], ['WF6 · Wallpaper · Den · every wall', 'WF7 · Panelling · Den · every wall'])
+
+    @unittest.skipUnless(shutil.which('node'), 'Node needed for the editor')
+    def test_editor_on_a_wall_at_an_angle(self):
+        """The editor draws a wall at an angle half its thickness longer than the build does, so a finish on it is as much longer there."""
+        self.raw['walls'] = self.raw['walls'] + [dict(path=[[1500, 4000], [3200, 2600]], thickness=120)]
+        self.raw['wall_finishes'] = [dict(room='Living room', line=[1538, 4046, 3238, 2646], kind='wood')]
+        m, got = self.in_editor(self.raw)
+        (own,), (build,) = got['own'], got['build']
+        self.assertEqual((len(own['runs']), len(build['runs'])), (1, 1))
+        self.assertLess(max(abs(p - q) for p, q in zip(own['runs'][0], build['runs'][0])), 70)
+        self.assertEqual(got['notes'], [''])
+
 
 if __name__ == '__main__':
     unittest.main()
