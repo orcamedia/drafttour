@@ -26,7 +26,7 @@ You write items in `plan.yaml`. DraftTour draws the cabinets, the worktop, the c
 | Table of an exact size | `type: table` with `parametric` |
 | Desk with drawers under one end | `type: desk` with `drawers: left` or `right`, and no `model` |
 | Row of steel lockers | `type: locker`, with `height` |
-| Kitchen island | No setting for it. A straight run that stands free, or a library island such as `lagoon_serving_island` |
+| Kitchen island | `type: kitchen` with `island`. For a ready-made one, a library island such as `lagoon_serving_island` |
 | The person's own or a maker's model | Their `.glb` in the project folder: `model: name.glb`. See the main [skill](../../../SKILL.md) |
 
 A list of units and `parametric` cannot be combined in one item.
@@ -123,6 +123,27 @@ The same with a side on the left, against the bottom wall of the page. The side 
 - **Colours:** `fronts` colours this kitchen only. Take the colours from the drawing or a photo in even light, not from a part in shadow. Without `fronts` it follows the plan's `palette`.
 - **Lights:** `under_lights` lights the worktop only after `--bake` or in a photo render. A plan with a library lamp starts with its lamps off: add `lighting: {lamps: 1}`.
 
+An island is an item of its own. `at` is around its whole worktop, and `face` is the way its main units look:
+
+```yaml
+- type: kitchen
+  at: [2000, 2500, 4560, 3750]
+  face: up                                   # the side with the sink
+  model: [dishwasher, {unit: sink_unit, width: 800}, drawer_unit, {unit: base_unit, width: 500}]
+  island:
+    model: [{unit: base_unit, width: 900}, {unit: drawer_unit, width: 700}, {unit: base_unit, width: 900}]
+    depth: 350                               # the cabinets at the back
+    overhang: 300                            # the worktop past the back, for stools
+    ends: waterfall                          # or panel. Without it the ends are open
+```
+
+- **Its depth:** the `at` minus `overhang`, minus the cabinets at the back, is what the main units get: here 1250 - 300 - 350 = 600. There is no `depth` beside `island`.
+- **Its back:** `model` inside `island` is listed from left to right as you face the back. Both sides are as wide as the island, so make their totals equal. Leave `model` out for a closed back.
+- **Its ends:** `waterfall` takes 30 at each end, `panel` 20. Add that to the units: 2500 + 60 = 2560.
+- **Units:** only what fits under a worktop: `base_unit`, `drawer_unit`, `sink_unit`, `oven_unit`, `dishwasher`, `washing_machine` and `filler`. It has no `above`, `splashback` or `under_lights`.
+- **Stools** are items of their own, such as `{type: chair, model: bar_stool, at: [2600, 3850], face: up}`, half under the overhang. Allow 600 for each.
+- **Free floor:** about 1000 to 1200 between the island and the run, and 900 behind the stools.
+
 ### What cannot be made yet
 
 Say which of these the drawing has, and what you used instead:
@@ -130,7 +151,7 @@ Say which of these the drawing has, and what you used instead:
 - a gas hob above an oven
 - a worktop that is not at 900, wall cabinets that do not start at 1500, a different wall cabinet depth
 - corners that differ in size when `corner` is set, or that are not square
-- an island with an overhang
+- a hood above an island, a raised bar on it, or an overhang at its ends
 
 ## 4. Let the helper do the sums
 
@@ -174,5 +195,8 @@ Fix every error and read each `check:` line. Then look, do not trust the numbers
 1. The sheet, `output/name-floor-plan.png`: order, sink, hob, crosses on the tall units, doors that can open. Leave about 900 in front of the units and 1000 to 1200 between two runs, unless the drawing shows otherwise.
 2. The tour from the same place as the drawing's picture: set `stand` and `look` on the room, and compare them side by side. The pictures are in `output/check/`. The top-level `start` gives a second view. Do not judge colours there: the simple light washes them out.
 3. Finishes and lights, after the bake or in a photo: `--render --room "Kitchen"`. Baking needs Blender and Node. Bake again after any change to the cabinets.
+
+4. The cabinet list, `output/name-cabinet-list.csv` and `.pdf`: every cabinet with its mark and size, and the lengths of worktop and plinth. Compare its widths with the drawing. In Studio's **Project estimate**, **Price kitchens and fitted furniture by cabinet** prices the same cabinets.
+5. The elevations, `output/name-elevations.pdf` and `.dxf`: every wall from the front with sizes and the same marks. Compare them with the drawing wall by wall. They have no sockets or water points.
 
 Tell the person what matches, what you measured or assumed, what could not be made, and that sizes must be checked on site before ordering. In Studio they can change the kitchen under **Edit cabinetry** and a `parametric` piece under **Edit custom furniture**.

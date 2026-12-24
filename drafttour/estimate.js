@@ -5,16 +5,18 @@ function estimateCosts(pricing,placements){
   const charge=(base,rate)=>Number((BigInt(base)*BigInt(cents(rate))+5000n)/10000n);
   const groups=new Map(),rooms=new Map();
   let furniture=0,missing=0;
-  for(const {key,name,level,room} of placements){
+  for(const {key,name,level,room,qty=1} of placements){ // qty: metres of a worktop, or 1
     const unit=Object.hasOwn(pricing.prices||{},key)?cents(pricing.prices[key]):null;
     const id=JSON.stringify([level,room]);
-    if(!groups.has(key))groups.set(key,{key,name,unit,qty:0,locations:new Map()});
+    if(!groups.has(key))groups.set(key,{key,name,unit,qty:0,amount:0,locations:new Map(),amounts:new Map()});
     if(!rooms.has(id))rooms.set(id,{level,room,total:0,missing:0});
     const group=groups.get(key),place=rooms.get(id);
-    group.qty++;
-    group.locations.set(place,(group.locations.get(place)||0)+1);
+    const sum=(a=0,b)=>Math.round((a+b)*100)/100,amount=Math.round((unit??0)*qty);
+    group.qty=sum(group.qty,qty);group.amount+=amount;
+    group.locations.set(place,sum(group.locations.get(place),qty));
+    group.amounts.set(place,(group.amounts.get(place)||0)+amount);
     if(unit===null){missing++;place.missing++;}
-    else{furniture+=unit;place.total+=unit;}
+    else{furniture+=amount;place.total+=amount;}
   }
   const delivery=cents(pricing.delivery),installation=cents(pricing.installation),other=cents(pricing.other);
   const base=furniture+delivery+installation+other;

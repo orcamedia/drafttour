@@ -1,0 +1,43 @@
+# A kitchen along one wall and an island with a sink, cabinets at its back, stools and a worktop down to the floor. In mm.
+name: Island kitchen
+ceiling: 2600
+outline: [[0, 0], [5600, 0], [5600, 5000], [0, 5000]]
+walls:
+  - [0, 0, 5600, 150]
+  - [0, 4850, 5600, 5000]
+  - [0, 150, 150, 4850]
+  - [5450, 150, 5600, 4850]
+doors:
+  - {at: [4300, 4850, 5200, 5000], swing: up, hinge: right, outside: true}
+windows:
+  - {at: [5450, 1500, 5600, 3400], sill: 900}
+rooms:
+  - {name: Kitchen, rects: [[150, 150, 5450, 4850]], pin: [2300, 4100], stand: [4900, 4300], look: [2200, 900]}
+items:
+  - type: kitchen
+    at: [150, 150, 4250, 750]
+    face: down
+    model:
+      - {unit: fridge, width: 700, height: 2600, with: black_bottom_freezer}
+      - {unit: tall_oven, height: 2600}
+      - {unit: drawer_unit, width: 900, with: induction_hob}
+      - {unit: base_unit, width: 1000}
+      - {unit: drawer_unit, width: 900}
+    above: [1300, {unit: wall_unit, width: 900, height: 1100, with: hood}, {unit: wall_unit, width: 1000, height: 1100}, {unit: wall_unit, width: 900, height: 1100}]
+    handles: channel
+    splashback: 600
+    fronts: &colours {base: "#5f6f64", tall: "#5f6f64", wall: "#ece7dc", worktop: "#e9e4da"}
+  - type: kitchen                                          # the island: at is around its whole worktop
+    at: [1000, 1850, 3560, 3100]
+    face: up                                               # the side with the sink looks at the wall
+    model: [dishwasher, {unit: sink_unit, width: 800}, {unit: drawer_unit, width: 600}, {unit: base_unit, width: 500}]
+    island:
+      model: [{unit: base_unit, width: 900}, {unit: drawer_unit, width: 700}, {unit: base_unit, width: 900}]
+      depth: 350                                           # the cabinets at the back
+      overhang: 300                                        # the worktop past them, for the stools
+      ends: waterfall
+    handles: channel
+    fronts: *colours
+  - {type: chair, model: bar_stool, at: [1650, 3200], face: up}
+  - {type: chair, model: bar_stool, at: [2280, 3200], face: up}
+  - {type: chair, model: bar_stool, at: [2910, 3200], face: up}
