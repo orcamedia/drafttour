@@ -96,7 +96,7 @@ def basin(w, l, o):
         shift = -50 if side and w >= 1000 and o.get('wall_lights') is not False else 0
         bowls = [-w / 4, w / 4] if n == 2 else [shift]
         return 'A-FIXTURE', [box(w, l)], [s for x in bowls for s in (rounded(x - a, -20 - b, x + a, -20 + b, b), ('c', x, -20, 22),
-                                                                     ('c', x + a + 50 if side else x, t - (70 if side else 45), 20))]
+                                                                     ('c', x + a + 45 if side else x, 20 if side else t - 45, 20))]
     return 'A-FIXTURE', [box(w, l)], [rounded(-w / 2 + 50, -t + 50, w / 2 - 50, t - 130, 50), line(0, t - 30, 0, t - 200),
                                       ('c', 0, t - 270, 22)]
 
