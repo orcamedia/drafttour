@@ -22,7 +22,7 @@ from shapely.geometry import Point, Polygon
 from shapely.ops import unary_union
 import yaml
 
-from drafttour import cad, collection, editor, lifts, model, models, packet, packs, places, stairs, studio, web, workspace
+from drafttour import cad, collection, curtains, editor, lifts, model, models, packet, packs, places, stairs, studio, web, workspace
 from test_collection import apart, crate
 
 
@@ -193,6 +193,53 @@ class EditorBrowser(unittest.TestCase):
                     context.close()
             self.assertEqual(errors, [])
             browser.close()
+
+    def test_curtains(self):
+        """Studio hangs curtains where the build does, shows them on the plan and in the walk, and says what is wrong."""
+        errors = []
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            start, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            start.write_text((Path(__file__).resolve().parents[1] / 'examples/curtains.yaml').read_text(encoding='utf-8'), encoding='utf-8')
+            m = model.load(start)
+            editor.write(m, html)
+            browser = launch(runtime)
+            page = browser.new_page(viewport={'width': 1440, 'height': 900})
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.set_content(html.read_text(encoding='utf-8'))
+            page.set_default_timeout(10000)
+            same = 'k half u0 u1 top low kind drawn'.split()
+            for mine, (his, _) in zip(page.evaluate('curtainsHung()'), m.curtains, strict=True):
+                self.assertEqual({k: mine[k] for k in same}, {k: his[k] for k in same})
+            points = page.evaluate("[...new DOMParser().parseFromString('<svg xmlns=\"http://www.w3.org/2000/svg\">'+curtainInk()+'</svg>','text/xml').querySelectorAll('path')].flatMap(p=>p.getAttribute('d').split('M').slice(1).map(l=>l.split('L').map(q=>q.split(' ').map(Number))))")
+            drawn = [l for q, pose in m.curtains for l in curtains.lines(q, pose)]
+            self.assertEqual([len(l) for l in points], [len(l) for l in drawn])
+            for a, b in zip(points, drawn):
+                for p, q in zip(a, b): self.assertLess(max(abs(p[0] - q[0]), abs(p[1] - q[1])), .2)
+            lines = lambda list: [[tuple(p) for p in l] for q in list for l in q['lines']]
+            for a, b in zip(lines(page.evaluate('tourData().floors[0].curtains')), lines(web.data(m, m.floors)['curtains']), strict=True):
+                for p, q in zip(a, b, strict=True): self.assertLessEqual(max(abs(p[0] - q[0]), abs(p[1] - q[1])), 1)
+            page.evaluate("selected='windows-0';refresh()")
+            page.select_option('#curtainKind', 'drapes')
+            page.locator('#curtainDrawn').evaluate("e=>{e.value=50;e.dispatchEvent(new Event('change'));}")
+            page.select_option('#curtainTo', 'sill')
+            self.assertEqual(page.evaluate('plan.windows[0].curtains'), dict(kind='drapes', drawn=.5, to='sill'))
+            model.parse(yaml.safe_load(page.evaluate('planYaml()')), start)
+            page.select_option('#curtainKind', 'sheer')
+            self.assertEqual(page.evaluate('plan.windows[0].curtains'), dict(kind='sheer', to='sill'))
+            page.select_option('#curtainTo', 'floor')
+            self.assertEqual(page.evaluate('plan.windows[0].curtains'), 'sheer')
+            page.select_option('#curtainKind', '')
+            self.assertFalse(page.evaluate("'curtains' in plan.windows[0]"))
+            self.assertEqual(page.evaluate('curtainsHung().length'), 3)
+            self.assertEqual(page.evaluate('tourData().floors[0].curtains.length'), 3)            # a tour made in Studio has the curtains of now
+            page.evaluate("selected='doors-0';refresh()")
+            expect(page.locator('#curtainKind')).to_have_value('sheer')
+            page.evaluate("selected='doors-1';refresh()")                        # a door of wood has none
+            expect(page.locator('#curtainKind')).to_have_count(0)
+            page.evaluate("plan.doors[0].slide=undefined;delete plan.doors[0].slide;plan.doors[0].glass=true;selected='doors-0';refresh()")
+            expect(page.locator('#curtainWrong')).to_contain_text('opens into its curtains')
+            browser.close()
+        self.assertEqual(errors, [])
 
     def test_shower_and_wardrobe(self):
         """A shower gets its glass and its way in from the fields, and the cabinet designer starts a dressing room."""

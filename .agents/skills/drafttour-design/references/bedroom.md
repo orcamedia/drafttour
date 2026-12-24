@@ -8,6 +8,7 @@
 4. **The wall behind the bed** is the focal point: one finish over its whole width, such as `panels`, `slats`, wallpaper or a darker paint. The other three stay calm.
 5. **Rug** under the lower two thirds of the bed, 450 to 600 past each side, or a narrow one on each side.
 6. **Wardrobes** along one whole wall, best beside the door or on the wall across from the window. Not in front of a window.
+7. **Curtains** that darken: `curtains: both` on every window, from the ceiling to the floor.
 
 Sizes of beds: 900 x 2000 for one, 1400 for a tight double, 1600 and 1800 for two. Room for a double bed with wardrobes across from the foot: 2000 + 900 + 600 = 3500 deep.
 

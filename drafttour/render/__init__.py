@@ -123,7 +123,7 @@ def write_job(folder, m):
             image = _opened(said['image'], 'RGBA') if o['own'] else None if said.get('model') else pattern(o['kind'])
             if image:
                 (folder/f'{i}.rgba').write_bytes(image.tobytes())
-            row(*o['color'], o['rough'], o['metal'], o['holes'], o['scale'], o['cos'], o['sin'], {'glass': 1, 'lamp': 2}.get(o['kind'], 0), *(image.size if image else (0, 0)))
+            row(*o['color'], o['rough'], o['metal'], o['holes'], o['scale'], o['cos'], o['sin'], {'glass': 1, 'lamp': 2, 'sheer': 3}.get(o['kind'], 0), *(image.size if image else (0, 0)))
         row(len(lights))
         for lamp in lights:
             direction = np.array(lamp['dir'], float)

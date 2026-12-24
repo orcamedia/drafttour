@@ -8,7 +8,7 @@ from pathlib import Path
 from PIL import ImageDraw, ImageOps
 from shapely.geometry import LineString
 from shapely.ops import unary_union
-from . import brand, lifts, models, stairs, wall_finishes
+from . import brand, curtains, lifts, models, stairs, wall_finishes
 from .model import LIGHT_DEFAULTS, ft_in, polys, shape_of
 from .symbols import SYMBOLS, svg
 
@@ -75,6 +75,7 @@ def data(m, floors=()):
         special.update(fullWalls=polys(m.full_walls), lowWalls=[dict(height=h, polys=polys(g)) for g, h in m.low_walls])
     if m.railings: special['railings'] = [dict(type=r.type, height=r.height, path=r.path) for r in m.railings]
     if m.tall: special |= dict(tops=[dict(polys=polys(s), plane=p) for s, p in m.tops], caps=[dict(polys=polys(s), plane=p) for s, p in m.caps], rises=m.rises)
+    if m.curtains: special['curtains'] = [dict(pose=c.data() if c else None, **q, lines=[[[round(x), round(d)] for x, d in l] for l in curtains.lines(q, c)]) for q, c in m.curtains]
     if m.lifts: special['lifts'] = [lifts.data(l) for l in m.lifts]
     if m.opens: special['open'] = [dict(polys=polys(r.hole), rise=m.height, top=r.top) for r in m.opens]
     if m.doors_open: special['doorsOpen'] = True
