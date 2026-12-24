@@ -75,7 +75,11 @@ for (const k in PLAN.palette) MATS[k].c = PLAN.palette[k];
 let cur = 'base', mx = new T.Matrix4();
 const panels = [], parts = [], lamps = [], glass = [], lights = [], /*led*/halos = [], /*endLed*//*bath*/mirrors = [], /*endBath*/v3 = (x, y, z) => new T.Vector3(x, y, z);
 
-const at = (x, y, z, r, f) => { const old = mx; mx = old.clone().multiply(new T.Matrix4().makeRotationY(r).setPosition(x, y, z)); f(); mx = old; };
+/*whole*/// Low walls in the tour lowers the building only: walls, partitions, columns, doors, lifts and the finishes on walls. What is made between
+// marks() and whole() keeps its height: the frame and glass of a window and the cloth at it, stairs, the guard along an edge, and everything that furnishes
+const marks = () => [panels, parts, glass, lamps].map(l => l.length), whole = from => [panels, parts, glass, lamps].forEach((l, k) => { for (let i = from[k]; i < l.length; i++) l[i].whole = 1; });
+let since;
+/*endWhole*/const at = (x, y, z, r, f) => { const old = mx; mx = old.clone().multiply(new T.Matrix4().makeRotationY(r).setPosition(x, y, z)); f(); mx = old; };
 const quad = (mat, o, u, v, list = panels) => { const a = v3(...o).applyMatrix4(mx), d = w => v3(...w).transformDirection(mx).multiplyScalar(Math.hypot(...w)); list.push({ g: cur, mat, o: a.toArray(), u: d(u).toArray(), v: d(v).toArray() }); };
 // box of panels: x0..x1, y0..y1, z0..z1. skip lists faces that are never seen: t b n s e w
 const pan = (mat, x0, x1, y0, y1, z0, z1, skip = '') => { const w = x1 - x0, h = y1 - y0, l = z1 - z0, y = f => !skip.includes(f);
@@ -136,12 +140,12 @@ const designed = (put, v, len, lo, hi, { us, zs, opens, wide, k, inward, frame, 
       const r = c + k * d, n = r + k * .028, m = Math.max(y0 + .1, Math.min(y1 - .16, (y0 + y1) / 2)), H = (u, y, l, tall) => put((...p) => bar('silver', ...p), u - (tall ? .009 : l), u + (tall ? .009 : l), y, y + (tall ? l * 2 : .018), Math.min(r, n), Math.max(r, n)); // its handle, on the inside
       if (does === 'top') H((a + b) / 2, y0 + f / 2 - .009, .06); else if (does === 'bottom') H((a + b) / 2, y1 - f / 2 - .009, .06); else H((does === 'left' || does === 'slide_left') ? b - f / 2 : a + f / 2, m, .06, 1); } } };
 /*endDesign*/for (const { pose, at: r, z0, z1, glazed, v/*design*/, design/*endDesign*//*arch*/, arch/*endArch*//*hatch*/, hatch/*endHatch*/ } of PLAN.windows) posed(pose, () => { const len = M(v ? r[3] - r[1] : r[2] - r[0]), lo = M(z0), hi = M(z1), put = along(r, v), k = .0225, b = (...q) => put((...p) => bar('black', ...p), ...q);
-  fill(r, v, 0, lo, ''); fill(r, v, hi, CEIL, 't');
-/*arch*/  if (arch) { const c = curved(r, v, arch, len, hi); c.wall(); ARCHED.push([pose, r, v, arch, z1]); const n = 'frame' + PLAN.windows.findIndex(w => w.at === r); if (design) MATS[n] = { c: design.frame || MATS.black.c, r: .5 }; /*hatch*/if (!hatch) /*endHatch*/c.frame(design ? n : 'black', design ? M(design.wide) : .045, design ? .03 : k); }
-/*endArch*/  /*hatch*/if (hatch) return; /*endHatch*//*design*/if (design) { designed((f, ...q) => put(f, ...q), v, len, lo, hi, design, 'frame' + PLAN.windows.findIndex(w => w.design === design)); return; }
+  fill(r, v, 0, lo, ''); fill(r, v, hi, CEIL, 't');/*whole*/ since = marks();/*endWhole*/
+/*arch*/  if (arch) { const c = curved(r, v, arch, len, hi); c.wall();/*whole*/ since = marks();/*endWhole*/ ARCHED.push([pose, r, v, arch, z1]); const n = 'frame' + PLAN.windows.findIndex(w => w.at === r); if (design) MATS[n] = { c: design.frame || MATS.black.c, r: .5 }; /*hatch*/if (!hatch) /*endHatch*/c.frame(design ? n : 'black', design ? M(design.wide) : .045, design ? .03 : k); }
+/*endArch*/  /*hatch*/if (hatch) return; /*endHatch*//*design*/if (design) { designed((f, ...q) => put(f, ...q), v, len, lo, hi, design, 'frame' + PLAN.windows.findIndex(w => w.design === design));/*whole*/ whole(since);/*endWhole*/ return; }
   /*endDesign*/const nx = glazed ? Math.max(1, Math.round(len / .6)) : Math.max(2, Math.round(len / (hi - lo > 1.8 ? .55 : .4))), ny = hi - lo > 1.9 ? (glazed ? 3 : 4) : hi - lo > 1 ? 3 : 1;
   for (let i = 0; i <= ny; i++) { const y = lo + (hi - lo - .045) * i / ny; b(0, len, y, y + .045, -k, k); } for (let i = 0; i <= nx; i++) { const u = (len - .045) * i / nx; b(u, u + .045, lo, hi, -k, k); }
-  put((...p) => pane(...p), 0, len, lo, hi, -.004, .004); });
+  put((...p) => pane(...p), 0, len, lo, hi, -.004, .004);/*whole*/ whole(since);/*endWhole*/ });
 for (const { pose, hole: r, v, frame: fr, leaves, double: dbl, lift/*+*/, screen/*-*//*design*/, height, look/*endDesign*//*arch*/, arch, slide/*endArch*/ } of PLAN.doors) posed(pose, () => { /*design*/const DH = M(height || PLAN.doorH);/*endDesign*/const len = M(v ? r[3] - r[1] : r[2] - r[0]), put = along(r, v), f = M(fr), t = dbl ? .025 : M(v ? r[2] - r[0] : r[3] - r[1]) / 2 + .012, m = lift !== undefined ? 'steel' : dbl/*+*/ || screen/*-*/ ? /*frame*/FRAME || /*endFrame*/'black' : 'door', b = (...q) => put((...p) => bar(m, ...p), ...q);
   /*+*/if (!screen) /*-*/fill(r, v, DH, CEIL, 't');/*arch*/ if (!leaves.length && !arch) return; let bow; if (arch) { bow = curved(r, v, arch, len, DH); bow.wall(); ARCHED.push([pose, r, v, arch, DH * 1000]); if (leaves.length) { bow.frame(m, f, t); b(0, f, 0, bow.spring, -t, t); b(len - f, len, 0, bow.spring, -t, t); } } else {/*endArch*/ b(0, f, 0, DH, -t, t); b(len - f, len, 0, DH, -t, t); b(0, len, DH - .045, DH, -t, t);/*arch*/ }/*endArch*/
   for (const { h: [x, d], open: o, shut: s, w: W, glass: gl } of leaves) { const n0 = panels.length, p0 = parts.length, g0 = glass.length, q = (f, u0, u1, t0, t1, y0, y1) => { const X = [x + o[0] * u0 + s[0] * t0, x + o[0] * u1 + s[0] * t1].map(M).sort((a, b) => a - b), Z = [d + o[1] * u0 + s[1] * t0, d + o[1] * u1 + s[1] * t1].map(M).sort((a, b) => a - b); f(X[0], X[1], y0, y1, Z[0], Z[1]); }, B = (n, ...a) => q((...p) => bar(n, ...p), ...a);
@@ -151,7 +155,8 @@ for (const { pose, hole: r, v, frame: fr, leaves, double: dbl, lift/*+*/, screen
     else /*endArch*/if (gl) { /*design*/if (look) sheer(look, (f, u0, u1, y0, y1, t0, t1) => q(f, u0, u1, 16, 24, y0, y1), 45, W - 45, .08, DH - .11, 0); else /*endDesign*/q(pane, 5, W - 10, 16, 24, .06, DH - .06); B(/*frame*/FRAME || /*endFrame*/'black', 0, W, 0, 40, .01, .08); B(/*frame*/FRAME || /*endFrame*/'black', 0, W, 0, 40, DH - .11, DH - .05); B(/*frame*/FRAME || /*endFrame*/'black', 0, 45, 0, 40, .08, DH - .11); B(/*frame*/FRAME || /*endFrame*/'black', W - 45, W, 0, 40, .08, DH - .11); B(/*frame*/FRAME || /*endFrame*/'black', W - 95, W - 70, -45, 85, .75, 1.35); }
     else { q((...p) => pan(lift !== undefined ? 'steel' : 'door', ...p), 0, W, 2, 42, .01, DH - .05); if (lift === undefined) B(/*frame*/FRAME || /*endFrame*/'black', W - 85, W - 65, -40, 84, .9, 1.2); }
     for (let i = n0; i < panels.length; i++) panels[i].leaf = 1; for (let i = p0; i < parts.length; i++) parts[i].leaf = 1; for (let i = g0; i < glass.length; i++) glass[i].leaf = 1; } });
-/*curtains*/// ---------- curtains: cloth in folds on a rail, or a roller blind. cloths() in curtains.py has the same pieces for the drawing
+/*whole*/since = marks();
+/*endWhole*//*curtains*/// ---------- curtains: cloth in folds on a rail, or a roller blind. cloths() in curtains.py has the same pieces for the drawing
 if ((PLAN.curtains || []).length) MATS.sheer = { c: '#f6f3ec', two: 1, clear: .55 };
 for (const [i, { pose, at: r, v, k, half, u0, u1, top, low, kind, drawn, color }] of (PLAN.curtains || []).entries()) posed(pose, () => {
   const mid = (v ? r[0] + r[2] : r[1] + r[3]) / 2, o = v ? r[1] : r[0], W = u1 - u0, spot = (u, off, y) => { const t = M(mid + k * (half + off)), s = M(o + u); return v ? v3(t, y, s) : v3(s, y, t); };
@@ -166,14 +171,15 @@ for (const [i, { pose, at: r, v, k, half, u0, u1, top, low, kind, drawn, color }
       const turned = p(1, 0).sub(p(0, 0)).cross(p(0, 1).sub(p(0, 0))).dot(normal(0, 0)) < 0;
       for (let i = 0; i < n; i++) for (let j = 0; j < rows; j++) { const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i, j + 1]]; if (turned) q.reverse(); for (const c of q) { P.push(...p(...c).toArray()); N.push(...normal(...c).toArray()); } }
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(N), 3)); part(mat, g); if (thin) parts.at(-1).free = 1; } } });
-/*endCurtains*/for (const { at: [a, b, c, e], sill, head } of PLAN.hoods) { const v = e - b > c - a, B = (...p) => bar('clad', ...p.map(M)); for (const z of [sill, head - 60]) B(a, c, z, z + 60, b, e); v ? (B(a, c, sill, head, b, b + 60), B(a, c, sill, head, e - 60, e)) : (B(a, a + 60, sill, head, b, e), B(c - 60, c, sill, head, b, e)); }
+/*endCurtains*/for (const { at: [a, b, c, e], sill, head } of PLAN.hoods) { const v = e - b > c - a, B = (...p) => bar('clad', ...p.map(M)); for (const z of [sill, head - 60]) B(a, c, z, z + 60, b, e); v ? (B(a, c, sill, head, b, b + 60), B(a, c, sill, head, e - 60, e)) : (B(a, a + 60, sill, head, b, e), B(c - 60, c, sill, head, b, e)); }/*whole*/ whole(since);/*endWhole*/
 // glass partitions, floor to ceiling, with black frames. A partition given a thickness of 40 or more is a solid wall
 for (const { pose, line: [a, b, c, e], v, segs, gaps, thick } of PLAN.partitions) posed(pose, () => { const W = M(v ? a : b), put = (f, u0, u1, y0, y1, t) => v ? f(W - t, W + t, y0, y1, u0, u1) : f(u0, u1, y0, y1, W - t, W + t), B = (...q) => put((...p) => bar(/*frame*/FRAME || /*endFrame*/'black', ...p), ...q);
   if (thick >= 40) { for (const [p, q] of segs) put((...r) => pan('wall', ...r, 't'), M(p), M(q), 0, CEIL, M(thick) / 2); return; }
   const unit = (u0, u1, y0) => { const n = Math.max(1, Math.round((u1 - u0) / 1.1)); B(u0, u1, y0, y0 + .05, .022); B(u0, u1, CEIL - .05, CEIL, .022); for (let i = 0; i <= n; i++) { const u = u0 + (u1 - u0 - .04) * i / n; B(u, u + .04, y0 + .05, CEIL - .05, .02); } put(pane, u0, u1, y0 + .05, CEIL - .05, .004); };
   for (const [p, q] of segs) unit(M(p), M(q), 0); for (const [p, q] of gaps) unit(M(p), M(q), DH); });
 
-/*rail*/// railings of balconies and terraces, in the frame colour: glass, upright bars, level rails, a low wall, or a low wall with glass on it. Each straight piece runs along x from 0
+/*whole*/since = marks();
+/*endWhole*//*rail*/// railings of balconies and terraces, in the frame colour: glass, upright bars, level rails, a low wall, or a low wall with glass on it. Each straight piece runs along x from 0
 for (const { type, height, path } of PLAN.railings || []) { const h = M(height), m = /*frame*/FRAME || /*endFrame*/'black', low = type.startsWith('parapet'), top = type === 'parapet' ? h - .03 : Math.min(.6, h - .35);
   path.slice(1).forEach((q, i) => { const x0 = M(path[i][0]), z0 = M(path[i][1]), x1 = M(q[0]), z1 = M(q[1]), len = Math.hypot(x1 - x0, z1 - z0), more = i < path.length - 2;
     at(x0, 0, z0, -Math.atan2(z1 - z0, x1 - x0), () => { const run = (k, y0, y1, t = k, mat = m) => bar(mat, i ? -k : 0, len + (more ? k : 0), y0, y1, -t, t);     // from corner to corner
@@ -184,7 +190,8 @@ for (const { type, height, path } of PLAN.railings || []) { const h = M(height),
       if (type === 'bars') { posts(1.8, .02); run(.025, h - .04, h); run(.015, .08, .11); const n = Math.max(1, Math.round(len / .11)); for (let j = 1; j < n; j++) bar(m, len * j / n - .007, len * j / n + .007, .11, h - .04, -.007, .007); }
       if (type === 'rails') { posts(1.5, .0225); run(.03, h - .04, h); for (let j = 0; j < 5; j++) { const y = .12 + (h - .28) * j / 4; run(.008, y - .008, y + .008); } } }); }); }
 /*endRail*/
-/*wallFinish*/// ---------- finishes on walls: a thin layer on the face of a wall. Battens, reeds and frames of moulding stand out from it, and a glow lights the wall beside its two ends
+/*whole*/whole(since);
+/*endWhole*//*wallFinish*/// ---------- finishes on walls: a thin layer on the face of a wall. Battens, reeds and frames of moulding stand out from it, and a glow lights the wall beside its two ends
 for (const [i, f] of (PLAN.wallFinishes || []).entries()) { const mat = 'wf' + i, formed = mat + 'f', D = M(f.deep);
   MATS[mat] = { c: f.kind === 'slats' ? '#' + new T.Color(f.color).multiplyScalar(.4).getHexString() : f.color, r: f.rough }; MATS[formed] = { c: f.color, r: f.rough };
   for (const [x0, d0, x1, d1, lo, hi] of f.runs) { const L = M(Math.hypot(x1 - x0, d1 - d0)), tx = M(x1 - x0) / L, tz = M(d1 - d0) / L, y0 = M(lo), y1 = M(hi), H = y1 - y0, top = y1 < CEIL - .01, P = [], N = [];
@@ -219,7 +226,8 @@ for (const [i, f] of (PLAN.wallFinishes || []).entries()) { const mat = 'wf' + i
 const RUN = { right: 0, up: PI / 2, left: PI, down: -PI / 2 };
 const railing = (x0, z0, y0, x1, z1, y1, post = .018) => { const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / .13)), tilt = Math.atan2(y1 - y0, len); at(x0, 0, z0, -Math.atan2(z1 - z0, x1 - x0), () => {
   for (let i = 0; i <= n; i++) { const u = .02 + (len - .04) * i / n, y = y0 + (y1 - y0) * u / len, k = i % n ? .007 : post; bar('black', u - k, u + k, y, y + .93, -k, k); } box('oakP', len / 2, (y0 + y1) / 2 + .95, 0, Math.hypot(len, y1 - y0) + .03, .045, .06, { rz: tilt }); }); };
-for (const { flights, landings, rails, at: [a, b, c, e], rise, inside: open } of PLAN.stairs) {
+/*whole*/since = marks();
+/*endWhole*/for (const { flights, landings, rails, at: [a, b, c, e], rise, inside: open } of PLAN.stairs) {
   for (const { rect: r, dir, h0, h1, n } of flights) { const [x0, z0, x1, z1] = r.map(M), flat = dir === 'right' || dir === 'left', L = flat ? x1 - x0 : z1 - z0, w = (flat ? z1 - z0 : x1 - x0) / 2, g = L / n, k = M(h1 - h0) / n;
     at((x0 + x1) / 2, 0, (z0 + z1) / 2, RUN[dir], () => { for (let i = 0; i < n; i++) { const u = -L / 2 + i * g, y = M(h0) + (i + 1) * k; pan('wall', u, u + g, Math.max(0, y - k - .14), y - .035, -w, w, 't'); pan('oak', u - .02, u + g, y - .035, y, -w, w); } }); }
   for (const { rect: r, h } of landings) { const [x0, z0, x1, z1] = r.map(M); pan('wall', x0, x1, M(h) - .2, M(h) - .035, z0, z1, 't'); pan('oak', x0, x1, M(h) - .035, M(h), z0, z1); }
@@ -235,7 +243,8 @@ const slice = (mat, c, r0, r1, a, b, y0, y1) => { const n = Math.max(2, Math.cei
 for (const { spiral: q, rise } of PLAN.stairs) if (q) { const D = PI / 180, H = M(rise), k = H / q.n, r0 = M(q.post), r1 = M(q.r), t = d => (q.start + q.way * d) * D, high = H + .98, m = Math.ceil(high / .4);
   for (let i = 0; i < q.n; i++) { const last = i === q.n - 1; slice('oak', q.c, r0 * .9, r1, t(q.step * (i - .5) - (i ? 1.5 : 0)), t(last ? q.sweep + q.last / 2 : q.step * (i + .5)), (i + 1) * k - .045, (i + 1) * k); }
   for (let i = 0; i < m; i++) box('black', M(q.c[0]), high * (i + .5) / m, M(q.c[1]), 2 * r0, high / m, 0, { cyl: 1, seg: 20 }); }
-// the cabin of a lift, drawn on every floor it serves
+/*whole*/whole(since);
+/*endWhole*/// the cabin of a lift, drawn on every floor it serves
 for (const { inner, hole, door } of PLAN.lifts || []) { const [a, b, c, e] = inner.map(M), [p, q, r, s] = hole.map(M), H = Math.min(Math.max(2.25, DH + .12), CEIL - .06), k = .02, v = door === 'left' || door === 'right';
   pan('char', a, c, 0, .012, b, e, 'bnsew'); const side = { up: [a, c, b, b + k], down: [a, c, e - k, e], left: [a, a + k, b, e], right: [c - k, c, b, e] }, skip = { up: 'tbnew', down: 'tbsew', left: 'tbnsw', right: 'tbnse' };
   for (const n in side) { const [x0, x1, z0, z1] = side[n]; if (n !== door) pan('white', x0, x1, 0, H, z0, z1, skip[n]); else for (const [u0, u1] of v ? [[b, q], [s, e]] : [[a, p], [r, c]]) if (u1 - u0 > .01) v ? pan('steel', x0, x1, 0, H, u0, u1, 'tbw'.replace('w', n === 'left' ? 'w' : 'e')) : pan('steel', u0, u1, 0, H, z0, z1, 'tb' + (n === 'up' ? 'n' : 's')); }
@@ -249,7 +258,8 @@ for (const [x0, d0, x1, d1, ...h] of PLAN.rises || []) { const lo = Math.min(h[0
   if (h[0] !== h[1] || h[2] !== h[3]) panels.at(-1).cut = [[0, (h[0] - lo) / H], [1, (h[1] - lo) / H], [1, (h[2] - lo) / H], [0, (h[3] - lo) / H]]; }
 for (const { polys, top } of PLAN.open || []) for (const [ring] of polys) { const [x0, x1, z0, z1] = [0, 1].flatMap(k => [Math.min, Math.max].map(f => M(f(...ring.map(p => p[k]))))), w = (x1 - x0) * .7, l = (z1 - z0) * .7; light((x0 + x1) / 2, M(top) - .15, (z0 + z1) / 2, w, l, 10 * w * l); lights.at(-1).bake = 1; }
 cur = 'base';
-for (const { rails } of PLAN.voids) for (const r of rails) { const [x0, z0, x1, z1] = r.map(M); railing(x0, z0, 0, x1, z1, 0); }
+/*whole*/since = marks();
+/*endWhole*/for (const { rails } of PLAN.voids) for (const r of rails) { const [x0, z0, x1, z1] = r.map(M); railing(x0, z0, 0, x1, z1, 0); }/*whole*/ whole(since);/*endWhole*/
 
 // ---------- furniture: drawn around 0,0 in metres, w wide, l deep, front facing +z
 const chair = () => { box('mesh', 0, .47, 0, .47, .065, .46, { r: .028 }); box('mesh', 0, .83, .23, .44, .52, .045, { r: .02, rx: .13 }); box('black', 0, .66, .275, .035, .4, .03, { rx: .1 }); box('silver', 0, .27, 0, .05, .34, 0, { cyl: 1, seg: 8 });
@@ -382,7 +392,8 @@ const showerBits = (w, l, o) => { const k = -l / 2, f = l / 2, W = w / 2, m = o.
   screen: w => { box('black', 0, 1.485, 0, w, .67, .05); box('screen', 0, 1.485, .027, w - .03, .64, .006); },
   plant: (w, l, o) => plant(o.size || w / .48, M(o.above_floor || 0), o.above_floor ? .4 : .34),
 };
-for (const i of PLAN.items) {/*fixture*/
+/*whole*/since = marks();
+/*endWhole*/for (const i of PLAN.items) {/*fixture*/
   if (i.lampWatts) {
     // The GLB supplies the geometry. Emit just below its underside to avoid self-shadowing.
 /*stands*/    // A lamp that stands on the floor or on a table emits under its bulb, lampAt above its foot.
@@ -393,7 +404,7 @@ for (const i of PLAN.items) {/*fixture*/
     continue;
   }
   /*endFixture*/ cur = i.added ? 'style' : 'base'; at(M(i.x), 0, M(i.d), i.turn * PI / 2 - i.angle * PI / 180, () => /*parametric*/i.parametric ? furnitureBoards(i).forEach(({mat,a,b,c,d,e,f}) =>
-  bar(mat,M(a),M(b),M(c+(i.above_floor||0)),M(d+(i.above_floor||0)),M(e),M(f))) : /*endParametric*/MAKE[i.type](M(i.w), M(i.l), i)); }
+  bar(mat,M(a),M(b),M(c+(i.above_floor||0)),M(d+(i.above_floor||0)),M(e),M(f))) : /*endParametric*/MAKE[i.type](M(i.w), M(i.l), i)); }/*whole*/ whole(since);/*endWhole*/
 
 // ---------- ceiling fittings (assumed, see model.py). Shown when walking, they light the model in every view
 cur = 'ceil'; let C = CEIL;
