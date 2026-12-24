@@ -7,6 +7,8 @@ description: Build kitchens, fitted wardrobes, bathroom vanities, storage and ta
 
 You write items in `plan.yaml`. DraftTour draws the cabinets, the worktop, the corners, the plan symbol and the DXF from them. Run commands from the DraftTour checkout that holds `build.py`, with the environment from the README. The full tables of settings are in the README under "Realistic furniture" and "Design custom furniture". This page is about choosing and getting it right.
 
+When there is no drawing and you decide which cabinets to make, read the pages on kitchens and wardrobes of the [design skill](../drafttour-design/SKILL.md) first.
+
 ## Rules
 
 - Work in the person's project, not in this checkout. Another firm's drawing, a client's name and prices are private: never put them in this repository, an example, a commit or an online service.
