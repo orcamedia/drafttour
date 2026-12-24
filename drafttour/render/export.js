@@ -1,7 +1,7 @@
 // Expand the tour's geometry once for all cameras. Vertex layout is
 // position XYZ, shading normal XYZ, UV, material number, all float32.
 const fs = require('fs'), T = require('../vendor/three.min.js');
-const build = require('../viewer/scene.js'), {ownItems, buildThings} = require('../viewer/things.js');
+const build = require('../viewer/scene.js'), {ownItems, buildThings, cabinetLights} = require('../viewer/things.js');
 const {floors, models} = JSON.parse(fs.readFileSync('scene.json', 'utf8'));
 const out = fs.openSync('vertices.bin', 'w'), materials = [], lights = [];
 const buffer = new Float32Array(9 * 16384);
@@ -76,7 +76,7 @@ for (const floor of floors) {
     const rings = r.poly ? [r.poly] : r.rects.map(([a,b,c,d])=>[[a,b],[c,b],[c,d],[a,d]]);
     for (const ring of rings) sheet([ring],.002,1,'tile');
   }
-  for (const l of scene.lights) lights.push({...l,p:[l.p[0],l.p[1]+elevation,l.p[2]]});
+  for (const l of [...scene.lights, ...cabinetLights(T, floor.items, models)]) lights.push({...l,p:[l.p[0],l.p[1]+elevation,l.p[2]]});
 }
 flush();
 fs.closeSync(out);

@@ -504,7 +504,7 @@ function rowOf(obj,wide,deep){
     const k=wide/reach(units);
     return {model:undefined,units:fit(units,k),above:obj.above&&fit(read(obj.above),k)};
   }
-  const {k,k2,sides}=joinedFit(obj,wide,deep), side=s=>({units:fit(sides[s],k2),above:obj[s].above&&fit(read(obj[s].above),k2),overhang:obj[s].overhang});
+  const {k,k2,sides}=joinedFit(obj,wide,deep), side=s=>({units:fit(sides[s],k2),above:obj[s].above&&fit(read(obj[s].above),k2),overhang:obj[s].overhang,depth:obj[s].depth});
   return {model:undefined,units:fit(units,k),above:obj.above&&fit(read(obj.above),k),left:obj.left&&side('left'),right:obj.right&&side('right')};
 }
 function sceneObjects(live){

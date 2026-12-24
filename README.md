@@ -222,7 +222,7 @@ the sink, the hob and the tall units.
 |---|---|
 | `base_unit`, `drawer_unit` | `gas_hob` or `induction_hob`, on a unit at least 500 wide. From 840 wide a gas hob has five burners |
 | `wall_unit` | `glass_doors`, `open_shelves`, or `hood` for a slim hood under a closed cabinet |
-| `fridge` | `black_doors`, for two tall black doors |
+| `fridge` | `black_doors`, for two tall black doors, or `black_bottom_freezer`, for one wide door with a freezer below |
 
     model: [{unit: drawer_unit, width: 900, with: gas_hob}, {unit: fridge, height: 2600, with: black_doors}]
     above: [{unit: wall_unit, width: 900, with: hood}]
@@ -249,12 +249,28 @@ seams and the wall cabinets around the corner are drawn for you:
 |---|---|
 | `left`, `right` | A side in front of the run, with its own `model` and `above`. Units go from left to right when you face that side, so the left one ends at the corner and the right one starts there |
 | `overhang` | On a side: it stands free, with a closed back and a worktop that reaches this far past it, 20 to 600. It cannot have `above` |
-| `corner` | How far a corner reaches along both walls. Normally 650, a closed corner. From 800 it has doors |
-| `depth` | How deep the cabinets are, 350 to 900. Normally 600 |
+| `corner` | How far a corner reaches along both walls. Normally 50 more than the cabinets are deep, a closed corner. With 150 more, or above, it has doors |
+| `depth` | How deep the cabinets are, 350 to 900. Normally 600. Give a side its own `depth` when it is slimmer or deeper than the run along the wall |
+| `tall_depth` | How deep the tall cabinets, ovens and fridges are, 350 to 900, when they stand out from the rest |
 | `splashback` | A panel this high above the worktop, 50 to 600. Also for a straight run. Colour it with `splashback` in `fronts` |
 
 `model` holds only the units between the corners. A wall unit beside a corner is carried on into it; start or end with a gap to leave
 that corner open. See the [U-shaped kitchen](examples/joined-kitchen.yaml).
+
+**Plain fronts, plinth and lights.** These finish a whole kitchen, straight or joined:
+
+    handles: channel
+    plinth: 140
+    under_lights: true
+    fronts: {plinth: "#59645d"}
+
+| Setting | What it does |
+|---|---|
+| `handles` | `bar` for slim black bars, as usual, or `channel` for plain fronts with a finger gap above them |
+| `plinth` | How high the plinth is, 60 to 200. Normally 100. The worktop stays at 900 |
+| `under_lights` | `true` for a strip of light under every wall cabinet. It lights the worktop in realistic light (`--bake`) and in photo renders, as bright as the plan's lamps. In the simple live light it only glows |
+
+See the [plain kitchen](examples/plain-kitchen.yaml).
 
 These four cabinets are drawn to size, so a narrow one keeps normal doors and handles. `fronts` colours one run and works for ordinary units
 too. See the [fitted kitchen](examples/fitted-kitchen.yaml).
@@ -841,10 +857,11 @@ The front view updates as you work. Add up to 12 units. Tall units leave no room
 The vanity uses the library sink and an arched mirror. Upper fittings start 1500 mm above the floor.
 
 **Top of the cabinets** is one line for all wall and tall cabinets, and **Up to the ceiling** closes the gap above them.
-**Fridge + cupboards** builds the fridge in up to that line. The hobs, the black fridge, glass doors, open shelves and the slim
+**Fridge + cupboards** builds the fridge in up to that line. The hobs, the black fridges, glass doors, open shelves and the slim
 hood are in the same two lists. The colours belong to this run only.
 
-Choose an L or a U under **Shape**, then fill in each side in its own tab. Give a side an overhang to let it stand free, as a bar with stools.
+Choose an L or a U under **Shape**, then fill in each side in its own tab. Give a side an overhang to let it stand free, as a bar with stools,
+and a depth of its own when it is slimmer. **Fronts**, **Plinth height** and **Lights under wall cabinets** finish the whole kitchen.
 
 Set the total width and depth in mm. Width scales all units together. **Standard widths** gives every unit its library width again. Select **Add to plan**, then drag and rotate the run to face the room. Check clearance
 around doors, windows and sloped ceilings in Walk. Select the run and choose **Edit cabinetry** to revise it.

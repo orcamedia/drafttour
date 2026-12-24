@@ -236,7 +236,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #cabRows>div,.cabLabels{display:grid;grid-template-columns:minmax(0,1.3fr) 68px 62px minmax(0,1fr) 34px 34px;gap:5px;align-items:center;margin-bottom:6px}
 #cabRows select,#cabRows button,#cabRows input{margin:0;padding:6px;height:42px;width:100%;min-width:0}
 @media(max-width:520px){.cabLabels{display:none}#cabRows>div{grid-template-columns:minmax(0,1fr) 76px 76px;padding-bottom:8px;border-bottom:1px solid #d5e2e4}#cabRows>div>:nth-child(4){grid-column:1}}
-#cabColours{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}#cabColours label{flex:1;min-width:88px;font-size:12px}#cabColours input{width:100%;height:36px;padding:3px}
+#cabColours{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}#cabColours label{min-width:0;font-size:12px}#cabColours input{width:100%;height:36px;padding:3px}
 #cabError{color:#a7352b}
 #cabApply{background:#125754;color:white}
 #cabActions{position:sticky;bottom:0;background:white;padding:8px 0}
@@ -544,15 +544,16 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <label>Shape<select id="cabShape"><option value="">Straight</option><option value="left">L · corner on the left</option><option value="right">L · corner on the right</option><option value="both">U · two corners</option></select></label>
 <div id="cabView"></div><small id="cabSize" aria-live="polite"></small>
 <div class="row"><label>Width (mm)<input id="cabWidth" type="number" required step="any"></label><label>Depth (mm)<input id="cabDepth" type="number" required step="any"></label></div>
-<div id="cabJoin" class="row" hidden><label>Length of the sides (mm)<input id="cabLong" type="number" step="any"></label><label>Corner size (mm)<input id="cabCorner" type="number" step="any" placeholder="Closed corner"></label></div>
+<div id="cabJoin" class="row" hidden><label>Length of the sides (mm)<input id="cabLong" type="number" step="any"></label><label>Corner size (mm)<input id="cabCorner" type="number" step="any" placeholder="Closed corner"></label><label>Tall cabinets deep (mm)<input id="cabTall" type="number" step="any" placeholder="As the rest"></label></div>
 <div class="row"><label>Top of the cabinets (mm)<input id="cabTop" type="number" required step="any"></label><button type="button" id="cabCeil">Up to the ceiling</button></div>
 <p>Arrange from left to right, facing the cabinets. Wall units start at 1,500 mm.</p>
 <div id="cabSides" role="tablist" aria-label="Side of the kitchen" hidden></div>
 <div class="cabLabels"><small>Base unit</small><small>Width</small><small>Fronts</small><small>Above</small></div>
 <div id="cabRows"></div>
-<div id="cabFreeRow" hidden><label>Stands free, with a worktop overhang of (mm)<input id="cabFree" type="number" step="any" placeholder="Against the wall"></label></div>
+<div id="cabFreeRow" class="row" hidden><label>Depth of this side (mm)<input id="cabSideDepth" type="number" step="any" placeholder="As the back"></label><label>Stands free, overhang (mm)<input id="cabFree" type="number" step="any" placeholder="Against the wall"></label></div>
 <div class="row"><button type="button" id="cabMore">+ Unit</button><button type="button" id="cabFit">Standard widths</button></div>
-<label>Splashback height above the worktop (mm)<input id="cabSplash" type="number" step="any" placeholder="None"></label>
+<div class="row"><label>Splashback height (mm)<input id="cabSplash" type="number" step="any" placeholder="None"></label><label>Lights under wall cabinets<select id="cabLights"><option value="">None</option><option value="on">Strip of light</option></select></label></div>
+<div class="row"><label>Fronts<select id="cabHandles"><option value="">Black bars</option><option value="channel">Plain</option></select></label><label>Plinth height (mm)<input id="cabPlinth" type="number" step="any" placeholder="100"></label></div>
 <div id="cabColours"></div>
 <p id="cabError" role="alert"></p>
 <div id="cabActions" class="row"><button id="cabApply">Add to plan</button><button type="button" id="cabCancel">Cancel</button></div>

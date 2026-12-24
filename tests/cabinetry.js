@@ -91,6 +91,15 @@
   assert.ok(ground&&insideRing(ground,[u.x+300,u.y+2300])&&!insideRing(ground,[u.x+2000,u.y+1500])); // the floor inside the U is free
   $('rotate').click();assert.equal(current().w,2400);
   const saved=yaml();$('cabEdit').click();submit();assert.equal(yaml(),saved);
+  // a slim side, deeper tall cabinets and how the run is finished
+  $('cabEdit').click();type('cabCorner','');tab('right');type('cabSideDepth','200');submit();assert.equal(dialog.open,true);type('cabSideDepth','420');type('cabTall','650');type('cabPlinth','140');
+  $('cabHandles').value='channel';$('cabHandles').onchange();$('cabLights').value='on';$('cabLights').onchange();
+  assert.equal(+$('cabWidth').value,2400+650+470+300);assert.equal(+$('cabLong').value,650+1500);submit();assert.equal(dialog.open,false);
+  const neat=current().obj;
+  assert.deepEqual([neat.right.depth,neat.left.depth,neat.tall_depth,neat.plinth,neat.handles,neat.under_lights],[420,undefined,650,140,'channel',true]);
+  const tidy=yaml();$('cabEdit').click();submit();assert.equal(yaml(),tidy);
+  $('cabEdit').click();type('cabPlinth','');type('cabTall','');$('cabHandles').value='';$('cabHandles').onchange();$('cabLights').value='';$('cabLights').onchange();submit();
+  assert.deepEqual([current().obj.plinth,current().obj.tall_depth,current().obj.handles,current().obj.under_lights],[undefined,undefined,undefined,undefined]);
   $('cabEdit').click();shape('left');submit();assert.equal(current().obj.right,undefined);
   $('cabEdit').click();shape('');submit();assert.equal(current().obj.left,undefined);assert.equal(current().obj.corner,undefined);assert.equal(current().w,600);
   while(yaml()!==sized)$('undo').click();
