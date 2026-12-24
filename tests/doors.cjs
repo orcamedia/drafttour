@@ -76,3 +76,12 @@ const lit = setup(T,[{...f,VL:shade,SC:{parts:[{geo:frame,mat:'door',at:0}]},P:{
 lit.light();
 const face = lit.doors[0].leaves[0].children[0].geometry.attributes;
 for (let i=0;i<face.position.count;i++) if (Math.abs(face.normal.getZ(i))>.5) assert.equal(Math.round(face.light.getX(i)*255),face.normal.getZ(i)>0?200:80);
+
+// The frame of a glass leaf and the handles are black until the plan's palette gives frames a colour.
+const colours = (opts, leaf) => { const d = setup(T,[{...f,P:{...f.P,doors:[{leaves:[leaf]}]}}],new T.Scene(),{M:x=>x/1000,posed,...opts}); return new Set(d.doors[0].leaves[0].children.map(m=>m.material.color.getHexString())); };
+assert.ok(colours({},{...swing,glass:1}).has('1d1d1e'));
+const brown = colours({frame:'#7a5c3e'},{...swing,glass:1});
+assert.ok(brown.has('7a5c3e')&&!brown.has('1d1d1e'));
+assert.ok(colours({frame:'#7a5c3e'},swing).has('7a5c3e'),'the handle of a wooden door');
+// and the tour hands that colour over from the plan of the floor, where the palette is
+assert.match(source('app'),/setupDoors\(T, FL, building, \{[^}]*frame: \(FL\[0\]\.P\.palette \|\| \{\}\)\.frame \}\)/);

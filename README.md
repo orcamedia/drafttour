@@ -166,6 +166,11 @@ walking routes work as before.
 
 `type` decides the symbol on the drawing; `chair` always needs a model. For a table or bar with separate seats, give it
 `seats: 0`. A desk without a model has a monitor on it; `computer: laptop` puts an open laptop there instead.
+`drawers: left` or `drawers: right` puts three drawers under that end of the desk, as the person sitting at it sees
+it, in place of the legs there. `lamp: false` leaves the lamp off the desk.
+
+A `locker` is a row of steel lockers with a door about every 600 mm. It is 1800 mm tall, and a `shelf` 2100, until
+you give `height`. A post is a `box` with `height`, `above_floor` and `material`.
 
 **Small things** use `type: decor`. They show in the tour, stay off the drawing and are never in the way of walking. Pendants and
 fans hang from the ceiling, and pictures, mirrors, wall units and the air conditioner `wall_aircon` on the wall, at a height you can change with `above_floor`. For something
@@ -1001,22 +1006,25 @@ or vertical axis. Escape or **Cancel placement** discards a pending line.
 - **Lighting** shows the current ceiling lights. Add downlights, pendants, tracks, coves
   or panels. Select a pendant to change its length, height or orientation.
 - **Mechanical** has AC units and air ducts.
+- **Structure** has beams under the ceiling.
 
 Air ducts, pipes and cable trays are for a ceiling without tiles, where the services stay in
 view. Each is in the group of its trade and shows in Walk and exported tours, hung from the
 ceiling on rods. Tap both ends. A run follows the nearest horizontal or vertical axis.
 Select one to set its width and how far its top hangs below the ceiling. A duct is round
 until you give it a depth. An AC unit sits in the ceiling until you give it a drop, which
-shows the whole unit hanging.
+shows the whole unit hanging. A beam is as deep as it is wide until you give it a depth.
+A track sits on the ceiling until you give it a drop, which hangs it on wires. A downlight is set into
+the ceiling until you give its can a height, which puts it on the ceiling.
 
 Drag a symbol or a line endpoint, or enter coordinates in mm. Select an electrical or plumbing
 element to add a circuit name or note. Routes are independent straight segments. Repeat an
 endpoint to draw a bend. Moving a point does not move connected lines.
 
 **Download layout SVG** exports the visible systems on this floor with a key, counts and
-plan lengths. The DXF build includes separate layers **E-POWER**, **P-PIPE**, **E-LIGHT** and
-**M-HVAC**. Turn them on in CAD. They start hidden to keep the architectural sheet clear.
-Ducts, pipes and trays are drawn at their width. Electrical and plumbing points and routes are
+plan lengths. The DXF build includes separate layers **E-POWER**, **P-PIPE**, **E-LIGHT**,
+**M-HVAC** and **S-BEAM**. Turn them on in CAD. They start hidden to keep the architectural sheet clear.
+Ducts, pipes, trays and beams are drawn at their width. Electrical and plumbing points and routes are
 schematic annotations. The editor does not size circuits, pipes or ducts, calculate vertical
 runs or verify code compliance.
 
@@ -1039,11 +1047,26 @@ fittings:
   - {type: track, line: [500, 2100, 3000, 2100]}
   - {type: duct, line: [400, 1000, 4700, 1000], width: 350}
   - {type: tray, line: [400, 3000, 3300, 3000]}
+  - {type: beam, line: [150, 2600, 4850, 2600], width: 200, depth: 300}
+  - {type: track, line: [500, 4000, 3000, 4000], drop: 300}
+  - {type: downlight, at: [4200, 1800], surface: 90}
 ```
 
 A `duct`, `pipe` or `tray` takes `width`, `drop` (from the ceiling to its top) and `material`.
 Left out, a duct is 300 mm wide and hangs 100 mm down, a pipe 60 and 60, a tray 300 and 250.
 `depth` makes a duct rectangular. The build warns when one hangs lower than 2000 mm above the floor.
+Where two ducts or two pipes of the same size end at the same point and turn, the corner is closed.
+
+A `beam` takes `width`, `depth`, `drop` and `material` too. It is 200 mm wide, as deep as it is wide and right
+under the ceiling until the plan says otherwise. With a `drop` and a `material` it is also the header over a
+glass wall. It has no rods.
+
+Under a slab there is no room to set lights into the ceiling. `drop` on a `track` hangs it that far below
+the ceiling on wires. `surface` on a `downlight` is the height of its can, from 20 to 300 mm, which then sits
+on the ceiling.
+
+The palette colour `frame` colours the frames of glass partitions and of doors in glass, the handles of
+doors and the rail of a sliding door, as coated metal. Without it they are black. Window frames stay black.
 
 ### Adjust sunlight and shadows
 

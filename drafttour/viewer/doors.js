@@ -1,10 +1,11 @@
 // Moving door leaves for the walkthrough. scene.js still draws the open leaves used by the light bake.
-function setupDoors(T, FL, scene, { M, posed, lit = m => m, baked = false }) {
+function setupDoors(T, FL, scene, { M, posed, lit = m => m, baked = false, frame = '#1d1d1e' }) {
 const group = new T.Group(); scene.add(group);
 const mats = {
   door: lit(new T.MeshStandardMaterial({ color: '#bd9d78', roughness: .55 })),
   steel: lit(new T.MeshStandardMaterial({ color: '#8a8c8e', roughness: .35, metalness: baked ? .36 : .6 })),
   black: lit(new T.MeshStandardMaterial({ color: '#1d1d1e', roughness: .5 })),
+  frame: lit(new T.MeshStandardMaterial({ color: frame, roughness: .38, metalness: baked ? .125 : .25 })),          // black unless the palette gives frames a colour: then coated metal
   glass: new T.MeshBasicMaterial({ color: 0xb9c5c0, transparent: true, opacity: .18, depthWrite: false })
 };
 const box = (mat, w, h, l) => { const m = new T.Mesh(new T.BoxGeometry(w, h, l), mats[mat]); m.castShadow = m.receiveShadow = mat !== 'glass'; if (mat === 'glass') m.renderOrder = 3;
@@ -14,13 +15,13 @@ const leafMesh = (leaf, DH, lift) => {
   if (leaf.glass) {
     const pane = box('glass', W - .02, DH - .12, .016); pane.position.set(W / 2, DH / 2, 0); g.add(pane);
     for (const [x, y, w, h] of [[W / 2, .04, W, .08], [W / 2, DH - .08, W, .06], [.022, DH / 2, .045, DH - .16], [W - .022, DH / 2, .045, DH - .16]]) {
-      const b = box('black', w, h, .04); b.position.set(x, y, 0); g.add(b);
+      const b = box('frame', w, h, .04); b.position.set(x, y, 0); g.add(b);
     }
-    const handle = box('black', .025, .6, .08); handle.position.set(W - .08, 1.05, .05); g.add(handle);
+    const handle = box('frame', .025, .6, .08); handle.position.set(W - .08, 1.05, .05); g.add(handle);
   } else {
     const p = box(lift ? 'steel' : 'door', W, DH - .06, thick); p.position.set(W / 2, (DH - .06) / 2 + .01, 0); g.add(p);
     if (lift) { g.userData.leaf = leaf; return g; }
-    const handle = box('black', .02, .3, .12); handle.position.set(W - .075, 1.05, .05); g.add(handle);
+    const handle = box('frame', .02, .3, .12); handle.position.set(W - .075, 1.05, .05); g.add(handle);
   }
   g.userData.leaf = leaf; return g;
 };
@@ -75,7 +76,7 @@ function light() {
     const ends = d.leaves.map(l => posed(d.pose, l.rest || l.h)), far = p => Math.min(...ends.map(([x, z]) => Math.hypot(p[0] - M(x), p[1] - M(z))));
     const [[x, z], [u, v]] = [[0, 0], d.v ? [0, 1] : [1, 0]].map(p => posed(d.pose, p)), n = [z - v, u - x], sides = [[0, 0, 0, 0], [0, 0, 0, 0]];
     for (const { geo, mat, leaf, at } of f.SC.parts) {
-      if (leaf || !['door', 'black', 'steel'].includes(mat)) continue;
+      if (leaf || !['door', 'black', 'frame', 'steel'].includes(mat)) continue;
       const p = geo.attributes.position, q = geo.attributes.normal;
       if (far([p.getX(0), p.getZ(0)]) > 1.2) continue;
       for (let i = 0; i < p.count; i++) {
