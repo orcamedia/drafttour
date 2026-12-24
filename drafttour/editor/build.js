@@ -6,9 +6,12 @@ const buildKinds=[ // heading, what it is for, which files. The first match wins
   ['Room schedule','Printable room schedule',/-room-schedule\.pdf$/],
   ['Room schedule','Spreadsheet',/-room-schedule\.csv$/],
   ['Room schedule','Picture',/-room-schedule(-\d+)?\.png$/],
-  ['Cabinet list','Printable cabinet list',/-cabinet-list\.pdf$/],
-  ['Cabinet list','Spreadsheet for quotes and orders',/-cabinet-list\.csv$/],
-  ['Cabinet list','Picture',/-cabinet-list(-\d+)?\.png$/],
+  ['Kitchens and cabinets','Elevations of every wall · print at 100%',/-elevations\.pdf$/],
+  ['Kitchens and cabinets','Elevations for CAD',/-elevations\.dxf$/],
+  ['Kitchens and cabinets','Picture of the elevations',/-elevations(-\d+)?\.png$/],
+  ['Kitchens and cabinets','Printable cabinet list',/-cabinet-list\.pdf$/],
+  ['Kitchens and cabinets','Spreadsheet for quotes and orders',/-cabinet-list\.csv$/],
+  ['Kitchens and cabinets','Picture of the cabinet list',/-cabinet-list(-\d+)?\.png$/],
   ['Drawings','A3 sheet · print at 100%',/\.pdf$/],
   ['Drawings','Editable CAD drawing',/\.dxf$/],
   ['For you','Your plan in red over the original drawing',/^check-against-original.*\.png$/],
@@ -26,7 +29,7 @@ function buildRow(file,use){
   return row;
 }
 function showBuilt(result){
-  const groups=new Map(['For your client','Drawings','Cabinet list','Room schedule','For you'].map(k=>[k,[]]));
+  const groups=new Map(['For your client','Drawings','Kitchens and cabinets','Room schedule','For you'].map(k=>[k,[]]));
   for(const file of result.files){
     const at=buildKinds.findIndex(k=>k[2].test(file.name));
     const [heading,use]=buildKinds[at]||['For you',file.name];

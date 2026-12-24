@@ -279,6 +279,10 @@ See the [plain kitchen](examples/plain-kitchen.yaml), and the [framed kitchen](e
 a mark: B for base, W for wall, T for tall, P for a board and A for an appliance. Sizes are what is drawn, after any stretching. Heights
 are without the worktop. Check them on site before you order.
 
+**Elevations.** The same build draws every wall of the run from the front, for a workshop or an installer: cabinets with their marks, doors with
+dashed lines that meet at the hinge, drawers, worktop, plinth, ceiling and sizes. Where two walls meet, the corner is grey. Print the PDF at
+100%, or open the DXF in CAD, where it is 1:1 in mm. Sockets and water points are not drawn yet.
+
 The cabinets and boards are drawn to size, so a narrow one keeps normal doors and handles. `fronts` colours one run and works for ordinary units
 too. See the [fitted kitchen](examples/fitted-kitchen.yaml).
 
@@ -1565,6 +1569,7 @@ host it behind a password. The name is what the client typed, not a checked iden
 | `<name>-floor-plan.pdf` and `.png` | A3 sheet. Print at 100% |
 | `<name>-room-schedule.pdf`, `.png` and `.csv` | Room names, sizes, areas, finishes and ceiling heights, in mm and feet |
 | `<name>-cabinet-list.pdf`, `.png` and `.csv` | With a kitchen or furniture written as a list of units: every cabinet with a mark, its size, doors, drawers and colour, and the lengths of worktop, splashback and plinth. For quotes and orders |
+| `<name>-elevations.dxf`, `.pdf` and `.png` | The same kitchens and furniture from the front, wall by wall, with sizes and the marks of the cabinet list. The DXF is 1:1 in mm and has the A3 sheets as layouts |
 | With several floors | One drawing and sheet for each floor, with the floor's name at the end. The schedule covers the whole building |
 | `renders/gallery.html` with `--render` or `--panorama` | Offline gallery alongside PNG stills and 360° JPEGs |
 | `<name>-tour.html` | The tour, all in one file. Send it, host it or double-click it. Works offline and asks no other website for anything |

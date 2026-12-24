@@ -5,7 +5,7 @@ import tempfile
 import threading
 from types import SimpleNamespace as NS
 
-from . import bake, brand, cabinetlist, cad, joinery, packet, schedule, web
+from . import bake, brand, cabinetlist, cad, elevations, joinery, packet, schedule, web
 
 DRAWING = threading.Lock()                                 # matplotlib keeps settings for the whole program, so Studio draws one project at a time
 
@@ -38,7 +38,9 @@ def write(m, project, out, stem, *, bake_light=False, samples=256, client_packet
         common = None if len(m.floors) == 1 else max(f.scale or cad.fit(f) for f in m.floors)   # every floor at the same scale
         scales = [cad.draw(f, new, name, common) for f, name in zip(m.floors, names)]
         schedule.write(m, new, f'{stem}-room-schedule')
-        if kitchens := joinery.runs(m): cabinetlist.write(m, new, f'{stem}-cabinet-list', kitchens)
+        if kitchens := joinery.runs(m):
+            cabinetlist.write(m, new, f'{stem}-cabinet-list', kitchens)
+            elevations.write(m, new, f'{stem}-elevations', kitchens)
         tour = new / f'{stem}-tour.html'
         web.write(m, tour, light)
         if client_packet or photos:
@@ -61,7 +63,7 @@ def write(m, project, out, stem, *, bake_light=False, samples=256, client_packet
     for old in out.glob(f'{stem}-room-schedule-*.png'):    # sheets of an earlier, longer schedule
         if old.name not in files and re.fullmatch(r'\d+', old.stem.rsplit('-', 1)[1]):
             old.unlink()
-    for old in out.glob(f'{stem}-cabinet-list*'):          # the same, and the list of a kitchen that is no longer in the plan
-        if old.name not in files and re.fullmatch(r'(-\d+)?\.png|\.pdf|\.csv', old.name.removeprefix(f'{stem}-cabinet-list')):
-            old.unlink()
+    for what in (f'{stem}-cabinet-list', f'{stem}-elevations'):     # the same, and those of a kitchen that is no longer in the plan
+        for old in out.glob(f'{what}*'):
+            if old.name not in files and re.fullmatch(r'(-\d+)?\.png|\.pdf|\.csv|\.dxf', old.name.removeprefix(what)): old.unlink()
     return NS(files=files, scale=scales[0], baked=bool(light), light=state, warnings=warnings)
