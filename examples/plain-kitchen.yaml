@@ -16,7 +16,7 @@ rooms:
   - {name: Kitchen, rects: [[150, 150, 5850, 4450]], pin: [1700, 2600], stand: [1500, 3900], look: [2500, 300]}
 items:
   - type: kitchen
-    at: [150, 150, 4570, 2560]
+    at: [150, 150, 4370, 2560]
     depth: 600
     tall_depth: 650                                        # the fridge and the tall cupboard stand out a little
     model:
@@ -39,5 +39,5 @@ items:
     under_lights: true
     splashback: 60
     fronts: {base: "#6f7d74", tall: "#6f7d74", wall: "#efece4", worktop: "#e8e4db", plinth: "#59645d"}
-  - {type: chair, model: bar_stool, at: [4760, 1500], face: left}
-  - {type: chair, model: bar_stool, at: [4760, 2150], face: left}
+  - {type: chair, model: bar_stool, at: [4560, 1500], face: left}
+  - {type: chair, model: bar_stool, at: [4560, 2150], face: left}

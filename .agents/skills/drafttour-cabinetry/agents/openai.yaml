@@ -1,0 +1,4 @@
+interface:
+  display_name: "DraftTour Cabinetry"
+  short_description: "Kitchens and furniture made to size"
+  default_prompt: "Use $drafttour-cabinetry to build this kitchen or fitted furniture to size and compare it with the drawing."
