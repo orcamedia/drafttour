@@ -165,7 +165,7 @@ class WallFinishes(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             plan = Path(folder) / 'plan.yaml'; plan.write_text(yaml.safe_dump(self.raw, sort_keys=False), encoding='utf-8')
             editor.write(model.load(plan), Path(folder) / 'editor.html')
-            got = json.loads(subprocess.check_output(['node', ROOT / 'tests/editor.cjs', Path(folder) / 'editor.html', 'walls'], text=True, timeout=45))
+            got = json.loads(subprocess.check_output(['node', ROOT / 'tests/editor.cjs', Path(folder) / 'editor.html', 'walls'], text=True, encoding='utf-8', timeout=45))
         self.assertEqual(got['wrong'], '')
         renamed = model.parse(model.read_yaml(got['renamed']), START)
         self.assertEqual([(f.room.name, f.kind, len(f.runs)) for f in renamed.wall_finishes], [('Suite', 'slats', 1), ('Living room', 'paint', len(renamed.wall_finishes[1].runs))])
@@ -177,7 +177,7 @@ class WallFinishes(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             plan = Path(folder) / 'plan.yaml'; plan.write_text(yaml.safe_dump(raw, sort_keys=False), encoding='utf-8')
             m = model.load(plan); editor.write(m, Path(folder) / 'editor.html')
-            return m, json.loads(subprocess.check_output(['node', ROOT / 'tests/editor.cjs', Path(folder) / 'editor.html', 'wallfinish'], text=True, timeout=45))
+            return m, json.loads(subprocess.check_output(['node', ROOT / 'tests/editor.cjs', Path(folder) / 'editor.html', 'wallfinish'], text=True, encoding='utf-8', timeout=45))
 
     @unittest.skipUnless(shutil.which('node'), 'Node needed for the editor')
     def test_editor_places_them_as_the_build_does(self):

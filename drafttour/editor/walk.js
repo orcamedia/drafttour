@@ -174,7 +174,7 @@ function paintWalk(){
 function updateWalk(){
   if(!walking) return;
   markView();
-  const version=JSON.stringify([floor,all.sun,all.lighting,all.palette,plan.finishes,plan.outline,plan.partitions,plan.walls,plan.windows,plan.doors,plan.items,plan.fittings,plan.rooms.filter(r=>roomTiled(r)||r.ceiling!==undefined).map(r=>[r.ceiling,roomRings(r)]),railingData(),M.voids.length]);
+  const version=JSON.stringify([floor,all.sun,all.lighting,all.palette,plan.finishes,plan.wall_finishes,plan.outline,plan.partitions,plan.walls,plan.windows,plan.doors,plan.items,plan.fittings,plan.rooms.filter(r=>roomTiled(r)||r.ceiling!==undefined).map(r=>[r.ceiling,roomRings(r)]),railingData(),M.voids.length]);
   if(walkVersion===version) return;
   walkVersion=version;
   syncFloor();
