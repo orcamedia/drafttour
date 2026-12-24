@@ -96,6 +96,8 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
         drawn = re.sub(r'/\*parametric\*/.*?/\*endParametric\*/\n?', '', drawn, flags=re.S)
     if not any('parametric' in item and item['type'] == 'cupboard' for item in plan['items']):     # no wardrobe made to measure
         drawn = re.sub(r'  /\*robe\*/.*?/\*endRobe\*/\n', '', drawn, flags=re.S)
+    if not any('fronts' in item.get('parametric', {}) for item in plan['items']):     # no cabinet with round ends
+        drawn = re.sub(r'/\*round\*/.*?/\*endRound\*/\n?', '', drawn, flags=re.S)
     if any({'left', 'right', 'island', 'splashback', *cabinets.LOOK} & set(i) or any(len(u) > 2 for k in ('units', 'above') for u in i.get(k) or []) for i in plan['items']):     # cabinets drawn to size
         cabinetry = re.search(r'/\*cabinets\*/.*?/\*endCabinets\*/', (HERE.parent / 'viewer/things.js').read_text(encoding='utf-8'), re.S)[0]
         if not any(i.get('wood') or i.get('handles') == 'brass' for i in plan['items']): cabinetry = re.sub(r'/\*wood\*/.*?/\*endWood\*/\n?', '', cabinetry, flags=re.S)
