@@ -17,6 +17,9 @@ For a furniture layout from a written brief, follow the [layout skill](.agents/s
 once the room geometry is available. It includes a model catalogue and a placement checker.
 For an existing plan, start there and skip tracing.
 
+For a kitchen, a vanity, fitted wardrobes, storage or a table with its own sizes, follow the [cabinetry skill](.agents/skills/drafttour-cabinetry/SKILL.md).
+It covers L and U shapes, bars, finishes and how to match a supplier's drawing, with a helper that does the sums.
+
 When there is a PDF, DXF or DWG, or an import went wrong, follow the [import skill](.agents/skills/drafttour-import/SKILL.md).
 It shows what each layer was taken for, lists the correction for each kind of mistake, and explains how to remake a drawing that cannot be imported.
 
@@ -71,7 +74,8 @@ it is the reference for the format. Replace the example's contents, do not add t
 - If the person wants their firm on the drawings, fill in `brand` (`firm`, `logo`, `disclaimer`), unless it is already set for all projects on Studio's Projects page. A plan with `brand` uses only that. The sheets also say to check sizes on site, unless `site_check: false`. The logo must be a PNG, JPEG or WebP inside the project folder.
 - Draw what the plan shows. Furniture you add gets `added: true`.
 - For a more realistic look, give items a `model` from the library (listed in the README under Realistic furniture), where one fits the style.
-  Build a kitchen as a list of units in the order of the plan (sink under the window, hob under the hood), not as one plain block.
+  Build a kitchen as a list of units in the order of the plan (sink under the window, hob under the hood), not as one plain block. When its sizes are
+  known, use the [cabinetry skill](.agents/skills/drafttour-cabinetry/SKILL.md).
   For the person's own furniture, put the `.glb` file in the project folder and write `model: chair.glb`. It has to be plain glTF 2.0
   in metres, without compression. Above 20,000 triangles it is slow on phones, above 200,000 it is refused.
   Use a brand's own model only if the person has the right to share it: the tour contains it.

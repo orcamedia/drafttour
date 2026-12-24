@@ -65,6 +65,7 @@ items:
   # model: shows a realistic piece, for example {type: chair, at: [2500, 3500], model: armchair}. See the README for the list
   # decor needs a model, such as slim_vase or ceiling_fan. It shows in the tour and stays off the drawing
   # a kitchen can be a row of units, left to right: model: [drawer_unit, oven_unit, sink_unit], and above: [wall_unit, cooker_hood]
+  # units can have sizes of their own, sides around a corner, colours and lights: see "Realistic furniture" in the README
   # at = footprint, face = the way its front points (up, down, left, right)
   - {type: sofa, at: [300, 600, 1200, 2600], face: right}
   - {type: coffee_table, at: [1600, 1200, 2100, 2100]}

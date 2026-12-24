@@ -93,6 +93,7 @@ function cabinetBays(obj,heights){
     return {base:base==='fridge'&&made?.height?'tower':base,w,n:made?.fronts||0,add:made?.with||'',top:'',topAdd:''};
   });
   if(!bays.every(b=>Object.hasOwn(cabinetBases,cabinetKey(b.base,b.add))))return null;
+  if(obj.above?.some(u=>typeof u==='number'&&u<2))return null; // a gap that only keeps a corner open. The designer would leave it out
   let x=0;
   for(const u of obj.above||[]){
     const [top,width,made]=cabinetUnit(typeof u==='number'||Object.hasOwn(library,name(u))?u:0);

@@ -298,7 +298,7 @@ def row(units, home):
     if not isinstance(units, list) or not units: raise ModelError('a row has to be a list of names, such as [drawer_unit, sink_unit, oven_unit]')
     files, out = {}, []
     for u in units:
-        if type(u) in (int, float) and 0 < u < 1e5: out.append([None, u]); continue
+        if type(u) in (int, float) and 0 <= u < 1e5: out.append([None, u]); continue      # 0 at the end beside a corner keeps that corner open
         if isinstance(u, dict):                            # a unit with a size of its own
             name = u.get('unit'); file = find(name, home) if isinstance(name, str) else None
             try: out.append(cabinets.unit(u, read(file)['size'] if file else None))
