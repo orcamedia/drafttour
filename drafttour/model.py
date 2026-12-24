@@ -26,7 +26,7 @@ KEYS = dict(
     floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions items rooms labels dimensions '
           'context services fittings finishes stairs lifts', wall='path thickness height', stairs='at up shape turn width leave',
     door='at line thickness hinge swing slide fold double inset outside glass', window='at line thickness sill head glazed joints', hood='at sill head',
-    partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs computer drawers lamp angle model above fronts left right depth tall_depth corner splashback handles plinth under_lights', fitting='type at line length height along width depth drop surface material', service='type at line label',
+    partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs computer drawers lamp angle model above fronts left right depth tall_depth corner splashback handles plinth under_lights top_panel', fitting='type at line length height along width depth drop surface material', service='type at line label',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness photo', dim='across down between offset line from mm suffix tour_only', label='text at height to',
     context='lines rects arcs', reference='image mm_per_px origin_px', start='at look')
 
@@ -584,7 +584,9 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
                     sides[k] = side_row, side_above
             except models.ModelError as e:
                 bad.append(f'{w} ({t}): model: {e}'); continue
+            if wrong := next((e for a, b in ((row, above), *sides.values()) if (e := cabinets.misplaced(a) or cabinets.misplaced(b, True))), None): bad.append(f'{w} ({t}): {wrong}'); continue
             high = max(max(cabinets.tallest(a), cabinets.tallest(b, True)) for a, b in ((row, above), *sides.values()))
+            if 'top_panel' in o: high = max(high, 2220) + o['top_panel']
             if high and high + (o.get('above_floor') or 0) > m.ceiling + 1: bad.append(f'{w} ({t}): its units reach {high + (o.get("above_floor") or 0):g}, higher than the ceiling at {m.ceiling:g}'); continue
             if 'height' in o: bad.append(f'{w} ({t}): units in a row keep their own height, so leave height out'); continue
             absent |= {n: gone(f) for n, f in files.items() if isinstance(f, dict) and f.get('missing')}

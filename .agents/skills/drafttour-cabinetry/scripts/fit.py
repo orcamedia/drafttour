@@ -86,7 +86,7 @@ def report(label, item, home, out=print):
             out(f'  WRONG: above on the {side} run is {over:g} wider than the units below it, so the plan will not build')
         for last, corner in (((False, 'left'), (True, 'right')) if side == 'main' else ((side == 'left', side),)):
             end = above[-1 if last else 0]
-            if corner in opts and end[0] == 'wall_unit' and (not last or over > -1) and (len(end) < 3 or end[2].get('with') != 'open_shelves'):
+            if corner in opts and end[0] in ('wall_unit', 'wall_filler') and (not last or over > -1) and (len(end) < 3 or end[2].get('with') != 'open_shelves'):
                 out(f'  the wall cabinet of the {side} run at the {corner} corner is carried on into that corner. {"End" if last else "Start"} its above with a gap of 0 to keep the corner open')
     for side, row, name, x0, y0, x1, y1, made in standing(exact, face, *want, opts):
         extra = ''.join(f' {k}={v}' for k, v in made.items())

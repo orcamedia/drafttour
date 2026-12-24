@@ -216,11 +216,12 @@ the sink, the hob and the tall units.
 
 | Unit | You can set |
 |---|---|
-| `base_unit` | `width` 150 to 1200, `doors` 1 to 4, each 100 or wider |
+| `base_unit` | `width` 150 to 1200, `doors` 1 to 4, each 100 or wider, `drawers` 1 or 2 side by side above the doors |
 | `drawer_unit` | `width` 150 to 1200, `drawers` 1 to 5 |
-| `wall_unit` | `width` 150 to 1200, `doors` 1 to 4, `height` 300 to 1500, from 1500 above the floor |
+| `wall_unit` | `width` 150 to 1200, `doors` 1 to 4, `height` 300 to 1500, from 1500 above the floor, `niche` 100 to 600: open below the doors, as a part of the height |
 | `tall_unit` | `width` 150 to 1200, `doors` 1 to 4, `height` 1800 to 3600 |
 | `tall_oven`, `fridge` | `width`, `height`: from its own height up, the rest becomes a cupboard |
+| `filler`, `side_panel`, `wall_filler` | Plain boards, `width` 10 to 150: a strip in the base run, a full-height board (`height` 1800 to 3600), and a strip in `above` (`height` 300 to 1500) |
 | other units | `width`. They are stretched, from 65% to 150% of their own width |
 
 **Hobs, hoods, glass and a black fridge.** `with` says what a unit is made with:
@@ -228,7 +229,8 @@ the sink, the hob and the tall units.
 | Unit | `with` can be |
 |---|---|
 | `base_unit`, `drawer_unit` | `gas_hob` or `induction_hob`, on a unit at least 500 wide. From 840 wide a gas hob has five burners |
-| `wall_unit` | `glass_doors`, `open_shelves`, or `hood` for a slim hood under a closed cabinet |
+| `wall_unit` | `glass_doors` with slim black frames, `framed_glass` with frames in the colour of the fronts, `open_shelves`, or `hood` for a slim hood under a closed cabinet |
+| `tall_oven`, `oven_unit` | `black_oven` |
 | `fridge` | `black_doors`, for two tall black doors, or `black_bottom_freezer`, for one wide door with a freezer below |
 
     model: [{unit: drawer_unit, width: 900, with: gas_hob}, {unit: fridge, height: 2600, with: black_doors}]
@@ -276,10 +278,11 @@ that corner open. The gap can be `0` when the units below are just as wide. See 
 | `handles` | `bar` for slim black bars, as usual, or `channel` for plain fronts with a finger gap above them |
 | `plinth` | How high the plinth is, 60 to 200. Normally 100. The worktop stays at 900 |
 | `under_lights` | `true` for a strip of light under every wall cabinet. It lights the worktop in realistic light (`--bake`) and in photo renders, as bright as the plan's lamps. In the simple live light it only glows |
+| `top_panel` | A board this high on top of the wall and tall cabinets, 10 to 400, to close the space up to the ceiling |
 
-See the [plain kitchen](examples/plain-kitchen.yaml).
+See the [plain kitchen](examples/plain-kitchen.yaml), and the [framed kitchen](examples/framed-kitchen.yaml) with framed glass, a niche, side panels and a board above.
 
-These four cabinets are drawn to size, so a narrow one keeps normal doors and handles. `fronts` colours one run and works for ordinary units
+The cabinets and boards are drawn to size, so a narrow one keeps normal doors and handles. `fronts` colours one run and works for ordinary units
 too. See the [fitted kitchen](examples/fitted-kitchen.yaml).
 
 **Colours:** the beds, sofas, stools, wardrobes and kitchen units follow the plan's `palette`: `char` for kitchen fronts, `stone` for

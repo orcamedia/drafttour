@@ -47,8 +47,8 @@ function modelParts(T, m) { // the pieces of one model as three.js geometry, in 
 /*cabinets*/
 // Cabinets drawn to size, for the units of a run that have settings (cabinets.py). mm: width w, height h, depth l, back at -l/2,
 // front at +l/2. fronts: how many doors or drawers. They look like the library units, which make.py draws 600 wide.
-const DRAWN = { base_unit: 600, drawer_unit: 600, tall_unit: 600, wall_unit: 350, cupboard: 600 }, HIGH = 2220;
-const isDrawn = u => !!u[2] && !!(DRAWN[u[0]] || u[2].with), FRIDGE = [900, 1800, 699];
+const DRAWN = { base_unit: 600, drawer_unit: 600, tall_unit: 600, wall_unit: 350, cupboard: 600, filler: 600, side_panel: 600, wall_filler: 350 }, HIGH = 2220;
+const isDrawn = u => !!u[2] && !!(DRAWN[u[0]] || u[0] === 'fridge' && u[2].with), FRIDGE = [900, 1800, 699];
 function hobBoxes(kind, w, l) { // on a worktop at 900, in its middle: plate, burners, iron grates and knobs, or glass with rings
   const X = Math.min(w - 40, w >= 800 ? 780 : 580) / 2, Z = l * 250 / 600, five = X > 350, out = [['gloss', -X, X, 900, 906, -Z, Z]], disc = (mat, x, z, r, c, d) => out.push([mat, x - r, x + r, c, d, z - r, z + r, 'round']);
   const spots = five ? [[-.66, -.42, 42], [-.66, .3, 32], [0, -.06, 58], [.66, -.42, 32], [.66, .3, 42]] : [[-.5, -.42, 42], [-.5, .3, 32], [.5, -.42, 32], [.5, .3, 50]];
@@ -62,16 +62,22 @@ function hobBoxes(kind, w, l) { // on a worktop at 900, in its middle: plate, bu
   for (let k = 0; k < spots.length; k++) disc('steel', (k - (spots.length - 1) / 2) * 58, Z * .86, 16, 906, 928);
   return out;
 }
-// How a whole run is finished: { bare: fronts without a bar, plinth: its height, lights: strips of light under the wall units }
-const runLook = i => i.handles === 'channel' || i.plinth || i.under_lights || i.fronts?.plinth ? { bare: i.handles === 'channel', plinth: i.plinth || 100, lights: !!i.under_lights } : null;
+// How a whole run is finished: { bare: fronts without a bar, plinth: its height, lights: strips of light under the wall units, top: a board this high above the wall and tall cabinets }
+const runLook = i => i.handles === 'channel' || i.plinth || i.under_lights || i.top_panel || i.fronts?.plinth ? { bare: i.handles === 'channel', plinth: i.plinth || 100, lights: !!i.under_lights, top: i.top_panel || 0 } : null;
 const GAP = 24; // between a front without a bar and what is above it, so that fingers fit in
-function cabinetBoxes({ name, w, h, l, fronts, with: extra, bare, plinth: kick = 100, lights }) {
+function cabinetBoxes(cabinet) {
+  const { name, w, h, l, fronts, with: extra, bare, plinth: kick = 100, lights, cap, niche, drawers } = cabinet;
+  if (cap) return [...cabinetBoxes({ ...cabinet, cap: 0 }), ['char', -w / 2, w / 2, h, h + cap, -l / 2, l / 2 - 2]];
+  if (niche) { // open below the doors, with a back and a floor
+    const x = w / 2, z = l / 2, t = 18, up = cabinetBoxes({ ...cabinet, h: h - niche, niche: 0, lights: false }).map(([mat, a, b, c, d, ...more]) => [mat, a, b, c + niche, d + niche, ...more]);
+    return [...up, ['char', -x, x, 0, t, -z, z - 2], ['char', -x, -x + t, t, niche, -z, z - 2], ['char', x - t, x, t, niche, -z, z - 2], ['char', -x + t, x - t, t, niche, -z, -z + 8], ...(lights ? [['glow', -x + 10, x - 10, -8, 0, z - 60, z - 45]] : [])]; }
   const out = [], x = w / 2, z = l / 2, put = (mat, a, b, c, d, e, f) => out.push([mat, a, b, c, d, e, f]);
   const n = name === 'drawer_unit' ? fronts || 3 : fronts || (w > 500 ? 2 : 1);
   const door = (a, b, c, d, pull) => { if (bare) { if (pull === 'top') d -= GAP; pull = ''; } put('char', a + 1.5, b - 1.5, c + 1.5, d - 1.5, z - 21, z - 2);
     if (pull === 'top') put('black', a + 20, b - 20, d - 12, d - .5, z - 20, z); if (pull === 'bottom') put('black', a + 20, b - 20, c + .5, c + 12, z - 20, z);
     if (pull === 'side') { const u = pull && b > x - 1 && n > 1 ? a + 12 : b - 12; put('black', u - 6, u + 6, c + 20, d - 20, z - 20, z); } };
   const doors = (c, d, pull) => { for (let i = 0; i < n; i++) door(-x + w * i / n, -x + w * (i + 1) / n, c, d, pull); };
+  if (name === 'wall_filler' || name === 'side_panel') { put('char', -x, x, 0, h, -z, z - 2); return out; }
   if (name === 'cupboard') { // on top of a fridge or an oven tower. Less than 200 is closed with a plain board
     put('char', -x, x, 0, h, -z, z - 22); if (h < 200) door(-x, x, 0, h); else doors(0, h, 'bottom'); return out; }
   if (name === 'fridge' && extra === 'black_bottom_freezer') { // one wide door, and a freezer below it. The gap between them is the grip
@@ -81,17 +87,18 @@ function cabinetBoxes({ name, w, h, l, fronts, with: extra, bare, plinth: kick =
     put('black', -x + 8, x - 8, 20, h - 8, -z, z - 62); for (const s of [-1, 1]) { put('satin', Math.min(s * 2, s * (x - 1)), Math.max(s * 2, s * (x - 1)), 45, h, z - 60, z - 12); put('steel', s > 0 ? 14 : -26, s > 0 ? 26 : -14, 560, 1500, z - 8, z); for (const y of [580, 1468]) put('steel', s > 0 ? 14 : -26, s > 0 ? 26 : -14, y, y + 12, z - 12, z - 8); }
     return out; }
   if (lights && name === 'wall_unit') put('glow', -x + 10, x - 10, -8, 0, z - 60, z - 45);
-  if (extra === 'glass_doors' || extra === 'open_shelves') { // a case that you can look into
-    const glass = extra === 'glass_doors', f = glass ? z - 22 : z, t = 18, k = Math.max(1, Math.round(h / 340)); put('char', -x, x, 0, t, -z, f); put('char', -x, x, h - t, h, -z, f); put('char', -x, -x + t, t, h - t, -z, f); put('char', x - t, x, t, h - t, -z, f); put('char', -x + t, x - t, t, h - t, -z, -z + 8);
+  if (extra === 'glass_doors' || extra === 'framed_glass' || extra === 'open_shelves') { // a case that you can look into
+    const glass = extra !== 'open_shelves', frame = extra === 'framed_glass' ? 'char' : 'black', f = glass ? z - 22 : z, t = 18, k = Math.max(1, Math.round(h / 340)); put('char', -x, x, 0, t, -z, f); put('char', -x, x, h - t, h, -z, f); put('char', -x, -x + t, t, h - t, -z, f); put('char', x - t, x, t, h - t, -z, f); put('char', -x + t, x - t, t, h - t, -z, -z + 8);
     for (let i = 1; i < k; i++) put('char', -x + t, x - t, h * i / k - t / 2, h * i / k + t / 2, -z + 8, f - 12);
     put('glow', -x + 30, x - 30, h - t - 6, h - t - .5, f - 34, f - 20);
-    if (glass) for (let i = 0; i < n; i++) { const a = -x + w * i / n + 1.5, b = -x + w * (i + 1) / n - 1.5, e = 22; put('black', a, a + e, 1.5, h - 1.5, z - 21, z - 2); put('black', b - e, b, 1.5, h - 1.5, z - 21, z - 2); put('black', a + e, b - e, 1.5, 1.5 + e, z - 21, z - 2); put('black', a + e, b - e, h - 1.5 - e, h - 1.5, z - 21, z - 2); put('pane', a + e, b - e, 1.5 + e, h - 1.5 - e, z - 14, z - 9); }
+    if (glass) for (let i = 0; i < n; i++) { const a = -x + w * i / n + 1.5, b = -x + w * (i + 1) / n - 1.5, e = frame === 'char' ? Math.min(65, (b - a) * .25) : 22; put(frame, a, a + e, 1.5, h - 1.5, z - 21, z - 2); put(frame, b - e, b, 1.5, h - 1.5, z - 21, z - 2); put(frame, a + e, b - e, 1.5, 1.5 + e, z - 21, z - 2); put(frame, a + e, b - e, h - 1.5 - e, h - 1.5, z - 21, z - 2); put('pane', a + e, b - e, 1.5 + e, h - 1.5 - e, z - 14, z - 9); }
     return out; }
   if (extra === 'hood') { // a slim hood under a closed cabinet. Its visor stands out a little
     put('char', -x, x, 42, h, -z, z - 22); doors(42, h, 'bottom'); put('steel', -x + 1, x - 1, 0, 40, -z, z + 24); put('black', -x + 40, x - 40, -3, 0, -z + 40, z - 70); put('glow', -x + 60, x - 60, -3, 0, z - 40, z - 22);
     put('black', -45, 45, 14, 26, z + 24, z + 25); return out; }
   if (name === 'wall_unit') { put('char', -x, x, 0, h, -z, z - 22); doors(0, h, 'bottom'); if (!lights) put('light', -x + 30, x - 30, -4, 2, z - 90, z - 75); return out; }
   const top = name === 'tall_unit' || name === 'tall_oven' ? h : 870;
+  if (name === 'filler') { put('plinth', -x, x, 0, kick, -z + 20, z - 70); put('char', -x, x, kick, 870, -z, z - 2); put('stone', -x, x, 870, 900, -z, z); return out; }
   const low = kick + 5; put('plinth', -x, x, 0, kick, -z + 20, z - 70); if (name !== 'sink_unit') put('char', -x, x, kick, top, -z, z - 22);
   if (name === 'tall_unit') { const cuts = [low, 1235, ...(h - HIGH >= 200 ? [HIGH] : []), h - 3]; for (let i = 1; i < cuts.length; i++) doors(cuts[i - 1], cuts[i], i === 3 ? 'bottom' : 'side'); return out; }
   if (SHELLS[name]) { // around the appliance or the sink of a library unit
@@ -99,7 +106,7 @@ function cabinetBoxes({ name, w, h, l, fronts, with: extra, bare, plinth: kick =
     if (name === 'sink_unit') { put('char', -x, x, kick, 660, -z, z - 22); for (const s of [-1, 1]) put('char', Math.min(s * x, s * (x - 18)), Math.max(s * x, s * (x - 18)), 660, 870, -z, z - 22); put('char', -x + 18, x - 18, 660, 870, z - 40, z - 22); }
     return out; }
   put('stone', -x, x, 870, 900, -z, z); if (extra) out.push(...hobBoxes(extra, w, l));
-  if (name === 'base_unit') doors(low, 865, 'top');
+  if (name === 'base_unit') { doors(low, drawers ? 695 : 865, 'top'); for (let i = 0; i < (drawers || 0); i++) door(-x + w * i / drawers, -x + w * (i + 1) / drawers, 695, 865, 'top'); }
   else { const all = 865 - low, small = n > 1 ? Math.min(170, all / n) : all, each = (all - small) / Math.max(1, n - 1); for (let i = 0; i < n; i++) door(-x, x, i < n - 1 ? low + i * each : 865 - small, i < n - 1 ? low + (i + 1) * each : 865, 'top'); }
   return out;
 }
@@ -108,6 +115,8 @@ function cabinetBoxes({ name, w, h, l, fronts, with: extra, bare, plinth: kick =
 // model's black parts belong to the appliance, as [lowest, highest, furthest to the front], in metres.
 const SHELLS = { sink_unit: [[105, 865, 'top']], oven_unit: [[105, 270, 'top']], dishwasher: [], tall_oven: [[105, 400, 'top'], [400, 695, 'top'], [1685, 2217, 'bottom']] };
 const KEEP = { sink_unit: [.5, 2, .25], oven_unit: [.77, .85, 1], tall_oven: [1.2, 1.28, 1], dishwasher: [9, 9, 0] };
+const BLACK_OVEN = { '#b9bbbd': '#26282a', '#565452': '#121314', '#0d0e10': '#141517' }; // steel, window and glass front of an oven, in black. As dull as the satin of a black fridge
+const blackened = parts => parts.map(q => BLACK_OVEN[q.p.c] ? { ...q, p: { ...q.p, c: BLACK_OVEN[q.p.c], mean: BLACK_OVEN[q.p.c], r: .6, m: 0, rough: undefined } } : q);
 function appliance(T, parts, name) { // the model without its cabinet
   const [low, high, front] = KEEP[name];
   return parts.map(q => { if (q.p.dye === 'char') return null; if (q.p.c !== '#1b1b1c') return q;
@@ -150,7 +159,7 @@ function cabinetRing(i) { // the outline around the worktop, [x, z] from the mid
   const some = out.filter((p, k) => !k || Math.hypot(p[0] - out[k - 1][0], p[1] - out[k - 1][1]) > .1), n = some.length; // without the points on a straight line
   return some.filter((b, k) => { const a = some[(k + n - 1) % n], c = some[(k + 1) % n]; return Math.abs((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])) >= .1 * Math.hypot(c[0] - a[0], c[1] - a[1]); });
 }
-const TALL_UNITS = ['tall_unit', 'tall_oven', 'fridge'], reach = units => units.reduce((s, u) => s + u[1], 0);
+const TALL_UNITS = ['tall_unit', 'side_panel', 'tall_oven', 'fridge'], reach = units => units.reduce((s, u) => s + u[1], 0);
 function cabinetJoinery(i) { // [{ front, boxes or slab }] in mm from the item's middle, the height from its floor
   const legs = cabinetLegs(i), { D, C, x0, x1, z0 } = legs, out = [], joined = i.left || i.right, look = runLook(i), kick = look?.plinth || 100;
   const spans = q => { const list = []; let x = -q.w / 2; for (const [name, wide] of q.units) { if (!TALL_UNITS.includes(name)) { const last = list.at(-1); if (last && Math.abs(last[1] - x) < .1) last[1] = x + wide; else list.push([x, x + wide]); } x += wide; } return list; };
@@ -158,7 +167,7 @@ function cabinetJoinery(i) { // [{ front, boxes or slab }] in mm from the item's
   const over = q => i[q.side]?.overhang || 0, high = i.splashback, splash = [];
   if (high) for (const q of legs) if (!over(q)) for (const [a, b] of spans(q)) splash.push(['stone', ...place(q, [a, b, -q.l / 2, -q.l / 2 + 10])]);
   if (joined) {
-    const tops = [], holes = [], corners = [], walls = [], seen = (u, y) => u && u[0] === 'wall_unit' && u[2]?.with !== 'open_shelves' && (u[2]?.height || (u[2] ? 720 : 724));
+    const tops = [], holes = [], corners = [], walls = [], seen = u => u && (u[0] === 'wall_unit' || u[0] === 'wall_filler') && u[2]?.with !== 'open_shelves' && (u[2]?.height || (u[2] ? 720 : 724));
     for (const q of legs) {
       for (const [a, b] of spans(q)) tops.push(place(q, [a, b, -q.l / 2 - over(q), q.l / 2]));
       let x = -q.w / 2; for (const [name, wide] of q.units) { if (name === 'sink_unit') holes.push(place(q, [x + wide * .1, x + wide * .9, -q.l * .17 / .6, q.l / 3])); x += wide; }
@@ -178,6 +187,7 @@ function cabinetJoinery(i) { // [{ front, boxes or slab }] in mm from the item's
       const touch = (units, last, w) => units && (last ? reach(units) > w - 1 && units.at(-1) : units[0]), m = seen(touch(main.above, s < 0, main.w)), n = seen(touch(q.above, s > 0, q.w)), W = 350 * D / 600, y = 1500, h = m && n ? Math.min(m, n) : m || n;
       if (m && n) walls.push(put(['char', 0, Cx, y, y + h, 0, W - 22]), put(['char', W - 22, C, y, y + h, 0, W - 22], true), ...row(W, Cx, y, y + h, W, 'bottom').map(b => put(b)), ...row(W, C, y, y + h, W, 'bottom').map(b => put(b, true)));
       else if (h) walls.push(...[['char', 0, m ? Cx : C, y, y + h, 0, W - 22], ...row(0, m ? Cx : C, y, y + h, W, 'bottom')].map(b => put(b, !m)));
+      if (h && look?.top) walls.push(...(m ? [put(['char', 0, Cx, y + h, y + h + look.top, 0, W - 2])] : []), ...(n ? [put(['char', m ? W - 2 : 0, C, y + h, y + h + look.top, 0, W - 2], true)] : [])); // the board above
       if (h && look?.lights) walls.push(...(m ? [put(['glow', n ? W - 60 : 10, Cx, y - 8, y, W - 60, W - 45])] : []), ...(n ? [put(['glow', m ? W - 60 : 10, C, y - 8, y, W - 60, W - 45], true)] : []));
     }
     out.push({ front: 'base', cabinet: { boxes: corners } }, { front: 'worktop', cabinet: { slab: { tops, holes, low: 870, high: 900 } } });
@@ -216,15 +226,16 @@ function placed(i, MODELS) {
   return [...rowPlaced(i, MODELS, Infinity, runLook(i)), ...extra];
 }
 function rowPlaced(i, MODELS, most = Infinity, look = null) { // units side by side. most: what is deeper is pressed to this, so that a joined run keeps one line
-  const own = (name, made) => Math.min(most, made && (DRAWN[name] || made.height && 600 || made.with && FRIDGE[2]) || MODELS[name].size[2]), // a fridge that is built in is as deep as the cabinets
+  const own = (name, made) => Math.min(most, made && (DRAWN[name] || made.height && 600 || name === 'fridge' && made.with && FRIDGE[2]) || MODELS[name].size[2]), // a fridge that is built in is as deep as the cabinets
      deep = most < Infinity ? most : Math.max(...i.units.map(u => u[0] ? own(u[0], u[2]) : 0)), ownK = i.l / deep, tallK = (i.tall || i.l) / deep, wallK = (i.wall || i.l) / deep; // the deepest unit fills the place, and all stand against the back
   const row = (units, y) => { let x = -i.w / 2; return units.flatMap(([name, wide, made]) => { const x0 = x; x += wide; if (!name) return []; if (look && DRAWN[name]) made ||= {}; // all cabinets of such a run are drawn
       const k = TALL_UNITS.includes(name) ? tallK : y >= 1.5 ? wallK : ownK;
     const at = (name, l, y, more) => ({ name, x: (x0 + wide / 2) / 1000, y, z: (l * k - i.l) / 2000, front: y >= 1.5 && !more?.over ? 'wall' : TALL_UNITS.includes(name) || more?.over ? 'tall' : 'base', ...more });
-    const drawn = (name, h, y, over) => { const c = { name, w: wide, h, l: DRAWN[name] || own(name, made), fronts: made?.fronts, with: over ? undefined : made?.with, ...look }; return at(name, c.l, y, { over, name: `${name} ${wide} ${h} ${c.fronts || ''} ${c.with || ''}${DRAWN[name] ? '' : ` ${c.l}`}${look ? ` ${look.bare} ${look.plinth} ${look.lights}` : ''}`, cabinet: c, s: [1, 1, k] }); };
-    if (made?.with && !DRAWN[name]) return [drawn(name, FRIDGE[1], y), ...(made.height > FRIDGE[1] + 1 ? [drawn('cupboard', made.height - FRIDGE[1], FRIDGE[1] / 1000, true)] : [])];
-    if (made && DRAWN[name]) return [drawn(name, made.height || (name === 'wall_unit' ? 720 : HIGH), y)];
-    const [w, h, deepest] = MODELS[name].size, l = own(name, made), shell = look && SHELLS[name], piece = at(name, l, y, { s: [wide / w, 1, k * l / deepest], ...(shell && { name: name + ' appliance', only: name }) });
+    const closed = over => over || ['wall_unit', 'wall_filler', 'tall_unit', 'side_panel'].includes(name) || name === 'tall_oven' && !(made?.height > HIGH + 1); // reaches the board above the cabinets
+    const drawn = (name, h, y, over) => { const c = { name, w: wide, h, l: DRAWN[name] || own(name, made), fronts: made?.fronts, with: over ? undefined : made?.with, ...look, ...(look?.top && closed(over) && { cap: look.top }), ...(!over && made?.niche && { niche: made.niche }), ...(!over && made?.drawers && { drawers: made.drawers }) }; return at(name, c.l, y, { over, name: `${name} ${wide} ${h} ${c.fronts || ''} ${c.with || ''}${DRAWN[name] ? '' : ` ${c.l}`}${look ? ` ${look.bare} ${look.plinth} ${look.lights} ${c.cap || 0}` : ''} ${c.niche || ''} ${c.drawers || ''}`, cabinet: c, s: [1, 1, k] }); };
+    if (made?.with && name === 'fridge') return [drawn(name, FRIDGE[1], y), ...(made.height > FRIDGE[1] + 1 ? [drawn('cupboard', made.height - FRIDGE[1], FRIDGE[1] / 1000, true)] : [])];
+    if (made && DRAWN[name]) return [drawn(name, made.height || (name === 'wall_unit' || name === 'wall_filler' ? 720 : HIGH), y)];
+    const [w, h, deepest] = MODELS[name].size, l = own(name, made), shell = look && SHELLS[name], piece = at(name, l, y, { s: [wide / w, 1, k * l / deepest], ...((shell || made?.with) && { name: name + (shell ? ' appliance' : '') + (made?.with ? ' black' : ''), only: name, bareModel: !!shell, black: !!made?.with }) });
     return [...(shell ? [drawn(name, h, y)] : []), ...made?.height > h + 1 ? [piece, drawn('cupboard', made.height - h, h / 1000, true)] : [piece]]; }); };
   return [...row(i.units, 0), ...row(i.above || [], 1.5)]; // wall units and the cooker hood hang 1500 above the floor
 }
@@ -232,10 +243,10 @@ const dyed = (p, palette) => { const c = p.dye && palette?.[p.dye]; if (!c) retu
   return { ...p, c, mean: '#' + [1, 3, 5].map(a => Math.round(parseInt(c.slice(a, a + 2), 16) * p.tone).toString(16).padStart(2, '0')).join('') }; };
 // one entry for every piece of every placed model: g group, name and k which piece, matrix where it stands
 function buildThings(T, PLAN, MODELS, ready = {}) {
-  return PLAN.items.filter(i => i.model || i.units).flatMap(i => placed(i, MODELS).flatMap(({ name, x, y, z, s, front, cabinet, only, r = 0, bare }) => {
+  return PLAN.items.filter(i => i.model || i.units).flatMap(i => placed(i, MODELS).flatMap(({ name, x, y, z, s, front, cabinet, only, bareModel, black, r = 0, bare }) => {
     const a = i.turn * Math.PI / 2 - (i.angle || 0) * Math.PI / 180, c = Math.cos(a), n = Math.sin(a);
     const matrix = new T.Matrix4().makeRotationY(a + r).multiply(new T.Matrix4().makeScale(...s)).setPosition(i.x / 1000 + x * c + z * n, (i.above_floor || 0) / 1000 + y, i.d / 1000 - x * n + z * c);
     const hue = front && i.fronts, top = hue && (front === 'splashback' && hue.splashback || hue.worktop), own = hue ? { ...PLAN.palette, ...(hue[front] && { char: hue[front] }), ...(top && { stone: top }), ...(hue.plinth && { plinth: hue.plinth }) } : PLAN.palette, look = hue ? `${name} ${hue[front] || ''} ${top || ''}${hue.plinth ? ' ' + hue.plinth : ''}` : name; // a run can have colours of its own
-    return (ready[name] ||= cabinet ? cabinetParts(T, cabinet) : only ? appliance(T, modelParts(T, MODELS[only]), only) : modelParts(T, MODELS[name])).map(({ geo, p }, k) => bare && p.dye === 'stone' ? null : ({ g: i.added ? 'style' : 'base', name: look, k, p: dyed(p, own), geo, matrix })).filter(Boolean); }));
+    return (ready[name] ||= cabinet ? cabinetParts(T, cabinet) : only ? (q => black ? blackened(q) : q)(bareModel ? appliance(T, modelParts(T, MODELS[only]), only) : modelParts(T, MODELS[only])) : modelParts(T, MODELS[name])).map(({ geo, p }, k) => bare && p.dye === 'stone' ? null : ({ g: i.added ? 'style' : 'base', name: look, k, p: dyed(p, own), geo, matrix })).filter(Boolean); }));
 }
 if (typeof module !== 'undefined') module.exports = { cabinetBoxes, cabinetLegs, cabinetRing, cabinetJoinery, cabinetLights, slabPart, placed, inflate, unpack, shape, modelNames, ownItems, modelParts, buildThings };

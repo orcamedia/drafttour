@@ -142,7 +142,7 @@ def kitchen(w, l, o):
         mid = (x0 + x) / 2
         if name == 'sink_unit': out += [rounded(mid - wide * .4, -l * .33, mid + wide * .4, l * .28, 40), ('c', mid, 0, 40)]
         if name == 'oven_unit' or made and made[0].get('with') in cabinets.HOBS: out += [('c', mid + wide * a, l * b, l * r) for a, b, r in ((-.23, -.18, .15), (.23, -.18, .125), (-.23, .2, .125), (.23, .2, .17))]
-        if name in cabinets.TALL: out += [line(x0, front, x, l / 2), line(x0, l / 2, x, front)]
+        if name in cabinets.TALL and name != 'side_panel': out += [line(x0, front, x, l / 2), line(x0, l / 2, x, front)]
     return 'A-JOINERY', [box(w, l)], out
 
 

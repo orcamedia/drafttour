@@ -72,6 +72,22 @@
   assert.ok(symbol(current()).includes('a66'));
   const same=yaml();$('cabEdit').click();submit();assert.equal(yaml(),same);
   while(yaml()!==sized)$('undo').click();
+  // the details a joiner draws
+  $('cabNew').click();
+  change({base:0},'base_unit+2_over');change({top:0},'wall_unit+framed_glass+niche');change({base:2},'tall_oven+black_oven');change({base:3},'filler');
+  assert.ok(rows.innerHTML.includes('value="base_unit+2_over" selected')&&rows.innerHTML.includes('value="wall_unit+framed_glass+niche" selected'));
+  change({top:3},'wall_filler');$('cabMore').click();change({base:4},'side_panel');
+  $('cabPanel').value=5;$('cabPanel').oninput();submit();assert.equal(dialog.open,true);
+  $('cabPanel').value=80;$('cabPanel').oninput();$('cabCeil').click();assert.equal(+$('cabTop').value,M.ceil-80);
+  submit();assert.equal(dialog.open,false);
+  const joiner=current().obj,line=M.ceil-80;
+  assert.deepEqual(plain(joiner.model),[{unit:'base_unit',drawers:2},'sink_unit',{unit:'tall_oven',height:line,with:'black_oven'},'filler',{unit:'side_panel',height:line}]);
+  assert.deepEqual(plain(joiner.above),[{unit:'wall_unit',height:line-1500,niche:200,with:'framed_glass'},1400-200,{unit:'wall_filler',height:line-1500}]);
+  assert.equal(joiner.top_panel,80);
+  const crafted=yaml();$('cabEdit').click();submit();assert.equal(yaml(),crafted);
+  $('cabEdit').click();change({base:3},'base_unit');$('cabPanel').value='';$('cabPanel').oninput();submit(); // a wall filler hangs above a filler only
+  assert.equal(current().obj.above.length,1);assert.equal(current().obj.top_panel,undefined);
+  while(yaml()!==sized)$('undo').click();
   // joined around corners
   const shape=v=>{$('cabShape').value=v;$('cabShape').onchange();},tab=side=>$('cabSides').onclick({target:{dataset:{side}}}),type=(id,v)=>{$(id).value=v;$(id).oninput();};
   $('cabNew').click();shape('both');
