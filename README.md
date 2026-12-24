@@ -154,7 +154,7 @@ walking routes work as before.
 
 - **Seating:** `armchair`, `lounge_chair`, `classic_armchair`, `rocking_chair`, `dining_chair`, `bar_stool`, `round_stool`, `pedestal_stool`, `ottoman`, `sofa_2`, `sofa_3`, `corner_sofa`
 - **Tables:** `round_coffee_table`, `stone_coffee_table`, `side_table`, `plant_stand`, `wooden_table`, `round_table`
-- **Bedroom:** `double_bed`, `single_bed`, `nightstand`
+- **Bedroom:** `single_bed`, `small_double_bed`, `queen_bed`, `double_bed`, `king_bed`, `nightstand`
 - **Storage:** `sideboard`, `drawer_chest`, `drawer_shelf`, `steel_shelf`, `cube_shelf`, `slim_shelf`, `wardrobe`
 - **Kitchen:** `base_unit`, `drawer_unit`, `sink_unit`, `oven_unit`, `dishwasher`, `washing_machine`, `tall_unit`, `tall_oven`, `fridge`, `wall_unit`, `cooker_hood`
 - **Lighting:** `globe_pendant`, `ceiling_fan`, `desk_lamp`, `lagoon_wall_sconce`, `arc_vanity_light`, `reed_flush_ceiling_light`, `line_chandelier`
@@ -162,7 +162,14 @@ walking routes work as before.
 - **Plants:** `small_plant`, `leafy_plant`
 - **Outdoor:** `garden_set`, `picnic_table`
 
-`oven_unit` has a hob, `tall_oven` a microwave, and `wardrobe` is 900 wide, so put several in a row.
+`oven_unit` has a hob, `tall_oven` a microwave, and `wardrobe` is 900 wide, so put several in a row. For a wardrobe of any
+other width, [make one to measure](#design-custom-furniture).
+
+The beds go by the width of their mattress: `single_bed` 900, `small_double_bed` 1200, `queen_bed` 1500, `double_bed` 1600
+and `king_bed` 1800. On the plan `small_double_bed`, `queen_bed` and `king_bed` are as wide as their mattress and 2060 long,
+so the four numbers of a bed on a drawing fit them as drawn. Their covers hang past that in the tour only, and are in
+nobody's way. `single_bed` and `double_bed` are older and as large as their covers, 1238 by 2244 and 1959 by 2248, so
+place those by their middle, `at: [x, d]`. When a bed does not fit its place, the build names the one that does.
 
 `type` decides the symbol on the drawing; `chair` always needs a model. For a table or bar with separate seats, give it
 `seats: 0`. A desk without a model has a monitor on it; `computer: laptop` puts an open laptop there instead.
@@ -885,7 +892,7 @@ names. Generated tours embed only the models the plan uses.
 
 Try the [sample furniture studio](examples/parametric-furniture.yaml) or open your own plan.
 Open **Custom furniture** below **3D furniture**. Start with cube storage, a bookcase,
-a media console, a dining table or a coffee table. Changing the preset replaces the
+a media console, a wardrobe, a dining table or a coffee table. Changing the preset replaces the
 settings in the dialog. Change the finish and dimensions in millimetres and check the
 preview. **Add to plan** places one editable item. Drag it to move it, rotate it, or select
 **Edit custom furniture** to change it again. Cancel discards the draft. Undo and redo
@@ -896,8 +903,12 @@ at the bottom. Each drawer pair takes one more compartment. Set the foot height 
 for a flush base. Tables have four square legs. The inset is measured from the outside
 edge of the top to the outside face of each leg. Add chairs separately.
 
+A wardrobe is as wide, deep and high as you write, from 300 to 4000 wide. It has 1 to 8 doors side by side, each
+250 to 750 wide, with long handles where two doors meet, and stands on a plinth. Set the plinth to zero for doors
+down to the floor.
+
 The footprint in `at` supplies width and depth. For a piece facing left or right these
-axes swap. Save or export YAML to keep the settings. Here are two examples under `items`.
+axes swap. Save or export YAML to keep the settings. Here are three examples under `items`.
 
 ```yaml
 items:
@@ -911,6 +922,11 @@ items:
     height: 750
     material: oak
     parametric: {panel: 36, leg: 65, inset: 80}
+  - type: cupboard                # a wardrobe: columns is its number of doors, feet the height of its plinth
+    at: [4200, 200, 5550, 800]
+    height: 2200
+    material: oak
+    parametric: {panel: 18, columns: 3, feet: 70}
 ```
 
 Choose `oak`, `oakD`, `white` or `char`. The same geometry is generated for the editor,

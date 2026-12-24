@@ -218,7 +218,7 @@ const UNDER = 4; // watts for each metre
 const modelNames = i => i.model ? [i.model] : [i, i.left, i.right].filter(Boolean).flatMap(q => [...(q.units || []), ...(q.above || [])]).filter(u => u[0] && !isDrawn(u)).map(u => u[0]);
 // where every model of an item stands: x and z from the item's middle and the height above its floor, in metres, then its size
 function placed(i, MODELS) {
-  if (i.model) { const [w, h, l] = MODELS[i.model].size, sx = i.w / w, sz = i.l / l; return [{ name: i.model, x: 0, y: 0, z: 0, s: [sx, i.height ? i.height / h : Math.sqrt(sx * sz), sz] }]; }
+  if (i.model) { const [w, h, l] = MODELS[i.model].size, [side, foot] = i.past || [0, 0], sx = i.w / (w - 2 * side), sz = i.l / (l - foot); return [{ name: i.model, x: 0, y: 0, z: foot * sz / 2000, s: [sx, i.height ? i.height / h : Math.sqrt(sx * sz), sz] }]; } // past: the covers of a bed hang past its place, at each side and at its foot
   const joined = i.left || i.right, extra = joined || i.splashback ? cabinetJoinery(i).map(q => ({ name: JSON.stringify(q.cabinet), x: 0, y: 0, z: 0, s: [1, 1, 1], ...q })) : [];
   const legs = joined && cabinetLegs(i);
   if (joined) return [...legs.flatMap(q => { const c = [1, 0, -1, 0][(q.turn + 4) % 4], n = [0, 1, 0, -1][(q.turn + 4) % 4]; // the worktop is one piece, so the units come without theirs

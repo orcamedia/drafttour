@@ -21,6 +21,21 @@ function furnitureBoards({type,w,l,height:h,material='oak',parametric:p}){
     add(-x,x,h-t,h,-z,z);
     return boards;
   }
+  /*robe*/if(type==='cupboard'){
+    // A wardrobe: a closed body on a plinth that stands back, and a door in each column.
+    // A dark board behind the doors shows as the line between them. The long handles sit where two doors meet.
+    const g=p.feet, cw=w/p.columns, back=z-26-t, y0=Math.min(Math.max(g+60,850),h-460);
+    if(g)add(-x+30,x-30,0,g,-z+20,back-40,'black');
+    add(-x,x,g,h,-z,back);
+    add(-x+4,x-4,g+4,h-4,back,back+1,'black');
+    for(let col=0;col<p.columns;col++){
+      const u=-x+col*cw, hx=col%2?u+34:u+cw-34;
+      add(u+1.5,u+cw-1.5,g+2,h-2,back+2,z-24);
+      add(hx-7,hx+7,y0,y0+400,z-24,z,'black');
+    }
+    return boards;
+  }
+  /*endRobe*/
   legs(p.feet,36,24);
   const cw=(w-t)/p.columns, ch=(h-p.feet-t)/p.rows;
   // Full-width shelves with short vertical webs between them. Doors fill
