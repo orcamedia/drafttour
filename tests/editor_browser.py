@@ -3145,6 +3145,84 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_shown_on(self):
+        """A dimension gets a mark after its number and can be for the tour only. The gaps of a partition can be left off the drawing."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            browser = launch(runtime)
+            errors = []
+            editor.write(model.load(root / 'projects' / '_starter' / 'plan.yaml'), base / 'editor.html')
+            page = browser.new_page(viewport={'width': 1440, 'height': 900})
+            page.on('pageerror', errors.append)
+            page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
+            page.set_default_timeout(5000)
+            hint = page.locator('#hint')
+            def typed(field, text):
+                page.fill(field, text)
+                page.press(field, 'Tab')
+            def built():
+                text = page.evaluate('planYaml()')
+                return text, model.parse(copy.deepcopy(yaml.safe_load(text)), root / 'projects' / '_starter' / 'plan.yaml')  # it still builds
+            drawn = 'document.querySelector(\'[data-id="dim-1"]\')'
+            size = dict(across=[150, 4900], line=-750, mm=4750)
+            page.click('#layer-dimensions')
+            page.select_option('#objects', 'dim-1')
+            self.assertEqual(page.evaluate(f'[$("d-mark").value,$("d-tourOnly").checked,{drawn}.innerHTML.includes("stroke-dasharray")]'), ['', False, False])
+            steps = page.evaluate('past.length')
+            typed('#d-mark', ' * ')                         # a mark after the number, without the spaces around it
+            expect(hint).to_have_text('Horizontal 2 is written 4750 mm* · Say what * means in the notes of the plan')
+            self.assertEqual(page.evaluate(f'[plan.dimensions[1],selected,$("d-mark").value,{drawn}.querySelector("text").textContent,past.length]'),
+                             [dict(size, suffix='*'), 'dim-1', '*', '4750 mm*', steps + 1])
+            typed('#d-mark', '*')                           # the same mark is no step to undo
+            self.assertEqual(page.evaluate('past.length'), steps + 1)
+            page.check('#d-tourOnly')                       # a broken line here: it is not on the drawing
+            expect(hint).to_have_text('Horizontal 2 is drawn on the floor in the tour and left off the drawing')
+            self.assertEqual(page.evaluate(f'[plan.dimensions[1],$("d-tourOnly").checked,{drawn}.innerHTML.includes("stroke-dasharray")]'), [dict(size, suffix='*', tour_only=True), True, True])
+            self.assertEqual(page.evaluate('tourData().floors[0].dims.map(d=>[d[4],d[6]])'), [['8000', 0], ['4750*', 1], ['2850', 0], ['6000', 0]])    # the tour made here has both
+            text, made = built()
+            self.assertIn('"suffix":"*","tour_only":true', text)
+            self.assertEqual([(q.mm, q.suffix, q.tour_only) for q in made.dims], [(8000, '', False), (4750, '*', True), (2850, '', False), (6000, '', False)])
+            typed('#d-mark', '<b>"')                        # any short text, written as it is
+            self.assertEqual(page.evaluate(f'[plan.dimensions[1].suffix,$("d-mark").value,{drawn}.querySelector("text").textContent,{drawn}.querySelector("b")]'), ['<b>"', '<b>"', '4750 mm<b>"', None])
+            self.assertEqual(built()[1].dims[1].suffix, '<b>"')
+            typed('#d-mark', '')
+            expect(hint).to_have_text('Horizontal 2 has no mark')
+            page.uncheck('#d-tourOnly')
+            expect(hint).to_have_text('Horizontal 2 is on the drawing and in the tour')
+            self.assertEqual(page.evaluate(f'[plan.dimensions[1],{drawn}.innerHTML.includes("stroke-dasharray")]'), [size, False])
+            page.click('#undo')
+            self.assertEqual(page.evaluate('[plan.dimensions[1],$("d-tourOnly").checked]'), [dict(size, tour_only=True), True])
+            page.click('#redo')
+            page.select_option('#objects', 'dim-3')         # a vertical one
+            page.check('#d-tourOnly')
+            self.assertTrue(page.evaluate('document.querySelector(\'[data-id="dim-3"]\').innerHTML.includes("stroke-dasharray")'))
+            page.click('#undo')
+
+            page.click('#layer-objects')                    # the gaps of a partition, on the drawing or only in 3D
+            page.select_option('#objects', 'partitions-0')
+            glass = dict(line=[3200, 3600, 4900, 3600], gaps=[[3200, 4000]])
+            line = 'document.querySelector(\'[data-id="partitions-0"] path\').getAttribute("stroke-dasharray")'
+            self.assertEqual(page.evaluate(f'[plan.partitions[0],$("s-gapsDrawn").checked,{line}]'), [glass, True, '40 50'])
+            self.assertEqual([(p.drawn, p.shown, p.segs) for p in built()[1].partitions], [(True, [[4000, 4900]], [[4000, 4900]])])
+            page.uncheck('#s-gapsDrawn')
+            expect(hint).to_have_text('The drawing has an unbroken line for Partition 1 · The gaps stay open in 3D and in the tour')
+            self.assertEqual(page.evaluate(f'[plan.partitions[0],$("s-gapsDrawn").checked,{line},selected]'), [dict(glass, gaps_on_plan=False), False, None, 'partitions-0'])
+            text, made = built()
+            self.assertIn('"gaps_on_plan":false', text)
+            self.assertEqual([(p.drawn, p.shown, p.segs) for p in made.partitions], [(False, [[3200, 4900]], [[4000, 4900]])])    # one line on the drawing, the gap open in 3D
+            typed('#s-open0', '600')                        # the gap changes, and stays off the drawing
+            self.assertEqual(page.evaluate('plan.partitions[0]'), dict(glass, gaps=[[3200, 3800]], gaps_on_plan=False))
+            page.click('#undo')
+            page.select_option('#objects', 'partitions-0')
+            page.check('#s-gapsDrawn')
+            expect(hint).to_have_text('The drawing shows the gaps of Partition 1')
+            self.assertEqual(page.evaluate(f'[plan.partitions[0],{line}]'), [glass, '40 50'])
+            page.click('#s-close0')                         # without gaps there is nothing to show or leave out
+            self.assertEqual(page.evaluate('[plan.partitions[0],!!document.getElementById("s-gapsDrawn")]'), [dict(line=glass['line']), False])
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_text_notes(self):
         """A note is written on the plan, with or without an arrow, then moved, changed and removed. It is saved and drawn on the sheet."""
         root = Path(__file__).resolve().parents[1]

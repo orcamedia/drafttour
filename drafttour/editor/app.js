@@ -255,7 +255,7 @@ function symbol(o){
     return `<g transform="translate(${door.pose[0]} ${door.pose[1]}) rotate(${door.pose[2]})">${symbol({key,obj:door,x,y,w:b-x,h:d-y})}</g>`;
   }
   if(key==='partitions'){
-    const {pose,line:[x,y],v,segs,shown,thick}=partitionModel(a), path=list=>list.map(([s,t])=>`M${v?x:s} ${v?s:y}L${v?x:t} ${v?t:y}`).join(''), ends=gapsOf(a).length?`<path d="${path(shown)}" stroke="#6198ac" stroke-width="10" stroke-dasharray="40 50"/>`:'';
+    const {pose,line:[x,y],v,segs,shown,thick}=partitionModel(a), path=list=>list.map(([s,t])=>`M${v?x:s} ${v?s:y}L${v?x:t} ${v?t:y}`).join(''), ends=gapsOf(a).length?`<path d="${path(shown)}" stroke="#6198ac" stroke-width="10"${gapsHidden(a)?'':' stroke-dasharray="40 50"'}/>`:'';
     return `<g transform="${pose?`translate(${pose[0]} ${pose[1]}) rotate(${pose[2]})`:''}">${ends}<path d="${path(shown)}" stroke="transparent" stroke-width="160"/><path d="${path(segs)}" stroke="${thick>=40?'#203c50':'#6198ac'}" stroke-width="${Math.max(34,thick)}"/></g>`;
   }
   if(o.points){

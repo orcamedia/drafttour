@@ -296,6 +296,7 @@ function measureFields(o){
     plan.rooms[q.i]=updateRoom(q.room,[...q.room.rects,extra]);
     $('hint').textContent='Drag the new part into position';
   });
+  if(o.dim) dimensionSets(o);
   if(!o.room || o.room.rects.length>1) $('remove').onclick=()=>edit(()=>{
     const q=current();
     if(q.room){
@@ -406,8 +407,8 @@ function measureOverlay(){
       const {drawn:[p,q],ends:[r,s],along}=between(o.dim), tilt=Math.atan(along[1]/along[0])*180/Math.PI;
       svg=`<path d="M${r}L${p}M${s}L${q}" stroke="${color}" opacity=".45" stroke-width="${px}" pointer-events="none"/>
         <path d="M${p}L${q}" stroke="transparent" stroke-width="${16*px}"/>
-        <path d="M${p}L${q}" stroke="${color}" stroke-width="${px*(active?3:1.5)}"/>`;
-      svg+=`<g transform="translate(${(p[0]+q[0])/2} ${(p[1]+q[1])/2}) rotate(${tilt})">${note(0,-5*px,rulerLength(o.dim.mm)+(o.dim.suffix||''))}</g>`;
+        <path d="M${p}L${q}" stroke="${color}" stroke-width="${px*(active?3:1.5)}"${dimensionDash(o.dim,px)}/>`;
+      svg+=`<g transform="translate(${(p[0]+q[0])/2} ${(p[1]+q[1])/2}) rotate(${tilt})">${note(0,-5*px,rulerLength(o.dim.mm)+dimensionMark(o.dim))}</g>`;
       for(const [k,[u,v]] of [p,q].entries()) svg+=active?handle(u,v,k,'move'):`<circle cx="${u}" cy="${v}" r="${3*px}" fill="${color}"/>`;
     }else{
       const dim=o.dim,[a,b]=dim[dimAxis(dim)],line=dim.line,all=bounds(M.outline),near=dim.down?0:1,edge=dim.from??all[line>all[near+2]?near+2:near];
@@ -416,9 +417,9 @@ function measureOverlay(){
       const first=pos(a,line),last=pos(b,line);
       svg=`<path d="M${pos(a,from[0])}L${first}M${pos(b,from[1])}L${last}" stroke="${color}" opacity=".45" stroke-width="${px}" pointer-events="none"/>
         <path d="M${first}L${last}" stroke="transparent" stroke-width="${16*px}"/>
-        <path d="M${first}L${last}" stroke="${color}" stroke-width="${px*(active?3:1.5)}"/>`;
+        <path d="M${first}L${last}" stroke="${color}" stroke-width="${px*(active?3:1.5)}"${dimensionDash(dim,px)}/>`;
       const [x,y]=pos((a+b)/2,line);
-      svg+=`<g transform="translate(${x} ${y}) rotate(${dim.down?-90:0})">${note(0,-5*px,rulerLength(dim.mm)+(dim.suffix||''))}</g>`;
+      svg+=`<g transform="translate(${x} ${y}) rotate(${dim.down?-90:0})">${note(0,-5*px,rulerLength(dim.mm)+dimensionMark(dim))}</g>`;
       for(const [k,[u,v]] of [first,last].entries()){
         svg+=active?handle(u,v,k,dim.down?'ns-resize':'ew-resize'):`<circle cx="${u}" cy="${v}" r="${3*px}" fill="${color}"/>`;
       }
