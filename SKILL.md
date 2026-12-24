@@ -20,6 +20,9 @@ For an existing plan, start there and skip tracing.
 For a kitchen, a vanity, fitted wardrobes, storage or a table with its own sizes, follow the [cabinetry skill](.agents/skills/drafttour-cabinetry/SKILL.md).
 It covers L and U shapes, bars, finishes and how to match a supplier's drawing, with a helper that does the sums.
 
+To check whether a layout is good, improve it or compare layouts, follow the [review skill](.agents/skills/drafttour-review/SKILL.md).
+Its helper measures routes, seats, doors, daylight and the way out.
+
 When there is a PDF, DXF or DWG, or an import went wrong, follow the [import skill](.agents/skills/drafttour-import/SKILL.md).
 It shows what each layer was taken for, lists the correction for each kind of mistake, and explains how to remake a drawing that cannot be imported.
 
