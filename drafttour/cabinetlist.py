@@ -28,10 +28,10 @@ def rows(r):
     """The list of one run: ('head', text), ('cabinet', dict) and ('length', dict) lines."""
     out, side = [('head', ' · '.join(filter(None, (r.floor, r.name))) + (f' · hung {r.lift:g} above the floor' if r.lift else ''))], None
     for u in r.units:
-        if r.joined and u.side != side: side = u.side; out.append(('side', joinery.VIEWS[side]))
+        if r.joined and u.side != side: side = u.side; out.append(('side', r.titles[side]))
         out.append(('cabinet', cabinet(u, r)))
     out.append(('side', 'Made to length'))
-    for q in r.lengths: out.append(('length', dict(cabinet=q.what, made=q.size + (f' · {joinery.VIEWS[q.side].lower()}' if r.joined and q.side else ''), width=joinery.half_up(q.long), colour=q.colour)))
+    for q in r.lengths: out.append(('length', dict(cabinet=q.what, made=q.size + (f' · {r.titles[q.side].lower()}' if r.joined and q.side else ''), width=joinery.half_up(q.long), colour=q.colour)))
     return out if r.lengths else out[:-1]
 
 
@@ -56,10 +56,10 @@ def write(m, out, stem, runs):
         w = csv.writer(f)
         w.writerow(['floor', 'room', 'for', 'side', 'no', 'item', 'made_with', 'width_mm', 'height_mm', 'depth_mm', 'length_mm', 'doors', 'drawers', 'colour', 'quantity'])
         for r in runs:
-            where = [plain(r.floor), plain(r.room), r.item.type + (' (suggested)' if r.item.added else '')]
+            where = [plain(r.floor), plain(r.room), r.item.type + (' island' if r.island else '') + (' (suggested)' if r.item.added else '')]
             for u in r.units:
-                c = cabinet(u, r); w.writerow([*where, joinery.VIEWS[u.side] if r.joined else '', c['mark'], plain(c['cabinet']), c['made'], c['width'], c['height'], c['depth'], '', c['doors'], c['drawers'], c['colour'], 1])
-            for q in r.lengths: w.writerow([*where, joinery.VIEWS[q.side] if r.joined and q.side else '', '', q.what, q.size, '', '', '', joinery.half_up(q.long), '', '', q.colour, 1])
+                c = cabinet(u, r); w.writerow([*where, r.titles[u.side] if r.joined else '', c['mark'], plain(c['cabinet']), c['made'], c['width'], c['height'], c['depth'], '', c['doors'], c['drawers'], c['colour'], 1])
+            for q in r.lengths: w.writerow([*where, r.titles[q.side] if r.joined and q.side else '', '', q.what, q.size, '', '', '', joinery.half_up(q.long), '', '', q.colour, 1])
     return pdf
 
 

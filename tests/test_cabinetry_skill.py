@@ -30,13 +30,13 @@ class CabinetrySkill(unittest.TestCase):
             cls.helper = runpy.run_path(str(SKILL / 'scripts/fit.py'))
 
     def test_examples_in_the_skill(self):
-        kitchen, second, pieces = (model.read_yaml(t) for t in re.findall(r'```yaml\n(.*?)```', TEXT, re.S))
-        for items in (kitchen, second, pieces):
+        kitchen, second, island, pieces = (model.read_yaml(t) for t in re.findall(r'```yaml\n(.*?)```', TEXT, re.S))
+        for items in (kitchen, second, island, pieces):
             m = model.parse(plan(*items), ROOT / 'plan.yaml')
             self.assertEqual([w for w in m.warnings if 'wide' in w or 'stretched' in w], [])
-        for items in (kitchen, second):
+        for items in (kitchen, second, island):
             lines = []; self.helper['report']('kitchen', items[0], ROOT, lines.append)
-            self.assertIn('as in the plan', lines[2]); self.assertNotIn('WRONG', str(lines))
+            self.assertTrue(any('as in the plan' in q for q in lines)); self.assertNotIn('WRONG', str(lines))
 
     def test_corner_and_row_above(self):
         """A gap of 0 keeps a corner open, in the drawing and in what the helper says. A row above that is too wide is told."""

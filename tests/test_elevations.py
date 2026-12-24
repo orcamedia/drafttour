@@ -11,7 +11,7 @@ from ezdxf import bbox
 from drafttour import cad, elevations, joinery, model, output
 
 ROOT = Path(__file__).resolve().parents[1]
-KITCHENS = [ROOT / f'examples/{n}.yaml' for n in ('fitted-kitchen', 'joined-kitchen', 'plain-kitchen', 'framed-kitchen', 'kitchen-details')]
+KITCHENS = [ROOT / f'examples/{n}.yaml' for n in ('fitted-kitchen', 'joined-kitchen', 'plain-kitchen', 'framed-kitchen', 'kitchen-details', 'island-kitchen')]
 
 
 class Elevations(unittest.TestCase):

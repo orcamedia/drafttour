@@ -26,8 +26,8 @@ def read(item, home):
     if wrong := cabinets.settings(item):
         raise ValueError(wrong)
     units = lambda q: {name: models.row(q[key], home)[1] for key, name in (('model', 'units'), ('above', 'above')) if q.get(key) is not None}
-    opts = {k: v for k, v in item.items() if k not in ('model', 'above', *SIDES)} | units(item)
-    for k in SIDES:
+    opts = {k: v for k, v in item.items() if k not in ('model', 'above', *SIDES, 'island')} | units(item)
+    for k in (*SIDES, 'island'):
         if k in item:
             opts[k] = {q: v for q, v in item[k].items() if q not in ('model', 'above')} | units(item[k])
     return opts
@@ -36,6 +36,8 @@ def read(item, home):
 def needs(opts, deep):
     """How wide and how deep the place has to be, in front of the back wall."""
     total = lambda units: sum(u[1] for u in units)
+    if 'island' in opts:
+        return max(total(opts['units']), total(opts['island'].get('units') or [])) + 2 * cabinets.island(deep, opts)[0], deep
     sides = [k for k in SIDES if k in opts]
     if not sides:
         return total(opts['units']), deep
@@ -55,7 +57,7 @@ def standing(at, face, wide, deep, opts):
     a, mid = TURN[face] * math.pi / 2, ((at[0] + at[2]) / 2, (at[1] + at[3]) / 2)
     legs = cabinets.legs(wide, deep, opts) if cabinets.joined(opts) else [dict(side='main', units=opts['units'], w=wide, l=deep, tall=deep, x=0, z=0, turn=0)]
     for q in legs:
-        for row, units in (('base', q['units']), ('above', (opts if q['side'] == 'main' else opts[q['side']]).get('above') or [])):
+        for row, units in (('base', q['units']), ('above', (opts if q['side'] == 'main' else opts.get(q['side'], {})).get('above') or [])):
             x = -q['w'] / 2
             for name, width, *made in units:
                 front = -q['l'] / 2 + (legs[0]['l'] * 350 / 600 if row == 'above' else q['tall'] if name in cabinets.TALL else q['l'])
@@ -72,9 +74,17 @@ def report(label, item, home, out=print):
     w, d = at[2] - at[0], at[3] - at[1]
     have = (w, d) if face in ('down', 'up') else (d, w)
     want = needs(opts, have[1])
+    if 'island' in opts:
+        if wrong := cabinets.island_problem(*want, opts):
+            raise ValueError(wrong)
+        end, over, back, front = cabinets.island(want[1], opts)
+        out(f'  island: cabinets {front:g} deep at the front' + (f', {back:g} at the back' if back else '') + f', worktop {over:g} past the back, closed ends {end:g} thick')
+        both = [sum(u[1] for u in q) for q in (opts['units'], opts['island'].get('units') or []) if q]
+        if len(both) > 1 and abs(both[0] - both[1]) > 1:
+            out(f'  WRONG: the units at the front are {both[0]:g} wide together and those at the back {both[1]:g}. Make them equal, or the shorter side is stretched')
     exact = [round(v, 1) for v in place(at, face, *want)]
     out(f'{label}, face: {face}')
-    out(f'  needs {want[0]:g} along the back wall and {want[1]:g} out from it. The plan gives {have[0]:g} and {have[1]:g}')
+    out(f'  needs {want[0]:g} along its back and {want[1]:g} out from it. The plan gives {have[0]:g} and {have[1]:g}')
     out('  at: ' + str([int(v) if v == int(v) else v for v in exact]) + ('   as in the plan' if all(abs(a - b) < 1 for a, b in zip(exact, at)) else '   write this to keep every width as written'))
     for side in ('main', *(k for k in SIDES if k in opts)):
         run = opts if side == 'main' else opts[side]
@@ -88,6 +98,9 @@ def report(label, item, home, out=print):
             end = above[-1 if last else 0]
             if corner in opts and end[0] in ('wall_unit', 'wall_filler') and (not last or over > -1) and (len(end) < 3 or end[2].get('with') != 'open_shelves'):
                 out(f'  the wall cabinet of the {side} run at the {corner} corner is carried on into that corner. {"End" if last else "Start"} its above with a gap of 0 to keep the corner open')
+    if 'island' in opts and opts['island'].get('units'):
+        k = cabinets.fit(*want, opts, dict(main=both[0], back=both[1]))
+        opts['units'], opts['island']['units'] = ([[n, w * v, *made] for n, w, *made in q] for q, v in zip((opts['units'], opts['island']['units']), k))
     for side, row, name, x0, y0, x1, y1, made in standing(exact, face, *want, opts):
         extra = ''.join(f' {k}={v}' for k, v in made.items())
         out(f'  {side:5} {row:5} {name:16} x {x0:6} to {x1:6}   y {y0:6} to {y1:6}{extra}')
