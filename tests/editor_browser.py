@@ -22,7 +22,7 @@ from shapely.geometry import Point, Polygon
 from shapely.ops import unary_union
 import yaml
 
-from drafttour import cad, collection, curtains, editor, lifts, model, models, packet, packs, places, stairs, studio, web, workspace
+from drafttour import cad, collection, curtains, editor, lifts, model, models, packet, packs, places, salesplan, schedule, stairs, studio, web, workspace
 from test_collection import apart, crate
 
 
@@ -65,6 +65,99 @@ class EditorBrowser(unittest.TestCase):
             self.assertTrue(page.locator('#pfDialog').evaluate('el=>el.scrollWidth<=el.clientWidth'))
             page.click('#pfCancel')
             expect(page.locator('#pfDialog')).to_be_hidden()
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_sales_plan_settings(self):
+        """Subtitle, units, north and the key plan: set in Studio, read by the build, and gone again with Undo."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            browser = launch(runtime, drawn=True)
+            errors = []
+            def studio(source):
+                m, html = model.load(root / source), Path(folder) / 'editor.html'
+                editor.write(m, html)
+                page = browser.new_page(viewport=dict(width=1280, height=900))
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                page.goto(html.as_uri())
+                return m, page
+            def built(page):
+                made = Path(folder) / 'plan.yaml'; made.write_text(page.evaluate('yaml()'), encoding='utf-8')
+                return model.load(made)
+            for source in ('projects/_starter/plan.yaml', 'examples/balconies.yaml'):      # the example of a room reads as on the sheet
+                m, page = studio(source)
+                for units in model.SALES_UNITS:
+                    for row, r in zip(schedule.rows(m), m.rooms):
+                        self.assertEqual(page.evaluate('([u,n])=>salesSample(u,plan.rooms.find(r=>r.name===n))', [units, r.name]),
+                                         ' · '.join([salesplan.size(row, units), *salesplan.areas(row['area'], units)]))
+                if 'balconies' in source:                        # what is there opens as it is, and saving changes nothing
+                    before = page.evaluate('yaml()')
+                    page.click('#openSales')
+                    self.assertEqual([page.input_value('#spSubtitle'), page.is_checked('#spKeyOn'), page.is_checked('#spNorthOn')], [m.sales.subtitle, True, True])
+                    page.click('#spSave')
+                    self.assertEqual([page.evaluate('yaml()') == before, page.is_disabled('#undo')], [True, True])
+                page.close()
+
+            m, page = studio('projects/_starter/plan.yaml')
+            before = page.evaluate('yaml()')
+            page.click('#openSales')
+            page.fill('#spSubtitle', ' Type B · Level 4 ')
+            page.select_option('#spUnits', 'imperial')
+            page.check('#spNorthOn')
+            box = page.locator('#spDial').bounding_box()
+            page.mouse.click(box['x'] + box['width'] - 6, box['y'] + box['height'] / 2)
+            self.assertEqual(page.input_value('#spNorth'), '90')
+            page.fill('#spNorth', '360')
+            self.assertTrue(page.is_disabled('#spSave'))
+            page.fill('#spNorth', '35')
+            page.check('#spKeyOn')
+            expect(page.locator('#spWrong')).to_contain_text('Draw the whole floor')
+            self.assertTrue(page.is_disabled('#spSave'))
+            page.locator('#spBoard').scroll_into_view_if_needed()
+            spot = lambda x, d: page.evaluate('([x,d])=>{const p=new DOMPoint(x,d).matrixTransform($("spBoard").getScreenCTM());return [p.x,p.y];}', [x, d])
+            tap = lambda x, d: page.mouse.click(*spot(x, d))
+            def drag(a, b):
+                a, b = spot(*a), spot(*b); page.mouse.move(*a); page.mouse.down(); page.mouse.move(*b, steps=4); page.mouse.up()
+            drag((-8000, -30), (16000, 6060))                    # the sides fall in line with the home
+            page.click('#spDraw-part')
+            for x, d in ((-8000, 0), (-4000, 0), (-4000, 6000), (-8000, 6000), (-8000, 0)): tap(x, d)
+            page.click('#spDraw-part'); tap(9000, 1000); tap(10000, 1000); tap(9500, 1500)
+            page.keyboard.press('Backspace'); tap(9000, 2000); tap(9000, 1000)
+            page.keyboard.press('Delete')                        # a triangle, taken out again
+            page.click('#spUndo')
+            page.click('#spSave')
+            key = page.evaluate('all.sales_plan.key_plan')
+            self.assertEqual((key['unit'], len(key['parts']), len(key['parts'][1])), (m.outline, 2, 3))
+            self.assertEqual([[p[1] for p in key['floor']], len(key['floor'])], [[0, 0, 6000, 6000], 4])
+            expect(page.locator('#salesBadge')).to_have_text('Type B · Level 4')
+            got = built(page).floors[0]
+            self.assertEqual((got.sales.subtitle, got.sales.units, got.north, got.sales.key.unit), ('Type B · Level 4', 'imperial', 35, key['unit']))
+            salesplan.write(built(page), Path(folder), 'x')       # and the sheet can be made
+
+            page.click('#openSales')                             # a corner, a new corner, and the whole shape
+            page.locator('#spBoard').scroll_into_view_if_needed()
+            tap(4000, 3000)
+            drag((8000, 6000), (7000, 5000))
+            corner = page.evaluate("[...document.querySelectorAll('#spBoard [data-corner]')].map(e=>[+e.getAttribute('cx'),+e.getAttribute('cy')])")
+            self.assertTrue(any(abs(x - 7000) < 300 and abs(d - 5000) < 300 for x, d in corner), corner)
+            mid = page.evaluate("(e=>[+e.getAttribute('cx'),+e.getAttribute('cy')])(document.querySelector('#spBoard [data-mid=\"0\"]'))")
+            drag(mid, (mid[0], mid[1] + 1000))
+            self.assertEqual(page.locator('#spBoard [data-corner]').count(), len(m.outline) + 1)
+            page.click('#spUndo'); page.click('#spUndo')
+            page.select_option('#spUnits', 'both')
+            page.uncheck('#spKeyOn'); page.uncheck('#spNorthOn'); page.fill('#spSubtitle', '')
+            page.click('#spSave')
+            self.assertEqual(page.evaluate("['sales_plan' in all,'north' in all]"), [False, False])
+            self.assertEqual(page.evaluate('yaml()'), before)
+            page.click('#undo')
+            self.assertEqual(page.evaluate('all.sales_plan.key_plan'), key)
+            page.click('#undo')
+            self.assertEqual(page.evaluate('yaml()'), before)
+            page.close()
+
+            m, page = studio('projects/reef-house/plan.yaml')    # with floors it is one setting for them all
+            page.click('#openSales'); page.fill('#spSubtitle', 'House 4'); page.check('#spNorthOn'); page.fill('#spNorth', '10'); page.click('#spSave')
+            self.assertEqual([(f.sales.subtitle, f.north) for f in built(page).floors], [('House 4', 10)] * len(m.floors))
             self.assertEqual(errors, [])
             browser.close()
 

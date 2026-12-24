@@ -246,8 +246,10 @@ body[data-shows=ft] #cabRows>div,body[data-shows=ft] .cabLabels{grid-template-co
 #cabApply{background:#125754;color:white}
 #cabActions{position:sticky;bottom:0;background:white;padding:8px 0}
 #cabDialog .row{display:flex;gap:8px}
-#openDetails span,#openPhotos span{font-weight:500;font-size:12px}#openCosts,#openDetails,#openPhotos:not([hidden]){width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px;align-items:center;background:#ebf6f2;color:#105e54;min-height:44px;margin-bottom:8px}
+#openDetails span,#openPhotos span,#openSales span{font-weight:500;font-size:12px}#openCosts,#openSales,#openDetails,#openPhotos:not([hidden]){width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px;align-items:center;background:#ebf6f2;color:#105e54;min-height:44px;margin-bottom:8px}
 #costBadge{font-weight:500;font-size:12px}
+#salesDialog{width:min(640px,96vw)}#salesDialog h3{margin:16px 0 6px}#salesDialog .check{display:flex;align-items:center;gap:8px;margin:4px 0 8px}#salesDialog input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;flex:none}#spNorthRow{display:flex;align-items:center;gap:16px}#spNorthRow[hidden],#spKey[hidden]{display:none}#spDial{width:84px;height:84px;flex:none;cursor:grab;touch-action:none}
+#spBoard{display:block;width:100%;height:min(300px,42dvh);background:#f8fbfc;border:1px solid #c9d6dc;border-radius:8px;touch-action:none;margin:8px 0}#spTools,#spMore{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#spTools button[aria-pressed=true]{background:#e0f5ee;border-color:#007763}#spPrompt{color:#00675e;font-weight:600}#spWrong{color:#9b3d00;min-height:1.3em}
 #costDialog{width:min(670px,96vw);padding:0;font-variant-numeric:tabular-nums}
 #costHead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;position:sticky;top:0;background:#153e43;color:white;padding:16px}
 #costHead h2{margin:0;font-size:16px}
@@ -791,6 +793,7 @@ body[data-shows=ft] #cabRows>div,body[data-shows=ft] .cabLabels{grid-template-co
 <button id="openDesigns" aria-haspopup="dialog">Design options <span id="designBadge"></span></button>
 <button id="openDetails" aria-haspopup="dialog">Project details <span>Name, date, firm</span></button>
 <button id="openPhotos" aria-haspopup="dialog" hidden>Client photos <span>For the packet</span></button>
+<button id="openSales" aria-haspopup="dialog">Sales plan <span id="salesBadge"></span></button>
 <button id="openCosts" aria-haspopup="dialog">Project estimate <span id="costBadge"></span></button>
 <details id="commentsPanel"><summary>Client comments <span id="commentsBadge"></span></summary>
 <p id="commentsState" role="status"></p>
@@ -872,6 +875,27 @@ body[data-shows=ft] #cabRows>div,body[data-shows=ft] .cabLabels{grid-template-co
 </details></div></aside></main>
 <div id="planMenu" role="menu" aria-label="Plan commands" hidden></div>
 <div id="dropShade" hidden>Drop a floor plan or 3D model</div>
+<dialog id="salesDialog" aria-labelledby="salesTitle">
+<h2 id="salesTitle">Sales plan</h2>
+<p>The sheet for your client, in colour. <b>Build files</b> makes it with these settings.</p>
+<label>Line under the name<input id="spSubtitle" maxlength="120" placeholder="Type B · Level 4"></label>
+<label>Sizes and areas<select id="spUnits"><option value="both">Metric and imperial</option><option value="metric">Metric only</option><option value="imperial">Imperial only</option></select></label>
+<p id="spSample"></p>
+<h3>North</h3>
+<label class="check"><input id="spNorthOn" type="checkbox"> Show a north arrow</label>
+<div id="spNorthRow"><svg id="spDial" viewBox="0 0 100 100" role="img" aria-label="Which way north is on the plan. Drag to turn"><circle cx="50" cy="50" r="34" fill="#fff" stroke="#1f1f1d" stroke-width="2"/><g id="spNeedle"><path d="M50 22L61 70L50 61Z" fill="#fff" stroke="#1f1f1d" stroke-width="2"/><path d="M50 22L39 70L50 61Z" fill="#1f1f1d" stroke="#1f1f1d" stroke-width="2"/><text x="50" y="12" text-anchor="middle" font-size="13" font-weight="700" fill="#1f1f1d">N</text></g></svg>
+<label>Degrees from the top of the plan, clockwise<input id="spNorth" type="number" min="0" max="359" step="any"></label></div>
+<h3>Key plan</h3>
+<label class="check"><input id="spKeyOn" type="checkbox"> Show the whole floor of the building, small, with this home marked</label>
+<div id="spKey">
+<div id="spTools"><button id="spDraw-floor" type="button" aria-pressed="false">Whole floor</button><button id="spDraw-unit" type="button" aria-pressed="false">This home</button><button id="spDraw-part" type="button" aria-pressed="false">Another part</button></div>
+<svg id="spBoard" tabindex="0" role="application" aria-label="Key plan"></svg>
+<p id="spPrompt" role="status"></p>
+<div id="spMore"><button id="spUndo" type="button">Undo</button><button id="spDelete" type="button">Delete</button><button id="spOwn" type="button">Use my outline</button></div>
+</div>
+<p id="spWrong" role="alert"></p>
+<div class="row"><button id="spCancel" type="button">Cancel</button><button id="spSave" type="button">Save settings</button></div>
+</dialog>
 <dialog id="costDialog" aria-labelledby="costTitle">
 <div id="costHead" aria-live="polite"><div><h2 id="costTitle">Project estimate</h2><strong id="costAmount"></strong></div>
 <div><div id="costStatus"></div><div id="costBalance"></div></div></div>

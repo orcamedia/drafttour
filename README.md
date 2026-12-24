@@ -1986,6 +1986,9 @@ sheet at a round scale, for a listing or a sales sheet. Nothing has to be set fo
   sizes and areas (indoor rooms and balconies each with a total), a scale bar and your `disclaimer`.
 - With several floors there is a sheet for each, all at one scale.
 
+In Studio, choose **Sales plan** in the sidebar for the settings below. Turn the dial for north. For the key plan, start with the outline of your
+plan, then drag boxes or tap corners for the whole floor and for its other parts. **Build files** makes the sheet.
+
 Three settings are optional:
 
 ```yaml
