@@ -150,7 +150,8 @@ function groupFields(g){
   $('fields').innerHTML=row(button('rotate','Rotate'),button('duplicate','Duplicate'))+row(button('remove','Delete'))+(canSwap(g)?button('swapPiece','Swap for another…'):'')+
     '<small>Line up</small>'+row(button('line-left','Left'),button('line-centre','Centre'),button('line-right','Right'))+
     row(button('line-top','Top'),button('line-middle','Middle'),button('line-bottom','Bottom'))+
-    (g.length>2?'<small>Space evenly</small>'+row(button('space-across','Across'),button('space-down','Down')):'');
+    (g.length>2?'<small>Space evenly</small>'+row(button('space-across','Across'),button('space-down','Down')):'')+openingSetFields(g);
+  wireOpeningSets();
   $('rotate').onclick=rotateGroup;
   if($('swapPiece')) $('swapPiece').onclick=startSwap;
   $('duplicate').onclick=duplicateChosen;

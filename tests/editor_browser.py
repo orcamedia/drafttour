@@ -4906,6 +4906,162 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_opening_sets(self):
+        """A window is glass from floor to ceiling and a door a pair of leaves with a tick. Several windows or doors change together. With a door chosen, the usual door height of the floor and open doors in the tour are set."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            browser = launch(runtime)
+            errors = []
+            def opened(name):
+                editor.write(model.load(root / 'projects' / name / 'plan.yaml'), base / 'editor.html')
+                page = browser.new_page(viewport={'width': 1440, 'height': 900})
+                page.on('pageerror', errors.append)
+                page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
+                page.set_default_timeout(5000)
+                return page
+            def typed(field, text):
+                page.fill(field, text)
+                page.press(field, 'Tab')
+            def chose(*ids):                                # one object, or several together
+                page.evaluate('ids=>{pick(ids,ids.at(-1));selected=ids.at(-1);refresh();}', list(ids))
+            def built(name):
+                text = page.evaluate('planYaml()')
+                return text, model.parse(copy.deepcopy(yaml.safe_load(text)), root / 'projects' / name / 'plan.yaml')  # it still builds
+            page = opened('_starter')
+            hint, first = page.locator('#hint'), [800, 0, 2000, 150]
+            # one window: its heights have their fields already, and glass from floor to ceiling is a tick
+            chose('windows-0')
+            self.assertEqual(page.evaluate('[$("winSill").value,$("winHead").value,$("o-glazed").checked,!!$("o-sill"),!!$("o-double"),!!$("o-doorHeight")]'), ['900', '2100', False, False, False, False])
+            typed('#winSill', '300')
+            page.check('#o-glazed')                         # it has its own heights: what was typed goes
+            expect(hint).to_have_text('Window 1 · glass from 100 to 2500 mm above the floor')
+            self.assertEqual(page.evaluate('[(({id,...o})=>o)(plan.windows[0]),$("winSill").value,$("winHead").value,sceneObjects(false).windows[0].z1]'), [dict(at=first, glazed=True), '100', '2500', 2500])
+            page.uncheck('#o-glazed')
+            expect(hint).to_have_text('Window 1 · a window from 900 to 2100 mm above the floor')
+            self.assertEqual(page.evaluate('(({id,...o})=>o)(plan.windows[0])'), dict(at=first))
+            # several windows: a plain one, the glass one and another plain one
+            chose('windows-0', 'windows-1', 'windows-2')
+            expect(page.locator('#selection')).to_have_text('3 objects selected')
+            self.assertEqual(page.evaluate('[$("o-sill").value,$("o-sill").placeholder,$("o-head").value,$("o-glazed").indeterminate,!!$("line-left"),!!$("winSill")]'), ['', 'differs', '', True, True, False])
+            typed('#o-head', '2300')
+            expect(hint).to_have_text('3 windows · top at 2300 mm')
+            self.assertEqual(page.evaluate('[plan.windows.map(w=>w.head),$("o-head").value,$("o-sill").value,picked.length]'), [[2300, 2300, 2300, None], '2300', '', 3])
+            steps = page.evaluate('past.length')
+            for field, text, said in (('#o-sill', '2300', 'Window 1: The sill has to be below the top at 2300 mm'), ('#o-head', '2800', 'Window 1: The top cannot be above the ceiling at 2700 mm'),
+                                      ('#o-sill', '-10', 'Window 1: The sill cannot be below the floor'), ('#o-head', '', 'Use a number')):
+                typed(field, text)                          # one of them cannot take it, so none does
+                expect(hint).to_have_text(said)
+                self.assertEqual(page.evaluate('[plan.windows.map(w=>w.sill),plan.windows.map(w=>w.head),past.length]'), [[None, None, None, 1500], [2300, 2300, 2300, None], steps])
+            page.check('#o-glazed')
+            expect(hint).to_have_text('3 windows · glass from 100 to 2500 mm above the floor')
+            self.assertEqual(page.evaluate('plan.windows.slice(0,3).map(w=>[w.glazed,w.sill,w.head])'), [[True, None, None]] * 3)
+            page.click('#undo')
+            # one door: a pair of leaves
+            chose('doors-0')
+            door = dict(at=[4900, 1200, 5000, 1900], swing='right')
+            state = '[(({id,...o})=>o)(plan.doors[0]),$("o-double").checked,!!$("end"),$("doorGlass").value]'
+            self.assertEqual(page.evaluate(state), [dict(door, hinge='top'), False, True, 'wood'])
+            self.assertEqual(page.evaluate('[!!$("o-high"),$("o-doorHeight").value,$("o-doorHeight").labels[0].textContent,$("o-doorsOpen").checked]'), [False, '2100', 'Usual height', False])
+            page.check('#o-double')                         # a pair has no end to hang on, and stays of wood
+            expect(hint).to_have_text('Door 1 · two leaves')
+            self.assertEqual(page.evaluate(state), [dict(door, double=True, glass=False), True, False, 'wood'])
+            page.select_option('#doorGlass', 'clear')       # glass is what a pair is of anyway: the plan need not say it
+            page.uncheck('#o-double')
+            expect(hint).to_have_text('Door 1 · one leaf')
+            self.assertEqual(page.evaluate(state), [dict(door, hinge='top', glass=True), False, True, 'clear'])
+            page.select_option('#doorGlass', 'frosted')     # a kind of glass stays as written
+            page.check('#o-double')
+            self.assertEqual(page.evaluate(state), [dict(door, double=True, glass='frosted'), True, False, 'frosted'])
+            page.uncheck('#o-double')
+            page.select_option('#doorGlass', 'wood')
+            self.assertEqual(page.evaluate(state), [dict(door, hinge='top'), False, True, 'wood'])
+            page.select_option('#opens', 'panel')           # sliding panels are counted for one side or for both
+            page.select_option('#doorPanels', '3')
+            self.assertEqual(page.evaluate('plan.doors[0].panels'), 3)
+            page.check('#o-double')
+            expect(hint).to_have_text('Door 1 · two leaves · with the usual number of panels')
+            self.assertEqual(page.evaluate('[plan.doors[0].double,"panels" in plan.doors[0],"hinge" in plan.doors[0]]'), [True, False, False])
+            self.assertEqual(len(built('_starter')[1].doors[0].leaves), 4)
+            page.uncheck('#o-double')
+            page.select_option('#opens', '')
+            self.assertEqual(page.evaluate('(({id,...o})=>o)(plan.doors[0])'), dict(door, hinge='top'))
+            page.check('#doorPassage')                      # an opening without a door has no leaves to count
+            self.assertEqual(page.evaluate('[!!$("o-double"),!!$("o-doorHeight")]'), [False, True])
+            page.uncheck('#doorPassage')
+            # several doors: one leaf and the pair at the front
+            chose('doors-0', 'doors-2')
+            self.assertEqual(page.evaluate('[$("o-double").indeterminate,$("o-high").value,!!$("o-doorHeight"),!!$("doorHigh")]'), [True, '2100', False, False])
+            typed('#o-high', '2300')
+            expect(hint).to_have_text('2 doors · 2300 mm high')
+            self.assertEqual(page.evaluate('plan.doors.map(d=>d.height)'), [2300, None, 2300])
+            typed('#o-high', '1700')
+            expect(hint).to_have_text('The height must be from 1800 mm to the ceiling at 2700 mm')
+            typed('#o-high', '2100')                        # the usual height need not be written
+            self.assertEqual(page.evaluate('plan.doors.map(d=>"height" in d)'), [False, False, False])
+            page.check('#o-double')
+            expect(hint).to_have_text('2 doors · two leaves')
+            self.assertEqual(page.evaluate('plan.doors.map(d=>[!!d.double,d.hinge])'), [[True, None], [False, 'top'], [True, None]])
+            page.click('#undo')
+            # with one door chosen: the usual height of the doors on its floor, and whether they start open
+            chose('doors-2')
+            typed('#doorHigh', '2250')                      # this door has a height of its own
+            for text, said in (('1700', 'The usual door height must be from 1800 mm to the ceiling at 2700 mm'), ('3000', 'The usual door height must be from 1800 mm to the ceiling at 2700 mm'), ('', 'Use a number')):
+                typed('#o-doorHeight', text)
+                expect(hint).to_have_text(said)
+                self.assertEqual(page.evaluate('[plan.door_height,M.doorH,$("o-doorHeight").value]'), [2100, 2100, '2100'])
+            page.evaluate('edit(()=>{plan.windows[3].sill=1900;})')
+            chose('doors-2')
+            typed('#o-doorHeight', '1850')                  # a window without a top height reaches as high as the doors
+            expect(hint).to_have_text('Window 4 has its sill at 1900 mm and no top height. Give it one first')
+            page.click('#undo')
+            chose('doors-2')
+            steps = page.evaluate('past.length')
+            typed('#o-doorHeight', '2400')
+            expect(hint).to_have_text('The doors are now 2400 mm high, but for 1 with a height of its own · 1 window reaches as high')
+            self.assertEqual(page.evaluate('[plan.door_height,M.doorH,sceneObjects(false).windows[3].z1,$("doorHigh").value,past.length]'), [2400, 2400, 2400, '2250', steps + 1])
+            chose('doors-0')
+            self.assertEqual(page.evaluate('$("doorHigh").value'), '2400')
+            page.click('#undo')                             # the floor in 3D follows the plan back
+            self.assertEqual(page.evaluate('[plan.door_height,M.doorH,sceneObjects(false).windows[3].z1]'), [2100, 2100, 2100])
+            page.click('#redo')
+            self.assertEqual(page.evaluate('[plan.door_height,M.doorH]'), [2400, 2400])
+            chose('doors-2')
+            page.check('#o-doorsOpen')
+            expect(hint).to_have_text('In the tour the doors start open')
+            self.assertEqual(page.evaluate('[all.doors_open,M.doorsOpen,$("o-doorsOpen").checked]'), [True, True, True])
+            self.assertEqual(page.evaluate('[tourData().floors[0].doorH,tourData().floors[0].doorsOpen]'), [2400, True])    # the tour made here has both
+            text, made = built('_starter')
+            self.assertIn('doors_open: true\n', text)
+            self.assertIn('ceiling: 2700\n\ndoor_height: 2400\n', text)    # in the place it had
+            self.assertEqual([made.door_height, made.doors_open, [(w.sill, w.head) for w in made.windows]], [2400, True, [(900, 2300), (100, 2300), (900, 2300), (1500, 2400)]])
+            page.uncheck('#o-doorsOpen')
+            expect(hint).to_have_text('In the tour the doors start closed')
+            self.assertEqual(page.evaluate('["doors_open" in all,"doorsOpen" in M]'), [False, False])
+            self.assertNotIn('doors_open', page.evaluate('planYaml()'))
+            page.select_option('#rulerUnits', 'ft')          # lengths are shown and typed in feet and inches, and kept in mm
+            chose('doors-0', 'doors-2')
+            typed('#o-high', "7' 6\"")
+            expect(hint).to_have_text('2 doors · 7\' 6" high')
+            self.assertEqual(page.evaluate('[plan.doors[0].height,plan.doors[2].height,$("o-high").value]'), [2286, 2286, '2286'])
+            page.close()
+
+            page = opened('reef-house')                     # two floors: the usual height is that of the doors on one of them
+            hint = page.locator('#hint')
+            chose('windows-0')                              # glass on a wall at an angle
+            self.assertEqual(page.evaluate('[$("winSill").value,$("winHead").value,$("o-glazed").checked]'), ['100', '2500', True])
+            chose('doors-1')
+            self.assertEqual(page.evaluate('[$("o-doorHeight").labels[0].textContent,$("o-doorsOpen").labels[0].textContent.trim()]'),
+                             ['Usual height on this floor', 'Start open in the tour, on every floor'])
+            typed('#o-doorHeight', '2300')
+            expect(hint).to_have_text('The doors on this floor are now 2300 mm high · 4 windows reach as high')
+            self.assertEqual(page.evaluate('[all.door_height,all.floors.map(f=>f.door_height),models.map(m=>m.doorH)]'), [None, [2300, None], [2300, 2100]])
+            text, made = built('reef-house')
+            self.assertEqual([f.door_height for f in made.floors], [2300, 2100])
+            self.assertIn('    door_height: 2300\n', text)
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_room_details(self):
         """A room is renamed, given a short name and given tiles in the Rooms panel."""
         root = Path(__file__).resolve().parents[1]
