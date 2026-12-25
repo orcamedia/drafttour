@@ -1376,7 +1376,7 @@ def read(path, units=None, override=None, doc=None):
     if raw.failed:
         warn.append('Damaged objects were skipped: ' + ', '.join(f'{n} {t}' for t, n in raw.failed.items()) + '.')
     drawn = {q.layer for q in raw.segs}
-    if len(drawn) == 1 and not raw.wide and not any(s.kind == 'wall' for s in raw.segs) and not {q.lower() for q in drawn} & set(override):
+    if len(drawn) == 1 and len(raw.segs) >= 8 and not raw.wide and not any(s.kind == 'wall' for s in raw.segs) and not {q.lower() for q in drawn} & set(override):
         override[min(drawn).lower()] = 'wall'               # nothing else can hold the walls
         raw = collect(doc, override)
         warn.append(f'Everything is drawn on one layer, "{min(drawn)}". Walls, doors and windows were told apart by their shape, so check them.')
