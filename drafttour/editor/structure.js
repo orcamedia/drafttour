@@ -217,11 +217,11 @@ function structPaint(){
   if(type==='column'&&hover){const [a,b,c,d]=columnBox([...hover,...columnLast]);shape=`<rect x="${a}" y="${b}" width="${c-a}" height="${d-b}"/>`;said=showLength(c-a)+' × '+lengthText(d-b);}
   else if(type==='rects'&&all.length===2){const [a,b,c,d]=bounds(all);shape=`<rect x="${a}" y="${b}" width="${c-a}" height="${d-b}"/>`;said=showLength(tenth(c-a))+' × '+lengthText(tenth(d-b));}
   else if(type==='arcs'&&all.length===3) shape=`<path fill="none" d="${arcPath(arcThrough(all))}"/>`;
-  else if(all.length>1&&type!=='surround'){shape=`<polyline fill="${type==='cladding'?'#00796922':'none'}" points="${all.join(' ')}"/>`;said=lengthText(tenth(gapTo(all.at(-2),all.at(-1))));}
+  else if(all.length>1&&type!=='surround'){shape=`<polyline fill="${type==='cladding'?'#8a523622':'none'}" points="${all.join(' ')}"/>`;said=lengthText(tenth(gapTo(all.at(-2),all.at(-1))));}
   const at=all.at(-1);
-  ink.innerHTML=`<g fill="#00796922" stroke="#007969" stroke-width="${2*px}">${shape}${points.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${5*px}" fill="white"/>`).join('')}</g>`+
+  ink.innerHTML=`<g fill="#8a523622" stroke="#8a5236" stroke-width="${2*px}">${shape}${points.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${5*px}" fill="white"/>`).join('')}</g>`+
     (hover&&type!=='surround'?`<path stroke="#ae4800" stroke-width="${2*px}" d="M${hover[0]-10*px} ${hover[1]}h${20*px}M${hover[0]} ${hover[1]-10*px}v${20*px}"/>`:'')+
-    (said?`<text x="${at[0]}" y="${at[1]-16*px}" text-anchor="middle" font-family="Menlo,monospace" font-size="${13*px}" fill="#005f55" stroke="white" stroke-width="${4*px}" paint-order="stroke">${said}</text>`:'');
+    (said?`<text x="${at[0]}" y="${at[1]-16*px}" text-anchor="middle" font-family="Menlo,monospace" font-size="${13*px}" fill="#6f4a37" stroke="white" stroke-width="${4*px}" paint-order="stroke">${said}</text>`:'');
 }
 
 // ---------- on the plan
@@ -233,9 +233,9 @@ function structInk(){                                             // on every la
     (plan.hoods||[]).map(({at:[a,b,c,d]})=>`<g stroke="#4f4a45" stroke-width="12">${rect([a,b,c,d])}${c-a>120&&d-b>120?rect([a+50,b+50,c-50,d-50]):''}</g>`).join('')+'</g>';
 }
 function structOverlay(px){
-  const dot=(p,key,cursor,small)=>`<circle data-handle="${key}" cx="${p[0]}" cy="${p[1]}" r="${(small?4:6)*px}" fill="${small?'#007462':'white'}" stroke="#007462" stroke-width="${2*px}" style="cursor:${cursor}"/>`;
+  const dot=(p,key,cursor,small)=>`<circle data-handle="${key}" cx="${p[0]}" cy="${p[1]}" r="${(small?4:6)*px}" fill="${small?'#8a5236':'white'}" stroke="#8a5236" stroke-width="${2*px}" style="cursor:${cursor}"/>`;
   return structEntries().sort((a,b)=>Number(a.id===selected)-Number(b.id===selected)).map(o=>{
-    const active=o.id===selected, color=active?'#007462':'#366388', v=o.value, open=o.kind==='lines'||o.kind==='arcs';
+    const active=o.id===selected, color=active?'#8a5236':'#6b635a', v=o.value, open=o.kind==='lines'||o.kind==='arcs';
     let d='', handles='';
     if(o.kind==='cladding'){
       d='M'+v.map(p=>p.join(' ')).join('L')+'Z';

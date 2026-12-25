@@ -19,7 +19,7 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 import yaml
 
-from . import bake, check, collection, design, dxf, editor, firm, jobs, model, models, output, packs, pdf, pdf_lines, photos, places, render, serve, sizes, team, web, workspace
+from . import bake, brand, check, collection, design, dxf, editor, firm, jobs, model, models, output, packs, pdf, pdf_lines, photos, places, render, serve, sizes, team, web, workspace
 
 
 class StudioError(Exception):
@@ -532,7 +532,7 @@ class Desk:
         except collection.LibraryError:
             models_ = None                                 # the Library screen says what is wrong
         data = json.dumps(dict(team=name, firm=firm.public(profile), firmError=wrong, token=self.token, projects=rows, folder=short(self.shelf.own), left=len(self.shelf.left()), library=models_)).replace('<', r'\u003c')
-        return (Path(__file__).parent / 'editor/home.html').read_text(encoding='utf-8').replace('/*logo*/', (Path(__file__).parent / 'editor/logo.js').read_text(encoding='utf-8')).replace('/*data*/', data).encode()
+        return brand.studio((Path(__file__).parent / 'editor/home.html').read_text(encoding='utf-8')).replace('/*logo*/', (Path(__file__).parent / 'editor/logo.js').read_text(encoding='utf-8')).replace('/*data*/', data).encode()
 
     def mine(self):
         """The person's own projects, the last changed first: (what the start screen says of it, its folder)."""
@@ -555,7 +555,7 @@ class Desk:
         data = json.dumps(dict(team=name, token=self.token, folder=short(self.shelf.library), collections=short(packs.folder()), takes=[kind[1:] for kind in collection.formats()], error=wrong, uses=uses,
                                models={key: {f: entry[f] for f in shown if f in entry} for key, entry in listed.items()})).replace('<', r'\u003c')
         base = Path(__file__).parent
-        page = (base / 'editor/library.html').read_text(encoding='utf-8')
+        page = brand.studio((base / 'editor/library.html').read_text(encoding='utf-8'))
         for mark, text in ('/*three*/', (base / 'vendor/three.min.js').read_text(encoding='utf-8')), ('/*things*/', (base / 'viewer/things.js').read_text(encoding='utf-8')), ('/*units*/', (base / 'editor/units.js').read_text(encoding='utf-8')), ('/*data*/', data):
             page = page.replace(mark, text.replace('</script', r'<\/script'))
         return page.encode()

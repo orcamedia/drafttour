@@ -771,11 +771,11 @@ rail runs across under it, and the inspector and the panel follow. In a low wind
 lower still they show their pictures alone; point at one for its name.
 
 The editor is close to black and white, on the tour's warm black and paper, in a light and a dark mode. What is chosen or
-pressed is ink, not a colour; walnut is kept for the mark in the bar at the top and for the ring that shows where the
-keyboard is. The editor follows the computer; **Dark** or **Light** at the foot of the tool rail changes it, and the choice
-is kept for the next visit. The drawing board stays paper in both modes: a plan is drawn in ink. The colours are tokens at
-the top of the editor's stylesheet, each with a light and a dark value. After adding styles with plain colours,
-`python tools/retone.py drafttour/editor/index.html` moves them onto the tokens.
+pressed is ink, not a colour; walnut is kept for the logo in the bar at the top, for what is selected on the plan and for
+the ring that shows where the keyboard is. The editor follows the computer; **Dark** or **Light** at the foot of the tool rail changes it, and the choice
+is kept for the next visit, also on the Projects, Library and sign-in screens. The drawing board stays paper in both modes: a plan is drawn in ink. The colours are tokens at
+the top of each page's stylesheet, each with a light and a dark value. After adding styles with plain colours,
+`python tools/retone.py drafttour/editor/index.html` moves them onto the tokens; it takes `home.html`, `library.html` and `login.html` as well.
 
 To work on several objects at once, hold Shift and click each one, or hold Shift and drag a box over open floor: drawn to
 the right it takes what lies inside it, drawn to the left also what it touches. Ctrl+A selects everything on the floor.

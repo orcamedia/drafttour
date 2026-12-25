@@ -85,7 +85,7 @@ function handlesOf(o){ // the places to drag, each with its name
 }
 function shapeHandles(o){
   const px=1/drawing.getScreenCTM().a;
-  return '<g>'+handlesOf(o).map(([key,x,y])=>`<circle data-handle="${key}" cx="${x}" cy="${y}" r="${(key[0]==='g'?5:7)*px}" fill="${key[0]==='g'?'#d3f3ec':'white'}" stroke="#007462" stroke-width="${2*px}" style="cursor:move"/>`).join('')+'</g>';
+  return '<g>'+handlesOf(o).map(([key,x,y])=>`<circle data-handle="${key}" cx="${x}" cy="${y}" r="${(key[0]==='g'?5:7)*px}" fill="${key[0]==='g'?'#f0e4db':'white'}" stroke="#8a5236" stroke-width="${2*px}" style="cursor:move"/>`).join('')+'</g>';
 }
 
 // The nearest point on the middle line of another wall, to join an end to it.

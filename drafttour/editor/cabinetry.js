@@ -259,7 +259,7 @@ function setupCabinetry(){
   function planView(){ // the whole kitchen from above, with the run on screen marked
     const obj=built(),long_=isle()?+depth.value:+long.value,run={...obj,...rowOf(obj,+width.value,long_),w:+width.value,l:long_},q=cabinetLegs(run).find(q=>q.side===side);
     const [w,l]=q.turn%2?[q.l,q.w]:[q.w,q.l];
-    return '<svg aria-hidden="true" viewBox="'+[-run.w/2-40,-run.l/2-40,run.w+80,run.l+80].join(' ')+'" stroke="#446273" stroke-width="18"><path fill="#fff" d="'+cabinetOutline(run)+'"/><rect fill="#bfe0d6" x="'+(q.x-w/2)+'" y="'+(q.z-l/2)+'" width="'+w+'" height="'+l+'"/><path fill="none" d="'+cabinetPlan(run)+'"/></svg>';
+    return '<svg aria-hidden="true" viewBox="'+[-run.w/2-40,-run.l/2-40,run.w+80,run.l+80].join(' ')+'" stroke="#5b554d" stroke-width="18"><path fill="#fff" d="'+cabinetOutline(run)+'"/><rect fill="#e3cdbc" x="'+(q.x-w/2)+'" y="'+(q.z-l/2)+'" width="'+w+'" height="'+l+'"/><path fill="none" d="'+cabinetPlan(run)+'"/></svg>';
   }
   function built(){ // the settings of the plan that the designer decides
     const high=+top.value,run=bays=>{

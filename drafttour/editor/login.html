@@ -1,14 +1,20 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DraftTour · Sign in</title>
-<style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;background:#edf2f6;color:#172f42;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-form{width:min(380px,100%);background:white;border:1px solid #d5dfe5;border-radius:14px;padding:26px}
-strong{font:bold 24px Avenir,Arial;letter-spacing:-1px}strong span{color:#0a8a79}
-label{display:block;margin-top:16px;font-size:13px;color:#50677a}input{display:block;width:100%;margin-top:4px;font:16px inherit;font-size:16px;color:#172f42;border:1px solid #cdd8df;border-radius:7px;padding:10px 14px;min-height:44px}
-small{display:block;margin-top:4px}button{width:100%;margin-top:20px;font:inherit;font-weight:600;min-height:44px;border:0;border-radius:7px;background:#105e57;color:white;cursor:pointer}button:hover{background:#0b4a44}
-:focus-visible{outline:3px solid #168978;outline-offset:2px}p{margin:14px 0 0;color:#ac2d19}p:empty{display:none}
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%231d1b19'/%3E%3Cg transform='translate(17 17) scale(.66)'%3E%3Cpath fill='%23f8f7f4' d='M12 36V8H48A42 42 0 0 1 48 92H12V74H24V80H48A30 30 0 0 0 48 20H24V36Z'/%3E%3Cpath fill='%23b98a6c' d='M12 36H56V42H12Z'/%3E%3Cpath fill='none' stroke='%23b98a6c' stroke-width='4' d='M54 41V42A30 30 0 0 1 24 72'/%3E%3C/g%3E%3C/svg%3E">
+<script>try{const t=localStorage.getItem("drafttour-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
+<style>/* tokens: made by the palette script */
+:root{--sand-100:#ffffff;--sand-97:#f8f7f4;--sand-88:#e3e1de;--sand-85:#dddbd6;--sand-40:#6c6760;--sand-11:#1d1b19;--walnut-50:#b2754d;--walnut-33:#6f4a37;--hue-ac2d19:#ac2d19;}
+@supports (color:light-dark(#fff,#000)){:root{color-scheme:light dark;--sand-100:light-dark(#ffffff,#282522);--sand-97:light-dark(#f8f7f4,#1d1b19);--sand-88:light-dark(#e3e1de,#3a3631);--sand-85:light-dark(#dddbd6,#443f39);--sand-40:light-dark(#6c6760,#aaa39a);--sand-11:light-dark(#1d1b19,#f3f0ea);--walnut-50:light-dark(#b2754d,#9b6c4b);--walnut-33:light-dark(#6f4a37,#cfa587);--hue-ac2d19:light-dark(#ac2d19,#db7f70);}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}}
+/* end of tokens */
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;background:var(--sand-97);color:var(--sand-11);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+form{width:min(380px,100%);background:var(--sand-100);border:1px solid var(--sand-88);border-radius:14px;padding:26px}
+.logo{flex:none;line-height:0}.logo svg{height:25px;width:auto}.logo{--wood:var(--walnut-33)}.logo svg{height:30px}
+label{display:block;margin-top:16px;font-size:13px;color:var(--sand-40)}input{background:var(--sand-100);display:block;width:100%;margin-top:4px;font:16px inherit;font-size:16px;color:var(--sand-11);border:1px solid var(--sand-85);border-radius:7px;padding:10px 14px;min-height:44px}
+small{display:block;margin-top:4px}button{width:100%;margin-top:20px;font:inherit;font-weight:600;min-height:44px;border:0;border-radius:7px;background:var(--sand-11);color:var(--sand-100);cursor:pointer}button:hover{background:var(--sand-11)}
+:focus-visible{outline:3px solid var(--walnut-50);outline-offset:2px}p{margin:14px 0 0;color:var(--hue-ac2d19)}p:empty{display:none}
 </style></head><body>
-<form method="post" action="/login"><strong>draft<span>tour</span></strong>
+<form method="post" action="/login"><strong class="logo"><!--logo--></strong>
 <input type="hidden" name="to" value="{{to}}">
 <label>Your name<input name="name" value="{{name}}" maxlength="40" required autocomplete="name" autofocus><small>Others see it while you edit a project.</small></label>
 <label>Team password<input name="password" type="password" required autocomplete="current-password"></label>

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import yaml
 
-from . import cabinets, firm, model, models, packs, parametric, railings, wall_finishes, walllights, web, workspace
+from . import brand, cabinets, firm, model, models, packs, parametric, railings, wall_finishes, walllights, web, workspace
 from .symbols import SYMBOLS, svg
 
 HERE = Path(__file__).parent
@@ -73,6 +73,6 @@ def write(m, out, studio=None, home=None, profile=None):
              (HERE / 'viewer/finishes.js').read_text(encoding='utf-8'), (HERE / 'viewer/things.js').read_text(encoding='utf-8'),
              'const DATA=' + json.dumps(data, default=str, allow_nan=False).replace('<', r'\u003c')[:-1] + ',"library":' + models.script(library) + '};',
              *(file.read_text(encoding='utf-8') for _, file in scripts())]
-    page = (EDITOR / 'index.html').read_text(encoding='utf-8')
+    page = brand.studio((EDITOR / 'index.html').read_text(encoding='utf-8'))
     page = page.replace('<!--scripts-->', ''.join('<script>' + part.replace('</script', r'<\/script') + '</script>' for part in parts))
     out.write_text(page, encoding='utf-8')

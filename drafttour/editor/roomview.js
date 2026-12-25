@@ -157,7 +157,7 @@ function roomHint(){
 
 // ---------- on the plan. Every room shows what the aspect is about, and the selected one can be dragged
 function roomMarks(o,active,px){
-  const room=o.room, color=active?MARK_INK:'#366388', see=active?1:.55;
+  const room=o.room, color=active?MARK_INK:'#6b635a', see=active?1:.55;
   const grip=(key,shape,text)=>`<${shape} data-handle="${key}" fill="white" stroke="${MARK_INK}" stroke-width="${2*px}" style="cursor:move"><title>${text}</title></${shape.split(' ')[0]}>`;
   const ring=(key,[x,y],text)=>grip(key,`circle cx="${x}" cy="${y}" r="${6*px}"`,text);
   const ray=(p,q,dash)=>`<path d="M${p}L${q}" stroke="${color}" stroke-width="${1.5*px}" opacity="${see}"${dash?` stroke-dasharray="${5*px} ${4*px}"`:''} pointer-events="none"/>`;
