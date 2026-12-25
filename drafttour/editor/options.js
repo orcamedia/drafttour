@@ -55,7 +55,7 @@ function designView(doc,scenes,index){
       .map(([k,v])=>`<span><i style="background:${v}"></i>${k}</span>`).join('');
     return {outline:M.outline,rooms,estimate,swatches,items:plan.items?.length||0,
       structure:structureSymbols()+liftSymbols(),
-      objects:objects.map(o=>({key:o.key+':'+JSON.stringify(o.obj),svg:symbol(o)}))};
+      objects:objects.map(o=>({key:o.key+':'+JSON.stringify(Array.isArray(o.obj)?o.obj:{...o.obj,id:undefined}),svg:symbol(o)}))};
   }finally{({all,models,plan,M,floor}=previous);}
 }
 function designCard(label,view,other,w,h,highlight){

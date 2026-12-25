@@ -978,30 +978,36 @@ in Studio, not in an editor file opened from disk.
 What you choose here is remembered on this computer for each project. It is not in the plan. The targets are planning guidance, not
 the building rules of your country. To compare layouts, or to have new ones proposed, use [the review skill](#ask-an-ai-assistant-to-lay-out-rooms).
 
-### Ids of walls, doors and windows
+### Ids of objects
 
-Each wall, door and window has an `id`, such as `door-4k9x2m`. It is the object's name for as long as it is in the plan.
+Each wall, door, window, partition, piece of furniture and room has an `id`, such as `door-4k9x2m`. It is the object's name for as long as it is in the plan.
 Moving it, changing the order of the list, undo and redo, saving and opening again all leave it as it is. A copy gets an id
 of its own. When a wall is split, the first part keeps the wall's id and the second gets a new one. When two walls are
-joined, the id of the selected one stays. A design option made with **Duplicate & edit** has the same objects under the
-same ids, so one door can be found in every option. Rooms, furniture and the other kinds have no ids yet.
+joined, the id of the selected one stays. A piece put in the place of another with **Swap** keeps the id, and so does a room
+that gets another name or shape. A design option made with **Duplicate & edit** has the same objects under the
+same ids, so one door can be found in every option. The other kinds, such as stairs, dimensions, services and ceiling lights, have no ids yet.
 
 A plan without ids gets them when the editor opens it. They are written when you save or export, not before, and from then
 on they stay. Ids change nothing in what is built: the tour of a plan with ids is the same file, byte for byte.
 
-    schema: 2
+    schema: 3
     walls:
       - {at: [0, 0, 8000, 150], id: wall-7h6id6}
       - {path: [[4950, 150], [4950, 5850]], thickness: 100, bow: -900, id: wall-umfg3d}
     doors:
       - {at: [4900, 1200, 5000, 1900], swing: right, hinge: top, id: front-door}
+    items:
+      - {type: sofa, at: [500, 600, 2700, 1500], id: item-p3v8qa}
+    rooms:
+      - {name: Living, rects: [[150, 150, 4900, 5850]], id: room-c27hzd}
 
 A straight wall with an id is written with `at`, its rectangle. Without an id it stays a list of four numbers, and both read
 the same. In a plan you write by hand, ids are optional and you can choose your own: 1 to 40 lower-case letters, digits, `-`
 or `_`, starting with a letter or a digit. If two objects have the same id, as after copying a line, the second counts as a
 copy without an id of its own. The build says which one, and Studio gives it an id when it saves.
 
-`schema` is the version of the plan's format. A plan without it is version 1 and opens as before. Version 2 has ids. A plan
+`schema` is the version of the plan's format. A plan without it is version 1 and opens as before. Version 2 has ids for walls, doors and
+windows, version 3 for partitions, furniture and rooms too. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it.
 
 ### Draw straight on the plan
@@ -1959,7 +1965,7 @@ from disk do not save by themselves, and the browser still warns before you leav
 **Save** (Cmd+S or Ctrl+S) does it now. Saving checks the plan and writes it to `plan.yaml` in the project folder:
 
 - Comments stay with every setting you did not change. Comments inside a changed list, such as `walls`, are lost. In a plan
-  with several floors, `floors` counts as one setting.
+  with several floors, `floors` counts as one setting. The [ids](#ids-of-objects) that a plan gets at its first save are put into your text, and the comments stay.
 - The version before each save goes into `backups/` in the project folder. The first one and the last 20 are kept. While
   Studio saves by itself, one version every ten minutes goes there, and so does the last one you saved yourself, until 20 newer ones have followed.
   **Earlier versions**, under **Project** in the panel, lists them with the time, a small picture and what is different now.

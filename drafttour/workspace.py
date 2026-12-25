@@ -84,8 +84,38 @@ def blocks(text):
     return ''.join(lines[:above[0]]), parts, ''.join(lines[above[-1]:])
 
 
+def named(body, was, want):
+    """The text of a setting with the ids written into it, when they are all that is new. None if something else changed."""
+    marks = []
+
+    def walk(node, a, b):
+        if json.dumps(a, default=str) == json.dumps(b, default=str): return True
+        flow = getattr(node, 'flow_style', False)
+        name = lambda: b['id'] if yaml.safe_load(b['id']) == b['id'] else json.dumps(b['id'])
+        if isinstance(a, list) and isinstance(b, dict):    # a straight wall: [left, top, right, bottom]
+            if not flow or set(b) != {'at', 'id'} or a != b['at']: return False
+            marks.extend([(node.start_mark.index, '{at: '), (node.end_mark.index, f', id: {name()}}}')])
+            return True
+        if isinstance(a, list) and isinstance(b, list):
+            return isinstance(node, yaml.SequenceNode) and len(a) == len(b) == len(node.value) and all(walk(*q) for q in zip(node.value, a, b))
+        if not isinstance(a, dict) or not isinstance(b, dict) or not isinstance(node, yaml.MappingNode) or not node.value or set(b) - set(a) - {'id'} or set(a) - set(b):
+            return False
+        if 'id' not in a and 'id' in b:
+            if not isinstance(b['id'], str): return False
+            marks.append((node.end_mark.index - 1, f', id: {name()}') if flow else (node.start_mark.index, f'id: {name()}\n' + ' ' * node.start_mark.column))
+        return all(k.value in a and walk(v, a[k.value], b[k.value]) for k, v in node.value)
+
+    try:
+        if not walk(yaml.compose(body, yaml.SafeLoader).value[0][1], was, want): return None
+        for at, words in sorted(marks, reverse=True):
+            body = body[:at] + words + body[at:]
+        return body if list(yaml.safe_load(body).values()) == [want] else None
+    except (yaml.YAMLError, AttributeError, IndexError, TypeError, ValueError):
+        return None                                        # such as a name for something in another part of the plan
+
+
 def merge(old, new):
-    """The new plan, with the old text of every setting that did not change."""
+    """The new plan, with the old text of every setting that did not change, or that only got ids."""
     want = model.read_yaml(new)
     try:
         was = model.read_yaml(old)
@@ -97,7 +127,7 @@ def merge(old, new):
         out, done = [a[0]], set()
         for key, lead, body in a[1]:
             if key in fresh:
-                out += [lead, body if same(key) else fresh[key]]
+                out += [lead, body if same(key) else named(body, was[key], want[key]) or fresh[key]]
                 done.add(key)
         for key, _, body in b[1]:
             if key not in done:
