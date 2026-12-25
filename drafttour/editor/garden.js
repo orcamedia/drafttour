@@ -23,7 +23,6 @@ function mirroredOutside(o,m){                                     // m: from mi
   return {...o,...roof,...(o.plot?{plot:typeof o.plot[0]==='number'?m.box(o.plot):o.plot.map(m.point)}:{}),...(o.areas?{areas:each(o.areas)}:{}),...(o.plants?{plants:each(o.plants)}:{}),...pools,
     ...(o.fence?.gates?{fence:{...o.fence,gates:each(o.fence.gates)}}:{}),...(o.walls?.rotation?{walls:{...o.walls,...mirroredRotation(o.walls)}}:{})};
 }
-const boxRing=([a,b,c,d])=>[[a,b],[c,b],[c,d],[a,d]];
 function poolRing(p){                                              // the edge of its water, as pool_shape() in outside.py
   if(p.shape) return p.shape;
   const [a,b,c,d]=p.at, form=p.form||'rectangle';
