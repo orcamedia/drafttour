@@ -10,15 +10,15 @@ from ezdxf.addons.drawing.matplotlib import MatplotlibBackend
 from ezdxf.addons.drawing.config import BackgroundPolicy, Configuration
 from ezdxf.fonts import fonts
 from ezdxf.enums import TextEntityAlignment as TA
-from . import brand, cabinets, curtains, lifts, railings, showers, stairs, wall_finishes
+from . import brand, cabinets, curtains, lifts, openinglist, openings, railings, showers, stairs, wall_finishes
 from .model import EXPOSED, LED, SERVICES, ft_in, polys
 from .models import LIBRARY
 from .symbols import SYMBOLS
 
 SCALES = [10, 20, 25, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500]
 LAYERS = [('A-WALL', 7, 35), ('A-WALL-FILL', 8, 0), ('A-COLUMN', 134, 30), ('A-COLUMN-GRID', 1, 9), ('A-DOOR', 32, 25),
-          ('A-DOOR-SWING', 1, 13), ('A-WINDOW', 150, 18), ('A-CURTAIN', 9, 13), ('A-EXT-FEATURE', 42, 18), ('A-PARTITION', 7, 18), ('A-RAILING', 7, 18), ('A-FIXTURE', 1, 18),
-          ('A-JOINERY', 8, 18), ('A-WALL-FINISH', 30, 30), ('A-STAIR', 8, 18), ('A-FURNITURE', 8, 18), ('A-WORKSTATION', 94, 20), ('A-CONTEXT', 9, 13), ('A-TEXT', 7, 18),
+          ('A-DOOR-SWING', 1, 13), ('A-WINDOW', 150, 18), ('A-SASH', 150, 9), ('A-OVERHEAD', 8, 13), ('A-CURTAIN', 9, 13), ('A-EXT-FEATURE', 42, 18), ('A-PARTITION', 7, 18), ('A-RAILING', 7, 18), ('A-FIXTURE', 1, 18),
+          ('A-JOINERY', 8, 18), ('A-WALL-FINISH', 30, 30), ('A-OPENING-MARK', 7, 13), ('A-STAIR', 8, 18), ('A-FURNITURE', 8, 18), ('A-WORKSTATION', 94, 20), ('A-CONTEXT', 9, 13), ('A-TEXT', 7, 18),
           ('A-DIM', 8, 13), ('S-TITLE', 7, 35), ('S-VIEWPORT', 9, 0)]
 VW, VH = 302, 277                                        # drawing area on the A3 sheet, mm
 
@@ -54,6 +54,10 @@ def draw(m, out, stem, scale=None):
     def line(a, b, c, e, layer):
         msp.add_line(P(a, b), P(c, e), dxfattribs={'layer': layer})
 
+    def dashes(a, b, c, e, layer):
+        n = max(1, round((math.hypot(c - a, e - b) + 60) / 160)); at = lambda t: (a + (c - a) * t, b + (e - b) * t)
+        for i in range(n): line(*at(i / (n - .375)), *at(min(1, (i + .625) / (n - .375))), layer)
+
     def ring(pts, layer, close=True):
         msp.add_lwpolyline([P(*p) for p in pts], close=close, dxfattribs={'layer': layer})
 
@@ -73,10 +77,15 @@ def draw(m, out, stem, scale=None):
         pose = w.pose
         a, b, c, e = w.at
         rect(a, b, c, e, 'A-WINDOW')
+        if w.hatch: continue                               # only an opening: the wall below it, without glass
         u0, u1, s0, s1 = (b, e, a, c) if w.v else (a, c, b, e)
         along = lambda s, p, q: line(s, p, s, q, 'A-WINDOW') if w.v else line(p, s, q, s, 'A-WINDOW')
         cross = lambda u: line(s0, u, s1, u, 'A-WINDOW') if w.v else line(u, s0, u, s1, 'A-WINDOW')
-        if w.glazed:
+        if w.design:
+            glass, moves = openings.lines(w)
+            for l in glass: ring(l, 'A-WINDOW', False)
+            for l in moves: ring(l, 'A-SASH', False)
+        elif w.glazed:
             for f in (1 / 3, 2 / 3):
                 along(s0 + (s1 - s0) * f, u0, u1)
             for u in w.joints:
@@ -105,6 +114,9 @@ def draw(m, out, stem, scale=None):
         pose = o.pose
         a, b, c, e = o.at
         f = o.frame
+        if o.passage:                                      # the wall goes on above it: its two faces, dashed
+            for q in ([(a, b, a, e), (c, b, c, e)] if o.v else [(a, b, c, b), (a, e, c, e)]): dashes(*q, 'A-OVERHEAD')
+            continue
         for q in ([(a, b - f, c, b), (a, e, c, e + f)] if o.v else [(a - f, b, a, e), (c, b, c + f, e)]):
             rect(*q, 'A-DOOR')
         if o.double:
@@ -204,6 +216,10 @@ def draw(m, out, stem, scale=None):
     def text(s, x, d, h):
         msp.add_text(s, height=h, dxfattribs={'layer': 'A-TEXT', 'style': 'PLAN'}).set_placement(P(x, d), align=TA.MIDDLE_CENTER)
     marks = []
+    for mark, kind, x, d, r in openinglist.spots(m, K):    # as in the door and window schedule
+        ring(openinglist.shape(kind, x, d, r), 'A-OPENING-MARK')
+        msp.add_text(mark, height=130 * K, dxfattribs={'layer': 'A-OPENING-MARK', 'style': 'PLAN'}).set_placement(P(x, d), align=TA.MIDDLE_CENTER)
+        marks.append((x, d))
     for f in m.wall_finishes:                              # a line just inside the face of the wall, and the mark that the schedule of wall finishes lists
         drawn = wall_finishes.on_plan(f, m.door_height)
         for a, b, c, e in drawn:

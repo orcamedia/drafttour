@@ -1,7 +1,7 @@
 // Geometry for parts that do not run straight across or down: walls with a path, openings with a line, room shapes.
 const unit = {up:[0,-1],down:[0,1],left:[-1,0],right:[1,0],top:[0,-1],bottom:[0,1]};
 const dot = (a,b) => a[0]*b[0]+a[1]*b[1];
-const pieces = w => (w.path||[]).slice(1).map((q,i)=>[w.path[i],q]);
+const pieces = (w,path=isCurve(w)?curvePoints(w):w.path||[]) => path.slice(1).map((q,i)=>[path[i],q]);
 
 // How far a point lies from a straight piece of wall, and how far along it.
 function beside([x,y],[a,b],[c,d]){
@@ -90,8 +90,10 @@ function openWalls(openings){
     boxes=boxes.flatMap(w=>cut(w,hole));
   }
   const parts=[];
-  for(const w of plan.walls) for(const [p,q] of pieces(w)){
+  for(const w of plan.walls) for(const [i,[p,q]] of pieces(w).entries()){
+    const curve=isCurve(w)&&curveOf(w), last=curve&&i===curve.points.length-2, over=curve?curve.t/2*Math.tan(curve.half/(curve.points.length-1)):0;
     const t=w.thickness||100, {l}=beside(p,p,q), pose=[...p,heading(p,q)];
+    if(curve){parts.push({pose,height:w.height,curve,box:[i?-over:-t/2,-t/2,last?l+t/2:l+over,t/2]});continue;}
     const gaps=openings.map(({o,grow=0})=>{const s=spanOn(p,q,t,o);return s&&[s[0]-grow,s[1]+grow];}).filter(Boolean).sort((a,b)=>a[0]-b[0]);
     let from=-t/2;
     for(const [a,b] of [...gaps,[l+t/2,l+t/2]]){

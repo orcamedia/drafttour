@@ -12,7 +12,7 @@ from shapely import prepare, contains_xy
 from shapely.affinity import rotate
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
-from . import brand, cabinets, ceilings, curtains, doors, lifts, models, packs, parametric, pricing, railings, showers, stairs, wall_finishes
+from . import arches, brand, cabinets, ceilings, curtains, curves, doors, ids, lifts, models, openings, packs, parametric, pricing, railings, showers, stairs, wall_finishes, walllights
 from .symbols import SYMBOLS
 
 TURN = {'down': 0, 'right': 1, 'up': 2, 'left': 3}       # quarter turns; a symbol's front faces down at 0
@@ -23,14 +23,14 @@ SALES_UNITS = ('both', 'metric', 'imperial')              # what the sales plan 
 LIGHT_DEFAULTS = dict(direct=1, sky=1, warmth=.4, softness=.35, lamps=1, exposure=1)
 KEYS = dict(
     top='name area date accent accent_dark scale ceiling door_height doors_open reference outline walls columns doors windows hoods '
-        'cladding partitions railings items rooms labels dimensions context tour start services fittings palette finishes wall_finishes sun lighting notes stairs lifts floors custom_models brand pricing north sales_plan',
+        'cladding partitions railings items rooms labels dimensions context tour start services fittings palette finishes wall_finishes sun lighting notes stairs lifts floors custom_models brand pricing north sales_plan schema',
     floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions railings items rooms labels dimensions '
-          'context services fittings finishes wall_finishes stairs lifts', wall='path thickness height', stairs='at up shape turn width leave',
-    door='at line thickness hinge swing slide fold double inset outside glass curtains', window='at line thickness sill head glazed joints curtains', hood='at sill head',
-    partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs computer drawers lamp design mirror wall_lights glass opening metal angle model above fronts left right island depth tall_depth corner splashback handles plinth under_lights top_panel wood', fitting='type at line length height along width depth drop surface material form shine tone', service='type at line label height count amps',
+          'context services fittings finishes wall_finishes stairs lifts', wall='at path thickness height bow id', stairs='at up shape turn width leave',
+    door='at line thickness hinge swing slide fold double inset outside glass curtains panels tracks height arch rise passage id', window='at line thickness sill head arch rise glazed joints curtains columns rows opens frame frame_width glass opens_in inside id', hood='at sill head',
+    partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs computer drawers lamp design mirror wall_lights glass opening metal shine tone angle model above fronts left right island depth tall_depth corner splashback handles plinth under_lights top_panel wood', fitting='type at line length height along width depth drop surface material form shine tone', service='type at line label height count amps',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness photo balcony railing_height camera', camera='at look height lens', railing='line path type height', dim='across down between offset line from mm suffix tour_only', label='text at height to',
     sales_plan='subtitle units key_plan', key_plan='floor unit parts',
-    context='lines rects arcs', reference='image mm_per_px origin_px', start='at look', wall_finish='room line kind color from to pattern image scale rotation glow face')
+    context='lines rects arcs', reference='image mm_per_px origin_px', start='at look', wall_finish='room line kind color from to pattern image scale rotation glow face corners radius edge')
 
 
 # Editor name, drawing layer, geometry, plan abbreviation.
@@ -156,6 +156,8 @@ def load(path, home=None):
 
 def parse(raw, path, home=None):
     """Validate the active plan and each independent editor alternative."""
+    if wrong := ids.schema(raw):
+        raise PlanError(f'{path}: {wrong}')
     if not isinstance(raw, dict) or 'design_options' not in raw:
         return parse_design(raw, path, home)
     active = dict(raw)
@@ -182,8 +184,8 @@ def parse(raw, path, home=None):
             raise PlanError('Each design option needs a label and a plan')
         check_name(entry['label'])
         doc = entry['plan']
-        if 'design_options' in doc or 'custom_models' in doc:
-            raise PlanError('Keep design_options and custom_models at the project level')
+        if 'design_options' in doc or 'custom_models' in doc or 'schema' in doc:
+            raise PlanError('Keep design_options, custom_models and schema at the project level')
         try:
             if 'custom_models' in active:
                 doc = dict(doc, custom_models=active['custom_models'])
@@ -194,7 +196,11 @@ def parse(raw, path, home=None):
 
 
 def parse_design(raw, path, home=None):
+    wrong, copies = ids.problems(raw) if isinstance(raw, dict) else ([], [])
+    if wrong:
+        raise PlanError(f'{path} has {len(wrong)} problem(s):\n' + '\n'.join('  - ' + w for w in wrong))
     m = _parse_design(raw, path, home)
+    m.warnings += copies
     # A library fixture starts off unless the plan already specifies an intensity.
     # All floors share the switch. Older plans keep their existing lighting.
     if 'lamps' not in m.lighting and any(models.LIBRARY.get(i.model, {}).get('lampWatts')
@@ -281,7 +287,7 @@ def under_led(m, warn):
         heights = {round(ceilings.high(m, *p)) for p in ((x0 + 5, y0 + 5), (x1 - 5, y0 + 5), (x1 - 5, y1 - 5), (x0 + 5, y1 - 5), ((x0 + x1) / 2, (y0 + y1) / 2))}
         if len(heights) > 1: warn.append(f'LED ceiling at {x0:g}, {y0:g}: the ceiling above it is not level, so it is drawn under its lowest part')
         top = q.get('top', m.ceiling)
-        for word, high, o in [('door', m.door_height, d) for d in m.doors] + [('window', w.head, w) for w in m.windows]:
+        for word, high, o in [('door', d.high, d) for d in m.doors] + [('window', w.head, w) for w in m.windows]:
             if top - q['drop'] < high - 1 and shape_of(o).buffer(100).intersection(low).area > 20000: warn.append(f'LED ceiling at {x0:g}, {y0:g}: its underside is {top - q["drop"]:g} high and covers the top of a {word}, which is {high:g} high')
         for f in m.fittings:
             if f['type'] in ('led_ceiling', 'cove', 'beam', 'duct', 'pipe', 'tray') or f.get('top', m.ceiling) != top: continue
@@ -364,6 +370,12 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if raw.get(key) is not None and not isinstance(raw[key], dict):
             bad.append(f'{key}: expected key: value settings')
     stop()
+    for i, w in enumerate(raw['walls']):                   # a wall with an id is written {at: [left, top, right, bottom], id: ...}
+        if isinstance(w, dict) and 'at' in w and (extra := sorted(set(w) - {'at', 'id'})):
+            bad.append(f'wall {i + 1}: ' + ('write a wall with at, a rectangle, or with path, not with both' if 'path' in w else
+                                         f'{", ".join(extra)} {"goes" if len(extra) == 1 else "go"} with path. A wall written with at is a rectangle and nothing else'))
+    stop()
+    raw = {**raw, 'walls': [ids.wall(w) for w in raw['walls']]}
     try:
         mark = brand.read(raw, path, home)
     except ValueError as e:
@@ -466,7 +478,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     m.lifts = list(shafts)
     m.walls = m.walls + [q for l in m.lifts for q in l.walls]
     m.slants = []                                          # walls along a path, one shape per straight piece, and their thickness
-    slanted, wall_heights = [], []
+    slanted, wall_heights, m.curved = [], [], []
     for i, o in enumerate(w for w in raw['walls'] if isinstance(w, dict)):
         w = f'wall with a path {i + 1}'
         if not keys(o, 'wall', w, ('path',)): continue
@@ -480,11 +492,26 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if t <= 0:
             bad.append(f'{w}: thickness must be positive')
             continue
+        if 'bow' in o:                                     # part of a circle, from here on a path with many points
+            if wrong := curves.problem(o): bad.append(f'{w}: {wrong}'); continue
+            bent = curves.Curve(o); o = {**o, 'path': bent.points}
+            m.curved.append([bent, len(slanted), top])
         wall_heights.append(top)
         line = Polygon(o['path']).exterior if closed else LineString(o['path'])
         slanted.append(line.buffer(t / 2, cap_style='flat', join_style='mitre').intersection(shell))
         for p, q in zip(o['path'], o['path'][1:]):
             m.slants.append(([*p, *q], t))
+        if 'bow' in o and LineString(o['path']).difference(shell).length > 10: bad.append(f'{w}: its curve leaves the building. The outer walls are straight')
+    if m.curved:                                           # close the corners where a curve meets the end of another wall
+        ends = [(p, q, o.get('thickness', 100), o.get('height', m.ceiling)) for o in raw['walls'] if isinstance(o, dict) and isinstance(o.get('path'), list) and 'bow' not in o and len(o['path']) > 1
+                for p, q in ((o['path'][0], o['path'][1]), (o['path'][-1], o['path'][-2]))]
+        ends += [(c.points[k], c.points[n], c.t, top) for c, _, top in m.curved for k, n in ((0, 1), (-1, -2))]
+        for a, b, c, e in m.walls:
+            v = e - b > c - a; one, two = ([(a + c) / 2, b], [(a + c) / 2, e]) if v else ([a, (b + e) / 2], [c, (b + e) / 2])
+            ends += [(one, two, min(c - a, e - b), m.ceiling), (two, one, min(c - a, e - b), m.ceiling)]
+        for k, (c, i, top) in enumerate(m.curved):
+            slanted[i] = unary_union([slanted[i], *curves.joints(c, [q[:3] for q in ends if q[3] == top])]).intersection(shell)
+            m.curved[k] = (c, slanted[i])
     m.wall_boxes = [box(*q) for q in m.walls]
 
     def leaning(o, w):
@@ -535,7 +562,20 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if folded and kind: bad.append(f'{w}: a door cannot both slide and fold'); continue
         if folded and o.get('inset'): bad.append(f'{w}: inset is only for doors that swing'); continue
         dbl = bool(o.get('double'))
-        frame = 80 if dbl or kind == 'panel' or folded else 50
+        look = o.get('glass') if isinstance(o.get('glass'), str) else None      # what its glass is like
+        if look is not None and look not in openings.GLASS: bad.append(f'{w}: glass must be true, false, ' + ' or '.join(openings.GLASS)); continue
+        halves, tall = 2 if dbl else 1, o.get('height')
+        count, tracks = o.get('panels', 2 * halves), o.get('tracks')
+        if ('panels' in o or 'tracks' in o) and kind != 'panel': bad.append(f'{w}: panels and tracks are for slide: panel'); continue
+        if not isinstance(count, int) or isinstance(count, bool) or not 2 * halves <= count <= 6 * halves or count % halves: bad.append(f'{w}: panels must be ' + ('an even number from 4 to 12, as it opens to both sides' if dbl else 'from 2 to 6')); continue
+        each = count // halves
+        if tracks is None: tracks = min(each, max(2, min(3, int((at[2] - at[0] if v else at[3] - at[1]) // 44))))      # as many as the wall has room for
+        if not isinstance(tracks, int) or isinstance(tracks, bool) or not 2 <= tracks <= min(each, 4): bad.append(f'{w}: tracks must be from 2 to {min(each, 4)}, with {each} panels{" on each side" if dbl else ""}'); continue
+        if tall is not None and (not number(tall) or not 1800 <= tall <= m.ceiling): bad.append(f'{w}: height must be from 1800 to the ceiling at {m.ceiling:g}'); continue
+        empty = o.get('passage', False)                    # an opening to walk through, with no door in it
+        if not isinstance(empty, bool): bad.append(f'{w}: passage must be true or false'); continue
+        if empty and (kind or folded or 'glass' in o or 'curtains' in o or o.get('inset')): bad.append(f'{w}: a passage has no door. Leave out slide, fold, glass, inset and curtains, or passage'); continue
+        frame = 0 if empty else 80 if dbl or kind == 'panel' or folded else 50
         if o['swing'] not in tuple(TURN):
             bad.append(f'{w}: swing must be up, down, left or right'); continue
         sides = ('top', 'bottom') if v else ('left', 'right')
@@ -557,13 +597,17 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if kind:
             thick = at[2] - at[0] if v else at[3] - at[1]
             if kind != 'wall' and thick < 90: bad.append(f'{w}: the wall is {thick:.0f} mm thick. slide: {kind} needs 90'); continue
-            extra = doors.slide(kind, at, v, s, firsts, dbl, bool(o.get('glass', dbl or kind == 'panel')))
+            if kind == 'panel' and thick < 44 * tracks: bad.append(f'{w}: the wall is {thick:.0f} mm thick. {tracks} tracks need {44 * tracks}'); continue
+            extra = doors.slide(kind, at, v, s, firsts, dbl, bool(o.get('glass', dbl or kind == 'panel')), each, tracks)
             leaves = extra.pop('leaves')
         if folded:
             extra = doors.fold(at, v, s, firsts, bool(o.get('glass', False)))
             leaves = extra.pop('leaves')
+        if empty: leaves = []
+        if 'arch' in o and (kind == 'panel' or folded): bad.append(f'{w}: a door that {"folds" if folded else "slides in panels"} needs a flat top. An arch is for a door that swings, slides along the wall or into it, and for a passage'); continue
+        curve = arches.read(o, b - a + 2 * frame, tall or m.door_height, True, w, bad)
         hole = [at[0], at[1] - frame, at[2], at[3] + frame] if v else [at[0] - frame, at[1], at[2] + frame, at[3]]
-        m.doors.append(NS(at=at, hole=hole, v=v, frame=frame, leaves=leaves, double=dbl or kind == 'panel', lift=None, screen=False, outside=bool(o.get('outside')), pose=pose, hung=hung, swing=s,
+        m.doors.append(NS(at=at, hole=hole, v=v, frame=frame, leaves=leaves, double=(dbl or kind == 'panel') and not empty, arch=curve, passage=empty, lift=None, screen=False, outside=bool(o.get('outside')), pose=pose, hung=hung, swing=s, tall=tall, high=tall or m.door_height, look=look if look != 'clear' else None,
                           slide=kind, fold=folded, **{'arrow': [], 'park': [], 'back': [], 'block': [], 'rail': None, **extra}))
     for l, d in zip(m.lifts[::-1], m.doors[::-1] if not bad else ()): d.lift = l
     for i, o in enumerate(raw.get('windows') or []):
@@ -578,11 +622,18 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             s, h = o.get('sill', 100 if g else 900), o.get('head', m.ceiling - 200 if g else m.door_height)
             if not 0 <= s < h <= m.ceiling:
                 bad.append(f'{w}: sill {s} and head {h} must fit under the {m.ceiling} ceiling'); continue
-            m.windows.append(NS(at=o['at'], hung=curtains.read(o['curtains'], w, bad) if 'curtains' in o else None, sill=s, head=h, glazed=g, joints=o.get('joints') or [], v=not pose and o['at'][3] - o['at'][1] > o['at'][2] - o['at'][0], pose=pose))
+            m.windows.append(NS(hatch=openings.hatch(o, w, bad), arch=arches.read(o, max(o['at'][2] - o['at'][0], o['at'][3] - o['at'][1]), h - s, False, w, bad), own=openings.read(o, w, bad), design=None, at=o['at'], hung=curtains.read(o['curtains'], w, bad) if 'curtains' in o else None, sill=s, head=h, glazed=g, joints=o.get('joints') or [], v=not pose and o['at'][3] - o['at'][1] > o['at'][2] - o['at'][0], pose=pose))
     for i, o in enumerate(raw.get('hoods') or []):
         if keys(o, 'hood', f'hood {i + 1}', ('at',)) and rects([o['at']], f'hood {i + 1}'):
-            m.hoods.append(NS(at=o['at'], sill=o.get('sill', 250), head=o.get('head', 2400)))
+            sill, head = o.get('sill', 250), o.get('head', 2400)
+            if not 0 <= sill < head: bad.append(f'hood {i + 1}: head {head} must be above sill {sill}, and sill cannot be below the floor'); continue
+            m.hoods.append(NS(at=o['at'], sill=sill, head=head))
     m.cladding = raw.get('cladding') or []
+    if not isinstance(m.cladding, list): bad.append('cladding: expected a list of shapes'); m.cladding = []
+    for i, points in enumerate(m.cladding):
+        w = f'cladding {i + 1}'
+        if not isinstance(points, list) or len(points) < 3: bad.append(f'{w}: expected three or more points, such as [[0, 0], [600, 0], [600, 40]]')
+        else: [nums(p, 2, f'{w} point {k + 1}') for k, p in enumerate(points)]
     for i, o in enumerate(raw.get('partitions') or []):
         w = f'partition {i + 1}'
         if keys(o, 'partition', w, ('line',)) and nums(o['line'], 4, w):
@@ -682,7 +733,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             error = parametric.problem(o, b if r % 2 else a, a if r % 2 else b, m.ceiling)
             if error:
                 bad.append(f'{w}: parametric: {error}'); continue
-            opts['parametric'] = {key: int(value) for key, value in o['parametric'].items()}
+            opts['parametric'] = parametric.settings(o)
             if t == 'table':
                 opts['seats'] = 0
         if opts.get('chairs', 'office') not in ('office', 'dining'): bad.append(f'{w} ({t}): chairs must be office or dining')
@@ -694,7 +745,13 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         for k, known in dict(design=('washbasin', 'vanity'), mirror=('arched', 'square', 'none'), wall_lights=(True, False)).items():
             if k in o and (t != 'basin' or got or not any(o[k] is v or isinstance(v, str) and o[k] == v for v in known)): bad.append(f'{w} ({t}): {k} must be {" or ".join(str(v).lower() for v in known)}, on a basin without a model')
         if 'wall_lights' in o and o.get('design') != 'vanity': bad.append(f'{w} ({t}): wall_lights needs design: vanity')
-        if (lost := [k for k in ('glass', 'opening', 'metal') if k in o]) and (t != 'shower' or got): bad.append(f'{w} ({t}): {lost[0]} is for a shower without a model'); continue
+        if t == 'wall_light':
+            if got: bad.append(f'{w} ({t}): leave model out. The lamps of the library are type: decor'); continue
+            if extra := o.keys() - {'type', 'at', 'face', 'angle', 'added', *walllights.USUAL}: bad.append(f'{w} ({t}): remove {", ".join(sorted(extra))}'); continue
+            if error := walllights.problem(o, b if r % 2 else a, a if r % 2 else b, m.ceiling): bad.append(f'{w} ({t}): {error}'); continue
+            opts = walllights.settings(o)
+        elif lost := [k for k in ('shine', 'tone') if k in o]: bad.append(f'{w} ({t}): {lost[0]} is for a wall_light'); continue
+        elif (lost := [k for k in ('glass', 'opening', 'metal') if k in o]) and (t != 'shower' or got): bad.append(f'{w} ({t}): {lost[0]} is for a shower without a model'); continue
         if t == 'shower' and not got:
             panes = o.get('glass', 'front'); panes = [] if panes == 'none' else panes if isinstance(panes, list) else [panes]
             if any(s not in showers.SIDES for s in panes): bad.append(f'{w} ({t}): glass must be front, left, right or a list of them, or none'); continue
@@ -759,11 +816,15 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             behind = rotate(LineString([back[:2], back[2:]]), angle, mid).buffer(60)
             if any(win.sill < 900 + opts['splashback'] and shape_of(win).intersection(behind).length > 100 for win in m.windows): warn.append(f'{w} ({t}): its splashback covers part of a window. Give splashback a lower height')
         m.items.append(NS(type=t, at=at, x=(at[0] + at[2]) / 2, d=(at[1] + at[3]) / 2, w=b if r % 2 else a, l=a if r % 2 else b,
-                          turn=r, angle=angle, hang=tall if got and hangs == 'ceiling' and 'above_floor' not in o else None, model=str(o['model']) if got else None, files=files, area=rotate(area, angle, mid), opts=opts, added=added, solid=not (added or t in ('rug', 'decor') or got and hangs or o.get('walk_through'))))
+                          turn=r, angle=angle, hang=tall if got and hangs == 'ceiling' and 'above_floor' not in o else None, model=str(o['model']) if got else None, files=files, area=rotate(area, angle, mid), opts=opts, added=added, solid=not (added or t in ('rug', 'decor', 'wall_light') or got and hangs or o.get('walk_through'))))
 
     if bad: stop()
     doors.in_partitions(m, raw.get('doors') or [], unary_union(m.wall_boxes + slanted))
     if absent: warn.append(away(absent))
+    for word, them in ('door', m.doors), ('window', m.windows):
+        for i, o in enumerate(them):
+            if any((o.pose.poly(o.hole) if o.pose else box(*o.hole)).intersection(s).area > 5e3 if word == 'door' else shape_of(o).intersection(s).area > 5e3 for _, s in m.curved):
+                bad.append(f'{word} {i + 1}: it is in a curved wall. Doors and windows go in the straight parts')
     solid_walls = unary_union(m.wall_boxes + slanted + [shape_of(w) for w in m.windows])
     m.slab = 300
     m.height = height or m.ceiling + m.slab
@@ -844,6 +905,12 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
                 if free_form: real += [math.dist(p, n) for p, n in zip(o['shape'], o['shape'][1:] + o['shape'][:1])]
                 if all(abs(int(q[2]) - n) > 5 for n in real): bad.append(f'{w}: size says {v} but its rects measure {real[0]:g}')
                 size.append([int(q[2]), not q[1]])
+        if m.curved:                                       # its edge follows a curved wall
+            rings = [[list(p) for p in o['shape']]] if free_form else [[[a, b], [c, b], [c, e], [a, e]] for a, b, c, e in rs]
+            was = free_form or unary_union([box(*r) for r in rs]); bent = curves.bend(was, rings, m.curved)
+            if bent is not was and bent.symmetric_difference(was).area > 1e3:
+                if bent.geom_type != 'Polygon' or bent.interiors: bad.append(f'{w}: a curved wall cuts it into pieces. Give the wall less bow, or draw the room on one side of it'); continue
+                free_form = bent; o = {**o, 'shape': [list(p) for p in bent.exterior.coords[:-1]]}; rs = [[*bent.bounds]]
         U = free_form or unary_union([box(*r) for r in rs])
         if m.lifts: U = U.difference(unary_union([box(*l.at) for l in m.lifts]))
         if U.is_empty: bad.append(f'{w}: a lift takes all of it'); continue
@@ -910,7 +977,11 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if not nums(f, 2, f'{w} from'): continue
         m.dims.append(NS(free=None, v=v, a=a, b=b, line=o['line'], ext=f, mm=o['mm'], suffix=str(o.get('suffix', '')), tour_only=bool(o.get('tour_only'))))
     ctx = raw.get('context') or {}
-    keys(ctx, 'context', 'context')
+    if keys(ctx, 'context', 'context'):
+        for key, n in (('lines', 4), ('rects', 4), ('arcs', 5)):
+            if not isinstance(ctx.get(key) or [], list): bad.append(f'context.{key}: expected a list')
+            else: [nums(v, n, f'context.{key} {i + 1}') for i, v in enumerate(ctx.get(key) or [])]
+    else: ctx = {}
     m.context = NS(lines=ctx.get('lines') or [], rects=ctx.get('rects') or [], arcs=ctx.get('arcs') or [])
     m.tour = (raw.get('tour') if not title else None) or [r.name for r in m.rooms]
     for t in m.tour:
@@ -928,7 +999,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
 
     # height bands: the solid wall shape between each pair of heights where something changes
     for d in m.doors: d.cut = d.pose.poly(d.hole) if d.pose else box(*d.hole)
-    ops = [(d.cut, 0, m.door_height) for d in m.doors] + [(shape_of(w).buffer(1, join_style='mitre') if w.pose else shape_of(w), w.sill, w.head) for w in m.windows]
+    ops = [(d.cut, 0, d.high) for d in m.doors] + [(shape_of(w).buffer(1, join_style='mitre') if w.pose else shape_of(w), w.sill, w.head) for w in m.windows]
     # Keep the entire footprint for navigation and the plan. Only the extrusion
     # and horizontal sections change when a wall stops below the ceiling.
     low = [(g, h) for g, h in zip(slanted, wall_heights) if h < m.ceiling]
@@ -953,8 +1024,13 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         solid_bands.append((z0, z1, g))
     m.wall_shape = unary_union(m.wall_boxes + slanted).difference(unary_union([o[0] for o in ops]))
     m.solid_walls = solid_walls
+    for i in m.items:
+        if i.type == 'wall_light' and not i.added:         # the middle of its back
+            c, s = ((0, -1), (-1, 0), (0, 1), (1, 0))[i.turn]
+            if solid_walls.distance(rotate(Point(i.x + c * i.l / 2, i.d + s * i.l / 2), i.angle, (i.x, i.d))) > 60: warn.append(f'wall_light at {i.x:g}, {i.d:g}: no wall behind it. Its back is across from face')
     m.wall_finishes = wall_finishes.read(raw.get('wall_finishes'), m.rooms, m.ceiling, keys, nums, number, bad, warn)
-    warn += wall_finishes.resolve(m, m.wall_finishes, solid_bands)
+    curved = [(o.cut if hasattr(o, 'cut') else shape_of(o), o.arch, top) for them in ([(d, d.high) for d in m.doors], [(w, w.head) for w in m.windows]) for o, top in them if o.arch]
+    warn += wall_finishes.resolve(m, m.wall_finishes, solid_bands, curved, [c for c, _ in m.curved])
     ceilings.build(m, solid_walls, [d.cut for d in m.doors])
     m.skies = []                                           # what is open to the sky: the room, and on to the edge of the building where it stops short of it
     for r in m.rooms:
@@ -989,19 +1065,27 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if (low := hood_top(m, i)) is not None and low < cabinets.HOOD + cabinets.FLUE: bad.append(f'{i.type} near {i.x:.0f}, {i.d:.0f}: the ceiling is {low:.0f} high above the hood of its island, and that must be {cabinets.HOOD + cabinets.FLUE} or more')
     stop()
     for r in m.tall:                                       # doors and windows have to fit under it
-        for word, top, o in [('door', m.door_height, d) for d in m.doors] + [('window', w.head, w) for w in m.windows]:
+        for word, top, o in [('door', d.high, d) for d in m.doors] + [('window', w.head, w) for w in m.windows]:
             low = ceilings.lowest(r, shape_of(o).buffer(30))
             if low is not None and low < top - 1: warn.append(f'room "{r.room.name}": the ceiling is {low:.0f} high at the {word} near {shape_of(o).centroid.x:.0f}, {shape_of(o).centroid.y:.0f}, which is {top:g} high')
 
+    indoors = unary_union([r.U for r in m.rooms if not r.outdoor]).difference(solid_walls)
+    prepare(indoors)
+    roomy = lambda x, d: bool(contains_xy(indoors, x, d))
+    for i, w in enumerate(m.windows):
+        if w.own: w.design = openings.place(w, w.own, roomy)
+        if isinstance(w.design, str): bad.append(f'window {i + 1}: {w.design}')
+    for i, d in enumerate(m.doors):
+        if d.tall and d.screen: bad.append(f'door {i + 1}: a door in a glass partition is as high as the doors of its floor. Leave out height')
+        if d.screen and (d.arch or d.passage): bad.append(f'door {i + 1}: an arch or a passage goes in a wall. In a glass partition, use gaps for an opening')
+    stop()
     m.curtains = []                                        # in a room, on the wall over a window or a glass door
     if any(o.hung for o in m.windows + m.doors):
-        indoors = unary_union([r.U for r in m.rooms if not r.outdoor]).difference(solid_walls)
-        prepare(indoors)
-        for word, openings in (('window', m.windows), ('door', m.doors)):
-            for i, o in enumerate(openings):
+        for word, them in (('window', m.windows), ('door', m.doors)):
+            for i, o in enumerate(them):
                 if not o.hung: continue
                 where = f'{word} {i + 1}'
-                got = curtains.place(o, o.hung, *((o.sill, o.head) if word == 'window' else (0, m.door_height)), lambda x, d: bool(contains_xy(indoors, x, d)), lambda x, d: ceilings.high(m, x, d))
+                got = curtains.place(o, o.hung, *((o.sill, o.head) if word == 'window' else (0, o.high)), roomy, lambda x, d: ceilings.high(m, x, d))
                 if isinstance(got, str): bad.append(f'{where}: {got}'); continue
                 if word == 'door':
                     if not all(q['glass'] for q in o.leaves): bad.append(f'{where}: curtains are for a glass door'); continue
@@ -1012,8 +1096,8 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     # an opening belongs in a wall: something solid has to stand at both of its ends
     others = m.wall_boxes + slanted + [box(x - w / 2, d - l / 2, x + w / 2, d + l / 2) for x, d, w, l in m.columns]
     others += [LineString([p.pose.out(*p.line[:2]), p.pose.out(*p.line[2:])] if p.pose else [p.line[:2], p.line[2:]]) for p in m.partitions]
-    for kind, openings in (('door', m.doors), ('window', m.windows)):
-        for i, o in enumerate(openings):
+    for kind, them in (('door', m.doors), ('window', m.windows)):
+        for i, o in enumerate(them):
             g, put = shape_of(o), o.pose.out if o.pose else lambda x, d: (x, d)
             a, b, c, e = o.at
             ends = [put(*p) for p in (((a + c) / 2, b), ((a + c) / 2, e))] if o.v else [put(*p) for p in ((a, (b + e) / 2), (c, (b + e) / 2))]

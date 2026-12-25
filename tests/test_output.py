@@ -39,7 +39,7 @@ class OutputTests(unittest.TestCase):
     def test_every_file(self):
         made = self.build(client_packet=True, review=True)
         self.assertEqual(made.files, sorted(p.name for p in self.out.iterdir()))
-        for name in ('house-floor-plan-ground-floor.dxf', 'house-floor-plan-first-floor.pdf', 'house-sales-plan-ground-floor.pdf', 'house-sales-plan-first-floor.png', 'house-room-schedule.csv', 'house-tour.html', 'house-packet.html', 'house-review.html'):
+        for name in ('house-floor-plan-ground-floor.dxf', 'house-floor-plan-first-floor.pdf', 'house-sales-plan-ground-floor.pdf', 'house-sales-plan-first-floor.png', 'house-room-schedule.csv', 'house-door-window-schedule.csv', 'house-door-window-schedule-2.png', 'house-tour.html', 'house-packet.html', 'house-review.html'):
             self.assertIn(name, made.files)
         self.assertTrue(made.baked)
         self.assertNotIn('const LIGHT=null', (self.out / 'house-tour.html').read_text(encoding='utf-8'))
@@ -56,10 +56,11 @@ class OutputTests(unittest.TestCase):
 
     def test_old_schedule_pages_go_but_other_files_stay(self):
         self.out.mkdir()
-        for name in ('house-room-schedule-7.png', 'house-room-schedule-notes.png', 'letter.pdf', 'house-sales-plan-attic.pdf', 'house-sales-plan.png', 'house-sales-plan-notes.txt'):
+        for name in ('house-door-window-schedule-7.png', 'house-door-window-schedule-notes.txt', 'house-room-schedule-7.png', 'house-room-schedule-notes.png', 'letter.pdf', 'house-sales-plan-attic.pdf', 'house-sales-plan.png', 'house-sales-plan-notes.txt'):
             (self.out / name).write_text('x', encoding='utf-8')
         self.build()
-        self.assertFalse((self.out / 'house-room-schedule-7.png').exists())
+        self.assertFalse((self.out / 'house-room-schedule-7.png').exists() or (self.out / 'house-door-window-schedule-7.png').exists())
+        self.assertTrue((self.out / 'house-door-window-schedule-notes.txt').exists())
         self.assertFalse((self.out / 'house-sales-plan-attic.pdf').exists() or (self.out / 'house-sales-plan.png').exists())      # of a floor with another name now
         self.assertTrue((self.out / 'house-sales-plan-notes.txt').exists() and (self.out / 'house-sales-plan-ground-floor.png').exists())
         self.assertTrue((self.out / 'house-room-schedule-notes.png').exists() and (self.out / 'letter.pdf').exists())

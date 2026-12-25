@@ -11,7 +11,7 @@ import time
 from http.cookies import CookieError, SimpleCookie
 from pathlib import Path
 
-from . import workspace
+from . import brand, workspace
 
 COOKIE = 'drafttour'
 DAYS = 30
@@ -77,7 +77,7 @@ class Team:
     @staticmethod
     def page(to='/', wrong='', name=''):
         fill = dict(to=to, wrong=wrong, name=name)
-        return re.sub(r'\{\{(\w+)\}\}', lambda q: html.escape(fill[q[1]]), (Path(__file__).parent / 'editor/login.html').read_text(encoding='utf-8')).encode()
+        return re.sub(r'\{\{(\w+)\}\}', lambda q: html.escape(fill[q[1]]), brand.studio((Path(__file__).parent / 'editor/login.html').read_text(encoding='utf-8'))).encode()
 
 
 class Seat:

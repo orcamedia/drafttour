@@ -26,10 +26,11 @@ HERE = Path(__file__).parent
 TOP = 3.2                                                  # brightest light that can be stored
 FLOOR = dict(day=.78, night=.5)                            # how bright the middle of the floor is shown
 NIGHT = dict(direct=0., sky=.02, warmth=0., softness=0.)   # no sun and a dark blue sky. The lamps are those of the plan
-GEOMETRY = 'X Y y ceil doorH outline floor roof plan fullWalls lowWalls columns solid leans windows hoods doors partitions items fittings palette sun stairs voids slab tops caps rises open lifts wallFinishes railings curtains'.split()
+GEOMETRY = 'X Y y ceil doorH outline floor roof plan fullWalls lowWalls columns solid leans windows hoods doors partitions items fittings palette sun stairs voids slab tops caps rises open lifts wallFinishes railings curtains curves'.split()
 
 
 # The basin and the toilet as scene.js drew them before December 2026. The light of a plan without either was baked with these lines in the file.
+VANITY_BEFORE = '', "mixer('brass', c + rx + .05, .835, k + .07, .24, .13)", 'Math.min(.38, W - .06 - (lit ? .13 : 0))', '2.2'
 PLAIN_BATHROOM = r'''  basin: (w, l) => { const q = Math.min(w, l); pan('oak', -w / 2, w / 2, .5, .74, -l / 2, l / 2); box('white', 0, .805, .02, Math.min(.46, w * .86), .13, Math.min(.36, l * .76), { r: .04 }); box('black', 0, .89, -l / 2 + .045, .025, .3, .025); box('black', 0, 1.03, -l / 2 + .11, .025, .02, .14); if (!byWindow(Math.min(.6, w + .04), -l / 2)) { box('mirror', 0, 1.5, -l / 2 + .012, Math.min(.6, w + .04), .8, .016); box('black', 0, 1.5, -l / 2 + .006, Math.min(.62, w + .06), .82, .012); } },
   wc: (w, l) => { box('white', 0, .62, -l / 2 + .1, w, .4, .18, { r: .03 }); const z = l / 2 - .26; box('white', 0, .2, z, w - .02, .4, 0, { cyl: 1, b: .26, sz: 1.3, seg: 24 }); box('white', 0, .42, z, w, .04, 0, { cyl: 1, sz: 1.32, seg: 24 }); box('white', 0, .2, -l / 2 + .16, .24, .4, .3); },
 '''
@@ -85,6 +86,7 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
     text = json.dumps(plan, sort_keys=True)
     drawn = (HERE.parent / 'viewer/scene.js').read_text(encoding='utf-8')
     # Keep existing light maps for plans without library lights or generated furniture.
+    drawn = re.sub(r'/\*whole\*/.*?/\*endWhole\*/', '', drawn, flags=re.S)          # what keeps its height under Low walls: the light is the same
     drawn = re.sub(r'/\*taskLamp\*/.*?/\*endTaskLamp\*/\n?', '', drawn, flags=re.S)      # the bulb of a desk's lamp only glows: no bake sees it
     if not any(item.get('lampAt') for item in plan['items']):     # no lamp that stands on the floor or on a table
         drawn = re.sub(r'/\*stands\*/.*?/\*endStands\*/\n?', '', drawn, flags=re.S)
@@ -94,6 +96,8 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
         drawn = re.sub(r'/\*parametric\*/.*?/\*endParametric\*/\n?', '', drawn, flags=re.S)
     if not any('parametric' in item and item['type'] == 'cupboard' for item in plan['items']):     # no wardrobe made to measure
         drawn = re.sub(r'  /\*robe\*/.*?/\*endRobe\*/\n', '', drawn, flags=re.S)
+    if not any('fronts' in item.get('parametric', {}) for item in plan['items']):     # no cabinet with round ends
+        drawn = re.sub(r'/\*round\*/.*?/\*endRound\*/\n?', '', drawn, flags=re.S)
     if any({'left', 'right', 'island', 'splashback', *cabinets.LOOK} & set(i) or any(len(u) > 2 for k in ('units', 'above') for u in i.get(k) or []) for i in plan['items']):     # cabinets drawn to size
         cabinetry = re.search(r'/\*cabinets\*/.*?/\*endCabinets\*/', (HERE.parent / 'viewer/things.js').read_text(encoding='utf-8'), re.S)[0]
         if not any(i.get('wood') or i.get('handles') == 'brass' for i in plan['items']): cabinetry = re.sub(r'/\*wood\*/.*?/\*endWood\*/\n?', '', cabinetry, flags=re.S)
@@ -101,6 +105,11 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
         drawn += cabinetry
     # What was added to scene.js for doors in glass, between these marks, does nothing in other plans. Those keep the light they have.
     if not any(d.get('screen') for d in plan['doors']): drawn = re.sub(r'/\*\+\*/.*?/\*-\*/', '', drawn)
+    if not any('design' in w for w in plan['windows']) and not any('height' in d or 'look' in d for d in plan['doors']): drawn = re.sub(r'/\*design\*/.*?/\*endDesign\*/', '', drawn, flags=re.S)
+    if not any('hatch' in w for w in plan['windows']): drawn = re.sub(r'/\*hatch\*/.*?/\*endHatch\*/', '', drawn, flags=re.S)      # no opening without glass
+    if not any('arch' in o for o in plan['windows'] + plan['doors']): drawn = re.sub(r'/\*arch\*/.*?/\*endArch\*/', '', drawn, flags=re.S)
+    if not any('board' in f for f in plan.get('wallFinishes') or []): drawn = re.sub(r'/\*board\*/.*?/\*endBoard\*/', '', drawn, flags=re.S)     # no round corners
+    if not plan.get('curves'): drawn = re.sub(r'/\*curve\*/.*?/\*endCurve\*/', '', drawn, flags=re.S)
     if not plan.get('curtains'): drawn = re.sub(r'/\*curtains\*/.*?/\*endCurtains\*/\n?', '', drawn, flags=re.S)
     if not plan.get('railings'): drawn = re.sub(r'/\*rail\*/.*?/\*endRail\*/\n', '', drawn, flags=re.S)     # no balcony and no railing
     if not plan.get('lowWalls'):
@@ -117,6 +126,9 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
     if not used & {'basin', 'wc', 'shower'} and not re.search(r'"(china|brass|amber|lamp)"', text):     # no bathroom: as scene.js was before it had these
         drawn = re.sub(r'(/\*bath\*/  basin: .*?/\*endBath\*/\n)', lambda _: PLAIN_BATHROOM, drawn, flags=re.S)
         drawn = re.sub(r'/\*bath\*/.*?/\*endBath\*/', '', drawn, flags=re.S)
+    if not any(item.get('design') == 'vanity' for item in plan['items']):     # as scene.js was before the tap of a vanity turned to its bowl
+        before = iter(VANITY_BEFORE)
+        drawn = re.sub(r'/\*vanity\*/.*?/\*endVanity\*/', lambda _: next(before), drawn, flags=re.S)
     if 'shower' not in used: drawn = re.sub(r'/\*shower\*/.*?/\*endShower\*/', '', drawn, flags=re.S)
     if 'locker' not in used: drawn = re.sub(r'/\*locker\*/.*?/\*endLocker\*/', '', drawn, flags=re.S)
     if not any(item['type'] == 'shelf' and 'height' in item for item in plan['items']):     # every rack is as tall as racks were
@@ -124,7 +136,8 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
     hangs = plan['fittings']
     if not any(f['type'] == 'track' and 'drop' in f or 'surface' in f for f in hangs):     # no track on wires and no downlight on the surface
         drawn = re.sub(r'/\*hung\*/.*?/\*endHung\*/', '', drawn, flags=re.S)
-    if not any(f['type'] in ('floating', 'led_ceiling') for f in hangs): drawn = re.sub(r'/\*led\*/.*?/\*endLed\*/', '', drawn, flags=re.S)
+    if 'wall_light' not in used: drawn = re.sub(r'/\*sconce\*/.*?/\*endSconce\*/\n?', '', drawn, flags=re.S)
+    if 'wall_light' not in used and not any(f['type'] in ('floating', 'led_ceiling') for f in hangs): drawn = re.sub(r'/\*led\*/.*?/\*endLed\*/', '', drawn, flags=re.S)
     if not any(f['type'] == 'beam' for f in hangs): drawn = re.sub(r'/\*beam\*/.*?/\*endBeam\*/\n?', '', drawn, flags=re.S)
     ends = [tuple(f['line'][k:k + 2]) for f in hangs if f['type'] in ('duct', 'pipe') for k in (0, 2)]
     if len(ends) == len(set(ends)): drawn = re.sub(r'/\*bends\*/.*?/\*endBends\*/', '', drawn, flags=re.S)     # no two ducts or pipes meet at their ends

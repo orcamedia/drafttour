@@ -11,10 +11,11 @@ function doorGeometry(given){
   const [x,y,b,d]=door.at;
   const open={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[door.swing];
   const panel=door.slide==='panel';
-  const v=!!open[0], frame=door.double||panel||door.fold?80:50, sign=open[0]+open[1];
+  const v=!!open[0], frame=door.passage?0:door.double||panel||door.fold?80:50, sign=open[0]+open[1];
   const start=v?y:x, end=v?d:b;
   const surface=(v?(sign>0?b:x):(sign>0?d:y))-sign*(door.inset||0);
   const sides=door.double?[true,false]:[['left','top'].includes(door.hinge)];
+  if(door.passage) return {pose:door.pose||null,v,frame,screen,double:false,leaves:[],hole:[x,y,b,d],at:door.at};
   if(door.slide){
     const hole=v?[x,y-frame,b,d+frame]:[x-frame,y,b+frame,d];
     return {pose:door.pose||null,v,frame,screen,double:!!door.double||panel,hole,slide:door.slide,at:door.at,...slideDoor(door,v,open,sides)};
@@ -45,15 +46,22 @@ function slideDoor(door,v,s,firsts){
       const w=long+(door.double?30:60);leaf(u-n*w,half+28,w,[u,half+28]);ends.push(u-n*w,u);
     }else if(door.slide==='pocket') leaf(u-n*(long-100),-22,long,[u,0]);
     else{
-      const w=long/2+20;leaf(u,-44,w,[u,-44],true);leaf(u+n*60,0,w,[u+n*(long/2),0]);
-      block.push(rect(u,u+n*(w+60),-half,half));
-      tail=long*.95;tip=long/2+130;
+      const [each,tracks]=doorPanels(door,hi-lo),p=long/each,still=each-tracks+1,w=p+20,back=-22*tracks,gone=(still-1)*p;
+      for(let i=0;i<still;i++) leaf(u+n*i*p,back,w,[u+n*i*p,back],true);
+      for(let j=1;j<tracks;j++) leaf(u+n*(gone+60*j),back+44*j,w,[u+n*(still-1+j)*p,back+44*j]);
+      block.push(rect(u,u+n*(gone+w+60*(tracks-1)),-half,half));
+      tail=long*.95;tip=Math.min(still*p+60*tracks+10,long*.9);
     }
     const at=u+n*tip;
     arrow.push([...pt(u+n*tail,0),...pt(at,0)],[...pt(at,0),...pt(at+n*70,50)],[...pt(at,0),...pt(at+n*70,-50)]);
   }
   if(ends.length&&!door.double) ends.push(firsts[0]?b+60:a-60);
   return {leaves,arrow,block,rail:ends.length?rect(Math.min(...ends),Math.max(...ends),half+14,half+72):null};
+}
+function doorPanels(door,thick){ // on each side: how many panels, on how many tracks
+  const each=(door.panels??(door.double?4:2))/(door.double?2:1);
+  if(thick===undefined){const [a,b,c,d]=(flat(door)?{at:flat(door)}:upright(door)).at;thick=!door.line&&['left','right'].includes(door.swing)?c-a:d-b;}
+  return [each,door.tracks??Math.min(each,Math.max(2,Math.min(3,Math.floor(thick/44))))];
 }
 function foldDoor(door,v,s,firsts){
   const [x,y,r,f]=door.at, [a,b]=v?[y,f]:[x,r], [lo,hi]=v?[x,r]:[y,f];
@@ -73,7 +81,7 @@ function walkObstacles(placement=false,except=null){ // 'wall': for a piece that
     for(const b of block) boxes.push(pose?posedBox(pose,b):b);
   }
   for(const w of plan.windows||[]){const at=flat(w),q=upright(w);boxes.push(at||posedBox(q.pose,q.at));}
-  for(const [x,y,w,h] of M.columns) boxes.push([x-w/2,y-h/2,x+w/2,y+h/2]);
+  for(const [x,y,w,h] of floorColumns()) boxes.push([x-w/2,y-h/2,x+w/2,y+h/2]);
   boxes.push(...railObstacles());
   for(const s of M.stairs) boxes.push(s.hole);
   for(const s of M.voids) boxes.push(s.ring);
@@ -86,7 +94,7 @@ function walkObstacles(placement=false,except=null){ // 'wall': for a piece that
     }
   }
   for(const {key,obj,x,y,w,h} of records()){
-    if(key==='items'&&obj!==except&&placement!=='wall'&&(placement||!obj.added)&&!obj.walk_through&&!['rug','decor'].includes(obj.type)&&!DATA.catalog[obj.model]?.hangs) boxes.push(obj.left||obj.right?cabinetFootprint(obj,x,y,w,h):obj.angle?posedBox([x+w/2,y+h/2,obj.angle],[-w/2,-h/2,w/2,h/2]):[x,y,x+w,y+h]);
+    if(key==='items'&&obj!==except&&placement!=='wall'&&(placement||!obj.added)&&!obj.walk_through&&!['rug','decor','wall_light'].includes(obj.type)&&!DATA.catalog[obj.model]?.hangs) boxes.push(obj.left||obj.right?cabinetFootprint(obj,x,y,w,h):obj.angle?posedBox([x+w/2,y+h/2,obj.angle],[-w/2,-h/2,w/2,h/2]):[x,y,x+w,y+h]);
   }
   return boxes;
 }
@@ -174,7 +182,7 @@ function paintWalk(){
 function updateWalk(){
   if(!walking) return;
   markView();
-  const version=JSON.stringify([floor,all.sun,all.lighting,all.palette,plan.finishes,plan.wall_finishes,plan.outline,plan.partitions,plan.walls,plan.windows,plan.doors,plan.items,plan.fittings,plan.rooms.filter(r=>roomTiled(r)||r.ceiling!==undefined).map(r=>[r.ceiling,roomRings(r)]),railingData(),M.voids.length]);
+  const version=JSON.stringify([floor,all.sun,all.lighting,all.palette,plan.finishes,plan.wall_finishes,plan.outline,plan.partitions,plan.walls,plan.columns,plan.hoods,plan.windows,plan.doors,plan.items,plan.fittings,plan.rooms.filter(r=>roomTiled(r)||r.ceiling!==undefined).map(r=>[r.ceiling,roomRings(r)]),railingData(),M.voids.length,M.doorH]);
   if(walkVersion===version) return;
   walkVersion=version;
   syncFloor();
@@ -231,12 +239,13 @@ function setupWalk(){
   $('crossLevel').onclick=crossLevel;
   $('walk').onclick=()=>mode(false,true);
   $('placeView').onclick=()=>togglePlacement(!placing);
+  setupRoomViews();
   newFloor();
   $('jump').onchange=e=>{
     const room=plan.rooms[e.target.value];
     e.target.value='';
     if(!room) return;
-    if(setView(room.stand||roomCentre(room),room.look||roomRings(room)[0][0],room)){
+    if(setView(tourStand(room),tourLook(room),room)){
       togglePlacement(false);paintWalk();
     }else $('hint').textContent='No clear standing space in '+room.name;
     canvas.focus({preventScroll:true});

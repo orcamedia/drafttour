@@ -6,6 +6,7 @@ const DIRECT={
   partition:{name:'Partition',label:'Thickness (mm)',size:0},
   door:{name:'Door',label:'Width (mm)',size:900,min:500,max:6000},
   window:{name:'Window',label:'Width (mm)',size:1200,min:300,max:12000},
+  opening:{name:'Opening',label:'Width (mm)',size:1200,min:300,max:12000}, // a hole in the wall with a sill: a window without glass
 };
 const directSizes=Object.fromEntries(Object.entries(DIRECT).map(([k,v])=>[k,v.size]));
 const directSize=()=>directTool.kind==='partition'?+$('directScreen').value:directSizes[directTool.kind];
@@ -62,6 +63,7 @@ function chainWalls(points,t){
   }
   return out;
 }
+const inWall=kind=>['door','window','opening'].includes(kind), directList=kind=>kind==='opening'?'windows':kind+'s';
 // A door or window under the pointer, fitted into the nearest wall as a door is when it is dragged near one. A door
 // opens to the side of the wall the pointer is on.
 function directFit(kind,[x,y],size){
@@ -69,7 +71,7 @@ function directFit(kind,[x,y],size){
   const fit=fitDoor({at:box,swing:'down',hinge:'left'},box,kind==='door'?doorWalls(plan):plan.walls,taken,Math.max(snapRadius(),250));
   if(!fit) return null;
   const {door,guides}=fit;
-  if(kind==='window') return {obj:door.line?{line:door.line}:{at:door.at},guides};
+  if(kind!=='door') return {obj:{...(door.line?{line:door.line}:{at:door.at}),...(kind==='opening'?{sill:900,glass:'none'}:{})},guides};
   if(door.at){
     const [u,v]=middle(door.at);
     door.swing=['left','right'].includes(door.swing)?(x<u?'left':'right'):(y<v?'up':'down');
@@ -100,7 +102,7 @@ function startDirect(kind){
   if(libraryOpen) showFurniture(false);
   if(placing) togglePlacement(false);
   if(layer!=='objects'||!canvas.hidden&&!walking) chooseLayer('objects');
-  const hold=holdOf(kind==='wall'?'walls':kind+'s');
+  const hold=holdOf(directList(kind));
   lockedKinds[hold]=hiddenKinds[hold]=false; // what is drawn has to show
   directTool={kind,points:[],hover:null,floor};
   selected='';picked=[];tracing=false;firstPoint=null;
@@ -121,15 +123,15 @@ function directPaint(){
     kind==='partition'?(points.length?'Tap where the partition ends':'Tap where the partition starts'):'Point at a wall and tap to put the '+kind+' in it';
   if(line){
     const path=hover?[...points,hover.at]:points;
-    if(path.length>1) svg+='<polyline points="'+path.join(' ')+'" fill="none" stroke="#007969" stroke-opacity=".28" stroke-width="'+(size||60)+'" stroke-linecap="'+(kind==='wall'?'square':'butt')+'"/>'+
-      '<polyline points="'+path.join(' ')+'" fill="none" stroke="#007969" stroke-width="'+2*px+'"/>';
-    for(const [x,y] of points) svg+='<circle cx="'+x+'" cy="'+y+'" r="'+5*px+'" fill="white" stroke="#007969" stroke-width="'+2*px+'"/>';
+    if(path.length>1) svg+='<polyline points="'+path.join(' ')+'" fill="none" stroke="#8a5236" stroke-opacity=".28" stroke-width="'+(size||60)+'" stroke-linecap="'+(kind==='wall'?'square':'butt')+'"/>'+
+      '<polyline points="'+path.join(' ')+'" fill="none" stroke="#8a5236" stroke-width="'+2*px+'"/>';
+    for(const [x,y] of points) svg+='<circle cx="'+x+'" cy="'+y+'" r="'+5*px+'" fill="white" stroke="#8a5236" stroke-width="'+2*px+'"/>';
     if(hover){
       const [x,y]=hover.at, last=points.at(-1);
       svg+='<path stroke="#ae4800" stroke-width="'+2*px+'" d="M'+(x-10*px)+' '+y+'h'+20*px+'M'+x+' '+(y-10*px)+'v'+20*px+'"/>';
       if(last&&gapTo(last,hover.at)>=1){
         const [u,v]=middle([...last,...hover.at]), long=tenth(gapTo(last,hover.at));
-        svg+='<text x="'+u+'" y="'+(v-10*px)+'" text-anchor="middle" font-family="Menlo,monospace" font-size="'+13*px+'" fill="#005f55" stroke="white" stroke-width="'+4*px+'" paint-order="stroke">'+long+'</text>';
+        svg+='<text x="'+u+'" y="'+(v-10*px)+'" text-anchor="middle" font-family="Menlo,monospace" font-size="'+13*px+'" fill="#6f4a37" stroke="white" stroke-width="'+4*px+'" paint-order="stroke">'+showLength(long)+'</text>';
         hint=long+' mm · '+hint;
       }
       if(hover.hit) hint=hover.hit+' · '+hint;
@@ -146,7 +148,7 @@ function directPaint(){
 function directHover(e){
   const {kind}=directTool, found=directPoint(e);
   directTool.said='';
-  directTool.hover=kind==='door'||kind==='window'?{at:found.at,fit:directFit(kind,[point(e).x,point(e).y],directSize())}:found;
+  directTool.hover=inWall(kind)?{at:found.at,fit:directFit(kind,[point(e).x,point(e).y],directSize())}:found;
   directPaint();
 }
 function directSay(text){directTool.said=text;directPaint();}
@@ -165,8 +167,8 @@ function directPick(e){
   const {kind,points}=directTool, size=directSize();
   directTool.said='';
   $('stage').focus({preventScroll:true});
-  if(kind==='door'||kind==='window'){
-    const p=point(e), fit=directFit(kind,[p.x,p.y],size), key=kind+'s';
+  if(inWall(kind)){
+    const p=point(e), fit=directFit(kind,[p.x,p.y],size), key=directList(kind);
     if(!fit) return directSay('No wall here that the '+kind+' fits in · Point at a wall'+(kind==='door'?' or partition':''));
     edit(()=>{const list=plan[key]??=[];selected=key+'-'+list.length;list.push(fit.obj);});
     return directSay(DIRECT[kind].name+' added · Tap for another, or Escape to finish');

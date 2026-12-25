@@ -6,7 +6,7 @@ or ('c', x, y, radius).
 """
 import math
 
-from . import cabinets, showers
+from . import cabinets, showers, walllights
 
 
 def rect(x0, y0, x1, y1):
@@ -96,7 +96,7 @@ def basin(w, l, o):
         shift = -50 if side and w >= 1000 and o.get('wall_lights') is not False else 0
         bowls = [-w / 4, w / 4] if n == 2 else [shift]
         return 'A-FIXTURE', [box(w, l)], [s for x in bowls for s in (rounded(x - a, -20 - b, x + a, -20 + b, b), ('c', x, -20, 22),
-                                                                     ('c', x + a + 50 if side else x, t - (70 if side else 45), 20))]
+                                                                     ('c', x + a + 45 if side else x, 20 if side else t - 45, 20))]
     return 'A-FIXTURE', [box(w, l)], [rounded(-w / 2 + 50, -t + 50, w / 2 - 50, t - 130, 50), line(0, t - 30, 0, t - 200),
                                       ('c', 0, t - 270, 22)]
 
@@ -145,6 +145,9 @@ def plain(layer, cross=False):
 
 def kitchen(w, l, o):
     """A worktop. With units in it: a line between them, the sink, the hob, and a cross for what is as high as a wall unit."""
+    if 'fronts' in o.get('parametric', {}):                # round at its two front corners. y is up here, so the front is below
+        r = o['parametric']['radius']; k = math.tan(math.pi / 8) if r else 0; x, y = w / 2, l / 2
+        return 'A-JOINERY', [('p', [(-x, y, 0), (-x, r - y, k), (r - x, -y, 0), (x - r, -y, k), (x, r - y, 0), (x, y, 0)], True)], []
     if 'parametric' in o:
         cols = o['parametric']['columns']
         return 'A-JOINERY', [box(w, l)], [line(x, -l / 2, x, l / 2) for x in
@@ -180,10 +183,14 @@ def plant(w, l, o):
     return 'A-FURNITURE', [('c', 0, 0, w / 2)], [line(-w / 2, 0, w / 2, 0), line(0, -w / 2, 0, w / 2)]
 
 
+def wall_light(w, l, o):
+    p = walllights.parts(w, l); return 'A-FURNITURE', [('c', *p['tube'])], [rect(*p["arm"])]
+
+
 SYMBOLS = dict(desk=desk, bench=bench, sofa=sofa, coffee_table=coffee_table, table=table, basin=basin, wc=wc, shower=shower, bed=bed,
                plant=plant, counter=plain('A-JOINERY'), kitchen=kitchen, shelf=plain('A-JOINERY', True),
                cupboard=plain('A-JOINERY', True), locker=locker, cabinet=kitchen, rug=plain('A-FURNITURE'), box=plain('A-FURNITURE'), bar=bar, fridge=plain('A-JOINERY', True), divider=plain('A-WORKSTATION'),
-               screen=plain('A-FURNITURE'), chair=seat, decor=decor)
+               screen=plain('A-FURNITURE'), chair=seat, decor=decor, wall_light=wall_light)
 
 
 def svg(shapes):

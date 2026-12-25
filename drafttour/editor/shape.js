@@ -77,7 +77,7 @@ function handlesOf(o){ // the places to drag, each with its name
     const [x,y,b,d]=[o.x,o.y,o.x+o.w,o.y+o.h];
     return vertical([x,y,b,d])?[['n',(x+b)/2,y],['s',(x+b)/2,d]]:[['w',x,(y+d)/2],['e',b,(y+d)/2]];
   }
-  if(o.key==='walls') return o.points.slice(0,isClosed(o.points)?-1:undefined).map(([x,y],i)=>['p'+i,x,y]);
+  if(o.key==='walls') return [...o.points.slice(0,isClosed(o.points)?-1:undefined).map(([x,y],i)=>['p'+i,x,y]),...(isCurve(o.obj)?[['bow',...curveMiddle(o.obj)]]:[])];
   if(o.key!=='partitions') return [];
   const [p,q]=o.points, long=gapTo(p,q), spot=v=>p.map((n,k)=>n+(q[k]-n)*v/long);
   const gaps=gapsOf(o.obj).flatMap(([a,b],i)=>[['g'+i+'a',a],['g'+i+'b',b]]).filter(([,v])=>v>1&&v<long-1); // not on top of the ends
@@ -85,7 +85,7 @@ function handlesOf(o){ // the places to drag, each with its name
 }
 function shapeHandles(o){
   const px=1/drawing.getScreenCTM().a;
-  return '<g>'+handlesOf(o).map(([key,x,y])=>`<circle data-handle="${key}" cx="${x}" cy="${y}" r="${(key[0]==='g'?5:7)*px}" fill="${key[0]==='g'?'#d3f3ec':'white'}" stroke="#007462" stroke-width="${2*px}" style="cursor:move"/>`).join('')+'</g>';
+  return '<g>'+handlesOf(o).map(([key,x,y])=>`<circle data-handle="${key}" cx="${x}" cy="${y}" r="${(key[0]==='g'?5:7)*px}" fill="${key[0]==='g'?'#f0e4db':'white'}" stroke="#8a5236" stroke-width="${2*px}" style="cursor:move"/>`).join('')+'</g>';
 }
 
 // The nearest point on the middle line of another wall, to join an end to it.
@@ -137,6 +137,10 @@ function reshape(o,handle,dx,dy,original,radius){
     if(to){at[side]=to.at;guides.push(to);}
     if(at[axis+2]-at[axis]<50) return {error:'Keep the wall at least 50 mm long',guides:[]};
     return {error:reviseWall(o.i,at,original),guides};
+  }
+  if(handle==='bow'){ // the middle of a curved wall, across its straight line. It does not become straight under the hand
+    const {way}=curveOf(o.obj), h=o.obj.bow+dy*way[0]-dx*way[1], step=+$('snap').value||1, most=gapTo(...o.points)/2, bow=Math.max(-most,Math.min(most,Math.round(h/step)*step));
+    return {error:setBow(o,Math.abs(bow)<CURVE_LEAST?CURVE_LEAST*(Math.sign(h)||1):bow,original),guides};
   }
   if(handle[0]==='g'){
     const [p,q]=o.points, long=gapTo(p,q), by=((q[0]-p[0])*dx+(q[1]-p[1])*dy)/long, gaps=gapsOf(o.obj), n=parseInt(handle.slice(1),10), end=handle.at(-1)==='a'?0:1;
@@ -207,8 +211,8 @@ function setOpeningWidth(o,wide){
 
 // Number fields and buttons for these shapes, below the position of the selected object.
 function shapeFields(o){
-  const field=(id,text,value,more='')=>`<label>${text}<input type="number" step="any" id="${id}" value="${tenth(value)}" ${more}></label>`;
-  if(o.key==='doors'||o.key==='windows') return o.points?field('s-wide','Width',gapTo(...o.points)):'';
+  const field=(id,text,value,more='')=>`<label>${text}<input type="number"${id==='s-angle'?'':' data-mm'} step="any" id="${id}" value="${tenth(value)}" ${more}></label>`;
+  if(o.key==='doors'||o.key==='windows') return (o.points?field('s-wide','Width',gapTo(...o.points)):'')+openingSetFields([o]);
   if(o.key==='walls')return precisionFields(o,field);
   if(!o.points) return '';
   const one=o.points.length===2?'<div class="row">'+field('s-long','Length',gapTo(...o.points))+field('s-angle','Angle °',heading(...o.points))+'</div>':'';
@@ -232,6 +236,7 @@ function wireShape(){
     return setPartition(o,[p,q],original);
   };
   const o=current();
+  wireOpeningSets();
   if(!o||!$('fields').innerHTML.includes('id="s-')) return;
   if(o.key==='walls')return wirePrecision(o,change);
   change('s-wide','onchange',setOpeningWidth);

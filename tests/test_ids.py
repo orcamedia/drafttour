@@ -1,0 +1,148 @@
+"""Ids of walls, doors and windows, and the version of a plan's format."""
+import copy
+import json
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+import yaml
+
+from drafttour import editor, ids, model, web, workspace
+
+ROOT = Path(__file__).resolve().parents[1]
+STARTER = ROOT / 'projects/_starter/plan.yaml'
+
+
+def named(raw):
+    """The plan as Studio saves it: an id on every wall, door and window, and the version of the format."""
+    out = copy.deepcopy(raw)
+    for f, level in enumerate(out.get('floors', [out])):
+        level['walls'] = [dict(w, id=f'wall-{f}-{i}') if isinstance(w, dict) else dict(at=w, id=f'wall-{f}-{i}') for i, w in enumerate(level['walls'])]
+        for kind in ('doors', 'windows'):
+            for i, o in enumerate(level.get(kind) or []): o['id'] = f'{kind[:-1]}-{f}-{i}'
+    out['schema'] = ids.SCHEMA
+    return out
+
+
+class Ids(unittest.TestCase):
+    def plan(self, change=lambda raw: None, source=STARTER, ided=True):
+        raw = yaml.safe_load(source.read_text(encoding='utf-8'))
+        if ided: raw = named(raw)
+        raw = change(raw) or raw
+        return model.parse(raw, source)
+
+    def wrong(self, change, words, **more):
+        with self.assertRaises(model.PlanError) as failed:
+            self.plan(change, **more)
+        self.assertIn(words, str(failed.exception))
+
+    def test_the_same_plan_and_the_same_tour(self):
+        """Ids change nothing in what is built: not the walls, and not one byte of the tour."""
+        for name in ('projects/_starter/plan.yaml', 'projects/reef-house/plan.yaml', 'examples/curved-wall.yaml'):   # one floor, two, and a wall with a path
+            with self.subTest(plan=name), tempfile.TemporaryDirectory() as folder:
+                source = ROOT / name
+                was, now = self.plan(source=source, ided=False), self.plan(source=source)
+                self.assertEqual([f.walls for f in now.floors], [f.walls for f in was.floors])
+                self.assertEqual(now.warnings, was.warnings)
+                web.write(was, Path(folder) / 'was.html')
+                web.write(now, Path(folder) / 'now.html')
+                self.assertEqual((Path(folder) / 'now.html').read_bytes(), (Path(folder) / 'was.html').read_bytes())
+                raw = yaml.safe_load(source.read_text(encoding='utf-8'))
+                self.assertEqual(ids.plain(named(raw)), raw)
+                self.assertEqual(workspace.sketch(named(raw)), workspace.sketch(raw))
+
+    def test_schema(self):
+        """A plan without a version is the first format. One from a newer DraftTour says so, in words that tell what to do."""
+        for n in (1, 2):
+            self.plan(lambda raw: raw.update(schema=n), ided=False)
+        self.wrong(lambda raw: raw.update(schema=ids.SCHEMA + 1), 'saved by a newer DraftTour')
+        self.wrong(lambda raw: raw.update(schema=ids.SCHEMA + 1), f'schema {ids.SCHEMA + 1}')
+        for bad in (0, -1, '2', 2.0, True, None, [2]):
+            with self.subTest(schema=bad):
+                self.wrong(lambda raw: raw.update(schema=bad), 'schema must be a whole number')
+
+    def test_ids_by_hand(self):
+        """A plan written by hand may name some objects and leave the rest, with or without a version."""
+        def some(raw):
+            raw['doors'][0]['id'] = 'front-door'
+            raw['walls'][4] = dict(at=raw['walls'][4], id='spine_wall')
+            raw['windows'][1]['id'] = '7'
+        self.assertEqual(self.plan(some, ided=False).walls, self.plan(ided=False).walls)
+        for bad in ('Front Door', 'door 1', '-door', '_door', '', 'd' * 41, 7, None, ['a'], 'dør'):
+            with self.subTest(id=bad):
+                self.wrong(lambda raw: raw['doors'][0].update(id=bad), 'door 1: id must be 1 to 40 lower-case letters')
+        self.plan(lambda raw: raw['doors'][0].update(id='d' * 40))
+        self.wrong(lambda raw: raw['rooms'][0].update(id='living'), 'id')     # only walls, doors and windows have one so far
+
+    def test_a_copied_line(self):
+        """Two with the same id are an original and its copy. The plan builds, and says which one has no id of its own."""
+        def copied(raw):
+            raw['doors'].append(dict(raw['doors'][0], at=[3000, 0, 3800, 150], swing='down', hinge='left'))
+            raw['windows'][2]['id'] = raw['walls'][0]['id']
+        m = self.plan(copied)
+        said = [w for w in m.warnings if 'id of' in w]
+        self.assertEqual(len(said), 2, m.warnings)
+        self.assertIn('door 4 has the id of door 1, door-0-0', said[0])
+        self.assertIn('window 3 has the id of wall 1, wall-0-0', said[1])
+        self.assertIn('Studio gives it one when it saves the plan', said[0])
+
+    def test_a_wall_written_with_at(self):
+        """A straight wall with an id is {at: rectangle, id}: the same wall as the bare rectangle, and nothing else goes in it."""
+        self.wrong(lambda raw: raw['walls'][0].update(thickness=100), 'wall 1: thickness goes with path')
+        self.wrong(lambda raw: raw['walls'][0].update(path=[[0, 75], [8000, 75]]), 'wall 1: write a wall with at, a rectangle, or with path, not with both')
+        self.wrong(lambda raw: raw['walls'][1].update(at=[0, 5850, 8000]), 'expected 4 numbers')
+        self.wrong(lambda raw: raw['walls'].__setitem__(0, dict(id='only-a-name')), 'wall')
+        self.plan(lambda raw: raw['walls'].__setitem__(5, dict(path=[[5000, 2450], [7850, 2450]], thickness=100, height=1100, id='half-wall')))   # with a path, the id is one more setting
+
+    def test_floors_and_design_options(self):
+        """An id is one object's in the whole design, on whichever floor. Another design option has the same objects under the same ids."""
+        house = ROOT / 'projects/reef-house/plan.yaml'
+        def twice(raw): raw['floors'][1]['doors'][0]['id'] = raw['floors'][0]['doors'][0]['id']
+        said = [w for w in self.plan(twice, source=house).warnings if 'id of' in w]
+        self.assertEqual(len(said), 1)
+        first, second = (f['name'] for f in yaml.safe_load(house.read_text(encoding='utf-8'))['floors'])
+        self.assertIn(f'door 1 of {second} has the id of door 1 of {first}, door-0-0', said[0])
+
+        def options(raw, **more):
+            other = {k: v for k, v in copy.deepcopy(raw).items() if k != 'schema'}
+            other.update(more)
+            raw['design_options'] = dict(active='Option A', alternatives=[dict(label='Option B', plan=other)])
+        m = self.plan(options)
+        self.assertEqual(len(m.alternatives), 1)
+        self.assertEqual([w for w in m.warnings + m.alternatives[0].warnings if 'id of' in w], [])
+        self.wrong(lambda raw: options(raw, schema=2), 'Keep design_options, custom_models and schema at the project level')
+        doc = named(yaml.safe_load(STARTER.read_text(encoding='utf-8')))
+        options(doc)
+        self.assertEqual(ids.plain(doc)['design_options']['alternatives'][0]['plan']['walls'][0], [0, 0, 8000, 150])
+
+    @unittest.skipUnless(shutil.which('node'), 'Node is needed to exercise the editor scripts')
+    def test_editor(self):
+        """The editor gives each object an id as the plan opens, keeps it through every change, and writes it."""
+        with tempfile.TemporaryDirectory() as folder:
+            page = Path(folder) / 'editor.html'
+            editor.write(model.load(STARTER), page)
+            out = json.loads(subprocess.check_output(['node', ROOT / 'tests/editor.cjs', page, 'ids'], text=True, encoding='utf-8', timeout=60))
+            saved = yaml.safe_load(out['opened'])
+            self.assertEqual([o['id'] for kind in ids.KINDS for o in saved[kind]], out['ids'])
+            self.assertEqual(saved['schema'], ids.SCHEMA)
+            self.assertEqual(ids.plain(saved), yaml.safe_load(STARTER.read_text(encoding='utf-8')))
+            self.assertEqual(model.parse(copy.deepcopy(saved), STARTER).warnings, model.load(STARTER).warnings)
+            model.parse(yaml.safe_load(out['drawn']), STARTER)
+
+            # Saved and opened again, each object is who it was: the editor makes no new ids, and has nothing to save.
+            again = Path(folder) / 'plan.yaml'
+            again.write_text(out['opened'], encoding='utf-8')
+            editor.write(model.load(again), page)
+            script = "(()=>JSON.stringify({ids:ID_KINDS.flatMap(kind=>plan[kind].map(o=>o.id)),unsaved:window.unsavedWork(),text:yaml()}))()"
+            (Path(folder) / 'again.js').write_text(script, encoding='utf-8')
+            shutil.copy(ROOT / 'tests/editor.cjs', Path(folder) / 'editor.cjs')
+            reopened = json.loads(subprocess.check_output(['node', Path(folder) / 'editor.cjs', page, 'again'], text=True, encoding='utf-8', timeout=60))
+            self.assertEqual(reopened['ids'], out['ids'])
+            self.assertFalse(reopened['unsaved'])
+            self.assertEqual(yaml.safe_load(reopened['text']), saved)
+
+
+if __name__ == '__main__':
+    unittest.main()
