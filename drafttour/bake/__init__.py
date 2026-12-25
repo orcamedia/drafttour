@@ -118,6 +118,7 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
         cabinetry = re.search(r'/\*cabinets\*/.*?/\*endCabinets\*/', (HERE.parent / 'viewer/things.js').read_text(encoding='utf-8'), re.S)[0]
         if not any(i.get('wood') or i.get('handles') == 'brass' for i in plan['items']): cabinetry = re.sub(r'/\*wood\*/.*?/\*endWood\*/\n?', '', cabinetry, flags=re.S)
         if not any(len(u) > 2 and u[2].get('with') in cabinets.INSIDE for i in plan['items'] for q in (i, i.get('left'), i.get('right')) if q for u in q.get('units') or []): cabinetry = re.sub(r'/\*inside\*/.*?/\*endInside\*/', '', cabinetry, flags=re.S)     # no open wardrobe
+        if not any('start' in u[2] for i in plan['items'] for q in (i, i.get('left'), i.get('right')) if q for u in q.get('above') or [] if len(u) > 2): cabinetry = re.sub(r'/\*start\*/.*?/\*endStart\*/', '', cabinetry)     # every wall unit at its usual height
         drawn += cabinetry
     # What was added to scene.js for doors in glass, between these marks, does nothing in other plans. Those keep the light they have.
     if not any(d.get('screen') for d in plan['doors']): drawn = re.sub(r'/\*\+\*/.*?/\*-\*/', '', drawn)

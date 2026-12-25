@@ -27,10 +27,10 @@ function cabinetCosts(item){
   for(const s of ['left','right'])if(run[s])run[s]={...run[s],units:tidy(run[s].units),above:tidy(run[s].above)};
   if(run.island?.units)run.island={...run.island,units:tidy(run.island.units)};
   const legs=cabinetLegs(run),{D,C}=legs,out=[],metres=(name,long,size)=>out.push({key:'unit:'+name+' '+size,name:pieceLabel(name)+' '+size,qty:Math.round(long/10)/100});
-  const shut=(above,last,wide)=>{ // how high the wall cabinet is that is carried on into the corner
-    if(!above?.length||last&&reach(above)<=wide-1)return 0;
+  const shut=(above,last,wide)=>{ // [start, height] of the wall cabinet that is carried on into the corner
+    if(!above?.length||last&&reach(above)<=wide-1)return null;
     const u=last?above.at(-1):above[0];
-    return cabinetHangs(u[0])&&u[2]?.with!=='open_shelves'?u[2]?.height||720:0;
+    return cabinetHangs(u[0])&&u[2]?.with!=='open_shelves'?[hangsAt(u[2]),u[2]?.height||720]:null;
   };
   if(item.island){
     for(const q of legs)for(const [name,wide,made] of q.units)if(name)out.push(unitCost(name,wide,made,q.l));
@@ -45,7 +45,7 @@ function cabinetCosts(item){
     for(const [name,wide,made] of q.units)if(name)out.push(unitCost(name,wide,made,TALL_UNITS.includes(name)?q.tall:q.l));
     for(const [name,wide,made] of q.above||[])if(name)out.push(unitCost(name,wide,made,D));
     if(!main){
-      const m=shut(legs[0].above,!left,legs[0].w),n=shut(q.above,left,q.w),h=Math.round(m&&n?Math.min(m,n):m||n);
+      const m=shut(legs[0].above,!left,legs[0].w),n=shut(q.above,left,q.w),h=Math.round(m&&n?Math.min(m[0]+m[1],n[0]+n[1])-Math.max(m[0],n[0]):(m||n)?.[1]||0);
       out.push({key:'unit:corner_base '+Math.round(q.Cx)+'x'+Math.round(C),name:'Corner base cabinet '+Math.round(q.Cx)+' × '+Math.round(C),qty:1});
       const size=m&&n?Math.round(q.Cx)+'x'+Math.round(C):Math.round(m?q.Cx:C);
       if(h)out.push({key:'unit:corner_wall '+size+' '+h+' high',name:'Corner wall cabinet '+String(size).replace('x',' × ')+' · '+h+' high',qty:1});
