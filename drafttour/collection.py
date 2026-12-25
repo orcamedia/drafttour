@@ -101,6 +101,8 @@ def pack(name, content, files):
             return found
 
         def keep(raw):
+            if len(blob) + len(raw) > MOST:                # a file can name one buffer a thousand times
+                raise LibraryError(f'{name} is larger than {MOST // 1024 ** 2} MB as a .glb. Make its pictures smaller, then add it again.')
             blob.extend(bytes(-len(blob) % 4))
             blob.extend(raw)
             return len(blob) - len(raw)

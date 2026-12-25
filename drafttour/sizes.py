@@ -8,9 +8,9 @@ import io
 import threading
 
 import pypdfium2 as pdfium
-from PIL import Image
 
 from . import pdf
+from .models import open_image
 
 READER, LOCK = None, threading.Lock()
 
@@ -59,7 +59,7 @@ def from_picture(data):
     """What a picture says. It is read as it is and turned a quarter, for sizes written upright."""
     import numpy as np
     try:
-        picture = Image.open(io.BytesIO(data)).convert('RGB')
+        picture = open_image(io.BytesIO(data)).convert('RGB')
     except (OSError, ValueError):
         raise SizesError('This picture could not be read.')
     w = picture.width

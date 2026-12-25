@@ -85,6 +85,13 @@ class TeamTests(unittest.TestCase):
         self.assertIn('Max-Age=0', self.ask('POST', '/logout', '', cookie)[2]['Set-Cookie'])
         self.assertEqual(self.ask('POST', '/save', '{}', cookie, Origin='https://evil.example', X_Studio=self.desk.studio('flat').token)[0], 403)
 
+    def test_other_cookies_do_not_hide_ours(self):
+        desk, ours = self.desk.team, self.desk.team.cookie('Aisha', False).split(';')[0]
+        for header in (ours, 'a="b c; ' + ours, 'a=b c; ' + ours, 'x={"y": 1}; ' + ours + '; z=1', 'drafttour=old.mark; ' + ours, 'drafttour=; ' + ours):
+            with self.subTest(header=header[:20]): self.assertEqual(desk.who(header), 'Aisha')
+        for header in (None, '', 'drafttour', 'drafttour=a.b', ours[:-2] + 'zz', 'xdrafttour=' + ours.split('=', 1)[1], 'drafttour=é.é'):
+            with self.subTest(header=header): self.assertIsNone(desk.who(header))
+
     def test_guessing_is_slowed_down(self):
         inside = self.cookie('A')
         for _ in range(team.TRIES):

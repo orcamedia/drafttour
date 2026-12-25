@@ -170,6 +170,15 @@ class WorkspaceTests(unittest.TestCase):
         workspace.embed(raw, self.home)
         self.assertEqual(raw['reference']['image'], '../secret.png')
 
+    def test_a_plan_without_sense_does_not_hide_the_others(self):
+        for name, text in dict(endless='name: Endless\noutline: [[0, 0], [.inf, 0], [1, 1]]\nwalls: [[0, 0, .inf, 1]]\n', deep='a: ' + '[' * 3000 + ']' * 3000).items():
+            (self.root / name).mkdir(); (self.root / name / 'plan.yaml').write_text(text, encoding='utf-8')
+        rows = {r['folder']: r for r in workspace.projects(self.root)}
+        self.assertTrue({'flat', 'endless', 'deep'} <= rows.keys())
+        self.assertTrue(rows['flat']['sketch']); self.assertIsNone(rows['endless']['sketch'])
+        (self.home / 'backups').mkdir(exist_ok=True); (self.home / 'backups/plan-20260101-000000-000000.yaml').write_text((self.root / 'endless/plan.yaml').read_text(encoding='utf-8'), encoding='utf-8')
+        self.assertEqual([v for v in workspace.versions(self.home) if v['name'].startswith('plan-20260101')], [])
+
     def test_create(self):
         self.assertEqual([workspace.create(self.root, n) for n in ('Villa "A": #1', 'Villa A 1', 'ދިވެހި', '../up')], ['villa-a-1', 'villa-a-1-2', 'project', 'up'])
         self.assertEqual(model.load(self.root / 'villa-a-1/plan.yaml').name, 'Villa "A": #1')
