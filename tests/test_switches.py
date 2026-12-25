@@ -14,7 +14,7 @@ PLAN = ROOT / 'examples/switches.yaml'
 
 class Switches(unittest.TestCase):
     def raw(self, **more):
-        return dict(model.read_yaml(PLAN.read_text()), **more)
+        return dict(model.read_yaml(PLAN.read_text(encoding='utf-8')), **more)
 
     def test_routes(self):
         m = model.load(PLAN)
@@ -66,7 +66,7 @@ class Switches(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             page = Path(folder) / 'editor.html'
             m = model.load(PLAN); editor.write(m, page)
-            data = json.loads(subprocess.check_output(['node', ROOT / 'tests/editor.cjs', page, 'switches'], text=True, timeout=45))
+            data = json.loads(subprocess.check_output(['node', ROOT / 'tests/editor.cjs', page, 'switches'], text=True, encoding='utf-8', timeout=45))
             self.assertEqual(data['routes'], json.loads(json.dumps(switches.routes(m))))
             self.assertIn('Switch a   4 × Downlight   from 2 places', data['sheet']); self.assertIn('Switch b   2 × Wall light', data['sheet'])
             made = model.parse(model.read_yaml(data['saved']), PLAN)
