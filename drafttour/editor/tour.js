@@ -61,7 +61,7 @@ function tourFloor(){
     const [a,b]=o[dimAxis(o)]||[];
     const line=o.between?between(o).drawn.flat():o.down?[o.line,a,o.line,b]:[a,o.line,b,o.line];
     const inches=Math.round(o.mm/25.4*10);
-    return [...line,o.mm+(o.suffix||''),Math.floor(inches/120)+"' "+(inches%120/10)+'"',0];
+    return [...line,o.mm+dimensionMark(o),Math.floor(inches/120)+"' "+(inches%120/10)+'"',o.tour_only?1:0];
   });
   const extent=bounds([...M.outline,...dims.flatMap(d=>[d.slice(0,2),d.slice(2,4)])]);
   const wallFinishes=wallFinishData(), railings=railingData(), curtains=curtainData();

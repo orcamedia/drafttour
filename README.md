@@ -971,7 +971,8 @@ draft. **Generate Tour** uses the edited footprint, partitions and staircases.
   and windows follow either way. Use **Rooms** for other boundary changes.
 - **Partitions.** Drag the ends, and drag the small handles to change where you can walk through. **Add gap** makes
   another opening. A thickness of 0 is a glass screen, 40 mm or more a solid wall. Drag a door onto a partition to place it
-  there. It becomes a glass door and moves along with the partition.
+  there. It becomes a glass door and moves along with the partition. Untick **Show the gaps on the drawing** for a
+  partition that the drawing shows as one unbroken line: the gaps stay open in 3D and in the tour (`gaps_on_plan: false`).
 - **Footprint.** Choose **Footprint** and drag an edge of the building. The outer walls, the walls that meet them, rooms,
   doors, windows, dimensions and furniture against the wall move along. Or type a length. **Add step** turns a rectangle
   into an L. **Add corner** gives you a new corner to drag, and **Remove corner** takes one away.
@@ -2029,6 +2030,13 @@ handle to move the measured point. Use the inspector to enter exact values.
 Changing the length holds the first point fixed. **Insert at view centre**
 adds a horizontal or vertical line without picking points. **Fit** brings
 off-screen measurements into view.
+
+With a dimension selected, **Mark after the number** adds a short text to it,
+such as `*` for a figure in doubt (`suffix`). Say what the mark means in the
+`notes` of the plan. Tick **Only in the tour** for a size that is not on the
+client's plan, such as the clear space between two walls: it is drawn on the
+floor in the tour and left off the CAD drawing (`tour_only`). Studio shows it
+with a broken line.
 
 ### Write notes on the plan
 
