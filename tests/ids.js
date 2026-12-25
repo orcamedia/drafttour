@@ -1,12 +1,14 @@
 (()=>{
-  // Every wall, door and window has an id from the moment the plan is open, and the plan says which format it is in.
+  const COUNT=ID_KINDS.reduce((n,kind)=>n+(plan[kind]||[]).length,0);
+  assert.ok(['partitions','items','rooms'].every(kind=>plan[kind].length));
+  // Every object of these kinds has an id from the moment the plan is open, and the plan says which format it is in.
   const ids=(level=plan)=>ID_KINDS.flatMap(kind=>(level[kind]||[]).map(o=>o.id)), first=ids(), opened=yaml();
-  assert.equal(first.length,13);
-  assert.equal(new Set(first).size,13);
-  assert.ok(first.every(id=>/^(wall|door|window)-[a-z0-9]{6}$/.test(id)),first.join());
-  assert.equal(all.schema,2);
+  assert.equal(first.length,COUNT);
+  assert.equal(new Set(first).size,COUNT);
+  assert.ok(first.every(id=>/^(wall|door|window|partition|item|room)-[a-z0-9]{6}$/.test(id)),first.join());
+  assert.equal(all.schema,3);
   assert.ok(opened.includes('  - {"at":[0,0,8000,150],"id":"'+plan.walls[0].id+'"}\n'));
-  assert.ok(opened.endsWith('schema: 2\n'));
+  assert.ok(opened.endsWith('schema: 3\n'));
   assert.equal(window.unsavedWork(),false);                   // ids alone are no reason to ask about unsaved work
   assert.deepEqual(ids(structuredClone(all)),first);          // the copies made for undo keep them
   const wall=plan.walls[4].id, door=plan.doors[0].id, light=plan.windows[1].id;
@@ -43,7 +45,7 @@
   assert.deepEqual([withId(door).i,withId(wall).i],[1,4]);    // the originals kept theirs
   const copies=[plan.doors[0].id,plan.walls[6].id];
   assert.ok(/^door-/.test(copies[0])&&/^wall-/.test(copies[1])&&!copies.some(id=>first.includes(id)),copies.join());
-  assert.equal(new Set(ids()).size,15);
+  assert.equal(new Set(ids()).size,COUNT+2);
   edit(()=>{plan.walls.splice(0,1);});                        // one goes: the others move up a place and stay who they were
   assert.equal(withId(wall).i,3);
   assert.equal(withId(first[0]),undefined);
@@ -64,7 +66,25 @@
   assert.equal(JSON.stringify(ids(older)),JSON.stringify(first.map((id,i)=>i===5?undefined:id)));
   stampIds(older);
   assert.ok(/^wall-[a-z0-9]{6}$/.test(older.walls[5].id)&&!first.includes(older.walls[5].id));
-  assert.equal(new Set(ids(older)).size,13);
+  assert.equal(new Set(ids(older)).size,COUNT);
+
+  // Furniture, partitions and rooms: a piece rebuilt in its place, a renamed and reshaped room, and a copy.
+  const sofa=plan.items[0].id, room=plan.rooms[0].id, screen=plan.partitions[0].id;
+  edit(()=>{const {id,...bare}=plan.items[0];plan.items[0]={...bare,face:'up'};plan.rooms[0]={...plan.rooms[0],name:'Lounge'};plan.partitions[0]=partitionWith(plan.partitions[0],[3200,3700],[4900,3700],[]);});
+  assert.deepEqual([withId(sofa).i,withId(room).obj.name,withId(screen).obj.line.join()],[0,'Lounge','3200,3700,4900,3700']);
+  assert.equal(movedObject('items',plan.items[0],100,0).id,sofa);
+  assert.equal(turnedObject('partitions',plan.partitions[0],[4000,3000]).id,screen);
+  assert.deepEqual(movedPlan(plan,100,50).items.map(o=>o.id),plan.items.map(o=>o.id));
+  assert.deepEqual(scaledPlan(plan,1.1).rooms.map(o=>o.id),plan.rooms.map(o=>o.id));
+  edit(()=>{plan.items.unshift(structuredClone(plan.items[0]));});
+  assert.equal(withId(sofa).i,1);assert.notEqual(plan.items[0].id,sofa);
+  $('undo').click();$('undo').click();assert.equal(yaml(),opened);
+  assert.ok(!JSON.stringify(sceneObjects(true).items).includes(sofa));   // nothing that is drawn knows of them
+  // An option from before: a room is known by its name, a piece by being the same, one that moved is not found.
+  const past3=JSON.parse(JSON.stringify({...all,walls:plan.walls.map(w=>[...w]),items:plan.items.map(({id,...o},i)=>i?o:{...o,at:o.at.map(v=>v+50)}),rooms:plan.rooms.map(({id,...o})=>({...o,rects:o.rects?.slice(0,1)}))}));
+  sameIds(past3,all);
+  assert.equal(JSON.stringify(past3.rooms.map(o=>o.id)),JSON.stringify(plan.rooms.map(o=>o.id)));
+  assert.equal(past3.items[0].id,undefined);assert.equal(past3.items[1].id,plan.items[1].id);
 
   // The file's way of writing a straight wall with an id, and back.
   const written=fileDoc(all), read=readIds(JSON.parse(JSON.stringify(written)));
