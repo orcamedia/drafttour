@@ -125,7 +125,7 @@ function fields(){
     (o.obj.parametric?'<button id="pfEdit" aria-haspopup="dialog">Edit custom furniture</button>':'')+
     (cabinetry?'<button id="cabEdit" aria-haspopup="dialog">Edit cabinetry</button>':'')+
     (o.key==='items'&&o.obj.type==='basin'&&!o.obj.model?basinFields(o.obj):'')+(o.key==='items'&&o.obj.type==='shower'&&!o.obj.model?showerFields(o.obj):'')+(o.key==='items'&&o.obj.type==='wall_light'?wallLightFields(o.obj):'')+
-    shapeFields(o)+archFields(o)+openingFields(o)+curtainFields(o)+'<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button><button id="duplicate">Duplicate</button></div><div class="row">':'<button id="duplicate">Duplicate</button>')+
+    shapeFields(o)+archFields(o)+openingFields(o)+curtainFields(o)+floorDoorFields(o)+'<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button><button id="duplicate">Duplicate</button></div><div class="row">':'<button id="duplicate">Duplicate</button>')+
     '<button id="remove">Delete</button></div>';
   updateFields();
   if(configurable)$('configureModel').onclick=()=>configureModel(current());
@@ -241,6 +241,7 @@ function refresh(){
   salesSummary();
   syncShapes();
   settleWallFinishes();
+  settleDoors();
   if(materialsOpen) syncMaterials();
   if(lightingOpen) syncLighting();
   historyButtons();
@@ -512,6 +513,10 @@ function section(now,before,text){ // the settings of a plan or of one floor, re
     const rows=Array.isArray(now[key])&&key!=='outline'?now[key].map(o=>'  - '+JSON.stringify(o)):null;
     parts[key]=key+':'+(rows?.length?'\n'+rows.join('\n'):' '+JSON.stringify(now[key]))+'\n';
   }
+  if(now.door_height!==before.door_height){ // of this floor, or of a plan without floors
+    if(now.door_height===undefined) delete parts.door_height;
+    else parts.door_height='door_height: '+now.door_height+'\n';
+  }
   if(JSON.stringify(now.finishes)!==JSON.stringify(before.finishes)){
     if(now.finishes) parts.finishes='finishes: '+JSON.stringify(now.finishes)+'\n';
     else delete parts.finishes;
@@ -542,7 +547,7 @@ function planYaml(){
     if(all[key]) fields[key]=key+': '+JSON.stringify(all[key])+'\n';
     else delete fields[key];
   }
-  for(const key of ['name','date','brand','notes','tour','north','sales_plan','schema']){
+  for(const key of ['name','date','brand','notes','tour','doors_open','north','sales_plan','schema']){
     if(JSON.stringify(raw[key])===JSON.stringify(all[key])) continue;
     if(all[key]===undefined) delete fields[key];
     else fields[key]=key+':'+(key==='notes'?'\n'+all.notes.map(n=>'  - '+JSON.stringify(n)).join('\n'):' '+JSON.stringify(all[key]))+'\n';
