@@ -1819,6 +1819,7 @@ class EditorBrowser(unittest.TestCase):
             # the editor of a project lists what the Library screen made
             page.click('header nav a:text-is("Projects")')
             page.click('a:has-text("Beach villa")')
+            page.wait_for_url('**/p/**')                    # loaded, or a slow computer clicks before the buttons work
             page.click('#browseFurniture')
             page.click('#catalogShelves button:text-is("Studio")')
             expect(page.locator('#catalogList [data-model="models/cactus.glb"]')).to_contain_text('Tall cactus')
@@ -3857,6 +3858,166 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual([page.get_attribute('#pickSeveral', 'aria-pressed'), page.evaluate('pickingSeveral')], ['false', False])
             self.assertEqual(page.evaluate('planYaml()'), before)
             self.assertEqual(errors, [])
+            browser.close()
+
+    def test_workspace(self):
+        """Tools stand on a rail, what can be added is in the panel, and what is selected shows at the top of the inspector."""
+        root = Path(__file__).resolve().parents[1]
+        starter = root / 'projects' / '_starter' / 'plan.yaml'
+        seen = """id => { const e = document.getElementById(id), r = e.getBoundingClientRect(), top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+            return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && !!top && (e.contains(top) || top.contains(e)); }"""
+        twice = "() => { const ids = [...document.querySelectorAll('[id]')].map(e => e.id); return [...new Set(ids.filter((id, k) => ids.indexOf(id) !== k))]; }"
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'
+            editor.write(model.load(starter), html)
+            browser = launch(runtime)
+            for width, height in [(1440, 900), (1280, 720), (1024, 768), (768, 1024), (390, 844)]:
+                with self.subTest(width=width):
+                    phone, wide = width < 600, width >= 1180
+                    page = browser.new_page(viewport=dict(width=width, height=height), has_touch=phone, is_mobile=phone)
+                    errors = []
+                    page.on('pageerror', lambda error: errors.append(str(error)))
+                    page.set_content(html.read_text(encoding='utf-8'))
+                    page.set_default_timeout(5000)
+                    click = page.tap if phone else page.click
+                    self.assertEqual(page.evaluate(twice), [])
+                    self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight'))
+                    # the tools and the view are in reach without scrolling
+                    for name in ['layer-objects', 'plan', 'preview', 'walk', 'undo', 'redo', 'fit', 'rulerUnits'] + ([] if phone else ['layer-structure', 'direct-wall', 'direct-opening', 'measureNow', 'theme', 'objects']):
+                        self.assertTrue(page.evaluate(seen, name), name)
+                    # the bar above the plan keeps to one row
+                    self.assertEqual(page.evaluate("new Set([...document.querySelectorAll('main>article>nav>*')].filter(e => e.getClientRects().length).map(e => { const r = e.getBoundingClientRect(); return Math.round((r.top + r.bottom) / 40); })).size"), 1)
+                    # what is selected is shown at once, also when the column was scrolled away from it
+                    page.evaluate("for (const id of ['inspector', 'dock', 'panel']) document.getElementById(id).scrollTop = 600")
+                    box = page.locator('[data-id="items-0"] rect').first.bounding_box()
+                    (page.touchscreen.tap if phone else page.mouse.click)(box['x'] + box['width']/2, box['y'] + box['height']/2)
+                    expect(page.locator('#x')).to_have_value('300')
+                    for name in ['objects'] + ([] if phone else ['x', 'rotate', 'remove']):
+                        self.assertTrue(page.evaluate(seen, name), name)
+                    # a value typed far down does not make the column jump
+                    held = page.evaluate("['inspector', 'dock'].map(id => { const e = document.getElementById(id); e.scrollTop = 80; return e.scrollTop; })")
+                    page.fill('#x', '350')
+                    page.locator('#x').blur()
+                    expect(page.locator('#x')).to_have_value('350')
+                    expect(page.locator('#undo')).to_be_enabled()
+                    self.assertEqual(page.evaluate("[inspector.scrollTop, dock.scrollTop]"), held)
+                    # a door brings buttons of its own, and no id is used twice with them
+                    page.evaluate("selected='doors-0';refresh()")
+                    expect(page.locator('button#side')).to_have_text('Other side')
+                    self.assertEqual(page.evaluate(twice), [])
+                    click('#layer-rooms')
+                    expect(page.locator('#layer-rooms')).to_have_attribute('aria-pressed', 'true')
+                    expect(page.locator('#heading')).to_have_text('Room boundaries')
+                    expect(page.locator('#snapping')).to_be_hidden()
+                    click('#layer-objects')
+                    expect(page.locator('#snapping')).to_be_visible()
+                    # a draw tool says what it draws with in the inspector
+                    click('#direct-wall')
+                    expect(page.locator('#direct-wall')).to_have_attribute('aria-pressed', 'true')
+                    expect(page.locator('#directOptions')).to_be_visible()
+                    if not phone: self.assertTrue(page.evaluate(seen, 'directDone'))
+                    click('#directDone')
+                    expect(page.locator('#direct-wall')).to_have_attribute('aria-pressed', 'false')
+                    # the furniture library opens in the panel, with the plan beside it
+                    click('#browseFurniture')
+                    expect(page.locator('#catalog')).to_be_visible()
+                    expect(page.locator('#properties')).to_be_hidden()
+                    self.assertTrue(page.evaluate(seen, 'closeCatalog'))
+                    self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+                    if wide: self.assertTrue(page.evaluate(seen, 'objects'))
+                    click('#closeCatalog')
+                    expect(page.locator('#properties')).to_be_visible()
+                    # the panel is put away for more room, and comes back when one of its lists is asked for
+                    expect(page.locator('#panelToggle')).to_be_visible(visible=wide)
+                    if wide:
+                        room = page.evaluate('stage.clientWidth')
+                        page.click('#panelToggle')
+                        expect(page.locator('#panelToggle')).to_have_attribute('aria-expanded', 'false')
+                        expect(page.locator('#panel')).to_be_hidden()
+                        self.assertGreater(page.evaluate('stage.clientWidth'), room + 200)
+                        page.click('#panelToggle')
+                        expect(page.locator('#panel')).to_be_visible()
+                        self.assertEqual(page.evaluate('stage.clientWidth'), room)
+                        page.click('#panelToggle')
+                        page.evaluate('showLevels(true)')
+                        expect(page.locator('#floorPanel')).to_be_visible()
+                        expect(page.locator('#panelToggle')).to_have_attribute('aria-expanded', 'true')
+                        # the cards of the design options stand side by side: a rule for the plan's own article must not reach them
+                        page.click('#closeLevels')
+                        page.click('#openDesigns')
+                        cards = page.evaluate("[...document.querySelectorAll('dialog[open] article')].map(a => { const r = a.getBoundingClientRect(); return [r.left, r.right]; })")
+                        self.assertEqual(len(cards), 2)
+                        self.assertLessEqual(cards[0][1], cards[1][0])
+                    self.assertEqual(errors, [])
+                    page.close()
+            browser.close()
+
+    def test_light_and_dark(self):
+        """The editor is close to black and white in a light and a dark mode. It follows the computer until the button on the rail is used, and remembers the choice."""
+        root = Path(__file__).resolve().parents[1]
+        starter = root / 'projects' / '_starter' / 'plan.yaml'
+        light = """sel => { const c = getComputedStyle(document.querySelector(sel)).backgroundColor.match(/[\\d.]+/g).map(Number); return (c[0] + c[1] + c[2]) / 3; }"""
+        ratio = """sel => { const e = document.querySelector(sel), lum = s => { const c = s.match(/[\\d.]+/g).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
+            return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+            let back = e; while (getComputedStyle(back).backgroundColor.endsWith(', 0)')) back = back.parentElement;
+            const a = lum(getComputedStyle(e).color), b = lum(getComputedStyle(back).backgroundColor); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); }"""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'
+            editor.write(model.load(starter), html)
+            browser = launch(runtime)
+            for scheme in ('light', 'dark'):
+                with self.subTest(scheme=scheme):
+                    other = 'dark' if scheme == 'light' else 'light'
+                    context = browser.new_context(viewport=dict(width=1280, height=800), color_scheme=scheme)
+                    page = context.new_page()
+                    errors = []
+                    page.on('pageerror', lambda error: errors.append(str(error)))
+                    page.goto(html.as_uri())
+                    page.set_default_timeout(5000)
+                    dark = lambda: [page.evaluate(light, sel) < 90 for sel in ('#panel', '#inspector', '#rail', 'nav', 'footer')]
+                    def readable(sel):                                           # waited for: a tool's colours take a moment to change
+                        try: page.wait_for_function(f'sel => ({ratio})(sel) >= 4.5', arg=sel, timeout=2000)
+                        except Exception: self.fail(f'{sel}: {page.evaluate(ratio, sel):.2f} to 1')
+                    self.assertEqual(dark(), [scheme == 'dark'] * 5)
+                    # the bar at the top is black and the drawing board is paper in both
+                    self.assertLess(page.evaluate(light, 'header'), 60)
+                    paper = page.evaluate("getComputedStyle(document.querySelector('#stage')).backgroundImage.match(/rgb\\(([^)]+)\\)/)[1].split(',').map(Number)")
+                    self.assertGreater(min(paper), 200)
+                    # words can be read: names of tools, a launcher, a heading, small print, a field and the hint
+                    page.evaluate("selected='items-0';refresh()")
+                    for sel in ('#layer-objects', '#layer-rooms', '#browseFurniture', '#heading', '#groupBuild', '#holds small', '#x', '#hint', '#plan', '#walk', '#theme', '#export', '#title'):
+                        readable(sel)
+                    # the ring that shows where the keyboard is can be seen on paper and on a button filled with ink
+                    ring = """() => { const e = document.activeElement, st = getComputedStyle(e), lum = s => { const c = s.match(/[\\d.]+/g).slice(0, 3).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
+                        return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+                        let back = e; while (getComputedStyle(back).backgroundColor.endsWith(', 0)')) back = back.parentElement;
+                        const a = lum(st.outlineColor), b = lum(getComputedStyle(back).backgroundColor); return [e.id, st.outlineStyle, parseFloat(st.outlineWidth), (Math.max(a, b) + .05) / (Math.min(a, b) + .05)]; }"""
+                    page.keyboard.press('Tab')
+                    for name in (None, 'add', 'x', 'layer-objects'):
+                        if name: page.locator('#' + name).focus()
+                        at, style, width, seen = page.evaluate(ring)
+                        self.assertEqual((style, width >= 2), ('solid', True), at)
+                        self.assertGreaterEqual(seen, 3, at)
+                    expect(page.locator('#themeName')).to_have_text(other.capitalize())
+                    page.click('#theme')
+                    expect(page.locator('html')).to_have_attribute('data-theme', other)
+                    expect(page.locator('#themeName')).to_have_text(scheme.capitalize())
+                    self.assertEqual(dark(), [other == 'dark'] * 5)
+                    for sel in ('#layer-objects', '#browseFurniture', '#heading', '#x', '#hint'):
+                        readable(sel)
+                    kept = page.evaluate("(() => { try { return localStorage.getItem('drafttour-theme'); } catch (e) { return 'no store'; } })()")
+                    if kept != 'no store':
+                        self.assertEqual(kept, other)
+                        page.reload()                                           # the choice of last time, before anything is drawn
+                        expect(page.locator('html')).to_have_attribute('data-theme', other)
+                        self.assertEqual(dark(), [other == 'dark'] * 5)
+                    # choosing what the computer has anyway goes back to following it
+                    page.click('#theme')
+                    self.assertIsNone(page.evaluate("document.documentElement.getAttribute('data-theme')"))
+                    self.assertEqual(dark(), [scheme == 'dark'] * 5)
+                    if kept != 'no store': self.assertIsNone(page.evaluate("localStorage.getItem('drafttour-theme')"))
+                    self.assertEqual(errors, [])
+                    context.close()
             browser.close()
 
     def test_draw_on_the_plan(self):
