@@ -42,17 +42,17 @@ function pieceRing({x,y,w,h,obj}){
   return [[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]].map(([a,b])=>[mid[0]+a*Math.cos(t)+b*Math.sin(t),mid[1]-a*Math.sin(t)+b*Math.cos(t)]);
 }
 // The lowest and the highest point of a piece as it is built, from its own underside, and whether above_floor lifts it.
-const pieceHeights=new Map();
+const pieceHeights=new Map(), BUILDING=['plan','fullWalls','lowWalls','doors','windows','partitions','columns','solid','lifts','stairs','rises','open','voids','leans','hoods','fittings','curves','curtains','railings','wallFinishes']; // left out: the piece alone is built
 function pieceTall(item){
   const key=JSON.stringify({...item,x:0,d:0,above_floor:0});
   if(pieceHeights.has(key)) return pieceHeights.get(key);
-  const T=THREE,empty=Object.fromEntries(Object.keys(M).filter(k=>Array.isArray(M[k])&&k!=='outline').map(k=>[k,[]]));
+  const T=THREE,empty=Object.fromEntries(BUILDING.map(k=>[k,[]]));
   const span=above_floor=>{
-    const items=[{...item,above_floor}],built=buildScene(T,{...M,...empty,items:ownItems(items),slab:null}),all=new T.Box3();
-    for(const {geo} of built.parts){geo.computeBoundingBox();all.union(geo.boundingBox);geo.dispose();}
-    for(const {o,u,v} of built.panels) for(const [i,j] of [[0,0],[1,0],[0,1],[1,1]]) all.expandByPoint(new T.Vector3(...o.map((p,k)=>p+u[k]*i+v[k]*j)));
-    for(const {geo,matrix} of buildThings(T,{items,palette:M.palette},library)){const g=geo.clone().applyMatrix4(matrix);g.computeBoundingBox();all.union(g.boundingBox);g.dispose();}
-    return all.isEmpty()?[0,0]:[all.min.y*1000,all.max.y*1000].map(Math.round);
+    const items=[{...item,above_floor}],built=buildScene(T,{...M,...empty,palette:all.palette||{},items:ownItems(items,[],M.doorH,all.palette),slab:null}),box=new T.Box3();
+    for(const {geo} of built.parts){geo.computeBoundingBox();box.union(geo.boundingBox);geo.dispose();}
+    for(const {o,u,v} of built.panels) for(const [i,j] of [[0,0],[1,0],[0,1],[1,1]]) box.expandByPoint(new T.Vector3(...o.map((p,k)=>p+u[k]*i+v[k]*j)));
+    for(const {geo,matrix} of buildThings(T,{items,palette:M.palette},library)){const g=geo.clone().applyMatrix4(matrix);g.computeBoundingBox();box.union(g.boundingBox);g.dispose();}
+    return box.isEmpty()?[0,0]:[box.min.y*1000,box.max.y*1000].map(Math.round);
   };
   const [z0,z1]=span(0),lifted=span(200),tall={z0,z1,lifts:Math.abs(lifted[0]-z0-200)<2&&Math.abs(lifted[1]-z1-200)<2};
   if(pieceHeights.size>400) pieceHeights.clear();
