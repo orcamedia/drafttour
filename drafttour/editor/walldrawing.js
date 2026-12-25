@@ -2,6 +2,25 @@
 // on sheets with their sizes (wallsheets.py).
 let wallFiles=[];                                          // the addresses of the files made last
 
+// Whether a piece of a room's edge lies on the face of a curved wall
+const onCurve=([p,q],walls=plan.walls)=>walls.filter(isCurve).find(w=>{
+  const {c,r,t}=curveOf(w), away=[p,q].map(e=>gapTo(e,c)-r);
+  return gapTo(p,q)<=(r+t)*CURVE_STEP*1.2&&away[0]*away[1]>0&&away.every(v=>Math.abs(Math.abs(v)-t/2)<8+r*.004)&&curveLines(curveOf(w),[...p,...q],[[p,q,[0,0]]]).length;
+});
+// The curved walls of a room for the drawings, each laid flat: its length is that of its face, and flat() gives for a place on the
+// plan how far along the wall it is, from the left as you look at it, and how far out of it. What is not near the wall has no place.
+function curvedSides(room){
+  const found=new Map();
+  for(const line of wfRoomLines(room)){const w=onCurve(line);if(w) (found.get(w)||found.set(w,[]).get(w)).push(line);}
+  return [...found].map(([wall,lines],i,all)=>{
+    const {c,r,t,out}=curveOf(wall), hollow=gapTo(lines[0][0],c)<r, R=r+(hollow?-t/2:t/2), to=Math.atan2(out[1],out[0]); // hollow: the room is on the side of the centre
+    const turn=(x,y)=>{const a=Math.atan2(y-c[1],x-c[0])-to;return Math.atan2(Math.sin(a),Math.cos(a));}, way=hollow?1:-1; // left to right as seen from the room
+    const ends=lines.flatMap(l=>l.slice(0,2)).map(p=>way*turn(...p)), from=Math.min(...ends), till=Math.max(...ends);
+    const flat=(x,y)=>[(way*turn(x,y)-from)*R,(hollow?-1:1)*(gapTo([x,y],c)-R)], half=to+way*(from+till)/2, near=R+(hollow?-30:30);
+    return {flat,long:tenth((till-from)*R),wide:Math.PI*R,middle:[c[0]+Math.cos(half)*near,c[1]+Math.sin(half)*near],off:0,name:'Curved wall'+(all.length>1?' '+(i+1):'')+', laid flat'};
+  }).filter(w=>w.long>=WALL_VIEW.least);
+}
+const drawnSides=room=>[...wallSides(room),...curvedSides(room)];
 // A wall as Studio takes it: its lines, and what stands on it with its place and size.
 function wallDrawing(room,w){
   const high=wallHigh(w),things=wallThings(w),deep=wallDeep(things),title=[all.floors?.[floor]?.name,room.name,w.name].filter(Boolean).join(' · ');
@@ -39,7 +58,8 @@ function wallCovers(w,high){
     const on=runs.map(([x,y,p,q,low,top])=>({at:wallReach(w,[[x,y],[p,q]]),low,top})).filter(({at})=>Math.abs(at[2])<2&&Math.abs(at[3])<2&&at[1]>1&&at[0]<w.long-1);
     if(!on.length) return [];
     const u0=Math.max(0,Math.min(...on.map(r=>r.at[0]))),u1=Math.min(w.long,Math.max(...on.map(r=>r.at[1]))),z0=Math.min(...on.map(r=>r.low)),z1=Math.max(...on.map(r=>r.top));
-    return [{name:wallFinishKind(f)[0],kind:'finish',u0,u1,z0,z1,size:true}];
+    const near=w.flat?30:0; // on a curve the last short piece beside the next wall is left out
+    return [{name:wallFinishKind(f)[0],kind:'finish',u0:u0<near?0:u0,u1:w.long-u1<near?w.long:u1,z0,z1,size:true}];
   });
 }
 function setupWallDrawing(){
@@ -62,7 +82,7 @@ function setupWallDrawing(){
     choices=[];
     const groups=[];
     for(const room of [state.room,...plan.rooms.filter(r=>r!==state.room)]){
-      const sides=wallSides(room);
+      const sides=drawnSides(room);
       if(!sides.length) continue;
       const group=document.createElement('fieldset'),legend=document.createElement('legend');
       legend.textContent=room.name;group.append(legend);
@@ -88,7 +108,7 @@ function setupWallDrawing(){
       for(const [n,{room,side}] of chosen.entries()){
         status.textContent=`Drawing wall ${n+1} of ${chosen.length}…`;
         await new Promise(resolve=>setTimeout(resolve,0));
-        walls.push(wallDrawing(room,wallSides(room)[side]));
+        walls.push(wallDrawing(room,drawnSides(room)[side]));
       }
       status.textContent='Putting the walls on sheets…';
       const answer=await (await studioRequest('walls',JSON.stringify({draft:yaml(false),scale:+$('wallScale').value||null,walls}))).json();

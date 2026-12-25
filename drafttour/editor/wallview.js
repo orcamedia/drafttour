@@ -8,7 +8,7 @@ let wallView=null,wallDrag=null,wallTimer=null,wallVersion='';      // wallView:
 // The walls of a room, left to right as you look at each: a is the left end, along the way to the right, into the way into the room,
 // off how far the wall stands from the edge of the room.
 function wallSides(room){
-  const lines=wfRoomLines(room).map(([p,q,n])=>{
+  const lines=wfRoomLines(room).filter(l=>!onCurve(l)).map(([p,q,n])=>{ // a curved wall has a drawing, see curvedSides, and no view
     const along=[n[1],-n[0]],back=dot([q[0]-p[0],q[1]-p[1]],along)<0;
     return {a:back?q:p,b:back?p:q,along,into:n};
   }), whole=[];
@@ -33,6 +33,7 @@ function wallSides(room){
 }
 // Where the corners of a shape are, seen from the wall: from and to along it, and how far its back and its front are from it.
 function wallReach(w,ring){
+  if(w.flat){const at=ring.map(p=>w.flat(...p)), u=at.map(p=>p[0]), v=at.map(p=>p[1]);return [Math.min(...u),Math.max(...u),Math.min(...v),Math.max(...v)];}
   const at=ring.map(p=>[p[0]-w.a[0],p[1]-w.a[1]]),u=at.map(p=>dot(p,w.along)),v=at.map(p=>dot(p,w.into)-w.off);
   return [Math.min(...u),Math.max(...u),Math.min(...v),Math.max(...v)];
 }
@@ -62,7 +63,7 @@ function pieceTall(item){
 // True while something is held with the pointer, on the plan, in the model or on a wall. Nothing is saved or undone until it is let go.
 const dragging=()=>!!(drag||wallDrag);
 const wallRoom=()=>plan.rooms.find(r=>String(r.name)===wallView?.room);
-const wallHigh=w=>ceilingOver([0,1].map(k=>(w.a[k]+w.b[k])/2+w.into[k]*(w.off+30)));
+const wallHigh=w=>w.flat?ceilingOver(w.middle):ceilingOver([0,1].map(k=>(w.a[k]+w.b[k])/2+w.into[k]*(w.off+30)));
 // Everything on a wall: {id, key, i, name, u0, u1, z0, z1, front, up, across}. up and across say whether it can be moved that way.
 function wallThings(w){
   const out=[],all=records(),built=sceneObjects(false).items,items=[];
