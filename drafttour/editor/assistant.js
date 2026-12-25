@@ -188,7 +188,7 @@ function setupDesignAssistant(){
         drawing.setAttribute('viewBox',[x-200,y-200,b-x+400,d-y+400].join(' '));
         drawing.innerHTML=rings.map(r=>'<polygon fill="white" points="'+r.join(' ')+'"/>').join('')+
           records().map(symbol).join('')+proposal.pieces.map(({box:[a,t,r,h]})=>
-            '<rect x="'+a+'" y="'+t+'" width="'+(r-a)+'" height="'+(h-t)+'" fill="#28ae9788" stroke="#007769" stroke-width="20"/>').join('');
+            '<rect x="'+a+'" y="'+t+'" width="'+(r-a)+'" height="'+(h-t)+'" fill="#b98a6c88" stroke="#8a5236" stroke-width="20"/>').join('');
         drawing.removeAttribute('hidden');
       }
       pending={proposal,target,original};

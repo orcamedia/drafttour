@@ -23,7 +23,7 @@ from shapely.geometry import Point, Polygon
 from shapely.ops import unary_union
 import yaml
 
-from drafttour import cad, collection, curtains, editor, lifts, model, models, packet, packs, places, salesplan, schedule, stairs, studio, web, workspace
+from drafttour import brand, cad, collection, curtains, editor, lifts, model, models, packet, packs, places, salesplan, schedule, stairs, studio, team, web, workspace
 from test_collection import apart, crate
 
 
@@ -3339,7 +3339,7 @@ class EditorBrowser(unittest.TestCase):
             press(4100, 5200, shift=True)
             self.assertEqual(state(), ['items-2', ['items-0', 'items-2'], 0])
             expect(page.locator('#selection')).to_have_text('2 objects selected')
-            expect(page.locator('#drawing rect[fill="#00ae9726"]')).to_have_count(2)
+            expect(page.locator('#drawing rect[fill="#b98a6c33"]')).to_have_count(2)
             pull((4100, 5200), (4300, 4900))                # drag one: both move, in one step to undo
             self.assertEqual([at(0), at(2)], [[500, 300, 1400, 2300], [3700, 4600, 4950, 5230]])
             self.assertEqual(state(), ['items-2', ['items-0', 'items-2'], 1])
@@ -3770,7 +3770,7 @@ class EditorBrowser(unittest.TestCase):
             page.keyboard.type('Sliding door')
             page.keyboard.press('Enter')
             self.assertEqual([notes()[1], page.evaluate('[selected,past.length]')], [dict(text='Sliding door', at=[6400, 2500], to=[4900, 3600]), ['note-1', 4]])
-            self.assertEqual(page.locator('#drawing polygon[fill="#007462"]').count(), 1)       # its arrowhead, in the colour of the selection
+            self.assertEqual(page.locator('#drawing polygon[fill="#8a5236"]').count(), 1)       # its arrowhead, in the colour of the selection
             # the text is dragged and the arrow keeps its point; the point is dragged by its handle; the arrow keys move the text
             dragged((6400, 2500), (6600, 2300))
             self.assertEqual([notes()[1], page.evaluate('past.length')], [dict(text='Sliding door', at=[6600, 2300], to=[4900, 3600]), 5])
@@ -4126,6 +4126,20 @@ class EditorBrowser(unittest.TestCase):
                     if kept != 'no store': self.assertIsNone(page.evaluate("localStorage.getItem('drafttour-theme')"))
                     self.assertEqual(errors, [])
                     context.close()
+            # the other screens of Studio: the logo in the bar, the choice of light or dark, and words that can be read
+            pages = dict(home=(root / 'drafttour/editor/home.html').read_text(encoding='utf-8'), library=(root / 'drafttour/editor/library.html').read_text(encoding='utf-8'), login=team.Team.page('/', 'Wrong', 'Sam').decode())
+            for name, text in pages.items():
+                (Path(folder) / f'{name}.html').write_text(brand.studio(text), encoding='utf-8')
+                for scheme in ('light', 'dark'):
+                    with self.subTest(page=name, scheme=scheme):
+                        page = browser.new_page(viewport=dict(width=1000, height=700), color_scheme=scheme)
+                        page.goto((Path(folder) / f'{name}.html').as_uri())
+                        expect(page.get_by_role('img', name='DraftTour')).to_be_visible()
+                        self.assertEqual(page.evaluate(light, 'body') < 90, scheme == 'dark')
+                        for sel in dict(home=('h1', '#chosen', '#create', '#choose', 'header nav a'), library=('h1', '#choose', '#chooseFolder', 'header nav a'), login=('label', 'button', 'p', 'input[name=name]'))[name]:
+                            self.assertGreaterEqual(page.evaluate(ratio, sel), 4.5, sel)
+                        if name != 'login': self.assertLess(page.evaluate(light, 'header'), 60)
+                        page.close()
             browser.close()
 
     def test_draw_on_the_plan(self):

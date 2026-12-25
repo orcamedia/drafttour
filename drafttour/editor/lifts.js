@@ -39,8 +39,8 @@ function shaftArea(room){ // the part of a room that a lift takes, in square met
   },0);
 }
 const liftCross=([x,y,b,d])=>`M${x} ${y}H${b}V${d}H${x}ZL${b} ${d}M${b} ${y}L${x} ${d}`;
-const liftSymbols=()=>liftsOn().map(l=>`<g pointer-events="none">`+l.walls.flatMap(w=>cut(w,l.hole)).map(([x,y,b,d])=>`<rect x="${x}" y="${y}" width="${b-x}" height="${d-y}" fill="#516475"/>`).join('')+
-  `<path d="${liftCross(l.inner)}" stroke="#8fa3b0" stroke-width="18" fill="none"/></g>`).join('');
+const liftSymbols=()=>liftsOn().map(l=>`<g pointer-events="none">`+l.walls.flatMap(w=>cut(w,l.hole)).map(([x,y,b,d])=>`<rect x="${x}" y="${y}" width="${b-x}" height="${d-y}" fill="#5b554d"/>`).join('')+
+  `<path d="${liftCross(l.inner)}" stroke="#a39d94" stroke-width="18" fill="none"/></g>`).join('');
 
 function validateLift(l,before){ // before: the same lift as it is now, when it is changed
   const saved={floor,plan,M,obstacles,all};

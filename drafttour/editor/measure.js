@@ -409,10 +409,10 @@ function measureOverlay(){
   if(layer==='railings') return railingOverlay(px);
   if(layer==='structure') return structOverlay(px);
   if(layer==='outline') return outlineOverlay(px);
-  const handle=(x,y,key,cursor)=>`<circle data-handle="${key}" cx="${x}" cy="${y}" r="${6*px}" fill="white" stroke="#007462" stroke-width="${2*px}" style="cursor:${cursor}"/>`;
-  const note=(x,y,s)=>`<text x="${x}" y="${y}" text-anchor="middle" font-family="Menlo,monospace" font-size="${12*px}" fill="#143c51" stroke="white" stroke-width="${4*px}" paint-order="stroke">${escapeText(s)}</text>`;
+  const handle=(x,y,key,cursor)=>`<circle data-handle="${key}" cx="${x}" cy="${y}" r="${6*px}" fill="white" stroke="#8a5236" stroke-width="${2*px}" style="cursor:${cursor}"/>`;
+  const note=(x,y,s)=>`<text x="${x}" y="${y}" text-anchor="middle" font-family="Menlo,monospace" font-size="${12*px}" fill="#1d1b19" stroke="white" stroke-width="${4*px}" paint-order="stroke">${escapeText(s)}</text>`;
   return entries().sort((a,b)=>Number(a.id===selected)-Number(b.id===selected)).map(o=>{
-    const active=o.id===selected, color=active?'#007462':'#366388';
+    const active=o.id===selected, color=active?'#8a5236':'#6b635a';
     let svg='';
     if(o.room){
       const [x,y,b,d]=o.box,[u,v]=o.shape?roomCentre(o.room):middle(o.box);

@@ -65,12 +65,12 @@ function setupSales(){
     $('spDelete').disabled=chosen===null||!!tool;
     if(on){
       const look={floor:'fill="#efede8" stroke="#8f8c85"',unit:`fill="${all.accent||'#6f4a37'}" stroke="${all.accent||'#6f4a37'}"`,part:'fill="#fff8" stroke="#b3b0a8"'};
-      const ring=chosen!==null&&!tool&&ringOf(chosen), dot=(p,name,small)=>`<circle ${name} cx="${p[0]}" cy="${p[1]}" r="${(small?4:7)*u}" fill="${small?'#007462':'#fff'}" stroke="#007462" stroke-width="${2*u}" style="cursor:move"/>`;
+      const ring=chosen!==null&&!tool&&ringOf(chosen), dot=(p,name,small)=>`<circle ${name} cx="${p[0]}" cy="${p[1]}" r="${(small?4:7)*u}" fill="${small?'#8a5236':'#fff'}" stroke="#8a5236" stroke-width="${2*u}" style="cursor:move"/>`;
       const drawing=[...points,...(hover&&tool?[hover]:[])], box=held?.box&&hover?[held.box,[hover[0],held.box[1]],hover,[held.box[0],hover[1]]]:null;
       board.innerHTML=rings().map(([id,r])=>`<path data-shape="${id}" d="${path(r)}" ${look[typeof id==='number'?'part':id]} stroke-width="${(id===chosen?3:1.5)*u}" style="cursor:${tool?'crosshair':'move'}"/>`).join('')+
-        (ring?`<path pointer-events="none" d="${path(ring)}" fill="none" stroke="#007462" stroke-width="${2.5*u}"/>`+ring.map((p,i)=>{const q=ring[(i+1)%ring.length];return dot([(p[0]+q[0])/2,(p[1]+q[1])/2],`data-mid="${i}"`,true);}).join('')+ring.map((p,i)=>dot(p,`data-corner="${i}"`)).join(''):'')+
-        (box?`<path pointer-events="none" d="${path(box)}" fill="#00796922" stroke="#007969" stroke-width="${2*u}"/>`:
-          drawing.length?`<g pointer-events="none"><polyline points="${drawing.join(' ')}" fill="#00796922" stroke="#007969" stroke-width="${2*u}"/>${points.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="${5*u}" fill="#fff" stroke="#007969" stroke-width="${2*u}"/>`).join('')}</g>`:'');
+        (ring?`<path pointer-events="none" d="${path(ring)}" fill="none" stroke="#8a5236" stroke-width="${2.5*u}"/>`+ring.map((p,i)=>{const q=ring[(i+1)%ring.length];return dot([(p[0]+q[0])/2,(p[1]+q[1])/2],`data-mid="${i}"`,true);}).join('')+ring.map((p,i)=>dot(p,`data-corner="${i}"`)).join(''):'')+
+        (box?`<path pointer-events="none" d="${path(box)}" fill="#8a523622" stroke="#8a5236" stroke-width="${2*u}"/>`:
+          drawing.length?`<g pointer-events="none"><polyline points="${drawing.join(' ')}" fill="#8a523622" stroke="#8a5236" stroke-width="${2*u}"/>${points.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="${5*u}" fill="#fff" stroke="#8a5236" stroke-width="${2*u}"/>`).join('')}</g>`:'');
     }
     $('spPrompt').textContent=tool?(points.length>2?'Tap the next corner, or the first one to finish':points.length?'Tap the next corner':({floor:'Whole floor: drag a box, or tap its corners',unit:'This home: drag a box, or tap its corners',part:'A neighbour, the corridor or the lift: drag a box, or tap its corners'})[tool]):
       chosen!==null&&ringOf(chosen)?(SALES_ROLES[typeof chosen==='number'?'part':chosen])+': drag it or its corners. A small dot adds a corner':'Tap a shape to change it';

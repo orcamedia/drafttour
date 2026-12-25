@@ -180,8 +180,8 @@ function applyImport(spec){
 function previewImage(){
   const {image}=pendingFile,w=image.naturalWidth,h=image.naturalHeight;
   const corner=cropping?.[0]&&[cropping[0][0]*w,cropping[0][1]*h];
-  const markers=(corner?[corner]:calibration).map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${Math.max(w,h)/90}" fill="#008977" stroke="white" stroke-width="2"/>`).join('');
-  const line=calibration.length===2?`<line x1="${calibration[0][0]}" y1="${calibration[0][1]}" x2="${calibration[1][0]}" y2="${calibration[1][1]}" stroke="#008977" stroke-width="3" vector-effect="non-scaling-stroke"/>`:'';
+  const markers=(corner?[corner]:calibration).map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${Math.max(w,h)/90}" fill="#8a5236" stroke="white" stroke-width="2"/>`).join('');
+  const line=calibration.length===2?`<line x1="${calibration[0][0]}" y1="${calibration[0][1]}" x2="${calibration[1][0]}" y2="${calibration[1][1]}" stroke="#8a5236" stroke-width="3" vector-effect="non-scaling-stroke"/>`:'';
   $('paper').setAttribute('viewBox','0 0 '+w+' '+h);
   $('paper').innerHTML=`<image href="${image.src}" width="${w}" height="${h}"/>`+(pendingFile.matches?'':sizeMarks())+line+markers;
 }
@@ -264,7 +264,7 @@ function previewLayers(){
   const all=(list,colour,wide=60)=>(list||[]).map(o=>shape(o,colour,wide)).join('');
   $('paper').setAttribute('viewBox',[-pad,-pad,model.X+pad*2,model.Y+pad*2].join(' '));
   $('paper').innerHTML=`<image href="${ref.image}" opacity=".45" transform="translate(${-ref.origin_px[0]*k} ${-ref.origin_px[1]*k}) scale(${k})"/>`+
-    all(doc.walls,'#164958')+all((doc.columns||[]).map(([x,y,w,d])=>[x-w/2,y-d/2,x+w/2,y+d/2]),'#5b6b76')+
+    all(doc.walls,'#1d1b19')+all((doc.columns||[]).map(([x,y,w,d])=>[x-w/2,y-d/2,x+w/2,y+d/2]),'#5b554d')+
     all(doc.partitions,'#8b3fc6')+all(doc.windows,'#245bff')+all(doc.doors,'#ec6500');
   const counts=[['walls','wall'],['doors','door'],['windows','window'],['columns','column'],['partitions','partition'],['rooms','room'],['items','furniture item'],['dimensions','dimension']]
     .map(([key,word])=>[(doc[key]||[]).length,word]).concat([[(model.found||[]).length,'staircase']]).filter(([n])=>n).map(([n,word])=>n+' '+word+(n>1?'s':''));
@@ -352,8 +352,8 @@ function previewImport(){
       const pad=Math.max(width,height)*.04+100;
       $('paper').setAttribute('viewBox',[-pad,-pad,width+pad*2,height+pad*2].join(' '));
       $('paper').innerHTML=walls.map(w=>w.path?
-        `<polyline fill="none" stroke="#164958" stroke-width="${w.thickness}" points="${w.path.join(' ')}"/>`:
-        `<rect fill="#164958" x="${w[0]}" y="${w[1]}" width="${w[2]-w[0]}" height="${w[3]-w[1]}"/>`).join('');
+        `<polyline fill="none" stroke="#1d1b19" stroke-width="${w.thickness}" points="${w.path.join(' ')}"/>`:
+        `<rect fill="#1d1b19" x="${w[0]}" y="${w[1]}" width="${w[2]-w[0]}" height="${w[3]-w[1]}"/>`).join('');
     }
     $('summary').textContent=dimensionsLabel(width,height)+(isImage?(pendingFile.tilt?' · scan turned by '+Math.abs(pendingFile.tilt).toFixed(1)+'° to level it':'')+' · image included in YAML':' · '+walls.length+' walls · '+pendingFile.dxf.skipped+' unsupported or skipped entities')+(calibration.same===false?' · '+scaleNote():'')+(pendingFile.sizes?.agree?.length?' · '+sizesNote():'');
     $('importNow').disabled=false;

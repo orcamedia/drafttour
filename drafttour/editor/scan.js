@@ -263,8 +263,8 @@ function setupRoomScan(){
       const scale=Math.max(model.X,model.Y)/24;
       $('scanPlan').setAttribute('viewBox',[-scale*2,-scale*2,model.X+4*scale,model.Y+4*scale].join(' '));
       $('scanPlan').innerHTML='<polygon fill="white" points="'+ring.join(' ')+'"/>'+
-        doc.walls.map(w=>w.path?'<polyline points="'+w.path.join(' ')+'" stroke="#183a4d" fill="none" stroke-width="'+w.thickness+'"/>':
-          '<rect x="'+w[0]+'" y="'+w[1]+'" width="'+(w[2]-w[0])+'" height="'+(w[3]-w[1])+'" fill="#183a4d"/>').join('')+
+        doc.walls.map(w=>w.path?'<polyline points="'+w.path.join(' ')+'" stroke="#1d1b19" fill="none" stroke-width="'+w.thickness+'"/>':
+          '<rect x="'+w[0]+'" y="'+w[1]+'" width="'+(w[2]-w[0])+'" height="'+(w[3]-w[1])+'" fill="#1d1b19"/>').join('')+
         [...doc.windows,...doc.doors].map(({line,at,swing})=>{
           const wide=at&&at[2]-at[0]>at[3]-at[1],[x,y,b,d]=line||(wide?[at[0],(at[1]+at[3])/2,at[2],(at[1]+at[3])/2]:[(at[0]+at[2])/2,at[1],(at[0]+at[2])/2,at[3]]);
           return '<path d="M'+x+' '+y+'L'+b+' '+d+'" stroke="'+(swing?'#d77221':'#198dd6')+'" stroke-width="'+scale+'"/>';

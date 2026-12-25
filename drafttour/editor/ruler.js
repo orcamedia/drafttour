@@ -110,7 +110,7 @@ function rulerPaint(){
     const perimeter=path.reduce((sum,p,i)=>sum+gapTo(path.at(i-1),p),0);
     const imperial=units==='ft';
     summary=valid?(ringArea(path)*(imperial?10.7639104:1)).toFixed(2)+(imperial?' ft²':' m²')+' · Perimeter '+rulerLength(perimeter):'Avoid crossing edges or repeating corners';
-    ink+='<polygon points="'+path.join(' ')+'" fill="'+(valid?'#00897725':'#c44f3c25')+'"/>';
+    ink+='<polygon points="'+path.join(' ')+'" fill="'+(valid?'#8a523625':'#c44f3c25')+'"/>';
     if(done)hint='Area measured · Choose another tool or clear';
   }else if(path.length>=2){
     let a=p,b=q;
@@ -131,7 +131,7 @@ function rulerPaint(){
       if(done)hint='Tap to measure again or choose Place line';
     }
     const [x,y]=middle([...a,...b]);
-    ink+='<path d="M'+a+'L'+b+'"/><text x="'+x+'" y="'+(y-10*px)+'" text-anchor="middle" fill="#005f55" stroke="white" stroke-width="'+4*px+'" font-size="'+14*px+'" paint-order="stroke">'+length+'</text>';
+    ink+='<path d="M'+a+'L'+b+'"/><text x="'+x+'" y="'+(y-10*px)+'" text-anchor="middle" fill="#6f4a37" stroke="white" stroke-width="'+4*px+'" font-size="'+14*px+'" paint-order="stroke">'+length+'</text>';
   }
   for(const p of path)ink+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="'+5*px+'" fill="white"/>';
   if(hover&&!done){
@@ -139,7 +139,7 @@ function rulerPaint(){
     ink+='<path stroke="#ae4800" d="M'+(x-10*px)+' '+y+'h'+20*px+'M'+x+' '+(y-10*px)+'v'+20*px+'"/>';
     if(hover.hit)hint=hover.hit+' · '+hint;
   }
-  $('rulerInk').innerHTML='<g stroke="#00796b" fill="none" stroke-width="'+2*px+'">'+ink+'</g>';
+  $('rulerInk').innerHTML='<g stroke="#8a5236" fill="none" stroke-width="'+2*px+'">'+ink+'</g>';
   $('rulerPrompt').textContent=summary?hint:'';
   $('rulerReadout').textContent=summary||hint;
   $('hint').textContent=hint;

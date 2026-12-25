@@ -107,9 +107,9 @@ function drawLoupe(e){
   g.innerHTML=`<clipPath id="loupeClip"><circle cx="${cx}" cy="${cy}" r="${r}"/></clipPath>`+
     `<g clip-path="url(#loupeClip)"><rect x="${cx-r}" y="${cy-r}" width="${2*r}" height="${2*r}" fill="white"/>`+
     `<image href="${img.src}" width="${img.naturalWidth}" height="${img.naturalHeight}" transform="translate(${cx} ${cy}) scale(${zoom}) translate(${-x} ${-y})"/>`+
-    `<path d="M${mx-r} ${my}H${mx+r}M${mx} ${my-r}V${my+r}" stroke="#008977" stroke-width="${line}" opacity=".7"/>`+
-    `<circle cx="${mx}" cy="${my}" r="${5/scale}" fill="none" stroke="#008977" stroke-width="${2*line}"/></g>`+
+    `<path d="M${mx-r} ${my}H${mx+r}M${mx} ${my-r}V${my+r}" stroke="#8a5236" stroke-width="${line}" opacity=".7"/>`+
+    `<circle cx="${mx}" cy="${my}" r="${5/scale}" fill="none" stroke="#8a5236" stroke-width="${2*line}"/></g>`+
     `<circle cx="${cx}" cy="${cy}" r="${r}" fill="white" fill-opacity="0" stroke="#142d42" stroke-width="${2*line}"/>`+
-    `<circle cx="${px}" cy="${py}" r="${3/scale}" fill="#008977"/>`;
+    `<circle cx="${px}" cy="${py}" r="${3/scale}" fill="#8a5236"/>`;
   $('paper').append(g);
 }
