@@ -277,7 +277,7 @@ function showMaterials(open){
   if(open){
     buildSwatches();
     loadMaterials().then(()=>{if(materialsOpen)syncMaterials();});
-    if(canvas.hidden) mode(true);
+    if(canvas.hidden||wallView) mode(true);
     syncMaterials();
   }
   (open?$('closeMaterials'):$('browseMaterials')).focus({preventScroll:true});

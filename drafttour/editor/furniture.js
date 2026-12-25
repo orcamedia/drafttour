@@ -252,6 +252,7 @@ function showFurniture(open){
   cancelPiece();
   libraryOpen=open;
   if(open){
+    if(wallView) mode(false); // a piece is placed on the plan or in the model
     if(checkOpen) showLayoutCheck(false); // one panel at a time: a swap starts beside the plan, whatever is open here
     if(lightingOpen) showLighting(false);
     if(materialsOpen) showMaterials(false);

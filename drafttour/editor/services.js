@@ -45,7 +45,7 @@ function serviceStatus(){
   $('serviceExport').disabled=!entries.length;
   $('serviceCount').textContent=Object.entries(counts).map(([k,v])=>k+' × '+v).join(' · ')+(length?' · '+(length/1000).toFixed(2)+' m of lines':'')||'No services on this layer';
   $('serviceStop').hidden=!serviceTool;
-  $('servicePrompt').textContent=serviceTool?(serviceTool.start?'Tap the second point':'Tap the plan to place')+' · '+serviceTypes[serviceTool.type][0]:
+  $('servicePrompt').textContent=serviceTool?(serviceTool.start?'Tap the second point':'Tap the '+(wallView?'wall':'plan')+' to place')+' · '+serviceTypes[serviceTool.type][0]:
     'Select a tool or drag an existing symbol. Lines use two taps.';
 }
 function serviceTools(){
@@ -214,6 +214,7 @@ function setupServices(){
     const type=e.target.closest('button')?.dataset.tool;
     if(!type)return;
     serviceTool=serviceTool?.type===type?null:{type};
+    if(serviceTool&&wallView&&!DATA.wallPoints.height[2].includes(type)) mode(false); // drawn on the plan, not on a wall
     selected='';refresh();
   };
   $('serviceGroup').onchange=()=>{serviceTool=null;selected='';refresh();};
