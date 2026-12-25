@@ -6441,6 +6441,106 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_what_is_held_in_the_wall_view_is_not_saved_and_stays_buildable(self):
+        """Keys, saving and undo wait while a thing is held, a height that the build refuses is not taken, and a lost graphics device ends a move."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base, errors = Path(folder), []
+            browser = launch(runtime)
+
+            def opened(raw):
+                source = base / 'plan.yaml'
+                source.write_text(yaml.safe_dump(raw, sort_keys=False), encoding='utf-8')
+                editor.write(model.load(source), base / 'editor.html')
+                page = browser.new_page(viewport=dict(width=1440, height=900))
+                page.on('pageerror', lambda e: errors.append(str(e)))
+                page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
+                page.set_default_timeout(15000)
+                page.evaluate('showWall()')
+                return page
+
+            built = lambda page: model.parse(yaml.safe_load(page.evaluate('yaml()')), base / 'plan.yaml')
+            wall = lambda page, what: page.evaluate("id=>{const n=wallState().sides.length;for(let s=0;s<n;s++){wallView.side=s;if(wallThings(wallState().w).some(t=>t.id===id)){refresh();return true;}}return false;}", what)
+            spot = lambda page, what, edge='': page.evaluate("""([id,edge])=>{const t=wallThings(wallState().w).find(t=>t.id===id),r=$('wallDrawing').getBoundingClientRect(),b=wallView.box;
+                const z=edge==='top'?t.z1:edge==='bottom'?t.z0:(t.z0+t.z1)/2;return [r.left+((t.u0+t.u1)/2-b.u)/b.px,r.top+(b.z-z)/b.px,b.px];}""", [what, edge])
+
+            def hold(page, what, dx, dz, edge=''):
+                x, y, px = spot(page, what, edge)
+                page.mouse.move(x, y); page.mouse.down()
+                page.mouse.move(x + dx / px / 2, y - dz / px / 2); page.mouse.move(x + dx / px, y - dz / px)
+
+            tv = yaml.safe_load((root / 'examples/tv-wall.yaml').read_text(encoding='utf-8'))
+            page = opened(tv)
+            page.uncheck('#magnet')
+            text = lambda: page.evaluate('yaml()')
+            first = text()
+            hold(page, 'items-1', 0, 100); page.mouse.up()
+            one = text()
+            self.assertNotEqual(one, first)
+            hold(page, 'items-1', 0, 200)
+            self.assertNotEqual(text(), one)
+            self.assertTrue(page.evaluate('!!(drag||wallDrag)'))
+            half = text()
+            for key in ('Delete', 'ControlOrMeta+z', 'ArrowUp'): page.keyboard.press(key)
+            page.evaluate('restore(past,future)')                         # a second finger on Undo
+            self.assertEqual(text(), half)
+            page.evaluate("()=>{DATA.studio={token:'t'};window.asked=0;window.fetch=async()=>{asked++;throw Error('no');};}")
+            page.evaluate('()=>{savePlan({auto:true});}')
+            self.assertEqual(page.evaluate('asked'), 0)                  # nothing goes to the file while it is held
+            page.evaluate('()=>{delete DATA.studio;}')
+            page.keyboard.press('Escape')
+            self.assertEqual((text(), page.evaluate('!!(drag||wallDrag)')), (one, False))
+            page.mouse.up()
+            hold(page, 'items-1', 0, 200)
+            page.evaluate('mode(false)')                                  # another view while it is held
+            self.assertEqual((text(), page.evaluate('past.length')), (one, 1))
+            page.mouse.up()
+            page.evaluate("mode(false);selected='items-0';refresh();mode(true)")   # the graphics device is lost in the middle of a move
+            page.evaluate("modelDrag={id:1,from:[0,0],hit:'items-0',mine:true,moved:true};drag={id:1,o:current(),before:snapshot(),hint:'',cx,cy,size:[X,Y],moved:true};plan.items[0]={...plan.items[0],above_floor:500};recoverPreview(renderer,{});0")
+            self.assertEqual((page.evaluate('[drag??null,modelDrag??null]'), text()), ([None, None], one))
+            page.close()
+
+            shell = dict(name='Heights', ceiling=2500, outline=[[0, 0], [9000, 0], [9000, 4000], [0, 4000]],
+                         walls=[[0, 0, 9000, 100], [0, 3900, 9000, 4000], [0, 100, 100, 3900], [8900, 100, 9000, 3900], [4000, 100, 4100, 3900]],
+                         rooms=[dict(name='Tall', rects=[[100, 100, 4000, 3900]], ceiling=4000), dict(name='Low', rects=[[4100, 100, 8900, 3900]])],
+                         doors=[dict(at=[4000, 1500, 4100, 2400], hinge='top', swing='left'), dict(at=[1000, 3900, 1900, 4000], hinge='left', swing='up', outside=True)],
+                         windows=[dict(at=[1500, 0, 2700, 100], sill=900, head=2100)],
+                         items=[dict(type='wall_light', at=[600, 100, 760, 280], face='down'),
+                                dict(type='cabinet', at=[4300, 100, 6700, 550], face='down', height=420, above_floor=180, parametric=dict(fronts=4, radius=180, top=30, light=True))])
+            page = opened(shell)
+            page.evaluate("wallView.room='Tall';refresh()")
+            page.uncheck('#magnet')
+            for what, dz, edge in (('doors-1', -600, 'top'), ('doors-1', 1200, 'top'), ('windows-0', 900, 'top'), ('items-0', 1700, ''), ('items-0', -1700, '')):
+                with self.subTest(what=what, dz=dz):
+                    self.assertTrue(wall(page, what))
+                    hold(page, what, 0, dz, edge); page.mouse.up()
+                    built(page)
+            page.evaluate("wallView.room='Low';wallView.side=0;refresh()")
+            self.assertTrue(wall(page, 'items-1'))
+            hold(page, 'items-1', 0, -900); page.mouse.up()
+            self.assertEqual(page.evaluate('plan.items[1].above_floor'), 40)
+            page.keyboard.press('ArrowDown')
+            self.assertEqual(page.evaluate('plan.items[1].above_floor'), 40)
+            built(page)
+
+            # each wall has its own length in the list, also after a room whose walls have the same names
+            lengths = lambda: page.evaluate("[[...$('wallSide').options].map(o=>o.textContent),wallState().sides.map(s=>s.name+' · '+lengthText(Math.round(s.long)))]")
+            for room in ('Tall', 'Low'):
+                page.select_option('#wallRoom', room)
+                shown, true = lengths()
+                self.assertEqual(shown, true)
+
+            # what reaches past the end of a wall can be brought back with the arrow keys, and not taken further out
+            page.evaluate("edit(()=>{plan.items[1]={...plan.items[1],at:plan.items[1].at.map((v,k)=>k%2?v:v-300)};});selected='items-1';refresh()")
+            left = page.evaluate('plan.items[1].at[0]')
+            page.locator('#stage').focus()
+            page.keyboard.press('ArrowLeft'); self.assertEqual(page.evaluate('plan.items[1].at[0]'), left)
+            page.keyboard.press('ArrowRight'); self.assertGreater(page.evaluate('plan.items[1].at[0]'), left)
+            page.evaluate("mode(false);showLevels(true);showWall()")
+            self.assertFalse(page.evaluate('floorsOpen'))
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_header_buttons_are_readable(self):
         """Every button in the bar at the top has words that stand out from it, in the light and the dark mode, at rest and under the pointer."""
         root = Path(__file__).resolve().parents[1]

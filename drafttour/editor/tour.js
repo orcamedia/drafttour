@@ -132,7 +132,7 @@ function setupTours(){
     status.textContent='Published to GitHub. Pages may take a few minutes to deploy.';
   };
   async function open(action){
-    if(drag||dialog.open)return;
+    if(dragging()||dialog.open)return;
     if(walking) stopSteps();
     $('clientPacket').hidden=true;
     for(const id of ['tourReady','sharedTour','confirmPublish','offlineShare','publishNote']) $(id).hidden=true;
@@ -221,7 +221,7 @@ function setupRenders(){
   $('roomImages').hidden=!!off;
   function clear(){status.textContent='The camera stands where it shows the most of the room. '+(DATA.studio?.photo?'Blender draws the pictures, in the quality of a photo.':'With Blender 5 installed, which is free, the pictures have the quality of a photo.')+' You can go on editing meanwhile.';}
   $('roomImages').onclick=()=>{
-    if(drag||dialog.open)return;
+    if(dragging()||dialog.open)return;
     if(jobRuns()) return void $('jobDialog').showModal();
     if(walking)stopSteps();
     clear();

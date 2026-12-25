@@ -97,7 +97,7 @@ function listFindings(){
 async function checkLayout(force){
   clearTimeout(layoutTimer);
   if(!checkOpen) return;
-  if(layoutBusy||drag) return checkSoon();
+  if(layoutBusy||dragging()) return checkSoon();
   const draft=yaml(),how=JSON.stringify([layoutPrefs.judge,layoutPrefs.visitors]),asked=how+draft;
   if(!force&&asked===layoutChecked) return;
   layoutBusy=true;$('layoutPanel').setAttribute('aria-busy','true');
@@ -113,7 +113,7 @@ async function checkLayout(force){
   }finally{
     layoutChecked=asked;                                       // also after an error: the same plan would only fail again
     layoutBusy=false;$('layoutPanel').removeAttribute('aria-busy');
-    if(checkOpen&&!drag&&canvas.hidden) draw();
+    if(checkOpen&&!dragging()&&canvas.hidden) draw();
   }
 }
 function checkSoon(){clearTimeout(layoutTimer);layoutTimer=setTimeout(checkLayout,700);}

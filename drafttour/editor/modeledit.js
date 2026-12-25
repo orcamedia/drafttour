@@ -77,7 +77,8 @@ function modelMove(e){
     let low=Math.round((box.foot+by)/step)*step;
     const top=tops.find(t=>Math.abs(t-box.foot-by)<10*scale.px);
     if(top!==undefined) low=top;
-    low=Math.max(0,Math.min(Math.max(0,high-(box.z1-box.foot)),low));
+    const [least,most]=liftLimits(o.obj,high);
+    low=Math.max(least,Math.min(most-(box.z1-box.foot),low));
     liftItem(current().obj,low,o);
     drag.lifted=drag.moved=Math.abs(low-box.foot)>.05;
     $('hint').textContent=lengthText(Math.round(low))+' above the floor'+(top!==undefined&&low?' · on top':'');
