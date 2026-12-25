@@ -7,7 +7,7 @@ from unittest import mock
 
 import yaml
 
-from drafttour import editor, model
+from drafttour import editor, ids, model
 
 
 class EditorTests(unittest.TestCase):
@@ -79,6 +79,10 @@ class EditorTests(unittest.TestCase):
                     draft = subprocess.check_output(['node', root / 'tests/editor.cjs', page], text=True, encoding='utf-8', timeout=60)
                     edited = yaml.safe_load(draft)
                     model.parse(edited, src)
+                    named = [o for f in edited.get('floors', [edited]) for kind in ids.KINDS for o in f.get(kind, [])]
+                    self.assertEqual(len({o['id'] for o in named}), len(named))       # each wall, door and window has an id of its own
+                    self.assertEqual(edited['schema'], ids.SCHEMA)
+                    edited = ids.plain(edited)                                         # and nothing else is new
                     item = (edited['floors'][-1] if 'floors' in edited else edited)['items'].pop()
                     self.assertEqual(item['type'], 'rug')
                     self.assertEqual(item['at'][0], 1000)

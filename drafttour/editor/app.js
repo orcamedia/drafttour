@@ -1,6 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const {raw, shapes, source, library} = DATA;
+readIds(raw);for(const option of DATA.designs?.alternatives||[]) readIds(option.plan);
 let models=DATA.models, sheetModel=null;
 let X = Math.max(...models.map(m => m.X)), Y = Math.max(...models.map(m => m.Y)), span = Math.max(X, Y);
 let floor = 0, M = models[0]; // the floor on screen
@@ -14,6 +15,7 @@ const drawing = $('drawing');
 let all = structuredClone(raw), plan = all.floors?.[0] || all, selected = '', zoom = 1, cx = X/2, cy = Y/2, drag;
 const past = [], future = [];
 let designName=DATA.designs?.active||'Option A', alternatives=DATA.designs?.alternatives||[];
+stampIds();alternatives.forEach(option=>{sameIds(option.plan,all);stampIds(option.plan);}); // a plan without ids gets them as it opens; they are written when it is saved
 const records = () => Object.keys(types).flatMap(key => (plan[key] || []).map((obj,i) => {
   const id = key+'-'+i, name = (typeof obj.model==='string'&&Object.hasOwn(furnitureTypes,obj.model) ? pieceLabel(obj.model) : obj.type ? title(obj.type) : types[key])+' '+(i+1);
   const points = obj.path || (obj.line && [obj.line.slice(0,2),obj.line.slice(2)]);
@@ -36,7 +38,7 @@ function place(o,x,y,w=o.w,h=o.h) {
     else if(o.key==='partitions') plan.partitions[o.i]=partitionWith(o.obj,...moved,gapsOf(o.obj));
     else o.obj.line=moved.flat();
   }
-  else if(o.key==='walls') plan.walls[o.i]=box;
+  else if(o.key==='walls') plan.walls[o.i]=keepWallId(plan.walls[o.i],box);
   else if(o.obj.at.length===2) o.obj.at=[x+w/2,y+h/2].map(v=>+v.toFixed(3));
   else o.obj.at=box;
 }
@@ -230,6 +232,7 @@ function historyButtons(){
   saveButton();
 }
 function refresh(){
+  stampIds();
   if(ruler&&(ruler.target!==plan||layer!=='dimensions'||selected))stopRuler();
   if(directTool&&(layer!=='objects'||directTool.floor!==floor)){directTool=null;directUI();} // the tool is for this floor
   $('title').textContent=all.name;
@@ -503,6 +506,7 @@ $('add').onclick=()=>edit(()=>{
 });
 function section(now,before,text){ // the settings of a plan or of one floor, rewriting only the lists that changed
   const parts={...text};
+  now=fileLevel(now);before=fileLevel(before);
   if(now.wall_finishes){ // a finish goes with the room whose walls it is on
     const names=now.rooms.map(r=>String(r.name)), kept=now.wall_finishes.filter(f=>names.includes(String(f.room)));
     if(kept.length!==now.wall_finishes.length) now={...now,wall_finishes:kept};
@@ -524,7 +528,8 @@ function section(now,before,text){ // the settings of a plan or of one floor, re
 }
 // Floors were added, removed or connected. Keep the text of everything that did not change.
 function levelsYaml(){
-  const lines=(now,before={},text={})=>Object.entries(now).filter(([key,v])=>v!==undefined&&key!=='floors').map(([key,v])=>{
+  const lines=(now,before={},text={})=>Object.entries(now=fileLevel(now)).filter(([key,v])=>v!==undefined&&key!=='floors').map(([key,v])=>{
+    before=fileLevel(before);
     if(Object.hasOwn(text,key)&&JSON.stringify(v)===JSON.stringify(before[key])) return text[key].trimEnd()+'\n';
     return key+':'+(Array.isArray(v)&&v.length&&typeof v[0]==='object'?'\n'+v.map(o=>'  - '+JSON.stringify(o)).join('\n'):' '+JSON.stringify(v))+'\n';
   });
@@ -534,14 +539,14 @@ function levelsYaml(){
 }
 function planYaml(){
   if(all.floors&&models!==DATA.models) return levelsYaml();
-  if(sheetModel) return Object.entries(all).map(([k,v])=>k+': '+JSON.stringify(v)).join('\n')+'\n';
+  if(sheetModel) return Object.entries(fileDoc(all)).map(([k,v])=>k+': '+JSON.stringify(v)).join('\n')+'\n';
   const fields={...source.plan};
   for(const key of ['sun','lighting','palette','pricing']){
     if(JSON.stringify(raw[key])===JSON.stringify(all[key])) continue;
     if(all[key]) fields[key]=key+': '+JSON.stringify(all[key])+'\n';
     else delete fields[key];
   }
-  for(const key of ['name','date','brand','notes','tour','north','sales_plan']){
+  for(const key of ['name','date','brand','notes','tour','north','sales_plan','schema']){
     if(JSON.stringify(raw[key])===JSON.stringify(all[key])) continue;
     if(all[key]===undefined) delete fields[key];
     else fields[key]=key+':'+(key==='notes'?'\n'+all.notes.map(n=>'  - '+JSON.stringify(n)).join('\n'):' '+JSON.stringify(all[key]))+'\n';
@@ -556,9 +561,10 @@ function planYaml(){
 }
 // Stairs from a scan that have no floor to lead to yet are kept as comments, as build.py --dxf does.
 function yaml(includeOptions=true){
+  stampIds();
   if(alternatives.length||designName!=='Option A'||DATA.designs||(!all.floors&&models!==DATA.models&&!sheetModel)){
-    const doc={...all};
-    const plans=includeOptions?alternatives.map(({label,plan})=>({label,plan})):[];
+    const doc=fileDoc(all);
+    const plans=includeOptions?alternatives.map(({label,plan:{schema,...plan}})=>({label,plan:fileDoc(plan)})):[]; // the version is said once, for the whole project
     if(includeOptions)doc.design_options={active:designName,alternatives:plans};
     return Object.entries(doc).filter(([,v])=>v!==undefined).map(([k,v])=>k+': '+JSON.stringify(v)+'\n').join('')+
       placedModels([all,...plans.map(p=>p.plan)]);

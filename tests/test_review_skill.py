@@ -134,7 +134,10 @@ class ReviewSkill(unittest.TestCase):
             desks = [dict(type='desk', at=[100 + gap, 1200 + 1300 * k, 700 + gap, 2400 + 1300 * k], face='left') for k in (1, 2)]
             both = [dict(type='cabinet', at=[4000, 7000 + k, 5000, 7500 + k]) for k in (0, 100, 1500, 1600)]
             return [o['key'] for o in self.review(office(door=door, items=desks + both))[1]]
-        self.assertEqual(sorted(keys(700, 700)), sorted(keys(700, 720)))                # another size, the same findings
+        same = lambda found: sorted(k for k in found if not k.startswith('route'))    # another door may move the narrowest place
+        self.assertEqual(same(keys(700, 700)), same(keys(700, 720)))
+        self.assertTrue(any(k.startswith('door') for k in keys(700, 720)))
+        self.assertIn('route|0|the way through Work', keys(700, 720))                  # by its place, not by the rooms it leads to
         self.assertEqual(len(keys(700, 700)), len(set(keys(700, 700))))
         self.assertEqual(sum('clash' in k for k in keys(700, 700)), 2)                 # two pairs in one room are two findings
         rooms = office(name='Toilet 2'); rooms['rooms'][1]['name'] = 'Toilet 1'

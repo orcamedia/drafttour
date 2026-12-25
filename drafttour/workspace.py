@@ -13,7 +13,7 @@ from pathlib import Path
 
 import yaml
 
-from . import brand, model, models
+from . import brand, ids, model, models
 
 HOME = Path(__file__).resolve().parent.parent / 'projects'
 EXAMPLES = ('_starter', 'lagoon-apartment', 'reef-house')   # shared with the program, so Studio never writes to them
@@ -329,7 +329,7 @@ def sketch(raw):
     part = raw['floors'][0] if raw.get('floors') else raw
     point = lambda p: [round(float(p[0])), round(float(p[1]))]
     walls = []
-    for w in part['walls'][:600]:
+    for w in map(ids.wall, part['walls'][:600]):
         if isinstance(w, dict):
             walls.append(dict(path=[point(p) for p in w['path']], thick=float(w.get('thickness') or 150)))
         else:
