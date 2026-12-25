@@ -1179,6 +1179,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     for p in m.partitions:
         stuff += [LineString(q).buffer(1 + p.thickness / 2) for q in p.lines]
     stuff += [railings.footprint(r.path, r.type) for r in m.railings]
+    stuff += outside.standing(raw, below.level + 1 if below else 0)
     m.blocks = unary_union(stuff)
     free = shell.buffer(-BODY).difference(m.blocks.buffer(BODY))
     prepare(free)
