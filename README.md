@@ -779,7 +779,7 @@ The editor is laid out like a drawing program, around the plan:
   bar above the plan puts the panel away for more room to draw.
 - The **inspector** at the right shows what is selected, with its position, size and actions at the top, and under them
   the plan's settings: snapping, the move increment, and locking and hiding.
-- Above the plan are the floor, the view (**Floor plan**, **3D model**, **Walk**), Undo and Redo. Under it are the hint
+- Above the plan are the floor, the view (**Floor plan**, **3D model**, **Walk**, **Wall**), Undo and Redo. Under it are the hint
   for the tool in hand, the units and the zoom.
 
 In a narrower window the panel and the inspector share one column at the right. On a phone the plan is on top, the tool
@@ -1970,6 +1970,24 @@ columns, partitions, windows and solid furniture. The preview uses live lighting
 collision checks. The exported tour uses its own navigation grid. Camera movements leave the YAML
 start position unchanged, unless you choose **Use this view**.
 Walk shows one floor at a time: change floor with the floor menu, or with **Go upstairs** and **Go downstairs** beside the stairs, or **Take the lift** at a lift. Choose **Floor plan** to return to the full drawing.
+
+### Set heights on a wall
+
+Choose **Wall** to look straight at one wall of a room, as on an elevation. It opens at the wall nearest to what is selected.
+Choose the room and the wall above the picture, or go around the room with **‹** and **›**.
+
+- **Drag a thing** up, down or along the wall: furniture, wall lights, pictures, shelves, windows, and the outlets, switches and
+  water points of the services. What stands on a piece goes with it. A window has handles for its sill and its top, a door
+  for its top.
+- **The sizes** show how far the selected thing is from the floor, the ceiling and what is beside it. Edges and middles take
+  the line of other things while **Snap walls and doors** is on; hold Alt to place freely.
+- **The arrow keys** move it by the chosen increment, and by 1 mm with Shift.
+- **A dashed point** has no height in the plan yet. It is shown at the usual one, and dragging it up or down sets its height.
+- **Outlet**, **Switch** and the other wall points under **Services** can be placed here: choose one and click the wall.
+- Drag the wall itself to move the view. Double-click a cabinet run or a piece of custom furniture to open its dialog.
+
+The inspector has **Above the floor** for every piece that can be raised, in every view. The wall units of a cabinet run hang 1500 mm
+above the floor of the run, so they only move with the whole run. A curved wall has no such view.
 
 ### Edit room boundaries and dimensions
 

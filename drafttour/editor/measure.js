@@ -381,6 +381,7 @@ function layerHint(){
   if(layer==='wallfinish') return 'Select a finish to change it · Drag its ends along the wall';
   if(layer==='railings') return 'Select a balcony or a railing to change it · Drag the ends of a railing you drew';
   if(layer==='structure') return 'Select a shape to change it · Drag it, or drag its handles';
+  if(wallView) return wallHint;
   if(walking&&layer==='objects') return walkHint;
   return layer==='outline'?'Drag an edge or a corner of the building':layer==='rooms'?roomHint():
     layer==='dimensions'?'Drag a line or a note to move it, or an endpoint to change a length':

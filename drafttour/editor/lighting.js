@@ -67,7 +67,7 @@ function changeLight(fn,gesture=null){
   syncLighting();
   if(scene&&!canvas.hidden){
     if(walking) walkVersion=''; // Undo may restore the settings used at the last full redraw.
-    updateLighting(scene,walking,previousSun!==all.sun);
+    updateLighting(scene,walking||!!wallView,previousSun!==all.sun);
     paint();
   }
 }
@@ -90,7 +90,7 @@ function setupLighting(){
     $('dayControls').hidden=night;
     $('nightNote').hidden=!night;
     if(scene&&!canvas.hidden){
-      updateLighting(scene,walking);
+      updateLighting(scene,walking||!!wallView);
       paint();
     }
   });
