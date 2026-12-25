@@ -1591,6 +1591,25 @@ appear in Walk and exported tours. Only explicit fittings go into the DXF. Rebui
 lighting after changing fixtures. Remove the `fittings` key from the floor in YAML to
 regenerate automatic lighting on the next build.
 
+#### Ceiling lights that are placed for you
+
+A floor without `fittings` gets downlights, spaced to the size of each room. A lamp from the library that hangs from the
+ceiling, such as a chandelier, takes the place of the downlights within 500 mm of it. Choose something else for the whole
+building in **Lighting**, under **Ceiling lights**, or in the plan:
+
+```yaml
+lighting: {ceiling: tracks}
+```
+
+- `downlights` is what a plan has when it says nothing.
+- `tracks` puts tracks in rooms larger than 9 m² and downlights in smaller ones.
+- `cove` puts a strip of light at the ceiling along the straight walls. A room with a sloped ceiling keeps downlights.
+- `none` places no lights.
+
+Rooms that are open to the floor above have pendants on long cords, except with `none`. Floors with `fittings` of their own keep them.
+A tour with realistic light needs a new bake after this changes. So does a plan without `fittings` that was baked before
+downlights became the usual lights.
+
 For a single storey use the top level of the plan. For several storeys put these lists inside each floor.
 
 ```yaml
@@ -2329,7 +2348,8 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 
 - Put `~` before any room side that was scaled from an image, so it is shown as approximate.
 - Mark furniture that is not on the client's plan with `added: true`. It stays off the CAD drawing. The sales plan shows it.
-- Ceiling fittings are placed automatically. To design them, use `fittings` (track, pendant, downlight, panel, cove,
+- Downlights are placed automatically, spaced to the size of each room. `lighting: {ceiling: tracks}`, `cove` or `none`
+  changes that for the whole plan. To design the lights, use `fittings` (track, pendant, downlight, panel, cove,
   aircon, led_ceiling, floating); the starter file shows each one. For a ceiling without tiles it can also hold what hangs in the open: `duct`,
   `pipe` and `tray`, and an aircon with `drop`. Once you write `fittings`, list the lights too, because nothing is placed
   automatically any more.
