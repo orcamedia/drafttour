@@ -123,9 +123,10 @@ function setupOutside(){
   function bareRoof(){                                              // the slopes, without what stands on them
     try{return roofFaces({roof:{...roof(),dormers:[],windows:[]}},levels.at(-1))?.faces.map(f=>({plane:f.plane,shape:f.polys.map(q=>q.map((r,i)=>i?r:leftTurning(r)))}))||[];}catch{return [];}
   }
-  function dormerFits(at){                                          // as high as usual, or lower where the slope is too short for that
-    const faces=bareRoof(), height=[1400,1200,1000,800,600].find(h=>{try{return roofFoot(faces,'dormer',{at,height:h},'');}catch{return false;}});
-    return height&&height<1400?{height}:{};
+  function dormerFits(at){                                          // as large as usual, or smaller where the slope has no room for that
+    const faces=bareRoof(), sizes=[[1800,1400],[1800,1100],[1500,1000],[1200,900],[1000,700],[800,600]].map(([width,height])=>({width,height}));
+    const fits=sizes.find(size=>{try{return roofFoot(faces,'dormer',{at,...size},'');}catch{return false;}});
+    return fits===sizes[0]?{}:fits||{};
   }
   function add(kind,value){keep();setList(kind,[...listOf(kind),value]);chosen={kind,i:listOf(kind).length-1};}
   function finish(ring,box){

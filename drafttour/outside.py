@@ -215,8 +215,8 @@ def roof(o, m):
     out, thick = o.get('overhang', 0 if kind == 'flat' else 500), o.get('thickness', 150 if parapet else 200)
     tan = math.tan(math.radians(o.get('pitch', 10 if kind == 'shed' else 25)))
     axis = {'across': (1, 0), 'down': (0, 1)}.get(o.get('ridge'))
-    whole = unary_union([Polygon(q.exterior).buffer(300, join_style='mitre').buffer(-300, join_style='mitre').simplify(5) for q in flat(covered)])   # small recesses lie under the roof
-    wide = whole.buffer(out, join_style='mitre').simplify(1) if out else whole
+    whole = unary_union([Polygon(q.exterior).buffer(300, join_style='mitre', mitre_limit=2).buffer(-300, join_style='mitre', mitre_limit=2).simplify(5) for q in flat(covered)])   # small recesses lie under the roof
+    wide = whole.buffer(out, join_style='mitre', mitre_limit=2).simplify(1) if out else whole
     open_ = m.shell.difference(covered)                      # terraces and courtyards that are open to the sky
     faces = []
     for q in flat(wide):
@@ -241,7 +241,7 @@ def roof(o, m):
     if dormers: data['dormers'] = dormers
     if windows: data['windows'] = windows
     if parapet:
-        edge = total.difference(total.buffer(-150, join_style='mitre'))
+        edge = total.difference(total.buffer(-150, join_style='mitre', mitre_limit=2))
         data['parapet'] = dict(polys=rings(edge), height=parapet)
         top += parapet
     data['top'] = round(base + top)
@@ -279,7 +279,7 @@ def pool(o, shape):
     plane = (-shallow + k * min(reach), -k * x, -k * d)
     edge = o.get('edge', 300)
     return dict(water=rings(shape), plane=[round(plane[0], 2), round(plane[1], 7), round(plane[2], 7)], depth=[shallow, depth], color=o.get('color', '#4fb6c9'),
-                edge=rings(shape.buffer(edge, join_style='mitre' if o.get('form', 'rectangle') == 'rectangle' else 'round').difference(shape)) if edge else [])
+                edge=rings(shape.buffer(edge, join_style='mitre' if o.get('form', 'rectangle') == 'rectangle' else 'round', mitre_limit=2).difference(shape)) if edge else [])
 
 
 # ---------- reading and checking
@@ -317,7 +317,7 @@ def raised(q, w, g, m, bad):
     low, high = LIMITS['raised']
     q = dict(dict(depth=1000), **q)
     if q['depth'] > high: bad.append(f'{w}: on a floor, depth is from {low} to {high}, because the pool stands on it'); return None
-    f, rim = m.floors[n - 1], g.buffer(q.get('edge', 300), join_style='mitre' if q.get('form', 'rectangle') == 'rectangle' else 'round')
+    f, rim = m.floors[n - 1], g.buffer(q.get('edge', 300), join_style='mitre' if q.get('form', 'rectangle') == 'rectangle' else 'round', mitre_limit=2)
     room = next((r for r in f.rooms if rim.difference(r.U.buffer(1)).area < 1e4), None)
     if not room: bad.append(f'{w}: with its edge it has to lie in one room or on one terrace of floor {n}'); return None
     if any(rim.intersection(k).area > 1e4 for k in [f.wall_shape, *(i.area for i in f.items if i.solid), *(s.hole for s in f.stairs + f.below)]): bad.append(f'{w}: a wall, a stair or furniture stands in it'); return None

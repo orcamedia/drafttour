@@ -73,24 +73,38 @@ function roofSlopes(ring,tan,down,gable,axis){
   return out;
 }
 const samePlane=(p,q)=>Math.hypot(p[1]-q[1],p[2]-q[2])<1e-6&&Math.abs(p[0]-q[0])<.5;
+// A shape without inward corners, less another one like that, as pieces of the same kind. No corner is lost here, however narrow a piece is
+function withoutConvex(list,hole){
+  const lines=leftTurning(hole).filter((p,i,r)=>{const q=r[(i+1)%r.length];return Math.hypot(q[0]-p[0],q[1]-p[1])>.01;}).map((a,i,r)=>{const b=r[(i+1)%r.length], l=Math.hypot(b[0]-a[0],b[1]-a[1])||1, x=(b[0]-a[0])/l, y=(b[1]-a[1])/l;return [y*a[0]-x*a[1],-y,x];}), flat=[0,0,0], left=[];
+  for(let q of list) for(const line of lines){
+    const off=cutConvex(q,line,flat);
+    if(off.length>2&&Math.abs(ringTurn(off))>.5) left.push(off);
+    q=cutConvex(q,flat,line);
+    if(q.length<3||Math.abs(ringTurn(q))<.5) break;
+  }
+  return left;
+}
 function roofSurface(ring,tan,down,gable,axis){                     // [{shape, plane}]: the parts of the slopes that are seen from above
   const parts=convexParts(ring).map(q=>[q,roofSlopes(q,tan,down,gable,axis)]), found=[];
   for(const [i,[q,planes]] of parts.entries()) for(const k of planes){
     let g=q;
     for(const o of planes) if(o!==k&&g.length) g=cutConvex(g,k,o);
     if(g.length<3) continue;
-    const higher=parts.flatMap(([r,others],j)=>{
-      if(j===i) return [];
+    let left=[g];
+    for(const [j,[r,others]] of parts.entries()){                   // the part of it over which another roof is higher
+      if(j===i||!left.length) continue;
       let h=r;
       for(const o of others) h=samePlane(k,o)?j<i?h:[]:h.length?cutConvex(h,k,o):h;
-      return h.length>2&&Math.abs(ringTurn(h))>1?[[[h]]]:[];
-    });
-    const left=cutRegion([[g]],higher);
-    if(regionArea(left)<100) continue;
+      if(h.length>2&&Math.abs(ringTurn(h))>1) left=withoutConvex(left,h);
+    }
+    if(!left.length) continue;
     const old=found.find(f=>samePlane(f.plane,k));
-    if(old) old.shapes.push(left);else found.push({shapes:[left],plane:k});
+    if(old) old.pieces.push(...left);else found.push({pieces:left,plane:k});
   }
-  return found.map(f=>({shape:joinRegions(f.shapes),plane:f.plane}));
+  return found.map(({pieces,plane})=>{
+    const all=pieces.map(q=>[leftTurning(q)]), whole=regionArea(all), joined=[.02,.3].map(fine=>joinRegions(all.map(q=>[q]),fine)).find(s=>Math.abs(regionArea(s)-whole)<whole*2e-4+100);
+    return {shape:joined||all,plane};
+  });
 }
 function uprights(region,faces,inside,low,high){                    // upright faces along the edges of a shape, as [x, d, x, d, four heights]
   const out=[];

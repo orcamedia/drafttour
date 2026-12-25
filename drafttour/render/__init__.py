@@ -54,7 +54,7 @@ def around(m, rooms, still, panorama, width, index):
     """The pictures of the outside: the house from the garden and from above, and what a visitor sees in each place there."""
     o, building = m.outside.data, Polygon(m.floors[0].shell.exterior)
     ground, high = -o['drop'], max(o['top'], (o['roof'] or {}).get('top', 0))
-    size = dict(width=width, height=round(width*9/16), pano=False, bright=.5)       # bright: how much of the exposure of a room the daylight needs
+    size = dict(width=width, height=round(width*9/16), pano=False, bright=.42)       # bright: how much of the exposure of a room the daylight needs
 
     def shot(name, at, look, lens, tilt=0, shift=0, end='', **how):
         nonlocal index

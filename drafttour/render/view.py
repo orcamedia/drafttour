@@ -118,7 +118,8 @@ def compose(floor, room, lens=None, at=None, look=None):
 def house(m, building, ground, high):
     """Where one stands in the garden to photograph the whole house: (the point and the height of the camera, what it looks at, how far the lens is moved up)."""
     o = m.outside.data
-    plot = Polygon(o['plot']).buffer(-900)
+    plot = Polygon(o['plot']); within, street = plot.buffer(-900), plot.buffer(9000, join_style='mitre')
+    over = max(1650, (o['fence']['height'] if o['fence'] else 0) + 1100)              # beyond the fence one looks over it, as from a ladder
     wet = unary_union([Polygon(r[0]) for q in o['pools'] if q.get('level') is None for r in q['water']] + [building.buffer(1500)])
     a, b, c, d = building.bounds
     middle, half, corners = building.centroid, math.atan(SENSOR / 2 / 24) * .92, list(building.convex_hull.exterior.coords[:-1])
@@ -129,7 +130,10 @@ def house(m, building, ground, high):
         t = math.radians(turn)
         for far in range(4000, 40001, 1000):
             p = Point(middle.x + math.cos(t) * far, middle.y + math.sin(t) * far)
-            if not plot.contains(p) or wet.contains(p): continue
+            if not street.contains(p) or wet.contains(p): continue
+            out = not within.contains(p)
+            if out and plot.contains(p): continue                               # too near the fence
+            eye = over if out else 1650
             off = [(math.atan2(y - p.y, x - p.x) - math.atan2(middle.y - p.y, middle.x - p.x) + math.pi) % (2 * math.pi) - math.pi for x, y in corners]
             wide, slant = max(map(abs, off)), abs(math.sin(2 * t))                # slant: a corner of the house shows more than a side does
             sight = LineString([p, middle])
@@ -137,10 +141,10 @@ def house(m, building, ground, high):
             near = sum(1 for q in o['plants'] if math.dist((q['x'], q['d']), (p.x, p.y)) < q['h'] * .4)
             pool = any(sight.intersects(Polygon(r[0])) for q in o['pools'] for r in q['water'])
             glass = sum(1 for x, y in panes if not LineString([p, (x / 2, y / 2)]).interpolate(-250).within(building)) / max(1, len(panes))
-            tall = math.atan((high - ground - 1650) / max(500, building.distance(p))) - math.radians(29)      # the roof has to be in the picture too
+            tall = math.atan((high - ground - eye) / max(500, building.distance(p))) - math.radians(29)      # the roof has to be in the picture too
             sun = (math.cos(t) * m.sun[0] + math.sin(t) * m.sun[2]) / lit
-            score = -4 * max(0, wide - half) - .5 * max(0, half * .75 - wide) + .35 * slant - .6 * hidden - .8 * near + .25 * pool + .8 * glass + .3 * sun - 4 * max(0, tall)
-            if best is None or score > best[0]: best = score, (p.x, p.y, ground + 1650), (middle.x, middle.y), round(min(.13, max(.05, (high - ground - 1650) / building.distance(p) * 24 / SENSOR - .25)), 3)
+            score = -4 * max(0, wide - half) - .5 * max(0, half * .75 - wide) + .35 * slant - .6 * hidden - .8 * near + .25 * pool + .8 * glass + .3 * sun - 4 * max(0, tall) - .8 * out
+            if best is None or score > best[0]: best = score, (p.x, p.y, ground + eye), (middle.x, middle.y), round(min(.13, max(.05, (high - ground - eye) / building.distance(p) * 24 / SENSOR - .25)), 3)
     if best is None:                                       # no garden to stand in: from beside the plot
         best = 0, (c + (c - a) * .6, d + (d - b) * .8 + 6000, ground + 1650), (middle.x, middle.y), .05
     return best[1:]

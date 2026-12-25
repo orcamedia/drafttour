@@ -100,7 +100,7 @@ if (around) {
   const id = name => ids[name] ??= (() => { const d = mats[name], f = name === 'outerwall' && around.walls;
     if (d.t && f) delete d.t;
     return materials.push(f ? {color:f.color, kind:f.kind, scale:f.scale, rotation:f.rotation, image:f.image}
-      : {color:green[name] ? '#'+new T.Color(d.c).lerp(new T.Color('#b9cf8a'),.3).getHexString() : d.c, kind:/^water/.test(name) ? 'water' : name === 'fence' && d.t === 'planks' ? 'grain' : d.t || (green[name] ? 'leafy' : 'plain'), r:d.r, box:green[name]}) - 1; })();
+      : {color:green[name] ? '#'+new T.Color(d.c).lerp(new T.Color('#b9cf8a'),.3).getHexString() : d.c, kind:/^water/.test(name) ? 'water' : name === 'outerwall' ? 'plaster' : name === 'fence' && d.t === 'planks' ? 'grain' : d.t || (green[name] ? 'leafy' : 'plain'), r:d.r, box:green[name]}) - 1; })();
   const put = (n, p, u, v, i) => { if (offset === buffer.length) flush(); buffer.set([...p, ...n, u, v, i], offset); offset += 9; };
   for (const {mat, geo} of parts) { const {position:p, normal:n, uv} = geo.attributes, i = id(mat);
     for (let k=0;k<p.count;k++) put([n.getX(k),n.getY(k),n.getZ(k)], [p.getX(k),p.getY(k),p.getZ(k)], uv.getX(k), -uv.getY(k), i); }

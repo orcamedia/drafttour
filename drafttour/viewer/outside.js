@@ -21,9 +21,9 @@ function buildOutside(T, O) {
   // an upright face from a to b (mm), from the heights lo to the heights hi at both ends (metres). It faces n, or both ways
   const wall = (name, mat, a, b, lo, hi, n) => { const q = lot(name, mat), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, t = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], p = (k, y) => [M(k[0]), y, M(k[1])], uv = v => [v[0] * t[0] + v[2] * t[1], v[1]], c = [p(a, lo[0]), p(b, lo[1]), p(b, hi[1]), p(a, hi[0])];
     if (hi[1] - lo[1] > 1e-4) face(q, c[0], c[1], c[2], n, uv); if (hi[0] - lo[0] > 1e-4) face(q, c[0], c[2], c[3], n, uv); };
-  // the sides of a shape, from one height to another. out: they face away from it, or into it
-  const round = (name, mat, polys, lo, hi, out = 1) => { const at = (h, p) => typeof h === 'function' ? h(p) : h; for (const poly of polys) for (const [k, ring] of poly.entries()) { let area = 0; ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; area += p[0] * q[1] - q[0] * p[1]; });
-    ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), s = (area > 0) === !k ? out : -out; if (l > .5) wall(name, mat, a, b, [at(lo, a), at(lo, b)], [at(hi, a), at(hi, b)], [(b[1] - a[1]) / l * s, 0, -(b[0] - a[0]) / l * s]); }); } };
+  // the sides of a shape, from one height to another. out: they face away from it, or into it. by: they stand this far out from it, in mm
+  const round = (name, mat, polys, lo, hi, out = 1, by = 0) => { const at = (h, p) => typeof h === 'function' ? h(p) : h; for (const poly of polys) for (const [k, ring] of poly.entries()) { let area = 0; ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; area += p[0] * q[1] - q[0] * p[1]; });
+    ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), s = (area > 0) === !k ? out : -out; n = [(b[1] - a[1]) / l * s, 0, -(b[0] - a[0]) / l * s], off = p => by ? [p[0] + n[0] * by, p[1] + n[2] * by] : p; if (l > .5) wall(name, mat, off(a), off(b), [at(lo, a), at(lo, b)], [at(hi, a), at(hi, b)], n); }); } };
   const put = (name, mat, geo, m) => { const g = geo.index ? geo.toNonIndexed() : geo; if (m) g.applyMatrix4(m); const q = lot(name, mat), p = g.attributes.position.array, n = g.attributes.normal.array; for (let i = 0; i < p.length; i++) { q.P.push(p[i]); q.N.push(n[i]); } for (let i = 0; i < p.length; i += 3) q.U.push(p[i] + p[i + 2], p[i + 1]); };
   const box = (name, mat, x, y, z, w, h, l, turn = 0) => put(name, mat, new T.BoxGeometry(w, h, l), new T.Matrix4().makeRotationY(turn).setPosition(x, y, z));
 
@@ -49,7 +49,7 @@ function buildOutside(T, O) {
     for (let i = 0; i < many; i++) { const x = -gw + rim + i * each; facet('Roof', 'pane', [p(x, -30, g0 + rim), p(x + each - rim, -30, g0 + rim), p(x + each - rim, -30, g1 - rim), p(x, -30, g1 - rim)], down); } }
   for (const q of R?.windows || []) { const { a, b, p } = slope(q, 0), w = q.width / 2, l = q.length / 2 / Math.hypot(1, q.tan), up = [a * q.tan, 1, b * q.tan], on = (s, u, z) => p(s, u, u * q.tan + z), rect = (w, l, z) => [on(-w, -l, z), on(w, -l, z), on(w, l, z), on(-w, l, z)], low = rect(w, l, 0), top = rect(w, l, 70);
     facet('Roof', 'sash', top, up); facet('Roof', 'pane', rect(w - 70, l - 65, 80), up); [[a, 0, b], [-b, 0, a], [-a, 0, -b], [b, 0, -a]].forEach((n, i) => facet('Roof', 'sash', [low[i], low[(i + 1) % 4], top[(i + 1) % 4], top[i]], n)); }
-  for (const b of O.bands) round('Outer walls', 'outerwall', b.rings, M(b.z0), M(b.z1));
+  for (const b of O.bands) round('Outer walls', 'outerwall', b.rings, M(b.z0), M(b.z1), 1, b.z0 > 0 ? 4 : 0); // between two floors it hides the edge of the upper one, which has the look of the rooms
   for (const s of O.steps) { sheet('Ground', 'step', s.polys, null, G + M(s.height), 1); round('Ground', 'step', s.polys, G, G + M(s.height)); }
 
   // ---------- the ground

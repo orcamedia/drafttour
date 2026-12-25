@@ -97,7 +97,7 @@ function straight(ring){                                           // without th
   return out;
 }
 const joinRegions=(list,fine)=>mixRegions(list,has=>list.some((_,i)=>has(i)),fine);
-const cutRegion=(region,list)=>list.length&&region.length?mixRegions([region,...list],has=>has(0)&&!list.some((_,i)=>has(i+1))):region;
+const cutRegion=(region,list,fine)=>list.length&&region.length?mixRegions([region,...list],has=>has(0)&&!list.some((_,i)=>has(i+1)),fine):region;
 const sharedRegion=(...list)=>mixRegions(list,has=>list.every((_,i)=>has(i)));
 
 // A region that is wider all around, or narrower with by under 0. Its corners stay sharp, or get round.
@@ -115,8 +115,10 @@ function growRegion(region,by,round=false){
       if(round){
         const from=Math.atan2(u[1],u[0]), wide=Math.acos(Math.max(-1,Math.min(1,cos)))*side, steps=Math.max(1,Math.ceil(Math.abs(wide)/(Math.PI/16)));
         strips.push([[[b,...Array.from({length:steps+1},(_,j)=>{const t=from+wide*j/steps;return [b[0]+Math.cos(t)*far,b[1]+Math.sin(t)*far];})]]]);
-      }else if(cos<-.92) strips.push([[[b,p,q]]]);
-      else strips.push([[[b,p,[b[0]+(u[0]+v[0])/(1+cos),b[1]+(u[1]+v[1])/(1+cos)],q]]]);
+      }else if(cos<-.5){                                              // a sharp corner is cut off at twice the width, as the build does it
+        const c=Math.sqrt((1+cos)/2), t=(2-c)/Math.sqrt(1-c*c)*side;
+        strips.push([[[b,p,[p[0]-u[1]*t,p[1]+u[0]*t],[q[0]+v[1]*t,q[1]-v[0]*t],q]]]);
+      }else strips.push([[[b,p,[b[0]+(u[0]+v[0])/(1+cos),b[1]+(u[1]+v[1])/(1+cos)],q]]]);
     });
   }
   return by>0?joinRegions([region,...strips]):cutRegion(region,strips);
