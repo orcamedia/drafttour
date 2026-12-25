@@ -30,10 +30,11 @@ DRAWS = ('const g=document.createElement("canvas").getContext("webgl2");'
 ON_PLAN = 'return location.pathname==="/p/villa/"&&typeof unsavedWork==="function"&&document.readyState==="complete"'
 # Press a view button of the tour and say how much of the tour's own picture is lit while the view moves there, from 0 to 1, and
 # whether the button is pressed. The picture is read right after the tour has drawn it, which is why each turn is asked for late:
-# a moment later the browser may have cleared it.
+# a moment later the browser may have cleared it. It ends as soon as enough is lit: a machine without a graphics card can need many
+# seconds for its first picture.
 LIT = ('const c=el("c"),s=document.createElement("canvas"),g=s.getContext("2d",{willReadFrequently:true});s.width=96;s.height=64;'
        'const turn=()=>new Promise(r=>{setTimeout(r,250);setTimeout(()=>requestAnimationFrame(r))});'
-       'el("NAME").click();let most=0;for(const end=performance.now()+3000;performance.now()<end&&most<.2;){await turn();'
+       'el("NAME").click();let most=0;for(const end=performance.now()+20000;performance.now()<end&&most<.2;){await turn();'
        'g.clearRect(0,0,96,64);g.drawImage(c,0,0,96,64);const d=g.getImageData(0,0,96,64).data;let n=0;'
        'for(let k=0;k<d.length;k+=4)if(d[k]+d[k+1]+d[k+2]>450)n++;most=Math.max(most,n/6144)}'
        'return [most,el("NAME").getAttribute("aria-pressed")]')
