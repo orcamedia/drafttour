@@ -570,6 +570,20 @@ With `double: true` two doors slide apart. The drawing has an arrow in the direc
 
 Add `fold: true`. `swing` is the side the leaves stack on, and `hinge` the end they stack to. `double: true` stacks a pair to each end.
 
+## Door and window schedule
+
+Every build of a plan with doors or windows makes `<name>-door-window-schedule.pdf`, `.png` and `.csv`. Each door, window and
+opening has a line with a small picture, its rooms, the opening in the wall in mm and in feet, sill and head, its leaves or panes,
+glass and how it opens. For a door that swings, the hinges are left or right as you see it from the side it opens towards.
+
+The marks are on the floor plan too, on the layer `A-OPENING-MARK`: `D1` in a circle for a door, `W1` in a hexagon for a window and
+`O1` in a square for a passage or a hatch. They follow the order in `plan.yaml`. The next floor starts at `D101`, so a new door
+downstairs changes no mark upstairs. When you delete a door or window, the ones after it on that floor move up, so print the plan
+and the schedule again together.
+
+A window without a [design of its own](#windows-of-your-own-design) says that how it opens is not in the plan. The doors of a lift are
+not listed, as they come with the lift.
+
 ## Curtains and blinds
 
 A window or a glass door gets curtains with one word:
@@ -2196,6 +2210,7 @@ host it behind a password. The name is what the client typed, not a checked iden
 | `<name>-floor-plan.pdf` and `.png` | A3 sheet. Print at 100% |
 | `<name>-sales-plan.pdf` and `.png` | The floor in colour and furnished, with the name, size and area of each room, for a listing or a sales sheet. A3, to scale |
 | `<name>-room-schedule.pdf`, `.png` and `.csv` | Room names, sizes, areas, finishes and ceiling heights, in mm and feet. Balconies and terraces have a total of their own |
+| `<name>-door-window-schedule.pdf`, `.png` and `.csv` | Every door, window and opening with its mark, a small picture, its rooms, size, sill and head, leaves or panes, glass and how it opens. For quotes and orders |
 | `<name>-cabinet-list.pdf`, `.png` and `.csv` | With a kitchen or furniture written as a list of units: every cabinet with a mark, its size, doors, drawers and colour, and the lengths of worktop, splashback and plinth. For quotes and orders |
 | `<name>-services.dxf`, `.pdf` and `.png` | The sockets, switches and water points on those walls, for plans that give them a height |
 | `<name>-elevations.dxf`, `.pdf` and `.png` | The same kitchens and furniture from the front, wall by wall, with sizes and the marks of the cabinet list. The DXF is 1:1 in mm and has the A3 sheets as layouts |
@@ -2225,13 +2240,13 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
   `pipe` and `tray`, and an aircon with `drop`. Once you write `fittings`, list the lights too, because nothing is placed
   automatically any more.
 - Set the look with `palette` and `sun`, and lift a dark room with `brightness`. The starter file explains them.
-- Set the firm's name, logo and disclaimer once on Studio's **Projects** page. They appear on the A3 sheet, the room schedule, the
+- Set the firm's name, logo and disclaimer once on Studio's **Projects** page. They appear on the A3 sheet, the schedules, the
   tour and the client packet of every project without details of its own, also when you run `build.py`. They are kept in
   `Documents/DraftTour/firm/`, or in `.firm` inside the folder given with `--projects`.
 - For one project, choose **Project details** in the editor, or fill in `brand` in its plan. That project then uses only its own details,
   never a mix of the two. A logo is a PNG, JPEG or WebP inside the project folder. The DXF title block gets the firm name and
   disclaimer as text.
-- "Check all sizes on site before building or ordering." is printed on the sheets and the room schedule, also beside a disclaimer.
+- "Check all sizes on site before building or ordering." is printed on the sheets and the schedules, also beside a disclaimer.
   Turn it off in the same two places, or with `site_check: false` under `brand`.
 - List every assumption in `notes`. Visitors see them under "What is assumed".
 
