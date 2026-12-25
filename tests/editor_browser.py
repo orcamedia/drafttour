@@ -5273,7 +5273,7 @@ class EditorBrowser(unittest.TestCase):
             drawn = "scene.children.map(o=>o.material?.userData).filter(u=>u?.surface==='floor').map(u=>u.room||'').sort()"
             page.click('#layer-rooms', timeout=30000)
             page.select_option('#objects', label='Bedroom')
-            page.click('#r-finish')                         # opens Materials on the floor of this room
+            page.click('#r-finish', timeout=30000)          # opens Materials on the floor of this room. The first picture takes seconds without a graphics card
             expect(page.locator('#finishRoom')).to_have_value('Bedroom')
             expect(page.locator('#finishHint')).to_contain_text('Floor of Bedroom')
             page.click('#swatches [title="Marble"]')
