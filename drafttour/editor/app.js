@@ -955,6 +955,7 @@ setupPlanGenerator();
 setupImport();
 setupRoomScan();
 setupTours();
+setupModelFile();
 setupMirror();
 setupSave();
 setupVersions();

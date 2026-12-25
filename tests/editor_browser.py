@@ -23,7 +23,7 @@ from shapely.geometry import Point, Polygon
 from shapely.ops import unary_union
 import yaml
 
-from drafttour import brand, cad, collection, curtains, editor, ids, lifts, model, models, packet, packs, places, salesplan, schedule, stairs, studio, team, web, workspace
+from drafttour import brand, cad, collection, curtains, editor, glb, ids, lifts, model, models, packet, packs, places, salesplan, schedule, stairs, studio, team, web, workspace
 from test_collection import apart, crate
 
 
@@ -6218,6 +6218,42 @@ class EditorBrowser(unittest.TestCase):
             page.select_option('#floor', '1')                            # a floor without that room: one of its own walls
             self.assertTrue(page.evaluate('plan.rooms.some(r=>String(r.name)===wallView.room)&&!!wallState()'))
             page.click('#plan'); self.assertFalse(page.evaluate('!!wallView')); self.assertFalse(page.locator('#wallDrawing').is_visible())
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_export_3d(self):
+        """Export 3D saves the finished model as a GLB file: the objects that build.py --glb writes, with pictures that every 3D program reads."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'
+            m = model.load(root / 'examples/curved-wall.yaml')
+            editor.write(m, html)
+            browser = launch(runtime)
+            page = browser.new_page(viewport=dict(width=1280, height=850))
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.set_content(html.read_text(encoding='utf-8'))
+            page.evaluate("plan.finishes={floor:{kind:'wood',color:'#cb9b68',scale:2,rotation:0}};refresh()")
+            with page.expect_download(timeout=60000) as download:
+                page.click('#exportModel')
+            expect(page.locator('#hint')).to_contain_text('3D model exported')
+            expect(page.locator('#exportModel')).to_be_enabled()
+            self.assertEqual(download.value.suggested_filename, 'rooms-with-a-curved-wall-model.glb')
+            doc, body = glb.read(download.value.path().read_bytes())
+            names = lambda d: [(n['name'], [d['nodes'][c]['name'] for c in n.get('children', [])]) for n in d['nodes']]
+            there, _ = glb.read(glb.write(m, Path(folder) / 'model.glb').read_bytes())
+            self.assertEqual(names(doc), names(there))
+            self.assertEqual(names(doc)[1], ('Level 1', ['Walls', 'Glass', 'Floor', 'Ceiling', 'Furniture']))
+            self.assertEqual(doc['buffers'], [dict(byteLength=len(body))])
+            for i in doc['images']:
+                v = doc['bufferViews'][i['bufferView']]; picture = Image.open(io.BytesIO(body[v['byteOffset']:v['byteOffset'] + v['byteLength']])); picture.load()
+                self.assertEqual(i['mimeType'], dict(PNG='image/png', JPEG='image/jpeg')[picture.format])       # the models have theirs as WebP
+            self.assertEqual(len(doc['images']), len(there['images']) + 1)                                        # and the boards of the floor, drawn here
+            floor = next(q for q in doc['materials'] if q['name'] == 'floor')
+            boards = doc['images'][doc['textures'][floor['pbrMetallicRoughness']['baseColorTexture']['index']]['source']]; v = doc['bufferViews'][boards['bufferView']]
+            drawn = Image.open(io.BytesIO(body[v['byteOffset']:v['byteOffset'] + v['byteLength']])).convert('RGB'); mean = drawn.resize((1, 1)).getpixel((0, 0))
+            self.assertEqual((drawn.size, floor['pbrMetallicRoughness']['baseColorFactor']), ((512, 512), [1, 1, 1, 1]))
+            self.assertTrue(all(abs(a - b) < 40 for a, b in zip(mean, (0xcb, 0x9b, 0x68))), mean)                 # in the colour of the finish
             self.assertEqual(errors, [])
             browser.close()
 
