@@ -81,7 +81,7 @@ function restore(from,to){
   if(reset) $('fit').click();
 }
 function show(){
-  serviceTool=null; // after all or floor changed
+  serviceTool=null;linking=null; // after all or floor changed
   wallFinishTool=null;wallFinishSeen=null;
   railTool=null;structTool=null;
   syncShapes();
@@ -385,6 +385,7 @@ drawing.onpointerdown=e=>{
   if(placing) return positionView(point(e));
   if(tracing) return tracePoint(point(e));
   if(serviceTool&&layer==='services')return servicePick(e);
+  if(linking&&layer==='services')return linkPick(e);
   if(wallFinishTool&&layer==='wallfinish') return wallFinishPick(e);
   if(railTool&&layer==='railings') return railPick(e);
   if(structTool&&layer==='structure') return structPick(e);
@@ -908,7 +909,7 @@ window.addEventListener('keydown',e=>{
       }
     }
   }
-  if(e.key==='Escape'&&serviceTool){$('serviceStop').click();return;}
+  if(e.key==='Escape'&&(serviceTool||linking)){$('serviceStop').click();return;}
   if(e.key==='Escape'&&railTool){$('rlStop').click();return;}
   if(structTool&&!['INPUT','SELECT'].includes(e.target.tagName)){
     if(e.key==='Escape'){$('stStop').click();return;}

@@ -366,7 +366,7 @@ function layerUI(){
   if(layer==='structure') structStatus();
   else structTool=null;
   if(layer==='services')serviceTools();
-  else serviceTool=null;
+  else serviceTool=linking=null;
   $('tools').hidden=layer!=='objects';
   $('snapping').hidden=layer!=='objects';
   $('pickSeveral').hidden=layer!=='objects';
@@ -379,7 +379,7 @@ function layerUI(){
   $('heading').textContent=layer==='structure'?'Structure and surroundings':layer==='railings'?'Balconies and railings':layer==='wallfinish'?'Wall finishes':layer==='services'?'Building services':layer==='objects'?'Plan objects':layer==='rooms'?'Room boundaries':layer==='outline'?'Outer footprint':'Dimensions';
 }
 function layerHint(){
-  if(layer==='services')return 'Place points or draw routes · Select a symbol to edit';
+  if(layer==='services')return linking?linkPrompt():'Place points or draw routes · Select a symbol to edit';
   if(layer==='wallfinish') return 'Select a finish to change it · Drag its ends along the wall';
   if(layer==='railings') return 'Select a balcony or a railing to change it · Drag the ends of a railing you drew';
   if(layer==='structure') return 'Select a shape to change it · Drag it, or drag its handles';
