@@ -76,6 +76,7 @@ it is the reference for the format. Replace the example's contents, do not add t
 - A box with a cross through it, often marked LIFT or ELEVATOR, is a lift: `lifts` on the lowest floor it serves, `at` the outside
   of its shaft and `door` the side it opens on. Leave its walls and door out of `walls` and `doors`, on every floor.
 - Not supported: roof windows, lifts with doors on two sides, and stairs that are at an angle or have three flights. Say so before starting. A folding door is `fold: true`.
+- The floor of one room: `floor: tile`, or a finish such as `floor: {kind: marble, color: "#eeeae3", scale: 1.5, rotation: 0}`. It goes before the floor in `finishes`, which covers the rest of the level.
 - Put `~` before room sides you scaled from the image.
 - If the person wants their firm on the drawings, fill in `brand` (`firm`, `logo`, `disclaimer`), unless it is already set for all projects on Studio's Projects page. A plan with `brand` uses only that. The sheets also say to check sizes on site, unless `site_check: false`. The logo must be a PNG, JPEG or WebP inside the project folder.
 - Draw what the plan shows. Furniture you add gets `added: true`.

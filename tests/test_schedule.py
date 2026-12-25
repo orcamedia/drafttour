@@ -51,6 +51,8 @@ class Schedule(unittest.TestCase):
         m = model.load(ROOT / 'projects/_starter/plan.yaml')
         m.floors[0].finishes = dict(floor=dict(kind='wood', color='#c2a37d', scale=1, rotation=0))
         self.assertEqual({r['finish'] for r in schedule.rows(m)}, {'Wood'})
+        m.floors[0].rooms[1].finish = dict(kind='marble', color='#eeeae3', scale=1, rotation=0)      # a room's own floor goes first
+        self.assertEqual([r['finish'] for r in schedule.rows(m)], ['Wood', 'Marble', 'Wood'])
 
     def test_totals_have_room(self):
         for n in range(60):

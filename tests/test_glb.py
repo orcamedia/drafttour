@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 import numpy as np
 from PIL import Image
+import yaml
 
 from drafttour import bake, glb, model, models, web
 from drafttour.bake import NODE, program
@@ -166,6 +167,16 @@ class Glb(unittest.TestCase):
                 uv = values(doc, body, p['attributes']['TEXCOORD_0'])[np.abs(values(doc, body, p['attributes']['NORMAL'])[:, 1]) < .5]    # the faces that stand
                 span = np.maximum(span, uv.max(0) - uv.min(0))
         np.testing.assert_allclose(span[1], 2.7 / .75, atol=1e-3)                             # 1.5 m wide, so 0.75 m high: the wall is 2.7 m
+
+    def test_floor_of_a_room(self):
+        """A room with a floor of its own has it in the file, on the floor of the rest and named after the room."""
+        raw = yaml.safe_load((ROOT / 'projects/_starter/plan.yaml').read_text(encoding='utf-8'))
+        raw['rooms'][2]['floor'] = dict(kind='carpet', color='#8795a4', scale=.45)
+        doc, body = self.write(model.parse(raw, ROOT / 'projects/_starter/plan.yaml'))
+        floor = next(n for n in doc['nodes'] if n['name'] == 'Floor'); made = {doc['materials'][p['material']]['name']: p for p in doc['meshes'][floor['mesh']]['primitives']}
+        self.assertEqual(set(made), {'floor', 'tile', 'floor of Bedroom'})
+        at = values(doc, body, made['floor of Bedroom']['attributes']['POSITION'])
+        np.testing.assert_allclose((at.min(0)[[0, 2]], at.max(0)[[0, 2]]), ((5, 2.5), (7.85, 5.85)), atol=1e-4)
 
     def test_pattern(self):
         """An unknown kind is its colour alone, and a picture that is a PNG or a JPEG stays as it is."""

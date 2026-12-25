@@ -1,7 +1,7 @@
 // Expand the tour's geometry once for all cameras. Vertex layout is
 // position XYZ, shading normal XYZ, UV, material number, all float32.
 const fs = require('fs'), T = require('../vendor/three.min.js');
-const build = require('../viewer/scene.js'), {ownItems, buildThings, cabinetLights} = require('../viewer/things.js');
+const build = require('../viewer/scene.js'), {ownItems, buildThings, cabinetLights, roomFloors} = require('../viewer/things.js');
 const {floors, models} = JSON.parse(fs.readFileSync('scene.json', 'utf8'));
 const out = fs.openSync('vertices.bin', 'w'), materials = [], lights = [];
 const buffer = new Float32Array(9 * 16384);
@@ -22,7 +22,7 @@ for (const floor of floors) {
     const key = box ? name+' box' : name;
     if (!ids.has(key)) {
       const base = scene.MATS[name] || {}, wall = WALL.exec(name), on = wall && floor.wallFinishes[+wall[1]];
-      const finish = floor.finishes[name] || (on && !wall[2] && on.finish) || null;         // of the level, or of one wall
+      const own = /^rf(\d+)$/.exec(name), finish = floor.finishes[name] || (own && floor.rooms[+own[1]].finish) || (on && !wall[2] && on.finish) || null;         // of the level, of the floor of one room, or of one wall
       // boards on the floor, but plain grain on the timber of furniture and doors. On a wall: paint, or the battens and reeds that stand out from it
       const kind = finish?.kind || (on ? (wall[2] ? (on.kind==='panels'?'plain':'grain') : on.kind==='paint'?'plaster':'plain')
         : LOOK[name] || (/^drape\d+$/.test(name) ? 'linen' : base.t==='wood'?'grain':base.t) || (name==='floor'?'wood':name));
@@ -86,10 +86,7 @@ for (const floor of floors) {
   const outside = {color:'#cfc8bc',kind:'plain'};
   for (const {polys,plane} of floor.caps||[]) for (const part of polys) sheet(part,plane,1,'outside',outside);
   for (const part of floor.slab?.over||[]) sheet(part,-floor.slab.drop/1000,-1,'outside',outside);
-  if (!floor.finishes.floor) for (const r of floor.rooms.filter(r=>r.tile)) {
-    const rings = r.poly ? [r.poly] : r.rects.map(([a,b,c,d])=>[[a,b],[c,b],[c,d],[a,d]]);
-    for (const ring of rings) sheet([ring],.002,1,'tile');
-  }
+  for (const {mat,rings,up} of roomFloors(floor)) for (const ring of rings) sheet([ring],.002+up,1,mat);
   for (const l of [...scene.lights, ...cabinetLights(T, floor.items, models)]) lights.push({...l,p:[l.p[0],l.p[1]+elevation,l.p[2]]});
 }
 flush();

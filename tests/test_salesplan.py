@@ -109,6 +109,8 @@ class SalesPlan(unittest.TestCase):
         stone = self.load(finishes=dict(floor=dict(kind='marble', color='#806040', scale=1, rotation=0)))
         self.assertEqual([(k, c) for _, k, c in salesplan.floors_of(stone)][:2], [('tile', salesplan.tint('#806040', .5))] * 2)
         self.assertEqual(salesplan.floors_of(stone)[2][1], 'deck')
+        for r in stone.rooms: r.finish = dict(kind='wood', color='#a06030', scale=1, rotation=0)        # each room's own floor, also on a balcony
+        self.assertEqual([(k, c) for _, k, c in salesplan.floors_of(stone)], [('wood', salesplan.tint('#a06030', .5))] * 3)
         self.assertEqual(salesplan.tint('#000000', .5), '#808080')
         self.assertEqual(salesplan.tint('#102030', 0), '#102030')
         boards = salesplan.planks(box(0, 0, 3000, 1000), 0, 0)

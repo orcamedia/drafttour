@@ -1,10 +1,10 @@
 // node tests/glb.cjs scene.json : the GLB file of a plan beside the scene that the tour builds, level by level. Prints for each level the
 // surface of all triangles in the file and in the tour, in square metres, and how many triangles of the file face away from their corners.
 const fs = require('fs'), T = require('../drafttour/vendor/three.min.js'), build = require('../drafttour/viewer/scene.js');
-const { ownItems, buildThings } = require('../drafttour/viewer/things.js'), tourGlb = require('../drafttour/viewer/glb.js');
+const { ownItems, buildThings, roomFloors } = require('../drafttour/viewer/things.js'), tourGlb = require('../drafttour/viewer/glb.js');
 const plan = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const area = (a, b, c) => { const e = b.map((v, k) => v - a[k]), f = c.map((v, k) => v - a[k]); return Math.hypot(e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]) / 2; };
-const bytes = tourGlb(T, plan, { build, ownItems, buildThings }).pack(), size = new DataView(bytes.buffer).getUint32(12, true);
+const bytes = tourGlb(T, plan, { build, ownItems, buildThings, roomFloors }).pack(), size = new DataView(bytes.buffer).getUint32(12, true);
 const doc = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + size))), bin = bytes.subarray(28 + size);
 const read = i => { const a = doc.accessors[i], v = doc.bufferViews[a.bufferView], Kind = { 5126: Float32Array, 5123: Uint16Array, 5125: Uint32Array }[a.componentType]; return new Kind(bin.slice(v.byteOffset, v.byteOffset + v.byteLength).buffer); };
 const inFile = (i, above, sum) => { const q = doc.nodes[i], own = new T.Matrix4(); if (q.matrix) own.fromArray(q.matrix); if (q.translation) own.setPosition(...q.translation); const m = above.clone().multiply(own);
@@ -22,5 +22,5 @@ console.log(JSON.stringify(doc.nodes[0].children.map((home, level) => { const fl
   const sheet = ([outer, ...holes], plane) => { tour += (Array.isArray(plane) ? Math.hypot(plane[1], 1, plane[2]) : 1) * (flat(outer) - holes.reduce((a, h) => a + flat(h), 0)); };
   for (const part of [...floor.floor, ...floor.roof, ...floor.slab?.polys || [], ...floor.slab?.over || []]) sheet(part);
   for (const { polys, plane } of [...floor.tops || [], ...floor.caps || []]) for (const part of polys) sheet(part, plane);
-  if (!floor.finishes?.floor) for (const r of floor.rooms.filter(r => r.tile)) for (const ring of r.poly ? [r.poly] : r.rects.map(([a, b, c, e]) => [[a, b], [c, b], [c, e], [a, e]])) sheet([ring]);
+  for (const { rings } of roomFloors(floor)) for (const ring of rings) sheet([ring]);
   return { name: doc.nodes[home].name, file: file.area, tour, away: file.away, triangles: file.triangles }; })));
