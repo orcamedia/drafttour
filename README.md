@@ -842,6 +842,25 @@ level of the YAML file. Other layouts sit under `design_options.alternatives`. I
 are shared across the project. Build, render and generate tours from the active option.
 Share the tour when you want clients to see only that layout.
 
+### Check the layout
+
+**Check the layout**, under **Project**, measures how well the plan works and lists what is tight, blocked or in the way. It is there
+in Studio, not in an editor file opened from disk.
+
+- The findings are in three parts: safety and access, what gets in the way every day, and what the rooms could give. Each one says
+  how much there is, what to aim for and what would help. The pins on the plan have the same numbers.
+- Choose a finding to go there. What it is about is selected, so you can drag it at once. The list is measured again after each
+  change, and says how many findings are solved since you started.
+- The floor is coloured by how much room there is to walk with everyone on their seat. **Colour the floor by room to walk** turns
+  that off.
+- **Set aside** puts a finding away that is fine as it is. It stays under **Set aside** and can come back.
+- **In order** lists what was measured and is fine, and **Sizes** the narrowest way, doorway and place behind a chair.
+- A plan with a bed, or with the rooms of a home, is judged as a home, with smaller targets. **Judge it as** changes that. For a
+  workplace, **Visitors go to** says which room guests walk to, to count the desks on their way.
+
+What you choose here is remembered on this computer for each project. It is not in the plan. The targets are planning guidance, not
+the building rules of your country. To compare layouts, or to have new ones proposed, use [the review skill](#ask-an-ai-assistant-to-lay-out-rooms).
+
 ### Ids of walls, doors and windows
 
 Each wall, door and window has an `id`, such as `door-4k9x2m`. It is the object's name for as long as it is in the plan.
