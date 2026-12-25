@@ -6441,6 +6441,32 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_header_buttons_are_readable(self):
+        """Every button in the bar at the top has words that stand out from it, in the light and the dark mode, at rest and under the pointer."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'
+            editor.write(model.load(root / 'projects/_starter/plan.yaml'), html)
+            browser = launch(runtime)
+            page = browser.new_page(viewport=dict(width=1440, height=900))
+            page.set_content(html.read_text(encoding='utf-8'))
+            page.add_style_tag(content='*{transition:none!important}')
+            contrast = """b=>{const c=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+                const light=(...colours)=>{c.fillStyle='#1d1b19';c.fillRect(0,0,1,1);for(const v of colours){c.fillStyle=v;c.fillRect(0,0,1,1);}
+                    const [r,g,l]=[...c.getImageData(0,0,1,1).data].slice(0,3).map(v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*l;};
+                const s=getComputedStyle(b),back=light(s.backgroundColor),ink=light(s.backgroundColor,s.color);return (Math.max(back,ink)+.05)/(Math.min(back,ink)+.05);}"""
+            for mode in ('first', 'other'):
+                buttons = [b for b in page.locator('header button').all() if b.is_visible()]
+                self.assertGreaterEqual(len(buttons), 6)
+                for button in buttons:
+                    name = button.inner_text()
+                    page.mouse.move(700, 500)
+                    self.assertGreater(button.evaluate(contrast), 4.5, f'{name}, {mode} mode')
+                    button.hover()
+                    self.assertGreater(button.evaluate(contrast), 4.5, f'{name} under the pointer, {mode} mode')
+                page.click('#theme')
+            browser.close()
+
     def test_export_3d(self):
         """Export 3D saves the finished model as a GLB file: the objects that build.py --glb writes, with pictures that every 3D program reads."""
         root = Path(__file__).resolve().parents[1]
