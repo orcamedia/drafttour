@@ -2145,7 +2145,8 @@ Choose the room and the wall above the picture, or go around the room with **‹
 **PDF & CAD** draws walls to print or to send on. Tick the walls you want, or take the **Whole room** or **All rooms** of the
 floor, and choose **Draw walls**. You get A3 sheets in one PDF, and a DXF at 1:1 in mm with the same sheets as layouts:
 
-- each wall from the front, drawn from the 3D model, with its doors closed;
+- each wall from the front, drawn from the 3D model, with its doors closed. A curved wall is laid flat, so its length is
+  the length along the curve;
 - sizes along the wall and up it, and dashed lines that meet at the hinge side of a door;
 - a numbered list of what is on the wall: width, height and depth, how far from the left end, and how high above the floor.
   Wall finishes, sockets, switches and water points are in it too. A point without a height in the plan says *not set*.
@@ -2155,7 +2156,7 @@ before you save, so make it again after a change. Kitchens and fitted cabinets h
 which **Build files** makes. Wall drawings need Studio.
 
 The inspector has **Above the floor** for every piece that can be raised, in every view. The wall units of a cabinet run are a part
-of it: set where they start with **Edit cabinetry**. A curved wall has no such view.
+of it: set where they start with **Edit cabinetry**. A curved wall has no such view, but **PDF & CAD** draws it: start from another wall of the room.
 
 ### Edit room boundaries and dimensions
 
@@ -2176,6 +2177,7 @@ Four buttons above the fields of a selected room choose what you set, and what t
 **Shape** is all of the above.
 
 - **Label** is the name on the CAD drawing and the sales plan. The plan shows each name as large as the sheet draws it.
+  A name stands in the middle of its room, or beside the furniture and the doors that are in its way there.
   Drag the name of the selected room to move it, write it another way under **Written as**, set the **Height of the
   letters**, or clear **Name on the drawing** to leave this room without one.
 - **Tour** shows the stops of the tour as numbered dots, each with the way it faces. Drag the dot of the selected room

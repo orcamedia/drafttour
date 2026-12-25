@@ -143,6 +143,10 @@ class ReviewSkill(unittest.TestCase):
         rooms = office(name='Toilet 2'); rooms['rooms'][1]['name'] = 'Toilet 1'
         self.assertEqual(len({o['key'] for o in self.review(rooms, targets=dict(turn=dict(low=9000, good=9000)))[1] if o['kind'] == 'turn'}), 2)
 
+    def test_the_demo_house(self):
+        found = self.tool['review'](model.load(ROOT / 'projects/reef-house/plan.yaml'))[1]
+        self.assertEqual([o['text'] for o in found if o['level'] == 'problem'], [])
+
     def test_odd_plans(self):
         full = office(items=[dict(type='box', at=[100, 100, 6100, 6100])])
         layout = self.tool['review'].__globals__

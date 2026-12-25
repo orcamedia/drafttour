@@ -9,7 +9,7 @@ import math
 from matplotlib.patches import Polygon as Patch, Rectangle
 from shapely.geometry import LineString, Point, Polygon, box
 
-from . import arches, schedule
+from . import arches, roomnames, schedule
 from .model import ft_in, shape_of
 from .schedule import BAND, IMP, INK, MUTED, RULE, plain
 
@@ -234,7 +234,7 @@ def spots(m, K):
     """Where the marks stand on the floor plan: (mark, kind, x, d, radius). Beside the opening, and clear of walls, words, sizes and swings
     as far as there is room. K: the scale of what is written on the sheet, see draw() in cad.py."""
     words = lambda s, x, d, h: box(x - len(s) * h * .4, d - h * .7, x + len(s) * h * .4, d + h * .7)
-    keep = [(8, m.wall_shape)] + [(8, LineString([p.pose.out(*q) if p.pose else q for q in (p.line[:2], p.line[2:])]).buffer(60)) for p in m.partitions] + [(8, words(r.label, *r.pin, r.label_height * K)) for r in m.rooms if r.label]
+    keep = [(8, m.wall_shape)] + [(8, LineString([p.pose.out(*q) if p.pose else q for q in (p.line[:2], p.line[2:])]).buffer(60)) for p in m.partitions] + [(8, words(r.label, *at, r.label_height * K)) for r, at in zip(m.rooms, roomnames.places(m, K)) if r.label]
     keep += [(8, words(t.text, *t.at, t.height * K)) for t in m.labels]
     keep += [(3, Polygon(s.hole.exterior) if hasattr(s.hole, 'exterior') else box(*s.hole)) for s in m.stairs + m.below if s.hole is not None]
     keep += [(1.5, i.area) for i in m.items if not i.added and i.type != 'rug']
