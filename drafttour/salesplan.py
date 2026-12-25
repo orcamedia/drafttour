@@ -63,10 +63,19 @@ def fit(floors):
     return next((s for s in SCALES if s >= need), math.ceil(need / 100) * 100), ((a + c) / 2, (b + e) / 2)
 
 
+def endings(m):
+    """What the file names of each floor's sheets end with. Names that differ only in accents or signs would give one file, so a later floor has its number too."""
+    out = []
+    for f in m.floors:
+        end = '-' + (re.sub(r'[^a-z0-9]+', '-', f.title.lower()).strip('-') or str(f.level + 1)) if f.title else ''
+        while end in out: end += f'-{f.level + 1}'
+        out.append(end)
+    return out
+
+
 def names(m, stem):
     """The file name of each floor's sales plan, without its ending."""
-    slug = lambda f: re.sub(r'[^a-z0-9]+', '-', f.title.lower()).strip('-') or str(f.level + 1)
-    return [f'{stem}-sales-plan' + (f'-{slug(f)}' if f.title else '') for f in m.floors]
+    return [f'{stem}-sales-plan{end}' for end in endings(m)]
 
 
 def write(m, out, stem):
@@ -74,7 +83,7 @@ def write(m, out, stem):
     scale, middle = fit(m.floors)
     lines = schedule.rows(m)
     made = names(m, stem)
-    with matplotlib.rc_context({'pdf.fonttype': 42, 'font.family': 'sans-serif', 'font.sans-serif': ['Arial', 'Helvetica', 'DejaVu Sans']}):
+    with matplotlib.rc_context({'text.parse_math': False, 'pdf.fonttype': 42, 'font.family': 'sans-serif', 'font.sans-serif': ['Arial', 'Helvetica', 'DejaVu Sans']}):
         for f, name in zip(m.floors, made):
             fig = sheet(m, f, [r for r in lines if len(m.floors) == 1 or r['floor'] == f.title], scale, middle)
             fig.savefig(out / f'{name}.pdf', metadata={'Creator': 'DraftTour'})

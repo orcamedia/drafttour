@@ -165,6 +165,7 @@ def draw(m, out, stem, scale=None):
             r = v['ring']
             for p, q in zip(r, r[1:] + r[:1]): line(*p, *q, 'A-STAIR')
             if len(r) == 4: line(*r[0], *r[2], 'A-STAIR'); line(*r[1], *r[3], 'A-STAIR')
+    looks = {}                                             # the symbol of each block
     for i in m.items:
         if i.added:
             continue
@@ -175,6 +176,11 @@ def draw(m, out, stem, scale=None):
         name = name.upper().replace('.', '_')
         layer, outline, detail = symbols.drawn(i)
         if not outline: continue
+        look, plain, n = repr((layer, outline, detail, note)), name, 1
+        while looks.get(name, look) != look:               # the same size, but another symbol, such as drawers on the other side. dxf.py reads a name up to the $
+            n += 1
+            name = f'{plain}${n}'
+        looks[name] = look
         if name not in doc.blocks:
             blk = doc.blocks.new(name)
             if note: blk.block.dxf.description = note        # dxf.py reads it back

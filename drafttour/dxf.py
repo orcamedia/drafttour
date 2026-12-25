@@ -964,7 +964,7 @@ def find_items(raw, outline, solid):
             other = look and look[1].endswith('_FLIPPED')      # as its mirror image
             look = look and (look[1][:-8] if other else look[1])
             look = look.lower() if look and look.lower() in LIBRARY else 'dining_chair' if kind == 'chair' else None
-            items[-1].extra = (', seats: 0' if re.search(r'X\d+_0(_|$)', k.name) and kind in ('table', 'bar') else '') + (f', model: {look}' if look else '') + (', flipped: true' if look and other else '')
+            items[-1].extra = (', seats: 0' if re.search(r'X\d+_0(_|\$|$)', k.name) and kind in ('table', 'bar') else '') + (f', model: {look}' if look else '') + (', flipped: true' if look and other else '')
             if kind == 'shower': items[-1].extra += showers.written(k.name.upper())
             if re.search(r'_J[0-9A-F]{8}', k.name): items[-1].extra += cabinets.noted(k.note, {*LIBRARY, *cabinets.BOARDS})      # runs joined around a corner
             for key, word in (('UNITS', 'model'), ('ABOVE', 'above')):

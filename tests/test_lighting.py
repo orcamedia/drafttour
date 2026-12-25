@@ -88,6 +88,34 @@ class LightingTests(unittest.TestCase):
             m.sun = [1, 2, 3]
             self.assertIsNone(bake.light(m, Path(folder), False, 1)[0])
 
+    def test_a_kept_light_file_is_never_run_as_a_script(self):
+        m = model.load(Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml')
+        picture = 'data:image/png;base64,iVBORw0KGgo='
+        with tempfile.TemporaryDirectory() as folder:
+            project, kept = Path(folder), Path(folder) / 'light/light.js'
+            with patch.object(bake, 'run', lambda plan, key, *rest: 'const LIGHT=' + json.dumps(dict(key=key, top=3.2, n=5, floor=picture)) + ';\n'):
+                bake.light(m, project, True, 1)
+            good = kept.read_text(encoding='utf-8')
+            key = json.loads(good[len('const LIGHT='):].rstrip(';\n'))['key']
+            text, said = bake.light(m, project, False, 1)
+            self.assertEqual((said, json.loads(text[len('const LIGHT='):-1])), ('baked', [dict(key=key, top=3.2, n=5, floor=picture)]))
+            start = f'const LIGHT={{"key":"{key}"'
+            for bad in (start + ',"n":(window.bad=1,5)};', start + '};window.bad=1;', start + '}/*', start + ',"floor":"</script><script>window.bad=1</script>"};',
+                        start + f',"floor":"{picture}\\u2028"}};', start + ',"other":1};', start + ',"n":NaN};', start + ',"n":"5"};', start + ',"floor":"https://example.com/a.png"};',
+                        f'window.bad=1;{good}', '[' * 100000, '[]', ''):
+                with self.subTest(bad=bad[:90]):
+                    kept.write_text(bad, encoding='utf-8')
+                    text, said = bake.light(m, project, False, 1)
+                    self.assertIsNone(text)
+                    self.assertIn('could not be read', said)
+            kept.write_bytes(b'\xff\xfe')
+            self.assertIsNone(bake.light(m, project, False, 1)[0])
+
+    def test_the_light_of_the_samples_passes_unchanged(self):
+        for file in (Path(__file__).resolve().parents[1] / 'projects').glob('*/light/*.js'):
+            text = file.read_text(encoding='utf-8')
+            self.assertEqual(bake.clean(text)[1], text, file)
+
     def test_night_has_light_of_its_own(self):
         path = Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml'
         m = model.load(path)
@@ -96,7 +124,7 @@ class LightingTests(unittest.TestCase):
 
         def simulate(plan, key, samples, shapes, job, title):
             ran.append((title, json.loads(plan)))
-            return 'const LIGHT=' + json.dumps(dict(key=key)) + ';\\n'
+            return 'const LIGHT=' + json.dumps(dict(key=key)) + ';\n'
 
         with tempfile.TemporaryDirectory() as folder, patch.object(bake, 'run', simulate):
             project = Path(folder)

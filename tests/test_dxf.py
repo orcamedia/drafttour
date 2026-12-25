@@ -169,6 +169,24 @@ class Curves(unittest.TestCase):
         self.check(Matrix44.scale(-1, 1, 1))
 
 
+class SymbolsOfOneSize(unittest.TestCase):
+    def test_each_look_has_its_own_block(self):
+        items = [dict(type='desk', at=[500, 500, 1900, 1200]), dict(type='desk', at=[2500, 500, 3900, 1200], drawers='left'), dict(type='desk', at=[4500, 500, 5900, 1200], drawers='right'),
+                 dict(type='desk', at=[500, 2500, 1900, 3200]), dict(type='desk', at=[2500, 2500, 3900, 3200], drawers='right')]
+        plan = model.parse(dict(name='Desks', outline=[[0, 0], [8000, 0], [8000, 8000], [0, 8000]], walls=[[0, 0, 8000, 200], [0, 7800, 8000, 8000], [0, 0, 200, 8000], [7800, 0, 8000, 8000]],
+                                doors=[dict(at=[3000, 7800, 3900, 8000], swing='up', hinge='left')], rooms=[dict(name='Office', rects=[[200, 200, 7800, 7800]])], items=items), ROOT / 'projects/_starter/plan.yaml')
+        with tempfile.TemporaryDirectory() as tmp:
+            cad.draw(plan, Path(tmp), 'a')
+            doc = ezdxf.readfile(Path(tmp) / 'a.dxf')
+            placed = [e.dxf.name for e in doc.modelspace().query('INSERT') if e.dxf.name.startswith('DESK')]
+            self.assertEqual(placed, ['DESK_1400X700', 'DESK_1400X700$2', 'DESK_1400X700$3', 'DESK_1400X700', 'DESK_1400X700$3'])
+            looks = {n: str([[tuple(round(v, 3) for v in q) for q in e.get_points('xyb')] for e in doc.blocks[n].query('LWPOLYLINE')]) for n in set(placed)}
+            self.assertEqual(len(set(looks.values())), 3)
+            dxf.write(dxf.read(Path(tmp) / 'a.dxf'), 'Back', Path(tmp) / 'c')
+            back = model.load(Path(tmp) / 'c' / 'plan.yaml')
+            self.assertEqual(sorted((i.type, list(i.at)) for i in back.items), sorted((i['type'], i['at']) for i in items))
+
+
 class FoldingDoors(unittest.TestCase):
     def plan(self, **door):
         return model.parse(dict(name='Doors', outline=[[0, 0], [8000, 0], [8000, 8000], [0, 8000]],
