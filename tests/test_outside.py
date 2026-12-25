@@ -2,7 +2,6 @@
 import json
 import math
 import re
-import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -203,9 +202,8 @@ class Outside(unittest.TestCase):
     def test_editor_draws_the_same_pools(self):
         script = (ROOT / 'drafttour/editor/garden.js').read_text(encoding='utf-8')
         pools = [dict(at=[100, 200, 5100, 3200], form=f, **({'waist': w} if w else {})) for f, w in (('oval', None), ('kidney', None), ('kidney', 'down'), ('kidney', 'left'), ('kidney', 'right'), ('rectangle', None))]
-        run = subprocess.run(['node', '-e', "const boxRing=([a,b,c,d])=>[[a,b],[c,b],[c,d],[a,d]];const bounds=r=>[0,1].map(k=>Math.min(...r.map(p=>p[k]))).concat([0,1].map(k=>Math.max(...r.map(p=>p[k]))));" + script + f';console.log(JSON.stringify({json.dumps(pools)}.map(poolRing)))'], capture_output=True, text=True, encoding='utf-8')
-        self.assertEqual(run.returncode, 0, run.stderr[:800])
-        for p, ring in zip(pools, json.loads(run.stdout), strict=True):
+        rings = outside_shapes.node("const boxRing=([a,b,c,d])=>[[a,b],[c,b],[c,d],[a,d]];const bounds=r=>[0,1].map(k=>Math.min(...r.map(p=>p[k]))).concat([0,1].map(k=>Math.max(...r.map(p=>p[k]))));" + script + f';console.log(JSON.stringify({json.dumps(pools)}.map(poolRing)))')
+        for p, ring in zip(pools, rings, strict=True):
             mine = outside.pool_shape(p['form'], p['at'], p.get('waist', 'up'))
             self.assertLess(mine.symmetric_difference(Polygon(ring)).area / mine.area, .004, p)
 

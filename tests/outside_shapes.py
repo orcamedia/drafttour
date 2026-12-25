@@ -3,6 +3,7 @@ import json
 import math
 import random
 import subprocess
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -48,6 +49,16 @@ def given(m):
     return [floors, dict(doors=doors, blocks=blocks, start=m.start['at'])]
 
 
+def node(code, given=''):
+    """What this script prints. It goes through a file: Windows allows no command as long as these scripts."""
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / 'run.js'
+        path.write_text(code, encoding='utf-8')
+        run = subprocess.run(['node', path], input=given, capture_output=True, text=True, encoding='utf-8')
+    if run.returncode: raise RuntimeError(run.stderr[-1500:])
+    return json.loads(run.stdout)
+
+
 def javascript(calls):
     """[(the settings, what given() says)] to what the editor's script makes of each, or its message."""
     code = ''.join((EDITOR / name).read_text(encoding='utf-8') + '\n' for name in ('regions.js', 'outsideshape.js', 'garden.js'))
@@ -57,9 +68,7 @@ def javascript(calls):
             "const bounds=r=>[0,1].map(k=>Math.min(...r.map(p=>p[k]))).concat([0,1].map(k=>Math.max(...r.map(p=>p[k]))));"
             + part('function insideRing', 'const heading') + code
             + "const calls=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log(JSON.stringify(calls.map(([o,f,g])=>{const t=Date.now();try{return {ms:0,...outsideShapes(o,f,g),ms:Date.now()-t};}catch(e){return {error:e.message,stack:e.stack};}})));")
-    run = subprocess.run(['node', '-e', code], input=json.dumps(calls), capture_output=True, text=True, encoding='utf-8')
-    if run.returncode: raise RuntimeError(run.stderr[-1500:])
-    return json.loads(run.stdout)
+    return node(code, json.dumps(calls))
 
 
 def cells(g):
