@@ -147,6 +147,8 @@ Changing only `exposure` reuses the existing bake. The tour uses live lighting u
 - For a single offline client presentation, build with `--packet` and deliver `-packet.html`. Include optional stills with
   `--packet-photo "Room name" image.png` per room. Clients can comment and sign off under Review, then use Download reviewed HTML
   and send that copy back. The original stays unchanged.
+- For Blender, SketchUp or another 3D program, build with `--glb` and hand over `-model.glb`: the finished model with its furniture
+  and materials, without lights. It needs Node.js.
 - For pinned comments and sign-off, build with `--review` and hand over `-review.html`. The client downloads a `.json` file and sends
   it back. The page is not protected, so say that anyone who has it can see the plan.
 - The tour is one file that opens with a double-click. VR works only from an `https://` address. `--vr` serves the tour

@@ -917,6 +917,7 @@ setupPlanGenerator();
 setupImport();
 setupRoomScan();
 setupTours();
+setupModelFile();
 setupSave();
 setupBuild();
 setupDetails();
