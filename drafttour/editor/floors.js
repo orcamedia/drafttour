@@ -290,7 +290,7 @@ function syncLevels(){
 function showLevels(open){
   floorsOpen=open;
   $('floorPanel').hidden=!open;$('properties').hidden=open;
-  $('inspector').scrollTop=0;
+  panelTop();
   $('hint').textContent=open?'Edit floors and staircases · Escape to close':layerHint();
   if(open){
     if(!canvas.hidden) mode(false);

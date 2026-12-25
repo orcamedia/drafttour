@@ -273,7 +273,7 @@ function showMaterials(open){
   $('materials').hidden=!open;
   $('properties').hidden=open;
   $('browseMaterials').setAttribute('aria-expanded',String(open));
-  $('inspector').scrollTop=0;
+  panelTop();
   if(open){
     buildSwatches();
     loadMaterials().then(()=>{if(materialsOpen)syncMaterials();});
