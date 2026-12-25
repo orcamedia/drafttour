@@ -8,6 +8,9 @@ const buildKinds=[ // heading, what it is for, which files. The first match wins
   ['Room schedule','Printable room schedule',/-room-schedule\.pdf$/],
   ['Room schedule','Spreadsheet',/-room-schedule\.csv$/],
   ['Room schedule','Picture',/-room-schedule(-\d+)?\.png$/],
+  ['Doors and windows','Printable door and window schedule · its marks are on the floor plan',/-door-window-schedule\.pdf$/],
+  ['Doors and windows','Spreadsheet for quotes and orders',/-door-window-schedule\.csv$/],
+  ['Doors and windows','Picture',/-door-window-schedule(-\d+)?\.png$/],
   ['Kitchens and cabinets','Elevations of every wall · print at 100%',/-elevations\.pdf$/],
   ['Kitchens and cabinets','Elevations for CAD',/-elevations\.dxf$/],
   ['Kitchens and cabinets','Picture of the elevations',/-elevations(-\d+)?\.png$/],
@@ -34,7 +37,7 @@ function buildRow(file,use){
   return row;
 }
 function showBuilt(result){
-  const groups=new Map(['For your client','Drawings','Kitchens and cabinets','Room schedule','For you'].map(k=>[k,[]]));
+  const groups=new Map(['For your client','Drawings','Doors and windows','Kitchens and cabinets','Room schedule','For you'].map(k=>[k,[]]));
   for(const file of result.files){
     const at=buildKinds.findIndex(k=>k[2].test(file.name));
     const [heading,use]=buildKinds[at]||['For you',file.name];
