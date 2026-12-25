@@ -1,12 +1,13 @@
 // Editing in the 3D model: a click selects what is under the pointer, a drag of the selected thing moves it over the floor as a
-// drag on the plan does, and the arrow above it lifts it. Several selected things move together. A drag of anything else turns the model.
+// drag on the plan does, and the arrow above it lifts it. A wall has handles at its ends, see modelwalls.js. Several selected things move together. A drag of anything else turns the model.
 let modelDrag=null,modelTimer=null;
 const modelView=()=>!canvas.hidden&&!walking&&!wallView;
 const MODEL_WALL=1050;                                     // the walls of the cutaway stop here, and its doors are gaps in them
 
 // The box of a thing in the model: its corners on the plan and how high it reaches.
 function thingBox(o){
-  if(!o||!['items','doors','windows'].includes(o.key)||o.x===undefined) return null;
+  if(!o||!['items','doors','windows','walls','partitions'].includes(o.key)||o.x===undefined) return null;
+  if(isWall(o.key)) return wallShape(o);
   if(o.key==='items'){
     const item=sceneObjects(false).items[o.i];
     if(o.obj.type==='rug') return {ring:pieceRing(o),z0:0,z1:15,up:false};
@@ -30,21 +31,22 @@ function modelRay(e){
 function modelAt(e){
   if(!scene) return null;
   const ray=modelRay(e);
-  let end=null;
+  let end=null,solid=null;
   for(const hit of ray.intersectObjects(scene.children)){
     if(!hit.object.visible) continue;
     const at=[hit.point.x*1000,hit.point.z*1000,hit.point.y*1000],o=thingAround(at);
     if(o) return {o,z:at[2]};
-    if(!hit.object.material.transparent){end=hit;break;}   // the glass of a table is part of it, other glass is looked through
+    if(!hit.object.material.transparent){end=hit;solid=wallAround(at);break;}   // the glass of a table is part of it, other glass is looked through
   }
-  return paneAt(ray.ray,end?end.distance:Infinity);
+  const far=end?end.distance:Infinity,[pane]=[paneAt(ray.ray,far),glassAt(ray.ray,far)].filter(Boolean).sort((a,b)=>a.way-b.way);
+  return pane||solid&&{o:solid,z:end.point.y*1000};
 }
 // The thing whose box holds this point of the model, the smallest where there are several.
 function thingAround(at){
   const near=12;
   let best=null;
   for(const o of records()){
-    const b=isHeld(o.key)?null:thingBox(o);
+    const b=isHeld(o.key)||isWall(o.key)?null:thingBox(o);
     if(!b||at[2]<b.z0-near||at[2]>b.z1+near||at[2]<2&&o.obj.type!=='rug'&&o.key!=='doors') continue;       // the floor under a table is the floor
     const [p,q,,s]=b.ring,side=(to)=>{const v=[to[0]-p[0],to[1]-p[1]],l=Math.hypot(...v)||1,u=((at[0]-p[0])*v[0]+(at[1]-p[1])*v[1])/l;return u>-near&&u<l+near;};
     if(!side(q)||!side(s)) continue;
@@ -81,16 +83,21 @@ const modelScale=()=>{ // mm in a pixel across the picture, and how much of a he
 // True when the press was for editing, false when it turns the model.
 function modelDown(e){
   if(!modelView()||piece||layer!=='objects'||e.button!==0) return false;
-  const lift=!!e.target.closest?.('[data-lift]');
-  const hit=lift?null:modelAt(e),together=!!hit&&group().some(o=>o.id===hit.o.id); // one of several: they move as one
+  if(directTool){                                          // a tap draws, a drag still turns the model
+    const {clientX,clientY,altKey,shiftKey}=e;
+    modelDrag={id:e.pointerId,from:[clientX,clientY],tap:{clientX,clientY,altKey,shiftKey},moved:false};
+    return false;
+  }
+  const lift=!!e.target.closest?.('[data-lift]'),handle=e.target.dataset?.handle;
+  const hit=lift||handle?null:modelAt(e),together=!!hit&&group().some(o=>o.id===hit.o.id); // one of several: they move as one
   if(together) selected=hit.o.id;
-  const o=current(),mine=lift||hit&&o&&hit.o.id===o.id;
-  modelDrag={id:e.pointerId,from:[e.clientX,e.clientY],hit:hit?.o.id||'',mine,lift,z:hit?.z??0,moved:false};
+  const o=current(),mine=lift||handle||hit&&o&&hit.o.id===o.id;
+  modelDrag={id:e.pointerId,from:[e.clientX,e.clientY],hit:hit?.o.id||'',mine,lift,z:handle?wallTop(o):hit?.z??0,moved:false};
   if(!mine||isLocked(o.key)) return false;
   modelDrag.at=lift?null:modelLevel(e,modelDrag.z);
   modelDrag.box=thingBox(o);
   modelDrag.high=ceilingOver([o.x+o.w/2,o.y+o.h/2]);
-  drag={id:e.pointerId,o,before:snapshot(),hint:$('hint').textContent,cx,cy,size:[X,Y]};
+  drag={handle,id:e.pointerId,o,before:snapshot(),hint:$('hint').textContent,cx,cy,size:[X,Y]};
   if(together) drag.group=group();
   return true;
 }
@@ -120,7 +127,18 @@ function modelMove(e){
       drag.moved=dx!==0||dy!==0;drag.dragged=true;
       return modelSoon();
     }
-    const guides=moveOnPlan(o,x,y,planIn(drag.before),$('magnet').checked&&!e.altKey&&(x!==o.x||y!==o.y)?Math.min(200,12*scale.px):0);
+    const radius=$('magnet').checked&&!e.altKey&&(dx||dy)?snapRadius():0;
+    if(drag.handle){
+      if(!dx&&!dy&&!drag.moved) return true;
+      const {error,guides}=reshape(o,drag.handle,dx,dy,planIn(drag.before),radius);
+      if(!error) drag.moved=true;
+      drag.guides=guides;
+      const now=current(),long=now.points?.length===2?gapTo(...now.points):now.points?0:Math.max(now.w,now.h);
+      $('hint').textContent=error||(long?lengthText(Math.round(long))+' long':drag.hint)+(guides[0]?' · Joined to '+standsIn(guides[0].wall):'');
+      updateFields();
+      return modelSoon();
+    }
+    const guides=drag.guides=moveOnPlan(o,x,y,planIn(drag.before),radius);
     if(guides.error){$('hint').textContent=guides.error;return true;}
     const now=current();
     drag.moved=now.x!==o.x||now.y!==o.y||now.w!==o.w||now.h!==o.h;
@@ -137,9 +155,13 @@ function modelSoon(){ // the outline goes at once, the model follows
 const modelOver=(a,b)=>{const p=bounds(a),q=bounds(b);return p[0]<q[2]&&p[2]>q[0]&&p[1]<q[3]&&p[3]>q[1];};
 function modelUp(cancel=false){
   if(!modelDrag) return;
-  const {moved,hit}=modelDrag;
+  const {moved,hit,tap}=modelDrag;
   modelDrag=null;
   clearTimeout(modelTimer);modelTimer=null;
+  if(tap){
+    if(!moved&&!cancel&&directTool&&modelView()) directPick(tap);
+    return;
+  }
   if(drag){
     const alone=drag.group&&!drag.dragged&&!cancel;        // a plain click on one of several selects it alone
     finishDrag(cancel);
@@ -152,20 +174,23 @@ function modelUp(cancel=false){
   modelSays();
 }
 function modelSays(){
-  $('hint').textContent=current()?current().name+' · Drag it to move it'+(thingBox(current())?.up?', drag the arrow to lift it':''):modelHint;
+  const o=current();
+  $('hint').textContent=o?o.name+' · Drag it to move it'+(thingBox(o)?.up?', drag the arrow to lift it':isWall(o.key)?', drag a handle to change its shape':''):modelHint;
 }
-const modelHint='Click a thing to select it · Drag to orbit · Doors shown as openings';
+const modelHint='Click a thing or a wall to select it · Drag to orbit · Doors shown as openings';
 
 // The outline of what is selected, over the picture.
 function modelInk(){
   const svg=$('modelInk'),shown=modelView()&&layer==='objects'&&!libraryOpen,o=shown?current():null,b=o&&thingBox(o);
   const more=shown?group().filter(q=>q.id!==selected):[],boxes=[...more.map(thingBox),b].filter(Boolean);
-  svg.style.display=boxes.length?'':'none';
-  if(!boxes.length) return;
+  const drawn=shown&&!!directTool;
+  svg.style.display=boxes.length||drawn?'':'none';
+  if(!boxes.length&&!drawn) return;
   const w=canvas.clientWidth,h=canvas.clientHeight,camera=cutawayCamera(w/h);
   camera.updateMatrixWorld();
   const at=([x,y],z)=>{const q=new THREE.Vector3(x/1000,z/1000,y/1000).project(camera);return [(1+q.x)*w/2,(1-q.y)*h/2];};
   let marks='';
+  if(b&&isWall(o.key)&&!more.length&&!drawn&&!isLocked(o.key)) marks=wallHandles(o,b.z1,at);
   if(b?.up&&!more.length&&!isLocked(o.key)){               // several keep their heights
     const top=b.ring.map(p=>at(p,b.z1)),mid=[0,1].map(k=>(b.ring[0][k]+b.ring[2][k])/2),[u,v]=at(mid,b.z1);
     const peak=Math.min(...top.map(p=>p[1]))-30;
@@ -176,11 +201,13 @@ function modelInk(){
       marks+=`<path d="M${foot.map(p=>p.join(' ')).join('L')}Z" stroke-dasharray="4 3" stroke-width="1"/><path d="M${s} ${t}L${at(mid,b.foot).join(' ')}" stroke-width="1"/><text x="${s+6}" y="${t+4}" stroke="white" stroke-width="4" paint-order="stroke" fill="#1d1b19" font-family="Menlo,monospace" font-size="12">${escapeText(lengthText(Math.round(b.foot)))}</text>`;
     }
   }
-  const frame=({ring,z0,z1})=>{
-    const low=ring.map(p=>at(p,z0)),top=ring.map(p=>at(p,z1));
-    return `<path fill="#b98a6c" fill-opacity=".14" d="M${low.map(p=>p.join(' ')).join('L')}Z"/><path d="M${top.map(p=>p.join(' ')).join('L')}Z${low.map((p,i)=>'M'+p.join(' ')+'L'+top[i].join(' ')).join('')}"/>`;
-  };
+  const frame=({ring,outline=[ring],round,z0,z1})=>outline.map(ring=>{
+    const low=ring.map(p=>at(p,z0)),top=ring.map(p=>at(p,z1)),n=ring.length;
+    return `<path fill="#b98a6c" fill-opacity=".14" d="M${low.map(p=>p.join(' ')).join('L')}Z"/><path d="M${top.map(p=>p.join(' ')).join('L')}Z${low.map((p,i)=>round&&![0,n/2-1,n/2,n-1].includes(i)?'':'M'+p.join(' ')+'L'+top[i].join(' ')).join('')}"/>`;
+  }).join('');
   svg.innerHTML=`<g fill="none" stroke="#8a5236" stroke-width="1.75" stroke-linejoin="round">${boxes.map(frame).join('')}${marks}</g>`;
+  if(drag?.guides?.length||drawn) svg.insertAdjacentHTML('beforeend',`<g transform="matrix(${floorMatrix(camera,w,h).join(' ')})">${snapGuides(drag?.guides||[])}<g id="modelDirect"></g></g><g id="modelDirectTop" transform="matrix(${floorMatrix(camera,w,h,MODEL_WALL).join(' ')})"></g>`);
+  if(drawn) directPaint();
 }
 // The arrow keys follow the picture: which way on the plan is nearest to it from where the model is seen.
 function modelWay([x,y]){
@@ -191,7 +218,7 @@ function modelWay([x,y]){
 function setupModelEdit(){
   const svg=$('modelInk');
   svg.onpointerdown=e=>{
-    if(!e.target.closest('[data-lift]')||drag) return;
+    if(!e.target.closest('[data-lift],[data-handle]')||drag) return;
     $('stage').focus({preventScroll:true});
     if(modelDown(e)) svg.setPointerCapture(e.pointerId);
   };

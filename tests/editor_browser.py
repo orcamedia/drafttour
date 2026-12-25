@@ -6493,6 +6493,116 @@ class EditorBrowser(unittest.TestCase):
             self.assertNotIn(wall, (base / 'tour.html').read_text(encoding='utf-8'))
             browser.close()
 
+    def model_page(self, runtime, folder, plan):
+        """The editor in its 3D model, with functions that find a place of the model on the screen and drag there."""
+        html, errors = Path(folder) / 'editor.html', []
+        editor.write(model.load(plan), html)
+        page = launch(runtime).new_page(viewport=dict(width=1440, height=900))
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.set_content(html.read_text(encoding='utf-8'))
+        page.set_default_timeout(15000)
+        page.click('#preview')
+        spot = lambda *p: page.evaluate("""([x,y,z=0])=>{const r=canvas.getBoundingClientRect(),c=cutawayCamera(r.width/r.height);c.updateMatrixWorld();
+            const q=new THREE.Vector3(x/1000,z/1000,y/1000).project(c);return [r.left+(1+q.x)*r.width/2,r.top+(1-q.y)*r.height/2];}""", list(p))
+
+        def drag(a, b, up=True):
+            page.mouse.move(*a); page.mouse.down()
+            page.mouse.move((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); page.mouse.move(*b)
+            if up: page.mouse.up()
+        return page, spot, drag, errors
+
+    WALLS_3D = '''name: Walls
+ceiling: 2700
+outline: [[0,0],[8000,0],[8000,6000],[0,6000]]
+walls:
+  - [0,0,8000,150]
+  - [4000,150,4100,3000]
+  - {path: [[1000,3500],[2500,3500],[2500,5000]], thickness: 100}
+  - {path: [[5000,4500],[7000,4500]], thickness: 100, bow: 500}
+doors: [{at: [4000,1000,4100,1900], swing: right, hinge: top}]
+partitions: [{line: [5000,3200,7000,3200], gaps: [[5600,6400]]}]
+rooms: [{name: Hall, rects: [[0,150,4000,6000]]}]
+items: [{type: rug, at: [500,500,1500,1500]}]
+'''
+
+    def test_walls_in_3d(self):
+        """In the 3D model a wall and a partition are selected, moved with their doors, and changed by their handles."""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            plan = Path(folder) / 'plan.yaml'; plan.write_text(self.WALLS_3D, encoding='utf-8')
+            page, spot, drag, errors = self.model_page(runtime, folder, plan)
+            text, chosen = lambda: page.evaluate('yaml()'), lambda: page.evaluate('selected')
+            handle = lambda key: page.evaluate("k=>{const r=document.querySelector(`#modelInk [data-handle=${k}]`).getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2];}", key)
+            keys = lambda: page.locator('#modelInk [data-handle]').evaluate_all('q=>q.map(c=>c.dataset.handle)')
+            by = lambda key, dx, dy: (lambda a, o, p: (a, [a[0] + p[0] - o[0], a[1] + p[1] - o[1]]))(handle(key), spot(0, 0), spot(dx, dy))
+            first = text()
+            for id, place, has in [('walls-1', (4050, 2500, 1050), ['n', 's']), ('walls-2', (1700, 3500, 1050), ['p0', 'p1', 'p2']), ('walls-3', (6000, 5000, 1050), ['p0', 'p1', 'bow']),
+                                   ('partitions-0', (5300, 3200, 1500), ['g0a', 'g0b', 'p0', 'p1']), ('doors-0', (4050, 1450, 3), []), ('', (1000, 5500, 0), [])]:
+                with self.subTest(id=id):
+                    page.mouse.click(*spot(*place)); self.assertEqual((chosen(), keys()), (id, has))
+            self.assertEqual(text(), first)
+
+            page.uncheck('#magnet')
+            turned = page.evaluate('angle')
+            drag(spot(4050, 2500, 1050), spot(4550, 2500, 1050))         # not selected yet: the model turns
+            self.assertNotEqual(page.evaluate('angle'), turned); self.assertEqual(text(), first)
+            page.evaluate('v=>{angle=v;paint();}', turned)
+            page.mouse.click(*spot(4050, 2500, 1050))
+            expect(page.locator('#hint')).to_contain_text('drag a handle to change its shape')
+            drag(spot(4050, 2500, 1050), spot(4350, 2500, 1050))         # the door in it goes along
+            self.assertEqual(page.evaluate('[[...plan.walls[1]],plan.doors[0].at]'), [[4300, 150, 4400, 3000], [4300, 1000, 4400, 1900]])
+            page.click('#undo'); self.assertEqual(text(), first); self.assertTrue(page.evaluate('modelView()'))
+            drag(*by('s', 0, -500)); self.assertEqual(page.evaluate('[...plan.walls[1]]'), [4000, 150, 4100, 2500])
+            expect(page.locator('#hint')).to_be_visible(); page.click('#undo'); self.assertEqual(text(), first)
+            a, b = by('s', 0, -500); drag(a, b, up=False)
+            expect(page.locator('#hint')).to_contain_text('2350 mm long')
+            page.keyboard.press('Escape'); page.mouse.up(); self.assertEqual(text(), first)
+            page.mouse.click(*spot(1700, 3500, 1050)); drag(*by('p1', 300, 200))
+            self.assertEqual(page.evaluate('plan.walls[2].path'), [[1000, 3500], [2800, 3700], [2500, 5000]]); page.click('#undo')
+            page.mouse.click(*spot(6000, 5000, 1050)); drag(*by('bow', 0, 200))
+            self.assertEqual(page.evaluate('plan.walls[3].bow'), 700); page.click('#undo')
+            page.mouse.click(*spot(5300, 3200, 1500)); drag(*by('g0b', 300, 0))
+            self.assertEqual(page.evaluate('plan.partitions[0].gaps'), [[5600, 6700]]); page.click('#undo')
+            self.assertEqual(text(), first)
+
+            page.check('#magnet')                                        # the end joins the wall it comes near
+            page.mouse.click(*spot(1700, 3500, 1050)); drag(*by('p0', 900, -3400))
+            expect(page.locator('#hint')).to_contain_text('Drag'); self.assertEqual(page.evaluate('plan.walls[2].path[0][1]'), 75); page.click('#undo')
+            page.evaluate("setHold('structure','lock')")                     # clicks pass over what is locked
+            page.mouse.click(*spot(4050, 2500, 1050)); self.assertEqual(chosen(), '')
+            self.assertEqual(text(), first); self.assertEqual(errors, [])
+
+    def test_draw_in_3d(self):
+        """Walls, partitions, doors and windows are drawn in the 3D model, and a drag turns it in between."""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            plan = Path(folder) / 'plan.yaml'; plan.write_text(self.WALLS_3D, encoding='utf-8')
+            page, spot, drag, errors = self.model_page(runtime, folder, plan)
+            count = lambda: page.evaluate("['walls','partitions','doors','windows'].map(k=>(plan[k]||[]).length)")
+            tap = lambda *p: page.mouse.click(*spot(*p))
+            page.keyboard.press('w')
+            self.assertEqual(page.evaluate('[modelView(),directTool.kind]'), [True, 'wall'])
+            tap(500, 2000)
+            page.mouse.move(*spot(2000, 2000))
+            expect(page.locator('#modelDirect text')).to_have_text('1500'); expect(page.locator('#modelInk [data-handle]')).to_have_count(0)
+            turned = page.evaluate('angle')
+            drag(spot(3000, 5500), [v + d for v, d in zip(spot(3000, 5500), (80, 0))])
+            self.assertNotEqual(page.evaluate('angle'), turned); self.assertEqual(page.evaluate('directTool.points'), [[500, 2000]])
+            tap(2000, 2000); tap(4050, 2000, 1050)                       # on the top of a wall: it joins that wall
+            self.assertEqual(page.evaluate('directTool.points'), [[500, 2000], [2000, 2000], [4050, 2000]])
+            page.keyboard.press('Enter')
+            self.assertEqual(count(), [6, 1, 1, 0]); self.assertEqual(page.evaluate('past.length'), 1)
+            page.keyboard.press('d')
+            page.mouse.move(*spot(6000, 150, 700))                       # the face of a wall, not the floor behind it
+            expect(page.locator('#modelDirectTop rect')).to_have_count(1)
+            tap(6000, 150, 700); self.assertEqual(page.evaluate('plan.doors[1]'), {'at': [5550, 0, 6450, 150], 'swing': 'down', 'hinge': 'left', 'id': page.evaluate('plan.doors[1].id')})
+            page.keyboard.press('n'); tap(2500, 150, 700)
+            self.assertEqual(page.evaluate('plan.windows[0].at'), [1900, 0, 3100, 150])
+            page.keyboard.press('p'); tap(5000, 5500); tap(7000, 5500)
+            self.assertEqual(page.evaluate('plan.partitions[1].line'), [5000, 5500, 7000, 5500])
+            page.keyboard.press('Escape'); self.assertEqual(page.evaluate('directTool'), None)
+            self.assertTrue(page.evaluate('modelView()')); expect(page.locator('#hint')).to_contain_text('Click a thing or a wall')
+            for _ in range(4): page.click('#undo')
+            self.assertEqual(count(), [4, 1, 1, 0]); self.assertEqual(errors, [])
+
     def test_edit_in_3d(self):
         """In the 3D model a click selects, a drag of the selected thing moves it, its arrow lifts it, and any other drag turns the model."""
         root = Path(__file__).resolve().parents[1]
