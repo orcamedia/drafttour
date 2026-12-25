@@ -6108,6 +6108,149 @@ class EditorBrowser(unittest.TestCase):
             self.assertNotIn(wall, (base / 'tour.html').read_text(encoding='utf-8'))
             browser.close()
 
+    def test_edit_in_3d(self):
+        """In the 3D model a click selects, a drag of the selected thing moves it, its arrow lifts it, and any other drag turns the model."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html, errors = Path(folder) / 'editor.html', []
+            editor.write(model.load(root / 'examples/tv-wall.yaml'), html)
+            browser = launch(runtime)
+            page = browser.new_page(viewport=dict(width=1440, height=900))
+            page.on('pageerror', lambda e: errors.append(str(e)))
+            page.set_content(html.read_text(encoding='utf-8'))
+            page.set_default_timeout(15000)                              # it draws the model without a graphics card
+            text = lambda: page.evaluate('yaml()')
+            page.click('#preview')
+            # Where a place of the model is on the screen: x and y on the plan, z above the floor.
+            spot = lambda x, y, z: page.evaluate("""([x,y,z])=>{const r=canvas.getBoundingClientRect(),c=cutawayCamera(r.width/r.height);c.updateMatrixWorld();
+                const q=new THREE.Vector3(x/1000,z/1000,y/1000).project(c);return [r.left+(1+q.x)*r.width/2,r.top+(1-q.y)*r.height/2];}""", [x, y, z])
+
+            def drag(a, b):
+                page.mouse.move(*a); page.mouse.down()
+                page.mouse.move((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); page.mouse.move(*b); page.mouse.up()
+            first = text()
+            sofa = page.evaluate("records().filter(o=>o.key==='items').map(o=>({id:o.id,x:o.x,y:o.y,w:o.w,h:o.h,z:thingBox(o).z1,up:thingBox(o).up})).find(o=>o.id==='items-0')")
+            top = spot(sofa['x'] + sofa['w'] / 2, sofa['y'] + sofa['h'] / 2, sofa['z'])
+            turned = page.evaluate('angle')
+            drag(top, (top[0] + 60, top[1]))                             # not selected yet: the model turns
+            self.assertNotEqual(page.evaluate('angle'), turned); self.assertEqual(page.evaluate('selected'), ''); self.assertEqual(text(), first)
+            page.evaluate('v=>{angle=v;paint();}', turned)
+            page.mouse.click(*top)
+            self.assertEqual(page.evaluate('selected'), 'items-0')
+            expect(page.locator('#modelInk')).to_be_visible(); expect(page.locator('#x')).to_have_value(str(sofa['x']))
+            self.assertEqual(text(), first)
+            page.uncheck('#magnet')
+            drag(top, spot(sofa['x'] + sofa['w'] / 2 + 300, sofa['y'] + sofa['h'] / 2 + 200, sofa['z']))
+            self.assertEqual(page.evaluate('[current().x,current().y]'), [sofa['x'] + 300, sofa['y'] + 200])
+            self.assertEqual(page.evaluate('angle'), turned)
+            page.click('#undo'); self.assertEqual(text(), first)
+            self.assertTrue(page.evaluate('modelView()'))                # undo stays in the model
+            page.evaluate("selected='items-1';refresh()")                # the television: up by its arrow
+            lift = page.locator('#modelInk [data-lift] circle').bounding_box(); a = [lift['x'] + lift['width'] / 2, lift['y'] + lift['height'] / 2]
+            up = page.evaluate('(()=>{const s=modelScale();return 200*s.up/s.px;})()')
+            drag(a, (a[0], a[1] - up))
+            self.assertEqual(page.evaluate('[plan.items[1].above_floor,plan.items[1].at]'), [900, page.evaluate('n=>planIn(past.at(-1)).items[1].at', 0)])
+            page.click('#undo'); self.assertEqual(text(), first)
+            page.evaluate("angle=Math.PI/2;selected='items-0';refresh()")   # seen from the right, a step to the right is up on the plan
+            page.locator('#stage').focus(); page.keyboard.press('ArrowRight')
+            self.assertEqual(page.evaluate('[current().x,current().y]'), [sofa['x'], sofa['y'] - 50])
+            page.click('#undo'); self.assertEqual(text(), first)
+            page.click('#plan'); self.assertFalse(page.locator('#modelInk').is_visible())
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_wall_view(self):
+        """One wall from the front: things go to their height with the mouse, what stands on them goes along, and undo brings it back."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base, errors = Path(folder), []
+            browser = launch(runtime)
+
+            def opened(source):
+                editor.write(model.load(source), base / 'editor.html')
+                page = browser.new_page(viewport=dict(width=1440, height=900))
+                page.on('pageerror', lambda e: errors.append(str(e)))
+                page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
+                page.set_default_timeout(15000)                          # it draws the model without a graphics card
+                return page
+
+            def drag(what, dx, dz, edge='', grab=(.5, .5)):
+                """Take something at a part of its outline, from its lower left corner, and move it by mm."""
+                x, y, px = page.evaluate("""([id,edge,gu,gz])=>{const t=wallThings(wallState().w).find(t=>t.id===id),r=$('wallDrawing').getBoundingClientRect(),b=wallView.box;
+                    const u=t.u0+(t.u1-t.u0)*gu,z=edge==='top'?t.z1:edge==='bottom'?t.z0:t.z0+(t.z1-t.z0)*gz;return [r.left+(u-b.u)/b.px,r.top+(b.z-z)/b.px,b.px];}""", [what, edge, *grab])
+                page.mouse.move(x, y); page.mouse.down()
+                page.mouse.move(x + dx / px / 2, y - dz / px / 2); page.mouse.move(x + dx / px, y - dz / px); page.mouse.up()
+            text = lambda: page.evaluate('yaml()')
+            thing = lambda what: page.evaluate('id=>{const {o,obj,...t}=wallThings(wallState().w).find(t=>t.id===id);return t}', what)
+
+            page = opened(root / 'examples/tv-wall.yaml')
+            page.click('#elevation')
+            expect(page.locator('#elevation')).to_have_attribute('aria-pressed', 'true')
+            self.assertEqual(page.evaluate("[$('wallRoom').value,wallState().w.name,wallState().w.long]"), ['Living room', 'Top wall', 5700])
+            first = text()
+            self.assertEqual([thing(f'items-{i}')['z0'] for i in range(6)], [180, 690, 1250, 1250, 600, 600])
+            page.uncheck('#magnet')
+            drag('items-1', 0, 200)                                      # the television, by itself, to a step of 50 above the floor
+            self.assertEqual(page.evaluate('[plan.items[1].above_floor,plan.items[0].above_floor]'), [900, 180])
+            expect(page.locator('#aboveFloor')).to_have_value('900')
+            page.click('#undo'); self.assertEqual(text(), first)
+            drag('items-0', 0, 100, grab=(.5, .4))                       # the cabinet, with the vase and the bowl on it
+            self.assertEqual(page.evaluate('[0,4,5].map(i=>plan.items[i].above_floor)'), [300, 720, 720])
+            page.click('#undo'); self.assertEqual(text(), first)
+            page.check('#magnet')
+            was = thing('items-2')
+            drag('items-2', 6, -640)                                     # a wall light straight down, until it is level with the top of the cabinet
+            self.assertEqual((thing('items-2')['z0'], thing('items-2')['u0']), (600, was['u0']))
+            page.keyboard.press('ArrowUp'); self.assertEqual(thing('items-2')['z0'], 650)
+            page.keyboard.press('Shift+ArrowDown'); self.assertEqual(thing('items-2')['z0'], 649)
+            for _ in range(3): page.click('#undo')
+            self.assertEqual(text(), first)
+            page.click('#wallAfter'); self.assertEqual(page.evaluate('wallState().w.name'), 'Right wall')
+            page.close()
+
+            page = opened(root / 'projects/reef-house/plan.yaml')
+            page.click('#elevation')
+            page.select_option('#wallRoom', 'Kitchen and dining')
+            page.evaluate("""()=>{const w=wallState().w,at=u=>[0,1].map(k=>Math.round(w.a[k]+w.along[k]*u+w.into[k]*w.off));
+                edit(()=>{plan.services=[{type:'outlet',at:at(900),height:1100,count:2},{type:'switch',at:at(1800)}];});}""")
+            first = text()
+            window = page.evaluate("+wallThings(wallState().w).find(t=>t.key==='windows').i")
+            heights = lambda: page.evaluate('i=>windowHeights(plan.windows[i])', window)
+            page.uncheck('#magnet')
+            drag(f'windows-{window}', 0, 0, grab=(.9, .9))                # a click selects it, and its handles are there
+            self.assertEqual(text(), first)
+            drag(f'windows-{window}', 0, -100, 'bottom')
+            self.assertEqual(heights(), [1000, 2100])
+            drag(f'windows-{window}', 0, 1000, 'top')                     # not through the ceiling
+            self.assertEqual(heights()[0], 1000); self.assertLessEqual(heights()[1], page.evaluate('M.ceil'))
+            page.check('#magnet')
+            self.assertTrue(thing('services-1')['open'])                 # a switch whose height nobody gave
+            drag('services-1', 300, 0)
+            self.assertNotIn('height', page.evaluate('plan.services[1]'))
+            drag('services-1', 0, -400)
+            self.assertEqual(page.evaluate("[layer,selected,$('svcHeight').value]"), ['services', 'services-1', '700'])
+            page.click('[data-tool="outlet"]')                           # another one put on the wall where it is clicked
+            page.mouse.click(*page.evaluate("(()=>{const r=$('wallDrawing').getBoundingClientRect(),b=wallView.box;return [r.left+(2400-b.u)/b.px,r.top+(b.z-300)/b.px];})()"))
+            self.assertEqual(page.evaluate('[plan.services.length,plan.services[2].type,plan.services[2].height,selected]'), [3, 'outlet', 300, 'services-2'])
+            self.assertAlmostEqual(page.evaluate("wallThings(wallState().w).find(t=>t.id==='services-2').u0+43"), 2400, delta=1)
+            model.parse(yaml.safe_load(text()), root / 'projects/reef-house/plan.yaml')
+            for _ in range(12):
+                if text() != first: page.click('#undo')
+            self.assertEqual(text(), first)
+            self.assertTrue(page.evaluate('!!wallView'))                 # undo stays with the wall
+            box = page.locator('#wallDrawing').bounding_box(); x, y = box['x'] + 60, box['y'] + box['height'] - 30
+            page.mouse.move(x, y); page.mouse.down(); page.mouse.move(x + 80, y - 40); page.mouse.up()             # a drag of the paper moves the view and nothing else
+            self.assertEqual(text(), first); self.assertNotEqual(page.evaluate('wallView.pan'), [0, 0])
+            page.click('#fit'); self.assertEqual(page.evaluate('wallView.pan'), [0, 0])
+            wide = page.evaluate('wallView.box.px'); page.click('#plus'); self.assertAlmostEqual(page.evaluate('wallView.box.px') * page.evaluate('zoom'), wide, delta=.01); page.click('#fit')   # nearer: fewer mm in a pixel
+            # A piece at an angle is as wide on the wall as its corners reach.
+            self.assertEqual(page.evaluate("wallReach({a:[0,0],along:[1,0],into:[0,1],off:0},pieceRing({x:0,y:0,w:1000,h:200,obj:{angle:90}})).map(Math.round)"), [400, 600, -400, 600])
+            page.select_option('#floor', '1')                            # a floor without that room: one of its own walls
+            self.assertTrue(page.evaluate('plan.rooms.some(r=>String(r.name)===wallView.room)&&!!wallState()'))
+            page.click('#plan'); self.assertFalse(page.evaluate('!!wallView')); self.assertFalse(page.locator('#wallDrawing').is_visible())
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_export_3d(self):
         """Export 3D saves the finished model as a GLB file: the objects that build.py --glb writes, with pictures that every 3D program reads."""
         root = Path(__file__).resolve().parents[1]
