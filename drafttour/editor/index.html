@@ -119,6 +119,7 @@ footer{min-height:0;font-size:10px}aside{padding:10px}}
 #jump{max-width:180px;flex:1}
 #stage>#modelInk{pointer-events:none;overflow:hidden}
 #wallUI{pointer-events:none;padding:10px;height:auto!important}#wallUI .walkTop{flex-wrap:nowrap}#wallUI :is(button,select){pointer-events:auto;margin:0;font-size:13px;box-shadow:0 2px 7px var(--sand-11-s25)}
+#wallReady{margin-bottom:10px}#wallList{max-height:38vh;overflow:auto;margin:10px 0}#wallList fieldset{border:0;padding:0;margin:0 0 12px}#wallList legend{font-weight:600;padding:0 0 4px}#wallList label{display:flex;align-items:center;gap:8px;margin:0;min-height:32px}#wallList input{width:auto;margin:0}
 #wallUI select{max-width:200px;flex:1}#wallUI button{flex:none;min-width:34px}
 .wallThing{pointer-events:none}[data-id]:hover>.wallThing{stroke-opacity:1}
 #placeView{white-space:nowrap;padding:6px}
@@ -178,8 +179,8 @@ dialog p{margin:8px 0 12px}
 #tourDialog h2{margin:0 0 12px}
 #tourDialog p{line-height:1.5;overflow-wrap:anywhere;white-space:pre-line}
 #tourDialog .row{flex-wrap:wrap;margin-top:14px}
-#jobGallery a,#tourReady a{padding:10px 14px;border-radius:7px;font-weight:600;color:var(--sand-11);background:var(--sand-93);text-decoration:none}
-#jobGallery #openGallery,#tourReady #previewTour{color:var(--sand-100);background:var(--sand-11)}
+#jobGallery a,#tourReady a,#wallReady a{padding:10px 14px;border-radius:7px;font-weight:600;color:var(--sand-11);background:var(--sand-93);text-decoration:none}
+#jobGallery #openGallery,#tourReady #previewTour,#wallReady #wallOpen{color:var(--sand-100);background:var(--sand-11)}
 #offlineShare code{overflow-wrap:anywhere}
 #publicLink{overflow-wrap:anywhere;color:var(--sand-20)}
 #publishNote,#offlineShare{background:var(--sand-97);padding:12px;border-radius:8px;margin-top:14px}
@@ -877,6 +878,14 @@ main #rail button{width:100%}
 <p id="renderStatus" role="status"></p>
 <div class="row"><button id="renderNow">Start</button><button id="closeRender">Close</button></div>
 </dialog>
+<dialog id="wallDialog" aria-labelledby="wallHeading">
+<h2 id="wallHeading">Wall drawings</h2>
+<p id="wallStatus" role="status"></p>
+<div class="row"><button id="wallRoomAll">Whole room</button><button id="wallAll">All rooms</button></div>
+<div id="wallList"></div>
+<label>Scale<select id="wallScale"><option value="">Largest that fits</option><option value="10">1:10</option><option value="20">1:20</option><option value="25">1:25</option><option value="50">1:50</option><option value="75">1:75</option><option value="100">1:100</option></select></label>
+<div id="wallReady" class="row" hidden><a id="wallOpen" target="_blank" rel="noopener">Open PDF ↗</a><a id="wallPdf" download>Download PDF</a><a id="wallDxf" download>Download for CAD</a></div>
+<div class="row"><button id="wallClose">Close</button><button id="wallMake">Draw wall</button></div></dialog>
 <dialog id="tourDialog" aria-labelledby="tourHeading">
 <h2 id="tourHeading">Generate Tour</h2>
 <p id="tourStatus" role="status"></p>
@@ -898,7 +907,7 @@ main #rail button{width:100%}
 <svg id="modelInk" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:none"></svg>
 <svg id="wallDrawing" xmlns="http://www.w3.org/2000/svg" aria-label="One wall from the front" style="display:none"></svg>
 <svg id="pieceGhost" hidden aria-hidden="true"></svg>
-<div id="wallUI" hidden><div class="walkTop"><select id="wallRoom" aria-label="Room"></select><button id="wallBefore" aria-label="Wall to the left">‹</button><select id="wallSide" aria-label="Wall"></select><button id="wallAfter" aria-label="Wall to the right">›</button></div></div>
+<div id="wallUI" hidden><div class="walkTop"><select id="wallRoom" aria-label="Room"></select><button id="wallBefore" aria-label="Wall to the left">‹</button><select id="wallSide" aria-label="Wall"></select><button id="wallAfter" aria-label="Wall to the right">›</button><button id="wallPrint" title="Draw walls with their sizes, to print and for CAD">PDF &amp; CAD</button></div></div>
 <div id="walkUI" hidden>
 <div class="walkTop"><select id="jump" aria-label="Go to room"></select><button id="placeView" aria-pressed="false">Set position</button><select id="viewFor" aria-label="Use this view"></select></div>
 <button id="crossLevel" hidden>Use stairs</button><div id="location" role="status"></div>

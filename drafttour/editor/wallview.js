@@ -91,6 +91,9 @@ function wallThings(w){
   return out;
 }
 
+// How far into the room a wall is looked at: past the front of everything on it. A desk has its chair in front.
+const wallDeep=things=>Math.min(WALL_VIEW.deep,Math.max(400,...things.map(t=>t.front+(t.o?.obj.type==='desk'?700:0)))+60);
+
 // ---------- moving
 const wallState=()=>{const room=wallRoom(),sides=room?wallSides(room):[],w=sides[Math.min(wallView.side,sides.length-1)];return w&&{room,sides,w,high:wallHigh(w)};};
 function wallNear(value,targets,radius){                   // the nearest line to take, as {by, at}
@@ -301,7 +304,7 @@ function drawWall(){
   svg.setAttribute('viewBox',[b.u,-b.z,b.wide,b.tall].join(' '));
   svg.innerHTML=wallInk(w,high,things);
   $('scale').textContent=Math.round(zoom*100)+'% · '+w.name;
-  wallView.wall=w;wallView.deep=Math.min(WALL_VIEW.deep,Math.max(400,...things.map(t=>t.front+(t.o?.obj.type==='desk'?700:0)))+60); // a desk has its chair in front
+  wallView.wall=w;wallView.deep=wallDeep(things);
   wallView.items=new Set(things.filter(t=>t.key==='items').map(t=>t.i));
   const version=JSON.stringify([floor,wallView.room,wallView.side,all.lighting,all.palette,plan.finishes,plan.wall_finishes,plan.walls,plan.windows,plan.doors,plan.partitions,plan.fittings,plan.rooms,[...wallView.items].map(i=>plan.items[i])]);
   if(version===wallVersion) return paint();

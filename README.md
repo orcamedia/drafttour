@@ -2037,6 +2037,18 @@ Choose the room and the wall above the picture, or go around the room with **‹
 - **Outlet**, **Switch** and the other wall points under **Services** can be placed here: choose one and click the wall.
 - Drag the wall itself to move the view. Double-click a cabinet run or a piece of custom furniture to open its dialog.
 
+**PDF & CAD** draws walls to print or to send on. Tick the walls you want, or take the **Whole room** or **All rooms** of the
+floor, and choose **Draw walls**. You get A3 sheets in one PDF, and a DXF at 1:1 in mm with the same sheets as layouts:
+
+- each wall from the front, drawn from the 3D model, with its doors closed;
+- sizes along the wall and up it, and dashed lines that meet at the hinge side of a door;
+- a numbered list of what is on the wall: width, height and depth, how far from the left end, and how high above the floor.
+  Wall finishes, sockets, switches and water points are in it too. A point without a height in the plan says *not set*.
+
+The scale is the largest at which every wall fits, or the one you choose. The drawing shows the plan as it is on the screen, also
+before you save, so make it again after a change. Kitchens and fitted cabinets have sheets of their own with every cabinet,
+which **Build files** makes. Wall drawings need Studio.
+
 The inspector has **Above the floor** for every piece that can be raised, in every view. The wall units of a cabinet run hang 1500 mm
 above the floor of the run, so they only move with the whole run. A curved wall has no such view.
 
