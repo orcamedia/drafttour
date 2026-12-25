@@ -10,7 +10,7 @@ from ezdxf.addons.drawing.matplotlib import MatplotlibBackend
 from ezdxf.addons.drawing.config import BackgroundPolicy, Configuration
 from ezdxf.fonts import fonts
 from ezdxf.enums import TextEntityAlignment as TA
-from . import brand, cabinets, curtains, lifts, openinglist, openings, railings, showers, stairs, switches, symbols, wall_finishes
+from . import brand, cabinets, curtains, lifts, openinglist, openings, railings, roomnames, showers, stairs, switches, symbols, wall_finishes
 from .model import EXPOSED, LED, SERVICES, ft_in, polys
 from .models import LIBRARY
 
@@ -249,9 +249,9 @@ def draw(m, out, stem, scale=None):
             marks.append((x, d))
             turn = math.degrees(math.atan2(-td, tx)); turn += 180 if turn <= -90 else -180 if turn > 90 else 0     # the mark reads along the wall
             msp.add_text(f'WF{f.n}', height=70 * K, dxfattribs={'layer': 'A-WALL-FINISH', 'style': 'PLAN', 'rotation': turn}).set_placement(P(x, d), align=TA.MIDDLE_CENTER)
-    for r in m.rooms:
+    for r, at in zip(m.rooms, roomnames.places(m, K)):
         if r.label:
-            text(r.label, *r.pin, r.label_height * K)
+            text(r.label, *at, r.label_height * K)
     for t in m.labels:
         h = t.height * K
         text(t.text, *t.at, h)

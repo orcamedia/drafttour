@@ -988,7 +988,8 @@ that gets another name or shape. A design option made with **Duplicate & edit** 
 same ids, so one door can be found in every option. The other kinds, such as stairs, dimensions, services and ceiling lights, have no ids yet.
 
 A plan without ids gets them when the editor opens it. They are written when you save or export, not before, and from then
-on they stay. Ids change nothing in what is built: the tour of a plan with ids is the same file, byte for byte.
+on they stay. Ids change nothing in the tour: that of a plan with ids is the same file, byte for byte. Only the
+[review page](#client-review) has them, to know what a comment is about.
 
     schema: 3
     walls:
@@ -2158,7 +2159,8 @@ Choose the room and the wall above the picture, or go around the room with **‹
 **PDF & CAD** draws walls to print or to send on. Tick the walls you want, or take the **Whole room** or **All rooms** of the
 floor, and choose **Draw walls**. You get A3 sheets in one PDF, and a DXF at 1:1 in mm with the same sheets as layouts:
 
-- each wall from the front, drawn from the 3D model, with its doors closed;
+- each wall from the front, drawn from the 3D model, with its doors closed. A curved wall is laid flat, so its length is
+  the length along the curve;
 - sizes along the wall and up it, and dashed lines that meet at the hinge side of a door;
 - a numbered list of what is on the wall: width, height and depth, how far from the left end, and how high above the floor.
   Wall finishes, sockets, switches and water points are in it too. A point without a height in the plan says *not set*.
@@ -2168,7 +2170,7 @@ before you save, so make it again after a change. Kitchens and fitted cabinets h
 which **Build files** makes. Wall drawings need Studio.
 
 The inspector has **Above the floor** for every piece that can be raised, in every view. The wall units of a cabinet run are a part
-of it: set where they start with **Edit cabinetry**. A curved wall has no such view.
+of it: set where they start with **Edit cabinetry**. A curved wall has no such view, but **PDF & CAD** draws it: start from another wall of the room.
 
 ### Edit room boundaries and dimensions
 
@@ -2189,6 +2191,7 @@ Four buttons above the fields of a selected room choose what you set, and what t
 **Shape** is all of the above.
 
 - **Label** is the name on the CAD drawing and the sales plan. The plan shows each name as large as the sheet draws it.
+  A name stands in the middle of its room, or beside the furniture and the doors that are in its way there.
   Drag the name of the selected room to move it, write it another way under **Written as**, set the **Height of the
   letters**, or clear **Name on the drawing** to leave this room without one.
 - **Tour** shows the stops of the tour as numbered dots, each with the way it faces. Drag the dot of the selected room
@@ -2454,14 +2457,19 @@ The normal tour is only for viewing. To collect comments and a sign-off, build a
     .venv/bin/python build.py acme-house --review
 
 1. Send `<name>-review.html` to the client, or put it on a web host and send the link.
-2. The client presses **Comment**, taps a wall or a room and writes what should change. Then they enter a name and choose
+2. The client presses **Comment**, taps a piece of furniture, a wall, a door, a window or a room and writes what should change. Then they enter a name and choose
    **Approve** or **Request changes**.
 3. They press **Download review** and send you the small `.json` file.
-4. Open the same page, press **Load review** and choose that file to see the comments where they were pinned.
+4. Open the page, press **Load review** and choose that file to see the comments where they were pinned.
 5. To fix what they asked for, open the editor, choose **Client comments** in the panel and then **Load review**. Each
    comment is pinned on the floor plan where the client put it, on its own floor. Tap a pin to read it, or a comment in
-   the list to centre the plan on it, and tick a comment off when it is dealt with. The editor keeps the comments and the
+   the list to centre the plan on it and select what it is about, and tick a comment off when it is dealt with. The editor keeps the comments and the
    ticks in the browser, under the name of the plan, until you choose **Clear**. They are not written into the plan.
+
+A comment says what it is about by the [id](#ids-of-objects) of that object, so it stays with it. Move the sofa, and the pin
+moves along, in the editor and in a review page that is built anew. When the sofa is deleted, its comment stays where it was
+and says *no longer in the plan*. This needs a plan that was saved in Studio once, because that is when objects get their ids.
+In a plan without ids, a comment stays at its place. Only the review page has the ids; the normal tour does not.
 
 Comments stay in the client's own browser until they are downloaded. Nothing is sent by itself. An approval belongs to the
 plan it was given for: after a change to the plan, its notes, your firm's details or a 3D model in it, the page says that

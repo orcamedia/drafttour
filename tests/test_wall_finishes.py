@@ -112,6 +112,26 @@ class WallFinishes(unittest.TestCase):
                         if a > 0 and b > 0: self.assertLess(math.hypot(a, b), .5025)
                 self.assertTrue(any(7.4 - x > 1.98 and y < .31 for _, x, y, _ in points))         # the fourth corner stays square
 
+    @unittest.skipUnless(shutil.which('node'), 'needs Node')
+    def test_battens_go_up_to_a_door(self):
+        """A door or a window cuts through a batten, and what is left of it stays: no bare strip wider than the usual gap."""
+        js = """const T=require('./drafttour/vendor/three.min.js'),build=require('./drafttour/viewer/scene.js');let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const r=build(T,JSON.parse(s)),out=[];
+          for(const p of r.parts)if(p.mat.startsWith('wf')){const a=p.geo.attributes.position.array;if([...a].some(v=>!Number.isFinite(v)))throw Error('not a number');for(let i=0;i<a.length;i+=9)out.push([...a.slice(i,i+9)]);}console.log(JSON.stringify(out));});"""
+        at = self.raw['doors'][0]['at']; at[1], at[3] = 1213, 1937       # no whole number of battens
+        for kind, gap in (('slats', .021), ('fluted', .0045)):
+            m = self.load(dict(room='Bathroom', kind=kind)); runs = [q for q in m.wall_finishes[0].runs if q[0] == q[2] == 5000 and q[4] == 0]
+            done = subprocess.run(['node', '-e', js], cwd=ROOT, input=json.dumps(web.data(m, None)), capture_output=True, text=True, encoding='utf-8', timeout=60)
+            self.assertEqual(done.returncode, 0, done.stderr[-600:]); faces = json.loads(done.stdout)
+            self.assertEqual(len(runs), 2)
+            for q in runs:
+                lo, hi = sorted((q[1] / 1000, q[3] / 1000)); done = lo
+                spans = sorted((min(f[2::3]), max(f[2::3])) for f in faces if all(5 < x < 5.05 for x in f[::3]) and min(f[1::3]) < .5 and min(f[2::3]) > lo - .001 and max(f[2::3]) < hi + .001)
+                with self.subTest(kind=kind, wall=(lo, hi)):
+                    self.assertGreater(len(spans), 20)
+                    for a, b in spans:
+                        self.assertLess(a - done, gap); done = max(done, b)
+                    self.assertLess(hi - done, gap)
+
     def test_validation(self):
         self.assertIn('kind must be one of paint, wallpaper, tile, wood, marble, concrete, slats, fluted, panels', self.bad(kind='brick'))
         self.assertIn('color needs to be written like', self.bad(color='green'))

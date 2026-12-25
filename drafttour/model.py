@@ -395,6 +395,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             bad.append(f'wall {i + 1}: ' + ('write a wall with at, a rectangle, or with path, not with both' if 'path' in w else
                                          f'{", ".join(extra)} {"goes" if len(extra) == 1 else "go"} with path. A wall written with at is a rectangle and nothing else'))
     stop()
+    named = ids.named(raw)
     raw = ids.nameless({**raw, 'walls': [ids.wall(w) for w in raw['walls']]})
     try:
         mark = brand.read(raw, path, home)
@@ -429,7 +430,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     m = NS(name=str(raw['name']), doors_open=raw.get('doors_open', False), area=raw.get('area'), date=str(raw.get('date') or ''), path=path, warnings=warn,
            accent=raw.get('accent', '#6f4a37'), accent_dark=raw.get('accent_dark', '#cfa587'), scale=raw.get('scale'),
            ceiling=raw.get('ceiling', 2700), door_height=raw.get('door_height', min(2100, raw.get('ceiling', 2700))), columns=[], doors=[], windows=[], hoods=[],
-           partitions=[], items=[], rooms=[], dims=[], reference=raw.get('reference'), brand=mark, north=north, sales=sale, area_given=str(raw['area']) if raw.get('area') else '')
+           partitions=[], items=[], rooms=[], dims=[], reference=raw.get('reference'), brand=mark, north=north, sales=sale, area_given=str(raw['area']) if raw.get('area') else '', named=named)
     for c in ('accent', 'accent_dark'):
         if not re.fullmatch(r'#[0-9a-fA-F]{6}', str(getattr(m, c))):
             bad.append(f'{c}: use a colour such as "#0a5fd0"')
@@ -976,7 +977,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         elif own is not None and not isinstance(own, str): bad.append(f'{w}: floor is tile, or a finish such as {{kind: marble, color: "#eeeae3"}}'); continue
         m.rooms.append(NS(name=str(o['name']), rects=rs, free_form=free_form, polys=[[list(p) for p in o['shape']]] if free_form else [[[a, b], [c1, b], [c1, e], [a, e]] for a, b, c1, e in rs], size=size, box=[round(B[2] - B[0]), round(B[3] - B[1])], area=round(U.area / 1e6, 2),
                           tile=o.get('floor', 'tile' if deck or sky else None) == 'tile', finish=own if isinstance(own, dict) else None, outdoor=bool(deck) or sky, sky=sky, railing=(deck, o.get('railing_height', railings.HEIGHT)) if deck in railings.TYPES else None, label='' if (label := o.get('label', str(o['name']).upper())) is None else str(label), label_height=o.get('label_height', 220),
-                          pin=o.get('pin', c), stand=o.get('stand', c), look=o.get('look'), U=U, over=over, heights=(m.ceiling, m.ceiling), short=str(o['short']) if o.get('short') else None, brightness=o.get('brightness', 1), photo=o.get('photo'), camera=o.get('camera') or {}))
+                          pin=o.get('pin', c), pinned='pin' in o, stand=o.get('stand', c), look=o.get('look'), U=U, over=over, heights=(m.ceiling, m.ceiling), short=str(o['short']) if o.get('short') else None, brightness=o.get('brightness', 1), photo=o.get('photo'), camera=o.get('camera') or {}))
     # railings: on the open sides of balconies, then the ones the plan draws
     m.railings = []
     stands = [[[a, b], [c, b], [c, e], [a, e]] for a, b, c, e in m.walls + [[x - cw / 2, d - cl / 2, x + cw / 2, d + cl / 2] for x, d, cw, cl in m.columns]] + [railings.band(q[:2], q[2:], t) for q, t in m.slants]

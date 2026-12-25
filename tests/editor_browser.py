@@ -25,8 +25,9 @@ from shapely.ops import unary_union
 import yaml
 
 import outside_shapes
-from drafttour import brand, cad, collection, curtains, editor, glb, ids, lifts, model, models, packet, packs, places, salesplan, schedule, stairs, studio, team, web, workspace
+from drafttour import brand, cad, collection, curtains, editor, glb, ids, lifts, model, models, packet, packs, places, roomnames, salesplan, schedule, stairs, studio, team, web, workspace
 from test_collection import apart, crate
+from test_ids import named
 
 
 expect.set_options(timeout=30000)                          # a slow computer needs its time
@@ -5179,6 +5180,73 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_comments_follow(self):
+        """A comment that says which object it is about stays with it: moved, turned, undone and deleted."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            browser = launch(runtime)
+            page = browser.new_page(viewport={'width': 1440, 'height': 900})
+            errors = []
+            page.on('pageerror', errors.append)
+            def opened(raw, path):
+                (Path(folder) / 'plan.yaml').write_text(yaml.safe_dump(raw, sort_keys=False), encoding='utf-8')
+                editor.write(model.load(Path(folder) / 'plan.yaml'), Path(folder) / 'e.html')
+                page.goto((Path(folder) / 'e.html').as_uri())
+            # the review page and the editor find the same middle for everything
+            for path in ('projects/reef-house/plan.yaml', 'projects/_starter/plan.yaml', 'examples/curved-wall.yaml'):
+                raw = named(yaml.safe_load((root / path).read_text(encoding='utf-8')))
+                opened(raw, root / path)
+                things = [t for f in web.things(model.parse(raw, root / path))['things'] for t in f]
+                got = page.evaluate('names=>names.map(n=>{const o=withId(n);return [o.key,o.i,middleOf(o.key,o.obj)]})', [t['id'] for t in things])
+                for t, (key, i, at) in zip(things, got):
+                    self.assertEqual([key, i], [t['kind'], t['i']])
+                    self.assertLessEqual(max(abs(a - b) for a, b in zip(at, t['at'])), .1, t)
+            path = root / 'projects/_starter/plan.yaml'
+            raw = named(yaml.safe_load(path.read_text(encoding='utf-8')))
+            opened(raw, path)
+            kinds = {t['id']: t for t in web.things(model.parse(raw, path))['things'][0]}
+            sofa = next(i for i, o in enumerate(raw['items']) if o['type'] == 'sofa')
+            def about(name, text, off=(0, 0), **more):
+                x, d = kinds[name]['at']
+                return dict(floor=0, x=x + off[0], d=d + off[1], y=0, room='', wall=False, text=text, id=name, **{'from': [x, d]}, **more)
+            wall = next(i for i, w in enumerate(raw['walls']) if w['at'][3] - w['at'][1] > 3000 and 1000 < w['at'][0] < 7000)
+            (Path(folder) / 'r.json').write_text(json.dumps(dict(plan=raw['name'], comments=[
+                about(f'item-0-{sofa}', 'Softer', (100, 200), thing='sofa'), about('door-0-0', 'Wider', thing='door'), about(f'wall-0-{wall}', 'Paint it', (0, 700), thing='wall'), about('room-0-0', 'Too dark'),
+                dict(about('item-0-0', 'Bad id'), id='<b>'), dict(about('item-0-0', 'Never there'), id='item-zz', thing='<b>rug</b>')])), encoding='utf-8')
+            page.set_input_files('#commentsFile', str(Path(folder) / 'r.json'))
+            expect(page.locator('#hint')).to_have_text('6 comments pinned on the plan · Tap a pin to read it')
+            spots = lambda: page.evaluate('review.comments.map(c=>{const s=commentSpot(c);return [s.x,s.d,s.gone]})')
+            pin = lambda i: page.evaluate('i=>{const c=document.querySelector(`#drawing [data-comment="${i}"] circle`);return [+c.getAttribute("cx"),+c.getAttribute("cy"),c.hasAttribute("stroke-dasharray")]}', i)
+            rows = lambda: page.locator('#commentsList small').all_text_contents()
+            was = spots()
+            self.assertEqual([s[2] for s in was], [False] * 5 + [True])
+            self.assertEqual(rows(), ['Plan, sofa', 'Plan, door', 'Plan, wall', 'Plan', 'Plan', 'Plan, <b>rug</b> · no longer in the plan'])
+            self.assertNotIn('id', page.evaluate('review.comments[4]'))
+            # moved: the pin of the sofa goes along, and the others stay
+            before = page.evaluate('yaml()')
+            page.evaluate('i=>edit(()=>{const o=plan.items[i];o.at=o.at.map((v,k)=>v+(k%2?300:400));})', sofa)
+            self.assertEqual(spots(), [[was[0][0] + 400, was[0][1] + 300, False], *was[1:]])
+            self.assertEqual(pin(0), [was[0][0] + 400, was[0][1] + 300, False])
+            page.click('#undo')
+            self.assertEqual([pin(0), page.evaluate('yaml()')], [was[0], before])
+            # a wall that is moved aside takes its pin; one that only gets longer does not
+            page.evaluate('i=>edit(()=>{plan.walls[i][3]-=100;})', wall)
+            self.assertEqual(spots(), was)
+            page.evaluate('i=>edit(()=>{plan.walls[i][0]+=400;plan.walls[i][2]+=400;})', wall)
+            self.assertEqual([spots()[2][0], spots()[2][2]], [was[2][0] + 400, False])
+            page.click('#undo'); page.click('#undo')
+            # deleted: the pin stays where it was, and says so, until that is undone
+            page.evaluate('i=>edit(()=>{plan.items.splice(i,1);})', sofa)
+            self.assertEqual([pin(0), rows()[0]], [[*was[0][:2], True], 'Plan, sofa · no longer in the plan'])
+            page.click('#undo')
+            self.assertEqual([pin(0), rows()[0]], [was[0], 'Plan, sofa'])
+            # from the list, the object is selected to work on
+            page.locator('#commentsList button').first.click()
+            self.assertEqual(page.evaluate('[selected,cx,cy]'), [f'items-{sofa}', *was[0][:2]])
+            expect(page.locator('#hint')).to_have_text('Comment 1 · Plan, sofa · Softer')
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_client_comments(self):
         """The review file a client sends back is loaded in the editor: its comments are pinned on the plan and ticked off there."""
         root = Path(__file__).resolve().parents[1]
@@ -5924,7 +5992,7 @@ class EditorBrowser(unittest.TestCase):
             page.select_option('#objects', label='Great room')
             named(page, 'Lounge')                           # a label written for the old name goes with it
             expect(page.locator('#hint')).to_have_text('Renamed to Lounge · Its short name and drawing label for the old name are removed')
-            page.select_option('#objects', label='Kitchen and dining · Part 2')
+            page.select_option('#objects', label='Kitchen and dining')
             named(page, 'Kitchen')                          # an empty one keeps the name off the drawing
             expect(page.locator('#hint')).to_have_text('Renamed to Kitchen · Its short name for the old name is removed')
             draft = saved(page, 'reef-house')
@@ -6142,12 +6210,12 @@ class EditorBrowser(unittest.TestCase):
             page.close()
             # two floors: one tour through both, and it starts downstairs
             page = opened('reef-house')
-            page.select_option('#objects', 'room-1-1')        # a room of two parts, chosen by its second: its marks are there to drag
+            page.select_option('#objects', 'room-2-1')        # a room of three parts, chosen by its second: its marks are there to drag
             page.click('#ra-tour')
             self.assertEqual(page.evaluate('["stand","look"].map(k=>document.querySelectorAll("[data-handle="+k+"]").length)'), [1, 1])
             dragged('stand', -30, -20)
-            said('The tour stops here in Kitchen and dining')
-            self.assertTrue(room(1, 'stand')[0] < 5600 and room(1, 'stand')[1] < 3400, room(1, 'stand'))
+            said('The tour stops here in Hall')
+            self.assertTrue(room(2, 'stand')[0] < 9900 and room(2, 'stand')[1] < 4300, room(2, 'stand'))
             page.keyboard.press('Escape')
             self.assertEqual(page.evaluate('[selected,layerHint()]'), ['', 'Select a room to set its stop in the tour'])
             page.click('#layer-objects')                      # the layer opens on the shape again
@@ -7104,7 +7172,7 @@ items: [{type: rug, at: [500,500,1500,1500]}]
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base = Path(folder)
-            for name in ('tv-wall', 'styled-home', 'joined-kitchen'):
+            for name in ('tv-wall', 'styled-home', 'joined-kitchen', 'curved-wall'):
                 (base / 'projects' / name).mkdir(parents=True, exist_ok=True)
                 shutil.copy(root / f'examples/{name}.yaml', base / 'projects' / name / 'plan.yaml')
             server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
@@ -7153,8 +7221,43 @@ items: [{type: rug, at: [500,500,1500,1500]}]
             page = opened('joined-kitchen'); page.select_option('#wallRoom', 'Kitchen'); got = page.evaluate(wall, 'Top wall')
             gaps = {round(a) for a, b, c, d in got['detail'] if abs(a - c) < 1 and min(b, d) > 1500 and abs(d - b) > 600}
             self.assertGreaterEqual(len(gaps), 7)                    # the gaps of 3 mm between the doors of the wall units
+            page.close()
+
+            # a curved wall is laid flat: as long as its face, and with what is on it where it is along the curve
+            page = opened('curved-wall')
+            got = page.evaluate('plan.rooms.map(r=>curvedSides(r).map(w=>wallDrawing(r,w)))')
+            self.assertEqual([[w['title'] for w in room] for room in got], [['Living room · Curved wall, laid flat'], ['Study · Curved wall, laid flat']])
+            m = model.load(root / 'examples/curved-wall.yaml'); curve = m.curved[0][0]
+            arc = lambda r: 2 * r * curve.half
+            sizes = [got[0][0]['long'], got[1][0]['long']]
+            self.assertTrue(arc(curve.r - curve.t / 2) - 120 < min(sizes) and max(sizes) < arc(curve.r + curve.t / 2) + 120, sizes)
+            self.assertEqual([[t['name'] for t in w[0]['things']] for w in got], [['Fluted panel'], ['Paint']])
+            self.assertGreater(len(got[0][0]['detail']), 200)
+            self.assertFalse([w for w in page.evaluate('plan.rooms.flatMap(r=>wallSides(r).map(w=>w.name))') if 'angle' in w])      # its short pieces are no walls of their own
+            page.click('#wallPrint'); self.assertIn('Curved wall, laid flat', page.inner_text('#wallList'))
             page.close(); browser.close()
             self.assertEqual(errors, [])
+
+    def test_room_names_clear_of_furniture(self):
+        """The editor writes the names where the drawing does, clear of the furniture, and they hold still while something is dragged."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            browser = launch(runtime); page = browser.new_page(viewport=dict(width=1440, height=900)); errors = []
+            page.on('pageerror', lambda e: errors.append(str(e)))
+            for name in ('projects/reef-house/plan.yaml', 'projects/_starter/plan.yaml', 'examples/styled-home.yaml'):
+                m = model.load(root / name); editor.write(m, Path(folder) / 'e.html'); page.goto((Path(folder) / 'e.html').as_uri())
+                for i, f in enumerate(m.floors):
+                    got = page.evaluate('i=>{if(all.floors){floor=i;selected="";show();}return plan.rooms.map(r=>drawnLabel(r).at)}', i)
+                    for r, a, b in zip(f.rooms, got, roomnames.places(f)):
+                        self.assertLess(math.dist(a, b), 1, (name, r.name))
+            page.evaluate('plan.items=[];refresh()')
+            at = page.evaluate('nameSpot(plan.rooms[0],plan.rooms[0].name,200,true)')
+            page.evaluate("p=>{drag={};plan.items=[{type:'box',at:[p[0]-300,p[1]-300,p[0]+300,p[1]+300]}];}", at)
+            self.assertEqual(page.evaluate('nameSpot(plan.rooms[0],plan.rooms[0].name,200,true)'), at)
+            page.evaluate('drag=null')
+            self.assertGreater(math.dist(page.evaluate('nameSpot(plan.rooms[0],plan.rooms[0].name,200,true)'), at), 300)
+            self.assertEqual(errors, [])
+            browser.close()
 
     def test_switches_and_their_lights(self):
         """A switch gets its lights by tapping them on the plan, from the wall view too."""

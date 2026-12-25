@@ -417,9 +417,9 @@ const vr = setupVR({ T, rend, scene, cam, rooms: ROOMS, doors: DOORS, ok, near, 
 // what review.js needs: the place under a tap, and the room it belongs to. A face is a wall when another 200 mm behind it lies outside the room
 const roomBy = (x, d) => roomAt(x, d) || [[90, 0], [-90, 0], [0, 90], [0, -90], [180, 0], [-180, 0], [0, 180], [0, -180]].map(([a, b]) => roomAt(x + a, d + b)).find(Boolean);
 const hitAt = (cx, cy) => { const floor = floorAt(cx, cy), list = FL.flatMap(f => [f.g.base, f.g.style, f.g.ceil]).filter(g => g?.visible && g.parent?.visible !== false).flatMap(g => solids(g).filter(m => m.isMesh && m.visible && !m.material.transparent)), hit = ray.intersectObjects(list, false)[0];
-  if (!hit) return floor && { x: floor[0], d: floor[1], y: 0, room: roomBy(...floor), wall: false };
+  const way = ray.ray.clone(); if (!hit) return floor && { x: floor[0], d: floor[1], y: 0, room: roomBy(...floor), wall: false, way, far: Infinity };
   const x = hit.point.x * 1000, d = hit.point.z * 1000, n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld); if (n.dot(ray.ray.direction) > 0) n.negate();
-  const room = roomAt(x + n.x * 100, d + n.z * 100) || roomBy(x, d); return { x, d, y: (hit.point.y - F.y) * 1000, room, wall: Math.abs(n.y) < .5 && roomAt(x - n.x * 200, d - n.z * 200) !== room }; };
+  const room = roomAt(x + n.x * 100, d + n.z * 100) || roomBy(x, d); return { x, d, y: (hit.point.y - F.y) * 1000, room, wall: Math.abs(n.y) < .5 && roomAt(x - n.x * 200, d - n.z * 200) !== room, way, far: hit.distance }; };
 window.__view = { $, esc, say, proj,
   // Capture the rendered frame before WebGL releases its drawing buffer.
   night: () => lighting.night,

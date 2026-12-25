@@ -1,11 +1,49 @@
 // Client review: pin comments on a wall or a room, then sign off. Only a page built with --review has it, the tour has REVIEW=null.
+// A comment says which object it is about, by the id that object has in the plan, and stays with it: a page built again after the sofa was moved shows the pin on the sofa.
 // Everything stays in this browser until it is downloaded as a file. A file can come from anyone, so clean() trusts nothing in it.
 window.tourReady.then(() => {
   if (typeof REVIEW === 'undefined' || !REVIEW || !window.__view) return;
   const V = __view, $ = V.$, small = matchMedia('(max-width:640px)'), store = 'plan2tour-review:' + PLAN.name;
   let notes = [], sign = null, on = false, draft = null, marks = [];
   const current = () => sign?.version === REVIEW.version, locked = () => sign?.decision === 'approved' && current(); // an approval counts for the plan it was given for
+  const tied = p => typeof p.id === 'string' && /^[a-z0-9][a-z0-9_-]{0,39}$/.test(p.id) ? { id: p.id, ...(text(p.thing, 60) ? { thing: text(p.thing, 60) } : {}), ...(Array.isArray(p.from) && p.from.length === 2 && p.from.every(v => Number.isFinite(v) && Math.abs(v) < 1e7) ? { from: [...p.from] } : {}) } : {};
   const text = (v, most) => typeof v === 'string' ? v.trim().slice(0, most) : '';
+  // ---------- what a comment is about. REVIEW.things has the objects of each floor that have an id
+  const M = v => v / 1000, byId = new Map((REVIEW.things || []).flatMap((list, floor) => list.map(t => [t.id, { ...t, floor }]))), LATE = 'plan fullWalls lowWalls doors windows partitions columns solid lifts stairs rises open voids leans hoods fittings curves curtains railings wallFinishes'.split(' ');
+  const within = (ring, x, d) => { let c = false; ring.forEach(([a, b], i) => { const [e, f] = ring[(i + 1) % ring.length]; if (b > d !== f > d && x < (e - a) * (d - b) / (f - b) + a) c = !c; }); return c; };
+  const nearest = (rings, x, d) => rings.flatMap(ring => ring.map(([a, b], i) => { const [e, f] = ring[(i + 1) % ring.length], l = (e - a) ** 2 + (f - b) ** 2, t = l ? Math.max(0, Math.min(1, ((x - a) * (e - a) + (d - b) * (f - b)) / l)) : 0, p = [a + (e - a) * t, b + (f - b) * t]; return [Math.hypot(p[0] - x, p[1] - d), p]; })).sort((p, q) => p[0] - q[0])[0];
+  const off = (t, x, d) => t.rings.some(r => within(r, x, d)) ? 0 : nearest(t.rings, x, d)[0];
+  const built = new Map(), shapes = (floor, t) => { // one piece of furniture on its own, as meshes to aim at
+    if (built.has(t.id)) return built.get(t.id);
+    const P = PLAN.floors[floor], item = P.items[t.i], put = [], T = THREE, own = buildScene(T, { ...P, ...Object.fromEntries(LATE.map(k => [k, []])), items: ownItems([item], [], P.doorH, P.palette), slab: null }), look = new T.MeshBasicMaterial({ side: T.DoubleSide });
+    for (const { geo } of own.parts) put.push(new T.Mesh(geo, look));
+    for (const { o, u, v } of own.panels) { const at = (i, j) => o.map((p, k) => p + u[k] * i + v[k] * j); put.push(new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([at(0, 0), at(1, 0), at(1, 1), at(0, 0), at(1, 1), at(0, 1)].flat(), 3)), look)); }
+    for (const { geo, matrix } of buildThings(T, { items: [item], palette: P.palette }, MODELS)) put.push(new T.Mesh(geo.clone().applyMatrix4(matrix), look));
+    built.set(t.id, put); return put;
+  };
+  const about = (floor, hit) => { // furniture that was really hit, then a door, a window or its glass, a partition, a wall, and else the room
+    const list = REVIEW.things?.[floor] || [], of = kind => list.filter(t => t.kind === kind), { x, d, y, way, far } = hit, up = M(PLAN.floors[floor].y);
+    if (way && far < Infinity) { const ray = new THREE.Raycaster(way.origin.clone(), way.direction); ray.ray.origin.y -= up;
+      for (const t of of('items').filter(t => off(t, x, d) < 900).sort((a, b) => off(a, x, d) - off(b, x, d))) if (ray.intersectObjects(shapes(floor, t), false).some(h => Math.abs(h.distance - far) < .02)) return t; }
+    const close = (kind, reach) => of(kind).map(t => [t, off(t, x, d)]).filter(([t, far]) => far < reach && y > (t.z0 ?? 2) - 60 && y < (t.z1 ?? 1e5) + 60).sort((a, b) => a[1] - b[1])[0]?.[0];
+    const pane = way && of('windows').map(t => { // glass lets the tap through: where it crosses the middle of the window
+      const [a, b, c] = t.rings[0], long = Math.hypot(b[0] - a[0], b[1] - a[1]) >= Math.hypot(c[0] - b[0], c[1] - b[1]) ? [a, b] : [b, c], n = [long[0][1] - long[1][1], long[1][0] - long[0][0]], q = [way.origin.x * 1000, way.origin.z * 1000], v = [way.direction.x, way.direction.z], s = v[0] * n[0] + v[1] * n[1];
+      const k = ((t.at[0] - q[0]) * n[0] + (t.at[1] - q[1]) * n[1]) / s, z = (way.origin.y - up) * 1000 + way.direction.y * k;
+      return k > 0 && k / 1000 < far && z > t.z0 && z < t.z1 && within(t.rings[0], q[0] + v[0] * k, q[1] + v[1] * k) && { t, k, x: q[0] + v[0] * k, d: q[1] + v[1] * k, y: z };
+    }).filter(Boolean).sort((a, b) => a.k - b.k)[0];
+    if (pane) { Object.assign(hit, { x: pane.x, d: pane.d, y: pane.y }); return pane.t; }
+    return (y > 5 || far === undefined) && (close('doors', 60) || close('windows', 60) || close('partitions', 40) || close('walls', 60)) || roomThing(floor, hit.room);
+  };
+  const roomThing = (floor, room) => room && (REVIEW.things?.[floor] || []).find(t => t.kind === 'rooms' && PLAN.floors[floor].rooms[t.i] === room);
+  const WORDS = { doors: 'door', windows: 'window', partitions: 'partition', walls: 'wall' }, nameOf = t => t.kind === 'items' ? t.name : WORDS[t.kind] || '';
+  // Where the pin is now: with its object if that was moved, and where it was put if the object is gone
+  const spot = c => {
+    const t = c.id && byId.get(c.id); if (!t) return { floor: c.floor, x: c.x, d: c.d, gone: !!c.id && !!REVIEW.things };
+    const by = c.from ? [t.at[0] - c.from[0], t.at[1] - c.from[1]] : [0, 0], room = t.kind === 'rooms' && PLAN.floors[t.floor].rooms[t.i], on = (x, d) => room ? (room.poly ? [room.poly] : room.rects.map(([a, b, e, f]) => [[a, b], [e, b], [e, f], [a, f]])).some(r => within(r, x, d)) : off(t, x, d) < 80;
+    const tries = [[c.x, c.d], [c.x + by[0], c.d + by[1]]]; if (['items', 'doors', 'windows'].includes(t.kind)) tries.shift(); // these are carried, the others are stretched
+    const [x, d] = tries.find(p => on(...p)) || (room ? room.pin : t.kind === 'items' && off(t, ...tries[0]) < 900 ? tries[0] : nearest(t.rings, ...tries.at(-1))[1]);
+    return { floor: t.floor, x, d, gone: false };
+  };
   const clean = q => {
     if (!q || !Array.isArray(q.comments)) throw Error('This file is not a review.');
     if (q.plan !== PLAN.name) throw Error(`This review is for another plan${text(q.plan, 80) ? ': ' + text(q.plan, 80) : ''}.`);
@@ -13,13 +51,13 @@ window.tourReady.then(() => {
     const good = q.comments.slice(0, 500).filter(p => p && text(p.text, 500) && Number.isInteger(p.floor) && PLAN.floors[p.floor] && inside(p));
     const s = q.sign, ok = s && ['approved', 'changes'].includes(s.decision) && text(s.name, 80);
     return { lost: q.comments.length - good.length,
-      notes: good.map(p => ({ floor: p.floor, x: Math.round(p.x), d: Math.round(p.d), y: Number.isFinite(p.y) ? Math.max(0, Math.min(10000, Math.round(p.y))) : 0, room: text(p.room, 80), wall: p.wall === true, text: text(p.text, 500) })),
+      notes: good.map(p => ({ floor: p.floor, x: Math.round(p.x), d: Math.round(p.d), y: Number.isFinite(p.y) ? Math.max(0, Math.min(10000, Math.round(p.y))) : 0, room: text(p.room, 80), wall: p.wall === true, text: text(p.text, 500), ...tied(p) })),
       sign: ok ? { name: text(s.name, 80), decision: s.decision, at: /^\d{4}-\d\d-\d\d$/.test(s.at) ? s.at : '', version: text(s.version, 40) } : null };
   };
   const pack = () => ({ plan: PLAN.name, comments: notes, sign });
   const save = () => { try { localStorage.setItem(store, JSON.stringify(pack())); } catch (e) { V.say('This browser cannot keep the comments. Download the review before you close the page.'); } };
   const use = q => { ({ notes, sign } = q); if (sign) $('reviewer').value = sign.name; draw(); };
-  const where = c => (c.room || 'Plan') + (c.wall ? ', wall' : '') + (V.many ? ', ' + (PLAN.floors[c.floor].title || 'floor ' + (c.floor + 1)) : '');
+  const where = c => { const s = spot(c); return (c.room || 'Plan') + (c.thing ? ', ' + c.thing : c.wall ? ', wall' : '') + (V.many ? ', ' + (PLAN.floors[s.floor].title || 'floor ' + (s.floor + 1)) : '') + (s.gone ? ' · no longer in the plan' : ''); };
   const make = (tag, name, words) => { const e = document.createElement(tag); if (name) e.className = name; e.textContent = words; return e; };
   const draw = () => {
     $('notes').replaceChildren(...notes.map((c, i) => { const li = make('li', '', ''), b = make('button', '', `${i + 1}. ${c.text}`); b.type = 'button'; b.onclick = () => { jump(c); open(c); }; li.append(b, make('span', 'meta', where(c))); return li; }));
@@ -31,16 +69,16 @@ window.tourReady.then(() => {
     $('bNote').disabled = $('approve').disabled = $('reviewer').disabled = locked(); $('changes').textContent = locked() ? 'Reopen review' : 'Request changes';
     place();
   };
-  const place = () => notes.forEach((c, i) => { const p = c.floor === V.floor() && V.proj(c.x, c.d, c.y / 1000), [w, h] = V.size(); marks[i].hidden = !p || !p[2] || p[0] < 0 || p[1] < 0 || p[0] > w || p[1] > h; if (!marks[i].hidden) marks[i].style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,-50%)`; });
+  const place = () => notes.forEach((c, i) => { const s = spot(c), p = s.floor === V.floor() && V.proj(s.x, s.d, c.y / 1000), [w, h] = V.size(); marks[i].hidden = !p || !p[2] || p[0] < 0 || p[1] < 0 || p[0] > w || p[1] > h; if (!marks[i].hidden) marks[i].style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,-50%)`; });
   const fold = shut => { $('review').classList.toggle('shut', shut); $('fold').setAttribute('aria-expanded', !shut); };
-  const setOn = v => { on = v && !locked(); $('bNote').setAttribute('aria-pressed', on); V.canvas().classList.toggle('note', on); if (on && small.matches) fold(true); V.say(on ? 'Tap a wall or room to pin a comment.' : ''); };
+  const setOn = v => { on = v && !locked(); $('bNote').setAttribute('aria-pressed', on); V.canvas().classList.toggle('note', on); if (on && small.matches) fold(true); V.say(on ? 'Tap a wall, a piece of furniture or a room to pin a comment.' : ''); };
   const open = c => { // a comment that exists, or a new one
     draft = c; const fixed = locked(), old = notes.includes(c);
     $('note').hidden = false; $('noteWhere').textContent = where(c); $('noteText').value = c.text; $('noteText').readOnly = fixed; $('saveNote').hidden = fixed; $('dropNote').hidden = !old || fixed; if (!fixed) $('noteText').focus();
   };
   const close = () => { $('note').hidden = true; draft = null; };
-  const jump = c => { V.setFloor(c.floor); if (V.mode() === 'walk') V.stand(c.x, c.d); else V.lookAt(c.x, c.d); if (small.matches) fold(true); };
-  const start = (x, d, y, room, wall) => open({ floor: V.floor(), x: Math.round(x), d: Math.round(d), y: Math.max(0, Math.round(y)), room: room?.name || '', wall, text: '' });
+  const jump = c => { const s = spot(c); V.setFloor(s.floor); if (V.mode() === 'walk') V.stand(s.x, s.d); else V.lookAt(s.x, s.d); if (small.matches) fold(true); };
+  const start = (hit, t = about(V.floor(), hit)) => open({ floor: V.floor(), x: Math.round(hit.x), d: Math.round(hit.d), y: Math.max(0, Math.round(hit.y)), room: hit.room?.name || '', wall: hit.wall, text: '', ...(t ? { id: t.id, ...(nameOf(t) ? { thing: nameOf(t) } : {}), from: t.at } : {}) });
   $('review').hidden = $('bNote').hidden = false; document.body.classList.add('reviewing');
   $('fold').onclick = () => fold(!$('review').classList.contains('shut'));
   $('bNote').onclick = () => setOn(!on);
@@ -65,8 +103,8 @@ window.tourReady.then(() => {
   };
   addEventListener('keydown', e => { if (e.code === 'Escape') { if (!$('note').hidden) close(); else if (on) setOn(false); } });
   window.__review = { place,
-    tap: e => { if (!on) return false; const hit = V.hit(e.clientX, e.clientY); if (hit) start(hit.x, hit.d, hit.y, hit.room, hit.wall); else V.say('Tap a wall or a room.'); return true; },
-    room: r => { if (!on) return false; start(...r.pin, 0, r, false); return true; } };
+    tap: e => { if (!on) return false; const hit = V.hit(e.clientX, e.clientY); if (hit) start(hit); else V.say('Tap a wall or a room.'); return true; },
+    room: r => { if (!on) return false; start({ x: r.pin[0], d: r.pin[1], y: 0, room: r, wall: false }, roomThing(V.floor(), r)); return true; } };
   fold(small.matches); try { const q = localStorage.getItem(store); if (q) use(clean(JSON.parse(q))); else draw(); } catch (e) { draw(); }
-  if (window.__kit) __kit.review = { notes: () => notes, sign: () => sign, open: () => on };
+  if (window.__kit) __kit.review = { notes: () => notes, sign: () => sign, open: () => on, spots: () => notes.map(spot) };
 }, () => {});
