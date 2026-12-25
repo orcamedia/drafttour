@@ -4554,7 +4554,7 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#planMenu button').first).to_be_focused()
             page.keyboard.press('ArrowDown')                # Copy, by the keyboard
             page.keyboard.press('Enter')
-            hint('1 object copied')
+            hint('1 object copied · Paste here, on another floor or in another project')
             self.assertIsNone(menu())
             expect(page.locator('#stage')).to_be_focused()
             # on open floor: paste where the pointer was, select everything, fit
