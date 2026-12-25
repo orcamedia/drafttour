@@ -87,18 +87,41 @@ function staircase({at,up,shape='straight',turn='right',width,leave},rise){
 }
 
 // Leave a gap in the upper guard rail where the last flight arrives.
-function stairOpening({hole,line,width,spiral:q}){
+function stairOpening({hole,line,width,spiral:q},shut=()=>false){
   if(q){ // all around, except where you walk off
     const free=360-q.last,m=Math.round(free/15),at=t=>{const a=(q.start+q.way*(q.sweep+q.last/2+free*t/m))*Math.PI/180;return [q.c[0]+q.r*Math.cos(a),q.c[1]+q.r*Math.sin(a)];};
-    return {ring:hole,rails:Array.from({length:m},(_,i)=>[...at(i),...at(i+1)])};
+    return {ring:hole,rails:Array.from({length:m},(_,i)=>[...at(i),...at(i+1)]).filter(r=>!shut(r.slice(0,2),r.slice(2)))};
   }
   const rails=[],exit=line.at(-1);
   hole.forEach((p,i)=>{
     const q=hole[(i+1)%hole.length],{l,along,off}=beside(exit,p,q);
+    if(shut(p,q)) return;
     if(off>1||along<0||along>l){rails.push([...p,...q]);return;}
     const at=t=>p.map((v,j)=>v+(q[j]-v)*t/l);
     if(along-width/2>150) rails.push([...p,...at(along-width/2)]);
     if(l-along-width/2>150) rails.push([...at(along+width/2),...q]);
   });
   return {ring:hole,rails};
+}
+
+// Whether a side of the stairs runs along a wall or a window, for more than 60% of it and within 80 mm. It needs no rail there, as in stairs.py.
+function alongWall(p,q){
+  const boxes=[...boxWalls(),...(plan.windows||[]).map(o=>flat(o)).filter(Boolean)], slanted=plan.walls.filter(w=>!Array.isArray(w)), n=50;
+  let hits=0;
+  for(let i=0;i<n;i++){
+    const [x,y]=p.slice(0,2).map((v,k)=>v+(q[k]-v)*(i+.5)/n);
+    if(boxes.some(([a,b,c,d])=>Math.hypot(Math.max(a-x,0,x-c),Math.max(b-y,0,y-d))<=80)||
+      slanted.some(w=>pieces(w).some(([a,b])=>{const {l,along}=beside([x,y],a,b),t=Math.max(0,Math.min(1,along/l));return Math.hypot(x-a[0]-(b[0]-a[0])*t,y-a[1]-(b[1]-a[1])*t)<=(w.thickness||100)/2+80;}))) hits++;
+  }
+  return hits>.6*n;
+}
+// The stairs and the openings of this floor with rails only on their open sides, for the walls as they are now.
+function openSides(){
+  const stairs=M.stairs.map((s,i)=>{
+    const spec=plan.stairs?.[i];
+    if(!spec||s.spiral) return s;
+    try{return {...s,rails:staircase(spec,s.rise).rails.filter(r=>!alongWall(r.slice(0,2),r.slice(3,5)))};}catch{return s;}
+  });
+  const below=models[floor-1]?.stairs||[], voids=M.voids.some(v=>v.open)?M.voids:M.voids.map((v,i)=>below[i]?{...v,rails:stairOpening(below[i],alongWall).rails}:v);
+  return {stairs,voids};
 }

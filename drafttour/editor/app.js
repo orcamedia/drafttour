@@ -122,12 +122,14 @@ function fields(){
     (o.key!=='doors'||o.obj.passage?'':'<label>Opens<select id="opens">'+Object.entries(openings).map(([k,t])=>'<option value="'+k+'"'+(k===(o.obj.fold?'fold':o.obj.slide||'')?' selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
       '<div class="row"><button id="side">Other side</button>'+(o.obj.double?'':'<button id="end">Other end</button>')+'</div>')+
     (configurable?'<button id="configureModel" aria-haspopup="dialog">Configure furniture</button>':'')+
+    (canSwap([o])?'<button id="swapPiece">Swap for another…</button>':'')+
     (o.obj.parametric?'<button id="pfEdit" aria-haspopup="dialog">Edit custom furniture</button>':'')+
     (cabinetry?'<button id="cabEdit" aria-haspopup="dialog">Edit cabinetry</button>':'')+
     (o.key==='items'&&o.obj.type==='basin'&&!o.obj.model?basinFields(o.obj):'')+(o.key==='items'&&o.obj.type==='shower'&&!o.obj.model?showerFields(o.obj):'')+(o.key==='items'&&o.obj.type==='wall_light'?wallLightFields(o.obj):'')+
-    shapeFields(o)+archFields(o)+openingFields(o)+curtainFields(o)+'<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button><button id="duplicate">Duplicate</button></div><div class="row">':'<button id="duplicate">Duplicate</button>')+
+    shapeFields(o)+archFields(o)+openingFields(o)+curtainFields(o)+floorDoorFields(o)+'<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button><button id="duplicate">Duplicate</button></div><div class="row">':'<button id="duplicate">Duplicate</button>')+mirrorButtons()+
     '<button id="remove">Delete</button></div>';
   updateFields();
+  if($('swapPiece'))$('swapPiece').onclick=startSwap;
   if(configurable)$('configureModel').onclick=()=>configureModel(current());
   if(o.obj.parametric)$('pfEdit').onclick=()=>openParametric(o);
   if(cabinetry)$('cabEdit').onclick=()=>openCabinetry(o);
@@ -138,6 +140,7 @@ function fields(){
   wireOpenings();
   wireCurtains();
   wireShape();
+  wireMirror();
   for(const k of ['x','y','w','h']) if($(k)) $(k).onchange=()=>{
     const o=current();
     const v={...o,[k]:$(k).valueAsNumber};
@@ -241,9 +244,12 @@ function refresh(){
   salesSummary();
   syncShapes();
   settleWallFinishes();
+  settleDoors();
   if(materialsOpen) syncMaterials();
   if(lightingOpen) syncLighting();
+  if(checkOpen) checkSoon();
   historyButtons();
+  swapStays();
   $('referenceTools').hidden=!isRaster(plan.reference?.image);
   $('trace').classList.toggle('active',tracing);
   $('fitPlan').hidden=$('scaleFix').hidden=!sheetModel||!!M.grid||!!all.floors||!plan.walls.length;
@@ -263,7 +269,7 @@ function symbol(o){
     return `<g transform="translate(${door.pose[0]} ${door.pose[1]}) rotate(${door.pose[2]})">${symbol({key,obj:door,x,y,w:b-x,h:d-y})}</g>`;
   }
   if(key==='partitions'){
-    const {pose,line:[x,y],v,segs,shown,thick}=partitionModel(a), path=list=>list.map(([s,t])=>`M${v?x:s} ${v?s:y}L${v?x:t} ${v?t:y}`).join(''), ends=gapsOf(a).length?`<path d="${path(shown)}" stroke="#6198ac" stroke-width="10" stroke-dasharray="40 50"/>`:'';
+    const {pose,line:[x,y],v,segs,shown,thick}=partitionModel(a), path=list=>list.map(([s,t])=>`M${v?x:s} ${v?s:y}L${v?x:t} ${v?t:y}`).join(''), ends=gapsOf(a).length?`<path d="${path(shown)}" stroke="#6198ac" stroke-width="10"${gapsHidden(a)?'':' stroke-dasharray="40 50"'}/>`:'';
     return `<g transform="${pose?`translate(${pose[0]} ${pose[1]}) rotate(${pose[2]})`:''}">${ends}<path d="${path(shown)}" stroke="transparent" stroke-width="160"/><path d="${path(segs)}" stroke="${thick>=40?'#1d1b19':'#6198ac'}" stroke-width="${Math.max(34,thick)}"/></g>`;
   }
   if(o.points){
@@ -312,8 +318,11 @@ function symbol(o){
     const {svg,detail}=wallLightPlan(turn%2?h:w,turn%2?w:h);
     return `<path transform="translate(${x+w/2} ${y+h/2}) rotate(${(a.angle||0)-90*turn})" stroke="#5b554d" stroke-width="15" fill="#f0d9a4" d="${svg+detail}"/>`;
   }
-  const exact=original?.type===a.type;
-  const sx=(turn%2?h:w)/(exact?original.w:1000), sy=(turn%2?w:h)/(exact?original.l:1000);
+  const sofa=cornerSofa(a,turn%2?h:w,turn%2?w:h);
+  if(sofa) return `<path transform="translate(${x+w/2} ${y+h/2}) rotate(${(a.angle||0)-90*turn})" stroke="#5b554d" stroke-width="15" fill="#ebe8e3" d="${sofa.svg}"/><path transform="translate(${x+w/2} ${y+h/2}) rotate(${(a.angle||0)-90*turn})" stroke="#5b554d" stroke-width="15" fill="none" d="${sofa.detail}"/>`;
+  const exact=original?.type===a.type&&!DATA.catalog[original.model]?.long;
+  const other=exact&&original.drawers&&a.drawers&&original.drawers!==a.drawers?-1:1; // a desk with its drawers at the other end since
+  const sx=other*(turn%2?h:w)/(exact?original.w:1000), sy=(turn%2?w:h)/(exact?original.l:1000);
   return `<g transform="rotate(${a.angle||0} ${x+w/2} ${y+h/2})">`+rect(a.type==='plant'?'#d6ecde':a.type==='rug'?'#f2e9da':'#ebe8e3')+
     `<path transform="translate(${x+w/2} ${y+h/2}) rotate(${-90*turn}) scale(${sx} ${sy})" d="${exact?original.svg+original.detail:shapes[a.type]}" fill="none" stroke="#5b554d" stroke-width="15"/></g>`;
 }
@@ -342,6 +351,7 @@ function draw(){
     (layer==='rooms'?'':plan.rooms.map(r=>label(...roomCentre(r),r.name)).join(''))+(layer==='dimensions'?'':notesInk())+
     (measuring?measureOverlay():label(X/2,-span*.034,lengthText(X))+label(-span*.059,Y/2,lengthText(Y)))+
     (o?`<rect pointer-events="none" transform="rotate(${o.obj.angle||0} ${o.x+o.w/2} ${o.y+o.h/2})" x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="#b98a6c33" stroke="#8a5236" stroke-width="3" vector-effect="non-scaling-stroke"/>`+shapeHandles(o):'')+groupInk(together)+reviewPins();
+  if(checkOpen) drawing.insertAdjacentHTML('beforeend',layoutInk());
   if(ruler){
     drawing.insertAdjacentHTML('beforeend','<g id="rulerInk" pointer-events="none"></g>');
     rulerPaint();
@@ -375,6 +385,8 @@ drawing.onpointerdown=e=>{
   if(structTool&&layer==='structure') return structPick(e);
   if(ruler)return rulerPick(e);
   if(directTool) return directPick(e);
+  const spot=checkOpen&&e.target.closest?.('[data-finding]');
+  if(spot) return showFinding(+spot.dataset.finding,false);
   const pin=review&&e.target.closest?.('[data-comment]');
   if(pin) return showComment(+pin.dataset.comment);
   const handle=e.target.dataset?.handle, hit=handle?'':e.target.closest('[data-id]')?.dataset.id||'';
@@ -512,6 +524,10 @@ function section(now,before,text){ // the settings of a plan or of one floor, re
     const rows=Array.isArray(now[key])&&key!=='outline'?now[key].map(o=>'  - '+JSON.stringify(o)):null;
     parts[key]=key+':'+(rows?.length?'\n'+rows.join('\n'):' '+JSON.stringify(now[key]))+'\n';
   }
+  if(now.door_height!==before.door_height){ // of this floor, or of a plan without floors
+    if(now.door_height===undefined) delete parts.door_height;
+    else parts.door_height='door_height: '+now.door_height+'\n';
+  }
   if(JSON.stringify(now.finishes)!==JSON.stringify(before.finishes)){
     if(now.finishes) parts.finishes='finishes: '+JSON.stringify(now.finishes)+'\n';
     else delete parts.finishes;
@@ -542,7 +558,7 @@ function planYaml(){
     if(all[key]) fields[key]=key+': '+JSON.stringify(all[key])+'\n';
     else delete fields[key];
   }
-  for(const key of ['name','date','brand','notes','tour','north','sales_plan','schema']){
+  for(const key of ['name','date','brand','notes','tour','doors_open','north','sales_plan','schema']){
     if(JSON.stringify(raw[key])===JSON.stringify(all[key])) continue;
     if(all[key]===undefined) delete fields[key];
     else fields[key]=key+':'+(key==='notes'?'\n'+all.notes.map(n=>'  - '+JSON.stringify(n)).join('\n'):' '+JSON.stringify(all[key]))+'\n';
@@ -615,7 +631,7 @@ function rowOf(obj,wide,deep){
 function sceneObjects(live){
   const items=records().filter(o=>o.key==='items').map(({obj,x,y,w,h})=>{
     const turn=faces.indexOf(obj.face||'down');
-    return {angle:0,above_floor:hangAt(obj,w,h),...obj,lampWatts:DATA.catalog[obj.model]?.lampWatts,past:typeof obj.model==='string'&&DATA.catalog[obj.model]?.past||undefined,lampAt:lampHeight(obj,w,h),...rowOf(obj,turn%2?h:w,turn%2?w:h),x:x+w/2,d:y+h/2,turn,w:turn%2?h:w,l:turn%2?w:h};
+    return {angle:0,above_floor:hangAt(obj,w,h),...obj,...(obj.parametric?.fronts?{parametric:{...DATA.furnitureRules.look,...obj.parametric}}:{}),lampWatts:DATA.catalog[obj.model]?.lampWatts,past:typeof obj.model==='string'&&DATA.catalog[obj.model]?.past||undefined,lampAt:lampHeight(obj,w,h),...rowOf(obj,turn%2?h:w,turn%2?w:h),x:x+w/2,d:y+h/2,turn,w:turn%2?h:w,l:turn%2?w:h};
   });
   const designs=designsOf(plan.windows||[]);
   const windows=(plan.windows||[]).map(o=>{const at=flat(o);return at?{...o,at}:upright(o);})
@@ -626,7 +642,7 @@ function sceneObjects(live){
 function makeModel(live=walking){
   const T=THREE, scene=new T.Scene();
   const {items,windows,doors}=sceneObjects(live), wallFinishes=wallFinishData(live?Infinity:1050);       // the cutaway stops at its low walls
-  const building=buildScene(T,{...M,wallFinishes,curves:curveData(plan),railings:railingData(),curtains:live?curtainsHung():[],palette:all.palette||{},items:ownItems(items,doors,M.doorH,all.palette),plan:[],fullWalls:[],lowWalls:[],doors,windows,solid:boxWalls(),lifts:live?liftData():[],
+  const building=buildScene(T,{...M,...openSides(),wallFinishes,curves:curveData(plan),railings:railingData(),curtains:live?curtainsHung():[],palette:all.palette||{},items:ownItems(items,doors,M.doorH,all.palette),plan:[],fullWalls:[],lowWalls:[],doors,windows,solid:boxWalls(),lifts:live?liftData():[],
     rises:live?[...(M.rises||[]),...openShafts()]:[],open:[],fittings:hangFittings(),columns:floorColumns(),hoods:live?floorSurrounds():[],slab:null});
   const mats=new Map();
   function mesh(geo,mat){
@@ -779,7 +795,7 @@ function bindOrbit(){
   canvas.onpointerdown=e=>{
     if(orbit||(!view&&walking)) return;
     if(piece) return dropPiece(e);
-    if(libraryOpen) showFurniture(false);
+    if(libraryOpen&&!swap) showFurniture(false); // turn the model while comparing
     canvas.focus({preventScroll:true});
     orbit={id:e.pointerId,x:e.clientX,y:e.clientY,angle,yaw:view?.yaw,pitch:view?.pitch};
     canvas.setPointerCapture(e.pointerId);
@@ -837,11 +853,12 @@ window.addEventListener('resize',()=>{if(canvas.hidden||walking) draw();if(!canv
 window.addEventListener('keydown',e=>{
   if($('saveDialog').open||$('renderDialog').open||$('tourDialog').open||$('importDialog').open) return;
   if(floorsOpen&&e.key==='Escape'){showLevels(false);return;}
+  if(checkOpen&&e.key==='Escape'&&!drag&&!selected){showLayoutCheck(false);return;}
   if(lightingOpen&&e.key==='Escape'){showLighting(false);return;}
   if(materialsOpen&&e.key==='Escape'){showMaterials(false);return;}
   if(libraryOpen){
     if(e.key==='Escape'){
-      if(piece) cancelPiece(); else showFurniture(false);
+      if(piece) cancelPiece(); else if(swap) cancelSwap(); else showFurniture(false);
       return;
     }
     if(e.target.tagName==='INPUT') return;
@@ -914,6 +931,7 @@ setupSales();
 setupLighting();
 setupMaterials();
 setupFurniture();
+setupSwap();
 const openCabinetry=setupCabinetry();
 const openParametric=setupParametric();
 setupFurnishing();
@@ -923,8 +941,10 @@ setupImport();
 setupRoomScan();
 setupTours();
 setupModelFile();
+setupMirror();
 setupSave();
 setupVersions();
+setupLayoutCheck();
 setupBuild();
 setupDetails();
 setupPhotos();

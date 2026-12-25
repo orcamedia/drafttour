@@ -46,15 +46,19 @@ def role(i):
     return i.type if i.type in ('rug', 'bed', 'screen', 'wc', 'kitchen', 'fridge', 'bar') else None
 
 
+def known(i):
+    name = str(i.model or '')
+    return models.entry(name) or models.LIBRARY.get(name.split('/')[-1]) or {}
+
+
 def lamp(i):
     if i.type == 'wall_light': return True
-    entry = models.LIBRARY.get(str(i.model or '').split('/')[-1]) or {}
-    return bool(entry.get('lampWatts'))
+    return bool(known(i).get('lampWatts'))
 
 
 def hangs(i):
     """Whether a lamp comes down from the ceiling, also when the plan says how high it is."""
-    return bool(i.hang) or (models.LIBRARY.get(str(i.model or '').split('/')[-1]) or {}).get('hangs') == 'ceiling'
+    return bool(i.hang) or known(i).get('hangs') == 'ceiling'
 
 
 def heading(i):

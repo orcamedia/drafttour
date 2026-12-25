@@ -212,13 +212,13 @@ function setOpeningWidth(o,wide){
 // Number fields and buttons for these shapes, below the position of the selected object.
 function shapeFields(o){
   const field=(id,text,value,more='')=>`<label>${text}<input type="number"${id==='s-angle'?'':' data-mm'} step="any" id="${id}" value="${tenth(value)}" ${more}></label>`;
-  if(o.key==='doors'||o.key==='windows') return o.points?field('s-wide','Width',gapTo(...o.points)):'';
+  if(o.key==='doors'||o.key==='windows') return (o.points?field('s-wide','Width',gapTo(...o.points)):'')+openingSetFields([o]);
   if(o.key==='walls')return precisionFields(o,field);
   if(!o.points) return '';
   const one=o.points.length===2?'<div class="row">'+field('s-long','Length',gapTo(...o.points))+field('s-angle','Angle °',heading(...o.points))+'</div>':'';
   return one+field('s-thick','Thickness · 0 is a glass screen, 40 or more a wall',o.obj.thickness||0,'min="0"')+
     gapsOf(o.obj).map(([a,b],i)=>'<div class="row">'+field('s-gap'+i,'Gap from start',a)+field('s-open'+i,'Gap width',b-a)+`<button id="s-close${i}" aria-label="Remove gap ${i+1}">×</button></div>`).join('')+
-    '<div class="row"><button id="s-addgap">Add gap</button></div>';
+    '<div class="row"><button id="s-addgap">Add gap</button></div>'+gapsDrawnField(o);
 }
 function wireShape(){
   const change=(id,event,fn)=>{
@@ -236,6 +236,7 @@ function wireShape(){
     return setPartition(o,[p,q],original);
   };
   const o=current();
+  wireOpeningSets();
   if(!o||!$('fields').innerHTML.includes('id="s-')) return;
   if(o.key==='walls')return wirePrecision(o,change);
   change('s-wide','onchange',setOpeningWidth);
@@ -250,6 +251,7 @@ function wireShape(){
     return '';
   });
   change('s-addgap','onclick',addGap);
+  wireGapsDrawn();
   if(o.key==='partitions') gapsOf(o.obj).forEach((_,i)=>{
     const set=fn=>(o,v)=>{
       const gaps=gapsOf(o.obj), long=gapTo(...o.points);

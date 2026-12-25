@@ -564,11 +564,27 @@ fewer `tracks` than panels some of them stay shut: `panels: 4, tracks: 2` slides
 
 Any door can have a `height` of its own, instead of the `door_height` of its floor, and `glass: frosted` or `glass: tinted`.
 
+In Studio, select a window and tick **Glass from floor to ceiling**, or a door and tick **Two leaves**. Hold Shift and select several windows, or several doors, to give them a height or a tick together: a field is empty where they differ. With one door selected, **All doors** at the end of the panel has the **Usual height** of the doors on that floor and **Start open in the tour**.
+
 With `double: true` two doors slide apart. The drawing has an arrow in the direction they open. The build warns when a wall is too short or furniture stands in the way. `projects/reef-house` has all three.
 
 ## Folding doors
 
 Add `fold: true`. `swing` is the side the leaves stack on, and `hinge` the end they stack to. `double: true` stacks a pair to each end.
+
+## Door and window schedule
+
+Every build of a plan with doors or windows makes `<name>-door-window-schedule.pdf`, `.png` and `.csv`. Each door, window and
+opening has a line with a small picture, its rooms, the opening in the wall in mm and in feet, sill and head, its leaves or panes,
+glass and how it opens. For a door that swings, the hinges are left or right as you see it from the side it opens towards.
+
+The marks are on the floor plan too, on the layer `A-OPENING-MARK`: `D1` in a circle for a door, `W1` in a hexagon for a window and
+`O1` in a square for a passage or a hatch. They follow the order in `plan.yaml`. The next floor starts at `D101`, so a new door
+downstairs changes no mark upstairs. When you delete a door or window, the ones after it on that floor move up, so print the plan
+and the schedule again together.
+
+A window without a [design of its own](#windows-of-your-own-design) says that how it opens is not in the plan. The doors of a lift are
+not listed, as they come with the lift.
 
 ## Curtains and blinds
 
@@ -782,13 +798,29 @@ the right it takes what lies inside it, drawn to the left also what it touches. 
 Drag one of them, or use the arrow keys, to move them all. Doors and windows in a wall that moves go along. Rooms stay
 where they are: choose **Find rooms** afterwards. In the inspector, line them up on a side or on their middle, or space three
 or more evenly between the first and the last. **Rotate**, or R, turns them a quarter about their middle, each keeping its
-place among the others; four turns end where they began. A plain click selects one object again.
+place among the others; four turns end where they began. **Mirror ↔** and **Mirror ↕**, or Shift+H and Shift+V, turn them
+around to the other side of their middle. A plain click selects one object again.
+
+Mirroring changes hands, not only places: a door gets its hinge on the other side, a corner kitchen its short leg, and a
+corner sofa its long side. For the unit on the other side of a corridor, choose **Floors, stairs & lifts** and then **Left to
+right** or **Top to bottom** under Mirror. That turns around the whole floor: walls, rooms, doors, windows, furniture, stairs,
+lights, finishes, measurements and the tracing image. With several floors it does all of them about one line, so that stairs and
+lifts still meet; clear **Every floor together** for this floor only. `north` and the sun belong to the site and stay. Pictures,
+books and small appliances keep their own shape. Doing it twice gives the plan back, and so does one Undo.
+
+In the plan, `flipped: true` on an item with one `model` asks for its mirror image:
+
+```yaml
+      - {type: sofa, at: [1000, 1000, 3000, 2600], model: corner_sofa, flipped: true}
+```
+
+The drawings show a corner sofa as an L, with its long seat on the side it has in 3D.
 
 On a touch screen, choose **Select several** under the object list. Each tap then adds an object or takes it out, and a drag
 over open floor draws the box. Choose **Done selecting** to move them.
 
-A right-click on the plan opens a menu for what is under the pointer: Duplicate, Copy, Cut, Rotate and Delete on an object
-or on the selection, and Paste here, Select all and Fit plan on open floor. The arrow keys and Enter work in it, and Escape
+A right-click on the plan opens a menu for what is under the pointer: Duplicate, Copy, Cut, Rotate, Mirror and Delete on an
+object or on the selection, and Paste here, Select all, Mirror the floor and Fit plan on open floor. The arrow keys and Enter work in it, and Escape
 closes it.
 
 **Duplicate**, or Ctrl+D, puts a copy beside what is selected and selects the copy. Move the copy and duplicate again to
@@ -825,6 +857,25 @@ Studio Save and **Export YAML** keep all designs together. The active plan stays
 level of the YAML file. Other layouts sit under `design_options.alternatives`. Imported models
 are shared across the project. Build, render and generate tours from the active option.
 Share the tour when you want clients to see only that layout.
+
+### Check the layout
+
+**Check the layout**, under **Project**, measures how well the plan works and lists what is tight, blocked or in the way. It is there
+in Studio, not in an editor file opened from disk.
+
+- The findings are in three parts: safety and access, what gets in the way every day, and what the rooms could give. Each one says
+  how much there is, what to aim for and what would help. The pins on the plan have the same numbers.
+- Choose a finding to go there. What it is about is selected, so you can drag it at once. The list is measured again after each
+  change, and says how many findings are solved since you started.
+- The floor is coloured by how much room there is to walk with everyone on their seat. **Colour the floor by room to walk** turns
+  that off.
+- **Set aside** puts a finding away that is fine as it is. It stays under **Set aside** and can come back.
+- **In order** lists what was measured and is fine, and **Sizes** the narrowest way, doorway and place behind a chair.
+- A plan with a bed, or with the rooms of a home, is judged as a home, with smaller targets. **Judge it as** changes that. For a
+  workplace, **Visitors go to** says which room guests walk to, to count the desks on their way.
+
+What you choose here is remembered on this computer for each project. It is not in the plan. The targets are planning guidance, not
+the building rules of your country. To compare layouts, or to have new ones proposed, use [the review skill](#ask-an-ai-assistant-to-lay-out-rooms).
 
 ### Ids of walls, doors and windows
 
@@ -922,7 +973,8 @@ draft. **Generate Tour** uses the edited footprint, partitions and staircases.
   and windows follow either way. Use **Rooms** for other boundary changes.
 - **Partitions.** Drag the ends, and drag the small handles to change where you can walk through. **Add gap** makes
   another opening. A thickness of 0 is a glass screen, 40 mm or more a solid wall. Drag a door onto a partition to place it
-  there. It becomes a glass door and moves along with the partition.
+  there. It becomes a glass door and moves along with the partition. Untick **Show the gaps on the drawing** for a
+  partition that the drawing shows as one unbroken line: the gaps stay open in 3D and in the tour (`gaps_on_plan: false`).
 - **Footprint.** Choose **Footprint** and drag an edge of the building. The outer walls, the walls that meet them, rooms,
   doors, windows, dimensions and furniture against the wall move along. Or type a length. **Add step** turns a rectangle
   into an L. **Add corner** gives you a new corner to drag, and **Remove corner** takes one away.
@@ -1224,6 +1276,8 @@ group, or put the newest, the heaviest or the most used first.
   models they show, as always, so a tour still works by itself.
 - **On another computer,** opening the project downloads the models its plan names, and nothing more. The Library
   screen there offers the rest. Without a connection, plain boxes stand in and the plan's warnings say so.
+- **Lamps give light, and corner sofas show their shape**, when the list of the collection says so: `lampWatts`, `lampAt` (how far
+  above its foot the light of a standing lamp leaves, in mm; without it, 60% of its height) and `long` (`left` or `right`), as in `drafttour/library/models.json`.
 - **Remove** takes a collection off this computer. It asks twice, because a project that uses it then needs a connection.
 - **A model that was downloaded stays the file it was.** Each collection lists the checksum of every file. A file that
   does not match is refused, and so is a list that describes another file under a name this computer already has.
@@ -1268,6 +1322,22 @@ lists in YAML to preserve their spacing.
 
 The editor includes the whole library for offline use. YAML stores placements and model
 names. Generated tours embed only the models the plan uses.
+
+### Swap a piece for another
+
+Select a piece of furniture and choose **Swap for another…**, also in the menu of a right-click. The library opens with the
+models most like it first. Tap one and it stands in the plan in place of the old one, so you can compare them where they will be,
+on the plan or in 3D. **Done** keeps what you see, Escape puts the old piece back, and everything you tried is one step for Undo.
+
+- The new piece looks the way the old one did. It keeps its back or its side to the wall the old one stood against, and what
+  stood on the old one, such as a lamp on a nightstand, stands on the new one.
+- It comes in its own size. **Keep the old size** makes it as wide, deep and high as the piece it replaces.
+- **Also the others like it on this floor** swaps every dining chair at once. Or select several pieces of one kind first.
+- A model that would stand in a wall or go through the ceiling is not put there, and the panel says why. One that touches other
+  furniture is, with a note.
+
+Fitted kitchens and wardrobes have their own editor and are not swapped. An [interior style](#apply-an-interior-style) changes
+colours and materials everywhere and leaves the models as they are.
 
 ### Design custom furniture
 
@@ -1500,7 +1570,8 @@ ceiling on rods. Tap both ends. A run follows the nearest horizontal or vertical
 Select one to set its width and how far its top hangs below the ceiling. A duct is round
 until you give it a depth. An AC unit sits in the ceiling until you give it a drop, which
 shows the whole unit hanging. A beam is as deep as it is wide until you give it a depth.
-A track sits on the ceiling until you give it a drop, which hangs it on wires. A downlight is set into
+A track sits on the ceiling until you give it a drop, which hangs it on wires. Its small spots are on one side of
+its lights; **Spots on the other side of their lights**, or `flipped: true`, changes the side. A downlight is set into
 the ceiling until you give its can a height, which puts it on the ceiling.
 
 Drag a symbol or a line endpoint, or enter coordinates in mm. Select an electrical or plumbing
@@ -1981,6 +2052,13 @@ Changing the length holds the first point fixed. **Insert at view centre**
 adds a horizontal or vertical line without picking points. **Fit** brings
 off-screen measurements into view.
 
+With a dimension selected, **Mark after the number** adds a short text to it,
+such as `*` for a figure in doubt (`suffix`). Say what the mark means in the
+`notes` of the plan. Tick **Only in the tour** for a size that is not on the
+client's plan, such as the clear space between two walls: it is drawn on the
+floor in the tour and left off the CAD drawing (`tour_only`). Studio shows it
+with a broken line.
+
 ### Write notes on the plan
 
 Under **Dimensions**, choose **Text note** and tap where the text goes, or press **T** on the plan. Type the words and
@@ -2225,6 +2303,7 @@ program that opens it. The command line draws the pattern of a finish as room im
 | `<name>-floor-plan.pdf` and `.png` | A3 sheet. Print at 100% |
 | `<name>-sales-plan.pdf` and `.png` | The floor in colour and furnished, with the name, size and area of each room, for a listing or a sales sheet. A3, to scale |
 | `<name>-room-schedule.pdf`, `.png` and `.csv` | Room names, sizes, areas, finishes and ceiling heights, in mm and feet. Balconies and terraces have a total of their own |
+| `<name>-door-window-schedule.pdf`, `.png` and `.csv` | Every door, window and opening with its mark, a small picture, its rooms, size, sill and head, leaves or panes, glass and how it opens. For quotes and orders |
 | `<name>-cabinet-list.pdf`, `.png` and `.csv` | With a kitchen or furniture written as a list of units: every cabinet with a mark, its size, doors, drawers and colour, and the lengths of worktop, splashback and plinth. For quotes and orders |
 | `<name>-services.dxf`, `.pdf` and `.png` | The sockets, switches and water points on those walls, for plans that give them a height |
 | `<name>-elevations.dxf`, `.pdf` and `.png` | The same kitchens and furniture from the front, wall by wall, with sizes and the marks of the cabinet list. The DXF is 1:1 in mm and has the A3 sheets as layouts |
@@ -2255,13 +2334,13 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
   `pipe` and `tray`, and an aircon with `drop`. Once you write `fittings`, list the lights too, because nothing is placed
   automatically any more.
 - Set the look with `palette` and `sun`, and lift a dark room with `brightness`. The starter file explains them.
-- Set the firm's name, logo and disclaimer once on Studio's **Projects** page. They appear on the A3 sheet, the room schedule, the
+- Set the firm's name, logo and disclaimer once on Studio's **Projects** page. They appear on the A3 sheet, the schedules, the
   tour and the client packet of every project without details of its own, also when you run `build.py`. They are kept in
   `Documents/DraftTour/firm/`, or in `.firm` inside the folder given with `--projects`.
 - For one project, choose **Project details** in the editor, or fill in `brand` in its plan. That project then uses only its own details,
   never a mix of the two. A logo is a PNG, JPEG or WebP inside the project folder. The DXF title block gets the firm name and
   disclaimer as text.
-- "Check all sizes on site before building or ordering." is printed on the sheets and the room schedule, also beside a disclaimer.
+- "Check all sizes on site before building or ordering." is printed on the sheets and the schedules, also beside a disclaimer.
   Turn it off in the same two places, or with `site_check: false` under `brand`.
 - List every assumption in `notes`. Visitors see them under "What is assumed".
 

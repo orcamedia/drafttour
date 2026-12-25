@@ -313,6 +313,15 @@ def offered(again=False):
     return found
 
 
+def _more(m):
+    """What a list says of a lamp, and of a sofa with a long seat: its light in watts, how far above its foot the light leaves (mm),
+    and the side of that seat. As in library/models.json. What is not right is left out."""
+    number = lambda key, most: {key: m[key]} if type(m.get(key)) in (int, float) and 0 < m[key] <= most else {}
+    lamp = number('lampWatts', 200)
+    if lamp and not m.get('hangs'): lamp |= number('lampAt', m['size'][1]) or dict(lampAt=round(m['size'][1] * .6))       # one that stands, and does not say where its bulb is
+    return dict(lamp, **({'long': m['long']} if m.get('long') in ('left', 'right') else {}))
+
+
 def _checked(raw):
     """The list of a collection as far as DraftTour reads it: {name, about, licence, models: {id: what is known of it}}. A model
     that it could not use is left out."""
@@ -327,7 +336,7 @@ def _checked(raw):
             hangs = m.get('hangs')
             listed[key] = dict(name=_said(m.get('name'), 80) or key, group=_said(m.get('group'), 40) or 'Collection', type=_said(m.get('type'), 30) or 'box', size=size,
                                triangles=_count(m.get('triangles')), bytes=m['bytes'], sha256=m['sha256'],
-                               **({'hangs': hangs} if hangs == 'ceiling' or type(hangs) in (int, float) and 0 < hangs < 1e4 else {}), **({'rests': True} if m.get('rests') is True else {}))
+                               **({'hangs': hangs} if hangs == 'ceiling' or type(hangs) in (int, float) and 0 < hangs < 1e4 else {}), **({'rests': True} if m.get('rests') is True else {}), **_more(m))
     return dict(name=_said(found.get('name'), 80), about=_said(found.get('about'), 200), licence=_said(found.get('licence'), 200), models=listed)
 
 
@@ -565,6 +574,12 @@ def state(again=False):
     return dict(collections=out, error=wrong, source='' if source() == ASSETS else source())
 
 
+def about(path):
+    """What this computer knows about the model in this file, when it is one of a downloaded collection. Otherwise nothing."""
+    home = path.parent.parent
+    return entry(f'{home.name}/{path.stem}') or {} if path.parent.name == 'models' and home.parent == folder() else {}
+
+
 def card(name):
     """What the editor's list of furniture says about the model that a plan calls collection/id. None: nothing is known of it."""
     from .symbols import SYMBOLS
@@ -572,7 +587,7 @@ def card(name):
     if not known:
         return None
     collection, key = named(name)
-    return dict({f: known[f] for f in ('name', 'group', 'size', 'triangles', 'hangs', 'rests') if f in known}, type=known['type'] if known['type'] in SYMBOLS else 'box',
+    return dict({f: known[f] for f in ('name', 'group', 'size', 'triangles', 'hangs', 'rests', 'lampWatts', 'lampAt', 'long') if f in known}, type=known['type'] if known['type'] in SYMBOLS else 'box',
                 style=title(collection), collection=collection, picture=(folder() / collection / 'pictures' / f'{key}.webp').is_file())
 
 

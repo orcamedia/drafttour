@@ -40,8 +40,10 @@ function tourFloor(){
       Object.assign(item,{...DATA.wallLights.usual,...item},wallLightPlan(item.w,item.l));
       return;
     }
+    const sofa=cornerSofa(item,item.w,item.l);
+    if(sofa){Object.assign(item,sofa);return;}
     const source=M.items[used[i].i];
-    const exact=source?.type===item.type&&source.w===item.w&&source.l===item.l;
+    const exact=source?.type===item.type&&!DATA.catalog[source.model]?.long&&source.w===item.w&&source.l===item.l;
     item.svg=exact?source.svg:item.type==='decor'?'':shapes[item.type];
     item.detail=exact?source.detail:'';
     if(!exact) item.symbolScale=[item.w/1000,item.l/1000];
@@ -61,11 +63,11 @@ function tourFloor(){
     const [a,b]=o[dimAxis(o)]||[];
     const line=o.between?between(o).drawn.flat():o.down?[o.line,a,o.line,b]:[a,o.line,b,o.line];
     const inches=Math.round(o.mm/25.4*10);
-    return [...line,o.mm+(o.suffix||''),Math.floor(inches/120)+"' "+(inches%120/10)+'"',0];
+    return [...line,o.mm+dimensionMark(o),Math.floor(inches/120)+"' "+(inches%120/10)+'"',o.tour_only?1:0];
   });
   const extent=bounds([...M.outline,...dims.flatMap(d=>[d.slice(0,2),d.slice(2,4)])]);
   const wallFinishes=wallFinishData(), railings=railingData(), curtains=curtainData();
-  return {...M,columns:floorColumns(),hoods:floorSurrounds(),wallFinishes:wallFinishes.length?wallFinishes:undefined,railings:railings.length?railings:undefined,curtains:curtains.length?curtains:undefined,palette:all.palette||{},sun:all.sun||defaultSun,finishes:plan.finishes||{},y:M.y??0,extent,rooms,items,doors,windows,dims,plan:walls,bands,fullWalls,lowWalls,
+  return {...M,...openSides(),columns:floorColumns(),hoods:floorSurrounds(),wallFinishes:wallFinishes.length?wallFinishes:undefined,railings:railings.length?railings:undefined,curtains:curtains.length?curtains:undefined,palette:all.palette||{},sun:all.sun||defaultSun,finishes:plan.finishes||{},y:M.y??0,extent,rooms,items,doors,windows,dims,plan:walls,bands,fullWalls,lowWalls,
     fittings:hangFittings(),lifts:liftData(),solid:boxWalls(),curves:curveData(plan),leans:openWalls([]).parts.map(p=>posedBox(p.pose,p.box)),grid:{nx,ny,cell:100,runs}};
 }
 

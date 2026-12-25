@@ -108,9 +108,50 @@ class ReviewSkill(unittest.TestCase):
         self.assertEqual(self.kinds(self.review(office(items=stool))[1], 'clash'), [])
         self.assertEqual(self.review(office(items=[dict(type='bench', model='birch_window_bench', at=[3000, 8000])]))[0]['seats'], [])
         living = [dict(type='sofa', at=[1000, 3000, 3000, 3900], face='down'), dict(type='coffee_table', at=[1500, 4300, 2500, 4800])]
-        sofa = lambda items: [o for o in self.kinds(self.review(office(items=items))[1], 'front') if 'Sofa' in o['text']]
+        sofa = lambda items: [o for o in self.kinds(self.review(office(items=items))[1], 'front') if 'sofa' in o['text']]
         self.assertTrue(sofa(living))                                               # an office
         self.assertEqual(sofa(living + [dict(type='bed', at=[500, 7500, 2100, 9500], face='up')]), [])
+
+    def test_a_home_or_a_workplace(self):
+        judge = lambda plan, **how: self.tool['review'](model.parse(plan, ROOT / 'plan.yaml'), **how)[0]['home']
+        self.assertFalse(judge(office()))
+        self.assertTrue(judge(office(name='Kitchen')))
+        desks = [dict(type='desk', at=[1500 + 1200 * k, 3200, 2700 + 1200 * k, 3800], face='down') for k in range(3)]
+        self.assertFalse(judge(office(name='Kitchen', items=desks)))
+        self.assertTrue(judge(office(items=desks), home=True))
+
+    def test_what_helps_and_what_is_in_order(self):
+        facts, found = self.tool['review'](model.parse(office(850, door=700, items=[dict(type='desk', at=[800, 3500, 1400, 4700], face='left')]), ROOT / 'plan.yaml'))
+        door, = self.kinds(found, 'door')
+        self.assertEqual((door['text'], door['fix'], door['ids'], door['group']), ('D2 from Hall to Meeting room is narrow', 'Make its opening 140 mm wider.', ['doors-1'], 'access'))
+        behind, = self.kinds(found, 'behind')
+        self.assertEqual((behind['mm'], behind['fix'], behind['ids']), (700, 'Move the desk or table, or what is behind the chair, 350 mm.', ['items-0']))
+        self.assertIn('Nothing stands in a wall or in something else', facts['fine'])
+        self.assertFalse(any('doorway' in t or 'behind' in t for t in facts['fine']))
+
+    def test_findings_keep_their_key(self):
+        def keys(gap, door):
+            desks = [dict(type='desk', at=[100 + gap, 1200 + 1300 * k, 700 + gap, 2400 + 1300 * k], face='left') for k in (1, 2)]
+            both = [dict(type='cabinet', at=[4000, 7000 + k, 5000, 7500 + k]) for k in (0, 100, 1500, 1600)]
+            return [o['key'] for o in self.review(office(door=door, items=desks + both))[1]]
+        same = lambda found: sorted(k for k in found if not k.startswith('route'))    # another door may move the narrowest place
+        self.assertEqual(same(keys(700, 700)), same(keys(700, 720)))
+        self.assertTrue(any(k.startswith('door') for k in keys(700, 720)))
+        self.assertIn('route|0|the way through Work', keys(700, 720))                  # by its place, not by the rooms it leads to
+        self.assertEqual(len(keys(700, 700)), len(set(keys(700, 700))))
+        self.assertEqual(sum('clash' in k for k in keys(700, 700)), 2)                 # two pairs in one room are two findings
+        rooms = office(name='Toilet 2'); rooms['rooms'][1]['name'] = 'Toilet 1'
+        self.assertEqual(len({o['key'] for o in self.review(rooms, targets=dict(turn=dict(low=9000, good=9000)))[1] if o['kind'] == 'turn'}), 2)
+
+    def test_odd_plans(self):
+        full = office(items=[dict(type='box', at=[100, 100, 6100, 6100])])
+        layout = self.tool['review'].__globals__
+        for plan in (full, office(items=[dict(type='box', at=[150, 1900, 1500, 3100])])):
+            try: m = model.parse(plan, ROOT / 'plan.yaml')
+            except model.PlanError: continue
+            self.assertTrue(layout['view'](m)['findings'])
+        m = model.parse(office(), ROOT / 'plan.yaml')
+        with patch.dict(layout, MOST=1000), self.assertRaisesRegex(ValueError, 'too large'): self.tool['review'](m)
 
     def test_compare_and_files(self):
         with tempfile.TemporaryDirectory() as folder:

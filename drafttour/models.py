@@ -127,13 +127,13 @@ def find(name, home):
 def read(path, fine=False):
     if isinstance(path, dict): return path  # validated embedded model
     s = path.stat()
-    return _read(path, s.st_mtime_ns, s.st_size, fine)
+    own = LIBRARY.get(path.stem, {}) if path.parent == HERE or packs.holds(path) else packs.about(path)
+    return _read(path, s.st_mtime_ns, s.st_size, fine, bool(own.get('lampWatts')))
 
 
 @functools.lru_cache(None)
-def _read(path, changed, size, fine=False):
+def _read(path, changed, size, fine=False, fixture=False):
     try:
-        fixture = (path.parent == HERE or packs.holds(path)) and bool(LIBRARY.get(path.stem, {}).get('lampWatts'))
         return unpack(path.read_bytes(), fixture=fixture, fine=fine)
     except ModelError as e:
         raise ModelError(f'{path.name}: {e}')
@@ -236,8 +236,9 @@ def unpack(raw, *, fixture=False, fine=False):
     if fixture:                                            # what the file of a lamp lets glow is its bulb, like a part named light
         for n, (mat, pos, nor, uv, idx) in enumerate(list(found)):
             M = g['materials'][mat] if mat is not None else {}
-            if M.get('name') == 'light' or not any(M.get('emissiveFactor') or ()): continue
-            lit, glow = np.ones(len(idx) // 3, bool), M.get('emissiveTexture')
+            glow = M.get('emissiveTexture')
+            if M.get('name') == 'light' or not (glow or any(M.get('emissiveFactor') or ())): continue
+            lit = np.ones(len(idx) // 3, bool)
             if glow and uv is not None:                    # only where its picture of the glow is bright
                 q = g['images'][g['textures'][glow['index']]['source']]
                 if 'bufferView' not in q: continue
@@ -269,7 +270,7 @@ def unpack(raw, *, fixture=False, fine=False):
         e = dict(n=at, pos=small(np.concatenate([q[1] for q in qs]) - move), nor=code(np.round(np.concatenate([q[2] for q in qs]) * 127), np.int8),
                  idx=code(np.concatenate(ix), np.uint16 if at < 65536 else np.uint32), c=hexa(srgb), mean=hexa(srgb * (mean if mean is not None else 1)),
                  r=pbr.get('roughnessFactor', 1), m=pbr.get('metallicFactor', 1))
-        if fixture and (bulb or M.get('name') == 'light'):
+        if fixture and (bulb or M.get('name') == 'light' or M.get('name', '').endswith('_bulb')):
             e.update(diffuser=True, c='#ffffff', mean='#ffffff')
         elif fixture and any(w in M.get('name', '') for w in SHADES): e['shade'] = 1      # lit from inside when the lamp is on
         if M.get('name', '').startswith('palette '):        # takes its colour from the plan, see things.js

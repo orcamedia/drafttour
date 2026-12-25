@@ -28,6 +28,9 @@ const scene = new T.Scene(), cam = new T.PerspectiveCamera(40, 1, .05, 300);
 let dirty = true; const redraw = sh => { dirty = true; if (sh) rend.shadowMap.needsUpdate = true; };
 let lighting = previewLighting(PLAN.lighting, false);
 scene.environment = environment.texture;
+// three r180 asks the plain material, not the node material it makes of it, whether the graphics card does the cut. A plain material has no answer, so nothing was cut
+// on the WebGL 2 backend, nor with WebGPU on a card without clip distances. With "no" for an answer, the fragment shader cuts on every backend
+if (rend.isWebGPURenderer) T.Material.prototype.hardwareClipping = false;
 // The node renderer clips descendants of a ClippingGroup.
 const building = rend.isWebGPURenderer ? new T.ClippingGroup() : scene;
 if (building !== scene) scene.add(building);

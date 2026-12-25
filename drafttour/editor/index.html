@@ -218,6 +218,8 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #catalogEmpty{font-size:13px;padding:14px;background:var(--sand-95);border-radius:8px}
 @media(max-width:750px){#catalogHelp{display:none}#catalogHead{margin-bottom:4px}#catalogShelves{margin-bottom:4px}#catalogMenus{margin-top:4px}#catalogList{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}}
 #stage>#pieceGhost{inset:0;pointer-events:none;z-index:3;overflow:hidden}
+#swapBar{padding:10px;margin-bottom:10px;border-radius:9px;background:var(--sand-93)}#swapBar p,#swapFoot p{margin:0 0 6px;font-size:13px;line-height:1.4}#swapBar label{display:flex;min-height:0;align-items:flex-start;gap:8px;margin:6px 0 0;font-size:13px}#swapBar input{flex:none;width:16px;height:16px;margin:1px 0 0}
+#swapFoot{position:sticky;bottom:-20px;z-index:1;background:var(--sand-100);padding:8px 0 20px}#swapFoot button,#swapPiece{width:100%}#catalogHelp[hidden],#swapBar[hidden],#swapFoot[hidden],#swapAllRow[hidden]{display:none}
 #catalogControls{display:flex;gap:5px;position:sticky;bottom:0;z-index:1;background:var(--sand-100);padding:7px 0}
 #catalogControls{flex-wrap:wrap}#catalogControls button{flex:1;padding:7px;font-size:12px}
 #studioPiece{flex:1 0 100%;display:grid;grid-template-columns:1fr 1fr;gap:5px;border-top:1px solid var(--sand-88);padding-top:7px}
@@ -246,6 +248,12 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #tvView{margin:8px 0;border-radius:12px;overflow:hidden;background:var(--hue-f5f6ef)}#tvView svg{display:block;width:100%;height:clamp(120px,30dvh,280px)}
 #tvDialog .check{display:flex;align-items:center;gap:8px}#tvDialog input[type=checkbox]{width:18px;min-height:18px;height:18px;accent-color:var(--sand-11)}#tvColours{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}#tvColours input{padding:3px}@media(max-width:520px){#tvColours{grid-template-columns:repeat(3,minmax(0,1fr))}}
 #tvInfo,#tvError{font-size:13px;margin:6px 0;color:var(--sand-11)}#tvError{color:var(--hue-a7352b)}#tvApply{background:var(--sand-11);color:var(--sand-100)}#tvActions{position:sticky;bottom:0;background:var(--sand-100);padding:12px 0 4px}#tvActions button{min-height:44px}
+#layoutPanel>.row{align-items:center}#layoutPanel>.row h2{flex:1;margin:0;font-size:16px;white-space:nowrap}#layoutPanel>.row button{flex:none;width:auto}#layoutPanel h3{margin:16px 0 4px;font-size:12px}#layoutPanel ol,#layoutPanel ul{list-style:none;margin:0;padding:0}#layoutState{font-weight:600;margin:8px 0}#layoutPanel[aria-busy] #layoutState{opacity:.6}
+#layoutList li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:2px 8px;padding:9px 4px;border-top:1px solid var(--sand-91)}#layoutList li[aria-current]{background:var(--sand-93);border-radius:8px}
+#layoutList .pin{width:22px;height:22px;border-radius:50%;color:var(--sand-100);font:700 11px/22px Menlo,monospace;text-align:center}#layoutList li>button:not(.aside){min-height:0;padding:1px 0;border:0;background:none;text-align:left;white-space:normal;font-weight:600;color:var(--sand-11)}
+#layoutList small,#layoutList p,#layoutList .aside{grid-column:2;margin:0;font-size:12px;line-height:1.4;color:var(--sand-35)}#layoutPanel .aside{justify-self:start;min-height:24px;padding:0;border:0;background:none;text-decoration:underline;font-weight:500;font-size:12px;color:var(--sand-35)}
+#layoutPanel details{margin:12px 0}#layoutFine li,#layoutAside li{padding:6px 0;border-top:1px solid var(--sand-91);font-size:13px;line-height:1.4}#layoutAside .aside{display:block}#layoutSizes{display:grid;grid-template-columns:1fr auto;gap:6px 10px;margin:8px 0;font-size:13px}#layoutSizes dd{margin:0;font-weight:600}
+#layoutLegend{display:grid;gap:4px;margin:0 0 12px;font-size:12px}#layoutLegend[hidden]{display:none}#layoutLegend i{display:inline-block;width:14px;height:14px;margin-right:8px;border-radius:3px;vertical-align:-2px}#layoutLegend b{font-weight:500}
 #versionsDialog{width:min(620px,96vw)}#versionsDialog h2{margin:0 0 8px}#versionsList{list-style:none;margin:0;padding:0}#versionsList li{display:grid;grid-template-columns:112px minmax(0,1fr) auto;gap:14px;align-items:center;padding:10px 0;border-top:1px solid var(--sand-91)}
 #versionsList svg{display:block;width:112px;height:80px;padding:6px;border-radius:8px;background:var(--sand-95);color-scheme:light}#versionsList b,#versionsList small{display:block}#versionsList small{margin-top:3px;color:var(--sand-35);line-height:1.4}
 #versionsActions{position:sticky;bottom:0;background:var(--sand-100);padding-top:12px}#versionsActions button{min-height:44px;width:100%}@media(max-width:520px){#versionsList li{grid-template-columns:84px minmax(0,1fr)}#versionsList svg{width:84px;height:64px}#versionsList li button{grid-column:1/-1}}
@@ -372,6 +380,7 @@ body[data-shows=ft] #cabRows>div,body[data-shows=ft] .cabLabels{grid-template-co
 #materials p{margin:10px 0}
 #materials input[type=color],#fields input[type=color]{height:38px;padding:3px}
 #fields input[type=checkbox]{width:18px;min-height:0;flex:none}
+#fields .setLine{display:flex;align-items:center;gap:6px;margin:6px 0}
 #materials input[type=range]{accent-color:var(--sand-15);padding:0}
 #materials output{float:right}
 #uploadTexture{width:100%;margin:7px 0 12px}
@@ -902,9 +911,13 @@ main #rail button{width:100%}
 </div>
 <div id="dock"><aside id="panel" aria-label="Add to the plan, and the project">
 <section id="catalog" hidden aria-label="3D furniture library">
-<div id="catalogHead"><h2>3D furniture</h2><button id="importModel" title="Import GLB or glTF">+ Import</button><button id="closeCatalog">Done</button></div>
+<div id="catalogHead"><h2 id="catalogTitle">3D furniture</h2><button id="importModel" title="Import GLB or glTF">+ Import</button><button id="closeCatalog">Done</button></div>
 <input hidden id="modelFiles" type="file" multiple accept=".glb,.gltf,.bin,.png,.jpg,.jpeg,.webp">
 <p id="modelStatus" role="status"></p>
+<div id="swapBar" hidden><p>In place of <b id="swapWhat"></b></p>
+<label class="magnet"><input type="checkbox" id="swapSize">Keep the old size</label>
+<label class="magnet" id="swapAllRow" hidden><input type="checkbox" id="swapAll"><span id="swapAllText"></span></label>
+</div>
 <div id="catalogShelves" role="group" aria-label="Furniture collection"><button>All</button><button>Originals</button><button hidden>Studio</button><button hidden>Collections</button><button>Favourites</button><button>Recent</button></div>
 <input id="catalogSearch" type="search" placeholder="Search furniture, styles…" aria-label="Search furniture">
 <div id="catalogMenus">
@@ -914,6 +927,7 @@ main #rail button{width:100%}
 <div id="catalogSummary"><span id="catalogCount" role="status"></span><button id="catalogReset">Reset</button></div>
 <p id="catalogHelp">Drag to the floor or tap a model, then the floor.</p>
 <div id="catalogList"></div><p id="catalogEmpty" hidden>No matching models. Try another search or category.</p>
+<div id="swapFoot" hidden><p id="swapNote" role="status"></p><button id="swapBack" disabled>Put the old one back</button></div>
 <div id="catalogControls" hidden><button id="turnPiece">Rotate 90°</button><button id="cancelPiece">Cancel</button>
 <form id="studioPiece" hidden aria-label="This model in the studio library"><p id="studioHead">In your studio library, for every project</p><input id="studioName" maxlength="80" required aria-label="Name" placeholder="Name"><input id="studioGroup" maxlength="40" list="studioGroups" aria-label="Category" placeholder="Category"><datalist id="studioGroups"></datalist>
 <label id="studioSize" title="Its real width. The whole model changes size with it.">Width <input id="studioWidth" type="number" data-mm min="1" max="100000" step="1" required> mm</label>
@@ -949,6 +963,19 @@ main #rail button{width:100%}
 <button id="saveSample">Save a copy</button>
 <button id="resetFinish">Restore original</button>
 </section>
+<section id="layoutPanel" hidden aria-label="Check the layout">
+<div class="row"><h2>Check the layout</h2><button id="closeLayout">Done</button></div>
+<p id="layoutState" role="status"></p>
+<div id="layoutList"></div>
+<details id="layoutFineBox" hidden><summary>In order</summary><ul id="layoutFine"></ul></details>
+<details id="layoutAsideBox" hidden><summary id="layoutAsideTitle">Set aside</summary><ul id="layoutAside"></ul></details>
+<details><summary>Sizes</summary><dl id="layoutSizes"></dl></details>
+<label class="magnet"><input type="checkbox" id="layoutFloor" checked>Colour the floor by room to walk</label>
+<div id="layoutLegend"><span><i style="background:#a9cfa1"></i><b id="layoutGood"></b></span><span><i style="background:#efc468"></i><b id="layoutTight"></b></span><span><i style="background:#e2836f"></i><b id="layoutLow"></b></span></div>
+<label>Judge it as<select id="layoutJudge"><option value="">By what is in it</option><option value="home">A home</option><option value="work">A workplace</option></select></label>
+<label id="layoutVisitorsRow" hidden>Visitors go to<select id="layoutVisitors"></select></label>
+<small>Measured on the plan with everyone on their seat. The targets are planning guidance, not the building rules of your country.</small>
+</section>
 <section id="lightingPanel" hidden aria-label="Lighting">
 <div id="lightHead"><h2>Lighting</h2><button id="closeLighting">Done</button></div>
 <div id="timeOfDay" role="group" aria-label="Time of day">
@@ -980,6 +1007,10 @@ main #rail button{width:100%}
 <button id="addAndDraw" hidden>Add blank floor above &amp; draw stairs</button>
 <div class="row"><button id="addLevel">Add blank floor</button><button id="copyLevel">Duplicate floor</button>
 <button id="removeLevel">Remove top floor</button></div>
+<hr><h2>Mirror</h2>
+<p>For the unit on the other side. Walls, rooms, doors, furniture and kitchens all change hands. North stays where it is.</p>
+<div class="row"><button id="mirrorFloorAcross">Left to right ↔</button><button id="mirrorFloorDown">Top to bottom ↕</button></div>
+<label class="magnet" id="mirrorEveryRow" hidden><input type="checkbox" id="mirrorEvery" checked>Every floor together</label>
 <div id="stairTools" hidden>
 <hr><h2 id="stairTarget"></h2>
 <button id="drawStairArea">Draw area on plan</button>
@@ -1029,6 +1060,7 @@ main #rail button{width:100%}
 </div>
 <div class="group" role="group" aria-labelledby="groupProject"><h3 id="groupProject">Project</h3>
 <button id="openDesigns" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h11v11H4zM9 8V5h11v11h-5"/></svg>Design options <span id="designBadge"></span></button>
+<button id="browseLayout" aria-controls="layoutPanel" aria-expanded="false" hidden><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zM4 10h6M14 4v6M8.5 15.5l2.5 2.5 5-5"/></svg>Check the layout <span id="layoutBadge">→</span></button>
 <button id="openDetails" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8.5L19 7.5V21H6zM14.5 3v4.5H19M9 12.5h7M9 16.5h7"/></svg>Project details <span>Name, date, firm</span></button>
 <button id="openPhotos" aria-haspopup="dialog" hidden><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5h17v14h-17zM3.5 16l5-5 4 4 3-3 5 5M15.5 9.2h.01"/></svg>Client photos <span>For the packet</span></button>
 <button id="openSales" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 4h17v16h-17zM3.5 13h8v7M11.5 4v5M16.5 15.5l-1.6 2.2h3.2zM16.5 15.5v-3"/></svg>Sales plan <span id="salesBadge"></span></button>
@@ -1102,7 +1134,7 @@ main #rail button{width:100%}
 <div class="hold"><span>Doors and windows</span><button id="lock-openings" aria-label="Lock doors and windows" aria-pressed="false">Lock</button><button id="hide-openings" aria-label="Hide doors and windows" aria-pressed="false">Hide</button></div>
 <div class="hold"><span>Furniture</span><button id="lock-furniture" aria-label="Lock furniture" aria-pressed="false">Lock</button><button id="hide-furniture" aria-label="Hide furniture" aria-pressed="false">Hide</button></div>
 <small>Locked things stay where they are when you click or drag a box. Hidden ones are only off the floor plan.</small><hr></div>
-<details><summary>Editing tips</summary><p>Use the arrow keys to move a selection. Hold Shift for 1 mm steps. Escape cancels a drag or clears the selection.</p><p>For a revised drawing of this floor, choose Import and then Update this floor. Walls that did not change stay as they were, and furniture, rooms and finishes are kept. The line under the plan says what changed. Check doors, windows and room names by eye. One Undo takes it back.</p><p>Under Lock and hide, lock walls, doors and windows or furniture so that clicks and selection boxes pass over them, or hide them from the floor plan. This computer remembers both for each project.</p><p>Hold Shift and click objects to select several, or hold Shift and drag a box: to the right it takes what is inside, to the left also what it touches. Drag one to move them all.</p><p>With several selected, Rotate turns them a quarter about their middle. A right-click on the plan opens a menu for what is under the pointer. On a touch screen, choose Select several, tap the objects, then choose Done selecting.</p><p>Keys: Ctrl or ⌘ with D duplicates, C copies, X cuts, V pastes under the pointer, A selects everything on the floor, Z undoes. Delete or Backspace removes. R rotates, F fits the plan, + and − zoom, M measures.</p><p>To draw straight on the plan, choose Wall, Partition, Door or Window under Draw on plan, or press W, P, D or N. For a wall, tap each corner; Enter or a second tap on the last corner ends it, and Backspace takes a corner back. A door or window goes into the wall you point at. The tool stays until Escape.</p><p>Measurements in millimetres from the top left. Drag the round handles to lengthen, turn or bend a wall or partition. Use Floors, stairs &amp; lifts to edit staircases and Footprint to change the outside of the building. Drag doors near a wall to fit the opening. Hold Alt or Option to bypass snapping. Moving a wall carries openings fitted to its thickness. Use Rooms to resize each part of a room and Dimensions to edit separate drawing measurements.</p><p>To write on the plan, press T or choose Dimensions and then Text note, tap where the text goes and type it. Note with arrow first asks what the arrow points at. Drag a note to move it, and double-click it to change its words. Notes are drawn on the CAD sheet.</p><p>When a client sends back a review file, open Client comments and choose Load review. Each comment is pinned on the plan where the client put it. Tap a pin to read it, and tick a comment off when it is dealt with. The comments are kept in this browser, not in the plan.</p>
+<details><summary>Editing tips</summary><p>Use the arrow keys to move a selection. Hold Shift for 1 mm steps. Escape cancels a drag or clears the selection.</p><p>For a revised drawing of this floor, choose Import and then Update this floor. Walls that did not change stay as they were, and furniture, rooms and finishes are kept. The line under the plan says what changed. Check doors, windows and room names by eye. One Undo takes it back.</p><p>Under Lock and hide, lock walls, doors and windows or furniture so that clicks and selection boxes pass over them, or hide them from the floor plan. This computer remembers both for each project.</p><p>Hold Shift and click objects to select several, or hold Shift and drag a box: to the right it takes what is inside, to the left also what it touches. Drag one to move them all.</p><p>With several selected, Rotate turns them a quarter about their middle. A right-click on the plan opens a menu for what is under the pointer. On a touch screen, choose Select several, tap the objects, then choose Done selecting.</p><p>Keys: Ctrl or ⌘ with D duplicates, C copies, X cuts, V pastes under the pointer, A selects everything on the floor, Z undoes. Delete or Backspace removes. R rotates, Shift+H and Shift+V mirror, F fits the plan, + and − zoom, M measures.</p><p>To draw straight on the plan, choose Wall, Partition, Door or Window under Draw on plan, or press W, P, D or N. For a wall, tap each corner; Enter or a second tap on the last corner ends it, and Backspace takes a corner back. A door or window goes into the wall you point at. The tool stays until Escape.</p><p>Measurements in millimetres from the top left. Drag the round handles to lengthen, turn or bend a wall or partition. Use Floors, stairs &amp; lifts to edit staircases and Footprint to change the outside of the building. Drag doors near a wall to fit the opening. Hold Alt or Option to bypass snapping. Moving a wall carries openings fitted to its thickness. Use Rooms to resize each part of a room and Dimensions to edit separate drawing measurements.</p><p>To write on the plan, press T or choose Dimensions and then Text note, tap where the text goes and type it. Note with arrow first asks what the arrow points at. Drag a note to move it, and double-click it to change its words. Notes are drawn on the CAD sheet.</p><p>When a client sends back a review file, open Client comments and choose Load review. Each comment is pinned on the plan where the client put it. Tap a pin to read it, and tick a comment off when it is dealt with. The comments are kept in this browser, not in the plan.</p>
 <p>Export a draft, then build with <code>--draft</code> to check walking routes and generate the finished tour.</p>
 </details>
 </aside></div></main>

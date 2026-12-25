@@ -17,8 +17,7 @@ from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 from shapely.prepared import prep
 
-from . import brand, curtains, lifts, openings, railings, schedule, stairs
-from .symbols import SYMBOLS
+from . import brand, curtains, lifts, openings, railings, schedule, stairs, symbols
 
 SQFT = 10.7639
 SCALES = [20, 25, 40, 50, 60, 75, 100, 125, 150, 200, 250, 300, 400, 500]
@@ -206,7 +205,7 @@ def draw(ax, f, units, rows):
     # furniture: rugs first, then each piece on a soft shadow
     drawn = []                                             # where furniture is, for the words to keep clear of
     for i in sorted((i for i in f.items if not i.hang), key=lambda i: i.type != 'rug'):      # also what is marked added: true, which stays off the CAD drawing
-        _, outline, detail = SYMBOLS[i.type](i.w, i.l, i.opts)
+        _, outline, detail = symbols.drawn(i)
         t = math.radians(i.turn * 90 - i.angle)
         c, s = math.cos(t), math.sin(t)
         at = lambda x, y, i=i, c=c, s=s: (i.x + x * c - y * s, -i.d + x * s + y * c)
