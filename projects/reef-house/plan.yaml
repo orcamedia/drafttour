@@ -41,7 +41,7 @@ floors:
       - {type: rug, at: [6200, 5000, 9000, 7000], angle: -45}
       - {type: sofa, at: [7000, 5675], face: down, angle: -45, model: sofa_3}
       - {type: coffee_table, at: [7150, 6150, 8250, 6650], angle: -45}
-      - {type: plant, at: [10200, 4900], model: leafy_plant}
+      - {type: plant, at: [600, 8000], model: leafy_plant}
       - {type: cabinet, at: [4200, 7840, 4600, 8300], face: up, added: true}
       - {type: shelf, at: [300, 4950, 2300, 5300], face: up}
       - type: kitchen             # units side by side, from left to right. A number is a gap in mm
@@ -62,9 +62,9 @@ floors:
       - {type: decor, at: [1550, 2700], above_floor: 750, model: wooden_bowl}
       - {type: shelf, at: [1650, 5860], face: down, added: true, model: slim_shelf}
     rooms:
-      - {name: Living room, shape: [[200, 3900], [8550, 3900], [8550, 4900], [10800, 4917], [7417, 8300], [3800, 8300], [3800, 6550], [2750, 5500], [200, 5500]], pin: [6300, 6700], stand: [4700, 4700], look: [9200, 6700]}
-      - {name: Kitchen and dining, short: Kitchen, rects: [[200, 200, 6500, 3900], [6500, 2300, 8500, 3900]], size: [6300, 3700], stand: [5600, 3400], look: [1500, 1200]}
-      - {name: Hall, rects: [[8550, 3400, 10800, 4900]], pin: [9700, 4300], stand: [9900, 4300], look: [7000, 5600]}
+      - {name: Living room, shape: [[200, 3900], [8550, 3900], [8550, 4900], [10800, 4917], [7417, 8300], [3800, 8300], [3800, 6550], [2750, 5500], [200, 5500]], pin: [5000, 6700], stand: [4700, 4700], look: [9200, 6700]}
+      - {name: Kitchen and dining, short: Kitchen, rects: [[200, 200, 6500, 3900]], size: [6300, 3700], stand: [5600, 3400], look: [1500, 1200]}
+      - {name: Hall, rects: [[8600, 3400, 10800, 4900], [6500, 2300, 8500, 3900], [8500, 3400, 8600, 3900]], pin: [9050, 4250], stand: [9900, 4300], look: [7000, 5600]}
       - {name: Guest toilet, rects: [[6600, 200, 8500, 2200]], size: [1900, 2000], floor: tile, stand: [7300, 1900], look: [8300, 500]}
       - {name: Study, shape: [[200, 5600], [2680, 5600], [3700, 6620], [3700, 8300], [200, 8300]], pin: [2000, 7100], stand: [2900, 7600], look: [500, 6300]}
     dimensions:
@@ -109,17 +109,17 @@ floors:
       - {type: basin, at: [8050, 2400, 8500, 3100], face: left}
       - {type: wc, at: [7750, 1450, 8450, 1850], face: left}
       - {type: bed, at: [3825, 7670], face: right, model: single_bed}
-      - {type: desk, at: [2750, 4900, 4150, 5500], face: down}
+      - {type: desk, at: [2700, 5000, 3300, 6400], face: right}
       - {type: decor, at: [3825, 1450], model: ceiling_fan}
-      - {type: decor, at: [7300, 6600], model: ceiling_fan}
-      - {type: decor, at: [6200, 5550], above_floor: 501, face: right, model: desk_lamp}
+      - {type: decor, at: [7300, 6480], model: ceiling_fan}
+      - {type: decor, at: [6200, 5270], above_floor: 501, face: right, model: desk_lamp}
       - {type: decor, at: [2900, 2700], above_floor: 501, face: right, model: photo_frame}
-      - {type: decor, at: [6017, 6800], face: right, model: wall_picture}
-      - {type: shelf, at: [5550, 6100, 5900, 7900], face: left, added: true}
-      - {type: rug, at: [6300, 5900, 8400, 7700]}
-      - {type: bed, at: [7125, 6800], face: right, model: double_bed}
-      - {type: box, at: [6200, 5550], face: right, model: nightstand}
-      - {type: box, at: [6200, 8030], face: right, model: nightstand}
+      - {type: decor, at: [6017, 6480], face: right, model: wall_picture}
+      - {type: shelf, at: [5550, 5800, 5900, 7000], face: left, added: true}
+      - {type: rug, at: [6300, 5580, 8400, 7380]}
+      - {type: bed, at: [7125, 6480], face: right, model: double_bed}
+      - {type: box, at: [6200, 5270], face: right, model: nightstand}
+      - {type: box, at: [6200, 7690], face: right, model: nightstand}
       - {type: cupboard, at: [8000, 4800, 10000, 5300], face: down, model: [wardrobe, wardrobe]}
       - {type: plant, at: [3000, 3800], size: 0.6, added: true}
     rooms:

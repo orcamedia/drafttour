@@ -8,7 +8,48 @@ const ROOM_LETTERS=220, CAMERA_HEIGHT=1250, CAMERA_HEIGHTS=[300,3000], CAMERA_LE
 const gapOf=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
 // The name as the drawing writes it: in capitals unless the plan says otherwise, and not at all when the plan leaves it empty.
 const drawnName=room=>room.label===undefined?String(room.name).toUpperCase():String(room.label||'');
-const drawnLabel=room=>({text:drawnName(room),at:roomCentre(room),height:room.label_height??ROOM_LETTERS});
+const drawnLabel=(room,text=drawnName(room),height=room.label_height??ROOM_LETTERS)=>({text,at:nameSpot(room,text,height),height});
+// Where a name stands: at the pin the plan gives, or in the middle of the room, moved to the nearest place clear of the furniture.
+// roomnames.py does the same for the drawing. While something is dragged every name stays where it is.
+const NAME_GRID=125, NAME_EDGE=60, NAME_CHAIRS=450, nameSpots=new Map();
+// moved: also a name that the plan has pinned, for the editor's own names, which are larger than those of the drawing.
+function nameSpot(room,text,tall,moved=false){
+  const mid=roomCentre(room);
+  if(room.pin&&!moved||!text) return mid;
+  const key=floor+' '+room.name+' '+moved, was=nameSpots.get(key);
+  if(was&&dragging()) return was.at;
+  const wide=Math.max(tall,String(text).length*tall*.8)/2, high=tall*.8, rings=roomRings(room), [a,b,c,e]=bounds(rings.flat());
+  const stuff=isHidden('items')?[]:records().filter(o=>o.key==='items'&&o.obj.type!=='rug').map(o=>{
+    const more=['table','desk','bar'].includes(o.obj.type)?NAME_CHAIRS:0;return [pieceRing(o),more?pieceRing({...o,x:o.x-more,y:o.y-more,w:o.w+2*more,h:o.h+2*more}):null];});
+  for(const s of [...plan.stairs||[],...(floor?planAt(floor-1).stairs||[]:[])]) if(s.at?.length===4) stuff.push([rectRing(s.at),null]);
+  for(const door of allDoors().filter(o=>!o.slide)){ // what each leaf passes over
+    const {pose,leaves}=doorGeometry(door);
+    for(const {h,open,shut,w} of leaves) stuff.push([[h,...[0,1,2,3,4].map(i=>[0,1].map(k=>h[k]+w*(open[k]*Math.sin(Math.PI/8*i)+shut[k]*Math.cos(Math.PI/8*i))))].map(p=>pose?posed(pose,p):p),null]);
+  }
+  const near=stuff.filter(s=>{const [x,y,p,q]=bounds(s[1]||s[0]);return x<c&&p>a&&y<e&&q>b;}), version=JSON.stringify([text,mid,rings,near]);
+  if(was?.version===version) return was.at;
+  const words=([x,y])=>[x-wide,y-high,x+wide,y+high], inside=p=>{
+    const q=words(p), y=p[1];
+    for(let i=0;i<=8;i++) for(const v of [q[1],y,q[3]]) if(!rings.some(r=>insideRing(r,[q[0]+(q[2]-q[0])*i/8,v]))) return false;
+    return true;
+  };
+  // first with the chairs around tables, then without, and in a tight room close to the letters
+  const free=(p,chairs,edge=NAME_EDGE)=>{const [x,y,b,d]=words(p), k=edge?0:high*.3, q=rectRing([x-edge,y-edge+k,b+edge,d+edge-k]);return !near.some(([ring,round])=>ringsMeet(chairs&&round||ring,q));};
+  let at=mid;
+  if(!inside(mid)||!free(mid,true)){
+    const steps=(p,lo,hi)=>{const out=[];for(let n=Math.ceil((lo-p)/NAME_GRID);p+n*NAME_GRID<=hi;n++) out.push(p+n*NAME_GRID);return out;}, down=steps(mid[1],b+high,e-high);
+    const tries=[[...mid,0],...steps(mid[0],a+wide,c-wide).flatMap(x=>down.map(y=>[x,y,Math.hypot(x-mid[0],y-mid[1])]))].sort((p,q)=>p[2]-q[2]||p[1]-q[1]||p[0]-q[0]).filter(inside);
+    at=(tries.find(p=>free(p,true))||tries.find(p=>free(p,false))||tries.find(p=>free(p,false,0)))?.slice(0,2)||mid;
+  }
+  nameSpots.set(key,{version,at});
+  return at;
+}
+const rectRing=([x,y,b,d])=>[[x,y],[b,y],[b,d],[x,d]];
+// Whether two shapes without hollows overlap: they do not when a line along a side of one has them apart
+const ringsMeet=(p,q)=>[p,q].every(ring=>ring.every((a,i)=>{
+  const b=ring[(i+1)%ring.length], n=[a[1]-b[1],b[0]-a[0]], [s,t]=[p,q].map(r=>r.map(c=>dot(c,n)));
+  return Math.min(...s)<Math.max(...t)&&Math.min(...t)<Math.max(...s);
+}));
 // Where the tour stands in a room and a point that it faces. What the plan leaves out is chosen as the build chooses
 // it: the middle of the room, facing the corner furthest away.
 const tourStand=room=>room.stand||roomCentre(room);
@@ -118,7 +159,7 @@ function shiftRoomMark(o,handle,dx,dy){
   roomMarkError='';
   if(!dx&&!dy){plan.rooms[o.i]=room;return done(roomHint());}
   if(handle==='pin'){
-    const p=to(roomCentre(room));
+    const p=to(drawnLabel(room).at);
     if(!inRoom(room,p)) return refuse('The name stays inside its room');
     plan.rooms[o.i]={...room,pin:p};
     return done('The drawing writes the name here');

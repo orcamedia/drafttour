@@ -305,7 +305,13 @@ for (const [i, f] of (PLAN.wallFinishes || []).entries()) { const mat = 'wf' + i
             for (let j = 0; j < n; j++) { face([a, Y(a, j), z], [b, Y(b, j), z], [b, Y(b, j + 1), z], [a, Y(a, j + 1), z]); face([x, Y(x, j), D], [a, Y(a, j), z], [a, Y(a, j + 1), z], [x, Y(x, j + 1), D]); face([b, Y(b, j), z], [c, Y(c, j), D], [c, Y(c, j + 1), D], [b, Y(b, j + 1), z]); }
             if (foot(mid, mid) > .02) { face([x, Y(x, 0), D], [c, Y(c, 0), D], [b, Y(b, 0), z], [a, Y(a, 0), z]); } }
           else /*endArch*/for (let j = 0; j < n; j++) { const p = y0 + h * j, q = y0 + h * (j + 1); face([a, p, z], [b, p, z], [b, q, z], [a, q, z]); face([x, p, D], [a, p, z], [a, q, z], [x, q, D]); face([b, p, z], [c, p, D], [c, q, D], [b, q, z]); }
-          if (top) face([a, y1, z], [b, y1, z], [b, y1, D], [a, y1, D]); } }
+          if (top) face([a, y1, z], [b, y1, z], [b, y1, D], [a, y1, D]); }
+        /*cut*/{ const first = Math.ceil((s0 + .004) / pitch) * pitch - s0; let last = first; while (last + wide <= L - .003) last += pitch; // the pieces that the ends of the wall, a door or a window cut through
+          for (const x of new Set([first - pitch, last])) { const a = x + slope, b = a + front, c = wide === pitch ? x + pitch : x + wide, z = D + deep, lo = Math.max(0, x), hi = Math.min(L, c); if (hi - lo < .004) continue;
+            const rise = u => D + (slope ? deep * Math.min(1, Math.max(0, Math.min((u - x) / slope, (c - u) / slope))) : deep), line = [[lo, D], ...[lo, a, b, hi].filter(u => u >= lo && u <= hi).sort((p, q) => p - q).map(u => [u, rise(u)]), [hi, D]];
+            const mid = (lo + hi) / 2, Y = (u, j) => { const f = bent.length ? foot(u, mid) : y0; return f + (y1 - f) * j / n; }; if (y1 - Y(mid, 0) < .002) continue;
+            line.slice(1).forEach(([v, q], i) => { const [u, p] = line[i]; if (Math.hypot(v - u, q - p) < 1e-5) return; for (let j = 0; j < n; j++) face([u, Y(u, j), p], [v, Y(v, j), q], [v, Y(v, j + 1), q], [u, Y(u, j + 1), p]);
+              if (top && v - u > 1e-5) face([u, y1, p], [v, y1, q], [v, y1, D], [u, y1, D]); if (bent.length && Y(mid, 0) > y0 + .02 && v - u > 1e-5) face([u, Y(u, 0), D], [v, Y(v, 0), D], [v, Y(v, 0), q], [u, Y(u, 0), p]); }); } }/*endCut*/ }
       if (f.kind === 'panels' && L > .3 && H > .3) { const n = Math.max(1, Math.round(L / .8)), w = L / n, m = .09, b = .028, z = D + .014, rows = y0 < .02 && H > 1.8 ? [[y0, .9 + m / 2], [.9 - m / 2, y1]] : [[y0, y1]];
         for (let k = 0; k < n; k++) for (const [a, c] of rows) { const l = k * w + m, r = (k + 1) * w - m, p = a + m, q = c - m; if (r - l < .12 || q - p < .12/*arch*/ || bent.some(o => o.a < r && o.b > l && Array.from({ length: 9 }, (_, i) => l + (r - l) * i / 8).some(u => foot(u, u) > p))/*endArch*/) continue;
           bar(formed, l, r, p, p + b, D, z); bar(formed, l, r, q - b, q, D, z); bar(formed, l, l + b, p + b, q - b, D, z); bar(formed, r - b, r, p + b, q - b, D, z); } }

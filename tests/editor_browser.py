@@ -24,7 +24,7 @@ from shapely.geometry import Point, Polygon
 from shapely.ops import unary_union
 import yaml
 
-from drafttour import brand, cad, collection, curtains, editor, glb, ids, lifts, model, models, packet, packs, places, salesplan, schedule, stairs, studio, team, web, workspace
+from drafttour import brand, cad, collection, curtains, editor, glb, ids, lifts, model, models, packet, packs, places, roomnames, salesplan, schedule, stairs, studio, team, web, workspace
 from test_collection import apart, crate
 
 
@@ -6870,7 +6870,7 @@ items: [{type: rug, at: [500,500,1500,1500]}]
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base = Path(folder)
-            for name in ('tv-wall', 'styled-home', 'joined-kitchen'):
+            for name in ('tv-wall', 'styled-home', 'joined-kitchen', 'curved-wall'):
                 (base / 'projects' / name).mkdir(parents=True, exist_ok=True)
                 shutil.copy(root / f'examples/{name}.yaml', base / 'projects' / name / 'plan.yaml')
             server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
@@ -6919,8 +6919,43 @@ items: [{type: rug, at: [500,500,1500,1500]}]
             page = opened('joined-kitchen'); page.select_option('#wallRoom', 'Kitchen'); got = page.evaluate(wall, 'Top wall')
             gaps = {round(a) for a, b, c, d in got['detail'] if abs(a - c) < 1 and min(b, d) > 1500 and abs(d - b) > 600}
             self.assertGreaterEqual(len(gaps), 7)                    # the gaps of 3 mm between the doors of the wall units
+            page.close()
+
+            # a curved wall is laid flat: as long as its face, and with what is on it where it is along the curve
+            page = opened('curved-wall')
+            got = page.evaluate('plan.rooms.map(r=>curvedSides(r).map(w=>wallDrawing(r,w)))')
+            self.assertEqual([[w['title'] for w in room] for room in got], [['Living room · Curved wall, laid flat'], ['Study · Curved wall, laid flat']])
+            m = model.load(root / 'examples/curved-wall.yaml'); curve = m.curved[0][0]
+            arc = lambda r: 2 * r * curve.half
+            sizes = [got[0][0]['long'], got[1][0]['long']]
+            self.assertTrue(arc(curve.r - curve.t / 2) - 120 < min(sizes) and max(sizes) < arc(curve.r + curve.t / 2) + 120, sizes)
+            self.assertEqual([[t['name'] for t in w[0]['things']] for w in got], [['Fluted panel'], ['Paint']])
+            self.assertGreater(len(got[0][0]['detail']), 200)
+            self.assertFalse([w for w in page.evaluate('plan.rooms.flatMap(r=>wallSides(r).map(w=>w.name))') if 'angle' in w])      # its short pieces are no walls of their own
+            page.click('#wallPrint'); self.assertIn('Curved wall, laid flat', page.inner_text('#wallList'))
             page.close(); browser.close()
             self.assertEqual(errors, [])
+
+    def test_room_names_clear_of_furniture(self):
+        """The editor writes the names where the drawing does, clear of the furniture, and they hold still while something is dragged."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            browser = launch(runtime); page = browser.new_page(viewport=dict(width=1440, height=900)); errors = []
+            page.on('pageerror', lambda e: errors.append(str(e)))
+            for name in ('projects/reef-house/plan.yaml', 'projects/_starter/plan.yaml', 'examples/styled-home.yaml'):
+                m = model.load(root / name); editor.write(m, Path(folder) / 'e.html'); page.goto((Path(folder) / 'e.html').as_uri())
+                for i, f in enumerate(m.floors):
+                    got = page.evaluate('i=>{if(all.floors){floor=i;selected="";show();}return plan.rooms.map(r=>drawnLabel(r).at)}', i)
+                    for r, a, b in zip(f.rooms, got, roomnames.places(f)):
+                        self.assertLess(math.dist(a, b), 1, (name, r.name))
+            page.evaluate('plan.items=[];refresh()')
+            at = page.evaluate('nameSpot(plan.rooms[0],plan.rooms[0].name,200,true)')
+            page.evaluate("p=>{drag={};plan.items=[{type:'box',at:[p[0]-300,p[1]-300,p[0]+300,p[1]+300]}];}", at)
+            self.assertEqual(page.evaluate('nameSpot(plan.rooms[0],plan.rooms[0].name,200,true)'), at)
+            page.evaluate('drag=null')
+            self.assertGreater(math.dist(page.evaluate('nameSpot(plan.rooms[0],plan.rooms[0].name,200,true)'), at), 300)
+            self.assertEqual(errors, [])
+            browser.close()
 
     def test_switches_and_their_lights(self):
         """A switch gets its lights by tapping them on the plan, from the wall view too."""
