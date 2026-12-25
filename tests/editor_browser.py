@@ -6212,6 +6212,7 @@ class EditorBrowser(unittest.TestCase):
             page.mouse.move(x, y); page.mouse.down(); page.mouse.move(x + 80, y - 40); page.mouse.up()             # a drag of the paper moves the view and nothing else
             self.assertEqual(text(), first); self.assertNotEqual(page.evaluate('wallView.pan'), [0, 0])
             page.click('#fit'); self.assertEqual(page.evaluate('wallView.pan'), [0, 0])
+            wide = page.evaluate('wallView.box.px'); page.click('#plus'); self.assertAlmostEqual(page.evaluate('wallView.box.px') * page.evaluate('zoom'), wide, delta=.01); page.click('#fit')   # nearer: fewer mm in a pixel
             # A piece at an angle is as wide on the wall as its corners reach.
             self.assertEqual(page.evaluate("wallReach({a:[0,0],along:[1,0],into:[0,1],off:0},pieceRing({x:0,y:0,w:1000,h:200,obj:{angle:90}})).map(Math.round)"), [400, 600, -400, 600])
             page.select_option('#floor', '1')                            # a floor without that room: one of its own walls

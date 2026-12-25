@@ -855,7 +855,7 @@ function mode(preview,live=false,wall=null){
 }
 function magnify(n){
   zoom=Math.min(8,Math.max(.3,zoom*n));
-  canvas.hidden||walking?draw():paint();
+  canvas.hidden||walking||wallView?draw():paint();
 }
 $('fit').onclick=()=>{if(wallView)wallView.pan=[0,0];fitDimensions();cx=X/2;cy=Y/2;angle=-.35;zoom=1;magnify(1);};
 $('plus').onclick=()=>magnify(1.25);
@@ -863,7 +863,7 @@ $('minus').onclick=()=>magnify(.8);
 $('plan').onclick=()=>mode(false);
 $('preview').onclick=()=>mode(true);
 $('stage').onwheel=e=>{e.preventDefault();magnify(e.deltaY<0?1.1:1/1.1);};
-window.addEventListener('resize',()=>{if(canvas.hidden||walking) draw();if(!canvas.hidden) paint();});
+window.addEventListener('resize',()=>{if(canvas.hidden||walking||wallView) draw();if(!canvas.hidden) paint();});
 window.addEventListener('keydown',e=>{
   if($('saveDialog').open||$('renderDialog').open||$('tourDialog').open||$('importDialog').open) return;
   if(floorsOpen&&e.key==='Escape'){showLevels(false);return;}
