@@ -96,11 +96,19 @@ function groundPattern(T, kind, sharp) {
   else dots(kind === 'gravel' ? 9000 : kind === 'flowerbed' ? 14000 : 22000, kind === 'gravel' ? 9 : kind === 'flowerbed' ? 5 : 2, kind === 'gravel' ? .4 : .22, kind === 'gravel' ? .4 : .14);
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / size, 1 / size); t.anisotropy = sharp; return t;
 }
+const withinRing = (r, x, y) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [a, b] = r[i], [e, f] = r[j]; if (b > y !== f > y && x < (e - a) * (y - b) / (f - b) + a) c = !c; } return c; };
 // The outer faces of the walls of a floor get the finish of the outside: those that look out over the edge of the floor, or on a terrace. floor: as in the plan data
-function outerWalls(panels, floor, O) {
-  const inside = (r, x, y) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [a, b] = r[i], [e, f] = r[j]; if (b > y !== f > y && x < (e - a) * (y - b) / (f - b) + a) c = !c; } return c; };
+function outerWalls(panels, floor, O, level) {
   for (const p of panels) if (p.mat === 'wall') { const n = [p.u[1] * p.v[2] - p.u[2] * p.v[1], p.u[0] * p.v[1] - p.u[1] * p.v[0]], l = Math.hypot(...n), flat = Math.abs(p.u[2] * p.v[0] - p.u[0] * p.v[2]); if (l < 1e-9 || flat > l) continue;
     const x = (p.o[0] + (p.u[0] + p.v[0]) / 2) * 1000 + n[0] / l * 60, d = (p.o[2] + (p.u[2] + p.v[2]) / 2) * 1000 + n[1] / l * 60;
-    if (!inside(floor.outline, x, d) || O.open[floor.level]?.some(([outer]) => inside(outer, x, d))) p.mat = 'facade'; }
+    if (!withinRing(floor.outline, x, d) || O.open[level]?.some(([outer]) => withinRing(outer, x, d))) p.mat = 'facade'; }
 }
-if (typeof module !== 'undefined') module.exports = { buildOutside, outerWalls };
+// The furniture that stands in the garden: only there when the garden is. floor: the ground floor
+const gardenItems = floor => floor.items.filter(i => i.type !== 'wall_light' && !withinRing(floor.outline, i.x, i.d));
+function inGarden(floor, SC, things) {
+  const out = gardenItems(floor).map(i => [i.x / 1000, i.d / 1000, Math.hypot(i.w, i.l) / 2000 + .1]), there = (x, z) => out.some(([a, b, r]) => Math.hypot(x - a, z - b) <= r); if (!out.length) return;
+  for (const p of [...SC.panels, ...SC.lamps]) if (there(p.o[0] + (p.u[0] + p.v[0]) / 2, p.o[2] + (p.u[2] + p.v[2]) / 2) && !p.leaf) p.g = 'site';
+  for (const p of [...SC.parts, ...SC.glass]) if (!p.leaf) { p.geo.computeBoundingBox(); const { min, max } = p.geo.boundingBox; if (there((min.x + max.x) / 2, (min.z + max.z) / 2)) p.g = 'site'; }
+  for (const t of things) if (there(t.matrix.elements[12], t.matrix.elements[14])) t.g = 'site';
+}
+if (typeof module !== 'undefined') module.exports = { buildOutside, outerWalls, gardenItems };

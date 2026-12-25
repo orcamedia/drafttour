@@ -107,7 +107,7 @@ function tourGlb(T, plan, kit) {
     const walls = solid(), glass = solid(), ground = solid(), ceiling = solid();
     // The scene as the tour builds it, and the same without furniture: the shell. The pieces between are the furniture that the scene draws itself
     const rails = kit.ownItems([], floor.doors, floor.doorH, floor.palette), own = (floor.items || []).map(item => kit.ownItems([item], [], 0, floor.palette));
-    const built = items => kit.build(T, { ...floor, items: [...items, ...rails] }), shell = built([]), whole = built(own.flat()); if (O?.walls) { kit.outside.outerWalls(shell.panels, floor, O); whole.MATS.facade = whole.MATS.wall; } const of = surfaces(floor, whole.MATS);
+    const built = items => kit.build(T, { ...floor, items: [...items, ...rails] }), shell = built([]), whole = built(own.flat()); if (O?.walls) { kit.outside.outerWalls(shell.panels, floor, O, level); whole.MATS.facade = whole.MATS.wall; } const of = surfaces(floor, whole.MATS);
     pour(shell, of, (p, clear) => p.g === 'ceil' ? ceiling : p.g === 'slab' ? ground : clear ? glass : walls);
     for (const part of floor.floor || []) sheet(ground, of('floor'), part, 0, 1);
     for (const part of floor.slab?.polys || []) sheet(ground, of('outside'), part, -.012, 1);

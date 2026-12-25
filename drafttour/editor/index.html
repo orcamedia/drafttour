@@ -1191,7 +1191,7 @@ main #rail button{width:100%}
 </dialog>
 <dialog id="outsideDialog" aria-labelledby="outsideTitle">
 <h2 id="outsideTitle">Outside</h2>
-<p>The roof, the garden and the pools around the building. The tour gets an <b>Outside</b> view, and visitors can walk into the garden.</p>
+<p>The roof, the garden and the pools around the building. The tour gets an <b>Outside</b> view, and visitors can walk into the garden.<span id="ouAlone" hidden> This page alone cannot draw it: build the plan with Studio or <b>build.py</b>.</span></p>
 <label class="check"><input id="ouOn" type="checkbox"> Show the building from outside</label>
 <div id="ouBody">
 <h3>Garden</h3>
@@ -1204,23 +1204,23 @@ main #rail button{width:100%}
 <label id="ouFormRow">Form<select id="ouForm"></select></label>
 <label id="ouWaistRow">Waist<select id="ouWaist"><option value="up">Top</option><option value="down">Bottom</option><option value="left">Left</option><option value="right">Right</option></select></label>
 <label id="ouNameRow">Name<input id="ouName" maxlength="60"></label>
-<label id="ouDepthRow">Depth, mm<input id="ouDepth" data-name="The depth" type="number" step="50"></label>
-<label id="ouShallowRow">Shallow end, mm<input id="ouShallow" data-name="The shallow end" type="number" step="50"></label>
-<label id="ouHighRow">Height, mm<input id="ouHigh" data-name="The height" type="number" step="100"></label>
-<label id="ouWideRow">Width, mm<input id="ouWide" data-name="The width" type="number" step="100"></label>
+<label id="ouDepthRow">Depth (mm)<input id="ouDepth" data-name="The depth" type="number" data-mm step="50"></label>
+<label id="ouShallowRow">Shallow end (mm)<input id="ouShallow" data-name="The shallow end" type="number" data-mm step="50"></label>
+<label id="ouHighRow">Height (mm)<input id="ouHigh" data-name="The height" type="number" data-mm step="100"></label>
+<label id="ouWideRow">Width (mm)<input id="ouWide" data-name="The width" type="number" data-mm step="100"></label>
 </div>
 <div id="ouMore"><button id="ouUndo" type="button">Undo</button><button id="ouDelete" type="button">Delete</button></div>
 <div class="ouGrid">
 <label>Everywhere else<select id="ouGround"></select></label>
-<label id="ouDropRow">Step down to it, mm<input id="ouDrop" data-name="The step down to the ground" type="number" step="10"></label>
+<label id="ouDropRow">Step down to it (mm)<input id="ouDrop" data-name="The step down to the ground" type="number" data-mm step="10"></label>
 <label>Fence<select id="ouFence"></select></label>
-<label id="ouFenceHighRow">Fence height, mm<input id="ouFenceHigh" data-name="The fence" type="number" step="50"></label>
+<label id="ouFenceHighRow">Fence height (mm)<input id="ouFenceHigh" data-name="The fence" type="number" data-mm step="50"></label>
 </div>
 <h3>Roof</h3>
 <div class="ouGrid">
 <label>Type<select id="ouRoof"></select></label>
 <label id="ouPitchRow">Slope, degrees<input id="ouPitch" data-name="The slope" type="number" step="1"></label>
-<label id="ouOverRow">Overhang, mm<input id="ouOver" data-name="The overhang" type="number" step="50"></label>
+<label id="ouOverRow">Overhang (mm)<input id="ouOver" data-name="The overhang" type="number" data-mm step="50"></label>
 <label id="ouRidgeRow">Ridge<select id="ouRidge"><option value="">Along the longer side</option><option value="across">Left to right</option><option value="down">Top to bottom</option></select></label>
 <label id="ouRiseRow">High side<select id="ouRise"><option value="right">Right</option><option value="left">Left</option><option value="up">Top</option><option value="down">Bottom</option></select></label>
 <label id="ouRoofColourRow">Colour<input id="ouRoofColour" type="color"></label>

@@ -1,5 +1,5 @@
-# A made-up house with everything around it: a roof, a garden with a terrace, a pool and a drive. Build it with
-#   python build.py examples/garden-house.yaml     and open Outside in the tour. Every setting is in the README, under Outside.
+# A made-up house with everything around it: a roof, a garden with a terrace, a pool and a drive. To try it, copy it over the
+# plan.yaml of a new project, build that and open Outside in the tour. Every setting is in the README, under Outside.
 
 name: Garden house
 accent: "#4c6b3c"

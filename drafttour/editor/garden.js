@@ -126,7 +126,7 @@ function setupOutside(){
       listOf('gate').map((q,i)=>`<path pointer-events="none" d="M${along(q.at,q.width||1000).map(p=>p.join(' ')).join('L')}" stroke="#fff" stroke-width="${6*u}"/><circle ${mark('gate',i)} cx="${q.at[0]}" cy="${q.at[1]}" r="${8*u}" fill="#fff" ${is('gate',i)&&!tool?`stroke="#8a5236" stroke-width="${3*u}"`:`stroke="#4a4741" stroke-width="${1.5*u}"`}/>`).join('')+
       (ring?`<path pointer-events="none" d="${path(ring)}" fill="none" stroke="#8a5236" stroke-width="${2*u}"/>`+(mids?ring.map((p,i)=>{const q=ring[(i+1)%ring.length];return dot([(p[0]+q[0])/2,(p[1]+q[1])/2],`data-mid="${i}"`,true);}).join(''):'')+ring.map((p,i)=>dot(p,`data-corner="${i}"`)).join(''):'')+
       (pulled?`<path pointer-events="none" d="${path(pulled)}" fill="#8a523622" stroke="#8a5236" stroke-width="${2*u}"/>`:drawing.length?`<g pointer-events="none"><polyline points="${drawing.join(' ')}" fill="#8a523622" stroke="#8a5236" stroke-width="${2*u}"/>${points.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="${5*u}" fill="#fff" stroke="#8a5236" stroke-width="${2*u}"/>`).join('')}</g>`:'');
-    const size=pulled?bounds(pulled):ring?bounds(ring):null, said=size?' · '+((size[2]-size[0])/1000).toFixed(2)+' × '+((size[3]-size[1])/1000).toFixed(2)+' m':'';
+    const size=pulled?bounds(pulled):ring?bounds(ring):null, said=size?' · '+Math.round(size[2]-size[0])+' × '+Math.round(size[3]-size[1])+' mm':'';
     $('ouPrompt').textContent=(tool?tool==='plant'?'Tap where it stands':tool==='gate'?'Tap the edge of the plot':points.length>2?'Tap the next corner, or the first one to finish':points.length?'Tap the next corner':words[tool]+': drag a box, or tap its corners':
       chosen?words[chosen.kind]+(ring?': drag it or its corners'+(mids?'. A small dot adds a corner':''):': drag it'):'Tap something to change it, or choose what to add')+said;
     fields();check();
@@ -160,7 +160,7 @@ function setupOutside(){
   function check(){
     let wrong='';
     if(on){
-      for(const [id,[low,high]] of Object.entries(LIMITS)){const row=$(id+'Row');if(row.hidden||$('ouChosen').hidden&&['ouDepth','ouShallow','ouHigh','ouWide'].includes(id)) continue;const v=$(id).valueAsNumber;if(!(v>=low&&v<=high)) wrong||=$(id).dataset.name+' is from '+low+' to '+high;}
+      for(const [id,[low,high]] of Object.entries(LIMITS)){const row=$(id+'Row');if(row.hidden||$('ouChosen').hidden&&['ouDepth','ouShallow','ouHigh','ouWide'].includes(id)) continue;const v=$(id).valueAsNumber;if(!(v>=low&&v<=high)) wrong||=$(id).dataset.name+' is from '+low+' to '+high+(id==='ouPitch'?' degrees':' mm');}
       wrong||=outsideProblem(o);
     }
     $('ouWrong').textContent=wrong;$('ouSave').disabled=!!wrong;
@@ -192,7 +192,7 @@ function setupOutside(){
     const level=all.floors?.[0]||all;
     outline=level.outline;walls=(level.walls||[]).filter(w=>Array.isArray(w)&&w.length===4).map(w=>boxRing(w));
     o=copy(all.outside||{roof:{type:'hip'}});start=JSON.stringify(all.outside??null);on=!!all.outside;chosen=null;tool=null;points=[];hover=held=null;undone=[];
-    $('ouOn').checked=on;$('ouType').dataset.of='';
+    $('ouOn').checked=on;$('ouType').dataset.of='';$('ouAlone').hidden=!!DATA.studio;
     look();settings();dialog.showModal();dialog.scrollTop=0;paint();
   };
   for(const kind of Object.keys(words)) $('ouDraw-'+kind).onclick=()=>{tool=tool===kind?null:kind;points=[];hover=null;chosen=null;if(tool==='area'||tool==='plant') choices('ouNew',tool==='area'?rules.grounds:rules.plants);if(tool==='area') $('ouNew').value='paving';paint();};

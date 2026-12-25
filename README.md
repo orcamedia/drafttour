@@ -2504,8 +2504,8 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
   3D view opens the roof over the walls around a room that is open to the sky. The tour keeps it on them.
 - Spiral stairs are round, with one post in the middle. Lifts have one door, on the same side on every floor. They
   are not read from drawings or scans. Folding doors can be written with `fold: true`.
-- The garden, the pools and the roof are in the tour and the 3D file. The drawings, the sales plan, the rendered pictures and the editor's own
-  3D view leave them out. A pool lies on the ground, not on a roof terrace, and roofs have no dormers or roof windows.
+- The garden, the pools and the roof are in the tour and the 3D file that a build makes. The drawings, the sales plan, the rendered pictures,
+  the editor's own 3D view, its **Export 3D**, and a tour made by an editor page without Studio leave them out. A pool lies on the ground, not on a roof terrace, and roofs have no dormers or roof windows.
 - The sales plan is drawn from above with flat symbols and plain colours. It is not a rendered picture: a 3D model is
   shown as the symbol of its kind, and a material as its colour.
 - In CAD, stretching a dimension updates the mm but not the feet and inches. Change `plan.yaml` and rebuild instead.
