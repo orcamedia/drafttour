@@ -4,12 +4,19 @@ A plan may give each of these an id, such as `id: door-4k9x2m`. It is the object
 it later: a comment, a hotspot, the same object in another design option. Where it stands in its list says nothing: lists
 get reordered and shortened. Studio writes ids when it saves; a plan written by hand may leave them out or choose its own.
 
-`schema` at the top of a plan says which format it is written in. 1 is a plan without it, 2 has ids for
-walls, doors and windows, 3 also for partitions, furniture and rooms.
+`schema` at the top of a plan says which format it is written in. A plan without it is version 1. Each new setting, or new value
+of one, needs a new version here and in editor/ids.js, so that an older DraftTour asks for an update when it meets
+such a plan. tools/format.py keeps a record of what a plan may say, and the tests compare it.
 """
 import re
 
-SCHEMA = 3
+VERSIONS = {
+    1: 'plans without a version',
+    2: 'ids for walls, doors and windows',
+    3: 'ids for partitions, furniture and rooms',
+    4: 'outside: the roof, the garden and pools',
+}
+SCHEMA = max(VERSIONS)
 KINDS = ('walls', 'doors', 'windows', 'partitions', 'items', 'rooms')   # the lists whose entries can have an id
 ID = re.compile(r'[a-z0-9][a-z0-9_-]{0,39}')
 

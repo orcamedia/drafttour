@@ -977,7 +977,7 @@ A plan without ids gets them when the editor opens it. They are written when you
 on they stay. Ids change nothing in the tour: that of a plan with ids is the same file, byte for byte. Only the
 [review page](#client-review) has them, to know what a comment is about.
 
-    schema: 3
+    schema: 4
     walls:
       - {at: [0, 0, 8000, 150], id: wall-7h6id6}
       - {path: [[4950, 150], [4950, 5850]], thickness: 100, bow: -900, id: wall-umfg3d}
@@ -994,8 +994,12 @@ or `_`, starting with a letter or a digit. If two objects have the same id, as a
 copy without an id of its own. The build says which one, and Studio gives it an id when it saves.
 
 `schema` is the version of the plan's format. A plan without it is version 1 and opens as before. Version 2 has ids for walls, doors and
-windows, version 3 for partitions, furniture and rooms too. A plan
-saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it.
+windows, version 3 for partitions, furniture and rooms too, and version 4 can have a roof, a garden and pools under `outside`. A plan
+saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
+version it knows, so people who share a project should update together.
+
+If you add a setting to the code, or a value to one, give the format a new version: a line in `VERSIONS` in `drafttour/ids.py` and the same
+number in `drafttour/editor/ids.js`. Then run `python tools/format.py --write`. A test stops a change without one.
 
 ### Draw straight on the plan
 
