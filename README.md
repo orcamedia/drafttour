@@ -2282,9 +2282,38 @@ plan it was given for: after a change to the plan, the page says that it was for
 The review page is not protected: anyone who has the file or its link can see the plan and write comments. If that matters,
 host it behind a password. The name is what the client typed, not a checked identity or a legal signature.
 
+## Take the model to Blender or SketchUp
+
+The finished model can be saved as one **GLB** file (binary glTF 2.0). Blender opens it with **File → Import → glTF 2.0**,
+SketchUp with **File → Import**, and most other 3D programs and viewers read it too.
+
+- In the editor, press **Export 3D ↓** in the header. The browser saves `<name>-model.glb` with your latest edits.
+  Nothing has to be installed for it.
+- From the command line:
+
+      .venv/bin/python build.py acme-house --glb
+
+  writes `output/<name>-model.glb` beside the tour. This way needs Node.js, as room images do.
+
+What is in the file:
+
+- The whole building in metres, with Y up, and every floor at its height.
+- An object for each level. In it are **Walls** (with the doors, window frames, stairs, railings and the finishes on
+  walls), **Glass**, **Floor**, **Ceiling** (with what hangs from it) and **Furniture**. Hide the ceiling to look in.
+- Every piece of furniture as an object of its own, named as in the plan, so that it can be moved, hidden or replaced.
+  A kitchen has an object for each cabinet. A model that stands in the plan several times is stored once.
+- Materials with their colour, how rough they are and how much of a metal. Glass is see-through and lamps glow.
+  Furniture from the library brings its pictures. A finish on a floor, a wall or a ceiling brings one repeat of its
+  pattern in its colour, or your photograph, laid at its real size. Pictures are PNG or JPEG, which every program reads.
+
+The surfaces are those of the tour. What is not in the file: lights and the sun, the light that
+`--bake` works out, room names and dimension lines. Doors stand open, as the plan draws them. Light the model in the
+program that opens it. The command line draws the pattern of a finish as room images have it, and the editor as its own
+3D view has it, so the two files can differ a little in how a pattern looks.
+
 ## What you get, in the project's `output/` folder
 
-**Build files** in Studio makes all of these except the gallery. With `build.py`, some need the option shown.
+**Build files** in Studio makes all of these except the gallery and the 3D model. With `build.py`, some need the option shown.
 
 | File | Use |
 |---|---|
@@ -2299,6 +2328,7 @@ host it behind a password. The name is what the client typed, not a checked iden
 | `<name>-wall-finishes.pdf`, `.png` and `.csv` | For a plan with `wall_finishes`: each finish with its room, heights and area |
 | With several floors | One drawing, sheet and sales plan for each floor, with the floor's name at the end. The schedule covers the whole building |
 | `renders/gallery.html` with `--render` or `--panorama` | Offline gallery alongside PNG stills and 360° JPEGs |
+| `<name>-model.glb` | With `--glb`, or **Export 3D ↓** in the editor: the finished model for Blender, SketchUp and other 3D programs |
 | `<name>-tour.html` | The tour, all in one file. Send it, host it or double-click it. Works offline and asks no other website for anything |
 | `<name>-packet.html` | With `--packet`, a single client presentation with measured plans, areas, furniture, photos, Live 3D and review |
 | `<name>-review.html` | With `--review`: the same tour, plus comment pins and sign-off |
@@ -2366,6 +2396,8 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
   - `symbols.py` has the 2D furniture; `viewer/scene.js` has the 3D furniture (`MAKE`), materials and
     ceiling fittings. A new type needs both
   - `viewer/app.js` is the page itself, `bake/` runs Blender, `vendor/` is the copy of three.js the bake uses (MIT)
+  - `viewer/glb.js` writes the 3D model file from the scene of the tour. `glb/` runs it for `build.py`, and
+    `editor/modelfile.js` for **Export 3D**
   - `library/` has the models of our own that come with the app. The 34 from Poly Haven that come with it too, and models
     beyond this starter set, are kept in [drafttour-assets](https://github.com/drafttour/drafttour-assets) with their credits.
     The [assets skill](.agents/skills/drafttour-assets/SKILL.md) tells an AI agent which model goes where

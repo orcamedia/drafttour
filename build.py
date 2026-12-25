@@ -43,6 +43,7 @@ def main():
     ap.add_argument('--render-width', type=int, default=1280, help='even image width in pixels, 160 to 4096')
     ap.add_argument('--render-samples', type=int, help='rays per pixel for room images. Blender: 128 unless given, up to 4096. Without it: 16, up to 512')
     ap.add_argument('--render-with', choices=['photo', 'quick'], help='photo: Blender draws the room images, the usual choice when it is installed. quick: the renderer that comes along')
+    ap.add_argument('--glb', action='store_true', help='also write the finished 3D model as one GLB file, which Blender, SketchUp and other 3D programs open')
     ap.add_argument('--check', action='store_true', help='open the finished tour and test every room, the walk and the phone layout')
     ap.add_argument('--edit', action='store_true', help='generate an offline visual editor beside the tour')
     ap.add_argument('--packet', action='store_true', help='also write a single client HTML with plans, room views, inventory, live tour and sign-off')
@@ -180,6 +181,12 @@ def main():
     print('  light:', made.light)
     for w in made.warnings:
         print('  check:', w)
+    if a.glb:
+        from drafttour import glb
+        try:
+            glb.write(m, out / f'{stem}-model.glb')
+        except (glb.GlbError, OSError) as error:
+            sys.exit(str(error))
     try:
         problems = check.run(built, out / 'check') if a.check else []
     except check.CheckError as e:
