@@ -76,6 +76,7 @@ function removeLevel(){
   levels[levels.length-1]=last;
   levels.forEach((f,i)=>{if(f.lifts) levels[i]={...f,lifts:f.lifts.map(l=>l.floors>levels.length-i?{...l,floors:levels.length-i}:l)};});
   const doc={...all,floors:levels};
+  if(doc.outside?.pools?.some(p=>p.floor>levels.length)){const {pools,...rest}=doc.outside, left=pools.filter(p=>!(p.floor>levels.length));doc.outside={...rest,...(left.length&&{pools:left})};} // the pools that stood on it go too
   if(doc.tour) doc.tour=doc.tour.filter(name=>!plan.rooms.some(r=>r.name===name));
   commitLevels(doc,models.slice(0,-1),floor-1);
 }

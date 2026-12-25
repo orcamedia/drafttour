@@ -13,7 +13,7 @@ from drafttour import outside
 
 ROOT = Path(__file__).resolve().parents[1]
 EDITOR = ROOT / 'drafttour/editor'
-RULES = dict(roofs=outside.ROOFS, grounds=outside.GROUNDS, forms=outside.FORMS, fences=outside.FENCES, plants=outside.PLANTS, margin=outside.MARGIN, limits=outside.LIMITS, walls=outside.WALLS)
+RULES = dict(roofs=outside.ROOFS, grounds=outside.GROUNDS, forms=outside.FORMS, fences=outside.FENCES, dormers=outside.DORMERS, plants=outside.PLANTS, margin=outside.MARGIN, limits=outside.LIMITS, walls=outside.WALLS)
 shapes = lambda rings: unary_union([Polygon(a, holes).buffer(0) for a, *holes in rings])     # rounded to a tenth of a millimetre, a curve can touch itself
 polys = lambda g: [[[list(p) for p in r.coords[:-1]] for r in (q.exterior, *q.interiors)] for q in outside.flat(g)]
 

@@ -117,6 +117,11 @@ function onSlope(faces,at,wide,up,what){                            // what stan
   if(regionArea(cutRegion([[foot]],[k.shape]))>1e4) throw Error(what+': it does not fit on this slope. Move it '+(front===0?'down the slope':'to the middle of the slope')+', or make it smaller');
   return [foot,{at:at.map(tenth),down:down.map(v=>+v.toFixed(7)),tan:+tan.toFixed(7),z:tenth(h+x*at[0]+d*at[1]),width:wide}];
 }
+function roofFoot(faces,kind,q,name){                              // kind: dormer or window. What it covers of the roof, seen from above
+  if(kind==='window'){const l=q.length??1180;return onSlope(faces,q.at,q.width??780,tan=>[l/2/Math.hypot(1,tan),-l/2/Math.hypot(1,tan)],name);}
+  const w=q.width??1800;return onSlope(faces,q.at,w,tan=>[((q.height??1400)+dormerRise(q,tan))/tan,0],name);
+}
+const dormerRise=(q,tan)=>(q.type||'gable')==='gable'?(q.width??1800)/2*Math.min(tan,1):0;
 function roofOpenings(o,faces){
   const feet=[], dormers=[], windows=[], add=(name,foot)=>{
     const over=feet.find(f=>regionArea(sharedRegion([[f.foot]],[[foot]]))>1e4);
@@ -124,13 +129,12 @@ function roofOpenings(o,faces){
     feet.push({name,foot});
   };
   (o.dormers||[]).forEach((q,i)=>{
-    const w=q.width??1800, height=q.height??1400, type=q.type||'gable', name='dormer '+(i+1), rise=tan=>type==='gable'?w/2*Math.min(tan,1):0;
-    const [foot,d]=onSlope(faces,q.at,w,tan=>[(height+rise(tan))/tan,0],name);
-    add(name,foot);dormers.push({...d,type,height,rise:tenth(rise(d.tan))});
+    const name='dormer '+(i+1), [foot,d]=roofFoot(faces,'dormer',q,name);
+    add(name,foot);dormers.push({...d,type:q.type||'gable',height:q.height??1400,rise:tenth(dormerRise(q,d.tan))});
   });
   (o.windows||[]).forEach((q,i)=>{
-    const length=q.length??1180, name='roof window '+(i+1), [foot,d]=onSlope(faces,q.at,q.width??780,tan=>[length/2/Math.hypot(1,tan),-length/2/Math.hypot(1,tan)],name);
-    add(name,foot);windows.push({...d,length});
+    const name='roof window '+(i+1), [foot,d]=roofFoot(faces,'window',q,name);
+    add(name,foot);windows.push({...d,length:q.length??1180});
   });
   return {dormers,windows};
 }
@@ -157,11 +161,11 @@ function roofShape(given,shell,covered,base){
     ...(parapet&&{parapet:{polys:regionRound(cutRegion(total,[growRegion(total,-150)])),height:parapet}}),top:Math.round(base+high+parapet)};
 }
 function poolShape(p){                                              // the basin, as pool() in outside.py
-  const ring=poolRing(p), depth=p.depth??(p.floor?1000:1500), shallow=p.shallow??depth, [x,d]=OUTWAY[outsideDeep(p)], reach=ring.map(q=>x*q[0]+d*q[1]), low=Math.min(...reach), k=(depth-shallow)/(Math.max(...reach)-low);
+  const ring=poolRing(p), depth=poolDepth(p), shallow=p.shallow??depth, [x,d]=OUTWAY[outsideDeep(p)], reach=ring.map(q=>x*q[0]+d*q[1]), low=Math.min(...reach), k=(depth-shallow)/(Math.max(...reach)-low);
   const wide=p.edge??300, water=[[leftTurning(ring)]], rim=wide?growRegion(water,wide,(p.form||'rectangle')!=='rectangle'):water;
   return {water,rim,data:{water:regionRound(water),plane:[+(-shallow+k*low).toFixed(2),+(-k*x).toFixed(7),+(-k*d).toFixed(7)],depth:[shallow,depth],color:p.color||'#4fb6c9',edge:wide?regionRound(cutRegion(rim,[water])):[]}};
 }
-// Everything around the building. floors: of each, from below, { shell, covered, outdoor: regions, y, ceil }. ground: { doors: [{ ring, outside, v, turn, wide }], blocks: [box or ring], start }
+// Everything around the building. Without a ground there is no steps, grid or place. floors: of each, from below, { shell, covered, outdoor: regions, y, ceil }. ground: { doors: [{ ring, outside, v, turn, wide }], blocks: [box or ring], start }
 function outsideShapes(o,floors,ground){
   const drop=o.drop??150, building=floors[0].shell, shell=building[0][0], plot=[[leftTurning(outsidePlot(o,shell))]], top=floors.at(-1), rules=DATA.outsideRules, name=o.name||'Garden';
   const roof=roofShape(o.roof,top.shell,top.covered,top.y+top.ceil), pools=[], raised=[], wet=[];
@@ -196,7 +200,7 @@ function outsideShapes(o,floors,ground){
   const plants=(o.plants||[]).map(q=>{const [,usual,r]=rules.plants[q.type], h=q.height??usual;stuck.push({spot:q.at,r:r*(q.type==='shrub'?h/usual:1)});return {type:q.type,x:q.at[0],d:q.at[1],h};});
 
   const steps=[], n=Math.ceil(drop/200)-1;                         // in front of an outer door when the ground lies lower than one can step
-  for(const k of n>0?ground.doors:[]){
+  for(const k of n>0&&ground?ground.doors:[]){
     const c=[0,1].map(i=>k.ring.reduce((s,p)=>s+p[i],0)/k.ring.length);
     if(edgeDistance(shell,c)>400) continue;
     for(let i=0;i<n;i++){
@@ -204,12 +208,13 @@ function outsideShapes(o,floors,ground){
       if(regionArea(tread)>1e4) steps.push({polys:regionRound(tread),height:tenth(drop*(n-i)/(n+1))});
     }
   }
-  const walk=gardenGrid(plot,building,[...ground.blocks,...stuck],ground.start), {grid,cells,seen}=walk, places=[];
+  const walk=ground&&gardenGrid(plot,building,[...ground.blocks,...stuck],ground.start), {grid,cells,seen}=walk||{}, places=[];
 
   // the places that the tour can show, each with a free place to stand
   const centre=r=>{let s=0,x=0,y=0;for(let i=0,j=r.length-1;i<r.length;j=i++){const k=r[j][0]*r[i][1]-r[i][0]*r[j][1];s+=k;x+=(r[j][0]+r[i][0])*k;y+=(r[j][1]+r[i][1])*k;}return [x/3/s,y/3/s];};
   const [ba,bb,bc,bd]=bounds(shell), middle=centre(shell), away=growRegion(building,300,true);
   const add=(name,shape,near,room,look,around)=>{
+    if(!ground) return;
     const spot=nearestCell(grid,cells,seen,near,(x,y)=>room(x,y)&&!regionHas(away,x,y));
     if(!spot) return;
     const big=widest(shape), [a,b,c,d]=bounds(shape.flatMap(p=>p[0])), own=centre(big[0]), pin=around!=='yard'&&regionHas([big],...own)?own:innerPoint(around==='yard'?[widest(cutRegion([big],wet))]:[big]);
@@ -219,7 +224,7 @@ function outsideShapes(o,floors,ground){
   const corner=[(ex>0?bc:ex<0?ba:bc)+ex*ev*.8,(ey>0?bd:ey<0?bb:bd)+ey*ev*.8], rims=pools.map(p=>[widest(mixRegions([growRegion(p.water,2500,true),plot,building],has=>has(0)&&has(1)&&!has(2)))]);
   if(regionArea(yard)>1e6){
     const named=areas.filter(q=>q.name).map(q=>q.shape), own=(x,y)=>regionHas(plot,x,y)&&![...rims,...named].some(r=>regionHas(r,x,y));
-    const any=nearestCell(grid,cells,seen,corner,(x,y)=>own(x,y)&&!regionHas(away,x,y));
+    const any=ground&&nearestCell(grid,cells,seen,corner,(x,y)=>own(x,y)&&!regionHas(away,x,y));
     add(String(name),yard,corner,any?own:(x,y)=>regionHas(plot,x,y),middle,'yard');
   }
   pools.forEach((p,i)=>{const e=p.water[0][0].reduce((a,b)=>Math.hypot(b[0]-middle[0],b[1]-middle[1])>Math.hypot(a[0]-middle[0],a[1]-middle[1])?b:a);add(p.data.name,p.water,e,(x,y)=>regionHas(rims[i],x,y),centre(p.water[0][0]),rims[i]);});

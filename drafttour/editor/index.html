@@ -119,7 +119,7 @@ footer{min-height:0;font-size:10px}aside{padding:10px}}
 #walkUI button,#walkUI select{pointer-events:auto;margin:0;font-size:13px;box-shadow:0 2px 7px var(--sand-11-s25)}
 #jump{max-width:180px;flex:1}
 #stage>#modelInk{pointer-events:none;overflow:hidden}
-#wallUI{pointer-events:none;padding:10px;height:auto!important}#wallUI .walkTop{flex-wrap:nowrap}#wallUI :is(button,select){pointer-events:auto;margin:0;font-size:13px;box-shadow:0 2px 7px var(--sand-11-s25)}
+#wallUI,#modelUI{pointer-events:none;padding:10px;height:auto!important}#wallUI .walkTop{flex-wrap:nowrap}:is(#wallUI,#modelUI) :is(button,select){pointer-events:auto;margin:0;font-size:13px;box-shadow:0 2px 7px var(--sand-11-s25)}
 #wallReady{margin-bottom:10px}#wallList{max-height:38vh;overflow:auto;margin:10px 0}#wallList fieldset{border:0;padding:0;margin:0 0 12px}#wallList legend{font-weight:600;padding:0 0 4px}#wallList label{display:flex;align-items:center;gap:8px;margin:0;min-height:32px}#wallList input{width:auto;margin:0}
 #wallUI select{max-width:200px;flex:1}#wallUI button{flex:none;min-width:34px}
 .wallThing{pointer-events:none}[data-id]:hover>.wallThing{stroke-opacity:1}
@@ -285,7 +285,7 @@ body[data-shows=ft] #cabRows>div,body[data-shows=ft] .cabLabels{grid-template-co
 #salesDialog{width:min(640px,96vw)}#salesDialog h3{margin:16px 0 6px}#salesDialog .check{display:flex;align-items:center;gap:8px;margin:4px 0 8px}#salesDialog input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;flex:none}#spNorthRow{display:flex;align-items:center;gap:16px}#spNorthRow[hidden],#spKey[hidden]{display:none}#spDial{width:84px;height:84px;flex:none;cursor:grab;touch-action:none}
 #spBoard{display:block;width:100%;height:min(300px,42dvh);background:var(--sand-98);border:1px solid var(--sand-85);border-radius:8px;touch-action:none;margin:8px 0}#spTools,#spMore{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#spTools button[aria-pressed=true]{background:var(--sand-93);border-color:var(--sand-11)}#spPrompt{color:var(--sand-11);font-weight:600}#spWrong{color:var(--hue-9b3d00);min-height:1.3em}
 #outsideDialog{width:min(900px,96vw)}#outsideDialog h3{margin:16px 0 6px}#outsideDialog [hidden]{display:none!important}#outsideDialog .check{display:flex;align-items:center;gap:8px;margin:4px 0 8px}#outsideDialog input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;flex:none;accent-color:var(--ink)}#outsideDialog input[type=color]{padding:3px;height:38px}
-.ouGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;align-items:end}#ouBoard{display:block;width:100%;height:min(420px,48dvh);background:#f6f4ef;border:1px solid var(--sand-85);border-radius:8px;touch-action:none;margin:8px 0;color-scheme:light}#ouTools{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}#ouMore{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#ouTools button[aria-pressed=true]{background:var(--sand-93);border-color:var(--sand-11)}#ouPrompt{color:var(--sand-11);font-weight:600}#ouWrong{color:var(--hue-9b3d00);min-height:1.3em}@media(max-width:560px){#ouTools{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.ouGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;align-items:end}#ouBoard{display:block;width:100%;height:min(420px,48dvh);background:#f6f4ef;border:1px solid var(--sand-85);border-radius:8px;touch-action:none;margin:8px 0;color-scheme:light}#ouTools{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}#ouMore{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#ouTools button[aria-pressed=true]{background:var(--sand-93);border-color:var(--sand-11)}#ouPrompt{color:var(--sand-11);font-weight:600}#ouWrong{color:var(--hue-9b3d00);min-height:1.3em}@media(max-width:560px){#ouTools{grid-template-columns:repeat(3,minmax(0,1fr))}}
 #costDialog{width:min(670px,96vw);padding:0;font-variant-numeric:tabular-nums}
 #costHead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;position:sticky;top:0;background:var(--sand-11);color:var(--sand-100);padding:16px}
 #costHead h2{margin:0;font-size:16px}
@@ -930,6 +930,7 @@ main #rail button{width:100%}
 <svg id="modelInk" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:none"></svg>
 <svg id="wallDrawing" xmlns="http://www.w3.org/2000/svg" aria-label="One wall from the front" style="display:none"></svg>
 <svg id="pieceGhost" hidden aria-hidden="true"></svg>
+<div id="modelUI" hidden><div class="walkTop" role="group" aria-label="What the 3D view shows"><button id="justRooms" aria-pressed="true">Rooms</button><button id="fromOutside" aria-pressed="false">From outside</button></div></div>
 <div id="wallUI" hidden><div class="walkTop"><select id="wallRoom" aria-label="Room"></select><button id="wallBefore" aria-label="Wall to the left">‹</button><select id="wallSide" aria-label="Wall"></select><button id="wallAfter" aria-label="Wall to the right">›</button><button id="wallPrint" title="Draw walls with their sizes, to print and for CAD">PDF &amp; CAD</button></div></div>
 <div id="walkUI" hidden>
 <div class="walkTop"><select id="jump" aria-label="Go to room"></select><button id="placeView" aria-pressed="false">Set position</button><select id="viewFor" aria-label="Use this view"></select></div>
@@ -1221,16 +1222,17 @@ main #rail button{width:100%}
 </dialog>
 <dialog id="outsideDialog" aria-labelledby="outsideTitle">
 <h2 id="outsideTitle">Outside</h2>
-<p>The roof, the garden and the pools around the building. The tour gets an <b>Outside</b> view, and visitors can walk into the garden.<span id="ouAlone" hidden> This page alone cannot draw it: build the plan with Studio or <b>build.py</b>.</span></p>
+<p>The roof, the garden and the pools around the building. The tour gets an <b>Outside</b> view, and visitors can walk into the garden.</p>
 <label class="check"><input id="ouOn" type="checkbox"> Show the building from outside</label>
 <div id="ouBody">
-<h3>Garden</h3>
-<div id="ouTools"><button id="ouDraw-plot" type="button" aria-pressed="false">Plot</button><button id="ouDraw-area" type="button" aria-pressed="false">Ground</button><button id="ouDraw-pool" type="button" aria-pressed="false">Pool</button><button id="ouDraw-plant" type="button" aria-pressed="false">Plant</button><button id="ouDraw-gate" type="button" aria-pressed="false">Gate</button></div>
+<h3>Garden and roof</h3>
+<div id="ouTools"><button id="ouDraw-plot" type="button" aria-pressed="false">Plot</button><button id="ouDraw-area" type="button" aria-pressed="false">Ground</button><button id="ouDraw-pool" type="button" aria-pressed="false">Pool</button><button id="ouDraw-plant" type="button" aria-pressed="false">Plant</button><button id="ouDraw-gate" type="button" aria-pressed="false">Gate</button><button id="ouDraw-dormer" type="button" aria-pressed="false">Dormer</button><button id="ouDraw-window" type="button" aria-pressed="false">Roof window</button></div>
 <label id="ouNewRow" hidden>Kind<select id="ouNew"></select></label>
 <svg id="ouBoard" tabindex="0" role="application" aria-label="Plan of the garden"></svg>
 <p id="ouPrompt" role="status"></p>
 <div id="ouChosen" class="ouGrid" hidden>
 <label id="ouTypeRow">Kind<select id="ouType"></select></label>
+<label id="ouFloorRow">Stands<select id="ouFloor"></select></label>
 <label id="ouFormRow">Form<select id="ouForm"></select></label>
 <label id="ouWaistRow">Waist<select id="ouWaist"><option value="up">Top</option><option value="down">Bottom</option><option value="left">Left</option><option value="right">Right</option></select></label>
 <label id="ouNameRow">Name<input id="ouName" maxlength="60"></label>
@@ -1238,6 +1240,7 @@ main #rail button{width:100%}
 <label id="ouShallowRow">Shallow end (mm)<input id="ouShallow" data-name="The shallow end" type="number" data-mm step="50"></label>
 <label id="ouHighRow">Height (mm)<input id="ouHigh" data-name="The height" type="number" data-mm step="100"></label>
 <label id="ouWideRow">Width (mm)<input id="ouWide" data-name="The width" type="number" data-mm step="100"></label>
+<label id="ouLongRow">Length (mm)<input id="ouLong" data-name="The length" type="number" data-mm step="10"></label>
 </div>
 <div id="ouMore"><button id="ouUndo" type="button">Undo</button><button id="ouDelete" type="button">Delete</button></div>
 <div class="ouGrid">
