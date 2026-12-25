@@ -2,23 +2,28 @@
 // Places are [u, z, v] in mm: along the wall from its left end, above the floor, and out of the wall towards the eye.
 const WALL_LINES={pixel:4,behind:-300,sharp:.82,step:25,least:6,gap:12};    // sharp: the cosine between two faces that make an edge. step: a jump in depth that makes an outline.
 // gap: the widest gap between two fronts that is drawn as one line
-// scene: a THREE scene in metres. w: a wall as in wallSides. Returns {outline, detail}: lists of [u, z, u, z]
+// scene: a THREE scene in metres. w: a wall as in wallSides, or one laid flat as in curvedSides. Returns {outline, detail}: lists of [u, z, u, z]
 function wallLines(scene,w,high,deep){
-  const {pixel,behind,sharp,step,least}=WALL_LINES,px=Math.max(pixel,w.long/3000),wide=Math.ceil(w.long/px)+1,tall=Math.ceil(high/px)+1;
+  const {pixel,behind,sharp,step,least}=WALL_LINES,px=Math.max(w.flat?pixel/2:pixel,w.long/3000),wide=Math.ceil(w.long/px)+1,tall=Math.ceil(high/px)+1;
   const depth=new Float32Array(wide*tall).fill(-1e9),face=new Int32Array(wide*tall),faces=[[0,0,1,-1]],meshes=[];
   scene.updateMatrixWorld?.(true);
   scene.traverse(o=>{
     if(!o.isMesh||!o.material?.isMeshStandardMaterial||o.material.transparent) return;
     const p=o.geometry.attributes.position,index=o.geometry.index?.array,m=o.matrixWorld.elements,at=new Float64Array(p.count*3);
     for(let i=0;i<p.count;i++){
-      const a=p.getX(i),b=p.getY(i),c=p.getZ(i),x=(m[0]*a+m[4]*b+m[8]*c+m[12])*1000-w.a[0],y=(m[1]*a+m[5]*b+m[9]*c+m[13])*1000,d=(m[2]*a+m[6]*b+m[10]*c+m[14])*1000-w.a[1];
+      const a=p.getX(i),b=p.getY(i),c=p.getZ(i);
+      if(w.flat){
+        const [u,v]=w.flat((m[0]*a+m[4]*b+m[8]*c+m[12])*1000,(m[2]*a+m[6]*b+m[10]*c+m[14])*1000);
+        at[3*i]=u;at[3*i+1]=(m[1]*a+m[5]*b+m[9]*c+m[13])*1000;at[3*i+2]=v;continue;
+      }
+      const x=(m[0]*a+m[4]*b+m[8]*c+m[12])*1000-w.a[0],y=(m[1]*a+m[5]*b+m[9]*c+m[13])*1000,d=(m[2]*a+m[6]*b+m[10]*c+m[14])*1000-w.a[1];
       at[3*i]=x*w.along[0]+d*w.along[1];at[3*i+1]=y;at[3*i+2]=x*w.into[0]+d*w.into[1]-w.off;
     }
     const all=index||Uint32Array.from({length:p.count},(_,i)=>i),keep=[];
     for(let k=0;k+2<all.length;k+=3){
       const t=[all[k],all[k+1],all[k+2]],span=n=>[Math.min(at[3*t[0]+n],at[3*t[1]+n],at[3*t[2]+n]),Math.max(at[3*t[0]+n],at[3*t[1]+n],at[3*t[2]+n])];
       const [u0,u1]=span(0),[z0,z1]=span(1),[v0,v1]=span(2);
-      if(u1>=0&&u0<=w.long&&z1>=0&&z0<=high&&v1>=behind&&v0<=deep) keep.push(...t);
+      if(u1>=0&&u0<=w.long&&z1>=0&&z0<=high&&v1>=behind&&v0<=deep&&!(u1-u0>w.wide)) keep.push(...t);
     }
     if(keep.length) meshes.push({at,keep,color:o.material.color.getHex()});
   });
