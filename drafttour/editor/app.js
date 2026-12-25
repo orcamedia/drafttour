@@ -917,6 +917,7 @@ setupImport();
 setupRoomScan();
 setupTours();
 setupSave();
+setupVersions();
 setupBuild();
 setupDetails();
 setupPhotos();

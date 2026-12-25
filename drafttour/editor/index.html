@@ -246,6 +246,9 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #tvView{margin:8px 0;border-radius:12px;overflow:hidden;background:var(--hue-f5f6ef)}#tvView svg{display:block;width:100%;height:clamp(120px,30dvh,280px)}
 #tvDialog .check{display:flex;align-items:center;gap:8px}#tvDialog input[type=checkbox]{width:18px;min-height:18px;height:18px;accent-color:var(--sand-11)}#tvColours{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}#tvColours input{padding:3px}@media(max-width:520px){#tvColours{grid-template-columns:repeat(3,minmax(0,1fr))}}
 #tvInfo,#tvError{font-size:13px;margin:6px 0;color:var(--sand-11)}#tvError{color:var(--hue-a7352b)}#tvApply{background:var(--sand-11);color:var(--sand-100)}#tvActions{position:sticky;bottom:0;background:var(--sand-100);padding:12px 0 4px}#tvActions button{min-height:44px}
+#versionsDialog{width:min(620px,96vw)}#versionsDialog h2{margin:0 0 8px}#versionsList{list-style:none;margin:0;padding:0}#versionsList li{display:grid;grid-template-columns:112px minmax(0,1fr) auto;gap:14px;align-items:center;padding:10px 0;border-top:1px solid var(--sand-91)}
+#versionsList svg{display:block;width:112px;height:80px;padding:6px;border-radius:8px;background:var(--sand-95);color-scheme:light}#versionsList b,#versionsList small{display:block}#versionsList small{margin-top:3px;color:var(--sand-35);line-height:1.4}
+#versionsActions{position:sticky;bottom:0;background:var(--sand-100);padding-top:12px}#versionsActions button{min-height:44px;width:100%}@media(max-width:520px){#versionsList li{grid-template-columns:84px minmax(0,1fr)}#versionsList svg{width:84px;height:64px}#versionsList li button{grid-column:1/-1}}
 #cabDialog{width:min(590px,96vw);--pad:clamp(12px,4vw,24px);padding:var(--pad)}
 #cabView{background:var(--sand-95);border-radius:10px;padding:10px}
 #cabView{display:flex;gap:12px}#cabView svg+svg{flex:0 0 32%}#cabView svg{display:block;flex:1;min-width:0;height:clamp(98px,20dvh,180px)}
@@ -822,6 +825,9 @@ main #rail button{width:100%}
 <ul id="jobProblems" hidden></ul>
 <div id="jobGallery" class="row" hidden><a id="openGallery" target="_blank" rel="noopener">Open gallery ↗</a><a id="saveGallery" download="room-views.html">Save gallery</a></div>
 <div class="row"><button id="jobBuild" hidden>Build files</button><button id="closeJob">Close</button><button id="jobStop" hidden>Stop</button></div></dialog>
+<dialog id="versionsDialog" aria-labelledby="versionsTitle"><h2 id="versionsTitle">Earlier versions</h2>
+<p id="versionsStatus" role="status"></p><ul id="versionsList"></ul>
+<div id="versionsActions"><button type="button" id="closeVersions">Close</button></div></dialog>
 <dialog id="seatDialog" aria-labelledby="seatHeading">
 <h2 id="seatHeading"></h2><p id="seatText"></p>
 <div class="row"><button id="closeSeat">Just look</button><button id="seatTake">Take over</button><button id="seatReload">Reload</button></div></dialog>
@@ -1026,6 +1032,7 @@ main #rail button{width:100%}
 <button id="openDetails" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8.5L19 7.5V21H6zM14.5 3v4.5H19M9 12.5h7M9 16.5h7"/></svg>Project details <span>Name, date, firm</span></button>
 <button id="openPhotos" aria-haspopup="dialog" hidden><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5h17v14h-17zM3.5 16l5-5 4 4 3-3 5 5M15.5 9.2h.01"/></svg>Client photos <span>For the packet</span></button>
 <button id="openSales" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 4h17v16h-17zM3.5 13h8v7M11.5 4v5M16.5 15.5l-1.6 2.2h3.2zM16.5 15.5v-3"/></svg>Sales plan <span id="salesBadge"></span></button>
+<button id="openVersions" aria-haspopup="dialog" hidden><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5M4 4v4.5h4.5M12 7.5V12l3 2"/></svg>Earlier versions <span>Go back</span></button>
 <button id="openCosts" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>Project estimate <span id="costBadge"></span></button>
 <details id="commentsPanel"><summary><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg>Client comments <span id="commentsBadge"></span></summary>
 <p id="commentsState" role="status"></p>
