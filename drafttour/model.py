@@ -203,7 +203,7 @@ def parse_design(raw, path, home=None):
     m.warnings += copies
     # A library fixture starts off unless the plan already specifies an intensity.
     # All floors share the switch. Older plans keep their existing lighting.
-    if 'lamps' not in m.lighting and any(models.LIBRARY.get(i.model, {}).get('lampWatts')
+    if 'lamps' not in m.lighting and any(models.entry(i.model).get('lampWatts')
                                          for f in m.floors for i in f.items):
         for floor in m.floors:
             floor.lighting = dict(floor.lighting, lamps=0)
@@ -779,7 +779,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             elif sx < .9 and 'mattress' in models.LIBRARY.get(str(o['model']), {}) and 'past' not in opts: warn.append(f'{w} ({t}): {o["model"]} is {real[0]} wide with its covers, so it is made smaller to fit a place {wide:g} wide. Write at: [x, d] of its middle to keep the real size' + models.better(str(o['model']), wide))
             hangs = models.entry(str(o['model'])).get('hangs')
             if hangs and 'above_floor' not in o: opts['above_floor'] = hangs if hangs != 'ceiling' else round(m.ceiling - (tall := o.get('height') or got['size'][1] * (sx * sz) ** .5), 1)
-            stands = models.LIBRARY.get(str(o['model']), {}).get('lampAt')      # a lamp that stands: its light leaves under its bulb, this far above its foot
+            stands = models.entry(str(o['model'])).get('lampAt')      # a lamp that stands: its light leaves under its bulb, this far above its foot
             if stands: opts['lampAt'] = round(stands * (o['height'] / got['size'][1] if o.get('height') else (sx * sz) ** .5), 1)
             if got['triangles'] > models.HEAVY: warn.append(f'{w} ({t}): {o["model"]} has {got["triangles"]} triangles, which is slow on phones and headsets. Make it lighter with drafttour/library/shrink.py')
         if row:

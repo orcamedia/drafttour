@@ -127,13 +127,13 @@ def find(name, home):
 def read(path, fine=False):
     if isinstance(path, dict): return path  # validated embedded model
     s = path.stat()
-    return _read(path, s.st_mtime_ns, s.st_size, fine)
+    own = LIBRARY.get(path.stem, {}) if path.parent == HERE or packs.holds(path) else packs.about(path)
+    return _read(path, s.st_mtime_ns, s.st_size, fine, bool(own.get('lampWatts')))
 
 
 @functools.lru_cache(None)
-def _read(path, changed, size, fine=False):
+def _read(path, changed, size, fine=False, fixture=False):
     try:
-        fixture = (path.parent == HERE or packs.holds(path)) and bool(LIBRARY.get(path.stem, {}).get('lampWatts'))
         return unpack(path.read_bytes(), fixture=fixture, fine=fine)
     except ModelError as e:
         raise ModelError(f'{path.name}: {e}')
