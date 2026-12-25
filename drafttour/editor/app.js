@@ -245,6 +245,7 @@ function refresh(){
   settleDoors();
   if(materialsOpen) syncMaterials();
   if(lightingOpen) syncLighting();
+  if(checkOpen) checkSoon();
   historyButtons();
   $('referenceTools').hidden=!isRaster(plan.reference?.image);
   $('trace').classList.toggle('active',tracing);
@@ -345,6 +346,7 @@ function draw(){
     (layer==='rooms'?'':plan.rooms.map(r=>label(...roomCentre(r),r.name)).join(''))+(layer==='dimensions'?'':notesInk())+
     (measuring?measureOverlay():label(X/2,-span*.034,lengthText(X))+label(-span*.059,Y/2,lengthText(Y)))+
     (o?`<rect pointer-events="none" transform="rotate(${o.obj.angle||0} ${o.x+o.w/2} ${o.y+o.h/2})" x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="#b98a6c33" stroke="#8a5236" stroke-width="3" vector-effect="non-scaling-stroke"/>`+shapeHandles(o):'')+groupInk(together)+reviewPins();
+  if(checkOpen) drawing.insertAdjacentHTML('beforeend',layoutInk());
   if(ruler){
     drawing.insertAdjacentHTML('beforeend','<g id="rulerInk" pointer-events="none"></g>');
     rulerPaint();
@@ -378,6 +380,8 @@ drawing.onpointerdown=e=>{
   if(structTool&&layer==='structure') return structPick(e);
   if(ruler)return rulerPick(e);
   if(directTool) return directPick(e);
+  const spot=checkOpen&&e.target.closest?.('[data-finding]');
+  if(spot) return showFinding(+spot.dataset.finding,false);
   const pin=review&&e.target.closest?.('[data-comment]');
   if(pin) return showComment(+pin.dataset.comment);
   const handle=e.target.dataset?.handle, hit=handle?'':e.target.closest('[data-id]')?.dataset.id||'';
@@ -844,6 +848,7 @@ window.addEventListener('resize',()=>{if(canvas.hidden||walking) draw();if(!canv
 window.addEventListener('keydown',e=>{
   if($('saveDialog').open||$('renderDialog').open||$('tourDialog').open||$('importDialog').open) return;
   if(floorsOpen&&e.key==='Escape'){showLevels(false);return;}
+  if(checkOpen&&e.key==='Escape'&&!drag&&!selected){showLayoutCheck(false);return;}
   if(lightingOpen&&e.key==='Escape'){showLighting(false);return;}
   if(materialsOpen&&e.key==='Escape'){showMaterials(false);return;}
   if(libraryOpen){
@@ -932,6 +937,7 @@ setupTours();
 setupMirror();
 setupSave();
 setupVersions();
+setupLayoutCheck();
 setupBuild();
 setupDetails();
 setupPhotos();

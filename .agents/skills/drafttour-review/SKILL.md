@@ -15,10 +15,13 @@ The script measures; you judge. Report numbers from the script and never estimat
 It prints the findings, most serious first, and saves a picture and a JSON file. In the picture green floor is at least as wide as the target for a route, yellow at least the minimum and red narrower, with everyone on their seat. The numbers are those of the printed list. Look at the picture before you write about it.
 
 - `--visitors "Board room"` names the rooms that guests go to. Without it, rooms with meeting, conference or board in their name.
+- `--judge home` or `--judge work` chooses the targets when the script takes the plan for the wrong kind.
 - `--home DIR` finds the models when a copy of the plan lies outside its project.
 - `--targets my.yaml` replaces targets, for example `route: {low: 1000, good: 1500}`. Use it when the user or a local rule gives other numbers.
 
-A plan with a bed is judged as a home, with smaller targets.
+A plan with a bed, or with rooms of a home and no more than two desks, is judged as a home, with smaller targets.
+
+Under each finding stands what would help, and at the end what is in order. The user sees the same list in Studio, under **Check the layout**, and can fix things there while it measures again. Tell them so when they have Studio.
 
 ## What the targets are
 
@@ -29,7 +32,7 @@ A plan with a bed is judged as a home, with smaller targets.
 | Free circle in a toilet | 1500 mm | a common wheelchair turning space |
 | Longest walk with one way out | 18 m | Approved Document B volume 2, table 2.1, offices, one direction |
 | Floor for each desk | 6 sq m | the same, table D1: a factor for counting people, not a comfort rule |
-| Behind a desk, past seated people, in front of cupboards, distance to a window | see `TARGETS` | planning practice. Published guides differ |
+| Behind a desk, past seated people, in front of cupboards, distance to a window | see `TARGETS` in `drafttour/layoutcheck.py` | planning practice. Published guides differ |
 
 These are guidance, not the law of the place where the building stands. Say so, and ask for a local architect or the fire authority wherever a finding is about escape or access. Never write that a layout complies.
 

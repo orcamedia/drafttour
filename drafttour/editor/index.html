@@ -246,6 +246,12 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #tvView{margin:8px 0;border-radius:12px;overflow:hidden;background:var(--hue-f5f6ef)}#tvView svg{display:block;width:100%;height:clamp(120px,30dvh,280px)}
 #tvDialog .check{display:flex;align-items:center;gap:8px}#tvDialog input[type=checkbox]{width:18px;min-height:18px;height:18px;accent-color:var(--sand-11)}#tvColours{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}#tvColours input{padding:3px}@media(max-width:520px){#tvColours{grid-template-columns:repeat(3,minmax(0,1fr))}}
 #tvInfo,#tvError{font-size:13px;margin:6px 0;color:var(--sand-11)}#tvError{color:var(--hue-a7352b)}#tvApply{background:var(--sand-11);color:var(--sand-100)}#tvActions{position:sticky;bottom:0;background:var(--sand-100);padding:12px 0 4px}#tvActions button{min-height:44px}
+#layoutPanel>.row{align-items:center}#layoutPanel>.row h2{flex:1;margin:0;font-size:16px;white-space:nowrap}#layoutPanel>.row button{flex:none;width:auto}#layoutPanel h3{margin:16px 0 4px;font-size:12px}#layoutPanel ol,#layoutPanel ul{list-style:none;margin:0;padding:0}#layoutState{font-weight:600;margin:8px 0}#layoutPanel[aria-busy] #layoutState{opacity:.6}
+#layoutList li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:2px 8px;padding:9px 4px;border-top:1px solid var(--sand-91)}#layoutList li[aria-current]{background:var(--sand-93);border-radius:8px}
+#layoutList .pin{width:22px;height:22px;border-radius:50%;color:var(--sand-100);font:700 11px/22px Menlo,monospace;text-align:center}#layoutList li>button:not(.aside){min-height:0;padding:1px 0;border:0;background:none;text-align:left;white-space:normal;font-weight:600;color:var(--sand-11)}
+#layoutList small,#layoutList p,#layoutList .aside{grid-column:2;margin:0;font-size:12px;line-height:1.4;color:var(--sand-35)}#layoutPanel .aside{justify-self:start;min-height:24px;padding:0;border:0;background:none;text-decoration:underline;font-weight:500;font-size:12px;color:var(--sand-35)}
+#layoutPanel details{margin:12px 0}#layoutFine li,#layoutAside li{padding:6px 0;border-top:1px solid var(--sand-91);font-size:13px;line-height:1.4}#layoutAside .aside{display:block}#layoutSizes{display:grid;grid-template-columns:1fr auto;gap:6px 10px;margin:8px 0;font-size:13px}#layoutSizes dd{margin:0;font-weight:600}
+#layoutLegend{display:grid;gap:4px;margin:0 0 12px;font-size:12px}#layoutLegend[hidden]{display:none}#layoutLegend i{display:inline-block;width:14px;height:14px;margin-right:8px;border-radius:3px;vertical-align:-2px}#layoutLegend b{font-weight:500}
 #versionsDialog{width:min(620px,96vw)}#versionsDialog h2{margin:0 0 8px}#versionsList{list-style:none;margin:0;padding:0}#versionsList li{display:grid;grid-template-columns:112px minmax(0,1fr) auto;gap:14px;align-items:center;padding:10px 0;border-top:1px solid var(--sand-91)}
 #versionsList svg{display:block;width:112px;height:80px;padding:6px;border-radius:8px;background:var(--sand-95);color-scheme:light}#versionsList b,#versionsList small{display:block}#versionsList small{margin-top:3px;color:var(--sand-35);line-height:1.4}
 #versionsActions{position:sticky;bottom:0;background:var(--sand-100);padding-top:12px}#versionsActions button{min-height:44px;width:100%}@media(max-width:520px){#versionsList li{grid-template-columns:84px minmax(0,1fr)}#versionsList svg{width:84px;height:64px}#versionsList li button{grid-column:1/-1}}
@@ -950,6 +956,19 @@ main #rail button{width:100%}
 <button id="saveSample">Save a copy</button>
 <button id="resetFinish">Restore original</button>
 </section>
+<section id="layoutPanel" hidden aria-label="Check the layout">
+<div class="row"><h2>Check the layout</h2><button id="closeLayout">Done</button></div>
+<p id="layoutState" role="status"></p>
+<div id="layoutList"></div>
+<details id="layoutFineBox" hidden><summary>In order</summary><ul id="layoutFine"></ul></details>
+<details id="layoutAsideBox" hidden><summary id="layoutAsideTitle">Set aside</summary><ul id="layoutAside"></ul></details>
+<details><summary>Sizes</summary><dl id="layoutSizes"></dl></details>
+<label class="magnet"><input type="checkbox" id="layoutFloor" checked>Colour the floor by room to walk</label>
+<div id="layoutLegend"><span><i style="background:#a9cfa1"></i><b id="layoutGood"></b></span><span><i style="background:#efc468"></i><b id="layoutTight"></b></span><span><i style="background:#e2836f"></i><b id="layoutLow"></b></span></div>
+<label>Judge it as<select id="layoutJudge"><option value="">By what is in it</option><option value="home">A home</option><option value="work">A workplace</option></select></label>
+<label id="layoutVisitorsRow" hidden>Visitors go to<select id="layoutVisitors"></select></label>
+<small>Measured on the plan with everyone on their seat. The targets are planning guidance, not the building rules of your country.</small>
+</section>
 <section id="lightingPanel" hidden aria-label="Lighting">
 <div id="lightHead"><h2>Lighting</h2><button id="closeLighting">Done</button></div>
 <div id="timeOfDay" role="group" aria-label="Time of day">
@@ -1034,6 +1053,7 @@ main #rail button{width:100%}
 </div>
 <div class="group" role="group" aria-labelledby="groupProject"><h3 id="groupProject">Project</h3>
 <button id="openDesigns" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h11v11H4zM9 8V5h11v11h-5"/></svg>Design options <span id="designBadge"></span></button>
+<button id="browseLayout" aria-controls="layoutPanel" aria-expanded="false" hidden><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zM4 10h6M14 4v6M8.5 15.5l2.5 2.5 5-5"/></svg>Check the layout <span id="layoutBadge">→</span></button>
 <button id="openDetails" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8.5L19 7.5V21H6zM14.5 3v4.5H19M9 12.5h7M9 16.5h7"/></svg>Project details <span>Name, date, firm</span></button>
 <button id="openPhotos" aria-haspopup="dialog" hidden><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5h17v14h-17zM3.5 16l5-5 4 4 3-3 5 5M15.5 9.2h.01"/></svg>Client photos <span>For the packet</span></button>
 <button id="openSales" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 4h17v16h-17zM3.5 13h8v7M11.5 4v5M16.5 15.5l-1.6 2.2h3.2zM16.5 15.5v-3"/></svg>Sales plan <span id="salesBadge"></span></button>
