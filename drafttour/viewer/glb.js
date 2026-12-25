@@ -1,7 +1,8 @@
 // The finished model as one GLB file, binary glTF 2.0, which Blender, SketchUp and most 3D programs open. In metres with Y up, as the tour.
 // build.py --glb runs it in Node (glb/export.js), the editor runs it in the page. plan: { name, floors, models }, the floors as the tour has them.
 // kit: build (scene.js) and ownItems, buildThings, roomFloors (things.js). Returns { pictures, pack }. pack(files) gives the bytes of the file. files has
-// for each of pictures its { mime, bytes }, or nothing when it is added later. A picture is { src }, a data URL, or { pattern, color }:
+// for each of pictures its { mime, bytes }, or nothing when it is added later. A picture is { src }, a data URL, with gain how much more red, green and blue
+// light it gives (a glTF file has no colour brighter than its picture), or { pattern, color }:
 // one repeat of a finish in its colour. Each level is an object with Walls, Glass, Floor, Ceiling and Furniture in it, and every piece of
 // furniture is an object of its own, so that a ceiling can be hidden and a chair moved or replaced.
 function tourGlb(T, plan, kit) {
@@ -51,7 +52,7 @@ function tourGlb(T, plan, kit) {
   const skin = (look, k, p, uv) => { const pbr = { baseColorFactor: [...linear(p.c), p.clear || 1], roughnessFactor: p.r ?? 1, metallicFactor: p.m ?? 0 }, m = { name: `${plain(look)} ${k + 1}`, pbrMetallicRoughness: pbr };
     if (p.diffuser) return material({ name: 'lamp shade', pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], roughnessFactor: .75, metallicFactor: 0 }, emissiveFactor: linear('#fff1d9'), doubleSided: true });
     if (uv && p.grain) { pbr.baseColorTexture = texture({ pattern: 'grain', color: '#' + new T.Color(p.c).getHexString() }); pbr.baseColorFactor = [1, 1, 1, 1]; }
-    else if (uv) { if (p.map) pbr.baseColorTexture = texture({ src: p.map }); if (p.rough) pbr.metallicRoughnessTexture = texture({ src: p.rough }); if (p.bump) m.normalTexture = texture({ src: p.bump }); }
+    else if (uv) { if (p.map && p.gain?.some(v => v > 1)) { pbr.baseColorTexture = texture({ src: p.map, gain: p.gain.map(v => +v.toFixed(4)) }); pbr.baseColorFactor = [1, 1, 1, p.clear || 1]; } else if (p.map) pbr.baseColorTexture = texture({ src: p.map }); if (p.rough) pbr.metallicRoughnessTexture = texture({ src: p.rough }); if (p.bump) m.normalTexture = texture({ src: p.bump }); }
     if (p.two || p.clear) m.doubleSided = true; if (p.holes) { m.alphaMode = 'MASK'; m.alphaCutoff = p.holes; } else if (p.clear) m.alphaMode = 'BLEND';
     return material(m); };
 
@@ -133,7 +134,7 @@ function tourGlb(T, plan, kit) {
   const pack = (files = []) => { const out = { ...doc, bufferViews: doc.bufferViews.slice(), images: [] }, tail = []; let end = size;
     pictures.forEach((spec, i) => { const f = files[i]; if (!f) return out.images.push({ extras: spec.src ? {} : spec });
       const pad = -f.bytes.length & 3; tail.push(f.bytes); if (pad) tail.push(new Uint8Array(pad));
-      out.images.push({ mimeType: f.mime, bufferView: out.bufferViews.push({ buffer: 0, byteOffset: end, byteLength: f.bytes.length }) - 1 }); end += f.bytes.length + pad; });
+      out.images.push({ mimeType: f.mime, bufferView: out.bufferViews.push({ buffer: 0, byteOffset: end, byteLength: f.bytes.length }) - 1, ...(f.gain && { extras: { gain: f.gain } }) }); end += f.bytes.length + pad; });
     out.buffers = end ? [{ byteLength: end }] : []; for (const k in out) if (Array.isArray(out[k]) && !out[k].length) delete out[k];
     const text = new TextEncoder().encode(JSON.stringify(out)), gap = -text.length & 3, bytes = new Uint8Array(20 + text.length + gap + (end && 8 + end)), dv = new DataView(bytes.buffer);
     dv.setUint32(0, 0x46546c67, true); dv.setUint32(4, 2, true); dv.setUint32(8, bytes.length, true); dv.setUint32(12, text.length + gap, true); dv.setUint32(16, 0x4e4f534a, true);

@@ -78,10 +78,22 @@ def pattern(kind, color):
     return 'image/jpeg', out.getvalue()
 
 
-def picture(raw):
+def shifted(im, gain):
+    """A picture with this much more red, green and blue light, for a piece in a colour lighter than its own."""
+    im = im.convert('RGBA' if im.mode in ('RGBA', 'LA') or 'transparency' in im.info else 'RGB')
+    v = np.arange(256) / 255
+    light = np.where(v <= .04045, v / 12.92, ((v + .055) / 1.055) ** 2.4)
+    table = [(np.minimum(1, light * g)) for g in gain]
+    seen = [np.where(t <= .0031308, t * 12.92, 1.055 * t ** (1 / 2.4) - .055) for t in table]
+    return im.point([round(float(x) * 255) for t in seen for x in t] + (list(range(256)) if im.mode == 'RGBA' else []))
+
+
+def picture(raw, gain=None):
     """A picture as glTF takes it: PNG and JPEG stay as they are, another kind becomes one of the two."""
     im = Image.open(io.BytesIO(raw))
-    if im.format in ('PNG', 'JPEG'):
+    if gain:
+        im = shifted(im, gain)
+    elif im.format in ('PNG', 'JPEG'):
         return f'image/{im.format.lower()}', raw
     out = io.BytesIO()
     if im.mode in ('RGBA', 'LA') or 'transparency' in im.info:
@@ -106,7 +118,7 @@ def finish(raw):
     for n, i in enumerate(images):
         if 'bufferView' in i:
             v = views[i['bufferView']]
-            mime, data = picture(body[v['byteOffset']:v['byteOffset'] + v['byteLength']])
+            mime, data = picture(body[v['byteOffset']:v['byteOffset'] + v['byteLength']], i.get('extras', {}).get('gain'))
         else:
             mime, data = pattern(i['extras']['pattern'], i['extras']['color'])
         doc['bufferViews'].append(dict(buffer=0, byteOffset=len(out), byteLength=len(data)))

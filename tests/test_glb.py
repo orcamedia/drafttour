@@ -178,6 +178,15 @@ class Glb(unittest.TestCase):
         at = values(doc, body, made['floor of Bedroom']['attributes']['POSITION'])
         np.testing.assert_allclose((at.min(0)[[0, 2]], at.max(0)[[0, 2]]), ((5, 2.5), (7.85, 5.85)), atol=1e-4)
 
+    def test_lighter_than_its_picture(self):
+        """A glTF colour only takes light away, so a piece in a colour lighter than its own gets a picture that is lighter."""
+        im = Image.new('RGB', (4, 4), '#7f5030')
+        self.assertTrue(all(abs(a - b) < 3 for a, b in zip(glb.shifted(im, [4, 1, .5]).getpixel((0, 0)), (237, 80, 32))), glb.shifted(im, [4, 1, .5]).getpixel((0, 0)))
+        self.assertEqual(glb.shifted(Image.new('RGBA', (2, 2), (10, 20, 30, 77)), [1, 1, 1]).getpixel((0, 0)), (10, 20, 30, 77))
+        brown = io.BytesIO(); im.save(brown, 'JPEG')
+        mime, data = glb.picture(brown.getvalue(), [2, 2, 2])
+        self.assertEqual(mime, 'image/jpeg'); self.assertGreater(Image.open(io.BytesIO(data)).getpixel((0, 0))[0], 160)
+
     def test_pattern(self):
         """An unknown kind is its colour alone, and a picture that is a PNG or a JPEG stays as it is."""
         mime, data = glb.pattern('no such kind', '#336699')

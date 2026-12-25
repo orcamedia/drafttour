@@ -2,5 +2,5 @@
 const fs = require('fs'), [, , from, to] = process.argv;
 const T = require('../vendor/three.min.js'), build = require('../viewer/scene.js'), { ownItems, buildThings, roomFloors } = require('../viewer/things.js'), tourGlb = require('../viewer/glb.js');
 const model = tourGlb(T, JSON.parse(fs.readFileSync(from, 'utf8')), { build, ownItems, buildThings, roomFloors });
-const file = ({ src }) => { if (!src) return null; const [head, data] = src.split(','); return { mime: head.slice(5).split(';')[0], bytes: Buffer.from(data, 'base64') }; };
+const file = ({ src, gain }) => { if (!src) return null; const [head, data] = src.split(','); return { mime: head.slice(5).split(';')[0], bytes: Buffer.from(data, 'base64'), gain }; };
 fs.writeFileSync(to, model.pack(model.pictures.map(file)));

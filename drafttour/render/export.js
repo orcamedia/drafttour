@@ -64,7 +64,7 @@ for (const floor of floors) {
   for (const {name,k,p,geo,matrix} of buildThings(T,floor,models)) {
     // its own pictures: the colour, the relief and how it shines. Without a picture, a part in a colour of the plan is made of what that colour names
     const look = !p.map && !p.bump && LOOK[p.dye];
-    const id = material('model '+name+' '+k,{color:p.c,r:p.r,m:p.m,image:p.map,normal:p.bump,shine:p.rough,holes:p.holes,
+    const id = material('model '+name+' '+k,{color:p.c,gain:p.gain,r:p.r,m:p.m,image:p.map,normal:p.bump,shine:p.rough,holes:p.holes,
       kind:p.diffuser?'lamp':p.clear?'glass':look||undefined,box:look?1:undefined,model:1,cloth:CLOTH.includes(p.dye)?1:undefined});
     geometry(geo.clone().applyMatrix4(matrix),id,true);
   }
