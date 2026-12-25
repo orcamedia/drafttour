@@ -6078,6 +6078,57 @@ class EditorBrowser(unittest.TestCase):
             self.assertNotIn(wall, (base / 'tour.html').read_text(encoding='utf-8'))
             browser.close()
 
+    def test_edit_in_3d(self):
+        """In the 3D model a click selects, a drag of the selected thing moves it, its arrow lifts it, and any other drag turns the model."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html, errors = Path(folder) / 'editor.html', []
+            editor.write(model.load(root / 'examples/tv-wall.yaml'), html)
+            browser = launch(runtime)
+            page = browser.new_page(viewport=dict(width=1440, height=900))
+            page.on('pageerror', lambda e: errors.append(str(e)))
+            page.set_content(html.read_text(encoding='utf-8'))
+            page.set_default_timeout(15000)                              # it draws the model without a graphics card
+            text = lambda: page.evaluate('yaml()')
+            page.click('#preview')
+            # Where a place of the model is on the screen: x and y on the plan, z above the floor.
+            spot = lambda x, y, z: page.evaluate("""([x,y,z])=>{const r=canvas.getBoundingClientRect(),c=cutawayCamera(r.width/r.height);c.updateMatrixWorld();
+                const q=new THREE.Vector3(x/1000,z/1000,y/1000).project(c);return [r.left+(1+q.x)*r.width/2,r.top+(1-q.y)*r.height/2];}""", [x, y, z])
+
+            def drag(a, b):
+                page.mouse.move(*a); page.mouse.down()
+                page.mouse.move((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); page.mouse.move(*b); page.mouse.up()
+            first = text()
+            sofa = page.evaluate("records().filter(o=>o.key==='items').map(o=>({id:o.id,x:o.x,y:o.y,w:o.w,h:o.h,z:thingBox(o).z1,up:thingBox(o).up})).find(o=>o.id==='items-0')")
+            top = spot(sofa['x'] + sofa['w'] / 2, sofa['y'] + sofa['h'] / 2, sofa['z'])
+            turned = page.evaluate('angle')
+            drag(top, (top[0] + 60, top[1]))                             # not selected yet: the model turns
+            self.assertNotEqual(page.evaluate('angle'), turned); self.assertEqual(page.evaluate('selected'), ''); self.assertEqual(text(), first)
+            page.evaluate('v=>{angle=v;paint();}', turned)
+            page.mouse.click(*top)
+            self.assertEqual(page.evaluate('selected'), 'items-0')
+            expect(page.locator('#modelInk')).to_be_visible(); expect(page.locator('#x')).to_have_value(str(sofa['x']))
+            self.assertEqual(text(), first)
+            page.uncheck('#magnet')
+            drag(top, spot(sofa['x'] + sofa['w'] / 2 + 300, sofa['y'] + sofa['h'] / 2 + 200, sofa['z']))
+            self.assertEqual(page.evaluate('[current().x,current().y]'), [sofa['x'] + 300, sofa['y'] + 200])
+            self.assertEqual(page.evaluate('angle'), turned)
+            page.click('#undo'); self.assertEqual(text(), first)
+            self.assertTrue(page.evaluate('modelView()'))                # undo stays in the model
+            page.evaluate("selected='items-1';refresh()")                # the television: up by its arrow
+            lift = page.locator('#modelInk [data-lift] circle').bounding_box(); a = [lift['x'] + lift['width'] / 2, lift['y'] + lift['height'] / 2]
+            up = page.evaluate('(()=>{const s=modelScale();return 200*s.up/s.px;})()')
+            drag(a, (a[0], a[1] - up))
+            self.assertEqual(page.evaluate('[plan.items[1].above_floor,plan.items[1].at]'), [900, page.evaluate('n=>planIn(past.at(-1)).items[1].at', 0)])
+            page.click('#undo'); self.assertEqual(text(), first)
+            page.evaluate("angle=Math.PI/2;selected='items-0';refresh()")   # seen from the right, a step to the right is up on the plan
+            page.locator('#stage').focus(); page.keyboard.press('ArrowRight')
+            self.assertEqual(page.evaluate('[current().x,current().y]'), [sofa['x'], sofa['y'] - 50])
+            page.click('#undo'); self.assertEqual(text(), first)
+            page.click('#plan'); self.assertFalse(page.locator('#modelInk').is_visible())
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_wall_view(self):
         """One wall from the front: things go to their height with the mouse, what stands on them goes along, and undo brings it back."""
         root = Path(__file__).resolve().parents[1]
