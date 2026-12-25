@@ -26,7 +26,7 @@ function setupPhotos(){
     })));
   }
   $('openPhotos').onclick=()=>{
-    if(drag||dialog.open) return;
+    if(dragging()||dialog.open) return;
     if(walking) stopSteps();
     if(DATA.studio.example) return void savePlan(); // a project of your own first
     says('');show();

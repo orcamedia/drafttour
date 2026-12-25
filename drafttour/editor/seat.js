@@ -19,7 +19,7 @@ function setupSeat(){
         $('seatHeading').textContent=!seat.who?'This project has changed':mine?'You have this project open in another window':who+(had?' took over editing':' is editing this project');
         $('seatText').textContent=seat.who?'You can look around, build tours and try things. To keep changes, save them as a copy. You can also take over; '+(mine?'the other window':who)+' can then no longer save to this project.'
           :'Someone saved it after you opened it. Reload the page to edit the newest version. To keep changes you made here, save them as a copy first.';
-        if(!before&&!document.querySelector('dialog[open]')&&!drag&&!walking) dialog.showModal();
+        if(!before&&!document.querySelector('dialog[open]')&&!dragging()&&!walking) dialog.showModal();
       }else{
         had=true;
         if(dialog.open) dialog.close();

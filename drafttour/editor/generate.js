@@ -276,7 +276,7 @@ function setupPlanGenerator(){
   };
   apply.onclick=()=>{
     if(!pending)return;
-    if(drag||saving||pending.target!==all||pending.previous!==yaml()||alternatives.length>=7){
+    if(dragging()||saving||pending.target!==all||pending.previous!==yaml()||alternatives.length>=7){
       clear();status.textContent='The draft changed or is busy. Generate again.';return;
     }
     const {doc,model}=pending.choices[+choice.value];

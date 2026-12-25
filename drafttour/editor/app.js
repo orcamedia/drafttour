@@ -64,7 +64,7 @@ function remember(state=snapshot()){
   future.length=0;
 }
 function restore(from,to){
-  if(!from.length) return;
+  if(!from.length||dragging()) return;
   to.push(snapshot());
   const reset=sheetModel!==from.at(-1).sheetModel;
   const state=from.pop();
@@ -759,6 +759,7 @@ function recoverPreview(lost,info){
   catch(error){console.warn('Could not release the old scene.',error);}
   environment=null;
   try{lost.dispose();}catch(error){console.warn('Could not release the lost device.',error);}
+  modelUp(true); // the old canvas had the pointer: the end of a move does not reach the new one
   if(!canvas.hidden)return renderModel();
 }
 async function renderModel(){
@@ -821,9 +822,10 @@ function bindOrbit(){
   canvas.onlostpointercapture=()=>{orbit=null;modelUp();};
 }
 function mode(preview,live=false,wall=null){
+  wallUp(true); // a move that is not finished does not stay
   if(ruler)stopRuler();
-  if(directTool&&preview){directTool=null;directUI();}
-  if(floorsOpen&&(preview||live)) showLevels(false);
+  if(directTool&&(preview||wall)){directTool=null;directUI();}
+  if(floorsOpen&&(preview||live||wall)) showLevels(false);
   cancelPiece();
   if(walking){
     stopSteps();

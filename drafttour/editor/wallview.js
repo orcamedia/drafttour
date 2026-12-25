@@ -59,6 +59,8 @@ function pieceTall(item){
   pieceHeights.set(key,tall);
   return tall;
 }
+// True while something is held with the pointer, on the plan, in the model or on a wall. Nothing is saved or undone until it is let go.
+const dragging=()=>!!(drag||wallDrag);
 const wallRoom=()=>plan.rooms.find(r=>String(r.name)===wallView?.room);
 const wallHigh=w=>ceilingOver([0,1].map(k=>(w.a[k]+w.b[k])/2+w.into[k]*(w.off+30)));
 // Everything on a wall: {id, key, i, name, u0, u1, z0, z1, front, up, across}. up and across say whether it can be moved that way.
@@ -109,16 +111,15 @@ function wallPut(w,high,q,du,dz,before,edge){
     if(du){for(const k of ['at','line']) if(was[k]) now[k]=was[k].map((v,j)=>p(v+plane(j%2)));}
     if(dz){
       const least=Math.max(200,(typeof was.arch==='object'&&was.arch?.rise||was.rise||0)+100);
-      if(q.key==='doors'){
-        const top=Math.round(q.z1+dz);
-        if(top<1500||top>high) return 'A door is at least 1500 mm high and stays under the ceiling.';
-        now.height=top;
-      }else{
+      if(q.key==='doors') now.height=Math.round(q.z1+dz);
+      else{
         const sill=Math.round(q.z0+(edge==='top'?0:dz)),head=Math.round(q.z1+(edge==='bottom'?0:dz));
         if(sill<0||head>high||head-sill<least) return 'A window stays between the floor and the ceiling, and at least '+least+' mm high.';
         if(edge!=='top') now.sill=sill;
         if(edge!=='bottom') now.head=head;
       }
+      const wrong=openingProblem(now,q.key);                // what the build would refuse
+      if(wrong&&!openingProblem(was,q.key)) return wrong;
     }
     plan[q.key][q.i]=now;
     return '';
@@ -133,6 +134,12 @@ function liftItem(obj,low,o){
   const {above_floor,...rest}=obj,usual=hangAt(rest,o.w,o.h);
   if(Math.abs(low-usual)<.05) delete obj.above_floor;
   else obj.above_floor=tenth(Math.max(0,low));
+}
+// How low and how high a piece can be: its lower end and its upper end. A wall light and a piece made to size stay under
+// the ceiling of the floor, also in a room that is higher, and a cabinet with a light under it needs a gap there.
+function liftLimits(obj,high){
+  const p=obj.parametric;
+  return [p?.light&&furnitureKind(obj.type,p)==='sideboard'?40:0,p||obj.type==='wall_light'?Math.min(high,M.ceil):high];
 }
 function wallMove(du,dz,free){                             // free: no magnet
   const {q,w,high,things,before,riders,edge}=wallDrag,radius=free||!$('magnet').checked?0:10*wallDrag.px,step=+$('snap').value||1;
@@ -156,7 +163,8 @@ function wallMove(du,dz,free){                             // free: no magnet
     const near=wallNear(dz,[...ends.flatMap(e=>lines.map(l=>[e,l])),...(edge?[]:others.filter(t=>!t.open).map(t=>[mid,(t.z0+t.z1)/2]))],radius);
     if(near){dz+=near.by;guides.push(['z',near.at]);}
     else{const from=edge==='top'?q.z1:q.middle?(q.z0+q.z1)/2:q.z0;dz=Math.round((from+dz)/step)*step-from;}
-    if(!edge&&!q.middle) dz=Math.max(-q.z0,Math.min(Math.max(0,high-q.z1),dz));
+    const [least,most]=q.key==='items'?liftLimits(q.o.obj,high):[0,high];
+    if(!edge&&!q.middle) dz=Math.max(least-q.z0,Math.min(Math.max(0,most-q.z1),dz));
     if(q.middle) dz=Math.max(-mid+dz,Math.min(high-mid+dz,dz));
   }
   const error=wallPut(w,high,q,du,dz,before,edge);
@@ -216,7 +224,11 @@ function wallUp(cancel){
 // The arrow keys move what is selected by one step, and by 1 mm with Shift.
 function wallKey(e){
   if(!wallView||document.querySelector('dialog[open]')) return;
-  if(wallDrag){if(e.key==='Escape'){wallUp(true);e.stopImmediatePropagation();}return;}
+  if(wallDrag){                                            // no other key does anything to what is held
+    e.preventDefault();e.stopImmediatePropagation();
+    if(e.key==='Escape') wallUp(true);
+    return;
+  }
   const way={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];
   if(!way||['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey) return;
   const state=wallState(),things=state?wallThings(state.w):[],q=things.find(t=>t.id===selected);
@@ -224,7 +236,9 @@ function wallKey(e){
   if(!q) return;
   if(way[1]&&!q.up){$('hint').textContent=q.key==='doors'?'Drag the top of a door to change its height':'This stands on the floor';return;}
   const step=e.shiftKey?1:+$('snap').value||1,before=snapshot(),by=way.map(n=>n*step),{w,high}=state;
-  if(q.u0+by[0]<-.05||q.u1+by[0]>w.long+.05||(q.middle?(q.z0+q.z1)/2+by[1]:q.z0+by[1])<-.05||q.z1+by[1]>high+.05){$('hint').textContent='It has reached the end of the wall';return;}
+  const [least,most]=q.key==='items'?liftLimits(q.o.obj,high):[0,high],low=q.middle?(q.z0+q.z1)/2:q.z0;
+  // Only a step further out is refused: what is past an end already can come back.
+  if(by[0]<0&&q.u0+by[0]<-.05||by[0]>0&&q.u1+by[0]>w.long+.05||by[1]<0&&low+by[1]<least-.05||by[1]>0&&q.z1+by[1]>most+.05){$('hint').textContent='It has reached the end of the wall';return;}
   let error='';
   for(const t of [q,...wallRiders(things,q)]) error||=wallPut(w,high,t,...by,planIn(before));
   if(error){$('hint').textContent=error;return;}
@@ -257,7 +271,7 @@ function wallInk(w,high,things){
   out.push(text(w.long/2,28*px,lengthText(Math.round(w.long))),text(-26*px,Y(high/2),lengthText(Math.round(high)),'middle',true));
   const size=t=>(t.u1-t.u0)*(t.z1-t.z0);
   for(const t of things.slice().sort((a,b)=>size(b)-size(a))){             // the small ones over the large ones
-    const held=t.key!=='services'&&isLocked(t.key),on=t===q,point=t.key==='services',color=on?'#8a5236':point?serviceColors[serviceTypes[t.obj.type][1]]:'#6b635a';
+    const held=t.key!=='services'&&isHeld(t.key),on=t===q,point=t.key==='services',color=on?'#8a5236':point?serviceColors[serviceTypes[t.obj.type][1]]:'#6b635a';
     const grow=Math.max(0,(18*px-(t.u1-t.u0))/2),rise=Math.max(0,(18*px-(t.z1-t.z0))/2);                              // a finger has to find it
     const more=point?Math.max(0,16*px-(t.z1-t.z0))/2:0;                                                               // and an eye has to read it
     out.push(`<g data-id="${t.id}"${held?' pointer-events="none"':''} style="cursor:${held?'default':'grab'}"><title>${escapeText(t.name+(t.open?' · height not set':''))}</title>`+
@@ -315,11 +329,11 @@ function paintWall(){
 
 // ---------- which wall
 function wallChoices(state){
-  const rooms=plan.rooms.map(r=>String(r.name)),key=JSON.stringify([rooms,state?.sides.map(s=>s.name)]);
+  const rooms=plan.rooms.map(r=>String(r.name)),sides=(state?.sides||[]).map(s=>s.name+' · '+lengthText(Math.round(s.long))),key=JSON.stringify([rooms,sides]);
   if($('wallRoom').dataset.key!==key){
     $('wallRoom').dataset.key=key;
     $('wallRoom').replaceChildren(...rooms.map(name=>new Option(name,name)));
-    $('wallSide').replaceChildren(...(state?.sides||[]).map((s,i)=>new Option(s.name+' · '+lengthText(Math.round(s.long)),i)));
+    $('wallSide').replaceChildren(...sides.map((s,i)=>new Option(s,i)));
   }
   $('wallRoom').value=wallView.room;
   $('wallSide').value=state?state.sides.indexOf(state.w):'';

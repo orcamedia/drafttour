@@ -11,7 +11,7 @@ const autosaves=()=>autosave&&savable()&&!copies()&&!DATA.studio.draft;
 function saveSoon(){
   clearTimeout(autosaveTimer);
   if(!autosaves()||saving||!unsaved()||notSaved&&notSaved.step===past.at(-1)) return;
-  autosaveTimer=setTimeout(()=>drag?saveSoon():savePlan({auto:true}),AUTOSAVE.wait);
+  autosaveTimer=setTimeout(()=>dragging()?saveSoon():savePlan({auto:true}),AUTOSAVE.wait);
 }
 function couldNotSave(step,why,again){
   notSaved={step,why};
@@ -40,7 +40,7 @@ function saveNote(heading,text,{name='',ask='',action}={}){
 }
 // True once the plan is in plan.yaml. Otherwise a dialog says why not.
 async function savePlan({force=false,name,auto=false}={}){
-  if(saving||drag) return;
+  if(saving||dragging()) return;
   if(copies()&&!name)
     return saveNote('Save a copy',DATA.studio.example?'This is an example, so it stays as it is. Your version becomes a new project.':'Someone else is editing this project, or it changed since you opened it. Your version becomes a new project.',{name:DATA.studio.example?'My '+all.name:all.name+' copy',ask:'Create project',action:()=>savePlan({name:$('saveName').value})});
   lightGesture=finishGesture=null; // a slider that is still moving starts a new step
@@ -85,7 +85,7 @@ function setupSave(){
     $('hint').textContent=autosave?'Changes are saved automatically':'Autosave is off · Choose Save to keep your changes';
     saveButton();
   };
-  const now=()=>{if(autosaves()&&unsaved()&&!notSaved&&!drag) return savePlan({auto:true});};
+  const now=()=>{if(autosaves()&&unsaved()&&!notSaved&&!dragging()) return savePlan({auto:true});};
   document.addEventListener('visibilitychange',()=>{if(document.hidden) now();});   // another tab or program: do not wait
   window.addEventListener('beforeunload',now);
   $('home').onclick=async e=>{
