@@ -2371,7 +2371,8 @@ The normal tour is only for viewing. To collect comments and a sign-off, build a
    ticks in the browser, under the name of the plan, until you choose **Clear**. They are not written into the plan.
 
 Comments stay in the client's own browser until they are downloaded. Nothing is sent by itself. An approval belongs to the
-plan it was given for: after a change to the plan, the page says that it was for an earlier version.
+plan it was given for: after a change to the plan, its notes, your firm's details or a 3D model in it, the page says that
+it was for an earlier version.
 
 The review page is not protected: anyone who has the file or its link can see the plan and write comments. If that matters,
 host it behind a password. The name is what the client typed, not a checked identity or a legal signature.

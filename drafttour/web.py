@@ -109,15 +109,16 @@ def write(m, out, light=None, review=False):
     if sky: h += '. Open to the sky: ' + ', '.join(sky)
     notes = ['Dimension lines show the sizes written on the floor plan. Sizes marked ~ were scaled from its image.',
              f'This model uses a {h}. Heights, colours, finishes and sunlight are assumed unless the plan gives them.', *m.notes]
-    for k, v in dict(NAME=html.escape(m.name), AREA=html.escape(area), ACCENT=m.accent, ACCENT_DARK=m.accent_dark,
-                     BRAND=brand.header(m), DISCLAIMER=brand.note(m),
-                     NOTES='\n'.join(f'<li>{html.escape(n)}</li>' for n in notes)).items():
+    words = dict(NAME=html.escape(m.name), AREA=html.escape(area), ACCENT=m.accent, ACCENT_DARK=m.accent_dark,
+                 BRAND=brand.header(m), DISCLAIMER=brand.note(m), NOTES='\n'.join(f'<li>{html.escape(n)}</li>' for n in notes))
+    for k, v in words.items():
         page = page.replace('{{' + k + '}}', v)
     plan = json.dumps(whole(m), separators=(',', ':'))
-    version = hashlib.sha256(plan.encode()).hexdigest()[:12]   # an approval belongs to exactly this plan
+    shapes = models.script(models.used(m.floors))
+    version = hashlib.sha256(json.dumps([plan, words, shapes]).encode()).hexdigest()[:12]   # an approval belongs to exactly this plan, with its notes, the firm's name and the models
     code = {'plan-data.js': f'const PLAN={plan};const REVIEW=' + (json.dumps(dict(version=version)) if review else 'null') + ';',
             'light.js': light if light else 'const LIGHT=null;',
-            'models.js': 'const MODELS=' + models.script(models.used(m.floors)) + ';',
+            'models.js': 'const MODELS=' + shapes + ';',
             **viewer_scripts()}
     for name, js in code.items():
         tag = f'<script src="{name}"></script>'
