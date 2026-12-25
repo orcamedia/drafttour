@@ -924,7 +924,8 @@ that gets another name or shape. A design option made with **Duplicate & edit** 
 same ids, so one door can be found in every option. The other kinds, such as stairs, dimensions, services and ceiling lights, have no ids yet.
 
 A plan without ids gets them when the editor opens it. They are written when you save or export, not before, and from then
-on they stay. Ids change nothing in what is built: the tour of a plan with ids is the same file, byte for byte.
+on they stay. Ids change nothing in the tour: that of a plan with ids is the same file, byte for byte. Only the
+[review page](#client-review) has them, to know what a comment is about.
 
     schema: 3
     walls:
@@ -2360,14 +2361,19 @@ The normal tour is only for viewing. To collect comments and a sign-off, build a
     .venv/bin/python build.py acme-house --review
 
 1. Send `<name>-review.html` to the client, or put it on a web host and send the link.
-2. The client presses **Comment**, taps a wall or a room and writes what should change. Then they enter a name and choose
+2. The client presses **Comment**, taps a piece of furniture, a wall, a door, a window or a room and writes what should change. Then they enter a name and choose
    **Approve** or **Request changes**.
 3. They press **Download review** and send you the small `.json` file.
-4. Open the same page, press **Load review** and choose that file to see the comments where they were pinned.
+4. Open the page, press **Load review** and choose that file to see the comments where they were pinned.
 5. To fix what they asked for, open the editor, choose **Client comments** in the panel and then **Load review**. Each
    comment is pinned on the floor plan where the client put it, on its own floor. Tap a pin to read it, or a comment in
-   the list to centre the plan on it, and tick a comment off when it is dealt with. The editor keeps the comments and the
+   the list to centre the plan on it and select what it is about, and tick a comment off when it is dealt with. The editor keeps the comments and the
    ticks in the browser, under the name of the plan, until you choose **Clear**. They are not written into the plan.
+
+A comment says what it is about by the [id](#ids-of-objects) of that object, so it stays with it. Move the sofa, and the pin
+moves along, in the editor and in a review page that is built anew. When the sofa is deleted, its comment stays where it was
+and says *no longer in the plan*. This needs a plan that was saved in Studio once, because that is when objects get their ids.
+In a plan without ids, a comment stays at its place. Only the review page has the ids; the normal tour does not.
 
 Comments stay in the client's own browser until they are downloaded. Nothing is sent by itself. An approval belongs to the
 plan it was given for: after a change to the plan, its notes, your firm's details or a 3D model in it, the page says that

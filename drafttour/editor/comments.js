@@ -1,17 +1,57 @@
 // Client comments in the editor. The review file a client sends back is loaded here, and each comment is pinned on the
-// plan where the client put it, to be ticked off while the plan is fixed. None of it is saved with the plan: it is kept
+// plan where the client put it. One that says what it is about, by the id of a wall, a piece of furniture or a room, stays
+// with that when it is moved, and says so when it is deleted. They are ticked off while the plan is fixed. None of it is saved with the plan: it is kept
 // in this browser under the name of the plan until it is cleared. A file can come from anyone, so nothing in it is trusted.
-let review=null, reviewShown=-1; // {comments:[{floor,x,d,y,room,wall,text,done}], sign, lost}
+let review=null, reviewShown=-1; // {comments:[{floor,x,d,y,room,wall,text,done,id,thing,from}], sign, lost}
 const reviewStore=()=>'drafttour.comments.'+all.name;
+// The middle of the rectangle around an object, from its settings alone, as drafttour/ids.py works it out for the review page
+function middleOf(key,o){
+  const at=Array.isArray(o)?o:o.line||o.at, points=key==='rooms'?o.shape||o.rects.flatMap(q=>[q.slice(0,2),q.slice(2)]):o.path||[at.slice(0,2),at.slice(-2)];
+  return [0,1].map(k=>tenth((Math.min(...points.map(p=>p[k]))+Math.max(...points.map(p=>p[k])))/2));
+}
+// Where an object stands on the plan, as rings
+function thingRings(key,o){
+  const strip=([p,q],t,over)=>{const l=gapTo(p,q)||1, u=[(q[0]-p[0])/l,(q[1]-p[1])/l], at=(r,s,k)=>[r[0]+u[0]*over*s-u[1]*k*t/2,r[1]+u[1]*over*s+u[0]*k*t/2];return [at(p,-1,-1),at(q,1,-1),at(q,1,1),at(p,-1,1)];};
+  const box=([x,y,b,d])=>[[x,y],[b,y],[b,d],[x,d]];
+  if(key==='rooms') return roomRings(o);
+  if(key==='items'){ // a model at a point has its own size
+    const size=typeof o.model==='string'&&planSize(o.model), [w,h]=o.at.length===4?[o.at[2]-o.at[0],o.at[3]-o.at[1]]:!size?[480,480]:['left','right'].includes(o.face)?[size[2],size[0]]:[size[0],size[2]], [x,y]=middleOf(key,o);
+    return [pieceRing({x:x-w/2,y:y-h/2,w,h,obj:o})];
+  }
+  if(o.path) return pieces(o).map(p=>strip(p,o.thickness||100,(o.thickness||100)/2));
+  if(o.line) return [strip([o.line.slice(0,2),o.line.slice(2)],key==='partitions'?Math.max(50,o.thickness||0):150,0)];
+  return [box(Array.isArray(o)?o:o.at)];
+}
+function nearestOn(rings,p){
+  let best=null;
+  for(const ring of rings) ring.forEach((a,i)=>{
+    const b=ring[(i+1)%ring.length], {l,along}=beside(p,a,b), t=Math.max(0,Math.min(1,along/l)), at=a.map((v,k)=>v+(b[k]-v)*t), far=gapTo(p,at);
+    if(!best||far<best.far) best={at,far};
+  });
+  return rings.some(r=>insideRing(r,p))?{at:p,far:0}:best;
+}
+// Where the pin of a comment is now: {floor,x,d,gone,o}. Furniture, doors and windows carry it along; on a wall or in a
+// room it stays where the client put it for as long as that is still there. o is the object, as withId gives it.
+function commentSpot(c){
+  const o=c.id&&withId(c.id);
+  if(!o) return {floor:c.floor,x:c.x,d:c.d,gone:!!c.id};
+  const now=middleOf(o.key,o.obj), moved=c.from?[c.x+now[0]-c.from[0],c.d+now[1]-c.from[1]]:[c.x,c.d], carried=['items','doors','windows'].includes(o.key);
+  const rings=thingRings(o.key,o.obj), tries=carried?[moved]:[[c.x,c.d],moved], reach=o.key==='items'?900:80; // the chairs of a desk stand around it
+  let at=tries.find(p=>(nearestOn(rings,p)?.far??0)<=reach);
+  if(!at) at=o.key==='rooms'?roomCentre(o.obj):nearestOn(rings,moved).at;
+  return {floor:o.floor,x:Math.round(at[0]),d:Math.round(at[1]),gone:false,o};
+}
 function cleanReview(q){
   const words=(v,most)=>typeof v==='string'?v.trim().slice(0,most):'';
   if(!q||!Array.isArray(q.comments)) throw Error('This file is not a review.');
   if(q.plan!==all.name) throw Error('This review is for another plan'+(words(q.plan,80)?': '+words(q.plan,80):'')+'.');
+  const tied=p=>typeof p.id==='string'&&/^[a-z0-9][a-z0-9_-]{0,39}$/.test(p.id)?{id:p.id,...(words(p.thing,60)?{thing:words(p.thing,60)}:{}),
+    ...(Array.isArray(p.from)&&p.from.length===2&&p.from.every(v=>Number.isFinite(v)&&Math.abs(v)<1e7)?{from:[...p.from]}:{})}:{};
   const far=5000, inside=p=>Number.isFinite(p.x)&&Number.isFinite(p.d)&&p.x>-far&&p.x<models[p.floor].X+far&&p.d>-far&&p.d<models[p.floor].Y+far;
   const good=q.comments.slice(0,500).filter(p=>p&&words(p.text,500)&&Number.isInteger(p.floor)&&models[p.floor]&&inside(p));
   const s=q.sign, signed=s&&['approved','changes'].includes(s.decision)&&words(s.name,80);
   return {lost:q.comments.length-good.length,
-    comments:good.map(p=>({floor:p.floor,x:Math.round(p.x),d:Math.round(p.d),y:Number.isFinite(p.y)?Math.max(0,Math.min(10000,Math.round(p.y))):0,room:words(p.room,80),wall:p.wall===true,text:words(p.text,500),done:p.done===true})),
+    comments:good.map(p=>({floor:p.floor,x:Math.round(p.x),d:Math.round(p.d),y:Number.isFinite(p.y)?Math.max(0,Math.min(10000,Math.round(p.y))):0,room:words(p.room,80),wall:p.wall===true,text:words(p.text,500),done:p.done===true,...tied(p)})),
     sign:signed?{name:words(s.name,80),decision:s.decision,at:/^\d{4}-\d\d-\d\d$/.test(s.at)?s.at:''}:null};
 }
 function keepReview(){
@@ -20,17 +60,21 @@ function keepReview(){
     else localStorage.removeItem(reviewStore());
   }catch{} // a page that may not store: the comments last until it is closed
 }
-const commentPlace=c=>(c.room||'Plan')+(c.wall?', wall':'')+(models.length>1?', '+(models[c.floor]?.title||'floor '+(c.floor+1)):'');
+const commentPlace=(c,s=commentSpot(c))=>(c.room||'Plan')+(c.thing?', '+c.thing:c.wall?', wall':'')+(models.length>1?', '+(models[s.floor]?.title||'floor '+(s.floor+1)):'')+(s.gone?' · no longer in the plan':'');
+let commentsGone=''; // which comments the list says have lost their object, and the floors of the others
 // The pins of the comments on the floor on screen. One that is done is grey.
 function reviewPins(){
   if(!review) return '';
-  const px=1/drawing.getScreenCTM().a;
-  return review.comments.map((c,i)=>c.floor!==floor?'':`<g data-comment="${i}" style="cursor:pointer" opacity="${c.done?.55:1}"><title>${escapeText((i+1)+'. '+c.text)}</title>`+
-    `<circle cx="${c.x}" cy="${c.d}" r="${(i===reviewShown?14:11)*px}" fill="${c.done?'#6b7f8a':'#c2410c'}" stroke="${i===reviewShown?'#ffd675':'white'}" stroke-width="${(i===reviewShown?3:2)*px}"/>`+
-    `<text x="${c.x}" y="${c.d}" text-anchor="middle" dominant-baseline="central" font-family="Menlo,monospace" font-weight="700" font-size="${11*px}" fill="white" pointer-events="none">${i+1}</text></g>`).join('');
+  const px=1/drawing.getScreenCTM().a, spots=review.comments.map(commentSpot), now=spots.map(s=>s.gone?'x':s.floor).join();
+  if(now!==commentsGone) listComments();
+  return review.comments.map((c,i)=>spots[i].floor!==floor?'':`<g data-comment="${i}"${spots[i].gone?' data-gone':''} style="cursor:pointer" opacity="${c.done?.55:1}"><title>${escapeText((i+1)+'. '+c.text)}</title>`+
+    `<circle cx="${spots[i].x}" cy="${spots[i].d}" r="${(i===reviewShown?14:11)*px}" fill="${c.done?'#6b7f8a':'#c2410c'}" stroke="${i===reviewShown?'#ffd675':'white'}" stroke-width="${(i===reviewShown?3:2)*px}"${spots[i].gone?` stroke-dasharray="${4*px} ${3*px}"`:''}/>`+
+    `<text x="${spots[i].x}" y="${spots[i].d}" text-anchor="middle" dominant-baseline="central" font-family="Menlo,monospace" font-weight="700" font-size="${11*px}" fill="white" pointer-events="none">${i+1}</text></g>`).join('');
 }
 function listComments(){
-  const list=review?.comments||[], left=list.filter(c=>!c.done).length, s=review?.sign;
+  const list=review?.comments||[], spots=list.map(commentSpot);
+  commentsGone=spots.map(s=>s.gone?'x':s.floor).join();
+  const left=list.filter(c=>!c.done).length, s=review?.sign;
   $('commentsBadge').textContent=!review?'':left?left+' to do':list.length?'All done':'None';
   $('clearComments').hidden=!review;
   $('loadComments').textContent=review?'Load another':'Load review';
@@ -43,7 +87,7 @@ function listComments(){
     tick.onchange=()=>{c.done=tick.checked;keepReview();listComments();draw();};
     open.type='button';open.textContent=(i+1)+'. '+c.text;
     open.onclick=()=>showComment(i,true);
-    place.textContent=commentPlace(c);
+    place.textContent=commentPlace(c,spots[i]);
     if(c.done) row.className='done';
     if(i===reviewShown) row.setAttribute('aria-current','true');
     row.append(tick,open,place);
@@ -54,13 +98,15 @@ function listComments(){
 function showComment(i,centre=false){
   const c=review?.comments[i];
   if(!c||!models[c.floor]) return;
+  const at=commentSpot(c);
   reviewShown=i;
   if(centre&&!canvas.hidden&&!walking) mode(false);
-  if(c.floor!==floor){floor=c.floor;selected='';tracing=false;firstPoint=null;show();}
-  if(centre){cx=c.x;cy=c.d;}
+  if(at.floor!==floor){floor=at.floor;selected='';tracing=false;firstPoint=null;show();}
+  if(centre){cx=at.x;cy=at.d;}
   $('commentsPanel').open=true;
+  if(centre&&at.o&&layer==='objects'&&types[at.o.key]&&!isHeld(at.o.key)){selected=at.o.key+'-'+at.o.i;picked=[];refresh();} // from the list, to work on it
   listComments();draw();
-  $('hint').textContent='Comment '+(i+1)+' · '+commentPlace(c)+' · '+c.text;
+  $('hint').textContent='Comment '+(i+1)+' · '+commentPlace(c,at)+' · '+c.text;
 }
 function useReview(next,said){
   // What was ticked off stays ticked when the same review, or a later one with the same comments, is loaded again.

@@ -36,6 +36,21 @@ def nameless(raw):
                       for kind in ('partitions', 'items', 'rooms') if isinstance(raw.get(kind), list)}}
 
 
+def named(raw):
+    """What has an id on one floor, as (kind, place in its list, id, settings), for the review page: a client's comment says which it is about."""
+    return [(kind, i, o['id'], o) for kind in KINDS for i, o in enumerate(raw.get(kind) or []) if isinstance(o, dict) and 'id' in o]
+
+
+def middle(kind, o):
+    """The middle of the rectangle around an object, from its settings alone. drafttour/editor/comments.js works it out in the same way."""
+    if kind == 'rooms': points = o.get('shape') or [q[k:k + 2] for q in o['rects'] for k in (0, 2)]
+    elif o.get('path'): points = o['path']
+    else:
+        at = o.get('line') or o['at']
+        points = [at[:2], at[-2:]]
+    return [round((min(p[k] for p in points) + max(p[k] for p in points)) / 2, 1) for k in (0, 1)]
+
+
 def problems(raw):
     """What is wrong with the ids of one design, and what is only worth saying: (mistakes, notes). An id is a short
     lower-case name. Two objects with the same id, on any floor, are an original and its copy, as when a line of the plan
