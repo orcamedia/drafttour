@@ -6,9 +6,9 @@ import html
 import json
 from pathlib import Path
 from PIL import ImageDraw, ImageOps
-from shapely.geometry import LineString
+from shapely.geometry import LineString, box
 from shapely.ops import unary_union
-from . import brand, curtains, lifts, models, openings, stairs, symbols, wall_finishes
+from . import brand, curtains, curves, ids, lifts, models, openings, stairs, symbols, wall_finishes
 from .model import LIGHT_DEFAULTS, ft_in, polys, shape_of
 from .symbols import svg
 
@@ -98,6 +98,31 @@ def data(m, floors=()):
         grid=dict(cell=100, nx=m.nx, ny=m.ny, runs=m.runs))
 
 
+def things(m):
+    """What a client can point at on each floor of the review page: its id, what it is, the middle of it and where it stands. The
+    normal tour has none of this. Of two objects with one id the first counts, as everywhere."""
+    seen, out = set(), []
+    for f in m.floors:
+        out.append([])
+        for kind, i, name, o in f.named:
+            if name in seen: continue
+            seen.add(name)
+            thing = dict(id=name, kind=kind, i=i, at=ids.middle(kind, o))
+            if kind == 'items': shape, thing['name'] = f.items[i].area, models.entry(f.items[i].model).get('name') or f.items[i].type.replace('_', ' ')
+            elif kind == 'rooms': shape = []
+            elif kind == 'walls':
+                path = curves.Curve(o).points if 'bow' in o else o.get('path', ())
+                shape = [LineString(q).buffer(o.get('thickness', 100) / 2, cap_style='square') for q in zip(path, path[1:])] or box(*o['at'])
+            elif kind == 'partitions': shape = LineString([o['line'][:2], o['line'][2:]]).buffer(max(50, o.get('thickness', 0)) / 2, cap_style='flat')
+            else:
+                q = (f.doors if kind == 'doors' else f.windows)[i]
+                shape = q.pose.poly(q.at) if q.pose else box(*q.at)
+                thing.update(z0=0 if kind == 'doors' else q.sill, z1=q.high if kind == 'doors' else q.head)
+            thing['rings'] = [[[round(x, 1), round(d, 1)] for x, d in q.exterior.coords[:-1]] for q in (shape if isinstance(shape, list) else [shape])]
+            out[-1].append(thing)
+    return dict(things=out) if seen else {}
+
+
 def write(m, out, light=None, review=False):
     """One page with everything inside it: data, light, the 3D library and the viewer. With review, clients can comment on it."""
     page = template()
@@ -118,7 +143,7 @@ def write(m, out, light=None, review=False):
     plan = json.dumps(whole(m), separators=(',', ':'))
     shapes = models.script(models.used(m.floors))
     version = hashlib.sha256(json.dumps([plan, words, shapes]).encode()).hexdigest()[:12]   # an approval belongs to exactly this plan, with its notes, the firm's name and the models
-    code = {'plan-data.js': f'const PLAN={plan};const REVIEW=' + (json.dumps(dict(version=version)) if review else 'null') + ';',
+    code = {'plan-data.js': f'const PLAN={plan};const REVIEW=' + (json.dumps(dict(version=version, **things(m))) if review else 'null') + ';',
             'light.js': light if light else 'const LIGHT=null;',
             'models.js': 'const MODELS=' + shapes + ';',
             **viewer_scripts()}

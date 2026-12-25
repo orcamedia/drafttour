@@ -1,5 +1,6 @@
 """Client review tour: comment pins, files, sign-off. Run: .venv/bin/python -m unittest discover tests"""
 import contextlib
+import copy
 import json
 import re
 import sys
@@ -8,9 +9,12 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import yaml
+
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from drafttour import model, web
+from test_ids import named
 
 HOUSE = ROOT / 'projects/reef-house/plan.yaml'
 SAYS = 'Please move the sofa and add a wide window, 2-3 m'
@@ -99,6 +103,39 @@ class ReviewPage(unittest.TestCase):
             self.m.floors[0].ceiling += 100; self.page(review=True); self.visit(g)      # comments stay, the sign-off is for the old plan
             self.assertEqual(g.locator('#notes button').count(), 2); self.assertIn('earlier version', g.inner_text('#reviewState'))
 
+    def test_a_comment_stays_with_its_object(self):
+        """The review page knows what a client points at by its id, and a page built anew shows the pin where that is now."""
+        raw = named(yaml.safe_load(HOUSE.read_text(encoding='utf-8'))); self.m = model.parse(raw, HOUSE)
+        page = self.page(review=True); self.assertIn('"things": [[{"id": "wall-0-0"', page); self.assertIn('const REVIEW=null;', self.page())
+        things = web.things(self.m)['things']; at = {t['id']: t['at'] for f in things for t in f}
+        for f, level in zip(self.m.floors, things):
+            self.assertEqual([(t['kind'], t['i']) for t in level], [(kind, i) for kind, i, _, _ in f.named])
+            for t in level:
+                if t['kind'] == 'items': self.assertAlmostEqual(f.items[t['i']].x, t['at'][0], delta=.1); self.assertAlmostEqual(f.items[t['i']].d, t['at'][1], delta=.1)
+        sofa = next(i for i, o in enumerate(raw['floors'][0]['items']) if o['type'] == 'sofa'); name = f'item-0-{sofa}'
+        self.page(review=True)
+        with self.opened() as g:
+            def comment(thing, y, text):
+                x, d = g.evaluate('([x,d,y])=>{const p=__view.proj(x,d,y),b=document.getElementById("c").getBoundingClientRect();return [p[0]+b.left,p[1]+b.top]}', [*at[thing], y])
+                g.click('#bNote'); g.mouse.click(x, d); g.wait_for_selector('#note:not([hidden])'); where = g.inner_text('#noteWhere')
+                g.fill('#noteText', text); g.click('#saveNote'); return where
+            g.wait_for_timeout(500)
+            self.assertIn('Living room, sofa', comment(name, .4, 'A softer one'))
+            g.click('#bNote'); g.locator('.pin:visible', has_text='Study').click(); g.fill('#noteText', 'Too dark'); g.click('#saveNote')
+            study = next(t for t in things[0] if t['kind'] == 'rooms' and self.m.floors[0].rooms[t['i']].name == 'Study')
+            with g.expect_download() as d: g.click('#saveReview')
+            saved = json.loads(Path(d.value.path()).read_text(encoding='utf-8'))['comments']
+            self.assertEqual([(c.get('id'), c.get('thing'), c.get('from')) for c in saved], [(name, 'sofa', at[name]), (study['id'], None, study['at'])])
+            spots = lambda: g.evaluate('__kit.review.spots()')
+            was = spots(); self.assertEqual([s['gone'] for s in was], [False, False])
+            moved = copy.deepcopy(raw); o = moved['floors'][0]['items'][sofa]; o['at'] = [o['at'][0] - 600, o['at'][1] - 300]
+            self.m = model.parse(moved, HOUSE); self.page(review=True); self.visit(g)
+            now = spots(); self.assertAlmostEqual(now[0]['x'], was[0]['x'] - 600, delta=1); self.assertAlmostEqual(now[0]['d'], was[0]['d'] - 300, delta=1); self.assertEqual(now[1], was[1])
+            del moved['floors'][0]['items'][sofa]; self.m = model.parse(moved, HOUSE); self.page(review=True); self.visit(g)
+            self.assertEqual(spots()[0], dict(floor=0, x=saved[0]['x'], d=saved[0]['d'], gone=True)); self.assertIn('Living room, sofa', g.inner_text('#notes')); self.assertEqual(g.inner_text('#notes').count('no longer in the plan'), 1)
+            self.m = model.load(HOUSE); self.page(review=True); self.visit(g)          # a page without ids says nothing about what is gone
+            self.assertNotIn('no longer', g.inner_text('#notes')); self.assertEqual([(s['x'], s['d']) for s in spots()], [(c['x'], c['d']) for c in saved])
+
     def test_approve_without_comments(self):
         self.page(review=True)
         with self.opened(timezone_id='Indian/Maldives') as g:
@@ -116,7 +153,7 @@ class ReviewPage(unittest.TestCase):
                 self.assertIn(says, self.load(g, q)); self.assertEqual(g.locator('#notes button').count(), 0)
             odd = [COMMENT | dict(floor=7), COMMENT | dict(x=None), COMMENT | dict(x=1e9), COMMENT | dict(text=5), None]
             said = self.load(g, review(COMMENT | dict(id=bad, text=bad, room=bad), *odd, sign=dict(name=bad, decision='approved', at=bad, version=bad)))
-            self.assertIn('5 of its comments', said)
+            self.assertIn('5 of its comments', said); self.assertEqual(g.evaluate('__kit.review.spots()[0].gone'), False)
             g.locator('#notes button').click(); self.assertEqual(g.input_value('#noteText'), bad)
             g.wait_for_timeout(300); self.assertFalse(g.evaluate('!!window.hacked')); self.assertEqual(g.locator('main img').count(), 0)
             asked = []; g.once('dialog', lambda d: (asked.append(d.message), d.dismiss()))
