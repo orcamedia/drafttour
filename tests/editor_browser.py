@@ -2436,6 +2436,78 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual((asked, errors), ([], []))
             browser.close()
 
+    def test_check_the_layout(self):
+        """The findings are on the plan and in a list, follow each change, and what is set aside stays away."""
+        plan = dict(name='Flat', ceiling=2700, door_height=2100, outline=[[0, 0], [8000, 0], [8000, 5000], [0, 5000]],
+                    walls=[[0, 0, 8000, 100], [0, 4900, 8000, 5000], [0, 100, 100, 4900], [7900, 100, 8000, 4900], [4000, 100, 4100, 4900]],
+                    doors=[dict(at=[0, 2000, 100, 3000], swing='right', hinge='top'), dict(at=[4000, 2000, 4100, 2650], swing='right', hinge='top')],
+                    rooms=[dict(name='Living room', rects=[[100, 100, 4000, 4900]]), dict(name='Study', rects=[[4100, 100, 7900, 4900]])],
+                    items=[dict(type='desk', at=[6700, 3000, 7300, 4200], face='right')])
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            projects = Path(folder) / 'projects'
+            (projects / 'flat').mkdir(parents=True); (projects / 'flat/plan.yaml').write_text(yaml.safe_dump(plan, sort_keys=False), encoding='utf-8')
+            server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            server.desk = studio.Desk(projects, None)
+            server.host = f'127.0.0.1:{server.server_port}'
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            browser = launch(runtime)
+            page = browser.new_page()
+            page.set_default_timeout(20000)
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(f'http://{server.host}/p/flat/')
+            page.click('#browseLayout')
+            state, rows = page.locator('#layoutState'), page.locator('#layoutList li')
+            door, desk = rows.filter(has_text='D2 from'), rows.filter(has_text='seat in Study').first
+            expect(door).to_contain_text('610 mm · aim for 750 mm')
+            expect(door).to_contain_text('Make its opening 140 mm wider.')
+            expect(desk).to_contain_text('600 mm · aim for 900 mm')
+            count = rows.count()
+            expect(page.locator('#drawing [data-finding]')).to_have_count(count)
+            expect(page.locator('#drawing image')).to_have_count(1)
+            self.assertEqual(rows.locator('.pin').all_inner_texts(), [str(i + 1) for i in range(count)])
+            self.assertTrue(page.evaluate("fetch('/layout',{method:'POST',body:'{}'}).then(r=>r.status===403)"))
+
+            # a finding selects what it is about, and the list follows the change
+            door.locator('button').first.click()
+            self.assertEqual(page.evaluate('selected'), 'doors-1')
+            expect(page.locator('#layoutList [aria-current]')).to_have_count(1)
+            page.fill('#h', '900'); page.press('#h', 'Tab')
+            expect(door).to_have_count(0)
+            expect(state).to_contain_text('1 solved since you started')
+            page.click('#undo')
+            expect(door).to_have_count(1)
+
+            # set aside, also the next time, and not in the plan
+            before = page.evaluate('yaml()')
+            door.locator('.aside').click()
+            expect(door).to_have_count(0)
+            expect(page.locator('#layoutAsideTitle')).to_have_text('Set aside (1)')
+            self.assertEqual(page.evaluate('yaml()'), before)
+            page.uncheck('#layoutFloor')
+            expect(page.locator('#drawing image')).to_have_count(0)
+            page.reload()
+            page.click('#browseLayout')
+            expect(page.locator('#layoutAsideTitle')).to_have_text('Set aside (1)')
+            expect(page.locator('#layoutFloor')).not_to_be_checked()
+            page.click('#layoutAsideTitle'); page.click('#layoutAside button')
+            expect(door).to_have_count(1)
+
+            # other targets for a workplace, and other units
+            page.select_option('#layoutJudge', 'work')
+            expect(door).to_contain_text('aim for 800 mm')
+            expect(page.locator('#layoutVisitorsRow')).to_be_visible()
+            page.evaluate("listFindings(units='m')")
+            expect(door).to_contain_text('0.61 m · aim for 0.8 m')
+
+            page.click('#closeLayout')
+            expect(page.locator('#properties')).to_be_visible()
+            expect(page.locator('#drawing [data-finding]')).to_have_count(0)
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_projects_and_saving(self):
         source = Path(__file__).resolve().parents[1] / 'projects'
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:

@@ -200,6 +200,7 @@ async function keepModels(files){
   const takes=DATA.studio.libraryTakes||['glb'],chosen=files.filter(f=>isModelFile(f.name)),others=files.filter(f=>!isModelFile(f.name));
   if(materialsOpen) showMaterials(false);
   if(lightingOpen) showLighting(false);
+  if(checkOpen) showLayoutCheck(false);
   if($('importDialog').open) $('importDialog').close();
   showFurniture(true);
   if(!chosen.length){status.textContent='Choose a model: a GLB, glTF, FBX, OBJ, STL, PLY or USD file, together with the pictures it uses.';return;}
@@ -245,6 +246,7 @@ async function importFurniture(files){
   if(DATA.studio?.library) return keepModels(files);
   if(materialsOpen) showMaterials(false);
   if(lightingOpen) showLighting(false);
+  if(checkOpen) showLayoutCheck(false);
   if($('importDialog').open) $('importDialog').close(); // the model would be hidden behind it
   button.disabled=true;
   status.textContent='Reading model…';
