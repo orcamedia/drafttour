@@ -25,6 +25,13 @@ function commitLevels(doc,bases,index){
   all=doc;models=next;floor=index;selected='';tracing=false;firstPoint=null;
   show();
 }
+// A room of the floor below that has no space for a floor over it: open to the sky, or with a ceiling that reaches too high.
+function roomInTheWay(below,outline,rise){
+  return below.rooms.find(r=>{
+    const c=r.ceiling, top=typeof c==='number'?c:c?.high;
+    return (c==='sky'||top>rise-50)&&roomRings(r).some(q=>ringArea(q)-combineRings([q],[outline]).reduce((sum,[p])=>sum+ringArea(p),0)>.01);
+  });
+}
 function addLevel(copy){
   if(floor!==models.length-1) throw Error('Select the top floor first.');
   const doc={...all};
@@ -41,15 +48,20 @@ function addLevel(copy){
   const outline=structuredClone(below.outline);
   const level=copy?cloneFloor(below):{outline,walls:[],rooms:[{shape:structuredClone(outline),name:'Room'}]};
   delete level.stairs;delete level.lifts;
+  const stops=roomInTheWay(below,outline,levelRise(i-1));
+  if(stops) throw Error(stops.name+(stops.ceiling==='sky'?' is open to the sky, so no floor can lie over it. Give it a ceiling first.':' has a ceiling that would reach into the new floor. Make it lower first.'));
   level.name=name;
   const taken=new Set(doc.floors.flatMap(f=>f.rooms.map(r=>r.name)));
+  const called=new Map();
   for(const room of level.rooms){
-    const label=name+' · '+room.name;
+    const was=String(room.name), label=name+' · '+was;
     room.name=label;
     delete room.photo; // it shows the room below
     for(let j=2;taken.has(room.name);j++) room.name=label+' '+j;
     taken.add(room.name);
+    called.set(was,room.name);
   }
+  level.wall_finishes?.forEach(f=>{f.room=called.get(String(f.room))??f.room;});
   doc.floors=[...doc.floors,level];
   if(doc.tour?.length) doc.tour=[...doc.tour,...level.rooms.map(r=>r.name)];
   const base=copy?M:{...newSheet(name,M.X,M.Y).model,outline,ceil:doc.ceiling??2700,doorH:doc.door_height??2100,palette:M.palette};
@@ -60,6 +72,7 @@ function removeLevel(){
   if(!floor||floor!==models.length-1) return;
   const levels=all.floors.slice(0,-1),last={...levels.at(-1)};
   delete last.stairs;delete last.lifts;
+  last.rooms=last.rooms.map(r=>{if(r.ceiling!=='open') return r;const {ceiling,...rest}=r;return rest;}); // there is no floor above to be open to
   levels[levels.length-1]=last;
   levels.forEach((f,i)=>{if(f.lifts) levels[i]={...f,lifts:f.lifts.map(l=>l.floors>levels.length-i?{...l,floors:levels.length-i}:l)};});
   const doc={...all,floors:levels};

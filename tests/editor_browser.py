@@ -5934,6 +5934,96 @@ class EditorBrowser(unittest.TestCase):
                     page.close()
             browser.close()
 
+    def test_nothing_is_lost_with_the_last_note_a_moved_wall_or_another_floor(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            browser = launch(runtime)
+
+            def opened(raw):
+                source, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+                source.write_text(yaml.safe_dump(raw, sort_keys=False), encoding='utf-8')
+                editor.write(model.load(source), html)
+                page = browser.new_page(viewport=dict(width=1300, height=900))
+                page.on('dialog', lambda dialog: dialog.accept())
+                page.set_content(html.read_text(encoding='utf-8'))
+                page.set_default_timeout(8000)
+                return page
+
+            built = lambda page: model.parse(yaml.safe_load(page.evaluate('yaml()')), Path(folder) / 'plan.yaml')
+            read = lambda name: yaml.safe_load((root / name).read_text(encoding='utf-8'))
+            finishes = lambda m: [round(sum(math.dist(r[:2], r[2:4]) for r in f.runs)) for f in m.wall_finishes]
+
+            # the last note goes from the text that is saved, on a plan and on one of its floors
+            starter = read('projects/_starter/plan.yaml')
+            note, house = [dict(at=[1000, 1000], text='A note')], read('projects/reef-house/plan.yaml')
+            house['floors'][0]['labels'] = note
+            for raw in (dict(starter, labels=note), house):
+                page = opened(raw)
+                self.assertIn('A note', page.evaluate('yaml()'))
+                page.click('#layer-dimensions')
+                page.evaluate("selected=entries().find(o=>o.note).id;refresh()")
+                page.click('#remove')
+                self.assertTrue(page.evaluate('unsaved()'))
+                self.assertNotIn('A note', page.evaluate('yaml()'))
+                built(page)
+                page.click('#undo')
+                self.assertIn('A note', page.evaluate('yaml()'))
+                page.close()
+
+            # finishes go with their walls: every edge out and in, a corner, the whole plan moved and scaled
+            raw = read('examples/wall-finishes.yaml')
+            page = opened(raw)
+            before = finishes(built(page))
+            page.click('#layer-outline')
+            for edge in range(4):
+                for by in (500, -300):
+                    with self.subTest(edge=edge, by=by):
+                        page.evaluate("""([i,by])=>{selected='edge-'+i;const o=current(),v=o.edge[0][0]===o.edge[1][0];editOutline(()=>shiftOutline(o,v?by:0,v?0:by));}""", [edge, by])
+                        m = built(page)
+                        self.assertEqual((len(finishes(m)), min(finishes(m)) > 0, [w for w in m.warnings if 'finish' in w]), (8, True, []))
+                        page.click('#undo')
+                        self.assertEqual(finishes(built(page)), before)
+            page.evaluate("selected='corner-1';editOutline(()=>shiftOutline(current(),600,0))")
+            self.assertEqual([w for w in built(page).warnings if 'finish' in w], [])
+            page.click('#undo')
+            line = page.evaluate('plan.wall_finishes[0].line')
+            self.assertEqual(page.evaluate('movedPlan(plan,500,200).wall_finishes[0].line'), [line[0] + 500, line[1] + 200, line[2] + 500, line[3] + 200])
+            self.assertEqual(page.evaluate('scaledPlan(plan,2).wall_finishes[0].line'), [v * 2 for v in line])
+
+            # a copy of the floor has them in its own rooms
+            page.evaluate('addLevel(true)')
+            top = built(page).floors[1]
+            self.assertEqual((finishes(top), [w for w in top.warnings if 'finish' in w]), (before, []))
+            page.close()
+
+            # a wall that is deleted does not pass its finish on to the next one in the list
+            page = opened(dict(name='Walls', outline=[[0, 0], [8200, 0], [8200, 5000], [0, 5000]], rooms=[dict(name='Lounge', rects=[[100, 100, 8100, 4900]])],
+                               walls=[[2000, 1500, 2100, 3000], [0, 0, 100, 5000], [100, 0, 4100, 100], [4100, 0, 8100, 100], [8100, 0, 8200, 5000], [0, 4900, 8200, 5000]],
+                               wall_finishes=[dict(room='Lounge', line=[500, 100, 3500, 100], kind='paint', color='#884422')]))
+            page.select_option('#objects', 'walls-0')
+            page.click('#remove')
+            self.assertEqual(page.evaluate('[plan.walls.length,plan.wall_finishes[0].line]'), [5, [500, 100, 3500, 100]])
+            page.evaluate("edit(()=>{plan.walls[1]=keepWallId(plan.walls[1],[100,0,4100,200]);})")                      # a thicker wall still takes it along
+            self.assertEqual(page.evaluate('plan.wall_finishes[0].line'), [500, 200, 3500, 200])
+            page.close()
+
+            # a floor over a room with no space for it is refused, and without the floor above a room is not open to it
+            page = opened(starter)
+            page.evaluate('showLevels(true)')
+            for ceiling, said in (('sky', 'open to the sky'), (4500, 'reach into the new floor')):
+                page.evaluate('c=>edit(()=>{plan.rooms[0].ceiling=c;})', ceiling)
+                page.click('#addLevel')
+                expect(page.locator('#floorNote')).to_contain_text(said)
+                self.assertEqual(page.evaluate('models.length'), 1)
+                built(page)
+                page.click('#undo')
+            page.click('#addLevel')
+            page.evaluate("floor=0;show();edit(()=>{plan.rooms[0].ceiling='open';});floor=1;show()")
+            page.click('#removeLevel')
+            self.assertEqual(page.evaluate('models.length'), 1)
+            built(page)
+            browser.close()
+
     def test_a_corner_of_a_room_is_undone_and_saved_like_any_change(self):
         # Its left and top stay, so only the shape tells that something moved
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:

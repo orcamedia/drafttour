@@ -65,6 +65,35 @@ class OutputTests(unittest.TestCase):
         self.assertTrue((self.out / 'house-sales-plan-notes.txt').exists() and (self.out / 'house-sales-plan-ground-floor.png').exists())
         self.assertTrue((self.out / 'house-room-schedule-notes.png').exists() and (self.out / 'letter.pdf').exists())
 
+    def test_floors_with_nearly_one_name_keep_their_own_sheets(self):
+        plan = self.project / 'plan.yaml'
+        text = plan.read_text(encoding='utf-8')
+        plan.write_text(text.replace('name: Ground floor', 'name: Étage').replace('name: First floor', 'name: tage'), encoding='utf-8')
+        first = {n for n in self.build().files if 'floor-plan' in n or 'sales-plan' in n}
+        self.assertEqual(first, {f'house-{kind}{end}' for kind, ends in (('floor-plan', ('dxf', 'pdf', 'png')), ('sales-plan', ('pdf', 'png'))) for e in ends for end in (f'-tage.{e}', f'-tage-2.{e}')})
+        (self.out / 'house-floor-plan-notes.txt').write_text('x', encoding='utf-8')
+        plan.write_text(text, encoding='utf-8')            # other names: the sheets of the old ones go
+        made = self.build().files
+        self.assertEqual({p.name for p in self.out.glob('house-*-plan*')}, {n for n in made if '-plan' in n} | {'house-floor-plan-notes.txt'})
+
+    def test_a_dollar_is_a_dollar(self):
+        plan = self.project / 'plan.yaml'
+        raw = model.read_yaml(plan.read_text(encoding='utf-8'))
+        raw['name'], raw['area'] = 'Under $100_$200', 'About $5 ^ $6'
+        room = raw['floors'][0]['rooms'][0]
+        room['name'], room['label'] = 'Shop $\\foo$', 'Shop $5 to $9'
+        del raw['tour']
+        for finish in raw['floors'][0].get('wall_finishes', []): finish.pop('line', None); finish['room'] = room['name']
+        raw['brand'] = dict(raw.get('brand') or {}, firm='Homes $1 to $2', disclaimer='Paid $50 deposit, 5% ^ of $900')
+        m = model.parse(raw, plan, self.project)
+        seen = []
+        from matplotlib.text import Text
+        real = Text._preprocess_math
+        with patch.object(Text, '_preprocess_math', lambda self, s: seen.append((s, real(self, s)[1])) or real(self, s)):
+            output.write(m, self.project, self.out, 'house')
+        self.assertTrue(any('$' in s for s, _ in seen))
+        self.assertEqual([s for s, how in seen if how], [])
+
     def test_missing_reference_is_a_warning(self):
         m = model.load(self.project / 'plan.yaml', self.project)
         m.floors[0].reference = dict(image='source/gone.png', origin_px=[0, 0], mm_per_px=5)

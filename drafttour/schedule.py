@@ -79,7 +79,7 @@ def write(m, out, stem):
 def book(figures, out, stem):
     """All sheets in one PDF, and a picture of each. Extra pictures are numbered from 2."""
     pdf, i = out / f'{stem}.pdf', 0
-    with matplotlib.rc_context({'pdf.fonttype': 42, 'font.family': 'sans-serif', 'font.sans-serif': ['Arial', 'Helvetica', 'DejaVu Sans']}):
+    with matplotlib.rc_context({'text.parse_math': False, 'pdf.fonttype': 42, 'font.family': 'sans-serif', 'font.sans-serif': ['Arial', 'Helvetica', 'DejaVu Sans']}):
         with PdfPages(pdf, metadata={'Creator': 'DraftTour'}) as pages:
             for i, fig in enumerate(figures, 1):
                 pages.savefig(fig)
@@ -206,7 +206,7 @@ def walls(m, out, stem):
         return None
     pages = split(lines)
     pdf = out / f'{stem}.pdf'
-    with matplotlib.rc_context({'pdf.fonttype': 42, 'font.family': 'sans-serif', 'font.sans-serif': ['Arial', 'Helvetica', 'DejaVu Sans']}):
+    with matplotlib.rc_context({'text.parse_math': False, 'pdf.fonttype': 42, 'font.family': 'sans-serif', 'font.sans-serif': ['Arial', 'Helvetica', 'DejaVu Sans']}):
         with PdfPages(pdf, metadata={'Creator': 'DraftTour'}) as book:
             for i, page in enumerate(pages, 1):
                 fig = wall_sheet(m, page, lines, many, i, len(pages))

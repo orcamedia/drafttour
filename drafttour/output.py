@@ -16,8 +16,7 @@ class BuildError(Exception):
 
 def sheet_names(m, stem):
     """The file name of each floor's sheet, without its ending."""
-    slug = lambda f: re.sub(r'[^a-z0-9]+', '-', f.title.lower()).strip('-') or str(f.level + 1)
-    return [f'{stem}-floor-plan' + (f'-{slug(f)}' if f.title else '') for f in m.floors]
+    return [f'{stem}-floor-plan{end}' for end in salesplan.endings(m)]
 
 
 def write(m, project, out, stem, *, bake_light=False, samples=256, client_packet=False, photos=(), review=False):
@@ -75,7 +74,7 @@ def write(m, project, out, stem, *, bake_light=False, samples=256, client_packet
     for old in out.glob(f'{stem}-wall-finishes*'):         # and of finishes that the plan no longer has
         if old.name not in files and re.fullmatch(r'(-\d+)?\.(pdf|png|csv)', old.name[len(f'{stem}-wall-finishes'):]):
             old.unlink()
-    for old in out.glob(f'{stem}-sales-plan*'):            # and the sales plan of a floor that has another name now
-        if old.name not in files and re.fullmatch(r'(-[a-z0-9-]+)?\.(pdf|png)', old.name[len(f'{stem}-sales-plan'):]):
-            old.unlink()
+    for what in (f'{stem}-floor-plan', f'{stem}-sales-plan'):       # and the sheets of a floor that has another name now
+        for old in out.glob(f'{what}*'):
+            if old.name not in files and re.fullmatch(r'(-[a-z0-9-]+)?\.(dxf|pdf|png)', old.name.removeprefix(what)): old.unlink()
     return NS(files=files, scale=scales[0], baked=bool(light), light=state, warnings=warnings)

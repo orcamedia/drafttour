@@ -523,7 +523,8 @@ function section(now,before,text){ // the settings of a plan or of one floor, re
     if(kept.length!==now.wall_finishes.length) now={...now,wall_finishes:kept};
   }
   for(const key of [...Object.keys(types),'outline','rooms','dimensions','columns','hoods','cladding','labels','stairs','lifts','services','fittings','context','start','wall_finishes','railings']){
-    if(now[key]===undefined||JSON.stringify(now[key])===JSON.stringify(before[key])) continue;
+    if(now[key]===undefined){if(before[key]!==undefined) delete parts[key];continue;} // the last one was deleted
+    if(JSON.stringify(now[key])===JSON.stringify(before[key])) continue;
     const rows=Array.isArray(now[key])&&key!=='outline'?now[key].map(o=>'  - '+JSON.stringify(o)):null;
     parts[key]=key+':'+(rows?.length?'\n'+rows.join('\n'):' '+JSON.stringify(now[key]))+'\n';
   }
