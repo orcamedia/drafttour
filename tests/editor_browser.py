@@ -23,7 +23,7 @@ from shapely.geometry import Point, Polygon
 from shapely.ops import unary_union
 import yaml
 
-from drafttour import brand, cad, collection, curtains, editor, lifts, model, models, packet, packs, places, salesplan, schedule, stairs, studio, team, web, workspace
+from drafttour import brand, cad, collection, curtains, editor, ids, lifts, model, models, packet, packs, places, salesplan, schedule, stairs, studio, team, web, workspace
 from test_collection import apart, crate
 
 
@@ -297,7 +297,7 @@ class EditorBrowser(unittest.TestCase):
             def type_in(field, text):
                 page.fill(field, text); page.press(field, 'Tab')
             before = page.evaluate('yaml()')
-            self.assertIn('bow: -900', before)
+            self.assertIn('"bow":-900', before)
             got, want = page.evaluate('curveData(plan)')[0], built.curved[0][0].data()
             for key in ('r', 't', 'half'): self.assertAlmostEqual(got[key], want[key], delta=.1)
             for key in ('c', 'out'):
@@ -660,7 +660,7 @@ class EditorBrowser(unittest.TestCase):
             change = lambda at, value: page.locator(at).evaluate("(e,v)=>{e.value=v;e.dispatchEvent(new Event('change'));}", value)
             page.evaluate("selected='doors-1';refresh()")
             page.select_option('#archShape', 'corners')
-            self.assertEqual(page.evaluate("(({at,...o})=>o)(plan.doors[1])"), dict(swing='right', hinge='top', height=2300, arch='corners'))
+            self.assertEqual(page.evaluate("(({at,id,...o})=>o)(plan.doors[1])"), dict(swing='right', hinge='top', height=2300, arch='corners'))
             change('#archRise', '300')
             self.assertEqual(page.evaluate('plan.doors[1].rise'), 300)
             change('#archRise', '900')
@@ -668,11 +668,11 @@ class EditorBrowser(unittest.TestCase):
             change('#archRise', '200')                                              # the usual one is not written
             self.assertIsNone(page.evaluate('plan.doors[1].rise??null'))
             page.check('#doorPassage')
-            self.assertEqual(page.evaluate("(({at,...o})=>o)(plan.doors[1])"), dict(swing='right', hinge='top', height=2300, arch='corners', passage=True))
+            self.assertEqual(page.evaluate("(({at,id,...o})=>o)(plan.doors[1])"), dict(swing='right', hinge='top', height=2300, arch='corners', passage=True))
             self.assertEqual(page.locator('#opens').count(), 0)
             model.parse(yaml.safe_load(page.evaluate('planYaml()')), start)
             page.uncheck('#doorPassage'); page.select_option('#archShape', '')
-            self.assertEqual(page.evaluate("(({at,...o})=>o)(plan.doors[1])"), dict(swing='right', hinge='top', height=2300))
+            self.assertEqual(page.evaluate("(({at,id,...o})=>o)(plan.doors[1])"), dict(swing='right', hinge='top', height=2300))
             page.evaluate("selected='windows-0';refresh()")
             page.select_option('#archShape', 'pointed')
             self.assertEqual(page.evaluate('windowArch(plan.windows[0])'), dict(shape='pointed', rise=900))
@@ -701,7 +701,7 @@ class EditorBrowser(unittest.TestCase):
             for a, b in zip(mine['doors'], his['doors'], strict=True):
                 self.assertEqual((a.get('height'), a.get('look'), len(a['leaves'])), (b.get('height'), b.get('look'), len(b['leaves'])))
             change = lambda at, value: page.locator(at).evaluate("(e,v)=>{e.value=v;e.dispatchEvent(new Event('change'));}", value)
-            window = lambda: page.evaluate("(({at,...o})=>o)(plan.windows[0])")
+            window = lambda: page.evaluate("(({at,id,...o})=>o)(plan.windows[0])")
             page.evaluate("selected='windows-0';refresh()")
             page.select_option('#winDesign', '')
             self.assertEqual(window(), dict(sill=500, head=2500))
@@ -719,10 +719,10 @@ class EditorBrowser(unittest.TestCase):
             change('#winSill', '500')
             page.evaluate("selected='doors-0';refresh()")
             page.select_option('#doorPanels', '4'); page.select_option('#doorTracks', '2'); page.select_option('#doorGlass', 'tinted'); change('#doorHigh', '2100')
-            self.assertEqual(page.evaluate("(({at,...o})=>o)(plan.doors[0])"), dict(swing='up', hinge='left', slide='panel', panels=4, tracks=2, glass='tinted'))
+            self.assertEqual(page.evaluate("(({at,id,...o})=>o)(plan.doors[0])"), dict(swing='up', hinge='left', slide='panel', panels=4, tracks=2, glass='tinted'))
             page.evaluate("selected='doors-2';refresh()")
             page.select_option('#doorGlass', 'wood')
-            self.assertEqual(page.evaluate("(({at,...o})=>o)(plan.doors[2])"), dict(swing='up', hinge='right', height=2300))
+            self.assertEqual(page.evaluate("(({at,id,...o})=>o)(plan.doors[2])"), dict(swing='up', hinge='right', height=2300))
             model.parse(yaml.safe_load(page.evaluate('planYaml()')), start)
             browser.close()
         self.assertEqual(errors, [])
@@ -787,7 +787,7 @@ class EditorBrowser(unittest.TestCase):
             page.set_content(html.read_text(encoding='utf-8'))
             page.set_default_timeout(10000)
             page.evaluate("$('library').value='shower';$('add').click()")
-            shower = lambda: page.evaluate("(({at,...o})=>o)(plan.items.find(i=>i.type==='shower'))")
+            shower = lambda: page.evaluate("(({at,id,...o})=>o)(plan.items.find(i=>i.type==='shower'))")
             glass = lambda: page.evaluate("showerPlan(1400,900,current().obj).detail")
             before = glass()
             page.check('[data-glass=right]')
@@ -835,7 +835,7 @@ class EditorBrowser(unittest.TestCase):
             page.on('pageerror', lambda error: errors.append(str(error)))
             page.set_content(html.read_text(encoding='utf-8'))
             page.set_default_timeout(10000)
-            basin = lambda: page.evaluate("(({at,...o})=>o)(plan.items.find(i=>i.type==='basin'))")
+            basin = lambda: page.evaluate("(({at,id,...o})=>o)(plan.items.find(i=>i.type==='basin'))")
             page.evaluate("selected='items-'+plan.items.findIndex(i=>i.type==='basin');refresh()")
             expect(page.locator('#basinMirror')).to_have_value('square')
             expect(page.locator('#basinLights')).to_have_count(0)
@@ -1191,7 +1191,7 @@ class EditorBrowser(unittest.TestCase):
                         for p, q in zip(a, b):
                             self.assertEqual((p['v'], p['thick'], bool(p['pose'])), (q['v'], q['thick'], bool(q['pose'])))
                             for s, t in zip(sum(p['segs'], p['line']), sum(q['segs'], q['line'])): self.assertAlmostEqual(s, t, places=3)
-                    return raw, built
+                    return ids.plain(raw), built           # without the ids: these checks are about the rest
                 return page, drag, build
 
             page, drag, build = start('_starter')
@@ -2501,7 +2501,8 @@ class EditorBrowser(unittest.TestCase):
             plan = yaml.safe_load(file.read_text(encoding='utf-8'))
             self.assertEqual((plan['name'], plan['date'], plan['notes']), ('Sea view', '20 December 2026', ['First note', 'Ceiling is {2700}']))
             self.assertNotIn('brand', plan)
-            self.assertEqual(before.split('\nwalls:')[1].split('\ndoors:')[0], file.read_text(encoding='utf-8').split('\nwalls:')[1].split('\ndoors:')[0])
+            self.assertEqual(yaml.safe_load(before)['walls'], ids.plain(plan)['walls'])   # the walls as they were, each now with an id
+            self.assertEqual(before.split('\nrooms:')[1].split('\n\n')[0], file.read_text(encoding='utf-8').split('\nrooms:')[1].split('\n\n')[0])
             self.assertIn('Acme &lt;Architects&gt;', (projects / 'flat/output/flat-tour.html').read_text(encoding='utf-8'))
             page.click('#openDetails')                     # one project for another firm
             page.select_option('#detailBrand', 'own')
@@ -2888,7 +2889,7 @@ class EditorBrowser(unittest.TestCase):
                         page.click('#export')
                     draft = yaml.safe_load(download.value.path().read_text(encoding='utf-8'))
                     model.parse(draft, base / 'draft.yaml')
-                    wall, = [w for w in draft['walls'] if isinstance(w, dict)]
+                    wall, = [w for w in ids.plain(draft)['walls'] if isinstance(w, dict)]
                     self.assertAlmostEqual(wall['thickness'], 200, delta=25)
                     for got, real in zip(sorted(wall['path']), ([6930, 70], [9930, 3070])):
                         self.assertLess(max(abs(a - b) for a, b in zip(got, real)), 60)
@@ -3235,7 +3236,7 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#hint')).to_contain_text('Scale corrected by +2.')
             with page.expect_download() as download:
                 page.click('#export')
-            draft = yaml.safe_load(download.value.path().read_text(encoding='utf-8'))
+            draft = ids.plain(yaml.safe_load(download.value.path().read_text(encoding='utf-8')))
             wall = draft['walls'][0]
             self.assertEqual(wall[2] - wall[0], 8200)
             grow = 8200 / was                               # everything grows as much as the wall
@@ -3435,7 +3436,7 @@ class EditorBrowser(unittest.TestCase):
             built = model.parse(copy.deepcopy(draft), base / 'draft.yaml')
             self.assertEqual(built.warnings, [])            # each fits between the walls and can be reached
             kitchen = next(r for r in draft['rooms'] if r['name'] == 'Kitchen')['shape']
-            walls = [w for w in draft['walls'] if isinstance(w, list)]
+            walls = [w for w in ids.plain(draft)['walls'] if isinstance(w, list)]
             self.assertIn(min(p[0] for p in kitchen), [w[2] for w in walls])   # against the faces of the walls around it
             self.assertIn(min(p[1] for p in kitchen), [w[3] for w in walls])
             browser.close()
@@ -3586,7 +3587,7 @@ class EditorBrowser(unittest.TestCase):
                 return page
             def saved(page):
                 draft = yaml.safe_load(page.evaluate('planYaml()'))
-                return draft, model.parse(copy.deepcopy(draft), starter).warnings   # it still builds
+                return ids.plain(draft), model.parse(copy.deepcopy(draft), starter).warnings   # it still builds; without the ids from here
             def update(page, name):
                 page.click('#importFile')
                 page.set_input_files('#file', base / f'{name}.dxf')
@@ -3606,6 +3607,10 @@ class EditorBrowser(unittest.TestCase):
             draft, warnings = saved(page)
             self.assertEqual(warnings, [])
             self.assertEqual(draft['walls'][:5], raw['walls'][:5])                                    # the walls that did not change, as they were
+            was, now = yaml.safe_load(before), yaml.safe_load(page.evaluate('planYaml()'))
+            self.assertEqual([w['id'] for w in now['walls'][:5]], [w['id'] for w in was['walls'][:5]])   # and who they were
+            self.assertEqual([d['id'] for d in now['doors']], [d['id'] for d in was['doors']])           # the door that moved is still that door
+            self.assertFalse({w['id'] for w in now['walls'][5:]} & {w['id'] for w in was['walls']})     # a new wall is nobody yet
             self.assertEqual(draft['doors'], raw['doors'][:2] + [dict(raw['doors'][2], at=[1500, 5850, 3100, 6000])])   # the door went with its gap and opens as before
             self.assertEqual([draft['items'], draft['windows'], draft['partitions'], draft.get('finishes'), draft['tour']],
                              [raw['items'], raw['windows'], raw['partitions'], raw.get('finishes'), raw['tour']])
@@ -3618,7 +3623,8 @@ class EditorBrowser(unittest.TestCase):
             page.close()
 
             page = opened()                                 # drawings as the readers of pictures and of DXF files give them
-            old = page.evaluate('({walls:plan.walls,doors:plan.doors,windows:plan.windows,partitions:plan.partitions})')
+            before = page.evaluate('planYaml()')            # this page gave the plan ids of its own
+            old = ids.plain(page.evaluate('({walls:plan.walls,doors:plan.doors,windows:plan.windows,partitions:plan.partitions})'))
             picture = dict(image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', mm_per_px=10, origin_px=[0, 0])
             def drawn(name, walls, **more):
                 spec = dict(dict(fresh=True, update=True, name=name, left=0, top=0, shape=None, walls=walls, labels=[]), **more)
@@ -3725,6 +3731,7 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#hint')).to_have_text('Updated from moved · walls: 7 kept, 3 new, 2 removed')
             draft = yaml.safe_load(page.evaluate('planYaml()'))
             self.assertEqual(model.parse(copy.deepcopy(draft), project).warnings, [])
+            draft = ids.plain(draft)
             ground, was = draft['floors'][0], raw['floors'][0]
             self.assertEqual([ground['walls'][:7], ground['walls'][8], ground['doors'], ground['windows'], ground['outline'], ground['items'], draft['floors'][1]],
                              [[was['walls'][i] for i in (0, 1, 2, 3, 4, 6, 8)], [6500, 2200, 9000, 2300], was['doors'], was['windows'], was['outline'], was['items'], raw['floors'][1]])
@@ -4297,7 +4304,7 @@ class EditorBrowser(unittest.TestCase):
                 if how.get('shift'): page.keyboard.up('Shift')
             hint = lambda text: expect(page.locator('#hint')).to_have_text(text)
             state = lambda: page.evaluate('[directTool&&directTool.kind,directTool?directTool.points:null,past.length]')
-            walls = lambda n=None: page.evaluate('n=>plan.walls.slice(n)', -n if n else 6)
+            walls = lambda n=None: page.evaluate('n=>plan.walls.slice(n).map(w=>Array.isArray(w)?w:(({id,...o})=>o)(w))', -n if n else 6)
             def built():
                 return model.parse(yaml.safe_load(page.evaluate('planYaml()')), starter)
             before = page.evaluate('planYaml()')
@@ -4398,12 +4405,12 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(page.locator('#directInk rect[fill="#ffb04799"]').count(), 1)   # where the door will be
             tap(1750, 4430)
             hint('Door added · Tap for another, or Escape to finish')
-            self.assertEqual([page.evaluate('plan.doors.at(-1)'), page.evaluate('selected'), state()[0]], [dict(at=[1300, 4325, 2200, 4475], swing='down', hinge='left'), 'doors-3', 'door'])
+            self.assertEqual([page.evaluate('(({id,...o})=>o)(plan.doors.at(-1))'), page.evaluate('selected'), state()[0]], [dict(at=[1300, 4325, 2200, 4475], swing='down', hinge='left'), 'doors-3', 'door'])
             page.click('#undo')
             tap(1750, 4370)                                 # from the other side of the wall
             self.assertEqual(page.evaluate('plan.doors.at(-1).swing'), 'up')
             tap(2460, 4950)                                 # in a wall that runs down the plan
-            self.assertEqual(page.evaluate('plan.doors.at(-1)'), dict(at=[2425, 4500, 2575, 5400], swing='left', hinge='bottom'))
+            self.assertEqual(page.evaluate('(({id,...o})=>o)(plan.doors.at(-1))'), dict(at=[2425, 4500, 2575, 5400], swing='left', hinge='bottom'))
             count = page.evaluate('plan.doors.length')
             tap(3400, 2000)                                 # open floor
             hint('No wall here that the door fits in · Point at a wall or partition')
@@ -4414,7 +4421,7 @@ class EditorBrowser(unittest.TestCase):
             page.press('#directSize', 'Enter')
             tap(4000, 100)
             hint('Window added · Tap for another, or Escape to finish')
-            self.assertEqual(page.evaluate('plan.windows.at(-1)'), dict(at=[3250, 0, 4750, 150]))
+            self.assertEqual(page.evaluate('(({id,...o})=>o)(plan.windows.at(-1))'), dict(at=[3250, 0, 4750, 150]))
             # ---- a partition, glass or solid, between two taps
             page.keyboard.press('p')
             self.assertEqual([page.is_visible('#directScreen'), page.is_visible('#directSize'), page.is_visible('#directStraightLabel')], [True, False, False])
@@ -4815,7 +4822,7 @@ class EditorBrowser(unittest.TestCase):
             def saved(page, name):
                 draft = yaml.safe_load(page.evaluate('planYaml()'))
                 model.parse(copy.deepcopy(draft), root / 'projects' / name / 'plan.yaml')  # it still builds
-                return draft
+                return ids.plain(draft)
             page = opened('_starter')
             expect(page.locator('#r-name')).to_have_count(0)
             page.select_option('#objects', label='Bedroom')
@@ -5218,7 +5225,7 @@ class EditorBrowser(unittest.TestCase):
                     m = model.parse(draft, base / 'draft.yaml')
                     self.assertAlmostEqual(m.width, 7000, delta=40)
                     self.assertAlmostEqual(m.depth, 5000, delta=40)
-                    self.assertTrue(all(isinstance(w, list) for w in draft['walls']), draft['walls'])
+                    self.assertTrue(all(isinstance(w, list) for w in ids.plain(draft)['walls']), draft['walls'])
                     self.assertAlmostEqual(draft['reference']['mm_per_px'], 10, delta=.05)
                     page.close()
             browser.close()
@@ -5290,7 +5297,7 @@ class EditorBrowser(unittest.TestCase):
             def export(page):
                 with page.expect_download() as download:
                     page.click('#export')
-                return yaml.safe_load(download.value.path().read_text(encoding='utf-8'))
+                return ids.plain(yaml.safe_load(download.value.path().read_text(encoding='utf-8')))   # each import makes its own ids
 
             found = []
             for image in ('light.png', 'dark.png'):
@@ -5521,4 +5528,96 @@ class EditorBrowser(unittest.TestCase):
                     model.parse(draft, src)
                     self.assertEqual(errors, [])
                     page.close()
+            browser.close()
+
+    def test_ids_stay(self):
+        """A plan without ids gets them as it opens. Each stays with its wall, door or window through reordering, moving, undo and redo, saving and opening again, and a copy gets its own."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            browser = launch(runtime)
+            def opened(source):
+                editor.write(model.load(source), base / 'editor.html')
+                page = browser.new_page(viewport={'width': 1440, 'height': 900})
+                page.errors = []
+                page.on('pageerror', lambda e: page.errors.append(str(e)))
+                page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
+                page.set_default_timeout(5000)
+                return page
+            page = opened(root / 'projects/_starter/plan.yaml')    # an older plan: no ids, no schema
+            spot = lambda x, y: page.evaluate('([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(drawing.getScreenCTM());return [p.x,p.y]}', [x, y])
+            names = lambda: page.evaluate('Object.fromEntries(ID_KINDS.map(kind=>[kind,plan[kind].map(o=>o.id)]))')
+            where = lambda name: page.evaluate('id=>(o=>o&&[o.key+"-"+o.i,[...(Array.isArray(o.obj)?o.obj:o.obj.at)]])(withId(id))', name)
+            def pull(a, b):
+                page.mouse.move(*spot(*a))
+                page.mouse.down()
+                for k in range(1, 6): page.mouse.move(*spot(a[0] + (b[0] - a[0]) * k / 5, a[1] + (b[1] - a[1]) * k / 5))
+                page.mouse.up()
+            first = names()
+            everything = sum(first.values(), [])
+            self.assertEqual([len(first[kind]) for kind in ids.KINDS], [6, 3, 4])
+            self.assertEqual(len(set(everything)), 13)
+            for name in everything: self.assertRegex(name, r'^(wall|door|window)-[a-z0-9]{6}$')
+            self.assertFalse(page.evaluate('unsavedWork()'))          # nothing to save yet: the file is touched when the user saves
+            wall, door, other = first['walls'][4], first['doors'][0], first['doors'][1]
+
+            page.evaluate('edit(()=>{plan.walls.reverse();})')        # the list in another order: the handle of the wall changes, its id does not
+            turned = names()
+            self.assertEqual(turned['walls'], first['walls'][::-1])
+            self.assertEqual(where(wall), ['walls-1', [4900, 150, 5000, 5850]])
+
+            pull((4950, 5000), (4650, 5000))                          # the wall goes left, and takes its two doors along
+            self.assertEqual(where(wall), ['walls-1', [4600, 150, 4700, 5850]])
+            self.assertEqual(where(door), ['doors-0', [4600, 1200, 4700, 1900]])
+            pull((4650, 1550), (4650, 1950))                          # the door goes down the wall
+            self.assertEqual(where(door), ['doors-0', [4600, 1600, 4700, 2300]])
+            self.assertEqual(names(), turned)
+            steps = page.evaluate('past.length')
+            self.assertEqual(steps, 3)
+            for _ in range(steps): page.keyboard.press('Control+z')
+            self.assertEqual(names(), first)
+            self.assertEqual([where(wall), where(door)], [['walls-4', [4900, 150, 5000, 5850]], ['doors-0', [4900, 1200, 5000, 1900]]])
+            for _ in range(steps): page.keyboard.press('Control+Shift+z')
+            self.assertEqual(names(), turned)
+            self.assertEqual([where(wall), where(door)], [['walls-1', [4600, 150, 4700, 5850]], ['doors-0', [4600, 1600, 4700, 2300]]])
+
+            page.evaluate('id=>{selected=`doors-${withId(id).i}`;refresh();}', other)
+            page.keyboard.press('Control+d')                           # a copy is another door
+            copied = names()
+            self.assertEqual(copied['doors'][:3], turned['doors'])
+            self.assertRegex(copied['doors'][3], r'^door-[a-z0-9]{6}$')
+            self.assertNotIn(copied['doors'][3], everything)
+            page.keyboard.press('Control+z')
+            page.evaluate('selected="walls-0";refresh()')
+            page.keyboard.press('Delete')                              # the first wall of the list goes: each of the others moves up a place
+            left = names()
+            self.assertEqual(left['walls'], turned['walls'][1:])
+            self.assertEqual(where(wall)[0], 'walls-0')
+            self.assertIsNone(where(turned['walls'][0]))
+
+            text = page.evaluate('yaml()')
+            saved = yaml.safe_load(text)
+            self.assertEqual(saved['schema'], ids.SCHEMA)
+            self.assertEqual({kind: [o['id'] for o in saved[kind]] for kind in ids.KINDS}, left)
+            self.assertEqual(saved['walls'][0], dict(at=[4600, 150, 4700, 5850], id=wall))
+            self.assertEqual(page.errors, [])
+            page.close()
+
+            (base / 'plan.yaml').write_text(text, encoding='utf-8')
+            page = opened(base / 'plan.yaml')                          # saved and opened again: who they were, and nothing to save
+            self.assertEqual(names(), left)
+            self.assertFalse(page.evaluate('unsavedWork()'))
+            self.assertEqual(yaml.safe_load(page.evaluate('yaml()')), saved)
+            page.evaluate('id=>{selected=`doors-${withId(id).i}`;refresh();}', door)
+            page.keyboard.press('ArrowDown')
+            self.assertTrue(page.evaluate('unsavedWork()'))
+            self.assertEqual(names(), left)
+            later = yaml.safe_load(page.evaluate('yaml()'))
+            self.assertEqual([o['id'] for o in later['doors']], left['doors'])
+            self.assertEqual(page.errors, [])
+
+            built = model.parse(later, base / 'plan.yaml')              # and the tour is made of it as of any plan
+            self.assertEqual([w for w in built.warnings if 'id' in w.split()], [])
+            web.write(built, base / 'tour.html')
+            self.assertNotIn(wall, (base / 'tour.html').read_text(encoding='utf-8'))
             browser.close()

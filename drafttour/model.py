@@ -12,7 +12,7 @@ from shapely import prepare, contains_xy
 from shapely.affinity import rotate
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
-from . import arches, brand, cabinets, ceilings, curtains, curves, doors, lifts, models, openings, packs, parametric, pricing, railings, showers, stairs, wall_finishes, walllights
+from . import arches, brand, cabinets, ceilings, curtains, curves, doors, ids, lifts, models, openings, packs, parametric, pricing, railings, showers, stairs, wall_finishes, walllights
 from .symbols import SYMBOLS
 
 TURN = {'down': 0, 'right': 1, 'up': 2, 'left': 3}       # quarter turns; a symbol's front faces down at 0
@@ -23,10 +23,10 @@ SALES_UNITS = ('both', 'metric', 'imperial')              # what the sales plan 
 LIGHT_DEFAULTS = dict(direct=1, sky=1, warmth=.4, softness=.35, lamps=1, exposure=1)
 KEYS = dict(
     top='name area date accent accent_dark scale ceiling door_height doors_open reference outline walls columns doors windows hoods '
-        'cladding partitions railings items rooms labels dimensions context tour start services fittings palette finishes wall_finishes sun lighting notes stairs lifts floors custom_models brand pricing north sales_plan',
+        'cladding partitions railings items rooms labels dimensions context tour start services fittings palette finishes wall_finishes sun lighting notes stairs lifts floors custom_models brand pricing north sales_plan schema',
     floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions railings items rooms labels dimensions '
-          'context services fittings finishes wall_finishes stairs lifts', wall='path thickness height bow', stairs='at up shape turn width leave',
-    door='at line thickness hinge swing slide fold double inset outside glass curtains panels tracks height arch rise passage', window='at line thickness sill head arch rise glazed joints curtains columns rows opens frame frame_width glass opens_in inside', hood='at sill head',
+          'context services fittings finishes wall_finishes stairs lifts', wall='at path thickness height bow id', stairs='at up shape turn width leave',
+    door='at line thickness hinge swing slide fold double inset outside glass curtains panels tracks height arch rise passage id', window='at line thickness sill head arch rise glazed joints curtains columns rows opens frame frame_width glass opens_in inside id', hood='at sill head',
     partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs computer drawers lamp design mirror wall_lights glass opening metal shine tone angle model above fronts left right island depth tall_depth corner splashback handles plinth under_lights top_panel wood', fitting='type at line length height along width depth drop surface material form shine tone', service='type at line label height count amps',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness photo balcony railing_height camera', camera='at look height lens', railing='line path type height', dim='across down between offset line from mm suffix tour_only', label='text at height to',
     sales_plan='subtitle units key_plan', key_plan='floor unit parts',
@@ -156,6 +156,8 @@ def load(path, home=None):
 
 def parse(raw, path, home=None):
     """Validate the active plan and each independent editor alternative."""
+    if wrong := ids.schema(raw):
+        raise PlanError(f'{path}: {wrong}')
     if not isinstance(raw, dict) or 'design_options' not in raw:
         return parse_design(raw, path, home)
     active = dict(raw)
@@ -182,8 +184,8 @@ def parse(raw, path, home=None):
             raise PlanError('Each design option needs a label and a plan')
         check_name(entry['label'])
         doc = entry['plan']
-        if 'design_options' in doc or 'custom_models' in doc:
-            raise PlanError('Keep design_options and custom_models at the project level')
+        if 'design_options' in doc or 'custom_models' in doc or 'schema' in doc:
+            raise PlanError('Keep design_options, custom_models and schema at the project level')
         try:
             if 'custom_models' in active:
                 doc = dict(doc, custom_models=active['custom_models'])
@@ -194,7 +196,11 @@ def parse(raw, path, home=None):
 
 
 def parse_design(raw, path, home=None):
+    wrong, copies = ids.problems(raw) if isinstance(raw, dict) else ([], [])
+    if wrong:
+        raise PlanError(f'{path} has {len(wrong)} problem(s):\n' + '\n'.join('  - ' + w for w in wrong))
     m = _parse_design(raw, path, home)
+    m.warnings += copies
     # A library fixture starts off unless the plan already specifies an intensity.
     # All floors share the switch. Older plans keep their existing lighting.
     if 'lamps' not in m.lighting and any(models.LIBRARY.get(i.model, {}).get('lampWatts')
@@ -364,6 +370,12 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if raw.get(key) is not None and not isinstance(raw[key], dict):
             bad.append(f'{key}: expected key: value settings')
     stop()
+    for i, w in enumerate(raw['walls']):                   # a wall with an id is written {at: [left, top, right, bottom], id: ...}
+        if isinstance(w, dict) and 'at' in w and (extra := sorted(set(w) - {'at', 'id'})):
+            bad.append(f'wall {i + 1}: ' + ('write a wall with at, a rectangle, or with path, not with both' if 'path' in w else
+                                         f'{", ".join(extra)} {"goes" if len(extra) == 1 else "go"} with path. A wall written with at is a rectangle and nothing else'))
+    stop()
+    raw = {**raw, 'walls': [ids.wall(w) for w in raw['walls']]}
     try:
         mark = brand.read(raw, path, home)
     except ValueError as e:
