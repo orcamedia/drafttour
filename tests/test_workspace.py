@@ -94,6 +94,42 @@ class WorkspaceTests(unittest.TestCase):
         kept = sorted(p.name for p in (self.home / 'backups').iterdir())
         self.assertEqual((len(kept), kept[0]), (workspace.BACKUPS + 1, first))
 
+    def test_autosave_keeps_a_version_now_and_then(self):
+        from unittest import mock
+        from drafttour import studio
+        one, clock = studio.Studio(None, self.home, None), [5000]
+        def save(ceiling, **more):
+            seen = one.save(json.dumps(dict(draft=self.draft(ceiling=ceiling), version=workspace.version(self.file), **more)))
+            self.assertEqual(seen['version'], workspace.version(self.file))
+            return bool(seen['backup'])
+        with mock.patch.object(studio.time, 'monotonic', lambda: clock[0]):
+            self.assertTrue(save(2000, auto=True))         # the plan as it was before Studio
+            self.assertEqual([save(2001, auto=True), save(2002, auto=True)], [False, False])
+            clock[0] += studio.KEEP
+            self.assertEqual([save(2003, auto=True), save(2004, auto=True)], [True, False])
+            self.assertTrue(save(2005))                    # by hand
+            self.assertTrue(save(2006, auto=True))         # so what was saved by hand is kept
+            self.assertFalse(save(2007, auto=True))
+            self.file.write_text(self.draft(ceiling=2500), encoding='utf-8')
+            self.assertTrue(save(2008, auto=True))         # and what another program wrote
+        kept = [yaml.safe_load(p.read_text(encoding='utf-8'))['ceiling'] for p in sorted((self.home / 'backups').iterdir())]
+        self.assertEqual(kept, [2700, 2002, 2004, 2005, 2500])
+
+    def test_studio_has_the_same_address_each_time(self):
+        import socket
+        from unittest import mock
+        from drafttour import studio
+        with socket.socket() as busy, socket.socket() as spare:
+            busy.bind(('127.0.0.1', 0)); busy.listen()
+            spare.bind(('127.0.0.1', 0)); free = spare.getsockname()[1]
+            spare.close()
+            with mock.patch.object(studio, 'PORTS', (busy.getsockname()[1], free)):
+                for _ in range(2):
+                    with studio.local() as server: self.assertEqual(server.server_port, free)
+                with studio.local() as server, studio.local() as other:
+                    self.assertEqual(server.server_port, free)
+                    self.assertNotIn(other.server_port, studio.PORTS)
+
     def test_tracing_images_stay_files(self):
         (self.home / 'source').mkdir(); (self.home / 'source/plan.png').write_bytes(png())
         ref = dict(image='source/plan.png', mm_per_px=5, origin_px=[0, 0])
