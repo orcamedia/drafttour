@@ -14,7 +14,7 @@ PLAN = ROOT / 'examples/wall-cabinets.yaml'
 
 class WallStart(unittest.TestCase):
     def raw(self, **more):
-        raw = model.read_yaml(PLAN.read_text())
+        raw = model.read_yaml(PLAN.read_text(encoding='utf-8'))
         raw['items'][0] = {k: v for k, v in (raw['items'][0] | more).items() if v is not None}
         return raw
 
@@ -43,13 +43,13 @@ class WallStart(unittest.TestCase):
         """[lowest, highest] of the closed parts of the wall cabinet in the corner, as the tour draws it."""
         code = 'const {cabinetJoinery}=require(process.argv[1]);const i=JSON.parse(process.argv[2]);console.log(JSON.stringify(cabinetJoinery(i).filter(q=>q.front==="wall").flatMap(q=>q.cabinet.boxes).filter(b=>b[0]==="char"&&b[4]-b[3]>200).map(b=>[Math.floor(b[3]),Math.ceil(b[4])])))'
         i = dict(web.data(m, m.floors)['items'][0], under_lights=False)
-        return json.loads(subprocess.check_output(['node', '-e', code, ROOT / 'drafttour/viewer/things.js', json.dumps(i, default=str)], text=True))
+        return json.loads(subprocess.check_output(['node', '-e', code, ROOT / 'drafttour/viewer/things.js', json.dumps(i, default=str)], text=True, encoding='utf-8'))
 
     def test_drawn_and_listed_alike(self):
         m = self.load()
         code = 'const {placed}=require(process.argv[1]);const i=JSON.parse(process.argv[2]),L=JSON.parse(require("fs").readFileSync(0));console.log(JSON.stringify(placed(i,L).filter(p=>p.front==="wall"&&p.cabinet?.name).map(p=>[Math.round(p.y*1000),p.cabinet.h])))'
         i = web.data(m, m.floors)['items'][0]
-        drawn = json.loads(subprocess.check_output(['node', '-e', code, ROOT / 'drafttour/viewer/things.js', json.dumps(i, default=str)], input=json.dumps(models.used([m])), text=True))
+        drawn = json.loads(subprocess.check_output(['node', '-e', code, ROOT / 'drafttour/viewer/things.js', json.dumps(i, default=str)], input=json.dumps(models.used([m])), text=True, encoding='utf-8'))
         listed = [[u.y, u.h] for u in joinery.runs(m)[0].units if u.name == 'wall_unit']
         self.assertEqual(sorted(drawn), sorted(listed)); self.assertIn([1650, 570], drawn)
 
