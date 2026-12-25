@@ -1437,6 +1437,16 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#catalog')).to_be_hidden()
             self.assertEqual((items(), page.evaluate('past.length')), (before, steps))
 
+            # one panel at a time, also when a swap starts while another is open
+            for other_panel, start in (('layoutPanel', 'showLayoutCheck'), ('lightingPanel', 'showLighting'), ('materials', 'showMaterials'), ('floorPanel', 'showLevels')):
+                page.evaluate(f'{start}(true)')
+                choose('items-0')
+                page.click('#swapPiece')
+                self.assertEqual(page.evaluate("['properties','catalog','layoutPanel','lightingPanel','materials','floorPanel'].filter(i=>!$(i).hidden)"), ['catalog'], other_panel)
+                page.click('#closeCatalog')
+                self.assertEqual(page.evaluate("['properties','catalog','layoutPanel','lightingPanel','materials','floorPanel'].filter(i=>!$(i).hidden)"), ['properties'], other_panel)
+            self.assertEqual(items(), before)
+
             # every chair like it
             choose('items-3')
             page.click('#swapPiece')
