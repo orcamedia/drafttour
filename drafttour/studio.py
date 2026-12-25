@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import webbrowser
 from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -129,6 +130,8 @@ def read_drawing(body):
                 unknown=len(found.unknown), checks=checks)
 
 
+PORTS = 28473, 28474, 28475                                 # the address of Studio on this computer, the first that is free
+KEEP = 600                                                 # seconds: how often a version that autosave replaces goes into backups/
 MIME = dict(html='text/html; charset=utf-8', pdf='application/pdf', png='image/png', csv='text/csv; charset=utf-8', dxf='image/vnd.dxf')
 def read_page(body):
     """A page of a PDF, or a part of it, as a picture to trace."""
@@ -204,6 +207,7 @@ class Studio:
         self.page = self.key = self.url = None
         self.draft = m if m and m.path.resolve() != (project / 'plan.yaml').resolve() else None   # opened with --draft
         self.seat = team.Seat()
+        self.autosaved, self.kept = None, 0                # the version autosave wrote last, and when a version went into backups/
         self.files = []                                    # the names of the last build, all in the output folder
         self.drawing = None                                # chosen on the start screen: (ending, bytes)
 
@@ -253,7 +257,12 @@ class Studio:
                 seat = self.sit(json.dumps(dict(version=job['version'])), page, name)
                 if not seat['mine'] and seat['who']:
                     raise Taken(f'{seat["who"]} is editing this project now. Choose Save a copy to keep your changes, or take over.')
-            seen, backup = workspace.save(self.project, job['draft'], job['version'], job.get('force') is True)
+            auto, before = job.get('auto') is True, workspace.version(self.project / 'plan.yaml')
+            # what a person saved, or another program wrote, is always kept. Of what autosave wrote, one version every few minutes
+            keep = not auto or before != self.autosaved or time.monotonic() - self.kept >= KEEP
+            seen, backup = workspace.save(self.project, job['draft'], job['version'], job.get('force') is True, keep)
+            if backup: self.kept = time.monotonic()
+            if seen != before or not auto: self.autosaved = seen if auto else None
             self.draft = None
         return dict(version=seen, backup=backup)
 
@@ -842,13 +851,27 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(500, b'Unable to complete this action. Check your project and Studio setup.')
 
 
+class Local(ThreadingHTTPServer):
+    allow_reuse_address = os.name != 'nt'                  # on Windows this would let two Studios share one address
+
+
+def local():
+    """A server for this computer, at the same address each time. A browser keeps the theme, the units, saved materials and what is locked for an address."""
+    for port in PORTS:
+        try:
+            return Local(('127.0.0.1', port), Handler)
+        except OSError:                                    # another Studio is open, or another program has it
+            pass
+    return Local(('127.0.0.1', 0), Handler)
+
+
 def run(shelf, repo, name=None, m=None, app=False):
     """Serve the start screen, and open one project if its name is given. app: the Mac or Windows app shows the page, hears which job runs, and closing our input stops Studio."""
     shelf.check()
     desk = Desk(shelf, repo)
     if name:
         desk.studio(name, m)
-    with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
+    with local() as server:
         server.desk = desk
         server.host = '127.0.0.1:' + str(server.server_port)
         url = 'http://' + server.host + '/' + (f'p/{quote(name)}/' if name else '')

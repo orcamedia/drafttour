@@ -479,7 +479,6 @@ drawing.onlostpointercapture=e=>{
   stairHold=null;if(drag?.id===e.pointerId) finishDrag(false);};
 $('objects').onchange=e=>{selected=e.target.value;refresh();};
 $('undo').onclick=()=>restore(past,future);
-for(const k of Object.keys(HOLDS)) for(const what of ['lock','hide']) $(what+'-'+k).onclick=()=>setHold(k,what);
 $('panelToggle').onclick=()=>showPanel($('panelToggle').getAttribute('aria-expanded')!=='true');
 $('theme').onclick=()=>setTheme(themeNow()==='dark'?'light':'dark');
 watchTheme();
@@ -927,6 +926,7 @@ setupSeat();
 setupBakes();
 setupRenders();
 setupLayers();
+setupHolds();
 setupServices();
 setupWallFinishes();
 setupTvWall();

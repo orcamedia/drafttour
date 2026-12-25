@@ -31,10 +31,19 @@ expect.set_options(timeout=30000)                          # a slow computer nee
 ENGINE = os.environ.get('DRAFTTOUR_BROWSER', 'chromium')     # webkit is the engine of the Mac app's window
 
 
-def launch(runtime, drawn=False):
-    """The browser to test in. Chromium draws 3D without a graphics card when a test looks at the picture."""
-    if ENGINE != 'chromium': return getattr(runtime, ENGINE).launch()
-    return runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] if drawn else [])
+def launch(runtime, drawn=False, autosave=False):
+    """The browser to test in. Chromium draws 3D without a graphics card when a test looks at the picture.
+    Autosave is off, so that a test decides when a plan is saved."""
+    browser = getattr(runtime, ENGINE).launch() if ENGINE != 'chromium' else runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] if drawn else [])
+    if not autosave:
+        def quiet(make):
+            def made(**options):
+                place = make(**options)
+                place.add_init_script("try{localStorage.setItem('drafttour.autosave','off')}catch{}")
+                return place
+            return made
+        browser.new_page, browser.new_context = quiet(browser.new_page), quiet(browser.new_context)
+    return browser
 
 
 class EditorBrowser(unittest.TestCase):
@@ -2199,6 +2208,107 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_autosave(self):
+        """The plan is saved a moment after a change, without asking, and what is locked or hidden is there again next time."""
+        starter = Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            projects = Path(folder) / 'projects'
+            for name in ('_starter', 'flat'):
+                (projects / name).mkdir(parents=True); (projects / name / 'plan.yaml').write_text(starter.read_text(encoding='utf-8'), encoding='utf-8')
+            file = projects / 'flat/plan.yaml'
+            server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            server.desk = studio.Desk(projects, None)
+            server.host = f'127.0.0.1:{server.server_port}'
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            browser = launch(runtime, autosave=True)
+            page = browser.new_page()
+            page.set_default_timeout(20000)
+            errors, asked = [], []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.on('dialog', lambda dialog: (asked.append(dialog.type), dialog.accept()))
+            save, hint, saved = page.locator('#save'), page.locator('#hint'), lambda: len(yaml.safe_load(file.read_text(encoding='utf-8'))['items'])
+            page.goto(f'http://{server.host}/p/flat/')
+            expect(save).to_have_text('Saved')
+            before, count = file.read_text(encoding='utf-8'), saved()
+            page.wait_for_timeout(2500)
+            self.assertEqual(file.read_text(encoding='utf-8'), before)                 # looking changes nothing
+            page.click('#add')
+            expect(save).to_have_text('Save')
+            expect(save).to_have_text('Saved')
+            self.assertEqual(saved(), count + 1)
+            page.click('#undo')                                                         # undone, so that is saved too
+            expect(save).to_have_text('Save')
+            expect(save).to_have_text('Saved')
+            self.assertEqual(saved(), count)
+            self.assertEqual(len(list((projects / 'flat/backups').iterdir())), 1)
+
+            # back to the projects right after a change: saved at once, with no question
+            page.click('#add'); page.click('#home')
+            expect(page.locator('#mine a')).to_have_count(1)
+            self.assertEqual((saved(), asked), (count + 1, []))
+
+            # somebody else's change is never replaced, and no window opens by itself
+            page.goto(f'http://{server.host}/p/flat/')
+            file.write_text(file.read_text(encoding='utf-8') + '# by hand\n', encoding='utf-8')
+            page.click('#add')
+            expect(save).to_have_text('Not saved')
+            expect(hint).to_contain_text('changed on disk')
+            expect(page.locator('#saveDialog')).to_be_hidden()
+            self.assertEqual(saved(), count + 1)
+            save.click()
+            expect(page.locator('#saveHeading')).to_have_text('The plan changed on disk')
+            page.click('#saveGo')
+            expect(save).to_have_text('Saved')
+            self.assertEqual(saved(), count + 2)
+
+            # Studio does not answer: it says so, and tries again by itself
+            page.evaluate('AUTOSAVE.again=500')
+            page.route('**/save', lambda route: route.abort())
+            page.click('#add')
+            expect(save).to_have_text('Not saved')
+            expect(hint).to_contain_text('Studio is not running')
+            page.unroute('**/save')
+            expect(save).to_have_text('Saved')
+            self.assertEqual(saved(), count + 3)
+
+            # switched off, and remembered
+            page.uncheck('#autosave')
+            page.click('#add')
+            page.wait_for_timeout(2500)
+            expect(save).to_have_text('Save')
+            save.click()
+            expect(save).to_have_text('Saved')
+            page.reload()
+            expect(page.locator('#autosave')).not_to_be_checked()
+            page.check('#autosave')
+
+            # what is locked or hidden is there again, for this project only and not in the plan
+            page.click('#lock-structure'); page.click('#hide-furniture')
+            expect(save).to_have_text('Saved')
+            page.reload()
+            expect(page.locator('#lock-structure')).to_have_attribute('aria-pressed', 'true')
+            expect(page.locator('#hide-furniture')).to_have_attribute('aria-pressed', 'true')
+            expect(hint).to_contain_text('Furniture still hidden')
+            expect(page.locator('#drawing [data-id^="items-"]')).to_have_count(0)
+            self.assertNotIn('hide', file.read_text(encoding='utf-8'))
+            page.goto(f'http://{server.host}/p/_starter/')
+            expect(page.locator('#hide-furniture')).to_have_attribute('aria-pressed', 'false')
+            page.goto(f'http://{server.host}/p/flat/')
+            page.click('#lock-structure'); page.click('#hide-furniture'); page.reload()
+            expect(page.locator('#hide-furniture')).to_have_attribute('aria-pressed', 'false')
+
+            # an example is not saved by itself
+            example = (projects / '_starter/plan.yaml').read_text(encoding='utf-8')
+            page.goto(f'http://{server.host}/p/_starter/')
+            expect(page.locator('#autosaveRow')).to_be_hidden()
+            page.click('#add'); page.wait_for_timeout(2500)
+            expect(save).to_have_text('Save a copy')
+            self.assertEqual((projects / '_starter/plan.yaml').read_text(encoding='utf-8'), example)
+            self.assertEqual((asked, errors), ([], []))
+            browser.close()
+
     def test_projects_and_saving(self):
         source = Path(__file__).resolve().parents[1] / 'projects'
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
@@ -3702,7 +3812,7 @@ class EditorBrowser(unittest.TestCase):
             page.click('#preview')                          # the 3D view shows everything
             page.wait_for_function('!canvas.hidden')
             page.click('#plan')
-            self.assertEqual(page.evaluate('[lockedKinds,hiddenKinds]'), [dict(structure=False, openings=True, furniture=False), dict(openings=False, furniture=True)])
+            self.assertEqual(page.evaluate('[lockedKinds,hiddenKinds]'), [dict(structure=False, openings=True, furniture=False), dict(structure=False, openings=False, furniture=True)])
             draft = yaml.safe_load(page.evaluate('planYaml()'))
             model.parse(copy.deepcopy(draft), starter)
             self.assertEqual(page.evaluate('planYaml()'), before)   # nothing of it is saved

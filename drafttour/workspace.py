@@ -182,8 +182,8 @@ def unembed(text, home, before):
 
 
 # ---------- projects
-def save(project, draft, seen, force=False):
-    """Replace plan.yaml with a checked draft. The earlier file goes into backups/. Returns the new version and the backup's name."""
+def save(project, draft, seen, force=False, keep=True):
+    """Replace plan.yaml with a checked draft. The earlier file goes into backups/, unless keep is off. Returns the new version and the backup's name."""
     file = project / 'plan.yaml'
     if is_example(project):
         raise ValueError('The examples are not changed. Save this as a new project.')
@@ -206,7 +206,7 @@ def save(project, draft, seen, force=False):
         if not (project / name).is_file():
             put(project / name, content)
     kept = None
-    if old:
+    if old and keep:
         folder = project / 'backups'
         folder.mkdir(exist_ok=True)
         kept = f'plan-{datetime.now():%Y%m%d-%H%M%S-%f}.yaml'
