@@ -121,6 +121,7 @@ function serviceFields(o){
       number(air?'Drop (empty: in the ceiling)':hangs?'Drop on wires (empty: on the ceiling)':'Drop below the ceiling','svcDrop',o.obj.drop??(hangs?'':exposedSizes(o.obj.type).drop))+'</div>':'')+
     (led?pick('svcForm','Shape',DATA.led.forms,o.obj.form)+'<div class="serviceGrid">'+(o.obj.form==='panel'?'':number('Border width','svcWidth',o.obj.width??DATA.led.width))+number('Drop below the ceiling','svcDrop',o.obj.drop??DATA.led.drop)+'</div>':'')+
     (floats?pick('svcShine','Light shines',DATA.led.shines,o.obj.shine):'')+(led||floats?pick('svcTone','Light color',DATA.led.tones,o.obj.tone):'')+
+    (o.obj.type==='track'?'<label class="magnet"><input type="checkbox" id="svcFlipped"'+(o.obj.flipped?' checked':'')+'>Spots on the other side of their lights</label>':'')+
     (can?number('Height of its can (empty: set into the ceiling)','svcSurface',o.obj.surface??''):'')+
     '<button id="remove">Delete '+serviceTypes[o.obj.type][0].toLowerCase()+'</button>';
   syncService(o);
@@ -134,6 +135,7 @@ function serviceFields(o){
     $('svcLabel').value=o.obj.label||'';
     $('svcLabel').onchange=()=>update({label:$('svcLabel').value.trim()});
   }
+  if(o.obj.type==='track') $('svcFlipped').onchange=e=>{const {flipped,...rest}=o.obj;edit(()=>{serviceList(o.key)[o.i]=e.target.checked?{...rest,flipped:true}:rest;});};
   for(const k of own){
     const input=$('svc'+title(k)),[low,most]=DATA.wallPoints[k];
     input.onchange=()=>{

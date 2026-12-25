@@ -318,7 +318,9 @@ function symbol(o){
     const {svg,detail}=wallLightPlan(turn%2?h:w,turn%2?w:h);
     return `<path transform="translate(${x+w/2} ${y+h/2}) rotate(${(a.angle||0)-90*turn})" stroke="#5b554d" stroke-width="15" fill="#f0d9a4" d="${svg+detail}"/>`;
   }
-  const exact=original?.type===a.type;
+  const sofa=cornerSofa(a,turn%2?h:w,turn%2?w:h);
+  if(sofa) return `<path transform="translate(${x+w/2} ${y+h/2}) rotate(${(a.angle||0)-90*turn})" stroke="#5b554d" stroke-width="15" fill="#ebe8e3" d="${sofa.svg}"/><path transform="translate(${x+w/2} ${y+h/2}) rotate(${(a.angle||0)-90*turn})" stroke="#5b554d" stroke-width="15" fill="none" d="${sofa.detail}"/>`;
+  const exact=original?.type===a.type&&!DATA.catalog[original.model]?.long;
   const other=exact&&original.drawers&&a.drawers&&original.drawers!==a.drawers?-1:1; // a desk with its drawers at the other end since
   const sx=other*(turn%2?h:w)/(exact?original.w:1000), sy=(turn%2?w:h)/(exact?original.l:1000);
   return `<g transform="rotate(${a.angle||0} ${x+w/2} ${y+h/2})">`+rect(a.type==='plant'?'#d6ecde':a.type==='rug'?'#f2e9da':'#ebe8e3')+
@@ -640,7 +642,7 @@ function sceneObjects(live){
 function makeModel(live=walking){
   const T=THREE, scene=new T.Scene();
   const {items,windows,doors}=sceneObjects(live), wallFinishes=wallFinishData(live?Infinity:1050);       // the cutaway stops at its low walls
-  const building=buildScene(T,{...M,wallFinishes,curves:curveData(plan),railings:railingData(),curtains:live?curtainsHung():[],palette:all.palette||{},items:ownItems(items,doors,M.doorH,all.palette),plan:[],fullWalls:[],lowWalls:[],doors,windows,solid:boxWalls(),lifts:live?liftData():[],
+  const building=buildScene(T,{...M,...openSides(),wallFinishes,curves:curveData(plan),railings:railingData(),curtains:live?curtainsHung():[],palette:all.palette||{},items:ownItems(items,doors,M.doorH,all.palette),plan:[],fullWalls:[],lowWalls:[],doors,windows,solid:boxWalls(),lifts:live?liftData():[],
     rises:live?[...(M.rises||[]),...openShafts()]:[],open:[],fittings:hangFittings(),columns:floorColumns(),hoods:live?floorSurrounds():[],slab:null});
   const mats=new Map();
   function mesh(geo,mat){

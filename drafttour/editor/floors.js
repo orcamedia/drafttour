@@ -8,7 +8,7 @@ function rebuildLevels(levels,bases){
     const base=bases[i],rise=level.height??base.ceil+300;
     if(!Number.isFinite(rise)||rise<base.ceil+50||rise>=100000) throw Error('Floor height must be at least '+(base.ceil+50)+' mm and under 100,000 mm.');
     const stairs=(level.stairs||[]).map(s=>staircase(s,rise));
-    const voids=(result[i-1]?.stairs||[]).map(stairOpening);
+    const voids=(result[i-1]?.stairs||[]).map(s=>stairOpening(s));
     const surface=[level.outline,...voids.map(v=>v.ring)];
     const drop=i?y-result[i-1].y-result[i-1].ceil:0;
     const slab=!i?null:!base.shellUnion&&JSON.stringify(level.outline)!==JSON.stringify(levels[i-1].outline)?slabBetween(level.outline,levels[i-1].outline,voids,drop):{drop,over:base.slab?.over||[],polys:(base.shellUnion||[[level.outline]]).map(([outer,...holes])=>

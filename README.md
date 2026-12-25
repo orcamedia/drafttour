@@ -805,14 +805,16 @@ Mirroring changes hands, not only places: a door gets its hinge on the other sid
 corner sofa its long side. For the unit on the other side of a corridor, choose **Floors, stairs & lifts** and then **Left to
 right** or **Top to bottom** under Mirror. That turns around the whole floor: walls, rooms, doors, windows, furniture, stairs,
 lights, finishes, measurements and the tracing image. With several floors it does all of them about one line, so that stairs and
-lifts still meet; clear **Every floor together** for this floor only. `north` and the sun belong to the site and stay. Lamps,
-pictures and small appliances keep their own shape. Doing it twice gives the plan back, and so does one Undo.
+lifts still meet; clear **Every floor together** for this floor only. `north` and the sun belong to the site and stay. Pictures,
+books and small appliances keep their own shape. Doing it twice gives the plan back, and so does one Undo.
 
 In the plan, `flipped: true` on an item with one `model` asks for its mirror image:
 
 ```yaml
       - {type: sofa, at: [1000, 1000, 3000, 2600], model: corner_sofa, flipped: true}
 ```
+
+The drawings show a corner sofa as an L, with its long seat on the side it has in 3D.
 
 On a touch screen, choose **Select several** under the object list. Each tap then adds an object or takes it out, and a drag
 over open floor draws the box. Choose **Done selecting** to move them.
@@ -1566,7 +1568,8 @@ ceiling on rods. Tap both ends. A run follows the nearest horizontal or vertical
 Select one to set its width and how far its top hangs below the ceiling. A duct is round
 until you give it a depth. An AC unit sits in the ceiling until you give it a drop, which
 shows the whole unit hanging. A beam is as deep as it is wide until you give it a depth.
-A track sits on the ceiling until you give it a drop, which hangs it on wires. A downlight is set into
+A track sits on the ceiling until you give it a drop, which hangs it on wires. Its small spots are on one side of
+its lights; **Spots on the other side of their lights**, or `flipped: true`, changes the side. A downlight is set into
 the ceiling until you give its can a height, which puts it on the ceiling.
 
 Drag a symbol or a line endpoint, or enter coordinates in mm. Select an electrical or plumbing

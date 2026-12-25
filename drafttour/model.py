@@ -27,7 +27,7 @@ KEYS = dict(
     floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions railings items rooms labels dimensions '
           'context services fittings finishes wall_finishes stairs lifts', wall='at path thickness height bow id', stairs='at up shape turn width leave',
     door='at line thickness hinge swing slide fold double inset outside glass curtains panels tracks height arch rise passage id', window='at line thickness sill head arch rise glazed joints curtains columns rows opens frame frame_width glass opens_in inside id', hood='at sill head',
-    partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs computer drawers lamp design mirror wall_lights glass opening metal shine tone flipped angle model above fronts left right island depth tall_depth corner splashback handles plinth under_lights top_panel wood', fitting='type at line length height along width depth drop surface material form shine tone', service='type at line label height count amps',
+    partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs computer drawers lamp design mirror wall_lights glass opening metal shine tone flipped angle model above fronts left right island depth tall_depth corner splashback handles plinth under_lights top_panel wood', fitting='type at line length height along width depth drop surface material form shine tone flipped', service='type at line label height count amps',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness photo balcony railing_height camera', camera='at look height lens', railing='line path type height', dim='across down between offset line from mm suffix tour_only', label='text at height to',
     sales_plan='subtitle units key_plan', key_plan='floor unit parts',
     context='lines rects arcs', reference='image mm_per_px origin_px', start='at look', wall_finish='room line kind color from to pattern image scale rotation glow face corners radius edge')
@@ -1273,6 +1273,9 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             if min(x1 - x0, y1 - y0) < need_: bad.append(f'{w} ({t}): at must be left, top, right, bottom and at least {need_:g} each way' + (', so that a raised middle of 400 is left between its borders' if border else ''))
             if number(hangs['drop']) and not 80 <= hangs['drop'] <= 1000: bad.append(f'{w} ({t}): drop must be from 80 to 1000 mm')
             if border and number(hangs['width']) and hangs['width'] < 200: bad.append(f'{w} ({t}): width must be 200 or more, for the strip behind its edge')
+        if 'flipped' in o:                                 # the spots of a track on the other side of their lights
+            if t != 'track' or type(o['flipped']) is not bool: bad.append(f'{w} ({t}): flipped must be true or false, on a track'); continue
+            if o['flipped']: hangs['flipped'] = True
         if 'surface' in o:                                 # a downlight that sits on the ceiling, as under a slab: the height of its can
             if t != 'downlight' or not number(o['surface']) or not 20 <= o['surface'] <= 300: bad.append(f'{w} ({t}): surface is for a downlight, the height of its can from 20 to 300 mm')
             hangs['surface'] = o['surface']
