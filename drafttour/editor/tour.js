@@ -108,7 +108,7 @@ function offlineTour(){
     DISCLAIMER:mark.disclaimer?`<p class="disclaimer">${escapeText(mark.disclaimer)}</p>`:''};
   // Replace trusted template slots in one pass so user text cannot introduce slots.
   return DATA.viewer.page.replace(/\{\{(\w+)\}\}|<script src="([^"]+)"><\/script>/g,
-    (_,key,file)=>key?labels[key]:'<script>'+code[file].replaceAll('</','<\\/')+'<'+ '/script>');
+    (_,key,file)=>key?labels[key]:'<script>'+code[file].replaceAll('</','<\\/').replaceAll('<!--','<\\!--')+'<'+ '/script>');
 }
 
 let tourResult=null;

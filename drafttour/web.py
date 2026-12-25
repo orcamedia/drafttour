@@ -122,7 +122,7 @@ def write(m, out, light=None, review=False):
     for name, js in code.items():
         tag = f'<script src="{name}"></script>'
         assert tag in page, name
-        page = page.replace(tag, '<script>' + js.replace('</', '<\\/') + '</script>')
+        page = page.replace(tag, '<script>' + js.replace('</', '<\\/').replace('<!--', '<\\!--') + '</script>')     # a name with <!--<script> would swallow the rest
     out.write_text(page, encoding='utf-8')
 
 

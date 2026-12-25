@@ -32,6 +32,18 @@ class Schedule(unittest.TestCase):
         self.assertEqual((living['across'], living['down']), tuple(next(r.box for r in m.floors[0].rooms if r.name == 'Living room')))
         self.assertEqual(next(r['finish'] for r in lines if r['room'] == 'Guest toilet'), 'Tile')
 
+    def test_a_name_is_no_formula(self):
+        raw = model.read_yaml((ROOT / 'projects/_starter/plan.yaml').read_text(encoding='utf-8'))
+        name = '=HYPERLINK("https://example.org")'
+        raw['tour'] = None; del raw['tour']
+        raw['rooms'][0]['name'] = name; raw['wall_finishes'] = [dict(room=name, kind='paint', color='#aa8866')]
+        m = model.parse(raw, ROOT / 'projects/_starter/plan.yaml')
+        with tempfile.TemporaryDirectory() as d:
+            schedule.write(m, Path(d), 's'); schedule.walls(m, Path(d), 'w')
+            for file in ('s.csv', 'w.csv'):
+                cells = [c for row in csv.reader((Path(d) / file).read_text(encoding='utf-8-sig').splitlines()) for c in row]
+                self.assertIn("'" + name, cells); self.assertNotIn(name, cells)
+
     def test_files_hold_the_same_rooms(self):
         m = model.load(ROOT / 'projects/_starter/plan.yaml')
         with tempfile.TemporaryDirectory() as d:

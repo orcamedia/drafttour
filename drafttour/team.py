@@ -8,7 +8,6 @@ import re
 import secrets
 import threading
 import time
-from http.cookies import CookieError, SimpleCookie
 from pathlib import Path
 
 from . import brand, workspace
@@ -64,15 +63,19 @@ class Team:
 
     def who(self, header):
         """The name of the person with this Cookie header, or None."""
-        try:
-            value = SimpleCookie(header or '')[COOKIE].value
-            text, mark = value.split('.')
-            if not hmac.compare_digest(mark.encode(), self.sign(text).encode()):
-                return None
-            name, until = json.loads(base64.urlsafe_b64decode(text))
-            return name if until > time.time() else None
-        except (CookieError, KeyError, ValueError):
-            return None
+        for part in (header or '').split(';'):             # by hand: SimpleCookie finds nothing when another cookie has a quote or a space in it
+            key, _, value = part.strip().partition('=')
+            if key != COOKIE:
+                continue
+            try:
+                text, mark = value.strip('"').split('.')
+                if hmac.compare_digest(mark.encode(), self.sign(text).encode()):
+                    name, until = json.loads(base64.urlsafe_b64decode(text))
+                    if until > time.time():
+                        return name
+            except ValueError:
+                pass
+        return None
 
     @staticmethod
     def page(to='/', wrong='', name=''):
