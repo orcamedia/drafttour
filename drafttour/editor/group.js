@@ -287,7 +287,7 @@ function planKey(e){
   if(canvas.hidden&&e.shiftKey&&(key==='h'||key==='v')) return press(key==='h'?'mirrorAcross':'mirrorDown');
   if(modelView()&&!e.shiftKey&&(key==='f'||key==='r')) return press(key==='f'?'fit':'rotate');
   if(key==='r'&&e.shiftKey&&!group().length&&current()&&canTilt(current())){setAngle((current().obj.angle||0)+15);return true;}
-  if(!canvas.hidden||e.shiftKey) return false;
+  if(!canvas.hidden&&!modelView()||e.shiftKey) return false;
   if(key==='f') return press('fit');
   if(key==='r') return press('rotate');
   const tool={w:'wall',p:'partition',d:'door',n:'window'}[key];
@@ -296,6 +296,7 @@ function planKey(e){
     startDirect(tool);
     return true;
   }
+  if(!canvas.hidden) return false;                        // the rest works on the plan
   if(key==='m') return press('measureNow');
   if(key==='t'){
     if(drag) return false;

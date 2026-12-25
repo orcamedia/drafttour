@@ -376,8 +376,9 @@ function draw(){
   }
   $('scale').textContent=Math.round(zoom*100)+'% · 500 mm grid';
 }
-const snapRadius=()=>Math.min(200,12/drawing.getScreenCTM().a);
-const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(drawing.getScreenCTM().inverse());
+const planPixel=()=>modelView()?modelScale().px:1/drawing.getScreenCTM().a; // mm in a pixel
+const snapRadius=()=>Math.min(200,12*planPixel());
+const point=e=>modelView()?modelPoint(e):new DOMPoint(e.clientX,e.clientY).matrixTransform(drawing.getScreenCTM().inverse());
 drawing.onpointerdown=e=>{
   if(drag||e.button!==0) return;
   if(floorsOpen&&floor<models.length-1&&!placing) return holdStair(e);
@@ -823,6 +824,7 @@ function bindOrbit(){
   };
   canvas.onpointermove=e=>{
     if(modelMove(e)) return;
+    if(directTool&&!orbit&&modelView()) return directHover(e);
     if(!orbit||orbit.id!==e.pointerId) return;
     if(walking&&view){
       view.yaw=orbit.yaw+(e.clientX-orbit.x)*.006;
