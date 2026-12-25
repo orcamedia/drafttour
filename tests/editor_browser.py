@@ -5313,14 +5313,13 @@ class EditorBrowser(unittest.TestCase):
 
     def test_colours_of_a_piece(self):
         """One sofa gets a colour of its own, then three alike at once. The rest keep the colours of the plan, and a swap takes the colour along."""
-        root = Path(__file__).resolve().parents[1]
-        src = root / 'projects/_starter/plan.yaml'
         sofa = lambda x, **o: dict(type='sofa', model='sofa_2', at=[x, 3000], **o)
         raw = dict(name='Room', date='2026', outline=[[0, 0], [9000, 0], [9000, 5000], [0, 5000]], walls=[[0, 0, 9000, 150]], rooms=[dict(name='Room', rects=[[150, 150, 8850, 4850]])],
                    items=[sofa(1500), sofa(4500), sofa(7500), dict(type='sofa', at=[1000, 600, 3000, 1500]), dict(type='coffee_table', at=[4000, 600, 5000, 1200])])
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
-            html = Path(folder) / 'editor.html'
-            editor.write(model.parse(copy.deepcopy(raw), src), html)
+            html, src = Path(folder) / 'editor.html', Path(folder) / 'plan.yaml'
+            src.write_text(yaml.safe_dump(raw, sort_keys=False), encoding='utf-8')
+            editor.write(model.load(src), html)
             browser = launch(runtime, drawn=True)
             page = browser.new_page(viewport=dict(width=1280, height=850))
             page.set_default_timeout(10000)
