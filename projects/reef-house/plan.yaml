@@ -120,7 +120,7 @@ floors:
       - {type: bed, at: [7125, 6480], face: right, model: double_bed}
       - {type: box, at: [6200, 5270], face: right, model: nightstand}
       - {type: box, at: [6200, 7690], face: right, model: nightstand}
-      - {type: cupboard, at: [8950, 4800, 10350, 5300], face: down, model: [wardrobe, wardrobe]}
+      - {type: cupboard, at: [8950, 4800, 10350, 5300], face: down, height: 2200, parametric: {panel: 18, columns: 3, feet: 70}}
       - {type: plant, at: [3000, 3800], size: 0.6, added: true}
     rooms:
       - {name: Landing, rects: [[2700, 3500, 10800, 4700]], pin: [5000, 4100], stand: [10200, 4200], look: [3000, 4100]}
