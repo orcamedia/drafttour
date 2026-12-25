@@ -119,6 +119,7 @@ footer{min-height:0;font-size:10px}aside{padding:10px}}
 #jump{max-width:180px;flex:1}
 #stage>#modelInk{pointer-events:none;overflow:hidden}
 #wallUI{pointer-events:none;padding:10px;height:auto!important}#wallUI .walkTop{flex-wrap:nowrap}#wallUI :is(button,select){pointer-events:auto;margin:0;font-size:13px;box-shadow:0 2px 7px var(--sand-11-s25)}
+#wallReady{margin-bottom:10px}#wallList{max-height:38vh;overflow:auto;margin:10px 0}#wallList fieldset{border:0;padding:0;margin:0 0 12px}#wallList legend{font-weight:600;padding:0 0 4px}#wallList label{display:flex;align-items:center;gap:8px;margin:0;min-height:32px}#wallList input{width:auto;margin:0}
 #wallUI select{max-width:200px;flex:1}#wallUI button{flex:none;min-width:34px}
 .wallThing{pointer-events:none}[data-id]:hover>.wallThing{stroke-opacity:1}
 #placeView{white-space:nowrap;padding:6px}
@@ -178,8 +179,8 @@ dialog p{margin:8px 0 12px}
 #tourDialog h2{margin:0 0 12px}
 #tourDialog p{line-height:1.5;overflow-wrap:anywhere;white-space:pre-line}
 #tourDialog .row{flex-wrap:wrap;margin-top:14px}
-#jobGallery a,#tourReady a{padding:10px 14px;border-radius:7px;font-weight:600;color:var(--sand-11);background:var(--sand-93);text-decoration:none}
-#jobGallery #openGallery,#tourReady #previewTour{color:var(--sand-100);background:var(--sand-11)}
+#jobGallery a,#tourReady a,#wallReady a{padding:10px 14px;border-radius:7px;font-weight:600;color:var(--sand-11);background:var(--sand-93);text-decoration:none}
+#jobGallery #openGallery,#tourReady #previewTour,#wallReady #wallOpen{color:var(--sand-100);background:var(--sand-11)}
 #offlineShare code{overflow-wrap:anywhere}
 #publicLink{overflow-wrap:anywhere;color:var(--sand-20)}
 #publishNote,#offlineShare{background:var(--sand-97);padding:12px;border-radius:8px;margin-top:14px}
@@ -354,7 +355,7 @@ body[data-shows=ft] #cabRows>div,body[data-shows=ft] .cabLabels{grid-template-co
 #browseMaterials{background:var(--sand-93);color:var(--sand-15)}
 #browseMaterials:hover{color:var(--sand-100)}
 #finishTargets,#swatches{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-#pieceColours{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}#pieceColours small,#pieceColours button{grid-column:1/-1}#pieceColours label,#pieceColours button{margin:0}#finishWhere{margin-top:12px}#r-finish{width:100%;margin-bottom:12px}
+#swapPiece{margin-bottom:8px}#basicSettings{display:grid;gap:10px;margin:12px 0}#basicSettings label{margin:0}#pieceColours{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}#pieceColours small,#pieceColours button{grid-column:1/-1}#pieceColours label,#pieceColours button{margin:0}#finishWhere{margin-top:12px}#r-finish{width:100%;margin-bottom:12px}
 #materials button{font-size:12px;padding:7px 4px}
 #materials button[aria-pressed=true]{border-color:var(--sand-15);box-shadow:inset 0 0 0 1px var(--sand-15);background:var(--sand-97)}
 #styles{margin-bottom:14px;border-bottom:1px solid var(--sand-88);padding-bottom:10px}
@@ -877,6 +878,14 @@ main #rail button{width:100%}
 <p id="renderStatus" role="status"></p>
 <div class="row"><button id="renderNow">Start</button><button id="closeRender">Close</button></div>
 </dialog>
+<dialog id="wallDialog" aria-labelledby="wallHeading">
+<h2 id="wallHeading">Wall drawings</h2>
+<p id="wallStatus" role="status"></p>
+<div class="row"><button id="wallRoomAll">Whole room</button><button id="wallAll">All rooms</button></div>
+<div id="wallList"></div>
+<label>Scale<select id="wallScale"><option value="">Largest that fits</option><option value="10">1:10</option><option value="20">1:20</option><option value="25">1:25</option><option value="50">1:50</option><option value="75">1:75</option><option value="100">1:100</option></select></label>
+<div id="wallReady" class="row" hidden><a id="wallOpen" target="_blank" rel="noopener">Open PDF ↗</a><a id="wallPdf" download>Download PDF</a><a id="wallDxf" download>Download for CAD</a></div>
+<div class="row"><button id="wallClose">Close</button><button id="wallMake">Draw wall</button></div></dialog>
 <dialog id="tourDialog" aria-labelledby="tourHeading">
 <h2 id="tourHeading">Generate Tour</h2>
 <p id="tourStatus" role="status"></p>
@@ -898,7 +907,7 @@ main #rail button{width:100%}
 <svg id="modelInk" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:none"></svg>
 <svg id="wallDrawing" xmlns="http://www.w3.org/2000/svg" aria-label="One wall from the front" style="display:none"></svg>
 <svg id="pieceGhost" hidden aria-hidden="true"></svg>
-<div id="wallUI" hidden><div class="walkTop"><select id="wallRoom" aria-label="Room"></select><button id="wallBefore" aria-label="Wall to the left">‹</button><select id="wallSide" aria-label="Wall"></select><button id="wallAfter" aria-label="Wall to the right">›</button></div></div>
+<div id="wallUI" hidden><div class="walkTop"><select id="wallRoom" aria-label="Room"></select><button id="wallBefore" aria-label="Wall to the left">‹</button><select id="wallSide" aria-label="Wall"></select><button id="wallAfter" aria-label="Wall to the right">›</button><button id="wallPrint" title="Draw walls with their sizes, to print and for CAD">PDF &amp; CAD</button></div></div>
 <div id="walkUI" hidden>
 <div class="walkTop"><select id="jump" aria-label="Go to room"></select><button id="placeView" aria-pressed="false">Set position</button><select id="viewFor" aria-label="Use this view"></select></div>
 <button id="crossLevel" hidden>Use stairs</button><div id="location" role="status"></div>
@@ -1147,7 +1156,7 @@ main #rail button{width:100%}
 <div class="hold"><span>Doors and windows</span><button id="lock-openings" aria-label="Lock doors and windows" aria-pressed="false">Lock</button><button id="hide-openings" aria-label="Hide doors and windows" aria-pressed="false">Hide</button></div>
 <div class="hold"><span>Furniture</span><button id="lock-furniture" aria-label="Lock furniture" aria-pressed="false">Lock</button><button id="hide-furniture" aria-label="Hide furniture" aria-pressed="false">Hide</button></div>
 <small>Locked things stay where they are when you click or drag a box. Hidden ones are only off the floor plan.</small><hr></div>
-<details><summary>Editing tips</summary><p>Use the arrow keys to move a selection. Hold Shift for 1 mm steps. Escape cancels a drag or clears the selection.</p><p>For a revised drawing of this floor, choose Import and then Update this floor. Walls that did not change stay as they were, and furniture, rooms and finishes are kept. The line under the plan says what changed. Check doors, windows and room names by eye. One Undo takes it back.</p><p>Under Lock and hide, lock walls, doors and windows or furniture so that clicks and selection boxes pass over them, or hide them from the floor plan. This computer remembers both for each project.</p><p>Hold Shift and click objects to select several, or hold Shift and drag a box: to the right it takes what is inside, to the left also what it touches. Drag one to move them all.</p><p>With several selected, Rotate turns them a quarter about their middle. A right-click on the plan opens a menu for what is under the pointer. On a touch screen, choose Select several, tap the objects, then choose Done selecting.</p><p>Keys: Ctrl or ⌘ with D duplicates, C copies, X cuts, V pastes under the pointer, A selects everything on the floor, Z undoes. Delete or Backspace removes. R rotates, Shift+H and Shift+V mirror, F fits the plan, + and − zoom, M measures.</p><p>To draw straight on the plan, choose Wall, Partition, Door or Window under Draw on plan, or press W, P, D or N. For a wall, tap each corner; Enter or a second tap on the last corner ends it, and Backspace takes a corner back. A door or window goes into the wall you point at. The tool stays until Escape.</p><p>Measurements in millimetres from the top left. Drag the round handles to lengthen, turn or bend a wall or partition. Use Floors, stairs &amp; lifts to edit staircases and Footprint to change the outside of the building. Drag doors near a wall to fit the opening. Hold Alt or Option to bypass snapping. Moving a wall carries openings fitted to its thickness. Use Rooms to resize each part of a room and Dimensions to edit separate drawing measurements.</p><p>To write on the plan, press T or choose Dimensions and then Text note, tap where the text goes and type it. Note with arrow first asks what the arrow points at. Drag a note to move it, and double-click it to change its words. Notes are drawn on the CAD sheet.</p><p>When a client sends back a review file, open Client comments and choose Load review. Each comment is pinned on the plan where the client put it. Tap a pin to read it, and tick a comment off when it is dealt with. The comments are kept in this browser, not in the plan.</p>
+<details><summary>Editing tips</summary><p>Use the arrow keys to move a selection. Hold Shift for 1 mm steps. Press R to turn a piece by 90 degrees, or Shift+R by 15. Escape cancels a drag or clears the selection.</p><p>For a revised drawing of this floor, choose Import and then Update this floor. Walls that did not change stay as they were, and furniture, rooms and finishes are kept. The line under the plan says what changed. Check doors, windows and room names by eye. One Undo takes it back.</p><p>Under Lock and hide, lock walls, doors and windows or furniture so that clicks and selection boxes pass over them, or hide them from the floor plan. This computer remembers both for each project.</p><p>Hold Shift and click objects to select several, or hold Shift and drag a box: to the right it takes what is inside, to the left also what it touches. Drag one to move them all.</p><p>With several selected, Rotate turns them a quarter about their middle. A right-click on the plan opens a menu for what is under the pointer. On a touch screen, choose Select several, tap the objects, then choose Done selecting.</p><p>Keys: Ctrl or ⌘ with D duplicates, C copies, X cuts, V pastes under the pointer, A selects everything on the floor, Z undoes. Delete or Backspace removes. R rotates, Shift+H and Shift+V mirror, F fits the plan, + and − zoom, M measures.</p><p>To draw straight on the plan, choose Wall, Partition, Door or Window under Draw on plan, or press W, P, D or N. For a wall, tap each corner; Enter or a second tap on the last corner ends it, and Backspace takes a corner back. A door or window goes into the wall you point at. The tool stays until Escape.</p><p>Measurements in millimetres from the top left. Drag the round handles to lengthen, turn or bend a wall or partition. Use Floors, stairs &amp; lifts to edit staircases and Footprint to change the outside of the building. Drag doors near a wall to fit the opening. Hold Alt or Option to bypass snapping. Moving a wall carries openings fitted to its thickness. Use Rooms to resize each part of a room and Dimensions to edit separate drawing measurements.</p><p>To write on the plan, press T or choose Dimensions and then Text note, tap where the text goes and type it. Note with arrow first asks what the arrow points at. Drag a note to move it, and double-click it to change its words. Notes are drawn on the CAD sheet.</p><p>When a client sends back a review file, open Client comments and choose Load review. Each comment is pinned on the plan where the client put it. Tap a pin to read it, and tick a comment off when it is dealt with. The comments are kept in this browser, not in the plan.</p>
 <p>Export a draft, then build with <code>--draft</code> to check walking routes and generate the finished tour.</p>
 </details>
 </aside></div></main>

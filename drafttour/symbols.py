@@ -49,7 +49,7 @@ def desk(w, l, o):
     a, b = sorted((k * w / 2, k * (w / 2 - 300)))
     unit = [rect(a, -t, b, t), *(line(a, t - 2 * t * n / 3, b, t - 2 * t * n / 3) for n in (1, 2))] if k else []
     return 'A-FURNITURE', [rounded(-w / 2, -t, w / 2, t, 70)], \
-        [*(poly(*[(x, y + t) for x, y in p]) for p in pc if l >= 550 and w >= 1050 and not k), *unit, *chair(-5 - 150 * k, -t)]
+        [*(poly(*[(x, y + t) for x, y in p]) for p in pc if l >= 550 and w >= 1050 and not k), *unit, *(chair(-5 - 150 * k, -t) if o.get('chairs') != 'none' else [])]
 
 
 def bench(w, l, o):
@@ -59,7 +59,7 @@ def bench(w, l, o):
 
 
 def sofa(w, l, o):
-    a, b, n = 172, 175, max(1, round((w - 344) / 560))
+    a, b, n = 172, 175, o.get('seats') or max(1, round((w - 344) / 560))
     return 'A-FURNITURE', [rounded(-w / 2, -l / 2, w / 2, l / 2, 90)], [
         line(-w / 2 + a, -l / 2, -w / 2 + a, l / 2), line(w / 2 - a, -l / 2, w / 2 - a, l / 2),
         line(-w / 2 + a, l / 2 - b, w / 2 - a, l / 2 - b),
@@ -133,10 +133,11 @@ def shower(w, l, o):
 
 
 def bed(w, l, o):
-    t, n = l / 2, 2 if w > 1200 else 1
-    pw = (w - 100 * (n + 1)) / n
+    t, n = l / 2, o.get('pillows', 2 if w > 1200 else 1)
+    pw = (w - 100 * (n + 1)) / n if n else 0
+    if 'pillows' in o: pw = min(pw, 750)
     return 'A-FURNITURE', [box(w, l)], [line(-w / 2, t - 600, w / 2, t - 600),
-                                        *(rounded(x, t - 480, x + pw, t - 100, 60) for x in (-w / 2 + 100 + i * (pw + 100) for i in range(n)))]
+                                        *(rounded(x, t - 480, x + pw, t - 100, 60) for x in ((i - n / 2) * (pw + 100) + 50 for i in range(n)))]
 
 
 def bar(w, l, o):

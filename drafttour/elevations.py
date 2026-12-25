@@ -13,6 +13,7 @@ PALE = 'E-CABINET', 'E-FRONT', 'E-HINGE', 'E-WORKTOP', 'E-APPLIANCE'      # what
 SCALES = [10, 20, 25, 50, 75, 100]
 STEP, BOX = 5, 86                                         # between two rows of sizes on the sheet, and how wide a socket is, in mm
 LEFT, RIGHT, BELOW, ABOVE = 25, 8, 36, 16                 # what the dimensions and the title take around a wall, in mm on the sheet
+SIDE = 324                                               # where the words of the title block begin
 WIDE, HIGH = cad.VW - 8, cad.VH - 8                       # the space for walls on a sheet
 
 
@@ -214,24 +215,42 @@ class Wall:
 
 def write(m, out, stem, runs, points=False):
     """The walls with their cabinets, or with points only those that have sockets or water points, the cabinets in grey."""
-    doc = ezdxf.new('R2013'); doc.units = ezdxf.units.MM
-    doc.styles.add('PLAN', font='arial.ttf')
-    for n, c, lw in LAYERS + ([('E-POWER', 30, 35), ('P-PIPE', 5, 35)] if points else []): doc.layers.add(n, color=9 if points and n in PALE else c, lineweight=18 if points and n in PALE else lw)
-    doc.layers.get('S-VIEWPORT').dxf.plot = 0
-    walls = pointed(runs) if points else views(runs); scale, sheets = arrange(walls)
-    doc.linetypes.add('HINGE', [3, 2, -1], description='Hinge side __ __ __')       # in mm on the sheet
-    doc.layers.get('E-HINGE').dxf.linetype = 'HINGE'; doc.header['$LTSCALE'] = 1; doc.header['$PSLTSCALE'] = 1
-    ds = doc.dimstyles.new('ELEVATION')
-    for key, value in dict(dimtxsty='PLAN', dimtxt=2.2 * scale, dimlfac=1, dimscale=1, dimdec=0, dimzin=8, dimtad=1, dimgap=.6 * scale, dimtsz=.9 * scale, dimasz=.9 * scale, dimexo=1.2 * scale, dimexe=1.2 * scale, dimdle=0,
-                           dimclrd=8, dimclre=8, dimclrt=7, dimtih=0, dimtoh=0, dimtix=1, dimtofl=1, dimse1=1, dimse2=1).items(): ds.dxf.set(key, value)
+    layers = [(n, 9, 18) if points and n in PALE else (n, c, lw) for n, c, lw in LAYERS + ([('E-POWER', 30, 35), ('P-PIPE', 5, 35)] if points else [])]
+    walls = pointed(runs) if points else views(runs); scale, sheets = arrange(walls); doc = begin(layers, scale)
     names, far = [], (cad.VW + 40) * scale                 # the sheets lie side by side in the model space
     for i, page in enumerate(sheets):
         for w, x, y in page:
             r, v, _, high, *_ = w; left, _, _, above = around(w); more = past(v) if points else (0, 0)
             one = Wall(doc, r, v, i * far + (x + left) * scale + v.over[0] + more[0], -(y + above) * scale - high, scale, more)
             one.serve() if points else one.draw()
-        used = max(x + w[2] / scale + sum(around(w)[:2]) for w, x, _ in page), max(y + w[3] / scale + sum(around(w)[2:]) for w, _, y in page)
-        names.append(sheet(doc, m, i, len(sheets), page, scale, (i * far + used[0] * scale / 2, -used[1] * scale / 2), points))
+        said = ['Sizes in mm, to the middle of each point: from the left', 'end of the cabinets, and from the finished floor.', 'Cabinets in grey. Points can be behind them.'] if points else ['Dashed lines meet at the hinge side of a door.', 'Grey: the corner, where the other wall begins.', 'Sizes in mm, as drawn in the plan.']
+        names.append(sheet(doc, m, i, len(sheets), scale, middle(page, scale, i * far), 'Sockets and water' if points else 'Elevations', lambda text, page=page: (listed if points else cabinets)(page, text), said))
+    save(doc, m, out, stem, names, scale)
+    return scale
+
+
+def begin(layers, scale):
+    """An empty drawing with these layers, whose sizes are made for this scale."""
+    doc = ezdxf.new('R2013'); doc.units = ezdxf.units.MM
+    doc.styles.add('PLAN', font='arial.ttf')
+    for n, c, lw in layers: doc.layers.add(n, color=c, lineweight=lw)
+    doc.layers.get('S-VIEWPORT').dxf.plot = 0
+    doc.linetypes.add('HINGE', [3, 2, -1], description='Hinge side __ __ __')       # in mm on the sheet
+    doc.layers.get('E-HINGE').dxf.linetype = 'HINGE'; doc.header['$LTSCALE'] = 1; doc.header['$PSLTSCALE'] = 1
+    ds = doc.dimstyles.new('ELEVATION')
+    for key, value in dict(dimtxsty='PLAN', dimtxt=2.2 * scale, dimlfac=1, dimscale=1, dimdec=0, dimzin=8, dimtad=1, dimgap=.6 * scale, dimtsz=.9 * scale, dimasz=.9 * scale, dimexo=1.2 * scale, dimexe=1.2 * scale, dimdle=0,
+                           dimclrd=8, dimclre=8, dimclrt=7, dimtih=0, dimtoh=0, dimtix=1, dimtofl=1, dimse1=1, dimse2=1).items(): ds.dxf.set(key, value)
+    return doc
+
+
+def middle(page, scale, x):
+    """The middle of what a sheet shows, in the model space. x: where the sheet begins."""
+    used = max(x + w[2] / scale + sum(around(w)[:2]) for w, x, _ in page), max(y + w[3] / scale + sum(around(w)[2:]) for w, _, y in page)
+    return x + used[0] * scale / 2, -used[1] * scale / 2
+
+
+def save(doc, m, out, stem, names, scale):
+    """Write the DXF, and the sheets with these names as a PDF and pictures."""
     doc.layouts.delete('Layout1') if 'Layout1' in doc.layouts and len(doc.layouts) > 2 else None
     doc.set_modelspace_vport(height=cad.VH * scale, center=(WIDE * scale / 2, -HIGH * scale / 2))
     dxf = out / f'{stem}.dxf'; doc.saveas(dxf)
@@ -239,14 +258,14 @@ def write(m, out, stem, runs, points=False):
     if errors := done.audit().errors: raise RuntimeError(f'The DXF has errors: {errors[:3]}')
     done.header['$LTSCALE'] = 1 / scale                    # ezdxf cuts dashes in mm on the sheet, and then multiplies them by the scale
     schedule.book((cad.picture(done, name, m) for name in names), out, stem)
-    return scale
 
 
-def sheet(doc, m, i, many, page, scale, middle, points):
+def sheet(doc, m, i, many, scale, middle, title, rows, said):
+    """One A3 sheet with its title block. rows(text) writes the list in it, and said are its notes."""
     name = f'A3 Sheet {i + 1}'; ps = doc.layouts.new(name)
     ps.page_setup(size=(420, 297), margins=(0, 0, 0, 0), units='mm')
     ps.add_viewport(center=(10 + cad.VW / 2, 148.5), size=(cad.VW, cad.VH), view_center_point=middle, view_height=cad.VH * scale, status=2).dxf.layer = 'S-VIEWPORT'
-    X, mark = 324, getattr(m, 'brand', None) or {}
+    X, mark = SIDE, getattr(m, 'brand', None) or {}
     width = lambda s: max(1, fonts.make_font('arial.ttf', 1).text_width(s))
 
     def line(*p, lw=25): ps.add_line(p[:2], p[2:], dxfattribs={'layer': 'S-TITLE', 'lineweight': lw})
@@ -256,30 +275,34 @@ def sheet(doc, m, i, many, page, scale, middle, points):
     ps.add_lwpolyline([(10, 10), (410, 10), (410, 287), (10, 287)], close=True, dxfattribs={'layer': 'S-TITLE', 'lineweight': 50})
     line(318, 10, 318, 287, lw=50)
     if mark.get('firm'): left = X + (brand.fit(m, 11, 30)[0] + 3 if mark.get('path') else 0); text(mark['firm'], left, 277, 3.4, most=X + 82 - left)
-    text(m.name.upper(), X, 264, 7); text(('Sockets and water' if points else 'Elevations') + (f' · sheet {i + 1} of {many}' if many > 1 else ''), X, 255, 4.5); line(318, 249, 410, 249)
+    text(m.name.upper(), X, 264, 7); text(title + (f' · sheet {i + 1} of {many}' if many > 1 else ''), X, 255, 4.5); line(318, 249, 410, 249)
     text('SCALE', X, 240, 2.5, 8); text(f'1:{scale} at A3', X, 233, 4)
     if m.date: text('DATE', X + 42, 240, 2.5, 8); text(str(m.date), X + 42, 233, 4, most=40)
     line(318, 226, 410, 226)
-    if points: listed(page, text)
-    seen = {}
-    for (r, v, *_), *_ in [] if points else page:
-        for u in [*v.units, *(c.unit for c in v.corners), *([v.hood.unit] if v.hood else [])]: seen[u.mark] = (u, r)
-    order = sorted(seen, key=lambda s: ('BWTPA'.index(s[0]), int(s[1:])))
-    step = min(4.6, 152 / max(1, len(order)))
-    if not points: text('CABINETS · width × height × depth', X, 218, 2.5, 8)
-    for n, s in enumerate(order):
-        c = cabinetlist.cabinet(*seen[s]); y = 211 - step * n; h = min(2.4, step * .62)
-        text(s, X, y, h); text(c['cabinet'], X + 10, y, h, most=38); text(f'{c["width"]} × {c["height"]} × {c["depth"]}', X + 50, y, h, most=32)
+    rows(text)
     line(318, 54, 410, 54); text('NOTES', X, 47, 2.5, 8)
-    notes = ['Dashed lines meet at the hinge side of a door.', 'Grey: the corner, where the other wall begins.', 'Sizes in mm, as drawn in the plan.'] * (not points) + ['Sizes in mm, to the middle of each point: from the left', 'end of the cabinets, and from the finished floor.', 'Cabinets in grey. Points can be behind them.'] * points + brand.site_note(mark) + (brand.wrap(mark['disclaimer'], 58) if mark.get('disclaimer') else [])
+    notes = said + brand.site_note(mark) + (brand.wrap(mark['disclaimer'], 58) if mark.get('disclaimer') else [])
     gap = min(4.6, 29 / max(1, len(notes) - 1))
     for n, s in enumerate(notes): text(s, X, 41 - gap * n, min(2.4, gap * .7))
     return name
 
 
+def cabinets(page, text):
+    """The cabinets of a sheet in its title block: mark, kind and size."""
+    X, seen = SIDE, {}
+    for (r, v, *_), *_ in page:
+        for u in [*v.units, *(c.unit for c in v.corners), *([v.hood.unit] if v.hood else [])]: seen[u.mark] = (u, r)
+    order = sorted(seen, key=lambda s: ('BWTPA'.index(s[0]), int(s[1:])))
+    step = min(4.6, 152 / max(1, len(order)))
+    text('CABINETS · width × height × depth', X, 218, 2.5, 8)
+    for n, s in enumerate(order):
+        c = cabinetlist.cabinet(*seen[s]); y = 211 - step * n; h = min(2.4, step * .62)
+        text(s, X, y, h); text(c['cabinet'], X + 10, y, h, most=38); text(f'{c["width"]} × {c["height"]} × {c["depth"]}', X + 50, y, h, most=32)
+
+
 def listed(page, text):
     """The points of a sheet in its title block: number, what it is and for what, from the left, above the floor."""
-    X, rows = 324, [(p, w[1]) for w, *_ in page for p in w[1].points]
+    X, rows = SIDE, [(p, w[1]) for w, *_ in page for p in w[1].points]
     text('POINTS', X, 218, 2.5, 8); text('FROM LEFT', X + 50, 218, 1.9, 8); text('HEIGHT', X + 69, 218, 1.9, 8)
     step = min(4.6, 152 / max(1, len(rows)))
     for n, (p, v) in enumerate(rows):

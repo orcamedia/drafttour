@@ -178,6 +178,23 @@ place those by their middle, `at: [x, d]`. When a bed does not fit its place, th
 `drawers: left` or `drawers: right` puts three drawers under that end of the desk, as the person sitting at it sees
 it, in place of the legs there. `lamp: false` leaves the lamp off the desk.
 
+Furniture without a model takes more settings. In Studio, select a piece to choose them, or several of the same type to change them all:
+
+| Type | Settings |
+|---|---|
+| `sofa` | `seats`: how many seat cushions |
+| `table` | `seats`: chairs on each side, `ends: true` a chair at each end, `chairs: dining` wooden chairs, `height` 500 to 950 |
+| `desk` | `chairs: dining` a wooden chair, or `none`, so that you can place a chair of the library there. `height` 600 to 1300 |
+| `bench` | `seats`: desks in a row, `chairs` as for a desk, `plants: false` |
+| `bar` | `seats`: stools |
+| `bed` | `headboard`: its height, 300 to 1600, or 0 for none. `pillows`: 0, 1 or 2 |
+| `coffee_table` | `height` 200 to 700 |
+| `cupboard`, `divider` | `height` from 600 to the ceiling |
+| `shelf`, `locker`, `box` | `height`, and `material` for a box |
+
+What you leave out follows the size of the piece. `angle` turns any piece by degrees, clockwise around its middle. In Studio, type it under
+**Angle**, or press Shift+R to turn a piece by 15 degrees. R turns it by 90.
+
 A `basin` without a model is a washbasin on two drawers, with a tap and a mirror. From 750 mm wide it is a bowl on a
 worktop, and from 1400 mm it has two. `design: vanity` makes it a floating wooden vanity with a brass tap, a lit open
 shelf, an arched mirror and, from 1000 mm wide, round wall lights. `mirror: arched`, `square` or `none` chooses the mirror
@@ -2038,6 +2055,18 @@ Choose the room and the wall above the picture, or go around the room with **‹
 - **A dashed point** has no height in the plan yet. It is shown at the usual one, and dragging it up or down sets its height.
 - **Outlet**, **Switch** and the other wall points under **Services** can be placed here: choose one and click the wall.
 - Drag the wall itself to move the view. Double-click a cabinet run or a piece of custom furniture to open its dialog.
+
+**PDF & CAD** draws walls to print or to send on. Tick the walls you want, or take the **Whole room** or **All rooms** of the
+floor, and choose **Draw walls**. You get A3 sheets in one PDF, and a DXF at 1:1 in mm with the same sheets as layouts:
+
+- each wall from the front, drawn from the 3D model, with its doors closed;
+- sizes along the wall and up it, and dashed lines that meet at the hinge side of a door;
+- a numbered list of what is on the wall: width, height and depth, how far from the left end, and how high above the floor.
+  Wall finishes, sockets, switches and water points are in it too. A point without a height in the plan says *not set*.
+
+The scale is the largest at which every wall fits, or the one you choose. The drawing shows the plan as it is on the screen, also
+before you save, so make it again after a change. Kitchens and fitted cabinets have sheets of their own with every cabinet,
+which **Build files** makes. Wall drawings need Studio.
 
 The inspector has **Above the floor** for every piece that can be raised, in every view. The wall units of a cabinet run hang 1500 mm
 above the floor of the run, so they only move with the whole run. A curved wall has no such view.
