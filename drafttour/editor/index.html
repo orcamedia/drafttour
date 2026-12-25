@@ -218,6 +218,8 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #catalogEmpty{font-size:13px;padding:14px;background:var(--sand-95);border-radius:8px}
 @media(max-width:750px){#catalogHelp{display:none}#catalogHead{margin-bottom:4px}#catalogShelves{margin-bottom:4px}#catalogMenus{margin-top:4px}#catalogList{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}}
 #stage>#pieceGhost{inset:0;pointer-events:none;z-index:3;overflow:hidden}
+#swapBar{padding:10px;margin-bottom:10px;border-radius:9px;background:var(--sand-93)}#swapBar p,#swapFoot p{margin:0 0 6px;font-size:13px;line-height:1.4}#swapBar label{display:flex;min-height:0;align-items:flex-start;gap:8px;margin:6px 0 0;font-size:13px}#swapBar input{flex:none;width:16px;height:16px;margin:1px 0 0}
+#swapFoot{position:sticky;bottom:-20px;z-index:1;background:var(--sand-100);padding:8px 0 20px}#swapFoot button,#swapPiece{width:100%}#catalogHelp[hidden],#swapBar[hidden],#swapFoot[hidden],#swapAllRow[hidden]{display:none}
 #catalogControls{display:flex;gap:5px;position:sticky;bottom:0;z-index:1;background:var(--sand-100);padding:7px 0}
 #catalogControls{flex-wrap:wrap}#catalogControls button{flex:1;padding:7px;font-size:12px}
 #studioPiece{flex:1 0 100%;display:grid;grid-template-columns:1fr 1fr;gap:5px;border-top:1px solid var(--sand-88);padding-top:7px}
@@ -909,9 +911,13 @@ main #rail button{width:100%}
 </div>
 <div id="dock"><aside id="panel" aria-label="Add to the plan, and the project">
 <section id="catalog" hidden aria-label="3D furniture library">
-<div id="catalogHead"><h2>3D furniture</h2><button id="importModel" title="Import GLB or glTF">+ Import</button><button id="closeCatalog">Done</button></div>
+<div id="catalogHead"><h2 id="catalogTitle">3D furniture</h2><button id="importModel" title="Import GLB or glTF">+ Import</button><button id="closeCatalog">Done</button></div>
 <input hidden id="modelFiles" type="file" multiple accept=".glb,.gltf,.bin,.png,.jpg,.jpeg,.webp">
 <p id="modelStatus" role="status"></p>
+<div id="swapBar" hidden><p>In place of <b id="swapWhat"></b></p>
+<label class="magnet"><input type="checkbox" id="swapSize">Keep the old size</label>
+<label class="magnet" id="swapAllRow" hidden><input type="checkbox" id="swapAll"><span id="swapAllText"></span></label>
+</div>
 <div id="catalogShelves" role="group" aria-label="Furniture collection"><button>All</button><button>Originals</button><button hidden>Studio</button><button hidden>Collections</button><button>Favourites</button><button>Recent</button></div>
 <input id="catalogSearch" type="search" placeholder="Search furniture, styles…" aria-label="Search furniture">
 <div id="catalogMenus">
@@ -921,6 +927,7 @@ main #rail button{width:100%}
 <div id="catalogSummary"><span id="catalogCount" role="status"></span><button id="catalogReset">Reset</button></div>
 <p id="catalogHelp">Drag to the floor or tap a model, then the floor.</p>
 <div id="catalogList"></div><p id="catalogEmpty" hidden>No matching models. Try another search or category.</p>
+<div id="swapFoot" hidden><p id="swapNote" role="status"></p><button id="swapBack" disabled>Put the old one back</button></div>
 <div id="catalogControls" hidden><button id="turnPiece">Rotate 90°</button><button id="cancelPiece">Cancel</button>
 <form id="studioPiece" hidden aria-label="This model in the studio library"><p id="studioHead">In your studio library, for every project</p><input id="studioName" maxlength="80" required aria-label="Name" placeholder="Name"><input id="studioGroup" maxlength="40" list="studioGroups" aria-label="Category" placeholder="Category"><datalist id="studioGroups"></datalist>
 <label id="studioSize" title="Its real width. The whole model changes size with it.">Width <input id="studioWidth" type="number" data-mm min="1" max="100000" step="1" required> mm</label>

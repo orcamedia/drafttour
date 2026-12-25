@@ -1368,6 +1368,121 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(item, dict(type='chair', model='armchair', at=[3300, 1900], face='right'))
             browser.close()
 
+    def test_swap_a_piece(self):
+        """Another model in the place of one: at the same wall, with what stood on it, as one step for undo."""
+        plan = dict(name='Room', ceiling=2700, door_height=2100, outline=[[0, 0], [6000, 0], [6000, 5000], [0, 5000]],
+                    walls=[[0, 0, 6000, 100], [0, 4900, 6000, 5000], [0, 100, 100, 4900], [5900, 100, 6000, 4900]],
+                    rooms=[dict(name='Room', rects=[[100, 100, 5900, 4900]])],
+                    items=[dict(type='cabinet', model='nightstand', at=[1000, 350], face='down'),
+                           dict(type='decor', model='atoll_table_lamp', at=[1000, 350], face='down', above_floor=500),
+                           *[dict(type='chair', model='dining_chair', at=[2000 + 900 * k, 3000], face='down') for k in range(3)],
+                           dict(type='table', at=[2000, 1500, 3400, 2300], face='down')])
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            source, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            m = model.parse(plan, source)
+            night, lamp = (next(i for i in m.items if i.model == name) for name in ('nightstand', 'atoll_table_lamp'))
+            plan['items'][0]['at'][1] = round(100 + night.l / 2, 1)                   # its back at the wall
+            source.write_text(yaml.safe_dump(plan, sort_keys=False), encoding='utf-8')
+            editor.write(model.load(source), html)
+            browser = launch(runtime, drawn=True)
+            page = browser.new_page(viewport=dict(width=1280, height=850))
+            page.set_default_timeout(10000)
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.set_content(html.read_text(encoding='utf-8'))
+            items = lambda: page.evaluate('structuredClone(plan.items)')
+            choose = lambda id: page.evaluate('id=>{selected=id;picked=[];refresh();}', id)
+            page.evaluate("()=>{plan.items[1].above_floor=topAt(plan.items[1].at,1);refresh();}")
+            before, note = items(), page.locator('#swapNote')
+
+            # the most alike come first, and a tap puts it there
+            choose('items-0')
+            page.click('#swapPiece')
+            expect(page.locator('#catalogTitle')).to_have_text('Swap for')
+            expect(page.locator('#swapAllRow')).to_be_hidden()
+            self.assertEqual(page.evaluate("[...$('catalogList').children].filter(t=>!t.hidden).sort((a,b)=>a.style.order-b.style.order)[0].children[0].dataset.model"), 'nightstand')
+            other = page.evaluate("""()=>[...$('catalogList').children].filter(t=>!t.hidden&&furnitureTypes[t.children[0].dataset.model]==='cabinet')
+                .map(t=>t.children[0].dataset.model).find(n=>library[n]&&Math.abs(planSize(n)[2]-planSize('nightstand')[2])>20&&Math.abs(planSize(n)[1]-planSize('nightstand')[1])>20&&planSize(n)[1]<900)""")
+            card = lambda name: page.locator(f'#catalogList [data-model="{name}"]')
+            card(other).click()
+            expect(note).to_contain_text('is in its place')
+            expect(card(other)).to_have_attribute('aria-pressed', 'true')
+            now, size = items(), page.evaluate('n=>planSize(n)', other)
+            self.assertEqual((now[0]['model'], now[0]['face']), (other, 'down'))
+            self.assertAlmostEqual(now[0]['at'][1] - size[2] / 2, 100, delta=.2)                # still at the wall
+            self.assertAlmostEqual(now[0]['at'][0], 1000, delta=.2)
+            self.assertAlmostEqual(now[1]['above_floor'], page.evaluate('topAt(plan.items[1].at,1)'), delta=2)
+            self.assertNotEqual(now[1]['above_floor'], before[1]['above_floor'])
+
+            # the old size, and back again
+            page.check('#swapSize')
+            kept = items()[0]
+            self.assertEqual(len(kept['at']), 4)
+            self.assertAlmostEqual(kept['at'][3] - kept['at'][1], night.l, delta=.3)
+            self.assertAlmostEqual(kept['height'], page.evaluate("planSize('nightstand')[1]"), delta=.2)
+            page.click('#swapBack')
+            self.assertEqual(items(), before)
+            expect(page.locator('#undo')).to_be_disabled() if page.evaluate('past.length') == 0 else None
+            steps = page.evaluate('past.length')
+
+            # several tried are one step, and Escape leaves the plan as it was
+            page.uncheck('#swapSize')
+            card(other).click()
+            page.click('#closeCatalog')
+            self.assertEqual(page.evaluate('past.length'), steps + 1)
+            page.click('#undo')
+            self.assertEqual(items(), before)
+            choose('items-0'); page.click('#swapPiece'); card(other).click()
+            page.keyboard.press('Escape')
+            expect(page.locator('#catalog')).to_be_hidden()
+            self.assertEqual((items(), page.evaluate('past.length')), (before, steps))
+
+            # one panel at a time, also when a swap starts while another is open
+            for other_panel, start in (('layoutPanel', 'showLayoutCheck'), ('lightingPanel', 'showLighting'), ('materials', 'showMaterials'), ('floorPanel', 'showLevels')):
+                page.evaluate(f'{start}(true)')
+                choose('items-0')
+                page.click('#swapPiece')
+                self.assertEqual(page.evaluate("['properties','catalog','layoutPanel','lightingPanel','materials','floorPanel'].filter(i=>!$(i).hidden)"), ['catalog'], other_panel)
+                page.click('#closeCatalog')
+                self.assertEqual(page.evaluate("['properties','catalog','layoutPanel','lightingPanel','materials','floorPanel'].filter(i=>!$(i).hidden)"), ['properties'], other_panel)
+            self.assertEqual(items(), before)
+
+            # every chair like it
+            choose('items-3')
+            page.click('#swapPiece')
+            expect(page.locator('#swapAllText')).to_have_text('Also the 2 others like it on this floor')
+            page.check('#swapAll')
+            card('armchair').click()
+            expect(note).to_contain_text('in 3 of 3 places')
+            self.assertEqual([i.get('model') for i in items()[2:5]], ['armchair'] * 3)
+            page.click('#closeCatalog')
+            expect(page.locator('#catalogTitle')).to_have_text('3D furniture')
+            page.click('#undo')
+
+            # a model that comes from the studio's library or a collection is fetched first; the last one tapped counts
+            page.evaluate("()=>{window.kept=library.armchair;DATA.catalog.armchair.size=kept.size;delete library.armchair;DATA.catalog.armchair.at='https://studio.test/armchair';}")
+            page.route('https://studio.test/**', lambda route: route.fulfill(json=page.evaluate('kept'), headers={'access-control-allow-origin': '*'}))
+            choose('items-3')
+            page.click('#swapPiece')
+            card('armchair').click()
+            expect(note).to_contain_text('Armchair is in its place')
+            self.assertEqual(items()[3]['model'], 'armchair')
+            page.click('#closeCatalog')
+            page.click('#undo')
+
+            # what does not fit is not put there; a built-in shape can be swapped too
+            page.evaluate("()=>{plan.items[5].at=[100,100,1500,900];M.ceil=700;refresh();}")
+            choose('items-5')
+            page.click('#swapPiece')
+            page.select_option('#catalogFilters', 'All')
+            page.fill('#catalogSearch', 'wardrobe')
+            tall = page.locator('#catalogList button[data-model]:visible').first
+            tall.click()
+            expect(note).to_contain_text('does not fit here: it is too high for this ceiling')
+            self.assertNotIn('model', items()[5])
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_kitchen_from_the_library(self):
         root = Path(__file__).resolve().parents[1]
         plan = model.load(root / 'projects/_starter/plan.yaml')
@@ -4188,7 +4303,7 @@ class EditorBrowser(unittest.TestCase):
             page.keyboard.press('Escape')
             self.assertIsNone(menu())
             page.mouse.click(*at(*middle('items-1')), button='right')
-            self.assertEqual([page.evaluate('[selected,picked.length]'), [t[:6] for t in menu()]], [['items-1', 0], ['Duplic', 'Copy' + menu()[1][4:6], 'Cut' + menu()[2][3:6], 'Rotate', 'Mirror', 'Mirror', 'Delete']])
+            self.assertEqual([page.evaluate('[selected,picked.length]'), [t[:6] for t in menu()]], [['items-1', 0], ['Duplic', 'Copy' + menu()[1][4:6], 'Cut' + menu()[2][3:6], 'Rotate', 'Swap f', 'Mirror', 'Mirror', 'Delete']])
             expect(page.locator('#planMenu button').first).to_be_focused()
             page.keyboard.press('ArrowDown')                # Copy, by the keyboard
             page.keyboard.press('Enter')

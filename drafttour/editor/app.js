@@ -122,12 +122,14 @@ function fields(){
     (o.key!=='doors'||o.obj.passage?'':'<label>Opens<select id="opens">'+Object.entries(openings).map(([k,t])=>'<option value="'+k+'"'+(k===(o.obj.fold?'fold':o.obj.slide||'')?' selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
       '<div class="row"><button id="side">Other side</button>'+(o.obj.double?'':'<button id="end">Other end</button>')+'</div>')+
     (configurable?'<button id="configureModel" aria-haspopup="dialog">Configure furniture</button>':'')+
+    (canSwap([o])?'<button id="swapPiece">Swap for another…</button>':'')+
     (o.obj.parametric?'<button id="pfEdit" aria-haspopup="dialog">Edit custom furniture</button>':'')+
     (cabinetry?'<button id="cabEdit" aria-haspopup="dialog">Edit cabinetry</button>':'')+
     (o.key==='items'&&o.obj.type==='basin'&&!o.obj.model?basinFields(o.obj):'')+(o.key==='items'&&o.obj.type==='shower'&&!o.obj.model?showerFields(o.obj):'')+(o.key==='items'&&o.obj.type==='wall_light'?wallLightFields(o.obj):'')+
     shapeFields(o)+archFields(o)+openingFields(o)+curtainFields(o)+floorDoorFields(o)+'<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button><button id="duplicate">Duplicate</button></div><div class="row">':'<button id="duplicate">Duplicate</button>')+mirrorButtons()+
     '<button id="remove">Delete</button></div>';
   updateFields();
+  if($('swapPiece'))$('swapPiece').onclick=startSwap;
   if(configurable)$('configureModel').onclick=()=>configureModel(current());
   if(o.obj.parametric)$('pfEdit').onclick=()=>openParametric(o);
   if(cabinetry)$('cabEdit').onclick=()=>openCabinetry(o);
@@ -247,6 +249,7 @@ function refresh(){
   if(lightingOpen) syncLighting();
   if(checkOpen) checkSoon();
   historyButtons();
+  swapStays();
   $('referenceTools').hidden=!isRaster(plan.reference?.image);
   $('trace').classList.toggle('active',tracing);
   $('fitPlan').hidden=$('scaleFix').hidden=!sheetModel||!!M.grid||!!all.floors||!plan.walls.length;
@@ -790,7 +793,7 @@ function bindOrbit(){
   canvas.onpointerdown=e=>{
     if(orbit||(!view&&walking)) return;
     if(piece) return dropPiece(e);
-    if(libraryOpen) showFurniture(false);
+    if(libraryOpen&&!swap) showFurniture(false); // turn the model while comparing
     canvas.focus({preventScroll:true});
     orbit={id:e.pointerId,x:e.clientX,y:e.clientY,angle,yaw:view?.yaw,pitch:view?.pitch};
     canvas.setPointerCapture(e.pointerId);
@@ -853,7 +856,7 @@ window.addEventListener('keydown',e=>{
   if(materialsOpen&&e.key==='Escape'){showMaterials(false);return;}
   if(libraryOpen){
     if(e.key==='Escape'){
-      if(piece) cancelPiece(); else showFurniture(false);
+      if(piece) cancelPiece(); else if(swap) cancelSwap(); else showFurniture(false);
       return;
     }
     if(e.target.tagName==='INPUT') return;
@@ -926,6 +929,7 @@ setupSales();
 setupLighting();
 setupMaterials();
 setupFurniture();
+setupSwap();
 const openCabinetry=setupCabinetry();
 const openParametric=setupParametric();
 setupFurnishing();
