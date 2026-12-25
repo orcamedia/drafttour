@@ -47,6 +47,7 @@ def role(i):
 
 
 def lamp(i):
+    if i.type == 'wall_light': return True
     entry = models.LIBRARY.get(str(i.model or '').split('/')[-1]) or {}
     return bool(entry.get('lampWatts'))
 

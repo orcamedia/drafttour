@@ -206,6 +206,23 @@ do so at a time. In a headset, in the overview and beyond 6 m they are plain gre
 A `locker` is a row of steel lockers with a door about every 600 mm. It is 1800 mm tall, and a `shelf` 2100, until
 you give `height`. A post is a `box` with `height`, `above_floor` and `material`.
 
+A `wall_light` is a metal tube on the wall that lights the wall above it, below it and softly behind it. `at` is its place on
+the drawing, from the wall to its front: as wide as the tube, 30 to 200, and at least 15 deeper. Over wall panels, start at the wall
+as well, not at the panel. In Studio, choose wall light under Add to plan. It never stands in the way of walking.
+
+```yaml
+items:
+  - type: wall_light
+    at: [570, 150, 630, 260]      # a tube 60 thick, 110 out from the wall
+    height: 650                   # its length, 150 to 2400
+    above_floor: 1250             # its lower end
+    metal: brass                  # or black, chrome
+    shine: around                 # up, down and behind. Or both (up and down), up, down
+    tone: warm                    # or neutral, cool
+```
+
+Everything but `at` may be left out: these are the usual values. See the [example](examples/wall-lights.yaml).
+
 **Small things** use `type: decor`. They show in the tour, stay off the drawing and are never in the way of walking. Pendants and
 fans hang from the ceiling, and pictures, mirrors, wall units and the air conditioner `wall_aircon` on the wall, at a height you can change with `above_floor`. For something
 on a table, `above_floor` is the height of the table. The editor fills that in when you drop it there:

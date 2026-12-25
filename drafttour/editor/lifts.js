@@ -54,7 +54,7 @@ function validateLift(l,before){ // before: the same lift as it is now, when it 
       const rings=[...M.stairs.map(s=>s.hole),...M.voids.map(v=>v.ring)];
       if(rings.some(q=>crossesFootprint(q,l.at)||insideRing(q,middle(l.at))||insideRing([[l.at[0],l.at[1]],[l.at[2],l.at[1]],[l.at[2],l.at[3]],[l.at[0],l.at[3]]],q[0]))) throw Error('The lift overlaps the stairs on '+name+'.');
       if(liftsOn().some(o=>overlaps(o.at,l.at))) throw Error('The lift overlaps another lift on '+name+'.');
-      const hit=records().find(r=>(['items','doors','windows'].includes(r.key)||r.key==='partitions'&&(!r.w||!r.h))&&!r.obj.walk_through&&!['rug'].includes(r.obj.type)&&overlaps([r.x,r.y,r.x+r.w,r.y+r.h],l.at));
+      const hit=records().find(r=>(['items','doors','windows'].includes(r.key)||r.key==='partitions'&&(!r.w||!r.h))&&!r.obj.walk_through&&!['rug','wall_light'].includes(r.obj.type)&&overlaps([r.x,r.y,r.x+r.w,r.y+r.h],l.at));
       if(hit) throw Error('Move '+hit.name+' out of the way of the lift on '+name+'.');
       obstacles=walkObstacles();
       if(!canStand(...l.front)) throw Error('Leave clear space in front of the lift on '+name+'.');

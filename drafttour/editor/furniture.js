@@ -23,6 +23,7 @@ function planSize(name){
   return p?[s[0]-2*p[0],s[1],s[2]-p[1]]:s;
 }
 function hangAt(obj,w,h){
+  if(obj.type==='wall_light') return DATA.wallLights.usual.above_floor;
   const at=DATA.catalog[obj.model]?.hangs;
   if(at!=='ceiling') return at||0;
   const [a,tall,b]=planSize(obj.model);
