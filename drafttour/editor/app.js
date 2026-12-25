@@ -128,11 +128,12 @@ function fields(){
     (o.obj.parametric?'<button id="pfEdit" aria-haspopup="dialog">Edit custom furniture</button>':'')+
     (cabinetry?'<button id="cabEdit" aria-haspopup="dialog">Edit cabinetry</button>':'')+
     (o.key==='items'&&o.obj.type==='basin'&&!o.obj.model?basinFields(o.obj):'')+(o.key==='items'&&o.obj.type==='shower'&&!o.obj.model?showerFields(o.obj):'')+(o.key==='items'&&o.obj.type==='wall_light'?wallLightFields(o.obj):'')+
-    heightField(o)+(o.key==='items'?colourFields([o]):'')+shapeFields(o)+archFields(o)+openingFields(o)+curtainFields(o)+floorDoorFields(o)+'<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button><button id="duplicate">Duplicate</button></div><div class="row">':'<button id="duplicate">Duplicate</button>')+mirrorButtons()+
-    '<button id="remove">Delete</button></div>';
+    heightField(o)+shapeFields(o)+archFields(o)+openingFields(o)+curtainFields(o)+floorDoorFields(o)+'<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button><button id="duplicate">Duplicate</button></div><div class="row">':'<button id="duplicate">Duplicate</button>')+mirrorButtons()+
+    '<button id="remove">Delete</button></div>'+basicFields([o])+(o.key==='items'?colourFields([o]):''); // below the buttons, which stay in sight
   updateFields();
   if($('swapPiece'))$('swapPiece').onclick=startSwap;
   wireColours([o]);
+  wireBasics([o]);
   if(configurable)$('configureModel').onclick=()=>configureModel(current());
   if(o.obj.parametric)$('pfEdit').onclick=()=>openParametric(o);
   if(cabinetry)$('cabEdit').onclick=()=>openCabinetry(o);
@@ -322,11 +323,10 @@ function symbol(o){
     const {svg,detail}=wallLightPlan(turn%2?h:w,turn%2?w:h);
     return `<path transform="translate(${x+w/2} ${y+h/2}) rotate(${(a.angle||0)-90*turn})" stroke="#5b554d" stroke-width="15" fill="#f0d9a4" d="${svg+detail}"/>`;
   }
-  const sofa=cornerSofa(a,turn%2?h:w,turn%2?w:h);
+  const sofa=cornerSofa(a,turn%2?h:w,turn%2?w:h)||basicPlan(a,turn%2?h:w,turn%2?w:h);
   if(sofa) return `<path transform="translate(${x+w/2} ${y+h/2}) rotate(${(a.angle||0)-90*turn})" stroke="#5b554d" stroke-width="15" fill="#ebe8e3" d="${sofa.svg}"/><path transform="translate(${x+w/2} ${y+h/2}) rotate(${(a.angle||0)-90*turn})" stroke="#5b554d" stroke-width="15" fill="none" d="${sofa.detail}"/>`;
   const exact=original?.type===a.type&&!DATA.catalog[original.model]?.long;
-  const other=exact&&original.drawers&&a.drawers&&original.drawers!==a.drawers?-1:1; // a desk with its drawers at the other end since
-  const sx=other*(turn%2?h:w)/(exact?original.w:1000), sy=(turn%2?w:h)/(exact?original.l:1000);
+  const sx=(turn%2?h:w)/(exact?original.w:1000), sy=(turn%2?w:h)/(exact?original.l:1000);
   return `<g transform="rotate(${a.angle||0} ${x+w/2} ${y+h/2})">`+rect(a.type==='plant'?'#d6ecde':a.type==='rug'?'#f2e9da':'#ebe8e3')+
     `<path transform="translate(${x+w/2} ${y+h/2}) rotate(${-90*turn}) scale(${sx} ${sy})" d="${exact?original.svg+original.detail:shapes[a.type]}" fill="none" stroke="#5b554d" stroke-width="15"/></g>`;
 }

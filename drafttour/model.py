@@ -12,7 +12,7 @@ from shapely import prepare, contains_xy
 from shapely.affinity import rotate
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
-from . import arches, brand, cabinets, ceilings, curtains, curves, doors, ids, lifts, lights, models, openings, packs, parametric, pricing, railings, showers, stairs, wall_finishes, walllights
+from . import arches, basics, brand, cabinets, ceilings, curtains, curves, doors, ids, lifts, lights, models, openings, packs, parametric, pricing, railings, showers, stairs, wall_finishes, walllights
 from .symbols import SYMBOLS
 
 TURN = {'down': 0, 'right': 1, 'up': 2, 'left': 3}       # quarter turns; a symbol's front faces down at 0
@@ -27,7 +27,7 @@ KEYS = dict(
     floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions railings items rooms labels dimensions '
           'context services fittings finishes wall_finishes stairs lifts', wall='at path thickness height bow id', stairs='at up shape turn width leave',
     door='at line thickness hinge swing slide fold double inset outside glass curtains panels tracks height arch rise passage id', window='at line thickness sill head arch rise glazed joints curtains columns rows opens frame frame_width glass opens_in inside id', hood='at sill head',
-    partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs computer drawers lamp design mirror wall_lights glass opening metal shine tone flipped angle model above fronts left right island depth tall_depth corner splashback handles plinth under_lights top_panel wood colors', fitting='type at line length height along width depth drop surface material form shine tone flipped', service='type at line label height count amps',
+    partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats headboard pillows size walk_through above_floor plants ends height material chairs computer drawers lamp design mirror wall_lights glass opening metal shine tone flipped angle model above fronts left right island depth tall_depth corner splashback handles plinth under_lights top_panel wood colors', fitting='type at line length height along width depth drop surface material form shine tone flipped', service='type at line label height count amps',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness photo balcony railing_height camera', camera='at look height lens', railing='line path type height', dim='across down between offset line from mm suffix tour_only', label='text at height to',
     sales_plan='subtitle units key_plan', key_plan='floor unit parts',
     context='lines rects arcs', reference='image mm_per_px origin_px', start='at look', wall_finish='room line kind color from to pattern image scale rotation glow face corners radius edge')
@@ -729,7 +729,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             continue
         r = TURN[o.get('face', 'down')]
         a, b = at[2] - at[0], at[3] - at[1]
-        opts = {k: o[k] for k in ('seats', 'size', 'above_floor', 'plants', 'ends', 'height', 'material', 'chairs', 'computer', 'drawers', 'lamp', 'design', 'mirror', 'wall_lights', 'glass', 'opening', 'metal') if k in o}
+        opts = {k: o[k] for k in ('seats', 'headboard', 'pillows', 'size', 'above_floor', 'plants', 'ends', 'height', 'material', 'chairs', 'computer', 'drawers', 'lamp', 'design', 'mirror', 'wall_lights', 'glass', 'opening', 'metal') if k in o}
         if 'parametric' in o:
             error = parametric.problem(o, b if r % 2 else a, a if r % 2 else b, m.ceiling)
             if error:
@@ -745,7 +745,8 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
                 bad.append(f'{w} ({t}): colors: unknown material "{wrong[0]}". Available: {", ".join(MATERIALS)}' + (', or part1, part2 and so on for the parts of a model' if got else '')); continue
             if wrong := [k for k, v in c.items() if not re.fullmatch(r'#[0-9a-fA-F]{6}', str(v))]: bad.append(f'{w} ({t}): colors: {wrong[0]} needs a colour such as "#8a3b2f"'); continue
             opts['colors'] = dict(c)
-        if opts.get('chairs', 'office') not in ('office', 'dining'): bad.append(f'{w} ({t}): chairs must be office or dining')
+        if wrong := basics.problem(o, t, not got and not row and 'parametric' not in o, m.ceiling): bad.append(f'{w} ({t}): {wrong}'); continue
+        if not got and not row and 'parametric' not in o: basics.settle(opts, t)
         if 'computer' in o and (t != 'desk' or got or o['computer'] not in ('monitor', 'laptop')): bad.append(f'{w} ({t}): computer must be monitor or laptop, on a desk without a model')
         if opts.get('computer') == 'monitor': del opts['computer']          # what a desk has anyway, so the plan keeps its light
         if 'drawers' in o and (t != 'desk' or got or o['drawers'] not in ('left', 'right')): bad.append(f'{w} ({t}): drawers must be left or right, as the person at the desk sees it, on a desk without a model')
