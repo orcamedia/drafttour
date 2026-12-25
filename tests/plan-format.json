@@ -1,5 +1,5 @@
 {
- "schema": 4,
+ "schema": 5,
  "known": {
   "arches": [
    "corners",
@@ -126,9 +126,11 @@
   ],
   "ids": [
    "doors",
+   "fittings",
    "items",
    "partitions",
    "rooms",
+   "stairs",
    "walls",
    "windows"
   ],
@@ -378,6 +380,7 @@
    "flipped",
    "form",
    "height",
+   "id",
    "length",
    "line",
    "material",
@@ -400,6 +403,7 @@
    "fittings",
    "height",
    "hoods",
+   "id",
    "items",
    "labels",
    "lifts",
@@ -523,6 +527,7 @@
    "depth",
    "edge",
    "form",
+   "id",
    "name",
    "shallow",
    "shape",
@@ -601,6 +606,7 @@
   ],
   "settings of stairs": [
    "at",
+   "id",
    "leave",
    "shape",
    "turn",

@@ -966,18 +966,19 @@ the building rules of your country. To compare layouts, or to have new ones prop
 
 ### Ids of objects
 
-Each wall, door, window, partition, piece of furniture and room has an `id`, such as `door-4k9x2m`. It is the object's name for as long as it is in the plan.
+Each wall, door, window, partition, piece of furniture, room, staircase, ceiling light, floor and pool has an `id`, such as `door-4k9x2m`. It is the object's name for as long as it is in the plan.
 Moving it, changing the order of the list, undo and redo, saving and opening again all leave it as it is. A copy gets an id
 of its own. When a wall is split, the first part keeps the wall's id and the second gets a new one. When two walls are
 joined, the id of the selected one stays. A piece put in the place of another with **Swap** keeps the id, and so does a room
 that gets another name or shape. A design option made with **Duplicate & edit** has the same objects under the
-same ids, so one door can be found in every option. The other kinds, such as stairs, dimensions, services and ceiling lights, have no ids yet.
+same ids, so one door can be found in every option. What hangs from the ceiling under `fittings`, such as ducts and beams, counts with the lights. Lights that the tour places
+by itself have no ids until you change one. The other kinds, such as lifts, dimensions, sockets, columns and areas of the garden, have none yet.
 
 A plan without ids gets them when the editor opens it. They are written when you save or export, not before, and from then
 on they stay. Ids change nothing in the tour: that of a plan with ids is the same file, byte for byte. Only the
 [review page](#client-review) has them, to know what a comment is about.
 
-    schema: 4
+    schema: 5
     walls:
       - {at: [0, 0, 8000, 150], id: wall-7h6id6}
       - {path: [[4950, 150], [4950, 5850]], thickness: 100, bow: -900, id: wall-umfg3d}
@@ -994,7 +995,8 @@ or `_`, starting with a letter or a digit. If two objects have the same id, as a
 copy without an id of its own. The build says which one, and Studio gives it an id when it saves.
 
 `schema` is the version of the plan's format. A plan without it is version 1 and opens as before. Version 2 has ids for walls, doors and
-windows, version 3 for partitions, furniture and rooms too, and version 4 can have a roof, a garden and pools under `outside`. A plan
+windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
+and pools under `outside`, and version 5 has ids for stairs, ceiling lights, floors and pools. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 
@@ -2457,7 +2459,8 @@ The normal tour is only for viewing. To collect comments and a sign-off, build a
 
 A comment says what it is about by the [id](#ids-of-objects) of that object, so it stays with it. Move the sofa, and the pin
 moves along, in the editor and in a review page that is built anew. When the sofa is deleted, its comment stays where it was
-and says *no longer in the plan*. This needs a plan that was saved in Studio once, because that is when objects get their ids.
+and says *no longer in the plan*. That goes for walls, doors, windows, partitions, furniture, stairs, lights and pools; a tap on anything else is
+about the room. This needs a plan that was saved in Studio once, because that is when objects get their ids.
 In a plan without ids, a comment stays at its place. Only the review page has the ids; the normal tour does not.
 
 Comments stay in the client's own browser until they are downloaded. Nothing is sent by itself. An approval belongs to the

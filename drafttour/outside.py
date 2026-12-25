@@ -20,7 +20,7 @@ from .ceilings import flat, under
 KEYS = dict(
     outside='name roof walls plot ground ground_color drop areas pools fence plants',
     roof='type pitch overhang thickness ridge rise parapet color underside',
-    area='type at shape name color', pool='at shape form waist depth shallow deep edge name color',
+    area='type at shape name color', pool='at shape form waist depth shallow deep edge name color id',
     fence='type height color gates', gate='at width', plant='type at height', walls='kind color scale rotation image')
 ROOFS = {'flat': 'Flat', 'gable': 'Gable', 'hip': 'Hip', 'shed': 'One slope', 'none': 'No roof'}
 # ground and areas: name, colour, how rough

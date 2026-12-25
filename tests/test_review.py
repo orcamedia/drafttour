@@ -14,7 +14,7 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from drafttour import model, web
-from test_ids import named
+from test_ids import house, named
 
 HOUSE = ROOT / 'projects/reef-house/plan.yaml'
 SAYS = 'Please move the sofa and add a wide window, 2-3 m'
@@ -135,6 +135,28 @@ class ReviewPage(unittest.TestCase):
             self.assertEqual(spots()[0], dict(floor=0, x=saved[0]['x'], d=saved[0]['d'], gone=True)); self.assertIn('Living room, sofa', g.inner_text('#notes')); self.assertEqual(g.inner_text('#notes').count('no longer in the plan'), 1)
             self.m = model.load(HOUSE); self.page(review=True); self.visit(g)          # a page without ids says nothing about what is gone
             self.assertNotIn('no longer', g.inner_text('#notes')); self.assertEqual([(s['x'], s['d']) for s in spots()], [(c['x'], c['d']) for c in saved])
+
+    def test_a_comment_on_a_pool_a_light_or_stairs(self):
+        """What hangs from the ceiling, stairs and pools are pointed at like a sofa, and a comment in the garden is not lost however far it is."""
+        raw = named(house()); self.m = model.parse(raw, HOUSE); self.page(review=True)
+        at = {t['id']: t['at'] for f in web.things(self.m)['things'] for t in f}
+        with self.opened() as g:
+            def comment(x, d, y, text):
+                p = g.evaluate('([x,d,y])=>{const p=__view.proj(x,d,y),b=document.getElementById("c").getBoundingClientRect();return [p[0]+b.left,p[1]+b.top]}', [x, d, y])
+                g.click('#bNote'); g.mouse.click(*p); g.wait_for_selector('#note:not([hidden])'); where = g.inner_text('#noteWhere')
+                g.fill('#noteText', text); g.click('#saveNote'); return where
+            g.click('#mPlan'); g.wait_for_timeout(1500); self.assertIn('stairs', comment(9200, 2800, .3, 'Oak steps'))
+            g.click('#mOut'); g.wait_for_timeout(1500); self.assertIn('Pool', comment(*at['pool-0'], -.2, 'Longer'))
+            for name, y, word in (('fitting-0-2', 1.965, 'pendant light'), ('fitting-0-1', 2.25, 'floating light')):
+                x, d = at[name]; g.evaluate('([x,d])=>{__view.stand(x+300,d-2500);__view.face(x,d,.3)}', [x, d]); g.wait_for_timeout(500)
+                self.assertIn(word, comment(x, d, y, 'Warmer'))
+            with g.expect_download() as q: g.click('#saveReview')
+            review = Path(q.value.path()).read_text(encoding='utf-8')
+            self.assertEqual([c.get('id') for c in json.loads(review)['comments']], ['stair-0-0', 'pool-0', 'fitting-0-2', 'fitting-0-1'])
+            moved = copy.deepcopy(raw); moved['outside']['pools'][0]['at'] = [17000, 3000, 23000, 7000]; moved['floors'][0]['fittings'].pop(1)
+            was = g.evaluate('__kit.review.spots()'); self.m = model.parse(moved, HOUSE); self.page(review=True); self.visit(g); now = g.evaluate('__kit.review.spots()')
+            self.assertEqual(len(now), 4); self.assertEqual([s['gone'] for s in now], [False, False, False, True]); self.assertEqual(now[0], was[0])
+            self.assertAlmostEqual(now[1]['x'], was[1]['x'] + 2000, delta=1); self.assertAlmostEqual(now[1]['d'], was[1]['d'] + 1000, delta=1)
 
     def test_approve_without_comments(self):
         self.page(review=True)

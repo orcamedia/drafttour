@@ -535,6 +535,10 @@ function section(now,before,text){ // the settings of a plan or of one floor, re
     const rows=Array.isArray(now[key])&&key!=='outline'?now[key].map(o=>'  - '+JSON.stringify(o)):null;
     parts[key]=key+':'+(rows?.length?'\n'+rows.join('\n'):' '+JSON.stringify(now[key]))+'\n';
   }
+  if(now.id!==before.id){ // a floor's own
+    if(now.id===undefined) delete parts.id;
+    else parts.id='id: '+JSON.stringify(now.id)+'\n';
+  }
   if(now.door_height!==before.door_height){ // of this floor, or of a plan without floors
     if(now.door_height===undefined) delete parts.door_height;
     else parts.door_height='door_height: '+now.door_height+'\n';
