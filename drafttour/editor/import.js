@@ -481,6 +481,7 @@ function setupImport(){
   const dialog=$('importDialog');
   $('importFile').onclick=()=>dialog.showModal();
   $('drop').onclick=()=>$('file').click();
+  if(DATA.studio?.team) $('importPlace').textContent='Processed here and on your team’s server';
   $('file').onchange=e=>{if(e.target.files.length) loadImport([...e.target.files]);e.target.value='';};
   window.addEventListener('dragover',e=>{e.preventDefault();if(e.dataTransfer.types.includes('Files')) $('dropShade').hidden=false;});
   window.addEventListener('dragleave',e=>{if(!e.relatedTarget)$('dropShade').hidden=true;});

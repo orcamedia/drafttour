@@ -42,7 +42,7 @@ def read(raw, rooms, ceiling, keys, nums, number, bad, warn):
         if not room:                                       # the room may have gone since: the rest of the plan still builds
             warn.append(f'{w}: there is no room called "{o["room"]}", so it is left out. The rooms are: {", ".join(r.name for r in rooms)}'); continue
         kind = o.get('kind', 'paint')
-        if kind not in KINDS: bad.append(f'{w}: kind must be one of {", ".join(KINDS)}'); continue
+        if kind not in tuple(KINDS): bad.append(f'{w}: kind must be one of {", ".join(KINDS)}'); continue
         line = o.get('line')
         if line is not None and (not nums(line, 4, f'{w}.line') or math.hypot(line[2] - line[0], line[3] - line[1]) < 10):
             if nums(line, 4, f'{w}.line'): bad.append(f'{w}: its line needs two ends that are apart')
@@ -57,13 +57,13 @@ def read(raw, rooms, ceiling, keys, nums, number, bad, warn):
             bad.append(f'{w}: ' + ('image is an embedded JPEG picture, in place of a pattern' if kind == 'wallpaper' else 'only wallpaper has an image')); continue
         pattern = o.get('pattern', 'stripes' if kind == 'wallpaper' and not image else None)
         patterns = dict(wallpaper=PATTERNS, tile=TILES).get(kind, {})
-        if pattern is not None and pattern not in patterns:
+        if pattern is not None and pattern not in tuple(patterns):
             bad.append(f'{w}: ' + (f'pattern must be one of {", ".join(patterns)}' if patterns else 'only wallpaper and tiles have a pattern')); continue
         scale = o.get('scale', patterns[pattern] if pattern else 1 if image else KINDS[kind][3])
         if not number(scale) or not .05 <= scale <= 10: bad.append(f'{w}: scale is the width of one repeat in metres, from 0.05 to 10'); continue
         turn = o.get('rotation', 90 if kind == 'wood' else 0)                 # the grain of wood runs up a wall
         if not number(turn) or not 0 <= turn <= 360: bad.append(f'{w}: rotation must be between 0 and 360'); continue
-        if o.get('face') is not None and o['face'] not in FACES: bad.append(f'{w}: face must be one of {", ".join(FACES)}'); continue
+        if o.get('face') is not None and o['face'] not in tuple(FACES): bad.append(f'{w}: face must be one of {", ".join(FACES)}'); continue
         if not isinstance(o.get('glow', False), bool): bad.append(f'{w}: glow is true or false'); continue
         if o.get('glow') and line is None: bad.append(f'{w}: glow needs a line, because the light runs up both ends of it'); continue
         corners, edge = o.get('corners', []), o.get('edge')
@@ -72,7 +72,7 @@ def read(raw, rooms, ceiling, keys, nums, number, bad, warn):
         radius = o.get('radius', ROUND)
         if not number(radius) or not 20 <= radius <= 3000: bad.append(f'{w}: radius must be from 20 to 3000'); continue
         if 'radius' in o and not corners: bad.append(f'{w}: radius goes with corners'); continue
-        if edge is not None and edge not in EDGES: bad.append(f'{w}: edge must be one of {", ".join(EDGES)}'); continue
+        if edge is not None and edge not in tuple(EDGES): bad.append(f'{w}: edge must be one of {", ".join(EDGES)}'); continue
         if (corners or edge) and line is None: bad.append(f'{w}: {"corners need" if corners else "edge needs"} a line, because a board covers a part of one wall'); continue
         if corners and kind == 'panels': bad.append(f'{w}: panels have frames of their own. Choose another kind for round corners'); continue
         out.append(NS(n=i + 1, room=room, corners=[c in corners for c in CORNERS], radius=radius, edge=edge, boards=[], line=line, kind=kind, color=str(color).lower(), low=low, high=high, pattern=pattern, image=image, scale=scale, rotation=turn,

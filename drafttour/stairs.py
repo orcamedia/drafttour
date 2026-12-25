@@ -27,6 +27,7 @@ def spiral(at, up, turn, leave, rise):
         if sweep < 180 or sweep > 360 and rise * 360 / sweep < 1990: continue
         deep = math.radians((sweep - LAST / 2) / (n - 1.5)) * way
         if best is None or best[1] < 190: best = (sweep, deep)
+    if not best: raise ValueError('people would hit their head on the turn above. Let them walk off on another side: set leave, or try the other turn')
     sweep, going = best
     a = (sweep - LAST / 2) / (n - 1.5)
     P = lambda deg, q: (c[0] + q * math.cos(math.radians(start + s * deg)), c[1] + q * math.sin(math.radians(start + s * deg)))

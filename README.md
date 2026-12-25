@@ -174,7 +174,7 @@ nobody's way. `single_bed` and `double_bed` are older and as large as their cove
 place those by their middle, `at: [x, d]`. When a bed does not fit its place, the build names the one that does.
 
 `type` decides the symbol on the drawing; `chair` always needs a model. For a table or bar with separate seats, give it
-`seats: 0`. A desk without a model has a monitor on it; `computer: laptop` puts an open laptop there instead.
+`seats: 0`. The most is 100. A desk without a model has a monitor on it; `computer: laptop` puts an open laptop there instead.
 `drawers: left` or `drawers: right` puts three drawers under that end of the desk, as the person sitting at it sees
 it, in place of the legs there. `lamp: false` leaves the lamp off the desk.
 
@@ -1866,7 +1866,7 @@ from disk do not save by themselves, and the browser still warns before you leav
 - Comments stay with every setting you did not change. Comments inside a changed list, such as `walls`, are lost. In a plan
   with several floors, `floors` counts as one setting.
 - The version before each save goes into `backups/` in the project folder. The first one and the last 20 are kept. While
-  Studio saves by itself, one version every ten minutes goes there, and always the last one you saved yourself.
+  Studio saves by itself, one version every ten minutes goes there, and so does the last one you saved yourself, until 20 newer ones have followed.
   **Earlier versions**, under **Project** in the panel, lists them with the time, a small picture and what is different now.
   **Go back to this** makes one the plan again, and the plan you had goes into the list, so you can return to it.
 - If `plan.yaml` was changed elsewhere in the meantime, Studio asks before replacing it.
@@ -1905,7 +1905,7 @@ live tour after redeployment, but earlier commits remain in repository history.
 ### Drop in a PDF, image, DXF or DWG
 
 Open any generated editor and drop a file onto the page or choose **Import**. Files stay on
-your device. The browser accepts one file at a time up to 16 MB. Check the preview and choose
+your device, or go to your [team's server](#run-it-for-your-team) if that is where Studio runs. The browser accepts one file at a time up to 16 MB. Check the preview and choose
 **New draft** for a rectangular footprint with one room or **Current floor** to keep your layout.
 A new draft is as large as the walls that were found. Make an L-shaped building with **Add step** under **Footprint**.
 You can undo the import. Choose **Save** in Studio, or **Export YAML** in an editor opened from disk, to keep your changes.
@@ -2008,7 +2008,7 @@ choose **New draft**. A drawing with all its layers at once makes a new plan and
   blocks are read together, by the same importer as `--dxf`. Check the preview and the list under it. If a layer was
   read wrongly, open **Layers in this drawing** and choose what it holds. The result is a new draft with the drawing underneath;
   **Undo** brings the earlier plan back. Furniture drawn as loose lines is not placed, but stays visible in the tracing image.
-  The limits under [Start from a CAD drawing](#start-from-a-cad-drawing-dxf) apply here too. Nothing is saved in the project until you choose **Save**.
+  The limits under [Start from a CAD drawing](#start-from-a-cad-drawing-dxf) apply here too. Studio saves the new draft like any other change: by itself, or when you choose **Save** if **Save automatically** is off.
 - **DXF, walls from one layer**. The only choice in an editor opened from disk. Choose the wall layer, confirm the drawing units and set the centreline thickness.
   The browser reads straight model-space LINE and LWPOLYLINE entities. Select **Fill orthogonal
   outlines** for closed wall profiles such as the exported A-WALL layer. Coordinates start at
