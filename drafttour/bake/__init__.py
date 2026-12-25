@@ -19,7 +19,7 @@ import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter
 from scipy.spatial import cKDTree
-from .. import cabinets, jobs, models, web, workspace
+from .. import basics, cabinets, jobs, models, web, workspace
 from ..model import LIGHT_DEFAULTS
 
 HERE = Path(__file__).parent
@@ -120,6 +120,8 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
         drawn = re.sub(r'/\*laptop\*/.*?/\*endLaptop\*/', '', drawn, flags=re.S)
     if not any('drawers' in item or item.get('lamp') is False for item in plan['items']):     # no desk with drawers or without its lamp
         drawn = re.sub(r'/\*desk\*/.*?/\*endDesk\*/\n?', '', drawn, flags=re.S)
+    if not any(basics.drawn(item) for item in plan['items']):     # basic furniture in its usual sizes
+        drawn = re.sub(r'/\*basics\*/.*?/\*endBasics\*/', '', drawn)
     if 'frame' not in (plan.get('palette') or {}):          # frames keep their black
         drawn = re.sub(r'/\*frame\*/.*?/\*endFrame\*/\n?', '', drawn, flags=re.S)
     if not any('colors' in item for item in plan['items']):     # no piece in a colour of its own

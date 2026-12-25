@@ -5357,6 +5357,79 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_settings_of_basic_furniture(self):
+        """Seats, chairs, heights, a headboard and an angle, for one piece or several alike. What a piece is anyway is not written, and undo brings the file back."""
+        piece = lambda kind, x, d, w, l, **o: dict(type=kind, at=[x, d, x + w, d + l], **o)
+        raw = dict(name='Room', date='2026', outline=[[0, 0], [9000, 0], [9000, 6000], [0, 6000]], walls=[[0, 0, 9000, 150]], rooms=[dict(name='Room', rects=[[150, 150, 8850, 5850]])],
+                   items=[piece('desk', 400, 400, 1400, 700), piece('desk', 2400, 400, 1400, 700), piece('table', 5000, 1000, 1700, 800), piece('bed', 400, 3000, 1600, 2000),
+                          piece('sofa', 3000, 3000, 2200, 900), dict(type='plant', at=[8000, 5000]), dict(type='chair', model='dining_chair', at=[7500, 3000])])
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html, src = Path(folder) / 'editor.html', Path(folder) / 'plan.yaml'
+            src.write_text(yaml.safe_dump(raw, sort_keys=False), encoding='utf-8')
+            editor.write(model.load(src), html)
+            browser = launch(runtime)
+            page = browser.new_page(viewport=dict(width=1280, height=850))
+            page.set_default_timeout(10000)
+            errors = []
+            page.on('pageerror', errors.append)
+            page.set_content(html.read_text(encoding='utf-8'))
+            page.wait_for_function('typeof pick==="function"', timeout=30000)
+            choose = lambda *ids: page.evaluate('ids=>{pick(ids,ids.at(-1));refresh()}', list(ids))
+            item = lambda i: {k: v for k, v in page.evaluate('i=>plan.items[i]', i).items() if k not in ('type', 'at')}
+            drawn = lambda i: len(page.locator(f'#drawing [data-id="items-{i}"]').first.inner_html())
+            fill = lambda key, value: (page.fill('#bs-' + key, str(value)), page.press('#bs-' + key, 'Enter'))
+            start = page.evaluate('JSON.stringify(plan)')
+            choose('items-2')
+            before = drawn(2)
+            fill('seats', 4)
+            self.assertEqual(item(2), dict(seats=4))
+            self.assertGreater(drawn(2), before)            # the plan shows the chairs at once
+            fill('seats', '')
+            self.assertEqual((item(2), drawn(2)), ({}, before))
+            page.select_option('#bs-chairs', 'dining')
+            page.check('#bs-ends')
+            fill('height', 900)
+            fill('height', 2000)                            # refused
+            expect(page.locator('#hint')).to_contain_text('must be from 500 mm to 950 mm')
+            expect(page.locator('#bs-height')).to_have_value('900')
+            self.assertEqual(item(2), dict(chairs='dining', ends=True, height=900))
+            page.uncheck('#bs-ends')
+            fill('height', 750)
+            self.assertEqual(item(2), dict(chairs='dining'))
+            choose('items-0', 'items-1')                    # two desks together
+            expect(page.locator('#basicSettings')).to_contain_text('Settings of all 2')
+            page.select_option('#bs-chairs', 'none')
+            self.assertEqual([item(0), item(1)], [dict(chairs='none')] * 2)
+            choose('items-0', 'items-2')                    # not alike
+            expect(page.locator('#basicSettings')).to_have_count(0)
+            choose('items-3')
+            fill('headboard', 0)
+            page.select_option('#bs-pillows', '0')
+            self.assertEqual(item(3), dict(headboard=0, pillows=0))
+            page.select_option('#bs-pillows', '')
+            self.assertEqual(item(3), dict(headboard=0))
+            choose('items-4')
+            fill('angle', 200)
+            self.assertEqual(item(4), dict(angle=-160))
+            page.evaluate('document.activeElement.blur()')
+            page.keyboard.press('Shift+R')
+            self.assertEqual(item(4), dict(angle=-145))
+            fill('angle', 0)
+            self.assertEqual(item(4), {})
+            choose('items-5')
+            fill('size', 960)
+            self.assertEqual(item(5), dict(size=2))
+            expect(page.locator('#bs-angle')).to_have_count(0)
+            choose('items-6')                               # a model has only its angle here
+            self.assertEqual(page.locator('#basicSettings input,#basicSettings select').evaluate_all('l=>l.map(i=>i.id)'), ['bs-angle'])
+            made = model.parse(json.loads(page.evaluate('JSON.stringify(plan)')), src)
+            self.assertEqual(made.items[0].opts, dict(chairs='none'))
+            while page.locator('#undo').is_enabled():
+                page.click('#undo')
+            self.assertEqual(page.evaluate('JSON.stringify(plan)'), start)
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_room_details(self):
         """A room is renamed, given a short name and given tiles in the Rooms panel."""
         root = Path(__file__).resolve().parents[1]

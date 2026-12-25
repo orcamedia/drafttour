@@ -147,13 +147,14 @@ function deleteChosen(){
 function groupFields(g){
   const button=(id,text)=>'<button id="'+id+'">'+text+'</button>', row=(...list)=>'<div class="row">'+list.join('')+'</div>';
   $('selection').textContent=countOf(g.length)+' selected';
-  $('fields').innerHTML=row(button('rotate','Rotate'),button('duplicate','Duplicate'))+row(mirrorButtons())+row(button('remove','Delete'))+(canSwap(g)?button('swapPiece','Swap for another…'):'')+colourFields(g)+
+  $('fields').innerHTML=row(button('rotate','Rotate'),button('duplicate','Duplicate'))+row(mirrorButtons())+row(button('remove','Delete'))+(canSwap(g)?button('swapPiece','Swap for another…'):'')+basicFields(g)+colourFields(g)+
     '<small>Line up</small>'+row(button('line-left','Left'),button('line-centre','Centre'),button('line-right','Right'))+
     row(button('line-top','Top'),button('line-middle','Middle'),button('line-bottom','Bottom'))+
     (g.length>2?'<small>Space evenly</small>'+row(button('space-across','Across'),button('space-down','Down')):'')+openingSetFields(g);
   wireOpeningSets();
   wireMirror();
   wireColours(g);
+  wireBasics(g);
   $('rotate').onclick=rotateGroup;
   if($('swapPiece')) $('swapPiece').onclick=startSwap;
   $('duplicate').onclick=duplicateChosen;
@@ -277,6 +278,7 @@ function planKey(e){
   if(key==='-'){magnify(.8);return true;}
   if(canvas.hidden&&e.shiftKey&&(key==='h'||key==='v')) return press(key==='h'?'mirrorAcross':'mirrorDown');
   if(modelView()&&!e.shiftKey&&(key==='f'||key==='r')) return press(key==='f'?'fit':'rotate');
+  if(key==='r'&&e.shiftKey&&!group().length&&current()&&canTilt(current())){setAngle((current().obj.angle||0)+15);return true;}
   if(!canvas.hidden||e.shiftKey) return false;
   if(key==='f') return press('fit');
   if(key==='r') return press('rotate');

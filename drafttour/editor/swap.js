@@ -102,7 +102,7 @@ function swapTo(name,card){
       items[q.i]=obj;
     });
     if(result.note) notes.add(result.note);
-    if(!o.obj.model&&!o.obj.parametric&&Object.hasOwn(SWAP_GROUPS,o.obj.type)&&o.obj.seats!==0) notes.add(o.obj.type==='desk'?'The chair and the computer went with the old desk.':'Chairs that came with the old table went with it.');
+    if(!o.obj.model&&!o.obj.parametric&&Object.hasOwn(SWAP_GROUPS,o.obj.type)&&o.obj.seats!==0) notes.add(o.obj.type==='desk'?(o.obj.chairs==='none'?'The computer':'The chair and the computer')+' went with the old desk.':'Chairs that came with the old table went with it.');
     done++;
   }
   if(done){

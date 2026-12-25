@@ -83,6 +83,7 @@ it is the reference for the format. Replace the example's contents, do not add t
 - For a more realistic look, give items a `model` from the library (listed in the README under Realistic furniture), where one fits the style.
   Build a kitchen as a list of units in the order of the plan (sink under the window, hob under the hood), not as one plain block. When its sizes are
   known, use the [cabinetry skill](.agents/skills/drafttour-cabinetry/SKILL.md).
+  Without a model: `seats` for a sofa, table, bench or bar; `ends` and `chairs: dining` for a table; `chairs: none` for a desk or bench whose chair is a model of its own; `headboard` (mm, 0 for none) and `pillows` for a bed; `height` for a desk, table, coffee table, cupboard, divider, shelf, locker or box.
   `colors: {fabric: "#2f6b4f"}` gives one piece colours of its own, by the materials of `palette`; a model with its own colours has `part1`, `part2` and so on.
   `flipped: true` on an item with one model gives its mirror image, such as a corner sofa with its long side on the other hand. To mirror a whole
   unit, use the editor (Floors, stairs & lifts, Mirror) rather than working out the numbers by hand.

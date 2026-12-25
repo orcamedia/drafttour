@@ -63,7 +63,9 @@ items:
   # box is for anything else: give height, and material (see palette). ends: true adds chairs at a table's ends.
   # computer: laptop puts a laptop on a desk instead of a monitor. drawers: left or right puts three drawers under that end. lamp: false leaves its lamp off
   # locker is a row of steel lockers. It and a shelf take height
-  # chairs: dining gives a table wooden chairs instead of office chairs
+  # chairs: dining gives a table or a desk wooden chairs instead of office chairs. chairs: none leaves the chair of a desk out
+  # seats: chairs on each side of a table, cushions of a sofa, stools of a bar. A bed takes headboard (mm, 0 for none) and pillows
+  # height also sets a desk, table, coffee_table, cupboard or divider
   # a plant can stand on something: above_floor: 720 is the height of the surface in mm
   # model: shows a realistic piece, for example {type: chair, at: [2500, 3500], model: armchair}. See the README for the list
   # decor needs a model, such as slim_vase or ceiling_fan. It shows in the tour and stays off the drawing

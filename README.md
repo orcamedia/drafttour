@@ -178,6 +178,23 @@ place those by their middle, `at: [x, d]`. When a bed does not fit its place, th
 `drawers: left` or `drawers: right` puts three drawers under that end of the desk, as the person sitting at it sees
 it, in place of the legs there. `lamp: false` leaves the lamp off the desk.
 
+Furniture without a model takes more settings. In Studio, select a piece to choose them, or several of the same type to change them all:
+
+| Type | Settings |
+|---|---|
+| `sofa` | `seats`: how many seat cushions |
+| `table` | `seats`: chairs on each side, `ends: true` a chair at each end, `chairs: dining` wooden chairs, `height` 500 to 950 |
+| `desk` | `chairs: dining` a wooden chair, or `none`, so that you can place a chair of the library there. `height` 600 to 1300 |
+| `bench` | `seats`: desks in a row, `chairs` as for a desk, `plants: false` |
+| `bar` | `seats`: stools |
+| `bed` | `headboard`: its height, 300 to 1600, or 0 for none. `pillows`: 0, 1 or 2 |
+| `coffee_table` | `height` 200 to 700 |
+| `cupboard`, `divider` | `height` from 600 to the ceiling |
+| `shelf`, `locker`, `box` | `height`, and `material` for a box |
+
+What you leave out follows the size of the piece. `angle` turns any piece by degrees, clockwise around its middle. In Studio, type it under
+**Angle**, or press Shift+R to turn a piece by 15 degrees. R turns it by 90.
+
 A `basin` without a model is a washbasin on two drawers, with a tap and a mirror. From 750 mm wide it is a bowl on a
 worktop, and from 1400 mm it has two. `design: vanity` makes it a floating wooden vanity with a brass tap, a lit open
 shelf, an arched mirror and, from 1000 mm wide, round wall lights. `mirror: arched`, `square` or `none` chooses the mirror
