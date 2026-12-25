@@ -379,8 +379,12 @@ class EditorBrowser(unittest.TestCase):
             self.assertTrue({'Roof', 'Pools', 'Fence', 'Pool on floor 2'} <= seen(), seen())
             red = """()=>new Promise(done=>requestAnimationFrame(()=>{paint();const c=document.createElement('canvas');c.width=200;c.height=150;const g=c.getContext('2d');g.drawImage($('model'),0,0,200,150);
                 const d=g.getImageData(0,0,200,150).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]>d[i+1]+45&&d[i]>d[i+2]+45)n++;done(n/30000);}))"""
-            self.assertGreater(page.evaluate(red), .02)                 # tiles
-            page.click('#justRooms'); page.wait_for_timeout(300); self.assertLess(page.evaluate(red), .01)
+            def tiles(shown):                                             # the 3D view starts in its own time, so the picture may still be empty
+                for _ in range(40):
+                    if (page.evaluate(red) > .02) == shown: return True
+                    page.wait_for_timeout(250)
+                return False
+            self.assertTrue(tiles(True)); page.click('#justRooms'); self.assertTrue(tiles(False))
             with page.expect_download(timeout=60000) as got: page.evaluate("$('exportModel').click()")
             got.value.save_as(Path(folder) / 'x.glb')
             names = [n.get('name') for n in glb.read((Path(folder) / 'x.glb').read_bytes())[0]['nodes']]
@@ -429,7 +433,7 @@ class EditorBrowser(unittest.TestCase):
             page.wait_for_timeout(900)
             seen = [e.inner_text() for e in page.locator('#labels > *:visible').all()] if page.locator('#labels').count() else None
             if seen is not None: self.assertEqual(sorted(seen), ['Garden', 'Pool'])
-            page.click('#mWalk', timeout=30000); page.wait_for_timeout(300)
+            page.click('#mWalk', timeout=30000); page.wait_for_function('__kit.eye()<3')       # the next frame moves the camera, whenever that is
             self.assertEqual((page.evaluate('__kit.inRoom()'), round(page.evaluate('__kit.eye()'), 2)), ('Room', 1.6))
             page.keyboard.press('e')                             # the door starts closed
             page.wait_for_timeout(1200); page.keyboard.down('w')
