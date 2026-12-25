@@ -370,6 +370,7 @@ function layerUI(){
   $('tools').hidden=layer!=='objects';
   $('snapping').hidden=layer!=='objects';
   $('pickSeveral').hidden=layer!=='objects';
+  showPaste();
   if(layer!=='objects'&&pickingSeveral) setSeveral(false);
   $('dimTools').hidden=layer!=='dimensions';
   $('roomTools').hidden=layer!=='rooms';

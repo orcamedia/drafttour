@@ -861,8 +861,15 @@ closes it.
 
 **Duplicate**, or Ctrl+D, puts a copy beside what is selected and selects the copy. Move the copy and duplicate again to
 repeat the same step: that makes a row of desks. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste under the pointer, also on
-another floor. Delete or Backspace removes the selection. Other keys on the floor plan: R rotates the selected furniture
+another floor and in another project. The **Copy** and **Paste** buttons in the inspector do the same without a keyboard. Delete or Backspace removes the selection. Other keys on the floor plan: R rotates the selected furniture
 or door, F fits the plan, + and − zoom, M measures, and W, P, D and N draw a wall, partition, door or window. On a Mac, ⌘ works as Ctrl.
+
+**Copy to another project:** copy a kitchen, a wardrobe or any selection, open the other project in the same browser, in this tab or
+in another, and choose **Paste**. The pieces keep their sizes, their own colours and their places among each other. Pieces without a colour
+of their own take the colours of the project they are pasted in. A model of the studio library or a collection is found again there, and a
+model that only the first project has is put inside the plan. Studio says so when a pasted piece reaches above the ceiling. Finishes of
+walls and floors, lights and sockets are not copied this way. To copy a whole television wall, use
+[**Copy this TV wall**](#make-a-tv-wall).
 
 Under **Lock and hide** in the inspector, **Lock** keeps walls, doors and windows, or furniture from being selected: clicks,
 selection boxes and Ctrl+A pass over them, and they look faded. Lock the walls to drag a box over a room's furniture
@@ -1438,6 +1445,10 @@ side, a cabinet with round ends, the television, wall lights, and a vase and a b
 the size of the television, the colours and which pieces you want. The picture shows the wall as you look at it. It goes on any
 straight wall with 2400 mm or more free of doors and windows. In a room of one rectangle it can add an LED ceiling with spots over the wall.
 Lights that Studio placed by itself in that room make way for them, and lights you placed stay.
+
+To use a television wall again, open **TV wall** on it and choose **Copy this TV wall**. Then open **TV wall** in another room or another
+project, choose the wall, and choose **Use the copied TV wall**. It is put in the middle of that wall, and made smaller when the wall is shorter.
+The LED ceiling is not copied: tick **Hidden light in the ceiling** to have one there.
 
 Open **TV wall** again on the same wall to resize it or change its colours. Every piece is an ordinary one, so you can also select
 it and change it on its own. One Undo takes the whole wall away. The [example](examples/tv-wall.yaml) shows what it writes.

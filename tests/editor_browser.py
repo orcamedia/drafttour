@@ -3761,6 +3761,120 @@ class EditorBrowser(unittest.TestCase):
             self.assertIn(min(p[1] for p in kitchen), [w[3] for w in walls])
             browser.close()
 
+    def two_projects(self, runtime, base, first, second):
+        """A Studio with these two plans as projects, and a browser context that opens them."""
+        for name, text in (('first', first), ('second', second)):
+            (base / 'projects' / name).mkdir(parents=True, exist_ok=True)
+            (base / 'projects' / name / 'plan.yaml').write_text(text, encoding='utf-8')
+        shelf = places.Shelf(base / 'projects', None, library=base / 'library')
+        self.addCleanup(setattr, models, 'SHARED', models.SHARED)
+        server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        server.desk = studio.Desk(shelf, None)
+        server.host = f'127.0.0.1:{server.server_port}'
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        context, errors = launch(runtime).new_context(viewport=dict(width=1440, height=900)), []
+        context.set_default_timeout(15000)
+
+        def show(name, page=None):
+            page = page or context.new_page()
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(f'http://{server.host}/p/{name}/')
+            return page
+        return server, show, errors
+
+    def test_copy_to_another_project(self):
+        """A kitchen, a model from the project's own folder and one of the studio's library are copied in one project and pasted in another."""
+        root = Path(__file__).resolve().parents[1]
+        room = 'name: {}\nceiling: {}\noutline: [[0,0],[7000,0],[7000,5000],[0,5000]]\nwalls: [[0,0,7000,150]]\nrooms: [{{name: Room, rects: [[0,150,7000,5000]]}}]\n'
+        first = room.format('Reef house', 2700) + '''items:
+  - {type: kitchen, at: [500,150,1700,750], model: [sink_unit, {unit: tall_unit, height: 2600}], fronts: {base: "#59645d"}}
+  - {type: chair, at: [2500,1000,3100,1600], model: own/reading.glb}
+  - {type: box, at: [3500,1000,4000,1500], model: models/pouf.glb}
+'''
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            collection.add(base / 'library', 'pouf.glb', (root / 'drafttour/library/arc_pouf.glb').read_bytes())
+            (base / 'projects/first/own').mkdir(parents=True)
+            (base / 'projects/first/own/reading.glb').write_bytes((root / 'drafttour/library/arc_cactus.glb').read_bytes())
+            _, show, errors = self.two_projects(runtime, base, first, room.format('Lagoon flat', 2500))
+            a, b = show('first'), show('second')
+            expect(b.locator('#pasteHere')).to_be_hidden()
+            a.evaluate("pick(['items-0','items-1','items-2']);refresh()")
+            a.click('#copyThis')
+            expect(a.locator('#hint')).to_contain_text('3 objects copied')
+            expect(a.locator('#pasteHere')).to_have_text('Paste 3 objects')
+            expect(b.locator('#pasteHere')).to_have_text('Paste 3 objects from Reef house')      # the other tab knows at once
+            self.assertFalse(b.evaluate("'models/pouf.glb' in library"))
+            b.click('#pasteHere')
+            expect(b.locator('#hint')).to_contain_text('3 objects pasted from Reef house · Reaches 2600 mm, above the ceiling at 2500 mm')
+            items = b.evaluate('plan.items')
+            self.assertEqual([o['model'] for o in items][1:], ['custom_reading', 'models/pouf.glb'])
+            self.assertEqual((items[0]['fronts'], items[0]['model'][1]), ({'base': '#59645d'}, {'unit': 'tall_unit', 'height': 2600}))
+            self.assertEqual([round(q['at'][0] - items[0]['at'][0]) for q in items], [0, 2000, 3000])          # each keeps its place among the others
+            self.assertEqual(b.evaluate('[picked.length,past.length]'), [3, 1])
+            b.click('#pasteHere')                           # the same model again is not kept twice
+            self.assertEqual(b.evaluate("[plan.items[4].model,Object.keys(library).filter(k=>k.startsWith('custom_'))]"), ['custom_reading', ['custom_reading']])
+            b.keyboard.press('Control+z')
+            b.evaluate('plan.items.splice(0,1);refresh()')  # the kitchen is too tall for this project
+            b.click('#save')
+            kept = base / 'projects/second'
+            for _ in range(100):
+                if 'custom_models' in (kept / 'plan.yaml').read_text(encoding='utf-8'): break
+                b.wait_for_timeout(100)
+            saved = model.load(kept / 'plan.yaml')          # it opens by itself: one model is in the plan, the other in its folder
+            self.assertEqual([name for i in saved.items for name in i.files], ['custom_reading', 'models/pouf.glb'])
+            self.assertTrue((kept / 'models/pouf.glb').is_file())
+            self.assertFalse((kept / 'own').exists())
+            same = lambda home, name: {k: v for k, v in models.read(models.find(name, home))['prims'][0].items() if k in ('n', 'pos', 'nor', 'idx', 'c')}
+            now = model.read_yaml((kept / 'plan.yaml').read_text(encoding='utf-8'))['custom_models']['custom_reading']['prims'][0]
+            self.assertEqual({k: now[k] for k in ('n', 'pos', 'nor', 'idx', 'c')}, same(base / 'projects/first', 'own/reading.glb'))      # to the last corner
+            a.evaluate("pick(['items-1']);refresh()")       # copied, and the other project opened in the same tab
+            a.keyboard.press('Control+c')
+            expect(b.locator('#pasteHere')).to_have_text('Paste 1 object from Reef house')
+            show('second', a)
+            expect(a.locator('#pasteHere')).to_have_text('Paste 1 object from Reef house')
+            a.click('#pasteHere')
+            self.assertEqual(a.evaluate('plan.items.map(o=>o.model)'), ['custom_reading', 'models/pouf.glb', 'custom_reading'])
+            c = show('second')
+            c.wait_for_function('copied')
+            c.evaluate("DATA.catalog['models/gone.glb']={at:'/library/gone'};copied={...copied,parts:[{key:'items',obj:{type:'box',at:[0,0,500,500],model:'models/gone.glb'}}]}")
+            c.evaluate('pasteCopied()')
+            expect(c.locator('#hint')).to_contain_text('Not pasted · Gone is not on this computer')
+            self.assertEqual(c.evaluate('plan.items.length'), 2)
+            self.assertEqual(errors, [])
+
+    def test_copy_a_tv_wall_to_another_project(self):
+        """The paint, the panels and the pieces of a TV wall go to a shorter wall of another project."""
+        root = Path(__file__).resolve().parents[1]
+        second = 'name: Lagoon flat\nceiling: 2600\noutline: [[0,0],[4300,0],[4300,4000],[0,4000]]\nwalls: [[0,0,4300,150],[0,0,150,4000],[4150,0,4300,4000],[0,3850,4300,4000]]\nrooms: [{name: Living, rects: [[150,150,4150,3850]]}]\n'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            _, show, errors = self.two_projects(runtime, Path(folder), (root / 'examples/tv-wall.yaml').read_text(encoding='utf-8'), second)
+            a, b = show('first'), show('second')
+            a.click('#tvNew')
+            expect(a.locator('#tvCopy')).to_be_visible()
+            expect(a.locator('#tvPaste')).to_be_hidden()
+            look = a.evaluate("['wall-colour','panelColor','cabinet','top'].map(k=>$('tv-'+k).value)")
+            a.click('#tvCopy')
+            expect(a.locator('#tvInfo')).to_contain_text('Copied')
+            b.wait_for_function('copiedWall')
+            b.click('#tvNew')
+            expect(b.locator('#tvCopy')).to_be_hidden()
+            expect(b.locator('#tvPaste')).to_contain_text('Use the copied TV wall from ')
+            b.click('#tvPaste')
+            self.assertEqual(b.evaluate("['wall-colour','panelColor','cabinet','top'].map(k=>$('tv-'+k).value)"), look)
+            expect(b.locator('#tvError')).to_have_text('')
+            b.click('#tvApply')
+            there, here = (p.evaluate("(()=>{const c=plan.items.find(o=>o.type==='cabinet'&&o.parametric?.fronts);return [c.height,c.above_floor,c.parametric.radius,plan.wall_finishes.filter(f=>f.kind==='fluted').map(f=>[f.color,f.edge])]})()") for p in (a, b))
+            self.assertEqual(here, there)
+            self.assertEqual(b.evaluate("plan.wall_finishes.every(f=>f.room==='Living')"), True)
+            drafts = b.evaluate('yaml()')
+            model.parse(model.read_yaml(drafts), Path('plan.yaml'))
+            b.click('#undo')
+            self.assertFalse(b.evaluate('(plan.items||[]).length+(plan.wall_finishes||[]).length'))
+            self.assertEqual(errors, [])
+
     def test_several_objects(self):
         """Several objects are selected, moved, lined up, duplicated, copied and deleted together."""
         root = Path(__file__).resolve().parents[1]
@@ -6588,7 +6702,7 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base = Path(folder)
             for name in ('tv-wall', 'styled-home', 'joined-kitchen'):
-                (base / 'projects' / name).mkdir(parents=True)
+                (base / 'projects' / name).mkdir(parents=True, exist_ok=True)
                 shutil.copy(root / f'examples/{name}.yaml', base / 'projects' / name / 'plan.yaml')
             server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
             self.addCleanup(server.server_close); self.addCleanup(server.shutdown)

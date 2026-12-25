@@ -128,7 +128,7 @@ function fields(){
     (o.obj.parametric?'<button id="pfEdit" aria-haspopup="dialog">Edit custom furniture</button>':'')+
     (cabinetry?'<button id="cabEdit" aria-haspopup="dialog">Edit cabinetry</button>':'')+
     (o.key==='items'&&o.obj.type==='basin'&&!o.obj.model?basinFields(o.obj):'')+(o.key==='items'&&o.obj.type==='shower'&&!o.obj.model?showerFields(o.obj):'')+(o.key==='items'&&o.obj.type==='wall_light'?wallLightFields(o.obj):'')+
-    heightField(o)+shapeFields(o)+archFields(o)+openingFields(o)+curtainFields(o)+floorDoorFields(o)+'<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button><button id="duplicate">Duplicate</button></div><div class="row">':'<button id="duplicate">Duplicate</button>')+mirrorButtons()+
+    heightField(o)+shapeFields(o)+archFields(o)+openingFields(o)+curtainFields(o)+floorDoorFields(o)+'<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button><button id="duplicate">Duplicate</button><button id="copyThis">Copy</button></div><div class="row">':'<button id="duplicate">Duplicate</button><button id="copyThis">Copy</button></div><div class="row">')+mirrorButtons()+
     '<button id="remove">Delete</button></div>'+basicFields([o])+(o.key==='items'?colourFields([o]):''); // below the buttons, which stay in sight
   updateFields();
   if($('swapPiece'))$('swapPiece').onclick=startSwap;
@@ -189,6 +189,7 @@ function fields(){
     place(o,o.x+(o.w-o.h)/2,o.y+(o.h-o.w)/2,o.h,o.w);
   });
   $('duplicate').onclick=duplicateChosen;
+  $('copyThis').onclick=copyChosen;
   $('remove').onclick=()=>edit(()=>{plan[o.key].splice(o.i,1);selected='';});
 }
 const BASIN_MIRROR={washbasin:'square',vanity:'arched'};  // what each design has when the plan says nothing
@@ -987,6 +988,7 @@ setupHolds();
 setupServices();
 setupWallFinishes();
 setupTvWall();
+setupCopying();
 setupRailings();
 setupOptions();
 setupRuler();
