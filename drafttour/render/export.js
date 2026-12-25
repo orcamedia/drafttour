@@ -21,11 +21,11 @@ for (const floor of floors) {
   function material(name, spec, box) {
     const key = box ? name+' box' : name;
     if (!ids.has(key)) {
-      const base = scene.MATS[name] || {}, wall = WALL.exec(name), on = wall && floor.wallFinishes[+wall[1]];
+      const base = scene.MATS[name] || {}, made = name.split(' #')[0], wall = WALL.exec(name), on = wall && floor.wallFinishes[+wall[1]];
       const own = /^rf(\d+)$/.exec(name), finish = floor.finishes[name] || (own && floor.rooms[+own[1]].finish) || (on && !wall[2] && on.finish) || null;         // of the level, of the floor of one room, or of one wall
       // boards on the floor, but plain grain on the timber of furniture and doors. On a wall: paint, or the battens and reeds that stand out from it
       const kind = finish?.kind || (on ? (wall[2] ? (on.kind==='panels'?'plain':'grain') : on.kind==='paint'?'plaster':'plain')
-        : LOOK[name] || (/^drape\d+$/.test(name) ? 'linen' : base.t==='wood'?'grain':base.t) || (name==='floor'?'wood':name));
+        : LOOK[made] || (/^drape\d+$/.test(name) ? 'linen' : base.t==='wood'?'grain':base.t) || (name==='floor'?'wood':made));
       const m = spec || {color:finish?.color || base.c, kind, r:base.r, m:base.m, scale:finish?.scale, rotation:finish?.rotation, image:finish?.image};
       if (box) m.box = 1;
       ids.set(key, materials.push(m) - 1);
@@ -64,7 +64,7 @@ for (const floor of floors) {
   for (const {name,k,p,geo,matrix} of buildThings(T,floor,models)) {
     // its own pictures: the colour, the relief and how it shines. Without a picture, a part in a colour of the plan is made of what that colour names
     const look = !p.map && !p.bump && LOOK[p.dye];
-    const id = material('model '+name+' '+k,{color:p.c,r:p.r,m:p.m,image:p.map,normal:p.bump,shine:p.rough,holes:p.holes,
+    const id = material('model '+name+' '+k,{color:p.c,gain:p.gain,r:p.r,m:p.m,image:p.map,normal:p.bump,shine:p.rough,holes:p.holes,
       kind:p.diffuser?'lamp':p.clear?'glass':look||undefined,box:look?1:undefined,model:1,cloth:CLOTH.includes(p.dye)?1:undefined});
     geometry(geo.clone().applyMatrix4(matrix),id,true);
   }

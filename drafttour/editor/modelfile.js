@@ -3,21 +3,28 @@
 async function glbPicture(spec){
   const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{willReadFrequently:true});
   const saved=mime=>new Promise((ok,no)=>canvas.toBlob(async b=>b?ok({mime:b.type,bytes:new Uint8Array(await b.arrayBuffer())}):no(Error('A picture of the model could not be saved')),mime,.9));
+  const light=v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4,seen=v=>Math.round(255*(v<=.0031308?v*12.92:1.055*v**(1/2.4)-.055));
   if(spec.src){
     const head=/^data:(image\/(?:png|jpeg));base64,/.exec(spec.src);
-    if(head) return {mime:head[1],bytes:Uint8Array.from(atob(spec.src.slice(head[0].length)),c=>c.charCodeAt(0))};
-    const image=new Image();
-    image.src=spec.src;await image.decode();
-    canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;g.drawImage(image,0,0);
-    const pixels=g.getImageData(0,0,canvas.width,canvas.height).data;
+    if(head&&!spec.gain) return {mime:head[1],bytes:Uint8Array.from(atob(spec.src.slice(head[0].length)),c=>c.charCodeAt(0))};
+    const photo=new Image();
+    photo.src=spec.src;await photo.decode();
+    canvas.width=photo.naturalWidth;canvas.height=photo.naturalHeight;g.drawImage(photo,0,0);
+    const image=g.getImageData(0,0,canvas.width,canvas.height),pixels=image.data;
     let clear=false;
     for(let i=3;i<pixels.length&&!clear;i+=4) clear=pixels[i]<255;
+    if(spec.gain){ // for a piece in a colour lighter than its own
+      spec.gain.forEach((more,k)=>{
+        const table=Uint8Array.from({length:256},(_,v)=>seen(Math.min(1,light(v)*more)));
+        for(let i=k;i<pixels.length;i+=4) pixels[i]=table[pixels[i]];
+      });
+      g.putImageData(image,0,0);
+    }
     return saved(clear?'image/png':'image/jpeg');
   }
   // light and shade on the colour, worked out as light as the tour does it
   canvas.width=canvas.height=512;g.drawImage(finishPattern(spec.pattern),0,0,512,512);
-  const image=g.getImageData(0,0,512,512),light=v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4;
-  const seen=v=>Math.round(255*(v<=.0031308?v*12.92:1.055*v**(1/2.4)-.055));
+  const image=g.getImageData(0,0,512,512);
   [1,3,5].forEach((at,k)=>{
     const c=light(parseInt(spec.color.slice(at,at+2),16)),table=Uint8Array.from({length:256},(_,v)=>seen(light(v)*c));
     for(let i=k;i<image.data.length;i+=4) image.data[i]=table[image.data[i]];

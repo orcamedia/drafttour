@@ -416,6 +416,21 @@ too. See the [fitted kitchen](examples/fitted-kitchen.yaml).
 worktops, `oak` for wood, `fabric` for upholstery, `leather` for seats and cushions, `linen` and `white` for bedding. A material called
 `palette fabric` in your own `.glb` does the same.
 
+One piece can have colours of its own, while the others keep those of the plan. Select it and choose them under **Colours**; with
+several pieces of the same kind selected, all of them change. **Back to the usual colours** removes them. In `plan.yaml` it is `colors`:
+
+```yaml
+items:
+  - {type: sofa, model: sofa_2, at: [2000, 1500], colors: {fabric: "#2f6b4f", leather: "#e0c080"}}
+  - {type: coffee_table, at: [1500, 2600, 2500, 3200], colors: {oak: "#3a2a20"}}
+  - {type: decor, model: poly-haven/armchair, at: [4000, 1500], colors: {part1: "#30506a"}}
+```
+
+The names are the materials of `palette`. A model with colours of its own, such as one of a downloaded collection, has `part1`,
+`part2` and so on instead: its wood or cloth keeps its pattern and takes the new colour. Kitchens made of units use `fronts`, and
+cabinets with round ends have their colours under **Edit custom furniture**. A new colour changes the light around the piece a
+little, so a tour with realistic light asks for `--bake` again.
+
 Each model adds up to 0.3 MB to the tour; most kitchen units add less than 0.1 MB. Pictures are made smaller for the page, one that
 several models use is stored once, and shapes are packed without losing detail. Your own `.glb` should have its pictures inside, be uncompressed and stay
 under 20,000 triangles. This makes a heavy model lighter (the last two numbers are triangles and texture pixels):

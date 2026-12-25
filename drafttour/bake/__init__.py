@@ -138,6 +138,8 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
         drawn = re.sub(r'/\*desk\*/.*?/\*endDesk\*/\n?', '', drawn, flags=re.S)
     if 'frame' not in (plan.get('palette') or {}):          # frames keep their black
         drawn = re.sub(r'/\*frame\*/.*?/\*endFrame\*/\n?', '', drawn, flags=re.S)
+    if not any('colors' in item for item in plan['items']):     # no piece in a colour of its own
+        drawn = re.sub(r'/\*own\*/.*?/\*endOwn\*/', '', drawn, flags=re.S)
     used = {item['type'] for item in plan['items']}
     if not used & {'basin', 'wc', 'shower'} and not re.search(r'"(china|brass|amber|lamp)"', text):     # no bathroom: as scene.js was before it had these
         drawn = re.sub(r'(/\*bath\*/  basin: .*?/\*endBath\*/\n)', lambda _: PLAIN_BATHROOM, drawn, flags=re.S)
