@@ -217,6 +217,7 @@ def run(w, pictures):
     w.click('saveGo')
     w.until('the copy called Villa', lambda: w.js(ON_PLAN))
     assert w.js('return unsavedWork()') is False
+    w.js('autosave=false')                               # the questions about changes that are not saved are tried below
     assert w.state()['title'] == 'DraftTour · Drafting studio'
     time.sleep(1.5)
     keep('3-editor.png')
@@ -353,6 +354,7 @@ def run(w, pictures):
     # Studio stops while the plan has changes: the plan stays, so that it can be exported
     w.js('setTimeout(()=>{location.href="/p/villa/"},50)')
     w.until('the plan again', lambda: w.js(ON_PLAN))
+    w.js('autosave=false')
     upload('mac/icon.png')
     stop(w.state()['pid'])
     w.until('the notice that Studio stopped', lambda: w.asked('alert'), 15)

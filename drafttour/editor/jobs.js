@@ -87,6 +87,7 @@ function setupBakes(){
   $('makeLight').hidden=!savable()||DATA.studio.off?.includes('light');
   if($('makeLight').hidden) return;
   $('makeLight').onclick=async()=>{
+    await saveSettled();
     if(drag||dialog.open) return;
     if(jobRuns()) return void $('jobDialog').showModal();
     if(walking) stopSteps();

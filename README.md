@@ -800,7 +800,8 @@ Under **Lock and hide** in the inspector, **Lock** keeps walls, doors and window
 selection boxes and Ctrl+A pass over them, and they look faded. Lock the walls to drag a box over a room's furniture
 without taking the walls along. A locked door or window still moves with its wall. **Hide** takes a kind off the floor
 plan, in every layer, to see the rest more clearly. The 3D model, the walkthrough and the tour still show it. Adding
-something of a locked or hidden kind unlocks and shows that kind again. Neither setting is saved with the plan.
+something of a locked or hidden kind unlocks and shows that kind again. This computer remembers both for each project.
+They are not part of the plan, so another person sees everything.
 
 A building with several floors has a floor menu.
 
@@ -1689,11 +1690,18 @@ or run one of these commands. Leave the terminal open while editing. Press Ctrl+
 The start screen lists your projects. To start a new one, type a name, or drop a DXF, DWG, PDF or a picture of a plan there and check the
 import that opens. Without a drawing you begin with an empty room.
 
-**Save** (Cmd+S or Ctrl+S) checks the plan and writes it to `plan.yaml` in the project folder:
+Studio saves by itself, two seconds after your last change, and at once when you go to another tab or back to the projects.
+The button at the top says **Saved**. If a plan cannot be saved, it says **Not saved** and the line under the plan says why;
+choose the button to try again or to decide. To save only when you choose, turn off **Save automatically** under
+**Plan settings**. This computer remembers the choice. An example, a project somebody else is editing and an editor opened
+from disk do not save by themselves, and the browser still warns before you leave one with changes.
+
+**Save** (Cmd+S or Ctrl+S) does it now. Saving checks the plan and writes it to `plan.yaml` in the project folder:
 
 - Comments stay with every setting you did not change. Comments inside a changed list, such as `walls`, are lost. In a plan
   with several floors, `floors` counts as one setting.
-- The version before each save goes into `backups/` in the project folder. The first one and the last 20 are kept.
+- The version before each save goes into `backups/` in the project folder. The first one and the last 20 are kept. While
+  Studio saves by itself, one version every ten minutes goes there, and always the last one you saved yourself.
   To go back to one, copy it over `plan.yaml` and reload the page.
 - If `plan.yaml` was changed elsewhere in the meantime, Studio asks before replacing it.
 - The examples are never changed: saving one makes a new project. The same goes for a folder whose name starts with `_`,
@@ -1708,7 +1716,8 @@ the last one stay as they were. Files you no longer need, such as the sheet of a
 
 **Project details** in the panel changes the project's name, the date on the drawings, the notes, and the firm shown on this project.
 
-Studio listens only on the local machine. For publishing, sign in with GitHub CLI
+Studio listens only on the local machine, at `http://127.0.0.1:28473` when that address is free. It is the same each time, so your
+browser remembers the theme, the units and your saved materials. For publishing, sign in with GitHub CLI
 (`gh auth login`) and name the repository when you start Studio:
 
     .venv/bin/python build.py --studio --pages-repo OWNER/REPOSITORY
