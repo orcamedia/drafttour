@@ -668,7 +668,7 @@ change the sharpness in a VR headset.
 
 ## Doors in the tour
 
-In **Walk inside**, doors start closed. With `doors_open: true` in the plan they start open, except those of a lift. Tap a door to open or close it. Tapping the floor, **Go to a room**, and **Play tour** open the doors on the way. From outside, doors stay open so the rooms can be seen.
+In **Walk inside**, doors start closed. With `doors_open: true` in the plan they start open, except those of a lift. Tap a door to open or close it, or press **E** in front of it. Tapping the floor, **Go to a room**, and **Play tour** open the doors on the way. From outside, doors stay open so the rooms can be seen.
 In VR, aim at a visible door and release the trigger to toggle it. Open doors before
 teleporting through them. Leave room beside the opening for the parked leaves.
 Moving doors update live shadows. Baked lighting retains the open-door lighting.
@@ -2135,6 +2135,7 @@ editor loses its WebGPU device during a session, it rebuilds the preview in WebG
 without reloading the plan or resetting the camera. Tours with
 baked lighting use WebGL 2 for their custom shaders, as do tours on devices that
 support immersive VR. The Three.js r180 bundle travels inside the HTML and works offline.
+If a tour loses the graphics card, it waits for it or offers to load again at the same place.
 
 For troubleshooting, append `?renderer=webgl` to the page URL to force WebGL 2.
 Inspect the 3D canvas's `data-renderer` attribute to see which backend started.

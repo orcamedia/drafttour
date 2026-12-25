@@ -203,7 +203,23 @@ function tap(cx, cy, cam, canvas, floor) {
   toggle(hit.item);
   return true;
 }
+// For the keyboard: the door looked at, or else the nearest one ahead. The doors of a lift wait for the lift.
+function reach(cam, floor, visitor, yaw) {
+  const near = item => Math.min(...item.closed.map(s => distance(visitor, s))) < 1600;
+  const ray = new T.Raycaster(); ray.setFromCamera({ x:0, y:0 }, cam);
+  let item = pick(ray, floor)?.item;
+  if (!item || item.d.lift !== undefined || !near(item)) {
+    const ahead = doors.filter(q => q.f === floor && q.d.lift === undefined && near(q)).map(q => {
+      const ends = q.closed.flat(), [x, z] = [0, 1].map(k => ends.reduce((n, p) => n + p[k], 0) / ends.length - visitor[k]), far = Math.hypot(x, z);
+      return { q, far, way: (-Math.sin(yaw) * x - Math.cos(yaw) * z) / (far || 1) };
+    }).filter(q => q.way > .5).sort((a, b) => a.far - b.far);
+    item = ahead[0]?.q;
+  }
+  if (!item) return false;
+  toggle(item);
+  return true;
+}
 show(false);
 const ofLift = (f, id) => doors.find(item => item.f === f && item.d.lift === id);
-return { doors, light, ofLift, show, shown, step, walkable, clearPath, routeFloor, advance, pick, toggle, tap };
+return { doors, light, ofLift, show, shown, step, walkable, clearPath, routeFloor, advance, pick, toggle, tap, reach };
 }
