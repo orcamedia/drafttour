@@ -25,6 +25,15 @@ def house(where=(), value=None):
 
 
 class PlanCheckTests(unittest.TestCase):
+    def test_doors_fit_under_the_ceiling(self):
+        with self.assertRaisesRegex(model.PlanError, 'door_height: the doors are 3000 mm high and the ceiling is at 2700'):
+            model.parse(copy.deepcopy(dict(HOUSE, door_height=3000, windows=[])), HERE)
+        low = model.parse(copy.deepcopy(dict(HOUSE, ceiling=2000, windows=[])), HERE).floors[0]       # the usual height is not a mistake of the plan
+        self.assertEqual((low.door_height, low.doors[0].high), (2000, 2000))
+        own = dict(HOUSE, door_height=3000, windows=[], doors=[dict(HOUSE['doors'][0], height=1900)])
+        self.assertEqual(model.parse(copy.deepcopy(own), HERE).floors[0].doors[0].high, 1900)         # no door has the usual height
+        self.assertEqual(model.parse(copy.deepcopy(dict(HOUSE, door_height=2700, ceiling=2700, windows=[])), HERE).floors[0].doors[0].high, 2700)
+
     def test_mistakes_are_named(self):
         self.assertEqual(house().warnings, [])
         for where, value, says in (

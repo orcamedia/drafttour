@@ -106,10 +106,22 @@ function openingFields(o){
   }
   return out+(wrong?`<p class="note" role="alert" id="openingWrong">${escapeText(wrong)}</p>`:'');
 }
+// Why a window cannot have these heights, or nothing. key: the one that was changed.
+function heightProblem(o,key){
+  const [sill,head]=windowHeights(o);
+  return sill<0?'The sill cannot be below the floor':head>M.ceil?'The top cannot be above the ceiling at '+M.ceil+' mm':
+    sill>=head?(key==='sill'?'The sill has to be below the top at '+head:'The top has to be above the sill at '+sill)+' mm':'';
+}
 function wireOpenings(){
   const on=(id,fn)=>{if($(id)) $(id).onchange=()=>fn($(id));}, set=(k,v,usual)=>edit(()=>{const a=current().obj;if(v===usual)delete a[k];else a[k]=v;});
   const size=(id,k,usual)=>on(id,el=>{if(Number.isFinite(el.valueAsNumber)) set(k,el.valueAsNumber,usual?.());else refresh();});
-  size('winSill','sill');size('winHead','head');size('winWide','frame_width',()=>45);size('doorHigh','height',()=>M.doorH);
+  const within=(id,k,usual,wrong)=>on(id,el=>{ // a height that cannot be built is refused here, not when the plan is saved
+    const v=el.valueAsNumber, no=Number.isFinite(v)?wrong(v):'Use a number';
+    if(no){refresh();$('hint').textContent=no;}else set(k,v,usual?.());
+  });
+  for(const [id,k] of [['winSill','sill'],['winHead','head']]) within(id,k,null,v=>heightProblem({...current().obj,[k]:v},k));
+  size('winWide','frame_width',()=>45);
+  within('doorHigh','height',()=>M.doorH,v=>v<1800||v>M.ceil?'The height must be from 1800 mm to the ceiling at '+M.ceil+' mm':'');
   on('winDesign',el=>edit(()=>{const a=current().obj;for(const k of WINDOW_KEYS) delete a[k];if(el.value==='own') a.columns=2;if(el.value==='none'){for(const k of ['glazed','joints','curtains']) delete a[k];a.glass='none';}}));
   for(const [id,k] of [['winCols','columns'],['winRows','rows']]) on(id,el=>{
     const v=el.value.split(/[,;\s]+/).filter(Boolean).map(Number), good=v.length&&v.length<=12&&v.every(n=>n>0&&Number.isFinite(n))&&(v.length>1||Number.isInteger(v[0])&&v[0]<=12);

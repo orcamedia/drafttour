@@ -1,5 +1,6 @@
 """Local editing session. Only a generated tour can be sent to GitHub Pages."""
 import base64
+import contextlib
 import html
 import json
 import os
@@ -678,7 +679,8 @@ class Desk:
         moved = 0
         if self.jobs.running():
             raise StudioError('Studio is busy with “' + self.jobs.job.title + '”. Wait until it is ready.')
-        with self.lock:
+        with self.lock, contextlib.ExitStack() as held:
+            for s in self.open.values(): held.enter_context(s.lock)       # to another disk it is a copy: a plan saved meanwhile would be lost with the original
             try:
                 for old, new in self.shelf.bring():
                     moved += 1

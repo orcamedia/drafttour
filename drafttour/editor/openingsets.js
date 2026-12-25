@@ -2,7 +2,7 @@
 // can be glass from floor to ceiling, and a door a pair of leaves. The doors of a floor share a usual height, and the
 // plan says whether they start open in the tour: both are set with a door chosen. Several windows, or several doors,
 // take a height or a tick together, and what they do not share is left empty.
-const doorHeightOf=i=>planAt(i).door_height??all.door_height??2100;
+const doorHeightOf=i=>planAt(i).door_height??all.door_height??Math.min(2100,models[i].ceil);
 const sharedBy=values=>values.every(v=>v===values[0])?values[0]:null;
 function openingsChosen(list=chosen()){
   const key=list[0]?.key;
@@ -47,10 +47,8 @@ function wireOpeningSets(){
       const value=$(id).valueAsNumber, list=openingsChosen();
       if(!Number.isFinite(value)) return refuse('Use a number');
       for(const o of list){
-        const [sill,head]=windowHeights({...o.obj,[key]:value});
-        if(sill<0) return refuse(o.name+': The sill cannot be below the floor');
-        if(head>M.ceil) return refuse(o.name+': The top cannot be above the ceiling at '+M.ceil+' mm');
-        if(sill>=head) return refuse(o.name+': '+(key==='sill'?'The sill has to be below the top at '+head:'The top has to be above the sill at '+sill)+' mm');
+        const wrong=heightProblem({...o.obj,[key]:value},key);
+        if(wrong) return refuse(o.name+': '+wrong);
       }
       if(list.every(o=>windowHeights(o.obj)[key==='sill'?0:1]===value)) return;
       change(a=>{a[key]=value;},list=>said(list)+' · '+(key==='sill'?'sill':'top')+' at '+value+' mm');
