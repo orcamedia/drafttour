@@ -12,13 +12,14 @@ import sys
 import tempfile
 import threading
 import time
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
 
 import yaml
 
-from drafttour import editor, model, models, packs, places, studio
+from drafttour import editor, model, models, packs, places, studio, symbols, web
 
 ROOT = Path(__file__).resolve().parents[1]
 STARTER = ROOT / 'projects/_starter/plan.yaml'
@@ -292,6 +293,12 @@ class Offered(unittest.TestCase):
         (self.served / 'collections.json').write_text(json.dumps(dict(format=1, collections=dict(kit=dict(name='Kit', about='Two models', licence='CC0 1.0', models=len(listed),
                                                                                                          bytes=sum(m['bytes'] for m in listed.values()))))), encoding='utf-8')
 
+    def say(self, key, **more):
+        """Let the list of the collection say more about one of its models."""
+        file = self.served / 'kit/library.json'
+        said = json.loads(file.read_text(encoding='utf-8')); said['models'][key].update(more)
+        file.write_text(json.dumps(said), encoding='utf-8')
+
     def fresh(self):
         packs.known.cache_clear(); packs.with_drafttour.cache_clear(); packs._described.cache_clear(); models._stand_in.cache_clear()
         for kept in packs.ASKED, packs.MISSED, packs.TAKING:
@@ -338,6 +345,33 @@ class Offered(unittest.TestCase):
         self.assertEqual(len(self.asked), before)                          # and a plan asks nobody for what is here
         packs.download('kit')
         self.assertEqual(sorted(self.asked[before:]), ['/kit/library.json'])            # no model is taken twice
+
+    def test_a_lamp_of_a_collection_gives_light(self):
+        """What the list says of a lamp reaches the plan, the tour and the editor, and its bulb and shade can glow."""
+        lamp = (models.HERE / 'birch_table_lamp.glb').read_bytes()
+        self.offer(stool=CHAIR, lamp=lamp)
+        self.say('lamp', type='decor', rests=True, lampWatts=9, lampAt=317)
+        self.say('stool', lampWatts='9', lampAt=300, long='up')                 # not as a list says it: left out
+        packs.download('kit')
+        self.assertEqual({k: v for k, v in packs.shown()['kit/lamp'].items() if k.startswith('lamp')}, dict(lampWatts=9, lampAt=317))
+        self.assertFalse({'lampWatts', 'lampAt', 'long'} & set(packs.shown()['kit/stool']))
+        m = self.plan('kit/lamp', 'kit/stool')
+        light, stool = web.data(m)['items']
+        self.assertEqual((light['lampWatts'], light['lampAt']), (9, 317))
+        self.assertNotIn('lampWatts', stool)
+        self.assertEqual(m.lighting['lamps'], 0)                                # off until the plan or the viewer turns it on, as a lamp of the library
+        shape, own = models.read(models.find('kit/lamp', self.home)), models.read(models.HERE / 'birch_table_lamp.glb')
+        self.assertTrue(any(p.get('diffuser') for p in shape['prims']))
+        self.assertEqual([(p.get('diffuser'), p.get('shade')) for p in shape['prims']], [(p.get('diffuser'), p.get('shade')) for p in own['prims']])
+
+    def test_a_corner_sofa_of_a_collection_is_an_l_on_the_plan(self):
+        self.offer(stool=CHAIR)
+        self.say('stool', type='sofa', long='right')
+        packs.download('kit')
+        self.assertEqual(packs.shown()['kit/stool']['long'], 'right')
+        for flipped, side in ((False, 'right'), (True, 'left')):
+            item = types.SimpleNamespace(type='sofa', model='kit/stool', w=2500, l=1600, opts=dict(flipped=flipped))
+            self.assertEqual(symbols.drawn(item), symbols.corner_sofa(2500, 1600, side))
 
     def test_another_computer_takes_what_the_plan_names(self):
         m = self.plan('kit/shelf')

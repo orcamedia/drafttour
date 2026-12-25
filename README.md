@@ -1276,6 +1276,8 @@ group, or put the newest, the heaviest or the most used first.
   models they show, as always, so a tour still works by itself.
 - **On another computer,** opening the project downloads the models its plan names, and nothing more. The Library
   screen there offers the rest. Without a connection, plain boxes stand in and the plan's warnings say so.
+- **Lamps give light, and corner sofas show their shape**, when the list of the collection says so: `lampWatts`, `lampAt` (how far
+  above its foot the light of a standing lamp leaves, in mm) and `long` (`left` or `right`), as in `drafttour/library/models.json`.
 - **Remove** takes a collection off this computer. It asks twice, because a project that uses it then needs a connection.
 - **A model that was downloaded stays the file it was.** Each collection lists the checksum of every file. A file that
   does not match is refused, and so is a list that describes another file under a name this computer already has.

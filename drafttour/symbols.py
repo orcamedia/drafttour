@@ -207,7 +207,7 @@ SYMBOLS = dict(desk=desk, bench=bench, sofa=sofa, coffee_table=coffee_table, tab
 
 def drawn(i):
     """The symbol of an item of a plan: (layer, outline, detail). A corner sofa shows on which hand its long seat is."""
-    side = i.type == 'sofa' and models.LIBRARY.get(i.model, {}).get('long')
+    side = i.type == 'sofa' and models.entry(i.model).get('long')
     if side: return corner_sofa(i.w, i.l, dict(left='right', right='left')[side] if i.opts.get('flipped') else side)
     return SYMBOLS[i.type](i.w, i.l, i.opts)
 

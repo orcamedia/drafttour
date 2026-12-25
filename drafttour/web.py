@@ -68,7 +68,7 @@ def data(m, floors=()):
 
     def item(i):
         _, outline, detail = symbols.drawn(i)
-        watts = models.LIBRARY.get(i.model, {}).get('lampWatts')
+        watts = models.entry(i.model).get('lampWatts')
         return dict(**({'lampWatts': watts} if watts else {}), type=i.type, x=i.x, d=i.d, w=i.w, l=i.l, turn=i.turn, angle=i.angle, added=i.added, svg=svg(outline), detail=svg(detail), **({'model': i.model} if i.model else {}), **i.opts)
     special = {}                                           # only in plans that have them, so that other plans keep their light
     if m.low_walls:
