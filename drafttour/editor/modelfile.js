@@ -50,7 +50,7 @@ function setupModelFile(){
       a.href=URL.createObjectURL(blob);
       a.download=(String(all.name).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'plan')+'-model.glb';
       a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
-      $('hint').textContent='3D model exported, '+(blob.size/1048576).toFixed(1)+' MB · Open the .glb in Blender, SketchUp or another 3D program';
+      $('hint').textContent='3D model exported, '+(blob.size/1048576).toFixed(1)+' MB · Open the .glb in Blender, SketchUp or another 3D program'+(all.outside?' · The roof and the garden are left out here. The 3D file of a build has them':'');
     }catch(error){$('hint').textContent=error.message;}
     finally{button.disabled=false;}
   };

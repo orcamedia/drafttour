@@ -13,7 +13,7 @@ from shapely import prepare, contains_xy
 from shapely.affinity import rotate
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
-from . import arches, basics, brand, cabinets, ceilings, curtains, curves, doors, ids, lifts, lights, models, openings, packs, parametric, pricing, railings, showers, stairs, switches, wall_finishes, walllights
+from . import arches, basics, brand, cabinets, ceilings, curtains, curves, doors, ids, lifts, lights, models, openings, outside, packs, parametric, pricing, railings, showers, stairs, switches, wall_finishes, walllights
 from .symbols import SYMBOLS
 
 TURN = {'down': 0, 'right': 1, 'up': 2, 'left': 3}       # quarter turns; a symbol's front faces down at 0
@@ -26,7 +26,7 @@ SALES_UNITS = ('both', 'metric', 'imperial')              # what the sales plan 
 LIGHT_DEFAULTS = dict(direct=1, sky=1, warmth=.4, softness=.35, lamps=1, exposure=1)
 KEYS = dict(
     top='name area date accent accent_dark scale ceiling door_height doors_open reference outline walls columns doors windows hoods '
-        'cladding partitions railings items rooms labels dimensions context tour start services fittings palette finishes wall_finishes sun lighting notes stairs lifts floors custom_models brand pricing north sales_plan schema',
+        'cladding partitions railings items rooms labels dimensions context tour start services fittings palette finishes wall_finishes sun lighting notes stairs lifts floors custom_models brand pricing north sales_plan outside schema',
     floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions railings items rooms labels dimensions '
           'context services fittings finishes wall_finishes stairs lifts', wall='at path thickness height bow id', stairs='at up shape turn width leave',
     door='at line thickness hinge swing slide fold double inset outside glass curtains panels tracks height arch rise passage id', window='at line thickness sill head arch rise glazed joints curtains columns rows opens frame frame_width glass opens_in inside id', hood='at sill head',
@@ -202,8 +202,23 @@ def parse_design(raw, path, home=None):
     wrong, copies = ids.problems(raw) if isinstance(raw, dict) else ([], [])
     if wrong:
         raise PlanError(f'{path} has {len(wrong)} problem(s):\n' + '\n'.join('  - ' + w for w in wrong))
+    around, stops = outside.names(raw), raw.get('tour') if isinstance(raw, dict) else None
+    if around and isinstance(stops, list):                 # places in the garden are stops of the tour too. The floors know only their rooms
+        raw = {**raw, 'tour': [t for t in stops if t not in around]}
     m = _parse_design(raw, path, home)
     m.warnings += copies
+    m.outside = None
+    if raw.get('outside') is not None:
+        if twice := sorted({r.name for f in m.floors for r in f.rooms} & {*around}):
+            raise PlanError(f'{path}: outside: a room is called {twice[0]} too. Give the garden, the pool or the area another name')
+        try:
+            m.outside = outside.read(raw['outside'], m)
+        except outside.Wrong as e:
+            raise PlanError(f'{path} has {len(str(e).splitlines())} problem(s):\n{e}') from e
+        m.warnings += m.outside.warnings
+        there = {p['name']: p for p in m.outside.places}
+        if isinstance(stops, list) and stops: m.tour = [t for t in stops if t not in around or t in there and there[t]['reached']] or m.tour
+        else: m.tour = m.tour + [p['name'] for p in m.outside.places if p['reached']]
     # A library fixture starts off unless the plan already specifies an intensity.
     # All floors share the switch. Older plans keep their existing lighting.
     if 'lamps' not in m.lighting and any(models.entry(i.model).get('lampWatts')
@@ -1164,7 +1179,8 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     for p in m.partitions:
         stuff += [LineString(q).buffer(1 + p.thickness / 2) for q in p.lines]
     stuff += [railings.footprint(r.path, r.type) for r in m.railings]
-    free = shell.buffer(-BODY).difference(unary_union(stuff).buffer(BODY))
+    m.blocks = unary_union(stuff)
+    free = shell.buffer(-BODY).difference(m.blocks.buffer(BODY))
     prepare(free)
     m.nx, m.ny = int(m.width // CELL), int(m.depth // CELL)
     X, D = np.tile((np.arange(m.nx) + .5) * CELL, m.ny), np.repeat((np.arange(m.ny) + .5) * CELL, m.nx)      # the middles of the cells, row by row

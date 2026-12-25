@@ -53,5 +53,13 @@
   renameRooms(new Map([['Bathroom','Bedroom'],['Bedroom','Bathroom']]));
   assert.equal(plan.wall_finishes.map(f=>f.room).join(','),'Bedroom,Bathroom');
   assert.equal(all.tour.join(','),'Living room,Bedroom,Bathroom');
+  // The garden is a stop of the tour as well: no room takes its name
+  all.outside={};
+  $('findRooms').click();
+  assert.ok(!$('useRooms').disabled);
+  rows[0][1].value='Garden';rows[0][1].oninput();
+  assert.ok($('useRooms').disabled);
+  assert.match(renameRoom(0,'Garden'),/Another room is called Garden/);
+  delete all.outside;
   return 'OK';
 })()

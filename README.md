@@ -687,6 +687,46 @@ In the editor, choose **Balconies** beside **Wall finishes**:
 - The plan shows each railing as a line with the kind written in its room. **3D model**, **Walk** and the downloaded tour
   show them as the build makes them.
 
+## Outside: roof, garden and pools
+
+`outside` puts the building on its plot. The tour gets a view called **Outside**, with the roof on and the garden around the
+house. Visitors can walk out through an outer door, around the pool and back in, and they see the garden through the windows.
+
+```yaml
+outside:
+  drop: 200                                   # the ground lies this far under the floor
+  roof: {type: gable, pitch: 32, overhang: 500, color: "#5b5f63"}
+  walls: {kind: paint, color: "#f4f1ea"}      # the outer walls, when they differ from the walls inside
+  plot: [-5000, -7000, 21000, 19000]          # left, top, right, bottom, or a list of points
+  areas:
+    - {type: paving, at: [7000, 6000, 15500, 9000], name: Terrace}
+  pools:
+    - {at: [7600, 11600, 16000, 16200], form: kidney, depth: 1800, shallow: 1000, deep: right}
+  fence: {type: hedge, height: 1500, gates: [{at: [8500, -7000], width: 1600}]}
+  plants:
+    - {type: palm, at: [18200, 13000]}
+```
+
+Everything is measured in mm from the same corner as the ground floor, so what lies left of the building or above it on the
+plan has negative numbers. `outside: {}` is enough to start with: a flat roof, and grass for 6 m around the building.
+
+- `roof` has a `type`: `flat`, `gable`, `hip`, `shed` (one slope) or `none`. A sloped roof has a `pitch` in degrees and an
+  `overhang`. It follows every corner of the top floor, also of an L or a T. `ridge: across` or `down` turns a gable roof,
+  `rise` says which side of a shed roof is high, and `parapet` is the height of the edge of a flat one. `thickness`, `color`
+  and `underside` are there too. A storey that is wider than the one above it is closed with a flat roof.
+- `areas` cover the ground with `grass`, `paving`, `decking`, `gravel`, `concrete`, `sand` or a `flowerbed`. Give `at` or a
+  `shape` of points. Later ones lie on top. One with a `name` is a stop of the tour. `ground` is what is everywhere else.
+- `pools` are a `rectangle`, `oval` or `kidney` in `at`, or a `shape` of points. `shallow` and `deep` make the floor fall to one
+  side, `edge` is the width of the stone around the water, and `waist` says on which side a kidney narrows.
+- `fence` is `timber`, a `wall`, `bars` or a `hedge` along the edge of the plot, with `gates` where you say.
+- `plants` are a `tree`, `pine`, `palm` or `shrub`, each with its own `height` if you like.
+- Furniture in the garden goes in the `items` of the ground floor, as in the house, and stands on the ground there. The library has
+  daybeds, loungers, a cabana and an outdoor shower.
+- A door leads into the garden when it is in an outer wall. The build tells you when no door does.
+
+In Studio, **Outside** in the Project panel has all of this. Draw the plot, ground and pools on the board by dragging a box or tapping the
+corners, tap to place plants and gates, and drag anything to move it. The [garden house](examples/garden-house.yaml) uses most settings.
+
 ## Picture quality
 
 Visitors can set the picture quality with the sliders icon below the picture. The choice is kept in their browser.
@@ -701,7 +741,7 @@ change the sharpness in a VR headset.
 
 ## Doors in the tour
 
-In **Walk inside**, doors start closed. With `doors_open: true` in the plan they start open, except those of a lift. Tap a door to open or close it, or press **E** in front of it. Tapping the floor, **Go to a room**, and **Play tour** open the doors on the way. From outside, doors stay open so the rooms can be seen.
+In **Walk inside**, doors start closed. With `doors_open: true` in the plan they start open, except those of a lift. Tap a door to open or close it, or press **E** in front of it. Tapping the floor, **Go to a room**, and **Play tour** open the doors on the way. In **Overview** and **Top down**, doors stay open so the rooms can be seen.
 In VR, aim at a visible door and release the trigger to toggle it. Open doors before
 teleporting through them. Leave room beside the opening for the parked leaves.
 Moving doors update live shadows. Baked lighting retains the open-door lighting.
@@ -2509,6 +2549,8 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
   3D view opens the roof over the walls around a room that is open to the sky. The tour keeps it on them.
 - Spiral stairs are round, with one post in the middle. Lifts have one door, on the same side on every floor. They
   are not read from drawings or scans. Folding doors can be written with `fold: true`.
+- The garden, the pools and the roof are in the tour and the 3D file that a build makes. The drawings, the sales plan, the rendered pictures,
+  the editor's own 3D view, its **Export 3D**, and a tour made by an editor page without Studio leave them out. A pool lies on the ground, not on a roof terrace, and roofs have no dormers or roof windows.
 - The sales plan is drawn from above with flat symbols and plain colours. It is not a rendered picture: a 3D model is
   shown as the symbol of its kind, and a material as its colour.
 - In CAD, stretching a dimension updates the mm but not the feet and inches. Change `plan.yaml` and rebuild instead.
@@ -2524,6 +2566,7 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
   - `model.py` reads and checks the plan, `stairs.py` works out the steps, `lifts.py` the shafts, `cad.py` draws it, `web.py` writes the tour
   - `doors.py` works out sliding and folding doors, and doors in partitions; `editor/walk.js` and `editor/shape.js` have the same sums
   - `viewer/doors.js` opens and closes the leaves in the walkthrough
+  - `outside.py` works out the roof, the garden and the pools, `viewer/outside.js` draws them, and `editor/garden.js` is their dialog
   - `editor.py` puts the editor into one page, and `editor/` has its scripts. A new script file there is loaded by itself, after
     the ones `editor.py` names and before `app.js`, so a new tool adds its file and is named in no list. A test of it that
     runs in Node is `tests/<name>.js`, started with `tests/editor.cjs <page> <name>`

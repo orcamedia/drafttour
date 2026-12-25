@@ -1,0 +1,71 @@
+# A made-up house with everything around it: a roof, a garden with a terrace, a pool and a drive. To try it, copy it over the
+# plan.yaml of a new project, build that and open Outside in the tour. Every setting is in the README, under Outside.
+
+name: Garden house
+accent: "#4c6b3c"
+ceiling: 2700
+outline: [[0, 0], [14000, 0], [14000, 6000], [7000, 6000], [7000, 11000], [0, 11000]]
+walls:
+  - [0, 0, 14000, 200]
+  - [0, 0, 200, 11000]
+  - [13800, 0, 14000, 6000]
+  - [6800, 5800, 14000, 6000]
+  - [6800, 5800, 7000, 11000]
+  - [0, 10800, 7000, 11000]
+  - [200, 5900, 6800, 6000]          # between the living room and the bedrooms
+  - [9400, 200, 9500, 5800]          # the kitchen
+  - [3500, 6000, 3600, 10800]
+doors:
+  - {at: [8000, 0, 9000, 200], swing: down, hinge: left, outside: true}
+  - {at: [7400, 5800, 9200, 6000], swing: up, hinge: left, slide: panel, outside: true}
+  - {at: [9400, 3800, 9500, 4700], swing: left, hinge: top}
+  - {at: [2400, 5900, 3300, 6000], swing: down, hinge: left}
+  - {at: [3800, 5900, 4700, 6000], swing: down, hinge: right}
+windows:
+  - {at: [1200, 0, 4200, 200], glazed: true}
+  - {at: [0, 2200, 200, 4600]}
+  - {at: [0, 7600, 200, 9600]}
+  - {at: [6800, 7400, 7000, 9800], glazed: true}
+  - {at: [10600, 5800, 12800, 6000]}
+  - {at: [13800, 1600, 14000, 3600]}
+items:
+  - {type: rug, at: [1400, 1700, 4600, 4300]}
+  - {type: sofa, at: [1500, 4000, 4300, 4950], face: up}
+  - {type: coffee_table, at: [2300, 2700, 3500, 3300]}
+  - {type: kitchen, at: [9900, 200, 13700, 800], face: down, model: [drawer_unit, sink_unit, dishwasher, drawer_unit, oven_unit, tall_unit]}
+  - {type: table, at: [10900, 2700, 12700, 3700], face: down, chairs: dining}
+  - {type: bed, at: [600, 7700, 2200, 9800], face: right}
+  - {type: bed, at: [4400, 8600, 6000, 10700], face: up}
+  # in the garden. Furniture stands on the ground there
+  - {type: decor, at: [9400, 10000], model: lagoon_pool_daybed}
+  - {type: decor, at: [12800, 10000], model: lagoon_sun_lounger}
+  - {type: decor, at: [14000, 10000], model: lagoon_sun_lounger}
+rooms:
+  - {name: Living room, rects: [[200, 200, 9400, 5800], [200, 5800, 6800, 5900]], stand: [6200, 3000], look: [2600, 3600]}
+  - {name: Kitchen, rects: [[9500, 200, 13800, 5800]]}
+  - {name: Main bedroom, rects: [[200, 6000, 3500, 10800]]}
+  - {name: Bedroom, rects: [[3600, 6000, 6800, 10800]]}
+
+outside:
+  name: Garden
+  drop: 200                          # the ground lies this far under the floor
+  roof: {type: gable, pitch: 32, overhang: 500, color: "#5b5f63"}
+  walls: {kind: paint, color: "#f4f1ea"}
+  plot: [-5000, -7000, 21000, 19000]
+  ground: grass
+  areas:
+    - {type: paving, at: [7000, 6000, 15500, 9000], name: Terrace}
+    - {type: paving, at: [7800, -7000, 9200, 0]}
+    - {type: concrete, at: [14800, -7000, 20400, 1000], name: Drive}
+    - {type: decking, shape: [[7600, 9000], [15500, 9000], [15500, 11000], [7600, 11000]]}
+    - {type: flowerbed, at: [600, -1500, 7000, -500]}
+  pools:
+    - {at: [7600, 11600, 16000, 16200], form: kidney, depth: 1800, shallow: 1000, deep: right}
+  fence: {type: hedge, height: 1500, gates: [{at: [8500, -7000], width: 1600}, {at: [17600, -7000], width: 5000}]}
+  plants:
+    - {type: tree, at: [-2500, 14500]}
+    - {type: tree, at: [18500, 5500], height: 6500}
+    - {type: palm, at: [18200, 13000]}
+    - {type: palm, at: [6200, 16800], height: 5000}
+    - {type: pine, at: [-3000, 3000]}
+    - {type: shrub, at: [13000, 6900], height: 800}

@@ -239,7 +239,7 @@ function findRoomsAgain(){
   const dialog=$('roomFinder'), map=$('roomMap'), choices=$('roomChoices'), apply=$('useRooms');
   const minimum=$('roomMinimum'), partitions=$('roomPartitions'), notice=$('roomNotice'), target=plan;
   const colors=['#176960','#36598d','#9a4926','#704182','#556623','#903454'];
-  const otherNames=(all.floors||[]).flatMap((f,i)=>i===floor?[]:f.rooms.map(r=>String(r.name)));
+  const otherNames=(all.floors||[]).flatMap((f,i)=>i===floor?[]:f.rooms.map(r=>String(r.name))).concat(outsideNames());
   const drafts=new Map();
   let rows=[], found, kept;
   minimum.value='1';partitions.value='auto';

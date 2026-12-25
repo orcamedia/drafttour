@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 # Number fields that hold no length: counts, angles, scales, a lens. A new field with a length gets data-mm in its place.
-PLAIN = {'modelAngle', 'pf-rows', 'pf-columns', 'pf-doors', 'pf-drawers', 'pf-fronts', 'draftAngle', 'pdfScale', 'spNorth', 'roomMinimum'}
+PLAIN = {'modelAngle', 'pf-rows', 'pf-columns', 'pf-doors', 'pf-drawers', 'pf-fronts', 'draftAngle', 'pdfScale', 'spNorth', 'roomMinimum', 'ouPitch'}
 DECIDES = {'services.js': 1, 'shape.js': 1, 'roomview.js': 1, 'cabinetry.js': 1, 'structure.js': 1, 'basics.js': 2}     # helpers that choose, seats and degrees, and the number of doors in a cabinet
 
 

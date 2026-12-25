@@ -36,7 +36,7 @@ def write(m, path):
     program = node()
     with tempfile.TemporaryDirectory() as tmp:
         scene, made = Path(tmp) / 'scene.json', Path(tmp) / 'model.glb'
-        scene.write_text(json.dumps(dict(name=m.name, floors=[web.data(f, m.floors) for f in m.floors], models=models.used(m.floors))), encoding='utf-8')
+        scene.write_text(json.dumps(dict(name=m.name, outside=m.outside.data if getattr(m, 'outside', None) else None, floors=[web.data(f, m.floors) for f in m.floors], models=models.used(m.floors))), encoding='utf-8')
         done = subprocess.run([program, HERE / 'export.js', scene, made], capture_output=True, text=True, encoding='utf-8')
         if done.returncode:
             raise GlbError('The 3D model file could not be made: ' + (done.stderr.strip().splitlines() or ['Node stopped'])[-1])

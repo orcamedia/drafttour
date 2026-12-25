@@ -230,7 +230,7 @@ function roomFields(room){
 // old one goes: a label left empty to keep the name off the drawing stays. Returns what is wrong, or nothing.
 function renameRoom(i,name){
   if(!name) return 'Give the room a name';
-  if((all.floors||[all]).some((f,n)=>f.rooms.some((r,j)=>(n!==floor||j!==i)&&String(r.name)===name))) return 'Another room is called '+name+' · Each room needs its own name';
+  if((all.floors||[all]).some((f,n)=>f.rooms.some((r,j)=>(n!==floor||j!==i)&&String(r.name)===name))||outsideNames().includes(name)) return 'Another room is called '+name+' · Each room needs its own name';
   renameRooms(new Map([[String(plan.rooms[i].name),name]]));
   return '';
 }

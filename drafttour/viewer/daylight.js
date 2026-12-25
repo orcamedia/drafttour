@@ -74,6 +74,7 @@ function createDaylight(T,scene,width,depth,height,resolution){
   // Enclose the whole building at every azimuth, including upper storeys.
   const radius=Math.hypot(width,depth,height)*.52;
   sun.target.position.copy(center);
+  const home=center.clone(); let wide=radius;
   sun.castShadow=true;
   const shadow=sun.shadow;
   shadow.mapSize.set(resolution,resolution);
@@ -90,9 +91,18 @@ function createDaylight(T,scene,width,depth,height,resolution){
   shadow.normalBias=Math.min(.025,radius*2/resolution);
   scene.add(sky,sun,sun.target);
   const lamps=[];
+  // What the shadows cover: the building, or the whole plot when it is seen from outside. box: left, top, right, bottom and height in metres, or nothing for the building
+  function reach(box){
+    center.copy(box?new T.Vector3((box[0]+box[2])/2,box[4]/2,(box[1]+box[3])/2):home);
+    wide=box?Math.hypot(box[2]-box[0],box[3]-box[1],box[4])*.52:radius;
+    sun.target.position.copy(center);
+    Object.assign(shadow.camera,{left:-wide,right:wide,top:wide,bottom:-wide,far:wide*3.1});
+    shadow.camera.updateProjectionMatrix();
+    shadow.normalBias=Math.min(shadow.mapSize.x<resolution?.05:.025,wide*2/shadow.mapSize.x);
+  }
   function update(direction,settings,walk,fittings=[],level=0){
     const s={...lightDefaults,...settings};
-    sun.position.fromArray(direction||defaultSun).setLength(radius*2).add(center);
+    sun.position.fromArray(direction||defaultSun).setLength(wide*2).add(center);
     sun.color.setRGB(1,1-.45*s.warmth,1-.8*s.warmth);
     sun.intensity=(walk?5:2.6)*s.direct;
     shadow.radius=.5+3.5*s.softness;
@@ -117,7 +127,7 @@ function createDaylight(T,scene,width,depth,height,resolution){
       lamp.intensity=Math.min(16,e*.35)*s.lamps;
     }
   }
-  return {update,detail,sun,sky,lamps};
+  return {update,detail,reach,sun,sky,lamps};
 }
 
 // Shared reflection environment for glass, polished stone and metal.

@@ -86,7 +86,7 @@ def look(page, shots, bad, views, job):
         g = open_page(viewport=dict(width=1280, height=800))
 
         floors, rooms = g.evaluate('__kit.floors'), g.evaluate('__kit.rooms')
-        steps = 10 + 2 * len(floors) + len(rooms)          # about as many pictures, and a little for the end
+        steps = 11 + 2 * len(floors) + len(rooms)          # about as many pictures, and a little for the end
 
         def shot(name, text, wait=1100, q=None):
             job.at(min(.95, len(views) / steps), text)
@@ -106,6 +106,7 @@ def look(page, shots, bad, views, job):
             g.click(f'#floors [data-f="{i}"]'); shot(f'4-line-drawing-floor-{i + 1}', 'Line drawing' + on(i))
         g.click('#bLine')
         if len(floors) > 1: g.click('#floors [data-f="0"]')
+        if g.is_visible('#mOut'): g.click('#mOut'); shot('4-outside', 'Outside')
         g.click('#mWalk'); shot('5-walk-start', 'Start of the walk')
         for i, name in enumerate(rooms):
             g.evaluate('i => __kit.enter(i)', i)

@@ -150,14 +150,14 @@ function clearPath(floor, a, b) {
 // Plan around fully open leaves without reserving their parking space during free walking.
 function routeFloor(floor) {
   if (floor.doorGrid) return floor.doorGrid;
-  const { nx, ny, cell } = floor.P.grid, free = floor.free.slice();
+  const { nx, ny, cell, x0 = 0, y0 = 0 } = floor.P.grid, free = floor.free.slice();
   const parked = doors.filter(item => item.f === floor).flatMap(item => item.parked);
   for (const line of parked) {
     const [[x, z], [u, v]] = line;
     const lo = a => Math.max(0, Math.floor((a-clearance)/cell));
-    for (let j = lo(Math.min(z,v)); j < ny && j*cell <= Math.max(z,v)+clearance; j++)
-      for (let i = lo(Math.min(x,u)); i < nx && i*cell <= Math.max(x,u)+clearance; i++)
-        if (distance([(i+.5)*cell,(j+.5)*cell],line) < clearance) free[j*nx+i] = 0;
+    for (let j = lo(Math.min(z,v)-y0); j < ny && j*cell+y0 <= Math.max(z,v)+clearance; j++)
+      for (let i = lo(Math.min(x,u)-x0); i < nx && i*cell+x0 <= Math.max(x,u)+clearance; i++)
+        if (distance([(i+.5)*cell+x0,(j+.5)*cell+y0],line) < clearance) free[j*nx+i] = 0;
   }
   return floor.doorGrid = { free, P:floor.P };
 }

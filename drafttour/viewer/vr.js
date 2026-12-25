@@ -1,6 +1,6 @@
 // Virtual reality for headsets such as Meta Quest, through the browser (WebXR). app.js hands over what is needed.
 // Point and release the trigger to move. Left stick walks, right stick turns. A or X, or pointing up, opens the room list.
-function setupVR({ T, rend, scene, cam, rooms, doors, floor, setFloor, showFloors, stairs, lifts = [], stepAt, ok, near, me, face, tour, accent, walls, adapt, begin, finish, sizes, button, say }) {
+function setupVR({ T, rend, scene, cam, rooms, doors, floor, ground: under = () => 0, setFloor, showFloors, stairs, lifts = [], stepAt, ok, near, me, face, tour, accent, walls, adapt, begin, finish, sizes, button, say }) {
 const M = v => v / 1000, v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), UP = v3(0, 1, 0);
 const supported = navigator.xr?.isSessionSupported ? navigator.xr.isSessionSupported('immersive-vr').catch(() => false) : Promise.resolve(false);
 const headset = /OculusBrowser|Quest|PicoBrowser/.test(navigator.userAgent);
@@ -77,7 +77,7 @@ const draw = () => { const g = cv.getContext('2d'), here = rooms.find(r => r.nam
 const head = () => { const p = cam.getWorldPosition(v3()), f = cam.getWorldDirection(v3()); return { p, yaw: Math.atan2(-f.x, -f.z) }; };
 const track = () => { const { p } = head(); me.x = p.x * 1000; me.d = p.z * 1000; };
 // put the visitor's head above a point of the plan, wherever they stand in their real room
-const place = (x, d, yaw) => { const h = head(); if (yaw !== undefined) rig.rotation.y += yaw - h.yaw; rig.updateMatrixWorld(true); cam.updateMatrixWorld(true); const q = head().p; rig.position.x += M(x) - q.x; rig.position.z += M(d) - q.z; rig.position.y = lift + floor().y; rig.updateMatrixWorld(true); me.x = x; me.d = d; };
+const place = (x, d, yaw) => { const h = head(); if (yaw !== undefined) rig.rotation.y += yaw - h.yaw; rig.updateMatrixWorld(true); cam.updateMatrixWorld(true); const q = head().p; rig.position.x += M(x) - q.x; rig.position.z += M(d) - q.z; rig.position.y = lift + floor().y + under(x, d); rig.updateMatrixWorld(true); me.x = x; me.d = d; };
 const go = r => { setFloor(r.f.i); const [x, d] = near(...r.spot); me.x = x; me.d = d; place(x, d, face(...r.look)); show(false); };
 const show = yes => { panel.visible = yes; if (!yes) return; const { p, yaw } = head(); panel.position.set(p.x - Math.sin(yaw) * 1.15, Math.max(floor().y + 1.1, p.y - .12), p.z - Math.cos(yaw) * 1.15); panel.rotation.y = yaw; panel.updateMatrixWorld(true); hover = -1; draw(); };
 const crosses = (a, b, c, d) => { const o = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])); return o(a, b, c) !== o(a, b, d) && o(c, d, a) !== o(c, d, b); };
@@ -98,7 +98,7 @@ const point = (h, selecting = false) => { const o = h.getWorldPosition(v3()), di
       path:Array.from({length:DOTS}, (_,i)=>o.clone().lerp(hit.point,i/(DOTS-1))) };
   }
   if (dir.y > .6) return { kind: 'up', path: [] };
-  const path = [], Y = floor().y; let p = o.clone(), v = dir.clone().multiplyScalar(6.5), q = null; for (let k = 0; k < 90 && p.y > Y && !(q = onStairs(p, Y)); k++) { path.push(p.clone()); v.y -= 9.8 * .02; p = p.clone().addScaledVector(v, .02); }
+  const path = [], Y = floor().y + under(me.x, me.d); let p = o.clone(), v = dir.clone().multiplyScalar(6.5), q = null; for (let k = 0; k < 90 && p.y > Y && !(q = onStairs(p, Y)); k++) { path.push(p.clone()); v.y -= 9.8 * .02; p = p.clone().addScaledVector(v, .02); }
   q ||= onStairs(p, Y); const bend = () => [...Array(DOTS)].map((_, k) => (path[Math.floor(k * (path.length - 1) / (DOTS - 1))] || p)); if (q) { const up = q.lo === floor(), [x, d] = up ? q.foot : q.head; return { kind: 'stairs', good: Math.hypot(x - me.x, d - me.d) < 4500 && open([me.x, me.d], [x, d]), q, up, x: p.x * 1000, d: p.z * 1000, y: p.y, path: bend() }; }
   const l = onLift(p.x * 1000, p.z * 1000); if (l) return { kind: 'lift', l, good: Math.hypot(l.inside[0] - me.x, l.inside[1] - me.d) < 4500 && open([me.x, me.d], l.inside), x: l.inside[0], d: l.inside[1], path: bend() };
   const x = p.x * 1000, d = p.z * 1000, good = p.y <= Y && ok(x, d) && open([me.x, me.d], [x, d]); return { kind: 'floor', good, x, d, path: bend() }; };
@@ -113,7 +113,7 @@ const tick = t => { const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; 
       if ((out || ok(nextX, b + dd)) && doors.walkable(nextX,b+dd,floor(),[nextX,b])) rig.position.z += M(dd); }
     if (!panel.visible && k === 'right') { if (Math.abs(x) > .6 && !turned) { turned = true; const { p, yaw } = head(); place(p.x * 1000, p.z * 1000, yaw - Math.sign(x) * Math.PI / 6); } else if (Math.abs(x) < .3) turned = false; }
     const A = !!g.buttons[4]?.pressed, B = !!g.buttons[5]?.pressed, w = was[k] || {}; if (A && !w.A) show(!panel.visible); if (B && !w.B && tour.length) { stop = (stop + 1) % tour.length; go(tour[stop]); } was[k] = { A, B }; }
-  track(); showFloors(); doors.shown();
+  track(); rig.position.y = lift + floor().y + under(me.x, me.d); showFloors(); doors.shown();
   if (doors.step(dt, floor(), [me.x,me.d])) rend.shadowMap.needsUpdate = true;
   adapt(dt); rig.updateMatrixWorld(true); aim = hands[active].src && hands[active].visible ? point(hands[active]) : null;
   const list = aim?.kind === 'list', ground = (aim?.kind === 'floor' || aim?.kind === 'stairs' || aim?.kind === 'lift') && held && !panel.visible, i = list ? aim.i : -1; if (panel.visible && i !== hover) { hover = i; draw(); }
