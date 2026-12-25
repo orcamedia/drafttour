@@ -10,7 +10,7 @@ from ezdxf.addons.drawing.matplotlib import MatplotlibBackend
 from ezdxf.addons.drawing.config import BackgroundPolicy, Configuration
 from ezdxf.fonts import fonts
 from ezdxf.enums import TextEntityAlignment as TA
-from . import brand, cabinets, curtains, lifts, openinglist, openings, railings, showers, stairs, symbols, wall_finishes
+from . import brand, cabinets, curtains, lifts, openinglist, openings, railings, showers, stairs, switches, symbols, wall_finishes
 from .model import EXPOSED, LED, SERVICES, ft_in, polys
 from .models import LIBRARY
 
@@ -211,6 +211,15 @@ def draw(m, out, stem, scale=None):
             msp.add_circle(P(x, y), 70, dxfattribs={'layer': layer})
         caption = (code + ' ' + obj.get('label', '')).strip()
         msp.add_text(caption, height=85, dxfattribs={'layer': layer, 'style': 'PLAN'}).set_placement(P(x + 90, y - 80))
+    links = switches.routes(m)                             # from each switch to the lights it works
+    if links or any(q['name'] for q in m.lamps) or switches.names_of(m):
+        doc.layers.add('E-SWITCH', color=30, lineweight=18).off()
+        for _, legs in links:
+            for a, b in legs:
+                p = switches.curve(a, b)
+                for i in range(0, len(p) - 1, 2): line(*p[i], *p[i + 1], 'E-SWITCH')
+        for (x, y), words in [((q['at'][0] + 80, q['at'][1] + 170), q['name']) for q in m.lamps if q['name']] + [((o['at'][0] + 190, o['at'][1] - 80), ' '.join(o['lights'])) for o in m.services if 'lights' in o]:
+            msp.add_text(words, height=110, dxfattribs={'layer': 'E-SWITCH', 'style': 'PLAN'}).set_placement(P(x, y))     # a switch: after its S
     for q in m.context.lines:
         line(*q, 'A-CONTEXT')
     for q in m.context.rects:

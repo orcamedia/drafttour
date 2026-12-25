@@ -6698,6 +6698,36 @@ class EditorBrowser(unittest.TestCase):
             page.close(); browser.close()
             self.assertEqual(errors, [])
 
+    def test_switches_and_their_lights(self):
+        """A switch gets its lights by tapping them on the plan, from the wall view too."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html, errors, browser = Path(folder) / 'editor.html', [], launch(runtime)
+            editor.write(model.load(root / 'examples/switches.yaml'), html)
+            page = browser.new_page(viewport=dict(width=1440, height=900))
+            page.on('pageerror', lambda e: errors.append(str(e)))
+            page.set_content(html.read_text(encoding='utf-8')); page.set_default_timeout(15000)
+
+            def tap(x, y):
+                page.mouse.click(*page.evaluate('([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(drawing.getScreenCTM());return [p.x,p.y];}', [x, y]))
+            page.click('#layer-services'); tap(1700, 4350)
+            self.assertEqual(page.evaluate('selected'), 'services-0')
+            self.assertEqual(page.inner_text('#swPick0'), 'Choose its lights (4 lights)')
+            page.click('#swPick1'); self.assertEqual(page.inner_text('#swPick1'), 'Done')
+            tap(3600, 3100)                                                     # from button 1 to button 2
+            self.assertEqual(page.inner_text('#hint'), 'Switch b works 3 lights')
+            tap(205, 2930)
+            self.assertEqual(page.evaluate('[plan.fittings.map(f=>f.switch).join(),plan.items.map(f=>f.switch??"").join()]'), ['a,a,a,b,c', 'b,'])
+            self.assertIn('1 light without a switch', page.inner_text('#serviceCount'))
+            page.keyboard.press('Escape'); self.assertIsNone(page.evaluate('linking'))
+            tap(6450, 2000); page.select_option('#lampSwitch', 'a')             # from the side of the light
+            self.assertEqual(page.evaluate('plan.fittings[4].switch'), 'a')
+            page.click('#undo'); self.assertEqual(page.evaluate('plan.fittings[4].switch'), 'c')
+            page.click('#elevation'); page.evaluate("selected='services-0';layer='services';refresh()")
+            page.click('#swPick0'); self.assertTrue(page.evaluate('!wallView&&!!linking&&!!drawing.querySelector("[data-lamp]")'))
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_wall_view(self):
         """One wall from the front: things go to their height with the mouse, what stands on them goes along, and undo brings it back."""
         root = Path(__file__).resolve().parents[1]

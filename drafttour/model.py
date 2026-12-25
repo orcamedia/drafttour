@@ -13,7 +13,7 @@ from shapely import prepare, contains_xy
 from shapely.affinity import rotate
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
-from . import arches, basics, brand, cabinets, ceilings, curtains, curves, doors, ids, lifts, lights, models, openings, packs, parametric, pricing, railings, showers, stairs, wall_finishes, walllights
+from . import arches, basics, brand, cabinets, ceilings, curtains, curves, doors, ids, lifts, lights, models, openings, packs, parametric, pricing, railings, showers, stairs, switches, wall_finishes, walllights
 from .symbols import SYMBOLS
 
 TURN = {'down': 0, 'right': 1, 'up': 2, 'left': 3}       # quarter turns; a symbol's front faces down at 0
@@ -30,7 +30,7 @@ KEYS = dict(
     floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions railings items rooms labels dimensions '
           'context services fittings finishes wall_finishes stairs lifts', wall='at path thickness height bow id', stairs='at up shape turn width leave',
     door='at line thickness hinge swing slide fold double inset outside glass curtains panels tracks height arch rise passage id', window='at line thickness sill head arch rise glazed joints curtains columns rows opens frame frame_width glass opens_in inside id', hood='at sill head',
-    partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats headboard pillows size walk_through above_floor plants ends height material chairs computer drawers lamp design mirror wall_lights glass opening metal shine tone flipped angle model above fronts left right island depth tall_depth corner splashback wall_start handles plinth under_lights top_panel wood colors', fitting='type at line length height along width depth drop surface material form shine tone flipped', service='type at line label height count amps',
+    partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats headboard pillows size walk_through above_floor plants ends height material chairs computer drawers lamp design mirror wall_lights glass opening metal shine tone flipped angle model above fronts left right island depth tall_depth corner splashback wall_start handles plinth under_lights top_panel wood colors switch', fitting='type at line length height along width depth drop surface material form shine tone flipped switch', service='type at line label height count amps lights',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness photo balcony railing_height camera', camera='at look height lens', railing='line path type height', dim='across down between offset line from mm suffix tour_only', label='text at height to',
     sales_plan='subtitle units key_plan', key_plan='floor unit parts',
     context='lines rects arcs', reference='image mm_per_px origin_px', start='at look', wall_finish='room line kind color from to pattern image scale rotation glow face corners radius edge')
@@ -226,7 +226,7 @@ def _parse_design(raw, path, home=None):
         if m.stairs:
             raise PlanError(f'{path}: stairs need a floor to lead to. Write the plan as floors: (see projects/_starter/plan.yaml)')
         m.floors, m.level, m.elevation, m.title = [m], 0, 0, ''
-        m.warnings += low_hung(m)
+        m.warnings += [*low_hung(m), *switches.warnings([m])]
         return m
     own = set(KEYS['floor'].split()) - {'name', 'ceiling', 'door_height'}
     lost = sorted(own & set(raw))
@@ -278,7 +278,7 @@ def _parse_design(raw, path, home=None):
     for t in m.tour:
         if t not in names:
             raise PlanError(f'{path}: tour: there is no room called "{t}"')
-    m.warnings = [w for f in floors for w in f.warnings]
+    m.warnings = [w for f in floors for w in f.warnings] + switches.warnings(floors)
     m.area = str(raw.get('area') or f'{sum(f.gross for f in floors):.0f} Sqm / {sum(f.gross for f in floors) * 10.7639:.0f} Sqft')
     m.notes = notes_of(raw)
     return m
@@ -769,9 +769,10 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         for k, known in dict(design=('washbasin', 'vanity'), mirror=('arched', 'square', 'none'), wall_lights=(True, False)).items():
             if k in o and (t != 'basin' or got or not any(o[k] is v or isinstance(v, str) and o[k] == v for v in known)): bad.append(f'{w} ({t}): {k} must be {" or ".join(str(v).lower() for v in known)}, on a basin without a model')
         if 'wall_lights' in o and o.get('design') != 'vanity': bad.append(f'{w} ({t}): wall_lights needs design: vanity')
+        if 'switch' in o and (t != 'wall_light' or not switches.good(o['switch'])): bad.append(f'{w} ({t}): switch is for a wall_light, the name of the switch that works it: {switches.WORDS}'); continue
         if t == 'wall_light':
             if got: bad.append(f'{w} ({t}): leave model out. The lamps of the library are type: decor'); continue
-            if extra := o.keys() - {'type', 'at', 'face', 'angle', 'added', *walllights.USUAL}: bad.append(f'{w} ({t}): remove {", ".join(sorted(extra))}'); continue
+            if extra := o.keys() - {'type', 'at', 'face', 'angle', 'added', 'switch', *walllights.USUAL}: bad.append(f'{w} ({t}): remove {", ".join(sorted(extra))}'); continue
             if error := walllights.problem(o, b if r % 2 else a, a if r % 2 else b, m.ceiling): bad.append(f'{w} ({t}): {error}'); continue
             opts = walllights.settings(o)
         elif lost := [k for k in ('shine', 'tone') if k in o]: bad.append(f'{w} ({t}): {lost[0]} is for a wall_light'); continue
@@ -1267,6 +1268,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             if k not in o: continue
             if o['type'] not in takes: bad.append(f'{w}: "{k}" is for {", ".join(takes)}')
             elif not number(o[k]) or not low <= o[k] <= most or k == 'count' and o[k] != int(o[k]): bad.append(f'{w}: {k} must be {"a whole number" if k == "count" else "a number"} from {low} to {most}')
+        if 'lights' in o and (wrong := switches.problem(o)): bad.append(f'{w}: {wrong}')
         m.services.append(o)
     m.explicit_lights = raw.get('fittings') is not None
     m.fittings = []
@@ -1279,6 +1281,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if not nums(o[need], 4 if need == 'line' or o['type'] in ('panel', 'led_ceiling') else 2, f'{w} ({o["type"]})'): continue
         if need == 'line' and (o['line'][0] != o['line'][2] and o['line'][1] != o['line'][3] or o['line'][2] < o['line'][0] or o['line'][3] < o['line'][1]):
             bad.append(f'{w}: the line must run straight, from left to right or from top to bottom'); continue
+        if 'switch' in o and (o['type'] not in LIGHTS or not switches.good(o['switch'])): bad.append(f'{w} ({o["type"]}): switch is for a light, the name of the switch that works it: {switches.WORDS}'); continue
         if o.get('along', 'across') not in ('across', 'down'): bad.append(f'{w}: along must be across or down'); continue
         t, hangs = o['type'], {}                           # sizes of what hangs in the open
         for k, most, fits in (('width', 3000, t in EXPOSED or t == 'led_ceiling'), ('depth', 2000, t in ('duct', 'beam', 'floating')), ('drop', 3000, t in EXPOSED or t in ('aircon', 'track', 'led_ceiling')), ('material', 0, t in EXPOSED or t == 'led_ceiling')):
@@ -1313,6 +1316,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             hangs['surface'] = o['surface']
         m.fittings.append({**{k: o[k] for k in ('type', need, 'length', 'height') if k in o}, **({'v': 1} if o.get('along') == 'down' else {}), **hangs})
     stop()
+    m.lamps = switches.lamps(raw, LIGHTS)
     if m.fittings and not any(f['type'] in LIGHTS for f in m.fittings):
         warn.append('fittings: no lights are listed, so the ceilings have none. Lights are placed automatically only while the plan has no fittings')
     if raw.get('fittings') is None:                         # none given

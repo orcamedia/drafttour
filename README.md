@@ -1633,8 +1633,29 @@ Drag a symbol or a line endpoint, or enter coordinates in mm. Select an electric
 element to add a circuit name or note, and the height of a point above the floor, which puts it on the [drawing of its kitchen wall](#realistic-furniture). Routes are independent straight segments. Repeat an
 endpoint to draw a bend. Moving a point does not move connected lines.
 
+**Switches and their lights.** Place a switch, then choose **Choose its lights** and tap every light it works. Tap one again to
+take it off, then **Done** or Escape. The switch and its lights get the same letter, and a dashed line runs from the switch from
+light to light. A switch with two or more buttons (**Side by side**) has a choice for each. For two switches that work the
+same lights, as at both ends of a corridor, choose the same name for the second one. Lights of the ceiling and wall lights can be
+linked. Lamps from the library cannot, and neither can the lights of a vanity. Under the tools stands how many lights still have
+no switch, and the build warns about them too. In the plan a switch has `lights`, one name for each button, and a light has `switch`:
+
+```yaml
+services:
+  - {type: switch, at: [1700, 4350], height: 1100, count: 2, lights: [a, b]}
+  - {type: switch, at: [4950, 3000], height: 1100, lights: [a]}   # the same lights from the other door
+fittings:
+  - {type: downlight, at: [1400, 1300], switch: a}
+items:
+  - {type: wall_light, at: [150, 1500, 260, 1560], face: right, switch: b}
+```
+
+A name has one to three letters or digits and starts with a letter. A switch works the lights of its name on its own floor. A switch
+whose lights are all on another floor, as at the top of the stairs, is not marked as a mistake, but no line is drawn between floors. The lines
+show which switch works what, not where the cable runs. See the [example](examples/switches.yaml).
+
 **Download layout SVG** exports the visible systems on this floor with a key, counts and
-plan lengths. The DXF build includes separate layers **E-POWER**, **P-PIPE**, **E-LIGHT**,
+plan lengths. The DXF build includes separate layers **E-POWER**, **P-PIPE**, **E-LIGHT**, **E-SWITCH** (which switch works which lights),
 **M-HVAC** and **S-BEAM**. Turn them on in CAD. They start hidden to keep the architectural sheet clear.
 Ducts, pipes, trays and beams are drawn at their width. Electrical and plumbing points and routes are
 schematic annotations. The editor does not size circuits, pipes or ducts, calculate vertical
