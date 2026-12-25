@@ -1,15 +1,16 @@
-"""Ids that stay with a wall, a door or a window for as long as it is in the plan, and the version of the plan's format.
+"""Ids that stay with an object, such as a wall, a door or a sofa, for as long as it is in the plan, and the version of the plan's format.
 
 A plan may give each of these an id, such as `id: door-4k9x2m`. It is the object's name for anything that needs to point at
 it later: a comment, a hotspot, the same object in another design option. Where it stands in its list says nothing: lists
 get reordered and shortened. Studio writes ids when it saves; a plan written by hand may leave them out or choose its own.
 
-`schema` at the top of a plan says which format it is written in. 1 is a plan without it, 2 has ids.
+`schema` at the top of a plan says which format it is written in. 1 is a plan without it, 2 has ids for
+walls, doors and windows, 3 also for partitions, furniture and rooms.
 """
 import re
 
-SCHEMA = 2
-KINDS = ('walls', 'doors', 'windows')                         # the lists whose entries can have an id
+SCHEMA = 3
+KINDS = ('walls', 'doors', 'windows', 'partitions', 'items', 'rooms')   # the lists whose entries can have an id
 ID = re.compile(r'[a-z0-9][a-z0-9_-]{0,39}')
 
 
@@ -27,6 +28,12 @@ def schema(raw):
 def wall(w):
     """A wall as the rest of the model reads it. One written as {at: [left, top, right, bottom], id: ...} is the rectangle."""
     return w['at'] if isinstance(w, dict) and 'at' in w and 'path' not in w else w
+
+
+def nameless(raw):
+    """One floor without the ids of its partitions, furniture and rooms: nothing that is built may depend on them."""
+    return {**raw, **{kind: [{k: v for k, v in o.items() if k != 'id'} if isinstance(o, dict) else o for o in raw[kind]]
+                      for kind in ('partitions', 'items', 'rooms') if isinstance(raw.get(kind), list)}}
 
 
 def problems(raw):

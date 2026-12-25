@@ -6401,6 +6401,54 @@ class EditorBrowser(unittest.TestCase):
                     page.close()
             browser.close()
 
+    def test_ids_of_furniture_and_rooms(self):
+        """The tools that put new furniture in the place of old, or change a room, leave the ids where they were. Neither tour knows of them."""
+        root = Path(__file__).resolve().parents[1]
+        raw = model.read_yaml((root / 'examples/tv-wall.yaml').read_text(encoding='utf-8'))
+        for k in ('wall_finishes', 'fittings'): raw.pop(k)
+        raw['items'] = [dict(type='sofa', at=[1900, 3100, 4100, 4000], face='up'), dict(type='chair', model='dining_chair', at=[3000, 2300], face='down')]
+        raw['partitions'] = [dict(line=[400, 4200, 1400, 4200])]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            source, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            source.write_text(json.dumps(raw), encoding='utf-8')
+            editor.write(model.load(source), html)
+            page, errors = launch(runtime).new_page(viewport=dict(width=1280, height=1000)), []
+            page.on('pageerror', lambda e: errors.append(str(e)))
+            page.set_default_timeout(15000)
+            page.set_content(html.read_text(encoding='utf-8'))
+            pieces = lambda: page.evaluate("plan.items.map(o=>[o.id,o.type])")
+            choose = lambda i: page.evaluate("i=>{selected='items-'+i;picked=[];refresh();}", i)
+            (sofa, _), (chair, _) = pieces()
+
+            page.click('#tvNew'); page.click('#tvApply')                 # seven pieces, the five new ones with ids of their own
+            wall = pieces()[2:]
+            self.assertEqual([t for _, t in wall], ['cabinet', 'box', 'wall_light', 'wall_light', 'decor', 'decor'])
+            self.assertEqual(len({n for n, _ in pieces()}), 8)
+            page.click('#tvNew'); page.fill('#tv-width', '5000'); page.click('#tvApply')
+            self.assertEqual(pieces()[2:], wall)                         # made anew in another size: the same pieces
+            page.click('#tvNew'); page.uncheck('#tv-lights'); page.click('#tvApply')
+            self.assertEqual(pieces()[2:], [q for q in wall if q[1] != 'wall_light'])
+
+            page.evaluate("()=>{selected='items-1';picked=[];refresh();}"); page.click('#swapPiece')
+            other = page.evaluate("[...$('catalogList').children].filter(t=>!t.hidden).map(t=>t.children[0].dataset.model).find(n=>library[n]&&furnitureTypes[n]==='chair'&&n!=='dining_chair')")
+            page.evaluate('n=>swapTo(n)', other)
+            self.assertEqual(page.evaluate('[plan.items[1].model,plan.items[1].id]'), [other, chair])
+            page.keyboard.press('Escape')
+
+            choose(0); page.locator('#stage').focus(); page.keyboard.press('Control+d')
+            self.assertEqual(pieces()[0][0], sofa); self.assertNotIn(pieces()[-1][0], [n for n, _ in pieces()[:-1]])
+            page.keyboard.press('r'); self.assertEqual(len({n for n, _ in pieces()}), len(pieces()))
+            page.keyboard.press('Control+z')
+
+            text = page.evaluate('yaml()'); source.write_text(text, encoding='utf-8')
+            built, saved = model.load(source), yaml.safe_load(text)
+            self.assertEqual([w for w in built.warnings if 'id of' in w], [])
+            names = [o['id'] for kind in ids.KINDS for o in saved.get(kind) or []]
+            web.write(built, Path(folder) / 'tour.html')
+            for tour in ((Path(folder) / 'tour.html').read_text(encoding='utf-8'), page.evaluate('offlineTour()')):
+                self.assertEqual([n for n in names if n in tour], [])
+            self.assertEqual(errors, [])
+
     def test_ids_stay(self):
         """A plan without ids gets them as it opens. Each stays with its wall, door or window through reordering, moving, undo and redo, saving and opening again, and a copy gets its own."""
         root = Path(__file__).resolve().parents[1]
@@ -6426,9 +6474,9 @@ class EditorBrowser(unittest.TestCase):
                 page.mouse.up()
             first = names()
             everything = sum(first.values(), [])
-            self.assertEqual([len(first[kind]) for kind in ids.KINDS], [6, 3, 4])
-            self.assertEqual(len(set(everything)), 13)
-            for name in everything: self.assertRegex(name, r'^(wall|door|window)-[a-z0-9]{6}$')
+            self.assertEqual([len(first[kind]) for kind in ids.KINDS[:3]], [6, 3, 4])
+            self.assertEqual(set(first), set(ids.KINDS)); self.assertTrue(all(first.values())); self.assertEqual(len(set(everything)), len(everything))
+            for name in everything: self.assertRegex(name, r'^(wall|door|window|partition|item|room)-[a-z0-9]{6}$')
             self.assertFalse(page.evaluate('unsavedWork()'))          # nothing to save yet: the file is touched when the user saves
             wall, door, other = first['walls'][4], first['doors'][0], first['doors'][1]
 

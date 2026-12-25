@@ -1,4 +1,4 @@
-// Ids that stay with a wall, a door or a window for as long as it is in the plan. See drafttour/ids.py for what they are for.
+// Ids that stay with a wall, a door, a window, a partition, a piece of furniture or a room for as long as it is in the plan. See drafttour/ids.py for what they are for.
 //
 // The handles this editor works with, such as walls-3, say where an object stands in its list, and that changes when
 // the list is reordered or shortened. Its id does not: it is a setting of the object itself, kept through every edit,
@@ -9,10 +9,10 @@
 // A straight wall is a list of four numbers here, and in a plan without ids. Its id rides on the list as a property,
 // which the copies made for undo keep. In the file such a wall is written {at: [left, top, right, bottom], id: ...}.
 //
-// Code that changes a door or a window spreads the old one into the new, and the id comes along. A new list of four
+// Code that changes any other object spreads the old one into the new, and the id comes along. A new list of four
 // numbers for a wall has no id: keepWallId gives it the old wall's. Where a script puts such a list in the place of
 // the old one and says nothing, stampIds still finds that it is the same wall.
-const ID_KINDS=['walls','doors','windows'], ID_WORDS={walls:'wall',doors:'door',windows:'window'}, PLAN_SCHEMA=2;
+const ID_WORDS={walls:'wall',doors:'door',windows:'window',partitions:'partition',items:'item',rooms:'room'}, ID_KINDS=Object.keys(ID_WORDS), PLAN_SCHEMA=3;
 const levelsIn=doc=>(doc?.floors||[doc]).filter(level=>level&&typeof level==='object');
 // A wall as the editor works with it: one written with at becomes the list, with its id
 function wallList(w){
@@ -41,7 +41,7 @@ function freshId(kind,taken){
 }
 // What stampIds saw the last time: the id of each object, and the ids of each floor's lists in their order
 const idBefore=new WeakMap(), idsBefore=new WeakMap();
-// Every wall, door and window of a plan has an id, and no two share one. Run after each change, it finds what was
+// Every object of these kinds has an id, and no two share one. Run after each change, it finds what was
 // added, copied or put in the place of another since. Returns the ids
 function stampIds(doc=all){
   const levels=levelsIn(doc), lists=levels.flatMap(level=>ID_KINDS.filter(kind=>Array.isArray(level[kind])).map(kind=>[level,kind,level[kind]]));
@@ -70,7 +70,7 @@ function stampIds(doc=all){
   return here;
 }
 // A design option saved before there were ids: what it has unchanged from the design, on the same floor, is the same
-// object, and gets the id it has there. The rest of the option gets ids of its own from stampIds
+// object, and gets the id it has there. So is a room of the same name, whatever its shape is now. The rest of the option gets ids of its own from stampIds
 function sameIds(option,design){
   const look=o=>JSON.stringify(Array.isArray(o)?o:{...o,id:undefined}), floors=levelsIn(design);
   levelsIn(option).forEach((level,f)=>{
@@ -80,6 +80,12 @@ function sameIds(option,design){
       for(const o of Array.isArray(level[kind])?level[kind]:[]){
         if(!o||typeof o!=='object'||o.id!==undefined||!known.has(look(o))) continue;
         o.id=known.get(look(o));known.delete(look(o));
+      }
+      if(kind!=='rooms') continue;
+      const taken=new Set((level.rooms||[]).map(r=>r?.id));
+      for(const r of level.rooms||[]){
+        const same=r&&r.id===undefined&&(floors[f]?.rooms||[]).find(q=>q.name===r.name);
+        if(same?.id&&!taken.has(same.id)){r.id=same.id;taken.add(same.id);}
       }
     }
   });

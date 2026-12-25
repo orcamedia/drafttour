@@ -93,7 +93,7 @@ class EditorTests(unittest.TestCase):
                     edited = yaml.safe_load(draft)
                     model.parse(edited, src)
                     named = [o for f in edited.get('floors', [edited]) for kind in ids.KINDS for o in f.get(kind, [])]
-                    self.assertEqual(len({o['id'] for o in named}), len(named))       # each wall, door and window has an id of its own
+                    self.assertEqual(len({o['id'] for o in named}), len(named))       # each object that can have an id has one of its own
                     self.assertEqual(edited['schema'], ids.SCHEMA)
                     edited = ids.plain(edited)                                         # and nothing else is new
                     item = (edited['floors'][-1] if 'floors' in edited else edited)['items'].pop()

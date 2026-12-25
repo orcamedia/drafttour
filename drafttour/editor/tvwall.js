@@ -85,18 +85,19 @@ function tvPieces(w,s,room,found=tvFound(w)){
   const items=[{...was,type:'cabinet',at:tvSpot(w,u(-s.long/2),u(s.long/2),0,deep),...face,height,above_floor:lift,
     parametric:{...old,fronts,radius,top:old.top??40,color:s.cabinet,top_color:s.top,strip:s.metal,light:s.under&&lift>=40}}];
   if(!lift) delete items[0].above_floor;
+  const as=(q,item)=>q?.o.id===undefined?item:{...item,id:q.o.id}; // what takes the place of a piece that was here is that piece
   if(s.inches){
     const [wide,tall]=tvSize(s.inches), low=Math.round(Math.min(Math.max(top+90,1150-tall/2),high-tall-100));
-    items.push({type:'box',at:tvSpot(w,u(-wide/2),u(wide/2),0,55),...face,height:tall,above_floor:low,material:'screen',walk_through:true});
+    items.push(as(found?.tv,{type:'box',at:tvSpot(w,u(-wide/2),u(wide/2),0,55),...face,height:tall,above_floor:low,material:'screen',walk_through:true}));
   }
   if(s.lights){
     const lamp=found?.lights[0]?.o, tall=lamp?.height??DATA.wallLights.usual.height, low=Math.max(0,Math.min(lamp?.above_floor??DATA.wallLights.usual.above_floor,high-tall-250));
-    const {at,face:_,metal,...rest}=lamp||{type:'wall_light'}, off=s.panels?half-s.panel/2:Math.min(half-60,(s.inches?tvSize(s.inches)[0]/2:0)+300);
+    const lamps=(found?.lights||[]).toSorted((a,b)=>a.u0-b.u0), {at,face:_,metal,id,...rest}=lamp||{type:'wall_light'}, off=s.panels?half-s.panel/2:Math.min(half-60,(s.inches?tvSize(s.inches)[0]/2:0)+300);
     if(low!==DATA.wallLights.usual.above_floor) rest.above_floor=low;
-    for(const k of [-1,1]) items.push({...rest,at:tvSpot(w,u(k*off)-30,u(k*off)+30,0,110),...face,...(s.metal==='brass'?{}:{metal:s.metal})});
+    for(const k of [-1,1]) items.push(as(lamps[k<0?0:1],{...rest,at:tvSpot(w,u(k*off)-30,u(k*off)+30,0,110),...face,...(s.metal==='brass'?{}:{metal:s.metal})}));
   }
   if(s.decor) for(const [model,k] of [[TV_DECOR[0],-.36],[TV_DECOR[1],.36]]){
-    const [x,y,b,d]=tvSpot(w,u(s.long*k),u(s.long*k),deep*.5,deep*.5);items.push({type:'decor',at:[x,y],model,above_floor:top});
+    const [x,y,b,d]=tvSpot(w,u(s.long*k),u(s.long*k),deep*.5,deep*.5);items.push(as(found?.decor.find(q=>q.o.model===model),{type:'decor',at:[x,y],model,above_floor:top}));
   }
   const finishes=[{room:room.name,line:tvLine(w,0,w.long),kind:'paint',color:s.wall}];
   if(s.panels) for(const k of [-1,1]) finishes.push({...(found?.panels[0]&&(({line,corners,to,...f})=>f)(found.panels[0].f)),room:room.name,line:tvLine(w,...(k<0?[u(-half),u(-half)+s.panel]:[u(half)-s.panel,u(half)])),

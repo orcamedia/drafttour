@@ -45,6 +45,7 @@ function swapped(o,name,sameSize){
   const item={type:furnitureTypes[name],model:name,at:sameSize?[x-r/2,y-s/2,x+r/2,y+s/2].map(tenth):[x,y],face:obj.face||'down',...keptColours(obj.colors,name)};
   if(angle) item.angle=angle;
   if(obj.added) item.added=obj.added;
+  if(obj.id!==undefined) item.id=obj.id; // it stands in for the old one, also for what refers to that
   if(sameSize){
     const size=typeof obj.model==='string'&&library[obj.model]?planSize(obj.model):null;
     const high=obj.height??(size?tenth(obj.at.length===2?size[1]:size[1]*Math.sqrt(w*d/size[0]/size[2])):undefined);

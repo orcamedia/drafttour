@@ -1,4 +1,4 @@
-"""Ids of walls, doors and windows, and the version of a plan's format."""
+"""Ids of walls, doors, windows, partitions, furniture and rooms, and the version of a plan's format."""
 import copy
 import json
 import shutil
@@ -16,11 +16,11 @@ STARTER = ROOT / 'projects/_starter/plan.yaml'
 
 
 def named(raw):
-    """The plan as Studio saves it: an id on every wall, door and window, and the version of the format."""
+    """The plan as Studio saves it: an id on every object that can have one, and the version of the format."""
     out = copy.deepcopy(raw)
     for f, level in enumerate(out.get('floors', [out])):
         level['walls'] = [dict(w, id=f'wall-{f}-{i}') if isinstance(w, dict) else dict(at=w, id=f'wall-{f}-{i}') for i, w in enumerate(level['walls'])]
-        for kind in ('doors', 'windows'):
+        for kind in ids.KINDS[1:]:
             for i, o in enumerate(level.get(kind) or []): o['id'] = f'{kind[:-1]}-{f}-{i}'
     out['schema'] = ids.SCHEMA
     return out
@@ -40,7 +40,7 @@ class Ids(unittest.TestCase):
 
     def test_the_same_plan_and_the_same_tour(self):
         """Ids change nothing in what is built: not the walls, and not one byte of the tour."""
-        for name in ('projects/_starter/plan.yaml', 'projects/reef-house/plan.yaml', 'examples/curved-wall.yaml'):   # one floor, two, and a wall with a path
+        for name in ('projects/_starter/plan.yaml', 'projects/reef-house/plan.yaml', 'examples/curved-wall.yaml', 'examples/tv-wall.yaml', 'examples/wall-cabinets.yaml'):   # one floor, two, a wall with a path, and furniture made to measure
             with self.subTest(plan=name), tempfile.TemporaryDirectory() as folder:
                 source = ROOT / name
                 was, now = self.plan(source=source, ided=False), self.plan(source=source)
@@ -55,7 +55,7 @@ class Ids(unittest.TestCase):
 
     def test_schema(self):
         """A plan without a version is the first format. One from a newer DraftTour says so, in words that tell what to do."""
-        for n in (1, 2):
+        for n in (1, 2, 3):
             self.plan(lambda raw: raw.update(schema=n), ided=False)
         self.wrong(lambda raw: raw.update(schema=ids.SCHEMA + 1), 'saved by a newer DraftTour')
         self.wrong(lambda raw: raw.update(schema=ids.SCHEMA + 1), f'schema {ids.SCHEMA + 1}')
@@ -69,12 +69,14 @@ class Ids(unittest.TestCase):
             raw['doors'][0]['id'] = 'front-door'
             raw['walls'][4] = dict(at=raw['walls'][4], id='spine_wall')
             raw['windows'][1]['id'] = '7'
+            raw['items'][0]['id'], raw['rooms'][0]['id'], raw['partitions'][0]['id'] = 'sofa', 'living', 'screen'
         self.assertEqual(self.plan(some, ided=False).walls, self.plan(ided=False).walls)
         for bad in ('Front Door', 'door 1', '-door', '_door', '', 'd' * 41, 7, None, ['a'], 'dør'):
             with self.subTest(id=bad):
                 self.wrong(lambda raw: raw['doors'][0].update(id=bad), 'door 1: id must be 1 to 40 lower-case letters')
         self.plan(lambda raw: raw['doors'][0].update(id='d' * 40))
-        self.wrong(lambda raw: raw['rooms'][0].update(id='living'), 'id')     # only walls, doors and windows have one so far
+        self.wrong(lambda raw: raw['items'][1].update(id='My sofa'), 'item 2: id must be 1 to 40 lower-case letters')
+        self.wrong(lambda raw: raw.update(columns=[dict(at=[3000, 3000, 3300, 3300], id='post')]), 'column')     # the other kinds have none so far
 
     def test_a_copied_line(self):
         """Two with the same id are an original and its copy. The plan builds, and says which one has no id of its own."""
