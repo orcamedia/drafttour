@@ -1,0 +1,510 @@
+"""What lies around the building: its roof, the finish of its outer walls, the garden with its paths and fence, and the pools.
+
+A plan has it under `outside`. Everything there is measured from the same corner as the ground floor, so what lies to the left
+of the building or above it on the plan has negative numbers. The shapes are worked out here. viewer/outside.js draws them, in
+the tour and in the 3D file.
+"""
+import math
+import re
+from types import SimpleNamespace as NS
+import numpy as np
+import shapely
+from shapely import contains_xy, prepare
+from shapely.affinity import rotate, scale
+from shapely.geometry import LineString, Point, Polygon, box
+from shapely.geometry.polygon import orient
+from shapely.ops import polylabel, split, unary_union
+from . import ceilings
+from .ceilings import flat, under
+
+KEYS = dict(
+    outside='name roof walls plot ground ground_color drop areas pools fence plants',
+    roof='type pitch overhang thickness ridge rise parapet color underside',
+    area='type at shape name color', pool='at shape form waist depth shallow deep edge name color',
+    fence='type height color gates', gate='at width', plant='type at height', walls='kind color scale rotation image')
+ROOFS = {'flat': 'Flat', 'gable': 'Gable', 'hip': 'Hip', 'shed': 'One slope', 'none': 'No roof'}
+# ground and areas: name, colour, how rough
+GROUNDS = {'grass': ('Grass', '#7f9a55'), 'paving': ('Paving', '#c9c2b4'), 'decking': ('Decking', '#a67c52'), 'gravel': ('Gravel', '#b9ae9c'),
+           'concrete': ('Concrete', '#b8b5ae'), 'sand': ('Sand', '#e3d3ae'), 'flowerbed': ('Flowerbed', '#5f4836')}
+FORMS = {'rectangle': 'Rectangle', 'oval': 'Oval', 'kidney': 'Kidney'}
+FENCES = {'timber': ('Timber', 1800, '#8a6746', 60), 'wall': ('Wall', 1800, '#e4ddd0', 150), 'bars': ('Upright bars', 1200, '#2b2a28', 50),
+          'hedge': ('Hedge', 1500, '#55703c', 500)}         # name, usual height, colour, thickness
+PLANTS = {'tree': ('Tree', 5500, 140), 'pine': ('Pine', 7000, 140), 'palm': ('Palm', 6000, 150), 'shrub': ('Shrub', 1000, 350)}    # name, usual height, half of what one cannot walk through
+SIDES = {'right': (1, 0), 'left': (-1, 0), 'down': (0, 1), 'up': (0, -1)}
+MARGIN, WATER, CELL, BODY = 6000, 100, 100, 190             # garden around a building when no plot is given, how far the water lies under the edge of a pool
+WALLS = ('paint', 'tile', 'wood', 'concrete', 'marble')
+LIMITS = dict(drop=(0, 1500), pitch=(2, 60), overhang=(0, 2000), thickness=(50, 1000), parapet=(0, 2000), depth=(100, 10000), edge=(0, 2000), fence=(200, 5000), gate=(600, 12000), plant=(200, 25000))
+MOST = dict(areas=60, pools=10, plants=300, gates=20)
+
+
+class Wrong(ValueError):
+    pass
+
+
+# On a fine grid these never fail on corners that almost meet, as those of turned walls do
+area = lambda g: g if g.geom_type in ('Polygon', 'MultiPolygon') else shapely.MultiPolygon([q for q in getattr(g, 'geoms', []) if q.geom_type == 'Polygon'])
+minus = lambda g, h: area(shapely.difference(area(g), area(h), grid_size=.01))
+union = lambda all_: area(shapely.union_all([area(g) for g in all_], grid_size=.01))
+
+
+# ---------- the roof
+
+def corners(p):
+    """The corners of a ring where it turns inwards, for a polygon whose outside runs anticlockwise."""
+    q = list(orient(p).exterior.coords[:-1])
+    for i, r in enumerate(q):
+        a, b = q[i - 1], q[(i + 1) % len(q)]
+        u, v = (r[0] - a[0], r[1] - a[1]), (b[0] - r[0], b[1] - r[1])
+        if (u[0] * v[1] - u[1] * v[0]) / ((math.hypot(*u) * math.hypot(*v)) or 1) < -.01: yield r, u, v
+
+
+def convex(p, most=60):
+    """The largest pieces without an inward corner that cover p. Each side of a piece lies along a side of p, so a roof over p is the highest of the roofs over them."""
+    todo, out = [p], []
+    while todo:
+        if len(todo) + len(out) > most: raise Wrong('the outline has too many corners for a sloped roof. Use a flat roof')
+        q = todo.pop()
+        turn = next(corners(q), None)
+        if not turn: out.append(q); continue
+        r, u, v = turn
+        for d, side in ((u, 1), ((-v[0], -v[1]), -1)):      # go on along the one side, and back along the other
+            l = math.hypot(*d); d = d[0] / l, d[1] / l
+            far = LineString([(r[0] + d[0], r[1] + d[1]), (r[0] + d[0] * 1e6, r[1] + d[1] * 1e6)]).intersection(q.exterior)
+            hits = [c for g in getattr(far, 'geoms', [far]) if not g.is_empty for c in g.coords]
+            t = min((math.dist(r, c) for c in hits), default=0) + 1
+            out_ = [n / math.hypot(*v) - k / math.hypot(*u) for k, n in zip(u, v)]      # the cut starts outside and runs through the corner itself, so that it surely cuts
+            parts = split(q, LineString([(r[0] + out_[0], r[1] + out_[1]), r, (r[0] + d[0] * t, r[1] + d[1] * t)])).geoms
+            if len(parts) < 2: raise Wrong('a sloped roof does not fit on this outline. Use a flat roof')
+            near = Point(r[0] + d[0] * min(20, t / 2) - d[1] * side * 5, r[1] + d[1] * min(20, t / 2) + d[0] * side * 5)     # beside the cut, on the side of the building that belongs to this wall
+            best = min(parts, key=lambda g: g.distance(near))
+            if best.area > 1e4: todo.append(best.simplify(1))
+    keep = []
+    for q in sorted(out, key=lambda g: -g.area):
+        if not any(q.difference(k.buffer(2)).area < 1 for k in keep): keep.append(q)
+    return keep
+
+
+def slopes(p, tan, down, gable, axis):
+    """The planes over a piece without inward corners, as heights a + b x + c d. down: how far they start under 0. With gable, the sides across the ridge have none."""
+    out = []
+    if gable:
+        r = list(p.minimum_rotated_rectangle.exterior.coords)
+        long = max(zip(r, r[1:]), key=lambda s: math.dist(*s))
+        axis = axis or tuple((b - a) / math.dist(*long) for a, b in zip(*long))
+    q = list(orient(p).exterior.coords)
+    if gable and sum(math.dist(a, b) > 1 and abs((a[1] - b[1]) * axis[0] + (b[0] - a[0]) * axis[1]) / math.dist(a, b) <= .8 for a, b in zip(q, q[1:])) < 2: gable = False     # a corner piece without two long sides
+    for a, b in zip(q, q[1:]):
+        l = math.dist(a, b)
+        if l < 1: continue
+        n = -(b[1] - a[1]) / l, (b[0] - a[0]) / l            # into the piece
+        if gable and abs(n[0] * axis[0] + n[1] * axis[1]) > .8: continue
+        out.append((-tan * (a[0] * n[0] + a[1] * n[1]) - down, tan * n[0], tan * n[1]))
+    return out
+
+
+same = lambda p, q: math.hypot(p[1] - q[1], p[2] - q[2]) < 1e-6 and abs(p[0] - q[0]) < .5
+
+
+def surface(p, tan, down, gable, axis):
+    """[(shape, plane)] of the roof over p: the parts of the planes that are seen from above."""
+    pieces = [(q, slopes(q, tan, down, gable, axis)) for q in convex(p)]
+    found = []
+    for i, (q, planes) in enumerate(pieces):
+        for k in planes:
+            g = q
+            for o in planes:
+                if o is not k: g = under(g, k, o)
+            for j, (r, others) in enumerate(pieces):         # not where the roof over another piece is higher
+                if j == i or g.is_empty: continue
+                h = r
+                for o in others:
+                    if same(k, o): h = h if j < i else Polygon()
+                    else: h = under(h, k, o)
+                g = minus(g, h)
+            if g.area < 100: continue
+            old = next((f for f in found if same(f[1], k)), None)
+            if old: old[0].append(g)
+            else: found.append(([g], k))
+    return [(union(g), k) for g, k in found]
+
+
+def along(a, b, faces):
+    """The height of the roof over a line, as pieces (t0, t1, h0, h1) with t from 0 to 1."""
+    line, l, out = LineString([a, b]), math.dist(a, b), []
+    for g, (h, x, d) in faces:
+        cut = g.intersection(line)
+        for q in getattr(cut, 'geoms', [cut]):
+            if q.geom_type != 'LineString' or q.length < 1: continue
+            p, r = sorted((q.coords[0], q.coords[-1]), key=lambda c: math.dist(a, c))
+            out.append((math.dist(a, p) / l, math.dist(a, r) / l, h + x * p[0] + d * p[1], h + x * r[0] + d * r[1]))
+    return sorted(out)
+
+
+def sides(g, faces, inside, low, high):
+    """Upright faces along the edges of a shape, as [x, d, x, d, four heights]. low and high: what to make of the height of the roof there."""
+    out = []
+    for q in flat(g):
+        for ring in (orient(q).exterior, *orient(q).interiors):
+            for a, b in zip(ring.coords, ring.coords[1:]):
+                l = math.dist(a, b)
+                if l < 1: continue
+                n = -(b[1] - a[1]) / l * inside, (b[0] - a[0]) / l * inside      # look at the roof just inside the edge, where it is one face
+                for t0, t1, h0, h1 in along((a[0] + n[0], a[1] + n[1]), (b[0] + n[0], b[1] + n[1]), faces):
+                    z = [low(h0), low(h1), high(h1), high(h0)]
+                    if max(z[2] - z[1], z[3] - z[0]) < 5: continue
+                    p = [round(a[k] + (b[k] - a[k]) * t, 1) for t in (t0, t1) for k in (0, 1)]
+                    out.append([*p, *(round(v, 1) for v in z)])
+    return out
+
+
+def roof(o, m):
+    """The roof over the highest floor, in mm above the top of its walls."""
+    o = dict(o)
+    kind = o.get('type', 'flat')
+    if kind == 'none': return None
+    covered = unary_union(flat(m.shell.difference(unary_union(m.skies))))
+    if covered.is_empty: return None
+    parapet = o.get('parapet', 300) if kind == 'flat' else 0
+    out, thick = o.get('overhang', 0 if kind == 'flat' else 500), o.get('thickness', 150 if parapet else 200)
+    tan = math.tan(math.radians(o.get('pitch', 10 if kind == 'shed' else 25)))
+    axis = {'across': (1, 0), 'down': (0, 1)}.get(o.get('ridge'))
+    whole = unary_union([Polygon(q.exterior).buffer(300, join_style='mitre').buffer(-300, join_style='mitre').simplify(5) for q in flat(covered)])   # small recesses lie under the roof
+    wide = whole.buffer(out, join_style='mitre').simplify(1) if out else whole
+    open_ = m.shell.difference(covered)                      # terraces and courtyards that are open to the sky
+    faces = []
+    for q in flat(wide):
+        q = Polygon(q.exterior)
+        if kind == 'flat': faces.append((q, (0, 0, 0)))
+        elif kind == 'shed':
+            x, d = SIDES[o.get('rise', 'up')]
+            low = min(x * p[0] + d * p[1] for p in whole.exterior.coords) if whole.geom_type == 'Polygon' else min(x * p[0] + d * p[1] for g in whole.geoms for p in g.exterior.coords)
+            faces.append((q, (-tan * low, tan * x, tan * d)))
+        else: faces += surface(q, tan, tan * out, kind == 'gable', axis)
+    faces = [(minus(g, open_), p) for g, p in faces]
+    faces = [(g, p) for g, p in faces if g.area > 100]
+    if not faces: return None
+    total = minus(union([Polygon(q.exterior) for q in flat(wide)]), open_)
+    base = m.ceiling
+    lift = lambda p: [round(p[0], 2), round(p[1], 7), round(p[2], 7)]
+    data = dict(type=kind, base=base, thick=thick, color=o.get('color', {'flat': '#b9b4aa'}.get(kind, '#8f4f3c')), under=o.get('underside', '#f1ece2'),
+                faces=[dict(polys=rings(g), plane=lift(p)) for g, p in faces],
+                edges=sides(total, faces, 1, lambda h: h, lambda h: h + thick), walls=sides(covered, faces, 1, lambda h: 0, lambda h: h))
+    top = max(p[0] + p[1] * x + p[2] * d for g, p in faces for q in flat(g) for x, d in q.exterior.coords) + thick
+    if parapet:
+        edge = total.difference(total.buffer(-150, join_style='mitre'))
+        data['parapet'] = dict(polys=rings(edge), height=parapet)
+        top += parapet
+    data['top'] = round(base + top)
+    data['shape'] = total
+    data['high'] = lambda x, d: next((base + thick + p[0] + p[1] * x + p[2] * d for g, p in faces if g.buffer(1).contains(Point(x, d))), base)
+    return data
+
+
+def rings(g):
+    return [[[[round(x, 1), round(d, 1)] for x, d in r.coords[:-1]] for r in (q.exterior, *q.interiors)] for q in flat(g)]
+
+
+# ---------- pools
+
+def pool_shape(form, at, waist='up'):
+    a, b, c, d = at
+    if form == 'rectangle': return box(*at)
+    if form == 'oval': return scale(Point((a + c) / 2, (b + d) / 2).buffer(1, quad_segs=16), (c - a) / 2, (d - b) / 2)
+    ring = []                                               # a kidney: an oval with a soft waist on one side
+    for k in range(64):
+        t = k / 64 * 2 * math.pi
+        r = 1 - .34 * math.exp(-((t - math.pi * 1.5) / .55) ** 2)
+        x, y = r * math.cos(t), r * math.sin(t)
+        ring.append(dict(up=(x, y), down=(x, -y), left=(y, x), right=(-y, x))[waist])
+    x0, x1, y0, y1 = (f(p[k] for p in ring) for k in (0, 1) for f in (min, max))
+    return Polygon([(a + (x - x0) / (x1 - x0) * (c - a), b + (y - y0) / (y1 - y0) * (d - b)) for x, y in ring])
+
+
+def pool(o, shape):
+    """The basin: its floor is level, or falls from the shallow end to the deep one."""
+    depth, shallow = o.get('depth', 1500), o.get('shallow', o.get('depth', 1500))
+    x, d = SIDES[o.get('deep', 'right' if shape.bounds[2] - shape.bounds[0] >= shape.bounds[3] - shape.bounds[1] else 'down')]
+    reach = [x * p[0] + d * p[1] for p in shape.exterior.coords]
+    k = (depth - shallow) / (max(reach) - min(reach))
+    plane = (-shallow + k * min(reach), -k * x, -k * d)
+    edge = o.get('edge', 300)
+    return dict(water=rings(shape), plane=[round(plane[0], 2), round(plane[1], 7), round(plane[2], 7)], depth=[shallow, depth], color=o.get('color', '#4fb6c9'),
+                edge=rings(shape.buffer(edge, join_style='mitre' if o.get('form', 'rectangle') == 'rectangle' else 'round').difference(shape)) if edge else [])
+
+
+# ---------- reading and checking
+
+def names(raw):
+    """What the garden and the pools are called, in the order in which the tour lists them. Nothing here is checked."""
+    o = raw.get('outside') if isinstance(raw, dict) else None
+    if not isinstance(o, dict): return []
+    many = lambda k: [q for q in o[k] if isinstance(q, dict)] if isinstance(o.get(k), list) else []
+    out = [str(o.get('name') or 'Garden')]
+    for i, p in enumerate(many('pools')):
+        out.append(str(p.get('name') or ('Pool' if not i else f'Pool {i + 1}')))
+    return out + [str(a['name']) for a in many('areas') if a.get('name')]
+
+
+def read(o, m):
+    """The outside of a plan that was read, ready for the tour. Raises Wrong with everything that is wrong."""
+    if o is None: return None
+    bad, warn = [], []
+    number = lambda v: type(v) in (int, float) and math.isfinite(v) and abs(v) < 1e7
+    colour = lambda v: isinstance(v, str) and re.fullmatch(r'#[0-9a-fA-F]{6}', v)
+
+    def known(q, kind, where, limits={}, words={}):
+        if not isinstance(q, dict): bad.append(f'{where}: expected "key: value" settings'); return False
+        n = len(bad)
+        for k in q:
+            if k not in KEYS[kind].split(): bad.append(f'{where}: unknown setting "{k}". Allowed: {KEYS[kind]}')
+        for k, (low, high) in limits.items():
+            if k in q and (not number(q[k]) or not low <= q[k] <= high): bad.append(f'{where}: {k} must be from {low} to {high}')
+        for k, allowed in words.items():
+            if k in q and (not isinstance(q[k], str) or q[k] not in allowed): bad.append(f'{where}: {k} must be one of {", ".join(allowed)}')
+        for k in ('color', 'underside', 'ground_color'):
+            if k in q and not colour(q[k]): bad.append(f'{where}: {k} needs a colour such as "#c2a37d"')
+        if 'name' in q and (not isinstance(q['name'], str) or not q['name'].strip() or len(q['name']) > 60 or not q['name'].isprintable()): bad.append(f'{where}: name must be a line of up to 60 characters')
+        return len(bad) == n
+
+    def ring(q, where):
+        if not isinstance(q, list) or not 3 <= len(q) <= 200 or not all(isinstance(p, list) and len(p) == 2 and all(map(number, p)) for p in q):
+            bad.append(f'{where}: a shape is a list of three or more [x, d] points'); return None
+        g = Polygon(q)
+        if not g.is_valid or g.area < 1e4: bad.append(f'{where}: the sides of its shape cross, or it is too small'); return None
+        return g
+
+    def place(q, where, form=None):
+        if ('at' in q) == ('shape' in q): bad.append(f'{where}: give at, as [left, top, right, bottom], or shape, as a list of points'); return None
+        if 'shape' in q: return ring(q['shape'], where)
+        r = q['at']
+        if not isinstance(r, list) or len(r) != 4 or not all(map(number, r)) or r[2] - r[0] < 100 or r[3] - r[1] < 100:
+            bad.append(f'{where}: at must be [left, top, right, bottom], in mm'); return None
+        return pool_shape(form or 'rectangle', r, *([q['waist']] if 'waist' in q else []))
+
+    def stop():
+        if bad: raise Wrong('\n'.join('  - outside: ' + b for b in bad))
+
+    if not known(o, 'outside', 'settings', dict(drop=LIMITS['drop']), dict(ground=tuple(k for k in GROUNDS if k != 'flowerbed'))): stop()
+    for k in ('areas', 'pools', 'plants'):
+        if o.get(k) is not None and (not isinstance(o[k], list) or len(o[k]) > MOST[k]): bad.append(f'{k}: expected a list of up to {MOST[k]}')
+    stop()
+    ground, top = m.floors[0], m.floors[-1]
+    drop = o.get('drop', 150)
+    building = Polygon(ground.shell.exterior)
+
+    # the plot
+    if o.get('plot') is None:
+        a, b, c, d = building.bounds
+        plot = box(a - MARGIN, b - MARGIN, c + MARGIN, d + MARGIN)
+    elif isinstance(o['plot'], list) and len(o['plot']) == 4 and all(map(number, o['plot'])): plot = place(dict(at=o['plot']), 'plot')
+    else: plot = ring(o['plot'], 'plot')
+    stop()
+    a, b, c, d = plot.bounds
+    if (c - a) * (d - b) > 4e10: bad.append('plot: the largest is 40,000 sq m, measured as a rectangle. Sizes are in mm')
+    if building.difference(plot.buffer(20)).area > 1e4: bad.append('plot: the ground floor lies partly beside it. The plot has to go around the building')
+    stop()
+
+    # the roof and the walls
+    r = o.get('roof') if o.get('roof') is not None else {}
+    if isinstance(r, str): r = dict(type=r)
+    cover = None
+    if known(r, 'roof', 'roof', {k: LIMITS[k] for k in ('pitch', 'overhang', 'thickness', 'parapet')}, dict(type=ROOFS, ridge=('across', 'down'), rise=SIDES)):
+        kind = r.get('type', 'flat')
+        for k, fits in dict(pitch=('gable', 'hip', 'shed'), ridge=('gable',), rise=('shed',), parapet=('flat',)).items():
+            if k in r and kind not in fits: bad.append(f'roof: {k} is for a {" or ".join(fits)} roof')
+        stop()
+        try: cover = roof(r, top)
+        except Wrong as e: bad.append(f'roof: {e}')
+    walls = o.get('walls')
+    if walls is not None and known(walls, 'walls', 'walls', dict(scale=(.1, 10), rotation=(0, 360)), dict(kind=(*WALLS, 'custom'))):
+        walls = dict(dict(kind='paint', scale=1, rotation=0), **walls)
+        if 'color' not in walls: bad.append('walls: needs a colour such as "#c2a37d"')
+        picture = walls.get('image')
+        if walls['kind'] == 'custom' and (not isinstance(picture, str) or len(picture) > 2_000_000 or not re.fullmatch(r'data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}', picture)): bad.append('walls: needs an embedded JPEG texture')
+        if walls['kind'] != 'custom' and picture is not None: bad.append('walls: images require a custom texture')
+    if cover:
+        high = [(p[0] + p[1] * x + p[2] * y, x, y) for s, p in top.caps for q in flat(s) for x, y in q.exterior.coords]
+        over = max(((z - cover['high'](x, y), x, y) for z, x, y in high), default=(0,))
+        if over[0] > 50: warn.append(f'the ceiling of a room reaches {over[0]:.0f} mm above the roof near {over[1]:.0f}, {over[2]:.0f}. Make the roof steeper, or lower the ceiling')
+
+    # pools, then what lies on the ground
+    pools, areas, wet = [], [], []
+    called = names(dict(outside=o))[1:]
+    for i, q in enumerate(o.get('pools') or []):
+        w = f'pool {i + 1}'
+        if not known(q, 'pool', w, dict(depth=LIMITS['depth'], shallow=LIMITS['depth'], edge=LIMITS['edge']), dict(form=FORMS, deep=SIDES, waist=SIDES)): continue
+        if 'waist' in q and q.get('form') != 'kidney': bad.append(f'{w}: waist is for the form kidney'); continue
+        if 'shape' in q and 'form' in q: bad.append(f'{w}: form goes with at. A shape has a form of its own'); continue
+        if q.get('shallow', 0) > q.get('depth', 1500): bad.append(f'{w}: shallow is deeper than depth'); continue
+        g = place(q, w, q.get('form'))
+        if g is None: continue
+        rim = g.buffer(q.get('edge', 300))
+        if rim.difference(plot).area > 1e4: bad.append(f'{w}: it reaches over the edge of the plot'); continue
+        if rim.intersection(building).area > 1e4: bad.append(f'{w}: it lies partly under the building'); continue
+        if any(rim.intersection(k).area > 1e4 for k in wet): bad.append(f'{w}: it overlaps another pool'); continue
+        wet.append(rim)
+        pools.append(pool(q, g) | dict(name=called[i], shape=g))
+    for i, q in enumerate(o.get('areas') or []):
+        w = f'area {i + 1}'
+        if not known(q, 'area', w, words=dict(type=GROUNDS)): continue
+        if 'type' not in q: bad.append(f'{w}: "type" is missing. Available: {", ".join(GROUNDS)}'); continue
+        g = place(q, w)
+        if g is None: continue
+        g = unary_union(flat(g.intersection(plot).difference(building)))
+        if g.is_empty: warn.append(f'{w} ({q["type"]}) lies beside the plot or under the building, so nothing of it shows'); continue
+        areas.append(NS(type=q['type'], color=q.get('color', GROUNDS[q['type']][1]), shape=g, name=q.get('name')))
+    stop()
+    taken = unary_union([building, *wet])
+    laid = []
+    for q in reversed(areas):                               # what is written later lies on top
+        left = unary_union(flat(q.shape.difference(taken)))
+        taken = unary_union([taken, left])
+        laid.append(dict(type=q.type, color=q.color, polys=rings(left)))
+    bed = unary_union([q.shape for q in areas if q.type == 'flowerbed']).difference(unary_union(wet + [q.shape for q in areas if q.type != 'flowerbed']))
+    base = o.get('ground', 'grass')
+
+    # the fence, along the plot where the building does not stand
+    fence, stuck = None, []
+    if o.get('fence') is not None:
+        q = o['fence']
+        if isinstance(q, str): q = dict(type=q)
+        if known(q, 'fence', 'fence', dict(height=LIMITS['fence']), dict(type=FENCES)):
+            kind = q.get('type', 'timber')
+            gates = q.get('gates') or []
+            if not isinstance(gates, list) or len(gates) > MOST['gates']: bad.append(f'fence: gates must be a list of up to {MOST["gates"]}'); gates = []
+            way = plot.exterior.difference(building.buffer(200))
+            for i, k in enumerate(gates):
+                w = f'gate {i + 1}'
+                if not known(k, 'gate', w, dict(width=LIMITS['gate'])): continue
+                if not isinstance(k.get('at'), list) or len(k['at']) != 2 or not all(map(number, k['at'])): bad.append(f'{w}: at must be a point [x, d] on the edge of the plot'); continue
+                if plot.exterior.distance(Point(k['at'])) > 1000: bad.append(f'{w}: it is more than a metre from the edge of the plot'); continue
+                near = plot.exterior.interpolate(plot.exterior.project(Point(k['at'])))
+                way = way.difference(near.buffer(k.get('width', 1200) / 2))
+            thick = FENCES[kind][3]
+            lines = [[[round(x, 1), round(y, 1)] for x, y in g.coords] for g in getattr(way, 'geoms', [way]) if g.length > 200]
+            if len(lines) > 1 and lines[0][0] == lines[-1][-1]: lines[0] = lines.pop() + lines[0][1:]     # the ring starts at a corner, not at an opening
+            fence = dict(type=kind, height=q.get('height', FENCES[kind][1]), color=q.get('color', FENCES[kind][2]), thick=thick, paths=lines)
+            stuck += [LineString(l).buffer(thick / 2 + 10, cap_style='flat') for l in lines]
+
+    plants = []
+    for i, q in enumerate(o.get('plants') or []):
+        w = f'plant {i + 1}'
+        if not known(q, 'plant', w, dict(height=LIMITS['plant']), dict(type=PLANTS)): continue
+        if 'type' not in q or not isinstance(q.get('at'), list) or len(q['at']) != 2 or not all(map(number, q['at'])): bad.append(f'{w}: give type and at, a point [x, d]'); continue
+        p = Point(q['at'])
+        if not plot.contains(p): warn.append(f'{w} ({q["type"]}) stands beside the plot')
+        if building.contains(p): bad.append(f'{w}: it stands in the building'); continue
+        if any(k.contains(p) for k in wet): bad.append(f'{w}: it stands in a pool'); continue
+        h = q.get('height', PLANTS[q['type']][1])
+        plants.append(dict(type=q['type'], x=q['at'][0], d=q['at'][1], h=h))
+        stuck.append(p.buffer(PLANTS[q['type']][2] * (h / PLANTS[q['type']][1] if q['type'] == 'shrub' else 1)))
+    stop()
+
+    # furniture that stands in the garden stands on the ground, which can lie lower than the floor
+    for k in ground.items:
+        if not building.contains(Point(k.x, k.d)) and k.type != 'wall_light': k.opts['above_floor'] = round((k.opts.get('above_floor') or 0) - drop, 1)
+
+    # a step in front of an outer door when the ground lies lower than one can step
+    steps = []
+    n = math.ceil(drop / 200) - 1
+    for k in ground.doors if n > 0 else []:
+        place_ = k.pose.poly(k.at) if k.pose else box(*k.at)
+        x, y = place_.centroid.coords[0]
+        if building.exterior.distance(Point(x, y)) > 400: continue
+        turn = math.degrees(k.pose and math.atan2(k.pose.s, k.pose.c) or 0) + (90 if k.v else 0)
+        wide = (k.at[3] - k.at[1] if k.v else k.at[2] - k.at[0]) + 200
+        for i in range(n):
+            tread = rotate(box(x - wide / 2, y - 400 - 300 * (n - i), x + wide / 2, y + 400 + 300 * (n - i)), turn, (x, y)).difference(building)
+            steps += [dict(polys=rings(tread), height=round(drop * (n - i) / (n + 1), 1))] if tread.area > 1e4 else []
+
+    # everywhere one can stand: the rooms of the ground floor as before, the garden, and the outer doors between them
+    a, b, c, d = plot.union(building).bounds
+    x0, y0 = math.floor(a / CELL) * CELL, math.floor(b / CELL) * CELL
+    nx, ny = math.ceil((c - x0) / CELL), math.ceil((d - y0) / CELL)
+    ways = unary_union([k.pose.poly(k.at) if k.pose else box(*k.at) for k in ground.doors if k.outside or (k.pose.poly(k.at) if k.pose else box(*k.at)).buffer(100).intersects(building.exterior)])
+    free = plot.union(ground.shell).buffer(-BODY).difference(unary_union([ground.blocks.difference(ways.buffer(1, join_style='mitre')), *wet, *stuck]).buffer(BODY))
+    prepare(free)
+    X, D = np.tile(x0 + (np.arange(nx) + .5) * CELL, ny), np.repeat(y0 + (np.arange(ny) + .5) * CELL, nx)
+    cells = contains_xy(free, X, D)
+    seen = reach(cells, nx, ny, int(np.argmin((X - ground.start['at'][0]) ** 2 + (D - ground.start['at'][1]) ** 2 + ~cells * 1e14)))
+    away = ~contains_xy(building.buffer(300), X, D)
+    if not (seen & away).any(): warn.append('no door leads into the garden, so visitors cannot walk there. Give a door in an outer wall outside: true, and keep both sides of it free')
+    runs = np.diff(np.flatnonzero(np.concatenate(([True], cells[1:] != cells[:-1], [True])))).tolist()
+    grid = dict(cell=CELL, nx=nx, ny=ny, x0=x0, y0=y0, runs=([0] if cells[0] else []) + runs)
+
+    # the places that the tour can show
+    def stand(near, room, look):
+        spots = np.flatnonzero(cells & away & contains_xy(room, X, D))
+        if not len(spots): return None
+        far = (X[spots] - near[0]) ** 2 + (D[spots] - near[1]) ** 2 + ~seen[spots] * 1e14
+        k = spots[int(np.argmin(far))]
+        return dict(spot=[float(X[k]), float(D[k])], look=[round(look[0]), round(look[1])], reached=bool(seen[k]))
+    places, middle = [], building.centroid
+    def add(name, shape, near, room, look, around=None):
+        s = stand(near, room, look)
+        if not s: warn.append(f'"{name}": there is no free place to stand, so the tour does not stop there'); return
+        a, b, c, d = shape.bounds
+        big = max(flat(shape), key=lambda g: g.area)
+        pin = big.centroid if big.contains(big.centroid) and shape is not yard else polylabel(max(flat(minus(big, union([building, *wet]))), key=lambda g: g.area), 200)
+        places.append(dict(name=name, poly=rings(around or big)[0][0], size=None, box=[round(c - a), round(d - b)], area=round(shape.area / 1e6, 2), pin=[round(pin.x), round(pin.y)], **s))
+    yard = plot.difference(building)
+    # the garden is seen from its emptiest side, far enough away to see the building
+    a, b, c, d = building.bounds
+    room = {(x, y): v for x, y, v in ((0, 1, plot.bounds[3] - d), (1, 0, plot.bounds[2] - c), (-1, 0, a - plot.bounds[0]), (0, -1, b - plot.bounds[1]))}
+    (x, y), v = max(room.items(), key=lambda q: q[1])
+    corner = ((c if x > 0 else a if x < 0 else c) + x * v * .8, (d if y > 0 else b if y < 0 else d) + y * v * .8)
+    called = names(dict(outside=o))
+    if len({*called}) < len(called): raise Wrong(f'  - outside: every place needs its own name: {", ".join(called)}')
+    around = {p['name']: max(flat(p['shape'].buffer(2500).intersection(plot).difference(building)), key=lambda q: q.area) for p in pools}    # one stands beside a pool, not in it
+    if yard.area > 1e6:
+        own = minus(plot, union([*around.values(), Polygon(), *(q.shape for q in areas if q.name)]))
+        add(called[0], yard, corner, own if (cells & away & contains_xy(own, X, D)).any() else plot, (middle.x, middle.y))
+    for p in pools:
+        g = p.pop('shape')
+        e = max(g.exterior.coords, key=lambda q: math.dist(q, (middle.x, middle.y)))      # from its far end, with the building behind it
+        rim = around[p['name']]
+        add(p['name'], g, e, rim, (g.centroid.x, g.centroid.y), rim)
+    for q in areas:
+        if q.name: add(q.name, q.shape, max((c for k in flat(q.shape) for c in k.exterior.coords), key=lambda c: building.distance(Point(c))), q.shape, (middle.x, middle.y))
+
+    # the edges of the floors, which show between the storeys, and the foot of the building down to the ground
+    bands = [dict(z0=-drop, z1=0, rings=rings(building))] if drop else []
+    for low, high in zip(m.floors, m.floors[1:]):
+        bands.append(dict(z0=low.elevation + low.ceiling, z1=high.elevation, rings=rings(unary_union([low.shell.difference(unary_union(low.skies)), high.shell]))))
+    if cover:
+        cover['base'] += top.elevation; cover['top'] += top.elevation
+        for k in ('shape', 'high'): cover.pop(k)
+    opened = [rings(union([Polygon(), *(r.U for r in f.rooms if r.outdoor)])) for f in m.floors]     # walls look out on a terrace as they do on the garden
+    return NS(warnings=['outside: ' + w for w in warn], places=places, reached=bool((seen & away).any()),
+              data=dict(name=called[0], drop=drop, plot=rings(plot)[0][0], bounds=[round(v) for v in plot.bounds], ground=dict(type=base, color=o.get('ground_color', GROUNDS[base][1]), polys=rings(plot.difference(taken))),
+                        areas=laid[::-1], pools=pools, roof=cover, walls=walls, bands=bands, steps=steps, fence=fence, plants=plants, flowers=scatter(bed), open=opened, grid=grid, places=places,
+                        top=max(f.elevation + f.ceiling for f in m.floors)))
+
+
+def reach(cells, nx, ny, start):
+    """The free cells that can be reached on foot."""
+    free, seen = cells.reshape(ny, nx), np.zeros((ny, nx), bool)
+    if not cells[start]: return seen.ravel()
+    seen[start // nx, start % nx] = True
+    while True:                                             # grow along rows and columns until nothing is added
+        old = seen.sum()
+        for axis in (0, 1):
+            for way in (1, -1):
+                s, f = (np.flip(v, axis) if way < 0 else v for v in (seen, free))
+                s = np.moveaxis(s, axis, 0); f = np.moveaxis(f, axis, 0)
+                for i in range(1, s.shape[0]): s[i] |= s[i - 1] & f[i]
+        if seen.sum() == old: return seen.ravel()
+
+
+def scatter(bed, step=420, most=500):
+    """Where the flowers of the beds stand, always the same for the same bed."""
+    out = []
+    for g in flat(bed.buffer(-120)):
+        a, b, c, d = g.bounds
+        n = max(step, math.sqrt((c - a) * (d - b) / most))
+        for i in range(int((c - a) / n) + 1):
+            for j in range(int((d - b) / n) + 1):
+                k = math.sin(i * 127.1 + j * 311.7) * 43758.5453
+                x, y = a + (i + .5 + .5 * (k % 1 - .5)) * n, b + (j + .5 + .5 * (k * 7 % 1 - .5)) * n
+                if len(out) < most and g.contains(Point(x, y)): out.append([round(x), round(y), round(250 + 350 * (k * 13 % 1)), int(k * 31 % 5)])
+    return out

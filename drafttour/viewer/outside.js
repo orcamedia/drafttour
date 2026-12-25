@@ -1,0 +1,106 @@
+// What lies around the building, from the data that drafttour/outside.py makes: roof, ground, pools, fence and plants, as plain geometry in metres.
+// Used by the tour (app.js) and by the 3D file (glb.js), so no page or renderer code in here. Returns a list of { name, mat, geo }: geo has
+// position, normal and uv, the last in metres along the surface. mats says what each mat looks like: c colour, r rough, t pattern, clear see-through, two both sides.
+function buildOutside(T, O) {
+  const M = v => v / 1000, G = -M(O.drop), lots = new Map(), mats = {
+    roof: { c: O.roof?.color || '#8f4f3c', r: O.roof?.type === 'flat' ? .95 : .8, t: O.roof?.type === 'flat' ? 'gravel' : 'rooftile' }, soffit: { c: O.roof?.under || '#f1ece2', r: .9, two: 1 },
+    outerwall: { c: '#ede6d9', r: .95 }, step: { c: '#c9c2b4', r: .9 },
+    water: { c: '#4fb6c9', r: .06, clear: .62 }, coping: { c: '#e6dfd2', r: .8, t: 'paving' }, trunk: { c: '#7a5f45', r: 1 }, palmtrunk: { c: '#a08a6c', r: 1 },
+    leaves: { c: '#5d7f42', r: 1 }, needles: { c: '#3f6244', r: 1 }, fronds: { c: '#5f8a45', r: .9, two: 1 }, blooms0: { c: '#d9688a', r: .9 }, blooms1: { c: '#f0c04c', r: .9 }, blooms2: { c: '#f4f0e6', r: .9 }, blooms3: { c: '#8b6fc0', r: .9 }, blooms4: { c: '#d8573f', r: .9 } };
+  const GROUND = { grass: 1, paving: .9, decking: .75, gravel: 1, concrete: .92, sand: 1, flowerbed: 1 };
+  let seed = 5; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const lot = (name, mat) => { const k = name + '|' + mat; if (!lots.has(k)) lots.set(k, { name, mat, P: [], N: [], U: [] }); return lots.get(k); };
+  const tri = (q, a, b, c, n, uv) => { for (const [i, p] of [a, b, c].entries()) { q.P.push(...p); q.N.push(...(n[i].length ? n[i] : n)); q.U.push(...(uv ? uv(p) : [0, 0])); } };
+  const facing = (a, b, c) => { const u = [0, 1, 2].map(k => b[k] - a[k]), v = [0, 1, 2].map(k => c[k] - a[k]); return [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; };
+  const face = (q, a, b, c, n, uv) => { const f = facing(a, b, c); if (f[0] * n[0] + f[1] * n[1] + f[2] * n[2] < 0) [b, c] = [c, b]; tri(q, a, b, c, n, uv); };
+  // flat or sloping: plane is the height in mm at 0, 0 and its rise along x and d. y: where 0 is, in metres
+  const sheet = (name, mat, polys, plane, y, up = 1) => { const [h, hx, hz] = plane || [0, 0, 0], l = Math.hypot(hx, 1, hz), n = [-hx * up / l, up / l, -hz * up / l], g = Math.hypot(hx, hz), q = lot(name, mat);
+    const uv = g < 1e-6 ? p => [p[0], -p[2]] : p => [(p[0] * hz - p[2] * hx) / g, (p[0] * hx + p[2] * hz) / g * l];      // on a slope the pattern runs along it, and up it
+    for (const [outer, ...holes] of polys) { const ring = r => r.map(p => new T.Vector2(M(p[0]), M(p[1]))), edge = ring(outer), cuts = holes.map(ring), all = edge.concat(...cuts);
+      for (const f of T.ShapeUtils.triangulateShape(edge, cuts)) face(q, ...f.map(i => [all[i].x, y + M(h) + hx * all[i].x + hz * all[i].y, all[i].y]), n, uv); } };
+  // an upright face from a to b (mm), from the heights lo to the heights hi at both ends (metres). It faces n, or both ways
+  const wall = (name, mat, a, b, lo, hi, n) => { const q = lot(name, mat), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, t = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], p = (k, y) => [M(k[0]), y, M(k[1])], uv = v => [v[0] * t[0] + v[2] * t[1], v[1]], c = [p(a, lo[0]), p(b, lo[1]), p(b, hi[1]), p(a, hi[0])];
+    if (hi[1] - lo[1] > 1e-4) face(q, c[0], c[1], c[2], n, uv); if (hi[0] - lo[0] > 1e-4) face(q, c[0], c[2], c[3], n, uv); };
+  // the sides of a shape, from one height to another. out: they face away from it, or into it
+  const round = (name, mat, polys, lo, hi, out = 1) => { const at = (h, p) => typeof h === 'function' ? h(p) : h; for (const poly of polys) for (const [k, ring] of poly.entries()) { let area = 0; ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; area += p[0] * q[1] - q[0] * p[1]; });
+    ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), s = (area > 0) === !k ? out : -out; if (l > .5) wall(name, mat, a, b, [at(lo, a), at(lo, b)], [at(hi, a), at(hi, b)], [(b[1] - a[1]) / l * s, 0, -(b[0] - a[0]) / l * s]); }); } };
+  const put = (name, mat, geo, m) => { const g = geo.index ? geo.toNonIndexed() : geo; if (m) g.applyMatrix4(m); const q = lot(name, mat), p = g.attributes.position.array, n = g.attributes.normal.array; for (let i = 0; i < p.length; i++) { q.P.push(p[i]); q.N.push(n[i]); } for (let i = 0; i < p.length; i += 3) q.U.push(p[i] + p[i + 2], p[i + 1]); };
+  const box = (name, mat, x, y, z, w, h, l, turn = 0) => put(name, mat, new T.BoxGeometry(w, h, l), new T.Matrix4().makeRotationY(turn).setPosition(x, y, z));
+
+  // ---------- the roof, and what closes the building between its floors and down to the ground
+  const R = O.roof;
+  if (R) { const y = M(R.base), t = M(R.thick), up = z => y + M(z);
+    for (const { polys, plane } of R.faces) { sheet('Roof', 'roof', polys, plane, y + t, 1); sheet('Roof', 'soffit', polys, plane, y, -1); }
+    const upright = (mat, [x0, d0, x1, d1, a, b, c, e]) => { const l = Math.hypot(x1 - x0, d1 - d0) || 1; wall(mat === 'outerwall' ? 'Outer walls' : 'Roof', mat, [x0, d0], [x1, d1], [up(a), up(b)], [up(e), up(c)], [(d1 - d0) / l, 0, -(x1 - x0) / l]); };
+    for (const q of R.edges) upright('soffit', q); for (const q of R.walls) upright('outerwall', q);
+    if (R.parapet) { const top = y + t + M(R.parapet.height); sheet('Roof', 'outerwall', R.parapet.polys, null, top, 1); round('Roof', 'outerwall', R.parapet.polys, y + t, top); } }
+  for (const b of O.bands) round('Outer walls', 'outerwall', b.rings, M(b.z0), M(b.z1));
+  for (const s of O.steps) { sheet('Ground', 'step', s.polys, null, G + M(s.height), 1); round('Ground', 'step', s.polys, G, G + M(s.height)); }
+
+  // ---------- the ground
+  const cover = (type, color) => { const n = 'ground_' + type + color; mats[n] ||= { c: color, r: GROUND[type], t: type }; return n; };
+  const base = cover(O.ground.type, O.ground.color); sheet('Ground', base, O.ground.polys, null, G, 1); round('Ground', base, [[O.plot]], G - .25, G);
+  O.areas.forEach(a => { const lift = { paving: .02, concrete: .02, decking: .06, flowerbed: .04 }[a.type] || .008; sheet('Ground', cover(a.type, a.color), a.polys, null, G + lift, 1); round('Ground', cover(a.type, a.color), a.polys, G, G + lift); });
+
+  // ---------- pools: the basin, water in it and stone around it
+  O.pools.forEach((p, i) => { const inside = 'pool' + i, [h, x, d] = p.plane, floor = ([a, b]) => G + M(h + x * a + d * b), wet = 'water' + i; mats[inside] = { c: '#' + new T.Color(p.color).lerp(new T.Color('#ffffff'), .12).getHexString(), r: .35, t: 'pooltile' }; mats[wet] = { ...mats.water, c: '#' + new T.Color(p.color).multiplyScalar(.62).getHexString() };
+    sheet('Pools', inside, p.water, p.plane, G, 1); round('Pools', inside, p.water, floor, G + .03, -1);
+    sheet('Pools', wet, p.water, null, G - .1, 1); if (p.edge.length) { sheet('Pools', 'coping', p.edge, null, G + .03, 1); round('Pools', 'coping', p.edge, G - .02, G + .03); } });
+
+  // ---------- the fence
+  if (O.fence) { const F = O.fence, h = M(F.height); mats.fence = { c: F.color, r: { timber: .85, bars: .5, wall: .95, hedge: 1 }[F.type], ...(F.type === 'timber' && { t: 'planks' }), ...(F.type === 'hedge' && { t: 'leafy' }) };
+    const total = F.paths.reduce((s, p) => s + p.slice(1).reduce((a, q, i) => a + Math.hypot(q[0] - p[i][0], q[1] - p[i][1]), 0), 0), gap = Math.max(.12, M(total) / 2500);
+    for (const path of F.paths) path.slice(1).forEach((b, i) => { const a = path[i], l = M(Math.hypot(b[0] - a[0], b[1] - a[1])), turn = -Math.atan2(b[1] - a[1], b[0] - a[0]), at = (s, y, w, high, deep, over = 0) => box('Fence', 'fence', M(a[0]) + Math.cos(turn) * s, G + y + high / 2, M(a[1]) - Math.sin(turn) * s, w + over, high, deep, turn);
+      if (l < .05) return; const t = M(F.thick);
+      if (F.type === 'wall') { at(l / 2, 0, l, h, t, t); at(l / 2, h, l, .05, t + .06, t + .06); return; }
+      if (F.type === 'hedge') { const n = Math.max(2, Math.ceil(l / Math.max(.35, M(total) / 400))), dx = (b[0] - a[0]) / 1000 / l, dz = (b[1] - a[1]) / 1000 / l, R = [[-1, 0], [-1.06, .45], [-.98, .86], [-.6, 1], [0, 1.03], [.6, 1], [.98, .86], [1.06, .45], [1, 0]], q = lot('Fence', 'fence');      // one bushy row, a little uneven
+        const wave = (s, j) => 1 + .07 * Math.sin(s * 3.1 + j * 1.7) + .05 * Math.sin(s * 7.3 + j * 2.9), P = (s, j) => { const k = wave(s, j), o = R[j][0] * t / 2 * k, e = s < .01 ? -t / 2 : s > l - .01 ? t / 2 : 0; return [M(a[0]) + dx * (s + e) - dz * o, G + R[j][1] * h * (1 + (k - 1) * .5), M(a[1]) + dz * (s + e) + dx * o]; };
+        const N = j => { const c = R[j][1] * .75, m = Math.hypot(R[j][0], c) || 1; return [-dz * R[j][0] / m, c / m, dx * R[j][0] / m]; };
+        for (let k = 0; k < n; k++) for (let j = 0; j < 8; j++) { const s0 = l * k / n, s1 = l * (k + 1) / n, A = P(s0, j), B = P(s1, j), C = P(s1, j + 1), D = P(s0, j + 1), u = N(j), v = N(j + 1), uv = p => [(p[0] + p[2]), p[1]], f = facing(A, B, C), out = f[0] * u[0] + f[1] * (u[1] + v[1]) + f[2] * u[2] >= 0;
+          if (out) { tri(q, A, B, C, [u, u, v], uv); tri(q, A, C, D, [u, v, v], uv); } else { tri(q, A, C, B, [u, v, u], uv); tri(q, A, D, C, [u, v, v], uv); } }
+        for (const [s, e] of [[0, -1], [l, 1]]) for (let j = 1; j < 8; j++) face(q, P(s, 0), P(s, j), P(s, j + 1), [dx * e, 0, dz * e], p => [p[0] + p[2], p[1]]); return; }
+      const posts = Math.max(1, Math.round(l / 2)); for (let k = 0; k <= posts; k++) at(l * k / posts, 0, t * 1.4, h + .04, t * 1.4);
+      if (F.type === 'timber') { const n = Math.max(2, Math.floor((h - .06) / .14)); for (let k = 0; k < n; k++) at(l / 2, .06 + k * (h - .06) / n, l, (h - .06) / n - .018, .022); }
+      else { for (const y of [.12, h - .06]) at(l / 2, y, l, .04, .03); const n = Math.floor(l / gap); for (let k = 1; k < n; k++) at(l * k / n, .12, .016, h - .12, .016); } }); }
+
+  // ---------- plants
+  const fine = O.plants.length < 40 ? 2 : 1;
+  const blob = (mat, x, y, z, r, flat = 1, detail = fine) => { const g = new T.IcosahedronGeometry(1, detail), p = g.attributes.position, n = g.attributes.normal, a = rnd() * 9, v = new T.Vector3();
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = 1 + .1 * Math.sin(v.x * 5 + a) * Math.cos(v.z * 4 - a) + .08 * Math.sin(v.y * 7 + a * 2); p.setXYZ(i, x + v.x * k * r, y + v.y * k * r * flat, z + v.z * k * r); v.y /= flat; v.normalize(); n.setXYZ(i, v.x, v.y, v.z); }
+    put('Plants', mat, g); };
+  const stem = (mat, x, y, z, h, r0, r1) => put('Plants', mat, new T.CylinderGeometry(r1, r0, h, 9), new T.Matrix4().makeTranslation(x, y + h / 2, z));
+  for (const p of O.plants) { const x = M(p.x), z = M(p.d), h = M(p.h);
+    if (p.type === 'shrub') { for (let k = 0; k < 4; k++) { const a = k * 1.9 + rnd(), r = h * (.34 + .1 * rnd()); blob('leaves', x + Math.cos(a) * h * .22, G + r * .8 + h * .1 * rnd(), z + Math.sin(a) * h * .22, r, .95); } continue; }
+    if (p.type === 'tree') { stem('trunk', x, G, z, h * .5, h * .032, h * .02); const s = h * .24; blob('leaves', x, G + h * .74, z, s * 1.05, .95); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3 + rnd() * .6; blob('leaves', x + Math.cos(a) * s * .85, G + h * (.56 + .16 * rnd()), z + Math.sin(a) * s * .85, s * (.62 + .22 * rnd()), .85); } continue; }
+    if (p.type === 'pine') { stem('trunk', x, G, z, h * .3, h * .025, h * .018); for (let k = 0; k < 6; k++) { const t = k / 6, r = h * .2 * (1 - t * .8); put('Plants', 'needles', new T.ConeGeometry(r, h * .27, 12, 1, true), new T.Matrix4().makeRotationY(rnd() * 3).setPosition(x, G + h * (.24 + .13 * k), z)); } continue; }
+    const lean = rnd() * 6.28, bend = .1 * h, n = 7, top = t => [x + Math.cos(lean) * bend * t * t, G + h * .84 * t, z + Math.sin(lean) * bend * t * t];      // a palm: a trunk that leans a little, and fronds that hang over
+    for (let k = 0; k < n; k++) { const a = top(k / n), b = top((k + 1) / n), l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), g = new T.CylinderGeometry(h * .017, h * .021, l * 1.02, 8), way = new T.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(); put('Plants', 'palmtrunk', g, new T.Matrix4().compose(new T.Vector3(...a.map((v, i) => (v + b[i]) / 2)), new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), way), new T.Vector3(1, 1, 1))); }
+    const c = top(1), F = lot('Plants', 'fronds'); for (let k = 0; k < 15; k++) { const a = k * 2.4 + rnd() * .3, rise = k < 5 ? .62 : k < 10 ? .32 : .02, L = h * .4 * (.85 + .3 * rnd()), dir = [Math.cos(a), Math.sin(a)], side = [-dir[1], dir[0]], at = s => { const u = s * L; return [c[0] + dir[0] * u * (1 - .18 * s), c[1] + u * rise - s * s * L * .72, c[2] + dir[1] * u * (1 - .18 * s)]; };
+      for (let j = 0; j < 12; j++) { const s0 = .06 + j / 12 * .94, s1 = s0 + .055, p0 = at(s0), p1 = at(Math.min(1, s1)), w = L * .24 * Math.sin(Math.PI * Math.min(.97, .18 + s0 * .8)); for (const e of [-1, 1]) { const tip = at(Math.min(1.08, s0 + .16)).map((v, i) => v + (i === 0 ? side[0] : i === 2 ? side[1] : 0) * e * w - (i === 1 ? w * .45 : 0)); const f = facing(p0, p1, tip), m = Math.hypot(...f) || 1, up = f[1] < 0 ? -1 : 1; tri(F, p0, up > 0 ? p1 : tip, up > 0 ? tip : p1, f.map(v => v / m * up)); } } } }
+  for (const [x, d, h, tone] of O.flowers) { const r = M(h) * .45; blob('leaves', M(x), G + r * .7, M(d), r, .8, 1); for (let k = 0; k < 4; k++) { const a = k * 1.6 + tone; put('Plants', 'blooms' + tone, new T.OctahedronGeometry(r * .3), new T.Matrix4().makeTranslation(M(x) + Math.cos(a) * r * .6, G + r * (1.25 + .2 * rnd()), M(d) + Math.sin(a) * r * .6)); } }
+
+  const parts = [...lots.values()].filter(q => q.P.length).map(({ name, mat, P, N, U }) => { const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); return { name, mat, geo }; });
+  return { parts, mats };
+}
+// The pattern of a ground, of roof tiles or of a fence, as light and shade on its colour. Drawn in the page, so only the tour has it
+function groundPattern(T, kind, sharp) {
+  const size = { grass: 2.4, paving: 1.6, decking: 1.4, gravel: 1.2, concrete: 3, sand: 2, flowerbed: 1.2, rooftile: 1.2, pooltile: 1.2, planks: 1.2, leafy: 1 }[kind], n = 512, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = n;
+  let seed = 23; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, dots = (count, r, dark, light) => { for (let i = 0; i < count; i++) { const v = rnd(); g.fillStyle = v < .5 ? `rgba(30,30,20,${rnd() * dark})` : `rgba(255,255,240,${rnd() * light})`; const s = r * (.5 + rnd()); g.fillRect(rnd() * n, rnd() * n, s, s); } };
+  g.fillStyle = '#ececec'; g.fillRect(0, 0, n, n);
+  if (kind === 'grass') { for (let i = 0; i < 15000; i++) { const x = rnd() * n, y = rnd() * n, l = 4 + rnd() * 9; g.strokeStyle = rnd() < .55 ? `rgba(20,45,10,${.08 + rnd() * .22})` : `rgba(240,255,190,${.05 + rnd() * .2})`; g.lineWidth = 1 + rnd(); g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd() * 6 - 3, y - l); g.stroke(); } }
+  else if (kind === 'leafy') { for (let i = 0; i < 5200; i++) { const x = rnd() * n, y = rnd() * n, l = 5 + rnd() * 9; g.fillStyle = rnd() < .55 ? `rgba(12,30,8,${.1 + rnd() * .35})` : `rgba(235,255,190,${.06 + rnd() * .26})`; g.beginPath(); g.ellipse(x, y, l, l * .45, rnd() * 3.2, 0, 7); g.fill(); } }
+  else if (kind === 'paving') { dots(9000, 2, .12, .15); const w = n / 4, h = n / 4; for (let j = 0; j < 4; j++) for (let i = -1; i < 4; i++) { const x = i * w + (j % 2) * w / 2, t = rnd(); g.fillStyle = `rgba(${t < .5 ? '0,0,0' : '255,255,255'},${rnd() * .1})`; g.fillRect(x, j * h, w, h); g.strokeStyle = 'rgba(70,62,50,.5)'; g.lineWidth = 3; g.strokeRect(x, j * h, w, h); } }
+  else if (kind === 'decking' || kind === 'planks') { const rows = kind === 'planks' ? 8 : 10, h = n / rows; for (let j = 0; j < rows; j++) { g.fillStyle = `rgba(70,35,10,${rnd() * .22})`; g.fillRect(0, j * h, n, h); for (let i = 0; i < 16; i++) { const y = (j + rnd()) * h; g.strokeStyle = `rgba(60,30,10,${rnd() * .2})`; g.lineWidth = 1; g.beginPath(); g.moveTo(0, y); g.lineTo(n, y); g.stroke(); } if (kind === 'decking') { g.fillStyle = 'rgba(25,14,6,.8)'; g.fillRect(0, j * h, n, 4); } } }
+  else if (kind === 'rooftile') { const rows = 4, cols = 5, h = n / rows, w = n / cols; for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const x = i * w, t = g.createLinearGradient(x, 0, x + w, 0), k = .12 * rnd(); t.addColorStop(0, `rgba(0,0,0,${.42 + k})`); t.addColorStop(.28, `rgba(0,0,0,${.1 + k})`); t.addColorStop(.6, `rgba(255,255,255,${.12 - k * .5})`); t.addColorStop(1, `rgba(0,0,0,${.26 + k})`); g.fillStyle = t; g.fillRect(x, j * h, w, h); g.fillStyle = 'rgba(20,10,5,.55)'; g.fillRect(x, j * h + h - 7, w, 7); } }
+  else if (kind === 'pooltile') { for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { g.fillStyle = `rgba(0,40,60,${rnd() * .16})`; g.fillRect(i * n / 8, j * n / 8, n / 8, n / 8); g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 3; g.strokeRect(i * n / 8, j * n / 8, n / 8, n / 8); } }
+  else dots(kind === 'gravel' ? 9000 : kind === 'flowerbed' ? 14000 : 22000, kind === 'gravel' ? 9 : kind === 'flowerbed' ? 5 : 2, kind === 'gravel' ? .4 : .22, kind === 'gravel' ? .4 : .14);
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / size, 1 / size); t.anisotropy = sharp; return t;
+}
+// The outer faces of the walls of a floor get the finish of the outside: those that look out over the edge of the floor, or on a terrace. floor: as in the plan data
+function outerWalls(panels, floor, O) {
+  const inside = (r, x, y) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [a, b] = r[i], [e, f] = r[j]; if (b > y !== f > y && x < (e - a) * (y - b) / (f - b) + a) c = !c; } return c; };
+  for (const p of panels) if (p.mat === 'wall') { const n = [p.u[1] * p.v[2] - p.u[2] * p.v[1], p.u[0] * p.v[1] - p.u[1] * p.v[0]], l = Math.hypot(...n), flat = Math.abs(p.u[2] * p.v[0] - p.u[0] * p.v[2]); if (l < 1e-9 || flat > l) continue;
+    const x = (p.o[0] + (p.u[0] + p.v[0]) / 2) * 1000 + n[0] / l * 60, d = (p.o[2] + (p.u[2] + p.v[2]) / 2) * 1000 + n[1] / l * 60;
+    if (!inside(floor.outline, x, d) || O.open[floor.level]?.some(([outer]) => inside(outer, x, d))) p.mat = 'facade'; }
+}
+if (typeof module !== 'undefined') module.exports = { buildOutside, outerWalls };

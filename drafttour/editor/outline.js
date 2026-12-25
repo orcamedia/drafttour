@@ -357,7 +357,7 @@ function settleOutline(id){
   if(dx||dy){
     const starts=models.map((_,i)=>startOf(i));
     models=models.map((m,i)=>movedModel({...m,start:starts[i]},dx,dy));
-    all=all.floors?{...all,...(all.start?{start:movedStart(all.start,dx,dy)}:{}),floors:all.floors.map(f=>movedPlan(f,dx,dy))}:movedPlan(all,dx,dy);
+    all=all.floors?{...all,...(all.start?{start:movedStart(all.start,dx,dy)}:{}),...(all.outside?{outside:movedOutside(all.outside,dx,dy)}:{}),floors:all.floors.map(f=>movedPlan(f,dx,dy))}:movedPlan(all,dx,dy);
     cx+=dx;cy+=dy;
   }
   show();
@@ -423,6 +423,7 @@ function movedPlan(level,dx,dy){
     return {...o,[key]:o[key].map(v=>v+along),line:o.line+side,...(o.from===undefined?{}:{from:move(o.from)})};
   });
   if(level.start) out.start=movedStart(level.start,dx,dy);
+  if(level.outside) out.outside=movedOutside(level.outside,dx,dy);
   if(level.reference){
     const {mm_per_px:k,origin_px:[i,j]}=level.reference;
     out.reference={...level.reference,origin_px:[i-dx/k,j-dy/k]};

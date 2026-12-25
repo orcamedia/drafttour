@@ -25,7 +25,7 @@ def three_script():
 
 
 def viewer_scripts():
-    files = ('scene.js', 'finishes.js', 'things.js', 'doors.js', 'mobile.js', 'vr.js', 'quality.js', 'mirrors.js', 'person.js', 'app.js', 'review.js')
+    files = ('scene.js', 'finishes.js', 'things.js', 'doors.js', 'mobile.js', 'vr.js', 'quality.js', 'mirrors.js', 'person.js', 'outside.js', 'app.js', 'review.js')
     return {'three.min.js': three_script(), 'daylight.js': daylight(),
             **{f: (VIEWER / f).read_text(encoding='utf-8') for f in files}}
 
@@ -44,7 +44,8 @@ def template():
 def whole(m):
     """Everything the page needs: what the floors share, then each floor."""
     e = [f.extent for f in m.floors]
-    return dict(name=m.name, accent=m.accent, sun=m.sun, lighting=m.lighting, tour=m.tour, start=m.start, X=max(f.width for f in m.floors), Y=max(f.depth for f in m.floors),
+    around = {'outside': m.outside.data} if getattr(m, 'outside', None) else {}      # only in plans that have it, so that other pages stay as they are
+    return dict(**around, name=m.name, accent=m.accent, sun=m.sun, lighting=m.lighting, tour=m.tour, start=m.start, X=max(f.width for f in m.floors), Y=max(f.depth for f in m.floors),
                 extent=[min(q[0] for q in e), min(q[1] for q in e), max(q[2] for q in e), max(q[3] for q in e)], floors=[data(f, m.floors) for f in m.floors])
 
 
@@ -107,6 +108,7 @@ def write(m, out, light=None, review=False):
     if other: h += '. Other ceilings: ' + ', '.join(other)
     sky = [r.name for f in m.floors for r in f.rooms if r.sky]
     if sky: h += '. Open to the sky: ' + ', '.join(sky)
+    if getattr(m, 'outside', None) and m.outside.data['roof']: h += f". The roof reaches {m.outside.data['roof']['top'] + m.outside.data['drop']} mm ({ft_in(m.outside.data['roof']['top'] + m.outside.data['drop'])}) above the ground"
     notes = ['Dimension lines show the sizes written on the floor plan. Sizes marked ~ were scaled from its image.',
              f'This model uses a {h}. Heights, colours, finishes and sunlight are assumed unless the plan gives them.', *m.notes]
     words = dict(NAME=html.escape(m.name), AREA=html.escape(area), ACCENT=m.accent, ACCENT_DARK=m.accent_dark,

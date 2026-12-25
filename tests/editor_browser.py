@@ -281,6 +281,122 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_outside(self):
+        """The dialog Outside: the roof, the ground, a pool, a plant, a fence with a gate. What it saves builds, moves and mirrors with the building."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            browser = launch(runtime)
+            errors = []
+            def studio(source):
+                m, html = model.load(root / source), Path(folder) / 'editor.html'
+                editor.write(m, html)
+                page = browser.new_page(viewport=dict(width=1280, height=900))
+                page.on('pageerror', lambda e: errors.append(str(e)))
+                page.goto(html.as_uri())
+                return m, page
+            def built(page):
+                made = Path(folder) / 'plan.yaml'; made.write_text(page.evaluate('yaml()'), encoding='utf-8')
+                return model.load(made)
+            m, page = studio('projects/_starter/plan.yaml')
+            before = page.evaluate('yaml()')
+            expect(page.locator('#outsideBadge')).to_have_text('Off')
+            page.click('#openOutside'); page.click('#ouSave')
+            self.assertEqual(page.evaluate('yaml()'), before)            # opened and saved: nothing changes
+            page.click('#openOutside'); page.check('#ouOn')
+            page.locator('#ouBoard').scroll_into_view_if_needed()
+            spot = lambda x, d: page.evaluate('([x,d])=>{const p=new DOMPoint(x,d).matrixTransform($("ouBoard").getScreenCTM());return [p.x,p.y];}', [x, d])
+            tap = lambda x, d: page.mouse.click(*spot(x, d))
+            def drag(a, b):
+                a, b = spot(*a), spot(*b); page.mouse.move(*a); page.mouse.down(); page.mouse.move(*b, steps=5); page.mouse.up()
+            wide, deep = m.width, m.depth
+            page.click('#ouDraw-pool'); drag((500, deep + 1500), (4500, deep + 4000))
+            page.select_option('#ouForm', 'kidney'); page.fill('#ouDepth', '1800'); page.press('#ouDepth', 'Tab'); page.fill('#ouShallow', '900'); page.fill('#ouName', 'Plunge pool'); page.press('#ouName', 'Tab')
+            page.click('#ouDraw-area'); page.select_option('#ouNew', 'decking'); drag((5500, deep + 500), (7500, deep + 3000))
+            page.click('#ouDraw-plant'); page.select_option('#ouNew', 'palm'); tap(-3000, 1000)
+            page.fill('#ouHigh', '99999'); expect(page.locator('#ouWrong')).to_contain_text('The height is from')
+            self.assertTrue(page.is_disabled('#ouSave'))
+            page.fill('#ouHigh', '5000'); page.press('#ouHigh', 'Tab')
+            page.select_option('#ouFence', 'timber'); page.click('#ouDraw-gate'); tap(-6000, 3000)
+            page.click('#ouDraw-plant'); tap(2000, 2000)                 # in the building
+            expect(page.locator('#ouWrong')).to_contain_text('stands in the building')
+            page.click('#ouUndo'); expect(page.locator('#ouWrong')).to_have_text('')
+            page.select_option('#ouRoof', 'gable'); page.fill('#ouPitch', '30'); page.press('#ouPitch', 'Tab')
+            page.check('#ouWallsOn'); page.select_option('#ouWallsKind', 'wood')
+            drag((2500, deep + 2700), (2500, deep + 3200))               # the pool as a whole
+            page.click('#ouSave')
+            o = page.evaluate('all.outside')
+            self.assertEqual(({k: o['roof'][k] for k in ('type', 'pitch')}, o['walls']['kind'], o['fence']['type'], len(o['fence']['gates'])), (dict(type='gable', pitch=30), 'wood', 'timber', 1))
+            pool = o['pools'][0]
+            self.assertEqual({k: pool[k] for k in ('name', 'form', 'depth', 'shallow')}, dict(name='Plunge pool', form='kidney', depth=1800, shallow=900))
+            self.assertTrue(abs(pool['at'][1] - deep - 2000) <= 200 and abs(pool['at'][0] - 500) <= 200, pool)
+            self.assertEqual([o['areas'][0]['type'], o['plants'][0]['type'], o['plants'][0]['height']], ['decking', 'palm', 5000])
+            expect(page.locator('#outsideBadge')).to_have_text('Gable roof · Pool')
+            got = built(page)
+            self.assertEqual([p['name'] for p in got.outside.places], ['Garden', 'Plunge pool'])
+
+            page.evaluate("()=>{edit(()=>{plan.outline=plan.outline.map(([x,y])=>[x===0?-500:x,y]);});settleOutline('edge-0');}")      # the building grows to the left: the garden stays where it is around it
+            self.assertEqual(page.evaluate('all.outside.pools[0].at[0]'), pool['at'][0] + 500)
+            page.click('#undo'); page.evaluate('mirrorFloor(0)'); page.wait_for_function('all.outside.plants[0].at[0]>0')
+            self.assertEqual(page.evaluate('all.outside.plants[0].at[0]'), wide - o['plants'][0]['at'][0])
+            self.assertEqual(page.evaluate('all.outside.pools[0].deep'), 'left')
+            built(page)
+            page.click('#openOutside'); page.uncheck('#ouOn'); page.click('#ouSave')
+            self.assertFalse(page.evaluate("'outside' in all"))
+            page.close()
+
+            m, page = studio('examples/garden-house.yaml')              # what is there opens as it is, and its places are stops of the tour
+            before = page.evaluate('yaml()')
+            page.click('#openOutside'); page.click('#ouSave')
+            self.assertEqual([page.evaluate('yaml()') == before, page.is_disabled('#undo')], [True, True])
+            self.assertEqual(page.evaluate('tourStops()'), m.tour)
+            page.evaluate("()=>{edit(()=>{all.tour=['Kitchen','Pool'];});}")
+            page.click('#openOutside'); page.locator('#ouBoard').scroll_into_view_if_needed(); tap(11500, 14500); page.keyboard.press('Delete'); page.click('#ouSave')
+            self.assertEqual(page.evaluate('all.tour'), ['Kitchen'])
+            self.assertNotIn('pools', page.evaluate('all.outside'))
+            built(page)
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_outside_in_the_tour(self):
+        """The view from outside, and a walk through the door into the garden and back in. The ground lies lower than the floor, and the roof is on while one stands out there."""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            raw = dict(name='Hut', ceiling=2600, outline=[[0, 0], [8000, 0], [8000, 5000], [0, 5000]], walls=[[0, 0, 8000, 200], [0, 4800, 8000, 5000], [0, 0, 200, 5000], [7800, 0, 8000, 5000]],
+                       doors=[dict(at=[3500, 4800, 4500, 5000], swing='up', hinge='left', outside=True)], rooms=[dict(name='Room', rects=[[200, 200, 7800, 4800]])], start=dict(at=[4000, 3300], look=[4000, 9000]),
+                       outside=dict(drop=300, roof=dict(type='hip'), pools=[dict(at=[500, 9500, 7500, 11500])], plot=[-3000, -3000, 11000, 14000]))
+            m = model.parse(raw, Path(folder) / 'plan.yaml'); page_file = Path(folder) / 'tour.html'; web.write(m, page_file)
+            self.assertEqual((m.warnings, m.tour), ([], ['Room', 'Garden', 'Pool']))
+            browser, errors = launch(runtime, drawn=True), []
+            page = browser.new_page(viewport=dict(width=1000, height=700)); page.on('pageerror', lambda e: errors.append(str(e)))
+            page.goto(page_file.as_uri()); page.wait_for_function("window.__kit && !document.getElementById('say').textContent.includes('Loading')", timeout=30000)
+            page.click('#mOut')
+            expect(page.locator('#mOut')).to_have_attribute('aria-pressed', 'true')
+            expect(page.locator('#bMeas')).to_be_hidden()
+            page.wait_for_timeout(900)
+            seen = [e.inner_text() for e in page.locator('#labels > *:visible').all()] if page.locator('#labels').count() else None
+            if seen is not None: self.assertEqual(sorted(seen), ['Garden', 'Pool'])
+            page.click('#mWalk', timeout=30000); page.wait_for_timeout(300)
+            self.assertEqual((page.evaluate('__kit.inRoom()'), round(page.evaluate('__kit.eye()'), 2)), ('Room', 1.6))
+            page.keyboard.press('e')                             # the door starts closed
+            page.wait_for_timeout(1200); page.keyboard.down('w')
+            try: page.wait_for_function('__kit.at()[1]>8000', timeout=30000)
+            finally: page.keyboard.up('w')
+            page.wait_for_timeout(900)
+            self.assertEqual(page.evaluate('__kit.inRoom()') in ('Garden', 'Pool'), True)
+            self.assertAlmostEqual(page.evaluate('__kit.eye()'), 1.3, delta=.02)
+            page.keyboard.down('w'); page.wait_for_timeout(2500); page.keyboard.up('w')       # the pool is in the way
+            self.assertLess(page.evaluate('__kit.at()')[1], 9500)
+            page.keyboard.down('s')
+            try: page.wait_for_function('__kit.at()[1]<4200', timeout=30000)
+            finally: page.keyboard.up('s')
+            page.wait_for_timeout(900)
+            self.assertAlmostEqual(page.evaluate('__kit.eye()'), 1.6, delta=.02)
+            self.assertEqual(page.evaluate('__kit.tour()')['bad'], [])
+            page.close()
+            web.write(model.parse({k: v for k, v in raw.items() if k != 'outside'}, Path(folder) / 'plan.yaml'), page_file)       # without the setting the button is not there
+            page = browser.new_page(); page.goto(page_file.as_uri()); expect(page.locator('#mWalk')).to_be_visible(); expect(page.locator('#mOut')).to_be_hidden()
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_curved_walls(self):
         """A wall is curved, dragged, typed, turned over and made straight. Rooms and finishes follow as the build draws them."""
         root = Path(__file__).resolve().parents[1]

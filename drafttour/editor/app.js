@@ -247,6 +247,7 @@ function refresh(){
   $('designBadge').textContent=designName;
   costSummary();
   salesSummary();
+  outsideSummary();
   syncShapes();
   settleWallFinishes();
   settleDoors();
@@ -565,7 +566,7 @@ function planYaml(){
     if(all[key]) fields[key]=key+': '+JSON.stringify(all[key])+'\n';
     else delete fields[key];
   }
-  for(const key of ['name','date','brand','notes','tour','doors_open','north','sales_plan','schema']){
+  for(const key of ['name','date','brand','notes','tour','doors_open','north','sales_plan','outside','schema']){
     if(JSON.stringify(raw[key])===JSON.stringify(all[key])) continue;
     if(all[key]===undefined) delete fields[key];
     else fields[key]=key+':'+(key==='notes'?'\n'+all.notes.map(n=>'  - '+JSON.stringify(n)).join('\n'):' '+JSON.stringify(all[key]))+'\n';
@@ -957,6 +958,7 @@ setupDirect();
 setupComments();
 setupPricing();
 setupSales();
+setupOutside();
 setupLighting();
 setupMaterials();
 setupFurniture();

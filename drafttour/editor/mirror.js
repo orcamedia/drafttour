@@ -132,6 +132,7 @@ function mirroredPlan(level,m){
   each('wall_finishes',o=>({...o,...(o.line?{line:m.line(o.line)}:{}),...turns(o,'face'),...mirroredRotation(o),...(o.corners?{corners:Array.isArray(o.corners)?o.corners.map(otherSide):otherSide(o.corners)}:{})}));
   if(level.finishes) out.finishes=Object.fromEntries(Object.entries(level.finishes).map(([name,f])=>[name,{...f,...mirroredRotation(f)}]));
   if(level.start) out.start=mirroredStart(level.start,m);
+  if(level.outside) out.outside=mirroredOutside(level.outside,m);
   if(level.context) out.context=Object.fromEntries(Object.entries(level.context).map(([key,list])=>[key,(list||[]).map(v=>{
     if(key!=='arcs') return key==='rects'?m.box(v):m.line(v);
     const turn=a=>((m.k?0:180)-a+720)%360;
@@ -200,7 +201,7 @@ async function mirrorFloor(k,every=true){
     }), bases=models.map((b,i)=>touched(i)?mirroredModel(b,m):b);
     const rebuilt=all.floors?rebuildLevels(next,bases):bases;
     remember();
-    all=all.floors?{...all,floors:next,...(all.start&&touched(0)?{start:mirroredStart(all.start,m)}:{})}:next[0];
+    all=all.floors?{...all,floors:next,...(all.start&&touched(0)?{start:mirroredStart(all.start,m)}:{}),...(all.outside&&!one?{outside:mirroredOutside(all.outside,m)}:{})}:next[0];
     models=rebuilt;selected='';picked=[];pickedAs=null;tracing=false;firstPoint=null;
     show();
     const apart=one&&(levels.some(l=>l.lifts?.length)||levels[at].stairs?.length||levels[at-1]?.stairs?.length);

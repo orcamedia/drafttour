@@ -37,7 +37,7 @@ function tourGlb(T, plan, kit) {
   const called = (n, floor) => { const own = /^rf(\d+)$/.exec(n); if (own) return `floor of ${floor.rooms[+own[1]].name}`; const wall = /^wf(\d+)(f?)$/.exec(n), drape = /^drape(\d+)$/.exec(n); return wall ? `wall finish ${+wall[1] + 1}${wall[2] ? ' raised' : ''}` : drape ? `curtain ${+drape[1] + 1}` : NAMES[n] || n; };
   // what a surface of the scene is made of: [material, how a point of it lies on the picture, or nothing]. A finish of the level or of one wall goes first, as in the tour
   const surfaces = (floor, MATS) => { const known = new Map(); return n => { if (known.has(n)) return known.get(n);
-    const d = MATS[n] || { outside: { c: '#cfc8bc' }, under: { c: '#a9a297' } }[n] || {}, wall = /^wf(\d+)$/.exec(n), own = /^rf(\d+)$/.exec(n), s = floor.finishes?.[n] || (own && floor.rooms[+own[1]].finish) || (wall && floor.wallFinishes?.[+wall[1]]?.finish) || null; let out;
+    const d = MATS[n] || { outside: { c: '#cfc8bc' }, under: { c: '#a9a297' } }[n] || {}, wall = /^wf(\d+)$/.exec(n), own = /^rf(\d+)$/.exec(n), s = (n === 'facade' && plan.outside.walls) || floor.finishes?.[n] || (own && floor.rooms[+own[1]].finish) || (wall && floor.wallFinishes?.[+wall[1]]?.finish) || null; let out;
     if (n === 'glass') out = [material({ name: 'glass', pbrMetallicRoughness: { baseColorFactor: [...linear('#edf8ff'), .22], roughnessFactor: .05, metallicFactor: 0 }, alphaMode: 'BLEND', doubleSided: true })];
     else if (n === 'lamp') out = [material({ name: 'lamp', pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], roughnessFactor: .75, metallicFactor: 0 }, emissiveFactor: linear('#fff1d9'), doubleSided: true })];
     else if (!s) out = [material({ name: called(n, floor), pbrMetallicRoughness: { baseColorFactor: [...linear(d.c), d.clear || 1], roughnessFactor: d.r ?? .95, metallicFactor: d.m || 0 }, ...(d.clear && { alphaMode: 'BLEND' }), ...((d.two || d.clear) && { doubleSided: true }) })];
@@ -102,11 +102,12 @@ function tourGlb(T, plan, kit) {
       node(top, one ? title() : plain(list[0].name), { mesh: meshes.get(key), matrix: matrix.toArray().map(v => +v.toFixed(6)) }); } };
 
   // ---------- the levels
+  const O = plan.outside && kit.outside ? plan.outside : null;
   plan.floors.forEach((floor, level) => { const M = v => v / 1000, home = node(0, floor.title || 'Level ' + (level + 1), floor.y ? { translation: [0, M(floor.y), 0] } : {});
     const walls = solid(), glass = solid(), ground = solid(), ceiling = solid();
     // The scene as the tour builds it, and the same without furniture: the shell. The pieces between are the furniture that the scene draws itself
     const rails = kit.ownItems([], floor.doors, floor.doorH, floor.palette), own = (floor.items || []).map(item => kit.ownItems([item], [], 0, floor.palette));
-    const built = items => kit.build(T, { ...floor, items: [...items, ...rails] }), shell = built([]), whole = built(own.flat()), of = surfaces(floor, whole.MATS);
+    const built = items => kit.build(T, { ...floor, items: [...items, ...rails] }), shell = built([]), whole = built(own.flat()); if (O?.walls) { kit.outside.outerWalls(shell.panels, floor, O); whole.MATS.facade = whole.MATS.wall; } const of = surfaces(floor, whole.MATS);
     pour(shell, of, (p, clear) => p.g === 'ceil' ? ceiling : p.g === 'slab' ? ground : clear ? glass : walls);
     for (const part of floor.floor || []) sheet(ground, of('floor'), part, 0, 1);
     for (const part of floor.slab?.polys || []) sheet(ground, of('outside'), part, -.012, 1);
@@ -130,6 +131,12 @@ function tourGlb(T, plan, kit) {
       const end = same ? at.map((v, j) => v + n[j]) : sizes(built(own.slice(0, k + 1).flat())).map((v, j) => first[j] + v - bare[j]), move = [M(item.x), 0, M(item.d)], made = solid(move);
       pour(Object.fromEntries(LISTS.map((l, j) => [l, whole[l].slice(at[j], end[j])])), of, () => made); at = end;
       if (!made.empty()) node(under(), title(), { mesh: made.done(title()), translation: move }); }); });
+
+  // ---------- what lies around the building: the roof, the garden, the pools, each an object that can be hidden. In the same colours as in the tour, without their patterns
+  if (O) { const { parts, mats } = kit.outside.buildOutside(T, O), objects = new Map(), made = {}, home = node(0, 'Outside'); mats.outerwall.c = O.walls?.color || kit.build(T, { ...plan.floors[0], items: [] }).MATS.wall.c;
+    const look = n => made[n] ||= (() => { const d = mats[n]; return [material({ name: n.replace(/^ground_([a-z]+).*/, '$1').replace(/^(outer)(wall)$/, '$1 $2'), pbrMetallicRoughness: { baseColorFactor: [...linear(d.c), d.clear || 1], roughnessFactor: d.r, metallicFactor: 0 }, ...(d.clear && { alphaMode: 'BLEND' }), ...((d.two || d.clear) && { doubleSided: true }) })]; })();
+    for (const { name, mat, geo } of parts) { if (!objects.has(name)) objects.set(name, solid()); shaped(objects.get(name), look(mat), geo); }
+    for (const [name, made] of objects) { const mesh = made.done(name); if (mesh >= 0) node(home, name, { mesh }); } }
 
   const pack = (files = []) => { const out = { ...doc, bufferViews: doc.bufferViews.slice(), images: [] }, tail = []; let end = size;
     pictures.forEach((spec, i) => { const f = files[i]; if (!f) return out.images.push({ extras: spec.src ? {} : spec });

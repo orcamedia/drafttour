@@ -15,8 +15,8 @@ const tourStand=room=>room.stand||roomCentre(room);
 function tourLook(room,at=tourStand(room)){
   return room.look||roomRings(room)[0].reduce((far,p)=>gapOf(p,at)>gapOf(far,at)?p:far);
 }
-// The rooms that the tour stops in, in its order: every room, unless the plan lists them.
-const tourNames=()=>(all.floors||[all]).flatMap(level=>level.rooms.map(r=>String(r.name)));
+// The rooms that the tour stops in, in its order: every room and then the garden and the pools, unless the plan lists them.
+const tourNames=()=>[...(all.floors||[all]).flatMap(level=>level.rooms.map(r=>String(r.name))),...outsideNames()];
 function tourStops(){
   const names=tourNames(), listed=(all.tour||[]).map(String).filter(n=>names.includes(n));
   return listed.length?listed:names;

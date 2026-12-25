@@ -231,7 +231,7 @@ function roomFields(room){
 function renameRoom(i,name){
   const room=plan.rooms[i], was=String(room.name), {short,label,...rest}=room, next={...rest,name,...(label===undefined||label?{}:{label})};
   if(!name) return 'Give the room a name';
-  if((all.floors||[all]).some((f,n)=>f.rooms.some((r,j)=>(n!==floor||j!==i)&&String(r.name)===name))) return 'Another room is called '+name+' · Each room needs its own name';
+  if((all.floors||[all]).some((f,n)=>f.rooms.some((r,j)=>(n!==floor||j!==i)&&String(r.name)===name))||outsideNames().includes(name)) return 'Another room is called '+name+' · Each room needs its own name';
   const at=roomCentre(room);
   if(String(roomCentre(next))!==String(at)) next.pin=at.map(Math.round); // the build chose where its name goes: it stays there
   plan.rooms[i]=next;
