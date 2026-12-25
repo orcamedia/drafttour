@@ -368,7 +368,7 @@ function setupWallFinishes(){
 let wallFinishSeen=null;
 function settleWallFinishes(){
   const was=wallFinishSeen, text=JSON.stringify(plan.walls);
-  wallFinishSeen={text,walls:structuredClone(plan.walls)};
+  wallFinishSeen={text,walls:structuredClone(plan.walls),ids:plan.walls.map(w=>w.id)};
   if(!was||was.text===text||!plan.wall_finishes?.length) return;
   plan.wall_finishes.forEach((f,i)=>{
     const room=plan.rooms.find(r=>String(r.name)===String(f.room));
@@ -377,7 +377,7 @@ function settleWallFinishes(){
     if(k===null) return;
     const at=f.line[k], lo=Math.min(f.line[1-k],f.line[3-k]), hi=Math.max(f.line[1-k],f.line[3-k]), centre=roomCentre(room)[k];
     for(const [n,old] of was.walls.entries()){
-      const next=plan.walls[n];
+      const next=was.ids[n]===undefined?was.walls.length===plan.walls.length&&plan.walls[n]:plan.walls.find(w=>w.id===was.ids[n]); // the same wall: one that was deleted moves the others up in the list
       if(!Array.isArray(old)||!Array.isArray(next)||String(old)===String(next)||old[1-k]>=hi||old[3-k]<=lo) continue;
       const face=centre<(old[k]+old[k+2])/2?k:k+2, slide=next[1-k]-old[1-k], moved=f.line.slice();   // the face that the room sees
       if(Math.abs(old[face]-at)>WALL_FINISH.near) continue;

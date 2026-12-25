@@ -37,7 +37,7 @@ function oneHanded(name){
   }
   let off=0;
   for(let i=0;i<n;i++) for(let j=0;j<n;j++) off+=Math.abs(tops[i*n+j]-tops[i*n+n-1-j]);
-  return handOf[name]=off/n/n>.12;
+  return handOf[name]=off/n/n>(DATA.catalog[name]?.group==='Lighting'?.08:.12); // the arms of a lamp are thin
 }
 // The other hand of a piece of furniture, wherever it stands.
 function otherHand(item){
@@ -50,13 +50,23 @@ function otherHand(item){
     return out;
   }
   if(item.flipped) delete out.flipped;
-  else if(typeof item.model==='string'&&item.type!=='decor'&&oneHanded(item.model)) out.flipped=true; // decor has pictures and letters on it, and nobody makes a kettle for each hand
+  else if(typeof item.model==='string'&&(item.type!=='decor'||DATA.catalog[item.model]?.group==='Lighting')&&oneHanded(item.model)) out.flipped=true; // other decor has pictures and letters on it, and nobody makes a kettle for each hand
   if(item.drawers) out.drawers=otherSide(item.drawers);
   if(item.type==='shower'&&!item.model){
     if(item.glass) out.glass=Array.isArray(item.glass)?item.glass.map(otherSide):otherSide(item.glass);
     if([item.glass??'front'].flat().includes('front')){if((item.opening||'right')==='right') out.opening='left';else delete out.opening;}
   }
   return out;
+}
+// A corner sofa as the drawings show it, the same as corner_sofa in symbols.py. Nothing for other furniture.
+function cornerSofa(item,w,l){
+  const side=item.type==='sofa'&&DATA.catalog[item.model]?.long;
+  if(!side) return null;
+  const k=(side==='right')!==!!item.flipped?1:-1, c=w/2-.36*w, y=-.1*l, r=Math.min(90,.15*w,.15*l), at=(u,v)=>tenth(k*u)+' '+tenth(-v), n=Math.max(1,Math.round((c+w/2-172)/700));
+  const round=(u,v)=>`A${tenth(r)} ${tenth(r)} 0 0 ${k>0?0:1} ${at(u,v)}`, line=(p,q,u,v)=>'M'+at(p,q)+'L'+at(u,v);
+  return {svg:'M'+at(-w/2+r,y)+'L'+at(c,y)+'L'+at(c,-l/2+r)+round(c+r,-l/2)+'L'+at(w/2-r,-l/2)+round(w/2,-l/2+r)+'L'+at(w/2,l/2-r)+round(w/2-r,l/2)+'L'+at(-w/2+r,l/2)+round(-w/2,l/2-r)+'L'+at(-w/2,y+r)+round(-w/2+r,y),
+    detail:line(-w/2+172,y,-w/2+172,l/2)+line(w/2-172,y,w/2-172,l/2)+line(w/2-172,y,w/2,y)+line(-w/2+172,l/2-175,w/2-172,l/2-175)+
+      Array.from({length:n},(_,i)=>c+(-w/2+172-c)*i/n).map(x=>line(x,y,x,l/2-175)).join('')};
 }
 // ---------- one object of a plan
 function mirroredOpening(o,key,m){
@@ -98,12 +108,17 @@ function mirroredPlan(level,m){
     return s;
   });
   for(const key of ['labels','services']) each(key,o=>({...o,...(o.at?{at:m.at(o.at)}:{}),...(o.line?{line:m.line(o.line)}:{}),...(key==='labels'&&o.to?{to:m.point(o.to)}:{})}));
-  each('fittings',o=>mirroredFitting(o,m));
+  each('fittings',o=>{
+    const f=mirroredFitting(o,m);
+    if(o.type==='track'&&(o.line[0]===o.line[2]?1:0)===m.k){if(o.flipped) delete f.flipped;else f.flipped=true;} // each spot is beside its light, on the other side now
+    return f;
+  });
   each('cladding',points=>points.map(m.point));
   each('railings',o=>({...o,...(o.line?{line:m.line(o.line)}:{}),...(o.path?{path:o.path.map(m.point)}:{})}));
   each('rooms',r=>{
     const c=r.ceiling, sloped=c&&typeof c==='object';
     return {...r,...(r.rects?{rects:r.rects.map(m.box)}:{}),...(r.shape?{shape:r.shape.map(m.point)}:{}),...(sloped?{ceiling:{...c,...turns(c,'rise'),...(c.over?{over:m.box(c.over)}:{})}}:{}),
+      ...(floorFinish(r)?{floor:{...r.floor,...mirroredRotation(r.floor)}}:{}),
       ...Object.fromEntries(['pin','stand','look'].filter(n=>r[n]).map(n=>[n,m.point(r[n])])),...movedCamera(r,m.point)};
   });
   const [x0,y0,x1,y1]=bounds(level.outline);

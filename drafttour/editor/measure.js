@@ -220,10 +220,11 @@ function syncMeasure(o){
 }
 // The name of a room, the short one the tour shows where space is tight, and its floor.
 function roomFields(room){
-  const now=room.floor||'', option=(v,text)=>'<option value="'+escapeText(v)+'"'+(v===now?' selected':'')+'>'+escapeText(text)+'</option>';
+  const own=floorFinish(room), now=own?'own':room.floor||'', option=(v,text)=>'<option value="'+escapeText(v)+'"'+(v===now?' selected':'')+'>'+escapeText(text)+'</option>';
   return '<label>Name<input id="r-name" maxlength="60" value="'+escapeText(room.name)+'"></label>'+
     '<label>Short name<input id="r-short" maxlength="24" placeholder="Optional, for tight spaces" value="'+escapeText(room.short||'')+'"></label>'+
-    '<label>Floor<select id="r-floor">'+option('','As the rest of this floor')+option('tile','Tiles')+(now&&now!=='tile'?option(now,title(String(now))):'')+'</select></label>';
+    '<label>Floor<select id="r-floor">'+option('','As the rest of this floor')+option('tile','Tiles')+(own?option('own','Its own: '+finishName(own)):now&&now!=='tile'?option(now,title(String(now))):'')+'</select></label>'+
+    '<button id="r-finish">'+(own?'Change the finish of this floor':'Choose a finish for this floor')+'</button>';
 }
 // A room under a new name. The tour visits it under that name, and a short name or drawing label written for the
 // old one goes: a label left empty to keep the name off the drawing stays. Returns what is wrong, or nothing.
@@ -260,6 +261,7 @@ function wireRoom(o){
     const {short,...rest}=room();
     plan.rooms[o.i]=text('r-short')?{...room(),short:text('r-short')}:rest;
   },()=>room().short?room().name+' is '+room().short+' where space is tight':room().name+' has no short name');
+  $('r-finish').onclick=()=>showMaterials(true,String(room().name));
   $('r-floor').onchange=()=>change(()=>{
     const {floor:had,...rest}=room(), kind=$('r-floor').value;
     plan.rooms[o.i]=kind?{...room(),floor:kind}:rest;
@@ -318,6 +320,7 @@ function measureFields(o){
     plan.rooms[q.i]=updateRoom(q.room,[...q.room.rects,extra]);
     $('hint').textContent='Drag the new part into position';
   });
+  if(o.dim) dimensionSets(o);
   if(!o.room || o.room.rects.length>1) $('remove').onclick=()=>edit(()=>{
     const q=current();
     if(q.room){
@@ -390,6 +393,7 @@ function layerHint(){
   if(layer==='wallfinish') return 'Select a finish to change it · Drag its ends along the wall';
   if(layer==='railings') return 'Select a balcony or a railing to change it · Drag the ends of a railing you drew';
   if(layer==='structure') return 'Select a shape to change it · Drag it, or drag its handles';
+  if(wallView) return wallHint;
   if(walking&&layer==='objects') return walkHint;
   return layer==='outline'?'Drag an edge or a corner of the building':layer==='rooms'?roomHint():
     layer==='dimensions'?'Drag a line or a note to move it, or an endpoint to change a length':
@@ -439,8 +443,8 @@ function measureOverlay(){
       const {drawn:[p,q],ends:[r,s],along}=between(o.dim), tilt=Math.atan(along[1]/along[0])*180/Math.PI;
       svg=`<path d="M${r}L${p}M${s}L${q}" stroke="${color}" opacity=".45" stroke-width="${px}" pointer-events="none"/>
         <path d="M${p}L${q}" stroke="transparent" stroke-width="${16*px}"/>
-        <path d="M${p}L${q}" stroke="${color}" stroke-width="${px*(active?3:1.5)}"/>`;
-      svg+=`<g transform="translate(${(p[0]+q[0])/2} ${(p[1]+q[1])/2}) rotate(${tilt})">${note(0,-5*px,rulerLength(o.dim.mm)+(o.dim.suffix||''))}</g>`;
+        <path d="M${p}L${q}" stroke="${color}" stroke-width="${px*(active?3:1.5)}"${dimensionDash(o.dim,px)}/>`;
+      svg+=`<g transform="translate(${(p[0]+q[0])/2} ${(p[1]+q[1])/2}) rotate(${tilt})">${note(0,-5*px,rulerLength(o.dim.mm)+dimensionMark(o.dim))}</g>`;
       for(const [k,[u,v]] of [p,q].entries()) svg+=active?handle(u,v,k,'move'):`<circle cx="${u}" cy="${v}" r="${3*px}" fill="${color}"/>`;
     }else{
       const dim=o.dim,[a,b]=dim[dimAxis(dim)],line=dim.line,all=bounds(M.outline),near=dim.down?0:1,edge=dim.from??all[line>all[near+2]?near+2:near];
@@ -449,9 +453,9 @@ function measureOverlay(){
       const first=pos(a,line),last=pos(b,line);
       svg=`<path d="M${pos(a,from[0])}L${first}M${pos(b,from[1])}L${last}" stroke="${color}" opacity=".45" stroke-width="${px}" pointer-events="none"/>
         <path d="M${first}L${last}" stroke="transparent" stroke-width="${16*px}"/>
-        <path d="M${first}L${last}" stroke="${color}" stroke-width="${px*(active?3:1.5)}"/>`;
+        <path d="M${first}L${last}" stroke="${color}" stroke-width="${px*(active?3:1.5)}"${dimensionDash(dim,px)}/>`;
       const [x,y]=pos((a+b)/2,line);
-      svg+=`<g transform="translate(${x} ${y}) rotate(${dim.down?-90:0})">${note(0,-5*px,rulerLength(dim.mm)+(dim.suffix||''))}</g>`;
+      svg+=`<g transform="translate(${x} ${y}) rotate(${dim.down?-90:0})">${note(0,-5*px,rulerLength(dim.mm)+dimensionMark(dim))}</g>`;
       for(const [k,[u,v]] of [first,last].entries()){
         svg+=active?handle(u,v,k,dim.down?'ns-resize':'ew-resize'):`<circle cx="${u}" cy="${v}" r="${3*px}" fill="${color}"/>`;
       }

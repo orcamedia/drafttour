@@ -66,7 +66,7 @@ function setupBuild(){
   $('closeBuild').onclick=()=>dialog.close();
   $('buildFiles').onclick=async()=>{
     await saveSettled();
-    if(busy||drag||dialog.open) return;
+    if(busy||dragging()||dialog.open) return;
     if(walking) stopSteps();
     // The files always belong to the saved plan. An example becomes a project of your own first.
     if((copies()?DATA.studio.example||unsaved():unsaved())&&!await savePlan()) return;

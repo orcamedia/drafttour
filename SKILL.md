@@ -76,12 +76,15 @@ it is the reference for the format. Replace the example's contents, do not add t
 - A box with a cross through it, often marked LIFT or ELEVATOR, is a lift: `lifts` on the lowest floor it serves, `at` the outside
   of its shaft and `door` the side it opens on. Leave its walls and door out of `walls` and `doors`, on every floor.
 - Not supported: roof windows, lifts with doors on two sides, and stairs that are at an angle or have three flights. Say so before starting. A folding door is `fold: true`.
+- The floor of one room: `floor: tile`, or a finish such as `floor: {kind: marble, color: "#eeeae3", scale: 1.5, rotation: 0}`. It goes before the floor in `finishes`, which covers the rest of the level.
 - Put `~` before room sides you scaled from the image.
 - If the person wants their firm on the drawings, fill in `brand` (`firm`, `logo`, `disclaimer`), unless it is already set for all projects on Studio's Projects page. A plan with `brand` uses only that. The sheets also say to check sizes on site, unless `site_check: false`. The logo must be a PNG, JPEG or WebP inside the project folder.
 - Draw what the plan shows. Furniture you add gets `added: true`.
 - For a more realistic look, give items a `model` from the library (listed in the README under Realistic furniture), where one fits the style.
   Build a kitchen as a list of units in the order of the plan (sink under the window, hob under the hood), not as one plain block. When its sizes are
   known, use the [cabinetry skill](.agents/skills/drafttour-cabinetry/SKILL.md).
+  Without a model: `seats` for a sofa, table, bench or bar; `ends` and `chairs: dining` for a table; `chairs: none` for a desk or bench whose chair is a model of its own; `headboard` (mm, 0 for none) and `pillows` for a bed; `height` for a desk, table, coffee table, cupboard, divider, shelf, locker or box.
+  `colors: {fabric: "#2f6b4f"}` gives one piece colours of its own, by the materials of `palette`; a model with its own colours has `part1`, `part2` and so on.
   `flipped: true` on an item with one model gives its mirror image, such as a corner sofa with its long side on the other hand. To mirror a whole
   unit, use the editor (Floors, stairs & lifts, Mirror) rather than working out the numbers by hand.
   For the person's own furniture, put the `.glb` file in the project folder and write `model: chair.glb`. It has to be plain glTF 2.0
@@ -149,6 +152,8 @@ Changing only `exposure` reuses the existing bake. The tour uses live lighting u
 - For a single offline client presentation, build with `--packet` and deliver `-packet.html`. Include optional stills with
   `--packet-photo "Room name" image.png` per room. Clients can comment and sign off under Review, then use Download reviewed HTML
   and send that copy back. The original stays unchanged.
+- For Blender, SketchUp or another 3D program, build with `--glb` and hand over `-model.glb`: the finished model with its furniture
+  and materials, without lights. It needs Node.js.
 - For pinned comments and sign-off, build with `--review` and hand over `-review.html`. The client downloads a `.json` file and sends
   it back. The page is not protected, so say that anyone who has it can see the plan.
 - The tour is one file that opens with a double-click. VR works only from an `https://` address. `--vr` serves the tour

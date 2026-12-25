@@ -10,10 +10,9 @@ from ezdxf.addons.drawing.matplotlib import MatplotlibBackend
 from ezdxf.addons.drawing.config import BackgroundPolicy, Configuration
 from ezdxf.fonts import fonts
 from ezdxf.enums import TextEntityAlignment as TA
-from . import brand, cabinets, curtains, lifts, openinglist, openings, railings, showers, stairs, wall_finishes
+from . import brand, cabinets, curtains, lifts, openinglist, openings, railings, showers, stairs, symbols, wall_finishes
 from .model import EXPOSED, LED, SERVICES, ft_in, polys
 from .models import LIBRARY
-from .symbols import SYMBOLS
 
 SCALES = [10, 20, 25, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500]
 LAYERS = [('A-WALL', 7, 35), ('A-WALL-FILL', 8, 0), ('A-COLUMN', 134, 30), ('A-COLUMN-GRID', 1, 9), ('A-DOOR', 32, 25),
@@ -166,6 +165,7 @@ def draw(m, out, stem, scale=None):
             r = v['ring']
             for p, q in zip(r, r[1:] + r[:1]): line(*p, *q, 'A-STAIR')
             if len(r) == 4: line(*r[0], *r[2], 'A-STAIR'); line(*r[1], *r[3], 'A-STAIR')
+    looks = {}                                             # the symbol of each block
     for i in m.items:
         if i.added:
             continue
@@ -174,8 +174,13 @@ def draw(m, out, stem, scale=None):
         note = cabinets.note(i.opts) if cabinets.joined(i.opts) else ''
         if note: name = f'{i.type}_{i.w:g}x{i.l:g}_J{hashlib.sha256(note.encode()).hexdigest()[:8]}'
         name = name.upper().replace('.', '_')
-        layer, outline, detail = SYMBOLS[i.type](i.w, i.l, i.opts)
+        layer, outline, detail = symbols.drawn(i)
         if not outline: continue
+        look, plain, n = repr((layer, outline, detail, note)), name, 1
+        while looks.get(name, look) != look:               # the same size, but another symbol, such as drawers on the other side. dxf.py reads a name up to the $
+            n += 1
+            name = f'{plain}${n}'
+        looks[name] = look
         if name not in doc.blocks:
             blk = doc.blocks.new(name)
             if note: blk.block.dxf.description = note        # dxf.py reads it back

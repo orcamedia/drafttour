@@ -19,12 +19,13 @@ import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter
 from scipy.spatial import cKDTree
-from .. import cabinets, jobs, models, web, workspace
+from .. import basics, cabinets, jobs, models, web, workspace
 from ..model import LIGHT_DEFAULTS
 
 HERE = Path(__file__).parent
 TOP = 3.2                                                  # brightest light that can be stored
 FLOOR = dict(day=.78, night=.5)                            # how bright the middle of the floor is shown
+PICTURES = 'floor', 'floor0', 'ceil', 'atlas', 'atlas0', 'small', 'things'      # what a light file holds, see pack
 NIGHT = dict(direct=0., sky=.02, warmth=0., softness=0.)   # no sun and a dark blue sky. The lamps are those of the plan
 GEOMETRY = 'X Y y ceil doorH outline floor roof plan fullWalls lowWalls columns solid leans windows hoods doors partitions items fittings palette sun stairs voids slab tops caps rises open lifts wallFinishes railings curtains curves'.split()
 
@@ -71,6 +72,21 @@ def name(f, night):
 def no_night(m, light):
     """True for a tour with baked light by day whose plan asks for the night, which is not baked yet or too old."""
     return bool(light and m.lighting.get('night') and 'const NIGHT=' not in light)
+
+
+def clean(text):
+    """A kept light file as (its key, its text written again), or (None, None). The file can come with a project from somebody else and goes
+    into the tour as a script, so nothing passes but numbers and pictures under the names that the tour knows."""
+    try:
+        light = json.loads(text.strip().removeprefix('const LIGHT=').removesuffix(';'))
+        for name, value in light.items():
+            if name == 'key': good = isinstance(value, str) and re.fullmatch(r'[0-9a-f]{16}', value)
+            elif name in ('top', 'n', 'm'): good = type(value) in (int, float) and 0 <= value < 1e9
+            else: good = name in PICTURES and isinstance(value, str) and re.fullmatch(r'data:image/(?:webp|png);base64,[A-Za-z0-9+/]+={0,2}', value)
+            if not good: return None, None
+    except (ValueError, AttributeError, RecursionError):
+        return None, None
+    return light.get('key'), 'const LIGHT=' + json.dumps(light, separators=(',', ':')) + ';\n'
 
 
 def floor_light(m, floors, project, bake, samples, job=None, night=False):
@@ -120,8 +136,12 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
         drawn = re.sub(r'/\*laptop\*/.*?/\*endLaptop\*/', '', drawn, flags=re.S)
     if not any('drawers' in item or item.get('lamp') is False for item in plan['items']):     # no desk with drawers or without its lamp
         drawn = re.sub(r'/\*desk\*/.*?/\*endDesk\*/\n?', '', drawn, flags=re.S)
+    if not any(basics.drawn(item) for item in plan['items']):     # basic furniture in its usual sizes
+        drawn = re.sub(r'/\*basics\*/.*?/\*endBasics\*/', '', drawn)
     if 'frame' not in (plan.get('palette') or {}):          # frames keep their black
         drawn = re.sub(r'/\*frame\*/.*?/\*endFrame\*/\n?', '', drawn, flags=re.S)
+    if not any('colors' in item for item in plan['items']):     # no piece in a colour of its own
+        drawn = re.sub(r'/\*own\*/.*?/\*endOwn\*/', '', drawn, flags=re.S)
     used = {item['type'] for item in plan['items']}
     if not used & {'basin', 'wc', 'shower'} and not re.search(r'"(china|brass|amber|lamp)"', text):     # no bathroom: as scene.js was before it had these
         drawn = re.sub(r'(/\*bath\*/  basin: .*?/\*endBath\*/\n)', lambda _: PLAIN_BATHROOM, drawn, flags=re.S)
@@ -136,6 +156,7 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
     hangs = plan['fittings']
     if not any(f['type'] == 'track' and 'drop' in f or 'surface' in f for f in hangs):     # no track on wires and no downlight on the surface
         drawn = re.sub(r'/\*hung\*/.*?/\*endHung\*/', '', drawn, flags=re.S)
+    if not any('flipped' in f for f in hangs): drawn = re.sub(r'/\*otherEnd\*/.*?/\*endOtherEnd\*/', '', drawn, flags=re.S)     # the spots of every track are on their usual side
     if 'wall_light' not in used: drawn = re.sub(r'/\*sconce\*/.*?/\*endSconce\*/\n?', '', drawn, flags=re.S)
     if 'wall_light' not in used and not any(f['type'] in ('floating', 'led_ceiling') for f in hangs): drawn = re.sub(r'/\*led\*/.*?/\*endLed\*/', '', drawn, flags=re.S)
     if not any(f['type'] == 'beam' for f in hangs): drawn = re.sub(r'/\*beam\*/.*?/\*endBeam\*/\n?', '', drawn, flags=re.S)
@@ -149,12 +170,18 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
         kept.parent.mkdir(exist_ok=True)
         t = time.time()
         workspace.put(kept, run(text, key, samples, models.used([m]), job, name(m, night)).encode())
-        return kept.read_text(encoding='utf-8'), f'baked in {time.time() - t:.0f} s, {kept.stat().st_size / 1e6:.1f} MB'
+        return clean(kept.read_text(encoding='utf-8'))[1], f'baked in {time.time() - t:.0f} s, {kept.stat().st_size / 1e6:.1f} MB'
     if not kept.exists():
         return None, 'simple live light. Add --bake for realistic light'
-    if f'"{key}"' not in kept.read_text(encoding='utf-8')[:100]:
+    try:
+        had, light = clean(kept.read_text(encoding='utf-8'))
+    except (OSError, UnicodeDecodeError):
+        had = light = None
+    if not light:
+        return None, 'simple live light, because the saved light could not be read. Run again with --bake'
+    if had != key:
         return None, 'simple live light, because the layout or lighting changed since the last bake. Run again with --bake'
-    return kept.read_text(encoding='utf-8'), 'baked'
+    return light, 'baked'
 
 
 def program(name, env, *places):

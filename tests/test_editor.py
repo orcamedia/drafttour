@@ -21,6 +21,19 @@ class EditorTests(unittest.TestCase):
                 model.parse(dict(raw, finishes={'floor': {**valid, **change}}), src)
 
 
+    def test_floor_of_a_room(self):
+        """A room's own floor finish goes before that of the level, and is checked in the same way."""
+        src = Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml'
+        raw = yaml.safe_load(src.read_text(encoding='utf-8'))
+        def rooms(floor): return dict(raw, rooms=[dict(r, floor=floor) if r['name'] == 'Bedroom' else r for r in raw['rooms']])
+        m = model.parse(rooms(dict(kind='marble', color='#eeeae3')), src)
+        self.assertEqual({r.name: (r.tile, r.finish) for r in m.rooms}, {'Living room': (False, None), 'Bathroom': (True, None),
+                         'Bedroom': (False, dict(scale=1, rotation=0, kind='marble', color='#eeeae3'))})
+        for floor in (dict(kind='gold', color='#eeeae3'), dict(kind='wood'), dict(kind='wood', color='#eeeae3', scale=20), dict(kind='wood', color='#eeeae3', shine=1),
+                      dict(kind='custom', color='#ffffff'), 3):
+            with self.subTest(floor=floor), self.assertRaisesRegex(model.PlanError, 'Bedroom.*floor'):
+                model.parse(rooms(floor), src)
+
     def test_every_script_is_loaded_once(self):
         found = editor.scripts()
         names = [name for name, _ in found]

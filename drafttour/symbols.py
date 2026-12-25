@@ -6,7 +6,7 @@ or ('c', x, y, radius).
 """
 import math
 
-from . import cabinets, showers, walllights
+from . import cabinets, models, showers, walllights
 
 
 def rect(x0, y0, x1, y1):
@@ -49,7 +49,7 @@ def desk(w, l, o):
     a, b = sorted((k * w / 2, k * (w / 2 - 300)))
     unit = [rect(a, -t, b, t), *(line(a, t - 2 * t * n / 3, b, t - 2 * t * n / 3) for n in (1, 2))] if k else []
     return 'A-FURNITURE', [rounded(-w / 2, -t, w / 2, t, 70)], \
-        [*(poly(*[(x, y + t) for x, y in p]) for p in pc if l >= 550 and w >= 1050 and not k), *unit, *chair(-5 - 150 * k, -t)]
+        [*(poly(*[(x, y + t) for x, y in p]) for p in pc if l >= 550 and w >= 1050 and not k), *unit, *(chair(-5 - 150 * k, -t) if o.get('chairs') != 'none' else [])]
 
 
 def bench(w, l, o):
@@ -59,11 +59,23 @@ def bench(w, l, o):
 
 
 def sofa(w, l, o):
-    a, b, n = 172, 175, max(1, round((w - 344) / 560))
+    a, b, n = 172, 175, o.get('seats') or max(1, round((w - 344) / 560))
     return 'A-FURNITURE', [rounded(-w / 2, -l / 2, w / 2, l / 2, 90)], [
         line(-w / 2 + a, -l / 2, -w / 2 + a, l / 2), line(w / 2 - a, -l / 2, w / 2 - a, l / 2),
         line(-w / 2 + a, l / 2 - b, w / 2 - a, l / 2 - b),
         *(line(x, -l / 2, x, l / 2 - b) for x in (-w / 2 + a + (w - 2 * a) * i / n for i in range(1, n)))]
+
+
+def corner_sofa(w, l, side):
+    """A sofa with a long seat at one end, seen from above: k = 1 with that seat at x > 0. cornerSofa in editor/mirror.js draws the same."""
+    k, a, b = 1 if side == 'right' else -1, 172, 175
+    c, y, r, t = w / 2 - .36 * w, -.1 * l, min(90, .15 * w, .15 * l), k * math.tan(math.pi / 8)      # where the long seat begins, the front of the others, round corners
+    ring = [(-w / 2 + r, y, 0), (c, y, 0), (c, -l / 2 + r, t), (c + r, -l / 2, 0), (w / 2 - r, -l / 2, t), (w / 2, -l / 2 + r, 0),
+            (w / 2, l / 2 - r, t), (w / 2 - r, l / 2, 0), (-w / 2 + r, l / 2, t), (-w / 2, l / 2 - r, 0), (-w / 2, y + r, t)]
+    n = max(1, round((c + w / 2 - a) / 700))
+    lines = [(-w / 2 + a, y, -w / 2 + a, l / 2), (w / 2 - a, y, w / 2 - a, l / 2), (w / 2 - a, y, w / 2, y), (-w / 2 + a, l / 2 - b, w / 2 - a, l / 2 - b),
+             *((x, y, x, l / 2 - b) for x in (c + (-w / 2 + a - c) * i / n for i in range(n)))]
+    return 'A-FURNITURE', [('p', [(k * u, v, q) for u, v, q in ring], True)], [line(k * p, q, k * u, v) for p, q, u, v in lines]
 
 
 def coffee_table(w, l, o):
@@ -121,10 +133,11 @@ def shower(w, l, o):
 
 
 def bed(w, l, o):
-    t, n = l / 2, 2 if w > 1200 else 1
-    pw = (w - 100 * (n + 1)) / n
+    t, n = l / 2, o.get('pillows', 2 if w > 1200 else 1)
+    pw = (w - 100 * (n + 1)) / n if n else 0
+    if 'pillows' in o: pw = min(pw, 750)
     return 'A-FURNITURE', [box(w, l)], [line(-w / 2, t - 600, w / 2, t - 600),
-                                        *(rounded(x, t - 480, x + pw, t - 100, 60) for x in (-w / 2 + 100 + i * (pw + 100) for i in range(n)))]
+                                        *(rounded(x, t - 480, x + pw, t - 100, 60) for x in ((i - n / 2) * (pw + 100) + 50 for i in range(n)))]
 
 
 def bar(w, l, o):
@@ -191,6 +204,13 @@ SYMBOLS = dict(desk=desk, bench=bench, sofa=sofa, coffee_table=coffee_table, tab
                plant=plant, counter=plain('A-JOINERY'), kitchen=kitchen, shelf=plain('A-JOINERY', True),
                cupboard=plain('A-JOINERY', True), locker=locker, cabinet=kitchen, rug=plain('A-FURNITURE'), box=plain('A-FURNITURE'), bar=bar, fridge=plain('A-JOINERY', True), divider=plain('A-WORKSTATION'),
                screen=plain('A-FURNITURE'), chair=seat, decor=decor, wall_light=wall_light)
+
+
+def drawn(i):
+    """The symbol of an item of a plan: (layer, outline, detail). A corner sofa shows on which hand its long seat is."""
+    side = i.type == 'sofa' and models.entry(i.model).get('long')
+    if side: return corner_sofa(i.w, i.l, dict(left='right', right='left')[side] if i.opts.get('flipped') else side)
+    return SYMBOLS[i.type](i.w, i.l, i.opts)
 
 
 def svg(shapes):

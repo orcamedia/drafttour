@@ -1,7 +1,7 @@
 // Expand the tour's geometry once for all cameras. Vertex layout is
 // position XYZ, shading normal XYZ, UV, material number, all float32.
 const fs = require('fs'), T = require('../vendor/three.min.js');
-const build = require('../viewer/scene.js'), {ownItems, buildThings, cabinetLights} = require('../viewer/things.js');
+const build = require('../viewer/scene.js'), {ownItems, buildThings, cabinetLights, roomFloors} = require('../viewer/things.js');
 const {floors, models} = JSON.parse(fs.readFileSync('scene.json', 'utf8'));
 const out = fs.openSync('vertices.bin', 'w'), materials = [], lights = [];
 const buffer = new Float32Array(9 * 16384);
@@ -21,11 +21,11 @@ for (const floor of floors) {
   function material(name, spec, box) {
     const key = box ? name+' box' : name;
     if (!ids.has(key)) {
-      const base = scene.MATS[name] || {}, wall = WALL.exec(name), on = wall && floor.wallFinishes[+wall[1]];
-      const finish = floor.finishes[name] || (on && !wall[2] && on.finish) || null;         // of the level, or of one wall
+      const base = scene.MATS[name] || {}, made = name.split(' #')[0], wall = WALL.exec(name), on = wall && floor.wallFinishes[+wall[1]];
+      const own = /^rf(\d+)$/.exec(name), finish = floor.finishes[name] || (own && floor.rooms[+own[1]].finish) || (on && !wall[2] && on.finish) || null;         // of the level, of the floor of one room, or of one wall
       // boards on the floor, but plain grain on the timber of furniture and doors. On a wall: paint, or the battens and reeds that stand out from it
       const kind = finish?.kind || (on ? (wall[2] ? (on.kind==='panels'?'plain':'grain') : on.kind==='paint'?'plaster':'plain')
-        : LOOK[name] || (/^drape\d+$/.test(name) ? 'linen' : base.t==='wood'?'grain':base.t) || (name==='floor'?'wood':name));
+        : LOOK[made] || (/^drape\d+$/.test(name) ? 'linen' : base.t==='wood'?'grain':base.t) || (name==='floor'?'wood':made));
       const m = spec || {color:finish?.color || base.c, kind, r:base.r, m:base.m, scale:finish?.scale, rotation:finish?.rotation, image:finish?.image};
       if (box) m.box = 1;
       ids.set(key, materials.push(m) - 1);
@@ -64,7 +64,7 @@ for (const floor of floors) {
   for (const {name,k,p,geo,matrix} of buildThings(T,floor,models)) {
     // its own pictures: the colour, the relief and how it shines. Without a picture, a part in a colour of the plan is made of what that colour names
     const look = !p.map && !p.bump && LOOK[p.dye];
-    const id = material('model '+name+' '+k,{color:p.c,r:p.r,m:p.m,image:p.map,normal:p.bump,shine:p.rough,holes:p.holes,
+    const id = material('model '+name+' '+k,{color:p.c,gain:p.gain,r:p.r,m:p.m,image:p.map,normal:p.bump,shine:p.rough,holes:p.holes,
       kind:p.diffuser?'lamp':p.clear?'glass':look||undefined,box:look?1:undefined,model:1,cloth:CLOTH.includes(p.dye)?1:undefined});
     geometry(geo.clone().applyMatrix4(matrix),id,true);
   }
@@ -86,10 +86,7 @@ for (const floor of floors) {
   const outside = {color:'#cfc8bc',kind:'plain'};
   for (const {polys,plane} of floor.caps||[]) for (const part of polys) sheet(part,plane,1,'outside',outside);
   for (const part of floor.slab?.over||[]) sheet(part,-floor.slab.drop/1000,-1,'outside',outside);
-  if (!floor.finishes.floor) for (const r of floor.rooms.filter(r=>r.tile)) {
-    const rings = r.poly ? [r.poly] : r.rects.map(([a,b,c,d])=>[[a,b],[c,b],[c,d],[a,d]]);
-    for (const ring of rings) sheet([ring],.002,1,'tile');
-  }
+  for (const {mat,rings,up} of roomFloors(floor)) for (const ring of rings) sheet([ring],.002+up,1,mat);
   for (const l of [...scene.lights, ...cabinetLights(T, floor.items, models)]) lights.push({...l,p:[l.p[0],l.p[1]+elevation,l.p[2]]});
 }
 flush();

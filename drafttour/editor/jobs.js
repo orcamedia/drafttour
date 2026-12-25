@@ -58,7 +58,7 @@ function setupJobs(){
       before=['running','stopping'].includes(job.state)?'running':'';
       show(job);
       if(jobRuns()) timer=setTimeout(look,800);
-      else if(ended&&!dialog.open&&!document.querySelector('dialog[open]')&&!drag&&!walking) dialog.showModal();
+      else if(ended&&!dialog.open&&!document.querySelector('dialog[open]')&&!dragging()&&!walking) dialog.showModal();
       else if(ended&&!dialog.open) $('hint').textContent=job.title+(job.state==='done'?' · Ready':' · '+$('jobText').textContent);
     }catch(error){
       says(error instanceof TypeError?'Studio is not running, so this has stopped. Start it again and reload this page.':error.message);
@@ -88,7 +88,7 @@ function setupBakes(){
   if($('makeLight').hidden) return;
   $('makeLight').onclick=async()=>{
     await saveSettled();
-    if(drag||dialog.open) return;
+    if(dragging()||dialog.open) return;
     if(jobRuns()) return void $('jobDialog').showModal();
     if(walking) stopSteps();
     if((copies()?DATA.studio.example||unsaved():unsaved())&&!await savePlan()) return;

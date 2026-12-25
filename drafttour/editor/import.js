@@ -88,6 +88,7 @@ function scaledPlan(level,f){
   each('columns',([x,y,...size])=>[tenth(x*f),tenth(y*f),...size]);
   for(const key of ['doors','windows','hoods','stairs','lifts']) each(key,o=>({...o,...(o.at?{at:by(o.at)}:{}),...(o.line?{line:by(o.line)}:{})}));
   for(const key of ['items','labels','fittings','services']) each(key,o=>({...o,...(o.at?{at:centre(o.at)}:{}),...(o.line?{line:by(o.line)}:{}),...(key==='labels'&&o.to?{to:by(o.to)}:{})}));
+  each('wall_finishes',o=>o.line?{...o,line:by(o.line)}:o);
   each('partitions',o=>({...o,line:by(o.line),...(o.gaps?{gaps:o.gaps.map(by)}:{})}));
   each('cladding',points=>points.map(by));
   each('railings',o=>({...o,...(o.line?{line:by(o.line)}:{}),...(o.path?{path:o.path.map(by)}:{})}));

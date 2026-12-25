@@ -17,7 +17,7 @@ function tourFloor(){
     const [a,b,c,d]=bounds(roomRings(r).flat());
     const size=r.size?.map(v=>[Number(String(v).replace(/^~/,'')),!String(v).startsWith('~')]);
     return {name:r.name,rects:r.rects,poly:r.shape||curvesHere(r)&&r.rects.length===1?roomRings(r)[0]:undefined,short:r.short,pin,spot,area:areaOf(r),size,
-      box:[c-a,d-b],look:tourLook(r,spot),tile:roomTiled(r),bright:r.brightness};
+      box:[c-a,d-b],look:tourLook(r,spot),tile:roomTiled(r),bright:r.brightness,...(floorFinish(r)?{finish:floorFinish(r)}:{})};
   });
   const {items,windows,doors}=sceneObjects(true);
   const used=records().filter(o=>o.key==='items');
@@ -40,8 +40,10 @@ function tourFloor(){
       Object.assign(item,{...DATA.wallLights.usual,...item},wallLightPlan(item.w,item.l));
       return;
     }
+    const sofa=cornerSofa(item,item.w,item.l);
+    if(sofa){Object.assign(item,sofa);return;}
     const source=M.items[used[i].i];
-    const exact=source?.type===item.type&&source.w===item.w&&source.l===item.l;
+    const exact=source?.type===item.type&&!DATA.catalog[source.model]?.long&&source.w===item.w&&source.l===item.l;
     item.svg=exact?source.svg:item.type==='decor'?'':shapes[item.type];
     item.detail=exact?source.detail:'';
     if(!exact) item.symbolScale=[item.w/1000,item.l/1000];
@@ -61,11 +63,11 @@ function tourFloor(){
     const [a,b]=o[dimAxis(o)]||[];
     const line=o.between?between(o).drawn.flat():o.down?[o.line,a,o.line,b]:[a,o.line,b,o.line];
     const inches=Math.round(o.mm/25.4*10);
-    return [...line,o.mm+(o.suffix||''),Math.floor(inches/120)+"' "+(inches%120/10)+'"',0];
+    return [...line,o.mm+dimensionMark(o),Math.floor(inches/120)+"' "+(inches%120/10)+'"',o.tour_only?1:0];
   });
   const extent=bounds([...M.outline,...dims.flatMap(d=>[d.slice(0,2),d.slice(2,4)])]);
   const wallFinishes=wallFinishData(), railings=railingData(), curtains=curtainData();
-  return {...M,columns:floorColumns(),hoods:floorSurrounds(),wallFinishes:wallFinishes.length?wallFinishes:undefined,railings:railings.length?railings:undefined,curtains:curtains.length?curtains:undefined,palette:all.palette||{},sun:all.sun||defaultSun,finishes:plan.finishes||{},y:M.y??0,extent,rooms,items,doors,windows,dims,plan:walls,bands,fullWalls,lowWalls,
+  return {...M,...openSides(),columns:floorColumns(),hoods:floorSurrounds(),wallFinishes:wallFinishes.length?wallFinishes:undefined,railings:railings.length?railings:undefined,curtains:curtains.length?curtains:undefined,palette:all.palette||{},sun:all.sun||defaultSun,finishes:plan.finishes||{},y:M.y??0,extent,rooms,items,doors,windows,dims,plan:walls,bands,fullWalls,lowWalls,
     fittings:hangFittings(),lifts:liftData(),solid:boxWalls(),curves:curveData(plan),leans:openWalls([]).parts.map(p=>posedBox(p.pose,p.box)),grid:{nx,ny,cell:100,runs}};
 }
 
@@ -106,7 +108,7 @@ function offlineTour(){
     DISCLAIMER:mark.disclaimer?`<p class="disclaimer">${escapeText(mark.disclaimer)}</p>`:''};
   // Replace trusted template slots in one pass so user text cannot introduce slots.
   return DATA.viewer.page.replace(/\{\{(\w+)\}\}|<script src="([^"]+)"><\/script>/g,
-    (_,key,file)=>key?labels[key]:'<script>'+code[file].replaceAll('</','<\\/')+'<'+ '/script>');
+    (_,key,file)=>key?labels[key]:'<script>'+code[file].replaceAll('</','<\\/').replaceAll('<!--','<\\!--')+'<'+ '/script>');
 }
 
 let tourResult=null;
@@ -130,7 +132,7 @@ function setupTours(){
     status.textContent='Published to GitHub. Pages may take a few minutes to deploy.';
   };
   async function open(action){
-    if(drag||dialog.open)return;
+    if(dragging()||dialog.open)return;
     if(walking) stopSteps();
     $('clientPacket').hidden=true;
     for(const id of ['tourReady','sharedTour','confirmPublish','offlineShare','publishNote']) $(id).hidden=true;
@@ -219,7 +221,7 @@ function setupRenders(){
   $('roomImages').hidden=!!off;
   function clear(){status.textContent='The camera stands where it shows the most of the room. '+(DATA.studio?.photo?'Blender draws the pictures, in the quality of a photo.':'With Blender 5 installed, which is free, the pictures have the quality of a photo.')+' You can go on editing meanwhile.';}
   $('roomImages').onclick=()=>{
-    if(drag||dialog.open)return;
+    if(dragging()||dialog.open)return;
     if(jobRuns()) return void $('jobDialog').showModal();
     if(walking)stopSteps();
     clear();

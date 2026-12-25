@@ -178,6 +178,23 @@ place those by their middle, `at: [x, d]`. When a bed does not fit its place, th
 `drawers: left` or `drawers: right` puts three drawers under that end of the desk, as the person sitting at it sees
 it, in place of the legs there. `lamp: false` leaves the lamp off the desk.
 
+Furniture without a model takes more settings. In Studio, select a piece to choose them, or several of the same type to change them all:
+
+| Type | Settings |
+|---|---|
+| `sofa` | `seats`: how many seat cushions |
+| `table` | `seats`: chairs on each side, `ends: true` a chair at each end, `chairs: dining` wooden chairs, `height` 500 to 950 |
+| `desk` | `chairs: dining` a wooden chair, or `none`, so that you can place a chair of the library there. `height` 600 to 1300 |
+| `bench` | `seats`: desks in a row, `chairs` as for a desk, `plants: false` |
+| `bar` | `seats`: stools |
+| `bed` | `headboard`: its height, 300 to 1600, or 0 for none. `pillows`: 0, 1 or 2 |
+| `coffee_table` | `height` 200 to 700 |
+| `cupboard`, `divider` | `height` from 600 to the ceiling |
+| `shelf`, `locker`, `box` | `height`, and `material` for a box |
+
+What you leave out follows the size of the piece. `angle` turns any piece by degrees, clockwise around its middle. In Studio, type it under
+**Angle**, or press Shift+R to turn a piece by 15 degrees. R turns it by 90.
+
 A `basin` without a model is a washbasin on two drawers, with a tap and a mirror. From 750 mm wide it is a bowl on a
 worktop, and from 1400 mm it has two. `design: vanity` makes it a floating wooden vanity with a brass tap, a lit open
 shelf, an arched mirror and, from 1000 mm wide, round wall lights. `mirror: arched`, `square` or `none` chooses the mirror
@@ -415,6 +432,21 @@ too. See the [fitted kitchen](examples/fitted-kitchen.yaml).
 **Colours:** the beds, sofas, stools, wardrobes and kitchen units follow the plan's `palette`: `char` for kitchen fronts, `stone` for
 worktops, `oak` for wood, `fabric` for upholstery, `leather` for seats and cushions, `linen` and `white` for bedding. A material called
 `palette fabric` in your own `.glb` does the same.
+
+One piece can have colours of its own, while the others keep those of the plan. Select it and choose them under **Colours**; with
+several pieces of the same kind selected, all of them change. **Back to the usual colours** removes them. In `plan.yaml` it is `colors`:
+
+```yaml
+items:
+  - {type: sofa, model: sofa_2, at: [2000, 1500], colors: {fabric: "#2f6b4f", leather: "#e0c080"}}
+  - {type: coffee_table, at: [1500, 2600, 2500, 3200], colors: {oak: "#3a2a20"}}
+  - {type: decor, model: poly-haven/armchair, at: [4000, 1500], colors: {part1: "#30506a"}}
+```
+
+The names are the materials of `palette`. A model with colours of its own, such as one of a downloaded collection, has `part1`,
+`part2` and so on instead: its wood or cloth keeps its pattern and takes the new colour. Kitchens made of units use `fronts`, and
+cabinets with round ends have their colours under **Edit custom furniture**. A new colour changes the light around the piece a
+little, so a tour with realistic light asks for `--bake` again.
 
 Each model adds up to 0.3 MB to the tour; most kitchen units add less than 0.1 MB. Pictures are made smaller for the page, one that
 several models use is stored once, and shapes are packed without losing detail. Your own `.glb` should have its pictures inside, be uncompressed and stay
@@ -766,7 +798,9 @@ Open `projects/_starter/output/editor.html` in a modern browser. Everything runs
 Drag furniture, walls, windows and doors, or use the object list and enter exact positions and sizes in mm.
 Drag empty space to pan. Use the arrow keys with the workspace focused to move a selected object by the
 chosen increment. Hold Shift for 1 mm steps. Escape cancels a drag or clears the selection.
-Use **3D model** to orbit the cutaway with door openings and low walls.
+Use **3D model** to orbit the cutaway with door openings and low walls. Click furniture, a door or a window there to select it.
+Drag the selected thing to move it over the floor, with the same snapping as on the plan, and drag the arrow above it to change its
+height: it takes the top of what is under it. A drag of anything else turns the model. The arrow keys move it the way you see it.
 The cutaway leaves the ceiling open to show how sunlight moves across the floor.
 
 The editor is laid out like a drawing program, around the plan:
@@ -779,7 +813,7 @@ The editor is laid out like a drawing program, around the plan:
   bar above the plan puts the panel away for more room to draw.
 - The **inspector** at the right shows what is selected, with its position, size and actions at the top, and under them
   the plan's settings: snapping, the move increment, and locking and hiding.
-- Above the plan are the floor, the view (**Floor plan**, **3D model**, **Walk**), Undo and Redo. Under it are the hint
+- Above the plan are the floor, the view (**Floor plan**, **3D model**, **Walk**, **Wall**), Undo and Redo. Under it are the hint
   for the tool in hand, the units and the zoom.
 
 In a narrower window the panel and the inspector share one column at the right. On a phone the plan is on top, the tool
@@ -805,14 +839,16 @@ Mirroring changes hands, not only places: a door gets its hinge on the other sid
 corner sofa its long side. For the unit on the other side of a corridor, choose **Floors, stairs & lifts** and then **Left to
 right** or **Top to bottom** under Mirror. That turns around the whole floor: walls, rooms, doors, windows, furniture, stairs,
 lights, finishes, measurements and the tracing image. With several floors it does all of them about one line, so that stairs and
-lifts still meet; clear **Every floor together** for this floor only. `north` and the sun belong to the site and stay. Lamps,
-pictures and small appliances keep their own shape. Doing it twice gives the plan back, and so does one Undo.
+lifts still meet; clear **Every floor together** for this floor only. `north` and the sun belong to the site and stay. Pictures,
+books and small appliances keep their own shape. Doing it twice gives the plan back, and so does one Undo.
 
 In the plan, `flipped: true` on an item with one `model` asks for its mirror image:
 
 ```yaml
       - {type: sofa, at: [1000, 1000, 3000, 2600], model: corner_sofa, flipped: true}
 ```
+
+The drawings show a corner sofa as an L, with its long seat on the side it has in 3D.
 
 On a touch screen, choose **Select several** under the object list. Each tap then adds an object or takes it out, and a drag
 over open floor draws the box. Choose **Done selecting** to move them.
@@ -971,7 +1007,8 @@ draft. **Generate Tour** uses the edited footprint, partitions and staircases.
   and windows follow either way. Use **Rooms** for other boundary changes.
 - **Partitions.** Drag the ends, and drag the small handles to change where you can walk through. **Add gap** makes
   another opening. A thickness of 0 is a glass screen, 40 mm or more a solid wall. Drag a door onto a partition to place it
-  there. It becomes a glass door and moves along with the partition.
+  there. It becomes a glass door and moves along with the partition. Untick **Show the gaps on the drawing** for a
+  partition that the drawing shows as one unbroken line: the gaps stay open in 3D and in the tour (`gaps_on_plan: false`).
 - **Footprint.** Choose **Footprint** and drag an edge of the building. The outer walls, the walls that meet them, rooms,
   doors, windows, dimensions and furniture against the wall move along. Or type a length. **Add step** turns a rectangle
   into an L. **Add corner** gives you a new corner to drag, and **Remove corner** takes one away.
@@ -1273,6 +1310,8 @@ group, or put the newest, the heaviest or the most used first.
   models they show, as always, so a tour still works by itself.
 - **On another computer,** opening the project downloads the models its plan names, and nothing more. The Library
   screen there offers the rest. Without a connection, plain boxes stand in and the plan's warnings say so.
+- **Lamps give light, and corner sofas show their shape**, when the list of the collection says so: `lampWatts`, `lampAt` (how far
+  above its foot the light of a standing lamp leaves, in mm; without it, 60% of its height) and `long` (`left` or `right`), as in `drafttour/library/models.json`.
 - **Remove** takes a collection off this computer. It asks twice, because a project that uses it then needs a connection.
 - **A model that was downloaded stays the file it was.** Each collection lists the checksum of every file. A file that
   does not match is refused, and so is a list that describes another file under a name this computer already has.
@@ -1317,6 +1356,22 @@ lists in YAML to preserve their spacing.
 
 The editor includes the whole library for offline use. YAML stores placements and model
 names. Generated tours embed only the models the plan uses.
+
+### Swap a piece for another
+
+Select a piece of furniture and choose **Swap for another…**, also in the menu of a right-click. The library opens with the
+models most like it first. Tap one and it stands in the plan in place of the old one, so you can compare them where they will be,
+on the plan or in 3D. **Done** keeps what you see, Escape puts the old piece back, and everything you tried is one step for Undo.
+
+- The new piece looks the way the old one did. It keeps its back or its side to the wall the old one stood against, and what
+  stood on the old one, such as a lamp on a nightstand, stands on the new one.
+- It comes in its own size. **Keep the old size** makes it as wide, deep and high as the piece it replaces.
+- **Also the others like it on this floor** swaps every dining chair at once. Or select several pieces of one kind first.
+- A model that would stand in a wall or go through the ceiling is not put there, and the panel says why. One that touches other
+  furniture is, with a note.
+
+Fitted kitchens and wardrobes have their own editor and are not swapped. An [interior style](#apply-an-interior-style) changes
+colours and materials everywhere and leaves the models as they are.
 
 ### Design custom furniture
 
@@ -1448,7 +1503,22 @@ a swatch, or drag a swatch onto a surface in the 3D cutaway or walkthrough. Choo
 **Ceiling** opens the walkthrough. Drag the view down to look up.
 
 Each choice covers that surface type across the current level. A floor finish also covers
-tiled rooms. **Restore original** brings the original finishes and room tiles back.
+tiled rooms. For the floor of one room, choose the room under **Where**, or select it under
+**Rooms** and press **Choose a finish for this floor**. While a room is chosen there, a swatch
+dropped on the 3D model goes to the room it lands on. A room with a floor of its own keeps it
+when the rest of the level gets another finish or an interior style; **Restore original** gives
+it the floor of the rest again. In `plan.yaml` it is the `floor` of the room:
+
+```yaml
+rooms:
+  - {name: Kitchen, rects: [[150, 150, 3000, 4000]], floor: {kind: marble, color: "#eeeae3", scale: 1.5, rotation: 0}}
+```
+
+`kind` is `wood`, `tile`, `marble`, `carpet`, `concrete` or `paint`. `scale` is the width of one repeat
+in metres and `rotation` is in degrees: left out, they are 1 and 0. The tour, the room images, the 3D
+export, the sales plan and the room schedule all show it.
+
+ **Restore original** brings the original finishes and room tiles back.
 Use the colour picker for paint or tint, and adjust pattern repeat size in metres and
 rotation in degrees. Undo and redo include material changes.
 
@@ -1549,7 +1619,8 @@ ceiling on rods. Tap both ends. A run follows the nearest horizontal or vertical
 Select one to set its width and how far its top hangs below the ceiling. A duct is round
 until you give it a depth. An AC unit sits in the ceiling until you give it a drop, which
 shows the whole unit hanging. A beam is as deep as it is wide until you give it a depth.
-A track sits on the ceiling until you give it a drop, which hangs it on wires. A downlight is set into
+A track sits on the ceiling until you give it a drop, which hangs it on wires. Its small spots are on one side of
+its lights; **Spots on the other side of their lights**, or `flipped: true`, changes the side. A downlight is set into
 the ceiling until you give its can a height, which puts it on the ceiling.
 
 Drag a symbol or a line endpoint, or enter coordinates in mm. Select an electrical or plumbing
@@ -1568,6 +1639,25 @@ adding an AC unit, duct, pipe or tray, saves the current set as explicit `fittin
 appear in Walk and exported tours. Only explicit fittings go into the DXF. Rebuild baked
 lighting after changing fixtures. Remove the `fittings` key from the floor in YAML to
 regenerate automatic lighting on the next build.
+
+#### Ceiling lights that are placed for you
+
+A floor without `fittings` gets downlights, spaced to the size of each room. A lamp from the library that hangs from the
+ceiling, such as a chandelier, takes the place of the downlights within 500 mm of it. Choose something else for the whole
+building in **Lighting**, under **Ceiling lights**, or in the plan:
+
+```yaml
+lighting: {ceiling: tracks}
+```
+
+- `downlights` is what a plan has when it says nothing.
+- `tracks` puts tracks in rooms larger than 9 m² and downlights in smaller ones.
+- `cove` puts a strip of light at the ceiling along the straight walls. A room with a sloped ceiling keeps downlights.
+- `none` places no lights.
+
+Rooms that are open to the floor above have pendants on long cords, except with `none`. Floors with `fittings` of their own keep them.
+A tour with realistic light needs a new bake after this changes. So does a plan without `fittings` that was baked before
+downlights became the usual lights.
 
 For a single storey use the top level of the plan. For several storeys put these lists inside each floor.
 
@@ -1879,7 +1969,7 @@ choose **New draft**. A drawing with all its layers at once makes a new plan and
   narrowest between them, in line with a wall or door face where it can be.
   A space with no door and no name, such as a shower behind a glass screen, is left out. Rooms without a name are
   called Room 1, Room 2 and so on. Rooms named as a bathroom, toilet, shower, laundry or the like get a tiled floor;
-  change it in the plan with `floor`.
+  change it under **Rooms**, or in the plan with `floor`.
   If the scale turns out a little off, select a wall whose length you know, type it under **True length of the
   selected wall** and choose **Correct scale**. The whole draft and the image under it take the new scale;
   furniture moves along and keeps its size.
@@ -1948,6 +2038,36 @@ columns, partitions, windows and solid furniture. The preview uses live lighting
 collision checks. The exported tour uses its own navigation grid. Camera movements leave the YAML
 start position unchanged, unless you choose **Use this view**.
 Walk shows one floor at a time: change floor with the floor menu, or with **Go upstairs** and **Go downstairs** beside the stairs, or **Take the lift** at a lift. Choose **Floor plan** to return to the full drawing.
+
+### Set heights on a wall
+
+Choose **Wall** to look straight at one wall of a room, as on an elevation. It opens at the wall nearest to what is selected.
+Choose the room and the wall above the picture, or go around the room with **‹** and **›**.
+
+- **Drag a thing** up, down or along the wall: furniture, wall lights, pictures, shelves, windows, and the outlets, switches and
+  water points of the services. What stands on a piece goes with it. A window has handles for its sill and its top, a door
+  for its top.
+- **The sizes** show how far the selected thing is from the floor, the ceiling and what is beside it. Edges and middles take
+  the line of other things while **Snap walls and doors** is on; hold Alt to place freely.
+- **The arrow keys** move it by the chosen increment, and by 1 mm with Shift.
+- **A dashed point** has no height in the plan yet. It is shown at the usual one, and dragging it up or down sets its height.
+- **Outlet**, **Switch** and the other wall points under **Services** can be placed here: choose one and click the wall.
+- Drag the wall itself to move the view. Double-click a cabinet run or a piece of custom furniture to open its dialog.
+
+**PDF & CAD** draws walls to print or to send on. Tick the walls you want, or take the **Whole room** or **All rooms** of the
+floor, and choose **Draw walls**. You get A3 sheets in one PDF, and a DXF at 1:1 in mm with the same sheets as layouts:
+
+- each wall from the front, drawn from the 3D model, with its doors closed;
+- sizes along the wall and up it, and dashed lines that meet at the hinge side of a door;
+- a numbered list of what is on the wall: width, height and depth, how far from the left end, and how high above the floor.
+  Wall finishes, sockets, switches and water points are in it too. A point without a height in the plan says *not set*.
+
+The scale is the largest at which every wall fits, or the one you choose. The drawing shows the plan as it is on the screen, also
+before you save, so make it again after a change. Kitchens and fitted cabinets have sheets of their own with every cabinet,
+which **Build files** makes. Wall drawings need Studio.
+
+The inspector has **Above the floor** for every piece that can be raised, in every view. The wall units of a cabinet run hang 1500 mm
+above the floor of the run, so they only move with the whole run. A curved wall has no such view.
 
 ### Edit room boundaries and dimensions
 
@@ -2033,6 +2153,13 @@ handle to move the measured point. Use the inspector to enter exact values.
 Changing the length holds the first point fixed. **Insert at view centre**
 adds a horizontal or vertical line without picking points. **Fit** brings
 off-screen measurements into view.
+
+With a dimension selected, **Mark after the number** adds a short text to it,
+such as `*` for a figure in doubt (`suffix`). Say what the mark means in the
+`notes` of the plan. Tick **Only in the tour** for a size that is not on the
+client's plan, such as the clear space between two walls: it is drawn on the
+floor in the tour and left off the CAD drawing (`tour_only`). Studio shows it
+with a broken line.
 
 ### Write notes on the plan
 
@@ -2158,7 +2285,7 @@ sheet at a round scale, for a listing or a sales sheet. Nothing has to be set fo
 
 - Each room has its name, its area and its size. The words keep clear of the furniture. In a room too small for them
   they get smaller, then the size and the area are left off.
-- Floors are boards, small tiles in a room with `floor: tile` and large tiles on balconies and terraces, in the colours
+- Floors are boards, the room's own finish where it has one, small tiles in a room with `floor: tile` and large tiles on balconies and terraces, in the colours
   of `palette` and `finishes`. Furniture is drawn from above with a soft shadow, also what is marked `added: true`.
 - Beside the plan are the logo and firm of `brand`, the name of the plan, its area, a table of the rooms with their
   sizes and areas (indoor rooms and balconies each with a total), a scale bar and your `disclaimer`.
@@ -2239,9 +2366,38 @@ plan it was given for: after a change to the plan, the page says that it was for
 The review page is not protected: anyone who has the file or its link can see the plan and write comments. If that matters,
 host it behind a password. The name is what the client typed, not a checked identity or a legal signature.
 
+## Take the model to Blender or SketchUp
+
+The finished model can be saved as one **GLB** file (binary glTF 2.0). Blender opens it with **File → Import → glTF 2.0**,
+SketchUp with **File → Import**, and most other 3D programs and viewers read it too.
+
+- In the editor, press **Export 3D ↓** in the header. The browser saves `<name>-model.glb` with your latest edits.
+  Nothing has to be installed for it.
+- From the command line:
+
+      .venv/bin/python build.py acme-house --glb
+
+  writes `output/<name>-model.glb` beside the tour. This way needs Node.js, as room images do.
+
+What is in the file:
+
+- The whole building in metres, with Y up, and every floor at its height.
+- An object for each level. In it are **Walls** (with the doors, window frames, stairs, railings and the finishes on
+  walls), **Glass**, **Floor**, **Ceiling** (with what hangs from it) and **Furniture**. Hide the ceiling to look in.
+- Every piece of furniture as an object of its own, named as in the plan, so that it can be moved, hidden or replaced.
+  A kitchen has an object for each cabinet. A model that stands in the plan several times is stored once.
+- Materials with their colour, how rough they are and how much of a metal. Glass is see-through and lamps glow.
+  Furniture from the library brings its pictures. A finish on a floor, a wall or a ceiling brings one repeat of its
+  pattern in its colour, or your photograph, laid at its real size. Pictures are PNG or JPEG, which every program reads.
+
+The surfaces are those of the tour. What is not in the file: lights and the sun, the light that
+`--bake` works out, room names and dimension lines. Doors stand open, as the plan draws them. Light the model in the
+program that opens it. The command line draws the pattern of a finish as room images have it, and the editor as its own
+3D view has it, so the two files can differ a little in how a pattern looks.
+
 ## What you get, in the project's `output/` folder
 
-**Build files** in Studio makes all of these except the gallery. With `build.py`, some need the option shown.
+**Build files** in Studio makes all of these except the gallery and the 3D model. With `build.py`, some need the option shown.
 
 | File | Use |
 |---|---|
@@ -2256,6 +2412,7 @@ host it behind a password. The name is what the client typed, not a checked iden
 | `<name>-wall-finishes.pdf`, `.png` and `.csv` | For a plan with `wall_finishes`: each finish with its room, heights and area |
 | With several floors | One drawing, sheet and sales plan for each floor, with the floor's name at the end. The schedule covers the whole building |
 | `renders/gallery.html` with `--render` or `--panorama` | Offline gallery alongside PNG stills and 360° JPEGs |
+| `<name>-model.glb` | With `--glb`, or **Export 3D ↓** in the editor: the finished model for Blender, SketchUp and other 3D programs |
 | `<name>-tour.html` | The tour, all in one file. Send it, host it or double-click it. Works offline and asks no other website for anything |
 | `<name>-packet.html` | With `--packet`, a single client presentation with measured plans, areas, furniture, photos, Live 3D and review |
 | `<name>-review.html` | With `--review`: the same tour, plus comment pins and sign-off |
@@ -2274,7 +2431,8 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 
 - Put `~` before any room side that was scaled from an image, so it is shown as approximate.
 - Mark furniture that is not on the client's plan with `added: true`. It stays off the CAD drawing. The sales plan shows it.
-- Ceiling fittings are placed automatically. To design them, use `fittings` (track, pendant, downlight, panel, cove,
+- Downlights are placed automatically, spaced to the size of each room. `lighting: {ceiling: tracks}`, `cove` or `none`
+  changes that for the whole plan. To design the lights, use `fittings` (track, pendant, downlight, panel, cove,
   aircon, led_ceiling, floating); the starter file shows each one. For a ceiling without tiles it can also hold what hangs in the open: `duct`,
   `pipe` and `tray`, and an aircon with `drop`. Once you write `fittings`, list the lights too, because nothing is placed
   automatically any more.
@@ -2323,6 +2481,8 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
   - `symbols.py` has the 2D furniture; `viewer/scene.js` has the 3D furniture (`MAKE`), materials and
     ceiling fittings. A new type needs both
   - `viewer/app.js` is the page itself, `bake/` runs Blender, `vendor/` is the copy of three.js the bake uses (MIT)
+  - `viewer/glb.js` writes the 3D model file from the scene of the tour. `glb/` runs it for `build.py`, and
+    `editor/modelfile.js` for **Export 3D**
   - `library/` has the models of our own that come with the app. The 34 from Poly Haven that come with it too, and models
     beyond this starter set, are kept in [drafttour-assets](https://github.com/drafttour/drafttour-assets) with their credits.
     The [assets skill](.agents/skills/drafttour-assets/SKILL.md) tells an AI agent which model goes where

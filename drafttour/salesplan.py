@@ -17,8 +17,7 @@ from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 from shapely.prepared import prep
 
-from . import brand, curtains, lifts, openings, railings, schedule, stairs
-from .symbols import SYMBOLS
+from . import brand, curtains, lifts, openings, railings, schedule, stairs, symbols
 
 SQFT = 10.7639
 SCALES = [20, 25, 40, 50, 60, 75, 100, 125, 150, 200, 250, 300, 400, 500]
@@ -64,10 +63,19 @@ def fit(floors):
     return next((s for s in SCALES if s >= need), math.ceil(need / 100) * 100), ((a + c) / 2, (b + e) / 2)
 
 
+def endings(m):
+    """What the file names of each floor's sheets end with. Names that differ only in accents or signs would give one file, so a later floor has its number too."""
+    out = []
+    for f in m.floors:
+        end = '-' + (re.sub(r'[^a-z0-9]+', '-', f.title.lower()).strip('-') or str(f.level + 1)) if f.title else ''
+        while end in out: end += f'-{f.level + 1}'
+        out.append(end)
+    return out
+
+
 def names(m, stem):
     """The file name of each floor's sales plan, without its ending."""
-    slug = lambda f: re.sub(r'[^a-z0-9]+', '-', f.title.lower()).strip('-') or str(f.level + 1)
-    return [f'{stem}-sales-plan' + (f'-{slug(f)}' if f.title else '') for f in m.floors]
+    return [f'{stem}-sales-plan{end}' for end in endings(m)]
 
 
 def write(m, out, stem):
@@ -75,7 +83,7 @@ def write(m, out, stem):
     scale, middle = fit(m.floors)
     lines = schedule.rows(m)
     made = names(m, stem)
-    with matplotlib.rc_context({'pdf.fonttype': 42, 'font.family': 'sans-serif', 'font.sans-serif': ['Arial', 'Helvetica', 'DejaVu Sans']}):
+    with matplotlib.rc_context({'text.parse_math': False, 'pdf.fonttype': 42, 'font.family': 'sans-serif', 'font.sans-serif': ['Arial', 'Helvetica', 'DejaVu Sans']}):
         for f, name in zip(m.floors, made):
             fig = sheet(m, f, [r for r in lines if len(m.floors) == 1 or r['floor'] == f.title], scale, middle)
             fig.savefig(out / f'{name}.pdf', metadata={'Creator': 'DraftTour'})
@@ -160,11 +168,11 @@ def spot(r, wide, high, room, blocked):
 
 def floors_of(f):
     """What each room's floor is made of: (shape, kind, colour). Kinds: wood, tile, deck, plain."""
-    given = f.finishes.get('floor') or {}
     wood, tile = f.palette.get('floor', WOOD), f.palette.get('tile', TILE)
     out = []
     for r in f.rooms:
-        if r.outdoor: out.append((r.U, 'deck', tint(tile, .28)))
+        given = r.finish or f.finishes.get('floor') or {}  # a room's own finish goes first
+        if r.outdoor and not r.finish: out.append((r.U, 'deck', tint(tile, .28)))
         elif given: out.append((r.U, {'wood': 'wood', 'tile': 'tile', 'marble': 'tile'}.get(given.get('kind'), 'plain'), tint(given['color'], .5)))      # as in the tour, a finish for the whole floor covers its tiled rooms too
         elif r.tile: out.append((r.U, 'tile', tint(tile, .68)))
         else: out.append((r.U, 'wood', tint(wood, .55)))
@@ -206,7 +214,7 @@ def draw(ax, f, units, rows):
     # furniture: rugs first, then each piece on a soft shadow
     drawn = []                                             # where furniture is, for the words to keep clear of
     for i in sorted((i for i in f.items if not i.hang), key=lambda i: i.type != 'rug'):      # also what is marked added: true, which stays off the CAD drawing
-        _, outline, detail = SYMBOLS[i.type](i.w, i.l, i.opts)
+        _, outline, detail = symbols.drawn(i)
         t = math.radians(i.turn * 90 - i.angle)
         c, s = math.cos(t), math.sin(t)
         at = lambda x, y, i=i, c=c, s=s: (i.x + x * c - y * s, -i.d + x * s + y * c)

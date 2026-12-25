@@ -27,7 +27,7 @@ function setupDetails(){
     logo=value||'';shown=mark.logo||'';
   }
   $('openDetails').onclick=()=>{
-    if(drag||dialog.open) return;
+    if(dragging()||dialog.open) return;
     if(walking) stopSteps();
     $('detailError').textContent='';
     $('detailName').value=all.name;

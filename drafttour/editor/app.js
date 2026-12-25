@@ -44,11 +44,13 @@ function place(o,x,y,w=o.w,h=o.h) {
 }
 // Reference images are immutable and may be large. Share them across undo states.
 function cloneFloor(fields){
-  if(!fields.reference&&!fields.finishes) return structuredClone(fields);
+  const own=fields.rooms?.some(floorFinish);
+  if(!fields.reference&&!fields.finishes&&!own) return structuredClone(fields);
   // Finish settings are replaced on edit, so history can share each embedded image.
   const {reference,finishes,...rest}=fields;
   const copy={...fields,...structuredClone(rest)};
   if(finishes) copy.finishes={...finishes};
+  if(own) copy.rooms=fields.rooms.map(room=>{const {floor,...rest}=room;return {...room,...structuredClone(rest)};});
   return copy;
 }
 function snapshot(){
@@ -64,7 +66,7 @@ function remember(state=snapshot()){
   future.length=0;
 }
 function restore(from,to){
-  if(!from.length) return;
+  if(!from.length||dragging()) return;
   to.push(snapshot());
   const reset=sheetModel!==from.at(-1).sheetModel;
   const state=from.pop();
@@ -73,7 +75,7 @@ function restore(from,to){
   letGoHeld();
   firstPoint=null;tracing=false;
   lightGesture=null;
-  if(layer!=='objects'&&!canvas.hidden&&!walking) mode(false);
+  if(layer!=='objects'&&!canvas.hidden&&!walking&&!wallView) mode(false);
   $('hint').textContent=layerHint();
   show();
   if(reset) $('fit').click();
@@ -122,18 +124,23 @@ function fields(){
     (o.key!=='doors'||o.obj.passage?'':'<label>Opens<select id="opens">'+Object.entries(openings).map(([k,t])=>'<option value="'+k+'"'+(k===(o.obj.fold?'fold':o.obj.slide||'')?' selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
       '<div class="row"><button id="side">Other side</button>'+(o.obj.double?'':'<button id="end">Other end</button>')+'</div>')+
     (configurable?'<button id="configureModel" aria-haspopup="dialog">Configure furniture</button>':'')+
+    (canSwap([o])?'<button id="swapPiece">Swap for another…</button>':'')+
     (o.obj.parametric?'<button id="pfEdit" aria-haspopup="dialog">Edit custom furniture</button>':'')+
     (cabinetry?'<button id="cabEdit" aria-haspopup="dialog">Edit cabinetry</button>':'')+
     (o.key==='items'&&o.obj.type==='basin'&&!o.obj.model?basinFields(o.obj):'')+(o.key==='items'&&o.obj.type==='shower'&&!o.obj.model?showerFields(o.obj):'')+(o.key==='items'&&o.obj.type==='wall_light'?wallLightFields(o.obj):'')+
-    shapeFields(o)+archFields(o)+openingFields(o)+curtainFields(o)+floorDoorFields(o)+'<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button><button id="duplicate">Duplicate</button></div><div class="row">':'<button id="duplicate">Duplicate</button>')+mirrorButtons()+
-    '<button id="remove">Delete</button></div>';
+    heightField(o)+shapeFields(o)+archFields(o)+openingFields(o)+curtainFields(o)+floorDoorFields(o)+'<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button><button id="duplicate">Duplicate</button></div><div class="row">':'<button id="duplicate">Duplicate</button>')+mirrorButtons()+
+    '<button id="remove">Delete</button></div>'+basicFields([o])+(o.key==='items'?colourFields([o]):''); // below the buttons, which stay in sight
   updateFields();
+  if($('swapPiece'))$('swapPiece').onclick=startSwap;
+  wireColours([o]);
+  wireBasics([o]);
   if(configurable)$('configureModel').onclick=()=>configureModel(current());
   if(o.obj.parametric)$('pfEdit').onclick=()=>openParametric(o);
   if(cabinetry)$('cabEdit').onclick=()=>openCabinetry(o);
   wireBasin();
   wireShower();
   wireWallLight();
+  wireHeight();
   wireArches();
   wireOpenings();
   wireCurtains();
@@ -247,6 +254,7 @@ function refresh(){
   if(lightingOpen) syncLighting();
   if(checkOpen) checkSoon();
   historyButtons();
+  swapStays();
   $('referenceTools').hidden=!isRaster(plan.reference?.image);
   $('trace').classList.toggle('active',tracing);
   $('fitPlan').hidden=$('scaleFix').hidden=!sheetModel||!!M.grid||!!all.floors||!plan.walls.length;
@@ -266,7 +274,7 @@ function symbol(o){
     return `<g transform="translate(${door.pose[0]} ${door.pose[1]}) rotate(${door.pose[2]})">${symbol({key,obj:door,x,y,w:b-x,h:d-y})}</g>`;
   }
   if(key==='partitions'){
-    const {pose,line:[x,y],v,segs,shown,thick}=partitionModel(a), path=list=>list.map(([s,t])=>`M${v?x:s} ${v?s:y}L${v?x:t} ${v?t:y}`).join(''), ends=gapsOf(a).length?`<path d="${path(shown)}" stroke="#6198ac" stroke-width="10" stroke-dasharray="40 50"/>`:'';
+    const {pose,line:[x,y],v,segs,shown,thick}=partitionModel(a), path=list=>list.map(([s,t])=>`M${v?x:s} ${v?s:y}L${v?x:t} ${v?t:y}`).join(''), ends=gapsOf(a).length?`<path d="${path(shown)}" stroke="#6198ac" stroke-width="10"${gapsHidden(a)?'':' stroke-dasharray="40 50"'}/>`:'';
     return `<g transform="${pose?`translate(${pose[0]} ${pose[1]}) rotate(${pose[2]})`:''}">${ends}<path d="${path(shown)}" stroke="transparent" stroke-width="160"/><path d="${path(segs)}" stroke="${thick>=40?'#1d1b19':'#6198ac'}" stroke-width="${Math.max(34,thick)}"/></g>`;
   }
   if(o.points){
@@ -315,9 +323,10 @@ function symbol(o){
     const {svg,detail}=wallLightPlan(turn%2?h:w,turn%2?w:h);
     return `<path transform="translate(${x+w/2} ${y+h/2}) rotate(${(a.angle||0)-90*turn})" stroke="#5b554d" stroke-width="15" fill="#f0d9a4" d="${svg+detail}"/>`;
   }
-  const exact=original?.type===a.type;
-  const other=exact&&original.drawers&&a.drawers&&original.drawers!==a.drawers?-1:1; // a desk with its drawers at the other end since
-  const sx=other*(turn%2?h:w)/(exact?original.w:1000), sy=(turn%2?w:h)/(exact?original.l:1000);
+  const sofa=cornerSofa(a,turn%2?h:w,turn%2?w:h)||basicPlan(a,turn%2?h:w,turn%2?w:h);
+  if(sofa) return `<path transform="translate(${x+w/2} ${y+h/2}) rotate(${(a.angle||0)-90*turn})" stroke="#5b554d" stroke-width="15" fill="#ebe8e3" d="${sofa.svg}"/><path transform="translate(${x+w/2} ${y+h/2}) rotate(${(a.angle||0)-90*turn})" stroke="#5b554d" stroke-width="15" fill="none" d="${sofa.detail}"/>`;
+  const exact=original?.type===a.type&&!DATA.catalog[original.model]?.long;
+  const sx=(turn%2?h:w)/(exact?original.w:1000), sy=(turn%2?w:h)/(exact?original.l:1000);
   return `<g transform="rotate(${a.angle||0} ${x+w/2} ${y+h/2})">`+rect(a.type==='plant'?'#d6ecde':a.type==='rug'?'#f2e9da':'#ebe8e3')+
     `<path transform="translate(${x+w/2} ${y+h/2}) rotate(${-90*turn}) scale(${sx} ${sy})" d="${exact?original.svg+original.detail:shapes[a.type]}" fill="none" stroke="#5b554d" stroke-width="15"/></g>`;
 }
@@ -327,6 +336,7 @@ function structureSymbols(){
     M.voids.map(q=>`<polygon points="${q.ring.join(' ')}" fill="#eae8e4" stroke="#a39d94" stroke-width="18" stroke-dasharray="90 60"/>`).join('');
 }
 function draw(){
+  if(wallView) return drawWall();
   if(drawing.hidden===true || $('preview').classList.contains('active')) return renderModel();
   const measuring=layer!=='objects';
   const pad=layer==='dimensions'||layer==='structure'?dimPadding:(drag?.size?Math.max(...drag.size):span)*.12, [wide,deep]=drag?.size||[X,Y], W=(wide+2*pad)/zoom,H=(deep+2*pad)/zoom; // the scale holds still during a drag
@@ -424,7 +434,7 @@ drawing.onpointermove=e=>{
       const valid=drag.reference?moveAnchor(o,Number(drag.handle.at(-1)),rulerPoint(e,drag.reference).at):shiftMeasure(o,drag.handle,tx,ty);
       if(valid){
         drag.moved=layer==='outline'||ROOM_MARKS.includes(drag.handle)?tx!==0||ty!==0:
-          JSON.stringify(measureValues(current()))!==JSON.stringify(measureValues(o));
+          JSON.stringify(dragValues(current()))!==JSON.stringify(dragValues(o));
         syncMeasure(current());
         draw();
       }
@@ -452,6 +462,7 @@ drawing.onpointermove=e=>{
   }else{cx-=dx;cy-=dy;}
   draw();
 };
+const dragValues=o=>layer==='rooms'&&o.shape||measureValues(o); // a corner of a shape can move while its left and top stay
 function finishDrag(cancel){
   if(!drag) return;
   if(drag.box){
@@ -464,7 +475,7 @@ function finishDrag(cancel){
     all=drag.before.all;plan=planIn(drag.before);
     cx=drag.cx;cy=drag.cy;pickedAs=null;
   }else if(drag.moved){
-    for(const o of drag.group?group():[current()]) if(o?.key==='items'&&DATA.catalog[o.obj.model]?.rests){
+    if(!drag.lifted) for(const o of drag.group?group():[current()]) if(o?.key==='items'&&DATA.catalog[o.obj.model]?.rests){
       const {above_floor,...rest}=o.obj, base=topAt([o.x+o.w/2,o.y+o.h/2],o.i);
       plan.items[o.i]=base?{...rest,above_floor:base}:rest;
     }
@@ -515,7 +526,8 @@ function section(now,before,text){ // the settings of a plan or of one floor, re
     if(kept.length!==now.wall_finishes.length) now={...now,wall_finishes:kept};
   }
   for(const key of [...Object.keys(types),'outline','rooms','dimensions','columns','hoods','cladding','labels','stairs','lifts','services','fittings','context','start','wall_finishes','railings']){
-    if(now[key]===undefined||JSON.stringify(now[key])===JSON.stringify(before[key])) continue;
+    if(now[key]===undefined){if(before[key]!==undefined) delete parts[key];continue;} // the last one was deleted
+    if(JSON.stringify(now[key])===JSON.stringify(before[key])) continue;
     const rows=Array.isArray(now[key])&&key!=='outline'?now[key].map(o=>'  - '+JSON.stringify(o)):null;
     parts[key]=key+':'+(rows?.length?'\n'+rows.join('\n'):' '+JSON.stringify(now[key]))+'\n';
   }
@@ -634,20 +646,21 @@ function sceneObjects(live){
   const doors=live?[...(plan.doors||[]).map(o=>({...doorGeometry(o),height:o.height,arch:doorArch(o),look:typeof o.glass==='string'&&o.glass!=='clear'?o.glass:undefined})),...liftsOn().map(l=>({...doorGeometry(l.entry),lift:l.id}))]:[];
   return {items,windows,doors};
 }
-function makeModel(live=walking){
+function makeModel(live=walking,only=null,shut=false){ // only: these items and no others. shut: with every door closed, for a drawing
   const T=THREE, scene=new T.Scene();
-  const {items,windows,doors}=sceneObjects(live), wallFinishes=wallFinishData(live?Infinity:1050);       // the cutaway stops at its low walls
-  const building=buildScene(T,{...M,wallFinishes,curves:curveData(plan),railings:railingData(),curtains:live?curtainsHung():[],palette:all.palette||{},items:ownItems(items,doors,M.doorH,all.palette),plan:[],fullWalls:[],lowWalls:[],doors,windows,solid:boxWalls(),lifts:live?liftData():[],
+  const {items:every,windows,doors}=sceneObjects(live), items=only?every.filter((_,i)=>only.has(i)):every, wallFinishes=wallFinishData(live?Infinity:1050);       // the cutaway stops at its low walls
+  const building=buildScene(T,{...M,...openSides(),wallFinishes,curves:curveData(plan),railings:railingData(),curtains:live?curtainsHung():[],palette:all.palette||{},items:ownItems(items,doors,M.doorH,all.palette),plan:[],fullWalls:[],lowWalls:[],doors:shut?doors.map(shutDoor):doors,windows,solid:boxWalls(),lifts:live?liftData():[],
     rises:live?[...(M.rises||[]),...openShafts()]:[],open:[],fittings:hangFittings(),columns:floorColumns(),hoods:live?floorSurrounds():[],slab:null});
   const mats=new Map();
   function mesh(geo,mat){
     if(!mats.has(mat)){
-      const onWall=/^wf\d+$/.test(mat)&&wallFinishes[mat.slice(2)]?.finish, finish=onWall||plan.finishes?.[mat];
+      const onWall=/^wf\d+$/.test(mat)&&wallFinishes[mat.slice(2)]?.finish, ofRoom=/^rf\d+$/.test(mat)?plan.rooms[mat.slice(2)]:null, finish=onWall||(ofRoom?floorFinish(ofRoom):plan.finishes?.[mat]);
       const options=finish?finishOptions(T,finish,paint):{color:mat==='lamp'?0xffffff:building.MATS[mat]?.c||mat.replace(/^(shade|clear) /,'')};
       if(building.MATS[mat]?.clear)Object.assign(options,{transparent:true,opacity:building.MATS[mat].clear,depthWrite:false});
       if(mat.startsWith('clear '))Object.assign(options,{transparent:true,opacity:.25,depthWrite:false});
       const material=new T.MeshStandardMaterial({...options,side:T.DoubleSide});
       if(['wall','floor','ceil','tile'].includes(mat)) material.userData.surface=mat==='tile'?'floor':mat;
+      if(ofRoom) Object.assign(material.userData,{surface:'floor',room:String(ofRoom.name)});
       if(onWall) material.userData.patterned=true;
       mats.set(mat,material);
     }
@@ -675,8 +688,11 @@ function makeModel(live=walking){
     mesh(g,mat);
   };
   for(const part of M.floor) sheet(part,0,'floor');
+  plan.rooms.forEach((room,i)=>{
+    const own=floorFinish(room);
+    if(own||live&&!plan.finishes?.floor&&roomTiled(room)) for(const ring of roomRings(room)) sheet([ring],own?2e-3+i*2e-4:2e-3,own?'rf'+i:'tile');
+  });
   if(live){
-    for(const room of plan.rooms) if(!plan.finishes?.floor&&roomTiled(room)) for(const ring of roomRings(room)) sheet([ring],.002,'tile');
     for(const part of M.roof) sheet(part,M.ceil/1000,'ceil');
     for(const {polys,plane} of M.tops||[]) for(const part of polys) sheet(part,0,'ceil',plane);
     for(const {polys,top} of M.open||[]) for(const part of polys) sheet(part,top/1000,'ceil');
@@ -730,6 +746,9 @@ function disposeModel(){
   if(!scene)return;
   const previous=scene;
   scene=null;
+  dropScene(previous);
+}
+function dropScene(previous){
   previous.userData.daylight.sun.shadow.dispose();
   const materials=new Set();
   previous.traverse(o=>{o.geometry?.dispose();if(o.material) materials.add(o.material);});
@@ -750,6 +769,7 @@ function recoverPreview(lost,info){
   catch(error){console.warn('Could not release the old scene.',error);}
   environment=null;
   try{lost.dispose();}catch(error){console.warn('Could not release the lost device.',error);}
+  modelUp(true); // the old canvas had the pointer: the end of a move does not reach the new one
   if(!canvas.hidden)return renderModel();
 }
 async function renderModel(){
@@ -767,8 +787,8 @@ async function renderModel(){
       if(canvas.hidden)return;
     }
     disposeModel();
-    scene=makeModel();scene.environment=environment.texture;paint();
-  }catch(e){mode(false);$('hint').textContent='3D preview unavailable. Check WebGPU or WebGL 2 support.';console.error(e);}
+    scene=wallView?makeModel(true,wallView.items):makeModel();scene.environment=environment.texture;paint();
+  }catch(e){if(!wallView) mode(false);$('hint').textContent='3D preview unavailable. Check WebGPU or WebGL 2 support.';console.error(e);}
 }
 function cutawayCamera(aspect){
   const range=span*.00078/zoom*Math.max(1,1/aspect);
@@ -780,22 +800,27 @@ function cutawayCamera(aspect){
 }
 function paint(){
   if(!scene||canvas.hidden) return;
+  if(wallView) return paintWall();
   if(walking) return paintWalk();
   const w=canvas.clientWidth,h=canvas.clientHeight,camera=cutawayCamera(w/h);
   renderer.setPixelRatio(Math.min(2,devicePixelRatio));renderer.setSize(w,h,false);renderer.render(scene,camera);
   $('scale').textContent=Math.round(zoom*100)+'% · Cutaway';
+  modelInk();
 }
 bindOrbit();
 function bindOrbit(){
   canvas.onpointerdown=e=>{
     if(orbit||(!view&&walking)) return;
     if(piece) return dropPiece(e);
-    if(libraryOpen) showFurniture(false);
+    if(libraryOpen&&!swap) showFurniture(false); // turn the model while comparing
+    if(drag) return;
     canvas.focus({preventScroll:true});
+    if(modelDown(e)) return canvas.setPointerCapture(e.pointerId);
     orbit={id:e.pointerId,x:e.clientX,y:e.clientY,angle,yaw:view?.yaw,pitch:view?.pitch};
     canvas.setPointerCapture(e.pointerId);
   };
   canvas.onpointermove=e=>{
+    if(modelMove(e)) return;
     if(!orbit||orbit.id!==e.pointerId) return;
     if(walking&&view){
       view.yaw=orbit.yaw+(e.clientX-orbit.x)*.006;
@@ -803,12 +828,14 @@ function bindOrbit(){
     }else angle=orbit.angle+(e.clientX-orbit.x)*.01;
     paint();
   };
-  canvas.onlostpointercapture=()=>orbit=null;
+  canvas.onpointercancel=()=>modelUp(true);
+  canvas.onlostpointercapture=()=>{orbit=null;modelUp();};
 }
-function mode(preview,live=false){
+function mode(preview,live=false,wall=null){
+  wallUp(true); // a move that is not finished does not stay
   if(ruler)stopRuler();
-  if(directTool&&preview){directTool=null;directUI();}
-  if(floorsOpen&&(preview||live)) showLevels(false);
+  if(directTool&&(preview||wall)){directTool=null;directUI();}
+  if(floorsOpen&&(preview||live||wall)) showLevels(false);
   cancelPiece();
   if(walking){
     stopSteps();
@@ -816,35 +843,41 @@ function mode(preview,live=false){
     togglePlacement(false);
   }
   walking=live;
+  const wasWall=!!wallView;
+  wallView=wall;wallDrag=null;wallVersion='';
+  if(wasWall!==!!wall) zoom=1;
   orbit=null;
   walkVersion='';
   $('stage').classList.toggle('split',live);
   $('walkUI').hidden=!live;
-  canvas.hidden=!preview&&!live;
+  $('wallDrawing').style.display=wall?'':'none'; // an SVG has no hidden property
+  $('wallUI').hidden=!wall;
+  $('modelInk').style.display='none';
+  canvas.hidden=!preview&&!live&&!wall;
   canvas.setAttribute('aria-label',live?'Live walkthrough, drag to look around':'3D cutaway, drag to orbit');
-  drawing.style.display=preview?'none':'';
-  if(preview && layer!=='objects'){
+  drawing.style.display=preview||wall?'none':'';
+  if((preview||wall) && layer!=='objects'){
     layer='objects';selected='';layerUI();fields();
     $('objects').replaceChildren(new Option('Select an object',''),...records().filter(o=>!isHeld(o.key)).map(o=>new Option(o.name,o.id)));
   }
-  for(const [id,active] of [['plan',!preview&&!live],['preview',preview],['walk',live]]){
+  for(const [id,active] of [['plan',!preview&&!live&&!wall],['preview',preview],['walk',live],['elevation',!!wall]]){
     $(id).setAttribute('aria-pressed',String(active));
     $(id).classList.toggle('active',active);
   }
-  $('hint').textContent=live?walkHint:preview?'Drag to orbit · Doors shown as openings':layerHint();
+  $('hint').textContent=wall?wallHint:live?walkHint:preview?modelHint:layerHint();
   draw();
 }
 function magnify(n){
   zoom=Math.min(8,Math.max(.3,zoom*n));
-  canvas.hidden||walking?draw():paint();
+  canvas.hidden||walking||wallView?draw():paint();
 }
-$('fit').onclick=()=>{fitDimensions();cx=X/2;cy=Y/2;angle=-.35;zoom=1;magnify(1);};
+$('fit').onclick=()=>{if(wallView)wallView.pan=[0,0];fitDimensions();cx=X/2;cy=Y/2;angle=-.35;zoom=1;magnify(1);};
 $('plus').onclick=()=>magnify(1.25);
 $('minus').onclick=()=>magnify(.8);
 $('plan').onclick=()=>mode(false);
 $('preview').onclick=()=>mode(true);
 $('stage').onwheel=e=>{e.preventDefault();magnify(e.deltaY<0?1.1:1/1.1);};
-window.addEventListener('resize',()=>{if(canvas.hidden||walking) draw();if(!canvas.hidden) paint();});
+window.addEventListener('resize',()=>{if(canvas.hidden||walking||wallView) draw();if(!canvas.hidden) paint();});
 window.addEventListener('keydown',e=>{
   if($('saveDialog').open||$('renderDialog').open||$('tourDialog').open||$('importDialog').open) return;
   if(floorsOpen&&e.key==='Escape'){showLevels(false);return;}
@@ -853,7 +886,7 @@ window.addEventListener('keydown',e=>{
   if(materialsOpen&&e.key==='Escape'){showMaterials(false);return;}
   if(libraryOpen){
     if(e.key==='Escape'){
-      if(piece) cancelPiece(); else showFurniture(false);
+      if(piece) cancelPiece(); else if(swap) cancelSwap(); else showFurniture(false);
       return;
     }
     if(e.target.tagName==='INPUT') return;
@@ -893,8 +926,9 @@ window.addEventListener('keydown',e=>{
     e.preventDefault();$(e.shiftKey?'redo':'undo').click();
   }
   if(e.key==='Escape'){selected='';setSeveral(false);refresh();return;}
-  const direction={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
-  if(direction&&selected&&(canvas.hidden||walking)&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
+  let direction={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+  if(direction) direction=modelWay(direction);
+  if(direction&&selected&&!wallView&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
     e.preventDefault();
     const o=current(),step=e.shiftKey?1:+$('snap').value;
     if(layer!=='objects'){
@@ -926,6 +960,7 @@ setupSales();
 setupLighting();
 setupMaterials();
 setupFurniture();
+setupSwap();
 const openCabinetry=setupCabinetry();
 const openParametric=setupParametric();
 setupFurnishing();
@@ -934,6 +969,7 @@ setupPlanGenerator();
 setupImport();
 setupRoomScan();
 setupTours();
+setupModelFile();
 setupMirror();
 setupSave();
 setupVersions();
@@ -957,6 +993,9 @@ setupRuler();
 setupStructure();
 setupUnits(()=>{draw();rulerPaint();if(current()?.dim)syncMeasure(current());});
 setupWalk();
+setupWallView();
+setupWallDrawing();
+setupModelEdit();
 $('floor').onchange=e=>{floor=+e.target.value;selected='';tracing=false;firstPoint=null;show();};
 $('floor').replaceChildren(...models.map((m,i)=>new Option(m.title||'Floor '+(i+1),i)));
 $('floor').hidden=models.length<2;

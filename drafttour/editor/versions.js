@@ -39,7 +39,7 @@ function setupVersions(){
   }
   $('openVersions').onclick=async()=>{
     await saveSettled();
-    if(drag||dialog.open) return;
+    if(dragging()||dialog.open) return;
     if(walking) stopSteps();
     if(!copies()&&unsaved()&&!await savePlan()) return;    // so that the plan as it is now is kept, whatever is chosen
     list.replaceChildren();

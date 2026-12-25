@@ -42,6 +42,9 @@ THINGS = [(None, r'door|window|chair|stool|light|lamp|socket|switch|north|axis|l
 ROOMY = re.compile(r"[^\W\d_]{2,}")
 
 
+MOST = 400000                                              # objects, and the points of its lines, each counted as often as its block is used. A small file can use one a million times
+
+
 class ImportProblem(Exception):
     pass
 
@@ -57,14 +60,24 @@ def kind_of(layer, override):
 def collect(doc, override, hidden=False):
     out = NS(segs=[], arcs=[], bends=[], tips=[], names=[], blocks=[], dims=[], wide=[], layers=defaultdict(Counter), failed=Counter())
     state = {la.dxf.name.lower(): la for la in doc.layers}
-    count = [0]
+    count, spent = [0], [0, 0]
+
+    def spend(what, n=1):
+        spent[what] += n
+        if spent[what] > MOST * (1, 5)[what]:
+            raise ImportProblem('This drawing has too many objects. Save only the floor plan as a drawing of its own, without blocks inside blocks, and retry.')
+
+    def counted(points):
+        for p in points:
+            spend(1)
+            yield p
 
     def shown(layer):
         la = state.get(layer.lower())
         return hidden or not la or not (la.is_off() or la.is_frozen())
 
     def path(points, kind, group, layer, close=False):
-        pts = [(p[0], p[1]) for p in points]
+        pts = [(p[0], p[1]) for p in counted(points)]
         for a, b in zip(pts, pts[1:] + (pts[:1] if close and len(pts) > 2 else [])):
             if a != b:
                 out.segs.append(NS(a=a, b=b, kind=kind, group=group, layer=layer))
@@ -102,6 +115,7 @@ def collect(doc, override, hidden=False):
             out.names.append(NS(text=s, at=(p[0] + w * math.cos(t) - height / 2 * math.sin(t), p[1] + w * math.sin(t) + height / 2 * math.cos(t))))
 
     def visit(e, parent, kind, group, depth):
+        spend(0)
         t = e.dxftype()
         layer = parent if e.dxf.get('layer', '0') == '0' and parent else e.dxf.get('layer', '0')
         if not shown(layer) or e.dxf.get('invisible', 0):
@@ -159,7 +173,7 @@ def collect(doc, override, hidden=False):
             s, f = (s, f) if e.dxf.extrusion[2] > 0 else (f, s)
             arc((c[0], c[1]), e.dxf.major_axis.magnitude, s, f, k, group, layer)
         elif t in ('CIRCLE', 'ELLIPSE', 'SPLINE'):
-            path(list(e.flattening(e.dxf.radius / 20 if t == 'CIRCLE' else .5)), 'curve' if k == 'wall' else k, group, layer)
+            path(e.flattening(e.dxf.radius / 20 if t == 'CIRCLE' else .5), 'curve' if k == 'wall' else k, group, layer)
         elif t == 'HATCH' and k in ('wall', 'column'):
             for b in e.paths.rendering_paths(e.dxf.hatch_style):
                 if hasattr(b, 'vertices'):
@@ -964,7 +978,7 @@ def find_items(raw, outline, solid):
             other = look and look[1].endswith('_FLIPPED')      # as its mirror image
             look = look and (look[1][:-8] if other else look[1])
             look = look.lower() if look and look.lower() in LIBRARY else 'dining_chair' if kind == 'chair' else None
-            items[-1].extra = (', seats: 0' if re.search(r'X\d+_0(_|$)', k.name) and kind in ('table', 'bar') else '') + (f', model: {look}' if look else '') + (', flipped: true' if look and other else '')
+            items[-1].extra = (', seats: 0' if re.search(r'X\d+_0(_|\$|$)', k.name) and kind in ('table', 'bar') else '') + (f', model: {look}' if look else '') + (', flipped: true' if look and other else '')
             if kind == 'shower': items[-1].extra += showers.written(k.name.upper())
             if re.search(r'_J[0-9A-F]{8}', k.name): items[-1].extra += cabinets.noted(k.note, {*LIBRARY, *cabinets.BOARDS})      # runs joined around a corner
             for key, word in (('UNITS', 'model'), ('ABOVE', 'above')):
@@ -1221,7 +1235,7 @@ def all_layers(path, override=None, doc=None):
     override = {k.lower(): v for k, v in (override or {}).items()}
     try:
         return layers(collect(doc or load(path), override, hidden=True), override)
-    except (OSError, dwg.DwgError, ezdxf.DXFError, ArithmeticError, ValueError, AttributeError):
+    except (ImportProblem, OSError, dwg.DwgError, ezdxf.DXFError, ArithmeticError, ValueError, AttributeError):
         return []
 
 
@@ -1307,7 +1321,9 @@ def write(m, name, folder):
             o, p = (oy, ox) if d.v else (ox, oy)
             L.append(f'  - {{{"down" if d.v else "across"}: [{d.a - o}, {d.b - o}], line: {d.line - p}, mm: {d.b - d.a}, from: {d.ext - p}}}')
     L += ['', 'notes:', '  - Walls, doors and windows were read from the supplied CAD drawing.', '  - Ceiling, door and window heights are not in the drawing and are assumed.', '']
-    (folder / 'plan.yaml').write_text('\n'.join(L), encoding='utf-8')
+    # A name in the drawing can hold a sign that ends a line for YAML, and what follows would be a setting of the plan.
+    text = '\n'.join(''.join(c if c.isprintable() else ' ' for c in line) for line in L)
+    (folder / 'plan.yaml').write_text(text, encoding='utf-8')
 
 
 def report(m):

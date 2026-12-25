@@ -105,7 +105,7 @@ def merge(old, new):
         out.append(b[2] or a[2])
         text = ''.join(out)
         return text if model.read_yaml(text) == want else new
-    except (yaml.YAMLError, model.PlanError, KeyError, TypeError, ValueError):
+    except UNREADABLE:
         return new
 
 
@@ -224,6 +224,9 @@ def back_up(project):
     return kept
 
 
+UNREADABLE = (OSError, yaml.YAMLError, model.PlanError, LookupError, TypeError, ValueError, AttributeError, ArithmeticError, RecursionError)      # what a damaged plan can raise. A size can be .inf
+
+
 def counts(raw):
     """How many of each thing a plan has, on all its floors."""
     levels = raw.get('floors') or [raw]
@@ -235,7 +238,7 @@ def versions(project):
     try:
         now = model.read_yaml((project / 'plan.yaml').read_text(encoding='utf-8'))
         have = counts(now)
-    except (OSError, yaml.YAMLError, model.PlanError, LookupError, TypeError, ValueError, AttributeError):
+    except UNREADABLE:
         now, have = None, {}
     out = []
     for file in sorted((project / 'backups').glob('plan-*.yaml'), reverse=True):
@@ -245,7 +248,7 @@ def versions(project):
             level, had = raw['floors'][0] if raw.get('floors') else raw, counts(raw)
             items = [[round(float(v)) for v in i['at']] for i in (level.get('items') or [])[:400] if len(i['at']) == 4]
             out.append(dict(name=file.name, when=when, same=raw == now, sketch=dict(sketch(raw), items=items), counts={k: [n, have[k]] for k, n in had.items() if k in have and have[k] != n}))
-        except (OSError, yaml.YAMLError, model.PlanError, LookupError, TypeError, ValueError, AttributeError):
+        except UNREADABLE:
             pass                                           # not a plan that could be opened again
     return out
 
@@ -347,7 +350,7 @@ def projects(root):
             raw = model.read_yaml(file.read_text(encoding='utf-8'))
             row.update(name=str(raw.get('name') or row['name']), floors=len(raw.get('floors') or [1]))
             row['sketch'] = sketch(raw)
-        except (OSError, yaml.YAMLError, model.PlanError, LookupError, TypeError, ValueError, AttributeError):
+        except UNREADABLE:
             pass                                           # still listed: opening it says what is wrong
         out.append(row)
     return sorted(out, key=lambda r: -r['changed'])

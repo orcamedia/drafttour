@@ -1,13 +1,35 @@
-// A finish belongs to one surface type on the current level.
+// A finish belongs to one surface type on the current level. The floor of a room can have one of its own.
 const finishTargets={floor:'targetFloor',wall:'targetWalls',ceil:'targetCeiling'};
-let materialsOpen=false,surface='floor',dragFinish=null,finishGesture=null;
+let materialsOpen=false,surface='floor',floorRoom='',dragFinish=null,finishGesture=null;
 function presetFinish(kind){
   const [,color,scale]=finishPresets[kind];
   return {kind,color,scale,rotation:0};
 }
+// The room whose floor is chosen, or nothing for the whole level. By name, as the list changes with undo and from floor to floor.
+const finishRoomOf=(key=surface,name=floorRoom)=>key==='floor'&&name?plan.rooms.find(r=>String(r.name)===name):undefined;
+function finishNow(key=surface,name=floorRoom){
+  const room=finishRoomOf(key,name);
+  return room?floorFinish(room)||undefined:plan.finishes?.[key];
+}
+// The room under another floor finish, or without one: then it has the floor of the rest, and a bathroom its tiles.
+function setRoomFloor(room,s){
+  const {floor:had,...rest}=room, usual=WET_ROOMS.test(room.name)?{floor:'tile'}:{};
+  plan.rooms[plan.rooms.indexOf(room)]=s?{...room,floor:s}:{...rest,...usual};
+}
+const finishName=s=>s.kind==='custom'?'Uploaded texture':materialEntries('saved').concat(materialEntries('catalog')).find(row=>sameFinish(row.s,s))?.name||finishPresets[s.kind]?.[0]||'Finish';
+function syncFinishRooms(){
+  if(floorRoom&&!finishRoomOf('floor')) floorRoom='';
+  $('finishWhere').hidden=surface!=='floor'||!plan.rooms.length;
+  $('finishRoom').innerHTML='<option value="">'+(all.floors?'This whole floor':'The whole floor')+'</option>'+plan.rooms.map(r=>{
+    const own=floorFinish(r);
+    return '<option value="'+escapeText(r.name)+'">'+escapeText(r.name+(own?' · '+finishName(own):''))+'</option>';
+  }).join('');
+  $('finishRoom').value=floorRoom;
+}
 function syncMaterials(){
   syncThemes();
-  const s=plan.finishes?.[surface];
+  syncFinishRooms();
+  const s=finishNow(),room=finishRoomOf();
   for(const [key,id] of Object.entries(finishTargets)) $(id).setAttribute('aria-pressed',String(key===surface));
   if($('materialCollection').value==='project')buildSwatches();
   else for(const item of $('swatches').children){
@@ -23,16 +45,17 @@ function syncMaterials(){
   $('scaleRead').textContent=(s?.scale??1)+' m';
   $('rotationRead').textContent=(s?.rotation??0)+'°';
   $('resetFinish').disabled=!s;
-  $('finishHint').textContent=(s?.kind==='custom'?'Uploaded texture'+(matched?' · '+matched.name:''):matched?.name||finishPresets[s?.kind]?.[0]||'Original')+
-    ' · '+$(finishTargets[surface]).textContent+' on this level. Tap a finish or drag it onto a 3D surface.';
+  $('finishHint').textContent=(s?.kind==='custom'?'Uploaded texture'+(matched?' · '+matched.name:''):matched?.name||finishPresets[s?.kind]?.[0]||(room?'As the rest of the floor':'Original'))+
+    ' · '+(room?'Floor of '+room.name:$(finishTargets[surface]).textContent+' on this level')+'. Tap a finish or drag it onto a 3D surface.';
 }
 function applyFinish(key,s,gesture=null){
   surface=key;
-  const previous=plan.finishes?.[key];
+  const room=finishRoomOf(key),previous=finishNow(key);
   if(sameFinish(previous,s)) return syncMaterials();
   if(!gesture||finishGesture!==gesture) remember();
   finishGesture=gesture;
-  if(s) (plan.finishes??={})[key]=s;
+  if(room) setRoomFloor(room,s);
+  else if(s) (plan.finishes??={})[key]=s;
   else{
     delete plan.finishes[key];
     if(!Object.keys(plan.finishes).length) delete plan.finishes;
@@ -41,7 +64,7 @@ function applyFinish(key,s,gesture=null){
   if(gesture&&previous&&scene&&!canvas.hidden&&!walkTimer){
     for(const mesh of scene.children){
       const m=mesh.material;
-      if(m?.userData.surface!==key) continue;
+      if(m?.userData.surface!==key||(m.userData.room||'')!==(room?String(room.name):'')) continue;
       m.color.set(s.color);
       if(m.map){
         m.map.rotation=s.rotation*Math.PI/180;
@@ -52,14 +75,18 @@ function applyFinish(key,s,gesture=null){
     historyButtons();syncMaterials();paint();
   }else refresh();
 }
-function surfaceAt(e){
+function surfaceAt(e){ // {surface, room}: the room only where its floor is what can be changed there
   if(!scene||canvas.hidden||(walking&&!view)) return;
   const r=canvas.getBoundingClientRect(),aspect=r.width/r.height;
   const camera=walking?walkCamera(aspect):cutawayCamera(aspect);
   camera.updateMatrixWorld();
   const ray=new THREE.Raycaster();
   ray.setFromCamera({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/r.height},camera);
-  return ray.intersectObjects(scene.children).find(hit=>!hit.object.material.transparent)?.object.material.userData.surface;
+  const hit=ray.intersectObjects(scene.children).find(hit=>!hit.object.material.transparent), {surface:on,room:own}=hit?.object.material.userData||{};
+  if(on!=='floor') return on&&{surface:on};
+  // With a room chosen, a finish goes to the room it is dropped on. Otherwise to the whole level, but for a room with a floor of its own.
+  const at=[hit.point.x*1000,hit.point.z*1000], under=floorRoom&&plan.rooms.findLast(r=>roomRings(r).some(ring=>insideRing(ring,at)));
+  return {surface:on,room:own||(under?String(under.name):'')};
 }
 // Keep reusable samples in this browser. A project gets a copy of a finish,
 // never an identifier that would need this device to open the tour.
@@ -135,7 +162,7 @@ function materialName(text){
 function projectMaterials(){
   return models.flatMap((_,i)=>Object.entries(planAt(i).finishes||{}).map(([key,s])=>({
     name:(planAt(i).name||'Level '+(i+1))+' · '+({wall:'Walls',ceil:'Ceiling',floor:'Floor'})[key],s
-  })));
+  })).concat(planAt(i).rooms.filter(floorFinish).map(r=>({name:r.name+' · Floor',s:floorFinish(r)}))));
 }
 function materialEntries(group){
   if(group==='saved')return [...savedMaterials.values()].reverse();
@@ -153,7 +180,7 @@ function sampleCard({name,s,id}){
   const {kind,color}=s;
   card.title=name;card.dataset.kind=kind;card.finish=s;
   card.setAttribute('aria-label',name+' · '+(kind==='custom'?'Uploaded texture':kind));
-  card.setAttribute('aria-pressed',String(sameFinish(plan.finishes?.[surface],s)));
+  card.setAttribute('aria-pressed',String(sameFinish(finishNow(),s)));
   sample.width=128;sample.height=96;
   const g=sample.getContext('2d');
   g.fillStyle=color;g.fillRect(0,0,128,96);
@@ -198,7 +225,7 @@ function openMaterialDialog(id){
   const record=savedMaterials.get(id);
   managedId=id;
   $('sampleTitle').textContent=record?'Edit saved material':'Save a copy';
-  $('sampleName').value=record?.name||materialName(finishPresets[plan.finishes?.[surface]?.kind]?.[0]||'Texture');
+  $('sampleName').value=record?.name||materialName(finishPresets[finishNow()?.kind]?.[0]||'Texture');
   $('removeSample').hidden=!record;
   $('removeSample').textContent='Remove';
   $('sampleError').textContent='';
@@ -214,7 +241,7 @@ async function editSample(remove){
   if(!remove&&(!name||[...savedMaterials.values()].some(r=>r.id!==managedId&&r.name.toLowerCase()===name.toLowerCase()))){
     $('sampleError').textContent='Enter a unique material name.';return;
   }
-  const s=record?.s||plan.finishes?.[surface];
+  const s=record?.s||finishNow();
   if(!s)return;
   $('sampleDialog').close();
   if(await storeMaterial({id:record?.id||materialId(),name,s:{...s}},remove)){
@@ -242,7 +269,7 @@ async function textureData(file){
 async function uploadTextures(files,target=surface){
   if(!files.length)return;
   if(files.length>20){materialStatus('Choose up to 20 textures at once.');return;}
-  const owner=plan,previous=plan.finishes?.[target],ticket=++uploadId;
+  const owner=plan,where=floorRoom,previous=finishNow(target),ticket=++uploadId;
   await loadMaterials();
   let accepted=0,failed=0,first;
   for(const file of files){
@@ -261,12 +288,13 @@ async function uploadTextures(files,target=surface){
   if(uploadId!==ticket)return;
   if(accepted){
     selectCollection('saved');
-    if(files.length===1&&materialsOpen&&owner===plan&&surface===target&&previous===plan.finishes?.[target])applyFinish(target,first);
+    if(files.length===1&&materialsOpen&&owner===plan&&surface===target&&floorRoom===where&&sameFinish(previous,finishNow(target)))applyFinish(target,first);
   }
   materialStatus((accepted?accepted+' ready. '+(files.length>1?'Choose a swatch to apply it. ':''):'')+
     (failed?failed+' skipped. Use PNG, JPEG or WebP up to 16 MB. ':''));
 }
-function showMaterials(open){
+function showMaterials(open,room){ // room: open on the floor of this one
+  if(room!==undefined){surface='floor';floorRoom=room;}
   if(!open)uploadId++;
   materialsOpen=open;
   finishGesture=null;
@@ -277,7 +305,7 @@ function showMaterials(open){
   if(open){
     buildSwatches();
     loadMaterials().then(()=>{if(materialsOpen)syncMaterials();});
-    if(canvas.hidden) mode(true);
+    if(canvas.hidden||wallView) mode(true);
     syncMaterials();
   }
   (open?$('closeMaterials'):$('browseMaterials')).focus({preventScroll:true});
@@ -297,11 +325,12 @@ function setupMaterials(){
   }
   for(const [id,key] of Object.entries({finishColor:'color',finishScale:'scale',finishRotation:'rotation'})){
     $(id).oninput=e=>{
-      const s=plan.finishes?.[surface]||presetFinish('paint');
+      const s=finishNow()||presetFinish('paint');
       applyFinish(surface,{...s,[key]:key==='color'?e.target.value:e.target.valueAsNumber},e.target);
     };
     $(id).onchange=$(id).onblur=()=>{finishGesture=null;};
   }
+  $('finishRoom').onchange=e=>{finishGesture=null;floorRoom=e.target.value;syncMaterials();};
   $('resetFinish').onclick=()=>applyFinish(surface,undefined);
   $('uploadTexture').onclick=()=>$('textureFile').click();
   $('textureFile').onchange=e=>{
@@ -346,8 +375,9 @@ function bindFinishDrops(){
       e.preventDefault();e.stopPropagation();
       target.ondragleave();
       $('dropShade').hidden=true;
-      const hit=key||surfaceAt(e);
+      const at=key?{surface:key,room:floorRoom}:surfaceAt(e),hit=at?.surface;
       if(hit){
+        if(hit==='floor') floorRoom=at.room;
         if(hit==='ceil'&&!walking) mode(false,true);
         if(dragFinish)applyFinish(hit,{...dragFinish});
         else{

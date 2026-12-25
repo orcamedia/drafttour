@@ -11,7 +11,7 @@ function checkDesignName(value){
   return name;
 }
 function manageDesign(action,index,value){
-  if(drag||saving)throw Error('Finish the current edit or save first.');
+  if(dragging()||saving)throw Error('Finish the current edit or save first.');
   const other=alternatives[index];
   if(action==='duplicate'||action==='rename'){
     const name=checkDesignName(value);
@@ -103,7 +103,7 @@ function setupOptions(){
     compare();
   }
   function open(){
-    if(drag||saving)return;
+    if(dragging()||saving)return;
     if(walking)stopSteps();
     select.replaceChildren(...alternatives.map((o,i)=>new Option(o.label,i)));
     select.value='0';

@@ -8,9 +8,9 @@ from pathlib import Path
 from PIL import ImageDraw, ImageOps
 from shapely.geometry import LineString
 from shapely.ops import unary_union
-from . import brand, curtains, lifts, models, openings, stairs, wall_finishes
+from . import brand, curtains, lifts, models, openings, stairs, symbols, wall_finishes
 from .model import LIGHT_DEFAULTS, ft_in, polys, shape_of
-from .symbols import SYMBOLS, svg
+from .symbols import svg
 
 VIEWER = Path(__file__).parent / 'viewer'
 FONT = VIEWER.parent / 'vendor/instrument-sans'
@@ -67,8 +67,8 @@ def data(m, floors=()):
         return dict(pose=pose(w), at=w.at, z0=w.sill, z1=w.head, glazed=w.glazed, v=w.v, **({'hatch': 1} if w.hatch else {}), **({'arch': w.arch} if w.arch else {}), **({'design': w.design | dict(moves=[[[round(q, 1) for q in p] for p in l] for l in openings.lines(w)[1]])} if w.design else {}))
 
     def item(i):
-        _, outline, detail = SYMBOLS[i.type](i.w, i.l, i.opts)
-        watts = models.LIBRARY.get(i.model, {}).get('lampWatts')
+        _, outline, detail = symbols.drawn(i)
+        watts = models.entry(i.model).get('lampWatts')
         return dict(**({'lampWatts': watts} if watts else {}), type=i.type, x=i.x, d=i.d, w=i.w, l=i.l, turn=i.turn, angle=i.angle, added=i.added, svg=svg(outline), detail=svg(detail), **({'model': i.model} if i.model else {}), **i.opts)
     special = {}                                           # only in plans that have them, so that other plans keep their light
     if m.low_walls:
@@ -93,7 +93,7 @@ def data(m, floors=()):
         items=[item(i) for i in m.items], fittings=m.fittings, solid=m.walls + [w.at for w in m.windows if not w.pose] + [[x - w / 2, d - l / 2, x + w / 2, d + l / 2] for x, d, w, l in m.columns],
         dims=[([round(v, 1) for p in q.free for v in p] if q.free else [q.line, q.a, q.line, q.b] if q.v else [q.a, q.line, q.b, q.line]) + [f'{q.mm}{q.suffix}', ft_in(q.mm), int(q.tour_only)] for q in m.dims],
         palette=m.palette, finishes=m.finishes, sun=m.sun,
-        rooms=[dict(name=r.name, rects=r.rects, poly=r.polys[0] if r.free_form else None, size=r.size, box=r.box, area=r.area, tile=r.tile, pin=r.pin, spot=r.stand, look=r.look, short=r.short, bright=r.brightness) for r in m.rooms],
+        rooms=[dict(name=r.name, rects=r.rects, poly=r.polys[0] if r.free_form else None, size=r.size, box=r.box, area=r.area, tile=r.tile, pin=r.pin, spot=r.stand, look=r.look, short=r.short, bright=r.brightness, **(dict(finish=r.finish) if r.finish else {})) for r in m.rooms],
         grid=dict(cell=100, nx=m.nx, ny=m.ny, runs=m.runs))
 
 
@@ -122,7 +122,7 @@ def write(m, out, light=None, review=False):
     for name, js in code.items():
         tag = f'<script src="{name}"></script>'
         assert tag in page, name
-        page = page.replace(tag, '<script>' + js.replace('</', '<\\/') + '</script>')
+        page = page.replace(tag, '<script>' + js.replace('</', '<\\/').replace('<!--', '<\\!--') + '</script>')     # a name with <!--<script> would swallow the rest
     out.write_text(page, encoding='utf-8')
 
 

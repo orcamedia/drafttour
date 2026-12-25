@@ -110,6 +110,15 @@ function moveDims(level,map,far){ // map moves a point. far moves the line of a 
     return out;
   });
 }
+// The finish on a stretch of wall goes with it. One that would turn around, or be left too short to see, stays where it was.
+function carryFinishes(next,level,point){
+  next.wall_finishes?.forEach((f,i)=>{
+    const was=level.wall_finishes[i].line;
+    if(!was) return;
+    const [a,b,p,q]=[was.slice(0,2),was.slice(2),point(was.slice(0,2)),point(was.slice(2))];
+    if(gapTo(p,q)>=10&&dot([q[0]-p[0],q[1]-p[1]],[b[0]-a[0],b[1]-a[1]])>0) f.line=[...p,...q];
+  });
+}
 // A copy of the floor with straight edge i moved by so many mm, plus or minus along the axis across it. Throws when that cannot be.
 function moveStraightEdge(level,i,by,follow,check=true){
   const next=cloneFloor(level), n=next.outline.length, {k,c,lo,hi,out,thick,inner}=edgeBand(level,i);
@@ -147,6 +156,7 @@ function moveStraightEdge(level,i,by,follow,check=true){
     const gaps=gapsOf(o), grown=gapTo(a,b)-gapTo(p,q);
     next.partitions[j]=partitionWith(o,a,b,gapTo(a,p)&&!gapTo(b,q)?gaps.map(g=>g.map(v=>v+grown)):gaps);
   });
+  carryFinishes(next,level,point);
   next.items?.forEach(o=>{ // furniture that stands against the wall
     if(o.at?.length!==4||o.angle||!(o.at[3-k]>lo&&o.at[1-k]<hi)) return;
     if(Math.abs((out>0?o.at[k+2]:o.at[k])-inner)<=60){o.at=o.at.slice();o.at[k]+=by;o.at[k+2]+=by;}
@@ -215,6 +225,7 @@ function moveCorners(level,moves,follow){
     const {rects,...rest}=r;
     next.rooms[j]=shapedRoom({...rest,shape},to);
   });
+  carryFinishes(next,level,point);
   moveDims(next,(p,side)=>side===undefined?point(p):p,()=>({}));
   return keepSound(level,next);
 }
@@ -401,6 +412,7 @@ function movedPlan(level,dx,dy){
   each('walls',w=>Array.isArray(w)?keepWallId(w,at(w)):{...w,path:w.path.map(by)});
   each('columns',([x,y,...size])=>[x+dx,y+dy,...size]);
   for(const key of ['doors','windows','hoods','items','labels','stairs','lifts','services','fittings']) each(key,o=>({...o,...(o.at?{at:at(o.at)}:{}),...(o.line?{line:slide(o.line,dx,dy)}:{}),...(key==='labels'&&o.to?{to:by(o.to)}:{})}));
+  each('wall_finishes',o=>o.line?{...o,line:slide(o.line,dx,dy)}:o);
   each('partitions',o=>partitionWith(o,...[o.line.slice(0,2),o.line.slice(2)].map(by),gapsOf(o)));
   each('cladding',points=>points.map(by));
   each('railings',o=>({...o,...(o.line?{line:slide(o.line,dx,dy)}:{}),...(o.path?{path:o.path.map(by)}:{})}));

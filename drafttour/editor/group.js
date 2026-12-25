@@ -147,13 +147,16 @@ function deleteChosen(){
 function groupFields(g){
   const button=(id,text)=>'<button id="'+id+'">'+text+'</button>', row=(...list)=>'<div class="row">'+list.join('')+'</div>';
   $('selection').textContent=countOf(g.length)+' selected';
-  $('fields').innerHTML=row(button('rotate','Rotate'),button('duplicate','Duplicate'))+row(mirrorButtons())+row(button('remove','Delete'))+
+  $('fields').innerHTML=row(button('rotate','Rotate'),button('duplicate','Duplicate'))+row(mirrorButtons())+row(button('remove','Delete'))+(canSwap(g)?button('swapPiece','Swap for another…'):'')+basicFields(g)+colourFields(g)+
     '<small>Line up</small>'+row(button('line-left','Left'),button('line-centre','Centre'),button('line-right','Right'))+
     row(button('line-top','Top'),button('line-middle','Middle'),button('line-bottom','Bottom'))+
     (g.length>2?'<small>Space evenly</small>'+row(button('space-across','Across'),button('space-down','Down')):'')+openingSetFields(g);
   wireOpeningSets();
   wireMirror();
+  wireColours(g);
+  wireBasics(g);
   $('rotate').onclick=rotateGroup;
+  if($('swapPiece')) $('swapPiece').onclick=startSwap;
   $('duplicate').onclick=duplicateChosen;
   $('remove').onclick=deleteChosen;
   for(const how of ['left','centre','right','top','middle','bottom']) $('line-'+how).onclick=()=>lineUp(how);
@@ -195,7 +198,7 @@ function planMenu(e){
   menuAt=[p.x,p.y];
   const n=chosen().length, mac=/Mac|iPhone|iPad/.test(navigator.platform), cmd=k=>(mac?'⌘':'Ctrl+')+k;
   const rows=n?[['duplicate','Duplicate',cmd('D')],['copy','Copy',cmd('C')],['cut','Cut',cmd('X')],...(copied?[['paste','Paste here',cmd('V')]]:[]),
-      ...($('rotate')?[['rotate','Rotate','R']]:[]),['mirrorAcross','Mirror left to right','⇧H'],['mirrorDown','Mirror top to bottom','⇧V'],['remove','Delete'+(n>1?' '+countOf(n):''),'Del']]:
+      ...($('rotate')?[['rotate','Rotate','R']]:[]),...($('swapPiece')?[['swapPiece','Swap for another…','']]:[]),['mirrorAcross','Mirror left to right','⇧H'],['mirrorDown','Mirror top to bottom','⇧V'],['remove','Delete'+(n>1?' '+countOf(n):''),'Del']]:
     [['paste','Paste here',cmd('V'),!copied],['all','Select all',cmd('A'),!records().some(o=>!isHeld(o.key))],['floorAcross',(models.length>1?'Mirror all floors':'Mirror the floor')+' left to right',''],['floorDown',(models.length>1?'Mirror all floors':'Mirror the floor')+' top to bottom',''],['fit','Fit plan','F']];
   menu.innerHTML=rows.map(([what,text,key,off])=>'<button role="menuitem" data-do="'+what+'"'+(off?' disabled':'')+'><span>'+text+'</span><kbd>'+key+'</kbd></button>').join('');
   menu.hidden=false;
@@ -274,6 +277,8 @@ function planKey(e){
   if(key==='+'||key==='='){magnify(1.25);return true;}
   if(key==='-'){magnify(.8);return true;}
   if(canvas.hidden&&e.shiftKey&&(key==='h'||key==='v')) return press(key==='h'?'mirrorAcross':'mirrorDown');
+  if(modelView()&&!e.shiftKey&&(key==='f'||key==='r')) return press(key==='f'?'fit':'rotate');
+  if(key==='r'&&e.shiftKey&&!group().length&&current()&&canTilt(current())){setAngle((current().obj.angle||0)+15);return true;}
   if(!canvas.hidden||e.shiftKey) return false;
   if(key==='f') return press('fit');
   if(key==='r') return press('rotate');

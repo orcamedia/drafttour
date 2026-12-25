@@ -17,14 +17,14 @@ def rows(m):
     """One line per room, lowest floor first. A missing room size uses the overall extent and is marked approximate."""
     many, out = len(m.floors) > 1, []
     for f in m.floors:
-        # as in the tour, where a finish for the whole floor also covers the tiled rooms
-        kind = str((f.finishes.get('floor') or {}).get('kind') or '')
         for r in f.rooms:
             if r.size:
                 (across, ae), (down, de) = r.size
                 aa, da = not ae, not de
             else:
                 across, down, aa, da = r.box[0], r.box[1], True, True
+            # as in the tour: a room's own finish, then that of the whole floor, which also covers the tiled rooms
+            kind = str((r.finish or f.finishes.get('floor') or {}).get('kind') or '')
             finish = kind.title() or ('Tile' if r.tile else '—')
             if r.railing: finish = (finish + ' · ' if finish != '—' else '') + railings.WORDS[r.railing[0]]      # what guards a balcony
             out.append(dict(floor=f.title if many else '', room=r.name, across=across, down=down, across_approx=aa, down_approx=da, outdoor=r.outdoor,
@@ -64,9 +64,9 @@ def write(m, out, stem):
         w.writerow(['floor', 'room', 'across_mm', 'down_mm', 'across_approx', 'down_approx', 'across_ft', 'down_ft',
                     'area_sqm', 'area_sqft', 'floor_finish', 'ceiling_mm', 'ceiling_ft'])
         for r in lines:
-            w.writerow([r['floor'], r['room'], r['across'], r['down'], int(r['across_approx']), int(r['down_approx']),
+            w.writerow([plain(r['floor']), plain(r['room']), r['across'], r['down'], int(r['across_approx']), int(r['down_approx']),
                         mark(r['across'], r['across_approx']), mark(r['down'], r['down_approx']),
-                        f"{r['area']:.2f}", f"{r['area'] * SQFT:.1f}", r['finish'], *high(r['ceiling'])])
+                        f"{r['area']:.2f}", f"{r['area'] * SQFT:.1f}", plain(r['finish']), *high(r['ceiling'])])
         rooms = sum(r['area'] for r in lines)
         for name, area in parts(lines):
             w.writerow(['', name, '', '', '', '', '', '', f'{area:.2f}', f'{area * SQFT:.1f}', '', '', ''])
@@ -79,7 +79,7 @@ def write(m, out, stem):
 def book(figures, out, stem):
     """All sheets in one PDF, and a picture of each. Extra pictures are numbered from 2."""
     pdf, i = out / f'{stem}.pdf', 0
-    with matplotlib.rc_context({'pdf.fonttype': 42, 'font.family': 'sans-serif', 'font.sans-serif': ['Arial', 'Helvetica', 'DejaVu Sans']}):
+    with matplotlib.rc_context({'text.parse_math': False, 'pdf.fonttype': 42, 'font.family': 'sans-serif', 'font.sans-serif': ['Arial', 'Helvetica', 'DejaVu Sans']}):
         with PdfPages(pdf, metadata={'Creator': 'DraftTour'}) as pages:
             for i, fig in enumerate(figures, 1):
                 pages.savefig(fig)
@@ -88,6 +88,11 @@ def book(figures, out, stem):
         (out / f'{stem}-{i + 1}.png').unlink()
         i += 1
     return pdf
+
+
+def plain(s):
+    """A name from the plan that a spreadsheet does not take for a formula."""
+    return "'" + s if s.lstrip()[:1] in ('=', '+', '-', '@') else s
 
 
 def mark(mm, approx):
@@ -206,7 +211,7 @@ def walls(m, out, stem):
         return None
     pages = split(lines)
     pdf = out / f'{stem}.pdf'
-    with matplotlib.rc_context({'pdf.fonttype': 42, 'font.family': 'sans-serif', 'font.sans-serif': ['Arial', 'Helvetica', 'DejaVu Sans']}):
+    with matplotlib.rc_context({'text.parse_math': False, 'pdf.fonttype': 42, 'font.family': 'sans-serif', 'font.sans-serif': ['Arial', 'Helvetica', 'DejaVu Sans']}):
         with PdfPages(pdf, metadata={'Creator': 'DraftTour'}) as book:
             for i, page in enumerate(pages, 1):
                 fig = wall_sheet(m, page, lines, many, i, len(pages))
@@ -216,7 +221,7 @@ def walls(m, out, stem):
         w = csv.writer(f)
         w.writerow(['floor', 'mark', 'room', 'finish', 'colour', 'from_mm', 'to_mm', 'area_sqm', 'area_sqft'])
         for r in lines:
-            w.writerow([r['floor'], r['mark'], r['room'], r['finish'], r['color'], f"{r['low']:g}", f"{r['high']:g}", f"{r['area']:.2f}", f"{r['area'] * SQFT:.1f}"])
+            w.writerow([plain(r['floor']), r['mark'], plain(r['room']), plain(r['finish']), r['color'], f"{r['low']:g}", f"{r['high']:g}", f"{r['area']:.2f}", f"{r['area'] * SQFT:.1f}"])
         total = sum(r['area'] for r in lines)
         w.writerow(['', '', 'Total', '', '', '', '', f'{total:.2f}', f'{total * SQFT:.1f}'])
     return pdf

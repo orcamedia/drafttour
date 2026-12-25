@@ -37,9 +37,9 @@ function lampHeight(obj,w,h){
   return at*(obj.height?obj.height/tall:Math.sqrt(w*h/a/b));
 }
 // The top of whatever stands at this point, up to 1600 mm, so a vase lands on the table and not inside it, and a kettle on the worktop under the wall units.
-function topAt([x,y],except=-1){
+function topAt([x,y],except=-1,only=-1){ // only: of this piece, and of nothing else
   const T=THREE;
-  const items=sceneObjects(false).items.filter((o,i)=>i!==except&&o.type!=='rug'&&!hangAt(o,o.w,o.l)&&Math.hypot(x-o.x,y-o.d)<=Math.hypot(o.w,o.l)/2);
+  const items=sceneObjects(false).items.filter((o,i)=>i!==except&&(only<0||i===only)&&o.type!=='rug'&&!hangAt(o,o.w,o.l)&&Math.hypot(x-o.x,y-o.d)<=Math.hypot(o.w,o.l)/2);
   if(!items.length) return 0;
   const empty=Object.fromEntries(Object.keys(M).filter(k=>Array.isArray(M[k])&&k!=='outline').map(k=>[k,[]]));
   const built=buildScene(T,{...M,...empty,items:ownItems(items),slab:null}), parts=built.parts.map(p=>p.geo);
@@ -171,7 +171,7 @@ function filterFurniture(){
       (shelf==='Recent'&&index>=0)||(shelf==='Favourites'&&favourites.has(name));
     tile.hidden=!matches||(furnitureCategory!=='All'&&furnitureCategory!==meta.group)||
       (!!style&&style!==meta.style)||!words.every(word=>card.dataset.search.includes(word));
-    tile.style.order=shelf==='Recent'?String(index):'';
+    tile.style.order=swap?String(swap.rank[name]??9999):shelf==='Recent'?String(index):'';
     star.setAttribute('aria-pressed',String(favourites.has(name)));
     if(!tile.hidden)count++;
   }
@@ -214,6 +214,7 @@ function buildCatalog(names=Object.keys(furnitureTypes)){
       <span class="pieceStyle">${escapeText(meta.style||meta.group)}</span><span class="pieceName">${escapeText(pieceLabel(name))}</span><small>${mount?mount+' · ':''}${w} × ${d} mm</small><span class="piecePrice" hidden></span>`;
     card.onpointerdown=e=>{
       if(e.button!==0||!e.isPrimary||drag||orbit) return;
+      if(swap) return;                                          // a tap is enough: see onclick
       if(!library[name]) return loadPiece(name,card);
       choosePiece(name,card);
       piece.pointer=e.pointerId;
@@ -232,7 +233,7 @@ function buildCatalog(names=Object.keys(furnitureTypes)){
       if(piece.moved) dropPiece(e);
     };
     card.onlostpointercapture=e=>{if(piece?.pointer===e.pointerId) cancelPiece();};
-    card.onclick=e=>{if(!e.detail) library[name]?choosePiece(name,card):loadPiece(name,card);};
+    card.onclick=e=>{if(swap) swapTo(name,card);else if(!e.detail) library[name]?choosePiece(name,card):loadPiece(name,card);};
     tile.append(card);
     tile.append(star);
     $('catalogList').append(tile);
@@ -247,9 +248,15 @@ function buildCatalog(names=Object.keys(furnitureTypes)){
 }
 
 function showFurniture(open){
+  const swapped=!!swap;
   cancelPiece();
   libraryOpen=open;
   if(open){
+    if(wallView) mode(false); // a piece is placed on the plan or in the model
+    if(checkOpen) showLayoutCheck(false); // one panel at a time: a swap starts beside the plan, whatever is open here
+    if(lightingOpen) showLighting(false);
+    if(materialsOpen) showMaterials(false);
+    if(floorsOpen) showLevels(false);
     if(layer!=='objects') chooseLayer('objects');
     tracing=false;firstPoint=null;
     if(placing) togglePlacement(false);
@@ -260,8 +267,9 @@ function showFurniture(open){
   $('properties').hidden=open;
   $('catalog').hidden=!open;
   $('browseFurniture').setAttribute('aria-expanded',String(open));
+  if(!open) endSwap();
   panelTop();
-  (open?$('closeCatalog'):$('browseFurniture')).focus({preventScroll:true});
+  (open?$('closeCatalog'):swapped?$('stage'):$('browseFurniture')).focus({preventScroll:true});
 }
 const hideGhost=on=>$('pieceGhost').toggleAttribute('hidden',on); // an SVG has no .hidden
 function cancelPiece(){
@@ -287,7 +295,7 @@ async function loadPiece(name,card){
     const response=await fetch(DATA.catalog[name].at+'.json');
     if(!response.ok) throw Error();
     library[name]=await response.json();
-    if(libraryOpen&&!card.parentElement.hidden) choosePiece(name,card);
+    if(libraryOpen&&!card.parentElement.hidden&&(!swap||swap.wanted===name)) choosePiece(name,card); // unless another was tapped meanwhile
   }catch{$('hint').textContent=pieceLabel(name)+' could not be loaded from '+(DATA.catalog[name].studio?'the studio library':'its collection')+'. Reload the page to see what is in it now.';}
   finally{card.removeAttribute('aria-busy');}
 }
@@ -350,6 +358,7 @@ async function removeStudioPiece(){
   }catch(e){$('studioNote').textContent=e.message;}
 }
 function choosePiece(name,card){
+  if(swap) return swapTo(name,card);
   cancelPiece();
   piece={name,card,turn:0,blocks:walkObstacles(DATA.catalog[name].hangs||DATA.catalog[name].rests?'wall':true)};
   card.setAttribute('aria-pressed','true');
