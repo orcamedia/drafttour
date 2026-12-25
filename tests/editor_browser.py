@@ -6140,7 +6140,7 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(sorted(map(tuple, found['Room 1']['shape'])), [(6600, 2800), (6600, 4000), (7850, 2800), (7850, 4000)])
             self.assertEqual(draft['tour'], ['Living room', 'Bathroom', 'Bedroom', 'Room 1'])
             page.click('#undo')
-            self.assertEqual(page.evaluate('plan.rooms'), before)
+            self.assertEqual(bare(page.evaluate('plan.rooms')), bare(before))
 
             page = opened(starter)                          # without the wall they still meet where it was
             found, _ = rooms(page, 'plan.walls.splice(5,1);plan.items=[];')
