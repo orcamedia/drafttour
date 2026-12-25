@@ -125,7 +125,7 @@ function fields(){
     (o.obj.parametric?'<button id="pfEdit" aria-haspopup="dialog">Edit custom furniture</button>':'')+
     (cabinetry?'<button id="cabEdit" aria-haspopup="dialog">Edit cabinetry</button>':'')+
     (o.key==='items'&&o.obj.type==='basin'&&!o.obj.model?basinFields(o.obj):'')+(o.key==='items'&&o.obj.type==='shower'&&!o.obj.model?showerFields(o.obj):'')+(o.key==='items'&&o.obj.type==='wall_light'?wallLightFields(o.obj):'')+
-    shapeFields(o)+archFields(o)+openingFields(o)+curtainFields(o)+floorDoorFields(o)+'<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button><button id="duplicate">Duplicate</button></div><div class="row">':'<button id="duplicate">Duplicate</button>')+
+    shapeFields(o)+archFields(o)+openingFields(o)+curtainFields(o)+floorDoorFields(o)+'<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button><button id="duplicate">Duplicate</button></div><div class="row">':'<button id="duplicate">Duplicate</button>')+mirrorButtons()+
     '<button id="remove">Delete</button></div>';
   updateFields();
   if(configurable)$('configureModel').onclick=()=>configureModel(current());
@@ -138,6 +138,7 @@ function fields(){
   wireOpenings();
   wireCurtains();
   wireShape();
+  wireMirror();
   for(const k of ['x','y','w','h']) if($(k)) $(k).onchange=()=>{
     const o=current();
     const v={...o,[k]:$(k).valueAsNumber};
@@ -314,7 +315,8 @@ function symbol(o){
     return `<path transform="translate(${x+w/2} ${y+h/2}) rotate(${(a.angle||0)-90*turn})" stroke="#5b554d" stroke-width="15" fill="#f0d9a4" d="${svg+detail}"/>`;
   }
   const exact=original?.type===a.type;
-  const sx=(turn%2?h:w)/(exact?original.w:1000), sy=(turn%2?w:h)/(exact?original.l:1000);
+  const other=exact&&original.drawers&&a.drawers&&original.drawers!==a.drawers?-1:1; // a desk with its drawers at the other end since
+  const sx=other*(turn%2?h:w)/(exact?original.w:1000), sy=(turn%2?w:h)/(exact?original.l:1000);
   return `<g transform="rotate(${a.angle||0} ${x+w/2} ${y+h/2})">`+rect(a.type==='plant'?'#d6ecde':a.type==='rug'?'#f2e9da':'#ebe8e3')+
     `<path transform="translate(${x+w/2} ${y+h/2}) rotate(${-90*turn}) scale(${sx} ${sy})" d="${exact?original.svg+original.detail:shapes[a.type]}" fill="none" stroke="#5b554d" stroke-width="15"/></g>`;
 }
@@ -620,7 +622,7 @@ function rowOf(obj,wide,deep){
 function sceneObjects(live){
   const items=records().filter(o=>o.key==='items').map(({obj,x,y,w,h})=>{
     const turn=faces.indexOf(obj.face||'down');
-    return {angle:0,above_floor:hangAt(obj,w,h),...obj,lampWatts:DATA.catalog[obj.model]?.lampWatts,past:typeof obj.model==='string'&&DATA.catalog[obj.model]?.past||undefined,lampAt:lampHeight(obj,w,h),...rowOf(obj,turn%2?h:w,turn%2?w:h),x:x+w/2,d:y+h/2,turn,w:turn%2?h:w,l:turn%2?w:h};
+    return {angle:0,above_floor:hangAt(obj,w,h),...obj,...(obj.parametric?.fronts?{parametric:{...DATA.furnitureRules.look,...obj.parametric}}:{}),lampWatts:DATA.catalog[obj.model]?.lampWatts,past:typeof obj.model==='string'&&DATA.catalog[obj.model]?.past||undefined,lampAt:lampHeight(obj,w,h),...rowOf(obj,turn%2?h:w,turn%2?w:h),x:x+w/2,d:y+h/2,turn,w:turn%2?h:w,l:turn%2?w:h};
   });
   const designs=designsOf(plan.windows||[]);
   const windows=(plan.windows||[]).map(o=>{const at=flat(o);return at?{...o,at}:upright(o);})
@@ -927,6 +929,7 @@ setupPlanGenerator();
 setupImport();
 setupRoomScan();
 setupTours();
+setupMirror();
 setupSave();
 setupVersions();
 setupBuild();

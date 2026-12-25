@@ -5777,3 +5777,85 @@ class EditorBrowser(unittest.TestCase):
             web.write(built, base / 'tour.html')
             self.assertNotIn(wall, (base / 'tour.html').read_text(encoding='utf-8'))
             browser.close()
+
+    def test_mirror(self):
+        """A selection and a whole building turned around: the doors go along, a corner kitchen and a corner sofa change hands, and undo brings all of it back."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            browser = launch(runtime)
+            errors = []
+            def opened(source):
+                editor.write(model.load(source), base / 'editor.html')
+                page = browser.new_page(viewport={'width': 1440, 'height': 900})
+                page.on('pageerror', lambda e: errors.append(str(e)))
+                page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
+                page.set_default_timeout(5000)
+                return page
+            page = opened(root / 'projects/_starter/plan.yaml')
+            text = lambda: page.evaluate('yaml()')
+            first = text()
+            page.evaluate('selected="walls-4";refresh()')              # a wall about its own middle: only what is in it turns around
+            page.click('#mirrorDown')
+            self.assertEqual(page.evaluate('[...plan.walls[4]]'), [4900, 150, 5000, 5850])
+            self.assertEqual(page.evaluate('[plan.doors[0].at,plan.doors[0].swing,plan.doors[0].hinge]'), [[4900, 4100, 5000, 4800], 'right', 'bottom'])
+            page.keyboard.press('Shift+V')
+            self.assertEqual(page.evaluate('[plan.doors[0].at,plan.doors[0].hinge]'), [[4900, 1200, 5000, 1900], 'top'])
+            page.keyboard.press('Control+z')
+            page.keyboard.press('Control+z')
+            self.assertEqual(text(), first)
+
+            page.evaluate("""edit(()=>{plan.items=[{type:'sofa',model:'corner_sofa',at:[1000,1000,3000,2600]},{type:'chair',model:'dining_chair',at:[3200,1200,3700,1700],face:'left',angle:10},
+                {type:'kitchen',at:[1000,3700,3400,5500],face:'up',model:['oven_unit','sink_unit','base_unit'],left:{model:['base_unit','drawer_unit']}}];picked=['items-0','items-1'];selected='items-0';refresh();})""")
+            before = page.evaluate('structuredClone(plan.items)')
+            page.keyboard.press('Shift+H')
+            sofa, chair, kitchen = page.evaluate('plan.items')
+            self.assertEqual((sofa['at'], sofa['flipped']), ([1700, 1000, 3700, 2600], True))
+            self.assertEqual((chair['at'], chair['face'], chair['angle']), ([1000, 1200, 1500, 1700], 'right', -10))
+            self.assertNotIn('flipped', chair)
+            self.assertEqual(kitchen, before[2])
+            self.assertEqual(page.evaluate('chosen().length'), 2)       # they are still chosen
+            page.keyboard.press('Shift+H')
+            self.assertEqual(page.evaluate('plan.items'), before)
+            page.evaluate("picked=[];selected='items-2';refresh()")
+            page.click('#mirrorAcross')
+            kitchen = page.evaluate('plan.items[2]')
+            self.assertEqual((kitchen['at'], kitchen['face'], kitchen['model'], kitchen['right']), ([1000, 3700, 3400, 5500], 'up', ['base_unit', 'sink_unit', 'oven_unit'], {'model': ['drawer_unit', 'base_unit']}))
+            self.assertNotIn('left', kitchen)
+            model.parse(yaml.safe_load(text()), root / 'projects/_starter/plan.yaml')
+
+            # The tracing image turns around with the floor.
+            page.evaluate("""()=>{const c=document.createElement('canvas');c.width=300;c.height=200;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,300,200);g.fillStyle='#f00';g.fillRect(0,0,100,200);
+                edit(()=>{plan.reference={image:c.toDataURL('image/png'),mm_per_px:50,origin_px:[20,10]};});}""")
+            traced = text()
+            page.evaluate('mirrorFloor(0)')
+            page.wait_for_function('!mirroring')
+            reds = page.evaluate("""async()=>{const i=new Image();i.src=plan.reference.image;await i.decode();const c=document.createElement('canvas');c.width=300;c.height=200;const g=c.getContext('2d');g.drawImage(i,0,0);
+                return [[...g.getImageData(20,50,1,1).data],[...g.getImageData(280,50,1,1).data],plan.reference.origin_px,M.X];}""")
+            self.assertEqual(reds[:2], [[255, 255, 255, 255], [255, 0, 0, 255]])
+            self.assertEqual(reds[2], [300 - 20 - reds[3] / 50, 10])   # the corner of the plan is on the same line of the drawing
+            page.keyboard.press('Control+z')
+            self.assertEqual(text(), traced)
+            page.close()
+
+            page = opened(root / 'projects/reef-house/plan.yaml')      # two floors and a staircase
+            first = text()
+            page.click('#browseLevels')
+            self.assertTrue(page.is_visible('#mirrorEveryRow'))
+            page.click('#mirrorFloorAcross')
+            page.wait_for_function('!mirroring')
+            self.assertIn('All floors mirrored left to right', page.inner_text('#hint'))
+            stairs = page.evaluate('all.floors[0].stairs[0]')
+            self.assertEqual((stairs['at'], stairs['up'], stairs.get('turn', 'right')), ([200, 200, 2300, 3400], 'up', 'left'))
+            self.assertEqual(len(model.parse(yaml.safe_load(text()), root / 'projects/reef-house/plan.yaml').floors), 2)
+            page.keyboard.press('Control+z')
+            self.assertEqual(text(), first)
+            page.uncheck('#mirrorEvery')                               # one floor by itself, and a word about its stairs
+            other = page.evaluate('JSON.stringify(all.floors[1])')
+            self.assertEqual(page.evaluate('floor'), 0)
+            page.click('#mirrorFloorDown')
+            page.wait_for_function('!mirroring')
+            self.assertIn('Check that stairs and lifts still meet', page.inner_text('#hint'))
+            self.assertEqual(page.evaluate('JSON.stringify(all.floors[1])'), other)
+            self.assertEqual(errors, [])
+            browser.close()

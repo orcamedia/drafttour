@@ -147,11 +147,12 @@ function deleteChosen(){
 function groupFields(g){
   const button=(id,text)=>'<button id="'+id+'">'+text+'</button>', row=(...list)=>'<div class="row">'+list.join('')+'</div>';
   $('selection').textContent=countOf(g.length)+' selected';
-  $('fields').innerHTML=row(button('rotate','Rotate'),button('duplicate','Duplicate'))+row(button('remove','Delete'))+
+  $('fields').innerHTML=row(button('rotate','Rotate'),button('duplicate','Duplicate'))+row(mirrorButtons())+row(button('remove','Delete'))+
     '<small>Line up</small>'+row(button('line-left','Left'),button('line-centre','Centre'),button('line-right','Right'))+
     row(button('line-top','Top'),button('line-middle','Middle'),button('line-bottom','Bottom'))+
     (g.length>2?'<small>Space evenly</small>'+row(button('space-across','Across'),button('space-down','Down')):'')+openingSetFields(g);
   wireOpeningSets();
+  wireMirror();
   $('rotate').onclick=rotateGroup;
   $('duplicate').onclick=duplicateChosen;
   $('remove').onclick=deleteChosen;
@@ -194,8 +195,8 @@ function planMenu(e){
   menuAt=[p.x,p.y];
   const n=chosen().length, mac=/Mac|iPhone|iPad/.test(navigator.platform), cmd=k=>(mac?'⌘':'Ctrl+')+k;
   const rows=n?[['duplicate','Duplicate',cmd('D')],['copy','Copy',cmd('C')],['cut','Cut',cmd('X')],...(copied?[['paste','Paste here',cmd('V')]]:[]),
-      ...($('rotate')?[['rotate','Rotate','R']]:[]),['remove','Delete'+(n>1?' '+countOf(n):''),'Del']]:
-    [['paste','Paste here',cmd('V'),!copied],['all','Select all',cmd('A'),!records().some(o=>!isHeld(o.key))],['fit','Fit plan','F']];
+      ...($('rotate')?[['rotate','Rotate','R']]:[]),['mirrorAcross','Mirror left to right','⇧H'],['mirrorDown','Mirror top to bottom','⇧V'],['remove','Delete'+(n>1?' '+countOf(n):''),'Del']]:
+    [['paste','Paste here',cmd('V'),!copied],['all','Select all',cmd('A'),!records().some(o=>!isHeld(o.key))],['floorAcross',(models.length>1?'Mirror all floors':'Mirror the floor')+' left to right',''],['floorDown',(models.length>1?'Mirror all floors':'Mirror the floor')+' top to bottom',''],['fit','Fit plan','F']];
   menu.innerHTML=rows.map(([what,text,key,off])=>'<button role="menuitem" data-do="'+what+'"'+(off?' disabled':'')+'><span>'+text+'</span><kbd>'+key+'</kbd></button>').join('');
   menu.hidden=false;
   const {width,height}=menu.getBoundingClientRect();
@@ -210,6 +211,7 @@ function planMenu(e){
     else if(what==='cut'){if(copyChosen()) $('remove')?.click();}
     else if(what==='paste'){pointerAt=menuAt;pasteCopied();}
     else if(what==='all') allOnFloor();
+    else if(what==='floorAcross'||what==='floorDown') mirrorFloor(what==='floorDown'?1:0);
     else $(what)?.click(); // rotate, remove and fit are the buttons of the page
   };
   menu.onkeydown=k=>{
@@ -271,6 +273,7 @@ function planKey(e){
   }
   if(key==='+'||key==='='){magnify(1.25);return true;}
   if(key==='-'){magnify(.8);return true;}
+  if(canvas.hidden&&e.shiftKey&&(key==='h'||key==='v')) return press(key==='h'?'mirrorAcross':'mirrorDown');
   if(!canvas.hidden||e.shiftKey) return false;
   if(key==='f') return press('fit');
   if(key==='r') return press('rotate');

@@ -961,8 +961,10 @@ def find_items(raw, outline, solid):
             items.append(NS(type=kind, at=b, face=('down', 'right', 'up', 'left')[t]))
             if hasattr(k, 'angle'): items[-1].angle = k.angle
             look = re.search(r'_M_([A-Z0-9_]+?)(?:\$|$)', k.name)      # the model it is shown with
-            look = look[1].lower() if look and look[1].lower() in LIBRARY else 'dining_chair' if kind == 'chair' else None
-            items[-1].extra = (', seats: 0' if re.search(r'X\d+_0(_|$)', k.name) and kind in ('table', 'bar') else '') + (f', model: {look}' if look else '')
+            other = look and look[1].endswith('_FLIPPED')      # as its mirror image
+            look = look and (look[1][:-8] if other else look[1])
+            look = look.lower() if look and look.lower() in LIBRARY else 'dining_chair' if kind == 'chair' else None
+            items[-1].extra = (', seats: 0' if re.search(r'X\d+_0(_|$)', k.name) and kind in ('table', 'bar') else '') + (f', model: {look}' if look else '') + (', flipped: true' if look and other else '')
             if kind == 'shower': items[-1].extra += showers.written(k.name.upper())
             if re.search(r'_J[0-9A-F]{8}', k.name): items[-1].extra += cabinets.noted(k.note, {*LIBRARY, *cabinets.BOARDS})      # runs joined around a corner
             for key, word in (('UNITS', 'model'), ('ABOVE', 'above')):
