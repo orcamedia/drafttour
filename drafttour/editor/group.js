@@ -88,18 +88,25 @@ function duplicateChosen(){
 function copyChosen(){
   const list=chosen();
   if(!list.length) return false;
-  copied={parts:list.map(o=>({key:o.key,obj:structuredClone(o.obj)})),box:spanOf(list)};
-  $('hint').textContent=countOf(list.length)+' copied';
+  const parts=list.map(o=>({key:o.key,obj:structuredClone(o.obj)}));
+  keepCopy('objects',{parts,box:spanOf(list),models:carriedModels(parts)}); // for every project, see copying.js
+  $('hint').textContent=countOf(list.length)+' copied · Paste here, on another floor or in another project';
   return true;
 }
 // Under the pointer, or in the middle of the view. Also on another floor.
 function pasteCopied(){
   if(!copied) return false;
-  const [x0,y0,x1,y1]=copied.box, step=+$('snap').value, to=pointerAt||[cx,cy];
-  const d=[to[0]-(x0+x1)/2,to[1]-(y0+y1)/2].map(v=>Math.round(v/step)*step);
-  edit(()=>pick(addCopies(copied.parts,...d)));
-  $('hint').textContent=countOf(copied.parts.length)+' pasted';
+  const from=copied, onto=plan, to=pointerAt||[cx,cy], missing=missingModels(from);
+  if(!missing.length){placeCopied(from,to);return true;}
+  $('hint').textContent='Loading '+(missing.length===1?pieceLabel(missing[0]):missing.length+' models')+'…';
+  fetchModels(missing).then(()=>{if(plan===onto&&layer==='objects'&&!drag) placeCopied(from,to);},e=>{$('hint').textContent=e.message;});
   return true;
+}
+function placeCopied(from,to){
+  const [x0,y0,x1,y1]=from.box, step=+$('snap').value, d=[to[0]-(x0+x1)/2,to[1]-(y0+y1)/2].map(v=>Math.round(v/step)*step), parts=copiedParts(from);
+  let ids;
+  edit(()=>{ids=addCopies(parts,...d);pick(ids);});
+  $('hint').textContent=countOf(parts.length)+' pasted'+copySource(from)+aboveCeiling(ids);
 }
 // An object turned a quarter about a point: counter-clockwise on the screen, as Rotate turns one object.
 function turnedObject(key,was,[px,py]){
@@ -147,7 +154,7 @@ function deleteChosen(){
 function groupFields(g){
   const button=(id,text)=>'<button id="'+id+'">'+text+'</button>', row=(...list)=>'<div class="row">'+list.join('')+'</div>';
   $('selection').textContent=countOf(g.length)+' selected';
-  $('fields').innerHTML=row(button('rotate','Rotate'),button('duplicate','Duplicate'))+row(mirrorButtons())+row(button('remove','Delete'))+(canSwap(g)?button('swapPiece','Swap for another…'):'')+basicFields(g)+colourFields(g)+
+  $('fields').innerHTML=row(button('rotate','Rotate'),button('duplicate','Duplicate'),button('copyThis','Copy'))+row(mirrorButtons())+row(button('remove','Delete'))+(canSwap(g)?button('swapPiece','Swap for another…'):'')+basicFields(g)+colourFields(g)+
     '<small>Line up</small>'+row(button('line-left','Left'),button('line-centre','Centre'),button('line-right','Right'))+
     row(button('line-top','Top'),button('line-middle','Middle'),button('line-bottom','Bottom'))+
     (g.length>2?'<small>Space evenly</small>'+row(button('space-across','Across'),button('space-down','Down')):'')+openingSetFields(g);
@@ -158,6 +165,7 @@ function groupFields(g){
   $('rotate').onclick=rotateGroup;
   if($('swapPiece')) $('swapPiece').onclick=startSwap;
   $('duplicate').onclick=duplicateChosen;
+  $('copyThis').onclick=copyChosen;
   $('remove').onclick=deleteChosen;
   for(const how of ['left','centre','right','top','middle','bottom']) $('line-'+how).onclick=()=>lineUp(how);
   if(g.length>2){$('space-across').onclick=()=>spaceOut(0);$('space-down').onclick=()=>spaceOut(1);}
@@ -279,7 +287,7 @@ function planKey(e){
   if(canvas.hidden&&e.shiftKey&&(key==='h'||key==='v')) return press(key==='h'?'mirrorAcross':'mirrorDown');
   if(modelView()&&!e.shiftKey&&(key==='f'||key==='r')) return press(key==='f'?'fit':'rotate');
   if(key==='r'&&e.shiftKey&&!group().length&&current()&&canTilt(current())){setAngle((current().obj.angle||0)+15);return true;}
-  if(!canvas.hidden||e.shiftKey) return false;
+  if(!canvas.hidden&&!modelView()||e.shiftKey) return false;
   if(key==='f') return press('fit');
   if(key==='r') return press('rotate');
   const tool={w:'wall',p:'partition',d:'door',n:'window'}[key];
@@ -288,6 +296,7 @@ function planKey(e){
     startDirect(tool);
     return true;
   }
+  if(!canvas.hidden) return false;                        // the rest works on the plan
   if(key==='m') return press('measureNow');
   if(key==='t'){
     if(drag) return false;

@@ -76,23 +76,34 @@ function tvHigh(room,led){
   const low=editableLights().filter(f=>f.type==='led_ceiling'&&f.form!=='panel'&&f.at&&inRoom(room,middle(f.at))).map(f=>f.drop??DATA.led.drop);
   return M.ceil-Math.max(0,led?DATA.led.drop:0,...low);
 }
+// What this dialog does not ask for, of the television wall that is there: it stays when the wall is changed, and goes along when it is copied.
+function tvLike(w,{cabinet,lights,panels}){
+  const {id,at,face,height=420,above_floor:lift=0,parametric:old={},...more}=cabinet.o, [u0,u1,back,front]=tvReach(w,at), {id:own,at:_,face:turned,...lamp}=lights[0]?.o||{};
+  const {room,line,corners,to,...panel}=panels[0]?.f||{};
+  return structuredClone({deep:front-back,long:u1-u0,height,lift,old,more,...(lights.length&&{lamp}),panel});
+}
+// A copied television wall on this stretch: in its middle, and smaller where the stretch is short.
+function tvFit(w,s){
+  const width=Math.min(s.width,w.long), panel=Math.min(s.panel,Math.floor((width-900)/20)*10), panels=s.panels&&panel>=200, room=width-(panels?2*panel:0);
+  return {...s,width,middle:tenth(w.long/2),panels,panel:panels?panel:s.panel,long:Math.min(s.long,width),inches:s.inches&&(TV_SIZES.filter(n=>n<=s.inches&&tvSize(n)[0]<=room-60).at(-1)||0)};
+}
 // The items and finishes of the wall. What was there before keeps the sizes that this dialog does not ask for.
 function tvPieces(w,s,room,found=tvFound(w)){
-  const high=tvHigh(room,s.led), u=v=>s.middle+v, half=s.width/2, was=found?.cabinet.o, face=w.face==='down'?{}:{face:w.face};
-  const deep=was?tvReach(w,was.at)[3]-tvReach(w,was.at)[2]:450, height=was?.height??420, lift=was?was.above_floor||0:180, top=lift+height;
-  const old=was?.parametric||{}, radius=Math.min(old.radius??180,deep-20), same=was&&Math.abs(tvReach(w,was.at)[1]-tvReach(w,was.at)[0]-s.long)<1;
+  const high=tvHigh(room,s.led), u=v=>s.middle+v, half=s.width/2, like=s.like||found&&tvLike(w,found), face=w.face==='down'?{}:{face:w.face};
+  const deep=like?.deep??450, height=like?.height??420, lift=like?.lift??180, top=lift+height;
+  const old=like?.old||{}, radius=Math.min(old.radius??180,deep-20), same=like&&Math.abs(like.long-s.long)<1;
   const fronts=same?old.fronts:Math.max(1,Math.min(10,Math.floor(s.long/Math.max(200,radius+20)),Math.round(s.long/680)));
-  const items=[{...was,type:'cabinet',at:tvSpot(w,u(-s.long/2),u(s.long/2),0,deep),...face,height,above_floor:lift,
-    parametric:{...old,fronts,radius,top:old.top??40,color:s.cabinet,top_color:s.top,strip:s.metal,light:s.under&&lift>=40}}];
-  if(!lift) delete items[0].above_floor;
   const as=(q,item)=>q?.o.id===undefined?item:{...item,id:q.o.id}; // what takes the place of a piece that was here is that piece
+  const items=[as(found?.cabinet,{...like?.more,type:'cabinet',at:tvSpot(w,u(-s.long/2),u(s.long/2),0,deep),...face,height,above_floor:lift,
+    parametric:{...old,fronts,radius,top:old.top??40,color:s.cabinet,top_color:s.top,strip:s.metal,light:s.under&&lift>=40}})];
+  if(!lift) delete items[0].above_floor;
   if(s.inches){
     const [wide,tall]=tvSize(s.inches), low=Math.round(Math.min(Math.max(top+90,1150-tall/2),high-tall-100));
     items.push(as(found?.tv,{type:'box',at:tvSpot(w,u(-wide/2),u(wide/2),0,55),...face,height:tall,above_floor:low,material:'screen',walk_through:true}));
   }
   if(s.lights){
-    const lamp=found?.lights[0]?.o, tall=lamp?.height??DATA.wallLights.usual.height, low=Math.max(0,Math.min(lamp?.above_floor??DATA.wallLights.usual.above_floor,high-tall-250));
-    const lamps=(found?.lights||[]).toSorted((a,b)=>a.u0-b.u0), {at,face:_,metal,id,...rest}=lamp||{type:'wall_light'}, off=s.panels?half-s.panel/2:Math.min(half-60,(s.inches?tvSize(s.inches)[0]/2:0)+300);
+    const lamp=like?.lamp, tall=lamp?.height??DATA.wallLights.usual.height, low=Math.max(0,Math.min(lamp?.above_floor??DATA.wallLights.usual.above_floor,high-tall-250));
+    const lamps=(found?.lights||[]).toSorted((a,b)=>a.u0-b.u0), {metal,...rest}=lamp||{type:'wall_light'}, off=s.panels?half-s.panel/2:Math.min(half-60,(s.inches?tvSize(s.inches)[0]/2:0)+300);
     if(low!==DATA.wallLights.usual.above_floor) rest.above_floor=low;
     for(const k of [-1,1]) items.push(as(lamps[k<0?0:1],{...rest,at:tvSpot(w,u(k*off)-30,u(k*off)+30,0,110),...face,...(s.metal==='brass'?{}:{metal:s.metal})}));
   }
@@ -100,7 +111,7 @@ function tvPieces(w,s,room,found=tvFound(w)){
     const [x,y,b,d]=tvSpot(w,u(s.long*k),u(s.long*k),deep*.5,deep*.5);items.push(as(found?.decor.find(q=>q.o.model===model),{type:'decor',at:[x,y],model,above_floor:top}));
   }
   const finishes=[{room:room.name,line:tvLine(w,0,w.long),kind:'paint',color:s.wall}];
-  if(s.panels) for(const k of [-1,1]) finishes.push({...(found?.panels[0]&&(({line,corners,to,...f})=>f)(found.panels[0].f)),room:room.name,line:tvLine(w,...(k<0?[u(-half),u(-half)+s.panel]:[u(half)-s.panel,u(half)])),
+  if(s.panels) for(const k of [-1,1]) finishes.push({...like?.panel,room:room.name,line:tvLine(w,...(k<0?[u(-half),u(-half)+s.panel]:[u(half)-s.panel,u(half)])),
     kind:'fluted',color:s.panelColor||TV_LOOK.panel,corners:k<0?'top_right':'top_left',edge:s.metal,...(high<M.ceil?{to:high}:{})});
   return {items,finishes};
 }
@@ -168,7 +179,12 @@ function setupTvWall(){
     return true;
   }
   function start(){
-    const s=extra=tvStart(wall());
+    fill(tvStart(wall()));
+    $('tvCopy').hidden=!tvFound(wall());$('tvPaste').hidden=!copiedWall;$('tvCopies').hidden=$('tvCopy').hidden&&$('tvPaste').hidden;
+    $('tvPaste').textContent='Use the copied TV wall'+copySource(copiedWall);
+  }
+  function fill(s){
+    extra=s;
     for(const k of numbers) $('tv-'+k).value=s[k];
     for(const k of ticks) $('tv-'+k).checked=!!s[k];
     for(const k in colours) $(paint(k)).value=s[k]||TV_LOOK[colours[k]];
@@ -189,6 +205,13 @@ function setupTvWall(){
     $('tv-room').innerHTML=rooms.map((r,i)=>`<option value="${i}">${escapeText(String(r.name))}</option>`).join('');
     $('tv-room').value=best;listWalls();dialog.showModal();
   };
+  $('tvCopy').onclick=()=>{ // as it is on the wall, and not as the fields say
+    const w=wall(), found=tvFound(w);
+    keepCopy('wall',{look:{...tvStart(w),like:tvLike(w,found)}});
+    start();
+    $('tvInfo').textContent='Copied. Choose another wall here, or open TV wall in another project.';
+  };
+  $('tvPaste').onclick=()=>fill(tvFit(wall(),structuredClone(copiedWall.look)));
   $('tv-room').onchange=listWalls;$('tv-wall').onchange=start;$('tvCancel').onclick=()=>dialog.close();
   $('tvForm').oninput=e=>{if(!['tv-room','tv-wall'].includes(e.target?.id)) preview();};
   $('tvForm').onsubmit=e=>{

@@ -267,7 +267,7 @@ def points(f, runs):
         near = [(*q, r) for r in runs if not rooms or r.inside is None or r.inside in rooms for q in spot(r, *o['at']) if q[4] is None or r.inside and r.inside.U.covers(q[4])]
         if near:
             _, _, v, x, *_ = min(near, key=lambda q: (round(q[0]), q[1]))
-            v.points.append(NS(type=o['type'], x=x, y=o['height'], count=int(o.get('count', 1)), amps=o.get('amps'), label=o.get('label', '')))
+            v.points.append(NS(type=o['type'], x=x, y=o['height'], count=int(o.get('count', 1)), amps=o.get('amps'), label=' · '.join(filter(None, [o.get('label', ''), 'Lights ' + ', '.join(o['lights']) if 'lights' in o else '']))))
 
 
 def prices(i, home, palette=None):

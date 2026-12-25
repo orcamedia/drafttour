@@ -1,0 +1,26 @@
+# Which switch works which lights. A switch lists a name for each of its buttons, and a light carries the name of its switch.
+name: Switches
+ceiling: 2700
+outline: [[0,0],[8000,0],[8000,4500],[0,4500]]
+walls: [[0,0,8000,150],[0,4350,8000,4500],[0,0,150,4500],[7850,0,8000,4500],[4950,150,5050,4350]]
+doors:
+  - {at: [600,4350,1500,4500], swing: up, hinge: left}
+  - {at: [4950,3200,5050,4100], swing: right, hinge: bottom}
+windows:
+  - {at: [1500,0,3500,150], sill: 900, head: 2300}
+rooms:
+  - {name: Living room, rects: [[150,150,4950,4350]], stand: [2500,3900], look: [2500,150]}
+  - {name: Bedroom, rects: [[5050,150,7850,4350]], stand: [6500,3900], look: [6500,150]}
+services:
+  - {type: switch, at: [1700,4350], height: 1100, count: 2, lights: [a, b]}   # by the front door: the ceiling, and the lights on the wall
+  - {type: switch, at: [4950,3000], height: 1100, lights: [a]}                # the ceiling again, from the bedroom door
+  - {type: switch, at: [5050,3000], height: 1100, lights: [c]}
+fittings:
+  - {type: downlight, at: [1400,1300], switch: a}
+  - {type: downlight, at: [3600,1300], switch: a}
+  - {type: downlight, at: [1400,3100], switch: a}
+  - {type: downlight, at: [3600,3100], switch: a}
+  - {type: pendant, at: [6450,2000], length: 600, switch: c}
+items:
+  - {type: wall_light, at: [150,1500,260,1560], face: right, switch: b}
+  - {type: wall_light, at: [150,2900,260,2960], face: right, switch: b}

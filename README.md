@@ -799,10 +799,13 @@ Open `projects/_starter/output/editor.html` in a modern browser. Everything runs
 Drag furniture, walls, windows and doors, or use the object list and enter exact positions and sizes in mm.
 Drag empty space to pan. Use the arrow keys with the workspace focused to move a selected object by the
 chosen increment. Hold Shift for 1 mm steps. Escape cancels a drag or clears the selection.
-Use **3D model** to orbit the cutaway with door openings and low walls. Click furniture, a door or a window there to select it;
+Use **3D model** to orbit the cutaway with door openings and low walls. Click furniture, a wall, a partition, a door or a window there to select it;
 through a window's glass you can click what stands behind it, and anywhere else the glass selects the window.
 Drag the selected thing to move it over the floor, with the same snapping as on the plan, and drag the arrow above it to change its
-height: it takes the top of what is under it. Things selected together on
+height: it takes the top of what is under it. A wall takes its doors and windows along, and has handles on its top: drag one to make the wall
+longer or shorter, to move a corner, to bend a curved wall, or to change a gap in a partition. The **Wall**, **Partition**, **Door**, **Window** and
+**Opening** tools draw in the model as well: tap the floor for the corners of a wall, or a wall for a door in it, and drag to turn the model in
+between. The model shows walls up to 1050 mm, whatever their height is. Things selected together on
 the plan move together. A drag of anything else turns the model. The arrow keys move the selection the way you see it.
 The cutaway leaves the ceiling open to show how sunlight moves across the floor.
 
@@ -862,8 +865,15 @@ closes it.
 
 **Duplicate**, or Ctrl+D, puts a copy beside what is selected and selects the copy. Move the copy and duplicate again to
 repeat the same step: that makes a row of desks. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste under the pointer, also on
-another floor. Delete or Backspace removes the selection. Other keys on the floor plan: R rotates the selected furniture
+another floor and in another project. The **Copy** and **Paste** buttons in the inspector do the same without a keyboard. Delete or Backspace removes the selection. Other keys on the floor plan: R rotates the selected furniture
 or door, F fits the plan, + and − zoom, M measures, and W, P, D and N draw a wall, partition, door or window. On a Mac, ⌘ works as Ctrl.
+
+**Copy to another project:** copy a kitchen, a wardrobe or any selection, open the other project in the same browser, in this tab or
+in another, and choose **Paste**. The pieces keep their sizes, their own colours and their places among each other. Pieces without a colour
+of their own take the colours of the project they are pasted in. A model of the studio library or a collection is found again there, and a
+model that only the first project has is put inside the plan. Studio says so when a pasted piece reaches above the ceiling. Finishes of
+walls and floors, lights and sockets are not copied this way. To copy a whole television wall, use
+[**Copy this TV wall**](#make-a-tv-wall).
 
 Under **Lock and hide** in the inspector, **Lock** keeps walls, doors and windows, or furniture from being selected: clicks,
 selection boxes and Ctrl+A pass over them, and they look faded. Lock the walls to drag a box over a room's furniture
@@ -1450,6 +1460,10 @@ the size of the television, the colours and which pieces you want. The picture s
 straight wall with 2400 mm or more free of doors and windows. In a room of one rectangle it can add an LED ceiling with spots over the wall.
 Lights that Studio placed by itself in that room make way for them, and lights you placed stay.
 
+To use a television wall again, open **TV wall** on it and choose **Copy this TV wall**. Then open **TV wall** in another room or another
+project, choose the wall, and choose **Use the copied TV wall**. It is put in the middle of that wall, and made smaller when the wall is shorter.
+The LED ceiling is not copied: tick **Hidden light in the ceiling** to have one there.
+
 Open **TV wall** again on the same wall to resize it or change its colours. Every piece is an ordinary one, so you can also select
 it and change it on its own. One Undo takes the whole wall away. The [example](examples/tv-wall.yaml) shows what it writes.
 
@@ -1640,8 +1654,29 @@ Drag a symbol or a line endpoint, or enter coordinates in mm. Select an electric
 element to add a circuit name or note, and the height of a point above the floor, which puts it on the [drawing of its kitchen wall](#realistic-furniture). Routes are independent straight segments. Repeat an
 endpoint to draw a bend. Moving a point does not move connected lines.
 
+**Switches and their lights.** Place a switch, then choose **Choose its lights** and tap every light it works. Tap one again to
+take it off, then **Done** or Escape. The switch and its lights get the same letter, and a dashed line runs from the switch from
+light to light. A switch with two or more buttons (**Side by side**) has a choice for each. For two switches that work the
+same lights, as at both ends of a corridor, choose the same name for the second one. Lights of the ceiling and wall lights can be
+linked. Lamps from the library cannot, and neither can the lights of a vanity. Under the tools stands how many lights still have
+no switch, and the build warns about them too. In the plan a switch has `lights`, one name for each button, and a light has `switch`:
+
+```yaml
+services:
+  - {type: switch, at: [1700, 4350], height: 1100, count: 2, lights: [a, b]}
+  - {type: switch, at: [4950, 3000], height: 1100, lights: [a]}   # the same lights from the other door
+fittings:
+  - {type: downlight, at: [1400, 1300], switch: a}
+items:
+  - {type: wall_light, at: [150, 1500, 260, 1560], face: right, switch: b}
+```
+
+A name has one to three letters or digits and starts with a letter. A switch works the lights of its name on its own floor. A switch
+whose lights are all on another floor, as at the top of the stairs, is not marked as a mistake, but no line is drawn between floors. The lines
+show which switch works what, not where the cable runs. See the [example](examples/switches.yaml).
+
 **Download layout SVG** exports the visible systems on this floor with a key, counts and
-plan lengths. The DXF build includes separate layers **E-POWER**, **P-PIPE**, **E-LIGHT**,
+plan lengths. The DXF build includes separate layers **E-POWER**, **P-PIPE**, **E-LIGHT**, **E-SWITCH** (which switch works which lights),
 **M-HVAC** and **S-BEAM**. Turn them on in CAD. They start hidden to keep the architectural sheet clear.
 Ducts, pipes, trays and beams are drawn at their width. Electrical and plumbing points and routes are
 schematic annotations. The editor does not size circuits, pipes or ducts, calculate vertical
@@ -2114,11 +2149,15 @@ Four buttons above the fields of a selected room choose what you set, and what t
 close off, as a dining corner in a living room. **Delete room** takes the selected room off the plan. The tour then
 passes it by and the finishes on its walls go with it. What stands in it stays.
 
-After moving, adding or removing walls, choose **Find rooms** to fit the rooms of this floor to them. Each room stays with
-the space most like it and keeps its name and settings. A new space with a door, or one cut off from a room, becomes
-Room 1, Room 2 and so on. Rooms that share an open space keep the line between them, also where a wall between them
-was removed. A shower behind glass stays part of its room. The message below the plan names the rooms that changed, are
-new, or were left as they were. **Undo** takes it back.
+After moving, adding or removing walls, choose **Find rooms** to review this floor on a numbered map.
+Each existing room keeps its settings and follows the space most like it. Rooms sharing an open space keep their
+dividing line. **Automatic** keeps a doorless glass shower in its room. **Include partitions** counts partitions
+as boundaries even without a door. **Ignore partitions** skips them and their doors. The minimum area
+(default 1 m²) filters new spaces only.
+
+Match the numbers to the list to rename rooms or uncheck any you want to leave out. The total shows the checked area.
+Unchecking an existing room removes its tour stop and wall finishes when you apply. **Cancel** leaves the plan
+unchanged. **Apply changes** updates the floor and tour together, and **Undo** restores them in one step.
 
 Room boundaries define floor regions. Walls, openings and independently annotated measurements
 stay in place. Check for overlaps with adjoining rooms and walls after moving a boundary.

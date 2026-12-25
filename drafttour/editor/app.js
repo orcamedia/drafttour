@@ -81,7 +81,7 @@ function restore(from,to){
   if(reset) $('fit').click();
 }
 function show(){
-  serviceTool=null; // after all or floor changed
+  serviceTool=null;linking=null; // after all or floor changed
   wallFinishTool=null;wallFinishSeen=null;
   railTool=null;structTool=null;
   syncShapes();
@@ -128,7 +128,7 @@ function fields(){
     (o.obj.parametric?'<button id="pfEdit" aria-haspopup="dialog">Edit custom furniture</button>':'')+
     (cabinetry?'<button id="cabEdit" aria-haspopup="dialog">Edit cabinetry</button>':'')+
     (o.key==='items'&&o.obj.type==='basin'&&!o.obj.model?basinFields(o.obj):'')+(o.key==='items'&&o.obj.type==='shower'&&!o.obj.model?showerFields(o.obj):'')+(o.key==='items'&&o.obj.type==='wall_light'?wallLightFields(o.obj):'')+
-    heightField(o)+shapeFields(o)+archFields(o)+openingFields(o)+curtainFields(o)+floorDoorFields(o)+'<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button><button id="duplicate">Duplicate</button></div><div class="row">':'<button id="duplicate">Duplicate</button>')+mirrorButtons()+
+    heightField(o)+shapeFields(o)+archFields(o)+openingFields(o)+curtainFields(o)+floorDoorFields(o)+'<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button><button id="duplicate">Duplicate</button><button id="copyThis">Copy</button></div><div class="row">':'<button id="duplicate">Duplicate</button><button id="copyThis">Copy</button></div><div class="row">')+mirrorButtons()+
     '<button id="remove">Delete</button></div>'+basicFields([o])+(o.key==='items'?colourFields([o]):''); // below the buttons, which stay in sight
   updateFields();
   if($('swapPiece'))$('swapPiece').onclick=startSwap;
@@ -189,6 +189,7 @@ function fields(){
     place(o,o.x+(o.w-o.h)/2,o.y+(o.h-o.w)/2,o.h,o.w);
   });
   $('duplicate').onclick=duplicateChosen;
+  $('copyThis').onclick=copyChosen;
   $('remove').onclick=()=>edit(()=>{plan[o.key].splice(o.i,1);selected='';});
 }
 const BASIN_MIRROR={washbasin:'square',vanity:'arched'};  // what each design has when the plan says nothing
@@ -375,8 +376,9 @@ function draw(){
   }
   $('scale').textContent=Math.round(zoom*100)+'% · 500 mm grid';
 }
-const snapRadius=()=>Math.min(200,12/drawing.getScreenCTM().a);
-const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(drawing.getScreenCTM().inverse());
+const planPixel=()=>modelView()?modelScale().px:1/drawing.getScreenCTM().a; // mm in a pixel
+const snapRadius=()=>Math.min(200,12*planPixel());
+const point=e=>modelView()?modelPoint(e):new DOMPoint(e.clientX,e.clientY).matrixTransform(drawing.getScreenCTM().inverse());
 drawing.onpointerdown=e=>{
   if(drag||e.button!==0) return;
   if(floorsOpen&&floor<models.length-1&&!placing) return holdStair(e);
@@ -385,6 +387,7 @@ drawing.onpointerdown=e=>{
   if(placing) return positionView(point(e));
   if(tracing) return tracePoint(point(e));
   if(serviceTool&&layer==='services')return servicePick(e);
+  if(linking&&layer==='services')return linkPick(e);
   if(wallFinishTool&&layer==='wallfinish') return wallFinishPick(e);
   if(railTool&&layer==='railings') return railPick(e);
   if(structTool&&layer==='structure') return structPick(e);
@@ -821,6 +824,7 @@ function bindOrbit(){
   };
   canvas.onpointermove=e=>{
     if(modelMove(e)) return;
+    if(directTool&&!orbit&&modelView()) return directHover(e);
     if(!orbit||orbit.id!==e.pointerId) return;
     if(walking&&view){
       view.yaw=orbit.yaw+(e.clientX-orbit.x)*.006;
@@ -908,7 +912,7 @@ window.addEventListener('keydown',e=>{
       }
     }
   }
-  if(e.key==='Escape'&&serviceTool){$('serviceStop').click();return;}
+  if(e.key==='Escape'&&(serviceTool||linking)){$('serviceStop').click();return;}
   if(e.key==='Escape'&&railTool){$('rlStop').click();return;}
   if(structTool&&!['INPUT','SELECT'].includes(e.target.tagName)){
     if(e.key==='Escape'){$('stStop').click();return;}
@@ -987,6 +991,7 @@ setupHolds();
 setupServices();
 setupWallFinishes();
 setupTvWall();
+setupCopying();
 setupRailings();
 setupOptions();
 setupRuler();
