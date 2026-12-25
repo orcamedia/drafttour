@@ -3366,6 +3366,10 @@ class EditorBrowser(unittest.TestCase):
             draft, warnings = saved(page)
             self.assertEqual(warnings, [])
             self.assertEqual(draft['walls'][:5], raw['walls'][:5])                                    # the walls that did not change, as they were
+            was, now = yaml.safe_load(before), yaml.safe_load(page.evaluate('planYaml()'))
+            self.assertEqual([w['id'] for w in now['walls'][:5]], [w['id'] for w in was['walls'][:5]])   # and who they were
+            self.assertEqual([d['id'] for d in now['doors']], [d['id'] for d in was['doors']])           # the door that moved is still that door
+            self.assertFalse({w['id'] for w in now['walls'][5:]} & {w['id'] for w in was['walls']})     # a new wall is nobody yet
             self.assertEqual(draft['doors'], raw['doors'][:2] + [dict(raw['doors'][2], at=[1500, 5850, 3100, 6000])])   # the door went with its gap and opens as before
             self.assertEqual([draft['items'], draft['windows'], draft['partitions'], draft.get('finishes'), draft['tour']],
                              [raw['items'], raw['windows'], raw['partitions'], raw.get('finishes'), raw['tour']])
@@ -3378,6 +3382,7 @@ class EditorBrowser(unittest.TestCase):
             page.close()
 
             page = opened()                                 # drawings as the readers of pictures and of DXF files give them
+            before = page.evaluate('planYaml()')            # this page gave the plan ids of its own
             old = ids.plain(page.evaluate('({walls:plan.walls,doors:plan.doors,windows:plan.windows,partitions:plan.partitions})'))
             picture = dict(image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', mm_per_px=10, origin_px=[0, 0])
             def drawn(name, walls, **more):
@@ -3485,6 +3490,7 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#hint')).to_have_text('Updated from moved · walls: 7 kept, 3 new, 2 removed')
             draft = yaml.safe_load(page.evaluate('planYaml()'))
             self.assertEqual(model.parse(copy.deepcopy(draft), project).warnings, [])
+            draft = ids.plain(draft)
             ground, was = draft['floors'][0], raw['floors'][0]
             self.assertEqual([ground['walls'][:7], ground['walls'][8], ground['doors'], ground['windows'], ground['outline'], ground['items'], draft['floors'][1]],
                              [[was['walls'][i] for i in (0, 1, 2, 3, 4, 6, 8)], [6500, 2200, 9000, 2300], was['doors'], was['windows'], was['outline'], was['items'], raw['floors'][1]])

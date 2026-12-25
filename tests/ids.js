@@ -57,6 +57,14 @@
   assert.equal(both.split('"id":"'+wall+'"').length,3);
   alternatives=[];
   assert.equal(yaml(),opened);
+  // An option saved before there were ids: the door it has unchanged is the design's door, the wall it moved is not found, and gets an id of its own.
+  const older=JSON.parse(JSON.stringify({...all,walls:plan.walls.map(w=>[...w]),doors:plan.doors.map(({id,...o})=>o),windows:plan.windows.map(({id,...o})=>o)}));
+  older.walls[5]=[5000,2600,7850,2700];
+  sameIds(older,all);
+  assert.equal(JSON.stringify(ids(older)),JSON.stringify(first.map((id,i)=>i===5?undefined:id)));
+  stampIds(older);
+  assert.ok(/^wall-[a-z0-9]{6}$/.test(older.walls[5].id)&&!first.includes(older.walls[5].id));
+  assert.equal(new Set(ids(older)).size,13);
 
   // The file's way of writing a straight wall with an id, and back.
   const written=fileDoc(all), read=readIds(JSON.parse(JSON.stringify(written)));

@@ -69,6 +69,21 @@ function stampIds(doc=all){
   if(doc&&doc===all) doc.schema=PLAN_SCHEMA; // the plan is in the format that has ids from here on
   return here;
 }
+// A design option saved before there were ids: what it has unchanged from the design, on the same floor, is the same
+// object, and gets the id it has there. The rest of the option gets ids of its own from stampIds
+function sameIds(option,design){
+  const look=o=>JSON.stringify(Array.isArray(o)?o:{...o,id:undefined}), floors=levelsIn(design);
+  levelsIn(option).forEach((level,f)=>{
+    for(const kind of ID_KINDS){
+      const known=new Map();
+      for(const o of floors[f]?.[kind]||[]) if(typeof o?.id==='string'&&!known.has(look(o))) known.set(look(o),o.id);
+      for(const o of Array.isArray(level[kind])?level[kind]:[]){
+        if(!o||typeof o!=='object'||o.id!==undefined||!known.has(look(o))) continue;
+        o.id=known.get(look(o));known.delete(look(o));
+      }
+    }
+  });
+}
 // A wall that was moved, stretched, straightened or bent is still the same wall: what takes its place keeps its id
 function keepWallId(was,now){
   if(now&&typeof now==='object'&&now.id===undefined&&typeof was?.id==='string') now.id=was.id;

@@ -15,7 +15,7 @@ const drawing = $('drawing');
 let all = structuredClone(raw), plan = all.floors?.[0] || all, selected = '', zoom = 1, cx = X/2, cy = Y/2, drag;
 const past = [], future = [];
 let designName=DATA.designs?.active||'Option A', alternatives=DATA.designs?.alternatives||[];
-stampIds();alternatives.forEach(option=>stampIds(option.plan)); // a plan without ids gets them as it opens; they are written when it is saved
+stampIds();alternatives.forEach(option=>{sameIds(option.plan,all);stampIds(option.plan);}); // a plan without ids gets them as it opens; they are written when it is saved
 const records = () => Object.keys(types).flatMap(key => (plan[key] || []).map((obj,i) => {
   const id = key+'-'+i, name = (typeof obj.model==='string'&&Object.hasOwn(furnitureTypes,obj.model) ? pieceLabel(obj.model) : obj.type ? title(obj.type) : types[key])+' '+(i+1);
   const points = obj.path || (obj.line && [obj.line.slice(0,2),obj.line.slice(2)]);

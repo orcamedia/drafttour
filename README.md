@@ -808,6 +808,32 @@ level of the YAML file. Other layouts sit under `design_options.alternatives`. I
 are shared across the project. Build, render and generate tours from the active option.
 Share the tour when you want clients to see only that layout.
 
+### Ids of walls, doors and windows
+
+Each wall, door and window has an `id`, such as `door-4k9x2m`. It is the object's name for as long as it is in the plan.
+Moving it, changing the order of the list, undo and redo, saving and opening again all leave it as it is. A copy gets an id
+of its own. When a wall is split, the first part keeps the wall's id and the second gets a new one. When two walls are
+joined, the id of the selected one stays. A design option made with **Duplicate & edit** has the same objects under the
+same ids, so one door can be found in every option. Rooms, furniture and the other kinds have no ids yet.
+
+A plan without ids gets them when the editor opens it. They are written when you save or export, not before, and from then
+on they stay. Ids change nothing in what is built: the tour of a plan with ids is the same file, byte for byte.
+
+    schema: 2
+    walls:
+      - {at: [0, 0, 8000, 150], id: wall-7h6id6}
+      - {path: [[4950, 150], [4950, 5850]], thickness: 100, bow: -900, id: wall-umfg3d}
+    doors:
+      - {at: [4900, 1200, 5000, 1900], swing: right, hinge: top, id: front-door}
+
+A straight wall with an id is written with `at`, its rectangle. Without an id it stays a list of four numbers, and both read
+the same. In a plan you write by hand, ids are optional and you can choose your own: 1 to 40 lower-case letters, digits, `-`
+or `_`, starting with a letter or a digit. If two objects have the same id, as after copying a line, the second counts as a
+copy without an id of its own. The build says which one, and Studio gives it an id when it saves.
+
+`schema` is the version of the plan's format. A plan without it is version 1 and opens as before. Version 2 has ids. A plan
+saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it.
+
 ### Draw straight on the plan
 
 Under **Draw** on the tool rail, choose **Wall**, **Partition**, **Door** or **Window**, or press W, P, D
