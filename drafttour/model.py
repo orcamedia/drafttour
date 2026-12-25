@@ -7,6 +7,7 @@ import re
 from collections import deque
 from pathlib import Path
 from types import SimpleNamespace as NS
+import numpy as np
 import yaml
 from shapely import prepare, contains_xy
 from shapely.affinity import rotate
@@ -18,6 +19,8 @@ from .symbols import SYMBOLS
 TURN = {'down': 0, 'right': 1, 'up': 2, 'left': 3}       # quarter turns; a symbol's front faces down at 0
 DIR = {'down': (0, 1), 'right': (1, 0), 'up': (0, -1), 'left': (-1, 0), 'top': (0, -1), 'bottom': (0, 1)}
 CELL, BODY = 100, 190                                     # walking grid, and half the width of a person
+LARGEST = 40_000                                          # sq m of one floor, measured as the rectangle around it: every cell of its walking grid is looked at
+SEATS = 100                                               # at one table, desk, sofa or bar
 # This order also defines the six values in the editor's lighting presets.
 SALES_UNITS = ('both', 'metric', 'imperial')              # what the sales plan writes sizes and areas in
 LIGHT_DEFAULTS = dict(direct=1, sky=1, warmth=.4, softness=.35, lamps=1, exposure=1)
@@ -269,6 +272,8 @@ def _parse_design(raw, path, home=None):
     for f in floors: f.warnings += [f'{f.title}: {w}' for w in low_hung(f)]
     m = floors[0]
     m.floors = floors
+    if not isinstance(raw.get('tour') or [], list): raise PlanError(f'{path}: tour: expected a list of rooms, such as [{names[0]}]')
+    if not isinstance(raw.get('notes') or [], list): raise PlanError(f'{path}: notes: expected a list of notes')
     m.tour = raw.get('tour') or names
     for t in m.tour:
         if t not in names:
@@ -455,6 +460,8 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             low, high = limits[key]
             if not number(value) or not low <= value <= high:
                 bad.append(f'lighting: {key} must be between {low} and {high}')
+    if m.scale is not None and (not number(m.scale) or not 1 <= m.scale <= 5000):
+        bad.append('scale: the scale of the sheets, from 1 to 5000. Write 50 for 1:50')
     m.sun = raw.get('sun') or [-15.8, 15, 13.4]
     if nums(m.sun, 3, 'sun') and m.sun[1] <= 0: bad.append('sun: the middle number is the height and must be above 0')
     m.outline = [p for i, p in enumerate(raw['outline']) if nums(p, 2, f'outline point {i + 1}')]
@@ -466,6 +473,8 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         bad.append(f'outline: the left and top edges must be at 0, they are at {shell.bounds[:2]}')
     m.shell = shell
     m.width, m.depth = shell.bounds[2:]
+    if m.width * m.depth > LARGEST * 1e6:
+        bad.append(f'outline: the floor is {m.width / 1000:,.0f} by {m.depth / 1000:,.0f} m. The largest is {LARGEST:,} sq m, measured as a rectangle. Sizes are in mm'); stop()
 
     def point(o, key, where, inside=False):
         if key in o and nums(o[key], 2, f'{where}.{key}') and inside:
@@ -538,7 +547,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     for i, o in enumerate([*own, *(l.entry for l in m.lifts)] if isinstance(own, list) else own):
         w = f'door {i + 1}'
         if not keys(o, 'door', w, ('swing',)) or o.get('swing') not in tuple(TURN):
-            if o.get('swing') not in tuple(TURN): bad.append(f'{w}: swing must be up, down, left or right')
+            if isinstance(o, dict) and o.get('swing') not in tuple(TURN): bad.append(f'{w}: swing must be up, down, left or right')
             continue
         pose = None
         if o.get('line'):
@@ -549,7 +558,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             if abs(q[0] * -pose.s + q[1] * pose.c) < .2: bad.append(f'{w}: it cannot swing {o["swing"]}, that is along the wall'); continue
             o = {**o, 'at': at, 'swing': 'down' if q[0] * -pose.s + q[1] * pose.c > 0 else 'up'}
             if not o.get('double'):
-                if o.get('hinge') not in DIR: bad.append(f'{w}: hinge must be left, right, top or bottom'); continue
+                if o.get('hinge') not in tuple(DIR): bad.append(f'{w}: hinge must be left, right, top or bottom'); continue
                 q = DIR[o['hinge']]
                 o['hinge'] = 'right' if q[0] * pose.c + q[1] * pose.s > 0 else 'left'
         elif not o.get('at'): bad.append(f'{w}: give at (or line, for a wall at an angle)'); continue
@@ -623,6 +632,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             s, h = o.get('sill', 100 if g else 900), o.get('head', m.ceiling - 200 if g else m.door_height)
             if not 0 <= s < h <= m.ceiling:
                 bad.append(f'{w}: sill {s} and head {h} must fit under the {m.ceiling} ceiling'); continue
+            if not isinstance(o.get('joints') or [], list) or not all(number(v) for v in o.get('joints') or []): bad.append(f'{w}: joints must be a list of places along the wall in mm'); continue
             m.windows.append(NS(hatch=openings.hatch(o, w, bad), arch=arches.read(o, max(o['at'][2] - o['at'][0], o['at'][3] - o['at'][1]), h - s, False, w, bad), own=openings.read(o, w, bad), design=None, at=o['at'], hung=curtains.read(o['curtains'], w, bad) if 'curtains' in o else None, sill=s, head=h, glazed=g, joints=o.get('joints') or [], v=not pose and o['at'][3] - o['at'][1] > o['at'][2] - o['at'][0], pose=pose))
     for i, o in enumerate(raw.get('hoods') or []):
         if keys(o, 'hood', f'hood {i + 1}', ('at',)) and rects([o['at']], f'hood {i + 1}'):
@@ -714,8 +724,8 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if 'size' in o and (not number(o['size']) or o['size'] <= 0):
             bad.append(f'{w}: size must be a positive number')
             continue
-        if 'seats' in o and (type(o['seats']) is not int or o['seats'] < (0 if t in ('bar', 'table') else 1)):
-            bad.append(f'{w}: seats must be a whole number, 1 or more (0 only for a bar or a table without seats)')
+        if 'seats' in o and (type(o['seats']) is not int or not (0 if t in ('bar', 'table') else 1) <= o['seats'] <= SEATS):
+            bad.append(f'{w}: seats must be a whole number, from 1 to {SEATS} (0 only for a bar or a table without seats)')
             continue
         if got and len(at) == 2:                          # a place: the model keeps its real size
             side = o.get('face', 'down') in ('left', 'right')
@@ -846,14 +856,15 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     for i, o in enumerate(raw.get('stairs') or []):
         w = f'stairs {i + 1}'
         if not keys(o, 'stairs', w, ('at', 'up')) or not rects([o['at']], w): continue
-        if o['up'] not in DIR or o['up'] not in TURN: bad.append(f'{w}: up is the way you walk on the first steps: up, down, left or right (on the page)'); continue
+        if o['up'] not in tuple(TURN): bad.append(f'{w}: up is the way you walk on the first steps: up, down, left or right (on the page)'); continue
         if o.get('shape', 'straight') not in ('straight', 'l', 'u', 'spiral'): bad.append(f'{w}: shape must be straight, l, u or spiral'); continue
         if o.get('turn', 'right') not in ('left', 'right'): bad.append(f'{w}: turn must be left or right'); continue
         if last: bad.append(f'{w}: there is no floor above to lead to'); continue
         if 'leave' in o and (o.get('shape') != 'spiral' or o['leave'] not in tuple(TURN)): bad.append(f'{w}: leave is for spiral stairs, the way you walk off at the top: up, down, left or right'); continue
         if o.get('shape') == 'spiral' and 'width' in o: bad.append(f'{w}: a spiral takes its width from at, so leave width out'); continue
         if o.get('shape') == 'spiral' and min(o['at'][2] - o['at'][0], o['at'][3] - o['at'][1]) < 1200: bad.append(f'{w}: spiral stairs need at least 1200 by 1200 mm'); continue
-        st = stairs.build(o['at'], o['up'], o.get('shape', 'straight'), o.get('turn', 'right'), o.get('width'), m.height, o.get('leave'))
+        try: st = stairs.build(o['at'], o['up'], o.get('shape', 'straight'), o.get('turn', 'right'), o.get('width'), m.height, o.get('leave'))
+        except ValueError as e: bad.append(f'{w}: {e}'); continue
         if st.width < (500 if st.spiral else 600) or st.going < 120: bad.append(f'{w}: {o["at"]} is too small for {st.steps} steps up {m.height} mm'); continue
         if st.going < (170 if st.spiral else 220): warn.append(f'{w}: the steps are only {st.going:.0f} mm deep. That is steep: {"190 mm or more where you walk" if st.spiral else "220 mm or more"} is usual{". Make it wider, or try the other turn or leave" if st.spiral else ""}')
         stairs.rails(st, solid_walls)
@@ -937,12 +948,13 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         except ValueError as e: bad.append(f'{w}: {e}'); continue
         if over and over.open and last: bad.append(f'{w}: ceiling: open needs a floor above. Without one, give the height'); continue
         if not isinstance(o.get('brightness', 1), (int, float)) or not .3 <= o.get('brightness', 1) <= 3: bad.append(f'{w}: brightness must be between 0.3 and 3 (1 is normal)'); continue
+        if not isinstance(o.get('label'), (str, int, float, type(None))): bad.append(f'{w}: label must be text'); continue
         own = o.get('floor')                               # tile, or a finish that this room has for itself
         if isinstance(own, dict):
             own = dict(scale=1, rotation=0) | own; finish_of(own, f'{w}: floor')
         elif own is not None and not isinstance(own, str): bad.append(f'{w}: floor is tile, or a finish such as {{kind: marble, color: "#eeeae3"}}'); continue
         m.rooms.append(NS(name=str(o['name']), rects=rs, free_form=free_form, polys=[[list(p) for p in o['shape']]] if free_form else [[[a, b], [c1, b], [c1, e], [a, e]] for a, b, c1, e in rs], size=size, box=[round(B[2] - B[0]), round(B[3] - B[1])], area=round(U.area / 1e6, 2),
-                          tile=o.get('floor', 'tile' if deck or sky else None) == 'tile', finish=own if isinstance(own, dict) else None, outdoor=bool(deck) or sky, sky=sky, railing=(deck, o.get('railing_height', railings.HEIGHT)) if deck in railings.TYPES else None, label=o.get('label', str(o['name']).upper()), label_height=o.get('label_height', 220),
+                          tile=o.get('floor', 'tile' if deck or sky else None) == 'tile', finish=own if isinstance(own, dict) else None, outdoor=bool(deck) or sky, sky=sky, railing=(deck, o.get('railing_height', railings.HEIGHT)) if deck in railings.TYPES else None, label='' if (label := o.get('label', str(o['name']).upper())) is None else str(label), label_height=o.get('label_height', 220),
                           pin=o.get('pin', c), stand=o.get('stand', c), look=o.get('look'), U=U, over=over, heights=(m.ceiling, m.ceiling), short=str(o['short']) if o.get('short') else None, brightness=o.get('brightness', 1), photo=o.get('photo'), camera=o.get('camera') or {}))
     # railings: on the open sides of balconies, then the ones the plan draws
     m.railings = []
@@ -963,7 +975,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         way = [o['line'][:2], o['line'][2:]] if 'line' in o else o['path']
         if not isinstance(way, list) or len(way) < 2 or not all(nums(q, 2, w) for q in way): bad.append(f'{w}: a path needs two or more [x, d] points'); continue
         if any(math.dist(p, q) < 1 for p, q in zip(way, way[1:])): bad.append(f'{w}: two of its points are in the same place'); continue
-        if o.get('type', 'glass') not in railings.TYPES: bad.append(f'{w}: type must be one of {", ".join(railings.TYPES)}'); continue
+        if o.get('type', 'glass') not in tuple(railings.TYPES): bad.append(f'{w}: type must be one of {", ".join(railings.TYPES)}'); continue
         if not railings.LOWEST <= o.get('height', railings.HEIGHT) <= railings.HIGHEST: bad.append(f'{w}: height must be from {railings.LOWEST} to {railings.HIGHEST}'); continue
         if LineString(way).difference(shell.buffer(1)).length > 10: bad.append(f'{w}: part of it lies outside the outline'); continue
         m.railings.append(NS(type=o.get('type', 'glass'), height=o.get('height', railings.HEIGHT), path=[[float(x), float(d)] for x, d in way]))
@@ -1149,9 +1161,11 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     free = shell.buffer(-BODY).difference(unary_union(stuff).buffer(BODY))
     prepare(free)
     m.nx, m.ny = int(m.width // CELL), int(m.depth // CELL)
-    cells = [bool(contains_xy(free, (i + .5) * CELL, (j + .5) * CELL)) for j in range(m.ny) for i in range(m.nx)]
-    if not any(cells): raise PlanError('There is no free floor to walk on. Check the walls and the outline.')
-    near = lambda p: min((k for k in range(len(cells)) if cells[k]), key=lambda k: ((k % m.nx + .5) * CELL - p[0]) ** 2 + ((k // m.nx + .5) * CELL - p[1]) ** 2)
+    X, D = np.tile((np.arange(m.nx) + .5) * CELL, m.ny), np.repeat((np.arange(m.ny) + .5) * CELL, m.nx)      # the middles of the cells, row by row
+    open_, cells = np.flatnonzero(grid := contains_xy(free, X, D)), grid.tolist()
+    if not len(open_): raise PlanError('There is no free floor to walk on. Check the walls and the outline.')
+    nearest = lambda some, p: int(some[np.argmin((X[some] - p[0]) ** 2 + (D[some] - p[1]) ** 2)])
+    near = lambda p: nearest(open_, p)
     st = raw.get('start') or {}
     keys(st, 'start', 'start')
     point(st, 'at', 'start', True)
@@ -1191,7 +1205,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if c not in seen or not contains_xy(r.U, *r.stand):
             # Prefer reachable floor inside this room, even if a hallway is nearer.
             prepare(r.U)
-            candidates = [k for k, open_cell in enumerate(cells) if open_cell and contains_xy(r.U, *center(k))]
+            candidates = open_[contains_xy(r.U, X[open_], D[open_])].tolist()
             if not candidates:
                 raise PlanError(f'room "{r.name}": no free standing spot inside it. Check furniture and walls')
             c = min(candidates, key=lambda k: (k not in seen, math.dist(center(k), r.stand)))
@@ -1205,10 +1219,10 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     if leaves or m.stairs:
         shut = unary_union(leaves).buffer(BODY + 20)
         prepare(shut)
-        clear = [k for k, open_cell in enumerate(cells) if open_cell and not contains_xy(shut, *center(k))]
-        if clear:
-            close = lambda p: min(clear, key=lambda k: math.dist(center(k), p))
-            left, q = set(clear), deque({close(m.start['at']), *(close(p) for p, _ in [*(ways if m.below else []), *arrive])})
+        clear = open_[~contains_xy(shut, X[open_], D[open_])]
+        if len(clear):
+            close = lambda p: nearest(clear, p)
+            left, q = set(clear.tolist()), deque({close(m.start['at']), *(close(p) for p, _ in [*(ways if m.below else []), *arrive])})
             left -= set(q)
             while q:
                 u = q.popleft()
