@@ -4120,7 +4120,7 @@ class EditorBrowser(unittest.TestCase):
             # on open floor: paste where the pointer was, select everything, fit
             count = page.evaluate('plan.items.length')
             page.mouse.click(*at(2400, 4300), button='right')
-            self.assertEqual([page.evaluate('selected'), [t.split('Ctrl')[0].split('⌘')[0] for t in menu()]], ['', ['Paste here', 'Select all', 'Fit planF']])
+            self.assertEqual([page.evaluate('selected'), [t.split('Ctrl')[0].split('⌘')[0] for t in menu()]], ['', ['Paste here', 'Select all', 'Mirror the floor left to right', 'Mirror the floor top to bottom', 'Fit planF']])
             page.click('#planMenu button >> text=Paste here')
             hint('1 object pasted')
             self.assertEqual([page.evaluate('plan.items.length'), middle(f'items-{count}'), page.evaluate('selected')], [count + 1, [2400, 4300], f'items-{count}'])
