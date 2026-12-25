@@ -13,7 +13,7 @@ from shapely import contains_xy, prepare
 from shapely.affinity import rotate, scale
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.geometry.polygon import orient
-from shapely.ops import polylabel, split, unary_union
+from shapely.ops import polylabel, unary_union
 from . import ceilings
 from .ceilings import flat, under
 
@@ -51,13 +51,26 @@ union = lambda all_: area(shapely.union_all([area(g) for g in all_], grid_size=.
 
 # ---------- the roof
 
-def corners(p):
-    """The corners of a ring where it turns inwards, for a polygon whose outside runs anticlockwise."""
-    q = list(orient(p).exterior.coords[:-1])
-    for i, r in enumerate(q):
-        a, b = q[i - 1], q[(i + 1) % len(q)]
-        u, v = (r[0] - a[0], r[1] - a[1]), (b[0] - r[0], b[1] - r[1])
-        if (u[0] * v[1] - u[1] * v[0]) / ((math.hypot(*u) * math.hypot(*v)) or 1) < -.01: yield r, u, v
+def cut(q, i, way):
+    """The two parts of a ring when it is cut from its corner i in a direction, up to the first side or corner that lies there. None when nothing does."""
+    r, n, l = q[i], len(q), math.hypot(*way)
+    d, t, at = (way[0] / l, way[1] / l), math.inf, None
+    for j, p in enumerate(q):
+        e = q[(j + 1) % n]
+        v, w = (e[0] - p[0], e[1] - p[1]), (p[0] - r[0], p[1] - r[1])
+        over, far = d[0] * v[1] - d[1] * v[0], w[0] * d[0] + w[1] * d[1]
+        if j != i and 1 < far < t and abs(w[0] * d[1] - w[1] * d[0]) < .05: t, at = far, j; continue      # a corner on the line, or almost
+        if abs(over) < 1e-9 * math.hypot(*v): continue
+        far, s = (w[0] * v[1] - w[1] * v[0]) / over, (w[0] * d[1] - w[1] * d[0]) / over
+        if 1 < far < t and 0 <= s <= 1: t, at = far, j
+    if at is None: return None
+    hit = r[0] + d[0] * t, r[1] + d[1] * t
+    walk = lambda a, b: [q[k % n] for k in range(a, (b if b >= a else b + n) + 1)]
+    parts = []
+    for ring in ([*walk(i, at), hit], [hit, *walk((at + 1) % n, i)]):
+        ring = [p for p, k in zip(ring, ring[1:] + ring[:1]) if math.dist(p, k) > .01]
+        if len(ring) > 2: parts.append(Polygon(ring))
+    return parts, d, t
 
 
 def convex(p, most=60):
@@ -65,19 +78,17 @@ def convex(p, most=60):
     todo, out = [p], []
     while todo:
         if len(todo) + len(out) > most: raise Wrong('the outline has too many corners for a sloped roof. Use a flat roof')
-        q = todo.pop()
-        turn = next(corners(q), None)
-        if not turn: out.append(q); continue
-        r, u, v = turn
-        for d, side in ((u, 1), ((-v[0], -v[1]), -1)):      # go on along the one side, and back along the other
-            l = math.hypot(*d); d = d[0] / l, d[1] / l
-            far = LineString([(r[0] + d[0], r[1] + d[1]), (r[0] + d[0] * 1e6, r[1] + d[1] * 1e6)]).intersection(q.exterior)
-            hits = [c for g in getattr(far, 'geoms', [far]) if not g.is_empty for c in g.coords]
-            t = min((math.dist(r, c) for c in hits), default=0) + 1
-            out_ = [n / math.hypot(*v) - k / math.hypot(*u) for k, n in zip(u, v)]      # the cut starts outside and runs through the corner itself, so that it surely cuts
-            parts = split(q, LineString([(r[0] + out_[0], r[1] + out_[1]), r, (r[0] + d[0] * t, r[1] + d[1] * t)])).geoms
-            if len(parts) < 2: raise Wrong('a sloped roof does not fit on this outline. Use a flat roof')
-            near = Point(r[0] + d[0] * min(20, t / 2) - d[1] * side * 5, r[1] + d[1] * min(20, t / 2) + d[0] * side * 5)     # beside the cut, on the side of the building that belongs to this wall
+        q = list(orient(todo.pop()).exterior.coords[:-1])
+        for i, r in enumerate(q):
+            a, b = q[i - 1], q[(i + 1) % len(q)]
+            u, v = (r[0] - a[0], r[1] - a[1]), (b[0] - r[0], b[1] - r[1])
+            if (u[0] * v[1] - u[1] * v[0]) / ((math.hypot(*u) * math.hypot(*v)) or 1) < -.01: break       # it turns inwards here
+        else: out.append(Polygon(q)); continue
+        for way, side in ((u, 1), ((-v[0], -v[1]), -1)):    # go on along the one side, and back along the other
+            made = cut(q, i, way)
+            if not made: raise Wrong('a sloped roof does not fit on this outline. Use a flat roof')
+            parts, d, t = made; by = min(20, (t + 1) / 2)
+            near = Point(r[0] + d[0] * by - d[1] * side * 5, r[1] + d[1] * by + d[0] * side * 5)     # beside the cut, on the side of the building that belongs to this wall
             best = min(parts, key=lambda g: g.distance(near))
             if best.area > 1e4: todo.append(best.simplify(1))
     keep = []
@@ -91,8 +102,9 @@ def slopes(p, tan, down, gable, axis):
     out = []
     if gable:
         r = list(p.minimum_rotated_rectangle.exterior.coords)
-        long = max(zip(r, r[1:]), key=lambda s: math.dist(*s))
-        axis = axis or tuple((b - a) / math.dist(*long) for a, b in zip(*long))
+        u, v = (tuple((b - a) / max(math.dist(p, q), 1e-9) for a, b in zip(p, q)) for p, q in zip(r[:2], r[1:3]))
+        wide, deep = math.dist(*r[:2]), math.dist(*r[1:3])
+        axis = axis or (max(u, v, key=lambda k: abs(k[1])) if abs(wide - deep) < 1 else u if wide > deep else v)     # of a square, the one that runs down the plan
     q = list(orient(p).exterior.coords)
     if gable and sum(math.dist(a, b) > 1 and abs((a[1] - b[1]) * axis[0] + (b[0] - a[0]) * axis[1]) / math.dist(a, b) <= .8 for a, b in zip(q, q[1:])) < 2: gable = False     # a corner piece without two long sides
     for a, b in zip(q, q[1:]):

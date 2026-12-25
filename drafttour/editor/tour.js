@@ -229,7 +229,8 @@ function setupRenders(){
     if(DATA.studio){
       const options=(all.floors||[all]).flatMap(level=>level.rooms.map(r=>
         new Option(all.floors?level.name+' · '+r.name:r.name,r.name)));
-      $('renderRoom').replaceChildren(new Option('Every room',''),...options);
+      if(all.outside) options.push(new Option('House from outside','House from outside'),...outsideNames().map(n=>new Option('Outside · '+n,n)));
+      $('renderRoom').replaceChildren(new Option(all.outside?'Every room and the outside':'Every room',''),...options);
       $('renderRoom').value=plan.rooms[0].name;
     }else status.textContent='Export your draft, then open it in local Studio with python build.py PROJECT --draft FILE --studio. Choose Renders & 360° there to create images.';
     dialog.showModal();
