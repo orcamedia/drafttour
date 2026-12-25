@@ -5934,6 +5934,36 @@ class EditorBrowser(unittest.TestCase):
                     page.close()
             browser.close()
 
+    def test_a_corner_of_a_room_is_undone_and_saved_like_any_change(self):
+        # Its left and top stay, so only the shape tells that something moved
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'
+            editor.write(model.load(Path(__file__).resolve().parents[1] / 'projects/reef-house/plan.yaml'), html)
+            browser = launch(runtime)
+            page = browser.new_page(viewport=dict(width=1300, height=900))
+            page.set_content(html.read_text(encoding='utf-8'))
+            page.set_default_timeout(8000)
+            page.click('#layer-rooms')
+            page.select_option('#objects', 'room-0-0')
+            shape = page.evaluate('plan.rooms[0].shape')
+            box = page.locator('[data-handle="c1"]').bounding_box()
+            x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+            page.mouse.move(x, y)
+            page.mouse.down()
+            page.mouse.move(x - 20, y)
+            page.mouse.move(x - 40, y)
+            page.mouse.up()
+            moved = page.evaluate('plan.rooms[0].shape')
+            self.assertEqual(moved[:1] + moved[2:], shape[:1] + shape[2:])
+            self.assertLess(moved[1][0], shape[1][0])
+            self.assertTrue(page.evaluate('unsaved()'))
+            page.click('#undo')
+            self.assertEqual(page.evaluate('plan.rooms[0].shape'), shape)
+            self.assertFalse(page.evaluate('unsaved()'))
+            page.click('#redo')
+            self.assertEqual(page.evaluate('plan.rooms[0].shape'), moved)
+            browser.close()
+
     def test_floors_and_angles(self):
         root = Path(__file__).resolve().parents[1]
         src = root / 'projects/reef-house/plan.yaml'

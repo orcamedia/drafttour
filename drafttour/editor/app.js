@@ -429,7 +429,7 @@ drawing.onpointermove=e=>{
       const valid=drag.reference?moveAnchor(o,Number(drag.handle.at(-1)),rulerPoint(e,drag.reference).at):shiftMeasure(o,drag.handle,tx,ty);
       if(valid){
         drag.moved=layer==='outline'||ROOM_MARKS.includes(drag.handle)?tx!==0||ty!==0:
-          JSON.stringify(measureValues(current()))!==JSON.stringify(measureValues(o));
+          JSON.stringify(dragValues(current()))!==JSON.stringify(dragValues(o));
         syncMeasure(current());
         draw();
       }
@@ -457,6 +457,7 @@ drawing.onpointermove=e=>{
   }else{cx-=dx;cy-=dy;}
   draw();
 };
+const dragValues=o=>layer==='rooms'&&o.shape||measureValues(o); // a corner of a shape can move while its left and top stay
 function finishDrag(cancel){
   if(!drag) return;
   if(drag.box){
