@@ -1,60 +1,69 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DraftTour · Drafting studio</title>
-<style>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%231d1b19'/%3E%3Cg transform='translate(17 17) scale(.66)'%3E%3Cpath fill='%23f8f7f4' d='M12 36V8H48A42 42 0 0 1 48 92H12V74H24V80H48A30 30 0 0 0 48 20H24V36Z'/%3E%3Cpath fill='%23b98a6c' d='M12 36H56V42H12Z'/%3E%3Cpath fill='none' stroke='%23b98a6c' stroke-width='4' d='M54 41V42A30 30 0 0 1 24 72'/%3E%3C/g%3E%3C/svg%3E">
+<script>try{const t=localStorage.getItem("drafttour-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
+<style>/* tokens: made by the palette script */
+:root{--sand-100:#ffffff;--sand-100-adb:#ffffffdb;--sand-100-ae6:#ffffffe6;--sand-98:#fbfaf9;--sand-97:#f8f7f4;--sand-95:#f5f3f0;--sand-95-aef:#f5f3f0ef;--sand-93:#f0eeeb;--sand-91:#eae9e6;--sand-88:#e3e1de;--sand-85:#dddbd6;--sand-80:#d0cdc8;--sand-75:#c4c0bb;--sand-55:#948e84;--sand-40:#6c6760;--sand-35:#5f5b53;--sand-30:#524e47;--sand-25:#44413b;--sand-20:#37342f;--sand-15:#292724;--sand-11:#1d1b19;--sand-11-a33:#1d1b1933;--sand-11-a99:#1d1b1999;--sand-11-ad9:#1d1b19d9;--sand-11-s25:#1d1b1925;--sand-11-s33:#1d1b1933;--sand-11-s70:#1d1b1970;--walnut-67:#cda489;--walnut-60:#c29170;--walnut-50:#b2754d;--hue-245bff:#245bff;--hue-264877:#264877;--hue-3d2b1f:#3d2b1f;--hue-563809:#563809;--hue-5b3b00:#5b3b00;--hue-5b4636:#5b4636;--hue-70420c:#70420c;--hue-714511:#714511;--hue-724110:#724110;--hue-7a6e5d-a45:#7a6e5d45;--hue-8a3a0c:#8a3a0c;--hue-8a6a55:#8a6a55;--hue-8b3fc6:#8b3fc6;--hue-92400e:#92400e;--hue-962f21:#962f21;--hue-986115:#986115;--hue-9b3d00:#9b3d00;--hue-a3291c:#a3291c;--hue-a33d32:#a33d32;--hue-a6cadd:#a6cadd;--hue-a7352b:#a7352b;--hue-ac2d19:#ac2d19;--hue-ac341d:#ac341d;--hue-b46b17:#b46b17;--hue-b83c32:#b83c32;--hue-c2188f:#c2188f;--hue-c7daf9:#c7daf9;--hue-d89432:#d89432;--hue-ec6500:#ec6500;--hue-f0c9ad:#f0c9ad;--hue-f0d9c8:#f0d9c8;--hue-f5f6ef:#f5f6ef;--hue-f8ead5:#f8ead5;--hue-faf9f6:#faf9f6;--hue-ffda91:#ffda91;--hue-ffe2a8:#ffe2a8;--hue-ffe5ad:#ffe5ad;--hue-ffe6d2:#ffe6d2;--hue-fff0d2:#fff0d2;--hue-fff4ec:#fff4ec;--hue-fff6e5:#fff6e5;--hue-fffaf1:#fffaf1;}
+@supports (color:light-dark(#fff,#000)){:root{color-scheme:light dark;--sand-100:light-dark(#ffffff,#282522);--sand-100-adb:light-dark(#ffffffdb,#282522db);--sand-100-ae6:light-dark(#ffffffe6,#282522e6);--sand-98:light-dark(#fbfaf9,#211f1c);--sand-97:light-dark(#f8f7f4,#1d1b19);--sand-95:light-dark(#f5f3f0,#24211e);--sand-95-aef:light-dark(#f5f3f0ef,#24211eef);--sand-93:light-dark(#f0eeeb,#2a2724);--sand-91:light-dark(#eae9e6,#302d29);--sand-88:light-dark(#e3e1de,#3a3631);--sand-85:light-dark(#dddbd6,#443f39);--sand-80:light-dark(#d0cdc8,#4d4842);--sand-75:light-dark(#c4c0bb,#57524a);--sand-55:light-dark(#948e84,#867d72);--sand-40:light-dark(#6c6760,#aaa39a);--sand-35:light-dark(#5f5b53,#b6b0a9);--sand-30:light-dark(#524e47,#c2bdb7);--sand-25:light-dark(#44413b,#cecac5);--sand-20:light-dark(#37342f,#dad7d3);--sand-15:light-dark(#292724,#e6e4e2);--sand-11:light-dark(#1d1b19,#f3f0ea);--sand-11-a33:light-dark(#1d1b1933,#0000003b);--sand-11-a99:light-dark(#1d1b1999,#000000b0);--sand-11-ad9:light-dark(#1d1b19d9,#000000b3);--sand-11-s25:light-dark(#1d1b1925,#0000003b);--sand-11-s33:light-dark(#1d1b1933,#00000052);--sand-11-s70:light-dark(#1d1b1970,#000000b3);--walnut-67:light-dark(#cda489,#724f37);--walnut-60:light-dark(#c29170,#8a6042);--walnut-50:light-dark(#b2754d,#9b6c4b);--hue-245bff:light-dark(#245bff,#1847d5);--hue-264877:light-dark(#264877,#9eb6d7);--hue-3d2b1f:light-dark(#3d2b1f,#e5dad3);--hue-563809:light-dark(#563809,#f2e0c3);--hue-5b3b00:light-dark(#5b3b00,#f8e5c1);--hue-5b4636:light-dark(#5b4636,#cdbfb4);--hue-70420c:light-dark(#70420c,#edceaa);--hue-714511:light-dark(#714511,#e9cba8);--hue-724110:light-dark(#724110,#e9c8a7);--hue-7a6e5d-a45:light-dark(#7a6e5d45,#a79e9245);--hue-8a3a0c:light-dark(#8a3a0c,#eab292);--hue-8a6a55:light-dark(#8a6a55,#ac9485);--hue-8b3fc6:light-dark(#8b3fc6,#8c51ba);--hue-92400e:light-dark(#92400e,#e7ad8a);--hue-962f21:light-dark(#962f21,#d78d83);--hue-986115:light-dark(#986115,#e1b983);--hue-9b3d00:light-dark(#9b3d00,#f1b085);--hue-a3291c:light-dark(#a3291c,#d98178);--hue-a33d32:light-dark(#a33d32,#c77c74);--hue-a6cadd:light-dark(#a6cadd,#33586c);--hue-a7352b:light-dark(#a7352b,#cc7972);--hue-ac2d19:light-dark(#ac2d19,#db7f70);--hue-ac341d:light-dark(#ac341d,#d8806f);--hue-b46b17:light-dark(#b46b17,#dca669);--hue-b83c32:light-dark(#b83c32,#c46961);--hue-c2188f:light-dark(#c2188f,#d95cb4);--hue-c7daf9:light-dark(#c7daf9,#273e64);--hue-d89432:light-dark(#d89432,#c68f3f);--hue-ec6500:light-dark(#ec6500,#e9853b);--hue-f0c9ad:light-dark(#f0c9ad,#765035);--hue-f0d9c8:light-dark(#f0d9c8,#614733);--hue-f5f6ef:light-dark(#f5f6ef,#353729);--hue-f8ead5:light-dark(#f8ead5,#564326);--hue-faf9f6:light-dark(#faf9f6,#322f24);--hue-ffda91:light-dark(#ffda91,#865e0f);--hue-ffe2a8:light-dark(#ffe2a8,#7e6125);--hue-ffe5ad:light-dark(#ffe5ad,#7c6024);--hue-ffe6d2:light-dark(#ffe6d2,#5c381b);--hue-fff0d2:light-dark(#fff0d2,#5c461b);--hue-fff4ec:light-dark(#fff4ec,#452914);--hue-fff6e5:light-dark(#fff6e5,#4b3916);--hue-fffaf1:light-dark(#fffaf1,#433213);}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}}
+/* end of tokens */
 *{box-sizing:border-box}
-body{margin:0;background:#edf2f6;color:#172f42;font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr);height:100dvh}
+body{margin:0;background:var(--sand-95);color:var(--sand-11);font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr);height:100dvh}
 header,nav,footer,.row{display:flex;align-items:center;gap:8px}
-header{min-width:0;background:#132f42;color:white;padding:14px 20px;gap:18px}
-strong,#export{flex:none}strong{font:bold 21px Avenir,Arial;letter-spacing:-1px}strong span{color:#65deca}
-#title{border-left:1px solid #506576;padding-left:18px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-button,input,select{font:inherit;color:inherit;background:white;border:1px solid #cdd8df;border-radius:7px;padding:9px 12px;min-width:0}
-button{cursor:pointer;min-height:36px;font-weight:550}button:hover:not(:disabled),button.active{background:#dbf6ef;color:#006b60;border-color:#28a693}
+header{min-width:0;background:var(--sand-11);color:var(--sand-100);padding:14px 20px;gap:18px}
+strong,#export{flex:none}.logo{flex:none;line-height:0}.logo svg{height:25px;width:auto}header{--wood:var(--walnut-60)}
+#title{border-left:1px solid var(--sand-35);padding-left:18px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+button,input,select{font:inherit;color:inherit;background:var(--sand-100);border:1px solid var(--sand-85);border-radius:7px;padding:9px 12px;min-width:0}
+button{cursor:pointer;min-height:36px;font-weight:550}button:hover:not(:disabled),button.active{background:var(--sand-93);color:var(--sand-11);border-color:var(--sand-35)}
 button:disabled{opacity:.45;cursor:default}
-#export{background:#68e0c8;color:#113644;border:none;margin-left:auto;white-space:nowrap}
+#export{background:var(--walnut-67);color:var(--sand-11);border:none;margin-left:auto;white-space:nowrap}
 main{display:grid;min-width:0;grid-template-columns:minmax(0,1fr) 282px;min-height:0}
 article{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;min-width:0}
 nav,footer{padding:12px 16px;flex-wrap:wrap}
-nav{background:#fff;border-bottom:1px solid #d5dfe5}
-footer{border-top:1px solid #d5dfe5;background:#f8fafc}
-#stage{background:radial-gradient(ellipse at center,#f8fbfc,#e6edf2)}
-#stage:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #168978;outline-offset:-3px}
+nav{background:var(--sand-100);border-bottom:1px solid var(--sand-88)}
+footer{border-top:1px solid var(--sand-88);background:var(--sand-98)}
+#stage{background:radial-gradient(ellipse at center,var(--sand-98),var(--sand-93))}
+/* where the keyboard is: walnut, the one colour, which shows on paper and on an ink button alike. The drawing board has a quiet line, since every click on the plan lands there */
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--walnut-50);outline-offset:-3px}
+#stage:focus-visible{outline:2px solid var(--sand-35);outline-offset:-2px}
 #drawing{cursor:move}
 #drawing.ruling,#drawing.ruling [data-id]{cursor:crosshair}
+#wfCorners{border:0;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr}#wfCorners legend{padding:0;font:inherit;font-size:13px}#wfCorners label{margin:0}
 .serviceGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 #serviceButtons button{font-size:13px;min-height:42px;text-align:left;padding:6px;overflow-wrap:anywhere}
-#serviceButtons button[aria-pressed=true],#finishTools button[aria-pressed=true],#railTools button[aria-pressed=true]{background:#e0f5ee;border-color:#007763}
+#serviceButtons button[aria-pressed=true],#finishTools button[aria-pressed=true],#railTools button[aria-pressed=true],#structTools button[aria-pressed=true]{background:var(--sand-93);border-color:var(--sand-11)}
 #serviceButtons b{display:inline-block;min-width:22px}
-#servicePrompt,#wfPrompt,#rlPrompt{color:#00675e;font-weight:600}
-#serviceCount,#wfCount,#rlCount{display:block;margin:10px 0 14px}
+#servicePrompt,#wfPrompt,#rlPrompt,#stPrompt{color:var(--sand-11);font-weight:600}
+#serviceCount,#wfCount,#rlCount,#stCount{display:block;margin:10px 0 14px}
 #serviceStop{width:100%;margin-bottom:8px}
 #dimTools .rulerGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #dimTools button{white-space:normal;min-height:42px;padding:7px 4px}
-#dimTools button.active{background:#007769;color:white}
+#dimTools button.active{background:var(--sand-11);color:var(--sand-100)}
 #ruler-between,#rulerReadout,#rulerPrompt{grid-column:1/-1}
-#rulerPrompt{font-size:13px;color:#32566b}
+#rulerPrompt{font-size:13px;color:var(--sand-25)}
 #rulerPrompt:empty{display:none}
 #rulerActions{margin-top:8px}
-#rulerReadout{padding:10px;border-radius:7px;background:#e7f6f2;color:#005c50;font:600 13px/1.6 Menlo,monospace}
-#rulerSnap{width:18px;height:18px;margin:0;accent-color:#008977}
+#rulerReadout{padding:10px;border-radius:7px;background:var(--sand-95);color:var(--sand-11);font:600 13px/1.6 Menlo,monospace}
+#rulerSnap{width:18px;height:18px;margin:0;accent-color:var(--sand-15)}
 #rulerOptions{display:flex;align-items:center;gap:8px;margin-top:6px}
 #rulerOptions select{width:auto;margin:0 0 0 auto}
 #dimTools details{margin:6px 0 14px}
 #model{cursor:grab}
 #model:active,[data-id]:active{cursor:grabbing}
-#add{background:#15475a;color:white;border-color:#15475a}
-#add:hover{background:#006b60}
-#export:hover{background:#94efda}
+#add{background:var(--sand-15);color:var(--sand-100);border-color:var(--sand-15)}
+#add:hover{background:var(--sand-11)}
+#export:hover{background:var(--sand-85)}
 #fields{font-variant-numeric:tabular-nums}
 
 #pickSeveral{width:100%;margin:6px 0 10px}
-#pickSeveral.active{background:#007769;color:white}
-#planMenu{position:fixed;z-index:60;min-width:190px;padding:5px;background:white;border:1px solid #b9c9d2;border-radius:8px;box-shadow:0 8px 28px #0d2b3a33;display:flex;flex-direction:column;gap:1px}
+#pickSeveral.active{background:var(--sand-11);color:var(--sand-100)}
+#planMenu{position:fixed;z-index:60;min-width:190px;padding:5px;background:var(--sand-100);border:1px solid var(--sand-75);border-radius:8px;box-shadow:0 8px 28px var(--sand-11-s33);display:flex;flex-direction:column;gap:1px}
 #planMenu[hidden]{display:none}
 #planMenu button{display:flex;justify-content:space-between;gap:18px;align-items:center;min-height:32px;padding:4px 10px;border:0;border-radius:5px;background:none;text-align:left;font-weight:500}
-#planMenu button:hover:not(:disabled),#planMenu button:focus-visible{background:#dbf6ef;color:#006b60;outline:none}
-#planMenu kbd{font:12px Menlo,monospace;color:#5b7482}
-#selection{color:#00695d;font:12px/1.5 Menlo,monospace}
+#planMenu button:hover:not(:disabled),#planMenu button:focus-visible{background:var(--sand-93);color:var(--sand-11);outline:none}
+#planMenu kbd{font:12px Menlo,monospace;color:var(--sand-40)}
+#selection{color:var(--sand-11);font:12px/1.5 Menlo,monospace}
 #selection:empty{display:none}
 #hint{flex:1;min-width:0}
 #scale{white-space:nowrap}
@@ -64,58 +73,61 @@ summary{cursor:pointer;font-weight:600}
 nav button{font-size:13px}
 #floor{width:auto;margin:0;font-size:13px}
 #undo{margin-left:auto}
-footer,small,label{font:12px/1.5 ui-monospace,Menlo,monospace;color:#50677a}
-footer{justify-content:space-between}
-aside{background:white;border-left:1px solid #d5dfe5;padding:20px;overflow:auto}
+footer,small,label{font:12px/1.5 ui-monospace,Menlo,monospace;color:var(--sand-40)}
+footer{justify-content:space-between}#hint{flex:1;min-width:0}#unitChoice{display:flex;align-items:center;gap:6px}#unitChoice select{width:auto;margin:0;padding:3px 6px;font-size:12px}
+@media(max-width:750px){#hint{line-height:1.25}#unitChoice span{display:none}#unitChoice select{min-height:0;height:30px;padding:2px 4px}}
+aside{background:var(--sand-100);border-left:1px solid var(--sand-88);padding:20px;overflow:auto}
 h2{font:600 18px Avenir,Arial;margin:0 0 14px}
-hr{border:0;border-top:1px solid #e1e7ec;margin:22px 0}
-p{line-height:1.55;color:#526675;font-size:13px}
+hr{border:0;border-top:1px solid var(--sand-91);margin:22px 0}
+p{line-height:1.55;color:var(--sand-35);font-size:13px}
 select,input{width:100%;font:14px -apple-system,Arial;margin:4px 0 10px}
 .row>*{flex:1;min-width:0}
 #stage{position:relative;min-height:0;overflow:hidden}
 #stage>*{position:absolute;width:100%;height:100%;touch-action:none;user-select:none}
 [data-id]{cursor:grab}
 [data-id]:hover{filter:brightness(.91)}
-#remove{color:#b83c32}
-#hint{color:#00695d}
+#remove{color:var(--hue-b83c32)}
+#hint{color:var(--sand-11)}
 [hidden]{display:none!important}
-@media(max-width:750px){main{grid-template-columns:100%;grid-template-rows:58% 42%}aside{border-top:1px solid #ccd6df;padding:14px}header{padding:10px;gap:8px}#title{font-size:12px;padding-left:8px}nav,footer{padding:6px;gap:4px}nav button{padding:5px 7px;min-height:40px}nav{justify-content:space-between}
+@media(max-width:750px){main{grid-template-columns:100%;grid-template-rows:58% 42%}aside{border-top:1px solid var(--sand-85);padding:14px}header{padding:10px;gap:8px}#title{font-size:12px;padding-left:8px}nav,footer{padding:6px;gap:4px}nav button{padding:5px 7px;min-height:40px}nav{justify-content:space-between}
 select,input{font-size:16px;min-height:42px}
 footer{min-height:46px}
 #export{padding:8px}
-footer{font-size:10px}strong{font-size:16px}#undo{margin-left:0}}
+footer{font-size:10px}#undo{margin-left:0}}
 @media(max-width:365px){#title{display:none}nav button{font-size:12px;padding:4px}#scale{display:none}}
 @media(max-height:500px) and (min-width:550px){
 main{grid-template-columns:minmax(0,1fr) 208px;grid-template-rows:minmax(0,1fr)}
 header,nav,footer{padding:4px 8px}nav{gap:3px}nav button{font-size:12px;padding:4px}
 footer{min-height:0;font-size:10px}aside{padding:10px}}
-.magnet{display:flex;align-items:center;gap:9px;min-height:40px;font:600 14px -apple-system,Arial;color:#15475a;cursor:pointer}
-:is(#magnet,#linkWalls,#follow,#square){width:18px;flex:none;height:18px;min-height:0;margin:0;accent-color:#008977}
+.magnet{display:flex;align-items:center;gap:9px;min-height:40px;font:600 14px -apple-system,Arial;color:var(--sand-15);cursor:pointer}
+:is(#magnet,#linkWalls,#follow,#square){width:18px;flex:none;height:18px;min-height:0;margin:0;accent-color:var(--sand-15)}
 .layers{display:flex;flex-wrap:wrap;margin-bottom:20px;gap:3px}
 .layers button{font-size:12px;flex:auto;padding:7px 4px}
 .numbers{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
-.hold{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px;margin-bottom:6px;font:600 14px -apple-system,Arial;color:#15475a}
-.hold button{min-height:32px;padding:5px 10px;font-size:13px}.hold button[aria-pressed=true]{background:#16495a;color:white;border-color:#16495a}
+.hold{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px;margin-bottom:6px;font:600 14px -apple-system,Arial;color:var(--sand-15)}
+.hold button{min-height:32px;padding:5px 10px;font-size:13px}.hold button[aria-pressed=true]{background:var(--sand-15);color:var(--sand-100);border-color:var(--sand-15)}
 #holds small{display:block;margin-top:8px}
 .numbers label{min-width:0}
 #stage.split #drawing{left:0;top:0;width:46%}
 #stage.split #model,#stage.split #walkUI{left:46%;width:54%;top:0}
-#stage.split #model{background:linear-gradient(#a6cadd,#fffaf1);border-left:2px solid white}
-#walkUI{pointer-events:none;padding:10px;color:#153748}
-.walkTop{display:flex;gap:6px;align-items:center}
-#walkUI button,#walkUI select{pointer-events:auto;margin:0;font-size:13px;box-shadow:0 2px 7px #152a4325}
+#stage.split #model{background:linear-gradient(var(--hue-a6cadd),var(--hue-fffaf1));border-left:2px solid var(--sand-100)}
+#walkUI{pointer-events:none;padding:10px;color:var(--sand-11)}
+.walkTop{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.aspects{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-bottom:12px}.aspects button{min-height:32px;padding:5px 2px;font-size:13px}.aspects button[aria-pressed=true]{background:var(--sand-15);color:var(--sand-100);border-color:var(--sand-15)}
+#fields .aspectEnd{width:100%;margin-top:14px}#fields .aspectLine{display:flex;align-items:center;gap:6px;margin:6px 0}#fields .aspectNote{margin:8px 0;font-size:13px;color:var(--sand-35)}
+#walkUI button,#walkUI select{pointer-events:auto;margin:0;font-size:13px;box-shadow:0 2px 7px var(--sand-11-s25)}
 #jump{max-width:180px;flex:1}
 #placeView{white-space:nowrap;padding:6px}
-#location{display:inline-block;padding:5px 9px;background:#132f42d9;color:white;border-radius:5px;margin-top:6px;font-size:12px}
+#location{display:inline-block;padding:5px 9px;background:var(--sand-11-ad9);color:var(--sand-100);border-radius:5px;margin-top:6px;font-size:12px}
 .pad{position:absolute;bottom:12px;left:12px;display:grid;grid-template-columns:repeat(3,42px);gap:3px}
-.pad button{touch-action:none;user-select:none;height:42px;background:#ffffffe6}
-.pad button:active{background:#68e0c8}
+.pad button{touch-action:none;user-select:none;height:42px;background:var(--sand-100-ae6)}
+.pad button:active{background:var(--walnut-67)}
 #KeyW{grid-column:2}#KeyA{grid-column:1}
 @media(max-width:950px) and (min-height:501px){
 #stage.split #drawing{width:100%;height:48%}
 #stage.split #model,#stage.split #walkUI{top:48%;left:0;width:100%;height:52%}
 @media(max-width:750px){main:has(.split){grid-template-rows:70% 30%}}
-#stage.split #model{border-left:0;border-top:2px solid white}
+#stage.split #model{border-left:0;border-top:2px solid var(--sand-100)}
 }
 @media(max-height:640px),(max-width:540px){
 #walkUI{padding:5px}.pad{left:auto;right:5px;bottom:5px;grid-template-columns:repeat(3,36px)}
@@ -123,50 +135,50 @@ footer{min-height:0;font-size:10px}aside{padding:10px}}
 #walkUI select,#walkUI button{font-size:12px;padding:4px;min-height:32px}
 #location{max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
-#home{color:#a9e9dd;font-size:13px;flex:none}
-#save{background:#68e0c8;color:#113644;border:none;flex:none}#save:hover:not(:disabled){background:#94efda}
-#save:not([hidden])+#export{background:#234a5d;color:white;border:1px solid #7195a6}
-#saveGo{background:#105e57;color:white}#saveText{overflow-wrap:anywhere}
-#importFile{margin-left:auto;background:#234a5d;color:white;border-color:#7195a6;flex:none}
+#home{color:var(--sand-85);font-size:13px;flex:none}
+#save{background:var(--walnut-67);color:var(--sand-11);border:none;flex:none}#save:hover:not(:disabled){background:var(--sand-85)}
+#save:not([hidden])+#export{background:var(--sand-15);color:var(--sand-100);border:1px solid var(--sand-55)}
+#saveGo{background:var(--sand-11);color:var(--sand-100)}#saveText{overflow-wrap:anywhere}
+#importFile{margin-left:auto;background:var(--sand-15);color:var(--sand-100);border-color:var(--sand-55);flex:none}
 #export{margin-left:0}
-#dropShade{position:fixed;inset:10px;z-index:10;pointer-events:none;background:#e1fcf3ef;display:grid;place-items:center;border:3px dashed #008977;color:#124957;font-size:20px}
-dialog{width:min(560px,96vw);max-height:92dvh;overflow:auto;color:#172f42;border:0;padding:22px;border-radius:14px;box-shadow:0 20px 90px #102b4070}
-dialog::backdrop{background:#0f293c99}
+#dropShade{position:fixed;inset:10px;z-index:10;pointer-events:none;background:var(--sand-95-aef);display:grid;place-items:center;border:3px dashed var(--sand-15);color:var(--sand-11);font-size:20px}
+dialog{--pad:22px;width:min(560px,96vw);max-height:92dvh;overflow:auto;background:var(--sand-100);color:var(--sand-11);border:0;padding:var(--pad);border-radius:14px;box-shadow:0 20px 90px var(--sand-11-s70)}
+dialog::backdrop{background:var(--sand-11-a99)}
 dialog p{margin:8px 0 12px}
-#paper{width:100%;height:clamp(110px,30vh,300px);display:block;overflow:hidden;background:#edf2f6;cursor:crosshair}
-#reviewDetection{padding:10px;background:#eff6fa;border-radius:8px}
-#reviewDetection b{border-left:9px solid #008679;padding-left:5px}
-#reviewDetection b:nth-child(2){border-color:#ec6500}
-#reviewDetection b:nth-child(3){border-color:#245bff}
-#reviewDetection b:nth-child(4){border-color:#c2188f}
-#reviewDetection b:nth-child(5){border-color:#8b3fc6}
+#paper{width:100%;height:clamp(110px,30vh,300px);display:block;overflow:hidden;background:var(--sand-95);cursor:crosshair}
+#reviewDetection{padding:10px;background:var(--sand-95);border-radius:8px}
+#reviewDetection b{border-left:9px solid var(--sand-15);padding-left:5px}
+#reviewDetection b:nth-child(2){border-color:var(--hue-ec6500)}
+#reviewDetection b:nth-child(3){border-color:var(--hue-245bff)}
+#reviewDetection b:nth-child(4){border-color:var(--hue-c2188f)}
+#reviewDetection b:nth-child(5){border-color:var(--hue-8b3fc6)}
 #paper [data-match]{cursor:pointer}
-#paper [data-match]:hover{stroke:#142d42;stroke-width:3}
-#drop{width:100%;padding:16px;background:#ecfaf6;border:2px dashed #44887d;overflow-wrap:anywhere}
-#summary{font:12px Menlo,monospace;color:#00695d}
-#importError,#scaleCheck{color:#ac2d19}
-#cadChecks{margin:8px 0;padding:10px 10px 10px 28px;background:#fff6e5;border-radius:8px;font-size:13px;max-height:150px;overflow:auto}
+#paper [data-match]:hover{stroke:#1d1b19;stroke-width:3}
+#drop{width:100%;padding:16px;background:var(--sand-97);border:2px dashed var(--sand-35);overflow-wrap:anywhere}
+#summary{font:12px Menlo,monospace;color:var(--sand-11)}
+#importError,#scaleCheck{color:var(--hue-ac2d19)}
+#cadChecks{margin:8px 0;padding:10px 10px 10px 28px;background:var(--hue-fff6e5);border-radius:8px;font-size:13px;max-height:150px;overflow:auto}
 #cadChecks li+li{margin-top:6px}
 #layerKinds{max-height:220px;overflow:auto}
 #layerKinds label{display:flex;align-items:center;gap:8px;margin:4px 0}
 #layerKinds span{flex:1;min-width:0;overflow-wrap:anywhere}
 #layerKinds select{flex:none;width:150px;margin:0}
-#importNow{background:#105e57;color:white}
-#opacity{padding:0;accent-color:#008977}
+#importNow{background:var(--sand-11);color:var(--sand-100)}
+#opacity{padding:0;accent-color:var(--sand-15)}
 #referenceTools button{padding:6px}
 @media(max-width:460px){#title{display:none}header{gap:5px}#importFile{padding:7px}}
 #tourActions{display:flex;gap:6px}
-#tourActions button{white-space:nowrap;background:#244458;border:1px solid #5c7888;color:white}
-#tourActions button:hover{background:#366077}
-#tourActions #buildFiles,#tourActions #generateTour,#confirmPublish{background:#105e57;border-color:#49c9b6;color:white}
+#tourActions button{white-space:nowrap;background:var(--sand-15);border:1px solid var(--sand-40);color:var(--sand-100)}
+#tourActions button:hover{background:var(--sand-30)}
+#tourActions #buildFiles,#tourActions #generateTour,#confirmPublish{background:var(--sand-11);border-color:var(--sand-40);color:var(--sand-100)}
 #tourDialog h2{margin:0 0 12px}
 #tourDialog p{line-height:1.5;overflow-wrap:anywhere;white-space:pre-line}
 #tourDialog .row{flex-wrap:wrap;margin-top:14px}
-#jobGallery a,#tourReady a{padding:10px 14px;border-radius:7px;font-weight:600;color:#124957;background:#e3eff4;text-decoration:none}
-#jobGallery #openGallery,#tourReady #previewTour{color:white;background:#105e57}
+#jobGallery a,#tourReady a{padding:10px 14px;border-radius:7px;font-weight:600;color:var(--sand-11);background:var(--sand-93);text-decoration:none}
+#jobGallery #openGallery,#tourReady #previewTour{color:var(--sand-100);background:var(--sand-11)}
 #offlineShare code{overflow-wrap:anywhere}
-#publicLink{overflow-wrap:anywhere;color:#125d86}
-#publishNote,#offlineShare{background:#f2f6f9;padding:12px;border-radius:8px;margin-top:14px}
+#publicLink{overflow-wrap:anywhere;color:var(--sand-20)}
+#publishNote,#offlineShare{background:var(--sand-97);padding:12px;border-radius:8px;margin-top:14px}
 @media(max-width:1240px){
 header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #tourActions{width:100%;gap:4px}
@@ -174,156 +186,169 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #title{flex:1}
 }
 @media(min-width:1241px){#title{min-width:0}#tourActions button{font-size:13px;padding:8px}}
-#browseLevels,#browseLighting,#browseFurniture,#browseMaterials{width:100%;display:flex;align-items:center;gap:9px;padding:10px 12px;margin-bottom:16px;background:#16495a;color:white;border:none}
-#browseLighting:hover,#browseMaterials:hover,#browseFurniture:hover{background:#10675f}
+#browseLevels,#browseLighting,#browseFurniture,#browseMaterials{width:100%;display:flex;align-items:center;gap:9px;padding:10px 12px;margin-bottom:16px;background:var(--sand-15);color:var(--sand-100);border:none}
+#browseLighting:hover,#browseMaterials:hover,#browseFurniture:hover{background:var(--sand-11)}
 #browseLevels span,#browseLighting span,#browseMaterials span,#browseFurniture span{margin-left:auto}
 #lightHead,#finishHead,#catalogHead{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:10px}
 #lightHead h2,#finishHead h2,#catalogHead h2{margin:0}
 #closeCatalog{padding:6px 10px}
 #modelStatus{font-size:12px;overflow-wrap:anywhere;margin:5px 0}#modelStatus:empty{display:none}
-#catalogHead{position:sticky;top:0;z-index:2;background:white;padding:4px 0;box-shadow:0 -20px white}
+#catalogHead{position:sticky;top:0;z-index:2;background:var(--sand-100);padding:4px 0;box-shadow:0 -20px var(--sand-100)}
 #catalogHead button{font-size:12px;padding:5px 8px;min-height:32px}
 #catalogHead h2{font-size:15px;letter-spacing:0;text-transform:none}
-#catalogShelves{display:flex;flex-wrap:wrap;padding:3px;gap:2px;background:#eaf0f3;border-radius:9px;margin:0 0 8px}
-#catalogShelves button{flex:auto;border:none;background:transparent;font-size:11px;padding:5px 6px;min-height:31px;color:#425965;white-space:nowrap}
-#catalogShelves [aria-pressed=true]{background:#16495a;color:white}
+#catalogShelves{display:flex;flex-wrap:wrap;padding:3px;gap:2px;background:var(--sand-93);border-radius:9px;margin:0 0 8px}
+#catalogShelves button{flex:auto;border:none;background:transparent;font-size:11px;padding:5px 6px;min-height:31px;color:var(--sand-25);white-space:nowrap}
+#catalogShelves [aria-pressed=true]{background:var(--sand-15);color:var(--sand-100)}
 #catalogSearch{margin:0;width:100%;padding:8px 10px}
 #catalogMenus{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:6px}
 #catalogMenus select{width:100%;font-size:12px;padding:7px 3px;margin:0;min-height:34px}
-#catalogSummary{display:flex;justify-content:space-between;align-items:center;color:#486270;font-size:12px;font-weight:600}
-#catalogReset{border:none;font-size:12px;color:#00776a;padding:5px;min-height:32px}
+#catalogSummary{display:flex;justify-content:space-between;align-items:center;color:var(--sand-30);font-size:12px;font-weight:600}
+#catalogReset{border:none;font-size:12px;color:var(--sand-11);padding:5px;min-height:32px}
 #catalogList{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,108px),1fr));gap:8px}
 .catalogTile{position:relative;min-width:0}
 #catalogList [data-model]{display:flex;flex-direction:column;width:100%;height:100%;text-align:left;padding:4px 5px 9px;gap:4px;font-size:12px;overflow-wrap:anywhere;cursor:grab;user-select:none;-webkit-user-select:none;border-radius:10px}
-#catalogList small{font-size:10px;letter-spacing:-.25px;margin-top:auto;font-weight:450;color:#4a6371}
-#catalogList [data-model][aria-pressed=true]{outline:2px solid #008977;outline-offset:-2px;background:#edfdf9}
-.pieceStyle{font-size:10px;color:#086b61;font-weight:550;margin-top:2px}
-.catalogStar{position:absolute;right:4px;top:4px;width:31px;min-height:31px;padding:0;border:none;border-radius:50%;background:#ffffffdb;line-height:1;color:#405967;font-size:19px}
-.catalogStar:before{content:'☆'}.catalogStar[aria-pressed=true]:before{content:'★';color:#986115}
-.pieceArt{width:100%;display:grid;grid-template:100% / 100%;place-items:center;height:98px;padding:13px 0 0;border-radius:7px;background:radial-gradient(ellipse 44% 9% at 50% 86%,#7a6e5d45,transparent),linear-gradient(#faf9f6,#edeae3);touch-action:none}
+#catalogList small{font-size:10px;letter-spacing:-.25px;margin-top:auto;font-weight:450;color:var(--sand-35)}
+#catalogList [data-model][aria-pressed=true]{outline:2px solid var(--sand-15);outline-offset:-2px;background:var(--sand-97)}
+.pieceStyle{font-size:10px;color:var(--sand-11);font-weight:550;margin-top:2px}
+.catalogStar{position:absolute;right:4px;top:4px;width:31px;min-height:31px;padding:0;border:none;border-radius:50%;background:var(--sand-100-adb);line-height:1;color:var(--sand-25);font-size:19px}
+.catalogStar:before{content:'☆'}.catalogStar[aria-pressed=true]:before{content:'★';color:var(--hue-986115)}
+.pieceArt{width:100%;display:grid;grid-template:100% / 100%;place-items:center;height:98px;padding:13px 0 0;border-radius:7px;background:radial-gradient(ellipse 44% 9% at 50% 86%,var(--hue-7a6e5d-a45),transparent),linear-gradient(var(--hue-faf9f6),var(--sand-91));touch-action:none}
 .pieceArt>*{grid-area:1/1;min-width:0;width:100%;height:100%;min-height:0;object-fit:contain;pointer-events:none}
-#catalogHelp{font-size:11px;margin:0 0 8px;color:#49616e}
-#catalogEmpty{font-size:13px;padding:14px;background:#f2f6f7;border-radius:8px}
+#catalogHelp{font-size:11px;margin:0 0 8px;color:var(--sand-30)}
+#catalogEmpty{font-size:13px;padding:14px;background:var(--sand-95);border-radius:8px}
 @media(max-width:750px){#catalogHelp{display:none}#catalogHead{margin-bottom:4px}#catalogShelves{margin-bottom:4px}#catalogMenus{margin-top:4px}#catalogList{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}}
 #stage>#pieceGhost{inset:0;pointer-events:none;z-index:3;overflow:hidden}
-#catalogControls{display:flex;gap:5px;position:sticky;bottom:0;z-index:1;background:white;padding:7px 0}
+#catalogControls{display:flex;gap:5px;position:sticky;bottom:0;z-index:1;background:var(--sand-100);padding:7px 0}
 #catalogControls{flex-wrap:wrap}#catalogControls button{flex:1;padding:7px;font-size:12px}
-#studioPiece{flex:1 0 100%;display:grid;grid-template-columns:1fr 1fr;gap:5px;border-top:1px solid #dbe4e8;padding-top:7px}
+#studioPiece{flex:1 0 100%;display:grid;grid-template-columns:1fr 1fr;gap:5px;border-top:1px solid var(--sand-88);padding-top:7px}
 #studioPiece input{min-width:0;margin:0;padding:7px 8px;font-size:12px}
-#studioSize{grid-column:1/-1;display:flex;align-items:center;gap:6px;font:inherit;font-size:12px;color:#49616e}#studioSize input{flex:0 1 96px}
-#studioHead,#studioNote{grid-column:1/-1;margin:0;font-size:11px;color:#49616e}#studioNote:empty{display:none}
+#studioSize{grid-column:1/-1;display:flex;align-items:center;gap:6px;font:inherit;font-size:12px;color:var(--sand-30)}#studioSize input{flex:0 1 96px}
+#studioHead,#studioNote{grid-column:1/-1;margin:0;font-size:11px;color:var(--sand-30)}#studioNote:empty{display:none}
 #catalogShelves [hidden]{display:none}#catalogList [aria-busy]{opacity:.55}
 @media(max-height:500px) and (min-width:751px){#catalogList{grid-template-columns:1fr 1fr}#catalogList small{font-size:9px}.pieceArt{height:66px}}
 #browseFurniture{margin-bottom:6px}
-#pfDialog{width:min(540px,96vw);padding:clamp(14px,4vw,24px);font-variant-numeric:tabular-nums}
+#pfDialog{width:min(540px,96vw);--pad:clamp(14px,4vw,24px);padding:var(--pad);font-variant-numeric:tabular-nums}
 #pfDialog h2{margin:0 0 12px}
 #pfDialog h3{font-size:14px;margin:12px 0}
 #pfDialog .pfGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;align-items:center}
 #pfDialog input,#pfDialog select{margin:4px 0;width:100%;min-height:40px}
-#pfView{margin-top:8px;border-radius:12px;background:linear-gradient(#e9f2f2,#f5f6ef)}
+#pfDialog [hidden]{display:none}#pfDialog .check{display:flex;align-items:center;gap:8px}#pfDialog input[type=checkbox]{width:18px;min-height:18px;height:18px}
+#pfView{margin-top:8px;border-radius:12px;background:linear-gradient(var(--sand-93),var(--hue-f5f6ef))}
 #pfView svg{display:block;width:100%;height:clamp(110px,22dvh,220px);padding:10px}
-#pfInfo,#pfError{font-size:13px;margin:6px 0;color:#135958}
-#pfError{color:#a7352b}
-#pfApply{background:#125754;color:white}
-#pfActions{position:sticky;bottom:0;background:white;padding:12px 0 4px}
+#pfInfo,#pfError{font-size:13px;margin:6px 0;color:var(--sand-11)}
+#pfError{color:var(--hue-a7352b)}
+#pfApply{background:var(--sand-11);color:var(--sand-100)}
+#pfActions{position:sticky;bottom:0;background:var(--sand-100);padding:12px 0 4px}
 #pfActions button{min-height:44px}
-#configureModel,#pfNew,#pfEdit,#cabNew,#cabEdit{width:100%;margin-bottom:8px;background:#edf7f5;color:#135958;border-color:#bad9d4}
-#cabDialog{width:min(590px,96vw);padding:clamp(12px,4vw,24px)}
-#cabView{background:#edf3f4;border-radius:10px;padding:10px}
+#configureModel,#pfNew,#pfEdit,#cabNew,#cabEdit,#tvNew{width:100%;margin-bottom:8px;background:var(--sand-95);color:var(--sand-11);border-color:var(--sand-85)}
+#tvDialog{width:min(640px,96vw);--pad:clamp(14px,4vw,24px);padding:var(--pad)}#tvDialog h2{margin:0 0 12px}#tvDialog [hidden]{display:none}
+#tvDialog .pfGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;align-items:end}#tvDialog input,#tvDialog select{margin:4px 0;width:100%;min-height:40px}
+#tvView{margin:8px 0;border-radius:12px;overflow:hidden;background:var(--hue-f5f6ef)}#tvView svg{display:block;width:100%;height:clamp(120px,30dvh,280px)}
+#tvDialog .check{display:flex;align-items:center;gap:8px}#tvDialog input[type=checkbox]{width:18px;min-height:18px;height:18px;accent-color:var(--sand-11)}#tvColours{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}#tvColours input{padding:3px}@media(max-width:520px){#tvColours{grid-template-columns:repeat(3,minmax(0,1fr))}}
+#tvInfo,#tvError{font-size:13px;margin:6px 0;color:var(--sand-11)}#tvError{color:var(--hue-a7352b)}#tvApply{background:var(--sand-11);color:var(--sand-100)}#tvActions{position:sticky;bottom:0;background:var(--sand-100);padding:12px 0 4px}#tvActions button{min-height:44px}
+#versionsDialog{width:min(620px,96vw)}#versionsDialog h2{margin:0 0 8px}#versionsList{list-style:none;margin:0;padding:0}#versionsList li{display:grid;grid-template-columns:112px minmax(0,1fr) auto;gap:14px;align-items:center;padding:10px 0;border-top:1px solid var(--sand-91)}
+#versionsList svg{display:block;width:112px;height:80px;padding:6px;border-radius:8px;background:var(--sand-95);color-scheme:light}#versionsList b,#versionsList small{display:block}#versionsList small{margin-top:3px;color:var(--sand-35);line-height:1.4}
+#versionsActions{position:sticky;bottom:0;background:var(--sand-100);padding-top:12px}#versionsActions button{min-height:44px;width:100%}@media(max-width:520px){#versionsList li{grid-template-columns:84px minmax(0,1fr)}#versionsList svg{width:84px;height:64px}#versionsList li button{grid-column:1/-1}}
+#cabDialog{width:min(590px,96vw);--pad:clamp(12px,4vw,24px);padding:var(--pad)}
+#cabView{background:var(--sand-95);border-radius:10px;padding:10px}
 #cabView{display:flex;gap:12px}#cabView svg+svg{flex:0 0 32%}#cabView svg{display:block;flex:1;min-width:0;height:clamp(98px,20dvh,180px)}
-#cabSides{display:flex;gap:5px;margin:10px 0}#cabSides[hidden],#cabJoin[hidden],#cabFreeRow[hidden],#cabTopRow[hidden],#cabWallRow[hidden],#cabDialog label[hidden],#cabColours label[hidden]{display:none}#cabSides button{flex:1;margin:0;padding:8px 4px}#cabSides button[aria-selected=true]{background:#155e56;color:#fff}
+#cabSides{display:flex;gap:5px;margin:10px 0}#cabSides[hidden],#cabJoin[hidden],#cabFreeRow[hidden],#cabTopRow[hidden],#cabWallRow[hidden],#cabDialog label[hidden],#cabColours label[hidden]{display:none}#cabSides button{flex:1;margin:0;padding:8px 4px}#cabSides button[aria-selected=true]{background:var(--sand-11);color:var(--sand-100)}
 #cabSize{display:block;margin:6px 0 12px}
 #cabRows>div,.cabLabels{display:grid;grid-template-columns:minmax(0,1.3fr) 68px 62px minmax(0,1fr) 34px 34px;gap:5px;align-items:center;margin-bottom:6px}
 #cabRows select,#cabRows button,#cabRows input{margin:0;padding:6px;height:42px;width:100%;min-width:0}
-@media(max-width:520px){.cabLabels{display:none}#cabRows>div{grid-template-columns:minmax(0,1fr) 76px 76px;padding-bottom:8px;border-bottom:1px solid #d5e2e4}#cabRows>div>:nth-child(4){grid-column:1}}
+@media(max-width:520px){.cabLabels{display:none}#cabRows>div{grid-template-columns:minmax(0,1fr) 76px 76px;padding-bottom:8px;border-bottom:1px solid var(--sand-85)}#cabRows>div>:nth-child(4){grid-column:1}}
+body[data-shows=ft] #cabRows>div,body[data-shows=ft] .cabLabels{grid-template-columns:minmax(0,1.2fr) 100px 54px minmax(0,1fr) 34px 34px}
+@media(max-width:520px){body[data-shows=ft] #cabRows>div{grid-template-columns:minmax(0,1fr) 100px 60px}}
 #cabColours{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}#cabColours label{min-width:0;font-size:12px}#cabColours input{width:100%;height:36px;padding:3px}
-#cabError{color:#a7352b}
-#cabApply{background:#125754;color:white}
-#cabActions{position:sticky;bottom:0;background:white;padding:8px 0}
+#cabError{color:var(--hue-a7352b)}
+#cabApply{background:var(--sand-11);color:var(--sand-100)}
+#cabActions{position:sticky;bottom:0;background:var(--sand-100);padding:8px 0}
 #cabDialog .row{display:flex;gap:8px}
-#openDetails span,#openPhotos span{font-weight:500;font-size:12px}#openCosts,#openDetails,#openPhotos:not([hidden]){width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px;align-items:center;background:#ebf6f2;color:#105e54;min-height:44px;margin-bottom:8px}
+#openDetails span,#openPhotos span,#openSales span{font-weight:500;font-size:12px}#openCosts,#openSales,#openDetails,#openPhotos:not([hidden]){width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px;align-items:center;background:var(--sand-95);color:var(--sand-11);min-height:44px;margin-bottom:8px}
 #costBadge{font-weight:500;font-size:12px}
+#salesDialog{width:min(640px,96vw)}#salesDialog h3{margin:16px 0 6px}#salesDialog .check{display:flex;align-items:center;gap:8px;margin:4px 0 8px}#salesDialog input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;flex:none}#spNorthRow{display:flex;align-items:center;gap:16px}#spNorthRow[hidden],#spKey[hidden]{display:none}#spDial{width:84px;height:84px;flex:none;cursor:grab;touch-action:none}
+#spBoard{display:block;width:100%;height:min(300px,42dvh);background:var(--sand-98);border:1px solid var(--sand-85);border-radius:8px;touch-action:none;margin:8px 0}#spTools,#spMore{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#spTools button[aria-pressed=true]{background:var(--sand-93);border-color:var(--sand-11)}#spPrompt{color:var(--sand-11);font-weight:600}#spWrong{color:var(--hue-9b3d00);min-height:1.3em}
 #costDialog{width:min(670px,96vw);padding:0;font-variant-numeric:tabular-nums}
-#costHead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;position:sticky;top:0;background:#153e43;color:white;padding:16px}
+#costHead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;position:sticky;top:0;background:var(--sand-11);color:var(--sand-100);padding:16px}
 #costHead h2{margin:0;font-size:16px}
 #costAmount{font-size:23px}
 #costStatus,#costBalance{font-size:13px}
-#costStatus.partial,#costBalance.over{color:#ffda91}
+#costStatus.partial,#costBalance.over{color:var(--hue-ffda91)}
 #costBody{padding:16px}
-#costBody label{font:13px system-ui;color:#304854;overflow-wrap:anywhere}
+#costBody label{font:13px system-ui;color:var(--sand-15);overflow-wrap:anywhere}
 #costBody small{display:block}
 #costBody input{font-size:16px;min-width:0;min-height:40px;margin:4px 0;width:100%}
 #costFields{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:9px}
-#costBody #costShare,#costBody #costCabinets{width:auto;min-height:auto;accent-color:#007769}
+#costBody #costShare,#costBody #costCabinets{width:auto;min-height:auto;accent-color:var(--sand-11)}
 #costBody h3{font-size:15px;margin:16px 0 4px}
-.piecePrice{font-weight:600;color:#006b60}
+.piecePrice{font-weight:600;color:var(--sand-11)}
 #costUnused label{display:grid;grid-template-columns:1fr minmax(100px,33%);gap:8px;align-items:center}
-#costRows>div,.costColumns{display:grid;grid-template-columns:1fr minmax(92px,25%) minmax(68px,24%);gap:8px;align-items:center;border-bottom:1px solid #e0e9ea;padding:4px 0}
+#costRows>div,.costColumns{display:grid;grid-template-columns:1fr minmax(92px,25%) minmax(68px,24%);gap:8px;align-items:center;border-bottom:1px solid var(--sand-91);padding:4px 0}
 #costRows b,.costColumns span:last-child{text-align:right;overflow-wrap:anywhere}
 #costLines>div,#costRooms>div{display:flex;justify-content:space-between;gap:12px;margin:8px 0;overflow-wrap:anywhere}
-#costBody summary{margin:15px 0;cursor:pointer;color:#006b60}
-#costFoot{background:white;padding:10px 16px;position:sticky;bottom:0;border-top:1px solid #dbe6e4}
+#costBody summary{margin:15px 0;cursor:pointer;color:var(--sand-11)}
+#costFoot{background:var(--sand-100);padding:10px 16px;position:sticky;bottom:0;border-top:1px solid var(--sand-88)}
 #costFoot button{min-height:44px;white-space:normal;padding:6px}
-#costSave:enabled{background:#007769;color:white}
-#costRawError{color:#962f21;font-size:13px}
-#commentsPanel{margin:0 0 8px;padding:10px 12px;background:#fff4ec;border:1px solid #f0c9ad;border-radius:8px}
-#commentsPanel summary{color:#8a3a0c;display:flex;justify-content:space-between;align-items:center}
+#costSave:enabled{background:var(--sand-11);color:var(--sand-100)}
+#costRawError{color:var(--hue-962f21);font-size:13px}
+#commentsPanel{margin:0 0 8px;padding:10px 12px;background:var(--hue-fff4ec);border:1px solid var(--hue-f0c9ad);border-radius:8px}
+#commentsPanel summary{color:var(--hue-8a3a0c);display:flex;justify-content:space-between;align-items:center}
 #commentsBadge{font-weight:500;font-size:12px}
-#commentsState{font-size:13px;margin:8px 0;color:#5b4636}
+#commentsState{font-size:13px;margin:8px 0;color:var(--hue-5b4636)}
 #commentsList{list-style:none;margin:0 0 8px;padding:0;max-height:260px;overflow:auto}
-#commentsList li{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:start;padding:6px 4px;border-top:1px solid #f0d9c8}
-#commentsList li[aria-current]{background:#ffe6d2;border-radius:6px}
-#commentsList li.done button{text-decoration:line-through;color:#6b7f8a}
+#commentsList li{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:start;padding:6px 4px;border-top:1px solid var(--hue-f0d9c8)}
+#commentsList li[aria-current]{background:var(--hue-ffe6d2);border-radius:6px}
+#commentsList li.done button{text-decoration:line-through;color:var(--sand-40)}
 #commentsList input{width:auto;margin:4px 0 0}
-#commentsList button{min-height:0;padding:0;border:0;background:none;text-align:left;font-weight:500;white-space:normal;color:#3d2b1f}
-#commentsList small{grid-column:2;color:#8a6a55}
+#commentsList button{min-height:0;padding:0;border:0;background:none;text-align:left;font-weight:500;white-space:normal;color:var(--hue-3d2b1f)}
+#commentsList small{grid-column:2;color:var(--hue-8a6a55)}
 #commentsPanel .row button{flex:1}
-#generatePlan{width:100%;min-height:44px;color:#14574e;background:#dcf6ee;border-color:#a9d8cd;margin-bottom:8px}
+#generatePlan{width:100%;min-height:44px;color:var(--sand-11);background:var(--sand-93);border-color:var(--sand-85);margin-bottom:8px}
 #generateDialog{width:min(800px,96vw);padding:clamp(14px,3vw,24px)}
 #generateDialog h2{font-size:21px;letter-spacing:-.5px;text-transform:none;margin:0 0 12px}
-#generateDialog p{font-size:13px;line-height:1.45;color:#425c70;margin:7px 0}
-#generateDialog textarea,#generateDialog select{width:100%;display:block;margin:5px 0 9px;padding:9px;font:inherit;border:1px solid #c1d2db;border-radius:8px;color:#153649;resize:vertical}
+#generateDialog p{font-size:13px;line-height:1.45;color:var(--sand-30);margin:7px 0}
+#generateDialog textarea,#generateDialog select{width:100%;display:block;margin:5px 0 9px;padding:9px;font:inherit;border:1px solid var(--sand-80);border-radius:8px;color:var(--sand-11);resize:vertical}
 #generateDialog label{font-size:13px}
 #generateDialog .row{flex-wrap:wrap}
-#generateExamples button{background:#f0f6f6;color:#14574e;font-size:12px;padding:6px 9px;text-align:left}
-#generateDialog #generateStatus{font-weight:600;color:#14574e}
-#generateActions{background:white;position:sticky;bottom:0;padding-top:10px}
-#generateActions button{flex:auto}#generateApply{background:#125754;color:white}
-#generateDrawing svg{width:100%;max-height:37dvh;background:#eef4f6;border-radius:10px}
+#generateExamples button{background:var(--sand-95);color:var(--sand-11);font-size:12px;padding:6px 9px;text-align:left}
+#generateDialog #generateStatus{font-weight:600;color:var(--sand-11)}
+#generateActions{background:var(--sand-100);position:sticky;bottom:0;padding-top:10px}
+#generateActions button{flex:auto}#generateApply{background:var(--sand-11);color:var(--sand-100)}
+#generateDrawing svg{width:100%;max-height:37dvh;background:var(--sand-95);border-radius:10px}
 #generateDrawing h3{font-size:15px;margin:6px 0}
 #generateDrawing ul{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:6px 20px;padding:0;font-size:12px}
 #generateDrawing li{display:flex;justify-content:space-between}
 #generateDrawing .designStats{margin:6px 0}
 #generateDrawing .designColors,#generateDrawing p{display:none}
-#askDesign{width:100%;background:#16495a;color:white;min-height:44px;margin-bottom:8px}
-#designText{width:100%;min-height:86px;resize:vertical;padding:12px;font:16px/1.4 system-ui;color:inherit;border:1px solid #aac0c8;border-radius:10px}
+#askDesign{width:100%;background:var(--sand-15);color:var(--sand-100);min-height:44px;margin-bottom:8px}
+#designText{width:100%;min-height:86px;resize:vertical;padding:12px;font:16px/1.4 system-ui;color:inherit;border:1px solid var(--sand-75);border-radius:10px}
 #designDialog .row{flex-wrap:wrap}
 #designDialog button{min-height:44px}
 #designDialog .row>*{flex:1 1 100px}
 #designExamples{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
-#designExamples button{font-size:12px;background:#eaf6f2;color:#105e54;white-space:normal;text-align:left}
+#designExamples button{font-size:12px;background:var(--sand-95);color:var(--sand-11);white-space:normal;text-align:left}
 #designModel input{width:auto}
 #designChanges{white-space:pre-line;line-height:1.65;overflow-wrap:anywhere}
 #designColors{display:flex;margin:8px 0;overflow:hidden;border-radius:6px}
 #designColors span{height:30px;flex:1}
-#designLayout{width:100%;height:180px;background:#edf2f6;border-radius:8px}
-#designStatus{color:#105e54;overflow-wrap:anywhere}
-#designApply:enabled{background:#007769;color:white}
-#autoFurnish{width:100%;margin-bottom:6px;color:#105e54;background:#ebfaf6;border-color:#93cfc3}
-#furnishPlan{display:block;width:100%;height:clamp(150px,38dvh,340px);background:#edf2f6;border-radius:8px}
-#applyLayout:enabled{background:#007769;color:white;border-color:#007769}
+#designLayout{width:100%;height:180px;background:var(--sand-95);border-radius:8px}
+#designStatus{color:var(--sand-11);overflow-wrap:anywhere}
+#designApply:enabled{background:var(--sand-11);color:var(--sand-100)}
+#autoFurnish{width:100%;margin-bottom:6px;color:var(--sand-11);background:var(--sand-97);border-color:var(--walnut-67)}
+#furnishPlan{display:block;width:100%;height:clamp(150px,38dvh,340px);background:var(--sand-95);border-radius:8px}
+#applyLayout:enabled{background:var(--sand-11);color:var(--sand-100);border-color:var(--sand-11)}
 #furnishDialog .row{flex-wrap:wrap}
 #furnishDialog .row>*{flex:1 1 115px}
-#browseMaterials{background:#e4f1f0;color:#16495a}
-#browseMaterials:hover{color:white}
+#browseMaterials{background:var(--sand-93);color:var(--sand-15)}
+#browseMaterials:hover{color:var(--sand-100)}
 #finishTargets,#swatches{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 #materials button{font-size:12px;padding:7px 4px}
-#materials button[aria-pressed=true]{border-color:#00816e;box-shadow:inset 0 0 0 1px #00816e;background:#edf9f6}
-#styles{margin-bottom:14px;border-bottom:1px solid #d7e2e4;padding-bottom:10px}
-#styles summary{cursor:pointer;font-weight:600;color:#105e54;padding:12px;background:#ebf6f2;border-radius:8px}
+#materials button[aria-pressed=true]{border-color:var(--sand-15);box-shadow:inset 0 0 0 1px var(--sand-15);background:var(--sand-97)}
+#styles{margin-bottom:14px;border-bottom:1px solid var(--sand-88);padding-bottom:10px}
+#styles summary{cursor:pointer;font-weight:600;color:var(--sand-11);padding:12px;background:var(--sand-95);border-radius:8px}
 #styles label{display:flex;align-items:center;gap:6px;min-height:34px;font:13px system-ui}
 #styles select{width:auto;flex:1;min-width:0;margin:8px 0}
-#styles input{width:17px;height:17px;margin:0;accent-color:#00816e}
+#styles input{width:17px;height:17px;margin:0;accent-color:var(--sand-15)}
 #styleCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 #styleCards button{white-space:normal;overflow-wrap:anywhere}
 #styleCards small{display:block;margin-top:2px;font:11px system-ui}
@@ -332,89 +357,89 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #styles #styleHint{font-size:12px;margin:6px 0 10px}
 #swatches{max-height:clamp(165px,32dvh,420px);overflow:auto;padding:2px;align-items:start}
 #swatches button{width:100%;cursor:grab;white-space:normal;overflow-wrap:anywhere;overflow:hidden}
-#swatches .editSample{cursor:pointer;border:0;min-height:30px;color:#00695d;font-size:12px;background:#eef5f7}
-#materials #uploadTexture{border:1px dashed #007769;background:#edf9f6;color:#005d51;min-height:46px}
-#materials #uploadTexture.over{background:#b6efdf}
+#swatches .editSample{cursor:pointer;border:0;min-height:30px;color:var(--sand-11);font-size:12px;background:var(--sand-95)}
+#materials #uploadTexture{border:1px dashed var(--sand-11);background:var(--sand-97);color:var(--sand-11);min-height:46px}
+#materials #uploadTexture.over{background:var(--sand-88)}
 #materials #libraryNotice,#storageInfo,#materialEmpty{font-size:12px;overflow-wrap:anywhere}
 #materials #libraryNotice:empty,#materials #storageInfo:empty{display:none}
 #materialSearch,#materialCollection{margin:0 0 8px}
 #sampleDialog{max-width:410px}
-#removeSample{color:#a3291c}
-#sampleError{color:#ac341d}
-#saveSample{width:100%;margin:6px 0 10px;background:#15475a;color:white}
+#removeSample{color:var(--hue-a3291c)}
+#sampleError{color:var(--hue-ac341d)}
+#saveSample{width:100%;margin:6px 0 10px;background:var(--sand-15);color:var(--sand-100)}
 #materials #resetFinish{width:100%}
 #swatches canvas{width:100%;aspect-ratio:1.3;display:block;border-radius:4px;margin-bottom:6px}
 #materials p{margin:10px 0}
 #materials input[type=color],#fields input[type=color]{height:38px;padding:3px}
 #fields input[type=checkbox]{width:18px;min-height:0;flex:none}
 #fields .setLine{display:flex;align-items:center;gap:6px;margin:6px 0}
-#materials input[type=range]{accent-color:#00816e;padding:0}
+#materials input[type=range]{accent-color:var(--sand-15);padding:0}
 #materials output{float:right}
 #uploadTexture{width:100%;margin:7px 0 12px}
-#materials button.over{background:#bcefe4}
+#materials button.over{background:var(--sand-88)}
 #browseMaterials{margin-bottom:6px}
-#browseLighting{background:#f8ead5;color:#724110}
-#browseLighting:hover{color:white}
+#browseLighting{background:var(--hue-f8ead5);color:var(--hue-724110)}
+#browseLighting:hover{color:var(--sand-100)}
 #lightPresets{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #lightPresets button{font-size:12px;padding:6px}
-#timeOfDay{display:flex;gap:4px;margin-bottom:12px;background:#edf1f4;border-radius:10px;padding:4px}
-#timeOfDay button{flex:1;border:0;background:transparent;color:#33485b;min-height:40px}
-#viewDay[aria-pressed=true]{background:#ffe5ad;color:#563809}
-#viewNight[aria-pressed=true]{background:#26395d;color:white}
-#lightPresets button[aria-pressed=true]{background:#fff0d2;border-color:#d89432;color:#70420c}
-#sunGuide{display:flex;align-items:center;gap:12px;background:#163446;border-radius:10px;margin:12px 0;padding:10px;color:#e3eff4;font-size:12px;line-height:1.45}
+#timeOfDay{display:flex;gap:4px;margin-bottom:12px;background:var(--sand-95);border-radius:10px;padding:4px}
+#timeOfDay button{flex:1;border:0;background:transparent;color:var(--sand-20);min-height:40px}
+#viewDay[aria-pressed=true]{background:var(--hue-ffe5ad);color:var(--hue-563809)}
+#viewNight[aria-pressed=true]{background:var(--sand-15);color:var(--sand-100)}
+#lightPresets button[aria-pressed=true]{background:var(--hue-fff0d2);border-color:var(--hue-d89432);color:var(--hue-70420c)}
+#sunGuide{display:flex;align-items:center;gap:12px;background:var(--sand-11);border-radius:10px;margin:12px 0;padding:10px;color:var(--sand-93);font-size:12px;line-height:1.45}
 #sunGuide svg{flex:none}
 #sunCompass{transform-origin:32px 32px}
-#lightControls output{float:right;color:#714511;font:600 12px/1.5 Menlo,monospace}
-#lightControls input{display:block;accent-color:#b46b17;padding:0;margin:3px 0 12px}
-#browseLevels{background:#e1e9fb;color:#264877}
-#browseLevels:hover{background:#c7daf9}
+#lightControls output{float:right;color:var(--hue-714511);font:600 12px/1.5 Menlo,monospace}
+#lightControls input{display:block;accent-color:var(--hue-b46b17);padding:0;margin:3px 0 12px}
+#browseLevels{background:var(--sand-93);color:var(--hue-264877)}
+#browseLevels:hover{background:var(--hue-c7daf9)}
 #floorPanel h2{margin:0;flex:1}
 #floorPanel .row{flex-wrap:wrap}
 #floorPanel .row label{flex:1;min-width:85px}
 #floorPanel p{font-size:13px;line-height:1.45}
 #floorPanel :is(input,select){display:block;width:100%;margin:4px 0 8px}
-#floorPanel :is(#saveLevel,#saveStair){background:#006b60;color:white}
+#floorPanel :is(#saveLevel,#saveStair){background:var(--sand-11);color:var(--sand-100)}
 #drawTools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-bottom:14px}
 #drawTools:before{content:'Draw in a window';grid-column:1/-1;font-weight:600;margin-bottom:4px}
 #directTools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-bottom:8px}
 #directTools:before{content:'Draw on plan';grid-column:1/-1;font-weight:600;margin-bottom:4px}
-#directTools button.active{background:#007769;color:white;border-color:#007769}
+#directTools button.active{background:var(--sand-11);color:var(--sand-100);border-color:var(--sand-11)}
 #directOptions{margin-bottom:10px}
 #directDone{width:100%;margin-top:6px}
 #drawing.directing,#drawing.directing *{cursor:crosshair}
-#directTools button,#drawTools button,#drawStairArea,#addAndDraw{min-height:44px;font-size:13px;padding:6px 3px;background:#e6f5ef;color:#105e54;border-color:#9bcfc1}
+#directTools button,#drawTools button,#drawStairArea,#addAndDraw{min-height:44px;font-size:13px;padding:6px 3px;background:var(--sand-95);color:var(--sand-11);border-color:var(--sand-80)}
 #drawStairArea,#addAndDraw{width:100%;margin-bottom:8px}
 #sketchDialog{width:min(940px,97vw);max-height:97dvh;padding:16px}
-#sketchMap{display:block;width:100%;height:clamp(185px,52dvh,610px);background:#e9eff3;touch-action:none;cursor:crosshair;border-radius:10px}
+#sketchMap{display:block;width:100%;height:clamp(185px,52dvh,610px);background:var(--sand-93);touch-action:none;cursor:crosshair;border-radius:10px}
 #sketchInk circle{cursor:grab}
 #sketchDialog .row{flex-wrap:wrap}
-#sketchWalls{border-top:1px solid #ccdce3;margin-top:10px;padding-top:8px}
+#sketchWalls{border-top:1px solid var(--sand-85);margin-top:10px;padding-top:8px}
 #sketchWalls .row{align-items:end}
 #sketchWalls .magnet{margin-bottom:4px}
 #sketchWalls input[type=checkbox]{width:18px}
-#draftNext{border-color:#008977;color:#00695d}
+#draftNext{border-color:var(--sand-15);color:var(--sand-11)}
 #sketchDialog .row>*{flex:1 1 85px}
 #sketchDialog button{min-height:44px;white-space:normal}
 #sketchDialog input[type=checkbox]{width:auto}
-#sketchDialog #sketchApply:enabled{background:#007769;color:white}
-#sketchNote{color:#096353;font-weight:600;margin:8px 0}
+#sketchDialog #sketchApply:enabled{background:var(--sand-11);color:var(--sand-100)}
+#sketchNote{color:var(--sand-11);font-weight:600;margin:8px 0}
 #sketchDialog h2{margin-bottom:6px}
-#floorNote{color:#92400e}
-#levelTitle,#stairStats{color:#006b60;overflow-wrap:anywhere}
-#crossLevel{background:#006b60;color:white;pointer-events:auto}
-#roomImages{display:flex;align-items:center;gap:9px;width:100%;margin-bottom:16px;padding:10px 12px;background:#ecf6f2;color:#105e57;border:1px solid #b2dacf}
+#floorNote{color:var(--hue-92400e)}
+#levelTitle,#stairStats{color:var(--sand-11);overflow-wrap:anywhere}
+#crossLevel{background:var(--sand-11);color:var(--sand-100);pointer-events:auto}
+#roomImages{display:flex;align-items:center;gap:9px;width:100%;margin-bottom:16px;padding:10px 12px;background:var(--sand-95);color:var(--sand-11);border:1px solid var(--sand-85)}
 #roomImages span{margin-left:auto}
 #scanDialog button,.scanPick,#scanStart{min-height:44px}
-#scanStart,#scanApply:enabled{background:#06695c;color:white}
+#scanStart,#scanApply:enabled{background:var(--sand-11);color:var(--sand-100)}
 #scanStart{width:100%;margin-bottom:10px}
-.scanPick{position:relative;display:grid;place-items:center;color:white;background:#16495a;overflow:hidden;border-radius:8px;font:600 14px system-ui}
-.scanPick:focus-within{outline:3px solid #16af9d}
+.scanPick{position:relative;display:grid;place-items:center;color:var(--sand-100);background:var(--sand-15);overflow:hidden;border-radius:8px;font:600 14px system-ui}
+.scanPick:focus-within{outline:3px solid var(--sand-35)}
 .scanPick input{position:absolute;inset:0;height:100%;margin:0;opacity:0;cursor:pointer}
-#scanImage,#scanPlan{display:block;width:100%;height:clamp(180px,38dvh,380px);background:#edf2f6;border-radius:8px;margin:8px 0}
-#scanView{overflow:auto;height:clamp(200px,42dvh,420px);margin:8px 0;border-radius:8px;background:#edf2f6}
+#scanImage,#scanPlan{display:block;width:100%;height:clamp(180px,38dvh,380px);background:var(--sand-95);border-radius:8px;margin:8px 0}
+#scanView{overflow:auto;height:clamp(200px,42dvh,420px);margin:8px 0;border-radius:8px;background:var(--sand-95)}
 #scanImage{cursor:crosshair;touch-action:manipulation;height:100%;margin:0}#scanView.near #scanImage{width:400%;height:400%}
-#scanMessage{color:#125950}
+#scanMessage{color:var(--sand-11)}
 #renderDialog{width:min(460px,95vw)}
 #renderDialog h2{margin-top:0}
 #renderDialog p{line-height:1.45;overflow-wrap:anywhere}
@@ -422,64 +447,226 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #renderDialog select{display:block;width:100%;margin:5px 0 12px}
 #detailsDialog :is(label,textarea,select){display:block;width:100%}#detailsDialog label{margin:10px 0}
 #detailsDialog :is(input:not([type]),textarea,select){display:block;width:100%;margin-top:4px;font-size:16px}
-#detailsDialog textarea{font-family:inherit;color:inherit;border:1px solid #cdd8df;border-radius:7px;padding:9px 12px;resize:vertical}
-#ownBrand{border-left:3px solid #cfe3de;padding-left:14px}#detailLogoShow{height:44px;max-width:160px;object-fit:contain;background:#f1f5f8;border-radius:6px;padding:4px}
-#detailsDialog input[type=checkbox]{width:auto;min-height:0;margin-right:6px}#detailError{color:#ac2d19}#detailError:empty{display:none}#detailSave{background:#105e57;color:white}
-.photoRow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #e0e8ed}.photoRow span{flex:1 1 130px;min-width:0;overflow-wrap:anywhere}
-.photoRow img{width:84px;height:56px;object-fit:cover;border-radius:6px;background:#edf2f6}#photosStatus:empty{display:none}#photosStatus.bad{color:#ac2d19}
-#seatPill{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#jobPill,#headsetPill,#seatPill{flex:none;background:#ffe2a8;color:#5b3b00;border-color:#ffe2a8;font-variant-numeric:tabular-nums}#jobBar{width:100%;height:12px;accent-color:#009c83}
-#jobText{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;min-height:2.8em}#jobDialog .row{flex-wrap:wrap}#jobGallery{margin-bottom:8px}#jobBuild,#bakeNow:enabled{background:#105e57;color:white}
+#detailsDialog textarea{font-family:inherit;color:inherit;border:1px solid var(--sand-85);border-radius:7px;padding:9px 12px;resize:vertical}
+#ownBrand{border-left:3px solid var(--sand-85);padding-left:14px}#detailLogoShow{height:44px;max-width:160px;object-fit:contain;background:var(--sand-95);border-radius:6px;padding:4px}
+#detailsDialog input[type=checkbox]{width:auto;min-height:0;margin-right:6px}#detailError{color:var(--hue-ac2d19)}#detailError:empty{display:none}#detailSave{background:var(--sand-11);color:var(--sand-100)}
+.photoRow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--sand-91)}.photoRow span{flex:1 1 130px;min-width:0;overflow-wrap:anywhere}
+.photoRow img{width:84px;height:56px;object-fit:cover;border-radius:6px;background:var(--sand-95)}#photosStatus:empty{display:none}#photosStatus.bad{color:var(--hue-ac2d19)}
+#seatPill{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#jobPill,#headsetPill,#seatPill{flex:none;background:var(--hue-ffe2a8);color:var(--hue-5b3b00);border-color:var(--hue-ffe2a8);font-variant-numeric:tabular-nums}#jobBar{width:100%;height:12px;accent-color:var(--sand-20)}
+#jobText{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;min-height:2.8em}#jobDialog .row{flex-wrap:wrap}#jobGallery{margin-bottom:8px}#jobBuild,#bakeNow:enabled{background:var(--sand-11);color:var(--sand-100)}
 #jobProblems{margin:0 0 12px;padding-left:18px;max-height:40vh;overflow:auto;overflow-wrap:anywhere;line-height:1.5}#buildTests{flex-wrap:wrap;margin:8px 0}
-#headsetUrl{display:block;margin:10px 0;padding:12px;border-radius:8px;background:#e8f2f0;font-size:20px;font-weight:600;overflow-wrap:anywhere;user-select:all}#headsetHow ol{padding-left:20px;line-height:1.5}
+#headsetUrl{display:block;margin:10px 0;padding:12px;border-radius:8px;background:var(--sand-93);font-size:20px;font-weight:600;overflow-wrap:anywhere;user-select:all}#headsetHow ol{padding-left:20px;line-height:1.5}
 .nightToo{display:flex;gap:8px;align-items:flex-start;margin:4px 0 12px;font-size:13px}.nightToo input{flex:none;width:auto;margin:2px 0 0}
-#makeLight:not([hidden]){width:100%;margin-bottom:8px;background:#105e57;color:white}#bakeDialog select{display:block;width:100%;margin:5px 0 12px}
+#makeLight:not([hidden]){width:100%;margin-bottom:8px;background:var(--sand-11);color:var(--sand-100)}#bakeDialog select{display:block;width:100%;margin:5px 0 12px}
 #buildDialog h3{font-size:14px;margin:14px 0 2px}
-.built{display:flex;align-items:center;gap:12px;padding:7px 0;border-top:1px solid #e0e8ed}
-.built span{flex:1;min-width:0;overflow-wrap:anywhere}.built small{display:block;color:#567080}
-.built a{flex:none;color:#006b60;font-weight:600}
-#buildChecks{margin:8px 0;padding:10px;background:#fff6e5;border-radius:8px;font-size:13px}
+.built{display:flex;align-items:center;gap:12px;padding:7px 0;border-top:1px solid var(--sand-91)}
+.built span{flex:1;min-width:0;overflow-wrap:anywhere}.built small{display:block;color:var(--sand-40)}
+.built a{flex:none;color:var(--sand-11);font-weight:600}
+#buildChecks{margin:8px 0;padding:10px;background:var(--hue-fff6e5);border-radius:8px;font-size:13px}
 #buildChecks h3{margin:0}#buildChecks ul{margin:6px 0 0;padding-left:18px}
-#buildFolder{overflow-wrap:anywhere;color:#567080;font-size:13px}
-#renderNow{color:white;background:#105e57}
+#buildFolder{overflow-wrap:anywhere;color:var(--sand-40);font-size:13px}
+#renderNow{color:var(--sand-100);background:var(--sand-11)}
 #openDesigns{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin-bottom:7px;text-align:left}
-#designBadge{color:#007363;overflow-wrap:anywhere;font-size:12px}
+#designBadge{color:var(--sand-11);overflow-wrap:anywhere;font-size:12px}
 #optionsDialog{width:min(1080px,97vw);padding:clamp(12px,2vw,24px)}
 #optionsDialog h2,#optionsDialog input,#optionsDialog select,#optionsDialog p{margin:0}
 #optionsDialog .designBar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
 #optionsDialog .designBar h2{flex:1}
-#designCurrent{overflow-wrap:anywhere;color:#007363}
+#designCurrent{overflow-wrap:anywhere;color:var(--sand-11)}
 #optionsDialog input[type=checkbox]{width:auto;vertical-align:middle;min-height:0}
 #optionsDialog input[type=text],#designCompare{flex:1;min-width:150px}
 #designFloor{width:auto}
-#designSwitch,#designDuplicate{background:#10645f;color:white}
-#designDelete,#optionsDialog #designError{color:#a33d32}
+#designSwitch,#designDuplicate{background:var(--sand-11);color:var(--sand-100)}
+#designDelete,#optionsDialog #designError{color:var(--hue-a33d32)}
 #designPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-#designPair article{border:1px solid #d1dfe3;border-radius:12px;padding:12px;min-width:0;overflow-wrap:anywhere}
-#designPair h3{margin:0 0 10px;color:#123f52;font-size:16px}
-#designPair svg{width:100%;height:clamp(165px,36vh,400px);background:#edf3f4;border-radius:6px}
+#designPair article{border:1px solid var(--sand-85);border-radius:12px;padding:12px;min-width:0;overflow-wrap:anywhere}
+#designPair h3{margin:0 0 10px;color:var(--sand-11);font-size:16px}
+#designPair svg{width:100%;height:clamp(165px,36vh,400px);background:var(--sand-95);border-radius:6px}
 #designPair ul{list-style:none;margin:8px 0 0;padding:0;font-size:13px}
-#designPair li{display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap;border-top:1px solid #e2e9ec;padding:6px 0}
-.designColors{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;margin:6px 0;color:#415968}
-.designColors i{display:inline-block;border:1px solid #19374b33;width:14px;height:14px;border-radius:50%;vertical-align:middle;margin-right:4px}
+#designPair li{display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap;border-top:1px solid var(--sand-91);padding:6px 0}
+.designColors{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;margin:6px 0;color:var(--sand-25)}
+.designColors i{display:inline-block;border:1px solid var(--sand-11-a33);width:14px;height:14px;border-radius:50%;vertical-align:middle;margin-right:4px}
 .designStats{margin:10px 0 5px}
 @media(max-width:600px){#designPair{gap:6px}#designPair article{padding:7px}#designPair h3{font-size:14px}#designPair svg{height:26vw}#designPair li,.designStats{font-size:12px}}
 #modelDialog{width:min(510px,96vw);padding:clamp(14px,4vw,22px);font-variant-numeric:tabular-nums}
 #modelDialog h2{margin:0;font-size:18px;overflow-wrap:anywhere}
-#modelDialog p{margin:6px 0;font-size:13px;color:#416071}
+#modelDialog p{margin:6px 0;font-size:13px;color:var(--sand-30)}
 #modelDialog .modelGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:10px 0}
 #modelDialog label{font-size:12px;min-width:0;display:block}
-#modelDialog input[type=number],#modelDialog select{display:block;width:100%;font-size:15px;margin:4px 0 0;padding:8px 6px;height:41px}
-#modelDialog input[type=checkbox]{width:17px;height:17px;vertical-align:middle;margin:0 5px 0 0;accent-color:#087269}
+#modelDialog input[type=number],#modelDialog input[data-mm],#modelDialog select{display:block;width:100%;font-size:15px;margin:4px 0 0;padding:8px 6px;height:41px}
+#modelDialog input[type=checkbox]{width:17px;height:17px;vertical-align:middle;margin:0 5px 0 0;accent-color:var(--sand-11)}
 #modelDialog .modelBar{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
-#modelPreview{background:linear-gradient(150deg,#f4f6f2,#e2ecec);border-radius:10px;margin:12px 0;padding:8px}
+#modelPreview{background:linear-gradient(150deg,var(--sand-95),var(--sand-91));border-radius:10px;margin:12px 0;padding:8px}
 #modelPreview canvas,#modelPreview svg{width:100%;display:block;height:clamp(100px,23dvh,210px);object-fit:contain}
-#modelDialog #modelError{color:#a7352b}
-#modelDialog .modelActions{display:flex;gap:8px;position:sticky;bottom:0;background:white;padding-top:10px}
+#modelDialog #modelError{color:var(--hue-a7352b)}
+#modelDialog .modelActions{display:flex;gap:8px;position:sticky;bottom:0;background:var(--sand-100);padding-top:10px}
 #modelDialog button{font-size:13px;padding:8px 10px}
-#modelDialog #modelApply{background:#105d55;color:white;flex:1}
+#modelDialog #modelApply{background:var(--sand-11);color:var(--sand-100);flex:1}
 #modelDialog #modelApply:disabled{opacity:.5}
+/* ---------- the workspace. Tools stand on a rail, what can be added is in the panel beside it, the plan is in the middle, and what is selected is in the inspector ---------- */
+/* names for the palette: close to black and white, on the tour's warm black and paper. What is chosen is ink, not a colour. Every colour has a light and a dark value in the tokens above */
+:root{--ink:var(--sand-11);--soft:var(--sand-35);--faint:var(--sand-40);--line:var(--sand-85);--hair:var(--sand-91);--paper:var(--sand-97);--accent:var(--sand-11);--tint:var(--sand-93);--tintline:var(--sand-85)}
+/* the bar at the top is black in both modes, and the drawing board stays paper in both: a plan is drawn in ink */
+header,#stage{color-scheme:light}
+/* so do pictures of furniture and drawn previews, which are made for paper */
+.pieceArt,#cabView,#pfView,#tvView,#spBoard{color-scheme:light}#spDial text{fill:var(--ink)}#salesDialog input[type=checkbox]{accent-color:var(--ink)}
+/* and the head of the estimate, whose warnings are written in amber on dark */
+#costHead{color-scheme:light}
+/* a tick, a dot and a slider are ink */
+input:is([type=checkbox],[type=radio],[type=range]){accent-color:var(--ink)}
+/* the buttons of a long window stay at its foot, with nothing of the form below them */
+#pfActions,#tvActions,#cabActions{bottom:calc(-1*var(--pad));margin:0 0 calc(-1*var(--pad));padding:12px 0 var(--pad)}
+main{grid-template-columns:auto clamp(248px,19vw,288px) minmax(0,1fr) 272px;grid-template-areas:"rail panel stage inspector"}
+/* the panel put away, for more room to draw */
+main:has(>.bare){grid-template-columns:auto 0 minmax(0,1fr) 272px}.bare #panel{display:none}
+main>article{grid-area:stage}
+#dock{display:contents}
+#rail{grid-area:rail;display:flex;flex-direction:column;gap:2px;width:74px;padding:2px 6px 10px;background:var(--sand-100);border-right:1px solid var(--line);overflow:hidden auto;scrollbar-width:thin}
+#panel{grid-area:panel;border-left:0;border-right:1px solid var(--line);padding:4px 12px 24px}
+#inspector{grid-area:inspector;padding:14px 14px 24px}
+
+#rail [data-name],#rail .measure{display:flex;flex-direction:column;flex-wrap:nowrap;gap:2px;margin:0;flex:none}
+#rail [data-name]:before{content:attr(data-name);display:block;margin:10px 0 3px;font:600 10px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);text-align:center}
+#rail .measure{margin-top:8px;padding-top:8px;border-top:1px solid var(--hair)}
+#rail .look{display:flex;flex:none;margin-top:auto;padding-top:8px}
+#themeLight,:root[data-theme=dark] #themeDark{display:none}:root[data-theme=dark] #themeLight{display:block}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) #themeDark{display:none}:root:not([data-theme=light]) #themeLight{display:block}}
+main #rail button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:100%;min-height:50px;padding:5px 1px;border:1px solid transparent;border-radius:9px;background:none;color:var(--soft);font:500 11px/1.15 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;white-space:normal;flex:none}
+main #rail button svg{width:21px;height:21px;flex:none}
+main #rail button:hover:not(:disabled):not(.active):not([aria-pressed=true]){background:var(--paper);color:var(--ink);border-color:transparent}
+/* the tool in hand is ink on the page turned round: no colour says it, so the strongest contrast does */
+main #rail button.active,main #rail button[aria-pressed=true]{background:var(--ink);color:var(--sand-100);border-color:var(--ink)}
+
+/* a heading in a panel is drawn as a dimension line: its words, then the line to the edge with a tick at its end */
+.group>h3,#inspector h3,#holds h2,#referenceTools h2{display:flex;align-items:center;gap:8px;margin:16px 0 6px;font:600 11px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}
+.group>h3:after,#inspector h3:after,#holds h2:after,#referenceTools h2:after{content:"";flex:1;height:9px;background:linear-gradient(135deg,transparent 44%,var(--faint) 44% 56%,transparent 56%) 100% 50%/9px 9px no-repeat,linear-gradient(var(--line),var(--line)) 0 50%/100% 1px no-repeat}
+.group{margin:0 0 4px}
+main #properties .group>button,main #commentsPanel>summary{display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-start;gap:10px;width:100%;min-height:38px;margin:0 0 1px;padding:6px 8px;border:1px solid transparent;border-radius:8px;background:none;color:var(--ink);font:550 13.5px/1.25 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-align:left}
+main #properties .group>button:hover:not(:disabled),main #commentsPanel>summary:hover{background:var(--paper);color:var(--ink);border-color:transparent}
+main #properties .group>button>svg,main #commentsPanel>summary>svg{width:19px;height:19px;flex:none;color:var(--sand-15)}
+main #properties .group>button>span,main #commentsPanel>summary>span{margin-left:auto;font:500 12px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--faint);text-align:right}
+/* what a button is for, in a second line under its name */
+main #properties #openDetails,main #properties #openPhotos{flex-wrap:wrap;row-gap:1px}
+main #properties #openDetails>span,main #properties #openPhotos>span{flex-basis:100%;margin-left:29px;text-align:left}
+main #commentsPanel{margin:0 0 1px;padding:0;background:none;border:0}
+main #commentsPanel>summary{list-style:none;color:var(--ink)}
+main #commentsPanel>summary::-webkit-details-marker{display:none}
+main #commentsPanel[open]{padding-bottom:10px}
+main #commentsPanel[open]>:not(summary){margin-left:8px;margin-right:8px}
+main #drawTools{margin:6px 8px 4px}
+main #drawTools:before{font:12px/1.5 ui-monospace,Menlo,monospace;color:var(--sand-40);margin-bottom:2px}
+main #drawTools button{min-height:34px;background:var(--sand-100);color:var(--ink);border-color:var(--line);font-weight:550}
+main #drawTools button:hover:not(:disabled){background:var(--sand-93);color:var(--sand-11);border-color:var(--sand-35)}
+main #tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 6px;align-items:center;margin:6px 8px 0}
+main #tools h2{grid-column:1/-1;margin:0;font:12px/1.5 ui-monospace,Menlo,monospace;color:var(--sand-40)}
+main #tools select{margin:0}
+main #tools .row{display:contents}
+main #tools #add{min-height:36px;padding:6px 12px;white-space:nowrap}
+main #referenceTools{margin:0 8px}
+
+@media(min-width:1180px){#panel #catalogList{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#inspector #heading{margin:0 0 10px;font:600 16px/1.2 Avenir,Arial}
+#inspector hr{margin:14px 0;border-top-color:var(--hair)}
+#fields:empty:before{content:"Click something on the plan to change it here.";display:block;padding:12px;border:1px dashed var(--line);border-radius:8px;color:var(--soft);font-size:13px;line-height:1.45}
+#snapping{margin-bottom:8px}
+#inspector .magnet input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;flex:none;accent-color:var(--sand-15)}
+#directOptions h3{margin-top:0}
+#holds hr{display:none}
+
+.seg{display:inline-flex;gap:2px;padding:2px;background:var(--paper);border:1px solid var(--line);border-radius:9px;flex:none}
+nav .seg button{min-height:30px;padding:5px 12px;border:0;border-radius:7px;background:none}
+nav .seg button:hover:not(:disabled){background:var(--sand-100);color:var(--accent)}
+nav .seg button.active{background:var(--sand-100);color:var(--accent);box-shadow:0 1px 2px var(--sand-11-s33)}
+#panelToggle{display:grid;place-items:center;min-height:34px;width:36px;padding:0;color:var(--soft)}
+#panelToggle[aria-expanded=false]{background:var(--tint);color:var(--accent);border-color:var(--tintline)}
+#undo,#redo{display:inline-flex;align-items:center;gap:6px}
+.zoom{display:inline-flex;gap:3px;flex:none}
+footer .zoom button{min-width:32px;min-height:28px;padding:2px 8px;font:600 13px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink)}
+/* the line under the plan has room for two lines of words, so the plan does not move when a long one comes */
+@media(min-width:751px){nav{padding:7px 12px}footer{padding:5px 12px;gap:12px;flex-wrap:nowrap;min-height:47px}#hint{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}}
+@media(min-width:1241px){header{padding:9px 16px}}
+
+/* a narrower window: the panel and the inspector share one column that scrolls. What is selected comes first, unless the library or another list is open */
+/* the rail knows its own height. As it gets lower its tools draw closer, then show their pictures alone (their names are in the tips), then lose the names of their groups.
+   Lower still it scrolls. A browser without container queries has the roomy rail, which scrolls */
+@media(min-width:751px),(max-height:500px) and (min-width:550px){#rail{container:rail/size}}
+@container rail (max-height:864px){
+#rail [data-name],#rail .measure{gap:1px}
+#rail [data-name]:before{margin:7px 0 2px}
+#rail .measure{margin-top:5px;padding-top:5px}
+main #rail button{min-height:41px;gap:2px;padding:2px 1px}
+main #rail button svg{width:19px;height:19px}
+}
+@container rail (max-height:702px){
+main #rail button,main #rail button[id]{min-height:34px;padding:0;font-size:0;gap:0}
+}
+@container rail (max-height:586px){
+#rail [data-name]:before{display:none}
+#rail [data-name]+[data-name]{margin-top:5px;padding-top:5px;border-top:1px solid var(--hair)}
+main #rail button,main #rail button[id]{min-height:30px}
+}
+/* a small window with the tools in a row under the plan: their pictures alone, to leave the plan its height */
+@media(min-width:551px) and (max-width:750px) and (max-height:640px){
+main #rail button,main #rail button[id]{min-height:34px;padding:0;font-size:0;gap:0}
+}
+@media(max-width:1179px){
+main,main:has(>.bare){grid-template-columns:auto minmax(0,1fr) 284px;grid-template-areas:"rail stage dock"}
+.bare #panel{display:block}#panelToggle{display:none}
+#dock{grid-area:dock;display:flex;flex-direction:column;min-height:0;overflow:hidden auto;background:var(--sand-100);border-left:1px solid var(--line)}
+#panel,#inspector{flex:none;overflow:visible;border:0}
+#inspector{order:-1;border-bottom:1px solid var(--line)}
+#dock:has(#properties[hidden]) #inspector{order:1;border-bottom:0;border-top:1px solid var(--line)}
+}
+/* a phone held upright: the plan, the tools in a row under it, then the same column */
+@media(max-width:750px){
+main,main:has(>.bare){grid-template-columns:100%;grid-template-rows:56% auto minmax(0,1fr);grid-template-areas:"stage" "rail" "dock"}
+#rail{flex-direction:row;align-items:stretch;width:auto;padding:4px 6px;border-right:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);overflow:auto hidden}
+#rail [data-name],#rail .measure{flex-direction:row}
+#rail [data-name]:before{display:none}
+#rail [data-name]+[data-name],#rail .measure,#rail .look{margin:0 0 0 6px;padding:0 0 0 6px;border-top:0;border-left:1px solid var(--hair)}
+/* a tool cut by the edge of the screen says that the row goes on */
+main #rail button{flex:0 0 auto;width:max(62px,calc((100vw - 14px)/5.5));min-height:48px}
+nav{flex-wrap:nowrap;gap:5px}
+#dock{border-left:0}
+#panel,#inspector{padding:10px 14px 16px}
+footer .zoom button{min-width:40px;min-height:36px}
+}
+/* the line under the plan gives its room to the hint: as the plan's column narrows the scale goes, then the word before the units. On a phone the hint keeps to three lines, so the plan keeps its height */
+main>article>footer{container:foot/inline-size}
+@container foot (max-width:700px){#scale{display:none}}
+@container foot (max-width:500px){#unitChoice span{display:none}}
+@media(max-width:480px){#hint{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}}
+/* the bar above the plan keeps to one row. Where it is short, beside the shared column in a small window or on a phone, Undo and Redo show their arrows alone (their names stay for a screen reader),
+   then the views draw closer, and the list of floors gives way last */
+main>article>nav{container:bar/inline-size;flex-wrap:nowrap}
+#floor{flex:0 1 auto;min-width:48px}
+@container bar (max-width:610px){
+#undo,#redo{padding:0 10px}
+#undo span,#redo span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
+@container bar (max-width:480px){nav .seg button{padding:5px 9px}}
+@media(max-width:480px){
+#scale{display:none}
+nav .seg button{padding:5px 9px}
+#undo,#redo{padding:0 10px}
+#undo span,#redo span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
+@container bar (max-width:350px){nav .seg{gap:0}nav .seg button{padding:5px 5px;font-size:12px}}
+@media(max-width:750px) and (min-height:501px){main:has(.split){grid-template-rows:66% auto minmax(0,1fr)}}
+/* a phone on its side: the rail stays at the left, and everything is smaller */
+@media(max-height:500px) and (min-width:550px){
+main,main:has(>.bare){grid-template-columns:auto minmax(0,1fr) 216px;grid-template-rows:minmax(0,1fr);grid-template-areas:"rail stage dock"}
+#rail{flex-direction:column;width:58px;padding:0 4px 6px;border:0;border-right:1px solid var(--line);overflow:hidden auto}
+#rail [data-name],#rail .measure{flex-direction:column}
+#rail [data-name]+[data-name],#rail .measure{margin:6px 0 0;padding:6px 0 0;border-left:0;border-top:1px solid var(--hair)}
+#rail .look{margin:auto 0 0;padding:6px 0 0;border-left:0}
+main #rail button{width:100%}
+#dock{border-left:1px solid var(--line)}
+#panel,#inspector{padding:8px 10px 12px}
+}
+@media(prefers-reduced-motion:no-preference){main #rail button,main #properties .group>button,nav .seg button{transition:background-color .15s,color .15s}}
 </style>
-<header><strong>draft<span>tour</span></strong><a id="home" href="/" hidden>Projects</a><div id="title"></div><button id="importFile">Import</button><button id="save" hidden>Save</button><button id="export">Export YAML ↓</button>
+<header><strong class="logo"><!--logo--></strong><a id="home" href="/" hidden>Projects</a><div id="title"></div><button id="importFile">Import</button><button id="save" hidden>Save</button><button id="export">Export YAML ↓</button>
 <button id="jobPill" hidden></button><button id="headsetPill" hidden>Headset on</button><button id="seatPill" hidden></button><div id="tourActions"><button id="buildFiles" hidden>Build files</button><button id="generateTour">Generate Tour</button><button id="downloadTour">Download Tour</button><button id="publishTour">Publish &amp; Share</button></div></header>
 <dialog id="modelDialog" aria-labelledby="modelTitle">
 <form id="modelForm" novalidate>
@@ -491,12 +678,12 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div><button type="button" id="modelSmall">−10%</button> <button type="button" id="modelLarge">+10%</button></div>
 </div>
 <div class="modelGrid">
-<label>Width (mm)<input id="modelWidth" type="number" min="0.1" step="any"></label>
-<label>Depth (mm)<input id="modelDepth" type="number" min="0.1" step="any"></label>
-<label>Height (mm)<input id="modelHeight" type="number" min="0.1" step="any"></label>
+<label>Width (mm)<input id="modelWidth" type="number" data-mm min="0.1" step="any"></label>
+<label>Depth (mm)<input id="modelDepth" type="number" data-mm min="0.1" step="any"></label>
+<label>Height (mm)<input id="modelHeight" type="number" data-mm min="0.1" step="any"></label>
 <label>Keep fixed<select id="modelAnchor"><option value="centre">Centre</option><option value="back">Back edge</option></select></label>
 <label>Angle (°)<input id="modelAngle" type="number" step="any"></label>
-<label>Base (mm)<input id="modelBase" type="number" min="0" step="any" placeholder="Auto"></label>
+<label>Base (mm)<input id="modelBase" type="number" data-mm min="0" step="any" placeholder="Auto"></label>
 </div>
 <p>Angle is clockwise from the current facing. Leave base blank for automatic placement.</p>
 <p id="modelInfo" role="status"></p>
@@ -510,19 +697,19 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="pfGrid">
 <label>Start with<select id="pfPreset">
 <option disabled value="">Current piece</option><option value="grid">Cube storage</option><option value="bookcase">Bookcase</option>
-<option value="console">Media console</option><option value="wardrobe">Wardrobe</option><option value="dining">Dining table</option><option value="coffee">Coffee table</option>
+<option value="console">Media console</option><option value="sideboard">TV cabinet with round ends</option><option value="wardrobe">Wardrobe</option><option value="dining">Dining table</option><option value="coffee">Coffee table</option>
 </select></label>
-<label>Finish<select id="pfFinish"></select></label>
+<label id="pfFinishBox">Finish<select id="pfFinish"></select></label>
 </div>
 <div id="pfView"></div>
 <p id="pfInfo" aria-live="polite"></p>
 <p id="pfError" role="alert"></p>
 <h3>Dimensions in millimetres</h3>
 <div class="pfGrid">
-<label>Width<input type="number" id="pf-width" step="any"></label>
-<label>Depth<input type="number" id="pf-depth" step="any"></label>
-<label>Height<input type="number" id="pf-height" step="any"></label>
-<label>Panel thickness<input type="number" id="pf-panel"></label>
+<label>Width<input type="number" data-mm id="pf-width" step="any"></label>
+<label>Depth<input type="number" data-mm id="pf-depth" step="any"></label>
+<label>Height<input type="number" data-mm id="pf-height" step="any"></label>
+<label id="pfPanelBox">Panel thickness<input type="number" data-mm id="pf-panel"></label>
 </div>
 <div id="pfStorage">
 <div class="pfGrid">
@@ -530,34 +717,64 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <label><span id="pfColumnsName">Columns</span><input type="number" id="pf-columns"></label>
 <label id="pfDoorsBox">Doors<input type="number" id="pf-doors"></label>
 <label id="pfDrawersBox">Drawer pairs<input type="number" id="pf-drawers"></label>
-<label><span id="pfFeetName">Foot height (mm)</span><input type="number" id="pf-feet"></label>
+<label><span id="pfFeetName">Foot height (mm)</span><input type="number" data-mm id="pf-feet"></label>
 <small id="pfStorageHint">Doors fill the bottom row first, then drawers. Set feet to 0 for a flush base.</small>
 </div>
 </div>
+<div id="pfRound" hidden><div class="pfGrid">
+<label>Fronts<input type="number" id="pf-fronts"></label>
+<label>Corner radius<input type="number" data-mm id="pf-radius"></label>
+<label>Top thickness<input type="number" data-mm id="pf-top"></label>
+<label>Height above the floor<input type="number" data-mm id="pf-lift"></label>
+<label>Fronts colour<input type="color" id="pf-color"></label>
+<label>Top colour<input type="color" id="pf-top_color"></label>
+<label>Strip under the top<select id="pf-strip"></select></label>
+<label class="check"><input type="checkbox" id="pf-light"> Light underneath</label>
+</div></div>
 <div id="pfTable" hidden><div class="pfGrid">
-<label>Leg width<input type="number" id="pf-leg"></label>
-<label>Edge inset<input type="number" id="pf-inset"></label>
+<label>Leg width<input type="number" data-mm id="pf-leg"></label>
+<label>Edge inset<input type="number" data-mm id="pf-inset"></label>
 </div></div>
 <div class="pfGrid" id="pfActions"><button id="pfCancel" type="button">Cancel</button><button id="pfApply" type="submit">Add to plan</button></div>
 </form>
 </dialog>
+<dialog id="tvDialog" aria-labelledby="tvTitle"><form id="tvForm" novalidate>
+<h2 id="tvTitle">TV wall</h2>
+<div class="pfGrid"><label>Room<select id="tv-room"></select></label><label>Wall<select id="tv-wall"></select></label></div>
+<div id="tvView"></div><p id="tvInfo" aria-live="polite"></p><p id="tvError" role="alert"></p>
+<div class="pfGrid">
+<label>Whole width<input type="number" data-mm id="tv-width" step="any"></label>
+<label>Middle, from the left end<input type="number" data-mm id="tv-middle" step="any"></label>
+<label>Cabinet width<input type="number" data-mm id="tv-long" step="any"></label>
+<label>Television<select id="tv-inches"></select></label>
+<label class="check"><input type="checkbox" id="tv-panels"> Panels on both sides</label>
+<label id="tvPanelBox">Panel width<input type="number" data-mm id="tv-panel" step="any"></label>
+<label class="check"><input type="checkbox" id="tv-lights"> Wall lights</label>
+<label class="check"><input type="checkbox" id="tv-under"> Light under the cabinet</label>
+<label class="check"><input type="checkbox" id="tv-decor"> Vase and bowl</label>
+<label class="check" id="tvLedBox"><input type="checkbox" id="tv-led"> Hidden light in the ceiling</label>
+</div>
+<div id="tvColours"><label>Wall<input type="color" id="tv-wall-colour"></label><label>Panels<input type="color" id="tv-panelColor"></label><label>Cabinet<input type="color" id="tv-cabinet"></label><label>Top<input type="color" id="tv-top"></label>
+<label>Metal<select id="tv-metal"><option value="brass">Brass</option><option value="black">Black</option></select></label></div>
+<div class="pfGrid" id="tvActions"><button id="tvCancel" type="button">Cancel</button><button id="tvApply" type="submit">Add TV wall</button></div>
+</form></dialog>
 <dialog id="cabDialog" aria-labelledby="cabTitle"><form id="cabForm">
 <h2 id="cabTitle">Cabinetry designer</h2>
 <label>Start with a layout · changing this resets the run<select id="cabKind"><option value="kitchen">Kitchen</option><option value="cabinet">Bathroom vanity</option><option value="wardrobe">Wardrobe or dressing room</option></select></label>
 <label>Shape<select id="cabShape"><option value="">Straight</option><option value="left">L · corner on the left</option><option value="right">L · corner on the right</option><option value="both">U · two corners</option><option value="island">Island</option><option value="island2">Island · cabinets on both sides</option></select></label>
 <div id="cabView"></div><small id="cabSize" aria-live="polite"></small>
-<div class="row"><label>Width (mm)<input id="cabWidth" type="number" required step="any"></label><label>Depth (mm)<input id="cabDepth" type="number" required step="any"></label></div>
-<div id="cabJoin" class="row" hidden><label>Length of the sides (mm)<input id="cabLong" type="number" step="any"></label><label>Corner size (mm)<input id="cabCorner" type="number" step="any" placeholder="Closed corner"></label><label>Tall cabinets deep (mm)<input id="cabTall" type="number" step="any" placeholder="As the rest"></label></div>
-<div id="cabTopRow" class="row"><label>Top of the cabinets (mm)<input id="cabTop" type="number" required step="any"></label><button type="button" id="cabCeil">Up to the ceiling</button></div>
+<div class="row"><label>Width (mm)<input id="cabWidth" type="number" data-mm required step="any"></label><label>Depth (mm)<input id="cabDepth" type="number" data-mm required step="any"></label></div>
+<div id="cabJoin" class="row" hidden><label>Length of the sides (mm)<input id="cabLong" type="number" data-mm step="any"></label><label>Corner size (mm)<input id="cabCorner" type="number" data-mm step="any" placeholder="Closed corner"></label><label>Tall cabinets deep (mm)<input id="cabTall" type="number" data-mm step="any" placeholder="As the rest"></label></div>
+<div id="cabTopRow" class="row"><label>Top of the cabinets (mm)<input id="cabTop" type="number" data-mm required step="any"></label><button type="button" id="cabCeil">Up to the ceiling</button></div>
 <p>Arrange from left to right, facing the cabinets.<span id="cabWallWord"> Wall units start at 1,500 mm.</span></p>
 <div id="cabSides" role="tablist" aria-label="Side of the kitchen" hidden></div>
 <div class="cabLabels"><small>Base unit</small><small>Width</small><small>Fronts</small><small id="cabAboveWord">Above</small></div>
 <div id="cabRows"></div>
-<div id="cabFreeRow" class="row" hidden><label id="cabSideDeep"><span id="cabSideWord">Depth of this side (mm)</span><input id="cabSideDepth" type="number" step="any" placeholder="As the back"></label><label><span id="cabFreeWord">Stands free, overhang (mm)</span><input id="cabFree" type="number" step="any" placeholder="Against the wall"></label><label id="cabEndsRow">Ends<select id="cabEnds"><option value="">Open</option><option value="panel">Panel</option><option value="waterfall">Waterfall</option></select></label></div>
-<div id="cabIsleRow" class="row" hidden><label>Hood above the hob, width (mm)<input id="cabHood" type="number" step="any" placeholder="None"></label><label>Raised bar, height (mm)<input id="cabBar" type="number" step="any" placeholder="None"></label></div>
+<div id="cabFreeRow" class="row" hidden><label id="cabSideDeep"><span id="cabSideWord">Depth of this side (mm)</span><input id="cabSideDepth" type="number" data-mm step="any" placeholder="As the back"></label><label><span id="cabFreeWord">Stands free, overhang (mm)</span><input id="cabFree" type="number" data-mm step="any" placeholder="Against the wall"></label><label id="cabEndsRow">Ends<select id="cabEnds"><option value="">Open</option><option value="panel">Panel</option><option value="waterfall">Waterfall</option></select></label></div>
+<div id="cabIsleRow" class="row" hidden><label>Hood above the hob, width (mm)<input id="cabHood" type="number" data-mm step="any" placeholder="None"></label><label>Raised bar, height (mm)<input id="cabBar" type="number" data-mm step="any" placeholder="None"></label></div>
 <div class="row"><button type="button" id="cabMore">+ Unit</button><button type="button" id="cabFit">Standard widths</button></div>
-<div id="cabWallRow" class="row"><label>Splashback height (mm)<input id="cabSplash" type="number" step="any" placeholder="None"></label><label>Lights under wall cabinets<select id="cabLights"><option value="">None</option><option value="on">Strip of light</option></select></label></div>
-<div class="row"><label>Fronts<select id="cabHandles"><option value="">Black bars</option><option value="channel">Plain</option><option value="brass">Brass bars</option></select></label><label>Surface<select id="cabWood"><option value="">Painted</option><option value="on">Wood grain</option></select></label><label>Plinth height (mm)<input id="cabPlinth" type="number" step="any" placeholder="100"></label><label id="cabBoardLabel">Board above (mm)<input id="cabPanel" type="number" step="any" placeholder="None"></label></div>
+<div id="cabWallRow" class="row"><label>Splashback height (mm)<input id="cabSplash" type="number" data-mm step="any" placeholder="None"></label><label>Lights under wall cabinets<select id="cabLights"><option value="">None</option><option value="on">Strip of light</option></select></label></div>
+<div class="row"><label>Fronts<select id="cabHandles"><option value="">Black bars</option><option value="channel">Plain</option><option value="brass">Brass bars</option></select></label><label>Surface<select id="cabWood"><option value="">Painted</option><option value="on">Wood grain</option></select></label><label>Plinth height (mm)<input id="cabPlinth" type="number" data-mm step="any" placeholder="100"></label><label id="cabBoardLabel">Board above (mm)<input id="cabPanel" type="number" data-mm step="any" placeholder="None"></label></div>
 <div id="cabColours"></div>
 <p id="cabError" role="alert"></p>
 <div id="cabActions" class="row"><button id="cabApply">Add to plan</button><button type="button" id="cabCancel">Cancel</button></div>
@@ -609,6 +826,9 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <ul id="jobProblems" hidden></ul>
 <div id="jobGallery" class="row" hidden><a id="openGallery" target="_blank" rel="noopener">Open gallery ↗</a><a id="saveGallery" download="room-views.html">Save gallery</a></div>
 <div class="row"><button id="jobBuild" hidden>Build files</button><button id="closeJob">Close</button><button id="jobStop" hidden>Stop</button></div></dialog>
+<dialog id="versionsDialog" aria-labelledby="versionsTitle"><h2 id="versionsTitle">Earlier versions</h2>
+<p id="versionsStatus" role="status"></p><ul id="versionsList"></ul>
+<div id="versionsActions"><button type="button" id="closeVersions">Close</button></div></dialog>
 <dialog id="seatDialog" aria-labelledby="seatHeading">
 <h2 id="seatHeading"></h2><p id="seatText"></p>
 <div class="row"><button id="closeSeat">Just look</button><button id="seatTake">Take over</button><button id="seatReload">Reload</button></div></dialog>
@@ -658,21 +878,30 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><button id="closeTour">Close</button><button id="confirmPublish" hidden>Publish publicly</button></div>
 </dialog>
 <main><article>
-<nav aria-label="View and edit"><select id="floor" aria-label="Floor" hidden></select><button id="plan" class="active" aria-pressed="true">Floor plan</button><button id="preview" aria-pressed="false">3D model</button><button id="walk" aria-pressed="false">Walk</button>
-<button id="measureNow" aria-label="Measure distance" title="Measure between two points">Measure</button>
-<button id="undo">Undo</button><button id="redo">Redo</button>
-<button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="plus" aria-label="Zoom in">+</button></nav>
+<nav aria-label="View and edit"><button id="panelToggle" aria-controls="panel" aria-expanded="true" aria-label="Hide the panel" title="Hide the panel"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 4.5h17v15h-17zM9.5 4.5v15M6 8.5h1M6 11.5h1"/></svg></button><select id="floor" aria-label="Floor" hidden></select><span class="seg" role="group" aria-label="View"><button id="plan" class="active" aria-pressed="true">Floor plan</button><button id="preview" aria-pressed="false">3D model</button><button id="walk" aria-pressed="false">Walk</button></span>
+<button id="undo"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 5 4 9.5 8.5 14M4.5 9.5h9a6 6 0 0 1 0 12H10"/></svg><span>Undo</span></button><button id="redo"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 5 20 9.5 15.5 14M19.5 9.5h-9a6 6 0 0 0 0 12H14"/></svg><span>Redo</span></button></nav>
 <div id="stage" tabindex="0" role="group" aria-label="Plan workspace. Arrow keys move a selection. Escape cancels a drag or clears selection."><svg id="drawing" xmlns="http://www.w3.org/2000/svg" aria-label="Editable floor plan"></svg><canvas tabindex="0" aria-label="3D cutaway, drag to orbit" id="model" hidden></canvas>
 <svg id="pieceGhost" hidden aria-hidden="true"></svg>
 <div id="walkUI" hidden>
-<div class="walkTop"><select id="jump" aria-label="Go to room"></select><button id="placeView" aria-pressed="false">Set position</button></div>
+<div class="walkTop"><select id="jump" aria-label="Go to room"></select><button id="placeView" aria-pressed="false">Set position</button><select id="viewFor" aria-label="Use this view"></select></div>
 <button id="crossLevel" hidden>Use stairs</button><div id="location" role="status"></div>
 <div class="pad" aria-label="Walk controls">
 <button id="KeyW" aria-label="Forward">↑</button><button id="KeyA" aria-label="Step left">←</button>
 <button id="KeyS" aria-label="Backward">↓</button><button id="KeyD" aria-label="Step right">→</button>
 </div></div></div>
-<footer><span id="hint" role="status">Select and drag an object · Shift-click to select several · Drag empty space to pan</span><span id="scale"></span></footer>
-</article><aside id="inspector">
+<footer><span id="hint" role="status">Select and drag an object · Shift-click to select several · Drag empty space to pan</span><label id="unitChoice"><span>Units</span><select id="rulerUnits" aria-label="Units" title="How lengths are shown and typed. The plan itself is kept in mm."><option value="mm">mm</option><option value="m">m</option><option value="ft">ft / in</option></select></label><span id="scale"></span><span class="zoom" role="group" aria-label="Zoom"><button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="plus" aria-label="Zoom in">+</button></span></footer>
+</article>
+<div id="rail">
+<div class="layers" role="group" aria-label="Edit layer" data-name="Edit">
+<button id="layer-objects" title="Select, move and change walls, openings and furniture"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3l13.5 7.5-5.8 1.8-1.9 5.9z"/></svg>Objects</button><button id="layer-rooms" title="Change the rooms: their edges, names and floors"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 3.5h17v17h-17zM3.5 12H12v8.5M12 12V8"/></svg>Rooms</button><button id="layer-dimensions" title="Dimension lines, areas and notes"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7v10M20 7v10M4 12h16M7.5 9.5l-3 2.5 3 2.5M16.5 9.5l3 2.5-3 2.5"/></svg>Dimensions</button><button id="layer-outline" title="Change the outer footprint of the building"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v9h-6v7H4z"/></svg>Footprint</button>
+<button id="layer-services" title="Sockets, switches, lights and other services"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2.5L5.5 13.5H11l-1 8 7.5-11H12z"/></svg>Services</button><button id="layer-wallfinish" title="Paint, wallpaper and panels on walls"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5h12v5H4zM16 7h3.5v5.5H11v3M9.5 15.5h3V21h-3z"/></svg>Wall finishes</button><button id="layer-railings" title="Balconies and their railings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5h18M3 19.5h18M5.5 8.5v11M9.8 8.5v11M14.2 8.5v11M18.5 8.5v11"/></svg>Balconies</button><button id="layer-structure" title="Columns, wall openings, window surrounds, cladding and the surroundings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14M5 20h14M8 4v16M16 4v16M8 9h8M8 15h8"/></svg>Structure</button>
+</div>
+<div id="directTools" role="group" aria-label="Draw on the plan" data-name="Draw">
+<button id="direct-wall" title="Draw walls · W" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h18v6H3zM7 15l4-6M12 15l4-6"/></svg>Wall</button><button id="direct-partition" title="Draw a partition · P" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11h18v2H3zM3 8.5v7M21 8.5v7"/></svg>Partition</button><button id="direct-door" title="Place doors · D" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V4.5M5 20h15M5 4.5c8.5 0 15 6.5 15 15.5"/></svg>Door</button><button id="direct-window" title="Place windows · N" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9.5h18v5H3zM8 9.5v5M16 9.5v5M8 12h8"/></svg>Window</button><button id="direct-opening" title="A hole in the wall with a sill and no glass" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9.5h5v5H3zM16 9.5h5v5h-5zM8 14.5h8"/></svg>Opening</button></div>
+<div class="measure" role="group" aria-label="Measure"><button id="measureNow" aria-label="Measure distance" title="Measure between two points · M"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 16.5l13-13 4 4-13 13zM7.5 12.5l1.8 1.8M10.5 9.5l1.8 1.8M13.5 6.5l1.8 1.8"/></svg>Measure</button></div>
+<div class="look" role="group" aria-label="Appearance"><button id="theme" title="Dark mode"><svg id="themeDark" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg><svg id="themeLight" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg><span id="themeName">Dark</span></button></div>
+</div>
+<div id="dock"><aside id="panel" aria-label="Add to the plan, and the project">
 <section id="catalog" hidden aria-label="3D furniture library">
 <div id="catalogHead"><h2>3D furniture</h2><button id="importModel" title="Import GLB or glTF">+ Import</button><button id="closeCatalog">Done</button></div>
 <input hidden id="modelFiles" type="file" multiple accept=".glb,.gltf,.bin,.png,.jpg,.jpeg,.webp">
@@ -688,7 +917,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div id="catalogList"></div><p id="catalogEmpty" hidden>No matching models. Try another search or category.</p>
 <div id="catalogControls" hidden><button id="turnPiece">Rotate 90°</button><button id="cancelPiece">Cancel</button>
 <form id="studioPiece" hidden aria-label="This model in the studio library"><p id="studioHead">In your studio library, for every project</p><input id="studioName" maxlength="80" required aria-label="Name" placeholder="Name"><input id="studioGroup" maxlength="40" list="studioGroups" aria-label="Category" placeholder="Category"><datalist id="studioGroups"></datalist>
-<label id="studioSize" title="Its real width. The whole model changes size with it.">Width <input id="studioWidth" type="number" min="1" max="100000" step="1" required> mm</label>
+<label id="studioSize" title="Its real width. The whole model changes size with it.">Width <input id="studioWidth" type="number" data-mm min="1" max="100000" step="1" required> mm</label>
 <button>Save</button><button type="button" id="studioRemove">Remove</button><p id="studioNote" role="status"></p></form></div>
 </section>
 <section id="materials" hidden aria-label="Surface materials">
@@ -745,7 +974,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <p id="levelTitle"></p>
 <div id="levelSettings">
 <label>Floor name<input id="levelName" maxlength="80"></label>
-<label>Floor-to-floor height (mm)<input type="number" id="levelHeight"></label>
+<label>Floor-to-floor height (mm)<input type="number" data-mm id="levelHeight"></label>
 <button id="saveLevel">Apply settings</button>
 </div>
 <p id="floorNote" role="status"></p>
@@ -761,55 +990,67 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <label>Shape<select id="stairShape"><option value="straight">Straight</option><option value="l">L-shaped</option><option value="u">U-shaped</option><option value="spiral">Spiral</option><option value="lift">Lift</option></select></label>
 <label><span id="upLabel">Climb</span><select id="stairUp"><option value="up">↑ Up</option><option value="right">→ Right</option><option value="down">↓ Down</option><option value="left">← Left</option></select></label></div>
 <div class="row"><label id="turnField">Turn<select id="stairTurn"><option value="right">Right</option><option value="left">Left</option></select></label>
-<label id="widthField">Flight width<input id="flightWidth" type="number" placeholder="Auto"></label></div>
+<label id="widthField">Flight width<input id="flightWidth" type="number" data-mm placeholder="Auto"></label></div>
 <label id="leaveField" hidden>Walk off at the top<select id="stairLeave"><option value="">On the side you came from</option><option value="up">↑ Up</option><option value="right">→ Right</option><option value="down">↓ Down</option><option value="left">← Left</option></select></label>
 <label id="servedField" hidden>Goes up to<select id="liftTop"></select></label>
-<div class="row"><label>Left<input id="stairX" type="number"></label><label>Top<input id="stairY" type="number"></label></div>
-<div class="row"><label>Width<input id="stairW" type="number"></label><label>Depth<input id="stairD" type="number"></label></div>
+<div class="row"><label>Left<input id="stairX" type="number" data-mm></label><label>Top<input id="stairY" type="number" data-mm></label></div>
+<div class="row"><label>Width<input id="stairW" type="number" data-mm></label><label>Depth<input id="stairD" type="number" data-mm></label></div>
 <p id="stairStats"></p>
 <div class="row"><button id="saveStair">Add stairs</button><button id="turnStair">Reverse</button><button id="deleteStair">Remove</button></div>
 </div></section>
 <div id="properties">
-<div id="directTools" role="group" aria-label="Draw on the plan">
-<button id="direct-wall" aria-pressed="false">Wall</button><button id="direct-partition" aria-pressed="false">Partition</button><button id="direct-door" aria-pressed="false">Door</button><button id="direct-window" aria-pressed="false">Window</button></div>
-<div id="directOptions" hidden>
-<label id="directSizeLabel"><span id="directSizeText">Thickness (mm)</span><input id="directSize" type="number" step="10"></label>
-<label id="directScreenLabel" hidden>Partition<select id="directScreen"><option value="0">Glass</option><option value="100">100 mm solid</option><option value="150">150 mm solid</option></select></label>
-<label class="magnet" id="directStraightLabel"><input type="checkbox" id="directStraight" checked>Straight up or across</label>
-<button id="directDone">Done drawing</button></div>
-<div id="drawTools" role="group" aria-label="Draw in a window">
-<button id="drawWalls">Walls</button><button id="drawBoundary">Footprint</button><button id="drawPartition">Partition</button><button id="drawStairs">Stairs</button>
-</div>
-<button id="browseLevels" aria-controls="floorPanel"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 6l10-4 10 4-10 4zM2 11l10 4 10-4M2 16l10 4 10-4"/></svg>Floors, stairs &amp; lifts<span>→</span></button>
-<button id="browseFurniture" aria-controls="catalog" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 10V6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4M4 19v2m16-2v2M6 14h12v-2a2 2 0 0 1 4 0v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 4 0z"/></svg>3D furniture<span>→</span></button>
-<button id="pfNew" aria-haspopup="dialog">Custom furniture</button>
-<button id="cabNew" aria-haspopup="dialog">Kitchen &amp; bathroom cabinetry</button>
-<button id="openDesigns" aria-haspopup="dialog">Design options <span id="designBadge"></span></button>
-<button id="openDetails" aria-haspopup="dialog">Project details <span>Name, date, firm</span></button>
-<button id="openPhotos" aria-haspopup="dialog" hidden>Client photos <span>For the packet</span></button>
-<button id="openCosts" aria-haspopup="dialog">Project estimate <span id="costBadge"></span></button>
-<details id="commentsPanel"><summary>Client comments <span id="commentsBadge"></span></summary>
-<p id="commentsState" role="status"></p>
-<ol id="commentsList"></ol>
-<div class="row"><button id="loadComments">Load review</button><button id="clearComments" hidden>Clear</button></div>
-<input id="commentsFile" type="file" accept=".json,application/json" hidden>
-</details>
-<button id="generatePlan" aria-haspopup="dialog">Generate floor plan</button>
-<button id="askDesign" aria-haspopup="dialog">✧ Design assistant</button>
-<button id="autoFurnish" aria-haspopup="dialog">Auto-furnish room</button>
-<button id="browseMaterials" aria-controls="materials" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>Materials &amp; styles<span>→</span></button>
-<button id="browseLighting" aria-controls="lightingPanel" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3"/></svg>Lighting<span>→</span></button>
-<button id="roomImages" aria-haspopup="dialog"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg>Renders &amp; 360°<span>→</span></button>
 <div id="referenceTools" hidden><h2>Tracing image</h2>
 <label>Opacity<input id="opacity" type="range" min="0" max="100" value="55"></label>
 <label>Wall thickness<select id="pen"><option value="100">100 mm</option><option value="150" selected>150 mm</option><option value="200">200 mm</option></select></label>
 <div class="row"><button id="trace" aria-pressed="false">Trace walls</button><button id="removeRef">Remove image</button></div>
 <button id="fitPlan" style="margin-top:8px" hidden>Fit plan to walls</button>
-<div id="scaleFix" style="margin-top:8px" hidden><label>True length of the selected wall (mm)<input id="trueLength" type="number" min="1" step="any"></label><button id="correctScale">Correct scale</button></div><hr></div>
-<div class="layers" role="group" aria-label="Edit layer">
-<button id="layer-objects">Objects</button><button id="layer-rooms">Rooms</button><button id="layer-dimensions">Dimensions</button><button id="layer-outline">Footprint</button>
-<button id="layer-services">Services</button><button id="layer-wallfinish">Wall finishes</button><button id="layer-railings">Balconies</button>
-</div><h2 id="heading">Plan objects</h2><div id="serviceTools" hidden>
+<div id="scaleFix" style="margin-top:8px" hidden><label>True length of the selected wall (mm)<input id="trueLength" type="number" data-mm min="1" step="any"></label><button id="correctScale">Correct scale</button></div><hr></div>
+<div class="group" role="group" aria-labelledby="groupBuild"><h3 id="groupBuild">Build</h3>
+<button id="browseLevels" aria-controls="floorPanel"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 6l10-4 10 4-10 4zM2 11l10 4 10-4M2 16l10 4 10-4"/></svg>Floors, stairs &amp; lifts<span>→</span></button>
+<button id="generatePlan" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zM4 12h8v8M12 7v5"/></svg>Generate floor plan</button>
+<div id="drawTools" role="group" aria-label="Draw in a window">
+<button id="drawWalls">Walls</button><button id="drawBoundary">Footprint</button><button id="drawPartition">Partition</button><button id="drawStairs">Stairs</button>
+</div>
+</div>
+<div class="group" role="group" aria-labelledby="groupFurnish"><h3 id="groupFurnish">Furnish</h3>
+<button id="browseFurniture" aria-controls="catalog" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 10V6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4M4 19v2m16-2v2M6 14h12v-2a2 2 0 0 1 4 0v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 4 0z"/></svg>3D furniture<span>→</span></button>
+<button id="pfNew" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5h14v15H5zM12 3.5v15M9.5 11h.01M14.5 11h.01M7 18.5v2M17 18.5v2"/></svg>Custom furniture</button>
+<button id="cabNew" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h18v10.5H3zM10 10v10.5M3 14h7M14 10V6.5h3.5V8"/></svg>Kitchen &amp; bathroom cabinetry</button>
+<button id="tvNew" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 4.5h11v7h-11zM2.5 15.5h19v4h-19zM12 15.5v4M3 4v7M21 4v7"/></svg>TV wall</button>
+<button id="autoFurnish" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 19.5L14 10M13 4v3M11.5 5.5h3M18.5 9v3M17 10.5h3M8 3.5v2M7 4.5h2"/></svg>Auto-furnish room</button>
+<div id="tools"><h2>Add to plan</h2>
+<select id="library" aria-label="Object type"></select>
+<div class="row"><button id="add">Add object</button></div>
+</div>
+</div>
+<div class="group" role="group" aria-labelledby="groupStyle"><h3 id="groupStyle">Style</h3>
+<button id="browseMaterials" aria-controls="materials" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>Materials &amp; styles<span>→</span></button>
+<button id="browseLighting" aria-controls="lightingPanel" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3"/></svg>Lighting<span>→</span></button>
+<button id="askDesign" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4l1.8 5.2L18 11l-5.2 1.8L11 18l-1.8-5.2L4 11l5.2-1.8zM18.5 15.5v4M16.5 17.5h4"/></svg>Design assistant</button>
+</div>
+<div class="group" role="group" aria-labelledby="groupProject"><h3 id="groupProject">Project</h3>
+<button id="openDesigns" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h11v11H4zM9 8V5h11v11h-5"/></svg>Design options <span id="designBadge"></span></button>
+<button id="openDetails" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8.5L19 7.5V21H6zM14.5 3v4.5H19M9 12.5h7M9 16.5h7"/></svg>Project details <span>Name, date, firm</span></button>
+<button id="openPhotos" aria-haspopup="dialog" hidden><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5h17v14h-17zM3.5 16l5-5 4 4 3-3 5 5M15.5 9.2h.01"/></svg>Client photos <span>For the packet</span></button>
+<button id="openSales" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 4h17v16h-17zM3.5 13h8v7M11.5 4v5M16.5 15.5l-1.6 2.2h3.2zM16.5 15.5v-3"/></svg>Sales plan <span id="salesBadge"></span></button>
+<button id="openVersions" aria-haspopup="dialog" hidden><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5M4 4v4.5h4.5M12 7.5V12l3 2"/></svg>Earlier versions <span>Go back</span></button>
+<button id="openCosts" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>Project estimate <span id="costBadge"></span></button>
+<details id="commentsPanel"><summary><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg>Client comments <span id="commentsBadge"></span></summary>
+<p id="commentsState" role="status"></p>
+<ol id="commentsList"></ol>
+<div class="row"><button id="loadComments">Load review</button><button id="clearComments" hidden>Clear</button></div>
+<input id="commentsFile" type="file" accept=".json,application/json" hidden>
+</details>
+<button id="roomImages" aria-haspopup="dialog"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg>Renders &amp; 360°<span>→</span></button>
+</div>
+</div></aside>
+<aside id="inspector" aria-label="What is selected, and settings">
+<div id="directOptions" hidden><h3>Drawing</h3>
+<label id="directSizeLabel"><span id="directSizeText">Thickness (mm)</span><input id="directSize" type="number" data-mm step="10"></label>
+<label id="directScreenLabel" hidden>Partition<select id="directScreen"><option value="0">Glass</option><option value="100">100 mm solid</option><option value="150">150 mm solid</option></select></label>
+<label class="magnet" id="directStraightLabel"><input type="checkbox" id="directStraight" checked>Straight up or across</label>
+<button id="directDone">Done drawing</button></div>
+<h2 id="heading">Plan objects</h2><div id="serviceTools" hidden>
 <label>Show systems<select id="serviceGroup"><option value="">All systems</option><option>Electrical</option><option>Plumbing</option><option>Lighting</option><option>Mechanical</option><option>Structure</option></select></label>
 <div id="serviceButtons" class="serviceGrid"></div>
 <p id="servicePrompt" role="status"></p><button id="serviceStop">Cancel placement</button>
@@ -822,14 +1063,19 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="serviceGrid"><button id="rl-deck" aria-pressed="false">Balcony</button><button id="rl-draw" aria-pressed="false">Railing</button></div>
 <p id="rlPrompt" role="status"></p><button id="rlStop">Cancel</button>
 <small id="rlCount"></small><hr></div>
+<div id="structTools" hidden>
+<div class="serviceGrid"><button id="st-tool-column" aria-pressed="false">Column</button><button id="st-opening">Wall opening</button><button id="st-tool-surround" aria-pressed="false" style="grid-column:span 2">Window surround</button></div>
+<label style="margin-top:8px">On the drawings only</label>
+<div class="serviceGrid"><button id="st-tool-cladding" aria-pressed="false">Cladding</button><button id="st-tool-lines" aria-pressed="false">Line around</button><button id="st-tool-rects" aria-pressed="false">Box around</button><button id="st-tool-arcs" aria-pressed="false">Arc around</button></div>
+<p id="stPrompt" role="status"></p><button id="stFinish" hidden>Finish cladding</button><button id="stStop">Cancel</button>
+<small id="stCount"></small><hr></div>
 <div id="dimTools" hidden>
 <div class="rulerGrid" role="group" aria-label="Measure on plan">
 <button id="ruler-tape">Tape</button><button id="ruler-area">Area</button>
 <button id="ruler-across">Horizontal</button><button id="ruler-down">Vertical</button>
 <button id="ruler-between">Aligned dimension</button>
 <button id="ruler-note">Text note</button><button id="ruler-arrow">Note with arrow</button></div>
-<div id="rulerOptions"><label class="magnet"><input type="checkbox" id="rulerSnap" checked>Snap to plan</label>
-<select id="rulerUnits" aria-label="Display units"><option value="mm">mm</option><option value="m">m</option><option value="ft">ft / in</option></select></div>
+<div id="rulerOptions"><label class="magnet"><input type="checkbox" id="rulerSnap" checked>Snap to plan</label></div>
 <div id="rulerActions" class="rulerGrid" hidden>
 <div id="rulerPrompt"></div>
 <output id="rulerReadout" aria-live="polite"></output>
@@ -841,26 +1087,49 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div id="selection"></div><select id="objects" aria-label="Select an object"></select>
 <button id="pickSeveral" aria-pressed="false">Select several</button>
 <div id="fields"></div><hr>
-<div id="roomTools" hidden><button id="findRooms" style="width:100%">Find rooms</button>
+<div id="roomTools" hidden><button id="addRoom" style="width:100%">Add a room</button>
+<small style="display:block;margin:8px 0 14px">A square to drag and size, for a space that the walls do not close off.</small>
+<button id="findRooms" style="width:100%">Find rooms</button>
 <small style="display:block;margin-top:8px">Fits the rooms to the walls as they are now. Names stay.</small><hr></div>
 <div id="outlineTools" hidden>
 <label class="magnet"><input type="checkbox" id="follow" checked>Walls, rooms and dimensions follow</label>
 <label class="magnet"><input type="checkbox" id="square" checked>Keep square corners</label><hr></div>
-<div id="tools"><h2>Add to plan</h2>
-<select id="library" aria-label="Object type"></select>
-<div class="row"><button id="add">Add object</button></div>
-<hr><label class="magnet"><input type="checkbox" id="magnet" checked>Snap walls and doors</label><label class="magnet"><input type="checkbox" id="linkWalls" checked>Keep wall joints and room edges linked</label><hr></div>
+<h3>Plan settings</h3>
+<div id="snapping"><label class="magnet"><input type="checkbox" id="magnet" checked>Snap walls and doors</label><label class="magnet"><input type="checkbox" id="linkWalls" checked>Keep wall joints and room edges linked</label></div>
+<label data-units="keep">Move increment (mm)<select id="snap"><option>10</option><option selected>50</option><option>100</option><option>250</option><option value="1">Off</option></select></label>
+<div id="autosaveRow" hidden><label class="magnet"><input type="checkbox" id="autosave" checked>Save automatically</label></div>
 <div id="holds"><h2>Lock and hide</h2>
 <div class="hold"><span>Walls</span><button id="lock-structure" aria-label="Lock walls" aria-pressed="false">Lock</button><button id="hide-structure" aria-label="Hide walls" aria-pressed="false">Hide</button></div>
 <div class="hold"><span>Doors and windows</span><button id="lock-openings" aria-label="Lock doors and windows" aria-pressed="false">Lock</button><button id="hide-openings" aria-label="Hide doors and windows" aria-pressed="false">Hide</button></div>
 <div class="hold"><span>Furniture</span><button id="lock-furniture" aria-label="Lock furniture" aria-pressed="false">Lock</button><button id="hide-furniture" aria-label="Hide furniture" aria-pressed="false">Hide</button></div>
 <small>Locked things stay where they are when you click or drag a box. Hidden ones are only off the floor plan.</small><hr></div>
-<label>Move increment (mm)<select id="snap"><option>10</option><option selected>50</option><option>100</option><option>250</option><option value="1">Off</option></select></label>
-<details><summary>Editing tips</summary><p>Use the arrow keys to move a selection. Hold Shift for 1 mm steps. Escape cancels a drag or clears the selection.</p><p>For a revised drawing of this floor, choose Import and then Update this floor. Walls that did not change stay as they were, and furniture, rooms and finishes are kept. The line under the plan says what changed. Check doors, windows and room names by eye. One Undo takes it back.</p><p>Under Lock and hide, lock walls, doors and windows or furniture so that clicks and selection boxes pass over them, or hide them from the floor plan. Neither is saved.</p><p>Hold Shift and click objects to select several, or hold Shift and drag a box: to the right it takes what is inside, to the left also what it touches. Drag one to move them all.</p><p>With several selected, Rotate turns them a quarter about their middle. A right-click on the plan opens a menu for what is under the pointer. On a touch screen, choose Select several, tap the objects, then choose Done selecting.</p><p>Keys: Ctrl or ⌘ with D duplicates, C copies, X cuts, V pastes under the pointer, A selects everything on the floor, Z undoes. Delete or Backspace removes. R rotates, F fits the plan, + and − zoom, M measures.</p><p>To draw straight on the plan, choose Wall, Partition, Door or Window under Draw on plan, or press W, P, D or N. For a wall, tap each corner; Enter or a second tap on the last corner ends it, and Backspace takes a corner back. A door or window goes into the wall you point at. The tool stays until Escape.</p><p>Measurements in millimetres from the top left. Drag the round handles to lengthen, turn or bend a wall or partition. Use Floors, stairs &amp; lifts to edit staircases and Footprint to change the outside of the building. Drag doors near a wall to fit the opening. Hold Alt or Option to bypass snapping. Moving a wall carries openings fitted to its thickness. Use Rooms to resize each part of a room and Dimensions to edit separate drawing measurements.</p><p>To write on the plan, press T or choose Dimensions and then Text note, tap where the text goes and type it. Note with arrow first asks what the arrow points at. Drag a note to move it, and double-click it to change its words. Notes are drawn on the CAD sheet.</p><p>When a client sends back a review file, open Client comments and choose Load review. Each comment is pinned on the plan where the client put it. Tap a pin to read it, and tick a comment off when it is dealt with. The comments are kept in this browser, not in the plan.</p>
+<details><summary>Editing tips</summary><p>Use the arrow keys to move a selection. Hold Shift for 1 mm steps. Escape cancels a drag or clears the selection.</p><p>For a revised drawing of this floor, choose Import and then Update this floor. Walls that did not change stay as they were, and furniture, rooms and finishes are kept. The line under the plan says what changed. Check doors, windows and room names by eye. One Undo takes it back.</p><p>Under Lock and hide, lock walls, doors and windows or furniture so that clicks and selection boxes pass over them, or hide them from the floor plan. This computer remembers both for each project.</p><p>Hold Shift and click objects to select several, or hold Shift and drag a box: to the right it takes what is inside, to the left also what it touches. Drag one to move them all.</p><p>With several selected, Rotate turns them a quarter about their middle. A right-click on the plan opens a menu for what is under the pointer. On a touch screen, choose Select several, tap the objects, then choose Done selecting.</p><p>Keys: Ctrl or ⌘ with D duplicates, C copies, X cuts, V pastes under the pointer, A selects everything on the floor, Z undoes. Delete or Backspace removes. R rotates, F fits the plan, + and − zoom, M measures.</p><p>To draw straight on the plan, choose Wall, Partition, Door or Window under Draw on plan, or press W, P, D or N. For a wall, tap each corner; Enter or a second tap on the last corner ends it, and Backspace takes a corner back. A door or window goes into the wall you point at. The tool stays until Escape.</p><p>Measurements in millimetres from the top left. Drag the round handles to lengthen, turn or bend a wall or partition. Use Floors, stairs &amp; lifts to edit staircases and Footprint to change the outside of the building. Drag doors near a wall to fit the opening. Hold Alt or Option to bypass snapping. Moving a wall carries openings fitted to its thickness. Use Rooms to resize each part of a room and Dimensions to edit separate drawing measurements.</p><p>To write on the plan, press T or choose Dimensions and then Text note, tap where the text goes and type it. Note with arrow first asks what the arrow points at. Drag a note to move it, and double-click it to change its words. Notes are drawn on the CAD sheet.</p><p>When a client sends back a review file, open Client comments and choose Load review. Each comment is pinned on the plan where the client put it. Tap a pin to read it, and tick a comment off when it is dealt with. The comments are kept in this browser, not in the plan.</p>
 <p>Export a draft, then build with <code>--draft</code> to check walking routes and generate the finished tour.</p>
-</details></div></aside></main>
+</details>
+</aside></div></main>
 <div id="planMenu" role="menu" aria-label="Plan commands" hidden></div>
 <div id="dropShade" hidden>Drop a floor plan or 3D model</div>
+<dialog id="salesDialog" aria-labelledby="salesTitle">
+<h2 id="salesTitle">Sales plan</h2>
+<p>The sheet for your client, in colour. <b>Build files</b> makes it with these settings.</p>
+<label>Line under the name<input id="spSubtitle" maxlength="120" placeholder="Type B · Level 4"></label>
+<label>Sizes and areas<select id="spUnits"><option value="both">Metric and imperial</option><option value="metric">Metric only</option><option value="imperial">Imperial only</option></select></label>
+<p id="spSample"></p>
+<h3>North</h3>
+<label class="check"><input id="spNorthOn" type="checkbox"> Show a north arrow</label>
+<div id="spNorthRow"><svg id="spDial" viewBox="0 0 100 100" role="img" aria-label="Which way north is on the plan. Drag to turn"><circle cx="50" cy="50" r="34" fill="#fff" stroke="#1f1f1d" stroke-width="2"/><g id="spNeedle"><path d="M50 22L61 70L50 61Z" fill="#fff" stroke="#1f1f1d" stroke-width="2"/><path d="M50 22L39 70L50 61Z" fill="#1f1f1d" stroke="#1f1f1d" stroke-width="2"/><text x="50" y="12" text-anchor="middle" font-size="13" font-weight="700" fill="#1f1f1d">N</text></g></svg>
+<label>Degrees from the top of the plan, clockwise<input id="spNorth" type="number" min="0" max="359" step="any"></label></div>
+<h3>Key plan</h3>
+<label class="check"><input id="spKeyOn" type="checkbox"> Show the whole floor of the building, small, with this home marked</label>
+<div id="spKey">
+<div id="spTools"><button id="spDraw-floor" type="button" aria-pressed="false">Whole floor</button><button id="spDraw-unit" type="button" aria-pressed="false">This home</button><button id="spDraw-part" type="button" aria-pressed="false">Another part</button></div>
+<svg id="spBoard" tabindex="0" role="application" aria-label="Key plan"></svg>
+<p id="spPrompt" role="status"></p>
+<div id="spMore"><button id="spUndo" type="button">Undo</button><button id="spDelete" type="button">Delete</button><button id="spOwn" type="button">Use my outline</button></div>
+</div>
+<p id="spWrong" role="alert"></p>
+<div class="row"><button id="spCancel" type="button">Cancel</button><button id="spSave" type="button">Save settings</button></div>
+</dialog>
 <dialog id="costDialog" aria-labelledby="costTitle">
 <div id="costHead" aria-live="polite"><div><h2 id="costTitle">Project estimate</h2><strong id="costAmount"></strong></div>
 <div><div id="costStatus"></div><div id="costBalance"></div></div></div>
@@ -955,17 +1224,17 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <svg id="sketchMap" aria-label="Plan drawing area"><g id="sketchBase" opacity=".8" pointer-events="none"></g><g id="sketchInk"></g></svg>
 <p id="sketchNote" role="status"></p>
 <div class="row">
-<label>Grid (mm)<select id="sketchStep"><option>1</option><option>10</option><option selected>50</option><option>100</option><option>250</option></select></label>
-<div class="row" id="pointFields"><label>X<input type="number" id="pointX"></label><label>Y<input type="number" id="pointY"></label></div>
+<label data-units="keep">Grid (mm)<select id="sketchStep"><option>1</option><option>10</option><option selected>50</option><option>100</option><option>250</option></select></label>
+<div class="row" id="pointFields"><label>X<input type="number" data-mm id="pointX"></label><label>Y<input type="number" data-mm id="pointY"></label></div>
 <div class="row" id="sketchPartition">
 <label>Partition<select id="screenWidth"><option value="0">Glass</option><option value="100">100 mm solid</option><option value="150">150 mm solid</option></select></label>
-<label>Centre gap (mm)<input id="screenGap" type="number" min="0" step="50" value="0"></label></div>
+<label>Centre gap (mm)<input id="screenGap" type="number" data-mm min="0" step="50" value="0"></label></div>
 </div>
 <div id="sketchWalls">
-<div class="row"><label>Thickness (mm)<input id="draftWidth" type="number" min="20" max="2000" value="150"></label>
-<label>Height (mm)<input id="draftHeight" type="number" min="100"></label>
+<div class="row"><label>Thickness (mm)<input id="draftWidth" type="number" data-mm min="20" max="2000" value="150"></label>
+<label>Height (mm)<input id="draftHeight" type="number" data-mm min="100"></label>
 <label class="magnet"><input id="draftOrtho" type="checkbox" checked>Orthogonal</label></div>
-<div class="row"><label>Length (mm)<input id="draftLength" type="number" min="100" placeholder="2000"></label>
+<div class="row"><label>Length (mm)<input id="draftLength" type="number" data-mm min="100" placeholder="2000"></label>
 <label>Angle (° clockwise)<input id="draftAngle" type="number" value="0" step="any"></label>
 <button id="draftNext">Add segment</button><button id="draftClose">Close loop</button></div></div>
 <div id="sketchOutline"><p>Replaces this floor’s outline. Existing walls stay in place.</p>
@@ -983,15 +1252,15 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 </div>
 <p>For a photo, include every floor corner and a large rectangular reference such as a measured rug. Use a high angle and avoid wide-angle distortion. Zoom in to mark each corner exactly.</p>
 <div id="scanPhotoTools" hidden>
-<div class="row"><label>Reference width (mm)<input type="number" id="refWidth" placeholder="Edge 1–2"></label>
-<label>Depth (mm)<input type="number" id="refDepth" placeholder="Edge 2–3"></label></div>
+<div class="row"><label>Reference width (mm)<input type="number" data-mm id="refWidth" placeholder="Edge 1–2"></label>
+<label>Depth (mm)<input type="number" data-mm id="refDepth" placeholder="Edge 2–3"></label></div>
 <p id="scanHint" role="status"></p>
 <div id="scanView"><svg id="scanImage" aria-label="Mark the reference and floor corners"></svg></div>
 <div class="row"><button id="undoPoint">Undo last point</button><button id="scanZoom" aria-pressed="false">Zoom in</button></div></div>
 <div id="scanFields" hidden>
 <label>Room name<input id="scanName" maxlength="80" placeholder="Scanned room"></label>
-<div class="row"><label>Ceiling (mm)<input id="scanHeight" type="number" value="2700"></label>
-<label>Wall (mm)<input id="scanThickness" type="number" value="100"></label></div>
+<div class="row"><label>Ceiling (mm)<input id="scanHeight" type="number" data-mm value="2700"></label>
+<label>Wall (mm)<input id="scanThickness" type="number" data-mm value="100"></label></div>
 <div id="scanPreview" hidden><svg id="scanPlan" aria-label="Estimated wall lengths in millimetres"></svg></div>
 </div>
 <p id="scanMessage" role="status"></p>
@@ -1015,7 +1284,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><button id="pdfCrop" aria-pressed="false">Crop to the plan</button><button id="pdfWhole">Whole page</button></div>
 </div>
 <p id="pictureHelp">In Studio the scale is read from the sizes written on the drawing. Otherwise click both ends of a size that is written in the drawing and enter that size. Clicks go to the nearest line ends; hold Alt to place them freely. Then choose Detect. Without it, the picture is imported for tracing by hand, with no walls.</p>
-<div class="row"><label><span id="knownText">Width of the whole picture, margins included (mm)</span><input id="known" type="number" min="1" step="any" required></label>
+<div class="row"><label><span id="knownText">Width of the whole picture, margins included (mm)</span><input id="known" type="number" data-mm min="1" step="any" required></label>
 <button id="resetPoints">Use the whole width</button><button id="readSizes" hidden>Read written sizes</button></div>
 <div class="row" id="detectRow"><button id="detect">Detect walls, doors &amp; windows</button>
 <label>Ink threshold<select id="ink"><option value="90">Dark only</option><option value="155" selected>Standard</option><option value="210">Include faint lines</option></select></label></div>
@@ -1031,7 +1300,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <div class="row"><label>What to import<select id="cadMode"><option value="all">All layers</option><option value="one">Walls from one layer</option></select></label><label>Drawing units<select id="units"><option value="1">Millimetres</option><option value="10">Centimetres</option><option value="100">Decimetres</option><option value="1000">Metres</option><option value="25.4">Inches</option><option value="304.8">Feet</option></select></label></div>
 <div id="cadOne">
 <div class="row"><label>Wall layer<select id="cadLayer"></select></label><label>Closed outlines<select id="styleMode"><option value="line">Wall centrelines</option><option value="fill">Fill orthogonal outlines</option></select></label></div>
-<label>Line thickness (mm)<input id="thickness" type="number" min="1" max="2000" value="150" required></label>
+<label>Line thickness (mm)<input id="thickness" type="number" data-mm min="1" max="2000" value="150" required></label>
 <p>Imports straight LINE and LWPOLYLINE walls from one layer.<span id="cadOffline"> To read every layer with its doors, windows and rooms, open the project in local Studio: <code>python build.py PROJECT --studio</code>.</span></p>
 </div>
 </div>
@@ -1040,7 +1309,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 <details id="cadLayers"><summary>Layers in this drawing</summary><p>Change what a layer holds if it was read wrongly. The preview is read again.</p><div id="layerKinds"></div></details>
 </div>
 <label id="destinationField">Destination<select id="destination"><option value="new">New draft · one room, undo to restore current work</option><option value="current">Current floor · add walls or replace tracing image</option><option value="update">Update this floor · a revised drawing, keeping furniture, rooms and finishes</option></select></label>
-<div id="offsets" class="row" hidden><label>Left offset (mm)<input type="number" id="offsetX" required></label><label>Top offset (mm)<input type="number" id="offsetY" required></label></div>
+<div id="offsets" class="row" hidden><label>Left offset (mm)<input type="number" data-mm id="offsetX" required></label><label>Top offset (mm)<input type="number" data-mm id="offsetY" required></label></div>
 </div>
 <p id="importError" role="alert"></p>
 <div class="row"><button id="cancelImport">Cancel</button><button id="importNow" disabled>Import plan</button></div>

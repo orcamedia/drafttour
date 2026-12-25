@@ -39,8 +39,8 @@ function shaftArea(room){ // the part of a room that a lift takes, in square met
   },0);
 }
 const liftCross=([x,y,b,d])=>`M${x} ${y}H${b}V${d}H${x}ZL${b} ${d}M${b} ${y}L${x} ${d}`;
-const liftSymbols=()=>liftsOn().map(l=>`<g pointer-events="none">`+l.walls.flatMap(w=>cut(w,l.hole)).map(([x,y,b,d])=>`<rect x="${x}" y="${y}" width="${b-x}" height="${d-y}" fill="#516475"/>`).join('')+
-  `<path d="${liftCross(l.inner)}" stroke="#8fa3b0" stroke-width="18" fill="none"/></g>`).join('');
+const liftSymbols=()=>liftsOn().map(l=>`<g pointer-events="none">`+l.walls.flatMap(w=>cut(w,l.hole)).map(([x,y,b,d])=>`<rect x="${x}" y="${y}" width="${b-x}" height="${d-y}" fill="#5b554d"/>`).join('')+
+  `<path d="${liftCross(l.inner)}" stroke="#a39d94" stroke-width="18" fill="none"/></g>`).join('');
 
 function validateLift(l,before){ // before: the same lift as it is now, when it is changed
   const saved={floor,plan,M,obstacles,all};
@@ -54,7 +54,7 @@ function validateLift(l,before){ // before: the same lift as it is now, when it 
       const rings=[...M.stairs.map(s=>s.hole),...M.voids.map(v=>v.ring)];
       if(rings.some(q=>crossesFootprint(q,l.at)||insideRing(q,middle(l.at))||insideRing([[l.at[0],l.at[1]],[l.at[2],l.at[1]],[l.at[2],l.at[3]],[l.at[0],l.at[3]]],q[0]))) throw Error('The lift overlaps the stairs on '+name+'.');
       if(liftsOn().some(o=>overlaps(o.at,l.at))) throw Error('The lift overlaps another lift on '+name+'.');
-      const hit=records().find(r=>(['items','doors','windows'].includes(r.key)||r.key==='partitions'&&(!r.w||!r.h))&&!r.obj.walk_through&&!['rug'].includes(r.obj.type)&&overlaps([r.x,r.y,r.x+r.w,r.y+r.h],l.at));
+      const hit=records().find(r=>(['items','doors','windows'].includes(r.key)||r.key==='partitions'&&(!r.w||!r.h))&&!r.obj.walk_through&&!['rug','wall_light'].includes(r.obj.type)&&overlaps([r.x,r.y,r.x+r.w,r.y+r.h],l.at));
       if(hit) throw Error('Move '+hit.name+' out of the way of the lift on '+name+'.');
       obstacles=walkObstacles();
       if(!canStand(...l.front)) throw Error('Leave clear space in front of the lift on '+name+'.');

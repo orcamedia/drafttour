@@ -259,7 +259,7 @@ function setupCabinetry(){
   function planView(){ // the whole kitchen from above, with the run on screen marked
     const obj=built(),long_=isle()?+depth.value:+long.value,run={...obj,...rowOf(obj,+width.value,long_),w:+width.value,l:long_},q=cabinetLegs(run).find(q=>q.side===side);
     const [w,l]=q.turn%2?[q.l,q.w]:[q.w,q.l];
-    return '<svg aria-hidden="true" viewBox="'+[-run.w/2-40,-run.l/2-40,run.w+80,run.l+80].join(' ')+'" stroke="#446273" stroke-width="18"><path fill="#fff" d="'+cabinetOutline(run)+'"/><rect fill="#bfe0d6" x="'+(q.x-w/2)+'" y="'+(q.z-l/2)+'" width="'+w+'" height="'+l+'"/><path fill="none" d="'+cabinetPlan(run)+'"/></svg>';
+    return '<svg aria-hidden="true" viewBox="'+[-run.w/2-40,-run.l/2-40,run.w+80,run.l+80].join(' ')+'" stroke="#5b554d" stroke-width="18"><path fill="#fff" d="'+cabinetOutline(run)+'"/><rect fill="#e3cdbc" x="'+(q.x-w/2)+'" y="'+(q.z-l/2)+'" width="'+w+'" height="'+l+'"/><path fill="none" d="'+cabinetPlan(run)+'"/></svg>';
   }
   function built(){ // the settings of the plan that the designer decides
     const high=+top.value,run=bays=>{
@@ -354,7 +354,7 @@ function setupCabinetry(){
     const choices=(names,key)=>Object.fromEntries(Object.entries(names).filter(([name])=>!bath||name===key||
       !/hob|oven|dishwasher|fridge|tower|hood/.test(name)));
     list.innerHTML=bays.map((bay,i)=>[bay,i,cabinetBaseKey(bay),cabinetTopKey(bay)]).map(([{base,w,n,add},i,key,topKey])=>'<div><select aria-label="Base '+(i+1)+'" data-base="'+i+'">'+options(Object.fromEntries(Object.entries(choices(cabinetBases,key)).filter(fits)),key)+'</select>'+
-      '<input type="number" step="any" required aria-label="Width of unit '+(i+1)+' in mm" data-wide="'+i+'" value="'+w+'">'+
+      '<input type="number" data-mm step="any" required aria-label="Width of unit '+(i+1)+' in mm" data-wide="'+i+'" value="'+w+'">'+
       '<input type="number" step="1" min="1" placeholder="'+(cabinetInside(add)?'Open':'Auto')+'" aria-label="Doors or drawers of unit '+(i+1)+'" data-fronts="'+i+'" value="'+(n||'')+'"'+(split[base]?'':' disabled')+'>'+
       '<select'+(isle()?' style="visibility:hidden"':'')+' aria-label="Above '+(i+1)+'" data-top="'+i+'"'+(cabinetTall(base)||isle()?' disabled':'')+'>'+options(Object.fromEntries(Object.entries(choices(cabinetTops,topKey)).filter(([k])=>!k||k===topKey||(k==='wall_filler')===(base==='filler'))),topKey)+'</select>'+
       '<button type="button" data-left="'+i+'" aria-label="Move unit '+(i+1)+' left"'+(!i?' disabled':'')+'>←</button>'+

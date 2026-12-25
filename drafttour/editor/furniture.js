@@ -23,6 +23,7 @@ function planSize(name){
   return p?[s[0]-2*p[0],s[1],s[2]-p[1]]:s;
 }
 function hangAt(obj,w,h){
+  if(obj.type==='wall_light') return DATA.wallLights.usual.above_floor;
   const at=DATA.catalog[obj.model]?.hangs;
   if(at!=='ceiling') return at||0;
   const [a,tall,b]=planSize(obj.model);
@@ -35,20 +36,23 @@ function lampHeight(obj,w,h){
   const [a,tall,b]=planSize(obj.model);
   return at*(obj.height?obj.height/tall:Math.sqrt(w*h/a/b));
 }
-// The top of whatever stands at this point, up to 1600 mm, so a vase lands on the table and not inside it.
+// The top of whatever stands at this point, up to 1600 mm, so a vase lands on the table and not inside it, and a kettle on the worktop under the wall units.
 function topAt([x,y],except=-1){
   const T=THREE;
   const items=sceneObjects(false).items.filter((o,i)=>i!==except&&o.type!=='rug'&&!hangAt(o,o.w,o.l)&&Math.hypot(x-o.x,y-o.d)<=Math.hypot(o.w,o.l)/2);
   if(!items.length) return 0;
   const empty=Object.fromEntries(Object.keys(M).filter(k=>Array.isArray(M[k])&&k!=='outline').map(k=>[k,[]]));
   const built=buildScene(T,{...M,...empty,items:ownItems(items),slab:null}), parts=built.parts.map(p=>p.geo);
-  for(const {o,u,v} of built.panels){ // flat sheets, such as table tops
+  for(const {o,u,v} of built.panels){ // flat sheets, such as table tops. Each looks one way, as its corners turn
     const corners=[[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]].flatMap(([i,j])=>o.map((p,k)=>p+u[k]*i+v[k]*j));
     parts.push(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(corners,3)));
   }
   for(const {geo,matrix} of buildThings(T,{items,palette:M.palette},library)) parts.push(geo.clone().applyMatrix4(matrix));
   const ray=new T.Raycaster(new T.Vector3(x/1000,1.6,y/1000),new T.Vector3(0,-1,0)), skin=new T.MeshBasicMaterial({side:T.DoubleSide});
-  const hit=ray.intersectObjects(parts.map(g=>new T.Mesh(g,skin)))[0];
+  // Under a wall unit the look down starts inside it and first meets its underside, which is no place to stand: the worktop below is.
+  // So the first face that looks up counts.
+  const hits=ray.intersectObjects(parts.map(g=>new T.Mesh(g,skin)));
+  const hit=hits.find(h=>h.face.normal.y>0)||hits[0];
   for(const g of parts) g.dispose();
   return hit?Math.max(0,Math.round(hit.point.y*1000)):0;
 }
@@ -256,7 +260,7 @@ function showFurniture(open){
   $('properties').hidden=open;
   $('catalog').hidden=!open;
   $('browseFurniture').setAttribute('aria-expanded',String(open));
-  $('inspector').scrollTop=0;
+  panelTop();
   (open?$('closeCatalog'):$('browseFurniture')).focus({preventScroll:true});
 }
 const hideGhost=on=>$('pieceGhost').toggleAttribute('hidden',on); // an SVG has no .hidden

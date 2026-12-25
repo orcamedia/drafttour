@@ -98,6 +98,24 @@ class ModelTests(unittest.TestCase):
                 seat = next(p['pos'] for p in models.read(models.find(key, None))['prims'] if p.get('dye') == 'fabric')
                 self.assertAlmostEqual((seat['lo'][1] + seat['k'][1] * 65535) * 1000, 650, delta=3, msg=key)
 
+    def test_pantry(self):
+        """What stands on a worktop is small, lands on what is under it and is in nobody's way. The water stands on the floor."""
+        pantry = {n: e for n, e in models.LIBRARY.items() if e['group'] == 'Pantry'}
+        self.assertEqual(len(pantry), 14)
+        for n, e in pantry.items():
+            w, h, d = models.read(models.find(n, None))['size']
+            if n == 'water_dispenser':
+                self.assertEqual((e['type'], 'rests' in e), ('box', False))
+                self.assertTrue(1300 < h < 1400 and w < 350 and d < 400, (w, h, d))        # with its bottle on top
+            else:
+                self.assertEqual((e['type'], e.get('rests')), ('decor', True), n)
+                self.assertTrue(max(w, d) < 500 and 90 < h < 420, (n, w, h, d))            # it fits on a worktop of 600, under the wall units
+        self.assertEqual([round(v) for v in models.read(models.find('microwave', None))['size']], [480, 280, 384])
+        kettle = self.load(type='decor', model='electric_kettle', above_floor=900).items[0]
+        self.assertEqual((kettle.opts['above_floor'], kettle.solid), (900, False))
+        self.assertTrue(self.load(type='box', model='water_dispenser').items[0].solid)
+        self.assertEqual(self.load(type='box', model='water_dispenser').warnings, [])
+
     def test_library_lights(self):
         lamps = {k: v for k, v in models.LIBRARY.items() if v.get('lampWatts')}
         self.assertEqual(len(lamps), 58)

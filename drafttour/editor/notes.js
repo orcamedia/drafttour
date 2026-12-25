@@ -35,7 +35,7 @@ function noteLeader(note,text=note.text){
   const t=Math.min(dx?wide/Math.abs(dx):Infinity,dy?tall/Math.abs(dy):Infinity);
   return [[x+dx*t,y+dy*t],[u,v]];
 }
-function noteInk(note,color='#29465a',text=note.text){
+function noteInk(note,color='#1d1b19',text=note.text){
   const tall=noteTall(note), [x,y]=note.at, line=noteLeader(note,text);
   let svg='';
   if(line){
@@ -49,8 +49,8 @@ function noteInk(note,color='#29465a',text=note.text){
 const notesInk=()=>(plan.labels||[]).map(note=>noteInk(note)).join('');
 // On the Dimensions layer: the text as it is being typed, a box to take hold of, and a handle at the point of the arrow.
 function noteOverlay(o,active,px,handle){
-  const typed=active&&$('noteText')?.value, text=typed||o.note.text, color=active?'#007462':'#366388', [x,y,b,d]=noteBox(o.note,text);
-  return `<rect x="${x}" y="${y}" width="${b-x}" height="${d-y}" fill="${active?'#00ae9726':'transparent'}" stroke="${active?color:'none'}" stroke-width="${px*1.5}" style="cursor:move"><title>${escapeText(o.name)}</title></rect>`+
+  const typed=active&&$('noteText')?.value, text=typed||o.note.text, color=active?'#8a5236':'#6b635a', [x,y,b,d]=noteBox(o.note,text);
+  return `<rect x="${x}" y="${y}" width="${b-x}" height="${d-y}" fill="${active?'#b98a6c33':'transparent'}" stroke="${active?color:'none'}" stroke-width="${px*1.5}" style="cursor:move"><title>${escapeText(o.name)}</title></rect>`+
     noteInk(o.note,color,text)+(active&&o.note.to?handle(...o.note.to,'tip','move'):'');
 }
 function shiftNote(o,handle,dx,dy){ // the text moves and its arrow keeps pointing at the same place
@@ -121,7 +121,7 @@ function notePaint(){
     ink+='<path stroke="#ae4800" d="M'+(x-10*px)+' '+y+'h'+20*px+'M'+x+' '+(y-10*px)+'v'+20*px+'"/>';
     if(hover.hit) hint=hover.hit+' · '+hint;
   }
-  $('rulerInk').innerHTML='<g stroke="#00796b" fill="none" stroke-width="'+2*px+'">'+ink+'</g>';
+  $('rulerInk').innerHTML='<g stroke="#8a5236" fill="none" stroke-width="'+2*px+'">'+ink+'</g>';
   $('rulerPrompt').textContent='';
   $('rulerReadout').textContent=$('hint').textContent=hint;
 }

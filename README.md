@@ -133,7 +133,7 @@ give Claude a floor plan and ask for a 3D tour. Without Claude, write the projec
 ## Angled walls and several floors
 
 - **Angled walls:** give a wall as a `path` with a `thickness`, and the doors and windows in it as a `line`. Furniture
-  takes an `angle`, and a room with slanted sides a `shape`. A curved wall is a path with many points.
+  takes an `angle`, and a room with slanted sides a `shape`.
 - **Several floors:** list them under `floors`, lowest first, and add `stairs` (straight, L, U or spiral) or `lifts`. The tour gets a button
   for each floor. Visitors walk up the stairs, or tap them, and choose a floor in front of a
   lift. In VR, pointing at the stairs moves you to their other end, and pointing into a lift to its next floor.
@@ -158,6 +158,7 @@ walking routes work as before.
 - **Bedroom:** `single_bed`, `small_double_bed`, `queen_bed`, `double_bed`, `king_bed`, `nightstand`
 - **Storage:** `sideboard`, `drawer_chest`, `drawer_shelf`, `steel_shelf`, `cube_shelf`, `slim_shelf`, `wardrobe`
 - **Kitchen:** `base_unit`, `drawer_unit`, `sink_unit`, `oven_unit`, `dishwasher`, `washing_machine`, `tall_unit`, `tall_oven`, `fridge`, `wall_unit`, `cooker_hood`
+- **Pantry:** `coffee_machine`, `electric_kettle`, `white_kettle`, `kettle`, `teapot`, `toaster`, `microwave`, `air_fryer`, `rice_cooker`, `dish_rack`, `glass_holder`, `mugs`, `canisters`, `water_dispenser`
 - **Lighting:** `globe_pendant`, `ceiling_fan`, `desk_lamp`, `lagoon_wall_sconce`, `arc_vanity_light`, `reed_flush_ceiling_light`, `line_chandelier`
 - **Decor:** `wall_picture`, `arched_mirror`, `wall_aircon`, `photo_frame`, `books`, `slim_vase`, `wide_vase`, `wooden_bowl`, `basket`, `whale_statue`
 - **Plants:** `small_plant`, `leafy_plant`
@@ -205,6 +206,23 @@ do so at a time. In a headset, in the overview and beyond 6 m they are plain gre
 A `locker` is a row of steel lockers with a door about every 600 mm. It is 1800 mm tall, and a `shelf` 2100, until
 you give `height`. A post is a `box` with `height`, `above_floor` and `material`.
 
+A `wall_light` is a metal tube on the wall that lights the wall above it, below it and softly behind it. `at` is its place on
+the drawing, from the wall to its front: as wide as the tube, 30 to 200, and at least 15 deeper. Over wall panels, start at the wall
+as well, not at the panel. In Studio, choose wall light under Add to plan. It never stands in the way of walking.
+
+```yaml
+items:
+  - type: wall_light
+    at: [570, 150, 630, 260]      # a tube 60 thick, 110 out from the wall
+    height: 650                   # its length, 150 to 2400
+    above_floor: 1250             # its lower end
+    metal: brass                  # or black, chrome
+    shine: around                 # up, down and behind. Or both (up and down), up, down
+    tone: warm                    # or neutral, cool
+```
+
+Everything but `at` may be left out: these are the usual values. See the [example](examples/wall-lights.yaml).
+
 **Small things** use `type: decor`. They show in the tour, stay off the drawing and are never in the way of walking. Pendants and
 fans hang from the ceiling, and pictures, mirrors, wall units and the air conditioner `wall_aircon` on the wall, at a height you can change with `above_floor`. For something
 on a table, `above_floor` is the height of the table. The editor fills that in when you drop it there:
@@ -225,6 +243,16 @@ second row on the wall, for wall units and the cooker hood. A number leaves a ga
 
 The units are 600 wide (`fridge` and `wardrobe` 900) and are stretched a little to fill the place; the build warns you when that is too much. The drawing shows
 the sink, the hob and the tall units.
+
+**What stands on the worktop** is in the Pantry group: a coffee machine, an electric kettle in steel or in white and one for
+the hob, a teapot, a toaster, a microwave, an air fryer, a rice cooker, a dish rack with plates in it, a rack with glasses, mugs
+on a tray and jars. They are small things, so give each the height of the worktop it stands on, 900 for these units. `face` turns its front. The editor does
+both when you drop one on a worktop, a table or a shelf. `water_dispenser` stands on the floor:
+
+    items:
+      - {type: decor, at: [3400, 520], above_floor: 900, face: down, model: coffee_machine}
+      - {type: decor, at: [4700, 480], above_floor: 900, face: down, model: dish_rack}
+      - {type: box, at: [6300, 450], face: down, model: water_dispenser}
 
 **Cabinets with a size of their own.** Write a unit as `{unit: ..., width: ...}` instead of only its name:
 
@@ -428,7 +456,7 @@ windows:
 | `opens` | What a pane does: `fixed`, `left`, `right`, `top` or `bottom` (the side its hinges are on), `slide_left`, `slide_right` or `louvre`. One word for all, a list with one for each column of the highest row, or a list for each row |
 | `opens_in` | `true` when panes turn into the room. Otherwise they turn outwards |
 | `frame`, `frame_width` | The colour of the frame, and its width in mm: 45 unless you say otherwise |
-| `glass` | `clear`, `frosted` or `tinted` |
+| `glass` | `clear`, `frosted` or `tinted`, or `none` for an opening without glass and frame |
 
 Left and right are as you see the window from inside the room. With a room on both sides, or none, `inside` says which side is inside: `up`,
 `down`, `left` or `right` on the plan. The floor plan shows where panes turn and slide to, on a layer of their own, `A-SASH`.
@@ -436,6 +464,64 @@ In Studio, select a window for its sill and top height, and choose **My own desi
 See [a room with several](examples/windows-and-doors.yaml).
 
 A DXF that is read back has the windows and doors, but not their panes, number of panels or heights: set those again.
+
+### An opening with a sill
+
+`glass: none` makes a window an opening in the wall with nothing in it, such as a serving hatch. Give it a `sill` and a `head`, and an `arch` when you like:
+
+```yaml
+windows:
+  - {at: [4400, 2000, 4550, 3400], sill: 1000, head: 2100, glass: none}
+```
+
+In Studio, choose **Opening** under **Draw** on the tool rail and tap a wall. For a window that is there, choose **No glass, only an opening** under **Panes**.
+
+## Structure and surroundings
+
+```yaml
+columns:                                        # the middle, then the width and the depth. One size alone is a square
+  - [2500, 3000, 300]
+hoods:                                          # a frame around a window that stands out from the wall. sill and head are its bottom and top
+  - {at: [540, -200, 1960, 150], sill: 840, head: 2160}
+cladding:                                       # the corners of each piece
+  - [[3000, 6000], [4800, 6000], [4800, 6120], [3000, 6120]]
+context:                                        # what lies around the building: a road, a neighbour, a tree
+  lines: [[-900, -600, -900, 6900]]
+  rects: [[9300, 1000, 9900, 2600]]
+  arcs: [[-900, 3000, 700, 0, 90]]              # the middle, the radius, and from which angle to which, counter-clockwise
+```
+
+Columns and surrounds stand in the 3D view and in the tour, and nobody walks through a column. A surround does not cut the wall. Cladding and
+the surroundings are on the drawings only, on the layers `A-EXT-FEATURE` and `A-CONTEXT`.
+
+In Studio, choose **Structure** under **Edit** on the tool rail:
+
+- **Column:** tap where its middle goes. The tool stays for the next column, with the size of the last one, until Escape.
+- **Wall opening:** the same tool as **Opening**.
+- **Window surround:** tap a window. The frame stands 200 mm out on the outside. Type its **Bottom** and **Top**.
+- **Cladding:** tap its corners, and the first one again to finish. Drag a small dot between two corners to add one.
+- **Line, Box and Arc around:** for what lies around the building. For an arc, tap the middle of its circle, then its two ends.
+
+Select a shape to drag it, drag its handles, type its place and size, duplicate it or delete it. Points snap to corners and edges of the plan; hold Alt to stop that.
+
+## Curved walls
+
+`bow` makes a wall with a path of two points part of a circle:
+
+```yaml
+walls:
+  - {path: [[4500, 75], [4500, 4000]], thickness: 120, bow: 900}
+```
+
+`bow` is how far the middle of the wall stands out from the straight line between its ends, in mm: at least 10, and at most half of its length,
+which is half a circle. It stands out to the right as you go from the first point to the second. With a number less than 0 it stands out to the left.
+
+Write the rooms beside it as if the wall were straight. Their edges, their areas and the finishes on the wall then follow the curve: paint, tiles,
+wallpaper, wood, slats, reeded panels and wall panels, on both sides. A few things stay straight: the outer walls of the building, a `glow` on a wall
+finish, and doors and windows. For a door beside a curve, end the curved wall there and go on with a straight one.
+
+In Studio, select a wall inside the building and choose **Curve this wall**. Drag the handle in its middle, or type **Curve depth** or **Radius**.
+**Other side** turns the curve over and **Straighten** takes it away. See [a room with a curved wall](examples/curved-wall.yaml).
 
 ## Arches and passages
 
@@ -669,10 +755,34 @@ chosen increment. Hold Shift for 1 mm steps. Escape cancels a drag or clears the
 Use **3D model** to orbit the cutaway with door openings and low walls.
 The cutaway leaves the ceiling open to show how sunlight moves across the floor.
 
+The editor is laid out like a drawing program, around the plan:
+
+- The **tool rail** at the left edge holds what the pointer does: under **Edit**, the kind of thing to work on (objects,
+  rooms, dimensions, the footprint, services, wall finishes, balconies, structure); under **Draw**, the wall, partition,
+  door, window and opening tools; and **Measure**. Point at a tool for what it does and its key.
+- The **panel** beside it holds what can be added, in four groups: **Build**, **Furnish**, **Style** and **Project**. The
+  furniture library, materials, lighting and floors open in its place, beside the plan. The button at the left of the
+  bar above the plan puts the panel away for more room to draw.
+- The **inspector** at the right shows what is selected, with its position, size and actions at the top, and under them
+  the plan's settings: snapping, the move increment, and locking and hiding.
+- Above the plan are the floor, the view (**Floor plan**, **3D model**, **Walk**), Undo and Redo. Under it are the hint
+  for the tool in hand, the units and the zoom.
+
+In a narrower window the panel and the inspector share one column at the right. On a phone the plan is on top, the tool
+rail runs across under it, and the inspector and the panel follow. In a low window the tools on the rail draw closer, and
+lower still they show their pictures alone; point at one for its name.
+
+The editor is close to black and white, on the tour's warm black and paper, in a light and a dark mode. What is chosen or
+pressed is ink, not a colour; walnut is kept for the logo in the bar at the top, for what is selected on the plan and for
+the ring that shows where the keyboard is. The editor follows the computer; **Dark** or **Light** at the foot of the tool rail changes it, and the choice
+is kept for the next visit, also on the Projects, Library and sign-in screens. The drawing board stays paper in both modes: a plan is drawn in ink. The colours are tokens at
+the top of each page's stylesheet, each with a light and a dark value. After adding styles with plain colours,
+`python tools/retone.py drafttour/editor/index.html` moves them onto the tokens; it takes `home.html`, `library.html` and `login.html` as well.
+
 To work on several objects at once, hold Shift and click each one, or hold Shift and drag a box over open floor: drawn to
 the right it takes what lies inside it, drawn to the left also what it touches. Ctrl+A selects everything on the floor.
 Drag one of them, or use the arrow keys, to move them all. Doors and windows in a wall that moves go along. Rooms stay
-where they are: choose **Find rooms** afterwards. In the sidebar, line them up on a side or on their middle, or space three
+where they are: choose **Find rooms** afterwards. In the inspector, line them up on a side or on their middle, or space three
 or more evenly between the first and the last. **Rotate**, or R, turns them a quarter about their middle, each keeping its
 place among the others; four turns end where they began. A plain click selects one object again.
 
@@ -688,11 +798,12 @@ repeat the same step: that makes a row of desks. Ctrl+C, Ctrl+X and Ctrl+V copy,
 another floor. Delete or Backspace removes the selection. Other keys on the floor plan: R rotates the selected furniture
 or door, F fits the plan, + and − zoom, M measures, and W, P, D and N draw a wall, partition, door or window. On a Mac, ⌘ works as Ctrl.
 
-Under **Lock and hide** in the sidebar, **Lock** keeps walls, doors and windows, or furniture from being selected: clicks,
+Under **Lock and hide** in the inspector, **Lock** keeps walls, doors and windows, or furniture from being selected: clicks,
 selection boxes and Ctrl+A pass over them, and they look faded. Lock the walls to drag a box over a room's furniture
 without taking the walls along. A locked door or window still moves with its wall. **Hide** takes a kind off the floor
 plan, in every layer, to see the rest more clearly. The 3D model, the walkthrough and the tour still show it. Adding
-something of a locked or hidden kind unlocks and shows that kind again. Neither setting is saved with the plan.
+something of a locked or hidden kind unlocks and shows that kind again. This computer remembers both for each project.
+They are not part of the plan, so another person sees everything.
 
 A building with several floors has a floor menu.
 
@@ -717,9 +828,35 @@ level of the YAML file. Other layouts sit under `design_options.alternatives`. I
 are shared across the project. Build, render and generate tours from the active option.
 Share the tour when you want clients to see only that layout.
 
+### Ids of walls, doors and windows
+
+Each wall, door and window has an `id`, such as `door-4k9x2m`. It is the object's name for as long as it is in the plan.
+Moving it, changing the order of the list, undo and redo, saving and opening again all leave it as it is. A copy gets an id
+of its own. When a wall is split, the first part keeps the wall's id and the second gets a new one. When two walls are
+joined, the id of the selected one stays. A design option made with **Duplicate & edit** has the same objects under the
+same ids, so one door can be found in every option. Rooms, furniture and the other kinds have no ids yet.
+
+A plan without ids gets them when the editor opens it. They are written when you save or export, not before, and from then
+on they stay. Ids change nothing in what is built: the tour of a plan with ids is the same file, byte for byte.
+
+    schema: 2
+    walls:
+      - {at: [0, 0, 8000, 150], id: wall-7h6id6}
+      - {path: [[4950, 150], [4950, 5850]], thickness: 100, bow: -900, id: wall-umfg3d}
+    doors:
+      - {at: [4900, 1200, 5000, 1900], swing: right, hinge: top, id: front-door}
+
+A straight wall with an id is written with `at`, its rectangle. Without an id it stays a list of four numbers, and both read
+the same. In a plan you write by hand, ids are optional and you can choose your own: 1 to 40 lower-case letters, digits, `-`
+or `_`, starting with a letter or a digit. If two objects have the same id, as after copying a line, the second counts as a
+copy without an id of its own. The build says which one, and Studio gives it an id when it saves.
+
+`schema` is the version of the plan's format. A plan without it is version 1 and opens as before. Version 2 has ids. A plan
+saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it.
+
 ### Draw straight on the plan
 
-Under **Draw on plan** at the top of the sidebar, choose **Wall**, **Partition**, **Door** or **Window**, or press W, P, D
+Under **Draw** on the tool rail, choose **Wall**, **Partition**, **Door** or **Window**, or press W, P, D
 or N on the floor plan. The tool stays in the hand, so one door follows another. Escape, **Done drawing** or the same
 button again puts it down.
 
@@ -727,19 +864,19 @@ button again puts it down.
   off for walls at an angle, or hold Shift to keep one corner straight. Enter, a right-click or a second tap on the last
   corner ends the wall, and tapping the first corner again closes a room. Backspace takes the last corner back. A corner
   near a wall takes the middle line of that wall, so the two are joined; hold Alt to leave the walls out of it. The walls
-  are added in one step for Undo, as boxes like the other walls of a plan, with whole corners. Set the thickness beside
-  the tools.
+  are added in one step for Undo, as boxes like the other walls of a plan, with whole corners. Set the thickness in
+  the inspector.
 - **Door** and **Window**: point at a wall and tap. The opening is fitted into that wall, beside other openings where it
-  has to be, at the width set beside the tools. A door opens to the side of the wall the pointer is on, and also fits in
-  a partition. Use **Other side** and **Other end** in the sidebar afterwards.
-- **Partition**: tap its two ends. Choose glass or a solid thickness beside the tools.
+  has to be, at the width set in the inspector. A door opens to the side of the wall the pointer is on, and also fits in
+  a partition. Use **Other side** and **Other end** in the inspector afterwards.
+- **Partition**: tap its two ends. Choose glass or a solid thickness in the inspector.
 
 A wall has to stay inside the building and cannot run along another wall. Rooms are not changed: choose **Find rooms**
 under Rooms when the walls are drawn.
 
 ### Draw on an imported plan
 
-The **Draw in a window** controls under them open the current floor
+The **Draw in a window** controls, under **Build** in the panel, open the current floor
 with its reference image and objects, for drawing by lengths and angles, for a wall lower than the ceiling, a partition
 with a gap, the outer footprint and stairs. Tap to place points. Drag a point to
 adjust it or select it and enter X and Y in millimetres. The grid sets the
@@ -831,7 +968,7 @@ and **Other end** turn it around.
 Drag a door near a wall to match its thickness and direction while keeping the clear opening width.
 A door can also move onto a wall at an angle, and back. Amber guides indicate a snap. Existing doors and windows block automatic placement.
 Without a guide, the door moves freely. Hold Alt or Option while dragging to bypass snapping,
-or switch it off in the sidebar. Arrow keys and numeric fields always use exact moves.
+or switch it off in the inspector. Arrow keys and numeric fields always use exact moves.
 
 Moving a wall carries doors and windows that fit within its length and match both wall faces.
 Resizing a wall leaves the openings in place. Check the swing and the YAML `outside` flag
@@ -869,7 +1006,7 @@ before relying on them.
 
 ### Design assistant
 
-Open **Design assistant** in the editor sidebar. Write a request, choose
+Open **Design assistant** in the editor's panel. Write a request, choose
 **Preview edits** and check the scope, swatches and any green furniture footprints.
 **Apply edits** changes the draft. Undo reverses the entire request in one step.
 Cancel or change the text to discard a preview.
@@ -937,7 +1074,7 @@ are planning guidance, not the building rules of your country.
 
 ### Auto-furnish a room
 
-Open **Auto-furnish room** in the sidebar. Select a room on the current floor and
+Open **Auto-furnish room** in the panel. Select a room on the current floor and
 check its suggested use (bedroom, lounge, dining, study, kitchen or reading).
 **Next option** cycles through up to six layouts. Green pieces are additions.
 **Apply layout** adds them as editable 3D furniture. **Undo** removes the set
@@ -957,7 +1094,7 @@ room first. The search does not know about plumbing or power points.
 
 ### Place 3D furniture
 
-Open **3D furniture** in the sidebar. Choose **Originals** for 368 models: 46 kinds
+Open **3D furniture** in the panel. Choose **Originals** for 368 models: 46 kinds
 of furniture in 11 categories, each kind in all eight styles. Try searching for `tropical lounger`,
 or combine **Outdoor** and **Luxury resort**. **All** includes the existing library
 and imported models. **Reset** clears the filters. See the furnished
@@ -1153,8 +1290,13 @@ A wardrobe is as wide, deep and high as you write, from 300 to 4000 wide. It has
 250 to 750 wide, with long handles where two doors meet, and stands on a plinth. Set the plinth to zero for doors
 down to the floor.
 
+**TV cabinet with round ends** is a low cabinet whose two front corners are round, with plain fronts and a stone top that
+follows the curve. It is 600 to 6000 wide and 200 to 1200 high. Lift it off the floor to hang it on the wall, and it can have
+a strip of light underneath. A thin band of brass or black stands between the fronts and the top, or none. The drawing shows
+its real outline. The [example](examples/round-cabinet.yaml) has one under a television and one on the floor.
+
 The footprint in `at` supplies width and depth. For a piece facing left or right these
-axes swap. Save or export YAML to keep the settings. Here are three examples under `items`.
+axes swap. Save or export YAML to keep the settings. Here are four examples under `items`.
 
 ```yaml
 items:
@@ -1173,12 +1315,28 @@ items:
     height: 2200
     material: oak
     parametric: {panel: 18, columns: 3, feet: 70}
+  - type: cabinet                 # round ends: a cabinet that names its fronts
+    at: [1000, 150, 5000, 600]
+    height: 420
+    above_floor: 180              # light needs 40 or more
+    parametric: {fronts: 6, radius: 180, top: 40, light: true}      # and color, top_color, strip: brass, black or none
 ```
 
-Choose `oak`, `oakD`, `white` or `char`. The same geometry is generated for the editor,
+Choose `oak`, `oakD`, `white` or `char`. A cabinet with round ends has colours instead. The same geometry is generated for the editor,
 tour, lighting bake and still renderer. No model file is required. These are visual
 layouts with fixed fronts. Check actual construction, room clearances and sloped
 ceilings separately.
+
+### Make a TV wall
+
+**TV wall**, under **Furnish** in the panel, makes a whole television wall in one go: paint, a reeded panel with a round corner on each
+side, a cabinet with round ends, the television, wall lights, and a vase and a bowl. Choose the room and the wall, then set the widths,
+the size of the television, the colours and which pieces you want. The picture shows the wall as you look at it. It goes on any
+straight wall with 2400 mm or more free of doors and windows. In a room of one rectangle it can add an LED ceiling with spots over the wall.
+Lights that Studio placed by itself in that room make way for them, and lights you placed stay.
+
+Open **TV wall** again on the same wall to resize it or change its colours. Every piece is an ordinary one, so you can also select
+it and change it on its own. One Undo takes the whole wall away. The [example](examples/tv-wall.yaml) shows what it writes.
 
 ### Price furniture and estimate project costs
 
@@ -1205,7 +1363,7 @@ gets another size needs a new price.
   each placement. The item's centre determines its room. The CSV uses the
   current form, including edits you have yet to apply.
 - Choose **Apply prices**, then save in Studio or export YAML. Undo restores
-  the previous price book. The sidebar updates when you add or remove furniture.
+  the previous price book. The panel updates when you add or remove furniture.
 
 [Sample pricing](examples/furniture-pricing.yaml) contains illustrative amounts
 for the starter project. Copy its top-level `pricing` section into a plan to try
@@ -1238,7 +1396,7 @@ finishes or lighting after applying a style. Drafts store ordinary `finishes`,
 
 ### Edit surface materials
 
-Open **Materials & styles** in the sidebar. Choose **Floor**, **Walls** or **Ceiling** and tap
+Open **Materials & styles** in the panel. Choose **Floor**, **Walls** or **Ceiling** and tap
 a swatch, or drag a swatch onto a surface in the 3D cutaway or walkthrough. Choosing
 **Ceiling** opens the walkthrough. Drag the view down to look up.
 
@@ -1294,6 +1452,11 @@ wall_finishes:
 - Tiles are square. `pattern: handmade` makes them tall and narrow, about 60 by 250 mm, with a glaze that differs a little from tile to tile.
 - `glow: true` makes the finish a board that stands 45 mm off the wall, with a strip of light behind its two ends.
   It needs a line. The light on the wall beside it shows in a tour with baked light.
+- `corners` makes corners round: `top_left`, `top_right`, `bottom_left`, `bottom_right`, one or a list, as you look at the wall from the
+  room. `radius` is their radius in mm, 200 unless you say otherwise. A board that is too small takes as much as fits, so a large radius with both
+  corners at the top makes an arch. `edge: brass`, `black` or `steel` puts a thin strip of metal along the curves and the free sides.
+  Both make the finish a board 30 mm thick, and what is on the wall behind it shows at its round corners. They need a line.
+  `panels` cannot have round corners. See the [rounded wall panels](examples/rounded-panels.yaml).
 - A wall that stands free in its room has two faces in that room. Add `face: up`, `down`, `left` or `right` to say
   which way the finished face looks.
 
@@ -1310,7 +1473,7 @@ In the editor, choose **Wall finishes** beside **Services**:
 - **One wall** puts a finish on the wall you tap from inside its room, from end to end. Drag an end along the wall, or the
   whole of it, to cover part of the wall. **Whole wall** takes it back to both ends.
 - **Whole room** finishes every wall of the room you tap.
-- The panel sets the finish, its pattern and colour, the two heights and the light behind its ends. A new finish starts as
+- The panel sets the finish, its pattern and colour, the two heights, the round corners, the edge and the light behind its ends. A new finish starts as
   the kind you chose last. **Show on top** moves a finish to the end of the list, where it covers the others.
 - Each finish is a band beside its wall, in its own colour and with its mark. The finishes of one room stand in their
   order, the later ones further into the room. **3D model** and **Walk** show them as the tour will.
@@ -1459,7 +1622,7 @@ The finished tour has **Day** and **Night** buttons, also while walking.
 
 ### Render still images and 360° panoramas
 
-Open the project in Studio and choose **Renders & 360°** in the sidebar.
+Open the project in Studio and choose **Renders & 360°** in the panel.
 
     .venv/bin/python build.py lagoon-apartment --studio
 
@@ -1555,12 +1718,20 @@ or run one of these commands. Leave the terminal open while editing. Press Ctrl+
 The start screen lists your projects. To start a new one, type a name, or drop a DXF, DWG, PDF or a picture of a plan there and check the
 import that opens. Without a drawing you begin with an empty room.
 
-**Save** (Cmd+S or Ctrl+S) checks the plan and writes it to `plan.yaml` in the project folder:
+Studio saves by itself, two seconds after your last change, and at once when you go to another tab or back to the projects.
+The button at the top says **Saved**. If a plan cannot be saved, it says **Not saved** and the line under the plan says why;
+choose the button to try again or to decide. To save only when you choose, turn off **Save automatically** under
+**Plan settings**. This computer remembers the choice. An example, a project somebody else is editing and an editor opened
+from disk do not save by themselves, and the browser still warns before you leave one with changes.
+
+**Save** (Cmd+S or Ctrl+S) does it now. Saving checks the plan and writes it to `plan.yaml` in the project folder:
 
 - Comments stay with every setting you did not change. Comments inside a changed list, such as `walls`, are lost. In a plan
   with several floors, `floors` counts as one setting.
-- The version before each save goes into `backups/` in the project folder. The first one and the last 20 are kept.
-  To go back to one, copy it over `plan.yaml` and reload the page.
+- The version before each save goes into `backups/` in the project folder. The first one and the last 20 are kept. While
+  Studio saves by itself, one version every ten minutes goes there, and always the last one you saved yourself.
+  **Earlier versions**, under **Project** in the panel, lists them with the time, a small picture and what is different now.
+  **Go back to this** makes one the plan again, and the plan you had goes into the list, so you can return to it.
 - If `plan.yaml` was changed elsewhere in the meantime, Studio asks before replacing it.
 - The examples are never changed: saving one makes a new project. The same goes for a folder whose name starts with `_`,
   such as a template of your own. Its logo, pictures and 3D models are copied along.
@@ -1572,9 +1743,10 @@ tour, client packet and review tour. It lists what is worth checking and lets yo
 `build.py acme-house --packet --review`, and uses realistic light if it was baked for this layout. If a build fails, the files from
 the last one stay as they were. Files you no longer need, such as the sheet of a floor you renamed, are not removed.
 
-**Project details** in the sidebar changes the project's name, the date on the drawings, the notes, and the firm shown on this project.
+**Project details** in the panel changes the project's name, the date on the drawings, the notes, and the firm shown on this project.
 
-Studio listens only on the local machine. For publishing, sign in with GitHub CLI
+Studio listens only on the local machine, at `http://127.0.0.1:28473` when that address is free. It is the same each time, so your
+browser remembers the theme, the units and your saved materials. For publishing, sign in with GitHub CLI
 (`gh auth login`) and name the repository when you start Studio:
 
     .venv/bin/python build.py --studio --pages-repo OWNER/REPOSITORY
@@ -1648,7 +1820,7 @@ choose **New draft**. A drawing with all its layers at once makes a new plan and
   explains it, when it ends on two faces about that far apart; nothing is fitted to it. A size inside a room only
   counts when a wall stands where it ends. For an existing
   floor set the left and top offsets to align the image. Pick pairs of wall endpoints on the
-  plan to trace. Change the thickness in the sidebar and press Escape to finish.
+  plan to trace. Change the thickness under **Tracing image** in the panel and press Escape to finish.
   Then, in a new draft, choose **Fit plan to walls** to cut off the empty part of the image.
   A new draft takes the footprint of its walls: an L or a U shape gets that outline, not the box around it.
   Gaps under a metre in the outside wall are closed, and lines that stick out from the walls are left off.
@@ -1719,16 +1891,20 @@ Choose **Walk** to keep the editable plan and an eye-level view open together. D
 shows your position and direction. Use **Go to room** to jump to a room, or choose **Set position**
 and click clear floor on the plan. Press Escape to cancel placement.
 
+**Use this view** keeps what is on screen. **As the tour's stop in this room** makes the tour stop where you stand in
+the room you are in, facing what you face. **For the picture of this room** puts the camera of its rendered picture
+there. **As the start of the tour** is where a visitor begins, on the first floor.
+
 Edits, undo and redo update the preview. If an edit blocks the camera, the editor looks for a
 nearby clear spot, preferring the same room. Walking respects the outline, internal openings,
 columns, partitions, windows and solid furniture. The preview uses live lighting and continuous
 collision checks. The exported tour uses its own navigation grid. Camera movements leave the YAML
-start position unchanged.
+start position unchanged, unless you choose **Use this view**.
 Walk shows one floor at a time: change floor with the floor menu, or with **Go upstairs** and **Go downstairs** beside the stairs, or **Take the lift** at a lift. Choose **Floor plan** to return to the full drawing.
 
 ### Edit room boundaries and dimensions
 
-Choose **Rooms** and select a room on the drawing or in the sidebar. Drag its body to move it,
+Choose **Rooms** and select a room on the drawing or in the inspector. Drag its body to move it,
 or drag an edge or corner handle to resize. You can also enter the left and top coordinates,
 width and depth in millimetres. **Add part** adds another rectangle to the selected room.
 
@@ -1741,6 +1917,23 @@ once. The editor updates existing size labels and preserves the `~` marker on ap
 
 A room drawn with `shape` has a handle on each corner. It cannot get extra parts.
 
+Four buttons above the fields of a selected room choose what you set, and what the plan shows of every room.
+**Shape** is all of the above.
+
+- **Label** is the name on the CAD drawing and the sales plan. The plan shows each name as large as the sheet draws it.
+  Drag the name of the selected room to move it, write it another way under **Written as**, set the **Height of the
+  letters**, or clear **Name on the drawing** to leave this room without one.
+- **Tour** shows the stops of the tour as numbered dots, each with the way it faces. Drag the dot of the selected room
+  to where the tour stops, and the ring to what it faces. **Stop in the tour** moves the room in the visiting order
+  or takes it out, so that the tour passes it by. **Brightness** shows a dark room brighter: 1 is as the other rooms.
+- **Picture** is the camera of the room's rendered picture, which is placed for you. Tick **Place the camera myself**
+  to drag it and the point it faces; the shaded part is what the lens takes in. **Camera height** and **Lens** can be
+  set either way.
+
+**Add a room** puts a square on the floor that is on screen, to drag and to size: for a space that the walls do not
+close off, as a dining corner in a living room. **Delete room** takes the selected room off the plan. The tour then
+passes it by and the finishes on its walls go with it. What stands in it stays.
+
 After moving, adding or removing walls, choose **Find rooms** to fit the rooms of this floor to them. Each room stays with
 the space most like it and keeps its name and settings. A new space with a door, or one cut off from a room, becomes
 Room 1, Room 2 and so on. Rooms that share an open space keep the line between them, also where a wall between them
@@ -1750,9 +1943,21 @@ new, or were left as they were. **Undo** takes it back.
 Room boundaries define floor regions. Walls, openings and independently annotated measurements
 stay in place. Check for overlaps with adjoining rooms and walls after moving a boundary.
 
+### Feet and inches
+
+Choose **ft / in** under **Units**, below the plan. Every field that takes a length then shows feet and inches, and so do
+the sizes on the plan and the messages. The browser remembers the choice. **m** does the same in metres.
+
+Type a length as you would write it: `5' 8 1/2"`, `5'8.5"`, `5 ft 8 in` or `3/4"`. A number alone is in inches, so `36`
+is three feet. You can always give another unit: `900 mm`, `90 cm` or `2.4 m`. The up and down arrows step by an inch,
+and by a foot with Shift.
+
+The plan itself stays in mm, and a size that you do not edit is not changed. Fields show the nearest 1/16". The CAD sheet
+and the tour give both units whatever you choose here. **Move increment** and the drawing grid stay in mm.
+
 ### Measure and place dimensions
 
-Choose **Measure** in the toolbar and tap two points. **Tape** shows the
+Choose **Measure** on the tool rail and tap two points. **Tape** shows the
 distance, changes in X and Y, and the angle clockwise from the right.
 Tap again to start a new reading. Choose **Place line** and tap where the
 label should go to save the measurement as an aligned dimension.
@@ -1767,13 +1972,13 @@ Under **Dimensions** you can also choose a tool directly.
   **Undo point** removes the last corner. **Clear** or Escape ends the tool.
 - **Snap to plan** picks nearby corners and edges. Hold Alt to bypass it
   or Shift to keep a segment horizontal or vertical. The move increment
-  controls grid rounding. Choose mm, m or ft / in for the display. Area
-  uses square metres or square feet. Numeric edits and YAML use millimetres.
+  controls grid rounding. Readings follow **Units** below the plan. Area
+  uses square metres or square feet. The YAML uses millimetres.
 
 Tape and area readings are temporary. Placed dimensions are saved with this
 floor and appear in the tour and CAD output. Select a line and drag its body
 to reposition it. Drag a white end handle to change the span or an orange
-handle to move the measured point. Use the sidebar to enter exact values.
+handle to move the measured point. Use the inspector to enter exact values.
 Changing the length holds the first point fixed. **Insert at view centre**
 adds a horizontal or vertical line without picking points. **Fit** brings
 off-screen measurements into view.
@@ -1786,7 +1991,7 @@ then where the text goes.
 
 - Drag a note to move it. Its arrow keeps pointing at the same place. Drag the round handle to move the point.
 - Double-click a note to change its words, or select it and use the **Text** field.
-- **Add arrow** and **Remove arrow** are in the sidebar, with the position and the height of the letters. A height of
+- **Add arrow** and **Remove arrow** are in the inspector, with the position and the height of the letters. A height of
   220 gives letters about 3 mm tall on the printed sheet at any scale. The editor shows a note as large as the sheet draws it.
 - Delete or Backspace removes the selected note.
 
@@ -1847,6 +2052,9 @@ The **Person** button in the bar below adds someone 1.70 m tall to compare the r
 and the taps on the floor, and you look from behind them. Where there is no room for that, as in a small bathroom, you
 look through their eyes; a mirror still shows them. The browser remembers this choice too.
 
+**Low walls**, in the same bar, is for looking into the rooms from outside. It lowers the walls, partitions, columns and doors to 900 mm.
+Furniture, cabinets on a wall, windows, curtains, railings and stairs keep their height.
+
 **Full view** hides the page controls
 and requests full screen where available. **Exit full view** brings back the room picker.
 
@@ -1905,6 +2113,9 @@ sheet at a round scale, for a listing or a sales sheet. Nothing has to be set fo
   sizes and areas (indoor rooms and balconies each with a total), a scale bar and your `disclaimer`.
 - With several floors there is a sheet for each, all at one scale.
 
+In Studio, choose **Sales plan** in the panel, under **Project**, for the settings below. Turn the dial for north. For the key plan, start with the outline of your
+plan, then drag boxes or tap corners for the whole floor and for its other parts. **Build files** makes the sheet.
+
 Three settings are optional:
 
 ```yaml
@@ -1941,7 +2152,7 @@ room dimensions and areas, furniture quantities and sizes, room views and the
 interactive walkthrough. The editable DXF stays in the project output.
 
 **3D photos** generates a still from each room's walkthrough viewpoint on demand.
-To show your own photo or render of a room instead, choose **Client photos** in Studio's sidebar, then build. Studio keeps a copy of
+To show your own photo or render of a room instead, choose **Client photos** in Studio's panel, then build. Studio keeps a copy of
 up to 1920 pixels in `photos/` in the project, without the place and camera details, and writes its name as `photo` in the room.
 In a plan you edit by hand, add `photo: photos/kitchen.jpg` to a room.
 With `build.py`, you can also use `--packet-photo "Room name" path/to/image.png` once per room to include your
@@ -1966,7 +2177,7 @@ The normal tour is only for viewing. To collect comments and a sign-off, build a
    **Approve** or **Request changes**.
 3. They press **Download review** and send you the small `.json` file.
 4. Open the same page, press **Load review** and choose that file to see the comments where they were pinned.
-5. To fix what they asked for, open the editor, choose **Client comments** in the sidebar and then **Load review**. Each
+5. To fix what they asked for, open the editor, choose **Client comments** in the panel and then **Load review**. Each
    comment is pinned on the floor plan where the client put it, on its own floor. Tap a pin to read it, or a comment in
    the list to centre the plan on it, and tick a comment off when it is dealt with. The editor keeps the comments and the
    ticks in the browser, under the name of the plan, until you choose **Clear**. They are not written into the plan.

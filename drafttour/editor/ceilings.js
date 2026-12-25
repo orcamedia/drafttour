@@ -159,7 +159,7 @@ function ceilingNote(room){
 }
 function ceilingFields(room){
   const o=room.ceiling,kind=ceilingKind(o),option=(v,text,now)=>`<option value="${v}"${v===now?' selected':''}>${text}</option>`;
-  const field=(id,text,v)=>`<label>${text}<input type="number" id="${id}" value="${v}"></label>`;
+  const field=(id,text,v)=>`<label>${text}<input type="number" data-mm id="${id}" value="${v}"></label>`;
   return '<label>Ceiling<select id="c-kind">'+[['floor',`As the floor · ${M.ceil} mm`],['flat','Own height'],['rise','One slope'],['ridge','Two slopes with a ridge'],...(models[floor+1]||kind==='open'?[['open','Open to the floor above']]:[]),['sky','Open to the sky']].map(([v,t])=>option(v,t,kind)).join('')+'</select></label>'+
     (kind==='flat'?field('c-flat','Height',o):kind==='rise'||kind==='ridge'?'<div class="row">'+field('c-low','Lowest',o.low)+field('c-high','Highest',o.high)+'</div><label>'+(kind==='rise'?'Goes up to the':'Ridge runs')+'<select id="c-way">'+
       (kind==='rise'?[['up','Top of the plan'],['right','Right'],['down','Bottom of the plan'],['left','Left']]:[['across','Left to right'],['down','Top to bottom']]).map(([v,t])=>option(v,t,o.rise||o.ridge)).join('')+'</select></label>':'');

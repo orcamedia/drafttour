@@ -66,6 +66,7 @@ function curtainData(){ // for a tour made here, with their lines where they sta
   });
 }
 function curtainFields(o){
+  if(isHatch(o.obj)) return '';
   if(o.key!=='windows'&&(o.key!=='doors'||!o.obj.curtains&&!glassDoor(o.obj))) return '';
   const c=o.obj.curtains?curtainSet(o.obj):{kind:''}, pick=(id,text,list,value)=>`<label>${text}<select id="${id}">`+list.map(([k,t])=>`<option value="${k}"${k===value?' selected':''}>${t}</option>`).join('')+'</select></label>';
   let out=pick('curtainKind','Curtains',Object.entries(CURTAINS),c.kind);

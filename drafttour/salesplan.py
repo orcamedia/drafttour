@@ -31,7 +31,7 @@ GLASS, GLASS_LINE = '#d6e4e9', '#6c8a96'
 WOOD, TILE = '#c5a984', '#bdbab4'                         # the tour's own floor and tile, when the plan names no other
 SOFT, TIMBER, STONE, WHITE, METAL, GREEN, RUG, PLAIN = '#f4f1ea', '#e7d9c2', '#f0efeb', '#ffffff', '#e2e4e4', '#a9c199', '#ded6c7', '#e8e4dc'
 FILL = dict(sofa=SOFT, chair=SOFT, bench=SOFT, bed=SOFT, table=TIMBER, desk=TIMBER, coffee_table=TIMBER, shelf=TIMBER, cabinet=TIMBER, cupboard=TIMBER, locker=TIMBER,
-            counter=STONE, bar=STONE, kitchen=STONE, wc=WHITE, basin=WHITE, shower=WHITE, fridge=METAL, plant=GREEN, rug=RUG)
+            counter=STONE, bar=STONE, kitchen=STONE, wc=WHITE, basin=WHITE, shower=WHITE, fridge=METAL, wall_light=METAL, plant=GREEN, rug=RUG)
 
 
 def tint(color, t, to='#ffffff'):
@@ -238,7 +238,8 @@ def draw(ax, f, units, rows):
 
     for w in f.windows:
         P, (a, b, c, e) = turned(w.pose), w.at
-        ax.add_patch(Flat([P(a, b), P(c, b), P(c, e), P(a, e)], closed=True, fc=GLASS, zorder=7, **edge))
+        ax.add_patch(Flat([P(a, b), P(c, b), P(c, e), P(a, e)], closed=True, fc='white' if w.hatch else GLASS, zorder=7, **edge))
+        if w.hatch: continue
         if w.design:
             glass, moves = openings.lines(w)
             strokes([[P(*p) for p in l] for l in glass], 7.1, GLASS_LINE, .5); strokes([[P(*p) for p in l] for l in moves], 7.1, tint(WALL, .4), .35)

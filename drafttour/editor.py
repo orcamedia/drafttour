@@ -4,7 +4,7 @@ from pathlib import Path
 
 import yaml
 
-from . import cabinets, firm, model, models, packs, parametric, railings, wall_finishes, web, workspace
+from . import brand, cabinets, firm, model, models, packs, parametric, railings, wall_finishes, walllights, web, workspace
 from .symbols import SYMBOLS, svg
 
 HERE = Path(__file__).parent
@@ -51,10 +51,11 @@ def write(m, out, studio=None, home=None, profile=None):
                 custom=custom, catalog={**models.LIBRARY, **{k: dict(type='box', group='Imported') for k in custom}},
                 brand=firm.public(m.brand), firm=firm.public(profile or {}))
     data['cabinetRules'] = dict(inside=cabinets.INSIDE, limits=cabinets.LIMITS, split=cabinets.SPLIT, towers=cabinets.TOWERS, colours=cabinets.COLOURS, filler=cabinets.FILLER, boards=cabinets.BOARDS, hob=cabinets.HOB, joined=cabinets.JOINED, low=cabinets.LOW, ends=cabinets.ENDS, flue=cabinets.FLUE, knees=cabinets.KNEES)
-    data['furnitureRules'] = dict(limits=parametric.LIMITS, families=parametric.FAMILIES, finishes=parametric.FINISHES, door=parametric.DOOR)
+    data['furnitureRules'] = dict(limits=parametric.LIMITS, families=parametric.FAMILIES, finishes=parametric.FINISHES, door=parametric.DOOR, sizes=parametric.SIZES, look=parametric.LOOK, strips=parametric.STRIPS)
+    data['wallLights'] = dict(usual=walllights.USUAL, metals=walllights.METALS, shines=walllights.SHINES, tones=walllights.TONES, limits=walllights.LIMITS, gap=walllights.GAP, place=walllights.PLACE)
     data['floorKeys'] = model.KEYS['floor'].split()
     data['railings'] = dict(types=railings.TYPES, words=railings.WORDS, width=railings.WIDTH, height=railings.HEIGHT, lowest=railings.LOWEST, highest=railings.HIGHEST, inset=railings.INSET, near=railings.NEAR, short=railings.SHORT)
-    data['wallFinishes'] = dict(kinds=wall_finishes.KINDS, flat=list(wall_finishes.FLAT), patterns=wall_finishes.PATTERNS, tiles=wall_finishes.TILES, glow=wall_finishes.GLOW, near=wall_finishes.NEAR, inside=wall_finishes.INSIDE)
+    data['wallFinishes'] = dict(kinds=wall_finishes.KINDS, flat=list(wall_finishes.FLAT), patterns=wall_finishes.PATTERNS, tiles=wall_finishes.TILES, glow=wall_finishes.GLOW, board=wall_finishes.BOARD, corners=wall_finishes.CORNERS, radius=wall_finishes.ROUND, edges=wall_finishes.EDGES, near=wall_finishes.NEAR, inside=wall_finishes.INSIDE)
     if options:
         data['designs'] = options
         for entry, design in zip(options['alternatives'], m.alternatives, strict=True):
@@ -72,6 +73,6 @@ def write(m, out, studio=None, home=None, profile=None):
              (HERE / 'viewer/finishes.js').read_text(encoding='utf-8'), (HERE / 'viewer/things.js').read_text(encoding='utf-8'),
              'const DATA=' + json.dumps(data, default=str, allow_nan=False).replace('<', r'\u003c')[:-1] + ',"library":' + models.script(library) + '};',
              *(file.read_text(encoding='utf-8') for _, file in scripts())]
-    page = (EDITOR / 'index.html').read_text(encoding='utf-8')
+    page = brand.studio((EDITOR / 'index.html').read_text(encoding='utf-8'))
     page = page.replace('<!--scripts-->', ''.join('<script>' + part.replace('</script', r'<\/script') + '</script>' for part in parts))
     out.write_text(page, encoding='utf-8')

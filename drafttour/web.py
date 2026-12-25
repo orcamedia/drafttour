@@ -64,7 +64,7 @@ def data(m, floors=()):
         return dict(drop=m.drop, polys=polys(m.shell.union(low).difference(gone)), over=polys(m.shell.difference(low)))
 
     def window(w):
-        return dict(pose=pose(w), at=w.at, z0=w.sill, z1=w.head, glazed=w.glazed, v=w.v, **({'arch': w.arch} if w.arch else {}), **({'design': w.design | dict(moves=[[[round(q, 1) for q in p] for p in l] for l in openings.lines(w)[1]])} if w.design else {}))
+        return dict(pose=pose(w), at=w.at, z0=w.sill, z1=w.head, glazed=w.glazed, v=w.v, **({'hatch': 1} if w.hatch else {}), **({'arch': w.arch} if w.arch else {}), **({'design': w.design | dict(moves=[[[round(q, 1) for q in p] for p in l] for l in openings.lines(w)[1]])} if w.design else {}))
 
     def item(i):
         _, outline, detail = SYMBOLS[i.type](i.w, i.l, i.opts)
@@ -76,6 +76,7 @@ def data(m, floors=()):
     if m.railings: special['railings'] = [dict(type=r.type, height=r.height, path=r.path) for r in m.railings]
     if m.tall: special |= dict(tops=[dict(polys=polys(s), plane=p) for s, p in m.tops], caps=[dict(polys=polys(s), plane=p) for s, p in m.caps], rises=m.rises)
     if m.curtains: special['curtains'] = [dict(pose=c.data() if c else None, **q, lines=[[[round(x), round(d)] for x, d in l] for l in curtains.lines(q, c)]) for q, c in m.curtains]
+    if m.curved: special['curves'] = [c.data() for c, _ in m.curved]
     if m.lifts: special['lifts'] = [lifts.data(l) for l in m.lifts]
     if m.opens: special['open'] = [dict(polys=polys(r.hole), rise=m.height, top=r.top) for r in m.opens]
     if m.doors_open: special['doorsOpen'] = True

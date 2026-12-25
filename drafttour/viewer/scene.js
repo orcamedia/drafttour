@@ -60,7 +60,31 @@ function furnitureBoards({type,w,l,height:h,material='oak',parametric:p}){
   add(-x,x,h-t,h,-z,z);
   return boards;
 }
-/*endParametric*/
+/*round*/// A cabinet with round ends, as shells that stand on their outline: path holds straight pieces [x, z, normal x, normal z, and the same of
+// the other end] in mm, from the back of the left side around the front to the back of the right side. cap: a flat face at its top, its bottom or both.
+function sideboardShells({w,l,height:h,parametric:p}){
+  const x=w/2, z=l/2, turns=12, gap=3, band=p.strip==='none'?0:18, y1=h-p.top, y0=y1-band;
+  const outline=(i,from=-Infinity,to=Infinity)=>{ // i: how far it stands back at the front and the sides
+    const r=Math.max(0,p.radius-i), a=x-i, b=z-i, out=[], put=(...q)=>out.push(q);
+    const arc=(side)=>{for(let k=0;k<turns&&r;k++){
+      const at=t=>{const q=(side<0?t:turns-t)/turns*Math.PI/2, n=[side*Math.cos(q),Math.sin(q)];return [side*(a-r)+n[0]*r,b-r+n[1]*r,...n];};
+      put(...at(k),...at(k+1));
+    }};
+    if(from<-a){put(-a,-z,-1,0,-a,b-r,-1,0);arc(-1);}
+    const u=Math.max(from,-a+r), v=Math.min(to,a-r);
+    if(v>u)put(u,b,0,1,v,b,0,1);
+    if(to>a){arc(1);put(a,b-r,1,0,a,-z,1,0);}
+    return out;
+  };
+  const shells=[], add=(mat,path,c,d,cap='')=>shells.push({mat,path,c,d,cap});
+  add('black',outline(12),2,y0);                             // shows as the line between two fronts
+  for(let k=0;k<p.fronts;k++)add('body',outline(6,k?-x+k*w/p.fronts+gap/2:undefined,k<p.fronts-1?-x+(k+1)*w/p.fronts-gap/2:undefined),0,y0);
+  add('body',outline(6),0,y0,'only');
+  if(band)add(p.strip,outline(9),y0,y1);
+  add('top',outline(0),y1,h,'both');
+  return shells;
+}
+/*endRound*//*endParametric*/
 function buildScene(T, PLAN) {
 const M = v => v / 1000, CEIL = M(PLAN.ceil), DH = M(PLAN.doorH), PI = Math.PI;
 const MATS = { // c colour, t texture, r roughness, m metalness
@@ -75,7 +99,11 @@ for (const k in PLAN.palette) MATS[k].c = PLAN.palette[k];
 let cur = 'base', mx = new T.Matrix4();
 const panels = [], parts = [], lamps = [], glass = [], lights = [], /*led*/halos = [], /*endLed*//*bath*/mirrors = [], /*endBath*/v3 = (x, y, z) => new T.Vector3(x, y, z);
 
-const at = (x, y, z, r, f) => { const old = mx; mx = old.clone().multiply(new T.Matrix4().makeRotationY(r).setPosition(x, y, z)); f(); mx = old; };
+/*whole*/// Low walls in the tour lowers the building only: walls, partitions, columns, doors, lifts and the finishes on walls. What is made between
+// marks() and whole() keeps its height: the frame and glass of a window and the cloth at it, stairs, the guard along an edge, and everything that furnishes
+const marks = () => [panels, parts, glass, lamps].map(l => l.length), whole = from => [panels, parts, glass, lamps].forEach((l, k) => { for (let i = from[k]; i < l.length; i++) l[i].whole = 1; });
+let since;
+/*endWhole*/const at = (x, y, z, r, f) => { const old = mx; mx = old.clone().multiply(new T.Matrix4().makeRotationY(r).setPosition(x, y, z)); f(); mx = old; };
 const quad = (mat, o, u, v, list = panels) => { const a = v3(...o).applyMatrix4(mx), d = w => v3(...w).transformDirection(mx).multiplyScalar(Math.hypot(...w)); list.push({ g: cur, mat, o: a.toArray(), u: d(u).toArray(), v: d(v).toArray() }); };
 // box of panels: x0..x1, y0..y1, z0..z1. skip lists faces that are never seen: t b n s e w
 const pan = (mat, x0, x1, y0, y1, z0, z1, skip = '') => { const w = x1 - x0, h = y1 - y0, l = z1 - z0, y = f => !skip.includes(f);
@@ -94,12 +122,36 @@ const glow = (x0, x1, y, z0, z1, c = 'w') => quad(c, [x0, y, z0], [x1 - x0, 0, 0
 const WARM = [1, .85, .68], light = (x, y, z, w, l, e, dir = [0, -1, 0], c = WARM) => { const d = a => v3(...a).transformDirection(mx).toArray(), long = w >= l ? [1, 0, 0] : [0, 0, 1]; lights.push({ g: cur, p: v3(x, y, z).applyMatrix4(mx).toArray(), w: Math.max(w, l), l: Math.min(w, l), e, dir: d(dir), ax: d(long), c }); };
 // run f where something at an angle stands: pose is [x, d, degrees clockwise on the plan]
 const posed = (pose, f) => pose ? at(M(pose[0]), 0, M(pose[1]), -pose[2] * PI / 180, f) : f();
-const four = (f) => { for (const a of [-1, 1]) for (const b of [-1, 1]) f(a, b); };
+/*round*/const sideboard = o => { const lift = M(o.above_floor || 0), p = o.parametric, L = M(o.l), hex = (c, r) => { const n = 'c' + c.slice(1) + (r < .3 ? 's' : ''); MATS[n] ||= { c, r }; return n; }, mats = { body: hex(p.color, .45), top: hex(p.top_color, .22) };
+  for (const { mat: m, path, c, d, cap } of sideboardShells(o)) { const mat = mats[m] || m, P = [], N = [], y0 = lift + M(c), y1 = lift + M(d), H = y1 - y0, put = (x, y, z, n) => { P.push(M(x), y, M(z)); N.push(...n); };
+    const four = (a, u, v, na, nb) => { const e = a.map((q, k) => q + u[k]), f = e.map((q, k) => q + v[k]), g = a.map((q, k) => q + v[k]); for (const [q, n] of [[a, na], [e, nb], [f, nb], [a, na], [f, nb], [g, na]]) put(...q, n); };
+    // flat pieces are panels, which take their light at many points. The round corners are parts, in rows of small pieces for the same reason
+    if (cap !== 'only') { const rows = H > .1 ? 4 : 1;
+      for (const [a, b, nx, nz, e, f, mx, mz] of path) { if (nx === mx && nz === mz) quad(mat, [M(a), y0, M(b)], [M(e - a), 0, M(f - b)], [0, H, 0]);
+        else for (let k = 0; k < rows; k++) four([a, y0 + H * k / rows, b], [e - a, 0, f - b], [0, H / rows, 0], [nx, 0, nz], [mx, 0, mz]); }
+      const [a, b] = path[0], e = path.at(-1)[4]; if (path[0][2] === -1 && path.at(-1)[6] === 1) quad(mat, [M(e), y0, M(b)], [M(a - e), 0, 0], [0, H, 0]); } // its back, when it goes all the way around
+    if (cap) { const turned = path.filter(q => q[2] !== q[6] || q[3] !== q[7]), x = -path[0][0], z0 = path[0][1];
+      const z1 = Math.max(...path.map(q => q[5])), R = turned.length ? z1 - path[0][5] : 0, rings = 4;
+      for (const [y, up] of [[y1, 1], [y0, -1]]) { if (y < .02) continue;
+        const flat = (u, v, s, w) => quad(mat, up > 0 ? [M(u), y, M(w)] : [M(u), y, M(s)], [M(v - u), 0, 0], [0, 0, up * M(s - w)]);
+        flat(-x + R, x - R, z0, z1); if (R) { flat(-x, -x + R, z0, z1 - R); flat(x - R, x, z0, z1 - R); }
+        for (const [a, b, , , e, f] of turned) { const cx = Math.sign(a + e) * (x - R), cz = z1 - R, on = (q, s, k) => [cx + (q - cx) * k / rings, y, cz + (s - cz) * k / rings];
+          for (let k = 0; k < rings; k++) { const A = on(a, b, k), B = on(a, b, k + 1), C = on(e, f, k + 1), D = on(e, f, k), n = [0, up, 0]; for (const q of up > 0 ? [A, B, C, ...(k ? [A, C, D] : [])] : [A, C, B, ...(k ? [A, D, C] : [])]) put(...q, n); } } } }
+    if (P.length) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); part(mat, g); } }
+  if (p.light) { const w = M(o.w) - 2 * Math.max(.06, M(p.radius) * .6), y = lift - .003; glow(-w / 2, w / 2, y, L / 2 - .09, L / 2 - .075); light(0, y - .006, L / 2 - .082, w, .015, 5 * w); } }; // a strip of light below it, near the front
+/*endRound*/const four = (f) => { for (const a of [-1, 1]) for (const b of [-1, 1]) f(a, b); };
 
 // ---------- walls: full-height faces, then the solid bits above and below each opening
-const skirt = (polys, y0, y1) => { for (const poly of polys) for (const [k, ring] of poly.entries()) { let area = 0; ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; area += p[0] * q[1] - q[0] * p[1]; });
-  ring.forEach((p, i) => { let a = p, b = ring[(i + 1) % ring.length]; if ((area > 0) !== (k > 0)) [a, b] = [b, a]; const len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(len / 6000)); if (len < 1) return;
-    for (let j = 0; j < n; j++) { const q = t => [M(a[0] + (b[0] - a[0]) * t), M(a[1] + (b[1] - a[1]) * t)], s = q(j / n), e = q((j + 1) / n); quad('wall', [s[0], y0, s[1]], [e[0] - s[0], 0, e[1] - s[1]], [0, y1 - y0, 0]); } }); } };
+/*curve*/// curved walls: straight pieces that are shaded as round. bowOf: the curve that the piece from a to b belongs to (mm), as curves.py finds it, with which face it is
+const bowOf = (a, b) => { for (const w of PLAN.curves || []) { const near = [a, b].map(p => Math.hypot(p[0] - w.c[0], p[1] - w.c[1]) - w.r), size = Math.hypot(b[0] - a[0], b[1] - a[1]), x = (a[0] + b[0]) / 2 - w.c[0], y = (a[1] + b[1]) / 2 - w.c[1], far = Math.hypot(x, y), step = PI / 36;
+  if (near.some(v => Math.abs(Math.abs(v) - w.t / 2) > 8 + w.r * .004) || near[0] * near[1] < 0 || size < .5 || size > (w.r + w.t) * step * 1.2 || Math.abs(x * (b[0] - a[0]) + y * (b[1] - a[1])) > .06 * size * far || (x * w.out[0] + y * w.out[1]) / far < Math.cos(w.half + step)) continue;
+  const side = near[0] > 0 ? 1 : -1, n = p => { const l = Math.hypot(p[0] - w.c[0], p[1] - w.c[1]) || 1; return [side * (p[0] - w.c[0]) / l, 0, side * (p[1] - w.c[1]) / l]; }, turn = Math.atan2(w.out[1], w.out[0]), round = p => { const t = Math.atan2(p[1] - w.c[1], p[0] - w.c[0]) - turn; return M(w.r) * Math.atan2(Math.sin(t), Math.cos(t)); };
+  return { w, side, n, s: round(a), way: Math.sign(round(b) - round(a)) }; } };
+// a panel on it: its normals at both ends, and how far along the curve it starts, so that a pattern runs on
+const bowed = (bow, a, b) => { panels.at(-1).bent = [bow.n(a), bow.n(b), bow.s * bow.way]; };
+/*endCurve*/const skirt = (polys, y0, y1) => { for (const poly of polys) for (const [k, ring] of poly.entries()) { let area = 0; ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; area += p[0] * q[1] - q[0] * p[1]; });
+  ring.forEach((p, i) => { let a = p, b = ring[(i + 1) % ring.length]; if ((area > 0) !== (k > 0)) [a, b] = [b, a]; const len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(len / 6000)); if (len < 1) return;/*curve*/ const bow = bowOf(a, b);/*endCurve*/
+    for (let j = 0; j < n; j++) { const q = t => [M(a[0] + (b[0] - a[0]) * t), M(a[1] + (b[1] - a[1]) * t)], s = q(j / n), e = q((j + 1) / n); quad('wall', [s[0], y0, s[1]], [e[0] - s[0], 0, e[1] - s[1]], [0, y1 - y0, 0]);/*curve*/ if (bow) bowed(bow, a, b);/*endCurve*/ } }); } };
 skirt(/*low*/PLAN.fullWalls || /*endLow*/PLAN.plan, 0, CEIL);
 /*low*/for (const { height, polys } of PLAN.lowWalls || []) {
   skirt(polys, 0, M(height));
@@ -135,13 +187,13 @@ const designed = (put, v, len, lo, hi, { us, zs, opens, wide, k, inward, frame, 
       B(a, b, y0, y0 + f, c - d, c + d); B(a, b, y1 - f, y1, c - d, c + d); B(a, a + f, y0 + f, y1 - f, c - d, c + d); B(b - f, b, y0 + f, y1 - f, c - d, c + d); sheer(look, put, a + f, b - f, y0 + f, y1 - f, c);
       const r = c + k * d, n = r + k * .028, m = Math.max(y0 + .1, Math.min(y1 - .16, (y0 + y1) / 2)), H = (u, y, l, tall) => put((...p) => bar('silver', ...p), u - (tall ? .009 : l), u + (tall ? .009 : l), y, y + (tall ? l * 2 : .018), Math.min(r, n), Math.max(r, n)); // its handle, on the inside
       if (does === 'top') H((a + b) / 2, y0 + f / 2 - .009, .06); else if (does === 'bottom') H((a + b) / 2, y1 - f / 2 - .009, .06); else H((does === 'left' || does === 'slide_left') ? b - f / 2 : a + f / 2, m, .06, 1); } } };
-/*endDesign*/for (const { pose, at: r, z0, z1, glazed, v/*design*/, design/*endDesign*//*arch*/, arch/*endArch*/ } of PLAN.windows) posed(pose, () => { const len = M(v ? r[3] - r[1] : r[2] - r[0]), lo = M(z0), hi = M(z1), put = along(r, v), k = .0225, b = (...q) => put((...p) => bar('black', ...p), ...q);
-  fill(r, v, 0, lo, ''); fill(r, v, hi, CEIL, 't');
-/*arch*/  if (arch) { const c = curved(r, v, arch, len, hi); c.wall(); ARCHED.push([pose, r, v, arch, z1]); const n = 'frame' + PLAN.windows.findIndex(w => w.at === r); if (design) MATS[n] = { c: design.frame || MATS.black.c, r: .5 }; c.frame(design ? n : 'black', design ? M(design.wide) : .045, design ? .03 : k); }
-/*endArch*/  /*design*/if (design) { designed((f, ...q) => put(f, ...q), v, len, lo, hi, design, 'frame' + PLAN.windows.findIndex(w => w.design === design)); return; }
+/*endDesign*/for (const { pose, at: r, z0, z1, glazed, v/*design*/, design/*endDesign*//*arch*/, arch/*endArch*//*hatch*/, hatch/*endHatch*/ } of PLAN.windows) posed(pose, () => { const len = M(v ? r[3] - r[1] : r[2] - r[0]), lo = M(z0), hi = M(z1), put = along(r, v), k = .0225, b = (...q) => put((...p) => bar('black', ...p), ...q);
+  fill(r, v, 0, lo, ''); fill(r, v, hi, CEIL, 't');/*whole*/ since = marks();/*endWhole*/
+/*arch*/  if (arch) { const c = curved(r, v, arch, len, hi); c.wall();/*whole*/ since = marks();/*endWhole*/ ARCHED.push([pose, r, v, arch, z1]); const n = 'frame' + PLAN.windows.findIndex(w => w.at === r); if (design) MATS[n] = { c: design.frame || MATS.black.c, r: .5 }; /*hatch*/if (!hatch) /*endHatch*/c.frame(design ? n : 'black', design ? M(design.wide) : .045, design ? .03 : k); }
+/*endArch*/  /*hatch*/if (hatch) return; /*endHatch*//*design*/if (design) { designed((f, ...q) => put(f, ...q), v, len, lo, hi, design, 'frame' + PLAN.windows.findIndex(w => w.design === design));/*whole*/ whole(since);/*endWhole*/ return; }
   /*endDesign*/const nx = glazed ? Math.max(1, Math.round(len / .6)) : Math.max(2, Math.round(len / (hi - lo > 1.8 ? .55 : .4))), ny = hi - lo > 1.9 ? (glazed ? 3 : 4) : hi - lo > 1 ? 3 : 1;
   for (let i = 0; i <= ny; i++) { const y = lo + (hi - lo - .045) * i / ny; b(0, len, y, y + .045, -k, k); } for (let i = 0; i <= nx; i++) { const u = (len - .045) * i / nx; b(u, u + .045, lo, hi, -k, k); }
-  put((...p) => pane(...p), 0, len, lo, hi, -.004, .004); });
+  put((...p) => pane(...p), 0, len, lo, hi, -.004, .004);/*whole*/ whole(since);/*endWhole*/ });
 for (const { pose, hole: r, v, frame: fr, leaves, double: dbl, lift/*+*/, screen/*-*//*design*/, height, look/*endDesign*//*arch*/, arch, slide/*endArch*/ } of PLAN.doors) posed(pose, () => { /*design*/const DH = M(height || PLAN.doorH);/*endDesign*/const len = M(v ? r[3] - r[1] : r[2] - r[0]), put = along(r, v), f = M(fr), t = dbl ? .025 : M(v ? r[2] - r[0] : r[3] - r[1]) / 2 + .012, m = lift !== undefined ? 'steel' : dbl/*+*/ || screen/*-*/ ? /*frame*/FRAME || /*endFrame*/'black' : 'door', b = (...q) => put((...p) => bar(m, ...p), ...q);
   /*+*/if (!screen) /*-*/fill(r, v, DH, CEIL, 't');/*arch*/ if (!leaves.length && !arch) return; let bow; if (arch) { bow = curved(r, v, arch, len, DH); bow.wall(); ARCHED.push([pose, r, v, arch, DH * 1000]); if (leaves.length) { bow.frame(m, f, t); b(0, f, 0, bow.spring, -t, t); b(len - f, len, 0, bow.spring, -t, t); } } else {/*endArch*/ b(0, f, 0, DH, -t, t); b(len - f, len, 0, DH, -t, t); b(0, len, DH - .045, DH, -t, t);/*arch*/ }/*endArch*/
   for (const { h: [x, d], open: o, shut: s, w: W, glass: gl } of leaves) { const n0 = panels.length, p0 = parts.length, g0 = glass.length, q = (f, u0, u1, t0, t1, y0, y1) => { const X = [x + o[0] * u0 + s[0] * t0, x + o[0] * u1 + s[0] * t1].map(M).sort((a, b) => a - b), Z = [d + o[1] * u0 + s[1] * t0, d + o[1] * u1 + s[1] * t1].map(M).sort((a, b) => a - b); f(X[0], X[1], y0, y1, Z[0], Z[1]); }, B = (n, ...a) => q((...p) => bar(n, ...p), ...a);
@@ -151,7 +203,8 @@ for (const { pose, hole: r, v, frame: fr, leaves, double: dbl, lift/*+*/, screen
     else /*endArch*/if (gl) { /*design*/if (look) sheer(look, (f, u0, u1, y0, y1, t0, t1) => q(f, u0, u1, 16, 24, y0, y1), 45, W - 45, .08, DH - .11, 0); else /*endDesign*/q(pane, 5, W - 10, 16, 24, .06, DH - .06); B(/*frame*/FRAME || /*endFrame*/'black', 0, W, 0, 40, .01, .08); B(/*frame*/FRAME || /*endFrame*/'black', 0, W, 0, 40, DH - .11, DH - .05); B(/*frame*/FRAME || /*endFrame*/'black', 0, 45, 0, 40, .08, DH - .11); B(/*frame*/FRAME || /*endFrame*/'black', W - 45, W, 0, 40, .08, DH - .11); B(/*frame*/FRAME || /*endFrame*/'black', W - 95, W - 70, -45, 85, .75, 1.35); }
     else { q((...p) => pan(lift !== undefined ? 'steel' : 'door', ...p), 0, W, 2, 42, .01, DH - .05); if (lift === undefined) B(/*frame*/FRAME || /*endFrame*/'black', W - 85, W - 65, -40, 84, .9, 1.2); }
     for (let i = n0; i < panels.length; i++) panels[i].leaf = 1; for (let i = p0; i < parts.length; i++) parts[i].leaf = 1; for (let i = g0; i < glass.length; i++) glass[i].leaf = 1; } });
-/*curtains*/// ---------- curtains: cloth in folds on a rail, or a roller blind. cloths() in curtains.py has the same pieces for the drawing
+/*whole*/since = marks();
+/*endWhole*//*curtains*/// ---------- curtains: cloth in folds on a rail, or a roller blind. cloths() in curtains.py has the same pieces for the drawing
 if ((PLAN.curtains || []).length) MATS.sheer = { c: '#f6f3ec', two: 1, clear: .55 };
 for (const [i, { pose, at: r, v, k, half, u0, u1, top, low, kind, drawn, color }] of (PLAN.curtains || []).entries()) posed(pose, () => {
   const mid = (v ? r[0] + r[2] : r[1] + r[3]) / 2, o = v ? r[1] : r[0], W = u1 - u0, spot = (u, off, y) => { const t = M(mid + k * (half + off)), s = M(o + u); return v ? v3(t, y, s) : v3(s, y, t); };
@@ -166,14 +219,15 @@ for (const [i, { pose, at: r, v, k, half, u0, u1, top, low, kind, drawn, color }
       const turned = p(1, 0).sub(p(0, 0)).cross(p(0, 1).sub(p(0, 0))).dot(normal(0, 0)) < 0;
       for (let i = 0; i < n; i++) for (let j = 0; j < rows; j++) { const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i, j + 1]]; if (turned) q.reverse(); for (const c of q) { P.push(...p(...c).toArray()); N.push(...normal(...c).toArray()); } }
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(N), 3)); part(mat, g); if (thin) parts.at(-1).free = 1; } } });
-/*endCurtains*/for (const { at: [a, b, c, e], sill, head } of PLAN.hoods) { const v = e - b > c - a, B = (...p) => bar('clad', ...p.map(M)); for (const z of [sill, head - 60]) B(a, c, z, z + 60, b, e); v ? (B(a, c, sill, head, b, b + 60), B(a, c, sill, head, e - 60, e)) : (B(a, a + 60, sill, head, b, e), B(c - 60, c, sill, head, b, e)); }
+/*endCurtains*/for (const { at: [a, b, c, e], sill, head } of PLAN.hoods) { const v = e - b > c - a, B = (...p) => bar('clad', ...p.map(M)); for (const z of [sill, head - 60]) B(a, c, z, z + 60, b, e); v ? (B(a, c, sill, head, b, b + 60), B(a, c, sill, head, e - 60, e)) : (B(a, a + 60, sill, head, b, e), B(c - 60, c, sill, head, b, e)); }/*whole*/ whole(since);/*endWhole*/
 // glass partitions, floor to ceiling, with black frames. A partition given a thickness of 40 or more is a solid wall
 for (const { pose, line: [a, b, c, e], v, segs, gaps, thick } of PLAN.partitions) posed(pose, () => { const W = M(v ? a : b), put = (f, u0, u1, y0, y1, t) => v ? f(W - t, W + t, y0, y1, u0, u1) : f(u0, u1, y0, y1, W - t, W + t), B = (...q) => put((...p) => bar(/*frame*/FRAME || /*endFrame*/'black', ...p), ...q);
   if (thick >= 40) { for (const [p, q] of segs) put((...r) => pan('wall', ...r, 't'), M(p), M(q), 0, CEIL, M(thick) / 2); return; }
   const unit = (u0, u1, y0) => { const n = Math.max(1, Math.round((u1 - u0) / 1.1)); B(u0, u1, y0, y0 + .05, .022); B(u0, u1, CEIL - .05, CEIL, .022); for (let i = 0; i <= n; i++) { const u = u0 + (u1 - u0 - .04) * i / n; B(u, u + .04, y0 + .05, CEIL - .05, .02); } put(pane, u0, u1, y0 + .05, CEIL - .05, .004); };
   for (const [p, q] of segs) unit(M(p), M(q), 0); for (const [p, q] of gaps) unit(M(p), M(q), DH); });
 
-/*rail*/// railings of balconies and terraces, in the frame colour: glass, upright bars, level rails, a low wall, or a low wall with glass on it. Each straight piece runs along x from 0
+/*whole*/since = marks();
+/*endWhole*//*rail*/// railings of balconies and terraces, in the frame colour: glass, upright bars, level rails, a low wall, or a low wall with glass on it. Each straight piece runs along x from 0
 for (const { type, height, path } of PLAN.railings || []) { const h = M(height), m = /*frame*/FRAME || /*endFrame*/'black', low = type.startsWith('parapet'), top = type === 'parapet' ? h - .03 : Math.min(.6, h - .35);
   path.slice(1).forEach((q, i) => { const x0 = M(path[i][0]), z0 = M(path[i][1]), x1 = M(q[0]), z1 = M(q[1]), len = Math.hypot(x1 - x0, z1 - z0), more = i < path.length - 2;
     at(x0, 0, z0, -Math.atan2(z1 - z0, x1 - x0), () => { const run = (k, y0, y1, t = k, mat = m) => bar(mat, i ? -k : 0, len + (more ? k : 0), y0, y1, -t, t);     // from corner to corner
@@ -184,10 +238,27 @@ for (const { type, height, path } of PLAN.railings || []) { const h = M(height),
       if (type === 'bars') { posts(1.8, .02); run(.025, h - .04, h); run(.015, .08, .11); const n = Math.max(1, Math.round(len / .11)); for (let j = 1; j < n; j++) bar(m, len * j / n - .007, len * j / n + .007, .11, h - .04, -.007, .007); }
       if (type === 'rails') { posts(1.5, .0225); run(.03, h - .04, h); for (let j = 0; j < 5; j++) { const y = .12 + (h - .28) * j / 4; run(.008, y - .008, y + .008); } } }); }); }
 /*endRail*/
-/*wallFinish*/// ---------- finishes on walls: a thin layer on the face of a wall. Battens, reeds and frames of moulding stand out from it, and a glow lights the wall beside its two ends
+/*whole*/whole(since);
+/*endWhole*//*wallFinish*/// ---------- finishes on walls: a thin layer on the face of a wall. Battens, reeds and frames of moulding stand out from it, and a glow lights the wall beside its two ends
 for (const [i, f] of (PLAN.wallFinishes || []).entries()) { const mat = 'wf' + i, formed = mat + 'f', D = M(f.deep);
   MATS[mat] = { c: f.kind === 'slats' ? '#' + new T.Color(f.color).multiplyScalar(.4).getHexString() : f.color, r: f.rough }; MATS[formed] = { c: f.color, r: f.rough };
-  for (const [x0, d0, x1, d1, lo, hi] of f.runs) { const L = M(Math.hypot(x1 - x0, d1 - d0)), tx = M(x1 - x0) / L, tz = M(d1 - d0) / L, y0 = M(lo), y1 = M(hi), H = y1 - y0, top = y1 < CEIL - .01, P = [], N = [];
+  /*curve*/const round = {}; // the pieces on one curve and at one height, from end to end
+  for (const r of f.runs) { const bow = bowOf(r.slice(0, 2), r.slice(2, 4)); if (bow) (round[[PLAN.curves.indexOf(bow.w), bow.side, r[4], r[5]]] ||= []).push({ r, bow }); }
+  for (const list of Object.values(round)) { list.sort((p, q) => p.bow.s * p.bow.way - q.bow.s * q.bow.way); const lines = []; for (const { r, bow } of list) { const last = lines.at(-1), a = r.slice(0, 2), b = r.slice(2, 4); if (last && Math.hypot(a[0] - last.at.at(-1)[0], a[1] - last.at.at(-1)[1]) < 2) last.at.push(b); else lines.push({ bow, at: [a, b] }); }
+    for (const { bow, at: V } of lines) { const y0 = M(list[0].r[4]), y1 = M(list[0].r[5]), H = y1 - y0, top = y1 < CEIL - .01, S = [0]; V.slice(1).forEach((p, i) => S.push(S[i] + M(Math.hypot(p[0] - V[i][0], p[1] - V[i][1])))); const L = S.at(-1), P = [], N = [];
+      const spot = (s, z, y) => { const i = Math.max(1, Math.min(S.length - 1, S.findIndex(q => q >= s - 1e-6))), t = Math.max(0, Math.min(1, (s - S[i - 1]) / (S[i] - S[i - 1]))), p = V[i - 1].map((v, k) => v + (V[i][k] - v) * t), n = bow.n(p); return [M(p[0]) + n[0] * z, y, M(p[1]) + n[2] * z]; };
+      const face = (a, b, c, e) => { const n = v3(...b).sub(v3(...a)).cross(v3(...e).sub(v3(...a))).normalize().toArray(); for (const p of [a, b, c, a, c, e]) { P.push(...p); N.push(...n); } }, along = (p, q) => [p, ...S.filter(s => s > p + .002 && s < q - .002), q];
+      const strip = (p, q, a, b, z0, z1) => { const x = along(p, q); x.slice(1).forEach((s, i) => { const r = x[i]; face(spot(r, z1, a), spot(s, z1, a), spot(s, z1, b), spot(r, z1, b)); face(spot(r, z1, b), spot(s, z1, b), spot(s, z0, b), spot(r, z0, b)); face(spot(r, z0, a), spot(s, z0, a), spot(s, z1, a), spot(r, z1, a)); }); face(spot(p, z0, a), spot(p, z1, a), spot(p, z1, b), spot(p, z0, b)); face(spot(q, z1, a), spot(q, z0, a), spot(q, z0, b), spot(q, z1, b)); };
+      V.slice(1).forEach((p, i) => { const a = spot(S[i], D, y0), b = spot(S[i + 1], D, y0); quad(mat, a, [b[0] - a[0], 0, b[2] - a[2]], [0, H, 0]); bowed(bowOf(V[i], p) || bow, V[i], p); if (D >= .008) { if (top) face(spot(S[i], D, y1), spot(S[i + 1], D, y1), spot(S[i + 1], 0, y1), spot(S[i], 0, y1)); if (y0 > .02) face(spot(S[i], 0, y0), spot(S[i + 1], 0, y0), spot(S[i + 1], D, y0), spot(S[i], D, y0)); } });
+      if (D >= .008) { face(spot(0, 0, y0), spot(0, D, y0), spot(0, D, y1), spot(0, 0, y1)); face(spot(L, D, y0), spot(L, 0, y0), spot(L, 0, y1), spot(L, D, y1)); }
+      if (f.kind === 'slats' || f.kind === 'fluted') { const [least, wide, front, deep] = f.kind === 'slats' ? [.05, .03, .03, .02] : [.04, .04, .018, .009], many = Math.max(1, Math.round(L / least)), pitch = L / many, w = f.kind === 'slats' ? wide : pitch, slope = (w - front) / 2, n = Math.ceil(H / .6), h = H / n, z = D + deep; // as many as fit from end to end
+        for (let k = 0; k < many; k++) { const x = k * pitch + (pitch - w) / 2, a = x + slope, b = a + front, c = x + w;
+          for (let j = 0; j < n; j++) { const p = y0 + h * j, q = p + h; face(spot(a, z, p), spot(b, z, p), spot(b, z, q), spot(a, z, q)); face(spot(x, D, p), spot(a, z, p), spot(a, z, q), spot(x, D, q)); face(spot(b, z, p), spot(c, D, p), spot(c, D, q), spot(b, z, q)); }
+          if (top) face(spot(a, z, y1), spot(b, z, y1), spot(b, D, y1), spot(a, D, y1)); } }
+      if (f.kind === 'panels' && L > .3 && H > .3) { const n = Math.max(1, Math.round(L / .8)), w = L / n, m = .09, b = .028, z = D + .014, rows = y0 < .02 && H > 1.8 ? [[y0, .9 + m / 2], [.9 - m / 2, y1]] : [[y0, y1]];
+        for (let k = 0; k < n; k++) for (const [a, c] of rows) { const l = k * w + m, r = (k + 1) * w - m, p = a + m, q = c - m; if (r - l < .12 || q - p < .12) continue; strip(l, r, p, p + b, D, z); strip(l, r, q - b, q, D, z); strip(l, l + b, p + b, q - b, D, z); strip(r - b, r, p + b, q - b, D, z); } }
+      if (P.length) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); part(D >= .008 && f.kind !== 'panels' && f.kind !== 'slats' && f.kind !== 'fluted' ? mat : formed, g); } } }
+  /*endCurve*/for (const [x0, d0, x1, d1, lo, hi] of f.runs) { /*curve*/if (bowOf([x0, d0], [x1, d1])) continue; /*endCurve*/const L = M(Math.hypot(x1 - x0, d1 - d0)), tx = M(x1 - x0) / L, tz = M(d1 - d0) / L, y0 = M(lo), y1 = M(hi), H = y1 - y0, top = y1 < CEIL - .01, P = [], N = [];
     const face = (a, b, c, e) => { const n = v3(...b).sub(v3(...a)).cross(v3(...e).sub(v3(...a))).normalize().toArray(); for (const p of [a, b, c, a, c, e]) { P.push(...p); N.push(...n); } }; // four corners, so that neighbours share theirs exactly
     /*arch*/const bent = []; // openings with an arch in this piece of wall: the curve in its own directions, with the wall kept above it
     if (typeof ARCHED !== 'undefined') for (const [pose, r, v, arch, top] of ARCHED) { const [px, pd, turn] = pose || [0, 0, 0], c = Math.cos(turn * PI / 180), s = Math.sin(turn * PI / 180), mid = v ? (r[0] + r[2]) / 2 : (r[1] + r[3]) / 2, thick = M(v ? r[2] - r[0] : r[3] - r[1]);
@@ -196,7 +267,35 @@ for (const [i, f] of (PLAN.wallFinishes || []).entries()) { const mat = 'wf' + i
       const line = buildScene.arch(arch, b - a).map(([u, y]) => [a + u, M(top - arch.rise) + y]), h = u => { const i = Math.max(1, line.findIndex(p => p[0] >= u - 1e-6)), [p, q] = [line[i - 1], line[i]]; return q[0] - p[0] < 1e-6 ? q[1] : p[1] + (q[1] - p[1]) * Math.min(1, Math.max(0, (u - p[0]) / (q[0] - p[0]))); };
       bent.push({ a, b, line, h }); }
     bent.sort((p, q) => p.a - q.a); const foot = (u, near) => { const q = bent.find(q => near > q.a && near < q.b); return q ? Math.min(y1, Math.max(y0, q.h(Math.min(q.b, Math.max(q.a, u))))) : y0; }; // where the finish starts at u
-    /*endArch*/at(M(x0), 0, M(d0), Math.atan2(-tz, tx), () => { /*arch*/if (bent.length) { let u = 0; const flat = (p, q) => { if (q - p > .001) pan(mat, p - .0004, q + .0004, y0, y1, 0, D, 'n'); };
+    /*endArch*//*board*/const span = f.board?.spans.map(([a, b, c, e, low, high, r, left, right]) => { const u = M(a - x0) * tx + M(b - d0) * tz, off = Math.abs(M(b - d0) * tx - M(a - x0) * tz); return { off, u, end: u + M(Math.hypot(c - a, e - b)), low: M(low), high: M(high), r: M(r), left, right }; }).find(s => s.off < .002 && s.u < .002 && s.end > L - .002);
+    if (span) { at(M(x0), 0, M(d0), Math.atan2(-tz, tx), () => { // a board with round corners: columns between the curves at its top and its bottom, with a strip of metal along its free sides
+      const { u: A, end: B, low, high, r } = span, [tl, tr, bl, br] = f.board.corners, m = 12, far = (u, left, right) => { const v = left && u < A + r ? A + r - u : right && u > B - r ? u - B + r : 0; return v ? r - Math.sqrt(Math.max(0, r * r - v * v)) : 0; };
+      const over = u => Math.max(y0, Math.min(y1, high - far(u, tl, tr))), under = (u, near = u) => { let y = Math.max(y0, low + far(u, bl, br));/*arch*/ y = Math.max(y, foot(u, near));/*endArch*/ return Math.min(y1, y); };
+      const turns = Array.from({ length: m + 1 }, (_, i) => r * Math.sin(i * PI / 2 / m)), us = [0, L, ...(tl || bl ? turns.map(v => A + r - v) : []), ...(tr || br ? turns.map(v => B - r + v) : [])];/*arch*/ for (const q of bent) us.push(...q.line.map(p => p[0]));/*endArch*/
+      const x = [...new Set(us.filter(u => u >= 0 && u <= L).map(u => Math.round(u * 1e5) / 1e5))].sort((p, q) => p - q);
+      x.slice(1).forEach((q, i) => { const p = x[i], mid = (p + q) / 2, h = [under(p, mid), under(q, mid), over(q), over(p)]; if (q - p < .0003 || h[2] + h[3] - h[0] - h[1] < .0004) return;
+        quad(mat, [p, y0, D], [q - p, 0, 0], [0, H, 0]); if (h[0] > y0 || h[1] > y0 || h[2] < y1 || h[3] < y1) panels.at(-1).cut = [[0, (h[0] - y0) / H], [1, (h[1] - y0) / H], [1, (h[2] - y0) / H], [0, (h[3] - y0) / H]];
+        if (Math.min(h[2], h[3]) < CEIL - .01) face([p, h[3], D], [q, h[2], D], [q, h[2], 0], [p, h[3], 0]); if (Math.max(h[0], h[1]) > .02) face([p, h[0], 0], [q, h[1], 0], [q, h[1], D], [p, h[0], D]); });
+      for (const [u, k] of [[0, 1], [L, 0]]) { const a = under(u, Math.abs(u - .001)), b = over(u); if (b - a > .001) k ? face([u, a, 0], [u, a, D], [u, b, D], [u, b, 0]) : face([u, a, D], [u, a, 0], [u, b, 0], [u, b, D]); }
+      if (P.length) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); part(mat, g); P.length = N.length = 0; }
+      const ribs = f.kind === 'slats' || f.kind === 'fluted', [least, wide, front, deep] = f.kind === 'slats' ? [.05, .03, .03, .02] : [.04, .04, .018, .009], Z = D + (ribs ? deep : 0) + .003;
+      if (ribs) { const W = B - A, many = Math.max(1, Math.round(W / least)), pitch = W / many, w = f.kind === 'slats' ? wide : pitch, slope = (w - front) / 2, n = Math.ceil(H / .6), z = D + deep, g = D + (f.kind === 'fluted' ? .0015 : 0); // the grooves stay clear of the board, which is dark behind them. As many as fit from end to end
+        for (let k = 0; k < many; k++) { const x = A + k * pitch + (pitch - w) / 2, a = x + slope, b = a + front, c = x + w, mid = (x + c) / 2; if (x < -.001 || c > L + .001 || over(mid) - under(mid) < .002) continue;
+          const Y = (u, j) => { const s = under(u, mid); return s + (Math.max(s, over(u)) - s) * j / n; };
+          for (let j = 0; j < n; j++) { face([a, Y(a, j), z], [b, Y(b, j), z], [b, Y(b, j + 1), z], [a, Y(a, j + 1), z]); face([x, Y(x, j), g], [a, Y(a, j), z], [a, Y(a, j + 1), z], [x, Y(x, j + 1), g]); face([b, Y(b, j), z], [c, Y(c, j), g], [c, Y(c, j + 1), g], [b, Y(b, j + 1), z]); }
+          if (over(mid) < CEIL - .01) face([a, Y(a, n), z], [b, Y(b, n), z], [c, Y(c, n), g], [x, Y(x, n), g]); if (under(mid, mid) > .02) face([x, Y(x, 0), g], [c, Y(c, 0), g], [b, Y(b, 0), z], [a, Y(a, 0), z]); }
+        if (P.length) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); part(formed, g); P.length = N.length = 0; } }
+      if (f.board.edge) { const o = .001, w = .007, strip = (p, q, a, b) => { face([...p, Z], [...q, Z], [...b, Z], [...a, Z]); face([...a, Z], [...b, Z], [...b, D], [...a, D]); face([...q, Z], [...p, Z], [...p, 0], [...q, 0]); }; // p to q is the outside, a to b the inside, against the clock
+        const line = (p, q, i) => strip(p, q, [p[0] + i[0] * (w + o), p[1] + i[1] * (w + o)], [q[0] + i[0] * (w + o), q[1] + i[1] * (w + o)]), R = v => v ? r : 0;
+        const lo = Math.max(y0, low), hi = Math.min(y1, high), up = (a, b) => [Math.max(lo, a), Math.min(hi, b)], go = (a, b) => [Math.max(0, a), Math.min(L, b)];
+        if (span.left && A > -.002) { const [a, b] = up(low + R(bl), high - R(tl)); if (b - a > .001) line([A - o, b], [A - o, a], [1, 0]); }
+        if (span.right && B < L + .002) { const [a, b] = up(low + R(br), high - R(tr)); if (b - a > .001) line([B + o, a], [B + o, b], [-1, 0]); }
+        if (high < CEIL - .01 && y1 > high - .002) { const [a, b] = go(A + R(tl), B - R(tr)); if (b - a > .001) line([b, high + o], [a, high + o], [0, -1]); }
+        if (low > .01 && y0 < low + .002) { const [a, b] = go(A + R(bl), B - R(br)); if (b - a > .001) line([a, low - o], [b, low - o], [0, 1]); }
+        for (const [on, cx, cy, from] of [[tr, B - r, high - r, 0], [tl, A + r, high - r, 1], [bl, A + r, low + r, 2], [br, B - r, low + r, 3]]) if (on) for (let i = 0; i < 2 * m; i++) { const at = (j, k) => { const t = (from + j / 2 / m) * PI / 2; return [cx + k * Math.cos(t), cy + k * Math.sin(t)]; }, [u, y] = at(i + .5, r - .003);
+          if (u > -.002 && u < L + .002 && y > y0 - .002 && y < y1 + .002) strip(at(i, r + o), at(i + 1, r + o), at(i, r - w), at(i + 1, r - w)); }
+        if (P.length) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); part(f.board.edge, g); } } }); continue; }
+    /*endBoard*/at(M(x0), 0, M(d0), Math.atan2(-tz, tx), () => { /*arch*/if (bent.length) { let u = 0; const flat = (p, q) => { if (q - p > .001) pan(mat, p - .0004, q + .0004, y0, y1, 0, D, 'n'); };
       for (const { a, b, line, h } of bent) { flat(u, a); const p = Math.max(a, 0), q = Math.min(b, L), low = [[p, h(p)], ...line.filter(([u]) => u > p + 1e-4 && u < q - 1e-4), [q, h(q)]].map(([u, y]) => [u, Math.min(y1, Math.max(y0, y))]), rows = 4;
         for (let j = 0; j < rows; j++) { const at = t => low.map(([u, y]) => [u, y + (y1 - y) * t]); part(mat, buildScene.band(T, at(j / rows), at((j + 1) / rows), 0, D, true, !j)); } u = q; } flat(u, L); } else {/*endArch*/quad(mat, [-.0004, y0, D], [L + .0008, 0, 0], [0, H, 0]); // the wall is behind z = 0 here, and the room in front. Neighbours overlap by a hair, so that no crack shows the wall
       if (D >= .008) { quad(mat, [0, y0, 0], [0, 0, D], [0, H, 0]); quad(mat, [L, y0, D], [0, 0, -D], [0, H, 0]); if (top) quad(mat, [0, y1, D], [L, 0, 0], [0, 0, -D]); if (y0 > .02) quad(mat, [0, y0, 0], [L, 0, 0], [0, 0, D]); }/*arch*/ }/*endArch*/
@@ -219,7 +318,8 @@ for (const [i, f] of (PLAN.wallFinishes || []).entries()) { const mat = 'wf' + i
 const RUN = { right: 0, up: PI / 2, left: PI, down: -PI / 2 };
 const railing = (x0, z0, y0, x1, z1, y1, post = .018) => { const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / .13)), tilt = Math.atan2(y1 - y0, len); at(x0, 0, z0, -Math.atan2(z1 - z0, x1 - x0), () => {
   for (let i = 0; i <= n; i++) { const u = .02 + (len - .04) * i / n, y = y0 + (y1 - y0) * u / len, k = i % n ? .007 : post; bar('black', u - k, u + k, y, y + .93, -k, k); } box('oakP', len / 2, (y0 + y1) / 2 + .95, 0, Math.hypot(len, y1 - y0) + .03, .045, .06, { rz: tilt }); }); };
-for (const { flights, landings, rails, at: [a, b, c, e], rise, inside: open } of PLAN.stairs) {
+/*whole*/since = marks();
+/*endWhole*/for (const { flights, landings, rails, at: [a, b, c, e], rise, inside: open } of PLAN.stairs) {
   for (const { rect: r, dir, h0, h1, n } of flights) { const [x0, z0, x1, z1] = r.map(M), flat = dir === 'right' || dir === 'left', L = flat ? x1 - x0 : z1 - z0, w = (flat ? z1 - z0 : x1 - x0) / 2, g = L / n, k = M(h1 - h0) / n;
     at((x0 + x1) / 2, 0, (z0 + z1) / 2, RUN[dir], () => { for (let i = 0; i < n; i++) { const u = -L / 2 + i * g, y = M(h0) + (i + 1) * k; pan('wall', u, u + g, Math.max(0, y - k - .14), y - .035, -w, w, 't'); pan('oak', u - .02, u + g, y - .035, y, -w, w); } }); }
   for (const { rect: r, h } of landings) { const [x0, z0, x1, z1] = r.map(M); pan('wall', x0, x1, M(h) - .2, M(h) - .035, z0, z1, 't'); pan('oak', x0, x1, M(h) - .035, M(h), z0, z1); }
@@ -235,7 +335,8 @@ const slice = (mat, c, r0, r1, a, b, y0, y1) => { const n = Math.max(2, Math.cei
 for (const { spiral: q, rise } of PLAN.stairs) if (q) { const D = PI / 180, H = M(rise), k = H / q.n, r0 = M(q.post), r1 = M(q.r), t = d => (q.start + q.way * d) * D, high = H + .98, m = Math.ceil(high / .4);
   for (let i = 0; i < q.n; i++) { const last = i === q.n - 1; slice('oak', q.c, r0 * .9, r1, t(q.step * (i - .5) - (i ? 1.5 : 0)), t(last ? q.sweep + q.last / 2 : q.step * (i + .5)), (i + 1) * k - .045, (i + 1) * k); }
   for (let i = 0; i < m; i++) box('black', M(q.c[0]), high * (i + .5) / m, M(q.c[1]), 2 * r0, high / m, 0, { cyl: 1, seg: 20 }); }
-// the cabin of a lift, drawn on every floor it serves
+/*whole*/whole(since);
+/*endWhole*/// the cabin of a lift, drawn on every floor it serves
 for (const { inner, hole, door } of PLAN.lifts || []) { const [a, b, c, e] = inner.map(M), [p, q, r, s] = hole.map(M), H = Math.min(Math.max(2.25, DH + .12), CEIL - .06), k = .02, v = door === 'left' || door === 'right';
   pan('char', a, c, 0, .012, b, e, 'bnsew'); const side = { up: [a, c, b, b + k], down: [a, c, e - k, e], left: [a, a + k, b, e], right: [c - k, c, b, e] }, skip = { up: 'tbnew', down: 'tbsew', left: 'tbnsw', right: 'tbnse' };
   for (const n in side) { const [x0, x1, z0, z1] = side[n]; if (n !== door) pan('white', x0, x1, 0, H, z0, z1, skip[n]); else for (const [u0, u1] of v ? [[b, q], [s, e]] : [[a, p], [r, c]]) if (u1 - u0 > .01) v ? pan('steel', x0, x1, 0, H, u0, u1, 'tbw'.replace('w', n === 'left' ? 'w' : 'e')) : pan('steel', u0, u1, 0, H, z0, z1, 'tb' + (n === 'up' ? 'n' : 's')); }
@@ -249,7 +350,8 @@ for (const [x0, d0, x1, d1, ...h] of PLAN.rises || []) { const lo = Math.min(h[0
   if (h[0] !== h[1] || h[2] !== h[3]) panels.at(-1).cut = [[0, (h[0] - lo) / H], [1, (h[1] - lo) / H], [1, (h[2] - lo) / H], [0, (h[3] - lo) / H]]; }
 for (const { polys, top } of PLAN.open || []) for (const [ring] of polys) { const [x0, x1, z0, z1] = [0, 1].flatMap(k => [Math.min, Math.max].map(f => M(f(...ring.map(p => p[k]))))), w = (x1 - x0) * .7, l = (z1 - z0) * .7; light((x0 + x1) / 2, M(top) - .15, (z0 + z1) / 2, w, l, 10 * w * l); lights.at(-1).bake = 1; }
 cur = 'base';
-for (const { rails } of PLAN.voids) for (const r of rails) { const [x0, z0, x1, z1] = r.map(M); railing(x0, z0, 0, x1, z1, 0); }
+/*whole*/since = marks();
+/*endWhole*/for (const { rails } of PLAN.voids) for (const r of rails) { const [x0, z0, x1, z1] = r.map(M); railing(x0, z0, 0, x1, z1, 0); }/*whole*/ whole(since);/*endWhole*/
 
 // ---------- furniture: drawn around 0,0 in metres, w wide, l deep, front facing +z
 const chair = () => { box('mesh', 0, .47, 0, .47, .065, .46, { r: .028 }); box('mesh', 0, .83, .23, .44, .52, .045, { r: .02, rx: .13 }); box('black', 0, .66, .275, .035, .4, .03, { rx: .1 }); box('silver', 0, .27, 0, .05, .34, 0, { cyl: 1, seg: 8 });
@@ -298,7 +400,9 @@ const round = (mat, x, y, z, d, h, o = {}) => box(mat, x, y, z, d, h, 0, { cyl: 
 // a mixer tap that stands at x, y, z and reaches forward, its lever on top
 const mixer = (mat, x, y, z, h, far = .13) => { round(mat, x, y + .004, z, .05, .008); round(mat, x, y + h / 2, z, .034, h); round(mat, x, y + h + .009, z, .036, .014); box(mat, x, y + h + .022, z + .022, .014, .008, .075, { r: .003, rx: -.12 });
   pipe(mat, [[x, y + h * .72, z], [x, y + h * .8, z + far * .35], [x, y + h * .8, z + far * .75], [x, y + h * .66, z + far]], .02); };
-// a bowl that stands on a worktop: an oval cup with a thin rim and its drain
+/*vanity*/// a tall tap that stands at the right of a bowl. Its straight spout reaches to the left, over the bowl
+const besideTap = (mat, x, y, z, h, far) => { const s = y + h * .8; round(mat, x, y + .003, z, .046, .006); round(mat, x, y + h / 2, z, .032, h); box(mat, x - far / 2, s, z, far, .018, .022, { r: .004 }); box(mat, x - far + .011, s - .02, z, .022, .04, .022, { r: .004 }); box(mat, x - .045, y + h - .014, z, .09, .008, .012, { r: .003 }); };
+/*endVanity*/// a bowl that stands on a worktop: an oval cup with a thin rim and its drain
 const bowl = (x, y, z, rx, rz, h, metal) => { const r = (k, f, m = 0) => [y + h * k, rx * f - m, rz * f - m, rz * f - m];
   skinned('china', x, z, [y, r(0, .5), r(.05, .57), r(.25, .75), r(.55, .91), r(.85, .985), r(.97, 1), r(1, 1, .004), r(1, 1, .009), r(.96, 1, .013), r(.8, .97, .014), r(.5, .87, .014), r(.27, .68, .014), r(.17, .42, .012), r(.15, .2), y + h * .15], 48);
   round(metal, x, y + h * .15 + .002, z, .042, .005); };
@@ -317,9 +421,9 @@ const vanity = (w, l, o) => { const k = -l / 2, f = l / 2, lit = w >= 1 && o.wal
   pan('oak', -W, W, .8, .835, k, f); pan('oak', -W, -W + t, .3, .8, k, f, 't'); pan('oak', W - t, W, .3, .8, k, f, 't'); pan('oak', -W, W, .27, .3, k, f); pan('oak', -W + t, W - t, .3, .8, k, k + .012, 'ntbew');
   const n = two ? 2 : 1, d = (w - 2 * t) / n; for (let i = 0; i < n; i++) pan('oak', -W + t + d * i + .002, -W + t + d * (i + 1) - .002, .53, .782, k, f - .004, 'n'); pan('black', -W + t, W - t, .53, .8, f - .03, f - .028, 'tbnew');
   glow(-W + .05, W - .05, .528, k + .03, k + .045); light(0, .52, k + .05, w - .1, .02, 1.6 * w, [0, -1, .3]);
-  const X = lit && !two ? -.05 : 0; for (const x of twice(w)) { const c = x + X, rx = Math.min(.24, W * .62 / n), rz = Math.min(.185, l * .4); bowl(c, .835, .02, rx, rz, .13, 'brass'); two || w < .75 ? mixer('brass', c, .835, k + .05, .25, .15) : mixer('brass', c + rx + .05, .835, k + .07, .24, .13); if (!two && w >= .75) continue; }
+  const X = lit && !two ? -.05 : 0; for (const x of twice(w)) { const c = x + X, rx = Math.min(.24, W * .62 / n), rz = Math.min(.185, l * .4); bowl(c, .835, .02, rx, rz, .13, 'brass'); two || w < .75 ? mixer('brass', c, .835, k + .05, .25, .15) : /*vanity*/besideTap('brass', c + rx + .045, .835, -.02, .3, .16)/*endVanity*/; if (!two && w >= .75) continue; }
   bottle(-W + .09, .835, k + .11); if (w >= .75) { towels(-W + .06 + .18, .3, k + .22, .34, .27, 2); towels(W - .28, .3, k + .22, .2, .2, 2); bottle(W - .11, .3, k + .2); }
-  const m = reflects(o, 'arched'), R = Math.min(.38, W - .06 - (lit ? .13 : 0)), at0 = lit ? (two ? 0 : X - .04) : 0; if (m !== 'none' && !byWindow(2 * R, k)) looking(at0, 1.04, 2.2, k, two && m === 'square' ? W * .72 : R, m === 'arched', 'brass');
+  const m = reflects(o, 'arched'), R = /*vanity*/lit ? Math.min(.4, W - .15) : Math.min(.38, W - .06)/*endVanity*/, at0 = lit ? (two ? 0 : X - .04) : 0; if (m !== 'none' && !byWindow(2 * R, k)) looking(at0, 1.04, /*vanity*/2.27/*endVanity*/, k, two && m === 'square' ? W * .72 : R, m === 'arched', 'brass');
   if (lit) for (const y of [1.5, 1.78]) for (const s of two ? [-1, 1] : [1]) wallLight(two ? s * (W - .12) : Math.min(W - .085, at0 + R + .13), y, k, 'brass'); };
 // a washbasin on a cabinet with two drawers that hangs on the wall. Narrow ones are one piece of china; from 750 wide a bowl stands on a worktop
 const washbasin = (w, l, o) => { const k = -l / 2, f = l / 2, W = w / 2, wide = w >= .75, top = wide ? .82 : .85, low = .4;
@@ -377,10 +481,24 @@ const showerBits = (w, l, o) => { const k = -l / 2, f = l / 2, W = w / 2, m = o.
   shelf: (w, l/*rack*/, o/*endRack*/) => { /*rack*/const tall = o.height ? M(o.height) : 2.1, gaps = Math.max(1, Math.round((tall - .14) / .47)), rows = o.height ? Array.from({ length: gaps + 1 }, (_, i) => .1 + (tall - .14) * i / gaps) : 0; /*endRack*/for (const y of /*rack*/rows || /*endRack*/[.1, .58, 1.06, 1.54, 2.02]) pan('shelf', -w / 2, w / 2, y, y + .03, -l / 2, l / 2); const n = Math.max(1, Math.round(w)); for (let i = 0; i <= n; i++) for (const s of [0, 1]) { const x = -w / 2 + (w - .035) * i / n, z = -l / 2 + s * (l - .035); bar('black', x, x + .035, 0, /*rack*/o.height ? tall : /*endRack*/2.1, z, z + .035); }/*rack*/ // with a height: shelves about 470 mm apart, the top one just under the top/*endRack*/
     for (const y of /*rack*/rows ? rows.slice(0, -1).map(y => y + .03) : /*endRack*/[.13, .61, 1.09, 1.57]) for (let u = .08; u < w - .38;) { const k = .23 + rnd() * .15, h = .2 + rnd() * .14, m = rnd() > .25 ? 'box' : 'paper'; if (rnd() > .12) pan(m, -w / 2 + u, -w / 2 + u + k, y, y + h, -l / 2 + .05, l / 2 - .05, 'b'); u += k + .03 + rnd() * .06; } },
   bed: (w, l) => { pan('oak', -w / 2, w / 2, .06, .3, -l / 2, l / 2); pan('oak', -w / 2 - .03, w / 2 + .03, 0, 1.05, -l / 2, -l / 2 + .05); pan('linen', -w / 2 + .02, w / 2 - .02, .3, .54, -l / 2 + .05, l / 2 - .02, 'b'); box('fabric', 0, .51, l * .17, w + .01, .14, l * .62, { r: .06 }); const n = w > 1.2 ? 2 : 1; for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * w / 2, k = Math.min(.65, w * .42 * (3 - n)); box('white', x, .6, -l / 2 + .3, k, .16, .4, { r: .07, rx: -.18 }); box('leather', x, .66, -l / 2 + .5, k * .7, .3, .12, { r: .05, rx: -.5 }); } },
-  screen: w => { box('black', 0, 1.485, 0, w, .67, .05); box('screen', 0, 1.485, .027, w - .03, .64, .006); },
+/*sconce*/  // a light on a wall: a tube on an arm, with a thinner piece at its foot. Light leaves at both ends, and from a slit at its back
+  wall_light: (w, l, o) => { const metal = { black: 'black', chrome: 'silver' }[o.metal] || 'brass', c = { neutral: [1, .93, .82], cool: [.9, .95, 1] }[o.tone] || WARM, s = o.shine || 'around', r = w / 2, z = l / 2 - r, k = -l / 2, y0 = M(o.above_floor ?? 1250), y1 = y0 + M(o.height || 650), foot = y0 + (y1 - y0) * .24, gap = z - r - k, e = r * .62;
+    const tube = (q, a, b) => { const g = new T.CylinderGeometry(q, q, b - a, 28, Math.max(1, Math.round((b - a) / .1))); g.translate(0, (a + b) / 2, z); part(metal, g); };
+    tube(r, foot, y1); tube(r * .8, y0, foot);
+    for (const y of [y0 + (y1 - y0) * .42, y0 + (y1 - y0) * .82]) bar(metal, -r * .4, r * .4, y - .012, y + .012, k, z - r * .8); bar(metal, -r * .6, r * .6, y0 + (y1 - y0) * .36, y0 + (y1 - y0) * .88, k, k + .008);
+    if (s !== 'down') { quad('w', [-e, y1 + .001, z + e], [2 * e, 0, 0], [0, 0, -2 * e], lamps); light(0, y1 + .006, z, 2 * e, 2 * e, 3.5, [0, 1, 0], c); }
+    if (s !== 'up') { glow(-e * .8, e * .8, y0 - .001, z - e * .8, z + e * .8); light(0, y0 - .006, z, 1.6 * e, 1.6 * e, 3.5, [0, -1, 0], c); }
+    if (s === 'around') { const h = (y1 - foot) * .8, y = (y1 + foot) / 2; light(0, y, z - r - .003, h, .02, 2.5, [0, 0, -1], c); lights[lights.length - 1].ax = v3(0, 1, 0).transformDirection(mx).toArray(); }
+    // without baked light: a glow on the wall that fades from each end. A little off the wall, so a panel on it does not hide the glow
+    const wash = (much, ...p) => halos.push({ g: cur, p: p.map(([x, y]) => v3(x, y, k + Math.min(.036, gap * .8)).applyMatrix4(mx).toArray()), c: c.map(v => v * much) }), far = Math.min(.55, CEIL - y1 - .01), low = Math.min(.55, y0 - .01);
+    const fan = (y, by) => { for (let i = 1; i <= 7; i++) { const q = i / 7, up = by * (1 - .35 * q * q); wash(.3, [-r * q, y], [r * q, y], [(r + Math.abs(by) * .75) * q, y + up], [-(r + Math.abs(by) * .75) * q, y + up]); } }; // many thin ones, so no edge shows
+    if (s !== 'down' && far > .05) fan(y1, far); if (s !== 'up' && low > .05) fan(y0, -low);
+    if (s === 'around') for (const q of [-1, 1]) for (let i = 1; i <= 3; i++) wash(.25, [0, foot], [0, y1], [q * (r + .06 * i), y1 - .02 * i], [q * (r + .06 * i), foot + .02 * i]); },
+/*endSconce*/  screen: w => { box('black', 0, 1.485, 0, w, .67, .05); box('screen', 0, 1.485, .027, w - .03, .64, .006); },
   plant: (w, l, o) => plant(o.size || w / .48, M(o.above_floor || 0), o.above_floor ? .4 : .34),
 };
-for (const i of PLAN.items) {/*fixture*/
+/*whole*/since = marks();
+/*endWhole*/for (const i of PLAN.items) {/*fixture*/
   if (i.lampWatts) {
     // The GLB supplies the geometry. Emit just below its underside to avoid self-shadowing.
 /*stands*/    // A lamp that stands on the floor or on a table emits under its bulb, lampAt above its foot.
@@ -390,8 +508,8 @@ for (const i of PLAN.items) {/*fixture*/
     lights[lights.length - 1].fixture = true;
     continue;
   }
-  /*endFixture*/ cur = i.added ? 'style' : 'base'; at(M(i.x), 0, M(i.d), i.turn * PI / 2 - i.angle * PI / 180, () => /*parametric*/i.parametric ? furnitureBoards(i).forEach(({mat,a,b,c,d,e,f}) =>
-  bar(mat,M(a),M(b),M(c+(i.above_floor||0)),M(d+(i.above_floor||0)),M(e),M(f))) : /*endParametric*/MAKE[i.type](M(i.w), M(i.l), i)); }
+  /*endFixture*/ cur = i.added ? 'style' : 'base'; at(M(i.x), 0, M(i.d), i.turn * PI / 2 - i.angle * PI / 180, () => /*parametric*//*round*/i.parametric?.fronts ? sideboard(i) : /*endRound*/i.parametric ? furnitureBoards(i).forEach(({mat,a,b,c,d,e,f}) =>
+  bar(mat,M(a),M(b),M(c+(i.above_floor||0)),M(d+(i.above_floor||0)),M(e),M(f))) : /*endParametric*/MAKE[i.type](M(i.w), M(i.l), i)); }/*whole*/ whole(since);/*endWhole*/
 
 // ---------- ceiling fittings (assumed, see model.py). Shown when walking, they light the model in every view
 cur = 'ceil'; let C = CEIL;

@@ -22,14 +22,14 @@ function archProblem(o,key){
   const [sill,head]=door?[0,o.height??M.doorH]:windowHeights(o), low=q.shape==='pointed'?span/2:20, most=['shallow','corners'].includes(q.shape)?span/2:span;
   if(!(q.rise>=low-.1&&q.rise<=most+.1)) return `The rise of this arch must be from ${Math.round(low)} to ${Math.round(most)} mm`;
   const left=head-sill-q.rise;
-  return left<(door?1000:0)?`The arch leaves ${Math.round(left)} mm for its straight sides${door?', and a door needs 1000':''}. Give it less rise, or make the opening higher`:'';
+  return left<(door?1000:0)?`The arch leaves ${Math.round(left)} mm for its straight sides${door?', and a door needs 1000 mm':''}. Give it less rise, or make the opening higher`:'';
 }
 function archFields(o){
   if(!['windows','doors'].includes(o.key)) return '';
   const a=o.obj, door=o.key==='doors', q=door?doorArch(a):windowArch(a);
   return (door&&!onGlass(a)?`<label class="check"><input id="doorPassage" type="checkbox"${a.passage?' checked':''}> No door, only an opening</label>`:'')+
     (archable(a,o.key)||a.arch?'<div class="numbers"><label>Top<select id="archShape"><option value="">Flat</option>'+Object.entries(ARCHES).map(([k,t])=>`<option value="${k}"${a.arch===k?' selected':''}>${t}</option>`).join('')+'</select></label>'+
-      (q?`<label>Rise of the curve<input id="archRise" type="number" step="any" min="20" value="${q.rise}"></label>`:'')+'</div>':'');
+      (q?`<label>Rise of the curve<input id="archRise" type="number" data-mm step="any" min="20" value="${q.rise}"></label>`:'')+'</div>':'');
 }
 function wireArches(){
   if($('doorPassage')) $('doorPassage').onchange=e=>edit(()=>{const a=current().obj;if(e.target.checked){for(const k of ['slide','fold','glass','curtains','inset','panels','tracks']) delete a[k];a.passage=true;}else delete a.passage;});

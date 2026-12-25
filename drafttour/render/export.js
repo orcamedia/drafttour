@@ -51,10 +51,10 @@ for (const floor of floors) {
     }
   }
   const whole = [[0,0],[1,0],[1,1],[0,1]];
-  function panel({o,u,v,cut=whole},id) { // cut: the part that is left under a slope
+  function panel({o,u,v,cut=whole,bent},id) { // cut: the part that is left under a slope
     const normal = new T.Vector3(...u).cross(new T.Vector3(...v)).normalize().toArray();
     for (let k=2;k<cut.length;k++) for (const [a,b] of [cut[0],cut[k-1],cut[k]])
-      vertex(id,...o.map((x,i)=>x+a*u[i]+b*v[i]),...normal);
+      vertex(id,...o.map((x,i)=>x+a*u[i]+b*v[i]),...(bent?bent[0].map((n,i)=>n+(bent[1][i]-n)*a):normal),...(bent?[bent[2]+a*Math.hypot(...u),-o[1]-b*v[1]]:[]));
   }
   const through = {frosted:'sheer',tinted:'tinted'}, seen = name => through[name] && {color:scene.MATS[name].c,kind:through[name]};    // glass that is not clear
   for (const p of scene.panels) panel(p,material(p.mat,seen(p.mat)));

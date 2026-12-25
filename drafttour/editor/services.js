@@ -110,11 +110,11 @@ function syncService(o){
 function serviceFields(o){
   const pendant=o.obj.type==='pendant', sized=o.obj.type in DATA.exposed, led=o.obj.type==='led_ceiling', floats=o.obj.type==='floating', air=o.obj.type==='aircon', hangs=air||o.obj.type==='track', can=o.obj.type==='downlight';
   const own=Object.keys(DATA.wallPoints).filter(k=>DATA.wallPoints[k][2].includes(o.obj.type));
-  const number=(name,id,v)=>'<label>'+name+'<input id="'+id+'" type="number" step="any" value="'+v+'"></label>';
+  const number=(name,id,v,plain)=>'<label>'+name+'<input id="'+id+'" type="number"'+(plain?'':' data-mm')+' step="any" value="'+v+'"></label>';
   const pick=(id,name,words,now)=>'<label>'+name+'<select id="'+id+'">'+words.map(k=>'<option value="'+k+'"'+(k===(now||words[0])?' selected':'')+'>'+lightWords[k]+'</option>').join('')+'</select></label>';
   $('fields').innerHTML='<div class="serviceGrid">'+o.coords.map((n,i)=>number(['X','Y','End X','End Y'][i],'svc'+i,n)).join('')+'</div>'+
     (o.key==='services'?'<label>Circuit or note<input id="svcLabel" maxlength="48"></label>':'')+
-    (own.length?'<div class="serviceGrid">'+own.map(k=>number(pointWords[k],'svc'+title(k),o.obj[k]??'')).join('')+'</div>':'')+
+    (own.length?'<div class="serviceGrid">'+own.map(k=>number(pointWords[k],'svc'+title(k),o.obj[k]??'',k!=='height')).join('')+'</div>':'')+
     (pendant?'<div class="serviceGrid">'+number('Length','svcLength',o.obj.length??1200)+number('Height','svcHeight',o.obj.height??1950)+'</div><button id="svcTurn">Rotate pendant</button>':'')+
     (sized||hangs?'<div class="serviceGrid">'+(sized?number(o.obj.type==='pipe'?'Diameter':'Width','svcWidth',o.obj.width??exposedSizes(o.obj.type).width):'')+
       (o.obj.type==='duct'||o.obj.type==='beam'||floats?number(floats?'Thickness':o.obj.type==='beam'?'Depth (empty: as wide)':'Depth (empty: round)','svcDepth',o.obj.depth??''):'')+
@@ -139,7 +139,7 @@ function serviceFields(o){
     input.onchange=()=>{
       const v=input.valueAsNumber,{[k]:gone,...rest}=o.obj;
       if(input.value===''){edit(()=>{serviceList(o.key)[o.i]=rest;});return;}
-      if(!(v>=low&&v<=most)||k==='count'&&v%1){fields();$('hint').textContent='Use '+(k==='count'?'a whole number':'a number')+' from '+low+' to '+most+'.';return;}
+      if(!(v>=low&&v<=most)||k==='count'&&v%1){fields();$('hint').textContent='Use '+(k==='count'?'a whole number':'a number')+' from '+low+' to '+most+(k==='height'?' mm.':'.');return;}
       update({[k]:v});
     };
   }
@@ -182,7 +182,7 @@ function serviceOverlay(px,printing=false){
   const entries=serviceEntries().sort((a,b)=>b.coords.length-a.coords.length);
   const art=entries.map(({id,obj,coords,system,code})=>{
     const [x,y,b,d]=coords,active=!printing&&id===selected;
-    const color=active?'#007763':obj.type==='hot'?'#bd3638':serviceColors[system];
+    const color=active?'#8a5236':obj.type==='hot'?'#bd3638':serviceColors[system];
     const [u,v]=coords.length===2?coords:middle(coords);
     const radius=(active?14:11)*px;
     let shape='';
@@ -198,7 +198,7 @@ function serviceOverlay(px,printing=false){
     return `<g data-id="${id}" stroke="${color}" stroke-width="${(active?3:2)*px}" fill="none">${shape}</g>`;
   }).join('');
   const start=serviceTool?.start;
-  return art+(!printing&&start?`<circle cx="${start[0]}" cy="${start[1]}" r="${6*px}" fill="#007763"/>`:'');
+  return art+(!printing&&start?`<circle cx="${start[0]}" cy="${start[1]}" r="${6*px}" fill="#8a5236"/>`:'');
 }
 function setupServices(){
   $('serviceExport').onclick=()=>{

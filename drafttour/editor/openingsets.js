@@ -18,7 +18,7 @@ function settleDoors(){
 function openingSetFields(given){
   const list=openingsChosen(given), several=list.length>1;
   if(!list.length) return '';
-  const number=(id,text,value)=>`<label>${text}<input type="number" id="${id}" min="0" step="10" value="${value??''}"${value===null?' placeholder="differs"':''}></label>`;
+  const number=(id,text,value)=>`<label>${text}<input type="number" data-mm id="${id}" min="0" step="10" value="${value??''}"${value===null?' placeholder="differs"':''}></label>`;
   const tick=(id,text,states)=>`<label class="check setLine"><input type="checkbox" id="${id}"${states.every(Boolean)?' checked':''}${sharedBy(states)===null?' data-mixed="1"':''}> ${text}</label>`;
   if(list[0].key==='windows'){
     const high=list.map(o=>windowHeights(o.obj));
@@ -31,7 +31,7 @@ function openingSetFields(given){
 // With one door chosen, at the end of its panel: what holds for the doors of the floor, and of the plan.
 function floorDoorFields(o){
   if(o.key!=='doors') return '';
-  return '<small class="setLine">All doors</small><label>Usual height'+(all.floors?' on this floor':'')+'<input type="number" id="o-doorHeight" min="0" step="10" value="'+M.doorH+'"></label>'+
+  return '<small class="setLine">All doors</small><label>Usual height'+(all.floors?' on this floor':'')+'<input type="number" data-mm id="o-doorHeight" min="0" step="10" value="'+M.doorH+'"></label>'+
     '<label class="check setLine"><input type="checkbox" id="o-doorsOpen"'+(all.doors_open?' checked':'')+'> Start open in the tour'+(all.floors?', on every floor':'')+'</label>';
 }
 function wireOpeningSets(){
@@ -49,15 +49,15 @@ function wireOpeningSets(){
       for(const o of list){
         const [sill,head]=windowHeights({...o.obj,[key]:value});
         if(sill<0) return refuse(o.name+': The sill cannot be below the floor');
-        if(head>M.ceil) return refuse(o.name+': The top cannot be above the ceiling at '+M.ceil);
-        if(sill>=head) return refuse(o.name+': '+(key==='sill'?'The sill has to be below the top at '+head:'The top has to be above the sill at '+sill));
+        if(head>M.ceil) return refuse(o.name+': The top cannot be above the ceiling at '+M.ceil+' mm');
+        if(sill>=head) return refuse(o.name+': '+(key==='sill'?'The sill has to be below the top at '+head:'The top has to be above the sill at '+sill)+' mm');
       }
       if(list.every(o=>windowHeights(o.obj)[key==='sill'?0:1]===value)) return;
-      change(a=>{a[key]=value;},list=>said(list)+' · '+(key==='sill'?'sill':'top')+' at '+value);
+      change(a=>{a[key]=value;},list=>said(list)+' · '+(key==='sill'?'sill':'top')+' at '+value+' mm');
     };
     $('o-glazed').onchange=()=>{
       const on=$('o-glazed').checked;
-      change(a=>{if(on)a.glazed=true;else delete a.glazed;delete a.sill;delete a.head;},list=>said(list)+' · '+(on?'glass':'a window')+' from '+windowHeights(list[0].obj).join(' to ')+' above the floor');
+      change(a=>{if(on)a.glazed=true;else delete a.glazed;delete a.sill;delete a.head;},list=>said(list)+' · '+(on?'glass':'a window')+' from '+windowHeights(list[0].obj).join(' to ')+' mm above the floor');
     };
     return;
   }
@@ -77,20 +77,20 @@ function wireOpeningSets(){
     const value=$('o-high').valueAsNumber, list=openingsChosen(), fixed=list.find(o=>onGlass(o.obj));
     if(!Number.isFinite(value)) return refuse('Use a number');
     if(fixed) return refuse(fixed.name+' is in a glass wall and as high as the doors of its floor · Take it out of the selection');
-    if(value<1800||value>M.ceil) return refuse('The height must be from 1800 to the ceiling at '+M.ceil+' mm');
+    if(value<1800||value>M.ceil) return refuse('The height must be from 1800 mm to the ceiling at '+M.ceil+' mm');
     if(list.every(o=>(o.obj.height??M.doorH)===value)) return;
-    change(a=>{if(value===M.doorH)delete a.height;else a.height=value;},list=>said(list)+' · '+value+' high');
+    change(a=>{if(value===M.doorH)delete a.height;else a.height=value;},list=>said(list)+' · '+value+' mm high');
   };
   if(several) return;
   $('o-doorHeight').onchange=()=>{
     const value=$('o-doorHeight').valueAsNumber, follow=(plan.windows||[]).filter(a=>!a.glazed&&a.head===undefined), own=(plan.doors||[]).filter(a=>a.height!==undefined).length;
     if(!Number.isFinite(value)) return refuse('Use a number');
-    if(value<1800||value>M.ceil) return refuse('The usual door height must be from 1800 to the ceiling at '+M.ceil+' mm');
+    if(value<1800||value>M.ceil) return refuse('The usual door height must be from 1800 mm to the ceiling at '+M.ceil+' mm');
     const low=follow.find(a=>(a.sill??900)>=value);
-    if(low) return refuse('Window '+(plan.windows.indexOf(low)+1)+' has its sill at '+(low.sill??900)+' and no top height. Give it one first');
+    if(low) return refuse('Window '+(plan.windows.indexOf(low)+1)+' has its sill at '+(low.sill??900)+' mm and no top height. Give it one first');
     if(value===M.doorH) return;
     edit(()=>{plan.door_height=value;});
-    $('hint').textContent='The doors'+(all.floors?' on this floor':'')+' are now '+value+' high'+(own?', but for '+own+' with a height of '+(own>1?'their':'its')+' own':'')+
+    $('hint').textContent='The doors'+(all.floors?' on this floor':'')+' are now '+value+' mm high'+(own?', but for '+own+' with a height of '+(own>1?'their':'its')+' own':'')+
       (follow.length?' · '+(follow.length>1?follow.length+' windows reach':'1 window reaches')+' as high':'');
   };
   $('o-doorsOpen').onchange=()=>{

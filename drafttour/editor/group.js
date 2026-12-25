@@ -28,7 +28,7 @@ const countOf=n=>n+(n===1?' object':' objects');
 function movedObject(key,was,dx,dy){
   const by=v=>v.length===2?[v[0]+dx,v[1]+dy]:slide(v,dx,dy);
   if(key==='partitions'){const [a,b,c,d]=was.line;return structuredClone(partitionWith(was,[a+dx,b+dy],[c+dx,d+dy],gapsOf(was)));}
-  if(Array.isArray(was)) return by(was);
+  if(Array.isArray(was)) return keepWallId(was,by(was));
   return structuredClone(was.path?{...was,path:was.path.map(by)}:{...was,[was.at?'at':'line']:by(was.at||was.line)});
 }
 // Each of them moved from where it was in original, by what by(o) gives. Doors and windows in a wall or partition
@@ -106,7 +106,7 @@ function turnedObject(key,was,[px,py]){
   const turn=([x,y])=>[tenth(px+y-py),tenth(py-x+px)];
   const box=([x,y,b,d])=>{const p=turn([x,y]), q=turn([b,d]);return [Math.min(p[0],q[0]),Math.min(p[1],q[1]),Math.max(p[0],q[0]),Math.max(p[1],q[1])];};
   if(key==='partitions') return structuredClone(partitionWith(was,turn(was.line.slice(0,2)),turn(was.line.slice(2)),gapsOf(was)));
-  if(Array.isArray(was)) return box(was);
+  if(Array.isArray(was)) return keepWallId(was,box(was));
   const out=structuredClone(was);
   if(out.path) out.path=out.path.map(turn);
   else if(out.line) out.line=[...turn(out.line.slice(0,2)),...turn(out.line.slice(2))];
@@ -249,10 +249,10 @@ function pickBox(){
   drag.hint=n?countOf(n)+' selected'+(n>1?' · Drag one to move them all':''):'Nothing in the box · Drag to the left to take what it touches';
 }
 function groupInk(g){
-  const frame=o=>`<rect pointer-events="none" transform="rotate(${o.obj.angle||0} ${o.x+o.w/2} ${o.y+o.h/2})" x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="#00ae9726" stroke="#008977" stroke-width="3" vector-effect="non-scaling-stroke"/>`;
+  const frame=o=>`<rect pointer-events="none" transform="rotate(${o.obj.angle||0} ${o.x+o.w/2} ${o.y+o.h/2})" x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="#b98a6c33" stroke="#8a5236" stroke-width="3" vector-effect="non-scaling-stroke"/>`;
   if(!drag?.box) return g.map(frame).join('');
   const [a,b,c,d]=drag.box;
-  return g.map(frame).join('')+`<rect id="pickBox" pointer-events="none" x="${Math.min(a,c)}" y="${Math.min(b,d)}" width="${Math.abs(c-a)}" height="${Math.abs(d-b)}" fill="#00897714" stroke="#008977" stroke-width="1.5" ${c<a?'stroke-dasharray="6 4" ':''}vector-effect="non-scaling-stroke"/>`;
+  return g.map(frame).join('')+`<rect id="pickBox" pointer-events="none" x="${Math.min(a,c)}" y="${Math.min(b,d)}" width="${Math.abs(c-a)}" height="${Math.abs(d-b)}" fill="#8a523618" stroke="#8a5236" stroke-width="1.5" ${c<a?'stroke-dasharray="6 4" ':''}vector-effect="non-scaling-stroke"/>`;
 }
 // Keys for the plan. True when the key was used.
 function planKey(e){
