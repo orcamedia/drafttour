@@ -5896,6 +5896,21 @@ class EditorBrowser(unittest.TestCase):
             self.assertNotIn('left', kitchen)
             model.parse(yaml.safe_load(text()), root / 'projects/_starter/plan.yaml')
 
+            # A corner sofa is an L on the plan, and shows its hand at once. The spots of a track change sides with a tick.
+            shape = lambda: page.evaluate("(o=>symbol(o))(records().find(o=>o.id==='items-0'))")
+            page.evaluate("selected='items-0';refresh()")
+            was = shape()
+            page.click('#mirrorAcross')
+            self.assertNotEqual(shape(), was)
+            page.click('#mirrorAcross')
+            self.assertEqual(shape(), was)
+            page.evaluate("edit(()=>{plan.fittings=[{type:'track',line:[500,2000,4500,2000]}];});layer='services';selected='fittings-0';refresh()")
+            page.check('#svcFlipped')
+            self.assertEqual(page.evaluate('plan.fittings'), [{'type': 'track', 'line': [500, 2000, 4500, 2000], 'flipped': True}])
+            page.uncheck('#svcFlipped')
+            self.assertEqual(page.evaluate('plan.fittings'), [{'type': 'track', 'line': [500, 2000, 4500, 2000]}])
+            page.evaluate("layer='objects';selected='';refresh()")
+
             # The tracing image turns around with the floor.
             page.evaluate("""()=>{const c=document.createElement('canvas');c.width=300;c.height=200;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,300,200);g.fillStyle='#f00';g.fillRect(0,0,100,200);
                 edit(()=>{plan.reference={image:c.toDataURL('image/png'),mm_per_px:50,origin_px:[20,10]};});}""")

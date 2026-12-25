@@ -1,7 +1,9 @@
 (async()=>{
   // Every sample plan, turned around both ways. Doing it twice gives the plan back, one undo too, and test_mirror.py builds what comes out.
   // The 3D of the mirrored plan is the mirror image of the 3D: compared in cells of 40 mm, which may be one cell off.
-  const first=structuredClone(all), opened=yaml(), out={plan:first,mirrored:[],twice:[],models:[],off:[]};
+  const first=structuredClone(all), opened=yaml(), out={plan:first,mirrored:[],twice:[],models:[],off:[],rails:[],sofas:[]};
+  for(const model of ['corner_sofa','cove_sectional']) for(const flipped of [false,true]) for(const [w,l] of [[2702,1589.9],[1800,1400],[3010.5,1000]])
+    out.sofas.push([model,flipped,w,l,cornerSofa({type:'sofa',model,flipped},w,l)]);
   const cells=(geos,k,sum)=>{
     const set=new Set();
     for(const g of geos){
@@ -29,6 +31,7 @@
     await mirrorFloor(k,true);
     assert.ok($('hint').textContent.includes('mirrored'),$('hint').textContent);
     out.mirrored.push(structuredClone(all));out.models.push(structuredClone(models));
+    out.rails.push(tourData().floors.map(f=>[f.stairs.map(s=>s.rails),f.voids.map(v=>v.rails)]));
     const now=world();
     was.forEach((f,n)=>{
       out.off.push([k,n,'building',apart(turned(cells(f.building,k,sum),k),cells(now[n].building,k,sum))]);

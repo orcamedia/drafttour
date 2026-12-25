@@ -6,7 +6,7 @@ or ('c', x, y, radius).
 """
 import math
 
-from . import cabinets, showers, walllights
+from . import cabinets, models, showers, walllights
 
 
 def rect(x0, y0, x1, y1):
@@ -64,6 +64,18 @@ def sofa(w, l, o):
         line(-w / 2 + a, -l / 2, -w / 2 + a, l / 2), line(w / 2 - a, -l / 2, w / 2 - a, l / 2),
         line(-w / 2 + a, l / 2 - b, w / 2 - a, l / 2 - b),
         *(line(x, -l / 2, x, l / 2 - b) for x in (-w / 2 + a + (w - 2 * a) * i / n for i in range(1, n)))]
+
+
+def corner_sofa(w, l, side):
+    """A sofa with a long seat at one end, seen from above: k = 1 with that seat at x > 0. cornerSofa in editor/mirror.js draws the same."""
+    k, a, b = 1 if side == 'right' else -1, 172, 175
+    c, y, r, t = w / 2 - .36 * w, -.1 * l, min(90, .15 * w, .15 * l), k * math.tan(math.pi / 8)      # where the long seat begins, the front of the others, round corners
+    ring = [(-w / 2 + r, y, 0), (c, y, 0), (c, -l / 2 + r, t), (c + r, -l / 2, 0), (w / 2 - r, -l / 2, t), (w / 2, -l / 2 + r, 0),
+            (w / 2, l / 2 - r, t), (w / 2 - r, l / 2, 0), (-w / 2 + r, l / 2, t), (-w / 2, l / 2 - r, 0), (-w / 2, y + r, t)]
+    n = max(1, round((c + w / 2 - a) / 700))
+    lines = [(-w / 2 + a, y, -w / 2 + a, l / 2), (w / 2 - a, y, w / 2 - a, l / 2), (w / 2 - a, y, w / 2, y), (-w / 2 + a, l / 2 - b, w / 2 - a, l / 2 - b),
+             *((x, y, x, l / 2 - b) for x in (c + (-w / 2 + a - c) * i / n for i in range(n)))]
+    return 'A-FURNITURE', [('p', [(k * u, v, q) for u, v, q in ring], True)], [line(k * p, q, k * u, v) for p, q, u, v in lines]
 
 
 def coffee_table(w, l, o):
@@ -191,6 +203,13 @@ SYMBOLS = dict(desk=desk, bench=bench, sofa=sofa, coffee_table=coffee_table, tab
                plant=plant, counter=plain('A-JOINERY'), kitchen=kitchen, shelf=plain('A-JOINERY', True),
                cupboard=plain('A-JOINERY', True), locker=locker, cabinet=kitchen, rug=plain('A-FURNITURE'), box=plain('A-FURNITURE'), bar=bar, fridge=plain('A-JOINERY', True), divider=plain('A-WORKSTATION'),
                screen=plain('A-FURNITURE'), chair=seat, decor=decor, wall_light=wall_light)
+
+
+def drawn(i):
+    """The symbol of an item of a plan: (layer, outline, detail). A corner sofa shows on which hand its long seat is."""
+    side = i.type == 'sofa' and models.LIBRARY.get(i.model, {}).get('long')
+    if side: return corner_sofa(i.w, i.l, dict(left='right', right='left')[side] if i.opts.get('flipped') else side)
+    return SYMBOLS[i.type](i.w, i.l, i.opts)
 
 
 def svg(shapes):

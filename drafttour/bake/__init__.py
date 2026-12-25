@@ -136,6 +136,7 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
     hangs = plan['fittings']
     if not any(f['type'] == 'track' and 'drop' in f or 'surface' in f for f in hangs):     # no track on wires and no downlight on the surface
         drawn = re.sub(r'/\*hung\*/.*?/\*endHung\*/', '', drawn, flags=re.S)
+    if not any('flipped' in f for f in hangs): drawn = re.sub(r'/\*otherEnd\*/.*?/\*endOtherEnd\*/', '', drawn, flags=re.S)     # the spots of every track are on their usual side
     if 'wall_light' not in used: drawn = re.sub(r'/\*sconce\*/.*?/\*endSconce\*/\n?', '', drawn, flags=re.S)
     if 'wall_light' not in used and not any(f['type'] in ('floating', 'led_ceiling') for f in hangs): drawn = re.sub(r'/\*led\*/.*?/\*endLed\*/', '', drawn, flags=re.S)
     if not any(f['type'] == 'beam' for f in hangs): drawn = re.sub(r'/\*beam\*/.*?/\*endBeam\*/\n?', '', drawn, flags=re.S)

@@ -140,7 +140,7 @@ function series(group,name,type,draw,{grow,...flags}={}){
     // A lamp that stands gives its light from under its bulb: lampAt is that height above its foot, in mm.
     const bulbs=pieces.filter(p=>p.mat==='light').map(p=>(p.translation[1]-p.scale[1]/2)*1000);
     const lamp=flags.lampWatts&&!flags.hangs?{lampAt:Math.round(Math.min(...bulbs))}:{};
-    catalog[key]={type,group,style,source:'originals.cjs',by:'DraftTour',...flags,...lamp};
+    catalog[key]={type,group,...(name==='sectional'?{long:i%2?'right':'left'}:{}),style,source:'originals.cjs',by:'DraftTour',...flags,...lamp};
     fs.writeFileSync(target(key+'.glb'),glb());
   }
 }

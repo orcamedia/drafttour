@@ -8,9 +8,9 @@ from pathlib import Path
 from PIL import ImageDraw, ImageOps
 from shapely.geometry import LineString
 from shapely.ops import unary_union
-from . import brand, curtains, lifts, models, openings, stairs, wall_finishes
+from . import brand, curtains, lifts, models, openings, stairs, symbols, wall_finishes
 from .model import LIGHT_DEFAULTS, ft_in, polys, shape_of
-from .symbols import SYMBOLS, svg
+from .symbols import svg
 
 VIEWER = Path(__file__).parent / 'viewer'
 FONT = VIEWER.parent / 'vendor/instrument-sans'
@@ -67,7 +67,7 @@ def data(m, floors=()):
         return dict(pose=pose(w), at=w.at, z0=w.sill, z1=w.head, glazed=w.glazed, v=w.v, **({'hatch': 1} if w.hatch else {}), **({'arch': w.arch} if w.arch else {}), **({'design': w.design | dict(moves=[[[round(q, 1) for q in p] for p in l] for l in openings.lines(w)[1]])} if w.design else {}))
 
     def item(i):
-        _, outline, detail = SYMBOLS[i.type](i.w, i.l, i.opts)
+        _, outline, detail = symbols.drawn(i)
         watts = models.LIBRARY.get(i.model, {}).get('lampWatts')
         return dict(**({'lampWatts': watts} if watts else {}), type=i.type, x=i.x, d=i.d, w=i.w, l=i.l, turn=i.turn, angle=i.angle, added=i.added, svg=svg(outline), detail=svg(detail), **({'model': i.model} if i.model else {}), **i.opts)
     special = {}                                           # only in plans that have them, so that other plans keep their light
