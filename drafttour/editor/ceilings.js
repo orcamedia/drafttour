@@ -164,16 +164,16 @@ function ceilingFields(room){
     (kind==='flat'?field('c-flat','Height',o):kind==='rise'||kind==='ridge'?'<div class="row">'+field('c-low','Lowest',o.low)+field('c-high','Highest',o.high)+'</div><label>'+(kind==='rise'?'Goes up to the':'Ridge runs')+'<select id="c-way">'+
       (kind==='rise'?[['up','Top of the plan'],['right','Right'],['down','Bottom of the plan'],['left','Left']]:[['across','Left to right'],['down','Top to bottom']]).map(([v,t])=>option(v,t,o.rise||o.ridge)).join('')+'</select></label>':'');
 }
-function setCeiling(i,value){ // returns what is wrong, or nothing
+function setCeiling(i,value,rooms=plan.rooms){ // returns what is wrong, or nothing
   const ok=v=>Number.isFinite(v)&&v<=30000;
   if(typeof value==='number'&&(!ok(value)||value<headRoom)) return 'Use a ceiling height from '+headRoom+' mm';
   if(value?.low!==undefined&&(!ok(value.low)||!ok(value.high)||value.low<200||value.high<=value.low||value.high<headRoom)) return 'The highest point must be above the lowest, and at least '+headRoom+' mm';
-  const {ceiling,...rest}=plan.rooms[i], top=typeof value==='number'?value:value?.high, next=models[floor+1];
+  const {ceiling,...rest}=rooms[i], top=typeof value==='number'?value:value?.high, next=models[floor+1];
   const room=value===undefined?rest:{...rest,ceiling:value}, above=next&&roomRings(room).some(r=>combineRings([r],[]).some(([q])=>q.some(p=>insideRing(next.outline,p))));
   if(value==='sky'&&above) return 'The floor above lies over this room · Choose "Open to the floor above", or draw the floor above around it';
   if(top&&above&&top>next.y-M.y-50) return 'That reaches into the floor above. Choose "Open to the floor above", or stay under '+(next.y-M.y-50)+' mm';
   if(value==='open'&&roomRings(room).some(r=>combineRings([r],[next.outline]).some(([q])=>ringArea(q)>.005))) return 'The floor above does not reach over this whole room. Give the height instead';
-  plan.rooms[i]=room;
+  rooms[i]=room;
   return '';
 }
 function wireCeiling(o){
