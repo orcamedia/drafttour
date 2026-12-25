@@ -12,7 +12,7 @@ from shapely import prepare, contains_xy
 from shapely.affinity import rotate
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
-from . import arches, brand, cabinets, ceilings, curtains, curves, doors, ids, lifts, models, openings, packs, parametric, pricing, railings, showers, stairs, wall_finishes
+from . import arches, brand, cabinets, ceilings, curtains, curves, doors, ids, lifts, models, openings, packs, parametric, pricing, railings, showers, stairs, wall_finishes, walllights
 from .symbols import SYMBOLS
 
 TURN = {'down': 0, 'right': 1, 'up': 2, 'left': 3}       # quarter turns; a symbol's front faces down at 0
@@ -27,7 +27,7 @@ KEYS = dict(
     floor='name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions railings items rooms labels dimensions '
           'context services fittings finishes wall_finishes stairs lifts', wall='at path thickness height bow id', stairs='at up shape turn width leave',
     door='at line thickness hinge swing slide fold double inset outside glass curtains panels tracks height arch rise passage id', window='at line thickness sill head arch rise glazed joints curtains columns rows opens frame frame_width glass opens_in inside id', hood='at sill head',
-    partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs computer drawers lamp design mirror wall_lights glass opening metal angle model above fronts left right island depth tall_depth corner splashback handles plinth under_lights top_panel wood', fitting='type at line length height along width depth drop surface material form shine tone', service='type at line label height count amps',
+    partition='line gaps gaps_on_plan thickness', item='type at parametric face added seats size walk_through above_floor plants ends height material chairs computer drawers lamp design mirror wall_lights glass opening metal shine tone angle model above fronts left right island depth tall_depth corner splashback handles plinth under_lights top_panel wood', fitting='type at line length height along width depth drop surface material form shine tone', service='type at line label height count amps',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness photo balcony railing_height camera', camera='at look height lens', railing='line path type height', dim='across down between offset line from mm suffix tour_only', label='text at height to',
     sales_plan='subtitle units key_plan', key_plan='floor unit parts',
     context='lines rects arcs', reference='image mm_per_px origin_px', start='at look', wall_finish='room line kind color from to pattern image scale rotation glow face corners radius edge')
@@ -745,7 +745,13 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         for k, known in dict(design=('washbasin', 'vanity'), mirror=('arched', 'square', 'none'), wall_lights=(True, False)).items():
             if k in o and (t != 'basin' or got or not any(o[k] is v or isinstance(v, str) and o[k] == v for v in known)): bad.append(f'{w} ({t}): {k} must be {" or ".join(str(v).lower() for v in known)}, on a basin without a model')
         if 'wall_lights' in o and o.get('design') != 'vanity': bad.append(f'{w} ({t}): wall_lights needs design: vanity')
-        if (lost := [k for k in ('glass', 'opening', 'metal') if k in o]) and (t != 'shower' or got): bad.append(f'{w} ({t}): {lost[0]} is for a shower without a model'); continue
+        if t == 'wall_light':
+            if got: bad.append(f'{w} ({t}): leave model out. The lamps of the library are type: decor'); continue
+            if extra := o.keys() - {'type', 'at', 'face', 'angle', 'added', *walllights.USUAL}: bad.append(f'{w} ({t}): remove {", ".join(sorted(extra))}'); continue
+            if error := walllights.problem(o, b if r % 2 else a, a if r % 2 else b, m.ceiling): bad.append(f'{w} ({t}): {error}'); continue
+            opts = walllights.settings(o)
+        elif lost := [k for k in ('shine', 'tone') if k in o]: bad.append(f'{w} ({t}): {lost[0]} is for a wall_light'); continue
+        elif (lost := [k for k in ('glass', 'opening', 'metal') if k in o]) and (t != 'shower' or got): bad.append(f'{w} ({t}): {lost[0]} is for a shower without a model'); continue
         if t == 'shower' and not got:
             panes = o.get('glass', 'front'); panes = [] if panes == 'none' else panes if isinstance(panes, list) else [panes]
             if any(s not in showers.SIDES for s in panes): bad.append(f'{w} ({t}): glass must be front, left, right or a list of them, or none'); continue
@@ -810,7 +816,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             behind = rotate(LineString([back[:2], back[2:]]), angle, mid).buffer(60)
             if any(win.sill < 900 + opts['splashback'] and shape_of(win).intersection(behind).length > 100 for win in m.windows): warn.append(f'{w} ({t}): its splashback covers part of a window. Give splashback a lower height')
         m.items.append(NS(type=t, at=at, x=(at[0] + at[2]) / 2, d=(at[1] + at[3]) / 2, w=b if r % 2 else a, l=a if r % 2 else b,
-                          turn=r, angle=angle, hang=tall if got and hangs == 'ceiling' and 'above_floor' not in o else None, model=str(o['model']) if got else None, files=files, area=rotate(area, angle, mid), opts=opts, added=added, solid=not (added or t in ('rug', 'decor') or got and hangs or o.get('walk_through'))))
+                          turn=r, angle=angle, hang=tall if got and hangs == 'ceiling' and 'above_floor' not in o else None, model=str(o['model']) if got else None, files=files, area=rotate(area, angle, mid), opts=opts, added=added, solid=not (added or t in ('rug', 'decor', 'wall_light') or got and hangs or o.get('walk_through'))))
 
     if bad: stop()
     doors.in_partitions(m, raw.get('doors') or [], unary_union(m.wall_boxes + slanted))
@@ -1018,6 +1024,10 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         solid_bands.append((z0, z1, g))
     m.wall_shape = unary_union(m.wall_boxes + slanted).difference(unary_union([o[0] for o in ops]))
     m.solid_walls = solid_walls
+    for i in m.items:
+        if i.type == 'wall_light' and not i.added:         # the middle of its back
+            c, s = ((0, -1), (-1, 0), (0, 1), (1, 0))[i.turn]
+            if solid_walls.distance(rotate(Point(i.x + c * i.l / 2, i.d + s * i.l / 2), i.angle, (i.x, i.d))) > 60: warn.append(f'wall_light at {i.x:g}, {i.d:g}: no wall behind it. Its back is across from face')
     m.wall_finishes = wall_finishes.read(raw.get('wall_finishes'), m.rooms, m.ceiling, keys, nums, number, bad, warn)
     curved = [(o.cut if hasattr(o, 'cut') else shape_of(o), o.arch, top) for them in ([(d, d.high) for d in m.doors], [(w, w.head) for w in m.windows]) for o, top in them if o.arch]
     warn += wall_finishes.resolve(m, m.wall_finishes, solid_bands, curved, [c for c, _ in m.curved])

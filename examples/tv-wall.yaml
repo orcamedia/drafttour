@@ -1,0 +1,30 @@
+# A television wall: paint, two reeded panels, a cabinet with round ends, wall lights and an LED ceiling. In Studio, TV wall makes one.
+name: TV wall
+ceiling: 2700
+outline: [[0,0],[6000,0],[6000,5000],[0,5000]]
+walls: [[0,0,6000,150],[0,4850,6000,5000],[0,0,150,5000],[5850,0,6000,5000]]
+doors:
+  - {at: [600,4850,1500,5000], swing: up, hinge: left}
+windows:
+  - {at: [5850,2000,6000,3800], sill: 300, head: 2300}
+rooms:
+  - {name: Living room, rects: [[150,150,5850,4850]], stand: [3000,4400], look: [3000,150]}
+wall_finishes:
+  - {room: Living room, line: [150,150,5850,150], kind: paint, color: '#e6d3bb'}
+  - {room: Living room, line: [150,150,1060,150], kind: fluted, color: '#cdbba5', corners: top_right, edge: brass, to: 2550}
+  - {room: Living room, line: [4940,150,5850,150], kind: fluted, color: '#cdbba5', corners: top_left, edge: brass, to: 2550}     # up to the border of the ceiling
+items:
+  - {type: cabinet, at: [700,150,5300,600], height: 420, above_floor: 180, parametric: {fronts: 6, radius: 180, top: 40, light: true}}
+  - {type: box, at: [2170,150,3830,205], height: 934, above_floor: 690, material: screen, walk_through: true}     # 75 inch
+  - {type: wall_light, at: [575,150,635,260]}
+  - {type: wall_light, at: [5365,150,5425,260]}
+  - {type: decor, at: [1350,375], model: line_stoneware_vase, above_floor: 600}
+  - {type: decor, at: [4650,375], model: line_fruit_bowl, above_floor: 600}
+  - {type: rug, at: [1700,2000,4300,3800]}
+  - {type: coffee_table, at: [2500,2150,3500,2750]}
+  - {type: sofa, at: [1900,3100,4100,4000], face: up, model: sofa_3}
+fittings:
+  - {type: led_ceiling, at: [150,150,5850,4850], width: 500, drop: 150}
+  - {type: downlight, at: [950,400]}
+  - {type: downlight, at: [3000,400]}
+  - {type: downlight, at: [5050,400]}

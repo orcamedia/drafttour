@@ -206,6 +206,23 @@ do so at a time. In a headset, in the overview and beyond 6 m they are plain gre
 A `locker` is a row of steel lockers with a door about every 600 mm. It is 1800 mm tall, and a `shelf` 2100, until
 you give `height`. A post is a `box` with `height`, `above_floor` and `material`.
 
+A `wall_light` is a metal tube on the wall that lights the wall above it, below it and softly behind it. `at` is its place on
+the drawing, from the wall to its front: as wide as the tube, 30 to 200, and at least 15 deeper. Over wall panels, start at the wall
+as well, not at the panel. In Studio, choose wall light under Add to plan. It never stands in the way of walking.
+
+```yaml
+items:
+  - type: wall_light
+    at: [570, 150, 630, 260]      # a tube 60 thick, 110 out from the wall
+    height: 650                   # its length, 150 to 2400
+    above_floor: 1250             # its lower end
+    metal: brass                  # or black, chrome
+    shine: around                 # up, down and behind. Or both (up and down), up, down
+    tone: warm                    # or neutral, cool
+```
+
+Everything but `at` may be left out: these are the usual values. See the [example](examples/wall-lights.yaml).
+
 **Small things** use `type: decor`. They show in the tour, stay off the drawing and are never in the way of walking. Pendants and
 fans hang from the ceiling, and pictures, mirrors, wall units and the air conditioner `wall_aircon` on the wall, at a height you can change with `above_floor`. For something
 on a table, `above_floor` is the height of the table. The editor fills that in when you drop it there:
@@ -1306,6 +1323,17 @@ Choose `oak`, `oakD`, `white` or `char`. A cabinet with round ends has colours i
 tour, lighting bake and still renderer. No model file is required. These are visual
 layouts with fixed fronts. Check actual construction, room clearances and sloped
 ceilings separately.
+
+### Make a TV wall
+
+**TV wall**, under **Furnish** in the panel, makes a whole television wall in one go: paint, a reeded panel with a round corner on each
+side, a cabinet with round ends, the television, wall lights, and a vase and a bowl. Choose the room and the wall, then set the widths,
+the size of the television, the colours and which pieces you want. The picture shows the wall as you look at it. It goes on any
+straight wall with 2400 mm or more free of doors and windows. In a room of one rectangle it can add an LED ceiling with spots over the wall.
+Lights that Studio placed by itself in that room make way for them, and lights you placed stay.
+
+Open **TV wall** again on the same wall to resize it or change its colours. Every piece is an ordinary one, so you can also select
+it and change it on its own. One Undo takes the whole wall away. The [example](examples/tv-wall.yaml) shows what it writes.
 
 ### Price furniture and estimate project costs
 

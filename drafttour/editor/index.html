@@ -239,7 +239,12 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #pfApply{background:var(--sand-11);color:var(--sand-100)}
 #pfActions{position:sticky;bottom:0;background:var(--sand-100);padding:12px 0 4px}
 #pfActions button{min-height:44px}
-#configureModel,#pfNew,#pfEdit,#cabNew,#cabEdit{width:100%;margin-bottom:8px;background:var(--sand-95);color:var(--sand-11);border-color:var(--sand-85)}
+#configureModel,#pfNew,#pfEdit,#cabNew,#cabEdit,#tvNew{width:100%;margin-bottom:8px;background:var(--sand-95);color:var(--sand-11);border-color:var(--sand-85)}
+#tvDialog{width:min(640px,96vw);padding:clamp(14px,4vw,24px)}#tvDialog h2{margin:0 0 12px}#tvDialog [hidden]{display:none}
+#tvDialog .pfGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;align-items:end}#tvDialog input,#tvDialog select{margin:4px 0;width:100%;min-height:40px}
+#tvView{margin:8px 0;border-radius:12px;overflow:hidden;background:var(--hue-f5f6ef)}#tvView svg{display:block;width:100%;height:clamp(120px,30dvh,280px)}
+#tvDialog .check{display:flex;align-items:center;gap:8px}#tvDialog input[type=checkbox]{width:18px;min-height:18px;height:18px;accent-color:var(--sand-11)}#tvColours{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}#tvColours input{padding:3px}@media(max-width:520px){#tvColours{grid-template-columns:repeat(3,minmax(0,1fr))}}
+#tvInfo,#tvError{font-size:13px;margin:6px 0;color:var(--sand-11)}#tvError{color:var(--hue-a7352b)}#tvApply{background:var(--sand-11);color:var(--sand-100)}#tvActions{position:sticky;bottom:0;background:var(--sand-100);padding:12px 0 4px}#tvActions button{min-height:44px}
 #cabDialog{width:min(590px,96vw);padding:clamp(12px,4vw,24px)}
 #cabView{background:var(--sand-95);border-radius:10px;padding:10px}
 #cabView{display:flex;gap:12px}#cabView svg+svg{flex:0 0 32%}#cabView svg{display:block;flex:1;min-width:0;height:clamp(98px,20dvh,180px)}
@@ -499,7 +504,7 @@ body[data-shows=ft] #cabRows>div,body[data-shows=ft] .cabLabels{grid-template-co
 /* the bar at the top is black in both modes, and the drawing board stays paper in both: a plan is drawn in ink */
 header,#stage{color-scheme:light}
 /* so do pictures of furniture and drawn previews, which are made for paper */
-.pieceArt,#cabView,#pfView,#spBoard{color-scheme:light}#spDial text{fill:var(--ink)}#salesDialog input[type=checkbox]{accent-color:var(--ink)}
+.pieceArt,#cabView,#pfView,#tvView,#spBoard{color-scheme:light}#spDial text{fill:var(--ink)}#salesDialog input[type=checkbox]{accent-color:var(--ink)}
 /* and the head of the estimate, whose warnings are written in amber on dark */
 #costHead{color-scheme:light}
 main{grid-template-columns:auto clamp(248px,19vw,288px) minmax(0,1fr) 272px;grid-template-areas:"rail panel stage inspector"}
@@ -724,6 +729,26 @@ main #rail button{width:100%}
 <div class="pfGrid" id="pfActions"><button id="pfCancel" type="button">Cancel</button><button id="pfApply" type="submit">Add to plan</button></div>
 </form>
 </dialog>
+<dialog id="tvDialog" aria-labelledby="tvTitle"><form id="tvForm" novalidate>
+<h2 id="tvTitle">TV wall</h2>
+<div class="pfGrid"><label>Room<select id="tv-room"></select></label><label>Wall<select id="tv-wall"></select></label></div>
+<div id="tvView"></div><p id="tvInfo" aria-live="polite"></p><p id="tvError" role="alert"></p>
+<div class="pfGrid">
+<label>Whole width<input type="number" data-mm id="tv-width" step="any"></label>
+<label>Middle, from the left end<input type="number" data-mm id="tv-middle" step="any"></label>
+<label>Cabinet width<input type="number" data-mm id="tv-long" step="any"></label>
+<label>Television<select id="tv-inches"></select></label>
+<label class="check"><input type="checkbox" id="tv-panels"> Panels on both sides</label>
+<label id="tvPanelBox">Panel width<input type="number" data-mm id="tv-panel" step="any"></label>
+<label class="check"><input type="checkbox" id="tv-lights"> Wall lights</label>
+<label class="check"><input type="checkbox" id="tv-under"> Light under the cabinet</label>
+<label class="check"><input type="checkbox" id="tv-decor"> Vase and bowl</label>
+<label class="check" id="tvLedBox"><input type="checkbox" id="tv-led"> Hidden light in the ceiling</label>
+</div>
+<div id="tvColours"><label>Wall<input type="color" id="tv-wall-colour"></label><label>Panels<input type="color" id="tv-panelColor"></label><label>Cabinet<input type="color" id="tv-cabinet"></label><label>Top<input type="color" id="tv-top"></label>
+<label>Metal<select id="tv-metal"><option value="brass">Brass</option><option value="black">Black</option></select></label></div>
+<div class="pfGrid" id="tvActions"><button id="tvCancel" type="button">Cancel</button><button id="tvApply" type="submit">Add TV wall</button></div>
+</form></dialog>
 <dialog id="cabDialog" aria-labelledby="cabTitle"><form id="cabForm">
 <h2 id="cabTitle">Cabinetry designer</h2>
 <label>Start with a layout · changing this resets the run<select id="cabKind"><option value="kitchen">Kitchen</option><option value="cabinet">Bathroom vanity</option><option value="wardrobe">Wardrobe or dressing room</option></select></label>
@@ -979,6 +1004,7 @@ main #rail button{width:100%}
 <button id="browseFurniture" aria-controls="catalog" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 10V6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4M4 19v2m16-2v2M6 14h12v-2a2 2 0 0 1 4 0v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 4 0z"/></svg>3D furniture<span>→</span></button>
 <button id="pfNew" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5h14v15H5zM12 3.5v15M9.5 11h.01M14.5 11h.01M7 18.5v2M17 18.5v2"/></svg>Custom furniture</button>
 <button id="cabNew" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h18v10.5H3zM10 10v10.5M3 14h7M14 10V6.5h3.5V8"/></svg>Kitchen &amp; bathroom cabinetry</button>
+<button id="tvNew" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 4.5h11v7h-11zM2.5 15.5h19v4h-19zM12 15.5v4M3 4v7M21 4v7"/></svg>TV wall</button>
 <button id="autoFurnish" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 19.5L14 10M13 4v3M11.5 5.5h3M18.5 9v3M17 10.5h3M8 3.5v2M7 4.5h2"/></svg>Auto-furnish room</button>
 <div id="tools"><h2>Add to plan</h2>
 <select id="library" aria-label="Object type"></select>

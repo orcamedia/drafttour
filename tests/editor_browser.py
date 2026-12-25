@@ -69,6 +69,115 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_wall_light(self):
+        """Added from the list, set in the sidebar, and the same light in the exported plan and in the tour."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'
+            editor.write(model.load(root / 'projects/_starter/plan.yaml'), html)
+            browser = launch(runtime, drawn=True)
+            page = browser.new_page(viewport=dict(width=1280, height=850))
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.set_content(html.read_text(encoding='utf-8'))
+            page.select_option('#library', 'wall_light')
+            page.click('#add')
+            expect(page.locator('#w')).to_have_value('60')
+            expect(page.locator('#h')).to_have_value('110')
+            page.select_option('#wl-metal', 'black')
+            page.select_option('#wl-shine', 'both')
+            page.fill('#wl-height', '5000'); page.press('#wl-height', 'Tab')
+            expect(page.locator('#hint')).to_contain_text('Height must be between 150 and 2400')
+            expect(page.locator('#wl-height')).to_have_value('650')
+            page.fill('#wl-height', '900'); page.press('#wl-height', 'Tab')
+            item = page.evaluate('plan.items.at(-1)')
+            self.assertEqual({k: item.get(k) for k in ('type', 'metal', 'shine', 'height', 'tone')}, dict(type='wall_light', metal='black', shine='both', height=900, tone=None))
+            made = page.evaluate('tourData().floors[0].items.at(-1)')
+            self.assertEqual((made['above_floor'], made['tone'], made['height']), (1250, 'warm', 900))
+            self.assertTrue(made['svg'].startswith('M-30 '))
+            page.select_option('#wl-metal', 'brass')                 # the usual value is left out again
+            self.assertNotIn('metal', page.evaluate('plan.items.at(-1)'))
+            page.click('#rotate')
+            expect(page.locator('#w')).to_have_value('110')
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_tv_wall(self):
+        """A whole television wall in one go, changed by opening it again, on every wall of a room."""
+        root = Path(__file__).resolve().parents[1]
+        raw = model.read_yaml((root / 'examples/tv-wall.yaml').read_text(encoding='utf-8'))
+        for k in ('wall_finishes', 'fittings'): raw.pop(k)
+        raw['items'] = [dict(type='sofa', at=[1900, 3100, 4100, 4000], face='up')]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            path, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            path.write_text(json.dumps(raw), encoding='utf-8')
+            editor.write(model.load(path), html)
+            browser = launch(runtime, drawn=True)
+            page = browser.new_page(viewport=dict(width=1280, height=1000))
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.set_content(html.read_text(encoding='utf-8'))
+            items, finishes = lambda: page.evaluate('plan.items'), lambda: page.evaluate('plan.wall_finishes||[]')
+            def build():
+                path.write_text(page.evaluate('yaml()'), encoding='utf-8')
+                return model.load(path)
+            before = page.evaluate('yaml()')
+            page.click('#tvNew')
+            expect(page.locator('#tv-wall option:checked')).to_contain_text('Top wall')            # the sofa looks at it
+            expect(page.locator('#tvView svg')).to_be_visible()
+            page.fill('#tv-width', '9000')
+            expect(page.locator('#tvError')).to_contain_text('reaches past')
+            expect(page.locator('#tvApply')).to_be_disabled()
+            page.fill('#tv-width', '5700')
+            page.click('#tvApply')
+            self.assertEqual([o['type'] for o in items()], ['sofa', 'cabinet', 'box', 'wall_light', 'wall_light', 'decor', 'decor'])
+            self.assertEqual([f['kind'] for f in finishes()], ['paint', 'fluted', 'fluted'])
+            self.assertEqual(finishes()[1]['line'], [150, 150, 1050, 150])
+            self.assertEqual([f.get('corners') for f in finishes()], [None, 'top_right', 'top_left'])
+            m = build()
+            self.assertEqual(m.warnings, [])
+            self.assertTrue(all(f.runs for f in m.wall_finishes))
+
+            # opened again it reads what is there, keeps what it does not ask for, and takes its place
+            page.evaluate("edit(()=>{const c=plan.items.find(o=>o.type==='cabinet');c.height=500;})")
+            page.click('#tvNew')
+            expect(page.locator('#tvApply')).to_have_text('Change TV wall')
+            expect(page.locator('#tv-width')).to_have_value('5700')
+            expect(page.locator('#tv-inches')).to_have_value('75')
+            page.fill('#tv-width', '5000'); page.fill('#tv-long', '4000'); page.fill('#tv-panel', '700')
+            page.select_option('#tv-inches', '65'); page.select_option('#tv-metal', 'black'); page.uncheck('#tv-decor')
+            page.click('#tvApply')
+            self.assertEqual([o['type'] for o in items()], ['sofa', 'cabinet', 'box', 'wall_light', 'wall_light'])
+            cabinet = items()[1]
+            self.assertEqual((cabinet['at'][0], cabinet['at'][2], cabinet['height'], cabinet['parametric']['strip']), (1000, 5000, 500, 'black'))
+            self.assertEqual([f['line'] for f in finishes()], [[150, 150, 5850, 150], [500, 150, 1200, 150], [4800, 150, 5500, 150]])
+            self.assertEqual({o.get('metal') for o in items() if o['type'] == 'wall_light'}, {'black'})
+            self.assertEqual(build().warnings, [])
+            for _ in range(3): page.click('#undo')
+            self.assertEqual(page.evaluate('yaml()'), before)
+
+            # with an LED ceiling the panels end at its border, and the tracks that were placed by themselves go
+            page.click('#tvNew'); page.check('#tv-led'); page.click('#tvApply')
+            self.assertEqual([f.get('to') for f in finishes()], [None, 2550, 2550])
+            self.assertEqual([f['type'] for f in page.evaluate('plan.fittings')], ['led_ceiling'] + ['downlight'] * 3)
+            self.assertEqual(build().warnings, [])
+            page.click('#tvNew')
+            expect(page.locator('#tvLedBox')).to_be_hidden()                  # it has one now
+            page.click('#tvCancel')
+
+            # the left wall has nothing in it, the right one only what its window leaves
+            page.click('#undo')
+            page.click('#tvNew')
+            sides = page.locator('#tv-wall option').all_text_contents()
+            self.assertEqual([s.split(' ')[0] for s in sides], ['Top', 'Left', 'Bottom'])
+            page.select_option('#tv-wall', '1'); page.click('#tvApply')
+            self.assertEqual({o.get('face') for o in items()[1:] if o['type'] != 'decor'}, {'right'})
+            m = build()
+            self.assertEqual(m.warnings, [])
+            self.assertTrue(all(f.runs for f in m.wall_finishes))
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_sales_plan_settings(self):
         """Subtitle, units, north and the key plan: set in Studio, read by the build, and gone again with Undo."""
         root = Path(__file__).resolve().parents[1]

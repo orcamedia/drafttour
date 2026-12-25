@@ -83,7 +83,8 @@ class LedCeiling(unittest.TestCase):
     def test_additions_to_the_scene_are_marked(self):
         """The baked light of a plan without these must survive this feature: the key leaves the marked parts out."""
         text = SCENE.read_text(encoding='utf-8')
-        rest = re.sub(r'/\*led\*/.*?/\*endLed\*/', '', text, flags=re.S)
+        rest = re.sub(r'/\*sconce\*/.*?/\*endSconce\*/\n?', '', text, flags=re.S)      # a light on a wall has a glow as well, in marks of its own
+        rest = re.sub(r'/\*led\*/.*?/\*endLed\*/', '', rest, flags=re.S)
         self.assertEqual(text.count('/*led*/'), text.count('/*endLed*/'))
         self.assertNotRegex(rest, r'halo|led_ceiling|floating:|TONE')
         simulate = lambda plan, key, *rest: 'const LIGHT=' + json.dumps(dict(key=key)) + ';'
