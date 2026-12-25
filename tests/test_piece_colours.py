@@ -42,7 +42,7 @@ for(const p of [...s.parts,...s.panels]) if(p.mat.startsWith('fabric')) count[p.
 const dyes=buildThings(T,floor,models).filter(t=>t.p.dye==='fabric').map(t=>[t.name,t.p.mean])   // what it looks like from afar: a picture is brought to that colour;
 // a picture that is brown on average comes out in the colour that was asked for
 const brown=ownColour({map:1,c:'#ffffff',mean:'#7f5030'},0,{part1:'#30506a'});
-console.log(JSON.stringify({count,look:s.MATS['fabric #8a3b2f'],usual:s.MATS.fabric.c,dyes,mean:brown.mean,gain:brown.gain,plain:ownColour({c:'#fff',mean:'#fff'},1,{part1:'#30506a'})}));""" % ((str(ROOT / 'drafttour'),) * 3)
+console.log(JSON.stringify({count,look:s.MATS['fabric #8a3b2f'],usual:s.MATS.fabric.c,dyes,mean:brown.mean,gain:brown.gain,plain:ownColour({c:'#fff',mean:'#fff'},1,{part1:'#30506a'})}));""" % (((ROOT / 'drafttour').as_posix(),) * 3)
         run = subprocess.run([shutil.which('node') or bake.NODE, '-e', script], input=json.dumps(dict(floor=plan['floors'][0], models=models.used(m.floors))), capture_output=True, text=True, encoding='utf-8')
         self.assertEqual(run.returncode, 0, run.stderr[-800:])
         got = json.loads(run.stdout)
