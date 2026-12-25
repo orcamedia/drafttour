@@ -147,12 +147,13 @@ function deleteChosen(){
 function groupFields(g){
   const button=(id,text)=>'<button id="'+id+'">'+text+'</button>', row=(...list)=>'<div class="row">'+list.join('')+'</div>';
   $('selection').textContent=countOf(g.length)+' selected';
-  $('fields').innerHTML=row(button('rotate','Rotate'),button('duplicate','Duplicate'))+row(mirrorButtons())+row(button('remove','Delete'))+(canSwap(g)?button('swapPiece','Swap for another…'):'')+
+  $('fields').innerHTML=row(button('rotate','Rotate'),button('duplicate','Duplicate'))+row(mirrorButtons())+row(button('remove','Delete'))+(canSwap(g)?button('swapPiece','Swap for another…'):'')+colourFields(g)+
     '<small>Line up</small>'+row(button('line-left','Left'),button('line-centre','Centre'),button('line-right','Right'))+
     row(button('line-top','Top'),button('line-middle','Middle'),button('line-bottom','Bottom'))+
     (g.length>2?'<small>Space evenly</small>'+row(button('space-across','Across'),button('space-down','Down')):'')+openingSetFields(g);
   wireOpeningSets();
   wireMirror();
+  wireColours(g);
   $('rotate').onclick=rotateGroup;
   if($('swapPiece')) $('swapPiece').onclick=startSwap;
   $('duplicate').onclick=duplicateChosen;

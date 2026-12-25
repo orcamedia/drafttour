@@ -58,6 +58,7 @@ partitions:                      # glass from floor to ceiling, with gaps to wal
   - {line: [3200, 3600, 4900, 3600], gaps: [[3200, 4000]]}
 
 items:
+  # colors: {fabric: "#2f6b4f", leather: "#e0c080"} gives one piece colours of its own, by the materials of palette
   # types: bar basin bed bench box cabinet coffee_table counter cupboard decor desk divider fridge kitchen locker plant rug screen shelf sofa table wc
   # box is for anything else: give height, and material (see palette). ends: true adds chairs at a table's ends.
   # computer: laptop puts a laptop on a desk instead of a monitor. drawers: left or right puts three drawers under that end. lamp: false leaves its lamp off

@@ -21,11 +21,11 @@ for (const floor of floors) {
   function material(name, spec, box) {
     const key = box ? name+' box' : name;
     if (!ids.has(key)) {
-      const base = scene.MATS[name] || {}, wall = WALL.exec(name), on = wall && floor.wallFinishes[+wall[1]];
+      const base = scene.MATS[name] || {}, made = name.split(' #')[0], wall = WALL.exec(name), on = wall && floor.wallFinishes[+wall[1]];
       const own = /^rf(\d+)$/.exec(name), finish = floor.finishes[name] || (own && floor.rooms[+own[1]].finish) || (on && !wall[2] && on.finish) || null;         // of the level, of the floor of one room, or of one wall
       // boards on the floor, but plain grain on the timber of furniture and doors. On a wall: paint, or the battens and reeds that stand out from it
       const kind = finish?.kind || (on ? (wall[2] ? (on.kind==='panels'?'plain':'grain') : on.kind==='paint'?'plaster':'plain')
-        : LOOK[name] || (/^drape\d+$/.test(name) ? 'linen' : base.t==='wood'?'grain':base.t) || (name==='floor'?'wood':name));
+        : LOOK[made] || (/^drape\d+$/.test(name) ? 'linen' : base.t==='wood'?'grain':base.t) || (name==='floor'?'wood':made));
       const m = spec || {color:finish?.color || base.c, kind, r:base.r, m:base.m, scale:finish?.scale, rotation:finish?.rotation, image:finish?.image};
       if (box) m.box = 1;
       ids.set(key, materials.push(m) - 1);
