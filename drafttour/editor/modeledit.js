@@ -1,5 +1,5 @@
 // Editing in the 3D model: a click selects what is under the pointer, a drag of the selected thing moves it over the floor as a
-// drag on the plan does, and the arrow above it lifts it. A drag of anything else turns the model.
+// drag on the plan does, and the arrow above it lifts it. Several selected things move together. A drag of anything else turns the model.
 let modelDrag=null,modelTimer=null;
 const modelView=()=>!canvas.hidden&&!walking&&!wallView;
 const MODEL_WALL=1050;                                     // the walls of the cutaway stop here, and its doors are gaps in them
@@ -25,12 +25,23 @@ function modelRay(e){
   ray.setFromCamera({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/r.height},camera);
   return ray;
 }
-// What is seen at the pointer: the point where the ray meets the model lies in the box of the thing it belongs to.
+// What is seen at the pointer. A window's pane is not drawn, so a press in it meets what is behind: a thing there is
+// taken, and where there is only floor or wall, or nothing, the window is.
 function modelAt(e){
   if(!scene) return null;
-  const hit=modelRay(e).intersectObjects(scene.children).find(h=>h.object.visible&&!h.object.material.transparent);
-  if(!hit) return null;
-  const at=[hit.point.x*1000,hit.point.z*1000,hit.point.y*1000],near=12;
+  const ray=modelRay(e);
+  let end=null;
+  for(const hit of ray.intersectObjects(scene.children)){
+    if(!hit.object.visible) continue;
+    const at=[hit.point.x*1000,hit.point.z*1000,hit.point.y*1000],o=thingAround(at);
+    if(o) return {o,z:at[2]};
+    if(!hit.object.material.transparent){end=hit;break;}   // the glass of a table is part of it, other glass is looked through
+  }
+  return paneAt(ray.ray,end?end.distance:Infinity);
+}
+// The thing whose box holds this point of the model, the smallest where there are several.
+function thingAround(at){
+  const near=12;
   let best=null;
   for(const o of records()){
     const b=isHeld(o.key)?null:thingBox(o);
@@ -40,7 +51,22 @@ function modelAt(e){
     const size=o.w*o.h*Math.max(1,b.z1-b.z0);
     if(!best||size<best.size) best={o,size};
   }
-  return best&&{o:best.o,z:at[2]};
+  return best&&best.o;
+}
+// The nearest window whose pane the ray goes through before it has gone far, in metres.
+function paneAt(ray,far){
+  let best=null;
+  for(const o of isHeld('windows')?[]:records().filter(o=>o.key==='windows')){
+    const {ring:[p,q,r,s],z0,z1}=thingBox(o),mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
+    const [a,b]=Math.hypot(q[0]-p[0],q[1]-p[1])>Math.hypot(s[0]-p[0],s[1]-p[1])?[mid(p,s),mid(q,r)]:[mid(p,q),mid(s,r)];
+    const v=[b[0]-a[0],b[1]-a[1]],l=Math.hypot(...v)||1;
+    const flat=new THREE.Plane().setFromNormalAndCoplanarPoint(new THREE.Vector3(-v[1]/l,0,v[0]/l),new THREE.Vector3(a[0]/1000,0,a[1]/1000));
+    const to=ray.intersectPlane(flat,new THREE.Vector3());
+    if(!to) continue;
+    const u=((to.x*1000-a[0])*v[0]+(to.z*1000-a[1])*v[1])/l,z=to.y*1000,way=to.distanceTo(ray.origin);
+    if(u>=0&&u<=l&&z>=z0&&z<=z1&&way<far&&(!best||way<best.way)) best={o,z,way};
+  }
+  return best;
 }
 // Where the ray meets the level z, in mm on the plan.
 function modelLevel(e,z){
@@ -56,13 +82,16 @@ const modelScale=()=>{ // mm in a pixel across the picture, and how much of a he
 function modelDown(e){
   if(!modelView()||piece||layer!=='objects'||e.button!==0) return false;
   const lift=!!e.target.closest?.('[data-lift]');
-  const hit=lift?null:modelAt(e),o=current(),mine=lift||hit&&o&&hit.o.id===o.id;
+  const hit=lift?null:modelAt(e),together=!!hit&&group().some(o=>o.id===hit.o.id); // one of several: they move as one
+  if(together) selected=hit.o.id;
+  const o=current(),mine=lift||hit&&o&&hit.o.id===o.id;
   modelDrag={id:e.pointerId,from:[e.clientX,e.clientY],hit:hit?.o.id||'',mine,lift,z:hit?.z??0,moved:false};
   if(!mine||isLocked(o.key)) return false;
   modelDrag.at=lift?null:modelLevel(e,modelDrag.z);
   modelDrag.box=thingBox(o);
   modelDrag.high=ceilingOver([o.x+o.w/2,o.y+o.h/2]);
   drag={id:e.pointerId,o,before:snapshot(),hint:$('hint').textContent,cx,cy,size:[X,Y]};
+  if(together) drag.group=group();
   return true;
 }
 function modelMove(e){
@@ -85,15 +114,24 @@ function modelMove(e){
   }else{
     const p=modelLevel(e,modelDrag.z);
     if(!p||!modelDrag.at) return true;
-    const x=o.x+Math.round((p[0]-modelDrag.at[0])/step)*step,y=o.y+Math.round((p[1]-modelDrag.at[1])/step)*step;
+    const dx=Math.round((p[0]-modelDrag.at[0])/step)*step,dy=Math.round((p[1]-modelDrag.at[1])/step)*step,x=o.x+dx,y=o.y+dy;
+    if(drag.group){
+      shiftGroup(drag.group,()=>[dx,dy],planIn(drag.before));
+      drag.moved=dx!==0||dy!==0;drag.dragged=true;
+      return modelSoon();
+    }
     const guides=moveOnPlan(o,x,y,planIn(drag.before),$('magnet').checked&&!e.altKey&&(x!==o.x||y!==o.y)?Math.min(200,12*scale.px):0);
     if(guides.error){$('hint').textContent=guides.error;return true;}
     const now=current();
     drag.moved=now.x!==o.x||now.y!==o.y||now.w!==o.w||now.h!==o.h;
     $('hint').textContent=guides[0]?'Snapped to '+standsIn(guides[0].wall):drag.hint;
   }
-  updateFields();modelInk();
-  if(!modelTimer) modelTimer=setTimeout(()=>{modelTimer=null;if(modelView()) renderModel();},90); // the outline goes at once, the model follows
+  updateFields();
+  return modelSoon();
+}
+function modelSoon(){ // the outline goes at once, the model follows
+  modelInk();
+  modelTimer??=setTimeout(()=>{modelTimer=null;if(modelView()) renderModel();},90);
   return true;
 }
 const modelOver=(a,b)=>{const p=bounds(a),q=bounds(b);return p[0]<q[2]&&p[2]>q[0]&&p[1]<q[3]&&p[3]>q[1];};
@@ -102,25 +140,34 @@ function modelUp(cancel=false){
   const {moved,hit}=modelDrag;
   modelDrag=null;
   clearTimeout(modelTimer);modelTimer=null;
-  if(drag) return finishDrag(cancel);
-  if(moved||cancel||!modelView()||selected===hit) return;
+  if(drag){
+    const alone=drag.group&&!drag.dragged&&!cancel;        // a plain click on one of several selects it alone
+    finishDrag(cancel);
+    if(alone) modelSays();
+    return;
+  }
+  if(moved||cancel||!modelView()||selected===hit&&!picked.length) return;
   picked=[];selected=hit;                                  // a click, not a turn of the model
   refresh();
-  $('hint').textContent=hit?current().name+' · Drag it to move it'+(thingBox(current())?.up?', drag the arrow to lift it':''):modelHint;
+  modelSays();
+}
+function modelSays(){
+  $('hint').textContent=current()?current().name+' · Drag it to move it'+(thingBox(current())?.up?', drag the arrow to lift it':''):modelHint;
 }
 const modelHint='Click a thing to select it · Drag to orbit · Doors shown as openings';
 
 // The outline of what is selected, over the picture.
 function modelInk(){
-  const svg=$('modelInk'),o=modelView()&&layer==='objects'&&!libraryOpen?current():null,b=o&&thingBox(o);
-  svg.style.display=b?'':'none';
-  if(!b) return;
+  const svg=$('modelInk'),shown=modelView()&&layer==='objects'&&!libraryOpen,o=shown?current():null,b=o&&thingBox(o);
+  const more=shown?group().filter(q=>q.id!==selected):[],boxes=[...more.map(thingBox),b].filter(Boolean);
+  svg.style.display=boxes.length?'':'none';
+  if(!boxes.length) return;
   const w=canvas.clientWidth,h=canvas.clientHeight,camera=cutawayCamera(w/h);
   camera.updateMatrixWorld();
   const at=([x,y],z)=>{const q=new THREE.Vector3(x/1000,z/1000,y/1000).project(camera);return [(1+q.x)*w/2,(1-q.y)*h/2];};
-  const low=b.ring.map(p=>at(p,b.z0)),top=b.ring.map(p=>at(p,b.z1)),mid=[0,1].map(k=>(b.ring[0][k]+b.ring[2][k])/2),[u,v]=at(mid,b.z1);
   let marks='';
-  if(b.up&&!isLocked(o.key)){
+  if(b?.up&&!more.length&&!isLocked(o.key)){               // several keep their heights
+    const top=b.ring.map(p=>at(p,b.z1)),mid=[0,1].map(k=>(b.ring[0][k]+b.ring[2][k])/2),[u,v]=at(mid,b.z1);
     const peak=Math.min(...top.map(p=>p[1]))-30;
     marks=`<path d="M${u} ${v}V${peak+11}" stroke-dasharray="3 3"/><g data-lift="1" style="cursor:ns-resize;pointer-events:all"><title>Drag up or down to change its height above the floor</title>
       <circle cx="${u}" cy="${peak}" r="11" fill="white"/><path d="M${u} ${peak-6}V${peak+6}M${u-3.5} ${peak-3}L${u} ${peak-6.5}L${u+3.5} ${peak-3}M${u-3.5} ${peak+3}L${u} ${peak+6.5}L${u+3.5} ${peak+3}"/></g>`;
@@ -129,7 +176,11 @@ function modelInk(){
       marks+=`<path d="M${foot.map(p=>p.join(' ')).join('L')}Z" stroke-dasharray="4 3" stroke-width="1"/><path d="M${s} ${t}L${at(mid,b.foot).join(' ')}" stroke-width="1"/><text x="${s+6}" y="${t+4}" stroke="white" stroke-width="4" paint-order="stroke" fill="#1d1b19" font-family="Menlo,monospace" font-size="12">${escapeText(lengthText(Math.round(b.foot)))}</text>`;
     }
   }
-  svg.innerHTML=`<g fill="none" stroke="#8a5236" stroke-width="1.75" stroke-linejoin="round"><path fill="#b98a6c" fill-opacity=".14" d="M${low.map(p=>p.join(' ')).join('L')}Z"/><path d="M${top.map(p=>p.join(' ')).join('L')}Z${low.map((p,i)=>'M'+p.join(' ')+'L'+top[i].join(' ')).join('')}"/>${marks}</g>`;
+  const frame=({ring,z0,z1})=>{
+    const low=ring.map(p=>at(p,z0)),top=ring.map(p=>at(p,z1));
+    return `<path fill="#b98a6c" fill-opacity=".14" d="M${low.map(p=>p.join(' ')).join('L')}Z"/><path d="M${top.map(p=>p.join(' ')).join('L')}Z${low.map((p,i)=>'M'+p.join(' ')+'L'+top[i].join(' ')).join('')}"/>`;
+  };
+  svg.innerHTML=`<g fill="none" stroke="#8a5236" stroke-width="1.75" stroke-linejoin="round">${boxes.map(frame).join('')}${marks}</g>`;
 }
 // The arrow keys follow the picture: which way on the plan is nearest to it from where the model is seen.
 function modelWay([x,y]){

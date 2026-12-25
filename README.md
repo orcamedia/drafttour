@@ -781,9 +781,11 @@ Open `projects/_starter/output/editor.html` in a modern browser. Everything runs
 Drag furniture, walls, windows and doors, or use the object list and enter exact positions and sizes in mm.
 Drag empty space to pan. Use the arrow keys with the workspace focused to move a selected object by the
 chosen increment. Hold Shift for 1 mm steps. Escape cancels a drag or clears the selection.
-Use **3D model** to orbit the cutaway with door openings and low walls. Click furniture, a door or a window there to select it.
+Use **3D model** to orbit the cutaway with door openings and low walls. Click furniture, a door or a window there to select it;
+through a window's glass you can click what stands behind it, and anywhere else the glass selects the window.
 Drag the selected thing to move it over the floor, with the same snapping as on the plan, and drag the arrow above it to change its
-height: it takes the top of what is under it. A drag of anything else turns the model. The arrow keys move it the way you see it.
+height: it takes the top of what is under it. Things selected together on
+the plan move together. A drag of anything else turns the model. The arrow keys move the selection the way you see it.
 The cutaway leaves the ceiling open to show how sunlight moves across the floor.
 
 The editor is laid out like a drawing program, around the plan:

@@ -6349,6 +6349,68 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_several_things_and_window_glass_in_3d(self):
+        """In the 3D model a window is selected by its glass, and things selected together move together."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html, errors = Path(folder) / 'editor.html', []
+            editor.write(model.load(root / 'projects/_starter/plan.yaml'), html)
+            browser = launch(runtime)
+            page = browser.new_page(viewport=dict(width=1440, height=900))
+            page.on('pageerror', lambda e: errors.append(str(e)))
+            page.set_content(html.read_text(encoding='utf-8'))
+            page.set_default_timeout(15000)
+            text = lambda: page.evaluate('yaml()')
+            at = lambda *n: page.evaluate('n=>n.map(i=>plan.items[i].at)', list(n))
+            state = lambda: page.evaluate('[selected,picked]')
+            spot = lambda p: page.evaluate("""([x,y,z])=>{const r=canvas.getBoundingClientRect(),c=cutawayCamera(r.width/r.height);c.updateMatrixWorld();
+                const q=new THREE.Vector3(x/1000,z/1000,y/1000).project(c);return [r.left+(1+q.x)*r.width/2,r.top+(1-q.y)*r.height/2];}""", p)
+
+            def drag(a, b):
+                page.mouse.move(*a); page.mouse.down()
+                page.mouse.move((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); page.mouse.move(*b); page.mouse.up()
+            page.click('#preview')
+            first = text()
+            # A place in the middle of a pane, off the frame, with nothing but floor, wall or air behind it.
+            panes = page.evaluate("""records().filter(o=>o.key==='windows').map(o=>{const b=thingBox(o),m=[0,1].map(k=>(b.ring[0][k]+b.ring[2][k])/2);
+                return {id:o.id,at:[...m,b.z0+(b.z1-b.z0)*.6]};})""")
+            self.assertTrue(panes)
+            chosen = []
+            for pane in panes:
+                page.mouse.click(*spot(pane['at'])); chosen.append(state()[0])
+                page.evaluate("selected='';refresh()")
+            self.assertEqual(chosen, [p['id'] for p in panes])
+            page.evaluate("setHold('openings','lock')")                  # clicks pass over what is locked
+            page.mouse.click(*spot(panes[0]['at'])); self.assertEqual(state()[0], '')
+            page.evaluate("setHold('openings','lock')")
+            # What is seen through the glass is taken itself: a point of the sofa, looked at through a pane put in the way.
+            seen = page.evaluate("""()=>{const o=records().find(o=>o.id==='items-0'),z=thingBox(o).z1,p=[o.x+o.w/2,o.y+o.h/2,z],r=canvas.getBoundingClientRect(),c=cutawayCamera(r.width/r.height);
+                c.updateMatrixWorld();const q=new THREE.Vector3(p[0]/1000,z/1000,p[1]/1000).project(c),e={clientX:r.left+(1+q.x)*r.width/2,clientY:r.top+(1-q.y)*r.height/2},ray=modelRay(e).ray;
+                const k=(1.5-ray.origin.y)/ray.direction.y,m=ray.origin.clone().addScaledVector(ray.direction,k),x=m.x*1000,y=m.z*1000,kept=plan.windows;
+                plan.windows=[{at:[x-600,y-50,x+600,y+50],sill:900,head:2100}];
+                const through=paneAt(ray,Infinity)?.o.id,got=modelAt(e)?.o.id;plan.windows=kept;return [through,got];}""")
+            self.assertEqual(seen, ['windows-0', 'items-0'])
+            self.assertEqual(text(), first)
+
+            page.uncheck('#magnet')
+            page.evaluate("pick(['items-0','items-2'],'items-2');refresh()")
+            expect(page.locator('#modelInk path[fill="#b98a6c"]')).to_have_count(2); expect(page.locator('#modelInk [data-lift]')).to_have_count(0)
+            middle = lambda i: page.evaluate("i=>{const o=records().find(o=>o.id==='items-'+i);return [o.x+o.w/2,o.y+o.h/2,thingBox(o).z1];}", i)
+            sofa, was = middle(0), at(0, 2)
+            drag(spot(sofa), spot([sofa[0] + 200, sofa[1] + 100, sofa[2]]))
+            self.assertEqual(at(0, 2), [[a + 200, b + 100, c + 200, d + 100] for a, b, c, d in was])
+            self.assertEqual(state(), ['items-0', ['items-0', 'items-2']])
+            page.click('#undo'); self.assertEqual(text(), first); self.assertEqual(state()[1], ['items-0', 'items-2'])
+            page.mouse.move(*spot(sofa)); page.mouse.down(); page.mouse.move(*spot([sofa[0] + 300, sofa[1], sofa[2]]))
+            self.assertNotEqual(text(), first)
+            page.evaluate("canvas.dispatchEvent(new PointerEvent('pointercancel',{pointerId:drag.id}))"); page.mouse.up()
+            self.assertEqual(text(), first)                              # let go of by the system: both go back
+            page.mouse.click(*spot(sofa))                                # a plain click on one of them selects it alone
+            self.assertEqual(state(), ['items-0', []])
+            expect(page.locator('#hint')).to_contain_text('Drag it to move it')
+            self.assertEqual(text(), first); self.assertEqual(errors, [])
+            browser.close()
+
     def test_wall_view(self):
         """One wall from the front: things go to their height with the mouse, what stands on them goes along, and undo brings it back."""
         root = Path(__file__).resolve().parents[1]
