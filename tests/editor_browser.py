@@ -4436,7 +4436,7 @@ class EditorBrowser(unittest.TestCase):
                     self.assertEqual(page.evaluate("new Set([...document.querySelectorAll('main>article>nav>*')].filter(e => e.getClientRects().length).map(e => { const r = e.getBoundingClientRect(); return Math.round((r.top + r.bottom) / 40); })).size"), 1)
                     # what is selected is shown at once, also when the column was scrolled away from it
                     page.evaluate("for (const id of ['inspector', 'dock', 'panel']) document.getElementById(id).scrollTop = 600")
-                    box = page.locator('[data-id="items-0"] rect').first.bounding_box()
+                    box = page.locator('[data-id="items-0"] path').first.bounding_box()
                     (page.touchscreen.tap if phone else page.mouse.click)(box['x'] + box['width']/2, box['y'] + box['height']/2)
                     expect(page.locator('#x')).to_have_value('300')
                     for name in ['objects'] + ([] if phone else ['x', 'rotate', 'remove']):
@@ -6009,7 +6009,7 @@ class EditorBrowser(unittest.TestCase):
                     page.set_content(html.read_text(encoding='utf-8'))
                     click = page.tap if phone else page.click
                     page.set_default_timeout(5000)
-                    sofa = page.locator('[data-id="items-0"] rect').first
+                    sofa = page.locator('[data-id="items-0"] path').first
                     expect(sofa).to_be_visible()
                     box = sofa.bounding_box()
                     x, y = box['x'] + box['width']/2, box['y'] + box['height']/2
