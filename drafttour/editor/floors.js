@@ -64,7 +64,7 @@ function addLevel(copy){
   level.wall_finishes?.forEach(f=>{f.room=called.get(String(f.room))??f.room;});
   doc.floors=[...doc.floors,level];
   if(doc.tour?.length) doc.tour=[...doc.tour,...level.rooms.map(r=>r.name)];
-  const base=copy?M:{...newSheet(name,M.X,M.Y).model,outline,ceil:doc.ceiling??2700,doorH:doc.door_height??2100,palette:M.palette};
+  const base=copy?M:{...newSheet(name,M.X,M.Y).model,outline,ceil:doc.ceiling??2700,doorH:doc.door_height??Math.min(2100,doc.ceiling??2700),palette:M.palette};
   commitLevels(doc,[...models,{...base,slab:null,shellUnion:null,start:null}],i);
   $('floorNote').textContent='Floor added. Switch to the floor below to add stairs.';
 }

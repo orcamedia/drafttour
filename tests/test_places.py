@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -86,6 +87,28 @@ class PlacesTests(unittest.TestCase):
             self.assertEqual(list(self.own.iterdir()), [])
             self.assertEqual(len(list(self.shelf.bring())), 2)
         self.assertEqual(sorted(p.name for p in self.own.iterdir()), ['flat', 'old'])
+
+    def test_a_plan_saved_while_it_moves_to_another_disk_is_not_lost(self):
+        desk = studio.Desk(self.shelf, None)
+        window, copied, real = desk.studio('old'), shutil.copytree, os.rename
+        across = lambda a, b: real(a, b) if Path(a).is_relative_to(self.own) else (_ for _ in ()).throw(OSError(18, 'Cross-device link'))
+        plan = self.shared / 'old/plan.yaml'
+        draft = plan.read_text(encoding='utf-8') + '# changed meanwhile\n'
+        body, errors = json.dumps(dict(draft=draft, version=workspace.version(plan))), []
+
+        def save():
+            try: window.save(body)
+            except Exception as error: errors.append(error)
+        saving = threading.Thread(target=save)
+
+        def copy(source, *a, **k):
+            done = copied(source, *a, **k)
+            if Path(source).name == 'old': saving.start(); saving.join(.3)      # after its plan was copied, before the original goes
+            return done
+        with patch('os.rename', across), patch('shutil.copytree', copy): desk.bring()
+        saving.join(10)
+        self.assertEqual(errors, [])
+        self.assertTrue((self.own / 'old/plan.yaml').read_text(encoding='utf-8').endswith('# changed meanwhile\n'))
 
     @unittest.skipIf(os.name == 'nt' or not hasattr(os, 'geteuid') or os.geteuid() == 0, 'needs file permissions')
     def test_a_locked_folder_is_not_an_empty_one(self):
