@@ -125,7 +125,7 @@ function syncCeilings(){
 }
 function hangFittings(){ // lamps follow the ceiling above them
   const shafts=liftsOn(), clear=f=>!shafts.some(({at:[x,y,b,d]})=>f.at?f.at[0]>x&&f.at[0]<b&&f.at[1]>y&&f.at[1]<d:overlaps([Math.min(f.line[0],f.line[2])-1,Math.min(f.line[1],f.line[3])-1,Math.max(f.line[0],f.line[2])+1,Math.max(f.line[1],f.line[3])+1],[x,y,b,d]));
-  const lights=plan.fittings?.map(({along,...f})=>({...exposedSizes(f.type,f.form),...f,...(along==='down'?{v:1}:{})}))??automaticLights();
+  const lights=plan.fittings?.map(({along,switch:by,...f})=>({...exposedSizes(f.type,f.form),...f,...(along==='down'?{v:1}:{})}))??automaticLights();
   return underLed(lights.filter(clear).map(f=>{
     const spots=f.line?[f.line.slice(0,2),f.line.slice(2)]:f.at.length===2?[f.at]:[f.at.slice(0,2),f.at.slice(2)], {top,...rest}=f, now=tenth(Math.min(...spots.map(p=>ceilingOver(p))));
     return now===M.ceil?rest:{...rest,top:now,...(f.type==='pendant'?{height:Math.min(f.height??1950,now-150)}:{})};
@@ -163,16 +163,16 @@ function ceilingFields(room){
     (kind==='flat'?field('c-flat','Height',o):kind==='rise'||kind==='ridge'?'<div class="row">'+field('c-low','Lowest',o.low)+field('c-high','Highest',o.high)+'</div><label>'+(kind==='rise'?'Goes up to the':'Ridge runs')+'<select id="c-way">'+
       (kind==='rise'?[['up','Top of the plan'],['right','Right'],['down','Bottom of the plan'],['left','Left']]:[['across','Left to right'],['down','Top to bottom']]).map(([v,t])=>option(v,t,o.rise||o.ridge)).join('')+'</select></label>':'');
 }
-function setCeiling(i,value){ // returns what is wrong, or nothing
+function setCeiling(i,value,rooms=plan.rooms){ // returns what is wrong, or nothing
   const ok=v=>Number.isFinite(v)&&v<=30000;
   if(typeof value==='number'&&(!ok(value)||value<headRoom)) return 'Use a ceiling height from '+headRoom+' mm';
   if(value?.low!==undefined&&(!ok(value.low)||!ok(value.high)||value.low<200||value.high<=value.low||value.high<headRoom)) return 'The highest point must be above the lowest, and at least '+headRoom+' mm';
-  const {ceiling,...rest}=plan.rooms[i], top=typeof value==='number'?value:value?.high, next=models[floor+1];
+  const {ceiling,...rest}=rooms[i], top=typeof value==='number'?value:value?.high, next=models[floor+1];
   const room=value===undefined?rest:{...rest,ceiling:value}, above=next&&roomRings(room).some(r=>combineRings([r],[]).some(([q])=>q.some(p=>insideRing(next.outline,p))));
   if(value==='sky'&&above) return 'The floor above lies over this room · Choose "Open to the floor above", or draw the floor above around it';
   if(top&&above&&top>next.y-M.y-50) return 'That reaches into the floor above. Choose "Open to the floor above", or stay under '+(next.y-M.y-50)+' mm';
   if(value==='open'&&roomRings(room).some(r=>combineRings([r],[next.outline]).some(([q])=>ringArea(q)>.005))) return 'The floor above does not reach over this whole room. Give the height instead';
-  plan.rooms[i]=room;
+  rooms[i]=room;
   return '';
 }
 function wireCeiling(o){

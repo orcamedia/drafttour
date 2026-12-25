@@ -44,8 +44,10 @@ function serviceStatus(){
   }
   $('serviceExport').disabled=!entries.length;
   $('serviceCount').textContent=Object.entries(counts).map(([k,v])=>k+' × '+v).join(' · ')+(length?' · '+(length/1000).toFixed(2)+' m of lines':'')||'No services on this layer';
-  $('serviceStop').hidden=!serviceTool;
-  $('servicePrompt').textContent=serviceTool?(serviceTool.start?'Tap the second point':'Tap the '+(wallView?'wall':'plan')+' to place')+' · '+serviceTypes[serviceTool.type][0]:
+  $('serviceCount').textContent+=lampsWithout();
+  $('serviceStop').hidden=!serviceTool&&!linking;
+  $('serviceStop').textContent=linking?'Done':'Cancel placement';
+  $('servicePrompt').textContent=linking?linkPrompt():serviceTool?(serviceTool.start?'Tap the second point':'Tap the '+(wallView?'wall':'plan')+' to place')+' · '+serviceTypes[serviceTool.type][0]:
     'Select a tool or drag an existing symbol. Lines use two taps.';
 }
 function serviceTools(){
@@ -121,6 +123,7 @@ function serviceFields(o){
       number(air?'Drop (empty: in the ceiling)':hangs?'Drop on wires (empty: on the ceiling)':'Drop below the ceiling','svcDrop',o.obj.drop??(hangs?'':exposedSizes(o.obj.type).drop))+'</div>':'')+
     (led?pick('svcForm','Shape',DATA.led.forms,o.obj.form)+'<div class="serviceGrid">'+(o.obj.form==='panel'?'':number('Border width','svcWidth',o.obj.width??DATA.led.width))+number('Drop below the ceiling','svcDrop',o.obj.drop??DATA.led.drop)+'</div>':'')+
     (floats?pick('svcShine','Light shines',DATA.led.shines,o.obj.shine):'')+(led||floats?pick('svcTone','Light color',DATA.led.tones,o.obj.tone):'')+
+    (o.obj.type==='switch'?switchFields(o.obj):o.key==='fittings'&&isLamp(o.obj.type)?lampSwitchField(o.obj):'')+
     (o.obj.type==='track'?'<label class="magnet"><input type="checkbox" id="svcFlipped"'+(o.obj.flipped?' checked':'')+'>Spots on the other side of their lights</label>':'')+
     (can?number('Height of its can (empty: set into the ceiling)','svcSurface',o.obj.surface??''):'')+
     '<button id="remove">Delete '+serviceTypes[o.obj.type][0].toLowerCase()+'</button>';
@@ -135,14 +138,17 @@ function serviceFields(o){
     $('svcLabel').value=o.obj.label||'';
     $('svcLabel').onchange=()=>update({label:$('svcLabel').value.trim()});
   }
+  if(o.obj.type==='switch')wireSwitch(o);
+  if(o.key==='fittings'&&isLamp(o.obj.type))wireLampSwitch('fittings',o.i);
   if(o.obj.type==='track') $('svcFlipped').onchange=e=>{const {flipped,...rest}=o.obj;edit(()=>{serviceList(o.key)[o.i]=e.target.checked?{...rest,flipped:true}:rest;});};
   for(const k of own){
     const input=$('svc'+title(k)),[low,most]=DATA.wallPoints[k];
     input.onchange=()=>{
       const v=input.valueAsNumber,{[k]:gone,...rest}=o.obj;
-      if(input.value===''){edit(()=>{serviceList(o.key)[o.i]=rest;});return;}
+      const fewer=()=>{const q=serviceList(o.key)[o.i];if(k==='count'&&q.lights)q.lights=q.lights.slice(0,q.count||1);}; // a button that is gone works nothing
+      if(input.value===''){edit(()=>{serviceList(o.key)[o.i]=rest;fewer();});return;}
       if(!(v>=low&&v<=most)||k==='count'&&v%1){fields();$('hint').textContent='Use '+(k==='count'?'a whole number':'a number')+' from '+low+' to '+most+(k==='height'?' mm.':'.');return;}
-      update({[k]:v});
+      edit(()=>{serviceList(o.key)[o.i]={...o.obj,[k]:v};fewer();});
     };
   }
   if(pendant){
@@ -177,7 +183,7 @@ function serviceFields(o){
       update({[k]:v});
     };
   }
-  $('remove').onclick=()=>edit(()=>{serviceList(o.key).splice(o.i,1);selected='';});
+  $('remove').onclick=()=>{linking=null;edit(()=>{serviceList(o.key).splice(o.i,1);selected='';});};
 }
 function serviceOverlay(px,printing=false){
   const text=(x,y,s,color)=>`<text x="${x}" y="${y}" fill="${color}" font-family="sans-serif" font-size="${11*px}" font-weight="bold" text-anchor="middle" dominant-baseline="central" stroke="white" stroke-width="${2*px}" paint-order="stroke">${escapeText(s)}</text>`;
@@ -199,8 +205,8 @@ function serviceOverlay(px,printing=false){
     if(active&&coords.length===4)for(const [n,[a,t]] of [[x,y],[b,d]].entries())shape+=`<circle cx="${a}" cy="${t}" r="${8*px}" fill="white" data-handle="${n}"/>`;
     return `<g data-id="${id}" stroke="${color}" stroke-width="${(active?3:2)*px}" fill="none">${shape}</g>`;
   }).join('');
-  const start=serviceTool?.start;
-  return art+(!printing&&start?`<circle cx="${start[0]}" cy="${start[1]}" r="${6*px}" fill="#8a5236"/>`:'');
+  const start=serviceTool?.start,{lines='',marks=''}=switchOverlay(px,printing);
+  return lines+art+marks+(!printing&&start?`<circle cx="${start[0]}" cy="${start[1]}" r="${6*px}" fill="#8a5236"/>`:'');
 }
 function setupServices(){
   $('serviceExport').onclick=()=>{
@@ -213,12 +219,12 @@ function setupServices(){
   $('serviceButtons').onclick=e=>{
     const type=e.target.closest('button')?.dataset.tool;
     if(!type)return;
-    serviceTool=serviceTool?.type===type?null:{type};
+    serviceTool=serviceTool?.type===type?null:{type};linking=null;
     if(serviceTool&&wallView&&!DATA.wallPoints.height[2].includes(type)) mode(false); // drawn on the plan, not on a wall
     selected='';refresh();
   };
-  $('serviceGroup').onchange=()=>{serviceTool=null;selected='';refresh();};
-  $('serviceStop').onclick=()=>{serviceTool=null;refresh();};
+  $('serviceGroup').onchange=()=>{serviceTool=null;linking=null;selected='';refresh();};
+  $('serviceStop').onclick=()=>{serviceTool=null;linking=null;refresh();$('hint').textContent=layerHint();};
 }
 
 // Rebuild the full floor at a fixed scale, independent of pan and zoom.
@@ -242,7 +248,8 @@ function serviceSheet(){
     const caption=code+'   '+name+' × '+row.count+(row.length?'   '+(row.length/1000).toFixed(2)+' m':'');
     return `<text x="${36+i%2*w/2}" y="${h+26*Math.floor(i/2)}" fill="${type==='hot'?'#bd3638':serviceColors[system]}">${caption}</text>`;
   }).join('');
-  const height=h+26*Math.ceil(totals.size/2)+40;
+  const works=['','Electrical','Lighting'].includes($('serviceGroup').value||'')?switchLegend():[],below=h+26*Math.ceil(totals.size/2);
+  const height=below+26*works.length+40;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${height}" font-family="sans-serif" font-size="14">
     <rect width="100%" height="100%" fill="white"/>
     <text x="36" y="38" font-size="20" font-weight="bold" fill="#173949">${escapeText(title)}</text>
@@ -251,7 +258,7 @@ function serviceSheet(){
       ${structureSymbols()}${records().map(symbol).join('')}</g>
       ${serviceOverlay(px,true)}
     </g>
-    ${legend}
+    ${legend}${works.map((s,i)=>`<text x="36" y="${below+26*i}" fill="#733dac">${escapeText(s)}</text>`).join('')}
     <text x="36" y="${height-20}" fill="#526675">Schematic layout · Line lengths are measured in plan only</text>
   </svg>`;
 }
