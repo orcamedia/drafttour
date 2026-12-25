@@ -318,7 +318,8 @@ def _more(m):
     and the side of that seat. As in library/models.json. What is not right is left out."""
     number = lambda key, most: {key: m[key]} if type(m.get(key)) in (int, float) and 0 < m[key] <= most else {}
     lamp = number('lampWatts', 200)
-    return dict(lamp, **(number('lampAt', 5000) if lamp else {}), **({'long': m['long']} if m.get('long') in ('left', 'right') else {}))
+    if lamp and not m.get('hangs'): lamp |= number('lampAt', m['size'][1]) or dict(lampAt=round(m['size'][1] * .6))       # one that stands, and does not say where its bulb is
+    return dict(lamp, **({'long': m['long']} if m.get('long') in ('left', 'right') else {}))
 
 
 def _checked(raw):

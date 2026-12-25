@@ -364,6 +364,31 @@ class Offered(unittest.TestCase):
         self.assertTrue(any(p.get('diffuser') for p in shape['prims']))
         self.assertEqual([(p.get('diffuser'), p.get('shade')) for p in shape['prims']], [(p.get('diffuser'), p.get('shade')) for p in own['prims']])
 
+    def test_a_lamp_that_does_not_say_where_its_bulb_is(self):
+        """One that stands has it at 60% of its height, and one that hangs gives its light from below."""
+        lamp, pendant = ((models.HERE / f'birch_{n}.glb').read_bytes() for n in ('table_lamp', 'woven_pendant'))
+        self.offer(lamp=lamp, high=lamp, pendant=pendant)
+        self.say('lamp', type='decor', lampWatts=9); self.say('high', type='decor', lampWatts=9, lampAt=4000)            # above the lamp itself: not right
+        self.say('pendant', type='decor', lampWatts=20, hangs='ceiling')
+        packs.download('kit')
+        told, tall = packs.shown(), models.unpack(lamp)['size'][1]
+        self.assertEqual([told[f'kit/{n}'].get('lampAt') for n in ('lamp', 'high', 'pendant')], [round(tall * .6)] * 2 + [None])
+
+    def test_the_part_of_a_lamp_that_glows(self):
+        """Also when its file has only a picture of the glow, or calls the part something_bulb."""
+        raw = (models.HERE / 'birch_table_lamp.glb').read_bytes()
+        size = struct.unpack('<I', raw[12:16])[0]; told, rest = json.loads(raw[20:20 + size]), raw[20 + size:]
+
+        def named(name, **more):
+            made = json.loads(json.dumps(told)); part = next(m for m in made['materials'] if m['name'] == 'light')
+            part.pop('emissiveFactor', None); part.update(name=name, **more)
+            text = json.dumps(made).encode(); text += b' ' * (-len(text) % 4)
+            return b'glTF' + struct.pack('<III', 2, 20 + len(text) + len(rest), len(text)) + b'JSON' + text + rest
+        glows = lambda file, **k: any(p.get('diffuser') for p in models.unpack(file, **k)['prims'])
+        self.assertFalse(glows(named('brass'), fixture=True))
+        self.assertTrue(glows(named('sconce_bulb'), fixture=True)); self.assertFalse(glows(named('sconce_bulb')))
+        self.assertTrue(glows(named('brass', emissiveTexture=dict(index=0)), fixture=True))
+
     def test_a_corner_sofa_of_a_collection_is_an_l_on_the_plan(self):
         self.offer(stool=CHAIR)
         self.say('stool', type='sofa', long='right')
