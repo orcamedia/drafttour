@@ -18,6 +18,18 @@ shapes = lambda rings: unary_union([Polygon(a, holes).buffer(0) for a, *holes in
 polys = lambda g: [[[list(p) for p in r.coords[:-1]] for r in (q.exterior, *q.interiors)] for q in outside.flat(g)]
 
 
+TERRACE = dict(name='Terrace house', ceiling=2700, floors=[                             # two floors, with a pool on the roof terrace of the upper one
+    dict(name='Ground floor', height=3000, outline=[[0, 0], [10000, 0], [10000, 7000], [0, 7000]],
+         walls=[[0, 0, 10000, 200], [0, 6800, 10000, 7000], [0, 0, 200, 7000], [9800, 0, 10000, 7000]],
+         doors=[dict(at=[4000, 6800, 5000, 7000], swing='up', hinge='left', outside=True)], windows=[dict(at=[6000, 6800, 9000, 7000], glazed=True)],
+         stairs=[dict(at=[300, 2000, 1300, 6000], up='up')], rooms=[dict(name='Living room', rects=[[200, 200, 9800, 6800]])]),
+    dict(name='First floor', outline=[[0, 0], [10000, 0], [10000, 7000], [0, 7000]],
+         walls=[[0, 0, 5400, 200], [0, 6800, 10000, 7000], [0, 0, 200, 7000], [5200, 0, 5400, 5000], [5200, 4800, 10000, 5000], [9800, 4800, 10000, 7000]],
+         doors=[dict(at=[5200, 3400, 5400, 4400], swing='left', hinge='top')],
+         rooms=[dict(name='Bedroom', rects=[[200, 200, 5200, 6800]]), dict(name='Bath', rects=[[5200, 5000, 9800, 6800]]), dict(name='Terrace', rects=[[5400, 0, 10000, 4800]], balcony='glass', ceiling='sky')])],
+    outside=dict(drop=300, roof=dict(type='hip', pitch=28), pools=[dict(at=[2000, 9500, 8000, 12500], depth=1700, shallow=1000), dict(at=[6300, 800, 9300, 3000], floor=2, depth=700, edge=250)], fence=dict(type='hedge')))
+
+
 def given(m):
     """What the editor hands to outsideShapes(), taken from the plan as Python read it."""
     floors = [dict(shell=polys(f.shell), covered=polys(f.shell.difference(unary_union(f.skies))), outdoor=polys(unary_union([r.U for r in f.rooms if r.outdoor])), y=f.elevation, ceil=f.ceiling) for f in m.floors]

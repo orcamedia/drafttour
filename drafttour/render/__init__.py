@@ -43,6 +43,8 @@ def check(m, rooms, still, panorama, width, samples):
     missing = set(rooms) - names
     if missing:
         raise RenderError(f'Unknown room {sorted(missing)[0]!r}. Available rooms: {", ".join(sorted(names))}')
+    if rooms and not still and HOUSE in outdoors(m) and set(rooms) == {HOUSE}:
+        raise RenderError(f'There is no 360° picture of the house itself. Choose a place to stand in: {", ".join(outdoors(m)[1:])}.')
 
 
 def outdoors(m):

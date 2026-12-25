@@ -1,5 +1,6 @@
 """What lies around the building: the roof, the garden, the pools, and how the tour and the 3D file show them."""
 import json
+import math
 import re
 import subprocess
 import tempfile
@@ -12,6 +13,7 @@ from shapely.geometry import Point, Polygon, box
 from shapely.ops import unary_union
 
 from drafttour import editor, glb, model, outside, web
+import outside_shapes
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLE = ROOT / 'examples/garden-house.yaml'
@@ -20,9 +22,28 @@ RAW = yaml.safe_load(SAMPLE.read_text(encoding='utf-8'))
 
 def load(**change):
     """The sample with other settings outside. None takes one away."""
+    return model.parse(sample(**change), SAMPLE)
+
+
+def sample(**change):
     raw = json.loads(json.dumps(RAW))
     raw['outside'] = {k: v for k, v in {**raw['outside'], **change}.items() if v is not None}
-    return model.parse(raw, SAMPLE)
+    return raw
+
+
+def outline(ring, roof):
+    """An empty building on this outline."""
+    a, b = [min(p[k] for p in ring) for k in (0, 1)]
+    return dict(name='Shape', ceiling=2600, outline=ring, walls=[], rooms=[dict(name='Room', rects=[[a + 300, b + 300, a + 2300, b + 2300]])], outside=dict(roof=roof))
+
+
+BAY = [[8000 + 2500 * math.sin(math.pi * k / 12), 3000 - 2500 * math.cos(math.pi * k / 12)] for k in range(13)]
+
+
+def terrace(**change):
+    """A house with a pool on its roof terrace, with other settings outside."""
+    raw = json.loads(json.dumps(outside_shapes.TERRACE)); raw['outside'].update(change)
+    return raw
 
 
 shapes = lambda rings: unary_union([Polygon(a, holes) for a, *holes in rings])
@@ -118,6 +139,66 @@ class Outside(unittest.TestCase):
             d, _ = glb.read(glb.write(load(), Path(folder) / 'x.glb').read_bytes())
         names = [n.get('name') for n in d['nodes']]
         for n in ('Outside', 'Roof', 'Outer walls', 'Ground', 'Pools', 'Fence', 'Plants'): self.assertIn(n, names)
+
+    def test_dormers_and_roof_windows(self):
+        """They stand on their slope: down is the way the roof falls, and the slope is that of the roof."""
+        gable = dict(type='gable', pitch=32, dormers=[dict(at=[6500, 8800], width=1800, height=1000)], windows=[dict(at=[10200, 5000]), dict(at=[11800, 5000], width=700, length=900)])
+        r = load(roof=gable).outside.data['roof']
+        self.assertEqual((len(r['dormers']), len(r['windows'])), (1, 2))
+        self.assertAlmostEqual(r['dormers'][0]['down'][0] ** 2 + r['dormers'][0]['down'][1] ** 2, 1, delta=.001)
+        self.assertNotIn('dormers', load(roof=dict(gable, dormers=[], windows=[])).outside.data['roof'])
+        wrong = lambda words, **change: self.wrong(words, roof=dict(gable, **change))
+        wrong('dormer 1: it is not on the roof', dormers=[dict(at=[-9000, 0])])
+        wrong('dormer 1: it does not fit on this slope', dormers=[dict(at=[6500, 8800], width=8000)])
+        wrong('it overlaps', windows=[dict(at=[10200, 5000]), dict(at=[10300, 5000])])
+        wrong('dormer 1: width must be from 800 to 8000', dormers=[dict(at=[6500, 8800], width=100)])
+        wrong('roof window 1: unknown setting "height"', windows=[dict(at=[10200, 5000], height=3)])
+        wrong('dormers must be a list', dormers='two')
+        self.wrong('dormers are for a gable or hip or shed roof', roof=dict(type='flat', dormers=[dict(at=[6500, 8800])]))
+
+    def test_a_pool_on_a_floor(self):
+        """It stands on its floor, holds its depth of water there, is in the way of whoever walks, and is no place of the garden."""
+        m = model.parse(terrace(), SAMPLE)
+        self.assertEqual(m.warnings, [])
+        garden, up = m.outside.data['pools']
+        self.assertNotIn('level', garden)
+        self.assertEqual((up['level'], up['stand'], up['y']), (1, 3000, 3800))
+        self.assertEqual([p['name'] for p in m.outside.places], ['Garden', 'Pool'])
+        self.assertEqual([len(f.pools) for f in m.floors], [0, 1])
+        self.assertTrue(m.floors[1].pools[0].rim.contains(m.floors[1].pools[0].shape))
+        room = next(r for r in m.floors[1].rooms if r.name == 'Terrace')
+        self.assertFalse(m.floors[1].pools[0].rim.contains(Point(room.stand)))
+        pool = lambda **q: dict(dict(at=[6300, 800, 9300, 3000], floor=2, depth=700, edge=250), **q)
+        for words, q in (('from 1 to 2', pool(floor=3)), ('from 1 to 2', pool(floor='2')), ('no name of its own', pool(name='Spa')), ('on a floor, depth is from 100 to 2000', pool(depth=2500)), ('in one room or on one terrace of floor 2', pool(at=[4000, 800, 9300, 3000]))):
+            with self.subTest(words=words), self.assertRaises(model.PlanError) as e: model.parse(terrace(pools=[q]), SAMPLE)
+            self.assertIn(words, str(e.exception))
+        with tempfile.TemporaryDirectory() as folder:
+            d, _ = glb.read(glb.write(m, Path(folder) / 'x.glb').read_bytes())
+        self.assertIn('Pool on floor 2', [n.get('name') for n in d['nodes']])
+
+    def test_sharp_corners_and_bays(self):
+        """A roof covers its building once on outlines with sharp corners and with round bays too."""
+        for name, ring in dict(sharp=[[0, 0], [12000, 0], [3000, 5000], [0, 5000]], bay=[[0, 0], [8000, 0], *BAY, [8000, 7000], [0, 7000]]).items():
+            for kind in ('hip', 'gable'):
+                with self.subTest(name=name, kind=kind):
+                    r = model.parse(outline(ring, dict(type=kind, pitch=35, overhang=600)), SAMPLE).outside.data['roof']
+                    whole = Polygon(ring).buffer(600, join_style='mitre', mitre_limit=2)
+                    self.assertLess(unary_union([shapes(f['polys']) for f in r['faces']]).symmetric_difference(whole).buffer(-5).area, 5e4)
+                    self.assertAlmostEqual(sum(shapes(f['polys']).area for f in r['faces']) / whole.area, 1, delta=.002)
+
+    def test_the_editor_makes_the_same(self):
+        """The editor's own script, which draws the 3D view and tours without Studio, against the build: roofs, pools, fence, ground and where one can walk."""
+        gable = dict(type='gable', pitch=32, overhang=500, dormers=[dict(at=[6500, 8800], width=1800, height=1000)], windows=[dict(at=[10200, 5000])])
+        made = {'sample': sample(), 'dormers': sample(roof=gable), 'flat': sample(roof='flat'), 'shed': sample(roof=dict(type='shed', pitch=12, rise='left')), 'no roof': sample(roof='none'), 'terrace': terrace(),
+                'terrace, gable': terrace(roof=dict(type='gable', pitch=40), fence=dict(type='wall', gates=[dict(at=[4500, 13000])])),
+                'pools': sample(pools=[dict(at=[8000, 12000, 12000, 15000], form='kidney', waist='down', deep='left'), dict(at=[13000, 12500, 16000, 15000], form='oval', name='Splash')]),
+                'sharp': outline([[0, 0], [12000, 0], [3000, 5000], [0, 5000]], dict(type='hip', pitch=35, overhang=600)), 'bay': outline([[0, 0], [8000, 0], *BAY, [8000, 7000], [0, 7000]], dict(type='hip', pitch=35, overhang=600))}
+        built = [model.parse(raw, SAMPLE) for raw in made.values()]
+        got = outside_shapes.javascript([[raw['outside'], *outside_shapes.given(m)] for raw, m in zip(made.values(), built)])
+        for name, m, mine in zip(made, built, got, strict=True):
+            with self.subTest(name=name):
+                self.assertNotIn('error', mine)
+                self.assertEqual(outside_shapes.apart(json.loads(json.dumps(m.outside.data)), mine), [])
 
     def test_editor_draws_the_same_pools(self):
         script = (ROOT / 'drafttour/editor/garden.js').read_text(encoding='utf-8')

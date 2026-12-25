@@ -1,5 +1,6 @@
 """Room pictures: where the camera stands, and both renderers at a small size. The one in Blender runs where Blender is installed."""
 import base64
+import copy
 import io
 import json
 import math
@@ -13,7 +14,9 @@ from unittest.mock import patch
 
 import numpy as np
 from PIL import Image, ImageStat
+from shapely.geometry import Point, Polygon
 
+import outside_shapes
 from drafttour import model, models, render
 from drafttour.render import looks, view
 
@@ -67,7 +70,7 @@ def told(m, shots=None):
     """What Blender is told about the plan: the folder is gone afterwards, so the sizes of its pictures come along."""
     with tempfile.TemporaryDirectory() as d:
         folder = Path(d)
-        (folder/'scene.json').write_text(json.dumps(dict(floors=[render.web.data(f, m.floors) for f in m.floors], models=models.used(m.floors, fine=True))), encoding='utf-8')
+        (folder/'scene.json').write_text(json.dumps(dict(floors=[render.web.data(f, m.floors) for f in m.floors], models=models.used(m.floors, fine=True), outside=m.outside.data if m.outside else None)), encoding='utf-8')
         subprocess.run(['node', str(render.HERE/'export.js')], cwd=folder, check=True)
         render.write_photo(folder, m, shots or render.cameras(m, [], True, False, 320, 8), 8)
         said = json.loads((folder/'photo.json').read_text(encoding='utf-8'))
@@ -107,6 +110,58 @@ class RoomViews(unittest.TestCase):
             render.check(self.house, ['Hall'], True, True, 640, 4)
             with self.assertRaisesRegex(render.RenderError, "Unknown room 'missing'"):
                 render.check(self.house, ['missing'], True, True, 640, 4)
+
+    def test_cameras_outside(self):
+        """The whole house from the garden and from above, and what one sees in each place there. A tall house is taken from further away."""
+        for m in (model.load(ROOT/'examples/garden-house.yaml'), model.parse(copy.deepcopy(outside_shapes.TERRACE), ROOT/'plan.yaml')):
+            with self.subTest(m.title):
+                every = render.cameras(m, [], True, True, 640, 4); inside = sum(len(f.rooms) for f in m.floors)
+                places = [p['name'] for p in m.outside.places]
+                self.assertEqual([s['name'] for s in every if not s['pano']][inside:], [render.HOUSE]*2 + places)
+                self.assertEqual([s['name'] for s in every if s['pano']][inside:], places)
+                self.assertEqual(len({s['filename'] for s in every}), len(every))
+                front, top = render.cameras(m, [render.HOUSE], True, False, 640, 4)
+                building = Polygon(m.floors[0].shell.exterior); high = max(m.outside.data['top'], m.outside.data['roof']['top'])/1000
+                for shot in (front, top):
+                    x, y, z = shot['position']
+                    self.assertFalse(building.contains(Point(x*1000, z*1000)))
+                    self.assertGreater(y, -m.outside.data['drop']/1000 + 1.5)
+                    side = max(abs(math.atan2(*self.turned(shot, px/1000 - x, pz/1000 - z))) for px, pz in building.exterior.coords)
+                    self.assertLess(side, math.atan(view.SENSOR/2/shot['lens']) + .02)             # both ends of the house are in the picture
+                x, y, z = front['position']; far = building.distance(Point(x*1000, z*1000))/1000
+                self.assertLess((high - y)/far*front['lens']/view.SENSOR, 9/32 + front['shift'] + .06)     # and its roof
+                self.assertLess(top['direction'][1], -.4)
+        with self.assertRaisesRegex(render.RenderError, 'no 360° picture of the house itself'): render.check(m, [render.HOUSE], False, True, 640, 4)
+        with self.assertRaisesRegex(render.RenderError, 'Unknown room'): render.check(self.house, [render.HOUSE], True, False, 640, 4)
+
+    @QUICK
+    def test_a_picture_from_outside(self):
+        """Sky above, the red roof under it and grass below."""
+        m = model.parse(copy.deepcopy(outside_shapes.TERRACE), ROOT/'plan.yaml')
+        with tempfile.TemporaryDirectory() as d:
+            render.run(m, Path(d), [render.HOUSE], True, False, 320, 16, engine=render.QUICK)
+            files = sorted(p.name for p in Path(d).glob('*.png'))
+            self.assertEqual([f.split('-', 1)[1] for f in files], ['house-from-outside-from-above.png', 'house-from-outside.png'][::-1])
+            p = np.asarray(Image.open(Path(d)/files[0]).convert('RGB')).astype(int)
+        r, g, b = p[..., 0], p[..., 1], p[..., 2]
+        self.assertGreater((b > r + 15)[:20].mean(), .9)
+        self.assertGreater(((r > g + 40) & (r > b + 40))[:110].mean(), .01)
+        self.assertGreater(((g > b + 30) & (g > r))[120:].mean(), .1)
+
+    @staticmethod
+    def turned(shot, dx, dz):                              # how far to the side of the camera, and how far in front of it
+        a, _, b = shot['direction']; n = math.hypot(a, b)
+        return (dz*a - dx*b)/n, (dx*a + dz*b)/n
+
+    def test_the_outside_is_in_the_scene(self):
+        """The roof, the walls, the water and the ground go to both renderers. A plan without a garden sends none of them."""
+        m = model.parse(copy.deepcopy(outside_shapes.TERRACE), ROOT/'plan.yaml')
+        shots = render.cameras(m, [render.HOUSE], True, False, 320, 8)
+        said, _, rows, quick = told(m, shots)
+        kinds = [o['kind'] for o in said['materials']]
+        for kind in ('water', 'land', 'plaster'): self.assertIn(kind, kinds)
+        self.assertEqual([s.get('lift') for s in said['shots']], [.6, .6])
+        for kind in ('water', 'land'): self.assertNotIn(kind, [o['kind'] for o in told(flat())[0]['materials']])
 
     def test_the_camera_backs_into_a_corner(self):
         m = flat()
