@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import webbrowser
 from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -19,7 +20,7 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 import yaml
 
-from . import bake, check, collection, design, dxf, editor, firm, jobs, model, models, output, packs, pdf, pdf_lines, photos, places, render, serve, sizes, team, web, workspace
+from . import bake, brand, check, collection, design, dxf, editor, firm, jobs, layoutcheck, model, models, output, packs, pdf, pdf_lines, photos, places, render, serve, sizes, team, web, workspace
 
 
 class StudioError(Exception):
@@ -129,6 +130,9 @@ def read_drawing(body):
                 unknown=len(found.unknown), checks=checks)
 
 
+PORTS = 28473, 28474, 28475                                 # the address of Studio on this computer, the first that is free
+MEASURING = threading.Lock()                               # for Check the layout
+KEEP = 600                                                 # seconds: how often a version that autosave replaces goes into backups/
 MIME = dict(html='text/html; charset=utf-8', pdf='application/pdf', png='image/png', csv='text/csv; charset=utf-8', dxf='image/vnd.dxf')
 def read_page(body):
     """A page of a PDF, or a part of it, as a picture to trace."""
@@ -204,6 +208,7 @@ class Studio:
         self.page = self.key = self.url = None
         self.draft = m if m and m.path.resolve() != (project / 'plan.yaml').resolve() else None   # opened with --draft
         self.seat = team.Seat()
+        self.autosaved, self.kept = None, 0                # the version autosave wrote last, and when a version went into backups/
         self.files = []                                    # the names of the last build, all in the output folder
         self.drawing = None                                # chosen on the start screen: (ending, bytes)
 
@@ -249,13 +254,42 @@ class Studio:
     def save(self, body, page='', name=''):
         job = json.loads(body)
         with self.lock:
-            if name:
-                seat = self.sit(json.dumps(dict(version=job['version'])), page, name)
-                if not seat['mine'] and seat['who']:
-                    raise Taken(f'{seat["who"]} is editing this project now. Choose Save a copy to keep your changes, or take over.')
-            seen, backup = workspace.save(self.project, job['draft'], job['version'], job.get('force') is True)
+            self.take(job['version'], page, name)
+            auto, before = job.get('auto') is True, workspace.version(self.project / 'plan.yaml')
+            # what a person saved, or another program wrote, is always kept. Of what autosave wrote, one version every few minutes
+            keep = not auto or before != self.autosaved or time.monotonic() - self.kept >= KEEP
+            seen, backup = workspace.save(self.project, job['draft'], job['version'], job.get('force') is True, keep)
+            if backup: self.kept = time.monotonic()
+            if seen != before or not auto: self.autosaved = seen if auto else None
             self.draft = None
         return dict(version=seen, backup=backup)
+
+    def take(self, version, page, name):
+        """On a team's server only the person who edits the project changes it."""
+        if name:
+            seat = self.sit(json.dumps(dict(version=version)), page, name)
+            if not seat['mine'] and seat['who']:
+                raise Taken(f'{seat["who"]} is editing this project now. Choose Save a copy to keep your changes, or take over.')
+
+    def restore(self, body, page='', name=''):
+        """Go back to an earlier version of the plan."""
+        job = json.loads(body)
+        with self.lock:
+            self.take(job['version'], page, name)
+            seen = workspace.restore(self.project, str(job['name']), job['version'])
+            self.draft = self.autosaved = None
+        return dict(version=seen)
+
+    def layout(self, body):
+        """How well the draft works: what is tight or in the way, for Check the layout. One at a time, as it takes the whole processor for a moment."""
+        job = json.loads(body)
+        m = model.parse(model.read_yaml(job['draft']), Path('draft.yaml'), self.project)
+        visitors, judge = job.get('visitors'), job.get('judge')
+        with MEASURING:
+            try:
+                return layoutcheck.view(m, [visitors] if isinstance(visitors, str) and visitors else None, {'home': True, 'work': False}.get(judge))
+            except layoutcheck.TooLarge as error:
+                raise StudioError(str(error))
 
     def stock(self, body):
         return stock(self.library, json.loads(body), self.project)
@@ -532,7 +566,7 @@ class Desk:
         except collection.LibraryError:
             models_ = None                                 # the Library screen says what is wrong
         data = json.dumps(dict(team=name, firm=firm.public(profile), firmError=wrong, token=self.token, projects=rows, folder=short(self.shelf.own), left=len(self.shelf.left()), library=models_)).replace('<', r'\u003c')
-        return (Path(__file__).parent / 'editor/home.html').read_text(encoding='utf-8').replace('/*logo*/', (Path(__file__).parent / 'editor/logo.js').read_text(encoding='utf-8')).replace('/*data*/', data).encode()
+        return brand.studio((Path(__file__).parent / 'editor/home.html').read_text(encoding='utf-8')).replace('/*logo*/', (Path(__file__).parent / 'editor/logo.js').read_text(encoding='utf-8')).replace('/*data*/', data).encode()
 
     def mine(self):
         """The person's own projects, the last changed first: (what the start screen says of it, its folder)."""
@@ -555,8 +589,8 @@ class Desk:
         data = json.dumps(dict(team=name, token=self.token, folder=short(self.shelf.library), collections=short(packs.folder()), takes=[kind[1:] for kind in collection.formats()], error=wrong, uses=uses,
                                models={key: {f: entry[f] for f in shown if f in entry} for key, entry in listed.items()})).replace('<', r'\u003c')
         base = Path(__file__).parent
-        page = (base / 'editor/library.html').read_text(encoding='utf-8')
-        for mark, text in ('/*three*/', (base / 'vendor/three.min.js').read_text(encoding='utf-8')), ('/*things*/', (base / 'viewer/things.js').read_text(encoding='utf-8')), ('/*data*/', data):
+        page = brand.studio((base / 'editor/library.html').read_text(encoding='utf-8'))
+        for mark, text in ('/*three*/', (base / 'vendor/three.min.js').read_text(encoding='utf-8')), ('/*things*/', (base / 'viewer/things.js').read_text(encoding='utf-8')), ('/*units*/', (base / 'editor/units.js').read_text(encoding='utf-8')), ('/*data*/', data):
             page = page.replace(mark, text.replace('</script', r'<\/script'))
         return page.encode()
 
@@ -768,7 +802,7 @@ class Handler(BaseHTTPRequestHandler):
         studio = desk.holder(token)
         if not self.own_page() or not (start or studio):
             return self.respond(403, b'This page is out of date. Choose Export YAML to keep your changes, then reload it.' if name else b'Reopen the editor from your local Studio session.')
-        if self.path not in (('/new', '/bring', '/firm', '/library') if start else ('/generate', '/publish', '/render', '/import', '/page', '/sizes', '/design', '/save', '/copy', '/drawing', '/build', '/photo', '/light', '/light-check', '/job', '/stop', '/gallery', '/check', '/headset', '/headset-state', '/headset-stop', '/seat', '/seat-leave', '/library')):
+        if self.path not in (('/new', '/bring', '/firm', '/library') if start else ('/generate', '/publish', '/render', '/import', '/page', '/sizes', '/design', '/save', '/layout', '/versions', '/restore', '/copy', '/drawing', '/build', '/photo', '/light', '/light-check', '/job', '/stop', '/gallery', '/check', '/headset', '/headset-state', '/headset-stop', '/seat', '/seat-leave', '/library')):
             return self.respond(404, b'Not found')
         try:
             length = int(self.headers.get('Content-Length', 0))
@@ -785,6 +819,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self.respond(400, b'Check your Ollama model or turn off Ollama to use offline commands.')
             if self.path in ('/new', '/copy', '/save', '/bring', '/firm'):
                 result = desk.bring() if self.path == '/bring' else desk.save_firm(body) if self.path == '/firm' else desk.new(body) if start else desk.copy(body, studio.project) if self.path == '/copy' else studio.save(body, self.headers.get('X-Page') or '', name)
+                return self.respond(200, json.dumps(result).encode(), 'application/json')
+            if self.path == '/layout':
+                return self.respond(200, json.dumps(studio.layout(body), allow_nan=False).encode(), 'application/json')
+            if self.path in ('/versions', '/restore'):
+                result = dict(versions=workspace.versions(studio.project)) if self.path == '/versions' else studio.restore(body, self.headers.get('X-Page') or '', name)
                 return self.respond(200, json.dumps(result).encode(), 'application/json')
             if self.path in ('/seat', '/seat-leave'):
                 seat = self.headers.get('X-Page') or ''
@@ -842,13 +881,27 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(500, b'Unable to complete this action. Check your project and Studio setup.')
 
 
+class Local(ThreadingHTTPServer):
+    allow_reuse_address = os.name != 'nt'                  # on Windows this would let two Studios share one address
+
+
+def local():
+    """A server for this computer, at the same address each time. A browser keeps the theme, the units, saved materials and what is locked for an address."""
+    for port in PORTS:
+        try:
+            return Local(('127.0.0.1', port), Handler)
+        except OSError:                                    # another Studio is open, or another program has it
+            pass
+    return Local(('127.0.0.1', 0), Handler)
+
+
 def run(shelf, repo, name=None, m=None, app=False):
     """Serve the start screen, and open one project if its name is given. app: the Mac or Windows app shows the page, hears which job runs, and closing our input stops Studio."""
     shelf.check()
     desk = Desk(shelf, repo)
     if name:
         desk.studio(name, m)
-    with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
+    with local() as server:
         server.desk = desk
         server.host = '127.0.0.1:' + str(server.server_port)
         url = 'http://' + server.host + '/' + (f'p/{quote(name)}/' if name else '')

@@ -14,6 +14,11 @@ SITE = 'Check all sizes on site before building or ordering.'
 FIRM, DISCLAIMER, LOGO_PX = 80, 280, 4_000_000
 
 
+def studio(page):
+    """A page of Studio with DraftTour's own logo in it: the mark, a line and the name, drawn as outlines, so no font is loaded."""
+    return page.replace('<!--logo-->', (Path(__file__).parent / 'editor/logo.svg').read_text(encoding='utf-8'))
+
+
 def embedded(logo):
     """The bytes of a logo chosen in the editor and not yet saved as a file, or None."""
     found = re.fullmatch(r'data:image/(?:png|jpeg|webp);base64,(.+)', logo, re.S) if len(logo) < 12_000_000 else None

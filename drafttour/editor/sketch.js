@@ -108,10 +108,10 @@ function setupSketch(){
         const p=points[i],q=points[(i+1)%n],length=gapTo(p,q);
         if(length<55*px)continue;
         const [x,y]=middle([...p,...q]);
-        path+='<text x="'+x+'" y="'+y+'" text-anchor="middle" dominant-baseline="central" font-size="'+13*px+'" fill="#173d49" stroke="white" stroke-width="'+4*px+'" paint-order="stroke">'+Math.round(length)+'</text>';
+        path+='<text x="'+x+'" y="'+y+'" text-anchor="middle" dominant-baseline="central" font-size="'+13*px+'" fill="#173d49" stroke="white" stroke-width="'+4*px+'" paint-order="stroke">'+showLength(Math.round(length))+'</text>';
       }
     }
-    ink.innerHTML='<g stroke="'+(ready&&accept.disabled?'#b63327':'#007969')+'" stroke-width="'+3*px+'">'+path+
+    ink.innerHTML='<g stroke="'+(ready&&accept.disabled?'#b63327':'#8a5236')+'" stroke-width="'+3*px+'">'+path+
       points.map(([x,y],i)=>'<circle data-vertex="'+i+'" cx="'+x+'" cy="'+y+'" r="'+8*px+'" fill="'+(i===active?'#ffd675':'white')+'"/>').join('')+'</g>';
     note.textContent=message;
   }

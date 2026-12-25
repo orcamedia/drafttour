@@ -1,0 +1,75 @@
+"""Ids that stay with a wall, a door or a window for as long as it is in the plan, and the version of the plan's format.
+
+A plan may give each of these an id, such as `id: door-4k9x2m`. It is the object's name for anything that needs to point at
+it later: a comment, a hotspot, the same object in another design option. Where it stands in its list says nothing: lists
+get reordered and shortened. Studio writes ids when it saves; a plan written by hand may leave them out or choose its own.
+
+`schema` at the top of a plan says which format it is written in. 1 is a plan without it, 2 has ids.
+"""
+import re
+
+SCHEMA = 2
+KINDS = ('walls', 'doors', 'windows')                         # the lists whose entries can have an id
+ID = re.compile(r'[a-z0-9][a-z0-9_-]{0,39}')
+
+
+def schema(raw):
+    """What is wrong with the plan's format version, or ''."""
+    n = raw.get('schema', 1) if isinstance(raw, dict) else 1
+    if type(n) is not int or n < 1:
+        return f'schema must be a whole number from 1 to {SCHEMA}, the version of the plan\'s format'
+    if n > SCHEMA:
+        return (f'this plan was saved by a newer DraftTour: its format is schema {n}, and this one reads up to schema {SCHEMA}. '
+                'Update DraftTour to open it')
+    return ''
+
+
+def wall(w):
+    """A wall as the rest of the model reads it. One written as {at: [left, top, right, bottom], id: ...} is the rectangle."""
+    return w['at'] if isinstance(w, dict) and 'at' in w and 'path' not in w else w
+
+
+def problems(raw):
+    """What is wrong with the ids of one design, and what is only worth saying: (mistakes, notes). An id is a short
+    lower-case name. Two objects with the same id, on any floor, are an original and its copy, as when a line of the plan
+    was copied by hand: the later one counts as having no id yet, which is also how Studio reads it."""
+    wrong, copies, seen = [], [], {}
+    floors = raw.get('floors') if isinstance(raw.get('floors'), list) else [raw]
+    several = len(floors) > 1
+    for f, level in enumerate(floors):
+        if not isinstance(level, dict): continue
+        for kind in KINDS:
+            entries = level.get(kind)
+            for i, o in enumerate(entries if isinstance(entries, list) else []):
+                if not isinstance(o, dict) or 'id' not in o: continue
+                where = f'{kind[:-1]} {i + 1}' + (f' of {level.get("name") or f"floor {f + 1}"}' if several else '')
+                if not isinstance(o['id'], str) or not ID.fullmatch(o['id']):
+                    wrong.append(f'{where}: id must be 1 to 40 lower-case letters, digits, - or _, starting with a letter or a digit, got {o["id"]!r}')
+                elif o['id'] in seen:
+                    copies.append(f'{where} has the id of {seen[o["id"]]}, {o["id"]}, so it counts as a copy without an id of its own. '
+                                  'Studio gives it one when it saves the plan. In a plan written by hand, change the id or leave it out')
+                else:
+                    seen[o['id']] = where
+    return wrong, copies
+
+
+def plain(raw):
+    """A copy of the plan as it was written before objects had ids: no schema, no ids, and a straight wall as a list of
+    four numbers. For comparing two plans that should differ in nothing but the ids."""
+    def level(part):
+        out = dict(part)
+        for kind in KINDS:
+            if isinstance(part.get(kind), list):
+                bare = [{k: v for k, v in o.items() if k != 'id'} if isinstance(o, dict) else o for o in part[kind]]
+                out[kind] = [wall(o) for o in bare] if kind == 'walls' else bare
+        return out
+    out = level({k: v for k, v in raw.items() if k != 'schema'})
+    if isinstance(raw.get('floors'), list):
+        out['floors'] = [level(f) if isinstance(f, dict) else f for f in raw['floors']]
+    if isinstance(raw.get('design_options'), dict):
+        options = dict(raw['design_options'])
+        if isinstance(options.get('alternatives'), list):
+            options['alternatives'] = [{**a, 'plan': plain(a['plan'])} if isinstance(a, dict) and isinstance(a.get('plan'), dict) else a for a in options['alternatives']]
+        out['design_options'] = options
+    return out
+

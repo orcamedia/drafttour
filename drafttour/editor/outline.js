@@ -119,7 +119,7 @@ function moveStraightEdge(level,i,by,follow,check=true){
   const move=v=>v>=low&&v<=high?v+by:v, beside=(a,b)=>b>lo-reach&&a<hi+reach;
   const box=(at,what)=>{
     if(!beside(at[1-k],at[3-k])) return at;
-    const to=at.slice();to[k]=move(at[k]);to[k+2]=move(at[k+2]);
+    const to=keepWallId(at,at.slice());to[k]=move(at[k]);to[k+2]=move(at[k+2]);
     if(to[k+2]-to[k]<Math.min(50,at[k+2]-at[k])) throw Error(what+' is in the way');
     return to;
   };
@@ -200,7 +200,7 @@ function moveCorners(level,moves,follow){
       if(lost) throw Error(lost+' would no longer fit');
       return;
     }
-    const wall=w.slice();
+    const wall=keepWallId(w,w.slice());
     [k,k+2].forEach((side,m)=>{wall[side]=to[m][k];});
     if(wall[k+2]-wall[k]<50) throw Error('Wall '+(j+1)+' is in the way');
     next.walls[j]=wall;
@@ -255,7 +255,7 @@ function stepAt(level,i,mid,depth,high,follow){ // high: the part beyond mid mov
   const next=cloneFloor(level), corner=[0,0], cut=high?mid-thick:mid+thick;
   corner[k]=c;corner[u]=mid;
   next.outline.splice(i+1,0,corner.slice(),corner.slice());
-  const divide=(q,at)=>{const a=q.slice(),b=q.slice();a[u+2]=b[u]=at;return [a,b];}, across=(q,at)=>q[u]<at-1&&q[u+2]>at+1;
+  const divide=(q,at)=>{const a=keepWallId(q,q.slice()),b=q.slice();a[u+2]=b[u]=at;return [a,b];}, across=(q,at)=>q[u]<at-1&&q[u+2]>at+1;
   if(follow){
     if([...(level.doors||[]),...(level.windows||[])].some(o=>{const q=flat(o,level.walls);return q&&Math.min(Math.abs(q[k]-c),Math.abs(q[k+2]-c))<=20&&q[u]<Math.max(mid,cut)+50&&q[u+2]>Math.min(mid,cut)-50;})) throw Error('A door or window is in the way');
     next.walls=next.walls.flatMap(w=>on(w)&&across(w,mid)?divide(w,mid):[w]);
@@ -387,9 +387,9 @@ function outlineOverlay(px){
   const parts=outlineParts(), edges=parts.filter(o=>o.edge), corners=parts.filter(o=>o.corner);
   return edges.map(o=>{
     const [p,q]=o.edge, on=o.id===selected, tilt=Math.atan((q[1]-p[1])/(q[0]-p[0]||1e-9))*180/Math.PI;
-    return `<g data-id="${o.id}" style="cursor:move"><path d="M${p}L${q}" stroke="transparent" stroke-width="${18*px}"/><path d="M${p}L${q}" stroke="${on?'#007462':'#c2571a'}" stroke-width="${px*(on?5:3)}"/>`+
-      `<g transform="translate(${(p[0]+q[0])/2} ${(p[1]+q[1])/2}) rotate(${tilt})"><text y="${-7*px}" text-anchor="middle" font-family="Menlo,monospace" font-size="${12*px}" fill="#143c51" stroke="white" stroke-width="${4*px}" paint-order="stroke">${Math.round(gapTo(p,q))}</text></g></g>`;
-  }).join('')+corners.map(o=>`<circle data-id="${o.id}" cx="${o.corner[0]}" cy="${o.corner[1]}" r="${7*px}" fill="${o.id===selected?'#007462':'white'}" stroke="#c2571a" stroke-width="${2*px}" style="cursor:move"/>`).join('');
+    return `<g data-id="${o.id}" style="cursor:move"><path d="M${p}L${q}" stroke="transparent" stroke-width="${18*px}"/><path d="M${p}L${q}" stroke="${on?'#8a5236':'#5b554d'}" stroke-width="${px*(on?5:3)}"/>`+
+      `<g transform="translate(${(p[0]+q[0])/2} ${(p[1]+q[1])/2}) rotate(${tilt})"><text y="${-7*px}" text-anchor="middle" font-family="Menlo,monospace" font-size="${12*px}" fill="#1d1b19" stroke="white" stroke-width="${4*px}" paint-order="stroke">${showLength(Math.round(gapTo(p,q)))}</text></g></g>`;
+  }).join('')+corners.map(o=>`<circle data-id="${o.id}" cx="${o.corner[0]}" cy="${o.corner[1]}" r="${7*px}" fill="${o.id===selected?'#8a5236':'white'}" stroke="${o.id===selected?'#8a5236':'#5b554d'}" stroke-width="${2*px}" style="cursor:move"/>`).join('');
 }
 
 // ---------- everything a plan holds, moved as a whole
@@ -398,7 +398,7 @@ function movedPlan(level,dx,dy){
   const by=p=>[p[0]+dx,p[1]+dy], at=q=>q.length===2?by(q):slide(q,dx,dy), out={...level};
   const each=(key,fn)=>{if(level[key]) out[key]=level[key].map(fn);};
   out.outline=level.outline.map(by);
-  each('walls',w=>Array.isArray(w)?at(w):{...w,path:w.path.map(by)});
+  each('walls',w=>Array.isArray(w)?keepWallId(w,at(w)):{...w,path:w.path.map(by)});
   each('columns',([x,y,...size])=>[x+dx,y+dy,...size]);
   for(const key of ['doors','windows','hoods','items','labels','stairs','lifts','services','fittings']) each(key,o=>({...o,...(o.at?{at:at(o.at)}:{}),...(o.line?{line:slide(o.line,dx,dy)}:{}),...(key==='labels'&&o.to?{to:by(o.to)}:{})}));
   each('partitions',o=>partitionWith(o,...[o.line.slice(0,2),o.line.slice(2)].map(by),gapsOf(o)));

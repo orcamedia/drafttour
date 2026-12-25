@@ -134,10 +134,10 @@ function stairOverlay(){
   try{
     if($('stairShape').value==='lift'){
       const l=liftShaft(stairInput(),floor,models.length),[x,y,b,d]=l.at;
-      return `<g pointer-events="none" stroke="#007769" stroke-width="24"><rect x="${x}" y="${y}" width="${b-x}" height="${d-y}" fill="#24c7ac39"/><path fill="none" d="${liftCross(l.inner)}"/><path stroke="white" stroke-width="60" d="M${l.hole[0]} ${l.hole[1]}L${l.hole[2]} ${l.hole[3]}"/><circle fill="white" r="95" cx="${l.front[0]}" cy="${l.front[1]}"/></g>`+handles;
+      return `<g pointer-events="none" stroke="#8a5236" stroke-width="24"><rect x="${x}" y="${y}" width="${b-x}" height="${d-y}" fill="#b98a6c44"/><path fill="none" d="${liftCross(l.inner)}"/><path stroke="white" stroke-width="60" d="M${l.hole[0]} ${l.hole[1]}L${l.hole[2]} ${l.hole[3]}"/><circle fill="white" r="95" cx="${l.front[0]}" cy="${l.front[1]}"/></g>`+handles;
     }
     const s=staircase(stairInput(),levelRise(floor));
-    return '<g pointer-events="none" stroke="#007769" stroke-width="24"><polygon fill="#24c7ac39" points="'+s.hole.join(' ')+'"/><path fill="none" d="'+
+    return '<g pointer-events="none" stroke="#8a5236" stroke-width="24"><polygon fill="#b98a6c44" points="'+s.hole.join(' ')+'"/><path fill="none" d="'+
       s.symbol.map(([x,y,b,d])=>'M'+x+' '+y+'L'+b+' '+d).join('')+'"/>'+
       [s.foot,s.head].map(p=>'<circle fill="white" r="95" cx="'+p[0]+'" cy="'+p[1]+'"/>').join('')+'</g>'+handles;
   }catch{return handles;}
@@ -146,7 +146,7 @@ function stairOverlay(){
 let stairHold=null;
 function stairHandles(){
   const [x,y,b,d]=stairInput().at, px=1/drawing.getScreenCTM().a;
-  return [x,y,b,d].every(Number.isFinite)?[['nw',x,y],['ne',b,y],['se',b,d],['sw',x,d]].map(([key,u,v])=>`<circle data-stair="${key}" cx="${u}" cy="${v}" r="${7*px}" fill="white" stroke="#007462" stroke-width="${2*px}" style="cursor:${key==='nw'||key==='se'?'nwse':'nesw'}-resize"/>`).join(''):'';
+  return [x,y,b,d].every(Number.isFinite)?[['nw',x,y],['ne',b,y],['se',b,d],['sw',x,d]].map(([key,u,v])=>`<circle data-stair="${key}" cx="${u}" cy="${v}" r="${7*px}" fill="white" stroke="#8a5236" stroke-width="${2*px}" style="cursor:${key==='nw'||key==='se'?'nwse':'nesw'}-resize"/>`).join(''):'';
 }
 function holdStair(e){
   const corner=e.target.dataset?.stair, p=point(e);
@@ -290,7 +290,7 @@ function syncLevels(){
 function showLevels(open){
   floorsOpen=open;
   $('floorPanel').hidden=!open;$('properties').hidden=open;
-  $('inspector').scrollTop=0;
+  panelTop();
   $('hint').textContent=open?'Edit floors and staircases · Escape to close':layerHint();
   if(open){
     if(!canvas.hidden) mode(false);

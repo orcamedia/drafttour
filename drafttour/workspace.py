@@ -13,11 +13,12 @@ from pathlib import Path
 
 import yaml
 
-from . import brand, model, models
+from . import brand, ids, model, models
 
 HOME = Path(__file__).resolve().parent.parent / 'projects'
 EXAMPLES = ('_starter', 'lagoon-apartment', 'reef-house')   # shared with the program, so Studio never writes to them
 BACKUPS = 20
+STAMP = '%Y%m%d-%H%M%S-%f'                                 # the moment in the name of a file in backups/
 EMPTY = '''# Every setting is explained in projects/_starter/plan.yaml.
 name: Empty room
 ceiling: 2700
@@ -182,8 +183,8 @@ def unembed(text, home, before):
 
 
 # ---------- projects
-def save(project, draft, seen, force=False):
-    """Replace plan.yaml with a checked draft. The earlier file goes into backups/. Returns the new version and the backup's name."""
+def save(project, draft, seen, force=False, keep=True):
+    """Replace plan.yaml with a checked draft. The earlier file goes into backups/, unless keep is off. Returns the new version and the backup's name."""
     file = project / 'plan.yaml'
     if is_example(project):
         raise ValueError('The examples are not changed. Save this as a new project.')
@@ -206,15 +207,64 @@ def save(project, draft, seen, force=False):
         if not (project / name).is_file():
             put(project / name, content)
     kept = None
-    if old:
-        folder = project / 'backups'
-        folder.mkdir(exist_ok=True)
-        kept = f'plan-{datetime.now():%Y%m%d-%H%M%S-%f}.yaml'
-        shutil.copyfile(file, folder / kept)
-        for extra in sorted(folder.glob('plan-*.yaml'))[1:-BACKUPS]:   # the first one is the plan as it was before Studio
-            extra.unlink()
+    if old and keep:
+        kept = back_up(project)
     put(file, text.encode())
     return version(file), kept
+
+
+def back_up(project):
+    """Copy plan.yaml into backups/, named after this moment. Returns the name."""
+    folder = project / 'backups'
+    folder.mkdir(exist_ok=True)
+    kept = f'plan-{datetime.now():{STAMP}}.yaml'
+    shutil.copyfile(project / 'plan.yaml', folder / kept)
+    for extra in sorted(folder.glob('plan-*.yaml'))[1:-BACKUPS]:       # the first one is the plan as it was before Studio
+        extra.unlink()
+    return kept
+
+
+def counts(raw):
+    """How many of each thing a plan has, on all its floors."""
+    levels = raw.get('floors') or [raw]
+    return dict(floors=len(levels), **{k: sum(len(level.get(k) or []) for level in levels) for k in ('walls', 'partitions', 'doors', 'windows', 'rooms', 'items')})
+
+
+def versions(project):
+    """The plans in backups/, the newest first: when the plan was like that, a small picture, and how many things it had and has now."""
+    try:
+        now = model.read_yaml((project / 'plan.yaml').read_text(encoding='utf-8'))
+        have = counts(now)
+    except (OSError, yaml.YAMLError, model.PlanError, LookupError, TypeError, ValueError, AttributeError):
+        now, have = None, {}
+    out = []
+    for file in sorted((project / 'backups').glob('plan-*.yaml'), reverse=True):
+        try:
+            when = datetime.strptime(file.stem, 'plan-' + STAMP).timestamp()
+            raw = model.read_yaml(file.read_text(encoding='utf-8'))
+            level, had = raw['floors'][0] if raw.get('floors') else raw, counts(raw)
+            items = [[round(float(v)) for v in i['at']] for i in (level.get('items') or [])[:400] if len(i['at']) == 4]
+            out.append(dict(name=file.name, when=when, same=raw == now, sketch=dict(sketch(raw), items=items), counts={k: [n, have[k]] for k, n in had.items() if k in have and have[k] != n}))
+        except (OSError, yaml.YAMLError, model.PlanError, LookupError, TypeError, ValueError, AttributeError):
+            pass                                           # not a plan that could be opened again
+    return out
+
+
+def restore(project, name, seen):
+    """Make a plan of backups/ the project's plan again, word for word. The one it replaces goes into backups/ first. Returns the new version."""
+    file, old = project / 'plan.yaml', project / 'backups' / name
+    if is_example(project):
+        raise ValueError('The examples are not changed.')
+    if not re.fullmatch(r'plan-\d{8}-\d{6}-\d{6}\.yaml', name) or not old.is_file():
+        raise model.PlanError('This version is not in the backups folder any more. Close the list and open it again.')
+    if version(file) != seen:
+        raise Conflict('The plan was changed outside this window since you opened it. Reload the page, then try again.')
+    content = old.read_bytes()                             # before the oldest ones go
+    model.parse(model.read_yaml(content.decode('utf-8')), file, project)
+    if content != file.read_bytes():
+        back_up(project)
+        put(file, content)
+    return version(file)
 
 
 def borrowed(text, home):
@@ -279,7 +329,7 @@ def sketch(raw):
     part = raw['floors'][0] if raw.get('floors') else raw
     point = lambda p: [round(float(p[0])), round(float(p[1]))]
     walls = []
-    for w in part['walls'][:600]:
+    for w in map(ids.wall, part['walls'][:600]):
         if isinstance(w, dict):
             walls.append(dict(path=[point(p) for p in w['path']], thick=float(w.get('thickness') or 150)))
         else:

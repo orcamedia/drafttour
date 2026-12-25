@@ -54,11 +54,11 @@ function railOpenSides(outline,edges,blockers){
   return paths.map(p=>p.map(q=>q.map(tenth)));
 }
 const railStands=()=>[...wfWalls().map(w=>w.ring),...allDoors().map(o=>{const g=doorGeometry(o);return wfRing(g.pose,g.hole);}),
-  ...M.columns.map(([x,y,w,h])=>wfRing(null,[x-w/2,y-h/2,x+w/2,y+h/2]))];
+  ...floorColumns().map(([x,y,w,h])=>wfRing(null,[x-w/2,y-h/2,x+w/2,y+h/2]))];
 // Every railing of this floor as the build makes them: those of the balconies first, then the ones drawn by hand.
 function railingRuns(){
   if(!plan.rooms.some(railingOf)&&!plan.railings?.length){railSeen=null;return [];}
-  const key=JSON.stringify([floor,plan.outline,plan.rooms,plan.walls,plan.doors,plan.windows,plan.railings,M.columns]);
+  const key=JSON.stringify([floor,plan.outline,plan.rooms,plan.walls,plan.doors,plan.windows,plan.railings,plan.columns]);
   if(railSeen?.key===key) return railSeen.runs;
   const kinds=new Map(), runs=[], own=new Map();
   plan.rooms.forEach((room,i)=>{const r=railingOf(room);if(r) (kinds.get(String(r))||kinds.set(String(r),{r,rooms:[]}).get(String(r))).rooms.push(i);});
@@ -84,7 +84,7 @@ const railObstacles=()=>railingRuns().flatMap(({type,path})=>path.slice(1).map((
 function railingInk(){
   return '<g fill="none" pointer-events="none" stroke-linejoin="miter">'+railingRuns().map(({type,path})=>{
     const d='M'+path.map(p=>p.join(' ')).join('L'), w=RAIL.width[type], low=type.startsWith('parapet'), glass=type==='glass'||type==='parapet_glass';
-    return `<path d="${d}" stroke="${low?'#8c9ba6':'#203c50'}" stroke-width="${w}"/>`+(type==='parapet'?'':`<path d="${d}" stroke="${glass?'#a6e1f8':'white'}" stroke-width="${low?18:w-16}"/>`);
+    return `<path d="${d}" stroke="${low?'#a39d94':'#1d1b19'}" stroke-width="${w}"/>`+(type==='parapet'?'':`<path d="${d}" stroke="${glass?'#a6e1f8':'white'}" stroke-width="${low?18:w-16}"/>`);
   }).join('')+'</g>';
 }
 
@@ -114,7 +114,7 @@ function syncRailing(o){
   (o.obj.line||[]).forEach((n,i)=>{if($('rl'+i)) $('rl'+i).value=n;});
 }
 function railingFields(o){
-  const number=(name,id,v)=>'<label>'+name+'<input id="'+id+'" type="number" step="any" value="'+v+'"></label>';
+  const number=(name,id,v)=>'<label>'+name+'<input id="'+id+'" type="number" data-mm step="any" value="'+v+'"></label>';
   const pick=(id,list,now)=>'<select id="'+id+'">'+list.map(([v,text])=>'<option value="'+escapeText(v)+'"'+(v===now?' selected':'')+'>'+escapeText(text)+'</option>').join('')+'</select>';
   const refuse=said=>{fields();$('hint').textContent=said;}, kinds=Object.entries(RAIL.types);
   const height=()=>{const v=$('rlHeight').valueAsNumber;return v>=RAIL.lowest&&v<=RAIL.highest?v:null;}, limits='A railing is from '+RAIL.lowest+' to '+RAIL.highest+' mm high';
@@ -215,15 +215,15 @@ function railingOverlay(px){
   const art=[];
   plan.rooms.forEach((room,i)=>{
     if(!balconyOf(room)) return;
-    const id='deck-'+i, active=id===selected, color=active?'#007462':'#366388', [u,v]=roomCentre(room);
+    const id='deck-'+i, active=id===selected, color=active?'#8a5236':'#6b635a', [u,v]=roomCentre(room);
     art.push([active,`<g data-id="${id}"><title>${escapeText(room.name)}</title>`+roomRings(room).map(r=>`<polygon points="${r.join(' ')}" fill="${color}" fill-opacity="${active?.2:.09}" stroke="${color}" stroke-width="${px*(active?2.5:1.2)}"/>`).join('')+'</g>'+
       text(u,v+span*.024,railingOf(room)?RAIL.types[railingOf(room)[0]]:'No railing',color)+
       balconyRails(i).map(q=>`<path d="M${q.path.map(p=>p.join(' ')).join('L')}" fill="none" stroke="${color}" stroke-width="${(active?4:2)*px}" pointer-events="none"/>`).join('')]);
   });
   (plan.railings||[]).forEach((o,i)=>{
-    const id='rail-'+i, active=id===selected, path=railPath(o), d='M'+path.map(p=>p.join(' ')).join('L'), color=active?'#007462':'#143c51';
+    const id='rail-'+i, active=id===selected, path=railPath(o), d='M'+path.map(p=>p.join(' ')).join('L'), color=active?'#8a5236':'#1d1b19';
     art.push([active,`<g data-id="${id}" fill="none"><title>${escapeText(railingEntries().find(q=>q.id===id).name)}</title><path d="${d}" stroke="transparent" stroke-width="${18*px}"/><path d="${d}" stroke="${color}" stroke-width="${(active?4:2.5)*px}"/>`+
-      (active?path.map(([x,y],k)=>`<circle data-handle="${k}" cx="${x}" cy="${y}" r="${7*px}" fill="white" stroke="#007462" stroke-width="${2*px}" style="cursor:move"/>`).join(''):'')+'</g>']);
+      (active?path.map(([x,y],k)=>`<circle data-handle="${k}" cx="${x}" cy="${y}" r="${7*px}" fill="white" stroke="#8a5236" stroke-width="${2*px}" style="cursor:move"/>`).join(''):'')+'</g>']);
   });
   return art.sort((p,q)=>p[0]-q[0]).map(p=>p[1]).join('')+(railTool?.from?`<circle cx="${railTool.from[0]}" cy="${railTool.from[1]}" r="${6*px}" fill="#d44d11" pointer-events="none"/>`:'');
 }

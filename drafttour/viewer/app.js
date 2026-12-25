@@ -4,7 +4,7 @@ const ft = mm => { const t = Math.round(mm / 25.4 * 10); return `${Math.floor(t 
 const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
-const { X, Y } = PLAN, FL = PLAN.floors.map((P, i) => ({ P, i, y: M(P.y), g: {}, swap: [], maps: {}, VL: null, vAttr: [], rooms: P.rooms })); // FL every floor, F the one being looked at or walked on
+const { X, Y } = PLAN, FL = PLAN.floors.map((P, i) => ({ P, i, y: M(P.y), g: {}, low: {}, swap: [], maps: {}, VL: null, vAttr: [], rooms: P.rooms })); // FL every floor, F the one being looked at or walked on
 FL.forEach(f => f.rooms.forEach(q => { q.f = f; })); const ROOMS = FL.flatMap(f => f.rooms), MANY = FL.length > 1; let F = FL[0];
 const within = (q, x, d) => { let c = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) { const [a, b] = q[i], [e, f] = q[j]; if (b > d !== f > d && x < (e - a) * (d - b) / (f - b) + a) c = !c; } return c; };
 const posed = (pose, [x, d]) => { if (!pose) return [x, d]; const t = pose[2] * Math.PI / 180, c = Math.cos(t), s = Math.sin(t); return [pose[0] + x * c - d * s, pose[1] + x * s + d * c]; }; // from along and across an angled wall to the plan
@@ -35,6 +35,12 @@ if (rend.isWebGPURenderer) T.Material.prototype.hardwareClipping = false;
 const building = rend.isWebGPURenderer ? new T.ClippingGroup() : scene;
 if (building !== scene) scene.add(building);
 const clip = rend.isWebGPURenderer ? building : rend;
+// Low walls lowers the building itself and nothing else (scene.js marks what keeps its height). Each group of a floor keeps those pieces in a group of their own:
+// the node renderer clips that group, the WebGL one clips their materials, which no other piece shares
+if (!rend.isWebGPURenderer) rend.localClippingEnabled = true;
+let lowering = false; const lowOf = g => { if (!now.low[g]) now.g[g].add(now.low[g] = rend.isWebGPURenderer ? new T.ClippingGroup() : new T.Group()); return now.low[g]; };
+const lower = planes => { for (const f of FL) for (const g of Object.values(f.low)) { if (g.isClippingGroup) { g.clippingPlanes = planes || []; g.enabled = !!planes; } else for (const m of g.children) m.material.clippingPlanes = planes; } };
+const solids = g => g.children.flatMap(m => m.isMesh ? [m] : m.children); // every mesh of a group, with those that Low walls lowers
 
 if (BAKED) for (const f of FL) f.L = LIGHT[f.i];
 if (BAKED) { // read the light maps inside each surface only: at its edge the map next to it would show as a dotted line
@@ -50,6 +56,8 @@ if (BAKED) { // read the light maps inside each surface only: at its edge the ma
 #endif`; }
 const daylight = BAKED ? null : createDaylight(T,scene,M(X),M(Y),Math.max(...FL.map(f=>f.y+Math.max(M(f.P.ceil),...(f.P.rises||[]).flatMap(r=>r.slice(4)).map(M)))),Math.min(4096,textureLimit(rend)));
 rend.shadowMap.enabled = !!daylight;
+// Baked light never reached a face that stood against a wall, such as the back of a wardrobe. Low walls shows those faces above the wall, so it adds a little light from everywhere
+const bare = BAKED ? new T.AmbientLight(0xffffff, 0) : null; if (bare) scene.add(bare);
 const lm = (n, { maps, L } = now) => { if (!BAKED) return null; n = L[n] ? n : n.replace('0', ''); if (!maps[n]) { const t = maps[n] = new T.Texture(); t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.channel = 1; t.anisotropy = 4; if (n.startsWith('atlas')) { t.generateMipmaps = false; t.minFilter = T.LinearFilter; } } return maps[n]; };
 
 // painted textures, sized in metres
@@ -72,15 +80,15 @@ const lit = m => { if (!BAKED) return m; m.defines = { ...m.defines, USE_VLIGHT:
 // pictures of the models (things.js): one material for each piece, shared by every copy
 const pictures = new Map(), picture = (src, srgb) => { const key = (srgb ? 'colour ' : 'detail ') + src; if (pictures.has(key)) return pictures.get(key); const t = new T.Texture(); pictures.set(key, t); // models that share a picture also share its memory
   if (srgb) t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = aniso; waiting.push(image(src).then(i => { t.image = i; t.needsUpdate = true; })); return t; }, waiting = [], image = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
-const lampSurface = new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.75});
-setLampSurface(lampSurface,lighting.lamps);
+const lampSurface = new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.75}), wallLamp = lampSurface.clone(); // wallLamp: a glow that belongs to a wall, and is lowered with it
+setLampSurface(lampSurface,lighting.lamps); setLampSurface(wallLamp,lighting.lamps);
 const haloLight = []; // the glow of hidden strips. Baked light has the real one
 const lampShades = []; // the shades of the lamps, which glow with them
 let grained = null; const veneer = () => { if (!grained) { grained = new T.CanvasTexture(finishPattern('grain')); grained.colorSpace = T.SRGBColorSpace; grained.wrapS = grained.wrapT = T.RepeatWrapping; grained.repeat.set(1 / .9, 1 / 2.6); grained.anisotropy = 8; } return grained; };
 const skins = {}, skin = ({ name, k, p }) => p.diffuser ? lampSurface : (skins[name + '|' + k] ||= (() => { const rough = p.rough ? picture(p.rough) : null; const m = lit(std({ color: p.c, map: p.grain ? veneer() : p.map ? picture(p.map, true) : null, normalMap: p.bump ? picture(p.bump) : null, roughnessMap: rough, metalnessMap: rough, roughness: p.r, metalness: BAKED ? p.m * .6 : p.m, side: p.two ? T.DoubleSide : T.FrontSide, alphaTest: p.holes || 0, ...(p.clear && { transparent: true, opacity: p.clear, depthWrite: false }) })); if (p.shade) { lampShades.push(m); setLampShade(m, lighting.lamps); } return m; })());
 const geoOf = a => { const g = new T.BufferGeometry(); for (const [k, v, n, norm] of a) g.setAttribute(k, new T.BufferAttribute(v, n, norm)); return g; };
-const add = (g, geo, mat, shadow = true) => { const m = new T.Mesh(mat.userData.finish ? finishUV(T, geo) : geo, mat); m.matrixAutoUpdate = false; m.castShadow = m.receiveShadow = shadow; now.g[g].add(m); return m; };
-const sorted = (list, f) => { const o = {}; for (const i of list) (o[i.g + '|' + i.mat] ||= []).push(i); for (const k in o) f(...k.split('|'), o[k]); };
+const add = (g, geo, mat, shadow = true) => { const m = new T.Mesh(mat.userData.finish ? finishUV(T, geo) : geo, mat); m.matrixAutoUpdate = false; m.castShadow = m.receiveShadow = shadow; (lowering ? lowOf(g) : now.g[g]).add(m); return m; };
+const sorted = (list, f) => { const o = {}; for (const i of list) (o[i.g + '|' + i.mat + '|' + (i.whole ? 1 : '')] ||= []).push(i); for (const k in o) { const [g, mat] = k.split('|'); lowering = !o[k][0].whole; f(g, mat, o[k]); } lowering = false; };
 // floor, tiled rooms, ceiling
 const shapeOf = (r, holes = []) => { const P = q => q.map(p => new T.Vector2(M(p[0]), M(p[1]))), s = new T.Shape(P(r)); s.holes = holes.map(h => new T.Path(P(h))); return s; };
 const FULL = [[0, 0], [1, 0], [1, 1], [0, 1]], fan = p => { const c = p.cut || FULL, out = []; for (let i = 2; i < c.length; i++) out.push(c[0], c[i - 1], c[i]); return out; }; // the triangles of a panel
@@ -97,12 +105,12 @@ const finish = (key, light, fallback) => {
 };
 f.leaf = [];
 const take = (list, leaf) => list.filter(p => !!p.leaf === leaf);
-sorted(SC.panels, (g, mat, list) => { for (const leaf of [false, true]) { const chunk = take(list, leaf); if (!chunk.length) continue; const P = [], N = [], U = [], L = [], Z = SC.SIZE; for (const p of chunk) { const [x, y, w, h, turn] = p.lm, s = p.o[0] * .37 + p.o[2] * .61, wide = p.len[0] >= p.len[1]; for (const [a, b] of fan(p)) { for (let i = 0; i < 3; i++) P.push(p.o[i] + p.u[i] * a + p.v[i] * b); N.push(...p.n); const u = p.len[0] * a, v = p.len[1] * b; U.push(...(wide ? [u + s, v + s] : [v + s, u + s])); const [i, j] = turn ? [b, a] : [a, b]; L.push((x + .5 + (w - 1) * i) / Z, (y + .5 + (h - 1) * j) / Z); } }
-  const m = finish(mat, 'atlas', () => matOf(mat, true)); f.swap.push([m, 'atlas']); const mesh = add(g, geoOf([['position', new Float32Array(P), 3], ['normal', new Float32Array(N), 3], ['uv', new Float32Array(U), 2], ['uv1', new Float32Array(L), 2]]), m); if (leaf) f.leaf.push(mesh); } });
+sorted(SC.panels, (g, mat, list) => { for (const leaf of [false, true]) { const chunk = take(list, leaf); if (!chunk.length) continue; const P = [], N = [], U = [], L = [], Z = SC.SIZE, R = chunk.some(p => p.bent) ? [] : null; for (const p of chunk) { const [x, y, w, h, turn] = p.lm, s = p.bent ? p.bent[2] : p.o[0] * .37 + p.o[2] * .61, wide = p.bent || p.len[0] >= p.len[1]; for (const [a, b] of fan(p)) { for (let i = 0; i < 3; i++) P.push(p.o[i] + p.u[i] * a + p.v[i] * b); N.push(...(p.bent ? p.bent[0].map((n, i) => n + (p.bent[1][i] - n) * a) : p.n)); const u = p.len[0] * a, v = p.len[1] * b; if (R) R.push(p.bent ? 1 : 0, s + u); U.push(...(p.bent ? [u + s, v] : wide ? [u + s, v + s] : [v + s, u + s])); const [i, j] = turn ? [b, a] : [a, b]; L.push((x + .5 + (w - 1) * i) / Z, (y + .5 + (h - 1) * j) / Z); } }
+  const m = finish(mat, 'atlas', () => matOf(mat, true)); f.swap.push([m, 'atlas']); const mesh = add(g, geoOf([['position', new Float32Array(P), 3], ['normal', new Float32Array(N), 3], ['uv', new Float32Array(U), 2], ['uv1', new Float32Array(L), 2], ...(R ? [['bent', new Float32Array(R), 2]] : [])]), m); if (leaf) f.leaf.push(mesh); } });
 f.VL = new Uint8Array(BAKED ? total * 3 : 0); { let o = 0; for (const p of SC.parts) { p.at = o; o += p.geo.attributes.position.count; } } // filled when the light images arrive
-sorted(SC.parts, (g, mat, list) => { for (const leaf of [false, true]) { const chunk = take(list, leaf); if (!chunk.length) continue; const n = chunk.reduce((a, p) => a + p.geo.attributes.position.count, 0), P = new Float32Array(n * 3), N = new Float32Array(n * 3), V = new Uint8Array(BAKED ? n * 3 : 0); let o = 0; for (const p of chunk) { const k = p.geo.attributes.position.count * 3; P.set(p.geo.attributes.position.array, o); N.set(p.geo.attributes.normal.array, o); f.vAttr.push([V, o, p.at * 3, k]); o += k; } const m = add(g, geoOf([['position', P, 3], ['normal', N, 3], ...(BAKED ? [['light', V, 3, true]] : [])]), mat === 'lamp' ? lampSurface : lit(matOf(mat)), !SC.MATS[mat]?.clear); if (BAKED) for (const q of f.vAttr.slice(-chunk.length)) q.push(m.geometry.attributes.light); if (leaf) f.leaf.push(m); } });
+sorted(SC.parts, (g, mat, list) => { for (const leaf of [false, true]) { const chunk = take(list, leaf); if (!chunk.length) continue; const n = chunk.reduce((a, p) => a + p.geo.attributes.position.count, 0), P = new Float32Array(n * 3), N = new Float32Array(n * 3), V = new Uint8Array(BAKED ? n * 3 : 0); let o = 0; for (const p of chunk) { const k = p.geo.attributes.position.count * 3; P.set(p.geo.attributes.position.array, o); N.set(p.geo.attributes.normal.array, o); f.vAttr.push([V, o, p.at * 3, k]); o += k; } const m = add(g, geoOf([['position', P, 3], ['normal', N, 3], ...(BAKED ? [['light', V, 3, true]] : [])]), mat === 'lamp' ? lowering ? wallLamp : lampSurface : lit(matOf(mat)), !SC.MATS[mat]?.clear); if (BAKED) for (const q of f.vAttr.slice(-chunk.length)) q.push(m.geometry.attributes.light); if (leaf) f.leaf.push(m); } });
 sorted(SC.glass.map(p => ({ ...p, mat: 'glass' })), (g, _, list) => { for (const leaf of [false, true]) { const chunk = take(list, leaf); if (!chunk.length) continue; const P = new Float32Array(chunk.reduce((a, p) => a + p.geo.attributes.position.array.length, 0)); let o = 0; for (const p of chunk) { P.set(p.geo.attributes.position.array, o); o += p.geo.attributes.position.array.length; } const m = add(g, geoOf([['position', P, 3]]), new T.MeshBasicMaterial({ color: 0xb9c5c0, transparent: true, opacity: .13, depthWrite: false }), false); m.renderOrder = 3; if (leaf) f.leaf.push(m); } });
-sorted(SC.lamps, (g, mat, list) => { const P = []; for (const p of list) for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) for (let i = 0; i < 3; i++) P.push(p.o[i] + p.u[i] * a + p.v[i] * b); add(g, geoOf([['position', new Float32Array(P), 3]]), lampSurface, false); });
+sorted(SC.lamps, (g, mat, list) => { const P = []; for (const p of list) for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) for (let i = 0; i < 3; i++) P.push(p.o[i] + p.u[i] * a + p.v[i] * b); add(g, geoOf([['position', new Float32Array(P), 3]]), lowering ? wallLamp : lampSurface, false); });
 if (!BAKED && SC.halos.length) { const m = haloMesh(T, SC.halos); setHalo(m.material, lighting.lamps); haloLight.push(m.material); f.g.ceil.add(m); }
 
 for (const q of SC.mirrors) mirrors.add(f.g[q.g], q);
@@ -154,7 +162,7 @@ const svgPlan = (P, full) => { const turned = (pose, t) => pose ? `<g transform=
   for (const { pose, leaves, arrow } of P.doors) if (arrow) s += turned(pose, `<path class="sw" d="${leaves.map(({ h: [x, d], open: o, shut: t, w }) => `M${x} ${d}l${o[0] * w} ${o[1] * w}l${t[0] * 40} ${t[1] * 40}l${-o[0] * w} ${-o[1] * w}Z`).join('')}${arrow.map(([a, b, c, e]) => `M${a} ${b}L${c} ${e}`).join('')}"/>`);
     else for (const { h: [x, d], open: o, shut: t, w } of leaves) s += turned(pose, `<path class="sw" d="M${x} ${d}l${o[0] * w} ${o[1] * w}A${w} ${w} 0 0 ${o[0] * t[1] - o[1] * t[0] > 0 ? 1 : 0} ${x + t[0] * w} ${d + t[1] * w}"/>`);
   for (const { lines } of P.curtains || []) for (const l of lines) s += `<path class="fu" d="M${l.map(p => p.join(' ')).join('L')}"/>`;
-  for (const { pose, at: [a, b, c, e], v, design } of P.windows) s += turned(pose, r('gl', a, b, c - a, e - b) + `<path class="gl" d="${v ? `M${(a + c) / 2} ${b}V${e}` : `M${a} ${(b + e) / 2}H${c}`}"/>` + (design ? `<path class="sw" d="${design.moves.map(l => 'M' + l.map(p => p.join(' ')).join('L')).join('')}"/>` : ''));
+  for (const { pose, at: [a, b, c, e], v, design, hatch } of P.windows) s += turned(pose, hatch ? `<path class="gl" style="fill:none" d="M${a} ${b}H${c}V${e}H${a}Z"/>` : r('gl', a, b, c - a, e - b) + `<path class="gl" d="${v ? `M${(a + c) / 2} ${b}V${e}` : `M${a} ${(b + e) / 2}H${c}`}"/>` + (design ? `<path class="sw" d="${design.moves.map(l => 'M' + l.map(p => p.join(' ')).join('L')).join('')}"/>` : ''));
   return s + `<path class="w" fill-rule="evenodd" d="${P.plan.map(p => p.map(pts).join('')).join('')}"/>` + P.columns.map(([x, d, w, l]) => r('col', x - w / 2, d - l / 2, w, l)).join(''); };
 const MK = Math.max(X, Y) / 15700; $('map').setAttribute('viewBox', [-300 * MK, -300 * MK, X + 600 * MK, Y + 600 * MK]); $('map').style.maxHeight = '34vh'; $('map').style.setProperty('--k', 70 * MK);
 const drawPlan = () => { $('draw').innerHTML = svgPlan(F.P, true); $('map').innerHTML = svgPlan(F.P) + `<g id="me"><g transform="scale(${MK})"><path d="M0 0L-1300 -2200A2560 2560 0 0 1 1300 -2200Z"/><circle r="330"/></g></g>`; }; drawPlan();
@@ -189,7 +197,7 @@ const halt = () => { path = look = settle = null; todo = []; }, land = () => { c
 const travel = (to, f) => { halt(); const c = climb, from = ride ? ride.to : c ? (c.dir > 0 ? c.q.hi : c.q.lo) : F, start = ride ? ride.l.inside : c ? (c.dir > 0 ? c.q.head : c.q.foot) : [me.x, me.d], legs = journey(start, from, to, f); if (legs) todo = legs; return !!legs; };
 const fit = v => { const a = W / Hh, need = v === PLANV ? EW * 1.06 : ES * 1.42; const high = v === PLANV ? 0 : F.y; return { ...v, y: F.y - high * .35, span: Math.max(v.span, need / a) + high * .55 }; }; // from outside, the floors below stay in the picture
 // the person: how far the camera can stand behind them, and the light on the floor where they are
-let follow = false; const back = new T.Raycaster(), freeWay = (from, way, far) => { back.set(from, way); back.far = far; const list = FL.flatMap(f => [f.g.base, f.g.style, f.g.ceil]).filter(g => g?.visible).flatMap(g => g.children.filter(m => m.isMesh && m.visible && !m.material.transparent)); return back.intersectObjects(list, false)[0]?.distance ?? far; };
+let follow = false; const back = new T.Raycaster(), freeWay = (from, way, far) => { back.set(from, way); back.far = far; const list = FL.flatMap(f => [f.g.base, f.g.style, f.g.ceil]).filter(g => g?.visible).flatMap(g => solids(g).filter(m => m.isMesh && m.visible && !m.material.transparent)); return back.intersectObjects(list, false)[0]?.distance ?? far; };
 const floorLight = new Map(), shineHere = () => { if (!BAKED) return; const i = lm($('tSty').checked ? 'floor' : 'floor0', F).image; if (!i) return; let q = floorLight.get(i);
   if (!q) { const n = 96, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, n, n); floorLight.set(i, q = { n, p: g.getImageData(0, 0, n, n).data }); }
   const at = v => Math.max(0, Math.min(q.n - 1, (M(v) + .1) / F.SC.span * q.n | 0)), k = 4 * (at(me.d) * q.n + at(me.x)); person.shine(...[0, 1, 2].map(j => { const v = Math.max(.16, q.p[k + j] / 255); return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; })); };
@@ -221,7 +229,7 @@ const apply = () => { const w = mode === 'walk', ln = line && mode === 'plan'; d
   $('walk').hidden = !w; $('tools').hidden = w; $('bLine').hidden = mode !== 'plan'; $('bLine').setAttribute('aria-pressed', line); $('bMeas').setAttribute('aria-pressed', meas); cv.classList.toggle('measure', meas); $('draw').toggleAttribute('hidden', !ln);
   for (const i of ['tDim', 'tLab', 'tLow']) $(i).disabled = w; $('tSty').disabled = ln; $('tLow').disabled ||= ln;
   const low = $('tLow').checked && !w, sty = $('tSty').checked; showFloors(); DOORS.show(w); for (const f of FL) for (const m of f.leaf) m.visible = !w && f.g.base.visible; document.querySelectorAll('#floors button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.f === F.i)); dimG.visible = $('tDim').checked && !w;
-  clip.clippingPlanes = low ? [new T.Plane(new T.Vector3(0, -1, 0), F.y + .9)] : MANY && !w ? [new T.Plane(new T.Vector3(0, -1, 0), F.y + M(F.P.ceil) + .15)] : []; if (BAKED) for (const f of FL) for (const [m, n] of f.swap) m.lightMap = lm(sty ? n : n + '0', f);
+  const level = h => [new T.Plane(new T.Vector3(0, -1, 0), F.y + h)]; clip.clippingPlanes = MANY && !w ? level(M(F.P.ceil) + .15) : []; lower(low ? level(.9) : null); if (bare) bare.intensity = low ? .4 : 0; if (BAKED) for (const f of FL) for (const [m, n] of f.swap) m.lightMap = lm(sty ? n : n + '0', f);
   daylight?.update(PLAN.sun,lighting,w,liveFittings(F.SC.lights,sty),F.y);
   rend.toneMappingExposure = w ? glowHere() : lighting.exposure * (BAKED ? 1.2 : 1);
   scene.background = w ? daylightSky(T,lighting) : null;
@@ -284,7 +292,7 @@ if (!BAKED || BOTH) {
     }
     lighting = previewLighting(PLAN.lighting, night);
     scene.environmentIntensity = night ? .16 : 1;
-    setLampSurface(lampSurface, lighting.lamps);
+    setLampSurface(lampSurface, lighting.lamps); setLampSurface(wallLamp, lighting.lamps);
     for (const m of lampShades) setLampShade(m, lighting.lamps);
     for (const m of haloLight) setHalo(m, lighting.lamps);
     apply();
@@ -370,7 +378,7 @@ const vr = setupVR({ T, rend, scene, cam, rooms: ROOMS, doors: DOORS, ok, near, 
   begin: () => { if (mode !== 'walk' || tour) setMode('walk'); mobile.update(false); releaseInputs(); halt(); if (climb) { land(); [me.x, me.d] = near(me.x, me.d); } }, finish: () => { say(''); size(); apply(); } });
 // what review.js needs: the place under a tap, and the room it belongs to. A face is a wall when another 200 mm behind it lies outside the room
 const roomBy = (x, d) => roomAt(x, d) || [[90, 0], [-90, 0], [0, 90], [0, -90], [180, 0], [-180, 0], [0, 180], [0, -180]].map(([a, b]) => roomAt(x + a, d + b)).find(Boolean);
-const hitAt = (cx, cy) => { const floor = floorAt(cx, cy), list = FL.flatMap(f => [f.g.base, f.g.style, f.g.ceil]).filter(g => g?.visible && g.parent?.visible !== false).flatMap(g => g.children.filter(m => m.isMesh && m.visible && !m.material.transparent)), hit = ray.intersectObjects(list, false)[0];
+const hitAt = (cx, cy) => { const floor = floorAt(cx, cy), list = FL.flatMap(f => [f.g.base, f.g.style, f.g.ceil]).filter(g => g?.visible && g.parent?.visible !== false).flatMap(g => solids(g).filter(m => m.isMesh && m.visible && !m.material.transparent)), hit = ray.intersectObjects(list, false)[0];
   if (!hit) return floor && { x: floor[0], d: floor[1], y: 0, room: roomBy(...floor), wall: false };
   const x = hit.point.x * 1000, d = hit.point.z * 1000, n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld); if (n.dot(ray.ray.direction) > 0) n.negate();
   const room = roomAt(x + n.x * 100, d + n.z * 100) || roomBy(x, d); return { x, d, y: (hit.point.y - F.y) * 1000, room, wall: Math.abs(n.y) < .5 && roomAt(x - n.x * 200, d - n.z * 200) !== room }; };
@@ -384,8 +392,10 @@ window.__kit = { vr: vr.state, quality: quality.state, floors: FL.map(f => f.P.t
   ride: (i, from, to) => { const l = LIFTS[i]; setMode('walk'); setFloor(from); [me.x, me.d] = near(...l.front); if (!callLift(l, FL[to])) return { floor: F.i, free: false }; let n = 0; do step(.05); while ((ride || path || todo.length) && ++n < 1200); return { floor: F.i, free: ok(me.x, me.d), out: !inLift(l, me.x, me.d) }; },
   climb: (i, up) => { const q = STAIRS[i]; setMode('walk'); setFloor((up ? q.lo : q.hi).i); [me.x, me.d] = near(...(up ? q.foot : q.head)); todo = [{ climb: q, dir: up ? 1 : -1 }]; let n = 0, ys = []; do { step(.05); ys.push(F.y + M(me.h)); } while ((climb || todo.length) && ++n < 2000); return { floor: F.i, free: ok(me.x, me.d), ys }; },
   hidden: () => F.rooms.filter(r => r.el.hidden).map(r => r.name), // used by drafttour/check.py
+  lowered: () => { const cut = m => (m.parent.isClippingGroup ? m.parent.enabled && m.parent.clippingPlanes[0] : (m.material.clippingPlanes || [])[0])?.constant ?? null, all = FL.filter(f => f.g.base.visible).flatMap(f => ['base', 'style'].flatMap(n => solids(f.g[n]))), kept = all.filter(m => cut(m) === null), box = new T.Box3();
+    return { at: [...new Set(all.map(cut).filter(c => c !== null))].map(c => Math.round((c - F.y) * 1000)), lowered: all.length - kept.length, kept: kept.length, top: Math.round(Math.max(0, ...kept.map(m => box.setFromObject(m).max.y - F.y)) * 1000) }; }, // what Low walls cuts just now and at which height, and how high what it keeps reaches, in mm. For the tests
   rooms: ROOMS.map(r => r.name), enter: i => enter(ROOMS[i]), free: () => ok(me.x, me.d), at: () => [me.x, me.d], inRoom: () => roomAt(me.x, me.d)?.name,
-  ahead: () => { aim(); const list = FL.filter(f => f.g.base.visible).flatMap(f => ['base', 'style', 'ceil'].flatMap(n => f.g[n].children.filter(m => m.visible && !m.material.transparent))), q = [[0, 0], [-.35, 0], [.35, 0], [0, -.3]].map(([x, y]) => { ray.setFromCamera({ x, y }, cam); return ray.intersectObjects(list, false)[0]?.distance ?? 99; }); return Math.max(...q); },
+  ahead: () => { aim(); const list = FL.filter(f => f.g.base.visible).flatMap(f => ['base', 'style', 'ceil'].flatMap(n => solids(f.g[n]).filter(m => m.visible && !m.material.transparent))), q = [[0, 0], [-.35, 0], [.35, 0], [0, -.3]].map(([x, y]) => { ray.setFromCamera({ x, y }, cam); return ray.intersectObjects(list, false)[0]?.distance ?? 99; }); return Math.max(...q); },
   tour: () => { setMode('tour'); const bad = new Set(); let n = 0, p = [me.x, me.d]; for (; tour && n < 20000; n++) { step(.05); if (Math.hypot(me.x - p[0], me.d - p[1]) > 250) bad.add(`the tour jumps near ${Math.round(me.x)}, ${Math.round(me.d)} because there is no way through on foot`); if (!climb && !ok(me.x, me.d)) bad.add(`the tour goes through something near ${Math.round(me.x / 100) * 100}, ${Math.round(me.d / 100) * 100}`); p = [me.x, me.d]; } if (routeError) bad.add(routeError); return { bad: [...bad], done: !tour && !routeError, seconds: n * .05 }; } };
 ready.then(() => { if (BAKED) DOORS.light(); say(''); apply(); drawDims(); requestAnimationFrame(frame); }, () => say('The light images could not be read. Reload the page to try again.'));
 })();

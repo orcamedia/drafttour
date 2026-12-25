@@ -3,8 +3,9 @@
 let layer='objects';
 const dimAxis=d=>d.down?'down':'across';
 const bounds=ring=>[0,1].map(k=>Math.min(...ring.map(p=>p[k]))).concat([0,1].map(k=>Math.max(...ring.map(p=>p[k]))));
-const roomRings=room=>room.shape?[room.shape]:room.rects.map(([x,y,b,d])=>[[x,y],[b,y],[b,d],[x,d]]);
-const inRoom=(room,p)=>room.shape?insideRing(room.shape,p):room.rects.some(r=>inBox(r,p));
+const writtenRings=room=>room.shape?[room.shape]:room.rects.map(([x,y,b,d])=>[[x,y],[b,y],[b,d],[x,d]]);
+const roomRings=room=>curvedRings(room,writtenRings(room)); // as it is, beside a curved wall
+const inRoom=(room,p)=>curvesHere(room)?roomRings(room).some(r=>insideRing(r,p)):room.shape?insideRing(room.shape,p):room.rects.some(r=>inBox(r,p));
 // A point inside the room for its name and for standing: the middle of its main part, or a place the build chose.
 function roomCentre(room,pin=room.pin){
   if(pin) return pin;
@@ -19,7 +20,7 @@ const sections=()=>plan.rooms.flatMap((room,i)=>room.shape?[{id:'room-'+i+'-0',i
 const annotations=()=>(plan.dimensions||[]).map((dim,i)=>({
   id:'dim-'+i,i,dim,name:(dim.between?'Angled ':dim.down?'Vertical ':'Horizontal ')+(i+1)
 }));
-const entries=()=>layer==='railings'?railingEntries():layer==='wallfinish'?wallFinishEntries():layer==='services'?serviceEntries():layer==='rooms'?sections():layer==='dimensions'?[...annotations(),...noteEntries()]:layer==='outline'?outlineParts():records();
+const entries=()=>layer==='structure'?structEntries():layer==='railings'?railingEntries():layer==='wallfinish'?wallFinishEntries():layer==='services'?serviceEntries():layer==='rooms'?sections():layer==='dimensions'?[...annotations(),...noteEntries()]:layer==='outline'?outlineParts():records();
 const middle=([x,y,b,d])=>[(x+b)/2,(y+d)/2];
 const inBox=([x,y,b,d],[u,v])=>x<=u&&u<=b&&y<=v&&v<=d;
 const extent=(rects,k)=>Math.max(...rects.map(r=>r[k+2]))-Math.min(...rects.map(r=>r[k]));
@@ -41,6 +42,10 @@ function roomArea(rects){
 }
 
 function areaOf(room){
+  if(curvesHere(room)){
+    const rings=roomRings(room);
+    return (rings.length>1?combineRings(rings,[]).map(([ring])=>ring):rings).reduce((n,ring)=>n+ringArea(ring),0)-shaftArea(room);
+  }
   if(!room.shape) return roomArea(room.rects)-shaftArea(room);
   return Math.abs(room.shape.reduce((n,[a,b],i)=>{const [c,d]=room.shape[(i+1)%room.shape.length];return n+a*d-c*b;},0))/2e6-shaftArea(room);
 }
@@ -157,6 +162,7 @@ function shiftMeasure(o,handle,dx,dy){
   if(layer==='services')return shiftService(o,handle,dx,dy);
   if(layer==='wallfinish') return shiftWallFinish(o,handle,dx,dy);
   if(layer==='railings') return shiftRailing(o,handle,dx,dy);
+  if(layer==='structure') return shiftStruct(o,handle,dx,dy);
   if(layer==='outline') return shiftOutline(o,dx,dy);
   if(o.room&&ROOM_MARKS.includes(handle)) return shiftRoomMark(o,handle,dx,dy);
   if(o.shape){
@@ -187,6 +193,7 @@ function measureValues(o){
   if(layer==='services')return o.coords;
   if(layer==='wallfinish') return {line:o.obj.line};
   if(layer==='railings') return railingValues(o);
+  if(layer==='structure') return {value:o.value};
   if(layer==='outline') return outlineValues(o);
   if(o.shape) return {left:o.box[0],top:o.box[1]};
   if(o.room){
@@ -206,6 +213,7 @@ function syncMeasure(o){
   if(layer==='services')return syncService(o);
   if(layer==='wallfinish') return syncWallFinish(o);
   if(layer==='railings') return syncRailing(o);
+  if(layer==='structure') return syncStruct(o);
   const values=measureValues(o);
   $('selection').textContent=layer==='outline'?o.name+' · '+ringArea(plan.outline).toFixed(1)+' m² in all':o.room?Math.round(o.box[2]-o.box[0])+' × '+Math.round(o.box[3]-o.box[1])+' mm · '+areaOf(o.room).toFixed(2)+' m²':o.note?'Text note · Letters '+tenth((o.note.height||NOTE_HEIGHT)/75)+' mm tall on the sheet':rulerLength(values.length)+' · Edit in mm';
   for(const [key,value] of Object.entries(values)) if($('m-'+key)) $('m-'+key).value=value;
@@ -251,8 +259,9 @@ function measureFields(o){
   if(layer==='services')return serviceFields(o);
   if(layer==='wallfinish') return wallFinishFields(o);
   if(layer==='railings') return railingFields(o);
+  if(layer==='structure') return structFields(o);
   if(o.room&&roomAspect!=='shape') return roomAspectPanel(o);
-  const input=k=>'<label>'+title(k)+'<input type="number" step="any" id="m-'+k+'"></label>';
+  const input=k=>'<label>'+title(k)+'<input type="number" data-mm step="any" id="m-'+k+'"></label>';
   const keys=Object.keys(measureValues(o));
   $('fields').innerHTML=(o.room?roomAspectRow()+roomFields(o.room):o.note?noteFields(o):'')+'<div class="numbers">'+keys.map(input).join('')+'</div>'+
     (layer==='outline'?outlineButtons(o):o.shape?'<p>Drag a corner handle to change the shape.</p>':o.room?'<div class="row"><button id="extend">Add part</button>'+(o.room.rects.length>1?'<button id="remove">Remove part</button>':'')+'</div>':
@@ -307,7 +316,7 @@ function measureFields(o){
     }else{plan.dimensions.splice(q.i,1);selected='';}
   });
 }
-const measureError=o=>layer==='railings'?railingHint:layer==='wallfinish'?wallFinishHint:layer==='services'?'Use distinct endpoints, straight light runs over 100 mm or panels over 200 × 100 mm. An LED ceiling needs 600 mm each way, and a raised middle of 400 mm inside its border':layer==='outline'?outlineError:o.room?(ROOM_MARKS.includes(drag?.handle)?roomMarkError:'Keep a positive rectangle inside the footprint'):o.note?noteError:'Use distinct endpoints and a positive length';
+const measureError=o=>layer==='structure'?structWrong:layer==='railings'?railingHint:layer==='wallfinish'?wallFinishHint:layer==='services'?'Use distinct endpoints, straight light runs over 100 mm or panels over 200 × 100 mm. An LED ceiling needs 600 mm each way, and a raised middle of 400 mm inside its border':layer==='outline'?outlineError:o.room?(ROOM_MARKS.includes(drag?.handle)?roomMarkError:'Keep a positive rectangle inside the footprint'):o.note?noteError:'Use distinct endpoints and a positive length';
 let dimPadding=0;
 function fitDimensions(){
   dimPadding=span*.12;
@@ -327,10 +336,11 @@ function fitDimensions(){
 function chooseLayer(next){
   serviceTool=null;
   wallFinishTool=null;
-  railTool=null;
+  railTool=null;structTool=null;
   if(ruler)stopRuler();
   tracing=false;firstPoint=null;
   if(next==='dimensions') fitDimensions();
+  if(next==='structure') fitStruct();
   layer=next;
   selected='';
   if(!walking) mode(false);
@@ -338,7 +348,7 @@ function chooseLayer(next){
   refresh();
 }
 function layerUI(){
-  for(const k of ['objects','rooms','dimensions','outline','services','wallfinish','railings']){
+  for(const k of ['objects','rooms','dimensions','outline','services','wallfinish','railings','structure']){
     $('layer-'+k).classList.toggle('active',layer===k);
     $('layer-'+k).setAttribute('aria-pressed',String(layer===k));
   }
@@ -349,9 +359,13 @@ function layerUI(){
   $('railTools').hidden=layer!=='railings';
   if(layer==='railings') railStatus();
   else railTool=null;
+  $('structTools').hidden=layer!=='structure';
+  if(layer==='structure') structStatus();
+  else structTool=null;
   if(layer==='services')serviceTools();
   else serviceTool=null;
   $('tools').hidden=layer!=='objects';
+  $('snapping').hidden=layer!=='objects';
   $('pickSeveral').hidden=layer!=='objects';
   if(layer!=='objects'&&pickingSeveral) setSeveral(false);
   $('dimTools').hidden=layer!=='dimensions';
@@ -359,12 +373,13 @@ function layerUI(){
   if(layer!=='rooms') roomAspect='shape';
   $('findRooms').disabled=!plan.walls.length;
   $('outlineTools').hidden=layer!=='outline';
-  $('heading').textContent=layer==='railings'?'Balconies and railings':layer==='wallfinish'?'Wall finishes':layer==='services'?'Building services':layer==='objects'?'Plan objects':layer==='rooms'?'Room boundaries':layer==='outline'?'Outer footprint':'Dimensions';
+  $('heading').textContent=layer==='structure'?'Structure and surroundings':layer==='railings'?'Balconies and railings':layer==='wallfinish'?'Wall finishes':layer==='services'?'Building services':layer==='objects'?'Plan objects':layer==='rooms'?'Room boundaries':layer==='outline'?'Outer footprint':'Dimensions';
 }
 function layerHint(){
   if(layer==='services')return 'Place points or draw routes · Select a symbol to edit';
   if(layer==='wallfinish') return 'Select a finish to change it · Drag its ends along the wall';
   if(layer==='railings') return 'Select a balcony or a railing to change it · Drag the ends of a railing you drew';
+  if(layer==='structure') return 'Select a shape to change it · Drag it, or drag its handles';
   if(walking&&layer==='objects') return walkHint;
   return layer==='outline'?'Drag an edge or a corner of the building':layer==='rooms'?roomHint():
     layer==='dimensions'?'Drag a line or a note to move it, or an endpoint to change a length':
@@ -381,7 +396,7 @@ function addDimension(axis){
   });
 }
 function setupLayers(){
-  for(const k of ['objects','rooms','dimensions','outline','services','wallfinish','railings']) $('layer-'+k).onclick=()=>chooseLayer(k);
+  for(const k of ['objects','rooms','dimensions','outline','services','wallfinish','railings','structure']) $('layer-'+k).onclick=()=>chooseLayer(k);
   $('across').onclick=()=>addDimension('across');
   $('down').onclick=()=>addDimension('down');
 }
@@ -392,17 +407,19 @@ function measureOverlay(){
   if(layer==='services')return serviceOverlay(px);
   if(layer==='wallfinish') return wallFinishOverlay(px);
   if(layer==='railings') return railingOverlay(px);
+  if(layer==='structure') return structOverlay(px);
   if(layer==='outline') return outlineOverlay(px);
-  const handle=(x,y,key,cursor)=>`<circle data-handle="${key}" cx="${x}" cy="${y}" r="${6*px}" fill="white" stroke="#007462" stroke-width="${2*px}" style="cursor:${cursor}"/>`;
-  const note=(x,y,s)=>`<text x="${x}" y="${y}" text-anchor="middle" font-family="Menlo,monospace" font-size="${12*px}" fill="#143c51" stroke="white" stroke-width="${4*px}" paint-order="stroke">${escapeText(s)}</text>`;
+  const handle=(x,y,key,cursor)=>`<circle data-handle="${key}" cx="${x}" cy="${y}" r="${6*px}" fill="white" stroke="#8a5236" stroke-width="${2*px}" style="cursor:${cursor}"/>`;
+  const note=(x,y,s)=>`<text x="${x}" y="${y}" text-anchor="middle" font-family="Menlo,monospace" font-size="${12*px}" fill="#1d1b19" stroke="white" stroke-width="${4*px}" paint-order="stroke">${escapeText(s)}</text>`;
   return entries().sort((a,b)=>Number(a.id===selected)-Number(b.id===selected)).map(o=>{
-    const active=o.id===selected, color=active?'#007462':'#366388';
+    const active=o.id===selected, color=active?'#8a5236':'#6b635a';
     let svg='';
     if(o.room){
       const [x,y,b,d]=o.box,[u,v]=o.shape?roomCentre(o.room):middle(o.box);
-      svg=(o.shape?`<polygon points="${o.shape.join(' ')}"`:`<rect x="${x}" y="${y}" width="${b-x}" height="${d-y}"`)+` stroke="${color}" stroke-width="${px*(active?3:1.5)}" fill="${color}" fill-opacity="${active ? .16 : .06}"/>`;
+      const bent=curvesHere(o.room)&&roomRings(o.room)[o.j];
+      svg=(o.shape||bent?`<polygon points="${(bent||o.shape).join(' ')}"`:`<rect x="${x}" y="${y}" width="${b-x}" height="${d-y}"`)+` stroke="${color}" stroke-width="${px*(active?3:1.5)}" fill="${color}" fill-opacity="${active ? .16 : .06}"/>`;
       if(roomAspect!=='shape') svg+=(active||roomAspect==='label'?'':note(u,v+24*px,o.name))+roomMarks(o,active,px); // the name, the tour or the camera in place of the sizes and the handles of the shape
-      else svg+=note(u,v,o.name)+note(u,v+16*px,Math.round(b-x)+' × '+Math.round(d-y)+' mm')+(ceilingNote(o.room)?note(u,v+32*px,ceilingNote(o.room)):'');
+      else svg+=note(u,v,o.name)+note(u,v+16*px,showLength(Math.round(b-x))+' × '+lengthText(Math.round(d-y)))+(ceilingNote(o.room)?note(u,v+32*px,ceilingNote(o.room)):'');
       if(!active||roomAspect!=='shape') return `<g data-id="${o.id}">${svg}</g>`;
       if(o.shape) o.shape.forEach(([i,j],k)=>{svg+=handle(i,j,'c'+k,'move');});
       else for(const [h,i,j,c] of [['n',u,y,'ns'],['s',u,d,'ns'],['e',b,v,'ew'],['w',x,v,'ew'],

@@ -157,7 +157,7 @@ function roomHint(){
 
 // ---------- on the plan. Every room shows what the aspect is about, and the selected one can be dragged
 function roomMarks(o,active,px){
-  const room=o.room, color=active?MARK_INK:'#366388', see=active?1:.55;
+  const room=o.room, color=active?MARK_INK:'#6b635a', see=active?1:.55;
   const grip=(key,shape,text)=>`<${shape} data-handle="${key}" fill="white" stroke="${MARK_INK}" stroke-width="${2*px}" style="cursor:move"><title>${text}</title></${shape.split(' ')[0]}>`;
   const ring=(key,[x,y],text)=>grip(key,`circle cx="${x}" cy="${y}" r="${6*px}"`,text);
   const ray=(p,q,dash)=>`<path d="M${p}L${q}" stroke="${color}" stroke-width="${1.5*px}" opacity="${see}"${dash?` stroke-dasharray="${5*px} ${4*px}"`:''} pointer-events="none"/>`;
@@ -193,7 +193,7 @@ function roomMarks(o,active,px){
 const roomAspectRow=()=>'<div class="aspects" role="group" aria-label="What to set for this room">'+
   ROOM_ASPECTS.map(([key,text])=>'<button id="ra-'+key+'" aria-pressed="'+(key===roomAspect)+'">'+text+'</button>').join('')+'</div>';
 function roomAspectFields(o){
-  const room=o.room, number=(id,text,value,[low,high],step,usual)=>'<label>'+text+'<input type="number" id="'+id+'" min="'+low+'" max="'+high+'" step="'+step+'" placeholder="'+usual+'" value="'+(value??'')+'"></label>';
+  const room=o.room, number=(id,text,value,[low,high],step,usual)=>'<label>'+text+'<input type="number"'+(['r-letters','r-camHeight'].includes(id)?' data-mm':'')+' id="'+id+'" min="'+low+'" max="'+high+'" step="'+step+'" placeholder="'+usual+'" value="'+(value??'')+'"></label>';
   const tick=(id,text,on)=>'<label class="check aspectLine"><input type="checkbox" id="'+id+'"'+(on?' checked':'')+'>'+text+'</label>', note=text=>'<p class="aspectNote">'+text+'</p>';
   if(roomAspect==='label'){
     const shown=!!drawnName(room), tall=room.label_height??ROOM_LETTERS;
@@ -217,7 +217,7 @@ function roomAspectFields(o){
   return tick('r-camOwn','Place the camera myself',own)+
     '<div class="row">'+number('r-camHeight','Camera height',camera.height,CAMERA_HEIGHTS,50,CAMERA_HEIGHT)+number('r-lens','Lens',camera.lens,CAMERA_LENSES,1,Math.round(lensFor(room)))+'</div>'+
     note(own?'The shaded part is what the lens takes in. A small lens number shows more of the room.':'The camera of the picture stands where it shows the most of the room.')+
-    note('Heights are in mm above the floor, lenses in mm as on a full-frame camera. An empty field is chosen for you.');
+    note('Heights are above the floor. Lenses are in mm as on a full-frame camera. An empty field is chosen for you.');
 }
 function roomAspectPanel(o){
   $('fields').innerHTML=roomAspectRow()+roomAspectFields(o);

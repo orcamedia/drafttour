@@ -1,7 +1,7 @@
 """Windows with a design of their own, and what glass doors are made of.
 
 A window says columns and rows (a number, or a list of how wide or high each is against the others), opens (what each pane does),
-frame (a colour), frame_width, glass and opens_in. Left and right are as you see the window from inside the room.
+frame (a colour), frame_width, glass and opens_in. With glass: none it is an opening in the wall, with nothing in it. Left and right are as you see the window from inside the room.
 """
 import math
 import re
@@ -10,6 +10,7 @@ from types import SimpleNamespace as NS
 OPENS = dict(fixed='does not open', left='turns on its left side', right='turns on its right side', top='turns on its top side', bottom='turns on its bottom side',
              slide_left='slides to the left', slide_right='slides to the right', louvre='slats that let air through')
 GLASS = dict(clear='clear', frosted='lets light in, not the view', tinted='dark, against the sun')
+NONE = 'none'                                             # a window with no glass and no frame, such as a serving hatch
 KEYS = 'columns', 'rows', 'opens', 'frame', 'frame_width', 'glass', 'opens_in', 'inside'
 SIDES = dict(down=(0, 1), up=(0, -1), right=(1, 0), left=(-1, 0))
 MOST, WIDE = 12, 45                                       # panes each way, and the frame in mm
@@ -25,7 +26,7 @@ def shares(v, where, key, bad):
 
 def read(o, where, bad):
     """The design a window of a plan has, or None for the usual one."""
-    if not any(k in o for k in KEYS): return None
+    if o.get('glass') == NONE or not any(k in o for k in KEYS): return None
     before = len(bad)
     cols, rows = shares(o.get('columns', 1), where, 'columns', bad), shares(o.get('rows', 1), where, 'rows', bad)
     known = ', '.join(OPENS)
@@ -39,11 +40,18 @@ def read(o, where, bad):
     if 'frame' in o and not (isinstance(o['frame'], str) and re.fullmatch(r'#[0-9a-fA-F]{6}', o['frame'])): bad.append(f'{where}: frame must be a colour like "#ffffff"')
     wide = o.get('frame_width', WIDE)
     if not number(wide) or not 20 <= wide <= 150: bad.append(f'{where}: frame_width must be from 20 to 150 mm')
-    if 'glass' in o and (not isinstance(o['glass'], str) or o['glass'] not in GLASS): bad.append(f'{where}: glass must be ' + ' or '.join(GLASS))
+    if 'glass' in o and (not isinstance(o['glass'], str) or o['glass'] not in GLASS): bad.append(f'{where}: glass must be ' + ', '.join(GLASS) + ' or none')
     if 'opens_in' in o and not isinstance(o['opens_in'], bool): bad.append(f'{where}: opens_in must be true or false')
     if 'inside' in o and (not isinstance(o['inside'], str) or o['inside'] not in SIDES): bad.append(f'{where}: inside must be up, down, left or right')
     if len(bad) > before: return None
     return NS(cols=cols, rows=rows, opens=q, frame=o.get('frame'), wide=wide, glass=o.get('glass', 'clear'), inward=o.get('opens_in', False), inside=o.get('inside'))
+
+
+def hatch(o, where, bad):
+    """Is this window only an opening in the wall."""
+    if o.get('glass') != NONE: return False
+    if odd := [k for k in (*KEYS, 'glazed', 'joints', 'curtains') if k != 'glass' and k in o]: bad.append(f'{where}: with glass: none it is only an opening. Leave out {" and ".join(odd)}')
+    return True
 
 
 def split(size, parts, wide):

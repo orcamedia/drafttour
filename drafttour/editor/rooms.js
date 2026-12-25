@@ -101,7 +101,7 @@ function refindRooms(plan,taken=[],shafts=[]){
     p=>shafts.some(([a,b,c,d])=>p[0]>a-250&&p[0]<c+250&&p[1]>b-250&&p[1]<d+250)&&!plan.rooms.some(r=>inRoom(r,p)),60), old=plan.rooms;
   const owner=new Int32Array(nx*ny).fill(-1), sizes=old.map(()=>0), shared=old.map(()=>new Map());
   old.forEach((room,r)=>{
-    const [a,b,c,d]=bounds(roomRings(room).flat());
+    const [a,b,c,d]=bounds(writtenRings(room).flat());
     for(let j=Math.max(1,cj(b));j<=Math.min(ny-2,cj(d));j++) for(let i=Math.max(1,ci(a));i<=Math.min(nx-2,ci(c));i++){
       const k=at(i,j);
       if(!inRoom(room,[x0+(i-.5)*cell,y0+(j-.5)*cell])) continue;
@@ -156,7 +156,7 @@ function refindRooms(plan,taken=[],shafts=[]){
     for(let q=0;q<queue.length;q++) next(queue[q],n=>{if(piece[n]===id){piece[n]=piece[queue[q]];queue.push(n);}});
     for(let k=nx*ny-1;k>=0;k--) if(piece[k]>=from){pieces[piece[k]].start=k;pieces[piece[k]].count++;}
     // The lines where two of them met are kept to the mm, unless a wall stands there now.
-    const lines=rooms.map(r=>[0,1].map(k=>new Set(roomRings(old[r]).flat().map(p=>p[k]))));
+    const lines=rooms.map(r=>[0,1].map(k=>new Set(writtenRings(old[r]).flat().map(p=>p[k]))));
     lines.forEach((l,n)=>l.forEach((set,k)=>{for(const v of set) if(lines.some((m,o)=>o!==n&&m[k].has(v))&&!faces[k].some(f=>Math.abs(f-v)<=1.5*cell)) spare[k].push(v);}));
   }
   const near=Math.max(30,plan.walls.some(w=>!Array.isArray(w))?3*cell:0), changed=[], lost=[], added=[];
@@ -183,7 +183,7 @@ function refindRooms(plan,taken=[],shafts=[]){
 // Whether a room already has this shape: every corner of one lies on the edge of the other. The sharp end of a room
 // beside a slanted wall is traced a little short, so its corners may be further off.
 function sameShape(room,shape,near){
-  const rings=roomRings(room), one=rings.length===1, box=bounds(rings.flat());
+  const rings=writtenRings(room), one=rings.length===1, box=bounds(rings.flat());
   if(one){
     const [ring]=rings, slant=i=>[i,(i+ring.length-1)%ring.length].some(k=>!isLevel([ring[k],ring[(k+1)%ring.length]]));
     return shape.every(p=>edgeDistance(ring,p)<=near)&&ring.every((p,i)=>edgeDistance(shape,p)<=(slant(i)?near*2:near));
@@ -194,7 +194,7 @@ function sameShape(room,shape,near){
 }
 // A room with a new shape. A plain rectangle stays one, so it can still get parts.
 function refitRoom(before,shape){
-  const {rects,shape:was,...room}=before, box=bounds(shape), old=bounds(roomRings(before).flat());
+  const {rects,shape:was,...room}=before, box=bounds(shape), old=bounds(writtenRings(before).flat());
   if(rects&&shape.length===4&&shape.every((p,i)=>isLevel([p,shape[(i+1)%4]]))) room.rects=[box];
   else room.shape=shape;
   if(room.size) room.size=room.size.map((s,k)=>{

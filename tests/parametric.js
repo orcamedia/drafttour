@@ -10,6 +10,7 @@
     load(key);
     assert.equal($('pfApply').disabled,false);
     assert.ok($('pfView').innerHTML.includes('polygon'));
+    if(key==='sideboard')continue;                                        // drawn as shells, below
     for(const {a,b,c,d,e,f} of furnitureBoards(piece)){
       assert.ok(-piece.w/2<=a&&a<b&&b<=piece.w/2);
       assert.ok(0<=c&&c<d&&d<=piece.height);
@@ -63,5 +64,20 @@
   assert.equal(furnitureBoards(robe).filter(b=>b.mat==='black').length,5);   // the plinth, the dark board behind the doors, and three handles
   assert.equal(robe.detail.split('M').length,3);                             // crossed on the plan
   $('pfEdit').click();assert.equal($('pfRowsBox').hidden,true);load('grid');assert.equal($('pfRowsBox').hidden,false);assert.equal($('pfColumnsName').textContent,'Columns');$('pfCancel').click();
+  $('pfNew').click();load('sideboard');
+  assert.equal($('pfRound').hidden,false);assert.equal($('pfStorage').hidden,true);assert.equal($('pfFinishBox').hidden,true);
+  field('radius').value=700;submit();assert.ok(dialog.open);                 // more than the depth
+  field('radius').value=200;field('lift').value=0;submit();assert.ok(dialog.open);      // no gap for the light
+  field('lift').value=150;field('fronts').value=3;field('color').value='#445566';submit();
+  assert.equal(current().obj.material,undefined);assert.equal(current().obj.above_floor,150);
+  assert.deepEqual(current().obj.parametric,{fronts:3,radius:200,top:30,color:'#445566',top_color:'#eeeae3',strip:'brass',light:true});
+  const tv=tourData().floors[0].items.at(-1), shells=sideboardShells(tv);
+  assert.equal(tv.detail,'');assert.equal(tv.svg.split('a200').length,3);
+  assert.equal(shells.filter(s=>s.mat==='body'&&s.cap==='').length,3);
+  for(const {path} of shells)for(const [a,b,,,c,d] of path)assert.ok(Math.max(Math.abs(a),Math.abs(c))<=tv.w/2&&Math.max(Math.abs(b),Math.abs(d))<=tv.l/2);
+  const shown=buildScene(THREE,{...M,items:ownItems([tv])}), none=buildScene(THREE,{...M,items:[]});
+  assert.equal(shown.lights.length-none.lights.length,1);
+  assert.ok(shown.parts.every(p=>p.geo.attributes.position.array.every(Number.isFinite)));
+  $('pfEdit').click();assert.equal(+field('lift').value,150);load('grid');assert.equal($('pfRound').hidden,true);assert.equal($('pfFinishBox').hidden,false);$('pfCancel').click();
   return yaml();
 })()

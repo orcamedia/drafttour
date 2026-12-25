@@ -109,5 +109,5 @@ function sizesNote(){
 function sizeMarks(){
   const s=pendingFile?.sizes;
   if(!s?.lines?.length) return '';
-  return s.lines.map(l=>`<line x1="${l.a[0]}" y1="${l.a[1]}" x2="${l.b[0]}" y2="${l.b[1]}" stroke="${s.agree.includes(l)?'#008977':'#c2571a'}" stroke-width="2" opacity=".75" vector-effect="non-scaling-stroke"/>`).join('');
+  return s.lines.map(l=>`<line x1="${l.a[0]}" y1="${l.a[1]}" x2="${l.b[0]}" y2="${l.b[1]}" stroke="${s.agree.includes(l)?'#3d7350':'#c2571a'}" stroke-width="2" opacity=".75" vector-effect="non-scaling-stroke"/>`).join('');
 }

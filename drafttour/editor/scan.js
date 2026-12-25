@@ -263,15 +263,15 @@ function setupRoomScan(){
       const scale=Math.max(model.X,model.Y)/24;
       $('scanPlan').setAttribute('viewBox',[-scale*2,-scale*2,model.X+4*scale,model.Y+4*scale].join(' '));
       $('scanPlan').innerHTML='<polygon fill="white" points="'+ring.join(' ')+'"/>'+
-        doc.walls.map(w=>w.path?'<polyline points="'+w.path.join(' ')+'" stroke="#183a4d" fill="none" stroke-width="'+w.thickness+'"/>':
-          '<rect x="'+w[0]+'" y="'+w[1]+'" width="'+(w[2]-w[0])+'" height="'+(w[3]-w[1])+'" fill="#183a4d"/>').join('')+
+        doc.walls.map(w=>w.path?'<polyline points="'+w.path.join(' ')+'" stroke="#1d1b19" fill="none" stroke-width="'+w.thickness+'"/>':
+          '<rect x="'+w[0]+'" y="'+w[1]+'" width="'+(w[2]-w[0])+'" height="'+(w[3]-w[1])+'" fill="#1d1b19"/>').join('')+
         [...doc.windows,...doc.doors].map(({line,at,swing})=>{
           const wide=at&&at[2]-at[0]>at[3]-at[1],[x,y,b,d]=line||(wide?[at[0],(at[1]+at[3])/2,at[2],(at[1]+at[3])/2]:[(at[0]+at[2])/2,at[1],(at[0]+at[2])/2,at[3]]);
           return '<path d="M'+x+' '+y+'L'+b+' '+d+'" stroke="'+(swing?'#d77221':'#198dd6')+'" stroke-width="'+scale+'"/>';
         }).join('')+
         ring.map((p,i)=>{
           const q=ring[(i+1)%ring.length],[x,y]=middle([...p,...q]);
-          return '<text text-anchor="middle" x="'+x+'" y="'+y+'" font-size="'+scale+'" stroke="white" stroke-width="'+scale*.24+'" paint-order="stroke">'+Math.round(gapTo(p,q))+'</text>';
+          return '<text text-anchor="middle" x="'+x+'" y="'+y+'" font-size="'+scale+'" stroke="white" stroke-width="'+scale*.24+'" paint-order="stroke">'+showLength(Math.round(gapTo(p,q)))+'</text>';
         }).join('');
       preview.hidden=false;
       const some=(n,what)=>n+' '+what+(n===1?'':'s');

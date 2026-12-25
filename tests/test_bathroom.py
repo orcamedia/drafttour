@@ -107,6 +107,7 @@ console.log(JSON.stringify({ bowl, brass: s.parts.filter(p => p.mat === 'brass')
         """The bake compares the code that draws. What bathrooms added is marked, so that it can be left out."""
         text = (ROOT / 'drafttour/viewer/scene.js').read_text(encoding='utf-8')
         text = re.sub(r'/\*shower\*/.*?/\*endShower\*/', '', text, flags=re.S)      # a plan without a shower
+        text = re.sub(r'/\*sconce\*/.*?/\*endSconce\*/\n?', '', text, flags=re.S)      # or a light on a wall
         plain = re.sub(r'(/\*bath\*/  basin: .*?/\*endBath\*/\n)', '', text, flags=re.S)
         plain = re.sub(r'/\*bath\*/.*?/\*endBath\*/', '', plain, flags=re.S)
         for word in ('china', 'brass', 'skinned', 'mirrors', 'vanity', 'toilet'):

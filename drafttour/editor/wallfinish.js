@@ -97,16 +97,31 @@ function wfRoomLines(room){
   });
   return out;
 }
+// A finish with round corners or an edge is a board: its corners in the order of WALL_FINISH.corners, and one board on
+// each stretch of wall it covers, as board() in wall_finishes.py gives it.
+const wfCorners=f=>{const list=[f.corners||[]].flat();return WALL_FINISH.corners.map(c=>list.includes(c));};
+const wfIsBoard=f=>!!f.edge||wfCorners(f).some(Boolean);
+function wfBoard(f,a,b,low,high,left,right){
+  const [tl,tr,bl,br]=wfCorners(f), r=wfCorners(f).some(Boolean)?Math.min(f.radius??WALL_FINISH.radius,gapTo(a,b)/Math.max(1,tl+tr,bl+br),(high-low)/Math.max(1,tl+bl,tr+br)):0;
+  return [...[...a,...b].map(v=>Math.round(v*10)/10),low,high,Math.round(r*10)/10,left,right];
+}
+// The squares at its round corners: [from, to, low, high, on the right, at the top].
+const wfRounds=(f,[u0,u1],[,,,,low,high,r])=>[[false,true],[true,true],[false,false],[true,false]].filter((_,i)=>wfCorners(f)[i])
+  .map(([right,top])=>[right?u1-r:u0,right?u1:u0+r,top?high-r:low,top?high:low+r,right,top]);
 // Where every finish of this floor runs: runs [x, y, x, y, low, high] with the room on the right, the ends of a glow, the
 // area, the lines it follows and the way into the room. A finish that cannot be placed says why. cap: no higher than this.
 function wallFinishRuns(cap=Infinity,list=plan.wall_finishes||[]){
   const walls=wfWalls(), openings=wfOpenings(), placed=[], tenth=v=>Math.round(v*10)/10, {inside}=WALL_FINISH;
-  const out=list.map((f,i)=>({f,i,runs:[],glows:[],area:0,lines:[],note:''}));
+  const out=list.map((f,i)=>({f,i,runs:[],glows:[],boards:[],area:0,lines:[],note:''}));
   for(const q of out){
     const {f}=q, room=plan.rooms.find(r=>String(r.name)===String(f.room));
     if(!room||!wallFinishKind(f)){q.note=room?'This kind of finish is not known':'There is no room called '+f.room;continue;}
     const low=f.from??0, high=Math.min(f.to??M.ceil,cap);
-    if(f.line){
+    const curve=f.line&&curveUnder(f.line);
+    if(curve&&f.glow){q.note='A glow goes on a straight wall';continue;}
+    if(curve&&wfIsBoard(f)){q.note='Round corners and an edge go on a straight wall';continue;}
+    if(curve) q.lines=curveLines(curve,f.line,wfRoomLines(room));
+    else if(f.line){
       const a=f.line.slice(0,2), b=f.line.slice(2), long=Math.hypot(b[0]-a[0],b[1]-a[1]), way=[(b[0]-a[0])/long,(b[1]-a[1])/long];
       if(!(long>=10)){q.note='Its two ends need to be apart';continue;}
       let n=f.face&&unit[f.face];
@@ -138,19 +153,35 @@ function wallFinishRuns(cap=Infinity,list=plan.wall_finishes||[]){
         const rects=wfLess([[tenth(U[0]),tenth(U[1]),low,top]],cuts);
         if(!rects.length) continue;
         const curves=openings.filter(o=>o.arch).map(o=>{const hit=wfClip(o.ring,behind,t,U[0]-1e5,U[1]+1e5);return hit&&{a:hit[0],wide:hit[1]-hit[0],...o};}).filter(Boolean);
-        placed.push({curves,q,face:n.map(v=>Math.round(v*1000)/1000)+' '+Math.round(c),n,c,rects});got++;
+        let cut=[], r=0;
+        if(wfIsBoard(f)){
+          const free=[U[0]-20,U[1]+20].map(u=>inRoom(room,[t[0]*u+n[0]*(c+20),t[1]*u+n[1]*(c+20)]));
+          const board=wfBoard(f,...U.map(u=>[t[0]*u+n[0]*c,t[1]*u+n[1]*c]),low,Math.min(f.to??M.ceil,height??Infinity),...free);
+          q.boards.push(board);cut=wfRounds(f,U,board);r=board[6];
+        }
+        const [tl,tr,bl,br]=wfCorners(f);
+        placed.push({cut,curves,q,face:n.map(v=>Math.round(v*1000)/1000)+' '+Math.round(c),n,c,rects});got++;
+        const round=r;
         if(f.glow) q.glows.push(...U.map((u,k)=>{const s=k?1:-1, r=v=>Math.round(v*1e4)/1e4;
-          return [tenth(t[0]*u+n[0]*c),tenth(t[1]*u+n[1]*c),low,high,s*r(t[0]),s*r(t[1]),r(n[0]),r(n[1])];}));
+          return [tenth(t[0]*u+n[0]*c),tenth(t[1]*u+n[1]*c),low+round*(k?br:bl),Math.min(high,(f.to??M.ceil)-round*(k?tr:tl)),s*r(t[0]),s*r(t[1]),r(n[0]),r(n[1])];}));
       }
     }
     if(!got) q.note=f.line?'No wall is along it':room.name+' has no walls along its edges';
   }
-  placed.forEach(({q,face,n,c,rects,curves},k)=>{                 // a later finish on the same face covers this one
+  placed.forEach(({q,face,n,c,rects,curves,cut},k)=>{                 // a later finish on the same face covers this one
     const t=[n[1],-n[0]];
-    for(const [u0,u1,z0,z1] of wfLess(rects,placed.slice(k+1).filter(p=>p.face===face&&p.q!==q).flatMap(p=>p.rects))){
+    for(const [u0,u1,z0,z1] of wfLess(rects,placed.slice(k+1).filter(p=>p.face===face&&p.q!==q).flatMap(p=>wfLess(p.rects,p.cut.map(s=>s.slice(0,4)))))){
       if(u1-u0<5||z1-z0<5) continue;
       q.runs.push([tenth(t[0]*u0+n[0]*c),tenth(t[1]*u0+n[1]*c),tenth(t[0]*u1+n[0]*c),tenth(t[1]*u1+n[1]*c),z0,z1]);
       q.area+=(u1-u0)*(z1-z0)/1e6;
+      for(const [a,b,low,high,right,top] of cut){         // less what is outside a round corner
+        const r=b-a, p=Math.max(a,u0), step=(Math.min(b,u1)-p)/64;
+        if(step<=0) continue;
+        for(let j=0;j<64;j++){
+          const v=p+step*(j+.5)-a, far=r-Math.sqrt(Math.max(0,r*r-(right?v:r-v)**2));
+          q.area-=Math.max(0,top?Math.min(z1,high)-Math.max(z0,high-far):Math.min(z1,low+far)-Math.max(z0,low))*step/1e6;
+        }
+      }
       for(const {a,wide,arch,z1:spring} of curves){         // less what is open below the curve
         const from=Math.max(a,u0), step=(Math.min(a+wide,u1)-from)/64;
         if(z1<=spring||step<=0) continue;
@@ -162,13 +193,14 @@ function wallFinishRuns(cap=Infinity,list=plan.wall_finishes||[]){
 }
 // What the 3D view and a tour made here draw: each finish that has runs, as web.py gives them.
 function wallFinishData(cap=Infinity){
-  return wallFinishRuns(cap).filter(q=>q.runs.length).map(({f,runs,glows})=>{
+  return wallFinishRuns(cap).filter(q=>q.runs.length).map(({f,runs,glows,boards})=>{
     const kind=f.kind||'paint', [,colour,rough,repeat,deep]=wallFinishKind(f), color=String(f.color||colour).toLowerCase();
     const pattern=f.pattern??(kind==='wallpaper'&&!f.image?'stripes':undefined);
-    const d={kind,color,rough,deep:Math.max(deep,f.glow?WALL_FINISH.glow:0),runs};
+    const d={kind,color,rough,deep:Math.max(deep,f.glow?WALL_FINISH.glow:0,boards.length?WALL_FINISH.board:0),runs};
     if(WALL_FINISH.flat.includes(kind)&&kind!=='paint') d.finish={kind:f.image?'custom':pattern||kind,color,
       scale:f.scale??(pattern?(kind==='tile'?WALL_FINISH.tiles:WALL_FINISH.patterns)[pattern]:f.image?1:repeat),rotation:f.rotation??(kind==='wood'?90:0),...(f.image?{image:f.image}:{})};
     if(glows.length) d.glow=glows;
+    if(boards.length) d.board={corners:wfCorners(f),spans:boards,...(f.edge?{edge:WALL_FINISH.edges[f.edge]}:{})};
     return d;
   });
 }
@@ -206,7 +238,7 @@ function syncWallFinish(o){
 }
 function wallFinishFields(o){
   const f=o.obj, kind=f.kind||'paint', colour=wallFinishKind(f)?.[1]||'#e9e2d6', own=()=>plan.wall_finishes[o.i];
-  const number=(name,id,v)=>'<label>'+name+'<input id="'+id+'" type="number" step="any" value="'+v+'"></label>';
+  const number=(name,id,v)=>'<label>'+name+'<input id="'+id+'" type="number" data-mm step="any" value="'+v+'"></label>';
   const pick=(id,list,now)=>'<select id="'+id+'">'+list.map(([v,text])=>'<option value="'+escapeText(v)+'"'+(v===now?' selected':'')+'>'+escapeText(text)+'</option>').join('')+'</select>';
   $('fields').innerHTML='<label>Finish'+pick('wfKind',Object.entries(WALL_FINISH.kinds).map(([k,v])=>[k,v[0]]),kind)+'</label>'+
     (kind==='wallpaper'?'<label>Pattern'+pick('wfPattern',[...Object.keys(WALL_FINISH.patterns).map(k=>[k,title(k)]),...(f.image?[['','Its own picture']]:[])],f.image?'':f.pattern||'stripes')+'</label>':'')+
@@ -214,6 +246,9 @@ function wallFinishFields(o){
     '<label>Colour<input id="wfColor" type="color" value="'+escapeText(f.color||colour)+'"></label>'+
     '<div class="serviceGrid">'+number('From the floor','wfFrom',f.from??0)+number('Up to','wfTo',f.to??M.ceil)+'</div>'+
     (f.line?'<div class="serviceGrid">'+f.line.map((n,i)=>number(['X','Y','End X','End Y'][i],'wf'+i,n)).join('')+'</div>'+
+      (kind==='panels'?'':'<fieldset id="wfCorners"><legend>Round corners</legend>'+WALL_FINISH.corners.map((c,i)=>'<label class="magnet"><input type="checkbox" data-corner="'+c+'"'+(wfCorners(f)[i]?' checked':'')+'>'+title(c)+'</label>').join('')+'</fieldset>'+
+        (wfCorners(f).some(Boolean)?number('Radius','wfRadius',f.radius??WALL_FINISH.radius):''))+
+      '<label>Edge'+pick('wfEdge',[['','None'],...Object.keys(WALL_FINISH.edges).map(k=>[k,title(k)])],f.edge||'')+'</label>'+
       '<label class="magnet"><input type="checkbox" id="wfGlow"'+(f.glow?' checked':'')+'>Light behind its two ends</label>'+
       '<div class="row"><button id="wfWhole">Whole wall</button><button id="wfTop">Show on top</button></div>':
       '<label>Room'+pick('wfRoom',plan.rooms.map(r=>[String(r.name),String(r.name)]),String(f.room))+'</label><button id="wfTop">Show on top</button>')+
@@ -224,6 +259,7 @@ function wallFinishFields(o){
   $('wfKind').onchange=()=>{                               // a pattern, a repeat and a turn belong to the kind they were chosen for, and so does a colour that was its own
     const {pattern,image,scale,rotation,color,...rest}=own(), next=$('wfKind').value;
     wallFinishLast={kind:next};
+    if(next==='panels'){delete rest.corners;delete rest.radius;}   // its frames are square
     update({...rest,kind:next,...(color&&color!==colour?{color}:{})},mark+' is '+WALL_FINISH.kinds[next][0].toLowerCase());
   };
   if($('wfPattern')) $('wfPattern').onchange=()=>{
@@ -244,6 +280,16 @@ function wallFinishFields(o){
     if(!line.every(Number.isFinite)||Math.hypot(line[2]-line[0],line[3]-line[1])<10) return refuse('Use numbers, and two ends that are apart');
     update({...own(),line});
   });
+  if($('wfCorners')) $('wfCorners').onchange=()=>{
+    const {corners,radius,...rest}=own(), on=[...$('wfCorners').querySelectorAll('input:checked')].map(q=>q.dataset.corner);
+    update(on.length?{...rest,corners:on,...(radius?{radius}:{})}:rest);
+  };
+  if($('wfRadius')) $('wfRadius').onchange=()=>{
+    const v=$('wfRadius').valueAsNumber, {radius,...rest}=own();
+    if(!(v>=20&&v<=3000)) return refuse('Use a radius from 20 to 3000 mm. A smaller board takes as much as fits');
+    update(v===WALL_FINISH.radius?rest:{...rest,radius:v});
+  };
+  if($('wfEdge')) $('wfEdge').onchange=()=>{const {edge,...rest}=own(), v=$('wfEdge').value;update(v?{...rest,edge:v}:rest,v?mark+' has a strip of '+v+' along its free sides':mark+' has no edge');};
   if(f.line){
     $('wfGlow').onchange=()=>{const {glow,...rest}=own();update($('wfGlow').checked?{...rest,glow:true}:rest,$('wfGlow').checked?mark+' stands off the wall, with light behind its two ends':mark+' is flat on the wall');};
     $('wfWhole').onclick=()=>{
@@ -303,11 +349,11 @@ function wallFinishOverlay(px){
       .map(([x,y,b,d])=>{const long=Math.hypot(b-x,d-y);return [[x,y],[b,d],[(y-d)/long,(b-x)/long]];});      // not where it only passes over a door
     const drawn=lines.map(([a,b,n])=>[[a[0]+n[0]*inset,a[1]+n[1]*inset],[b[0]+n[0]*inset,b[1]+n[1]*inset],n]), path=drawn.map(([a,b])=>`M${a}L${b}`).join('');
     if(!path) return [active,''];
-    const edge=q.note?'#bd3638':active?'#007462':'#143c51', fill=q.note?'#f3b8b4':f.color||wallFinishKind(f)[1];
+    const edge=q.note?'#bd3638':active?'#8a5236':'#1d1b19', fill=q.note?'#f3b8b4':f.color||wallFinishKind(f)[1];
     const [a,b,n]=drawn.reduce((m,l)=>Math.hypot(l[1][0]-l[0][0],l[1][1]-l[0][1])>Math.hypot(m[1][0]-m[0][0],m[1][1]-m[0][1])?l:m), place=f.line?.5:[.5,.3,.7,.15][rank%4];   // marks of one room stand apart
     let svg=`<path d="${path}" stroke="transparent" stroke-width="${Math.max(wide,18*px)}"/><path d="${path}" stroke="${edge}" stroke-width="${wide+(active?5:2.5)*px}" ${q.note?'stroke-dasharray="'+9*px+' '+5*px+'"':''}/>`+
       `<path d="${path}" stroke="${fill}" stroke-width="${wide}" pointer-events="none"/>`+text(a[0]+(b[0]-a[0])*place+n[0]*(wide/2+11*px),a[1]+(b[1]-a[1])*place+n[1]*(wide/2+11*px),'WF'+(i+1)+(q.note?' !':''),edge);
-    if(active&&f.line) drawn[0].slice(0,2).forEach(([x,y],k)=>{svg+=`<circle data-handle="${k}" cx="${x}" cy="${y}" r="${7*px}" fill="white" stroke="#007462" stroke-width="${2*px}" style="cursor:move"/>`;});
+    if(active&&f.line) drawn[0].slice(0,2).forEach(([x,y],k)=>{svg+=`<circle data-handle="${k}" cx="${x}" cy="${y}" r="${7*px}" fill="white" stroke="#8a5236" stroke-width="${2*px}" style="cursor:move"/>`;});
     return [active,`<g data-id="${id}" fill="none" stroke-linecap="butt"><title>${escapeText(wallFinishEntries()[i].name)}</title>${svg}</g>`];
   });
   return art.sort((p,q)=>p[0]-q[0]).map(p=>p[1]).join('');

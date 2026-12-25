@@ -20,6 +20,10 @@ FLAT = dict(paint=('Paint', '#e9e2d6', .9, 1, 3), wallpaper=('Wallpaper', '#e4dc
 # These stand out from their backing: battens with a gap between them, a reeded panel, and frames of moulding
 FORMED = dict(slats=('Slats', '#b9966b', .6, 1, 6), fluted=('Fluted panel', '#ddd0bb', .7, 1, 4), panels=('Panelling', '#e7e0d3', .6, 1, 10))
 GLOW = 45                                                  # a finish with a glow stands this far off the wall, and the light is behind its ends
+BOARD = 30                                                 # one with round corners or an edge is a board this thick, so that a finish below it stays behind it
+CORNERS = ('top_left', 'top_right', 'bottom_left', 'bottom_right')          # as you look at the wall from the room
+ROUND = 200                                                # their radius when the plan gives none
+EDGES = dict(brass='brass', black='black', steel='silver')                  # a thin strip of metal along the free sides, and what the tour calls it
 KINDS = FLAT | FORMED
 PATTERNS = dict(stripes=.24, lattice=.3, grasscloth=.6, leaves=.9)          # of wallpaper: the width of one repeat in metres
 TILES = dict(handmade=1.)                                  # of tiles: tall glazed ones that all differ a little, 16 across and 4 up in one repeat
@@ -62,7 +66,16 @@ def read(raw, rooms, ceiling, keys, nums, number, bad, warn):
         if o.get('face') is not None and o['face'] not in FACES: bad.append(f'{w}: face must be one of {", ".join(FACES)}'); continue
         if not isinstance(o.get('glow', False), bool): bad.append(f'{w}: glow is true or false'); continue
         if o.get('glow') and line is None: bad.append(f'{w}: glow needs a line, because the light runs up both ends of it'); continue
-        out.append(NS(n=i + 1, room=room, line=line, kind=kind, color=str(color).lower(), low=low, high=high, pattern=pattern, image=image, scale=scale, rotation=turn,
+        corners, edge = o.get('corners', []), o.get('edge')
+        corners = [corners] if isinstance(corners, str) else corners
+        if not isinstance(corners, list) or any(c not in CORNERS for c in corners): bad.append(f'{w}: corners are the round ones: {", ".join(CORNERS)}'); continue
+        radius = o.get('radius', ROUND)
+        if not number(radius) or not 20 <= radius <= 3000: bad.append(f'{w}: radius must be from 20 to 3000'); continue
+        if 'radius' in o and not corners: bad.append(f'{w}: radius goes with corners'); continue
+        if edge is not None and edge not in EDGES: bad.append(f'{w}: edge must be one of {", ".join(EDGES)}'); continue
+        if (corners or edge) and line is None: bad.append(f'{w}: {"corners need" if corners else "edge needs"} a line, because a board covers a part of one wall'); continue
+        if corners and kind == 'panels': bad.append(f'{w}: panels have frames of their own. Choose another kind for round corners'); continue
+        out.append(NS(n=i + 1, room=room, corners=[c in corners for c in CORNERS], radius=radius, edge=edge, boards=[], line=line, kind=kind, color=str(color).lower(), low=low, high=high, pattern=pattern, image=image, scale=scale, rotation=turn,
                       face=o.get('face'), glow=bool(o.get('glow')), runs=[], glows=[], area=0))
     return out
 
@@ -123,9 +136,24 @@ def less(rects, cuts):
     return boxes(cells)
 
 
-def resolve(m, finishes, bands, curved=()):
+def board(f, a, b, high, left, right):
+    """One board of a finish with round corners or an edge: its two ends, its heights, the radius that fits, and which ends are free."""
+    (tl, tr, bl, br), wide, tall = f.corners, math.dist(a, b), high - f.low
+    r = min(f.radius, wide / max(1, tl + tr, bl + br), tall / max(1, tl + bl, tr + br)) if any(f.corners) else 0
+    return [*(round(v, 1) for v in (*a, *b)), f.low, high, round(r, 1), left, right]
+
+
+def rounds(f, u0, u1, b):
+    """The squares at the round corners: (from, to, low, high, whether it is on the right, whether it is at the top)."""
+    low, high, r = b[4:7]
+    return [(u1 - r if right else u0, u1 if right else u0 + r, high - r if top else low, high if top else low + r, right, top)
+            for on, right, top in zip(f.corners, (False, True, False, True), (True, True, False, False)) if on]
+
+
+def resolve(m, finishes, bands, curved=(), bows=()):
     """Give every finish its runs on the walls of this floor, and return what could not be placed. bands: the solid walls between each pair of heights.
-    curved: openings with an arch, as (shape on the plan, arch, top). A finish runs on beside the curve, and the tour cuts it there."""
+    curved: openings with an arch, as (shape on the plan, arch, top). A finish runs on beside the curve, and the tour cuts it there.
+    bows: curved walls. A line between the two ends of one covers its curve, as far as the line goes."""
     notes = []
     for g, arch, top in curved:                            # solid from where its curve starts
         spring = top - arch['rise']
@@ -134,7 +162,10 @@ def resolve(m, finishes, bands, curved=()):
     for f in finishes:
         region = unary_union([Polygon(p).buffer(0) for p in f.room.polys])     # a shape drawn by hand may cross itself
         lines = []
-        if f.line:
+        bow = next((w for w in bows if f.line and w.under(f.line)), None)
+        if bow and f.glow: notes.append(f'wall finish {f.n}: a glow goes on a straight wall'); continue
+        if bow and (f.edge or any(f.corners)): notes.append(f'wall finish {f.n}: round corners and an edge go on a straight wall'); continue
+        if f.line and not bow:
             a, b = f.line[:2], f.line[2:]
             if f.face: n = FACES[f.face]
             else:                                          # the faces beside the line that look into the room: the nearer side, if both do
@@ -154,6 +185,8 @@ def resolve(m, finishes, bands, curved=()):
             for ring in [r for g in getattr(region, 'geoms', [region]) for r in (g.exterior, *g.interiors)]:
                 q = list(ring.coords)
                 for a, b in zip(q, q[1:]):
+                    if bow and not (bow.beside(a, b) and (cut := bow.within(a, b, f.line))): continue
+                    if bow: a, b = cut
                     long = math.hypot(b[0] - a[0], b[1] - a[1])
                     if long < 10: continue
                     across = ((b[1] - a[1]) / long, -(b[0] - a[0]) / long); mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
@@ -180,18 +213,29 @@ def resolve(m, finishes, bands, curved=()):
                 if not cells: continue
                 us = sorted({v for r in cells for v in r[:2]})                              # the same columns in every band, so that they join
                 cells = [(p, q, z0, z1) for u0, u1, z0, z1 in cells for p, q in zip(us, us[1:]) if u0 <= p and q <= u1]
-                placed.append((f, ((round(n[0], 3), round(n[1], 3)), round(c)), n, c, boxes(cells)))
+                rects, cut, r = boxes(cells), [], 0
+                if f.edge or any(f.corners):
+                    free = [region.contains(Point(t[0] * u + n[0] * (c + 20), t[1] * u + n[1] * (c + 20))) for u in (U[0] - 20, U[1] + 20)]
+                    f.boards.append(b0 := board(f, *((t[0] * u + n[0] * c, t[1] * u + n[1] * c) for u in U), max(q[3] for q in rects), *free))
+                    cut, r = rounds(f, *U, b0), b0[6]
+                placed.append((f, ((round(n[0], 3), round(n[1], 3)), round(c)), n, c, rects, cut))
                 got += 1
-                if f.glow: f.glows += [[round(t[0] * u + n[0] * c, 1), round(t[1] * u + n[1] * c, 1), f.low, f.high, k * round(t[0], 4), k * round(t[1], 4), round(n[0], 4), round(n[1], 4)] for u, k in zip(U, (-1, 1))]
+                if f.glow: f.glows += [[round(t[0] * u + n[0] * c, 1), round(t[1] * u + n[1] * c, 1), f.low + r * f.corners[2 + (k > 0)], f.high - r * f.corners[k > 0], k * round(t[0], 4), k * round(t[1], 4), round(n[0], 4), round(n[1], 4)] for u, k in zip(U, (-1, 1))]
         if not got:
             notes.append(f'wall finish {f.n}: ' + ('no wall is along its line. Put the two ends of the line on the face of a wall' if f.line else f'{f.room.name} has no walls along its edges'))
-    for k, (f, face, n, c, rects) in enumerate(placed):    # a later finish on the same face covers this one
-        rects = less(rects, [r for g, other, _, _, rs in placed[k + 1:] if other == face and g is not f for r in rs])
+    for k, (f, face, n, c, rects, cut) in enumerate(placed):                                    # a later finish on the same face covers this one, but not at its round corners
+        rects = less(rects, [r for g, other, _, _, rs, gone in placed[k + 1:] if other == face and g is not f for r in less(rs, [q[:4] for q in gone])])
         t = (n[1], -n[0])
         for u0, u1, z0, z1 in rects:
             if u1 - u0 < 5 or z1 - z0 < 5: continue
             f.runs.append([round(t[0] * u0 + n[0] * c, 1), round(t[1] * u0 + n[1] * c, 1), round(t[0] * u1 + n[0] * c, 1), round(t[1] * u1 + n[1] * c, 1), z0, z1])
             f.area += (u1 - u0) * (z1 - z0) / 1e6
+            for a, b, low, high, right, top in cut:        # less what is outside a round corner
+                r = b - a; p, q = max(a, u0), min(b, u1); step = (q - p) / 64
+                if step <= 0: continue
+                for j in range(64):
+                    v = p + step * (j + .5) - a; in_ = r - math.sqrt(max(0, r * r - (v if right else r - v) ** 2))      # how far the curve is from the end of the board here
+                    f.area -= max(0, min(z1, high) - max(z0, high - in_) if top else min(z1, low + in_) - max(z0, low)) * step / 1e6
             for g, arch, top in curved:                    # less what is open below the curve
                 hit = LineString([(t[0] * u + n[0] * (c - INSIDE), t[1] * u + n[1] * (c - INSIDE)) for u in (u0, u1)]).intersection(g)
                 if z1 <= top - arch['rise'] or hit.is_empty or hit.length < 1: continue
@@ -207,9 +251,10 @@ def data(finishes):
     out = []
     for f in finishes:
         if not f.runs: continue
-        d = dict(kind=f.kind, color=f.color, rough=KINDS[f.kind][2], deep=max(KINDS[f.kind][4], GLOW if f.glow else 0), runs=f.runs)
+        d = dict(kind=f.kind, color=f.color, rough=KINDS[f.kind][2], deep=max(KINDS[f.kind][4], GLOW if f.glow else 0, BOARD if f.boards else 0), runs=f.runs)
         if f.kind in FLAT and f.kind != 'paint': d['finish'] = dict(kind='custom' if f.image else f.pattern or f.kind, color=f.color, scale=f.scale, rotation=f.rotation, **({'image': f.image} if f.image else {}))
         if f.glows: d['glow'] = f.glows
+        if f.boards: d['board'] = dict(corners=f.corners, spans=f.boards, **({'edge': EDGES[f.edge]} if f.edge else {}))
         out.append(d)
     return out
 
@@ -228,4 +273,4 @@ def on_plan(f, door_height, inset=40):
 def words(f):
     """A finish in a few words, for the schedule."""
     name = KINDS[f.kind][0] + (f', {f.pattern}' if f.pattern else '')
-    return name + (', with a glow' if f.glow else '')
+    return name + (', round corners' if any(f.corners) else '') + (f', {f.edge} edge' if f.edge else '') + (', with a glow' if f.glow else '')
