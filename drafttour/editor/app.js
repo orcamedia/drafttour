@@ -918,6 +918,7 @@ setupRoomScan();
 setupTours();
 setupModelFile();
 setupSave();
+setupVersions();
 setupBuild();
 setupDetails();
 setupPhotos();
