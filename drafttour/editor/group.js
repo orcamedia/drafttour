@@ -147,11 +147,12 @@ function deleteChosen(){
 function groupFields(g){
   const button=(id,text)=>'<button id="'+id+'">'+text+'</button>', row=(...list)=>'<div class="row">'+list.join('')+'</div>';
   $('selection').textContent=countOf(g.length)+' selected';
-  $('fields').innerHTML=row(button('rotate','Rotate'),button('duplicate','Duplicate'))+row(button('remove','Delete'))+
+  $('fields').innerHTML=row(button('rotate','Rotate'),button('duplicate','Duplicate'))+row(button('remove','Delete'))+(canSwap(g)?button('swapPiece','Swap for another…'):'')+
     '<small>Line up</small>'+row(button('line-left','Left'),button('line-centre','Centre'),button('line-right','Right'))+
     row(button('line-top','Top'),button('line-middle','Middle'),button('line-bottom','Bottom'))+
     (g.length>2?'<small>Space evenly</small>'+row(button('space-across','Across'),button('space-down','Down')):'');
   $('rotate').onclick=rotateGroup;
+  if($('swapPiece')) $('swapPiece').onclick=startSwap;
   $('duplicate').onclick=duplicateChosen;
   $('remove').onclick=deleteChosen;
   for(const how of ['left','centre','right','top','middle','bottom']) $('line-'+how).onclick=()=>lineUp(how);
@@ -193,7 +194,7 @@ function planMenu(e){
   menuAt=[p.x,p.y];
   const n=chosen().length, mac=/Mac|iPhone|iPad/.test(navigator.platform), cmd=k=>(mac?'⌘':'Ctrl+')+k;
   const rows=n?[['duplicate','Duplicate',cmd('D')],['copy','Copy',cmd('C')],['cut','Cut',cmd('X')],...(copied?[['paste','Paste here',cmd('V')]]:[]),
-      ...($('rotate')?[['rotate','Rotate','R']]:[]),['remove','Delete'+(n>1?' '+countOf(n):''),'Del']]:
+      ...($('rotate')?[['rotate','Rotate','R']]:[]),...($('swapPiece')?[['swapPiece','Swap for another…','']]:[]),['remove','Delete'+(n>1?' '+countOf(n):''),'Del']]:
     [['paste','Paste here',cmd('V'),!copied],['all','Select all',cmd('A'),!records().some(o=>!isHeld(o.key))],['fit','Fit plan','F']];
   menu.innerHTML=rows.map(([what,text,key,off])=>'<button role="menuitem" data-do="'+what+'"'+(off?' disabled':'')+'><span>'+text+'</span><kbd>'+key+'</kbd></button>').join('');
   menu.hidden=false;

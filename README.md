@@ -1283,6 +1283,22 @@ lists in YAML to preserve their spacing.
 The editor includes the whole library for offline use. YAML stores placements and model
 names. Generated tours embed only the models the plan uses.
 
+### Swap a piece for another
+
+Select a piece of furniture and choose **Swap for another…**, also in the menu of a right-click. The library opens with the
+models most like it first. Tap one and it stands in the plan in place of the old one, so you can compare them where they will be,
+on the plan or in 3D. **Done** keeps what you see, Escape puts the old piece back, and everything you tried is one step for Undo.
+
+- The new piece looks the way the old one did. It keeps its back or its side to the wall the old one stood against, and what
+  stood on the old one, such as a lamp on a nightstand, stands on the new one.
+- It comes in its own size. **Keep the old size** makes it as wide, deep and high as the piece it replaces.
+- **Also the others like it on this floor** swaps every dining chair at once. Or select several pieces of one kind first.
+- A model that would stand in a wall or go through the ceiling is not put there, and the panel says why. One that touches other
+  furniture is, with a note.
+
+Fitted kitchens and wardrobes have their own editor and are not swapped. An [interior style](#apply-an-interior-style) changes
+colours and materials everywhere and leaves the models as they are.
+
 ### Design custom furniture
 
 Try the [sample furniture studio](examples/parametric-furniture.yaml) or open your own plan.
