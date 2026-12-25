@@ -471,7 +471,7 @@ function finishDrag(cancel){
     all=drag.before.all;plan=planIn(drag.before);
     cx=drag.cx;cy=drag.cy;pickedAs=null;
   }else if(drag.moved){
-    for(const o of drag.group?group():[current()]) if(o?.key==='items'&&DATA.catalog[o.obj.model]?.rests){
+    if(!drag.lifted) for(const o of drag.group?group():[current()]) if(o?.key==='items'&&DATA.catalog[o.obj.model]?.rests){
       const {above_floor,...rest}=o.obj, base=topAt([o.x+o.w/2,o.y+o.h/2],o.i);
       plan.items[o.i]=base?{...rest,above_floor:base}:rest;
     }
@@ -792,6 +792,7 @@ function paint(){
   const w=canvas.clientWidth,h=canvas.clientHeight,camera=cutawayCamera(w/h);
   renderer.setPixelRatio(Math.min(2,devicePixelRatio));renderer.setSize(w,h,false);renderer.render(scene,camera);
   $('scale').textContent=Math.round(zoom*100)+'% · Cutaway';
+  modelInk();
 }
 bindOrbit();
 function bindOrbit(){
@@ -799,11 +800,14 @@ function bindOrbit(){
     if(orbit||(!view&&walking)) return;
     if(piece) return dropPiece(e);
     if(libraryOpen&&!swap) showFurniture(false); // turn the model while comparing
+    if(drag) return;
     canvas.focus({preventScroll:true});
+    if(modelDown(e)) return canvas.setPointerCapture(e.pointerId);
     orbit={id:e.pointerId,x:e.clientX,y:e.clientY,angle,yaw:view?.yaw,pitch:view?.pitch};
     canvas.setPointerCapture(e.pointerId);
   };
   canvas.onpointermove=e=>{
+    if(modelMove(e)) return;
     if(!orbit||orbit.id!==e.pointerId) return;
     if(walking&&view){
       view.yaw=orbit.yaw+(e.clientX-orbit.x)*.006;
@@ -811,7 +815,8 @@ function bindOrbit(){
     }else angle=orbit.angle+(e.clientX-orbit.x)*.01;
     paint();
   };
-  canvas.onlostpointercapture=()=>orbit=null;
+  canvas.onpointercancel=()=>modelUp(true);
+  canvas.onlostpointercapture=()=>{orbit=null;modelUp();};
 }
 function mode(preview,live=false,wall=null){
   if(ruler)stopRuler();
@@ -833,6 +838,7 @@ function mode(preview,live=false,wall=null){
   $('walkUI').hidden=!live;
   $('wallDrawing').style.display=wall?'':'none'; // an SVG has no hidden property
   $('wallUI').hidden=!wall;
+  $('modelInk').style.display='none';
   canvas.hidden=!preview&&!live&&!wall;
   canvas.setAttribute('aria-label',live?'Live walkthrough, drag to look around':'3D cutaway, drag to orbit');
   drawing.style.display=preview||wall?'none':'';
@@ -844,7 +850,7 @@ function mode(preview,live=false,wall=null){
     $(id).setAttribute('aria-pressed',String(active));
     $(id).classList.toggle('active',active);
   }
-  $('hint').textContent=wall?wallHint:live?walkHint:preview?'Drag to orbit · Doors shown as openings':layerHint();
+  $('hint').textContent=wall?wallHint:live?walkHint:preview?modelHint:layerHint();
   draw();
 }
 function magnify(n){
@@ -906,8 +912,9 @@ window.addEventListener('keydown',e=>{
     e.preventDefault();$(e.shiftKey?'redo':'undo').click();
   }
   if(e.key==='Escape'){selected='';setSeveral(false);refresh();return;}
-  const direction={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
-  if(direction&&selected&&(canvas.hidden||walking)&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
+  let direction={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+  if(direction) direction=modelWay(direction);
+  if(direction&&selected&&!wallView&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
     e.preventDefault();
     const o=current(),step=e.shiftKey?1:+$('snap').value;
     if(layer!=='objects'){
@@ -972,6 +979,7 @@ setupStructure();
 setupUnits(()=>{draw();rulerPaint();if(current()?.dim)syncMeasure(current());});
 setupWalk();
 setupWallView();
+setupModelEdit();
 $('floor').onchange=e=>{floor=+e.target.value;selected='';tracing=false;firstPoint=null;show();};
 $('floor').replaceChildren(...models.map((m,i)=>new Option(m.title||'Floor '+(i+1),i)));
 $('floor').hidden=models.length<2;

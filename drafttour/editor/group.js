@@ -275,6 +275,7 @@ function planKey(e){
   if(key==='+'||key==='='){magnify(1.25);return true;}
   if(key==='-'){magnify(.8);return true;}
   if(canvas.hidden&&e.shiftKey&&(key==='h'||key==='v')) return press(key==='h'?'mirrorAcross':'mirrorDown');
+  if(modelView()&&!e.shiftKey&&(key==='f'||key==='r')) return press(key==='f'?'fit':'rotate');
   if(!canvas.hidden||e.shiftKey) return false;
   if(key==='f') return press('fit');
   if(key==='r') return press('rotate');

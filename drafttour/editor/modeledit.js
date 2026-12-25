@@ -1,0 +1,149 @@
+// Editing in the 3D model: a click selects what is under the pointer, a drag of the selected thing moves it over the floor as a
+// drag on the plan does, and the arrow above it lifts it. A drag of anything else turns the model.
+let modelDrag=null,modelTimer=null;
+const modelView=()=>!canvas.hidden&&!walking&&!wallView;
+const MODEL_WALL=1050;                                     // the walls of the cutaway stop here, and its doors are gaps in them
+
+// The box of a thing in the model: its corners on the plan and how high it reaches.
+function thingBox(o){
+  if(!o||!['items','doors','windows'].includes(o.key)||o.x===undefined) return null;
+  if(o.key==='items'){
+    const item=sceneObjects(false).items[o.i];
+    if(o.obj.type==='rug') return {ring:pieceRing(o),z0:0,z1:15,up:false};
+    const tall=pieceTall(item),low=tall.lifts?item.above_floor||0:0;
+    return {ring:pieceRing(o),z0:low+tall.z0,z1:low+tall.z1,foot:low,up:tall.lifts};
+  }
+  if(o.key==='doors'||o.key==='windows'){
+    const at=flat(o.obj),q=at?{at}:upright(o.obj),[sill,head]=o.key==='doors'?[0,o.obj.height??M.doorH]:windowHeights(o.obj);
+    return {ring:wfRing(q.pose,q.at),z0:sill,z1:o.key==='doors'?Math.min(head,MODEL_WALL):head,up:false};
+  }
+  return null;
+}
+function modelRay(e){
+  const r=canvas.getBoundingClientRect(),camera=cutawayCamera(r.width/r.height),ray=new THREE.Raycaster();
+  camera.updateMatrixWorld();
+  ray.setFromCamera({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/r.height},camera);
+  return ray;
+}
+// What is seen at the pointer: the point where the ray meets the model lies in the box of the thing it belongs to.
+function modelAt(e){
+  if(!scene) return null;
+  const hit=modelRay(e).intersectObjects(scene.children).find(h=>h.object.visible&&!h.object.material.transparent);
+  if(!hit) return null;
+  const at=[hit.point.x*1000,hit.point.z*1000,hit.point.y*1000],near=12;
+  let best=null;
+  for(const o of records()){
+    const b=isHeld(o.key)?null:thingBox(o);
+    if(!b||at[2]<b.z0-near||at[2]>b.z1+near||at[2]<2&&o.obj.type!=='rug'&&o.key!=='doors') continue;       // the floor under a table is the floor
+    const [p,q,,s]=b.ring,side=(to)=>{const v=[to[0]-p[0],to[1]-p[1]],l=Math.hypot(...v)||1,u=((at[0]-p[0])*v[0]+(at[1]-p[1])*v[1])/l;return u>-near&&u<l+near;};
+    if(!side(q)||!side(s)) continue;
+    const size=o.w*o.h*Math.max(1,b.z1-b.z0);
+    if(!best||size<best.size) best={o,size};
+  }
+  return best&&{o:best.o,z:at[2]};
+}
+// Where the ray meets the level z, in mm on the plan.
+function modelLevel(e,z){
+  const p=modelRay(e).ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),-z/1000),new THREE.Vector3());
+  return p&&[p.x*1000,p.z*1000];
+}
+const modelScale=()=>{ // mm in a pixel across the picture, and how much of a height is seen
+  const h=canvas.clientHeight,camera=cutawayCamera(canvas.clientWidth/h),px=(camera.top-camera.bottom)*1000/h;
+  return {px,up:Math.cos(Math.asin(1.5/Math.hypot(1,1.5)))};
+};
+
+// True when the press was for editing, false when it turns the model.
+function modelDown(e){
+  if(!modelView()||piece||layer!=='objects'||e.button!==0) return false;
+  const lift=!!e.target.closest?.('[data-lift]');
+  const hit=lift?null:modelAt(e),o=current(),mine=lift||hit&&o&&hit.o.id===o.id;
+  modelDrag={id:e.pointerId,from:[e.clientX,e.clientY],hit:hit?.o.id||'',mine,lift,z:hit?.z??0,moved:false};
+  if(!mine||isLocked(o.key)) return false;
+  modelDrag.at=lift?null:modelLevel(e,modelDrag.z);
+  modelDrag.box=thingBox(o);
+  modelDrag.high=ceilingOver([o.x+o.w/2,o.y+o.h/2]);
+  drag={id:e.pointerId,o,before:snapshot(),hint:$('hint').textContent,cx,cy,size:[X,Y]};
+  return true;
+}
+function modelMove(e){
+  if(!modelDrag||modelDrag.id!==e.pointerId) return false;
+  if(Math.hypot(e.clientX-modelDrag.from[0],e.clientY-modelDrag.from[1])>3) modelDrag.moved=true;
+  if(!drag) return false;
+  if(!modelDrag.moved) return true;
+  const {o}=drag,step=+$('snap').value||1,scale=modelScale();
+  if(modelDrag.lift){
+    const {box,high}=modelDrag,by=(modelDrag.from[1]-e.clientY)*scale.px/scale.up;
+    const tops=$('magnet').checked&&!e.altKey?records().filter(r=>r.id!==o.id&&r.key==='items').map(thingBox).filter(b=>b&&modelOver(b.ring,box.ring)).map(b=>b.z1):[];
+    let low=Math.round((box.foot+by)/step)*step;
+    const top=tops.find(t=>Math.abs(t-box.foot-by)<10*scale.px);
+    if(top!==undefined) low=top;
+    low=Math.max(0,Math.min(Math.max(0,high-(box.z1-box.foot)),low));
+    liftItem(current().obj,low,o);
+    drag.lifted=drag.moved=Math.abs(low-box.foot)>.05;
+    $('hint').textContent=lengthText(Math.round(low))+' above the floor'+(top!==undefined&&low?' · on top':'');
+  }else{
+    const p=modelLevel(e,modelDrag.z);
+    if(!p||!modelDrag.at) return true;
+    const x=o.x+Math.round((p[0]-modelDrag.at[0])/step)*step,y=o.y+Math.round((p[1]-modelDrag.at[1])/step)*step;
+    const guides=moveOnPlan(o,x,y,planIn(drag.before),$('magnet').checked&&!e.altKey&&(x!==o.x||y!==o.y)?Math.min(200,12*scale.px):0);
+    if(guides.error){$('hint').textContent=guides.error;return true;}
+    const now=current();
+    drag.moved=now.x!==o.x||now.y!==o.y||now.w!==o.w||now.h!==o.h;
+    $('hint').textContent=guides[0]?'Snapped to '+standsIn(guides[0].wall):drag.hint;
+  }
+  updateFields();modelInk();
+  if(!modelTimer) modelTimer=setTimeout(()=>{modelTimer=null;if(modelView()) renderModel();},90); // the outline goes at once, the model follows
+  return true;
+}
+const modelOver=(a,b)=>{const p=bounds(a),q=bounds(b);return p[0]<q[2]&&p[2]>q[0]&&p[1]<q[3]&&p[3]>q[1];};
+function modelUp(cancel=false){
+  if(!modelDrag) return;
+  const {moved,hit}=modelDrag;
+  modelDrag=null;
+  clearTimeout(modelTimer);modelTimer=null;
+  if(drag) return finishDrag(cancel);
+  if(moved||cancel||!modelView()||selected===hit) return;
+  picked=[];selected=hit;                                  // a click, not a turn of the model
+  refresh();
+  $('hint').textContent=hit?current().name+' · Drag it to move it'+(thingBox(current())?.up?', drag the arrow to lift it':''):modelHint;
+}
+const modelHint='Click a thing to select it · Drag to orbit · Doors shown as openings';
+
+// The outline of what is selected, over the picture.
+function modelInk(){
+  const svg=$('modelInk'),o=modelView()&&layer==='objects'&&!libraryOpen?current():null,b=o&&thingBox(o);
+  svg.style.display=b?'':'none';
+  if(!b) return;
+  const w=canvas.clientWidth,h=canvas.clientHeight,camera=cutawayCamera(w/h);
+  camera.updateMatrixWorld();
+  const at=([x,y],z)=>{const q=new THREE.Vector3(x/1000,z/1000,y/1000).project(camera);return [(1+q.x)*w/2,(1-q.y)*h/2];};
+  const low=b.ring.map(p=>at(p,b.z0)),top=b.ring.map(p=>at(p,b.z1)),mid=[0,1].map(k=>(b.ring[0][k]+b.ring[2][k])/2),[u,v]=at(mid,b.z1);
+  let marks='';
+  if(b.up&&!isLocked(o.key)){
+    const peak=Math.min(...top.map(p=>p[1]))-30;
+    marks=`<path d="M${u} ${v}V${peak+11}" stroke-dasharray="3 3"/><g data-lift="1" style="cursor:ns-resize;pointer-events:all"><title>Drag up or down to change its height above the floor</title>
+      <circle cx="${u}" cy="${peak}" r="11" fill="white"/><path d="M${u} ${peak-6}V${peak+6}M${u-3.5} ${peak-3}L${u} ${peak-6.5}L${u+3.5} ${peak-3}M${u-3.5} ${peak+3}L${u} ${peak+6.5}L${u+3.5} ${peak+3}"/></g>`;
+    if(b.foot>0){
+      const [s,t]=at(mid,0),foot=b.ring.map(p=>at(p,0));
+      marks+=`<path d="M${foot.map(p=>p.join(' ')).join('L')}Z" stroke-dasharray="4 3" stroke-width="1"/><path d="M${s} ${t}L${at(mid,b.foot).join(' ')}" stroke-width="1"/><text x="${s+6}" y="${t+4}" stroke="white" stroke-width="4" paint-order="stroke" fill="#1d1b19" font-family="Menlo,monospace" font-size="12">${escapeText(lengthText(Math.round(b.foot)))}</text>`;
+    }
+  }
+  svg.innerHTML=`<g fill="none" stroke="#8a5236" stroke-width="1.75" stroke-linejoin="round"><path fill="#b98a6c" fill-opacity=".14" d="M${low.map(p=>p.join(' ')).join('L')}Z"/><path d="M${top.map(p=>p.join(' ')).join('L')}Z${low.map((p,i)=>'M'+p.join(' ')+'L'+top[i].join(' ')).join('')}"/>${marks}</g>`;
+}
+// The arrow keys follow the picture: which way on the plan is nearest to it from where the model is seen.
+function modelWay([x,y]){
+  if(!modelView()) return [x,y];
+  const c=Math.cos(angle),s=Math.sin(angle),to=[x*c+y*s,-x*s+y*c];
+  return Math.abs(to[0])>=Math.abs(to[1])?[Math.sign(to[0]),0]:[0,Math.sign(to[1])];
+}
+function setupModelEdit(){
+  const svg=$('modelInk');
+  svg.onpointerdown=e=>{
+    if(!e.target.closest('[data-lift]')||drag) return;
+    $('stage').focus({preventScroll:true});
+    if(modelDown(e)) svg.setPointerCapture(e.pointerId);
+  };
+  svg.onpointermove=modelMove;
+  svg.onpointercancel=()=>modelUp(true);
+  svg.onlostpointercapture=()=>modelUp();
+}
