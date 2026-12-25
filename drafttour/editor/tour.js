@@ -17,7 +17,7 @@ function tourFloor(){
     const [a,b,c,d]=bounds(roomRings(r).flat());
     const size=r.size?.map(v=>[Number(String(v).replace(/^~/,'')),!String(v).startsWith('~')]);
     return {name:r.name,rects:r.rects,poly:r.shape||curvesHere(r)&&r.rects.length===1?roomRings(r)[0]:undefined,short:r.short,pin,spot,area:areaOf(r),size,
-      box:[c-a,d-b],look:tourLook(r,spot),tile:roomTiled(r),bright:r.brightness};
+      box:[c-a,d-b],look:tourLook(r,spot),tile:roomTiled(r),bright:r.brightness,...(floorFinish(r)?{finish:floorFinish(r)}:{})};
   });
   const {items,windows,doors}=sceneObjects(true);
   const used=records().filter(o=>o.key==='items');

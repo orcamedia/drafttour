@@ -42,7 +42,7 @@ function swapped(o,name,sameSize){
   const near=swapSides(o,w,d,angle),shift=(low,high,by)=>low===high?0:(low>high?by:-by)/2;
   const [x,y]=posed([o.x+o.w/2,o.y+o.h/2,angle-90*turn],[shift(near.left,near.right,W-w),shift(near.back,near.front,D-d)]).map(tenth);
   const [r,s]=turn%2?[D,W]:[W,D];
-  const item={type:furnitureTypes[name],model:name,at:sameSize?[x-r/2,y-s/2,x+r/2,y+s/2].map(tenth):[x,y],face:obj.face||'down'};
+  const item={type:furnitureTypes[name],model:name,at:sameSize?[x-r/2,y-s/2,x+r/2,y+s/2].map(tenth):[x,y],face:obj.face||'down',...keptColours(obj.colors,name)};
   if(angle) item.angle=angle;
   if(obj.added) item.added=obj.added;
   if(sameSize){

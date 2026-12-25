@@ -58,6 +58,7 @@ partitions:                      # glass from floor to ceiling, with gaps to wal
   - {line: [3200, 3600, 4900, 3600], gaps: [[3200, 4000]]}
 
 items:
+  # colors: {fabric: "#2f6b4f", leather: "#e0c080"} gives one piece colours of its own, by the materials of palette
   # types: bar basin bed bench box cabinet coffee_table counter cupboard decor desk divider fridge kitchen locker plant rug screen shelf sofa table wc
   # box is for anything else: give height, and material (see palette). ends: true adds chairs at a table's ends.
   # computer: laptop puts a laptop on a desk instead of a monitor. drawers: left or right puts three drawers under that end. lamp: false leaves its lamp off
@@ -156,7 +157,7 @@ items:
 #   - name: First floor          # give every room in the building its own name
 #     outline: [...]
 
-rooms:                           # size: put ~ before a side that was not written on the plan
+rooms:                           # size: put ~ before a side that was not written on the plan. floor: tile, or a finish such as {kind: marble, color: "#eeeae3", scale: 1.5, rotation: 0}
   - {name: Living room, rects: [[150, 150, 4900, 5850]], size: [4750, ~5700], pin: [2300, 2900], stand: [2600, 4800], look: [1500, 500]}
   - {name: Bathroom, rects: [[5000, 150, 7850, 2400]], size: [2850, ~2250], floor: tile, stand: [5900, 1900], look: [6600, 200]}
   - {name: Bedroom, short: Bed, brightness: 1.35, rects: [[5000, 2500, 7850, 5850]], size: [2850, ~3350], stand: [5400, 5000], look: [7600, 3300]}

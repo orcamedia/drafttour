@@ -118,6 +118,7 @@ function mirroredPlan(level,m){
   each('rooms',r=>{
     const c=r.ceiling, sloped=c&&typeof c==='object';
     return {...r,...(r.rects?{rects:r.rects.map(m.box)}:{}),...(r.shape?{shape:r.shape.map(m.point)}:{}),...(sloped?{ceiling:{...c,...turns(c,'rise'),...(c.over?{over:m.box(c.over)}:{})}}:{}),
+      ...(floorFinish(r)?{floor:{...r.floor,...mirroredRotation(r.floor)}}:{}),
       ...Object.fromEntries(['pin','stand','look'].filter(n=>r[n]).map(n=>[n,m.point(r[n])])),...movedCamera(r,m.point)};
   });
   const [x0,y0,x1,y1]=bounds(level.outline);

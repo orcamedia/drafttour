@@ -300,13 +300,24 @@ function rowPlaced(i, MODELS, most = Infinity, look = null) { // units side by s
 }
 const dyed = (p, palette) => { const c = p.dye && palette?.[p.dye]; if (!c) return p; // a piece in one of the plan's colours
   return { ...p, c, mean: '#' + [1, 3, 5].map(a => Math.round(parseInt(c.slice(a, a + 2), 16) * p.tone).toString(16).padStart(2, '0')).join('') }; };
+// a part in a colour that this piece has for itself: by the material that it is dyed with, or part1, part2 ... by its place in the model. A picture
+// keeps its pattern: gain (red, green and blue as light) shifts it until its average is that colour
+const lightOf = c => [1, 3, 5].map(a => { const v = parseInt(c.slice(a, a + 2), 16) / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
+const ownColour = (p, k, colors) => { const c = colors && (colors['part' + (k + 1)] || p.dye && colors[p.dye]); if (!c || p.diffuser) return null;
+  if (!p.map) return { ...p, c, mean: c };
+  const was = lightOf(p.c), mean = lightOf(p.mean), gain = lightOf(c).map((v, i) => Math.min(6, v * Math.max(was[i], .003) / Math.max(mean[i], .003)));
+  return { ...p, mean: c, gain, c: '#' + gain.map(v => Math.round(255 * (v >= 1 ? 1 : v <= .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055)).toString(16).padStart(2, '0')).join('') }; };
+// the floors that rooms have for themselves, laid on that of the level: a finish of the room's own, or tiles where the level has no finish.
+// up: later rooms lie a hair higher, so that a room drawn inside another one shows
+const roomFloors = f => (f.rooms || []).flatMap((r, i) => { const mat = r.finish ? 'rf' + i : r.tile && !f.finishes?.floor ? 'tile' : null;
+  return mat ? [{ mat, finish: r.finish, up: r.finish ? i * 2e-4 : 0, rings: r.poly ? [r.poly] : r.rects.map(([a, b, c, e]) => [[a, b], [c, b], [c, e], [a, e]]) }] : []; });
 // one entry for every piece of every placed model: g group, name and k which piece, matrix where it stands
 function buildThings(T, PLAN, MODELS, ready = {}) {
   return PLAN.items.filter(i => i.model || i.units).flatMap(i => placed(i, MODELS).flatMap(({ name, x, y, z, s, front, cabinet, only, bareModel, black, r = 0, bare }) => {
     const a = i.turn * Math.PI / 2 - (i.angle || 0) * Math.PI / 180, c = Math.cos(a), n = Math.sin(a);
     const matrix = new T.Matrix4().makeRotationY(a + r).multiply(new T.Matrix4().makeScale(...s)).setPosition(i.x / 1000 + x * c + z * n, (i.above_floor || 0) / 1000 + y, i.d / 1000 - x * n + z * c);
-    const hue = front && i.fronts, top = hue && (front === 'splashback' && hue.splashback || hue.worktop), own = hue ? { ...PLAN.palette, ...(hue[front] && { char: hue[front] }), ...(top && { stone: top }), ...(hue.plinth && { plinth: hue.plinth }) } : PLAN.palette, look = /*wood*/(i.wood ? 'wood ' : '') + /*endWood*/(hue ? `${name} ${hue[front] || ''} ${top || ''}${hue.plinth ? ' ' + hue.plinth : ''}` : name); // a run can have colours of its own
-    if (i.flipped && i.model) return (ready[name + ' flipped'] ||= flippedParts(T, ready[name] ||= modelParts(T, MODELS[name]))).map(({ geo, p }, k) => ({ g: i.added ? 'style' : 'base', name: name + ' flipped', k, p: dyed(p, own), geo, matrix }));
-    return (ready[name] ||= cabinet ? cabinetParts(T, cabinet) : only ? (q => black ? blackened(q) : q)(bareModel ? appliance(T, modelParts(T, MODELS[only]), only) : modelParts(T, MODELS[only])) : modelParts(T, MODELS[name])).map(({ geo, p }, k) => bare && p.dye === 'stone' ? null : ({ g: i.added ? 'style' : 'base', name: look, k, p: /*wood*/i.wood && cabinet && p.dye === 'char' ? { ...dyed(p, own), grain: 1 } : /*endWood*/dyed(p, own), geo, matrix })).filter(Boolean); }));
+    const mine = i.colors ? ' ' + Object.entries(i.colors).flat().join(' ') : '', hue = front && i.fronts, top = hue && (front === 'splashback' && hue.splashback || hue.worktop), own = hue ? { ...PLAN.palette, ...(hue[front] && { char: hue[front] }), ...(top && { stone: top }), ...(hue.plinth && { plinth: hue.plinth }) } : PLAN.palette, look = /*wood*/(i.wood ? 'wood ' : '') + /*endWood*/(hue ? `${name} ${hue[front] || ''} ${top || ''}${hue.plinth ? ' ' + hue.plinth : ''}` : name + mine); // a run can have colours of its own, and so can one piece
+    if (i.flipped && i.model) return (ready[name + ' flipped'] ||= flippedParts(T, ready[name] ||= modelParts(T, MODELS[name]))).map(({ geo, p }, k) => ({ g: i.added ? 'style' : 'base', name: name + ' flipped' + mine, k, p: ownColour(p, k, i.colors) || dyed(p, own), geo, matrix }));
+    return (ready[name] ||= cabinet ? cabinetParts(T, cabinet) : only ? (q => black ? blackened(q) : q)(bareModel ? appliance(T, modelParts(T, MODELS[only]), only) : modelParts(T, MODELS[only])) : modelParts(T, MODELS[name])).map(({ geo, p }, k) => bare && p.dye === 'stone' ? null : ({ g: i.added ? 'style' : 'base', name: look, k, p: /*wood*/i.wood && cabinet && p.dye === 'char' ? { ...dyed(p, own), grain: 1 } : /*endWood*/ownColour(p, k, i.colors) || dyed(p, own), geo, matrix })).filter(Boolean); }));
 }
-if (typeof module !== 'undefined') module.exports = { insideOf, islandHood, cabinetBoxes, cabinetLegs, cabinetRing, cabinetJoinery, cabinetLights, slabPart, placed, inflate, unpack, shape, modelNames, ownItems, modelParts, buildThings };
+if (typeof module !== 'undefined') module.exports = { insideOf, islandHood, cabinetBoxes, cabinetLegs, cabinetRing, cabinetJoinery, cabinetLights, slabPart, placed, inflate, unpack, shape, modelNames, ownItems, modelParts, buildThings, roomFloors, ownColour };

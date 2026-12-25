@@ -220,10 +220,11 @@ function syncMeasure(o){
 }
 // The name of a room, the short one the tour shows where space is tight, and its floor.
 function roomFields(room){
-  const now=room.floor||'', option=(v,text)=>'<option value="'+escapeText(v)+'"'+(v===now?' selected':'')+'>'+escapeText(text)+'</option>';
+  const own=floorFinish(room), now=own?'own':room.floor||'', option=(v,text)=>'<option value="'+escapeText(v)+'"'+(v===now?' selected':'')+'>'+escapeText(text)+'</option>';
   return '<label>Name<input id="r-name" maxlength="60" value="'+escapeText(room.name)+'"></label>'+
     '<label>Short name<input id="r-short" maxlength="24" placeholder="Optional, for tight spaces" value="'+escapeText(room.short||'')+'"></label>'+
-    '<label>Floor<select id="r-floor">'+option('','As the rest of this floor')+option('tile','Tiles')+(now&&now!=='tile'?option(now,title(String(now))):'')+'</select></label>';
+    '<label>Floor<select id="r-floor">'+option('','As the rest of this floor')+option('tile','Tiles')+(own?option('own','Its own: '+finishName(own)):now&&now!=='tile'?option(now,title(String(now))):'')+'</select></label>'+
+    '<button id="r-finish">'+(own?'Change the finish of this floor':'Choose a finish for this floor')+'</button>';
 }
 // A room under a new name. The tour visits it under that name, and a short name or drawing label written for the
 // old one goes: a label left empty to keep the name off the drawing stays. Returns what is wrong, or nothing.
@@ -250,6 +251,7 @@ function wireRoom(o){
     const {short,...rest}=room();
     plan.rooms[o.i]=text('r-short')?{...room(),short:text('r-short')}:rest;
   },()=>room().short?room().name+' is '+room().short+' where space is tight':room().name+' has no short name');
+  $('r-finish').onclick=()=>showMaterials(true,String(room().name));
   $('r-floor').onchange=()=>change(()=>{
     const {floor:had,...rest}=room(), kind=$('r-floor').value;
     plan.rooms[o.i]=kind?{...room(),floor:kind}:rest;

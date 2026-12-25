@@ -88,7 +88,7 @@ setLampSurface(lampSurface,lighting.lamps); setLampSurface(wallLamp,lighting.lam
 const haloLight = []; // the glow of hidden strips. Baked light has the real one
 const lampShades = []; // the shades of the lamps, which glow with them
 let grained = null; const veneer = () => { if (!grained) { grained = new T.CanvasTexture(finishPattern('grain')); grained.colorSpace = T.SRGBColorSpace; grained.wrapS = grained.wrapT = T.RepeatWrapping; grained.repeat.set(1 / .9, 1 / 2.6); grained.anisotropy = 8; } return grained; };
-const skins = {}, skin = ({ name, k, p }) => p.diffuser ? lampSurface : (skins[name + '|' + k] ||= (() => { const rough = p.rough ? picture(p.rough) : null; const m = lit(std({ color: p.c, map: p.grain ? veneer() : p.map ? picture(p.map, true) : null, normalMap: p.bump ? picture(p.bump) : null, roughnessMap: rough, metalnessMap: rough, roughness: p.r, metalness: BAKED ? p.m * .6 : p.m, side: p.two ? T.DoubleSide : T.FrontSide, alphaTest: p.holes || 0, ...(p.clear && { transparent: true, opacity: p.clear, depthWrite: false }) })); if (p.shade) { lampShades.push(m); setLampShade(m, lighting.lamps); } return m; })());
+const skins = {}, skin = ({ name, k, p }) => p.diffuser ? lampSurface : (skins[name + '|' + k] ||= (() => { const rough = p.rough ? picture(p.rough) : null; const m = lit(std({ color: p.gain ? new T.Color().setRGB(...p.gain) : p.c, map: p.grain ? veneer() : p.map ? picture(p.map, true) : null, normalMap: p.bump ? picture(p.bump) : null, roughnessMap: rough, metalnessMap: rough, roughness: p.r, metalness: BAKED ? p.m * .6 : p.m, side: p.two ? T.DoubleSide : T.FrontSide, alphaTest: p.holes || 0, ...(p.clear && { transparent: true, opacity: p.clear, depthWrite: false }) })); if (p.shade) { lampShades.push(m); setLampShade(m, lighting.lamps); } return m; })());
 const geoOf = a => { const g = new T.BufferGeometry(); for (const [k, v, n, norm] of a) g.setAttribute(k, new T.BufferAttribute(v, n, norm)); return g; };
 const add = (g, geo, mat, shadow = true) => { const m = new T.Mesh(mat.userData.finish ? finishUV(T, geo) : geo, mat); m.matrixAutoUpdate = false; m.castShadow = m.receiveShadow = shadow; (lowering ? lowOf(g) : now.g[g]).add(m); return m; };
 const sorted = (list, f) => { const o = {}; for (const i of list) (o[i.g + '|' + i.mat + '|' + (i.whole ? 1 : '')] ||= []).push(i); for (const k in o) { const [g, mat] = k.split('|'); lowering = !o[k][0].whole; f(g, mat, o[k]); } lowering = false; };
@@ -100,7 +100,7 @@ const whole = polys => polys.map(p => shapeOf(p[0], p.slice(1))), plain = c => n
 const mirrors = setupMirrors({ T, rend, scene, cam }), person = setupPerson({ T, parent: building, baked: BAKED, strong: KL });
 const raise = f => { now = f; const { P, SC, total } = f, CEIL = P.ceil, root = new T.Group(); root.position.y = f.y; building.add(root); for (const n of ['base', 'style', 'ceil', 'top', 'cap', 'slab']) root.add(f.g[n] = new T.Group());
 const finish = (key, light, fallback) => {
-  const s = P.finishes?.[key] || (/^wf\d+$/.test(key) ? P.wallFinishes[key.slice(2)].finish : null); // a finish of the level, or of one wall
+  const s = P.finishes?.[key] || (/^rf\d+$/.test(key) ? P.rooms[key.slice(2)].finish : null) || (/^wf\d+$/.test(key) ? P.wallFinishes[key.slice(2)].finish : null); // a finish of the level, of the floor of one room, or of one wall
   if (!s) return fallback();
   const material = std(finishOptions(T, s, redraw), lm(light));
   material.userData.finish = true;
@@ -120,7 +120,8 @@ for (const q of SC.mirrors) mirrors.add(f.g[q.g], q);
 f.tLight = []; { let o = 0; for (const t of f.TH) { let g = t.geo; if (BAKED) { g = new T.BufferGeometry(); g.setIndex(t.geo.index); for (const n in t.geo.attributes) g.setAttribute(n, t.geo.attributes[n]); const V = new Uint8Array(t.p.n * 3), a = new T.BufferAttribute(V, 3, true); g.setAttribute('light', a); f.tLight.push([V, o, a]); } o += t.p.n; add(t.g, g, skin(t), !t.p.clear).matrix.copy(t.matrix); } }
 
 const fm = finish('floor', 'floor', () => std({ map: planks, roughness: .5 }, lm('floor'))), tm = std({ map: tiles, roughness: .35 }, lm('floor')); f.swap.push([fm, 'floor'], [tm, 'floor']);
-sheet('base', whole(P.floor), 0, true, fm); const tiled = P.finishes?.floor ? [] : f.rooms.filter(r => r.tile).flatMap(r => r.poly ? [shapeOf(r.poly)] : r.rects.map(([a, b, c, e]) => shapeOf([[a, b], [c, b], [c, e], [a, e]]))); if (tiled.length) sheet('base', tiled, .004, true, tm);
+sheet('base', whole(P.floor), 0, true, fm); const laid = roomFloors(P), tiled = laid.filter(l => !l.finish).flatMap(l => l.rings.map(q => shapeOf(q))); if (tiled.length) sheet('base', tiled, .004, true, tm);
+for (const l of laid) if (l.finish) { const m = finish(l.mat, 'floor'); f.swap.push([m, 'floor']); sheet('base', l.rings.map(q => shapeOf(q)), .004 + l.up, true, m); }
 sheet('ceil', whole(P.roof), M(CEIL), false, finish('ceil', 'ceil', () => std({ map: PAINT.plaster(SC.MATS.ceil.c), roughness: 1 }, lm('ceil'))));
 for (const [list, up] of [[P.tops, false], [P.caps, true]]) for (const { polys, plane: [a, b, c] } of list || []) sheet('ceil', whole(polys), [M(a), b, c], up, up ? plain('#cfc8bc') : finish('ceil', 'ceil', () => std({ map: PAINT.plaster(SC.MATS.ceil.c), roughness: 1 }, lm('ceil')))); // rooms with their own ceiling, and the roof over them
 // clean cut faces: on top of the walls from outside, and at 900 mm for low walls

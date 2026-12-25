@@ -5351,6 +5351,106 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_floor_of_one_room(self):
+        """A room gets a floor of its own from the Rooms panel, from Where in Materials and by a drop. The rest of the level keeps its floor."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'
+            editor.write(model.load(root / 'projects/_starter/plan.yaml'), html)
+            browser = launch(runtime, drawn=True)
+            page = browser.new_page(viewport=dict(width=1280, height=850))
+            page.set_default_timeout(10000)
+            errors = []
+            page.on('pageerror', errors.append)
+            page.set_content(html.read_text(encoding='utf-8'))
+            floors = 'plan.rooms.map(r=>r.floor?.kind||r.floor||null).concat(plan.finishes?.floor?.kind||null)'
+            drawn = "scene.children.map(o=>o.material?.userData).filter(u=>u?.surface==='floor').map(u=>u.room||'').sort()"
+            page.click('#layer-rooms', timeout=30000)
+            page.select_option('#objects', label='Bedroom')
+            page.click('#r-finish', timeout=30000)          # opens Materials on the floor of this room. The first picture takes seconds without a graphics card
+            expect(page.locator('#finishRoom')).to_have_value('Bedroom')
+            expect(page.locator('#finishHint')).to_contain_text('Floor of Bedroom')
+            page.click('#swatches [title="Marble"]')
+            self.assertEqual(page.evaluate(floors), [None, 'tile', 'marble', None])
+            self.assertEqual(page.evaluate(drawn), ['', 'Bedroom'])
+            expect(page.locator('#finishRoom option:checked')).to_have_text('Bedroom · Marble')
+            page.locator('#finishRotation').press('ArrowRight')                  # a slider changes this floor alone, on the model that is there
+            self.assertEqual(page.evaluate("[plan.rooms[2].floor.rotation,scene.children.filter(o=>o.material?.userData.surface==='floor').map(o=>+(o.material.map?.rotation||0).toFixed(3)).sort()]"), [1, [0, .017]])
+            page.select_option('#finishRoom', '')
+            page.click('#swatches [title="Oak"]')           # the level: the room keeps its own
+            self.assertEqual(page.evaluate(floors), [None, 'tile', 'marble', 'wood'])
+            page.select_option('#finishRoom', 'Bathroom')
+            page.click('#swatches [title="Concrete"]')
+            page.click('#resetFinish')                      # a bathroom has its tiles again
+            self.assertEqual(page.evaluate(floors), [None, 'tile', 'marble', 'wood'])
+            # dropped on the model: on the room under the pointer while a room is chosen, otherwise on the level, or on a room with its own floor
+            spot = """([x,d])=>{const r=canvas.getBoundingClientRect(),c=cutawayCamera(r.width/r.height);c.updateMatrixWorld();c.updateProjectionMatrix();
+              const p=new THREE.Vector3(x/1000,0,d/1000).project(c);return surfaceAt({clientX:r.left+(p.x+1)/2*r.width,clientY:r.top+(1-p.y)/2*r.height})}"""
+            self.assertEqual(page.evaluate(spot, [3600, 3000]), {'surface': 'floor', 'room': 'Living room'})
+            page.select_option('#finishRoom', '')
+            self.assertEqual(page.evaluate(spot, [3600, 3000]), {'surface': 'floor', 'room': ''})
+            page.click('#closeMaterials')
+            page.click('#layer-rooms')
+            page.select_option('#objects', label='Bedroom')
+            self.assertEqual(page.evaluate('$("r-floor").selectedOptions[0].text'), 'Its own: Marble')
+            draft = yaml.safe_load(page.evaluate('planYaml()'))
+            made = model.parse(draft, root / 'projects/_starter/plan.yaml')
+            self.assertEqual([(r.finish or {}).get('kind') for r in made.rooms], [None, None, 'marble'])
+            self.assertEqual(page.evaluate("[tourData().floors[0].rooms[2].finish.kind,mirroredPlan(plan,mirrorOf(8000,0)).rooms[2].floor.rotation]"), ['marble', 359])
+            page.select_option('#r-floor', '')              # as the rest of this floor
+            self.assertEqual(page.evaluate(floors), [None, 'tile', None, 'wood'])
+            while page.evaluate('past.length'):
+                page.click('#undo')
+            self.assertTrue(page.evaluate('yaml()===saved'))
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_colours_of_a_piece(self):
+        """One sofa gets a colour of its own, then three alike at once. The rest keep the colours of the plan, and a swap takes the colour along."""
+        sofa = lambda x, **o: dict(type='sofa', model='sofa_2', at=[x, 3000], **o)
+        raw = dict(name='Room', date='2026', outline=[[0, 0], [9000, 0], [9000, 5000], [0, 5000]], walls=[[0, 0, 9000, 150]], rooms=[dict(name='Room', rects=[[150, 150, 8850, 4850]])],
+                   items=[sofa(1500), sofa(4500), sofa(7500), dict(type='sofa', at=[1000, 600, 3000, 1500]), dict(type='coffee_table', at=[4000, 600, 5000, 1200])])
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html, src = Path(folder) / 'editor.html', Path(folder) / 'plan.yaml'
+            src.write_text(yaml.safe_dump(raw, sort_keys=False), encoding='utf-8')
+            editor.write(model.load(src), html)
+            browser = launch(runtime, drawn=True)
+            page = browser.new_page(viewport=dict(width=1280, height=850))
+            page.set_default_timeout(10000)
+            errors = []
+            page.on('pageerror', errors.append)
+            page.set_content(html.read_text(encoding='utf-8'))
+            page.wait_for_function('typeof pick==="function"', timeout=30000)
+            choose = lambda *ids: page.evaluate('ids=>{pick(ids,ids.at(-1));refresh()}', list(ids))
+            keys = lambda: page.locator('#pieceColours input').evaluate_all('l=>l.map(i=>i.id.slice(3))')
+            def paint(key, colour): page.locator('#pc-' + key).evaluate('(i,c)=>{i.value=c;i.dispatchEvent(new Event("change"))}', colour)
+            colours = lambda: page.evaluate('plan.items.map(i=>i.colors||null)')
+            choose('items-3')                               # drawn by the scene
+            self.assertIn('fabric', keys())
+            paint('fabric', '#8a3b2f')
+            self.assertEqual(colours(), [None, None, None, {'fabric': '#8a3b2f'}, None])
+            expect(page.locator('#pc-fabric')).to_have_value('#8a3b2f')
+            choose('items-0')
+            self.assertEqual(keys()[:2], ['fabric', 'leather'])
+            expect(page.locator('#pieceColoursOff')).to_have_count(0)
+            choose('items-0', 'items-1', 'items-2')
+            expect(page.locator('#pieceColours')).to_contain_text('Colours of all 3')
+            paint('fabric', '#2f6b4f')
+            self.assertEqual(colours()[:3], [{'fabric': '#2f6b4f'}] * 3)
+            choose('items-0', 'items-4')                    # not alike
+            expect(page.locator('#pieceColours')).to_have_count(0)
+            choose('items-1')
+            page.click('#pieceColoursOff')
+            self.assertEqual(colours()[:3], [{'fabric': '#2f6b4f'}, None, {'fabric': '#2f6b4f'}])
+            self.assertEqual(page.evaluate("[keptColours({fabric:'#112233',part2:'#445566'},'sofa_2'),keptColours({part2:'#445566'},'sofa_2')]"), [{'colors': {'fabric': '#112233'}}, {}])
+            made = model.parse(yaml.safe_load(page.evaluate('planYaml()')), src)
+            self.assertEqual([i.opts.get('colors') for i in made.items], colours())
+            while page.evaluate('past.length'):
+                page.click('#undo')
+            self.assertTrue(page.evaluate('yaml()===saved'))
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_room_details(self):
         """A room is renamed, given a short name and given tiles in the Rooms panel."""
         root = Path(__file__).resolve().parents[1]

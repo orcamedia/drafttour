@@ -17,14 +17,14 @@ def rows(m):
     """One line per room, lowest floor first. A missing room size uses the overall extent and is marked approximate."""
     many, out = len(m.floors) > 1, []
     for f in m.floors:
-        # as in the tour, where a finish for the whole floor also covers the tiled rooms
-        kind = str((f.finishes.get('floor') or {}).get('kind') or '')
         for r in f.rooms:
             if r.size:
                 (across, ae), (down, de) = r.size
                 aa, da = not ae, not de
             else:
                 across, down, aa, da = r.box[0], r.box[1], True, True
+            # as in the tour: a room's own finish, then that of the whole floor, which also covers the tiled rooms
+            kind = str((r.finish or f.finishes.get('floor') or {}).get('kind') or '')
             finish = kind.title() or ('Tile' if r.tile else '—')
             if r.railing: finish = (finish + ' · ' if finish != '—' else '') + railings.WORDS[r.railing[0]]      # what guards a balcony
             out.append(dict(floor=f.title if many else '', room=r.name, across=across, down=down, across_approx=aa, down_approx=da, outdoor=r.outdoor,

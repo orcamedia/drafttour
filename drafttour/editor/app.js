@@ -44,11 +44,13 @@ function place(o,x,y,w=o.w,h=o.h) {
 }
 // Reference images are immutable and may be large. Share them across undo states.
 function cloneFloor(fields){
-  if(!fields.reference&&!fields.finishes) return structuredClone(fields);
+  const own=fields.rooms?.some(floorFinish);
+  if(!fields.reference&&!fields.finishes&&!own) return structuredClone(fields);
   // Finish settings are replaced on edit, so history can share each embedded image.
   const {reference,finishes,...rest}=fields;
   const copy={...fields,...structuredClone(rest)};
   if(finishes) copy.finishes={...finishes};
+  if(own) copy.rooms=fields.rooms.map(room=>{const {floor,...rest}=room;return {...room,...structuredClone(rest)};});
   return copy;
 }
 function snapshot(){
@@ -126,10 +128,11 @@ function fields(){
     (o.obj.parametric?'<button id="pfEdit" aria-haspopup="dialog">Edit custom furniture</button>':'')+
     (cabinetry?'<button id="cabEdit" aria-haspopup="dialog">Edit cabinetry</button>':'')+
     (o.key==='items'&&o.obj.type==='basin'&&!o.obj.model?basinFields(o.obj):'')+(o.key==='items'&&o.obj.type==='shower'&&!o.obj.model?showerFields(o.obj):'')+(o.key==='items'&&o.obj.type==='wall_light'?wallLightFields(o.obj):'')+
-    heightField(o)+shapeFields(o)+archFields(o)+openingFields(o)+curtainFields(o)+floorDoorFields(o)+'<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button><button id="duplicate">Duplicate</button></div><div class="row">':'<button id="duplicate">Duplicate</button>')+mirrorButtons()+
+    heightField(o)+(o.key==='items'?colourFields([o]):'')+shapeFields(o)+archFields(o)+openingFields(o)+curtainFields(o)+floorDoorFields(o)+'<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button><button id="duplicate">Duplicate</button></div><div class="row">':'<button id="duplicate">Duplicate</button>')+mirrorButtons()+
     '<button id="remove">Delete</button></div>';
   updateFields();
   if($('swapPiece'))$('swapPiece').onclick=startSwap;
+  wireColours([o]);
   if(configurable)$('configureModel').onclick=()=>configureModel(current());
   if(o.obj.parametric)$('pfEdit').onclick=()=>openParametric(o);
   if(cabinetry)$('cabEdit').onclick=()=>openCabinetry(o);
@@ -651,12 +654,13 @@ function makeModel(live=walking,only=null){ // only: these items and no others
   const mats=new Map();
   function mesh(geo,mat){
     if(!mats.has(mat)){
-      const onWall=/^wf\d+$/.test(mat)&&wallFinishes[mat.slice(2)]?.finish, finish=onWall||plan.finishes?.[mat];
+      const onWall=/^wf\d+$/.test(mat)&&wallFinishes[mat.slice(2)]?.finish, ofRoom=/^rf\d+$/.test(mat)?plan.rooms[mat.slice(2)]:null, finish=onWall||(ofRoom?floorFinish(ofRoom):plan.finishes?.[mat]);
       const options=finish?finishOptions(T,finish,paint):{color:mat==='lamp'?0xffffff:building.MATS[mat]?.c||mat.replace(/^(shade|clear) /,'')};
       if(building.MATS[mat]?.clear)Object.assign(options,{transparent:true,opacity:building.MATS[mat].clear,depthWrite:false});
       if(mat.startsWith('clear '))Object.assign(options,{transparent:true,opacity:.25,depthWrite:false});
       const material=new T.MeshStandardMaterial({...options,side:T.DoubleSide});
       if(['wall','floor','ceil','tile'].includes(mat)) material.userData.surface=mat==='tile'?'floor':mat;
+      if(ofRoom) Object.assign(material.userData,{surface:'floor',room:String(ofRoom.name)});
       if(onWall) material.userData.patterned=true;
       mats.set(mat,material);
     }
@@ -684,8 +688,11 @@ function makeModel(live=walking,only=null){ // only: these items and no others
     mesh(g,mat);
   };
   for(const part of M.floor) sheet(part,0,'floor');
+  plan.rooms.forEach((room,i)=>{
+    const own=floorFinish(room);
+    if(own||live&&!plan.finishes?.floor&&roomTiled(room)) for(const ring of roomRings(room)) sheet([ring],own?2e-3+i*2e-4:2e-3,own?'rf'+i:'tile');
+  });
   if(live){
-    for(const room of plan.rooms) if(!plan.finishes?.floor&&roomTiled(room)) for(const ring of roomRings(room)) sheet([ring],.002,'tile');
     for(const part of M.roof) sheet(part,M.ceil/1000,'ceil');
     for(const {polys,plane} of M.tops||[]) for(const part of polys) sheet(part,0,'ceil',plane);
     for(const {polys,top} of M.open||[]) for(const part of polys) sheet(part,top/1000,'ceil');

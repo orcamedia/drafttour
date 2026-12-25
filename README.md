@@ -416,6 +416,21 @@ too. See the [fitted kitchen](examples/fitted-kitchen.yaml).
 worktops, `oak` for wood, `fabric` for upholstery, `leather` for seats and cushions, `linen` and `white` for bedding. A material called
 `palette fabric` in your own `.glb` does the same.
 
+One piece can have colours of its own, while the others keep those of the plan. Select it and choose them under **Colours**; with
+several pieces of the same kind selected, all of them change. **Back to the usual colours** removes them. In `plan.yaml` it is `colors`:
+
+```yaml
+items:
+  - {type: sofa, model: sofa_2, at: [2000, 1500], colors: {fabric: "#2f6b4f", leather: "#e0c080"}}
+  - {type: coffee_table, at: [1500, 2600, 2500, 3200], colors: {oak: "#3a2a20"}}
+  - {type: decor, model: poly-haven/armchair, at: [4000, 1500], colors: {part1: "#30506a"}}
+```
+
+The names are the materials of `palette`. A model with colours of its own, such as one of a downloaded collection, has `part1`,
+`part2` and so on instead: its wood or cloth keeps its pattern and takes the new colour. Kitchens made of units use `fronts`, and
+cabinets with round ends have their colours under **Edit custom furniture**. A new colour changes the light around the piece a
+little, so a tour with realistic light asks for `--bake` again.
+
 Each model adds up to 0.3 MB to the tour; most kitchen units add less than 0.1 MB. Pictures are made smaller for the page, one that
 several models use is stored once, and shapes are packed without losing detail. Your own `.glb` should have its pictures inside, be uncompressed and stay
 under 20,000 triangles. This makes a heavy model lighter (the last two numbers are triangles and texture pixels):
@@ -1471,7 +1486,22 @@ a swatch, or drag a swatch onto a surface in the 3D cutaway or walkthrough. Choo
 **Ceiling** opens the walkthrough. Drag the view down to look up.
 
 Each choice covers that surface type across the current level. A floor finish also covers
-tiled rooms. **Restore original** brings the original finishes and room tiles back.
+tiled rooms. For the floor of one room, choose the room under **Where**, or select it under
+**Rooms** and press **Choose a finish for this floor**. While a room is chosen there, a swatch
+dropped on the 3D model goes to the room it lands on. A room with a floor of its own keeps it
+when the rest of the level gets another finish or an interior style; **Restore original** gives
+it the floor of the rest again. In `plan.yaml` it is the `floor` of the room:
+
+```yaml
+rooms:
+  - {name: Kitchen, rects: [[150, 150, 3000, 4000]], floor: {kind: marble, color: "#eeeae3", scale: 1.5, rotation: 0}}
+```
+
+`kind` is `wood`, `tile`, `marble`, `carpet`, `concrete` or `paint`. `scale` is the width of one repeat
+in metres and `rotation` is in degrees: left out, they are 1 and 0. The tour, the room images, the 3D
+export, the sales plan and the room schedule all show it.
+
+ **Restore original** brings the original finishes and room tiles back.
 Use the colour picker for paint or tint, and adjust pattern repeat size in metres and
 rotation in degrees. Undo and redo include material changes.
 
@@ -1922,7 +1952,7 @@ choose **New draft**. A drawing with all its layers at once makes a new plan and
   narrowest between them, in line with a wall or door face where it can be.
   A space with no door and no name, such as a shower behind a glass screen, is left out. Rooms without a name are
   called Room 1, Room 2 and so on. Rooms named as a bathroom, toilet, shower, laundry or the like get a tiled floor;
-  change it in the plan with `floor`.
+  change it under **Rooms**, or in the plan with `floor`.
   If the scale turns out a little off, select a wall whose length you know, type it under **True length of the
   selected wall** and choose **Correct scale**. The whole draft and the image under it take the new scale;
   furniture moves along and keeps its size.
@@ -2223,7 +2253,7 @@ sheet at a round scale, for a listing or a sales sheet. Nothing has to be set fo
 
 - Each room has its name, its area and its size. The words keep clear of the furniture. In a room too small for them
   they get smaller, then the size and the area are left off.
-- Floors are boards, small tiles in a room with `floor: tile` and large tiles on balconies and terraces, in the colours
+- Floors are boards, the room's own finish where it has one, small tiles in a room with `floor: tile` and large tiles on balconies and terraces, in the colours
   of `palette` and `finishes`. Furniture is drawn from above with a soft shadow, also what is marked `added: true`.
 - Beside the plan are the logo and firm of `brand`, the name of the plan, its area, a table of the rooms with their
   sizes and areas (indoor rooms and balconies each with a total), a scale bar and your `disclaimer`.

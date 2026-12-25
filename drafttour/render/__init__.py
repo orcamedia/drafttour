@@ -102,7 +102,7 @@ def surfaces(folder, m):
         repeat, relief, rough, sheen, wander = looks.spec(kind)
         angle = math.radians(material.get('rotation', 0))
         materials.append(dict(
-            color=[float(c) for c in rgb**2.2], rough=material.get('r', rough), metal=material.get('m', 0), holes=material.get('holes', 0),
+            color=material.get('gain') or [float(c) for c in rgb**2.2], rough=material.get('r', rough), metal=material.get('m', 0), holes=material.get('holes', 0),
             scale=material.get('scale', repeat), cos=math.cos(angle), sin=math.sin(angle), kind=kind or 'plain', own=bool(material.get('image')),
             relief=relief, sheen=sheen or (looks.spec('fabric')[3] if material.get('cloth') else 0), wander=wander, box=bool(material.get('box')), model=bool(material.get('model'))))
     return scene['lights'], settings, materials, scene['materials']
