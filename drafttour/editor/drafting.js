@@ -2,13 +2,13 @@
 function wallAxis(w){
   if(w.path)return w;
   const [x,y,b,d]=w,[u,v]=middle(w);
-  return {path:vertical(w)?[[u,y],[u,d]]:[[x,v],[b,v]],thickness:Math.min(b-x,d-y)};
+  return keepWallId(w,{path:vertical(w)?[[u,y],[u,d]]:[[x,v],[b,v]],thickness:Math.min(b-x,d-y)}); // the same wall, seen another way
 }
 function wallBox(w){
   const [a,b]=w.path,t=w.thickness/2;
   if(w.path.length!==2||w.bow||w.height||gapTo(a,b)<=2*t)return w;
-  if(a[0]===b[0])return [a[0]-t,Math.min(a[1],b[1]),a[0]+t,Math.max(a[1],b[1])];
-  if(a[1]===b[1])return [Math.min(a[0],b[0]),a[1]-t,Math.max(a[0],b[0]),a[1]+t];
+  if(a[0]===b[0])return keepWallId(w,[a[0]-t,Math.min(a[1],b[1]),a[0]+t,Math.max(a[1],b[1])]);
+  if(a[1]===b[1])return keepWallId(w,[Math.min(a[0],b[0]),a[1]-t,Math.max(a[0],b[0]),a[1]+t]);
   return w;
 }
 const wallWidth=w=>wallAxis(w).thickness??100;

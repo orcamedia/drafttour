@@ -28,7 +28,7 @@ const countOf=n=>n+(n===1?' object':' objects');
 function movedObject(key,was,dx,dy){
   const by=v=>v.length===2?[v[0]+dx,v[1]+dy]:slide(v,dx,dy);
   if(key==='partitions'){const [a,b,c,d]=was.line;return structuredClone(partitionWith(was,[a+dx,b+dy],[c+dx,d+dy],gapsOf(was)));}
-  if(Array.isArray(was)) return by(was);
+  if(Array.isArray(was)) return keepWallId(was,by(was));
   return structuredClone(was.path?{...was,path:was.path.map(by)}:{...was,[was.at?'at':'line']:by(was.at||was.line)});
 }
 // Each of them moved from where it was in original, by what by(o) gives. Doors and windows in a wall or partition
@@ -106,7 +106,7 @@ function turnedObject(key,was,[px,py]){
   const turn=([x,y])=>[tenth(px+y-py),tenth(py-x+px)];
   const box=([x,y,b,d])=>{const p=turn([x,y]), q=turn([b,d]);return [Math.min(p[0],q[0]),Math.min(p[1],q[1]),Math.max(p[0],q[0]),Math.max(p[1],q[1])];};
   if(key==='partitions') return structuredClone(partitionWith(was,turn(was.line.slice(0,2)),turn(was.line.slice(2)),gapsOf(was)));
-  if(Array.isArray(was)) return box(was);
+  if(Array.isArray(was)) return keepWallId(was,box(was));
   const out=structuredClone(was);
   if(out.path) out.path=out.path.map(turn);
   else if(out.line) out.line=[...turn(out.line.slice(0,2)),...turn(out.line.slice(2))];

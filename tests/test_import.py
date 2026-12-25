@@ -9,7 +9,7 @@ import unittest
 from PIL import Image, ImageDraw
 import yaml
 
-from drafttour import cad, editor, model, models, web
+from drafttour import cad, editor, ids, model, models, web
 
 
 class DrawingImport(unittest.TestCase):
@@ -77,4 +77,4 @@ class DrawingImport(unittest.TestCase):
                                 self.assertEqual(im.getpixel((85, 200)), (255, 30, 60))
                         if key == 'upstairs':
                             self.assertEqual(yaml.safe_load(project.read_text(encoding='utf-8'))['floors'][0],
-                                             yaml.safe_load(body)['floors'][0])
+                                             ids.plain(yaml.safe_load(body))['floors'][0])
