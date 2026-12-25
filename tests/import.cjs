@@ -44,7 +44,7 @@ vm.runInContext(`(async()=>{
   testPlane.material.userData.surface='floor';
   scene.add(testPlane);
   canvas.hidden=false;
-  assert.equal(surfaceAt({clientX:400,clientY:300}),'floor');
+  assert.equal(surfaceAt({clientX:400,clientY:300}).surface,'floor');
   canvas.hidden=true;
   scene=null;
   $('swatches').children.find(card=>card.dataset.kind==='tile').ondragstart({dataTransfer:{setData(){}}});
