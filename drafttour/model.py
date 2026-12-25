@@ -395,6 +395,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             bad.append(f'wall {i + 1}: ' + ('write a wall with at, a rectangle, or with path, not with both' if 'path' in w else
                                          f'{", ".join(extra)} {"goes" if len(extra) == 1 else "go"} with path. A wall written with at is a rectangle and nothing else'))
     stop()
+    named = ids.named(raw)
     raw = ids.nameless({**raw, 'walls': [ids.wall(w) for w in raw['walls']]})
     try:
         mark = brand.read(raw, path, home)
@@ -429,7 +430,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     m = NS(name=str(raw['name']), doors_open=raw.get('doors_open', False), area=raw.get('area'), date=str(raw.get('date') or ''), path=path, warnings=warn,
            accent=raw.get('accent', '#6f4a37'), accent_dark=raw.get('accent_dark', '#cfa587'), scale=raw.get('scale'),
            ceiling=raw.get('ceiling', 2700), door_height=raw.get('door_height', min(2100, raw.get('ceiling', 2700))), columns=[], doors=[], windows=[], hoods=[],
-           partitions=[], items=[], rooms=[], dims=[], reference=raw.get('reference'), brand=mark, north=north, sales=sale, area_given=str(raw['area']) if raw.get('area') else '')
+           partitions=[], items=[], rooms=[], dims=[], reference=raw.get('reference'), brand=mark, north=north, sales=sale, area_given=str(raw['area']) if raw.get('area') else '', named=named)
     for c in ('accent', 'accent_dark'):
         if not re.fullmatch(r'#[0-9a-fA-F]{6}', str(getattr(m, c))):
             bad.append(f'{c}: use a colour such as "#0a5fd0"')
