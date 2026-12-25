@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DraftTour · Drafting studio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%231d1b19'/%3E%3Cg transform='translate(17 17) scale(.66)'%3E%3Cpath fill='%23f8f7f4' d='M12 36V8H48A42 42 0 0 1 48 92H12V74H24V80H48A30 30 0 0 0 48 20H24V36Z'/%3E%3Cpath fill='%23b98a6c' d='M12 36H56V42H12Z'/%3E%3Cpath fill='none' stroke='%23b98a6c' stroke-width='4' d='M54 41V42A30 30 0 0 1 24 72'/%3E%3C/g%3E%3C/svg%3E">
 <script>try{const t=localStorage.getItem("drafttour-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>/* tokens: made by the palette script */
 :root{--sand-100:#ffffff;--sand-100-adb:#ffffffdb;--sand-100-ae6:#ffffffe6;--sand-98:#fbfaf9;--sand-97:#f8f7f4;--sand-95:#f5f3f0;--sand-95-aef:#f5f3f0ef;--sand-93:#f0eeeb;--sand-91:#eae9e6;--sand-88:#e3e1de;--sand-85:#dddbd6;--sand-80:#d0cdc8;--sand-75:#c4c0bb;--sand-55:#948e84;--sand-40:#6c6760;--sand-35:#5f5b53;--sand-30:#524e47;--sand-25:#44413b;--sand-20:#37342f;--sand-15:#292724;--sand-11:#1d1b19;--sand-11-a33:#1d1b1933;--sand-11-a99:#1d1b1999;--sand-11-ad9:#1d1b19d9;--sand-11-s25:#1d1b1925;--sand-11-s33:#1d1b1933;--sand-11-s70:#1d1b1970;--walnut-67:#cda489;--walnut-60:#c29170;--walnut-50:#b2754d;--hue-245bff:#245bff;--hue-264877:#264877;--hue-3d2b1f:#3d2b1f;--hue-563809:#563809;--hue-5b3b00:#5b3b00;--hue-5b4636:#5b4636;--hue-70420c:#70420c;--hue-714511:#714511;--hue-724110:#724110;--hue-7a6e5d-a45:#7a6e5d45;--hue-8a3a0c:#8a3a0c;--hue-8a6a55:#8a6a55;--hue-8b3fc6:#8b3fc6;--hue-92400e:#92400e;--hue-962f21:#962f21;--hue-986115:#986115;--hue-9b3d00:#9b3d00;--hue-a3291c:#a3291c;--hue-a33d32:#a33d32;--hue-a6cadd:#a6cadd;--hue-a7352b:#a7352b;--hue-ac2d19:#ac2d19;--hue-ac341d:#ac341d;--hue-b46b17:#b46b17;--hue-b83c32:#b83c32;--hue-c2188f:#c2188f;--hue-c7daf9:#c7daf9;--hue-d89432:#d89432;--hue-ec6500:#ec6500;--hue-f0c9ad:#f0c9ad;--hue-f0d9c8:#f0d9c8;--hue-f5f6ef:#f5f6ef;--hue-f8ead5:#f8ead5;--hue-faf9f6:#faf9f6;--hue-ffda91:#ffda91;--hue-ffe2a8:#ffe2a8;--hue-ffe5ad:#ffe5ad;--hue-ffe6d2:#ffe6d2;--hue-fff0d2:#fff0d2;--hue-fff4ec:#fff4ec;--hue-fff6e5:#fff6e5;--hue-fffaf1:#fffaf1;}
@@ -11,7 +12,7 @@
 body{margin:0;background:var(--sand-95);color:var(--sand-11);font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr);height:100dvh}
 header,nav,footer,.row{display:flex;align-items:center;gap:8px}
 header{min-width:0;background:var(--sand-11);color:var(--sand-100);padding:14px 20px;gap:18px}
-strong,#export{flex:none}strong{font:bold 21px Avenir,Arial;letter-spacing:-1px}strong span{color:var(--walnut-60)}
+strong,#export{flex:none}.logo{flex:none;line-height:0}.logo svg{height:25px;width:auto}header{--wood:var(--walnut-60)}
 #title{border-left:1px solid var(--sand-35);padding-left:18px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 button,input,select{font:inherit;color:inherit;background:var(--sand-100);border:1px solid var(--sand-85);border-radius:7px;padding:9px 12px;min-width:0}
 button{cursor:pointer;min-height:36px;font-weight:550}button:hover:not(:disabled),button.active{background:var(--sand-93);color:var(--sand-11);border-color:var(--sand-35)}
@@ -92,7 +93,7 @@ select,input{width:100%;font:14px -apple-system,Arial;margin:4px 0 10px}
 select,input{font-size:16px;min-height:42px}
 footer{min-height:46px}
 #export{padding:8px}
-footer{font-size:10px}strong{font-size:16px}#undo{margin-left:0}}
+footer{font-size:10px}#undo{margin-left:0}}
 @media(max-width:365px){#title{display:none}nav button{font-size:12px;padding:4px}#scale{display:none}}
 @media(max-height:500px) and (min-width:550px){
 main{grid-template-columns:minmax(0,1fr) 208px;grid-template-rows:minmax(0,1fr)}
@@ -141,7 +142,7 @@ footer{min-height:0;font-size:10px}aside{padding:10px}}
 #importFile{margin-left:auto;background:var(--sand-15);color:var(--sand-100);border-color:var(--sand-55);flex:none}
 #export{margin-left:0}
 #dropShade{position:fixed;inset:10px;z-index:10;pointer-events:none;background:var(--sand-95-aef);display:grid;place-items:center;border:3px dashed var(--sand-15);color:var(--sand-11);font-size:20px}
-dialog{width:min(560px,96vw);max-height:92dvh;overflow:auto;color:var(--sand-11);border:0;padding:22px;border-radius:14px;box-shadow:0 20px 90px var(--sand-11-s70)}
+dialog{--pad:22px;width:min(560px,96vw);max-height:92dvh;overflow:auto;background:var(--sand-100);color:var(--sand-11);border:0;padding:var(--pad);border-radius:14px;box-shadow:0 20px 90px var(--sand-11-s70)}
 dialog::backdrop{background:var(--sand-11-a99)}
 dialog p{margin:8px 0 12px}
 #paper{width:100%;height:clamp(110px,30vh,300px);display:block;overflow:hidden;background:var(--sand-95);cursor:crosshair}
@@ -152,7 +153,7 @@ dialog p{margin:8px 0 12px}
 #reviewDetection b:nth-child(4){border-color:var(--hue-c2188f)}
 #reviewDetection b:nth-child(5){border-color:var(--hue-8b3fc6)}
 #paper [data-match]{cursor:pointer}
-#paper [data-match]:hover{stroke:#142d42;stroke-width:3}
+#paper [data-match]:hover{stroke:#1d1b19;stroke-width:3}
 #drop{width:100%;padding:16px;background:var(--sand-97);border:2px dashed var(--sand-35);overflow-wrap:anywhere}
 #summary{font:12px Menlo,monospace;color:var(--sand-11)}
 #importError,#scaleCheck{color:var(--hue-ac2d19)}
@@ -226,7 +227,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #catalogShelves [hidden]{display:none}#catalogList [aria-busy]{opacity:.55}
 @media(max-height:500px) and (min-width:751px){#catalogList{grid-template-columns:1fr 1fr}#catalogList small{font-size:9px}.pieceArt{height:66px}}
 #browseFurniture{margin-bottom:6px}
-#pfDialog{width:min(540px,96vw);padding:clamp(14px,4vw,24px);font-variant-numeric:tabular-nums}
+#pfDialog{width:min(540px,96vw);--pad:clamp(14px,4vw,24px);padding:var(--pad);font-variant-numeric:tabular-nums}
 #pfDialog h2{margin:0 0 12px}
 #pfDialog h3{font-size:14px;margin:12px 0}
 #pfDialog .pfGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;align-items:center}
@@ -240,12 +241,12 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #pfActions{position:sticky;bottom:0;background:var(--sand-100);padding:12px 0 4px}
 #pfActions button{min-height:44px}
 #configureModel,#pfNew,#pfEdit,#cabNew,#cabEdit,#tvNew{width:100%;margin-bottom:8px;background:var(--sand-95);color:var(--sand-11);border-color:var(--sand-85)}
-#tvDialog{width:min(640px,96vw);padding:clamp(14px,4vw,24px)}#tvDialog h2{margin:0 0 12px}#tvDialog [hidden]{display:none}
+#tvDialog{width:min(640px,96vw);--pad:clamp(14px,4vw,24px);padding:var(--pad)}#tvDialog h2{margin:0 0 12px}#tvDialog [hidden]{display:none}
 #tvDialog .pfGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;align-items:end}#tvDialog input,#tvDialog select{margin:4px 0;width:100%;min-height:40px}
 #tvView{margin:8px 0;border-radius:12px;overflow:hidden;background:var(--hue-f5f6ef)}#tvView svg{display:block;width:100%;height:clamp(120px,30dvh,280px)}
 #tvDialog .check{display:flex;align-items:center;gap:8px}#tvDialog input[type=checkbox]{width:18px;min-height:18px;height:18px;accent-color:var(--sand-11)}#tvColours{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}#tvColours input{padding:3px}@media(max-width:520px){#tvColours{grid-template-columns:repeat(3,minmax(0,1fr))}}
 #tvInfo,#tvError{font-size:13px;margin:6px 0;color:var(--sand-11)}#tvError{color:var(--hue-a7352b)}#tvApply{background:var(--sand-11);color:var(--sand-100)}#tvActions{position:sticky;bottom:0;background:var(--sand-100);padding:12px 0 4px}#tvActions button{min-height:44px}
-#cabDialog{width:min(590px,96vw);padding:clamp(12px,4vw,24px)}
+#cabDialog{width:min(590px,96vw);--pad:clamp(12px,4vw,24px);padding:var(--pad)}
 #cabView{background:var(--sand-95);border-radius:10px;padding:10px}
 #cabView{display:flex;gap:12px}#cabView svg+svg{flex:0 0 32%}#cabView svg{display:block;flex:1;min-width:0;height:clamp(98px,20dvh,180px)}
 #cabSides{display:flex;gap:5px;margin:10px 0}#cabSides[hidden],#cabJoin[hidden],#cabFreeRow[hidden],#cabTopRow[hidden],#cabWallRow[hidden],#cabDialog label[hidden],#cabColours label[hidden]{display:none}#cabSides button{flex:1;margin:0;padding:8px 4px}#cabSides button[aria-selected=true]{background:var(--sand-11);color:var(--sand-100)}
@@ -507,6 +508,10 @@ header,#stage{color-scheme:light}
 .pieceArt,#cabView,#pfView,#tvView,#spBoard{color-scheme:light}#spDial text{fill:var(--ink)}#salesDialog input[type=checkbox]{accent-color:var(--ink)}
 /* and the head of the estimate, whose warnings are written in amber on dark */
 #costHead{color-scheme:light}
+/* a tick, a dot and a slider are ink */
+input:is([type=checkbox],[type=radio],[type=range]){accent-color:var(--ink)}
+/* the buttons of a long window stay at its foot, with nothing of the form below them */
+#pfActions,#tvActions,#cabActions{bottom:calc(-1*var(--pad));margin:0 0 calc(-1*var(--pad));padding:12px 0 var(--pad)}
 main{grid-template-columns:auto clamp(248px,19vw,288px) minmax(0,1fr) 272px;grid-template-areas:"rail panel stage inspector"}
 /* the panel put away, for more room to draw */
 main:has(>.bare){grid-template-columns:auto 0 minmax(0,1fr) 272px}.bare #panel{display:none}
@@ -657,7 +662,7 @@ main #rail button{width:100%}
 }
 @media(prefers-reduced-motion:no-preference){main #rail button,main #properties .group>button,nav .seg button{transition:background-color .15s,color .15s}}
 </style>
-<header><strong>draft<span>tour</span></strong><a id="home" href="/" hidden>Projects</a><div id="title"></div><button id="importFile">Import</button><button id="save" hidden>Save</button><button id="export">Export YAML ↓</button>
+<header><strong class="logo"><!--logo--></strong><a id="home" href="/" hidden>Projects</a><div id="title"></div><button id="importFile">Import</button><button id="save" hidden>Save</button><button id="export">Export YAML ↓</button>
 <button id="jobPill" hidden></button><button id="headsetPill" hidden>Headset on</button><button id="seatPill" hidden></button><div id="tourActions"><button id="buildFiles" hidden>Build files</button><button id="generateTour">Generate Tour</button><button id="downloadTour">Download Tour</button><button id="publishTour">Publish &amp; Share</button></div></header>
 <dialog id="modelDialog" aria-labelledby="modelTitle">
 <form id="modelForm" novalidate>

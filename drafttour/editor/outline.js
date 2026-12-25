@@ -387,9 +387,9 @@ function outlineOverlay(px){
   const parts=outlineParts(), edges=parts.filter(o=>o.edge), corners=parts.filter(o=>o.corner);
   return edges.map(o=>{
     const [p,q]=o.edge, on=o.id===selected, tilt=Math.atan((q[1]-p[1])/(q[0]-p[0]||1e-9))*180/Math.PI;
-    return `<g data-id="${o.id}" style="cursor:move"><path d="M${p}L${q}" stroke="transparent" stroke-width="${18*px}"/><path d="M${p}L${q}" stroke="${on?'#007462':'#c2571a'}" stroke-width="${px*(on?5:3)}"/>`+
-      `<g transform="translate(${(p[0]+q[0])/2} ${(p[1]+q[1])/2}) rotate(${tilt})"><text y="${-7*px}" text-anchor="middle" font-family="Menlo,monospace" font-size="${12*px}" fill="#143c51" stroke="white" stroke-width="${4*px}" paint-order="stroke">${showLength(Math.round(gapTo(p,q)))}</text></g></g>`;
-  }).join('')+corners.map(o=>`<circle data-id="${o.id}" cx="${o.corner[0]}" cy="${o.corner[1]}" r="${7*px}" fill="${o.id===selected?'#007462':'white'}" stroke="#c2571a" stroke-width="${2*px}" style="cursor:move"/>`).join('');
+    return `<g data-id="${o.id}" style="cursor:move"><path d="M${p}L${q}" stroke="transparent" stroke-width="${18*px}"/><path d="M${p}L${q}" stroke="${on?'#8a5236':'#5b554d'}" stroke-width="${px*(on?5:3)}"/>`+
+      `<g transform="translate(${(p[0]+q[0])/2} ${(p[1]+q[1])/2}) rotate(${tilt})"><text y="${-7*px}" text-anchor="middle" font-family="Menlo,monospace" font-size="${12*px}" fill="#1d1b19" stroke="white" stroke-width="${4*px}" paint-order="stroke">${showLength(Math.round(gapTo(p,q)))}</text></g></g>`;
+  }).join('')+corners.map(o=>`<circle data-id="${o.id}" cx="${o.corner[0]}" cy="${o.corner[1]}" r="${7*px}" fill="${o.id===selected?'#8a5236':'white'}" stroke="${o.id===selected?'#8a5236':'#5b554d'}" stroke-width="${2*px}" style="cursor:move"/>`).join('');
 }
 
 // ---------- everything a plan holds, moved as a whole

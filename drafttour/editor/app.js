@@ -261,63 +261,63 @@ function symbol(o){
   }
   if(key==='partitions'){
     const {pose,line:[x,y],v,segs,shown,thick}=partitionModel(a), path=list=>list.map(([s,t])=>`M${v?x:s} ${v?s:y}L${v?x:t} ${v?t:y}`).join(''), ends=gapsOf(a).length?`<path d="${path(shown)}" stroke="#6198ac" stroke-width="10" stroke-dasharray="40 50"/>`:'';
-    return `<g transform="${pose?`translate(${pose[0]} ${pose[1]}) rotate(${pose[2]})`:''}">${ends}<path d="${path(shown)}" stroke="transparent" stroke-width="160"/><path d="${path(segs)}" stroke="${thick>=40?'#203c50':'#6198ac'}" stroke-width="${Math.max(34,thick)}"/></g>`;
+    return `<g transform="${pose?`translate(${pose[0]} ${pose[1]}) rotate(${pose[2]})`:''}">${ends}<path d="${path(shown)}" stroke="transparent" stroke-width="160"/><path d="${path(segs)}" stroke="${thick>=40?'#1d1b19':'#6198ac'}" stroke-width="${Math.max(34,thick)}"/></g>`;
   }
   if(o.points){
     const line=(color,width)=>`<polyline points="${(isCurve(a)?curvePoints(a):o.points).join(' ')}" fill="none" stroke="${color}" stroke-width="${width}"/>`, t=key==='walls'?a.thickness||100:thickness(a);
-    return key==='walls'?line('#203c50',t):key==='windows'&&isHatch(a)?line('#fff',t):line('#a6e1f8',t)+line('#297da1',16);
+    return key==='walls'?line('#1d1b19',t):key==='windows'&&isHatch(a)?line('#fff',t):line('#a6e1f8',t)+line('#297da1',16);
   }
   const rect=fill=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`;
-  if(key==='walls') return rect('#203c50');
-  if(key==='windows'&&isHatch(a)) return rect('#fff')+`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="#49687b" stroke-width="12"/>`;
+  if(key==='walls') return rect('#1d1b19');
+  if(key==='windows'&&isHatch(a)) return rect('#fff')+`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="#5b554d" stroke-width="12"/>`;
   if(key==='windows') return rect('#a6e1f8')+`<path stroke="#297da1" stroke-width="16" d="M${x+(w<h?w/2:0)} ${y+(w<h?0:h/2)}${w<h?'v'+h:'h'+w}"/>`;
   if(key==='doors'&&a.passage){
     const v=['left','right'].includes(a.swing);
-    return rect('#fff')+`<path fill="none" stroke="#49687b" stroke-width="12" stroke-dasharray="100 60" d="${v?`M${x} ${y}v${h}M${x+w} ${y}v${h}`:`M${x} ${y}h${w}M${x} ${y+h}h${w}`}"/>`;
+    return rect('#fff')+`<path fill="none" stroke="#5b554d" stroke-width="12" stroke-dasharray="100 60" d="${v?`M${x} ${y}v${h}M${x+w} ${y}v${h}`:`M${x} ${y}h${w}M${x} ${y+h}h${w}`}"/>`;
   }
   if(key==='doors'&&a.fold){
     const v=['left','right'].includes(a.swing);
-    return rect('#fff')+`<path fill="none" stroke="#49687b" stroke-width="18" d="${v?`M${x} ${y}L${x+w} ${y+h/2}L${x} ${y+h}`:`M${x} ${y}L${x+w/2} ${y+h}L${x+w} ${y}`}"/>`;
+    return rect('#fff')+`<path fill="none" stroke="#5b554d" stroke-width="18" d="${v?`M${x} ${y}L${x+w} ${y+h/2}L${x} ${y+h}`:`M${x} ${y}L${x+w/2} ${y+h}L${x+w} ${y}`}"/>`;
   }
   if(key==='doors'&&a.slide){
     const {leaves,arrow}=doorGeometry({...a,at:[x,y,x+w,y+h]});
-    return rect('#fff')+`<path fill="none" stroke="#49687b" stroke-width="18" d="${leaves.map(({h:[i,j],open:o,shut:t,w})=>`M${i} ${j}l${o[0]*w} ${o[1]*w}l${t[0]*40} ${t[1]*40}l${-o[0]*w} ${-o[1]*w}Z`).join('')}${arrow.map(([i,j,k,l])=>`M${i} ${j}L${k} ${l}`).join('')}"/>`;
+    return rect('#fff')+`<path fill="none" stroke="#5b554d" stroke-width="18" d="${leaves.map(({h:[i,j],open:o,shut:t,w})=>`M${i} ${j}l${o[0]*w} ${o[1]*w}l${t[0]*40} ${t[1]*40}l${-o[0]*w} ${-o[1]*w}Z`).join('')}${arrow.map(([i,j,k,l])=>`M${i} ${j}L${k} ${l}`).join('')}"/>`;
   }
   if(key==='doors'){
     const v=['left','right'].includes(a.swing), sign=['left','up'].includes(a.swing)?-1:1;
     const L=(v?h:w)/(a.double?2:1);
     return rect('#fff')+(a.double?[1,-1]:[['left','top'].includes(a.hinge)?1:-1]).map(n=>{
       const u=x+(v?sign<0?0:w:n>0?0:w), t=y+(v?n>0?0:h:sign<0?0:h);
-      return `<path d="M${u} ${t}l${v?sign*L:0} ${v?0:sign*L}A${L} ${L} 0 0 ${sign*n*(v?1:-1)>0?1:0} ${u+(v?0:n*L)} ${t+(v?n*L:0)}" stroke="#49687b" stroke-width="18" fill="none"/>`;
+      return `<path d="M${u} ${t}l${v?sign*L:0} ${v?0:sign*L}A${L} ${L} 0 0 ${sign*n*(v?1:-1)>0?1:0} ${u+(v?0:n*L)} ${t+(v?n*L:0)}" stroke="#5b554d" stroke-width="18" fill="none"/>`;
     }).join('');
   }
   const turn=faces.indexOf(a.face||'down'), original=M.items[o.i];
   if(a.parametric){
     const {svg,detail}=furniturePlan(a.type,turn%2?h:w,turn%2?w:h,a.parametric);
-    return `<path transform="translate(${x+w/2} ${y+h/2}) rotate(${(a.angle||0)-90*turn})" stroke="#446273" stroke-width="15" fill="#f1e6d7" d="${svg+detail}"/>`;
+    return `<path transform="translate(${x+w/2} ${y+h/2}) rotate(${(a.angle||0)-90*turn})" stroke="#5b554d" stroke-width="15" fill="#f1e6d7" d="${svg+detail}"/>`;
   }
   if(Array.isArray(a.model)&&['kitchen','cabinet'].includes(a.type)){
     const wide=turn%2?h:w,deep=turn%2?w:h;
     const run={...a,...rowOf(a,wide,deep),w:wide,l:deep},detail=cabinetPlan(run);
-    return `<g transform="translate(${x+w/2} ${y+h/2}) rotate(${(a.angle||0)-90*turn})" stroke="#446273" stroke-width="15"><path d="${cabinetOutline(run)}" fill="#d9ebe6"/><path d="${detail}" fill="none"/></g>`;
+    return `<g transform="translate(${x+w/2} ${y+h/2}) rotate(${(a.angle||0)-90*turn})" stroke="#5b554d" stroke-width="15"><path d="${cabinetOutline(run)}" fill="#e9e3d9"/><path d="${detail}" fill="none"/></g>`;
   }
   if(a.type==='shower'&&!a.model){
     const {svg,detail}=showerPlan(turn%2?h:w,turn%2?w:h,a);
-    return `<path transform="translate(${x+w/2} ${y+h/2}) rotate(${(a.angle||0)-90*turn})" stroke="#446273" stroke-width="15" fill="#e1e9ec" d="${svg}"/><path transform="translate(${x+w/2} ${y+h/2}) rotate(${(a.angle||0)-90*turn})" stroke="#446273" stroke-width="15" fill="none" d="${detail}"/>`;
+    return `<path transform="translate(${x+w/2} ${y+h/2}) rotate(${(a.angle||0)-90*turn})" stroke="#5b554d" stroke-width="15" fill="#ebe8e3" d="${svg}"/><path transform="translate(${x+w/2} ${y+h/2}) rotate(${(a.angle||0)-90*turn})" stroke="#5b554d" stroke-width="15" fill="none" d="${detail}"/>`;
   }
   if(a.type==='wall_light'){
     const {svg,detail}=wallLightPlan(turn%2?h:w,turn%2?w:h);
-    return `<path transform="translate(${x+w/2} ${y+h/2}) rotate(${(a.angle||0)-90*turn})" stroke="#446273" stroke-width="15" fill="#f0d9a4" d="${svg+detail}"/>`;
+    return `<path transform="translate(${x+w/2} ${y+h/2}) rotate(${(a.angle||0)-90*turn})" stroke="#5b554d" stroke-width="15" fill="#f0d9a4" d="${svg+detail}"/>`;
   }
   const exact=original?.type===a.type;
   const sx=(turn%2?h:w)/(exact?original.w:1000), sy=(turn%2?w:h)/(exact?original.l:1000);
-  return `<g transform="rotate(${a.angle||0} ${x+w/2} ${y+h/2})">`+rect(a.type==='plant'?'#d6ecde':a.type==='rug'?'#f2e9da':'#e1e9ec')+
-    `<path transform="translate(${x+w/2} ${y+h/2}) rotate(${-90*turn}) scale(${sx} ${sy})" d="${exact?original.svg+original.detail:shapes[a.type]}" fill="none" stroke="#446273" stroke-width="15"/></g>`;
+  return `<g transform="rotate(${a.angle||0} ${x+w/2} ${y+h/2})">`+rect(a.type==='plant'?'#d6ecde':a.type==='rug'?'#f2e9da':'#ebe8e3')+
+    `<path transform="translate(${x+w/2} ${y+h/2}) rotate(${-90*turn}) scale(${sx} ${sy})" d="${exact?original.svg+original.detail:shapes[a.type]}" fill="none" stroke="#5b554d" stroke-width="15"/></g>`;
 }
 function structureSymbols(){
-  return floorColumns().map(([x,y,w,h])=>`<rect x="${x-w/2}" y="${y-h/2}" width="${w}" height="${h}" fill="#516475"/>`).join('')+
-    M.stairs.map(q=>`<path d="${q.symbol.map(([a,b,c,d])=>`M${a} ${b}L${c} ${d}`).join('')}" stroke="#8fa3b0" stroke-width="18" fill="none"/>`).join('')+
-    M.voids.map(q=>`<polygon points="${q.ring.join(' ')}" fill="#dfe7ec" stroke="#8fa3b0" stroke-width="18" stroke-dasharray="90 60"/>`).join('');
+  return floorColumns().map(([x,y,w,h])=>`<rect x="${x-w/2}" y="${y-h/2}" width="${w}" height="${h}" fill="#5b554d"/>`).join('')+
+    M.stairs.map(q=>`<path d="${q.symbol.map(([a,b,c,d])=>`M${a} ${b}L${c} ${d}`).join('')}" stroke="#a39d94" stroke-width="18" fill="none"/>`).join('')+
+    M.voids.map(q=>`<polygon points="${q.ring.join(' ')}" fill="#eae8e4" stroke="#a39d94" stroke-width="18" stroke-dasharray="90 60"/>`).join('');
 }
 function draw(){
   if(drawing.hidden===true || $('preview').classList.contains('active')) return renderModel();
@@ -326,9 +326,9 @@ function draw(){
   drawing.setAttribute('viewBox',[cx-W/2,cy-H/2,W,H].join(' '));
   const list=records().sort((a,b)=>(a.obj.type==='rug'?-1:0)-(b.obj.type==='rug'?-1:0));
   const together=measuring?[]:group(), o=measuring||together.length?null:current();
-  const label=(x,y,s)=>`<text x="${x}" y="${y}" pointer-events="none" text-anchor="middle" fill="#29465a" font-family="Menlo,monospace" font-size="${span*.017}" stroke="white" stroke-width="50" paint-order="stroke">${escapeText(s)}</text>`;
-  drawing.innerHTML=`<defs><pattern id="grid" width="500" height="500" patternUnits="userSpaceOnUse"><path d="M500 0H0V500" stroke="#b8cbd6" stroke-width="9" fill="none"/></pattern></defs>
-    <polygon points="${M.outline.join(' ')}" fill="white" stroke="#9badb9" stroke-width="12"/>
+  const label=(x,y,s)=>`<text x="${x}" y="${y}" pointer-events="none" text-anchor="middle" fill="#1d1b19" font-family="Menlo,monospace" font-size="${span*.017}" stroke="white" stroke-width="50" paint-order="stroke">${escapeText(s)}</text>`;
+  drawing.innerHTML=`<defs><pattern id="grid" width="500" height="500" patternUnits="userSpaceOnUse"><path d="M500 0H0V500" stroke="#d3cec6" stroke-width="9" fill="none"/></pattern></defs>
+    <polygon points="${M.outline.join(' ')}" fill="white" stroke="#a39d94" stroke-width="12"/>
     <rect x="${-span*5}" y="${-span*5}" width="${span*11}" height="${span*11}" fill="url(#grid)"/>`+
     referenceLayer()+
     structureSymbols()+structInk()+railingInk()+
@@ -338,7 +338,7 @@ function draw(){
     (firstPoint?`<circle cx="${firstPoint[0]}" cy="${firstPoint[1]}" r="${6/drawing.getScreenCTM().a}" fill="#d44d11"/>`:'')+
     (layer==='rooms'?'':plan.rooms.map(r=>label(...roomCentre(r),r.name)).join(''))+(layer==='dimensions'?'':notesInk())+
     (measuring?measureOverlay():label(X/2,-span*.034,lengthText(X))+label(-span*.059,Y/2,lengthText(Y)))+
-    (o?`<rect pointer-events="none" transform="rotate(${o.obj.angle||0} ${o.x+o.w/2} ${o.y+o.h/2})" x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="#00ae9726" stroke="#008977" stroke-width="3" vector-effect="non-scaling-stroke"/>`+shapeHandles(o):'')+groupInk(together)+reviewPins();
+    (o?`<rect pointer-events="none" transform="rotate(${o.obj.angle||0} ${o.x+o.w/2} ${o.y+o.h/2})" x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="#b98a6c33" stroke="#8a5236" stroke-width="3" vector-effect="non-scaling-stroke"/>`+shapeHandles(o):'')+groupInk(together)+reviewPins();
   if(ruler){
     drawing.insertAdjacentHTML('beforeend','<g id="rulerInk" pointer-events="none"></g>');
     rulerPaint();

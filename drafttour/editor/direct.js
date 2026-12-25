@@ -123,15 +123,15 @@ function directPaint(){
     kind==='partition'?(points.length?'Tap where the partition ends':'Tap where the partition starts'):'Point at a wall and tap to put the '+kind+' in it';
   if(line){
     const path=hover?[...points,hover.at]:points;
-    if(path.length>1) svg+='<polyline points="'+path.join(' ')+'" fill="none" stroke="#007969" stroke-opacity=".28" stroke-width="'+(size||60)+'" stroke-linecap="'+(kind==='wall'?'square':'butt')+'"/>'+
-      '<polyline points="'+path.join(' ')+'" fill="none" stroke="#007969" stroke-width="'+2*px+'"/>';
-    for(const [x,y] of points) svg+='<circle cx="'+x+'" cy="'+y+'" r="'+5*px+'" fill="white" stroke="#007969" stroke-width="'+2*px+'"/>';
+    if(path.length>1) svg+='<polyline points="'+path.join(' ')+'" fill="none" stroke="#8a5236" stroke-opacity=".28" stroke-width="'+(size||60)+'" stroke-linecap="'+(kind==='wall'?'square':'butt')+'"/>'+
+      '<polyline points="'+path.join(' ')+'" fill="none" stroke="#8a5236" stroke-width="'+2*px+'"/>';
+    for(const [x,y] of points) svg+='<circle cx="'+x+'" cy="'+y+'" r="'+5*px+'" fill="white" stroke="#8a5236" stroke-width="'+2*px+'"/>';
     if(hover){
       const [x,y]=hover.at, last=points.at(-1);
       svg+='<path stroke="#ae4800" stroke-width="'+2*px+'" d="M'+(x-10*px)+' '+y+'h'+20*px+'M'+x+' '+(y-10*px)+'v'+20*px+'"/>';
       if(last&&gapTo(last,hover.at)>=1){
         const [u,v]=middle([...last,...hover.at]), long=tenth(gapTo(last,hover.at));
-        svg+='<text x="'+u+'" y="'+(v-10*px)+'" text-anchor="middle" font-family="Menlo,monospace" font-size="'+13*px+'" fill="#005f55" stroke="white" stroke-width="'+4*px+'" paint-order="stroke">'+showLength(long)+'</text>';
+        svg+='<text x="'+u+'" y="'+(v-10*px)+'" text-anchor="middle" font-family="Menlo,monospace" font-size="'+13*px+'" fill="#6f4a37" stroke="white" stroke-width="'+4*px+'" paint-order="stroke">'+showLength(long)+'</text>';
         hint=long+' mm · '+hint;
       }
       if(hover.hit) hint=hover.hit+' · '+hint;
