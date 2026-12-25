@@ -12,7 +12,7 @@ from shapely import prepare, contains_xy
 from shapely.affinity import rotate
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
-from . import arches, brand, cabinets, ceilings, curtains, curves, doors, ids, lifts, models, openings, packs, parametric, pricing, railings, showers, stairs, wall_finishes, walllights
+from . import arches, brand, cabinets, ceilings, curtains, curves, doors, ids, lifts, lights, models, openings, packs, parametric, pricing, railings, showers, stairs, wall_finishes, walllights
 from .symbols import SYMBOLS
 
 TURN = {'down': 0, 'right': 1, 'up': 2, 'left': 3}       # quarter turns; a symbol's front faces down at 0
@@ -448,8 +448,10 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     for key, value in m.lighting.items():
         if key == 'night':                                 # baked light for the evening as well, see bake
             if not isinstance(value, bool): bad.append('lighting: night must be true or false')
+        elif key == 'ceiling':                             # the lights of floors without fittings
+            if str(value) not in lights.STYLES: bad.append(f'lighting: ceiling must be {", ".join(list(lights.STYLES)[:-1])} or {list(lights.STYLES)[-1]}')
         elif key not in limits:
-            bad.append(f'lighting: unknown setting "{key}". Allowed: {", ".join(limits)}, night')
+            bad.append(f'lighting: unknown setting "{key}". Allowed: {", ".join(limits)}, night, ceiling')
         else:
             low, high = limits[key]
             if not number(value) or not low <= value <= high:
@@ -1283,32 +1285,8 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     stop()
     if m.fittings and not any(f['type'] in LIGHTS for f in m.fittings):
         warn.append('fittings: no lights are listed, so the ceilings have none. Lights are placed automatically only while the plan has no fittings')
-    if raw.get('fittings') is None:                         # none given: tracks in larger rooms, downlights in small ones
-        for r in m.rooms:
-            if r.sky: continue                             # no ceiling to hold a light
-            if r.free_form:                                # spots on a grid that fits inside the shape
-                a, b, c, e = r.free_form.bounds
-                room_in, nx, ny = r.free_form.buffer(-350), max(1, round((c - a) / 2000)), max(1, round((e - b) / 2000))
-                spots = [[round(a + (c - a) * (i + .5) / nx), round(b + (e - b) * (j + .5) / ny)] for i in range(nx) for j in range(ny)]
-                m.fittings += [dict(type='downlight', at=p) for p in spots if room_in.contains(Point(p))] or [dict(type='downlight', at=r.pin)]
-                continue
-            for a, b, c, e in r.rects:
-                if (c - a) * (e - b) < 1.5e6: continue
-                if r.over and r.over.open:                 # lamps on long cords
-                    v = e - b > c - a
-                    nx, ny = (max(1, round((c - a) / (2800 if v else 2400))), max(1, round((e - b) / (2400 if v else 2800))))
-                    m.fittings += [dict(type='pendant', at=[round(a + (c - a) * (i + .5) / nx), round(b + (e - b) * (j + .5) / ny)], length=1200, height=2600, **({'v': 1} if v else {})) for i in range(nx) for j in range(ny)]
-                    continue
-                if (c - a) * (e - b) > 9e6:
-                    v = e - b > c - a
-                    if r.over and any(q[1] or q[2] for q in r.over.planes): v = any(q[1] for q in r.over.planes)     # level, along the slope
-                    long, short = (e - b, c - a) if v else (c - a, e - b)
-                    for j in range(n := max(1, round(short / 2800))):
-                        u = (a if v else b) + short * (j + .5) / n
-                        m.fittings.append(dict(type='track', line=[u, b + 400, u, e - 400] if v else [a + 400, u, c - 400, u]))
-                else:
-                    nx, ny = max(1, round((c - a) / 1800)), max(1, round((e - b) / 1800))
-                    m.fittings += [dict(type='downlight', at=[a + (c - a) * (i + .5) / nx, b + (e - b) * (j + .5) / ny]) for i in range(nx) for j in range(ny)]
+    if raw.get('fittings') is None:                         # none given
+        m.fittings = lights.automatic(m, m.lighting.get('ceiling', 'downlights'))
     # extents including dimension lines, for the sheet and the top view
         over = unary_union([q.hole for q in m.stairs] + [box(*l.at) for l in m.lifts])     # nothing hangs from the opening above the stairs, or in a lift
         if m.stairs or m.lifts:

@@ -18,7 +18,7 @@ const lightWords={border:'Lowered border',panel:'Lowered panel',up:'Up',down:'Do
 const pointWords={height:'Height above floor',count:'Side by side',amps:'Amps'};
 let serviceTool=null;
 function editableLights(){
-  return plan.fittings??M.fittings.map(({top,v,...f})=>v?{...f,along:'down'}:f);
+  return plan.fittings??automaticLights().map(({v,...f})=>v?{...f,along:'down'}:f);
 }
 function serviceEntries(){
   const group=$('serviceGroup').value;
