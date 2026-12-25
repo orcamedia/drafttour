@@ -253,10 +253,7 @@ class Studio:
     def save(self, body, page='', name=''):
         job = json.loads(body)
         with self.lock:
-            if name:
-                seat = self.sit(json.dumps(dict(version=job['version'])), page, name)
-                if not seat['mine'] and seat['who']:
-                    raise Taken(f'{seat["who"]} is editing this project now. Choose Save a copy to keep your changes, or take over.')
+            self.take(job['version'], page, name)
             auto, before = job.get('auto') is True, workspace.version(self.project / 'plan.yaml')
             # what a person saved, or another program wrote, is always kept. Of what autosave wrote, one version every few minutes
             keep = not auto or before != self.autosaved or time.monotonic() - self.kept >= KEEP
@@ -265,6 +262,22 @@ class Studio:
             if seen != before or not auto: self.autosaved = seen if auto else None
             self.draft = None
         return dict(version=seen, backup=backup)
+
+    def take(self, version, page, name):
+        """On a team's server only the person who edits the project changes it."""
+        if name:
+            seat = self.sit(json.dumps(dict(version=version)), page, name)
+            if not seat['mine'] and seat['who']:
+                raise Taken(f'{seat["who"]} is editing this project now. Choose Save a copy to keep your changes, or take over.')
+
+    def restore(self, body, page='', name=''):
+        """Go back to an earlier version of the plan."""
+        job = json.loads(body)
+        with self.lock:
+            self.take(job['version'], page, name)
+            seen = workspace.restore(self.project, str(job['name']), job['version'])
+            self.draft = self.autosaved = None
+        return dict(version=seen)
 
     def stock(self, body):
         return stock(self.library, json.loads(body), self.project)
@@ -777,7 +790,7 @@ class Handler(BaseHTTPRequestHandler):
         studio = desk.holder(token)
         if not self.own_page() or not (start or studio):
             return self.respond(403, b'This page is out of date. Choose Export YAML to keep your changes, then reload it.' if name else b'Reopen the editor from your local Studio session.')
-        if self.path not in (('/new', '/bring', '/firm', '/library') if start else ('/generate', '/publish', '/render', '/import', '/page', '/sizes', '/design', '/save', '/copy', '/drawing', '/build', '/photo', '/light', '/light-check', '/job', '/stop', '/gallery', '/check', '/headset', '/headset-state', '/headset-stop', '/seat', '/seat-leave', '/library')):
+        if self.path not in (('/new', '/bring', '/firm', '/library') if start else ('/generate', '/publish', '/render', '/import', '/page', '/sizes', '/design', '/save', '/versions', '/restore', '/copy', '/drawing', '/build', '/photo', '/light', '/light-check', '/job', '/stop', '/gallery', '/check', '/headset', '/headset-state', '/headset-stop', '/seat', '/seat-leave', '/library')):
             return self.respond(404, b'Not found')
         try:
             length = int(self.headers.get('Content-Length', 0))
@@ -794,6 +807,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self.respond(400, b'Check your Ollama model or turn off Ollama to use offline commands.')
             if self.path in ('/new', '/copy', '/save', '/bring', '/firm'):
                 result = desk.bring() if self.path == '/bring' else desk.save_firm(body) if self.path == '/firm' else desk.new(body) if start else desk.copy(body, studio.project) if self.path == '/copy' else studio.save(body, self.headers.get('X-Page') or '', name)
+                return self.respond(200, json.dumps(result).encode(), 'application/json')
+            if self.path in ('/versions', '/restore'):
+                result = dict(versions=workspace.versions(studio.project)) if self.path == '/versions' else studio.restore(body, self.headers.get('X-Page') or '', name)
                 return self.respond(200, json.dumps(result).encode(), 'application/json')
             if self.path in ('/seat', '/seat-leave'):
                 seat = self.headers.get('X-Page') or ''

@@ -2299,10 +2299,32 @@ class EditorBrowser(unittest.TestCase):
             page.click('#lock-structure'); page.click('#hide-furniture'); page.reload()
             expect(page.locator('#hide-furniture')).to_have_attribute('aria-pressed', 'false')
 
+            # back to an earlier version and forward again, with nothing lost
+            page.goto(f'http://{server.host}/p/flat/')
+            now = saved()
+            page.click('#openVersions')
+            rows = page.locator('#versionsList li')
+            expect(rows.last).to_contain_text(f'Furniture {count}, now {now}')
+            expect(rows.last.locator('svg')).to_be_visible()
+            rows.last.locator('button').click()
+            expect(hint).to_contain_text('The plan is as it was on')
+            self.assertEqual((saved(), page.evaluate('plan.items.length')), (count, count))
+            page.click('#add')                                                          # a change right before the list opens is kept as well
+            page.click('#openVersions')
+            expect(rows.nth(1)).to_contain_text(f'Furniture {now}, now {count + 1}')
+            rows.nth(1).locator('button').click()
+            expect(hint).to_contain_text('The plan is as it was on')
+            self.assertEqual(saved(), now)
+            page.click('#openVersions')
+            expect(rows.first).to_contain_text(f'Furniture {count + 1}, now {now}')
+            expect(rows.filter(has_text='The same as now').locator('button').first).to_be_hidden()
+            page.click('#closeVersions')
+
             # an example is not saved by itself
             example = (projects / '_starter/plan.yaml').read_text(encoding='utf-8')
             page.goto(f'http://{server.host}/p/_starter/')
             expect(page.locator('#autosaveRow')).to_be_hidden()
+            expect(page.locator('#openVersions')).to_be_hidden()
             page.click('#add'); page.wait_for_timeout(2500)
             expect(save).to_have_text('Save a copy')
             self.assertEqual((projects / '_starter/plan.yaml').read_text(encoding='utf-8'), example)

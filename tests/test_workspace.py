@@ -115,6 +115,28 @@ class WorkspaceTests(unittest.TestCase):
         kept = [yaml.safe_load(p.read_text(encoding='utf-8'))['ceiling'] for p in sorted((self.home / 'backups').iterdir())]
         self.assertEqual(kept, [2700, 2002, 2004, 2005, 2500])
 
+    def test_going_back_to_an_earlier_version(self):
+        self.assertEqual(workspace.versions(self.home), [])
+        self.save(self.draft(ceiling=2000, items=[dict(type='sofa', at=[1000, 1000, 3000, 1900])]))
+        (self.home / 'backups/plan-notes.yaml').write_text('name: mine', encoding='utf-8')
+        (self.home / 'backups/plan-20200101-000000-000000.yaml').write_text('not: [a plan', encoding='utf-8')
+        one, = workspace.versions(self.home)               # what is no plan is not offered
+        self.assertFalse(one['same'])
+        had = len(yaml.safe_load(PLAN).get('items') or [])
+        self.assertEqual(one['counts'].get('items'), [had, 1] if had != 1 else None)
+        self.assertLess(abs(one['when'] - __import__('time').time()), 60)
+        latest = self.file.read_text(encoding='utf-8')
+        with self.assertRaises(workspace.Conflict): workspace.restore(self.home, one['name'], 'other')
+        for wrong in ('../plan.yaml', 'plan-notes.yaml', 'plan-20990101-000000-000000.yaml'):
+            with self.assertRaises(model.PlanError): workspace.restore(self.home, wrong, workspace.version(self.file))
+        self.assertEqual(self.file.read_text(encoding='utf-8'), latest)
+        self.assertEqual(workspace.restore(self.home, one['name'], workspace.version(self.file)), workspace.version(self.file))
+        self.assertEqual(self.file.read_text(encoding='utf-8'), PLAN)              # with its comments
+        new, old = workspace.versions(self.home)
+        self.assertEqual((new['same'], old['same']), (False, True))
+        workspace.restore(self.home, new['name'], workspace.version(self.file))    # and forward again
+        self.assertEqual(self.file.read_text(encoding='utf-8'), latest)
+
     def test_studio_has_the_same_address_each_time(self):
         import socket
         from unittest import mock

@@ -1702,7 +1702,8 @@ from disk do not save by themselves, and the browser still warns before you leav
   with several floors, `floors` counts as one setting.
 - The version before each save goes into `backups/` in the project folder. The first one and the last 20 are kept. While
   Studio saves by itself, one version every ten minutes goes there, and always the last one you saved yourself.
-  To go back to one, copy it over `plan.yaml` and reload the page.
+  **Earlier versions**, under **Project** in the panel, lists them with the time, a small picture and what is different now.
+  **Go back to this** makes one the plan again, and the plan you had goes into the list, so you can return to it.
 - If `plan.yaml` was changed elsewhere in the meantime, Studio asks before replacing it.
 - The examples are never changed: saving one makes a new project. The same goes for a folder whose name starts with `_`,
   such as a template of your own. Its logo, pictures and 3D models are copied along.
