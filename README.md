@@ -289,7 +289,7 @@ both when you drop one on a worktop, a table or a shelf. `water_dispenser` stand
 |---|---|
 | `base_unit` | `width` 150 to 1200, `doors` 1 to 4, each 100 or wider, `drawers` 1 or 2 side by side above the doors |
 | `drawer_unit` | `width` 150 to 1200, `drawers` 1 to 5 |
-| `wall_unit` | `width` 150 to 1200, `doors` 1 to 4, `height` 300 to 1500, from 1500 above the floor, `niche` 100 to 600: open below the doors, as a part of the height |
+| `wall_unit` | `width` 150 to 1200, `doors` 1 to 4, `height` 300 to 1500, `start` 1000 to 2400: where it starts above the floor, normally 1500, `niche` 100 to 600: open below the doors, as a part of the height |
 | `tall_unit` | `width` 150 to 1200, `doors` 1 to 4, `height` 1800 to 3600 |
 | `tall_oven`, `fridge` | `width`, `height`: from its own height up, the rest becomes a cupboard |
 | `filler`, `side_panel`, `wall_filler` | Plain boards, `width` 10 to 150: a strip in the base run, a full-height board (`height` 1800 to 3600), and a strip in `above` (`height` 300 to 1500) |
@@ -396,9 +396,10 @@ splashback, and a sink or hob cannot be at the back when there is a bar. Add sto
 | `wood` | `true` gives the fronts and sides a wood grain, in the colours of `fronts`. Photo renders show the colour without the grain |
 | `plinth` | How high the plinth is, 60 to 200. Normally 100. The worktop stays at 900 |
 | `under_lights` | `true` for a strip of light under every wall cabinet. It lights the worktop in realistic light (`--bake`) and in photo renders, as bright as the plan's lamps. In the simple live light it only glows |
+| `wall_start` | Where the wall cabinets and the cooker hood start above the floor, 1000 to 2400. Normally 1500. One unit can have a `start` of its own, such as a higher hood. Their tops move with them, so change each `height` as well to keep the tops in line |
 | `top_panel` | A board this high on top of the wall and tall cabinets, 10 to 400, to close the space up to the ceiling |
 
-See the [plain kitchen](examples/plain-kitchen.yaml), and the [framed kitchen](examples/framed-kitchen.yaml) with framed glass, a niche, side panels and a board above.
+See the [plain kitchen](examples/plain-kitchen.yaml), and the [framed kitchen](examples/framed-kitchen.yaml) with framed glass, a niche, side panels and a board above. In the [kitchen with lower wall cabinets](examples/wall-cabinets.yaml) the hood starts higher than the rest.
 
 **The cabinet list.** Every build of a plan with such a run also makes a list of its cabinets, as an A3 sheet and as a spreadsheet. Each has
 a mark: B for base, W for wall, T for tall, P for a board and A for an appliance. Sizes are what is drawn, after any stretching. Heights
@@ -1378,7 +1379,10 @@ them against a wall.
 choose each base and what hangs above it, and use the arrows to move units with their matching wall fittings.
 Give each unit its own width, and its number of doors or drawers, or leave that empty to follow the width.
 The front view updates as you work. Add up to 12 units. Tall units leave no room for a wall cabinet.
-The vanity uses the library sink and an arched mirror. Upper fittings start 1500 mm above the floor.
+The vanity uses the library sink and an arched mirror.
+
+**Wall units start at** sets how high the upper row starts above the floor, 1500 mm when you leave it empty. Tick **Set it for each unit** for one
+that starts higher or lower, such as the hood. The tops stay in one line, so the wall cabinets get taller or shorter.
 
 **Top of the cabinets** is one line for all wall and tall cabinets, and **Up to the ceiling** closes the gap above them.
 **Fridge + cupboards** builds the fridge in up to that line. The hobs, the black fridges, glass doors, open shelves and the slim
@@ -2108,8 +2112,8 @@ The scale is the largest at which every wall fits, or the one you choose. The dr
 before you save, so make it again after a change. Kitchens and fitted cabinets have sheets of their own with every cabinet,
 which **Build files** makes. Wall drawings need Studio.
 
-The inspector has **Above the floor** for every piece that can be raised, in every view. The wall units of a cabinet run hang 1500 mm
-above the floor of the run, so they only move with the whole run. A curved wall has no such view.
+The inspector has **Above the floor** for every piece that can be raised, in every view. The wall units of a cabinet run are a part
+of it: set where they start with **Edit cabinetry**. A curved wall has no such view.
 
 ### Edit room boundaries and dimensions
 

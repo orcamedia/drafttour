@@ -13,11 +13,11 @@ INSIDE = 'hanging', 'double_hanging', 'shelves', 'hanging_drawers'      # a ward
 WITH = dict(base_unit=HOBS, drawer_unit=HOBS, wall_unit=('glass_doors', 'framed_glass', 'open_shelves', 'hood'), tall_unit=INSIDE, tall_oven=('black_oven',), oven_unit=('black_oven',), fridge=('black_doors', 'black_bottom_freezer'))      # what a unit can be made with
 MARKS = dict(gas_hob='G', induction_hob='I', glass_doors='V', framed_glass='R', black_oven='K', open_shelves='O', hood='E', black_doors='B', black_bottom_freezer='F', hanging='H', double_hanging='D', shelves='S', hanging_drawers='L')      # the same in the name of a block
 HOB = 500                                                # the least width under a hob
-WALL = 1500                                              # where wall units start above the floor
-LIMITS = dict(width=(150, 1200), board=(10, 150), niche=(100, 600), top_drawers=(1, 2), doors=(1, 4), drawers=(1, 5), wall=(300, 1500), tall=(1800, 3600), stretch=(.65, 1.5))
+WALL = 1500                                              # where wall units start above the floor, unless the run has a wall_start or the unit a start
+LIMITS = dict(width=(150, 1200), board=(10, 150), niche=(100, 600), top_drawers=(1, 2), doors=(1, 4), drawers=(1, 5), wall=(300, 1500), tall=(1800, 3600), start=(1000, 2400), stretch=(.65, 1.5))
 COLOURS = 'base wall tall worktop splashback plinth'.split()
 FILLER = 50                                              # the least board beside a corner, so that doors around it can open
-JOINED = dict(depth=(350, 900), tall_depth=(350, 900), overhang=(20, 600), splashback=(50, 600), plinth=(60, 200), top_panel=(10, 400), hood=(500, 1500), bar=(1000, 1200))
+JOINED = dict(depth=(350, 900), tall_depth=(350, 900), overhang=(20, 600), splashback=(50, 600), plinth=(60, 200), top_panel=(10, 400), hood=(500, 1500), bar=(1000, 1200), wall_start=(1000, 2400))
 HANDLES = 'bar', 'channel', 'brass'                      # a slim black bar, a short brass one, or none: fronts end below a gap to put your fingers in
 TALL = 'tall_unit', 'side_panel', *TOWERS
 LOW = 'base_unit', 'drawer_unit', 'filler', 'sink_unit', 'oven_unit', 'dishwasher', 'washing_machine'      # what fits under the worktop of an island
@@ -37,6 +37,7 @@ def unit(u, size):
     if not isinstance(name, str): raise CabinetError('a unit with settings needs its name, such as {unit: base_unit, width: 450}')
     allowed = {'unit', 'width'} | ({SPLIT[name]} if name in SPLIT else set()) | ({'height'} if name in ('wall_unit', 'wall_filler', *TALL) else set()) | {'base_unit': {'drawers'}, 'wall_unit': {'niche'}}.get(name, set())
     if name in WITH: allowed.add('with')
+    if name not in (*LOW, *TALL): allowed.add('start')
     if u.get('with') == 'open_shelves': allowed.discard('doors')
     if u.get('with') in ('open_shelves', 'hood'): allowed.discard('niche')
     if set(u) - allowed: raise CabinetError(f'{name} cannot have {", ".join(sorted(map(str, set(u) - allowed)))}. Allowed: {", ".join(sorted(allowed))}')
@@ -56,6 +57,7 @@ def unit(u, size):
     if name in SPLIT and SPLIT[name] in u: made['fronts'] = within(SPLIT[name], *LIMITS[SPLIT[name]], whole=True)
     if SPLIT.get(name) == 'doors' and made.get('fronts', 1) * 100 > wide: raise CabinetError(f'{name}: {made["fronts"]} doors need a width of {made["fronts"] * 100} or more')
     if 'height' in u: made['height'] = within('height', *(LIMITS['wall'] if name in ('wall_unit', 'wall_filler') else (max(high, LIMITS['tall'][0]) if name in TOWERS else LIMITS['tall'][0], LIMITS['tall'][1])))
+    if 'start' in u: made['start'] = within('start', *LIMITS['start'])
     if name == 'base_unit' and 'drawers' in u:             # one row of drawers above the doors
         made['drawers'] = within('drawers', *LIMITS['top_drawers'], whole=True)
     if 'niche' in u:                                       # open, below the doors. It is a part of the height
@@ -78,13 +80,47 @@ def inside(kind, h, kick=100):
 
 
 def misplaced(units, above=False):
-    """A board that is in the wrong row, or nothing."""
+    """A board that is in the wrong row, or a unit on the floor with a start, or nothing."""
+    if not above and (lost := next((u[0] for u in units or [] if len(u) > 2 and 'start' in u[2]), None)): return f'{lost}: start is for a unit in above'
     return next((f'{u[0]} belongs in {"model" if above else "above"}' for u in units or [] if u[0] in BOARDS and (u[0] == 'wall_filler') != above), None)
+
+
+def hung(units, start):
+    """The upper units of a run with a wall_start: each gets it as its own start, unless it has one. As hungUnits in editor/cabinetry.js."""
+    return [[*u[:2], {'start': start} | (u[2] if len(u) > 2 else {})] if u[0] else u for u in units] if units and start else units
+
+
+def low(u):
+    """Where an upper unit starts above the floor of its run."""
+    return (u[2] if len(u) > 2 else {}).get('start', WALL)
+
+
+def meeting(a, b):
+    """(start, height) of the wall cabinet in a corner, from those of the units that reach it on both walls, each None without one: the part
+    that both have. As in cabinetJoinery of viewer/things.js."""
+    if not (a and b): return a or b
+    start = max(a[0], b[0])
+    return start, min(sum(a), sum(b)) - start
+
+
+def closing(above, last, wide):
+    """(start, height) of the wall cabinet at that end of a run when it is carried on into the corner, or None."""
+    if not above or last and sum(u[1] for u in above) <= wide - 1: return None
+    u = above[-1 if last else 0]; made = u[2] if len(u) > 2 else {}
+    return (low(u), made.get('height', 720)) if u[0] in ('wall_unit', 'wall_filler') and made.get('with') != 'open_shelves' else None
+
+
+def corner_gap(row, above, sides):
+    """What is wrong with the wall cabinets that meet in a corner, or nothing. sides: {left or right: (units, above)}."""
+    wide = lambda units: sum(u[1] for u in units)
+    for k, (units, more) in sides.items():
+        a, b = closing(above, k == 'right', wide(row)), closing(more, k == 'left', wide(units))
+        if a and b and meeting(a, b)[1] < LIMITS['wall'][0]: return f'{k}: the wall cabinets that meet in its corner need {LIMITS["wall"][0]} of height in common. Give them the same start, or keep the corner open with a gap'
 
 
 def tallest(units, above=False):
     """How high the units with a height of their own reach above the floor."""
-    return max((u[2]['height'] + (WALL if above else 0) for u in units or [] if len(u) > 2 and 'height' in u[2]), default=0)
+    return max((u[2].get('height', 720 if u[0] in ('wall_unit', 'wall_filler') else 0) + (low(u) if above else 0) for u in units or [] if len(u) > 2 and ('height' in u[2] or above and 'start' in u[2])), default=0)
 
 
 def colours(o):
@@ -98,22 +134,22 @@ def colours(o):
 def label(u):
     """A unit as part of a block's name in a drawing: BASE_UNIT, or BASE_UNIT_W450H2700N2."""
     if len(u) < 3: return u[0] or f'{u[1]:.0f}'
-    return f'{u[0]}_W{u[1]:.0f}' + (f'H{u[2]["height"]:.0f}' if 'height' in u[2] else '') + (f'N{u[2]["fronts"]}' if 'fronts' in u[2] else '') + (f'T{u[2]["drawers"]}' if 'drawers' in u[2] else '') + (f'C{u[2]["niche"]:.0f}' if 'niche' in u[2] else '') + (f'X{MARKS[u[2]["with"]]}' if 'with' in u[2] else '')
+    return f'{u[0]}_W{u[1]:.0f}' + (f'H{u[2]["height"]:.0f}' if 'height' in u[2] else '') + (f'N{u[2]["fronts"]}' if 'fronts' in u[2] else '') + (f'T{u[2]["drawers"]}' if 'drawers' in u[2] else '') + (f'C{u[2]["niche"]:.0f}' if 'niche' in u[2] else '') + (f'S{u[2]["start"]:.0f}' if 'start' in u[2] else '') + (f'X{MARKS[u[2]["with"]]}' if 'with' in u[2] else '')
 
 
 def written(text):
     """(name, how the plan writes it) of such a part."""
-    q = re.fullmatch(r'(\w+?)_w(\d+)(?:h(\d+))?(?:n(\d+))?(?:t(\d+))?(?:c(\d+))?(?:x([a-z]))?', text)
+    q = re.fullmatch(r'(\w+?)_w(\d+)(?:h(\d+))?(?:n(\d+))?(?:t(\d+))?(?:c(\d+))?(?:s(\d+))?(?:x([a-z]))?', text)
     if not q: return text, text
-    name, w, h, n, t, c, x = q.groups()
+    name, w, h, n, t, c, s, x = q.groups()
     extra = next((k for k in WITH.get(name, ()) if MARKS[k].lower() == x), None)
-    return name, f'{{unit: {name}, width: {w}' + (f', height: {h}' if h else '') + (f', {SPLIT[name]}: {n}' if n and name in SPLIT else '') + (f', drawers: {t}' if t else '') + (f', niche: {c}' if c else '') + (f', with: {extra}' if extra else '') + '}'
+    return name, f'{{unit: {name}, width: {w}' + (f', height: {h}' if h else '') + (f', {SPLIT[name]}: {n}' if n and name in SPLIT else '') + (f', drawers: {t}' if t else '') + (f', niche: {c}' if c else '') + (f', start: {s}' if s else '') + (f', with: {extra}' if extra else '') + '}'
 
 
 def settings(o):
     """What is wrong with the settings that join runs around a corner, or nothing. left and right are read as they stand in
     front of the main run: each has a model of its own, from left to right when you face it."""
-    if not isinstance(o.get('model'), list) and (lost := next((k for k in ('splashback', *LOOK) if k in o), None)): return f'{lost} is for a list of units in model'
+    if not isinstance(o.get('model'), list) and (lost := next((k for k in ('splashback', 'wall_start', *LOOK) if k in o), None)): return f'{lost} is for a list of units in model'
     if 'island' in o and (wrong := island_settings(o)): return wrong
     if 'handles' in o and o['handles'] not in HANDLES: return f'handles must be one of {", ".join(HANDLES)}'
     if 'under_lights' in o and type(o['under_lights']) is not bool: return 'under_lights must be true or false'
@@ -135,7 +171,7 @@ def island_settings(o):
     """What is wrong with the settings of an island, or nothing."""
     s, allowed = o['island'], {'model', 'overhang', 'depth', 'ends', 'hood', 'bar'}
     if not isinstance(o.get('model'), list): return 'island needs a list of units in model, for the side that face looks to'
-    if lost := next((k for k in ('left', 'right', 'above', 'splashback', 'corner', 'tall_depth', 'under_lights', 'top_panel') if o.get(k) is not None), None): return f'{lost} cannot be used with island, which stands free of the walls'
+    if lost := next((k for k in ('left', 'right', 'above', 'splashback', 'corner', 'tall_depth', 'under_lights', 'top_panel', 'wall_start') if o.get(k) is not None), None): return f'{lost} cannot be used with island, which stands free of the walls'
     if 'depth' in o: return 'an island is as deep as its at, so leave depth out. Cabinets at its back can have a depth, inside island'
     if not isinstance(s, dict) or set(s) - allowed: return 'island can have model, overhang, depth, ends, hood and bar, such as {overhang: 300}'
     if 'model' in s and not isinstance(s['model'], list): return 'island: model needs a list of units'

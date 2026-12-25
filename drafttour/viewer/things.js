@@ -243,7 +243,7 @@ function cabinetJoinery(i) { // [{ front, boxes or slab }] in mm from the item's
       if (high) { splash.push(['stone', ...span(put(['', 0, Cx, 0, 0, 0, 10]))]); if (!o) splash.push(['stone', ...span(put(['', 10, C, 0, 0, 0, 10], true))]); }
       if (o) corners.push(put(['char', -20, 0, 0, 870, 0, C + q.w])); // the back of a side that stands free
       // wall units that reach the corner are carried on into it
-      const touch = (units, last, w) => units && (last ? reach(units) > w - 1 && units.at(-1) : units[0]), m = seen(touch(main.above, s < 0, main.w)), n = seen(touch(q.above, s > 0, q.w)), W = 350 * D / 600, y = 1500, h = m && n ? Math.min(m, n) : m || n;
+      const touch = (units, last, w) => units && (last ? reach(units) > w - 1 && units.at(-1) : units[0]), m = seen(touch(main.above, s < 0, main.w)), n = seen(touch(q.above, s > 0, q.w)), W = 350 * D / 600, /*start*/a = m ? hangsAt(touch(main.above, s < 0, main.w)[2]) - 1500 : 0, b = n ? hangsAt(touch(q.above, s > 0, q.w)[2]) - 1500 : 0, up = m && n ? Math.max(a, b) : a + b, /*endStart*/y = 1500/*start*/ + up/*endStart*/, h = m && n ? Math.min(m/*start*/ + a/*endStart*/, n/*start*/ + b/*endStart*/)/*start*/ - up/*endStart*/ : m || n;
       if (m && n) walls.push(put(['char', 0, Cx, y, y + h, 0, W - 22]), put(['char', W - 22, C, y, y + h, 0, W - 22], true), ...row(W, Cx, y, y + h, W, 'bottom').map(b => put(b)), ...row(W, C, y, y + h, W, 'bottom').map(b => put(b, true)));
       else if (h) walls.push(...[['char', 0, m ? Cx : C, y, y + h, 0, W - 22], ...row(0, m ? Cx : C, y, y + h, W, 'bottom')].map(b => put(b, !m)));
       if (h && look?.top) walls.push(...(m ? [put(['char', 0, Cx, y + h, y + h + look.top, 0, W - 2])] : []), ...(n ? [put(['char', m ? W - 2 : 0, C, y + h, y + h + look.top, 0, W - 2], true)] : [])); // the board above
@@ -274,6 +274,7 @@ function cabinetLights(T, items, MODELS) {
 }
 const UNDER = 4; // watts for each metre
 /*endCabinets*/
+const hangsAt = made => made?.start ?? 1500; // where an upper unit starts above the floor of its run, in mm
 const modelNames = i => i.model ? [i.model] : [i, i.left, i.right, i.island].filter(Boolean).flatMap(q => [...(q.units || []), ...(q.above || [])]).filter(u => u[0] && !isDrawn(u)).map(u => u[0]);
 // where every model of an item stands: x and z from the item's middle and the height above its floor, in metres, then its size
 function placed(i, MODELS) {
@@ -287,16 +288,16 @@ function placed(i, MODELS) {
 function rowPlaced(i, MODELS, most = Infinity, look = null) { // units side by side. most: what is deeper is pressed to this, so that a joined run keeps one line
   const own = (name, made) => Math.min(most, made && (DRAWN[name] || made.height && 600 || name === 'fridge' && made.with && FRIDGE[2]) || MODELS[name].size[2]), // a fridge that is built in is as deep as the cabinets
      deep = most < Infinity ? most : Math.max(...i.units.map(u => u[0] ? own(u[0], u[2]) : 0)), ownK = i.l / deep, tallK = (i.tall || i.l) / deep, wallK = (i.wall || i.l) / deep; // the deepest unit fills the place, and all stand against the back
-  const row = (units, y) => { let x = -i.w / 2; return units.flatMap(([name, wide, made]) => { const x0 = x; x += wide; if (!name) return []; if (look && DRAWN[name]) made ||= {}; // all cabinets of such a run are drawn
-      const k = TALL_UNITS.includes(name) ? tallK : y >= 1.5 ? wallK : ownK;
-    const at = (name, l, y, more) => ({ name, x: (x0 + wide / 2) / 1000, y, z: (l * k - i.l) / 2000, front: y >= 1.5 && !more?.over ? 'wall' : TALL_UNITS.includes(name) || more?.over ? 'tall' : 'base', ...more });
+  const row = (units, above) => { let x = -i.w / 2; return units.flatMap(([name, wide, made]) => { const x0 = x, y = above ? hangsAt(made) / 1000 : 0; x += wide; if (!name) return []; if (look && DRAWN[name]) made ||= {}; // all cabinets of such a run are drawn
+      const k = TALL_UNITS.includes(name) ? tallK : above ? wallK : ownK;
+    const at = (name, l, y, more) => ({ name, x: (x0 + wide / 2) / 1000, y, z: (l * k - i.l) / 2000, front: above && !more?.over ? 'wall' : TALL_UNITS.includes(name) || more?.over ? 'tall' : 'base', ...more });
     const closed = over => over || ['wall_unit', 'wall_filler', 'tall_unit', 'side_panel'].includes(name) || name === 'tall_oven' && !(made?.height > HIGH + 1); // reaches the board above the cabinets
     const drawn = (name, h, y, over) => { const c = { name, w: wide, h, l: DRAWN[name] || own(name, made), fronts: made?.fronts, with: over ? undefined : made?.with, ...look, ...(look?.top && closed(over) && { cap: look.top }), ...(!over && made?.niche && { niche: made.niche }), ...(!over && made?.drawers && { drawers: made.drawers }) }; return at(name, c.l, y, { over, name: `${name} ${wide} ${h} ${c.fronts || ''} ${c.with || ''}${DRAWN[name] ? '' : ` ${c.l}`}${look ? ` ${look.bare} ${look.plinth} ${look.lights} ${c.cap || 0}${look.brass ? ' brass' : ''}` : ''} ${c.niche || ''} ${c.drawers || ''}`, cabinet: c, s: [1, 1, k] }); };
     if (made?.with && name === 'fridge') return [drawn(name, FRIDGE[1], y), ...(made.height > FRIDGE[1] + 1 ? [drawn('cupboard', made.height - FRIDGE[1], FRIDGE[1] / 1000, true)] : [])];
     if (made && DRAWN[name]) return [drawn(name, made.height || (name === 'wall_unit' || name === 'wall_filler' ? 720 : HIGH), y)];
     const [w, h, deepest] = MODELS[name].size, l = own(name, made), shell = look && SHELLS[name], piece = at(name, l, y, { s: [wide / w, 1, k * l / deepest], ...((shell || made?.with) && { name: name + (shell ? ' appliance' : '') + (made?.with ? ' black' : ''), only: name, bareModel: !!shell, black: !!made?.with }) });
     return [...(shell ? [drawn(name, h, y)] : []), ...made?.height > h + 1 ? [piece, drawn('cupboard', made.height - h, h / 1000, true)] : [piece]]; }); };
-  return [...row(i.units, 0), ...row(i.above || [], 1.5)]; // wall units and the cooker hood hang 1500 above the floor
+  return [...row(i.units), ...row(i.above || [], true)];
 }
 const dyed = (p, palette) => { const c = p.dye && palette?.[p.dye]; if (!c) return p; // a piece in one of the plan's colours
   return { ...p, c, mean: '#' + [1, 3, 5].map(a => Math.round(parseInt(c.slice(a, a + 2), 16) * p.tone).toString(16).padStart(2, '0')).join('') }; };

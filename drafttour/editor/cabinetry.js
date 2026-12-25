@@ -2,6 +2,7 @@
 // a height or a number of fronts of its own is {unit, width, ...} (cabinets.py). Numeric spacers centre smaller fittings
 // (especially mirrors). Here a bay is {base, w, n, top}: w its width, n its fronts (0: chosen by width), and one line, high, is
 // the top of all wall and tall cabinets. topN: the doors of a wall cabinet, which only the YAML can set. They are kept.
+// topFrom: where it starts above the floor when that is not where the other wall units start, or 0.
 // over: drawers above the doors of a base unit. topNiche: the open niche below a wall cabinet, in mm.
 const cabinetBases={base_unit:'Doors',drawer_unit:'Drawers',sink_unit:'Sink',tall_unit:'Tall cupboard',
   'tall_unit+hanging':'Wardrobe: long rail','tall_unit+double_hanging':'Wardrobe: two rails','tall_unit+shelves':'Wardrobe: shelves','tall_unit+hanging_drawers':'Wardrobe: rail over drawers',
@@ -33,8 +34,11 @@ function cabinetUnit(u){
   if(u.with)made.with=u.with;
   if(u.unit==='base_unit'&&u.drawers)made.drawers=u.drawers;
   if(u.niche)made.niche=u.niche;
+  if(u.start)made.start=u.start;
   return [u.unit,u.width||cabinetSizes(u.unit)[0],made];
 }
+// Upper units get the wall_start of their run, unless they have a start. As hung() in cabinets.py.
+const hungUnits=(units,start)=>start?units.map(([name,w,made])=>name?[name,w,{start,...made}]:[name,w]):units;
 const cabinetWidths=name=>{
   const {limits,split}=DATA.cabinetRules;
   if(cabinetBoard(name))return limits.board;
@@ -45,13 +49,14 @@ const cabinetTopWidth=({top,w})=>{
   const [low,high]=cabinetWidths(top);
   return Math.min(high,Math.max(low,w));
 };
-function cabinetEntry(name,w,{n,height,add,over,niche}={}){
+function cabinetEntry(name,w,{n,height,add,over,niche,start}={}){
   const u={unit:cabinetModel(name)};
   if(w!==cabinetSizes(name)[0])u.width=w;
   if(n)u[DATA.cabinetRules.split[name]]=n;
   if(height)u.height=height;
   if(over)u.drawers=over;
   if(niche)u.niche=niche;
+  if(start)u.start=start;
   if(add)u.with=add;
   return Object.keys(u).length>1?u:u.unit;
 }
@@ -59,7 +64,7 @@ function cabinetBase({base,w,n,add,over},high=cabinetHigh){
   const height=base==='tower'?high:cabinetRise.includes(base)&&high!==cabinetHigh?high:0;
   return cabinetEntry(base,w,{n,height,add,over});
 }
-function cabinetAbove(bays,high=cabinetHigh){
+function cabinetAbove(bays,high=cabinetHigh,start=cabinetWall){
   const row=[];
   function gap(n){
     if(n<=0)return;
@@ -68,9 +73,9 @@ function cabinetAbove(bays,high=cabinetHigh){
   }
   for(const bay of bays){
     if(!bay.top){gap(bay.w);continue;}
-    const wide=cabinetTopWidth(bay),margin=(bay.w-wide)/2;
+    const wide=cabinetTopWidth(bay),margin=(bay.w-wide)/2,from=bay.topFrom||start;
     gap(margin);
-    row.push(cabinetEntry(bay.top,wide,{n:bay.topN,add:bay.topAdd,niche:bay.topNiche,height:cabinetHangs(bay.top)&&high!==cabinetHigh?high-cabinetWall:0}));
+    row.push(cabinetEntry(bay.top,wide,{n:bay.topN,add:bay.topAdd,niche:bay.topNiche,height:cabinetHangs(bay.top)&&high-from!==cabinetHigh-cabinetWall?high-from:0,start:from!==start&&from}));
     gap(margin);
   }
   if(typeof row.at(-1)==='number')row.pop();
@@ -88,9 +93,9 @@ function joinedFit(obj,wide,deep){
 // Only offer editing for rows that this designer writes the same way again, so nothing moves or gets lost.
 function cabinetRun(obj){
   if(!['cabinet','kitchen'].includes(obj.type)||!Array.isArray(obj.model))return null;
-  const heights=new Set(),sides={},free={},deep={};
+  const heights=new Set(),start=obj.wall_start||cabinetWall,sides={},free={},deep={};
   for(const [side,run] of [['main',obj],['left',obj.left],['right',obj.right],['back',obj.island?.model&&obj.island]])if(run){
-    sides[side]=cabinetBays(run,heights);
+    sides[side]=cabinetBays(run,heights,start);
     if(!sides[side])return null;
     if(run.overhang)free[side]=run.overhang;
     if(side!=='main'&&run.depth)deep[side]=run.depth;
@@ -100,15 +105,15 @@ function cabinetRun(obj){
     if(Object.values(sides).flat().some(b=>!cabinetLow(b)))return null;
     if(island.overhang)free.back=island.overhang;
   }
-  return heights.size>1?null:{sides,free,deep,high:[...heights][0]||cabinetHigh};
+  return heights.size>1?null:{sides,free,deep,high:[...heights][0]||cabinetHigh,start:obj.wall_start||cabinetWall};
 }
-function cabinetBays(obj,heights){
+function cabinetBays(obj,heights,start){
   const name=u=>u.unit||u;
   if(obj.model.length>12||!obj.model.every(u=>typeof u!=='number'&&name(u)!=='tower'&&Object.hasOwn(cabinetBases,name(u))))return null;
   const bays=obj.model.map(cabinetUnit).map(([base,w,made])=>{
     if(made?.height)heights.add(made.height);
     else if(cabinetRise.includes(base))heights.add(cabinetHigh);
-    return {base:base==='fridge'&&made?.height?'tower':base,w,n:made?.fronts||0,add:made?.with||'',over:made?.drawers||0,top:'',topAdd:'',topNiche:0};
+    return {base:base==='fridge'&&made?.height?'tower':base,w,n:made?.fronts||0,add:made?.with||'',over:made?.drawers||0,top:'',topAdd:'',topNiche:0,topFrom:0};
   });
   if(!bays.every(b=>Object.hasOwn(cabinetBases,cabinetBaseKey(b))))return null;
   if(obj.above?.some(u=>typeof u==='number'&&u<2))return null; // a gap that only keeps a corner open. The designer would leave it out
@@ -117,11 +122,11 @@ function cabinetBays(obj,heights){
     const [top,width,made]=cabinetUnit(typeof u==='number'||cabinetBoard(name(u))||Object.hasOwn(library,name(u))?u:0);
     if(!top){x+=width;continue;}
     if(!Object.hasOwn(cabinetTops,cabinetTopKey({top,topAdd:made?.with,topNiche:made?.niche})))return null;
-    if(cabinetHangs(top))heights.add(cabinetWall+(made?.height||cabinetHigh-cabinetWall));
-    let start=0;
-    const bay=bays.find(({w})=>(start+=w)>x);
-    if(!bay||bay.top||cabinetTall(bay.base)||Math.abs(start-(bay.w+width)/2-x)>1)return null;
-    bay.top=top;bay.topN=made?.fronts;bay.topAdd=made?.with||'';bay.topNiche=made?.niche||0;
+    if(cabinetHangs(top))heights.add((made?.start||start)+(made?.height||cabinetHigh-cabinetWall));
+    let end=0;
+    const bay=bays.find(({w})=>(end+=w)>x);
+    if(!bay||bay.top||cabinetTall(bay.base)||Math.abs(end-(bay.w+width)/2-x)>1)return null;
+    bay.top=top;bay.topN=made?.fronts;bay.topAdd=made?.with||'';bay.topNiche=made?.niche||0;bay.topFrom=made?.start&&made.start!==start?made.start:0;
     if(Math.abs(cabinetTopWidth(bay)-width)>1)return null;
     x+=width;
   }
@@ -183,6 +188,7 @@ function setupCabinetry(){
   let sides,side,bays,overhang={},deep={},target,paint={},wasIsle=false;
   const round=()=>sides.left||sides.right, isle=()=>$('cabShape').value.startsWith('island'), names={main:'Along the back',left:'Left side',right:'Right side'}, called=s=>isle()?s==='back'?'Back of the island':'Front of the island':names[s], runs=()=>['left','main','right','back'].filter(s=>sides[s]);
   const cornerSize=s=>Number(corner.value)||(deep[s]||Number(depth.value))+filler; // along the main run. Without a side: along the sides
+  const start=$('cabStart'),each=$('cabEach'),starts=()=>start.value===''?cabinetWall:Number(start.value),fromOf=b=>b.topFrom||starts();
   function show(name){side=name;bays=sides[name];}
   function turn(name){ // the tabs of a joined kitchen
     show(name);
@@ -192,7 +198,7 @@ function setupCabinetry(){
     $('cabSideDeep').hidden=side==='main';$('cabEndsRow').hidden=$('cabIsleRow').hidden=!isle();
     $('cabSideWord').textContent=isle()?'Back cabinets deep (mm)':'Depth of this side (mm)';sideDepth.placeholder=isle()?'Half':'As the back';
     $('cabFreeWord').textContent=isle()?'Overhang for stools (mm)':'Stands free, overhang (mm)';free.placeholder=isle()?'None':'Against the wall';
-    for(const id of ['cabTopRow','cabWallRow','cabBoardLabel','cabHue-wall','cabHue-tall','cabWallWord','cabAboveWord'])$(id).hidden=isle(); // they need a wall
+    for(const id of ['cabTopRow','cabStartRow','cabWallRow','cabBoardLabel','cabHue-wall','cabHue-tall','cabAboveWord'])$(id).hidden=isle(); // they need a wall
     free.value=overhang[isle()?'back':side]||'';sideDepth.value=deep[side]||'';
   }
   const plain=key=>key==='plinth'?'#1b1b1c':key==='splashback'?colour('worktop'):all.palette?.[key==='worktop'?'stone':'char']||(key==='worktop'?'#d3cabd':'#3b3a38');
@@ -246,14 +252,18 @@ function setupCabinetry(){
       if(kind==='doors'&&n*100>w)return at+n+' doors need a width of '+n*100+' mm or more.';
     }
     const low=bays.some(b=>b.base==='tall_oven')?cabinetHigh:limits.tall[0];
+    const wrong=bays.findIndex(b=>b.top&&!(fromOf(b)>=limits.start[0]&&fromOf(b)<=limits.start[1]));
+    if(wrong>=0)return (bays[wrong].topFrom?'Unit '+(wrong+1)+': enter':'Enter')+' where wall units start, from '+limits.start[0]+' to '+limits.start[1]+' mm.';
     const lines=bays.some(b=>cabinetHangs(b.top)||[...cabinetRise,'tower'].includes(b.base));
-    const most=Math.min(limits.tall[1],...(bays.some(b=>cabinetHangs(b.top))?[cabinetWall+limits.wall[1]]:[]));
+    const most=Math.min(limits.tall[1],...(bays.some(b=>cabinetHangs(b.top))?[Math.min(...bays.filter(b=>cabinetHangs(b.top)).map(fromOf))+limits.wall[1]]:[]));
     if(lines&&!(high>=low&&high<=most))return 'Enter a top from '+low+' to '+most+' mm.';
-    const niche=bays.find(b=>b.topNiche&&high-cabinetWall-b.topNiche<250);
-    if(niche)return 'An open niche of '+niche.topNiche+' mm needs a top of '+(cabinetWall+niche.topNiche+250)+' mm or more.';
+    const small=bays.findIndex(b=>cabinetHangs(b.top)&&high-fromOf(b)<limits.wall[0]);
+    if(small>=0)return 'Unit '+(small+1)+': its wall cabinet needs '+limits.wall[0]+' mm. Let it start at '+(high-limits.wall[0])+' mm or lower.';
+    const niche=bays.find(b=>b.topNiche&&high-fromOf(b)-b.topNiche<250);
+    if(niche)return 'An open niche of '+niche.topNiche+' mm needs a top of '+(fromOf(niche)+niche.topNiche+250)+' mm or more.';
     const end=high+(lines?+board.value:0);
     const reach=Math.max(...bays.flatMap(b=>[[...cabinetRise,'tower'].includes(b.base)?end:cabinetSizes(b.base)[1],
-      cabinetHangs(b.top)?end:b.top?cabinetWall+cabinetSizes(b.top)[1]:0]));
+      cabinetHangs(b.top)?end:b.top?fromOf(b)+cabinetSizes(b.top)[1]:0]));
     return reach+(target?.obj.above_floor||0)>M.ceil?'This run is taller than the ceiling.':'';
   }
   function planView(){ // the whole kitchen from above, with the run on screen marked
@@ -263,7 +273,7 @@ function setupCabinetry(){
   }
   function built(){ // the settings of the plan that the designer decides
     const high=+top.value,run=bays=>{
-      const above=cabinetAbove(bays,high);
+      const above=cabinetAbove(bays,high,starts());
       return {model:bays.map(b=>cabinetBase(b,high)),...(above.length&&{above})};
     };
     const obj={type:$('cabKind').value==='kitchen'?'kitchen':'cabinet',...run(sides.main)};
@@ -273,6 +283,7 @@ function setupCabinetry(){
     if(round()&&tallDepth.value!=='')obj.tall_depth=+tallDepth.value;
     if(round()&&corner.value!=='')obj.corner=+corner.value;
     if(splash.value!=='')obj.splashback=+splash.value;
+    if(!isle()&&starts()!==cabinetWall&&runs().some(s=>sides[s].some(b=>b.top)))obj.wall_start=starts();
     if(handles.value)obj.handles=handles.value;
     if(plinth.value!=='')obj.plinth=+plinth.value;
     if(lights.value)obj.under_lights=true;
@@ -332,15 +343,15 @@ function setupCabinetry(){
         if(base==='sink_unit')art+=panel(x+w/2-12,900,24,295,'#335966')+panel(x+w/2,1170,120,25,'#335966');
       }
       if(bay.top){
-        const tw=cabinetTopWidth(bay),left=x+(w-tw)/2;
+        const tw=cabinetTopWidth(bay),left=x+(w-tw)/2,from=fromOf(bay);
         if(board.value>0&&cabinetHangs(bay.top))art+=panel(left,high,tw,+board.value,colour('wall'));
-        if(bay.top==='wall_filler')art+=panel(left,cabinetWall,tw,high-cabinetWall,colour('wall'));
-        else if(bay.top==='wall_unit'){const low=cabinetWall+(bay.topNiche||0);
-          art+=panel(left,cabinetWall,tw,high-cabinetWall,colour('wall'));if(bay.topNiche)art+=panel(left+18,cabinetWall+18,tw-36,bay.topNiche-18,'#8d857a');
+        if(bay.top==='wall_filler')art+=panel(left,from,tw,high-from,colour('wall'));
+        else if(bay.top==='wall_unit'){const low=from+(bay.topNiche||0);
+          art+=panel(left,from,tw,high-from,colour('wall'));if(bay.topNiche)art+=panel(left+18,from+18,tw-36,bay.topNiche-18,'#8d857a');
           across(tw,bay.topN||(tw>500?2:1),low+5,high-low-10,{glass_doors:'#cfe3e8',framed_glass:'#cfe3e8',open_shelves:'#8d857a'}[bay.topAdd]||colour('wall'));
-          if(bay.topAdd==='open_shelves'){const n=Math.round((high-cabinetWall)/340);for(let j=1;j<n;j++)art+=panel(left+7,cabinetWall+j*(high-cabinetWall)/n,tw-14,22,colour('wall'));}
-          if(bay.topAdd==='hood')art+=panel(left,cabinetWall-6,tw,46,'#8b9da5');}
-        else art+=panel(left,cabinetWall,tw,cabinetSizes(bay.top)[1],bay.top==='arched_mirror'?'#c6e4ea':'#8b9da5');
+          if(bay.topAdd==='open_shelves'){const n=Math.round((high-from)/340);for(let j=1;j<n;j++)art+=panel(left+7,from+j*(high-from)/n,tw-14,22,colour('wall'));}
+          if(bay.topAdd==='hood')art+=panel(left,from-6,tw,46,'#8b9da5');}
+        else art+=panel(left,from,tw,cabinetSizes(bay.top)[1],bay.top==='arched_mirror'?'#c6e4ea':'#8b9da5');
       }
       x+=w;
     }
@@ -358,7 +369,8 @@ function setupCabinetry(){
       '<input type="number" step="1" min="1" placeholder="'+(cabinetInside(add)?'Open':'Auto')+'" aria-label="Doors or drawers of unit '+(i+1)+'" data-fronts="'+i+'" value="'+(n||'')+'"'+(split[base]?'':' disabled')+'>'+
       '<select'+(isle()?' style="visibility:hidden"':'')+' aria-label="Above '+(i+1)+'" data-top="'+i+'"'+(cabinetTall(base)||isle()?' disabled':'')+'>'+options(Object.fromEntries(Object.entries(choices(cabinetTops,topKey)).filter(([k])=>!k||k===topKey||(k==='wall_filler')===(base==='filler'))),topKey)+'</select>'+
       '<button type="button" data-left="'+i+'" aria-label="Move unit '+(i+1)+' left"'+(!i?' disabled':'')+'>←</button>'+
-      '<button type="button" data-remove="'+i+'" aria-label="Remove unit '+(i+1)+'"'+(bays.length===1?' disabled':'')+'>×</button></div>').join('');
+      '<button type="button" data-remove="'+i+'" aria-label="Remove unit '+(i+1)+'"'+(bays.length===1?' disabled':'')+'>×</button>'+
+      (each.checked&&bays[i].top?'<label class="cabFrom">Starts at <input type="number" data-mm step="any" aria-label="Start of the wall unit above unit '+(i+1)+' in mm" data-from="'+i+'" placeholder="'+starts()+'" value="'+(bays[i].topFrom||'')+'"></label>':'')+'</div>').join('');
     $('cabMore').disabled=bays.length>=12;
     preview();
   }
@@ -375,6 +387,7 @@ function setupCabinetry(){
     }else if(d.top!==undefined){const bay=bays[d.top];const [top,...more]=value.split('+');bay.top=top;bay.topAdd=more.find(k=>k!=='niche')||'';bay.topNiche=more.includes('niche')?bay.topNiche||cabinetNiche:0;bay.topN=0;}
     else if(d.wide!==undefined){bays[d.wide].w=Number(value);bays[d.wide].topN=0;}
     else if(d.fronts!==undefined)bays[d.fronts].n=Number(value);
+    else if(d.from!==undefined)bays[d.from].topFrom=Number(value)||0;
   });
   list.onclick=({target:{dataset:d}})=>{
     if(d.remove!==undefined&&bays.length>1)change(()=>bays.splice(+d.remove,1));
@@ -413,13 +426,15 @@ function setupCabinetry(){
     sides={main:kitchen?[bay('drawer_unit','wall_unit'),bay('sink_unit'),bay('oven_unit','cooker_hood'),bay('base_unit','wall_unit')]:
       robe?[['hanging',900],['double_hanging',900],['shelves',600],['hanging_drawers',900]].map(([add,w])=>({...bay('tall_unit'),add,w})):[bay('sink_unit','arched_mirror'),bay('drawer_unit')]};
     turn('main');
-    paint={};top.value=cabinetHigh;
+    paint={};top.value=cabinetHigh;start.value='';each.checked=false;
     depth.value=kitchen||robe?600:500;if(robe)lights.value='on';refit();
     rows();
   }
   $('cabKind').onchange=preset;
   $('cabFit').onclick=()=>change(()=>{for(const b of Object.values(sides).flat()){b.w=cabinetSizes(b.base)[0];b.topN=0;}refit();});
-  $('cabCeil').onclick=()=>{top.value=Math.min(M.ceil-(target?.obj.above_floor||0)-board.value,limits.tall[1],cabinetWall+limits.wall[1]);preview();};
+  $('cabCeil').onclick=()=>{top.value=Math.min(M.ceil-(target?.obj.above_floor||0)-board.value,limits.tall[1],Math.min(starts(),...runs().flatMap(s=>sides[s].filter(b=>cabinetHangs(b.top)).map(fromOf)))+limits.wall[1]);preview();};
+  each.onchange=()=>{if(!each.checked)for(const b of Object.values(sides).flat())b.topFrom=0;rows();};
+  start.oninput=()=>{preview();for(const e of list.querySelectorAll?.('[data-from]')||[])e.placeholder=starts();};
   for(const k of colours)$('cab-'+k).oninput=()=>{const v=$('cab-'+k).value;if(v===plain(k))delete paint[k];else paint[k]=v;preview();};
   depth.oninput=()=>{if(round())refit();preview();};
   width.oninput=long.oninput=top.oninput=splash.oninput=tallDepth.oninput=plinth.oninput=board.oninput=hood.oninput=bar.oninput=handles.onchange=lights.onchange=preview;
@@ -430,7 +445,7 @@ function setupCabinetry(){
     const turned=['left','right'].includes(target?.obj.face),deep=round()?+long.value:+depth.value;
     const [w,h]=turned?[deep,+width.value]:[+width.value,deep];
     const {x,y,occupied}=target||cabinetPosition(w,h);
-    const {model,above,left,right,island,depth:d,tall_depth,corner:c,splashback,handles:h1,plinth:p1,under_lights,top_panel,wood:w1,fronts,...kept}=target?.obj||{};
+    const {model,above,left,right,island,depth:d,tall_depth,corner:c,splashback,wall_start,handles:h1,plinth:p1,under_lights,top_panel,wood:w1,fronts,...kept}=target?.obj||{};
     const made={...kept,...built(),at:[x,y,x+w,y+h]}, keys=new Set([...Object.keys(target?.obj||{}),...Object.keys(made)]);
     const obj=Object.fromEntries([...keys].filter(k=>k in made).map(k=>[k,made[k]])); // the settings stay in the order they had
     dialog.close();
@@ -447,7 +462,7 @@ function setupCabinetry(){
     $('cabApply').textContent=o?'Apply changes':'Add to plan';
     if(o){
       const run=cabinetRun(o.obj);
-      sides=run.sides;overhang=run.free;deep=run.deep;top.value=run.high;paint={...o.obj.fronts};
+      sides=run.sides;overhang=run.free;deep=run.deep;top.value=run.high;start.value=run.start===cabinetWall?'':run.start;each.checked=Object.values(sides).flat().some(b=>b.topFrom);paint={...o.obj.fronts};
       corner.value=o.obj.corner??'';splash.value=o.obj.splashback??'';
       tallDepth.value=o.obj.tall_depth??'';plinth.value=o.obj.plinth??'';board.value=o.obj.top_panel??'';lights.value=o.obj.under_lights?'on':'';handles.value=['channel','brass'].includes(o.obj.handles)?o.obj.handles:'';wood.value=o.obj.wood?'on':'';
       $('cabShape').value=sides.left&&sides.right?'both':sides.left?'left':sides.right?'right':o.obj.island?sides.back?'island2':'island':'';
