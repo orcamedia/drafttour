@@ -96,7 +96,11 @@ function findRooms(plan,labels=[]){
 // name and settings. Rooms that share an open space keep the line between them, and take in what nobody has. A
 // space of its own that no room stays with becomes a new room. taken: names used on other floors. shafts: boxes of
 // stairs and lifts; where one is in no room now, it stays out.
-function refindRooms(plan,taken=[],shafts=[]){
+function refindRooms(plan,taken=[],shafts=[],{partitions='auto',minimum}={}){
+  if(partitions==='ignore'){
+    const openings=new Set((plan.partitions||[]).flatMap(o=>doorsIn(o,plan).map(d=>d.i)));
+    plan={...plan,partitions:[],doors:(plan.doors||[]).filter((_,i)=>!openings.has(i))};
+  }
   const {piece,pieces,closed,nx,ny,at,ci,cj,cell,x0,y0,faces,outlineOf,hasDoor}=openSpaces(plan,
     p=>shafts.some(([a,b,c,d])=>p[0]>a-250&&p[0]<c+250&&p[1]>b-250&&p[1]<d+250)&&!plan.rooms.some(r=>inRoom(r,p)),60), old=plan.rooms;
   const owner=new Int32Array(nx*ny).fill(-1), sizes=old.map(()=>0), shared=old.map(()=>new Map());
@@ -118,7 +122,7 @@ function refindRooms(plan,taken=[],shafts=[]){
   const cover=pieces.map((_,id)=>shared.reduce((m,s,r)=>(s.get(id)||0)>(m<0?0:shared[m].get(id))?r:m,-1));
   const next=(k,go)=>{for(const n of [k+1,k-1,k+nx,k-nx]) if(n>=0&&n<nx*ny) go(n);};
   // A shower behind glass, with no door, stays part of the room it is in.
-  for(const [id,{start,count}] of pieces.entries()){
+  if(partitions==='auto') for(const [id,{start,count}] of pieces.entries()){
     const r=cover[id];
     if(home.includes(id)||r<0||home[r]<0||shared[r].get(id)<count/2) continue;
     const shape=outlineOf(id);
@@ -167,18 +171,21 @@ function refindRooms(plan,taken=[],shafts=[]){
     changed.push(room.name);
     return refitRoom(room,shape);
   });
-  const names=new Set([...taken,...old.map(r=>r.name)]);
+  let skipped=0;
+  const names=new Set([...taken,...old.map(r=>String(r.name))]);
   for(const [id,{count}] of pieces.entries()){
-    if(part.includes(id)||home.includes(id)||count*cell*cell<1e6) continue;
+    if(part.includes(id)||home.includes(id)||!count||minimum===undefined&&count*cell*cell<1e6) continue;
     const shape=outlineOf(id), from=cover[id]>=0&&shared[cover[id]].get(id)>=count/2?old[cover[id]]:null;
     if(!shape||!from&&!hasDoor(shape)) continue; // shut off and never part of a room: a shaft
+    // Imports and revisions retain the original grid threshold. In review, compare the area shown.
+    if(minimum!==undefined&&areaOf({shape})<minimum){skipped++;continue;}
     let n=1;
     while(names.has('Room '+n)) n++;
     names.add('Room '+n);added.push('Room '+n);
     rooms.push({name:'Room '+n,shape,...(from?.floor?{floor:from.floor}:{}),...(typeof from?.ceiling==='number'||from?.ceiling==='sky'?{ceiling:from.ceiling}:{}),
       ...Object.fromEntries(['balcony','railing_height'].filter(k=>from?.[k]!==undefined).map(k=>[k,from[k]]))});       // a balcony stays one
   }
-  return {rooms,changed,added,lost};
+  return {rooms,changed,added,lost,skipped};
 }
 // Whether a room already has this shape: every corner of one lies on the edge of the other. The sharp end of a room
 // beside a slanted wall is traced a little short, so its corners may be further off.
@@ -208,28 +215,112 @@ function refitRoom(before,shape){
 // Stairs and lifts that stand on a floor or come up through it.
 const shaftsAt=i=>[planAt(i),...(i?[planAt(i-1)]:[])].flatMap(l=>[...l.stairs||[],...l.lifts||[]]).map(o=>o.at).filter(at=>at?.length===4);
 // The rooms of the floor on screen as its walls are now.
-function roomsFound(level=plan){
+function roomsFound(level=plan,options){
   const others=(all.floors||[]).flatMap((f,i)=>i===floor?[]:f.rooms.map(r=>r.name));
-  return refindRooms(level,others,shaftsAt(floor));
+  return refindRooms(level,others,shaftsAt(floor),options);
 }
-// Takes them. Returns the names of the rooms left as they were, because of their ceiling.
-function takeRooms({rooms,added}){
-  const kept=[], before=plan.rooms;
-  plan.rooms=rooms;
-  before.forEach((room,i)=>{ // a ceiling open to the floor above may not fit the new shape
-    if(room!==rooms[i]&&room.ceiling!==undefined&&setCeiling(i,room.ceiling)){plan.rooms[i]=room;kept.push(room.name);}
+// Check ceilings against the proposed geometry before showing or applying it.
+function keepCeilings(rooms){
+  const kept=[];
+  plan.rooms.forEach((room,i)=>{
+    if(room!==rooms[i]&&room.ceiling!==undefined&&setCeiling(i,room.ceiling,rooms)){
+      rooms[i]=room;kept.push(room.name);
+    }
   });
+  return kept;
+}
+function takeRooms({rooms,added}){
+  const kept=keepCeilings(rooms);
+  plan.rooms=rooms;
   if(added.length&&all.tour?.length) all.tour=[...all.tour,...added];
   return kept;
 }
 function findRoomsAgain(){
-  const found=roomsFound(), {changed,added,lost}=found, list=names=>names.slice(0,4).join(', ')+(names.length>4?' and '+(names.length-4)+' more':'');
-  const missing=lost.length?' · left as they were, no space of their own found: '+list(lost):'';
-  if(!changed.length&&!added.length){$('hint').textContent='The rooms already match the walls'+missing;return;}
-  let kept=[];
-  edit(()=>{kept=takeRooms(found);selected='';});
-  const done=changed.filter(name=>!kept.includes(name));
-  $('hint').textContent=[done.length?'Changed: '+list(done):'',added.length?'New: '+list(added):'',kept.length?'Left as they were, because of their ceiling: '+list(kept):''].filter(Boolean).join(' · ')+missing;
+  const dialog=$('roomFinder'), map=$('roomMap'), choices=$('roomChoices'), apply=$('useRooms');
+  const minimum=$('roomMinimum'), partitions=$('roomPartitions'), notice=$('roomNotice'), target=plan;
+  const colors=['#176960','#36598d','#9a4926','#704182','#556623','#903454'];
+  const otherNames=(all.floors||[]).flatMap((f,i)=>i===floor?[]:f.rooms.map(r=>String(r.name))).concat(outsideNames());
+  const drafts=new Map();
+  let rows=[], found, kept;
+  minimum.value='1';partitions.value='auto';
+  function review(){
+    const chosen=rows.filter(r=>r.keep), names=new Set(otherNames);
+    let error=chosen.length?'':'Keep at least one room on this floor.';
+    for(const row of chosen){
+      const name=row.name.trim();
+      if(!name||names.has(name)){error='Use a unique name for each room across all floors.';break;}
+      names.add(name);
+    }
+    const removed=rows.filter(r=>!r.keep&&!r.isNew).map(r=>r.room.name);
+    const warnings=[];
+    if(removed.length) warnings.push('Removing '+removed.join(', ')+' also removes their tour stops and wall finishes.');
+    if(found.skipped) warnings.push('Below the minimum area: '+found.skipped+'.');
+    if(found.lost.length) warnings.push('No separate space found for '+found.lost.join(', ')+'. Original boundaries kept.');
+    if(kept.length) warnings.push('Original boundaries kept for ceiling clearance in '+kept.join(', ')+'.');
+    notice.textContent=error||warnings.join(' ')||'Only checked rooms will appear on this floor.';
+    apply.disabled=!!error;
+    $('roomCount').textContent=chosen.length+' room'+(chosen.length===1?'':'s')+' · '+chosen.reduce((n,r)=>n+r.area,0).toFixed(2)+' m²';
+    rows.forEach((r,i)=>map.children[i+1].setAttribute('opacity',r.keep?1:.18));
+  }
+  function detect(){
+    choices.replaceChildren();map.replaceChildren();apply.disabled=true;
+    if(!minimum.checkValidity()){
+      notice.textContent='Enter a minimum area from 0.1 to 100 m².';$('roomCount').textContent='';return;
+    }
+    found=roomsFound(plan,{minimum:minimum.valueAsNumber,partitions:partitions.value});
+    kept=keepCeilings(found.rooms);
+    const [a,b,c,d]=bounds(plan.outline), unit=Math.max(c-a,d-b)/360;
+    map.setAttribute('viewBox',[a-14*unit,b-14*unit,c-a+28*unit,d-b+28*unit].join(' '));
+    rows=found.rooms.map((room,i)=>{
+      const isNew=i>=plan.rooms.length, key=isNew?JSON.stringify(room.shape):i;
+      if(!drafts.has(key)) drafts.set(key,{keep:true,name:String(room.name)});
+      const row=drafts.get(key);
+      const status=isNew?'New':room===plan.rooms[i]?'Existing':'Changed';
+      return Object.assign(row,{room,isNew,status,area:areaOf(room),color:colors[i%colors.length]});
+    });
+    map.innerHTML='<polygon points="'+plan.outline.join(' ')+'" fill="var(--line)"/>'+rows.map(({room,color},i)=>{
+      const rings=roomRings(room), p=roomCentre(room);
+      const [x,y]=rings.some(r=>insideRing(r,p))?p:pointInside(rings[0],p);
+      return '<g fill="'+color+'">'+rings.map(r=>'<polygon points="'+r.join(' ')+'" stroke="var(--paper)" stroke-width="'+unit+'"/>').join('')+
+        '<g transform="translate('+x+' '+y+') scale('+unit+')"><circle r="11" fill="white"/><text text-anchor="middle" y="4" font-size="12" font-weight="bold">'+(i+1)+'</text></g></g>';
+    }).join('');
+    rows.forEach((row,i)=>{
+      const el=document.createElement('div');
+      el.className='foundRoom';
+      el.innerHTML='<input type="checkbox" aria-label="Keep room '+(i+1)+'"><b style="background:'+row.color+'">'+(i+1)+'</b>'+
+        '<input type="text" maxlength="60" aria-label="Room '+(i+1)+' name"><small>'+row.area.toFixed(2)+' m²<br>'+row.status+'</small>';
+      const [box,input]=el.querySelectorAll('input');
+      box.checked=row.keep;input.value=row.name;input.disabled=!row.keep;
+      box.onchange=()=>{row.keep=box.checked;input.disabled=!row.keep;review();};
+      input.oninput=()=>{row.name=input.value;review();};
+      choices.append(el);
+    });
+    review();
+  }
+  minimum.oninput=detect;partitions.onchange=detect;
+  $('cancelRooms').onclick=()=>dialog.close();
+  dialog.onkeydown=e=>e.stopPropagation();
+  apply.onclick=()=>{
+    if(apply.disabled||target!==plan)return;
+    const changed=[],added=[],removed=[],names=new Map();
+    rows.forEach(({room,isNew,keep,status,name})=>{
+      if(!keep){if(!isNew) removed.push(room.name);return;}
+      if(name.trim()!==String(room.name)) names.set(String(room.name),name.trim());
+      if(isNew) added.push(name.trim());
+      else if(status==='Changed'||names.has(String(room.name))) changed.push(name.trim());
+    });
+    dialog.close();
+    const changes=[['Changed',changed],['New',added],['Removed',removed]].filter(([,items])=>items.length)
+      .map(([label,items])=>label+': '+items.slice(0,4).join(', ')+(items.length>4?' and '+(items.length-4)+' more':''));
+    if(changes.length) edit(()=>{
+      takeRooms(found);
+      for(let i=rows.length-1;i>=0;i--) if(!rows[i].keep) removeRoom(i);
+      if(names.size) renameRooms(names);
+      selected='';
+    });
+    $('hint').textContent=changes.join(' · ')||(found.added.length||found.lost.length||kept.length||found.skipped?'No room changes applied':'The rooms already match the walls');
+  };
+  detect();dialog.showModal();dialog.scrollTop=0;
 }
 // Spaces holding more than one room name cut in two, again and again, each time along the shortest straight run
 // of the space across from one name to another. Names much smaller than the largest on the drawing, such as a

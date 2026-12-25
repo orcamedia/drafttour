@@ -81,6 +81,7 @@ function directFit(kind,[x,y],size){
 function directUI(){
   const kind=directTool?.kind;
   drawing.classList.toggle('directing',!!kind);
+  $('stage').classList.toggle('directing',!!kind);
   for(const k in DIRECT){
     $('direct-'+k).classList.toggle('active',kind===k);
     $('direct-'+k).setAttribute('aria-pressed',String(kind===k));
@@ -101,7 +102,7 @@ function startDirect(kind){
   if(floorsOpen) showLevels(false);
   if(libraryOpen) showFurniture(false);
   if(placing) togglePlacement(false);
-  if(layer!=='objects'||!canvas.hidden&&!walking) chooseLayer('objects');
+  if(layer!=='objects'||!canvas.hidden&&!walking&&!modelView()) chooseLayer('objects'); // the 3D model can be drawn in as well
   const hold=holdOf(directList(kind));
   lockedKinds[hold]=hiddenKinds[hold]=false; // what is drawn has to show
   directTool={kind,points:[],hover:null,floor};
@@ -116,9 +117,10 @@ function stopDirect(){
   draw();
 }
 function directPaint(){
-  const ink=$('directInk');
+  const inModel=modelView(), ink=$(inModel?'modelDirect':'directInk');
   if(!ink||!directTool) return;
-  const {kind,points,hover}=directTool, px=1/drawing.getScreenCTM().a, size=directSize(), line=kind==='wall'||kind==='partition';
+  const {kind,points,hover}=directTool, px=planPixel(), size=directSize(), line=kind==='wall'||kind==='partition';
+  if(inModel) $('modelDirectTop').innerHTML='';
   let svg='', hint=kind==='wall'?(points.length?'Tap the next corner · Enter, or a second tap on the last corner, ends the wall':'Tap where the wall starts'):
     kind==='partition'?(points.length?'Tap where the partition ends':'Tap where the partition starts'):'Point at a wall and tap to put the '+kind+' in it';
   if(line){
@@ -131,15 +133,17 @@ function directPaint(){
       svg+='<path stroke="#ae4800" stroke-width="'+2*px+'" d="M'+(x-10*px)+' '+y+'h'+20*px+'M'+x+' '+(y-10*px)+'v'+20*px+'"/>';
       if(last&&gapTo(last,hover.at)>=1){
         const [u,v]=middle([...last,...hover.at]), long=tenth(gapTo(last,hover.at));
-        svg+='<text x="'+u+'" y="'+(v-10*px)+'" text-anchor="middle" font-family="Menlo,monospace" font-size="'+13*px+'" fill="#6f4a37" stroke="white" stroke-width="'+4*px+'" paint-order="stroke">'+showLength(long)+'</text>';
+        svg+='<text x="'+u+'" y="'+(v-10*px)+'"'+(inModel&&Math.cos(angle)<0?' transform="rotate(180 '+u+' '+(v-14*px)+')"':'')+' text-anchor="middle" font-family="Menlo,monospace" font-size="'+13*px+'" fill="#6f4a37" stroke="white" stroke-width="'+4*px+'" paint-order="stroke">'+showLength(long)+'</text>';
         hint=long+' mm · '+hint;
       }
       if(hover.hit) hint=hover.hit+' · '+hint;
     }
   }else if(hover?.fit){
     const {obj,guides}=hover.fit;
-    svg+=snapGuides(guides)+(obj.at?'<rect x="'+obj.at[0]+'" y="'+obj.at[1]+'" width="'+(obj.at[2]-obj.at[0])+'" height="'+(obj.at[3]-obj.at[1])+'" fill="#ffb04799" stroke="#ae4800" stroke-width="'+2*px+'"/>':
-      '<line x1="'+obj.line[0]+'" y1="'+obj.line[1]+'" x2="'+obj.line[2]+'" y2="'+obj.line[3]+'" stroke="#ae4800" stroke-opacity=".7" stroke-width="120"/>');
+    const shape=obj.at?'<rect x="'+obj.at[0]+'" y="'+obj.at[1]+'" width="'+(obj.at[2]-obj.at[0])+'" height="'+(obj.at[3]-obj.at[1])+'" fill="#ffb04799" stroke="#ae4800" stroke-width="'+2*px+'"/>':
+      '<line x1="'+obj.line[0]+'" y1="'+obj.line[1]+'" x2="'+obj.line[2]+'" y2="'+obj.line[3]+'" stroke="#ae4800" stroke-opacity=".7" stroke-width="120"/>';
+    svg+=snapGuides(guides)+shape;
+    if(inModel) $('modelDirectTop').innerHTML=shape;       // on the wall as well as under it
     hint='Tap to put the '+kind+' here'+(kind==='door'&&obj.at?' · It opens to the side the pointer is on':'');
   }
   ink.innerHTML=svg;

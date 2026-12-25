@@ -14,10 +14,11 @@ function wallLightFields(a){
   const {usual,metals,shines,tones}=DATA.wallLights,words={around:'Up, down and behind',both:'Up and down'};
   const pick=(k,text,list)=>`<label>${text}<select id="wl-${k}">`+list.map(q=>`<option value="${q}"${q===(a[k]||usual[k])?' selected':''}>${words[q]||title(q)}</option>`).join('')+'</select></label>';
   return `<div class="row"><label>Length<input type="number" data-mm id="wl-height" value="${a.height??usual.height}" step="any"></label><label>Above the floor<input type="number" data-mm id="wl-above_floor" value="${a.above_floor??usual.above_floor}" step="any"></label></div>`+
-    pick('shine','Shines',shines)+'<div class="row">'+pick('metal','Metal',metals)+pick('tone','Light',tones)+'</div>';
+    pick('shine','Shines',shines)+'<div class="row">'+pick('metal','Metal',metals)+pick('tone','Light',tones)+'</div>'+lampSwitchField(a);
 }
 function wireWallLight(){
   if(!$('wl-height'))return;
+  wireLampSwitch('items',+selected.split('-')[1]);
   const {usual}=DATA.wallLights;
   const set=(k,v)=>edit(()=>{const a=current().obj;if(v===usual[k])delete a[k];else a[k]=v;});
   for(const k of ['metal','shine','tone'])$('wl-'+k).onchange=()=>set(k,$('wl-'+k).value);
