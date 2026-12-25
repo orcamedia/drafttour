@@ -767,7 +767,7 @@ draft: compare the two before using it.** Whatever could not be worked out is pr
   correct it, or remake a plan that cannot be imported.
 - It goes by layer and block names (English, and some German, French and Spanish). If it finds no walls, it lists the
   layers. Then say which is which: `--layer "XYZ=wall" --layer "ABC=door"`.
-- Walls are read from pairs of parallel lines, doors from their swing arcs, sliding doors from panels drawn beside, in or
+- Walls are read from pairs of parallel lines (lines between the two, such as brick and insulation, belong to the wall), doors from their swing arcs, sliding doors from panels drawn beside, in or
   along an opening (check these), windows from anything on a window layer.
 - Room numbers in the drawing are kept. In an open space, rooms end at partitions, and a gap up to 1.1 m counts as a doorway. Where there are
   none, the space is cut between the room names, so check where each one ends.
