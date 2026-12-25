@@ -274,6 +274,7 @@ function syncLevels(){
   $('removeLevel').hidden=!top||!floor;
   $('levelSettings').hidden=!all.floors;
   $('levelName').value=M.title;
+  $('mirrorEveryRow').hidden=models.length<2;
   $('levelHeight').value=levelRise(floor);
   $('stairTools').hidden=top;
   $('addAndDraw').hidden=!top;

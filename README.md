@@ -798,13 +798,27 @@ the right it takes what lies inside it, drawn to the left also what it touches. 
 Drag one of them, or use the arrow keys, to move them all. Doors and windows in a wall that moves go along. Rooms stay
 where they are: choose **Find rooms** afterwards. In the inspector, line them up on a side or on their middle, or space three
 or more evenly between the first and the last. **Rotate**, or R, turns them a quarter about their middle, each keeping its
-place among the others; four turns end where they began. A plain click selects one object again.
+place among the others; four turns end where they began. **Mirror ↔** and **Mirror ↕**, or Shift+H and Shift+V, turn them
+around to the other side of their middle. A plain click selects one object again.
+
+Mirroring changes hands, not only places: a door gets its hinge on the other side, a corner kitchen its short leg, and a
+corner sofa its long side. For the unit on the other side of a corridor, choose **Floors, stairs & lifts** and then **Left to
+right** or **Top to bottom** under Mirror. That turns around the whole floor: walls, rooms, doors, windows, furniture, stairs,
+lights, finishes, measurements and the tracing image. With several floors it does all of them about one line, so that stairs and
+lifts still meet; clear **Every floor together** for this floor only. `north` and the sun belong to the site and stay. Lamps,
+pictures and small appliances keep their own shape. Doing it twice gives the plan back, and so does one Undo.
+
+In the plan, `flipped: true` on an item with one `model` asks for its mirror image:
+
+```yaml
+      - {type: sofa, at: [1000, 1000, 3000, 2600], model: corner_sofa, flipped: true}
+```
 
 On a touch screen, choose **Select several** under the object list. Each tap then adds an object or takes it out, and a drag
 over open floor draws the box. Choose **Done selecting** to move them.
 
-A right-click on the plan opens a menu for what is under the pointer: Duplicate, Copy, Cut, Rotate and Delete on an object
-or on the selection, and Paste here, Select all and Fit plan on open floor. The arrow keys and Enter work in it, and Escape
+A right-click on the plan opens a menu for what is under the pointer: Duplicate, Copy, Cut, Rotate, Mirror and Delete on an
+object or on the selection, and Paste here, Select all, Mirror the floor and Fit plan on open floor. The arrow keys and Enter work in it, and Escape
 closes it.
 
 **Duplicate**, or Ctrl+D, puts a copy beside what is selected and selects the copy. Move the copy and duplicate again to

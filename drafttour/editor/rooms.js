@@ -50,7 +50,7 @@ function openSpaces(plan,shut=()=>false,reach=0){
     const {start}=pieces[id], si=start%nx, sj=(start-si)/nx, corners=traceCells((i,j)=>i>=0&&j>=0&&i<nx&&j<ny&&piece[at(i,j)]===id,si,sj,4*all);
     if(!corners) return null;
     const edge=corners.map(([i,j])=>[x0+(i-1)*cell,y0+(j-1)*cell]), to=faces.map((f,k)=>[...f,...extra[k]]), far=Math.max(reach,1.5*cell);
-    const shape=plan.walls.some(w=>!Array.isArray(w))?sloped(edge,...to,cell,far):onFaces(edge,...to,far);
+    const shape=plan.walls.some(w=>!Array.isArray(w))?slopedShape(edge,...to,cell,far):onFaces(edge,...to,far);
     return shape&&simpleRing(shape)?shape:null;
   };
   const hasDoor=shape=>{
@@ -315,7 +315,7 @@ function planWords(word){
 }
 // The traced edge of a space with walls at an angle. Runs of small steps become straight slopes, between the ends
 // of its longer level and upright sides, and those sides are moved onto the faces within reach.
-function sloped(ring,xs,ys,cell,reach){
+function slopedShape(ring,xs,ys,cell,reach){
   const n=ring.length, long=ring.map((p,i)=>gapTo(p,ring[(i+1)%n])>Math.max(cell*3,200)), fixed=ring.map((_,i)=>long[i]||long[(i+n-1)%n]);
   if(fixed.filter(Boolean).length<2) for(const v of [Math.min(...ring.map(p=>p[0])),Math.max(...ring.map(p=>p[0]))]) fixed[ring.findIndex(p=>p[0]===v)]=true;
   const first=fixed.indexOf(true), turned=ring.map((_,i)=>(i+first)%n), out=[];

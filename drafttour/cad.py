@@ -169,7 +169,7 @@ def draw(m, out, stem, scale=None):
     for i in m.items:
         if i.added:
             continue
-        name = f'{i.type}_{i.w:g}x{i.l:g}' + (f'_{i.opts["seats"]}' if 'seats' in i.opts else '') + ('_ends' if i.opts.get('ends') else '') + (f'_m_{i.model}' if i.model in LIBRARY else named(i.opts, 'units')) + named(i.opts, 'above')     # dxf.py reads these names back
+        name = f'{i.type}_{i.w:g}x{i.l:g}' + (f'_{i.opts["seats"]}' if 'seats' in i.opts else '') + ('_ends' if i.opts.get('ends') else '') + (f'_m_{i.model}' + ('_flipped' if i.opts.get('flipped') else '') if i.model in LIBRARY else named(i.opts, 'units')) + named(i.opts, 'above')     # dxf.py reads these names back
         if i.type == 'shower' and not i.model: name += showers.mark(i.opts)
         note = cabinets.note(i.opts) if cabinets.joined(i.opts) else ''
         if note: name = f'{i.type}_{i.w:g}x{i.l:g}_J{hashlib.sha256(note.encode()).hexdigest()[:8]}'
