@@ -1,6 +1,7 @@
 """Run with python -m unittest discover -s tests -p editor_browser.py."""
 import base64
 import copy
+from contextlib import contextmanager
 import hashlib
 import io
 import json
@@ -629,8 +630,12 @@ class EditorBrowser(unittest.TestCase):
                     page.wait_for_function('__view.person().pace===0')
                     page.evaluate('__view.stand(3000,5500);__view.face(3000,150,0)')   # their back to the wall
                     page.wait_for_function('!__view.person().shown')
+                    stored = lambda: page.evaluate("localStorage.getItem('drafttour-person')")
+                    self.assertEqual(stored(), 'on')
                     page.reload()                                                       # the browser remembers them
+                    if stored() is None: page.reload()                                  # in a new profile Chromium can show a page empty storage once, and what was kept the next time: seen on Windows
                     page.evaluate('window.tourReady')
+                    self.assertEqual(stored(), 'on')
                     self.assertTrue(page.is_checked('#tPerson') and person()['on'])
                     page.uncheck('#tPerson')
                     self.assertFalse(person()['on'])
@@ -717,8 +722,11 @@ class EditorBrowser(unittest.TestCase):
             change('#winSill', '2390')
             expect(page.locator('#openingWrong')).to_contain_text('less than 100')
             change('#winSill', '500')
+            change('#winSill', '-50'); expect(page.locator('#hint')).to_have_text('The sill cannot be below the floor'); self.assertEqual(window()['sill'], 500)
+            change('#winHead', '400'); expect(page.locator('#hint')).to_have_text('The top has to be above the sill at 500 mm'); self.assertEqual(window()['head'], 2400)
             page.evaluate("selected='doors-0';refresh()")
             page.select_option('#doorPanels', '4'); page.select_option('#doorTracks', '2'); page.select_option('#doorGlass', 'tinted'); change('#doorHigh', '2100')
+            change('#doorHigh', '9000'); expect(page.locator('#hint')).to_have_text('The height must be from 1800 mm to the ceiling at 2900 mm')      # refused at once, not when the plan is saved
             self.assertEqual(page.evaluate("(({at,id,...o})=>o)(plan.doors[0])"), dict(swing='up', hinge='left', slide='panel', panels=4, tracks=2, glass='tinted'))
             page.evaluate("selected='doors-2';refresh()")
             page.select_option('#doorGlass', 'wood')
@@ -963,6 +971,119 @@ class EditorBrowser(unittest.TestCase):
                 phone.close()
             self.assertEqual(errors, [])
             browser.close()
+
+    @contextmanager
+    def tour_of(self, plan, query='?renderer=webgl', script=None):
+        """The tour of a plan, open in a browser. Nothing in it may fail."""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html, errors = Path(folder) / 'tour.html', []
+            web.write(plan, html)
+            browser = launch(runtime, drawn=True)
+            page = browser.new_page(viewport=dict(width=900, height=600))
+            page.set_default_timeout(20000)
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            if script: page.add_init_script(script)
+            page.goto(html.as_uri() + query)
+            page.wait_for_function("window.__kit && document.getElementById('say').hidden")
+            yield page
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_a_turned_phone_shows_the_whole_plan(self):
+        """Turned from wide to upright and back, the tour shows as much as before, also after zooming in."""
+        with self.tour_of(model.load(Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml')) as page:
+            # How far the corners of the plan reach from the middle of the picture: 1 is its edge.
+            reach = lambda: page.evaluate("""async()=>{
+                const far=()=>{const b=document.getElementById('c').getBoundingClientRect();return Math.max(...PLAN.floors[0].outline.map(([x,y])=>{const p=__view.proj(x,y);return Math.max(Math.abs(p[0]/b.width*2-1),Math.abs(p[1]/b.height*2-1));}));};
+                for(let was=far(),same=0,n=0;same<8&&n<400;n++){await new Promise(requestAnimationFrame);const now=far();same=Math.abs(now-was)<1e-6?same+1:0;was=now;}      // until the view stands still
+                return far();}""")
+            def turn(w, h):
+                page.set_viewport_size(dict(width=w, height=h)); page.wait_for_function('w=>Math.abs(document.getElementById("c").getBoundingClientRect().width-w)<w*.5', arg=w)
+                return reach()
+            for button in (None, '#mPlan'):
+                if button: page.click(button)
+                wide = turn(844, 390); self.assertLess(wide, 1)
+                self.assertLess(turn(390, 844), 1)
+                self.assertAlmostEqual(turn(844, 390), wide, 2)
+            box = page.locator('#c').bounding_box(); page.mouse.move(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
+            page.mouse.wheel(0, -300); near = reach(); self.assertGreater(near, wide * 1.1)
+            turn(390, 844); self.assertAlmostEqual(turn(844, 390), near, 2)          # a closer look stays one
+
+    def test_tour_with_many_dimensions(self):
+        """Every label is on a picture that any graphics card takes."""
+        src = Path(__file__).resolve().parents[1] / 'examples/room.yaml'
+        shell = [[0, 0], [8000, 0], [8000, 6000], [0, 6000]]
+        walls = [[0, 0, 8000, 150], [0, 5850, 8000, 6000], [0, 150, 150, 5850], [7850, 150, 8000, 5850]]
+        room = lambda n: dict(outline=shell, rooms=[dict(name=n, rects=[[150, 150, 7850, 5850]])])
+        dims = dict(name='Dimensions', walls=walls, **room('Room'), dimensions=[dict(across=[0, 8000], mm=8000, line=-300 - 100 * i) for i in range(140)])
+        script = """{const make=document.createElement;window.sheets=[];document.createElement=function(...a){const e=make.apply(this,a);if(a[0]==='canvas')sheets.push(e);return e};
+            const put=CanvasRenderingContext2D.prototype.fillText;window.labels=[];CanvasRenderingContext2D.prototype.fillText=function(t,x,y){const p=new DOMPoint(x,y).matrixTransform(this.getTransform());labels.push([this.canvas.width,this.canvas.height,p.x,p.y]);return put.call(this,t,x,y)}}"""
+        with self.tour_of(model.parse(dims, src), script=script) as page:
+            self.assertLessEqual(page.evaluate('Math.max(...sheets.flatMap(c=>[c.width,c.height]))'), 4096)
+            labels = page.evaluate('labels.filter(q=>q[0]>=1024)')
+            self.assertGreaterEqual(len({(x, y) for _, _, x, y in labels}), 280)
+            self.assertTrue(all(0 < x < w and 0 < y < h for w, h, x, y in labels))
+
+    def test_the_graphics_card_comes_back(self):
+        """The tour is then as bright as before."""
+        starter = model.load(Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml')
+        light = """()=>new Promise(ok=>{__view.stand(...PLAN.start.at);requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
+            const c=document.createElement('canvas');c.width=c.height=16;const g=c.getContext('2d');__view.roomPhoto(0).then(src=>{const i=new Image();i.onload=()=>{g.drawImage(i,0,0,16,16);ok(g.getImageData(0,0,16,16).data.reduce((a,b)=>a+b)/1024)};i.src=src})})))})"""
+        with self.tour_of(starter) as page:
+            before = page.evaluate(light)
+            page.evaluate("window.card=__view.canvas().getContext('webgl2').getExtension('WEBGL_lose_context');card.loseContext()")
+            expect(page.locator('#say')).to_contain_text('Waiting for it')
+            page.evaluate('card.restoreContext()')
+            expect(page.locator('#say')).to_be_hidden()
+            self.assertAlmostEqual(page.evaluate(light), before, delta=2)
+
+    def test_the_graphics_card_is_lost_and_a_door_from_the_keyboard(self):
+        """The tour offers to load again, and opens at the same place. There the E key opens a door."""
+        starter = model.load(Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml')
+        with self.tour_of(starter, '') as page:
+            page.click('#mWalk')
+            page.evaluate("()=>{__view.stand(4300,3400);__view.face(6000,3400)}")
+            place = page.evaluate('__kit.at()')
+            page.evaluate("__view.canvas().getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()")
+            page.click('#again')
+            page.wait_for_function("!document.body.classList.contains('dead') && window.__kit && document.getElementById('say').textContent.startsWith('Drag')")
+            self.assertEqual((page.evaluate('__view.mode()'), page.evaluate('__kit.at()')), ('walk', place))
+            # a door opens and closes from the keyboard
+            page.evaluate("""()=>{const d=PLAN.floors[0].doors.find(d=>d.leaves.length&&!d.pose),[a,b,c,e]=d.hole,x=(a+c)/2,y=(b+e)/2;__view.stand(...(d.v?[x-900,y]:[x,y-900]));__view.face(x,y)}""")
+            start = page.evaluate('__kit.at()')
+            page.keyboard.down('w')
+            expect(page.locator('#say')).to_have_text('Tap the door or press E to open it.', timeout=20000)
+            page.keyboard.press('e')
+            page.wait_for_function('([x,y])=>Math.hypot(__kit.at()[0]-x,__kit.at()[1]-y)>1100', arg=start)      # through the opening
+            page.keyboard.up('w')
+
+    def test_nothing_pressed_in_a_lift_leaves_the_visitor_in_a_wall(self):
+        src = Path(__file__).resolve().parents[1] / 'examples/room.yaml'
+        shell = [[0, 0], [8000, 0], [8000, 6000], [0, 6000]]
+        walls = [[0, 0, 8000, 150], [0, 5850, 8000, 6000], [0, 150, 150, 5850], [7850, 150, 8000, 5850]]
+        room = lambda n: dict(outline=shell, rooms=[dict(name=n, rects=[[150, 150, 7850, 5850]])])
+        tower = dict(name='Tower', start=dict(at=[2000, 3000]), floors=[
+            dict(name='Low', **room('Low room'), walls=walls, lifts=[dict(at=[6000, 2000, 7800, 3700], door='left')]),
+            dict(name='High', **room('High room'), walls=walls + [[3000, 150, 5000, 5000]])])
+        with self.tour_of(model.parse(tower, src)) as page:
+            page.click('#mWalk')
+            ride = """()=>{const l=PLAN.floors[0].lifts[0];__view.stand(...l.inside);__view.face(...l.front)}"""
+            def go():
+                page.evaluate(ride)
+                page.click('#lift button:has-text("High")')
+                page.wait_for_function("/Going up/.test(document.getElementById('say').textContent)")
+            go()
+            page.evaluate("()=>{const m=document.getElementById('map'),p=new DOMPoint(4000,2000).matrixTransform(m.getScreenCTM());m.dispatchEvent(new MouseEvent('click',{clientX:p.x,clientY:p.y,bubbles:true}))}")
+            page.wait_for_timeout(2500)
+            self.assertEqual(page.evaluate('[__kit.floor(),__kit.free()]'), [0, True])
+            go()
+            page.evaluate("()=>{__view.face(4000,3000,-.5)}")
+            self.assertEqual(page.evaluate('document.elementFromPoint(450,250).id'), 'c')
+            page.mouse.click(450, 250)
+            page.wait_for_function('__kit.floor()===1')
+            for _ in range(30):
+                page.wait_for_timeout(80)
+                self.assertTrue(page.evaluate('__kit.free()'))
 
     def test_low_walls(self):
         """Low walls lowers the walls of the tour and leaves the furniture, the window and the curtains as tall as they are, with either way of drawing."""
@@ -3900,7 +4021,7 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(page.evaluate('planYaml()'), before)
             # a DXF has the walls alone, with a gap at each opening. A smaller building: rooms with no space left go, the tour starts inside,
             # a door with wall now drawn through it goes, and what stood out there is selected
-            page.evaluate("()=>{edit(()=>{all.start={at:[6500,4000],look:[6500,3000]};});}")
+            page.evaluate("()=>{edit(()=>{all.start={at:[6500,4000],look:[6500,3000]};plan.wall_finishes=['Bathroom','Living room'].map(room=>({room,kind:'paint',color:'#aabbcc'}));});}")
             smaller = [[0, 0, 800, 150], [2000, 0, 5000, 150], [0, 5850, 1120, 6000], [2880, 5850, 5000, 6000], [0, 150, 150, 2000], [0, 4400, 150, 5850], [4900, 150, 5000, 5850]]
             said = drawn('smaller.dxf', smaller, width=5000, height=6000)
             self.assertEqual(said, 'Updated from smaller.dxf · walls: 2 kept, 2 new, 4 removed · doors: 1 kept, 2 removed · windows: 2 kept, 2 removed · rooms removed, outside the new drawing: Bathroom, Bedroom · '
@@ -3910,6 +4031,7 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual([draft['walls'][2:], draft['doors'], draft['windows'], draft['partitions']],
                              [[[0, 0, 5000, 150], [0, 5850, 5000, 6000]], raw['doors'][2:], raw['windows'][:2], raw['partitions']])   # each wall runs through its openings again
             self.assertTrue(150 < draft['start']['at'][0] < 4900)
+            self.assertEqual(page.evaluate('plan.wall_finishes.map(f=>f.room)'), ['Living room'])          # a new room called Bathroom does not get the paint of the old one
             page.click('#undo')
             page.click('#undo')
             # some drawings draw their walls through the windows: those stay, to be checked
@@ -6455,6 +6577,68 @@ class EditorBrowser(unittest.TestCase):
             page.click('#undo'); self.assertEqual(text(), first)
             page.click('#plan'); self.assertFalse(page.locator('#modelInk').is_visible())
             self.assertEqual(errors, [])
+            browser.close()
+
+    def test_several_things_and_window_glass_in_3d(self):
+        """In the 3D model a window is selected by its glass, and things selected together move together."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html, errors = Path(folder) / 'editor.html', []
+            editor.write(model.load(root / 'projects/_starter/plan.yaml'), html)
+            browser = launch(runtime)
+            page = browser.new_page(viewport=dict(width=1440, height=900))
+            page.on('pageerror', lambda e: errors.append(str(e)))
+            page.set_content(html.read_text(encoding='utf-8'))
+            page.set_default_timeout(15000)
+            text = lambda: page.evaluate('yaml()')
+            at = lambda *n: page.evaluate('n=>n.map(i=>plan.items[i].at)', list(n))
+            state = lambda: page.evaluate('[selected,picked]')
+            spot = lambda p: page.evaluate("""([x,y,z])=>{const r=canvas.getBoundingClientRect(),c=cutawayCamera(r.width/r.height);c.updateMatrixWorld();
+                const q=new THREE.Vector3(x/1000,z/1000,y/1000).project(c);return [r.left+(1+q.x)*r.width/2,r.top+(1-q.y)*r.height/2];}""", p)
+
+            def drag(a, b):
+                page.mouse.move(*a); page.mouse.down()
+                page.mouse.move((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); page.mouse.move(*b); page.mouse.up()
+            page.click('#preview')
+            first = text()
+            # A place in the middle of a pane, off the frame, with nothing but floor, wall or air behind it.
+            panes = page.evaluate("""records().filter(o=>o.key==='windows').map(o=>{const b=thingBox(o),m=[0,1].map(k=>(b.ring[0][k]+b.ring[2][k])/2);
+                return {id:o.id,at:[...m,b.z0+(b.z1-b.z0)*.6]};})""")
+            self.assertTrue(panes)
+            chosen = []
+            for pane in panes:
+                page.mouse.click(*spot(pane['at'])); chosen.append(state()[0])
+                page.evaluate("selected='';refresh()")
+            self.assertEqual(chosen, [p['id'] for p in panes])
+            page.evaluate("setHold('openings','lock')")                  # clicks pass over what is locked
+            page.mouse.click(*spot(panes[0]['at'])); self.assertEqual(state()[0], '')
+            page.evaluate("setHold('openings','lock')")
+            # What is seen through the glass is taken itself: a point of the sofa, looked at through a pane put in the way.
+            seen = page.evaluate("""()=>{const o=records().find(o=>o.id==='items-0'),z=thingBox(o).z1,p=[o.x+o.w/2,o.y+o.h/2,z],r=canvas.getBoundingClientRect(),c=cutawayCamera(r.width/r.height);
+                c.updateMatrixWorld();const q=new THREE.Vector3(p[0]/1000,z/1000,p[1]/1000).project(c),e={clientX:r.left+(1+q.x)*r.width/2,clientY:r.top+(1-q.y)*r.height/2},ray=modelRay(e).ray;
+                const k=(1.5-ray.origin.y)/ray.direction.y,m=ray.origin.clone().addScaledVector(ray.direction,k),x=m.x*1000,y=m.z*1000,kept=plan.windows;
+                plan.windows=[{at:[x-600,y-50,x+600,y+50],sill:900,head:2100}];
+                const through=paneAt(ray,Infinity)?.o.id,got=modelAt(e)?.o.id;plan.windows=kept;return [through,got];}""")
+            self.assertEqual(seen, ['windows-0', 'items-0'])
+            self.assertEqual(text(), first)
+
+            page.uncheck('#magnet')
+            page.evaluate("pick(['items-0','items-2'],'items-2');refresh()")
+            expect(page.locator('#modelInk path[fill="#b98a6c"]')).to_have_count(2); expect(page.locator('#modelInk [data-lift]')).to_have_count(0)
+            middle = lambda i: page.evaluate("i=>{const o=records().find(o=>o.id==='items-'+i);return [o.x+o.w/2,o.y+o.h/2,thingBox(o).z1];}", i)
+            sofa, was = middle(0), at(0, 2)
+            drag(spot(sofa), spot([sofa[0] + 200, sofa[1] + 100, sofa[2]]))
+            self.assertEqual(at(0, 2), [[a + 200, b + 100, c + 200, d + 100] for a, b, c, d in was])
+            self.assertEqual(state(), ['items-0', ['items-0', 'items-2']])
+            page.click('#undo'); self.assertEqual(text(), first); self.assertEqual(state()[1], ['items-0', 'items-2'])
+            page.mouse.move(*spot(sofa)); page.mouse.down(); page.mouse.move(*spot([sofa[0] + 300, sofa[1], sofa[2]]))
+            self.assertNotEqual(text(), first)
+            page.evaluate("canvas.dispatchEvent(new PointerEvent('pointercancel',{pointerId:drag.id}))"); page.mouse.up()
+            self.assertEqual(text(), first)                              # let go of by the system: both go back
+            page.mouse.click(*spot(sofa))                                # a plain click on one of them selects it alone
+            self.assertEqual(state(), ['items-0', []])
+            expect(page.locator('#hint')).to_contain_text('Drag it to move it')
+            self.assertEqual(text(), first); self.assertEqual(errors, [])
             browser.close()
 
     def test_wall_drawings(self):

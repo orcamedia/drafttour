@@ -174,7 +174,7 @@ nobody's way. `single_bed` and `double_bed` are older and as large as their cove
 place those by their middle, `at: [x, d]`. When a bed does not fit its place, the build names the one that does.
 
 `type` decides the symbol on the drawing; `chair` always needs a model. For a table or bar with separate seats, give it
-`seats: 0`. A desk without a model has a monitor on it; `computer: laptop` puts an open laptop there instead.
+`seats: 0`. The most is 100. A desk without a model has a monitor on it; `computer: laptop` puts an open laptop there instead.
 `drawers: left` or `drawers: right` puts three drawers under that end of the desk, as the person sitting at it sees
 it, in place of the legs there. `lamp: false` leaves the lamp off the desk.
 
@@ -289,7 +289,7 @@ both when you drop one on a worktop, a table or a shelf. `water_dispenser` stand
 |---|---|
 | `base_unit` | `width` 150 to 1200, `doors` 1 to 4, each 100 or wider, `drawers` 1 or 2 side by side above the doors |
 | `drawer_unit` | `width` 150 to 1200, `drawers` 1 to 5 |
-| `wall_unit` | `width` 150 to 1200, `doors` 1 to 4, `height` 300 to 1500, from 1500 above the floor, `niche` 100 to 600: open below the doors, as a part of the height |
+| `wall_unit` | `width` 150 to 1200, `doors` 1 to 4, `height` 300 to 1500, `start` 1000 to 2400: where it starts above the floor, normally 1500, `niche` 100 to 600: open below the doors, as a part of the height |
 | `tall_unit` | `width` 150 to 1200, `doors` 1 to 4, `height` 1800 to 3600 |
 | `tall_oven`, `fridge` | `width`, `height`: from its own height up, the rest becomes a cupboard |
 | `filler`, `side_panel`, `wall_filler` | Plain boards, `width` 10 to 150: a strip in the base run, a full-height board (`height` 1800 to 3600), and a strip in `above` (`height` 300 to 1500) |
@@ -396,9 +396,10 @@ splashback, and a sink or hob cannot be at the back when there is a bar. Add sto
 | `wood` | `true` gives the fronts and sides a wood grain, in the colours of `fronts`. Photo renders show the colour without the grain |
 | `plinth` | How high the plinth is, 60 to 200. Normally 100. The worktop stays at 900 |
 | `under_lights` | `true` for a strip of light under every wall cabinet. It lights the worktop in realistic light (`--bake`) and in photo renders, as bright as the plan's lamps. In the simple live light it only glows |
+| `wall_start` | Where the wall cabinets and the cooker hood start above the floor, 1000 to 2400. Normally 1500. One unit can have a `start` of its own, such as a higher hood. Their tops move with them, so change each `height` as well to keep the tops in line |
 | `top_panel` | A board this high on top of the wall and tall cabinets, 10 to 400, to close the space up to the ceiling |
 
-See the [plain kitchen](examples/plain-kitchen.yaml), and the [framed kitchen](examples/framed-kitchen.yaml) with framed glass, a niche, side panels and a board above.
+See the [plain kitchen](examples/plain-kitchen.yaml), and the [framed kitchen](examples/framed-kitchen.yaml) with framed glass, a niche, side panels and a board above. In the [kitchen with lower wall cabinets](examples/wall-cabinets.yaml) the hood starts higher than the rest.
 
 **The cabinet list.** Every build of a plan with such a run also makes a list of its cabinets, as an A3 sheet and as a spreadsheet. Each has
 a mark: B for base, W for wall, T for tall, P for a board and A for an appliance. Sizes are what is drawn, after any stretching. Heights
@@ -700,7 +701,7 @@ change the sharpness in a VR headset.
 
 ## Doors in the tour
 
-In **Walk inside**, doors start closed. With `doors_open: true` in the plan they start open, except those of a lift. Tap a door to open or close it. Tapping the floor, **Go to a room**, and **Play tour** open the doors on the way. From outside, doors stay open so the rooms can be seen.
+In **Walk inside**, doors start closed. With `doors_open: true` in the plan they start open, except those of a lift. Tap a door to open or close it, or press **E** in front of it. Tapping the floor, **Go to a room**, and **Play tour** open the doors on the way. From outside, doors stay open so the rooms can be seen.
 In VR, aim at a visible door and release the trigger to toggle it. Open doors before
 teleporting through them. Leave room beside the opening for the parked leaves.
 Moving doors update live shadows. Baked lighting retains the open-door lighting.
@@ -798,9 +799,11 @@ Open `projects/_starter/output/editor.html` in a modern browser. Everything runs
 Drag furniture, walls, windows and doors, or use the object list and enter exact positions and sizes in mm.
 Drag empty space to pan. Use the arrow keys with the workspace focused to move a selected object by the
 chosen increment. Hold Shift for 1 mm steps. Escape cancels a drag or clears the selection.
-Use **3D model** to orbit the cutaway with door openings and low walls. Click furniture, a door or a window there to select it.
+Use **3D model** to orbit the cutaway with door openings and low walls. Click furniture, a door or a window there to select it;
+through a window's glass you can click what stands behind it, and anywhere else the glass selects the window.
 Drag the selected thing to move it over the floor, with the same snapping as on the plan, and drag the arrow above it to change its
-height: it takes the top of what is under it. A drag of anything else turns the model. The arrow keys move it the way you see it.
+height: it takes the top of what is under it. Things selected together on
+the plan move together. A drag of anything else turns the model. The arrow keys move the selection the way you see it.
 The cutaway leaves the ceiling open to show how sunlight moves across the floor.
 
 The editor is laid out like a drawing program, around the plan:
@@ -1336,7 +1339,10 @@ them against a wall.
 choose each base and what hangs above it, and use the arrows to move units with their matching wall fittings.
 Give each unit its own width, and its number of doors or drawers, or leave that empty to follow the width.
 The front view updates as you work. Add up to 12 units. Tall units leave no room for a wall cabinet.
-The vanity uses the library sink and an arched mirror. Upper fittings start 1500 mm above the floor.
+The vanity uses the library sink and an arched mirror.
+
+**Wall units start at** sets how high the upper row starts above the floor, 1500 mm when you leave it empty. Tick **Set it for each unit** for one
+that starts higher or lower, such as the hood. The tops stay in one line, so the wall cabinets get taller or shorter.
 
 **Top of the cabinets** is one line for all wall and tall cabinets, and **Up to the ceiling** closes the gap above them.
 **Fridge + cupboards** builds the fridge in up to that line. The hobs, the black fridges, glass doors, open shelves and the slim
@@ -1866,7 +1872,7 @@ from disk do not save by themselves, and the browser still warns before you leav
 - Comments stay with every setting you did not change. Comments inside a changed list, such as `walls`, are lost. In a plan
   with several floors, `floors` counts as one setting.
 - The version before each save goes into `backups/` in the project folder. The first one and the last 20 are kept. While
-  Studio saves by itself, one version every ten minutes goes there, and always the last one you saved yourself.
+  Studio saves by itself, one version every ten minutes goes there, and so does the last one you saved yourself, until 20 newer ones have followed.
   **Earlier versions**, under **Project** in the panel, lists them with the time, a small picture and what is different now.
   **Go back to this** makes one the plan again, and the plan you had goes into the list, so you can return to it.
 - If `plan.yaml` was changed elsewhere in the meantime, Studio asks before replacing it.
@@ -1905,7 +1911,7 @@ live tour after redeployment, but earlier commits remain in repository history.
 ### Drop in a PDF, image, DXF or DWG
 
 Open any generated editor and drop a file onto the page or choose **Import**. Files stay on
-your device. The browser accepts one file at a time up to 16 MB. Check the preview and choose
+your device, or go to your [team's server](#run-it-for-your-team) if that is where Studio runs. The browser accepts one file at a time up to 16 MB. Check the preview and choose
 **New draft** for a rectangular footprint with one room or **Current floor** to keep your layout.
 A new draft is as large as the walls that were found. Make an L-shaped building with **Add step** under **Footprint**.
 You can undo the import. Choose **Save** in Studio, or **Export YAML** in an editor opened from disk, to keep your changes.
@@ -2008,7 +2014,7 @@ choose **New draft**. A drawing with all its layers at once makes a new plan and
   blocks are read together, by the same importer as `--dxf`. Check the preview and the list under it. If a layer was
   read wrongly, open **Layers in this drawing** and choose what it holds. The result is a new draft with the drawing underneath;
   **Undo** brings the earlier plan back. Furniture drawn as loose lines is not placed, but stays visible in the tracing image.
-  The limits under [Start from a CAD drawing](#start-from-a-cad-drawing-dxf) apply here too. Nothing is saved in the project until you choose **Save**.
+  The limits under [Start from a CAD drawing](#start-from-a-cad-drawing-dxf) apply here too. Studio saves the new draft like any other change: by itself, or when you choose **Save** if **Save automatically** is off.
 - **DXF, walls from one layer**. The only choice in an editor opened from disk. Choose the wall layer, confirm the drawing units and set the centreline thickness.
   The browser reads straight model-space LINE and LWPOLYLINE entities. Select **Fill orthogonal
   outlines** for closed wall profiles such as the exported A-WALL layer. Coordinates start at
@@ -2066,8 +2072,8 @@ The scale is the largest at which every wall fits, or the one you choose. The dr
 before you save, so make it again after a change. Kitchens and fitted cabinets have sheets of their own with every cabinet,
 which **Build files** makes. Wall drawings need Studio.
 
-The inspector has **Above the floor** for every piece that can be raised, in every view. The wall units of a cabinet run hang 1500 mm
-above the floor of the run, so they only move with the whole run. A curved wall has no such view.
+The inspector has **Above the floor** for every piece that can be raised, in every view. The wall units of a cabinet run are a part
+of it: set where they start with **Edit cabinetry**. A curved wall has no such view.
 
 ### Edit room boundaries and dimensions
 
@@ -2198,6 +2204,7 @@ editor loses its WebGPU device during a session, it rebuilds the preview in WebG
 without reloading the plan or resetting the camera. Tours with
 baked lighting use WebGL 2 for their custom shaders, as do tours on devices that
 support immersive VR. The Three.js r180 bundle travels inside the HTML and works offline.
+If a tour loses the graphics card, it waits for it or offers to load again at the same place.
 
 For troubleshooting, append `?renderer=webgl` to the page URL to force WebGL 2.
 Inspect the 3D canvas's `data-renderer` attribute to see which backend started.
@@ -2361,7 +2368,8 @@ The normal tour is only for viewing. To collect comments and a sign-off, build a
    ticks in the browser, under the name of the plan, until you choose **Clear**. They are not written into the plan.
 
 Comments stay in the client's own browser until they are downloaded. Nothing is sent by itself. An approval belongs to the
-plan it was given for: after a change to the plan, the page says that it was for an earlier version.
+plan it was given for: after a change to the plan, its notes, your firm's details or a 3D model in it, the page says that
+it was for an earlier version.
 
 The review page is not protected: anyone who has the file or its link can see the plan and write comments. If that matters,
 host it behind a password. The name is what the client typed, not a checked identity or a legal signature.

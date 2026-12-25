@@ -120,7 +120,8 @@ The same with a side on the left, against the bottom wall of the page. The side 
 - **Sides:** `left` is listed towards the corner, so its last unit stands at the corner. `right` starts at the corner. Each has its own `model` and `above`. Neither the corner nor its worktop is a unit: leave them out.
 - **Corners:** along each wall a corner takes the `depth` of the cabinets on the other wall plus 50; `tall_depth` does not count. An L with 1850 of units and a side of the normal depth needs 650 + 1850 = 2500 along the back wall. Set `corner` only when the drawing shows a wider one. It is then the same for every corner and along both walls.
 - **Depth:** `depth`, `tall_depth` and `corner` are for a kitchen with a side. A straight run is as deep as its `at`, normally 600.
-- **Up to the ceiling:** wall cabinets start at 1500, so their `height` is the ceiling minus 1500, at most 1500. With a `top_panel`, take that off as well. Tall units, ovens and fridges get the height of the ceiling itself. The rest above an oven or a fridge becomes a cupboard.
+- **Up to the ceiling:** wall cabinets start at 1500, or at `wall_start`, so their `height` is the ceiling minus that, at most 1500. With a `top_panel`, take that off as well. Tall units, ovens and fridges get the height of the ceiling itself. The rest above an oven or a fridge becomes a cupboard.
+- **Start of the wall cabinets:** `wall_start: 1400` for the whole kitchen, 1000 to 2400, when the drawing shows another height than 1500. One unit in `above` can have a `start` of its own, such as a hood at 1650. The top of a unit is its start plus its `height`, 720 when left out: give each a `height` that keeps the tops in line.
 - **Above:** put a gap over tall units, and over a window. A side with `overhang` cannot have `above`. A wall cabinet that reaches a corner is carried on into it, over the corner of the worktop. To keep that corner open, put a gap at that end of `above`: `0` when the cabinets above are as wide as the units below.
 - **Hob:** `with: gas_hob` or `induction_hob` needs a `base_unit` or `drawer_unit` of 500 or wider. `oven_unit` is low, with an oven and an induction hob on top. `tall_oven` is the tower, always with a microwave above the oven. Put the `hood` in the wall unit straight above, with the same width.
 - **Colours:** `fronts` colours this kitchen only. Take the colours from the drawing or a photo in even light, not from a part in shadow. Without `fronts` it follows the plan's `palette`.
@@ -156,7 +157,7 @@ An island is an item of its own. `at` is around its whole worktop, and `face` is
 Say which of these the drawing has, and what you used instead:
 
 - a gas hob above an oven
-- a worktop that is not at 900, wall cabinets that do not start at 1500, a different wall cabinet depth
+- a worktop that is not at 900, a different wall cabinet depth
 - corners that differ in size when `corner` is set, or that are not square
 - an overhang at the ends of an island, or a bar at its end
 

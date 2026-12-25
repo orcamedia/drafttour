@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -71,7 +72,10 @@ class ReviewPage(unittest.TestCase):
     def test_version_follows_the_plan(self):
         version = lambda: re.search(r'const REVIEW=\{"version": "(\w+)"\};', self.page(review=True))[1]
         a = version(); self.assertEqual(version(), a)
-        self.m.floors[0].ceiling += 100; self.assertNotEqual(version(), a)
+        self.m.floors[0].ceiling += 100; b = version(); self.assertNotEqual(b, a)
+        self.m.notes = [*self.m.notes, 'The kitchen is not included']; c = version(); self.assertNotEqual(c, b)
+        self.m.brand = dict(self.m.brand, firm='Another firm'); d = version(); self.assertNotEqual(d, c)
+        with patch.object(web.models, 'script', return_value='({"sofa":{}})'): self.assertNotEqual(version(), d)      # another model under the same name
 
     def test_comment_and_sign_off(self):
         self.page(review=True)

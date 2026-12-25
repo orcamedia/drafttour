@@ -21,7 +21,7 @@ def views(runs):
     """Every wall with cabinets, as (run, view, its width, its height)."""
     out = []
     for r in runs:
-        top = max([joinery.TOP, *(u.y + u.h + (r.finish['top'] if r.finish and u.y + u.h > 1500 else 0) for u in r.units)]) + r.lift
+        top = max([joinery.TOP, *(u.y + u.h + (r.finish['top'] if r.finish and (u.y or u.h > 1500) else 0) for u in r.units)]) + r.lift
         out += [(r, v, v.wide + sum(v.over), max(top, r.ceiling or 0)) for v in r.views]
     return out
 

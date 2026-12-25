@@ -630,10 +630,10 @@ function rowOf(obj,wide,deep){
   }
   if(!obj.left&&!obj.right){
     const k=wide/reach(units);
-    return {model:undefined,units:fit(units,k),above:obj.above&&fit(read(obj.above),k)};
+    return {model:undefined,units:fit(units,k),above:obj.above&&fit(hungUnits(read(obj.above),obj.wall_start),k)};
   }
-  const {k,k2,sides}=joinedFit(obj,wide,deep), side=s=>({units:fit(sides[s],k2),above:obj[s].above&&fit(read(obj[s].above),k2),overhang:obj[s].overhang,depth:obj[s].depth});
-  return {model:undefined,units:fit(units,k),above:obj.above&&fit(read(obj.above),k),left:obj.left&&side('left'),right:obj.right&&side('right')};
+  const {k,k2,sides}=joinedFit(obj,wide,deep), side=s=>({units:fit(sides[s],k2),above:obj[s].above&&fit(hungUnits(read(obj[s].above),obj.wall_start),k2),overhang:obj[s].overhang,depth:obj[s].depth});
+  return {model:undefined,units:fit(units,k),above:obj.above&&fit(hungUnits(read(obj.above),obj.wall_start),k),left:obj.left&&side('left'),right:obj.right&&side('right')};
 }
 function sceneObjects(live){
   const items=records().filter(o=>o.key==='items').map(({obj,x,y,w,h})=>{
