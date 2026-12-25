@@ -5263,7 +5263,7 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             html = Path(folder) / 'editor.html'
             editor.write(model.load(root / 'projects/_starter/plan.yaml'), html)
-            browser = launch(runtime, drawn=True)
+            browser = launch(runtime)
             page = browser.new_page(viewport=dict(width=1280, height=850))
             page.set_default_timeout(10000)
             errors = []
@@ -5273,7 +5273,7 @@ class EditorBrowser(unittest.TestCase):
             drawn = "scene.children.map(o=>o.material?.userData).filter(u=>u?.surface==='floor').map(u=>u.room||'').sort()"
             page.click('#layer-rooms', timeout=30000)
             page.select_option('#objects', label='Bedroom')
-            page.click('#r-finish', timeout=30000)          # opens Materials on the floor of this room. The first picture takes seconds without a graphics card
+            page.click('#r-finish', timeout=30000)          # opens Materials on the floor of this room
             expect(page.locator('#finishRoom')).to_have_value('Bedroom')
             expect(page.locator('#finishHint')).to_contain_text('Floor of Bedroom')
             page.click('#swatches [title="Marble"]')
