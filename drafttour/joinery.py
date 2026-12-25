@@ -89,13 +89,6 @@ def key(name, w, made=None, deep=600):
     return 'unit:' + out + (f' {half_up(deep)} deep' if half_up(deep) != 600 else '')
 
 
-def closes(above, last, wide):
-    """How high the wall cabinet at that end of a run is when it is carried on into the corner, or 0."""
-    if not above or last and sum(u[1] for u in above) <= wide - 1: return 0
-    u = above[-1 if last else 0]
-    return (u[2] if len(u) > 2 else {}).get('height', 720) if u[0] in ('wall_unit', 'wall_filler') and (u[2] if len(u) > 2 else {}).get('with') != 'open_shelves' else 0
-
-
 def spans(parts, use):
     """[start, end] of what lies side by side, of the parts whose name is of use."""
     out = []
@@ -125,7 +118,7 @@ def run(i, home, palette=None):
     order = [s for s in ('left', 'main', 'right', 'back') if s in legs]
     corner = {s: cabinets.corner(o, s) for s in order if s in ('left', 'right')}     # along the main run, along the side
     above = lambda s: (o if s == 'main' else o.get(s, {})).get('above') or []
-    shut = {s: (closes(above('main'), s == 'right', legs['main']['w']), closes(above(s), s == 'left', legs[s]['w'])) for s in corner}
+    shut = {s: (cabinets.closing(above('main'), s == 'right', legs['main']['w']), cabinets.closing(above(s), s == 'left', legs[s]['w'])) for s in corner}
     for side in order:
         q = legs[side]
         before = corner['left'][0] if side == 'main' and 'left' in corner else corner['right'][1] if side == 'right' else 0
@@ -137,7 +130,7 @@ def run(i, home, palette=None):
                 name, w, made = u[0], u[1], (u[2] if len(u) > 2 else {})
                 x += w
                 if not name: continue
-                y = cabinets.WALL if row == 'above' else 0
+                y = cabinets.low(u) if row == 'above' else 0
                 h = made.get('height') or (720 if name in ('wall_unit', 'wall_filler') else HIGH if name in ('tall_unit', 'side_panel') else CARCASE if name in ('base_unit', 'drawer_unit', 'filler', 'oven_unit', 'sink_unit') else sizes[name][1])
                 body = min(h, sizes[name][1]) if name in cabinets.TOWERS else h
                 front = faces(name, w, body, made, finish)
@@ -149,7 +142,7 @@ def run(i, home, palette=None):
         views.append(v)
     by = {v.side: v for v in views}
     for s, (Cx, C) in corner.items():
-        S, side, main = legs[s]['l'], by[s], by['main']; m, n = shut[s]; h = min(m, n) if m and n else m or n
+        S, side, main = legs[s]['l'], by[s], by['main']; m, n = shut[s]; high, h = cabinets.meeting(m, n) or (0, 0)
         at = lambda v, a, b: (a, b) if (v is main) == (s == 'left') else (v.wide - b, v.wide - a)      # from the corner, as x in that view
         bare, low = bool(finish and finish['bare']), (finish['plinth'] if finish else 100) + 5
         def add(name, y, high, deep, made, parts, k):
@@ -159,14 +152,13 @@ def run(i, home, palette=None):
                 v.corners.append(NS(unit=unit, x=p, y=y, w=r - p, h=high, faces=leaves(r - p, high, count, c, d, 'top' if doors and name == 'corner_base' else 'bottom' if doors else '', bare, 'door' if doors else 'board')))
             return unit
         base = add('corner_base', 0, CARCASE, S, {}, [(main, S, Cx, low, 865, Cx - S >= 200), (side, D, C, low, 865, C - D >= 200)], f'unit:corner_base {half_up(Cx)}x{half_up(C)}')
-        wall = add('corner_wall', cabinets.WALL, h, W, dict(height=h), [(main, W, Cx, 0, h, 1), (side, W, C, 0, h, 1)] if m and n else [(main, 0, Cx, 0, h, 1)] if m else [(side, 0, C, 0, h, 1)],
+        wall = add('corner_wall', high, h, W, dict(height=h), [(main, W, Cx, 0, h, 1), (side, W, C, 0, h, 1)] if m and n else [(main, 0, Cx, 0, h, 1)] if m else [(side, 0, C, 0, h, 1)],
                    f'unit:corner_wall {half_up(Cx)}x{half_up(C)} {half_up(h)} high' if m and n else f'unit:corner_wall {half_up(Cx if m else C)} {half_up(h)} high') if h else None
         if wall and not (m and n): wall.w, wall.along = (Cx if m else C), 0
         side.pair = [base] + ([wall] if wall else [])
         main.cuts.append((*at(main, 0, S), 0, TOP)); side.cuts.append((*at(side, 0, D), 0, TOP))      # the cabinets of the other wall, cut through
-        if n and m: main.cuts.append((*at(main, 0, W), cabinets.WALL, cabinets.WALL + h)); side.cuts.append((*at(side, 0, W), cabinets.WALL, cabinets.WALL + h))
-        elif n: main.cuts.append((*at(main, 0, W), cabinets.WALL, cabinets.WALL + h))
-        elif m: side.cuts.append((*at(side, 0, W), cabinets.WALL, cabinets.WALL + h))
+        if n: main.cuts.append((*at(main, 0, W), high, high + h))
+        if m: side.cuts.append((*at(side, 0, W), high, high + h))
         free = o[s].get('overhang', 0); side.free = free
         if free: main.over[0 if s == 'left' else 1] = free; lengths.append(NS(what='Back panel', side=s, long=C + legs[s]['w'], size=f'{CARCASE} high', colour=hue('base'), key=None))
     if island: around_island(o['island'], island, i, views, lengths, hue)

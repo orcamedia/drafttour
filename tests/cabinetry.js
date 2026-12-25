@@ -119,6 +119,18 @@
   $('cabEdit').click();shape('left');submit();assert.equal(current().obj.right,undefined);
   $('cabEdit').click();shape('');submit();assert.equal(current().obj.left,undefined);assert.equal(current().obj.corner,undefined);assert.equal(current().w,600);
   while(yaml()!==sized)$('undo').click();
+  // wall units that start lower, and one of them higher
+  $('cabNew').click();change({top:0},'wall_unit+hood');type('cabStart','900');submit();assert.equal(dialog.open,true);type('cabStart','1400');
+  $('cabEach').checked=true;$('cabEach').onchange();assert.ok(rows.innerHTML.includes('data-from="0"')&&!rows.innerHTML.includes('data-from="1"'));
+  change({from:0},'2100');submit();assert.equal(dialog.open,true);change({from:0},'1650');submit();assert.equal(dialog.open,false); // less than 300 would be left
+  const low=current().obj;
+  assert.equal(low.wall_start,1400);
+  assert.deepEqual(plain(low.above),[{unit:'wall_unit',height:570,start:1650,with:'hood'},1500-600,'cooker_hood',{unit:'wall_unit',height:820}].map((v,i)=>i===1?low.above[1]:v));
+  assert.deepEqual(rowOf(low,current().w,600).above.filter(u=>u[0]).map(u=>u[2].start),[1650,1400,1400]);
+  const lower=yaml();$('cabEdit').click();assert.equal($('cabEach').checked,true);submit();assert.equal(yaml(),lower);
+  $('cabEdit').click();$('cabEach').checked=false;$('cabEach').onchange();type('cabStart','');submit();
+  assert.equal(current().obj.wall_start,undefined);assert.ok(!JSON.stringify(current().obj.above).includes('start'));
+  while(yaml()!==sized)$('undo').click();
   // a gap that only keeps a corner open is not lost: such a kitchen is edited in the YAML
   assert.ok(cabinetRun({type:'kitchen',model:['base_unit'],above:['wall_unit']}));
   assert.equal(cabinetRun({type:'kitchen',model:['base_unit'],above:['wall_unit',0]}),null);

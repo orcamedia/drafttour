@@ -1,0 +1,23 @@
+# Wall cabinets that start lower than usual, all of them or one by one. Their tops stay in one line with the tall cabinet.
+name: Wall cabinets
+ceiling: 2700
+outline: [[0,0],[4400,0],[4400,3600],[0,3600]]
+walls: [[0,0,4400,150],[0,3450,4400,3600],[0,0,150,3600],[4250,0,4400,3600]]
+doors:
+  - {at: [600,3450,1500,3600], swing: up, hinge: left}
+rooms:
+  - {name: Kitchen, rects: [[150,150,4250,3450]], stand: [2300,3100], look: [2200,150]}
+items:
+  - type: kitchen
+    at: [150,150,3700,2000]
+    wall_start: 1400                                       # 100 lower than usual
+    model: [{unit: base_unit, width: 600}, {unit: sink_unit, width: 800}, {unit: drawer_unit, width: 900, with: induction_hob}, {unit: tall_unit, width: 600}]
+    above:
+      - {unit: wall_unit, width: 600, height: 820}
+      - 800
+      - {unit: wall_unit, width: 900, height: 570, start: 1650, with: hood}   # higher, over the hob
+    left:
+      model: [{unit: drawer_unit, width: 600}, {unit: base_unit, width: 600}]
+      above: [{unit: wall_unit, width: 600, height: 820, with: open_shelves}, {unit: wall_unit, width: 600, height: 820}]
+    under_lights: true
+    fronts: {base: '#59645d', wall: '#d8cfb8', tall: '#59645d', worktop: '#e8e2d6'}
