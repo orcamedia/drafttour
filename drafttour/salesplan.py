@@ -159,11 +159,11 @@ def spot(r, wide, high, room, blocked):
 
 def floors_of(f):
     """What each room's floor is made of: (shape, kind, colour). Kinds: wood, tile, deck, plain."""
-    given = f.finishes.get('floor') or {}
     wood, tile = f.palette.get('floor', WOOD), f.palette.get('tile', TILE)
     out = []
     for r in f.rooms:
-        if r.outdoor: out.append((r.U, 'deck', tint(tile, .28)))
+        given = r.finish or f.finishes.get('floor') or {}  # a room's own finish goes first
+        if r.outdoor and not r.finish: out.append((r.U, 'deck', tint(tile, .28)))
         elif given: out.append((r.U, {'wood': 'wood', 'tile': 'tile', 'marble': 'tile'}.get(given.get('kind'), 'plain'), tint(given['color'], .5)))      # as in the tour, a finish for the whole floor covers its tiled rooms too
         elif r.tile: out.append((r.U, 'tile', tint(tile, .68)))
         else: out.append((r.U, 'wood', tint(wood, .55)))

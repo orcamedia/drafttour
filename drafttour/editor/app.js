@@ -44,11 +44,13 @@ function place(o,x,y,w=o.w,h=o.h) {
 }
 // Reference images are immutable and may be large. Share them across undo states.
 function cloneFloor(fields){
-  if(!fields.reference&&!fields.finishes) return structuredClone(fields);
+  const own=fields.rooms?.some(floorFinish);
+  if(!fields.reference&&!fields.finishes&&!own) return structuredClone(fields);
   // Finish settings are replaced on edit, so history can share each embedded image.
   const {reference,finishes,...rest}=fields;
   const copy={...fields,...structuredClone(rest)};
   if(finishes) copy.finishes={...finishes};
+  if(own) copy.rooms=fields.rooms.map(room=>{const {floor,...rest}=room;return {...room,...structuredClone(rest)};});
   return copy;
 }
 function snapshot(){
@@ -649,12 +651,13 @@ function makeModel(live=walking,only=null){ // only: these items and no others
   const mats=new Map();
   function mesh(geo,mat){
     if(!mats.has(mat)){
-      const onWall=/^wf\d+$/.test(mat)&&wallFinishes[mat.slice(2)]?.finish, finish=onWall||plan.finishes?.[mat];
+      const onWall=/^wf\d+$/.test(mat)&&wallFinishes[mat.slice(2)]?.finish, ofRoom=/^rf\d+$/.test(mat)?plan.rooms[mat.slice(2)]:null, finish=onWall||(ofRoom?floorFinish(ofRoom):plan.finishes?.[mat]);
       const options=finish?finishOptions(T,finish,paint):{color:mat==='lamp'?0xffffff:building.MATS[mat]?.c||mat.replace(/^(shade|clear) /,'')};
       if(building.MATS[mat]?.clear)Object.assign(options,{transparent:true,opacity:building.MATS[mat].clear,depthWrite:false});
       if(mat.startsWith('clear '))Object.assign(options,{transparent:true,opacity:.25,depthWrite:false});
       const material=new T.MeshStandardMaterial({...options,side:T.DoubleSide});
       if(['wall','floor','ceil','tile'].includes(mat)) material.userData.surface=mat==='tile'?'floor':mat;
+      if(ofRoom) Object.assign(material.userData,{surface:'floor',room:String(ofRoom.name)});
       if(onWall) material.userData.patterned=true;
       mats.set(mat,material);
     }
@@ -682,8 +685,11 @@ function makeModel(live=walking,only=null){ // only: these items and no others
     mesh(g,mat);
   };
   for(const part of M.floor) sheet(part,0,'floor');
+  plan.rooms.forEach((room,i)=>{
+    const own=floorFinish(room);
+    if(own||live&&!plan.finishes?.floor&&roomTiled(room)) for(const ring of roomRings(room)) sheet([ring],own?2e-3+i*2e-4:2e-3,own?'rf'+i:'tile');
+  });
   if(live){
-    for(const room of plan.rooms) if(!plan.finishes?.floor&&roomTiled(room)) for(const ring of roomRings(room)) sheet([ring],.002,'tile');
     for(const part of M.roof) sheet(part,M.ceil/1000,'ceil');
     for(const {polys,plane} of M.tops||[]) for(const part of polys) sheet(part,0,'ceil',plane);
     for(const {polys,top} of M.open||[]) for(const part of polys) sheet(part,top/1000,'ceil');

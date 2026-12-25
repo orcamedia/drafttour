@@ -1,6 +1,6 @@
 // The finished model as one GLB file, binary glTF 2.0, which Blender, SketchUp and most 3D programs open. In metres with Y up, as the tour.
 // build.py --glb runs it in Node (glb/export.js), the editor runs it in the page. plan: { name, floors, models }, the floors as the tour has them.
-// kit: build (scene.js) and ownItems, buildThings (things.js). Returns { pictures, pack }. pack(files) gives the bytes of the file. files has
+// kit: build (scene.js) and ownItems, buildThings, roomFloors (things.js). Returns { pictures, pack }. pack(files) gives the bytes of the file. files has
 // for each of pictures its { mime, bytes }, or nothing when it is added later. A picture is { src }, a data URL, or { pattern, color }:
 // one repeat of a finish in its colour. Each level is an object with Walls, Glass, Floor, Ceiling and Furniture in it, and every piece of
 // furniture is an object of its own, so that a ceiling can be hidden and a chair moved or replaced.
@@ -33,18 +33,18 @@ function tourGlb(T, plan, kit) {
   // as finishPresets in finishes.js has them
   const ROUGH = { paint: .9, wood: .52, marble: .24, tile: .32, carpet: 1, concrete: .92, handmade: .16 };
   const NAMES = { col: 'column', ceil: 'ceiling', oakD: 'oak dark', oakP: 'oak plain', char: 'charcoal', w: 'lamp' };
-  const called = n => { const wall = /^wf(\d+)(f?)$/.exec(n), drape = /^drape(\d+)$/.exec(n); return wall ? `wall finish ${+wall[1] + 1}${wall[2] ? ' raised' : ''}` : drape ? `curtain ${+drape[1] + 1}` : NAMES[n] || n; };
+  const called = (n, floor) => { const own = /^rf(\d+)$/.exec(n); if (own) return `floor of ${floor.rooms[+own[1]].name}`; const wall = /^wf(\d+)(f?)$/.exec(n), drape = /^drape(\d+)$/.exec(n); return wall ? `wall finish ${+wall[1] + 1}${wall[2] ? ' raised' : ''}` : drape ? `curtain ${+drape[1] + 1}` : NAMES[n] || n; };
   // what a surface of the scene is made of: [material, how a point of it lies on the picture, or nothing]. A finish of the level or of one wall goes first, as in the tour
   const surfaces = (floor, MATS) => { const known = new Map(); return n => { if (known.has(n)) return known.get(n);
-    const d = MATS[n] || { outside: { c: '#cfc8bc' }, under: { c: '#a9a297' } }[n] || {}, wall = /^wf(\d+)$/.exec(n), s = floor.finishes?.[n] || (wall && floor.wallFinishes?.[+wall[1]]?.finish) || null; let out;
+    const d = MATS[n] || { outside: { c: '#cfc8bc' }, under: { c: '#a9a297' } }[n] || {}, wall = /^wf(\d+)$/.exec(n), own = /^rf(\d+)$/.exec(n), s = floor.finishes?.[n] || (own && floor.rooms[+own[1]].finish) || (wall && floor.wallFinishes?.[+wall[1]]?.finish) || null; let out;
     if (n === 'glass') out = [material({ name: 'glass', pbrMetallicRoughness: { baseColorFactor: [...linear('#edf8ff'), .22], roughnessFactor: .05, metallicFactor: 0 }, alphaMode: 'BLEND', doubleSided: true })];
     else if (n === 'lamp') out = [material({ name: 'lamp', pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], roughnessFactor: .75, metallicFactor: 0 }, emissiveFactor: linear('#fff1d9'), doubleSided: true })];
-    else if (!s) out = [material({ name: called(n), pbrMetallicRoughness: { baseColorFactor: [...linear(d.c), d.clear || 1], roughnessFactor: d.r ?? .95, metallicFactor: d.m || 0 }, ...(d.clear && { alphaMode: 'BLEND' }), ...((d.two || d.clear) && { doubleSided: true }) })];
+    else if (!s) out = [material({ name: called(n, floor), pbrMetallicRoughness: { baseColorFactor: [...linear(d.c), d.clear || 1], roughnessFactor: d.r ?? .95, metallicFactor: d.m || 0 }, ...(d.clear && { alphaMode: 'BLEND' }), ...((d.two || d.clear) && { doubleSided: true }) })];
     else { const pbr = { baseColorFactor: [...linear(s.color), 1], roughnessFactor: ROUGH[s.kind] ?? .75, metallicFactor: 0 }, plain = s.kind === 'paint' || s.kind === 'custom' && !s.image;
-      if (plain) out = [material({ name: called(n), pbrMetallicRoughness: pbr })];
+      if (plain) out = [material({ name: called(n, floor), pbrMetallicRoughness: pbr })];
       else { const own = s.kind === 'custom', wide = s.scale || 1, high = wide / (own ? shape(s.image) : 1), t = (s.rotation || 0) * Math.PI / 180, c = Math.cos(t), sn = Math.sin(t);
         if (own) pbr.baseColorTexture = texture({ src: s.image }); else { pbr.baseColorTexture = texture({ pattern: s.kind, color: '#' + new T.Color(s.color).getHexString() }); pbr.baseColorFactor = [1, 1, 1, 1]; }
-        out = [material({ name: called(n), pbrMetallicRoughness: pbr }), (u, v) => [(c * u + sn * v) / wide, 1 - (c * v - sn * u) / high]]; } }
+        out = [material({ name: called(n, floor), pbrMetallicRoughness: pbr }), (u, v) => [(c * u + sn * v) / wide, 1 - (c * v - sn * u) / high]]; } }
     known.set(n, out); return out; }; };
   // a piece of a model of the library: its own colour and pictures. plain: the name of a model without the colours that a kitchen gives it
   const plain = look => look.replace(/^wood /, '').split(' ')[0].replace(/_/g, ' ');
@@ -110,7 +110,7 @@ function tourGlb(T, plan, kit) {
     for (const part of floor.floor || []) sheet(ground, of('floor'), part, 0, 1);
     for (const part of floor.slab?.polys || []) sheet(ground, of('outside'), part, -.012, 1);
     for (const part of floor.slab?.over || []) sheet(ground, of('under'), part, -M(floor.slab.drop), -1);
-    if (!floor.finishes?.floor) for (const r of (floor.rooms || []).filter(r => r.tile)) for (const ring of r.poly ? [r.poly] : r.rects.map(([a, b, c, e]) => [[a, b], [c, b], [c, e], [a, e]])) sheet(ground, of('tile'), [ring], .002, 1);
+    for (const { mat, rings, up } of kit.roomFloors(floor)) for (const ring of rings) sheet(ground, of(mat), [ring], .002 + up, 1);
     for (const part of floor.roof || []) sheet(ceiling, of('ceil'), part, M(floor.ceil), -1);
     for (const { polys, plane } of floor.tops || []) for (const part of polys) sheet(ceiling, of('ceil'), part, plane, -1);
     for (const { polys, plane } of floor.caps || []) for (const part of polys) sheet(ceiling, of('outside'), part, plane, 1);

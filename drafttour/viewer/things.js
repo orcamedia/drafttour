@@ -300,6 +300,10 @@ function rowPlaced(i, MODELS, most = Infinity, look = null) { // units side by s
 }
 const dyed = (p, palette) => { const c = p.dye && palette?.[p.dye]; if (!c) return p; // a piece in one of the plan's colours
   return { ...p, c, mean: '#' + [1, 3, 5].map(a => Math.round(parseInt(c.slice(a, a + 2), 16) * p.tone).toString(16).padStart(2, '0')).join('') }; };
+// the floors that rooms have for themselves, laid on that of the level: a finish of the room's own, or tiles where the level has no finish.
+// up: later rooms lie a hair higher, so that a room drawn inside another one shows
+const roomFloors = f => (f.rooms || []).flatMap((r, i) => { const mat = r.finish ? 'rf' + i : r.tile && !f.finishes?.floor ? 'tile' : null;
+  return mat ? [{ mat, finish: r.finish, up: r.finish ? i * 2e-4 : 0, rings: r.poly ? [r.poly] : r.rects.map(([a, b, c, e]) => [[a, b], [c, b], [c, e], [a, e]]) }] : []; });
 // one entry for every piece of every placed model: g group, name and k which piece, matrix where it stands
 function buildThings(T, PLAN, MODELS, ready = {}) {
   return PLAN.items.filter(i => i.model || i.units).flatMap(i => placed(i, MODELS).flatMap(({ name, x, y, z, s, front, cabinet, only, bareModel, black, r = 0, bare }) => {
@@ -309,4 +313,4 @@ function buildThings(T, PLAN, MODELS, ready = {}) {
     if (i.flipped && i.model) return (ready[name + ' flipped'] ||= flippedParts(T, ready[name] ||= modelParts(T, MODELS[name]))).map(({ geo, p }, k) => ({ g: i.added ? 'style' : 'base', name: name + ' flipped', k, p: dyed(p, own), geo, matrix }));
     return (ready[name] ||= cabinet ? cabinetParts(T, cabinet) : only ? (q => black ? blackened(q) : q)(bareModel ? appliance(T, modelParts(T, MODELS[only]), only) : modelParts(T, MODELS[only])) : modelParts(T, MODELS[name])).map(({ geo, p }, k) => bare && p.dye === 'stone' ? null : ({ g: i.added ? 'style' : 'base', name: look, k, p: /*wood*/i.wood && cabinet && p.dye === 'char' ? { ...dyed(p, own), grain: 1 } : /*endWood*/dyed(p, own), geo, matrix })).filter(Boolean); }));
 }
-if (typeof module !== 'undefined') module.exports = { insideOf, islandHood, cabinetBoxes, cabinetLegs, cabinetRing, cabinetJoinery, cabinetLights, slabPart, placed, inflate, unpack, shape, modelNames, ownItems, modelParts, buildThings };
+if (typeof module !== 'undefined') module.exports = { insideOf, islandHood, cabinetBoxes, cabinetLegs, cabinetRing, cabinetJoinery, cabinetLights, slabPart, placed, inflate, unpack, shape, modelNames, ownItems, modelParts, buildThings, roomFloors };

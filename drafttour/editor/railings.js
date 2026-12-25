@@ -5,6 +5,7 @@ const RAIL=DATA.railings;                                  // types, widths on t
 let railTool=null, railLast={}, railSeen=null;
 const balconyOf=room=>room.balcony===true?'glass':room.balcony||null;          // a kind of railing, none, or nothing for a room indoors
 const railingOf=room=>RAIL.types[balconyOf(room)]?[balconyOf(room),room.railing_height??RAIL.height]:null;
+const floorFinish=room=>room.floor&&typeof room.floor==='object'?{scale:1,rotation:0,...room.floor}:null;      // the finish that a room has for its own floor
 const roomTiled=room=>(room.floor??(balconyOf(room)||room.ceiling==='sky'?'tile':''))==='tile';      // a balcony or a terrace has tiles unless the plan says otherwise
 const railPath=o=>o.line?[o.line.slice(0,2),o.line.slice(2)]:o.path;
 const railLength=path=>path.slice(1).reduce((n,q,i)=>n+gapTo(path[i],q),0);
