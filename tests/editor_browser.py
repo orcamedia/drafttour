@@ -5742,7 +5742,7 @@ class EditorBrowser(unittest.TestCase):
             page.select_option('#objects', label='Great room')
             named(page, 'Lounge')                           # a label written for the old name goes with it
             expect(page.locator('#hint')).to_have_text('Renamed to Lounge · Its short name and drawing label for the old name are removed')
-            page.select_option('#objects', label='Kitchen and dining · Part 2')
+            page.select_option('#objects', label='Kitchen and dining')
             named(page, 'Kitchen')                          # an empty one keeps the name off the drawing
             expect(page.locator('#hint')).to_have_text('Renamed to Kitchen · Its short name for the old name is removed')
             draft = saved(page, 'reef-house')
@@ -5960,12 +5960,12 @@ class EditorBrowser(unittest.TestCase):
             page.close()
             # two floors: one tour through both, and it starts downstairs
             page = opened('reef-house')
-            page.select_option('#objects', 'room-1-1')        # a room of two parts, chosen by its second: its marks are there to drag
+            page.select_option('#objects', 'room-2-1')        # a room of three parts, chosen by its second: its marks are there to drag
             page.click('#ra-tour')
             self.assertEqual(page.evaluate('["stand","look"].map(k=>document.querySelectorAll("[data-handle="+k+"]").length)'), [1, 1])
             dragged('stand', -30, -20)
-            said('The tour stops here in Kitchen and dining')
-            self.assertTrue(room(1, 'stand')[0] < 5600 and room(1, 'stand')[1] < 3400, room(1, 'stand'))
+            said('The tour stops here in Hall')
+            self.assertTrue(room(2, 'stand')[0] < 9900 and room(2, 'stand')[1] < 4300, room(2, 'stand'))
             page.keyboard.press('Escape')
             self.assertEqual(page.evaluate('[selected,layerHint()]'), ['', 'Select a room to set its stop in the tour'])
             page.click('#layer-objects')                      # the layer opens on the shape again

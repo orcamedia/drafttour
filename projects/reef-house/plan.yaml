@@ -120,14 +120,14 @@ floors:
       - {type: bed, at: [7125, 6480], face: right, model: double_bed}
       - {type: box, at: [6200, 5270], face: right, model: nightstand}
       - {type: box, at: [6200, 7690], face: right, model: nightstand}
-      - {type: cupboard, at: [8000, 4800, 10000, 5300], face: down, model: [wardrobe, wardrobe]}
+      - {type: cupboard, at: [8950, 4800, 10350, 5300], face: down, model: [wardrobe, wardrobe]}
       - {type: plant, at: [3000, 3800], size: 0.6, added: true}
     rooms:
       - {name: Landing, rects: [[2700, 3500, 10800, 4700]], pin: [5000, 4100], stand: [10200, 4200], look: [3000, 4100]}
       - {name: Guest bedroom, rects: [[2700, 200, 6500, 3400]], size: [3800, 3200], stand: [5600, 2700], look: [3000, 600]}
       - {name: Bathroom, rects: [[6600, 200, 8500, 3400]], size: [1900, 3200], floor: tile, stand: [7300, 2900], look: [8300, 1200]}
       - {name: Children's room, short: Children, rects: [[2700, 4800, 5900, 8300]], size: [3200, 3500], stand: [5000, 5600], look: [2900, 7900]}
-      - {name: Main bedroom, shape: [[6000, 4800], [10800, 4800], [10800, 4917], [7417, 8300], [6000, 8300]], pin: [8200, 6300], stand: [8900, 5900], look: [6400, 6900]}
+      - {name: Main bedroom, shape: [[6000, 4800], [10800, 4800], [10800, 4917], [7417, 8300], [6000, 8300]], pin: [9200, 5570], stand: [8900, 5900], look: [6400, 6900]}
     dimensions:
       - {across: [2500, 11000], line: -900, mm: 8500}
       - {down: [0, 8500], line: 1600, mm: 8500}
