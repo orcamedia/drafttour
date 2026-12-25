@@ -630,8 +630,12 @@ class EditorBrowser(unittest.TestCase):
                     page.wait_for_function('__view.person().pace===0')
                     page.evaluate('__view.stand(3000,5500);__view.face(3000,150,0)')   # their back to the wall
                     page.wait_for_function('!__view.person().shown')
+                    stored = lambda: page.evaluate("localStorage.getItem('drafttour-person')")
+                    self.assertEqual(stored(), 'on')
                     page.reload()                                                       # the browser remembers them
+                    if stored() is None: page.reload()                                  # in a new profile Chromium can show a page empty storage once, and what was kept the next time: seen on Windows
                     page.evaluate('window.tourReady')
+                    self.assertEqual(stored(), 'on')
                     self.assertTrue(page.is_checked('#tPerson') and person()['on'])
                     page.uncheck('#tPerson')
                     self.assertFalse(person()['on'])
@@ -718,8 +722,11 @@ class EditorBrowser(unittest.TestCase):
             change('#winSill', '2390')
             expect(page.locator('#openingWrong')).to_contain_text('less than 100')
             change('#winSill', '500')
+            change('#winSill', '-50'); expect(page.locator('#hint')).to_have_text('The sill cannot be below the floor'); self.assertEqual(window()['sill'], 500)
+            change('#winHead', '400'); expect(page.locator('#hint')).to_have_text('The top has to be above the sill at 500 mm'); self.assertEqual(window()['head'], 2400)
             page.evaluate("selected='doors-0';refresh()")
             page.select_option('#doorPanels', '4'); page.select_option('#doorTracks', '2'); page.select_option('#doorGlass', 'tinted'); change('#doorHigh', '2100')
+            change('#doorHigh', '9000'); expect(page.locator('#hint')).to_have_text('The height must be from 1800 mm to the ceiling at 2900 mm')      # refused at once, not when the plan is saved
             self.assertEqual(page.evaluate("(({at,id,...o})=>o)(plan.doors[0])"), dict(swing='up', hinge='left', slide='panel', panels=4, tracks=2, glass='tinted'))
             page.evaluate("selected='doors-2';refresh()")
             page.select_option('#doorGlass', 'wood')
@@ -981,6 +988,26 @@ class EditorBrowser(unittest.TestCase):
             yield page
             self.assertEqual(errors, [])
             browser.close()
+
+    def test_a_turned_phone_shows_the_whole_plan(self):
+        """Turned from wide to upright and back, the tour shows as much as before, also after zooming in."""
+        with self.tour_of(model.load(Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml')) as page:
+            # How far the corners of the plan reach from the middle of the picture: 1 is its edge.
+            reach = lambda: page.evaluate("""async()=>{
+                const far=()=>{const b=document.getElementById('c').getBoundingClientRect();return Math.max(...PLAN.floors[0].outline.map(([x,y])=>{const p=__view.proj(x,y);return Math.max(Math.abs(p[0]/b.width*2-1),Math.abs(p[1]/b.height*2-1));}));};
+                for(let was=far(),same=0,n=0;same<8&&n<400;n++){await new Promise(requestAnimationFrame);const now=far();same=Math.abs(now-was)<1e-6?same+1:0;was=now;}      // until the view stands still
+                return far();}""")
+            def turn(w, h):
+                page.set_viewport_size(dict(width=w, height=h)); page.wait_for_function('w=>Math.abs(document.getElementById("c").getBoundingClientRect().width-w)<w*.5', arg=w)
+                return reach()
+            for button in (None, '#mPlan'):
+                if button: page.click(button)
+                wide = turn(844, 390); self.assertLess(wide, 1)
+                self.assertLess(turn(390, 844), 1)
+                self.assertAlmostEqual(turn(844, 390), wide, 2)
+            box = page.locator('#c').bounding_box(); page.mouse.move(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
+            page.mouse.wheel(0, -300); near = reach(); self.assertGreater(near, wide * 1.1)
+            turn(390, 844); self.assertAlmostEqual(turn(844, 390), near, 2)          # a closer look stays one
 
     def test_tour_with_many_dimensions(self):
         """Every label is on a picture that any graphics card takes."""
@@ -3994,7 +4021,7 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(page.evaluate('planYaml()'), before)
             # a DXF has the walls alone, with a gap at each opening. A smaller building: rooms with no space left go, the tour starts inside,
             # a door with wall now drawn through it goes, and what stood out there is selected
-            page.evaluate("()=>{edit(()=>{all.start={at:[6500,4000],look:[6500,3000]};});}")
+            page.evaluate("()=>{edit(()=>{all.start={at:[6500,4000],look:[6500,3000]};plan.wall_finishes=['Bathroom','Living room'].map(room=>({room,kind:'paint',color:'#aabbcc'}));});}")
             smaller = [[0, 0, 800, 150], [2000, 0, 5000, 150], [0, 5850, 1120, 6000], [2880, 5850, 5000, 6000], [0, 150, 150, 2000], [0, 4400, 150, 5850], [4900, 150, 5000, 5850]]
             said = drawn('smaller.dxf', smaller, width=5000, height=6000)
             self.assertEqual(said, 'Updated from smaller.dxf · walls: 2 kept, 2 new, 4 removed · doors: 1 kept, 2 removed · windows: 2 kept, 2 removed · rooms removed, outside the new drawing: Bathroom, Bedroom · '
@@ -4004,6 +4031,7 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual([draft['walls'][2:], draft['doors'], draft['windows'], draft['partitions']],
                              [[[0, 0, 5000, 150], [0, 5850, 5000, 6000]], raw['doors'][2:], raw['windows'][:2], raw['partitions']])   # each wall runs through its openings again
             self.assertTrue(150 < draft['start']['at'][0] < 4900)
+            self.assertEqual(page.evaluate('plan.wall_finishes.map(f=>f.room)'), ['Living room'])          # a new room called Bathroom does not get the paint of the old one
             page.click('#undo')
             page.click('#undo')
             # some drawings draw their walls through the windows: those stay, to be checked

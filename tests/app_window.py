@@ -306,6 +306,7 @@ def run(w, pictures):
     w.send('close', '2')
     tour = w.js('return el("saveTour").download')
     (w.saved / tour).unlink(missing_ok=True)               # the built tour has the same name
+    if MAC: (w.saved / tour).write_bytes(b'an older tour')  # it is replaced
     w.click('saveTour')
     w.until(f'{tour} on disk', lambda: (w.saved / tour).exists() and (w.saved / tour).stat().st_size > 100000, 30)
     w.js('el("closeTour").click()')

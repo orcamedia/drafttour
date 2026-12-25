@@ -10,7 +10,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
     let status = NSTextField(wrappingLabelWithString: "")
     let again = NSButton(title: "Start again", target: nil, action: nil)
     var previews: [NSWindow] = []                          // tours and pictures that Studio opens
-    var saving: [ObjectIdentifier: URL] = [:]              // downloads on their way to a file
+    var saving: [ObjectIdentifier: (part: URL, to: URL)] = [:]   // downloads on their way: where they are written, and the file they become
     var titles: [ObjectIdentifier: NSKeyValueObservation] = [:]
     var studio: Process?
     var keep: Pipe?                                        // Studio stops when this closes, also if the app crashes
@@ -338,11 +338,12 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
 
     func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
         let chosen = { (url: URL?) in
-            if let url {
-                try? FileManager.default.removeItem(at: url)   // the panel asked before it replaces a file, and the download wants none there
-                self.saving[ObjectIdentifier(download)] = url
-            }
-            completionHandler(url)
+            guard let url else { return completionHandler(nil) }
+            // Written beside it first: a file that is replaced stays until the new one is complete.
+            let place = (try? FileManager.default.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: url, create: true)) ?? FileManager.default.temporaryDirectory
+            let part = place.appendingPathComponent(UUID().uuidString + "-" + url.lastPathComponent)
+            self.saving[ObjectIdentifier(download)] = (part, url)
+            completionHandler(part)
         }
         #if CHECK
         if let answer = trial("save", suggestedFilename) { return chosen((answer as? String).map { URL(fileURLWithPath: $0).appendingPathComponent(suggestedFilename) }) }
@@ -354,12 +355,29 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
     }
 
     func downloadDidFinish(_ download: WKDownload) {
-        guard let url = saving.removeValue(forKey: ObjectIdentifier(download)) else { return }
+        guard let (part, url) = saving.removeValue(forKey: ObjectIdentifier(download)) else { return }
+        do {
+            if FileManager.default.fileExists(atPath: url.path) { _ = try FileManager.default.replaceItemAt(url, withItemAt: part, options: .usingNewMetadataOnly) }
+            else { try FileManager.default.moveItem(at: part, to: url) }
+        } catch { return notSaved(part, url, error, download) }
+        clear(part)
         DistributedNotificationCenter.default().post(name: .init("com.apple.DownloadFileFinished"), object: url.path)  // the Downloads folder in the Dock jumps
     }
 
     func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
-        guard let url = saving.removeValue(forKey: ObjectIdentifier(download)) else { return }  // without a place it was cancelled
+        guard let (part, url) = saving.removeValue(forKey: ObjectIdentifier(download)) else { return }  // without a place it was cancelled
+        notSaved(part, url, error, download)
+    }
+
+    /// Take away what is left of a download, with the folder made for it.
+    func clear(_ part: URL) {
+        try? FileManager.default.removeItem(at: part)
+        let place = part.deletingLastPathComponent()
+        if place.standardizedFileURL != FileManager.default.temporaryDirectory.standardizedFileURL { rmdir(place.path) }   // only when it is empty
+    }
+
+    func notSaved(_ part: URL, _ url: URL, _ error: Error, _ download: WKDownload) {
+        clear(part)
         ask("alert", "“\(url.lastPathComponent)” could not be saved.", error.localizedDescription, "OK", nil, in: download.webView?.window ?? window) { _ in }
     }
 

@@ -413,7 +413,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     stop()
     m = NS(name=str(raw['name']), doors_open=raw.get('doors_open', False), area=raw.get('area'), date=str(raw.get('date') or ''), path=path, warnings=warn,
            accent=raw.get('accent', '#6f4a37'), accent_dark=raw.get('accent_dark', '#cfa587'), scale=raw.get('scale'),
-           ceiling=raw.get('ceiling', 2700), door_height=raw.get('door_height', 2100), columns=[], doors=[], windows=[], hoods=[],
+           ceiling=raw.get('ceiling', 2700), door_height=raw.get('door_height', min(2100, raw.get('ceiling', 2700))), columns=[], doors=[], windows=[], hoods=[],
            partitions=[], items=[], rooms=[], dims=[], reference=raw.get('reference'), brand=mark, north=north, sales=sale, area_given=str(raw['area']) if raw.get('area') else '')
     for c in ('accent', 'accent_dark'):
         if not re.fullmatch(r'#[0-9a-fA-F]{6}', str(getattr(m, c))):
@@ -619,6 +619,8 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         hole = [at[0], at[1] - frame, at[2], at[3] + frame] if v else [at[0] - frame, at[1], at[2] + frame, at[3]]
         m.doors.append(NS(at=at, hole=hole, v=v, frame=frame, leaves=leaves, double=(dbl or kind == 'panel') and not empty, arch=curve, passage=empty, lift=None, screen=False, outside=bool(o.get('outside')), pose=pose, hung=hung, swing=s, tall=tall, high=tall or m.door_height, look=look if look != 'clear' else None,
                           slide=kind, fold=folded, **{'arrow': [], 'park': [], 'back': [], 'block': [], 'rail': None, **extra}))
+    if m.door_height > m.ceiling and any(d.tall is None for d in m.doors):
+        bad.append(f'door_height: the doors are {m.door_height:g} mm high and the ceiling is at {m.ceiling:g}. Give a door_height that fits under it')
     for l, d in zip(m.lifts[::-1], m.doors[::-1] if not bad else ()): d.lift = l
     for i, o in enumerate(raw.get('windows') or []):
         w = f'window {i + 1}'

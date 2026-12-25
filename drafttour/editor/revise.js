@@ -302,6 +302,9 @@ function applyRevision(spec){
     found.lost=again.lost;
     left.push(...again.left.filter(name=>!left.includes(name)));
   }
+  // The finishes on the walls of a room that went do not wait for another room of that name.
+  const bare=gone=>{if(plan.wall_finishes) plan.wall_finishes=plan.wall_finishes.filter(f=>!gone.some(name=>String(name)===String(f.room)));};
+  bare(dropped);
   // A room that is new takes the name written in it on the drawing.
   const names=new Set((all.floors||[all]).flatMap(f=>f.rooms.map(r=>String(r.name)))), renamed=[];
   for(const name of found.added){
@@ -316,6 +319,7 @@ function applyRevision(spec){
   const out=outsideOf(plan).filter(name=>found.lost.includes(name));
   if(out.length&&out.length<plan.rooms.length){
     plan.rooms=plan.rooms.filter(r=>!out.includes(r.name));
+    bare(out);
     if(all.tour) all.tour=all.tour.filter(t=>!out.includes(t));
   }
   // The tour starts in the first room when its starting point is no longer inside.
