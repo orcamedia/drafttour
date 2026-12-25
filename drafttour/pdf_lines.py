@@ -73,6 +73,9 @@ def shapes(page):
     texts = page.get_textpage()
 
     def visit(thing, outer, depth, layer):
+        count[0] += 1                                      # a form in a form in a form can stand for millions of them
+        if count[0] > MOST:
+            raise pdf.PdfError('This page has too many lines. Read it as a picture instead.')
         kind, m, layer = c.FPDFPageObj_GetType(thing), times(matrix(thing), outer), layer_name(thing) or layer
         at = lambda px, py: (m[0] * px + m[2] * py + m[4], m[1] * px + m[3] * py + m[5])
         if kind == c.FPDF_PAGEOBJ_FORM and depth < 8:

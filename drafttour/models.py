@@ -24,6 +24,7 @@ LIBRARY = json.loads((HERE / 'models.json').read_text(encoding='utf-8'))  # hang
 # past: how far the covers of a bed reach past its place on the plan, at each side and at its foot. mattress: how wide that is
 SHADES = ('fabric', 'cloth', 'shade', 'glass')              # in a lamp of the library, a part with one of these in its name is its shade
 HEAVY, MOST = 20000, 200000                                # triangles: say something, refuse
+PARTS, CORNERS, PIXELS = 20000, 10_000_000, 400_000_000    # in one file, each counted as often as it is used: a small file can use one part a million times
 KIND = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 WIDE = dict(SCALAR=1, VEC2=2, VEC3=3, VEC4=4, MAT4=16)
 KNOWN = {'KHR_materials_specular', 'KHR_materials_ior', 'KHR_materials_clearcoat', 'KHR_materials_sheen', 'KHR_materials_emissive_strength',
@@ -170,13 +171,26 @@ def unpack(raw, *, fixture=False, fine=False):
         if a.get('normalized'): return np.maximum(q / np.iinfo(t).max, -1)
         return q.astype(np.int64 if t.kind in 'iu' else np.float64)
 
+    seen, spent = {}, [0, 0, 0]                            # pictures that were made, and the parts, corners and pixels so far
+
+    def spend(what, n):
+        spent[what] += n
+        if spent[what] > (PARTS, CORNERS, PIXELS)[what]:
+            raise ModelError(f'it has too many {("parts", "corners", "or too large pictures")[what]} for a web page. Make it lighter with drafttour/library/shrink.py')
+
     def picture(o, size, quality):
+        if not o: return None, None
+        key = g['textures'][o['index']]['source'], size, quality
+        if key not in seen: seen[key] = draw(key[0], size, quality)
+        return seen[key]
+
+    def draw(source, size, quality):
         """(the picture for the page, the average colour it shows). The colour is part of the key of the baked light, so
         it is measured at a fixed size: changing the size on the page leaves the light of every project valid."""
-        if not o: return None, None
-        q = g['images'][g['textures'][o['index']]['source']]
+        q = g['images'][source]
         if 'bufferView' not in q: raise ModelError('its pictures are in other files. Export one .glb file with everything inside')
         im = open_image(io.BytesIO(view(q['bufferView'])[0]))
+        spend(2, im.width * im.height)
         im = im.convert('RGBA' if 'A' in im.mode or 'transparency' in im.info else 'RGB')
         if fine:                                           # made quickly, and nothing is lost that the eye could find
             large = im.copy(); large.thumbnail((FINE, FINE)); b = io.BytesIO()
@@ -196,16 +210,21 @@ def unpack(raw, *, fixture=False, fine=False):
         m = np.eye(4); m[:3, :3] = r * np.array(n.get('scale', (1, 1, 1)), float); m[:3, 3] = n.get('translation', (0, 0, 0))
         return m
 
-    found = []                                             # every piece of every mesh, put where the file says
+    found, tris = [], 0                                    # every piece of every mesh, put where the file says
 
     def walk(i, m, deep=0):
+        nonlocal tris
+        spend(0, 1)
         if deep > 60: raise ModelError('its parts are nested without end')
         n = g['nodes'][i]; m = m @ place(n)
         for p in g['meshes'][n['mesh']]['primitives'] if 'mesh' in n else []:
             if p.get('mode', 4) != 4: continue
+            spend(0, 1); spend(1, g['accessors'][p['attributes']['POSITION']]['count'])
             pos = numbers(p['attributes']['POSITION'])
             idx = numbers(p['indices']).ravel() if 'indices' in p else np.arange(len(pos))
             if len(idx) < 3: continue
+            tris += len(idx) // 3
+            if tris > MOST: raise ModelError(f'it has more than {MOST} triangles, far too many for a web page. Make it lighter with drafttour/library/shrink.py')
             if idx.max() >= len(pos): raise ModelError('it points to corners that do not exist')
             idx = idx[:len(idx) // 3 * 3]
             pos = pos @ m[:3, :3].T + m[:3, 3]
@@ -222,8 +241,6 @@ def unpack(raw, *, fixture=False, fine=False):
         for c in n.get('children', []): walk(c, m, deep + 1)
     for i in g['scenes'][g.get('scene', 0)]['nodes']: walk(i, np.eye(4))
     if not found: raise ModelError('there is nothing to show in it')
-    tris = sum(len(q[4]) for q in found) // 3
-    if tris > MOST: raise ModelError(f'it has {tris} triangles, far too many for a web page. Make it lighter with drafttour/library/shrink.py')
 
     every = np.concatenate([q[1] for q in found]); lo, hi = every.min(0), every.max(0)
     if (hi - lo).min() < 1e-4: raise ModelError('it is flat')

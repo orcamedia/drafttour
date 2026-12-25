@@ -4,7 +4,7 @@ import csv
 from matplotlib.patches import Rectangle
 
 from . import cabinets, joinery, schedule
-from .schedule import BAND, INK, MUTED, RULE
+from .schedule import BAND, INK, MUTED, RULE, plain
 
 STEP, FIRST, LAST = 7.2, 232, 42                           # from line to line, the first line and the lowest one, in mm on the sheet
 COLUMNS = [('mark', 20, 'left', 'NO.'), ('cabinet', 38, 'left', 'CABINET'), ('made', 100, 'left', 'MADE WITH'), ('width', 196, 'right', 'WIDTH'), ('height', 222, 'right', 'HEIGHT'),
@@ -61,11 +61,6 @@ def write(m, out, stem, runs):
                 c = cabinet(u, r); w.writerow([*where, r.titles[u.side] if r.joined else '', c['mark'], plain(c['cabinet']), c['made'], c['width'], c['height'], c['depth'], '', c['doors'], c['drawers'], c['colour'], 1])
             for q in r.lengths: w.writerow([*where, r.titles[q.side] if r.joined and q.side else '', '', q.what, q.size, '', '', '', joinery.half_up(q.long), '', '', q.colour, 1])
     return pdf
-
-
-def plain(s):
-    """A name from the plan that a spreadsheet does not take for a formula."""
-    return "'" + s if s.lstrip()[:1] in ('=', '+', '-', '@') else s
 
 
 def sheet(m, page, n, pages):

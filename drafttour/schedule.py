@@ -64,9 +64,9 @@ def write(m, out, stem):
         w.writerow(['floor', 'room', 'across_mm', 'down_mm', 'across_approx', 'down_approx', 'across_ft', 'down_ft',
                     'area_sqm', 'area_sqft', 'floor_finish', 'ceiling_mm', 'ceiling_ft'])
         for r in lines:
-            w.writerow([r['floor'], r['room'], r['across'], r['down'], int(r['across_approx']), int(r['down_approx']),
+            w.writerow([plain(r['floor']), plain(r['room']), r['across'], r['down'], int(r['across_approx']), int(r['down_approx']),
                         mark(r['across'], r['across_approx']), mark(r['down'], r['down_approx']),
-                        f"{r['area']:.2f}", f"{r['area'] * SQFT:.1f}", r['finish'], *high(r['ceiling'])])
+                        f"{r['area']:.2f}", f"{r['area'] * SQFT:.1f}", plain(r['finish']), *high(r['ceiling'])])
         rooms = sum(r['area'] for r in lines)
         for name, area in parts(lines):
             w.writerow(['', name, '', '', '', '', '', '', f'{area:.2f}', f'{area * SQFT:.1f}', '', '', ''])
@@ -88,6 +88,11 @@ def book(figures, out, stem):
         (out / f'{stem}-{i + 1}.png').unlink()
         i += 1
     return pdf
+
+
+def plain(s):
+    """A name from the plan that a spreadsheet does not take for a formula."""
+    return "'" + s if s.lstrip()[:1] in ('=', '+', '-', '@') else s
 
 
 def mark(mm, approx):
@@ -216,7 +221,7 @@ def walls(m, out, stem):
         w = csv.writer(f)
         w.writerow(['floor', 'mark', 'room', 'finish', 'colour', 'from_mm', 'to_mm', 'area_sqm', 'area_sqft'])
         for r in lines:
-            w.writerow([r['floor'], r['mark'], r['room'], r['finish'], r['color'], f"{r['low']:g}", f"{r['high']:g}", f"{r['area']:.2f}", f"{r['area'] * SQFT:.1f}"])
+            w.writerow([plain(r['floor']), r['mark'], plain(r['room']), plain(r['finish']), r['color'], f"{r['low']:g}", f"{r['high']:g}", f"{r['area']:.2f}", f"{r['area'] * SQFT:.1f}"])
         total = sum(r['area'] for r in lines)
         w.writerow(['', '', 'Total', '', '', '', '', f'{total:.2f}', f'{total * SQFT:.1f}'])
     return pdf

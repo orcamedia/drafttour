@@ -11,7 +11,7 @@ from shapely.geometry import LineString, Point, Polygon, box
 
 from . import arches, schedule
 from .model import ft_in, shape_of
-from .schedule import BAND, IMP, INK, MUTED, RULE
+from .schedule import BAND, IMP, INK, MUTED, RULE, plain
 
 GLASS, SOLID, DASH = '#dcebf2', '#f0e9df', '#8a8a8a'
 HANDS = dict(left='on its left side', right='on its right side')
@@ -116,11 +116,6 @@ def write(m, out, stem):
             w.writerow([plain(r['floor']), r['mark'], r['type'], plain(r['room']), plain(r['to']), plain(r['how']), r['width'], r['height'], ft_in(r['width']), ft_in(r['height']), r['sill'], r['head'], r['wall'],
                         r.get('count', ''), r['hand'], r['glass'], r['colour'], top(r)])
     return pdf
-
-
-def plain(s):
-    """A name from the plan that a spreadsheet does not take for a formula."""
-    return "'" + s if s[:1] in ('=', '+', '-', '@') else s
 
 
 def top(r):
