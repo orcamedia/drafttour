@@ -1876,7 +1876,7 @@ from disk do not save by themselves, and the browser still warns before you leav
 **Save** (Cmd+S or Ctrl+S) does it now. Saving checks the plan and writes it to `plan.yaml` in the project folder:
 
 - Comments stay with every setting you did not change. Comments inside a changed list, such as `walls`, are lost. In a plan
-  with several floors, `floors` counts as one setting.
+  with several floors, `floors` counts as one setting. The [ids](#ids-of-objects) that a plan gets at its first save are put into your text, and the comments stay.
 - The version before each save goes into `backups/` in the project folder. The first one and the last 20 are kept. While
   Studio saves by itself, one version every ten minutes goes there, and so does the last one you saved yourself, until 20 newer ones have followed.
   **Earlier versions**, under **Project** in the panel, lists them with the time, a small picture and what is different now.

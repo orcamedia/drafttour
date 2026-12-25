@@ -68,6 +68,33 @@ class WorkspaceTests(unittest.TestCase):
         self.save(yaml.safe_dump(gone, sort_keys=False))
         self.assertNotIn('sun', yaml.safe_load(self.file.read_text(encoding='utf-8')))
 
+    def test_ids_go_into_the_text(self):
+        """Studio gives an older plan ids when it saves. What somebody wrote around them stays, on every floor and in every layout."""
+        old = PLAN.replace('- {name: Room 1, rects: [[150, 150, 5850, 4850]]}', '''- name: Room 1            # the client calls it the snug
+    rects:
+      - [150, 150, 5850, 4850]
+items:
+  - {type: sofa, at: [500, 500, 2500, 1400],   # from the old flat
+     face: down}
+  - {type: chair, at: [3000, 500, 3500, 1000]}   # {not} sure, "yet"''')
+        def tagged(raw):
+            for level in raw.get('floors', [raw]):
+                level['walls'] = [dict(at=w, id=f'wall-{i}') for i, w in enumerate(level['walls'])]
+                for kind in ('doors', 'rooms', 'items'):
+                    for i, o in enumerate(level[kind]): o['id'] = '7' if kind == 'doors' else f'{kind[:-1]}-{i}'
+            return raw
+        floors = 'name: Two\nfloors:\n' + ''.join(f'  - name: {n}\n' + ''.join('    ' + q + '\n' if q else '\n' for q in old.split('ceiling: 2700      # asked the client\n')[1].rstrip().split('\n')) for n in ('Lower', 'Upper'))
+        for text in (old, floors):
+            want = tagged(yaml.safe_load(text))
+            got = workspace.merge(text, yaml.safe_dump(want, sort_keys=False))
+            self.assertEqual(yaml.safe_load(got), want)
+            for note in ('# north', '# The north wall is new.', '# sticks', '# the client calls it the snug', '# from the old flat', '# {not} sure, "yet"'): self.assertEqual(got.count(note), text.count(note), note)
+            self.assertIn('- {at: [0, 0, 6000, 150], id: wall-0}       # north', got)
+            self.assertIn('outside: true, id: "7"}   # sticks', got)
+        moved = tagged(yaml.safe_load(old)); moved['items'][0]['at'][0] = 600
+        got = workspace.merge(old, yaml.safe_dump(moved, sort_keys=False))       # a list with another change is written anew, the others are not
+        self.assertEqual(yaml.safe_load(got), moved); self.assertNotIn('old flat', got); self.assertIn('the snug', got)
+
     def test_any_layout_gives_the_same_plan(self):
         new = self.draft(name='Other: "flat" #2')
         for old in ('{name: a, walls: []}', 'name: &n a\nwalls: *n\n', 'not yaml: [', '- 1\n', '', PLAN.replace('\n', '\r\n'), '---\n' + PLAN + '...\n', 'notes: |\n  a\n\n# b\nname: c'):

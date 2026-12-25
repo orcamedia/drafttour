@@ -47,6 +47,11 @@ def launch(runtime, drawn=False, autosave=False):
     return browser
 
 
+def bare(o):
+    """An object of a plan, or a list of them, without the ids."""
+    return [bare(q) for q in o] if isinstance(o, list) else {k: bare(v) for k, v in o.items() if k != 'id'} if isinstance(o, dict) else o
+
+
 class EditorBrowser(unittest.TestCase):
     def test_parametric_furniture(self):
         root = Path(__file__).resolve().parents[1]
@@ -1521,7 +1526,7 @@ class EditorBrowser(unittest.TestCase):
             with page.expect_download() as download:
                 page.click('#export')
             item = yaml.safe_load(download.value.path().read_text(encoding='utf-8'))['items'][-1]
-            self.assertEqual(item, dict(type='chair', model='armchair', at=[3300, 1900], face='right'))
+            self.assertEqual(bare(item), dict(type='chair', model='armchair', at=[3300, 1900], face='right'))
             browser.close()
 
     def test_swap_a_piece(self):
@@ -1663,7 +1668,7 @@ class EditorBrowser(unittest.TestCase):
             with page.expect_download() as download:
                 page.click('#export')
             draft = yaml.safe_load(download.value.path().read_text(encoding='utf-8'))
-            self.assertEqual(draft['items'][-2:], [dict(type='kitchen', model='oven_unit', at=[3300, 1900], face='down'),
+            self.assertEqual(bare(draft['items'][-2:]), [dict(type='kitchen', model='oven_unit', at=[3300, 1900], face='down'),
                                                    dict(type='box', model='cooker_hood', at=[3300, 1900], face='down')])
             self.assertEqual(model.parse(draft, plan.path).items[-2].opts['units'], [['oven_unit', 600]])
             browser.close()
@@ -1692,7 +1697,7 @@ class EditorBrowser(unittest.TestCase):
             put('ceiling_fan', 2500, 3000)
             put('slim_vase', 1850, 1650)                       # the middle of the coffee table
             draft = last()
-            fan, vase = draft['items'][-2:]
+            fan, vase = bare(draft['items'][-2:])
             self.assertEqual(fan, dict(type='decor', model='ceiling_fan', at=[2500, 3000], face='down'))
             self.assertEqual(set(vase), {'type', 'model', 'at', 'face', 'above_floor'})
             self.assertTrue(300 < vase['above_floor'] < 500, vase)
@@ -2845,7 +2850,9 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual((plan['name'], plan['date'], plan['notes']), ('Sea view', '20 December 2026', ['First note', 'Ceiling is {2700}']))
             self.assertNotIn('brand', plan)
             self.assertEqual(yaml.safe_load(before)['walls'], ids.plain(plan)['walls'])   # the walls as they were, each now with an id
-            self.assertEqual(before.split('\nrooms:')[1].split('\n\n')[0], file.read_text(encoding='utf-8').split('\nrooms:')[1].split('\n\n')[0])
+            for kind in ('walls', 'items', 'rooms'):        # and their text too, with the comments in it
+                part = lambda text: text.split(f'\n{kind}:')[1].split('\n\n')[0]
+                self.assertEqual(part(before), re.sub(r'\{at: (\[[^]]*\]), id: wall-\w{6}\}|, id: \w+-\w{6}(?=\})', lambda q: q[1] or '', part(file.read_text(encoding='utf-8'))))
             self.assertIn('Acme &lt;Architects&gt;', (projects / 'flat/output/flat-tour.html').read_text(encoding='utf-8'))
             page.click('#openDetails')                     # one project for another firm
             page.select_option('#detailBrand', 'own')
@@ -3880,14 +3887,14 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(page.evaluate('plan.items[1].at'), [2700, 2500, 3200, 3400])
             page.keyboard.press('Escape')
             page.mouse.up()
-            self.assertEqual(page.evaluate('[plan.partitions[0],plan.items[1].at,picked.length]'), [dict(line=[3700, 4300, 5400, 4300], gaps=[[3700, 4500]]), [2100, 1900, 2600, 2800], 2])
+            self.assertEqual(bare(page.evaluate('[plan.partitions[0],plan.items[1].at,picked.length]')), [dict(line=[3700, 4300, 5400, 4300], gaps=[[3700, 4500]]), [2100, 1900, 2600, 2800], 2])
             count = page.evaluate('plan.items.length')
             page.keyboard.press('Control+x')
             self.assertEqual(page.evaluate('[plan.partitions.length,plan.items.length]'), [0, count - 1])
             page.mouse.move(*spot(3000, 4000))
             page.keyboard.press('Control+v')
             expect(page.locator('#hint')).to_have_text('2 objects pasted')
-            self.assertEqual(page.evaluate('[plan.partitions,plan.items.at(-1).at]'), [[dict(line=[2950, 5200, 4650, 5200], gaps=[[2950, 3750]])], [1350, 2800, 1850, 3700]])     # their middle under the pointer
+            self.assertEqual(bare(page.evaluate('[plan.partitions,plan.items.at(-1).at]')), [[dict(line=[2950, 5200, 4650, 5200], gaps=[[2950, 3750]])], [1350, 2800, 1850, 3700]])     # their middle under the pointer
             press(600, 1000)
             press(4100, 4900, shift=True)
             press(5550, 350, shift=True)                    # three: the same gap between them
@@ -4250,23 +4257,23 @@ class EditorBrowser(unittest.TestCase):
             page.select_option('#objects', 'partitions-0')
             glass = dict(line=[3200, 3600, 4900, 3600], gaps=[[3200, 4000]])
             line = 'document.querySelector(\'[data-id="partitions-0"] path\').getAttribute("stroke-dasharray")'
-            self.assertEqual(page.evaluate(f'[plan.partitions[0],$("s-gapsDrawn").checked,{line}]'), [glass, True, '40 50'])
+            self.assertEqual(bare(page.evaluate(f'[plan.partitions[0],$("s-gapsDrawn").checked,{line}]')), [glass, True, '40 50'])
             self.assertEqual([(p.drawn, p.shown, p.segs) for p in built()[1].partitions], [(True, [[4000, 4900]], [[4000, 4900]])])
             page.uncheck('#s-gapsDrawn')
             expect(hint).to_have_text('The drawing has an unbroken line for Partition 1 · The gaps stay open in 3D and in the tour')
-            self.assertEqual(page.evaluate(f'[plan.partitions[0],$("s-gapsDrawn").checked,{line},selected]'), [dict(glass, gaps_on_plan=False), False, None, 'partitions-0'])
+            self.assertEqual(bare(page.evaluate(f'[plan.partitions[0],$("s-gapsDrawn").checked,{line},selected]')), [dict(glass, gaps_on_plan=False), False, None, 'partitions-0'])
             text, made = built()
             self.assertIn('"gaps_on_plan":false', text)
             self.assertEqual([(p.drawn, p.shown, p.segs) for p in made.partitions], [(False, [[3200, 4900]], [[4000, 4900]])])    # one line on the drawing, the gap open in 3D
             typed('#s-open0', '600')                        # the gap changes, and stays off the drawing
-            self.assertEqual(page.evaluate('plan.partitions[0]'), dict(glass, gaps=[[3200, 3800]], gaps_on_plan=False))
+            self.assertEqual(bare(page.evaluate('plan.partitions[0]')), dict(glass, gaps=[[3200, 3800]], gaps_on_plan=False))
             page.click('#undo')
             page.select_option('#objects', 'partitions-0')
             page.check('#s-gapsDrawn')
             expect(hint).to_have_text('The drawing shows the gaps of Partition 1')
-            self.assertEqual(page.evaluate(f'[plan.partitions[0],{line}]'), [glass, '40 50'])
+            self.assertEqual(bare(page.evaluate(f'[plan.partitions[0],{line}]')), [glass, '40 50'])
             page.click('#s-close0')                         # without gaps there is nothing to show or leave out
-            self.assertEqual(page.evaluate('[plan.partitions[0],!!document.getElementById("s-gapsDrawn")]'), [dict(line=glass['line']), False])
+            self.assertEqual(bare(page.evaluate('[plan.partitions[0],!!document.getElementById("s-gapsDrawn")]')), [dict(line=glass['line']), False])
             self.assertEqual(errors, [])
             browser.close()
 
@@ -4854,7 +4861,7 @@ class EditorBrowser(unittest.TestCase):
             page.select_option('#directScreen', '100')
             tap(3000, 5000)
             tap(4200, 5000)
-            self.assertEqual(page.evaluate('plan.partitions.slice(-2)'), [dict(line=[3000, 4600, 4200, 4600]), dict(line=[3000, 5000, 4200, 5000], thickness=100)])
+            self.assertEqual(bare(page.evaluate('plan.partitions.slice(-2)')), [dict(line=[3000, 4600, 4200, 4600]), dict(line=[3000, 5000, 4200, 5000], thickness=100)])
             # ---- the tool is put down by Escape, by its own button, by Done drawing and by leaving the layer
             page.keyboard.press('Escape')
             hint('Drag an object to move · Shift-click to select several · Drag empty space to pan')
@@ -5135,7 +5142,7 @@ class EditorBrowser(unittest.TestCase):
             page.set_content(html.read_text(encoding='utf-8'))
             page.set_default_timeout(5000)
             at = lambda x, y: page.evaluate('([x,y])=>{const m=drawing.getScreenCTM();return [m.a*x+m.e,m.d*y+m.f];}', [x, y])
-            room = lambda i: page.evaluate('i=>plan.rooms[i]', i)
+            room = lambda i: bare(page.evaluate('i=>plan.rooms[i]', i))
             def drag(a, b):
                 page.mouse.move(*a); page.mouse.down(); page.mouse.move((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, steps=3); page.mouse.move(*b, steps=3); page.mouse.up()
             def built():
@@ -5497,7 +5504,7 @@ class EditorBrowser(unittest.TestCase):
             page.set_content(html.read_text(encoding='utf-8'))
             page.wait_for_function('typeof pick==="function"', timeout=30000)
             choose = lambda *ids: page.evaluate('ids=>{pick(ids,ids.at(-1));refresh()}', list(ids))
-            item = lambda i: {k: v for k, v in page.evaluate('i=>plan.items[i]', i).items() if k not in ('type', 'at')}
+            item = lambda i: {k: v for k, v in page.evaluate('i=>plan.items[i]', i).items() if k not in ('type', 'at', 'id')}
             drawn = lambda i: len(page.locator(f'#drawing [data-id="items-{i}"]').first.inner_html())
             fill = lambda key, value: (page.fill('#bs-' + key, str(value)), page.press('#bs-' + key, 'Enter'))
             start = page.evaluate('JSON.stringify(plan)')
