@@ -110,6 +110,10 @@ items:
 # sun: [-15.8, 15, 13.4]         # where the sun stands: right, up, down the page
 
 # short: label used when there is little space. brightness: 1.3 shows a dark room brighter
+# ---------- Ids. Studio gives each wall, door and window an id when it saves the plan, to know it by after it moved.
+# Here they are optional. schema: 2 says the plan is in the format that has them
+# walls:       - {at: [0, 0, 8000, 150], id: north-wall}                             # a straight wall with an id
+# doors:       - {at: [4900, 1200, 5000, 1900], swing: right, hinge: top, id: front-door}
 # ---------- Walls at an angle. All of these can be mixed with the straight ones above
 # walls:       - {path: [[0, 3000], [2000, 5000], [4000, 5000]], thickness: 150}     # middle line. For a curve use many points
 # doors:       - {line: [500, 3500, 1200, 4200], swing: up, hinge: left}             # the opening, on the wall's middle line
