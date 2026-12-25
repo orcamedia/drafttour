@@ -929,6 +929,7 @@ setupRenders();
 setupLayers();
 setupServices();
 setupWallFinishes();
+setupTvWall();
 setupRailings();
 setupOptions();
 setupRuler();
