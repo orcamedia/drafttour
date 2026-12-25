@@ -630,8 +630,12 @@ class EditorBrowser(unittest.TestCase):
                     page.wait_for_function('__view.person().pace===0')
                     page.evaluate('__view.stand(3000,5500);__view.face(3000,150,0)')   # their back to the wall
                     page.wait_for_function('!__view.person().shown')
+                    stored = lambda: page.evaluate("localStorage.getItem('drafttour-person')")
+                    self.assertEqual(stored(), 'on')
                     page.reload()                                                       # the browser remembers them
+                    if stored() is None: page.reload()                                  # in a new profile Chromium can show a page empty storage once, and what was kept the next time: seen on Windows
                     page.evaluate('window.tourReady')
+                    self.assertEqual(stored(), 'on')
                     self.assertTrue(page.is_checked('#tPerson') and person()['on'])
                     page.uncheck('#tPerson')
                     self.assertFalse(person()['on'])
