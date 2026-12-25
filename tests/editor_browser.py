@@ -6349,6 +6349,63 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_wall_drawings(self):
+        """Walls go from the Wall view to a PDF and a DXF: what is hidden is left out, doors are closed, and the draft need not be saved."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            for name in ('tv-wall', 'styled-home', 'joined-kitchen'):
+                (base / 'projects' / name).mkdir(parents=True)
+                shutil.copy(root / f'examples/{name}.yaml', base / 'projects' / name / 'plan.yaml')
+            server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
+            self.addCleanup(server.server_close); self.addCleanup(server.shutdown)
+            server.desk = studio.Desk(places.Shelf(base / 'projects', None, library=base / 'library'), None)
+            self.addCleanup(setattr, models, 'SHARED', models.SHARED)
+            server.host = f'127.0.0.1:{server.server_port}'
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            browser, errors = launch(runtime), []
+
+            def opened(name):
+                page = browser.new_page(viewport=dict(width=1440, height=900), accept_downloads=True)
+                page.set_default_timeout(30000); page.on('pageerror', lambda e: errors.append(str(e)))
+                page.goto(f'http://{server.host}/p/{name}/'); page.click('#elevation')
+                return page
+            wall = 'name=>{const s=wallState(),w=s.sides.find(w=>w.name===name)||s.w;return wallDrawing(s.room,w);}'
+            upright = lambda lines, u, off=2: sum(abs(b - d) for a, b, c, d in lines if abs(a - u) < off and abs(c - u) < off)
+
+            page = opened('tv-wall'); got = page.evaluate(wall, 'Top wall')
+            self.assertEqual((got['title'], got['long'], got['high']), ('Living room · Top wall', 5700, 2700))
+            screen = next(t for t in got['things'] if t['name'] == 'Box'); lines = got['outline'] + got['detail']
+            self.assertEqual((screen['u0'], screen['z0'], screen['deep'] > 0), (2020, 690, True))
+            self.assertGreaterEqual(upright(lines, screen['u0']), screen['z1'] - screen['z0'] - 8)          # its side is there
+            self.assertFalse([1 for a, b, c, d in lines if 700 < min(a, c) and max(a, c) < 900 and 250 < min(b, d) and max(b, d) < 500 and abs(d - b) > 20])      # no reeds behind the cabinet
+            self.assertEqual(sorted(t['name'] for t in got['things'] if t['kind'] == 'finish'), ['Fluted panel', 'Fluted panel', 'Paint'])
+            page.evaluate("edit(()=>{plan.items[1].above_floor=900;})")                       # not saved
+            page.click('#wallPrint'); expect(page.locator('#wallList input:checked')).to_have_count(1)
+            page.click('#wallRoomAll'); expect(page.locator('#wallMake')).to_have_text('Draw 4 walls'); page.select_option('#wallScale', '50'); page.click('#wallMake')
+            expect(page.locator('#wallReady')).to_be_visible(); expect(page.locator('#wallStatus')).to_contain_text('at 1:50')
+            for button, end in (('#wallPdf', 'tv-wall-walls.pdf'), ('#wallDxf', 'tv-wall-walls.dxf')):
+                with page.expect_download() as saved: page.click(button)
+                self.assertEqual(saved.value.suggested_filename, end); saved.value.save_as(base / end)
+            self.assertTrue((base / 'tv-wall-walls.pdf').read_bytes().startswith(b'%PDF'))
+            doc = ezdxf.readfile(base / 'tv-wall-walls.dxf')
+            said = [t.dxf.text for n in doc.layout_names() for t in doc.layout(n).query('TEXT')]
+            self.assertIn('900', said); self.assertIn('Living room · Left wall', said)
+            page.click('#wallClose'); expect(page.locator('#wallDialog')).to_be_hidden(); page.close()
+
+            page = opened('styled-home'); page.select_option('#wallRoom', 'Living room'); got = page.evaluate(wall, 'Right wall')
+            doors = [t for t in got['things'] if t['kind'] == 'door']; self.assertEqual(len(doors), 2)
+            for door in doors:                                       # closed, so its handle and its frame are seen, and the wall goes on above it
+                self.assertEqual(len(door['hinges']), 1)
+                self.assertFalse(upright([q for q in got['outline'] + got['detail'] if min(q[1], q[3]) > door['z1'] + 80], door['u0'], 60))
+            page.close()
+
+            page = opened('joined-kitchen'); page.select_option('#wallRoom', 'Kitchen'); got = page.evaluate(wall, 'Top wall')
+            gaps = {round(a) for a, b, c, d in got['detail'] if abs(a - c) < 1 and min(b, d) > 1500 and abs(d - b) > 600}
+            self.assertGreaterEqual(len(gaps), 7)                    # the gaps of 3 mm between the doors of the wall units
+            page.close(); browser.close()
+            self.assertEqual(errors, [])
+
     def test_wall_view(self):
         """One wall from the front: things go to their height with the mouse, what stands on them goes along, and undo brings it back."""
         root = Path(__file__).resolve().parents[1]

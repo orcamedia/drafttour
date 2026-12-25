@@ -20,7 +20,7 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 import yaml
 
-from . import bake, brand, check, collection, design, dxf, editor, firm, jobs, layoutcheck, model, models, output, packs, pdf, pdf_lines, photos, places, render, serve, sizes, team, web, workspace
+from . import bake, brand, check, collection, design, dxf, editor, firm, jobs, layoutcheck, model, models, output, packs, pdf, pdf_lines, photos, places, render, serve, sizes, team, wallsheets, web, workspace
 
 
 class StudioError(Exception):
@@ -279,6 +279,13 @@ class Studio:
             seen = workspace.restore(self.project, str(job['name']), job['version'])
             self.draft = self.autosaved = None
         return dict(version=seen)
+
+    def walls(self, body):
+        """The walls that the editor has drawn from the 3D model, on sheets with sizes. The draft gives the name, the date and the brand."""
+        job = json.loads(body)
+        m = firm.use(model.parse(model.read_yaml(job['draft']), Path('draft.yaml'), self.project), self.profile())
+        with output.DRAWING:
+            return wallsheets.studio(m, job)
 
     def layout(self, body):
         """How well the draft works: what is tight or in the way, for Check the layout. One at a time, as it takes the whole processor for a moment."""
@@ -802,7 +809,7 @@ class Handler(BaseHTTPRequestHandler):
         studio = desk.holder(token)
         if not self.own_page() or not (start or studio):
             return self.respond(403, b'This page is out of date. Choose Export YAML to keep your changes, then reload it.' if name else b'Reopen the editor from your local Studio session.')
-        if self.path not in (('/new', '/bring', '/firm', '/library') if start else ('/generate', '/publish', '/render', '/import', '/page', '/sizes', '/design', '/save', '/layout', '/versions', '/restore', '/copy', '/drawing', '/build', '/photo', '/light', '/light-check', '/job', '/stop', '/gallery', '/check', '/headset', '/headset-state', '/headset-stop', '/seat', '/seat-leave', '/library')):
+        if self.path not in (('/new', '/bring', '/firm', '/library') if start else ('/generate', '/publish', '/render', '/import', '/page', '/sizes', '/design', '/save', '/layout', '/walls', '/versions', '/restore', '/copy', '/drawing', '/build', '/photo', '/light', '/light-check', '/job', '/stop', '/gallery', '/check', '/headset', '/headset-state', '/headset-stop', '/seat', '/seat-leave', '/library')):
             return self.respond(404, b'Not found')
         try:
             length = int(self.headers.get('Content-Length', 0))
@@ -820,6 +827,8 @@ class Handler(BaseHTTPRequestHandler):
             if self.path in ('/new', '/copy', '/save', '/bring', '/firm'):
                 result = desk.bring() if self.path == '/bring' else desk.save_firm(body) if self.path == '/firm' else desk.new(body) if start else desk.copy(body, studio.project) if self.path == '/copy' else studio.save(body, self.headers.get('X-Page') or '', name)
                 return self.respond(200, json.dumps(result).encode(), 'application/json')
+            if self.path == '/walls':
+                return self.respond(200, json.dumps(studio.walls(body)).encode(), 'application/json')
             if self.path == '/layout':
                 return self.respond(200, json.dumps(studio.layout(body), allow_nan=False).encode(), 'application/json')
             if self.path in ('/versions', '/restore'):
