@@ -4,7 +4,7 @@ Made-up buildings, of which every size is known, are drawn the way other people 
 a mistake shows its cause. Nothing here uses DraftTour's own drawing code. Each drawing goes through the whole import, as with
 build.py --dxf or --pdf, and the plan that comes out is compared with the building.
 
-    .venv/bin/python tests/import_accuracy.py                  all of them, about a minute
+    .venv/bin/python tests/import_accuracy.py                  all of them, a few seconds
     .venv/bin/python tests/import_accuracy.py mtext block      the habits with these words in their name
     .venv/bin/python tests/import_accuracy.py --keep FOLDER    also keep the drawings and what was read from them
 """

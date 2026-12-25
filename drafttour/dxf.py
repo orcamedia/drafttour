@@ -11,6 +11,7 @@ import copy
 import io
 import math
 import re
+import unicodedata
 from collections import Counter, defaultdict
 from statistics import median
 from types import SimpleNamespace as NS
@@ -30,8 +31,8 @@ UNITS['in'] = 25.4
 INSUNITS = {1: 'in', 2: 'ft', 4: 'mm', 5: 'cm', 6: 'm', 14: 'dm'}
 KINDS = 'wall door window column partition stair furniture ignore'.split()
 WORDS = [('ignore', r'\bclad|insul|dim|anno|text|title|ttlb|note|grid|ax[ie]s|symb|sect|elev|iden|north|label|area|room|roof|ceil|elec|light|power|hvac|ovhd|shad|scale|legend|defpoints|viewport|context|\bprop\b'),
-         ('stair', r'stair|strs|trepp|escal|lift'), ('window', r'\bwin|glaz|fenst|fen[eê]t|ventan'), ('door', r'door|\bdr\b|\bt[uü]r|porte|puerta'),
-         ('partition', r'partition|glass'), ('wall', r'wall|wand|\bmurs?\b|muros?|pared'), ('column', r'\bcols?\b|column|pillar|st[uü]tz|pilar'),
+         ('stair', r'stair|strs|trepp|escal|lift'), ('window', r'\bwin|glaz|fenst|fen[eê]t|ventan'), ('door', r'door|\bdr\b|\bt(?:u|ü|ue)r|porte|puerta'),
+         ('partition', r'partition|glass'), ('wall', r'wall|w(?:a|ä|ae)nd|\bmurs?\b|muros?|pared'), ('column', r'\bcols?\b|column|pillar|st[uü]tz|pilar'),
          ('furniture', r'furn|fixt|joinery|sanit|plumb|interior|applian|casew|millw|workst|equip|kitchen|m[oö]bel')]
 THIN, THICK = 40, 500                                      # a wall is between these, in mm
 # block names: first match wins. None: known, but left out on purpose
@@ -52,7 +53,7 @@ class ImportProblem(Exception):
 def kind_of(layer, override):
     if layer.lower() in override:
         return override[layer.lower()]
-    words = re.sub(r'[-_.$|]+', ' ', layer.lower())
+    words = re.sub(r'[-_.$|]+', ' ', unicodedata.normalize('NFC', layer).lower())
     return next((k for k, w in WORDS if re.search(w, words)), 'other')
 
 
@@ -278,13 +279,19 @@ def join(spans, gap=2):
     return out
 
 
+def level(s):
+    """Does this line run straight across or down? One end may be a few mm off, as in a drawing made without snapping."""
+    dx, dy = abs(s.a[0] - s.b[0]), abs(s.a[1] - s.b[1])
+    return min(dx, dy) <= max(1 + .003 * max(dx, dy), min(6, .06 * max(dx, dy)))
+
+
 def axis_lines(segs):
     """Lines that run across (v=0) and down (v=1), as {position: [[from, to], ...]}. Also the total length of the rest."""
     flat = ([], [])
     skew = 0
     for s in segs:
         dx, dy = abs(s.a[0] - s.b[0]), abs(s.a[1] - s.b[1])
-        if min(dx, dy) > 1 + .003 * max(dx, dy):
+        if not level(s):
             skew += math.hypot(dx, dy)
         elif dx >= dy:
             flat[0].append(((s.a[1] + s.b[1]) / 2, *sorted((s.a[0], s.b[0]))))
@@ -302,16 +309,19 @@ def axis_lines(segs):
 
 
 def paired(lines):
-    """Strips between two neighbouring parallel lines that are a wall's thickness apart: (from, to, side, side)."""
+    """Strips between parallel lines that are a wall's thickness apart: (from, to, side, side). Lines between the two sides are
+    its layers, such as brick, insulation and plaster."""
     cuts = sorted({u for spans in lines.values() for s in spans for u in s})
     strips = defaultdict(list)
     for a, b in zip(cuts, cuts[1:]):
         if b - a < 2:
             continue
         on = sorted(p for p, spans in lines.items() if any(s[0] <= a + 1 and s[1] >= b - 1 for s in spans))
-        for p, q in zip(on, on[1:]):
-            if THIN <= q - p <= THICK:
-                strips[p, q].append((a, b))
+        while len(on) > 1:
+            n = max((i for i, q in enumerate(on) if q - on[0] <= THICK))
+            if THIN <= on[n] - on[0]:
+                strips[on[0], on[n]].append((a, b))
+            on = on[max(1, n):]
     return [(a, b, p, q) for (p, q), spans in strips.items() for a, b in join(spans)]
 
 
@@ -322,14 +332,14 @@ def find_slanted(raw):
     off = lambda a, b: abs((a - b + 45) % 90 - 45)
     long = Counter()
     for s in raw.segs + raw.wide:
-        if getattr(s, 'kind', 'wall') == 'wall' and off(lean(s), 0) > .5:
+        if getattr(s, 'kind', 'wall') == 'wall' and off(lean(s), 0) > .5 and not level(s):
             long[round(lean(s) * 2) / 2] += math.dist(s.a, s.b)
     out = NS(walls=[], doors=[], windows=[], read=0)
     used = []
     for t, _ in long.most_common():
         if len(used) == 8 or any(off(t, u) < 1.5 for u in used):
             continue
-        own = [s for s in raw.segs + raw.wide if getattr(s, 'kind', 'wall') == 'wall' and off(lean(s), t) < 1]
+        own = [s for s in raw.segs + raw.wide if getattr(s, 'kind', 'wall') == 'wall' and off(lean(s), t) < 1 and not level(s)]
         total = sum(math.dist(s.a, s.b) for s in own)
         if total < 1500:                                   # short pieces are curves or details
             continue
@@ -342,7 +352,7 @@ def find_slanted(raw):
             every[s.group] += math.dist(s.a, s.b)
             along[s.group] += math.dist(s.a, s.b) if off(lean(s), t) < 1 else 0
         mine = {g for g in every if along[g] > .6 * every[g]}
-        r = NS(segs=[copy.copy(s) for s in raw.segs if s.kind == 'wall' and off(lean(s), t) < 1 or s.kind == 'window' and s.group in mine or s.kind == 'door'],
+        r = NS(segs=[copy.copy(s) for s in raw.segs if s.kind == 'wall' and off(lean(s), t) < 1 and not level(s) or s.kind == 'window' and s.group in mine or s.kind == 'door'],
                wide=[copy.copy(s) for s in raw.wide if off(lean(s), t) < 1], arcs=[copy.copy(a) for a in raw.arcs])
         for s in r.segs + r.wide: s.a, s.b = turn(s.a), turn(s.b)
         for a in r.arcs: a.c, a.p, a.q = turn(a.c), turn(a.p), turn(a.q)
@@ -510,9 +520,10 @@ def find_walls(raw, warn, read=0, single=True):
     (across, down), skew = axis_lines(segs)
     rects = [(a, p, b, q, 0) for a, b, p, q in paired(across)] + [(p, a, q, b, 1) for a, b, p, q in paired(down)]
     for s in raw.wide:                                     # walls drawn as one thick line
-        (x0, x1), (y0, y1), h = sorted((s.a[0], s.b[0])), sorted((s.a[1], s.b[1])), s.w / 2
-        if min(x1 - x0, y1 - y0) < 2 and THIN <= s.w <= THICK:
-            rects.append(tuple(map(round, (x0 - h, y0 - h, x1 + h, y1 + h))) + (int(y1 - y0 > x1 - x0),))
+        (x0, x1), (y0, y1), v = sorted((s.a[0], s.b[0])), sorted((s.a[1], s.b[1])), int(abs(s.a[1] - s.b[1]) > abs(s.a[0] - s.b[0]))
+        if level(s) and THIN <= s.w <= THICK:              # it ends where its line ends. Corners are filled below
+            m, h = ((x0 + x1) / 2 if v else (y0 + y1) / 2), s.w / 2
+            rects.append(tuple(map(round, (m - h, y0, m + h, y1) if v else (x0, m - h, x1, m + h))) + (v,))
     total = sum(b - a for g in (across, down) for v in g.values() for a, b in v)
     solid = sum(max(r[2] - r[0], r[3] - r[1]) for r in rects)
     if single and solid < total * .15:                                # single lines: give them a thickness
@@ -547,17 +558,53 @@ def merge(rects):
     return keep
 
 
+def longer(w, *more):
+    """A wall at an angle, that much longer at its start and at its end."""
+    (x0, d0, x1, d1), n = w.line, math.dist(w.line[:2], w.line[2:])
+    (a, b), ux, ud = (more * 2)[:2], (w.line[2] - w.line[0]) / n, (w.line[3] - w.line[1]) / n
+    return NS(line=[x0 - ux * a, d0 - ud * a, x1 + ux * b, d1 + ud * b], thick=w.thick)
+
+
+def fitted(w, walls):
+    """The shape of a wall at an angle. Where it ends at a straight wall it fills the corner, up to the far side of that wall."""
+    ends, cuts, own = [0, 0], [], w.line
+    for i, (end, body) in enumerate(((own[:2], own[2:]), (own[2:], own[:2]))):
+        for r in walls:
+            k = 1 - r[4]                                   # across this wall: down the page, or to the right
+            if box(*r[:4]).distance(Point(end)) < w.thick * .75 and not r[k] <= body[k] <= r[k + 2]:
+                ends[i] = w.thick
+                far = [end[0] - 1e5, end[1] - 1e5, end[0] + 1e5, end[1] + 1e5]
+                far[k + 2 if body[k] > r[k + 2] else k] = r[k] if body[k] > r[k + 2] else r[k + 2]
+                cuts.append(box(*far))
+    return strip(longer(w, *ends)).difference(unary_union(cuts)) if cuts else strip(w)
+
+
+def meet(walls, lean):
+    """Where a wall at an angle meets a straight one, the line of the straight one stops for it. That wall runs on."""
+    more, shapes = [], [strip(longer(w, 2 * w.thick), 10) for w in lean]
+    for v in (0, 1) if shapes else ():
+        bands = defaultdict(list)
+        for w in walls:
+            if w[4] == v: bands[(w[0], w[2]) if v else (w[1], w[3])].append((w[1], w[3]) if v else (w[0], w[2]))
+        for (p, q), spans in bands.items():
+            for (_, a), (b, _) in zip(join(spans), join(spans)[1:]):
+                sides = [LineString([(u, a), (u, b)] if v else [(a, u), (b, u)]) for u in (p, q)]
+                if b - a < 4 * (q - p) + 500 and any(g.intersection(side).length > .8 * (b - a) for g in shapes for side in sides):
+                    more.append((p, a, q, b, 1) if v else (a, p, b, q, 0))
+    return merge(walls + more) if more else walls
+
+
 def find_gaps(walls):
     """Openings: the free space past the end of a wall, up to the next wall in its way."""
     gaps = set()
-    for r in walls:
-        v = r[4]
+    for r, v in [(r, v) for r in walls for v in (r[4], 1 - r[4])]:        # a short piece beside a corner can belong to either wall
         p, q, a, b = (r[0], r[2], r[1], r[3]) if v else (r[1], r[3], r[0], r[2])
-        if b - a < 1 or (b - a) < (q - p) * .5:
+        half = (q - p) * .5
+        if b - a < 1 or v != r[4] and (b - a < half or q - p > THICK):
             continue
         on = join([((w[1], w[3]) if v else (w[0], w[2])) for w in walls if min(q, w[2] if v else w[3]) - max(p, w[0] if v else w[1]) > (q - p) * .5], 1)
-        for (_, x), (y, _) in zip(on, on[1:]):
-            if 350 <= y - x <= 7000 and (abs(x - b) < 2 or abs(y - a) < 2):
+        for (s, x), (y, e) in zip(on, on[1:]):
+            if 350 <= y - x <= 7000 and (abs(x - b) < 2 and x - s >= half or abs(y - a) < 2 and e - y >= half):
                 gaps.add((p, x, q, y, 1) if v else (x, p, y, q, 0))
     return sorted(gaps)
 
@@ -701,8 +748,34 @@ def find_folding(raw, gaps, taken):
     return found
 
 
+def leaves(raw):
+    """A function that gives the lines drawn from the hinge of a swing to one of its ends."""
+    spots = defaultdict(list)
+    for s in raw.segs:
+        if 400 < math.dist(s.a, s.b) < 1700:
+            for a, b in ((s.a, s.b), (s.b, s.a)):
+                spots[round(a[0] / 100), round(a[1] / 100)].append((a, b, s))
+
+    def leaf(k, end):
+        x, y = round(k.c[0] / 100), round(k.c[1] / 100)
+        return [s for i in (-1, 0, 1) for j in (-1, 0, 1) for a, b, s in spots.get((x + i, y + j), ()) if s.kind == k.kind and math.dist(a, k.c) < 45 and math.dist(b, end) < 45]
+    return leaf
+
+
+def doors_among_walls(raw):
+    """Doors on the layer of the walls: their leaves are no walls."""
+    leaf = leaves(raw)
+    for k in raw.arcs:
+        if k.kind == 'wall' and 450 <= k.r <= 1600:
+            one, two = leaf(k, k.p), leaf(k, k.q)
+            if bool(one) != bool(two):                     # with a line across the opening too, it is not clear which is which
+                k.kind = 'door'
+                for s in one + two: s.kind = 'door'
+
+
 def find_doors(raw, walls, gaps, windows, warn):
     found = []
+    leaf = leaves(raw)
     for k in raw.arcs:
         if not 450 <= k.r <= 1600 or k.kind not in ('door', 'other', 'wall'):
             continue
@@ -713,6 +786,7 @@ def find_doors(raw, walls, gaps, windows, warn):
             if abs(shut[1 - i] - k.c[1 - i]) > .12 * k.r:
                 continue                                   # this side is not straight across or down
             a, b = sorted((k.c[i], shut[i]))
+            seen = bool(leaf(k, open_)) - bool(leaf(k, shut))          # an open door is drawn with its leaf in the room, not in the wall
             for group, weight in ((gaps, 1.0), (walls, .5)):
                 for r in group:
                     if r[4] != v:
@@ -720,7 +794,7 @@ def find_doors(raw, walls, gaps, windows, warn):
                     p, q, x, y = (r[0], r[2], r[1], r[3]) if v else (r[1], r[3], r[0], r[2])
                     off = max(p - k.c[1 - i], k.c[1 - i] - q, 0)
                     over = min(b, y) - max(a, x)
-                    score = over / (b - a) * (weight if group is walls or y - x < 2.4 * (b - a) else .4) - off / 400
+                    score = over / (b - a) * (weight if group is walls or y - x < 2.4 * (b - a) else .4) - off / 400 + seen - (q - p) / 1e5      # of two walls that fit, the thinner
                     if off <= 150 and over > .6 * (b - a) and (not best or score > best[0]):
                         best = (score, r, v, a, b, shut, open_)
         if best is None and k.kind == 'door':              # no wall on either side to measure: assume a 100 mm wall
@@ -853,9 +927,9 @@ def divide(poly, names):
 def room_name(s):
     loud = s.isupper()
     s = re.sub(r'(?<=[^\W\d])\s*/\s*(?=[^\W\d])', ' and ', s)
-    number = re.match(r'\D*[^\W\d]\s+\d{1,2}[a-z]?(?=\s*$|\s+[-–]\s|\s*\()', s, re.I)   # Office 5, but not Office 5 x 4 m
+    number = re.match(r'\D*[^\W\d]\s+\d{1,3}[a-z]?(?=\s*$|\s+[-–]\s|\s*\()', s, re.I)   # Office 5 and Office 101, but not Office 5 x 4 m or Office 2700
     s = (number[0] if number else re.split(r'\s[-–]\s|\(|\s\d', s)[0]).strip(' .:-')
-    if not ROOMY.search(s) or len(s) > 32 or re.search(r'[/|_@#=]|[a-z]\d|\d{3}', s, re.I) and not re.search(r'#\s?\d$', s) or re.search(r'\d\s*(m|mm|cm|ft|sq)|m²|[\'"]|scale|floor plan|^(up|dn|down|ref|typ|sqm|sf|north)$', s, re.I):
+    if not ROOMY.search(s) or len(s) > 32 or re.search(r'[/|_@#=]|[a-z]\d' + ('' if number else r'|\d{3}'), s, re.I) and not re.search(r'#\s?\d$', s) or re.search(r'\d\s*(m|mm|cm|ft|sq)|m²|[\'"]|scale|floor plan|^(up|dn|down|ref|typ|sqm|sf|north)$', s, re.I):
         return None
     return s.capitalize() if loud and len(s) > 3 else s
 
@@ -921,12 +995,12 @@ def find_rooms(raw, outline, solid, warn, glass=()):
             out.append(NS(name=name, rects=rects, shape=ring if slant else None, named=bool(n)))
     taken, again = set(), []                               # every room needs its own name. Numbers in the drawing come first
     for r in out:
-        if r.name not in taken and (used[r.name] == 1 or re.search(r'\s\d{1,2}[a-z]?$', r.name, re.I)):
+        if r.name not in taken and (used[r.name] == 1 or re.search(r'\s\d{1,3}[a-z]?$', r.name, re.I)):
             taken.add(r.name)
         else:
             again.append(r)
     for r in again:
-        base = re.sub(r'\s+\d{1,2}[a-z]?$', '', r.name, flags=re.I)
+        base = re.sub(r'\s+\d{1,3}[a-z]?$', '', r.name, flags=re.I)
         r.name = next(q for q in (f'{base} {n}' for n in range(1, 1000)) if q not in taken)
         taken.add(r.name)
     blank = sum(not r.named for r in out)
@@ -1132,9 +1206,10 @@ def read(path, units=None, override=None, doc=None):
         warn.append(f'The plan was turned by {turned:.1f} degrees so its walls run straight across and down.')
 
     raw.drawn = list(raw.segs)                             # the picture shows also what find_curved and find_slanted take out
+    doors_among_walls(raw)
     bent = find_curved(raw)
     lean = find_slanted(raw)
-    walls = find_walls(raw, warn, lean.read)
+    walls = meet(find_walls(raw, warn, lean.read), lean.walls)
     gaps = find_gaps(walls)
     windows = find_windows(raw, walls, gaps, warn)
     doors = find_doors(raw, walls, gaps, windows, warn)
@@ -1146,7 +1221,7 @@ def read(path, units=None, override=None, doc=None):
 
     lean.doors += bent.doors
     lean.windows += bent.windows
-    firm = unary_union([box(*w[:4]) for w in walls] + [strip(w) for w in lean.walls])
+    firm = unary_union([box(*w[:4]) for w in walls] + [fitted(w, walls) for w in lean.walls])
     for w in bent.walls:                                   # a curve that ends at a wall reaches into it
         for i, j in ((0, 1), (-1, -2)):
             (x, d), (x1, d1) = w.path[i], w.path[j]
