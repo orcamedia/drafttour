@@ -682,6 +682,22 @@ main #rail button{width:100%}
 #panel,#inspector{padding:8px 10px 12px}
 }
 @media(prefers-reduced-motion:no-preference){main #rail button,main #properties .group>button,nav .seg button{transition:background-color .15s,color .15s}}
+#roomFinder{width:min(880px,96vw)}
+#roomFinder .roomTools,#roomFinder .roomActions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#roomFinder .roomTools{margin:16px 0}
+#roomFinder .roomTools label{flex:1 1 130px}
+#roomFinder .roomReview{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+#roomMap{background:var(--paper);border:1px solid var(--line);border-radius:10px;width:100%;height:clamp(210px,40vh,420px)}
+#roomChoices{min-width:0;max-height:clamp(210px,40vh,420px);overflow:auto}
+#roomChoices .foundRoom{display:grid;grid-template-columns:22px 26px minmax(0,1fr) auto;gap:7px;align-items:center;padding:7px 4px;border-bottom:1px solid var(--hair)}
+#roomChoices input{margin:0;min-width:0}
+#roomChoices b{border-radius:50%;text-align:center;line-height:26px;color:white;font-size:12px}
+#roomChoices small{text-align:right;font-variant-numeric:tabular-nums;color:var(--soft)}
+#roomNotice{overflow-wrap:anywhere;color:var(--soft);margin:14px 0}
+#roomFinder .roomActions{border-top:1px solid var(--line);padding-top:14px}
+#roomCount{margin-right:auto;font-variant-numeric:tabular-nums}
+#roomFinder #useRooms{background:var(--ink);color:var(--sand-100)}
+@media(max-width:700px){#roomFinder .roomReview{grid-template-columns:1fr;gap:8px}#roomMap{height:24dvh}#roomChoices{max-height:30dvh}#roomCount{width:100%}}
 </style>
 <header><strong class="logo"><!--logo--></strong><a id="home" href="/" hidden>Projects</a><div id="title"></div><button id="importFile">Import</button><button id="save" hidden>Save</button><button id="export">Export YAML ↓</button><button id="exportModel" title="The finished model as a GLB file, for Blender, SketchUp and other 3D programs">Export 3D ↓</button>
 <button id="jobPill" hidden></button><button id="headsetPill" hidden>Headset on</button><button id="seatPill" hidden></button><div id="tourActions"><button id="buildFiles" hidden>Build files</button><button id="generateTour">Generate Tour</button><button id="downloadTour">Download Tour</button><button id="publishTour">Publish &amp; Share</button></div></header>
@@ -1145,7 +1161,7 @@ main #rail button{width:100%}
 <div id="fields"></div><hr>
 <div id="roomTools" hidden><button id="addRoom" style="width:100%">Add a room</button>
 <small style="display:block;margin:8px 0 14px">A square to drag and size, for a space that the walls do not close off.</small>
-<button id="findRooms" style="width:100%">Find rooms</button>
+<button id="findRooms" aria-haspopup="dialog" style="width:100%">Find rooms</button>
 <small style="display:block;margin-top:8px">Fits the rooms to the walls as they are now. Names stay.</small><hr></div>
 <div id="outlineTools" hidden>
 <label class="magnet"><input type="checkbox" id="follow" checked>Walls, rooms and dimensions follow</label>
@@ -1165,6 +1181,17 @@ main #rail button{width:100%}
 </aside></div></main>
 <div id="planMenu" role="menu" aria-label="Plan commands" hidden></div>
 <div id="dropShade" hidden>Drop a floor plan or 3D model</div>
+<dialog id="roomFinder" aria-labelledby="roomFinderTitle">
+<h2 id="roomFinderTitle">Find rooms</h2>
+<p>Review this floor before applying changes. Uncheck a room to leave it out of the plan.</p>
+<div class="roomTools">
+<label>Partitions<select id="roomPartitions"><option value="auto">Automatic</option><option value="include">Include partitions</option><option value="ignore">Ignore partitions</option></select></label>
+<label>Minimum new room area (m²)<input id="roomMinimum" type="number" min="0.1" max="100" step="any" value="1" required></label>
+</div>
+<div class="roomReview"><svg id="roomMap" role="img" aria-label="Numbered room preview"></svg><div id="roomChoices"></div></div>
+<p id="roomNotice" role="status"></p>
+<div class="roomActions"><strong id="roomCount" aria-live="polite"></strong><button id="cancelRooms">Cancel</button><button id="useRooms">Apply changes</button></div>
+</dialog>
 <dialog id="salesDialog" aria-labelledby="salesTitle">
 <h2 id="salesTitle">Sales plan</h2>
 <p>The sheet for your client, in colour. <b>Build files</b> makes it with these settings.</p>

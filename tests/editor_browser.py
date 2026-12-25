@@ -5898,18 +5898,45 @@ class EditorBrowser(unittest.TestCase):
             def rooms(page, change):
                 page.evaluate('()=>{edit(()=>{' + change + '});}')
                 page.click('#findRooms')
+                page.click('#useRooms')
                 draft = yaml.safe_load(page.evaluate('planYaml()'))
                 model.parse(copy.deepcopy(draft), starter)  # it still builds
                 return {r['name']: r for r in draft['rooms']}, draft
             page = opened(starter)
             before = page.evaluate('plan.rooms')
-            page.click('#findRooms')                        # nothing to do, and nothing to undo
+            page.click('#findRooms')
+            page.click('#useRooms')                        # nothing to do, and nothing to undo
             expect(page.locator('#hint')).to_have_text('The rooms already match the walls')
             self.assertEqual(page.evaluate('[plan.rooms,past.length]'), [before, 0])
 
             # The wall between the bathroom and the bedroom moves, and a closet with a door is built.
             closet = ("plan.walls[5]=[5000,2700,7850,2800];plan.walls.push([6500,2800,6600,4000],[6500,4000,7850,4100]);"
                       "plan.doors.push({at:[6500,3000,6600,3800],swing:'left',hinge:'top'});plan.items=[];plan.dimensions=[];")
+            page.evaluate('()=>{edit(()=>{' + closet + '});}')
+            original = page.evaluate('[planYaml(),past.length]')
+            page.click('#findRooms')
+            expect(page.locator('#roomMap text')).to_have_count(4)
+            expect(page.locator('#roomCount')).to_contain_text('4 rooms')
+            page.fill('#roomMinimum', '2')
+            expect(page.locator('#roomMap text')).to_have_count(3)
+            page.fill('#roomMinimum', '0')
+            expect(page.locator('#useRooms')).to_be_disabled()
+            page.fill('#roomMinimum', '1')
+            page.fill('[aria-label="Room 4 name"]', 'Bedroom')
+            expect(page.locator('#useRooms')).to_be_disabled()
+            page.fill('[aria-label="Room 4 name"]', 'Closet')
+            page.uncheck('[aria-label="Keep room 2"]')
+            expect(page.locator('#roomNotice')).to_contain_text('Bathroom')
+            page.click('#cancelRooms')
+            self.assertEqual(page.evaluate('[planYaml(),past.length]'), original)
+            page.click('#findRooms')
+            page.fill('[aria-label="Room 4 name"]', 'Closet')
+            page.uncheck('[aria-label="Keep room 2"]')
+            page.click('#useRooms')
+            self.assertEqual(page.evaluate('all.tour'), ['Living room', 'Bedroom', 'Closet'])
+            page.click('#undo')
+            self.assertEqual(page.evaluate('[planYaml(),past.length]'), original)
+            page = opened(starter)
             found, draft = rooms(page, closet)
             expect(page.locator('#hint')).to_have_text('Changed: Bathroom, Bedroom · New: Room 1')
             self.assertEqual(found['Living room'], before[0])
@@ -5929,13 +5956,21 @@ class EditorBrowser(unittest.TestCase):
             page = opened(starter)                          # glass without a door does not make a room
             page.evaluate("()=>{edit(()=>plan.partitions.push({line:[7000,150,7000,2400]}));}")
             page.click('#findRooms')
+            expect(page.locator('#roomMap text')).to_have_count(3)
+            page.select_option('#roomPartitions', 'include')
+            expect(page.locator('#roomMap text')).to_have_count(4)
+            page.select_option('#roomPartitions', 'ignore')
+            expect(page.locator('#roomMap text')).to_have_count(3)
+            page.click('#useRooms')
             expect(page.locator('#hint')).to_have_text('The rooms already match the walls')
 
             page = opened(root / 'projects/reef-house/plan.yaml')       # slanted walls, stairs and two floors
             page.click('#findRooms')
+            page.click('#useRooms')
             expect(page.locator('#hint')).to_have_text('The rooms already match the walls')
             page.evaluate("()=>{edit(()=>{const w=plan.walls.find(w=>w.path&&w.thickness===200);w.path=w.path.map(p=>p.map(v=>v-212));});}")
             page.click('#findRooms')
+            page.click('#useRooms')
             expect(page.locator('#hint')).to_have_text('Changed: Living room, Hall')
             living = page.evaluate("plan.rooms[0].shape")
             slope = [(p, q) for p, q in zip(living, living[1:] + living[:1]) if abs(p[0] - q[0]) > 2000 and abs(p[1] - q[1]) > 2000]

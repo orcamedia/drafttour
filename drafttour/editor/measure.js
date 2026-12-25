@@ -229,14 +229,24 @@ function roomFields(room){
 // A room under a new name. The tour visits it under that name, and a short name or drawing label written for the
 // old one goes: a label left empty to keep the name off the drawing stays. Returns what is wrong, or nothing.
 function renameRoom(i,name){
-  const room=plan.rooms[i], was=String(room.name), {short,label,...rest}=room, next={...rest,name,...(label===undefined||label?{}:{label})};
   if(!name) return 'Give the room a name';
   if((all.floors||[all]).some((f,n)=>f.rooms.some((r,j)=>(n!==floor||j!==i)&&String(r.name)===name))) return 'Another room is called '+name+' · Each room needs its own name';
-  const at=roomCentre(room);
-  if(String(roomCentre(next))!==String(at)) next.pin=at.map(Math.round); // the build chose where its name goes: it stays there
-  plan.rooms[i]=next;
-  if(all.tour) all.tour=all.tour.map(t=>t===was?name:t);
-  if(plan.wall_finishes) plan.wall_finishes=plan.wall_finishes.map(f=>String(f.room)===was?{...f,room:name}:f); // the finishes on its walls stay with it
+  renameRooms(new Map([[String(plan.rooms[i].name),name]]));
+  return '';
+}
+// Apply all names together so exchanging two names also exchanges their references.
+function renameRooms(names){
+  const renamed=name=>names.get(String(name))??name;
+  plan.rooms=plan.rooms.map(room=>{
+    const name=renamed(room.name);
+    if(name===room.name) return room;
+    const {short,label,...rest}=room, next={...rest,name,...(label===undefined||label?{}:{label})};
+    const at=roomCentre(room);
+    if(String(roomCentre(next))!==String(at)) next.pin=at.map(Math.round);
+    return next;
+  });
+  if(all.tour) all.tour=all.tour.map(renamed);
+  if(plan.wall_finishes) plan.wall_finishes=plan.wall_finishes.map(f=>names.has(String(f.room))?{...f,room:renamed(f.room)}:f);
   return '';
 }
 function wireRoom(o){

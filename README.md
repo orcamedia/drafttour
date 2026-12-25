@@ -2107,11 +2107,15 @@ Four buttons above the fields of a selected room choose what you set, and what t
 close off, as a dining corner in a living room. **Delete room** takes the selected room off the plan. The tour then
 passes it by and the finishes on its walls go with it. What stands in it stays.
 
-After moving, adding or removing walls, choose **Find rooms** to fit the rooms of this floor to them. Each room stays with
-the space most like it and keeps its name and settings. A new space with a door, or one cut off from a room, becomes
-Room 1, Room 2 and so on. Rooms that share an open space keep the line between them, also where a wall between them
-was removed. A shower behind glass stays part of its room. The message below the plan names the rooms that changed, are
-new, or were left as they were. **Undo** takes it back.
+After moving, adding or removing walls, choose **Find rooms** to review this floor on a numbered map.
+Each existing room keeps its settings and follows the space most like it. Rooms sharing an open space keep their
+dividing line. **Automatic** keeps a doorless glass shower in its room. **Include partitions** counts partitions
+as boundaries even without a door. **Ignore partitions** skips them and their doors. The minimum area
+(default 1 m²) filters new spaces only.
+
+Match the numbers to the list to rename rooms or uncheck any you want to leave out. The total shows the checked area.
+Unchecking an existing room removes its tour stop and wall finishes when you apply. **Cancel** leaves the plan
+unchanged. **Apply changes** updates the floor and tour together, and **Undo** restores them in one step.
 
 Room boundaries define floor regions. Walls, openings and independently annotated measurements
 stay in place. Check for overlaps with adjoining rooms and walls after moving a boundary.
