@@ -440,7 +440,7 @@ def read(o, m):
     for q in reversed(areas):                               # what is written later lies on top
         left = unary_union(flat(q.shape.difference(taken)))
         taken = unary_union([taken, left])
-        laid.append(dict(type=q.type, color=q.color, polys=rings(left)))
+        laid.append(dict(type=q.type, color=q.color, polys=rings(left)) | (dict(name=q.name) if q.name else {}))
     bed = unary_union([q.shape for q in areas if q.type == 'flowerbed']).difference(unary_union(wet + [q.shape for q in areas if q.type != 'flowerbed']))
     base = o.get('ground', 'grass')
 
