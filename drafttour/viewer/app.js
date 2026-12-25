@@ -20,7 +20,10 @@ const BOTH = BAKED && typeof NIGHT !== 'undefined' && FL.every(f => NIGHT[f.i]?.
 let rend, environment;
 // The bake injects GLSL, and immersive WebXR sessions need the WebGL path.
 const immersive = navigator.xr?.isSessionSupported && await navigator.xr.isSessionSupported('immersive-vr').catch(() => false);
-try { ({renderer:rend, environment} = await createRenderer($('c'), {studio:true, webgl:BAKED || immersive})); }
+// The graphics card can be lost while the tour is open. The page is then loaded again at the same place, without WebGPU
+const placeKey = 'drafttour-place:' + PLAN.name; let kept = null;
+try { kept = JSON.parse(sessionStorage.getItem(placeKey)); sessionStorage.removeItem(placeKey); } catch (e) { /* not allowed here: the tour starts as always */ }
+try { ({renderer:rend, environment} = await createRenderer($('c'), {studio:true, webgl:BAKED || immersive || !!kept})); }
 catch (e) { $('say').textContent = 'This browser could not start 3D graphics. Try another browser or device.'; throw e; }
 const cv = rend.domElement;
 rend.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -138,14 +141,24 @@ const readLight = set => Promise.all(FL.flatMap(f => { const L = set[f.i]; retur
   ...(f.more ? [colours(L.things, f.more).then(all => () => { for (const [V, o, a] of f.tLight) { V.set(all.subarray(o * 3, o * 3 + V.length)); a.needsUpdate = true; } })] : [])]; }));
 const ready = Promise.all(waiting).then(async () => { if (BAKED) for (const put of await readLight(LIGHT)) put(); });
 
+// ---------- the graphics card is lost: after a driver update, after sleep, or when it has too much to do
+const broken = () => { if (dead) return; say('The graphics card stopped. <button id="again">Load the tour again</button>'); dead = true; document.body.classList.add('dead');
+  $('again').onclick = () => { try { sessionStorage.setItem(placeKey, JSON.stringify({ floor: F.i, mode, at: [me.x, me.d], yaw: me.yaw, pitch: me.pitch })); } catch (e) { /* not allowed here: the tour starts as always */ } location.reload(); }; };
+if (rend.isWebGPURenderer) { const lost = rend.onDeviceLost; rend.onDeviceLost = info => { lost?.call(rend, info); broken(); }; }
+else { let wait; cv.addEventListener('webglcontextlost', () => { say('The graphics card stopped. Waiting for it.'); clearTimeout(wait); wait = setTimeout(broken, 5000); });
+  // three.js sends everything again but the reflections, which only the graphics card held
+  cv.addEventListener('webglcontextrestored', () => { clearTimeout(wait); if (dead) return; environment = reflectionStudio(T, rend); scene.environment = environment.texture; say(''); redraw(true); }); }
+
 // ---------- dimensions lying on the ground
 const dimG = new T.Group(); building.add(dimG);
 const css = v => { const s = document.createElement('i'); s.style.color = `var(${v})`; document.body.append(s); const c = getComputedStyle(s).color; s.remove(); return c; };
 const DK = Math.max(E[2] - E[0], E[3] - E[1]) / 18700; // text and tick size follow the size of the drawing
-const drawDims = () => { const list = F.P.dims; dimG.position.y = F.y; for (const o of dimG.children) { o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); } dimG.clear(); if (!list.length) return redraw(); const ink = css('--ink'), ac = css('--ac'), L = [], LI = [], seg = (a, b, c, d, i) => i ? LI.push(M(a), .02, M(b), M(c), .02, M(d)) : L.push(M(a), 0, M(b), M(c), 0, M(d)), flat = line && mode === 'plan', n = list.length, H = 128;
-  const t = tex(512, H * n, g => { g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 52px "Instrument Sans",Arial,sans-serif'; list.forEach((q, i) => { const on = q[6] && !flat; g.fillStyle = on ? '#14161a' : ink; g.fillText(q[4], 256, H * i + 32); g.fillStyle = on ? '#5e3408' : ac; g.fillText(q[5], 256, H * i + 97); }); });
+const drawDims = () => { const list = F.P.dims; dimG.position.y = F.y; for (const o of dimG.children) { o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); } dimG.clear(); if (!list.length) return redraw(); const ink = css('--ink'), ac = css('--ac'), L = [], LI = [], seg = (a, b, c, d, i) => i ? LI.push(M(a), .02, M(b), M(c), .02, M(d)) : L.push(M(a), 0, M(b), M(c), 0, M(d)), flat = line && mode === 'plan', n = list.length;
+  // the labels stand in columns on one picture, and are smaller when there are more than fit: a graphics card takes no picture over its limit
+  const most = Math.min(4096, textureLimit(rend)); let H = 128; while (Math.ceil(n / Math.floor(most / H)) * H * 4 > most) H /= 2; const rows = Math.min(n, Math.floor(most / H)), cols = Math.ceil(n / rows), k0 = H / 128;
+  const t = tex(H * 4 * cols, H * rows, g => { g.scale(k0, k0); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 52px "Instrument Sans",Arial,sans-serif'; list.forEach((q, i) => { const on = q[6] && !flat; g.fillStyle = on ? '#14161a' : ink; const x = 512 * (i / rows | 0) + 256, y = 128 * (i % rows); g.fillText(q[4], x, y + 32); g.fillStyle = on ? '#5e3408' : ac; g.fillText(q[5], x, y + 97); }); });
   const P = [], U = []; list.forEach(([a, b, c, d, , , ins], i) => { const len = Math.hypot(c - a, d - b) || 1, back = c < a - .01 || (Math.abs(c - a) <= .01 && d > b) ? -1 : 1, t = [(c - a) / len * back, (d - b) / len * back], n2 = [-t[1], t[0]], to = (x, y, u, w) => [x + t[0] * u + n2[0] * w, y + t[1] * u + n2[1] * w]; seg(a, b, c, d, ins); for (const [x, y] of [[a, b], [c, d]]) { const p = 90 * DK, q = 160 * DK; seg(...to(x, y, -p, p), ...to(x, y, p, -p), ins); seg(...to(x, y, 0, -q), ...to(x, y, 0, q), ins); }
-    const cx = (a + c) / 2, cy = (b + d) / 2, w = 1500 * DK, h = 378 * DK, k = [[-w, -h], [w, -h], [w, h], [-w, h]].map(([x, y]) => to(cx, cy, x, y)), uv = [[0, 1 - i / n], [1, 1 - i / n], [1, 1 - (i + 1) / n], [0, 1 - (i + 1) / n]]; for (const j of [0, 2, 1, 0, 3, 2]) { P.push(M(k[j][0]), ins ? .024 : .004, M(k[j][1])); U.push(...uv[j]); } });
+    const cx = (a + c) / 2, cy = (b + d) / 2, w = 1500 * DK, h = 378 * DK, k = [[-w, -h], [w, -h], [w, h], [-w, h]].map(([x, y]) => to(cx, cy, x, y)), c0 = i / rows | 0, r0 = i % rows, uv = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => [(c0 + u) / cols, 1 - (r0 + v) / rows]); for (const j of [0, 2, 1, 0, 3, 2]) { P.push(M(k[j][0]), ins ? .024 : .004, M(k[j][1])); U.push(...uv[j]); } });
   const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(L, 3)); dimG.add(new T.LineSegments(lg, new T.LineBasicMaterial({ color: new T.Color(css('--mute')), toneMapped: false })));
   if (LI.length) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(LI, 3)); dimG.add(new T.LineSegments(g, new T.LineBasicMaterial({ color: flat ? new T.Color(css('--mute')) : 0x3a2c1c, toneMapped: false }))); }
   const pg = new T.BufferGeometry(); pg.setAttribute('position', new T.Float32BufferAttribute(P, 3)); pg.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); const m = new T.Mesh(pg, new T.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false, depthWrite: false })); m.renderOrder = 3; dimG.add(m); redraw(); };
@@ -219,7 +232,7 @@ let liftShown = ''; const liftPanel = () => { const l = mode === 'walk' && !tour
 
 // ---------- view state
 let line = false, meas = false, pts = [];
-const say = s => { $('say').innerHTML = s || ''; $('say').hidden = !s; };
+let dead = false; const say = s => { if (dead) return; $('say').innerHTML = s || ''; $('say').hidden = !s; };
 const glowHere = () => lighting.exposure * (BAKED ? 1 : .92) * (roomAt(me.x, me.d)?.bright || 1); // some rooms are shown brighter, as eyes would adjust
 // what is drawn: all floors up to the chosen one from outside, and the own floor with what is seen through a stair opening inside
 const nearStairs = f => !rend.xr.isPresenting || f.P.open || F.P.open || STAIRS.some(q => (q.lo === f || q.hi === f) && (q.lo === F || q.hi === F) && Math.hypot((q.at[0] + q.at[2]) / 2 - me.x, (q.at[1] + q.at[3]) / 2 - me.d) < 9000);
@@ -237,7 +250,8 @@ const apply = () => { const w = mode === 'walk', ln = line && mode === 'plan'; d
   redraw(true);
 };
 const card = r => { sel = r; $('card').hidden = !r; $('room').value = r ? ROOMS.indexOf(r) : ''; if (r) { const z = r.size || r.box.map(v => [v, false]), t = r.size ? '' : 'Irregular shape, up to '; $('cn').textContent = r.name; $('cm').textContent = t + z.map(([v, g]) => (g ? '' : '~') + v).join(' × ') + ' mm'; $('cf').textContent = z.map(([v, g]) => (g ? '' : '~') + ft(v)).join(' × '); $('ca').textContent = `About ${r.area.toFixed(1)} sq m / ${Math.round(r.area * 10.7639)} sq ft`; } redraw(); };
-const setMode = m => { releaseInputs(); halt(); ride = null; if (climb) { land(); [me.x, me.d] = near(me.x, me.d); } if (m !== 'tour') tour = null; if (m === 'walk' || m === 'tour') { meas = false; pts = []; card(null); goal = null; mode = 'walk'; say(m === 'tour' ? '' : `Drag to look around. Tap a door to open or close it, tap the floor to walk there, or use the joysticks${matchMedia('(pointer:coarse)').matches ? '' : ' or W A S D'}.`); if (m === 'tour') startTour(); } else { const from = mode; mode = m; say(meas ? 'Tap two points to measure' : ''); if (from === 'walk') V = fit(m === 'plan' ? { ...PLANV, el: 1.2 } : { ...HOME, span: HOME.span * .65 }); tween(fit(m === 'plan' ? PLANV : HOME)); } apply(); };
+const byKeys = !matchMedia('(pointer:coarse)').matches;
+const setMode = m => { releaseInputs(); halt(); ride = null; if (climb) { land(); [me.x, me.d] = near(me.x, me.d); } if (m !== 'tour') tour = null; if (m === 'walk' || m === 'tour') { meas = false; pts = []; card(null); goal = null; mode = 'walk'; say(m === 'tour' ? '' : `Drag to look around. Tap a door to open or close it, tap the floor to walk there, or use the joysticks${byKeys ? ' or W A S D, with E for doors' : ''}.`); if (m === 'tour') startTour(); } else { const from = mode; mode = m; say(meas ? 'Tap two points to measure' : ''); if (from === 'walk') V = fit(m === 'plan' ? { ...PLANV, el: 1.2 } : { ...HOME, span: HOME.span * .65 }); tween(fit(m === 'plan' ? PLANV : HOME)); } apply(); };
 const face = (x, d) => Math.atan2(-(x - me.x), -(d - me.d));
 const enter = r => { setMode('walk'); setFloor(r.f.i); [me.x, me.d] = near(...r.spot); me.yaw = face(...r.look); me.pitch = -Math.min(.32, Math.atan2(500, Math.hypot(r.look[0] - me.x, r.look[1] - me.d))); say(''); redraw(); };
 let routeError = ''; // set when the tour has to stop, read by drafttour/check.py
@@ -257,14 +271,14 @@ const zoom = f => { V.span = Math.min(ES * 3.2, Math.max(2.5, V.span * f)); };
 cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); if (ptr.size === 1) moved = 0; pinch = 0; });
 cv.addEventListener('pointermove', e => { const p = ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; moved += Math.abs(dx) + Math.abs(dy); if (moved < 6) return;
   if (mode === 'walk') { stopTour(); look = null; settle = null; if (climb) climb.free = true; me.yaw += dx * .0042; me.pitch = Math.max(-1.2, Math.min(1.1, me.pitch + dy * .0042)); } else { goal = null; if (ptr.size === 2) { const [a, b] = [...ptr.values()], q = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoom(pinch / q); pinch = q; pan(dx / 2, dy / 2); } else if (mode === 'plan' || e.buttons === 2 || e.shiftKey) pan(dx, dy); else { V.az -= dx * .006; V.el = Math.max(.15, Math.min(1.55, V.el + dy * .005)); } } redraw(); });
-const up = e => { if (!ptr.delete(e.pointerId)) return; pinch = 0; if (e.type === 'pointercancel' || moved >= 6 || ptr.size) return; if (window.__review?.tap(e)) { redraw(); return; } if (mode === 'walk') { if (climb) return; stopTour(); halt();
+const up = e => { if (!ptr.delete(e.pointerId)) return; pinch = 0; if (e.type === 'pointercancel' || moved >= 6 || ptr.size) return; if (window.__review?.tap(e)) { redraw(); return; } if (mode === 'walk') { if (climb || ride) return; stopTour(); halt();
     if (DOORS.tap(e.clientX, e.clientY, cam, cv, F)) { say(''); redraw(); return; }
     const q = stairsAt(e.clientX, e.clientY), p = floorAt(e.clientX, e.clientY); if (q) { const up = q.lo === F, w = route([me.x, me.d], up ? q.foot : q.head); if (w) todo = [{ walk: w }, { climb: q, dir: up ? 1 : -1 }]; say(w ? '' : 'No walking route here.'); } else if (p && p[0] > 0 && p[0] < X && p[1] > 0 && p[1] < Y) { path = route([me.x, me.d], p); say(path ? '' : 'No walking route here.'); } redraw(); return; }
   const p = floorAt(e.clientX, e.clientY); if (!p) return; if (meas) addPt(p); else card(roomAt(...p) || null); redraw(); };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('wheel', e => { e.preventDefault(); if (mode === 'walk') return; goal = null; zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * .002)); redraw(); }, { passive: false });
 const KEY = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', KeyD: 'r', ArrowLeft: 'tl', ArrowRight: 'tr' };
-addEventListener('keydown', e => { if (/SELECT|INPUT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'checkbox' || e.ctrlKey || e.metaKey || e.altKey) return; const k = KEY[e.code]; if (e.code === 'Escape') { card(null); if (meas) { meas = false; pts = []; say(''); apply(); } } if (!k) { if (mode !== 'walk' && /^[-=+]$/.test(e.key)) { goal = null; zoom(e.key === '-' ? 1.15 : .87); redraw(); } return; } e.preventDefault(); if (mode === 'walk') { stopTour(); halt(); keys.add(k); say(''); } else { goal = null; const v = { f: [0, 1], b: [0, -1], l: [1, 0], r: [-1, 0], tl: [1, 0], tr: [-1, 0] }[k]; pan(v[0] * 40, v[1] * 40); } redraw(); });
+addEventListener('keydown', e => { if (/SELECT|INPUT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'checkbox' || e.ctrlKey || e.metaKey || e.altKey) return; if (e.code === 'KeyE' && mode === 'walk' && !e.repeat && !climb && !ride) { stopTour(); halt(); aim(); say(DOORS.reach(cam, F, [me.x, me.d], me.yaw) ? '' : 'No door in reach.'); redraw(); return; } const k = KEY[e.code]; if (e.code === 'Escape') { card(null); if (meas) { meas = false; pts = []; say(''); apply(); } } if (!k) { if (mode !== 'walk' && /^[-=+]$/.test(e.key)) { goal = null; zoom(e.key === '-' ? 1.15 : .87); redraw(); } return; } e.preventDefault(); if (mode === 'walk') { stopTour(); halt(); keys.add(k); say(''); } else { goal = null; const v = { f: [0, 1], b: [0, -1], l: [1, 0], r: [-1, 0], tl: [1, 0], tr: [-1, 0] }[k]; pan(v[0] * 40, v[1] * 40); } redraw(); });
 addEventListener('keyup', e => keys.delete(KEY[e.code]));
 const resets = [];
 const releaseInputs = () => {
@@ -275,7 +289,7 @@ const mobile = setupMobileWalk({ T, me, $, say, redraw, release: releaseInputs,
   manual: () => mode === 'walk' && !tour && !path && !climb && !ride && !look && !settle && !rend.xr.isPresenting });
 resets.push(bindWalkStick($('sMove'), value => { stick = value; }, () => { stopTour(); halt(); say(''); }, redraw));
 resets.push(bindWalkStick($('sLook'), value => { gaze = value; }, () => { stopTour(); look = null; say(''); }, redraw));
-$('map').addEventListener('click', e => { const m = $('map').getScreenCTM().inverse(), p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m); stopTour(); halt(); land(); [me.x, me.d] = near(p.x, p.y); say(''); redraw(); });
+$('map').addEventListener('click', e => { const m = $('map').getScreenCTM().inverse(), p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m); stopTour(); halt(); land(); ride = null; [me.x, me.d] = near(p.x, p.y); say(''); redraw(); });
 document.querySelector('.seg').addEventListener('click', e => { const m = e.target.dataset.m; if (m) setMode(m); });
 $('bMeas').onclick = () => { meas = !meas; pts = []; card(null); say(meas ? 'Tap two points to measure. Points snap to wall corners.' : ''); apply(); };
 $('bLine').onclick = () => { line = !line; apply(); drawDims(); }; $('bReset').onclick = () => { card(null); tween(fit(mode === 'plan' ? PLANV : HOME)); };
@@ -360,7 +374,7 @@ const step = dt => { if (goal) { goal.t = Math.min(1, goal.t + dt / .9); const e
     const canMove = (x, z) => {
       if (!ok(x, z)) return false;
       if (DOORS.walkable(x, z, F, [me.x, me.d])) return true;
-      say('Tap the door to open it.'); return false;
+      say(`Tap the door${byKeys ? ' or press E' : ''} to open it.`); return false;
     };
     if (dx && canMove(me.x + dx, me.d)) me.x += dx;
     if (dd && canMove(me.x, me.d + dd)) me.d += dd;
@@ -369,7 +383,7 @@ const step = dt => { if (goal) { goal.t = Math.min(1, goal.t + dt / .9); const e
 };
 const quality = setupQuality({ rend, daylight, select: $('quality'), redraw, most: Math.min(4096, textureLimit(rend)) });
 const draw = () => { follow = false; aim(); const own = mode === 'walk'; person.show(own || ok(me.x, me.d)); mirrors.draw(own, quality.state().mode === 'fast'); if (own && person.near()) person.show(false); rend.render(scene, cam); if (follow) dirty = true; };
-let last = 0; const frame = t => { const dt = Math.min(.05, (t - last) / 1000); last = t; if (rend.xr.isPresenting) { mirrors.rest(); person.show(false); requestAnimationFrame(frame); return; } step(dt); movePerson(dt); if (quality.frame(t, dirty)) { dirty = false; draw(); overlay(); } requestAnimationFrame(frame); };
+let last = 0; const frame = t => { const dt = Math.min(.05, (t - last) / 1000); last = t; if (rend.xr.isPresenting) { mirrors.rest(); person.show(false); requestAnimationFrame(frame); return; } step(dt); movePerson(dt); if (!dead && quality.frame(t, dirty)) { dirty = false; draw(); overlay(); } requestAnimationFrame(frame); };
 me.yaw = face(...PLAN.start.look); if (!FL.some(f => f.P.items.some(i => i.added))) $('tSty').parentElement.hidden = true; if (!FL.some(f => f.P.dims.length)) $('tDim').parentElement.hidden = true;
 // ---------- virtual reality (vr.js)
 const vr = setupVR({ T, rend, scene, cam, rooms: ROOMS, doors: DOORS, ok, near, me, face, adapt, say, button: $('bVR'), accent: PLAN.accent, tour: PLAN.tour.map(n => ROOMS.find(r => r.name === n)),
@@ -398,5 +412,5 @@ window.__kit = { vr: vr.state, quality: quality.state, floors: FL.map(f => f.P.t
   rooms: ROOMS.map(r => r.name), enter: i => enter(ROOMS[i]), free: () => ok(me.x, me.d), at: () => [me.x, me.d], inRoom: () => roomAt(me.x, me.d)?.name,
   ahead: () => { aim(); const list = FL.filter(f => f.g.base.visible).flatMap(f => ['base', 'style', 'ceil'].flatMap(n => solids(f.g[n]).filter(m => m.visible && !m.material.transparent))), q = [[0, 0], [-.35, 0], [.35, 0], [0, -.3]].map(([x, y]) => { ray.setFromCamera({ x, y }, cam); return ray.intersectObjects(list, false)[0]?.distance ?? 99; }); return Math.max(...q); },
   tour: () => { setMode('tour'); const bad = new Set(); let n = 0, p = [me.x, me.d]; for (; tour && n < 20000; n++) { step(.05); if (Math.hypot(me.x - p[0], me.d - p[1]) > 250) bad.add(`the tour jumps near ${Math.round(me.x)}, ${Math.round(me.d)} because there is no way through on foot`); if (!climb && !ok(me.x, me.d)) bad.add(`the tour goes through something near ${Math.round(me.x / 100) * 100}, ${Math.round(me.d / 100) * 100}`); p = [me.x, me.d]; } if (routeError) bad.add(routeError); return { bad: [...bad], done: !tour && !routeError, seconds: n * .05 }; } };
-ready.then(() => { if (BAKED) DOORS.light(); say(''); apply(); drawDims(); requestAnimationFrame(frame); }, () => say('The light images could not be read. Reload the page to try again.'));
+ready.then(() => { if (BAKED) DOORS.light(); say(''); if (kept && FL[kept.floor] && [...(kept.at || []), kept.yaw, kept.pitch].every(Number.isFinite) && kept.at.length === 2) { if (kept.mode === 'walk' || kept.mode === 'plan') setMode(kept.mode); setFloor(kept.floor); [me.x, me.d] = near(...kept.at) || kept.at; me.yaw = kept.yaw; me.pitch = kept.pitch; } apply(); drawDims(); requestAnimationFrame(frame); }, () => say('The light images could not be read. Reload the page to try again.'));
 })();

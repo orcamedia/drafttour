@@ -1,6 +1,7 @@
 """Run with python -m unittest discover -s tests -p editor_browser.py."""
 import base64
 import copy
+from contextlib import contextmanager
 import hashlib
 import io
 import json
@@ -963,6 +964,99 @@ class EditorBrowser(unittest.TestCase):
                 phone.close()
             self.assertEqual(errors, [])
             browser.close()
+
+    @contextmanager
+    def tour_of(self, plan, query='?renderer=webgl', script=None):
+        """The tour of a plan, open in a browser. Nothing in it may fail."""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html, errors = Path(folder) / 'tour.html', []
+            web.write(plan, html)
+            browser = launch(runtime, drawn=True)
+            page = browser.new_page(viewport=dict(width=900, height=600))
+            page.set_default_timeout(20000)
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            if script: page.add_init_script(script)
+            page.goto(html.as_uri() + query)
+            page.wait_for_function("window.__kit && document.getElementById('say').hidden")
+            yield page
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_tour_with_many_dimensions(self):
+        """Every label is on a picture that any graphics card takes."""
+        src = Path(__file__).resolve().parents[1] / 'examples/room.yaml'
+        shell = [[0, 0], [8000, 0], [8000, 6000], [0, 6000]]
+        walls = [[0, 0, 8000, 150], [0, 5850, 8000, 6000], [0, 150, 150, 5850], [7850, 150, 8000, 5850]]
+        room = lambda n: dict(outline=shell, rooms=[dict(name=n, rects=[[150, 150, 7850, 5850]])])
+        dims = dict(name='Dimensions', walls=walls, **room('Room'), dimensions=[dict(across=[0, 8000], mm=8000, line=-300 - 100 * i) for i in range(140)])
+        script = """{const make=document.createElement;window.sheets=[];document.createElement=function(...a){const e=make.apply(this,a);if(a[0]==='canvas')sheets.push(e);return e};
+            const put=CanvasRenderingContext2D.prototype.fillText;window.labels=[];CanvasRenderingContext2D.prototype.fillText=function(t,x,y){const p=new DOMPoint(x,y).matrixTransform(this.getTransform());labels.push([this.canvas.width,this.canvas.height,p.x,p.y]);return put.call(this,t,x,y)}}"""
+        with self.tour_of(model.parse(dims, src), script=script) as page:
+            self.assertLessEqual(page.evaluate('Math.max(...sheets.flatMap(c=>[c.width,c.height]))'), 4096)
+            labels = page.evaluate('labels.filter(q=>q[0]>=1024)')
+            self.assertGreaterEqual(len({(x, y) for _, _, x, y in labels}), 280)
+            self.assertTrue(all(0 < x < w and 0 < y < h for w, h, x, y in labels))
+
+    def test_the_graphics_card_comes_back(self):
+        """The tour is then as bright as before."""
+        starter = model.load(Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml')
+        light = """()=>new Promise(ok=>{__view.stand(...PLAN.start.at);requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
+            const c=document.createElement('canvas');c.width=c.height=16;const g=c.getContext('2d');__view.roomPhoto(0).then(src=>{const i=new Image();i.onload=()=>{g.drawImage(i,0,0,16,16);ok(g.getImageData(0,0,16,16).data.reduce((a,b)=>a+b)/1024)};i.src=src})})))})"""
+        with self.tour_of(starter) as page:
+            before = page.evaluate(light)
+            page.evaluate("window.card=__view.canvas().getContext('webgl2').getExtension('WEBGL_lose_context');card.loseContext()")
+            expect(page.locator('#say')).to_contain_text('Waiting for it')
+            page.evaluate('card.restoreContext()')
+            expect(page.locator('#say')).to_be_hidden()
+            self.assertAlmostEqual(page.evaluate(light), before, delta=2)
+
+    def test_the_graphics_card_is_lost_and_a_door_from_the_keyboard(self):
+        """The tour offers to load again, and opens at the same place. There the E key opens a door."""
+        starter = model.load(Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml')
+        with self.tour_of(starter, '') as page:
+            page.click('#mWalk')
+            page.evaluate("()=>{__view.stand(4300,3400);__view.face(6000,3400)}")
+            place = page.evaluate('__kit.at()')
+            page.evaluate("__view.canvas().getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()")
+            page.click('#again')
+            page.wait_for_function("!document.body.classList.contains('dead') && window.__kit && document.getElementById('say').textContent.startsWith('Drag')")
+            self.assertEqual((page.evaluate('__view.mode()'), page.evaluate('__kit.at()')), ('walk', place))
+            # a door opens and closes from the keyboard
+            page.evaluate("""()=>{const d=PLAN.floors[0].doors.find(d=>d.leaves.length&&!d.pose),[a,b,c,e]=d.hole,x=(a+c)/2,y=(b+e)/2;__view.stand(...(d.v?[x-900,y]:[x,y-900]));__view.face(x,y)}""")
+            start = page.evaluate('__kit.at()')
+            page.keyboard.down('w')
+            expect(page.locator('#say')).to_have_text('Tap the door or press E to open it.', timeout=20000)
+            page.keyboard.press('e')
+            page.wait_for_function('([x,y])=>Math.hypot(__kit.at()[0]-x,__kit.at()[1]-y)>1100', arg=start)      # through the opening
+            page.keyboard.up('w')
+
+    def test_nothing_pressed_in_a_lift_leaves_the_visitor_in_a_wall(self):
+        src = Path(__file__).resolve().parents[1] / 'examples/room.yaml'
+        shell = [[0, 0], [8000, 0], [8000, 6000], [0, 6000]]
+        walls = [[0, 0, 8000, 150], [0, 5850, 8000, 6000], [0, 150, 150, 5850], [7850, 150, 8000, 5850]]
+        room = lambda n: dict(outline=shell, rooms=[dict(name=n, rects=[[150, 150, 7850, 5850]])])
+        tower = dict(name='Tower', start=dict(at=[2000, 3000]), floors=[
+            dict(name='Low', **room('Low room'), walls=walls, lifts=[dict(at=[6000, 2000, 7800, 3700], door='left')]),
+            dict(name='High', **room('High room'), walls=walls + [[3000, 150, 5000, 5000]])])
+        with self.tour_of(model.parse(tower, src)) as page:
+            page.click('#mWalk')
+            ride = """()=>{const l=PLAN.floors[0].lifts[0];__view.stand(...l.inside);__view.face(...l.front)}"""
+            def go():
+                page.evaluate(ride)
+                page.click('#lift button:has-text("High")')
+                page.wait_for_function("/Going up/.test(document.getElementById('say').textContent)")
+            go()
+            page.evaluate("()=>{const m=document.getElementById('map'),p=new DOMPoint(4000,2000).matrixTransform(m.getScreenCTM());m.dispatchEvent(new MouseEvent('click',{clientX:p.x,clientY:p.y,bubbles:true}))}")
+            page.wait_for_timeout(2500)
+            self.assertEqual(page.evaluate('[__kit.floor(),__kit.free()]'), [0, True])
+            go()
+            page.evaluate("()=>{__view.face(4000,3000,-.5)}")
+            self.assertEqual(page.evaluate('document.elementFromPoint(450,250).id'), 'c')
+            page.mouse.click(450, 250)
+            page.wait_for_function('__kit.floor()===1')
+            for _ in range(30):
+                page.wait_for_timeout(80)
+                self.assertTrue(page.evaluate('__kit.free()'))
 
     def test_low_walls(self):
         """Low walls lowers the walls of the tour and leaves the furniture, the window and the curtains as tall as they are, with either way of drawing."""

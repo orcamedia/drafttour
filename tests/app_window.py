@@ -292,6 +292,8 @@ def run(w, pictures):
     assert w.state()['previews'][0][1].startswith('blob:'), w.state()['previews']
     if draws:                                              # without 3D the tour has nothing to draw with, and its page says so
         w.until('the tour ready to draw', lambda: w.js('return !!window.__kit', 'js2'), 60)
+        # without a graphics card the first picture can take longer than the app waits for an answer: ask again until it is there
+        w.until('the first picture of the tour', lambda: w.js('if(!window.__kit||!el("say").hidden)return false;for(let i=0;i<3;i++)await new Promise(requestAnimationFrame);return true', 'js2'), 90)
         for view, name in (('mPlan', 'Top down'), ('m3d', 'Overview')):
             lit, pressed = w.js(LIT.replace('NAME', view), 'js2')
             assert pressed == 'true', f'The tour did not turn to {name}'
