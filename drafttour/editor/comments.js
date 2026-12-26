@@ -22,7 +22,7 @@ function thingRings(key,o){
   if(key==='pools') return [poolRing(o)];
   if(key==='columns') return [box(columnBox(o))];
   if(key==='areas'&&o.shape) return [o.shape];
-  if(key==='plants'){const [x,y]=o.at, r=Math.max(300,(o.height??DATA.outsideRules.plants[o.type][1])*.3);return [box([x-r,y-r,x+r,y+r])];}
+  if(key==='plants'){const [x,y]=o.at, r=(o.height??DATA.outsideRules.plants[o.type][1])*DATA.outsideRules.spread[o.type];return [box([x-r,y-r,x+r,y+r])];}
   if(key==='railings') return (o.path?o.path.slice(1).map((q,i)=>[o.path[i],q]):[[o.line.slice(0,2),o.line.slice(2)]]).map(p=>strip(p,RAIL.width[o.type||'glass'],RAIL.width[o.type||'glass']/2));
   if(key==='fittings'&&o.at?.length===2){ // as hung() in drafttour/web.py
     const [l,w]={pendant:[(o.length??1200)/2,150],aircon:[400,400]}[o.type]||[80,80], [a,b]=o.along==='down'?[w,l]:[l,w], [x,y]=o.at;

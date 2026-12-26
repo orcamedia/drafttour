@@ -11,7 +11,7 @@ from pathlib import Path
 import ezdxf
 import yaml
 
-from drafttour import cad, editor, ids, model, web, workspace
+from drafttour import cad, editor, ids, model, outside, web, workspace
 
 ROOT = Path(__file__).resolve().parents[1]
 STARTER = ROOT / 'projects/_starter/plan.yaml'
@@ -179,6 +179,7 @@ class Ids(unittest.TestCase):
         got = {t['id']: t for f in web.things(now)['things'] for t in f}
         self.assertEqual({t['kind'] for t in got.values()}, set(ids.NAMES) - {'hoods', 'cladding', 'wall_finishes', 'services', 'dimensions', 'labels', 'floors', 'gates'})
         self.assertEqual([got[n]['name'] for n in ('area-1', 'plant-0')], ['Roses', 'palm'])
+        self.assertEqual(set(outside.SPREAD), set(outside.PLANTS))
         self.assertEqual([got[n]['at'] for n in ('column-0-1', 'lift-0-0', 'plant-1', 'area-0')], [[6000, 6000], [3400, 1000], [14000, 17000], [17500, 7500]])
 
     @unittest.skipUnless(shutil.which('node'), 'Node is needed to exercise the editor scripts')

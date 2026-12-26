@@ -159,7 +159,7 @@ def things(m):
                 thing['name'] = o.get('name') or outside.GROUNDS[o['type']][0].lower()
             else:                                          # as wide as its leaves, so that a tap on them is on the plant
                 (x, d), (name, usual, _) = o['at'], outside.PLANTS[o['type']]
-                high = o.get('height', usual); r = max(300, high * .3)
+                r = o.get('height', usual) * outside.SPREAD[o['type']]
                 thing.update(name=name.lower(), rings=[[[x - r, d - r], [x + r, d - r], [x + r, d + r], [x - r, d + r]]])
             out[0].append(thing)
     return dict(things=out) if seen else {}

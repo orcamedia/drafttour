@@ -116,7 +116,7 @@ class ReviewPage(unittest.TestCase):
         page = self.page(review=True); self.assertIn('"things": [[{"id": "wall-0-0"', page); self.assertIn('const REVIEW=null;', self.page())
         things = web.things(self.m)['things']; at = {t['id']: t['at'] for f in things for t in f}
         for f, level in zip(self.m.floors, things):
-            self.assertEqual([(t['kind'], t['i']) for t in level], [(kind, i) for kind, i, _, _ in f.named])
+            self.assertEqual([(t['kind'], t['i']) for t in level], [(kind, i) for kind, i, _, _ in f.named if kind != 'dimensions'])      # the tour does not show those as things
             for t in level:
                 if t['kind'] == 'items': self.assertAlmostEqual(f.items[t['i']].x, t['at'][0], delta=.1); self.assertAlmostEqual(f.items[t['i']].d, t['at'][1], delta=.1)
         sofa = next(i for i, o in enumerate(raw['floors'][0]['items']) if o['type'] == 'sofa'); name = f'item-0-{sofa}'
@@ -174,11 +174,11 @@ class ReviewPage(unittest.TestCase):
                 p = g.evaluate('([x,d,y])=>{const p=__view.proj(x,d,y),b=document.getElementById("c").getBoundingClientRect();return [p[0]+b.left,p[1]+b.top]}', [x, d, y])
                 g.click('#bNote'); g.mouse.click(*p); g.wait_for_selector('#note:not([hidden])'); where = g.inner_text('#noteWhere')
                 g.fill('#noteText', text); g.click('#saveNote'); return where
-            g.click('#mOut'); g.wait_for_timeout(1500)
+            g.click('#mOut'); self.settle(g)
             self.assertIn('Roses', comment(20000, 15800, -.15, 'White ones')); self.assertIn('shrub', comment(*things['plant-1']['at'], .3, 'Lower'))
-            g.click('#mWalk'); g.wait_for_timeout(500)
+            g.click('#mWalk'); self.settle(g)
             for x, d, look, y, pitch, word in ((4000, 6000, [4000, 5000], 1.5, 0, 'column'), (5000, 7000, [5000, 6000], .8, -.6, 'railing'), (3400, 1700, [3400, 3300], 1.6, 0, 'lift')):
-                g.evaluate('([[a,b],x,d,p])=>{__view.stand(a,b);__view.face(x,d,p)}', [look, x, d, pitch]); g.wait_for_timeout(500)
+                g.evaluate('([[a,b],x,d,p])=>{__view.stand(a,b);__view.face(x,d,p)}', [look, x, d, pitch]); self.settle(g)
                 self.assertIn(word, comment(x, d, y, 'Slimmer'))
             with g.expect_download() as q: g.click('#saveReview')
             self.assertEqual([c.get('id') for c in json.loads(Path(q.value.path()).read_text(encoding='utf-8'))['comments']], ['area-1', 'plant-1', 'column-0-0', 'railing-0-0', 'lift-0-0'])
