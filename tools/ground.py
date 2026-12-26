@@ -14,7 +14,7 @@ KINDS = dict(grass=('leafy_grass', 2, .05, .8, 62, 0, 'Charlotte Baglioni'), pav
 
 
 def main(folder):
-    said = {}
+    file = OUT / 'ground.json'; said = json.loads(file.read_text(encoding='utf-8'))      # with the plants of tools/plants.py
     for kind, (name, size, hue, force, quality, turn, author) in KINDS.items():
         photo = Image.open(Path(folder) / name / 'Diffuse.jpg').convert('RGB'); bumps = Image.open(Path(folder) / name / 'nor_gl.jpg').convert('RGB')
         c = np.asarray(photo, float) / 255; c = np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
@@ -32,7 +32,7 @@ def main(folder):
         if bumpy: Image.fromarray(((n + 1) * 127.5).round().clip(0, 255).astype('uint8')).resize((512, 512), Image.LANCZOS).save(OUT / f'{kind}-bumps.webp', quality=60, method=6)
         said[kind] = dict(size=size, gain=round(gain, 3), source=f'https://polyhaven.com/a/{name}', by=author, licence='CC0')
         print(kind, *((OUT / f'{kind}{e}.webp').stat().st_size // 1024 for e in ('', *(['-bumps'] if bumpy else []))), 'KB, gain', round(gain, 2))
-    (OUT / 'ground.json').write_text(json.dumps(said, indent=1) + '\n', encoding='utf-8')
+    file.write_text(json.dumps(said, indent=1) + '\n', encoding='utf-8')
 
 
 if __name__ == '__main__':

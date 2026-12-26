@@ -18,7 +18,7 @@ from . import ceilings
 from .ceilings import flat, under
 
 KEYS = dict(
-    outside='name roof walls plot ground ground_color drop areas pools fence plants',
+    outside='name roof walls plot ground ground_color drop areas pools fence plants planting',
     roof='type pitch overhang thickness ridge rise parapet color underside dormers windows', dormer='at width height type id', skylight='at width length id',
     area='type at shape name color id', pool='at shape form waist depth shallow deep edge name color floor id',
     fence='type height color gates', gate='at width id', plant='type at height id', walls='kind color scale rotation image')
@@ -30,6 +30,7 @@ FORMS = {'rectangle': 'Rectangle', 'oval': 'Oval', 'kidney': 'Kidney'}
 FENCES = {'timber': ('Timber', 1800, '#8a6746', 60), 'wall': ('Wall', 1800, '#e4ddd0', 150), 'bars': ('Upright bars', 1200, '#2b2a28', 50),
           'hedge': ('Hedge', 1500, '#55703c', 500)}         # name, usual height, colour, thickness
 PLANTS = {'tree': ('Tree', 5500, 140), 'pine': ('Pine', 7000, 140), 'palm': ('Palm', 6000, 150), 'shrub': ('Shrub', 1000, 350)}    # name, usual height, half of what one cannot walk through
+PLANTING = {'simple': 'Simple', 'realistic': 'Realistic'}  # how the tour draws the plants, the flowerbeds and a hedge
 DORMERS = {'gable': 'Gable', 'flat': 'Flat'}
 SIDES = {'right': (1, 0), 'left': (-1, 0), 'down': (0, 1), 'up': (0, -1)}
 MARGIN, WATER, CELL, BODY = 6000, 100, 100, 190             # garden around a building when no plot is given, how far the water lies under the edge of a pool
@@ -366,7 +367,7 @@ def read(o, m):
     def stop():
         if bad: raise Wrong('\n'.join('  - outside: ' + b for b in bad))
 
-    if not known(o, 'outside', 'settings', dict(drop=LIMITS['drop']), dict(ground=tuple(k for k in GROUNDS if k != 'flowerbed'))): stop()
+    if not known(o, 'outside', 'settings', dict(drop=LIMITS['drop']), dict(ground=tuple(k for k in GROUNDS if k != 'flowerbed'), planting=PLANTING)): stop()
     for k in ('areas', 'pools', 'plants'):
         if o.get(k) is not None and (not isinstance(o[k], list) or len(o[k]) > MOST[k]): bad.append(f'{k}: expected a list of up to {MOST[k]}')
     stop()
@@ -571,7 +572,7 @@ def read(o, m):
     opened = [rings(union([Polygon(), *(r.U for r in f.rooms if r.outdoor)])) for f in m.floors]     # walls look out on a terrace as they do on the garden
     return NS(warnings=['outside: ' + w for w in warn], places=places, reached=bool((seen & away).any()),
               data=dict(name=called[0], drop=drop, plot=rings(plot)[0][0], bounds=[round(v) for v in plot.bounds], ground=dict(type=base, color=o.get('ground_color', GROUNDS[base][1]), polys=rings(plot.difference(taken))),
-                        areas=laid[::-1], pools=pools + [k for k, _ in inside], roof=cover, walls=walls, bands=bands, steps=steps, fence=fence, plants=plants, flowers=scatter(bed), open=opened, grid=grid, places=places,
+                        areas=laid[::-1], pools=pools + [k for k, _ in inside], roof=cover, walls=walls, bands=bands, steps=steps, fence=fence, plants=plants, planting=o.get('planting', 'simple'), flowers=scatter(bed), open=opened, grid=grid, places=places,
                         top=max(f.elevation + f.ceiling for f in m.floors)))
 
 

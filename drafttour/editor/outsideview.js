@@ -53,7 +53,7 @@ function gardenGroup(data,low){
   const seen=low?roomsSeen:gardenSeen, look=JSON.stringify([plan.finishes?.wall,all.palette]);
   if(seen?.look===look) return seen.group;
   if(seen) forgetGarden(seen.group);
-  const T=THREE, group=new T.Group(), {parts,mats}=buildOutside(T,low?{...data,roof:null,bands:data.bands.filter(b=>b.z0<=0),plants:data.plants.filter(p=>p.type==='shrub')}:data), made={};
+  const T=THREE, group=new T.Group(), {parts,mats}=buildOutside(T,low?{...data,roof:null,bands:data.bands.filter(b=>b.z0<=0),plants:data.plants.filter(p=>p.type==='shrub')}:data,data.planting==='realistic'), made={};
   mats.outerwall.c=data.walls?.color||plan.finishes?.wall?.color||'#ede6d9';
   for(const {name,mat,geo,level} of parts){
     const d=mats[mat];

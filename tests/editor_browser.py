@@ -414,6 +414,13 @@ class EditorBrowser(unittest.TestCase):
 
             before = page.evaluate('yaml()')
             page.click('#openOutside'); page.click('#ouSave'); self.assertEqual(page.evaluate('yaml()'), before)
+            looks = "[...new Set(gardenGroup(outsideParts(),false).children.filter(c=>c.userData.part==='Plants').map(c=>!!c.material.alphaTest&&!!c.material.map))]"
+            page.evaluate("()=>{const [a,b]=outsideData(false).bounds;all.outside.plants=[{type:'tree',at:[a+300,b+300]}];}"); planted = page.evaluate('yaml()')
+            self.assertEqual(page.evaluate(looks), [False])                                # leaves cut out of a photo, only when they are asked for
+            page.click('#openOutside'); page.select_option('#ouPlanting', 'realistic'); page.click('#ouSave'); self.assertIn('"planting":"realistic"', page.evaluate('yaml()'))
+            self.assertIn(True, page.evaluate(looks)); self.assertLessEqual({'plants', 'bark'}, set(page.evaluate('Object.keys(groundsOf(outsideForTour()))')))
+            page.click('#openOutside'); page.select_option('#ouPlanting', 'simple'); page.click('#ouSave'); self.assertEqual(page.evaluate('yaml()'), planted)
+            page.evaluate('()=>{delete all.outside.plants;}'); self.assertEqual(page.evaluate('yaml()'), before)
             page.click('#openOutside'); page.locator('#ouBoard').scroll_into_view_if_needed()
             tap = lambda x, d: page.mouse.click(*page.evaluate('([x,d])=>{const p=new DOMPoint(x,d).matrixTransform($("ouBoard").getScreenCTM());return [p.x,p.y];}', [x, d]))
             tap(7800, 1900); self.assertEqual((page.input_value('#ouFloor'), page.input_value('#ouDepth')), ('2', '700'))

@@ -1,5 +1,5 @@
 {
- "schema": 11,
+ "schema": 12,
  "known": {
   "arches": [
    "corners",
@@ -573,6 +573,7 @@
    "ground",
    "ground_color",
    "name",
+   "planting",
    "plants",
    "plot",
    "pools",
