@@ -15,6 +15,7 @@ VERSIONS = {
     2: 'ids for walls, doors and windows',
     3: 'ids for partitions, furniture and rooms',
     4: 'outside: the roof, the garden and pools',
+    5: 'dormers and windows in the roof, and pools on a floor',
 }
 SCHEMA = max(VERSIONS)
 KINDS = ('walls', 'doors', 'windows', 'partitions', 'items', 'rooms')   # the lists whose entries can have an id

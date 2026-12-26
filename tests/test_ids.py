@@ -70,9 +70,9 @@ class Ids(unittest.TestCase):
         self.assertEqual(tool['problem'](record), '')
         self.assertEqual(list(ids.VERSIONS), list(range(1, ids.SCHEMA + 1)))
         self.assertIn(f'PLAN_SCHEMA={ids.SCHEMA};', (ROOT / 'drafttour/editor/ids.js').read_text(encoding='utf-8'))
-        now = copy.deepcopy(record['known']); now['settings of outside roof'].append('dormers'); now['outside pools'].remove('oval')
+        now = copy.deepcopy(record['known']); now['settings of outside roof'].append('chimney'); now['outside pools'].remove('oval')
         said = tool['problem'](record, now)
-        for words in ('settings of outside roof: +dormers', 'outside pools: -oval', f'Add version {ids.SCHEMA + 1}'): self.assertIn(words, said)
+        for words in ('settings of outside roof: +chimney', 'outside pools: -oval', f'Add version {ids.SCHEMA + 1}'): self.assertIn(words, said)
         self.assertIn('--write', tool['problem'](record, now, ids.SCHEMA + 1)); self.assertNotIn('Add version', tool['problem'](record, now, ids.SCHEMA + 1))
         self.assertIn('is behind', tool['problem'](record, None, ids.SCHEMA + 1))
 

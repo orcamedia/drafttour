@@ -1,5 +1,5 @@
 {
- "schema": 4,
+ "schema": 5,
  "known": {
   "arches": [
    "corners",
@@ -488,6 +488,12 @@
    "shape",
    "type"
   ],
+  "settings of outside dormer": [
+   "at",
+   "height",
+   "type",
+   "width"
+  ],
   "settings of outside fence": [
    "color",
    "gates",
@@ -522,6 +528,7 @@
    "deep",
    "depth",
    "edge",
+   "floor",
    "form",
    "name",
    "shallow",
@@ -530,6 +537,7 @@
   ],
   "settings of outside roof": [
    "color",
+   "dormers",
    "overhang",
    "parapet",
    "pitch",
@@ -537,7 +545,13 @@
    "rise",
    "thickness",
    "type",
-   "underside"
+   "underside",
+   "windows"
+  ],
+  "settings of outside skylight": [
+   "at",
+   "length",
+   "width"
   ],
   "settings of outside walls": [
    "color",
