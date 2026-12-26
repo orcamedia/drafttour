@@ -23,7 +23,7 @@ const buildKinds=[ // heading, what it is for, which files. The first match wins
   ['Drawings','Site plan · the building on its plot, with the garden, the pools and the areas',/-site-plan\.pdf$/],
   ['Drawings','Site plan for CAD',/-site-plan\.dxf$/],
   ['Drawings','Picture of the site plan',/-site-plan\.png$/],
-  ['Drawings','Garden schedule · plants, lights, paving, fence and pools',/-garden-schedule\.pdf$/],
+  ['Drawings','Garden schedule · plants, lights, paving, fence, pools and furniture',/-garden-schedule\.pdf$/],
   ['Drawings','Spreadsheet of the garden, for quotes and orders',/-garden-schedule\.csv$/],
   ['Drawings','Picture of the garden schedule',/-garden-schedule(-\d+)?\.png$/],
   ['Drawings','A3 sheet · print at 100%',/\.pdf$/],

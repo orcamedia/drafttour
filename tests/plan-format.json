@@ -1,5 +1,5 @@
 {
- "schema": 19,
+ "schema": 20,
  "known": {
   "arches": [
    "corners",
@@ -564,7 +564,9 @@
    "id",
    "level",
    "name",
+   "plant",
    "shape",
+   "spacing",
    "type",
    "wall_color"
   ],
@@ -579,6 +581,8 @@
    "color",
    "gates",
    "height",
+   "plant",
+   "spacing",
    "type"
   ],
   "settings of outside gate": [

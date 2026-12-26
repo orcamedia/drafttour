@@ -51,6 +51,31 @@ class GardenList(unittest.TestCase):
         fence, *gates = rows['fence']
         self.assertAlmostEqual(fence['length'], 4 * 26000 - 6600, delta=2); self.assertEqual([(q['width'], q['count']) for q in gates], [(1600, 1), (5000, 1)])
 
+    def test_hedge_and_flowerbeds(self):
+        """A hedge is one row, a flowerbed a grid. What another area covers is not counted, and beds with the same plants count together."""
+        beds = [dict(type='flowerbed', at=[17000, 3000, 20000, 5000], plant='Lavender (Lavandula angustifolia)', spacing=500), dict(type='flowerbed', at=[17000, 15000, 18000, 16000], plant=' lavender (lavandula angustifolia)', spacing=500),
+                dict(type='flowerbed', at=[-4000, 3000, -3000, 6000], name='Herbs'), dict(type='paving', at=[-4000, 3000, -3000, 4500])]
+        hedge = dict(type='hedge', spacing=500, plant='Box', gates=[dict(at=[8500, -7000], width=2000)])
+        m = self.garden(areas=beds, steps=None, low_walls=None, pools=None, plants=None, fence=hedge); rows = gardenlist.rows(m)['planting']
+        self.assertEqual([(q['name'], q['botanical'], q['kind'], q['place'], q['spacing'], q['count']) for q in rows],
+                         [('Box', '', 'Hedge', '', 500, 204), ('Lavender', 'Lavandula angustifolia', 'Flowerbed', '', 500, 28), ('Flowers', '', 'Flowerbed', 'Herbs', 300, 17)])
+        self.assertAlmostEqual(rows[0]['length'], 102000, delta=2); self.assertAlmostEqual(rows[1]['area'], 7, delta=.01); self.assertAlmostEqual(rows[2]['area'], 1.5, delta=.01)
+        # the tour is the same without them, so light that was made before still fits
+        bare = [{k: v for k, v in q.items() if k not in ('plant', 'spacing')} for q in beds]
+        same = self.garden(areas=bare, steps=None, low_walls=None, pools=None, plants=None, fence={k: v for k, v in hedge.items() if k not in ('plant', 'spacing')})
+        self.assertEqual(json.dumps(web.whole(same), default=str), json.dumps(web.whole(m), default=str))
+        self.assertNotIn('planting', gardenlist.rows(self.garden(areas=None, steps=None, fence='timber')))
+        for said, more in (('area 1: plant and spacing are for a flowerbed', dict(areas=[dict(type='paving', at=[17000, 3000, 20000, 5000], spacing=300)])), ('fence: plant and spacing are for a hedge', dict(fence=dict(type='timber', plant='Box'))),
+                           ('fence: spacing must be from 100 to 3000', dict(fence=dict(type='hedge', spacing=20))), ('area 1: plant must be a line', dict(areas=[dict(type='flowerbed', at=[17000, 3000, 20000, 5000], plant=7)]))):
+            with self.subTest(said=said), self.assertRaisesRegex(model.PlanError, said): self.garden(**dict(steps=None) | more)
+
+    def test_furniture(self):
+        """What stands in the garden, the same pieces together. What stands in the house, or hangs on its wall, is not in it."""
+        raw = copy.deepcopy(self.raw); raw['items'] = [dict(type='sofa', at=[1500, 4000, 4300, 4950], face='up'), *(dict(type='bench', at=[x, 7000, x + 1500, 7500], face='down') for x in (10000, 12000)), dict(type='bench', at=[10000, 8000, 10500, 9500], face='right'), dict(type='box', at=[17000, 12000, 18000, 13000], height=700)]
+        rows = gardenlist.rows(model.parse(raw, SAMPLE))['furniture']
+        self.assertEqual([(q['name'], q['width'], q['long'], q['height'], q['count']) for q in rows], [('Bench', 1500, 500, None, 3), ('Box', 1000, 1000, 700, 1)])
+        raw['outside'] = dict(ground='grass'); self.assertTrue(gardenlist.wanted(model.parse(raw, SAMPLE))); raw['items'] = raw['items'][:1]; self.assertFalse(gardenlist.wanted(model.parse(raw, SAMPLE)))
+
     def test_walls_and_steps(self):
         """The walls that hold raised ground by their height, without the building, the steps and the higher ground beside them."""
         rows = gardenlist.rows(model.parse(copy.deepcopy(outside_shapes.LEVELS), SAMPLE))['stone']
@@ -80,14 +105,15 @@ class GardenList(unittest.TestCase):
             self.assertTrue((out / 'g-2.png').exists())
             with (out / 'g.csv').open(encoding='utf-8-sig', newline='') as f: rows = list(csv.DictReader(f))
             self.assertEqual(sum(int(q['number']) for q in rows if q['list'] == 'plants'), 30); self.assertEqual(rows[0]['name'], "'=1+1")
-            self.assertEqual({q['list'] for q in rows}, {'plants', 'lights', 'ground', 'stone', 'fence', 'pools'})
+            self.assertEqual({q['list'] for q in rows}, {'plants', 'planting', 'lights', 'ground', 'stone', 'fence', 'pools', 'furniture'}); self.assertEqual({q['spacing_mm'] for q in rows if q['list'] == 'planting'}, {'400', '300'})
             siteplan.write(self.m, out, 's'); words = [e.dxf.text for e in ezdxf.readfile(out / 's.dxf').modelspace().query('TEXT')]
             for mark, _, each in gardenlist.groups(self.m): self.assertEqual(words.count(mark), len(each), mark)
 
     def test_nothing_to_order(self):
         """A roof on a lawn has no schedule, and a plan without an outside neither. A pool on a terrace is listed with its floor."""
         with tempfile.TemporaryDirectory() as folder:
-            bare = self.garden(**dict.fromkeys(k for k in ('areas', 'steps', 'low_walls', 'pools', 'plants', 'lights', 'fence') if k in self.raw['outside']))
+            raw = copy.deepcopy(self.raw); raw['items'] = [i for i in raw['items'] if not str(i.get('model')).startswith('garden/')]
+            raw['outside'] = {k: v for k, v in raw['outside'].items() if k not in ('areas', 'steps', 'low_walls', 'pools', 'plants', 'lights', 'fence')}; bare = model.parse(raw, SAMPLE)
             self.assertIsNone(gardenlist.write(bare, Path(folder), 'g')); self.assertFalse(list(Path(folder).iterdir()))
         rows = gardenlist.rows(model.parse(copy.deepcopy(outside_shapes.TERRACE), SAMPLE))
         self.assertTrue(any(q['name'].startswith('Pool on ') for q in rows['pools']), rows['pools'])

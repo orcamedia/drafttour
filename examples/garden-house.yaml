@@ -83,7 +83,7 @@ outside:
     - {type: paving, at: [7800, -7000, 9200, 0]}
     - {type: concrete, at: [14800, -7000, 20400, 1000], name: Drive}
     - {type: decking, shape: [[7600, 9500], [15500, 9500], [15500, 11500], [7600, 11500]], level: 150}
-    - {type: flowerbed, at: [600, -1500, 7000, -500], level: 300}
+    - {type: flowerbed, at: [600, -1500, 7000, -500], level: 300, plant: Lavender (Lavandula angustifolia)}
   steps:                             # up: the side they lead up to. How many there are follows from the height
     - {at: [8000, 9500, 11000, 9850], up: up}
     - {at: [7800, -900, 9200, 0], up: down}
@@ -91,7 +91,7 @@ outside:
     - {at: [15500, 6000, 15800, 9500], height: 450}
   pools:
     - {at: [7600, 12100, 16000, 16700], form: kidney, light: true, depth: 1800, shallow: 1000, deep: right}
-  fence: {type: hedge, height: 1500, gates: [{at: [8500, -7000], width: 1600}, {at: [17600, -7000], width: 5000}]}
+  fence: {type: hedge, height: 1500, plant: Privet (Ligustrum ovalifolium), gates: [{at: [8500, -7000], width: 1600}, {at: [17600, -7000], width: 5000}]}
   plants:
     # a name goes into the garden schedule, with the botanical one in brackets
     - {type: tree, at: [-2500, 14500], name: Olive (Olea europaea)}

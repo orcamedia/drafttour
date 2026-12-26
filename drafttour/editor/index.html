@@ -284,7 +284,7 @@ body[data-shows=ft] #cabRows>div,body[data-shows=ft] .cabLabels{grid-template-co
 #costBadge{font-weight:500;font-size:12px}
 #salesDialog{width:min(640px,96vw)}#salesDialog h3{margin:16px 0 6px}#salesDialog .check{display:flex;align-items:center;gap:8px;margin:4px 0 8px}#salesDialog input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;flex:none}#spNorthRow{display:flex;align-items:center;gap:16px}#spNorthRow[hidden],#spKey[hidden]{display:none}#spDial{width:84px;height:84px;flex:none;cursor:grab;touch-action:none}
 #spBoard{display:block;width:100%;height:min(300px,42dvh);background:var(--sand-98);border:1px solid var(--sand-85);border-radius:8px;touch-action:none;margin:8px 0}#spTools,#spMore{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#spTools button[aria-pressed=true]{background:var(--sand-93);border-color:var(--sand-11)}#spPrompt{color:var(--sand-11);font-weight:600}#spWrong{color:var(--hue-9b3d00);min-height:1.3em}
-#outsideDialog{width:min(900px,96vw)}#ouNameRow,#ouNewNameRow{grid-column:span 2}#outsideDialog h3{margin:16px 0 6px}#outsideDialog [hidden]{display:none!important}#outsideDialog .check{display:flex;align-items:center;gap:8px;margin:4px 0 8px}#outsideDialog input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;flex:none;accent-color:var(--ink)}#outsideDialog input[type=color]{padding:3px;height:38px}
+#outsideDialog{width:min(900px,96vw)}#ouNameRow,#ouNewNameRow,#ouBedPlantRow,#ouHedgePlantRow{grid-column:span 2}#outsideDialog h3{margin:16px 0 6px}#outsideDialog [hidden]{display:none!important}#outsideDialog .check{display:flex;align-items:center;gap:8px;margin:4px 0 8px}#outsideDialog input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;flex:none;accent-color:var(--ink)}#outsideDialog input[type=color]{padding:3px;height:38px}
 .ouGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;align-items:end}#ouBoard{display:block;width:100%;height:min(420px,48dvh);background:#f6f4ef;border:1px solid var(--sand-85);border-radius:8px;touch-action:none;margin:8px 0;color-scheme:light}#ouTools{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}#ouMore{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#ouTools button[aria-pressed=true]{background:var(--sand-93);border-color:var(--sand-11)}#ouPrompt{color:var(--sand-11);font-weight:600}#ouWrong{color:var(--hue-9b3d00);min-height:1.3em}@media(max-width:560px){#ouTools{grid-template-columns:repeat(3,minmax(0,1fr))}}
 #costDialog{width:min(670px,96vw);padding:0;font-variant-numeric:tabular-nums}
 #costHead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;position:sticky;top:0;background:var(--sand-11);color:var(--sand-100);padding:16px}
@@ -1245,6 +1245,8 @@ main #rail button{width:100%}
 <label id="ouLevelRow">Raised by (mm)<input id="ouLevel" data-name="How far the ground is raised" type="number" data-mm step="50" placeholder="0"></label>
 <label id="ouStoneRow">Stone<input id="ouStone" type="color"></label>
 <label id="ouNameRow">Name<input id="ouName" maxlength="60"></label>
+<label id="ouBedPlantRow">What grows here<input id="ouBedPlant" maxlength="60" list="ouBedSpecies" placeholder="Optional: for the garden schedule"></label><datalist id="ouBedSpecies"></datalist>
+<label id="ouSpacingRow">Spacing (mm)<input id="ouSpacing" data-name="How far apart the plants are" type="number" data-mm step="50"></label>
 <label id="ouDepthRow">Depth (mm)<input id="ouDepth" data-name="The depth" type="number" data-mm step="50"></label>
 <label id="ouShallowRow">Shallow end (mm)<input id="ouShallow" data-name="The shallow end" type="number" data-mm step="50"></label>
 <label id="ouHighRow">Height (mm)<input id="ouHigh" data-name="The height" type="number" data-mm step="100"></label>
@@ -1258,6 +1260,8 @@ main #rail button{width:100%}
 <label>Plants and flowers<select id="ouPlanting"></select></label>
 <label>Fence<select id="ouFence"></select></label>
 <label id="ouFenceHighRow">Fence height (mm)<input id="ouFenceHigh" data-name="The fence" type="number" data-mm step="50"></label>
+<label id="ouHedgePlantRow">Hedge plant<input id="ouHedgePlant" maxlength="60" list="ouHedgeSpecies" placeholder="Optional: for the garden schedule"></label><datalist id="ouHedgeSpecies"></datalist>
+<label id="ouHedgeSpacingRow">Hedge spacing (mm)<input id="ouHedgeSpacing" data-name="How far apart the hedge plants are" type="number" data-mm step="50"></label>
 </div>
 <h3>Roof</h3>
 <div class="ouGrid">

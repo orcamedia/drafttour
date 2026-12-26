@@ -1,5 +1,6 @@
 """The garden schedule: what to order for the garden, as A3 sheets and as a spreadsheet. The plants and the lights with their number and
-height, how much there is of each ground, the walls that hold raised ground with the steps up to it, the fence with its gates, and the pools with their water.
+height, how many plants a hedge and a flowerbed take, how much there is of each ground, the walls that hold raised ground with the steps up to it, the fence with
+its gates, the pools with their water, and the furniture.
 
 Plants of the same name, kind and height share a mark, P1, P2 and so on, and so do lights, L1, L2. The site plan has the same marks.
 """
@@ -10,20 +11,22 @@ import re
 from matplotlib.patches import Rectangle
 from shapely.geometry import LineString, Polygon
 
-from . import outside, schedule
+from . import models, outside, schedule
 from .model import ft_in
 from .schedule import BAND, IMP, INK, MUTED, RULE, SQFT, plain
 
 STEP, HEAD, TOP, LOW = 9, 21, 246, 44                       # how high a row is and the head of a list, and where a sheet starts and ends, in mm
-HEADS = {'plants': 'PLANTS', 'lights': 'LIGHTS', 'ground': 'GROUND', 'stone': 'RETAINING WALLS, STEPS AND LOW WALLS', 'fence': 'FENCE AND GATES', 'pools': 'POOLS'}
+HEADS = {'plants': 'PLANTS', 'planting': 'HEDGE AND FLOWERBEDS', 'lights': 'LIGHTS', 'ground': 'GROUND', 'stone': 'RETAINING WALLS, STEPS AND LOW WALLS', 'fence': 'FENCE AND GATES', 'pools': 'POOLS', 'furniture': 'FURNITURE'}
 # key, x, align, heading. Those that end in _ft are in blue, as on the other sheets
 COLUMNS = {
     'plants': [('mark', 20, 'left', 'MARK'), ('name', 40, 'left', 'PLANT'), ('botanical', 142, 'left', 'BOTANICAL NAME'), ('kind', 246, 'left', 'KIND'), ('height', 316, 'right', 'HEIGHT, MM'), ('height_ft', 352, 'right', 'FT  IN'), ('count', 400, 'right', 'NUMBER')],
+    'planting': [('color', 20, 'left', ''), ('name', 40, 'left', 'PLANT'), ('botanical', 142, 'left', 'BOTANICAL NAME'), ('kind', 226, 'left', 'WHERE'), ('length', 300, 'right', 'LENGTH, M'), ('area', 330, 'right', 'AREA, SQ M'), ('apart', 366, 'right', 'APART, MM'), ('count', 400, 'right', 'NUMBER')],
     'lights': [('mark', 20, 'left', 'MARK'), ('name', 40, 'left', 'LIGHT'), ('height', 316, 'right', 'HEIGHT, MM'), ('height_ft', 352, 'right', 'FT  IN'), ('count', 400, 'right', 'NUMBER')],
     'ground': [('color', 20, 'left', ''), ('name', 40, 'left', 'GROUND'), ('place', 142, 'left', 'PLACE'), ('area', 352, 'right', 'AREA, SQ M'), ('area_ft', 400, 'right', 'SQ FT')],
     'fence': [('name', 40, 'left', 'FENCE'), ('height', 246, 'right', 'HEIGHT, MM'), ('width', 282, 'right', 'WIDTH, MM'), ('length', 316, 'right', 'LENGTH, M'), ('length_ft', 352, 'right', 'FT  IN'), ('count', 400, 'right', 'NUMBER')],
     'stone': [('color', 20, 'left', ''), ('name', 40, 'left', 'WHAT'), ('height', 246, 'right', 'HEIGHT, MM'), ('width', 282, 'right', 'WIDTH, MM'), ('length', 316, 'right', 'LENGTH, M'), ('length_ft', 352, 'right', 'FT  IN'), ('count', 400, 'right', 'NUMBER')],
-    'pools': [('name', 40, 'left', 'POOL'), ('size', 142, 'left', 'SIZE, M'), ('depth', 226, 'right', 'DEPTH, MM'), ('area', 262, 'right', 'WATER, SQ M'), ('area_ft', 286, 'right', 'SQ FT'), ('volume', 322, 'right', 'WATER, CU M'), ('edge', 364, 'right', 'STONE EDGE, SQ M'), ('count', 400, 'right', 'LIGHT')]}
+    'pools': [('name', 40, 'left', 'POOL'), ('size', 142, 'left', 'SIZE, M'), ('depth', 226, 'right', 'DEPTH, MM'), ('area', 262, 'right', 'WATER, SQ M'), ('area_ft', 286, 'right', 'SQ FT'), ('volume', 322, 'right', 'WATER, CU M'), ('edge', 364, 'right', 'STONE EDGE, SQ M'), ('count', 400, 'right', 'LIGHT')],
+    'furniture': [('name', 40, 'left', 'PIECE'), ('width', 246, 'right', 'WIDTH, MM'), ('long', 282, 'right', 'DEPTH, MM'), ('height', 316, 'right', 'HEIGHT, MM'), ('height_ft', 352, 'right', 'FT  IN'), ('count', 400, 'right', 'NUMBER')]}
 
 
 def called(name, kind):
@@ -50,10 +53,31 @@ def marks(m):
     return {(q['list'], i): mark for mark, q, each in groups(m) for i in each}
 
 
+def plants_for(q):
+    """How many plants a hedge takes in one row, or a flowerbed in rows as far apart as the plants in them."""
+    if q['kind'] == 'hedge': return sum(max(1, math.ceil(run / q['spacing'] - 1e-6)) for run in q['runs'])
+    return math.ceil(q['area'] / q['spacing'] ** 2 - 1e-6)
+
+
 def rows(m):
     """{list: its rows}, without the lists that have nothing. Lengths are in mm, areas in sq m."""
     o, out = m.outside.data, {k: [] for k in HEADS}
     for mark, q, each in groups(m): out[q['list']].append(dict(q, mark=mark, count=len(each)))
+    beds, pieces = {}, {}
+    for q in m.outside.lists['planted']:
+        if q['kind'] == 'flowerbed' and q['area'] < 5000: continue
+        first, second = called(q['plant'], {'hedge': 'Hedge plant', 'flowerbed': 'Flowers'}[q['kind']])
+        one = beds.setdefault((q['kind'], first.casefold(), second.casefold(), q['spacing'], q['color'].lower(), q['place']), dict(name=first, botanical=second, kind={'hedge': 'Hedge', 'flowerbed': 'Flowerbed'}[q['kind']], place=q['place'], color=q['color'], spacing=q['spacing'], count=0,
+                                                                                                                 **{'length' if q['kind'] == 'hedge' else 'area': 0}))
+        one['count'] += plants_for(q)
+        if q['kind'] == 'hedge': one['length'] += sum(q['runs'])
+        else: one['area'] += q['area'] / 1e6
+    out['planting'] = list(beds.values())
+    for k in m.outside.lists['pieces']:
+        about = models.entry(k.model) if isinstance(k.model, str) else {}
+        name = about.get('name') or k.type.replace('_', ' ').capitalize(); high = k.opts.get('height') or (about.get('size') or [0, 0])[1] or None
+        pieces.setdefault((name, round(k.w), round(k.l), high and round(high)), []).append(k)
+    out['furniture'] = [dict(name=name, width=wide, long=long, height=high, count=len(each)) for (name, wide, long, high), each in pieces.items()]
     ground = {}
     for q in [*o['areas'], o['ground']]:
         area = sum(Polygon(r[0], r[1:]).area for r in q['polys']) / 1e6
@@ -85,16 +109,17 @@ def rows(m):
 def wanted(m):
     """Whether there is anything to order. A roof alone, on a lawn, needs no list."""
     o = m.outside and m.outside.data
-    return bool(o and (o['areas'] or o['pools'] or o['plants'] or o['lights'] or o['fence'] or o.get('low_walls') or o['steps'] and m.outside.lists['steps']))
+    return bool(o and (o['areas'] or o['pools'] or o['plants'] or o['lights'] or o['fence'] or o.get('low_walls') or m.outside.lists['steps'] or m.outside.lists['pieces']))
 
 
 def said(key, q):
     """The words of a row on the sheet."""
     n = lambda v, f='{:.0f}': '' if v is None else f.format(v)
-    out = {k: str(v) for k, v in q.items() if isinstance(v, str)} | {k: n(q[k]) for k in ('height', 'width', 'count') if k in q}
+    out = {k: str(v) for k, v in q.items() if isinstance(v, str)} | {k: n(q[k]) for k in ('height', 'width', 'long', 'count') if k in q}
     if q.get('height') is not None: out['height_ft'] = ft_in(q['height'])
     if q.get('length') is not None: out |= dict(length=f'{q["length"] / 1000:,.1f}', length_ft=ft_in(q['length']))
     if 'area' in q: out |= dict(area=f'{q["area"]:,.2f}', area_ft=f'{q["area"] * SQFT:,.0f}')
+    if key == 'planting': out |= dict(kind=q['place'] or q['kind'], apart=f'{q["spacing"]:.0f}')
     if key == 'pools':
         out |= dict(size=f'{q["across"] / 1000:.2f} × {q["down"] / 1000:.2f}', depth=f'{q["shallow"]:.0f}' + (f' to {q["deep"]:.0f}' if q['deep'] != q['shallow'] else ''), volume=f'{q["volume"]:,.1f}', edge=f'{q["edge"]:,.2f}' if q['edge'] else '–', count='Yes' if q['lit'] else '–')
     return out
@@ -130,7 +155,7 @@ def sheet(m, page, n, pages, total):
             y -= STEP; line(18, y, 402, y, RULE, .4)
         y -= HEAD - 16
     line(18, 36, 402, 36, RULE, .4)
-    schedule.foot(text, mark, ['The marks are on the site plan. Heights are those of the drawing: agree the size to plant with the nursery.',
+    schedule.foot(text, mark, ['The marks are on the site plan. Heights are those of the drawing: agree the size to plant with the nursery. A hedge is counted as one row, a flowerbed as a grid, with the plants as far apart as it says.',
                                'Areas are what shows, without the building and what lies on top. The height of a wall is from the lowest ground beside it, without its footing. Water is measured 100 mm under the edge of a pool. Add for cutting and waste.'])
     return fig
 
@@ -139,17 +164,17 @@ def write(m, out, stem):
     """PDF, PNG and CSV, for a garden that has something to order."""
     if not wanted(m): return None
     lists = rows(m); pages = sheets(lists)
-    total = {k: f'{sum(q["count"] for q in lists[k])} in all' for k in ('plants', 'lights') if k in lists}
+    total = {k: f'{sum(q["count"] for q in lists[k])} in all' for k in ('plants', 'planting', 'lights', 'furniture') if k in lists}
     if 'ground' in lists: total['ground'] = f'{sum(q["area"] for q in lists["ground"]):,.1f} sq m in all'
     pdf = schedule.book((sheet(m, page, i, len(pages), total) for i, page in enumerate(pages, 1)), out, stem)
     r = lambda v, n: '' if v is None else f'{v:.{n}f}'
     with (out / f'{stem}.csv').open('w', newline='', encoding='utf-8-sig') as f:
         w = csv.writer(f)
-        w.writerow(['list', 'mark', 'name', 'botanical_name', 'kind', 'place', 'colour', 'number', 'height_mm', 'width_mm', 'length_m', 'area_sqm', 'area_sqft', 'depth_mm', 'deepest_mm', 'water_m3', 'edge_sqm', 'lit'])
+        w.writerow(['list', 'mark', 'name', 'botanical_name', 'kind', 'place', 'colour', 'number', 'height_mm', 'width_mm', 'length_m', 'area_sqm', 'area_sqft', 'depth_mm', 'deepest_mm', 'water_m3', 'edge_sqm', 'lit', 'spacing_mm'])
         for key, all_ in lists.items():
             for q in all_:
                 pool = key == 'pools'
                 w.writerow([key, q.get('mark', ''), plain(q['name']), plain(q.get('botanical', '')), q.get('kind', ''), plain(q.get('place', '')), q.get('color', ''), 1 if pool else r(q.get('count'), 0),
                             r(q.get('height'), 0), r(q.get('width'), 0), r(q['length'] / 1000, 2) if q.get('length') is not None else '', r(q.get('area'), 2), r(q['area'] * SQFT, 1) if 'area' in q else '',
-                            r(q.get('shallow'), 0), r(q.get('deep'), 0), r(q.get('volume'), 1), r(q.get('edge'), 2), ('yes' if q['lit'] else 'no') if pool else ''])
+                            r(q.get('shallow', q.get('long')), 0), r(q.get('deep'), 0), r(q.get('volume'), 1), r(q.get('edge'), 2), ('yes' if q['lit'] else 'no') if pool else '', r(q.get('spacing'), 0)])
     return pdf

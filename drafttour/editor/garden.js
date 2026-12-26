@@ -233,6 +233,7 @@ function setupOutside(){
     $('ouChosen').hidden=!q;
     show('ouType',['area','plant','light','dormer'].includes(kind));show('ouLit',kind==='pool'&&!q.floor);show('ouFloor',kind==='pool');show('ouLong',kind==='window');show('ouForm',kind==='pool'&&!!q.at);show('ouWaist',kind==='pool'&&q.form==='kidney');show('ouName',kind==='area'||kind==='plant'||kind==='pool'&&!q.floor);
     show('ouUp',kind==='steps');show('ouLevel',kind==='area');show('ouStone',kind==='low'||kind==='steps'||kind==='area'&&!!q.level);show('ouDepth',kind==='pool');show('ouShallow',kind==='pool');show('ouHigh',['plant','light','dormer','low'].includes(kind));show('ouWide',['gate','dormer','window'].includes(kind));
+    const bed=kind==='area'&&q.type==='flowerbed';show('ouBedPlant',bed);show('ouSpacing',bed);
     if(!q) return;
     const set=(id,v)=>{if(document.activeElement!==$(id)) $(id).value=v;};
     if(['area','plant','light','dormer'].includes(kind)){if($('ouType').dataset.of!==kind){choices('ouType',{area:rules.grounds,plant:rules.plants,light:rules.lights,dormer:rules.dormers}[kind]);$('ouType').dataset.of=kind;}$('ouType').value=q.type||'gable';}
@@ -240,6 +241,7 @@ function setupOutside(){
     $('ouFloor').value=q.floor||'';$('ouLit').checked=!!q.light;
     set('ouForm',q.form||'rectangle');set('ouWaist',q.waist||'up');set('ouName',q.name||'');$('ouName').placeholder=kind==='pool'?outsideName(o,chosen.i):kind==='plant'?'Optional: for the garden schedule':'Optional: a stop of the tour';
     if(kind==='plant'){species(q.type);$('ouName').setAttribute('list','ouSpecies');}else $('ouName').removeAttribute('list');
+    set('ouBedPlant',q.plant||'');set('ouSpacing',q.spacing??rules.spacing.flowerbed);
     set('ouDepth',poolDepth(q));set('ouShallow',q.shallow??poolDepth(q));set('ouHigh',q.height??(kind==='dormer'?1400:kind==='low'?rules.low_wall:rules[LISTS[kind]]?.[q.type]?.[1]??''));set('ouWide',q.width??{dormer:1800,window:780}[kind]??1200);set('ouLong',q.length??1180);
   }
   function settings(){                                             // the settings of the whole outside, from o into the fields
@@ -249,19 +251,20 @@ function setupOutside(){
     $('ouWallsOn').checked=!!o.walls;$('ouWalls').value=o.walls?.color||'#ede6d9';$('ouWallsKind').value=o.walls?.kind||'paint';
     $('ouGround').value=o.ground||'grass';$('ouPlanting').value=o.planting||'simple';$('ouDrop').value=String(o.drop??150);
     $('ouFence').value=o.fence?.type||'';$('ouFenceHigh').value=String(o.fence?.height??rules.fences[o.fence?.type]?.[1]??1800);
+    $('ouHedgePlant').value=o.fence?.plant||'';$('ouHedgeSpacing').value=String(o.fence?.spacing??rules.spacing.hedge);
     rows();
   }
   function rows(){
     const kind=$('ouRoof').value, sloped=['gable','hip','shed'].includes(kind);
     $('ouPitchRow').hidden=$('ouEavesRow').hidden=!sloped;$('ouOverRow').hidden=$('ouRoofColourRow').hidden=kind==='none';$('ouRidgeRow').hidden=kind!=='gable';$('ouRiseRow').hidden=kind!=='shed';
-    $('ouWallsRow').hidden=!$('ouWallsOn').checked;$('ouFenceHighRow').hidden=!$('ouFence').value;
+    $('ouWallsRow').hidden=!$('ouWallsOn').checked;$('ouFenceHighRow').hidden=!$('ouFence').value;$('ouHedgePlantRow').hidden=$('ouHedgeSpacingRow').hidden=$('ouFence').value!=='hedge';
   }
-  const topWalls=()=>models.at(-1).ceil, LIMITS={ouPitch:rules.limits.pitch,ouEaves:rules.limits.eaves,ouOver:rules.limits.overhang,ouDrop:rules.limits.drop,ouFenceHigh:rules.limits.fence,ouDepth:rules.limits.depth,ouShallow:rules.limits.depth,ouHigh:rules.limits.plant,ouWide:rules.limits.gate,ouLong:rules.limits.window_length,ouLevel:rules.limits.level};
+  const topWalls=()=>models.at(-1).ceil, LIMITS={ouPitch:rules.limits.pitch,ouEaves:rules.limits.eaves,ouOver:rules.limits.overhang,ouDrop:rules.limits.drop,ouFenceHigh:rules.limits.fence,ouDepth:rules.limits.depth,ouShallow:rules.limits.depth,ouHigh:rules.limits.plant,ouWide:rules.limits.gate,ouLong:rules.limits.window_length,ouLevel:rules.limits.level,ouSpacing:rules.limits.spacing,ouHedgeSpacing:rules.limits.spacing};
   const limit=id=>{const l=rules.limits, kind=chosen?.kind;return id==='ouEaves'?[l.eaves[0],topWalls()]:kind==='light'&&id==='ouHigh'&&l.light||kind==='low'&&id==='ouHigh'&&l.low_wall||kind==='dormer'&&{ouWide:l.dormer_width,ouHigh:l.dormer_height}[id]||kind==='window'&&{ouWide:l.window_width}[id]||id==='ouDepth'&&thing()?.floor&&l.raised||LIMITS[id];};
   function check(){
     let wrong='';
     if(on){
-      for(const id of Object.keys(LIMITS)){const [low,high]=limit(id), row=$(id+'Row');if(row.hidden||$('ouChosen').hidden&&['ouDepth','ouShallow','ouHigh','ouWide','ouLong','ouLevel'].includes(id)||id==='ouLevel'&&!$(id).value&&!$(id).validity.badInput) continue;const v=$(id).valueAsNumber;if(!(v>=low&&v<=high)) wrong||=$(id).dataset.name+' is from '+low+' to '+high+(id==='ouPitch'?' degrees':' mm');}
+      for(const id of Object.keys(LIMITS)){const [low,high]=limit(id), row=$(id+'Row');if(row.hidden||$('ouChosen').hidden&&['ouDepth','ouShallow','ouHigh','ouWide','ouLong','ouLevel','ouSpacing'].includes(id)||id==='ouLevel'&&!$(id).value&&!$(id).validity.badInput) continue;const v=$(id).valueAsNumber;if(!(v>=low&&v<=high)) wrong||=$(id).dataset.name+' is from '+low+' to '+high+(id==='ouPitch'?' degrees':' mm');}
       wrong||=outsideProblem(o);
     }else wrong=roofCuts(null);
     $('ouWrong').textContent=wrong;$('ouSave').disabled=!!wrong;
@@ -281,7 +284,12 @@ function setupOutside(){
   number('ouDrop',v=>{if(v===150) delete o.drop;else o.drop=v;});
   $('ouFence').onchange=change(()=>{const type=$('ouFence').value, gates=o.fence?.gates;if(type) o.fence={type,...(gates&&{gates})};else delete o.fence;if(chosen?.kind==='gate') chosen=null;settings();});
   number('ouFenceHigh',v=>{o.fence.height=v;});
-  $('ouType').onchange=change(()=>{const q=thing();if(q){q.type=$('ouType').value;if(chosen.kind==='dormer') return;delete q.color;if(['plant','light'].includes(chosen.kind)) delete q.height;if(chosen.kind==='plant') delete q.name;}});
+  const growing=(id,of,usual)=>{                                    // what grows in a hedge or a flowerbed, and how far apart
+    $(id+'Plant').onchange=change(()=>{const q=of(), name=$(id+'Plant').value.trim();if(q){if(name) q.plant=name;else delete q.plant;}});
+    number(id==='ouBed'?'ouSpacing':id+'Spacing',v=>{const q=of();if(q){if(v===usual) delete q.spacing;else q.spacing=v;}});};
+  growing('ouBed',()=>thing(),rules.spacing.flowerbed);growing('ouHedge',()=>o.fence,rules.spacing.hedge);
+  for(const [id,kind] of [['ouBedSpecies','flowerbed'],['ouHedgeSpecies','hedge']]) $(id).replaceChildren(...rules.species[kind].map(name=>new Option('',name)));
+  $('ouType').onchange=change(()=>{const q=thing();if(q){q.type=$('ouType').value;if(chosen.kind==='dormer') return;delete q.color;if(q.type!=='flowerbed'){delete q.plant;delete q.spacing;}if(['plant','light'].includes(chosen.kind)) delete q.height;if(chosen.kind==='plant') delete q.name;}});
   $('ouFloor').onchange=change(()=>{
     const q=thing(), n=+$('ouFloor').value;if(!q) return;
     if(!n){delete q.floor;return;}
