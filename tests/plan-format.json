@@ -1,5 +1,5 @@
 {
- "schema": 16,
+ "schema": 17,
  "known": {
   "arches": [
    "corners",
@@ -418,8 +418,10 @@
   "settings of door": [
    "arch",
    "at",
+   "color",
    "curtains",
    "double",
+   "finish",
    "fold",
    "glass",
    "height",

@@ -125,6 +125,7 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
     # What was added to scene.js for doors in glass, between these marks, does nothing in other plans. Those keep the light they have.
     if not any(d.get('screen') for d in plan['doors']): drawn = re.sub(r'/\*\+\*/.*?/\*-\*/', '', drawn)
     if not any('design' in w for w in plan['windows']) and not any('height' in d or 'look' in d for d in plan['doors']): drawn = re.sub(r'/\*design\*/.*?/\*endDesign\*/', '', drawn, flags=re.S)
+    if not any('cloth' in d or 'paint' in d for d in plan['doors']): drawn = re.sub(r'/\*doorLook\*/.*?/\*endDoorLook\*/', '', drawn, flags=re.S)      # no door with a look of its own
     if not any('hatch' in w for w in plan['windows']): drawn = re.sub(r'/\*hatch\*/.*?/\*endHatch\*/', '', drawn, flags=re.S)      # no opening without glass
     if not any('arch' in o for o in plan['windows'] + plan['doors']): drawn = re.sub(r'/\*arch\*/.*?/\*endArch\*/', '', drawn, flags=re.S)
     if not any('board' in f for f in plan.get('wallFinishes') or []): drawn = re.sub(r'/\*board\*/.*?/\*endBoard\*/', '', drawn, flags=re.S)     # no round corners

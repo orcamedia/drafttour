@@ -632,6 +632,18 @@ fewer `tracks` than panels some of them stay shut: `panels: 4, tracks: 2` slides
 
 Any door can have a `height` of its own, instead of the `door_height` of its floor, and `glass: frosted` or `glass: tinted`.
 
+A door that is not glass can be made of real wood or stone, or have a colour, and its frame goes with it:
+
+```yaml
+doors:
+  - {at: [3000, 0, 3900, 150], swing: down, hinge: left, finish: walnut_veneer}
+  - {at: [6000, 0, 7000, 150], swing: down, hinge: left, finish: white_marble, height: 2600}
+  - {at: [9000, 0, 9900, 150], swing: down, hinge: left, color: "#59645d"}
+```
+
+`finish` is `oak_planks`, `walnut_veneer`, `white_marble`, `green_marble` or `terrazzo`. With both, `color` tints the finish. A pair of leaves, or a door in a glass partition, is then solid too, but sliding panels are always glass. The grain stands upright on
+the leaf and follows the frame. In Studio, select a door and choose **Made of** and **Colour**, or select several doors to change them together. The door and window schedule names it.
+
 In Studio, select a window and tick **Glass from floor to ceiling**, or a door and tick **Two leaves**. Hold Shift and select several windows, or several doors, to give them a height or a tick together: a field is empty where they differ. With one door selected, **All doors** at the end of the panel has the **Usual height** of the doors on that floor and **Start open in the tour**.
 
 With `double: true` two doors slide apart. The drawing has an arrow in the direction they open. The build warns when a wall is too short or furniture stands in the way. `projects/reef-house` has all three.
@@ -1052,7 +1064,7 @@ A plan without ids gets them when the editor opens it. They are written when you
 on they stay. Ids change nothing in the tour: that of a plan with ids is the same file, byte for byte. Only the
 [review page](#client-review) has them, to know what a comment is about.
 
-    schema: 16
+    schema: 17
     walls:
       - {at: [0, 0, 8000, 150], id: wall-7h6id6}
       - {path: [[4950, 150], [4950, 5850]], thickness: 100, bow: -900, id: wall-umfg3d}
@@ -1076,7 +1088,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, and version 16 wood and stone for cabinets with round ends. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, and version 17 the `finish` and `color` of a door. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 

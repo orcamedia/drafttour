@@ -26,7 +26,9 @@ function openingSetFields(given){
       tick('o-glazed','Glass from floor to ceiling',list.map(o=>!!o.obj.glazed));
   }
   return (list.some(o=>o.obj.passage)?'':tick('o-double','Two leaves',list.map(o=>!!o.obj.double)))+        // an opening without a door has no leaves
-    (several?number('o-high','Height',sharedBy(list.map(o=>o.obj.height??M.doorH))):'');
+    (several?number('o-high','Height',sharedBy(list.map(o=>o.obj.height??M.doorH))):'')+
+    (several&&!list.some(o=>o.obj.passage)?'<label>Made of<select id="o-made">'+doorChoices(sharedBy(list.map(o=>doorMade(o.obj))),!list.some(o=>o.obj.slide==='panel'))+'</select></label>'+
+      (list.some(o=>glassDoor(o.obj))?'':'<label>Colour, with their frames<input type="color" id="o-tint" value="'+escapeText(doorColour(list[0].obj))+'"></label>'):'');
 }
 // With one door chosen, at the end of its panel: what holds for the doors of the floor, and of the plan.
 function floorDoorFields(o){
@@ -79,6 +81,13 @@ function wireOpeningSets(){
     if(list.every(o=>(o.obj.height??M.doorH)===value)) return;
     change(a=>{if(value===M.doorH)delete a.height;else a.height=value;},list=>said(list)+' · '+value+' mm high');
   };
+  if(several&&pair){
+    $('o-made').onchange=()=>{
+      const kind=$('o-made').value;
+      change(a=>makeDoor(a,kind),list=>said(list)+' · '+(DATA.photos[kind]?.name||(kind==='wood'?'wood or paint':GLAZING[kind]+' glass')).toLowerCase());
+    };
+    if($('o-tint')) $('o-tint').onchange=()=>{const colour=$('o-tint').value;change(a=>{a.color=colour;},list=>said(list)+' in a colour of their own');};
+  }
   if(several) return;
   $('o-doorHeight').onchange=()=>{
     const value=$('o-doorHeight').valueAsNumber, follow=(plan.windows||[]).filter(a=>!a.glazed&&a.head===undefined), own=(plan.doors||[]).filter(a=>a.height!==undefined).length;

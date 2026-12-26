@@ -96,8 +96,9 @@ function openingFields(o){
         pick('winGlass','Glass',Object.entries(GLAZING),a.glass||'clear')+`<label class="check"><input id="winIn" type="checkbox"${a.opens_in?' checked':''}> Opens into the room</label>`;
     }
   }else{
-    const glass=typeof a.glass==='string'?a.glass:glassDoor(a)?'clear':'wood', [each,tracks]=doorPanels(a);
-    out=num('doorHigh','Height',a.height??M.doorH,'min="1800"')+(a.passage?'':pick('doorGlass','Made of',[...(a.slide==='panel'?[]:[['wood','Wood']]),...Object.entries(GLAZING).map(([k,t])=>[k,t+' glass'])],glass));
+    const [each,tracks]=doorPanels(a);
+    out=num('doorHigh','Height',a.height??M.doorH,'min="1800"')+(a.passage?'':'<label>Made of<select id="doorGlass">'+doorChoices(doorMade(a),a.slide!=='panel')+'</select></label>')+
+      (a.passage||glassDoor(a)?'':`<label>Colour, with its frame<input id="doorTint" type="color" value="${escapeText(doorColour(a))}"></label>`+(a.color?'<button id="doorTintOff">Back to its usual colour</button>':''));
     if(a.slide==='panel'){
       const halves=a.double?2:1;
       out+='<div class="numbers">'+pick('doorPanels','Panels',[2,3,4,5,6].map(n=>[n*halves,n*halves]),each*halves)+pick('doorTracks','Tracks',Array.from({length:Math.min(each,4)-1},(_,i)=>[i+2,i+2]),tracks)+'</div>'+
@@ -130,10 +131,9 @@ function wireOpenings(){
   });
   if($('winPanes')) $('winPanes').onchange=({target:el})=>edit(()=>{const a=current().obj,[j,i]=el.dataset.pane.split(',').map(Number),q=paneGrid(a).map(r=>[...r]);q[j][i]=el.value;keepPanes(a,q);});
   on('winFrame',el=>set('frame',el.value));on('winGlass',el=>set('glass',el.value,'clear'));on('winIn',el=>set('opens_in',el.checked,false));
-  on('doorGlass',el=>edit(()=>{
-    const a=current().obj;delete a.glass;
-    if(el.value==='wood'){if(glassDoor(a)) a.glass=false;}else if(el.value==='clear'){if(!glassDoor(a)) a.glass=true;}else a.glass=el.value;
-  }));
+  on('doorGlass',el=>edit(()=>makeDoor(current().obj,el.value)));
+  on('doorTint',el=>set('color',el.value));
+  if($('doorTintOff')) $('doorTintOff').onclick=()=>edit(()=>plainDoor(current().obj));
   on('doorPanels',el=>edit(()=>{const a=current().obj;delete a.tracks;if(+el.value===(a.double?4:2))delete a.panels;else a.panels=+el.value;}));
   on('doorTracks',el=>edit(()=>{const a=current().obj;delete a.tracks;if(doorPanels(a)[1]!==+el.value)a.tracks=+el.value;}));
 }
