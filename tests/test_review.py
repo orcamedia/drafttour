@@ -168,7 +168,7 @@ class ReviewPage(unittest.TestCase):
         """The rest of what stands in the tour is pointed at too, and a comment on it moves along."""
         raw = named(full()); self.m = model.parse(raw, HOUSE); self.page(review=True)
         things = {t['id']: t for f in web.things(self.m)['things'] for t in f}
-        with self.opened() as g:
+        with self.opened(reduced_motion='reduce') as g:
             def comment(x, d, y, text):
                 p = g.evaluate('([x,d,y])=>{const p=__view.proj(x,d,y),b=document.getElementById("c").getBoundingClientRect();return [p[0]+b.left,p[1]+b.top]}', [x, d, y])
                 g.click('#bNote'); g.mouse.click(*p); g.wait_for_selector('#note:not([hidden])'); where = g.inner_text('#noteWhere')
