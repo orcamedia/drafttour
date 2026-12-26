@@ -843,7 +843,10 @@ Visitors can set the picture quality with the sliders icon below the picture. Th
 
 - **Auto** (the start setting) is sharp. On a slow phone or computer it draws fewer pixels while the picture moves, and a
   sharp picture again as soon as it stands still. In a tour without baked light it can also use simpler shadows.
-  A phone that saves its battery may draw only 24 pictures a second. Fewer pixels do not help there, so the tour stays sharp.
+  While the tour loads, a trial of about a second finds out where to start, so an older phone does not have to stutter first. The next visit
+  starts where the last one ended, and goes up again when the trial is easy.
+  No browser says that a phone saves its battery, but it then calls the page less often, 24 or 30 times a second, also while nothing moves. Auto
+  notices that and draws somewhat fewer pixels while the picture moves. It stays sharp when it stands still.
 - **High** always stays sharp.
 - **Fast** always draws fewer pixels, with simpler shadows.
 
