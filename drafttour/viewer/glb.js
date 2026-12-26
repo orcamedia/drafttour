@@ -1,6 +1,6 @@
 // The finished model as one GLB file, binary glTF 2.0, which Blender, SketchUp and most 3D programs open. In metres with Y up, as the tour.
 // build.py --glb runs it in Node (glb/export.js), the editor runs it in the page. plan: { name, floors, models }, the floors as the tour has them.
-// kit: build (scene.js) and ownItems, buildThings, roomFloors, sideOf, across (things.js). Returns { pictures, pack }. pack(files) gives the bytes of the file. files has
+// kit: build (scene.js) and ownItems, buildThings, roomFloors, layCloth, panelShape (things.js). Returns { pictures, pack }. pack(files) gives the bytes of the file. files has
 // plan.photos: the photo finishes that the plan shows, as photofinish.py gives them. files has
 // for each of pictures its { mime, bytes }, or nothing when it is added later. A picture is { src }, a data URL, with gain how much more red, green and blue
 // light it gives (a glTF file has no colour brighter than its picture), or { pattern, color }:
@@ -39,7 +39,7 @@ function tourGlb(T, plan, kit) {
   // what a surface of the scene is made of: [material, how a point of it lies on the picture, or nothing]. A finish of the level or of one wall goes first, as in the tour
   const surfaces = (floor, MATS) => { const known = new Map(); return n => { if (known.has(n)) return known.get(n);
     const d = MATS[n] || { outside: { c: '#cfc8bc' }, under: { c: '#a9a297' } }[n] || {}, wall = /^wf(\d+)$/.exec(n), own = /^rf(\d+)$/.exec(n), s = (n === 'facade' && plan.outside.walls) || floor.finishes?.[n] || (own && floor.rooms[+own[1]].finish) || (wall && floor.wallFinishes?.[+wall[1]]?.finish) || null; let out;
-    if (d.cloth) { const wide = d.cloth.scale; out = [material({ name: called(n, floor), ...covered({ c: d.cloth.color, cloth: d.cloth }) }), (u, v) => [u / wide, 1 - v / wide], true]; known.set(n, out); return out; }
+    if (d.cloth) { const wide = d.cloth.scale; out = [material({ name: called(n, floor), ...covered({ c: d.cloth.color, cloth: d.cloth }) }), (u, v) => [u / wide, 1 - v / wide], d.cloth]; known.set(n, out); return out; }
     if (n === 'glass') out = [material({ name: 'glass', pbrMetallicRoughness: { baseColorFactor: [...linear('#edf8ff'), .22], roughnessFactor: .05, metallicFactor: 0 }, alphaMode: 'BLEND', doubleSided: true })];
     else if (n === 'lamp') out = [material({ name: 'lamp', pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], roughnessFactor: .75, metallicFactor: 0 }, emissiveFactor: linear('#fff1d9'), doubleSided: true })];
     else if (!s) out = [material({ name: called(n, floor), pbrMetallicRoughness: { baseColorFactor: [...linear(d.c), d.clear || 1], roughnessFactor: d.r ?? .95, metallicFactor: d.m || 0 }, ...(d.clear && { alphaMode: 'BLEND' }), ...((d.two || d.clear) && { doubleSided: true }) })];
@@ -63,14 +63,14 @@ function tourGlb(T, plan, kit) {
   // a point of a face on a picture that is measured in metres, as finishUV in finishes.js: across the face and up it. far: how far along a curved wall it is
   const flat = (p, n) => Math.abs(n[1]) > .5 ? [p[0], -p[2]] : [p[0] * n[2] - p[2] * n[0], p[1]];
   const solid = (move = [0, 0, 0]) => { const pieces = new Map();
-    const corner = (q, [p, n, far, own, tint], lay, side) => { const l = Math.hypot(...n) || 1, N = n.map(v => v / l), uv = own || (lay ? lay(...(side !== undefined ? kit.across(side, p) : far === undefined ? flat(p, N) : [far, p[1]])) : []), key = [...p, ...N, ...uv, ...(tint || [])].map(v => Math.round(v * 2e4)).join(); let i = q.seen.get(key);
+    const corner = (q, [p, n, far, own, tint, on], lay) => { const l = Math.hypot(...n) || 1, N = n.map(v => v / l), uv = own || (lay ? lay(...(on ? on : far === undefined ? flat(p, N) : [far, p[1]])) : []), key = [...p, ...N, ...uv, ...(tint || [])].map(v => Math.round(v * 2e4)).join(); let i = q.seen.get(key);
       if (i === undefined) { i = q.P.length / 3; q.seen.set(key, i); q.P.push(p[0] - move[0], p[1] - move[1], p[2] - move[2]); q.N.push(...N); q.U.push(...uv); if (tint) q.C.push(...tint); } return i; };
     return {
-      tri([m, lay, cloth], a, b, c) { let q = pieces.get(m); if (!q) pieces.set(m, q = { P: [], N: [], U: [], C: [], I: [], seen: new Map() });
+      tri([m, lay], a, b, c) { let q = pieces.get(m); if (!q) pieces.set(m, q = { P: [], N: [], U: [], C: [], I: [], seen: new Map() });
         const e = [0, 1, 2].map(k => b[0][k] - a[0][k]), f = [0, 1, 2].map(k => c[0][k] - a[0][k]), x = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
         if (Math.hypot(...x) < 1e-10) return;
         if ([0, 1, 2].reduce((s, k) => s + x[k] * (a[1][k] + b[1][k] + c[1][k]), 0) < 0) [b, c] = [c, b];
-        const side = cloth ? kit.sideOf(...[0, 1, 2].map(k => a[1][k] + b[1][k] + c[1][k])) : undefined; for (const at of [a, b, c]) q.I.push(corner(q, at, lay, side)); },
+        for (const at of [a, b, c]) q.I.push(corner(q, at, lay)); },
       empty: () => !pieces.size,
       done(name) { const primitives = []; for (const [m, q] of pieces) if (q.I.length) { const P = Float32Array.from(q.P);
         primitives.push({ attributes: { POSITION: accessor(P, 'VEC3', bounds(P)), NORMAL: accessor(Float32Array.from(q.N), 'VEC3'), ...(q.U.length && { TEXCOORD_0: accessor(Float32Array.from(q.U), 'VEC2') }), ...(q.C.length && { COLOR_0: accessor(Float32Array.from(q.C), 'VEC3') }) }, indices: indices(q.I, P.length / 3), material: m }); }
@@ -79,7 +79,7 @@ function tourGlb(T, plan, kit) {
   const panel = (to, m, { o, u, v, cut = FULL, bent }) => { const face = bent ? null : [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], len = Math.hypot(...u);
     const at = ([a, b]) => [o.map((x, i) => x + a * u[i] + b * v[i]), bent ? bent[0].map((n, i) => n + (bent[1][i] - n) * a) : face, ...(bent ? [bent[2] + a * len] : [])];
     for (let k = 2; k < cut.length; k++) to.tri(m, at(cut[0]), at(cut[k - 1]), at(cut[k])); };
-  const shaped = (to, m, geo) => { const { position: p, normal: n } = geo.attributes, ix = geo.index?.array, at = k => { const i = ix ? ix[k] : k; return [[p.getX(i), p.getY(i), p.getZ(i)], [n.getX(i), n.getY(i), n.getZ(i)]]; };
+  const shaped = (to, m, geo) => { if (m[2]) kit.layCloth(T, geo, undefined, m[2].grain); const { position: p, normal: n } = geo.attributes, on = m[2] && geo.attributes.uv, ix = geo.index?.array, at = k => { const i = ix ? ix[k] : k; return [[p.getX(i), p.getY(i), p.getZ(i)], [n.getX(i), n.getY(i), n.getZ(i)], undefined, undefined, undefined, on && [on.getX(i), on.getY(i)]]; };
     for (let k = 0; k < (ix ? ix.length : p.count); k += 3) to.tri(m, at(k), at(k + 1), at(k + 2)); };
   // with the picture and the colours that its corners have of their own. once: a leaf, which is there for both its sides and is stored for one
   const pictured = (to, m, { attributes: { position: p, normal: n, uv, color } }, once, tint) => { const c = tint && color, three = (a, i) => [a.getX(i), a.getY(i), a.getZ(i)], at = i => [three(p, i), three(n, i), undefined, [uv.getX(i) / m[2], 1 - uv.getY(i) / m[2]], c && three(c, i).map(v => Math.min(1, v * m[3]))];     // the format has no colour above 1
@@ -89,7 +89,8 @@ function tourGlb(T, plan, kit) {
     const ring = q => q.map(([x, z]) => new T.Vector2(x / 1000, z / 1000)), edge = ring(outer), cuts = holes.map(ring), faces = T.ShapeUtils.triangulateShape(edge, cuts), points = edge.concat(...cuts);
     for (const face of faces) to.tri(m, ...face.map(i => [[points[i].x, h + sx * points[i].x + sz * points[i].y, points[i].y], n])); };
   // everything a built scene has, into the object that its group says. to: the group of a piece gives its object
-  const pour = (scene, of, to) => { for (const p of scene.panels) panel(to(p), of(p.mat), p); for (const p of scene.parts) shaped(to(p), of(p.mat), p.geo);
+  const pour = (scene, of, to) => { const boards = new Map(); for (const p of scene.panels) { const m = of(p.mat); if (!m[2]) panel(to(p), m, p); else if (boards.has(m)) boards.get(m).push(p); else boards.set(m, [p]); }
+    for (const [m, list] of boards) shaped(to(list[0]), m, kit.panelShape(T, list)); for (const p of scene.parts) shaped(to(p), of(p.mat), p.geo);
     for (const p of scene.glass) shaped(to(p, 1), of('glass'), p.geo); for (const p of scene.lamps) panel(to(p), of('lamp'), p); };
 
   // ---------- models of the library: the same model is stored once, and stands wherever a piece of furniture has it

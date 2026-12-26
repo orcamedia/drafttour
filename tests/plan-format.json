@@ -1,5 +1,5 @@
 {
- "schema": 12,
+ "schema": 13,
  "known": {
   "arches": [
    "corners",
@@ -112,8 +112,13 @@
   ],
   "fabrics": [
    "boucle",
+   "green_marble",
    "loop_rug",
+   "oak_planks",
    "saddle_leather",
+   "terrazzo",
+   "walnut_veneer",
+   "white_marble",
    "wicker",
    "woven_linen"
   ],

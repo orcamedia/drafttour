@@ -3,8 +3,10 @@
 const PIECE_PARTS={fabric:'Fabric',linen:'Linen',leather:'Leather',oak:'Wood',oakD:'Dark wood',oakP:'Plain wood',door:'Door wood',box:'Storage boxes',char:'Charcoal parts',stone:'Stone',
   white:'White parts',black:'Black parts',silver:'Silver metal',steel:'Steel',brass:'Brass',mesh:'Mesh',rug:'Rug',pot:'Pot',shelf:'Shelving',locker:'Doors',china:'China',paper:'Paper',clad:'Cladding',frame:'Frame',col:'Column'};
 // What a part can be covered with: finishes: {fabric: "boucle"}, by the same names as colors. As cloth in photofinish.py
-const FABRICS=Object.keys(DATA.photos).filter(kind=>DATA.photos[kind].like==='carpet'), CLOTH_PARTS=/^(fabric|linen|leather|white|rug|mesh|part\d+)$/;
-const clothOf=({finishes,colors})=>finishes?Object.fromEntries(Object.entries(finishes).map(([part,kind])=>[part,{kind,color:colors?.[part]||DATA.photos[kind].color,scale:DATA.photos[kind].size,rotation:0}])):undefined;
+const photosLike=like=>Object.keys(DATA.photos).filter(kind=>DATA.photos[kind].like===like&&kind!=='herringbone');
+const COVERS=[['Fabric',photosLike('carpet')],['Wood',photosLike('wood')],['Stone',photosLike('marble')]];
+const CLOTH_PARTS=/^(fabric|linen|leather|white|rug|mesh)$/, HARD_PARTS=/^(oak|oakD|oakP|door|box|char|stone|shelf|locker|clad|paper)$/;
+const clothOf=({finishes,colors})=>finishes?Object.fromEntries(Object.entries(finishes).map(([part,kind])=>[part,{kind,color:colors?.[part]||DATA.photos[kind].color,scale:DATA.photos[kind].size,rotation:0,...(DATA.photos[kind].like==='wood'?{grain:1}:{})}])):undefined;
 const PLAIN_LOOK=new Set(['lamp','mirror','screen','glass','leaf','leaf2','amber','sheer','frosted','tinted']); // what these are made of says how they look
 const canColour=obj=>!Array.isArray(obj.model)&&!cabinetRun(obj)&&!obj.parametric?.fronts&&obj.type!=='wall_light';
 const colourKind=obj=>typeof obj.model==='string'?'model:'+obj.model:obj.type+':'+(obj.material||'')+(obj.design||'');
@@ -36,13 +38,13 @@ function pieceColours(o){
   return drawnMaterials.get(id).map(([key,usual])=>[key,PIECE_PARTS[key]||title(key),colors[key]||cloth[key]?.color||all.palette?.[key]||usual]);
 }
 const sameColours=list=>list.length&&list.every(o=>o.key==='items'&&canColour(o.obj)&&colourKind(o.obj)===colourKind(list[0].obj))?pieceColours(list[0]):[]; // for pieces that are alike
-// The numbered parts of a model are its legs and handles when it names its cloth, and may be anything when it names nothing
-const coverable=(obj,key)=>CLOTH_PARTS.test(key)&&!(/^part/.test(key)&&(library[obj.model]?.prims||[]).some(p=>CLOTH_PARTS.test(p.dye||'')));
+// The numbered parts of a model are its legs and handles when it names its materials, and may be anything when it names nothing
+const coverable=(obj,key)=>CLOTH_PARTS.test(key)||HARD_PARTS.test(key)||/^part/.test(key)&&!(library[obj.model]?.prims||[]).some(p=>p.dye);
 function clothField(list,key,name){
   if(!coverable(list[0].obj,key)) return '';
   const now=new Set(list.map(o=>o.obj.finishes?.[key]||'')), option=(value,label,on)=>'<option value="'+value+'"'+(on?' selected':'')+'>'+escapeText(label)+'</option>';
   return '<label>'+escapeText(name==='Colour'?'Material':name+' material')+'<select id="pm-'+key+'">'+(now.size>1?'<option value="?" selected disabled>Mixed</option>':'')+
-    option('','As it comes',now.size===1&&now.has(''))+FABRICS.map(kind=>option(kind,DATA.photos[kind].name,now.size===1&&now.has(kind))).join('')+'</select></label>';
+    option('','As it comes',now.size===1&&now.has(''))+COVERS.filter(([group])=>group==='Fabric'||!CLOTH_PARTS.test(key)).map(([group,kinds])=>'<optgroup label="'+group+'">'+kinds.map(kind=>option(kind,DATA.photos[kind].name,now.size===1&&now.has(kind))).join('')+'</optgroup>').join('')+'</select></label>';
 }
 function colourFields(list){
   const parts=sameColours(list);
