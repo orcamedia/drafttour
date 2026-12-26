@@ -199,6 +199,11 @@ def solid(g, o):
             g.link(tone, f'{shade} color')
             tone = f'{shade} color'
         g.link(tone, f'{p} base_color')
+        if o['kind'] == 'leaf':                            # light shines through to its other side. Where the picture has nothing, it has nothing either
+            clear, through = g.new('transparent_bsdf', color=[1, 1, 1]), g.new('translucent_bsdf')
+            g.link(tone, f'{through} color')
+            g.link(g.mix(g.math('greater_than', f'{shown} alpha', o['holes']), f'{clear} BSDF', g.mix(.4, f'{p} BSDF', f'{through} BSDF')), 'output surface')
+            return
         if o['holes'] > 0: g.link(g.math('greater_than', f'{shown} alpha', o['holes']), f'{p} alpha')
     if 'rough' in maps: g.link(g.math('multiply', picture('rough') + ' color', 2 * o['rough'], use_clamp=True), f'{p} roughness')
     if 'shine' in maps:                                    # green is how rough, blue how much of a metal

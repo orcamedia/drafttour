@@ -22,6 +22,8 @@ import outside_shapes
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLE = ROOT / 'examples/garden-house.yaml'
 RAW = yaml.safe_load(SAMPLE.read_text(encoding='utf-8'))
+del RAW['outside']['planting']
+RAW['items'] = [i for i in RAW['items'] if not str(i.get('model')).startswith('garden/')]      # no test waits for a collection from the internet
 
 
 def load(**change):
@@ -60,7 +62,8 @@ class Outside(unittest.TestCase):
 
     def test_sample(self):
         m = model.load(SAMPLE)
-        self.assertEqual(m.warnings, [])
+        self.assertEqual([w for w in m.warnings if 'not on this computer yet' not in w], []); self.assertEqual(load().warnings, [])
+        self.assertEqual(m.outside.data['planting'], 'realistic')
         self.assertEqual(m.tour, ['Living room', 'Kitchen', 'Main bedroom', 'Bedroom', 'Garden', 'Pool', 'Terrace', 'Drive'])
         self.assertTrue(m.outside.reached)
         self.assertEqual([p['name'] for p in m.outside.places if not p['reached']], [])
@@ -184,6 +187,24 @@ class Outside(unittest.TestCase):
             d, _ = glb.read(glb.write(load(), Path(folder) / 'x.glb').read_bytes())
         names = [n.get('name') for n in d['nodes']]
         for n in ('Outside', 'Roof', 'Outer walls', 'Ground', 'Pools', 'Fence', 'Plants'): self.assertIn(n, names)
+        self.assertNotIn('images', d)
+
+    def test_realistic_plants_in_the_3d_file(self):
+        """With their pictures and colours, each leaf once. The picture of the leaves keeps what is cut out of it."""
+        with tempfile.TemporaryDirectory() as folder:
+            d, body = glb.read(glb.write(load(planting='realistic'), Path(folder) / 'x.glb').read_bytes())
+        by = {m['name']: i for i, m in enumerate(d['materials'])}; leaves = d['materials'][by['leaves']]
+        self.assertEqual((leaves['alphaMode'], leaves['alphaCutoff'], leaves['doubleSided']), ('MASK', .4, True))
+        kinds = {name: d['images'][d['textures'][d['materials'][by[name]]['pbrMetallicRoughness']['baseColorTexture']['index']]['source']]['mimeType'] for name in ('leaves', 'bark', 'hedge')}
+        self.assertEqual(kinds, dict(leaves='image/png', bark='image/jpeg', hedge='image/jpeg'))
+        parts = {p['material']: p for m in d['meshes'] for p in m['primitives']}; accessor = lambda i: d['accessors'][i]
+        def numbers(i):
+            a = accessor(i); v = d['bufferViews'][a['bufferView']]; return np.frombuffer(body, '<f4', a['count'] * {'VEC2': 2, 'VEC3': 3}[a['type']], v['byteOffset'])
+        for name in ('leaves', 'bark'):
+            at = parts[by[name]]['attributes']; self.assertEqual(accessor(at['COLOR_0'])['count'], accessor(at['POSITION'])['count'])
+            self.assertTrue(0 < numbers(at['COLOR_0']).min() and numbers(at['COLOR_0']).max() <= 1, name)
+        uv = numbers(parts[by['leaves']]['attributes']['TEXCOORD_0']); self.assertTrue(-.001 < uv.min() and uv.max() < 1.001)
+        corners = accessor(parts[by['leaves']]['indices'])['count']; self.assertTrue(corners % 6 == 0 and 12000 < corners < 60000, corners)
 
     def test_dormers_and_roof_windows(self):
         """They stand on their slope: down is the way the roof falls, and the slope is that of the roof."""
