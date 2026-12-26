@@ -727,6 +727,9 @@ outside:
   fence: {type: hedge, height: 1500, gates: [{at: [8500, -7000], width: 1600}]}
   plants:
     - {type: palm, at: [18200, 13000]}
+  lights:
+    - {type: spot, at: [18900, 13700]}
+    - {type: path, at: [16600, 11900]}
 ```
 
 Everything is measured in mm from the same corner as the ground floor, so what lies left of the building or above it on the
@@ -752,12 +755,16 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
   add about 0.4 MB to a tour.
 - Grass, paving, decking, gravel and flowerbeds are drawn from photos, in the `color` you give them, in the tour, the
   rendered pictures and the 3D file. A tour carries only the pictures that its garden shows, 0.1 to 0.5 MB each. A pool is tiled, and its water is darker where it is deep.
+- `lights` stand in the garden and shine at night: a `path` light is a low post with a pool of light around it, and a `spot` is a small
+  lamp that lights the plant beside it from below. Each can have a `height`. `light: true` on a pool in the ground lights its water. Press the
+  moon in the tour to see them. However many there are, a phone does not get slower. They light the ground, the paving, the fence and the
+  plants. With realistic light at night (`lighting: {night: true}`), path lights also light the outer walls and the furniture beside them.
 - Furniture in the garden goes in the `items` of the ground floor, as in the house, and stands on the ground there. The library has
   daybeds, loungers, a cabana and an outdoor shower.
 - A door leads into the garden when it is in an outer wall. The build tells you when no door does.
 
 In Studio, **Outside** in the Project panel has all of this. Draw the plot, ground and pools on the board by dragging a box or tapping the
-corners, tap to place plants, gates, dormers and roof windows, and drag anything to move it. A pool drawn on the building stands on its highest floor there. The [garden house](examples/garden-house.yaml) uses most settings.
+corners, tap to place plants, lights, gates, dormers and roof windows, and drag anything to move it. A pool drawn on the building stands on its highest floor there. The [garden house](examples/garden-house.yaml) uses most settings.
 
 The outside is in everything that is made of the plan:
 
@@ -1027,7 +1034,7 @@ A plan without ids gets them when the editor opens it. They are written when you
 on they stay. Ids change nothing in the tour: that of a plan with ids is the same file, byte for byte. Only the
 [review page](#client-review) has them, to know what a comment is about.
 
-    schema: 12
+    schema: 13
     walls:
       - {at: [0, 0, 8000, 150], id: wall-7h6id6}
       - {path: [[4950, 150], [4950, 5850]], thickness: 100, bow: -900, id: wall-umfg3d}
@@ -1051,7 +1058,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, and version 12 wood and stone among them. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, and version 13 `lights` in the garden and in a pool. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 

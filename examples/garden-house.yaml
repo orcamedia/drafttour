@@ -80,7 +80,7 @@ outside:
     - {type: decking, shape: [[7600, 9000], [15500, 9000], [15500, 11000], [7600, 11000]]}
     - {type: flowerbed, at: [600, -1500, 7000, -500]}
   pools:
-    - {at: [7600, 11600, 16000, 16200], form: kidney, depth: 1800, shallow: 1000, deep: right}
+    - {at: [7600, 11600, 16000, 16200], form: kidney, light: true, depth: 1800, shallow: 1000, deep: right}
   fence: {type: hedge, height: 1500, gates: [{at: [8500, -7000], width: 1600}, {at: [17600, -7000], width: 5000}]}
   plants:
     - {type: tree, at: [-2500, 14500]}
@@ -89,3 +89,15 @@ outside:
     - {type: palm, at: [6200, 16800], height: 5000}
     - {type: pine, at: [-3000, 3000]}
     - {type: shrub, at: [14600, 6700], height: 800}
+  lights:                            # they shine at night: press the moon in the tour
+    - {type: spot, at: [-1800, 15200]}
+    - {type: spot, at: [19200, 6200]}
+    - {type: spot, at: [18900, 13700]}
+    - {type: spot, at: [6900, 17500]}
+    - {type: spot, at: [-2300, 3700]}
+    - {type: path, at: [6900, 11700]}
+    - {type: path, at: [16600, 11900]}
+    - {type: path, at: [7000, 15600]}
+    - {type: path, at: [17000, 8200]}
+    - {type: path, at: [7600, -5200]}
+    - {type: path, at: [7600, -2600]}

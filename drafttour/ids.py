@@ -23,13 +23,14 @@ VERSIONS = {
     10: 'finishes from photos',
     11: 'the finishes of a piece of furniture',
     12: 'wood and stone for furniture',
+    13: 'lights in the garden and in a pool',
 }
 SCHEMA = max(VERSIONS)
 NAMES = dict(walls='wall', doors='door', windows='window', partitions='partition', items='item', rooms='room', stairs='stair', fittings='fitting', lifts='lift', columns='column', hoods='hood', cladding='cladding',
-             railings='railing', wall_finishes='wall finish', services='service', dimensions='dimension', labels='label', floors='floor', pools='pool', areas='area', plants='plant', gates='gate',
+             railings='railing', wall_finishes='wall finish', services='service', dimensions='dimension', labels='label', floors='floor', pools='pool', areas='area', plants='plant', lights='garden light', gates='gate',
              dormers='dormer', skylights='roof window')
-KINDS = tuple(NAMES)[:-7]                                  # the lists of a floor whose entries can have an id. The floors themselves can too, and those of the garden and the roof
-OUTSIDE = dict(pools=('', 'pools'), areas=('', 'areas'), plants=('', 'plants'), gates=('fence', 'gates'), dormers=('roof', 'dormers'), skylights=('roof', 'windows'))    # where these are under outside
+KINDS = tuple(NAMES)[:-8]                                  # the lists of a floor whose entries can have an id. The floors themselves can too, and those of the garden and the roof
+OUTSIDE = dict(pools=('', 'pools'), areas=('', 'areas'), plants=('', 'plants'), lights=('', 'lights'), gates=('fence', 'gates'), dormers=('roof', 'dormers'), skylights=('roof', 'windows'))    # where these are under outside
 LISTS = dict(walls='at', columns='at', cladding='shape')   # entries that are a list of numbers or points. With an id, the list goes under this word
 ID = re.compile(r'[a-z0-9][a-z0-9_-]{0,39}')
 
@@ -87,7 +88,7 @@ def named(raw):
 
 def middle(kind, o):
     """The middle of the rectangle around an object, from its settings alone. drafttour/editor/comments.js works it out in the same way."""
-    if kind in ('columns', 'plants'): return [round(v, 1) for v in o['at'][:2]]
+    if kind in ('columns', 'plants', 'lights'): return [round(v, 1) for v in o['at'][:2]]
     if kind in ('rooms', 'pools', 'areas') and 'at' not in o: points = o.get('shape') or [q[k:k + 2] for q in o['rects'] for k in (0, 2)]
     elif o.get('path'): points = o['path']
     else:

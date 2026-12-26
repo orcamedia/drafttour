@@ -45,7 +45,7 @@ def full():
                   cladding=[[[0, -40], [3000, -40], [3000, 0], [0, 0]]], railings=[dict(line=[4000, 7000, 6000, 7000]), dict(path=[[4000, 7400], [5000, 7400], [5000, 7800]], type='bars')],
                   wall_finishes=[dict(room='Living room', color='#c2a37d')], services=[dict(type='outlet', at=[300, 4500]), dict(type='switch', at=[8400, 4000], lights=['a'])], labels=[dict(text='Quiet corner', at=[5000, 5200])])
     raw['outside'].update(areas=[dict(type='decking', at=[12000, 1000, 23000, 14000]), dict(type='flowerbed', name='Roses', shape=[[17000, 15000], [21000, 15000], [21000, 18000]])],
-                          plants=[dict(type='palm', at=[-2000, 8000]), dict(type='shrub', at=[14000, 17000], height=900)], fence=dict(type='timber', gates=[dict(at=[-4000, 6000]), dict(at=[8000, 20000], width=3000)]),
+                          plants=[dict(type='palm', at=[-2000, 8000]), dict(type='shrub', at=[14000, 17000], height=900)], lights=[dict(type='path', at=[12500, 16500])], fence=dict(type='timber', gates=[dict(at=[-4000, 6000]), dict(at=[8000, 20000], width=3000)]),
                           roof=dict(type='hip', pitch=30, dormers=[dict(at=[2000, 4000], width=800, height=600)], windows=[dict(at=[6700, 1800])]))
     return raw
 

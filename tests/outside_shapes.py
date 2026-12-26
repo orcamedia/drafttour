@@ -14,7 +14,7 @@ from drafttour import outside
 
 ROOT = Path(__file__).resolve().parents[1]
 EDITOR = ROOT / 'drafttour/editor'
-RULES = dict(roofs=outside.ROOFS, grounds=outside.GROUNDS, forms=outside.FORMS, fences=outside.FENCES, dormers=outside.DORMERS, plants=outside.PLANTS, margin=outside.MARGIN, limits=outside.LIMITS, walls=outside.WALLS)
+RULES = dict(roofs=outside.ROOFS, grounds=outside.GROUNDS, forms=outside.FORMS, fences=outside.FENCES, dormers=outside.DORMERS, plants=outside.PLANTS, lights=outside.LIGHTS, margin=outside.MARGIN, limits=outside.LIMITS, walls=outside.WALLS)
 shapes = lambda rings: unary_union([Polygon(a, holes).buffer(0) for a, *holes in rings])     # rounded to a tenth of a millimetre, a curve can touch itself
 polys = lambda g: [[[list(p) for p in r.coords[:-1]] for r in (q.exterior, *q.interiors)] for q in outside.flat(g)]
 
@@ -28,7 +28,8 @@ TERRACE = dict(name='Terrace house', ceiling=2700, floors=[                     
          walls=[[0, 0, 5400, 200], [0, 6800, 10000, 7000], [0, 0, 200, 7000], [5200, 0, 5400, 5000], [5200, 4800, 10000, 5000], [9800, 4800, 10000, 7000]],
          doors=[dict(at=[5200, 3400, 5400, 4400], swing='left', hinge='top')],
          rooms=[dict(name='Bedroom', rects=[[200, 200, 5200, 6800]]), dict(name='Bath', rects=[[5200, 5000, 9800, 6800]]), dict(name='Terrace', rects=[[5400, 0, 10000, 4800]], balcony='glass', ceiling='sky')])],
-    outside=dict(drop=300, roof=dict(type='hip', pitch=28), pools=[dict(at=[2000, 9500, 8000, 12500], depth=1700, shallow=1000), dict(at=[6300, 800, 9300, 3000], floor=2, depth=700, edge=250)], fence=dict(type='hedge')))
+    outside=dict(drop=300, roof=dict(type='hip', pitch=28), pools=[dict(at=[2000, 9500, 8000, 12500], depth=1700, shallow=1000, light=True), dict(at=[6300, 800, 9300, 3000], floor=2, depth=700, edge=250)], fence=dict(type='hedge'),
+                 lights=[dict(type='path', at=[1500, 8800]), dict(type='spot', at=[-3000, 9000], height=300)]))
 
 
 def given(m):
@@ -86,7 +87,7 @@ def apart(a, b, seed=1):
     def shape(what, x, y, most=3000):                      # sq mm that lie in only one of them, on top of a hair along the edges
         x, y = shapes(x), shapes(y); off = x.symmetric_difference(y)
         if off.buffer(-1).area > most: out.append(f'{what}: {off.area:.0f} sq mm apart, of {x.area:.0f}')
-    for k in ('name', 'drop', 'bounds', 'walls', 'plants'): same(k, a[k], b[k])
+    for k in ('name', 'drop', 'bounds', 'walls', 'plants', 'lights'): same(k, a[k], b[k])
     same('top', a['top'], b['top'], .1)
     for k in ('type', 'color'): same('ground ' + k, a['ground'][k], b['ground'][k])
     shape('ground', a['ground']['polys'], b['ground']['polys'])
@@ -95,7 +96,7 @@ def apart(a, b, seed=1):
         same(f'area {i}', (p['type'], p['color'], p.get('name')), (q['type'], q['color'], q.get('name'))); shape(f'area {i}', p['polys'], q['polys'])
     for i, (p, q) in enumerate(zip(a['pools'], b['pools'])):
         for k in ('water', 'edge'): shape(f'pool {i} {k}', p[k], q[k])
-        for k in ('name', 'depth', 'color', 'level', 'y', 'stand'): same(f'pool {i} {k}', p.get(k), q.get(k))
+        for k in ('name', 'depth', 'color', 'lit', 'level', 'y', 'stand'): same(f'pool {i} {k}', p.get(k), q.get(k))
         for u, v in zip(p['plane'], q['plane']): same(f'pool {i} floor', u, v, .02 if abs(u) > 1 else 1e-5)
         if 'side' in p: shape(f'pool {i} side', p['side'], q['side'])
     for i, (p, q) in enumerate(zip(a['bands'], b['bands'])): same(f'band {i}', [p['z0'], p['z1']], [q['z0'], q['z1']]); shape(f'band {i}', p['rings'], q['rings'])

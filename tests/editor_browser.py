@@ -331,6 +331,9 @@ class EditorBrowser(unittest.TestCase):
             page.click('#ouDraw-plant'); tap(2000, 2000)                 # in the building
             expect(page.locator('#ouWrong')).to_contain_text('stands in the building')
             page.click('#ouUndo'); expect(page.locator('#ouWrong')).to_have_text('')
+            page.click('#ouDraw-light'); page.select_option('#ouNew', 'spot'); expect(page.locator('#ouPrompt')).to_contain_text('beside the plant'); tap(-2500, 1500)
+            page.fill('#ouHigh', '5000'); self.assertTrue(page.is_disabled('#ouSave')); page.fill('#ouHigh', '300'); page.press('#ouHigh', 'Tab')
+            page.click('#ouDraw-light'); tap(2000, 2000); expect(page.locator('#ouWrong')).to_contain_text('A light stands in the building'); page.click('#ouUndo')
             page.select_option('#ouRoof', 'gable'); page.fill('#ouPitch', '30'); page.press('#ouPitch', 'Tab')
             page.check('#ouWallsOn'); page.select_option('#ouWallsKind', 'wood')
             drag((2500, deep + 2700), (2500, deep + 3200))               # the pool as a whole
@@ -341,6 +344,7 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual({k: pool[k] for k in ('name', 'form', 'depth', 'shallow')}, dict(name='Plunge pool', form='kidney', depth=1800, shallow=900))
             self.assertTrue(abs(pool['at'][1] - deep - 2000) <= 200 and abs(pool['at'][0] - 500) <= 200, pool)
             self.assertEqual([o['areas'][0]['type'], o['plants'][0]['type'], o['plants'][0]['height']], ['decking', 'palm', 5000])
+            self.assertEqual([(q['type'], q['height']) for q in o['lights']], [('spot', 300)])
             expect(page.locator('#outsideBadge')).to_have_text('Gable roof · Pool')
             got = built(page)
             self.assertEqual([p['name'] for p in got.outside.places], ['Garden', 'Plunge pool'])
