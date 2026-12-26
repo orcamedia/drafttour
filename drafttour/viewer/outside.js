@@ -144,26 +144,58 @@ const lightAim = (O, q) => O.plants.map(p => [Math.hypot(p.x - q.x, p.d - q.d) *
 // The light that the lamps of the garden throw at night, as two pictures of the plot seen from above: on the ground, and on the plants. They are laid
 // over everything out there as a light map, so any number of lamps costs the same, on a phone too. shell: the outline of the building, which casts a
 // shadow. dim: how bright it is without lamps, for materials that take no light of their own. Nothing for a garden without lamps
-function gardenGlow(T, O, shell, dim = 0) {
+// The shadow of a piece on the ground around a lamp: its triangles, as the lamp throws them. H: how high the lamp shines from, over the ground at y, in mm. Only what
+// is lower than the lamp has a shadow that ends. Gives outlines on the plan, all the same way around, so that they fill as one shape
+function lampShadow(T, { geo, at }, x, d, y, H, r) {
+  if (!geo.boundingSphere) geo.computeBoundingSphere(); const s = geo.boundingSphere.clone().applyMatrix4(at); if (Math.hypot(s.center.x * 1000 - x, s.center.z * 1000 - d) > r + s.radius * 1000) return [];
+  const P = geo.attributes.position, I = geo.index, n = I ? I.count : P.count, v = new T.Vector3(), W = Array.from({ length: P.count }, (_, i) => { v.fromBufferAttribute(P, i).applyMatrix4(at); return [v.x * 1000, v.z * 1000, Math.max(0, v.y * 1000 - y)]; }), top = H * .95, out = [];
+  for (let i = 0; i < n; i += 3) { const t = [0, 1, 2].map(k => W[I ? I.getX(i + k) : i + k]); if (t.every(q => q[2] >= top)) continue; const ring = [];
+    t.forEach((q, k) => { const e = t[(k + 1) % 3]; if (q[2] <= top) ring.push(q); if (q[2] > top !== e[2] > top) { const f = (top - q[2]) / (e[2] - q[2]); ring.push([q[0] + (e[0] - q[0]) * f, q[1] + (e[1] - q[1]) * f, top]); } });
+    const flat = ring.map(([a, b, h]) => { const f = H / (H - h); return [x + (a - x) * f, d + (b - d) * f]; }), area = flat.reduce((sum, q, k) => { const e = flat[(k + 1) % flat.length]; return sum + q[0] * e[1] - e[0] * q[1]; }, 0);
+    if (Math.abs(area) > 20) out.push(area > 0 ? flat : flat.reverse()); }
+  return out;
+}
+// Outlines filled into a square of n × n dots: 255 where there is one. A browser takes seconds to fill thousands of outlines that lie over each other. to: from the plan to the dots
+function fillRings(rings, n, to) {
+  const dots = new Uint8ClampedArray(n * n);
+  for (const ring of rings) { const q = ring.map(to), ys = q.map(p => p[1]), last = Math.min(n - 1, Math.floor(Math.max(...ys) - .5));
+    for (let y = Math.max(0, Math.ceil(Math.min(...ys) - .5)); y <= last; y++) { let a = 1e9, b = -1e9; for (let i = 0, j = q.length - 1; i < q.length; j = i++) { const [x0, y0] = q[j], [x1, y1] = q[i]; if (y0 > y + .5 === y1 > y + .5) continue; const x = x0 + (x1 - x0) * (y + .5 - y0) / (y1 - y0); a = Math.min(a, x); b = Math.max(b, x); }
+      const from = Math.max(0, Math.ceil(a - .5)), end = Math.min(n, Math.ceil(b - .5)); if (end > from) dots.fill(255, y * n + from, y * n + end); } }
+  return dots;
+}
+// pieces: the furniture in the garden, { geo, at }
+function gardenGlow(T, O, shell, dim = 0, pieces = []) {
   if (!O.lights?.length && !O.pools.some(p => p.lit && p.y === undefined)) return null;
   const [a, b, c, d] = O.bounds, wide = Math.max(c - a, d - b), n = wide > 40000 ? 2048 : 1024, k = n / wide, canvas = () => { const e = document.createElement('canvas'); e.width = e.height = n; const g = e.getContext('2d'); g.fillStyle = '#' + new T.Color(dim, dim, dim * 1.2).getHexString(); g.fillRect(0, 0, n, n); g.globalCompositeOperation = 'lighter'; return g; };
   const low = canvas(), high = canvas(), one = document.createElement('canvas'), g = one.getContext('2d');
-  const shine = (to, x, y, r, tint, force, shade) => { const s = one.width = one.height = Math.max(8, Math.ceil(r * 2 * k)), q = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); for (let i = 0; i <= 12; i++) { const t = i / 12, v = force * (1 - t * t) ** 2 / (1 + 5 * t * t); q.addColorStop(t, `rgba(${tint},${v ** (1 / 1.6)})`); }
+  const shine = (to, x, y, r, tint, force, shade, cast) => { const s = one.width = one.height = Math.max(8, Math.ceil(r * 2 * k)), q = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); for (let i = 0; i <= 12; i++) { const t = i / 12, v = force * (1 - t * t) ** 2 / (1 + 5 * t * t); q.addColorStop(t, `rgba(${tint},${v ** (1 / 1.6)})`); }
     g.fillStyle = q; g.fillRect(0, 0, s, s); if (shade && shell) { g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; const at = p => [(p[0] - x + r) * k, (p[1] - y + r) * k], out = p => at([x + (p[0] - x) * 60, y + (p[1] - y) * 60]);
-      shell.forEach((p, i) => { const e = shell[(i + 1) % shell.length]; g.beginPath(); [at(p), at(e), out(e), out(p)].forEach((v, j) => g[j ? 'lineTo' : 'moveTo'](...v)); g.fill(); }); g.globalCompositeOperation = 'source-over'; }
+      shell.forEach((p, i) => { const e = shell[(i + 1) % shell.length]; g.beginPath(); [at(p), at(e), out(e), out(p)].forEach((v, j) => g[j ? 'lineTo' : 'moveTo'](...v)); g.fill(); });
+      if (cast?.length) { const m = s * 2, dots = fillRings(cast, m, p => at(p).map(v => v * 2)), e = document.createElement('canvas'), w = e.getContext('2d'); e.width = e.height = m; const own = w.createImageData(m, m); for (let i = 0; i < dots.length; i++) own.data[i * 4 + 3] = dots[i] * .8; w.putImageData(own, 0, 0); g.filter = `blur(${25 * k}px)`; g.drawImage(e, 0, 0, s, s); g.filter = 'none'; }
+      g.globalCompositeOperation = 'source-over'; }
     to.drawImage(one, (x - r - a) * k, (y - r - b) * k); };
   const WARM = '255,196,120';
   for (const q of O.lights || []) { const p = q.type === 'spot' && lightAim(O, q);
-    if (q.type === 'path') { shine(low, q.x, q.d, 1200 + q.h * 3, WARM, .85, true); shine(high, q.x, q.d, 900 + q.h * 1.5, WARM, .3, true); }
+    if (q.type === 'path') { const r = 1200 + q.h * 3; shine(low, q.x, q.d, r, WARM, .85, true, pieces.flatMap(p => lampShadow(T, p, q.x, q.d, (q.up || 0) - (O.drop || 0), q.h * .93, r))); shine(high, q.x, q.d, 900 + q.h * 1.5, WARM, .3, true); }
     else { shine(low, q.x, q.d, 1100, WARM, .35, true); if (p) shine(high, p.x, p.d, p.h * (p.type === 'shrub' ? 1.1 : p.type === 'palm' ? .75 : .6), WARM, .9); } }
   for (const p of O.pools) if (p.lit && p.y === undefined) for (const [ring] of p.water) { for (const g of [low, high]) { g.save(); g.filter = `blur(${900 * k}px)`; g.fillStyle = 'rgba(70,170,190,.5)'; g.beginPath(); ring.forEach((q, i) => g[i ? 'lineTo' : 'moveTo']((q[0] - a) * k, (q[1] - b) * k)); g.fill(); g.restore(); } low.fillStyle = 'rgba(150,235,245,.62)'; low.beginPath(); ring.forEach((q, i) => low[i ? 'lineTo' : 'moveTo']((q[0] - a) * k, (q[1] - b) * k)); low.fill(); }
   const map = g => { const t = new T.CanvasTexture(g.canvas); t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.channel = 1; return t; }, maps = [map(low), map(high)];
   return { drop: () => maps.forEach(t => t.dispose()), of: (name, mat) => /^(ground_|coping|step|stone|cap|fence|pool)/.test(mat) && !/^Pool on/.test(name) ? maps[0] : name === 'Plants' ? maps[1] : null,
     lay: geo => { const p = geo.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = (p.getX(i) * 1000 - a) / wide; uv[i * 2 + 1] = (p.getZ(i) * 1000 - b) / wide; } geo.setAttribute('uv1', new T.BufferAttribute(uv, 2)); } };
 }
+// The windows and doors in the outer walls: the middle, the way along the wall, the way out, and half of the length and of the thickness, in mm. posed: from the
+// lines of a wall at an angle to the plan. An opening between two rooms has the house on both sides
+function outerOpenings(P, posed) {
+  const within = ([x, d]) => withinRing(P.outline, x, d);
+  return [...P.windows.map(w => [w.at, w]), ...P.doors.map(q => [q.hole, q])].flatMap(([r, q]) => { if (!r) return []; const m = [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2], c = posed(q.pose, m), way = (a, b) => { const e = posed(q.pose, [m[0] + a, m[1] + b]); return [e[0] - c[0], e[1] - c[1]]; };
+    const long = way(q.v ? 0 : 1, q.v ? 1 : 0), out = way(q.v ? 1 : 0, q.v ? 0 : 1), half = Math.abs(q.v ? r[3] - r[1] : r[2] - r[0]) / 2, deep = Math.abs(q.v ? r[2] - r[0] : r[3] - r[1]) / 2;
+    const [a, b] = [1, -1].map(s => within([c[0] + out[0] * s * (deep + 60), c[1] + out[1] * s * (deep + 60)])); return a === b ? [] : [{ c, long, out: a ? out.map(v => -v) : out, half, deep }]; });
+}
+// Where a point is in an opening, or null: how far it is to the outer face of the wall. spare: how far it may stick out
+const inOpening = (q, x, d, spare = 40) => { const u = x - q.c[0], v = d - q.c[1], b = u * q.out[0] + v * q.out[1]; return Math.abs(u * q.long[0] + v * q.long[1]) <= q.half + 60 && Math.abs(b) <= q.deep + spare ? q.deep - b : null; };
 // The same light on what stands up in the garden: the furniture, and the outer walls. It faces every way, so each corner gets its own light, by how far the
 // lamps are and whether it faces them. map: how warm (across) and how much from the water (down), which the corners point into. Nothing for a garden without lamps
-function sideGlow(T, O, shell) {
+function sideGlow(T, O, shell, openings = []) {
   const ground = -(O.drop || 0), lamps = (O.lights || []).map(q => ({ x: q.x, d: q.d, y: ground + (q.up || 0) + (q.h || 150), r: q.type === 'path' ? 1600 + q.h * 3 : 1100, force: q.type === 'path' ? 1 : .3 }));
   const pools = O.pools.filter(p => p.lit && p.y === undefined).flatMap(p => p.water.map(([ring]) => ({ ring, y: ground + (p.up || 0) }))); if (!lamps.length && !pools.length) return null;
   const w = 256, h = 16, data = new Uint8Array(w * h * 4), srgb = v => Math.round(255 * (v <= .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055));
@@ -171,6 +203,8 @@ function sideGlow(T, O, shell) {
   const map = new T.DataTexture(data, w, h, T.RGBAFormat); map.colorSpace = T.SRGBColorSpace; map.minFilter = map.magFilter = T.LinearFilter; map.channel = 1; map.needsUpdate = true;
   const fall = t => t >= 1 ? 0 : (1 - t * t) ** 2 / (1 + 5 * t * t), side = (a, b, x, d) => (b[0] - a[0]) * (d - a[1]) - (b[1] - a[1]) * (x - a[0]);
   const hidden = (q, x, d) => shell?.some((a, i) => { const b = shell[(i + 1) % shell.length], p = [q.x, q.d], e = [x, d]; return side(a, b, ...p) > 0 !== side(a, b, ...e) > 0 && side(p, e, ...a) > 0 !== side(p, e, ...b) > 0; });      // the house is in between
+  // what is in an opening of the outer wall gets the light that comes to the opening, but not on the side of the room
+  const dark = (q, x, d, n) => { for (const o of openings) { const left = inOpening(o, x, d); if (left === null) continue; return n.x * o.out[0] + n.z * o.out[1] < -.3 || hidden(q, x + o.out[0] * (left + 30), d + o.out[1] * (left + 30)); } return hidden(q, x + n.x * 30, d + n.z * 30); };
   const shore = (ring, x, d) => { let near = 1e9; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [a, b] = ring[j], u = ring[i][0] - a, v = ring[i][1] - b, t = Math.max(0, Math.min(1, ((x - a) * u + (d - b) * v) / (u * u + v * v || 1))); near = Math.min(near, Math.hypot(a + u * t - x, b + v * t - d)); } return near; };
   // geo: gets where its corners point to. at: where the piece stands. A geometry that several pieces share must be a copy of its own
   // finer: the same geometry with more corners close to a lamp. A wall has too few of its own to show where the light ends
@@ -187,10 +221,10 @@ function sideGlow(T, O, shell) {
     const L = lamps.filter(q => Math.hypot(q.x - x, q.y - y, q.d - z) < q.r + r), W = pools.filter(q => withinRing(q.ring, x, z) || shore(q.ring, x, z) < 2200 + r); return L.length || W.length ? [L, W] : null; };
   return { map, finer, reach, lay: (geo, at, [lamps, pools] = reach(geo, at) || [[], []]) => { const P = geo.attributes.position, N = geo.attributes.normal, uv = new Float32Array(P.count * 2), p = new T.Vector3(), n = new T.Vector3(), turn = new T.Matrix3().getNormalMatrix(at);
     for (let i = 0; i < P.count; i++) { p.fromBufferAttribute(P, i).applyMatrix4(at).multiplyScalar(1000); if (N) n.fromBufferAttribute(N, i).applyMatrix3(turn).normalize(); else n.set(0, 1, 0); let warm = 0, water = 0;
-      for (const q of lamps) { const x = q.x - p.x, y = q.y - p.y, d = q.d - p.z, l = Math.hypot(x, y, d) || 1; if (l >= q.r || hidden(q, p.x + n.x * 30, p.z + n.z * 30)) continue; const faces = Math.max(0, (n.x * x + n.y * y + n.z * d) / l), over = Math.max(.25, Math.min(1, 1 + y / l)); warm += q.force * fall(l / q.r) * over * (.22 + .78 * faces); }      // little goes up past the cap of a lamp
+      for (const q of lamps) { const x = q.x - p.x, y = q.y - p.y, d = q.d - p.z, l = Math.hypot(x, y, d) || 1; if (l >= q.r || dark(q, p.x, p.z, n)) continue; const faces = Math.max(0, (n.x * x + n.y * y + n.z * d) / l), over = Math.max(.25, Math.min(1, 1 + y / l)); warm += q.force * fall(l / q.r) * over * (.22 + .78 * faces); }      // little goes up past the cap of a lamp
       for (const q of pools) { const l = shore(q.ring, p.x, p.z), up = Math.max(0, p.y - q.y); water += .55 * fall(Math.hypot(l, up) / 2200) * (.6 - .4 * n.y); }      // from below
       uv[i * 2] = .5 / w + Math.min(1, warm) * (1 - 1 / w); uv[i * 2 + 1] = .5 / h + Math.min(1, water) * (1 - 1 / h); }
-    geo.setAttribute('uv1', new T.BufferAttribute(uv, 2)); } };
+    const was = geo.attributes.uv1; if (was?.userData?.glow) { was.array.set(uv); was.needsUpdate = true; } else { const a = new T.BufferAttribute(uv, 2); a.userData = { glow: true }; geo.setAttribute('uv1', a); } } };      // a door that moves gets new values in the same place
 }
 // What a mat is drawn with: the options of a material. photos: the textures of the ground by kind, { size, gain, map, bumps }. A plan gives the ground its colour,
 // and a texture only says how much lighter or darker each spot is. Without its photo a ground has the drawn pattern. plain: for a material that takes no light
@@ -240,4 +274,4 @@ function inGarden(floor, SC, things) {
   for (const t of things) if (there(t.matrix.elements[12], t.matrix.elements[14])) t.g = 'site';
 }
 if (typeof module !== 'undefined') Object.assign(globalThis, require('./plants.js'));      // in a page the scripts stand beside each other
-if (typeof module !== 'undefined') module.exports = { buildOutside, gardenHeight, gardenGlow, sideGlow, outerWalls, gardenItems };
+if (typeof module !== 'undefined') module.exports = { buildOutside, gardenHeight, gardenGlow, lampShadow, fillRings, sideGlow, outerOpenings, inOpening, outerWalls, gardenItems };
