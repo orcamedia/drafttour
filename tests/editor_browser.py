@@ -5776,6 +5776,29 @@ class EditorBrowser(unittest.TestCase):
             expect(hint).to_have_text('2 doors · two leaves')
             self.assertEqual(page.evaluate('plan.doors.map(d=>[!!d.double,d.hinge])'), [[True, None], [False, 'top'], [True, None]])
             page.click('#undo')
+            # what they are made of: several together, then one by itself
+            look = '[...plan.doors.map(d=>[d.finish,d.color,d.glass]),$("o-made")?.value]'
+            page.select_option('#o-made', 'walnut_veneer')
+            expect(hint).to_have_text('2 doors · walnut veneer')
+            self.assertEqual(page.evaluate(look), [['walnut_veneer', None, None], [None, None, None], ['walnut_veneer', None, None], 'walnut_veneer'])
+            page.locator('#o-tint').evaluate("el=>{el.value='#7a5538';el.dispatchEvent(new Event('change',{bubbles:true}))}")
+            self.assertEqual(page.evaluate('plan.doors.map(d=>d.color)'), ['#7a5538', None, '#7a5538'])
+            m = built('_starter')[1]
+            self.assertEqual([d.get('cloth') for d in web.data(m, m.floors)['doors']], page.evaluate('JSON.parse(JSON.stringify(sceneObjects(true).doors.map(d=>d.cloth??null)))'))
+            self.assertEqual([[q['glass'] for q in d.leaves] for d in m.doors], page.evaluate('sceneObjects(true).doors.map(d=>d.leaves.map(q=>!!q.glass))'))
+            chose('doors-1', 'doors-2')
+            self.assertEqual(page.evaluate('$("o-made").selectedOptions[0].textContent'), 'Mixed')
+            chose('doors-2')
+            self.assertEqual(page.evaluate('[$("doorGlass").value,$("doorTint").value,$("o-double").checked]'), ['walnut_veneer', '#7a5538', True])
+            page.click('#doorTintOff'); page.select_option('#doorGlass', 'wood')
+            self.assertEqual(page.evaluate(look)[2], [None, None, False])     # a pair of wood
+            page.locator('#doorTint').evaluate("el=>{el.value='#59645d';el.dispatchEvent(new Event('change',{bubbles:true}))}")
+            page.select_option('#doorGlass', 'clear')
+            self.assertEqual(page.evaluate('[plan.doors[2].color,!!$("doorTint")]'), [None, False])
+            page.select_option('#doorGlass', 'green_marble'); page.select_option('#opens', 'panel')      # panels are of glass
+            self.assertEqual(page.evaluate(look)[2], [None, None, None])
+            page.evaluate("for(let i=0;i<8;i++) $('undo').click()")
+            self.assertEqual(page.evaluate(look)[:3], [[None, None, None]] * 3)
             # with one door chosen: the usual height of the doors on its floor, and whether they start open
             chose('doors-2')
             typed('#doorHigh', '2250')                      # this door has a height of its own

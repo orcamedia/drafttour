@@ -29,7 +29,7 @@ KEYS = dict(
         'cladding partitions railings items rooms labels dimensions context tour start services fittings palette finishes wall_finishes sun lighting notes stairs lifts floors custom_models brand pricing north sales_plan outside schema',
     floor='id name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions railings items rooms labels dimensions '
           'context services fittings finishes wall_finishes stairs lifts', wall='at path thickness height bow id', stairs='at up shape turn width leave id',
-    door='at line thickness hinge swing slide fold double inset outside glass curtains panels tracks height arch rise passage id', window='at line thickness sill head arch rise glazed joints curtains columns rows opens frame frame_width glass opens_in inside id', hood='at sill head id',
+    door='at line thickness hinge swing slide fold double inset outside glass curtains panels tracks height arch rise passage finish color id', window='at line thickness sill head arch rise glazed joints curtains columns rows opens frame frame_width glass opens_in inside id', hood='at sill head id',
     partition='line gaps gaps_on_plan thickness id', item='id type at parametric face added seats headboard pillows size walk_through above_floor plants ends height material chairs computer drawers lamp design mirror wall_lights glass opening metal shine tone beam flipped angle model above fronts left right island depth tall_depth corner splashback wall_start handles plinth under_lights top_panel wood colors finishes switch', fitting='type at line length height along width depth drop surface material form shine tone beam flipped switch id', service='type at line label height count amps lights id',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness photo balcony railing_height camera id', camera='at look height lens', railing='line path type height id', dim='across down between offset line from mm suffix tour_only id', label='text at height to id',
     sales_plan='subtitle units key_plan', key_plan='floor unit parts',
@@ -592,6 +592,9 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         dbl = bool(o.get('double'))
         look = o.get('glass') if isinstance(o.get('glass'), str) else None      # what its glass is like
         if look is not None and look not in openings.GLASS: bad.append(f'{w}: glass must be true, false, ' + ' or '.join(openings.GLASS)); continue
+        if 'finish' in o and o['finish'] not in photofinish.CABINETS: bad.append(f'{w}: finish must be one of ' + ', '.join(photofinish.CABINETS)); continue
+        if 'color' in o and not re.fullmatch(r'#[0-9a-fA-F]{6}', str(o['color'])): bad.append(f'{w}: color needs a colour such as "#59645d"'); continue
+        solid = 'finish' in o or 'color' in o             # so it is not glass, unless it slides in panels
         halves, tall = 2 if dbl else 1, o.get('height')
         count, tracks = o.get('panels', 2 * halves), o.get('tracks')
         if ('panels' in o or 'tracks' in o) and kind != 'panel': bad.append(f'{w}: panels and tracks are for slide: panel'); continue
@@ -602,7 +605,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if tall is not None and (not number(tall) or not 1800 <= tall <= m.ceiling): bad.append(f'{w}: height must be from 1800 to the ceiling at {m.ceiling:g}'); continue
         empty = o.get('passage', False)                    # an opening to walk through, with no door in it
         if not isinstance(empty, bool): bad.append(f'{w}: passage must be true or false'); continue
-        if empty and (kind or folded or 'glass' in o or 'curtains' in o or o.get('inset')): bad.append(f'{w}: a passage has no door. Leave out slide, fold, glass, inset and curtains, or passage'); continue
+        if empty and (kind or folded or 'glass' in o or 'curtains' in o or o.get('inset') or 'finish' in o or 'color' in o): bad.append(f'{w}: a passage has no door. Leave out slide, fold, glass, inset, curtains, finish and color, or passage'); continue
         frame = 0 if empty else 80 if dbl or kind == 'panel' or folded else 50
         if o['swing'] not in tuple(TURN):
             bad.append(f'{w}: swing must be up, down, left or right'); continue
@@ -621,12 +624,12 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             first = h == sides[0]
             u, n = (a if first else b), 1 if first else -1
             leaves.append(dict(h=[face, u] if v else [u, face], open=list(s), shut=[0, n] if v else [n, 0],
-                               w=(b - a) / (2 if dbl else 1), glass=bool(o.get('glass', dbl))))
+                               w=(b - a) / (2 if dbl else 1), glass=bool(o.get('glass', dbl and not solid))))
         if kind:
             thick = at[2] - at[0] if v else at[3] - at[1]
             if kind != 'wall' and thick < 90: bad.append(f'{w}: the wall is {thick:.0f} mm thick. slide: {kind} needs 90'); continue
             if kind == 'panel' and thick < 44 * tracks: bad.append(f'{w}: the wall is {thick:.0f} mm thick. {tracks} tracks need {44 * tracks}'); continue
-            extra = doors.slide(kind, at, v, s, firsts, dbl, bool(o.get('glass', dbl or kind == 'panel')), each, tracks)
+            extra = doors.slide(kind, at, v, s, firsts, dbl, bool(o.get('glass', dbl and not solid or kind == 'panel')), each, tracks)
             leaves = extra.pop('leaves')
         if folded:
             extra = doors.fold(at, v, s, firsts, bool(o.get('glass', False)))
@@ -635,7 +638,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if 'arch' in o and (kind == 'panel' or folded): bad.append(f'{w}: a door that {"folds" if folded else "slides in panels"} needs a flat top. An arch is for a door that swings, slides along the wall or into it, and for a passage'); continue
         curve = arches.read(o, b - a + 2 * frame, tall or m.door_height, True, w, bad)
         hole = [at[0], at[1] - frame, at[2], at[3] + frame] if v else [at[0] - frame, at[1], at[2] + frame, at[3]]
-        m.doors.append(NS(at=at, hole=hole, v=v, frame=frame, leaves=leaves, double=(dbl or kind == 'panel') and not empty, arch=curve, passage=empty, lift=None, screen=False, outside=bool(o.get('outside')), pose=pose, hung=hung, swing=s, tall=tall, high=tall or m.door_height, look=look if look != 'clear' else None,
+        m.doors.append(NS(at=at, hole=hole, v=v, frame=frame, leaves=leaves, double=(dbl or kind == 'panel') and not empty, arch=curve, passage=empty, lift=None, screen=False, outside=bool(o.get('outside')), pose=pose, hung=hung, swing=s, tall=tall, high=tall or m.door_height, look=look if look != 'clear' else None, finish=o.get('finish'), color=o.get('color'),
                           slide=kind, fold=folded, **{'arrow': [], 'park': [], 'back': [], 'block': [], 'rail': None, **extra}))
     if m.door_height > m.ceiling and any(d.tall is None for d in m.doors):
         bad.append(f'door_height: the doors are {m.door_height:g} mm high and the ceiling is at {m.ceiling:g}. Give a door_height that fits under it')
@@ -1140,6 +1143,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if isinstance(w.design, str): bad.append(f'window {i + 1}: {w.design}')
     for i, d in enumerate(m.doors):
         if d.tall and d.screen: bad.append(f'door {i + 1}: a door in a glass partition is as high as the doors of its floor. Leave out height')
+        if (d.finish or d.color) and all(q['glass'] for q in d.leaves): bad.append(f'door {i + 1}: finish and color are for a door that is not glass. The frame of a glass door has the palette colour frame')
         if d.screen and (d.arch or d.passage): bad.append(f'door {i + 1}: an arch or a passage goes in a wall. In a glass partition, use gaps for an opening')
     stop()
     m.curtains = []                                        # in a room, on the wall over a window or a glass door
