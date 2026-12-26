@@ -308,25 +308,47 @@ const ownColour = (p, k, colors) => { const c = colors && (colors['part' + (k + 
   if (!p.map) return { ...p, c, mean: c };
   const was = lightOf(p.c), mean = lightOf(p.mean), gain = lightOf(c).map((v, i) => Math.min(6, v * Math.max(was[i], .003) / Math.max(mean[i], .003)));
   return { ...p, mean: c, gain, c: '#' + gain.map(v => Math.round(255 * (v >= 1 ? 1 : v <= .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055)).toString(16).padStart(2, '0')).join('') }; };
-// Cloth of a piece's own (photofinish.py), such as bouclé on this sofa. i.cloth says for each material, or for part1, part2 ..., the finish that covers it.
+// Cloth of a piece's own (photofinish.py), such as bouclé on this sofa or walnut on that table. i.cloth says for each material, or for part1, part2 ..., the finish that covers it.
 // It takes the place of the pictures that the model has, and is laid on at its real size: see layCloth
 const ownCloth = (p, k, i) => { const s = i.cloth && (i.cloth['part' + (k + 1)] || p.dye && i.cloth[p.dye]); if (!s || p.diffuser || p.clear || p.shade) return null;
   const { map, bump, rough, gain, grain, holes, ...rest } = p, c = i.colors?.['part' + (k + 1)] || s.color; return { ...rest, c, mean: c, m: 0, cloth: { ...s, color: c } }; };
-// Cloth covers a shape from its six sides, by the metre. Each triangle takes the side that it faces most: 0 and 1 are x, 2 and 3 y, 4 and 5 z
+// Cloth, wood and stone cover a shape from its six sides, by the metre. Each triangle takes the side that it faces most: 0 and 1 are x, 2 and 3 y, 4 and 5 z
 const sideOf = (x, y, z) => { const a = Math.abs(x), b = Math.abs(y), c = Math.abs(z); return b >= a && b >= c ? (y < 0 ? 3 : 2) : a > c ? (x < 0 ? 1 : 0) : z < 0 ? 5 : 4; };
-const across = (side, [x, y, z]) => [[-z, y], [z, y], [x, -z], [x, z], [x, y], [-x, y]][side]; // where a point lies on the cloth, seen from that side: to the right and up
-// The shape with its place on the cloth, in metres. s: how much the piece is stretched. Where two sides meet a corner is there twice, but the
-// triangles keep their order. A shape without an index keeps its corners too
-function layCloth(T, geo, s = [1, 1, 1]) {
-  const { position: p, normal: n } = geo.attributes, ix = geo.index?.array, count = ix ? ix.length : p.count, seen = new Map(), P = [], N = [], U = [], I = [];
-  for (let k = 0; k < count; k += 3) { const at = [0, 1, 2].map(j => ix ? ix[k + j] : k + j), sum = f => at.reduce((v, i) => v + f(i), 0);
-    const side = sideOf(sum(i => n.getX(i)) / s[0], sum(i => n.getY(i)) / s[1], sum(i => n.getZ(i)) / s[2]);
+const across = (side, [x, y, z]) => [[-z, y], [z, y], [x, -z], [x, z], [x, y], [-x, y]][side]; // where a point lies on it, seen from that side: to the right and up
+// The boards, legs and cushions of a shape: triangles that share a corner. For each one how far it is turned on the plan, from its largest upright
+// face, and which way it is longest, 0 to 2, seen from there. P and N have three numbers for each corner. Returns the piece of a triangle
+function solidPieces(P, N, tris) {
+  const spots = new Map(), up = [], root = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, all = new Map();
+  const spot = i => { const key = [0, 1, 2].map(k => Math.round(P[i * 3 + k] * 1e4)).join(); let at = spots.get(key); if (at === undefined) { spots.set(key, at = up.length); up.push(at); } return at; };
+  const at = tris.map(t => { const [a, b, c] = t.map(spot); up[root(b)] = root(a); up[root(c)] = root(a); return a; });
+  tris.forEach(([a, b, c], k) => { const id = root(at[k]); let q = all.get(id); if (!q) all.set(id, q = { most: 0, turn: 0, tris: [] }); q.tris.push(k);
+    const e = [0, 1, 2].map(j => P[b * 3 + j] - P[a * 3 + j]), f = [0, 1, 2].map(j => P[c * 3 + j] - P[a * 3 + j]), size = Math.hypot(e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]), x = N[a * 3], z = N[a * 3 + 2];
+    if (size > q.most * 1.01 && Math.hypot(x, z) > .95) { q.most = size; const quarter = Math.PI / 2, turn = Math.atan2(x, z); q.turn = turn - Math.round(turn / quarter) * quarter; if (Math.abs(q.turn) < 1e-3) q.turn = 0; } });
+  for (const q of all.values()) { const c = Math.cos(q.turn), s = Math.sin(q.turn), lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; q.seen = (x, y, z) => [x * c - z * s, y, x * s + z * c];
+    for (const k of q.tris) for (const i of tris[k]) q.seen(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]).forEach((v, j) => { lo[j] = Math.min(lo[j], v); hi[j] = Math.max(hi[j], v); });
+    const size = hi.map((v, j) => v - lo[j]); q.long = size[2] > size[0] * 1.02 ? (size[1] > size[2] * 1.02 ? 1 : 2) : size[1] > size[0] * 1.02 ? 1 : 0; delete q.tris; }
+  return k => all.get(root(at[k]));
+}
+// The shape with its place on the finish, in metres. s: how much the piece is stretched. grain: it runs along every board and leg, as the timber does.
+// Where two sides meet a corner is there twice, but the triangles keep their order. A shape without an index keeps its corners too
+function layCloth(T, geo, s = [1, 1, 1], grain = 0) {
+  const p = geo.attributes.position.array, n = geo.attributes.normal.array, ix = geo.index?.array, count = ix ? ix.length : p.length / 3, seen = new Map(), P = [], N = [], U = [], I = [], tris = [];
+  for (let k = 0; k < count; k += 3) tris.push([0, 1, 2].map(j => ix ? ix[k + j] : k + j));
+  const big = Float32Array.from(p, (v, k) => v * s[k % 3]), of = grain || !ix ? solidPieces(big, n, tris) : null; // what the scene draws stands where it is, so it can be turned
+  tris.forEach((at, k) => { const q = of?.(k), sum = j => at.reduce((v, i) => v + n[i * 3 + j], 0) / s[j], way = [sum(0), sum(1), sum(2)], side = sideOf(...(q ? q.seen(...way) : way));
     for (const i of at) { const key = i * 6 + side; let to = ix ? seen.get(key) : undefined;
-      if (to === undefined) { to = U.length / 2; seen.set(key, to); const q = [p.getX(i), p.getY(i), p.getZ(i)]; U.push(...across(side, q.map((v, j) => v * s[j]))); if (ix) { P.push(...q); N.push(n.getX(i), n.getY(i), n.getZ(i)); } }
-      I.push(to); } }
+      if (to === undefined) { to = U.length / 2; seen.set(key, to); const x = [big[i * 3], big[i * 3 + 1], big[i * 3 + 2]], [a, b] = across(side, q ? q.seen(...x) : x);
+        U.push(...(grain && q.long === (side === 2 || side === 3 ? 2 : 1) ? [b, -a] : [a, b])); if (ix) { P.push(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]); N.push(n[i * 3], n[i * 3 + 1], n[i * 3 + 2]); } }
+      I.push(to); } });
   const uv = new T.BufferAttribute(Float32Array.from(U), 2); if (!ix) { geo.setAttribute('uv', uv); return geo; }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(Float32Array.from(P), 3)); g.setAttribute('normal', new T.BufferAttribute(Float32Array.from(N), 3)); g.setAttribute('uv', uv);
   g.setIndex(new T.BufferAttribute(U.length / 2 < 65536 ? Uint16Array.from(I) : Uint32Array.from(I), 1)); return g;
+}
+// flat panels of the scene as one shape, so that the faces of a board are found together
+function panelShape(T, panels) {
+  const P = [], N = [], whole = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  for (const { o, u, v, cut = whole } of panels) { const n = new T.Vector3(...u).cross(new T.Vector3(...v)).normalize().toArray(); for (let k = 2; k < cut.length; k++) for (const [a, b] of [cut[0], cut[k - 1], cut[k]]) { P.push(...o.map((x, i) => x + a * u[i] + b * v[i])); N.push(...n); } }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(Float32Array.from(P), 3)); g.setAttribute('normal', new T.BufferAttribute(Float32Array.from(N), 3)); return g;
 }
 // the floors that rooms have for themselves, laid on that of the level: a finish of the room's own, or tiles where the level has no finish.
 // up: later rooms lie a hair higher, so that a room drawn inside another one shows
@@ -337,9 +359,9 @@ function buildThings(T, PLAN, MODELS, ready = {}) {
   return PLAN.items.filter(i => i.model || i.units).flatMap(i => placed(i, MODELS).flatMap(({ name, x, y, z, s, front, cabinet, only, bareModel, black, r = 0, bare }) => {
     const a = i.turn * Math.PI / 2 - (i.angle || 0) * Math.PI / 180, c = Math.cos(a), n = Math.sin(a);
     const matrix = new T.Matrix4().makeRotationY(a + r).multiply(new T.Matrix4().makeScale(...s)).setPosition(i.x / 1000 + x * c + z * n, (i.above_floor || 0) / 1000 + y, i.d / 1000 - x * n + z * c);
-    const dress = t => { const p = ownCloth(t.p, t.k, i); if (!p) return t; const geo = ready[`${t.name} ${t.k} cloth ${s}`] ||= layCloth(T, t.geo, s); return { ...t, name: t.name + ' cloth ' + s, geo, p: { ...p, n: geo.attributes.position.count } }; };
+    const dress = t => { const p = ownCloth(t.p, t.k, i); if (!p) return t; const geo = ready[`${t.name} ${t.k} cloth ${s} ${p.cloth.grain || ''}`] ||= layCloth(T, t.geo, s, p.cloth.grain); return { ...t, name: t.name + ' cloth ' + s, geo, p: { ...p, n: geo.attributes.position.count } }; };
     const mine = (i.colors ? ' ' + Object.entries(i.colors).flat().join(' ') : '') + (i.cloth ? ' ' + Object.entries(i.cloth).map(([part, q]) => `${part} ${q.kind} ${q.color}`).join(' ') : ''), hue = front && i.fronts, top = hue && (front === 'splashback' && hue.splashback || hue.worktop), own = hue ? { ...PLAN.palette, ...(hue[front] && { char: hue[front] }), ...(top && { stone: top }), ...(hue.plinth && { plinth: hue.plinth }) } : PLAN.palette, look = /*wood*/(i.wood ? 'wood ' : '') + /*endWood*/(hue ? `${name} ${hue[front] || ''} ${top || ''}${hue.plinth ? ' ' + hue.plinth : ''}` : name + mine); // a run can have colours of its own, and so can one piece
     if (i.flipped && i.model) return (ready[name + ' flipped'] ||= flippedParts(T, ready[name] ||= modelParts(T, MODELS[name]))).map(({ geo, p }, k) => ({ g: i.added ? 'style' : 'base', name: name + ' flipped' + mine, k, p: ownColour(p, k, i.colors) || dyed(p, own), geo, matrix })).map(dress);
     return (ready[name] ||= cabinet ? cabinetParts(T, cabinet) : only ? (q => black ? blackened(q) : q)(bareModel ? appliance(T, modelParts(T, MODELS[only]), only) : modelParts(T, MODELS[only])) : modelParts(T, MODELS[name])).map(({ geo, p }, k) => bare && p.dye === 'stone' ? null : ({ g: i.added ? 'style' : 'base', name: look, k, p: /*wood*/i.wood && cabinet && p.dye === 'char' ? { ...dyed(p, own), grain: 1 } : /*endWood*/ownColour(p, k, i.colors) || dyed(p, own), geo, matrix })).filter(Boolean).map(dress); }));
 }
-if (typeof module !== 'undefined') module.exports = { insideOf, islandHood, cabinetBoxes, cabinetLegs, cabinetRing, cabinetJoinery, cabinetLights, slabPart, placed, inflate, unpack, shape, modelNames, ownItems, modelParts, buildThings, roomFloors, ownColour, layCloth, sideOf, across };
+if (typeof module !== 'undefined') module.exports = { insideOf, islandHood, cabinetBoxes, cabinetLegs, cabinetRing, cabinetJoinery, cabinetLights, slabPart, placed, inflate, unpack, shape, modelNames, ownItems, modelParts, buildThings, roomFloors, ownColour, layCloth, panelShape };

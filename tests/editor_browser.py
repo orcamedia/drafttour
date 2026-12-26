@@ -5886,6 +5886,15 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(fabrics()[:3], [{'fabric': 'boucle'}] * 3)
             choose('items-3')
             page.select_option('#pm-fabric', 'woven_linen')
+            choose('items-4')                               # a table: wood and stone too, while a sofa's cloth is only offered cloth
+            groups = lambda key: page.locator(f'#pm-{key} optgroup').evaluate_all('l=>l.map(g=>g.label)')
+            self.assertEqual(groups('oak'), ['Fabric', 'Wood', 'Stone'])
+            page.select_option('#pm-oak', 'walnut_veneer')
+            self.assertEqual(page.evaluate("(()=>{const m=makeModel(true),q=m.children.filter(c=>c.material?.userData.cloth&&c.material.map&&!c.material.normalMap);return [q.length,q.every(c=>c.geometry.attributes.uv)];})()"), [1, True])
+            page.select_option('#pm-oak', 'terrazzo')
+            page.select_option('#pm-oak', '')
+            choose('items-3')
+            self.assertEqual(groups('fabric'), ['Fabric'])
             choose('items-0', 'items-4')                    # not alike
             expect(page.locator('#pieceColours')).to_have_count(0)
             choose('items-1')

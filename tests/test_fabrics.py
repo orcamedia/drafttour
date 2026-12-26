@@ -1,4 +1,4 @@
-"""Cloth that a piece of furniture is covered with: what a plan may say, that it is laid on at its real size, and that the tour, the pictures and the 3D file have it."""
+"""What a piece of furniture is made of, cloth, wood or stone: what a plan may say, that it is laid on at its real size, and that the tour, the pictures and the 3D file have it."""
 import json
 import re
 import shutil
@@ -33,8 +33,8 @@ class Fabrics(unittest.TestCase):
         self.assertFalse({'cloth', 'finishes'} & set(plain) | {'finishes'} & set(first))
         self.assertEqual(photofinish.used(web.whole(m)['floors']), {'boucle', 'saddle_leather', 'wicker'})
         for item, said in ((dict(DRAWN, finishes=dict(velvet='boucle')), 'unknown material "velvet"'), (dict(DRAWN, finishes=dict(part1='boucle')), 'unknown material "part1"'),
-                           (dict(DRAWN, finishes=dict(fabric='terrazzo')), 'fabric must be one of woven_linen'), (dict(DRAWN, finishes=dict(fabric=['boucle'])), 'fabric must be one of'),
-                           (dict(DRAWN, finishes='boucle'), 'needs a cloth for each'), (dict(DRAWN, finishes={}), 'needs a cloth for each'),
+                           (dict(DRAWN, finishes=dict(fabric='herringbone')), 'fabric must be one of woven_linen'), (dict(DRAWN, finishes=dict(fabric=['boucle'])), 'fabric must be one of'),
+                           (dict(DRAWN, finishes='boucle'), 'needs one for each material'), (dict(DRAWN, finishes={}), 'needs one for each material'),
                            (dict(type='kitchen', at=[1000, 200, 2200, 800], model=['base_unit', 'base_unit'], finishes=dict(char='boucle')), 'finishes is not for cabinets')):
             with self.subTest(item=item), self.assertRaisesRegex(model.PlanError, re.escape(said)): room(item)
 
@@ -61,6 +61,35 @@ console.log(JSON.stringify({worst,turned,count,parts,drawn:[...new Set([...s.par
         self.assertLess(got['worst'], .05); self.assertEqual(got['turned'], 0); self.assertGreater(got['count'], 1000)
         self.assertEqual(got['drawn'], [f"fabric woven_linen {photofinish.KINDS['woven_linen']['color']}"])
         self.assertEqual((got['corners'], got['same'], got['left']), (True, True, 0))      # the light has one value for each corner
+
+    @unittest.skipUnless(NODE, 'Node is needed')
+    def test_grain_runs_along_every_board(self):
+        """A top, a leg and a board, also of a piece that stands at an angle: a step along the longest side is a step along the grain, which goes across the picture."""
+        m = room(dict(type='desk', at=[1000, 1000, 2400, 1700], finishes=dict(oak='walnut_veneer')), dict(type='desk', at=[3000, 1000, 4400, 1700], angle=30, finishes=dict(oak='walnut_veneer')),
+                 dict(type='table', model='arc_dining_table', at=[6000, 2500], finishes=dict(oak='oak_planks')))
+        self.assertEqual([i['cloth']['oak'].get('grain') for i in web.data(m, m.floors)['items']], [1, 1, 1])
+        script = """const V=process.argv[1],T=require(V+'/vendor/three.min.js'),build=require(V+'/viewer/scene.js'),{ownItems,buildThings,layCloth,panelShape}=require(V+'/viewer/things.js');
+const {floor,models}=JSON.parse(require('fs').readFileSync(0,'utf8')),out={};
+// boards made up here: 2 m along x, along y and along z, each turned on the plan
+for(const [name,size] of [['x',[2,.1,.2]],['y',[.1,2,.12]],['z',[.2,.1,2]]]) for(const turn of [0,30,-40,90]){
+  const geo=new T.BoxGeometry(...size).rotateY(turn*Math.PI/180).toNonIndexed(),{position:p,uv}=layCloth(T,geo,undefined,1).attributes;let wide=0,high=0,lost=0;
+  for(let i=0;i<p.count;i+=3) for(const [a,b] of [[0,1],[1,2],[2,0]]){const d=new T.Vector3().fromBufferAttribute(p,i+a).distanceTo(new T.Vector3().fromBufferAttribute(p,i+b)),u=Math.abs(uv.getX(i+a)-uv.getX(i+b)),v=Math.abs(uv.getY(i+a)-uv.getY(i+b));
+    wide=Math.max(wide,u);high=Math.max(high,v);lost=Math.max(lost,Math.abs(Math.hypot(u,v)-d));}
+  out[name+turn]=[wide,high,lost];}
+const s=build(T,{...floor,items:ownItems(floor.items,floor.doors,floor.doorH,floor.palette)}),at=(x0,x1)=>{const list=s.panels.filter(p=>s.MATS[p.mat]?.cloth&&p.o[0]>x0&&p.o[0]<x1),{uv}=layCloth(T,panelShape(T,list),undefined,1).attributes;const U=[];
+  for(let i=0;i<uv.count;i+=3){const l=[0,1,2].map(k=>uv.getX(i+k));U.push(Math.max(...l)-Math.min(...l));}return [list.length,Math.max(...U)];};
+out.desk=at(.8,2.6);out.turned=at(2.8,4.6);
+out.table=buildThings(T,floor,models).filter(t=>t.p.cloth).length;console.log(JSON.stringify(out));"""
+        run = subprocess.run([NODE, '-e', script, (ROOT / 'drafttour').as_posix()], input=json.dumps(dict(floor=json.loads(json.dumps(web.data(m, m.floors))), models=models.used(m.floors))), capture_output=True, text=True, encoding='utf-8')
+        self.assertEqual(run.returncode, 0, run.stderr[-800:])
+        got = json.loads(run.stdout)
+        for name in [a + str(b) for a in 'xyz' for b in (0, 30, -40, 90)]:
+            with self.subTest(board=name):
+                wide, high, lost = got[name]
+                self.assertAlmostEqual(wide, 2, delta=.001); self.assertLess(high, .21); self.assertLess(lost, .001)
+        self.assertGreater(got['table'], 0)
+        for name in ('desk', 'turned'):
+            with self.subTest(piece=name): self.assertGreater(got[name][0], 3); self.assertAlmostEqual(got[name][1], 1.4, delta=.03)
 
     def test_tour_and_light(self):
         with tempfile.TemporaryDirectory() as d:

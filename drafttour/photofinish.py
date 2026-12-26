@@ -36,15 +36,17 @@ def pictures(kinds=None):
     return out
 
 
-# What furniture can be covered with
+# What a part of a piece of furniture can be made of. Not herringbone, which is laid on floors, and not limewash
 FABRICS = [kind for kind, q in KINDS.items() if q['like'] == 'carpet']
+WOODS, STONES = ['oak_planks', 'walnut_veneer'], [kind for kind, q in KINDS.items() if q['like'] == 'marble']
+COVERS = [*FABRICS, *WOODS, *STONES]
 
 
 def cloth(opts):
-    """What each part of a piece of furniture is covered with, as the finish of a floor is written: {'fabric': {kind, color, scale, rotation}}. A piece
-    with a colour of its own for that part keeps it, and otherwise the cloth has the colour of its photo."""
+    """What each part of a piece of furniture is made of, as the finish of a floor is written: {'fabric': {kind, color, scale, rotation}}, with grain when
+    it runs along the boards. A piece with a colour of its own for that part keeps it, and otherwise it has the colour of the photo."""
     colors = opts.get('colors') or {}
-    return {part: dict(kind=kind, color=colors.get(part, KINDS[kind]['color']), scale=KINDS[kind]['size'], rotation=0) for part, kind in opts['finishes'].items()}
+    return {part: dict(kind=kind, color=colors.get(part, KINDS[kind]['color']), scale=KINDS[kind]['size'], rotation=0, **({'grain': 1} if kind in WOODS else {})) for part, kind in opts['finishes'].items()}
 
 
 def used(floors):
