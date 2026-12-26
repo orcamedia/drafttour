@@ -99,6 +99,8 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
         plan['lighting'] |= NIGHT | dict(night=1., lamps=plan['lighting']['lamps'] or 1.)
         low = [q for q in m.outside.data['lights'] if q['type'] == 'path'] if m.outside and not m.level else []
         if low: plan['gardenLights'] = [[q['x'], q['d'], q['h'] + q.get('up', 0) - m.outside.data['drop']] for q in low]      # they light the outer walls and the furniture around them. The ground and the plants get theirs in the tour
+    high = m.outside.data.get('levels') if m.outside and not m.level else None
+    if high: plan['gardenLevels'] = [[round(q['level'] - m.outside.data['drop'], 1), q['polys']] for q in high]      # raised ground, over the floor of the house
     plan['items'] = [{k: v for k, v in i.items() if k not in ('svg', 'detail')} for i in plan['items']]
     if any(i.files for i in m.items): plan['models'] = models.mark([m])
     text = json.dumps(plan, sort_keys=True)

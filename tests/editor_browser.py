@@ -319,7 +319,8 @@ class EditorBrowser(unittest.TestCase):
 
             web.write(model.load(root / 'examples/garden-house.yaml'), html)      # a tap on the raised terrace leads up the steps to that very spot
             page = browser.new_page(viewport=dict(width=1100, height=700), reduced_motion='reduce'); page.on('pageerror', lambda e: errors.append(str(e))); page.goto(html.as_uri()); page.wait_for_function('window.__view&&__view.proj')
-            page.evaluate('()=>{__view.stand(5500,13500);__view.face(9500,9000,-.1);}'); page.wait_for_timeout(1500)
+            page.evaluate('()=>{__view.stand(5500,13500);__view.face(9500,9000,-.4);}')
+            page.wait_for_function("()=>{const now=JSON.stringify(__view.proj(8600,8600,0));window.same=now===window.was?(window.same||0)+1:0;window.was=now;return window.same>5;}", polling=200, timeout=60000)      # the eye has come down to the lawn
             page.mouse.click(*page.evaluate("()=>{const p=__view.proj(8600,8600,0),b=__view.canvas().getBoundingClientRect();return [p[0]+b.left,p[1]+b.top];}"))
             page.wait_for_function("()=>{const [x,d]=document.getElementById('me').getAttribute('transform').match(/[\\d.-]+/g).map(Number);return Math.hypot(x-8600,d-8600)<60;}", timeout=60000)
             self.assertEqual(errors, []); browser.close()
