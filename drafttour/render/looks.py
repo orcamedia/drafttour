@@ -25,7 +25,10 @@ SPEC = dict(
     wood=(2, .5, .48, 0, .03), grain=(1, .06, .5, 0, .02), tile=(.6, 1.2, .28, 0, 0), handmade=(1, .8, .16, 0, 0), marble=(1.5, 0, .2, 0, .02), stone=(.5, 0, .3, 0, .02),
     plaster=(1, .1, .8, 0, 0), concrete=(2, .7, .9, 0, .03), carpet=(.45, 3, 1, .5, .03), weave=(.32, 1.5, .95, .3, .03), fabric=(.1, .45, .95, .4, .03),
     linen=(.064, .25, .95, .3, .03), leather=(.2, .25, .5, 0, .03), stripes=(.24, 0, .85, 0, 0), lattice=(.3, 0, .85, 0, 0), grasscloth=(.6, .3, .9, .15, .02),
-    leaves=(.9, 0, .85, 0, 0))
+    leaves=(.9, 0, .85, 0, 0),
+    # what lies around the building
+    grass=(2.4, 22, 1, .1, .06), paving=(1.6, 4, .85, 0, .02), decking=(1.4, 5, .7, 0, .02), gravel=(1.2, 12, .95, 0, .03), sand=(2, 5, 1, 0, .03), flowerbed=(1.2, 20, 1, 0, .04),
+    rooftile=(1.2, 28, .75, 0, .03), pooltile=(1.2, 1.5, .25, 0, 0), leafy=(1, 30, .8, 0, .06))
 SAME = dict(paint='plaster')                               # other names for one of them
 
 
@@ -197,9 +200,90 @@ def _leaves(noise, rng):
     return tone * (1 + .006 * noise(1)), None, None
 
 
+def _stamps(rng, count, long, wide, plain):
+    """Many small ovals over each other, as leaves, stones and crumbs lie: (which one shows at each point, from -1 to 1, and how high it is there)."""
+    shade, height = np.full((N, N), plain), np.zeros((N, N))
+    for _ in range(count):
+        cx, cy, a, b, turn = rng.integers(0, N), rng.integers(0, N), rng.uniform(*long), rng.uniform(*wide), rng.uniform(0, np.pi)
+        r = int(a) + 1
+        dy, dx = np.mgrid[-r:r + 1, -r:r + 1]
+        u, v = dx * np.cos(turn) + dy * np.sin(turn), dy * np.cos(turn) - dx * np.sin(turn)
+        up = 1 - (u / a) ** 2 - (v / b) ** 2
+        at = np.ix_((cy + dy[:, 0]) % N, (cx + dx[0]) % N)
+        shade[at] = np.where(up > 0, rng.uniform(-1, 1), shade[at])
+        height[at] = np.where(up > 0, .35 + .65 * np.sqrt(up.clip(0, 1)) * rng.uniform(.6, 1), height[at])
+    return shade, height
+
+
+def _grass(noise, rng):
+    blades = .5 * noise(6, .9, 12) + .5 * noise(6, .9, -20)
+    patch = noise(70)
+    tone = (1 + .09 * blades + .025 * patch + .03 * noise(14))[..., None] * (1 + patch[..., None] * np.array([.02, 0, -.01]))
+    return tone, .5 + .17 * blades, None
+
+
+def _paving(noise, rng):
+    """Slabs of 400 mm, every other row moved by half a slab."""
+    y, x = np.indices((N, N)); p = N // 4
+    row = y // p
+    along = (x + row % 2 * p // 2) % N
+    d = np.minimum(np.minimum(along % p, p - 1 - along % p), np.minimum(y % p, p - 1 - y % p))
+    joint, edge = np.clip(1 - (d - 2) / 2, 0, 1), np.clip(1 - (d - 3) / 6, 0, 1)
+    slab = rng.normal(0, .025, (4, 4))[row, along // p]
+    return (1 + slab + .02 * noise(30) + .025 * noise(1.5)) * (1 - .32 * joint), (1 - joint) * (.9 - .12 * edge + .03 * noise(3)) + joint * .15, 1 + .06 * noise(20) + .1 * joint
+
+
+def _decking(noise, rng):
+    """Boards of 140 mm along the picture, with a gap between them that is dark."""
+    y, x = np.indices((N, N)); rows = 10
+    at = y * rows / N; row = at.astype(int); d = np.minimum(at % 1, 1 - at % 1) * N / rows
+    gap = np.clip(1 - (d - 2.2) / 1.2, 0, 1)
+    lines = .65 * noise(1.4, 90) + .35 * noise(.8, 30)
+    return (1 + rng.normal(0, .04, rows)[row] + .035 * lines) * (1 - .72 * gap), (.85 + .05 * lines) * (1 - gap), 1 + .08 * lines + .2 * gap
+
+
+def _gravel(noise, rng):
+    shade, height = _stamps(rng, 9000, (6, 14), (5, 10), -1.6)
+    return 1 + .1 * shade + .02 * noise(1), .1 + .85 * height, None
+
+
+def _sand(noise, rng):
+    ripple = noise(9, 60, 8)
+    return 1 + .02 * ripple + .035 * noise(1) + .015 * noise(50), .5 + .14 * ripple + .03 * noise(1.5), None
+
+
+def _flowerbed(noise, rng):
+    shade, height = _stamps(rng, 5000, (4, 16), (4, 11), -1.4)
+    return 1 + .12 * shade + .04 * noise(1.2), .15 + .5 * height + .12 * noise(40), None
+
+
+def _rooftile(noise, rng):
+    """Pantiles, 5 side by side and 4 rows in a repeat. Each row lies over the one below it: down the picture is down the roof."""
+    y, x = np.indices((N, N))
+    row, col = y * 4 // N, x * 5 // N
+    down, across = y * 4 / N % 1, x * 5 / N % 1
+    lap, wave = np.clip(1 - down / .05, 0, 1), .5 + .5 * np.cos(2 * np.pi * across)
+    tone = (1 + rng.normal(0, .045, (4, 5))[row, col] + .02 * noise(30) + .02 * noise(1.2)) * (.84 + .16 * wave) * (1 - .42 * lap)
+    return tone, .1 + .5 * wave + .38 * down, 1 + .08 * noise(12)
+
+
+def _pooltile(noise, rng):
+    y, x = np.indices((N, N)); p = N // 8
+    d = np.minimum(np.minimum(x % p, p - 1 - x % p), np.minimum(y % p, p - 1 - y % p))
+    grout = np.clip(1 - (d - 2) / 2, 0, 1)
+    return (.94 + rng.normal(0, .035, (8, 8))[y // p, x // p]) * (1 - grout) + 1.06 * grout, (1 - grout) * .9 + .1, 1 + 1.5 * grout
+
+
+def _leafy(noise, rng):
+    """Hedges and trees: small leaves over each other, dark between them."""
+    shade, height = _stamps(rng, 7000, (9, 20), (4, 9), -2.4)
+    return (.97 + .1 * shade)[..., None] * (1 + shade[..., None] * np.array([.03, 0, -.03])), height, None
+
+
 MADE = dict(wood=_wood, grain=_grain, tile=_tile, handmade=_handmade, marble=_marble, stone=_stone, plaster=_plaster, concrete=_concrete, carpet=_carpet,
             weave=lambda n, r: _woven(n, r, 64, 0, 0), fabric=lambda n, r: _woven(n, r, 64, .06, .012), linen=lambda n, r: _woven(n, r, 64, .3, .03),
-            leather=_leather, stripes=_stripes, lattice=_lattice, grasscloth=_grasscloth, leaves=_leaves)
+            leather=_leather, stripes=_stripes, lattice=_lattice, grasscloth=_grasscloth, leaves=_leaves,
+            grass=_grass, paving=_paving, decking=_decking, gravel=_gravel, sand=_sand, flowerbed=_flowerbed, rooftile=_rooftile, pooltile=_pooltile, leafy=_leafy)
 
 
 @functools.lru_cache(None)

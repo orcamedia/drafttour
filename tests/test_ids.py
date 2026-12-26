@@ -24,8 +24,8 @@ def named(raw):
         for kind in ids.KINDS:                             # an entry that is a list goes under a word of its own
             if level.get(kind): level[kind] = [{**(o if isinstance(o, dict) else {ids.LISTS[kind]: o}), 'id': f'{ids.NAMES[kind].replace(" ", "-")}-{f}-{i}'} for i, o in enumerate(level[kind])]
         if 'floors' in out: level['id'] = f'floor-{f}'
-    for kind, holder in ids.garden(out):
-        for i, o in enumerate(holder[kind]): o['id'] = f'{ids.NAMES[kind]}-{i}'
+    for kind, holder, key in ids.garden(out):
+        for i, o in enumerate(holder[key]): o['id'] = f'{ids.NAMES[kind].replace(" ", "-")}-{i}'
     out['schema'] = ids.SCHEMA
     return out
 
@@ -45,7 +45,8 @@ def full():
                   cladding=[[[0, -40], [3000, -40], [3000, 0], [0, 0]]], railings=[dict(line=[4000, 7000, 6000, 7000]), dict(path=[[4000, 7400], [5000, 7400], [5000, 7800]], type='bars')],
                   wall_finishes=[dict(room='Living room', color='#c2a37d')], services=[dict(type='outlet', at=[300, 4500]), dict(type='switch', at=[8400, 4000], lights=['a'])], labels=[dict(text='Quiet corner', at=[5000, 5200])])
     raw['outside'].update(areas=[dict(type='decking', at=[12000, 1000, 23000, 14000]), dict(type='flowerbed', name='Roses', shape=[[17000, 15000], [21000, 15000], [21000, 18000]])],
-                          plants=[dict(type='palm', at=[-2000, 8000]), dict(type='shrub', at=[14000, 17000], height=900)], fence=dict(type='timber', gates=[dict(at=[-4000, 6000]), dict(at=[8000, 20000], width=3000)]))
+                          plants=[dict(type='palm', at=[-2000, 8000]), dict(type='shrub', at=[14000, 17000], height=900)], fence=dict(type='timber', gates=[dict(at=[-4000, 6000]), dict(at=[8000, 20000], width=3000)]),
+                          roof=dict(type='hip', pitch=30, dormers=[dict(at=[2000, 4000], width=800, height=600)], windows=[dict(at=[6700, 1800])]))
     return raw
 
 
@@ -92,9 +93,9 @@ class Ids(unittest.TestCase):
         self.assertEqual(tool['problem'](record), '')
         self.assertEqual(list(ids.VERSIONS), list(range(1, ids.SCHEMA + 1)))
         self.assertIn(f'PLAN_SCHEMA={ids.SCHEMA};', (ROOT / 'drafttour/editor/ids.js').read_text(encoding='utf-8'))
-        now = copy.deepcopy(record['known']); now['settings of outside roof'].append('dormers'); now['outside pools'].remove('oval')
+        now = copy.deepcopy(record['known']); now['settings of outside roof'].append('turret'); now['outside pools'].remove('oval')
         said = tool['problem'](record, now)
-        for words in ('settings of outside roof: +dormers', 'outside pools: -oval', f'Add version {ids.SCHEMA + 1}'): self.assertIn(words, said)
+        for words in ('settings of outside roof: +turret', 'outside pools: -oval', f'Add version {ids.SCHEMA + 1}'): self.assertIn(words, said)
         self.assertIn('--write', tool['problem'](record, now, ids.SCHEMA + 1)); self.assertNotIn('Add version', tool['problem'](record, now, ids.SCHEMA + 1))
         self.assertIn('is behind', tool['problem'](record, None, ids.SCHEMA + 1))
 
@@ -142,6 +143,12 @@ class Ids(unittest.TestCase):
         self.assertLess(got['fitting-0-1']['z0'], now.floors[0].ceiling - 500); self.assertGreater(got['fitting-0-0']['z1'], now.floors[0].ceiling)
         self.assertEqual({t['id'] for f in there for t in f if t['kind'] == 'pools'}, {t['id'] for t in there[0] if t['kind'] == 'pools'})
 
+    def test_a_pool_on_a_floor(self):
+        """It belongs to its floor, and keeps its own id and outline whatever its place in the list."""
+        raw = house(); raw['outside']['pools'].insert(0, dict(at=[3400, 5000, 4400, 6000], floor=2, edge=100))
+        there = web.things(model.parse(named(raw), ROOT / 'projects/reef-house/plan.yaml'))['things']
+        self.assertEqual([{t['id']: t['at'] for t in f if t['kind'] == 'pools'} for f in there], [{'pool-1': [18000, 4000], 'pool-2': [16500, 10500]}, {'pool-0': [3900, 5500]}])
+
     @unittest.skipUnless(shutil.which('node'), 'Node is needed to exercise the editor scripts')
     def test_stairs_lights_floors_and_pools_in_the_editor(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -177,7 +184,7 @@ class Ids(unittest.TestCase):
 
         # what a client can point at, and what it is called
         got = {t['id']: t for f in web.things(now)['things'] for t in f}
-        self.assertEqual({t['kind'] for t in got.values()}, set(ids.NAMES) - {'hoods', 'cladding', 'wall_finishes', 'services', 'dimensions', 'labels', 'floors', 'gates'})
+        self.assertEqual({t['kind'] for t in got.values()}, set(ids.NAMES) - {'hoods', 'cladding', 'wall_finishes', 'services', 'dimensions', 'labels', 'floors', 'gates', 'dormers', 'skylights'})
         self.assertEqual([got[n]['name'] for n in ('area-1', 'plant-0')], ['Roses', 'palm'])
         self.assertEqual(set(outside.SPREAD), set(outside.PLANTS))
         self.assertEqual([got[n]['at'] for n in ('column-0-1', 'lift-0-0', 'plant-1', 'area-0')], [[6000, 6000], [3400, 1000], [14000, 17000], [17500, 7500]])

@@ -35,7 +35,7 @@ async function glbPicture(spec){
 async function modelFile(){
   const data=tourData(),used={};
   for(const f of data.floors) for(const i of f.items) for(const n of modelNames(i)) used[n]=library[n];
-  const model=tourGlb(THREE,{name:data.name,floors:data.floors,models:used},{build:buildScene,ownItems,buildThings,roomFloors}),files=[];
+  const model=tourGlb(THREE,{name:data.name,floors:data.floors,models:used,outside:data.outside},{build:buildScene,ownItems,buildThings,roomFloors,outside:{buildOutside,outerWalls}}),files=[];
   for(const picture of model.pictures) files.push(await glbPicture(picture));
   return new Blob([model.pack(files)],{type:'model/gltf-binary'});
 }
@@ -50,7 +50,7 @@ function setupModelFile(){
       a.href=URL.createObjectURL(blob);
       a.download=(String(all.name).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'plan')+'-model.glb';
       a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
-      $('hint').textContent='3D model exported, '+(blob.size/1048576).toFixed(1)+' MB · Open the .glb in Blender, SketchUp or another 3D program'+(all.outside?' · The roof and the garden are left out here. The 3D file of a build has them':'');
+      $('hint').textContent='3D model exported, '+(blob.size/1048576).toFixed(1)+' MB · Open the .glb in Blender, SketchUp or another 3D program';
     }catch(error){$('hint').textContent=error.message;}
     finally{button.disabled=false;}
   };

@@ -73,10 +73,10 @@ function foldDoor(door,v,s,firsts){
   }
   return {leaves,arrow:[],block:[],rail:null};
 }
-function walkObstacles(placement=false,except=null){ // 'wall': for a piece that hangs above the furniture
-  const {boxes,parts}=openWalls(placement?[]:allDoors().filter(d=>!d.outside).map(o=>({o})));
+function walkObstacles(placement=false,except=null,out=false){ // 'wall': for a piece that hangs above the furniture. out: for the garden, with the outside doors open
+  const {boxes,parts}=openWalls(placement?[]:allDoors().filter(d=>out||!d.outside).map(o=>({o})));
   for(const {pose,box} of parts) boxes.push(posedBox(pose,box)); // a box is four numbers, a ring is a list of points
-  for(const door of plan.doors||[]) if(door.slide==='panel'&&!door.outside){
+  for(const door of plan.doors||[]) if(door.slide==='panel'&&(out||!door.outside)){
     const {pose,block}=doorGeometry(door);
     for(const b of block) boxes.push(pose?posedBox(pose,b):b);
   }
@@ -86,6 +86,7 @@ function walkObstacles(placement=false,except=null){ // 'wall': for a piece that
   for(const s of M.stairs) boxes.push(s.hole);
   for(const s of M.voids) boxes.push(s.ring);
   boxes.push(...lowPlaces());
+  for(const p of all.outside?.pools||[]) if(p.floor===floor+1) boxes.push((p.edge??300)?growRegion([[leftTurning(poolRing(p))]],p.edge??300,(p.form||'rectangle')!=='rectangle')[0][0]:poolRing(p));
   for(const {pose,v,line,segs,thick} of M.partitions){
     const t=1+thick/2;
     for(const [a,b] of segs){

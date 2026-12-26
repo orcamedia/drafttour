@@ -3,6 +3,7 @@ the areas in a table, a key plan, a north arrow and a scale bar. A3 and to scale
 import math
 import re
 import zlib
+from types import SimpleNamespace
 
 import matplotlib
 import shapely
@@ -12,12 +13,13 @@ from matplotlib.collections import LineCollection
 from matplotlib.figure import Figure
 from matplotlib.patches import Circle, PathPatch, Polygon as Flat, Rectangle
 from matplotlib.path import Path as Outline
-from shapely.geometry import MultiPoint, Point, Polygon, box
+from shapely import affinity
+from shapely.geometry import LineString, MultiPoint, Point, Polygon, box
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 from shapely.prepared import prep
 
-from . import brand, curtains, lifts, openings, railings, schedule, stairs, symbols
+from . import brand, curtains, lifts, openings, railings, schedule, siteplan, stairs, symbols
 
 SQFT = 10.7639
 SCALES = [20, 25, 40, 50, 60, 75, 100, 125, 150, 200, 250, 300, 400, 500]
@@ -79,7 +81,7 @@ def names(m, stem):
 
 
 def write(m, out, stem):
-    """A PDF and a PNG for each floor, all at one scale so that the floors lie over each other."""
+    """A PDF and a PNG for each floor, all at one scale so that the floors lie over each other. With a garden, a sheet of the ground floor on its plot as well."""
     scale, middle = fit(m.floors)
     lines = schedule.rows(m)
     made = names(m, stem)
@@ -88,7 +90,55 @@ def write(m, out, stem):
             fig = sheet(m, f, [r for r in lines if len(m.floors) == 1 or r['floor'] == f.title], scale, middle)
             fig.savefig(out / f'{name}.pdf', metadata={'Creator': 'DraftTour'})
             fig.savefig(out / f'{name}.png')
+        if getattr(m, 'outside', None):
+            name = f'{stem}-sales-plan-garden'
+            while name in made: name += '-plan'            # a floor can be called Garden too
+            f = m.floors[0]; plot = Polygon(m.outside.data['plot'])
+            fig = sheet(m, f, [r for r in lines if len(m.floors) == 1 or r['floor'] == f.title], *fit([SimpleNamespace(shell=plot)]), site=siteplan.plan(m))
+            fig.savefig(out / f'{name}.pdf', metadata={'Creator': 'DraftTour'}); fig.savefig(out / f'{name}.png')
+            made = made + [name]
     return made
+
+
+def garden(ax, m, p):
+    """What lies around the building, in colour: the ground, the pools and the fence, and the plants over them."""
+    o, x0, d0 = p['o'], *p['plot'].bounds[:2]
+
+    def add(g, z, **look):
+        q = patch(g, zorder=z, **look)
+        if q is not None: ax.add_patch(q)
+
+    def strokes(segs, z, color, lw):
+        if segs: ax.add_collection(LineCollection(segs, colors=color, linewidths=lw, zorder=z, capstyle='butt'))
+    base = tint(o['ground']['color'], .45)
+    add(p['plot'], .1, fc=base, ec='none')
+    for q, g in p['areas']:
+        color = tint(q['color'], .42); add(g, .3, fc=color, ec=tint(color, .2, '#55585a'), lw=.35)
+        if q['type'] == 'decking': strokes(planks(g, x0, d0, 145, 1e6), .31, tint(color, .2, '#6b5a43'), .25)
+        elif q['type'] in ('paving', 'concrete'): strokes(squares(g, x0, d0, 600 if q['type'] == 'paving' else 1500), .31, tint(color, .14, '#55585a'), .25)
+    for x, d, h, tone in o['flowers']: ax.add_patch(Circle((x, -d), h * .4, fc=('#d9688a', '#f0c04c', '#f4f0e6', '#8b6fc0', '#d8573f')[tone], ec='#6f8f52', lw=.5, zorder=.4))
+    for q, water, edge in p['pools']:
+        if not edge.is_empty: add(edge, .5, fc='#f1ece2', ec=tint(WALL, .5), lw=.3)
+        add(water, .6, fc=tint(q['color'], .35), ec=tint(q['color'], .25, '#205060'), lw=.5)
+    if o['fence']:
+        f = o['fence']
+        for path in o['fence']['paths']: add(LineString(path).buffer(max(f['thick'], 60) / 2, cap_style='flat', join_style='mitre'), .7, fc=tint(f['color'], .15), ec='none')
+    for i in m.floors[0].items:                            # pieces of the library have no symbol: out here they show as large as they are
+        if i.type == 'decor' and not i.hang and not p['building'].contains(Point(i.x, i.d)):
+            add(affinity.translate(i.area, 40, 40), 3, fc='#000000', ec='none', alpha=.1); add(i.area, 4, fc=SOFT, ec=tint(WALL, .32), lw=.4)
+    for q in o['plants']:                                  # over the roof's edge too, as they are higher than the ground floor
+        r = q['h'] * siteplan.SPREAD[q['type']]; green = {'pine': '#5f8262', 'palm': '#8fb06c'}.get(q['type'], '#86a56a')
+        ax.add_patch(Circle((q['x'] + r * .12, -q['d'] - r * .12), r, fc='#000000', ec='none', alpha=.09, zorder=8))
+        ax.add_patch(Circle((q['x'], -q['d']), r, fc=green, ec=tint(green, .25, '#26401f'), lw=.4, alpha=.82, zorder=8.1))
+        for k in range(9 if q['type'] == 'palm' else 5):
+            t = k * 2.4 + q['x'] % 7; far = r * (.96 if q['type'] == 'palm' else .5)
+            if q['type'] == 'palm': strokes([[(q['x'], -q['d']), (q['x'] + math.cos(t) * far, -q['d'] + math.sin(t) * far)]], 8.2, tint(green, .3, '#26401f'), .5)
+            else: ax.add_patch(Circle((q['x'] + math.cos(t) * r * .42, -q['d'] + math.sin(t) * r * .42), r * .42, fc=tint(green, .14), ec='none', alpha=.7, zorder=8.2))
+    halo = lambda c: [patheffects.withStroke(linewidth=1.7, foreground=c)]
+    scale = (ax.get_xlim()[1] - ax.get_xlim()[0]) / (VIEW[2] - VIEW[0])
+    for name, g, color, z in [(q['name'], w, tint(q['color'], .35), 10) for q, w, _ in p['pools']] + [(q['name'], g, tint(q['color'], .42), 10) for q, g in p['areas'] if q.get('name')]:
+        a, b, c, e = g.bounds
+        if (c - a) > 12 * scale: ax.text(*(lambda s: (s.x, -s.y))(g.representative_point() if not g.contains(g.centroid) else g.centroid), name, fontsize=6.4, fontweight='bold', color=INK, ha='center', va='center', zorder=z, path_effects=halo(color))
 
 
 def patch(g, **look):
@@ -211,6 +261,9 @@ def draw(ax, f, units, rows):
             add(hole, 2.2, fc='#ffffff', ec=MUTED, lw=.35)
             if len(v['ring']) == 4: strokes([[(x, -d) for x, d in (v['ring'][0], v['ring'][2])], [(x, -d) for x, d in (v['ring'][1], v['ring'][3])]], 2.3, RULE, .35)
 
+    for q in getattr(f, 'pools', []):                      # that stand on this floor
+        add(q.rim, 2.6, fc='#f1ece2', ec=tint(WALL, .4), lw=.4); add(q.shape, 2.7, fc=tint(q.color, .35), ec=tint(q.color, .25, '#205060'), lw=.5)
+
     # furniture: rugs first, then each piece on a soft shadow
     drawn = []                                             # where furniture is, for the words to keep clear of
     for i in sorted((i for i in f.items if not i.hang), key=lambda i: i.type != 'rug'):      # also what is marked added: true, which stays off the CAD drawing
@@ -301,7 +354,7 @@ def draw(ax, f, units, rows):
                                                             max(k['h'][0], k['h'][0] + (k['open'][0] + k['shut'][0]) * k['w']), max(k['h'][1], k['h'][1] + (k['open'][1] + k['shut'][1]) * k['w'])])
               for o in f.doors if not o.slide and not o.fold for k in o.leaves]
     screens = [(p.pose.poly if p.pose else lambda q: box(*q))([p.line[0] - 40, u, p.line[0] + 40, v] if p.v else [u, p.line[1] - 40, v, p.line[1] + 40]) for p in f.partitions for u, v in p.shown]
-    stuff = drawn + swings + screens + [q.hole for q in f.stairs]
+    stuff = [q.rim for q in getattr(f, 'pools', [])] + drawn + swings + screens + [q.hole for q in f.stairs]
     rugs = [i.area for i in f.items if i.type == 'rug']
     blocked, clear = prep(unary_union(stuff).buffer(30)), prep(unary_union(stuff + [g.boundary.buffer(60) for g in rugs]).buffer(30))      # words lie on a rug or off it, not across its edge
     for r, (_, _, color) in zip(f.rooms, made):
@@ -324,8 +377,8 @@ def draw(ax, f, units, rows):
         ax.text(l.inside[0], -(l.inner[1] + l.inside[1]) / 2, 'LIFT', fontsize=5, color=MUTED, ha='center', va='center', zorder=10)
 
 
-def sheet(m, f, lines, scale, middle):
-    """The sheet of one floor as a figure."""
+def sheet(m, f, lines, scale, middle, site=None):
+    """The sheet of one floor as a figure. site: with what lies around the building, and the areas of the plot in place of those of the rooms."""
     fig = Figure(figsize=(420 / 25.4, 297 / 25.4), dpi=200, facecolor='white')
     FigureCanvasAgg(fig)
     ax = fig.add_axes((0, 0, 1, 1))
@@ -338,6 +391,7 @@ def sheet(m, f, lines, scale, middle):
     view = fig.add_axes((a / 420, b / 297, (c - a) / 420, (e - b) / 297))
     view.set(xlim=(middle[0] - (c - a) * scale / 2, middle[0] + (c - a) * scale / 2), ylim=(-middle[1] - (e - b) * scale / 2, -middle[1] + (e - b) * scale / 2), aspect='auto')
     view.axis('off')
+    if site: garden(view, m, site)
     draw(view, f, units, lines)
 
     x0, x1 = SIDE
@@ -360,14 +414,15 @@ def sheet(m, f, lines, scale, middle):
         y -= 21
     text(m.name, x0, y - 8, 21, weight='bold', most=x1 - x0)
     y -= 15
-    under = ' · '.join(s for s in (f.title, sale.subtitle) if s)
+    under = ' · '.join(s for s in (f'{f.title} and garden' if site and f.title else 'Garden' if site else f.title, sale.subtitle) if s)
     if under:
         text(under, x0, y - 3, 9.5, MUTED, most=x1 - x0)
         y -= 9
     line(x0, y - 2, x0 + 14, y - 2, m.accent, 1.6)
     y -= 11
     given = f.area_given if not f.title else ''             # what the plan says the area is; without it, the area with the walls
-    text('TOTAL AREA' if given else 'GROSS AREA OF THIS FLOOR' if f.title else 'GROSS AREA', x0, y, 5.6, MUTED)
+    if site: given = ' · '.join(areas(site['plot'].area / 1e6, units))
+    text('PLOT' if site else 'TOTAL AREA' if given else 'GROSS AREA OF THIS FLOOR' if f.title else 'GROSS AREA', x0, y, 5.6, MUTED)
     whole = given or ' · '.join(areas(f.gross, units))
     text(whole, x0, y - 7.5, 13, weight='bold', most=x1 - x0)
     y -= 15
@@ -396,12 +451,21 @@ def sheet(m, f, lines, scale, middle):
         ax.add_patch(Flat([tip, right, notch], closed=True, fc='white', ec=INK, lw=.4))
         text('N', cx + u * (r + 2.6), cy + v * (r + 2.6), 6.2, INK, ha='center', va='center', weight='bold')
     foot += 19
-    if sale.key:
+    if sale.key and not site:
         line(x0, foot, x1, foot)
         key(ax, sale.key, (x0, foot + 5, x1, foot + 47), m.accent)
         text('KEY PLAN', x0, foot + 50.5, 5.6, MUTED)
         foot += 57
     line(x0, foot, x1, foot)
+    if site:
+        y -= 6; text('ON THE PLOT', x0, y, 5.6, MUTED); y -= 2.4; line(x0, y, x1, y); all_ = siteplan.figures(m)
+        for what, sqm in all_[1:] + all_[:1]:
+            y -= 6.2; last = what == 'Plot'; text(what, x0, y + 1.7, 7, weight='bold' if last else 'normal'); text(' · '.join(areas(sqm, units)), x1, y + 1.7, 7, ha='right', weight='bold' if last else 'normal')
+        line(x0, y - 1.6, x1, y - 1.6)
+        for q, water, _ in site['pools']:
+            a, b, c, e = water.bounds; deep = sorted({*q['depth']}); long = feet if units == 'imperial' else lambda mm: f'{mm / 1000:.2f}'
+            y -= 7.5; text(q['name'], x0, y, 7, weight='bold'); text(f'{long(c - a)} × {long(e - b)}, {" to ".join(map(long, deep))}{"" if units == "imperial" else " m"} deep', x1, y, 6.4, MUTED, ha='right')
+        return fig
 
     # the areas, room by room
     cols = [('m²', x1 - 22), ('sq ft', x1)] if units == 'both' else [('m²' if units == 'metric' else 'sq ft', x1)]

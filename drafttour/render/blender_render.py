@@ -47,6 +47,16 @@ def seen_only(t, new, link):
     return both.outputs[0]
 
 
+def land(m, near):
+    """The ground around the building, fading into the haze far away."""
+    t, new, link = nodes(m)
+    out, p, far, fade, haze = new('ShaderNodeOutputMaterial'), new('ShaderNodeBsdfPrincipled'), new('ShaderNodeCameraData'), new('ShaderNodeMapRange'), new('ShaderNodeMix', data_type='RGBA')
+    fade.inputs['From Min'].default_value = 20; fade.inputs['From Max'].default_value = 600
+    haze.inputs[6].default_value = near; haze.inputs[7].default_value = (.62, .7, .78, 1); p.inputs['Roughness'].default_value = .9
+    link(far.outputs['View Distance'], fade.inputs['Value']); link(fade.outputs[0], haze.inputs[0]); link(haze.outputs[2], p.inputs['Base Color']); link(p.outputs[0], out.inputs[0])
+    return m
+
+
 def material(i, o):
     m = bpy.data.materials.new(f'm{i}')
     t, new, link = nodes(m)
@@ -63,6 +73,15 @@ def material(i, o):
         link(fresnel.outputs[0], part.inputs[0]); link(part.outputs[0], some.inputs[0]); link(seen_only(t, new, link), some.inputs[1])
         link(some.outputs[0], mix.inputs[0]); link(clear.outputs[0], mix.inputs[1]); link(shine.outputs[0], mix.inputs[2]); link(mix.outputs[0], out.inputs[0])
         return m
+    if kind == 'water':                                               # clear water: its colour deepens what lies under it, and small waves break what it mirrors
+        clear, shine, mix, fresnel, wave, bump = new('ShaderNodeBsdfTransparent'), new('ShaderNodeBsdfGlossy'), new('ShaderNodeMixShader'), new('ShaderNodeFresnel'), new('ShaderNodeTexNoise'), new('ShaderNodeBump')
+        clear.inputs[0].default_value = (*(.78 + .22 * c for c in o['color']), 1); shine.inputs['Roughness'].default_value = .03; fresnel.inputs[0].default_value = 1.33
+        wave.inputs['Scale'].default_value = 2.6; wave.inputs['Detail'].default_value = 3; bump.inputs['Strength'].default_value = .35; bump.inputs['Distance'].default_value = .03
+        link(new('ShaderNodeTexCoord').outputs['Object'], wave.inputs['Vector']); link(wave.outputs[0], bump.inputs['Height'])
+        for n in (shine, fresnel): link(bump.outputs[0], n.inputs['Normal'])
+        link(fresnel.outputs[0], mix.inputs[0]); link(clear.outputs[0], mix.inputs[1]); link(shine.outputs[0], mix.inputs[2]); link(mix.outputs[0], out.inputs[0])
+        return m
+    if kind == 'land': return land(m, colour)
     if kind == 'sheer':                                               # thin curtains: some light goes straight through, the rest is spread to both sides
         clear, front, back, spread, mix = new('ShaderNodeBsdfTransparent'), new('ShaderNodeBsdfDiffuse'), new('ShaderNodeBsdfTranslucent'), new('ShaderNodeMixShader'), new('ShaderNodeMixShader')
         front.inputs[0].default_value = back.inputs[0].default_value = colour; spread.inputs[0].default_value = .5; mix.inputs[0].default_value = .55
@@ -143,16 +162,11 @@ for i in np.unique(ids):
     me.materials.append(made[i])
     sc.collection.objects.link(bpy.data.objects.new(me.name, me))
 
-# ---------- the ground, fading into the haze far away
+# ---------- the ground. A plan with a garden brings its own
 g = bpy.data.meshes.new('ground'); k, low = 2000, float(v[:, 1].min()) - .05
 g.from_pydata([(-k, -k, low), (k, -k, low), (k, k, low), (-k, k, low)], [], [[0, 1, 2, 3]])
-gm = bpy.data.materials.new('ground')
-t, new, link = nodes(gm)
-out, p, far, fade, haze = new('ShaderNodeOutputMaterial'), new('ShaderNodeBsdfPrincipled'), new('ShaderNodeCameraData'), new('ShaderNodeMapRange'), new('ShaderNodeMix', data_type='RGBA')
-fade.inputs['From Min'].default_value = 20; fade.inputs['From Max'].default_value = 600
-haze.inputs[6].default_value = (.3, .32, .28, 1); haze.inputs[7].default_value = (.62, .7, .78, 1); p.inputs['Roughness'].default_value = .9
-link(far.outputs['View Distance'], fade.inputs['Value']); link(fade.outputs[0], haze.inputs[0]); link(haze.outputs[2], p.inputs['Base Color']); link(p.outputs[0], out.inputs[0])
-g.materials.append(gm); sc.collection.objects.link(bpy.data.objects.new('ground', g))
+g.materials.append(land(bpy.data.materials.new('ground'), (.3, .32, .28, 1)))
+if not any(o['kind'] == 'land' for o in J['materials']): sc.collection.objects.link(bpy.data.objects.new('ground', g))
 
 # ---------- light: the lamps, the sun and an even sky, as bright as the plan says
 for n, l in enumerate(J['lights']):
@@ -223,7 +237,7 @@ for n, shot in enumerate(J['shots']):
     sc.render.resolution_percentage = max(8, min(100, round(100 * 256 / shot['width']))); c.samples = 24; sc.view_settings.exposure = 0
     form.file_format = 'OPEN_EXR'; form.color_depth = '32'; sc.render.filepath = str(folder / 'probe.exr')
     bpy.ops.render.render(write_still=True)
-    sc.view_settings.exposure = exposure(sc.render.filepath) + math.log2(lighting['exposure'])
+    sc.view_settings.exposure = exposure(sc.render.filepath) + shot['lift'] + math.log2(lighting['exposure'])
     print('PHOTO exposed', flush=True)
     sc.render.resolution_percentage = 100; c.samples = J['samples']
     form.file_format = 'PNG'; form.color_depth = '8'; form.color_mode = 'RGB'; sc.render.filepath = str(folder / shot['file'])

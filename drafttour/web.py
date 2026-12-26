@@ -49,6 +49,19 @@ def whole(m):
                 extent=[min(q[0] for q in e), min(q[1] for q in e), max(q[2] for q in e), max(q[3] for q in e)], floors=[data(f, m.floors) for f in m.floors])
 
 
+def ground(kinds=None):
+    """The photo textures of the ground by kind, as outsideLook in viewer/outside.js takes them. They lie in viewer/ground, where tools/ground.py made them."""
+    folder = VIEWER / 'ground'
+    picture = lambda file: 'data:image/webp;base64,' + base64.b64encode(file.read_bytes()).decode()
+    return {kind: dict(size=q['size'], gain=q['gain'], map=picture(folder / f'{kind}.webp'), **({'bumps': picture(file)} if (file := folder / f'{kind}-bumps.webp').exists() else {}))
+            for kind, q in json.loads((folder / 'ground.json').read_text(encoding='utf-8')).items() if kinds is None or kind in kinds}
+
+
+def grounds(outside):
+    """The kinds of ground that a garden shows: only their pictures go into its tour."""
+    return {outside['ground']['type'], *(q['type'] for q in outside['areas']), *(['paving'] if outside['pools'] else []), *(['gravel'] if (outside['roof'] or {}).get('type') == 'flat' else [])}
+
+
 def data(m, floors=()):
     """One floor."""
     pose = lambda o: o.pose.data() if o.pose else None
@@ -148,12 +161,14 @@ def things(m):
                 thing.update(z0=0 if kind == 'doors' else q.sill, z1=q.high if kind == 'doors' else q.head)
             thing['rings'] = [[[round(x, 1), round(d, 1)] for x, d in q.exterior.coords[:-1]] for q in (shape if isinstance(shape, list) else [shape])]
             out[-1].append(thing)
+    drawn, own = m.outside.data['pools'] if m.outside else [], m.garden.get('pools') or []      # those in the ground come first there, then those on a floor
+    water = {i: p['water'][0][0] for i, p in zip(sorted(range(len(own)), key=lambda i: 'floor' in own[i]), drawn)}
     for kind in ('pools', 'areas', 'plants'):              # the garden belongs to the ground floor
         for i, o in enumerate(m.garden.get(kind) or []):
             if 'id' not in o or o['id'] in seen: continue
             seen.add(o['id'])
             thing = dict(id=o['id'], kind=kind, i=i, at=ids.middle(kind, o))
-            if kind == 'pools': thing.update(edge=o.get('edge', 300), rings=[m.outside.data['pools'][i]['water'][0][0]])
+            if kind == 'pools': thing.update(edge=o.get('edge', 300), rings=[water[i]])
             elif kind == 'areas':
                 thing['rings'] = [o.get('shape') or [[x, d] for x, d in box(*o['at']).exterior.coords[:-1]]]
                 thing['name'] = o.get('name') or outside.GROUNDS[o['type']][0].lower()
@@ -161,7 +176,7 @@ def things(m):
                 (x, d), (name, usual, _) = o['at'], outside.PLANTS[o['type']]
                 r = o.get('height', usual) * outside.SPREAD[o['type']]
                 thing.update(name=name.lower(), rings=[[[x - r, d - r], [x + r, d - r], [x + r, d + r], [x - r, d + r]]])
-            out[0].append(thing)
+            out[o.get('floor', 1) - 1 if kind == 'pools' else 0].append(thing)
     return dict(things=out) if seen else {}
 
 
@@ -185,7 +200,7 @@ def write(m, out, light=None, review=False):
     plan = json.dumps(whole(m), separators=(',', ':'))
     shapes = models.script(models.used(m.floors))
     version = hashlib.sha256(json.dumps([plan, words, shapes]).encode()).hexdigest()[:12]   # an approval belongs to exactly this plan, with its notes, the firm's name and the models
-    code = {'plan-data.js': f'const PLAN={plan};const REVIEW=' + (json.dumps(dict(version=version, **things(m))) if review else 'null') + ';',
+    code = {'plan-data.js': f'const PLAN={plan};const REVIEW=' + (json.dumps(dict(version=version, **things(m))) if review else 'null') + ';' + (f'const GROUND={json.dumps(ground(grounds(m.outside.data)))};' if getattr(m, 'outside', None) else ''),
             'light.js': light if light else 'const LIGHT=null;',
             'models.js': 'const MODELS=' + shapes + ';',
             **viewer_scripts()}

@@ -7,7 +7,7 @@ import math
 
 import numpy as np
 import shapely
-from shapely.geometry import LineString, box
+from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
 from ..model import CELL
@@ -113,3 +113,50 @@ def compose(floor, room, lens=None, at=None, look=None):
     s, t = np.unravel_index(np.argmax(score), score.shape)
     spot, turn = [float(spots[s][0]), float(spots[s][1])], float(turns[t][s])
     return spot, list(look) if look else [spot[0] + 1000 * math.cos(turn), spot[1] + 1000 * math.sin(turn)]
+
+
+def house(m, building, ground, high):
+    """Where one stands in the garden to photograph the whole house: (the point and the height of the camera, what it looks at, how far the lens is moved up)."""
+    o = m.outside.data
+    plot = Polygon(o['plot']); within, street = plot.buffer(-900), plot.buffer(9000, join_style='mitre')
+    over = max(1650, (o['fence']['height'] if o['fence'] else 0) + 1100)              # beyond the fence one looks over it, as from a ladder
+    wet = unary_union([Polygon(r[0]) for q in o['pools'] if q.get('level') is None for r in q['water']] + [building.buffer(1500)])
+    a, b, c, d = building.bounds
+    middle, half, corners = building.centroid, math.atan(SENSOR / 2 / 24) * .92, list(building.convex_hull.exterior.coords[:-1])
+    panes = [(k.at[0] + k.at[2], k.at[1] + k.at[3]) for f in m.floors for k in f.windows]
+    lit = math.hypot(m.sun[0], m.sun[2]) or 1              # the side that the sun is on
+    best = None
+    for turn in range(0, 360, 5):
+        t = math.radians(turn)
+        for far in range(4000, 40001, 1000):
+            p = Point(middle.x + math.cos(t) * far, middle.y + math.sin(t) * far)
+            if not street.contains(p) or wet.contains(p): continue
+            out = not within.contains(p)
+            if out and plot.contains(p): continue                               # too near the fence
+            eye = over if out else 1650
+            off = [(math.atan2(y - p.y, x - p.x) - math.atan2(middle.y - p.y, middle.x - p.x) + math.pi) % (2 * math.pi) - math.pi for x, y in corners]
+            wide, slant = max(map(abs, off)), abs(math.sin(2 * t))                # slant: a corner of the house shows more than a side does
+            sight = LineString([p, middle])
+            hidden = sum(max(0, 1 - sight.distance(Point(q['x'], q['d'])) / (q['h'] * .35)) for q in o['plants'] if q['h'] > 1200)
+            near = sum(1 for q in o['plants'] if math.dist((q['x'], q['d']), (p.x, p.y)) < q['h'] * .4)
+            pool = any(sight.intersects(Polygon(r[0])) for q in o['pools'] for r in q['water'])
+            glass = sum(1 for x, y in panes if not LineString([p, (x / 2, y / 2)]).interpolate(-250).within(building)) / max(1, len(panes))
+            tall = math.atan((high - ground - eye) / max(500, building.distance(p))) - math.radians(29)      # the roof has to be in the picture too
+            sun = (math.cos(t) * m.sun[0] + math.sin(t) * m.sun[2]) / lit
+            score = -4 * max(0, wide - half) - .5 * max(0, half * .75 - wide) + .35 * slant - .6 * hidden - .8 * near + .25 * pool + .8 * glass + .3 * sun - 4 * max(0, tall) - .8 * out
+            if best is None or score > best[0]: best = score, (p.x, p.y, ground + eye), (middle.x, middle.y), round(min(.13, max(.05, (high - ground - eye) / building.distance(p) * 24 / SENSOR - .25)), 3)
+    if best is None:                                       # no garden to stand in: from beside the plot
+        best = 0, (c + (c - a) * .6, d + (d - b) * .8 + 6000, ground + 1650), (middle.x, middle.y), .05
+    return best[1:]
+
+
+def above(m, building, ground, high):
+    """From the air, with the whole plot in the picture: (the point and the height, what it looks at, how far the camera tilts). It comes from the side where the pools and the terrace are."""
+    a, b, c, d = Polygon(m.outside.data['plot']).bounds
+    x, y = (a + c) / 2, (b + d) / 2
+    stops, called = m.outside.places, {q['name'] for q in m.outside.data['pools']}
+    seen = [q['pin'] for q in stops if q['name'] in called] or [q['pin'] for q in stops] or [(x, y + 1)]
+    way = math.atan2(sum(p[1] for p in seen) / len(seen) - building.centroid.y, sum(p[0] for p in seen) / len(seen) - building.centroid.x)
+    way = math.radians(round((math.degrees(way) - 45) / 90) * 90 + 45)             # over a corner of the plot
+    far, down = math.hypot(c - a, d - b) * 1.02 + high, math.radians(38)
+    return (x + math.cos(way) * far * math.cos(down), y + math.sin(way) * far * math.cos(down), ground + far * math.sin(down)), (x, y), -down

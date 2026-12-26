@@ -17,11 +17,14 @@ VERSIONS = {
     4: 'outside: the roof, the garden and pools',
     5: 'ids for stairs, ceiling lights, floors and pools',
     6: 'ids for lifts, columns, window surrounds, cladding, railings, wall finishes, services, dimensions and notes, and in the garden for areas, plants and gates',
+    7: 'dormers and windows in a sloped roof, with ids, and pools that stand on a floor',
 }
 SCHEMA = max(VERSIONS)
 NAMES = dict(walls='wall', doors='door', windows='window', partitions='partition', items='item', rooms='room', stairs='stair', fittings='fitting', lifts='lift', columns='column', hoods='hood', cladding='cladding',
-             railings='railing', wall_finishes='wall finish', services='service', dimensions='dimension', labels='label', floors='floor', pools='pool', areas='area', plants='plant', gates='gate')
-KINDS = tuple(NAMES)[:-5]                                  # the lists of a floor whose entries can have an id. The floors themselves can too, and four lists of the garden
+             railings='railing', wall_finishes='wall finish', services='service', dimensions='dimension', labels='label', floors='floor', pools='pool', areas='area', plants='plant', gates='gate',
+             dormers='dormer', skylights='roof window')
+KINDS = tuple(NAMES)[:-7]                                  # the lists of a floor whose entries can have an id. The floors themselves can too, and those of the garden and the roof
+OUTSIDE = dict(pools=('', 'pools'), areas=('', 'areas'), plants=('', 'plants'), gates=('fence', 'gates'), dormers=('roof', 'dormers'), skylights=('roof', 'windows'))    # where these are under outside
 LISTS = dict(walls='at', columns='at', cladding='shape')   # entries that are a list of numbers or points. With an id, the list goes under this word
 ID = re.compile(r'[a-z0-9][a-z0-9_-]{0,39}')
 
@@ -50,10 +53,10 @@ def bare(kind, o):
 
 
 def garden(raw):
-    """The lists of the garden whose entries can have an id: (kind, what holds the list)."""
+    """The lists of the garden and the roof whose entries can have an id: (kind, what holds the list, its name there)."""
     o = raw.get('outside') if isinstance(raw, dict) else None
-    if not isinstance(o, dict): return []
-    return [*((kind, o) for kind in ('pools', 'areas', 'plants') if isinstance(o.get(kind), list)), *([('gates', o['fence'])] if isinstance(o.get('fence'), dict) and isinstance(o['fence'].get('gates'), list) else [])]
+    held = [(kind, o.get(part) if part and isinstance(o, dict) else o, key) for kind, (part, key) in OUTSIDE.items()]
+    return [q for q in held if isinstance(q[1], dict) and isinstance(q[1].get(q[2]), list)]
 
 
 def lists(raw):
@@ -62,7 +65,7 @@ def lists(raw):
     out = []
     for f, level in enumerate([raw] if floors is None else floors):
         if isinstance(level, dict): out += [(kind, level.get(kind), level.get('name') or f'floor {f + 1}' if floors else '') for kind in KINDS]
-    out += [('floors', floors, ''), *((kind, o[kind], '') for kind, o in garden(raw))]
+    out += [('floors', floors, ''), *((kind, o[key], '') for kind, o, key in garden(raw))]
     return [q for q in out if isinstance(q[1], list)]
 
 
@@ -120,9 +123,9 @@ def plain(raw):
     out = level({k: v for k, v in raw.items() if k != 'schema'})
     if isinstance(raw.get('floors'), list):
         out['floors'] = [level({k: v for k, v in f.items() if k != 'id'}) if isinstance(f, dict) else f for f in raw['floors']]
-    for kind, holder in garden(raw):
-        without = {**(out['outside']['fence'] if kind == 'gates' else out['outside']), kind: [bare(kind, o) for o in holder[kind]]}
-        out['outside'] = {**out['outside'], 'fence': without} if kind == 'gates' else without
+    for kind, holder, key in garden(raw):
+        part, them = OUTSIDE[kind][0], {key: [bare(kind, o) for o in holder[key]]}
+        out['outside'] = {**out['outside'], **({part: {**out['outside'][part], **them}} if part else them)}
     if isinstance(raw.get('design_options'), dict):
         options = dict(raw['design_options'])
         if isinstance(options.get('alternatives'), list):
