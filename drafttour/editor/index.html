@@ -1245,6 +1245,8 @@ main #rail button{width:100%}
 <label id="ouLevelRow">Raised by (mm)<input id="ouLevel" data-name="How far the ground is raised" type="number" data-mm step="50" placeholder="0"></label>
 <label id="ouStoneRow">Stone<input id="ouStone" type="color"></label>
 <label id="ouNameRow">Name<input id="ouName" maxlength="60"></label>
+<label id="ouBedPlantRow">What grows here<input id="ouBedPlant" maxlength="60" list="ouBedSpecies" placeholder="Optional: for the garden schedule"></label><datalist id="ouBedSpecies"></datalist>
+<label id="ouSpacingRow">Plants apart (mm)<input id="ouSpacing" data-name="How far apart the plants are" type="number" data-mm step="50"></label>
 <label id="ouDepthRow">Depth (mm)<input id="ouDepth" data-name="The depth" type="number" data-mm step="50"></label>
 <label id="ouShallowRow">Shallow end (mm)<input id="ouShallow" data-name="The shallow end" type="number" data-mm step="50"></label>
 <label id="ouHighRow">Height (mm)<input id="ouHigh" data-name="The height" type="number" data-mm step="100"></label>
@@ -1258,6 +1260,8 @@ main #rail button{width:100%}
 <label>Plants and flowers<select id="ouPlanting"></select></label>
 <label>Fence<select id="ouFence"></select></label>
 <label id="ouFenceHighRow">Fence height (mm)<input id="ouFenceHigh" data-name="The fence" type="number" data-mm step="50"></label>
+<label id="ouHedgePlantRow">Hedge plant<input id="ouHedgePlant" maxlength="60" list="ouHedgeSpecies" placeholder="Optional: for the garden schedule"></label><datalist id="ouHedgeSpecies"></datalist>
+<label id="ouHedgeSpacingRow">Hedge plants apart (mm)<input id="ouHedgeSpacing" data-name="How far apart the hedge plants are" type="number" data-mm step="50"></label>
 </div>
 <h3>Roof</h3>
 <div class="ouGrid">
