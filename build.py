@@ -2,7 +2,7 @@
 """Build a floor plan project.
 
   .venv/bin/python build.py acme-house           build the plan.yaml of the project acme-house
-  .venv/bin/python build.py acme-house --bake    also work out the realistic light in Blender (a few minutes)
+  .venv/bin/python build.py acme-house --bake    also work out the realistic light (a few minutes)
   .venv/bin/python build.py acme-house --check   also test the finished tour in a browser
   .venv/bin/python build.py acme-house --vr      show the built tour on a VR headset in the same Wi-Fi
   .venv/bin/python build.py --studio             choose, start and edit projects in the browser
@@ -35,7 +35,7 @@ def main():
     ap.add_argument('--crop', metavar='L,T,R,B', help='with --pdf: read only this part, in percent of the page from its top left corner, such as 5,5,70,95')
     ap.add_argument('--units', choices=list(dxf.UNITS), help='with --dxf: the unit it was drawn in, if it is guessed wrong')
     ap.add_argument('--layer', metavar='NAME=KIND', action='append', default=[], help='with --dxf or --pdf: what a layer or block holds: ' + ', '.join(dxf.KINDS) + '. Can be repeated')
-    ap.add_argument('--bake', action='store_true', help='work out the realistic light in Blender')
+    ap.add_argument('--bake', action='store_true', help='work out the realistic light, in Blender or with its renderer Cycles alone where that is there')
     ap.add_argument('--samples', type=int, default=256, help='bake quality: 64 is a quick look, 256 is normal. Walls, floors and ceilings take a quarter of it, furniture twice as many')
     ap.add_argument('--render', action='store_true', help='render perspective PNGs from room viewpoints')
     ap.add_argument('--panorama', action='store_true', help='render full 360 degree JPEGs and an offline viewer')

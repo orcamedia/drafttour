@@ -360,7 +360,7 @@ class Studio:
         return dict(missing=bake.missing(), light='day' if bake.no_night(m, state) else 'ready' if state else 'old' if (self.project / 'light').is_dir() else 'none')
 
     def make_light(self, body):
-        """Work out the realistic light of the saved plan in Blender."""
+        """Work out the realistic light of the saved plan."""
         self.allow('light')
         job = json.loads(body)
         samples = {'quick': 64, 'normal': 256}[job['quality']]
