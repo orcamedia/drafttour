@@ -25,8 +25,9 @@ VERSIONS = {
     12: 'wood and stone for furniture',
     13: 'lights in the garden and in a pool',
     14: 'wood and stone for cabinets and worktops',
-    15: 'wood and stone for cabinets with round ends',
-    16: 'wood, stone and colours for doors',
+    15: 'the names of plants',
+    16: 'wood and stone for cabinets with round ends',
+    17: 'wood, stone and colours for doors',
 }
 SCHEMA = max(VERSIONS)
 NAMES = dict(walls='wall', doors='door', windows='window', partitions='partition', items='item', rooms='room', stairs='stair', fittings='fitting', lifts='lift', columns='column', hoods='hood', cladding='cladding',

@@ -32,6 +32,7 @@ To never download, set DRAFTTOUR_OFF=download.
 import functools
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -315,11 +316,15 @@ def offered(again=False):
 
 def _more(m):
     """What a list says of a lamp, and of a sofa with a long seat: its light in watts, how far above its foot the light leaves (mm),
-    and the side of that seat. As in library/models.json. What is not right is left out."""
+    and the side of that seat, and where a parasol or a pergola stands on the ground, as [x, z, radius] from its middle (mm).
+    As in library/models.json. What is not right is left out."""
     number = lambda key, most: {key: m[key]} if type(m.get(key)) in (int, float) and 0 < m[key] <= most else {}
     lamp = number('lampWatts', 200)
     if lamp and not m.get('hangs'): lamp |= number('lampAt', m['size'][1]) or dict(lampAt=round(m['size'][1] * .6))       # one that stands, and does not say where its bulb is
-    return dict(lamp, **({'long': m['long']} if m.get('long') in ('left', 'right') else {}))
+    posts = m.get('posts')
+    right = isinstance(posts, list) and 0 < len(posts) <= 12 and all(isinstance(p, list) and len(p) == 3 and all(type(v) in (int, float) and math.isfinite(v) for v in p) and
+                                                                    abs(p[0]) <= m['size'][0] / 2 and abs(p[1]) <= m['size'][2] / 2 and 0 < p[2] <= max(m['size'][0], m['size'][2]) / 2 for p in posts)
+    return dict(lamp, **({'posts': posts} if right else {}), **({'long': m['long']} if m.get('long') in ('left', 'right') else {}))
 
 
 def _checked(raw):
@@ -587,7 +592,7 @@ def card(name):
     if not known:
         return None
     collection, key = named(name)
-    return dict({f: known[f] for f in ('name', 'group', 'size', 'triangles', 'hangs', 'rests', 'lampWatts', 'lampAt', 'long') if f in known}, type=known['type'] if known['type'] in SYMBOLS else 'box',
+    return dict({f: known[f] for f in ('name', 'group', 'size', 'triangles', 'hangs', 'rests', 'lampWatts', 'lampAt', 'long', 'posts') if f in known}, type=known['type'] if known['type'] in SYMBOLS else 'box',
                 style=title(collection), collection=collection, picture=(folder() / collection / 'pictures' / f'{key}.webp').is_file())
 
 

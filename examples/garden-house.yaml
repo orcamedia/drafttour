@@ -83,11 +83,12 @@ outside:
     - {at: [7600, 11600, 16000, 16200], form: kidney, light: true, depth: 1800, shallow: 1000, deep: right}
   fence: {type: hedge, height: 1500, gates: [{at: [8500, -7000], width: 1600}, {at: [17600, -7000], width: 5000}]}
   plants:
-    - {type: tree, at: [-2500, 14500]}
-    - {type: tree, at: [18500, 5500], height: 6500}
-    - {type: palm, at: [18200, 13000]}
-    - {type: palm, at: [6200, 16800], height: 5000}
-    - {type: pine, at: [-3000, 3000]}
+    # a name goes into the garden schedule, with the botanical one in brackets
+    - {type: tree, at: [-2500, 14500], name: Olive (Olea europaea)}
+    - {type: tree, at: [18500, 5500], height: 6500, name: Mango (Mangifera indica)}
+    - {type: palm, at: [18200, 13000], name: Date palm (Phoenix dactylifera)}
+    - {type: palm, at: [6200, 16800], height: 5000, name: Date palm (Phoenix dactylifera)}
+    - {type: pine, at: [-3000, 3000], name: Stone pine (Pinus pinea)}
     - {type: shrub, at: [14600, 6700], height: 800}
   lights:                            # they shine at night: press the moon in the tour
     - {type: spot, at: [-1800, 15200]}

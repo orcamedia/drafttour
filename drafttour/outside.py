@@ -21,7 +21,7 @@ KEYS = dict(
     outside='name roof walls plot ground ground_color drop areas pools fence plants planting lights',
     roof='type pitch overhang thickness ridge rise parapet color underside dormers windows', dormer='at width height type id', skylight='at width length id',
     area='type at shape name color id', pool='at shape form waist depth shallow deep edge name color floor light id',
-    fence='type height color gates', gate='at width id', plant='type at height id', light='type at height id', walls='kind color scale rotation image')
+    fence='type height color gates', gate='at width id', plant='type at height name id', light='type at height id', walls='kind color scale rotation image')
 ROOFS = {'flat': 'Flat', 'gable': 'Gable', 'hip': 'Hip', 'shed': 'One slope', 'none': 'No roof'}
 # ground and areas: name, colour, how rough
 GROUNDS = {'grass': ('Grass', '#7f9a55'), 'paving': ('Paving', '#c9c2b4'), 'decking': ('Decking', '#a67c52'), 'gravel': ('Gravel', '#b9ae9c'),
@@ -30,6 +30,12 @@ FORMS = {'rectangle': 'Rectangle', 'oval': 'Oval', 'kidney': 'Kidney'}
 FENCES = {'timber': ('Timber', 1800, '#8a6746', 60), 'wall': ('Wall', 1800, '#e4ddd0', 150), 'bars': ('Upright bars', 1200, '#2b2a28', 50),
           'hedge': ('Hedge', 1500, '#55703c', 500)}         # name, usual height, colour, thickness
 PLANTS = {'tree': ('Tree', 5500, 140), 'pine': ('Pine', 7000, 140), 'palm': ('Palm', 6000, 150), 'shrub': ('Shrub', 1000, 350)}    # name, usual height, half of what one cannot walk through
+# Names to choose from in the editor. A plan can have any other. The botanical name stands in brackets, and has a column of its own in the garden schedule
+SPECIES = dict(
+    tree=['Breadfruit (Artocarpus altilis)', 'Flame tree (Delonix regia)', 'Frangipani (Plumeria rubra)', 'Japanese maple (Acer palmatum)', 'Magnolia (Magnolia grandiflora)', 'Mango (Mangifera indica)', 'Olive (Olea europaea)', 'Silver birch (Betula pendula)'],
+    pine=['Norfolk Island pine (Araucaria heterophylla)', 'Norway spruce (Picea abies)', 'Scots pine (Pinus sylvestris)', 'Stone pine (Pinus pinea)'],
+    palm=['Areca palm (Dypsis lutescens)', 'California fan palm (Washingtonia filifera)', 'Coconut palm (Cocos nucifera)', 'Date palm (Phoenix dactylifera)', 'Royal palm (Roystonea regia)'],
+    shrub=['Beach naupaka (Scaevola taccada)', 'Bougainvillea (Bougainvillea glabra)', 'Box (Buxus sempervirens)', 'Hibiscus (Hibiscus rosa-sinensis)', 'Hydrangea (Hydrangea macrophylla)', 'Ixora (Ixora coccinea)', 'Lavender (Lavandula angustifolia)', 'Oleander (Nerium oleander)'])
 LIGHTS = {'path': ('Path light', 700, 90), 'spot': ('Spotlight', 250, 80)}      # name, usual height, half of what one cannot walk through. A spotlight shines up into the plant beside it
 PLANTING = {'simple': 'Simple', 'realistic': 'Realistic'}  # how the tour draws the plants, the flowerbeds and a hedge
 DORMERS = {'gable': 'Gable', 'flat': 'Flat'}
@@ -462,6 +468,7 @@ def read(o, m):
 
     # the fence, along the plot where the building does not stand
     fence, stuck = None, []
+    lists = dict(gates=[], plants=[])                       # what only the garden schedule asks for. The tour stays as it is
     if o.get('fence') is not None:
         q = o['fence']
         if isinstance(q, str): q = dict(type=q)
@@ -477,6 +484,7 @@ def read(o, m):
                 if plot.exterior.distance(Point(k['at'])) > 1000: bad.append(f'{w}: it is more than a metre from the edge of the plot'); continue
                 near = plot.exterior.interpolate(plot.exterior.project(Point(k['at'])))
                 way = way.difference(near.buffer(k.get('width', 1200) / 2))
+                lists['gates'].append(k.get('width', 1200))
             thick = FENCES[kind][3]
             lines = [[[round(x, 1), round(y, 1)] for x, y in g.coords] for g in getattr(way, 'geoms', [way]) if g.length > 200]
             if len(lines) > 1 and lines[0][0] == lines[-1][-1]: lines[0] = lines.pop() + lines[0][1:]     # the ring starts at a corner, not at an opening
@@ -494,6 +502,7 @@ def read(o, m):
         if any(k.contains(p) for k in wet): bad.append(f'{w}: it stands in a pool'); continue
         h = q.get('height', PLANTS[q['type']][1])
         plants.append(dict(type=q['type'], x=q['at'][0], d=q['at'][1], h=h))
+        lists['plants'].append(q.get('name'))
         stuck.append(p.buffer(PLANTS[q['type']][2] * (h / PLANTS[q['type']][1] if q['type'] == 'shrub' else 1)))
     lights = []
     for i, q in enumerate(o.get('lights') or []):
@@ -583,7 +592,7 @@ def read(o, m):
         cover['base'] += top.elevation; cover['top'] += top.elevation
         for k in ('shape', 'high'): cover.pop(k)
     opened = [rings(union([Polygon(), *(r.U for r in f.rooms if r.outdoor)])) for f in m.floors]     # walls look out on a terrace as they do on the garden
-    return NS(warnings=['outside: ' + w for w in warn], places=places, reached=bool((seen & away).any()),
+    return NS(warnings=['outside: ' + w for w in warn], places=places, lists=lists, reached=bool((seen & away).any()),
               data=dict(name=called[0], drop=drop, plot=rings(plot)[0][0], bounds=[round(v) for v in plot.bounds], ground=dict(type=base, color=o.get('ground_color', GROUNDS[base][1]), polys=rings(plot.difference(taken))),
                         areas=laid[::-1], pools=pools + [k for k, _ in inside], roof=cover, walls=walls, bands=bands, steps=steps, fence=fence, plants=plants, planting=o.get('planting', 'simple'), lights=lights, flowers=scatter(bed), open=opened, grid=grid, places=places,
                         top=max(f.elevation + f.ceiling for f in m.floors)))
