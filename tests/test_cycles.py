@@ -85,7 +85,7 @@ class Cycles(unittest.TestCase):
         """Every node, shader, picture and mesh that the scene names is in it."""
         maps = dict(colour='a.png', height='b.png', rough='c.png')
         materials = [surface(kind) for kind in ('lamp', 'glass', 'tinted', 'water', 'sheer', 'paint')] + [
-            surface('oak', maps=maps, box=True, wander=.1, holes=.5), surface('sofa', maps=dict(colour='a.png', normal='d.png', shine='e.png'), sheen=.3, metal=1, tall=2)]
+            surface('oak', maps=maps, box=True, wander=.1, holes=.5), surface('leaf', maps=dict(colour='a.png'), holes=.4), surface('sofa', maps=dict(colour='a.png', normal='d.png', shine='e.png'), sheen=.3, metal=1, tall=2)]
         with tempfile.TemporaryDirectory() as d:
             folder = Path(d)
             triangles(*range(len(materials))).tofile(folder / 'vertices.bin')
@@ -100,6 +100,7 @@ class Cycles(unittest.TestCase):
                 self.assertEqual(len({to for _, to in ends}), len(ends))       # nothing gets two values
             self.assertLessEqual({s.get('shader') for s in tree.iter('state')}, set(shaders))
             self.assertIn('ground', [s.get('shader') for s in tree.iter('state')])
+            self.assertEqual(len(list(shaders['m7'].iter('translucent_bsdf'))), 1)  # light shines through a leaf
             self.assertTrue((folder / tree.find('background/environment_texture').get('filename')).is_file())
             self.assertEqual({t.get('filename') for t in tree.iter('image_texture')}, {'a.png', 'b.png', 'c.png', 'd.png', 'e.png'})
             self.assertEqual({t.get('light_type') for t in tree.iter('light')}, {'area', 'sun'})

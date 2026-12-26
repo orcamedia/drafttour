@@ -135,6 +135,12 @@ def material(i, o):
     elif 'height' in maps:                                            # of a finish: its joints, threads and pores, as deep as they are
         bump = new('ShaderNodeBump'); bump.inputs['Strength'].default_value = 1; bump.inputs['Distance'].default_value = o['relief']
         link(tex('height', smooth=True).outputs[0], bump.inputs['Height']); link(bump.outputs[0], p.inputs['Normal'])
+    if kind == 'leaf':                                                # light shines through to its other side. Where the picture has nothing, it has nothing either
+        clear, through, both, all_ = new('ShaderNodeBsdfTransparent'), new('ShaderNodeBsdfTranslucent'), new('ShaderNodeMixShader'), new('ShaderNodeMixShader')
+        t.links.remove(p.inputs['Alpha'].links[0]); link(tone, through.inputs[0]); both.inputs[0].default_value = .4
+        link(p.outputs[0], both.inputs[1]); link(through.outputs[0], both.inputs[2]); link(cut.outputs[0], all_.inputs[0]); link(clear.outputs[0], all_.inputs[1]); link(both.outputs[0], all_.inputs[2])
+        link(all_.outputs[0], out.inputs[0])
+        return m
     link(p.outputs[0], out.inputs[0])
     return m
 

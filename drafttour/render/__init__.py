@@ -127,9 +127,12 @@ def surfaces(folder, m):
     scene = json.loads((folder/'surfaces.json').read_text(encoding='utf-8'))
     settings = LIGHT_DEFAULTS | m.lighting
     materials = []
+    photos = web.ground({q['photo'] for q in scene['materials'] if q.get('photo')})
     for material in scene['materials']:
         kind = material.get('kind')
         rgb = np.array(list(bytes.fromhex(material['color'][1:]))) / 255
+        if photo := photos.get(material.get('photo')):      # it says how much lighter or darker each spot is than the colour, as in the tour
+            material |= dict(image=photo['map'], scale=photo['size'], gain=[float(c) * photo['gain'] for c in material.get('gain') or rgb**2.2])
         if kind == 'lamp':
             if settings['lamps']:
                 rgb = np.array([1., .82, .5])
@@ -145,7 +148,8 @@ def surfaces(folder, m):
 
 
 def write_job(folder, m):
-    """The scene for trace.cpp, as plain numbers, with the colour of every material that has a picture in <number>.rgba."""
+    """The scene for trace.cpp, as plain numbers, with the colour of every material that has a picture in <number>.rgba,
+    or in that of the first one with the same picture."""
     lights, settings, materials, described = surfaces(folder, m)
     warmth = settings['warmth']
     solar = np.array([1, 1-.45*warmth, 1-.8*warmth]) * settings['direct'] * 13/math.pi
@@ -153,13 +157,17 @@ def write_job(folder, m):
     with (folder/'job.txt').open('w', encoding='utf-8') as file:
         def row(*fields):
             print(*fields, file=file)
+        first = {}
         row(*m.sun, *solar, *sky, .002+.02*settings['softness'], 6*settings['lamps'], len(materials))
         for i, (o, said) in enumerate(zip(materials, described)):
             # a part of a model has no measure for a pattern here: it keeps its plain colour, or its own picture
-            image = _opened(said['image'], 'RGBA') if o['own'] else None if said.get('model') else pattern(o['kind'])
-            if image:
+            key = said['image'] if o['own'] else i
+            if key not in first:
+                first[key] = i, _opened(said['image'], 'RGBA') if o['own'] else None if said.get('model') else pattern(o['kind'])
+            there, image = first[key]
+            if image and there == i:
                 (folder/f'{i}.rgba').write_bytes(image.tobytes())
-            row(*o['color'], o['rough'], o['metal'], o['holes'], o['scale'], o['cos'], o['sin'], {'glass': 1, 'lamp': 2, 'sheer': 3, 'tinted': 4, 'water': 4}.get(o['kind'], 0), *(image.size if image else (0, 0)))
+            row(*o['color'], o['rough'], o['metal'], o['holes'], o['scale'], o['cos'], o['sin'], {'glass': 1, 'lamp': 2, 'sheer': 3, 'tinted': 4, 'water': 4, 'leaf': 5}.get(o['kind'], 0), *(image.size if image else (0, 0)), there)
         row(len(lights))
         for lamp in lights:
             direction = np.array(lamp['dir'], float)

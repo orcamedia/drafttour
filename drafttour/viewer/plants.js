@@ -8,7 +8,7 @@ function growPlants(T, O, G, lot) {
   let seed = 77; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, some = (a, b) => a + (b - a) * rnd(), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const mix = (a, b, k) => a.map((v, i) => v + b[i] * k), unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], wild = () => [some(-1, 1), some(-1, 1), some(-1, 1)];
   const linear = c => new T.Color(c).toArray();
-  // four corners, seen from both sides in the same light, so that no leaf turns black when it faces away. n and c: for all four, or for the lower and the upper two
+  // four corners, seen from both sides in the same light, so that no leaf turns black when it faces away: the first six corners from the front, the other six from the back (the pictures and the 3D file leave those out). n and c: for all four, or for the lower and the upper two
   const quad = (p, uv, n, c) => { for (const i of [0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2]) { Q.P.push(...p[i]); Q.U.push(...uv[i]); Q.N.push(...n); Q.C.push(...(c[0].length ? c[i > 1 ? 1 : 0] : c)); } };
   const cell = name => { const [a, b, c, d] = SHEET[name].map(v => v / 1024); return [a, 1 - d, c, 1 - b]; };
   // a card that starts at foot and goes along way. bare: how much of its stem is left out

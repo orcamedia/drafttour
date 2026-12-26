@@ -95,15 +95,21 @@ for (const [level, floor] of floors.entries()) {
 }
 // What lies around the building, and the land beyond its plot as far as one can see
 if (around) {
-  const {parts, mats} = buildOutside(T, around), ids = {}, green = {leaves:1, needles:1, fronds:1};
+  const {parts, mats} = buildOutside(T, around, around.planting === 'realistic'), ids = {}, green = {leaves:1, needles:1, fronds:1};
   mats.outerwall = {...mats.outerwall, c:face};
   const id = name => ids[name] ??= (() => { const d = mats[name], f = name === 'outerwall' && around.walls;
     if (d.t && f) delete d.t;
+    if (d.t === 'hedge') return materials.push({color:d.c, photo:'hedge', kind:'plain', r:d.r}) - 1;
     return materials.push(f ? {color:f.color, kind:f.kind, scale:f.scale, rotation:f.rotation, image:f.image}
       : {color:green[name] ? '#'+new T.Color(d.c).lerp(new T.Color('#b9cf8a'),.3).getHexString() : d.c, kind:/^water/.test(name) ? 'water' : name === 'outerwall' ? 'plaster' : name === 'fence' && d.t === 'planks' ? 'grain' : d.t || (green[name] ? 'leafy' : 'plain'), r:d.r, box:green[name]}) - 1; })();
+  // Realistic plants have a colour in every corner. Here a material has one, so near shades go together. In real light leaves shade each other, so they are lighter than in the tour. photo: a picture of viewer/ground, which __init__.py adds
+  const shades = new Map(), shade = (name, c) => { const near = c.map(v => Math.round(Math.sqrt(Math.max(0, v)) * 14)), key = name+near; if (!shades.has(key)) { const d = mats[name];
+    shades.set(key, materials.push({color:'#ffffff', gain:near.map(v => (v / 14) ** 2 * (d.cut ? 1.6 : 1)), photo:d.t, kind:d.cut ? 'leaf' : 'plain', r:d.r, holes:d.cut}) - 1); } return shades.get(key); };
   const put = (n, p, u, v, i) => { if (offset === buffer.length) flush(); buffer.set([...p, ...n, u, v, i], offset); offset += 9; };
-  for (const {mat, geo} of parts) { const {position:p, normal:n, uv} = geo.attributes, i = id(mat);
-    for (let k=0;k<p.count;k++) put([n.getX(k),n.getY(k),n.getZ(k)], [p.getX(k),p.getY(k),p.getZ(k)], uv.getX(k), -uv.getY(k), i); }
+  for (const {mat, geo} of parts) { const {position:p, normal:n, uv, color:c} = geo.attributes, tint = mats[mat].tint, once = mats[mat].cut; let i = tint ? 0 : id(mat);
+    for (let k=0;k<p.count;k++) { if (once && k%12 > 5) continue;                                                        // a leaf is there once: a renderer sees both its sides
+      if (tint && k%3 === 0) i = shade(mat, [0,1,2].map(j => (c.array[k*3+j] + c.array[k*3+3+j] + c.array[k*3+6+j]) / 3));
+      put([n.getX(k),n.getY(k),n.getZ(k)], [p.getX(k),p.getY(k),p.getZ(k)], uv.getX(k), -uv.getY(k), i); } }
   const at = ([x,d]) => new T.Vector2(x/1000,d/1000), [a,b,c,d] = around.bounds, far = 1500e3, y = -around.drop/1000 - .01;
   const edge = [[a-far,b-far],[c+far,b-far],[c+far,d+far],[a-far,d+far]].map(at), hole = around.plot.map(at), all = edge.concat(hole), land = materials.push({color:'#93a878', kind:'land', r:.95}) - 1;
   for (const f of T.ShapeUtils.triangulateShape(edge,[hole])) for (const i of f) put([0,1,0], [all[i].x,y,all[i].y], all[i].x, all[i].y, land);
