@@ -47,11 +47,11 @@ items:
   - {type: chair, at: [12200, 8300], face: up, model: garden/rope_dining_chair}
   - {type: chair, at: [10200, 7600], face: right, model: garden/rope_dining_chair}
   - {type: chair, at: [12800, 7600], face: left, model: garden/rope_dining_chair}
-  - {type: decor, at: [11500, 8025], face: up, model: garden/side_arm_parasol}
-  - {type: bench, at: [12900, 10000], face: down, model: garden/teak_sun_lounger}
-  - {type: coffee_table, at: [13700, 9700], model: garden/teak_side_table}
-  - {type: bench, at: [14500, 10000], face: down, model: garden/teak_sun_lounger}
-  - {type: decor, at: [13700, 9250], model: garden/square_parasol}
+  - {type: decor, at: [11500, 7825], face: up, model: garden/side_arm_parasol}
+  - {type: bench, at: [12900, 10500], face: down, model: garden/teak_sun_lounger}
+  - {type: coffee_table, at: [13700, 10200], model: garden/teak_side_table}
+  - {type: bench, at: [14500, 10500], face: down, model: garden/teak_sun_lounger}
+  - {type: decor, at: [13700, 9750], model: garden/square_parasol}
   - {type: bench, at: [17300, 9000], face: right, model: garden/teak_garden_bench}
 rooms:
   - {name: Living room, rects: [[200, 200, 9400, 5800], [200, 5800, 6800, 5900]], stand: [6200, 3000], look: [2600, 3600]}
@@ -61,7 +61,7 @@ rooms:
 
 outside:
   name: Garden
-  drop: 200                          # the ground lies this far under the floor
+  drop: 450                          # the ground lies this far under the floor
   roof:
     type: gable
     pitch: 32
@@ -74,13 +74,19 @@ outside:
   ground: grass
   planting: realistic                # real leaves, bark and flowers. simple is lighter
   areas:
-    - {type: paving, at: [7000, 6000, 15500, 9000], name: Terrace}
+    # level: how high it lies over the rest of the garden. The terrace is as high as the floor, and the deck one step up from the lawn
+    - {type: paving, at: [7000, 6000, 15500, 9500], level: 450, name: Terrace}
     - {type: paving, at: [7800, -7000, 9200, 0]}
     - {type: concrete, at: [14800, -7000, 20400, 1000], name: Drive}
-    - {type: decking, shape: [[7600, 9000], [15500, 9000], [15500, 11000], [7600, 11000]]}
-    - {type: flowerbed, at: [600, -1500, 7000, -500]}
+    - {type: decking, shape: [[7600, 9500], [15500, 9500], [15500, 11500], [7600, 11500]], level: 150}
+    - {type: flowerbed, at: [600, -1500, 7000, -500], level: 300}
+  steps:                             # up: the side they lead up to. How many there are follows from the height
+    - {at: [8000, 9500, 11000, 9850], up: up}
+    - {at: [7800, -900, 9200, 0], up: down}
+  low_walls:                         # to sit on, or to hold the ground beside them
+    - {at: [15500, 6000, 15800, 9500], height: 450}
   pools:
-    - {at: [7600, 11600, 16000, 16200], form: kidney, light: true, depth: 1800, shallow: 1000, deep: right}
+    - {at: [7600, 12100, 16000, 16700], form: kidney, light: true, depth: 1800, shallow: 1000, deep: right}
   fence: {type: hedge, height: 1500, gates: [{at: [8500, -7000], width: 1600}, {at: [17600, -7000], width: 5000}]}
   plants:
     # a name goes into the garden schedule, with the botanical one in brackets

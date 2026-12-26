@@ -1,9 +1,10 @@
 """The garden schedule: what to order for the garden, as A3 sheets and as a spreadsheet. The plants and the lights with their number and
-height, how much there is of each ground, the fence with its gates, and the pools with their water.
+height, how much there is of each ground, the walls that hold raised ground with the steps up to it, the fence with its gates, and the pools with their water.
 
 Plants of the same name, kind and height share a mark, P1, P2 and so on, and so do lights, L1, L2. The site plan has the same marks.
 """
 import csv
+import math
 import re
 
 from matplotlib.patches import Rectangle
@@ -14,13 +15,14 @@ from .model import ft_in
 from .schedule import BAND, IMP, INK, MUTED, RULE, SQFT, plain
 
 STEP, HEAD, TOP, LOW = 9, 21, 246, 44                       # how high a row is and the head of a list, and where a sheet starts and ends, in mm
-HEADS = {'plants': 'PLANTS', 'lights': 'LIGHTS', 'ground': 'GROUND', 'fence': 'FENCE AND GATES', 'pools': 'POOLS'}
+HEADS = {'plants': 'PLANTS', 'lights': 'LIGHTS', 'ground': 'GROUND', 'stone': 'RETAINING WALLS, STEPS AND LOW WALLS', 'fence': 'FENCE AND GATES', 'pools': 'POOLS'}
 # key, x, align, heading. Those that end in _ft are in blue, as on the other sheets
 COLUMNS = {
     'plants': [('mark', 20, 'left', 'MARK'), ('name', 40, 'left', 'PLANT'), ('botanical', 142, 'left', 'BOTANICAL NAME'), ('kind', 246, 'left', 'KIND'), ('height', 316, 'right', 'HEIGHT, MM'), ('height_ft', 352, 'right', 'FT  IN'), ('count', 400, 'right', 'NUMBER')],
     'lights': [('mark', 20, 'left', 'MARK'), ('name', 40, 'left', 'LIGHT'), ('height', 316, 'right', 'HEIGHT, MM'), ('height_ft', 352, 'right', 'FT  IN'), ('count', 400, 'right', 'NUMBER')],
     'ground': [('color', 20, 'left', ''), ('name', 40, 'left', 'GROUND'), ('place', 142, 'left', 'PLACE'), ('area', 352, 'right', 'AREA, SQ M'), ('area_ft', 400, 'right', 'SQ FT')],
     'fence': [('name', 40, 'left', 'FENCE'), ('height', 246, 'right', 'HEIGHT, MM'), ('width', 282, 'right', 'WIDTH, MM'), ('length', 316, 'right', 'LENGTH, M'), ('length_ft', 352, 'right', 'FT  IN'), ('count', 400, 'right', 'NUMBER')],
+    'stone': [('color', 20, 'left', ''), ('name', 40, 'left', 'WHAT'), ('height', 246, 'right', 'HEIGHT, MM'), ('width', 282, 'right', 'WIDTH, MM'), ('length', 316, 'right', 'LENGTH, M'), ('length_ft', 352, 'right', 'FT  IN'), ('count', 400, 'right', 'NUMBER')],
     'pools': [('name', 40, 'left', 'POOL'), ('size', 142, 'left', 'SIZE, M'), ('depth', 226, 'right', 'DEPTH, MM'), ('area', 262, 'right', 'WATER, SQ M'), ('area_ft', 286, 'right', 'SQ FT'), ('volume', 322, 'right', 'WATER, CU M'), ('edge', 364, 'right', 'STONE EDGE, SQ M'), ('count', 400, 'right', 'LIGHT')]}
 
 
@@ -58,7 +60,16 @@ def rows(m):
         if area < .005: continue
         key = q['type'], q['color'].lower(), q.get('name')
         ground.setdefault(key, dict(name=outside.GROUNDS[q['type']][0], color=q['color'], place=q.get('name') or '', area=0))['area'] += area
+    lists = m.outside.lists; steps = {}; walls = {}
     out['ground'] = list(ground.values())
+    if lists['steps']: out['ground'].append(dict(name='Garden steps', color='#c9c2b4', place='', area=sum(g.area for q in lists['steps'] for _, g in q['treads']) / 1e6))
+    for (high, colour), long in sorted(lists['held'].items(), key=lambda q: -q[0][0]): out['stone'].append(dict(name='Retaining wall', color=colour, height=high, width=None, length=long, count=None))
+    for q in lists['steps']: steps.setdefault((q['count'], q['rise'], q['wide'], q['long'], q['color'] or '#c9c2b4'), []).append(q)
+    for (n, rise, wide, long, colour), each in steps.items(): out['stone'].append(dict(name=f'{n} steps up', color=colour, height=rise, width=wide, length=long, count=len(each)))
+    for q in lists['low_walls']:
+        a, b, c = list(q['shape'].minimum_rotated_rectangle.exterior.coords)[:3]; thick, long = sorted((math.dist(a, b), math.dist(b, c)))
+        walls.setdefault((round(q['height'] + q['foot']), round(thick), round(long), q['color']), []).append(q)
+    for (high, thick, long, colour), each in walls.items(): out['stone'].append(dict(name='Low wall', color=colour, height=high, width=thick, length=long, count=len(each)))
     if f := o['fence']:
         out['fence'].append(dict(name=outside.FENCES[f['type']][0], height=f['height'], length=sum(LineString(p).length for p in f['paths']), width=None, count=None))
         gates = m.outside.lists['gates']
@@ -74,7 +85,7 @@ def rows(m):
 def wanted(m):
     """Whether there is anything to order. A roof alone, on a lawn, needs no list."""
     o = m.outside and m.outside.data
-    return bool(o and (o['areas'] or o['pools'] or o['plants'] or o['lights'] or o['fence']))
+    return bool(o and (o['areas'] or o['pools'] or o['plants'] or o['lights'] or o['fence'] or o.get('low_walls') or o['steps'] and m.outside.lists['steps']))
 
 
 def said(key, q):
@@ -120,7 +131,7 @@ def sheet(m, page, n, pages, total):
         y -= HEAD - 16
     line(18, 36, 402, 36, RULE, .4)
     schedule.foot(text, mark, ['The marks are on the site plan. Heights are those of the drawing: agree the size to plant with the nursery.',
-                               'Areas are what shows, without the building and what lies on top. Water is measured 100 mm under the edge of a pool. Add for cutting and waste.'])
+                               'Areas are what shows, without the building and what lies on top. The height of a wall is from the lowest ground beside it, without its footing. Water is measured 100 mm under the edge of a pool. Add for cutting and waste.'])
     return fig
 
 

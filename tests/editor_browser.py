@@ -312,6 +312,39 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_garden_levels(self):
+        """In the dialog Outside: raise a piece of ground, lead steps up to it and put a low wall beside it. What it saves builds, and mirrors with the building."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            browser = launch(runtime); errors = []; m, html = model.load(root / 'projects/_starter/plan.yaml'), Path(folder) / 'editor.html'; editor.write(m, html)
+            page = browser.new_page(viewport=dict(width=1280, height=900)); page.on('pageerror', lambda e: errors.append(str(e))); page.goto(html.as_uri())
+            page.click('#openOutside'); page.check('#ouOn'); page.locator('#ouBoard').scroll_into_view_if_needed()
+            def drag(a, b):
+                a, b = (page.evaluate('([x,d])=>{const p=new DOMPoint(x,d).matrixTransform($("ouBoard").getScreenCTM());return [p.x,p.y];}', p) for p in (a, b)); page.mouse.move(*a); page.mouse.down(); page.mouse.move(*b, steps=5); page.mouse.up()
+            deep = m.depth
+            page.click('#ouDraw-steps'); drag([1000, deep + 3000], [2500, deep + 4000]); expect(page.locator('#ouWrong')).to_contain_text('as high as'); page.click('#ouUndo')
+            page.click('#ouDraw-area'); drag([500, deep + 1000], [5500, deep + 3000]); page.fill('#ouLevel', '9999'); expect(page.locator('#ouWrong')).to_contain_text('from 0 to 3000')
+            page.fill('#ouLevel', '450'); page.press('#ouLevel', 'Tab'); page.fill('#ouName', 'Terrace'); page.press('#ouName', 'Tab')
+            page.click('#ouDraw-steps'); drag([1000, deep + 3000], [2500, deep + 4000])
+            self.assertEqual(page.input_value('#ouUp'), 'up'); expect(page.locator('#ouWrong')).to_have_text('')      # it finds the higher side by itself
+            page.select_option('#ouUp', 'left'); self.assertTrue(page.is_disabled('#ouSave')); page.select_option('#ouUp', 'up')
+            page.click('#ouDraw-low'); drag([5500, deep + 1000], [5800, deep + 3000]); page.fill('#ouHigh', '500'); page.press('#ouHigh', 'Tab')
+            page.click('#ouSave'); o = page.evaluate('all.outside')
+            self.assertEqual((o['areas'][0]['level'], o['steps'][0]['up'], o['low_walls'][0]['height']), (450, 'up', 500))
+            made = Path(folder) / 'plan.yaml'; made.write_text(page.evaluate('yaml()'), encoding='utf-8'); got = model.load(made).outside
+            self.assertEqual([len(got.data[k]) for k in ('levels', 'low_walls')], [1, 1]); self.assertEqual([q['height'] for q in got.data['steps'] if q.get('garden')], [150, 300])
+            page.evaluate("()=>edit(()=>{all.outside.steps[0].up='right';})"); page.evaluate('mirrorFloor(0)'); page.wait_for_function("all.outside.steps[0].up==='left'")
+            self.assertEqual(page.evaluate('all.outside.steps[0].at[2]'), m.width - o['steps'][0]['at'][0])
+            page.close()
+
+            web.write(model.load(root / 'examples/garden-house.yaml'), html)      # a tap on the raised terrace leads up the steps to that very spot
+            page = browser.new_page(viewport=dict(width=1100, height=700), reduced_motion='reduce'); page.on('pageerror', lambda e: errors.append(str(e))); page.goto(html.as_uri()); page.wait_for_function('window.__view&&__view.proj')
+            page.evaluate('()=>{__view.stand(6500,12000);__view.face(8600,8600,-.4);}')
+            page.wait_for_function("()=>{const now=JSON.stringify(__view.proj(8600,8600,0));window.same=now===window.was?(window.same||0)+1:0;window.was=now;return window.same>5;}", polling=200, timeout=60000)      # the eye has come down to the lawn
+            page.mouse.click(*page.evaluate("()=>{const p=__view.proj(8600,8600,0),b=__view.canvas().getBoundingClientRect();return [p[0]+b.left,p[1]+b.top];}"))
+            page.wait_for_function("()=>{const [x,d]=document.getElementById('me').getAttribute('transform').match(/[\\d.-]+/g).map(Number);return Math.hypot(x-8600,d-8600)<60;}", timeout=120000)
+            self.assertEqual(errors, []); browser.close()
+
     def test_outside(self):
         """The dialog Outside: the roof, the ground, a pool, a plant, a fence with a gate. What it saves builds, moves and mirrors with the building."""
         root = Path(__file__).resolve().parents[1]

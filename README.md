@@ -741,14 +741,18 @@ house. Visitors can walk out through an outer door, around the pool and back in,
 
 ```yaml
 outside:
-  drop: 200                                   # the ground lies this far under the floor
+  drop: 450                                   # the ground lies this far under the floor
   roof: {type: gable, pitch: 32, overhang: 500, color: "#5b5f63"}
   walls: {kind: paint, color: "#f4f1ea"}      # the outer walls, when they differ from the walls inside
   plot: [-5000, -7000, 21000, 19000]          # left, top, right, bottom, or a list of points
   areas:
-    - {type: paving, at: [7000, 6000, 15500, 9000], name: Terrace}
+    - {type: paving, at: [7000, 6000, 15500, 9500], level: 450, name: Terrace}
+  steps:
+    - {at: [8000, 9500, 11000, 10100], up: up}
+  low_walls:
+    - {at: [15500, 6000, 15800, 9500], height: 450}
   pools:
-    - {at: [7600, 11600, 16000, 16200], form: kidney, depth: 1800, shallow: 1000, deep: right}
+    - {at: [7600, 12100, 16000, 16700], form: kidney, depth: 1800, shallow: 1000, deep: right}
   fence: {type: hedge, height: 1500, gates: [{at: [8500, -7000], width: 1600}]}
   plants:
     - {type: palm, at: [18200, 13000]}
@@ -774,6 +778,15 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
   Over a room with `ceiling: roof` they open into it: you see out, and daylight comes in. One that lies partly over a wall or another room stays closed, and the build says so.
 - `areas` cover the ground with `grass`, `paving`, `decking`, `gravel`, `concrete`, `sand` or a `flowerbed`. Give `at` or a
   `shape` of points. Later ones lie on top. One with a `name` is a stop of the tour. `ground` is what is everywhere else.
+- An area with a `level` is raised by that many mm over the rest of the garden, up to 3000. A wall of stone holds it, in its `wall_color`.
+  An area without a level lies on whatever is under it, so a flowerbed on a raised lawn is raised too, and so are the plants, lights,
+  furniture, fence and pool there. A pool with its edge has to lie on one level. Give a terrace the same `level` as `drop` and
+  one walks out onto it without a step.
+- `steps` are a box, `at`, that leads `up` to one side: `up`, `down`, `left` or `right`, as on the plan. How many there are follows from the
+  height between both ends, at most 170 mm each. They need a width of 600 mm, and 250 mm of length for each step but the last, which
+  is the ground above. They can also lead to an outer door. Where nothing leads up, visitors cannot walk, and the build says so.
+- `low_walls` are a box in `at` or a `shape` of points, to sit on or to hold the ground beside them. `height` is 450 mm unless you say
+  otherwise, over the highest ground beside the wall, and `color` is that of its stone.
 - `pools` are a `rectangle`, `oval` or `kidney` in `at`, or a `shape` of points. `shallow` and `deep` make the floor fall to one
   side, `edge` is the width of the stone around the water, and `waist` says on which side a kidney narrows.
 - A pool with `floor: 2` stands on that floor instead of in the ground, for a roof terrace. With its edge it has to lie in one room or on
@@ -795,15 +808,15 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
   daybeds, loungers, a cabana and an outdoor shower.
 - A door leads into the garden when it is in an outer wall. The build tells you when no door does.
 
-In Studio, **Outside** in the Project panel has all of this. Draw the plot, ground and pools on the board by dragging a box or tapping the
-corners, tap to place plants, lights, gates, dormers and roof windows, and drag anything to move it. A pool drawn on the building stands on its highest floor there. The [garden house](examples/garden-house.yaml) uses most settings.
+In Studio, **Outside** in the Project panel has all of this. Draw the plot, ground, low walls and pools on the board by dragging a box or tapping the
+corners (a low wall is 300 mm thick when you drag along its line), drag a box for steps, tap to place plants, lights, gates, dormers and roof windows, and drag anything to move it. Tap a piece of ground to raise it: **Raised by**. A pool drawn on the building stands on its highest floor there. The [garden house](examples/garden-house.yaml) uses most settings.
 
 The outside is in everything that is made of the plan:
 
 - The build adds a **site plan**, `<name>-site-plan.dxf`, `.pdf` and `.png`: the roof from above on the plot, with the garden, the
-  pools, the fence and the areas. The sales plan gets a sheet with the garden.
+  pools, the fence and the areas, and how high raised ground lies. The sales plan gets a sheet with the garden.
 - And a **garden schedule**, `<name>-garden-schedule.pdf`, `.png` and `.csv`, for quotes and orders: the plants and lights with their height and
-  number, the area of each ground, the length of the fence, its gates, and the pools with their water. Plants that are the same share a mark, P1,
+  number, the area of each ground, the walls that hold raised ground, the steps and low walls, the length of the fence, its gates, and the pools with their water. Plants that are the same share a mark, P1,
   P2 and so on, and so do lights, L1, L2. The site plan has the same marks.
 - `--render` also takes the house from the garden and from above, and a picture in each place outside. For one of them alone, use
   `--room "House from outside"` or the name of the place.
@@ -1069,7 +1082,7 @@ A plan without ids gets them when the editor opens it. They are written when you
 on they stay. Ids change nothing in the tour: that of a plan with ids is the same file, byte for byte. Only the
 [review page](#client-review) has them, to know what a comment is about.
 
-    schema: 18
+    schema: 19
     walls:
       - {at: [0, 0, 8000, 150], id: wall-7h6id6}
       - {path: [[4950, 150], [4950, 5850]], thickness: 100, bow: -900, id: wall-umfg3d}
@@ -1093,7 +1106,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, and version 18 rooms under a sloped roof. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, and version 19 `level`, `steps` and `low_walls` in the garden. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 
@@ -2721,7 +2734,7 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
   - `outside.py` works out the roof, the garden and the pools, `siteplan.py` puts them on a sheet, and `viewer/outside.js` draws them in 3D.
     `viewer/ground` has the photo textures, from [Poly Haven](https://polyhaven.com) (CC0). `ground.json` there names each one and who made it, and `tools/ground.py` makes them.
     `viewer/photos` has the photo finishes in the same way, made by `tools/photofinish.py` and read by `photofinish.py`.
-    `editor/garden.js` is their dialog. `editor/outsideshape.js` has the same sums as `outside.py`, with `editor/regions.js` for the shapes:
+    `editor/garden.js` is their dialog. `levels.py` works out raised ground, steps and low walls. `editor/outsideshape.js` and `editor/gardenlevels.js` have the same sums as `outside.py` and `levels.py`, with `editor/regions.js` for the shapes:
     change both together, `tests/test_outside.py` compares them. `editor/outsideview.js` shows them in the editor
   - `editor.py` puts the editor into one page, and `editor/` has its scripts. A new script file there is loaded by itself, after
     the ones `editor.py` names and before `app.js`, so a new tool adds its file and is named in no list. A test of it that

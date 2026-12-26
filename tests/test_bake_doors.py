@@ -40,8 +40,18 @@ class BakeDoors(unittest.TestCase):
 
     def test_the_ground_lies_under_what_stands_in_the_garden(self):
         starter = model.load(ROOT / 'projects/_starter/plan.yaml'); self.assertAlmostEqual(self.scene(starter)[0]['ground'], -.05)
-        scene, at = self.scene(model.load(ROOT / 'examples/garden-house.yaml'))      # its garden lies 200 mm lower
-        self.assertAlmostEqual(scene['ground'], -.205); self.assertLess(at[:, 1].min(), -.15); self.assertGreater(at[:, 1].min(), scene['ground'])
+        scene, at = self.scene(model.load(ROOT / 'examples/garden-house.yaml'))      # its garden lies 450 mm lower
+        self.assertAlmostEqual(scene['ground'], -.455); self.assertLess(at[:, 1].min(), -.4); self.assertGreater(at[:, 1].min(), scene['ground'])
+
+    def test_every_floor_by_day_and_by_night(self):
+        """Only the ground floor has the garden. The floors above are baked without it."""
+        raw = yaml.safe_load((ROOT / 'examples/garden-house.yaml').read_text(encoding='utf-8')); keys = {*raw} - {'outline', 'walls', 'rooms', 'windows', 'doors', 'items', 'partitions'}
+        level = {k: raw[k] for k in ('outline', 'walls')} | dict(rooms=[q | dict(name='Upper ' + q['name']) for q in raw['rooms']])
+        many = {k: raw[k] for k in keys if k in raw} | dict(floors=[{k: v for k, v in raw.items() if k not in keys} | dict(name='Ground'), level | dict(name='First')])
+        many['outside'] = {k: v for k, v in many['outside'].items() if k != 'roof'}
+        m = model.parse(many, ROOT / 'examples/garden-house.yaml'); self.assertEqual(len(m.floors), 2)
+        for f in m.floors:
+            for night in (False, True): self.assertIn('Add --bake', bake.floor_light(f, m.floors, Path('/none'), False, 8, night=night)[1])
 
 
 if __name__ == '__main__':

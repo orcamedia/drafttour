@@ -59,7 +59,7 @@ def ground(kinds=None):
 
 def grounds(outside):
     """The kinds of ground that a garden shows, and the plants when they are realistic: only their pictures go into its tour."""
-    return {outside['ground']['type'], *(q['type'] for q in outside['areas']), *(['paving'] if outside['pools'] else []), *(['gravel'] if (outside['roof'] or {}).get('type') == 'flat' else []),
+    return {outside['ground']['type'], *(q['type'] for q in outside['areas']), *(['paving'] if outside['pools'] or outside.get('levels') or outside.get('low_walls') else []), *(['gravel'] if (outside['roof'] or {}).get('type') == 'flat' else []),
             *(['plants', 'bark', *(['hedge'] if (outside['fence'] or {}).get('type') == 'hedge' else [])] if outside.get('planting') == 'realistic' else [])}
 
 
@@ -167,12 +167,13 @@ def things(m):
             out[-1].append(thing)
     drawn, own = m.outside.data['pools'] if m.outside else [], m.garden.get('pools') or []      # those in the ground come first there, then those on a floor
     water = {i: p['water'][0][0] for i, p in zip(sorted(range(len(own)), key=lambda i: 'floor' in own[i]), drawn)}
-    for kind in ('pools', 'areas', 'plants', 'lights'):              # the garden belongs to the ground floor
+    for kind in ('pools', 'areas', 'steps', 'low_walls', 'plants', 'lights'):              # the garden belongs to the ground floor
         for i, o in enumerate(m.garden.get(kind) or []):
             if 'id' not in o or o['id'] in seen: continue
             seen.add(o['id'])
             thing = dict(id=o['id'], kind=kind, i=i, at=ids.middle(kind, o))
             if kind == 'pools': thing.update(edge=o.get('edge', 300), rings=[water[i]])
+            elif kind in ('steps', 'low_walls'): thing.update(name=ids.NAMES[kind], rings=[o.get('shape') or [[x, d] for x, d in box(*o['at']).exterior.coords[:-1]]])
             elif kind == 'areas':
                 thing['rings'] = [o.get('shape') or [[x, d] for x, d in box(*o['at']).exterior.coords[:-1]]]
                 thing['name'] = o.get('name') or outside.GROUNDS[o['type']][0].lower()

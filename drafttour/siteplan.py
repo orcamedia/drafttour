@@ -10,7 +10,7 @@ from shapely.ops import polylabel, unary_union
 from . import cad, elevations, gardenlist, outside, schedule
 from .model import ft_in
 
-LAYERS = [('L-PLOT', 7, 50), ('L-GROUND', 8, 13), ('L-GROUND-FILL', 254, 0), ('L-POOL', 150, 30), ('L-POOL-FILL', 151, 0), ('L-FENCE', 32, 25), ('L-PLANT', 94, 18), ('L-LIGHT', 40, 25), ('L-FURNITURE', 8, 13),
+LAYERS = [('L-PLOT', 7, 50), ('L-GROUND', 8, 13), ('L-GROUND-FILL', 254, 0), ('L-LEVEL', 7, 35), ('L-WALL', 8, 25), ('L-WALL-FILL', 253, 0), ('L-STEPS', 8, 18), ('L-POOL', 150, 30), ('L-POOL-FILL', 151, 0), ('L-FENCE', 32, 25), ('L-PLANT', 94, 18), ('L-LIGHT', 40, 25), ('L-FURNITURE', 8, 13),
           ('A-ROOF', 7, 35), ('A-ROOF-FILL', 255, 0), ('A-ROOF-LINE', 8, 18), ('A-WALL', 8, 13), ('A-DIM', 8, 13), ('A-TEXT', 7, 18), ('S-TITLE', 7, 35), ('S-VIEWPORT', 9, 0)]
 SCALES = [50, 75, 100, 125, 150, 200, 250, 300, 400, 500, 750, 1000]
 FILLED = {'paving', 'decking', 'concrete'}                 # hard ground is grey, what grows or lies loose is white
@@ -26,6 +26,7 @@ def plan(m):
     o = m.outside.data
     ground = [q for q in o['pools'] if q.get('level') is None]
     return dict(o=o, plot=Polygon(o['plot']), building=Polygon(m.floors[0].shell.exterior), pools=[(q, shape(q['water']), shape(q['edge'])) for q in ground], areas=[(q, shape(q['polys'])) for q in o['areas']],
+                steps=m.outside.lists['steps'], low_walls=m.outside.lists['low_walls'],
                 roof=shape([p for f in o['roof']['faces'] for p in f['polys']]) if o['roof'] else None)
 
 
@@ -44,7 +45,7 @@ def slope_box(q, wide, front, back):
 def figures(m):
     """The numbers of the site: (what, sq m)."""
     p = plan(m); sqm = lambda g: g.area / 1e6
-    hard = unary_union([g for q, g in p['areas'] if q['type'] in FILLED])
+    hard = unary_union([g for q, g in p['areas'] if q['type'] in FILLED] + [g for q in p['steps'] for _, g in q['treads']])
     water = unary_union([g for _, g, _ in p['pools']])
     out = [('Plot', sqm(p['plot'])), ('Building on the ground', sqm(p['building']))]
     if not hard.is_empty: out.append(('Paving and decking', sqm(hard)))
@@ -94,6 +95,18 @@ def write(m, out, stem):
         if q['type'] in FILLED: fill(q['polys'], 'L-GROUND-FILL')
         for poly in q['polys']:
             for r in poly: ring(r, 'L-GROUND')
+    for q in o.get('levels', []):                          # the walls that hold raised ground
+        for poly in q['polys']:
+            for r in poly: ring(r, 'L-LEVEL')
+    for q in p['steps']:                                   # an arrow points up the steps
+        for _, g in q['treads']: ring(g.exterior.coords[:-1], 'L-STEPS')
+        a, b, c, d = q['at']; x, y = outside.SIDES[q['up']]; mid = (a + c) / 2, (b + d) / 2; half = q['long'] / 2; tip = mid[0] + x * half, mid[1] + y * half
+        line((mid[0] - x * half, mid[1] - y * half), tip, 'L-STEPS'); back = min(q['long'] * .35, 1.5 * scale)
+        for s in (-1, 1): line(tip, (tip[0] - x * back + y * s * back * .5, tip[1] - y * back + x * s * back * .5), 'L-STEPS')
+    for q in o.get('low_walls', []):
+        fill(q['polys'], 'L-WALL-FILL')
+        for poly in q['polys']:
+            for r in poly: ring(r, 'L-WALL')
     if o['fence']:
         half = o['fence']['thick'] / 2
         for path in o['fence']['paths']:
@@ -154,7 +167,9 @@ def write(m, out, stem):
         x, d = middle(water); a, b, c, e = water.bounds; deep = sorted({*q['depth']})
         text(q['name'].upper(), x, d - 1.6 * scale, 2.2); text(f'{(c - a) / 1000:.1f} × {(e - b) / 1000:.1f} m, {" to ".join(f"{v / 1000:.2f}" for v in deep)} m deep', x, d + 1.6 * scale, 1.6)
     for q, g in p['areas']:
-        if g.area > (14 * scale) * (5 * scale): text((q.get('name') or outside.GROUNDS[q['type']][0]).upper(), *middle(g), 1.9)
+        if g.area > (14 * scale) * (5 * scale):
+            x, d = middle(g); text((q.get('name') or outside.GROUNDS[q['type']][0]).upper(), x, d, 1.9)
+            if q.get('level'): text(f'+{q["level"]:g}', x, d + 2.8 * scale, 1.6)      # over the lowest ground
     text(m.name.upper(), *middle(p['building']), 2.8, False)
     for (what, i), mark in gardenlist.marks(m).items():    # beside each plant and light, as in the garden schedule
         q = o[what][i]; r = q['h'] * SPREAD[q['type']] if what == 'plants' else 1.5 * scale
@@ -186,11 +201,12 @@ def write(m, out, stem):
             say(what, X, y, 2.7, most=44); say(f'{sqm:,.1f} m²', X + 46, y, 2.7, most=17); say(f'{sqm * 10.7639:,.0f} sq ft', X + 65, y, 2.2, 150, most=18); y -= 5.4
         say('HEIGHTS, FROM THE GROUND', X, y - 5, 2.5, 8); y -= 13; high = [('Floor of the ground floor', o['drop'])]
         if roof: high.append(('Highest point of the roof', roof['top'] + o['drop']))
+        for h in sorted({q['level'] for q in o.get('levels', [])}): high.append((f'Raised ground, +{h:g} on the plan', h))
         if o['fence']: high.append(('Fence', o['fence']['height']))
         for what, mm in high: say(what, X, y, 2.7, most=44); say(f'{mm:.0f}', X + 46, y, 2.7, most=17); say(ft_in(mm), X + 65, y, 2.2, 150, most=18); y -= 5.4
     a, b, c, d = a - 16 * scale, b - (15 if north is not None else 0) * scale, c, d + 16 * scale
     at = (a + c) / 2, -(b + d) / 2
-    said = ['Sizes in mm, taken square to the sheet.', 'Dashed: the outline of the ground floor.', 'Arrows point down the slope of the roof.', *(['P and L: see the garden schedule.'] if o['plants'] or o['lights'] else []), 'Not a survey: check the edge of the plot.']
+    said = ['Sizes in mm, taken square to the sheet.', 'Dashed: the outline of the ground floor.', 'Arrows point down the slope of the roof.', *(['P and L: see the garden schedule.'] if o['plants'] or o['lights'] else []), *(['Arrows on steps point up.'] if p['steps'] else []), 'Not a survey: check the edge of the plot.']
     name = elevations.sheet(doc, m, 0, 1, scale, at, 'Site plan', rows, said)
     doc.layouts.delete('Layout1')
     doc.set_modelspace_vport(height=cad.VH * scale, center=at)

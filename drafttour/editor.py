@@ -4,7 +4,7 @@ from pathlib import Path
 
 import yaml
 
-from . import basics, brand, cabinets, firm, lights, model, models, outside, packs, parametric, photofinish, railings, wall_finishes, walllights, web, workspace
+from . import basics, brand, cabinets, firm, levels, lights, model, models, outside, packs, parametric, photofinish, railings, wall_finishes, walllights, web, workspace
 from .symbols import SYMBOLS, svg
 
 HERE = Path(__file__).parent
@@ -56,7 +56,7 @@ def write(m, out, studio=None, home=None, profile=None):
     data['basics'] = dict(heights=basics.HEIGHTS, headboard=basics.HEADBOARD, chairs=basics.CHAIRS, seats=basics.SEATS)
     data['ceilingLights'] = lights.STYLES
     data['beams'], data['aimed'] = lights.BEAMS, lights.AIMED
-    data['outsideRules'] = dict(roofs=outside.ROOFS, grounds=outside.GROUNDS, forms=outside.FORMS, fences=outside.FENCES, dormers=outside.DORMERS, plants=outside.PLANTS, species=outside.SPECIES, lights=outside.LIGHTS, planting=outside.PLANTING, spread=outside.SPREAD, margin=outside.MARGIN, limits=outside.LIMITS, walls=outside.WALLS)
+    data['outsideRules'] = dict(roofs=outside.ROOFS, grounds=outside.GROUNDS, forms=outside.FORMS, fences=outside.FENCES, dormers=outside.DORMERS, plants=outside.PLANTS, species=outside.SPECIES, lights=outside.LIGHTS, planting=outside.PLANTING, spread=outside.SPREAD, margin=outside.MARGIN, limits=outside.LIMITS, walls=outside.WALLS, low_wall=levels.LOW_WALL, stone=levels.STONE)
     data['ground'], data['photos'] = web.ground(), photofinish.pictures()
     data['floorKeys'] = model.KEYS['floor'].split()
     data['railings'] = dict(types=railings.TYPES, words=railings.WORDS, width=railings.WIDTH, height=railings.HEIGHT, lowest=railings.LOWEST, highest=railings.HIGHEST, inset=railings.INSET, near=railings.NEAR, short=railings.SHORT)
