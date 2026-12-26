@@ -46,11 +46,11 @@ class Job:
             if self._process and self._process.poll() is None:
                 self._process.kill()
 
-    def run(self, args, line=None, cwd=None):
-        """Run a program and hand over each line it prints. Returns its exit code, output and errors."""
+    def run(self, args, line=None, cwd=None, env=None):
+        """Run a program and hand over each line it prints. env: what it finds in its surroundings besides the usual. Returns its exit code, output and errors."""
         self.check()
         with tempfile.TemporaryFile('w+', encoding='utf-8', errors='replace') as errors:
-            with subprocess.Popen(args, cwd=cwd, stdout=subprocess.PIPE, stderr=errors, text=True, encoding='utf-8', errors='replace') as process:
+            with subprocess.Popen(args, cwd=cwd, env=env and os.environ | env, stdout=subprocess.PIPE, stderr=errors, text=True, encoding='utf-8', errors='replace') as process:
                 with self._lock:
                     self._process = process
                 out = []

@@ -1,0 +1,180 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 3971d79..d097df5 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -2499,8 +2499,6 @@ if(WITH_BLENDER)
+   # internal and external library information first, for test linking
+   add_subdirectory(source)
+ elseif(WITH_CYCLES_STANDALONE OR WITH_CYCLES_HYDRA_RENDER_DELEGATE)
+-  add_subdirectory(intern/guardedalloc)
+-  add_subdirectory(intern/libc_compat)
+   add_subdirectory(intern/sky)
+ 
+   add_subdirectory(intern/cycles)
+@@ -2516,7 +2514,7 @@ endif()
+ # -----------------------------------------------------------------------------
+ # Add Testing Directory
+ 
+-add_subdirectory(tests)
++# DraftTour: add_subdirectory(tests)
+ 
+ 
+ # -----------------------------------------------------------------------------
+diff --git a/intern/cycles/app/cycles_standalone.cpp b/intern/cycles/app/cycles_standalone.cpp
+index 5f3de84..240ab05 100644
+--- a/intern/cycles/app/cycles_standalone.cpp
++++ b/intern/cycles/app/cycles_standalone.cpp
+@@ -48,6 +48,7 @@ struct Options {
+   bool quiet;
+   bool show_help, interactive, pause;
+   string output_filepath;
++  float lift = 0.0f; /* DraftTour: the shift of the camera, in half heights of the picture */
+   string output_pass;
+ } options;
+ 
+@@ -124,7 +125,10 @@ static void scene_init()
+   }
+ 
+   /* Calculate Viewplane */
+-  options.scene->camera->compute_auto_viewplane();
++  Camera *cam = options.scene->camera;
++  cam->compute_auto_viewplane();
++  cam->set_viewplane_bottom(cam->get_viewplane_bottom() + options.lift);
++  cam->set_viewplane_top(cam->get_viewplane_top() + options.lift);
+ }
+ 
+ static void session_init()
+@@ -437,6 +441,9 @@ static void options_parse(const int argc, const char **argv)
+   ap.arg("--height %d:HEIGHT").help("Image height in pixel").action([&](auto argv) {
+     parse_int(argv, &options.height);
+   });
++  ap.arg("--lift %f:LIFT").help("Shift of the camera, in half heights").action([&](auto argv) {
++    options.lift = OIIO::Strutil::stof(argv[1]);
++  });
+   ap.arg("--tile-size %d:TILE_SIZE").help("Tile size in pixels").action([&](auto argv) {
+     parse_int(argv, &options.session_params.tile_size);
+   });
+diff --git a/intern/cycles/app/cycles_xml.cpp b/intern/cycles/app/cycles_xml.cpp
+index b50d7fd..8c61f25 100644
+--- a/intern/cycles/app/cycles_xml.cpp
++++ b/intern/cycles/app/cycles_xml.cpp
+@@ -418,6 +418,26 @@ static void xml_read_mesh(const XMLReadState &state, const xml_node node)
+   xml_read_int_array(verts, node, "verts");
+   xml_read_int_array(nverts, node, "nverts");
+ 
++  /* DraftTour: triangles from a file, for each corner its place, its normal and its UV as floats. */
++  string corners;
++  if (xml_read_string(&corners, node, "corners")) {
++    vector<uint8_t> bytes;
++    if (!path_read_binary(path_join(state.base, corners), bytes) || bytes.size() % 96) {
++      fprintf(stderr, "Cannot read %s\n", corners.c_str());
++      exit(EXIT_FAILURE);
++    }
++    const float *f = (const float *)bytes.data();
++    const size_t count = bytes.size() / 32;
++    for (size_t i = 0; i < count; i++, f += 8) {
++      P.push_back(make_float3(f[0], f[1], f[2]));
++      VN.push_back(make_float3(f[3], f[4], f[5]));
++      UV.push_back(f[6]);
++      UV.push_back(f[7]);
++      verts.push_back(int(i));
++    }
++    nverts.resize(count / 3, 3);
++  }
++
+   if (xml_equal_string(node, "subdivision", "catmull-clark")) {
+     mesh->set_subdivision_type(Mesh::SUBDIVISION_CATMULL_CLARK);
+   }
+@@ -467,7 +487,9 @@ static void xml_read_mesh(const XMLReadState &state, const xml_node node)
+     mesh->tag_smooth_modified();
+ 
+     /* Vertex normals */
+-    if (xml_read_float3_array(VN, node, Attribute::standard_name(ATTR_STD_VERTEX_NORMAL))) {
++    if (!VN.empty() ||
++        xml_read_float3_array(VN, node, Attribute::standard_name(ATTR_STD_VERTEX_NORMAL)))
++    {
+       Attribute *attr = mesh->attributes.add(ATTR_STD_VERTEX_NORMAL);
+       packed_normal *fdata = attr->data_for_write<packed_normal>();
+ 
+@@ -479,7 +501,7 @@ static void xml_read_mesh(const XMLReadState &state, const xml_node node)
+     }
+ 
+     /* UV map */
+-    if (xml_read_float_array(UV, node, "UV") ||
++    if (!UV.empty() || xml_read_float_array(UV, node, "UV") ||
+         xml_read_float_array(UV, node, Attribute::standard_name(ATTR_STD_UV)))
+     {
+       Attribute *attr = mesh->attributes.add(ATTR_STD_UV);
+@@ -673,7 +695,9 @@ static void xml_read_light(XMLReadState &state, const xml_node node)
+   /* Create object. */
+   Object *object = scene->create_node<Object>();
+   object->set_tfm(state.tfm);
+-  object->set_visibility(PATH_RAY_VISIBILITY_ALL & ~PATH_RAY_VISIBILITY_CAMERA);
++  /* DraftTour: a lamp does not show in what mirrors either, only its fitting does. */
++  object->set_visibility(PATH_RAY_VISIBILITY_ALL & ~PATH_RAY_VISIBILITY_CAMERA &
++                         (light_type == "area" ? ~PATH_RAY_VISIBILITY_GLOSSY : ~0U));
+   object->set_geometry(light);
+ 
+   xml_read_node(state, light, node);
+diff --git a/intern/cycles/app/oiio_output_driver.cpp b/intern/cycles/app/oiio_output_driver.cpp
+index f6f5548..59eb39d 100644
+--- a/intern/cycles/app/oiio_output_driver.cpp
++++ b/intern/cycles/app/oiio_output_driver.cpp
+@@ -6,6 +6,8 @@
+ 
+ #include "util/colorspace.h"
+ #include "util/image.h"
++#include "util/path.h"
++#include "util/string.h"
+ #include "util/unique_ptr.h"
+ 
+ #include <OpenImageIO/imagebuf.h>
+@@ -31,6 +33,17 @@ void OIIOOutputDriver::write_render_tile(const Tile &tile)
+ 
+   log_(string_printf("Writing image %s", filepath_.c_str()));
+ 
++  if (string_endswith(filepath_, ".raw")) {
++    /* DraftTour: the light as plain floats, four for each pixel, from the bottom row up. */
++    vector<float> plain(size_t(tile.size.x) * tile.size.y * 4);
++    FILE *file = tile.get_pass_pixels(pass_, 4, plain.data()) ? path_fopen(filepath_, "wb") : nullptr;
++    const bool whole = file && fwrite(plain.data(), sizeof(float), plain.size(), file) == plain.size();
++    if (!file || fclose(file) != 0 || !whole) {
++      log_("Failed to create image file");
++    }
++    return;
++  }
++
+   unique_ptr<ImageOutput> image_output(ImageOutput::create(filepath_));
+   if (image_output == nullptr) {
+     log_("Failed to create image file");
+diff --git a/intern/cycles/cmake/macros.cmake b/intern/cycles/cmake/macros.cmake
+index 08a0bc3..7be3702 100644
+--- a/intern/cycles/cmake/macros.cmake
++++ b/intern/cycles/cmake/macros.cmake
+@@ -160,7 +160,6 @@ function(cycles_external_libraries_append libraries)
+   endif()
+ 
+   if(NOT CYCLES_STANDALONE_REPOSITORY)
+-    list(APPEND ${libraries} bf_intern_guardedalloc)
+   endif()
+   set(${libraries} "${${libraries}}" PARENT_SCOPE)
+ endfunction()
+diff --git a/intern/sky/CMakeLists.txt b/intern/sky/CMakeLists.txt
+index fe56f5e..1f1cb21 100644
+--- a/intern/sky/CMakeLists.txt
++++ b/intern/sky/CMakeLists.txt
+@@ -11,14 +11,11 @@ set(INC_SYS
+ )
+ 
+ set(SRC
+-  source/sky_single_scattering.cpp
+-  source/sky_multiple_scattering.cpp
+   source/sky_hosek.cpp
+   source/sky_hosek_data.h
+ 
+   include/sky_hosek.h
+   include/sky_nishita.h
+-  source/sky_math.h
+ )
+ 
+ set(LIB
