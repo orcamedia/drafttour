@@ -571,11 +571,12 @@ def state(again=False):
         offer, wrong = {}, str(error)
     out = []
     for collection in [*offer, *(c for c in _kept() if c not in offer)]:
+        taking = dict(TAKING[collection]) if collection in TAKING else None      # before the files are counted: when it says over, all of them are there
         listed, o = (described(collection) or {}).get('models', {}), offer.get(collection, {})
         here = [m['bytes'] for key, m in listed.items() if _there(collection, key, m)]
         out.append(dict(id=collection, name=title(collection), about=o.get('about') or (described(collection) or {}).get('about', ''), licence=o.get('licence') or (described(collection) or {}).get('licence', ''),
                         models=max(o.get('models', 0), len(listed)), bytes=o.get('bytes') or sum(m['bytes'] for m in listed.values()), here=len(here), kept=sum(here),
-                        comes=collection in with_drafttour(), offered=collection in offer, taking=dict(TAKING[collection]) if collection in TAKING else None))
+                        comes=collection in with_drafttour(), offered=collection in offer, taking=taking))
     return dict(collections=out, error=wrong, source='' if source() == ASSETS else source())
 
 

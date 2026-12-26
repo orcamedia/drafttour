@@ -15,6 +15,24 @@ function roundFinish({parametric:{finish,top_finish,...p}}){
   const parametric={...DATA.furnitureRules.look,...(finish&&{color:photo(finish)}),...(top_finish&&{top_color:photo(top_finish)}),...p};
   return {parametric,...((finish||top_finish)&&{cloth:clothOf({finishes:made,colors:{body:parametric.color,top:parametric.top_color}})})};
 }
+// What a door is made of, with its frame. As door() in photofinish.py
+const doorLook=({finish,color})=>finish?{cloth:clothOf({finishes:{door:finish},colors:{door:color}}).door}:color?{paint:color}:{};
+// In one word, for the list Made of: a finish, wood for a door as it comes, or its glass
+const doorMade=a=>typeof a.glass==='string'?a.glass:glassDoor(a)?'clear':a.finish||'wood';
+const doorColour=a=>a.color||(a.finish?DATA.photos[a.finish].color:all.palette?.door||'#bd9d78');
+function makeDoor(a,kind){
+  delete a.glass;delete a.finish;delete a.color;
+  if(DATA.photos[kind])a.finish=kind;
+  if(kind in GLAZING){if(kind!=='clear')a.glass=kind;else if(!glassDoor(a))a.glass=true;}
+  else if(glassDoor(a))a.glass=false;
+}
+function plainDoor(a){delete a.color;if(glassDoor(a))a.glass=false;} // without its colour it is still no glass door
+const doorChoices=(kind,solid=true)=>{
+  const option=(k,t)=>'<option value="'+k+'"'+(k===kind?' selected':'')+'>'+escapeText(t)+'</option>';
+  return (kind===null?'<option value="?" selected disabled>Mixed</option>':'')+(solid?option('wood','Wood or paint')+
+    COVERS.filter(([group])=>group!=='Fabric').map(([group,kinds])=>'<optgroup label="'+group+'">'+kinds.map(k=>option(k,DATA.photos[k].name)).join('')+'</optgroup>').join(''):'')+
+    '<optgroup label="Glass">'+Object.entries(GLAZING).map(([k,t])=>option(k,t+' glass')).join('')+'</optgroup>';
+};
 // The same for a run of cabinets, by the names of its fronts, with the colours that go with it. As finished() in cabinets.py
 function runFinish(obj){
   if(!obj.finishes) return {};

@@ -7,7 +7,7 @@ const bodyRadius=190;
 
 function doorGeometry(given){
   const screen=onGlass(given), door={...upright(given)}; // a door in a glass partition is a glass door
-  if(screen) door.glass??=true;
+  if(screen||door.finish||door.color) door.glass??=glassDoor(given);
   const [x,y,b,d]=door.at;
   const open={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[door.swing];
   const panel=door.slide==='panel';

@@ -2,7 +2,7 @@
 const CURTAINS={'':'None',drapes:'Heavy curtains',sheer:'Thin curtains',both:'Thin and heavy curtains',blind:'Roller blind'};
 const CURTAIN_SHUT={drapes:0,sheer:1,both:0,blind:.4};
 const curtainSet=a=>typeof a.curtains==='string'?{kind:a.curtains}:a.curtains;
-const glassDoor=a=>a.glass??!!(onGlass(a)||!a.fold&&(a.double||a.slide==='panel'));
+const glassDoor=a=>a.glass??!!(a.slide==='panel'||!(a.finish||a.color)&&(onGlass(a)||!a.fold&&a.double)); // a finish or a colour makes it solid
 function curtainFree(){ // is a point on the floor of a room, and not in a wall or under the sky
   const rooms=plan.rooms.filter(r=>!r.balcony&&!openToSky(r)), {boxes,parts}=openWalls([]);
   const solid=[...boxes.map(([x,y,b,d])=>[[x,y],[b,y],[b,d],[x,d]]),...parts.map(({pose,box})=>posedBox(pose,box))];

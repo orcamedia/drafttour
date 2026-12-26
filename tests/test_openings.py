@@ -10,7 +10,7 @@ from pathlib import Path
 import ezdxf
 import yaml
 
-from drafttour import cad, doors, dxf, model, openings, web
+from drafttour import cad, doors, dxf, model, openinglist, openings, photofinish, web
 from drafttour.bake import NODE, program
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -72,6 +72,47 @@ class Openings(unittest.TestCase):
         m = plan(); self.assertEqual([d.high for d in m.doors], [2500, 2100, 2300])
         at = lambda x, d, z: any(z0 <= z < z1 and any(model.Polygon(p[0], p[1:]).contains(model.Point(x, d)) for p in polys) for z0, z1, polys in m.bands)
         self.assertFalse(at(3000, 5425, 2400)); self.assertTrue(at(3000, 5425, 2600)); self.assertTrue(at(8925, 3000, 2200))
+
+    def test_what_a_door_is_made_of(self):
+        room = dict(name='Made up', ceiling=2700, outline=[[0, 0], [9000, 0], [9000, 6000], [0, 6000]], walls=[[0, 0, 9000, 200], [0, 3000, 5000, 3150], [0, 5800, 9000, 6000]], partitions=[dict(line=[5000, 3075, 9000, 3075])],
+                    rooms=[dict(name='Front', rects=[[0, 3150, 9000, 5800]]), dict(name='Back', rects=[[0, 200, 9000, 3000]])])
+        def made(*own, **more): return model.parse(dict(room, doors=[dict(at=[1000, 3000, 1900, 3150], swing='down', hinge='left', **more), *own]), ROOT / 'plan.yaml')
+        look = lambda m: [{k: d[k] for k in ('cloth', 'paint') if k in d} for d in web.data(m, m.floors)['doors']]
+        walnut = photofinish.KINDS['walnut_veneer']
+        pair = dict(at=[2500, 3000, 4000, 3150], swing='down', double=True)
+        m = made(dict(pair, finish='white_marble', color='#eeddcc'), dict(at=[6000, 3060, 6900, 3090], swing='down', hinge='left', color='#59645d'), finish='walnut_veneer')
+        self.assertEqual(look(m), [dict(cloth=dict(kind='walnut_veneer', color=walnut['color'], scale=walnut['size'], rotation=0, grain=1)), dict(cloth=dict(kind='white_marble', color='#eeddcc', scale=photofinish.KINDS['white_marble']['size'], rotation=0)), dict(paint='#59645d')])
+        self.assertEqual([q['glass'] for d in m.doors for q in d.leaves], [False] * 4)      # a pair, and a door in a partition of glass, are solid then
+        self.assertEqual(photofinish.used(web.whole(m)['floors']), {'walnut_veneer', 'white_marble'})
+        self.assertEqual([r['made'] for r in openinglist.rows(m)[:3]], ['Walnut veneer', 'White marble, #eeddcc', 'Painted #59645d'])
+        self.assertEqual(look(made()), [{}]); self.assertTrue(made(pair).doors[1].leaves[0]['glass'])
+        for more, words in ((dict(finish='boucle'), 'finish must be one of oak_planks'), (dict(finish=['walnut_veneer']), 'finish must be one of'), (dict(finish=None), 'finish must be one of'), (dict(color='green'), 'color needs a colour'),
+                            (dict(finish='walnut_veneer', glass=True), 'not glass'), (dict(color='#59645d', glass='frosted'), 'not glass'), (dict(finish='walnut_veneer', slide='panel'), 'not glass|needs 90|tracks need')):
+            with self.subTest(more=more), self.assertRaisesRegex(model.PlanError, words): made(**more)
+        with self.assertRaisesRegex(model.PlanError, 'a passage has no door'): model.parse(dict(room, doors=[dict(at=[1000, 3000, 1900, 3150], swing='down', passage=True, finish='walnut_veneer')]), ROOT / 'plan.yaml')
+
+        # drawn: leaf and frame, also of the pair, and the handles as they were. Other plans keep their light
+        script = """const V=process.argv[1],T=require(V+'/vendor/three.min.js'),build=require(V+'/viewer/scene.js'),{layCloth}=require(V+'/viewer/things.js');global.buildScene=build;global.layCloth=layCloth;
+const f=JSON.parse(require('fs').readFileSync(0,'utf8')),s=build(T,f),n={};for(const p of [...s.panels,...s.parts]) if(/^(door|black)/.test(p.mat)){const k=p.mat+(p.leaf?' leaf':'');n[k]=(n[k]||0)+1;}
+const setup=eval('('+require('fs').readFileSync(V+'/viewer/doors.js','utf8').replace(/^\\/\\/.*\\n/,'').trim()+')'),scene=new T.Scene(),skins=new Map(),skin=c=>{const k=c.kind;if(!skins.has(k))skins.set(k,new T.MeshStandardMaterial({name:k}));return skins.get(k);};
+setup(T,[{P:f,y:0,SC:s,g:{base:{visible:true}}}],scene,{M:v=>v/1000,posed:(p,q)=>q,baked:true,skin});
+const moving=scene.children[0].children.map(g=>{const m=g.children.reduce((a,b)=>{const h=q=>{q.geometry.computeBoundingBox();const o=q.geometry.boundingBox;return o.max.y-o.min.y;};return h(b)>h(a)?b:a;}),{uv,position:p,light}=m.geometry.attributes;let lost=0;
+  for(let i=0;i<m.geometry.index.count;i+=3){const [a,b]=[0,1].map(k=>m.geometry.index.getX(i+k));lost=Math.max(lost,Math.abs(Math.hypot(p.getX(a)-p.getX(b),p.getY(a)-p.getY(b),p.getZ(a)-p.getZ(b))-Math.hypot(uv.getX(a)-uv.getX(b),uv.getY(a)-uv.getY(b))));}
+  return [m.material.name||'#'+m.material.color.getHexString(),m.material.name?lost<.001:null,light?.count===p.count,uv.array.join()];});
+console.log(JSON.stringify({n,moving:moving.map(q=>q.slice(0,3)),apart:moving[1][3]!==moving[2][3]}));"""
+        def drawn(m):
+            run = subprocess.run([program('node', 'NODE', *NODE), '-e', script, (ROOT / 'drafttour').as_posix()], input=json.dumps(web.data(m, m.floors)), capture_output=True, text=True, encoding='utf-8')
+            self.assertEqual(run.returncode, 0, run.stderr[-800:]); return json.loads(run.stdout)
+        got = drawn(m); marble = 'door white_marble #eeddcc'
+        self.assertEqual({k: v for k, v in got['n'].items() if k.startswith('door') and 'leaf' not in k}, {f"door walnut_veneer {walnut['color']}": 3, marble: 3, 'door #59645d': 3})
+        self.assertTrue(got['n'][marble + ' leaf']); self.assertNotIn('door', got['n'])
+        self.assertEqual(got['moving'], [['walnut_veneer', True, True], ['white_marble', True, True], ['white_marble', True, True], ['#59645d', None, True]])
+        self.assertTrue(got['apart'])                                                       # the two leaves of a pair are not twins
+        green = made(pair, dict(pair, at=[2500, 5800, 4000, 6000], glass=False)); green.palette = dict(door='#336644')
+        self.assertEqual([q[0] for q in drawn(green)['moving']][0], '#336644')              # the leaves that move have the door colour of the plan
+        scene = (ROOT / 'drafttour/viewer/scene.js').read_text(encoding='utf-8')
+        self.assertEqual(len(re.findall(r'/\*doorLook\*/.*?/\*endDoorLook\*/', scene, re.S)), 4)
+        self.assertNotRegex(re.sub(r'/\*doorLook\*/.*?/\*endDoorLook\*/', '', scene, flags=re.S), r'\bpaint\b|cloth \|\|')
 
     def test_what_is_wrong_is_said(self):
         for change, words in ((window(columns=0), 'columns must be'), (window(columns=True), 'columns must be'), (window(rows=[1, -1]), 'rows must be'), (window(columns=2, opens=['left']), 'opens must be'), (window(opens='up'), 'does not know up'),
