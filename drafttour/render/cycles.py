@@ -28,21 +28,27 @@ def program():
 
 
 # ---------- the colours of a photo
-IN = np.array([[.75194, .19063, .05743], [.07178, .8207, .10751], [.06806, .1127, .81924]])
-OUT = np.array([[1.2871, -.21183, -.07528], [-.08285, 1.10172, -.01887], [-.10474, -.13402, 1.23876]])
-CURVE = np.array([0, .00074, .00198, .00432, .00847, .01533, .0268, .04531, .06879, .09777, .13168, .17452, .2268, .29056, .36666, .45555, .54634,
-                  .62831, .69989, .76162, .81437, .8591, .89717, .92972, .95763, .98166, 1.0005, 1.009, 1.009, 1.009, 1.004, 1.002, 1, 1])
+IN = np.array([[0.53736, 0.3687, 0.09395], [0.13726, 0.76148, 0.10126], [0.10194, 0.17222, 0.72583]])
+OUT = np.array([[2.0092, -0.79621, -0.21296], [-0.30424, 1.2938, 0.01048], [-0.21223, -0.21378, 1.426]])
+CURVE = np.array([0, 0.00205, 0.00208, 0.00432, 0.00836, 0.01533, 0.02655, 0.04531, 0.06908, 0.09743, 0.13239, 0.17431, 0.22757, 0.29055, 0.36656, 0.45575, 0.54591,
+                  0.62806, 0.69929, 0.76121, 0.81378, 0.85864, 0.89702, 0.92934, 0.95721, 0.98124, 1.00046, 1.01876, 1, 1, 1, 1, 1, 1])
+WIDE, HUE = np.array([[.6274, .3293, .0433], [.0691, .9195, .0114], [.0164, .088, .8956]]), 0.659      # light as the colours of Rec. 2020 name it
 
 
 def film(light):
     """Light as the numbers of a picture, from 0 to 1, as film would show it: bright colours run into white instead of being cut off.
 
     The three layers of a film each see a little of the other two colours. That is the first table. The curve is how dark each gets, for
-    every half stop from 2^-10. The second table takes the mixing back. The numbers are fitted to the AgX of Blender, with its look Medium
-    High Contrast, which blender_render.py uses.
+    every half stop from 2^-10. That shifts the hue of strong colours, and HUE says how much of the shift stays. The second table takes the
+    mixing back. The numbers are fitted to the AgX of Blender, with its look Medium High Contrast, which blender_render.py uses.
     """
-    seen = np.log2(np.maximum(light @ IN.T, 1e-9))
-    return np.clip(np.interp(seen, np.arange(len(CURVE)) / 2 - 10, CURVE) @ OUT.T, 0, 1)
+    seen = np.interp(np.log2(np.maximum(light @ IN.T, 1e-9)), np.arange(len(CURVE)) / 2 - 10, CURVE)
+    seen = np.where(seen < .04045, seen / 12.92, ((np.maximum(seen, 0) + .055) / 1.055) ** 2.4)
+    low, high, was = seen.min(-1, keepdims=True), seen.max(-1, keepdims=True), light @ WIDE.T
+    least = was.min(-1, keepdims=True)
+    part = (was - least) / np.maximum(was.max(-1, keepdims=True) - least, 1e-9)      # where the middle one of the three colours lies between the others
+    seen = (seen + (low + part * (high - low) - seen) * HUE) @ OUT.T
+    return np.clip(np.where(seen < .0031308, seen * 12.92, 1.055 * np.maximum(seen, 1e-9) ** (1 / 2.4) - .055), 0, 1)
 
 
 def exposure(light):

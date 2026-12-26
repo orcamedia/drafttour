@@ -44,8 +44,10 @@ def triangles(*materials):
 class Cycles(unittest.TestCase):
     def test_colours_of_a_photo(self):
         """What the AgX of Blender makes of the same light, with its look Medium High Contrast."""
-        for light, seen in (([.18027] * 3, [.4617] * 3), ([.01997] * 3, [.0896] * 3), ([1, 1, 1], [.8138] * 3), ([.2283, .0975, .0623], [.5159, .3096, .2208]),
-                            ([.0984, .1988, .6272], [.3603, .52, .7648]), ([1.992, 1.6456, .7453], [.9007, .8682, .7905])):
+        for light, seen in (([.1803] * 3, [.4617] * 3), ([.02] * 3, [.0896] * 3), ([1, 1, 1], [.8138] * 3), ([1.9207, 1.6452, .686], [.8975, .8674, .7807]),
+                            # strong colours, which Blender turns a little: this orange has no blue left
+                            ([.2657, .0698, .0033], [.5356, .2556, 0]), ([.0509, .2954, .5452], [.2904, .5881, .732]), ([.0209, .2744, .0414], [.0801, .5461, .1505]),
+                            ([.6089, .0259, .0182], [.7896, .1182, .0014])):
             with self.subTest(light=light):
                 np.testing.assert_allclose(cycles.film(np.array(light)), seen, atol=.022)
         np.testing.assert_allclose(cycles.film(np.array([[0, 0, 0], [1e4, 1e4, 1e4]])), [[0, 0, 0], [1, 1, 1]], atol=.001)
