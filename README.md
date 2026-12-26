@@ -2320,7 +2320,8 @@ before you save, so make it again after a change. Kitchens and fitted cabinets h
 which **Build files** makes. Wall drawings need Studio.
 
 The inspector has **Above the floor** for every piece that can be raised, in every view. The wall units of a cabinet run are a part
-of it: set where they start with **Edit cabinetry**. A curved wall has no such view, but **PDF & CAD** draws it: start from another wall of the room.
+of it: set where they start with **Edit cabinetry**. A curved wall is laid flat, as on the drawings. What you
+move along it follows the curve and turns with it. Things across a corner or far out from the wall look stretched there.
 
 ### Edit room boundaries and dimensions
 

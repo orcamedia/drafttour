@@ -5933,7 +5933,7 @@ class EditorBrowser(unittest.TestCase):
             page.click('#undo')
             # one door: a pair of leaves
             chose('doors-0')
-            door = dict(at=[4900, 1200, 5000, 1900], swing='right')
+            door = dict(at=[4900, 1100, 5000, 1900], swing='right')
             state = '[(({id,...o})=>o)(plan.doors[0]),$("o-double").checked,!!$("end"),$("doorGlass").value]'
             self.assertEqual(page.evaluate(state), [dict(door, hinge='top'), False, True, 'wood'])
             self.assertEqual(page.evaluate('[!!$("o-high"),$("o-doorHeight").value,$("o-doorHeight").labels[0].textContent,$("o-doorsOpen").checked]'), [False, '2100', 'Usual height', False])
@@ -7242,7 +7242,7 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(steps, 3)
             for _ in range(steps): page.keyboard.press('Control+z')
             self.assertEqual(names(), first)
-            self.assertEqual([where(wall), where(door)], [['walls-4', [4900, 150, 5000, 5850]], ['doors-0', [4900, 1200, 5000, 1900]]])
+            self.assertEqual([where(wall), where(door)], [['walls-4', [4900, 150, 5000, 5850]], ['doors-0', [4900, 1100, 5000, 1900]]])
             for _ in range(steps): page.keyboard.press('Control+Shift+z')
             self.assertEqual(names(), turned)
             self.assertEqual([where(wall), where(door)], [['walls-1', [4600, 150, 4700, 5850]], ['doors-0', [4600, 1600, 4700, 2300]]])
@@ -7725,6 +7725,34 @@ items: [{type: rug, at: [500,500,1500,1500]}]
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_wall_view_of_a_curved_wall(self):
+        """It is laid flat, from inside and outside the curve. What is moved along it stays as far from the wall and turns with it."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base, errors = Path(folder), []; browser = launch(runtime)
+            editor.write(model.load(root / 'examples/curved-wall.yaml'), base / 'editor.html')
+            page = browser.new_page(viewport=dict(width=1440, height=900)); page.on('pageerror', lambda e: errors.append(str(e)))
+            page.set_content((base / 'editor.html').read_text(encoding='utf-8')); page.set_default_timeout(15000)
+            for room in ('Living room', 'Study'):
+                with self.subTest(room=room):
+                    page.evaluate("""room=>edit(()=>{const r=plan.rooms.find(r=>r.name===room),w=curvedSides(r)[0],u=w.long*.35,[x,y]=w.place(u,230),face=w.place(u,1230),turn=Math.atan2(face[1]-y,face[0]-x)*180/Math.PI;
+                        plan.items.push({type:'cabinet',at:[x-450,y-200,x+450,y+200].map(tenth),face:'down',angle:tenth(turn-90)});selected='items-'+(plan.items.length-1);})""", room)
+                    page.click('#elevation'); page.wait_for_function("wallState()?.w.flat")
+                    self.assertEqual(page.evaluate("[$('wallRoom').value,wallState().w.name]"), [room, 'Curved wall, laid flat'])
+                    see = """()=>{const {w}=wallState(),id=selected,t=wallThings(w).find(t=>t.id===id),o=current(),mid=[o.x+o.w/2,o.y+o.h/2],[u,v]=w.flat(...mid),face=w.flat(...[0,1].map(k=>mid[k]+100*[-Math.sin((o.obj.angle||0)*Math.PI/180),Math.cos((o.obj.angle||0)*Math.PI/180)][k]));
+                        return {u,v,lean:face[0]-u,seen:!!t,u0:t?.u0,at:w.place(...w.flat(...mid)).map((n,k)=>n-mid[k])};}"""
+                    was = page.evaluate(see); self.assertTrue(was['seen']); self.assertLess(abs(was['v'] - 230) + abs(was['lean']) + sum(map(abs, was['at'])), 1.5)
+                    x, y, px = page.evaluate("""()=>{const t=wallThings(wallState().w).find(t=>t.id===selected),r=$('wallDrawing').getBoundingClientRect(),b=wallView.box;return [r.left+((t.u0+t.u1)/2-b.u)/b.px,r.top+(b.z-(t.z0+t.z1)/2)/b.px,b.px];}""")
+                    page.keyboard.down('Alt'); page.mouse.move(x, y); page.mouse.down(); page.mouse.move(x + 500 / px, y); page.mouse.move(x + 1000 / px, y); page.mouse.up(); page.keyboard.up('Alt')
+                    now = page.evaluate(see); self.assertLess(abs(now['u'] - was['u'] - 1000), 30); self.assertLess(abs(now['v'] - 230), 1.5); self.assertLess(abs(now['lean']), 1)
+                    page.keyboard.press('ArrowLeft'); self.assertLess(page.evaluate(see)['u'], now['u'])
+                    page.wait_for_function('!wallTimer'); page.wait_for_timeout(400)
+                    page.evaluate("()=>{serviceTool={type:'outlet'};layer='services';}"); page.mouse.click(x - 700 / px, y - 500 / px)
+                    v = page.evaluate("()=>wallState().w.flat(...plan.services.at(-1).at)"); self.assertLess(abs(v[1]), 2)      # on the face of the wall
+                    page.evaluate("()=>{layer='objects';selected='';}"); page.evaluate('mode(false)')
+            made = base / 'plan.yaml'; made.write_text(page.evaluate('yaml()'), encoding='utf-8'); self.assertEqual(len(model.load(made).items), 5)
+            browser.close(); self.assertEqual(errors, [])
+
     def test_what_is_held_in_the_wall_view_is_not_saved_and_stays_buildable(self):
         """Keys, saving and undo wait while a thing is held, a height that the build refuses is not taken, and a lost graphics device ends a move."""
         root = Path(__file__).resolve().parents[1]
@@ -7907,9 +7935,9 @@ items: [{type: rug, at: [500,500,1500,1500]}]
             page.evaluate('selected="walls-4";refresh()')              # a wall about its own middle: only what is in it turns around
             page.click('#mirrorDown')
             self.assertEqual(page.evaluate('[...plan.walls[4]]'), [4900, 150, 5000, 5850])
-            self.assertEqual(page.evaluate('[plan.doors[0].at,plan.doors[0].swing,plan.doors[0].hinge]'), [[4900, 4100, 5000, 4800], 'right', 'bottom'])
+            self.assertEqual(page.evaluate('[plan.doors[0].at,plan.doors[0].swing,plan.doors[0].hinge]'), [[4900, 4100, 5000, 4900], 'right', 'bottom'])
             page.keyboard.press('Shift+V')
-            self.assertEqual(page.evaluate('[plan.doors[0].at,plan.doors[0].hinge]'), [[4900, 1200, 5000, 1900], 'top'])
+            self.assertEqual(page.evaluate('[plan.doors[0].at,plan.doors[0].hinge]'), [[4900, 1100, 5000, 1900], 'top'])
             page.keyboard.press('Control+z')
             page.keyboard.press('Control+z')
             self.assertEqual(text(), first)
