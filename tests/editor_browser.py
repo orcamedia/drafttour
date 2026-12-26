@@ -325,12 +325,13 @@ class EditorBrowser(unittest.TestCase):
             page.click('#ouDraw-steps'); drag([1000, deep + 3000], [2500, deep + 4000]); expect(page.locator('#ouWrong')).to_contain_text('as high as'); page.click('#ouUndo')
             page.click('#ouDraw-area'); drag([500, deep + 1000], [5500, deep + 3000]); page.fill('#ouLevel', '9999'); expect(page.locator('#ouWrong')).to_contain_text('from -2000 to 3000')
             page.fill('#ouLevel', '450'); page.press('#ouLevel', 'Tab'); page.fill('#ouName', 'Terrace'); page.press('#ouName', 'Tab')
-            page.click('#ouDraw-steps'); drag([1000, deep + 3000], [2500, deep + 4000])
+            page.click('#ouDraw-steps'); drag([1000, deep + 3000], [2700, deep + 4000])
             self.assertEqual(page.input_value('#ouUp'), 'up'); expect(page.locator('#ouWrong')).to_have_text('')      # it finds the higher side by itself
             page.select_option('#ouUp', 'left'); self.assertTrue(page.is_disabled('#ouSave')); page.select_option('#ouUp', 'up')
+            page.select_option('#ouTurned', 'curved'); expect(page.locator('#ouWrong')).to_have_text('')
             page.click('#ouDraw-low'); drag([5500, deep + 1000], [5800, deep + 3000]); page.fill('#ouHigh', '500'); page.press('#ouHigh', 'Tab')
             page.click('#ouSave'); o = page.evaluate('all.outside')
-            self.assertEqual((o['areas'][0]['level'], o['steps'][0]['up'], o['low_walls'][0]['height']), (450, 'up', 500))
+            self.assertEqual((o['areas'][0]['level'], o['steps'][0]['up'], o['low_walls'][0]['height']), (450, 'up', 500)); self.assertEqual(o['steps'][0]['form'], 'curved')
             made = Path(folder) / 'plan.yaml'; made.write_text(page.evaluate('yaml()'), encoding='utf-8'); got = model.load(made).outside
             self.assertEqual([len(got.data[k]) for k in ('levels', 'low_walls')], [1, 1]); self.assertEqual([q['height'] for q in got.data['steps'] if q.get('garden')], [150, 300])
             page.evaluate("()=>edit(()=>{all.outside.steps[0].up='right';})"); page.evaluate('mirrorFloor(0)'); page.wait_for_function("all.outside.steps[0].up==='left'")
