@@ -174,16 +174,16 @@ class ReviewPage(unittest.TestCase):
                 g.click('#bNote'); g.mouse.click(*p); g.wait_for_selector('#note:not([hidden])'); where = g.inner_text('#noteWhere')
                 g.fill('#noteText', text); g.click('#saveNote'); return where
             g.click('#mOut'); self.settle(g)
-            self.assertIn('Roses', comment(20000, 15800, -.15, 'White ones')); self.assertIn('shrub', comment(*things['plant-1']['at'], .3, 'Lower'))
+            self.assertIn('Roses', comment(20000, 15800, -.15, 'White ones')); self.assertIn('shrub', comment(*things['plant-1']['at'], .3, 'Lower')); self.assertIn('path light', comment(*things['garden-light-0']['at'], -.15, 'Taller'))
             g.click('#mWalk'); self.settle(g)
             for x, d, look, y, pitch, word in ((4000, 6000, [4000, 5000], 1.5, 0, 'column'), (5000, 7000, [5000, 6000], .8, -.6, 'railing'), (3400, 1700, [3400, 3300], 1.6, 0, 'lift')):
                 g.evaluate('([[a,b],x,d,p])=>{__view.stand(a,b);__view.face(x,d,p)}', [look, x, d, pitch]); self.settle(g)
                 self.assertIn(word, comment(x, d, y, 'Slimmer'))
             with g.expect_download() as q: g.click('#saveReview')
-            self.assertEqual([c.get('id') for c in json.loads(Path(q.value.path()).read_text(encoding='utf-8'))['comments']], ['area-1', 'plant-1', 'column-0-0', 'railing-0-0', 'lift-0-0'])
+            self.assertEqual([c.get('id') for c in json.loads(Path(q.value.path()).read_text(encoding='utf-8'))['comments']], ['area-1', 'plant-1', 'garden-light-0', 'column-0-0', 'railing-0-0', 'lift-0-0'])
             moved = copy.deepcopy(raw); moved['outside']['plants'].reverse(); moved['outside']['plants'][0]['at'] = [14500, 17000]; moved['floors'][0]['columns'].pop(0)
             was = g.evaluate('__kit.review.spots()'); self.m = model.parse(moved, HOUSE); self.page(review=True); self.visit(g); now = g.evaluate('__kit.review.spots()')
-            self.assertEqual([s['gone'] for s in now], [False, False, True, False, False]); self.assertAlmostEqual(now[1]['x'], was[1]['x'] + 500, delta=1); self.assertEqual(now[0], was[0])
+            self.assertEqual([s['gone'] for s in now], [False, False, False, True, False, False]); self.assertAlmostEqual(now[1]['x'], was[1]['x'] + 500, delta=1); self.assertEqual(now[0], was[0])
 
     def test_approve_without_comments(self):
         self.page(review=True)

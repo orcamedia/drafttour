@@ -132,6 +132,11 @@ class TeamTests(unittest.TestCase):
         self.assertEqual(self.post('/seat', 'b', b, version=result['version'])[1]['who'], 'Aisha')
         self.desk.studio('flat').seat.seen -= team.STALE    # gone without a word
         self.assertTrue(self.post('/seat', 'b', b, version=result['version'])[1]['mine'])
+        # Ben's page loads itself again: the new page gets the seat of the old one, and nobody else can
+        self.assertFalse(self.post('/seat', 'a2', a, version=result['version'], was='b')[1]['mine'])
+        self.assertFalse(self.post('/seat', 'b2', b, version=result['version'])[1]['mine'])                    # another window of his
+        self.assertTrue(self.post('/seat', 'b2', b, version=result['version'], was='b')[1]['mine'])
+        self.assertEqual(self.post('/seat', 'b', b, version=result['version'])[1]['mine'], False)
 
     def test_pages_stay_open_over_a_restart(self):
         a, seen, token = self.cookie('Aisha'), workspace.version(self.plan), self.desk.studio('flat').token

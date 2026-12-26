@@ -45,6 +45,7 @@ function outsideParts(){
   return outsideSeen.data;
 }
 function forgetGarden(group){
+  group.userData.drop?.();
   group.traverse(o=>{o.geometry?.dispose();if(o.material!==groundPictures.shine) o.material?.dispose();});
 }
 const groundPictures={};                                            // kept for as long as the page is open
@@ -53,14 +54,19 @@ function gardenGroup(data,low){
   const seen=low?roomsSeen:gardenSeen, look=JSON.stringify([plan.finishes?.wall,all.palette]);
   if(seen?.look===look) return seen.group;
   if(seen) forgetGarden(seen.group);
-  const T=THREE, group=new T.Group(), {parts,mats}=buildOutside(T,low?{...data,roof:null,bands:data.bands.filter(b=>b.z0<=0),plants:data.plants.filter(p=>p.type==='shrub')}:data,data.planting==='realistic'), made={};
+  const T=THREE, group=new T.Group(), {parts,mats}=buildOutside(T,low?{...data,roof:null,bands:data.bands.filter(b=>b.z0<=0),plants:data.plants.filter(p=>p.type==='shrub')}:data,data.planting==='realistic'), made={}, glow=gardenGlow(T,data,models[0].outline), night=[];
   mats.outerwall.c=data.walls?.color||plan.finishes?.wall?.color||'#ede6d9';
   for(const {name,mat,geo,level} of parts){
     const d=mats[mat];
     if(!made[mat]){
       const finish=mat==='outerwall'&&data.walls;
       made[mat]=new T.MeshStandardMaterial({...(finish?finishOptions(T,data.walls,paint):outsideLook(T,d,{photos:DATA.ground,sharp:8,done:paint,kept:groundPictures})),envMapIntensity:.4});
+      const m=made[mat], map=glow?.of(name,mat);
+      if(map){m.lightMap=map;night.push(on=>{m.lightMapIntensity=on?3.2:0;});}
+      if(d.glow){m.emissive.set(d.c);night.push(on=>{m.emissiveIntensity=on?2.4:.3;});}
+      if(d.lit&&m.emissiveMap) night.push(on=>{m.emissive.set(on?'#58c4d6':'#ffffff');m.emissiveIntensity=on?.4:.3;});
     }
+    if(glow?.of(name,mat)) glow.lay(geo);
     if(mat==='outerwall'&&made[mat].map) finishUV(T,geo);
     if(d.under!==undefined) underWater(T,geo,d.under);
     const mesh=new T.Mesh(geo,made[mat]);
@@ -74,6 +80,7 @@ function gardenGroup(data,low){
   const edge=new T.BufferGeometry();edge.setAttribute('position',new T.Float32BufferAttribute(side,3));edge.computeVertexNormals();
   const land=new T.Mesh(edge,new T.MeshStandardMaterial({color:'#8b7355',roughness:1,side:T.DoubleSide,envMapIntensity:.4}));
   land.userData={garden:true,part:'Land'};group.add(land);
+  group.userData={night:on=>night.forEach(f=>f(on)),drop:()=>glow?.drop()};
   const kept={look,group};
   if(low) roomsSeen=kept;else gardenSeen=kept;
   return group;

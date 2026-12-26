@@ -31,7 +31,7 @@ function setupVersions(){
       await studioRequest('restore',JSON.stringify({name:v.name,version:DATA.studio.version}));
       saved=yaml();                                        // nothing to warn about: this plan is in the list now
       try{sessionStorage.setItem('drafttour.version',v.when);}catch{}
-      location.reload();
+      reloadPage();
     }catch(e){
       status.textContent=e instanceof TypeError?'Studio is not running. Start it again, then try again.':e.message;
       busy=false;dialog.querySelectorAll('button').forEach(b=>{b.disabled=false;});

@@ -36,6 +36,7 @@ function updateLighting(world,live,recast=true){
   daylight.update(all.sun,settings,live,fittings);
   if(lamp)setLampSurface(lamp,settings.lamps);
   for(const shade of shades||[])setLampShade(shade,settings.lamps);
+  for(const o of world.children) o.userData.night?.(nightPreview);                                // the lamps of the garden
   if(world.userData.halo)setHalo(world.userData.halo,settings.lamps);
   for(const material of materials) material.envMapIntensity=.55*settings.sky;
   world.background=live?daylightSky(THREE,settings):null;
