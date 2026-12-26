@@ -125,7 +125,7 @@ const CONES = { narrow: 24, medium: 40, wide: 60 }, cone = deg => { const a = de
 // run f where something at an angle stands: pose is [x, d, degrees clockwise on the plan]
 const posed = (pose, f) => pose ? at(M(pose[0]), 0, M(pose[1]), -pose[2] * PI / 180, f) : f();
 /*round*//*cloth*/
-// A shell in wood or stone, in small pieces, because the light is kept at their corners. along: where each point lies on the finish, in metres. It is bent around
+// A shell in wood or stone, in small pieces, because the light is kept at their corners. along: where each point lies on the finish, in metres. It is wrapped around
 // the outline as veneer is, so the grain runs on over all the fronts and around both ends
 const clothShell = (mat, path, y0, y1, cap) => { const P = [], N = [], A = [], put = (x, y, z, n, u, v) => { P.push(x, y, z); N.push(...n); A.push(u, v); }, step = .15;
   const Q = path.map(q => [M(q[0]), M(q[1]), q[2], q[3], M(q[4]), M(q[5]), q[6], q[7]]), long = Q.map(q => Math.hypot(q[4] - q[0], q[5] - q[1])), front = Q.findIndex(q => q[3] === 1 && q[7] === 1), from = []; // from: how far along the outline each piece starts. Along the front that is x
