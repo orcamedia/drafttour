@@ -96,8 +96,18 @@ function walkObstacles(placement=false,except=null,out=false){ // 'wall': for a 
   }
   for(const {key,obj,x,y,w,h} of records()){
     if(key==='items'&&obj!==except&&placement!=='wall'&&(placement||!obj.added)&&!obj.walk_through&&!['rug','decor','wall_light'].includes(obj.type)&&!DATA.catalog[obj.model]?.hangs) boxes.push(obj.left||obj.right?cabinetFootprint(obj,x,y,w,h):obj.angle?posedBox([x+w/2,y+h/2,obj.angle],[-w/2,-h/2,w/2,h/2]):[x,y,x+w,y+h]);
+    else if(key==='items'&&obj!==except&&!obj.walk_through&&!(obj.above_floor>0)) boxes.push(...postsOf(obj,x+w/2,y+h/2,w,h));
   }
   return boxes;
+}
+function postsOf(o,x,y,w,h){                                       // where a parasol or a pergola stands on the ground, as posts() in model.py
+  const {posts,size}=DATA.catalog[o.model]||{};
+  if(!posts) return [];
+  const r=['down','right','up','left'].indexOf(o.face||'down'), [c,s]=[[1,0],[0,1],[-1,0],[0,-1]][r], kx=(r%2?h:w)/size[0], kz=(r%2?w:h)/size[2], a=(o.angle||0)*Math.PI/180;
+  return posts.map(([u,v,wide])=>{
+    const p=u*kx*c+v*kz*s, q=-u*kx*s+v*kz*c, m=[x+p*Math.cos(a)-q*Math.sin(a),y+p*Math.sin(a)+q*Math.cos(a)];
+    return Array.from({length:16},(_,k)=>[m[0]+wide*Math.max(kx,kz)*Math.cos(k*Math.PI/8),m[1]+wide*Math.max(kx,kz)*Math.sin(k*Math.PI/8)]);
+  });
 }
 function canStand(x,y){
   if(x<bodyRadius||y<bodyRadius||x>X-bodyRadius||y>Y-bodyRadius) return false;

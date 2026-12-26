@@ -119,6 +119,14 @@ def along(line):
     return Pose((x0 + x1) / 2, (d0 + d1) / 2, math.degrees(math.atan2(d1 - d0, x1 - x0))), math.hypot(x1 - x0, d1 - d0)
 
 
+def posts(i):
+    """Where a piece that one walks under stands on the ground, such as the poles of a pergola, as its list says. Otherwise nothing."""
+    meta = models.entry(i.model) if i.model else {}
+    if not meta.get('posts') or (i.opts.get('above_floor') or 0) > 0 or i.through: return []
+    kx, kz = i.w / meta['size'][0], i.l / meta['size'][2]; c, s = ((1, 0), (0, 1), (-1, 0), (0, -1))[i.turn]
+    return [rotate(Point(i.x + x * kx * c + z * kz * s, i.d - x * kx * s + z * kz * c).buffer(r * max(kx, kz)), i.angle, (i.x, i.d)) for x, z, r in meta['posts']]
+
+
 def shape_of(o):
     """The place an opening, wall or item takes on the plan."""
     return o.pose.poly(o.at) if getattr(o, 'pose', None) else box(*o.at)
@@ -870,7 +878,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             behind = rotate(LineString([back[:2], back[2:]]), angle, mid).buffer(60)
             if any(win.sill < 900 + opts['splashback'] and shape_of(win).intersection(behind).length > 100 for win in m.windows): warn.append(f'{w} ({t}): its splashback covers part of a window. Give splashback a lower height')
         m.items.append(NS(type=t, at=at, x=(at[0] + at[2]) / 2, d=(at[1] + at[3]) / 2, w=b if r % 2 else a, l=a if r % 2 else b,
-                          turn=r, angle=angle, hang=tall if got and hangs == 'ceiling' and 'above_floor' not in o else None, model=str(o['model']) if got else None, files=files, area=rotate(area, angle, mid), opts=opts, added=added, solid=not (added or t in ('rug', 'decor', 'wall_light') or got and hangs or o.get('walk_through'))))
+                          turn=r, angle=angle, through=bool(o.get('walk_through')), hang=tall if got and hangs == 'ceiling' and 'above_floor' not in o else None, model=str(o['model']) if got else None, files=files, area=rotate(area, angle, mid), opts=opts, added=added, solid=not (added or t in ('rug', 'decor', 'wall_light') or got and hangs or o.get('walk_through'))))
 
     if bad: stop()
     doors.in_partitions(m, raw.get('doors') or [], unary_union(m.wall_boxes + slanted))
@@ -1186,7 +1194,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         return g.difference(unary_union([shape_of(NS(at=q, pose=d.pose)) for q in d.block])) if d.block else g
     doorways = [way(d) for d in m.doors if not d.outside]
     stuff = [solid_walls.difference(unary_union(doorways))] + [box(x - w / 2, d - l / 2, x + w / 2, d + l / 2) for x, d, w, l in m.columns]
-    stuff += [i.area for i in m.items if i.solid] + [st.hole for st in m.stairs + m.below] + [r.hole for r in m.over] + ceilings.low_places(m)
+    stuff += [q for i in m.items if not i.solid for q in posts(i)] + [i.area for i in m.items if i.solid] + [st.hole for st in m.stairs + m.below] + [r.hole for r in m.over] + ceilings.low_places(m)
     for p in m.partitions:
         stuff += [LineString(q).buffer(1 + p.thickness / 2) for q in p.lines]
     stuff += [railings.footprint(r.path, r.type) for r in m.railings]
