@@ -117,8 +117,12 @@ def look(page, shots, bad, views, job):
             if far < .6: bad.append(f'room "{name}": the view is blocked by something {far:.1f} m away. Change stand or look')
             moved = False
             for key in 'wasd':                                # at least one direction must be open
-                a = g.evaluate('__kit.at()'); g.keyboard.down(key); g.wait_for_timeout(180); g.keyboard.up(key)
-                moved = moved or g.evaluate('__kit.at()') != a
+                a = g.evaluate('__kit.at()'); g.keyboard.down(key)
+                for _ in range(20):                           # a slow computer takes longer than a moment to draw the next picture
+                    g.wait_for_timeout(100); moved = g.evaluate('__kit.at()') != a
+                    if moved: break
+                g.keyboard.up(key)
+                if moved: break
             if not moved: bad.append(f'room "{name}": the visitor cannot move')
         for i in range(g.evaluate('__kit.stairs')):
             for up in (True, False):

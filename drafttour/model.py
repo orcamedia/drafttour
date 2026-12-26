@@ -992,6 +992,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         sky = o.get('ceiling') == 'sky'                    # a terrace or a yard: nothing over it
         try: over = ceilings.read(o['ceiling'], B) if 'ceiling' in o and not sky else None
         except ValueError as e: bad.append(f'{w}: {e}'); continue
+        if getattr(over, 'roof', False) and not last: bad.append(f'{w}: ceiling: roof is for the top floor. Give the height, or write ceiling: open'); continue
         if over and over.open and last: bad.append(f'{w}: ceiling: open needs a floor above. Without one, give the height'); continue
         if not isinstance(o.get('brightness', 1), (int, float)) or not .3 <= o.get('brightness', 1) <= 3: bad.append(f'{w}: brightness must be between 0.3 and 3 (1 is normal)'); continue
         if not isinstance(o.get('label'), (str, int, float, type(None))): bad.append(f'{w}: label must be text'); continue
@@ -1105,12 +1106,28 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     m.wall_finishes = wall_finishes.read(raw.get('wall_finishes'), m.rooms, m.ceiling, keys, nums, number, bad, warn)
     curved = [(o.cut if hasattr(o, 'cut') else shape_of(o), o.arch, top) for them in ([(d, d.high) for d in m.doors], [(w, w.head) for w in m.windows]) for o, top in them if o.arch]
     warn += wall_finishes.resolve(m, m.wall_finishes, solid_bands, curved, [c for c, _ in m.curved])
-    ceilings.build(m, solid_walls, [d.cut for d in m.doors])
     m.skies = []                                           # what is open to the sky: the room, and on to the edge of the building where it stops short of it
     for r in m.rooms:
         if not r.sky: continue
         wide = r.U.union(r.U.buffer(railings.NEAR, join_style='mitre').intersection(shell.exterior.buffer(railings.NEAR))).intersection(shell)
         m.skies += ceilings.flat(wide.difference(unary_union([solid_walls] + [q.U for q in m.rooms if q is not r])).union(r.U.difference(solid_walls)))
+    m.under, m.lets, wrong = None, [], None                # the roof over this floor, with its dormers and windows
+    try:
+        if last: m.under, m.lets = outside.slopes_over(raw.get('outside'), m)
+    except outside.Wrong as e: wrong = str(e)              # outside.read says so too, once the floors are right
+    if wrong and any(getattr(r.over, 'roof', False) for r in m.rooms): bad.append(wrong)
+    for r in m.rooms:
+        if getattr(r.over, 'roof', False) and not m.under and not wrong: bad.append(f'room "{r.name}": ceiling: roof needs a sloped roof over this floor. Give outside: a roof of the type gable, hip or shed')
+    stop()
+    ceilings.build(m, solid_walls, [d.cut for d in m.doors], m.under, m.lets)
+    for q in m.lets:
+        if not q.open and any(getattr(r.over, 'roof', False) and r.U.intersection(q.hole).area > 1e4 for r in m.rooms): warn.append(f'{q.name}: it lies partly over a wall or another room, so it does not open into the room below. Move it, or make it smaller')
+    for r in m.rooms:                                      # a roof that starts lower than the walls
+        if not r.sky and not getattr(r.over, 'roof', False) and (low := ceilings.dips(m, r.U.difference(solid_walls))) is not None and low < (min(r.heights) if r in [q.room for q in m.tall] else m.ceiling) - 1:
+            bad.append(f'room "{r.name}": the roof comes down to {low:.0f} here, lower than its ceiling. Write ceiling: roof, or raise the eaves')
+    for word, top, o in [('door', d.high, d) for d in m.doors] + [('window', w.head, w) for w in m.windows]:
+        low = ceilings.dips(m, shape_of(o))
+        if low is not None and low < top - 1: bad.append(f'the {word} near {shape_of(o).centroid.x:.0f}, {shape_of(o).centroid.y:.0f} is {top:g} high and the roof comes down to {low:.0f} there. Make it lower, or move it to where the roof is higher')
     if below:
         for r in below.rooms:
             if r.sky and r.U.intersection(shell).area > 1e4: bad.append(f'room "{r.name}" on the floor below is open to the sky, but this floor lies over it. Give it a ceiling, or draw this floor around it')
@@ -1368,6 +1385,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         warn.append('fittings: no lights are listed, so the ceilings have none. Lights are placed automatically only while the plan has no fittings')
     if raw.get('fittings') is None:                         # none given
         m.fittings = lights.automatic(m, m.lighting.get('ceiling', 'downlights'))
+        if holes := [q.hole.buffer(80) for q in m.lets if q.open]: m.fittings = [f for f in m.fittings if f['type'] != 'downlight' or not any(h.contains(Point(f['at'])) for h in holes)]
     for f in m.fittings:
         if f['type'] not in lights.AIMED: continue
         beam = f.pop('beam', m.lighting.get('beam', 'even'))
