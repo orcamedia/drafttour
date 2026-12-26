@@ -137,6 +137,21 @@ class Outside(unittest.TestCase):
         paths, spots = (sum(q['type'] == t for q in data['lights']) for t in ('path', 'spot'))
         self.assertEqual(got, dict(none=None, drawn=2 * paths + 2 * spots, inside=True, of=[True, True, False], plants=True, lamps=[2, 0], odd=False))
 
+    def test_light_on_the_furniture(self):
+        """A piece beside a lamp is lit on the side that faces it, and less further away. None gets through the house, or up past the cap of a lamp. A lit pool lights it from below."""
+        js = """const T=require('./drafttour/vendor/three.min.js');Object.assign(global,require('./drafttour/viewer/plants.js'));const {furnitureGlow}=require('./drafttour/viewer/outside.js');
+          const lamp={type:'path',x:0,d:0,h:700},O={drop:200,lights:[lamp],pools:[]},house=[[1000,-500],[1200,-500],[1200,500],[1000,500]],ring=[[0,0],[4000,0],[4000,4000],[0,4000]];
+          // how warm and how wet a small box at x is, on its sides to the left, to the right and below
+          const at=(o,shell,x,y=.5)=>{const g=new T.BoxGeometry(.1,.1,.1),n=g.attributes.normal;furnitureGlow(T,o,shell).lay(g,new T.Matrix4().makeTranslation(x,y,0));const u=g.attributes.uv1,side=(i,s,k)=>{for(let j=0;j<n.count;j++)if(n.getComponent(j,i)===s)return +(k?u.getY(j):u.getX(j)).toFixed(3);};
+            return {left:side(0,-1),right:side(0,1),wet:side(1,-1,1)};};
+          const pool={lit:true,water:[[ring]]};
+          console.log(JSON.stringify({none:furnitureGlow(T,{...O,lights:[]},null),near:at(O,null,.8),far:at(O,null,2.5),off:at(O,null,9),behind:at(O,house,1.6),free:at(O,null,1.6),high:at(O,null,.3,2.4),level:at(O,null,1.9,.5),raised:at({...O,lights:[{...lamp,up:2000}]},null,.3,2.4),wet:at({...O,lights:[],pools:[pool]},null,-.5,-.1),dry:at({...O,lights:[],pools:[{...pool,lit:undefined},pool].slice(1)},null,-5,-.1)}));"""
+        got = outside_shapes.node(js.replace("'./drafttour", f"'{ROOT.as_posix()}/drafttour"), ''); dark = got['off']['left']; self.assertIsNone(got['none'])
+        self.assertGreater(got['near']['left'], 2 * got['near']['right']); self.assertGreater(got['near']['left'], got['far']['left']); self.assertGreater(got['far']['left'], dark)
+        self.assertEqual(got['behind']['left'], dark); self.assertGreater(got['free']['left'], dark + .1)
+        self.assertLess(got['high']['left'], got['level']['left']); self.assertGreater(got['raised']['left'], got['high']['left'])
+        self.assertGreater(got['wet']['wet'], got['dry']['wet'] + .2)
+
     def test_what_is_wrong(self):
         self.wrong('unknown setting "rof"', rof='hip')
         self.wrong('roof: type must be one of', roof=dict(type='dome'))

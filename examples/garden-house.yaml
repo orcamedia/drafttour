@@ -47,11 +47,15 @@ items:
   - {type: chair, at: [12200, 8300], face: up, model: garden/rope_dining_chair}
   - {type: chair, at: [10200, 7600], face: right, model: garden/rope_dining_chair}
   - {type: chair, at: [12800, 7600], face: left, model: garden/rope_dining_chair}
-  - {type: decor, at: [11500, 7825], face: up, model: garden/side_arm_parasol}
+  - {type: decor, at: [11500, 7600], model: garden/teak_pergola}
+  - {type: box, at: [15100, 7550], face: left, model: garden/outdoor_kitchen}
+  - {type: box, at: [10700, 11100], face: down, model: garden/long_planter}
+  - {type: box, at: [15000, 10950], face: down, model: garden/round_planter}
+  - {type: chair, at: [5300, 12700], face: right, model: garden/hanging_chair}
   - {type: bench, at: [12900, 10500], face: down, model: garden/teak_sun_lounger}
   - {type: coffee_table, at: [13700, 10200], model: garden/teak_side_table}
   - {type: bench, at: [14500, 10500], face: down, model: garden/teak_sun_lounger}
-  - {type: decor, at: [13700, 9750], model: garden/square_parasol}
+  - {type: decor, at: [13700, 10900], model: garden/square_parasol}
   - {type: bench, at: [17300, 9000], face: right, model: garden/teak_garden_bench}
 rooms:
   - {name: Living room, rects: [[200, 200, 9400, 5800], [200, 5800, 6800, 5900]], stand: [6200, 3000], look: [2600, 3600]}
@@ -95,7 +99,7 @@ outside:
     - {type: palm, at: [18200, 13000], name: Date palm (Phoenix dactylifera)}
     - {type: palm, at: [6200, 16800], height: 5000, name: Date palm (Phoenix dactylifera)}
     - {type: pine, at: [-3000, 3000], name: Stone pine (Pinus pinea)}
-    - {type: shrub, at: [14600, 6700], height: 800}
+    - {type: shrub, at: [16600, 6600], height: 800}
   lights:                            # they shine at night: press the moon in the tour
     - {type: spot, at: [-1800, 15200]}
     - {type: spot, at: [19200, 6200]}
@@ -104,6 +108,9 @@ outside:
     - {type: spot, at: [-2300, 3700]}
     - {type: path, at: [6900, 11700]}
     - {type: path, at: [16600, 11900]}
+    - {type: path, at: [9500, 9250]}
+    - {type: path, at: [14100, 9250]}
+    - {type: path, at: [12000, 11250]}
     - {type: path, at: [7000, 15600]}
     - {type: path, at: [17000, 8200]}
     - {type: path, at: [7600, -5200]}
