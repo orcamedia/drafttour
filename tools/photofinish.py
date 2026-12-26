@@ -17,13 +17,13 @@ KINDS = dict(
     walnut_veneer=('Walnut veneer', 'wood', '#8f6a4c', 1, .5, 0, 1024, 66, HAVEN + 'smoked_walnut_veneer', 'Jenelle van Heerden'),
     limewash=('Limewash', 'concrete', '#d6cbbb', 2, .92, 0, 1024, 60, HAVEN + 'painted_plaster_wall', 'Amal Kumar'),
     woven_linen=('Linen', 'carpet', '#d8cdb9', .27, .9, .3, 512, 60, HAVEN + 'rough_linen', 'colormass, Rico Cilliers'),
-    boucle=('Bouclé', 'carpet', None, .335, .95, .4, 512, 66, HAVEN + 'curly_teddy_natural', 'colormass, Rico Cilliers'),
+    boucle=('Bouclé', 'carpet', '#e4dacb', .335, .95, .4, 512, 66, HAVEN + 'curly_teddy_natural', 'colormass, Rico Cilliers'),
     saddle_leather=('Leather', 'carpet', '#6c4b38', .4, .55, 0, 512, 66, HAVEN + 'brown_leather', 'Rob Tuytel'),
     white_marble=('White marble', 'marble', None, 1.5, .12, 0, 1024, 72, TEXTURES + '2021/10/04/marble-white-007/', 'Katsukagi'),
     green_marble=('Green marble', 'marble', None, 1.5, .15, 0, 1024, 70, TEXTURES + '2026/09/02/green-marble-gold-encrusted-001/', 'Katsukagi'),
     terrazzo=('Terrazzo', 'marble', '#d9d6d0', 1, .2, 0, 1024, 72, TEXTURES + '2019/07/03/terrazzo-001/', 'Katsukagi'),
     wicker=('Rattan', 'carpet', '#ab9070', .5, .6, 0, 1024, 58, TEXTURES + '2025/10/30/wood-wicker-012/', 'Katsukagi'),
-    loop_rug=('Loop wool', 'carpet', '#a39c90', .6, 1, .4, 1024, 58, TEXTURES + '2019/08/22/rug-005/', 'Katsukagi'))
+    loop_rug=('Loop wool', 'carpet', '#a39c90', .4, 1, .4, 1024, 58, TEXTURES + '2019/08/22/rug-005/', 'Katsukagi'))
 
 
 def light(v): return np.where(v <= .04045, v / 12.92, ((v + .055) / 1.055) ** 2.4)
