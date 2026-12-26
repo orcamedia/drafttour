@@ -755,6 +755,8 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
   add about 0.4 MB to a tour.
 - Grass, paving, decking, gravel and flowerbeds are drawn from photos, in the `color` you give them, in the tour, the
   rendered pictures and the 3D file. A tour carries only the pictures that its garden shows, 0.1 to 0.5 MB each. A pool is tiled, and its water is darker where it is deep.
+- A plant can have a `name`: `{type: tree, at: [-2500, 14500], name: Frangipani (Plumeria rubra)}`. It goes into the garden schedule, with the
+  botanical name in brackets in a column of its own. It does not change how the plant looks. The editor suggests names for each kind.
 - `lights` stand in the garden and shine at night: a `path` light is a low post with a pool of light around it, and a `spot` is a small
   lamp that lights the plant beside it from below. Each can have a `height`. `light: true` on a pool in the ground lights its water. Press the
   moon in the tour to see them. However many there are, a phone does not get slower. They light the ground, the paving, the fence and the
@@ -770,6 +772,9 @@ The outside is in everything that is made of the plan:
 
 - The build adds a **site plan**, `<name>-site-plan.dxf`, `.pdf` and `.png`: the roof from above on the plot, with the garden, the
   pools, the fence and the areas. The sales plan gets a sheet with the garden.
+- And a **garden schedule**, `<name>-garden-schedule.pdf`, `.png` and `.csv`, for quotes and orders: the plants and lights with their height and
+  number, the area of each ground, the length of the fence, its gates, and the pools with their water. Plants that are the same share a mark, P1,
+  P2 and so on, and so do lights, L1, L2. The site plan has the same marks.
 - `--render` also takes the house from the garden and from above, and a picture in each place outside. For one of them alone, use
   `--room "House from outside"` or the name of the place.
 - The editor's **3D model** has the buttons **Rooms** and **From outside**. **Export 3D** and a downloaded tour have the outside too, also
@@ -1034,7 +1039,7 @@ A plan without ids gets them when the editor opens it. They are written when you
 on they stay. Ids change nothing in the tour: that of a plan with ids is the same file, byte for byte. Only the
 [review page](#client-review) has them, to know what a comment is about.
 
-    schema: 13
+    schema: 14
     walls:
       - {at: [0, 0, 8000, 150], id: wall-7h6id6}
       - {path: [[4950, 150], [4950, 5850]], thickness: 100, bow: -900, id: wall-umfg3d}
@@ -1058,7 +1063,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, and version 13 `lights` in the garden and in a pool. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, and version 14 the `name` of a plant. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 
@@ -2604,6 +2609,7 @@ program that opens it. The command line draws the pattern of a finish as room im
 | `<name>-floor-plan.pdf` and `.png` | A3 sheet. Print at 100% |
 | `<name>-sales-plan.pdf` and `.png` | The floor in colour and furnished, with the name, size and area of each room, for a listing or a sales sheet. A3, to scale |
 | `<name>-site-plan.dxf`, `.pdf` and `.png` | For a plan with `outside`: the building on its plot from above, with its roof, the garden, the pools, the sizes and the areas |
+| `<name>-garden-schedule.pdf`, `.png` and `.csv` | For a garden with something in it: the plants, lights, paving, fence, gates and pools, with numbers, sizes and areas |
 | `<name>-room-schedule.pdf`, `.png` and `.csv` | Room names, sizes, areas, finishes and ceiling heights, in mm and feet. Balconies and terraces have a total of their own |
 | `<name>-door-window-schedule.pdf`, `.png` and `.csv` | Every door, window and opening with its mark, a small picture, its rooms, size, sill and head, leaves or panes, glass and how it opens. For quotes and orders |
 | `<name>-cabinet-list.pdf`, `.png` and `.csv` | With a kitchen or furniture written as a list of units: every cabinet with a mark, its size, doors, drawers and colour, and the lengths of worktop, splashback and plinth. For quotes and orders |

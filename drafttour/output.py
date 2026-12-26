@@ -5,7 +5,7 @@ import tempfile
 import threading
 from types import SimpleNamespace as NS
 
-from . import bake, brand, cabinetlist, cad, elevations, joinery, openinglist, packet, salesplan, schedule, siteplan, web
+from . import bake, brand, cabinetlist, cad, elevations, gardenlist, joinery, openinglist, packet, salesplan, schedule, siteplan, web
 
 DRAWING = threading.Lock()                                 # matplotlib keeps settings for the whole program, so Studio draws one project at a time
 
@@ -40,7 +40,7 @@ def write(m, project, out, stem, *, bake_light=False, samples=256, client_packet
         scales = [cad.draw(f, new, name, common) for f, name in zip(m.floors, names)]
         schedule.write(m, new, f'{stem}-room-schedule')
         salesplan.write(m, new, stem)
-        if getattr(m, 'outside', None): siteplan.write(m, new, f'{stem}-site-plan')
+        if getattr(m, 'outside', None): siteplan.write(m, new, f'{stem}-site-plan'); gardenlist.write(m, new, f'{stem}-garden-schedule')
         if kitchens := joinery.runs(m):
             cabinetlist.write(m, new, f'{stem}-cabinet-list', kitchens)
             elevations.write(m, new, f'{stem}-elevations', kitchens)
@@ -69,7 +69,7 @@ def write(m, project, out, stem, *, bake_light=False, samples=256, client_packet
     for old in out.glob(f'{stem}-room-schedule-*.png'):    # sheets of an earlier, longer schedule
         if old.name not in files and re.fullmatch(r'\d+', old.stem.rsplit('-', 1)[1]):
             old.unlink()
-    for what in (f'{stem}-cabinet-list', f'{stem}-elevations', f'{stem}-services', f'{stem}-door-window-schedule', f'{stem}-site-plan'):     # the same, and those of a kitchen, or doors, no longer in the plan
+    for what in (f'{stem}-cabinet-list', f'{stem}-elevations', f'{stem}-services', f'{stem}-door-window-schedule', f'{stem}-site-plan', f'{stem}-garden-schedule'):     # the same, and those of a kitchen, or doors, no longer in the plan
         for old in out.glob(f'{what}*'):
             if old.name not in files and re.fullmatch(r'(-\d+)?\.png|\.pdf|\.csv|\.dxf', old.name.removeprefix(what)): old.unlink()
     for old in out.glob(f'{stem}-wall-finishes*'):         # and of finishes that the plan no longer has
