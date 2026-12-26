@@ -5887,14 +5887,32 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#pieceColours')).to_contain_text('Colours of all 3')
             paint('fabric', '#2f6b4f')
             self.assertEqual(colours()[:3], [{'fabric': '#2f6b4f'}] * 3)
+            # what they are covered with: it brings its colour unless the piece has one, and goes into the tour
+            fabrics = lambda: page.evaluate('plan.items.map(i=>i.finishes||null)')
+            page.select_option('#pm-fabric', 'boucle')
+            self.assertEqual(fabrics(), [{'fabric': 'boucle'}] * 3 + [None, None])
+            expect(page.locator('#pieceColours')).to_contain_text('Colours of all 3')      # still chosen
+            expect(page.locator('#pc-fabric')).to_have_value('#2f6b4f')
+            page.select_option('#pm-leather', 'saddle_leather')
+            expect(page.locator('#pc-leather')).to_have_value(page.evaluate('DATA.photos.saddle_leather.color'))
+            expect(page.locator('#pm-part1')).to_have_count(0)      # its legs
+            self.assertEqual(page.evaluate('Object.keys(photosOf(tourData().floors)).sort()'), ['boucle', 'saddle_leather'])
+            self.assertEqual(page.evaluate("(()=>{const m=makeModel(true).userData.materials.filter(m=>m.userData.cloth);return [m.length,m.every(q=>q.map&&q.normalMap)];})()"), [2, True])
+            page.select_option('#pm-leather', '')
+            self.assertEqual(fabrics()[:3], [{'fabric': 'boucle'}] * 3)
+            choose('items-3')
+            page.select_option('#pm-fabric', 'woven_linen')
             choose('items-0', 'items-4')                    # not alike
             expect(page.locator('#pieceColours')).to_have_count(0)
             choose('items-1')
             page.click('#pieceColoursOff')
             self.assertEqual(colours()[:3], [{'fabric': '#2f6b4f'}, None, {'fabric': '#2f6b4f'}])
+            self.assertEqual(fabrics(), [{'fabric': 'boucle'}, None, {'fabric': 'boucle'}, {'fabric': 'woven_linen'}, None])
+            self.assertEqual(page.evaluate("keptColours({fabric:'boucle',part2:'wicker'},'sofa_2','finishes')"), {'finishes': {'fabric': 'boucle'}})
             self.assertEqual(page.evaluate("[keptColours({fabric:'#112233',part2:'#445566'},'sofa_2'),keptColours({part2:'#445566'},'sofa_2')]"), [{'colors': {'fabric': '#112233'}}, {}])
             made = model.parse(yaml.safe_load(page.evaluate('planYaml()')), src)
             self.assertEqual([i.opts.get('colors') for i in made.items], colours())
+            self.assertEqual([i.opts.get('finishes') for i in made.items], fabrics())
             while page.evaluate('past.length'):
                 page.click('#undo')
             self.assertTrue(page.evaluate('yaml()===saved'))

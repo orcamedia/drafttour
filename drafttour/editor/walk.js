@@ -293,14 +293,14 @@ function batchSurfaces(scene){
     const sources=meshes.map(m=>m.geometry.index?m.geometry.toNonIndexed():m.geometry);
     const count=sources.reduce((n,g)=>n+g.attributes.position.count,0);
     const merged=new THREE.BufferGeometry();
-    for(const attr of ['position','normal']){
-      const values=new Float32Array(count*3);
+    for(const [attr,width] of [['position',3],['normal',3],...(material.userData.cloth?[['uv',2]]:[])]){
+      const values=new Float32Array(count*width);
       let offset=0;
       for(const g of sources){
         const array=g.attributes[attr].array;
         values.set(array,offset);offset+=array.length;
       }
-      merged.setAttribute(attr,new THREE.BufferAttribute(values,3));
+      merged.setAttribute(attr,new THREE.BufferAttribute(values,width));
     }
     scene.remove(...meshes);
     scene.add(new THREE.Mesh(merged,material));
