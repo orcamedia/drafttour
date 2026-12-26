@@ -720,8 +720,14 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
   }
   const {boxes:walls,parts}=openWalls([...allDoors().map((o,i)=>({o,grow:live?doors[i].frame:0})),...(plan.windows||[]).map(o=>({o}))]);
   const height=live?M.ceil/1000:1.05;
+  const standing=(ring,high)=>{                                      // a stretch of wall that ends under the roof
+    const {points,tops}=wallUnder(ring,M.under,high), g=new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(points,3));g.computeVertexNormals();mesh(g,'wall');
+    for(const {polys,plane} of tops) for(const part of polys) sheet(part,0,'wall',plane);
+  };
   for(const {pose:[x,y,turn],box:[a,b,c,d],height:top,curve} of parts){
     const height=Math.min((top??M.ceil)/1000,live?Infinity:1.05);
+    if(M.under){standing(posedBox([x,y,turn],[a,b,c,d]),height*1000);continue;}
     const solid=new T.BoxGeometry((c-a)/1000,height,(d-b)/1000).translate((a+c)/2000,height/2,0).rotateY(-turn*Math.PI/180).translate(x/1000,0,y/1000);
     if(curve){ // its two faces are shaded as round
       const p=solid.attributes.position,n=solid.attributes.normal;
@@ -733,6 +739,7 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
     mesh(solid,'wall');
   }
   for(const [x,y,b,d] of walls){
+    if(M.under){standing([[x,y],[b,y],[b,d],[x,d]],height*1000);continue;}
     mesh(new T.BoxGeometry((b-x)/1000,height,(d-y)/1000).translate((x+b)/2000,height/2,(y+d)/2000),'wall');
   }
   if(live) batchSurfaces(scene);

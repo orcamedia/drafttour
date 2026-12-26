@@ -8,7 +8,7 @@ from pathlib import Path
 from PIL import ImageDraw, ImageOps
 from shapely.geometry import LineString, box
 from shapely.ops import unary_union
-from . import brand, curtains, curves, ids, lifts, model, models, openings, outside, photofinish, railings, stairs, symbols, wall_finishes
+from . import brand, ceilings, curtains, curves, ids, lifts, model, models, openings, outside, photofinish, railings, stairs, symbols, wall_finishes
 from .model import LIGHT_DEFAULTS, ft_in, polys, shape_of
 from .symbols import svg
 
@@ -90,6 +90,9 @@ def data(m, floors=()):
         special.update(fullWalls=polys(m.full_walls), lowWalls=[dict(height=h, polys=polys(g)) for g, h in m.low_walls])
     if m.railings: special['railings'] = [dict(type=r.type, height=r.height, path=r.path) for r in m.railings]
     if m.tall: special |= dict(tops=[dict(polys=polys(s), plane=p) for s, p in m.tops], caps=[dict(polys=polys(s), plane=p) for s, p in m.caps], rises=m.rises)
+    if ceilings.dips(m, m.shell) is not None:
+        special['under'] = [dict(polys=polys(s), plane=[round(p[0], 2), round(p[1], 7), round(p[2], 7)]) for s, p in m.under]      # the walls end there
+        special['wallTops'] = [dict(polys=polys(s), plane=[round(p[0], 2), round(p[1], 7), round(p[2], 7)]) for s, p in ceilings.wall_tops(m)]
     if m.curtains: special['curtains'] = [dict(pose=c.data() if c else None, **q, lines=[[[round(x), round(d)] for x, d in l] for l in curtains.lines(q, c)]) for q, c in m.curtains]
     if m.curved: special['curves'] = [c.data() for c, _ in m.curved]
     if m.lifts: special['lifts'] = [lifts.data(l) for l in m.lifts]
@@ -98,7 +101,7 @@ def data(m, floors=()):
     if wall_finishes.data(m.wall_finishes): special['wallFinishes'] = wall_finishes.data(m.wall_finishes)
     return dict(
         **special,
-        title=m.title, level=m.level, y=m.elevation, floor=polys(m.shell.difference(unary_union(holes))), roof=polys(m.shell.difference(unary_union([q.hole for q in m.stairs] + [r.region for r in m.tall] + [r.hole for r in m.opens] + m.skies))),
+        title=m.title, level=m.level, y=m.elevation, floor=polys(m.shell.difference(unary_union(holes))), roof=polys(m.shell.difference(unary_union([q.hole for q in m.stairs] + [r.region for r in m.tall] + [r.hole for r in m.opens] + m.skies + (ceilings.lower(m) if 'under' in special else [])))),
         stairs=[steps(q) for q in m.stairs], voids=m.voids, slab=slab(), leans=[ring(LineString([q[:2], q[2:]]).buffer(t / 2 + 20, cap_style='square')) for q, t in m.slants],
         X=m.width, Y=m.depth, extent=m.extent, ceil=m.ceiling, doorH=m.door_height, outline=m.outline,
         bands=[dict(z0=a, z1=b, polys=p) for a, b, p in m.bands], plan=polys(m.wall_shape), columns=m.columns,
