@@ -4,6 +4,8 @@ import json
 import math
 import re
 
+from . import photofinish
+
 DRAWN = dict(base_unit=600, drawer_unit=600, tall_unit=600, wall_unit=350, filler=600, side_panel=600, wall_filler=350)        # how deep they are
 BOARDS = dict(filler=50, side_panel=18, wall_filler=50)  # plain boards between units, with the width they normally have. They are not in the library
 SPLIT = dict(base_unit='doors', drawer_unit='drawers', tall_unit='doors', wall_unit='doors')      # what their front can be divided into
@@ -129,6 +131,20 @@ def colours(o):
     if not isinstance(c, dict) or set(c) - set(COLOURS): return f'fronts needs colours for {", ".join(COLOURS)}'
     if not isinstance(o.get('model'), list): return 'fronts is for a list of units in model'
     return next((f'fronts: {k} needs a colour such as "#d8cfb8"' for k, v in c.items() if not re.fullmatch('#[0-9a-fA-F]{6}', str(v))), None)
+
+
+def finishes(o):
+    """What is wrong with what the parts of a run are made of, or nothing. By the names that fronts has for its colours."""
+    c = o['finishes']
+    if not isinstance(c, dict) or not c or set(c) - set(COLOURS): return f'finishes of cabinets are for {", ".join(COLOURS)}, such as {{base: walnut_veneer}}'
+    return next((f'finishes: {k} must be one of {", ".join(photofinish.CABINETS)}' for k, v in c.items() if v not in photofinish.CABINETS), None)
+
+
+def finished(opts):
+    """The finishes and the colours of a run. A finish has the colour of its photo unless fronts gives one, and a splashback that says nothing goes with the worktop."""
+    made, own = dict(opts['finishes']), opts.get('fronts') or {}
+    if 'splashback' in opts and 'worktop' in made and 'splashback' not in made and 'splashback' not in own: made['splashback'] = made['worktop']
+    return dict(finishes=made, fronts={k: photofinish.KINDS[v]['color'] for k, v in made.items()} | own)
 
 
 def label(u):

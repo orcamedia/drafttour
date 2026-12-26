@@ -779,9 +779,10 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             opts['colors'] = dict(c)
         if 'finishes' in o:                                 # what the parts of this piece are covered with, by the same names
             c = o['finishes']
-            if row or 'fronts' in (o.get('parametric') or {}): bad.append(f'{w} ({t}): finishes is not for cabinets'); continue
+            if 'fronts' in (o.get('parametric') or {}): bad.append(f'{w} ({t}): finishes is not for cabinets with round ends'); continue
+            if row and (wrong := cabinets.finishes(o)): bad.append(f'{w} ({t}): {wrong}'); continue
             if not isinstance(c, dict) or not c: bad.append(f'{w} ({t}): finishes needs one for each material, such as {{fabric: boucle}}'); continue
-            if wrong := [k for k in c if k not in MATERIALS and not (got and re.fullmatch(r'part[1-9]\d?', str(k)))]:
+            if wrong := [k for k in c if not row and k not in MATERIALS and not (got and re.fullmatch(r'part[1-9]\d?', str(k)))]:
                 bad.append(f'{w} ({t}): finishes: unknown material "{wrong[0]}". Available: {", ".join(MATERIALS)}' + (', or part1, part2 and so on for the parts of a model' if got else '')); continue
             if wrong := [k for k, v in c.items() if v not in photofinish.COVERS]: bad.append(f'{w} ({t}): finishes: {wrong[0]} must be one of {", ".join(photofinish.COVERS)}'); continue
             opts['finishes'] = dict(c)
@@ -860,6 +861,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
                 opts[k] = dict(units=[[n, round(v * k2, 1), *made] for n, v, *made in units]) | ({'above': [[n, round(v * k2, 1), *made] for n, v, *made in more]} if more else {}) | opts[k]
             if above: opts['above'] = [[n, round(v * wide / total, 1), *made] for n, v, *made in above]
             if o.get('fronts'): opts['fronts'] = o['fronts']
+            if 'finishes' in opts: opts |= cabinets.finished(opts)
         if got and t == 'kitchen': opts['units'] = [[str(o['model']), b if r % 2 else a]]      # for its symbol
         area = box(*at)
         if sides:                                          # not a rectangle: the floor inside an L or a U is free

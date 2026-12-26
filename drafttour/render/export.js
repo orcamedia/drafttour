@@ -69,7 +69,7 @@ for (const [level, floor] of floors.entries()) {
   for (const p of scene.lamps) panel(p,material('lamp',{color:'#fff1d9',kind:'lamp'}));
   for (const p of scene.glass) geometry(p.geo,material('glass',{color:'#edf8ff',kind:'glass'}));
   for (const {name,k,p,geo,matrix} of buildThings(T,floor,models)) {
-    if (p.cloth) { geometry(geo.clone().applyMatrix4(matrix),material('model '+name+' '+k,{color:p.c,kind:p.cloth.kind,scale:p.cloth.scale}),true,-1); continue; }
+    if (p.cloth) { geometry(geo.clone().applyMatrix4(matrix),material('model cloth '+p.cloth.kind+' '+p.c,{color:p.c,kind:p.cloth.kind,scale:p.cloth.scale}),true,-1); continue; }
     // its own pictures: the colour, the relief and how it shines. Without a picture, a part in a colour of the plan is made of what that colour names
     const look = !p.map && !p.bump && LOOK[p.dye];
     const id = material('model '+name+' '+k,{color:p.c,gain:p.gain,r:p.r,m:p.m,image:p.map,normal:p.bump,shine:p.rough,holes:p.holes,

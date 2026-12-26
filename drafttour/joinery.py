@@ -8,7 +8,7 @@ from types import SimpleNamespace as NS
 from shapely.affinity import rotate
 from shapely.geometry import LineString, Point
 
-from . import cabinets, models
+from . import cabinets, models, photofinish
 
 CARCASE, TOP, HIGH, GAP = 870, 900, 2220, 24              # below the worktop, above it, a tall cabinet, and the gap above a front without a bar
 NAMES = dict(base_unit='Base cabinet', drawer_unit='Drawer cabinet', sink_unit='Sink cabinet', tall_unit='Tall cabinet', wall_unit='Wall cabinet', filler='Filler', side_panel='Side panel',
@@ -24,6 +24,11 @@ FREE = 'fridge', 'dishwasher', 'washing_machine', 'cooker_hood', 'arched_mirror'
 OVEN = [('drawer', 105, 400, 'top'), ('drawer', 400, 695, 'top'), ('appliance', 700, 1290, ''), ('appliance', 1300, 1680, ''), ('door', 1685, 2217, 'bottom')]
 COLOUR = dict(char='#3b3a38', stone='#d3cabd')
 PAST = 2000                                               # how far past the end of the cabinets a point still belongs to their wall
+
+
+class Hue(str):
+    """A colour, with the name of what it is made of when that is wood or stone."""
+    made = ''
 
 
 def half_up(v):
@@ -104,7 +109,12 @@ def run(i, home, palette=None):
     o, finish, joined = i.opts, look(i.opts), cabinets.joined(i.opts)
     sizes = {n: (models.read(i.files[n])['size'] if n in i.files else models.read(models.find(n, home))['size']) for q in (o, *(o.get(k, {}) for k in ('left', 'right', 'island'))) for u in (q.get('units') or []) + (q.get('above') or []) if (n := u[0]) and n not in cabinets.BOARDS}
     legs = {q['side']: q for q in (cabinets.legs(i.w, i.l, o) if joined else [dict(side='main', units=o['units'], w=i.w, l=i.l, tall=i.l, x=0, z=0, turn=0)])}
-    D = legs['main']['l']; hue = lambda k: (o.get('fronts') or {}).get(k) or (palette or {}).get('stone' if k in ('worktop', 'splashback') else 'char') or COLOUR['stone' if k in ('worktop', 'splashback') else 'char']
+    D = legs['main']['l']; plain = lambda k: (o.get('fronts') or {}).get(k) or (palette or {}).get('stone' if k in ('worktop', 'splashback') else 'char') or COLOUR['stone' if k in ('worktop', 'splashback') else 'char']
+
+    def hue(k):
+        out = Hue(plain(k)); kind = (o.get('finishes') or {}).get(k)
+        if kind: out.made = photofinish.KINDS[kind]['name']
+        return out
     splash_hue = hue('splashback' if 'splashback' in (o.get('fronts') or {}) else 'worktop')
 
     def own(name, made):
@@ -177,7 +187,7 @@ def run(i, home, palette=None):
         for a, b in v.splash: lengths.append(NS(what='Splashback', side=v.side, long=b - a, size=f'{o["splashback"]:g} high', colour=splash_hue, key=f'unit:splashback {half_up(o["splashback"])} high'))
     kick = finish['plinth'] if finish else 100
     plinth = sum(u.w for v in views for u in v.units if u.y == 0 and u.name in ('tall_unit', 'tall_oven', *WORK) and u.name != 'washing_machine') + sum(max(0, Cx - legs[s]['l']) + max(0, C - D) for s, (Cx, C) in corner.items())
-    if plinth: lengths.append(NS(what='Plinth', side='', long=plinth, size=f'{kick:g} high', colour=(o.get('fronts') or {}).get('plinth') or '#1b1b1c', key=None))
+    if plinth: lengths.append(NS(what='Plinth', side='', long=plinth, size=f'{kick:g} high', colour=hue('plinth') if (o.get('fronts') or {}).get('plinth') else '#1b1b1c', key=None))
     if finish and finish['top']:
         long = sum(u.w for v in views for u in v.units if u.name in ('wall_unit', 'wall_filler', 'tall_unit', 'side_panel', 'tall_oven') or u.name == 'fridge' and u.made.get('height')) + sum(c.w for v in views for c in v.corners if c.unit.name == 'corner_wall')
         if long: lengths.append(NS(what='Board above', side='', long=long, size=f'{finish["top"]:g} high', colour=hue('wall'), key=None))

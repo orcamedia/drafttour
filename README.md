@@ -404,6 +404,19 @@ splashback, and a sink or hob cannot be at the back when there is a bar. Add sto
 
 See the [plain kitchen](examples/plain-kitchen.yaml), and the [framed kitchen](examples/framed-kitchen.yaml) with framed glass, a niche, side panels and a board above. In the [kitchen with lower wall cabinets](examples/wall-cabinets.yaml) the hood starts higher than the rest.
 
+**Wood and stone.** `finishes` makes the parts of a run of real materials, by the same names as `fronts`:
+
+    finishes: {base: walnut_veneer, tall: walnut_veneer, worktop: white_marble}
+    fronts: {wall: "#efe9dd"}
+
+- **Parts:** `base`, `wall`, `tall`, `worktop`, `splashback` and `plinth`.
+- **Materials:** `oak_planks`, `walnut_veneer`, `white_marble`, `green_marble` and `terrazzo`.
+- **Joins:** the pattern goes on from one unit to the next. The grain stands upright on fronts and runs along a worktop.
+- **Colour:** a material has the colour of its photo, unless `fronts` gives that part another.
+- **Splashback:** it goes with the worktop, unless it has a finish or a colour of its own.
+
+In the editor, choose them under each colour in the cabinetry designer. The cabinet list names them too.
+
 **The cabinet list.** Every build of a plan with such a run also makes a list of its cabinets, as an A3 sheet and as a spreadsheet. Each has
 a mark: B for base, W for wall, T for tall, P for a board and A for an appliance. Sizes are what is drawn, after any stretching. Heights
 are without the worktop. Check them on site before you order.
@@ -448,7 +461,7 @@ items:
 ```
 
 The names are the materials of `palette`. A model with colours of its own, such as one of a downloaded collection, has `part1`,
-`part2` and so on instead: its wood or cloth keeps its pattern and takes the new colour. Kitchens made of units use `fronts`, and
+`part2` and so on instead: its wood or cloth keeps its pattern and takes the new colour. Kitchens made of units use `fronts` and `finishes` by the names of their own parts, and
 cabinets with round ends have their colours under **Edit custom furniture**. A new colour changes the light around the piece a
 little, so a tour with realistic light asks for `--bake` again.
 
@@ -469,7 +482,7 @@ items:
 ```
 
 A material has the colour of its photo unless `colors` gives that part another one. It lies on at its real size, on stretched pieces too. It works on every
-model of the library, on your own and downloaded ones, and on the simple built-in shapes, but not on cabinets.
+model of the library, on your own and downloaded ones, and on the simple built-in shapes. Cabinets take wood and stone by the names of their own parts, as above.
 
 Each model adds up to 0.3 MB to the tour; most kitchen units add less than 0.1 MB. Pictures are made smaller for the page, one that
 several models use is stored once, and shapes are packed without losing detail. Your own `.glb` should have its pictures inside, be uncompressed and stay
@@ -1027,7 +1040,7 @@ A plan without ids gets them when the editor opens it. They are written when you
 on they stay. Ids change nothing in the tour: that of a plan with ids is the same file, byte for byte. Only the
 [review page](#client-review) has them, to know what a comment is about.
 
-    schema: 12
+    schema: 13
     walls:
       - {at: [0, 0, 8000, 150], id: wall-7h6id6}
       - {path: [[4950, 150], [4950, 5850]], thickness: 100, bow: -900, id: wall-umfg3d}
@@ -1051,7 +1064,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, and version 12 wood and stone among them. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, and version 13 wood and stone for cabinets and worktops. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 
@@ -1468,7 +1481,7 @@ hood are in the same two lists. The colours belong to this run only.
 
 Choose an L or a U under **Shape**, then fill in each side in its own tab. Give a side an overhang to let it stand free, as a bar with stools,
 and a depth of its own when it is slimmer. Choose **Island** for one that stands free, with a closed back or with cabinets on both sides,
-an overhang for stools and closed ends. **Fronts**, **Plinth height** and **Lights under wall cabinets** finish the whole kitchen.
+an overhang for stools and closed ends. **Fronts**, **Plinth height** and **Lights under wall cabinets** finish the whole kitchen, and the lists under the colours make its parts of wood or stone.
 
 Set the total width and depth in mm. Width scales all units together. **Standard widths** gives every unit its library width again. Select **Add to plan**, then drag and rotate the run to face the room. Check clearance
 around doors, windows and sloped ceilings in Walk. Select the run and choose **Edit cabinetry** to revise it.
