@@ -106,13 +106,13 @@ function roofSurface(ring,tan,down,gable,axis){                     // [{shape, 
     return {shape:joined||all,plane};
   });
 }
-function uprights(region,faces,inside,low,high){                    // upright faces along the edges of a shape, as [x, d, x, d, four heights]
+function uprights(region,faces,inside,low,high,mark=0){             // upright faces along the edges of a shape, as [x, d, x, d, four heights], cut where the roof passes the height mark
   const out=[];
   for(const poly of region) for(const ring of poly) ring.forEach((a,i)=>{
     const b=ring[(i+1)%ring.length], l=Math.hypot(b[0]-a[0],b[1]-a[1]);
     if(l<1) return;
     const n=[-(b[1]-a[1])/l*inside,(b[0]-a[0])/l*inside], p=[a[0]+n[0],a[1]+n[1]], q=[b[0]+n[0],b[1]+n[1]], at=t=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
-    const cuts=faces.flatMap(f=>lineIn(f.shape,p,q).filter(([s,t])=>(t-s)*l>=1).map(([s,t])=>[s,t,planeAt(f.plane,at(s)),planeAt(f.plane,at(t))])).sort((x,y)=>x[0]-y[0]);
+    const cuts=faces.flatMap(f=>lineIn(f.shape,p,q).filter(([s,t])=>(t-s)*l>=1).map(([s,t])=>[s,t,planeAt(f.plane,at(s)),planeAt(f.plane,at(t))])).flatMap(q=>{const [s,t,h0,h1]=q;if(!mark||(h0-mark)*(h1-mark)>=0) return [q];const u=s+(t-s)*(mark-h0)/(h1-h0);return [[s,u,h0,mark],[u,t,mark,h1]];}).sort((x,y)=>x[0]-y[0]);
     for(const [s,t,h0,h1] of cuts){
       const z=[low(h0),low(h1),high(h1),high(h0)];
       if(Math.max(z[2]-z[1],z[3]-z[0])<5) continue;
@@ -153,8 +153,10 @@ function roofOpenings(o,faces){
   return {dormers,windows};
 }
 // The roof over the highest floor. shell and covered: regions, the whole of that floor and what of it has a ceiling
-function roofShape(given,shell,covered,base){
-  const o=typeof given==='string'?{type:given}:given||{}, kind=o.type||'flat';
+const roofGiven=given=>typeof given==='string'?{type:given}:given||{};
+// The slopes of the roof, in mm above where it meets the outer walls, as shape_of_roof() in outside.py
+function roofBody(o,shell,covered){
+  const kind=o.type||'flat';
   if(kind==='none'||!covered.length) return null;
   covered=joinRegions([covered]);                                  // with its inside to the left of every edge
   const parapet=kind==='flat'?o.parapet??300:0, over=o.overhang??(kind==='flat'?0:500), thick=o.thickness??(parapet?150:200), tan=Math.tan((o.pitch??(kind==='shed'?10:25))*Math.PI/180);
@@ -168,11 +170,38 @@ function roofShape(given,shell,covered,base){
   if(open.length) faces=faces.map(f=>({...f,shape:cutRegion(f.shape,[open])}));
   faces=faces.filter(f=>regionArea(f.shape)>100);
   if(!faces.length) return null;
-  const total=open.length?cutRegion(wide,[open]):wide, {dormers,windows}=roofOpenings(o,faces);
+  return {kind,parapet,thick,covered,faces,total:open.length?cutRegion(wide,[open]):wide};
+}
+// ceil: how high its walls are. base: the height of its floor. lets: what atticMade() in roofrooms.js found that opens into a room below
+function roofShape(given,shell,covered,ceil,y=0,lets=[]){
+  const o=roofGiven(given), eaves=o.eaves??ceil, above=ceil-eaves, base=y+eaves;
+  if(above<0) throw Error('it meets the outer walls at '+eaves+' mm, and they are '+ceil+' mm high');
+  const made=roofBody(o,shell,covered);
+  if(!made) return null;
+  const {kind,parapet,thick,faces,total}=made, {dormers,windows}=roofOpenings(o,faces), opened=lets.filter(q=>q.open), plane=k=>[+k[0].toFixed(2),+k[1].toFixed(7),+k[2].toFixed(7)];covered=made.covered;
+  for(const q of opened) (q.kind==='dormer'?dormers:windows)[q.i].open=1;
   const high=Math.max(...faces.flatMap(f=>f.shape.flatMap(([r])=>r.map(p=>planeAt(f.plane,p)))))+thick;
-  return {type:kind,base,thick,color:o.color||(kind==='flat'?'#b9b4aa':'#8f4f3c'),under:o.underside||'#f1ece2',faces:faces.map(f=>({polys:regionRound(f.shape),plane:[+f.plane[0].toFixed(2),+f.plane[1].toFixed(7),+f.plane[2].toFixed(7)]})),
-    edges:uprights(total,faces,1,h=>h,h=>h+thick),walls:uprights(covered,faces,1,()=>0,h=>h),...(dormers.length&&{dormers}),...(windows.length&&{windows}),
+  return {type:kind,base,thick,color:o.color||(kind==='flat'?'#b9b4aa':'#8f4f3c'),under:o.underside||'#f1ece2',faces:faces.map(f=>opened.length?{polys:regionRound(cutRegion(f.shape,opened.map(q=>q.hole))),tiles:regionRound(cutRegion(f.shape,opened.map(q=>q.tiles||q.hole))),plane:plane(f.plane)}:{polys:regionRound(f.shape),plane:plane(f.plane)}),
+    edges:uprights(total,faces,1,h=>h,h=>h+thick),walls:uprights(covered,faces,1,h=>above?Math.min(h,above):0,h=>h,above),...(dormers.length&&{dormers}),...(windows.length&&{windows}),
     ...(parapet&&{parapet:{polys:regionRound(cutRegion(total,[growRegion(total,-150)])),height:parapet}}),top:Math.round(base+high+parapet)};
+}
+// The underside of a sloped roof over the top floor, in mm above that floor, and what can open in it, as slopes_over() in outside.py
+function roofOver(given,shell,covered,ceil){
+  const o=roofGiven(given), made=roofBody(o,shell,covered), base=o.eaves??ceil;
+  if(!made) return null;
+  let lets=[];
+  try{const {dormers,windows}=roofOpenings(o,made.faces);lets=[...dormers.map((q,i)=>roofLet(q,'dormer',i,base+made.thick,made.thick)),...windows.map((q,i)=>roofLet(q,'window',i,base+made.thick,made.thick))];}catch{}       // the panel of the outside says what is wrong
+  return {slopes:made.faces.map(f=>({shape:f.shape,plane:[f.plane[0]+base,f.plane[1],f.plane[2]]})),lets};
+}
+function roofLet(q,kind,i,top,thick){                               // as through() in outside.py
+  const [x,d]=q.at, [a,b]=q.down, put=(s,u)=>[x-b*s-a*u,d+a*s-b*u], shape=points=>[[leftTurning(points)]];
+  if(kind!=='dormer'){
+    const w=q.width/2-70, l=(q.length/2-65)/Math.hypot(1,q.tan);
+    return {kind,i,hole:shape([put(-w,-l),put(w,-l),put(w,l),put(-w,l)]),pieces:[],up:80,thick,open:false};
+  }
+  const cheek=100, high=top+q.z+q.height, k=q.rise/(q.width/2), w=q.width/2-cheek, back=(q.height+q.rise+2000)/q.tan;
+  const pieces=(q.rise?[-1,1]:[0]).map(s=>{const h=high+q.rise, e=k*s*b, f=-k*s*a, l=s<1?-w:0, r=s>-1?w:0;return {shape:shape([put(l,cheek),put(r,cheek),put(r,back),put(l,back)]),plane:[h-e*x-f*d,e,f]};});
+  return {kind,i,hole:[],pieces,open:false,thick,lid:90,front:cheek,spot:put(0,cheek),across:p=>-b*(p[0]-x)+a*(p[1]-d),into:p=>-a*(p[0]-x)-b*(p[1]-d),half:q.width/2-180,sill:top+q.z+160,head:top+q.z+q.height-120};
 }
 function poolShape(p){                                              // the basin, as pool() in outside.py
   const ring=poolRing(p), depth=poolDepth(p), shallow=p.shallow??depth, [x,d]=OUTWAY[outsideDeep(p)], reach=ring.map(q=>x*q[0]+d*q[1]), low=Math.min(...reach), k=(depth-shallow)/(Math.max(...reach)-low);
@@ -182,7 +211,7 @@ function poolShape(p){                                              // the basin
 // Everything around the building. Without a ground there is no steps, grid or place. floors: of each, from below, { shell, covered, outdoor: regions, y, ceil }. ground: { doors: [{ ring, outside, v, turn, wide }], blocks: [box or ring], start }
 function outsideShapes(o,floors,ground){
   const drop=o.drop??150, building=floors[0].shell, shell=building[0][0], plot=[[leftTurning(outsidePlot(o,shell))]], top=floors.at(-1), rules=DATA.outsideRules, name=o.name||'Garden';
-  const roof=roofShape(o.roof,top.shell,top.covered,top.y+top.ceil), pools=[], raised=[], wet=[];
+  const roof=roofShape(o.roof,top.shell,top.covered,top.ceil,top.y,top.lets), pools=[], raised=[], wet=[];
   (o.pools||[]).forEach((p,i)=>{
     const {water,rim,data}=poolShape(p);
     if(p.floor){const f=floors[p.floor-1];raised.push({...data,name:null,level:p.floor-1,y:tenth(f.y+data.depth[1]+100),stand:tenth(f.y),side:regionRound(rim)});return;}

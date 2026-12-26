@@ -235,6 +235,11 @@ def dips(m, shape):
     return min(h) if h and min(h) < m.ceiling - 1 else None
 
 
+def lower(m):
+    """Where the roof comes lower than the walls of floor m. Nothing at the height of their top is there."""
+    return [s for q, p in m.under for s in flat(under(q, p, m.ceiling))]
+
+
 def wall_tops(m):
     """What the walls and columns of a floor end in under a roof that starts lower than they do: [(shape, plane)]."""
     level, g = (m.ceiling, 0, 0), unary_union([Polygon(p[0], p[1:]) for p in m.bands[-1][2]] + [box(x - w / 2, d - l / 2, x + w / 2, d + l / 2) for x, d, w, l in m.columns])

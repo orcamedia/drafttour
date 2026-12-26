@@ -137,6 +137,7 @@ console.log(JSON.stringify(s.panels.filter(p=>p.mat==='wall').map(p=>({g:p.g,n:(
                 run = subprocess.run([program('node', 'NODE', *NODE), '-e', script, (ROOT / 'drafttour').as_posix()], input=json.dumps(web.data(m, m.floors)), capture_output=True, text=True, encoding='utf-8')
                 self.assertEqual(run.returncode, 0, run.stderr[-800:]); walls = json.loads(run.stdout)
                 roof = ceilings.Cover([], m.under)
+                for ring in (r for p in web.data(m, m.floors)['roof'] for r in p): self.assertGreater(min(roof.at(*p) for p in ring), 2695)       # no flat ceiling floats over it
                 self.assertLess(max(y * 1000 - roof.at(min(max(x * 1000, 1), 8999), min(max(z * 1000, 1), 7999)) for w in walls for x, y, z in w['at']), 3)
                 self.assertEqual({w['n'] for w in walls}, {4})      # as the light calculation reads them
                 if kind != 'gable': continue
