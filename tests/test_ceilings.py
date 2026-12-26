@@ -130,7 +130,7 @@ class Ceilings(unittest.TestCase):
 
     def test_walls_end_at_the_roof(self):
         script = """const V=process.argv[1],T=require(V+'/vendor/three.min.js'),build=require(V+'/viewer/scene.js');global.buildScene=build;const s=build(T,JSON.parse(require('fs').readFileSync(0,'utf8'))),FULL=[[0,0],[1,0],[1,1],[0,1]];
-console.log(JSON.stringify(s.panels.filter(p=>p.mat==='wall').map(p=>({g:p.g,at:(p.cut||FULL).map(([a,b])=>p.o.map((v,i)=>v+p.u[i]*a+p.v[i]*b))}))));"""
+console.log(JSON.stringify(s.panels.filter(p=>p.mat==='wall').map(p=>({g:p.g,n:(p.cut||FULL).length,at:(p.cut||FULL).map(([a,b])=>p.o.map((v,i)=>v+p.u[i]*a+p.v[i]*b))}))));"""
         for kind, more in (('gable', dict(ridge='across')), ('hip', {}), ('shed', {})):
             with self.subTest(kind):
                 m = self.build(attic(kind, **more))
@@ -138,6 +138,7 @@ console.log(JSON.stringify(s.panels.filter(p=>p.mat==='wall').map(p=>({g:p.g,at:
                 self.assertEqual(run.returncode, 0, run.stderr[-800:]); walls = json.loads(run.stdout)
                 roof = ceilings.Cover([], m.under)
                 self.assertLess(max(y * 1000 - roof.at(min(max(x * 1000, 1), 8999), min(max(z * 1000, 1), 7999)) for w in walls for x, y, z in w['at']), 3)
+                self.assertEqual({w['n'] for w in walls}, {4})      # as the light calculation reads them
                 if kind != 'gable': continue
                 face = sum(Polygon([(z, y) for x, y, z in w['at']]).area for w in walls if w['g'] == 'base' and all(abs(x) < 1e-4 for x, _, _ in w['at']))
                 off = 1.5 / math.tan(math.radians(40))         # two corners are cut away, and there is a window

@@ -236,7 +236,7 @@ def slopes_over(outside, m):
     return [(g, (base + a, b, c)) for g, (a, b, c) in made.faces], found
 
 
-CHEEK, RIM, SIDE = 100, 160, 180                           # the walls of a dormer. Its window: how far over the slope it starts, and how far it stays from its sides
+CHEEK, LID, RIM, SIDE = 100, 90, 160, 180                  # the walls of a dormer and its roof, as thick as in viewer/outside.js. Its window: how far over the slope it starts, and how far it stays from its sides
 
 
 def through(q, kind, i, top, thick):
@@ -251,7 +251,7 @@ def through(q, kind, i, top, thick):
     for s in (-1, 1) if q['rise'] else (0,):               # one or two slopes, as heights a + b x + c d
         h, e, f = high + q['rise'], k * s * b, -k * s * a
         pieces.append((Polygon([put(p, u) for p, u in ((-w if s < 1 else 0, CHEEK), (w if s > -1 else 0, CHEEK), (w if s > -1 else 0, back), (-w if s < 1 else 0, back))]), (h - e * x - f * d, e, f)))
-    return NS(name=f'{kind} {i + 1}', kind=kind, i=i, hole=None, pieces=pieces, open=False, front=CHEEK, spot=Point(put(0, CHEEK)), across=lambda x1, d1: -b * (x1 - x) + a * (d1 - d), into=lambda x1, d1: -a * (x1 - x) - b * (d1 - d),
+    return NS(name=f'{kind} {i + 1}', kind=kind, i=i, hole=None, pieces=pieces, open=False, thick=thick, lid=LID, front=CHEEK, spot=Point(put(0, CHEEK)), across=lambda x1, d1: -b * (x1 - x) + a * (d1 - d), into=lambda x1, d1: -a * (x1 - x) - b * (d1 - d),
               half=q['width'] / 2 - SIDE, sill=top + q['z'] + RIM, head=top + q['z'] + q['height'] - 120)
 
 
@@ -300,7 +300,9 @@ def roof(o, m):
     dormers, windows = openings(o, faces, thick)
     opened = [q for q in m.lets if q.open]                   # into the room below (ceilings.py)
     for q in opened: (dormers if q.kind == 'dormer' else windows)[q.i]['open'] = 1
-    if opened: data['faces'] = [dict(polys=rings(g), plane=lift(p)) for g, p in ((minus(g, union([q.hole for q in opened])), p) for g, p in faces) if g.area > 100]
+    if opened:                                             # polys: seen from below, tiles: from above
+        under_, over_ = union([q.hole for q in opened]), union([getattr(q, 'tiles', q.hole) for q in opened])
+        data['faces'] = [dict(polys=rings(minus(g, under_)), tiles=rings(minus(g, over_)), plane=lift(p)) for g, p in faces]
     if dormers: data['dormers'] = dormers
     if windows: data['windows'] = windows
     if parapet:

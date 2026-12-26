@@ -122,6 +122,7 @@ def build(m, solid, cuts, roof=None, lets=()):
             f, p = min(lined, key=lambda f: f[0].distance(q.spot))      # the slope it stands on. Beyond the ridge the roof comes down again
             q.pieces = [(s, k) for g, (a, b, c) in q.pieces for k in [(a - LINING, b, c)] for s in [unary_union(flat(under(g.intersection(f), p, k)))] if s.area > 100]
             q.hole = shapely.union_all([g for g, _ in q.pieces], grid_size=.01).simplify(.05)
+            q.tiles = shapely.union_all([under(s, (p[0] + q.thick, *p[1:]), (k[0] + q.lid, *k[1:])) for s, k in q.pieces], grid_size=.01)     # its own roof covers this much of the slope
     taken = unary_union([solid, *cuts])
     m.tall, m.opens, m.tops, m.caps, m.rises = [], [], [], [], []
     for r in m.rooms:

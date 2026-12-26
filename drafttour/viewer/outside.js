@@ -34,7 +34,7 @@ function buildOutside(T, O, lush = false) {
   // ---------- the roof, and what closes the building between its floors and down to the ground
   const R = O.roof;
   if (R) { const y = M(R.base), t = M(R.thick), up = z => y + M(z);
-    for (const { polys, plane } of R.faces) { sheet('Roof', 'roof', polys, plane, y + t, 1); sheet('Roof', 'soffit', polys, plane, y, -1); }
+    for (const { polys, tiles, plane } of R.faces) { sheet('Roof', 'roof', tiles || polys, plane, y + t, 1); sheet('Roof', 'soffit', polys, plane, y, -1); }
     const upright = (mat, [x0, d0, x1, d1, a, b, c, e]) => { const l = Math.hypot(x1 - x0, d1 - d0) || 1; wall(mat === 'outerwall' ? 'Outer walls' : 'Roof', mat, [x0, d0], [x1, d1], [up(a), up(b)], [up(e), up(c)], [(d1 - d0) / l, 0, -(x1 - x0) / l]); };
     for (const q of R.edges) upright('soffit', q); for (const q of R.walls) upright('outerwall', q);
     if (R.parapet) { const top = y + t + M(R.parapet.height); sheet('Roof', 'outerwall', R.parapet.polys, null, top, 1); round('Roof', 'outerwall', R.parapet.polys, y + t, top); } }
