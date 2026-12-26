@@ -13,7 +13,7 @@ from shapely import prepare, contains_xy
 from shapely.affinity import rotate
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
-from . import arches, basics, brand, cabinets, ceilings, curtains, curves, doors, ids, lifts, lights, models, openings, outside, packs, parametric, pricing, railings, showers, stairs, switches, wall_finishes, walllights
+from . import arches, basics, brand, cabinets, ceilings, curtains, curves, doors, ids, lifts, lights, models, openings, outside, packs, parametric, photofinish, pricing, railings, showers, stairs, switches, wall_finishes, walllights
 from .symbols import SYMBOLS
 
 TURN = {'down': 0, 'right': 1, 'up': 2, 'left': 3}       # quarter turns; a symbol's front faces down at 0
@@ -441,8 +441,8 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         bad.append(f'pricing: {e}')
     m.finishes = raw.get('finishes') or {}
     def finish_of(spec, w):                                # the finish of a surface: of the whole level, or the floor of one room
-        if spec.get('kind') not in ('wood', 'tile', 'marble', 'carpet', 'concrete', 'paint', 'custom'):
-            bad.append(f'{w}: unknown texture. Use wood, tile, marble, carpet, concrete, paint or custom')
+        if spec.get('kind') not in ('wood', 'tile', 'marble', 'carpet', 'concrete', 'paint', 'custom', *photofinish.KINDS):
+            bad.append(f'{w}: unknown texture. Use wood, tile, marble, carpet, concrete, paint, {", ".join(photofinish.KINDS)} or custom')
         if not re.fullmatch(r'#[0-9a-fA-F]{6}', str(spec.get('color'))):
             bad.append(f'{w} needs a colour such as "#c2a37d"')
         for key, low, high in [('scale', .1, 10), ('rotation', 0, 360)]:

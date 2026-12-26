@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from drafttour import arches, brand, cabinets, curtains, doors, ids, lifts, lights, model, openings, outside, parametric, railings, showers, symbols, wall_finishes, walllights
+from drafttour import arches, brand, cabinets, curtains, doors, ids, lifts, lights, model, openings, outside, parametric, photofinish, railings, showers, symbols, wall_finishes, walllights
 
 RECORD = ROOT / 'tests/plan-format.json'
 
@@ -33,7 +33,7 @@ def known():
         'window panes': openings.KEYS, 'window opens': openings.OPENS, 'window glass': openings.GLASS,
         'outside roofs': outside.ROOFS, 'outside grounds': outside.GROUNDS, 'outside pools': outside.FORMS, 'outside fences': outside.FENCES, 'outside plants': outside.PLANTS, 'outside walls': outside.WALLS,
         'made to measure': parametric.FAMILIES, **{f'made to measure {name}': settings for name, settings in parametric.FAMILIES.items()}, 'made to measure finishes': parametric.FINISHES, 'made to measure strips': parametric.STRIPS, 'made to measure look': parametric.LOOK,
-        'railings': railings.TYPES, 'shower metals': showers.METALS,
+        'photo finishes': photofinish.KINDS, 'railings': railings.TYPES, 'shower metals': showers.METALS,
         'wall finishes': wall_finishes.KINDS, 'wall finish patterns': wall_finishes.PATTERNS, 'wall finish tiles': wall_finishes.TILES, 'wall finish edges': wall_finishes.EDGES, 'wall finish corners': wall_finishes.CORNERS,
         'wall light metals': walllights.METALS, 'wall light directions': walllights.SHINES,
     }

@@ -1005,7 +1005,7 @@ A plan without ids gets them when the editor opens it. They are written when you
 on they stay. Ids change nothing in the tour: that of a plan with ids is the same file, byte for byte. Only the
 [review page](#client-review) has them, to know what a comment is about.
 
-    schema: 8
+    schema: 9
     walls:
       - {at: [0, 0, 8000, 150], id: wall-7h6id6}
       - {path: [[4950, 150], [4950, 5850]], thickness: 100, bow: -900, id: wall-umfg3d}
@@ -1028,7 +1028,8 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 `schema` is the version of the plan's format. A plan without it is version 1 and opens as before. Version 2 has ids for walls, doors and
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
-version 7 can have dormers, roof windows and pools on a floor, and version 8 the `beam` of lamps. A plan
+version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps,
+and version 9 finishes from photos. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 
@@ -1627,7 +1628,20 @@ export, the sales plan and the room schedule all show it.
 Use the colour picker for paint or tint, and adjust pattern repeat size in metres and
 rotation in degrees. Undo and redo include material changes.
 
-The **Material library** includes 21 swatches. Search by name or type, such as
+**Finishes from photos.** Twelve more kinds come from photographs, so they show real grain, chips and weave:
+
+| `kind` | What it is |
+|---|---|
+| `herringbone`, `oak_planks`, `walnut_veneer` | Oak parquet, oak boards, a sheet of walnut |
+| `white_marble`, `green_marble`, `terrazzo` | Polished stone |
+| `limewash` | Brushed plaster |
+| `woven_linen`, `boucle`, `saddle_leather`, `wicker`, `loop_rug` | Linen, bouclé, leather, rattan, thick wool |
+
+They work on floors, walls, ceilings and as wall finishes (below), in the tour, the room images and the 3D export. They take any colour: the photo
+only says how each spot differs from it. A tour carries only the photos it shows. They do not cover furniture yet. All are CC0, from
+[Poly Haven](https://polyhaven.com) and [3D Textures](https://3dtextures.me). `drafttour/viewer/photos/photos.json` names each one and who made it.
+
+The **Material library** includes 33 swatches. Search by name or type, such as
 wood, paint or tile. **Used in this project** lists finishes from every level.
 Select a swatch to copy that finish onto the current target. After adjusting
 the tint, repeat width or rotation, choose **Save a copy** and give it a name.
@@ -1665,7 +1679,7 @@ wall_finishes:
 
 - `room` is the room that sees the finish. `line` is a stretch of one of its walls: the two ends, on the face of the wall
   or within 60 mm of it. Without a line the finish covers every wall of the room.
-- `kind` is `paint`, `wallpaper`, `tile`, `wood`, `marble`, `concrete`, `slats` (battens with a gap between them),
+- `kind` is one of the finishes from photos above, or `paint`, `wallpaper`, `tile`, `wood`, `marble`, `concrete`, `slats` (battens with a gap between them),
   `fluted` (a reeded panel) or `panels` (framed panelling). Left out, it is paint.
 - `from` and `to` are heights in millimetres above the floor. Left out, the finish runs from the floor to the ceiling.
 - `color` tints it. `scale` is the width of one repeat of a pattern in metres and `rotation` turns it, as for the finish of a level.
@@ -2634,6 +2648,7 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
   - `viewer/doors.js` opens and closes the leaves in the walkthrough
   - `outside.py` works out the roof, the garden and the pools, `siteplan.py` puts them on a sheet, and `viewer/outside.js` draws them in 3D.
     `viewer/ground` has the photo textures, from [Poly Haven](https://polyhaven.com) (CC0). `ground.json` there names each one and who made it, and `tools/ground.py` makes them.
+    `viewer/photos` has the photo finishes in the same way, made by `tools/photofinish.py` and read by `photofinish.py`.
     `editor/garden.js` is their dialog. `editor/outsideshape.js` has the same sums as `outside.py`, with `editor/regions.js` for the shapes:
     change both together, `tests/test_outside.py` compares them. `editor/outsideview.js` shows them in the editor
   - `editor.py` puts the editor into one page, and `editor/` has its scripts. A new script file there is loaded by itself, after

@@ -1,5 +1,5 @@
 {
- "schema": 8,
+ "schema": 9,
  "known": {
   "arches": [
    "corners",
@@ -321,6 +321,20 @@
    "paint",
    "tile",
    "wood"
+  ],
+  "photo finishes": [
+   "boucle",
+   "green_marble",
+   "herringbone",
+   "limewash",
+   "loop_rug",
+   "oak_planks",
+   "saddle_leather",
+   "terrazzo",
+   "walnut_veneer",
+   "white_marble",
+   "wicker",
+   "woven_linen"
   ],
   "railings": [
    "bars",
@@ -790,15 +804,27 @@
    "handmade"
   ],
   "wall finishes": [
+   "boucle",
    "concrete",
    "fluted",
+   "green_marble",
+   "herringbone",
+   "limewash",
+   "loop_rug",
    "marble",
+   "oak_planks",
    "paint",
    "panels",
+   "saddle_leather",
    "slats",
+   "terrazzo",
    "tile",
    "wallpaper",
-   "wood"
+   "walnut_veneer",
+   "white_marble",
+   "wicker",
+   "wood",
+   "woven_linen"
   ],
   "wall light directions": [
    "around",
