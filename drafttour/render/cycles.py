@@ -1,4 +1,4 @@
-"""Room pictures by Cycles alone, the renderer of Blender as a small program of its own (mac/cycles.sh makes it).
+"""Room pictures by Cycles alone, the renderer of Blender as a small program of its own (mac/cycles.sh or windows/cycles.ps1 makes it).
 
 It gets what blender_render.py gets from render.write_photo, photo.json, vertices.bin and the pictures of the materials, and
 draws the same: the same materials, light, camera and number of rays. When something changes there it has to change here as
@@ -15,7 +15,7 @@ import numpy as np
 from . import sky
 
 HERE = Path(__file__).resolve().parent
-MADE = HERE.parents[1] / 'dist/cycles/cycles'              # where mac/cycles.sh puts it in a copy of the repository
+MADE = HERE.parents[1] / 'dist/cycles'                     # where those put it in a copy of the repository
 SMALL = 256, 24                                            # width and rays of the small first picture, which the exposure is set by
 SUN_AND_SKY = 13, 2.2, .25                                 # how strong the sun is, the even sky that lights the rooms, and the sky one sees
 
@@ -23,8 +23,14 @@ SUN_AND_SKY = 13, 2.2, .25                                 # how strong the sun 
 def program():
     """The renderer, or None where it is not."""
     asked = os.getenv('DRAFTTOUR_CYCLES')
-    place = Path(asked) if asked else MADE
-    return place if sys.platform == 'darwin' and place.is_file() and os.access(place, os.X_OK) else None
+    place = Path(asked) if asked else MADE / ('cycles.exe' if sys.platform == 'win32' else 'cycles')
+    return place if sys.platform in ('darwin', 'win32') and place.is_file() and os.access(place, os.X_OK) else None
+
+
+def kept():
+    """What the program finds in its surroundings: where it keeps what it compiles for the graphics chip on its first use, which takes a while."""
+    usual = Path(os.environ['LOCALAPPDATA']) / 'DraftTour' if sys.platform == 'win32' and os.getenv('LOCALAPPDATA') else Path.home() / 'Library/Caches/DraftTour'
+    return dict(XDG_CACHE_HOME=os.getenv('XDG_CACHE_HOME') or str(usual))
 
 
 # ---------- the colours of a photo

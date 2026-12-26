@@ -1,0 +1,114 @@
+# Make Cycles, the renderer of Blender, as a small program of its own. Usage: windows/cycles.ps1 [folder]     (dist\cycles without one)
+# What mac/cycles.sh does, for 64-bit Windows, and with the same changes to Cycles, from mac/cycles. It draws on the processor.
+# Needs PowerShell 7, Visual Studio 2022 with C++, CMake, Ninja and Git LFS, 400 MB of downloads and some minutes.
+# Cycles has the Apache 2.0 licence. The rest of Blender is GPL, so the last step makes sure that no file of it was used.
+# It works in a new temporary folder and deletes nothing.
+param([string]$Out = 'dist\cycles')
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+$PSNativeCommandUseErrorActionPreference = $true
+Set-Location (Join-Path $PSScriptRoot '..')
+$here = Join-Path (Get-Location) 'mac\cycles'
+$source = 'https://projects.blender.org/blender/blender.git'
+$commit = '70aa7e1f8e6e0f07d4c726b0d8e85066a56b00bc'
+$libraries = 'https://projects.blender.org/blender/lib-windows_x64.git'
+$of = '877c39f494ea17402a1d9ce8cc078bddb754cc74'
+if (Test-Path $Out) { throw "$Out is already there. Move it away to make it again." }
+$work = Join-Path ([IO.Path]::GetTempPath()) ('c' + [guid]::NewGuid().ToString('N').Substring(0, 6))      # short, because Windows does not like long paths
+New-Item -ItemType Directory $work | Out-Null
+
+function Take-Only($folder, $address, $version) {            # one version of a repository, without its history and with no files yet
+    git init --quiet $folder
+    git -C $folder config core.autocrlf false
+    git -C $folder config core.longpaths true
+    git -C $folder remote add origin $address
+    git -C $folder config remote.origin.promisor true
+    git -C $folder config remote.origin.partialclonefilter blob:none
+    git -C $folder fetch --quiet --depth 1 --filter=blob:none origin $version
+}
+$env:GIT_LFS_SKIP_SMUDGE = '1'                               # the big files one after the other: the server refuses many at once
+
+Write-Host 'Sources'
+$src = "$work\source"
+Take-Only $src $source $commit
+git -C $src sparse-checkout set --no-cone /CMakeLists.txt /build_files/ /intern/cycles/ /intern/sky/ /intern/mikktspace/ /release/license/ /COPYING /source/blender/blenkernel/BKE_blender_version.h
+git -C $src checkout --quiet $commit
+$patch = "$work\cycles.patch"
+[IO.File]::WriteAllText($patch, [IO.File]::ReadAllText("$here\cycles.patch").Replace("`r`n", "`n"))
+git -C $src apply $patch
+Copy-Item "$here\sky_nishita.h" "$src\intern\sky\include\sky_nishita.h"
+Copy-Item "$here\light.h" "$src\intern\cycles\app\light.h"
+
+Write-Host 'Libraries'
+$libs = "$work\libs"
+Take-Only $libs $libraries $of
+git -C $libs sparse-checkout set brotli eigen embree epoxy fmt freetype imath jpeg opencolorio openexr OpenImageIO openimagedenoise openjpeg openjph opensubdiv png pthreads pugixml tbb thorvg webp zlib zstd
+git -C $libs checkout --quiet $of
+$env:GIT_LFS_SKIP_SMUDGE = $null
+Push-Location $libs
+$left = 0
+foreach ($file in Get-ChildItem -Recurse -File | Where-Object { $_.Length -lt 200 -and $_.FullName -notmatch '\\\.git\\' }) {
+    $text = [IO.File]::ReadAllText($file.FullName)
+    if (-not $text.StartsWith('version https://git-lfs')) { continue }      # it names a big file and is not it yet
+    if ($file.Name -match '(_d|_debug|_d_\d_\d)\.(lib|dll)$' -or $file.Extension -eq '.pdb' -or $file.Name -match '_device_(sycl|cuda|hip)') { continue }      # for finding faults, or for graphics cards
+    if ($text -notmatch 'oid sha256:([0-9a-f]{64})\s+size (\d+)') { throw "$($file.Name) is not understood" }
+    $sum, $size = $Matches[1], [long]$Matches[2]
+    $ask = @{ operation = 'download'; transfers = @('basic'); objects = @(@{ oid = $sum; size = $size }) } | ConvertTo-Json -Depth 5
+    foreach ($try in 1..5) {
+        try {
+            $answer = Invoke-RestMethod "$libraries/info/lfs/objects/batch" -Method Post -Body $ask -ContentType 'application/vnd.git-lfs+json' -Headers @{ Accept = 'application/vnd.git-lfs+json' }
+            $get = $answer.objects[0].actions.download
+            $headers = @{}
+            if ($get.header) { $get.header.PSObject.Properties | ForEach-Object { $headers[$_.Name] = $_.Value } }
+            Invoke-WebRequest $get.href -Headers $headers -OutFile "$work\file"
+            if ((Get-FileHash "$work\file" -Algorithm SHA256).Hash -eq $sum) { Copy-Item "$work\file" $file.FullName -Force; $left += $size; break }
+        } catch { Write-Host "  $($file.Name): $($_.Exception.Message)" }
+        if ($try -eq 5) { throw "$($file.Name) could not be downloaded" }
+        Start-Sleep ($try * 10)
+    }
+}
+Pop-Location
+Write-Host ('  {0:N0} MB' -f ($left / 1MB))
+
+Write-Host 'Program'
+$vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -version '[17,18)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+if (-not $vs) { throw 'Install Visual Studio 2022 with C++' }
+cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set" | ForEach-Object { if ($_ -match '^([^=]+)=(.*)$') { Set-Item "env:$($Matches[1])" $Matches[2] } }
+$off = 'CYCLES_STANDALONE_GUI', 'CYCLES_OSL', 'CYCLES_PATH_GUIDING', 'CYCLES_HYDRA_RENDER_DELEGATE', 'CYCLES_DEVICE_CUDA', 'CYCLES_DEVICE_OPTIX', 'CYCLES_DEVICE_HIP', 'CYCLES_DEVICE_HIPRT', 'CYCLES_DEVICE_ONEAPI',
+    'OPENVDB', 'NANOVDB', 'USD', 'MATERIALX', 'PYTHON', 'ALEMBIC', 'JOLT', 'AUDASPACE', 'BLENDER_THUMBNAILER', 'CODEC_FFMPEG', 'CODEC_SNDFILE', 'WASAPI', 'DRACO', 'FFTW3', 'GMP', 'HARFBUZZ', 'FRIBIDI', 'HARU', 'INPUT_NDOF', 'INPUT_IME',
+    'KTX', 'LIBMV', 'MANIFOLD', 'MESHOPTIMIZER', 'OPENAL', 'OPENTIMELINEIO', 'POTRACE', 'RUBBERBAND', 'XR_OPENXR', 'VULKAN_BACKEND', 'WINDOWS_BUNDLE_CRT', 'TBB_MALLOC_PROXY' | ForEach-Object { "-DWITH_$_=OFF" }
+$PSNativeCommandUseErrorActionPreference = $false
+cmake -G Ninja -C "$src\build_files\cmake\config\cycles_standalone.cmake" -S $src -B "$work\build" "-DLIBDIR=$($libs.Replace('\', '/'))" -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl "-DCMAKE_INSTALL_PREFIX=$work\made" @off *> "$work\build.log"
+if (-not $LASTEXITCODE) { cmake --build "$work\build" --target cycles *>> "$work\build.log" }
+if ($LASTEXITCODE) { Get-Content "$work\build.log" | Select-String 'error|FAILED' | Select-Object -First 40; Get-Content "$work\build.log" -Tail 40; throw "The whole log is $work\build.log" }
+
+Write-Host 'No file of Blender itself'
+$used = ninja -C "$work\build" -t deps | ForEach-Object { $_.Trim().Replace('/', '\') } | Where-Object { $_ -like "$src\*" } | Sort-Object -Unique
+$PSNativeCommandUseErrorActionPreference = $true
+if ($used.Count -lt 400) { throw "The list of files that were used is too short to trust: $($used.Count)" }
+$gpl = $used | Where-Object { Select-String -LiteralPath $_ -Pattern 'SPDX-License-Identifier:.*GPL' -Quiet }
+if ($gpl) { throw "These have the GPL licence:`n$($gpl -join "`n")" }
+
+Write-Host 'Everything into one folder'
+New-Item -ItemType Directory $Out | Out-Null
+$Out = (Resolve-Path $Out).Path
+$program = Get-ChildItem "$work\build" -Recurse -Filter cycles.exe | Select-Object -First 1
+Copy-Item $program.FullName $Out
+$dlls = @{}
+Get-ChildItem $libs -Recurse -Filter *.dll | Where-Object { $_.Length -gt 1000 } | ForEach-Object { $dlls[$_.Name] = $_.FullName }
+Get-ChildItem "$env:VCToolsRedistDir\x64\Microsoft.VC*.CRT" -Filter *.dll | ForEach-Object { $dlls[$_.Name] = $_.FullName }      # the C++ parts of Windows that not every PC has
+function Take($file) {                                       # the libraries a program asks for, and those that these ask for
+    foreach ($line in dumpbin /nologo /dependents $file) {
+        $name = $line.Trim()
+        if ($name -match '\.dll$' -and $dlls.ContainsKey($name) -and -not (Test-Path "$Out\$name")) { Copy-Item $dlls[$name] $Out; Take "$Out\$name" }
+    }
+}
+Take "$Out\cycles.exe"
+foreach ($name in 'OpenImageDenoise_core.dll', 'OpenImageDenoise_device_cpu.dll') { if (-not (Test-Path "$Out\$name")) { Copy-Item $dlls[$name] $Out; Take "$Out\$name" } }
+$licence = [IO.File]::ReadAllText("$src\release\license\license.md") -split '(?m)^(?=## )' | Where-Object { ($_ -split "`n")[0] -match 'Apache|BSD 2|BSD 3|bzip2|Freetype|libpng|libtiff|\[MIT\]|Zlib|Tomorrow|TOST|OpenSubdiv' }
+$head = "# Cycles and its libraries`n`nThis folder has Cycles, the renderer of Blender, copyright 2011-2026 Blender Foundation, with the Apache 2.0 licence. DraftTour changed it: see mac/cycles/ in its repository. Nothing here is under the GPL.`nMade from $source at $commit. Of the libraries named below it has those that a picture needs. The files of Microsoft's C++ runtime have the licence of Visual Studio.`n`n"
+[IO.File]::WriteAllText("$Out\LICENSES.md", $head + ($licence -join ''))
+$listed = & "$Out\cycles.exe" --list-devices
+if ("$listed" -notmatch 'CPU') { throw 'The program does not start.' }
+$listed
+Get-ChildItem $Out | ForEach-Object { '{0,8:N1} MB  {1}' -f ($_.Length / 1MB), $_.Name }

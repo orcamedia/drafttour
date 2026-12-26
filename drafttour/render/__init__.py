@@ -397,7 +397,6 @@ def draw(folder, program, invoke, line):
     chip = 'METAL' if 'METAL' in invoke(program, '--list-devices') else 'CPU'
     if chip == 'CPU': print('  no graphics chip found for Cycles, so the pictures were made on the processor')
     cycles.write_scene(folder, job)
-    kept = os.getenv('XDG_CACHE_HOME') or Path.home()/'Library/Caches/DraftTour'         # what it compiles for the graphics chip on its first use, about half a minute
     for i, shot in enumerate(job['shots']):
         line(f'PHOTO shot {i}')
         lift = cycles.write_view(folder/'view.xml', shot)
@@ -405,7 +404,7 @@ def draw(folder, program, invoke, line):
         def light(width, samples, line=None):
             height = round(shot['height']*width/shot['width'])
             invoke(program, '--device', chip, '--background', '--samples', str(samples), '--width', str(width), '--height', str(height), '--lift', f'{lift:.6f}', '--output', folder/'light.raw', folder/'view.xml',
-                   line=line, env=dict(XDG_CACHE_HOME=str(kept)))
+                   line=line, env=cycles.kept())
             try:
                 return cycles.read(folder/'light.raw', width, height)
             except (OSError, ValueError):

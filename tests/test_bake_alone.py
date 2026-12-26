@@ -1,5 +1,5 @@
 """Realistic light by Cycles without Blender: the scene both get, which point each pixel of a light picture shows, and when it is used.
-What needs the program itself runs on Macs with Apple silicon where mac/cycles.sh has made it, and is compared with Blender where that is installed too."""
+What needs the program itself runs where mac/cycles.sh or windows/cycles.ps1 has made it, and is compared with Blender where that is installed too."""
 import copy
 import json
 import os
@@ -19,7 +19,7 @@ from drafttour.render import cycles
 from test_ceilings import HERE, attic
 
 NODE = shutil.which('node') or next((p for p in bake.NODE if Path(p).exists()), None)
-ALONE = unittest.skipUnless(cycles.program() and NODE, 'Needs the program that mac/cycles.sh makes, and Node')
+ALONE = unittest.skipUnless(cycles.program() and NODE, 'Needs the program that mac/cycles.sh or windows/cycles.ps1 makes, and Node')
 BLENDER = next((p for p in bake.BLENDER if Path(p).exists()), None)
 
 
