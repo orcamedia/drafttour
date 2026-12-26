@@ -1392,7 +1392,7 @@ class EditorBrowser(unittest.TestCase):
             page.fill('#stairY', '3000')
             page.click('#saveStair')                           # in the same stairwell as the one above
             expect(page.locator('#floorNote')).to_have_text('Connected to Middle.')
-            raw = yaml.safe_load(page.evaluate('yaml()'))
+            raw = ids.plain(yaml.safe_load(page.evaluate('yaml()')))
             self.assertEqual(raw['floors'][0]['stairs'], [dict(at=[3000, 3000, 4700, 4700], shape='spiral', up='up', turn='left', leave='right')])
             self.assertEqual(model.parse(copy.deepcopy(raw), src).warnings, [])
             page.click('#turnStair')                           # walk on where you walked off
@@ -6838,7 +6838,7 @@ class EditorBrowser(unittest.TestCase):
                 return page
             page = opened(root / 'projects/_starter/plan.yaml')    # an older plan: no ids, no schema
             spot = lambda x, y: page.evaluate('([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(drawing.getScreenCTM());return [p.x,p.y]}', [x, y])
-            names = lambda: page.evaluate('Object.fromEntries(ID_KINDS.map(kind=>[kind,plan[kind].map(o=>o.id)]))')
+            names = lambda: page.evaluate('Object.fromEntries(ID_KINDS.map(kind=>[kind,(plan[kind]||[]).map(o=>o.id)]))')
             where = lambda name: page.evaluate('id=>(o=>o&&[o.key+"-"+o.i,[...(Array.isArray(o.obj)?o.obj:o.obj.at)]])(withId(id))', name)
             def pull(a, b):
                 page.mouse.move(*spot(*a))
@@ -6848,7 +6848,8 @@ class EditorBrowser(unittest.TestCase):
             first = names()
             everything = sum(first.values(), [])
             self.assertEqual([len(first[kind]) for kind in ids.KINDS[:3]], [6, 3, 4])
-            self.assertEqual(set(first), set(ids.KINDS)); self.assertTrue(all(first.values())); self.assertEqual(len(set(everything)), len(everything))
+            self.assertEqual(set(first), set(ids.KINDS)); self.assertEqual([kind for kind in first if not first[kind]], ['stairs', 'fittings'])      # one floor, and lights that the tour places itself
+            self.assertEqual(len(set(everything)), len(everything))
             for name in everything: self.assertRegex(name, r'^(wall|door|window|partition|item|room)-[a-z0-9]{6}$')
             self.assertFalse(page.evaluate('unsavedWork()'))          # nothing to save yet: the file is touched when the user saves
             wall, door, other = first['walls'][4], first['doors'][0], first['doors'][1]
@@ -6890,7 +6891,7 @@ class EditorBrowser(unittest.TestCase):
             text = page.evaluate('yaml()')
             saved = yaml.safe_load(text)
             self.assertEqual(saved['schema'], ids.SCHEMA)
-            self.assertEqual({kind: [o['id'] for o in saved[kind]] for kind in ids.KINDS}, left)
+            self.assertEqual({kind: [o['id'] for o in saved.get(kind, [])] for kind in ids.KINDS}, left)
             self.assertEqual(saved['walls'][0], dict(at=[4600, 150, 4700, 5850], id=wall))
             self.assertEqual(page.errors, [])
             page.close()
@@ -7568,10 +7569,11 @@ items: [{type: rug, at: [500,500,1500,1500]}]
             page.click('#mirrorAcross')
             self.assertEqual(shape(), was)
             page.evaluate("edit(()=>{plan.fittings=[{type:'track',line:[500,2000,4500,2000]}];});layer='services';selected='fittings-0';refresh()")
+            name = page.evaluate('plan.fittings[0].id')
             page.check('#svcFlipped')
-            self.assertEqual(page.evaluate('plan.fittings'), [{'type': 'track', 'line': [500, 2000, 4500, 2000], 'flipped': True}])
+            self.assertEqual(page.evaluate('plan.fittings'), [{'type': 'track', 'line': [500, 2000, 4500, 2000], 'id': name, 'flipped': True}])
             page.uncheck('#svcFlipped')
-            self.assertEqual(page.evaluate('plan.fittings'), [{'type': 'track', 'line': [500, 2000, 4500, 2000]}])
+            self.assertEqual(page.evaluate('plan.fittings'), [{'type': 'track', 'line': [500, 2000, 4500, 2000], 'id': name}])
             page.evaluate("layer='objects';selected='';refresh()")
 
             # The tracing image turns around with the floor.
