@@ -171,7 +171,7 @@ if plan.get('tops') or plan.get('open'):                              # one meas
     bpy.ops.object.join()
     ceil = measuring(many[0])
 else: ceil = measuring(sheet('ceiling', H - .002, False, None, img['ceil']))
-k, low = 60, -.05 - plan['y'] / 1000
+k, low = 60, S['ground']
 mesh('ground', np.array([(-k, -k, low), (k, -k, low), (k, k, low), (-k, k, low)], float), [[0, 1, 2, 3]], material('ground', (.35,) * 3))
 
 # ---------- light: warm lamps, sky, low sun from the front left
