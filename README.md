@@ -791,7 +791,8 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
   one walks out onto it without a step.
 - `steps` are a box, `at`, that leads `up` to one side: `up`, `down`, `left` or `right`, as on the plan. How many there are follows from the
   height between both ends, at most 170 mm each. They need a width of 600 mm, and 250 mm of length for each step but the last, which
-  is the ground above. They can also lead to an outer door. Where nothing leads up, visitors cannot walk, and the build says so.
+  is the ground above. `form: curved` makes them half round: each one lies inside the one below, so that one can climb from the front and the
+  sides. The highest must stay 600 mm wide, and they stand in front of the higher ground, not in it. They can also lead to an outer door. Where nothing leads up, visitors cannot walk, and the build says so.
 - `low_walls` are a box in `at` or a `shape` of points, to sit on or to hold the ground beside them. `height` is 450 mm unless you say
   otherwise, over the highest ground beside the wall, and `color` is that of its stone.
 - `pools` are a `rectangle`, `oval` or `kidney` in `at`, or a `shape` of points. `shallow` and `deep` make the floor fall to one
@@ -1047,6 +1048,10 @@ every floor, the furniture, finishes, lighting and prices. Change the copy, then
 **Design options** again. The left side shows the active plan. Choose another option on the
 right and a floor to compare. Both drawings use the same scale.
 
+**What is different on this floor**, under the drawings, lists what was moved and how far, what has another size, what is only in one
+of the two, and how the rooms changed. It knows an object by [its id](#ids-of-objects), so a sofa that went to another room is
+still the same sofa. Lights, finishes and services are named when they differ, without details.
+
 **Dim matching walls, openings, partitions and furniture** leaves changed objects at full
 contrast. Moving a sofa shows its old position on one side and its new position on the other.
 The room list and furniture count cover the displayed floor. Estimates cover the whole project
@@ -1068,6 +1073,8 @@ in Studio, not in an editor file opened from disk.
 
 - The findings are in three parts: safety and access, what gets in the way every day, and what the rooms could give. Each one says
   how much there is, what to aim for and what would help. The pins on the plan have the same numbers.
+- It also finds gaps under 600 mm between furniture, or beside a wall, that people squeeze through to save a walk or because there
+  is no other way. Chairs, low tables and other things that are moved aside do not count.
 - Choose a finding to go there. What it is about is selected, so you can drag it at once. The list is measured again after each
   change, and says how many findings are solved since you started.
 - The floor is coloured by how much room there is to walk with everyone on their seat. **Colour the floor by room to walk** turns
@@ -1095,7 +1102,7 @@ A plan without ids gets them when the editor opens it. They are written when you
 on they stay. Ids change nothing in the tour: that of a plan with ids is the same file, byte for byte. Only the
 [review page](#client-review) has them, to know what a comment is about.
 
-    schema: 21
+    schema: 22
     walls:
       - {at: [0, 0, 8000, 150], id: wall-7h6id6}
       - {path: [[4950, 150], [4950, 5850]], thickness: 100, bow: -900, id: wall-umfg3d}
@@ -1119,7 +1126,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, and version 21 sunken ground. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, and version 22 curved steps in the garden. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 
@@ -2321,7 +2328,8 @@ before you save, so make it again after a change. Kitchens and fitted cabinets h
 which **Build files** makes. Wall drawings need Studio.
 
 The inspector has **Above the floor** for every piece that can be raised, in every view. The wall units of a cabinet run are a part
-of it: set where they start with **Edit cabinetry**. A curved wall has no such view, but **PDF & CAD** draws it: start from another wall of the room.
+of it: set where they start with **Edit cabinetry**. A curved wall is laid flat, as on the drawings. What you
+move along it follows the curve and turns with it. Things across a corner or far out from the wall look stretched there.
 
 ### Edit room boundaries and dimensions
 

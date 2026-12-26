@@ -814,7 +814,7 @@ async function renderModel(){
       if(canvas.hidden)return;
     }
     disposeModel();
-    scene=wallView?makeModel(true,wallView.items):outsideOn()&&outsideScene()||makeModel();scene.environment=environment.texture;paint();
+    scene=wallView?(wallView.wall?.flat?rollOut(makeModel(true,wallView.items),wallView.wall):makeModel(true,wallView.items)):outsideOn()&&outsideScene()||makeModel();scene.environment=environment.texture;paint();
   }catch(e){if(!wallView) mode(false);$('hint').textContent='3D preview unavailable. Check WebGPU or WebGL 2 support.';console.error(e);}
 }
 function cutawayCamera(aspect){
