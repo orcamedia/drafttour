@@ -238,6 +238,7 @@ items:
     metal: brass                  # or black, chrome
     shine: around                 # up, down and behind. Or both (up and down), up, down
     tone: warm                    # or neutral, cool
+    beam: even                    # or a cone: narrow, medium, wide
 ```
 
 Everything but `at` may be left out: these are the usual values. See the [example](examples/wall-lights.yaml).
@@ -1001,7 +1002,7 @@ A plan without ids gets them when the editor opens it. They are written when you
 on they stay. Ids change nothing in the tour: that of a plan with ids is the same file, byte for byte. Only the
 [review page](#client-review) has them, to know what a comment is about.
 
-    schema: 6
+    schema: 7
     walls:
       - {at: [0, 0, 8000, 150], id: wall-7h6id6}
       - {path: [[4950, 150], [4950, 5850]], thickness: 100, bow: -900, id: wall-umfg3d}
@@ -1020,7 +1021,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 `schema` is the version of the plan's format. A plan without it is version 1 and opens as before. Version 2 has ids for walls, doors and
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, and version 6 can have dormers,
-roof windows and pools on a floor. A plan
+roof windows and pools on a floor, and version 7 the `beam` of lamps. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 
@@ -1774,7 +1775,23 @@ lighting: {ceiling: tracks}
 - `none` places no lights.
 
 Rooms that are open to the floor above have pendants on long cords, except with `none`. Floors with `fittings` of their own keep them.
-A tour with realistic light needs a new bake after this changes. So does a plan without `fittings` that was baked before
+**Beams.** A lamp spreads its light evenly unless it has a beam. `narrow` (24°), `medium` (40°) and `wide` (60°) throw a cone, with
+the arcs on a wall that downlights make and pools of light on the floor. In Studio, choose **Beam of downlights and tracks** under
+**Lighting** for the whole plan. A single downlight, track or wall light can have a beam of its own: select it and choose **Beam**.
+
+```yaml
+lighting: {beam: medium}
+fittings:
+  - {type: downlight, at: [1400, 600], beam: narrow}      # aimed at a picture
+  - {type: track, line: [500, 2100, 3000, 2100], beam: even}      # as without a beam, whatever the plan says
+```
+
+The angle is where the light is half as strong as in its middle. A lamp gives the same light with any beam, so a narrow one is
+brighter in its middle and leaves more of the room dark. Room pictures and realistic light show this as it is. The simple live light of
+a tour shows only a rough cone, for the few lamps that it lights. Beams make a picture look right; they do not
+show whether a room has enough light.
+
+A tour with realistic light needs a new bake after any of this changes. So does a plan without `fittings` that was baked before
 downlights became the usual lights.
 
 For a single storey use the top level of the plan. For several storeys put these lists inside each floor.

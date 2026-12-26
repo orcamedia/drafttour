@@ -112,6 +112,15 @@ class Cycles(unittest.TestCase):
             cycles.write_scene(folder, job([surface('land')]))                  # the ground of a garden takes the place of the endless one
             self.assertNotIn('ground', [s.get('shader') for s in xml.parse(folder / 'scene.xml').getroot().iter('state')])
 
+    def test_beam(self):
+        """A lamp with a cone says how wide it is, and the others shine to all sides."""
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d)
+            triangles(0).tofile(folder / 'vertices.bin')
+            J = job([surface('paint')]); J['lights'].append(J['lights'][0] | dict(spread=.9))
+            cycles.write_scene(folder, J)
+            self.assertEqual([round(float(q.get('spread')), 4) for q in xml.parse(folder / 'scene.xml').getroot().iter('light') if q.get('light_type') == 'area'], [3.1416, .9])
+
     def test_camera(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / 'view.xml'
