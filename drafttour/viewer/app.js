@@ -153,10 +153,10 @@ const SITE = OUT && (() => { const yard = new T.Group(), roof = new T.Group(), f
     if (kept.shine) kept.shine.envMapIntensity = lighting.night ? .05 : .8; for (const [m, c] of flat) m.color.copy(c).multiplyScalar(!lighting.night || m.lightMap ? 1 : m.userData.lit ? .8 : .09); } }; })();
 // The furniture in the garden and the outer walls catch the light of the lamps. Baked light has that already
 const lampLit = []; { const glow = OUT && !BAKED ? sideGlow(T, OUT, FL[0].P.outline) : null, own = new Map();
-  if (glow) for (const [m, up] of [...FL.flatMap(f => f.outer.map(m => [m, f.y])), ...SITE.outer.map(m => [m, 0])]) { const at = new T.Matrix4().makeTranslation(0, up, 0), geo = glow.finer(m.geometry, at); glow.lay(geo, at); m.geometry = geo; m.material.lightMap = glow.map; m.material.lightMapIntensity = 0; if (!lampLit.includes(m.material)) lampLit.push(m.material); }
-  if (glow) FL[0].g.site.traverse(m => { if (!m.isMesh || !m.material.isMeshStandardMaterial || [lampSurface, wallLamp, ...lampShades].includes(m.material)) return;
+  if (glow) for (const [m, up] of [...FL.flatMap(f => f.outer.map(m => [m, f.y])), ...SITE.outer.map(m => [m, 0])]) { const at = new T.Matrix4().makeTranslation(0, up, 0); if (!glow.reach(m.geometry, at)) continue; const geo = glow.finer(m.geometry, at); glow.lay(geo, at); m.geometry = geo; m.material.lightMap = glow.map; m.material.lightMapIntensity = 0; if (!lampLit.includes(m.material)) lampLit.push(m.material); }
+  if (glow) FL[0].g.site.traverse(m => { if (!m.isMesh || !m.material.isMeshStandardMaterial || [lampSurface, wallLamp, ...lampShades].includes(m.material)) return; const near = glow.reach(m.geometry, m.matrix); if (!near) return;
     if (!own.has(m.material)) { const s = m.material.clone(); s.userData = m.material.userData; s.lightMap = glow.map; s.lightMapIntensity = 0; own.set(m.material, s); lampLit.push(s); } m.material = own.get(m.material);
-    const geo = new T.BufferGeometry(); geo.setIndex(m.geometry.index); for (const n in m.geometry.attributes) geo.setAttribute(n, m.geometry.attributes[n]); glow.lay(geo, m.matrix); m.geometry = geo; }); }
+    const geo = new T.BufferGeometry(); geo.setIndex(m.geometry.index); for (const n in m.geometry.attributes) geo.setAttribute(n, m.geometry.attributes[n]); glow.lay(geo, m.matrix, near); m.geometry = geo; }); }
 const DOORS = setupDoors(T, FL, building, { M, posed, lit, baked: BAKED, frame: (FL[0].P.palette || {}).frame });
 
 // load the light images, then start drawing

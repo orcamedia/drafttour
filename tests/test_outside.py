@@ -161,10 +161,10 @@ class Outside(unittest.TestCase):
           const size=g=>{const p=g.attributes.position,t=new T.Triangle();let s=0;for(let i=0;i<p.count;i+=3){t.setFromAttributeAndIndices(p,i,i+1,i+2);s+=t.getArea();}return +s.toFixed(4);};
           const most=g=>{glow.lay(g,at);const u=g.attributes.uv1;let m=0;for(let i=0;i<u.count;i++)m=Math.max(m,u.getX(i));return +m.toFixed(3);};
           const near=wall(0,true),fine=glow.finer(near,at),far=wall(-30,true),room=wall(.2,false),inside=glow.finer(wall(.2,true),at);
-          console.log(JSON.stringify({corners:fine.attributes.position.count,size:size(fine),names:Object.keys(fine.attributes).sort(),lit:most(fine),coarse:most(near),far:glow.finer(far,at)===far,dark:[most(room),most(inside)]}));"""
+          console.log(JSON.stringify({corners:fine.attributes.position.count,size:size(fine),names:Object.keys(fine.attributes).sort(),lit:most(fine),coarse:most(near),far:glow.finer(far,at)===far,reached:[near,far].map(g=>!!glow.reach(g,at)),dark:[most(room),most(inside)]}));"""
         got = outside_shapes.node(js.replace("'./drafttour", f"'{ROOT.as_posix()}/drafttour"), '')
         self.assertTrue(100 < got['corners'] < 6000, got); self.assertAlmostEqual(got['size'], 21.6, places=3); self.assertEqual(got['names'], ['normal', 'position', 'uv'])
-        self.assertGreater(got['lit'], .4); self.assertLess(got['coarse'], .1); self.assertTrue(got['far']); self.assertLess(max(got['dark']), .01)
+        self.assertGreater(got['lit'], .4); self.assertLess(got['coarse'], .1); self.assertTrue(got['far']); self.assertEqual(got['reached'], [True, False]); self.assertLess(max(got['dark']), .01)
 
     def test_what_is_wrong(self):
         self.wrong('unknown setting "rof"', rof='hip')
