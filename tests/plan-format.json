@@ -1,5 +1,5 @@
 {
- "schema": 6,
+ "schema": 7,
  "known": {
   "arches": [
    "corners",
@@ -125,12 +125,28 @@
    "tray"
   ],
   "ids": [
+   "areas",
+   "cladding",
+   "columns",
+   "dimensions",
    "doors",
+   "dormers",
    "fittings",
+   "floors",
+   "gates",
+   "hoods",
    "items",
+   "labels",
+   "lifts",
    "partitions",
+   "plants",
+   "pools",
+   "railings",
    "rooms",
+   "services",
+   "skylights",
    "stairs",
+   "wall_finishes",
    "walls",
    "windows"
   ],
@@ -160,6 +176,13 @@
    "table",
    "wall_light",
    "wc"
+  ],
+  "lifts": [
+   "at",
+   "door",
+   "floors",
+   "id",
+   "width"
   ],
   "light directions": [
    "both",
@@ -345,6 +368,7 @@
    "between",
    "down",
    "from",
+   "id",
    "line",
    "mm",
    "offset",
@@ -422,6 +446,7 @@
   "settings of hood": [
    "at",
    "head",
+   "id",
    "sill"
   ],
   "settings of item": [
@@ -482,12 +507,14 @@
   "settings of label": [
    "at",
    "height",
+   "id",
    "text",
    "to"
   ],
   "settings of outside area": [
    "at",
    "color",
+   "id",
    "name",
    "shape",
    "type"
@@ -495,6 +522,7 @@
   "settings of outside dormer": [
    "at",
    "height",
+   "id",
    "type",
    "width"
   ],
@@ -506,6 +534,7 @@
   ],
   "settings of outside gate": [
    "at",
+   "id",
    "width"
   ],
   "settings of outside outside": [
@@ -524,6 +553,7 @@
   "settings of outside plant": [
    "at",
    "height",
+   "id",
    "type"
   ],
   "settings of outside pool": [
@@ -555,6 +585,7 @@
   ],
   "settings of outside skylight": [
    "at",
+   "id",
    "length",
    "width"
   ],
@@ -574,6 +605,7 @@
   ],
   "settings of railing": [
    "height",
+   "id",
    "line",
    "path",
    "type"
@@ -613,6 +645,7 @@
    "at",
    "count",
    "height",
+   "id",
    "label",
    "lights",
    "line",
@@ -692,6 +725,7 @@
    "face",
    "from",
    "glow",
+   "id",
    "image",
    "kind",
    "line",

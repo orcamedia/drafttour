@@ -1,0 +1,37 @@
+{
+ "grass": {
+  "size": 2,
+  "gain": 1.839,
+  "source": "https://polyhaven.com/a/leafy_grass",
+  "by": "Charlotte Baglioni",
+  "licence": "CC0"
+ },
+ "paving": {
+  "size": 2.15,
+  "gain": 1.444,
+  "source": "https://polyhaven.com/a/patio_tiles",
+  "by": "Dario Barresi",
+  "licence": "CC0"
+ },
+ "decking": {
+  "size": 2,
+  "gain": 1.719,
+  "source": "https://polyhaven.com/a/plank_flooring_04",
+  "by": "Dimitrios Savva",
+  "licence": "CC0"
+ },
+ "gravel": {
+  "size": 2,
+  "gain": 2.112,
+  "source": "https://polyhaven.com/a/gravel_floor_02",
+  "by": "Dimitrios Savva, Jenelle van Heerden",
+  "licence": "CC0"
+ },
+ "flowerbed": {
+  "size": 3,
+  "gain": 1.929,
+  "source": "https://polyhaven.com/a/coast_sand_01",
+  "by": "Rob Tuytel",
+  "licence": "CC0"
+ }
+}

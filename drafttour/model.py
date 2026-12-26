@@ -29,11 +29,11 @@ KEYS = dict(
         'cladding partitions railings items rooms labels dimensions context tour start services fittings palette finishes wall_finishes sun lighting notes stairs lifts floors custom_models brand pricing north sales_plan outside schema',
     floor='id name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions railings items rooms labels dimensions '
           'context services fittings finishes wall_finishes stairs lifts', wall='at path thickness height bow id', stairs='at up shape turn width leave id',
-    door='at line thickness hinge swing slide fold double inset outside glass curtains panels tracks height arch rise passage id', window='at line thickness sill head arch rise glazed joints curtains columns rows opens frame frame_width glass opens_in inside id', hood='at sill head',
-    partition='line gaps gaps_on_plan thickness id', item='id type at parametric face added seats headboard pillows size walk_through above_floor plants ends height material chairs computer drawers lamp design mirror wall_lights glass opening metal shine tone flipped angle model above fronts left right island depth tall_depth corner splashback wall_start handles plinth under_lights top_panel wood colors switch', fitting='type at line length height along width depth drop surface material form shine tone flipped switch id', service='type at line label height count amps lights',
-    room='name rects shape size floor ceiling label label_height pin stand look short brightness photo balcony railing_height camera id', camera='at look height lens', railing='line path type height', dim='across down between offset line from mm suffix tour_only', label='text at height to',
+    door='at line thickness hinge swing slide fold double inset outside glass curtains panels tracks height arch rise passage id', window='at line thickness sill head arch rise glazed joints curtains columns rows opens frame frame_width glass opens_in inside id', hood='at sill head id',
+    partition='line gaps gaps_on_plan thickness id', item='id type at parametric face added seats headboard pillows size walk_through above_floor plants ends height material chairs computer drawers lamp design mirror wall_lights glass opening metal shine tone flipped angle model above fronts left right island depth tall_depth corner splashback wall_start handles plinth under_lights top_panel wood colors switch', fitting='type at line length height along width depth drop surface material form shine tone flipped switch id', service='type at line label height count amps lights id',
+    room='name rects shape size floor ceiling label label_height pin stand look short brightness photo balcony railing_height camera id', camera='at look height lens', railing='line path type height id', dim='across down between offset line from mm suffix tour_only id', label='text at height to id',
     sales_plan='subtitle units key_plan', key_plan='floor unit parts',
-    context='lines rects arcs', reference='image mm_per_px origin_px', start='at look', wall_finish='room line kind color from to pattern image scale rotation glow face corners radius edge')
+    context='lines rects arcs', reference='image mm_per_px origin_px', start='at look', wall_finish='room line kind color from to pattern image scale rotation glow face corners radius edge id')
 
 
 # Editor name, drawing layer, geometry, plan abbreviation.
@@ -207,12 +207,12 @@ def parse_design(raw, path, home=None):
         raw = {**raw, 'tour': [t for t in stops if t not in around]}
     m = _parse_design(raw, path, home)
     m.warnings += copies
-    m.outside, m.garden_pools = None, []
+    m.outside, m.garden = None, {}
     if raw.get('outside') is not None:
         if twice := sorted({r.name for f in m.floors for r in f.rooms} & {*around}):
             raise PlanError(f'{path}: outside: a room is called {twice[0]} too. Give the garden, the pool or the area another name')
         try:
-            m.outside, m.garden_pools = outside.read(raw['outside'], m), raw['outside'].get('pools') or []
+            m.outside, m.garden = outside.read(raw['outside'], m), raw['outside']
         except outside.Wrong as e:
             raise PlanError(f'{path} has {len(str(e).splitlines())} problem(s):\n{e}') from e
         m.warnings += m.outside.warnings

@@ -410,11 +410,11 @@ function movedPlan(level,dx,dy){
   const each=(key,fn)=>{if(level[key]) out[key]=level[key].map(fn);};
   out.outline=level.outline.map(by);
   each('walls',w=>Array.isArray(w)?keepWallId(w,at(w)):{...w,path:w.path.map(by)});
-  each('columns',([x,y,...size])=>[x+dx,y+dy,...size]);
+  each('columns',c=>{const [x,y,...size]=c;return keepWallId(c,[x+dx,y+dy,...size]);});
   for(const key of ['doors','windows','hoods','items','labels','stairs','lifts','services','fittings']) each(key,o=>({...o,...(o.at?{at:at(o.at)}:{}),...(o.line?{line:slide(o.line,dx,dy)}:{}),...(key==='labels'&&o.to?{to:by(o.to)}:{})}));
   each('wall_finishes',o=>o.line?{...o,line:slide(o.line,dx,dy)}:o);
   each('partitions',o=>partitionWith(o,...[o.line.slice(0,2),o.line.slice(2)].map(by),gapsOf(o)));
-  each('cladding',points=>points.map(by));
+  each('cladding',points=>keepWallId(points,points.map(by)));
   each('railings',o=>({...o,...(o.line?{line:slide(o.line,dx,dy)}:{}),...(o.path?{path:o.path.map(by)}:{})}));
   each('rooms',r=>({...r,...(r.rects?{rects:r.rects.map(at)}:{}),...(r.shape?{shape:r.shape.map(by)}:{}),...(r.ceiling?.over?{ceiling:{...r.ceiling,over:at(r.ceiling.over)}}:{}),...Object.fromEntries(['pin','stand','look'].filter(k=>r[k]).map(k=>[k,by(r[k])])),...movedCamera(r,by)}));
   each('dimensions',o=>{

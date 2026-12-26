@@ -20,7 +20,7 @@ function structSize(kind,v){
 }
 function putStruct(kind,i,value){                                 // the list is made when it is the first
   const key={column:'columns',surround:'hoods',cladding:'cladding'}[kind], list=(structList(kind)||[]).slice();
-  if(value===null) list.splice(i,1);else list[i]=value;
+  if(value===null) list.splice(i,1);else list[i]=keepWallId(list[i],value);
   if(key) plan[key]=list;else plan.context={...plan.context,[kind]:list};
 }
 const arcPoint=([x,y,r],angle)=>[x+r*Math.cos(angle*Math.PI/180),y-r*Math.sin(angle*Math.PI/180)]; // counter-clockwise, as in the CAD file

@@ -256,7 +256,7 @@ function saveLift(remove){
   const lifts=[...(plan.lifts||[])],i=liftChosen()<0?lifts.length:liftChosen();
   if(remove) lifts.splice(i,1);
   else{
-    const {width}=lifts[i]||{}, spec={...stairInput(),...(width?{width}:{})};
+    const {width,id}=lifts[i]||{}, spec={...stairInput(),...(width?{width}:{}),...(id===undefined?{}:{id})};
     validateLift(liftShaft(spec,floor,models.length),i<lifts.length?{level:floor,i}:null);
     lifts[i]=spec;
   }
