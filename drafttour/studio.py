@@ -250,7 +250,7 @@ class Studio:
         job, version = json.loads(body), workspace.version(self.project / 'plan.yaml')
         if not page or workspace.is_example(self.project):
             return dict(mine=True, who='', version=version)
-        return dict(self.seat.sit(page, name, job.get('version') == version, job.get('take') is True), version=version)
+        return dict(self.seat.sit(page, name, job.get('version') == version, job.get('take') is True, str(job.get('was') or '')), version=version)
 
     def save(self, body, page='', name=''):
         job = json.loads(body)

@@ -92,9 +92,11 @@ class Seat:
     def holder(self):
         return self.name if self.page and time.monotonic() - self.seen < STALE else ''
 
-    def sit(self, page, name, current, take=False):
-        """current: does this page show the plan as it is saved now? One that does not cannot get a free seat by itself."""
+    def sit(self, page, name, current, take=False, was=''):
+        """current: does this page show the plan as it is saved now? One that does not cannot get a free seat by itself.
+        was: the page that this one came in place of, when the editor loaded itself again. It hands its seat on."""
         with self.lock:
+            if was and self.page == was and self.name == name and self.holder(): self.page = page
             if take or self.page == page or not self.holder() and current:
                 self.page, self.name, self.seen = page, name, time.monotonic()
             mine = self.page == page

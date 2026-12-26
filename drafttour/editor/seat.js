@@ -3,11 +3,17 @@ function setupSeat(){
   if(!DATA.studio?.team) return;
   $('publishTour').hidden=true; // it needs one person's GitHub account
   const dialog=$('seatDialog'),pill=$('seatPill'),page=DATA.studio.page;
-  let timer=null,had=false;
+  let timer=null,had=false,was='',staying=false;
+  // A page that loads itself again keeps its seat, and the new one takes it over. Otherwise somebody else could get it in between
+  try{was=sessionStorage.getItem('drafttour.seat')||'';sessionStorage.removeItem('drafttour.seat');}catch{}
+  reloadPage=()=>{
+    if(DATA.studio.locked===false) try{sessionStorage.setItem('drafttour.seat',page);staying=true;setTimeout(()=>{staying=false;},5000);}catch{}   // the timer is for a reload that was called off
+    location.reload();
+  };
   async function ask(extra={}){
     clearTimeout(timer);
     try{
-      const seat=await (await studioRequest('seat',JSON.stringify({version:DATA.studio.version,...extra}))).json();
+      const seat=await (await studioRequest('seat',JSON.stringify({version:DATA.studio.version,...(was&&{was}),...extra}))).json();was='';
       const locked=!seat.mine,before=!!DATA.studio.locked,mine=seat.who===DATA.studio.team;
       const who=mine?'You':seat.who;
       DATA.studio.locked=locked;
@@ -24,7 +30,7 @@ function setupSeat(){
         had=true;
         if(dialog.open) dialog.close();
         // Taken over from someone who saved meanwhile: show the newest plan. With changes of one's own, saving asks first.
-        if(extra.take&&seat.version!==DATA.studio.version&&!unsaved()) return void location.reload();
+        if(extra.take&&seat.version!==DATA.studio.version&&!unsaved()) return void reloadPage();
       }
       saveButton();
     }catch{} // saving says what is wrong
@@ -36,9 +42,9 @@ function setupSeat(){
   $('closeSeat').onclick=()=>dialog.close();
   $('seatTake').onclick=()=>ask({take:true});
   $('seatReload').onclick=()=>location.reload();
-  window.addEventListener('pagehide',()=>{fetch('/seat-leave',{method:'POST',keepalive:true,headers:{'X-Studio':DATA.studio.token,'X-Page':page,'Content-Type':'text/plain'},body:'{}'}).catch(()=>{});});
+  window.addEventListener('pagehide',()=>{if(!staying) fetch('/seat-leave',{method:'POST',keepalive:true,headers:{'X-Studio':DATA.studio.token,'X-Page':page,'Content-Type':'text/plain'},body:'{}'}).catch(()=>{});});
   window.addEventListener('pageshow',e=>{if(e.persisted) ask();});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden) ask();});
   ask();
 }
-let checkSeat=()=>{};
+let checkSeat=()=>{}, reloadPage=()=>location.reload();
