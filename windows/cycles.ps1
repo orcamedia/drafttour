@@ -87,9 +87,13 @@ if (-not $LASTEXITCODE) { cmake --build "$work\build" --target cycles -- -k 0 *>
 if ($LASTEXITCODE) { Get-Content "$work\build.log" | Select-String 'CMake Error|error C\d|error LNK|fatal error|^FAILED|unresolved' -NoEmphasis | ForEach-Object Line | Sort-Object -Unique | Select-Object -First 60; Get-Content "$work\build.log" -Tail 15; throw "The whole log is $work\build.log" }
 
 Write-Host 'No file of Blender itself'
-$used = ninja -C "$work\build" -t deps | ForEach-Object { $_.Trim().Replace('/', '\') } | Where-Object { $_ -like "$src\*" } | Sort-Object -Unique
+$at = "$work\build"
+$used = @(ninja -C $at -t deps) + @(ninja -C $at -t inputs cycles) | ForEach-Object { $_.Trim().Trim('"') } | Where-Object { $_ -match '\.(c|cc|cpp|cxx|h|hh|hpp|inl)$' } |      # the headers, then the files themselves
+    ForEach-Object { [IO.Path]::GetFullPath($_, $at) } | Where-Object { $_ -like "$src\*" } | Sort-Object -Unique
 $PSNativeCommandUseErrorActionPreference = $true
-if ($used.Count -lt 400) { throw "The list of files that were used is too short to trust: $($used.Count)" }
+$files = @($used | Where-Object { $_ -match '\.(c|cc|cpp|cxx)$' }).Count
+Write-Host "  $($used.Count) files were used, $files of them to compile"
+if ($used.Count -lt 400 -or $files -lt 100) { throw 'That is too few to trust the list.' }
 $gpl = $used | Where-Object { Select-String -LiteralPath $_ -Pattern 'SPDX-License-Identifier:.*GPL' -Quiet }
 if ($gpl) { throw "These have the GPL licence:`n$($gpl -join "`n")" }
 
