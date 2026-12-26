@@ -92,8 +92,8 @@ def away(absent):
 
 def ft_in(mm):
     """1750 -> 5' 8.9\" (decimal inches, 12.0 carries over to the next foot)."""
-    feet, t = divmod(round(mm / 25.4 * 10), 120)
-    return f"{feet}' {t / 10:.1f}\""
+    feet, t = divmod(round(abs(mm) / 25.4 * 10), 120)
+    return f"{'-' if mm < 0 and feet + t else ''}{feet}' {t / 10:.1f}\""
 
 
 class Pose:
