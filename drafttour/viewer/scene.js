@@ -517,7 +517,7 @@ const showerBits = (w, l, o) => { const k = -l / 2, f = l / 2, W = w / 2, m = o.
     continue;
   }
   /*endFixture*/ /*own*/const had = [panels.length, parts.length]; /*endOwn*/cur = i.added ? 'style' : 'base'; at(M(i.x), 0, M(i.d), i.turn * PI / 2 - i.angle * PI / 180, () => /*parametric*//*round*/i.parametric?.fronts ? sideboard(i) : /*endRound*/i.parametric ? furnitureBoards(i).forEach(({mat,a,b,c,d,e,f}) =>
-  bar(mat,M(a),M(b),M(c+(i.above_floor||0)),M(d+(i.above_floor||0)),M(e),M(f))) : /*endParametric*/MAKE[i.type](M(i.w), M(i.l), i));/*own*/ if (i.colors) [panels, parts].forEach((list, k) => { for (const p of list.slice(had[k])) { const c = i.colors[p.mat], n = p.mat + ' ' + c; if (c) { MATS[n] ||= { ...MATS[p.mat], c }; p.mat = n; } } });/*endOwn*/ }/*whole*/ whole(since);/*endWhole*/
+  bar(mat,M(a),M(b),M(c+(i.above_floor||0)),M(d+(i.above_floor||0)),M(e),M(f))) : /*endParametric*/MAKE[i.type](M(i.w), M(i.l), i));/*cloth*/ if (i.cloth) [panels, parts].forEach((list, k) => { for (const p of list.slice(had[k])) { const s = i.cloth[p.mat], n = s && `${p.mat} ${s.kind} ${s.color}`; if (s) { MATS[n] ||= { ...MATS[p.mat], c: s.color, cloth: s }; delete MATS[n].t; p.mat = n; } } });/*endCloth*//*own*/ if (i.colors) [panels, parts].forEach((list, k) => { for (const p of list.slice(had[k])) { const c = i.colors[p.mat], n = p.mat + ' ' + c; if (c) { MATS[n] ||= { ...MATS[p.mat], c }; p.mat = n; } } });/*endOwn*/ }/*whole*/ whole(since);/*endWhole*/
 
 // ---------- ceiling fittings (assumed, see model.py). Shown when walking, they light the model in every view
 cur = 'ceil'; let C = CEIL;

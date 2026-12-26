@@ -103,7 +103,7 @@ function groundsOf(o){
 }
 // Only the photos of the finishes that these floors show, as used in photofinish.py
 function photosOf(floors){
-  const shown=new Set(floors.flatMap(f=>[...Object.values(f.finishes||{}),...f.rooms.map(r=>r.finish),...(f.wallFinishes||[]).map(w=>w.finish)]).map(s=>s?.kind));
+  const shown=new Set(floors.flatMap(f=>[...Object.values(f.finishes||{}),...f.rooms.map(r=>r.finish),...(f.wallFinishes||[]).map(w=>w.finish),...f.items.flatMap(i=>Object.values(i.cloth||{}))]).map(s=>s?.kind));
   return Object.fromEntries(Object.entries(DATA.photos).filter(([kind])=>shown.has(kind)));
 }
 function offlineTour(){

@@ -1,7 +1,7 @@
 // Expand the tour's geometry once for all cameras. Vertex layout is
 // position XYZ, shading normal XYZ, UV, material number, all float32.
 const fs = require('fs'), T = require('../vendor/three.min.js');
-const build = require('../viewer/scene.js'), {ownItems, buildThings, cabinetLights, roomFloors} = require('../viewer/things.js');
+const build = require('../viewer/scene.js'), {ownItems, buildThings, cabinetLights, roomFloors, layCloth} = require('../viewer/things.js');
 const {buildOutside, outerWalls} = require('../viewer/outside.js');
 const {floors, models, outside:around} = JSON.parse(fs.readFileSync('scene.json', 'utf8'));
 const out = fs.openSync('vertices.bin', 'w'), materials = [], lights = [];
@@ -26,7 +26,7 @@ for (const [level, floor] of floors.entries()) {
     const key = box ? name+' box' : name;
     if (!ids.has(key)) {
       const base = scene.MATS[name] || {}, made = name.split(' #')[0], wall = WALL.exec(name), on = wall && floor.wallFinishes[+wall[1]];
-      const own = /^rf(\d+)$/.exec(name), finish = (name === 'facade' && around.walls) || floor.finishes[name] || (own && floor.rooms[+own[1]].finish) || (on && !wall[2] && on.finish) || null;         // of the level, of the floor of one room, or of one wall
+      const own = /^rf(\d+)$/.exec(name), finish = (name === 'facade' && around.walls) || floor.finishes[name] || (own && floor.rooms[+own[1]].finish) || (on && !wall[2] && on.finish) || base.cloth || null;         // of the level, of the floor of one room, or of one wall
       // boards on the floor, but plain grain on the timber of furniture and doors. On a wall: paint, or the battens and reeds that stand out from it
       const kind = finish?.kind || (on ? (wall[2] ? (on.kind==='panels'?'plain':'grain') : on.kind==='paint'?'plaster':'plain')
         : LOOK[made] || (/^drape\d+$/.test(name) ? 'linen' : base.t==='wood'?'grain':base.t) || (name==='floor'?'wood':made));
@@ -45,13 +45,13 @@ for (const [level, floor] of floors.entries()) {
     buffer.set([x,y+elevation,z,nx,ny,nz,u,v,id], offset);
     offset += 9;
   }
-  function geometry(geo,id,textured=false) {
+  function geometry(geo,id,textured=false,up=1) {          // up: -1 when its place on the picture is measured upwards, as cloth is
     const {position:p,normal:n,uv} = geo.attributes;
     const index = geo.index?.array;
     for (let k=0;k<(index?.length??p.count);k++) {
       const i = index ? index[k] : k;
       vertex(id,p.getX(i),p.getY(i),p.getZ(i),n.getX(i),n.getY(i),n.getZ(i),
-        textured && uv ? uv.getX(i) : undefined, textured && uv ? uv.getY(i) : undefined);
+        textured && uv ? uv.getX(i) : undefined, textured && uv ? up*uv.getY(i) : undefined);
     }
   }
   const whole = [[0,0],[1,0],[1,1],[0,1]];
@@ -62,10 +62,11 @@ for (const [level, floor] of floors.entries()) {
   }
   const through = {frosted:'sheer',tinted:'tinted'}, seen = name => through[name] && {color:scene.MATS[name].c,kind:through[name]};    // glass that is not clear
   for (const p of scene.panels) panel(p,material(p.mat,seen(p.mat)));
-  for (const p of scene.parts) geometry(p.geo,p.mat==='sheer'?material('sheer',{color:scene.MATS.sheer.c,kind:'sheer'}):material(p.mat,undefined,true));
+  for (const p of scene.parts) if (scene.MATS[p.mat]?.cloth) geometry(layCloth(T,p.geo),material(p.mat),true,-1); else geometry(p.geo,p.mat==='sheer'?material('sheer',{color:scene.MATS.sheer.c,kind:'sheer'}):material(p.mat,undefined,true));
   for (const p of scene.lamps) panel(p,material('lamp',{color:'#fff1d9',kind:'lamp'}));
   for (const p of scene.glass) geometry(p.geo,material('glass',{color:'#edf8ff',kind:'glass'}));
   for (const {name,k,p,geo,matrix} of buildThings(T,floor,models)) {
+    if (p.cloth) { geometry(geo.clone().applyMatrix4(matrix),material('model '+name+' '+k,{color:p.c,kind:p.cloth.kind,scale:p.cloth.scale}),true,-1); continue; }
     // its own pictures: the colour, the relief and how it shines. Without a picture, a part in a colour of the plan is made of what that colour names
     const look = !p.map && !p.bump && LOOK[p.dye];
     const id = material('model '+name+' '+k,{color:p.c,gain:p.gain,r:p.r,m:p.m,image:p.map,normal:p.bump,shine:p.rough,holes:p.holes,

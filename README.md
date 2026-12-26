@@ -438,7 +438,7 @@ worktops, `oak` for wood, `fabric` for upholstery, `leather` for seats and cushi
 `palette fabric` in your own `.glb` does the same.
 
 One piece can have colours of its own, while the others keep those of the plan. Select it and choose them under **Colours**; with
-several pieces of the same kind selected, all of them change. **Back to the usual colours** removes them. In `plan.yaml` it is `colors`:
+several pieces of the same kind selected, all of them change. **Back to the usual look** removes them. In `plan.yaml` it is `colors`:
 
 ```yaml
 items:
@@ -451,6 +451,18 @@ The names are the materials of `palette`. A model with colours of its own, such 
 `part2` and so on instead: its wood or cloth keeps its pattern and takes the new colour. Kitchens made of units use `fronts`, and
 cabinets with round ends have their colours under **Edit custom furniture**. A new colour changes the light around the piece a
 little, so a tour with realistic light asks for `--bake` again.
+
+**Fabrics:** a sofa, chair or bed can be covered with real cloth: `woven_linen`, `boucle`, `saddle_leather`, `wicker` (rattan) or `loop_rug` (thick wool).
+Choose it beside each colour, or write `finishes` with the same names as `colors`:
+
+```yaml
+items:
+  - {type: sofa, model: sofa_2, at: [2000, 1500], finishes: {fabric: boucle, leather: saddle_leather}}
+  - {type: chair, model: arc_lounge_chair, at: [4000, 1500], finishes: {fabric: wicker}, colors: {fabric: "#8a6a48"}}
+```
+
+Cloth has the colour of its photo unless `colors` gives that part another one. It lies on at its real size, on stretched pieces too. It works on every
+model of the library, on your own and downloaded ones, and on the simple built-in shapes, but not on cabinets.
 
 Each model adds up to 0.3 MB to the tour; most kitchen units add less than 0.1 MB. Pictures are made smaller for the page, one that
 several models use is stored once, and shapes are packed without losing detail. Your own `.glb` should have its pictures inside, be uncompressed and stay
@@ -1005,7 +1017,7 @@ A plan without ids gets them when the editor opens it. They are written when you
 on they stay. Ids change nothing in the tour: that of a plan with ids is the same file, byte for byte. Only the
 [review page](#client-review) has them, to know what a comment is about.
 
-    schema: 9
+    schema: 10
     walls:
       - {at: [0, 0, 8000, 150], id: wall-7h6id6}
       - {path: [[4950, 150], [4950, 5850]], thickness: 100, bow: -900, id: wall-umfg3d}
@@ -1029,7 +1041,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps,
-and version 9 finishes from photos. A plan
+version 9 finishes from photos, and version 10 the `finishes` of a piece of furniture. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 
@@ -1637,8 +1649,8 @@ rotation in degrees. Undo and redo include material changes.
 | `limewash` | Brushed plaster |
 | `woven_linen`, `boucle`, `saddle_leather`, `wicker`, `loop_rug` | Linen, bouclé, leather, rattan, thick wool |
 
-They work on floors, walls, ceilings and as wall finishes (below), in the tour, the room images and the 3D export. They take any colour: the photo
-only says how each spot differs from it. A tour carries only the photos it shows. They do not cover furniture yet. All are CC0, from
+They work on floors, walls, ceilings and as wall finishes (below), in the tour, the room images and the 3D export. The soft ones also [cover furniture](#realistic-furniture). They take any colour: the photo
+only says how each spot differs from it. A tour carries only the photos it shows. All are CC0, from
 [Poly Haven](https://polyhaven.com) and [3D Textures](https://3dtextures.me). `drafttour/viewer/photos/photos.json` names each one and who made it.
 
 The **Material library** includes 33 swatches. Search by name or type, such as

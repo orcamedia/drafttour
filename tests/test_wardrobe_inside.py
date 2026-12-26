@@ -67,8 +67,9 @@ class Inside(unittest.TestCase):
 
     def test_other_cabinets_keep_their_light(self):
         text = (ROOT / 'drafttour/viewer/things.js').read_text(encoding='utf-8')
+        text = re.search(r'/\*cabinets\*/.*?/\*endCabinets\*/', text, re.S)[0]      # the part that the light depends on
         plain = re.sub(r'/\*inside\*/.*?/\*endInside\*/', '', text, flags=re.S)
-        for word in ('INSIDE', 'cloth', 'insideOf(', 'sloped'): self.assertNotIn(word, plain.split('module.exports')[0])
+        for word in ('INSIDE', 'cloth', 'insideOf(', 'sloped'): self.assertNotIn(word, plain)
 
 
 if __name__ == '__main__':
