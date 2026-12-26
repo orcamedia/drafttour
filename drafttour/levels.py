@@ -46,8 +46,16 @@ def split(shape, raised):
     return [q for q in parts if q[1].area > 1e3] or parts[:1]
 
 
-def flight(at, up, land):
-    """The steps in a box, from the ground at their low end to the ground at their high end. land(x, d): its height. Raises ValueError with what is wrong."""
+def half_round(at, up, back):
+    """Half an oval against the high side of a box, set back that far from its edge all around: its points from one end to the other."""
+    a, b, c, d = at; x, y = WAYS[up]; half, long = ((d - b) / 2, c - a) if x else ((c - a) / 2, d - b)
+    top = ((c if x > 0 else a), (b + d) / 2) if x else ((a + c) / 2, (d if y > 0 else b))
+    turn = [math.pi * k / 32 for k in range(33)]
+    return [(round(top[0] - x * s * (long - back) - y * t * (half - back), 1), round(top[1] - y * s * (long - back) + x * t * (half - back), 1)) for s, t in ((math.sin(q), math.cos(q)) for q in turn)]
+
+
+def flight(at, up, land, curved=False):
+    """The steps in a box, straight across it or half round, from the ground at their low end to the ground at their high end. land(x, d): its height. Raises ValueError with what is wrong."""
     a, b, c, d = at; x, y = WAYS[up]; long, wide = (c - a, d - b) if x else (d - b, c - a)
     if wide < 600: raise ValueError('it must be 600 mm wide or more')
     middle = (a + c) / 2, (b + d) / 2; end = lambda s: land(middle[0] + s * x * (long / 2 + 200), middle[1] + s * y * (long / 2 + 200))
@@ -55,11 +63,16 @@ def flight(at, up, land):
     if rise < 1: raise ValueError(f'the ground at its high end lies {f"{-rise:g} mm lower than" if rise < -1 else "as high as"} at its low end. Turn the steps, or give the ground there a level')
     n = max(2, math.ceil(rise / RISE - 1e-9)); each = long / (n - 1)
     if each < TREAD: raise ValueError(f'{n} steps up {rise:g} mm need a length of {(n - 1) * TREAD} mm or more, and it has {long:g}')
+    if curved:                                              # each one lies as far inside the one below on every side, so that one can climb from all around
+        if (need := 2 * each * (n - 2) + 600) > wide + 1e-6: raise ValueError(f'{n} curved steps of {each:g} mm need a width of {need:g} mm or more, and it has {wide:g}')
+        arcs = [half_round(at, up, each * i) for i in range(n - 1)]
+        return dict(at=at, up=up, low=low, rise=rise, count=n, long=long, wide=wide, curved=True, foot=Polygon(arcs[0]),
+                    treads=[(round(low + rise * (i + 1) / n, 1), Polygon(p + arcs[i + 1][::-1] if i + 2 < n else p)) for i, p in enumerate(arcs)])
     foot = {'right': a, 'left': c, 'down': b, 'up': d}[up]; treads = []
     for i in range(1, n):                                   # the last step up is the ground itself
         s, t = (foot + (x or y) * k * each for k in (i - 1, i))
         treads.append((round(low + rise * i / n, 1), box(min(s, t), b, max(s, t), d) if x else box(a, min(s, t), c, max(s, t))))
-    return dict(at=at, up=up, low=low, rise=rise, count=n, long=long, wide=wide, treads=treads)
+    return dict(at=at, up=up, low=low, rise=rise, count=n, long=long, wide=wide, foot=box(*at), treads=treads)
 
 
 def edges(shapes, height):
@@ -102,7 +115,7 @@ def along(line, raised):
 def held(raised, building, flights):
     """The walls that hold the raised ground, and those around sunken ground: {(height, colour): length}, all in mm. Steps and the building need none."""
     out = {}
-    free = unary_union([building, *(box(*q['at']) for q in flights)]).buffer(1)
+    free = unary_union([building, *(q['foot'] for q in flights)]).buffer(1)
     for h, top, colour, s in pits(raised): out[top - h, colour] = out.get((top - h, colour), 0) + s.boundary.difference(building.buffer(1)).length
     raised = [q for q in raised if q[0] > 0]
     for h, colour, s in raised:

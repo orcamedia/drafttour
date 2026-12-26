@@ -21,7 +21,13 @@ function levelSplit(shape,tops){                                    // a piece o
   const parts=[{level:0,shape:cutRegion(shape,tops.map(t=>t.shape))},...tops.map(t=>({level:t.level,shape:sharedRegion(shape,t.shape)}))], kept=parts.filter(q=>regionArea(q.shape)>1e3);
   return kept.length?kept:parts.slice(0,1);
 }
-// The steps in a box. land(x, d): how high the ground lies. It throws with what is wrong
+// Half an oval against the high side of a box, set back that far from its edge all around: its points from one end to the other
+function halfRound([a,b,c,d],up,back){
+  const [x,y]=GARDEN_WAYS[up], [half,long]=x?[(d-b)/2,c-a]:[(c-a)/2,d-b], top=x?[x>0?c:a,(b+d)/2]:[(a+c)/2,y>0?d:b];
+  return Array.from({length:33},(_,k)=>{const s=Math.sin(Math.PI*k/32), t=Math.cos(Math.PI*k/32);return [tenth(top[0]-x*s*(long-back)-y*t*(half-back)),tenth(top[1]-y*s*(long-back)+x*t*(half-back))];});
+}
+const stepsRing=q=>q.form==='curved'?leftTurning(halfRound(q.at,q.up,0)):boxRing(q.at);
+// The steps in a box, straight across it or half round. land(x, d): how high the ground lies. It throws with what is wrong
 function gardenFlight(q,land){
   const [a,b,c,d]=q.at, [x,y]=GARDEN_WAYS[q.up], [long,wide]=x?[c-a,d-b]:[d-b,c-a], mid=[(a+c)/2,(b+d)/2], end=s=>land(mid[0]+s*x*(long/2+200),mid[1]+s*y*(long/2+200));
   if(wide<600) throw Error('they must be 600 mm wide or more');
@@ -29,9 +35,14 @@ function gardenFlight(q,land){
   if(rise<1) throw Error('the ground at their high end lies '+(rise<-1?tenth(-rise)+' mm lower than':'as high as')+' at their low end. Turn the steps, or change the level there');
   const n=Math.max(2,Math.ceil(rise/LEVEL.rise-1e-9)), each=long/(n-1), foot={right:a,left:c,down:b,up:d}[q.up];
   if(each<LEVEL.tread) throw Error(n+' steps up '+tenth(rise)+' mm need a length of '+(n-1)*LEVEL.tread+' mm or more');
-  return {low,rise,count:n,treads:Array.from({length:n-1},(_,i)=>{
+  if(q.form==='curved'){                                            // each one lies as far inside the one below on every side, so that one can climb from all around
+    const need=2*each*(n-2)+600, arcs=Array.from({length:n-1},(_,i)=>halfRound(q.at,q.up,each*i));
+    if(need>wide+1e-6) throw Error(n+' curved steps of '+tenth(each)+' mm need a width of '+tenth(need)+' mm or more');
+    return {low,rise,count:n,foot:leftTurning(arcs[0]),treads:arcs.map((p,i)=>({height:tenth(low+rise*(i+1)/n),ring:leftTurning(i+2<n?[...p,...arcs[i+1].slice().reverse()]:p)}))};
+  }
+  return {low,rise,count:n,foot:boxRing(q.at),treads:Array.from({length:n-1},(_,i)=>{
     const [s,t]=[i,i+1].map(k=>foot+(x||y)*k*each).sort((p,r)=>p-r);
-    return {height:tenth(low+rise*(i+1)/n),box:x?[s,b,t,d]:[a,s,c,t]};
+    return {height:tenth(low+rise*(i+1)/n),ring:boxRing(x?[s,b,t,d]:[a,s,c,t])};
   })};
 }
 // The edges that nobody can step over: lines along these rings where the ground on one side lies too high above the other

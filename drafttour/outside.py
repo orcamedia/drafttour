@@ -20,7 +20,7 @@ from .ceilings import flat, under
 KEYS = dict(
     outside='name roof walls plot ground ground_color drop areas steps low_walls pools fence plants planting lights',
     roof='type eaves pitch overhang thickness ridge rise parapet color underside dormers windows', dormer='at width height type id', skylight='at width length id',
-    area='type at shape name color level wall_color plant spacing id', steps='at up color id', low_wall='at shape height color id', pool='at shape form waist depth shallow deep edge name color floor light id',
+    area='type at shape name color level wall_color plant spacing id', steps='at up form color id', low_wall='at shape height color id', pool='at shape form waist depth shallow deep edge name color floor light id',
     fence='type height color gates plant spacing', gate='at width id', plant='type at height name id', light='type at height id', walls='kind color scale rotation image')
 ROOFS = {'flat': 'Flat', 'gable': 'Gable', 'hip': 'Hip', 'shed': 'One slope', 'none': 'No roof'}
 # ground and areas: name, colour, how rough
@@ -41,6 +41,7 @@ SPECIES = dict(
 SPACING = dict(hedge=400, flowerbed=300)                    # how far apart one plants, usually. Only the garden schedule asks: it does not change how a bed or a hedge looks
 LIGHTS = {'path': ('Path light', 700, 90), 'spot': ('Spotlight', 250, 80)}      # name, usual height, half of what one cannot walk through. A spotlight shines up into the plant beside it
 PLANTING = {'simple': 'Simple', 'realistic': 'Realistic'}  # how the tour draws the plants, the flowerbeds and a hedge
+STEPS = {'straight': 'Straight', 'curved': 'Half round'}
 DORMERS = {'gable': 'Gable', 'flat': 'Flat'}
 SIDES = {'right': (1, 0), 'left': (-1, 0), 'down': (0, 1), 'up': (0, -1)}
 MARGIN, WATER, CELL, BODY = 6000, 100, 100, 190             # garden around a building when no plot is given, how far the water lies under the edge of a pool
@@ -536,16 +537,18 @@ def read(o, m):
         if h < 0 and (s.distance(building) < 299 or s.distance(plot.exterior) < 299): bad.append(f'sunken ground of {-h:g} mm must stay 300 mm away from the building and from the edge of the plot')
     for i, q in enumerate(o.get('steps') or []):
         w = f'garden steps {i + 1}'
-        if not known(q, 'steps', w, words=dict(up=SIDES)): continue
+        if not known(q, 'steps', w, words=dict(up=SIDES, form=STEPS)): continue
         if 'up' not in q: bad.append(f'{w}: "up" is missing, the side they lead up to: {", ".join(SIDES)}'); continue
         g = place(dict(at=q.get('at')), w)
         if g is None: continue
+        if q.get('form') == 'curved': g = Polygon(levels.half_round(q['at'], q['up'], 0))
         if g.difference(plot).area > 1e4: bad.append(f'{w}: they reach over the edge of the plot'); continue
         if g.intersection(building).area > 1e4: bad.append(f'{w}: they lie partly in the building'); continue
         if any(g.intersection(k).area > 1e4 for k in wet): bad.append(f'{w}: they lie partly in a pool, or on the stone around it'); continue
-        if any(g.intersection(box(*k['at'])).area > 1e4 for k in flights): bad.append(f'{w}: they lie over other steps'); continue
-        try: made = levels.flight(q['at'], q['up'], land) | dict(color=q.get('color'))
+        if any(g.intersection(k['foot']).area > 1e4 for k in flights): bad.append(f'{w}: they lie over other steps'); continue
+        try: made = levels.flight(q['at'], q['up'], land, q.get('form') == 'curved') | dict(color=q.get('color'))
         except ValueError as e: bad.append(f'{w}: {e}'); continue
+        if made.get('curved') and g.intersection(unary_union([Polygon(), *(s for h, _, s in raised_ if h > made['low'])])).area > 1e4: bad.append(f'{w}: curved steps must stand in front of the higher ground, not in it'); continue
         if made['low'] < 0 and g.difference(unary_union([s for h, _, s in raised_ if h == made['low']])).area > 1e4: bad.append(f'{w}: the steps out of sunken ground must stand in it, with their high end against its wall'); continue
         flights.append(made)
     for i, q in enumerate(o.get('low_walls') or []):
@@ -561,7 +564,7 @@ def read(o, m):
     for h, _, s in raised_:
         if h > drop + 20 and s.buffer(20).intersection(building).area > 1e4: warn.append(f'raised ground of {h:g} mm lies against the building, {h - drop:g} mm above its floor')
     stop()
-    stairs = unary_union([Polygon(), *(box(*q['at']) for q in flights)])
+    stairs = unary_union([Polygon(), *(q['foot'] for q in flights)])
     taken = unary_union([building, *wet, *flat(stairs)])
     laid, beds, planted = [], [], []
     for q in reversed(areas):                               # what is written later lies on top

@@ -88,8 +88,8 @@ def rows(m):
     out['ground'] = list(ground.values())
     if lists['steps']: out['ground'].append(dict(name='Garden steps', color='#c9c2b4', place='', area=sum(g.area for q in lists['steps'] for _, g in q['treads']) / 1e6))
     for (high, colour), long in sorted(lists['held'].items(), key=lambda q: -q[0][0]): out['stone'].append(dict(name='Retaining wall', color=colour, height=high, width=None, length=long, count=None))
-    for q in lists['steps']: steps.setdefault((q['count'], q['rise'], q['wide'], q['long'], q['color'] or '#c9c2b4'), []).append(q)
-    for (n, rise, wide, long, colour), each in steps.items(): out['stone'].append(dict(name=f'{n} steps up', color=colour, height=rise, width=wide, length=long, count=len(each)))
+    for q in lists['steps']: steps.setdefault((q['count'], q['rise'], q['wide'], q['long'], q['color'] or '#c9c2b4', bool(q.get('curved'))), []).append(q)
+    for (n, rise, wide, long, colour, curved), each in steps.items(): out['stone'].append(dict(name=f'{n} curved steps up' if curved else f'{n} steps up', color=colour, height=rise, width=wide, length=long, count=len(each)))
     for q in lists['low_walls']:
         a, b, c = list(q['shape'].minimum_rotated_rectangle.exterior.coords)[:3]; thick, long = sorted((math.dist(a, b), math.dist(b, c)))
         walls.setdefault((round(q['height'] + q['foot']), round(thick), round(long), q['color']), []).append(q)

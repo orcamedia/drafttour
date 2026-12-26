@@ -56,7 +56,7 @@ def write(m, out, studio=None, home=None, profile=None):
     data['basics'] = dict(heights=basics.HEIGHTS, headboard=basics.HEADBOARD, chairs=basics.CHAIRS, seats=basics.SEATS)
     data['ceilingLights'] = lights.STYLES
     data['beams'], data['aimed'] = lights.BEAMS, lights.AIMED
-    data['outsideRules'] = dict(roofs=outside.ROOFS, grounds=outside.GROUNDS, forms=outside.FORMS, fences=outside.FENCES, dormers=outside.DORMERS, plants=outside.PLANTS, species=outside.SPECIES, lights=outside.LIGHTS, planting=outside.PLANTING, spread=outside.SPREAD, margin=outside.MARGIN, limits=outside.LIMITS, spacing=outside.SPACING, walls=outside.WALLS, low_wall=levels.LOW_WALL, stone=levels.STONE)
+    data['outsideRules'] = dict(roofs=outside.ROOFS, grounds=outside.GROUNDS, forms=outside.FORMS, fences=outside.FENCES, dormers=outside.DORMERS, plants=outside.PLANTS, species=outside.SPECIES, lights=outside.LIGHTS, planting=outside.PLANTING, spread=outside.SPREAD, margin=outside.MARGIN, limits=outside.LIMITS, steps=outside.STEPS, spacing=outside.SPACING, walls=outside.WALLS, low_wall=levels.LOW_WALL, stone=levels.STONE)
     data['ground'], data['photos'] = web.ground(), photofinish.pictures()
     data['floorKeys'] = model.KEYS['floor'].split()
     data['railings'] = dict(types=railings.TYPES, words=railings.WORDS, width=railings.WIDTH, height=railings.HEIGHT, lowest=railings.LOWEST, highest=railings.HIGHEST, inset=railings.INSET, near=railings.NEAR, short=railings.SHORT)
