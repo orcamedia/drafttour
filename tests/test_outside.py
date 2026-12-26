@@ -187,7 +187,11 @@ class Outside(unittest.TestCase):
             d, _ = glb.read(glb.write(load(), Path(folder) / 'x.glb').read_bytes())
         names = [n.get('name') for n in d['nodes']]
         for n in ('Outside', 'Roof', 'Outer walls', 'Ground', 'Pools', 'Fence', 'Plants'): self.assertIn(n, names)
-        self.assertNotIn('images', d)
+        by = {m['name']: m for m in d['materials']}; picture = lambda name: d['images'][d['textures'][by[name]['pbrMetallicRoughness']['baseColorTexture']['index']]['source']]['mimeType']
+        for name in ('grass', 'paving', 'decking', 'flowerbed', 'roof', 'pool', 'coping'): self.assertEqual(picture(name), 'image/jpeg', name)       # the ground in its photos, tiles in their pattern
+        self.assertTrue('normalTexture' in by['grass'] and 'normalTexture' not in by['paving'])
+        self.assertEqual({'leaves', 'bark', 'hedge'} & {n for n in by if 'baseColorTexture' in by[n]['pbrMetallicRoughness']}, set())
+        for m in d['materials']: self.assertTrue(all(0 <= v <= 1 for v in m['pbrMetallicRoughness'].get('baseColorFactor', [])), m)
 
     def test_realistic_plants_in_the_3d_file(self):
         """With their pictures and colours, each leaf once. The picture of the leaves keeps what is cut out of it."""
