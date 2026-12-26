@@ -65,6 +65,23 @@ class Lights(unittest.TestCase):
         for wrong in ('spots', 1, ['cove'], True):
             with self.subTest(wrong), self.assertRaisesRegex(model.PlanError, 'ceiling must be downlights, tracks, cove or none'): self.of(style=wrong)
 
+    def test_beams(self):
+        plan = lambda **more: model.parse(dict(name='Made up', outline=[[0, 0], [5400, 0], [5400, 4400], [0, 4400]], walls=[[0, 0, 5400, 200], [0, 4200, 5400, 4400], [0, 0, 200, 4400], [5200, 0, 5400, 4400]],
+                                               rooms=[dict(name='Room', rects=[[200, 200, 5200, 4200]])], **more), ROOT / 'plan.yaml')
+        beams = lambda **more: [f.get('beam') for f in plan(**more).fittings]
+        spot, track, pendant = dict(type='downlight', at=[1000, 1000]), dict(type='track', line=[700, 2600, 4700, 2600]), dict(type='pendant', at=[3000, 3000])
+        self.assertEqual(set(beams()), {None})             # nothing changes for a plan that says nothing, nor does its light
+        self.assertEqual(set(beams(lighting=dict(beam='medium'))), {'medium'})
+        self.assertEqual(beams(lighting=dict(beam='medium'), fittings=[spot, dict(spot, beam='narrow'), dict(track, beam='even'), pendant]), ['medium', 'narrow', None, None])
+        self.assertEqual(beams(fittings=[dict(track, beam='wide'), spot]), ['wide', None])
+        lamp = dict(type='wall_light', at=[4500, 200, 4560, 310], face='down')
+        self.assertNotIn('beam', plan(items=[lamp]).items[0].opts)
+        self.assertEqual(plan(items=[dict(lamp, beam='narrow')]).items[0].opts['beam'], 'narrow')
+        for wrong, says in ((dict(lighting=dict(beam='thin')), 'beam must be even, narrow, medium or wide'), (dict(fittings=[dict(spot, beam=24)]), 'beam must be even, narrow, medium or wide'),
+                            (dict(fittings=[dict(pendant, beam='wide')]), 'beam is for a downlight or a track'), (dict(items=[dict(lamp, beam='thin')]), 'beam must be even, narrow, medium or wide'),
+                            (dict(items=[dict(type='sofa', at=[1000, 1000, 3000, 1900], beam='wide')]), 'beam is for a wall_light')):
+            with self.subTest(says=says, wrong=wrong), self.assertRaisesRegex(model.PlanError, says): plan(**wrong)
+
     def test_the_editor_places_the_same(self):
         """Every sample without its own lights, in every style."""
         plain = lambda list_: sorted([f['type'], f.get('at') or f['line'], f.get('v', 0), f.get('top', 0)] for f in list_)

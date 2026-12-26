@@ -11,6 +11,14 @@
   assert.equal(tourData().floors[0].fittings.length,lights.cove[0].length);
   $('preset-Sunset').onclick();
   assert.equal(all.lighting.ceiling,'cove');               // a preset for the sun leaves the lights alone
+  $('ceilingBeam').value='medium';$('ceilingBeam').onchange();
+  assert.equal(all.lighting.beam,'medium');
+  $('preset-Noon').onclick();assert.equal(all.lighting.beam,'medium');
+  choose('downlights');
+  assert.ok(tourData().floors[0].fittings.filter(f=>f.type==='downlight').every(f=>f.beam==='medium'));
+  $('undo').click();$('undo').click();$('ceilingBeam').value='even';$('ceilingBeam').onchange();
+  assert.ok(!('beam' in all.lighting));
+  $('undo').click();$('undo').click();
   $('undo').click();
   choose('downlights');
   assert.ok(!all.lighting||!('ceiling' in all.lighting));

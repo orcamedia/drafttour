@@ -95,6 +95,14 @@
   assert.equal('surface' in current().obj,false);
   $('svcSurface').value='90';$('svcSurface').valueAsNumber=90;$('svcSurface').onchange();
   assert.equal(current().obj.surface,90);
+  // its beam: its own, or that of the whole plan
+  const beamOf=v=>{$('svcBeam').value=v;$('svcBeam').onchange();return [current().obj.beam,hangFittings().find(f=>f.type==='downlight'&&f.surface===90).beam];}, had=all.lighting;
+  all.lighting={...had,beam:'wide'};
+  assert.deepEqual(beamOf('narrow'),['narrow','narrow']);
+  assert.deepEqual(beamOf('even'),['even',undefined]);
+  assert.deepEqual(beamOf(''),[undefined,'wide']);
+  assert.ok(hangFittings().filter(f=>!DATA.aimed.includes(f.type)).every(f=>!('beam' in f)));
+  if(had)all.lighting=had;else delete all.lighting;
   assert.equal(entries().length,auto+4);
   // hidden light: a lowered ceiling with a strip behind its edge, and a long light on wires
   const keep=JSON.stringify(plan.fittings), put=(k,v)=>{const o=$('svc'+k);o.value=String(v);o.valueAsNumber=Number(v);o.onchange();};

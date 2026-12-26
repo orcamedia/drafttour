@@ -112,7 +112,7 @@ function createDaylight(T,scene,width,depth,height,resolution){
     const active=walk||s.night?fittings:[];
     for(let i=0;i<Math.max(active.length,lamps.length);i++){
       if(!active[i]){lamps[i].visible=false;continue;}
-      const {p,c,e,dir}=active[i];
+      const {p,c,e,dir,spread}=active[i];
       if(!lamps[i]){
         const lamp=new T.SpotLight(0xffffff,1,5,Math.PI*.36,.8,2);
         lamps.push(lamp);
@@ -124,7 +124,10 @@ function createDaylight(T,scene,width,depth,height,resolution){
       lamp.position.y+=level-.06;
       lamp.target.position.fromArray(dir).add(lamp.position);
       lamp.color.fromArray(c);
-      lamp.intensity=Math.min(16,e*.35)*s.lamps;
+      // a cone is brighter in its middle than light that goes everywhere, though less so than a real one: only a few lamps stand for all of them here
+      lamp.angle=spread?spread/2:Math.PI*.36;
+      lamp.penumbra=spread?1:.8;
+      lamp.intensity=Math.min(16,e*.35)*s.lamps*(spread?Math.min(2.5,Math.PI*.36/lamp.angle):1);
     }
   }
   return {update,detail,reach,sun,sky,lamps};

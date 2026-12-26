@@ -162,6 +162,8 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
     if 'wall_light' not in used: drawn = re.sub(r'/\*sconce\*/.*?/\*endSconce\*/\n?', '', drawn, flags=re.S)
     if 'wall_light' not in used and not any(f['type'] in ('floating', 'led_ceiling') for f in hangs): drawn = re.sub(r'/\*led\*/.*?/\*endLed\*/', '', drawn, flags=re.S)
     if not any(f['type'] == 'beam' for f in hangs): drawn = re.sub(r'/\*beam\*/.*?/\*endBeam\*/\n?', '', drawn, flags=re.S)
+    if not any('beam' in q for q in [*hangs, *plan['items']]):     # no lamp throws a cone
+        drawn = re.sub(r'/\*cone\*/.*?/\*endCone\*/', '', drawn, flags=re.S)
     ends = [tuple(f['line'][k:k + 2]) for f in hangs if f['type'] in ('duct', 'pipe') for k in (0, 2)]
     if len(ends) == len(set(ends)): drawn = re.sub(r'/\*bends\*/.*?/\*endBends\*/', '', drawn, flags=re.S)     # no two ducts or pipes meet at their ends
     if not any('drop' in f for f in plan['fittings']):     # no duct, pipe or tray, and no air conditioner that hangs down

@@ -32,11 +32,12 @@ class WallLights(unittest.TestCase):
     def test_usual_values_and_what_does_not_fit(self):
         m = self.load(LAMP)
         item = web.data(m, m.floors)['items'][0]
-        self.assertEqual({k: item[k] for k in walllights.USUAL}, walllights.USUAL)
+        self.assertEqual({k: item.get(k, 'even') for k in walllights.USUAL}, walllights.USUAL)
+        self.assertNotIn('beam', item)                      # so that light made before there were beams stays
         self.assertEqual(m.warnings, [])
         self.assertFalse(m.items[0].solid)                  # nobody walks into it
         for change, wrong in ((dict(at=[1000, 150, 1020, 260]), 'width'), (dict(at=[1000, 150, 1060, 215]), 'depth'), (dict(at=[1000, 150, 1100, 260]), 'depth must be 115'), (dict(height=100), 'height'), (dict(height='tall'), 'height'),
-                              (dict(above_floor=2300), 'above_floor'), (dict(above_floor=-1), 'above_floor'), (dict(metal='gold'), 'metal'), (dict(metal=['brass']), 'metal'), (dict(shine='left'), 'shine'), (dict(tone='red'), 'tone'),
+                              (dict(above_floor=2300), 'above_floor'), (dict(above_floor=-1), 'above_floor'), (dict(metal='gold'), 'metal'), (dict(metal=['brass']), 'metal'), (dict(shine='left'), 'shine'), (dict(tone='red'), 'tone'), (dict(beam='thin'), 'beam'),
                               (dict(material='oak'), 'remove material'), (dict(seats=2), 'remove seats')):
             with self.subTest(change=change), self.assertRaisesRegex(model.PlanError, wrong): self.load(LAMP | change)
         for key, value in dict(shine='up', tone='warm', metal='brass').items():
