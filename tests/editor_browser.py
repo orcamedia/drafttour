@@ -422,6 +422,35 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_outside_as_the_build_has_it(self):
+        """The dialog says which side of a one-slope roof is high, and stops what the build would refuse."""
+        root = Path(__file__).resolve().parents[1]; plan = root / 'projects/_starter/plan.yaml'; raw = model.read_yaml(plan.read_text(encoding='utf-8'))
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            browser, errors, m = launch(runtime), [], model.load(plan); w, h = m.width, m.depth
+            editor.write(m, Path(folder) / 'editor.html'); page = browser.new_page(viewport=dict(width=1280, height=900)); page.on('pageerror', lambda e: errors.append(str(e))); page.goto((Path(folder) / 'editor.html').as_uri())
+            slope = lambda o: [round(v, 3) for v in model.parse(dict(raw, outside=o), plan).outside.data['roof']['faces'][0]['plane'][1:]]
+            page.click('#openOutside'); page.check('#ouOn'); page.select_option('#ouRoof', 'shed')
+            shown = page.input_value('#ouRise'); page.click('#ouSave'); saved = page.evaluate('all.outside')
+            self.assertEqual(slope(saved), slope(dict(roof=dict(type='shed', rise=shown))))
+            page.click('#openOutside'); page.select_option('#ouRise', 'right'); page.click('#ouSave')      # each side can be chosen at once
+            self.assertEqual(page.evaluate('all.outside.roof.rise'), 'right')
+            for o in (dict(roof='shed'), dict(roof=dict(type='shed'))):                                    # mirrored, a side that was not written stays as it was built
+                page.evaluate('o=>edit(()=>{all.outside=o;})', o); self.assertEqual(slope(page.evaluate("mirroredOutside(all.outside,{side:s=>({left:'right',right:'left'}[s]||s)})")), slope(o))
+            at = lambda *a, **more: dict(at=list(a), **more)
+            for o, said in ((dict(pools=[at(w + 100, 500, w + 3000, 3000)]), 'under the building'), (dict(pools=[at(w + 400, 500, w + 3000, 3000)]), ''), (dict(pools=[at(w + 100, 500, w + 3000, 3000, edge=0)]), ''),
+                            (dict(pools=[at(-3000, 500, w + 3000, 1500, edge=0)]), 'under the building'), (dict(pools=[at(w, 500, w + 3000, 3000, edge=0)]), ''),
+                            (dict(pools=[at(w + 1500, 500, w + 6000, 3000)]), 'edge of the plot'), (dict(pools=[at(w + 1500, 500, w + 5600, 3000)]), ''), (dict(pools=[at(-3000, 500, w + 3000, 1500)]), 'under the building'),
+                            (dict(pools=[at(w + 1000, 500, w + 3000, 3000), at(w + 2000, 1000, w + 5000, 2000)]), 'overlaps Pool'), (dict(pools=[at(w + 400, 500, w + 2000, 3000), at(w + 2300, 500, w + 4000, 3000)]), 'overlaps Pool'),
+                            (dict(pools=[at(w + 400, 500, w + 2000, 3000), at(w + 2700, 500, w + 4000, 3000)]), ''), (dict(pools=[at(w + 1000, 500, w + 5000, 3000, form='oval')], plants=[dict(type='palm', at=[w + 900, 1750])]), 'stone around it'),
+                            (dict(pools=[at(w + 1000, 500, w + 5000, 3000, form='oval')], plants=[dict(type='palm', at=[w + 600, 1750])]), '')):
+                got = page.evaluate('o=>outsideProblem(o)', o)
+                with self.subTest(o=o, got=got):
+                    self.assertIn(said, got); self.assertEqual(bool(said), bool(got))
+                    if said:
+                        with self.assertRaises(model.PlanError): model.parse(dict(raw, outside=o), plan)
+                    else: model.parse(dict(raw, outside=o), plan)
+            self.assertEqual(errors, []); browser.close()
+
     def test_outside_in_the_tour(self):
         """The view from outside, and a walk through the door into the garden and back in. The ground lies lower than the floor, and the roof is on while one stands out there."""
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
@@ -439,7 +468,7 @@ class EditorBrowser(unittest.TestCase):
             page.wait_for_timeout(900)
             seen = [e.inner_text() for e in page.locator('#labels > *:visible').all()] if page.locator('#labels').count() else None
             if seen is not None: self.assertEqual(sorted(seen), ['Garden', 'Pool'])
-            page.click('#mWalk', timeout=30000); page.wait_for_function('__kit.eye()<3')       # the next frame moves the camera, whenever that is
+            page.click('#mWalk', timeout=30000); page.wait_for_function('__kit.eye()<2', timeout=30000)      # the first picture of the walk can take a while
             self.assertEqual((page.evaluate('__kit.inRoom()'), round(page.evaluate('__kit.eye()'), 2)), ('Room', 1.6))
             page.keyboard.press('e')                             # the door starts closed
             page.wait_for_timeout(1200); page.keyboard.down('w')

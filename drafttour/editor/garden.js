@@ -19,7 +19,7 @@ function movedOutside(o,dx,dy){
 }
 function mirroredOutside(o,m){                                     // m: from mirrorOf()
   const each=list=>list.map(q=>({...q,...(q.at?{at:q.at.length===2?m.point(q.at):m.box(q.at)}:{}),...(q.shape?{shape:q.shape.map(m.point)}:{})}));
-  const own=onRoof(o,each).roof||o.roof, roof=own!==o.roof&&own.type!=='shed'?{roof:own}:typeof own==='object'&&own?.type==='shed'?{roof:{...own,rise:m.side(own.rise||'right')}}:o.roof==='shed'?{roof:{type:'shed',rise:m.side('right')}}:{};
+  const own=onRoof(o,each).roof||o.roof, roof=own!==o.roof&&own.type!=='shed'?{roof:own}:typeof own==='object'&&own?.type==='shed'?{roof:{...own,rise:m.side(own.rise||'up')}}:o.roof==='shed'?{roof:{type:'shed',rise:m.side('up')}}:{};
   const pools=o.pools&&{pools:o.pools.map((p,i)=>{
     const q={...each([p])[0],...(p.shallow!==undefined&&p.shallow!==poolDepth(p)?{deep:m.side(outsideDeep(p))}:{})};
     if(p.form==='kidney'){q.waist=m.side(p.waist||'up');if(q.waist==='up') delete q.waist;}
@@ -41,6 +41,18 @@ function outsidePlot(o,outline){                                   // the edge o
   const [a,b,c,d]=bounds(outline), by=DATA.outsideRules.margin;
   return boxRing([a-by,b-by,c+by,d+by]);
 }
+// How far two outlines are apart: less than nothing where one crosses the other or lies in it. With edge, how far a is from the line of b, also from inside it.
+function outlineGap(a,b,edge){
+  const turn=([p,q],[r,s],[t,u])=>Math.sign((r-p)*(u-q)-(s-q)*(t-p));
+  const within=(r,p)=>insideRing(r,p)&&edgeDistance(r,p)>1;
+  if(!edge&&(a.some(p=>within(b,p))||b.some(p=>within(a,p)))) return -Infinity;
+  for(const [i,p] of a.entries()) for(const [j,q] of b.entries()){
+    const r=a[(i+1)%a.length], s=b[(j+1)%b.length];
+    if(turn(p,r,q)*turn(p,r,s)<0&&turn(q,s,p)*turn(q,s,r)<0) return -Infinity;
+  }
+  return Math.min(...a.map(p=>edgeDistance(b,p)),...b.map(p=>edgeDistance(a,p)));
+}
+const poolEdge=p=>p.edge??300;                                     // the stone around its water
 function raisedProblem(p,name,level){                              // a pool on a floor of the building
   if(!level) return name+' stands on a floor that is not there';
   if(poolDepth(p)>DATA.outsideRules.limits.raised[1]) return name+' stands on a floor, so it can be 2 m deep at most';
@@ -63,16 +75,21 @@ function outsideProblem(o,doc=all){
     const ring=poolRing(p), name=outsideName(o,i);
     if(!simpleRing(ring)) return name+': its sides cross, or it is too small';
     if((p.shallow??0)>poolDepth(p)) return name+': the shallow end is deeper than the deep one';
-    const water=[[leftTurning(ring)]];
-    if(wet.some(q=>q.on===(p.floor||0)&&regionArea(sharedRegion(q.water,water))>1e4)) return name+' overlaps another pool';
-    wet.push({on:p.floor||0,water});
-    if(p.floor){const wrong=raisedProblem(p,name,levels[p.floor-1]);if(wrong) return wrong;continue;}
-    if(ring.some(q=>!onPlot(q))) return name+' reaches over the edge of the plot';
-    if(ring.some(q=>insideRing(outline,q)&&edgeDistance(outline,q)>1)||outline.some(q=>insideRing(ring,q)&&edgeDistance(ring,q)>1)) return name+' lies partly under the building';
+    if(p.floor){
+      const water=[[leftTurning(ring)]];
+      if(wet.some(q=>q.on===p.floor&&regionArea(sharedRegion(q.water,water))>1e4)) return name+' overlaps another pool';
+      wet.push({on:p.floor,water});
+      const wrong=raisedProblem(p,name,levels[p.floor-1]);if(wrong) return wrong;continue;
+    }
+    const edge=poolEdge(p)-5, stone=poolEdge(p)?', with the stone around it,':'';           // a few mm do not matter to the build
+    if(ring.some(q=>!onPlot(q))||outlineGap(ring,plot,true)<edge) return name+stone+' reaches over the edge of the plot';
+    if(outlineGap(ring,outline)<edge) return name+stone+' lies partly under the building';
+    const other=o.pools.findIndex((q,j)=>j<i&&!q.floor&&outlineGap(ring,poolRing(q))<edge+poolEdge(q));
+    if(other>=0) return name+stone+' overlaps '+outsideName(o,other);
   }
   for(const q of o.plants||[]){
     if(insideRing(outline,q.at)) return 'A plant stands in the building';
-    if((o.pools||[]).some(p=>!p.floor&&insideRing(poolRing(p),q.at))) return 'A plant stands in a pool';
+    if((o.pools||[]).some(p=>!p.floor&&(insideRing(poolRing(p),q.at)||edgeDistance(poolRing(p),q.at)<poolEdge(p)))) return 'A plant stands in a pool, or on the stone around it';
   }
   for(const g of o.fence?.gates||[]) if(edgeDistance(plot,g.at)>1000) return 'A gate is not on the edge of the plot. Move or delete it';
   try{roofFaces(o,levels.at(-1));}catch(error){return 'Roof: '+error.message;}
@@ -188,7 +205,7 @@ function setupOutside(){
   }
   function settings(){                                             // the settings of the whole outside, from o into the fields
     const r=roof(), kind=r.type||'flat';
-    $('ouRoof').value=kind;$('ouPitch').value=String(r.pitch??(kind==='shed'?10:25));$('ouOver').value=String(r.overhang??(kind==='flat'?0:500));$('ouRidge').value=r.ridge||'';$('ouRise').value=r.rise||'right';
+    $('ouRoof').value=kind;$('ouPitch').value=String(r.pitch??(kind==='shed'?10:25));$('ouOver').value=String(r.overhang??(kind==='flat'?0:500));$('ouRidge').value=r.ridge||'';$('ouRise').value=r.rise||'up';
     $('ouRoofColour').value=r.color||(kind==='flat'?'#b9b4aa':'#8f4f3c');
     $('ouWallsOn').checked=!!o.walls;$('ouWalls').value=o.walls?.color||'#ede6d9';$('ouWallsKind').value=o.walls?.kind||'paint';
     $('ouGround').value=o.ground||'grass';$('ouDrop').value=String(o.drop??150);

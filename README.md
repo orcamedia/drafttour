@@ -712,7 +712,7 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
 
 - `roof` has a `type`: `flat`, `gable`, `hip`, `shed` (one slope) or `none`. A sloped roof has a `pitch` in degrees and an
   `overhang`. It follows every corner of the top floor, also of an L or a T. `ridge: across` or `down` turns a gable roof,
-  `rise` says which side of a shed roof is high, and `parapet` is the height of the edge of a flat one. `thickness`, `color`
+  `rise` says which side of a shed roof is high (`up`, the top of the plan, unless you say otherwise), and `parapet` is the height of the edge of a flat one. `thickness`, `color`
   and `underside` are there too. A storey that is wider than the one above it is closed with a flat roof.
 - A sloped roof can have `dormers` and `windows`, each `at` a point `[x, d]` on its slope: `dormers: [{at: [6500, 8800], width: 1800,
   height: 1000}]` and `windows: [{at: [10200, 5000]}]`. A dormer has a `gable` or a `flat` roof as its `type`, and its front stands at
