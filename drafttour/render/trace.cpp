@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <fstream>
 #include <iostream>
+#include <memory>
 #include <thread>
 #include <vector>
 using namespace std;
@@ -40,14 +41,14 @@ struct Triangle {
 struct Surface {
     V color;
     float rough,metal,alpha,scale,co,si;
-    int kind,w,h;
-    vector<unsigned char> pixels;
+    int kind,w,h,from;                                      // from: the material whose file has the picture
+    shared_ptr<vector<unsigned char>> pixels;
     V sample(float u,float v,float& opacity) const {
         opacity=1;
         if(!w) return color;
         float x=(u*co-v*si)/scale, y=(v*co+u*si)/scale;
         int i=min(w-1,int((x-floorf(x))*w)),j=min(h-1,int((y-floorf(y))*h));
-        auto p=&pixels[(j*w+i)*4];
+        auto p=&(*pixels)[(j*w+i)*4];
         opacity=p[3]/255.f;
         V s={p[0]/255.f,p[1]/255.f,p[2]/255.f};
         return s*s*color;
@@ -186,11 +187,13 @@ V trace(V p,V d,Pixel& guide){
             if(glass<12 && rnd()<.45f){++glass;p=p+d*eps;--bounce;continue;}
             if(rnd()<.5f)n=n*(-1);
         }
+        bool through=m.kind==5 && rnd()<.4f;                 // a leaf lets light through to its other side
+        if(through)n=n*(-1);
         if(!bounce){guide.normal=n;guide.depth=distance;guide.albedo=h.color;}
         if(m.kind==2){result=result+weight*h.color*glow;break;}
         p=p+n*eps;
         float reflect=m.metal+(1-m.metal)*(.035f+.5f*powf(1+dot(d,n),5))*(1-m.rough);
-        if(rnd()<reflect){
+        if(!through && rnd()<reflect){
             V mirror=d-n*(2*dot(n,d));
             d=unit(mirror+hemisphere(mirror)*(m.rough*m.rough));
             if(dot(d,n)<0)d=mirror;
@@ -220,11 +223,12 @@ int main(){
     materials.resize(count);
     for(int i=0;i<count;i++){
         auto& m=materials[i];
-        if(!(in>>m.color>>m.rough>>m.metal>>m.alpha>>m.scale>>m.co>>m.si>>m.kind>>m.w>>m.h))return 3;
-        if(m.w){
-            m.pixels.resize(m.w*m.h*4);
+        if(!(in>>m.color>>m.rough>>m.metal>>m.alpha>>m.scale>>m.co>>m.si>>m.kind>>m.w>>m.h>>m.from))return 3;
+        if(m.w && m.from<i)m.pixels=materials[m.from].pixels;
+        else if(m.w){
+            m.pixels=make_shared<vector<unsigned char>>(m.w*m.h*4);
             ifstream texture(to_string(i)+".rgba",ios::binary);
-            if(!texture.read(reinterpret_cast<char*>(m.pixels.data()),m.pixels.size()))return 4;
+            if(!texture.read(reinterpret_cast<char*>(m.pixels->data()),m.pixels->size()))return 4;
         }
     }
     in>>count;
