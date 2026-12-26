@@ -182,6 +182,9 @@ for n, l in enumerate(S['lights']):
     z = -Vector(W(np.array(l['dir']))).normalized(); x = Vector(W(np.array(l['ax']))); x = (x - z * x.dot(z)).normalized(); y = z.cross(x)
     ob.matrix_world = Matrix.Translation(W(np.array(l['p']))) @ Matrix((x, y, z)).transposed().to_4x4()
     if l['g'] == 'style': style.append(ob)
+for n, (x, d, y) in enumerate(plan.get('gardenLights', [])):
+    q = bpy.data.lights.new(f'garden{n}', 'POINT'); q.energy = 14 * lighting['lamps']; q.color = (1, .78, .5); q.shadow_soft_size = .06
+    ob = bpy.data.objects.new(q.name, q); sc.collection.objects.link(ob); ob.location = W(np.array([x / 1000, y / 1000 + .05, d / 1000]))
 sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN'))
 sc.collection.objects.link(sun)
 w = bpy.data.worlds.new('sky'); sc.world = w
