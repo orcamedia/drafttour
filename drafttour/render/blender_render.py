@@ -170,7 +170,7 @@ if not any(o['kind'] == 'land' for o in J['materials']): sc.collection.objects.l
 
 # ---------- light: the lamps, the sun and an even sky, as bright as the plan says
 for n, l in enumerate(J['lights']):
-    d = bpy.data.lights.new(f'lamp{n}', 'AREA'); d.shape = 'RECTANGLE'; d.size, d.size_y = l['w'], l['l']; d.energy = l['e'] * lighting['lamps']; d.color = l['c']
+    d = bpy.data.lights.new(f'lamp{n}', 'AREA'); d.shape = 'RECTANGLE'; d.size, d.size_y = l['w'], l['l']; d.energy = l['e'] * lighting['lamps']; d.color = l['c']; d.spread = l.get('spread', math.pi)
     ob = bpy.data.objects.new(d.name, d); sc.collection.objects.link(ob)
     z = -Vector(W(np.array(l['dir']))).normalized(); x = Vector(W(np.array(l['ax']))); x = (x - z * x.dot(z)).normalized(); y = z.cross(x)
     ob.matrix_world = Matrix.Translation(W(np.array(l['p']))) @ Matrix((x, y, z)).transposed().to_4x4()

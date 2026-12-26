@@ -53,7 +53,7 @@ struct Surface {
         return s*s*color;
     }
 };
-struct Lamp {V p,u,v,dir,power;};
+struct Lamp {V p,u,v,dir,power;float edge=0,gain=0;};       // edge: the tangent of the angle at which a cone ends, or 0
 vector<Lamp> lamps;
 vector<Surface> materials;
 vector<Triangle> tris;
@@ -144,6 +144,10 @@ V direct(V p,V n){
     float d2=dot(to,to);
     l=unit(to);
     float weight=max(0.f,dot(n,l))*max(0.f,-dot(lamp.dir,l));
+    if(lamp.edge>0 && weight>0){
+        float c=min(1.f,-dot(lamp.dir,l));
+        weight*=max(0.f,lamp.edge-sqrtf(1-c*c)/c)*lamp.gain;
+    }
     block.t=sqrtf(d2)-eps;
     if(weight>0 && !intersect(p,l,block,true))
         light=light+lamp.power*(weight*lamps.size()/max(.03f,d2));
@@ -225,7 +229,7 @@ int main(){
     }
     in>>count;
     lamps.resize(count);
-    for(auto& l:lamps)if(!(in>>l.p>>l.u>>l.v>>l.dir>>l.power))return 5;
+    for(auto& l:lamps)if(!(in>>l.p>>l.u>>l.v>>l.dir>>l.power>>l.edge>>l.gain))return 5;
     for(auto& t:tris)if(!(t.a.id>=0&&t.a.id<materials.size()))return 6;
     build(0,int(tris.size()));
     int w,h,samples,pano;

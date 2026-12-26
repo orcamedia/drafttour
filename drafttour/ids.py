@@ -17,6 +17,7 @@ VERSIONS = {
     4: 'outside: the roof, the garden and pools',
     5: 'ids for stairs, ceiling lights, floors and pools',
     6: 'dormers and windows in the roof, and pools on a floor',
+    7: 'the beam of lamps',
 }
 SCHEMA = max(VERSIONS)
 KINDS = ('walls', 'doors', 'windows', 'partitions', 'items', 'rooms', 'stairs', 'fittings')   # the lists of a floor whose entries can have an id. The floors themselves and pools can too

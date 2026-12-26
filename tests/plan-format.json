@@ -1,5 +1,5 @@
 {
- "schema": 6,
+ "schema": 7,
  "known": {
   "arches": [
    "corners",
@@ -375,6 +375,7 @@
   "settings of fitting": [
    "along",
    "at",
+   "beam",
    "depth",
    "drop",
    "flipped",
@@ -430,6 +431,7 @@
    "added",
    "angle",
    "at",
+   "beam",
    "chairs",
    "colors",
    "computer",

@@ -13,7 +13,7 @@
 // numbers for a wall has no id: keepWallId gives it the old wall's. Where a script puts such a list in the place of
 // the old one and says nothing, stampIds still finds that it is the same wall.
 const ID_WORDS={walls:'wall',doors:'door',windows:'window',partitions:'partition',items:'item',rooms:'room',stairs:'stair',fittings:'fitting',floors:'floor',pools:'pool'},
-  ID_KINDS=Object.keys(ID_WORDS).slice(0,-2), PLAN_SCHEMA=6; // the version of the format, as in drafttour/ids.py
+  ID_KINDS=Object.keys(ID_WORDS).slice(0,-2), PLAN_SCHEMA=7; // the version of the format, as in drafttour/ids.py
 const levelsIn=doc=>(doc?.floors||[doc]).filter(level=>level&&typeof level==='object');
 // Every list with objects that have an id: those of each floor, the floors themselves, and the pools. As [what has the list, kind, list]
 const idLists=doc=>[...levelsIn(doc).flatMap(level=>ID_KINDS.map(kind=>[level,kind,level[kind]])),[doc,'floors',doc?.floors],[doc?.outside,'pools',doc?.outside?.pools]].filter(q=>Array.isArray(q[2]));

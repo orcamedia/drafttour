@@ -167,7 +167,8 @@ def write_job(folder, m):
             side = np.cross(direction, lamp['ax'])
             side /= np.linalg.norm(side)
             power = np.array(lamp['c']) * lamp['e'] * settings['lamps'] / math.pi**2
-            row(*lamp['p'], *np.cross(side, direction)*lamp['w'], *side*lamp['l'], *direction, *power)
+            half = lamp.get('spread', math.pi)/2           # a cone fades to nothing at this angle. The lamp gives as much light as without one
+            row(*lamp['p'], *np.cross(side, direction)*lamp['w'], *side*lamp['l'], *direction, *power, *((math.tan(half), 1/(math.tan(half) - half)) if half < 1.57 else (0, 0)))
 
 
 def write_photo(folder, m, shots, samples):
@@ -197,7 +198,7 @@ def write_photo(folder, m, shots, samples):
             if said.get(key):
                 maps[name] = kept(said[key], lambda key=key: _opened(said[key], 'RGB'))
     (folder/'photo.json').write_text(json.dumps(dict(
-        materials=materials, lights=lights, sun=list(m.sun), lighting={k: float(v) for k, v in settings.items()}, samples=samples,
+        materials=materials, lights=lights, sun=list(m.sun), lighting={k: float(settings[k]) for k in LIGHT_DEFAULTS}, samples=samples,
         shots=[dict(file=f'shot-{i}.png', pano=s['pano'], position=s['position'], direction=s['direction'], lens=s['lens'], shift=s['shift'], lift=.6 if 'bright' in s else 0, width=s['width'], height=s['height'])
                for i, s in enumerate(shots)])), encoding='utf-8')
 

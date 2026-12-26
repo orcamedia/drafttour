@@ -252,7 +252,7 @@ def write_scene(folder, J):
     for l in J['lights']:
         z, a = -unit(turned(l['dir'])), turned(l['ax'])
         a = unit(a - z * (a @ z))
-        lamps.append(placed(a, np.cross(z, a), z, turned(l['p']), tag('light', light_type='area', sizeu=l['w'], sizev=l['l'], strength=np.array(l['c']) * l['e'] * lighting['lamps'], use_mis=True)))
+        lamps.append(placed(a, np.cross(z, a), z, turned(l['p']), tag('light', light_type='area', sizeu=l['w'], sizev=l['l'], strength=np.array(l['c']) * l['e'] * lighting['lamps'], spread=l.get('spread', math.pi), use_mis=True)))
     warm = lighting['warmth']
     lamps.append(placed(*facing(np.array([x, -depth, up], float)), [0, 0, 0],
                         tag('light', light_type='sun', angle=.004 + .04 * lighting['softness'], strength=np.array([1, 1 - .45 * warm, 1 - .8 * warm]) * sun * lighting['direct'], use_mis=True)))
