@@ -1,5 +1,6 @@
 # A made-up house with everything around it: a roof, a garden with a terrace, a pool and a drive. To try it, copy it over the
 # plan.yaml of a new project, build that and open Outside in the tour. Every setting is in the README, under Outside.
+# The furniture in the garden is from the Garden collection, which DraftTour takes from the internet the first time.
 
 name: Garden house
 accent: "#4c6b3c"
@@ -37,9 +38,21 @@ items:
   - {type: bed, at: [600, 7700, 2200, 9800], face: right}
   - {type: bed, at: [4400, 8600, 6000, 10700], face: up}
   # in the garden. Furniture stands on the ground there
-  - {type: decor, at: [9400, 10000], model: lagoon_pool_daybed}
-  - {type: decor, at: [12800, 10000], model: lagoon_sun_lounger}
-  - {type: decor, at: [14000, 10000], model: lagoon_sun_lounger}
+  - {type: coffee_table, at: [11500, 7600], model: garden/teak_dining_table}
+  - {type: chair, at: [10800, 6900], face: down, model: garden/rope_dining_chair}
+  - {type: chair, at: [11500, 6900], face: down, model: garden/rope_dining_chair}
+  - {type: chair, at: [12200, 6900], face: down, model: garden/rope_dining_chair}
+  - {type: chair, at: [10800, 8300], face: up, model: garden/rope_dining_chair}
+  - {type: chair, at: [11500, 8300], face: up, model: garden/rope_dining_chair}
+  - {type: chair, at: [12200, 8300], face: up, model: garden/rope_dining_chair}
+  - {type: chair, at: [10200, 7600], face: right, model: garden/rope_dining_chair}
+  - {type: chair, at: [12800, 7600], face: left, model: garden/rope_dining_chair}
+  - {type: decor, at: [11500, 8025], face: up, model: garden/side_arm_parasol}
+  - {type: bench, at: [12900, 10000], face: down, model: garden/teak_sun_lounger}
+  - {type: coffee_table, at: [13700, 9700], model: garden/teak_side_table}
+  - {type: bench, at: [14500, 10000], face: down, model: garden/teak_sun_lounger}
+  - {type: decor, at: [13700, 9250], model: garden/square_parasol}
+  - {type: bench, at: [17300, 9000], face: right, model: garden/teak_garden_bench}
 rooms:
   - {name: Living room, rects: [[200, 200, 9400, 5800], [200, 5800, 6800, 5900]], stand: [6200, 3000], look: [2600, 3600]}
   - {name: Kitchen, rects: [[9500, 200, 13800, 5800]]}
@@ -59,6 +72,7 @@ outside:
   walls: {kind: paint, color: "#f4f1ea"}
   plot: [-5000, -7000, 21000, 19000]
   ground: grass
+  planting: realistic                # real leaves, bark and flowers. simple is lighter
   areas:
     - {type: paving, at: [7000, 6000, 15500, 9000], name: Terrace}
     - {type: paving, at: [7800, -7000, 9200, 0]}
@@ -74,4 +88,4 @@ outside:
     - {type: palm, at: [18200, 13000]}
     - {type: palm, at: [6200, 16800], height: 5000}
     - {type: pine, at: [-3000, 3000]}
-    - {type: shrub, at: [13000, 6900], height: 800}
+    - {type: shrub, at: [14600, 6700], height: 800}

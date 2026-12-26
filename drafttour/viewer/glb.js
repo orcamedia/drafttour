@@ -63,17 +63,17 @@ function tourGlb(T, plan, kit) {
   // a point of a face on a picture that is measured in metres, as finishUV in finishes.js: across the face and up it. far: how far along a curved wall it is
   const flat = (p, n) => Math.abs(n[1]) > .5 ? [p[0], -p[2]] : [p[0] * n[2] - p[2] * n[0], p[1]];
   const solid = (move = [0, 0, 0]) => { const pieces = new Map();
-    const corner = (q, [p, n, far], lay, side) => { const l = Math.hypot(...n) || 1, N = n.map(v => v / l), uv = lay ? lay(...(side !== undefined ? kit.across(side, p) : far === undefined ? flat(p, N) : [far, p[1]])) : [], key = [...p, ...N, ...uv].map(v => Math.round(v * 2e4)).join(); let i = q.seen.get(key);
-      if (i === undefined) { i = q.P.length / 3; q.seen.set(key, i); q.P.push(p[0] - move[0], p[1] - move[1], p[2] - move[2]); q.N.push(...N); q.U.push(...uv); } return i; };
+    const corner = (q, [p, n, far, own, tint], lay, side) => { const l = Math.hypot(...n) || 1, N = n.map(v => v / l), uv = own || (lay ? lay(...(side !== undefined ? kit.across(side, p) : far === undefined ? flat(p, N) : [far, p[1]])) : []), key = [...p, ...N, ...uv, ...(tint || [])].map(v => Math.round(v * 2e4)).join(); let i = q.seen.get(key);
+      if (i === undefined) { i = q.P.length / 3; q.seen.set(key, i); q.P.push(p[0] - move[0], p[1] - move[1], p[2] - move[2]); q.N.push(...N); q.U.push(...uv); if (tint) q.C.push(...tint); } return i; };
     return {
-      tri([m, lay, cloth], a, b, c) { let q = pieces.get(m); if (!q) pieces.set(m, q = { P: [], N: [], U: [], I: [], seen: new Map() });
+      tri([m, lay, cloth], a, b, c) { let q = pieces.get(m); if (!q) pieces.set(m, q = { P: [], N: [], U: [], C: [], I: [], seen: new Map() });
         const e = [0, 1, 2].map(k => b[0][k] - a[0][k]), f = [0, 1, 2].map(k => c[0][k] - a[0][k]), x = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
         if (Math.hypot(...x) < 1e-10) return;
         if ([0, 1, 2].reduce((s, k) => s + x[k] * (a[1][k] + b[1][k] + c[1][k]), 0) < 0) [b, c] = [c, b];
         const side = cloth ? kit.sideOf(...[0, 1, 2].map(k => a[1][k] + b[1][k] + c[1][k])) : undefined; for (const at of [a, b, c]) q.I.push(corner(q, at, lay, side)); },
       empty: () => !pieces.size,
       done(name) { const primitives = []; for (const [m, q] of pieces) if (q.I.length) { const P = Float32Array.from(q.P);
-        primitives.push({ attributes: { POSITION: accessor(P, 'VEC3', bounds(P)), NORMAL: accessor(Float32Array.from(q.N), 'VEC3'), ...(q.U.length && { TEXCOORD_0: accessor(Float32Array.from(q.U), 'VEC2') }) }, indices: indices(q.I, P.length / 3), material: m }); }
+        primitives.push({ attributes: { POSITION: accessor(P, 'VEC3', bounds(P)), NORMAL: accessor(Float32Array.from(q.N), 'VEC3'), ...(q.U.length && { TEXCOORD_0: accessor(Float32Array.from(q.U), 'VEC2') }), ...(q.C.length && { COLOR_0: accessor(Float32Array.from(q.C), 'VEC3') }) }, indices: indices(q.I, P.length / 3), material: m }); }
         return primitives.length ? doc.meshes.push({ name, primitives }) - 1 : -1; } }; };
   const FULL = [[0, 0], [1, 0], [1, 1], [0, 1]];
   const panel = (to, m, { o, u, v, cut = FULL, bent }) => { const face = bent ? null : [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], len = Math.hypot(...u);
@@ -81,6 +81,9 @@ function tourGlb(T, plan, kit) {
     for (let k = 2; k < cut.length; k++) to.tri(m, at(cut[0]), at(cut[k - 1]), at(cut[k])); };
   const shaped = (to, m, geo) => { const { position: p, normal: n } = geo.attributes, ix = geo.index?.array, at = k => { const i = ix ? ix[k] : k; return [[p.getX(i), p.getY(i), p.getZ(i)], [n.getX(i), n.getY(i), n.getZ(i)]]; };
     for (let k = 0; k < (ix ? ix.length : p.count); k += 3) to.tri(m, at(k), at(k + 1), at(k + 2)); };
+  // with the picture and the colours that its corners have of their own. once: a leaf, which is there for both its sides and is stored for one
+  const pictured = (to, m, { attributes: { position: p, normal: n, uv, color: c } }, once) => { const three = (a, i) => [a.getX(i), a.getY(i), a.getZ(i)], at = i => [three(p, i), three(n, i), undefined, [uv.getX(i) / m[2], 1 - uv.getY(i) / m[2]], c && three(c, i).map(v => Math.min(1, v))];     // the format has no colour above 1
+    for (let k = 0; k < p.count; k += 3) if (!once || k % 12 < 6) to.tri(m, at(k), at(k + 1), at(k + 2)); };
   // flat on the plan or at a slope: plane is a height in metres, or the height in mm at 0, 0 with the rise for each metre along x and z
   const sheet = (to, m, [outer, ...holes], plane, dir) => { const [h, sx, sz] = Array.isArray(plane) ? [plane[0] / 1000, plane[1], plane[2]] : [plane, 0, 0], n = [-sx * dir, dir, -sz * dir];
     const ring = q => q.map(([x, z]) => new T.Vector2(x / 1000, z / 1000)), edge = ring(outer), cuts = holes.map(ring), faces = T.ShapeUtils.triangulateShape(edge, cuts), points = edge.concat(...cuts);
@@ -135,10 +138,14 @@ function tourGlb(T, plan, kit) {
       pour(Object.fromEntries(LISTS.map((l, j) => [l, whole[l].slice(at[j], end[j])])), of, () => made); at = end;
       if (!made.empty()) node(under(), title(), { mesh: made.done(title()), translation: move }); }); });
 
-  // ---------- what lies around the building: the roof, the garden, the pools, each an object that can be hidden. In the same colours as in the tour, without their patterns
-  if (O) { const { parts, mats } = kit.outside.buildOutside(T, O), objects = new Map(), made = {}, home = node(0, 'Outside'); mats.outerwall.c = O.walls?.color || kit.build(T, { ...plan.floors[0], items: [] }).MATS.wall.c;
-    const look = n => made[n] ||= (() => { const d = mats[n]; return [material({ name: n.replace(/^ground_([a-z]+).*/, '$1').replace(/^(outer)(wall)$/, '$1 $2'), pbrMetallicRoughness: { baseColorFactor: [...linear(d.c), d.clear || 1], roughnessFactor: d.r, metallicFactor: 0 }, ...(d.clear && { alphaMode: 'BLEND' }), ...((d.two || d.clear) && { doubleSided: true }) })]; })();
-    for (const { name, mat, geo } of parts) { if (!objects.has(name)) objects.set(name, solid()); shaped(objects.get(name), look(mat), geo); }
+  // ---------- what lies around the building: the roof, the garden, the pools, each an object that can be hidden. In the same colours as in the tour, without their patterns. Realistic plants
+  // have their pictures too, plan.ground
+  if (O) { const { parts, mats } = kit.outside.buildOutside(T, O, O.planting === 'realistic' && !!plan.ground), objects = new Map(), made = {}, home = node(0, 'Outside'); mats.outerwall.c = O.walls?.color || kit.build(T, { ...plan.floors[0], items: [] }).MATS.wall.c;
+    const look = n => made[n] ||= (() => { const d = mats[n], photo = ['plants', 'bark', 'hedge'].includes(d.t) && plan.ground?.[d.t];
+      if (photo) return [material({ name: { plants: 'leaves', bark: 'bark', hedge: 'hedge' }[d.t], pbrMetallicRoughness: { baseColorTexture: texture({ src: photo.map, ...(photo.gain !== 1 && { gain: [photo.gain, photo.gain, photo.gain] }) }), baseColorFactor: [...linear(d.c), 1], roughnessFactor: d.r, metallicFactor: 0 },
+        ...(d.cut && { alphaMode: 'MASK', alphaCutoff: d.cut, doubleSided: true }) }), null, photo.size];
+      return [material({ name: n.replace(/^ground_([a-z]+).*/, '$1').replace(/^(outer)(wall)$/, '$1 $2'), pbrMetallicRoughness: { baseColorFactor: [...linear(d.c), d.clear || 1], roughnessFactor: d.r, metallicFactor: 0 }, ...(d.clear && { alphaMode: 'BLEND' }), ...((d.two || d.clear) && { doubleSided: true }) })]; })();
+    for (const { name, mat, geo } of parts) { if (!objects.has(name)) objects.set(name, solid()); const as = look(mat); if (as[2]) pictured(objects.get(name), as, geo, mats[mat].cut); else shaped(objects.get(name), as, geo); }
     for (const [name, made] of objects) { const mesh = made.done(name); if (mesh >= 0) node(home, name, { mesh }); } }
 
   const pack = (files = []) => { const out = { ...doc, bufferViews: doc.bufferViews.slice(), images: [] }, tail = []; let end = size;

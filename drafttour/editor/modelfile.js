@@ -35,7 +35,7 @@ async function glbPicture(spec){
 async function modelFile(){
   const data=tourData(),used={};
   for(const f of data.floors) for(const i of f.items) for(const n of modelNames(i)) used[n]=library[n];
-  const model=tourGlb(THREE,{name:data.name,floors:data.floors,models:used,photos:photosOf(data.floors),outside:data.outside},{build:buildScene,ownItems,buildThings,roomFloors,sideOf,across,outside:{buildOutside,outerWalls}}),files=[];
+  const model=tourGlb(THREE,{name:data.name,floors:data.floors,models:used,photos:photosOf(data.floors),outside:data.outside,ground:DATA.ground},{build:buildScene,ownItems,buildThings,roomFloors,sideOf,across,outside:{buildOutside,outerWalls}}),files=[];
   for(const picture of model.pictures) files.push(await glbPicture(picture));
   return new Blob([model.pack(files)],{type:'model/gltf-binary'});
 }
