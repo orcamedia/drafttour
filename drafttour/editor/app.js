@@ -646,7 +646,7 @@ function rowOf(obj,wide,deep){
 function sceneObjects(live){
   const items=records().filter(o=>o.key==='items').map(({obj,x,y,w,h})=>{
     const turn=faces.indexOf(obj.face||'down');
-    return {angle:0,above_floor:hangAt(obj,w,h),...obj,id:undefined,...(obj.parametric?.fronts?{parametric:{...DATA.furnitureRules.look,...obj.parametric}}:{}),lampWatts:DATA.catalog[obj.model]?.lampWatts,past:typeof obj.model==='string'&&DATA.catalog[obj.model]?.past||undefined,lampAt:lampHeight(obj,w,h),...rowOf(obj,turn%2?h:w,turn%2?w:h),x:x+w/2,d:y+h/2,turn,w:turn%2?h:w,l:turn%2?w:h};
+    return {angle:0,above_floor:hangAt(obj,w,h),...obj,id:undefined,finishes:undefined,cloth:clothOf(obj),...(obj.parametric?.fronts?{parametric:{...DATA.furnitureRules.look,...obj.parametric}}:{}),lampWatts:DATA.catalog[obj.model]?.lampWatts,past:typeof obj.model==='string'&&DATA.catalog[obj.model]?.past||undefined,lampAt:lampHeight(obj,w,h),...rowOf(obj,turn%2?h:w,turn%2?w:h),x:x+w/2,d:y+h/2,turn,w:turn%2?h:w,l:turn%2?w:h};
   });
   const designs=designsOf(plan.windows||[]);
   const windows=(plan.windows||[]).map(o=>{const at=flat(o);return at?{...o,at}:upright(o);})
@@ -660,7 +660,13 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
   const building=buildScene(T,{...M,...openSides(),wallFinishes,curves:curveData(plan),railings:railingData(),curtains:live?curtainsHung():[],palette:all.palette||{},items:ownItems(items,doors,M.doorH,all.palette),plan:[],fullWalls:[],lowWalls:[],doors:shut?doors.map(shutDoor):doors,windows,solid:boxWalls(),lifts:live?liftData():[],
     rises:live?[...(M.rises||[]),...openShafts()]:[],open:[],fittings:hangFittings(),columns:floorColumns(),hoods:live?floorSurrounds():[],slab:null});
   const mats=new Map();
-  function mesh(geo,mat){
+  function mesh(geo,mat,cloth=building.MATS[mat]?.cloth){
+    if(cloth&&!geo.attributes.uv) layCloth(T,geo);
+    if(cloth&&!mats.has(mat)){
+      const material=new T.MeshStandardMaterial({...finishOptions(T,cloth,paint),side:T.DoubleSide});
+      material.userData.cloth=true;
+      mats.set(mat,material);
+    }
     if(!mats.has(mat)){
       const onWall=/^wf\d+$/.test(mat)&&wallFinishes[mat.slice(2)]?.finish, ofRoom=/^rf\d+$/.test(mat)?plan.rooms[mat.slice(2)]:null, finish=onWall||(ofRoom?floorFinish(ofRoom):plan.finishes?.[mat]);
       const options=finish?finishOptions(T,finish,paint):{color:mat==='lamp'?0xffffff:building.MATS[mat]?.c||mat.replace(/^(shade|clear) /,'')};
@@ -679,7 +685,8 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
     if(live||g!=='ceil')mesh(geo,mat);
   }
   for(const {geo,p,matrix} of buildThings(T,{items,palette:all.palette},library)){
-    mesh(geo.clone().applyMatrix4(matrix),p.diffuser?'lamp':p.clear?'clear '+p.mean:p.shade?'shade '+p.mean:p.mean);
+    if(p.cloth) mesh(geo.clone().applyMatrix4(matrix),'cloth '+p.cloth.kind+' '+p.c,p.cloth);
+    else mesh(geo.clone().applyMatrix4(matrix),p.diffuser?'lamp':p.clear?'clear '+p.mean:p.shade?'shade '+p.mean:p.mean);
   }
   const panels=live?[...building.panels,...building.lamps.map(l=>({...l,mat:'lamp'}))]:building.panels.filter(p=>p.g!=='ceil');
   for(const {o,u,v,mat,cut} of panels){

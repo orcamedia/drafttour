@@ -158,7 +158,7 @@ function setupParametric(){
     const [wide,deep]=side?[l,w]:[w,l];
     const {x,y,occupied}=target||cabinetPosition(wide,deep);
     const item={...target?.obj,type,parametric,material,height,at:[x,y,x+wide,y+deep]};
-    if(kind==='sideboard'){delete item.material;delete item.colors;if(above_floor)item.above_floor=above_floor;else delete item.above_floor;}
+    if(kind==='sideboard'){delete item.material;delete item.colors;delete item.finishes;if(above_floor)item.above_floor=above_floor;else delete item.above_floor;}
     dialog.close();
     if(layer!=='objects')chooseLayer('objects');
     edit(()=>{

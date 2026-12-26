@@ -30,7 +30,7 @@ KEYS = dict(
     floor='id name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions railings items rooms labels dimensions '
           'context services fittings finishes wall_finishes stairs lifts', wall='at path thickness height bow id', stairs='at up shape turn width leave id',
     door='at line thickness hinge swing slide fold double inset outside glass curtains panels tracks height arch rise passage id', window='at line thickness sill head arch rise glazed joints curtains columns rows opens frame frame_width glass opens_in inside id', hood='at sill head id',
-    partition='line gaps gaps_on_plan thickness id', item='id type at parametric face added seats headboard pillows size walk_through above_floor plants ends height material chairs computer drawers lamp design mirror wall_lights glass opening metal shine tone beam flipped angle model above fronts left right island depth tall_depth corner splashback wall_start handles plinth under_lights top_panel wood colors switch', fitting='type at line length height along width depth drop surface material form shine tone beam flipped switch id', service='type at line label height count amps lights id',
+    partition='line gaps gaps_on_plan thickness id', item='id type at parametric face added seats headboard pillows size walk_through above_floor plants ends height material chairs computer drawers lamp design mirror wall_lights glass opening metal shine tone beam flipped angle model above fronts left right island depth tall_depth corner splashback wall_start handles plinth under_lights top_panel wood colors finishes switch', fitting='type at line length height along width depth drop surface material form shine tone beam flipped switch id', service='type at line label height count amps lights id',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness photo balcony railing_height camera id', camera='at look height lens', railing='line path type height id', dim='across down between offset line from mm suffix tour_only id', label='text at height to id',
     sales_plan='subtitle units key_plan', key_plan='floor unit parts',
     context='lines rects arcs', reference='image mm_per_px origin_px', start='at look', wall_finish='room line kind color from to pattern image scale rotation glow face corners radius edge id')
@@ -777,6 +777,14 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
                 bad.append(f'{w} ({t}): colors: unknown material "{wrong[0]}". Available: {", ".join(MATERIALS)}' + (', or part1, part2 and so on for the parts of a model' if got else '')); continue
             if wrong := [k for k, v in c.items() if not re.fullmatch(r'#[0-9a-fA-F]{6}', str(v))]: bad.append(f'{w} ({t}): colors: {wrong[0]} needs a colour such as "#8a3b2f"'); continue
             opts['colors'] = dict(c)
+        if 'finishes' in o:                                 # what the parts of this piece are covered with, by the same names
+            c = o['finishes']
+            if row or 'fronts' in (o.get('parametric') or {}): bad.append(f'{w} ({t}): finishes is not for cabinets'); continue
+            if not isinstance(c, dict) or not c: bad.append(f'{w} ({t}): finishes needs a cloth for each material, such as {{fabric: boucle}}'); continue
+            if wrong := [k for k in c if k not in MATERIALS and not (got and re.fullmatch(r'part[1-9]\d?', str(k)))]:
+                bad.append(f'{w} ({t}): finishes: unknown material "{wrong[0]}". Available: {", ".join(MATERIALS)}' + (', or part1, part2 and so on for the parts of a model' if got else '')); continue
+            if wrong := [k for k, v in c.items() if v not in photofinish.FABRICS]: bad.append(f'{w} ({t}): finishes: {wrong[0]} must be one of {", ".join(photofinish.FABRICS)}'); continue
+            opts['finishes'] = dict(c)
         if wrong := basics.problem(o, t, not got and not row and 'parametric' not in o, m.ceiling): bad.append(f'{w} ({t}): {wrong}'); continue
         if not got and not row and 'parametric' not in o: basics.settle(opts, t)
         if 'computer' in o and (t != 'desk' or got or o['computer'] not in ('monitor', 'laptop')): bad.append(f'{w} ({t}): computer must be monitor or laptop, on a desk without a model')

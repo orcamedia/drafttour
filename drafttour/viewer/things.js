@@ -308,6 +308,26 @@ const ownColour = (p, k, colors) => { const c = colors && (colors['part' + (k + 
   if (!p.map) return { ...p, c, mean: c };
   const was = lightOf(p.c), mean = lightOf(p.mean), gain = lightOf(c).map((v, i) => Math.min(6, v * Math.max(was[i], .003) / Math.max(mean[i], .003)));
   return { ...p, mean: c, gain, c: '#' + gain.map(v => Math.round(255 * (v >= 1 ? 1 : v <= .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055)).toString(16).padStart(2, '0')).join('') }; };
+// Cloth of a piece's own (photofinish.py), such as bouclé on this sofa. i.cloth says for each material, or for part1, part2 ..., the finish that covers it.
+// It takes the place of the pictures that the model has, and is laid on at its real size: see layCloth
+const ownCloth = (p, k, i) => { const s = i.cloth && (i.cloth['part' + (k + 1)] || p.dye && i.cloth[p.dye]); if (!s || p.diffuser || p.clear || p.shade) return null;
+  const { map, bump, rough, gain, grain, holes, ...rest } = p, c = i.colors?.['part' + (k + 1)] || s.color; return { ...rest, c, mean: c, m: 0, cloth: { ...s, color: c } }; };
+// Cloth covers a shape from its six sides, by the metre. Each triangle takes the side that it faces most: 0 and 1 are x, 2 and 3 y, 4 and 5 z
+const sideOf = (x, y, z) => { const a = Math.abs(x), b = Math.abs(y), c = Math.abs(z); return b >= a && b >= c ? (y < 0 ? 3 : 2) : a > c ? (x < 0 ? 1 : 0) : z < 0 ? 5 : 4; };
+const across = (side, [x, y, z]) => [[-z, y], [z, y], [x, -z], [x, z], [x, y], [-x, y]][side]; // where a point lies on the cloth, seen from that side: to the right and up
+// The shape with its place on the cloth, in metres. s: how much the piece is stretched. Where two sides meet a corner is there twice, but the
+// triangles keep their order. A shape without an index keeps its corners too
+function layCloth(T, geo, s = [1, 1, 1]) {
+  const { position: p, normal: n } = geo.attributes, ix = geo.index?.array, count = ix ? ix.length : p.count, seen = new Map(), P = [], N = [], U = [], I = [];
+  for (let k = 0; k < count; k += 3) { const at = [0, 1, 2].map(j => ix ? ix[k + j] : k + j), sum = f => at.reduce((v, i) => v + f(i), 0);
+    const side = sideOf(sum(i => n.getX(i)) / s[0], sum(i => n.getY(i)) / s[1], sum(i => n.getZ(i)) / s[2]);
+    for (const i of at) { const key = i * 6 + side; let to = ix ? seen.get(key) : undefined;
+      if (to === undefined) { to = U.length / 2; seen.set(key, to); const q = [p.getX(i), p.getY(i), p.getZ(i)]; U.push(...across(side, q.map((v, j) => v * s[j]))); if (ix) { P.push(...q); N.push(n.getX(i), n.getY(i), n.getZ(i)); } }
+      I.push(to); } }
+  const uv = new T.BufferAttribute(Float32Array.from(U), 2); if (!ix) { geo.setAttribute('uv', uv); return geo; }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(Float32Array.from(P), 3)); g.setAttribute('normal', new T.BufferAttribute(Float32Array.from(N), 3)); g.setAttribute('uv', uv);
+  g.setIndex(new T.BufferAttribute(U.length / 2 < 65536 ? Uint16Array.from(I) : Uint32Array.from(I), 1)); return g;
+}
 // the floors that rooms have for themselves, laid on that of the level: a finish of the room's own, or tiles where the level has no finish.
 // up: later rooms lie a hair higher, so that a room drawn inside another one shows
 const roomFloors = f => (f.rooms || []).flatMap((r, i) => { const mat = r.finish ? 'rf' + i : r.tile && !f.finishes?.floor ? 'tile' : null;
@@ -317,8 +337,9 @@ function buildThings(T, PLAN, MODELS, ready = {}) {
   return PLAN.items.filter(i => i.model || i.units).flatMap(i => placed(i, MODELS).flatMap(({ name, x, y, z, s, front, cabinet, only, bareModel, black, r = 0, bare }) => {
     const a = i.turn * Math.PI / 2 - (i.angle || 0) * Math.PI / 180, c = Math.cos(a), n = Math.sin(a);
     const matrix = new T.Matrix4().makeRotationY(a + r).multiply(new T.Matrix4().makeScale(...s)).setPosition(i.x / 1000 + x * c + z * n, (i.above_floor || 0) / 1000 + y, i.d / 1000 - x * n + z * c);
-    const mine = i.colors ? ' ' + Object.entries(i.colors).flat().join(' ') : '', hue = front && i.fronts, top = hue && (front === 'splashback' && hue.splashback || hue.worktop), own = hue ? { ...PLAN.palette, ...(hue[front] && { char: hue[front] }), ...(top && { stone: top }), ...(hue.plinth && { plinth: hue.plinth }) } : PLAN.palette, look = /*wood*/(i.wood ? 'wood ' : '') + /*endWood*/(hue ? `${name} ${hue[front] || ''} ${top || ''}${hue.plinth ? ' ' + hue.plinth : ''}` : name + mine); // a run can have colours of its own, and so can one piece
-    if (i.flipped && i.model) return (ready[name + ' flipped'] ||= flippedParts(T, ready[name] ||= modelParts(T, MODELS[name]))).map(({ geo, p }, k) => ({ g: i.added ? 'style' : 'base', name: name + ' flipped' + mine, k, p: ownColour(p, k, i.colors) || dyed(p, own), geo, matrix }));
-    return (ready[name] ||= cabinet ? cabinetParts(T, cabinet) : only ? (q => black ? blackened(q) : q)(bareModel ? appliance(T, modelParts(T, MODELS[only]), only) : modelParts(T, MODELS[only])) : modelParts(T, MODELS[name])).map(({ geo, p }, k) => bare && p.dye === 'stone' ? null : ({ g: i.added ? 'style' : 'base', name: look, k, p: /*wood*/i.wood && cabinet && p.dye === 'char' ? { ...dyed(p, own), grain: 1 } : /*endWood*/ownColour(p, k, i.colors) || dyed(p, own), geo, matrix })).filter(Boolean); }));
+    const dress = t => { const p = ownCloth(t.p, t.k, i); if (!p) return t; const geo = ready[`${t.name} ${t.k} cloth ${s}`] ||= layCloth(T, t.geo, s); return { ...t, name: t.name + ' cloth ' + s, geo, p: { ...p, n: geo.attributes.position.count } }; };
+    const mine = (i.colors ? ' ' + Object.entries(i.colors).flat().join(' ') : '') + (i.cloth ? ' ' + Object.entries(i.cloth).map(([part, q]) => `${part} ${q.kind} ${q.color}`).join(' ') : ''), hue = front && i.fronts, top = hue && (front === 'splashback' && hue.splashback || hue.worktop), own = hue ? { ...PLAN.palette, ...(hue[front] && { char: hue[front] }), ...(top && { stone: top }), ...(hue.plinth && { plinth: hue.plinth }) } : PLAN.palette, look = /*wood*/(i.wood ? 'wood ' : '') + /*endWood*/(hue ? `${name} ${hue[front] || ''} ${top || ''}${hue.plinth ? ' ' + hue.plinth : ''}` : name + mine); // a run can have colours of its own, and so can one piece
+    if (i.flipped && i.model) return (ready[name + ' flipped'] ||= flippedParts(T, ready[name] ||= modelParts(T, MODELS[name]))).map(({ geo, p }, k) => ({ g: i.added ? 'style' : 'base', name: name + ' flipped' + mine, k, p: ownColour(p, k, i.colors) || dyed(p, own), geo, matrix })).map(dress);
+    return (ready[name] ||= cabinet ? cabinetParts(T, cabinet) : only ? (q => black ? blackened(q) : q)(bareModel ? appliance(T, modelParts(T, MODELS[only]), only) : modelParts(T, MODELS[only])) : modelParts(T, MODELS[name])).map(({ geo, p }, k) => bare && p.dye === 'stone' ? null : ({ g: i.added ? 'style' : 'base', name: look, k, p: /*wood*/i.wood && cabinet && p.dye === 'char' ? { ...dyed(p, own), grain: 1 } : /*endWood*/ownColour(p, k, i.colors) || dyed(p, own), geo, matrix })).filter(Boolean).map(dress); }));
 }
-if (typeof module !== 'undefined') module.exports = { insideOf, islandHood, cabinetBoxes, cabinetLegs, cabinetRing, cabinetJoinery, cabinetLights, slabPart, placed, inflate, unpack, shape, modelNames, ownItems, modelParts, buildThings, roomFloors, ownColour };
+if (typeof module !== 'undefined') module.exports = { insideOf, islandHood, cabinetBoxes, cabinetLegs, cabinetRing, cabinetJoinery, cabinetLights, slabPart, placed, inflate, unpack, shape, modelNames, ownItems, modelParts, buildThings, roomFloors, ownColour, layCloth, sideOf, across };

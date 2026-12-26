@@ -62,7 +62,7 @@
  "boucle": {
   "name": "Bouclé",
   "like": "carpet",
-  "color": "#e9d3bc",
+  "color": "#e4dacb",
   "size": 0.335,
   "gain": 1.25,
   "rough": 0.95,
@@ -135,7 +135,7 @@
   "name": "Loop wool",
   "like": "carpet",
   "color": "#a39c90",
-  "size": 0.6,
+  "size": 0.4,
   "gain": 2.745,
   "rough": 1,
   "sheen": 0.4,

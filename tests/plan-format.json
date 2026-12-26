@@ -1,5 +1,5 @@
 {
- "schema": 11,
+ "schema": 12,
  "known": {
   "arches": [
    "corners",
@@ -109,6 +109,13 @@
    "kind",
    "side",
    "to"
+  ],
+  "fabrics": [
+   "boucle",
+   "loop_rug",
+   "saddle_leather",
+   "wicker",
+   "woven_linen"
   ],
   "fittings": [
    "aircon",
@@ -485,6 +492,7 @@
    "drawers",
    "ends",
    "face",
+   "finishes",
    "flipped",
    "fronts",
    "glass",

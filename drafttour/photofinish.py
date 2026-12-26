@@ -36,7 +36,18 @@ def pictures(kinds=None):
     return out
 
 
+# What furniture can be covered with
+FABRICS = [kind for kind, q in KINDS.items() if q['like'] == 'carpet']
+
+
+def cloth(opts):
+    """What each part of a piece of furniture is covered with, as the finish of a floor is written: {'fabric': {kind, color, scale, rotation}}. A piece
+    with a colour of its own for that part keeps it, and otherwise the cloth has the colour of its photo."""
+    colors = opts.get('colors') or {}
+    return {part: dict(kind=kind, color=colors.get(part, KINDS[kind]['color']), scale=KINDS[kind]['size'], rotation=0) for part, kind in opts['finishes'].items()}
+
+
 def used(floors):
     """The kinds that these floors show, as web.data has the floors: only their pictures go into a tour."""
-    specs = [s for f in floors for s in (*(f.get('finishes') or {}).values(), *(r.get('finish') for r in f['rooms']), *(w.get('finish') for w in f.get('wallFinishes') or []))]
+    specs = [s for f in floors for s in (*(f.get('finishes') or {}).values(), *(r.get('finish') for r in f['rooms']), *(w.get('finish') for w in f.get('wallFinishes') or []), *(s for i in f.get('items') or [] for s in (i.get('cloth') or {}).values()))]
     return {s['kind'] for s in specs if s and s.get('kind') in KINDS}
