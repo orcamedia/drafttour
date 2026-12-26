@@ -1,4 +1,4 @@
-"""Runs inside Blender: blender -b --factory-startup -P blender_bake.py -- <folder> <samples>
+"""Runs inside Blender: blender -b --factory-startup -P blender_bake.py -- <folder> <samples for surfaces> <samples for small parts>
 
 The scene only blocks and bounces light, except for what is marked free: it is measured, but light passes through it. What is measured is a separate copy of each surface, held 2 mm off it and
 pulled in from its edges, so that touching surfaces do not leave black lines. Results are plain float arrays.
@@ -15,7 +15,7 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from blender_lighting import set_daylight
 
-folder, samples = Path(sys.argv[-2]), int(sys.argv[-1])
+folder, samples, finer = Path(sys.argv[-3]), int(sys.argv[-2]), int(sys.argv[-1])
 S = json.loads((folder / 'scene.json').read_text(encoding='utf-8'))
 plan = json.loads((folder / 'plan.json').read_text(encoding='utf-8'))
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -205,7 +205,7 @@ for kind in ('METAL', 'OPTIX', 'CUDA', 'HIP', 'ONEAPI'):
         for x in pr.devices: x.use = x.type == kind
         c.device = 'GPU'; break
 print('BAKE device', c.device, flush=True)
-c.samples = samples; c.use_adaptive_sampling = False; c.max_bounces = 8; c.diffuse_bounces = 8; c.sample_clamp_indirect = 6
+c.use_adaptive_sampling = False; c.max_bounces = 8; c.diffuse_bounces = 8; c.sample_clamp_indirect = 6
 bk = sc.render.bake; bk.use_pass_direct = bk.use_pass_indirect = True; bk.use_pass_color = False; bk.margin = 2; bk.use_clear = True
 
 
@@ -244,6 +244,7 @@ for p in P:
 def bake(ob, name, target='IMAGE_TEXTURES'):
     bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); bpy.context.view_layer.objects.active = ob
     bk.target = target
+    c.samples = finer if name == 'small' else samples
     t0 = time.time()
     bpy.ops.object.bake(type='DIFFUSE')
     if target == 'IMAGE_TEXTURES':

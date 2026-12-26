@@ -111,6 +111,20 @@ class LightingTests(unittest.TestCase):
             kept.write_bytes(b'\xff\xfe')
             self.assertIsNone(bake.light(m, project, False, 1)[0])
 
+    def test_furniture_takes_more_samples_than_the_walls(self):
+        """The denoiser cleans walls, floors and ceilings. Furniture is measured at single points, which nothing cleans."""
+        self.assertEqual([bake.shares(n) for n in (256, 64, 1)], [(64, 512), (16, 128), (1, 2)])
+        asked = []
+
+        class Job:
+            def at(self, *said): pass
+
+            def run(self, command, line=None):
+                asked.append([str(c) for c in command]); return (0, 'BAKE done', '')
+        with patch.object(bake, 'program', lambda name, *rest: name), patch.object(bake, 'pack', lambda *rest: 'light'):
+            self.assertEqual(bake.run('{"lighting": {}}', 'key', 256, {}, Job()), 'light')
+        self.assertEqual(asked[1][-2:], ['64', '512'])
+
     def test_the_light_of_the_samples_passes_unchanged(self):
         for file in (Path(__file__).resolve().parents[1] / 'projects').glob('*/light/*.js'):
             text = file.read_text(encoding='utf-8')

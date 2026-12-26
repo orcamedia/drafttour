@@ -219,6 +219,12 @@ BLENDER = ('/Applications/Blender.app/Contents/MacOS/Blender', r'C:\Program File
 STEPS = dict(atlas='walls and furniture', floor='floor', ceil='ceiling', small='small parts', atlas0='walls without the added furniture', floor0='floor without the added furniture')
 
 
+def shares(samples):
+    """How many samples go to the walls, floors and ceilings, and how many to furniture and small parts. The first are pictures, which the
+    denoiser cleans, and they take most of the time. The others are measured at single points, which nothing cleans, and are quick."""
+    return max(1, samples // 4), samples * 2
+
+
 def run(plan, key, samples, shapes, job=None, title=''):
     job, done = job or jobs.Job(), [0, 6]
     say = lambda part, text: job.at(part, f'{title} · {text}' if title else text[0].upper() + text[1:])
@@ -240,7 +246,7 @@ def run(plan, key, samples, shapes, job=None, title=''):
         (d / 'models.json').write_text(json.dumps(shapes), encoding='utf-8')
         code, _, errors = job.run([node, str(HERE / 'export.js'), str(d / 'plan.json'), str(d)])
         if code: raise BakeError(errors[-1500:])
-        code, said, errors = job.run([blender, '-b', '--factory-startup', '--python-exit-code', '1', '-P', str(HERE / 'blender_bake.py'), '--', str(d), str(samples)], line)
+        code, said, errors = job.run([blender, '-b', '--factory-startup', '--python-exit-code', '1', '-P', str(HERE / 'blender_bake.py'), '--', str(d), *map(str, shares(samples))], line)
         if code or 'BAKE done' not in said: raise BakeError((said + errors)[-2500:])
         if 'BAKE device CPU' in said: print('  no graphics chip found for Blender, so the bake ran on the processor')
         if os.environ.get('BAKE_KEEP'): shutil.copytree(d, os.environ['BAKE_KEEP'], dirs_exist_ok=True)
