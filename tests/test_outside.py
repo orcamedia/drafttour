@@ -351,8 +351,21 @@ class Outside(unittest.TestCase):
         for key in ('levels', 'low_walls'): self.assertNotIn(key, load(areas=[], steps=[], low_walls=[]).outside.data)
         for words, change in {'need a length of 750 mm': dict(steps=[dict(at=[4000, 10500, 6000, 11000], up='up')]), 'lies 600 mm lower than': dict(steps=[dict(at=[4000, 10500, 6000, 11700], up='down')]), 'as high as': dict(steps=[dict(at=[12000, 8000, 14000, 9000], up='up')]),
                               '600 mm wide or more': dict(steps=[dict(at=[4000, 10500, 4500, 11700], up='up')]), '"up" is missing': dict(steps=[dict(at=[4000, 10500, 6000, 11700])]), 'lie partly in the building': dict(steps=[dict(at=[4000, 6000, 6000, 7600], up='up')]),
-                              'over other steps': dict(steps=[dict(at=[4000, 10500, 6000, 11700], up='up')] * 2), 'partly on raised ground': dict(pools=[dict(at=[3500, 12500, 7000, 19500])]), 'stands in a pool': dict(low_walls=[dict(at=[4000, 17000, 5000, 17300])]),
-                              'level must be from 0 to 3000': dict(areas=[dict(type='grass', at=[2000, 14000, 8000, 22000], level=-200)])}.items():
+                              'over other steps': dict(steps=[dict(at=[4000, 10500, 6000, 11700], up='up')] * 2), 'partly on raised or sunken ground': dict(pools=[dict(at=[3500, 12500, 7000, 19500])]), 'stands in a pool': dict(low_walls=[dict(at=[4000, 17000, 5000, 17300])]),
+                              'level must be from -2000 to 3000': dict(areas=[dict(type='grass', at=[2000, 14000, 8000, 22000], level=-2200)])}.items():
+            with self.subTest(words=words), self.assertRaisesRegex(model.PlanError, words): load(**change)
+
+    def test_sunken_ground(self):
+        """Ground that is lower than the garden, one part lower than the other: its walls, what stands in it, the steps out of it, and what is not possible."""
+        low = [dict(type='paving', at=[13000, 12000, 18000, 18000], level=-300, name='Fire pit'), dict(type='gravel', at=[13000, 15000, 18000, 18000], level=-600)]; up = [dict(at=[14000, 12000, 15500, 12300], up='up'), dict(at=[16000, 15000, 17500, 15300], up='up')]
+        load = lambda **change: model.parse(levels(**dict(plot=[-5000, -5000, 20000, 22000], areas=low, steps=up, pools=[], low_walls=[dict(at=[12700, 12000, 13000, 18000]), dict(at=[13500, 13500, 15000, 13800])], plants=[], lights=[dict(type='path', at=[17500, 13000])]) | change), SAMPLE)
+        m = load(); d = m.outside.data; at = {p['name']: (p.get('up', 0), p['reached']) for p in d['places']}
+        self.assertEqual(m.outside.warnings, []); self.assertEqual(at['Fire pit'], (-600, True)); self.assertEqual(d['lights'][0]['up'], -300)
+        self.assertEqual([(q['lo'], q['hi'], round(shapes(q['polys']).area / 1e6, 1)) for q in d['pits']], [(-600, -300, 15.0), (-300, 0, 30.0)])      # the deeper wall stands around the deeper part, the other one around both
+        self.assertEqual([q['height'] for q in d['steps'] if q.get('garden')], [-150, -450]); self.assertEqual([(q['foot'], q['top']) for q in d['low_walls']], [(0, 450), (-300, 150)])
+        self.assertAlmostEqual(m.outside.lists['held'][300, '#b5aa9a'], 22000 + 16000, delta=5)
+        shut = load(steps=[]).outside; self.assertFalse({p['name']: p['reached'] for p in shut.places}['Fire pit']); self.assertIn('no steps lead to the ground sunken by 300 mm', ' '.join(shut.warnings))      # one cannot climb out
+        for words, change in {'300 mm away': dict(areas=[dict(type='paving', at=[-3000, 7200, 3000, 9000], level=-300)], steps=[]), 'must stand in it': dict(steps=[dict(at=[14000, 11850, 15500, 12150], up='up')])}.items():
             with self.subTest(words=words), self.assertRaisesRegex(model.PlanError, words): load(**change)
 
     def test_the_editor_makes_the_same(self):
@@ -365,6 +378,8 @@ class Outside(unittest.TestCase):
         made |= {'levels': levels(), 'levels, without steps': levels(steps=[]), 'levels, door steps on a terrace': levels(drop=1000, steps=[]),
                  'levels, one on another': levels(areas=[dict(type='grass', shape=[[-5000, 12000], [12000, 13000], [9000, 22000], [-5000, 22000]], level=300), dict(type='paving', at=[-2000, 15000, 3000, 19000], level=600), dict(type='gravel', at=[4000, 20000, 6000, 21000], level=0),
                                                          dict(type='flowerbed', at=[-3000, 16000, 1000, 20000])], pools=[], steps=[dict(at=[3000, 16000, 4000, 17200], up='left'), dict(at=[4000, 7000, 5000, 9000], up='up')], lights=[])}
+        made['sunken'] = levels(plot=[-5000, -5000, 20000, 22000], areas=[dict(type='paving', at=[13000, 12000, 18000, 18000], level=-300), dict(type='gravel', at=[13000, 15000, 18000, 18000], level=-600), dict(type='grass', at=[17000, 11000, 19000, 13000], level=300)], pools=[], plants=[],
+                                steps=[dict(at=[14000, 12000, 15500, 12300], up='up')], low_walls=[dict(at=[12700, 12000, 13000, 18000]), dict(at=[13500, 13500, 15000, 13800])], lights=[])
         built = [model.parse(raw, SAMPLE) for raw in made.values()]
         got = outside_shapes.javascript([[raw['outside'], *outside_shapes.given(m)] for raw, m in zip(made.values(), built)])
         for name, m, mine in zip(made, built, got, strict=True):

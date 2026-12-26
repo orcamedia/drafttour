@@ -201,7 +201,7 @@ def write(m, out, stem):
             say(what, X, y, 2.7, most=44); say(f'{sqm:,.1f} m²', X + 46, y, 2.7, most=17); say(f'{sqm * 10.7639:,.0f} sq ft', X + 65, y, 2.2, 150, most=18); y -= 5.4
         say('HEIGHTS, FROM THE GROUND', X, y - 5, 2.5, 8); y -= 13; high = [('Floor of the ground floor', o['drop'])]
         if roof: high.append(('Highest point of the roof', roof['top'] + o['drop']))
-        for h in sorted({q['level'] for q in o.get('levels', [])}): high.append((f'Raised ground, +{h:g} on the plan', h))
+        for h in sorted({q['level'] for q in o.get('levels', [])}): high.append((f'Raised ground, +{h:g} on the plan' if h > 0 else f'Sunken ground, {h:g} on the plan', h))
         if o['fence']: high.append(('Fence', o['fence']['height']))
         for what, mm in high: say(what, X, y, 2.7, most=44); say(f'{mm:.0f}', X + 46, y, 2.7, most=17); say(ft_in(mm), X + 65, y, 2.2, 150, most=18); y -= 5.4
     a, b, c, d = a - 16 * scale, b - (15 if north is not None else 0) * scale, c, d + 16 * scale

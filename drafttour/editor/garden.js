@@ -88,14 +88,16 @@ function outsideProblem(o,doc=all){
     if(other>=0) return name+stone+' overlaps '+outsideName(o,other);
   }
   const tops=gardenTops(o,outline), land=(x,y)=>insideRing(outline,[x,y])?o.drop??150:levelOver(tops,x,y), ground=(o.pools||[]).filter(p=>!p.floor).map(p=>[p,growRegion([[leftTurning(poolRing(p))]],poolEdge(p),true)]);
-  for(const [p,rim] of ground) for(const t of tops){const on=regionArea(sharedRegion(rim,t.shape));if(on>1e4&&on<regionArea(rim)-1e4) return outsideName(o,o.pools.indexOf(p))+' lies partly on raised ground. A pool needs one level';}
+  for(const [p,rim] of ground) for(const t of tops){const on=regionArea(sharedRegion(rim,t.shape));if(on>1e4&&on<regionArea(rim)-1e4) return outsideName(o,o.pools.indexOf(p))+' lies partly on raised or sunken ground. A pool needs one level';}
+  const clear=tops.some(t=>t.level<0)&&[growRegion([[leftTurning(outline)]],299,true),cutRegion([[leftTurning(plot)]],[growRegion([[leftTurning(plot)]],-299)])];
+  if(clear&&tops.some(t=>t.level<0&&clear.some(k=>regionArea(sharedRegion(t.shape,k))>100))) return 'Sunken ground must stay 300 mm away from the building and from the edge of the plot';
   for(const [i,q] of (o.steps||[]).entries()){
     const shape=[[boxRing(q.at)]], on=other=>regionArea(sharedRegion(shape,other))>1e4, name=o.steps.length>1?'Steps '+(i+1):'The steps';
     if(regionArea(cutRegion(shape,[[[leftTurning(plot)]]]))>1e4) return name+' reach over the edge of the plot';
     if(on([[leftTurning(outline)]])) return name+' lie partly in the building';
     if(ground.some(([,rim])=>on(rim))) return name+' lie partly in a pool, or on the stone around it';
     if(o.steps.slice(0,i).some(k=>on([[boxRing(k.at)]]))) return name+' lie over other steps';
-    try{gardenFlight(q,land);}catch(error){return name+': '+error.message;}
+    try{const {low}=gardenFlight(q,land);if(low<0&&regionArea(cutRegion(shape,tops.filter(t=>t.level===low).map(t=>t.shape)))>1e4) return name+' out of sunken ground must stand in it, with their high end against its wall';}catch(error){return name+': '+error.message;}
   }
   for(const q of o.low_walls||[]){
     const ring=q.shape||boxRing(q.at);
@@ -209,7 +211,7 @@ function setupOutside(){
     };
     board.innerHTML=`<path ${mark('plot')} d="${path(plot())}" fill="${o.ground_color||rules.grounds[o.ground||'grass'][1]}" fill-opacity=".55" ${edge}/>`+
       listOf('area').map((q,i)=>`<path ${mark('area',i)} d="${path(ringOf({kind:'area',i}))}" fill="${q.color||rules.grounds[q.type]?.[1]||'#c9c2b4'}" ${q.level&&!(is('area',i)&&!tool)?`stroke="#4a4741" stroke-width="${2.5*u}"`:line('area',i)}/>`).join('')+
-      listOf('area').map((q,i)=>{if(!q.level) return '';const [a,b,c,d]=bounds(ringOf({kind:'area',i}));return `<text pointer-events="none" x="${(a+c)/2}" y="${(b+d)/2}" text-anchor="middle" dominant-baseline="middle" font-size="${12*u}" fill="#2b2a28" stroke="#fbfaf7" stroke-width="${3*u}" paint-order="stroke">+${lengthText(q.level)}</text>`;}).join('')+
+      listOf('area').map((q,i)=>{if(!q.level) return '';const [a,b,c,d]=bounds(ringOf({kind:'area',i}));return `<text pointer-events="none" x="${(a+c)/2}" y="${(b+d)/2}" text-anchor="middle" dominant-baseline="middle" font-size="${12*u}" fill="#2b2a28" stroke="#fbfaf7" stroke-width="${3*u}" paint-order="stroke">${q.level<0?'−':'+'}${lengthText(Math.abs(q.level))}</text>`;}).join('')+
       listOf('steps').map((q,i)=>{const [a,b,c,d]=q.at, [x,y]=GARDEN_WAYS[q.up], mid=[(a+c)/2,(b+d)/2], h=(x?c-a:d-b)/2, tip=[mid[0]+x*h,mid[1]+y*h], r=Math.min(h,7*u);let lines='';
         try{lines=gardenFlight(q,land).treads.map(t=>path(boxRing(t.box))).join('');}catch{}
         return `<path ${mark('steps',i)} d="${path(boxRing(q.at))}" fill="${q.color||'#d8d2c5'}" ${line('steps',i)}/><path pointer-events="none" d="${lines}M${[mid[0]-x*h,mid[1]-y*h].join(' ')}L${tip.join(' ')}M${[tip[0]-x*r+y*r*.6,tip[1]-y*r+x*r*.6].join(' ')}L${tip.join(' ')}L${[tip[0]-x*r-y*r*.6,tip[1]-y*r-x*r*.6].join(' ')}" fill="none" stroke="#4a4741" stroke-width="${1.5*u}"/>`;}).join('')+

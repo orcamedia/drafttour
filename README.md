@@ -774,6 +774,8 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
 - `areas` cover the ground with `grass`, `paving`, `decking`, `gravel`, `concrete`, `sand` or a `flowerbed`. Give `at` or a
   `shape` of points. Later ones lie on top. One with a `name` is a stop of the tour. `ground` is what is everywhere else.
 - An area with a `level` is raised by that many mm over the rest of the garden, up to 3000. A wall of stone holds it, in its `wall_color`.
+  A `level` under 0, down to -2000, is sunken, with the wall around it: `{type: paving, at: [16500, 12000, 20500, 16000], level: -450}`. It must stay
+  300 mm away from the building and from the edge of the plot, and the steps out of it stand in it, with their high end against its wall.
   An area without a level lies on whatever is under it, so a flowerbed on a raised lawn is raised too, and so are the plants, lights,
   furniture, fence and pool there. A pool with its edge has to lie on one level. Give a terrace the same `level` as `drop` and
   one walks out onto it without a step.
@@ -1083,7 +1085,7 @@ A plan without ids gets them when the editor opens it. They are written when you
 on they stay. Ids change nothing in the tour: that of a plan with ids is the same file, byte for byte. Only the
 [review page](#client-review) has them, to know what a comment is about.
 
-    schema: 19
+    schema: 20
     walls:
       - {at: [0, 0, 8000, 150], id: wall-7h6id6}
       - {path: [[4950, 150], [4950, 5850]], thickness: 100, bow: -900, id: wall-umfg3d}
@@ -1107,7 +1109,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 `level`, `steps` and `low_walls` in the garden, and version 19 the `plant` and `spacing` of a hedge and a flowerbed. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 `level`, `steps` and `low_walls` in the garden, version 19 the `plant` and `spacing` of a hedge and a flowerbed, and version 20 sunken ground. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 
