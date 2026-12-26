@@ -25,7 +25,7 @@ def three_script():
 
 
 def viewer_scripts():
-    files = ('scene.js', 'finishes.js', 'things.js', 'doors.js', 'mobile.js', 'vr.js', 'quality.js', 'mirrors.js', 'person.js', 'outside.js', 'app.js', 'review.js')
+    files = ('scene.js', 'finishes.js', 'things.js', 'doors.js', 'mobile.js', 'vr.js', 'quality.js', 'mirrors.js', 'person.js', 'plants.js', 'outside.js', 'app.js', 'review.js')
     return {'three.min.js': three_script(), 'daylight.js': daylight(),
             **{f: (VIEWER / f).read_text(encoding='utf-8') for f in files}}
 
@@ -58,8 +58,9 @@ def ground(kinds=None):
 
 
 def grounds(outside):
-    """The kinds of ground that a garden shows: only their pictures go into its tour."""
-    return {outside['ground']['type'], *(q['type'] for q in outside['areas']), *(['paving'] if outside['pools'] else []), *(['gravel'] if (outside['roof'] or {}).get('type') == 'flat' else [])}
+    """The kinds of ground that a garden shows, and the plants when they are realistic: only their pictures go into its tour."""
+    return {outside['ground']['type'], *(q['type'] for q in outside['areas']), *(['paving'] if outside['pools'] else []), *(['gravel'] if (outside['roof'] or {}).get('type') == 'flat' else []),
+            *(['plants', 'bark', *(['hedge'] if (outside['fence'] or {}).get('type') == 'hedge' else [])] if outside.get('planting') == 'realistic' else [])}
 
 
 def data(m, floors=()):

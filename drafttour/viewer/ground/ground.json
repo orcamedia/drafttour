@@ -33,5 +33,26 @@
   "source": "https://polyhaven.com/a/coast_sand_01",
   "by": "Rob Tuytel",
   "licence": "CC0"
+ },
+ "plants": {
+  "size": 1,
+  "gain": 1,
+  "source": "https://polyhaven.com/a/island_tree_02, https://polyhaven.com/a/searsia_lucida, https://polyhaven.com/a/periwinkle_plant, https://polyhaven.com/a/flower_gazania",
+  "by": "Rob Tuytel, Rico Cilliers, James Ray Cock, Jenelle van Heerden, Amal Kumar",
+  "licence": "CC0"
+ },
+ "bark": {
+  "size": 1.1,
+  "gain": 2.223,
+  "source": "https://polyhaven.com/a/island_tree_02",
+  "by": "Rob Tuytel, Rico Cilliers",
+  "licence": "CC0"
+ },
+ "hedge": {
+  "size": 0.75,
+  "gain": 2.17,
+  "source": "https://polyhaven.com/a/searsia_lucida",
+  "by": "James Ray Cock, Jenelle van Heerden",
+  "licence": "CC0"
  }
 }
