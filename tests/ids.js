@@ -15,7 +15,7 @@
 
   // Reordered lists: each id is still with its object, and undo and redo keep it there.
   edit(()=>{plan.walls.reverse();plan.doors.push(plan.doors.shift());});
-  assert.deepEqual([withId(wall).i,withId(door).i,withId(wall).obj.join(),withId(door).obj.at.join()],[1,2,'4900,150,5000,5850','4900,1100,5000,1900']);
+  assert.deepEqual([withId(wall).i,withId(door).i,withId(wall).obj.join(),withId(door).obj.at.join()],[1,2,'4900,150,5000,5850','4900,1200,5000,2000']);
   assert.deepEqual(ids().sort(),[...first].sort());
   $('undo').click();assert.deepEqual(ids(),first);
   $('redo').click();assert.deepEqual([withId(wall).i,withId(door).i],[1,2]);

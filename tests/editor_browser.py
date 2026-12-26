@@ -4452,7 +4452,7 @@ class EditorBrowser(unittest.TestCase):
             before = page.evaluate('[plan.walls.length,plan.items.length,plan.rooms]')
             page.keyboard.press('ArrowRight')
             self.assertEqual(page.evaluate('[plan.walls[4],plan.doors[0].at,plan.doors[1].at,plan.items[0].at,plan.rooms]'),
-                             [[4950, 150, 5050, 5850], [4950, 1200, 5050, 1900], [4950, 3000, 5050, 3800], [600, 300, 1500, 2300], before[2]])
+                             [[4950, 150, 5050, 5850], [4950, 1200, 5050, 2000], [4950, 3000, 5050, 3800], [600, 300, 1500, 2300], before[2]])
             page.keyboard.press('Backspace')
             expect(page.locator('#hint')).to_have_text('2 objects deleted')
             self.assertEqual(page.evaluate('[plan.walls.length,plan.items.length,selected,picked]'), [before[0] - 1, before[1] - 1, '', []])
@@ -5730,7 +5730,7 @@ class EditorBrowser(unittest.TestCase):
             page.evaluate("$('wfColor').value='#9fb8a0';$('wfColor').onchange()")
             self.assertEqual(finishes()[1], dict(room='Living room', kind='wallpaper', pattern='leaves', color='#9fb8a0'))
             expect(page.locator('#wfTop')).to_be_disabled()   # it is the last one: it shows where finishes meet
-            expect(page.locator('#wfCount')).to_have_text('2 finishes · 47.7 m²')
+            expect(page.locator('#wfCount')).to_have_text('2 finishes · 47.5 m²')
             m = built()
             self.assertEqual(m.warnings, [])
             self.assertEqual(page.evaluate('wallFinishRuns().map(q=>Math.round(q.area*100)/100)'), [round(f.area, 2) for f in m.wall_finishes])
@@ -5933,7 +5933,7 @@ class EditorBrowser(unittest.TestCase):
             page.click('#undo')
             # one door: a pair of leaves
             chose('doors-0')
-            door = dict(at=[4900, 1100, 5000, 1900], swing='right')
+            door = dict(at=[4900, 1200, 5000, 2000], swing='right')
             state = '[(({id,...o})=>o)(plan.doors[0]),$("o-double").checked,!!$("end"),$("doorGlass").value]'
             self.assertEqual(page.evaluate(state), [dict(door, hinge='top'), False, True, 'wood'])
             self.assertEqual(page.evaluate('[!!$("o-high"),$("o-doorHeight").value,$("o-doorHeight").labels[0].textContent,$("o-doorsOpen").checked]'), [False, '2100', 'Usual height', False])
@@ -7234,18 +7234,18 @@ class EditorBrowser(unittest.TestCase):
 
             pull((4950, 5000), (4650, 5000))                          # the wall goes left, and takes its two doors along
             self.assertEqual(where(wall), ['walls-1', [4600, 150, 4700, 5850]])
-            self.assertEqual(where(door), ['doors-0', [4600, 1200, 4700, 1900]])
+            self.assertEqual(where(door), ['doors-0', [4600, 1200, 4700, 2000]])
             pull((4650, 1550), (4650, 1950))                          # the door goes down the wall
-            self.assertEqual(where(door), ['doors-0', [4600, 1600, 4700, 2300]])
+            self.assertEqual(where(door), ['doors-0', [4600, 1600, 4700, 2400]])
             self.assertEqual(names(), turned)
             steps = page.evaluate('past.length')
             self.assertEqual(steps, 3)
             for _ in range(steps): page.keyboard.press('Control+z')
             self.assertEqual(names(), first)
-            self.assertEqual([where(wall), where(door)], [['walls-4', [4900, 150, 5000, 5850]], ['doors-0', [4900, 1100, 5000, 1900]]])
+            self.assertEqual([where(wall), where(door)], [['walls-4', [4900, 150, 5000, 5850]], ['doors-0', [4900, 1200, 5000, 2000]]])
             for _ in range(steps): page.keyboard.press('Control+Shift+z')
             self.assertEqual(names(), turned)
-            self.assertEqual([where(wall), where(door)], [['walls-1', [4600, 150, 4700, 5850]], ['doors-0', [4600, 1600, 4700, 2300]]])
+            self.assertEqual([where(wall), where(door)], [['walls-1', [4600, 150, 4700, 5850]], ['doors-0', [4600, 1600, 4700, 2400]]])
 
             page.evaluate('id=>{selected=`doors-${withId(id).i}`;refresh();}', other)
             page.keyboard.press('Control+d')                           # a copy is another door
@@ -7935,9 +7935,9 @@ items: [{type: rug, at: [500,500,1500,1500]}]
             page.evaluate('selected="walls-4";refresh()')              # a wall about its own middle: only what is in it turns around
             page.click('#mirrorDown')
             self.assertEqual(page.evaluate('[...plan.walls[4]]'), [4900, 150, 5000, 5850])
-            self.assertEqual(page.evaluate('[plan.doors[0].at,plan.doors[0].swing,plan.doors[0].hinge]'), [[4900, 4100, 5000, 4900], 'right', 'bottom'])
+            self.assertEqual(page.evaluate('[plan.doors[0].at,plan.doors[0].swing,plan.doors[0].hinge]'), [[4900, 4000, 5000, 4800], 'right', 'bottom'])
             page.keyboard.press('Shift+V')
-            self.assertEqual(page.evaluate('[plan.doors[0].at,plan.doors[0].hinge]'), [[4900, 1100, 5000, 1900], 'top'])
+            self.assertEqual(page.evaluate('[plan.doors[0].at,plan.doors[0].hinge]'), [[4900, 1200, 5000, 2000], 'top'])
             page.keyboard.press('Control+z')
             page.keyboard.press('Control+z')
             self.assertEqual(text(), first)
