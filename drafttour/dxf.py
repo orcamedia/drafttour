@@ -7,6 +7,7 @@ Inside this file coordinates are first taken as drawn, then turned and scaled to
 d down, with 0,0 at the outer top-left corner.
 """
 import base64
+import bisect
 import copy
 import io
 import math
@@ -30,10 +31,10 @@ UNITS = dict(mm=1, cm=10, dm=100, m=1000, ft=304.8)
 UNITS['in'] = 25.4
 INSUNITS = {1: 'in', 2: 'ft', 4: 'mm', 5: 'cm', 6: 'm', 14: 'dm'}
 KINDS = 'wall door window column partition stair furniture ignore'.split()
-WORDS = [('ignore', r'\bclad|insul|dim|anno|text|title|ttlb|note|grid|ax[ie]s|symb|sect|elev|iden|north|label|area|room|roof|ceil|elec|light|power|hvac|ovhd|shad|scale|legend|defpoints|viewport|context|\bprop\b'),
-         ('stair', r'stair|strs|trepp|escal|lift'), ('window', r'\bwin|glaz|fenst|fen[eê]t|ventan'), ('door', r'door|\bdr\b|\bt(?:u|ü|ue)r|porte|puerta'),
-         ('partition', r'partition|glass'), ('wall', r'wall|w(?:a|ä|ae)nd|\bmurs?\b|muros?|pared'), ('column', r'\bcols?\b|column|pillar|st[uü]tz|pilar'),
-         ('furniture', r'furn|fixt|joinery|sanit|plumb|interior|applian|casew|millw|workst|equip|kitchen|m[oö]bel')]
+WORDS = [('ignore', r'\bclad|insul|dim|anno|text|title|ttlb|note|grid|ax[ie]s|symb|sect|elev|iden|north|label|area|room|roof|ceil|elec|light|power|hvac|ovhd|shad|scale|legend|defpoints|viewport|context|\bprop\b|\bquot[ea]\b|\bcotas?\b|maatv|\btesti\b|tekst|cartigl|carimbo|\bkader\b|stramien|\bassi\b|\beixos?\b|\bejes\b|retino|arcering|hachur'),
+         ('stair', r'stair|strs|trepp|escal|lift|escada|\btrap(?:pen)?\b'), ('window', r'\bwin|glaz|fenst|fen[eê]t|ventan|finestr|janela|\braam|\bramen\b|kozijn|vindue|f[oö]nster'), ('door', r'door|\bdr\b|\bt(?:u|ü|ue)r|porte|puerta|\bportas?\b|\bdeur'),
+         ('partition', r'partition|glass'), ('wall', r'wall|w(?:a|ä|ae)nd|\bmurs?\b|muros?|pared|\bmur[io]\b|muratur|tramezz|\bparet[ei]\b|\balvenaria'), ('column', r'\bcols?\b|column|pillar|st[uü]tz|pilar'),
+         ('furniture', r'furn|fixt|joinery|sanit|plumb|interior|applian|casew|millw|workst|equip|kitchen|m[oö]bel|mobili|arred|meubil')]
 THIN, THICK = 40, 500                                      # a wall is between these, in mm
 # block names: first match wins. None: known, but left out on purpose
 THINGS = [(None, r'door|window|chair|stool|light|lamp|socket|switch|north|axis|level|tag|shaft|stair|car\b'), ('coffee_table', r'coffee|side.?table'), ('wc', r'\bwc|toilet|water.?closet'), ('sofa', r'sofa|couch|settee|armchair|loveseat'),
@@ -86,8 +87,8 @@ def collect(doc, override, hidden=False):
     def arc(c, r, s, e, kind, group, layer, wide=0):
         sweep = (e - s) % 360 or 360
         at = lambda t: (c[0] + r * math.cos(math.radians(t)), c[1] + r * math.sin(math.radians(t)))
-        if 60 <= sweep <= 100:
-            out.arcs.append(NS(c=c, p=at(s), q=at(s + sweep), kind=kind, group=group))
+        if 15 <= sweep <= 185:
+            out.arcs.append(NS(c=c, p=at(s), q=at(s + sweep), kind=kind, group=group, part=not 60 <= sweep <= 100, made=False))
         if kind == 'wall':
             out.bends += [NS(c=c, p=at(s), m=at(s + sweep / 2), q=at(s + sweep), r=r + w, full=sweep > 359.9) for w in ((-wide / 2, wide / 2) if wide else (0,))]
         n = max(3, round(sweep / (4 if kind == 'wall' else 10)))
@@ -108,12 +109,12 @@ def collect(doc, override, hidden=False):
         n = side(e) if e.dxftype() != 'MTEXT' else 1
         p = (p[0] * n, p[1])
         if s and not left:
-            out.names.append(NS(text=s, at=p))
+            out.names.append(NS(text=s, at=p, high=height))
         elif s:
             t = math.radians(e.dxf.get('rotation', 0))
             w = height * .4 * len(s) * n
             t *= n
-            out.names.append(NS(text=s, at=(p[0] + w * math.cos(t) - height / 2 * math.sin(t), p[1] + w * math.sin(t) + height / 2 * math.cos(t))))
+            out.names.append(NS(text=s, at=(p[0] + w * math.cos(t) - height / 2 * math.sin(t), p[1] + w * math.sin(t) + height / 2 * math.cos(t)), high=height))
 
     def visit(e, parent, kind, group, depth):
         spend(0)
@@ -133,7 +134,7 @@ def collect(doc, override, hidden=False):
                 return
             name = e.dxf.name
             words = re.sub(r'[-_.$|*]+', ' ', name.lower())
-            inside = 'door' if re.search(r'\bdoors?\b|^dr ?\d|bi ?fold|folding|concertina|accordion', words) else 'window' if re.search(r'\bwin(dow)?s?\b', words) else 'stair' if re.search(r'\bstairs?\b|staircase|treppe|escalier', words) else None
+            inside = 'door' if re.search(r'\bdoors?\b|^dr ?\d|bi ?fold|folding|concertina|accordion|\bportas?\b|\bportes?\b|puerta|\bdeur|\bt(?:u|ü|ue)r', words) else 'window' if re.search(r'\bwin(dow)?s?\b|fenster|fen[eê]tre|ventana|finestra|janela|\braam|\bramen\b', words) else 'stair' if re.search(r'\bstairs?\b|staircase|treppe|escalier|escalera|escada', words) else None
             inside = override.get(name.lower(), inside or (k if k not in ('other', 'ignore', 'wall') else None))
             for a in e.attribs:
                 text(a.dxf.text, a, a.dxf.height, True)
@@ -145,6 +146,9 @@ def collect(doc, override, hidden=False):
                 out.blocks.append(NS(name=name, note=doc.blocks[name].block.dxf.get('description', '') if name in doc.blocks else '', at=(e.dxf.insert[0] * side(e), e.dxf.insert[1]), turn=e.dxf.get('rotation', 0) * side(e), pts=pts, group=group, first=before, last=len(out.segs)))
         elif t == 'LINE':
             path([e.dxf.start, e.dxf.end], k, group, layer)
+        elif t == 'MLINE':                                 # several lines side by side, drawn as one
+            for v in e.virtual_entities():
+                if v.dxftype() == 'LINE': path([v.dxf.start, v.dxf.end], k, group, layer)
         elif t in ('LWPOLYLINE', 'POLYLINE'):
             if t == 'POLYLINE' and not e.is_2d_polyline:
                 return
@@ -188,7 +192,7 @@ def collect(doc, override, hidden=False):
         elif t == 'TEXT':
             text(e.plain_text(), e, e.dxf.height, e.dxf.get('halign', 0) == 0)
         elif t == 'MTEXT':
-            text(e.plain_text().split('\n')[0], e, e.dxf.char_height, e.dxf.attachment_point in (1, 4, 7))
+            text(name_of(e.plain_text().split('\n')), e, e.dxf.char_height, e.dxf.attachment_point in (1, 4, 7))
         elif t == 'DIMENSION' and e.dimtype in (0, 1):
             d = e.dxf
             angle = d.get('angle', 0) if e.dimtype == 0 else math.degrees(math.atan2(d.defpoint3[1] - d.defpoint2[1], d.defpoint3[0] - d.defpoint2[0]))
@@ -209,7 +213,7 @@ def pick_units(doc, raw, given):
     long = max(max(p[i] for p in pts) - min(p[i] for p in pts) for i in (0, 1))
     if given:
         return UNITS[given], given, None
-    leaf = [math.dist(a.c, a.p) for a in raw.arcs if a.kind == 'door']
+    leaf = [math.dist(a.c, a.p) for a in raw.arcs if a.kind == 'door' and not a.part]
     fits = lambda u: 3000 <= long * UNITS[u] <= 250000 and (not leaf or 450 <= median(leaf) * UNITS[u] <= 1600)
     said = INSUNITS.get(doc.units)
     if said and fits(said):
@@ -247,7 +251,7 @@ def straighten(raw, k):
     for g in raw.tips:
         g.a, g.b = f(g.a), f(g.b)
     for g in raw.names:
-        g.at = f(g.at)
+        g.at, g.high = f(g.at), g.high * k
     for g in raw.blocks:
         g.pts = [f(p) for p in g.pts]
         g.turn -= t
@@ -325,7 +329,7 @@ def paired(lines):
     return [(a, b, p, q) for (p, q), spans in strips.items() for a, b in join(spans)]
 
 
-def find_slanted(raw):
+def find_slanted(raw, among=None):
     """Walls at an angle, with their doors and windows. For each direction the drawing is turned until those walls run straight,
     read like any other plan, and the result is turned back. What is found is taken out of raw."""
     lean = lambda s: math.degrees(math.atan2(s.b[1] - s.a[1], s.b[0] - s.a[0])) % 90
@@ -356,6 +360,7 @@ def find_slanted(raw):
                wide=[copy.copy(s) for s in raw.wide if off(lean(s), t) < 1], arcs=[copy.copy(a) for a in raw.arcs])
         for s in r.segs + r.wide: s.a, s.b = turn(s.a), turn(s.b)
         for a in r.arcs: a.c, a.p, a.q = turn(a.c), turn(a.p), turn(a.q)
+        if among is not None: among.append(glass_among_walls(r))
         try:
             walls = [w for w in find_walls(r, []) if max(w[2] - w[0], w[3] - w[1]) >= 150 and (w[2] - w[0] >= w[3] - w[1]) != bool(w[4])]
         except ImportProblem:
@@ -363,6 +368,7 @@ def find_slanted(raw):
         if not walls:
             continue
         gaps = find_gaps(walls)
+        if among is not None: among.append(glass_among_doors(r, gaps))
         windows = find_windows(r, walls, gaps, [])
         doors = find_doors(r, walls, gaps, windows, [])
         out.read += total
@@ -433,7 +439,7 @@ def find_curved(raw):
             if s.kind not in ('door', 'other') or not in_ring(s.c, 150): continue
             shut, free = sorted((s.p, s.q), key=lambda p: abs(math.dist(p, (cx, cd)) - math.dist(s.c, (cx, cd))))
             (x, y), u, v = turn(s.c), turn(shut), turn(free)
-            arcs.append(NS(c=(x, y), p=(x + math.copysign(s.r, u[0] - x), y), q=(x, y + math.copysign(s.r, v[1] - y)), r=s.r, kind=s.kind, group=s.group))
+            arcs.append(NS(c=(x, y), p=(x + math.copysign(s.r, u[0] - x), y), q=(x, y + math.copysign(s.r, v[1] - y)), r=s.r, kind=s.kind, group=s.group, part=s.part, made=s.made))
         r = NS(segs=segs, wide=[], arcs=arcs)
         try:
             walls = find_walls(r, [], single=False)
@@ -762,6 +768,125 @@ def leaves(raw):
     return leaf
 
 
+def chains(raw):
+    """Swings drawn as many short lines: every run of lines that bends evenly becomes an arc as well."""
+    lines = [s for s in raw.segs if s.kind in ('door', 'other', 'wall') and 20 < math.dist(s.a, s.b) < 450]
+    ends = defaultdict(list)
+    for i, s in enumerate(lines):
+        for p in (s.a, s.b): ends[round(p[0] / 4), round(p[1] / 4)].append((i, p))
+
+    def after(i, p):                                       # the only other line that starts where this one ends
+        x, y = round(p[0] / 4), round(p[1] / 4)
+        got = {j for u in (-1, 0, 1) for v in (-1, 0, 1) for j, q in ends.get((x + u, y + v), ()) if j != i and math.dist(p, q) < 3 and lines[j].kind == lines[i].kind}
+        return min(got) if len(got) == 1 else None
+
+    def bend(a, b, c):
+        return (math.degrees(math.atan2(c[1] - b[1], c[0] - b[0]) - math.atan2(b[1] - a[1], b[0] - a[0])) + 180) % 360 - 180
+    seen, leaf = set(), leaves(raw)
+    for i, s in enumerate(lines):
+        if i in seen: continue
+        seen.add(i)
+        pts, side = [s.a, s.b], None
+        for _ in (0, 1):                                   # on from its end, then from its start
+            at = i
+            while len(pts) < 80 and (j := after(at, pts[-1])) is not None and j not in seen:
+                far = max((lines[j].a, lines[j].b), key=lambda q: math.dist(q, pts[-1]))
+                t = bend(pts[-2], pts[-1], far)
+                if not 1 < abs(t) < 32 or side and side * t < 0 or not .6 < math.dist(pts[-1], far) / math.dist(pts[-2], pts[-1]) < 1.7: break
+                side = 1 if t > 0 else -1
+                pts.append(far); seen.add(j); at = j
+            pts.reverse(); side = side and -side
+        if len(pts) < 5: continue
+        a, b, d = pts[0], pts[len(pts) // 2], pts[-1]
+        n = 2 * (a[0] * (b[1] - d[1]) + b[0] * (d[1] - a[1]) + d[0] * (a[1] - b[1]))
+        if abs(n) < 1: continue
+        u, v, w = (p[0] ** 2 + p[1] ** 2 for p in (a, b, d))
+        c = (u * (b[1] - d[1]) + v * (d[1] - a[1]) + w * (a[1] - b[1])) / n, (u * (d[0] - b[0]) + v * (a[0] - d[0]) + w * (b[0] - a[0])) / n
+        r = math.dist(c, a)
+        if not 450 <= r <= 1600 or any(abs(math.dist(c, p) - r) > max(4, .01 * r) for p in pts) or any(math.dist(k.c, c) < 40 and abs(k.r - r) < 40 for k in raw.arcs): continue
+        k = NS(c=c, p=a, q=d, r=r, kind=s.kind, group=s.group, made=True, part=not 60 <= sum(abs(bend(*q)) for q in zip(pts, pts[1:], pts[2:])) * (len(pts) - 1) / (len(pts) - 2) <= 100)
+        if bool(leaf(k, a)) != bool(leaf(k, d)): raw.arcs.append(k)      # without a leaf it is something else that is round
+
+
+def without_round_things(raw):
+    """A door can be drawn half open or wide open. Then its curve is a swing only when a leaf stands at one end of it: a rug or a basin has none."""
+    leaf = leaves(raw)
+    raw.arcs = [k for k in raw.arcs if not k.part or bool(leaf(k, k.p)) != bool(leaf(k, k.q))]
+
+
+def leaves_alone(raw, gaps, taken):
+    """Doors drawn as a leaf only, without a swing: a line as long as the opening is wide, from one of its corners into a room."""
+    found, lines = [], [s for s in raw.segs if s.kind == 'door' and math.dist(s.a, s.b) > 400]
+    for r in gaps:
+        v, i = r[4], 1 if r[4] else 0
+        p, q, a, b = (r[0], r[2], r[1], r[3]) if v else (r[1], r[3], r[0], r[2])
+        if any(box(*r[:4]).intersection(box(*t)).area > 1000 for t in taken): continue
+        hits = {}
+        for s in lines:
+            n = math.dist(s.a, s.b)
+            for h, e in ((s.a, s.b), (s.b, s.a)):
+                if not p - 60 <= h[1 - i] <= q + 60: continue
+                deep = e[1 - i] - (q if e[1 - i] > (p + q) / 2 else p)
+                if abs(deep) < .35 * n: continue           # it lies in the wall
+                for first, near in ((True, h[i] - a), (False, b - h[i])):
+                    if -80 <= near <= 110 and 450 <= n <= 1600: hits.setdefault((first, deep > 0), []).append((n, near))
+        for more in (True, False):
+            one, two = hits.get((True, more)), hits.get((False, more))
+            pick = None
+            if one and two and all(any(.8 * (b - a) < 2 * (n + near) < 1.12 * (b - a) for n, near in g) for g in (one, two)): pick = True, True
+            else: pick = next(((g is one, False) for g in (one, two) if g and any(.85 * (b - a) < n + near < 1.08 * (b - a) for n, near in g)), None)
+            if pick:
+                found.append(NS(v=v, band=(p, q), a=a, b=b, swing=('right' if more else 'left') if v else ('down' if more else 'up'), first=pick[0], gap=r, double=pick[1], slide=None, fold=False))
+                break
+    return found
+
+
+def glass_among_walls(raw):
+    """Windows on the layer of the walls: lines along the middle of a wall, between two ends of it. Beside them the wall has no such lines."""
+    segs = [s for s in raw.segs if s.kind == 'wall']
+    both, _ = axis_lines(segs)
+    marks = ([], [])
+    for v, (lines, cross) in enumerate((both, both[::-1])):
+        spots = sorted(lines)
+        on = lambda p, x, y: any(a <= x + 3 and b >= y - 3 for a, b in lines.get(p, ()))
+        whole = defaultdict(list)                          # the parts of each wall with only its two faces
+        for a, b, p, q in paired(lines): whole[p, q].append((a, b))
+        for (p, q), spans in whole.items():
+            if q - p < 60: continue
+            inner = [(t, a, b) for t in spots[bisect.bisect(spots, p + .1 * (q - p)):bisect.bisect(spots, q - .1 * (q - p))] for a, b in lines[t]]
+            for x, y in {(a, b) for _, a, b in inner if 350 <= b - a <= 7000}:
+                beside = lambda a, b: on(p, a, b) and on(q, a, b) and not any(c < b - 3 and d > a + 3 for _, c, d in inner)
+                capped = all(any(abs(u - w) < 4 and any(a <= p + .1 * (q - p) and b >= q - .1 * (q - p) for a, b in cross[w]) for w in cross) for u in (x, y))
+                faced = on(p, x, y) and on(q, x, y)
+                bare = not any(a < y - 3 and b > x + 3 for f in (p, q) for a, b in lines.get(f, ()))
+                if beside(x - 100, x) and beside(y, y + 100) and capped and (faced or bare):    # not closed off: a thinner wall between two thick ends
+                    marks[v].append((x, y, p + .05 * (q - p), q - .05 * (q - p)))
+    n = 0
+    for s in segs:
+        if not level(s): continue
+        v = int(abs(s.a[1] - s.b[1]) > abs(s.a[0] - s.b[0]))
+        (a, b), t = sorted((s.a[v], s.b[v])), (s.a[1 - v] + s.b[1 - v]) / 2
+        if any(x - 5 <= a and b <= y + 5 and p < t < q or x - 150 <= a <= x + 5 and y - 5 <= b <= y + 150 and (a < x - 5 or b > y + 5) and (p - 170 < t < p - 20 or q + 20 < t < q + 170)
+               for x, y, p, q in marks[v]): s.kind = 'window'                                                 # the glass, or a sill that reaches past it
+    return sum(map(len, marks)) and len({(v, x, y, p) for v in (0, 1) for x, y, p, _ in marks[v]})
+
+
+def glass_among_doors(raw, gaps):
+    """Windows on the layer of the doors: a line along the middle of an opening, from end to end, where no leaf and no swing stands."""
+    lines = [s for s in raw.segs if s.kind == 'door']
+    n = 0
+    for g in gaps:
+        area, i = box(*g[:4]).buffer(5), 1 if g[4] else 0
+        p, q, a, b = g[1 - i], g[3 - i], g[i], g[i + 2]
+        near = [s for s in lines if area.intersects(LineString([s.a, s.b]))]
+        own = [s for s in near if area.contains(LineString([s.a, s.b]))]
+        if any(area.buffer(60).contains(Point(k.c)) for k in raw.arcs) or any(math.dist(s.a, s.b) > 400 for s in near if s not in own): continue
+        if any(p + .1 * (q - p) < min(s.a[1 - i], s.b[1 - i]) and max(s.a[1 - i], s.b[1 - i]) < q - .1 * (q - p) and abs(s.a[i] - s.b[i]) > .95 * (b - a) for s in own):
+            n += 1
+            for s in own: s.kind = 'window'
+    return n
+
+
 def doors_among_walls(raw):
     """Doors on the layer of the walls: their leaves are no walls."""
     leaf = leaves(raw)
@@ -787,7 +912,8 @@ def find_doors(raw, walls, gaps, windows, warn):
                 continue                                   # this side is not straight across or down
             a, b = sorted((k.c[i], shut[i]))
             seen = bool(leaf(k, open_)) - bool(leaf(k, shut))          # an open door is drawn with its leaf in the room, not in the wall
-            for group, weight in ((gaps, 1.0), (walls, .5)):
+            open_only = k.kind != 'door' and (k.part or k.made)              # less like a door, so only where the wall is open: next door has doors too
+            for group, weight in ((gaps, 1.0), (() if open_only else walls, .5)):
                 for r in group:
                     if r[4] != v:
                         continue
@@ -838,6 +964,10 @@ def find_doors(raw, walls, gaps, windows, warn):
     out += sliding
     if sliding:
         warn.append(f'{len(sliding)} door(s) without a swing were read as sliding doors, near ' + place_of(sliding) + '. Check slide, and the end (hinge) and side (swing).')
+    bare_leaf = leaves_alone(raw, gaps, [spot(d) for d in out] + [w.at for w in windows])
+    out += bare_leaf
+    if bare_leaf:
+        warn.append(f'{len(bare_leaf)} door(s) are drawn as a leaf without a swing, near ' + place_of(bare_leaf) + '. Check that they are swinging doors.')
     for d in out:
         d.at = spot(d)
         d.hinge = None if d.double else (('top', 'bottom') if d.v else ('left', 'right'))[0 if d.first else 1]
@@ -932,6 +1062,46 @@ def room_name(s):
     if not ROOMY.search(s) or len(s) > 32 or re.search(r'[/|_@#=]|[a-z]\d' + ('' if number else r'|\d{3}'), s, re.I) and not re.search(r'#\s?\d$', s) or re.search(r'\d\s*(m|mm|cm|ft|sq)|m²|[\'"]|scale|floor plan|^(up|dn|down|ref|typ|sqm|sf|north)$', s, re.I):
         return None
     return s.capitalize() if loud and len(s) > 3 else s
+
+
+# The second line of a name, such as Room under Living. A finish or a size under a name is none
+SECOND = re.compile(r'(and|&|room|area|space|hall|kitchen|bedroom|bathroom|bath|suite|office|closet|wardrobe|toilet|lobby|terrace|balcony|store|dining)\b', re.I)
+NUMBER = re.compile(r'\d{1,3}[a-z]?', re.I)
+
+
+def continues(a, b):
+    """Are these two lines, one under the other, one name?"""
+    a, b = a.strip(), b.strip()
+    if not ROOMY.search(a) or re.search(r'\d', a): return False
+    if NUMBER.fullmatch(b): return bool(room_name(a))
+    if not room_name(b): return False
+    return bool(re.search(r'(\band|&|/|-)$', a, re.I)) or bool(SECOND.match(b)) and not SECOND.fullmatch(a.split()[-1])
+
+
+def name_of(lines):
+    """The name in a text of several lines: not the number above it, nor the area below it."""
+    lines = [q.strip() for q in lines if q.strip()] or ['']
+    i = next((i for i, q in enumerate(lines) if ROOMY.search(q)), 0)
+    if any(not re.fullmatch(r'[a-z]{0,2}[-. ]?[\d.\-]+[a-z]?', q, re.I) for q in lines[:i]): i = 0
+    s = lines[i]
+    for q in lines[i + 1:]:
+        if not continues(s, q): break
+        s += ' ' + q
+    return s
+
+
+def stacked(names):
+    """Names written on two lines as two texts, one just under the other."""
+    out = list(names)
+    for n in sorted(names, key=lambda n: n.at[1]):
+        if not any(n is q for q in out) or not ROOMY.search(n.text): continue
+        while True:
+            under = [q for q in out if q is not n and abs(q.high - n.high) < .1 * n.high and .8 * n.high < q.at[1] - (last := getattr(n, 'last', n.at))[1] < 2.3 * n.high and abs(q.at[0] - last[0]) < .4 * n.high * max(len(q.text), len(n.text))]
+            if len(under) != 1 or not continues(n.text, under[0].text): break
+            q = under[0]
+            out = [k for k in out if k is not q]
+            n.text, n.last, n.at = n.text + ' ' + q.text, q.at, ((n.at[0] + q.at[0]) / 2, (n.at[1] + q.at[1]) / 2)
+    return out
 
 
 def screened(g, glass):
@@ -1141,6 +1311,22 @@ def closed_shapes(whole):
     return [(d, big) for d, big in tries if big.area > 2.5 * whole.intersection(big).area]
 
 
+def without_site(whole, windows, names):
+    """The building without a wall that runs around it at a distance and has no windows, or None when there is no such wall."""
+    pieces = [g for g in getattr(whole, 'geoms', [whole])]
+    lit = [g for g in pieces if any(g.intersects(w) for w in windows)]
+    if not lit or len(lit) == len(pieces): return None
+    tries = closed_shapes(unary_union(lit))
+    if not tries: return None
+    house = pick_shape(tries)[1]
+    around = [g for g in pieces if not house.buffer(5).contains(g) and not any(g is k for k in lit)]
+    if not around or min(house.distance(g) for g in around) < 600: return None
+    if not any(big.contains(house.buffer(300)) for _, big in closed_shapes(unary_union(around))): return None
+    ring = unary_union([big for _, big in closed_shapes(unary_union(around))])
+    if sum(ring.contains(p) and not house.contains(p) for p in names) > sum(house.contains(p) for p in names): return None      # a hall with a glass room in it
+    return unary_union([g for g in pieces if not any(g is k for k in around)])
+
+
 def pick_shape(tries):
     most = max(g.area for _, g in tries)                   # one closed room is not the whole building
     return next(t for t in tries if t[1].area > .85 * most)
@@ -1185,10 +1371,15 @@ def read(path, units=None, override=None, doc=None):
     warn = []
     raw = collect(doc, override)
     if not any(s.kind == 'wall' for s in raw.segs) and not raw.wide:
-        raw = collect(doc, override, hidden=True)
-        warn.append('The walls are on a layer that is switched off in the drawing. Hidden layers were read too.')
+        seen, raw = len(raw.segs), collect(doc, override, hidden=True)
+        if any(s.kind == 'wall' for s in raw.segs) or raw.wide or len(raw.segs) > seen: warn.append('The walls are on a layer that is switched off in the drawing. Hidden layers were read too.')
     if raw.failed:
         warn.append('Damaged objects were skipped: ' + ', '.join(f'{n} {t}' for t, n in raw.failed.items()) + '.')
+    drawn = {q.layer for q in raw.segs}
+    if len(drawn) == 1 and len(raw.segs) >= 8 and not raw.wide and not any(s.kind == 'wall' for s in raw.segs) and not {q.lower() for q in drawn} & set(override):
+        override[min(drawn).lower()] = 'wall'               # nothing else can hold the walls
+        raw = collect(doc, override)
+        warn.append(f'Everything is drawn on one layer, "{min(drawn)}". Walls, doors and windows were told apart by their shape, so check them.')
     table = '\n'.join(f'  {n:32} {kind_of(n, override):10} {", ".join(f"{c} {t}" for t, c in ts.most_common(3))}' for n, ts in sorted(raw.layers.items()))
     if not any(s.kind == 'wall' for s in raw.segs) and not raw.wide:
         raise ImportProblem(f'No wall layer was recognised. Say which layer holds the walls with --layer "NAME=wall".\nLayers in this file, and what they were taken for:\n{table}')
@@ -1196,21 +1387,28 @@ def read(path, units=None, override=None, doc=None):
     if note:
         warn.append(note)
     inserts = [b.at for b in raw.blocks]
-    marks = [NS(text='', at=p) for p in inserts]
+    marks = [NS(text='', at=p, high=0) for p in inserts]
     raw.names += marks                                     # carried through the same turn and scale
     turned = straighten(raw, k)
     for b, m in zip(raw.blocks, marks):
         b.at_mm = m.at
-    raw.names = [n for n in raw.names if n.text]
+    raw.names = stacked([n for n in raw.names if n.text])
     if abs(turned) > .05:
         warn.append(f'The plan was turned by {turned:.1f} degrees so its walls run straight across and down.')
 
     raw.drawn = list(raw.segs)                             # the picture shows also what find_curved and find_slanted take out
+    chains(raw)
+    without_round_things(raw)
     doors_among_walls(raw)
+    among = None if any(s.kind == 'window' for s in raw.segs) else []      # windows without a layer of their own
+    if among is not None: among.append(glass_among_walls(raw))
     bent = find_curved(raw)
-    lean = find_slanted(raw)
+    lean = find_slanted(raw, among)
     walls = meet(find_walls(raw, warn, lean.read), lean.walls)
     gaps = find_gaps(walls)
+    if among is not None:
+        among.append(glass_among_doors(raw, gaps))
+        if sum(among): warn.append(f'{sum(among)} window(s) are drawn on the layer of the walls or the doors. They were told apart by the lines along the middle of the wall, so check them.')
     windows = find_windows(raw, walls, gaps, warn)
     doors = find_doors(raw, walls, gaps, windows, warn)
     for o in windows + doors:                              # the wall runs on above doors and windows
@@ -1232,6 +1430,11 @@ def read(path, units=None, override=None, doc=None):
     if bent.lost > 1000:
         warn.append(f'About {bent.lost / 1000:.1f} m of curved wall lines have no second line beside them. They were left out.')
     whole = unary_union([firm] + [strip(w) for w in bent.walls])
+    house = without_site(whole, [box(*w.at) for w in windows] + [strip(w) for w in lean.windows + bent.windows], [Point(n.at) for n in raw.names])
+    if house:
+        warn.append('A wall without windows runs around the building, such as a garden wall. It was left out.')
+        near = house.buffer(5)
+        whole, walls = house, [w for w in walls if near.contains(box(*w[:4]))]
     tries = closed_shapes(whole)
     if tries:
         tries = closed_shapes(without_samples(whole, *pick_shape(tries))) or tries
@@ -1260,6 +1463,8 @@ def read(path, units=None, override=None, doc=None):
     bent.walls = [w for w in bent.walls if strip(w).intersection(inside).area > .5 * strip(w).area]
     for k in ('walls', 'doors', 'windows'):
         setattr(lean, k, [w for w in getattr(lean, k) if strip(w).intersection(inside).area > .5 * strip(w).area])
+    if not windows and not lean.windows:
+        warn.append('No windows were found. If the drawing has some, say which layer they are on.')
     solid = unary_union([box(*w[:4]) for w in kept] + [strip(w) for w in lean.walls + bent.walls])
     for o in lean.doors:                                   # does it open to the outside?
         m, n = ((o.line[0] + o.line[2]) / 2, (o.line[1] + o.line[3]) / 2), o.normal
