@@ -36,7 +36,7 @@ def main():
     ap.add_argument('--units', choices=list(dxf.UNITS), help='with --dxf: the unit it was drawn in, if it is guessed wrong')
     ap.add_argument('--layer', metavar='NAME=KIND', action='append', default=[], help='with --dxf or --pdf: what a layer or block holds: ' + ', '.join(dxf.KINDS) + '. Can be repeated')
     ap.add_argument('--bake', action='store_true', help='work out the realistic light in Blender')
-    ap.add_argument('--samples', type=int, default=256, help='bake quality: 64 is a quick look, 256 is normal')
+    ap.add_argument('--samples', type=int, default=256, help='bake quality: 64 is a quick look, 256 is normal. Walls, floors and ceilings take a quarter of it, furniture twice as many')
     ap.add_argument('--render', action='store_true', help='render perspective PNGs from room viewpoints')
     ap.add_argument('--panorama', action='store_true', help='render full 360 degree JPEGs and an offline viewer')
     ap.add_argument('--room', action='append', default=[], help='render only this room, repeat to select several')
