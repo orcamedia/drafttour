@@ -646,7 +646,7 @@ function rowOf(obj,wide,deep){
 function sceneObjects(live){
   const items=records().filter(o=>o.key==='items').map(({obj,x,y,w,h})=>{
     const turn=faces.indexOf(obj.face||'down');
-    return {angle:0,above_floor:hangAt(obj,w,h),...obj,id:undefined,finishes:undefined,...(Array.isArray(obj.model)?runFinish(obj):{cloth:clothOf(obj)}),...(obj.parametric?.fronts?{parametric:{...DATA.furnitureRules.look,...obj.parametric}}:{}),lampWatts:DATA.catalog[obj.model]?.lampWatts,past:typeof obj.model==='string'&&DATA.catalog[obj.model]?.past||undefined,lampAt:lampHeight(obj,w,h),...rowOf(obj,turn%2?h:w,turn%2?w:h),x:x+w/2,d:y+h/2,turn,w:turn%2?h:w,l:turn%2?w:h};
+    return {angle:0,above_floor:hangAt(obj,w,h),...obj,id:undefined,finishes:undefined,...(Array.isArray(obj.model)?runFinish(obj):{cloth:clothOf(obj)}),...(obj.parametric?.fronts?roundFinish(obj):{}),lampWatts:DATA.catalog[obj.model]?.lampWatts,past:typeof obj.model==='string'&&DATA.catalog[obj.model]?.past||undefined,lampAt:lampHeight(obj,w,h),...rowOf(obj,turn%2?h:w,turn%2?w:h),x:x+w/2,d:y+h/2,turn,w:turn%2?h:w,l:turn%2?w:h};
   });
   const designs=designsOf(plan.windows||[]);
   const windows=(plan.windows||[]).map(o=>{const at=flat(o);return at?{...o,at}:upright(o);})
