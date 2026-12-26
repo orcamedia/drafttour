@@ -45,9 +45,9 @@ function outsideParts(){
   return outsideSeen.data;
 }
 function forgetGarden(group){
-  group.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose();});
+  group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});
 }
-const groundPictures={};
+const groundPictures={};                                            // kept for as long as the page is open
 // low: without trees and what else would hide the rooms from above
 function gardenGroup(data,low){
   const seen=low?roomsSeen:gardenSeen, look=JSON.stringify([plan.finishes?.wall,all.palette]);
@@ -59,13 +59,14 @@ function gardenGroup(data,low){
     const d=mats[mat];
     if(!made[mat]){
       const finish=mat==='outerwall'&&data.walls;
-      made[mat]=new T.MeshStandardMaterial({...(finish?finishOptions(T,data.walls,paint):{color:d.c,roughness:d.r,map:d.t?groundPictures[d.t]?.clone()||(groundPictures[d.t]=groundPattern(T,d.t,8)).clone():null}),
-        side:d.two?T.DoubleSide:T.FrontSide,envMapIntensity:.4,...(d.clear?{transparent:true,opacity:d.clear,depthWrite:false}:{})});
+      made[mat]=new T.MeshStandardMaterial({...(finish?finishOptions(T,data.walls,paint):outsideLook(T,d,{photos:DATA.ground,sharp:8,done:paint,kept:groundPictures})),envMapIntensity:.4});
     }
     if(mat==='outerwall'&&made[mat].map) finishUV(T,geo);
+    if(d.under!==undefined) underWater(T,geo,d.under);
     const mesh=new T.Mesh(geo,made[mat]);
     mesh.castShadow=!d.clear&&!/^(ground|pool)/.test(mat);mesh.receiveShadow=!d.clear;mesh.userData={garden:true,part:name,level};
     group.add(mesh);
+    if(d.waves){const shine=new T.Mesh(geo,made.shine||=waterShine(T,groundPictures.ripples));shine.renderOrder=3;shine.userData=mesh.userData;group.add(shine);}
   }
   // The edge of the land, like the side of a scale model, so that nobody looks under the ground into a pool
   const deep=data.drop+Math.max(300,...data.pools.filter(p=>p.level===undefined).map(p=>p.depth[1]+250)), side=[];

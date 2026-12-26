@@ -725,6 +725,8 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
   one terrace, and it is up to 2000 mm deep, because it stands on the floor. It has no name of its own: the tour stops at the terrace.
 - `fence` is `timber`, a `wall`, `bars` or a `hedge` along the edge of the plot, with `gates` where you say.
 - `plants` are a `tree`, `pine`, `palm` or `shrub`, each with its own `height` if you like.
+- Grass, paving, decking, gravel and flowerbeds are drawn from photos, in the `color` you give them. A tour carries only the pictures that
+  its garden shows, 0.1 to 0.5 MB each. A pool is tiled, and its water is darker where it is deep.
 - Furniture in the garden goes in the `items` of the ground floor, as in the house, and stands on the ground there. The library has
   daybeds, loungers, a cabana and an outdoor shower.
 - A door leads into the garden when it is in an outer wall. The build tells you when no door does.
@@ -2611,6 +2613,7 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
   - `doors.py` works out sliding and folding doors, and doors in partitions; `editor/walk.js` and `editor/shape.js` have the same sums
   - `viewer/doors.js` opens and closes the leaves in the walkthrough
   - `outside.py` works out the roof, the garden and the pools, `siteplan.py` puts them on a sheet, and `viewer/outside.js` draws them in 3D.
+    `viewer/ground` has the photo textures, from [Poly Haven](https://polyhaven.com) (CC0). `ground.json` there names each one and who made it, and `tools/ground.py` makes them.
     `editor/garden.js` is their dialog. `editor/outsideshape.js` has the same sums as `outside.py`, with `editor/regions.js` for the shapes:
     change both together, `tests/test_outside.py` compares them. `editor/outsideview.js` shows them in the editor
   - `editor.py` puts the editor into one page, and `editor/` has its scripts. A new script file there is loaded by itself, after

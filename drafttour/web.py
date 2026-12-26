@@ -49,6 +49,19 @@ def whole(m):
                 extent=[min(q[0] for q in e), min(q[1] for q in e), max(q[2] for q in e), max(q[3] for q in e)], floors=[data(f, m.floors) for f in m.floors])
 
 
+def ground(kinds=None):
+    """The photo textures of the ground by kind, as outsideLook in viewer/outside.js takes them. They lie in viewer/ground, where tools/ground.py made them."""
+    folder = VIEWER / 'ground'
+    picture = lambda file: 'data:image/webp;base64,' + base64.b64encode(file.read_bytes()).decode()
+    return {kind: dict(size=q['size'], gain=q['gain'], map=picture(folder / f'{kind}.webp'), **({'bumps': picture(file)} if (file := folder / f'{kind}-bumps.webp').exists() else {}))
+            for kind, q in json.loads((folder / 'ground.json').read_text(encoding='utf-8')).items() if kinds is None or kind in kinds}
+
+
+def grounds(outside):
+    """The kinds of ground that a garden shows: only their pictures go into its tour."""
+    return {outside['ground']['type'], *(q['type'] for q in outside['areas']), *(['paving'] if outside['pools'] else []), *(['gravel'] if (outside['roof'] or {}).get('type') == 'flat' else [])}
+
+
 def data(m, floors=()):
     """One floor."""
     pose = lambda o: o.pose.data() if o.pose else None
@@ -187,7 +200,7 @@ def write(m, out, light=None, review=False):
     plan = json.dumps(whole(m), separators=(',', ':'))
     shapes = models.script(models.used(m.floors))
     version = hashlib.sha256(json.dumps([plan, words, shapes]).encode()).hexdigest()[:12]   # an approval belongs to exactly this plan, with its notes, the firm's name and the models
-    code = {'plan-data.js': f'const PLAN={plan};const REVIEW=' + (json.dumps(dict(version=version, **things(m))) if review else 'null') + ';',
+    code = {'plan-data.js': f'const PLAN={plan};const REVIEW=' + (json.dumps(dict(version=version, **things(m))) if review else 'null') + ';' + (f'const GROUND={json.dumps(ground(grounds(m.outside.data)))};' if getattr(m, 'outside', None) else ''),
             'light.js': light if light else 'const LIGHT=null;',
             'models.js': 'const MODELS=' + shapes + ';',
             **viewer_scripts()}

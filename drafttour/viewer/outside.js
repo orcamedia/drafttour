@@ -1,11 +1,13 @@
 // What lies around the building, from the data that drafttour/outside.py makes: roof, ground, pools, fence and plants, as plain geometry in metres.
 // Used by the tour (app.js) and by the 3D file (glb.js), so no page or renderer code in here. Returns a list of { name, mat, geo }: geo has
-// position, normal and uv, the last in metres along the surface, and level is the floor on which a pool stands that is not in the garden. mats says what each mat looks like: c colour, r rough, t pattern, clear see-through, two both sides.
+// position, normal and uv, the last in metres along the surface, and level is the floor on which a pool stands that is not in the garden. mats says what each mat looks like: c colour, r rough, t pattern, clear see-through, two both sides,
+// under the height of the water over it, which takes colour from what lies deep, waves the surface of water,
+// lies what lies flat under the open sky: the exposure of a tour is made for rooms, and would wash its colour out.
 function buildOutside(T, O) {
   const M = v => v / 1000, G = -M(O.drop), lots = new Map(), levels = new Map(), mats = {
     roof: { c: O.roof?.color || '#8f4f3c', r: O.roof?.type === 'flat' ? .95 : .8, t: O.roof?.type === 'flat' ? 'gravel' : 'rooftile' }, soffit: { c: O.roof?.under || '#f1ece2', r: .9, two: 1 },
     outerwall: { c: '#ede6d9', r: .95 }, step: { c: '#c9c2b4', r: .9 },
-    water: { c: '#4fb6c9', r: .06, clear: .62 }, coping: { c: '#e6dfd2', r: .8, t: 'paving' }, trunk: { c: '#7a5f45', r: 1 }, palmtrunk: { c: '#a08a6c', r: 1 },
+    water: { c: '#4fb6c9', r: .06, clear: .62 }, coping: { c: '#e6dfd2', r: .8, t: 'paving', lies: 1 }, trunk: { c: '#7a5f45', r: 1 }, palmtrunk: { c: '#a08a6c', r: 1 },
     leaves: { c: '#5d7f42', r: 1 }, needles: { c: '#3f6244', r: 1 }, fronds: { c: '#5f8a45', r: .9, two: 1 }, blooms0: { c: '#d9688a', r: .9 }, blooms1: { c: '#f0c04c', r: .9 }, blooms2: { c: '#f4f0e6', r: .9 }, blooms3: { c: '#8b6fc0', r: .9 }, blooms4: { c: '#d8573f', r: .9 }, pane: { c: '#5d7480', r: .08 }, sash: { c: '#3b3d3e', r: .5 } };
   const GROUND = { grass: 1, paving: .9, decking: .75, gravel: 1, concrete: .92, sand: 1, flowerbed: 1 };
   let seed = 5; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -53,12 +55,12 @@ function buildOutside(T, O) {
   for (const s of O.steps) { sheet('Ground', 'step', s.polys, null, G + M(s.height), 1); round('Ground', 'step', s.polys, G, G + M(s.height)); }
 
   // ---------- the ground
-  const cover = (type, color) => { const n = 'ground_' + type + color; mats[n] ||= { c: color, r: GROUND[type], t: type }; return n; };
+  const cover = (type, color) => { const n = 'ground_' + type + color; mats[n] ||= { c: color, r: GROUND[type], t: type, lies: 1 }; return n; };
   const base = cover(O.ground.type, O.ground.color); sheet('Ground', base, O.ground.polys, null, G, 1); round('Ground', base, [[O.plot]], G - .25, G);
   O.areas.forEach(a => { const lift = { paving: .02, concrete: .02, decking: .06, flowerbed: .04 }[a.type] || .008; sheet('Ground', cover(a.type, a.color), a.polys, null, G + lift, 1); round('Ground', cover(a.type, a.color), a.polys, G, G + lift); });
 
   // ---------- pools: the basin, water in it and stone around it
-  O.pools.forEach((p, i) => { const own = p.y !== undefined, G = own ? M(p.y) : -M(O.drop), Pools = own ? 'Pool on floor ' + (p.level + 1) : 'Pools', inside = 'pool' + i, [h, x, d] = p.plane, floor = ([a, b]) => G + M(h + x * a + d * b), wet = 'water' + i; mats[inside] = { c: '#' + new T.Color(p.color).lerp(new T.Color('#ffffff'), .12).getHexString(), r: .35, t: 'pooltile' }; mats[wet] = { ...mats.water, c: '#' + new T.Color(p.color).multiplyScalar(.62).getHexString() };
+  O.pools.forEach((p, i) => { const own = p.y !== undefined, G = own ? M(p.y) : -M(O.drop), Pools = own ? 'Pool on floor ' + (p.level + 1) : 'Pools', inside = 'pool' + i, [h, x, d] = p.plane, floor = ([a, b]) => G + M(h + x * a + d * b), wet = 'water' + i; mats[inside] = { c: '#' + new T.Color(p.color).lerp(new T.Color('#ffffff'), .12).getHexString(), r: .35, t: 'pooltile', under: G - .1 }; mats[wet] = { ...mats.water, waves: 1, c: '#' + new T.Color(p.color).multiplyScalar(.62).getHexString() };
     sheet(Pools, inside, p.water, p.plane, G, 1); round(Pools, inside, p.water, floor, G + .03, -1); if (own) { round(Pools, 'coping', p.side, M(p.stand), G + .03); levels.set(Pools, p.level); }
     sheet(Pools, wet, p.water, null, G - .1, 1); if (p.edge.length) { sheet(Pools, 'coping', p.edge, null, G + .03, 1); if (!own) round(Pools, 'coping', p.edge, G - .02, G + .03); } });
 
@@ -107,9 +109,41 @@ function groundPattern(T, kind, sharp) {
   else if (kind === 'paving') { dots(9000, 2, .12, .15); const w = n / 4, h = n / 4; for (let j = 0; j < 4; j++) for (let i = -1; i < 4; i++) { const x = i * w + (j % 2) * w / 2, t = rnd(); g.fillStyle = `rgba(${t < .5 ? '0,0,0' : '255,255,255'},${rnd() * .1})`; g.fillRect(x, j * h, w, h); g.strokeStyle = 'rgba(70,62,50,.5)'; g.lineWidth = 3; g.strokeRect(x, j * h, w, h); } }
   else if (kind === 'decking' || kind === 'planks') { const rows = kind === 'planks' ? 8 : 10, h = n / rows; for (let j = 0; j < rows; j++) { g.fillStyle = `rgba(70,35,10,${rnd() * .22})`; g.fillRect(0, j * h, n, h); for (let i = 0; i < 16; i++) { const y = (j + rnd()) * h; g.strokeStyle = `rgba(60,30,10,${rnd() * .2})`; g.lineWidth = 1; g.beginPath(); g.moveTo(0, y); g.lineTo(n, y); g.stroke(); } if (kind === 'decking') { g.fillStyle = 'rgba(25,14,6,.8)'; g.fillRect(0, j * h, n, 4); } } }
   else if (kind === 'rooftile') { const rows = 4, cols = 5, h = n / rows, w = n / cols; for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const x = i * w, t = g.createLinearGradient(x, 0, x + w, 0), k = .12 * rnd(); t.addColorStop(0, `rgba(0,0,0,${.42 + k})`); t.addColorStop(.28, `rgba(0,0,0,${.1 + k})`); t.addColorStop(.6, `rgba(255,255,255,${.12 - k * .5})`); t.addColorStop(1, `rgba(0,0,0,${.26 + k})`); g.fillStyle = t; g.fillRect(x, j * h, w, h); g.fillStyle = 'rgba(20,10,5,.55)'; g.fillRect(x, j * h + h - 7, w, 7); } }
-  else if (kind === 'pooltile') { for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { g.fillStyle = `rgba(0,40,60,${rnd() * .16})`; g.fillRect(i * n / 8, j * n / 8, n / 8, n / 8); g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 3; g.strokeRect(i * n / 8, j * n / 8, n / 8, n / 8); } }
+  else if (kind === 'pooltile') { const k = 24, w = n / k; for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) { const v = rnd(); g.fillStyle = v < .5 ? `rgba(0,45,75,${v * .5})` : `rgba(255,255,255,${(v - .5) * .8})`; g.fillRect(i * w, j * w, w, w); } g.strokeStyle = 'rgba(250,250,245,.75)'; g.lineWidth = 2; for (let i = 0; i < k; i++) { g.strokeRect(i * w, -4, w, n + 8); g.strokeRect(-4, i * w, n + 8, w); } }
   else dots(kind === 'gravel' ? 9000 : kind === 'flowerbed' ? 14000 : 22000, kind === 'gravel' ? 9 : kind === 'flowerbed' ? 5 : 2, kind === 'gravel' ? .4 : .22, kind === 'gravel' ? .4 : .14);
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / size, 1 / size); t.anisotropy = sharp; return t;
+}
+// What a mat is drawn with: the options of a material. photos: the textures of the ground by kind, { size, gain, map, bumps }. A plan gives the ground its colour,
+// and a texture only says how much lighter or darker each spot is. Without its photo a ground has the drawn pattern. plain: for a material that takes no light
+function outsideLook(T, d, { photos = {}, sharp = 1, done = () => {}, plain = false, kept = {} }) {
+  const photo = photos[d.t], laid = (src, colour, size) => kept[src] ||= (() => { const t = new T.TextureLoader().load(src, done); if (colour) t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / size, 1 / size); t.anisotropy = sharp; return t; })();
+  const o = { color: new T.Color(d.c).multiplyScalar((photo ? photo.gain : 1) * (plain || !d.lies ? 1 : .68)), map: photo ? laid(photo.map, true, photo.size) : d.t ? kept[d.t] ||= groundPattern(T, d.t, sharp) : null, side: d.two ? T.DoubleSide : T.FrontSide,
+    ...(d.clear && { transparent: true, opacity: d.waves ? .3 : d.clear, depthWrite: false }), ...(d.under !== undefined && { vertexColors: true }) };
+  if (plain) return o;
+  return { ...o, roughness: d.r, ...(photo?.bumps && { normalMap: laid(photo.bumps, false, photo.size) }), ...(d.waves && { normalMap: kept.ripples ||= waterPicture(T, 'ripples', sharp) }), ...(d.under !== undefined && { emissive: '#ffffff', emissiveIntensity: .3, emissiveMap: kept.shimmer ||= waterPicture(T, 'shimmer', sharp) }) };
+}
+// The mirror of the water: only what it reflects, laid over it, so that it is clear from above and a mirror from the side
+const waterShine = (T, ripples) => new T.MeshStandardMaterial({ color: 0, roughness: .04, envMapIntensity: .3, normalMap: ripples, normalScale: new T.Vector2(.25, .25), transparent: true, blending: T.AdditiveBlending, depthWrite: false });
+// Water takes the red out of what lies deep, and less of the green and blue. geo: gets its colours. level: the height of the water
+function underWater(T, geo, level) {
+  const p = geo.attributes.position, c = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) { const d = Math.max(0, level - p.getY(i)); [.62, .2, .1].forEach((k, j) => { c[i * 3 + j] = Math.exp(-k * d); }); }
+  geo.setAttribute('color', new T.BufferAttribute(c, 3));
+}
+// ripples: which way the surface of the water leans. shimmer: the net of light that small waves throw on the floor of a pool. Both repeat without a seam
+function waterPicture(T, what, sharp) {
+  const n = 256, size = what === 'ripples' ? 3 : 1.7, c = document.createElement('canvas'), g = c.getContext('2d'), q = g.createImageData(n, n); c.width = c.height = n;
+  let seed = 31; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  if (what === 'ripples') {
+    const waves = Array.from({ length: 26 }, () => { const k = 2 + rnd() * 9, a = rnd() * 7; return [Math.round(Math.cos(a) * k), Math.round(Math.sin(a) * k), rnd() * 7, .16 / Math.sqrt(k)]; });
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let u = 0, v = 0; for (const [a, b, s, h] of waves) { const w = Math.cos((a * x + b * y) / n * 2 * Math.PI + s) * h, l = Math.hypot(a, b) || 1; u += w * a / l; v += w * b / l; }
+      const l = Math.hypot(u, v, 1), i = (y * n + x) * 4; q.data[i] = 127.5 - u / l * 127.5; q.data[i + 1] = 127.5 + v / l * 127.5; q.data[i + 2] = 127.5 + 127.5 / l; q.data[i + 3] = 255; }
+  } else {
+    const spots = Array.from({ length: 26 }, () => [rnd() * n, rnd() * n]), gap = v => Math.min(Math.abs(v), n - Math.abs(v)), turn = 2 * Math.PI / n;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const X = x + 6 * Math.sin(y * turn * 3), Y = y + 6 * Math.sin(x * turn * 2 + 1); let a = 1e9, b = 1e9; for (const [u, v] of spots) { const l = Math.hypot(gap((X - u) % n), gap((Y - v) % n)); if (l < a) { b = a; a = l; } else if (l < b) b = l; }
+      const i = (y * n + x) * 4, e = 255 * Math.exp(-(b - a) / 5); q.data[i] = q.data[i + 1] = q.data[i + 2] = e; q.data[i + 3] = 255; }
+  }
+  g.putImageData(q, 0, 0); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / size, 1 / size); t.anisotropy = sharp; if (what !== 'ripples') t.colorSpace = T.SRGBColorSpace; return t;
 }
 const withinRing = (r, x, y) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [a, b] = r[i], [e, f] = r[j]; if (b > y !== f > y && x < (e - a) * (y - b) / (f - b) + a) c = !c; } return c; };
 // The outer faces of the walls of a floor get the finish of the outside: those that look out over the edge of the floor, or on a terrace. floor: as in the plan data

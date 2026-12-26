@@ -399,7 +399,14 @@ class EditorBrowser(unittest.TestCase):
             other = browser.new_page(viewport=dict(width=900, height=600)); other.on('pageerror', lambda e: errors.append(str(e))); other.goto(tour.as_uri())
             other.wait_for_function("window.__kit && !document.getElementById('say').textContent.includes('Loading')", timeout=30000)
             other.click('#mOut', timeout=30000); expect(other.locator('#mOut')).to_have_attribute('aria-pressed', 'true')
-            self.assertEqual(other.evaluate('__kit.tour()')['bad'], []); other.close()
+            self.assertEqual(other.evaluate('__kit.tour()')['bad'], [])
+            pool = next(p for p in m.outside.data['pools'] if p.get('level') is None); ring = Polygon(pool['water'][0][0]); spot = ring.representative_point()
+            under = other.evaluate('([x,d])=>__view.below(x,d)', [spot.x, spot.y])         # nothing lies between the water and the floor of the pool
+            h, x, d = pool['plane']; floor = -m.outside.data['drop'] / 1000 + (h + x * spot.x + d * spot.y) / 1000
+            wet = [y for name, y in under if name == 'Pools']
+            self.assertAlmostEqual(wet[-1], floor, places=2); self.assertLess(wet[-1], wet[0] - .3)
+            self.assertEqual([name for name, y in under if wet[-1] < y < wet[0] and name != 'Pools'], []); other.close()
+            self.assertEqual(set(page.evaluate('Object.keys(groundsOf(outsideForTour()))')), web.grounds(m.outside.data) & set(web.ground()))
 
             before = page.evaluate('yaml()')
             page.click('#openOutside'); page.click('#ouSave'); self.assertEqual(page.evaluate('yaml()'), before)

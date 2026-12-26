@@ -1,4 +1,6 @@
 """What lies around the building: the roof, the garden, the pools, and how the tour and the 3D file show them."""
+import base64
+import io
 import json
 import math
 import re
@@ -6,7 +8,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import numpy as np
 import yaml
+from PIL import Image
 from shapely import contains_xy
 from shapely.geometry import Point, Polygon, box
 from shapely.ops import unary_union
@@ -132,6 +136,30 @@ class Outside(unittest.TestCase):
         self.assertIsNone(m.outside)
         self.assertNotIn('outside', web.whole(m))
         self.assertIn('outside', web.whole(load()))
+
+    def test_the_ground_in_photos(self):
+        """A tour carries the pictures of the ground it shows and no others. A picture leaves the colour of the plan as it is, and is small."""
+        every = web.ground()
+        self.assertLessEqual(set(every), set(outside.GROUNDS))
+        for kind, q in every.items():
+            for name in ('map', 'bumps'):
+                if name not in q: continue
+                data = base64.b64decode(q[name].split(',')[1]); self.assertLess(len(data), 350_000, kind)
+                picture = np.asarray(Image.open(io.BytesIO(data)).convert('RGB'), float) / 255
+                if name == 'map':
+                    light = np.where(picture <= .04045, picture / 12.92, ((picture + .055) / 1.055) ** 2.4).mean((0, 1)) * q['gain']
+                    self.assertLess(abs(light - 1).max(), .06, kind)
+        said = json.loads((ROOT / 'drafttour/viewer/ground/ground.json').read_text(encoding='utf-8'))
+        for kind, q in said.items(): self.assertTrue(q['by'] and q['source'].startswith('https://') and q['licence'] == 'CC0', kind)
+        with tempfile.TemporaryDirectory() as folder:
+            def shown(m):
+                page = Path(folder) / 'tour.html'; web.write(m, page)
+                found = re.search(r'const GROUND=(\{.*?\});', page.read_text(encoding='utf-8'))
+                return set(json.loads(found[1])) if found else None
+            self.assertIsNone(shown(model.load(ROOT / 'projects/_starter/plan.yaml')))
+            self.assertEqual(shown(load()), {'grass', 'paving', 'decking', 'flowerbed'})
+            self.assertEqual(shown(load(areas=None, pools=None, ground='sand', roof=dict(type='flat'))), {'gravel'})
+            self.assertEqual(shown(load(areas=None, pools=None, ground='concrete')), set())
 
     def test_3d_file(self):
         with tempfile.TemporaryDirectory() as folder:
