@@ -1,6 +1,6 @@
 # Make Cycles, the renderer of Blender, as a small program of its own. Usage: windows/cycles.ps1 [folder]     (dist\cycles without one)
 # What mac/cycles.sh does, for 64-bit Windows, and with the same changes to Cycles, from mac/cycles. It draws on the processor.
-# Needs PowerShell 7, Visual Studio 2022 with C++, CMake, Ninja and Git LFS, 400 MB of downloads and some minutes.
+# Needs PowerShell 7, Visual Studio 2022 or newer with its C++ tools 14.44, CMake, Ninja and Git LFS, 400 MB of downloads and some minutes.
 # Cycles has the Apache 2.0 licence. The rest of Blender is GPL, so the last step makes sure that no file of it was used.
 # It works in a new temporary folder and deletes nothing.
 param([string]$Out = 'dist\cycles')
@@ -71,9 +71,10 @@ Pop-Location
 Write-Host ('  {0:N0} MB' -f ($left / 1MB))
 
 Write-Host 'Program'
-$vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -version '[17,18)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-if (-not $vs) { throw 'Install Visual Studio 2022 with C++' }
-cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set" | ForEach-Object { if ($_ -match '^([^=]+)=(.*)$') { Set-Item "env:$($Matches[1])" $Matches[2] } }
+$vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -version '[17,' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+if (-not $vs) { throw 'Install Visual Studio 2022 or newer with C++' }
+cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" -vcvars_ver=14.44 >nul && set" | ForEach-Object { if ($_ -match '^([^=]+)=(.*)$') { Set-Item "env:$($Matches[1])" $Matches[2] } }
+if ("$env:VCToolsVersion" -notlike '14.44*') { throw 'Add the C++ tools 14.44 to Visual Studio. The libraries were made with those.' }
 $off = 'CYCLES_STANDALONE_GUI', 'CYCLES_OSL', 'CYCLES_PATH_GUIDING', 'CYCLES_HYDRA_RENDER_DELEGATE', 'CYCLES_DEVICE_CUDA', 'CYCLES_DEVICE_OPTIX', 'CYCLES_DEVICE_HIP', 'CYCLES_DEVICE_HIPRT', 'CYCLES_DEVICE_ONEAPI',
     'OPENVDB', 'NANOVDB', 'USD', 'MATERIALX', 'PYTHON', 'ALEMBIC', 'JOLT', 'AUDASPACE', 'BLENDER_THUMBNAILER', 'CODEC_FFMPEG', 'CODEC_SNDFILE', 'WASAPI', 'DRACO', 'FFTW3', 'GMP', 'HARFBUZZ', 'FRIBIDI', 'HARU', 'INPUT_NDOF', 'INPUT_IME',
     'KTX', 'LIBMV', 'MANIFOLD', 'MESHOPTIMIZER', 'OPENAL', 'OPENTIMELINEIO', 'POTRACE', 'RUBBERBAND', 'XR_OPENXR', 'VULKAN_BACKEND', 'WINDOWS_BUNDLE_CRT', 'TBB_MALLOC_PROXY' | ForEach-Object { "-DWITH_$_=OFF" }
@@ -96,7 +97,7 @@ $program = Get-ChildItem "$work\build" -Recurse -Filter cycles.exe | Select-Obje
 Copy-Item $program.FullName $Out
 $dlls = @{}
 Get-ChildItem $libs -Recurse -Filter *.dll | Where-Object { $_.Length -gt 1000 } | ForEach-Object { $dlls[$_.Name] = $_.FullName }
-Get-ChildItem "$env:VCToolsRedistDir\x64\Microsoft.VC*.CRT" -Filter *.dll | ForEach-Object { $dlls[$_.Name] = $_.FullName }      # the C++ parts of Windows that not every PC has
+Get-ChildItem "$vs\VC\Redist\MSVC\14.*\x64\Microsoft.VC*.CRT" -Recurse -Filter *.dll | Sort-Object { [version]$_.VersionInfo.FileVersionRaw } | ForEach-Object { $dlls[$_.Name] = $_.FullName }      # the C++ parts of Windows that not every PC has
 function Take($file) {                                       # the libraries a program asks for, and those that these ask for
     foreach ($line in dumpbin /nologo /dependents $file) {
         $name = $line.Trim()
