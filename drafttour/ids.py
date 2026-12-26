@@ -18,7 +18,8 @@ VERSIONS = {
     5: 'ids for stairs, ceiling lights, floors and pools',
     6: 'ids for lifts, columns, window surrounds, cladding, railings, wall finishes, services, dimensions and notes, and in the garden for areas, plants and gates',
     7: 'dormers and windows in a sloped roof, with ids, and pools that stand on a floor',
-    8: 'realistic plants in the garden',
+    8: 'the beam of lamps',
+    9: 'realistic plants in the garden',
 }
 SCHEMA = max(VERSIONS)
 NAMES = dict(walls='wall', doors='door', windows='window', partitions='partition', items='item', rooms='room', stairs='stair', fittings='fitting', lifts='lift', columns='column', hoods='hood', cladding='cladding',

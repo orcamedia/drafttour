@@ -1,7 +1,8 @@
 """Room pictures and 360° panoramas of the tour's model.
 
-Blender draws them when it is installed: its renderer, Cycles, gives the quality of a photo in seconds. Without Blender the
-small renderer in trace.cpp does, which needs a compiler only. Both get the same scene, the same light and the same cameras.
+Blender draws them when it is installed: its renderer, Cycles, gives the quality of a photo in seconds. Without Blender, Cycles
+alone draws the same pictures where it is there: in the app for Macs with Apple silicon (cycles.py). Otherwise the small renderer in
+trace.cpp does, which needs a compiler only. All get the same scene, the same light and the same cameras.
 """
 import base64
 import io
@@ -21,10 +22,10 @@ from shapely.geometry import Polygon
 
 from .. import bake, jobs, models, web
 from ..model import LIGHT_DEFAULTS
-from . import looks, view
+from . import cycles, looks, view
 
 HERE = Path(__file__).resolve().parent
-PHOTO, QUICK = 'photo', 'quick'                            # drawn by Blender, or by the renderer that comes along
+PHOTO, QUICK = 'photo', 'quick'                            # drawn by Cycles, with or without Blender, or by the small renderer
 HOUSE = 'House from outside'                               # its pictures: from the garden, and from above
 SAMPLES = {PHOTO: 128, QUICK: 16}                          # rays for each pixel when none are asked for
 
@@ -166,7 +167,8 @@ def write_job(folder, m):
             side = np.cross(direction, lamp['ax'])
             side /= np.linalg.norm(side)
             power = np.array(lamp['c']) * lamp['e'] * settings['lamps'] / math.pi**2
-            row(*lamp['p'], *np.cross(side, direction)*lamp['w'], *side*lamp['l'], *direction, *power)
+            half = lamp.get('spread', math.pi)/2           # a cone fades to nothing at this angle. The lamp gives as much light as without one
+            row(*lamp['p'], *np.cross(side, direction)*lamp['w'], *side*lamp['l'], *direction, *power, *((math.tan(half), 1/(math.tan(half) - half)) if half < 1.57 else (0, 0)))
 
 
 def write_photo(folder, m, shots, samples):
@@ -196,7 +198,7 @@ def write_photo(folder, m, shots, samples):
             if said.get(key):
                 maps[name] = kept(said[key], lambda key=key: _opened(said[key], 'RGB'))
     (folder/'photo.json').write_text(json.dumps(dict(
-        materials=materials, lights=lights, sun=list(m.sun), lighting={k: float(v) for k, v in settings.items()}, samples=samples,
+        materials=materials, lights=lights, sun=list(m.sun), lighting={k: float(settings[k]) for k in LIGHT_DEFAULTS}, samples=samples,
         shots=[dict(file=f'shot-{i}.png', pano=s['pano'], position=s['position'], direction=s['direction'], lens=s['lens'], shift=s['shift'], lift=.6 if 'bright' in s else 0, width=s['width'], height=s['height'])
                for i, s in enumerate(shots)])), encoding='utf-8')
 
@@ -258,23 +260,34 @@ def tools():
 def blender():
     """(Blender, Node) when both are there for pictures of photo quality, or None."""
     try:
-        return bake.program('blender', 'BLENDER', *bake.BLENDER), bake.program('node', 'NODE', *bake.NODE)
+        found = bake.program('blender', 'BLENDER', *bake.BLENDER), bake.program('node', 'NODE', *bake.NODE)
+    except bake.BakeError:
+        return None
+    return found if shutil.which(found[0]) else None       # BLENDER can name one that is no longer there
+
+
+def photographer():
+    """(what draws pictures of photo quality, Node, whether it is Cycles without Blender), or None. Blender goes first."""
+    if found := blender():
+        return *found, False
+    try:
+        return (cycles.program(), bake.program('node', 'NODE', *bake.NODE), True) if cycles.program() else None
     except bake.BakeError:
         return None
 
 
 def engine_for(asked=None):
-    """Which renderer draws: the one asked for, or Blender when it is installed."""
+    """Which renderer draws: the one asked for, or the best this computer has."""
     if asked not in (None, PHOTO, QUICK):
         raise RenderError(f'Unknown renderer {asked!r}. Use {PHOTO} or {QUICK}.')
-    if asked == PHOTO and not blender():
+    if asked == PHOTO and not photographer():
         raise RenderError('Pictures of photo quality need Blender 5, which is free, and Node.js. Install Blender from blender.org, then try again.')
-    return asked or (PHOTO if blender() else QUICK)
+    return asked or (PHOTO if photographer() else QUICK)
 
 
 def missing():
     """What has to be installed before rooms can be rendered, or ''."""
-    if blender():
+    if photographer():
         return ''
     compiler, node = tools()
     if not node:
@@ -294,16 +307,16 @@ def run(m, out, rooms=(), still=True, panorama=False, width=1280, samples=None, 
     shots = cameras(m, rooms, still, panorama, width, samples or SAMPLES[by])
     samples = samples or SAMPLES[by]
     if by == QUICK and samples > 512:
-        raise RenderError('Without Blender, use 1 to 512 samples.')
+        raise RenderError('The small renderer takes 1 to 512 samples.')
     compiler, node = tools()
     if by == PHOTO:
-        program, node = blender()
+        program, node, alone = photographer()
     elif not (compiler or tracer()) or not node:
         raise RenderError('Rendering requires Node.js and a C++17 compiler. Set NODE and CXX to their executable paths.')
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
-        def invoke(*args, line=None):
-            code, said, errors = job.run(args, line, folder)
+        def invoke(*args, line=None, env=None):
+            code, said, errors = job.run(args, line, folder, env)
             if code:
                 raise RenderError(f'{Path(args[0]).name} exited with {code}. {(errors or said)[-1000:]}')
             return said
@@ -322,14 +335,19 @@ def run(m, out, rooms=(), still=True, panorama=False, width=1280, samples=None, 
                     at[0] = int(text.split()[2])
                     job.stretch(.04 + .96*at[0]/len(shots), .04 + .96*(at[0]+1)/len(shots))
                     job.at(0, title(at[0], shots[at[0]]))
+                elif text == 'PHOTO compiling':            # only Cycles alone says this, and only once on a computer
+                    job.at(0, 'Preparing the graphics chip. Only the first pictures wait for this, about half a minute')
                 elif text == 'PHOTO exposed':
-                    job.at(.1)
+                    job.at(.1, title(at[0], shots[at[0]]))
                 elif found := re.search(r'Sample (\d+)/(\d+)', text):
                     job.at(.1 + .87*int(found[1])/int(found[2]))
-            said = invoke(program, '-b', '--factory-startup', '--python-exit-code', '1', '-P', HERE/'blender_render.py', '--', folder, line=line)
-            if 'PHOTO done' not in said:
-                raise RenderError('Blender stopped before the pictures were made. ' + said[-1000:])
-            if 'PHOTO device CPU' in said: print('  no graphics chip found for Blender, so the pictures were made on the processor')
+            if alone:
+                draw(folder, program, invoke, line)
+            else:
+                said = invoke(program, '-b', '--factory-startup', '--python-exit-code', '1', '-P', HERE/'blender_render.py', '--', folder, line=line)
+                if 'PHOTO done' not in said:
+                    raise RenderError('Blender stopped before the pictures were made. ' + said[-1000:])
+                if 'PHOTO device CPU' in said: print('  no graphics chip found for Blender, so the pictures were made on the processor')
             for i, shot in enumerate(shots):
                 with Image.open(folder/f'shot-{i}.png') as image:
                     image = image.convert('RGB')
@@ -359,6 +377,40 @@ def run(m, out, rooms=(), still=True, panorama=False, width=1280, samples=None, 
         for shot in shots: shot['engine'] = by
         gallery(m.name, out, shots)
     return shots
+
+
+def draw(folder, program, invoke, line):
+    """What blender_render.py does, with Cycles alone: every picture of photo.json, after a small one that shows how bright it has to be."""
+    job = json.loads((folder/'photo.json').read_text(encoding='utf-8'))
+    chip = 'METAL' if 'METAL' in invoke(program, '--list-devices') else 'CPU'
+    if chip == 'CPU': print('  no graphics chip found for Cycles, so the pictures were made on the processor')
+    cycles.write_scene(folder, job)
+    kept = os.getenv('XDG_CACHE_HOME') or Path.home()/'Library/Caches/DraftTour'         # what it compiles for the graphics chip on its first use, about half a minute
+    for i, shot in enumerate(job['shots']):
+        line(f'PHOTO shot {i}')
+        lift = cycles.write_view(folder/'view.xml', shot)
+
+        def light(width, samples, line=None):
+            height = round(shot['height']*width/shot['width'])
+            invoke(program, '--device', chip, '--background', '--samples', str(samples), '--width', str(width), '--height', str(height), '--lift', f'{lift:.6f}', '--output', folder/'light.raw', folder/'view.xml',
+                   line=line, env=dict(XDG_CACHE_HOME=str(kept)))
+            try:
+                return cycles.read(folder/'light.raw', width, height)
+            except (OSError, ValueError):
+                raise RenderError('Cycles stopped before the pictures were made.') from None
+        width, samples = cycles.SMALL
+        small = lambda: light(min(width, shot['width']), samples, lambda text: line('PHOTO compiling') if 'kernels loaded' in text else None)
+        try:
+            first = small()
+        except RenderError:
+            if chip == 'CPU': raise
+            chip = 'CPU'                                   # a graphics chip that is listed and cannot draw, as in a virtual Mac
+            print('  the graphics chip could not draw, so the pictures were made on the processor')
+            first = small()
+        gain = cycles.exposure(first) * 2**shot['lift'] * job['lighting']['exposure']
+        line('PHOTO exposed')
+        pixels = cycles.film(light(shot['width'], job['samples'], line) * gain)
+        Image.fromarray((pixels*255 + .5).astype('u1')).save(folder/shot['file'], compress_level=1)
 
 
 def gallery(name, folder, shots):

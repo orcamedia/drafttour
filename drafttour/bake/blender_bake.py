@@ -177,7 +177,7 @@ mesh('ground', np.array([(-k, -k, low), (k, -k, low), (k, k, low), (-k, k, low)]
 # ---------- light: warm lamps, sky, low sun from the front left
 lighting = plan['lighting']
 for n, l in enumerate(S['lights']):
-    d = bpy.data.lights.new(f'lamp{n}', 'AREA'); d.shape = 'RECTANGLE'; d.size, d.size_y = l['w'], l['l']; d.energy = l['e'] * lighting['lamps']; d.color = l['c']
+    d = bpy.data.lights.new(f'lamp{n}', 'AREA'); d.shape = 'RECTANGLE'; d.size, d.size_y = l['w'], l['l']; d.energy = l['e'] * lighting['lamps']; d.color = l['c']; d.spread = l.get('spread', np.pi)
     ob = bpy.data.objects.new(d.name, d); sc.collection.objects.link(ob)
     z = -Vector(W(np.array(l['dir']))).normalized(); x = Vector(W(np.array(l['ax']))); x = (x - z * x.dot(z)).normalized(); y = z.cross(x)
     ob.matrix_world = Matrix.Translation(W(np.array(l['p']))) @ Matrix((x, y, z)).transposed().to_4x4()

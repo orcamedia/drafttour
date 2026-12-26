@@ -84,7 +84,7 @@ class StudioTests(unittest.TestCase):
             (out/'gallery.html').write_text('gallery', encoding='utf-8')
             return [1, 2]
         with patch('drafttour.studio.render.run', side_effect=make_gallery) as run, patch('drafttour.studio.render.missing', return_value=''), \
-                patch('drafttour.studio.render.blender', return_value=None):       # as on a computer without Blender. With it, each quality has more rays: see test_render
+                patch('drafttour.studio.render.photographer', return_value=None):       # as on a computer without Blender or Cycles. With them, each quality has more rays: see test_render
             self.assertEqual(self.request('/render', json.dumps(job), Origin='https://example.com')[0], 403)
             self.assertEqual(self.request('/render', json.dumps(dict(job, quality='bad')))[0], 400)
             self.assertEqual(self.request('/render', json.dumps(dict(job, room='Attic')))[0], 400)
@@ -101,7 +101,7 @@ class StudioTests(unittest.TestCase):
             (out/'gallery.html').write_text('gallery', encoding='utf-8')
             return [1]
         for quality in ('draft', 'standard', 'high'):
-            with patch('drafttour.studio.render.run', side_effect=by_blender), patch('drafttour.studio.render.missing', return_value=''), patch('drafttour.studio.render.blender', return_value=('blender', 'node')):
+            with patch('drafttour.studio.render.run', side_effect=by_blender), patch('drafttour.studio.render.missing', return_value=''), patch('drafttour.studio.render.photographer', return_value=('blender', 'node', False)):
                 self.assertEqual(self.request('/render', json.dumps(dict(job, quality=quality)))[0], 200)
                 self.desk.jobs.thread.join(10)
         self.assertEqual(rays, [(640, 32), (1280, 128), (2048, 256)])

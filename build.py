@@ -41,8 +41,8 @@ def main():
     ap.add_argument('--panorama', action='store_true', help='render full 360 degree JPEGs and an offline viewer')
     ap.add_argument('--room', action='append', default=[], help='render only this room, repeat to select several')
     ap.add_argument('--render-width', type=int, default=1280, help='even image width in pixels, 160 to 4096')
-    ap.add_argument('--render-samples', type=int, help='rays per pixel for room images. Blender: 128 unless given, up to 4096. Without it: 16, up to 512')
-    ap.add_argument('--render-with', choices=['photo', 'quick'], help='photo: Blender draws the room images, the usual choice when it is installed. quick: the renderer that comes along')
+    ap.add_argument('--render-samples', type=int, help='rays per pixel for room images. photo: 128 unless given, up to 4096. quick: 16, up to 512')
+    ap.add_argument('--render-with', choices=['photo', 'quick'], help='photo: Blender draws the room images, or its renderer Cycles alone where that is there. The usual choice. quick: the small renderer')
     ap.add_argument('--glb', action='store_true', help='also write the finished 3D model as one GLB file, which Blender, SketchUp and other 3D programs open')
     ap.add_argument('--check', action='store_true', help='open the finished tour and test every room, the walk and the phone layout')
     ap.add_argument('--edit', action='store_true', help='generate an offline visual editor beside the tour')
@@ -168,7 +168,7 @@ def main():
             sys.exit(f'Render failed: {error}')
         print(f'  {len(shots)} room images: {out / "renders/gallery.html"}')
         if shots[0]['engine'] == render.QUICK and not a.render_with:
-            print('  made by the renderer that comes along. With Blender 5 installed, which is free, they have the quality of a photo')
+            print('  made by the small renderer. With Blender 5 installed, which is free, they have the quality of a photo')
     if a.edit:
         from drafttour import editor
         editor.write(m, out / 'editor.html', profile=profile)

@@ -55,6 +55,7 @@ def write(m, out, studio=None, home=None, profile=None):
     data['wallLights'] = dict(usual=walllights.USUAL, metals=walllights.METALS, shines=walllights.SHINES, tones=walllights.TONES, limits=walllights.LIMITS, gap=walllights.GAP, place=walllights.PLACE)
     data['basics'] = dict(heights=basics.HEIGHTS, headboard=basics.HEADBOARD, chairs=basics.CHAIRS, seats=basics.SEATS)
     data['ceilingLights'] = lights.STYLES
+    data['beams'], data['aimed'] = lights.BEAMS, lights.AIMED
     data['outsideRules'] = dict(roofs=outside.ROOFS, grounds=outside.GROUNDS, forms=outside.FORMS, fences=outside.FENCES, dormers=outside.DORMERS, plants=outside.PLANTS, planting=outside.PLANTING, spread=outside.SPREAD, margin=outside.MARGIN, limits=outside.LIMITS, walls=outside.WALLS)
     data['ground'] = web.ground()
     data['floorKeys'] = model.KEYS['floor'].split()

@@ -112,6 +112,10 @@ class EditorBrowser(unittest.TestCase):
             made = page.evaluate('tourData().floors[0].items.at(-1)')
             self.assertEqual((made['above_floor'], made['tone'], made['height']), (1250, 'warm', 900))
             self.assertTrue(made['svg'].startswith('M-30 '))
+            page.select_option('#wl-beam', 'narrow')
+            self.assertEqual((page.evaluate('plan.items.at(-1).beam'), page.evaluate('tourData().floors[0].items.at(-1).beam')), ('narrow', 'narrow'))
+            page.select_option('#wl-beam', 'even')
+            self.assertNotIn('beam', page.evaluate('plan.items.at(-1)'))
             page.select_option('#wl-metal', 'brass')                 # the usual value is left out again
             self.assertNotIn('metal', page.evaluate('plan.items.at(-1)'))
             page.click('#rotate')

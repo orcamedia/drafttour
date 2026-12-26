@@ -4,6 +4,8 @@ from shapely.geometry import Point
 from . import models
 
 STYLES = dict(downlights='Downlights', tracks='Tracks', cove='Glow along the walls', none='None')      # lighting: {ceiling: ...}
+BEAMS = 'even', 'narrow', 'medium', 'wide'                 # how far the light of a lamp spreads: evenly to all sides, or a cone. viewer/scene.js has the angles
+AIMED = 'downlight', 'track'                               # the ceiling lights that can have a cone. Wall lights can too
 NEAR = 500                                                 # mm between a downlight and a lamp that hangs beside it
 INSET = 40                                                 # mm from a wall to the strip of light along it
 

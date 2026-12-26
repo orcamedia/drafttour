@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 START = ROOT / 'projects/_starter/plan.yaml'
 SCENE = ROOT / 'drafttour/viewer/scene.js'
 NODE = shutil.which('node') or next((p for p in bake.NODE if Path(p).exists()), None)
-MARKS = dict(desk=True, frame=True, locker=False, rack=False, hung=False, beam=True, bends=False)     # True: the key takes the line break after it out too
+MARKS = dict(desk=True, frame=True, locker=False, rack=False, hung=False, beam=True, bends=False, cone=False)     # True: the key takes the line break after it out too
 DESK = dict(type='desk', at=[1000, 1000, 2200, 1530])      # faces down the page: the person looks up it, with x to the right
 LINE = [400, 1000, 4700, 1000]
 
@@ -208,7 +208,7 @@ class FitOut(unittest.TestCase):
                     track=self.hung(dict(type='track', line=LINE)), ducts=self.hung(duct, dict(type='duct', line=[2900, 1000, 2900, 3000]), dict(type='aircon', at=[2200, 4300], drop=60)))
         new = dict(drawers=self.load(dict(DESK, drawers='left')), dark=self.load(dict(DESK, lamp=False)), frame=model.parse(dict(self.raw, palette=dict(frame='#7a5c3e')), START),
                    locker=self.load(dict(type='locker', at=[1000, 1000, 3400, 1435])), tall=self.load(dict(rack, height=2438)), hung=self.hung(dict(type='track', line=LINE, drop=315)),
-                   can=self.hung(dict(type='downlight', at=[2000, 2000], surface=90)), beam=self.hung(dict(type='beam', line=LINE)),
+                   can=self.hung(dict(type='downlight', at=[2000, 2000], surface=90)), beam=self.hung(dict(type='beam', line=LINE)), cone=self.hung(dict(type='downlight', at=[2000, 2000], beam='narrow')),
                    corner=self.hung(duct, dict(type='duct', line=[2400, 1000, 2400, 3000])))
         with tempfile.TemporaryDirectory() as folder, patch.object(bake, 'run', simulate):
             before = Path(folder) / 'before/bake'

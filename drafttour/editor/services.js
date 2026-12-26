@@ -14,6 +14,7 @@ const exposedSizes=(type,form)=>type==='floating'?{width:DATA.exposed[type][3],d
   type==='led_ceiling'?{...(form!=='panel'&&{width:DATA.led.width}),drop:DATA.led.drop,form:form||'border'}:{};
 const isArea=type=>type==='panel'||type==='led_ceiling'; // drawn from corner to corner
 const lightWords={border:'Lowered border',panel:'Lowered panel',up:'Up',down:'Down',both:'Up and down',warm:'Warm',neutral:'Neutral',cool:'Cool'};
+const beamWords={even:'Even, to all sides',narrow:'Narrow cone, 24°',medium:'Medium cone, 40°',wide:'Wide cone, 60°'};
 // What a point on a wall can have besides its place. With a height it is on the drawing of the kitchen wall behind it.
 const pointWords={height:'Height above floor',count:'Side by side',amps:'Amps'};
 let serviceTool=null;
@@ -109,6 +110,10 @@ function syncService(o){
   $('selection').textContent=serviceTypes[o.obj.type][0]+' · mm';
   o.coords.forEach((n,i)=>$('svc'+i).value=n);
 }
+// How wide the light of a lamp spreads. none: what the first choice says when the lamp may leave it open
+function beamField(id,now,none){
+  return '<label>Beam<select id="'+id+'">'+(none?'<option value="">'+none+'</option>':'')+DATA.beams.map(k=>'<option value="'+k+'"'+(k===(now||(none?'':'even'))?' selected':'')+'>'+beamWords[k]+'</option>').join('')+'</select></label>';
+}
 function serviceFields(o){
   const pendant=o.obj.type==='pendant', sized=o.obj.type in DATA.exposed, led=o.obj.type==='led_ceiling', floats=o.obj.type==='floating', air=o.obj.type==='aircon', hangs=air||o.obj.type==='track', can=o.obj.type==='downlight';
   const own=Object.keys(DATA.wallPoints).filter(k=>DATA.wallPoints[k][2].includes(o.obj.type));
@@ -123,6 +128,7 @@ function serviceFields(o){
       number(air?'Drop (empty: in the ceiling)':hangs?'Drop on wires (empty: on the ceiling)':'Drop below the ceiling','svcDrop',o.obj.drop??(hangs?'':exposedSizes(o.obj.type).drop))+'</div>':'')+
     (led?pick('svcForm','Shape',DATA.led.forms,o.obj.form)+'<div class="serviceGrid">'+(o.obj.form==='panel'?'':number('Border width','svcWidth',o.obj.width??DATA.led.width))+number('Drop below the ceiling','svcDrop',o.obj.drop??DATA.led.drop)+'</div>':'')+
     (floats?pick('svcShine','Light shines',DATA.led.shines,o.obj.shine):'')+(led||floats?pick('svcTone','Light color',DATA.led.tones,o.obj.tone):'')+
+    (DATA.aimed.includes(o.obj.type)?beamField('svcBeam',o.obj.beam,'As the whole plan'):'')+
     (o.obj.type==='switch'?switchFields(o.obj):o.key==='fittings'&&isLamp(o.obj.type)?lampSwitchField(o.obj):'')+
     (o.obj.type==='track'?'<label class="magnet"><input type="checkbox" id="svcFlipped"'+(o.obj.flipped?' checked':'')+'>Spots on the other side of their lights</label>':'')+
     (can?number('Height of its can (empty: set into the ceiling)','svcSurface',o.obj.surface??''):'')+
@@ -138,6 +144,7 @@ function serviceFields(o){
     $('svcLabel').value=o.obj.label||'';
     $('svcLabel').onchange=()=>update({label:$('svcLabel').value.trim()});
   }
+  if(DATA.aimed.includes(o.obj.type))$('svcBeam').onchange=()=>{const {beam,...rest}=o.obj,v=$('svcBeam').value;edit(()=>{serviceList(o.key)[o.i]=v?{...rest,beam:v}:rest;});};
   if(o.obj.type==='switch')wireSwitch(o);
   if(o.key==='fittings'&&isLamp(o.obj.type))wireLampSwitch('fittings',o.i);
   if(o.obj.type==='track') $('svcFlipped').onchange=e=>{const {flipped,...rest}=o.obj;edit(()=>{serviceList(o.key)[o.i]=e.target.checked?{...rest,flipped:true}:rest;});};

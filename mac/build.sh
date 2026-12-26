@@ -7,6 +7,7 @@
 # NOTARY_PROFILE=drafttour also sends the disk image to Apple to be checked, so that a downloaded copy opens without a warning.
 # Make that profile once: xcrun notarytool store-credentials drafttour
 # VERSION=2026.12.25 names the version. Without it, it is today's date.
+# On Apple silicon the app gets Cycles as well, which draws the room pictures. mac/cycles.sh makes it the first time, in dist/cycles.
 # It works in a new temporary folder and deletes nothing: only what the app needs is copied into it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -24,6 +25,12 @@ if [[ -n "${NOTARY_PROFILE:-}" && "$sign_as" == - ]]; then echo "Apple only chec
 export MACOSX_DEPLOYMENT_TARGET=14.0
 version=${VERSION:-$(date +%Y.%-m.%-d)}
 if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "VERSION must be three numbers, such as 2026.12.25"; exit 1; fi
+if [[ "$arch" == arm64 ]]; then
+  if [[ ! -e dist/cycles ]]; then mac/cycles.sh; fi
+  if [[ "$(cat dist/cycles/made-from 2>/dev/null)" != "$(cat mac/cycles.sh mac/cycles/* | shasum -a 256 | cut -d' ' -f1)" ]]; then
+    echo "dist/cycles was made by another version of mac/cycles.sh. Move it away, and it is made again."; exit 1
+  fi
+fi
 work=$(mktemp -d)
 app="$work/image/DraftTour.app"
 inside="$app/Contents/Resources"
@@ -45,6 +52,7 @@ echo "Program"                                             # only files in git, 
 git ls-files -z build.py LICENSE drafttour projects/_starter projects/lagoon-apartment projects/reef-house |
   rsync -a --from0 --files-from=- ./ "$inside/program/"
 clang++ -arch "$arch" -O3 -std=c++17 -pthread drafttour/render/trace.cpp -o "$inside/trace"
+if [[ "$arch" == arm64 ]]; then cp -R dist/cycles "$inside/cycles"; fi
 py="$inside/python/bin/python3.13"
 "$py" -m compileall -q --invalidation-mode unchecked-hash "$lib" "$inside/program" >/dev/null || true
 # The models of the collections are not in git. The app gets them inside it, so it never has to download one.

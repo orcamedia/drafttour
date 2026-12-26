@@ -222,7 +222,7 @@ class RoomViews(unittest.TestCase):
                 flat(dict(camera=camera))
 
     def test_which_renderer(self):
-        with patch.object(render, 'blender', return_value=None):
+        with patch.object(render, 'photographer', return_value=None):
             self.assertEqual(render.engine_for(), render.QUICK)
             self.assertEqual(render.engine_for(render.QUICK), render.QUICK)
             with self.assertRaisesRegex(render.RenderError, 'need Blender 5'):
@@ -233,8 +233,8 @@ class RoomViews(unittest.TestCase):
             self.assertEqual(render.missing(), '')                      # Blender needs no compiler
             with self.assertRaisesRegex(render.RenderError, 'Unknown renderer'):
                 render.engine_for('best')
-        with patch.object(render, 'blender', return_value=None), patch.object(render, 'tools', return_value=('c++', 'node')), patch.object(render.jobs.Job, 'run', return_value=(1, '', 'stop here')):
-            with self.assertRaisesRegex(render.RenderError, 'Without Blender, use 1 to 512 samples'):
+        with patch.object(render, 'photographer', return_value=None), patch.object(render, 'tools', return_value=('c++', 'node')), patch.object(render.jobs.Job, 'run', return_value=(1, '', 'stop here')):
+            with self.assertRaisesRegex(render.RenderError, 'The small renderer takes 1 to 512 samples'):
                 render.run(flat(), Path('nowhere'), samples=600)
 
     @unittest.skipUnless(shutil.which('node'), 'Needs Node')
@@ -437,6 +437,38 @@ class RoomViews(unittest.TestCase):
             floor('High', room('Ridge', 200, 7800, stand=[6000, 3000], ceiling=dict(low=1200, high=3800, ridge='across')))])
         plan['floors'][0]['stairs'] = [dict(at=[6000, 300, 7700, 2000], up='down', shape='spiral')]
         return model.parse(plan, ROOT/'plan.yaml')
+
+    def test_the_usual_ceiling_lights_can_be_others(self):
+        """Words among the light settings are not numbers for a renderer."""
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d)/'surfaces.json').write_text(json.dumps(dict(lights=[], materials=[])), encoding='utf-8')
+            render.write_photo(Path(d), flat(lighting=dict(ceiling='tracks', beam='wide', lamps=.5)), [], 16)
+            said = json.loads((Path(d)/'photo.json').read_text(encoding='utf-8'))['lighting']
+        self.assertEqual(said, dict(direct=1, sky=1, warmth=.4, softness=.35, lamps=.5, exposure=1))
+
+    def beams(self, engine):
+        """How much brighter the floor under one downlight is than the floor well beside it, for each beam. And that a narrow beam leaves the wall above it dark."""
+        out = {}
+        with tempfile.TemporaryDirectory() as d:
+            for beam in ('even', 'wide', 'narrow'):
+                plan = dict(name='Made up', outline=[[0, 0], [5400, 0], [5400, 4400], [0, 4400]], walls=[[0, 0, 5400, 200], [0, 4200, 5400, 4400], [0, 0, 200, 4400], [5200, 0, 5400, 4400]],
+                            lighting=dict(direct=0, sky=0, beam=beam), fittings=[dict(type='downlight', at=[2700, 1500])],
+                            rooms=[dict(name='Room', rects=[[200, 200, 5200, 4200]], camera=dict(at=[2700, 4000], look=[2700, 400], height=1500, lens=16))])
+                shot, = render.run(model.parse(plan, ROOT/'plan.yaml'), Path(d)/beam, ['Room'], True, False, 192, 24, engine=engine)
+                with Image.open(Path(d)/beam/shot['filename']) as image:
+                    a = (np.asarray(image.convert('L'), float)/255)**2.2
+                floor = a[-22:-6].mean(0)
+                out[beam] = floor[88:104].mean() / np.r_[floor[8:28], floor[-28:-8]].mean()
+        self.assertGreater(out['wide'], 1.15*out['even'], out)
+        self.assertGreater(out['narrow'], 1.5*out['wide'], out)
+
+    @QUICK
+    def test_beams_of_the_small_renderer(self):
+        self.beams(render.QUICK)
+
+    @unittest.skipUnless(render.photographer(), 'Needs Blender or Cycles, and Node')
+    def test_beams_in_a_photo(self):
+        self.beams(render.PHOTO)
 
     @QUICK
     def test_no_sky_through_the_ceiling(self):
