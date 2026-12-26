@@ -31,6 +31,7 @@ VERSIONS = {
     18: 'rooms under a sloped roof',
     19: 'levels in the garden: raised ground, steps and low walls',
     20: 'what grows in a hedge and a flowerbed, and how far apart',
+    21: 'sunken ground in the garden',
 }
 SCHEMA = max(VERSIONS)
 NAMES = dict(walls='wall', doors='door', windows='window', partitions='partition', items='item', rooms='room', stairs='stair', fittings='fitting', lifts='lift', columns='column', hoods='hood', cladding='cladding',

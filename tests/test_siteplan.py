@@ -46,6 +46,15 @@ class SitePlan(unittest.TestCase):
             siteplan.write(self.m, Path(folder), 'house'); msp = ezdxf.readfile(Path(folder) / 'house.dxf').modelspace()
         self.assertLessEqual({'L-LEVEL', 'L-STEPS', 'L-WALL'}, {e.dxf.layer for e in msp}); self.assertLessEqual({'+450', '+150', '+300'}, {e.dxf.text for e in msp.query('TEXT')})
 
+    def test_sunken_ground(self):
+        """Its level has one sign, on the plan and in the list of heights, in feet and inches too."""
+        raw = copy.deepcopy(outside_shapes.LEVELS); raw['outside']['areas'].append(dict(type='paving', at=[10500, 2000, 14500, 8000], level=-450, name='Sunken seat'))
+        with tempfile.TemporaryDirectory() as folder:
+            siteplan.write(model.parse(raw, SAMPLE), Path(folder), 'house'); doc = ezdxf.readfile(Path(folder) / 'house.dxf')
+            said = {e.dxf.text for sheet in (doc.modelspace(), *doc.layouts) for e in sheet.query('TEXT')}
+        self.assertLessEqual({'-450', '+450', 'Sunken ground, -450 on the plan', "-1' 5.7\""}, said); self.assertFalse([t for t in said if '+-' in t])
+        self.assertEqual([model.ft_in(mm) for mm in (-450, 0, 450)], ["-1' 5.7\"", "0' 0.0\"", "1' 5.7\""])
+
     def test_the_figures_add_up(self):
         for m in (self.m, self.terrace):
             (plot, whole), *parts = siteplan.figures(m)

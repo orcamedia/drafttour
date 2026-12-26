@@ -222,7 +222,7 @@ function outsideShapes(o,floors,ground){
   pools.forEach((p,i)=>{const t=tops.find(t=>regionArea(sharedRegion(t.shape,wet[i]))>1e4);if(t) p.data.up=t.level;});
   const flights=(o.steps||[]).map(q=>({...gardenFlight(q,floorAt),at:q.at,color:q.color})), stairs=flights.map(q=>[[boxRing(q.at)]]);
   const lows=(o.low_walls||[]).map(q=>{
-    const shape=mixRegions([[[leftTurning(q.shape||boxRing(q.at))]],plot,building],has=>has(0)&&has(1)&&!has(2)), near=growRegion(shape,50,true), foot=Math.max(0,...tops.filter(t=>regionArea(sharedRegion(t.shape,near))>1e3).map(t=>t.level));
+    const shape=mixRegions([[[leftTurning(q.shape||boxRing(q.at))]],plot,building],has=>has(0)&&has(1)&&!has(2)), near=growRegion(shape,50,true), beside=tops.filter(t=>regionArea(sharedRegion(t.shape,near))>1e3).map(t=>t.level), foot=Math.max(...beside,...(!beside.length||regionArea(cutRegion(near,tops.map(t=>t.shape)))>1e3?[0]:[]));
     return {shape,foot,top:foot+(q.height??LEVEL.wall),color:q.color||LEVEL.stone};
   }).filter(q=>regionArea(q.shape)>=1e4);
   const seenOf=areas.map((q,i)=>cutRegion(q.shape,[...wet,...stairs,...areas.slice(i+1).map(k=>k.shape)]));
@@ -267,7 +267,7 @@ function outsideShapes(o,floors,ground){
   }
   for(const q of lows) for(const [ring] of q.shape) stuck.push({ring});
   if(ground&&(tops.length||flights.length)){                       // nobody can climb a wall that holds raised ground, or the side of a flight of steps
-    const height=(x,y)=>Math.max(...steps.filter(s=>regionHas(s.polys,x,y)).map(s=>s.height),-1), standing=(x,y)=>{const h=height(x,y);return h<0?floorAt(x,y):h;};
+    const height=(x,y)=>Math.max(...steps.filter(s=>regionHas(s.polys,x,y)).map(s=>s.height)), standing=(x,y)=>{const h=height(x,y);return h===-Infinity?floorAt(x,y):h;};
     stuck.push(...levelEdges([...tops.map(t=>t.shape),...flights.flatMap(q=>q.treads.map(t=>[[boxRing(t.box)]]))],standing));
   }
   const walk=ground&&gardenGrid(plot,building,[...ground.blocks,...stuck],ground.start), {grid,cells,seen}=walk||{}, places=[];
@@ -296,7 +296,7 @@ function outsideShapes(o,floors,ground){
   floors.slice(1).forEach((high,i)=>{const low=floors[i];bands.push({z0:low.y+low.ceil,z1:high.y,rings:regionRound(joinRegions([low.covered,high.shell]))});});
   return {name:String(name),drop,plot:regionRound(plot)[0][0],bounds:[pa,pb,pc,pd].map(Math.round),ground:{type:base,color:o.ground_color||rules.grounds[base][1],polys:regionRound(cutRegion(plot,[building,...wet,...stairs,...areas.map(q=>q.shape)]))},
     areas:laid,pools:[...pools.map(p=>p.data),...raised],roof,walls:o.walls?{kind:'paint',scale:1,rotation:0,...o.walls}:null,bands,steps,fence,plants,planting:o.planting||'simple',lights,flowers:bedFlowers(bed).map(f=>{const h=levelOver(tops,f[0],f[1]);return h?[...f,h]:f;}),open:floors.map(f=>regionRound(f.outdoor)),grid,places,top:Math.max(...floors.map(f=>f.y+f.ceil)),
-    ...(tops.length&&{levels:tops.map(t=>({level:t.level,color:t.color,polys:regionRound(cutRegion(t.shape,stairs))}))}),...(lows.length&&{low_walls:lows.map(({shape,...q})=>({...q,polys:regionRound(shape)}))})};
+    ...(tops.length&&{levels:tops.map(t=>({level:t.level,color:t.color,polys:regionRound(cutRegion(t.shape,stairs))}))}),...(tops.some(t=>t.level<0)&&{pits:levelPits(tops)}),...(lows.length&&{low_walls:lows.map(({shape,...q})=>({...q,polys:regionRound(shape)}))})};
 }
 function edgePoint(ring,p){                                         // the nearest point of a ring
   let best=null, far=Infinity;

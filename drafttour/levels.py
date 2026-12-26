@@ -1,4 +1,4 @@
-"""The levels of a garden: ground that is raised, the steps that lead up to it, and low walls.
+"""The levels of a garden: ground that is raised or sunken, the steps between them, and low walls.
 
 All heights here are in mm over the ground of the garden, which itself lies `drop` under the ground floor. editor/outsideshape.js
 works out the same in the editor.
@@ -17,7 +17,7 @@ clean = lambda g: unary_union(flat(g))
 
 
 def tops(areas):
-    """The raised ground as (height, colour of its wall, shape), none of them over another. An area without a level of its own lies on what is under it."""
+    """The raised and the sunken ground as (height, colour of its wall, shape), none of them over another. Sunken ground has a height under 0. An area without a level of its own lies on what is under it."""
     out = []
     for q in areas:
         if q.level is None: continue
@@ -28,6 +28,15 @@ def tops(areas):
 
 def over(raised, x, y):
     return next((h for h, _, s in raised if s.contains(Point(x, y))), 0)
+
+
+def pits(raised):
+    """The walls around sunken ground: [(height of the foot, of the top, colour, shape)], where the wall stands around the shape and faces into it. Ground
+    that is sunk further than what is beside it gets a wall of its own, from its floor to the floor there."""
+    low = sorted({h for h, _, _ in raised if h < 0}); out = []
+    for h, top in zip(low, low[1:] + [0]):
+        out.append((h, top, next(c for k, c, _ in raised if k == h), clean(unary_union([s for k, _, s in raised if k <= h]))))
+    return out
 
 
 def split(shape, raised):
@@ -91,9 +100,11 @@ def along(line, raised):
 
 
 def held(raised, building, flights):
-    """The walls that hold the raised ground: {(height, colour): length}, all in mm. Steps and the building need none."""
+    """The walls that hold the raised ground, and those around sunken ground: {(height, colour): length}, all in mm. Steps and the building need none."""
     out = {}
     free = unary_union([building, *(box(*q['at']) for q in flights)]).buffer(1)
+    for h, top, colour, s in pits(raised): out[top - h, colour] = out.get((top - h, colour), 0) + s.boundary.difference(building.buffer(1)).length
+    raised = [q for q in raised if q[0] > 0]
     for h, colour, s in raised:
         left = s.boundary.difference(free)
         for k, _, g in sorted((q for q in raised if q[2] is not s), key=lambda q: -q[0]):

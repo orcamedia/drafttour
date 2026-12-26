@@ -107,7 +107,7 @@ def apart(a, b, seed=1):
     for k in ('areas', 'pools', 'bands', 'steps', 'flowers', 'open'): same('number of ' + k, len(a[k]), len(b[k]))
     for i, (p, q) in enumerate(zip(a['areas'], b['areas'])):
         same(f'area {i}', (p['type'], p['color'], p.get('name'), p.get('level')), (q['type'], q['color'], q.get('name'), q.get('level'))); shape(f'area {i}', p['polys'], q['polys'])
-    for k in ('levels', 'low_walls'):
+    for k in ('levels', 'low_walls', 'pits'):
         same('number of ' + k, len(a.get(k, [])), len(b.get(k, [])))
         for i, (p, q) in enumerate(zip(a.get(k, []), b.get(k, []))): same(f'{k} {i}', {n: v for n, v in p.items() if n != 'polys'}, {n: v for n, v in q.items() if n != 'polys'}); shape(f'{k} {i}', p['polys'], q['polys'])
     for i, (p, q) in enumerate(zip(a['pools'], b['pools'])):

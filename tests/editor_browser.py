@@ -323,7 +323,7 @@ class EditorBrowser(unittest.TestCase):
                 a, b = (page.evaluate('([x,d])=>{const p=new DOMPoint(x,d).matrixTransform($("ouBoard").getScreenCTM());return [p.x,p.y];}', p) for p in (a, b)); page.mouse.move(*a); page.mouse.down(); page.mouse.move(*b, steps=5); page.mouse.up()
             deep = m.depth
             page.click('#ouDraw-steps'); drag([1000, deep + 3000], [2500, deep + 4000]); expect(page.locator('#ouWrong')).to_contain_text('as high as'); page.click('#ouUndo')
-            page.click('#ouDraw-area'); drag([500, deep + 1000], [5500, deep + 3000]); page.fill('#ouLevel', '9999'); expect(page.locator('#ouWrong')).to_contain_text('from 0 to 3000')
+            page.click('#ouDraw-area'); drag([500, deep + 1000], [5500, deep + 3000]); page.fill('#ouLevel', '9999'); expect(page.locator('#ouWrong')).to_contain_text('from -2000 to 3000')
             page.fill('#ouLevel', '450'); page.press('#ouLevel', 'Tab'); page.fill('#ouName', 'Terrace'); page.press('#ouName', 'Tab')
             page.click('#ouDraw-steps'); drag([1000, deep + 3000], [2500, deep + 4000])
             self.assertEqual(page.input_value('#ouUp'), 'up'); expect(page.locator('#ouWrong')).to_have_text('')      # it finds the higher side by itself
