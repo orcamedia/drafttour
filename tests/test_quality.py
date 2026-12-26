@@ -153,6 +153,23 @@ class Quality(unittest.TestCase):
             g.evaluate("localStorage.setItem('plan2tour-quality-found', 'nonsense')"); self.visit(g, 'live.html')
             self.assertEqual(self.state(g)['step'], 0)
 
+    def test_while_the_trial_runs(self):
+        """A picture to keep waits for the trial and is always at its best, and a view that was chosen meanwhile stays."""
+        m = model.load(ROOT / 'examples/garden-house.yaml'); web.write(m, self.home / 'garden.html')
+        for page in ('live.html', 'garden.html'):
+            with self.subTest(page), self.opened() as g:
+                g.add_init_script("""for (const [of, name] of [[window.GPUQueue?.prototype, 'onSubmittedWorkDone'], [window.WebGL2RenderingContext?.prototype, 'readPixels']]) { const real = of?.[name]; if (real) of[name] = async function (...a) { window.tried = (window.tried || 0) + 1; await new Promise(f => setTimeout(f, 60)); return real.apply(this, a); }; }""")
+                g.goto((self.home / page).as_uri()); g.wait_for_function('window.tried > 0')
+                width = g.evaluate("""async () => { const i = new Image(); i.src = await __view.roomPhoto(0); await i.decode(); return i.width / __view.canvas().clientWidth; }""")
+                self.assertAlmostEqual(width, 2, 1); self.assertFalse(self.state(g)['plain'])
+                self.assertEqual(g.evaluate('__view.mode()'), 'walk')
+                for button, mode in (('mWalk', 'walk'), ('mPlan', 'plan')):
+                    g.goto((self.home / page).as_uri()); g.wait_for_function('window.tried > 0')
+                    g.evaluate(f"document.getElementById('{button}').click()"); g.evaluate('() => window.tourReady')
+                    self.assertEqual(g.evaluate('__view.mode()'), mode)
+                g.goto((self.home / page).as_uri()); g.evaluate('() => window.tourReady')
+                self.assertEqual(g.evaluate('__view.mode()'), 'over')
+
     def test_fits_on_a_phone(self):
         with self.opened(viewport=dict(width=360, height=740), has_touch=True, is_mobile=True) as g:
             self.visit(g, 'baked.html')

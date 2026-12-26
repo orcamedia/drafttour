@@ -428,8 +428,8 @@ const step = dt => { if (goal) { goal.t = Math.min(1, goal.t + dt / .9); const e
 // waits until the graphics card has drawn everything, for the trial of quality.js
 const finished = async () => { const card = rend.backend?.device, gl = card ? null : rend.backend?.gl || rend.getContext(); if (card) await card.queue.onSubmittedWorkDone(); else gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); };
 const quality = setupQuality({ rend, daylight, select: $('quality'), redraw, most: Math.min(4096, textureLimit(rend)), finished });
-// The trial shows the garden when there is one, as that is the most to draw. Nobody sees it
-const tryOut = async () => { const from = [mode, V]; if (OUT) { mode = 'out'; V = fit(OUTV); apply(); } cv.style.visibility = 'hidden'; await quality.trial(() => draw()); cv.style.visibility = ''; [mode, V] = from; apply(); };
+// The trial shows the garden when there is one, as that is the most to draw. Nobody sees it. Who chose a view in the meantime keeps it
+const tryOut = async () => { const from = [mode, V], own = OUT && fit(OUTV); if (own) { mode = 'out'; V = own; apply(); } cv.style.visibility = 'hidden'; await quality.trial(() => draw()); cv.style.visibility = ''; if (own && mode === 'out' && V === own) [mode, V] = from; apply(); };
 // the room that shiny things reflect (reflections.js), seen from a place to stand near its middle, so not from inside a cabinet
 const around = r => { if (!r || r.out) return null; const key = F.i + '|' + ROOMS.indexOf(r) + ($('tSty').checked ? '' : '|bare'); if (r.around?.id === key) return r.around;
   const walls = roomWalls(r), xs = walls.flatMap(w => [w[0], w[2]]), zs = walls.flatMap(w => [w[1], w[3]]), [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)], v = (x, y, z) => new T.Vector3(M(x), F.y + y, M(z));
@@ -460,7 +460,7 @@ const hitAt = (cx, cy) => { const floor = floorAt(cx, cy), list = FL.flatMap(f =
 window.__view = { $, esc, say, proj, below: (x, d) => { SITE.yard.updateMatrixWorld(true); ray.set(new T.Vector3(M(x), 50, M(d)), new T.Vector3(0, -1, 0)); return ray.intersectObjects(SITE.yard.children, false).map(h => [h.object.name, h.point.y]); },
   // Capture the rendered frame before WebGL releases its drawing buffer.
   night: () => lighting.night,
-  roomPhoto: async i => { await ready; enter(ROOMS[i]); size(); const met = person.on(); person.use(false); draw(); reflections.settle(around(roomAt(me.x, me.d)), () => { mirrors.rest(); person.show(false); }); draw(); person.use(met); return cv.toDataURL('image/jpeg', .88); },
+  roomPhoto: async i => { await window.tourReady; quality.full(); enter(ROOMS[i]); size(); const met = person.on(); person.use(false); draw(); reflections.settle(around(roomAt(me.x, me.d)), () => { mirrors.rest(); person.show(false); }); draw(); person.use(met); return cv.toDataURL('image/jpeg', .88); },
   many: MANY, floor: () => F.i, mode: () => mode, setFloor, canvas: () => cv, size: () => [W, Hh], hit: hitAt,
   stand: (x, d) => { setMode('walk'); [me.x, me.d] = near(x, d); say(''); redraw(); }, face: (x, d, pitch = 0) => { look = null; me.yaw = Math.atan2(me.x - x, me.d - d); me.pitch = pitch; redraw(); }, mirrors: () => mirrors.count(), reflections: () => reflections.state(), person: () => person.state(), lookAt: (x, d) => { if (mode === 'walk') setMode('over'); tween({ ...V, y: F.y, x: M(x), z: M(d), span: Math.max(6, V.span * .7) }); } };
 window.__kit = { vr: vr.state, quality: quality.state, floors: FL.map(f => f.P.title), floor: () => F.i, eye: () => cam.position.y, height: () => F.y + M(me.h), setFloor, stairs: STAIRS.length, lifts: LIFTS.map(l => l.floors.map(f => f.i)),

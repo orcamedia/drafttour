@@ -33,6 +33,7 @@ function setupQuality({ rend, daylight, select, redraw, most = 4096, finished = 
     } catch (e) { /* the graphics card was lost: the tour says so itself */ }
     draw(sharp); redraw(true);
   };
+  const full = () => { if (mode === 'auto') { go(0); draw(sharp); } }; // for a picture to keep, whatever this device can do
   // Called before every picture. dirty: something moved. Returns whether to draw.
   const frame = (t, dirty) => {
     const gap = t - was; was = t;
@@ -59,5 +60,5 @@ function setupQuality({ rend, daylight, select, redraw, most = 4096, finished = 
   };
   select.onchange = () => { use(select.value); write(KEY, mode); };
   use(read(KEY));
-  return { frame, trial, state: () => ({ mode, step, level: level(), ratio, plain, sharp, low, limited, saving, beat }) };
+  return { frame, trial, full, state: () => ({ mode, step, level: level(), ratio, plain, sharp, low, limited, saving, beat }) };
 }
