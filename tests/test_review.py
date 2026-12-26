@@ -31,11 +31,10 @@ class ReviewPage(unittest.TestCase):
         return (self.home / 'review.html').read_text(encoding='utf-8')
 
     def settle(self, g):
-        """Wait until the camera stands still. On a slow machine its way to another view takes several seconds."""
-        g.wait_for_timeout(200)
+        """Wait until the camera stands still: the same view in six drawn frames. Not a time, as one frame can take a second on a slow machine."""
         g.evaluate('''async()=>{const at=()=>JSON.stringify([[0,0,0],[9000,3000,0]].map(p=>__view.proj(...p)));let was='',same=0;
-            for(let n=0;n<200&&same<4;n++){await new Promise(r=>setTimeout(r,150));const now=at();same=now===was?same+1:0;was=now;}
-            if(same<4)throw Error('The camera keeps moving');}''')
+            for(let n=0;n<2000&&same<6;n++){await new Promise(requestAnimationFrame);const now=at();same=now===was?same+1:0;was=now;}
+            if(same<6)throw Error('The camera keeps moving');}''')
 
     @contextlib.contextmanager
     def opened(self, **view):
@@ -147,7 +146,7 @@ class ReviewPage(unittest.TestCase):
         """What hangs from the ceiling, stairs and pools are pointed at like a sofa, and a comment in the garden is not lost however far it is."""
         raw = named(house()); self.m = model.parse(raw, HOUSE); self.page(review=True)
         at = {t['id']: t['at'] for f in web.things(self.m)['things'] for t in f}
-        with self.opened() as g:
+        with self.opened(reduced_motion='reduce') as g:
             def comment(x, d, y, text):
                 p = g.evaluate('([x,d,y])=>{const p=__view.proj(x,d,y),b=document.getElementById("c").getBoundingClientRect();return [p[0]+b.left,p[1]+b.top]}', [x, d, y])
                 g.click('#bNote'); g.mouse.click(*p); g.wait_for_selector('#note:not([hidden])'); where = g.inner_text('#noteWhere')
