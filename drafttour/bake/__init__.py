@@ -1,4 +1,4 @@
-"""Realistic light for the tour. Blender works out how light spreads through the model once, and the tour shows the result.
+"""Realistic light for the tour. Blender, or its renderer Cycles alone, works out how light spreads through the model once, and the tour shows the result.
 
 The result is kept in projects/<name>/light/. It belongs to one exact layout: after a change to walls, furniture or
 ceiling fittings the tour goes back to simple live light until it is baked again.
@@ -211,11 +211,18 @@ def missing():
         program('node', 'NODE', *NODE)
     except BakeError:
         return 'Realistic light needs Node.js. Install it from nodejs.org, then try again.'
+    return '' if maker() else 'Realistic light needs Blender 5, which is free. Install it from blender.org, then try again.'
+
+
+def maker():
+    """(what works out the light, whether it is Cycles without Blender), or None. Blender goes first, as for the pictures of rooms."""
+    from ..render import cycles                            # not at the top: render needs this file
     try:
-        program('blender', 'BLENDER', *BLENDER)
+        blender = program('blender', 'BLENDER', *BLENDER)
+        if shutil.which(blender) or not cycles.program(): return blender, False      # BLENDER can name one that is no longer there
     except BakeError:
-        return 'Realistic light needs Blender 5, which is free. Install it from blender.org, then try again.'
-    return ''
+        pass
+    return (str(cycles.program()), True) if cycles.program() else None
 
 
 NODE = '/usr/local/bin/node', '/opt/homebrew/bin/node'
@@ -240,21 +247,34 @@ def run(plan, key, samples, shapes, job=None, title=''):
         if words[:2] == ['BAKE', 'steps']:
             done[1] = int(words[2])
             say(.05, 'light on the ' + STEPS['atlas'])
+        elif words == ['BAKE', 'compiling']: say(.05, 'preparing the graphics chip, which takes a minute the first time')
         elif words[:1] == ['BAKE'] and len(words) > 1 and words[1] in STEPS:
             done[0] += 1
             left = list(STEPS.values())[done[0]:done[1]]
             say(.05 + .9 * done[0] / done[1], 'light on the ' + left[0] if left else 'putting it together')
     node = program('node', 'NODE', *NODE)
-    blender = program('blender', 'BLENDER', *BLENDER)
+    if not maker(): raise BakeError(missing())
+    renderer, alone = maker()
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
         (d / 'plan.json').write_text(plan, encoding='utf-8')
         (d / 'models.json').write_text(json.dumps(shapes), encoding='utf-8')
         code, _, errors = job.run([node, str(HERE / 'export.js'), str(d / 'plan.json'), str(d)])
         if code: raise BakeError(errors[-1500:])
-        code, said, errors = job.run([blender, '-b', '--factory-startup', '--python-exit-code', '1', '-P', str(HERE / 'blender_bake.py'), '--', str(d), *map(str, shares(samples))], line)
-        if code or 'BAKE done' not in said: raise BakeError((said + errors)[-2500:])
-        if 'BAKE device CPU' in said: print('  no graphics chip found for Blender, so the bake ran on the processor')
+        if alone:
+            from . import cycles_bake
+            told = []
+
+            def invoke(args, heard, env):
+                code, said, errors = job.run(args, heard, d, env)
+                return (errors or said)[-1500:] or 'Cycles stopped' if code else ''
+            wrong = cycles_bake.make(d, renderer, *shares(samples), invoke, lambda text: (told.append(text), line(text)))
+            if wrong: raise BakeError(wrong)
+            said = '\n'.join(told)
+        else:
+            code, said, errors = job.run([renderer, '-b', '--factory-startup', '--python-exit-code', '1', '-P', str(HERE / 'blender_bake.py'), '--', str(d), *map(str, shares(samples))], line)
+            if code or 'BAKE done' not in said: raise BakeError((said + errors)[-2500:])
+        if 'BAKE device CPU' in said: print('  no graphics chip found, so the light was worked out on the processor')
         if os.environ.get('BAKE_KEEP'): shutil.copytree(d, os.environ['BAKE_KEEP'], dirs_exist_ok=True)
         return pack(d, key, FLOOR['night' if json.loads(plan)['lighting'].get('night') else 'day'])
 
