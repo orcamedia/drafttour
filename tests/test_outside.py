@@ -16,7 +16,7 @@ from shapely import contains_xy
 from shapely.geometry import Point, Polygon, box
 from shapely.ops import unary_union
 
-from drafttour import editor, glb, model, outside, web
+from drafttour import editor, gardenlist, glb, model, outside, web
 import outside_shapes
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -165,6 +165,30 @@ class Outside(unittest.TestCase):
         got = outside_shapes.node(js.replace("'./drafttour", f"'{ROOT.as_posix()}/drafttour"), '')
         self.assertTrue(100 < got['corners'] < 6000, got); self.assertAlmostEqual(got['size'], 21.6, places=3); self.assertEqual(got['names'], ['normal', 'position', 'uv'])
         self.assertGreater(got['lit'], .4); self.assertLess(got['coarse'], .1); self.assertTrue(got['far']); self.assertEqual(got['reached'], [True, False]); self.assertLess(max(got['dark']), .01)
+
+    def test_light_on_frames_and_doors(self):
+        """What stands in an opening of an outer wall gets the light of a lamp on its outer side, also in a wall at an angle. A door between two rooms does not count, and a door that swings into the house goes dark."""
+        js = """const T=require('./drafttour/vendor/three.min.js');Object.assign(global,require('./drafttour/viewer/plants.js'));const {sideGlow,outerOpenings,inOpening}=require('./drafttour/viewer/outside.js');
+          const posed=(p,[x,d])=>{if(!p)return[x,d];const t=p[2]*Math.PI/180;return[p[0]+x*Math.cos(t)-d*Math.sin(t),p[1]+x*Math.sin(t)+d*Math.cos(t)];};
+          const P={outline:[[0,0],[8000,0],[8000,6000],[0,6000]],windows:[{at:[3000,0,5000,200],v:false},{pose:[8000,2000,90],at:[0,0,1500,200],v:false}],doors:[{hole:[7800,4000,8000,5000],v:true},{hole:[4000,2000,4100,3000],v:true}]};
+          const open=outerOpenings(P,posed),glow=sideGlow(T,{drop:200,lights:[{type:'path',x:4000,d:-600,h:700}],pools:[]},P.outline,open),at=new T.Matrix4();
+          // a frame 100 mm behind the face of the wall: the most light on the side that faces out, and on the one that faces the room
+          const sides=(x,z)=>{const g=glow.finer(new T.BoxGeometry(1.8,2,.05).toNonIndexed().translate(x,1,z),at);glow.lay(g,at);const n=g.attributes.normal,u=g.attributes.uv1,m=[0,0];for(let i=0;i<n.count;i++)if(Math.abs(n.getZ(i))>.9){const k=n.getZ(i)<0?0:1;m[k]=Math.max(m[k],u.getX(i));}return m.map(v=>+v.toFixed(3));};
+          const leaf=new T.BoxGeometry(1,2,.04),lit=()=>{glow.lay(leaf,at);return Math.max(...Array.from(leaf.attributes.uv1.array).filter((_,i)=>i%2===0));};leaf.translate(4,1,.1);const shut=lit(),kept=leaf.attributes.uv1;leaf.translate(0,0,1);const ajar=lit();
+          console.log(JSON.stringify({open:open.map(q=>[q.c,q.out].map(v=>v.map(Math.round))),frame:sides(4,.1),inside:sides(4,.6),past:inOpening(open[0],5200,100),shut,ajar,same:kept===leaf.attributes.uv1}));"""
+        got = outside_shapes.node(js.replace("'./drafttour", f"'{ROOT.as_posix()}/drafttour"), '')
+        self.assertEqual(got['open'], [[[4000, 100], [0, -1]], [[7900, 2750], [1, 0]], [[7900, 4500], [1, 0]]])
+        self.assertGreater(got['frame'][0], .3); self.assertLess(max(got['frame'][1], *got['inside'], got['ajar']), .01); self.assertGreater(got['shut'], .1); self.assertIsNone(got['past']); self.assertTrue(got['same'])
+
+    def test_shadows_on_the_ground(self):
+        """A piece near a lamp throws a shadow away from it, longer when it is higher. What is higher than the lamp only has one for its lower part, and what is far away or hangs over it has none."""
+        js = """const T=require('./drafttour/vendor/three.min.js');Object.assign(global,require('./drafttour/viewer/plants.js'));const {lampShadow,fillRings}=require('./drafttour/viewer/outside.js');
+          // a box of half a metre, from one metre to the right of a lamp that shines from 700 mm over ground at -200
+          const box=(h,up=0,x=1.25)=>lampShadow(T,{geo:new T.BoxGeometry(.5,h,.5),at:new T.Matrix4().makeTranslation(x,-.2+up+h/2,0)},0,0,-200,700,3000),far=l=>l.length?[Math.min,Math.max].map(f=>Math.round(f(...l.flat().map(p=>p[0])))):null;
+          const turn=l=>l.every(r=>r.reduce((s,q,i)=>{const e=r[(i+1)%r.length];return s+q[0]*e[1]-e[0]*q[1];},0)>0);
+          console.log(JSON.stringify({low:far(box(.35)),high:far(box(.525)),tall:far(box(2)),over:far(box(.1,1)),away:far(box(.35,0,9)),same:turn(box(.525))&&turn(box(2)),filled:fillRings([[[1,1],[4,1],[4,3],[1,3]],[[2,2],[9,2],[9,3],[2,3]]],6,p=>p).reduce((s,v)=>s+v/255,0)}));"""
+        got = outside_shapes.node(js.replace("'./drafttour", f"'{ROOT.as_posix()}/drafttour"), '')
+        self.assertEqual((got['low'], got['high'], got['tall']), ([1000, 3000], [1000, 6000], [1000, 30000])); self.assertEqual((got['over'], got['away'], got['same']), (None, None, True)); self.assertEqual(got['filled'], 8)
 
     def test_what_is_wrong(self):
         self.wrong('unknown setting "rof"', rof='hip')
@@ -327,8 +351,32 @@ class Outside(unittest.TestCase):
         for key in ('levels', 'low_walls'): self.assertNotIn(key, load(areas=[], steps=[], low_walls=[]).outside.data)
         for words, change in {'need a length of 750 mm': dict(steps=[dict(at=[4000, 10500, 6000, 11000], up='up')]), 'lies 600 mm lower than': dict(steps=[dict(at=[4000, 10500, 6000, 11700], up='down')]), 'as high as': dict(steps=[dict(at=[12000, 8000, 14000, 9000], up='up')]),
                               '600 mm wide or more': dict(steps=[dict(at=[4000, 10500, 4500, 11700], up='up')]), '"up" is missing': dict(steps=[dict(at=[4000, 10500, 6000, 11700])]), 'lie partly in the building': dict(steps=[dict(at=[4000, 6000, 6000, 7600], up='up')]),
-                              'over other steps': dict(steps=[dict(at=[4000, 10500, 6000, 11700], up='up')] * 2), 'partly on raised ground': dict(pools=[dict(at=[3500, 12500, 7000, 19500])]), 'stands in a pool': dict(low_walls=[dict(at=[4000, 17000, 5000, 17300])]),
-                              'level must be from 0 to 3000': dict(areas=[dict(type='grass', at=[2000, 14000, 8000, 22000], level=-200)])}.items():
+                              'over other steps': dict(steps=[dict(at=[4000, 10500, 6000, 11700], up='up')] * 2), 'partly on raised or sunken ground': dict(pools=[dict(at=[3500, 12500, 7000, 19500])]), 'stands in a pool': dict(low_walls=[dict(at=[4000, 17000, 5000, 17300])]),
+                              'level must be from -2000 to 3000': dict(areas=[dict(type='grass', at=[2000, 14000, 8000, 22000], level=-2200)])}.items():
+            with self.subTest(words=words), self.assertRaisesRegex(model.PlanError, words): load(**change)
+
+    def test_curved_steps(self):
+        """Half round steps: each one inside the one below, climbed from the front and the side, and what is not possible."""
+        load = lambda **q: model.parse(levels(steps=[dict(at=[3800, 10500, 7800, 11700], up='up', form='curved') | q]), SAMPLE)
+        m = load(); made = m.outside.lists['steps'][0]; treads = [g for _, g in made['treads']]
+        self.assertEqual([h for h, _ in made['treads']], [150, 300, 450]); self.assertAlmostEqual(sum(g.area for g in treads), math.pi * 2000 * 1200 / 2, delta=3e4)
+        self.assertTrue(all(g.is_valid and g.intersection(k).area < 1 for i, g in enumerate(treads) for k in treads[:i]))
+        self.assertTrue({p['name']: p['reached'] for p in m.outside.places}['Terrace'])
+        self.assertIn('4 curved steps up', [q['name'] for q in gardenlist.rows(m)['stone']])
+        for words, change in {'need a width of': dict(at=[4000, 10500, 6000, 11700]), 'form': dict(form='round'), 'in front of the higher ground': dict(at=[500, 14000, 3500, 14900], up='down')}.items():
+            with self.subTest(words=words), self.assertRaisesRegex(model.PlanError, words): load(**change)
+
+    def test_sunken_ground(self):
+        """Ground that is lower than the garden, one part lower than the other: its walls, what stands in it, the steps out of it, and what is not possible."""
+        low = [dict(type='paving', at=[13000, 12000, 18000, 18000], level=-300, name='Fire pit'), dict(type='gravel', at=[13000, 15000, 18000, 18000], level=-600)]; up = [dict(at=[14000, 12000, 15500, 12300], up='up'), dict(at=[16000, 15000, 17500, 15300], up='up')]
+        load = lambda **change: model.parse(levels(**dict(plot=[-5000, -5000, 20000, 22000], areas=low, steps=up, pools=[], low_walls=[dict(at=[12700, 12000, 13000, 18000]), dict(at=[13500, 13500, 15000, 13800])], plants=[], lights=[dict(type='path', at=[17500, 13000])]) | change), SAMPLE)
+        m = load(); d = m.outside.data; at = {p['name']: (p.get('up', 0), p['reached']) for p in d['places']}
+        self.assertEqual(m.outside.warnings, []); self.assertEqual(at['Fire pit'], (-600, True)); self.assertEqual(d['lights'][0]['up'], -300)
+        self.assertEqual([(q['lo'], q['hi'], round(shapes(q['polys']).area / 1e6, 1)) for q in d['pits']], [(-600, -300, 15.0), (-300, 0, 30.0)])      # the deeper wall stands around the deeper part, the other one around both
+        self.assertEqual([q['height'] for q in d['steps'] if q.get('garden')], [-150, -450]); self.assertEqual([(q['foot'], q['top']) for q in d['low_walls']], [(0, 450), (-300, 150)])
+        self.assertAlmostEqual(m.outside.lists['held'][300, '#b5aa9a'], 22000 + 16000, delta=5)
+        shut = load(steps=[]).outside; self.assertFalse({p['name']: p['reached'] for p in shut.places}['Fire pit']); self.assertIn('no steps lead to the ground sunken by 300 mm', ' '.join(shut.warnings))      # one cannot climb out
+        for words, change in {'300 mm away': dict(areas=[dict(type='paving', at=[-3000, 7200, 3000, 9000], level=-300)], steps=[]), 'must stand in it': dict(steps=[dict(at=[14000, 11850, 15500, 12150], up='up')])}.items():
             with self.subTest(words=words), self.assertRaisesRegex(model.PlanError, words): load(**change)
 
     def test_the_editor_makes_the_same(self):
@@ -338,9 +386,13 @@ class Outside(unittest.TestCase):
                 'terrace, gable': terrace(roof=dict(type='gable', pitch=40), fence=dict(type='wall', gates=[dict(at=[4500, 13000])])),
                 'pools': sample(pools=[dict(at=[8000, 12000, 12000, 15000], form='kidney', waist='down', deep='left'), dict(at=[13000, 12500, 16000, 15000], form='oval', name='Splash')]),
                 'sharp': outline([[0, 0], [12000, 0], [3000, 5000], [0, 5000]], dict(type='hip', pitch=35, overhang=600)), 'bay': outline([[0, 0], [8000, 0], *BAY, [8000, 7000], [0, 7000]], dict(type='hip', pitch=35, overhang=600))}
-        made |= {'levels': levels(), 'levels, without steps': levels(steps=[]), 'levels, door steps on a terrace': levels(drop=1000, steps=[]),
+        half = [dict(at=[3800, 10500, 7800, 11700], up='up', form='curved'), dict(at=[500, 13100, 3500, 14000], up='down', form='curved', color='#998877')]
+        made |= {'curved steps': levels(steps=half), 'curved steps to the side': levels(areas=[dict(type='grass', at=[3000, 12000, 9000, 20000], level=600)], pools=[], low_walls=[], lights=[], steps=[dict(at=[1000, 13000, 3000, 18000], up='right', form='curved'), dict(at=[9000, 13000, 11000, 18000], up='left', form='curved')]),
+                 'levels': levels(), 'levels, without steps': levels(steps=[]), 'levels, door steps on a terrace': levels(drop=1000, steps=[]),
                  'levels, one on another': levels(areas=[dict(type='grass', shape=[[-5000, 12000], [12000, 13000], [9000, 22000], [-5000, 22000]], level=300), dict(type='paving', at=[-2000, 15000, 3000, 19000], level=600), dict(type='gravel', at=[4000, 20000, 6000, 21000], level=0),
                                                          dict(type='flowerbed', at=[-3000, 16000, 1000, 20000])], pools=[], steps=[dict(at=[3000, 16000, 4000, 17200], up='left'), dict(at=[4000, 7000, 5000, 9000], up='up')], lights=[])}
+        made['sunken'] = levels(plot=[-5000, -5000, 20000, 22000], areas=[dict(type='paving', at=[13000, 12000, 18000, 18000], level=-300), dict(type='gravel', at=[13000, 15000, 18000, 18000], level=-600), dict(type='grass', at=[17000, 11000, 19000, 13000], level=300)], pools=[], plants=[],
+                                steps=[dict(at=[14000, 12000, 15500, 12300], up='up')], low_walls=[dict(at=[12700, 12000, 13000, 18000]), dict(at=[13500, 13500, 15000, 13800])], lights=[])
         built = [model.parse(raw, SAMPLE) for raw in made.values()]
         got = outside_shapes.javascript([[raw['outside'], *outside_shapes.given(m)] for raw, m in zip(made.values(), built)])
         for name, m, mine in zip(made, built, got, strict=True):

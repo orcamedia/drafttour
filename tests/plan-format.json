@@ -1,5 +1,5 @@
 {
- "schema": 20,
+ "schema": 22,
  "known": {
   "arches": [
    "corners",
@@ -665,6 +665,7 @@
   "settings of outside steps": [
    "at",
    "color",
+   "form",
    "id",
    "up"
   ],

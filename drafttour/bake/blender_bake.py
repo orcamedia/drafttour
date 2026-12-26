@@ -171,16 +171,22 @@ if plan.get('tops') or plan.get('open'):                              # one meas
     bpy.ops.object.join()
     ceil = measuring(many[0])
 else: ceil = measuring(sheet('ceiling', H - .002, False, None, img['ceil']))
-k, low = 60, S['ground']
-mesh('ground', np.array([(-k, -k, low), (k, -k, low), (k, k, low), (-k, k, low)], float), [[0, 1, 2, 3]], material('ground', (.35,) * 3))
+k, low, pits = 60, S['ground'], plan.get('gardenPits', [])
+if pits: sheet('ground', low, True, material('ground', (.35,) * 3), rings=[[[-k * 1000, -k * 1000], [k * 1000, -k * 1000], [k * 1000, k * 1000], [-k * 1000, k * 1000]], *(p[0] for _, hi, polys in pits if hi == max(q[1] for q in pits) for p in polys)])
+else: mesh('ground', np.array([(-k, -k, low), (k, -k, low), (k, k, low), (-k, k, low)], float), [[0, 1, 2, 3]], material('ground', (.35,) * 3))
 for h, polys in plan.get('gardenLevels', []):                         # raised ground, with the walls that hold it. Just under what stands on it, as above
     top = h / 1000 - .005
     for rings in polys:
+        if top < low: sheet('raised', top, True, material('raised', (.35,) * 3), rings=rings); continue
         sheet('raised', top, True, material('raised', (.35,) * 3), rings=rings)
         for r in rings:
             r = np.array(r, float) / 1000
             for a, b in zip(r, np.roll(r, -1, 0)):
                 mesh('raised', W(np.array([(a[0], low, a[1]), (b[0], low, b[1]), (b[0], top, b[1]), (a[0], top, a[1])])), [[0, 1, 2, 3]], material('raised', (.35,) * 3))
+for foot, head, polys in pits:                                        # the walls around sunken ground
+    for r in (r for rings in polys for r in rings):
+        r = np.array(r, float) / 1000
+        for a, b in zip(r, np.roll(r, -1, 0)): mesh('raised', W(np.array([(a[0], foot / 1000 - .005, a[1]), (b[0], foot / 1000 - .005, b[1]), (b[0], head / 1000, b[1]), (a[0], head / 1000, a[1])])), [[0, 1, 2, 3]], material('raised', (.35,) * 3))
 
 # ---------- light: warm lamps, sky, low sun from the front left
 lighting = plan['lighting']

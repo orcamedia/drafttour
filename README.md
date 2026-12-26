@@ -784,12 +784,15 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
 - `areas` cover the ground with `grass`, `paving`, `decking`, `gravel`, `concrete`, `sand` or a `flowerbed`. Give `at` or a
   `shape` of points. Later ones lie on top. One with a `name` is a stop of the tour. `ground` is what is everywhere else.
 - An area with a `level` is raised by that many mm over the rest of the garden, up to 3000. A wall of stone holds it, in its `wall_color`.
+  A `level` under 0, down to -2000, is sunken, with the wall around it: `{type: paving, at: [16500, 12000, 20500, 16000], level: -450}`. It must stay
+  300 mm away from the building and from the edge of the plot, and the steps out of it stand in it, with their high end against its wall.
   An area without a level lies on whatever is under it, so a flowerbed on a raised lawn is raised too, and so are the plants, lights,
   furniture, fence and pool there. A pool with its edge has to lie on one level. Give a terrace the same `level` as `drop` and
   one walks out onto it without a step.
 - `steps` are a box, `at`, that leads `up` to one side: `up`, `down`, `left` or `right`, as on the plan. How many there are follows from the
   height between both ends, at most 170 mm each. They need a width of 600 mm, and 250 mm of length for each step but the last, which
-  is the ground above. They can also lead to an outer door. Where nothing leads up, visitors cannot walk, and the build says so.
+  is the ground above. `form: curved` makes them half round: each one lies inside the one below, so that one can climb from the front and the
+  sides. The highest must stay 600 mm wide, and they stand in front of the higher ground, not in it. They can also lead to an outer door. Where nothing leads up, visitors cannot walk, and the build says so.
 - `low_walls` are a box in `at` or a `shape` of points, to sit on or to hold the ground beside them. `height` is 450 mm unless you say
   otherwise, over the highest ground beside the wall, and `color` is that of its stone.
 - `pools` are a `rectangle`, `oval` or `kidney` in `at`, or a `shape` of points. `shallow` and `deep` make the floor fall to one
@@ -811,8 +814,9 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
 - `lights` stand in the garden and shine at night: a `path` light is a low post with a pool of light around it, and a `spot` is a small
   lamp that lights the plant beside it from below. Each can have a `height`. `light: true` on a pool in the ground lights its water. Press the
   moon in the tour to see them. However many there are, a phone does not get slower. They light the ground, the paving, the fence and the
-  plants. The furniture in the garden and the outer walls of the house catch the light of the lamps and of a lit pool beside them, also
-  with realistic light at night (`lighting: {night: true}`).
+  plants. The furniture in the garden and the outer walls of the house, with their doors and window frames, catch the light of the lamps and
+  of a lit pool beside them, also with realistic light at night (`lighting: {night: true}`). Furniture near a path light throws a shadow on
+  the ground.
 - Furniture in the garden goes in the `items` of the ground floor, as in the house, and stands on the ground there. The library has
   daybeds, loungers, a cabana and an outdoor shower.
 - A door leads into the garden when it is in an outer wall. The build tells you when no door does.
@@ -1098,7 +1102,7 @@ A plan without ids gets them when the editor opens it. They are written when you
 on they stay. Ids change nothing in the tour: that of a plan with ids is the same file, byte for byte. Only the
 [review page](#client-review) has them, to know what a comment is about.
 
-    schema: 20
+    schema: 22
     walls:
       - {at: [0, 0, 8000, 150], id: wall-7h6id6}
       - {path: [[4950, 150], [4950, 5850]], thickness: 100, bow: -900, id: wall-umfg3d}
@@ -1122,7 +1126,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, and version 20 the `plant` and `spacing` of a hedge and a flowerbed. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, and version 22 curved steps in the garden. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 

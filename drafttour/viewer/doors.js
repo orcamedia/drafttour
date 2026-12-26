@@ -51,7 +51,11 @@ const put = (item, leaf, mesh, origin, dir) => {
 };
 const swing = (leaf, t) => { const a = t * Math.PI / 2, c = Math.cos(a), s = Math.sin(a); return [leaf.shut[0] * c + leaf.open[0] * s, leaf.shut[1] * c + leaf.open[1] * s]; };
 const place = item => {
-  const { d, t } = item, DH = M(item.f.P.doorH);
+  const DH = M(item.f.P.doorH);
+  moveLeaves(item, DH); item.glow?.();
+};
+const moveLeaves = (item, DH) => {
+  const { d, t } = item;
   d.leaves.forEach((leaf, i) => {
     const mesh = item.leaves[i];
     if (d.slide) {
@@ -107,6 +111,24 @@ function light() {
 }
 // The plan can have doors stand open from the start. Lift doors still wait for the lift.
 const first = item => item.f.P.doorsOpen && item.d.lift === undefined ? 1 : 0;
+// The lamps of the garden shine on the doors in the outer walls, closed or on their way. glow: from sideGlow. list: gets the materials that shine at night
+function catchLamps(glow, list) {
+  const own = new Map();
+  for (const item of doors) {
+    if (!item.d.hole || !item.f.open?.length) continue;
+    const middle = posed(item.d.pose, [(item.d.hole[0] + item.d.hole[2]) / 2, (item.d.hole[1] + item.d.hole[3]) / 2]);
+    if (!item.f.open.some(q => inOpening(q, ...middle) !== null)) continue;
+    const t = item.t, parts = []; item.t = 0; place(item);
+    for (const leaf of item.leaves) { leaf.updateMatrix(); for (const m of leaf.children) {
+      if (!m.material.isMeshStandardMaterial || m.material.transparent) continue; m.updateMatrix();
+      const at = new T.Matrix4().multiplyMatrices(leaf.matrix, m.matrix); if (!glow.reach(m.geometry, at)) continue;
+      if (!own.has(m.material)) { const s = m.material.clone(); s.lightMap = glow.map; s.lightMapIntensity = 0; own.set(m.material, s); list.push(s); }
+      m.material = own.get(m.material); m.geometry = glow.finer(m.geometry, at); parts.push([leaf, m, at]);
+    } }
+    if (parts.length) item.glow = () => { for (const [leaf, m, at] of parts) { leaf.updateMatrix(); glow.lay(m.geometry, at.multiplyMatrices(leaf.matrix, m.matrix)); } };
+    item.t = t; place(item);
+  }
+}
 let walking = false;
 function shown() {
   for (const item of doors) for (const m of item.leaves) m.visible = walking && item.f.g.base.visible;
@@ -226,5 +248,5 @@ function reach(cam, floor, visitor, yaw) {
 }
 show(false);
 const ofLift = (f, id) => doors.find(item => item.f === f && item.d.lift === id);
-return { doors, light, ofLift, show, shown, step, walkable, clearPath, routeFloor, advance, pick, toggle, tap, reach };
+return { doors, light, catchLamps, ofLift, show, shown, step, walkable, clearPath, routeFloor, advance, pick, toggle, tap, reach };
 }
