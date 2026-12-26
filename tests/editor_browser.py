@@ -1537,6 +1537,10 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#ouWrong')).to_contain_text('Studio follows the roof')
             page.click('#ouCancel')
             page.evaluate("()=>edit(()=>{const {dormers,windows,...roof}=all.outside.roof;all.outside={...all.outside,roof};})"); same()
+            lamp = page.evaluate("hangFittings().filter(f=>f.type==='downlight'&&f.at[1]<3400&&f.at[1]>1500)[0].at")        # a roof window where a lamp would hang: the lamp goes
+            page.evaluate("at=>edit(()=>{all.outside={...all.outside,roof:{...all.outside.roof,windows:[{at}]}};})", lamp); same()
+            self.assertNotIn(lamp, page.evaluate("hangFittings().map(f=>f.at)"))
+            page.click('#undo')
             page.click('#openOutside'); page.select_option('#ouRidge', 'down')
             expect(page.locator('#ouWrong')).to_contain_text('A window is 2400 mm high and the roof comes down to 1200 mm there')
             page.click('#ouCancel')
