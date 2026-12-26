@@ -1,5 +1,5 @@
 {
- "schema": 16,
+ "schema": 17,
  "known": {
   "arches": [
    "corners",
@@ -249,9 +249,11 @@
   ],
   "made to measure look": [
    "color",
+   "finish",
    "light",
    "strip",
-   "top_color"
+   "top_color",
+   "top_finish"
   ],
   "made to measure sideboard": [
    "fronts",

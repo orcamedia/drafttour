@@ -1,6 +1,8 @@
 """Bounds in millimetres, shared with the offline furniture editor."""
 import re
 
+from . import photofinish
+
 FINISHES = dict(oak='Oak', oakD='Dark oak', white='Porcelain', char='Charcoal')
 LIMITS = dict(width=(300, 4000), depth=(200, 1500), height=(200, 3000), panel=(12, 60))
 DOOR = 250, 750                                          # how wide a door of a wardrobe may be
@@ -14,6 +16,8 @@ SIZES = dict(sideboard=dict(width=(600, 6000), height=(200, 1200)))            #
 STRIPS = 'brass', 'black', 'none'                        # the band that stands back between the fronts and the top
 LOOK = dict(color='#e3d3bd', top_color='#eeeae3', strip='brass', light=False)      # what a sideboard has when the plan says nothing
 
+MADE = dict(finish=('body', 'color'), top_finish=('top', 'top_color'))              # wood or stone for its fronts and its top, with the colour that goes with each
+
 
 def family(item):
     """A cabinet with fronts is a sideboard with round ends."""
@@ -22,15 +26,21 @@ def family(item):
 
 def settings(item):
     """What the tour draws, with the usual look filled in."""
-    spec = item['parametric']; numbers = {k: int(v) for k, v in spec.items() if k not in LOOK}
-    return numbers | ({k: spec.get(k, usual) for k, usual in LOOK.items()} if family(item) == 'sideboard' else {})
+    spec = item['parametric']; numbers = {k: int(v) for k, v in spec.items() if k not in LOOK and k not in MADE}
+    usual = LOOK | {color: photofinish.KINDS[spec[k]]['color'] for k, (_, color) in MADE.items() if k in spec}      # a finish has the colour of its photo
+    return numbers | ({k: spec.get(k, v) for k, v in usual.items()} if family(item) == 'sideboard' else {})
+
+
+def finishes(item):
+    """What the parts of a sideboard are made of, as finishes of a piece of furniture says it: {'body': 'walnut_veneer'}."""
+    return {part: item['parametric'][k] for k, (part, _) in MADE.items() if k in item['parametric']}
 
 
 def problem(item, width, depth, ceiling):
     kind, spec = family(item), item['parametric']
     if item['type'] == 'sideboard' or kind not in FAMILIES or not isinstance(spec, dict):
         return 'expected a cabinet, cupboard or table with a parametric mapping'
-    extra = item.keys() - {'type', 'at', 'height', 'material', 'parametric', 'face', 'angle',
+    extra = item.keys() - ({'colors', 'finishes'} if kind != 'sideboard' else set()) - {'type', 'at', 'height', 'material', 'parametric', 'face', 'angle',
                            'above_floor', 'added', 'walk_through'}
     if extra:
         return 'remove incompatible fields: ' + ', '.join(sorted(map(str, extra)))
@@ -39,9 +49,11 @@ def problem(item, width, depth, ceiling):
         return 'material must be one of ' + ', '.join(FINISHES)
     side = kind == 'sideboard'
     if side:
-        if (spec.keys() - LOOK.keys()) != FAMILIES[kind].keys(): return 'expected fronts, radius and top, and if you like ' + ', '.join(LOOK)
+        if (spec.keys() - LOOK.keys() - MADE.keys()) != FAMILIES[kind].keys(): return 'expected fronts, radius and top, and if you like ' + ', '.join([*LOOK, *MADE])
         for k in ('color', 'top_color'):
             if not re.fullmatch(r'#[0-9a-fA-F]{6}', str(spec.get(k, '#000000'))): return f'{k} needs to be written like "#e3d3bd"'
+        for k in MADE:
+            if k in spec and spec[k] not in photofinish.CABINETS: return f'{k} must be one of ' + ', '.join(photofinish.CABINETS)
         if spec.get('strip', 'none') not in STRIPS: return 'strip must be one of ' + ', '.join(STRIPS)
         if not isinstance(spec.get('light', False), bool): return 'light is true or false'
         if 'material' in item: return 'a cabinet with round ends has a color in place of a material'
