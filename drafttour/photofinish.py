@@ -51,7 +51,13 @@ def cloth(opts):
     return {part: dict(kind=kind, color=colors.get(part, KINDS[kind]['color']), scale=KINDS[kind]['size'], rotation=0, **({'grain': 1} if kind in WOODS else {})) for part, kind in opts['finishes'].items()}
 
 
+def door(d):
+    """What a door is made of, with its frame, for the tour and the pictures: cloth when it is wood or stone, paint when it only has a colour."""
+    if d.finish: return dict(cloth=cloth(dict(finishes=dict(door=d.finish), colors=dict(door=d.color) if d.color else {}))['door'])
+    return dict(paint=d.color) if d.color else {}
+
+
 def used(floors):
     """The kinds that these floors show, as web.data has the floors: only their pictures go into a tour."""
-    specs = [s for f in floors for s in (*(f.get('finishes') or {}).values(), *(r.get('finish') for r in f['rooms']), *(w.get('finish') for w in f.get('wallFinishes') or []), *(s for i in f.get('items') or [] for s in (i.get('cloth') or {}).values()))]
+    specs = [s for f in floors for s in (*(f.get('finishes') or {}).values(), *(r.get('finish') for r in f['rooms']), *(w.get('finish') for w in f.get('wallFinishes') or []), *(s for i in f.get('items') or [] for s in (i.get('cloth') or {}).values()), *(d.get('cloth') for d in f.get('doors') or []))]
     return {s['kind'] for s in specs if s and s.get('kind') in KINDS}

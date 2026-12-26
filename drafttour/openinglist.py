@@ -9,7 +9,7 @@ import math
 from matplotlib.patches import Polygon as Patch, Rectangle
 from shapely.geometry import LineString, Point, Polygon, box
 
-from . import arches, roomnames, schedule
+from . import arches, photofinish, roomnames, schedule
 from .model import ft_in, shape_of
 from .schedule import BAND, IMP, INK, MUTED, RULE, plain
 
@@ -50,13 +50,18 @@ def outdoors(m, name):
     return name == 'Outside' or any(r.outdoor for r in m.rooms if r.name == name)
 
 
+def made(d):
+    """What a door is made of, when the plan says so."""
+    return photofinish.KINDS[d.finish]['name'] + (f', {d.color}' if d.color else '') if d.finish else f'Painted {d.color}' if d.color else ''
+
+
 def door(m, mark, d):
     a, b, c, e = d.at
     before, after = (place(m, p) for p in faces(d))
     side = sum(d.swing) > 0                                # it opens to the right or down
     start, end = (before, after) if side else (after, before)
     long, thick = (e - b, c - a) if d.v else (c - a, e - b)
-    row = dict(mark=mark, room=start, to=end, width=half_up(long + 2 * d.frame), height=half_up(d.high), sill=0, head=half_up(d.high), wall=half_up(thick), arch=d.arch, leaves='', glass='', colour='', hand='')
+    row = dict(mark=mark, room=start, to=end, width=half_up(long + 2 * d.frame), height=half_up(d.high), sill=0, head=half_up(d.high), wall=half_up(thick), arch=d.arch, leaves='', glass='', colour='', hand='', made=made(d))
     if d.passage: return dict(row, kind='open', type='Opening', how='No door')
     count = len(d.leaves)
     clear = long / count                                   # the share of the opening that each leaf closes
@@ -111,10 +116,10 @@ def write(m, out, stem):
     pdf = schedule.book((sheet(m, page, lines, biggest, i, len(pages)) for i, page in enumerate(pages, 1)), out, stem)
     with (out / f'{stem}.csv').open('w', newline='', encoding='utf-8-sig') as f:    # the mark tells Excel that accents are UTF-8
         w = csv.writer(f)
-        w.writerow(['floor', 'mark', 'type', 'room', 'to', 'how_it_opens', 'width_mm', 'height_mm', 'width_ft', 'height_ft', 'sill_mm', 'head_mm', 'wall_mm', 'leaves_or_panes', 'hinges', 'glass', 'frame_colour', 'top'])
+        w.writerow(['floor', 'mark', 'type', 'room', 'to', 'how_it_opens', 'width_mm', 'height_mm', 'width_ft', 'height_ft', 'sill_mm', 'head_mm', 'wall_mm', 'leaves_or_panes', 'hinges', 'glass', 'frame_colour', 'top', 'finish'])
         for r in lines:
             w.writerow([plain(r['floor']), r['mark'], r['type'], plain(r['room']), plain(r['to']), plain(r['how']), r['width'], r['height'], ft_in(r['width']), ft_in(r['height']), r['sill'], r['head'], r['wall'],
-                        r.get('count', ''), r['hand'], r['glass'], r['colour'], top(r)])
+                        r.get('count', ''), r['hand'], r['glass'], r['colour'], top(r), r.get('made', '')])
     return pdf
 
 
@@ -147,7 +152,7 @@ def sheet(m, page, lines, k, n, pages):
         picture(ax, r, 54, y - 5.8, k)
         text(schedule.clip(between(r), 44), 76, y + (2.6 if r['floor'] else 0), 8, weight='bold')
         if r['floor']: text(schedule.clip(r['floor'], 44), 76, y - 3.2, 7, MUTED)
-        text(r['type'] + (f', {top(r)}' if r['arch'] else ''), 158, y + 2.6, 8)
+        text(schedule.clip(r['type'] + (f', {top(r)}' if r['arch'] else '') + (f" · {r['made']}" if r.get('made') else ''), 56), 158, y + 2.6, 8)
         text(schedule.clip(r['how'], 62), 158, y - 3.2, 7, MUTED)
         text(f"{r['width']}  ×  {r['height']}", 256, y + 2.6, 8)
         text(f"{ft_in(r['width'])}  ×  {ft_in(r['height'])}", 256, y - 3.2, 7, IMP)

@@ -32,7 +32,7 @@ function archFields(o){
       (q?`<label>Rise of the curve<input id="archRise" type="number" data-mm step="any" min="20" value="${q.rise}"></label>`:'')+'</div>':'');
 }
 function wireArches(){
-  if($('doorPassage')) $('doorPassage').onchange=e=>edit(()=>{const a=current().obj;if(e.target.checked){for(const k of ['slide','fold','glass','curtains','inset','panels','tracks']) delete a[k];a.passage=true;}else delete a.passage;});
+  if($('doorPassage')) $('doorPassage').onchange=e=>edit(()=>{const a=current().obj;if(e.target.checked){for(const k of ['slide','fold','glass','curtains','inset','panels','tracks','finish','color']) delete a[k];a.passage=true;}else delete a.passage;});
   if($('archShape')) $('archShape').onchange=e=>edit(()=>{const a=current().obj;delete a.rise;if(e.target.value)a.arch=e.target.value;else delete a.arch;});
   if($('archRise')) $('archRise').onchange=e=>{
     const v=e.target.valueAsNumber;if(!Number.isFinite(v)){refresh();return;}

@@ -157,7 +157,8 @@ const lampLit = []; { const glow = OUT && !BAKED ? sideGlow(T, OUT, FL[0].P.outl
   if (glow) FL[0].g.site.traverse(m => { if (!m.isMesh || !m.material.isMeshStandardMaterial || [lampSurface, wallLamp, ...lampShades].includes(m.material)) return; const near = glow.reach(m.geometry, m.matrix); if (!near) return;
     if (!own.has(m.material)) { const s = m.material.clone(); s.userData = m.material.userData; s.lightMap = glow.map; s.lightMapIntensity = 0; own.set(m.material, s); lampLit.push(s); } m.material = own.get(m.material);
     const geo = new T.BufferGeometry(); geo.setIndex(m.geometry.index); for (const n in m.geometry.attributes) geo.setAttribute(n, m.geometry.attributes[n]); glow.lay(geo, m.matrix, near); m.geometry = geo; }); }
-const DOORS = setupDoors(T, FL, building, { M, posed, lit, baked: BAKED, frame: (FL[0].P.palette || {}).frame });
+const photoSkin = cloth => skin({ p: { cloth } }); // for the leaves of doors
+const DOORS = setupDoors(T, FL, building, { M, posed, lit, baked: BAKED, skin: photoSkin, frame: (FL[0].P.palette || {}).frame });
 
 // load the light images, then start drawing
 const colours = async (src, n) => { const i = await image(src), c = document.createElement('canvas'), V = new Uint8Array(n * 3); c.width = i.width; c.height = i.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; for (let k = 0; k < n; k++) for (let j = 0; j < 3; j++) V[k * 3 + j] = d[k * 4 + j]; return V; };

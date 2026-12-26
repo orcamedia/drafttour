@@ -108,7 +108,7 @@ def in_partitions(m, given, walls):
             p.doors.append([start + max(0, u), start + min(long, v)])
             if p.thickness < 40:
                 d.screen = True
-                if 'glass' not in o:
+                if 'glass' not in o and not (d.finish or d.color):
                     for leaf in d.leaves: leaf['glass'] = True
         gaps = []
         for a, b in sorted([*p.gaps, *p.doors]):

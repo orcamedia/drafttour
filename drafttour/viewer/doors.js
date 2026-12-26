@@ -1,5 +1,5 @@
 // Moving door leaves for the walkthrough. scene.js still draws the open leaves used by the light bake.
-function setupDoors(T, FL, scene, { M, posed, lit = m => m, baked = false, frame = '#1d1d1e' }) {
+function setupDoors(T, FL, scene, { M, posed, lit = m => m, baked = false, frame = '#1d1d1e', skin = null }) {
 const group = new T.Group(); scene.add(group);
 const mats = {
   door: lit(new T.MeshStandardMaterial({ color: '#bd9d78', roughness: .55 })),
@@ -10,6 +10,11 @@ const mats = {
   tinted: lit(new T.MeshStandardMaterial({ color: '#39464a', roughness: .15, transparent: true, opacity: .55, depthWrite: false })),
   glass: new T.MeshBasicMaterial({ color: 0xb9c5c0, transparent: true, opacity: .18, depthWrite: false })
 };
+// What a door is made of: wood or stone from a photo, a colour of its own, or the door colour of the plan
+const madeOf = (d, usual) => { const c = d.paint || usual; return d.cloth ? skin(d.cloth) : c ? mats['door ' + c] ||= lit(new T.MeshStandardMaterial({ color: c, roughness: .55 })) : mats.door; };
+// The wooden parts of a leaf. Two leaves side by side do not show the same piece of the photo
+const dress = (g, d, leaf, usual) => { const own = madeOf(d, usual); for (const m of g.children) if (m.material === mats.door) { m.material = own;
+  if (d.cloth) { const { light } = m.geometry.attributes, geo = layCloth(T, m.geometry, undefined, d.cloth.grain, [M(leaf.h[0]) * .37, 0, M(leaf.h[1]) * .61]); if (light) geo.setAttribute('light', new T.BufferAttribute(new Uint8Array(geo.attributes.position.count * 3).fill(150), 3, true)); m.geometry = geo; } } return g; };
 const box = (mat, w, h, l) => { const m = new T.Mesh(new T.BoxGeometry(w, h, l), mats[mat]); m.castShadow = m.receiveShadow = !mats[mat].transparent; if (mats[mat].transparent) m.renderOrder = 3;
   if (mat !== 'glass' && baked) m.geometry.setAttribute('light', new T.BufferAttribute(new Uint8Array(m.geometry.attributes.position.count * 3).fill(150), 3, true)); return m; };
 const leafMesh = (leaf, DH, lift, look = 'glass', d) => {
@@ -35,7 +40,7 @@ const leafMesh = (leaf, DH, lift, look = 'glass', d) => {
 const doors = [];
 for (const f of FL) for (const d of f.P.doors) {
   if (!d.leaves.length) continue; // a passage
-  const DH = M(d.height || f.P.doorH), item = { f, d, t: 1, to: 1, leaves: d.leaves.map(leaf => { const m = leafMesh(leaf, DH, d.lift !== undefined, d.look, d); m.userData.door = null; group.add(m); return m; }) };
+  const DH = M(d.height || f.P.doorH), item = { f, d, t: 1, to: 1, leaves: d.leaves.map(leaf => { const m = dress(leafMesh(leaf, DH, d.lift !== undefined, d.look, d), d, leaf, (f.P.palette || {}).door); m.userData.door = null; group.add(m); return m; }) };
   item.leaves.forEach(m => m.userData.door = item); doors.push(item);
 }
 const put = (item, leaf, mesh, origin, dir) => {
@@ -84,7 +89,7 @@ function light() {
     const ends = d.leaves.map(l => posed(d.pose, l.rest || l.h)), far = p => Math.min(...ends.map(([x, z]) => Math.hypot(p[0] - M(x), p[1] - M(z))));
     const [[x, z], [u, v]] = [[0, 0], d.v ? [0, 1] : [1, 0]].map(p => posed(d.pose, p)), n = [z - v, u - x], sides = [[0, 0, 0, 0], [0, 0, 0, 0]];
     for (const { geo, mat, leaf, at } of f.SC.parts) {
-      if (leaf || !['door', 'black', 'frame', 'steel'].includes(mat)) continue;
+      if (leaf || !['door', 'black', 'frame', 'steel'].includes(mat.split(' ')[0])) continue;
       const p = geo.attributes.position, q = geo.attributes.normal;
       if (far([p.getX(0), p.getZ(0)]) > 1.2) continue;
       for (let i = 0; i < p.count; i++) {
