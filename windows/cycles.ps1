@@ -69,6 +69,9 @@ foreach ($file in Get-ChildItem -Recurse -File | Where-Object { $_.Length -lt 20
 }
 Pop-Location
 Write-Host ('  {0:N0} MB' -f ($left / 1MB))
+# The set-up of Blender asks for these two also when Blender itself is not made. Nothing in Cycles uses them.
+New-Item -ItemType Directory -Force "$libs\python\313", "$src\release\windows\manifest" | Out-Null
+Set-Content "$src\release\windows\manifest\blender.exe.manifest.in" '<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0"/>'
 
 Write-Host 'Program'
 $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -version '[17,' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
