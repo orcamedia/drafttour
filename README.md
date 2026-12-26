@@ -223,9 +223,9 @@ See the [bathroom](examples/bathroom.yaml). These mirrors show the room, and wha
 do so at a time. In a headset, in the overview and beyond 6 m they are plain grey glass.
 
 In a tour with calculated light, polished stone, steel, glass and other shiny surfaces reflect the room they stand in: its windows, walls and
-furniture. The tour takes a picture of a room when someone first walks in, and a new one after a door has moved. The picture is taken from
-one place, so a reflection is close, not exact, and does not show the person. A room with more than 16 walls is taken for a rectangle. In a
-headset, in the overview and without calculated light these surfaces reflect a plain studio.
+furniture. The tour takes a picture of a room when someone first walks in, spread over a few frames, and a new one after a door has moved. The picture is taken from
+one place, so a reflection is close, not exact, and does not show the person. A room with more than 16 walls is taken for a rectangle. Under a
+roof the slopes count, up to four, but not the ceilings of dormers. In a headset, in the overview and without calculated light these surfaces reflect a plain studio.
 
 A `locker` is a row of steel lockers with a door about every 600 mm. It is 1800 mm tall, and a `shelf` 2100, until
 you give `height`. A post is a `box` with `height`, `above_floor` and `material`.
@@ -839,6 +839,7 @@ Visitors can set the picture quality with the sliders icon below the picture. Th
 
 - **Auto** (the start setting) is sharp. On a slow phone or computer it draws fewer pixels while the picture moves, and a
   sharp picture again as soon as it stands still. In a tour without baked light it can also use simpler shadows.
+  A phone that saves its battery may draw only 24 pictures a second. Fewer pixels do not help there, so the tour stays sharp.
 - **High** always stays sharp.
 - **Fast** always draws fewer pixels, with simpler shadows.
 
