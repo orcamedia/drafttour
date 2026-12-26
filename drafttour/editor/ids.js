@@ -12,7 +12,7 @@
 // Code that changes any other object spreads the old one into the new, and the id comes along. A new list of four
 // numbers for a wall has no id: keepWallId gives it the old wall's. Where a script puts such a list in the place of
 // the old one and says nothing, stampIds still finds that it is the same wall.
-const ID_WORDS={walls:'wall',doors:'door',windows:'window',partitions:'partition',items:'item',rooms:'room'}, ID_KINDS=Object.keys(ID_WORDS), PLAN_SCHEMA=3;
+const ID_WORDS={walls:'wall',doors:'door',windows:'window',partitions:'partition',items:'item',rooms:'room'}, ID_KINDS=Object.keys(ID_WORDS), PLAN_SCHEMA=4; // the version of the format, as in drafttour/ids.py
 const levelsIn=doc=>(doc?.floors||[doc]).filter(level=>level&&typeof level==='object');
 // A wall as the editor works with it: one written with at becomes the list, with its id
 function wallList(w){

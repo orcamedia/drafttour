@@ -6,9 +6,9 @@
   assert.equal(first.length,COUNT);
   assert.equal(new Set(first).size,COUNT);
   assert.ok(first.every(id=>/^(wall|door|window|partition|item|room)-[a-z0-9]{6}$/.test(id)),first.join());
-  assert.equal(all.schema,3);
+  assert.equal(all.schema,PLAN_SCHEMA);
   assert.ok(opened.includes('  - {"at":[0,0,8000,150],"id":"'+plan.walls[0].id+'"}\n'));
-  assert.ok(opened.endsWith('schema: 3\n'));
+  assert.ok(opened.endsWith('schema: '+PLAN_SCHEMA+'\n'));
   assert.equal(window.unsavedWork(),false);                   // ids alone are no reason to ask about unsaved work
   assert.deepEqual(ids(structuredClone(all)),first);          // the copies made for undo keep them
   const wall=plan.walls[4].id, door=plan.doors[0].id, light=plan.windows[1].id;

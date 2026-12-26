@@ -1,0 +1,784 @@
+{
+ "schema": 4,
+ "known": {
+  "arches": [
+   "corners",
+   "pointed",
+   "round",
+   "shallow"
+  ],
+  "brand": [
+   "disclaimer",
+   "firm",
+   "logo",
+   "site_check"
+  ],
+  "cabinet base_unit": [
+   "gas_hob",
+   "induction_hob"
+  ],
+  "cabinet boards": [
+   "filler",
+   "side_panel",
+   "wall_filler"
+  ],
+  "cabinet colours": [
+   "base",
+   "plinth",
+   "splashback",
+   "tall",
+   "wall",
+   "worktop"
+  ],
+  "cabinet drawer_unit": [
+   "gas_hob",
+   "induction_hob"
+  ],
+  "cabinet fridge": [
+   "black_bottom_freezer",
+   "black_doors"
+  ],
+  "cabinet handles": [
+   "bar",
+   "brass",
+   "channel"
+  ],
+  "cabinet joined": [
+   "bar",
+   "depth",
+   "hood",
+   "overhang",
+   "plinth",
+   "splashback",
+   "tall_depth",
+   "top_panel",
+   "wall_start"
+  ],
+  "cabinet limits": [
+   "board",
+   "doors",
+   "drawers",
+   "niche",
+   "start",
+   "stretch",
+   "tall",
+   "top_drawers",
+   "wall",
+   "width"
+  ],
+  "cabinet look": [
+   "handles",
+   "plinth",
+   "top_panel",
+   "under_lights",
+   "wood"
+  ],
+  "cabinet oven_unit": [
+   "black_oven"
+  ],
+  "cabinet tall_oven": [
+   "black_oven"
+  ],
+  "cabinet tall_unit": [
+   "double_hanging",
+   "hanging",
+   "hanging_drawers",
+   "shelves"
+  ],
+  "cabinet wall_unit": [
+   "framed_glass",
+   "glass_doors",
+   "hood",
+   "open_shelves"
+  ],
+  "ceiling lights": [
+   "cove",
+   "downlights",
+   "none",
+   "tracks"
+  ],
+  "curtain kinds": [
+   "blind",
+   "both",
+   "drapes",
+   "sheer"
+  ],
+  "curtains": [
+   "color",
+   "drawn",
+   "kind",
+   "side",
+   "to"
+  ],
+  "fittings": [
+   "aircon",
+   "beam",
+   "cove",
+   "downlight",
+   "duct",
+   "floating",
+   "led_ceiling",
+   "panel",
+   "pendant",
+   "pipe",
+   "track",
+   "tray"
+  ],
+  "ids": [
+   "doors",
+   "items",
+   "partitions",
+   "rooms",
+   "walls",
+   "windows"
+  ],
+  "items": [
+   "bar",
+   "basin",
+   "bed",
+   "bench",
+   "box",
+   "cabinet",
+   "chair",
+   "coffee_table",
+   "counter",
+   "cupboard",
+   "decor",
+   "desk",
+   "divider",
+   "fridge",
+   "kitchen",
+   "locker",
+   "plant",
+   "rug",
+   "screen",
+   "shelf",
+   "shower",
+   "sofa",
+   "table",
+   "wall_light",
+   "wc"
+  ],
+  "light directions": [
+   "both",
+   "down",
+   "up"
+  ],
+  "light tones": [
+   "cool",
+   "neutral",
+   "warm"
+  ],
+  "lighting": [
+   "direct",
+   "exposure",
+   "lamps",
+   "sky",
+   "softness",
+   "warmth"
+  ],
+  "made to measure": [
+   "cabinet",
+   "cupboard",
+   "sideboard",
+   "table"
+  ],
+  "made to measure cabinet": [
+   "columns",
+   "doors",
+   "drawers",
+   "feet",
+   "rows"
+  ],
+  "made to measure cupboard": [
+   "columns",
+   "feet"
+  ],
+  "made to measure finishes": [
+   "char",
+   "oak",
+   "oakD",
+   "white"
+  ],
+  "made to measure look": [
+   "color",
+   "light",
+   "strip",
+   "top_color"
+  ],
+  "made to measure sideboard": [
+   "fronts",
+   "radius",
+   "top"
+  ],
+  "made to measure strips": [
+   "black",
+   "brass",
+   "none"
+  ],
+  "made to measure table": [
+   "inset",
+   "leg"
+  ],
+  "materials": [
+   "amber",
+   "black",
+   "box",
+   "brass",
+   "ceil",
+   "char",
+   "china",
+   "clad",
+   "col",
+   "door",
+   "fabric",
+   "floor",
+   "frame",
+   "lamp",
+   "leaf",
+   "leaf2",
+   "leather",
+   "linen",
+   "locker",
+   "mesh",
+   "mirror",
+   "oak",
+   "oakD",
+   "oakP",
+   "paper",
+   "pot",
+   "rug",
+   "screen",
+   "shelf",
+   "silver",
+   "steel",
+   "stone",
+   "tile",
+   "wall",
+   "white"
+  ],
+  "outside fences": [
+   "bars",
+   "hedge",
+   "timber",
+   "wall"
+  ],
+  "outside grounds": [
+   "concrete",
+   "decking",
+   "flowerbed",
+   "grass",
+   "gravel",
+   "paving",
+   "sand"
+  ],
+  "outside plants": [
+   "palm",
+   "pine",
+   "shrub",
+   "tree"
+  ],
+  "outside pools": [
+   "kidney",
+   "oval",
+   "rectangle"
+  ],
+  "outside roofs": [
+   "flat",
+   "gable",
+   "hip",
+   "none",
+   "shed"
+  ],
+  "outside walls": [
+   "concrete",
+   "marble",
+   "paint",
+   "tile",
+   "wood"
+  ],
+  "railings": [
+   "bars",
+   "glass",
+   "parapet",
+   "parapet_glass",
+   "rails"
+  ],
+  "sales plan units": [
+   "both",
+   "imperial",
+   "metric"
+  ],
+  "service points": [
+   "amps",
+   "count",
+   "height"
+  ],
+  "services": [
+   "board",
+   "cold",
+   "data",
+   "drain",
+   "hot",
+   "outlet",
+   "switch",
+   "tap",
+   "valve",
+   "waste",
+   "wire"
+  ],
+  "settings of camera": [
+   "at",
+   "height",
+   "lens",
+   "look"
+  ],
+  "settings of context": [
+   "arcs",
+   "lines",
+   "rects"
+  ],
+  "settings of dim": [
+   "across",
+   "between",
+   "down",
+   "from",
+   "line",
+   "mm",
+   "offset",
+   "suffix",
+   "tour_only"
+  ],
+  "settings of door": [
+   "arch",
+   "at",
+   "curtains",
+   "double",
+   "fold",
+   "glass",
+   "height",
+   "hinge",
+   "id",
+   "inset",
+   "line",
+   "outside",
+   "panels",
+   "passage",
+   "rise",
+   "slide",
+   "swing",
+   "thickness",
+   "tracks"
+  ],
+  "settings of fitting": [
+   "along",
+   "at",
+   "depth",
+   "drop",
+   "flipped",
+   "form",
+   "height",
+   "length",
+   "line",
+   "material",
+   "shine",
+   "surface",
+   "switch",
+   "tone",
+   "type",
+   "width"
+  ],
+  "settings of floor": [
+   "ceiling",
+   "cladding",
+   "columns",
+   "context",
+   "dimensions",
+   "door_height",
+   "doors",
+   "finishes",
+   "fittings",
+   "height",
+   "hoods",
+   "items",
+   "labels",
+   "lifts",
+   "name",
+   "outline",
+   "partitions",
+   "railings",
+   "reference",
+   "rooms",
+   "services",
+   "stairs",
+   "wall_finishes",
+   "walls",
+   "windows"
+  ],
+  "settings of hood": [
+   "at",
+   "head",
+   "sill"
+  ],
+  "settings of item": [
+   "above",
+   "above_floor",
+   "added",
+   "angle",
+   "at",
+   "chairs",
+   "colors",
+   "computer",
+   "corner",
+   "depth",
+   "design",
+   "drawers",
+   "ends",
+   "face",
+   "flipped",
+   "fronts",
+   "glass",
+   "handles",
+   "headboard",
+   "height",
+   "id",
+   "island",
+   "lamp",
+   "left",
+   "material",
+   "metal",
+   "mirror",
+   "model",
+   "opening",
+   "parametric",
+   "pillows",
+   "plants",
+   "plinth",
+   "right",
+   "seats",
+   "shine",
+   "size",
+   "splashback",
+   "switch",
+   "tall_depth",
+   "tone",
+   "top_panel",
+   "type",
+   "under_lights",
+   "walk_through",
+   "wall_lights",
+   "wall_start",
+   "wood"
+  ],
+  "settings of key_plan": [
+   "floor",
+   "parts",
+   "unit"
+  ],
+  "settings of label": [
+   "at",
+   "height",
+   "text",
+   "to"
+  ],
+  "settings of outside area": [
+   "at",
+   "color",
+   "name",
+   "shape",
+   "type"
+  ],
+  "settings of outside fence": [
+   "color",
+   "gates",
+   "height",
+   "type"
+  ],
+  "settings of outside gate": [
+   "at",
+   "width"
+  ],
+  "settings of outside outside": [
+   "areas",
+   "drop",
+   "fence",
+   "ground",
+   "ground_color",
+   "name",
+   "plants",
+   "plot",
+   "pools",
+   "roof",
+   "walls"
+  ],
+  "settings of outside plant": [
+   "at",
+   "height",
+   "type"
+  ],
+  "settings of outside pool": [
+   "at",
+   "color",
+   "deep",
+   "depth",
+   "edge",
+   "form",
+   "name",
+   "shallow",
+   "shape",
+   "waist"
+  ],
+  "settings of outside roof": [
+   "color",
+   "overhang",
+   "parapet",
+   "pitch",
+   "ridge",
+   "rise",
+   "thickness",
+   "type",
+   "underside"
+  ],
+  "settings of outside walls": [
+   "color",
+   "image",
+   "kind",
+   "rotation",
+   "scale"
+  ],
+  "settings of partition": [
+   "gaps",
+   "gaps_on_plan",
+   "id",
+   "line",
+   "thickness"
+  ],
+  "settings of railing": [
+   "height",
+   "line",
+   "path",
+   "type"
+  ],
+  "settings of reference": [
+   "image",
+   "mm_per_px",
+   "origin_px"
+  ],
+  "settings of room": [
+   "balcony",
+   "brightness",
+   "camera",
+   "ceiling",
+   "floor",
+   "id",
+   "label",
+   "label_height",
+   "look",
+   "name",
+   "photo",
+   "pin",
+   "railing_height",
+   "rects",
+   "shape",
+   "short",
+   "size",
+   "stand"
+  ],
+  "settings of sales_plan": [
+   "key_plan",
+   "subtitle",
+   "units"
+  ],
+  "settings of service": [
+   "amps",
+   "at",
+   "count",
+   "height",
+   "label",
+   "lights",
+   "line",
+   "type"
+  ],
+  "settings of stairs": [
+   "at",
+   "leave",
+   "shape",
+   "turn",
+   "up",
+   "width"
+  ],
+  "settings of start": [
+   "at",
+   "look"
+  ],
+  "settings of top": [
+   "accent",
+   "accent_dark",
+   "area",
+   "brand",
+   "ceiling",
+   "cladding",
+   "columns",
+   "context",
+   "custom_models",
+   "date",
+   "dimensions",
+   "door_height",
+   "doors",
+   "doors_open",
+   "finishes",
+   "fittings",
+   "floors",
+   "hoods",
+   "items",
+   "labels",
+   "lifts",
+   "lighting",
+   "name",
+   "north",
+   "notes",
+   "outline",
+   "outside",
+   "palette",
+   "partitions",
+   "pricing",
+   "railings",
+   "reference",
+   "rooms",
+   "sales_plan",
+   "scale",
+   "schema",
+   "services",
+   "stairs",
+   "start",
+   "sun",
+   "tour",
+   "wall_finishes",
+   "walls",
+   "windows"
+  ],
+  "settings of wall": [
+   "at",
+   "bow",
+   "height",
+   "id",
+   "path",
+   "thickness"
+  ],
+  "settings of wall_finish": [
+   "color",
+   "corners",
+   "edge",
+   "face",
+   "from",
+   "glow",
+   "image",
+   "kind",
+   "line",
+   "pattern",
+   "radius",
+   "room",
+   "rotation",
+   "scale",
+   "to"
+  ],
+  "settings of window": [
+   "arch",
+   "at",
+   "columns",
+   "curtains",
+   "frame",
+   "frame_width",
+   "glass",
+   "glazed",
+   "head",
+   "id",
+   "inside",
+   "joints",
+   "line",
+   "opens",
+   "opens_in",
+   "rise",
+   "rows",
+   "sill",
+   "thickness"
+  ],
+  "shower metals": [
+   "black",
+   "brass",
+   "chrome"
+  ],
+  "sliding doors": [
+   "panel",
+   "pocket",
+   "wall"
+  ],
+  "wall finish corners": [
+   "bottom_left",
+   "bottom_right",
+   "top_left",
+   "top_right"
+  ],
+  "wall finish edges": [
+   "black",
+   "brass",
+   "steel"
+  ],
+  "wall finish patterns": [
+   "grasscloth",
+   "lattice",
+   "leaves",
+   "stripes"
+  ],
+  "wall finish tiles": [
+   "handmade"
+  ],
+  "wall finishes": [
+   "concrete",
+   "fluted",
+   "marble",
+   "paint",
+   "panels",
+   "slats",
+   "tile",
+   "wallpaper",
+   "wood"
+  ],
+  "wall light directions": [
+   "around",
+   "both",
+   "down",
+   "up"
+  ],
+  "wall light metals": [
+   "black",
+   "brass",
+   "chrome"
+  ],
+  "window glass": [
+   "clear",
+   "frosted",
+   "tinted"
+  ],
+  "window opens": [
+   "bottom",
+   "fixed",
+   "left",
+   "louvre",
+   "right",
+   "slide_left",
+   "slide_right",
+   "top"
+  ],
+  "window panes": [
+   "columns",
+   "frame",
+   "frame_width",
+   "glass",
+   "inside",
+   "opens",
+   "opens_in",
+   "rows"
+  ]
+ }
+}

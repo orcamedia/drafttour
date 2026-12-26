@@ -1,6 +1,7 @@
 """Ids of walls, doors, windows, partitions, furniture and rooms, and the version of a plan's format."""
 import copy
 import json
+import runpy
 import shutil
 import subprocess
 import tempfile
@@ -55,13 +56,25 @@ class Ids(unittest.TestCase):
 
     def test_schema(self):
         """A plan without a version is the first format. One from a newer DraftTour says so, in words that tell what to do."""
-        for n in (1, 2, 3):
+        for n in ids.VERSIONS:
             self.plan(lambda raw: raw.update(schema=n), ided=False)
         self.wrong(lambda raw: raw.update(schema=ids.SCHEMA + 1), 'saved by a newer DraftTour')
         self.wrong(lambda raw: raw.update(schema=ids.SCHEMA + 1), f'schema {ids.SCHEMA + 1}')
         for bad in (0, -1, '2', 2.0, True, None, [2]):
             with self.subTest(schema=bad):
                 self.wrong(lambda raw: raw.update(schema=bad), 'schema must be a whole number')
+
+    def test_a_new_setting_needs_a_new_version(self):
+        """What a plan may say is on record for each version. An older DraftTour can only ask for an update when the number went up."""
+        tool = runpy.run_path(str(ROOT / 'tools/format.py')); record = json.loads(tool['RECORD'].read_text(encoding='utf-8'))
+        self.assertEqual(tool['problem'](record), '')
+        self.assertEqual(list(ids.VERSIONS), list(range(1, ids.SCHEMA + 1)))
+        self.assertIn(f'PLAN_SCHEMA={ids.SCHEMA};', (ROOT / 'drafttour/editor/ids.js').read_text(encoding='utf-8'))
+        now = copy.deepcopy(record['known']); now['settings of outside roof'].append('dormers'); now['outside pools'].remove('oval')
+        said = tool['problem'](record, now)
+        for words in ('settings of outside roof: +dormers', 'outside pools: -oval', f'Add version {ids.SCHEMA + 1}'): self.assertIn(words, said)
+        self.assertIn('--write', tool['problem'](record, now, ids.SCHEMA + 1)); self.assertNotIn('Add version', tool['problem'](record, now, ids.SCHEMA + 1))
+        self.assertIn('is behind', tool['problem'](record, None, ids.SCHEMA + 1))
 
     def test_ids_by_hand(self):
         """A plan written by hand may name some objects and leave the rest, with or without a version."""

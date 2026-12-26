@@ -779,10 +779,17 @@ draft: compare the two before using it.** Whatever could not be worked out is pr
 
 - With an AI agent, the [import skill](.agents/skills/drafttour-import/SKILL.md) tells it how to compare the draft with the drawing,
   correct it, or remake a plan that cannot be imported.
-- It goes by layer and block names (English, and some German, French and Spanish). If it finds no walls, it lists the
-  layers. Then say which is which: `--layer "XYZ=wall" --layer "ABC=door"`.
+- It goes by layer and block names (English, and some German, French, Spanish, Italian, Dutch and Portuguese). If it finds no walls, it lists the
+  layers. Then say which is which: `--layer "XYZ=wall" --layer "ABC=door"`. In a drawing with everything on one layer it tells walls, doors
+  and windows apart by their shape. Furniture on that layer can then be taken for walls.
 - Walls are read from pairs of parallel lines (lines between the two, such as brick and insulation, belong to the wall), doors from their swing arcs, sliding doors from panels drawn beside, in or
   along an opening (check these), windows from anything on a window layer.
+- Swings can be drawn as short lines, and doors half open or wide open. A door drawn as a
+  leaf without a swing is read as a swinging door and mentioned, so check it.
+- In a drawing without a window layer, lines along the middle of a wall or an opening are read as a window. Check these. Where the wall itself is
+  drawn in layers, such as brick and insulation, windows on the wall layer are not found.
+- A wall that runs around the building at a distance and has no windows, such as a garden wall, is left out.
+- A room name can stand on two lines, with a number above it or an area below it.
 - Room numbers in the drawing are kept. In an open space, rooms end at partitions, and a gap up to 1.1 m counts as a doorway. Where there are
   none, the space is cut between the room names, so check where each one ends.
 - A partition drawn without an opening closes the room off. Add a gap or a door, or the tour cannot walk in.
@@ -991,7 +998,7 @@ A plan without ids gets them when the editor opens it. They are written when you
 on they stay. Ids change nothing in the tour: that of a plan with ids is the same file, byte for byte. Only the
 [review page](#client-review) has them, to know what a comment is about.
 
-    schema: 3
+    schema: 4
     walls:
       - {at: [0, 0, 8000, 150], id: wall-7h6id6}
       - {path: [[4950, 150], [4950, 5850]], thickness: 100, bow: -900, id: wall-umfg3d}
@@ -1008,8 +1015,12 @@ or `_`, starting with a letter or a digit. If two objects have the same id, as a
 copy without an id of its own. The build says which one, and Studio gives it an id when it saves.
 
 `schema` is the version of the plan's format. A plan without it is version 1 and opens as before. Version 2 has ids for walls, doors and
-windows, version 3 for partitions, furniture and rooms too. A plan
-saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it.
+windows, version 3 for partitions, furniture and rooms too, and version 4 can have a roof, a garden and pools under `outside`. A plan
+saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
+version it knows, so people who share a project should update together.
+
+If you add a setting to the code, or a value to one, give the format a new version: a line in `VERSIONS` in `drafttour/ids.py` and the same
+number in `drafttour/editor/ids.js`. Then run `python tools/format.py --write`. A test stops a change without one.
 
 ### Draw straight on the plan
 

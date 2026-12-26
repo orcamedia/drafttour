@@ -276,6 +276,8 @@ def guess(doc, filled, real, names):
         small = [box(*Polygon(q).bounds) for q in filled.get(n, [])]
         if small and all(150 < b.bounds[2] - b.bounds[0] < 1000 and 150 < b.bounds[3] - b.bounds[1] < 1000 for b in small):
             kinds[n] = 'column'
+    if len(plain) == 1 and score[plain[0]] >= 4000:        # nothing else can hold the walls
+        return kinds | {plain[0]: 'wall'}
     swings = []
     for e in doc.modelspace().query('ARC'):
         if 450 <= e.dxf.radius <= 1300 and 75 <= (e.dxf.end_angle - e.dxf.start_angle) % 360 <= 95:
