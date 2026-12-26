@@ -49,7 +49,7 @@ class Mirror(unittest.TestCase):
                 self.assertIsInstance(got, dict, got)
                 was = model.parse(got['plan'], path)
                 for name, off in [(q[2], q[3]) for q in got['off']]:       # fans and the bottles of a shower are not turned around, and lights that the kit places itself have their spots on the usual side
-                    if name != 'decor ceiling_fan' and not name.startswith('shower') and (not name.startswith('decor') or models.LIBRARY[name[6:]]['group'] == 'Lighting'): self.assertLess(off, .12 if name.startswith('decor') else .06, name)
+                    if name != 'decor ceiling_fan' and not name.startswith('shower') and (not name.startswith('decor') or models.LIBRARY.get(name[6:], {}).get('group') == 'Lighting'): self.assertLess(off, .12 if name.startswith('decor') else .06, name)
                 for k in (0, 1):
                     self.assertEqual(said(got['twice'][k]), said(got['plan']))
                     now = model.parse(got['mirrored'][k], path)

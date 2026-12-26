@@ -163,6 +163,34 @@ class RoomViews(unittest.TestCase):
         self.assertEqual([s.get('lift') for s in said['shots']], [.6, .6])
         for kind in ('water', 'land'): self.assertNotIn(kind, [o['kind'] for o in told(flat())[0]['materials']])
 
+    def test_realistic_plants_are_in_the_scene(self):
+        """Their leaves, in a few shades that share one picture, for both renderers. The other plan has the drawn ones."""
+        raw = copy.deepcopy(outside_shapes.TERRACE); raw['outside'] |= dict(plants=[dict(type=t, at=[-3000, y]) for t, y in (('tree', 1000), ('pine', 4000), ('palm', 7000))], plot=[-6000, -6000, 20000, 20000], fence=dict(type='hedge'))
+        seen = {}
+        for how in ('simple', 'realistic'):
+            raw['outside']['planting'] = how; m = model.parse(raw, ROOT/'plan.yaml')
+            said, sizes, rows, quick = told(m, render.cameras(m, [render.HOUSE], True, False, 320, 8)); seen[how] = [o['kind'] for o in said['materials']]
+            leaves = [i for i, o in enumerate(said['materials']) if o['kind'] == 'leaf']
+        self.assertEqual((seen['simple'].count('leaf'), seen['simple'].count('leafy') > 1, seen['realistic'].count('leafy')), (0, True, 0))
+        self.assertTrue(5 < len(leaves) < 150, len(leaves))
+        self.assertEqual({(said['materials'][i]['holes'], *said['materials'][i]['maps']) for i in leaves}, {(.4, 'colour')})
+        picture, = {said['materials'][i]['maps']['colour'] for i in leaves}; self.assertEqual(sizes[picture], ((1024, 1024), 'RGBA'))
+        self.assertEqual([quick[i] for i in leaves], [4 * 1024**2] + [0] * (len(leaves) - 1))
+        self.assertEqual({rows[1 + i].split()[-1] for i in leaves}, {str(leaves[0])})                # the others use the picture of the first
+
+    @QUICK
+    def test_leaves_are_green_in_a_picture(self):
+        """The small renderer draws them from the picture, without white specks, and one sees between them."""
+        raw = copy.deepcopy(outside_shapes.TERRACE); raw['outside'] |= dict(planting='realistic', plants=[dict(type='tree', at=[x, 17000], height=7000) for x in (0, 5000, 10000)], plot=[-6000, -6000, 20000, 20000])
+        m = model.parse(raw, ROOT/'plan.yaml'); x, d = 5000, 17000
+        shot = render.cameras(m, [render.HOUSE], True, False, 320, 16)[0] | dict(position=[x/1000, 3.5, d/1000 + 12], direction=[0, 0, -1], lens=50, shift=0, filename='tree.png')
+        with tempfile.TemporaryDirectory() as folder, patch.object(render, 'cameras', return_value=[shot]):
+            render.run(m, Path(folder), [render.HOUSE], True, False, 320, 16, engine=render.QUICK)
+            p = np.asarray(Image.open(Path(folder)/'tree.png').convert('RGB')).astype(int)[30:110, 110:210]
+        r, g, b = p[..., 0], p[..., 1], p[..., 2]
+        self.assertGreater(((g > b + 15) & (g > r)).mean(), .35)
+        self.assertLess(((r > 200) & (g > 200) & (b > 200)).mean(), .1)
+
     def test_the_camera_backs_into_a_corner(self):
         m = flat()
         floor, room = m.floors[0], m.floors[0].rooms[0]
@@ -265,7 +293,7 @@ class RoomViews(unittest.TestCase):
         # the same scene for the renderer that comes along: the colour of each, 512 pixels a side, and the lens in its last line
         self.assertEqual(int(rows[0].split()[-1]), len(said['materials']))
         for o, row, size in zip(said['materials'], rows[1:], quick, strict=False):
-            self.assertEqual(row.split()[-2:], ['512', '512'] if size else ['0', '0'])
+            self.assertEqual(row.split()[-3:-1], ['512', '512'] if size else ['0', '0'])
             self.assertEqual(size, 512 * 512 * 4 if o['maps'] else 0)
 
     @unittest.skipUnless(shutil.which('node'), 'Needs Node')
