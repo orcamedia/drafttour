@@ -5,6 +5,7 @@ Each floor gets the walls of the shaft and the door, so the drawing, the light a
 from types import SimpleNamespace as NS
 
 WALL, LEAST, DOOR = 100, (1300, 1200), (750, 900)          # thickness, smallest shaft along and away from the door, door width
+KEYS = 'at', 'door', 'width', 'floors', 'id'
 OUT = {'up': (0, -1), 'down': (0, 1), 'left': (-1, 0), 'right': (1, 0)}
 
 
@@ -12,8 +13,8 @@ def read(o, level, count):
     """Check one lift of floor level (from 0) in a building with count floors. Raises ValueError with what is wrong."""
     number = lambda v: type(v) in (int, float) and abs(v) < 1e6
     if not isinstance(o, dict): raise ValueError('expected "key: value" settings')
-    lost = set(o) - {'at', 'door', 'width', 'floors'}
-    if lost: raise ValueError(f'unknown setting {", ".join(map(str, lost))}. Allowed: at door width floors')
+    lost = set(o) - set(KEYS)
+    if lost: raise ValueError(f'unknown setting {", ".join(map(str, lost))}. Allowed: {" ".join(KEYS)}')
     at = o.get('at')
     if not isinstance(at, (list, tuple)) or len(at) != 4 or not all(map(number, at)) or at[0] >= at[2] or at[1] >= at[3]: raise ValueError('at must be [left, top, right, bottom], the outside of the shaft')
     if o.get('door') not in tuple(OUT): raise ValueError('door is the side it opens on: up, down, left or right')

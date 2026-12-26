@@ -8,7 +8,7 @@ from pathlib import Path
 from PIL import ImageDraw, ImageOps
 from shapely.geometry import LineString, box
 from shapely.ops import unary_union
-from . import brand, curtains, curves, ids, lifts, model, models, openings, stairs, symbols, wall_finishes
+from . import brand, curtains, curves, ids, lifts, model, models, openings, outside, railings, stairs, symbols, wall_finishes
 from .model import LIGHT_DEFAULTS, ft_in, polys, shape_of
 from .symbols import svg
 
@@ -47,6 +47,19 @@ def whole(m):
     around = {'outside': m.outside.data} if getattr(m, 'outside', None) else {}      # only in plans that have it, so that other pages stay as they are
     return dict(**around, name=m.name, accent=m.accent, sun=m.sun, lighting=m.lighting, tour=m.tour, start=m.start, X=max(f.width for f in m.floors), Y=max(f.depth for f in m.floors),
                 extent=[min(q[0] for q in e), min(q[1] for q in e), max(q[2] for q in e), max(q[3] for q in e)], floors=[data(f, m.floors) for f in m.floors])
+
+
+def ground(kinds=None):
+    """The photo textures of the ground by kind, as outsideLook in viewer/outside.js takes them. They lie in viewer/ground, where tools/ground.py made them."""
+    folder = VIEWER / 'ground'
+    picture = lambda file: 'data:image/webp;base64,' + base64.b64encode(file.read_bytes()).decode()
+    return {kind: dict(size=q['size'], gain=q['gain'], map=picture(folder / f'{kind}.webp'), **({'bumps': picture(file)} if (file := folder / f'{kind}-bumps.webp').exists() else {}))
+            for kind, q in json.loads((folder / 'ground.json').read_text(encoding='utf-8')).items() if kinds is None or kind in kinds}
+
+
+def grounds(outside):
+    """The kinds of ground that a garden shows: only their pictures go into its tour."""
+    return {outside['ground']['type'], *(q['type'] for q in outside['areas']), *(['paving'] if outside['pools'] else []), *(['gravel'] if (outside['roof'] or {}).get('type') == 'flat' else [])}
 
 
 def data(m, floors=()):
@@ -114,7 +127,8 @@ def hung(f, o):
 
 
 def things(m):
-    """What a client can point at on each floor of the review page: its id, what it is, the middle of it and where it stands. The
+    """What a client can point at on each floor of the review page: its id, what it is, the middle of it and where it stands. Not a
+    dimension, a socket or cladding, which the tour does not show, nor the finish of a wall: that is a comment about the wall. The
     normal tour has none of this. Of two objects with one id the first counts, as everywhere."""
     seen, out = set(), []
     for f in m.floors:
@@ -122,10 +136,18 @@ def things(m):
         for kind, i, name, o in f.named:
             if name in seen: continue
             seen.add(name)
+            if kind in ('hoods', 'cladding', 'wall_finishes', 'services', 'dimensions', 'labels'): continue
             thing = dict(id=name, kind=kind, i=i, at=ids.middle(kind, o))
             if kind == 'items': shape, thing['name'] = f.items[i].area, models.entry(f.items[i].model).get('name') or f.items[i].type.replace('_', ' ')
             elif kind == 'rooms': shape = []
-            elif kind == 'stairs': shape = box(*o['at'])
+            elif kind in ('stairs', 'lifts'): shape = box(*o['at'])
+            elif kind == 'columns':
+                x, d, w, l = f.columns[i]
+                shape = box(x - w / 2, d - l / 2, x + w / 2, d + l / 2)
+            elif kind == 'railings':
+                t, way = o.get('type', 'glass'), o.get('path') or [o['line'][:2], o['line'][2:]]
+                shape = [LineString(q).buffer(railings.WIDTH[t] / 2, cap_style='flat') for q in zip(way, way[1:])]
+                thing.update(z0=0, z1=o.get('height', railings.HEIGHT), **({'glass': True} if 'glass' in t else {}))
             elif kind == 'fittings':
                 shape, thing['z0'], thing['z1'] = hung(f.fittings[i], f)
                 thing['name'] = LIGHTS.get(o['type']) or model.EXPOSED[o['type']][0].lower()
@@ -139,10 +161,22 @@ def things(m):
                 thing.update(z0=0 if kind == 'doors' else q.sill, z1=q.high if kind == 'doors' else q.head)
             thing['rings'] = [[[round(x, 1), round(d, 1)] for x, d in q.exterior.coords[:-1]] for q in (shape if isinstance(shape, list) else [shape])]
             out[-1].append(thing)
-    for i, (o, p) in enumerate(zip(m.garden_pools, m.outside.data['pools'] if m.outside else [])):       # they belong to the ground floor
-        if 'id' not in o or o['id'] in seen: continue
-        seen.add(o['id'])
-        out[0].append(dict(id=o['id'], kind='pools', i=i, at=ids.middle('pools', o), edge=o.get('edge', 300), rings=[p['water'][0][0]]))
+    drawn, own = m.outside.data['pools'] if m.outside else [], m.garden.get('pools') or []      # those in the ground come first there, then those on a floor
+    water = {i: p['water'][0][0] for i, p in zip(sorted(range(len(own)), key=lambda i: 'floor' in own[i]), drawn)}
+    for kind in ('pools', 'areas', 'plants'):              # the garden belongs to the ground floor
+        for i, o in enumerate(m.garden.get(kind) or []):
+            if 'id' not in o or o['id'] in seen: continue
+            seen.add(o['id'])
+            thing = dict(id=o['id'], kind=kind, i=i, at=ids.middle(kind, o))
+            if kind == 'pools': thing.update(edge=o.get('edge', 300), rings=[water[i]])
+            elif kind == 'areas':
+                thing['rings'] = [o.get('shape') or [[x, d] for x, d in box(*o['at']).exterior.coords[:-1]]]
+                thing['name'] = o.get('name') or outside.GROUNDS[o['type']][0].lower()
+            else:                                          # as wide as its leaves, so that a tap on them is on the plant
+                (x, d), (name, usual, _) = o['at'], outside.PLANTS[o['type']]
+                r = o.get('height', usual) * outside.SPREAD[o['type']]
+                thing.update(name=name.lower(), rings=[[[x - r, d - r], [x + r, d - r], [x + r, d + r], [x - r, d + r]]])
+            out[o.get('floor', 1) - 1 if kind == 'pools' else 0].append(thing)
     return dict(things=out) if seen else {}
 
 
@@ -166,7 +200,7 @@ def write(m, out, light=None, review=False):
     plan = json.dumps(whole(m), separators=(',', ':'))
     shapes = models.script(models.used(m.floors))
     version = hashlib.sha256(json.dumps([plan, words, shapes]).encode()).hexdigest()[:12]   # an approval belongs to exactly this plan, with its notes, the firm's name and the models
-    code = {'plan-data.js': f'const PLAN={plan};const REVIEW=' + (json.dumps(dict(version=version, **things(m))) if review else 'null') + ';',
+    code = {'plan-data.js': f'const PLAN={plan};const REVIEW=' + (json.dumps(dict(version=version, **things(m))) if review else 'null') + ';' + (f'const GROUND={json.dumps(ground(grounds(m.outside.data)))};' if getattr(m, 'outside', None) else ''),
             'light.js': light if light else 'const LIGHT=null;',
             'models.js': 'const MODELS=' + shapes + ';',
             **viewer_scripts()}

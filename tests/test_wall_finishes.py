@@ -231,7 +231,7 @@ class WallFinishes(unittest.TestCase):
         renamed = model.parse(model.read_yaml(got['renamed']), START)
         self.assertEqual([(f.room.name, f.kind, len(f.runs)) for f in renamed.wall_finishes], [('Suite', 'slats', 1), ('Living room', 'paint', len(renamed.wall_finishes[1].runs))])
         self.assertEqual(renamed.warnings, [])
-        self.assertEqual(model.read_yaml(got['gone'])['wall_finishes'], [dict(room='Living room', kind='paint', color='#d8cfc0')])
+        self.assertEqual([{k: v for k, v in f.items() if k != 'id'} for f in model.read_yaml(got['gone'])['wall_finishes']], [dict(room='Living room', kind='paint', color='#d8cfc0')])
 
     def in_editor(self, raw):
         """What the editor makes of a plan's wall finishes, and the plan as the build reads it."""

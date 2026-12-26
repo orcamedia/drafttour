@@ -14,7 +14,7 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from drafttour import model, web
-from test_ids import house, named
+from test_ids import full, house, named
 
 HOUSE = ROOT / 'projects/reef-house/plan.yaml'
 SAYS = 'Please move the sofa and add a wide window, 2-3 m'
@@ -115,7 +115,7 @@ class ReviewPage(unittest.TestCase):
         page = self.page(review=True); self.assertIn('"things": [[{"id": "wall-0-0"', page); self.assertIn('const REVIEW=null;', self.page())
         things = web.things(self.m)['things']; at = {t['id']: t['at'] for f in things for t in f}
         for f, level in zip(self.m.floors, things):
-            self.assertEqual([(t['kind'], t['i']) for t in level], [(kind, i) for kind, i, _, _ in f.named])
+            self.assertEqual([(t['kind'], t['i']) for t in level], [(kind, i) for kind, i, _, _ in f.named if kind != 'dimensions'])      # the tour does not show those as things
             for t in level:
                 if t['kind'] == 'items': self.assertAlmostEqual(f.items[t['i']].x, t['at'][0], delta=.1); self.assertAlmostEqual(f.items[t['i']].d, t['at'][1], delta=.1)
         sofa = next(i for i, o in enumerate(raw['floors'][0]['items']) if o['type'] == 'sofa'); name = f'item-0-{sofa}'
@@ -163,6 +163,27 @@ class ReviewPage(unittest.TestCase):
             was = g.evaluate('__kit.review.spots()'); self.m = model.parse(moved, HOUSE); self.page(review=True); self.visit(g); now = g.evaluate('__kit.review.spots()')
             self.assertEqual(len(now), 4); self.assertEqual([s['gone'] for s in now], [False, False, False, True]); self.assertEqual(now[0], was[0])
             self.assertAlmostEqual(now[1]['x'], was[1]['x'] + 2000, delta=1); self.assertAlmostEqual(now[1]['d'], was[1]['d'] + 1000, delta=1)
+
+    def test_a_comment_on_a_column_a_railing_a_plant_or_an_area(self):
+        """The rest of what stands in the tour is pointed at too, and a comment on it moves along."""
+        raw = named(full()); self.m = model.parse(raw, HOUSE); self.page(review=True)
+        things = {t['id']: t for f in web.things(self.m)['things'] for t in f}
+        with self.opened(reduced_motion='reduce') as g:
+            def comment(x, d, y, text):
+                p = g.evaluate('([x,d,y])=>{const p=__view.proj(x,d,y),b=document.getElementById("c").getBoundingClientRect();return [p[0]+b.left,p[1]+b.top]}', [x, d, y])
+                g.click('#bNote'); g.mouse.click(*p); g.wait_for_selector('#note:not([hidden])'); where = g.inner_text('#noteWhere')
+                g.fill('#noteText', text); g.click('#saveNote'); return where
+            g.click('#mOut'); self.settle(g)
+            self.assertIn('Roses', comment(20000, 15800, -.15, 'White ones')); self.assertIn('shrub', comment(*things['plant-1']['at'], .3, 'Lower'))
+            g.click('#mWalk'); self.settle(g)
+            for x, d, look, y, pitch, word in ((4000, 6000, [4000, 5000], 1.5, 0, 'column'), (5000, 7000, [5000, 6000], .8, -.6, 'railing'), (3400, 1700, [3400, 3300], 1.6, 0, 'lift')):
+                g.evaluate('([[a,b],x,d,p])=>{__view.stand(a,b);__view.face(x,d,p)}', [look, x, d, pitch]); self.settle(g)
+                self.assertIn(word, comment(x, d, y, 'Slimmer'))
+            with g.expect_download() as q: g.click('#saveReview')
+            self.assertEqual([c.get('id') for c in json.loads(Path(q.value.path()).read_text(encoding='utf-8'))['comments']], ['area-1', 'plant-1', 'column-0-0', 'railing-0-0', 'lift-0-0'])
+            moved = copy.deepcopy(raw); moved['outside']['plants'].reverse(); moved['outside']['plants'][0]['at'] = [14500, 17000]; moved['floors'][0]['columns'].pop(0)
+            was = g.evaluate('__kit.review.spots()'); self.m = model.parse(moved, HOUSE); self.page(review=True); self.visit(g); now = g.evaluate('__kit.review.spots()')
+            self.assertEqual([s['gone'] for s in now], [False, False, True, False, False]); self.assertAlmostEqual(now[1]['x'], was[1]['x'] + 500, delta=1); self.assertEqual(now[0], was[0])
 
     def test_approve_without_comments(self):
         self.page(review=True)

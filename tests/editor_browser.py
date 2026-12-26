@@ -403,7 +403,14 @@ class EditorBrowser(unittest.TestCase):
             other = browser.new_page(viewport=dict(width=900, height=600)); other.on('pageerror', lambda e: errors.append(str(e))); other.goto(tour.as_uri())
             other.wait_for_function("window.__kit && !document.getElementById('say').textContent.includes('Loading')", timeout=30000)
             other.click('#mOut', timeout=30000); expect(other.locator('#mOut')).to_have_attribute('aria-pressed', 'true')
-            self.assertEqual(other.evaluate('__kit.tour()')['bad'], []); other.close()
+            self.assertEqual(other.evaluate('__kit.tour()')['bad'], [])
+            pool = next(p for p in m.outside.data['pools'] if p.get('level') is None); ring = Polygon(pool['water'][0][0]); spot = ring.representative_point()
+            under = other.evaluate('([x,d])=>__view.below(x,d)', [spot.x, spot.y])         # nothing lies between the water and the floor of the pool
+            h, x, d = pool['plane']; floor = -m.outside.data['drop'] / 1000 + (h + x * spot.x + d * spot.y) / 1000
+            wet = [y for name, y in under if name == 'Pools']
+            self.assertAlmostEqual(wet[-1], floor, places=2); self.assertLess(wet[-1], wet[0] - .3)
+            self.assertEqual([name for name, y in under if wet[-1] < y < wet[0] and name != 'Pools'], []); other.close()
+            self.assertEqual(set(page.evaluate('Object.keys(groundsOf(outsideForTour()))')), web.grounds(m.outside.data) & set(web.ground()))
 
             before = page.evaluate('yaml()')
             page.click('#openOutside'); page.click('#ouSave'); self.assertEqual(page.evaluate('yaml()'), before)
@@ -1498,7 +1505,7 @@ class EditorBrowser(unittest.TestCase):
             page.click('#saveStair')
             expect(page.locator('#floorNote')).to_have_text('The lift serves Low, Middle, High.')
             raw = yaml.safe_load(page.evaluate('yaml()'))
-            self.assertEqual(raw['floors'][0]['lifts'], [dict(at=[6100, 3000, 7900, 4700], door='left')])
+            self.assertEqual(bare(raw['floors'][0]['lifts']), [dict(at=[6100, 3000, 7900, 4700], door='left')])
             built = model.parse(copy.deepcopy(raw), src)
             self.assertEqual(built.warnings, [])
             made = page.evaluate('tourData().floors.map(f=>({area:f.rooms[0].area,lifts:f.lifts,doors:f.doors.map(d=>d.lift)}))')
@@ -4551,13 +4558,13 @@ class EditorBrowser(unittest.TestCase):
             steps = page.evaluate('past.length')
             typed('#d-mark', ' * ')                         # a mark after the number, without the spaces around it
             expect(hint).to_have_text('Horizontal 2 is written 4750 mm* · Say what * means in the notes of the plan')
-            self.assertEqual(page.evaluate(f'[plan.dimensions[1],selected,$("d-mark").value,{drawn}.querySelector("text").textContent,past.length]'),
+            self.assertEqual(bare(page.evaluate(f'[plan.dimensions[1],selected,$("d-mark").value,{drawn}.querySelector("text").textContent,past.length]')),
                              [dict(size, suffix='*'), 'dim-1', '*', '4750 mm*', steps + 1])
             typed('#d-mark', '*')                           # the same mark is no step to undo
             self.assertEqual(page.evaluate('past.length'), steps + 1)
             page.check('#d-tourOnly')                       # a broken line here: it is not on the drawing
             expect(hint).to_have_text('Horizontal 2 is drawn on the floor in the tour and left off the drawing')
-            self.assertEqual(page.evaluate(f'[plan.dimensions[1],$("d-tourOnly").checked,{drawn}.innerHTML.includes("stroke-dasharray")]'), [dict(size, suffix='*', tour_only=True), True, True])
+            self.assertEqual(bare(page.evaluate(f'[plan.dimensions[1],$("d-tourOnly").checked,{drawn}.innerHTML.includes("stroke-dasharray")]')), [dict(size, suffix='*', tour_only=True), True, True])
             self.assertEqual(page.evaluate('tourData().floors[0].dims.map(d=>[d[4],d[6]])'), [['8000', 0], ['4750*', 1], ['2850', 0], ['6000', 0]])    # the tour made here has both
             text, made = built()
             self.assertIn('"suffix":"*","tour_only":true', text)
@@ -4569,9 +4576,9 @@ class EditorBrowser(unittest.TestCase):
             expect(hint).to_have_text('Horizontal 2 has no mark')
             page.uncheck('#d-tourOnly')
             expect(hint).to_have_text('Horizontal 2 is on the drawing and in the tour')
-            self.assertEqual(page.evaluate(f'[plan.dimensions[1],{drawn}.innerHTML.includes("stroke-dasharray")]'), [size, False])
+            self.assertEqual(bare(page.evaluate(f'[plan.dimensions[1],{drawn}.innerHTML.includes("stroke-dasharray")]')), [size, False])
             page.click('#undo')
-            self.assertEqual(page.evaluate('[plan.dimensions[1],$("d-tourOnly").checked]'), [dict(size, tour_only=True), True])
+            self.assertEqual(bare(page.evaluate('[plan.dimensions[1],$("d-tourOnly").checked]')), [dict(size, tour_only=True), True])
             page.click('#redo')
             page.select_option('#objects', 'dim-3')         # a vertical one
             page.check('#d-tourOnly')
@@ -4619,7 +4626,7 @@ class EditorBrowser(unittest.TestCase):
                 return page
             page = opened(model.load(starter))
             at = lambda x, y: page.evaluate('([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(drawing.getScreenCTM());return [p.x,p.y]}', [x, y])
-            notes = lambda: page.evaluate('plan.labels||null')
+            notes = lambda: bare(page.evaluate('plan.labels||null'))
             def tap(x, y):
                 page.mouse.move(*at(x, y))
                 page.mouse.click(*at(x, y))
@@ -4704,7 +4711,7 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual([page.locator('#drawing text', has_text=t).count() for t in ('Timber <floor>', 'Sliding door')], [1, 1])
             tap(6550, 2300)
             self.assertNotIn('note', page.evaluate('selected'))
-            draft = yaml.safe_load(page.evaluate('planYaml()'))
+            draft = ids.plain(yaml.safe_load(page.evaluate('planYaml()')))
             self.assertEqual(draft['labels'], [dict(text='Timber <floor>', at=[2500, 2000]), dict(text='Sliding door', at=[6550, 2300], to=[5000, 4000], height=300)])
             built = model.parse(copy.deepcopy(draft), starter)
             cad.draw(built, base, 'sheet')
@@ -4713,7 +4720,7 @@ class EditorBrowser(unittest.TestCase):
                              [['Sliding door', 'Timber <floor>'], 1])
             self.assertEqual(page.evaluate('[sheetScale(),noteTall(plan.labels[1])]'), [cad.fit(built), 300 * cad.fit(built) / 75])   # as large here as on the sheet
             # the whole plan moved or made larger: notes go along, arrows too
-            self.assertEqual(page.evaluate('[movedPlan(plan,100,-50).labels[1],scaledPlan(plan,2).labels[1]]'),
+            self.assertEqual(bare(page.evaluate('[movedPlan(plan,100,-50).labels[1],scaledPlan(plan,2).labels[1]]')),
                              [dict(text='Sliding door', at=[6650, 2250], to=[5100, 3950], height=300), dict(text='Sliding door', at=[13100, 4600], to=[10000, 8000], height=300)])
             # Delete removes the selected note; with the last one gone nothing is left in the plan
             page.click('#layer-dimensions')
@@ -5427,7 +5434,7 @@ class EditorBrowser(unittest.TestCase):
             page.set_content(html.read_text(encoding='utf-8'))
             page.set_default_timeout(5000)
             at = lambda x, y: page.evaluate('([x,y])=>{const m=drawing.getScreenCTM();return [m.a*x+m.e,m.d*y+m.f];}', [x, y])
-            finishes = lambda: page.evaluate('plan.wall_finishes')
+            finishes = lambda: bare(page.evaluate('plan.wall_finishes'))
             def drag(a, b):
                 page.mouse.move(*a); page.mouse.down(); page.mouse.move((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, steps=3); page.mouse.move(*b, steps=3); page.mouse.up()
             def built():
@@ -5585,7 +5592,7 @@ class EditorBrowser(unittest.TestCase):
             page.mouse.click(*at(1100, 3050))
             expect(page.locator('#rlPrompt')).to_have_text('Tap the other end further away.')
             page.mouse.click(*at(4000, 3100))                # nearly straight is straight
-            self.assertEqual(page.evaluate('plan.railings'), [dict(line=[1000, 3000, 4000, 3000], type='parapet_glass')])
+            self.assertEqual(bare(page.evaluate('plan.railings')), [dict(line=[1000, 3000, 4000, 3000], type='parapet_glass')])
             expect(page.locator('#objects option:checked')).to_have_text('Railing 1 · Low wall with glass · 3000 mm')
             drag(at(4000, 3000), at(4000, 4000))             # an end
             self.assertEqual(page.evaluate('plan.railings[0].line'), [1000, 3000, 4000, 4000])
@@ -5599,7 +5606,7 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#hint')).to_have_text('Keep the railing inside the building')
             page.select_option('#rlType', 'rails')
             page.fill('#rlHeight', '900'); page.press('#rlHeight', 'Enter')
-            self.assertEqual(page.evaluate('plan.railings'), [dict(line=[1000, 2500, 4000, 2500], type='rails', height=900)])
+            self.assertEqual(bare(page.evaluate('plan.railings')), [dict(line=[1000, 2500, 4000, 2500], type='rails', height=900)])
 
             m, made = built()
             self.assertEqual(m.warnings, [])
@@ -6913,9 +6920,9 @@ class EditorBrowser(unittest.TestCase):
             first = names()
             everything = sum(first.values(), [])
             self.assertEqual([len(first[kind]) for kind in ids.KINDS[:3]], [6, 3, 4])
-            self.assertEqual(set(first), set(ids.KINDS)); self.assertEqual([kind for kind in first if not first[kind]], ['stairs', 'fittings'])      # one floor, and lights that the tour places itself
+            self.assertEqual(set(first), set(ids.KINDS)); self.assertEqual([kind for kind in first if first[kind]], ['walls', 'doors', 'windows', 'partitions', 'items', 'rooms', 'columns', 'dimensions'])     # what this plan has; the tour places its lights itself
             self.assertEqual(len(set(everything)), len(everything))
-            for name in everything: self.assertRegex(name, r'^(wall|door|window|partition|item|room)-[a-z0-9]{6}$')
+            for name in everything: self.assertRegex(name, r'^(wall|door|window|partition|item|room|column|dimension)-[a-z0-9]{6}$')
             self.assertFalse(page.evaluate('unsavedWork()'))          # nothing to save yet: the file is touched when the user saves
             wall, door, other = first['walls'][4], first['doors'][0], first['doors'][1]
 

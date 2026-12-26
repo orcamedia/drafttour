@@ -5,7 +5,7 @@
   const ids=(level=plan)=>ID_KINDS.flatMap(kind=>(level[kind]||[]).map(o=>o.id)), first=ids(), opened=yaml();
   assert.equal(first.length,COUNT);
   assert.equal(new Set(first).size,COUNT);
-  assert.ok(first.every(id=>/^(wall|door|window|partition|item|room)-[a-z0-9]{6}$/.test(id)),first.join());
+  assert.ok(ID_KINDS.every(kind=>(plan[kind]||[]).every(o=>RegExp("^"+ID_WORDS[kind]+"-[a-z0-9]{6}$").test(o.id))),first.join());
   assert.equal(all.schema,PLAN_SCHEMA);
   assert.ok(opened.includes('  - {"at":[0,0,8000,150],"id":"'+plan.walls[0].id+'"}\n'));
   assert.ok(opened.endsWith('schema: '+PLAN_SCHEMA+'\n'));

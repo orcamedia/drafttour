@@ -16,11 +16,17 @@ VERSIONS = {
     3: 'ids for partitions, furniture and rooms',
     4: 'outside: the roof, the garden and pools',
     5: 'ids for stairs, ceiling lights, floors and pools',
-    6: 'dormers and windows in the roof, and pools on a floor',
-    7: 'the beam of lamps',
+    6: 'ids for lifts, columns, window surrounds, cladding, railings, wall finishes, services, dimensions and notes, and in the garden for areas, plants and gates',
+    7: 'dormers and windows in a sloped roof, with ids, and pools that stand on a floor',
+    8: 'the beam of lamps',
 }
 SCHEMA = max(VERSIONS)
-KINDS = ('walls', 'doors', 'windows', 'partitions', 'items', 'rooms', 'stairs', 'fittings')   # the lists of a floor whose entries can have an id. The floors themselves and pools can too
+NAMES = dict(walls='wall', doors='door', windows='window', partitions='partition', items='item', rooms='room', stairs='stair', fittings='fitting', lifts='lift', columns='column', hoods='hood', cladding='cladding',
+             railings='railing', wall_finishes='wall finish', services='service', dimensions='dimension', labels='label', floors='floor', pools='pool', areas='area', plants='plant', gates='gate',
+             dormers='dormer', skylights='roof window')
+KINDS = tuple(NAMES)[:-7]                                  # the lists of a floor whose entries can have an id. The floors themselves can too, and those of the garden and the roof
+OUTSIDE = dict(pools=('', 'pools'), areas=('', 'areas'), plants=('', 'plants'), gates=('fence', 'gates'), dormers=('roof', 'dormers'), skylights=('roof', 'windows'))    # where these are under outside
+LISTS = dict(walls='at', columns='at', cladding='shape')   # entries that are a list of numbers or points. With an id, the list goes under this word
 ID = re.compile(r'[a-z0-9][a-z0-9_-]{0,39}')
 
 
@@ -40,19 +46,33 @@ def wall(w):
     return w['at'] if isinstance(w, dict) and 'at' in w and 'path' not in w else w
 
 
+def bare(kind, o):
+    """An object without its id, written as it would be then: a column and a piece of cladding as the list alone."""
+    if not isinstance(o, dict): return o
+    if kind in ('columns', 'cladding') and set(o) == {LISTS[kind], 'id'}: return o[LISTS[kind]]
+    return {k: v for k, v in o.items() if k != 'id'}
+
+
+def garden(raw):
+    """The lists of the garden and the roof whose entries can have an id: (kind, what holds the list, its name there)."""
+    o = raw.get('outside') if isinstance(raw, dict) else None
+    held = [(kind, o.get(part) if part and isinstance(o, dict) else o, key) for kind, (part, key) in OUTSIDE.items()]
+    return [q for q in held if isinstance(q[1], dict) and isinstance(q[1].get(q[2]), list)]
+
+
 def lists(raw):
     """Every list whose entries can have an id, as (kind, list, name of its floor)."""
-    floors, garden = raw.get('floors') if isinstance(raw.get('floors'), list) else None, raw.get('outside')
+    floors = raw.get('floors') if isinstance(raw.get('floors'), list) else None
     out = []
     for f, level in enumerate([raw] if floors is None else floors):
         if isinstance(level, dict): out += [(kind, level.get(kind), level.get('name') or f'floor {f + 1}' if floors else '') for kind in KINDS]
-    out += [('floors', floors, ''), ('pools', garden.get('pools') if isinstance(garden, dict) else None, '')]
+    out += [('floors', floors, ''), *((kind, o[key], '') for kind, o, key in garden(raw))]
     return [q for q in out if isinstance(q[1], list)]
 
 
 def nameless(raw):
     """One floor without the ids of all but its walls, doors and windows: nothing that is built may depend on them."""
-    return {**raw, **{kind: [{k: v for k, v in o.items() if k != 'id'} if isinstance(o, dict) else o for o in raw[kind]]
+    return {**raw, **{kind: [bare(kind, o) for o in raw[kind]]
                       for kind in KINDS[3:] if isinstance(raw.get(kind), list)}}
 
 
@@ -63,7 +83,8 @@ def named(raw):
 
 def middle(kind, o):
     """The middle of the rectangle around an object, from its settings alone. drafttour/editor/comments.js works it out in the same way."""
-    if kind in ('rooms', 'pools') and 'at' not in o: points = o.get('shape') or [q[k:k + 2] for q in o['rects'] for k in (0, 2)]
+    if kind in ('columns', 'plants'): return [round(v, 1) for v in o['at'][:2]]
+    if kind in ('rooms', 'pools', 'areas') and 'at' not in o: points = o.get('shape') or [q[k:k + 2] for q in o['rects'] for k in (0, 2)]
     elif o.get('path'): points = o['path']
     else:
         at = o.get('line') or o['at']
@@ -80,7 +101,7 @@ def problems(raw):
     for kind, entries, level in lists(raw):
         for i, o in enumerate(entries):
             if not isinstance(o, dict) or 'id' not in o: continue
-            where = f'{kind[:-1]} {i + 1}' + (f' of {level}' if level and several else '')
+            where = f'{NAMES[kind]} {i + 1}' + (f' of {level}' if level and several else '')
             if not isinstance(o['id'], str) or not ID.fullmatch(o['id']):
                 wrong.append(f'{where}: id must be 1 to 40 lower-case letters, digits, - or _, starting with a letter or a digit, got {o["id"]!r}')
             elif o['id'] in seen:
@@ -98,14 +119,14 @@ def plain(raw):
         out = dict(part)
         for kind in KINDS:
             if isinstance(part.get(kind), list):
-                bare = [{k: v for k, v in o.items() if k != 'id'} if isinstance(o, dict) else o for o in part[kind]]
-                out[kind] = [wall(o) for o in bare] if kind == 'walls' else bare
+                out[kind] = [wall(o) if kind == 'walls' else o for o in (bare(kind, o) for o in part[kind])]
         return out
     out = level({k: v for k, v in raw.items() if k != 'schema'})
     if isinstance(raw.get('floors'), list):
         out['floors'] = [level({k: v for k, v in f.items() if k != 'id'}) if isinstance(f, dict) else f for f in raw['floors']]
-    if isinstance(raw.get('outside'), dict) and isinstance(raw['outside'].get('pools'), list):
-        out['outside'] = {**raw['outside'], 'pools': [{k: v for k, v in p.items() if k != 'id'} if isinstance(p, dict) else p for p in raw['outside']['pools']]}
+    for kind, holder, key in garden(raw):
+        part, them = OUTSIDE[kind][0], {key: [bare(kind, o) for o in holder[key]]}
+        out['outside'] = {**out['outside'], **({part: {**out['outside'][part], **them}} if part else them)}
     if isinstance(raw.get('design_options'), dict):
         options = dict(raw['design_options'])
         if isinstance(options.get('alternatives'), list):

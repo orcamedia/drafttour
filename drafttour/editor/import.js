@@ -85,12 +85,12 @@ function scaledPlan(level,f){
   const centre=at=>{if(at.length===2) return by(at);const [x,y,b,d]=at, u=(x+b)/2*(f-1), v=(y+d)/2*(f-1);return [x+u,y+v,b+u,d+v].map(tenth);};
   out.outline=level.outline.map(by);
   each('walls',w=>Array.isArray(w)?keepWallId(w,by(w)):{...w,path:w.path.map(by),...(w.bow?{bow:tenth(w.bow*f)}:{})});
-  each('columns',([x,y,...size])=>[tenth(x*f),tenth(y*f),...size]);
+  each('columns',c=>{const [x,y,...size]=c;return keepWallId(c,[tenth(x*f),tenth(y*f),...size]);});
   for(const key of ['doors','windows','hoods','stairs','lifts']) each(key,o=>({...o,...(o.at?{at:by(o.at)}:{}),...(o.line?{line:by(o.line)}:{})}));
   for(const key of ['items','labels','fittings','services']) each(key,o=>({...o,...(o.at?{at:centre(o.at)}:{}),...(o.line?{line:by(o.line)}:{}),...(key==='labels'&&o.to?{to:by(o.to)}:{})}));
   each('wall_finishes',o=>o.line?{...o,line:by(o.line)}:o);
   each('partitions',o=>({...o,line:by(o.line),...(o.gaps?{gaps:o.gaps.map(by)}:{})}));
-  each('cladding',points=>points.map(by));
+  each('cladding',points=>keepWallId(points,points.map(by)));
   each('railings',o=>({...o,...(o.line?{line:by(o.line)}:{}),...(o.path?{path:o.path.map(by)}:{})}));
   each('rooms',r=>({...r,...(r.rects?{rects:r.rects.map(by)}:{}),...(r.shape?{shape:r.shape.map(by)}:{}),...(r.ceiling?.over?{ceiling:{...r.ceiling,over:by(r.ceiling.over)}}:{}),...Object.fromEntries(['pin','stand','look'].filter(k=>r[k]).map(k=>[k,by(r[k])])),...movedCamera(r,by)}));
   each('dimensions',o=>{
