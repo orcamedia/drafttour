@@ -6,7 +6,8 @@ let review=null, reviewShown=-1; // {comments:[{floor,x,d,y,room,wall,text,done,
 const reviewStore=()=>'drafttour.comments.'+all.name;
 // The middle of the rectangle around an object, from its settings alone, as drafttour/ids.py works it out for the review page
 function middleOf(key,o){
-  const at=Array.isArray(o)?o:o.line||o.at, points=key==='rooms'||key==='pools'&&!at?o.shape||o.rects.flatMap(q=>[q.slice(0,2),q.slice(2)]):o.path||[at.slice(0,2),at.slice(-2)];
+  if(['columns','plants'].includes(key)) return (Array.isArray(o)?o:o.at).slice(0,2).map(tenth);
+  const at=Array.isArray(o)?o:o.line||o.at, points=key==='rooms'||['pools','areas'].includes(key)&&!at?o.shape||o.rects.flatMap(q=>[q.slice(0,2),q.slice(2)]):o.path||[at.slice(0,2),at.slice(-2)];
   return [0,1].map(k=>tenth((Math.min(...points.map(p=>p[k]))+Math.max(...points.map(p=>p[k])))/2));
 }
 // Where an object stands on the plan, as rings
@@ -19,6 +20,10 @@ function thingRings(key,o){
     return [pieceRing({x:x-w/2,y:y-h/2,w,h,obj:o})];
   }
   if(key==='pools') return [poolRing(o)];
+  if(key==='columns') return [box(columnBox(o))];
+  if(key==='areas'&&o.shape) return [o.shape];
+  if(key==='plants'){const [x,y]=o.at, r=Math.max(300,(o.height??DATA.outsideRules.plants[o.type][1])*.3);return [box([x-r,y-r,x+r,y+r])];}
+  if(key==='railings') return (o.path?o.path.slice(1).map((q,i)=>[o.path[i],q]):[[o.line.slice(0,2),o.line.slice(2)]]).map(p=>strip(p,RAIL.width[o.type||'glass'],RAIL.width[o.type||'glass']/2));
   if(key==='fittings'&&o.at?.length===2){ // as hung() in drafttour/web.py
     const [l,w]={pendant:[(o.length??1200)/2,150],aircon:[400,400]}[o.type]||[80,80], [a,b]=o.along==='down'?[w,l]:[l,w], [x,y]=o.at;
     return [box([x-a,y-b,x+a,y+b])];
@@ -36,12 +41,12 @@ function nearestOn(rings,p){
   });
   return rings.some(r=>insideRing(r,p))?{at:p,far:0}:best;
 }
-// Where the pin of a comment is now: {floor,x,d,gone,o}. Furniture, doors, windows, stairs, lights and pools carry it along; on a wall or in a
+// Where the pin of a comment is now: {floor,x,d,gone,o}. Furniture, doors, windows, stairs, lifts, columns, lights, pools and plants carry it along; on a wall or in a
 // room it stays where the client put it for as long as that is still there. o is the object, as withId gives it.
 function commentSpot(c){
   const o=c.id&&withId(c.id);
   if(!o) return {floor:c.floor,x:c.x,d:c.d,gone:!!c.id};
-  const now=middleOf(o.key,o.obj), moved=c.from?[c.x+now[0]-c.from[0],c.d+now[1]-c.from[1]]:[c.x,c.d], carried=['items','doors','windows','stairs','fittings','pools'].includes(o.key);
+  const now=middleOf(o.key,o.obj), moved=c.from?[c.x+now[0]-c.from[0],c.d+now[1]-c.from[1]]:[c.x,c.d], carried=['items','doors','windows','stairs','fittings','pools','columns','lifts','plants'].includes(o.key);
   const rings=thingRings(o.key,o.obj), tries=carried?[moved]:[[c.x,c.d],moved], reach=o.key==='items'?900:o.key==='pools'?(o.obj.edge??300)+80:80; // the chairs of a desk stand around it, and the stone around a pool
   let at=tries.find(p=>(nearestOn(rings,p)?.far??0)<=reach);
   if(!at) at=o.key==='rooms'?roomCentre(o.obj):nearestOn(rings,moved).at;

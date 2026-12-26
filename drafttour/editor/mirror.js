@@ -100,7 +100,7 @@ function mirroredPlan(level,m){
   const out={...level}, each=(key,fn)=>{if(level[key]) out[key]=level[key].map(fn);}, turns=(o,name)=>o[name]?{[name]:m.side(o[name])}:{};
   out.outline=level.outline.map(m.point);
   for(const key of ['walls','doors','windows','partitions','items']) each(key,o=>mirroredObject(key,o,m));
-  each('columns',([x,y,...size])=>[...m.point([x,y]),...size]);
+  each('columns',c=>{const [x,y,...size]=c;return keepWallId(c,[...m.point([x,y]),...size]);});
   for(const key of ['hoods','lifts']) each(key,o=>({...o,at:m.box(o.at),...turns(o,'door')}));
   each('stairs',o=>{
     const s={...o,at:m.box(o.at),up:m.side(o.up),...turns(o,'leave')};
@@ -113,7 +113,7 @@ function mirroredPlan(level,m){
     if(o.type==='track'&&(o.line[0]===o.line[2]?1:0)===m.k){if(o.flipped) delete f.flipped;else f.flipped=true;} // each spot is beside its light, on the other side now
     return f;
   });
-  each('cladding',points=>points.map(m.point));
+  each('cladding',points=>keepWallId(points,points.map(m.point)));
   each('railings',o=>({...o,...(o.line?{line:m.line(o.line)}:{}),...(o.path?{path:o.path.map(m.point)}:{})}));
   each('rooms',r=>{
     const c=r.ceiling, sloped=c&&typeof c==='object';
