@@ -382,7 +382,7 @@ class Studio:
         room, kind = job['room'], job['kind']
         if not isinstance(room, str) or kind not in ('still', 'pano', 'both'):
             raise StudioError('Choose a room and an image format.')
-        by = render.engine_for()                           # Blender when it is installed. It needs more rays for a pixel, and is still the faster one
+        by = render.engine_for()                           # Cycles, in Blender or alone, when it is there. It needs more rays for a pixel, and is still the faster one
         width, rays = {'draft': (640, (4, 32)), 'standard': (1280, (16, 128)), 'high': (2048, (48, 256))}[job['quality']]
         samples = rays[by == render.PHOTO]
         m = model.parse(model.read_yaml(job['draft']), Path('draft.yaml'), self.project)

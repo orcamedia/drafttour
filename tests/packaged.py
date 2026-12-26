@@ -48,13 +48,16 @@ def main(inside):
         env = {k: os.environ[k] for k in keep if k in os.environ}
         env.update(PATH=f'{os.environ["SYSTEMROOT"]}\\System32' if windows else '/usr/bin:/bin:/usr/sbin:/sbin', DRAFTTOUR_HOME=str(home),
                    MPLCONFIGDIR=str(Path(folder) / 'matplotlib'), DRAFTTOUR_TRACE=str(inside / ('trace.exe' if windows else 'trace')), NODE=str(node),
+                   DRAFTTOUR_CYCLES=str(inside / 'cycles/cycles'), XDG_CACHE_HOME=str(Path(folder) / 'cache'),       # only the app for Apple silicon has it
+                   **(dict(BLENDER='/not/there') if (inside / 'cycles').is_dir() else {}),        # its own renderer is what has to be tried
                    DRAFTTOUR_OFF='download')               # an app never has to download a model
         reaches(python, inside, {k: v for k, v in env.items() if k != 'DRAFTTOUR_OFF'})
         with open(Path(folder) / 'log.txt', 'w+', encoding='utf-8') as log, \
                 subprocess.Popen([python, '-s', '-E', '-B', '-u', '-X', 'utf8', 'build.py', '--studio', '--app'], cwd=inside / 'program', env=env, stdin=subprocess.PIPE,
                                  stdout=subprocess.PIPE, stderr=log, text=True, encoding='utf-8') as studio:
             try:
-                use(re.search(r'http\S+', studio.stdout.readline())[0])
+                use(re.search(r'http\S+', studio.stdout.readline())[0], (inside / 'cycles').is_dir())
+                assert not (inside / 'cycles').is_dir() or any((Path(folder) / 'cache').rglob('*')), 'the app has Cycles and did not draw with it'
                 began = time.monotonic()
                 studio.stdin.close()
                 assert studio.wait(20) == 0
@@ -67,7 +70,7 @@ def main(inside):
         assert (home / 'projects/villa-buro/plan.yaml').is_file() or list((home / 'projects').glob('villa*/plan.yaml'))
 
 
-def use(url):
+def use(url, photo):
     def job(page):
         began = time.monotonic()
         expect(page.locator('#jobStop')).to_be_visible()
@@ -85,6 +88,7 @@ def use(url):
         page.fill('#saveName', 'Villa “Büro”')
         page.click('#saveGo')
         page.wait_for_url('**/p/villa*/')
+        if photo: assert page.evaluate('DATA.studio.photo')
         page.click('#roomImages')
         page.select_option('#renderRoom', label='Every room')
         page.select_option('#renderKind', 'both')
