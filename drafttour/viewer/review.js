@@ -21,27 +21,29 @@ window.tourReady.then(() => {
     for (const { geo, matrix } of buildThings(T, { items: [item], palette: P.palette }, MODELS)) put.push(new T.Mesh(geo.clone().applyMatrix4(matrix), look));
     built.set(t.id, put); return put;
   };
-  const about = (floor, hit) => { // furniture that was really hit, then a door, a window or its glass, a partition, a wall, what hangs from the ceiling, stairs, a pool, and else the room
-    const list = REVIEW.things?.[floor] || [], of = kind => list.filter(t => t.kind === kind), { x, d, y, way, far } = hit, up = M(PLAN.floors[floor].y);
+  const about = (floor, hit) => { // a plant in front, furniture that was really hit, then a door, a window or its glass, a partition, a wall, a column, a railing, a lift, what hangs from the ceiling, stairs, a pool, what lies on the ground, and else the room
+    const list = REVIEW.things?.[floor] || [], of = kind => list.filter(t => t.kind === kind), { x, d, y, way, far, leaf } = hit, up = M(PLAN.floors[floor].y);
+    const close = (kind, reach) => of(kind).map(t => [t, off(t, x, d)]).filter(([t, far]) => far < reach && y > (t.z0 ?? 2) - 60 && y < (t.z1 ?? 1e5) + 60).sort((a, b) => a[1] - b[1])[0]?.[0];
+    const pane = way && [...of('windows'), ...of('railings').filter(t => t.glass)].flatMap(t => t.rings.map(ring => [t, ring])).map(([t, ring]) => { // glass lets the tap through: where it crosses the middle of the window, or of a glass railing
+      const [a, b, c] = ring, at = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], long = Math.hypot(b[0] - a[0], b[1] - a[1]) >= Math.hypot(c[0] - b[0], c[1] - b[1]) ? [a, b] : [b, c], n = [long[0][1] - long[1][1], long[1][0] - long[0][0]], q = [way.origin.x * 1000, way.origin.z * 1000], v = [way.direction.x, way.direction.z], s = v[0] * n[0] + v[1] * n[1];
+      const k = ((at[0] - q[0]) * n[0] + (at[1] - q[1]) * n[1]) / s, z = (way.origin.y - up) * 1000 + way.direction.y * k;
+      return k > 0 && k / 1000 < far && z > t.z0 && z < t.z1 && within(ring, q[0] + v[0] * k, q[1] + v[1] * k) && { t, k, x: q[0] + v[0] * k, d: q[1] + v[1] * k, y: z };
+    }).filter(Boolean).sort((a, b) => a.k - b.k)[0];
+    const plant = leaf && of('plants').filter(t => !off(t, leaf.x, leaf.d)).sort((a, b) => Math.hypot(a.at[0] - leaf.x, a.at[1] - leaf.d) - Math.hypot(b.at[0] - leaf.x, b.at[1] - leaf.d))[0];
+    if (plant && !(pane?.k / 1000 < leaf.far)) { Object.assign(hit, { x: leaf.x, d: leaf.d, y: leaf.y, room: leaf.room, wall: false }); return plant; } // it stands in front of what the tap met behind it
     if (way && far < Infinity) { const ray = new THREE.Raycaster(way.origin.clone(), way.direction); ray.ray.origin.y -= up;
       for (const t of of('items').filter(t => off(t, x, d) < 900).sort((a, b) => off(a, x, d) - off(b, x, d))) if (ray.intersectObjects(shapes(floor, t), false).some(h => Math.abs(h.distance - far) < .02)) return t; }
-    const close = (kind, reach) => of(kind).map(t => [t, off(t, x, d)]).filter(([t, far]) => far < reach && y > (t.z0 ?? 2) - 60 && y < (t.z1 ?? 1e5) + 60).sort((a, b) => a[1] - b[1])[0]?.[0];
-    const pane = way && of('windows').map(t => { // glass lets the tap through: where it crosses the middle of the window
-      const [a, b, c] = t.rings[0], long = Math.hypot(b[0] - a[0], b[1] - a[1]) >= Math.hypot(c[0] - b[0], c[1] - b[1]) ? [a, b] : [b, c], n = [long[0][1] - long[1][1], long[1][0] - long[0][0]], q = [way.origin.x * 1000, way.origin.z * 1000], v = [way.direction.x, way.direction.z], s = v[0] * n[0] + v[1] * n[1];
-      const k = ((t.at[0] - q[0]) * n[0] + (t.at[1] - q[1]) * n[1]) / s, z = (way.origin.y - up) * 1000 + way.direction.y * k;
-      return k > 0 && k / 1000 < far && z > t.z0 && z < t.z1 && within(t.rings[0], q[0] + v[0] * k, q[1] + v[1] * k) && { t, k, x: q[0] + v[0] * k, d: q[1] + v[1] * k, y: z };
-    }).filter(Boolean).sort((a, b) => a.k - b.k)[0];
     if (pane) { Object.assign(hit, { x: pane.x, d: pane.d, y: pane.y }); return pane.t; }
     const size = t => { const [a, , c] = t.rings[0]; return Math.abs((c[0] - a[0]) * (c[1] - a[1])); }, lamp = () => of('fittings').filter(t => off(t, x, d) < 60 && y > t.z0 && y < t.z1).sort((a, b) => size(a) - size(b))[0]; // a downlight in a lowered ceiling, not that ceiling
-    return (y > 5 || far === undefined) && (close('doors', 60) || close('windows', 60) || close('partitions', 40) || close('walls', 60) || lamp() || close('stairs', 1)) || of('pools').find(t => off(t, x, d) <= t.edge + 30) || roomThing(floor, hit.room);
+    return (y > 5 || far === undefined) && (close('doors', 60) || close('windows', 60) || close('partitions', 40) || close('walls', 60) || close('columns', 60) || close('railings', 60) || close('lifts', 60) || lamp() || close('stairs', 1)) || of('pools').find(t => off(t, x, d) <= t.edge + 30) || roomThing(floor, hit.room) || of('areas').findLast(t => !off(t, x, d)); // of two areas the later one lies on top
   };
   const roomThing = (floor, room) => room && (REVIEW.things?.[floor] || []).find(t => t.kind === 'rooms' && PLAN.floors[floor].rooms[t.i] === room);
-  const WORDS = { doors: 'door', windows: 'window', partitions: 'partition', walls: 'wall', stairs: 'stairs' }, nameOf = t => t.name ? t.name : WORDS[t.kind] || '';
+  const WORDS = { doors: 'door', windows: 'window', partitions: 'partition', walls: 'wall', stairs: 'stairs', columns: 'column', railings: 'railing', lifts: 'lift' }, nameOf = t => t.name ? t.name : WORDS[t.kind] || '';
   // Where the pin is now: with its object if that was moved, and where it was put if the object is gone
   const spot = c => {
     const t = c.id && byId.get(c.id); if (!t) return { floor: c.floor, x: c.x, d: c.d, gone: !!c.id && !!REVIEW.things };
     const by = c.from ? [t.at[0] - c.from[0], t.at[1] - c.from[1]] : [0, 0], room = t.kind === 'rooms' && PLAN.floors[t.floor].rooms[t.i], on = (x, d) => room ? (room.poly ? [room.poly] : room.rects.map(([a, b, e, f]) => [[a, b], [e, b], [e, f], [a, f]])).some(r => within(r, x, d)) : off(t, x, d) < 80 + (t.edge || 0);
-    const tries = [[c.x, c.d], [c.x + by[0], c.d + by[1]]]; if (['items', 'doors', 'windows', 'stairs', 'fittings', 'pools'].includes(t.kind)) tries.shift(); // these are carried, the others are stretched
+    const tries = [[c.x, c.d], [c.x + by[0], c.d + by[1]]]; if (['items', 'doors', 'windows', 'stairs', 'fittings', 'pools', 'columns', 'lifts', 'plants'].includes(t.kind)) tries.shift(); // these are carried, the others are stretched
     const [x, d] = tries.find(p => on(...p)) || (room ? room.pin : t.kind === 'items' && off(t, ...tries[0]) < 900 ? tries[0] : nearest(t.rings, ...tries.at(-1))[1]);
     return { floor: t.floor, x, d, gone: false };
   };

@@ -8,9 +8,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import ezdxf
 import yaml
 
-from drafttour import editor, ids, model, web, workspace
+from drafttour import cad, editor, ids, model, outside, web, workspace
 
 ROOT = Path(__file__).resolve().parents[1]
 STARTER = ROOT / 'projects/_starter/plan.yaml'
@@ -20,11 +21,11 @@ def named(raw):
     """The plan as Studio saves it: an id on every object that can have one, and the version of the format."""
     out = copy.deepcopy(raw)
     for f, level in enumerate(out.get('floors', [out])):
-        level['walls'] = [dict(w, id=f'wall-{f}-{i}') if isinstance(w, dict) else dict(at=w, id=f'wall-{f}-{i}') for i, w in enumerate(level['walls'])]
-        for kind in ids.KINDS[1:]:
-            for i, o in enumerate(level.get(kind) or []): o['id'] = f'{kind[:-1]}-{f}-{i}'
+        for kind in ids.KINDS:                             # an entry that is a list goes under a word of its own
+            if level.get(kind): level[kind] = [{**(o if isinstance(o, dict) else {ids.LISTS[kind]: o}), 'id': f'{ids.NAMES[kind].replace(" ", "-")}-{f}-{i}'} for i, o in enumerate(level[kind])]
         if 'floors' in out: level['id'] = f'floor-{f}'
-    for i, o in enumerate((out.get('outside') or {}).get('pools') or []): o['id'] = f'pool-{i}'
+    for kind, holder in ids.garden(out):
+        for i, o in enumerate(holder[kind]): o['id'] = f'{ids.NAMES[kind]}-{i}'
     out['schema'] = ids.SCHEMA
     return out
 
@@ -34,6 +35,17 @@ def house():
     raw = yaml.safe_load((ROOT / 'projects/reef-house/plan.yaml').read_text(encoding='utf-8'))
     raw['floors'][0]['fittings'] = [dict(type='downlight', at=[4000, 5000]), dict(type='floating', line=[3000, 4500, 5000, 4500]), dict(type='pendant', at=[5000, 5000], switch='a')]
     raw['outside'] = dict(plot=[-4000, -4000, 26000, 20000], pools=[dict(at=[15000, 2000, 21000, 6000], form='oval'), dict(at=[15000, 9000, 18000, 12000], edge=0)])
+    return raw
+
+
+def full():
+    """The same house with one or two of every other kind that has an id."""
+    raw = house(); ground = raw['floors'][0]
+    ground.update(lifts=[dict(at=[2600, 200, 4200, 1800], door='up')], columns=[[4000, 6000, 300], [6000, 6000, 300, 500]], hoods=[dict(at=[3240, -200, 5260, 200], sill=300)],
+                  cladding=[[[0, -40], [3000, -40], [3000, 0], [0, 0]]], railings=[dict(line=[4000, 7000, 6000, 7000]), dict(path=[[4000, 7400], [5000, 7400], [5000, 7800]], type='bars')],
+                  wall_finishes=[dict(room='Living room', color='#c2a37d')], services=[dict(type='outlet', at=[300, 4500]), dict(type='switch', at=[8400, 4000], lights=['a'])], labels=[dict(text='Quiet corner', at=[5000, 5200])])
+    raw['outside'].update(areas=[dict(type='decking', at=[12000, 1000, 23000, 14000]), dict(type='flowerbed', name='Roses', shape=[[17000, 15000], [21000, 15000], [21000, 18000]])],
+                          plants=[dict(type='palm', at=[-2000, 8000]), dict(type='shrub', at=[14000, 17000], height=900)], fence=dict(type='timber', gates=[dict(at=[-4000, 6000]), dict(at=[8000, 20000], width=3000)]))
     return raw
 
 
@@ -99,7 +111,8 @@ class Ids(unittest.TestCase):
                 self.wrong(lambda raw: raw['doors'][0].update(id=bad), 'door 1: id must be 1 to 40 lower-case letters')
         self.plan(lambda raw: raw['doors'][0].update(id='d' * 40))
         self.wrong(lambda raw: raw['items'][1].update(id='My sofa'), 'item 2: id must be 1 to 40 lower-case letters')
-        self.wrong(lambda raw: raw.update(columns=[dict(at=[3000, 3000, 3300, 3300], id='post')]), 'column')     # the other kinds have none so far
+        self.assertEqual(self.plan(lambda raw: raw.update(columns=[dict(at=[3000, 3000, 300], id='post'), [5000, 3000, 300]]), ided=False).columns, [[3000, 3000, 300, 300], [5000, 3000, 300, 300]])
+        self.wrong(lambda raw: raw.update(columns=[dict(at=[3000, 3000, 300], height=2000, id='post')]), 'column 1')
 
     def test_stairs_lights_floors_and_pools(self):
         """They have ids too, which change nothing that is built."""
@@ -140,6 +153,52 @@ class Ids(unittest.TestCase):
             self.assertEqual([[f['id'] for f in saved['floors']], [p['id'] for p in saved['outside']['pools']]], [out['first'][0], out['first'][3]])
             self.assertEqual(ids.plain(saved), raw)
             model.parse(saved, plan)
+
+    def test_every_other_kind(self):
+        """Lifts, columns, surrounds, cladding, railings, finishes, sockets, dimensions, notes and the garden: ids change nothing that is built."""
+        source = ROOT / 'projects/reef-house/plan.yaml'
+        raw = full(); own = named(raw)
+        there = {kind for kind, them, _ in ids.lists(own) if them}
+        self.assertEqual(there, set(ids.NAMES))                                            # this house has every kind there is
+        self.assertEqual(ids.plain(own), raw)
+        was, now = model.parse(copy.deepcopy(raw), source), model.parse(copy.deepcopy(own), source)
+        self.assertEqual(now.warnings, was.warnings)
+        self.assertEqual([f.columns for f in now.floors], [f.columns for f in was.floors])
+        with tempfile.TemporaryDirectory() as folder:
+            pages = [Path(folder) / name for name in ('was.html', 'now.html')]
+            for m, page in zip((was, now), pages): web.write(m, page)
+            self.assertEqual(pages[0].read_bytes(), pages[1].read_bytes())
+            for m, name in ((was, 'was'), (now, 'now')): cad.draw(m.floors[0], Path(folder), name)
+            drawn = [[(e.dxftype(), e.dxf.layer) for e in ezdxf.readfile(next(Path(folder).glob(f'{name}*.dxf'))).modelspace()] for name in ('was', 'now')]
+            self.assertEqual(drawn[0], drawn[1])
+        for kind, them, _ in ids.lists(own):
+            bad = copy.deepcopy(own); next(q for k, q, _ in ids.lists(bad) if k == kind)[0]['id'] = 'Not good'
+            with self.subTest(kind=kind), self.assertRaisesRegex(model.PlanError, f'{ids.NAMES[kind]} 1.*: id must be'): model.parse(bad, source)
+
+        # what a client can point at, and what it is called
+        got = {t['id']: t for f in web.things(now)['things'] for t in f}
+        self.assertEqual({t['kind'] for t in got.values()}, set(ids.NAMES) - {'hoods', 'cladding', 'wall_finishes', 'services', 'dimensions', 'labels', 'floors', 'gates'})
+        self.assertEqual([got[n]['name'] for n in ('area-1', 'plant-0')], ['Roses', 'palm'])
+        self.assertEqual(set(outside.SPREAD), set(outside.PLANTS))
+        self.assertEqual([got[n]['at'] for n in ('column-0-1', 'lift-0-0', 'plant-1', 'area-0')], [[6000, 6000], [3400, 1000], [14000, 17000], [17500, 7500]])
+
+    @unittest.skipUnless(shutil.which('node'), 'Node is needed to exercise the editor scripts')
+    def test_every_other_kind_in_the_editor(self):
+        with tempfile.TemporaryDirectory() as folder:
+            plan, page = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            raw = full(); plan.write_text(yaml.safe_dump(raw, sort_keys=False), encoding='utf-8')
+            editor.write(model.load(plan), page)
+            out = json.loads(subprocess.check_output(['node', ROOT / 'tests/editor.cjs', page, 'ids_every'], text=True, encoding='utf-8', timeout=60))
+            saved = yaml.safe_load(out['opened'])
+            self.assertEqual({kind: len(them) for kind, them, _ in ids.lists(saved)}, {kind: len(them) for kind, them, _ in ids.lists(raw)})
+            self.assertEqual([o for _, them, _ in ids.lists(saved) for o in them if not (isinstance(o, dict) and o.get('id'))], [])
+            self.assertEqual(ids.plain(saved), raw)
+            self.assertEqual(model.parse(copy.deepcopy(saved), plan).warnings, model.load(plan).warnings)
+            plan.write_text(out['opened'], encoding='utf-8'); editor.write(model.load(plan), page)      # opened again there is nothing new
+            (Path(folder) / 'again.js').write_text('(()=>JSON.stringify({unsaved:window.unsavedWork(),text:yaml()}))()', encoding='utf-8')
+            shutil.copy(ROOT / 'tests/editor.cjs', Path(folder) / 'editor.cjs')
+            again = json.loads(subprocess.check_output(['node', Path(folder) / 'editor.cjs', page, 'again'], text=True, encoding='utf-8', timeout=60))
+            self.assertFalse(again['unsaved']); self.assertEqual(yaml.safe_load(again['text']), saved)
 
     def test_a_copied_line(self):
         """Two with the same id are an original and its copy. The plan builds, and says which one has no id of its own."""

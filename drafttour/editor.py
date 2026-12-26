@@ -55,7 +55,7 @@ def write(m, out, studio=None, home=None, profile=None):
     data['wallLights'] = dict(usual=walllights.USUAL, metals=walllights.METALS, shines=walllights.SHINES, tones=walllights.TONES, limits=walllights.LIMITS, gap=walllights.GAP, place=walllights.PLACE)
     data['basics'] = dict(heights=basics.HEIGHTS, headboard=basics.HEADBOARD, chairs=basics.CHAIRS, seats=basics.SEATS)
     data['ceilingLights'] = lights.STYLES
-    data['outsideRules'] = dict(roofs=outside.ROOFS, grounds=outside.GROUNDS, forms=outside.FORMS, fences=outside.FENCES, plants=outside.PLANTS, margin=outside.MARGIN, limits=outside.LIMITS, walls=outside.WALLS)
+    data['outsideRules'] = dict(roofs=outside.ROOFS, grounds=outside.GROUNDS, forms=outside.FORMS, fences=outside.FENCES, plants=outside.PLANTS, spread=outside.SPREAD, margin=outside.MARGIN, limits=outside.LIMITS, walls=outside.WALLS)
     data['floorKeys'] = model.KEYS['floor'].split()
     data['railings'] = dict(types=railings.TYPES, words=railings.WORDS, width=railings.WIDTH, height=railings.HEIGHT, lowest=railings.LOWEST, highest=railings.HIGHEST, inset=railings.INSET, near=railings.NEAR, short=railings.SHORT)
     data['wallFinishes'] = dict(kinds=wall_finishes.KINDS, flat=list(wall_finishes.FLAT), patterns=wall_finishes.PATTERNS, tiles=wall_finishes.TILES, glow=wall_finishes.GLOW, board=wall_finishes.BOARD, corners=wall_finishes.CORNERS, radius=wall_finishes.ROUND, edges=wall_finishes.EDGES, near=wall_finishes.NEAR, inside=wall_finishes.INSIDE)

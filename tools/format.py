@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from drafttour import arches, brand, cabinets, curtains, doors, ids, lights, model, openings, outside, parametric, railings, showers, symbols, wall_finishes, walllights
+from drafttour import arches, brand, cabinets, curtains, doors, ids, lifts, lights, model, openings, outside, parametric, railings, showers, symbols, wall_finishes, walllights
 
 RECORD = ROOT / 'tests/plan-format.json'
 
@@ -27,7 +27,7 @@ def known():
         'arches': arches.SHAPES, 'brand': brand.KEYS,
         'cabinet boards': cabinets.BOARDS, 'cabinet colours': cabinets.COLOURS, 'cabinet handles': cabinets.HANDLES, 'cabinet look': cabinets.LOOK, 'cabinet joined': cabinets.JOINED, 'cabinet limits': cabinets.LIMITS,
         **{f'cabinet {unit}': fronts for unit, fronts in cabinets.WITH.items()},
-        'curtain kinds': curtains.KINDS, 'curtains': curtains.KEYS, 'sliding doors': doors.KINDS, 'ids': ids.KINDS,
+        'curtain kinds': curtains.KINDS, 'curtains': curtains.KEYS, 'sliding doors': doors.KINDS, 'ids': ids.NAMES, 'lifts': lifts.KEYS,
         'ceiling lights': lights.STYLES, 'items': symbols.SYMBOLS, 'fittings': model.FITTINGS, 'services': model.SERVICES, 'service points': model.POINTS, 'materials': model.MATERIALS,
         'light tones': model.TONES, 'light directions': model.SHINES, 'lighting': model.LIGHT_DEFAULTS, 'sales plan units': model.SALES_UNITS,
         'window panes': openings.KEYS, 'window opens': openings.OPENS, 'window glass': openings.GLASS,

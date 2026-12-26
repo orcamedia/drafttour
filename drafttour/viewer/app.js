@@ -140,7 +140,7 @@ const SITE = OUT && (() => { const yard = new T.Group(), roof = new T.Group(), f
     return new T.MeshStandardMaterial({ ...o, roughness: d.r, envMapIntensity: d.clear ? .45 : .35, dithering: true }); })();
   const sun = new T.Vector3(...(PLAN.sun || defaultSun)).normalize();
   for (const { name, mat, geo } of parts) { const m = new T.Mesh(geo, look(mat)); if (m.material.userData.finish) finishUV(T, geo); if (m.material.vertexColors) { const n = geo.attributes.normal, c = new Float32Array(n.count * 3); for (let i = 0; i < n.count; i++) c.fill(.42 + .16 * n.getY(i) + .5 * Math.max(0, n.getX(i) * sun.x + n.getY(i) * sun.y + n.getZ(i) * sun.z), i * 3, i * 3 + 3); geo.setAttribute('color', new T.BufferAttribute(c, 3)); }
-    m.castShadow = !mats[mat].clear && !/^(ground|pool)/.test(mat); m.receiveShadow = !mats[mat].clear; m.matrixAutoUpdate = false; if (mats[mat].clear) m.renderOrder = 2; (name === 'Roof' ? roof : yard).add(m); }
+    m.castShadow = !mats[mat].clear && !/^(ground|pool)/.test(mat); m.receiveShadow = !mats[mat].clear; m.matrixAutoUpdate = false; if (mats[mat].clear) m.renderOrder = 2; m.name = name; (name === 'Roof' ? roof : yard).add(m); }
   const far = new T.Mesh(new T.CircleGeometry(400, 64).rotateX(-Math.PI / 2).translate((OUT.bounds[0] + OUT.bounds[2]) / 2000, G0 - .26, (OUT.bounds[1] + OUT.bounds[3]) / 2000), new T.MeshBasicMaterial({ color: 0xa9bd8c })); yard.add(far); flat.push([far.material, far.material.color.clone()]); // the land beyond the plot, which fades into the sky
   yard.visible = roof.visible = false; scene.add(yard, roof); return { yard, roof, fogged: false, light: () => { for (const [m, c] of flat) m.color.copy(c).multiplyScalar(lighting.night ? .09 : 1); } }; })();
 const DOORS = setupDoors(T, FL, building, { M, posed, lit, baked: BAKED, frame: (FL[0].P.palette || {}).frame });
@@ -415,10 +415,11 @@ const vr = setupVR({ T, rend, scene, cam, rooms: ROOMS, doors: DOORS, ok, near, 
   begin: () => { if (mode !== 'walk' || tour) setMode('walk'); mobile.update(false); releaseInputs(); halt(); if (climb) { land(); [me.x, me.d] = near(me.x, me.d); } }, finish: () => { say(''); size(); apply(); } });
 // what review.js needs: the place under a tap, and the room it belongs to. A face is a wall when another 200 mm behind it lies outside the room
 const roomBy = (x, d) => roomAt(x, d) || [[90, 0], [-90, 0], [0, 90], [0, -90], [180, 0], [-180, 0], [0, 180], [0, -180]].map(([a, b]) => roomAt(x + a, d + b)).find(Boolean);
+const leafAt = far => { const hit = SITE?.yard.visible && ray.intersectObjects(SITE.yard.children.filter(m => m.name === 'Plants'), false)[0]; if (!hit || hit.distance >= far) return null; const x = hit.point.x * 1000, d = hit.point.z * 1000; return { x, d, y: (hit.point.y - F.y) * 1000, far: hit.distance, room: roomBy(x, d) }; }; // a plant in front of it
 const hitAt = (cx, cy) => { const floor = floorAt(cx, cy), list = FL.flatMap(f => [f.g.base, f.g.style, f.g.ceil]).filter(g => g?.visible && g.parent?.visible !== false).flatMap(g => solids(g).filter(m => m.isMesh && m.visible && !m.material.transparent)), hit = ray.intersectObjects(list, false)[0];
-  const way = ray.ray.clone(); if (!hit) return floor && { x: floor[0], d: floor[1], y: 0, room: roomBy(...floor), wall: false, way, far: Infinity };
+  const way = ray.ray.clone(); if (!hit) return floor && { x: floor[0], d: floor[1], y: 0, room: roomBy(...floor), wall: false, way, far: Infinity, leaf: leafAt(Infinity) };
   const x = hit.point.x * 1000, d = hit.point.z * 1000, n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld); if (n.dot(ray.ray.direction) > 0) n.negate();
-  const room = roomAt(x + n.x * 100, d + n.z * 100) || roomBy(x, d); return { x, d, y: (hit.point.y - F.y) * 1000, room, wall: Math.abs(n.y) < .5 && roomAt(x - n.x * 200, d - n.z * 200) !== room, way, far: hit.distance }; };
+  const room = roomAt(x + n.x * 100, d + n.z * 100) || roomBy(x, d); return { x, d, y: (hit.point.y - F.y) * 1000, room, wall: Math.abs(n.y) < .5 && roomAt(x - n.x * 200, d - n.z * 200) !== room, way, far: hit.distance, leaf: leafAt(hit.distance) }; };
 window.__view = { $, esc, say, proj,
   // Capture the rendered frame before WebGL releases its drawing buffer.
   night: () => lighting.night,

@@ -20,8 +20,8 @@ from .ceilings import flat, under
 KEYS = dict(
     outside='name roof walls plot ground ground_color drop areas pools fence plants',
     roof='type pitch overhang thickness ridge rise parapet color underside',
-    area='type at shape name color', pool='at shape form waist depth shallow deep edge name color id',
-    fence='type height color gates', gate='at width', plant='type at height', walls='kind color scale rotation image')
+    area='type at shape name color id', pool='at shape form waist depth shallow deep edge name color id',
+    fence='type height color gates', gate='at width id', plant='type at height id', walls='kind color scale rotation image')
 ROOFS = {'flat': 'Flat', 'gable': 'Gable', 'hip': 'Hip', 'shed': 'One slope', 'none': 'No roof'}
 # ground and areas: name, colour, how rough
 GROUNDS = {'grass': ('Grass', '#7f9a55'), 'paving': ('Paving', '#c9c2b4'), 'decking': ('Decking', '#a67c52'), 'gravel': ('Gravel', '#b9ae9c'),
@@ -34,6 +34,7 @@ SIDES = {'right': (1, 0), 'left': (-1, 0), 'down': (0, 1), 'up': (0, -1)}
 MARGIN, WATER, CELL, BODY = 6000, 100, 100, 190             # garden around a building when no plot is given, how far the water lies under the edge of a pool
 WALLS = ('paint', 'tile', 'wood', 'concrete', 'marble')
 LIMITS = dict(drop=(0, 1500), pitch=(2, 60), overhang=(0, 2000), thickness=(50, 1000), parapet=(0, 2000), depth=(100, 10000), edge=(0, 2000), fence=(200, 5000), gate=(600, 12000), plant=(200, 25000))
+SPREAD = dict(tree=.45, pine=.25, palm=.6, shrub=.7)        # how far the leaves reach from the middle, as a part of the height: as drawn in viewer/outside.js
 MOST = dict(areas=60, pools=10, plants=300, gates=20)
 
 

@@ -8,7 +8,7 @@ from pathlib import Path
 from PIL import ImageDraw, ImageOps
 from shapely.geometry import LineString, box
 from shapely.ops import unary_union
-from . import brand, curtains, curves, ids, lifts, model, models, openings, stairs, symbols, wall_finishes
+from . import brand, curtains, curves, ids, lifts, model, models, openings, outside, railings, stairs, symbols, wall_finishes
 from .model import LIGHT_DEFAULTS, ft_in, polys, shape_of
 from .symbols import svg
 
@@ -114,7 +114,8 @@ def hung(f, o):
 
 
 def things(m):
-    """What a client can point at on each floor of the review page: its id, what it is, the middle of it and where it stands. The
+    """What a client can point at on each floor of the review page: its id, what it is, the middle of it and where it stands. Not a
+    dimension, a socket or cladding, which the tour does not show, nor the finish of a wall: that is a comment about the wall. The
     normal tour has none of this. Of two objects with one id the first counts, as everywhere."""
     seen, out = set(), []
     for f in m.floors:
@@ -122,10 +123,18 @@ def things(m):
         for kind, i, name, o in f.named:
             if name in seen: continue
             seen.add(name)
+            if kind in ('hoods', 'cladding', 'wall_finishes', 'services', 'dimensions', 'labels'): continue
             thing = dict(id=name, kind=kind, i=i, at=ids.middle(kind, o))
             if kind == 'items': shape, thing['name'] = f.items[i].area, models.entry(f.items[i].model).get('name') or f.items[i].type.replace('_', ' ')
             elif kind == 'rooms': shape = []
-            elif kind == 'stairs': shape = box(*o['at'])
+            elif kind in ('stairs', 'lifts'): shape = box(*o['at'])
+            elif kind == 'columns':
+                x, d, w, l = f.columns[i]
+                shape = box(x - w / 2, d - l / 2, x + w / 2, d + l / 2)
+            elif kind == 'railings':
+                t, way = o.get('type', 'glass'), o.get('path') or [o['line'][:2], o['line'][2:]]
+                shape = [LineString(q).buffer(railings.WIDTH[t] / 2, cap_style='flat') for q in zip(way, way[1:])]
+                thing.update(z0=0, z1=o.get('height', railings.HEIGHT), **({'glass': True} if 'glass' in t else {}))
             elif kind == 'fittings':
                 shape, thing['z0'], thing['z1'] = hung(f.fittings[i], f)
                 thing['name'] = LIGHTS.get(o['type']) or model.EXPOSED[o['type']][0].lower()
@@ -139,10 +148,20 @@ def things(m):
                 thing.update(z0=0 if kind == 'doors' else q.sill, z1=q.high if kind == 'doors' else q.head)
             thing['rings'] = [[[round(x, 1), round(d, 1)] for x, d in q.exterior.coords[:-1]] for q in (shape if isinstance(shape, list) else [shape])]
             out[-1].append(thing)
-    for i, (o, p) in enumerate(zip(m.garden_pools, m.outside.data['pools'] if m.outside else [])):       # they belong to the ground floor
-        if 'id' not in o or o['id'] in seen: continue
-        seen.add(o['id'])
-        out[0].append(dict(id=o['id'], kind='pools', i=i, at=ids.middle('pools', o), edge=o.get('edge', 300), rings=[p['water'][0][0]]))
+    for kind in ('pools', 'areas', 'plants'):              # the garden belongs to the ground floor
+        for i, o in enumerate(m.garden.get(kind) or []):
+            if 'id' not in o or o['id'] in seen: continue
+            seen.add(o['id'])
+            thing = dict(id=o['id'], kind=kind, i=i, at=ids.middle(kind, o))
+            if kind == 'pools': thing.update(edge=o.get('edge', 300), rings=[m.outside.data['pools'][i]['water'][0][0]])
+            elif kind == 'areas':
+                thing['rings'] = [o.get('shape') or [[x, d] for x, d in box(*o['at']).exterior.coords[:-1]]]
+                thing['name'] = o.get('name') or outside.GROUNDS[o['type']][0].lower()
+            else:                                          # as wide as its leaves, so that a tap on them is on the plant
+                (x, d), (name, usual, _) = o['at'], outside.PLANTS[o['type']]
+                r = o.get('height', usual) * outside.SPREAD[o['type']]
+                thing.update(name=name.lower(), rings=[[[x - r, d - r], [x + r, d - r], [x + r, d + r], [x - r, d + r]]])
+            out[0].append(thing)
     return dict(things=out) if seen else {}
 
 
