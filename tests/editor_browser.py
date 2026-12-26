@@ -861,6 +861,69 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_shiny_things_reflect_their_room(self):
+        """With calculated light: a red room shows red in a box as smooth as a mirror. An L-shaped room keeps its own outline, and an opened door is seen again."""
+        room = dict(name='Rooms', ceiling=2700, outline=[[0, 0], [9000, 0], [9000, 6000], [0, 6000]], palette=dict(wall='#c81414', ceil='#c81414', floor='#c81414'),
+                    walls=[[0, 0, 9000, 150], [0, 150, 150, 6000], [8850, 150, 9000, 6000], [150, 5850, 8850, 6000], [5850, 150, 6000, 5850]],
+                    doors=[dict(at=[5850, 1000, 6000, 1900], swing='right', hinge='top')],
+                    rooms=[dict(name='Living', rects=[[150, 150, 5850, 3000], [150, 3000, 3000, 5850]], pin=[1500, 4000], stand=[3000, 1500], look=[4500, 700]),
+                           dict(name='Study', rects=[[6000, 150, 8850, 5850]], stand=[7500, 3000], look=[7500, 5800]),
+                           dict(name='Corner', rects=[[3000, 3000, 5850, 5850]], stand=[4500, 4500], look=[4500, 5800])],
+                    items=[dict(type='box', at=[4000, 200, 5000, 800], height=2000, material='mirror')])
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            home = Path(folder)
+            m = model.parse(room, home / 'plan.yaml')
+            web.write(m, home / 'tour.html')
+            browser = launch(runtime, drawn=True)
+            page = browser.new_page(viewport=dict(width=900, height=700))
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.on('console', lambda said: errors.append(said.text) if said.type == 'error' else None)
+            page.goto((home / 'tour.html').as_uri())
+            page.evaluate('window.tourReady')
+            page.evaluate('__view.stand(3000,1500)')
+            self.assertFalse(page.evaluate('__view.reflections().on'))              # without calculated light the studio stays
+            corners, more = page.evaluate("""() => { const P = PLAN.floors[0], items = ownItems(P.items, P.doors, P.doorH, P.palette);
+                return [buildScene(THREE, {...P, items}).parts.reduce((n, p) => n + p.geo.attributes.position.count, 0),
+                        buildThings(THREE, P, MODELS, {}).reduce((n, t) => n + t.p.n, 0)]; }""")
+            self.assertEqual(page.evaluate("roomWalls({rects:[[0,0,4,2],[0,2,2,4]]}).length"), 6)
+            self.assertEqual(page.evaluate("roomWalls({rects:[[0,0,4,2]]})"), [[0, 0, 0, 2], [4, 0, 4, 2], [0, 0, 4, 0], [0, 2, 4, 2]])
+            self.assertEqual(page.evaluate("roomWalls({poly:[[0,0],[4,0],[0,4]]})"), [[0, 0, 4, 0], [4, 0, 0, 4], [0, 4, 0, 0]])
+
+            def picture(side):
+                out = io.BytesIO()
+                Image.new('RGB', (side, side), (150,) * 3).save(out, 'PNG')
+                return 'data:image/png;base64,' + base64.b64encode(out.getvalue()).decode()
+            light = dict(key='test', top=3.2, n=corners, small=picture(int(corners ** .5) + 1), **{k: picture(64) for k in ('atlas', 'floor', 'ceil')})
+            if more: light |= dict(m=more, things=picture(int(more ** .5) + 1))
+            web.write(m, home / 'baked.html', f'const LIGHT=[{json.dumps(light)}];')
+            page.goto((home / 'baked.html').as_uri())
+            page.evaluate('window.tourReady')
+            told = lambda: page.evaluate('__view.reflections()')
+            self.assertEqual((told()['on'], told()['kept']), (True, []))            # nothing is taken before someone walks in
+
+            page.evaluate('__view.stand(4500,2300);__view.face(4500,700,0)')
+            page.wait_for_function('__view.reflections().share===1')
+            self.assertEqual((told()['kept'], told()['walls']), (['0|0'], 6))
+            x, _, z = told()['eye']
+            self.assertTrue(.15 < x < 5.85 and .15 < z < 5.85 and not (x > 3 and z > 3), told()['eye'])
+            page.wait_for_timeout(300)
+            red, green, _ = Image.open(io.BytesIO(page.screenshot())).convert('RGB').crop((420, 330, 480, 380)).resize((1, 1)).getpixel((0, 0))
+            self.assertGreater(red, green + 10)                                    # the studio is grey
+
+            page.evaluate('__view.stand(4500,4500)')                                # another room: a soft change, and both are kept
+            page.wait_for_function("__view.reflections().room==='0|2'&&__view.reflections().share===1")
+            self.assertEqual((told()['kept'], told()['walls']), (['0|0', '0|2'], 0))
+            page.evaluate('__view.stand(5200,1450);__view.face(5925,1450,0)')
+            page.wait_for_function("__view.reflections().room==='0|0'&&__view.reflections().share===1")
+            self.assertEqual(told()['kept'], ['0|2', '0|0'])                        # the newest is the last
+            page.keyboard.press('e')                                                # the door: when it stands still every room is seen anew
+            page.wait_for_function("__view.reflections().kept.length===1", timeout=10000)
+            page.evaluate('__view.lookAt(3000,1500)')                      # the overview
+            page.wait_for_function('__view.reflections().share===0')
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_the_person(self):
         """Someone who walks with the visitor: the camera stands behind them, or in their eyes where there is no room."""
         room = dict(name='Room', ceiling=2700, outline=[[0, 0], [6000, 0], [6000, 6000], [0, 6000]],

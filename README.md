@@ -222,6 +222,11 @@ glass door that opens outwards, hinged at that side, and its swing is on the dra
 See the [bathroom](examples/bathroom.yaml). These mirrors show the room, and what moves in it, to someone who walks up to them in the tour. The two nearest ones
 do so at a time. In a headset, in the overview and beyond 6 m they are plain grey glass.
 
+In a tour with calculated light, polished stone, steel, glass and other shiny surfaces reflect the room they stand in: its windows, walls and
+furniture. The tour takes a picture of a room when someone first walks in, and a new one after a door has moved. The picture is taken from
+one place, so a reflection is close, not exact, and does not show the person. A room with more than 16 walls is taken for a rectangle. In a
+headset, in the overview and without calculated light these surfaces reflect a plain studio.
+
 A `locker` is a row of steel lockers with a door about every 600 mm. It is 1800 mm tall, and a `shelf` 2100, until
 you give `height`. A post is a `box` with `height`, `above_floor` and `material`.
 

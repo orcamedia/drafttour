@@ -57,7 +57,7 @@ if (BAKED) { // read the light maps inside each surface only: at its edge the ma
 #endif
 	radiance *= min( 1.0, dot( irradiance, vec3( .1, .17, .05 ) ) * ( ownRoom > 0.5 ? 3.0 : 1.0 ) ); // the room's own picture has its real brightness: only closed-in places, such as a sink, dim it
 #endif`; }
-const reflections = setupReflections({ T, rend, scene, baked: !!BAKED, on: location.hash !== '#studio' });
+const reflections = setupReflections({ T, rend, scene, baked: !!BAKED, most: matchMedia('(pointer: coarse)').matches ? 3 : 8 }); // each room it keeps takes about 6 MB
 const daylight = BAKED ? null : createDaylight(T,scene,M(X),M(Y),Math.max(...FL.map(f=>f.y+Math.max(M(f.P.ceil),...(f.P.rises||[]).flatMap(r=>r.slice(4)).map(M)))),Math.min(4096,textureLimit(rend)));
 rend.shadowMap.enabled = !!daylight;
 // Baked light never reached a face that stood against a wall, such as the back of a wardrobe. Low walls shows those faces above the wall, so it adds a little light from everywhere
@@ -169,7 +169,7 @@ const broken = () => { if (dead) return; say('The graphics card stopped. <button
 if (rend.isWebGPURenderer) { const lost = rend.onDeviceLost; rend.onDeviceLost = info => { lost?.call(rend, info); broken(); }; }
 else { let wait; cv.addEventListener('webglcontextlost', () => { say('The graphics card stopped. Waiting for it.'); clearTimeout(wait); wait = setTimeout(broken, 5000); });
   // three.js sends everything again but the reflections, which only the graphics card held
-  cv.addEventListener('webglcontextrestored', () => { clearTimeout(wait); if (dead) return; environment = reflectionStudio(T, rend); scene.environment = environment.texture; say(''); redraw(true); }); }
+  cv.addEventListener('webglcontextrestored', () => { clearTimeout(wait); if (dead) return; reflections.lost(); environment = reflectionStudio(T, rend); scene.environment = environment.texture; say(''); redraw(true); }); }
 
 // ---------- dimensions lying on the ground
 const dimG = new T.Group(); building.add(dimG);
@@ -368,8 +368,9 @@ const overlay = () => { const w = mode === 'walk', used = []; for (const r of [.
   let s = ''; if (!w && pts.length) { const q = pts.map(p => proj(...p)); if (q[1]) { const mm = Math.round(Math.hypot(pts[0][0] - pts[1][0], pts[0][1] - pts[1][1])), x = (q[0][0] + q[1][0]) / 2, y = (q[0][1] + q[1][1]) / 2; s = `<path d="M${q[0][0]} ${q[0][1]}L${q[1][0]} ${q[1][1]}" stroke="#e0218a" stroke-width="3"/><rect x="${x - 48}" y="${y - 21}" width="96" height="42" rx="5" fill="#e0218a"/><text x="${x}" y="${y - 4}" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">${mm}<tspan x="${x}" dy="17">${ft(mm)}</tspan></text>`; } s += q.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="6" fill="#e0218a" stroke="#fff" stroke-width="2"/>`).join(''); } $('meas').innerHTML = s;
   if (w) { $('me').setAttribute('transform', `translate(${me.x} ${me.d}) rotate(${-me.yaw * 180 / Math.PI})`); $('where').textContent = climb ? 'Stairs' : ride || LIFTS.some(l => l.floors.includes(F) && inLift(l, me.x, me.d)) ? 'Lift' : roomAt(me.x, me.d)?.name || 'Doorway'; } liftPanel(); window.__review?.place(); };
 const adapt = dt => { const e = glowHere(), q = rend.toneMappingExposure; if (Math.abs(e - q) > .004) { rend.toneMappingExposure = q + (e - q) * Math.min(1, dt * 3.5); dirty = true; } };
+let doorsTurned = false;
 const step = dt => { if (goal) { goal.t = Math.min(1, goal.t + dt / .9); const e = 1 - (1 - goal.t) ** 3; for (const k in V) V[k] = goal.a[k] + (goal.b[k] - goal.a[k]) * e; if (goal.t === 1) goal = null; dirty = true; }
-  if (DOORS.step(dt, F, [me.x, me.d])) redraw(true);
+  const turning = DOORS.step(dt, F, [me.x, me.d]); if (turning) redraw(true); else if (doorsTurned) { reflections.forget(); dirty = true; } doorsTurned = turning; // a reflection shows the doors as they stand
   if (mode !== 'walk') return; adapt(dt);
   if (OUT) { const to = climb ? 0 : groundAt(me.x, me.d); if (Math.abs(to - sunk) > .001) { sunk += (to - sunk) * Math.min(1, dt * 7); dirty = true; } if (yard !== (F.i === 0 && !indoors(me.x, me.d))) apply(); }
   if (ride) { // the doors close, the floor changes while they are shut, and they open again
@@ -415,9 +416,14 @@ const step = dt => { if (goal) { goal.t = Math.min(1, goal.t + dt / .9); const e
   }
 };
 const quality = setupQuality({ rend, daylight, select: $('quality'), redraw, most: Math.min(4096, textureLimit(rend)) });
-const around = r => { if (!r || r.out) return null; const p = (r.poly || r.rects.flatMap(q => [[q[0], q[1]], [q[2], q[3]]])), at = k => p.map(v => M(v[k])), [x0, x1, z0, z1] = [Math.min(...at(0)), Math.max(...at(0)), Math.min(...at(1)), Math.max(...at(1))], v = (x, y, z) => new T.Vector3(x, F.y + y, z);
-  return { id: F.i + '|' + ROOMS.indexOf(r), low: v(x0, 0, z0), high: v(x1, M(F.P.ceil), z1), eye: v((x0 + x1) / 2, Math.min(1.5, M(F.P.ceil) * .6), (z0 + z1) / 2) }; };
-const draw = () => { follow = false; aim(); const own = mode === 'walk'; reflections.draw(own ? around(roomAt(me.x, me.d)) : null, () => { mirrors.rest(); person.show(false); }); person.show(own || ok(me.x, me.d)); mirrors.draw(own, quality.state().mode === 'fast'); if (own && person.near()) person.show(false); rend.render(scene, cam); if (follow) dirty = true; };
+// the room that shiny things reflect (reflections.js), seen from a place to stand near its middle, so not from inside a cabinet
+const around = r => { if (!r || r.out) return null; const key = F.i + '|' + ROOMS.indexOf(r) + ($('tSty').checked ? '' : '|bare'); if (r.around?.id === key) return r.around;
+  const walls = roomWalls(r), xs = walls.flatMap(w => [w[0], w[2]]), zs = walls.flatMap(w => [w[1], w[3]]), [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)], v = (x, y, z) => new T.Vector3(M(x), F.y + y, M(z));
+  const room = p => p && roomAt(...p) === r, gap = (x, z) => Math.min(...walls.map(([a, b, c, d]) => { const e = [c - a, d - b], k = Math.max(0, Math.min(1, ((x - a) * e[0] + (z - b) * e[1]) / (e[0] ** 2 + e[1] ** 2 || 1))); return Math.hypot(x - a - e[0] * k, z - b - e[1] * k); }));
+  let best = [(x0 + x1) / 2, (z0 + z1) / 2]; if (walls.length > 4 || !room(best)) { let most = 0; for (let i = 1; i < 16; i++) for (let k = 1; k < 16; k++) { const p = [x0 + (x1 - x0) * i / 16, z0 + (z1 - z0) * k / 16], g = room(p) ? gap(...p) : 0; if (g > most) { most = g; best = p; } } }
+  const free = near(...best); if (room(free)) best = free; const top = M(F.P.ceil + Math.max(0, ...(F.P.rises || []).flatMap(q => q.slice(4))));
+  return r.around = { id: key, low: v(x0, 0, z0), high: v(x1, top, z1), eye: v(best[0], Math.min(1.5, top * .6), best[1]), walls: walls.map(w => w.map(M)) }; };
+const draw = () => { follow = false; aim(); const own = mode === 'walk'; if (reflections.draw(own, own && around(roomAt(me.x, me.d)), () => { mirrors.rest(); person.show(false); })) follow = true; person.show(own || ok(me.x, me.d)); mirrors.draw(own, quality.state().mode === 'fast'); if (own && person.near()) person.show(false); rend.render(scene, cam); if (follow) dirty = true; };
 let last = 0; const frame = t => { const dt = Math.min(.05, (t - last) / 1000); last = t; if (rend.xr.isPresenting) { mirrors.rest(); person.show(false); requestAnimationFrame(frame); return; } step(dt); movePerson(dt); if (!dead && quality.frame(t, dirty)) { dirty = false; if (!still) SITE?.flow(dt); draw(); overlay(); } requestAnimationFrame(frame); };
 $('mOut').hidden = !OUT; me.yaw = face(...PLAN.start.look); if (!FL.some(f => f.P.items.some(i => i.added))) $('tSty').parentElement.hidden = true; if (!FL.some(f => f.P.dims.length)) $('tDim').parentElement.hidden = true;
 // ---------- virtual reality (vr.js)
@@ -438,7 +444,7 @@ window.__view = { $, esc, say, proj, below: (x, d) => { SITE.yard.updateMatrixWo
   night: () => lighting.night,
   roomPhoto: async i => { await ready; enter(ROOMS[i]); size(); const met = person.on(); person.use(false); draw(); person.use(met); return cv.toDataURL('image/jpeg', .88); },
   many: MANY, floor: () => F.i, mode: () => mode, setFloor, canvas: () => cv, size: () => [W, Hh], hit: hitAt,
-  stand: (x, d) => { setMode('walk'); [me.x, me.d] = near(x, d); say(''); redraw(); }, face: (x, d, pitch = 0) => { look = null; me.yaw = Math.atan2(me.x - x, me.d - d); me.pitch = pitch; redraw(); }, mirrors: () => mirrors.count(), reflections: () => reflections.count(), person: () => person.state(), lookAt: (x, d) => { if (mode === 'walk') setMode('over'); tween({ ...V, y: F.y, x: M(x), z: M(d), span: Math.max(6, V.span * .7) }); } };
+  stand: (x, d) => { setMode('walk'); [me.x, me.d] = near(x, d); say(''); redraw(); }, face: (x, d, pitch = 0) => { look = null; me.yaw = Math.atan2(me.x - x, me.d - d); me.pitch = pitch; redraw(); }, mirrors: () => mirrors.count(), reflections: () => reflections.state(), person: () => person.state(), lookAt: (x, d) => { if (mode === 'walk') setMode('over'); tween({ ...V, y: F.y, x: M(x), z: M(d), span: Math.max(6, V.span * .7) }); } };
 window.__kit = { vr: vr.state, quality: quality.state, floors: FL.map(f => f.P.title), floor: () => F.i, eye: () => cam.position.y, height: () => F.y + M(me.h), setFloor, stairs: STAIRS.length, lifts: LIFTS.map(l => l.floors.map(f => f.i)),
   ride: (i, from, to) => { const l = LIFTS[i]; setMode('walk'); setFloor(from); [me.x, me.d] = near(...l.front); if (!callLift(l, FL[to])) return { floor: F.i, free: false }; let n = 0; do step(.05); while ((ride || path || todo.length) && ++n < 1200); return { floor: F.i, free: ok(me.x, me.d), out: !inLift(l, me.x, me.d) }; },
   climb: (i, up) => { const q = STAIRS[i]; setMode('walk'); setFloor((up ? q.lo : q.hi).i); [me.x, me.d] = near(...(up ? q.foot : q.head)); todo = [{ climb: q, dir: up ? 1 : -1 }]; let n = 0, ys = []; do { step(.05); ys.push(F.y + M(me.h)); } while ((climb || todo.length) && ++n < 2000); return { floor: F.i, free: ok(me.x, me.d), ys }; },
@@ -448,5 +454,6 @@ window.__kit = { vr: vr.state, quality: quality.state, floors: FL.map(f => f.P.t
   rooms: ROOMS.map(r => r.name), enter: i => enter(ROOMS[i]), free: () => ok(me.x, me.d), at: () => [me.x, me.d], inRoom: () => roomAt(me.x, me.d)?.name,
   ahead: () => { aim(); const list = FL.filter(f => f.g.base.visible).flatMap(f => ['base', 'style', 'ceil', ...(f.g.site.visible ? ['site'] : [])].flatMap(n => solids(f.g[n]).filter(m => m.visible && !m.material.transparent))), q = [[0, 0], [-.35, 0], [.35, 0], [0, -.3]].map(([x, y]) => { ray.setFromCamera({ x, y }, cam); return ray.intersectObjects(list, false)[0]?.distance ?? 99; }); return Math.max(...q); },
   tour: () => { setMode('tour'); const bad = new Set(); let n = 0, p = [me.x, me.d]; for (; tour && n < 20000; n++) { step(.05); if (Math.hypot(me.x - p[0], me.d - p[1]) > 250) bad.add(`the tour jumps near ${Math.round(me.x)}, ${Math.round(me.d)} because there is no way through on foot`); if (!climb && !ok(me.x, me.d)) bad.add(`the tour goes through something near ${Math.round(me.x / 100) * 100}, ${Math.round(me.d / 100) * 100}`); p = [me.x, me.d]; } if (routeError) bad.add(routeError); return { bad: [...bad], done: !tour && !routeError, seconds: n * .05 }; } };
-ready.then(() => { if (BAKED) DOORS.light(); say(''); if (kept && FL[kept.floor] && [...(kept.at || []), kept.yaw, kept.pitch].every(Number.isFinite) && kept.at.length === 2) { if (kept.mode === 'walk' || kept.mode === 'plan') setMode(kept.mode); setFloor(kept.floor); [me.x, me.d] = near(...kept.at) || kept.at; me.yaw = kept.yaw; me.pitch = kept.pitch; } apply(); drawDims(); requestAnimationFrame(frame); }, () => say('The light images could not be read. Reload the page to try again.'));
+rend.xr.addEventListener?.('sessionstart', reflections.rest); // a headset keeps the studio
+ready.then(() => reflections.warm()).then(() => { if (BAKED) DOORS.light(); say(''); if (kept && FL[kept.floor] && [...(kept.at || []), kept.yaw, kept.pitch].every(Number.isFinite) && kept.at.length === 2) { if (kept.mode === 'walk' || kept.mode === 'plan') setMode(kept.mode); setFloor(kept.floor); [me.x, me.d] = near(...kept.at) || kept.at; me.yaw = kept.yaw; me.pitch = kept.pitch; } apply(); drawDims(); requestAnimationFrame(frame); }, () => say('The light images could not be read. Reload the page to try again.'));
 })();
