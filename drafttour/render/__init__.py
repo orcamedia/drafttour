@@ -132,7 +132,7 @@ def surfaces(folder, m):
         kind = material.get('kind')
         rgb = np.array(list(bytes.fromhex(material['color'][1:]))) / 255
         if photo := photos.get(material.get('photo')):      # it says how much lighter or darker each spot is than the colour, as in the tour
-            material |= dict(image=photo['map'], scale=photo['size'], gain=[float(c) * photo['gain'] for c in material.get('gain') or rgb**2.2])
+            material |= dict(image=photo['map'], scale=photo['size'], gain=[float(c) * photo['gain'] * material.get('dim', 1) for c in material.get('gain') or rgb**2.2], **({'normal': photo['bumps']} if 'bumps' in photo else {}))
         if kind == 'lamp':
             if settings['lamps']:
                 rgb = np.array([1., .82, .5])
