@@ -8,7 +8,7 @@ from pathlib import Path
 from PIL import ImageDraw, ImageOps
 from shapely.geometry import LineString, box
 from shapely.ops import unary_union
-from . import brand, curtains, curves, ids, lifts, models, openings, stairs, symbols, wall_finishes
+from . import brand, curtains, curves, ids, lifts, model, models, openings, stairs, symbols, wall_finishes
 from .model import LIGHT_DEFAULTS, ft_in, polys, shape_of
 from .symbols import svg
 
@@ -98,6 +98,21 @@ def data(m, floors=()):
         grid=dict(cell=100, nx=m.nx, ny=m.ny, runs=m.runs))
 
 
+LIGHTS = dict(downlight='downlight', pendant='pendant light', track='track light', cove='cove light', panel='light panel', aircon='air conditioner', led_ceiling='LED ceiling')   # what a comment calls them
+
+
+def hung(f, o):
+    """Where a light, or something else under the ceiling, stands on the plan, and from which height to which."""
+    t, top = f['type'], f.get('top', o.ceiling)
+    if len(f.get('at', ())) == 4: shape = box(*f['at'])
+    elif 'line' in f: shape = LineString([f['line'][:2], f['line'][2:]]).buffer(max(60, f.get('width', 0) / 2), cap_style='flat')
+    else:
+        (x, d), long, wide = f['at'], *dict(pendant=(f.get('length', 1200) / 2, 150), aircon=(400, 400)).get(t, (80, 80))
+        shape = box(x - wide, d - long, x + wide, d + long) if f.get('v') else box(x - long, d - wide, x + long, d + wide)
+    thick = f.get('depth', f.get('width', 0)) if t in model.EXPOSED else dict(track=170, aircon=210).get(t, 0)
+    return shape, f.get('height', 1950) - 100 if t == 'pendant' else top - f.get('drop', 0) - thick - 100, top + 60
+
+
 def things(m):
     """What a client can point at on each floor of the review page: its id, what it is, the middle of it and where it stands. The
     normal tour has none of this. Of two objects with one id the first counts, as everywhere."""
@@ -110,6 +125,10 @@ def things(m):
             thing = dict(id=name, kind=kind, i=i, at=ids.middle(kind, o))
             if kind == 'items': shape, thing['name'] = f.items[i].area, models.entry(f.items[i].model).get('name') or f.items[i].type.replace('_', ' ')
             elif kind == 'rooms': shape = []
+            elif kind == 'stairs': shape = box(*o['at'])
+            elif kind == 'fittings':
+                shape, thing['z0'], thing['z1'] = hung(f.fittings[i], f)
+                thing['name'] = LIGHTS.get(o['type']) or model.EXPOSED[o['type']][0].lower()
             elif kind == 'walls':
                 path = curves.Curve(o).points if 'bow' in o else o.get('path', ())
                 shape = [LineString(q).buffer(o.get('thickness', 100) / 2, cap_style='square') for q in zip(path, path[1:])] or box(*o['at'])
@@ -120,6 +139,10 @@ def things(m):
                 thing.update(z0=0 if kind == 'doors' else q.sill, z1=q.high if kind == 'doors' else q.head)
             thing['rings'] = [[[round(x, 1), round(d, 1)] for x, d in q.exterior.coords[:-1]] for q in (shape if isinstance(shape, list) else [shape])]
             out[-1].append(thing)
+    for i, (o, p) in enumerate(zip(m.garden_pools, m.outside.data['pools'] if m.outside else [])):       # they belong to the ground floor
+        if 'id' not in o or o['id'] in seen: continue
+        seen.add(o['id'])
+        out[0].append(dict(id=o['id'], kind='pools', i=i, at=ids.middle('pools', o), edge=o.get('edge', 300), rings=[p['water'][0][0]]))
     return dict(things=out) if seen else {}
 
 
