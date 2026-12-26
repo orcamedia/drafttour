@@ -46,6 +46,12 @@ def outline(ring, roof):
 BAY = [[8000 + 2500 * math.sin(math.pi * k / 12), 3000 - 2500 * math.cos(math.pi * k / 12)] for k in range(13)]
 
 
+def levels(**change):
+    """A garden with raised ground, steps and low walls, with other settings outside."""
+    raw = json.loads(json.dumps(outside_shapes.LEVELS)); raw['outside'].update(change)
+    return raw
+
+
 def terrace(**change):
     """A house with a pool on its roof terrace, with other settings outside."""
     raw = json.loads(json.dumps(outside_shapes.TERRACE)); raw['outside'].update(change)
@@ -105,7 +111,7 @@ class Outside(unittest.TestCase):
         water = shapes(o['pools'][0]['water'])
         inside = water.representative_point()
         self.assertFalse(can(inside.x, inside.y) or can(-2500, 14500) or can(100, 3000))
-        self.assertTrue(box(7600, 11600, 16000, 16200).buffer(1).contains(water))
+        self.assertTrue(box(7600, 12100, 16000, 16700).buffer(1).contains(water))
         shut = json.loads(json.dumps(RAW))
         for d in shut['doors']: d.pop('outside', None)
         m = model.parse(shut, SAMPLE)
@@ -178,11 +184,13 @@ class Outside(unittest.TestCase):
                 found = re.search(r'const GROUND=(\{.*?\});', page.read_text(encoding='utf-8'))
                 return set(json.loads(found[1])) if found else None
             self.assertIsNone(shown(model.load(ROOT / 'projects/_starter/plan.yaml')))
+            bare = dict.fromkeys(('areas', 'pools', 'steps', 'low_walls'))
             self.assertEqual(shown(load()), {'grass', 'paving', 'decking', 'flowerbed'})
-            self.assertEqual(shown(load(areas=None, pools=None, ground='sand', roof=dict(type='flat'))), {'gravel'})
-            self.assertEqual(shown(load(areas=None, pools=None, ground='concrete')), set())
-            self.assertEqual(shown(load(areas=None, pools=None, ground='concrete', planting='realistic')), grown)
-            self.assertEqual(shown(load(areas=None, pools=None, ground='concrete', planting='realistic', fence=None)), grown - {'hedge'})
+            self.assertEqual(shown(load(**bare, ground='sand', roof=dict(type='flat'))), {'gravel'})
+            self.assertEqual(shown(load(**bare, ground='concrete')), set())
+            self.assertEqual(shown(load(**bare | dict(low_walls=[dict(at=[17000, 9000, 19000, 9300])]), ground='concrete')), {'paving'})      # its stone
+            self.assertEqual(shown(load(**bare, ground='concrete', planting='realistic')), grown)
+            self.assertEqual(shown(load(**bare, ground='concrete', planting='realistic', fence=None)), grown - {'hedge'})
 
     def test_realistic_plants(self):
         """They stand where the plan says, about as wide as on the drawings, the same each time, and a park of them is not much heavier than a garden."""
@@ -273,6 +281,27 @@ class Outside(unittest.TestCase):
                     self.assertLess(unary_union([shapes(f['polys']) for f in r['faces']]).symmetric_difference(whole).buffer(-5).area, 5e4)
                     self.assertAlmostEqual(sum(shapes(f['polys']).area for f in r['faces']) / whole.area, 1, delta=.002)
 
+    def test_levels(self):
+        """Raised ground with what stands on it, the steps up to it, and where one can walk because of them."""
+        load = lambda **change: model.parse(levels(**change), SAMPLE)
+        m = load(); d = m.outside.data; at = {p['name']: p for p in d['places']}
+        self.assertEqual(m.outside.warnings, [])
+        self.assertEqual({k: (p.get('up', 0), p['reached']) for k, p in at.items()}, {'Garden': (0, True), 'Pool': (450, True), 'Terrace': (600, True), 'Upper lawn': (450, True), 'Deck': (150, True)})
+        self.assertEqual([q.get('up', 0) for q in d['plants'] + d['lights'] + d['pools']], [450, 0, 600, 450, 450])
+        self.assertEqual(m.floors[0].items[0].opts['above_floor'], 0)                      # the table stands on a terrace as high as the floor
+        self.assertTrue(d['flowers']); self.assertEqual({f[4] for f in d['flowers']}, {450})      # the bed lies on the raised lawn
+        self.assertEqual([(q['height'], q['garden']) for q in d['steps']], [(150, True), (300, True), (450, True), (150, True), (300, True)])      # no more at the door, which leads out on a level
+        self.assertEqual([(q['foot'], q['top']) for q in d['low_walls']], [(600, 1050), (600, 1200), (0, 500)])
+        self.assertEqual(sum(h == 450 for h in d['fence']['ups']), 1)
+        shut = load(steps=[]); self.assertEqual([p['name'] for p in shut.outside.places if p['reached']], ['Terrace'])
+        self.assertIn('no steps lead to the rest of the garden', ' '.join(shut.outside.warnings))
+        for key in ('levels', 'low_walls'): self.assertNotIn(key, load(areas=[], steps=[], low_walls=[]).outside.data)
+        for words, change in {'need a length of 750 mm': dict(steps=[dict(at=[4000, 10500, 6000, 11000], up='up')]), 'lies 600 mm lower than': dict(steps=[dict(at=[4000, 10500, 6000, 11700], up='down')]), 'as high as': dict(steps=[dict(at=[12000, 8000, 14000, 9000], up='up')]),
+                              '600 mm wide or more': dict(steps=[dict(at=[4000, 10500, 4500, 11700], up='up')]), '"up" is missing': dict(steps=[dict(at=[4000, 10500, 6000, 11700])]), 'lie partly in the building': dict(steps=[dict(at=[4000, 6000, 6000, 7600], up='up')]),
+                              'over other steps': dict(steps=[dict(at=[4000, 10500, 6000, 11700], up='up')] * 2), 'partly on raised ground': dict(pools=[dict(at=[3500, 12500, 7000, 19500])]), 'stands in a pool': dict(low_walls=[dict(at=[4000, 17000, 5000, 17300])]),
+                              'level must be from 0 to 3000': dict(areas=[dict(type='grass', at=[2000, 14000, 8000, 22000], level=-200)])}.items():
+            with self.subTest(words=words), self.assertRaisesRegex(model.PlanError, words): load(**change)
+
     def test_the_editor_makes_the_same(self):
         """The editor's own script, which draws the 3D view and tours without Studio, against the build: roofs, pools, fence, ground and where one can walk."""
         gable = dict(type='gable', pitch=32, overhang=500, dormers=[dict(at=[6500, 8800], width=1800, height=1000)], windows=[dict(at=[10200, 5000])])
@@ -280,6 +309,9 @@ class Outside(unittest.TestCase):
                 'terrace, gable': terrace(roof=dict(type='gable', pitch=40), fence=dict(type='wall', gates=[dict(at=[4500, 13000])])),
                 'pools': sample(pools=[dict(at=[8000, 12000, 12000, 15000], form='kidney', waist='down', deep='left'), dict(at=[13000, 12500, 16000, 15000], form='oval', name='Splash')]),
                 'sharp': outline([[0, 0], [12000, 0], [3000, 5000], [0, 5000]], dict(type='hip', pitch=35, overhang=600)), 'bay': outline([[0, 0], [8000, 0], *BAY, [8000, 7000], [0, 7000]], dict(type='hip', pitch=35, overhang=600))}
+        made |= {'levels': levels(), 'levels, without steps': levels(steps=[]), 'levels, door steps on a terrace': levels(drop=1000, steps=[]),
+                 'levels, one on another': levels(areas=[dict(type='grass', shape=[[-5000, 12000], [12000, 13000], [9000, 22000], [-5000, 22000]], level=300), dict(type='paving', at=[-2000, 15000, 3000, 19000], level=600), dict(type='gravel', at=[4000, 20000, 6000, 21000], level=0),
+                                                         dict(type='flowerbed', at=[-3000, 16000, 1000, 20000])], pools=[], steps=[dict(at=[3000, 16000, 4000, 17200], up='left'), dict(at=[4000, 7000, 5000, 9000], up='up')], lights=[])}
         built = [model.parse(raw, SAMPLE) for raw in made.values()]
         got = outside_shapes.javascript([[raw['outside'], *outside_shapes.given(m)] for raw, m in zip(made.values(), built)])
         for name, m, mine in zip(made, built, got, strict=True):

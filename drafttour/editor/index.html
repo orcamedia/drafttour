@@ -1228,7 +1228,7 @@ main #rail button{width:100%}
 <label class="check"><input id="ouOn" type="checkbox"> Show the building from outside</label>
 <div id="ouBody">
 <h3>Garden and roof</h3>
-<div id="ouTools"><button id="ouDraw-plot" type="button" aria-pressed="false">Plot</button><button id="ouDraw-area" type="button" aria-pressed="false">Ground</button><button id="ouDraw-pool" type="button" aria-pressed="false">Pool</button><button id="ouDraw-plant" type="button" aria-pressed="false">Plant</button><button id="ouDraw-light" type="button" aria-pressed="false">Light</button><button id="ouDraw-gate" type="button" aria-pressed="false">Gate</button><button id="ouDraw-dormer" type="button" aria-pressed="false">Dormer</button><button id="ouDraw-window" type="button" aria-pressed="false">Roof window</button></div>
+<div id="ouTools"><button id="ouDraw-plot" type="button" aria-pressed="false">Plot</button><button id="ouDraw-area" type="button" aria-pressed="false">Ground</button><button id="ouDraw-steps" type="button" aria-pressed="false">Steps</button><button id="ouDraw-low" type="button" aria-pressed="false">Low wall</button><button id="ouDraw-pool" type="button" aria-pressed="false">Pool</button><button id="ouDraw-plant" type="button" aria-pressed="false">Plant</button><button id="ouDraw-light" type="button" aria-pressed="false">Light</button><button id="ouDraw-gate" type="button" aria-pressed="false">Gate</button><button id="ouDraw-dormer" type="button" aria-pressed="false">Dormer</button><button id="ouDraw-window" type="button" aria-pressed="false">Roof window</button></div>
 <div id="ouNewThing" class="ouGrid"><label id="ouNewRow" hidden>Kind<select id="ouNew"></select></label>
 <label id="ouNewNameRow" hidden>Name<input id="ouNewName" maxlength="60" list="ouSpecies" placeholder="Optional: for the garden schedule"></label></div><datalist id="ouSpecies"></datalist>
 <svg id="ouBoard" tabindex="0" role="application" aria-label="Plan of the garden"></svg>
@@ -1239,6 +1239,9 @@ main #rail button{width:100%}
 <label id="ouFormRow">Form<select id="ouForm"></select></label>
 <label id="ouWaistRow">Waist<select id="ouWaist"><option value="up">Top</option><option value="down">Bottom</option><option value="left">Left</option><option value="right">Right</option></select></label>
 <label id="ouLitRow" class="check"><input id="ouLit" type="checkbox"> Lit at night</label>
+<label id="ouUpRow">Lead up to the<select id="ouUp"><option value="up">Top</option><option value="down">Bottom</option><option value="left">Left</option><option value="right">Right</option></select></label>
+<label id="ouLevelRow">Raised by (mm)<input id="ouLevel" data-name="How far the ground is raised" type="number" data-mm step="50" placeholder="0"></label>
+<label id="ouStoneRow">Stone<input id="ouStone" type="color"></label>
 <label id="ouNameRow">Name<input id="ouName" maxlength="60"></label>
 <label id="ouDepthRow">Depth (mm)<input id="ouDepth" data-name="The depth" type="number" data-mm step="50"></label>
 <label id="ouShallowRow">Shallow end (mm)<input id="ouShallow" data-name="The shallow end" type="number" data-mm step="50"></label>

@@ -73,7 +73,7 @@ def around(m, rooms, still, panorama, width, index):
         shots += [shot(HOUSE, *(f := view.house(m, building, ground, high))[:2], lens=24, shift=f[2]), shot(HOUSE, *(b := view.above(m, building, ground, high))[:2], lens=35, tilt=b[2], end='-from-above')]
     for q in m.outside.places:
         if rooms and q['name'] not in rooms: continue
-        at = [*q['spot'], ground + 1500]
+        at = [*q['spot'], ground + q.get('up', 0) + 1500]
         if still: shots.append(shot(q['name'], at, q['look'], lens=20, tilt=-.04))
         if panorama: shots.append(shot(q['name'], at, q['look'], lens=view.SENSOR/2, pano=True, height=width//2))
     return shots

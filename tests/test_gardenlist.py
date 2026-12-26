@@ -51,6 +51,12 @@ class GardenList(unittest.TestCase):
         fence, *gates = rows['fence']
         self.assertAlmostEqual(fence['length'], 4 * 26000 - 6600, delta=2); self.assertEqual([(q['width'], q['count']) for q in gates], [(1600, 1), (5000, 1)])
 
+    def test_walls_and_steps(self):
+        """The walls that hold raised ground by their height, without the building, the steps and the higher ground beside them."""
+        rows = gardenlist.rows(model.parse(copy.deepcopy(outside_shapes.LEVELS), SAMPLE))['stone']
+        self.assertEqual([(q['name'], q['height'], q['count']) for q in rows], [('Retaining wall', 600, None), ('Retaining wall', 450, None), ('Retaining wall', 150, None), ('4 steps up', 600, 1), ('3 steps up', 450, 1), ('Low wall', 1050, 1), ('Low wall', 1200, 1), ('Low wall', 500, 1)])
+        self.assertAlmostEqual(rows[0]['length'], 10000 + 2 * 3500 + 1000 - 2000, delta=20)      # its long side but for the steps, both ends, and what stands out beside the building
+
     def test_water(self):
         """A floor that falls from 1 to 2 m, with the water 100 mm under the edge."""
         q, = gardenlist.rows(self.garden(pools=[dict(at=[8000, 12000, 16000, 16000], depth=2000, shallow=1000)]))['pools']
@@ -74,14 +80,14 @@ class GardenList(unittest.TestCase):
             self.assertTrue((out / 'g-2.png').exists())
             with (out / 'g.csv').open(encoding='utf-8-sig', newline='') as f: rows = list(csv.DictReader(f))
             self.assertEqual(sum(int(q['number']) for q in rows if q['list'] == 'plants'), 30); self.assertEqual(rows[0]['name'], "'=1+1")
-            self.assertEqual({q['list'] for q in rows}, {'plants', 'lights', 'ground', 'fence', 'pools'})
+            self.assertEqual({q['list'] for q in rows}, {'plants', 'lights', 'ground', 'stone', 'fence', 'pools'})
             siteplan.write(self.m, out, 's'); words = [e.dxf.text for e in ezdxf.readfile(out / 's.dxf').modelspace().query('TEXT')]
             for mark, _, each in gardenlist.groups(self.m): self.assertEqual(words.count(mark), len(each), mark)
 
     def test_nothing_to_order(self):
         """A roof on a lawn has no schedule, and a plan without an outside neither. A pool on a terrace is listed with its floor."""
         with tempfile.TemporaryDirectory() as folder:
-            bare = self.garden(**dict.fromkeys(k for k in ('areas', 'pools', 'plants', 'lights', 'fence') if k in self.raw['outside']))
+            bare = self.garden(**dict.fromkeys(k for k in ('areas', 'steps', 'low_walls', 'pools', 'plants', 'lights', 'fence') if k in self.raw['outside']))
             self.assertIsNone(gardenlist.write(bare, Path(folder), 'g')); self.assertFalse(list(Path(folder).iterdir()))
         rows = gardenlist.rows(model.parse(copy.deepcopy(outside_shapes.TERRACE), SAMPLE))
         self.assertTrue(any(q['name'].startswith('Pool on ') for q in rows['pools']), rows['pools'])

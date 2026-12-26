@@ -1,5 +1,5 @@
 {
- "schema": 14,
+ "schema": 15,
  "known": {
   "arches": [
    "corners",
@@ -151,6 +151,7 @@
    "labels",
    "lifts",
    "lights",
+   "low_walls",
    "partitions",
    "plants",
    "pools",
@@ -159,6 +160,7 @@
    "services",
    "skylights",
    "stairs",
+   "steps",
    "wall_finishes",
    "walls",
    "windows"
@@ -549,9 +551,11 @@
    "at",
    "color",
    "id",
+   "level",
    "name",
    "shape",
-   "type"
+   "type",
+   "wall_color"
   ],
   "settings of outside dormer": [
    "at",
@@ -577,6 +581,13 @@
    "id",
    "type"
   ],
+  "settings of outside low_wall": [
+   "at",
+   "color",
+   "height",
+   "id",
+   "shape"
+  ],
   "settings of outside outside": [
    "areas",
    "drop",
@@ -584,12 +595,14 @@
    "ground",
    "ground_color",
    "lights",
+   "low_walls",
    "name",
    "planting",
    "plants",
    "plot",
    "pools",
    "roof",
+   "steps",
    "walls"
   ],
   "settings of outside plant": [
@@ -632,6 +645,12 @@
    "id",
    "length",
    "width"
+  ],
+  "settings of outside steps": [
+   "at",
+   "color",
+   "id",
+   "up"
   ],
   "settings of outside walls": [
    "color",

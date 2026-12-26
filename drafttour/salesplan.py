@@ -116,7 +116,12 @@ def garden(ax, m, p):
         color = tint(q['color'], .42); add(g, .3, fc=color, ec=tint(color, .2, '#55585a'), lw=.35)
         if q['type'] == 'decking': strokes(planks(g, x0, d0, 145, 1e6), .31, tint(color, .2, '#6b5a43'), .25)
         elif q['type'] in ('paving', 'concrete'): strokes(squares(g, x0, d0, 600 if q['type'] == 'paving' else 1500), .31, tint(color, .14, '#55585a'), .25)
-    for x, d, h, tone in o['flowers']: ax.add_patch(Circle((x, -d), h * .4, fc=('#d9688a', '#f0c04c', '#f4f0e6', '#8b6fc0', '#d8573f')[tone], ec='#6f8f52', lw=.5, zorder=.4))
+    for x, d, h, tone, *_ in o['flowers']: ax.add_patch(Circle((x, -d), h * .4, fc=('#d9688a', '#f0c04c', '#f4f0e6', '#8b6fc0', '#d8573f')[tone], ec='#6f8f52', lw=.5, zorder=.4))
+    stone = tint(WALL, .45)
+    for q in o.get('levels', []): add(siteplan.shape(q['polys']), .42, fc='none', ec=stone, lw=.9)      # the walls that hold raised ground
+    for q in p['steps']:
+        for _, g in q['treads']: add(g, .43, fc='#e9e3d7', ec=stone, lw=.4)
+    for q in o.get('low_walls', []): add(siteplan.shape(q['polys']), .72, fc=tint(q['color'], .2), ec=stone, lw=.4)
     for q, water, edge in p['pools']:
         if not edge.is_empty: add(edge, .5, fc='#f1ece2', ec=tint(WALL, .5), lw=.3)
         add(water, .6, fc=tint(q['color'], .35), ec=tint(q['color'], .25, '#205060'), lw=.5)

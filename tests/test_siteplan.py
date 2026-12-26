@@ -40,6 +40,12 @@ class SitePlan(unittest.TestCase):
         self.assertTrue({round(wide), round(deep)} <= sizes, sizes)
         self.assertFalse(list(msp.query('*[layer=="0"]')))
 
+    def test_levels(self):
+        """Raised ground with its height, steps with an arrow, and low walls."""
+        with tempfile.TemporaryDirectory() as folder:
+            siteplan.write(self.m, Path(folder), 'house'); msp = ezdxf.readfile(Path(folder) / 'house.dxf').modelspace()
+        self.assertLessEqual({'L-LEVEL', 'L-STEPS', 'L-WALL'}, {e.dxf.layer for e in msp}); self.assertLessEqual({'+450', '+150', '+300'}, {e.dxf.text for e in msp.query('TEXT')})
+
     def test_the_figures_add_up(self):
         for m in (self.m, self.terrace):
             (plot, whole), *parts = siteplan.figures(m)

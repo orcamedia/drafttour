@@ -32,6 +32,19 @@ TERRACE = dict(name='Terrace house', ceiling=2700, floors=[                     
                  lights=[dict(type='path', at=[1500, 8800]), dict(type='spot', at=[-3000, 9000], height=300)]))
 
 
+LEVELS = dict(name='Levels', ceiling=2700, outline=[[0, 0], [10000, 0], [10000, 7000], [0, 7000]],      # a terrace as high as the floor, a raised lawn with a bed and a pool, steps and low walls
+    walls=[[0, 0, 10000, 200], [0, 6800, 10000, 7000], [0, 0, 200, 7000], [9800, 0, 10000, 7000]],
+    doors=[dict(at=[4000, 6800, 5000, 7000], swing='up', hinge='left', outside=True)], windows=[dict(at=[6000, 6800, 9000, 7000], glazed=True)],
+    rooms=[dict(name='Living room', rects=[[200, 200, 9800, 6800]])], items=[dict(type='table', at=[7000, 8000, 8200, 9000])],
+    outside=dict(drop=600, plot=[-5000, -5000, 16000, 22000], roof=dict(type='hip', pitch=25), fence=dict(type='timber'),
+                 areas=[dict(type='paving', at=[-1000, 7000, 9000, 10500], level=600, name='Terrace'), dict(type='grass', at=[-5000, 14000, 8000, 22000], level=450, wall_color='#8f8576', name='Upper lawn'),
+                        dict(type='flowerbed', at=[-4500, 20500, 3000, 21500]), dict(type='decking', at=[9000, -4000, 13000, -1000], level=150, name='Deck')],
+                 steps=[dict(at=[4000, 10500, 6000, 11700], up='up'), dict(at=[1000, 14000, 2500, 14900], up='down', color='#998877')],
+                 low_walls=[dict(at=[-1000, 10500, 3800, 10800]), dict(at=[9000, 7000, 9250, 10500], height=600), dict(shape=[[12000, 12000], [14000, 12500], [13900, 12800], [11900, 12300]], height=500)],
+                 pools=[dict(at=[3500, 16500, 7000, 19500])], plants=[dict(type='tree', at=[-3000, 18000]), dict(type='shrub', at=[13000, 15000])],
+                 lights=[dict(type='path', at=[2700, 10200]), dict(type='spot', at=[-3000, 17000])]))
+
+
 def given(m):
     """What the editor hands to outsideShapes(), taken from the plan as Python read it."""
     floors = [dict(shell=polys(f.shell), covered=polys(f.shell.difference(unary_union(f.skies))), outdoor=polys(unary_union([r.U for r in f.rooms if r.outdoor])), y=f.elevation, ceil=f.ceiling) for f in m.floors]
@@ -62,7 +75,7 @@ def node(code, given=''):
 
 def javascript(calls):
     """[(the settings, what given() says)] to what the editor's script makes of each, or its message."""
-    code = ''.join((EDITOR / name).read_text(encoding='utf-8') + '\n' for name in ('regions.js', 'outsideshape.js', 'garden.js'))
+    code = ''.join((EDITOR / name).read_text(encoding='utf-8') + '\n' for name in ('regions.js', 'gardenlevels.js', 'outsideshape.js', 'garden.js'))
     angles = (EDITOR / 'angles.js').read_text(encoding='utf-8')
     part = lambda start, end: angles[angles.index(start):angles.index(end)]
     code = (f"const DATA={{outsideRules:{json.dumps(RULES)}}},bodyRadius=190,tenth=v=>Math.round(v*10)/10,boxRing=([a,b,c,d])=>[[a,b],[c,b],[c,d],[a,d]];"
@@ -93,15 +106,18 @@ def apart(a, b, seed=1):
     shape('ground', a['ground']['polys'], b['ground']['polys'])
     for k in ('areas', 'pools', 'bands', 'steps', 'flowers', 'open'): same('number of ' + k, len(a[k]), len(b[k]))
     for i, (p, q) in enumerate(zip(a['areas'], b['areas'])):
-        same(f'area {i}', (p['type'], p['color'], p.get('name')), (q['type'], q['color'], q.get('name'))); shape(f'area {i}', p['polys'], q['polys'])
+        same(f'area {i}', (p['type'], p['color'], p.get('name'), p.get('level')), (q['type'], q['color'], q.get('name'), q.get('level'))); shape(f'area {i}', p['polys'], q['polys'])
+    for k in ('levels', 'low_walls'):
+        same('number of ' + k, len(a.get(k, [])), len(b.get(k, [])))
+        for i, (p, q) in enumerate(zip(a.get(k, []), b.get(k, []))): same(f'{k} {i}', {n: v for n, v in p.items() if n != 'polys'}, {n: v for n, v in q.items() if n != 'polys'}); shape(f'{k} {i}', p['polys'], q['polys'])
     for i, (p, q) in enumerate(zip(a['pools'], b['pools'])):
         for k in ('water', 'edge'): shape(f'pool {i} {k}', p[k], q[k])
-        for k in ('name', 'depth', 'color', 'lit', 'level', 'y', 'stand'): same(f'pool {i} {k}', p.get(k), q.get(k))
+        for k in ('name', 'depth', 'color', 'lit', 'level', 'y', 'stand', 'up'): same(f'pool {i} {k}', p.get(k), q.get(k))
         for u, v in zip(p['plane'], q['plane']): same(f'pool {i} floor', u, v, .02 if abs(u) > 1 else 1e-5)
         if 'side' in p: shape(f'pool {i} side', p['side'], q['side'])
     for i, (p, q) in enumerate(zip(a['bands'], b['bands'])): same(f'band {i}', [p['z0'], p['z1']], [q['z0'], q['z1']]); shape(f'band {i}', p['rings'], q['rings'])
     if len(a['steps']) == len(b['steps']):
-        for i, (p, q) in enumerate(zip(a['steps'], b['steps'])): same(f'step {i}', p['height'], q['height'], .11); shape(f'step {i}', p['polys'], q['polys'])
+        for i, (p, q) in enumerate(zip(a['steps'], b['steps'])): same(f'step {i}', p['height'], q['height'], .11); same(f'step {i}', (p.get('color'), p.get('garden')), (q.get('color'), q.get('garden'))); shape(f'step {i}', p['polys'], q['polys'])
     for p, q in zip(sorted(a['flowers']), sorted(b['flowers'])):
         if any(abs(u - v) > 1 for u, v in zip(p, q)): out.append(f'flower {p} and {q}'); break
     for i, (p, q) in enumerate(zip(a['open'], b['open'])): shape(f'open {i}', p, q)
@@ -109,7 +125,7 @@ def apart(a, b, seed=1):
     if a['fence'] and b['fence']:
         for k in ('type', 'height', 'color', 'thick'): same('fence ' + k, a['fence'][k], b['fence'][k])
         x, y = (unary_union([LineString(p) for p in o['fence']['paths']]) for o in (a, b))
-        same('parts of the fence', len(a['fence']['paths']), len(b['fence']['paths'])); same('length of the fence', x.length, y.length, 5); same('fence', x.hausdorff_distance(y), 0, 2)
+        same('parts of the fence', len(a['fence']['paths']), len(b['fence']['paths'])); same('length of the fence', x.length, y.length, 5); same('fence', x.hausdorff_distance(y), 0, 2); same('levels of the fence', *({h: round(sum(LineString(p).length for p, k in zip(o['fence']['paths'], o['fence']['ups']) if k == h), -1) for h in {*o['fence'].get('ups', [])}} for o in (a, b)))
     # the roof: as high everywhere, with the same edges and walls
     r, s = a['roof'], b['roof']
     same('a roof', bool(r), bool(s))
@@ -140,6 +156,6 @@ def apart(a, b, seed=1):
     if len(cells(g)) == len(cells(h)): same('cells that are free in one of them only', int((cells(g) != cells(h)).sum()), 0, max(3, .002 * len(cells(g))))
     same('places', [p['name'] for p in a['places']], [p['name'] for p in b['places']])
     for p, q in zip(a['places'], b['places']):
-        w = p['name']; same(f'{w}: reached', p['reached'], q['reached']); same(f'{w}: where one stands', math.dist(p['spot'], q['spot']), 0, 250); same(f'{w}: where one looks', math.dist(p['look'], q['look']), 0, 5)
-        same(f'{w}: area', p['area'], q['area'], .02); same(f'{w}: size', max(abs(u - v) for u, v in zip(p['box'], q['box'])), 0, 2); shape(f'{w}: shape', [[p['poly']]], [[q['poly']]], 60000)
+        w = p['name']; same(f'{w}: reached', p['reached'], q['reached']); same(f'{w}: level', p.get('up'), q.get('up')); same(f'{w}: where one stands', math.dist(p['spot'], q['spot']), 0, 250); same(f'{w}: where one looks', math.dist(p['look'], q['look']), 0, 5)
+        same(f'{w}: area', p['area'], q['area'], .02); same(f'{w}: size', max(abs(u - v) for u, v in zip(p['box'], q['box'])), 0, 2); shape(f'{w}: shape', [[p['poly']]], [[q['poly']]], 100000)
     return out

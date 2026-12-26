@@ -7,7 +7,7 @@ const reviewStore=()=>'drafttour.comments.'+all.name;
 // The middle of the rectangle around an object, from its settings alone, as drafttour/ids.py works it out for the review page
 function middleOf(key,o){
   if(['columns','plants','lights'].includes(key)) return (Array.isArray(o)?o:o.at).slice(0,2).map(tenth);
-  const at=Array.isArray(o)?o:o.line||o.at, points=key==='rooms'||['pools','areas'].includes(key)&&!at?o.shape||o.rects.flatMap(q=>[q.slice(0,2),q.slice(2)]):o.path||[at.slice(0,2),at.slice(-2)];
+  const at=Array.isArray(o)?o:o.line||o.at, points=key==='rooms'||['pools','areas','low_walls'].includes(key)&&!at?o.shape||o.rects.flatMap(q=>[q.slice(0,2),q.slice(2)]):o.path||[at.slice(0,2),at.slice(-2)];
   return [0,1].map(k=>tenth((Math.min(...points.map(p=>p[k]))+Math.max(...points.map(p=>p[k])))/2));
 }
 // Where an object stands on the plan, as rings
@@ -21,7 +21,7 @@ function thingRings(key,o){
   }
   if(key==='pools') return [poolRing(o)];
   if(key==='columns') return [box(columnBox(o))];
-  if(key==='areas'&&o.shape) return [o.shape];
+  if(['areas','low_walls'].includes(key)&&o.shape) return [o.shape];
   if(key==='plants'){const [x,y]=o.at, r=(o.height??DATA.outsideRules.plants[o.type][1])*DATA.outsideRules.spread[o.type];return [box([x-r,y-r,x+r,y+r])];}
   if(key==='lights'){const [x,y]=o.at;return [box([x-150,y-150,x+150,y+150])];}
   if(key==='railings') return (o.path?o.path.slice(1).map((q,i)=>[o.path[i],q]):[[o.line.slice(0,2),o.line.slice(2)]]).map(p=>strip(p,RAIL.width[o.type||'glass'],RAIL.width[o.type||'glass']/2));
