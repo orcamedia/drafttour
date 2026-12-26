@@ -8,7 +8,7 @@ from pathlib import Path
 from PIL import ImageDraw, ImageOps
 from shapely.geometry import LineString, box
 from shapely.ops import unary_union
-from . import brand, curtains, curves, ids, lifts, model, models, openings, outside, railings, stairs, symbols, wall_finishes
+from . import brand, curtains, curves, ids, lifts, model, models, openings, outside, photofinish, railings, stairs, symbols, wall_finishes
 from .model import LIGHT_DEFAULTS, ft_in, polys, shape_of
 from .symbols import svg
 
@@ -198,10 +198,12 @@ def write(m, out, light=None, review=False):
                  BRAND=brand.header(m), DISCLAIMER=brand.note(m), NOTES='\n'.join(f'<li>{html.escape(n)}</li>' for n in notes))
     for k, v in words.items():
         page = page.replace('{{' + k + '}}', v)
-    plan = json.dumps(whole(m), separators=(',', ':'))
+    said = whole(m)
+    plan, shown = json.dumps(said, separators=(',', ':')), photofinish.pictures(photofinish.used(said['floors']))
     shapes = models.script(models.used(m.floors))
     version = hashlib.sha256(json.dumps([plan, words, shapes]).encode()).hexdigest()[:12]   # an approval belongs to exactly this plan, with its notes, the firm's name and the models
-    code = {'plan-data.js': f'const PLAN={plan};const REVIEW=' + (json.dumps(dict(version=version, **things(m))) if review else 'null') + ';' + (f'const GROUND={json.dumps(ground(grounds(m.outside.data)))};' if getattr(m, 'outside', None) else ''),
+    code = {'plan-data.js': f'const PLAN={plan};const REVIEW=' + (json.dumps(dict(version=version, **things(m))) if review else 'null') + ';' + (f'const GROUND={json.dumps(ground(grounds(m.outside.data)))};' if getattr(m, 'outside', None) else '')
+                            + (f'const PHOTOS={json.dumps(shown)};' if shown else ''),
             'light.js': light if light else 'const LIGHT=null;',
             'models.js': 'const MODELS=' + shapes + ';',
             **viewer_scripts()}

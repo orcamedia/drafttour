@@ -1,4 +1,5 @@
 // A finish belongs to one surface type on the current level. The floor of a room can have one of its own.
+addFinishPhotos(DATA.photos);
 const finishTargets={floor:'targetFloor',wall:'targetWalls',ceil:'targetCeiling'};
 let materialsOpen=false,surface='floor',floorRoom='',dragFinish=null,finishGesture=null;
 function presetFinish(kind){
@@ -65,7 +66,7 @@ function applyFinish(key,s,gesture=null){
     for(const mesh of scene.children){
       const m=mesh.material;
       if(m?.userData.surface!==key||(m.userData.room||'')!==(room?String(room.name):'')) continue;
-      m.color.set(s.color);
+      finishColour(m.color,s);
       if(m.map){
         m.map.rotation=s.rotation*Math.PI/180;
         finishRepeat(m.map,s.scale);
@@ -195,6 +196,18 @@ function sampleCard({name,s,id}){
     const image=new Image();
     image.onload=()=>paintSample(image,image.naturalWidth,image.naturalHeight);
     image.src=s.image;
+  }else if(finishPhotos[kind]){                            // as light as the tour shows it: the picture alone is darker, by gain
+    const image=new Image(),light=new THREE.Color();
+    image.onload=()=>{
+      paintSample(image,image.naturalWidth,image.naturalHeight);
+      const all=g.getImageData(0,0,128,96),gain=finishPhotos[kind].gain;
+      for(let i=0;i<all.data.length;i+=4){
+        light.setRGB(all.data[i]/255,all.data[i+1]/255,all.data[i+2]/255,THREE.SRGBColorSpace).multiplyScalar(gain);
+        const lit=light.getHex(THREE.SRGBColorSpace);all.data.set([lit>>16,lit>>8&255,lit&255],i);
+      }
+      g.putImageData(all,0,0);
+    };
+    image.src=finishPhotos[kind].map;
   }else if(kind!=='paint')paintSample(finishPattern(kind),512,512);
   card.append(sample,name);
   card.draggable=true;

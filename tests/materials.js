@@ -32,6 +32,22 @@
   $('sampleDialog').showModal=()=>{};$('sampleDialog').close=()=>{};
   const file=name=>({name,type:'image/png',size:100});
   let textureIndex=0;
+  // the finishes from photos: a swatch each, and a plan carries only the photos that it shows
+  assert.ok(Object.keys(DATA.photos).length===12&&Object.keys(DATA.photos).every(kind=>finishPresets[kind]));
+  assert.deepEqual(presetFinish('herringbone'),{kind:'herringbone',color:DATA.photos.herringbone.color,scale:3.4,rotation:0});
+  assert.deepEqual(photosOf(tourData().floors),{});
+  const kept=structuredClone(plan.finishes), keptRoom=structuredClone(plan.rooms[0].floor);
+  plan.finishes={...plan.finishes,wall:presetFinish('limewash')};plan.rooms[0].floor=presetFinish('terrazzo');
+  plan.wall_finishes=[...(plan.wall_finishes||[]),{room:plan.rooms[0].name,kind:'walnut_veneer'}];
+  assert.deepEqual(Object.keys(photosOf(tourData().floors)).sort(),['limewash','terrazzo','walnut_veneer']);
+  assert.equal(tourData().floors[0].wallFinishes.at(-1).finish.rotation,90);
+  assert.ok(offlineTour().includes('const PHOTOS={'));
+  const tint=finishColour(new THREE.Color(),{kind:'terrazzo',color:'#ffffff'});
+  assert.ok(Math.abs(tint.r-DATA.photos.terrazzo.gain)<1e-6);
+  plan.wall_finishes.pop();if(!plan.wall_finishes.length) delete plan.wall_finishes;
+  if(kept) plan.finishes=kept;else delete plan.finishes;
+  if(keptRoom===undefined) delete plan.rooms[0].floor;else plan.rooms[0].floor=keptRoom;
+  assert.ok(!offlineTour().includes('const PHOTOS='));
   materialsOpen=true;canvas.hidden=true;
   await loadMaterials();
   await uploadTextures([file('Oak.png')]);

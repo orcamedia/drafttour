@@ -19,7 +19,7 @@ from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 from shapely.prepared import prep
 
-from . import brand, curtains, lifts, openings, railings, schedule, siteplan, stairs, symbols
+from . import brand, curtains, lifts, openings, photofinish, railings, schedule, siteplan, stairs, symbols
 
 SQFT = 10.7639
 SCALES = [20, 25, 40, 50, 60, 75, 100, 125, 150, 200, 250, 300, 400, 500]
@@ -223,7 +223,7 @@ def floors_of(f):
     for r in f.rooms:
         given = r.finish or f.finishes.get('floor') or {}  # a room's own finish goes first
         if r.outdoor and not r.finish: out.append((r.U, 'deck', tint(tile, .28)))
-        elif given: out.append((r.U, {'wood': 'wood', 'tile': 'tile', 'marble': 'tile'}.get(given.get('kind'), 'plain'), tint(given['color'], .5)))      # as in the tour, a finish for the whole floor covers its tiled rooms too
+        elif given: out.append((r.U, {'wood': 'wood', 'tile': 'tile', 'marble': 'tile'}.get(photofinish.family(given.get('kind')), 'plain'), tint(given['color'], .5)))      # as in the tour, a finish for the whole floor covers its tiled rooms too
         elif r.tile: out.append((r.U, 'tile', tint(tile, .68)))
         else: out.append((r.U, 'wood', tint(wood, .55)))
     return out

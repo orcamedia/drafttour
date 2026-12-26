@@ -1,6 +1,7 @@
 // The finished model as one GLB file, binary glTF 2.0, which Blender, SketchUp and most 3D programs open. In metres with Y up, as the tour.
 // build.py --glb runs it in Node (glb/export.js), the editor runs it in the page. plan: { name, floors, models }, the floors as the tour has them.
 // kit: build (scene.js) and ownItems, buildThings, roomFloors (things.js). Returns { pictures, pack }. pack(files) gives the bytes of the file. files has
+// plan.photos: the photo finishes that the plan shows, as photofinish.py gives them. files has
 // for each of pictures its { mime, bytes }, or nothing when it is added later. A picture is { src }, a data URL, with gain how much more red, green and blue
 // light it gives (a glTF file has no colour brighter than its picture), or { pattern, color }:
 // one repeat of a finish in its colour. Each level is an object with Walls, Glass, Floor, Ceiling and Furniture in it, and every piece of
@@ -41,11 +42,11 @@ function tourGlb(T, plan, kit) {
     if (n === 'glass') out = [material({ name: 'glass', pbrMetallicRoughness: { baseColorFactor: [...linear('#edf8ff'), .22], roughnessFactor: .05, metallicFactor: 0 }, alphaMode: 'BLEND', doubleSided: true })];
     else if (n === 'lamp') out = [material({ name: 'lamp', pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], roughnessFactor: .75, metallicFactor: 0 }, emissiveFactor: linear('#fff1d9'), doubleSided: true })];
     else if (!s) out = [material({ name: called(n, floor), pbrMetallicRoughness: { baseColorFactor: [...linear(d.c), d.clear || 1], roughnessFactor: d.r ?? .95, metallicFactor: d.m || 0 }, ...(d.clear && { alphaMode: 'BLEND' }), ...((d.two || d.clear) && { doubleSided: true }) })];
-    else { const pbr = { baseColorFactor: [...linear(s.color), 1], roughnessFactor: ROUGH[s.kind] ?? .75, metallicFactor: 0 }, plain = s.kind === 'paint' || s.kind === 'custom' && !s.image;
+    else { const pbr = { baseColorFactor: [...linear(s.color), 1], roughnessFactor: ROUGH[s.kind] ?? .75, metallicFactor: 0 }, plain = s.kind === 'paint' || s.kind === 'custom' && !s.image, photo = plan.photos?.[s.kind];
       if (plain) out = [material({ name: called(n, floor), pbrMetallicRoughness: pbr })];
       else { const own = s.kind === 'custom', wide = s.scale || 1, high = wide / (own ? shape(s.image) : 1), t = (s.rotation || 0) * Math.PI / 180, c = Math.cos(t), sn = Math.sin(t);
-        if (own) pbr.baseColorTexture = texture({ src: s.image }); else { pbr.baseColorTexture = texture({ pattern: s.kind, color: '#' + new T.Color(s.color).getHexString() }); pbr.baseColorFactor = [1, 1, 1, 1]; }
-        out = [material({ name: called(n, floor), pbrMetallicRoughness: pbr }), (u, v) => [(c * u + sn * v) / wide, 1 - (c * v - sn * u) / high]]; } }
+        if (own) pbr.baseColorTexture = texture({ src: s.image }); else if (photo) { pbr.baseColorTexture = texture({ src: photo.map, gain: linear(s.color).map(v => +(v * photo.gain).toFixed(4)) }); pbr.baseColorFactor = [1, 1, 1, 1]; pbr.roughnessFactor = photo.rough; } else { pbr.baseColorTexture = texture({ pattern: s.kind, color: '#' + new T.Color(s.color).getHexString() }); pbr.baseColorFactor = [1, 1, 1, 1]; }
+        out = [material({ name: called(n, floor), pbrMetallicRoughness: pbr, ...(photo?.bumps && { normalTexture: texture({ src: photo.bumps }) }) }), (u, v) => [(c * u + sn * v) / wide, 1 - (c * v - sn * u) / high]]; } }
     known.set(n, out); return out; }; };
   // a piece of a model of the library: its own colour and pictures. plain: the name of a model without the colours that a kitchen gives it
   const plain = look => look.replace(/^wood /, '').split(' ')[0].replace(/_/g, ' ');

@@ -5,7 +5,7 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.figure import Figure
 from matplotlib.patches import Rectangle
-from . import brand, railings, wall_finishes
+from . import brand, photofinish, railings, wall_finishes
 from .model import ft_in
 
 SQFT = 10.7639
@@ -25,7 +25,7 @@ def rows(m):
                 across, down, aa, da = r.box[0], r.box[1], True, True
             # as in the tour: a room's own finish, then that of the whole floor, which also covers the tiled rooms
             kind = str((r.finish or f.finishes.get('floor') or {}).get('kind') or '')
-            finish = kind.title() or ('Tile' if r.tile else '—')
+            finish = photofinish.KINDS[kind]['name'] if kind in photofinish.KINDS else kind.title() or ('Tile' if r.tile else '—')
             if r.railing: finish = (finish + ' · ' if finish != '—' else '') + railings.WORDS[r.railing[0]]      # what guards a balcony
             out.append(dict(floor=f.title if many else '', room=r.name, across=across, down=down, across_approx=aa, down_approx=da, outdoor=r.outdoor,
                             area=r.area, finish=finish, ceiling='sky' if r.sky else r.heights if r.heights[0] != r.heights[1] else r.heights[0]))

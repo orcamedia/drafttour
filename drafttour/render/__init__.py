@@ -20,7 +20,7 @@ import numpy as np
 from PIL import Image
 from shapely.geometry import Polygon
 
-from .. import bake, jobs, models, web
+from .. import bake, jobs, models, photofinish, web
 from ..model import LIGHT_DEFAULTS
 from . import cycles, looks, view
 
@@ -139,6 +139,10 @@ def surfaces(folder, m):
             else:
                 kind, rgb = 'plain', np.ones(3)
         repeat, relief, rough, sheen, wander = looks.spec(kind)
+        if photo := photofinish.pictures([kind]).get(kind):     # its colour is taken as light, not as rgb ** 2.2, so that its average comes out right
+            light = np.where(rgb <= .04045, rgb / 12.92, ((rgb + .055) / 1.055) ** 2.4) * photo['gain']
+            material |= dict(image=photo['map'], r=photo['rough'], gain=[float(c) for c in light], **({'normal': photo['bumps']} if 'bumps' in photo else {}))
+            repeat, sheen, wander = photo['size'], photofinish.KINDS[kind]['sheen'], .02
         angle = math.radians(material.get('rotation', 0))
         materials.append(dict(
             color=material.get('gain') or [float(c) for c in rgb**2.2], rough=material.get('r', rough), metal=material.get('m', 0), holes=material.get('holes', 0),
