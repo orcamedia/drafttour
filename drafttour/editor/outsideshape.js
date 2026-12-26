@@ -177,7 +177,7 @@ function roofShape(given,shell,covered,base){
 function poolShape(p){                                              // the basin, as pool() in outside.py
   const ring=poolRing(p), depth=poolDepth(p), shallow=p.shallow??depth, [x,d]=OUTWAY[outsideDeep(p)], reach=ring.map(q=>x*q[0]+d*q[1]), low=Math.min(...reach), k=(depth-shallow)/(Math.max(...reach)-low);
   const wide=p.edge??300, water=[[leftTurning(ring)]], rim=wide?growRegion(water,wide,(p.form||'rectangle')!=='rectangle'):water;
-  return {water,rim,data:{water:regionRound(water),plane:[+(-shallow+k*low).toFixed(2),+(-k*x).toFixed(7),+(-k*d).toFixed(7)],depth:[shallow,depth],color:p.color||'#4fb6c9',edge:wide?regionRound(cutRegion(rim,[water])):[]}};
+  return {water,rim,data:{water:regionRound(water),plane:[+(-shallow+k*low).toFixed(2),+(-k*x).toFixed(7),+(-k*d).toFixed(7)],depth:[shallow,depth],color:p.color||'#4fb6c9',...(p.light&&{lit:true}),edge:wide?regionRound(cutRegion(rim,[water])):[]}};
 }
 // Everything around the building. Without a ground there is no steps, grid or place. floors: of each, from below, { shell, covered, outdoor: regions, y, ceil }. ground: { doors: [{ ring, outside, v, turn, wide }], blocks: [box or ring], start }
 function outsideShapes(o,floors,ground){
@@ -212,6 +212,7 @@ function outsideShapes(o,floors,ground){
     for(const p of kept) p.slice(1).forEach((b,i)=>{const a=p[i], l=Math.hypot(b[0]-a[0],b[1]-a[1]), n=[-(b[1]-a[1])/l*(thick/2+10),(b[0]-a[0])/l*(thick/2+10)];stuck.push({ring:[[a[0]+n[0],a[1]+n[1]],[b[0]+n[0],b[1]+n[1]],[b[0]-n[0],b[1]-n[1]],[a[0]-n[0],a[1]-n[1]]]});});
   }
   const plants=(o.plants||[]).map(q=>{const [,usual,r]=rules.plants[q.type], h=q.height??usual;stuck.push({spot:q.at,r:r*(q.type==='shrub'?h/usual:1)});return {type:q.type,x:q.at[0],d:q.at[1],h};});
+  const lights=(o.lights||[]).map(q=>{const [,usual,r]=rules.lights[q.type];stuck.push({spot:q.at,r});return {type:q.type,x:q.at[0],d:q.at[1],h:q.height??usual};});
 
   const steps=[], n=Math.ceil(drop/200)-1;                         // in front of an outer door when the ground lies lower than one can step
   for(const k of n>0&&ground?ground.doors:[]){
@@ -247,7 +248,7 @@ function outsideShapes(o,floors,ground){
   const bands=drop?[{z0:-drop,z1:0,rings:regionRound(building)}]:[];
   floors.slice(1).forEach((high,i)=>{const low=floors[i];bands.push({z0:low.y+low.ceil,z1:high.y,rings:regionRound(joinRegions([low.covered,high.shell]))});});
   return {name:String(name),drop,plot:regionRound(plot)[0][0],bounds:[pa,pb,pc,pd].map(Math.round),ground:{type:base,color:o.ground_color||rules.grounds[base][1],polys:regionRound(cutRegion(plot,[building,...wet,...areas.map(q=>q.shape)]))},
-    areas:laid,pools:[...pools.map(p=>p.data),...raised],roof,walls:o.walls?{kind:'paint',scale:1,rotation:0,...o.walls}:null,bands,steps,fence,plants,planting:o.planting||'simple',flowers:bedFlowers(bed),open:floors.map(f=>regionRound(f.outdoor)),grid,places,top:Math.max(...floors.map(f=>f.y+f.ceil))};
+    areas:laid,pools:[...pools.map(p=>p.data),...raised],roof,walls:o.walls?{kind:'paint',scale:1,rotation:0,...o.walls}:null,bands,steps,fence,plants,planting:o.planting||'simple',lights,flowers:bedFlowers(bed),open:floors.map(f=>regionRound(f.outdoor)),grid,places,top:Math.max(...floors.map(f=>f.y+f.ceil))};
 }
 function edgePoint(ring,p){                                         // the nearest point of a ring
   let best=null, far=Infinity;

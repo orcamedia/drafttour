@@ -1,5 +1,5 @@
 {
- "schema": 14,
+ "schema": 15,
  "known": {
   "arches": [
    "corners",
@@ -157,6 +157,7 @@
    "items",
    "labels",
    "lifts",
+   "lights",
    "partitions",
    "plants",
    "pools",
@@ -317,6 +318,10 @@
    "gravel",
    "paving",
    "sand"
+  ],
+  "outside lights": [
+   "path",
+   "spot"
   ],
   "outside plants": [
    "palm",
@@ -575,12 +580,19 @@
    "id",
    "width"
   ],
+  "settings of outside light": [
+   "at",
+   "height",
+   "id",
+   "type"
+  ],
   "settings of outside outside": [
    "areas",
    "drop",
    "fence",
    "ground",
    "ground_color",
+   "lights",
    "name",
    "planting",
    "plants",
@@ -604,6 +616,7 @@
    "floor",
    "form",
    "id",
+   "light",
    "name",
    "shallow",
    "shape",

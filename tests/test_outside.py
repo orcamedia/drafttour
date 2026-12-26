@@ -118,6 +118,19 @@ class Outside(unittest.TestCase):
             h, x, d = load(pools=[dict(at=[8000, 12000, 12000, 15000], depth=2000, shallow=1000, deep=deep)]).outside.data['pools'][0]['plane']
             for p, z in zip(points, (-1000, -2000)): self.assertAlmostEqual(h + x * p[0] + d * p[1], z, delta=1, msg=deep)
 
+    def test_lights(self):
+        """Their glow is drawn into two pictures of the plot, where the building throws a shadow, and an unlit garden has none."""
+        data = load().outside.data; self.assertEqual([q['h'] for q in data['lights'] if q['type'] == 'path'][0], 700); self.assertTrue(data['pools'][0]['lit'])
+        js = """const T=require('./drafttour/vendor/three.min.js');Object.assign(global,require('./drafttour/viewer/plants.js'));const log=[],pen=()=>new Proxy({},{get:(_,k)=>k==='createRadialGradient'?()=>({addColorStop(){}}):k==='canvas'?{}:(...a)=>log.push(k),set:()=>true});
+          global.document={createElement:()=>{const g=pen();return {getContext:()=>g};}};
+          const {buildOutside,gardenGlow}=require('./drafttour/viewer/outside.js'),O=JSON.parse(require('fs').readFileSync(0,'utf8')),off={...O,lights:[],pools:O.pools.map(p=>({...p,lit:undefined}))},geo=new T.BoxGeometry(1,1,1);
+          const glow=gardenGlow(T,O,[[0,0],[1000,0],[1000,1000]]),drawn=log.filter(k=>k==='drawImage').length;glow.lay(geo);const uv=[...geo.attributes.uv1.array];
+          const lamps=o=>buildOutside(T,o).parts.filter(p=>p.name==='Lights');
+          console.log(JSON.stringify({none:gardenGlow(T,off,null),drawn,inside:uv.every(v=>v>=0&&v<=1),of:['ground_grass','pool0','outerwall'].map(m=>!!glow.of('x',m)),plants:glow.of('Plants','leaves')!==glow.of('x','ground_grass'),lamps:[lamps(O).length,lamps(off).length],odd:lamps(O).some(p=>[...p.geo.attributes.position.array].some(v=>!isFinite(v)))}));"""
+        got = outside_shapes.node(js.replace("'./drafttour", f"'{ROOT.as_posix()}/drafttour"), json.dumps(data))
+        paths, spots = (sum(q['type'] == t for q in data['lights']) for t in ('path', 'spot'))
+        self.assertEqual(got, dict(none=None, drawn=2 * paths + 2 * spots, inside=True, of=[True, True, False], plants=True, lamps=[2, 0], odd=False))
+
     def test_what_is_wrong(self):
         self.wrong('unknown setting "rof"', rof='hip')
         self.wrong('roof: type must be one of', roof=dict(type='dome'))
@@ -126,6 +139,10 @@ class Outside(unittest.TestCase):
         self.wrong('over the edge of the plot', pools=[dict(at=[15000, 15000, 25000, 18000])])
         self.wrong('stands in a pool', plants=[dict(type='tree', at=[11000, 14500])])
         self.wrong('stands in the building', plants=[dict(type='tree', at=[2000, 2000])])
+        self.wrong('garden light 1: it stands in the building', lights=[dict(type='path', at=[2000, 2000])])
+        self.wrong('Give the pool light: true', lights=[dict(type='spot', at=[11000, 14500])])
+        self.wrong('light must be true or false', pools=[dict(at=[8000, 12000, 12000, 15000], light='blue')])
+        self.wrong('type must be one of path, spot', lights=[dict(type='lantern', at=[-1000, 2000])])
         self.wrong('more than a metre from the edge', fence=dict(type='wall', gates=[dict(at=[0, 0])]))
         self.wrong('go around the building', plot=[1000, 0, 20000, 20000])
         self.wrong('waist is for the form kidney', pools=[dict(at=[8000, 12000, 12000, 15000], waist='up')])

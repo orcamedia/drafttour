@@ -62,7 +62,7 @@ function buildOutside(T, O, lush = false) {
   O.areas.forEach(a => { const lift = { paving: .02, concrete: .02, decking: .06, flowerbed: .04 }[a.type] || .008; sheet('Ground', cover(a.type, a.color), a.polys, null, G + lift, 1); round('Ground', cover(a.type, a.color), a.polys, G, G + lift); });
 
   // ---------- pools: the basin, water in it and stone around it
-  O.pools.forEach((p, i) => { const own = p.y !== undefined, G = own ? M(p.y) : -M(O.drop), Pools = own ? 'Pool on floor ' + (p.level + 1) : 'Pools', inside = 'pool' + i, [h, x, d] = p.plane, floor = ([a, b]) => G + M(h + x * a + d * b), wet = 'water' + i; mats[inside] = { c: '#' + new T.Color(p.color).lerp(new T.Color('#ffffff'), .12).getHexString(), r: .35, t: 'pooltile', under: G - .1 }; mats[wet] = { ...mats.water, waves: 1, c: '#' + new T.Color(p.color).multiplyScalar(.62).getHexString() };
+  O.pools.forEach((p, i) => { const own = p.y !== undefined, G = own ? M(p.y) : -M(O.drop), Pools = own ? 'Pool on floor ' + (p.level + 1) : 'Pools', inside = 'pool' + i, [h, x, d] = p.plane, floor = ([a, b]) => G + M(h + x * a + d * b), wet = 'water' + i; mats[inside] = { c: '#' + new T.Color(p.color).lerp(new T.Color('#ffffff'), .12).getHexString(), r: .35, t: 'pooltile', under: G - .1, ...(p.lit && { lit: 1 }) }; mats[wet] = { ...mats.water, waves: 1, c: '#' + new T.Color(p.color).multiplyScalar(.62).getHexString() };
     sheet(Pools, inside, p.water, p.plane, G, 1); round(Pools, inside, p.water, floor, G + .03, -1); if (own) { round(Pools, 'coping', p.side, M(p.stand), G + .03); levels.set(Pools, p.level); }
     sheet(Pools, wet, p.water, null, G - .1, 1); if (p.edge.length) { sheet(Pools, 'coping', p.edge, null, G + .03, 1); if (!own) round(Pools, 'coping', p.edge, G - .02, G + .03); } });
 
@@ -81,6 +81,13 @@ function buildOutside(T, O, lush = false) {
       const posts = Math.max(1, Math.round(l / 2)); for (let k = 0; k <= posts; k++) at(l * k / posts, 0, t * 1.4, h + .04, t * 1.4);
       if (F.type === 'timber') { const n = Math.max(2, Math.floor((h - .06) / .14)); for (let k = 0; k < n; k++) at(l / 2, .06 + k * (h - .06) / n, l, (h - .06) / n - .018, .022); }
       else { for (const y of [.12, h - .06]) at(l / 2, y, l, .04, .03); const n = Math.floor(l / gap); for (let k = 1; k < n; k++) at(l * k / n, .12, .016, h - .12, .016); } }); }
+
+  // ---------- lights: a post with a shade, or a small lamp on a spike that leans to the plant it lights
+  if (O.lights?.length) { mats.lightbody = { c: '#2b2a28', r: .5 }; mats.bulb = { c: '#ffe2b0', r: .6, glow: 1 };
+    for (const q of O.lights) { const x = M(q.x), z = M(q.d), h = M(q.h), at = (mat, r0, r1, l, y, m = new T.Matrix4()) => put('Lights', mat, new T.CylinderGeometry(r1, r0, l, 14), new T.Matrix4().makeTranslation(x, G + y, z).multiply(m));
+      if (q.type === 'path') { at('lightbody', .024, .024, h - .05, (h - .05) / 2); at('bulb', .038, .055, .05, h - .075); at('lightbody', .11, .085, .03, h - .015); continue; }
+      const p = lightAim(O, q), way = p ? new T.Vector3(M(p.x - q.x), M(p.h) * .55, M(p.d - q.d)).normalize() : new T.Vector3(0, 1, 0), lean = new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), way));
+      at('lightbody', .008, .012, h * .6, h * .3); at('lightbody', .035, .05, h * .5, h * .62, lean); at('bulb', .042, .042, .012, h * .62, lean.clone().multiply(new T.Matrix4().makeTranslation(0, h * .25, 0))); } }
 
   // ---------- plants
   if (lush) { Object.assign(mats, plantLooks); growPlants(T, O, G, lot); }
@@ -115,6 +122,28 @@ function groundPattern(T, kind, sharp) {
   else if (kind === 'pooltile') { const k = 24, w = n / k; for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) { const v = rnd(); g.fillStyle = v < .5 ? `rgba(0,45,75,${v * .5})` : `rgba(255,255,255,${(v - .5) * .8})`; g.fillRect(i * w, j * w, w, w); } g.strokeStyle = 'rgba(250,250,245,.75)'; g.lineWidth = 2; for (let i = 0; i < k; i++) { g.strokeRect(i * w, -4, w, n + 8); g.strokeRect(-4, i * w, n + 8, w); } }
   else dots(kind === 'gravel' ? 9000 : kind === 'flowerbed' ? 14000 : 22000, kind === 'gravel' ? 9 : kind === 'flowerbed' ? 5 : 2, kind === 'gravel' ? .4 : .22, kind === 'gravel' ? .4 : .14);
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / size, 1 / size); t.anisotropy = sharp; return t;
+}
+// The plant that a spotlight shines at: the nearest within a few metres, a tree before a shrub. None: it shines straight up
+const lightAim = (O, q) => O.plants.map(p => [Math.hypot(p.x - q.x, p.d - q.d) * (p.type === 'shrub' ? 2 : 1), p]).filter(([far, p]) => far < 1500 + p.h * .4).sort((a, b) => a[0] - b[0])[0]?.[1];
+// The light that the lamps of the garden throw at night, as two pictures of the plot seen from above: on the ground, and on the plants. They are laid
+// over everything out there as a light map, so any number of lamps costs the same, on a phone too. shell: the outline of the building, which casts a
+// shadow. dim: how bright it is without lamps, for materials that take no light of their own. Nothing for a garden without lamps
+function gardenGlow(T, O, shell, dim = 0) {
+  if (!O.lights?.length && !O.pools.some(p => p.lit && p.y === undefined)) return null;
+  const [a, b, c, d] = O.bounds, wide = Math.max(c - a, d - b), n = wide > 40000 ? 2048 : 1024, k = n / wide, canvas = () => { const e = document.createElement('canvas'); e.width = e.height = n; const g = e.getContext('2d'); g.fillStyle = '#' + new T.Color(dim, dim, dim * 1.2).getHexString(); g.fillRect(0, 0, n, n); g.globalCompositeOperation = 'lighter'; return g; };
+  const low = canvas(), high = canvas(), one = document.createElement('canvas'), g = one.getContext('2d');
+  const shine = (to, x, y, r, tint, force, shade) => { const s = one.width = one.height = Math.max(8, Math.ceil(r * 2 * k)), q = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); for (let i = 0; i <= 12; i++) { const t = i / 12, v = force * (1 - t * t) ** 2 / (1 + 5 * t * t); q.addColorStop(t, `rgba(${tint},${v ** (1 / 1.6)})`); }
+    g.fillStyle = q; g.fillRect(0, 0, s, s); if (shade && shell) { g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; const at = p => [(p[0] - x + r) * k, (p[1] - y + r) * k], out = p => at([x + (p[0] - x) * 60, y + (p[1] - y) * 60]);
+      shell.forEach((p, i) => { const e = shell[(i + 1) % shell.length]; g.beginPath(); [at(p), at(e), out(e), out(p)].forEach((v, j) => g[j ? 'lineTo' : 'moveTo'](...v)); g.fill(); }); g.globalCompositeOperation = 'source-over'; }
+    to.drawImage(one, (x - r - a) * k, (y - r - b) * k); };
+  const WARM = '255,196,120';
+  for (const q of O.lights || []) { const p = q.type === 'spot' && lightAim(O, q);
+    if (q.type === 'path') { shine(low, q.x, q.d, 1200 + q.h * 3, WARM, .85, true); shine(high, q.x, q.d, 900 + q.h * 1.5, WARM, .3, true); }
+    else { shine(low, q.x, q.d, 1100, WARM, .35, true); if (p) shine(high, p.x, p.d, p.h * (p.type === 'shrub' ? 1.1 : p.type === 'palm' ? .75 : .6), WARM, .9); } }
+  for (const p of O.pools) if (p.lit && p.y === undefined) for (const [ring] of p.water) { for (const g of [low, high]) { g.save(); g.filter = `blur(${900 * k}px)`; g.fillStyle = 'rgba(70,170,190,.5)'; g.beginPath(); ring.forEach((q, i) => g[i ? 'lineTo' : 'moveTo']((q[0] - a) * k, (q[1] - b) * k)); g.fill(); g.restore(); } low.fillStyle = 'rgba(150,235,245,.62)'; low.beginPath(); ring.forEach((q, i) => low[i ? 'lineTo' : 'moveTo']((q[0] - a) * k, (q[1] - b) * k)); low.fill(); }
+  const map = g => { const t = new T.CanvasTexture(g.canvas); t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.channel = 1; return t; }, maps = [map(low), map(high)];
+  return { drop: () => maps.forEach(t => t.dispose()), of: (name, mat) => /^(ground_|coping|step|fence|pool)/.test(mat) && !/^Pool on/.test(name) ? maps[0] : name === 'Plants' ? maps[1] : null,
+    lay: geo => { const p = geo.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = (p.getX(i) * 1000 - a) / wide; uv[i * 2 + 1] = (p.getZ(i) * 1000 - b) / wide; } geo.setAttribute('uv1', new T.BufferAttribute(uv, 2)); } };
 }
 // What a mat is drawn with: the options of a material. photos: the textures of the ground by kind, { size, gain, map, bumps }. A plan gives the ground its colour,
 // and a texture only says how much lighter or darker each spot is. Without its photo a ground has the drawn pattern. plain: for a material that takes no light
@@ -164,4 +193,4 @@ function inGarden(floor, SC, things) {
   for (const t of things) if (there(t.matrix.elements[12], t.matrix.elements[14])) t.g = 'site';
 }
 if (typeof module !== 'undefined') Object.assign(globalThis, require('./plants.js'));      // in a page the scripts stand beside each other
-if (typeof module !== 'undefined') module.exports = { buildOutside, outerWalls, gardenItems };
+if (typeof module !== 'undefined') module.exports = { buildOutside, gardenGlow, outerWalls, gardenItems };

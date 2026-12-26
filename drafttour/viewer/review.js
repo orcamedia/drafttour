@@ -35,7 +35,7 @@ window.tourReady.then(() => {
       for (const t of of('items').filter(t => off(t, x, d) < 900).sort((a, b) => off(a, x, d) - off(b, x, d))) if (ray.intersectObjects(shapes(floor, t), false).some(h => Math.abs(h.distance - far) < .02)) return t; }
     if (pane) { Object.assign(hit, { x: pane.x, d: pane.d, y: pane.y }); return pane.t; }
     const size = t => { const [a, , c] = t.rings[0]; return Math.abs((c[0] - a[0]) * (c[1] - a[1])); }, lamp = () => of('fittings').filter(t => off(t, x, d) < 60 && y > t.z0 && y < t.z1).sort((a, b) => size(a) - size(b))[0]; // a downlight in a lowered ceiling, not that ceiling
-    return (y > 5 || far === undefined) && (close('doors', 60) || close('windows', 60) || close('partitions', 40) || close('walls', 60) || close('columns', 60) || close('railings', 60) || close('lifts', 60) || lamp() || close('stairs', 1)) || of('pools').find(t => off(t, x, d) <= t.edge + 30) || roomThing(floor, hit.room) || of('areas').findLast(t => !off(t, x, d)); // of two areas the later one lies on top
+    return (y > 5 || far === undefined) && (close('doors', 60) || close('windows', 60) || close('partitions', 40) || close('walls', 60) || close('columns', 60) || close('railings', 60) || close('lifts', 60) || lamp() || close('stairs', 1)) || of('lights').find(t => !off(t, x, d)) || of('pools').find(t => off(t, x, d) <= t.edge + 30) || roomThing(floor, hit.room) || of('areas').findLast(t => !off(t, x, d)); // of two areas the later one lies on top
   };
   const roomThing = (floor, room) => room && (REVIEW.things?.[floor] || []).find(t => t.kind === 'rooms' && PLAN.floors[floor].rooms[t.i] === room);
   const WORDS = { doors: 'door', windows: 'window', partitions: 'partition', walls: 'wall', stairs: 'stairs', columns: 'column', railings: 'railing', lifts: 'lift' }, nameOf = t => t.name ? t.name : WORDS[t.kind] || '';
@@ -43,7 +43,7 @@ window.tourReady.then(() => {
   const spot = c => {
     const t = c.id && byId.get(c.id); if (!t) return { floor: c.floor, x: c.x, d: c.d, gone: !!c.id && !!REVIEW.things };
     const by = c.from ? [t.at[0] - c.from[0], t.at[1] - c.from[1]] : [0, 0], room = t.kind === 'rooms' && PLAN.floors[t.floor].rooms[t.i], on = (x, d) => room ? (room.poly ? [room.poly] : room.rects.map(([a, b, e, f]) => [[a, b], [e, b], [e, f], [a, f]])).some(r => within(r, x, d)) : off(t, x, d) < 80 + (t.edge || 0);
-    const tries = [[c.x, c.d], [c.x + by[0], c.d + by[1]]]; if (['items', 'doors', 'windows', 'stairs', 'fittings', 'pools', 'columns', 'lifts', 'plants'].includes(t.kind)) tries.shift(); // these are carried, the others are stretched
+    const tries = [[c.x, c.d], [c.x + by[0], c.d + by[1]]]; if (['items', 'doors', 'windows', 'stairs', 'fittings', 'pools', 'columns', 'lifts', 'plants', 'lights'].includes(t.kind)) tries.shift(); // these are carried, the others are stretched
     const [x, d] = tries.find(p => on(...p)) || (room ? room.pin : t.kind === 'items' && off(t, ...tries[0]) < 900 ? tries[0] : nearest(t.rings, ...tries.at(-1))[1]);
     return { floor: t.floor, x, d, gone: false };
   };
