@@ -212,7 +212,7 @@ class FoldingDoors(unittest.TestCase):
                         p = self.plan(at=at, swing=swing, **(dict(hinge=end) if end else dict(double=True)))
                         m, q = self.back(p)
                         self.assertEqual([(d.at, d.fold, d.leaves) for d in q.doors], [(d.at, d.fold, d.leaves) for d in p.doors])
-                        self.assertEqual(m.warn, [])
+                        self.assertEqual([w for w in m.warn if 'No windows' not in w], [])      # this plan has none
 
     def test_the_plan_stays_in_the_middle_of_the_sheet(self):
         with tempfile.TemporaryDirectory() as tmp:
