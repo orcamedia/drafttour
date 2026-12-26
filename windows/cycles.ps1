@@ -26,6 +26,24 @@ function Take-Only($folder, $address, $version) {            # one version of a 
     git -C $folder config remote.origin.partialclonefilter blob:none
     git -C $folder fetch --quiet --depth 1 --filter=blob:none origin $version
 }
+function Get-Big($text, $name, $to) {                       # the big file that a small one names, checked
+    if ($text -notmatch 'oid sha256:([0-9a-f]{64})\s+size (\d+)') { throw "$($name) is not understood" }
+    $sum, $size = $Matches[1], [long]$Matches[2]
+    $ask = @{ operation = 'download'; transfers = @('basic'); objects = @(@{ oid = $sum; size = $size }) } | ConvertTo-Json -Depth 5
+    foreach ($try in 1..5) {
+        try {
+            $answer = Invoke-RestMethod "$libraries/info/lfs/objects/batch" -Method Post -Body $ask -ContentType 'application/vnd.git-lfs+json' -Headers @{ Accept = 'application/vnd.git-lfs+json' }
+            $get = $answer.objects[0].actions.download
+            $headers = @{}
+            if ($get.header) { $get.header.PSObject.Properties | ForEach-Object { $headers[$_.Name] = $_.Value } }
+            Invoke-WebRequest $get.href -Headers $headers -OutFile "$work\file"
+            if ((Get-FileHash "$work\file" -Algorithm SHA256).Hash -eq $sum) { Copy-Item "$work\file" $to -Force; $script:left += $size; return }
+        } catch { Write-Host "  $($name): $($_.Exception.Message)" }
+        Start-Sleep ($try * 10)
+    }
+    throw "$name could not be downloaded"
+}
+$left = 0
 $env:GIT_LFS_SKIP_SMUDGE = '1'                               # the big files one after the other: the server refuses many at once
 
 Write-Host 'Sources'
@@ -46,26 +64,11 @@ git -C $libs sparse-checkout set brotli eigen embree epoxy fmt freetype imath jp
 git -C $libs checkout --quiet $of
 $env:GIT_LFS_SKIP_SMUDGE = $null
 Push-Location $libs
-$left = 0
 foreach ($file in Get-ChildItem -Recurse -File | Where-Object { $_.Length -lt 200 -and $_.FullName -notmatch '\\\.git\\' }) {
     $text = [IO.File]::ReadAllText($file.FullName)
     if (-not $text.StartsWith('version https://git-lfs')) { continue }      # it names a big file and is not it yet
     if ($file.Name -match '(_d|_debug|_d_\d_\d)\.(lib|dll)$' -or $file.Extension -eq '.pdb' -or $file.Name -match '_device_(sycl|cuda|hip)') { continue }      # for finding faults, or for graphics cards
-    if ($text -notmatch 'oid sha256:([0-9a-f]{64})\s+size (\d+)') { throw "$($file.Name) is not understood" }
-    $sum, $size = $Matches[1], [long]$Matches[2]
-    $ask = @{ operation = 'download'; transfers = @('basic'); objects = @(@{ oid = $sum; size = $size }) } | ConvertTo-Json -Depth 5
-    foreach ($try in 1..5) {
-        try {
-            $answer = Invoke-RestMethod "$libraries/info/lfs/objects/batch" -Method Post -Body $ask -ContentType 'application/vnd.git-lfs+json' -Headers @{ Accept = 'application/vnd.git-lfs+json' }
-            $get = $answer.objects[0].actions.download
-            $headers = @{}
-            if ($get.header) { $get.header.PSObject.Properties | ForEach-Object { $headers[$_.Name] = $_.Value } }
-            Invoke-WebRequest $get.href -Headers $headers -OutFile "$work\file"
-            if ((Get-FileHash "$work\file" -Algorithm SHA256).Hash -eq $sum) { Copy-Item "$work\file" $file.FullName -Force; $left += $size; break }
-        } catch { Write-Host "  $($file.Name): $($_.Exception.Message)" }
-        if ($try -eq 5) { throw "$($file.Name) could not be downloaded" }
-        Start-Sleep ($try * 10)
-    }
+    Get-Big $text $file.Name $file.FullName
 }
 Pop-Location
 Write-Host ('  {0:N0} MB' -f ($left / 1MB))
@@ -105,10 +108,21 @@ Copy-Item $program.FullName $Out
 $dlls = @{}
 Get-ChildItem $libs -Recurse -Filter *.dll | Where-Object { $_.Length -gt 1000 } | ForEach-Object { $dlls[$_.Name] = $_.FullName }
 Get-ChildItem "$vs\VC\Redist\MSVC\14.*\x64\Microsoft.VC*.CRT" -Recurse -Filter *.dll | Sort-Object { [version]$_.VersionInfo.FileVersionRaw } | ForEach-Object { $dlls[$_.Name] = $_.FullName }      # the C++ parts of Windows that not every PC has
+$others = @{}
+git -C $libs ls-tree -r --name-only $of | Where-Object { $_ -match '\.dll$' } | ForEach-Object { $others[($_ -split '/')[-1]] = $_ }
+$env:GIT_LFS_SKIP_SMUDGE = '1'
 function Take($file) {                                       # the libraries a program asks for, and those that these ask for
     foreach ($line in dumpbin /nologo /dependents $file) {
         $name = $line.Trim()
-        if ($name -match '\.dll$' -and $dlls.ContainsKey($name) -and -not (Test-Path "$Out\$name")) { Copy-Item $dlls[$name] $Out; Take "$Out\$name" }
+        if ($name -notmatch '^[^\s:\\]+\.dll$' -or (Test-Path "$Out\$name")) { continue }
+        if ($dlls.ContainsKey($name)) { Copy-Item $dlls[$name] $Out }
+        elseif ($name -match '^(api|ext)-ms-' -or (Test-Path "$env:SystemRoot\System32\$name")) { continue }
+        elseif ($others.ContainsKey($name)) {
+            Write-Host "  $name, for $(Split-Path $file -Leaf)"
+            Get-Big ((git -C $libs show "${of}:$($others[$name])") -join "`n") $name "$Out\$name"
+        }
+        else { throw "$name is missing, for $(Split-Path $file -Leaf)" }
+        Take "$Out\$name"
     }
 }
 Take "$Out\cycles.exe"
