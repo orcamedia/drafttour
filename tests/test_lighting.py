@@ -121,7 +121,7 @@ class LightingTests(unittest.TestCase):
 
             def run(self, command, line=None):
                 asked.append([str(c) for c in command]); return (0, 'BAKE done', '')
-        with patch.object(bake, 'program', lambda name, *rest: name), patch.object(bake, 'pack', lambda *rest: 'light'):
+        with patch.object(bake, 'program', lambda name, *rest: name), patch.object(bake, 'maker', lambda: ('blender', False)), patch.object(bake, 'pack', lambda *rest: 'light'):
             self.assertEqual(bake.run('{"lighting": {}}', 'key', 256, {}, Job()), 'light')
         self.assertEqual(asked[1][-2:], ['64', '512'])
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Make Cycles, the renderer of Blender, as a small program of its own. Usage: mac/cycles.sh [folder]     (dist/cycles without one)
-# DraftTour draws its room pictures with it when Blender is not installed. Only for Macs with Apple silicon: Blender has
+# DraftTour draws its room pictures and works out realistic light with it when Blender is not installed. Only for Macs with Apple silicon: Blender has
 # stopped making its libraries for Intel Macs. Needs Xcode, CMake and Git LFS, 150 MB of downloads and a few minutes.
 # Cycles has the Apache 2.0 licence. The rest of Blender is GPL, so the last step makes sure that no file of it was used.
 # CYCLES_SOURCE and CYCLES_LIBRARIES name copies of the two repositories that are already here, to save the downloads.
@@ -33,6 +33,7 @@ git -C "$work/source" sparse-checkout set --no-cone /CMakeLists.txt /build_files
 GIT_LFS_SKIP_SMUDGE=1 git -C "$work/source" checkout --quiet "$commit"
 git -C "$work/source" apply "$here/cycles.patch"
 cp "$here/sky_nishita.h" "$work/source/intern/sky/include/sky_nishita.h"
+cp "$here/light.h" "$work/source/intern/cycles/app/light.h"
 
 libs=${CYCLES_LIBRARIES:-$work/libraries}
 if [[ -z "${CYCLES_LIBRARIES:-}" ]]; then

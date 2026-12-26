@@ -100,6 +100,13 @@ def use(url, photo):
         print(page.locator('#buildStatus').inner_text())
         page.click('#buildCheck')
         assert 'Everything works' in job(page)
+        if photo:                                          # realistic light, without Blender
+            page.click('#browseLighting')
+            page.click('#makeLight')
+            page.select_option('#bakeQuality', 'quick')
+            page.click('#bakeNow')
+            assert 'light' in job(page).lower()
+            page.click('#closeLighting')
         page.click('#buildFiles')                          # again, over the files of the first build
         expect(page.locator('#buildStatus')).to_contain_text('files are ready', timeout=180000)
 

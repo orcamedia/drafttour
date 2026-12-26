@@ -103,9 +103,9 @@ class Quality(unittest.TestCase):
             with self.subTest(gap), self.opened() as g:
                 self.visit(g, 'live.html')
                 g.click('#mWalk')
-                g.select_option('#quality', 'high'); g.evaluate("localStorage.setItem('plan2tour-quality-found', '0')"); g.select_option('#quality', 'auto')     # a slow computer started lower
-                g.evaluate(f'() => ({clock})({gap})')
-                g.keyboard.down('ArrowLeft')
+                # Already turning when the clock changes, or a slow computer notices the pace while it stands still. And from the top: it may have started lower
+                g.keyboard.down('ArrowLeft'); g.wait_for_timeout(300)
+                g.evaluate(f"() => {{ ({clock})({gap}); localStorage.setItem('plan2tour-quality-found', '0'); const q = document.getElementById('quality'); q.value = 'auto'; q.onchange(); }}")
                 g.wait_for_function('__kit.quality().level > 0', timeout=60000)
                 if says[1]: g.wait_for_function('__kit.quality().limited', timeout=60000)
                 g.wait_for_timeout(2500)

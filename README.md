@@ -35,8 +35,8 @@ so does a tour or a built file that you open. Closing the window quits the app.
 - A download asks where to save it. Web addresses open in your browser, and **File → Open in Browser** shows Studio there too.
 - If Studio ever stops while your plan has changes, the plan stays on screen: choose **Export YAML** to keep them. The Windows app
   does the same.
-- Room pictures work at once. In the app for Apple silicon they have the quality of a photo, and the first one takes about half a minute longer. On
-  an Intel Mac that needs [Blender](https://www.blender.org) 5. Realistic light needs Blender on every Mac. The tour check needs Google Chrome.
+- Room pictures work at once. In the app for Apple silicon they have the quality of a photo and realistic light works too. The first use of each takes up to
+  a minute longer. On an Intel Mac both need [Blender](https://www.blender.org) 5. The tour check needs Google Chrome.
 - Publishing to GitHub and the other options of `build.py` need the folder version below.
 
 **The Windows app** (Windows 10 or 11, 64-bit) is an installer of about 110 MB. Open it and follow the steps. It needs no administrator. Studio opens in the app's own
@@ -82,7 +82,7 @@ sets the new folder up again. With `git pull`, it installs only what changed.
 On a Mac, starting Studio once also does the two `uv` steps.
 
 Optional: the tour check needs a browser (`.venv/bin/playwright install chromium`, or Chrome). Baking indirect light needs
-Blender 5 and Node; if they are not found, set `BLENDER` or `NODE` to their full path. The VR test server needs openssl.
+Node and Blender 5, or [Cycles alone](#cycles-without-blender); if they are not found, set `BLENDER` or `NODE` to their full path. The VR test server needs openssl.
 Still and panorama rendering needs Node, and Blender 5 or a C++17 compiler. With Blender the pictures have the quality of
 a photo and are made on the graphics chip. So they are without Blender on a Mac with Apple silicon, once
 [Cycles is made](#cycles-without-blender). Otherwise the small renderer draws them on the processor: it needs
@@ -121,7 +121,7 @@ give Claude a floor plan and ask for a 3D tour. Without Claude, write the projec
 
        .venv/bin/python build.py acme-house --bake
 
-   Blender works out how light spreads through the rooms, and the tour shows the result. It is kept in
+   Blender, or [Cycles alone](#cycles-without-blender), works out how light spreads through the rooms, and the tour shows the result. It is kept in
    `<name>/light/`. If you then change walls, furniture or ceiling fittings, the tour goes back to simple
    live light until you bake again; the build tells you. Renaming rooms or editing notes does not need a new bake.
    In Studio, choose **Lighting**, then **Make realistic light**.
@@ -1995,7 +1995,7 @@ in the opened project. Undo and redo work for individual changes.
   The live view uses up to four down-facing fittings on the current level. Only the sun
   casts live shadows. **Exposure** adjusts overall brightness.
 
-**Make realistic light** in Studio saves the plan and works out the indirect light in Blender, the same as `--bake`. **Normal** is
+**Make realistic light** in Studio saves the plan and works out the indirect light, the same as `--bake`. **Normal** is
 meant for clients; **Quick look** has more grain. A window shows the progress and can stop it, and you can go on editing meanwhile.
 When it is ready, choose **Build files** to use it in the tours. It is not offered for the examples until you save your own copy.
 
@@ -2766,7 +2766,7 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
     runs in Node is `tests/<name>.js`, started with `tests/editor.cjs <page> <name>`
   - `symbols.py` has the 2D furniture; `viewer/scene.js` has the 3D furniture (`MAKE`), materials and
     ceiling fittings. A new type needs both
-  - `viewer/app.js` is the page itself, `bake/` runs Blender, `vendor/` is the copy of three.js the bake uses (MIT)
+  - `viewer/app.js` is the page itself, `bake/` runs Blender or Cycles, `vendor/` is the copy of three.js the bake uses (MIT)
   - `viewer/glb.js` writes the 3D model file from the scene of the tour. `glb/` runs it for `build.py`, and
     `editor/modelfile.js` for **Export 3D**
   - `library/` has the models of our own that come with the app. The 34 from Poly Haven that come with it too, and models
@@ -2864,14 +2864,14 @@ build takes from this computer or downloads. The app runs on macOS 14 or newer.
 
 ### Cycles without Blender
 
-The app for Apple silicon draws its room pictures with Cycles, the renderer of Blender, as a small program of its own. `mac/build.sh` makes it
+The app for Apple silicon draws its room pictures and works out realistic light with Cycles, the renderer of Blender, as a small program of its own. `mac/build.sh` makes it
 the first time. To have it in a copy of the repository as well, make it yourself:
 
     mac/cycles.sh           # needs Xcode, CMake and Git LFS, and about 150 MB of downloads
 
 It goes to `dist/cycles/`, about 100 MB, where DraftTour finds it. `DRAFTTOUR_CYCLES` names one that is somewhere else. Blender still goes first
-when it is installed, and the two draw nearly the same picture. On the first use the program prepares itself for the graphics chip, which
-takes about half a minute; the result is kept in `~/Library/Caches/DraftTour`.
+when it is installed, and the two give nearly the same picture and the same light. On the first use the program prepares itself for the graphics chip,
+which takes up to a minute, once for pictures and once for light; the result is kept in `~/Library/Caches/DraftTour`.
 
 Cycles has the Apache 2.0 licence and may be passed on with an app under any licence. The rest of Blender is under the GPL, so the script
 leaves its files out, puts DraftTour's own sky and final colours in their place, and stops if a GPL file was used. The licences of
