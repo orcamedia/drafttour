@@ -4,7 +4,7 @@ from pathlib import Path
 
 import yaml
 
-from . import basics, brand, cabinets, firm, lights, model, models, outside, packs, parametric, railings, wall_finishes, walllights, web, workspace
+from . import basics, brand, cabinets, firm, lights, model, models, outside, packs, parametric, photofinish, railings, wall_finishes, walllights, web, workspace
 from .symbols import SYMBOLS, svg
 
 HERE = Path(__file__).parent
@@ -57,7 +57,7 @@ def write(m, out, studio=None, home=None, profile=None):
     data['ceilingLights'] = lights.STYLES
     data['beams'], data['aimed'] = lights.BEAMS, lights.AIMED
     data['outsideRules'] = dict(roofs=outside.ROOFS, grounds=outside.GROUNDS, forms=outside.FORMS, fences=outside.FENCES, dormers=outside.DORMERS, plants=outside.PLANTS, planting=outside.PLANTING, spread=outside.SPREAD, margin=outside.MARGIN, limits=outside.LIMITS, walls=outside.WALLS)
-    data['ground'] = web.ground()
+    data['ground'], data['photos'] = web.ground(), photofinish.pictures()
     data['floorKeys'] = model.KEYS['floor'].split()
     data['railings'] = dict(types=railings.TYPES, words=railings.WORDS, width=railings.WIDTH, height=railings.HEIGHT, lowest=railings.LOWEST, highest=railings.HIGHEST, inset=railings.INSET, near=railings.NEAR, short=railings.SHORT)
     data['wallFinishes'] = dict(kinds=wall_finishes.KINDS, flat=list(wall_finishes.FLAT), patterns=wall_finishes.PATTERNS, tiles=wall_finishes.TILES, glow=wall_finishes.GLOW, board=wall_finishes.BOARD, corners=wall_finishes.CORNERS, radius=wall_finishes.ROUND, edges=wall_finishes.EDGES, near=wall_finishes.NEAR, inside=wall_finishes.INSIDE)

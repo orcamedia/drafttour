@@ -198,7 +198,7 @@ function wallFinishData(cap=Infinity){
     const pattern=f.pattern??(kind==='wallpaper'&&!f.image?'stripes':undefined);
     const d={kind,color,rough,deep:Math.max(deep,f.glow?WALL_FINISH.glow:0,boards.length?WALL_FINISH.board:0),runs};
     if(WALL_FINISH.flat.includes(kind)&&kind!=='paint') d.finish={kind:f.image?'custom':pattern||kind,color,
-      scale:f.scale??(pattern?(kind==='tile'?WALL_FINISH.tiles:WALL_FINISH.patterns)[pattern]:f.image?1:repeat),rotation:f.rotation??(kind==='wood'?90:0),...(f.image?{image:f.image}:{})};
+      scale:f.scale??(pattern?(kind==='tile'?WALL_FINISH.tiles:WALL_FINISH.patterns)[pattern]:f.image?1:repeat),rotation:f.rotation??((finishPhotos[kind]?.like||kind)==='wood'?90:0),...(f.image?{image:f.image}:{})};
     if(glows.length) d.glow=glows;
     if(boards.length) d.board={corners:wfCorners(f),spans:boards,...(f.edge?{edge:WALL_FINISH.edges[f.edge]}:{})};
     return d;
