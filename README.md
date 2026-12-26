@@ -743,8 +743,8 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
 - `planting: realistic` gives the plants, the flowerbeds and a hedge real leaves, bark and flowers in the tour and in the
   editor, and in the rendered pictures and the 3D file. Without it they are drawn simply, which is lighter: realistic plants
   add about 0.4 MB to a tour.
-- Grass, paving, decking, gravel and flowerbeds are drawn from photos, in the `color` you give them. A tour carries only the pictures that
-  its garden shows, 0.1 to 0.5 MB each. A pool is tiled, and its water is darker where it is deep.
+- Grass, paving, decking, gravel and flowerbeds are drawn from photos, in the `color` you give them, in the tour, the
+  rendered pictures and the 3D file. A tour carries only the pictures that its garden shows, 0.1 to 0.5 MB each. A pool is tiled, and its water is darker where it is deep.
 - Furniture in the garden goes in the `items` of the ground floor, as in the house, and stands on the ground there. The library has
   daybeds, loungers, a cabana and an outdoor shower.
 - A door leads into the garden when it is in an outer wall. The build tells you when no door does.

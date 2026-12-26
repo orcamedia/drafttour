@@ -161,6 +161,9 @@ class RoomViews(unittest.TestCase):
         kinds = [o['kind'] for o in said['materials']]
         for kind in ('water', 'land', 'plaster'): self.assertIn(kind, kinds)
         self.assertEqual([s.get('lift') for s in said['shots']], [.6, .6])
+        grass, i = next((o, i) for i, o in enumerate(said['materials']) if o['kind'] == 'grass'); photo = render.web.ground({'grass'})['grass']       # from its photo, by the metre, with its bumps
+        self.assertEqual((set(grass['maps']), grass['scale'], quick[i]), ({'colour', 'normal'}, photo['size'], 4 * 1024**2))
+        own = int(m.outside.data['ground']['color'][3:5], 16) / 255; self.assertAlmostEqual(grass['color'][1], own**2.2 * photo['gain'] * .68, places=4)
         for kind in ('water', 'land'): self.assertNotIn(kind, [o['kind'] for o in told(flat())[0]['materials']])
 
     def test_realistic_plants_are_in_the_scene(self):

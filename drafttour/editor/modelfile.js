@@ -23,7 +23,7 @@ async function glbPicture(spec){
     return saved(clear?'image/png':'image/jpeg');
   }
   // light and shade on the colour, worked out as light as the tour does it
-  canvas.width=canvas.height=512;g.drawImage(finishPattern(spec.pattern),0,0,512,512);
+  canvas.width=canvas.height=512;g.drawImage(spec.ground?groundPattern(THREE,spec.pattern,1).image:finishPattern(spec.pattern),0,0,512,512);
   const image=g.getImageData(0,0,512,512);
   [1,3,5].forEach((at,k)=>{
     const c=light(parseInt(spec.color.slice(at,at+2),16)),table=Uint8Array.from({length:256},(_,v)=>seen(light(v)*c));

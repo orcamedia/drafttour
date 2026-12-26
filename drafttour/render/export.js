@@ -96,11 +96,11 @@ for (const [level, floor] of floors.entries()) {
 }
 // What lies around the building, and the land beyond its plot as far as one can see
 if (around) {
-  const {parts, mats} = buildOutside(T, around, around.planting === 'realistic'), ids = {}, green = {leaves:1, needles:1, fronds:1};
+  const {parts, mats} = buildOutside(T, around, around.planting === 'realistic'), ids = {}, green = {leaves:1, needles:1, fronds:1}, photos = {hedge:1, grass:1, paving:1, decking:1, gravel:1, flowerbed:1};      // the other grounds have their pattern from looks.py
   mats.outerwall = {...mats.outerwall, c:face};
   const id = name => ids[name] ??= (() => { const d = mats[name], f = name === 'outerwall' && around.walls;
     if (d.t && f) delete d.t;
-    if (d.t === 'hedge') return materials.push({color:d.c, photo:'hedge', kind:'plain', r:d.r}) - 1;
+    if (photos[d.t]) return materials.push({color:d.c, photo:d.t, kind:d.t === 'hedge' ? 'plain' : d.t, r:d.r, dim:d.lies && d.t !== 'hedge' ? .68 : 1}) - 1;      // dim: what lies flat gets the most sun, and is as much darker in the tour
     return materials.push(f ? {color:f.color, kind:f.kind, scale:f.scale, rotation:f.rotation, image:f.image}
       : {color:green[name] ? '#'+new T.Color(d.c).lerp(new T.Color('#b9cf8a'),.3).getHexString() : d.c, kind:/^water/.test(name) ? 'water' : name === 'outerwall' ? 'plaster' : name === 'fence' && d.t === 'planks' ? 'grain' : d.t || (green[name] ? 'leafy' : 'plain'), r:d.r, box:green[name]}) - 1; })();
   // Realistic plants have a colour in every corner. Here a material has one, so near shades go together. In real light leaves shade each other, so they are lighter than in the tour. photo: a picture of viewer/ground, which __init__.py adds

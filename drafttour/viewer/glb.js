@@ -82,7 +82,7 @@ function tourGlb(T, plan, kit) {
   const shaped = (to, m, geo) => { const { position: p, normal: n } = geo.attributes, ix = geo.index?.array, at = k => { const i = ix ? ix[k] : k; return [[p.getX(i), p.getY(i), p.getZ(i)], [n.getX(i), n.getY(i), n.getZ(i)]]; };
     for (let k = 0; k < (ix ? ix.length : p.count); k += 3) to.tri(m, at(k), at(k + 1), at(k + 2)); };
   // with the picture and the colours that its corners have of their own. once: a leaf, which is there for both its sides and is stored for one
-  const pictured = (to, m, { attributes: { position: p, normal: n, uv, color: c } }, once) => { const three = (a, i) => [a.getX(i), a.getY(i), a.getZ(i)], at = i => [three(p, i), three(n, i), undefined, [uv.getX(i) / m[2], 1 - uv.getY(i) / m[2]], c && three(c, i).map(v => Math.min(1, v))];     // the format has no colour above 1
+  const pictured = (to, m, { attributes: { position: p, normal: n, uv, color } }, once, tint) => { const c = tint && color, three = (a, i) => [a.getX(i), a.getY(i), a.getZ(i)], at = i => [three(p, i), three(n, i), undefined, [uv.getX(i) / m[2], 1 - uv.getY(i) / m[2]], c && three(c, i).map(v => Math.min(1, v * m[3]))];     // the format has no colour above 1
     for (let k = 0; k < p.count; k += 3) if (!once || k % 12 < 6) to.tri(m, at(k), at(k + 1), at(k + 2)); };
   // flat on the plan or at a slope: plane is a height in metres, or the height in mm at 0, 0 with the rise for each metre along x and z
   const sheet = (to, m, [outer, ...holes], plane, dir) => { const [h, sx, sz] = Array.isArray(plane) ? [plane[0] / 1000, plane[1], plane[2]] : [plane, 0, 0], n = [-sx * dir, dir, -sz * dir];
@@ -138,14 +138,17 @@ function tourGlb(T, plan, kit) {
       pour(Object.fromEntries(LISTS.map((l, j) => [l, whole[l].slice(at[j], end[j])])), of, () => made); at = end;
       if (!made.empty()) node(under(), title(), { mesh: made.done(title()), translation: move }); }); });
 
-  // ---------- what lies around the building: the roof, the garden, the pools, each an object that can be hidden. In the same colours as in the tour, without their patterns. Realistic plants
-  // have their pictures too, plan.ground
+  // ---------- what lies around the building: the roof, the garden, the pools, each an object that can be hidden. In the same colours as in the tour, with the photos
+  // of the ground and of realistic plants, plan.ground, and a pattern on roof tiles, pool tiles, sand and concrete. Simple plants and fences are plain
   if (O) { const { parts, mats } = kit.outside.buildOutside(T, O, O.planting === 'realistic' && !!plan.ground), objects = new Map(), made = {}, home = node(0, 'Outside'); mats.outerwall.c = O.walls?.color || kit.build(T, { ...plan.floors[0], items: [] }).MATS.wall.c;
-    const look = n => made[n] ||= (() => { const d = mats[n], photo = ['plants', 'bark', 'hedge'].includes(d.t) && plan.ground?.[d.t];
-      if (photo) return [material({ name: { plants: 'leaves', bark: 'bark', hedge: 'hedge' }[d.t], pbrMetallicRoughness: { baseColorTexture: texture({ src: photo.map, ...(photo.gain !== 1 && { gain: [photo.gain, photo.gain, photo.gain] }) }), baseColorFactor: [...linear(d.c), 1], roughnessFactor: d.r, metallicFactor: 0 },
-        ...(d.cut && { alphaMode: 'MASK', alphaCutoff: d.cut, doubleSided: true }) }), null, photo.size];
+    const look = n => made[n] ||= (() => { const d = mats[n], photo = plan.ground?.[d.t], wide = { rooftile: 1.2, pooltile: 1.2, sand: 2, concrete: 2 }[d.t], name = { plants: 'leaves', bark: 'bark', hedge: 'hedge' }[d.t] || n.replace(/^ground_([a-z]+).*/, '$1').replace(/^pool\d+$/, 'pool');
+      // a photo says how much lighter or darker each spot is than the colour, times its gain. That goes into the colour of the corners or of the material, and what is more than 1 there into the picture
+      if (photo) { const own = linear(d.c).map(v => v * (d.tint ? 1 : photo.gain)), more = Math.max(1, ...own);
+        return [material({ name, pbrMetallicRoughness: { baseColorTexture: texture({ src: photo.map, ...(more > 1 && { gain: [more, more, more].map(v => +v.toFixed(4)) }) }), baseColorFactor: [...own.map(v => +(v / more).toFixed(5)), 1], roughnessFactor: d.r, metallicFactor: 0 },
+          ...(photo.bumps && { normalTexture: texture({ src: photo.bumps }) }), ...(d.cut && { alphaMode: 'MASK', alphaCutoff: d.cut, doubleSided: true }) }), null, photo.size, d.tint ? photo.gain : 1]; }
+      if (wide && plan.ground) return [material({ name, pbrMetallicRoughness: { baseColorTexture: texture({ pattern: d.t, color: '#' + new T.Color(d.c).getHexString(), ground: 1 }), baseColorFactor: [1, 1, 1, 1], roughnessFactor: d.r, metallicFactor: 0 } }), null, wide, 1];
       return [material({ name: n.replace(/^ground_([a-z]+).*/, '$1').replace(/^(outer)(wall)$/, '$1 $2'), pbrMetallicRoughness: { baseColorFactor: [...linear(d.c), d.clear || 1], roughnessFactor: d.r, metallicFactor: 0 }, ...(d.clear && { alphaMode: 'BLEND' }), ...((d.two || d.clear) && { doubleSided: true }) })]; })();
-    for (const { name, mat, geo } of parts) { if (!objects.has(name)) objects.set(name, solid()); const as = look(mat); if (as[2]) pictured(objects.get(name), as, geo, mats[mat].cut); else shaped(objects.get(name), as, geo); }
+    for (const { name, mat, geo } of parts) { if (!objects.has(name)) objects.set(name, solid()); const as = look(mat); if (as[2]) pictured(objects.get(name), as, geo, mats[mat].cut, mats[mat].tint); else shaped(objects.get(name), as, geo); }
     for (const [name, made] of objects) { const mesh = made.done(name); if (mesh >= 0) node(home, name, { mesh }); } }
 
   const pack = (files = []) => { const out = { ...doc, bufferViews: doc.bufferViews.slice(), images: [] }, tail = []; let end = size;
