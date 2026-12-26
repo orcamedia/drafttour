@@ -151,7 +151,8 @@ const SITE = OUT && (() => { const yard = new T.Group(), roof = new T.Group(), f
     for (const [m, c] of bulbs) m.color.copy(c).multiplyScalar(lighting.night ? 2.4 : .8);
     for (const [m, map] of laid) if (!BAKED) m.lightMapIntensity = lighting.night ? 3.2 : 0; else if (!!m.lightMap !== !!lighting.night) { m.lightMap = lighting.night ? map : null; m.lightMapIntensity = Math.PI; m.needsUpdate = true; }
     if (kept.shine) kept.shine.envMapIntensity = lighting.night ? .05 : .8; for (const [m, c] of flat) m.color.copy(c).multiplyScalar(!lighting.night || m.lightMap ? 1 : m.userData.lit ? .8 : .09); } }; })();
-const DOORS = setupDoors(T, FL, building, { M, posed, lit, baked: BAKED, frame: (FL[0].P.palette || {}).frame });
+const photoSkin = cloth => skin({ p: { cloth } }); // for the leaves of doors
+const DOORS = setupDoors(T, FL, building, { M, posed, lit, baked: BAKED, skin: photoSkin, frame: (FL[0].P.palette || {}).frame });
 
 // load the light images, then start drawing
 const colours = async (src, n) => { const i = await image(src), c = document.createElement('canvas'), V = new Uint8Array(n * 3); c.width = i.width; c.height = i.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; for (let k = 0; k < n; k++) for (let j = 0; j < 3; j++) V[k * 3 + j] = d[k * 4 + j]; return V; };

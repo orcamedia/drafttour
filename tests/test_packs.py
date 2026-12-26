@@ -505,6 +505,22 @@ class Offered(unittest.TestCase):
         self.assertEqual(self.plan().warnings, [])                         # a plan that names a model takes it again
         self.assertEqual(self.files(), ['library.json', 'models/stool.glb'])
 
+    def test_a_download_that_ends_while_its_files_are_counted(self):
+        packs.download('kit')
+        last = self.kept / 'models/stool.glb'; content = last.read_bytes(); last.unlink()
+        going = packs.TAKING['kit'] = dict(done=1, of=2, error='', over=False)
+        there = packs._there
+
+        def ends(*asked):                                  # the last file arrives just after it was looked for
+            found = there(*asked)
+            if not last.exists(): last.write_bytes(content); going.update(done=2, over=True)
+            return found
+        with mock.patch.object(packs, '_there', ends):
+            for _ in range(2):
+                told = packs.state()['collections'][0]
+                if told['taking']['over']: self.assertEqual(told['here'], 2)
+        self.assertEqual((told['taking']['over'], told['here']), (True, 2))
+
     def test_studio_downloads_beside_everything_else(self):
         desk = studio.Desk(places.Shelf(self.top / 'projects', None, library=self.top / 'library'), None)
         ask = lambda **job: desk.stock(json.dumps(job))
