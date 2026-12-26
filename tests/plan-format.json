@@ -1,5 +1,5 @@
 {
- "schema": 15,
+ "schema": 16,
  "known": {
   "arches": [
    "corners",
@@ -33,6 +33,13 @@
   "cabinet drawer_unit": [
    "gas_hob",
    "induction_hob"
+  ],
+  "cabinet finishes": [
+   "green_marble",
+   "oak_planks",
+   "terrazzo",
+   "walnut_veneer",
+   "white_marble"
   ],
   "cabinet fridge": [
    "black_bottom_freezer",

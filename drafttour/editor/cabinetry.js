@@ -185,7 +185,7 @@ function setupCabinetry(){
   const {limits,split,colours,filler,joined,hob,flue,knees,ends:thick}=DATA.cabinetRules;
   dialog.onkeydown=e=>e.stopPropagation();
   // sides holds the bays of every run. bays are those of the run on screen, side is its name
-  let sides,side,bays,overhang={},deep={},target,paint={},wasIsle=false;
+  let sides,side,bays,overhang={},deep={},target,paint={},cover={},wasIsle=false;
   const round=()=>sides.left||sides.right, isle=()=>$('cabShape').value.startsWith('island'), names={main:'Along the back',left:'Left side',right:'Right side'}, called=s=>isle()?s==='back'?'Back of the island':'Front of the island':names[s], runs=()=>['left','main','right','back'].filter(s=>sides[s]);
   const cornerSize=s=>Number(corner.value)||(deep[s]||Number(depth.value))+filler; // along the main run. Without a side: along the sides
   const start=$('cabStart'),each=$('cabEach'),starts=()=>start.value===''?cabinetWall:Number(start.value),fromOf=b=>b.topFrom||starts();
@@ -202,8 +202,10 @@ function setupCabinetry(){
     free.value=overhang[isle()?'back':side]||'';sideDepth.value=deep[side]||'';
   }
   const plain=key=>key==='plinth'?'#1b1b1c':key==='splashback'?colour('worktop'):all.palette?.[key==='worktop'?'stone':'char']||(key==='worktop'?'#d3cabd':'#3b3a38');
-  const colour=key=>paint[key]||plain(key);
-  $('cabColours').innerHTML=colours.map(k=>'<label id="cabHue-'+k+'">'+({base:'Base fronts',wall:'Wall fronts',tall:'Tall fronts',worktop:'Worktop',splashback:'Splashback',plinth:'Plinth'})[k]+'<input type="color" id="cab-'+k+'"></label>').join('');
+  const made=key=>cover[key]||(key==='splashback'&&!paint.splashback?cover.worktop:undefined);  // wood or stone. A splashback goes with the worktop
+  const colour=key=>paint[key]||(made(key)?DATA.photos[made(key)].color:plain(key));
+  $('cabColours').innerHTML=colours.map(k=>'<label id="cabHue-'+k+'">'+({base:'Base fronts',wall:'Wall fronts',tall:'Tall fronts',worktop:'Worktop',splashback:'Splashback',plinth:'Plinth'})[k]+'<input type="color" id="cab-'+k+'"><select id="cabMade-'+k+'" aria-label="Material of the '+k+(['base','wall','tall'].includes(k)?' fronts':'')+'"><option value="">'+(k==='splashback'?'As the worktop':'Painted')+'</option>'+
+    COVERS.filter(([group])=>group!=='Fabric').map(([group,kinds])=>'<optgroup label="'+group+'">'+kinds.map(kind=>'<option value="'+kind+'">'+escapeText(DATA.photos[kind].name)+'</option>').join('')+'</optgroup>').join('')+'</select></label>').join('');
   const total=s=>(sides[s]||[]).reduce((sum,b)=>sum+b.w,0);
   const natural=()=>isle()?Math.max(total('main'),total('back'))+2*(thick[ends.value]||0):total('main')+['left','right'].reduce((sum,s)=>sum+(sides[s]?cornerSize(s)+(overhang[s]||0):0),0);
   const naturalLong=()=>round()?cornerSize()+Math.max(total('left'),total('right')):0;
@@ -291,6 +293,8 @@ function setupCabinetry(){
     if(board.value!=='')obj.top_panel=+board.value;
     const own=Object.fromEntries(Object.entries(paint).filter(([k])=>k!=='splashback'||splash.value!==''));
     if(Object.keys(own).length)obj.fronts=own;
+    const finishes=Object.fromEntries(Object.entries(cover).filter(([k])=>k!=='splashback'||splash.value!==''));
+    if(Object.keys(finishes).length)obj.finishes=finishes;
     return obj;
   }
   function preview(){
@@ -299,7 +303,7 @@ function setupCabinetry(){
     $('cabError').textContent=error;
     $('cabApply').disabled=!!error;
     $('cabSize').textContent=(runs().length>1?called(side)+' · units ':'Units together ')+units+' mm';
-    for(const k of colours)$('cab-'+k).value=colour(k);
+    for(const k of colours){$('cab-'+k).value=colour(k);$('cabMade-'+k).value=cover[k]||'';}
     $('cabHue-splashback').hidden=splash.value==='';
     if(!(units>0&&units<20000&&high<5000))return false;
     const roof=Math.max(2350,high+60+Number(board.value));
@@ -426,7 +430,7 @@ function setupCabinetry(){
     sides={main:kitchen?[bay('drawer_unit','wall_unit'),bay('sink_unit'),bay('oven_unit','cooker_hood'),bay('base_unit','wall_unit')]:
       robe?[['hanging',900],['double_hanging',900],['shelves',600],['hanging_drawers',900]].map(([add,w])=>({...bay('tall_unit'),add,w})):[bay('sink_unit','arched_mirror'),bay('drawer_unit')]};
     turn('main');
-    paint={};top.value=cabinetHigh;start.value='';each.checked=false;
+    paint={};cover={};top.value=cabinetHigh;start.value='';each.checked=false;
     depth.value=kitchen||robe?600:500;if(robe)lights.value='on';refit();
     rows();
   }
@@ -435,7 +439,8 @@ function setupCabinetry(){
   $('cabCeil').onclick=()=>{top.value=Math.min(M.ceil-(target?.obj.above_floor||0)-board.value,limits.tall[1],Math.min(starts(),...runs().flatMap(s=>sides[s].filter(b=>cabinetHangs(b.top)).map(fromOf)))+limits.wall[1]);preview();};
   each.onchange=()=>{if(!each.checked)for(const b of Object.values(sides).flat())b.topFrom=0;rows();};
   start.oninput=()=>{preview();for(const e of list.querySelectorAll?.('[data-from]')||[])e.placeholder=starts();};
-  for(const k of colours)$('cab-'+k).oninput=()=>{const v=$('cab-'+k).value;if(v===plain(k))delete paint[k];else paint[k]=v;preview();};
+  for(const k of colours)$('cab-'+k).oninput=()=>{const v=$('cab-'+k).value;if(v===(made(k)?DATA.photos[made(k)].color:plain(k)))delete paint[k];else paint[k]=v;preview();};
+  for(const k of colours)$('cabMade-'+k).onchange=()=>{const v=$('cabMade-'+k).value;if(v)cover[k]=v;else delete cover[k];delete paint[k];preview();}; // it starts in the colour of its photo
   depth.oninput=()=>{if(round())refit();preview();};
   width.oninput=long.oninput=top.oninput=splash.oninput=tallDepth.oninput=plinth.oninput=board.oninput=hood.oninput=bar.oninput=handles.onchange=lights.onchange=preview;
   $('cabCancel').onclick=()=>dialog.close();
@@ -445,7 +450,7 @@ function setupCabinetry(){
     const turned=['left','right'].includes(target?.obj.face),deep=round()?+long.value:+depth.value;
     const [w,h]=turned?[deep,+width.value]:[+width.value,deep];
     const {x,y,occupied}=target||cabinetPosition(w,h);
-    const {model,above,left,right,island,depth:d,tall_depth,corner:c,splashback,wall_start,handles:h1,plinth:p1,under_lights,top_panel,wood:w1,fronts,...kept}=target?.obj||{};
+    const {model,above,left,right,island,depth:d,tall_depth,corner:c,splashback,wall_start,handles:h1,plinth:p1,under_lights,top_panel,wood:w1,fronts,finishes:f1,...kept}=target?.obj||{};
     const made={...kept,...built(),at:[x,y,x+w,y+h]}, keys=new Set([...Object.keys(target?.obj||{}),...Object.keys(made)]);
     const obj=Object.fromEntries([...keys].filter(k=>k in made).map(k=>[k,made[k]])); // the settings stay in the order they had
     dialog.close();
@@ -462,7 +467,7 @@ function setupCabinetry(){
     $('cabApply').textContent=o?'Apply changes':'Add to plan';
     if(o){
       const run=cabinetRun(o.obj);
-      sides=run.sides;overhang=run.free;deep=run.deep;top.value=run.high;start.value=run.start===cabinetWall?'':run.start;each.checked=Object.values(sides).flat().some(b=>b.topFrom);paint={...o.obj.fronts};
+      sides=run.sides;overhang=run.free;deep=run.deep;top.value=run.high;start.value=run.start===cabinetWall?'':run.start;each.checked=Object.values(sides).flat().some(b=>b.topFrom);paint={...o.obj.fronts};cover={...o.obj.finishes};
       corner.value=o.obj.corner??'';splash.value=o.obj.splashback??'';
       tallDepth.value=o.obj.tall_depth??'';plinth.value=o.obj.plinth??'';board.value=o.obj.top_panel??'';lights.value=o.obj.under_lights?'on':'';handles.value=['channel','brass'].includes(o.obj.handles)?o.obj.handles:'';wood.value=o.obj.wood?'on':'';
       $('cabShape').value=sides.left&&sides.right?'both':sides.left?'left':sides.right?'right':o.obj.island?sides.back?'island2':'island':'';

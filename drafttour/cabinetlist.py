@@ -11,6 +11,11 @@ COLUMNS = [('mark', 20, 'left', 'NO.'), ('cabinet', 38, 'left', 'CABINET'), ('ma
            ('depth', 248, 'right', 'DEPTH'), ('doors', 274, 'right', 'DOORS'), ('drawers', 302, 'right', 'DRAWERS'), ('colour', 324, 'left', 'COLOUR')]
 
 
+def named(colour):
+    """The colour for the spreadsheet, after the wood or stone that has it."""
+    return f'{colour.made} {colour}' if getattr(colour, 'made', '') else colour
+
+
 def cabinet(u, r):
     """One cabinet as the words and numbers of the list."""
     seen = [f for c in {id(c): c for v in r.views for c in v.corners if c.unit is u}.values() for f in c.faces] or u.faces
@@ -58,8 +63,8 @@ def write(m, out, stem, runs):
         for r in runs:
             where = [plain(r.floor), plain(r.room), r.item.type + (' island' if r.island else '') + (' (suggested)' if r.item.added else '')]
             for u in r.units:
-                c = cabinet(u, r); w.writerow([*where, r.titles[u.side] if r.joined else '', c['mark'], plain(c['cabinet']), c['made'], c['width'], c['height'], c['depth'], '', c['doors'], c['drawers'], c['colour'], 1])
-            for q in r.lengths: w.writerow([*where, r.titles[q.side] if r.joined and q.side else '', '', q.what, q.size, '', '', '', joinery.half_up(q.long), '', '', q.colour, 1])
+                c = cabinet(u, r); w.writerow([*where, r.titles[u.side] if r.joined else '', c['mark'], plain(c['cabinet']), c['made'], c['width'], c['height'], c['depth'], '', c['doors'], c['drawers'], named(c['colour']), 1])
+            for q in r.lengths: w.writerow([*where, r.titles[q.side] if r.joined and q.side else '', '', q.what, q.size, '', '', '', joinery.half_up(q.long), '', '', named(q.colour), 1])
     return pdf
 
 
@@ -74,7 +79,7 @@ def sheet(m, page, n, pages):
         else:
             for key, x, ha, _ in COLUMNS:
                 s = v.get(key, '')
-                if key == 'colour' and s: ax.add_patch(Rectangle((x, y - 2), 7, 4, facecolor=s, edgecolor=RULE, lw=.4)); x += 10
+                if key == 'colour' and s: ax.add_patch(Rectangle((x, y - 2), 7, 4, facecolor=s, edgecolor=RULE, lw=.4)); x += 10; s = getattr(s, 'made', '') or s
                 if key in ('doors', 'drawers') and s == 0: s = '–'
                 text(schedule.clip(s, 46), x, y, 8, INK, ha=ha, weight='bold' if key == 'mark' else 'normal')
             line(18, y - STEP / 2, 402, y - STEP / 2, RULE, .3)
