@@ -76,7 +76,8 @@ function automaticLights(style=ceilingStyle()){
   // Nothing hangs from the opening above the stairs, or from a ceiling too low to stand under.
   const boxOf=f=>f.at?[...f.at,...f.at]:f.line, spotsOf=f=>f.at?[f.at]:[f.line.slice(0,2),f.line.slice(2)];
   const holes=[...(M.stairs||[]).map(s=>s.hole),...liftsOn().map(l=>l.at&&[[l.at[0],l.at[1]],[l.at[2],l.at[1]],[l.at[2],l.at[3]],[l.at[0],l.at[3]]])].filter(Boolean);
-  return out.filter(f=>!holes.some(ring=>{
+  const lets=(atticOf(floor)?.lets||[]).filter(q=>q.open).map(q=>growRegion(q.hole,80));       // no lamp hangs in a dormer or a roof window
+  return out.filter(f=>f.type!=='downlight'||!lets.some(q=>regionHas(q,...f.at))).filter(f=>!holes.some(ring=>{
     const [a,b,c,e]=bounds(ring), [p,q,r,s]=boxOf(f);
     if(f.at) return insideRing(ring,f.at);
     return p<c&&r>a&&q<e&&s>b;

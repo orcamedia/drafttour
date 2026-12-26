@@ -51,6 +51,7 @@ function addLevel(copy){
   const stops=roomInTheWay(below,outline,levelRise(i-1));
   if(stops) throw Error(stops.name+(stops.ceiling==='sky'?' is open to the sky, so no floor can lie over it. Give it a ceiling first.':' has a ceiling that would reach into the new floor. Make it lower first.'));
   level.name=name;
+  doc.floors[i-1]={...below,rooms:below.rooms.map(r=>{if(r.ceiling!=='roof') return r;const {ceiling,...rest}=r;return rest;})};       // the roof is over the new floor now
   const taken=new Set(doc.floors.flatMap(f=>f.rooms.map(r=>r.name)));
   const called=new Map();
   for(const room of level.rooms){
