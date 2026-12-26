@@ -86,6 +86,7 @@ partial class App : Form {
                 StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8 };
             how.EnvironmentVariables["MPLCONFIGDIR"] = Path.Combine(data, "matplotlib");
             how.EnvironmentVariables["DRAFTTOUR_TRACE"] = Path.Combine(home, "trace.exe");
+            how.EnvironmentVariables["DRAFTTOUR_CYCLES"] = Path.Combine(home, @"cycles\cycles.exe");
             how.EnvironmentVariables["DRAFTTOUR_LOG"] = logFile;
             how.EnvironmentVariables["NODE"] = Path.Combine(home, @"python\Lib\site-packages\playwright\driver\node.exe");
             var process = new Process { StartInfo = how, EnableRaisingEvents = true };

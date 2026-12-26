@@ -3,12 +3,16 @@
 # Needs PowerShell 7, Visual Studio 2022 or newer with its C++ tools 14.44, CMake, Ninja and Git LFS, 400 MB of downloads and some minutes.
 # Cycles has the Apache 2.0 licence. The rest of Blender is GPL, so the last step makes sure that no file of it was used.
 # It works in a new temporary folder and deletes nothing.
-param([string]$Out = 'dist\cycles')
+# -Which: only say which version of this script and of mac/cycles it is. windows/build.ps1 sees by it whether the program has to be made again.
+param([string]$Out = 'dist\cycles', [switch]$Which)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $PSNativeCommandUseErrorActionPreference = $true
 Set-Location (Join-Path $PSScriptRoot '..')
 $here = Join-Path (Get-Location) 'mac\cycles'
+$text = (@($PSCommandPath) + @(Get-ChildItem $here -File | Sort-Object Name | ForEach-Object FullName) | ForEach-Object { [IO.File]::ReadAllText($_).Replace("`r`n", "`n") }) -join "`n"
+$made = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($text))).ToLower()
+if ($Which) { return $made }
 $source = 'https://projects.blender.org/blender/blender.git'
 $commit = '70aa7e1f8e6e0f07d4c726b0d8e85066a56b00bc'
 $libraries = 'https://projects.blender.org/blender/lib-windows_x64.git'
@@ -132,5 +136,6 @@ $head = "# Cycles and its libraries`n`nThis folder has Cycles, the renderer of B
 [IO.File]::WriteAllText("$Out\LICENSES.md", $head + ($licence -join ''))
 $listed = & "$Out\cycles.exe" --list-devices
 if ("$listed" -notmatch 'CPU') { throw 'The program does not start.' }
+Set-Content "$Out\made-from" $made
 $listed
 Get-ChildItem $Out | ForEach-Object { '{0,8:N1} MB  {1}' -f ($_.Length / 1MB), $_.Name }

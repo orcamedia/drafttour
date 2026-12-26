@@ -4,6 +4,7 @@ It does what blender_bake.py does: the same scene, from shapes.py, the same numb
 tests/test_bake_alone.py compares the two. mac/cycles/light.h says what the program is given.
 """
 import math
+import re
 from pathlib import Path
 
 import numpy as np
@@ -146,11 +147,14 @@ def make(folder, program, samples, finer, invoke, line):
         write(folder, scene, 'plain', style=False)
         jobs['plain'] = [f'atlas {n} {n} {samples} atlas.points atlas0.light atlas.directions', f'floor {n} {n} {samples} floor.points floor0.light none.directions']
 
-    told = []
+    told, at = [], ['']
 
     def heard(text):
         if text.startswith('LIGHT '): line('BAKE ' + text.split()[1].removesuffix('.light'))
-        elif 'kernels loaded' in text and not told: told.append(line('BAKE compiling'))      # the graphics chip is prepared, which takes most of a minute the first time
+        elif found := re.search(r'Sample (\d+)/(\d+)', text):
+            if found[0] != at[0]: line(f'BAKE sample {found[1]} {found[2]}')       # it says each several times
+            at[0] = found[0]
+        elif 'kernels loaded' in text and chip != 'CPU' and not told: told.append(line('BAKE compiling'))      # the graphics chip is prepared, which takes most of a minute the first time
     listed = []
     invoke([program, '--list-devices'], listed.append, None)
     chip = 'METAL' if any('METAL' in text for text in listed) else 'CPU'

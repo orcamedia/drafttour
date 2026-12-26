@@ -3442,7 +3442,8 @@ class EditorBrowser(unittest.TestCase):
             slow(job, 'Light on the floor')
             return 'x', 'baked'
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime, patch('drafttour.render.run', pictures), patch('drafttour.render.missing', return_value=''), \
-                patch('drafttour.bake.light', light), patch('drafttour.bake.missing', side_effect=['Install Blender first.', '', '']):
+                patch('drafttour.bake.light', light), patch('drafttour.bake.missing', side_effect=['Install Blender first.', '', '']), \
+                patch('drafttour.bake.slow', return_value=True), patch('drafttour.render.slow', return_value=True), patch('drafttour.render.engine_for', return_value='photo'):
             projects = Path(folder)
             for name in ('flat', 'other'):
                 (projects / name).mkdir()
@@ -3462,6 +3463,7 @@ class EditorBrowser(unittest.TestCase):
             page.goto(f'http://{server.host}/p/flat/')
             page.click('#roomImages')
             expect(page.locator('#renderStatus')).to_contain_text('The camera stands where it shows the most of the room.')
+            expect(page.locator('#renderStatus')).to_contain_text('on its processor')
             page.select_option('#renderRoom', label='Every room')
             page.click('#renderNow')
             expect(page.locator('#jobText')).to_contain_text('Hall')
@@ -3492,6 +3494,8 @@ class EditorBrowser(unittest.TestCase):
             page.click('#closeBake')
             page.click('#makeLight')
             expect(page.locator('#bakeStatus')).to_contain_text('simple light')
+            expect(page.locator('#bakeStatus')).to_contain_text('on its processor')
+            expect(page.locator('#bakeQuality')).to_have_value('quick')
             page.click('#bakeNow')
             expect(page.locator('#jobText')).to_contain_text('Light on the floor')
             page.click('#jobStop')

@@ -96,10 +96,14 @@ function setupBakes(){
     $('bakeNow').disabled=true;$('bakeNow').textContent='Start';
     dialog.showModal();
     try{
-      const {missing,light}=await (await studioRequest('light-check','{}')).json();
+      const {missing,light,slow}=await (await studioRequest('light-check','{}')).json();
       status.textContent=missing||({ready:'This layout already has realistic light. Start only to make it again, for example in better quality.',
         day:'This layout has realistic light by day. Start to make it for the night.',
         old:'The layout or lighting changed since the light was made.',none:'This project has simple light now.'})[light];
+      if(slow&&!missing){                                  // on the processor: say so before, and start with the shorter one
+        status.textContent+=' Without Blender this PC works it out on its processor. A quick look takes several minutes for each floor, and Normal about four times as long. You can go on editing meanwhile.';
+        $('bakeQuality').value='quick';
+      }
       $('bakeNow').disabled=!!missing;
       if(light==='ready') $('bakeNow').textContent='Make again';
     }catch(error){status.textContent=error.message;}

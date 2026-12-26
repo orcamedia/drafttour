@@ -288,6 +288,12 @@ def photographer():
         return None
 
 
+def slow():
+    """Whether pictures of photo quality are drawn on the processor here, so that Studio can say so before."""
+    found = photographer()
+    return bool(found and found[2] and cycles.slow())
+
+
 def engine_for(asked=None):
     """Which renderer draws: the one asked for, or the best this computer has."""
     if asked not in (None, PHOTO, QUICK):

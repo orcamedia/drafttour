@@ -27,6 +27,11 @@ def program():
     return place if sys.platform in ('darwin', 'win32') and place.is_file() and os.access(place, os.X_OK) else None
 
 
+def slow():
+    """Whether the program can only use the processor, which takes many times as long as a graphics chip. The one for Windows is made so."""
+    return sys.platform != 'darwin'
+
+
 def kept():
     """What the program finds in its surroundings: where it keeps what it compiles for the graphics chip on its first use, which takes a while."""
     usual = Path(os.environ['LOCALAPPDATA']) / 'DraftTour' if sys.platform == 'win32' and os.getenv('LOCALAPPDATA') else Path.home() / 'Library/Caches/DraftTour'
