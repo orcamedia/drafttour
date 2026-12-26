@@ -1500,6 +1500,74 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_rooms_under_the_roof(self):
+        """A lower roof makes the rooms under it follow it, and dormers and roof windows open into them, as in the build."""
+        from test_ceilings import attic
+        from drafttour import ceilings
+        lets = dict(dormers=[dict(at=[2600, 7000], width=2200, height=1300, type='flat'), dict(at=[7000, 7000], width=1700, height=1300)], windows=[dict(at=[1700, 2400]), dict(at=[7000, 2400], width=940, length=1400)])
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            src, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            raw = attic('gable', None, 2700, ridge='across', **lets)
+            for r in raw['rooms']: del r['ceiling']
+            src.write_text(yaml.safe_dump(raw), encoding='utf-8')
+            editor.write(model.load(src), html)
+            browser = launch(runtime, drawn=True)
+            page = browser.new_page(viewport=dict(width=1400, height=1000))
+            page.set_default_timeout(10000)
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(html.as_uri())
+            before = page.evaluate('yaml()')
+
+            def same():                                        # the draft shows what the builder makes
+                plan = yaml.safe_load(page.evaluate('yaml()'))
+                m = model.parse(copy.deepcopy(plan), src)
+                a, b = page.evaluate('tourData()')['floors'][0], json.loads(json.dumps(web.data(m, m.floors)))
+                self.assertEqual(outside_shapes.apart(json.loads(json.dumps(m.outside.data)), page.evaluate('outsideForTour()')), [])
+                spots = [(x, y) for x in range(330, 8800, 370) for y in range(330, 7800, 370) if not 4980 < x < 5120]
+                heights = page.evaluate('spots=>spots.map(p=>ceilingOver(p))', spots)
+                self.assertEqual([(p, round(h), round(ceilings.high(m, *p))) for p, h in zip(spots, heights) if abs(h - ceilings.high(m, *p)) > 2], [])
+                shape = lambda q, key: unary_union([Polygon(p[0], p[1:]).buffer(0) for t in q.get(key, []) for p in t['polys']])
+                for key in ('tops', 'under', 'wallTops'): self.assertLess(shape(a, key).symmetric_difference(shape(b, key)).buffer(-3).area, 10, key)
+                inside = unary_union([r.region for r in m.tall]).buffer(2)      # the build closes a high ceiling from outside too, under the roof
+                flat = lambda q: unary_union([Polygon(p[0], p[1:]).buffer(0) for p in q['roof']])
+                self.assertLess(flat(a).symmetric_difference(flat(b)).buffer(-3).area, 10)
+                face = lambda q: sum(math.dist(f[:2], f[2:4]) * (f[6] + f[7] - f[4] - f[5]) / 2 for f in q['rises'] if inside.contains(Point((f[0] + f[2]) / 2, (f[1] + f[3]) / 2))) / 1e6
+                self.assertAlmostEqual(face(a), face(b), delta=.02 + face(b) * .003)
+                lamps = lambda q: sorted([round(v) for v in f['at']] for f in q['fittings'] if f['type'] == 'downlight')
+                self.assertEqual(lamps(a), lamps(b))
+                return plan
+            page.click('#openOutside')
+            page.fill('#ouEaves', '1200'); page.locator('#ouEaves').press('Enter')
+            expect(page.locator('#ouWrong')).to_have_text('')
+            page.click('#ouSave')
+            plan = same()
+            self.assertEqual([plan['outside']['roof']['eaves'], *(r['ceiling'] for r in plan['rooms'])], [1200, 'roof', 'roof'])
+            page.click('#openOutside'); page.select_option('#ouRoof', 'flat')
+            expect(page.locator('#ouWrong')).to_contain_text('Studio follows the roof')
+            page.click('#ouCancel')
+            page.evaluate("()=>edit(()=>{const {dormers,windows,...roof}=all.outside.roof;all.outside={...all.outside,roof};})"); same()
+            lamp = page.evaluate("hangFittings().filter(f=>f.type==='downlight'&&f.at[1]<3400&&f.at[1]>1500)[0].at")        # a roof window where a lamp would hang: the lamp goes
+            page.evaluate("at=>edit(()=>{all.outside={...all.outside,roof:{...all.outside.roof,windows:[{at}]}};})", lamp); same()
+            self.assertNotIn(lamp, page.evaluate("hangFittings().map(f=>f.at)"))
+            page.click('#undo')
+            page.click('#openOutside'); page.select_option('#ouRidge', 'down')
+            expect(page.locator('#ouWrong')).to_contain_text('A window is 2400 mm high and the roof comes down to 1200 mm there')
+            page.click('#ouCancel')
+            page.click('#layer-rooms'); page.select_option('#objects', label='Studio')
+            page.select_option('#c-kind', 'floor')
+            expect(page.locator('#hint')).to_contain_text('The roof comes down to')
+            page.evaluate("()=>edit(()=>{all.windows=[];all.outside={...all.outside,roof:{type:'hip',pitch:40,eaves:1200}};})"); same()
+            page.evaluate("()=>edit(()=>{all.outside={...all.outside,roof:{type:'shed',pitch:12,rise:'right',eaves:1300}};})"); same()
+            page.click('#walk')
+            page.wait_for_function('walking && !walkTimer && !!scene')
+            self.assertLess(page.evaluate("(()=>{let h=0;scene.traverse(o=>{if(o.isMesh&&!o.userData.garden&&o.geometry.attributes.position){const p=o.geometry.attributes.position;o.updateWorldMatrix(true,false);const v=new THREE.Vector3();for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);if(v.x<.19&&v.x>-.01) h=Math.max(h,v.y);}}});return h;})()"), 1.35)      # the wall on the low side ends under the roof
+            page.click('#walk')
+            while page.is_enabled('#undo'): page.click('#undo')
+            self.assertEqual(page.evaluate('yaml()'), before)
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_spiral_stairs(self):
         shell = [[0, 0], [8000, 0], [8000, 8000], [0, 8000]]
         walls = [[0, 0, 8000, 200], [0, 7800, 8000, 8000], [0, 0, 200, 8000], [7800, 0, 8000, 8000]]

@@ -1,5 +1,5 @@
 {
- "schema": 17,
+ "schema": 18,
  "known": {
   "arches": [
    "corners",
@@ -628,6 +628,7 @@
   "settings of outside roof": [
    "color",
    "dormers",
+   "eaves",
    "overhang",
    "parapet",
    "pitch",

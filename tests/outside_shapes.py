@@ -34,7 +34,7 @@ TERRACE = dict(name='Terrace house', ceiling=2700, floors=[                     
 
 def given(m):
     """What the editor hands to outsideShapes(), taken from the plan as Python read it."""
-    floors = [dict(shell=polys(f.shell), covered=polys(f.shell.difference(unary_union(f.skies))), outdoor=polys(unary_union([r.U for r in f.rooms if r.outdoor])), y=f.elevation, ceil=f.ceiling) for f in m.floors]
+    floors = [dict(shell=polys(f.shell), covered=polys(f.shell.difference(unary_union(f.skies))), outdoor=polys(unary_union([r.U for r in f.rooms if r.outdoor])), y=f.elevation, ceil=f.ceiling, lets=[dict(kind='dormer' if q.kind == 'dormer' else 'window', i=q.i, open=True, hole=polys(q.hole), **(dict(tiles=polys(q.tiles)) if q.pieces else {})) for q in f.lets if q.open]) for f in m.floors]
     g, doors = m.floors[0], []
     ring = lambda k: k.pose.poly(k.at) if k.pose else outside.box(*k.at)
     for k in g.doors:
@@ -117,6 +117,8 @@ def apart(a, b, seed=1):
         for k in ('type', 'base', 'thick', 'color', 'under'): same('roof ' + k, r[k], s[k])
         same('top of the roof', r['top'], s['top'], 2)
         one, two = ([(shapes(f['polys']), f['plane']) for f in q['faces']] for q in (r, s))
+        tiles, others = (unary_union([shapes(f.get('tiles', f['polys'])) for f in q['faces']]) for q in (r, s))
+        same('shape of its upper side', tiles.buffer(2).symmetric_difference(others.buffer(2)).buffer(-3).area, 0, 1)
         whole, other = (unary_union([f for f, _ in q]) for q in (one, two))
         same('shape of the roof', whole.buffer(2).symmetric_difference(other.buffer(2)).buffer(-3).area, 0, 1)
         same('area of its faces', sum(f.area for f, _ in one), sum(f.area for f, _ in two), whole.length * 2 + 2000)

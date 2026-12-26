@@ -11,7 +11,7 @@ function outsideData(ways=true){
     const levels=all.floors||[all], floors=models.map((m,i)=>{
       const rooms=levels[i].rooms||[], skies=rooms.filter(openToSky).flatMap(r=>skyRings(r,m.outline)), open=rooms.filter(r=>balconyOf(r)||openToSky(r)).map(r=>roomRings(r).map(q=>[leftTurning(q)]));
       const shell=[[leftTurning(m.outline)]];
-      return {shell,covered:skies.length?cutRegion(shell,skies.map(q=>[[leftTurning(q)]])):shell,outdoor:open.length?joinRegions(open):[],y:m.y,ceil:m.ceil};
+      return {shell,covered:skies.length?cutRegion(shell,skies.map(q=>[[leftTurning(q)]])):shell,outdoor:open.length?joinRegions(open):[],y:m.y,ceil:m.ceil,lets:atticOf(i)?.lets};
     });
     let ground=null;
     if(ways){
@@ -35,7 +35,7 @@ function outsideForTour(){
 // What the 3D view draws of it, or null. It is worked out again only when something changed that it depends on
 function outsideParts(){
   if(!all.outside) return null;
-  const levels=all.floors||[all], key=JSON.stringify([all.outside,models.map((m,i)=>[m.outline,m.y,m.ceil,(levels[i].rooms||[]).filter(r=>balconyOf(r)||openToSky(r))]),levels[0].doors,levels[0].walls]);
+  const levels=all.floors||[all], key=JSON.stringify([all.outside,models.map((m,i)=>[m.outline,m.y,m.ceil,(levels[i].rooms||[]).filter(r=>balconyOf(r)||openToSky(r)||r.ceiling==='roof')]),levels.at(-1).walls,levels[0].doors,levels[0].walls]);
   if(outsideSeen?.key!==key){
     let data=null;
     try{data=outsideProblem(all.outside)?null:outsideData(false);}catch(error){console.warn('The outside could not be drawn.',error);}
