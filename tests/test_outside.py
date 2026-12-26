@@ -137,6 +137,35 @@ class Outside(unittest.TestCase):
         paths, spots = (sum(q['type'] == t for q in data['lights']) for t in ('path', 'spot'))
         self.assertEqual(got, dict(none=None, drawn=2 * paths + 2 * spots, inside=True, of=[True, True, False], plants=True, lamps=[2, 0], odd=False))
 
+    def test_light_on_the_furniture(self):
+        """A piece beside a lamp is lit on the side that faces it, and less further away. None gets through the house, or up past the cap of a lamp. A lit pool lights it from below."""
+        js = """const T=require('./drafttour/vendor/three.min.js');Object.assign(global,require('./drafttour/viewer/plants.js'));const {sideGlow}=require('./drafttour/viewer/outside.js');
+          const lamp={type:'path',x:0,d:0,h:700},O={drop:200,lights:[lamp],pools:[]},house=[[1000,-500],[1200,-500],[1200,500],[1000,500]],ring=[[0,0],[4000,0],[4000,4000],[0,4000]];
+          // how warm and how wet a small box at x is, on its sides to the left, to the right and below
+          const at=(o,shell,x,y=.5)=>{const g=new T.BoxGeometry(.1,.1,.1),n=g.attributes.normal;sideGlow(T,o,shell).lay(g,new T.Matrix4().makeTranslation(x,y,0));const u=g.attributes.uv1,side=(i,s,k)=>{for(let j=0;j<n.count;j++)if(n.getComponent(j,i)===s)return +(k?u.getY(j):u.getX(j)).toFixed(3);};
+            return {left:side(0,-1),right:side(0,1),wet:side(1,-1,1)};};
+          const pool={lit:true,water:[[ring]]};
+          console.log(JSON.stringify({none:sideGlow(T,{...O,lights:[]},null),near:at(O,null,.8),far:at(O,null,2.5),off:at(O,null,9),behind:at(O,house,1.6),free:at(O,null,1.6),high:at(O,null,.3,2.4),level:at(O,null,1.9,.5),raised:at({...O,lights:[{...lamp,up:2000}]},null,.3,2.4),wet:at({...O,lights:[],pools:[pool]},null,-.5,-.1),dry:at({...O,lights:[],pools:[{...pool,lit:undefined},pool].slice(1)},null,-5,-.1)}));"""
+        got = outside_shapes.node(js.replace("'./drafttour", f"'{ROOT.as_posix()}/drafttour"), ''); dark = got['off']['left']; self.assertIsNone(got['none'])
+        self.assertGreater(got['near']['left'], 2 * got['near']['right']); self.assertGreater(got['near']['left'], got['far']['left']); self.assertGreater(got['far']['left'], dark)
+        self.assertEqual(got['behind']['left'], dark); self.assertGreater(got['free']['left'], dark + .1)
+        self.assertLess(got['high']['left'], got['level']['left']); self.assertGreater(got['raised']['left'], got['high']['left'])
+        self.assertGreater(got['wet']['wet'], got['dry']['wet'] + .2)
+
+    def test_light_on_the_walls(self):
+        """A wall gets more corners where a lamp shines on it, and keeps its size. One far away stays as it is. The side in the house stays dark."""
+        js = """const T=require('./drafttour/vendor/three.min.js');Object.assign(global,require('./drafttour/viewer/plants.js'));const {sideGlow}=require('./drafttour/viewer/outside.js');
+          const house=[[0,0],[8000,0],[8000,6000],[0,6000]],glow=sideGlow(T,{drop:200,lights:[{type:'path',x:4000,d:-600,h:700}],pools:[]},house),at=new T.Matrix4();
+          // a wall of 8 m by 2.7 m at depth z, which faces the lamp or the room
+          const wall=(z,out)=>{const g=new T.PlaneGeometry(8,2.7);if(out)g.rotateY(Math.PI);g.translate(4,1.35,z);return g;};
+          const size=g=>{const p=g.attributes.position,t=new T.Triangle();let s=0;for(let i=0;i<p.count;i+=3){t.setFromAttributeAndIndices(p,i,i+1,i+2);s+=t.getArea();}return +s.toFixed(4);};
+          const most=g=>{glow.lay(g,at);const u=g.attributes.uv1;let m=0;for(let i=0;i<u.count;i++)m=Math.max(m,u.getX(i));return +m.toFixed(3);};
+          const near=wall(0,true),fine=glow.finer(near,at),far=wall(-30,true),room=wall(.2,false),inside=glow.finer(wall(.2,true),at);
+          console.log(JSON.stringify({corners:fine.attributes.position.count,size:size(fine),names:Object.keys(fine.attributes).sort(),lit:most(fine),coarse:most(near),far:glow.finer(far,at)===far,reached:[near,far].map(g=>!!glow.reach(g,at)),dark:[most(room),most(inside)]}));"""
+        got = outside_shapes.node(js.replace("'./drafttour", f"'{ROOT.as_posix()}/drafttour"), '')
+        self.assertTrue(100 < got['corners'] < 6000, got); self.assertAlmostEqual(got['size'], 21.6, places=3); self.assertEqual(got['names'], ['normal', 'position', 'uv'])
+        self.assertGreater(got['lit'], .4); self.assertLess(got['coarse'], .1); self.assertTrue(got['far']); self.assertEqual(got['reached'], [True, False]); self.assertLess(max(got['dark']), .01)
+
     def test_what_is_wrong(self):
         self.wrong('unknown setting "rof"', rof='hip')
         self.wrong('roof: type must be one of', roof=dict(type='dome'))

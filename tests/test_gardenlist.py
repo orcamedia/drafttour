@@ -47,7 +47,7 @@ class GardenList(unittest.TestCase):
         rows = gardenlist.rows(self.m); figures = dict(siteplan.figures(self.m))
         whole = sum(q['area'] for q in rows['ground']) + sum(q['area'] + q['edge'] for q in rows['pools']) + figures['Building on the ground']
         self.assertAlmostEqual(whole, figures['Plot'], delta=.1)
-        self.assertEqual([(q['mark'], q['name'], q['count']) for q in rows['lights']], [('L1', 'Spotlight', 5), ('L2', 'Path light', 6)])
+        self.assertEqual([(q['mark'], q['name'], q['count']) for q in rows['lights']], [('L1', 'Spotlight', 5), ('L2', 'Path light', 9)])
         fence, *gates = rows['fence']
         self.assertAlmostEqual(fence['length'], 4 * 26000 - 6600, delta=2); self.assertEqual([(q['width'], q['count']) for q in gates], [(1600, 1), (5000, 1)])
 

@@ -803,7 +803,8 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
 - `lights` stand in the garden and shine at night: a `path` light is a low post with a pool of light around it, and a `spot` is a small
   lamp that lights the plant beside it from below. Each can have a `height`. `light: true` on a pool in the ground lights its water. Press the
   moon in the tour to see them. However many there are, a phone does not get slower. They light the ground, the paving, the fence and the
-  plants. With realistic light at night (`lighting: {night: true}`), path lights also light the outer walls and the furniture beside them.
+  plants. The furniture in the garden and the outer walls of the house catch the light of the lamps and of a lit pool beside them, also
+  with realistic light at night (`lighting: {night: true}`).
 - Furniture in the garden goes in the `items` of the ground floor, as in the house, and stands on the ground there. The library has
   daybeds, loungers, a cabana and an outdoor shower.
 - A door leads into the garden when it is in an outer wall. The build tells you when no door does.
