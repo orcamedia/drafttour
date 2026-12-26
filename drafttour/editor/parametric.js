@@ -85,6 +85,11 @@ function setupParametric(){
   }
   $('pfFinish').innerHTML=Object.entries(rules.finishes).map(([key,label])=>'<option value="'+key+'">'+label+'</option>').join('');
   $('pf-strip').innerHTML=rules.strips.map(key=>'<option value="'+key+'">'+title(key)+'</option>').join('');
+  const made={finish:'color',top_finish:'top_color'};     // a finish, and the colour that goes with it
+  for(const [key,color] of Object.entries(made)){
+    input(key).innerHTML=madeOptions('Painted');
+    input(key).onchange=()=>{const kind=input(key).value;input(color).value=kind?DATA.photos[kind].color:rules.look[color];preview();};
+  }
   let target,type,kind;
   dialog.onkeydown=e=>e.stopPropagation();
   const number=k=>input(k).value===''?NaN:Number(input(k).value);
@@ -93,6 +98,7 @@ function setupParametric(){
       const parametric={};
       for(const key of Object.keys(rules.families.sideboard))parametric[key]=number(key);
       Object.assign(parametric,{color:input('color').value,top_color:input('top_color').value,strip:input('strip').value,light:input('light').checked});
+      for(const key in made)if(input(key).value)parametric[key]=input(key).value;
       return {type,parametric,w:number('width'),l:number('depth'),height:number('height'),above_floor:number('lift')};
     }
     const parametric={};
@@ -120,7 +126,8 @@ function setupParametric(){
     $('pfRound').hidden=!round;$('pfPanelBox').hidden=$('pfFinishBox').hidden=round;
     for(const [key,[min,max]] of Object.entries({...rules.limits,...rules.sizes[kind]})){input(key).min=min;input(key).max=max;}
     if(round){
-      const look={...rules.look,...piece.parametric};
+      const look=roundFinish(piece).parametric;
+      for(const key in made)input(key).value=piece.parametric[key]||'';
       for(const key of ['color','top_color','strip'])input(key).value=look[key];
       input('light').checked=look.light;input('lift').value=piece.above_floor||0;
     }
@@ -132,7 +139,7 @@ function setupParametric(){
     $('pfFeetName').textContent=robe?'Plinth height (mm)':'Foot height (mm)';
     $('pfStorageHint').textContent=robe?'A door in each column, with long handles where two doors meet. Set the plinth to 0 for doors down to the floor.':'Doors fill the bottom row first, then drawers. Set feet to 0 for a flush base.';
     $('pfFinish').value=piece.material||'oak';
-    for(const [k,v] of Object.entries({width:piece.w,depth:piece.l,height:piece.height,...piece.parametric}))if(!(k in rules.look))input(k).value=v;
+    for(const [k,v] of Object.entries({width:piece.w,depth:piece.l,height:piece.height,...piece.parametric}))if(!(k in rules.look)&&!(k in made))input(k).value=v;
     preview();
   }
   function open(o){

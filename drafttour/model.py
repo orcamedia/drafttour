@@ -767,6 +767,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             if error:
                 bad.append(f'{w}: parametric: {error}'); continue
             opts['parametric'] = parametric.settings(o)
+            if made := parametric.finishes(o): opts['finishes'] = made
             if t == 'table':
                 opts['seats'] = 0
         if 'colors' in o:                                  # the colours of this piece alone: by the material that a part is made of, or part1, part2 ... of a model

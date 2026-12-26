@@ -32,7 +32,7 @@ def known():
         'light tones': model.TONES, 'light directions': model.SHINES, 'lighting': model.LIGHT_DEFAULTS, 'sales plan units': model.SALES_UNITS,
         'window panes': openings.KEYS, 'window opens': openings.OPENS, 'window glass': openings.GLASS,
         'outside roofs': outside.ROOFS, 'outside grounds': outside.GROUNDS, 'outside pools': outside.FORMS, 'outside fences': outside.FENCES, 'outside plants': outside.PLANTS, 'outside walls': outside.WALLS,
-        'made to measure': parametric.FAMILIES, **{f'made to measure {name}': settings for name, settings in parametric.FAMILIES.items()}, 'made to measure finishes': parametric.FINISHES, 'made to measure strips': parametric.STRIPS, 'made to measure look': parametric.LOOK,
+        'made to measure': parametric.FAMILIES, **{f'made to measure {name}': settings for name, settings in parametric.FAMILIES.items()}, 'made to measure finishes': parametric.FINISHES, 'made to measure strips': parametric.STRIPS, 'made to measure look': [*parametric.LOOK, *parametric.MADE],
         'fabrics': photofinish.COVERS, 'cabinet finishes': photofinish.CABINETS, 'photo finishes': photofinish.KINDS, 'railings': railings.TYPES, 'shower metals': showers.METALS,
         'wall finishes': wall_finishes.KINDS, 'wall finish patterns': wall_finishes.PATTERNS, 'wall finish tiles': wall_finishes.TILES, 'wall finish edges': wall_finishes.EDGES, 'wall finish corners': wall_finishes.CORNERS,
         'wall light metals': walllights.METALS, 'wall light directions': walllights.SHINES,

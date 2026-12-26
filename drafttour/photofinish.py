@@ -46,7 +46,8 @@ CABINETS = [*WOODS, *STONES]                            # and the fronts, workto
 def cloth(opts):
     """What each part of a piece of furniture is made of, as the finish of a floor is written: {'fabric': {kind, color, scale, rotation}}, with grain when
     it runs along the boards. A piece with a colour of its own for that part keeps it, and otherwise it has the colour of the photo."""
-    colors = opts.get('colors') or opts.get('fronts') or {}
+    p = opts.get('parametric') or {}
+    colors = dict(body=p['color'], top=p['top_color']) if 'fronts' in p else opts.get('colors') or opts.get('fronts') or {}
     return {part: dict(kind=kind, color=colors.get(part, KINDS[kind]['color']), scale=KINDS[kind]['size'], rotation=0, **({'grain': 1} if kind in WOODS else {})) for part, kind in opts['finishes'].items()}
 
 

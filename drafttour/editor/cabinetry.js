@@ -204,8 +204,7 @@ function setupCabinetry(){
   const plain=key=>key==='plinth'?'#1b1b1c':key==='splashback'?colour('worktop'):all.palette?.[key==='worktop'?'stone':'char']||(key==='worktop'?'#d3cabd':'#3b3a38');
   const made=key=>cover[key]||(key==='splashback'&&!paint.splashback?cover.worktop:undefined);  // wood or stone. A splashback goes with the worktop
   const colour=key=>paint[key]||(made(key)?DATA.photos[made(key)].color:plain(key));
-  $('cabColours').innerHTML=colours.map(k=>'<label id="cabHue-'+k+'">'+({base:'Base fronts',wall:'Wall fronts',tall:'Tall fronts',worktop:'Worktop',splashback:'Splashback',plinth:'Plinth'})[k]+'<input type="color" id="cab-'+k+'"><select id="cabMade-'+k+'" aria-label="Material of the '+k+(['base','wall','tall'].includes(k)?' fronts':'')+'"><option value="">'+(k==='splashback'?'As the worktop':'Painted')+'</option>'+
-    COVERS.filter(([group])=>group!=='Fabric').map(([group,kinds])=>'<optgroup label="'+group+'">'+kinds.map(kind=>'<option value="'+kind+'">'+escapeText(DATA.photos[kind].name)+'</option>').join('')+'</optgroup>').join('')+'</select></label>').join('');
+  $('cabColours').innerHTML=colours.map(k=>'<label id="cabHue-'+k+'">'+({base:'Base fronts',wall:'Wall fronts',tall:'Tall fronts',worktop:'Worktop',splashback:'Splashback',plinth:'Plinth'})[k]+'<input type="color" id="cab-'+k+'"><select id="cabMade-'+k+'" aria-label="Material of the '+k+(['base','wall','tall'].includes(k)?' fronts':'')+'">'+madeOptions(k==='splashback'?'As the worktop':'Painted')+'</select></label>').join('');
   const total=s=>(sides[s]||[]).reduce((sum,b)=>sum+b.w,0);
   const natural=()=>isle()?Math.max(total('main'),total('back'))+2*(thick[ends.value]||0):total('main')+['left','right'].reduce((sum,s)=>sum+(sides[s]?cornerSize(s)+(overhang[s]||0):0),0);
   const naturalLong=()=>round()?cornerSize()+Math.max(total('left'),total('right')):0;
