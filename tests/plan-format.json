@@ -1,5 +1,5 @@
 {
- "schema": 14,
+ "schema": 15,
  "known": {
   "arches": [
    "corners",
@@ -603,6 +603,7 @@
    "at",
    "height",
    "id",
+   "name",
    "type"
   ],
   "settings of outside pool": [
