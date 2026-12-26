@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from drafttour import bake, glb, model, models, photofinish, render, web
+from drafttour import bake, cabinetlist, glb, joinery, model, models, photofinish, render, web
 
 ROOT = Path(__file__).resolve().parents[1]
 ROOM = dict(name='Made up', outline=[[0, 0], [8000, 0], [8000, 4000], [0, 4000]], walls=[[0, 0, 8000, 150]], rooms=[dict(name='Room', rects=[[150, 150, 7850, 3850]])])
@@ -35,7 +35,8 @@ class Fabrics(unittest.TestCase):
         for item, said in ((dict(DRAWN, finishes=dict(velvet='boucle')), 'unknown material "velvet"'), (dict(DRAWN, finishes=dict(part1='boucle')), 'unknown material "part1"'),
                            (dict(DRAWN, finishes=dict(fabric='herringbone')), 'fabric must be one of woven_linen'), (dict(DRAWN, finishes=dict(fabric=['boucle'])), 'fabric must be one of'),
                            (dict(DRAWN, finishes='boucle'), 'needs one for each material'), (dict(DRAWN, finishes={}), 'needs one for each material'),
-                           (dict(type='kitchen', at=[1000, 200, 2200, 800], model=['base_unit', 'base_unit'], finishes=dict(char='boucle')), 'finishes is not for cabinets')):
+                           (dict(type='kitchen', at=[1000, 200, 2200, 800], model=['base_unit', 'base_unit'], finishes=dict(char='boucle')), 'finishes of cabinets are for'),
+                           (dict(type='kitchen', at=[1000, 200, 2200, 800], model=['base_unit', 'base_unit'], finishes=dict(base='boucle')), 'base must be one of oak_planks')):
             with self.subTest(item=item), self.assertRaisesRegex(model.PlanError, re.escape(said)): room(item)
 
     @unittest.skipUnless(NODE, 'Node is needed')
@@ -90,6 +91,44 @@ out.table=buildThings(T,floor,models).filter(t=>t.p.cloth).length;console.log(JS
         self.assertGreater(got['table'], 0)
         for name in ('desk', 'turned'):
             with self.subTest(piece=name): self.assertGreater(got[name][0], 3); self.assertAlmostEqual(got[name][1], 1.4, delta=.03)
+
+    def test_what_a_kitchen_is_made_of(self):
+        run = dict(type='kitchen', at=[1000, 200, 2200, 800], model=['base_unit', 'base_unit'], finishes=dict(base='walnut_veneer', worktop='white_marble'))
+        made = lambda **more: web.data(m := room(dict(run, **more)), m.floors)['items'][0]
+        item, color = made(splashback=600, fronts=dict(base='#805030')), photofinish.KINDS['white_marble']['color']
+        self.assertEqual({k: (q['kind'], q['color'], q.get('grain')) for k, q in item['cloth'].items()}, dict(base=('walnut_veneer', '#805030', 1), worktop=('white_marble', color, None), splashback=('white_marble', color, None)))
+        self.assertEqual(item['fronts'], dict(base='#805030', worktop=color, splashback=color))
+        self.assertNotIn('splashback', made()['cloth'])
+        self.assertNotIn('splashback', made(splashback=600, fronts=dict(splashback='#ffffff'))['cloth'])      # it has a colour of its own
+        with tempfile.TemporaryDirectory() as d:
+            m = room(run); cabinetlist.write(m, Path(d), 'list', joinery.runs(m))
+            said = (Path(d) / 'list.csv').read_text(encoding='utf-8-sig')
+        self.assertIn('Walnut veneer #', said); self.assertIn('White marble ' + color, said)
+
+    @unittest.skipUnless(NODE, 'Node is needed')
+    def test_kitchen_is_one_slab(self):
+        """What it is made of goes on from unit to unit, so a point has one place in it from both sides. Grain stands upright on the fronts, and follows a worktop around the corner."""
+        straight = dict(type='kitchen', at=[200, 200, 2000, 800], model=['base_unit', 'drawer_unit', dict(unit='base_unit', width=600)], above=['wall_unit', 'wall_unit', 'wall_unit'], finishes=dict(base='walnut_veneer', wall='oak_planks', worktop='green_marble', plinth='terrazzo'))
+        corner = dict(type='kitchen', at=[3000, 200, 5450, 2650], model=['base_unit', 'base_unit', 'base_unit'], left=dict(model=['base_unit', 'base_unit', 'base_unit']), finishes=dict(worktop='oak_planks', base='walnut_veneer'))
+        m = room(straight, corner)
+        script = """const V=process.argv[1],T=require(V+'/vendor/three.min.js'),{buildThings}=require(V+'/viewer/things.js');
+const {floor,models}=JSON.parse(require('fs').readFileSync(0,'utf8')),out={kinds:[],torn:0,joins:0,upright:[0,0],top:[0,0],side:[0,0]},[line,L]=floor.items;
+const each=(t,f)=>{const {position:p,uv}=t.geo.attributes,ix=t.geo.index.array,at=i=>new T.Vector3().fromBufferAttribute(p,i).applyMatrix4(t.matrix);for(let k=0;k<ix.length;k+=3){const i=[ix[k],ix[k+1],ix[k+2]],P=i.map(at),n=P[1].clone().sub(P[0]).cross(P[2].clone().sub(P[0])).normalize();f(P,i.map(j=>[uv.getX(j),uv.getY(j)]),n);}};
+// how far u, the grain, goes with a step along a way
+const along=(P,U,way,to)=>{for(const [a,b] of [[0,1],[1,2],[2,0]]){const d=P[b].clone().sub(P[a]),l=d.length();if(l<.02||Math.abs(d.dot(way))<l*.999)continue;to[Math.abs(Math.abs(U[a][0]-U[b][0])-l)<.002?0:1]++;}};
+const X=new T.Vector3(1,0,0),Y=new T.Vector3(0,1,0),Z=new T.Vector3(0,0,1),A=buildThings(T,{items:[line]},models).filter(t=>t.p.cloth),B=buildThings(T,{items:[L]},models).filter(t=>t.p.cloth),seen=new Map();
+out.kinds=[...new Set(A.map(t=>t.p.cloth.kind))].sort();
+for(const t of A) each(t,(P,U,n)=>{if(t.p.cloth.kind==='green_marble'&&n.y>.99) P.forEach((q,i)=>{const key=[q.x,q.y,q.z].map(v=>Math.round(v*1000)).join(),was=seen.get(key);if(was&&was[0]!==t){out.joins++;out.torn=Math.max(out.torn,Math.hypot(was[1][0]-U[i][0],was[1][1]-U[i][1]));}else seen.set(key,[t,U[i]]);});
+  if(t.p.cloth.grain&&n.z>.99) along(P,U,Y,out.upright);});
+const front=.801;for(const t of B) each(t,(P,U,n)=>{const z=(P[0].z+P[1].z+P[2].z)/3;if(t.p.cloth.kind==='oak_planks'&&Math.abs(n.y)>.99) z>front?along(P,U,Z,out.side):along(P,U,X,out.top);});
+console.log(JSON.stringify(out));"""
+        run = subprocess.run([NODE, '-e', script, (ROOT / 'drafttour').as_posix()], input=json.dumps(dict(floor=json.loads(json.dumps(web.data(m, m.floors))), models=models.used(m.floors))), capture_output=True, text=True, encoding='utf-8')
+        self.assertEqual(run.returncode, 0, run.stderr[-800:])
+        got = json.loads(run.stdout)
+        self.assertEqual(got['kinds'], ['green_marble', 'oak_planks', 'terrazzo', 'walnut_veneer'])
+        self.assertGreater(got['joins'], 3); self.assertLess(got['torn'], .003)
+        for name in ('upright', 'top', 'side'):
+            with self.subTest(part=name): self.assertGreater(got[name][0], 3); self.assertEqual(got[name][1], 0)
 
     def test_tour_and_light(self):
         with tempfile.TemporaryDirectory() as d:

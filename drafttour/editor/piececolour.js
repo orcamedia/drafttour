@@ -7,6 +7,14 @@ const photosLike=like=>Object.keys(DATA.photos).filter(kind=>DATA.photos[kind].l
 const COVERS=[['Fabric',photosLike('carpet')],['Wood',photosLike('wood')],['Stone',photosLike('marble')]];
 const CLOTH_PARTS=/^(fabric|linen|leather|white|rug|mesh)$/, HARD_PARTS=/^(oak|oakD|oakP|door|box|char|stone|shelf|locker|clad|paper)$/;
 const clothOf=({finishes,colors})=>finishes?Object.fromEntries(Object.entries(finishes).map(([part,kind])=>[part,{kind,color:colors?.[part]||DATA.photos[kind].color,scale:DATA.photos[kind].size,rotation:0,...(DATA.photos[kind].like==='wood'?{grain:1}:{})}])):undefined;
+// The same for a run of cabinets, by the names of its fronts, with the colours that go with it. As finished() in cabinets.py
+function runFinish(obj){
+  if(!obj.finishes) return {};
+  const made={...obj.finishes},own=obj.fronts||{};
+  if(obj.splashback&&made.worktop&&!made.splashback&&!own.splashback) made.splashback=made.worktop;
+  const fronts={...Object.fromEntries(Object.entries(made).map(([k,kind])=>[k,DATA.photos[kind].color])),...own};
+  return {fronts,cloth:clothOf({finishes:made,colors:fronts})};
+}
 const PLAIN_LOOK=new Set(['lamp','mirror','screen','glass','leaf','leaf2','amber','sheer','frosted','tinted']); // what these are made of says how they look
 const canColour=obj=>!Array.isArray(obj.model)&&!cabinetRun(obj)&&!obj.parametric?.fronts&&obj.type!=='wall_light';
 const colourKind=obj=>typeof obj.model==='string'?'model:'+obj.model:obj.type+':'+(obj.material||'')+(obj.design||'');
