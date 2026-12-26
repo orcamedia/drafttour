@@ -4,6 +4,7 @@ import io
 import json
 import math
 import re
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -140,13 +141,13 @@ class Outside(unittest.TestCase):
     def test_the_ground_in_photos(self):
         """A tour carries the pictures of the ground it shows and no others. A picture leaves the colour of the plan as it is, and is small."""
         every = web.ground()
-        self.assertLessEqual(set(every), set(outside.GROUNDS))
+        grown = {'plants', 'bark', 'hedge'}; self.assertLessEqual(set(every), set(outside.GROUNDS) | grown)
         for kind, q in every.items():
             for name in ('map', 'bumps'):
                 if name not in q: continue
                 data = base64.b64decode(q[name].split(',')[1]); self.assertLess(len(data), 350_000, kind)
                 picture = np.asarray(Image.open(io.BytesIO(data)).convert('RGB'), float) / 255
-                if name == 'map':
+                if name == 'map' and kind != 'plants':     # that one is cut out, in its own colours
                     light = np.where(picture <= .04045, picture / 12.92, ((picture + .055) / 1.055) ** 2.4).mean((0, 1)) * q['gain']
                     self.assertLess(abs(light - 1).max(), .06, kind)
         said = json.loads((ROOT / 'drafttour/viewer/ground/ground.json').read_text(encoding='utf-8'))
@@ -160,6 +161,23 @@ class Outside(unittest.TestCase):
             self.assertEqual(shown(load()), {'grass', 'paving', 'decking', 'flowerbed'})
             self.assertEqual(shown(load(areas=None, pools=None, ground='sand', roof=dict(type='flat'))), {'gravel'})
             self.assertEqual(shown(load(areas=None, pools=None, ground='concrete')), set())
+            self.assertEqual(shown(load(areas=None, pools=None, ground='concrete', planting='realistic')), grown)
+            self.assertEqual(shown(load(areas=None, pools=None, ground='concrete', planting='realistic', fence=None)), grown - {'hedge'})
+
+    def test_realistic_plants(self):
+        """They stand where the plan says, about as wide as on the drawings, the same each time, and a park of them is not much heavier than a garden."""
+        self.assertEqual(load().outside.data['planting'], 'simple'); self.wrong('planting', planting='lush')
+        js = """const T=require('./drafttour/vendor/three.min.js');Object.assign(global,require('./drafttour/viewer/plants.js'));const {buildOutside}=require('./drafttour/viewer/outside.js');
+          const O=JSON.parse(require('fs').readFileSync(0)),run=(more,lush=true)=>buildOutside(T,{...O,flowers:[],fence:null,...more},lush).parts.filter(p=>p.name==='Plants');
+          const about=p=>{let far=0,low=9,high=0,bad=0,n=0;for(const {geo} of p) for(const k of ['position','normal','uv','color']){const a=geo.attributes[k];if(!a||a.count!==geo.attributes.position.count||!a.array.every(Number.isFinite)) bad++;if(k==='position'){n+=a.count/3;for(let i=0;i<a.count;i++){far=Math.max(far,Math.hypot(a.getX(i)-3,a.getZ(i)-4));low=Math.min(low,a.getY(i));high=Math.max(high,a.getY(i));}}}return {far,low:low+O.drop/1000,high:high+O.drop/1000,bad,n};};
+          const one=type=>[{type,x:3000,d:4000,h:5000}],out={};for(const type of ['tree','pine','palm','shrub']) out[type]=about(run({plants:one(type)}));
+          const many=Array.from({length:300},(_,i)=>({type:['tree','pine','palm','shrub'][i%4],x:i*900,d:0,h:5000})),whole=()=>run({plants:one('tree'),flowers:O.flowers,fence:O.fence}).map(p=>p.geo.attributes.position.array.join()).join();
+          console.log(JSON.stringify({out,park:run({plants:many}).reduce((s,p)=>s+p.geo.attributes.position.count/3,0),same:whole()===whole(),simple:run({plants:one('tree')},false).map(p=>p.mat).sort(),all:about(run({plants:one('tree'),flowers:O.flowers,fence:O.fence})).bad}));"""
+        q = json.loads(subprocess.run(['node', '-e', js], input=json.dumps(load().outside.data), capture_output=True, text=True, encoding='utf-8', cwd=ROOT, check=True).stdout)
+        for kind, p in q['out'].items():
+            self.assertEqual(p['bad'], 0, kind); self.assertLess(p['far'], 5 * outside.SPREAD[kind] + .45, kind); self.assertGreater(p['far'], 5 * outside.SPREAD[kind] * .5, kind)
+            self.assertGreater(p['low'], -.4, kind); self.assertTrue(4 < p['high'] < 5.7, (kind, p['high'])); self.assertLess(p['n'], 5000, kind)
+        self.assertLess(q['park'], 220_000); self.assertTrue(q['same']); self.assertEqual(q['simple'], ['leaves', 'trunk']); self.assertEqual(q['all'], 0)
 
     def test_3d_file(self):
         with tempfile.TemporaryDirectory() as folder:

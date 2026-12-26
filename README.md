@@ -728,6 +728,9 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
   one terrace, and it is up to 2000 mm deep, because it stands on the floor. It has no name of its own: the tour stops at the terrace.
 - `fence` is `timber`, a `wall`, `bars` or a `hedge` along the edge of the plot, with `gates` where you say.
 - `plants` are a `tree`, `pine`, `palm` or `shrub`, each with its own `height` if you like.
+- `planting: realistic` gives the plants, the flowerbeds and a hedge real leaves, bark and flowers in the tour and in the
+  editor. Without it they are drawn simply, which is lighter: realistic plants add about 0.4 MB to a tour. The rendered
+  pictures and the 3D file have the simple ones.
 - Grass, paving, decking, gravel and flowerbeds are drawn from photos, in the `color` you give them. A tour carries only the pictures that
   its garden shows, 0.1 to 0.5 MB each. A pool is tiled, and its water is darker where it is deep.
 - Furniture in the garden goes in the `items` of the ground floor, as in the house, and stands on the ground there. The library has
@@ -1028,7 +1031,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 `schema` is the version of the plan's format. A plan without it is version 1 and opens as before. Version 2 has ids for walls, doors and
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
-version 7 can have dormers, roof windows and pools on a floor, and version 8 the `beam` of lamps. A plan
+version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, and version 9 realistic `planting` in the garden. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 
