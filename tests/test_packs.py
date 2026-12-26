@@ -346,6 +346,30 @@ class Offered(unittest.TestCase):
         packs.download('kit')
         self.assertEqual(sorted(self.asked[before:]), ['/kit/library.json'])            # no model is taken twice
 
+    def test_visitors_walk_around_the_posts_of_a_piece(self):
+        """A parasol has a pole, and the rest of it is overhead. The build and the editor put the pole in the same place, however the piece is turned."""
+        self.offer(stool=CHAIR, shelf=VASE)
+        wide, _, deep = models.unpack(CHAIR)['size']; self.say('stool', type='decor', posts=[[wide / 4, deep / 2 - 20, 40]])
+        self.say('shelf', type='decor', posts=[[9e4, 0, 40]])                   # beside the piece itself: left out
+        packs.download('kit')
+        self.assertIn('posts', packs.shown()['kit/stool']); self.assertNotIn('posts', packs.shown()['kit/shelf'])
+        self.plan('kit/stool', 'kit/shelf'); file = self.home / 'plan.yaml'; file.write_text(file.read_text(encoding='utf-8').replace('type: chair', 'type: decor'), encoding='utf-8')
+        m = model.load(file); one, other = m.items
+        self.assertEqual((one.solid, len(model.posts(one)), model.posts(other)), (False, 1, []))
+        self.assertLess(model.posts(one)[0].difference(m.blocks).area, 1)
+        one.through = True; self.assertEqual(model.posts(one), []); one.through = False
+        walk = (Path(model.__file__).parent / 'editor/walk.js').read_text(encoding='utf-8'); code = walk[walk.index('function postsOf'):walk.index('function canStand')]
+        turns, spots = [(face, angle) for face in ('down', 'right', 'up', 'left') for angle in (0, 25)], []
+        for face, angle in turns:
+            one.turn, one.angle, one.w, one.l, one.x, one.d = model.TURN[face], angle, wide * 2, deep * 1.5, 3000, 2000
+            p = model.posts(one)[0]; spots.append([p.centroid.x, p.centroid.y])
+        size = lambda face: [deep * 1.5, wide * 2] if face in ('left', 'right') else [wide * 2, deep * 1.5]
+        calls = [[dict(model='kit/stool', face=face, angle=angle), 3000, 2000, *size(face)] for face, angle in turns]
+        said = json.loads(subprocess.run(['node', '-e', f"const DATA={json.dumps(dict(catalog={'kit/stool': packs.shown()['kit/stool']}))};{code};console.log(JSON.stringify({json.dumps(calls)}.map(c=>postsOf(...c)[0])))"],
+                                         capture_output=True, text=True, encoding='utf-8', check=True).stdout)
+        for want, ring in zip(spots, said):
+            for k in (0, 1): self.assertAlmostEqual(sum(p[k] for p in ring) / len(ring), want[k], delta=1)
+
     def test_a_lamp_of_a_collection_gives_light(self):
         """What the list says of a lamp reaches the plan, the tour and the editor, and its bulb and shade can glow."""
         lamp = (models.HERE / 'birch_table_lamp.glb').read_bytes()

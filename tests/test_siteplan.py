@@ -57,6 +57,7 @@ class SitePlan(unittest.TestCase):
             files = build()
             for name in ('house-site-plan.dxf', 'house-site-plan.pdf', 'house-site-plan.png', 'house-sales-plan-garden.pdf'): self.assertIn(name, files)
             words = lambda name: {e.dxf.text for e in ezdxf.readfile(out / name).modelspace().query('TEXT')}
+            for kind in ('pdf', 'png', 'csv'): self.assertIn(f'house-garden-schedule.{kind}', files)
             self.assertIn('POOL', words('house-floor-plan-first-floor.dxf')); self.assertNotIn('POOL', words('house-floor-plan-ground-floor.dxf'))
             del raw['outside']; build()
             self.assertFalse([p.name for p in out.iterdir() if 'site-plan' in p.name or 'garden' in p.name])

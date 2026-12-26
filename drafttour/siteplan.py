@@ -7,7 +7,7 @@ from ezdxf.fonts import fonts
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import polylabel, unary_union
 
-from . import cad, elevations, outside, schedule
+from . import cad, elevations, gardenlist, outside, schedule
 from .model import ft_in
 
 LAYERS = [('L-PLOT', 7, 50), ('L-GROUND', 8, 13), ('L-GROUND-FILL', 254, 0), ('L-POOL', 150, 30), ('L-POOL-FILL', 151, 0), ('L-FENCE', 32, 25), ('L-PLANT', 94, 18), ('L-LIGHT', 40, 25), ('L-FURNITURE', 8, 13),
@@ -156,6 +156,9 @@ def write(m, out, stem):
     for q, g in p['areas']:
         if g.area > (14 * scale) * (5 * scale): text((q.get('name') or outside.GROUNDS[q['type']][0]).upper(), *middle(g), 1.9)
     text(m.name.upper(), *middle(p['building']), 2.8, False)
+    for (what, i), mark in gardenlist.marks(m).items():    # beside each plant and light, as in the garden schedule
+        q = o[what][i]; r = q['h'] * SPREAD[q['type']] if what == 'plants' else 1.5 * scale
+        text(mark, q['x'] + r + (.8 + .75 * len(mark)) * scale, q['d'], 1.6)
 
     # the size of the plot, and how far the building stands from its edges
     ds = doc.dimstyles.new('SITE')
@@ -187,7 +190,7 @@ def write(m, out, stem):
         for what, mm in high: say(what, X, y, 2.7, most=44); say(f'{mm:.0f}', X + 46, y, 2.7, most=17); say(ft_in(mm), X + 65, y, 2.2, 150, most=18); y -= 5.4
     a, b, c, d = a - 16 * scale, b - (15 if north is not None else 0) * scale, c, d + 16 * scale
     at = (a + c) / 2, -(b + d) / 2
-    said = ['Sizes in mm, taken square to the sheet.', 'Dashed: the outline of the ground floor.', 'Arrows point down the slope of the roof.', 'Not a survey: check the edge of the plot.']
+    said = ['Sizes in mm, taken square to the sheet.', 'Dashed: the outline of the ground floor.', 'Arrows point down the slope of the roof.', *(['P and L: see the garden schedule.'] if o['plants'] or o['lights'] else []), 'Not a survey: check the edge of the plot.']
     name = elevations.sheet(doc, m, 0, 1, scale, at, 'Site plan', rows, said)
     doc.layouts.delete('Layout1')
     doc.set_modelspace_vport(height=cad.VH * scale, center=at)
