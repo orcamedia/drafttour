@@ -12,7 +12,8 @@ function thingBox(o){
     const item=sceneObjects(false).items[o.i];
     if(o.obj.type==='rug') return {ring:pieceRing(o),z0:0,z1:15,up:false};
     const tall=pieceTall(item),low=tall.lifts?item.above_floor||0:0;
-    return {ring:pieceRing(o),z0:low+tall.z0,z1:low+tall.z1,foot:low,up:tall.lifts};
+    const down=gardenDrop({type:o.obj.type,x:o.x+o.w/2,d:o.y+o.h/2});
+    return {ring:pieceRing(o),z0:low+tall.z0-down,z1:low+tall.z1-down,foot:low,down,up:tall.lifts};
   }
   if(o.key==='doors'||o.key==='windows'){
     const at=flat(o.obj),q=at?{at}:upright(o.obj),[sill,head]=o.key==='doors'?[0,o.obj.height??M.doorH]:windowHeights(o.obj);
@@ -33,7 +34,7 @@ function modelAt(e){
   const ray=modelRay(e);
   let end=null,solid=null;
   for(const hit of ray.intersectObjects(scene.children)){
-    if(!hit.object.visible) continue;
+    if(!hit.object.visible||hit.object.userData.garden) continue;
     const at=[hit.point.x*1000,hit.point.z*1000,hit.point.y*1000],o=thingAround(at);
     if(o) return {o,z:at[2]};
     if(!hit.object.material.transparent){end=hit;solid=wallAround(at);break;}   // the glass of a table is part of it, other glass is looked through
@@ -82,7 +83,7 @@ const modelScale=()=>{ // mm in a pixel across the picture, and how much of a he
 
 // True when the press was for editing, false when it turns the model.
 function modelDown(e){
-  if(!modelView()||piece||layer!=='objects'||e.button!==0) return false;
+  if(!modelView()||outsideOn()||piece||layer!=='objects'||e.button!==0) return false;
   if(directTool){                                          // a tap draws, a drag still turns the model
     const {clientX,clientY,altKey,shiftKey}=e;
     modelDrag={id:e.pointerId,from:[clientX,clientY],tap:{clientX,clientY,altKey,shiftKey},moved:false};
@@ -109,12 +110,12 @@ function modelMove(e){
   const {o}=drag,step=+$('snap').value||1,scale=modelScale();
   if(modelDrag.lift){
     const {box,high}=modelDrag,by=(modelDrag.from[1]-e.clientY)*scale.px/scale.up;
-    const tops=$('magnet').checked&&!e.altKey?records().filter(r=>r.id!==o.id&&r.key==='items').map(thingBox).filter(b=>b&&modelOver(b.ring,box.ring)).map(b=>b.z1):[];
+    const tops=$('magnet').checked&&!e.altKey?records().filter(r=>r.id!==o.id&&r.key==='items').map(thingBox).filter(b=>b&&modelOver(b.ring,box.ring)).map(b=>b.z1+(b.down||0)):[];
     let low=Math.round((box.foot+by)/step)*step;
     const top=tops.find(t=>Math.abs(t-box.foot-by)<10*scale.px);
     if(top!==undefined) low=top;
     const [least,most]=liftLimits(o.obj,high);
-    low=Math.max(least,Math.min(most-(box.z1-box.foot),low));
+    low=Math.max(least,Math.min(most-(box.z1+box.down-box.foot),low));
     liftItem(current().obj,low,o);
     drag.lifted=drag.moved=Math.abs(low-box.foot)>.05;
     $('hint').textContent=lengthText(Math.round(low))+' above the floor'+(top!==undefined&&low?' · on top':'');
@@ -181,7 +182,7 @@ const modelHint='Click a thing or a wall to select it · Drag to orbit · Doors 
 
 // The outline of what is selected, over the picture.
 function modelInk(){
-  const svg=$('modelInk'),shown=modelView()&&layer==='objects'&&!libraryOpen,o=shown?current():null,b=o&&thingBox(o);
+  const svg=$('modelInk'),shown=modelView()&&!outsideOn()&&layer==='objects'&&!libraryOpen,o=shown?current():null,b=o&&thingBox(o);
   const more=shown?group().filter(q=>q.id!==selected):[],boxes=[...more.map(thingBox),b].filter(Boolean);
   const drawn=shown&&!!directTool;
   svg.style.display=boxes.length||drawn?'':'none';

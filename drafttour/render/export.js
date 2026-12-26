@@ -2,7 +2,8 @@
 // position XYZ, shading normal XYZ, UV, material number, all float32.
 const fs = require('fs'), T = require('../vendor/three.min.js');
 const build = require('../viewer/scene.js'), {ownItems, buildThings, cabinetLights, roomFloors} = require('../viewer/things.js');
-const {floors, models} = JSON.parse(fs.readFileSync('scene.json', 'utf8'));
+const {buildOutside, outerWalls} = require('../viewer/outside.js');
+const {floors, models, outside:around} = JSON.parse(fs.readFileSync('scene.json', 'utf8'));
 const out = fs.openSync('vertices.bin', 'w'), materials = [], lights = [];
 const buffer = new Float32Array(9 * 16384);
 // What a thing is made of when its name says it: a material of the scene, or the colour of the plan that a part of a model takes.
@@ -14,15 +15,18 @@ function flush() {
   fs.writeFileSync(out, buffer.subarray(0, offset));
   offset = 0;
 }
-for (const floor of floors) {
+let face;                                                  // the colour of the outer walls when the plan gives them none
+for (const [level, floor] of floors.entries()) {
   const scene = build(T, {...floor, items:ownItems(floor.items, floor.doors, floor.doorH)});
+  face ||= scene.MATS.wall.c;
+  if (around?.walls) { outerWalls(scene.panels, floor, around, level); scene.MATS.facade = scene.MATS.wall; }
   const elevation = floor.y / 1000, ids = new Map();
   // box: on a solid thing the pattern is laid on from the six sides, as its faces have no measure of their own
   function material(name, spec, box) {
     const key = box ? name+' box' : name;
     if (!ids.has(key)) {
       const base = scene.MATS[name] || {}, made = name.split(' #')[0], wall = WALL.exec(name), on = wall && floor.wallFinishes[+wall[1]];
-      const own = /^rf(\d+)$/.exec(name), finish = floor.finishes[name] || (own && floor.rooms[+own[1]].finish) || (on && !wall[2] && on.finish) || null;         // of the level, of the floor of one room, or of one wall
+      const own = /^rf(\d+)$/.exec(name), finish = (name === 'facade' && around.walls) || floor.finishes[name] || (own && floor.rooms[+own[1]].finish) || (on && !wall[2] && on.finish) || null;         // of the level, of the floor of one room, or of one wall
       // boards on the floor, but plain grain on the timber of furniture and doors. On a wall: paint, or the battens and reeds that stand out from it
       const kind = finish?.kind || (on ? (wall[2] ? (on.kind==='panels'?'plain':'grain') : on.kind==='paint'?'plaster':'plain')
         : LOOK[made] || (/^drape\d+$/.test(name) ? 'linen' : base.t==='wood'?'grain':base.t) || (name==='floor'?'wood':made));
@@ -88,6 +92,21 @@ for (const floor of floors) {
   for (const part of floor.slab?.over||[]) sheet(part,-floor.slab.drop/1000,-1,'outside',outside);
   for (const {mat,rings,up} of roomFloors(floor)) for (const ring of rings) sheet([ring],.002+up,1,mat);
   for (const l of [...scene.lights, ...cabinetLights(T, floor.items, models)]) lights.push({...l,p:[l.p[0],l.p[1]+elevation,l.p[2]]});
+}
+// What lies around the building, and the land beyond its plot as far as one can see
+if (around) {
+  const {parts, mats} = buildOutside(T, around), ids = {}, green = {leaves:1, needles:1, fronds:1};
+  mats.outerwall = {...mats.outerwall, c:face};
+  const id = name => ids[name] ??= (() => { const d = mats[name], f = name === 'outerwall' && around.walls;
+    if (d.t && f) delete d.t;
+    return materials.push(f ? {color:f.color, kind:f.kind, scale:f.scale, rotation:f.rotation, image:f.image}
+      : {color:green[name] ? '#'+new T.Color(d.c).lerp(new T.Color('#b9cf8a'),.3).getHexString() : d.c, kind:/^water/.test(name) ? 'water' : name === 'outerwall' ? 'plaster' : name === 'fence' && d.t === 'planks' ? 'grain' : d.t || (green[name] ? 'leafy' : 'plain'), r:d.r, box:green[name]}) - 1; })();
+  const put = (n, p, u, v, i) => { if (offset === buffer.length) flush(); buffer.set([...p, ...n, u, v, i], offset); offset += 9; };
+  for (const {mat, geo} of parts) { const {position:p, normal:n, uv} = geo.attributes, i = id(mat);
+    for (let k=0;k<p.count;k++) put([n.getX(k),n.getY(k),n.getZ(k)], [p.getX(k),p.getY(k),p.getZ(k)], uv.getX(k), -uv.getY(k), i); }
+  const at = ([x,d]) => new T.Vector2(x/1000,d/1000), [a,b,c,d] = around.bounds, far = 1500e3, y = -around.drop/1000 - .01;
+  const edge = [[a-far,b-far],[c+far,b-far],[c+far,d+far],[a-far,d+far]].map(at), hole = around.plot.map(at), all = edge.concat(hole), land = materials.push({color:'#93a878', kind:'land', r:.95}) - 1;
+  for (const f of T.ShapeUtils.triangulateShape(edge,[hole])) for (const i of f) put([0,1,0], [all[i].x,y,all[i].y], all[i].x, all[i].y, land);
 }
 flush();
 fs.closeSync(out);

@@ -714,10 +714,15 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
   `overhang`. It follows every corner of the top floor, also of an L or a T. `ridge: across` or `down` turns a gable roof,
   `rise` says which side of a shed roof is high (`up`, the top of the plan, unless you say otherwise), and `parapet` is the height of the edge of a flat one. `thickness`, `color`
   and `underside` are there too. A storey that is wider than the one above it is closed with a flat roof.
+- A sloped roof can have `dormers` and `windows`, each `at` a point `[x, d]` on its slope: `dormers: [{at: [6500, 8800], width: 1800,
+  height: 1000}]` and `windows: [{at: [10200, 5000]}]`. A dormer has a `gable` or a `flat` roof as its `type`, and its front stands at
+  that point. A window has a `width` and a `length` up the slope. They turn with the slope by themselves.
 - `areas` cover the ground with `grass`, `paving`, `decking`, `gravel`, `concrete`, `sand` or a `flowerbed`. Give `at` or a
   `shape` of points. Later ones lie on top. One with a `name` is a stop of the tour. `ground` is what is everywhere else.
 - `pools` are a `rectangle`, `oval` or `kidney` in `at`, or a `shape` of points. `shallow` and `deep` make the floor fall to one
   side, `edge` is the width of the stone around the water, and `waist` says on which side a kidney narrows.
+- A pool with `floor: 2` stands on that floor instead of in the ground, for a roof terrace. With its edge it has to lie in one room or on
+  one terrace, and it is up to 2000 mm deep, because it stands on the floor. It has no name of its own: the tour stops at the terrace.
 - `fence` is `timber`, a `wall`, `bars` or a `hedge` along the edge of the plot, with `gates` where you say.
 - `plants` are a `tree`, `pine`, `palm` or `shrub`, each with its own `height` if you like.
 - Furniture in the garden goes in the `items` of the ground floor, as in the house, and stands on the ground there. The library has
@@ -725,7 +730,16 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
 - A door leads into the garden when it is in an outer wall. The build tells you when no door does.
 
 In Studio, **Outside** in the Project panel has all of this. Draw the plot, ground and pools on the board by dragging a box or tapping the
-corners, tap to place plants and gates, and drag anything to move it. The [garden house](examples/garden-house.yaml) uses most settings.
+corners, tap to place plants, gates, dormers and roof windows, and drag anything to move it. A pool drawn on the building stands on its highest floor there. The [garden house](examples/garden-house.yaml) uses most settings.
+
+The outside is in everything that is made of the plan:
+
+- The build adds a **site plan**, `<name>-site-plan.dxf`, `.pdf` and `.png`: the roof from above on the plot, with the garden, the
+  pools, the fence and the areas. The sales plan gets a sheet with the garden.
+- `--render` also takes the house from the garden and from above, and a picture in each place outside. For one of them alone, use
+  `--room "House from outside"` or the name of the place.
+- The editor's **3D model** has the buttons **Rooms** and **From outside**. **Export 3D** and a downloaded tour have the outside too, also
+  from an editor page without Studio.
 
 ## Picture quality
 
@@ -1870,7 +1884,7 @@ For a batch or a higher resolution, use the command line.
 
 - `--render` makes 16:9 perspective PNGs. `--panorama` makes 2:1 equirectangular
   JPEGs with GPano metadata. Use either option or both.
-- Repeat `--room` for more rooms, or omit it to render every room on every floor.
+- Repeat `--room` for more rooms, or omit it to render every room on every floor, and the outside if the plan has one.
 - Width defaults to 1280 pixels. Use an even value from 160 to 4096.
   Doubling width roughly quadruples render time at the same sample count.
 - Blender draws the pictures when it is installed. Samples default to 128 per pixel, up to 4096: 32 is enough to check the
@@ -2384,7 +2398,8 @@ sheet at a round scale, for a listing or a sales sheet. Nothing has to be set fo
   of `palette` and `finishes`. Furniture is drawn from above with a soft shadow, also what is marked `added: true`.
 - Beside the plan are the logo and firm of `brand`, the name of the plan, its area, a table of the rooms with their
   sizes and areas (indoor rooms and balconies each with a total), a scale bar and your `disclaimer`.
-- With several floors there is a sheet for each, all at one scale.
+- With several floors there is a sheet for each, all at one scale. A plan with `outside` gets one more, `<name>-sales-plan-garden`: the ground
+  floor on its plot, with the areas of the plot in place of those of the rooms.
 
 In Studio, choose **Sales plan** in the panel, under **Project**, for the settings below. Turn the dial for north. For the key plan, start with the outline of your
 plan, then drag boxes or tap corners for the whole floor and for its other parts. **Build files** makes the sheet.
@@ -2485,6 +2500,7 @@ What is in the file:
 - The whole building in metres, with Y up, and every floor at its height.
 - An object for each level. In it are **Walls** (with the doors, window frames, stairs, railings and the finishes on
   walls), **Glass**, **Floor**, **Ceiling** (with what hangs from it) and **Furniture**. Hide the ceiling to look in.
+- With `outside`, one more object with the **Roof**, **Outer walls**, **Ground**, **Pools**, **Fence** and **Plants**.
 - Every piece of furniture as an object of its own, named as in the plan, so that it can be moved, hidden or replaced.
   A kitchen has an object for each cabinet. A model that stands in the plan several times is stored once.
 - Materials with their colour, how rough they are and how much of a metal. Glass is see-through and lamps glow.
@@ -2505,6 +2521,7 @@ program that opens it. The command line draws the pattern of a finish as room im
 | `<name>-floor-plan.dxf` | Editable CAD drawing, 1:1 in mm. AutoCAD can save it as DWG |
 | `<name>-floor-plan.pdf` and `.png` | A3 sheet. Print at 100% |
 | `<name>-sales-plan.pdf` and `.png` | The floor in colour and furnished, with the name, size and area of each room, for a listing or a sales sheet. A3, to scale |
+| `<name>-site-plan.dxf`, `.pdf` and `.png` | For a plan with `outside`: the building on its plot from above, with its roof, the garden, the pools, the sizes and the areas |
 | `<name>-room-schedule.pdf`, `.png` and `.csv` | Room names, sizes, areas, finishes and ceiling heights, in mm and feet. Balconies and terraces have a total of their own |
 | `<name>-door-window-schedule.pdf`, `.png` and `.csv` | Every door, window and opening with its mark, a small picture, its rooms, size, sill and head, leaves or panes, glass and how it opens. For quotes and orders |
 | `<name>-cabinet-list.pdf`, `.png` and `.csv` | With a kitchen or furniture written as a list of units: every cabinet with a mark, its size, doors, drawers and colour, and the lengths of worktop, splashback and plinth. For quotes and orders |
@@ -2561,8 +2578,8 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
   3D view opens the roof over the walls around a room that is open to the sky. The tour keeps it on them.
 - Spiral stairs are round, with one post in the middle. Lifts have one door, on the same side on every floor. They
   are not read from drawings or scans. Folding doors can be written with `fold: true`.
-- The garden, the pools and the roof are in the tour and the 3D file that a build makes. The drawings, the sales plan, the rendered pictures,
-  the editor's own 3D view, its **Export 3D**, and a tour made by an editor page without Studio leave them out. A pool lies on the ground, not on a roof terrace, and roofs have no dormers or roof windows.
+- Dormers and roof windows are on the roof only. The rooms under them keep the ceiling they have in the plan and get no light through them.
+  A pool on a floor stands on it: it is not sunk into it.
 - The sales plan is drawn from above with flat symbols and plain colours. It is not a rendered picture: a 3D model is
   shown as the symbol of its kind, and a material as its colour.
 - In CAD, stretching a dimension updates the mm but not the feet and inches. Change `plan.yaml` and rebuild instead.
@@ -2578,7 +2595,9 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
   - `model.py` reads and checks the plan, `stairs.py` works out the steps, `lifts.py` the shafts, `cad.py` draws it, `web.py` writes the tour
   - `doors.py` works out sliding and folding doors, and doors in partitions; `editor/walk.js` and `editor/shape.js` have the same sums
   - `viewer/doors.js` opens and closes the leaves in the walkthrough
-  - `outside.py` works out the roof, the garden and the pools, `viewer/outside.js` draws them, and `editor/garden.js` is their dialog
+  - `outside.py` works out the roof, the garden and the pools, `siteplan.py` puts them on a sheet, and `viewer/outside.js` draws them in 3D.
+    `editor/garden.js` is their dialog. `editor/outsideshape.js` has the same sums as `outside.py`, with `editor/regions.js` for the shapes:
+    change both together, `tests/test_outside.py` compares them. `editor/outsideview.js` shows them in the editor
   - `editor.py` puts the editor into one page, and `editor/` has its scripts. A new script file there is loaded by itself, after
     the ones `editor.py` names and before `app.js`, so a new tool adds its file and is named in no list. A test of it that
     runs in Node is `tests/<name>.js`, started with `tests/editor.cjs <page> <name>`

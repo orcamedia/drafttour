@@ -19,7 +19,7 @@ function tourFloor(){
     return {name:r.name,rects:r.rects,poly:r.shape||curvesHere(r)&&r.rects.length===1?roomRings(r)[0]:undefined,short:r.short,pin,spot,area:areaOf(r),size,
       box:[c-a,d-b],look:tourLook(r,spot),tile:roomTiled(r),bright:r.brightness,...(floorFinish(r)?{finish:floorFinish(r)}:{})};
   });
-  const {items,windows,doors}=sceneObjects(true);
+  const {items:here,windows,doors}=sceneObjects(true), items=inTheGarden(here);
   const used=records().filter(o=>o.key==='items');
   items.forEach((item,i)=>{
     if(item.parametric){
@@ -78,11 +78,11 @@ function tourData(){
       floor=i;M=model;plan=all.floors?.[i]||all;
       return tourFloor();
     });
-    const names=floors.flatMap(f=>f.rooms.map(r=>r.name));
+    const outside=outsideForTour(), names=[...floors.flatMap(f=>f.rooms.map(r=>r.name)),...(outside?.places||[]).map(p=>p.name)];
     const tour=(all.tour?.length?all.tour:names).filter(n=>names.includes(n));
     const extent=bounds(floors.flatMap(f=>[f.extent.slice(0,2),f.extent.slice(2)]));
     return {name:all.name,X,Y,extent,floors,tour:tour.length?tour:names,
-      start:startOf(0),sun:all.sun||defaultSun,lighting:planLighting(),accent:all.accent||'#6f4a37'};
+      start:startOf(0),sun:all.sun||defaultSun,lighting:planLighting(),accent:all.accent||'#6f4a37',...(outside&&{outside})};
   }finally{({floor,M,plan,obstacles}=saved);}
 }
 
@@ -229,7 +229,8 @@ function setupRenders(){
     if(DATA.studio){
       const options=(all.floors||[all]).flatMap(level=>level.rooms.map(r=>
         new Option(all.floors?level.name+' · '+r.name:r.name,r.name)));
-      $('renderRoom').replaceChildren(new Option('Every room',''),...options);
+      if(all.outside) options.push(new Option('House from outside','House from outside'),...outsideNames().map(n=>new Option('Outside · '+n,n)));
+      $('renderRoom').replaceChildren(new Option(all.outside?'Every room and the outside':'Every room',''),...options);
       $('renderRoom').value=plan.rooms[0].name;
     }else status.textContent='Export your draft, then open it in local Studio with python build.py PROJECT --draft FILE --studio. Choose Renders & 360° there to create images.';
     dialog.showModal();
