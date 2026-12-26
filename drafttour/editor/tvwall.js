@@ -56,9 +56,10 @@ function tvStart(w){
   if(!found) return s;
   const {cabinet:{o,u0,u1},lights,tv,panels,paint}=found, spec=o.parametric, ends=panels.map(q=>q.reach.slice(0,2));
   const lo=ends.length?Math.min(...ends.map(e=>e[0])):u0, hi=ends.length?Math.max(...ends.map(e=>e[1])):u1, wide=tv&&tv.u1-tv.u0;
+  const look=roundFinish(o).parametric;
   return {...s,width:tenth(hi-lo),middle:tenth((lo+hi)/2),panels:!!panels.length,panel:ends.length?tenth(ends[0][1]-ends[0][0]):panel,long:tenth(u1-u0),
     inches:wide?TV_SIZES.reduce((m,n)=>Math.abs(tvSize(n)[0]-wide)<Math.abs(tvSize(m)[0]-wide)?n:m):0,lights:!!lights.length,under:!!spec.light,decor:!!found.decor.length,
-    wall:paint?.f.color||s.wall,...(panels[0]?.f.color&&{panelColor:panels[0].f.color}),cabinet:spec.color||s.cabinet,top:spec.top_color||s.top,
+    wall:paint?.f.color||s.wall,...(panels[0]?.f.color&&{panelColor:panels[0].f.color}),cabinet:look.color,top:look.top_color,cabinetMade:spec.finish||'',topMade:spec.top_finish||'',
     metal:spec.strip==='black'?'black':'brass'};
 }
 function tvProblem(w,s){
@@ -94,8 +95,9 @@ function tvPieces(w,s,room,found=tvFound(w)){
   const old=like?.old||{}, radius=Math.min(old.radius??180,deep-20), same=like&&Math.abs(like.long-s.long)<1;
   const fronts=same?old.fronts:Math.max(1,Math.min(10,Math.floor(s.long/Math.max(200,radius+20)),Math.round(s.long/680)));
   const as=(q,item)=>q?.o.id===undefined?item:{...item,id:q.o.id}; // what takes the place of a piece that was here is that piece
+  const {finish:f1,top_finish:f2,...kept}=old, made={...(s.cabinetMade&&{finish:s.cabinetMade}),...(s.topMade&&{top_finish:s.topMade})};
   const items=[as(found?.cabinet,{...like?.more,type:'cabinet',at:tvSpot(w,u(-s.long/2),u(s.long/2),0,deep),...face,height,above_floor:lift,
-    parametric:{...old,fronts,radius,top:old.top??40,color:s.cabinet,top_color:s.top,strip:s.metal,light:s.under&&lift>=40}})];
+    parametric:{...kept,...made,fronts,radius,top:old.top??40,color:s.cabinet,top_color:s.top,strip:s.metal,light:s.under&&lift>=40}})];
   if(!lift) delete items[0].above_floor;
   if(s.inches){
     const [wide,tall]=tvSize(s.inches), low=Math.round(Math.min(Math.max(top+90,1150-tall/2),high-tall-100));
@@ -156,11 +158,15 @@ function setupTvWall(){
   const dialog=$('tvDialog'), numbers=['width','middle','panel','long'], ticks=['panels','lights','under','decor','led'], colours={wall:'wall',panelColor:'panel',cabinet:'cabinet',top:'top'};
   const paint=k=>k==='wall'?'tv-wall-colour':'tv-'+k;
   let rooms=[], walls=[], extra={};
+  for(const k of ['cabinet','top']){
+    $('tv-'+k+'Made').innerHTML=madeOptions('Painted');
+    $('tv-'+k+'Made').onchange=()=>{const kind=$('tv-'+k+'Made').value;$('tv-'+k).value=kind?DATA.photos[kind].color:TV_LOOK[k];preview();};
+  }
   const room=()=>rooms[$('tv-room').value], wall=()=>walls[$('tv-wall').value];
   dialog.onkeydown=e=>e.stopPropagation();
   $('tv-inches').innerHTML='<option value="0">None</option>'+TV_SIZES.map(n=>`<option value="${n}">${n} inch</option>`).join('');
   function read(){
-    const s={...extra,inches:+$('tv-inches').value,metal:$('tv-metal').value};
+    const s={...extra,inches:+$('tv-inches').value,metal:$('tv-metal').value,cabinetMade:$('tv-cabinetMade').value,topMade:$('tv-topMade').value};
     for(const k of numbers) s[k]=$('tv-'+k).value===''?NaN:+$('tv-'+k).value;
     for(const k of ticks) s[k]=$('tv-'+k).checked;
     for(const k in colours) s[k]=$(paint(k)).value;
@@ -188,6 +194,7 @@ function setupTvWall(){
     for(const k of numbers) $('tv-'+k).value=s[k];
     for(const k of ticks) $('tv-'+k).checked=!!s[k];
     for(const k in colours) $(paint(k)).value=s[k]||TV_LOOK[colours[k]];
+    for(const k of ['cabinetMade','topMade']) $('tv-'+k).value=s[k]||'';
     $('tv-inches').value=s.inches;$('tv-metal').value=s.metal;$('tvApply').textContent=tvFound(wall())?'Change TV wall':'Add TV wall';
     preview();
   }

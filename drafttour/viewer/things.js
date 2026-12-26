@@ -326,13 +326,14 @@ function solidPieces(P, N, tris) {
     if (size > q.most * 1.01 && Math.hypot(x, z) > .95) { q.most = size; const quarter = Math.PI / 2, turn = Math.atan2(x, z); q.turn = turn - Math.round(turn / quarter) * quarter; if (Math.abs(q.turn) < 1e-3) q.turn = 0; } });
   for (const q of all.values()) { const c = Math.cos(q.turn), s = Math.sin(q.turn), lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; q.seen = (x, y, z) => [x * c - z * s, y, x * s + z * c];
     for (const k of q.tris) for (const i of tris[k]) q.seen(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]).forEach((v, j) => { lo[j] = Math.min(lo[j], v); hi[j] = Math.max(hi[j], v); });
-    const size = hi.map((v, j) => v - lo[j]); q.long = size[2] > size[0] * 1.02 ? (size[1] > size[2] * 1.02 ? 1 : 2) : size[1] > size[0] * 1.02 ? 1 : 0; q.high = size[1]; delete q.tris; }
+    const size = hi.map((v, j) => v - lo[j]); q.long = size[1] > Math.max(size[0], size[2]) * .6 ? 1 : size[2] > size[0] * 1.02 ? 2 : 0; /* a door or the side of a bookcase stands, though it can be a little wider than high */ q.high = size[1]; delete q.tris; }
   return k => all.get(root(at[k]));
 }
 // The shape with its place on the finish, in metres. s: how much the piece is stretched. grain: it runs along every board and leg, as the timber does.
 // at: where the piece stands in a longer run, which the finish goes along with. way: which way the grain of a board runs, 0 to 2, when not along its longest side.
 // Where two sides meet a corner is there twice, but the triangles keep their order. A shape without an index keeps its corners too
 function layCloth(T, geo, s = [1, 1, 1], grain = 0, at = [0, 0, 0], way = q => q.long) {
+  if (geo.attributes.along) { geo.setAttribute('uv', geo.attributes.along); return geo; } // a round shell knows its place on the finish (scene.js)
   const p = geo.attributes.position.array, n = geo.attributes.normal.array, ix = geo.index?.array, count = ix ? ix.length : p.length / 3, seen = new Map(), P = [], N = [], U = [], I = [], tris = [];
   for (let k = 0; k < count; k += 3) tris.push([0, 1, 2].map(j => ix ? ix[k + j] : k + j));
   const big = Float32Array.from(p, (v, k) => v * s[k % 3] + at[k % 3]), of = grain || !ix ? solidPieces(big, n, tris) : null; // what the scene draws stands where it is, so it can be turned

@@ -159,6 +159,26 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(m.warnings, [])
             self.assertTrue(all(f.runs for f in m.wall_finishes))
 
+            page.click('#tvNew')                                                                   # in wood and marble: in the plan, in the build, and there again
+            page.select_option('#tv-cabinetMade', 'walnut_veneer'); page.select_option('#tv-topMade', 'white_marble')
+            expect(page.locator('#tv-cabinet')).to_have_value(page.evaluate('DATA.photos.walnut_veneer.color'))
+            page.click('#tvApply')
+            made = items()[1]['parametric']
+            self.assertEqual((made['finish'], made['top_finish'], made['color']), ('walnut_veneer', 'white_marble', page.evaluate('DATA.photos.walnut_veneer.color')))
+            self.assertEqual(web.data(m := build(), m.floors)['items'][1]['cloth'], page.evaluate('sceneObjects(true).items[1].cloth'))
+            page.evaluate("selected='items-1';refresh()"); page.click('#pfEdit')                   # custom furniture has the same lists
+            expect(page.locator('#pf-finish')).to_have_value('walnut_veneer')
+            page.select_option('#pf-top_finish', '')
+            page.click('#pfApply')
+            self.assertEqual({k: v for k, v in items()[1]['parametric'].items() if 'finish' in k}, dict(finish='walnut_veneer'))
+            page.click('#tvNew')
+            expect(page.locator('#tv-cabinetMade')).to_have_value('walnut_veneer')
+            page.select_option('#tv-cabinetMade', '')
+            page.click('#tvApply')
+            self.assertNotIn('finish', items()[1]['parametric'])
+            for _ in range(3): page.evaluate("$('undo').click()")
+            self.assertNotIn('finish', items()[1]['parametric'])
+
             # opened again it reads what is there, keeps what it does not ask for, and takes its place
             page.evaluate("edit(()=>{const c=plan.items.find(o=>o.type==='cabinet');c.height=500;})")
             page.click('#tvNew')

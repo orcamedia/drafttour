@@ -124,8 +124,23 @@ const CONES = { narrow: 24, medium: 40, wide: 60 }, cone = deg => { const a = de
 /*endCone*/const WARM = [1, .85, .68], light = (x, y, z, w, l, e, dir = [0, -1, 0], c = WARM/*cone*/, beam/*endCone*/) => { const d = a => v3(...a).transformDirection(mx).toArray(), long = w >= l ? [1, 0, 0] : [0, 0, 1]; lights.push({ g: cur, p: v3(x, y, z).applyMatrix4(mx).toArray(), w: Math.max(w, l), l: Math.min(w, l), e, dir: d(dir), ax: d(long), c/*cone*/, ...(CONES[beam] ? { spread: cone(CONES[beam]) } : {})/*endCone*/ }); };
 // run f where something at an angle stands: pose is [x, d, degrees clockwise on the plan]
 const posed = (pose, f) => pose ? at(M(pose[0]), 0, M(pose[1]), -pose[2] * PI / 180, f) : f();
-/*round*/const sideboard = o => { const lift = M(o.above_floor || 0), p = o.parametric, L = M(o.l), hex = (c, r) => { const n = 'c' + c.slice(1) + (r < .3 ? 's' : ''); MATS[n] ||= { c, r }; return n; }, mats = { body: hex(p.color, .45), top: hex(p.top_color, .22) };
-  for (const { mat: m, path, c, d, cap } of sideboardShells(o)) { const mat = mats[m] || m, P = [], N = [], y0 = lift + M(c), y1 = lift + M(d), H = y1 - y0, put = (x, y, z, n) => { P.push(M(x), y, M(z)); N.push(...n); };
+/*round*//*cloth*/
+// A shell in wood or stone, in small pieces, because the light is kept at their corners. along: where each point lies on the finish, in metres. It is wrapped around
+// the outline as veneer is, so the grain runs on over all the fronts and around both ends
+const clothShell = (mat, path, y0, y1, cap) => { const P = [], N = [], A = [], put = (x, y, z, n, u, v) => { P.push(x, y, z); N.push(...n); A.push(u, v); }, step = .15;
+  const Q = path.map(q => [M(q[0]), M(q[1]), q[2], q[3], M(q[4]), M(q[5]), q[6], q[7]]), long = Q.map(q => Math.hypot(q[4] - q[0], q[5] - q[1])), front = Q.findIndex(q => q[3] === 1 && q[7] === 1), from = []; // from: how far along the outline each piece starts. Along the front that is x
+  from[front] = Q[front][0]; for (let k = front + 1; k < Q.length; k++) from[k] = from[k - 1] + long[k - 1]; for (let k = front - 1; k >= 0; k--) from[k] = from[k + 1] - long[k];
+  const grid = (w, h, f) => { const a = Math.max(1, Math.ceil(w / step)), b = Math.max(1, Math.ceil(h / step)); for (let i = 0; i < a; i++) for (let j = 0; j < b; j++) for (const [p, q] of [[i, j], [i + 1, j], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i, j + 1]]) f(p / a, q / b); };
+  if (cap !== 'only') { Q.forEach(([a, b, nx, nz, e, f, mx, mz], k) => grid(long[k], y1 - y0, (s, t) => put(a + (e - a) * s, y0 + (y1 - y0) * t, b + (f - b) * s, [nx + (mx - nx) * s, 0, nz + (mz - nz) * s], from[k] + long[k] * s, y0 + (y1 - y0) * t)));
+    const [a, b] = Q[0], e = Q.at(-1)[4]; if (Q[0][2] === -1 && Q.at(-1)[6] === 1) grid(e - a, y1 - y0, (s, t) => put(e + (a - e) * s, y0 + (y1 - y0) * t, b, [0, 0, -1], -(e + (a - e) * s), y0 + (y1 - y0) * t)); }
+  if (cap) { const turned = Q.filter(q => q[2] !== q[6] || q[3] !== q[7]), x = -Q[0][0], z0 = Q[0][1], z1 = Math.max(...Q.map(q => q[5])), R = turned.length ? z1 - Q[0][5] : 0, rings = 4;
+    for (const [y, up] of [[y1, 1], [y0, -1]]) { if (y < .02) continue; const at = (u, z) => put(u, y, z, [0, up, 0], u, -up * z);
+      for (const [u, v, w] of [[-x + R, x - R, z1], ...(R ? [[-x, -x + R, z1 - R], [x - R, x, z1 - R]] : [])]) grid(v - u, w - z0, (s, t) => at(u + (v - u) * s, up > 0 ? w - (w - z0) * t : z0 + (w - z0) * t));
+      for (const [a, b, , , e, f] of turned) { const cx = Math.sign(a + e) * (x - R), cz = z1 - R, on = (q, s, k) => [cx + (q - cx) * k / rings, cz + (s - cz) * k / rings];
+        for (let k = 0; k < rings; k++) { const A = on(a, b, k), B = on(a, b, k + 1), C = on(e, f, k + 1), D = on(e, f, k); for (const q of up > 0 ? [A, B, C, ...(k ? [A, C, D] : [])] : [A, C, B, ...(k ? [A, D, C] : [])]) at(...q); } } } }
+  const g = new T.BufferGeometry(); for (const [k, v, n] of [['position', P, 3], ['normal', N, 3], ['along', A, 2]]) g.setAttribute(k, new T.Float32BufferAttribute(v, n)); part(mat, g); };
+/*endCloth*/const sideboard = o => { const lift = M(o.above_floor || 0), p = o.parametric, L = M(o.l), hex = (c, r) => { const n = 'c' + c.slice(1) + (r < .3 ? 's' : ''); MATS[n] ||= { c, r }; return n; }, mats = { body: hex(p.color, .45), top: hex(p.top_color, .22) };
+  for (const { mat: m, path, c, d, cap } of sideboardShells(o)) { /*cloth*/const made = o.cloth?.[m]; if (made) { MATS[m] ||= { c: made.color, r: .45 }; clothShell(m, path, lift + M(c), lift + M(d), cap); continue; } /*endCloth*/const mat = mats[m] || m, P = [], N = [], y0 = lift + M(c), y1 = lift + M(d), H = y1 - y0, put = (x, y, z, n) => { P.push(M(x), y, M(z)); N.push(...n); };
     const four = (a, u, v, na, nb) => { const e = a.map((q, k) => q + u[k]), f = e.map((q, k) => q + v[k]), g = a.map((q, k) => q + v[k]); for (const [q, n] of [[a, na], [e, nb], [f, nb], [a, na], [f, nb], [g, na]]) put(...q, n); };
     // flat pieces are panels, which take their light at many points. The round corners are parts, in rows of small pieces for the same reason
     if (cap !== 'only') { const rows = H > .1 ? 4 : 1;
