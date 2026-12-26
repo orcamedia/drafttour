@@ -1048,6 +1048,10 @@ every floor, the furniture, finishes, lighting and prices. Change the copy, then
 **Design options** again. The left side shows the active plan. Choose another option on the
 right and a floor to compare. Both drawings use the same scale.
 
+**What is different on this floor**, under the drawings, lists what was moved and how far, what has another size, what is only in one
+of the two, and how the rooms changed. It knows an object by [its id](#ids-of-objects), so a sofa that went to another room is
+still the same sofa. Lights, finishes and services are named when they differ, without details.
+
 **Dim matching walls, openings, partitions and furniture** leaves changed objects at full
 contrast. Moving a sofa shows its old position on one side and its new position on the other.
 The room list and furniture count cover the displayed floor. Estimates cover the whole project
@@ -1069,6 +1073,8 @@ in Studio, not in an editor file opened from disk.
 
 - The findings are in three parts: safety and access, what gets in the way every day, and what the rooms could give. Each one says
   how much there is, what to aim for and what would help. The pins on the plan have the same numbers.
+- It also finds gaps under 600 mm between furniture, or beside a wall, that people squeeze through to save a walk or because there
+  is no other way. Chairs, low tables and other things that are moved aside do not count.
 - Choose a finding to go there. What it is about is selected, so you can drag it at once. The list is measured again after each
   change, and says how many findings are solved since you started.
 - The floor is coloured by how much room there is to walk with everyone on their seat. **Colour the floor by room to walk** turns
@@ -2322,7 +2328,8 @@ before you save, so make it again after a change. Kitchens and fitted cabinets h
 which **Build files** makes. Wall drawings need Studio.
 
 The inspector has **Above the floor** for every piece that can be raised, in every view. The wall units of a cabinet run are a part
-of it: set where they start with **Edit cabinetry**. A curved wall has no such view, but **PDF & CAD** draws it: start from another wall of the room.
+of it: set where they start with **Edit cabinetry**. A curved wall is laid flat, as on the drawings. What you
+move along it follows the curve and turns with it. Things across a corner or far out from the wall look stretched there.
 
 ### Edit room boundaries and dimensions
 

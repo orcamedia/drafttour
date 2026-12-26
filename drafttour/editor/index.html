@@ -502,6 +502,10 @@ body[data-shows=ft] #cabRows>div,body[data-shows=ft] .cabLabels{grid-template-co
 #designPair article{border:1px solid var(--sand-85);border-radius:12px;padding:12px;min-width:0;overflow-wrap:anywhere}
 #designPair h3{margin:0 0 10px;color:var(--sand-11);font-size:16px}
 #designPair svg{width:100%;height:clamp(165px,36vh,400px);background:var(--sand-95);border-radius:6px}
+#optionsDifferent h3{margin:14px 0 6px;font-size:16px}
+#optionsDifferent h4{margin:0 0 4px;font-size:13px;overflow-wrap:anywhere}
+#optionsDifferent ul{margin:0;padding-left:18px;font-size:13px}
+#optionsDifferent .designParts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-bottom:6px}
 #designPair ul{list-style:none;margin:8px 0 0;padding:0;font-size:13px}
 #designPair li{display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap;border-top:1px solid var(--sand-91);padding:6px 0}
 .designColors{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;margin:6px 0;color:var(--sand-25)}
@@ -829,6 +833,7 @@ main #rail button{width:100%}
 <select id="designFloor" aria-label="Compare floor"></select>
 <button id="designSwitch">Edit alternative</button><button id="designDelete">Delete alternative</button></div>
 <div id="designPair"><article id="designLeft"></article><article id="designRight"></article></div>
+<div id="optionsDifferent"></div>
 <label id="designFilter"><input type="checkbox" id="optionsChanges"> Dim matching walls, openings, partitions and furniture</label>
 </dialog>
 <dialog id="saveDialog" aria-labelledby="saveHeading"><form id="saveForm">

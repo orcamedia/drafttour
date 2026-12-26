@@ -3,12 +3,12 @@
 // along it from its left end as you look at it, and how high above the floor, in mm.
 const WALL_VIEW={near:150,over:700,deep:3000,least:300,socket:86}; // how far from the wall something may stand, or rest on what stands there
 const POINT_USUAL={outlet:300,switch:1100,board:1600,data:300,tap:1100,drain:500,valve:1000}; // where a point without a height is shown
-let wallView=null,wallDrag=null,wallTimer=null,wallVersion='';      // wallView: {room, side, pan}, room and side as in wallSides
+let wallView=null,wallDrag=null,wallTimer=null,wallVersion='';      // wallView: {room, side, pan}, room and side as in drawnSides
 
 // The walls of a room, left to right as you look at each: a is the left end, along the way to the right, into the way into the room,
 // off how far the wall stands from the edge of the room.
 function wallSides(room){
-  const lines=wfRoomLines(room).filter(l=>!onCurve(l)).map(([p,q,n])=>{ // a curved wall has a drawing, see curvedSides, and no view
+  const lines=wfRoomLines(room).filter(l=>!onCurve(l)).map(([p,q,n])=>{ // a curved wall is laid flat, see curvedSides
     const along=[n[1],-n[0]],back=dot([q[0]-p[0],q[1]-p[1]],along)<0;
     return {a:back?q:p,b:back?p:q,along,into:n};
   }), whole=[];
@@ -96,7 +96,7 @@ function wallThings(w){
 const wallDeep=things=>Math.min(WALL_VIEW.deep,Math.max(400,...things.map(t=>t.front+(t.o?.obj.type==='desk'?700:0)))+60);
 
 // ---------- moving
-const wallState=()=>{const room=wallRoom(),sides=room?wallSides(room):[],w=sides[Math.min(wallView.side,sides.length-1)];return w&&{room,sides,w,high:wallHigh(w)};};
+const wallState=()=>{const room=wallRoom(),sides=room?drawnSides(room):[],w=sides[Math.min(wallView.side,sides.length-1)];return w&&{room,sides,w,high:wallHigh(w)};};
 function wallNear(value,targets,radius){                   // the nearest line to take, as {by, at}
   let best=null;
   for(const [from,at] of targets){const by=at-from;if(Math.abs(by)<=radius&&(!best||Math.abs(by)<Math.abs(best.by))) best={by,at};}
@@ -107,7 +107,7 @@ function wallPut(w,high,q,du,dz,before,edge){
   const plane=k=>w.along[k]*du,p=n=>+n.toFixed(3);
   if(q.key==='services'){
     const was=before.services[q.i];
-    serviceList('services')[q.i]={...was,at:was.at.map((v,k)=>p(v+plane(k))),...(dz||was.height!==undefined?{height:Math.round((was.height??POINT_USUAL[was.type])+dz)}:{})};
+    serviceList('services')[q.i]={...was,at:w.slide?w.slide(was.at,du).map(p):was.at.map((v,k)=>p(v+plane(k))),...(dz||was.height!==undefined?{height:Math.round((was.height??POINT_USUAL[was.type])+dz)}:{})};
     return '';
   }
   if(q.key==='windows'||q.key==='doors'){
@@ -129,6 +129,11 @@ function wallPut(w,high,q,du,dz,before,edge){
     return '';
   }
   const was=before.items[q.i],now={...was,at:was.at.map((v,j)=>p(v+plane(j%2)))};
+  if(w.slide&&du){                                         // along a curved wall it turns with the wall
+    const mid=[q.o.x+q.o.w/2,q.o.y+q.o.h/2],to=w.slide(mid,du),turned=((was.angle||0)+w.bend(du)*180/Math.PI+540)%360-180;
+    now.at=was.at.map((v,j)=>p(v+to[j%2]-mid[j%2]));
+    if(Math.abs(turned)<.05) delete now.angle;else now.angle=tenth(turned);
+  }
   if(dz) liftItem(now,q.foot+dz,q.o);
   plan.items[q.i]=now;
   return '';
@@ -258,7 +263,7 @@ function wallPlace(e,{w,high}){
   edit(()=>{
     const list=serviceList('services');
     selected='services-'+list.length;
-    list.push({type,at:[0,1].map(k=>Math.round(w.a[k]+w.along[k]*u+w.into[k]*w.off)),height:z});
+    list.push({type,at:(w.place?w.place(u,0):[0,1].map(k=>w.a[k]+w.along[k]*u+w.into[k]*w.off)).map(Math.round),height:z});
   });
 }
 const wallHint='Drag things up, down or along the wall · Drag the wall to move the view';
@@ -348,10 +353,10 @@ function wallFirst(){
   const o=selected.startsWith('services-')?plan.services?.[+selected.split('-')[1]]:null,q=current()?.x!==undefined?current():null;
   const at=o?.at||q&&[q.x+q.w/2,q.y+q.h/2]||[cx,cy];
   const far=room=>Math.min(...wfRoomLines(room).map(([a,b])=>{const {l,along}=beside(at,a,b),t=Math.max(0,Math.min(1,along/l));return gapTo(at,a.map((v,k)=>v+(b[k]-v)*t));}));
-  const rooms=plan.rooms.filter(r=>wallSides(r).length),pointed=!!(o||q);
+  const rooms=plan.rooms.filter(r=>drawnSides(r).length),pointed=!!(o||q);
   const room=rooms.find(r=>inRoom(r,at))||rooms.map(r=>[far(r),r]).sort((a,b)=>a[0]-b[0])[0]?.[1];
   if(!room) return null;
-  const sides=wallSides(room),score=s=>{
+  const sides=drawnSides(room),score=s=>{
     if(!pointed) return -s.long;
     const [u,,v]=wallReach(s,[at]);
     return Math.abs(v)+Math.max(0,-u,u-s.long);

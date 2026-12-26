@@ -112,6 +112,19 @@ class ReviewSkill(unittest.TestCase):
         self.assertTrue(sofa(living))                                               # an office
         self.assertEqual(sofa(living + [dict(type='bed', at=[500, 7500, 2100, 9500], face='up')]), [])
 
+    def test_narrow_gaps(self):
+        """Between two things that people squeeze through to save a walk, or because there is no other way."""
+        row = lambda gap, end: [dict(type='cupboard', at=[100, 3800, 2600, 4200], face='up'), dict(type='cupboard', at=[2600 + gap, 3800, end, 4200], face='up')]
+        gaps = lambda items: self.kinds(self.review(office(items=items))[1], 'gap')
+        one, = gaps(row(450, 5400)); self.assertEqual((one['level'], one['mm'], one['good'], one['ids']), ('better', 450, 800, ['items-0', 'items-1'])); self.assertLess(abs(one['at'][0] - 2825), 60)
+        self.assertIn('two cupboards in Work', one['text']); self.assertIn('Leave 350 mm more, or close it', one['fix'])
+        only, = gaps(row(450, 6100)); self.assertEqual(only['level'], 'problem'); self.assertIn('Part of Work can only be reached', only['text'])
+        self.assertEqual(gaps(row(700, 5400)), []); self.assertEqual(gaps(row(150, 5400)), [])      # wide enough, and too narrow for anyone to try
+        self.assertEqual(gaps(row(450, 3700)), [])                                              # the way around it is as short
+        self.assertEqual(gaps([dict(type='cupboard', at=[500, 4500, 3000, 6100], face='up')]), [])      # it leads nowhere
+        self.assertEqual(gaps(row(450, 5400)[:1] + [dict(type='box', model='ottoman', at=[3300, 4000], face='up'), dict(type='cupboard', at=[3600, 3800, 5400, 4200], face='up')]), [])      # an ottoman is moved aside
+        beside, = gaps([dict(type='cupboard', at=[550, 3600, 5400, 4100], face='up')]); self.assertIn('the cupboard and the wall', beside['text'])
+
     def test_a_home_or_a_workplace(self):
         judge = lambda plan, **how: self.tool['review'](model.parse(plan, ROOT / 'plan.yaml'), **how)[0]['home']
         self.assertFalse(judge(office()))
