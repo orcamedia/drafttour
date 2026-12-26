@@ -130,13 +130,48 @@ console.log(JSON.stringify(out));"""
         for name in ('upright', 'top', 'side'):
             with self.subTest(part=name): self.assertGreater(got[name][0], 3); self.assertEqual(got[name][1], 0)
 
+    def test_what_round_ends_are_made_of(self):
+        tv = lambda **p: dict(type='cabinet', at=[1000, 200, 3400, 650], height=420, above_floor=180, parametric=dict(fronts=4, radius=180, top=30, **p))
+        made = lambda **p: web.data(m := room(tv(**p)), m.floors)['items'][0]
+        color = lambda kind: photofinish.KINDS[kind]['color']
+        item = made(finish='walnut_veneer', top_finish='white_marble', top_color='#ffeedd')
+        self.assertEqual({k: (q['kind'], q['color']) for k, q in item['cloth'].items()}, dict(body=('walnut_veneer', color('walnut_veneer')), top=('white_marble', '#ffeedd')))
+        self.assertEqual((item['parametric']['color'], 'finish' in item['parametric']), (color('walnut_veneer'), False))
+        self.assertNotIn('cloth', made())
+        for wrong in ('boucle', [], None):
+            with self.subTest(wrong=wrong), self.assertRaisesRegex(model.PlanError, 'finish must be one of oak_planks'): made(finish=wrong)
+        shelf = dict(type='cabinet', at=[1000, 200, 2200, 580], height=1200, parametric=dict(panel=22, rows=3, columns=3, doors=1, drawers=1, feet=0))
+        self.assertIn('cloth', web.data(m := room(dict(shelf, colors=dict(oak='#aa8866'), finishes=dict(oak='walnut_veneer'))), m.floors)['items'][0])      # what the editor offers, the build takes
+        with self.assertRaisesRegex(model.PlanError, 'incompatible fields: finishes'): room(dict(tv(), finishes=dict(oak='oak_planks')))
+
+    @unittest.skipUnless(NODE, 'Node is needed')
+    def test_grain_goes_around_the_ends(self):
+        """On a round cabinet a step along the outline is a step along the grain, on the curve too, and no front starts it anew. In a bookcase the sides stand."""
+        m = room(dict(type='cabinet', at=[1000, 1000, 3400, 1450], angle=20, height=420, parametric=dict(fronts=4, radius=180, top=30, finish='walnut_veneer', top_finish='oak_planks')),
+                 dict(type='cabinet', at=[4000, 1000, 5200, 1380], height=1200, parametric=dict(panel=22, rows=3, columns=3, doors=0, drawers=0, feet=0), finishes=dict(oak='walnut_veneer')))
+        script = """const V=process.argv[1],T=require(V+'/vendor/three.min.js'),build=require(V+'/viewer/scene.js'),{layCloth}=require(V+'/viewer/things.js');
+const f=JSON.parse(require('fs').readFileSync(0,'utf8')),s=build(T,f),out={lost:0,torn:0,joins:0,body:0,faces:0,stand:[0,0],lie:[0,0]},seen=new Map(),v=()=>new T.Vector3();
+for(const p of s.parts){const c=s.MATS[p.mat].cloth;if(!c)continue;const {position:P,normal:N,uv}=layCloth(T,p.geo,undefined,c.grain).attributes,round=/^(body|top) /.test(p.mat);
+  for(let i=0;i<P.count;i+=3){const q=[0,1,2].map(k=>v().fromBufferAttribute(P,i+k)),w=[0,1,2].map(k=>[uv.getX(i+k),uv.getY(i+k)]),n=q[1].clone().sub(q[0]).cross(q[2].clone().sub(q[0])).normalize();
+    if(round){out.body++;if(n.dot(v().fromBufferAttribute(N,i))<.9)out.faces++;for(const [a,b] of [[0,1],[1,2],[2,0]])out.lost=Math.max(out.lost,Math.abs(q[a].distanceTo(q[b])-Math.hypot(w[a][0]-w[b][0],w[a][1]-w[b][1])));
+      if(/^body/.test(p.mat)&&Math.abs(n.y)<.1)q.forEach((x,k)=>{const key=[x.x,x.y,x.z].map(t=>Math.round(t*1000)).join(),was=seen.get(key);if(was){out.joins++;if(Math.abs(n.dot(was[1]))>.5)out.torn=Math.max(out.torn,Math.abs(was[0][0]-w[k][0]));}else seen.set(key,[w[k],n]);});}
+    else if(Math.abs(n.x)>.99||n.z>.99)for(const [a,b] of [[0,1],[1,2],[2,0]]){const d=q[a].clone().sub(q[b]),upright=Math.abs(d.y)>.3&&Math.hypot(d.x,d.z)<.001,flat=Math.abs(d.x)>1&&Math.hypot(d.y,d.z)<.001;if(upright||flat)out[flat?'lie':'stand'][Math.abs(Math.abs(w[a][0]-w[b][0])-d.length())<.001?0:1]++;}}}
+console.log(JSON.stringify(out));"""
+        run = subprocess.run([NODE, '-e', script, (ROOT / 'drafttour').as_posix()], input=json.dumps(web.data(m, m.floors)), capture_output=True, text=True, encoding='utf-8')
+        self.assertEqual(run.returncode, 0, run.stderr[-800:])
+        got = json.loads(run.stdout)
+        self.assertGreater(got['body'], 200); self.assertGreater(got['joins'], 100); self.assertEqual(got['faces'], 0)
+        self.assertLess(got['lost'], .001); self.assertLess(got['torn'], .001)
+        for name in ('stand', 'lie'):
+            with self.subTest(boards=name): self.assertGreater(got[name][0], 3); self.assertEqual(got[name][1], 0)
+
     def test_tour_and_light(self):
         with tempfile.TemporaryDirectory() as d:
             page = lambda *items: (web.write(room(*items), Path(d) / 'tour.html'), (Path(d) / 'tour.html').read_text(encoding='utf-8'))[1]
             self.assertNotIn('const PHOTOS=', page(DRAWN, LIBRARY))
             self.assertIn('const PHOTOS={"boucle":', page(DRAWN, dict(LIBRARY, finishes=dict(fabric='boucle'))))
         drawn = (ROOT / 'drafttour/viewer/scene.js').read_text(encoding='utf-8')
-        self.assertEqual(len(re.findall(r'/\*cloth\*/.*?/\*endCloth\*/', drawn, re.S)), 1)
+        self.assertEqual(len(re.findall(r'/\*cloth\*/.*?/\*endCloth\*/', drawn, re.S)), 3)
         self.assertNotIn('.cloth', re.sub(r'/\*cloth\*/.*?/\*endCloth\*/', '', drawn, flags=re.S))      # other plans keep the light they have
 
     @unittest.skipUnless(NODE, 'Node is needed')

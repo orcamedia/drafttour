@@ -1066,7 +1066,7 @@ A plan without ids gets them when the editor opens it. They are written when you
 on they stay. Ids change nothing in the tour: that of a plan with ids is the same file, byte for byte. Only the
 [review page](#client-review) has them, to know what a comment is about.
 
-    schema: 16
+    schema: 17
     walls:
       - {at: [0, 0, 8000, 150], id: wall-7h6id6}
       - {path: [[4950, 150], [4950, 5850]], thickness: 100, bow: -900, id: wall-umfg3d}
@@ -1090,7 +1090,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, and version 16 `level`, `steps` and `low_walls` in the garden. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, and version 17 `level`, `steps` and `low_walls` in the garden. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 
@@ -1561,6 +1561,8 @@ down to the floor.
 follows the curve. It is 600 to 6000 wide and 200 to 1200 high. Lift it off the floor to hang it on the wall, and it can have
 a strip of light underneath. A thin band of brass or black stands between the fronts and the top, or none. The drawing shows
 its real outline. The [example](examples/round-cabinet.yaml) has one under a television and one on the floor.
+Its fronts and its top can be of wood or stone: `finish` and `top_finish` in `parametric`, such as `finish: walnut_veneer, top_finish: white_marble`.
+They take the same [materials as a kitchen](#realistic-furniture), and the grain runs around both ends. In the editor, choose them here or in **TV wall**.
 
 The footprint in `at` supplies width and depth. For a piece facing left or right these
 axes swap. Save or export YAML to keep the settings. Here are four examples under `items`.
@@ -1586,10 +1588,10 @@ items:
     at: [1000, 150, 5000, 600]
     height: 420
     above_floor: 180              # light needs 40 or more
-    parametric: {fronts: 6, radius: 180, top: 40, light: true}      # and color, top_color, strip: brass, black or none
+    parametric: {fronts: 6, radius: 180, top: 40, light: true}      # and color, top_color, finish, top_finish, strip: brass, black or none
 ```
 
-Choose `oak`, `oakD`, `white` or `char`. A cabinet with round ends has colours instead. The same geometry is generated for the editor,
+Choose `oak`, `oakD`, `white` or `char`, and give the piece `colors` or `finishes` of its own if you like. A cabinet with round ends has colours instead. The same geometry is generated for the editor,
 tour, lighting bake and still renderer. No model file is required. These are visual
 layouts with fixed fronts. Check actual construction, room clearances and sloped
 ceilings separately.

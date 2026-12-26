@@ -252,7 +252,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #tvDialog{width:min(640px,96vw);--pad:clamp(14px,4vw,24px);padding:var(--pad)}#tvDialog h2{margin:0 0 12px}#tvDialog [hidden]{display:none}
 #tvDialog .pfGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;align-items:end}#tvDialog input,#tvDialog select{margin:4px 0;width:100%;min-height:40px}
 #tvView{margin:8px 0;border-radius:12px;overflow:hidden;background:var(--hue-f5f6ef)}#tvView svg{display:block;width:100%;height:clamp(120px,30dvh,280px)}
-#tvDialog .check{display:flex;align-items:center;gap:8px}#tvDialog input[type=checkbox]{width:18px;min-height:18px;height:18px;accent-color:var(--sand-11)}#tvColours{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}#tvColours input{padding:3px}@media(max-width:520px){#tvColours{grid-template-columns:repeat(3,minmax(0,1fr))}}
+#tvDialog .check{display:flex;align-items:center;gap:8px}#tvDialog input[type=checkbox]{width:18px;min-height:18px;height:18px;accent-color:var(--sand-11)}#tvColours{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}#tvColours input{padding:3px}#tvColours label{min-width:0}#tvColours select{width:100%;margin-top:4px}@media(max-width:520px){#tvColours{grid-template-columns:repeat(3,minmax(0,1fr))}}
 #tvInfo,#tvError{font-size:13px;margin:6px 0;color:var(--sand-11)}#tvError{color:var(--hue-a7352b)}#tvApply{background:var(--sand-11);color:var(--sand-100)}#tvActions{position:sticky;bottom:0;background:var(--sand-100);padding:12px 0 4px}#tvActions button{min-height:44px}
 #layoutPanel>.row{align-items:center}#layoutPanel>.row h2{flex:1;margin:0;font-size:16px;white-space:nowrap}#layoutPanel>.row button{flex:none;width:auto}#layoutPanel h3{margin:16px 0 4px;font-size:12px}#layoutPanel ol,#layoutPanel ul{list-style:none;margin:0;padding:0}#layoutState{font-weight:600;margin:8px 0}#layoutPanel[aria-busy] #layoutState{opacity:.6}
 #layoutList li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:2px 8px;padding:9px 4px;border-top:1px solid var(--sand-91)}#layoutList li[aria-current]{background:var(--sand-93);border-radius:8px}
@@ -762,6 +762,8 @@ main #rail button{width:100%}
 <label>Corner radius<input type="number" data-mm id="pf-radius"></label>
 <label>Top thickness<input type="number" data-mm id="pf-top"></label>
 <label>Height above the floor<input type="number" data-mm id="pf-lift"></label>
+<label>Fronts material<select id="pf-finish"></select></label>
+<label>Top material<select id="pf-top_finish"></select></label>
 <label>Fronts colour<input type="color" id="pf-color"></label>
 <label>Top colour<input type="color" id="pf-top_color"></label>
 <label>Strip under the top<select id="pf-strip"></select></label>
@@ -791,7 +793,7 @@ main #rail button{width:100%}
 <label class="check"><input type="checkbox" id="tv-decor"> Vase and bowl</label>
 <label class="check" id="tvLedBox"><input type="checkbox" id="tv-led"> Hidden light in the ceiling</label>
 </div>
-<div id="tvColours"><label>Wall<input type="color" id="tv-wall-colour"></label><label>Panels<input type="color" id="tv-panelColor"></label><label>Cabinet<input type="color" id="tv-cabinet"></label><label>Top<input type="color" id="tv-top"></label>
+<div id="tvColours"><label>Wall<input type="color" id="tv-wall-colour"></label><label>Panels<input type="color" id="tv-panelColor"></label><label>Cabinet<input type="color" id="tv-cabinet"><select id="tv-cabinetMade" aria-label="Material of the cabinet"></select></label><label>Top<input type="color" id="tv-top"><select id="tv-topMade" aria-label="Material of the top"></select></label>
 <label>Metal<select id="tv-metal"><option value="brass">Brass</option><option value="black">Black</option></select></label></div>
 <div class="pfGrid" id="tvActions"><button id="tvCancel" type="button">Cancel</button><button id="tvApply" type="submit">Add TV wall</button></div>
 </form></dialog>
