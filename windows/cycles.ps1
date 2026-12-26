@@ -83,8 +83,8 @@ $off = 'CYCLES_STANDALONE_GUI', 'CYCLES_OSL', 'CYCLES_PATH_GUIDING', 'CYCLES_HYD
     'KTX', 'LIBMV', 'MANIFOLD', 'MESHOPTIMIZER', 'OPENAL', 'OPENTIMELINEIO', 'POTRACE', 'RUBBERBAND', 'XR_OPENXR', 'VULKAN_BACKEND', 'WINDOWS_BUNDLE_CRT', 'TBB_MALLOC_PROXY' | ForEach-Object { "-DWITH_$_=OFF" }
 $PSNativeCommandUseErrorActionPreference = $false
 cmake -G Ninja -C "$src\build_files\cmake\config\cycles_standalone.cmake" -S $src -B "$work\build" "-DLIBDIR=$($libs.Replace('\', '/'))" -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl "-DCMAKE_INSTALL_PREFIX=$work\made" @off *> "$work\build.log"
-if (-not $LASTEXITCODE) { cmake --build "$work\build" --target cycles *>> "$work\build.log" }
-if ($LASTEXITCODE) { Get-Content "$work\build.log" | Select-String 'CMake Error|error C\d|error LNK|fatal error|^FAILED|unresolved' -Context 0, 3 -NoEmphasis | Select-Object -First 25; Get-Content "$work\build.log" -Tail 15; throw "The whole log is $work\build.log" }
+if (-not $LASTEXITCODE) { cmake --build "$work\build" --target cycles -- -k 0 *>> "$work\build.log" }
+if ($LASTEXITCODE) { Get-Content "$work\build.log" | Select-String 'CMake Error|error C\d|error LNK|fatal error|^FAILED|unresolved' -NoEmphasis | ForEach-Object Line | Sort-Object -Unique | Select-Object -First 60; Get-Content "$work\build.log" -Tail 15; throw "The whole log is $work\build.log" }
 
 Write-Host 'No file of Blender itself'
 $used = ninja -C "$work\build" -t deps | ForEach-Object { $_.Trim().Replace('/', '\') } | Where-Object { $_ -like "$src\*" } | Sort-Object -Unique
