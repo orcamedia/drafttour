@@ -18,4 +18,6 @@ const parts = s.parts.map(p => ({ g: p.g, mat: p.mat, n: p.geo.attributes.positi
 const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3); let o = 0;
 for (const p of s.parts) { pos.set(p.geo.attributes.position.array, o); nor.set(p.geo.attributes.normal.array, o); o += p.geo.attributes.position.count * 3; }
 fs.writeFileSync(path.join(out, 'pos.f32'), pos); fs.writeFileSync(path.join(out, 'nor.f32'), nor); fs.writeFileSync(path.join(out, 'index.u32'), new Uint32Array(index));
-fs.writeFileSync(path.join(out, 'scene.json'), JSON.stringify({ parts, total: own, corners: first, panels: s.panels, lights: s.lights, size: s.SIZE, span: s.span, mats }));
+// The ground lies just under the floor, or where the things of a garden stand when that is lower: under it they would get no light
+const ground = Math.min(-.05 - (plan.y || 0) / 1000, ...plan.items.map(i => (i.above_floor || 0) / 1000 - .005));
+fs.writeFileSync(path.join(out, 'scene.json'), JSON.stringify({ ground, parts, total: own, corners: first, panels: s.panels, lights: s.lights, size: s.SIZE, span: s.span, mats }));

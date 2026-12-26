@@ -2,8 +2,10 @@
 // Used by the tour (app.js) and by the 3D file (glb.js), so no page or renderer code in here. Returns a list of { name, mat, geo }: geo has
 // position, normal and uv, the last in metres along the surface, and level is the floor on which a pool stands that is not in the garden. mats says what each mat looks like: c colour, r rough, t pattern, clear see-through, two both sides,
 // under the height of the water over it, which takes colour from what lies deep, waves the surface of water,
+// cut the part of a picture that must be there for a spot to be seen, tint corners with colours of their own,
 // lies what lies flat under the open sky: the exposure of a tour is made for rooms, and would wash its colour out.
-function buildOutside(T, O) {
+// lush: the plants of plants.js, for who can show their pictures. The 3D file and the pictures of a build have the drawn ones
+function buildOutside(T, O, lush = false) {
   const M = v => v / 1000, G = -M(O.drop), lots = new Map(), levels = new Map(), mats = {
     roof: { c: O.roof?.color || '#8f4f3c', r: O.roof?.type === 'flat' ? .95 : .8, t: O.roof?.type === 'flat' ? 'gravel' : 'rooftile' }, soffit: { c: O.roof?.under || '#f1ece2', r: .9, two: 1 },
     outerwall: { c: '#ede6d9', r: .95 }, step: { c: '#c9c2b4', r: .9 },
@@ -65,7 +67,7 @@ function buildOutside(T, O) {
     sheet(Pools, wet, p.water, null, G - .1, 1); if (p.edge.length) { sheet(Pools, 'coping', p.edge, null, G + .03, 1); if (!own) round(Pools, 'coping', p.edge, G - .02, G + .03); } });
 
   // ---------- the fence
-  if (O.fence) { const F = O.fence, h = M(F.height); mats.fence = { c: F.color, r: { timber: .85, bars: .5, wall: .95, hedge: 1 }[F.type], ...(F.type === 'timber' && { t: 'planks' }), ...(F.type === 'hedge' && { t: 'leafy' }) };
+  if (O.fence) { const F = O.fence, h = M(F.height); mats.fence = { c: F.color, r: { timber: .85, bars: .5, wall: .95, hedge: 1 }[F.type], ...(F.type === 'timber' && { t: 'planks' }), ...(F.type === 'hedge' && (lush ? { t: 'hedge', lies: 1 } : { t: 'leafy' })) };
     const total = F.paths.reduce((s, p) => s + p.slice(1).reduce((a, q, i) => a + Math.hypot(q[0] - p[i][0], q[1] - p[i][1]), 0), 0), gap = Math.max(.12, M(total) / 2500);
     for (const path of F.paths) path.slice(1).forEach((b, i) => { const a = path[i], l = M(Math.hypot(b[0] - a[0], b[1] - a[1])), turn = -Math.atan2(b[1] - a[1], b[0] - a[0]), at = (s, y, w, high, deep, over = 0) => box('Fence', 'fence', M(a[0]) + Math.cos(turn) * s, G + y + high / 2, M(a[1]) - Math.sin(turn) * s, w + over, high, deep, turn);
       if (l < .05) return; const t = M(F.thick);
@@ -81,12 +83,13 @@ function buildOutside(T, O) {
       else { for (const y of [.12, h - .06]) at(l / 2, y, l, .04, .03); const n = Math.floor(l / gap); for (let k = 1; k < n; k++) at(l * k / n, .12, .016, h - .12, .016); } }); }
 
   // ---------- plants
+  if (lush) { Object.assign(mats, plantLooks); growPlants(T, O, G, lot); }
   const fine = O.plants.length < 40 ? 2 : 1;
   const blob = (mat, x, y, z, r, flat = 1, detail = fine) => { const g = new T.IcosahedronGeometry(1, detail), p = g.attributes.position, n = g.attributes.normal, a = rnd() * 9, v = new T.Vector3();
     for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = 1 + .1 * Math.sin(v.x * 5 + a) * Math.cos(v.z * 4 - a) + .08 * Math.sin(v.y * 7 + a * 2); p.setXYZ(i, x + v.x * k * r, y + v.y * k * r * flat, z + v.z * k * r); v.y /= flat; v.normalize(); n.setXYZ(i, v.x, v.y, v.z); }
     put('Plants', mat, g); };
   const stem = (mat, x, y, z, h, r0, r1) => put('Plants', mat, new T.CylinderGeometry(r1, r0, h, 9), new T.Matrix4().makeTranslation(x, y + h / 2, z));
-  for (const p of O.plants) { const x = M(p.x), z = M(p.d), h = M(p.h);
+  for (const p of lush ? [] : O.plants) { const x = M(p.x), z = M(p.d), h = M(p.h);
     if (p.type === 'shrub') { for (let k = 0; k < 4; k++) { const a = k * 1.9 + rnd(), r = h * (.34 + .1 * rnd()); blob('leaves', x + Math.cos(a) * h * .22, G + r * .8 + h * .1 * rnd(), z + Math.sin(a) * h * .22, r, .95); } continue; }
     if (p.type === 'tree') { stem('trunk', x, G, z, h * .5, h * .032, h * .02); const s = h * .24; blob('leaves', x, G + h * .74, z, s * 1.05, .95); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3 + rnd() * .6; blob('leaves', x + Math.cos(a) * s * .85, G + h * (.56 + .16 * rnd()), z + Math.sin(a) * s * .85, s * (.62 + .22 * rnd()), .85); } continue; }
     if (p.type === 'pine') { stem('trunk', x, G, z, h * .3, h * .025, h * .018); for (let k = 0; k < 6; k++) { const t = k / 6, r = h * .2 * (1 - t * .8); put('Plants', 'needles', new T.ConeGeometry(r, h * .27, 12, 1, true), new T.Matrix4().makeRotationY(rnd() * 3).setPosition(x, G + h * (.24 + .13 * k), z)); } continue; }
@@ -94,9 +97,9 @@ function buildOutside(T, O) {
     for (let k = 0; k < n; k++) { const a = top(k / n), b = top((k + 1) / n), l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), g = new T.CylinderGeometry(h * .017, h * .021, l * 1.02, 8), way = new T.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(); put('Plants', 'palmtrunk', g, new T.Matrix4().compose(new T.Vector3(...a.map((v, i) => (v + b[i]) / 2)), new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), way), new T.Vector3(1, 1, 1))); }
     const c = top(1), F = lot('Plants', 'fronds'); for (let k = 0; k < 15; k++) { const a = k * 2.4 + rnd() * .3, rise = k < 5 ? .62 : k < 10 ? .32 : .02, L = h * .4 * (.85 + .3 * rnd()), dir = [Math.cos(a), Math.sin(a)], side = [-dir[1], dir[0]], at = s => { const u = s * L; return [c[0] + dir[0] * u * (1 - .18 * s), c[1] + u * rise - s * s * L * .72, c[2] + dir[1] * u * (1 - .18 * s)]; };
       for (let j = 0; j < 12; j++) { const s0 = .06 + j / 12 * .94, s1 = s0 + .055, p0 = at(s0), p1 = at(Math.min(1, s1)), w = L * .24 * Math.sin(Math.PI * Math.min(.97, .18 + s0 * .8)); for (const e of [-1, 1]) { const tip = at(Math.min(1.08, s0 + .16)).map((v, i) => v + (i === 0 ? side[0] : i === 2 ? side[1] : 0) * e * w - (i === 1 ? w * .45 : 0)); const f = facing(p0, p1, tip), m = Math.hypot(...f) || 1, up = f[1] < 0 ? -1 : 1; tri(F, p0, up > 0 ? p1 : tip, up > 0 ? tip : p1, f.map(v => v / m * up)); } } } }
-  for (const [x, d, h, tone] of O.flowers) { const r = M(h) * .45; blob('leaves', M(x), G + r * .7, M(d), r, .8, 1); for (let k = 0; k < 4; k++) { const a = k * 1.6 + tone; put('Plants', 'blooms' + tone, new T.OctahedronGeometry(r * .3), new T.Matrix4().makeTranslation(M(x) + Math.cos(a) * r * .6, G + r * (1.25 + .2 * rnd()), M(d) + Math.sin(a) * r * .6)); } }
+  for (const [x, d, h, tone] of lush ? [] : O.flowers) { const r = M(h) * .45; blob('leaves', M(x), G + r * .7, M(d), r, .8, 1); for (let k = 0; k < 4; k++) { const a = k * 1.6 + tone; put('Plants', 'blooms' + tone, new T.OctahedronGeometry(r * .3), new T.Matrix4().makeTranslation(M(x) + Math.cos(a) * r * .6, G + r * (1.25 + .2 * rnd()), M(d) + Math.sin(a) * r * .6)); } }
 
-  const parts = [...lots.values()].filter(q => q.P.length).map(({ name, mat, P, N, U }) => { const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); return { name, mat, geo, level: levels.get(name) }; });
+  const parts = [...lots.values()].filter(q => q.P.length).map(({ name, mat, P, N, U, C }) => { const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); if (C) geo.setAttribute('color', new T.Float32BufferAttribute(C, 3)); return { name, mat, geo, level: levels.get(name) }; });
   return { parts, mats };
 }
 // The pattern of a ground, of roof tiles or of a fence, as light and shade on its colour. Drawn in the page, so only the tour has it
@@ -118,7 +121,7 @@ function groundPattern(T, kind, sharp) {
 function outsideLook(T, d, { photos = {}, sharp = 1, done = () => {}, plain = false, kept = {} }) {
   const photo = photos[d.t], laid = (src, colour, size) => kept[src] ||= (() => { const t = new T.TextureLoader().load(src, done); if (colour) t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / size, 1 / size); t.anisotropy = sharp; return t; })();
   const o = { color: new T.Color(d.c).multiplyScalar((photo ? photo.gain : 1) * (plain || !d.lies ? 1 : .68)), map: photo ? laid(photo.map, true, photo.size) : d.t ? kept[d.t] ||= groundPattern(T, d.t, sharp) : null, side: d.two ? T.DoubleSide : T.FrontSide,
-    ...(d.clear && { transparent: true, opacity: d.waves ? .3 : d.clear, depthWrite: false }), ...(d.under !== undefined && { vertexColors: true }) };
+    ...(d.clear && { transparent: true, opacity: d.waves ? .3 : d.clear, depthWrite: false }), ...(d.cut && { alphaTest: d.cut }), ...((d.tint || d.under !== undefined) && { vertexColors: true }) };
   if (plain) return o;
   return { ...o, roughness: d.waves ? 1 : d.r, ...(photo?.bumps && { normalMap: laid(photo.bumps, false, photo.size) }), ...(d.under !== undefined && { emissive: '#ffffff', emissiveIntensity: .3, emissiveMap: kept.shimmer ||= waterPicture(T, 'shimmer', sharp) }) };
 }

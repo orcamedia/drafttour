@@ -133,7 +133,7 @@ if (!f.i) { const k = 1024 / (SIZE * 1.3), o = SIZE * .15, t = tex(1024, 1024, g
 };
 FL.forEach(raise); scene.updateMatrixWorld(true);
 // ---------- what lies around the building (outside.js): the roof in a group of its own, so that it can be taken away
-const SITE = OUT && (() => { const yard = new T.Group(), roof = new T.Group(), face = FL[0].SC.MATS.wall.c, { parts, mats } = buildOutside(T, OUT), made = {}, flat = [];
+const SITE = OUT && (() => { const yard = new T.Group(), roof = new T.Group(), face = FL[0].SC.MATS.wall.c, { parts, mats } = buildOutside(T, OUT, OUT.planting === 'realistic'), made = {}, flat = [];
   mats.outerwall.c = OUT.walls?.color || face; const kept = {}, glows = []; let drift = 0;
   const look = n => made[n] ||= (() => { const d = mats[n], o = outsideLook(T, d, { photos: typeof GROUND === 'undefined' ? {} : GROUND, sharp: aniso, done: () => redraw(), plain: BAKED, kept });
     if (n === 'outerwall' && OUT.walls) { const { roughness, ...q } = finishOptions(T, OUT.walls, redraw), m = BAKED ? new T.MeshBasicMaterial({ ...q, vertexColors: true }) : std({ ...q, roughness }); m.userData.finish = true; if (BAKED) flat.push([m, m.color.clone().multiplyScalar(3.4)]); return m; }
