@@ -6,7 +6,7 @@ let review=null, reviewShown=-1; // {comments:[{floor,x,d,y,room,wall,text,done,
 const reviewStore=()=>'drafttour.comments.'+all.name;
 // The middle of the rectangle around an object, from its settings alone, as drafttour/ids.py works it out for the review page
 function middleOf(key,o){
-  const at=Array.isArray(o)?o:o.line||o.at, points=key==='rooms'?o.shape||o.rects.flatMap(q=>[q.slice(0,2),q.slice(2)]):o.path||[at.slice(0,2),at.slice(-2)];
+  const at=Array.isArray(o)?o:o.line||o.at, points=key==='rooms'||key==='pools'&&!at?o.shape||o.rects.flatMap(q=>[q.slice(0,2),q.slice(2)]):o.path||[at.slice(0,2),at.slice(-2)];
   return [0,1].map(k=>tenth((Math.min(...points.map(p=>p[k]))+Math.max(...points.map(p=>p[k])))/2));
 }
 // Where an object stands on the plan, as rings
@@ -18,6 +18,12 @@ function thingRings(key,o){
     const size=typeof o.model==='string'&&planSize(o.model), [w,h]=o.at.length===4?[o.at[2]-o.at[0],o.at[3]-o.at[1]]:!size?[480,480]:['left','right'].includes(o.face)?[size[2],size[0]]:[size[0],size[2]], [x,y]=middleOf(key,o);
     return [pieceRing({x:x-w/2,y:y-h/2,w,h,obj:o})];
   }
+  if(key==='pools') return [poolRing(o)];
+  if(key==='fittings'&&o.at?.length===2){ // as hung() in drafttour/web.py
+    const [l,w]={pendant:[(o.length??1200)/2,150],aircon:[400,400]}[o.type]||[80,80], [a,b]=o.along==='down'?[w,l]:[l,w], [x,y]=o.at;
+    return [box([x-a,y-b,x+a,y+b])];
+  }
+  if(key==='fittings'&&o.line) return [strip([o.line.slice(0,2),o.line.slice(2)],Math.max(120,o.width??exposedSizes(o.type).width??0),0)];
   if(o.path) return pieces(o).map(p=>strip(p,o.thickness||100,(o.thickness||100)/2));
   if(o.line) return [strip([o.line.slice(0,2),o.line.slice(2)],key==='partitions'?Math.max(50,o.thickness||0):150,0)];
   return [box(Array.isArray(o)?o:o.at)];
@@ -30,13 +36,13 @@ function nearestOn(rings,p){
   });
   return rings.some(r=>insideRing(r,p))?{at:p,far:0}:best;
 }
-// Where the pin of a comment is now: {floor,x,d,gone,o}. Furniture, doors and windows carry it along; on a wall or in a
+// Where the pin of a comment is now: {floor,x,d,gone,o}. Furniture, doors, windows, stairs, lights and pools carry it along; on a wall or in a
 // room it stays where the client put it for as long as that is still there. o is the object, as withId gives it.
 function commentSpot(c){
   const o=c.id&&withId(c.id);
   if(!o) return {floor:c.floor,x:c.x,d:c.d,gone:!!c.id};
-  const now=middleOf(o.key,o.obj), moved=c.from?[c.x+now[0]-c.from[0],c.d+now[1]-c.from[1]]:[c.x,c.d], carried=['items','doors','windows'].includes(o.key);
-  const rings=thingRings(o.key,o.obj), tries=carried?[moved]:[[c.x,c.d],moved], reach=o.key==='items'?900:80; // the chairs of a desk stand around it
+  const now=middleOf(o.key,o.obj), moved=c.from?[c.x+now[0]-c.from[0],c.d+now[1]-c.from[1]]:[c.x,c.d], carried=['items','doors','windows','stairs','fittings','pools'].includes(o.key);
+  const rings=thingRings(o.key,o.obj), tries=carried?[moved]:[[c.x,c.d],moved], reach=o.key==='items'?900:o.key==='pools'?(o.obj.edge??300)+80:80; // the chairs of a desk stand around it, and the stone around a pool
   let at=tries.find(p=>(nearestOn(rings,p)?.far??0)<=reach);
   if(!at) at=o.key==='rooms'?roomCentre(o.obj):nearestOn(rings,moved).at;
   return {floor:o.floor,x:Math.round(at[0]),d:Math.round(at[1]),gone:false,o};
@@ -47,7 +53,9 @@ function cleanReview(q){
   if(q.plan!==all.name) throw Error('This review is for another plan'+(words(q.plan,80)?': '+words(q.plan,80):'')+'.');
   const tied=p=>typeof p.id==='string'&&/^[a-z0-9][a-z0-9_-]{0,39}$/.test(p.id)?{id:p.id,...(words(p.thing,60)?{thing:words(p.thing,60)}:{}),
     ...(Array.isArray(p.from)&&p.from.length===2&&p.from.every(v=>Number.isFinite(v)&&Math.abs(v)<1e7)?{from:[...p.from]}:{})}:{};
-  const far=5000, inside=p=>Number.isFinite(p.x)&&Number.isFinite(p.d)&&p.x>-far&&p.x<models[p.floor].X+far&&p.d>-far&&p.d<models[p.floor].Y+far;
+  // A pin far from everything is a mistake. A garden can be large
+  const far=5e4, plot=all.outside?bounds(outsidePlot(all.outside,(all.floors||[all])[0].outline)):[0,0,0,0];
+  const inside=p=>Number.isFinite(p.x)&&Number.isFinite(p.d)&&p.x>Math.min(-far,plot[0])&&p.x<Math.max(models[p.floor].X+far,plot[2])&&p.d>Math.min(-far,plot[1])&&p.d<Math.max(models[p.floor].Y+far,plot[3]);
   const good=q.comments.slice(0,500).filter(p=>p&&words(p.text,500)&&Number.isInteger(p.floor)&&models[p.floor]&&inside(p));
   const s=q.sign, signed=s&&['approved','changes'].includes(s.decision)&&words(s.name,80);
   return {lost:q.comments.length-good.length,

@@ -275,7 +275,7 @@ function saveStair(remove){
   else{
     const spec=stairInput();
     validateLanding(staircase(spec,levelRise(floor)),i);
-    stairs[i]=spec;
+    stairs[i]=stairs[i]?.id===undefined?spec:{...spec,id:stairs[i].id}; // the same stairs, changed
   }
   changeLevel({stairs});
   if(!remove) chooseStair(i);
