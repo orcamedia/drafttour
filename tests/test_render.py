@@ -222,7 +222,7 @@ class RoomViews(unittest.TestCase):
                 flat(dict(camera=camera))
 
     def test_which_renderer(self):
-        with patch.object(render, 'blender', return_value=None):
+        with patch.object(render, 'photographer', return_value=None):
             self.assertEqual(render.engine_for(), render.QUICK)
             self.assertEqual(render.engine_for(render.QUICK), render.QUICK)
             with self.assertRaisesRegex(render.RenderError, 'need Blender 5'):
@@ -233,8 +233,8 @@ class RoomViews(unittest.TestCase):
             self.assertEqual(render.missing(), '')                      # Blender needs no compiler
             with self.assertRaisesRegex(render.RenderError, 'Unknown renderer'):
                 render.engine_for('best')
-        with patch.object(render, 'blender', return_value=None), patch.object(render, 'tools', return_value=('c++', 'node')), patch.object(render.jobs.Job, 'run', return_value=(1, '', 'stop here')):
-            with self.assertRaisesRegex(render.RenderError, 'Without Blender, use 1 to 512 samples'):
+        with patch.object(render, 'photographer', return_value=None), patch.object(render, 'tools', return_value=('c++', 'node')), patch.object(render.jobs.Job, 'run', return_value=(1, '', 'stop here')):
+            with self.assertRaisesRegex(render.RenderError, 'The small renderer takes 1 to 512 samples'):
                 render.run(flat(), Path('nowhere'), samples=600)
 
     @unittest.skipUnless(shutil.which('node'), 'Needs Node')

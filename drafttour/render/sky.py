@@ -130,6 +130,6 @@ def write(path, sun, wide=512):
     top = a.max(-1)
     part, power = np.frexp(top)
     data = np.empty((*top.shape, 4), 'u1')
-    data[..., :3] = np.clip(a * (part * 256 / top)[..., None], 0, 255)
+    data[..., :3] = np.clip(a * (part * 256 / top)[..., None] + .5, 0, 255)
     data[..., 3] = np.clip(power + 128, 0, 255)
     path.write_bytes(b'#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y %d +X %d\n' % top.shape + data.tobytes())

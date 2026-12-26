@@ -35,7 +35,8 @@ so does a tour or a built file that you open. Closing the window quits the app.
 - A download asks where to save it. Web addresses open in your browser, and **File → Open in Browser** shows Studio there too.
 - If Studio ever stops while your plan has changes, the plan stays on screen: choose **Export YAML** to keep them. The Windows app
   does the same.
-- Room pictures work at once. With [Blender](https://www.blender.org) 5 installed they have the quality of a photo, and realistic light needs it too. The tour check needs Google Chrome.
+- Room pictures work at once. In the app for Apple silicon they have the quality of a photo, and the first one takes about half a minute longer. On
+  an Intel Mac that needs [Blender](https://www.blender.org) 5. Realistic light needs Blender on every Mac. The tour check needs Google Chrome.
 - Publishing to GitHub and the other options of `build.py` need the folder version below.
 
 **The Windows app** (Windows 10 or 11, 64-bit) is an installer of about 110 MB. Open it and follow the steps. It needs no administrator. Studio opens in the app's own
@@ -83,7 +84,8 @@ On a Mac, starting Studio once also does the two `uv` steps.
 Optional: the tour check needs a browser (`.venv/bin/playwright install chromium`, or Chrome). Baking indirect light needs
 Blender 5 and Node; if they are not found, set `BLENDER` or `NODE` to their full path. The VR test server needs openssl.
 Still and panorama rendering needs Node, and Blender 5 or a C++17 compiler. With Blender the pictures have the quality of
-a photo and are made on the graphics chip. Without it the renderer that comes along draws them on the processor: it needs
+a photo and are made on the graphics chip. So they are without Blender on a Mac with Apple silicon, once
+[Cycles is made](#cycles-without-blender). Otherwise the small renderer draws them on the processor: it needs
 a compiler such as Clang or GCC. On macOS, install the Xcode Command Line Tools with `xcode-select --install`. Set `CXX` to
 the compiler's executable path if it is outside your PATH.
 Reading the sizes written on a picture needs RapidOCR, about 165 MB with what it uses:
@@ -1878,8 +1880,8 @@ Open the project in Studio and choose **Renders & 360°** in the panel.
     .venv/bin/python build.py lagoon-apartment --studio
 
 Select a room or **Every room**, a format and a quality level. **Start** uses your current edits.
-With Blender a picture takes about 10 seconds at **Standard** and about a minute at **High** (on an M5 Pro). Without Blender,
-start with **Preview** to check the framing: high quality panoramas can then take more than ten minutes each. You can go on
+With Blender, or Cycles alone, a picture takes about 10 seconds at **Standard** and about a minute at **High** (on an M5 Pro). With the small
+renderer, start with **Preview** to check the framing: high quality panoramas can then take more than ten minutes each. You can go on
 editing meanwhile, and **Stop** ends it without keeping anything. Studio makes one set of pictures or light at a time.
 The pictures also go into the project's `output/renders/` folder, except for the examples. **Open gallery** lets you look around and
 download each original image. **Save gallery** keeps the images and viewer in one
@@ -1895,8 +1897,8 @@ For a batch or a higher resolution, use the command line.
 - Repeat `--room` for more rooms, or omit it to render every room on every floor, and the outside if the plan has one.
 - Width defaults to 1280 pixels. Use an even value from 160 to 4096.
   Doubling width roughly quadruples render time at the same sample count.
-- Blender draws the pictures when it is installed. Samples default to 128 per pixel, up to 4096: 32 is enough to check the
-  framing, 256 or more is for print. `--render-with quick` uses the renderer that comes along all the same. Its samples
+- Blender draws the pictures when it is installed, or its renderer [Cycles alone](#cycles-without-blender) where that is there. Samples default to 128 per pixel, up to 4096: 32 is enough to check the
+  framing, 256 or more is for print. `--render-with quick` uses the small renderer all the same. Its samples
   default to 16, up to 512: use 4 for framing and 40 or more to reduce grain.
 - Open `output/renders/gallery.html` and drag or use the arrow keys to turn.
   Scroll to zoom. Without WebGPU or WebGL 2 the viewer shows the flat panorama. A draft
@@ -1927,7 +1929,7 @@ throw on to other surfaces. Each picture is exposed for its room, as a photograp
 lighter or darker. Beyond the windows there is a sky and flat ground. A panorama lets you turn at a fixed point. Use the
 interactive tour to walk between viewpoints.
 
-**What things are made of.** With Blender every surface has a colour, a relief and a shine of its own, so that it answers
+**What things are made of.** With Blender or Cycles every surface has a colour, a relief and a shine of its own, so that it answers
 the light of the room as the real thing does:
 
 - Floors and walls: boards with joints, tiles with grout that lies lower and is dull, marble with veins, concrete with
@@ -1939,8 +1941,8 @@ the light of the room as the real thing does:
 - A model that brings pictures along is drawn with all of them, as large as its file has them: its colour, its normal map,
   and how rough and how much of a metal each part of it is.
 
-All of it is worked out by the program from numbers, so there is nothing to download and no licence to keep. The renderer
-that comes along shows the colour and the pattern of each finish, without relief.
+All of it is worked out by the program from numbers, so there is nothing to download and no licence to keep. The small
+renderer shows the colour and the pattern of each finish, without relief.
 
 ### Generate, download and share a tour
 
@@ -2703,9 +2705,25 @@ On a Mac with [uv](https://docs.astral.sh/uv/) and Apple's Command Line Tools (`
     mac/build.sh            # for this Mac
     mac/build.sh x86_64     # for Intel Macs
 
-The disk image, about 190 MB, is written to `dist/`. It contains Python, the packages, Node, the renderer and the three examples. Only
+The disk image, about 190 MB for Intel and 250 MB for Apple silicon, is written to `dist/`. It contains Python, the packages, Node, the renderers and the three examples. Only
 files that are in git are put in, never your own projects, and the 34 models that are [kept once](#models-that-are-kept-once), which the
 build takes from this computer or downloads. The app runs on macOS 14 or newer.
+
+### Cycles without Blender
+
+The app for Apple silicon draws its room pictures with Cycles, the renderer of Blender, as a small program of its own. `mac/build.sh` makes it
+the first time. To have it in a copy of the repository as well, make it yourself:
+
+    mac/cycles.sh           # needs Xcode, CMake and Git LFS, and about 150 MB of downloads
+
+It goes to `dist/cycles/`, about 100 MB, where DraftTour finds it. `DRAFTTOUR_CYCLES` names one that is somewhere else. Blender still goes first
+when it is installed, and the two draw nearly the same picture. On the first use the program prepares itself for the graphics chip, which
+takes about half a minute; the result is kept in `~/Library/Caches/DraftTour`.
+
+Cycles has the Apache 2.0 licence and may be passed on with an app under any licence. The rest of Blender is under the GPL, so the script
+leaves its files out, puts DraftTour's own sky and final colours in their place, and stops if a GPL file was used. The licences of
+Cycles and its libraries are in `LICENSES.md` beside the program. It is not made for Intel Macs, because Blender no longer makes the
+libraries for them, and not yet for Windows.
 
 **Signing:** with a **Developer ID Application** certificate in your keychain, the build signs the app with it. Without one it still builds,
 and the app is meant for your own Mac. To give the app to others without a warning from macOS, let Apple check it too. Sign in

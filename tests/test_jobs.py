@@ -228,7 +228,7 @@ class StudioJobs(unittest.TestCase):
             self.assertEqual(process.wait(10), 0)
 
     def test_a_ready_renderer_needs_no_compiler(self):
-        with patch.dict(os.environ, NODE=sys.executable, CXX='not-there'), patch.object(render, 'blender', return_value=None):     # without Blender, which needs neither
+        with patch.dict(os.environ, NODE=sys.executable, CXX='not-there'), patch.object(render, 'photographer', return_value=None):     # without Blender or Cycles, which need neither
             self.assertIn('Rendering needs', render.missing())
             with patch.dict(os.environ, DRAFTTOUR_TRACE=sys.executable):
                 self.assertEqual(render.missing(), '')

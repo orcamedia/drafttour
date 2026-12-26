@@ -259,9 +259,10 @@ def tools():
 def blender():
     """(Blender, Node) when both are there for pictures of photo quality, or None."""
     try:
-        return bake.program('blender', 'BLENDER', *bake.BLENDER), bake.program('node', 'NODE', *bake.NODE)
+        found = bake.program('blender', 'BLENDER', *bake.BLENDER), bake.program('node', 'NODE', *bake.NODE)
     except bake.BakeError:
         return None
+    return found if shutil.which(found[0]) else None       # BLENDER can name one that is no longer there
 
 
 def photographer():
@@ -333,8 +334,10 @@ def run(m, out, rooms=(), still=True, panorama=False, width=1280, samples=None, 
                     at[0] = int(text.split()[2])
                     job.stretch(.04 + .96*at[0]/len(shots), .04 + .96*(at[0]+1)/len(shots))
                     job.at(0, title(at[0], shots[at[0]]))
+                elif text == 'PHOTO compiling':            # only Cycles alone says this, and only once on a computer
+                    job.at(0, 'Preparing the graphics chip. Only the first pictures wait for this, about half a minute')
                 elif text == 'PHOTO exposed':
-                    job.at(.1)
+                    job.at(.1, title(at[0], shots[at[0]]))
                 elif found := re.search(r'Sample (\d+)/(\d+)', text):
                     job.at(.1 + .87*int(found[1])/int(found[2]))
             if alone:
@@ -395,7 +398,15 @@ def draw(folder, program, invoke, line):
             except (OSError, ValueError):
                 raise RenderError('Cycles stopped before the pictures were made.') from None
         width, samples = cycles.SMALL
-        gain = cycles.exposure(light(min(width, shot['width']), samples)) * 2**shot['lift'] * job['lighting']['exposure']
+        small = lambda: light(min(width, shot['width']), samples, lambda text: line('PHOTO compiling') if 'kernels loaded' in text else None)
+        try:
+            first = small()
+        except RenderError:
+            if chip == 'CPU': raise
+            chip = 'CPU'                                   # a graphics chip that is listed and cannot draw, as in a virtual Mac
+            print('  the graphics chip could not draw, so the pictures were made on the processor')
+            first = small()
+        gain = cycles.exposure(first) * 2**shot['lift'] * job['lighting']['exposure']
         line('PHOTO exposed')
         pixels = cycles.film(light(shot['width'], job['samples'], line) * gain)
         Image.fromarray((pixels*255 + .5).astype('u1')).save(folder/shot['file'], compress_level=1)

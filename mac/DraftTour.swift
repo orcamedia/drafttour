@@ -55,6 +55,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
         env["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin"
         env["MPLCONFIGDIR"] = caches.path
         env["DRAFTTOUR_TRACE"] = resources.appendingPathComponent("trace").path
+        env["DRAFTTOUR_CYCLES"] = resources.appendingPathComponent("cycles/cycles").path      // only on Apple silicon
         FileManager.default.createFile(atPath: logFile.path, contents: nil)
         log = try? FileHandle(forWritingTo: logFile)
         env["DRAFTTOUR_LOG"] = "~/Library/Logs/DraftTour.log"

@@ -18,8 +18,16 @@ if [[ -e "$out" ]]; then echo "$out is already there. Move it away to make it ag
 mkdir -p "$out"; out=$(cd "$out" && pwd -P)
 work=$(mktemp -d); work=$(cd "$work" && pwd -P)
 
+take_only() {                                               # one version of a repository, without its history and with no files yet: folder, address, commit
+  git init --quiet "$1"
+  git -C "$1" remote add origin "$2"
+  git -C "$1" config remote.origin.promisor true
+  git -C "$1" config remote.origin.partialclonefilter blob:none
+  git -C "$1" fetch --quiet --depth 1 --filter=blob:none origin "$3"
+}
+
 echo "Sources"
-git clone --quiet --filter=blob:none --no-checkout "${CYCLES_SOURCE:-$source}" "$work/source"
+take_only "$work/source" "${CYCLES_SOURCE:-$source}" "$commit"
 git -C "$work/source" sparse-checkout set --no-cone /CMakeLists.txt /build_files/ /intern/cycles/ /intern/sky/ /intern/mikktspace/ /release/license/ \
   /COPYING /source/blender/blenkernel/BKE_blender_version.h      # the version and the licence are asked for, not used
 GIT_LFS_SKIP_SMUDGE=1 git -C "$work/source" checkout --quiet "$commit"
@@ -30,20 +38,18 @@ libs=${CYCLES_LIBRARIES:-$work/libraries}
 if [[ -z "${CYCLES_LIBRARIES:-}" ]]; then
   echo "Libraries"
   export GIT_LFS_SKIP_SMUDGE=1                                # the big files one after the other: the server refuses many at once
-  git clone --quiet --filter=blob:none --no-checkout "$libraries" "$libs"
+  take_only "$libs" "$libraries" "$of"
   git -C "$libs" sparse-checkout set brotli eigen embree epoxy fmt freetype imath jpeg opencolorio openexr openimagedenoise \
     openimageio openjpeg openjph opensubdiv png pugixml sse2neon tbb thorvg webp zstd
   git -C "$libs" checkout --quiet "$of"
   unset GIT_LFS_SKIP_SMUDGE
-  (cd "$libs" && git lfs ls-files --name-only | while read -r name; do
-    if [[ -f "$name" ]]; then
-      for try in 1 2 3 4; do
-        if git lfs smudge "$name" < "$name" > "$work/file" 2>> "$work/lfs.log" &&
-           [[ "sha256:$(shasum -a 256 "$work/file" | cut -d' ' -f1)" == "$(sed -n 's/^oid //p' "$name")" ]]; then cat "$work/file" > "$name"; continue 2; fi
-        sleep $((try * 20))
-      done
-      echo "$name could not be downloaded. See $work/lfs.log"; exit 1
-    fi
+  (cd "$libs" && grep -rlE --exclude-dir=.git '^version https://git-lfs' . | while read -r name; do      # these name a big file and are not it yet
+    for try in 1 2 3 4; do
+      if git lfs smudge "$name" < "$name" > "$work/file" 2>> "$work/lfs.log" &&
+         [[ "sha256:$(shasum -a 256 "$work/file" | cut -d' ' -f1)" == "$(sed -n 's/^oid //p' "$name")" ]]; then cat "$work/file" > "$name"; continue 2; fi
+      sleep $((try * 20))
+    done
+    echo "$name could not be downloaded. See $work/lfs.log"; exit 1
   done)
 fi
 
@@ -90,4 +96,5 @@ done
   echo "Made from $source at $commit. Of the libraries named below it has those that a picture needs."; echo
   awk '/^## /{keep = /Apache|BSD 2|BSD 3|bzip2|Freetype|libpng|libtiff|\[MIT\]|Zlib|Tomorrow|TOST|OpenSubdiv/} keep' "$work/source/release/license/license.md"; } > "$out/LICENSES.md"
 if [[ "$("$out/cycles" --list-devices)" != *Apple* ]]; then echo "The program does not start."; exit 1; fi
+cat "$here.sh" "$here"/* | shasum -a 256 | cut -d' ' -f1 > "$out/made-from"      # mac/build.sh sees by this whether it has to be made again
 du -sh "$out"
