@@ -4,7 +4,7 @@
 // under the height of the water over it, which takes colour from what lies deep, waves the surface of water,
 // cut the part of a picture that must be there for a spot to be seen, tint corners with colours of their own,
 // lies what lies flat under the open sky: the exposure of a tour is made for rooms, and would wash its colour out.
-// lush: the plants of plants.js, for who can show their pictures. The 3D file and the pictures of a build have the drawn ones
+// lush: the plants of plants.js, for a plan that asks for realistic ones. Without it they are drawn from plain shapes
 function buildOutside(T, O, lush = false) {
   const M = v => v / 1000, G = -M(O.drop), lots = new Map(), levels = new Map(), mats = {
     roof: { c: O.roof?.color || '#8f4f3c', r: O.roof?.type === 'flat' ? .95 : .8, t: O.roof?.type === 'flat' ? 'gravel' : 'rooftile' }, soffit: { c: O.roof?.under || '#f1ece2', r: .9, two: 1 },
@@ -163,4 +163,5 @@ function inGarden(floor, SC, things) {
   for (const p of [...SC.parts, ...SC.glass]) if (!p.leaf) { p.geo.computeBoundingBox(); const { min, max } = p.geo.boundingBox; if (there((min.x + max.x) / 2, (min.z + max.z) / 2)) p.g = 'site'; }
   for (const t of things) if (there(t.matrix.elements[12], t.matrix.elements[14])) t.g = 'site';
 }
+if (typeof module !== 'undefined') Object.assign(globalThis, require('./plants.js'));      // in a page the scripts stand beside each other
 if (typeof module !== 'undefined') module.exports = { buildOutside, outerWalls, gardenItems };
