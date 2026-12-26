@@ -378,12 +378,12 @@ cur = 'base';
 /*whole*/since = marks();
 /*endWhole*/for (const { rails } of PLAN.voids) for (const r of rails) { const [x0, z0, x1, z1] = r.map(M); railing(x0, z0, 0, x1, z1, 0); }/*whole*/ whole(since);/*endWhole*/
 
-/*attic*/// Under a roof that starts lower than the walls, all that stands so far ends at the roof: walls, their finishes, columns and glass
+/*attic*/// Under a roof that starts lower than the walls, all that stands so far ends at the roof: walls, their finishes, columns and glass. What belongs to the ceiling was made to fit
 if (PLAN.under) { const roofs = PLAN.under.map(({ polys, plane: [a, b, c] }) => ({ polys, a: M(a), b, c })), high = (k, x, z) => k.a + k.b * x + k.c * z;
   const within = (ring, x, z) => { let yes = false; ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; if (p[1] > z !== q[1] > z && x < p[0] + (q[0] - p[0]) * (z - p[1]) / (q[1] - p[1])) yes = !yes; }); return yes; };
   const over = (x, z) => roofs.find(k => k.polys.some(([ring, ...holes]) => within(ring, x * 1000, z * 1000) && !holes.some(h => within(h, x * 1000, z * 1000))));
   const keep = (list, f) => list.flatMap((p, i) => { const next = list[(i + 1) % list.length], a = f(p), b = f(next), out = a <= 1e-6 ? [p] : []; if (a * b < -1e-12) out.push(p.map((v, k) => v + (next[k] - v) * a / (a - b))); return out; }); // the part of a shape where f is not above 0
-  const stood = panels.splice(0); for (const p of stood) { const [x, y, z] = p.o, [ux, uy, uz] = p.u, [vx, H, vz] = p.v;
+  const stood = panels.splice(0); for (const p of stood) { if (p.g !== 'base') { panels.push(p); continue; } const [x, y, z] = p.o, [ux, uy, uz] = p.u, [vx, H, vz] = p.v;
     if (Math.abs(uy) > 1e-6 || Math.hypot(vx, vz) > 1e-6 || H < 1e-6) { const m = p.o.map((v, i) => v + (p.u[i] + p.v[i]) / 2), k = over(m[0], m[2]); if (!k || m[1] < high(k, m[0], m[2]) + .001) panels.push(p); continue; } // a flat one on top of something
     const stops = [0, 1]; roofs.forEach((k, i) => { for (const q of roofs.slice(i + 1)) { const f = t => high(k, x + ux * t, z + uz * t) - high(q, x + ux * t, z + uz * t), a = f(0), b = f(1); if (a * b < 0) stops.push(a / (a - b)); } });
     const at = stops.sort((a, b) => a - b).filter((t, i, all) => !i || t - all[i - 1] > 1e-4), bits = at.slice(1).map((t, i) => { const s = at[i], k = over(x + ux * (s + t) / 2, z + uz * (s + t) / 2), h = q => k ? (high(k, x + ux * q, z + uz * q) - y) / H : 1; return { s, t, k, a: h(s), b: h(t) }; });
@@ -392,7 +392,7 @@ if (PLAN.under) { const roofs = PLAN.under.map(({ polys, plane: [a, b, c] }) => 
       const cut = keep(keep(keep(p.cut || [[0, 0], [1, 0], [1, 1], [0, 1]], q => s - q[0]), q => q[0] - t), q => q[1] - (a + (b - a) * (q[0] - s) / w)).map(q => [(q[0] - s) / w, q[1] / top]).filter((q, i, all) => { const n = all[(i + 1) % all.length]; return Math.hypot(q[0] - n[0], q[1] - n[1]) > 1e-5; });
       if (cut.length < 3) continue; const { cut: old, ...rest } = p, { bent } = p, mix = q => bent[0].map((n, i) => n + (bent[1][i] - n) * q), whole = cut.length === 4 && cut.every(q => q.every(v => v < 1e-5 || v > .99999));
       panels.push({ ...rest, o: [x + ux * s, y, z + uz * s], u: [ux * w, 0, uz * w], v: [0, H * top, 0], ...(whole ? {} : { cut }), ...(bent && { bent: [mix(s), mix(t), bent[2] + Math.hypot(ux, uz) * s] }) }); } }
-  for (const list of [parts, glass]) for (const q of list) { const g = q.geo, names = Object.keys(g.attributes), A = names.map(n => g.attributes[n]), sizes = A.map(a => a.itemSize), P = names.indexOf('position'), out = names.map(() => []); let changed = false;
+  for (const list of [parts, glass]) for (const q of list) { if (q.g !== 'base') continue; const g = q.geo, names = Object.keys(g.attributes), A = names.map(n => g.attributes[n]), sizes = A.map(a => a.itemSize), P = names.indexOf('position'), out = names.map(() => []); let changed = false;
     const from = sizes.map((_, i) => sizes.slice(0, i).reduce((a, b) => a + b, 0)), X = from[P], all = A[0].count;
     for (let i = 0; i < all; i += 3) { let tri = [0, 1, 2].map(k => A.flatMap((a, n) => Array.from(a.array.slice((i + k) * sizes[n], (i + k + 1) * sizes[n])))); const mid = [0, 2].map(k => (tri[0][X + k] + tri[1][X + k] + tri[2][X + k]) / 3), k = over(...mid);
       if (k && tri.some(v => v[X + 1] > high(k, v[X], v[X + 2]) + 1e-5)) { tri = keep(tri, v => v[X + 1] - high(k, v[X], v[X + 2])); changed = true; }

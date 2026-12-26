@@ -218,10 +218,10 @@ def openings(o, faces, thick):
 
 
 def slopes_over(outside, m):
-    """The pieces [(shape, plane)] of the underside of a sloped roof over floor m, in mm above its floor, or None. Asked before the outside is read, so it checks what it needs and raises Wrong."""
+    """The pieces [(shape, plane)] of the underside of a sloped roof over floor m, in mm above its floor, and what can open in it. Or None and nothing. Asked before the outside is read, so it checks what it needs and raises Wrong."""
     o = outside.get('roof') if isinstance(outside, dict) else None
     if isinstance(o, str): o = dict(type=o)
-    if not isinstance(o, dict) or o.get('type') not in ('gable', 'hip', 'shed'): return None
+    if not isinstance(o, dict) or o.get('type') not in ('gable', 'hip', 'shed'): return None, []
     for k in ('pitch', 'overhang', 'thickness', 'eaves'):
         low, high = LIMITS[k]
         if k in o and (type(o[k]) not in (int, float) or not low <= o[k] <= high): raise Wrong(f'roof: {k} must be from {low} to {high}')
@@ -230,7 +230,29 @@ def slopes_over(outside, m):
     try: made = shape_of_roof(o, m)
     except Wrong as e: raise Wrong(f'roof: {e}')
     base = o.get('eaves', m.ceiling)
-    return [(g, (base + a, b, c)) for g, (a, b, c) in made.faces] if made else None
+    if not made: return None, []
+    try: found = [through(q, k, i, base + made.thick, made.thick) for k, them in zip(('dormer', 'roof window'), openings(o, made.faces, made.thick)) for i, q in enumerate(them)]
+    except (Wrong, TypeError, KeyError, ValueError, AttributeError, IndexError): found = []      # read() says what is wrong
+    return [(g, (base + a, b, c)) for g, (a, b, c) in made.faces], found
+
+
+CHEEK, RIM, SIDE = 100, 160, 180                           # the walls of a dormer. Its window: how far over the slope it starts, and how far it stays from its sides
+
+
+def through(q, kind, i, top, thick):
+    """What a dormer or a roof window opens in the ceiling under it: hole, the shape, with the ceiling of a dormer as pieces and where its front and its window are. top: the upper side of the roof at height 0."""
+    (x, d), (a, b), w = q['at'], q['down'], q['width'] / 2
+    put = lambda s, u: (x - b * s - a * u, d + a * s - b * u)      # s along the slope, u back into it
+    if kind != 'dormer':
+        w, l = w - 70, (q['length'] / 2 - 65) / math.hypot(1, q['tan'])
+        return NS(name=f'{kind} {i + 1}', kind=kind, i=i, hole=Polygon([put(-w, -l), put(w, -l), put(w, l), put(-w, l)]), pieces=[], up=80, thick=thick, open=False)
+    high, k, w = top + q['z'] + q['height'], q['rise'] / w, w - CHEEK
+    pieces, back = [], (q['height'] + q['rise'] + 2000) / q['tan']
+    for s in (-1, 1) if q['rise'] else (0,):               # one or two slopes, as heights a + b x + c d
+        h, e, f = high + q['rise'], k * s * b, -k * s * a
+        pieces.append((Polygon([put(p, u) for p, u in ((-w if s < 1 else 0, CHEEK), (w if s > -1 else 0, CHEEK), (w if s > -1 else 0, back), (-w if s < 1 else 0, back))]), (h - e * x - f * d, e, f)))
+    return NS(name=f'{kind} {i + 1}', kind=kind, i=i, hole=None, pieces=pieces, open=False, front=CHEEK, spot=Point(put(0, CHEEK)), across=lambda x1, d1: -b * (x1 - x) + a * (d1 - d), into=lambda x1, d1: -a * (x1 - x) - b * (d1 - d),
+              half=q['width'] / 2 - SIDE, sill=top + q['z'] + RIM, head=top + q['z'] + q['height'] - 120)
 
 
 def shape_of_roof(o, m):
@@ -276,6 +298,9 @@ def roof(o, m):
                 edges=sides(total, faces, 1, lambda h: h, lambda h: h + thick), walls=sides(covered, faces, 1, lambda h: min(h, above) if above else 0, lambda h: h, above))
     top = max(p[0] + p[1] * x + p[2] * d for g, p in faces for q in flat(g) for x, d in q.exterior.coords) + thick
     dormers, windows = openings(o, faces, thick)
+    opened = [q for q in m.lets if q.open]                   # into the room below (ceilings.py)
+    for q in opened: (dormers if q.kind == 'dormer' else windows)[q.i]['open'] = 1
+    if opened: data['faces'] = [dict(polys=rings(g), plane=lift(p)) for g, p in ((minus(g, union([q.hole for q in opened])), p) for g, p in faces) if g.area > 100]
     if dormers: data['dormers'] = dormers
     if windows: data['windows'] = windows
     if parapet:
@@ -449,7 +474,7 @@ def read(o, m):
         if walls['kind'] == 'custom' and (not isinstance(picture, str) or len(picture) > 2_000_000 or not re.fullmatch(r'data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}', picture)): bad.append('walls: needs an embedded JPEG texture')
         if walls['kind'] != 'custom' and picture is not None: bad.append('walls: images require a custom texture')
     if cover:
-        high = [(p[0] + p[1] * x + p[2] * y, x, y) for s, p in top.caps for q in flat(s) for x, y in q.exterior.coords]
+        high = [(p[0] + p[1] * x + p[2] * y, x, y) for s, p in top.caps for q in flat(s) for x, y in q.exterior.coords if not any(k.open and k.hole.distance(Point(x, y)) < 200 for k in top.lets)]      # a dormer stands out of it
         over = max(((z - cover['high'](x, y), x, y) for z, x, y in high), default=(0,))
         if over[0] > 50: warn.append(f'the ceiling of a room reaches {over[0]:.0f} mm above the roof near {over[1]:.0f}, {over[2]:.0f}. Make the roof steeper, or lower the ceiling')
 

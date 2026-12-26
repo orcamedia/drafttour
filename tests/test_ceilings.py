@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 import unittest
 
-from shapely.geometry import LineString, Polygon
+from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
 from drafttour import bake, ceilings, model, schedule, web
@@ -142,6 +142,31 @@ console.log(JSON.stringify(s.panels.filter(p=>p.mat==='wall').map(p=>({g:p.g,at:
                 face = sum(Polygon([(z, y) for x, y, z in w['at']]).area for w in walls if w['g'] == 'base' and all(abs(x) < 1e-4 for x, _, _ in w['at']))
                 off = 1.5 / math.tan(math.radians(40))         # two corners are cut away, and there is a window
                 self.assertAlmostEqual(face, 8 * 2.7 - 1.5 * off - 1.4 * 1.5, delta=.01)
+
+    def test_dormers_and_roof_windows_open_into_the_room(self):
+        tan = math.tan(math.radians(40)); base = 1200 + 200      # the upper side of the roof at its eaves
+        lets = dict(dormers=[dict(at=[2600, 7000], width=2200, height=1300, type='flat'), dict(at=[7000, 7000], width=1700, height=1300)], windows=[dict(at=[1700, 2400]), dict(at=[5050, 2400])])
+        m = self.build(attic(ridge='across', **lets))
+        self.assertEqual([(q.name, q.open) for q in m.lets], [('dormer 1', True), ('dormer 2', True), ('roof window 1', True), ('roof window 2', False)])      # the last one is over a wall
+        self.assertEqual([w for w in m.warnings if 'roof window 2' in w][0].split(',')[0], 'roof window 2: it lies partly over a wall or another room'); self.assertFalse([w for w in m.warnings if 'above the roof' in w])
+        front = base + 1000 * tan
+        self.assertAlmostEqual(ceilings.high(m, 2600, 6800), front + 1300 - ceilings.LINING, delta=1)       # level
+        rise = 850 * tan
+        for x in (7000, 6700, 7300): self.assertAlmostEqual(ceilings.high(m, x, 6800), front + 1300 + rise - abs(x - 7000) * tan - ceilings.LINING, delta=1)
+        plain = self.build(attic(ridge='across'))
+        for x, d in ((2600, 7200), (4500, 6500), (7000, 2400), (7000, 3000), (1000, 1000)): self.assertAlmostEqual(ceilings.high(m, x, d), ceilings.high(plain, x, d), delta=1)
+        for q in m.lets[:2]: self.assertGreater(q.hole.bounds[1], 4000)          # it stays on its own side of the ridge
+        # the ceiling and the roof have holes there, and the faces around an opening close it, but for the window of a dormer
+        data, roof = web.data(m, m.floors), web.whole(m)['outside']['roof']
+        shape = lambda sheets: unary_union([Polygon(p[0], p[1:]) for s in sheets for p in s['polys']])
+        for q in m.lets[:3]:
+            self.assertLess(shape(roof['faces']).intersection(q.hole).area, 1e3)
+            if q.kind != 'dormer': self.assertLess(shape(data['tops']).intersection(q.hole).area, 1e3)
+        self.assertEqual([q.get('open') for q in roof['dormers'] + roof['windows']], [1, 1, 1, None])
+        face = lambda q: sum(math.dist(f[:2], f[2:4]) * (f[6] + f[7] - f[4] - f[5]) / 2 for f in data['rises'] if all(abs(q.into(*p) - 100) < 2 for p in (f[:2], f[2:4])) and q.half + 200 > abs(q.across(*f[:2])))
+        low = base - 200 - ceilings.LINING + 1100 * tan      # the ceiling at the inner side of the front
+        self.assertAlmostEqual(face(m.lets[0]) / 1e6, (2000 * (front + 1300 - ceilings.LINING - low) - 1840 * (1300 - 120 - 160)) / 1e6, delta=.01)
+        self.assertEqual(len([w for w in m.fittings if w['type'] == 'downlight' and m.lets[2].hole.buffer(80).contains(Point(w['at']))]), 0)
 
     def test_under_the_roof_mistakes(self):
         raw = attic(); del raw['outside']

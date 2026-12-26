@@ -6,6 +6,7 @@ roof it can follow the roof, however many slopes that has.
 """
 import math
 from types import SimpleNamespace as NS
+import shapely
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
@@ -113,9 +114,14 @@ def tallest(f, shape):
     return max(h, default=f.ceiling)
 
 
-def build(m, solid, cuts, roof=None):
-    """Give each room its region, from wall to wall, and the floor its ceilings and the faces around them. roof: the pieces of the roof over this floor."""
+def build(m, solid, cuts, roof=None, lets=()):
+    """Give each room its region, from wall to wall, and the floor its ceilings and the faces around them. roof: the pieces of the roof over this floor, lets: its dormers and windows (outside.through)."""
     lined = [(q, (a - LINING, b, c)) for q, (a, b, c) in roof or []]
+    for q in lets:
+        if q.pieces:                                       # a dormer reaches back to where its ceiling meets the slope
+            f, p = min(lined, key=lambda f: f[0].distance(q.spot))      # the slope it stands on. Beyond the ridge the roof comes down again
+            q.pieces = [(s, k) for g, (a, b, c) in q.pieces for k in [(a - LINING, b, c)] for s in [unary_union(flat(under(g.intersection(f), p, k)))] if s.area > 100]
+            q.hole = shapely.union_all([g for g, _ in q.pieces], grid_size=.01).simplify(.05)
     taken = unary_union([solid, *cuts])
     m.tall, m.opens, m.tops, m.caps, m.rises = [], [], [], [], []
     for r in m.rooms:
@@ -125,7 +131,12 @@ def build(m, solid, cuts, roof=None):
         taken = unary_union([taken, g])
         pieces = [q for q in lined if q[0].intersection(g).area > 100] if getattr(r.over, 'roof', False) else None
         if pieces is not None: r.over.planes = [p for _, p in pieces]
-        (m.opens if r.over.open else m.tall).append(NS(room=r, region=g, hole=g, planes=r.over.planes, cover=Cover(r.over.planes, pieces and lined)))
+        cover = Cover(r.over.planes, pieces and lined)
+        if pieces:
+            for q in lets: q.open = q.open or q.hole.area > 1e4 and g.buffer(-20).contains(q.hole)
+            here = [q for q in lets if q.open and g.contains(q.hole)]
+            if here: cover = opened(m, g, cover, here)
+        (m.opens if r.over.open else m.tall).append(NS(room=r, region=g, hole=g, planes=r.over.planes, cover=cover))
     for r in m.tall:
         r.room.heights = span(r)
         others = [q for q in m.tall if q is not r]
@@ -139,6 +150,29 @@ def build(m, solid, cuts, roof=None):
         for a, b in edges(out, -1):
             mid = Point((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
             if all(q.region.distance(mid) > 1 for q in others): m.rises += faces(m, a, b, lid, [], None)
+
+
+def opened(m, g, cover, lets):
+    """The ceiling of a room under a roof with dormers and windows in it. The faces up into them join those of the floor."""
+    holes = unary_union([q.hole for q in lets])
+    slopes = NS(region=g.difference(holes), cover=cover)
+    for q in lets:
+        if q.kind != 'dormer':                             # straight up through the roof, to its glass
+            for a, b in edges(q.hole, 1):
+                p = cover.plane((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); h = [at([p], *k) for k in (a, b)]; top = LINING + q.thick + q.up
+                m.rises.append([round(v, 1) for v in (*a, *b, h[0], h[1], h[1] + top, h[0] + top)])
+            continue
+        for a, b in edges(q.hole, 1):
+            for x0, d0, x1, d1, *h in faces(m, a, b, Cover([], q.pieces), [slopes], None):
+                if max(q.into(x0, d0), q.into(x1, d1)) > q.front + 1: m.rises.append([x0, d0, x1, d1, *h]); continue
+                s, e = q.across(x0, d0), q.across(x1, d1)  # the front, with its window
+                mix = lambda t: [x0 + (x1 - x0) * t, d0 + (d1 - d0) * t, h[0] + (h[1] - h[0]) * t, h[3] + (h[2] - h[3]) * t]
+                stops = sorted({0, 1, *(t for v in (-q.half, q.half) for t in [(v - s) / (e - s)] if 0 < t < 1)})
+                for t, u in zip(stops, stops[1:]):
+                    (xa, da, la, ta), (xb, db, lb, tb) = mix(t), mix(u); glass = abs(q.across((xa + xb) / 2, (da + db) / 2)) < q.half
+                    for f in [[la, lb, q.sill, q.sill], [q.head, q.head, tb, ta]] if glass else [[la, lb, tb, ta]]:
+                        if max(f[2] - f[1], f[3] - f[0]) > 2: m.rises.append([round(v, 1) for v in (xa, da, xb, db, *f)])
+    return Cover(cover.planes, [(s, p) for f, p in cover.pieces for s in [f.difference(holes)] if s.area > 100] + [k for q in lets for k in q.pieces])
 
 
 def span(r):
