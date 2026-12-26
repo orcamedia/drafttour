@@ -166,6 +166,30 @@ class Outside(unittest.TestCase):
         self.assertTrue(100 < got['corners'] < 6000, got); self.assertAlmostEqual(got['size'], 21.6, places=3); self.assertEqual(got['names'], ['normal', 'position', 'uv'])
         self.assertGreater(got['lit'], .4); self.assertLess(got['coarse'], .1); self.assertTrue(got['far']); self.assertEqual(got['reached'], [True, False]); self.assertLess(max(got['dark']), .01)
 
+    def test_light_on_frames_and_doors(self):
+        """What stands in an opening of an outer wall gets the light of a lamp on its outer side, also in a wall at an angle. A door between two rooms does not count, and a door that swings into the house goes dark."""
+        js = """const T=require('./drafttour/vendor/three.min.js');Object.assign(global,require('./drafttour/viewer/plants.js'));const {sideGlow,outerOpenings,inOpening}=require('./drafttour/viewer/outside.js');
+          const posed=(p,[x,d])=>{if(!p)return[x,d];const t=p[2]*Math.PI/180;return[p[0]+x*Math.cos(t)-d*Math.sin(t),p[1]+x*Math.sin(t)+d*Math.cos(t)];};
+          const P={outline:[[0,0],[8000,0],[8000,6000],[0,6000]],windows:[{at:[3000,0,5000,200],v:false},{pose:[8000,2000,90],at:[0,0,1500,200],v:false}],doors:[{hole:[7800,4000,8000,5000],v:true},{hole:[4000,2000,4100,3000],v:true}]};
+          const open=outerOpenings(P,posed),glow=sideGlow(T,{drop:200,lights:[{type:'path',x:4000,d:-600,h:700}],pools:[]},P.outline,open),at=new T.Matrix4();
+          // a frame 100 mm behind the face of the wall: the most light on the side that faces out, and on the one that faces the room
+          const sides=(x,z)=>{const g=glow.finer(new T.BoxGeometry(1.8,2,.05).toNonIndexed().translate(x,1,z),at);glow.lay(g,at);const n=g.attributes.normal,u=g.attributes.uv1,m=[0,0];for(let i=0;i<n.count;i++)if(Math.abs(n.getZ(i))>.9){const k=n.getZ(i)<0?0:1;m[k]=Math.max(m[k],u.getX(i));}return m.map(v=>+v.toFixed(3));};
+          const leaf=new T.BoxGeometry(1,2,.04),lit=()=>{glow.lay(leaf,at);return Math.max(...Array.from(leaf.attributes.uv1.array).filter((_,i)=>i%2===0));};leaf.translate(4,1,.1);const shut=lit(),kept=leaf.attributes.uv1;leaf.translate(0,0,1);const ajar=lit();
+          console.log(JSON.stringify({open:open.map(q=>[q.c,q.out].map(v=>v.map(Math.round))),frame:sides(4,.1),inside:sides(4,.6),past:inOpening(open[0],5200,100),shut,ajar,same:kept===leaf.attributes.uv1}));"""
+        got = outside_shapes.node(js.replace("'./drafttour", f"'{ROOT.as_posix()}/drafttour"), '')
+        self.assertEqual(got['open'], [[[4000, 100], [0, -1]], [[7900, 2750], [1, 0]], [[7900, 4500], [1, 0]]])
+        self.assertGreater(got['frame'][0], .3); self.assertLess(max(got['frame'][1], *got['inside'], got['ajar']), .01); self.assertGreater(got['shut'], .1); self.assertIsNone(got['past']); self.assertTrue(got['same'])
+
+    def test_shadows_on_the_ground(self):
+        """A piece near a lamp throws a shadow away from it, longer when it is higher. What is higher than the lamp only has one for its lower part, and what is far away or hangs over it has none."""
+        js = """const T=require('./drafttour/vendor/three.min.js');Object.assign(global,require('./drafttour/viewer/plants.js'));const {lampShadow,fillRings}=require('./drafttour/viewer/outside.js');
+          // a box of half a metre, from one metre to the right of a lamp that shines from 700 mm over ground at -200
+          const box=(h,up=0,x=1.25)=>lampShadow(T,{geo:new T.BoxGeometry(.5,h,.5),at:new T.Matrix4().makeTranslation(x,-.2+up+h/2,0)},0,0,-200,700,3000),far=l=>l.length?[Math.min,Math.max].map(f=>Math.round(f(...l.flat().map(p=>p[0])))):null;
+          const turn=l=>l.every(r=>r.reduce((s,q,i)=>{const e=r[(i+1)%r.length];return s+q[0]*e[1]-e[0]*q[1];},0)>0);
+          console.log(JSON.stringify({low:far(box(.35)),high:far(box(.525)),tall:far(box(2)),over:far(box(.1,1)),away:far(box(.35,0,9)),same:turn(box(.525))&&turn(box(2)),filled:fillRings([[[1,1],[4,1],[4,3],[1,3]],[[2,2],[9,2],[9,3],[2,3]]],6,p=>p).reduce((s,v)=>s+v/255,0)}));"""
+        got = outside_shapes.node(js.replace("'./drafttour", f"'{ROOT.as_posix()}/drafttour"), '')
+        self.assertEqual((got['low'], got['high'], got['tall']), ([1000, 3000], [1000, 6000], [1000, 30000])); self.assertEqual((got['over'], got['away'], got['same']), (None, None, True)); self.assertEqual(got['filled'], 8)
+
     def test_what_is_wrong(self):
         self.wrong('unknown setting "rof"', rof='hip')
         self.wrong('roof: type must be one of', roof=dict(type='dome'))
