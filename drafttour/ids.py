@@ -28,8 +28,9 @@ VERSIONS = {
     15: 'the names of plants',
     16: 'wood and stone for cabinets with round ends',
     17: 'wood, stone and colours for doors',
-    18: 'levels in the garden: raised ground, steps and low walls',
-    19: 'what grows in a hedge and a flowerbed, and how far apart',
+    18: 'rooms under a sloped roof',
+    19: 'levels in the garden: raised ground, steps and low walls',
+    20: 'what grows in a hedge and a flowerbed, and how far apart',
 }
 SCHEMA = max(VERSIONS)
 NAMES = dict(walls='wall', doors='door', windows='window', partitions='partition', items='item', rooms='room', stairs='stair', fittings='fitting', lifts='lift', columns='column', hoods='hood', cladding='cladding',

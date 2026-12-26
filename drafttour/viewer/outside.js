@@ -39,25 +39,32 @@ function buildOutside(T, O, lush = false) {
   // ---------- the roof, and what closes the building between its floors and down to the ground
   const R = O.roof;
   if (R) { const y = M(R.base), t = M(R.thick), up = z => y + M(z);
-    for (const { polys, plane } of R.faces) { sheet('Roof', 'roof', polys, plane, y + t, 1); sheet('Roof', 'soffit', polys, plane, y, -1); }
+    for (const { polys, tiles, plane } of R.faces) { sheet('Roof', 'roof', tiles || polys, plane, y + t, 1); sheet('Roof', 'soffit', polys, plane, y, -1); }
     const upright = (mat, [x0, d0, x1, d1, a, b, c, e]) => { const l = Math.hypot(x1 - x0, d1 - d0) || 1; wall(mat === 'outerwall' ? 'Outer walls' : 'Roof', mat, [x0, d0], [x1, d1], [up(a), up(b)], [up(e), up(c)], [(d1 - d0) / l, 0, -(x1 - x0) / l]); };
     for (const q of R.edges) upright('soffit', q); for (const q of R.walls) upright('outerwall', q);
     if (R.parapet) { const top = y + t + M(R.parapet.height); sheet('Roof', 'outerwall', R.parapet.polys, null, top, 1); round('Roof', 'outerwall', R.parapet.polys, y + t, top); } }
   // on a slope: from the front of a dormer or the middle of a roof window, s along the slope, u back into it and z up from the roof there
   const slope = (q, over) => { const [x, d] = q.at, [a, b] = q.down, y = M(R.base + R.thick + q.z + over); return { a, b, p: (s, u, z) => [M(x - b * s - a * u), y + M(z), M(d + a * s - b * u)] }; };
   const facet = (name, mat, pts, n) => { const q = lot(name, mat), l = Math.hypot(...n) || 1, m = n.map(v => v / l), flat = Math.hypot(m[0], m[2]), uv = p => flat < .01 ? [p[0], -p[2]] : [(p[0] * m[2] - p[2] * m[0]) / flat, p[1] / Math.max(flat, .3)]; for (let i = 2; i < pts.length; i++) face(q, pts[0], pts[i - 1], pts[i], m, uv); };
+  // open into the room below: glass to look through, in a frame that shows on both sides
+  mats.clearpane = { c: '#dbe7ea', r: .06, clear: .16, two: 1 }; mats.frame = { ...mats.sash, two: 1 };
   for (const q of R?.dormers || []) { const { a, b, p } = slope(q, 0), w = q.width / 2, h = q.height, r = q.rise, out = 150, t = 90, back = z => z / q.tan, down = [a, 0, b], k = r / w;
-    facet('Outer walls', 'outerwall', [p(-w, 0, -200), p(w, 0, -200), p(w, 0, h), ...(r ? [p(0, 0, h + r)] : []), p(-w, 0, h)], down);
+    const gw = w - 180, g0 = 160, g1 = h - 120, rim = 60;                 // its window: a frame with two casements when it is wide
+    if (q.open) { const top = s => h + r - k * Math.abs(s); for (const [s, e, z0, z1] of [[-w, -gw, -200], [gw, w, -200], [-gw, gw, -200, g0], ...(r ? [[-gw, 0, g1], [0, gw, g1]] : [[-gw, gw, g1]])]) facet('Outer walls', 'outerwall', [p(s, 0, z0), p(e, 0, z0), p(e, 0, z1 ?? top(e)), p(s, 0, z1 ?? top(s))], down);
+      for (const [s, z, e, y, n] of [[-gw, g0, gw, g0, [0, 1, 0]], [-gw, g1, gw, g1, [0, -1, 0]], [-gw, g0, -gw, g1, [-b, 0, a]], [gw, g0, gw, g1, [b, 0, -a]]]) facet('Roof', 'soffit', [p(s, 0, z), p(e, 0, y), p(e, 105, y), p(s, 105, z)], n); } // the sides of the opening
+    else facet('Outer walls', 'outerwall', [p(-w, 0, -200), p(w, 0, -200), p(w, 0, h), ...(r ? [p(0, 0, h + r)] : []), p(-w, 0, h)], down);
     for (const s of [-1, 1]) facet('Outer walls', 'outerwall', [p(s * w, 0, -200), p(s * w, 0, h), p(s * w, back(h), h), p(s * w, 0, 0)].slice(0, 3).concat([p(s * w, back(-200), -200)]), [-b * s, 0, a * s]);
     const e = w + out, low = h - k * out;                                 // its own roof, a little over its walls, and into the slope behind
     for (const s of r ? [-1, 1] : [0]) { const L = r ? 0 : -e, H = s ? s * e : e, zL = r ? h + r : h, zH = r ? low : h, n = r ? [-b * s * k, 1, a * s * k] : [0, 1, 0], top = [[L, -out, zL], [H, -out, zH], [H, back(zH + t) + 60, zH], [L, back(zL + t) + 60, zL]];
       facet('Roof', 'roof', top.map(([x, u, z]) => p(x, u, z + t)), n); facet('Roof', 'soffit', top.map(v => p(...v)), n.map(v => -v)); facet('Roof', 'soffit', [p(L, -out, zL), p(H, -out, zH), p(H, -out, zH + t), p(L, -out, zL + t)], down);
       for (const [x, z, g] of r ? [[H, zH, s]] : [[-e, h, -1], [e, h, 1]]) facet('Roof', 'soffit', [p(x, -out, z), p(x, back(z), z), p(x, back(z + t), z + t), p(x, -out, z + t)], [-b * g, 0, a * g]); }
-    const gw = w - 180, g0 = 160, g1 = h - 120, rim = 60;                 // its window: a frame with two casements when it is wide
+    if (q.open) { const many = Math.max(1, Math.round(gw * 2 / 900)), each = (gw * 2 - rim) / many, slab = (s, e, z, y) => facet('Roof', 'frame', [p(s, 20, z), p(e, 20, z), p(e, 20, y), p(s, 20, y)], down);
+      facet('Roof', 'clearpane', [p(-gw, 25, g0), p(gw, 25, g0), p(gw, 25, g1), p(-gw, 25, g1)], down); slab(-gw, gw, g0, g0 + rim); slab(-gw, gw, g1 - rim, g1); for (let i = 0; i <= many; i++) slab(-gw + i * each, -gw + i * each + rim, g0 + rim, g1 - rim); continue; }
     facet('Roof', 'sash', [p(-gw, -20, g0), p(gw, -20, g0), p(gw, -20, g1), p(-gw, -20, g1)], down); const many = Math.max(1, Math.round(gw * 2 / 900)), each = (gw * 2 - rim) / many;
     for (let i = 0; i < many; i++) { const x = -gw + rim + i * each; facet('Roof', 'pane', [p(x, -30, g0 + rim), p(x + each - rim, -30, g0 + rim), p(x + each - rim, -30, g1 - rim), p(x, -30, g1 - rim)], down); } }
   for (const q of R?.windows || []) { const { a, b, p } = slope(q, 0), w = q.width / 2, l = q.length / 2 / Math.hypot(1, q.tan), up = [a * q.tan, 1, b * q.tan], on = (s, u, z) => p(s, u, u * q.tan + z), rect = (w, l, z) => [on(-w, -l, z), on(w, -l, z), on(w, l, z), on(-w, l, z)], low = rect(w, l, 0), top = rect(w, l, 70);
-    facet('Roof', 'sash', top, up); facet('Roof', 'pane', rect(w - 70, l - 65, 80), up); [[a, 0, b], [-b, 0, a], [-a, 0, -b], [b, 0, -a]].forEach((n, i) => facet('Roof', 'sash', [low[i], low[(i + 1) % 4], top[(i + 1) % 4], top[i]], n)); }
+    if (q.open) { const hole = rect(w - 70, l - 65 / Math.hypot(1, q.tan), 80); top.forEach((v, i) => { const j = (i + 1) % 4; facet('Roof', 'sash', [v, top[j], hole[j], hole[i]], up); }); facet('Roof', 'clearpane', hole, up); }
+    else { facet('Roof', 'sash', top, up); facet('Roof', 'pane', rect(w - 70, l - 65, 80), up); } [[a, 0, b], [-b, 0, a], [-a, 0, -b], [b, 0, -a]].forEach((n, i) => facet('Roof', 'sash', [low[i], low[(i + 1) % 4], top[(i + 1) % 4], top[i]], n)); }
   for (const b of O.bands) round('Outer walls', 'outerwall', b.rings, M(b.z0), M(b.z1), 1, b.z0 > 0 ? 4 : 0); // between two floors it hides the edge of the upper one, which has the look of the rooms
   for (const s of O.steps) { const n = s.color ? 'step' + s.color : 'step'; mats[n] ||= { ...mats.step, c: s.color }; sheet('Ground', n, s.polys, null, G + M(s.height), 1); round('Ground', n, s.polys, G, G + M(s.height)); }
 

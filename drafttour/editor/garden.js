@@ -63,7 +63,7 @@ function raisedProblem(p,name,level){                              // a pool on 
 // The roof over the top floor, as outsideshape.js makes it, with the feet of what stands on it. It throws when something does not fit
 function roofFaces(o,level){
   const shell=[[leftTurning(level.outline)]], skies=(level.rooms||[]).filter(openToSky).flatMap(r=>skyRings(r,level.outline));
-  return roofShape(o.roof,shell,skies.length?cutRegion(shell,skies.map(q=>[[leftTurning(q)]])):shell,0);
+  return roofShape(o.roof,shell,skies.length?cutRegion(shell,skies.map(q=>[[leftTurning(q)]])):shell,models.at(-1)?.ceil??level.ceiling??2700);
 }
 // What would keep the plan from being built, in words. The build checks everything again.
 function outsideProblem(o,doc=all){
@@ -108,6 +108,7 @@ function outsideProblem(o,doc=all){
   }
   for(const g of o.fence?.gates||[]) if(edgeDistance(plot,g.at)>1000) return 'A gate is not on the edge of the plot. Move or delete it';
   try{roofFaces(o,levels.at(-1));}catch(error){return 'Roof: '+error.message;}
+  const cuts=roofCuts(o,doc);if(cuts) return cuts;
   const names=outsideNames({outside:o}), rooms=levels.flatMap(l=>l.rooms||[]).map(r=>String(r.name)), twice=names.find((n,i)=>names.indexOf(n)!==i||rooms.includes(n));
   return twice?'Another room or place is called '+twice+'. Each needs its own name':'';
 }
@@ -245,7 +246,7 @@ function setupOutside(){
   }
   function settings(){                                             // the settings of the whole outside, from o into the fields
     const r=roof(), kind=r.type||'flat';
-    $('ouRoof').value=kind;$('ouPitch').value=String(r.pitch??(kind==='shed'?10:25));$('ouOver').value=String(r.overhang??(kind==='flat'?0:500));$('ouRidge').value=r.ridge||'';$('ouRise').value=r.rise||'up';
+    $('ouRoof').value=kind;$('ouPitch').value=String(r.pitch??(kind==='shed'?10:25));$('ouOver').value=String(r.overhang??(kind==='flat'?0:500));$('ouEaves').value=String(r.eaves??topWalls());$('ouRidge').value=r.ridge||'';$('ouRise').value=r.rise||'up';
     $('ouRoofColour').value=r.color||(kind==='flat'?'#b9b4aa':'#8f4f3c');
     $('ouWallsOn').checked=!!o.walls;$('ouWalls').value=o.walls?.color||'#ede6d9';$('ouWallsKind').value=o.walls?.kind||'paint';
     $('ouGround').value=o.ground||'grass';$('ouPlanting').value=o.planting||'simple';$('ouDrop').value=String(o.drop??150);
@@ -255,25 +256,25 @@ function setupOutside(){
   }
   function rows(){
     const kind=$('ouRoof').value, sloped=['gable','hip','shed'].includes(kind);
-    $('ouPitchRow').hidden=!sloped;$('ouOverRow').hidden=$('ouRoofColourRow').hidden=kind==='none';$('ouRidgeRow').hidden=kind!=='gable';$('ouRiseRow').hidden=kind!=='shed';
+    $('ouPitchRow').hidden=$('ouEavesRow').hidden=!sloped;$('ouOverRow').hidden=$('ouRoofColourRow').hidden=kind==='none';$('ouRidgeRow').hidden=kind!=='gable';$('ouRiseRow').hidden=kind!=='shed';
     $('ouWallsRow').hidden=!$('ouWallsOn').checked;$('ouFenceHighRow').hidden=!$('ouFence').value;$('ouHedgePlantRow').hidden=$('ouHedgeSpacingRow').hidden=$('ouFence').value!=='hedge';
   }
-  const LIMITS={ouPitch:rules.limits.pitch,ouOver:rules.limits.overhang,ouDrop:rules.limits.drop,ouFenceHigh:rules.limits.fence,ouDepth:rules.limits.depth,ouShallow:rules.limits.depth,ouHigh:rules.limits.plant,ouWide:rules.limits.gate,ouLong:rules.limits.window_length,ouLevel:rules.limits.level,ouSpacing:rules.limits.spacing,ouHedgeSpacing:rules.limits.spacing};
-  const limit=id=>{const l=rules.limits, kind=chosen?.kind;return kind==='light'&&id==='ouHigh'&&l.light||kind==='low'&&id==='ouHigh'&&l.low_wall||kind==='dormer'&&{ouWide:l.dormer_width,ouHigh:l.dormer_height}[id]||kind==='window'&&{ouWide:l.window_width}[id]||id==='ouDepth'&&thing()?.floor&&l.raised||LIMITS[id];};
+  const topWalls=()=>models.at(-1).ceil, LIMITS={ouPitch:rules.limits.pitch,ouEaves:rules.limits.eaves,ouOver:rules.limits.overhang,ouDrop:rules.limits.drop,ouFenceHigh:rules.limits.fence,ouDepth:rules.limits.depth,ouShallow:rules.limits.depth,ouHigh:rules.limits.plant,ouWide:rules.limits.gate,ouLong:rules.limits.window_length,ouLevel:rules.limits.level,ouSpacing:rules.limits.spacing,ouHedgeSpacing:rules.limits.spacing};
+  const limit=id=>{const l=rules.limits, kind=chosen?.kind;return id==='ouEaves'?[l.eaves[0],topWalls()]:kind==='light'&&id==='ouHigh'&&l.light||kind==='low'&&id==='ouHigh'&&l.low_wall||kind==='dormer'&&{ouWide:l.dormer_width,ouHigh:l.dormer_height}[id]||kind==='window'&&{ouWide:l.window_width}[id]||id==='ouDepth'&&thing()?.floor&&l.raised||LIMITS[id];};
   function check(){
     let wrong='';
     if(on){
       for(const id of Object.keys(LIMITS)){const [low,high]=limit(id), row=$(id+'Row');if(row.hidden||$('ouChosen').hidden&&['ouDepth','ouShallow','ouHigh','ouWide','ouLong','ouLevel','ouSpacing'].includes(id)||id==='ouLevel'&&!$(id).value&&!$(id).validity.badInput) continue;const v=$(id).valueAsNumber;if(!(v>=low&&v<=high)) wrong||=$(id).dataset.name+' is from '+low+' to '+high+(id==='ouPitch'?' degrees':' mm');}
       wrong||=outsideProblem(o);
-    }
+    }else wrong=roofCuts(null);
     $('ouWrong').textContent=wrong;$('ouSave').disabled=!!wrong;
   }
   const changeRoof=(key,v,usual)=>{const r={...roof()};if(v===usual||v===''||v===undefined) delete r[key];else r[key]=v;if(Object.keys(r).length) o.roof=r;else delete o.roof;};
   const change=(fn,also=paint)=>()=>{keep();fn();also();};
   $('ouOn').onchange=()=>{on=$('ouOn').checked;look();settings();paint();if(on) requestAnimationFrame(()=>{if(dialog.open) paint();});};
-  $('ouRoof').onchange=change(()=>{const was=roof(), kind=$('ouRoof').value;o.roof={type:kind,...(was.color&&kind!=='none'&&{color:was.color}),...(['gable','hip'].includes(kind)&&['gable','hip'].includes(was.type)&&was.pitch!==undefined&&{pitch:was.pitch}),...(['gable','hip','shed'].includes(kind)&&{...(was.dormers&&{dormers:was.dormers}),...(was.windows&&{windows:was.windows})})};if(UP.includes(chosen?.kind)&&!listOf(chosen.kind)[chosen.i]) chosen=null;settings();});
+  $('ouRoof').onchange=change(()=>{const was=roof(), kind=$('ouRoof').value;o.roof={type:kind,...(was.color&&kind!=='none'&&{color:was.color}),...(['gable','hip'].includes(kind)&&['gable','hip'].includes(was.type)&&was.pitch!==undefined&&{pitch:was.pitch}),...(['gable','hip','shed'].includes(kind)&&was.eaves!==undefined&&{eaves:was.eaves}),...(['gable','hip','shed'].includes(kind)&&{...(was.dormers&&{dormers:was.dormers}),...(was.windows&&{windows:was.windows})})};if(UP.includes(chosen?.kind)&&!listOf(chosen.kind)[chosen.i]) chosen=null;settings();});
   const number=(id,fn)=>{$(id).onchange=()=>{const v=$(id).valueAsNumber, [low,high]=limit(id);if(v>=low&&v<=high){keep();fn(v);}paint();};$(id).oninput=check;};
-  number('ouPitch',v=>changeRoof('pitch',v));number('ouOver',v=>changeRoof('overhang',v));
+  number('ouPitch',v=>changeRoof('pitch',v));number('ouOver',v=>changeRoof('overhang',v));number('ouEaves',v=>changeRoof('eaves',v,topWalls()));
   $('ouRidge').onchange=change(()=>changeRoof('ridge',$('ouRidge').value));$('ouRise').onchange=change(()=>changeRoof('rise',$('ouRise').value));
   $('ouRoofColour').onchange=change(()=>changeRoof('color',$('ouRoofColour').value));
   const outer=()=>{if($('ouWallsOn').checked) o.walls={...o.walls,kind:$('ouWallsKind').value,color:$('ouWalls').value};else delete o.walls;if(o.walls&&o.walls.kind!=='custom') delete o.walls.image;rows();};
@@ -404,6 +405,7 @@ function setupOutside(){
     if(JSON.stringify(on?o:null)!==start) edit(()=>{
       const before=outsideNames(), after=on?outsideNames({outside:o}):[];
       if(on) all.outside=copy(o);else delete all.outside;
+      if(on){const doc=roofJoins(o,all);if(doc!==all){if(doc.floors) all.floors=doc.floors;else all.rooms=doc.rooms;plan=planAt(floor);}}       // rooms that the roof now cuts through follow it
       if(all.tour){                                                 // a tour with an order of its own gets the new places at its end, and loses those that are gone
         const rooms=(all.floors||[all]).flatMap(l=>l.rooms||[]).map(r=>String(r.name));
         all.tour=[...all.tour.filter(t=>rooms.includes(String(t))||after.includes(String(t))||!before.includes(String(t))),...after.filter(n=>!before.includes(n)&&!all.tour.includes(n))];
