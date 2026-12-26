@@ -54,6 +54,21 @@ def bare(o):
     return [bare(q) for q in o] if isinstance(o, list) else {k: bare(v) for k, v in o.items() if k != 'id'} if isinstance(o, dict) else o
 
 
+def even_light(page):
+    """Calculated light that was not made in Blender, the same everywhere, for the tour that page shows."""
+    corners, more = page.evaluate("""() => { const P = PLAN.floors[0], items = ownItems(P.items, P.doors, P.doorH, P.palette);
+        return [buildScene(THREE, {...P, items}).parts.reduce((n, p) => n + p.geo.attributes.position.count, 0),
+                buildThings(THREE, P, MODELS, {}).reduce((n, t) => n + t.p.n, 0)]; }""")
+
+    def picture(side):
+        out = io.BytesIO()
+        Image.new('RGB', (side, side), (150,) * 3).save(out, 'PNG')
+        return 'data:image/png;base64,' + base64.b64encode(out.getvalue()).decode()
+    light = dict(key='test', top=3.2, n=corners, small=picture(int(corners ** .5) + 1), **{k: picture(64) for k in ('atlas', 'floor', 'ceil')})
+    if more: light |= dict(m=more, things=picture(int(more ** .5) + 1))
+    return f'const LIGHT=[{json.dumps(light)}];'
+
+
 class EditorBrowser(unittest.TestCase):
     def test_parametric_furniture(self):
         root = Path(__file__).resolve().parents[1]
@@ -927,26 +942,21 @@ class EditorBrowser(unittest.TestCase):
             page.evaluate('window.tourReady')
             page.evaluate('__view.stand(3000,1500)')
             self.assertFalse(page.evaluate('__view.reflections().on'))              # without calculated light the studio stays
-            corners, more = page.evaluate("""() => { const P = PLAN.floors[0], items = ownItems(P.items, P.doors, P.doorH, P.palette);
-                return [buildScene(THREE, {...P, items}).parts.reduce((n, p) => n + p.geo.attributes.position.count, 0),
-                        buildThings(THREE, P, MODELS, {}).reduce((n, t) => n + t.p.n, 0)]; }""")
+            light = even_light(page)
             self.assertEqual(page.evaluate("roomWalls({rects:[[0,0,4,2],[0,2,2,4]]}).length"), 6)
             self.assertEqual(page.evaluate("roomWalls({rects:[[0,0,4,2]]})"), [[0, 0, 0, 2], [4, 0, 4, 2], [0, 0, 4, 0], [0, 2, 4, 2]])
             self.assertEqual(page.evaluate("roomWalls({poly:[[0,0],[4,0],[0,4]]})"), [[0, 0, 4, 0], [4, 0, 0, 4], [0, 4, 0, 0]])
 
-            def picture(side):
-                out = io.BytesIO()
-                Image.new('RGB', (side, side), (150,) * 3).save(out, 'PNG')
-                return 'data:image/png;base64,' + base64.b64encode(out.getvalue()).decode()
-            light = dict(key='test', top=3.2, n=corners, small=picture(int(corners ** .5) + 1), **{k: picture(64) for k in ('atlas', 'floor', 'ceil')})
-            if more: light |= dict(m=more, things=picture(int(more ** .5) + 1))
-            web.write(m, home / 'baked.html', f'const LIGHT=[{json.dumps(light)}];')
+            web.write(m, home / 'baked.html', light)
             page.goto((home / 'baked.html').as_uri())
             page.evaluate('window.tourReady')
             told = lambda: page.evaluate('__view.reflections()')
             self.assertEqual((told()['on'], told()['kept']), (True, []))            # nothing is taken before someone walks in
 
-            page.evaluate('__view.stand(4500,2300);__view.face(4500,700,0)')
+            # one side of the picture with each frame, so that a slow phone does not stop
+            busy = page.evaluate('''async()=>{__view.stand(4500,2300);__view.face(4500,700,0);let n=0;
+                for(let i=0;i<60;i++){await new Promise(requestAnimationFrame);n+=__view.reflections().busy}return n}''')
+            self.assertGreaterEqual(busy, 5)
             page.wait_for_function('__view.reflections().share===1')
             self.assertEqual((told()['kept'], told()['walls']), (['0|0'], 6))
             x, _, z = told()['eye']
@@ -962,9 +972,39 @@ class EditorBrowser(unittest.TestCase):
             page.wait_for_function("__view.reflections().room==='0|0'&&__view.reflections().share===1")
             self.assertEqual(told()['kept'], ['0|2', '0|0'])                        # the newest is the last
             page.keyboard.press('e')                                                # the door: when it stands still every room is seen anew
-            page.wait_for_function("__view.reflections().kept.length===1", timeout=10000)
+            page.wait_for_function("__view.reflections().kept.length===1&&__view.reflections().taken===3", timeout=10000)
+            self.assertEqual((told()['room'], told()['share']), ('0|0', 1))         # the one before stayed until then
             page.evaluate('__view.lookAt(3000,1500)')                      # the overview
             page.wait_for_function('__view.reflections().share===0')
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_reflections_under_the_roof(self):
+        """A ray that is reflected up meets the slopes of the room, not a flat ceiling. Dormers are left out."""
+        from drafttour import ceilings
+        from test_ceilings import attic, one
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            home, errors = Path(folder), []
+            browser = launch(runtime, drawn=True)
+            dormer = dict(dormers=[dict(at=[2600, 7000], width=2200, height=1300, type='flat')])
+            for name, plan, slopes in (('gable', attic(ridge='across'), 2), ('dormer', attic(ridge='across', **dormer), 2), ('own', one(dict(low=2400, high=4000, ridge='across')), 0), ('flat', one(3300), 0)):
+                with self.subTest(name):
+                    m = model.parse(plan, home / 'plan.yaml')
+                    page = browser.new_page(viewport=dict(width=800, height=600))
+                    page.on('pageerror', lambda error: errors.append(str(error)))
+                    page.on('console', lambda said: errors.append(said.text) if said.type == 'error' else None)
+                    web.write(m, home / 'tour.html'); page.goto((home / 'tour.html').as_uri()); page.evaluate('window.tourReady')
+                    web.write(m, home / 'baked.html', even_light(page)); page.goto((home / 'baked.html').as_uri()); page.evaluate('window.tourReady')
+                    page.evaluate('__view.stand(2000,3600)')
+                    page.wait_for_function('__view.reflections().share===1')
+                    told = page.evaluate('__view.reflections()')
+                    self.assertEqual(len(told['slopes']), slopes)
+                    x, y, z = told['eye']
+                    self.assertLess(y * 1000, ceilings.high(m, x * 1000, z * 1000))
+                    for at in ((1000, 1000), (4000, 3000), (800, 5500)) if slopes else ():
+                        self.assertAlmostEqual(min(a + b * at[0] / 1000 + c * at[1] / 1000 for a, b, c in told['slopes']) * 1000, ceilings.high(m, *at), delta=3)
+                    if not slopes: self.assertAlmostEqual(told['high'], 2.7, 3)          # this room is flat, whatever the one beside it has
+                    page.close()
             self.assertEqual(errors, [])
             browser.close()
 

@@ -345,7 +345,7 @@ if (!BAKED || BOTH) {
       const [puts] = await Promise.all([readLight(night ? NIGHT : LIGHT), ready]);
       if (wanted !== night) return; // the other button was pressed meanwhile
       for (const put of puts) put();
-      reflections.forget(); DOORS.light();
+      reflections.refresh(); DOORS.light();
     }
     lighting = previewLighting(PLAN.lighting, night);
     scene.environmentIntensity = night ? .16 : 1;
@@ -380,7 +380,7 @@ const overlay = () => { const w = mode === 'walk', used = []; for (const r of [.
 const adapt = dt => { const e = glowHere(), q = rend.toneMappingExposure; if (Math.abs(e - q) > .004) { rend.toneMappingExposure = q + (e - q) * Math.min(1, dt * 3.5); dirty = true; } };
 let doorsTurned = false;
 const step = dt => { if (goal) { goal.t = Math.min(1, goal.t + dt / .9); const e = 1 - (1 - goal.t) ** 3; for (const k in V) V[k] = goal.a[k] + (goal.b[k] - goal.a[k]) * e; if (goal.t === 1) goal = null; dirty = true; }
-  const turning = DOORS.step(dt, F, [me.x, me.d]); if (turning) redraw(true); else if (doorsTurned) { reflections.forget(); dirty = true; } doorsTurned = turning; // a reflection shows the doors as they stand
+  const turning = DOORS.step(dt, F, [me.x, me.d]); if (turning) redraw(true); else if (doorsTurned) { reflections.refresh(); dirty = true; } doorsTurned = turning; // a reflection shows the doors as they stand
   if (mode !== 'walk') return; adapt(dt);
   if (OUT) { const to = climb ? 0 : groundAt(me.x, me.d); if (Math.abs(to - sunk) > .001) { sunk += (to - sunk) * Math.min(1, dt * 7); dirty = true; } if (yard !== (F.i === 0 && !indoors(me.x, me.d))) apply(); }
   if (ride) { // the doors close, the floor changes while they are shut, and they open again
@@ -431,8 +431,12 @@ const around = r => { if (!r || r.out) return null; const key = F.i + '|' + ROOM
   const walls = roomWalls(r), xs = walls.flatMap(w => [w[0], w[2]]), zs = walls.flatMap(w => [w[1], w[3]]), [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)], v = (x, y, z) => new T.Vector3(M(x), F.y + y, M(z));
   const room = p => p && roomAt(...p) === r, gap = (x, z) => Math.min(...walls.map(([a, b, c, d]) => { const e = [c - a, d - b], k = Math.max(0, Math.min(1, ((x - a) * e[0] + (z - b) * e[1]) / (e[0] ** 2 + e[1] ** 2 || 1))); return Math.hypot(x - a - e[0] * k, z - b - e[1] * k); }));
   let best = [(x0 + x1) / 2, (z0 + z1) / 2]; if (walls.length > 4 || !room(best)) { let most = 0; for (let i = 1; i < 16; i++) for (let k = 1; k < 16; k++) { const p = [x0 + (x1 - x0) * i / 16, z0 + (z1 - z0) * k / 16], g = room(p) ? gap(...p) : 0; if (g > most) { most = g; best = p; } } }
-  const free = near(...best); if (room(free)) best = free; const top = M(F.P.ceil + Math.max(0, ...(F.P.rises || []).flatMap(q => q.slice(4))));
-  return r.around = { id: key, low: v(x0, 0, z0), high: v(x1, top, z1), eye: v(best[0], Math.min(1.5, top * .6), best[1]), walls: walls.map(w => w.map(M)) }; };
+  const free = near(...best); if (room(free)) best = free;
+  // its ceiling: flat at the usual height, or its own. Under a roof the slopes are kept, but not the small ceilings of dormers
+  const own = (F.P.tops || []).map(({ polys, plane }) => { const ring = polys.map(p => p[0]).flat(), size = polys.reduce((n, [q]) => n + Math.abs(q.reduce((t, p, i) => { const o = q[(i + 1) % q.length]; return t + p[0] * o[1] - o[0] * p[1]; }, 0)) / 2, 0); return { plane, ring, size, at: polys[0][0].reduce((t, p, i, q) => [t[0] + p[0] / q.length, t[1] + p[1] / q.length], [0, 0]) }; }).filter(q => room(q.at));
+  const all = own.reduce((n, q) => n + q.size, 0), big = own.filter(q => q.size > all * .15), over = ({ plane: [a, b, c] }, [x, z]) => a + b * x + c * z, lowest = p => Math.min(...big.map(q => over(q, p)));
+  const slopes = big.some(q => q.plane[1] || q.plane[2]) && big.every(q => q.ring.every(p => over(q, p) < lowest(p) + 5)) ? big : [], top = M(own.length ? Math.max(...own.flatMap(q => q.ring.map(p => over(q, p)))) : F.P.ceil), here = slopes.length ? M(lowest(best)) : top;
+  return r.around = { id: key, low: v(x0, 0, z0), high: v(x1, top, z1), eye: v(best[0], Math.min(1.5, here * .6), best[1]), walls: walls.map(w => w.map(M)), slopes: slopes.map(({ plane: [a, b, c] }) => [F.y + M(a), b, c]) }; };
 const draw = () => { follow = false; aim(); const own = mode === 'walk'; if (reflections.draw(own, own && around(roomAt(me.x, me.d)), () => { mirrors.rest(); person.show(false); })) follow = true; person.show(own || ok(me.x, me.d)); mirrors.draw(own, quality.state().mode === 'fast'); if (own && person.near()) person.show(false); rend.render(scene, cam); if (follow) dirty = true; };
 let last = 0; const frame = t => { const dt = Math.min(.05, (t - last) / 1000); last = t; if (rend.xr.isPresenting) { mirrors.rest(); person.show(false); requestAnimationFrame(frame); return; } step(dt); movePerson(dt); if (!dead && quality.frame(t, dirty)) { dirty = false; if (!still) SITE?.flow(dt); draw(); overlay(); } requestAnimationFrame(frame); };
 $('mOut').hidden = !OUT; me.yaw = face(...PLAN.start.look); if (!FL.some(f => f.P.items.some(i => i.added))) $('tSty').parentElement.hidden = true; if (!FL.some(f => f.P.dims.length)) $('tDim').parentElement.hidden = true;
@@ -452,7 +456,7 @@ const hitAt = (cx, cy) => { const floor = floorAt(cx, cy), list = FL.flatMap(f =
 window.__view = { $, esc, say, proj, below: (x, d) => { SITE.yard.updateMatrixWorld(true); ray.set(new T.Vector3(M(x), 50, M(d)), new T.Vector3(0, -1, 0)); return ray.intersectObjects(SITE.yard.children, false).map(h => [h.object.name, h.point.y]); },
   // Capture the rendered frame before WebGL releases its drawing buffer.
   night: () => lighting.night,
-  roomPhoto: async i => { await ready; enter(ROOMS[i]); size(); const met = person.on(); person.use(false); draw(); person.use(met); return cv.toDataURL('image/jpeg', .88); },
+  roomPhoto: async i => { await ready; enter(ROOMS[i]); size(); const met = person.on(); person.use(false); draw(); reflections.settle(around(roomAt(me.x, me.d)), () => { mirrors.rest(); person.show(false); }); draw(); person.use(met); return cv.toDataURL('image/jpeg', .88); },
   many: MANY, floor: () => F.i, mode: () => mode, setFloor, canvas: () => cv, size: () => [W, Hh], hit: hitAt,
   stand: (x, d) => { setMode('walk'); [me.x, me.d] = near(x, d); say(''); redraw(); }, face: (x, d, pitch = 0) => { look = null; me.yaw = Math.atan2(me.x - x, me.d - d); me.pitch = pitch; redraw(); }, mirrors: () => mirrors.count(), reflections: () => reflections.state(), person: () => person.state(), lookAt: (x, d) => { if (mode === 'walk') setMode('over'); tween({ ...V, y: F.y, x: M(x), z: M(d), span: Math.max(6, V.span * .7) }); } };
 window.__kit = { vr: vr.state, quality: quality.state, floors: FL.map(f => f.P.title), floor: () => F.i, eye: () => cam.position.y, height: () => F.y + M(me.h), setFloor, stairs: STAIRS.length, lifts: LIFTS.map(l => l.floors.map(f => f.i)),
@@ -465,5 +469,5 @@ window.__kit = { vr: vr.state, quality: quality.state, floors: FL.map(f => f.P.t
   ahead: () => { aim(); const list = FL.filter(f => f.g.base.visible).flatMap(f => ['base', 'style', 'ceil', ...(f.g.site.visible ? ['site'] : [])].flatMap(n => solids(f.g[n]).filter(m => m.visible && !m.material.transparent))), q = [[0, 0], [-.35, 0], [.35, 0], [0, -.3]].map(([x, y]) => { ray.setFromCamera({ x, y }, cam); return ray.intersectObjects(list, false)[0]?.distance ?? 99; }); return Math.max(...q); },
   tour: () => { setMode('tour'); const bad = new Set(); let n = 0, p = [me.x, me.d]; for (; tour && n < 20000; n++) { step(.05); if (Math.hypot(me.x - p[0], me.d - p[1]) > 250) bad.add(`the tour jumps near ${Math.round(me.x)}, ${Math.round(me.d)} because there is no way through on foot`); if (!climb && !ok(me.x, me.d)) bad.add(`the tour goes through something near ${Math.round(me.x / 100) * 100}, ${Math.round(me.d / 100) * 100}`); p = [me.x, me.d]; } if (routeError) bad.add(routeError); return { bad: [...bad], done: !tour && !routeError, seconds: n * .05 }; } };
 rend.xr.addEventListener?.('sessionstart', reflections.rest); // a headset keeps the studio
-ready.then(() => reflections.warm()).then(() => { if (BAKED) DOORS.light(); say(''); if (kept && FL[kept.floor] && [...(kept.at || []), kept.yaw, kept.pitch].every(Number.isFinite) && kept.at.length === 2) { if (kept.mode === 'walk' || kept.mode === 'plan') setMode(kept.mode); setFloor(kept.floor); [me.x, me.d] = near(...kept.at) || kept.at; me.yaw = kept.yaw; me.pitch = kept.pitch; } apply(); drawDims(); requestAnimationFrame(frame); }, () => say('The light images could not be read. Reload the page to try again.'));
+await ready.then(() => reflections.warm(new T.Vector3(M(me.x), F.y + 1.5, M(me.d)))).then(() => { if (BAKED) DOORS.light(); say(''); if (kept && FL[kept.floor] && [...(kept.at || []), kept.yaw, kept.pitch].every(Number.isFinite) && kept.at.length === 2) { if (kept.mode === 'walk' || kept.mode === 'plan') setMode(kept.mode); setFloor(kept.floor); [me.x, me.d] = near(...kept.at) || kept.at; me.yaw = kept.yaw; me.pitch = kept.pitch; } apply(); drawDims(); requestAnimationFrame(frame); }, () => say('The light images could not be read. Reload the page to try again.'));
 })();
