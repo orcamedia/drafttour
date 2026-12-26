@@ -136,6 +136,7 @@ items:
 # ceiling: {low: 2400, high: 4200, ridge: across}      # two slopes that meet in a ridge running across (or down) the middle
 #   over: [0, 0, 12000, 8000]                          # for a slope over several rooms: the area it covers, the same in each of them
 # ceiling: open                                        # a double-height room, open to the floor above
+# ceiling: roof                                        # on the top floor, under the slopes of the gable, hip or shed roof in outside. roof: {type: gable, eaves: 1200} starts it lower than the walls
 # Windows have to end below the ceiling at the top of this file (or of their floor). For taller ones, raise that and give the other rooms their own
 
 # ---------- Several floors. See projects/reef-house/plan.yaml for a complete example
