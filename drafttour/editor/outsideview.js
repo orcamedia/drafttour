@@ -45,7 +45,7 @@ function outsideParts(){
   return outsideSeen.data;
 }
 function forgetGarden(group){
-  group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});
+  group.traverse(o=>{o.geometry?.dispose();if(o.material!==groundPictures.shine) o.material?.dispose();});
 }
 const groundPictures={};                                            // kept for as long as the page is open
 // low: without trees and what else would hide the rooms from above
@@ -66,7 +66,7 @@ function gardenGroup(data,low){
     const mesh=new T.Mesh(geo,made[mat]);
     mesh.castShadow=!d.clear&&!/^(ground|pool)/.test(mat);mesh.receiveShadow=!d.clear;mesh.userData={garden:true,part:name,level};
     group.add(mesh);
-    if(d.waves){const shine=new T.Mesh(geo,made.shine||=waterShine(T,groundPictures.ripples));shine.renderOrder=3;shine.userData=mesh.userData;group.add(shine);}
+    if(d.waves){const shine=new T.Mesh(geo,waterShine(T,groundPictures,8));shine.renderOrder=3;shine.userData=mesh.userData;group.add(shine);}
   }
   // The edge of the land, like the side of a scale model, so that nobody looks under the ground into a pool
   const deep=data.drop+Math.max(300,...data.pools.filter(p=>p.level===undefined).map(p=>p.depth[1]+250)), side=[];
