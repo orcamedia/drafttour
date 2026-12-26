@@ -154,9 +154,9 @@ function gardenGlow(T, O, shell, dim = 0) {
   return { drop: () => maps.forEach(t => t.dispose()), of: (name, mat) => /^(ground_|coping|step|stone|cap|fence|pool)/.test(mat) && !/^Pool on/.test(name) ? maps[0] : name === 'Plants' ? maps[1] : null,
     lay: geo => { const p = geo.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = (p.getX(i) * 1000 - a) / wide; uv[i * 2 + 1] = (p.getZ(i) * 1000 - b) / wide; } geo.setAttribute('uv1', new T.BufferAttribute(uv, 2)); } };
 }
-// The same light on the furniture of the garden. It has height and faces every way, so each corner gets its own light, by how far the lamps are and whether it
-// faces them. map: how warm (across) and how much from the water (down), which the corners point into. Nothing for a garden without lamps
-function furnitureGlow(T, O, shell) {
+// The same light on what stands up in the garden: the furniture, and the outer walls. It faces every way, so each corner gets its own light, by how far the
+// lamps are and whether it faces them. map: how warm (across) and how much from the water (down), which the corners point into. Nothing for a garden without lamps
+function sideGlow(T, O, shell) {
   const ground = -(O.drop || 0), lamps = (O.lights || []).map(q => ({ x: q.x, d: q.d, y: ground + (q.up || 0) + (q.h || 150), r: q.type === 'path' ? 1600 + q.h * 3 : 1100, force: q.type === 'path' ? 1 : .3 }));
   const pools = O.pools.filter(p => p.lit && p.y === undefined).flatMap(p => p.water.map(([ring]) => ({ ring, y: ground + (p.up || 0) }))); if (!lamps.length && !pools.length) return null;
   const w = 256, h = 16, data = new Uint8Array(w * h * 4), srgb = v => Math.round(255 * (v <= .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055));
@@ -166,9 +166,18 @@ function furnitureGlow(T, O, shell) {
   const hidden = (q, x, d) => shell?.some((a, i) => { const b = shell[(i + 1) % shell.length], p = [q.x, q.d], e = [x, d]; return side(a, b, ...p) > 0 !== side(a, b, ...e) > 0 && side(p, e, ...a) > 0 !== side(p, e, ...b) > 0; });      // the house is in between
   const shore = (ring, x, d) => { let near = 1e9; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [a, b] = ring[j], u = ring[i][0] - a, v = ring[i][1] - b, t = Math.max(0, Math.min(1, ((x - a) * u + (d - b) * v) / (u * u + v * v || 1))); near = Math.min(near, Math.hypot(a + u * t - x, b + v * t - d)); } return near; };
   // geo: gets where its corners point to. at: where the piece stands. A geometry that several pieces share must be a copy of its own
-  return { map, lay: (geo, at) => { const P = geo.attributes.position, N = geo.attributes.normal, uv = new Float32Array(P.count * 2), p = new T.Vector3(), n = new T.Vector3(), turn = new T.Matrix3().getNormalMatrix(at);
+  // finer: the same geometry with more corners close to a lamp. A wall has too few of its own to show where the light ends
+  const finer = (geo, at) => { const flat = geo.index ? geo.toNonIndexed() : geo, names = Object.keys(flat.attributes), A = names.map(k => flat.attributes[k]), P = flat.attributes.position, out = names.map(() => []), v = () => new T.Vector3(), t = new T.Triangle(), n = v(), c = v(), m = v(), near = v(); let more = false;
+    const put = (tri, deep) => { const w = tri.map(q => q.at), long = [0, 1, 2].map(i => w[i].distanceTo(w[(i + 1) % 3])), i = long.indexOf(Math.max(...long)); t.set(...w); t.getNormal(n); t.getMidpoint(c); let want = 1e9;
+      for (const q of lamps) { m.set(q.x, q.y, q.d); if (n.dot(near.copy(m).sub(c)) <= 0) continue; const l = t.closestPointToPoint(m, near).distanceTo(m); if (l < q.r) want = Math.min(want, Math.max(150, l * .5)); }
+      for (const q of pools) if (shore(q.ring, c.x, c.z) - long[i] < 2200) want = Math.min(want, 500);
+      if (deep > 14 || long[i] <= want) { for (const q of tri) q.of.forEach((a, k) => out[k].push(...a)); return; }
+      more = true; const a = tri[i], b = tri[(i + 1) % 3], e = tri[(i + 2) % 3], half = { at: v().lerpVectors(a.at, b.at, .5), of: a.of.map((q, k) => q.map((x, j) => (x + b.of[k][j]) / 2)) }; put([a, half, e], deep + 1); put([half, b, e], deep + 1); };
+    for (let i = 0; i < P.count; i += 3) put([0, 1, 2].map(k => ({ at: v().fromBufferAttribute(P, i + k).applyMatrix4(at).multiplyScalar(1000), of: A.map(q => Array.from({ length: q.itemSize }, (_, j) => q.getComponent(i + k, j))) })), 0);
+    if (!more) return geo; const g = new T.BufferGeometry(); names.forEach((k, j) => g.setAttribute(k, new T.BufferAttribute(new Float32Array(out[j]), A[j].itemSize))); return g; };
+  return { map, finer, lay: (geo, at) => { const P = geo.attributes.position, N = geo.attributes.normal, uv = new Float32Array(P.count * 2), p = new T.Vector3(), n = new T.Vector3(), turn = new T.Matrix3().getNormalMatrix(at);
     for (let i = 0; i < P.count; i++) { p.fromBufferAttribute(P, i).applyMatrix4(at).multiplyScalar(1000); if (N) n.fromBufferAttribute(N, i).applyMatrix3(turn).normalize(); else n.set(0, 1, 0); let warm = 0, water = 0;
-      for (const q of lamps) { const x = q.x - p.x, y = q.y - p.y, d = q.d - p.z, l = Math.hypot(x, y, d) || 1; if (l >= q.r || hidden(q, p.x, p.z)) continue; const faces = Math.max(0, (n.x * x + n.y * y + n.z * d) / l), over = Math.max(.25, Math.min(1, 1 + y / l)); warm += q.force * fall(l / q.r) * over * (.22 + .78 * faces); }      // little goes up past the cap of a lamp
+      for (const q of lamps) { const x = q.x - p.x, y = q.y - p.y, d = q.d - p.z, l = Math.hypot(x, y, d) || 1; if (l >= q.r || hidden(q, p.x + n.x * 30, p.z + n.z * 30)) continue; const faces = Math.max(0, (n.x * x + n.y * y + n.z * d) / l), over = Math.max(.25, Math.min(1, 1 + y / l)); warm += q.force * fall(l / q.r) * over * (.22 + .78 * faces); }      // little goes up past the cap of a lamp
       for (const q of pools) { const l = shore(q.ring, p.x, p.z), up = Math.max(0, p.y - q.y); water += .55 * fall(Math.hypot(l, up) / 2200) * (.6 - .4 * n.y); }      // from below
       uv[i * 2] = .5 / w + Math.min(1, warm) * (1 - 1 / w); uv[i * 2 + 1] = .5 / h + Math.min(1, water) * (1 - 1 / h); }
     geo.setAttribute('uv1', new T.BufferAttribute(uv, 2)); } };
@@ -221,4 +230,4 @@ function inGarden(floor, SC, things) {
   for (const t of things) if (there(t.matrix.elements[12], t.matrix.elements[14])) t.g = 'site';
 }
 if (typeof module !== 'undefined') Object.assign(globalThis, require('./plants.js'));      // in a page the scripts stand beside each other
-if (typeof module !== 'undefined') module.exports = { buildOutside, gardenHeight, gardenGlow, furnitureGlow, outerWalls, gardenItems };
+if (typeof module !== 'undefined') module.exports = { buildOutside, gardenHeight, gardenGlow, sideGlow, outerWalls, gardenItems };
