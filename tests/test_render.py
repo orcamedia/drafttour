@@ -293,7 +293,7 @@ class RoomViews(unittest.TestCase):
         # the same scene for the renderer that comes along: the colour of each, 512 pixels a side, and the lens in its last line
         self.assertEqual(int(rows[0].split()[-1]), len(said['materials']))
         for o, row, size in zip(said['materials'], rows[1:], quick, strict=False):
-            self.assertEqual(row.split()[-2:], ['512', '512'] if size else ['0', '0'])
+            self.assertEqual(row.split()[-3:-1], ['512', '512'] if size else ['0', '0'])
             self.assertEqual(size, 512 * 512 * 4 if o['maps'] else 0)
 
     @unittest.skipUnless(shutil.which('node'), 'Needs Node')
