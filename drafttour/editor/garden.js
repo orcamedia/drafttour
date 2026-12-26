@@ -156,13 +156,14 @@ function setupOutside(){
     }
     tool=null;points=[];hover=null;paint();
   }
+  let planted={type:'tree',name:''};                             // the next plant is as the last one
   const words={plot:'The plot',area:'Ground',pool:'Pool',plant:'Plant',light:'Light',gate:'Gate',dormer:'Dormer',window:'Roof window'}, sloped=()=>['gable','hip','shed'].includes(roof().type);
   function paint(){
     $('ouBody').hidden=!on;
     for(const kind of Object.keys(words)) $('ouDraw-'+kind).setAttribute('aria-pressed',String(tool===kind));
     $('ouDraw-gate').disabled=!o.fence;for(const kind of UP) $('ouDraw-'+kind).disabled=!sloped();
     $('ouUndo').disabled=!undone.length;$('ouDelete').disabled=!chosen||!!tool||chosen.kind==='plot'&&!o.plot;
-    $('ouNewRow').hidden=!['area','plant','light'].includes(tool);
+    $('ouNewRow').hidden=!['area','plant','light'].includes(tool);$('ouNewNameRow').hidden=tool!=='plant';if(tool==='plant') species($('ouNew').value);
     if(!on) return check();
     board.setAttribute('viewBox',view.join(' '));                 // first, because the lines are as thick as the view says
     const u=px(), path=r=>'M'+r.map(p=>p.join(' ')).join('L')+'Z', is=(kind,i)=>chosen?.kind===kind&&chosen.i===i, mark=(kind,i)=>`data-kind="${kind}"${i===undefined?'':` data-i="${i}"`} style="cursor:${tool?'crosshair':'move'}"`;
@@ -193,16 +194,18 @@ function setupOutside(){
       chosen?words[chosen.kind]+(chosen.kind==='dormer'?': drag it. The dot is the middle of its front':ring?': drag it or its corners'+(mids?'. A small dot adds a corner':''):': drag it'):'Tap something to change it, or choose what to add')+said;
     fields();check();
   }
+  const species=type=>$('ouSpecies').replaceChildren(...(rules.species[type]||[]).map(name=>new Option('',name))); // the names to choose from
   function fields(){                                               // the settings of what is chosen
     const q=tool?null:thing(), kind=q&&chosen.kind, show=(id,yes)=>{$(id+'Row').hidden=!yes;};
     $('ouChosen').hidden=!q;
-    show('ouType',['area','plant','light','dormer'].includes(kind));show('ouLit',kind==='pool'&&!q.floor);show('ouFloor',kind==='pool');show('ouLong',kind==='window');show('ouForm',kind==='pool'&&!!q.at);show('ouWaist',kind==='pool'&&q.form==='kidney');show('ouName',kind==='area'||kind==='pool'&&!q.floor);
+    show('ouType',['area','plant','light','dormer'].includes(kind));show('ouLit',kind==='pool'&&!q.floor);show('ouFloor',kind==='pool');show('ouLong',kind==='window');show('ouForm',kind==='pool'&&!!q.at);show('ouWaist',kind==='pool'&&q.form==='kidney');show('ouName',kind==='area'||kind==='plant'||kind==='pool'&&!q.floor);
     show('ouDepth',kind==='pool');show('ouShallow',kind==='pool');show('ouHigh',['plant','light','dormer'].includes(kind));show('ouWide',['gate','dormer','window'].includes(kind));
     if(!q) return;
     const set=(id,v)=>{if(document.activeElement!==$(id)) $(id).value=v;};
     if(['area','plant','light','dormer'].includes(kind)){if($('ouType').dataset.of!==kind){choices('ouType',{area:rules.grounds,plant:rules.plants,light:rules.lights,dormer:rules.dormers}[kind]);$('ouType').dataset.of=kind;}$('ouType').value=q.type||'gable';}
     $('ouFloor').value=q.floor||'';$('ouLit').checked=!!q.light;
-    set('ouForm',q.form||'rectangle');set('ouWaist',q.waist||'up');set('ouName',q.name||'');$('ouName').placeholder=kind==='pool'?outsideName(o,chosen.i):'Optional: a stop of the tour';
+    set('ouForm',q.form||'rectangle');set('ouWaist',q.waist||'up');set('ouName',q.name||'');$('ouName').placeholder=kind==='pool'?outsideName(o,chosen.i):kind==='plant'?'Optional: for the garden schedule':'Optional: a stop of the tour';
+    if(kind==='plant'){species(q.type);$('ouName').setAttribute('list','ouSpecies');}else $('ouName').removeAttribute('list');
     set('ouDepth',poolDepth(q));set('ouShallow',q.shallow??poolDepth(q));set('ouHigh',q.height??(kind==='dormer'?1400:rules[LISTS[kind]]?.[q.type]?.[1]??''));set('ouWide',q.width??{dormer:1800,window:780}[kind]??1200);set('ouLong',q.length??1180);
   }
   function settings(){                                             // the settings of the whole outside, from o into the fields
@@ -244,7 +247,7 @@ function setupOutside(){
   number('ouDrop',v=>{if(v===150) delete o.drop;else o.drop=v;});
   $('ouFence').onchange=change(()=>{const type=$('ouFence').value, gates=o.fence?.gates;if(type) o.fence={type,...(gates&&{gates})};else delete o.fence;if(chosen?.kind==='gate') chosen=null;settings();});
   number('ouFenceHigh',v=>{o.fence.height=v;});
-  $('ouType').onchange=change(()=>{const q=thing();if(q){q.type=$('ouType').value;if(chosen.kind==='dormer') return;delete q.color;if(['plant','light'].includes(chosen.kind)) delete q.height;}});
+  $('ouType').onchange=change(()=>{const q=thing();if(q){q.type=$('ouType').value;if(chosen.kind==='dormer') return;delete q.color;if(['plant','light'].includes(chosen.kind)) delete q.height;if(chosen.kind==='plant') delete q.name;}});
   $('ouFloor').onchange=change(()=>{
     const q=thing(), n=+$('ouFloor').value;if(!q) return;
     if(!n){delete q.floor;return;}
@@ -258,7 +261,7 @@ function setupOutside(){
   $('ouName').onchange=change(()=>{const q=thing(), name=$('ouName').value.trim();if(q){if(name) q.name=name;else delete q.name;}});
   number('ouDepth',v=>{const q=thing();if(q) q.depth=v;});number('ouShallow',v=>{const q=thing();if(q){if(v===poolDepth(q)) delete q.shallow;else q.shallow=v;}});
   number('ouHigh',v=>{const q=thing();if(q) q.height=v;});number('ouWide',v=>{const q=thing();if(q) q.width=v;});number('ouLong',v=>{const q=thing();if(q) q.length=v;});
-  $('ouNew').onchange=paint;
+  $('ouNew').onchange=()=>{$('ouNewName').value='';paint();};
   choices('ouRoof',rules.roofs);choices('ouGround',Object.fromEntries(Object.entries(rules.grounds).filter(([k])=>k!=='flowerbed')));choices('ouForm',rules.forms);choices('ouPlanting',rules.planting);
   $('ouFence').innerHTML='<option value="">None</option>'+Object.entries(rules.fences).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
   $('ouWallsKind').innerHTML=rules.walls.map(k=>`<option value="${k}">${title(k)}</option>`).join('');
@@ -269,7 +272,7 @@ function setupOutside(){
     $('ouOn').checked=on;$('ouType').dataset.of='';
     look();settings();dialog.showModal();dialog.scrollTop=0;paint();
   };
-  for(const kind of Object.keys(words)) $('ouDraw-'+kind).onclick=()=>{tool=tool===kind?null:kind;points=[];hover=null;chosen=null;if(['area','plant','light'].includes(tool)) choices('ouNew',{area:rules.grounds,plant:rules.plants,light:rules.lights}[tool]);if(tool==='area') $('ouNew').value='paving';paint();};
+  for(const kind of Object.keys(words)) $('ouDraw-'+kind).onclick=()=>{tool=tool===kind?null:kind;points=[];hover=null;chosen=null;if(['area','plant','light'].includes(tool)) choices('ouNew',{area:rules.grounds,plant:rules.plants,light:rules.lights}[tool]);if(tool==='area') $('ouNew').value='paving';if(tool==='plant'){$('ouNew').value=planted.type;$('ouNewName').value=planted.name;}paint();};
   $('ouDelete').onclick=()=>{
     if(!chosen) return;
     keep();if(chosen.kind==='plot') delete o.plot;else setList(chosen.kind,listOf(chosen.kind).filter((_,i)=>i!==chosen.i));
@@ -280,7 +283,7 @@ function setupOutside(){
     if(e.button!==0||held) return;
     e.preventDefault();board.focus({preventScroll:true});board.setPointerCapture(e.pointerId);
     const p=under(e), d=e.target.dataset||{};
-    if(tool==='plant'||tool==='light'){add(tool,{type:$('ouNew').value,at:p.map(near)});tool=null;return paint();}
+    if(tool==='plant'||tool==='light'){const type=$('ouNew').value, name=tool==='plant'?$('ouNewName').value.trim():'';if(tool==='plant') planted={type,name};add(tool,{type,at:p.map(near),...(name&&{name})});tool=null;return paint();}
     if(UP.includes(tool)){add(tool,{at:p.map(near),...(tool==='dormer'&&dormerFits(p.map(near)))});tool=null;return paint();}
     if(tool==='gate'){add('gate',{at:onEdge(p),width:1200});tool=null;return paint();}
     if(tool){held={id:e.pointerId,from:p,box:points.length?null:snapped(p),fresh:true};return;}
