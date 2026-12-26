@@ -30,6 +30,13 @@ class ReviewPage(unittest.TestCase):
         web.write(self.m, self.home / 'review.html', **more)
         return (self.home / 'review.html').read_text(encoding='utf-8')
 
+    def settle(self, g):
+        """Wait until the camera stands still. On a slow machine its way to another view takes several seconds."""
+        g.wait_for_timeout(200)
+        g.evaluate('''async()=>{const at=()=>JSON.stringify([[0,0,0],[9000,3000,0]].map(p=>__view.proj(...p)));let was='',same=0;
+            for(let n=0;n<200&&same<4;n++){await new Promise(r=>setTimeout(r,150));const now=at();same=now===was?same+1:0;was=now;}
+            if(same<4)throw Error('The camera keeps moving');}''')
+
     @contextlib.contextmanager
     def opened(self, **view):
         try:
@@ -145,10 +152,10 @@ class ReviewPage(unittest.TestCase):
                 p = g.evaluate('([x,d,y])=>{const p=__view.proj(x,d,y),b=document.getElementById("c").getBoundingClientRect();return [p[0]+b.left,p[1]+b.top]}', [x, d, y])
                 g.click('#bNote'); g.mouse.click(*p); g.wait_for_selector('#note:not([hidden])'); where = g.inner_text('#noteWhere')
                 g.fill('#noteText', text); g.click('#saveNote'); return where
-            g.click('#mPlan'); g.wait_for_timeout(1500); self.assertIn('stairs', comment(9200, 2800, .3, 'Oak steps'))
-            g.click('#mOut'); g.wait_for_timeout(1500); self.assertIn('Pool', comment(*at['pool-0'], -.2, 'Longer'))
+            g.click('#mPlan'); self.settle(g); self.assertIn('stairs', comment(9200, 2800, .3, 'Oak steps'))
+            g.click('#mOut'); self.settle(g); self.assertIn('Pool', comment(*at['pool-0'], -.2, 'Longer'))
             for name, y, word in (('fitting-0-2', 1.965, 'pendant light'), ('fitting-0-1', 2.25, 'floating light')):
-                x, d = at[name]; g.evaluate('([x,d])=>{__view.stand(x+300,d-2500);__view.face(x,d,.3)}', [x, d]); g.wait_for_timeout(500)
+                x, d = at[name]; g.evaluate('([x,d])=>{__view.stand(x+300,d-2500);__view.face(x,d,.3)}', [x, d]); self.settle(g)
                 self.assertIn(word, comment(x, d, y, 'Warmer'))
             with g.expect_download() as q: g.click('#saveReview')
             review = Path(q.value.path()).read_text(encoding='utf-8')
