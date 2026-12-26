@@ -1044,6 +1044,10 @@ every floor, the furniture, finishes, lighting and prices. Change the copy, then
 **Design options** again. The left side shows the active plan. Choose another option on the
 right and a floor to compare. Both drawings use the same scale.
 
+**What is different on this floor**, under the drawings, lists what was moved and how far, what has another size, what is only in one
+of the two, and how the rooms changed. It knows an object by [its id](#ids-of-objects), so a sofa that went to another room is
+still the same sofa. Lights, finishes and services are named when they differ, without details.
+
 **Dim matching walls, openings, partitions and furniture** leaves changed objects at full
 contrast. Moving a sofa shows its old position on one side and its new position on the other.
 The room list and furniture count cover the displayed floor. Estimates cover the whole project
