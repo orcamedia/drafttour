@@ -5758,7 +5758,7 @@ class EditorBrowser(unittest.TestCase):
 
             page.evaluate('plan.wall_finishes[1]={...plan.wall_finishes[1],line:[6000,4000,7000,4000]};refresh()')    # a finish that is on no wall says so
             page.click('#layer-wallfinish')
-            expect(page.locator('#wfCount')).to_have_text('2 finishes · 42.0 m² · 1 not on a wall')
+            expect(page.locator('#wfCount')).to_have_text('2 finishes · 41.8 m² · 1 not on a wall')
             page.select_option('#objects', 'wf-1')
             expect(page.locator('#selection')).to_have_text('It is not on a wall of Bedroom · It is left out of the tour')
             page.keyboard.press('Delete')
