@@ -27,17 +27,20 @@ function setupMirrors({ T, rend, scene, cam }) {
     }
     near.sort((a, b) => a.d - b.d);
     const old = rend.getRenderTarget();
-    for (const { q, at } of near.slice(0, MOST)) {
-      const high = fast ? 480 : 960, size = [Math.round(high * 2 * q.r / (q.y1 - q.y0)), high];
-      if (!q.sheet) { q.sheet = new (rend.isWebGLRenderer ? T.WebGLRenderTarget : T.RenderTarget)(...size, { type: T.HalfFloatType, samples: 4 }); q.mesh.material.map = q.sheet.texture; q.mesh.material.needsUpdate = true; }
-      else if (q.sheet.height !== high) q.sheet.setSize(...size);
-      // it stands behind the glass and looks out of it, so its right is the left of the mirror
-      eye.matrixWorld.copy(q.mesh.matrixWorld).multiply(m4.makeTranslation(at.x, at.y, -at.z)).multiply(m4.makeRotationY(Math.PI)); eye.matrixWorldInverse.copy(eye.matrixWorld).invert();
-      const n = at.z + .001; eye.projectionMatrix.makePerspective(at.x - q.x - q.r, at.x - q.x + q.r, q.y1 - at.y, q.y0 - at.y, n, n + 60, rend.coordinateSystem); eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
-      rend.setRenderTarget(q.sheet); rend.render(scene, eye);
-    }
+    for (const { q, at } of near.slice(0, MOST)) take(q, at, fast);
     rend.setRenderTarget(old);
     for (const { q } of near.slice(0, MOST)) q.mesh.visible = true;
   };
-  return { add, draw, rest, count: () => list.filter(q => q.mesh.visible).length };
+  // While the tour loads: the picture of one mirror, and one with that mirror in it, so that nothing has to be prepared when someone comes near
+  const warm = show => { const q = list.find(q => shown(q.group)), old = rend.getRenderTarget(); if (!q) return; q.mesh.updateWorldMatrix(true, false); take(q, at.set(q.x, (q.y0 + q.y1) / 2, 1)); rend.setRenderTarget(old); q.mesh.visible = true; show(); rest(); };
+  const take = (q, at, fast) => {
+    const high = fast ? 480 : 960, size = [Math.round(high * 2 * q.r / (q.y1 - q.y0)), high];
+    if (!q.sheet) { q.sheet = new (rend.isWebGLRenderer ? T.WebGLRenderTarget : T.RenderTarget)(...size, { type: T.HalfFloatType, samples: 4 }); q.mesh.material.map = q.sheet.texture; q.mesh.material.needsUpdate = true; }
+    else if (q.sheet.height !== high) q.sheet.setSize(...size);
+    // it stands behind the glass and looks out of it, so its right is the left of the mirror
+    eye.matrixWorld.copy(q.mesh.matrixWorld).multiply(m4.makeTranslation(at.x, at.y, -at.z)).multiply(m4.makeRotationY(Math.PI)); eye.matrixWorldInverse.copy(eye.matrixWorld).invert();
+    const n = at.z + .001; eye.projectionMatrix.makePerspective(at.x - q.x - q.r, at.x - q.x + q.r, q.y1 - at.y, q.y0 - at.y, n, n + 60, rend.coordinateSystem); eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
+    rend.setRenderTarget(q.sheet); rend.render(scene, eye);
+  };
+  return { add, draw, rest, warm, count: () => list.filter(q => q.mesh.visible).length };
 }

@@ -170,6 +170,24 @@ class Quality(unittest.TestCase):
                 g.goto((self.home / page).as_uri()); g.evaluate('() => window.tourReady')
                 self.assertEqual(g.evaluate('__view.mode()'), 'over')
 
+    def test_nothing_is_left_to_prepare(self):
+        """Shaders are made while the tour loads. Made later, each one stops the picture for a moment while someone walks or turns."""
+        m = model.load(ROOT / 'examples/garden-house.yaml'); web.write(m, self.home / 'garden.html')
+        for page in ('live.html', 'garden.html'):
+            with self.subTest(page), self.opened() as g:
+                g.add_init_script("""window.made = 0; for (const [of, name] of [[window.GPUDevice?.prototype, 'createRenderPipeline'], [window.GPUDevice?.prototype, 'createRenderPipelineAsync'], [window.WebGL2RenderingContext?.prototype, 'linkProgram']]) { const real = of?.[name]; if (real) of[name] = function (...a) { window.made++; return real.apply(this, a); }; }""")
+                self.visit(g, page); g.evaluate('() => window.tourReady')
+                self.assertGreater(g.evaluate('made'), 0); g.evaluate('made = 0')
+                for button in ('mOut', 'mWalk', 'm3d', 'mOut', 'mWalk'):
+                    if not g.locator('#' + button).is_visible(): continue
+                    g.click('#' + button); g.wait_for_timeout(500)
+                    self.assertEqual(g.evaluate('made'), 0, button)
+                for at in [(8300, 7000), (3000, -3000)] if page == 'garden.html' else [(2500, 3000)]:
+                    g.evaluate(f'() => __view.stand({at[0]}, {at[1]})')
+                    for turn in range(8):
+                        g.evaluate(f'() => __view.face({at[0]} + 1000 * Math.sin({turn} * Math.PI / 4), {at[1]} + 1000 * Math.cos({turn} * Math.PI / 4))'); g.wait_for_timeout(60)
+                    self.assertEqual(g.evaluate('made'), 0, at)
+
     def test_fits_on_a_phone(self):
         with self.opened(viewport=dict(width=360, height=740), has_touch=True, is_mobile=True) as g:
             self.visit(g, 'baked.html')
