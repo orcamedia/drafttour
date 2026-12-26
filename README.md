@@ -1065,6 +1065,8 @@ in Studio, not in an editor file opened from disk.
 
 - The findings are in three parts: safety and access, what gets in the way every day, and what the rooms could give. Each one says
   how much there is, what to aim for and what would help. The pins on the plan have the same numbers.
+- It also finds gaps under 600 mm between furniture, or beside a wall, that people squeeze through to save a walk or because there
+  is no other way. Chairs, low tables and other things that are moved aside do not count.
 - Choose a finding to go there. What it is about is selected, so you can drag it at once. The list is measured again after each
   change, and says how many findings are solved since you started.
 - The floor is coloured by how much room there is to walk with everyone on their seat. **Colour the floor by room to walk** turns

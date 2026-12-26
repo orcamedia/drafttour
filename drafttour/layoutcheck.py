@@ -10,7 +10,7 @@ import math
 import re
 
 import numpy as np
-from scipy.ndimage import distance_transform_edt
+from scipy.ndimage import distance_transform_edt, label
 import shapely
 from shapely.affinity import rotate
 from shapely.geometry import LineString, Point, box
@@ -38,10 +38,11 @@ HOME = dict(route=dict(low=700, good=900), door=dict(low=700, good=750), turn=di
 WC, MEET, STORE, WET = ('toilet', 'wc', 'bath', 'restroom', 'washroom', 'powder'), ('meeting', 'conference', 'board'), ('stor', 'archive', 'server', 'utility'), ('wc', 'basin', 'shower')
 HOMELY = ('living', 'lounge', 'bedroom', 'kitchen', 'dining', 'family', 'bath')
 # what a finding is about, for the list in Studio
-GROUPS = dict(access=('exit', 'route', 'corridor', 'aisle', 'door', 'turn'), daily=('clash', 'pass', 'behind', 'front'), more=('daylight', 'privacy', 'density'))
+GROUPS = dict(access=('exit', 'route', 'corridor', 'aisle', 'door', 'turn'), daily=('clash', 'pass', 'behind', 'front', 'gap'), more=('daylight', 'privacy', 'density'))
 SIZES = re.compile(r'\d+(\.\d+)?(?= (mm|m|sq m|seats?|desks?|of \d+ seats|more)\b)')
 CALLED = dict(wc='toilet', basin='washbasin', kitchen='worktop')
 is_a = lambda room, words: any(w in room.name.lower() for w in words)
+LOOSE = 'chair', 'coffee_table', 'plant', 'screen', 'ottoman', 'pouf', 'stool', 'side_table'      # types and models that are moved aside, or meant to stand close
 COLOURS = '#e2836f', '#efc468', '#a9cfa1'       # narrow, tight and wide enough
 AWAY = {0: (0, 1), 1: (1, 0), 2: (0, -1), 3: (-1, 0)}      # where the front of an item looks
 
@@ -163,6 +164,48 @@ class Floor:
                 if 0 <= n[0] < self.ny and 0 <= n[1] < self.nx and space[n] >= least and d + l * CELL < far[n]:
                     far[n] = d + l * CELL; frm[n] = c; heapq.heappush(heap, (far[n], n))
         return far, frm
+
+    def gaps(self, low):
+        """Where people squeeze through beside something: [(width, place, what stands on both sides, whether it is the only way)]. Only gaps that are narrower than low, and that
+        lead from one place with room to stand to another, with no better way within 2.5 m."""
+        out, near = [], int(2500 // CELL)
+        free = self.way >= low / 2
+        whole, _ = label(free, np.ones((3, 3))); size = np.bincount(whole.ravel()) * CELL ** 2 / 1e6
+        blocks = [(i, i.area) for i in self.things] + [(None, self.walls)]
+        for i in self.things:
+            if loose(i): continue
+            c = i.area.centroid
+            for turn in range(4):
+                x, y = heading(i, turn)
+                long, half = (i.l, i.w) if turn % 2 == i.turn % 2 else (i.w, i.l)
+                sees = []                                   # what is across from this side, at five places along it
+                for part in (-.4, -.2, 0, .2, .4):
+                    a = c.x + x * (long / 2 + 1) + y * part * half, c.y + y * (long / 2 + 1) - x * part * half
+                    ray = LineString([a, (a[0] + x * low, a[1] + y * low)])
+                    hits = [(Point(a).distance(ray.intersection(g)) + 1, k) for k, (o, g) in enumerate(blocks) if o is not i and ray.intersects(g)]
+                    if hits: sees.append((*min(hits), a))
+                if not sees: continue
+                width, k, a = min(sees)
+                other = blocks[k][0]
+                if not 250 <= width < low - 10 or other is not None and loose(other): continue
+                at = a[0] + x * width / 2, a[1] + y * width / 2
+                r, s = self.cell(at)
+                top, left = max(0, r - near), max(0, s - near)
+                parts, _ = label(free[top:r + near + 1, left:s + near + 1], np.ones((3, 3)))
+                def beyond(way):                            # the first place with room to stand, along the gap or a step aside at its end
+                    for far in range(0, int(half) + 900, CELL):
+                        for side in (0, -1, 1):
+                            for step in range(0, 650 if side else CELL, CELL):
+                                q, t = self.cell((at[0] + y * way * far + x * side * step, at[1] - x * way * far + y * side * step))
+                                if self.way[q, t] < 100:
+                                    if not step: return 0, 0
+                                    break
+                                if 0 <= q - top < parts.shape[0] and 0 <= t - left < parts.shape[1] and parts[q - top, t - left]: return parts[q - top, t - left], whole[q, t]
+                    return 0, 0
+                (one, a1), (two, a2) = beyond(1), beyond(-1)
+                if not one or not two or one == two or min(size[a1], size[a2]) < 1 or any(math.dist(at, o[1]) < 600 for o in out): continue
+                out.append((width, at, [i] + [other] * (other is not None), a1 != a2))
+        return out
 
     def best(self, grid, r, pick=max):
         """The best value of a grid on the floor of a room."""
@@ -354,6 +397,15 @@ def review(m, visitors=None, targets=None, home=None):
             if kind in ('shelf', 'cabinet', 'locker') and any(w in room.lower() for w in STORE): t = T['aisle']['low'], T['aisle']['good']
             rate('front', free, dict(low=t[0], good=t[1]), f'Little room in front of the {CALLED.get(kind, kind)} in {room}', a, title, 'Move it, or what stands across from it, {more}.', [tag[id(i)]])
 
+        # ---- between things, where people squeeze through to save a walk
+        t = T['aisle']
+        for width, at, sides, only in q.gaps(t['low']):
+            if any(o['story'] == story and o['at'] and o['kind'] in ('route', 'aisle', 'front', 'behind', 'corridor') and math.dist(o['at'], at) < 900 for o in out): continue      # told above
+            what = f'the {called(sides[0])} and the {called(sides[1])}' if len(sides) > 1 else f'the {called(sides[0])} and the wall'
+            if len(sides) > 1 and called(sides[0]) == called(sides[1]): what = f'two {called(sides[0])}s'.replace('shelfs', 'shelves')
+            text, fix = (f'Part of {q.name(at)} can only be reached between {what}', 'Leave {more} more.') if only else (f'Narrow gap to walk through between {what} in {q.name(at)}', 'Leave {more} more, or close it so that nobody squeezes through.')
+            say('problem' if only else 'better', 'gap', text, at, width, t['good'], title, fix.replace('{more}', f'{math.ceil((t["good"] - width) / 10) * 10:g} mm'), [tag[id(i)] for i in sides])
+
         # ---- the way out
         far, frm = q.walk(exits, q.room)
         c = max(map(tuple, np.argwhere(np.isfinite(far))), key=lambda c: far[c], default=(0, 0))
@@ -392,7 +444,12 @@ def review(m, visitors=None, targets=None, home=None):
     return facts, out
 
 
+def loose(i):
+    return i.type in LOOSE or any(w in str(i.model or '') for w in LOOSE)
+
+
 def called(i):
+    if i.type == 'box' and isinstance(i.model, str): return re.sub(r'(_\d+)+$', '', i.model).replace('_', ' ')
     return CALLED.get(i.type, i.type).replace('_', ' ')
 
 
