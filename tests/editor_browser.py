@@ -422,6 +422,7 @@ class EditorBrowser(unittest.TestCase):
             with page.expect_download(timeout=60000) as got: page.evaluate("$('exportModel').click()")
             got.value.save_as(Path(folder) / 'grown.glb'); d, _ = glb.read((Path(folder) / 'grown.glb').read_bytes()); leaves = next(m for m in d['materials'] if m['name'] == 'leaves')
             self.assertEqual((leaves['alphaMode'], d['images'][d['textures'][leaves['pbrMetallicRoughness']['baseColorTexture']['index']]['source']]['mimeType']), ('MASK', 'image/png'))
+            self.assertTrue(all('baseColorTexture' in m['pbrMetallicRoughness'] for m in d['materials'] if m['name'] in ('grass', 'roof', 'pool')))
             self.assertTrue(any('COLOR_0' in p['attributes'] for m in d['meshes'] for p in m['primitives']))
             page.click('#openOutside'); page.select_option('#ouPlanting', 'simple'); page.click('#ouSave'); self.assertEqual(page.evaluate('yaml()'), planted)
             page.evaluate('()=>{delete all.outside.plants;}'); self.assertEqual(page.evaluate('yaml()'), before)
