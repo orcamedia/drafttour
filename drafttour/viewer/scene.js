@@ -378,6 +378,28 @@ cur = 'base';
 /*whole*/since = marks();
 /*endWhole*/for (const { rails } of PLAN.voids) for (const r of rails) { const [x0, z0, x1, z1] = r.map(M); railing(x0, z0, 0, x1, z1, 0); }/*whole*/ whole(since);/*endWhole*/
 
+/*attic*/// Under a roof that starts lower than the walls, all that stands so far ends at the roof: walls, their finishes, columns and glass
+if (PLAN.under) { const roofs = PLAN.under.map(({ polys, plane: [a, b, c] }) => ({ polys, a: M(a), b, c })), high = (k, x, z) => k.a + k.b * x + k.c * z;
+  const within = (ring, x, z) => { let yes = false; ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; if (p[1] > z !== q[1] > z && x < p[0] + (q[0] - p[0]) * (z - p[1]) / (q[1] - p[1])) yes = !yes; }); return yes; };
+  const over = (x, z) => roofs.find(k => k.polys.some(([ring, ...holes]) => within(ring, x * 1000, z * 1000) && !holes.some(h => within(h, x * 1000, z * 1000))));
+  const keep = (list, f) => list.flatMap((p, i) => { const next = list[(i + 1) % list.length], a = f(p), b = f(next), out = a <= 1e-6 ? [p] : []; if (a * b < -1e-12) out.push(p.map((v, k) => v + (next[k] - v) * a / (a - b))); return out; }); // the part of a shape where f is not above 0
+  const stood = panels.splice(0); for (const p of stood) { const [x, y, z] = p.o, [ux, uy, uz] = p.u, [vx, H, vz] = p.v;
+    if (Math.abs(uy) > 1e-6 || Math.hypot(vx, vz) > 1e-6 || H < 1e-6) { const m = p.o.map((v, i) => v + (p.u[i] + p.v[i]) / 2), k = over(m[0], m[2]); if (!k || m[1] < high(k, m[0], m[2]) + .001) panels.push(p); continue; } // a flat one on top of something
+    const stops = [0, 1]; roofs.forEach((k, i) => { for (const q of roofs.slice(i + 1)) { const f = t => high(k, x + ux * t, z + uz * t) - high(q, x + ux * t, z + uz * t), a = f(0), b = f(1); if (a * b < 0) stops.push(a / (a - b)); } });
+    const at = stops.sort((a, b) => a - b).filter((t, i, all) => !i || t - all[i - 1] > 1e-4), bits = at.slice(1).map((t, i) => { const s = at[i], k = over(x + ux * (s + t) / 2, z + uz * (s + t) / 2), h = q => k ? (high(k, x + ux * q, z + uz * q) - y) / H : 1; return { s, t, k, a: h(s), b: h(t) }; });
+    if (bits.every(q => q.a > .9999 && q.b > .9999)) { panels.push(p); continue; }
+    for (const { s, t, a, b } of bits) { const w = t - s, top = Math.min(1, Math.max(a, b)); if (top < 1e-3) continue;
+      const cut = keep(keep(keep(p.cut || [[0, 0], [1, 0], [1, 1], [0, 1]], q => s - q[0]), q => q[0] - t), q => q[1] - (a + (b - a) * (q[0] - s) / w)).map(q => [(q[0] - s) / w, q[1] / top]).filter((q, i, all) => { const n = all[(i + 1) % all.length]; return Math.hypot(q[0] - n[0], q[1] - n[1]) > 1e-5; });
+      if (cut.length < 3) continue; const { cut: old, ...rest } = p, { bent } = p, mix = q => bent[0].map((n, i) => n + (bent[1][i] - n) * q), whole = cut.length === 4 && cut.every(q => q.every(v => v < 1e-5 || v > .99999));
+      panels.push({ ...rest, o: [x + ux * s, y, z + uz * s], u: [ux * w, 0, uz * w], v: [0, H * top, 0], ...(whole ? {} : { cut }), ...(bent && { bent: [mix(s), mix(t), bent[2] + Math.hypot(ux, uz) * s] }) }); } }
+  for (const list of [parts, glass]) for (const q of list) { const g = q.geo, names = Object.keys(g.attributes), A = names.map(n => g.attributes[n]), sizes = A.map(a => a.itemSize), P = names.indexOf('position'), out = names.map(() => []); let changed = false;
+    const from = sizes.map((_, i) => sizes.slice(0, i).reduce((a, b) => a + b, 0)), X = from[P], all = A[0].count;
+    for (let i = 0; i < all; i += 3) { let tri = [0, 1, 2].map(k => A.flatMap((a, n) => Array.from(a.array.slice((i + k) * sizes[n], (i + k + 1) * sizes[n])))); const mid = [0, 2].map(k => (tri[0][X + k] + tri[1][X + k] + tri[2][X + k]) / 3), k = over(...mid);
+      if (k && tri.some(v => v[X + 1] > high(k, v[X], v[X + 2]) + 1e-5)) { tri = keep(tri, v => v[X + 1] - high(k, v[X], v[X + 2])); changed = true; }
+      for (let j = 2; j < tri.length; j++) for (const v of [tri[0], tri[j - 1], tri[j]]) names.forEach((_, n) => out[n].push(...v.slice(from[n], from[n] + sizes[n]))); }
+    if (changed) { q.geo = new T.BufferGeometry(); names.forEach((n, i) => q.geo.setAttribute(n, new T.BufferAttribute(new Float32Array(out[i]), sizes[i]))); } }
+  for (const list of [parts, glass]) list.splice(0, list.length, ...list.filter(q => q.geo.attributes.position.count)); }
+/*endAttic*/
 // ---------- furniture: drawn around 0,0 in metres, w wide, l deep, front facing +z
 const chair = () => { box('mesh', 0, .47, 0, .47, .065, .46, { r: .028 }); box('mesh', 0, .83, .23, .44, .52, .045, { r: .02, rx: .13 }); box('black', 0, .66, .275, .035, .4, .03, { rx: .1 }); box('silver', 0, .27, 0, .05, .34, 0, { cyl: 1, seg: 8 });
   for (let n = 0; n < 5; n++) { const s = n * 1.2566; box('silver', Math.sin(s) * .15, .09, Math.cos(s) * .15, .04, .03, .29, { ry: s }); box('black', Math.sin(s) * .3, .03, Math.cos(s) * .3, .05, .055, .05); } for (const s of [-1, 1]) { box('black', s * .27, .67, .03, .045, .03, .26); box('black', s * .27, .56, .06, .025, .2, .035); } };

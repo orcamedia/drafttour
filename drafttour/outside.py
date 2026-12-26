@@ -19,7 +19,7 @@ from .ceilings import flat, under
 
 KEYS = dict(
     outside='name roof walls plot ground ground_color drop areas pools fence plants planting lights',
-    roof='type pitch overhang thickness ridge rise parapet color underside dormers windows', dormer='at width height type id', skylight='at width length id',
+    roof='type eaves pitch overhang thickness ridge rise parapet color underside dormers windows', dormer='at width height type id', skylight='at width length id',
     area='type at shape name color id', pool='at shape form waist depth shallow deep edge name color floor light id',
     fence='type height color gates', gate='at width id', plant='type at height id', light='type at height id', walls='kind color scale rotation image')
 ROOFS = {'flat': 'Flat', 'gable': 'Gable', 'hip': 'Hip', 'shed': 'One slope', 'none': 'No roof'}
@@ -36,7 +36,7 @@ DORMERS = {'gable': 'Gable', 'flat': 'Flat'}
 SIDES = {'right': (1, 0), 'left': (-1, 0), 'down': (0, 1), 'up': (0, -1)}
 MARGIN, WATER, CELL, BODY = 6000, 100, 100, 190             # garden around a building when no plot is given, how far the water lies under the edge of a pool
 WALLS = ('paint', 'tile', 'wood', 'concrete', 'marble')
-LIMITS = dict(drop=(0, 1500), pitch=(2, 60), overhang=(0, 2000), thickness=(50, 1000), parapet=(0, 2000), depth=(100, 10000), edge=(0, 2000), fence=(200, 5000), gate=(600, 12000), plant=(200, 25000), light=(100, 3000),
+LIMITS = dict(drop=(0, 1500), eaves=(200, 30000), pitch=(2, 60), overhang=(0, 2000), thickness=(50, 1000), parapet=(0, 2000), depth=(100, 10000), edge=(0, 2000), fence=(200, 5000), gate=(600, 12000), plant=(200, 25000), light=(100, 3000),
               dormer_width=(800, 8000), dormer_height=(600, 3000), window_width=(300, 3000), window_length=(300, 3000), raised=(100, 2000))
 SPREAD = dict(tree=.45, pine=.25, palm=.6, shrub=.7)        # how far the leaves reach from the middle, as a part of the height: as drawn in viewer/outside.js
 MOST = dict(areas=60, pools=10, plants=300, lights=200, gates=20, dormers=20, windows=40)
@@ -157,8 +157,16 @@ def along(a, b, faces):
     return sorted(out)
 
 
-def sides(g, faces, inside, low, high):
-    """Upright faces along the edges of a shape, as [x, d, x, d, four heights]. low and high: what to make of the height of the roof there."""
+def halved(q, mark):
+    """A piece of along() in two where the roof passes the height mark."""
+    t0, t1, h0, h1 = q
+    if (h0 - mark) * (h1 - mark) >= 0: return [q]
+    t = t0 + (t1 - t0) * (mark - h0) / (h1 - h0)
+    return [(t0, t, h0, mark), (t, t1, mark, h1)]
+
+
+def sides(g, faces, inside, low, high, mark=0):
+    """Upright faces along the edges of a shape, as [x, d, x, d, four heights]. low and high: what to make of the height of the roof there. A face is cut where the roof passes the height mark."""
     out = []
     for q in flat(g):
         for ring in (orient(q).exterior, *orient(q).interiors):
@@ -166,7 +174,9 @@ def sides(g, faces, inside, low, high):
                 l = math.dist(a, b)
                 if l < 1: continue
                 n = -(b[1] - a[1]) / l * inside, (b[0] - a[0]) / l * inside      # look at the roof just inside the edge, where it is one face
-                for t0, t1, h0, h1 in along((a[0] + n[0], a[1] + n[1]), (b[0] + n[0], b[1] + n[1]), faces):
+                lie = along((a[0] + n[0], a[1] + n[1]), (b[0] + n[0], b[1] + n[1]), faces)
+                if mark: lie = [k for q in lie for k in halved(q, mark)]
+                for t0, t1, h0, h1 in lie:
                     z = [low(h0), low(h1), high(h1), high(h0)]
                     if max(z[2] - z[1], z[3] - z[0]) < 5: continue
                     p = [round(a[k] + (b[k] - a[k]) * t, 1) for t in (t0, t1) for k in (0, 1)]
@@ -207,9 +217,24 @@ def openings(o, faces, thick):
     return dormers, windows
 
 
-def roof(o, m):
-    """The roof over the highest floor, in mm above the top of its walls."""
-    o = dict(o)
+def slopes_over(outside, m):
+    """The pieces [(shape, plane)] of the underside of a sloped roof over floor m, in mm above its floor, or None. Asked before the outside is read, so it checks what it needs and raises Wrong."""
+    o = outside.get('roof') if isinstance(outside, dict) else None
+    if isinstance(o, str): o = dict(type=o)
+    if not isinstance(o, dict) or o.get('type') not in ('gable', 'hip', 'shed'): return None
+    for k in ('pitch', 'overhang', 'thickness', 'eaves'):
+        low, high = LIMITS[k]
+        if k in o and (type(o[k]) not in (int, float) or not low <= o[k] <= high): raise Wrong(f'roof: {k} must be from {low} to {high}')
+    for k, words in (('ridge', ('across', 'down')), ('rise', tuple(SIDES))):
+        if k in o and o[k] not in words: raise Wrong(f'roof: {k} must be one of {", ".join(words)}')
+    try: made = shape_of_roof(o, m)
+    except Wrong as e: raise Wrong(f'roof: {e}')
+    base = o.get('eaves', m.ceiling)
+    return [(g, (base + a, b, c)) for g, (a, b, c) in made.faces] if made else None
+
+
+def shape_of_roof(o, m):
+    """The slopes of the roof, in mm above where it meets the outer walls."""
     kind = o.get('type', 'flat')
     if kind == 'none': return None
     covered = unary_union(flat(m.shell.difference(unary_union(m.skies))))
@@ -233,12 +258,22 @@ def roof(o, m):
     faces = [(minus(g, open_), p) for g, p in faces]
     faces = [(g, p) for g, p in faces if g.area > 100]
     if not faces: return None
+    return NS(kind=kind, faces=faces, covered=covered, wide=wide, open=open_, parapet=parapet, thick=thick)
+
+
+def roof(o, m):
+    """The roof over the highest floor, in mm above where it meets the outer walls: at their top, or lower with eaves."""
+    s = shape_of_roof(o, m)
+    if not s: return None
+    kind, faces, covered, wide, open_, parapet, thick = s.kind, s.faces, s.covered, s.wide, s.open, s.parapet, s.thick
     total = minus(union([Polygon(q.exterior) for q in flat(wide)]), open_)
-    base = m.ceiling
+    base = o.get('eaves', m.ceiling)
+    if base > m.ceiling: raise Wrong(f'eaves is where the roof meets the outer walls, at most their height of {m.ceiling:g}')
+    above = m.ceiling - base                                 # the walls themselves end under the roof, or at this height over the eaves
     lift = lambda p: [round(p[0], 2), round(p[1], 7), round(p[2], 7)]
     data = dict(type=kind, base=base, thick=thick, color=o.get('color', {'flat': '#b9b4aa'}.get(kind, '#8f4f3c')), under=o.get('underside', '#f1ece2'),
                 faces=[dict(polys=rings(g), plane=lift(p)) for g, p in faces],
-                edges=sides(total, faces, 1, lambda h: h, lambda h: h + thick), walls=sides(covered, faces, 1, lambda h: 0, lambda h: h))
+                edges=sides(total, faces, 1, lambda h: h, lambda h: h + thick), walls=sides(covered, faces, 1, lambda h: min(h, above) if above else 0, lambda h: h, above))
     top = max(p[0] + p[1] * x + p[2] * d for g, p in faces for q in flat(g) for x, d in q.exterior.coords) + thick
     dormers, windows = openings(o, faces, thick)
     if dormers: data['dormers'] = dormers
@@ -393,7 +428,7 @@ def read(o, m):
     r = o.get('roof') if o.get('roof') is not None else {}
     if isinstance(r, str): r = dict(type=r)
     cover = None
-    if known(r, 'roof', 'roof', {k: LIMITS[k] for k in ('pitch', 'overhang', 'thickness', 'parapet')}, dict(type=ROOFS, ridge=('across', 'down'), rise=SIDES)):
+    if known(r, 'roof', 'roof', {k: LIMITS[k] for k in ('eaves', 'pitch', 'overhang', 'thickness', 'parapet')}, dict(type=ROOFS, ridge=('across', 'down'), rise=SIDES)):
         kind = r.get('type', 'flat')
         for key, what, form, limits, words in (('dormers', 'dormer', 'dormer', dict(width=LIMITS['dormer_width'], height=LIMITS['dormer_height']), dict(type=DORMERS)), ('windows', 'roof window', 'skylight', dict(width=LIMITS['window_width'], length=LIMITS['window_length']), {})):
             if r.get(key) is None: continue
@@ -401,7 +436,7 @@ def read(o, m):
             if r[key] and kind not in ('gable', 'hip', 'shed'): bad.append(f'roof: {key} are for a gable or hip or shed roof')
             for i, q in enumerate(r[key]):
                 if known(q, form, f'{what} {i + 1}', limits, words) and (not isinstance(q.get('at'), list) or len(q['at']) != 2 or not all(map(number, q['at']))): bad.append(f'{what} {i + 1}: give at, a point [x, d] on the roof')
-        for k, fits in dict(pitch=('gable', 'hip', 'shed'), ridge=('gable',), rise=('shed',), parapet=('flat',)).items():
+        for k, fits in dict(pitch=('gable', 'hip', 'shed'), eaves=('gable', 'hip', 'shed'), ridge=('gable',), rise=('shed',), parapet=('flat',)).items():
             if k in r and kind not in fits: bad.append(f'roof: {k} is for a {" or ".join(fits)} roof')
         stop()
         try: cover = roof(r, top)

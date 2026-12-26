@@ -147,6 +147,7 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
         drawn = re.sub(r'/\*frame\*/.*?/\*endFrame\*/\n?', '', drawn, flags=re.S)
     if not any('colors' in item for item in plan['items']):     # no piece in a colour of its own
         drawn = re.sub(r'/\*own\*/.*?/\*endOwn\*/', '', drawn, flags=re.S)
+    if 'under' not in plan: drawn = re.sub(r'/\*attic\*/.*?/\*endAttic\*/\n', '', drawn, flags=re.S)      # no roof lower than the walls
     if not any('cloth' in item for item in plan['items']):      # no piece covered with a cloth of its own
         drawn = re.sub(r'/\*cloth\*/.*?/\*endCloth\*/', '', drawn, flags=re.S)
     used = {item['type'] for item in plan['items']}
