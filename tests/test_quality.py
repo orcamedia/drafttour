@@ -103,6 +103,7 @@ class Quality(unittest.TestCase):
             with self.subTest(gap), self.opened() as g:
                 self.visit(g, 'live.html')
                 g.click('#mWalk')
+                g.select_option('#quality', 'high'); g.evaluate("localStorage.setItem('plan2tour-quality-found', '0')"); g.select_option('#quality', 'auto')     # a slow computer started lower
                 g.evaluate(f'() => ({clock})({gap})')
                 g.keyboard.down('ArrowLeft')
                 g.wait_for_function('__kit.quality().level > 0', timeout=60000)
