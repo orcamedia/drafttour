@@ -10,7 +10,7 @@ from shapely.ops import polylabel, unary_union
 from . import cad, elevations, outside, schedule
 from .model import ft_in
 
-LAYERS = [('L-PLOT', 7, 50), ('L-GROUND', 8, 13), ('L-GROUND-FILL', 254, 0), ('L-POOL', 150, 30), ('L-POOL-FILL', 151, 0), ('L-FENCE', 32, 25), ('L-PLANT', 94, 18), ('L-FURNITURE', 8, 13),
+LAYERS = [('L-PLOT', 7, 50), ('L-GROUND', 8, 13), ('L-GROUND-FILL', 254, 0), ('L-POOL', 150, 30), ('L-POOL-FILL', 151, 0), ('L-FENCE', 32, 25), ('L-PLANT', 94, 18), ('L-LIGHT', 40, 25), ('L-FURNITURE', 8, 13),
           ('A-ROOF', 7, 35), ('A-ROOF-FILL', 255, 0), ('A-ROOF-LINE', 8, 18), ('A-WALL', 8, 13), ('A-DIM', 8, 13), ('A-TEXT', 7, 18), ('S-TITLE', 7, 35), ('S-VIEWPORT', 9, 0)]
 SCALES = [50, 75, 100, 125, 150, 200, 250, 300, 400, 500, 750, 1000]
 FILLED = {'paving', 'decking', 'concrete'}                 # hard ground is grey, what grows or lies loose is white
@@ -143,6 +143,11 @@ def write(m, out, stem):
         for k in range(3 if q['type'] != 'palm' else 6):
             t = math.pi * k / (3 if q['type'] != 'palm' else 6); reach = r if q['type'] in ('palm', 'pine') else r * .18
             line((q['x'] - math.cos(t) * reach, q['d'] - math.sin(t) * reach), (q['x'] + math.cos(t) * reach, q['d'] + math.sin(t) * reach), 'L-PLANT')
+    for q in o['lights']:                                  # a lamp: a circle with a cross, and rays where it shines up
+        r = 1.1 * scale; msp.add_circle((q['x'], -q['d']), r, dxfattribs={'layer': 'L-LIGHT'})
+        for t in (math.pi / 4, -math.pi / 4):
+            far = r * (1.6 if q['type'] == 'spot' else 1)
+            line((q['x'] - math.cos(t) * far, q['d'] - math.sin(t) * far), (q['x'] + math.cos(t) * far, q['d'] + math.sin(t) * far), 'L-LIGHT')
 
     # the words
     for q, water, _ in p['pools']:

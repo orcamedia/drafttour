@@ -13,11 +13,11 @@
 // numbers for a wall has no id: keepWallId gives it the old wall's. Where a script puts such a list in the place of
 // the old one and says nothing, stampIds still finds that it is the same wall.
 const ID_WORDS={walls:'wall',doors:'door',windows:'window',partitions:'partition',items:'item',rooms:'room',stairs:'stair',fittings:'fitting',lifts:'lift',columns:'column',hoods:'surround',cladding:'cladding',
-    railings:'railing',wall_finishes:'finish',services:'service',dimensions:'dimension',labels:'note',floors:'floor',pools:'pool',areas:'area',plants:'plant',gates:'gate',dormers:'dormer',skylights:'skylight'},
-  ID_KINDS=Object.keys(ID_WORDS).slice(0,-7), PLAN_SCHEMA=10; // the version of the format, as in drafttour/ids.py
+    railings:'railing',wall_finishes:'finish',services:'service',dimensions:'dimension',labels:'note',floors:'floor',pools:'pool',areas:'area',plants:'plant',lights:'light',gates:'gate',dormers:'dormer',skylights:'skylight'},
+  ID_KINDS=Object.keys(ID_WORDS).slice(0,-8), PLAN_SCHEMA=11; // the version of the format, as in drafttour/ids.py
 const levelsIn=doc=>(doc?.floors||[doc]).filter(level=>level&&typeof level==='object');
 // Where the lists of the garden and the roof are: what holds them, and their name there
-const GARDEN_LISTS={pools:['','pools'],areas:['','areas'],plants:['','plants'],gates:['fence','gates'],dormers:['roof','dormers'],skylights:['roof','windows']};
+const GARDEN_LISTS={pools:['','pools'],areas:['','areas'],plants:['','plants'],lights:['','lights'],gates:['fence','gates'],dormers:['roof','dormers'],skylights:['roof','windows']};
 const gardenPart=(doc,kind)=>{const [part]=GARDEN_LISTS[kind];return part?doc?.outside?.[part]:doc?.outside;}, gardenList=(doc,kind)=>gardenPart(doc,kind)?.[GARDEN_LISTS[kind][1]];
 // Every list with objects that have an id: those of each floor, the floors themselves, and those of the garden. As [what has the list, kind, list]
 const idLists=doc=>[...levelsIn(doc).flatMap(level=>ID_KINDS.map(kind=>[level,kind,level[kind]])),[doc,'floors',doc?.floors],...Object.keys(GARDEN_LISTS).map(kind=>[gardenPart(doc,kind),kind,gardenList(doc,kind)])].filter(q=>Array.isArray(q[2]));

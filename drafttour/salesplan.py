@@ -134,6 +134,8 @@ def garden(ax, m, p):
             t = k * 2.4 + q['x'] % 7; far = r * (.96 if q['type'] == 'palm' else .5)
             if q['type'] == 'palm': strokes([[(q['x'], -q['d']), (q['x'] + math.cos(t) * far, -q['d'] + math.sin(t) * far)]], 8.2, tint(green, .3, '#26401f'), .5)
             else: ax.add_patch(Circle((q['x'] + math.cos(t) * r * .42, -q['d'] + math.sin(t) * r * .42), r * .42, fc=tint(green, .14), ec='none', alpha=.7, zorder=8.2))
+    for q in o['lights']:
+        ax.add_patch(Circle((q['x'], -q['d']), 420, fc='#ffd98a', ec='none', alpha=.45, zorder=8.3)); ax.add_patch(Circle((q['x'], -q['d']), 110, fc='#fff3d6', ec='#7a6a45', lw=.4, zorder=8.4))
     halo = lambda c: [patheffects.withStroke(linewidth=1.7, foreground=c)]
     scale = (ax.get_xlim()[1] - ax.get_xlim()[0]) / (VIEW[2] - VIEW[0])
     for name, g, color, z in [(q['name'], w, tint(q['color'], .35), 10) for q, w, _ in p['pools']] + [(q['name'], g, tint(q['color'], .42), 10) for q, g in p['areas'] if q.get('name')]:

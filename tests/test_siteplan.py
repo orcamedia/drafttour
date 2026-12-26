@@ -31,7 +31,7 @@ class SitePlan(unittest.TestCase):
             doc = ezdxf.readfile(Path(folder) / 'house-site-plan.dxf')
         self.assertFalse(doc.audit().errors)
         msp = doc.modelspace(); layers = {e.dxf.layer for e in msp}
-        for layer in ('L-PLOT', 'L-POOL', 'L-FENCE', 'L-PLANT', 'A-ROOF', 'A-ROOF-LINE', 'A-DIM'): self.assertIn(layer, layers)
+        for layer in ('L-PLOT', 'L-POOL', 'L-FENCE', 'L-PLANT', 'L-LIGHT', 'A-ROOF', 'A-ROOF-LINE', 'A-DIM'): self.assertIn(layer, layers)
         plot = self.m.outside.data['plot']
         drawn = [[(round(x), round(y)) for x, y, *_ in e.get_points()] for e in msp.query('LWPOLYLINE[layer=="L-PLOT"]')]
         self.assertTrue(any({(round(x), round(-d)) for x, d in plot} <= {*pts} for pts in drawn), drawn)

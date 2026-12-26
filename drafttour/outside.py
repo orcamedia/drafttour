@@ -18,10 +18,10 @@ from . import ceilings
 from .ceilings import flat, under
 
 KEYS = dict(
-    outside='name roof walls plot ground ground_color drop areas pools fence plants planting',
+    outside='name roof walls plot ground ground_color drop areas pools fence plants planting lights',
     roof='type pitch overhang thickness ridge rise parapet color underside dormers windows', dormer='at width height type id', skylight='at width length id',
-    area='type at shape name color id', pool='at shape form waist depth shallow deep edge name color floor id',
-    fence='type height color gates', gate='at width id', plant='type at height id', walls='kind color scale rotation image')
+    area='type at shape name color id', pool='at shape form waist depth shallow deep edge name color floor light id',
+    fence='type height color gates', gate='at width id', plant='type at height id', light='type at height id', walls='kind color scale rotation image')
 ROOFS = {'flat': 'Flat', 'gable': 'Gable', 'hip': 'Hip', 'shed': 'One slope', 'none': 'No roof'}
 # ground and areas: name, colour, how rough
 GROUNDS = {'grass': ('Grass', '#7f9a55'), 'paving': ('Paving', '#c9c2b4'), 'decking': ('Decking', '#a67c52'), 'gravel': ('Gravel', '#b9ae9c'),
@@ -30,15 +30,16 @@ FORMS = {'rectangle': 'Rectangle', 'oval': 'Oval', 'kidney': 'Kidney'}
 FENCES = {'timber': ('Timber', 1800, '#8a6746', 60), 'wall': ('Wall', 1800, '#e4ddd0', 150), 'bars': ('Upright bars', 1200, '#2b2a28', 50),
           'hedge': ('Hedge', 1500, '#55703c', 500)}         # name, usual height, colour, thickness
 PLANTS = {'tree': ('Tree', 5500, 140), 'pine': ('Pine', 7000, 140), 'palm': ('Palm', 6000, 150), 'shrub': ('Shrub', 1000, 350)}    # name, usual height, half of what one cannot walk through
+LIGHTS = {'path': ('Path light', 700, 90), 'spot': ('Spotlight', 250, 80)}      # name, usual height, half of what one cannot walk through. A spotlight shines up into the plant beside it
 PLANTING = {'simple': 'Simple', 'realistic': 'Realistic'}  # how the tour draws the plants, the flowerbeds and a hedge
 DORMERS = {'gable': 'Gable', 'flat': 'Flat'}
 SIDES = {'right': (1, 0), 'left': (-1, 0), 'down': (0, 1), 'up': (0, -1)}
 MARGIN, WATER, CELL, BODY = 6000, 100, 100, 190             # garden around a building when no plot is given, how far the water lies under the edge of a pool
 WALLS = ('paint', 'tile', 'wood', 'concrete', 'marble')
-LIMITS = dict(drop=(0, 1500), pitch=(2, 60), overhang=(0, 2000), thickness=(50, 1000), parapet=(0, 2000), depth=(100, 10000), edge=(0, 2000), fence=(200, 5000), gate=(600, 12000), plant=(200, 25000),
+LIMITS = dict(drop=(0, 1500), pitch=(2, 60), overhang=(0, 2000), thickness=(50, 1000), parapet=(0, 2000), depth=(100, 10000), edge=(0, 2000), fence=(200, 5000), gate=(600, 12000), plant=(200, 25000), light=(100, 3000),
               dormer_width=(800, 8000), dormer_height=(600, 3000), window_width=(300, 3000), window_length=(300, 3000), raised=(100, 2000))
 SPREAD = dict(tree=.45, pine=.25, palm=.6, shrub=.7)        # how far the leaves reach from the middle, as a part of the height: as drawn in viewer/outside.js
-MOST = dict(areas=60, pools=10, plants=300, gates=20, dormers=20, windows=40)
+MOST = dict(areas=60, pools=10, plants=300, lights=200, gates=20, dormers=20, windows=40)
 
 
 class Wrong(ValueError):
@@ -280,7 +281,7 @@ def pool(o, shape):
     k = (depth - shallow) / (max(reach) - min(reach))
     plane = (-shallow + k * min(reach), -k * x, -k * d)
     edge = o.get('edge', 300)
-    return dict(water=rings(shape), plane=[round(plane[0], 2), round(plane[1], 7), round(plane[2], 7)], depth=[shallow, depth], color=o.get('color', '#4fb6c9'),
+    return dict(water=rings(shape), plane=[round(plane[0], 2), round(plane[1], 7), round(plane[2], 7)], depth=[shallow, depth], color=o.get('color', '#4fb6c9'), **({'lit': True} if o.get('light') else {}),
                 edge=rings(shape.buffer(edge, join_style='mitre' if o.get('form', 'rectangle') == 'rectangle' else 'round', mitre_limit=2).difference(shape)) if edge else [])
 
 
@@ -368,7 +369,7 @@ def read(o, m):
         if bad: raise Wrong('\n'.join('  - outside: ' + b for b in bad))
 
     if not known(o, 'outside', 'settings', dict(drop=LIMITS['drop']), dict(ground=tuple(k for k in GROUNDS if k != 'flowerbed'), planting=PLANTING)): stop()
-    for k in ('areas', 'pools', 'plants'):
+    for k in ('areas', 'pools', 'plants', 'lights'):
         if o.get(k) is not None and (not isinstance(o[k], list) or len(o[k]) > MOST[k]): bad.append(f'{k}: expected a list of up to {MOST[k]}')
     stop()
     ground, top = m.floors[0], m.floors[-1]
@@ -423,6 +424,7 @@ def read(o, m):
     for i, q in enumerate(o.get('pools') or []):
         w = f'pool {i + 1}'
         if not known(q, 'pool', w, dict(depth=LIMITS['depth'], shallow=LIMITS['depth'], edge=LIMITS['edge']), dict(form=FORMS, deep=SIDES, waist=SIDES)): continue
+        if not isinstance(q.get('light', False), bool): bad.append(f'{w}: light must be true or false'); continue
         if 'waist' in q and q.get('form') != 'kidney': bad.append(f'{w}: waist is for the form kidney'); continue
         if 'shape' in q and 'form' in q: bad.append(f'{w}: form goes with at. A shape has a form of its own'); continue
         if q.get('shallow', 0) > q.get('depth', 1500): bad.append(f'{w}: shallow is deeper than depth'); continue
@@ -493,6 +495,17 @@ def read(o, m):
         h = q.get('height', PLANTS[q['type']][1])
         plants.append(dict(type=q['type'], x=q['at'][0], d=q['at'][1], h=h))
         stuck.append(p.buffer(PLANTS[q['type']][2] * (h / PLANTS[q['type']][1] if q['type'] == 'shrub' else 1)))
+    lights = []
+    for i, q in enumerate(o.get('lights') or []):
+        w = f'garden light {i + 1}'
+        if not known(q, 'light', w, dict(height=LIMITS['light']), dict(type=LIGHTS)): continue
+        if 'type' not in q or not isinstance(q.get('at'), list) or len(q['at']) != 2 or not all(map(number, q['at'])): bad.append(f'{w}: give type and at, a point [x, d]'); continue
+        p = Point(q['at'])
+        if not plot.contains(p): warn.append(f'{w} ({q["type"]}) stands beside the plot')
+        if building.contains(p): bad.append(f'{w}: it stands in the building'); continue
+        if any(k.contains(p) for k in wet): bad.append(f'{w}: it stands in a pool. Give the pool light: true to light it'); continue
+        lights.append(dict(type=q['type'], x=q['at'][0], d=q['at'][1], h=q.get('height', LIGHTS[q['type']][1])))
+        stuck.append(p.buffer(LIGHTS[q['type']][2]))
     stop()
 
     # furniture that stands in the garden stands on the ground, which can lie lower than the floor
@@ -572,7 +585,7 @@ def read(o, m):
     opened = [rings(union([Polygon(), *(r.U for r in f.rooms if r.outdoor)])) for f in m.floors]     # walls look out on a terrace as they do on the garden
     return NS(warnings=['outside: ' + w for w in warn], places=places, reached=bool((seen & away).any()),
               data=dict(name=called[0], drop=drop, plot=rings(plot)[0][0], bounds=[round(v) for v in plot.bounds], ground=dict(type=base, color=o.get('ground_color', GROUNDS[base][1]), polys=rings(plot.difference(taken))),
-                        areas=laid[::-1], pools=pools + [k for k, _ in inside], roof=cover, walls=walls, bands=bands, steps=steps, fence=fence, plants=plants, planting=o.get('planting', 'simple'), flowers=scatter(bed), open=opened, grid=grid, places=places,
+                        areas=laid[::-1], pools=pools + [k for k, _ in inside], roof=cover, walls=walls, bands=bands, steps=steps, fence=fence, plants=plants, planting=o.get('planting', 'simple'), lights=lights, flowers=scatter(bed), open=opened, grid=grid, places=places,
                         top=max(f.elevation + f.ceiling for f in m.floors)))
 
 

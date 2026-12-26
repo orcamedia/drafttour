@@ -164,7 +164,7 @@ def things(m):
             out[-1].append(thing)
     drawn, own = m.outside.data['pools'] if m.outside else [], m.garden.get('pools') or []      # those in the ground come first there, then those on a floor
     water = {i: p['water'][0][0] for i, p in zip(sorted(range(len(own)), key=lambda i: 'floor' in own[i]), drawn)}
-    for kind in ('pools', 'areas', 'plants'):              # the garden belongs to the ground floor
+    for kind in ('pools', 'areas', 'plants', 'lights'):              # the garden belongs to the ground floor
         for i, o in enumerate(m.garden.get(kind) or []):
             if 'id' not in o or o['id'] in seen: continue
             seen.add(o['id'])
@@ -173,6 +173,8 @@ def things(m):
             elif kind == 'areas':
                 thing['rings'] = [o.get('shape') or [[x, d] for x, d in box(*o['at']).exterior.coords[:-1]]]
                 thing['name'] = o.get('name') or outside.GROUNDS[o['type']][0].lower()
+            elif kind == 'lights':
+                x, d = o['at']; thing.update(name=outside.LIGHTS[o['type']][0].lower(), rings=[[[x - 150, d - 150], [x + 150, d - 150], [x + 150, d + 150], [x - 150, d + 150]]])
             else:                                          # as wide as its leaves, so that a tap on them is on the plant
                 (x, d), (name, usual, _) = o['at'], outside.PLANTS[o['type']]
                 r = o.get('height', usual) * outside.SPREAD[o['type']]
