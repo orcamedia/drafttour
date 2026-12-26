@@ -92,12 +92,12 @@ function outsideProblem(o,doc=all){
   const clear=tops.some(t=>t.level<0)&&[growRegion([[leftTurning(outline)]],299,true),cutRegion([[leftTurning(plot)]],[growRegion([[leftTurning(plot)]],-299)])];
   if(clear&&tops.some(t=>t.level<0&&clear.some(k=>regionArea(sharedRegion(t.shape,k))>100))) return 'Sunken ground must stay 300 mm away from the building and from the edge of the plot';
   for(const [i,q] of (o.steps||[]).entries()){
-    const shape=[[boxRing(q.at)]], on=other=>regionArea(sharedRegion(shape,other))>1e4, name=o.steps.length>1?'Steps '+(i+1):'The steps';
+    const shape=[[stepsRing(q)]], on=other=>regionArea(sharedRegion(shape,other))>1e4, name=o.steps.length>1?'Steps '+(i+1):'The steps';
     if(regionArea(cutRegion(shape,[[[leftTurning(plot)]]]))>1e4) return name+' reach over the edge of the plot';
     if(on([[leftTurning(outline)]])) return name+' lie partly in the building';
     if(ground.some(([,rim])=>on(rim))) return name+' lie partly in a pool, or on the stone around it';
-    if(o.steps.slice(0,i).some(k=>on([[boxRing(k.at)]]))) return name+' lie over other steps';
-    try{const {low}=gardenFlight(q,land);if(low<0&&regionArea(cutRegion(shape,tops.filter(t=>t.level===low).map(t=>t.shape)))>1e4) return name+' out of sunken ground must stand in it, with their high end against its wall';}catch(error){return name+': '+error.message;}
+    if(o.steps.slice(0,i).some(k=>on([[stepsRing(k)]]))) return name+' lie over other steps';
+    try{const {low}=gardenFlight(q,land);if(q.form==='curved'&&tops.some(t=>t.level>low&&on(t.shape))) return name+' are curved: they must stand in front of the higher ground, not in it';if(low<0&&regionArea(cutRegion(shape,tops.filter(t=>t.level===low).map(t=>t.shape)))>1e4) return name+' out of sunken ground must stand in it, with their high end against its wall';}catch(error){return name+': '+error.message;}
   }
   for(const q of o.low_walls||[]){
     const ring=q.shape||boxRing(q.at);
@@ -214,8 +214,8 @@ function setupOutside(){
       listOf('area').map((q,i)=>`<path ${mark('area',i)} d="${path(ringOf({kind:'area',i}))}" fill="${q.color||rules.grounds[q.type]?.[1]||'#c9c2b4'}" ${q.level&&!(is('area',i)&&!tool)?`stroke="#4a4741" stroke-width="${2.5*u}"`:line('area',i)}/>`).join('')+
       listOf('area').map((q,i)=>{if(!q.level) return '';const [a,b,c,d]=bounds(ringOf({kind:'area',i}));return `<text pointer-events="none" x="${(a+c)/2}" y="${(b+d)/2}" text-anchor="middle" dominant-baseline="middle" font-size="${12*u}" fill="#2b2a28" stroke="#fbfaf7" stroke-width="${3*u}" paint-order="stroke">${q.level<0?'−':'+'}${lengthText(Math.abs(q.level))}</text>`;}).join('')+
       listOf('steps').map((q,i)=>{const [a,b,c,d]=q.at, [x,y]=GARDEN_WAYS[q.up], mid=[(a+c)/2,(b+d)/2], h=(x?c-a:d-b)/2, tip=[mid[0]+x*h,mid[1]+y*h], r=Math.min(h,7*u);let lines='';
-        try{lines=gardenFlight(q,land).treads.map(t=>path(boxRing(t.box))).join('');}catch{}
-        return `<path ${mark('steps',i)} d="${path(boxRing(q.at))}" fill="${q.color||'#d8d2c5'}" ${line('steps',i)}/><path pointer-events="none" d="${lines}M${[mid[0]-x*h,mid[1]-y*h].join(' ')}L${tip.join(' ')}M${[tip[0]-x*r+y*r*.6,tip[1]-y*r+x*r*.6].join(' ')}L${tip.join(' ')}L${[tip[0]-x*r-y*r*.6,tip[1]-y*r-x*r*.6].join(' ')}" fill="none" stroke="#4a4741" stroke-width="${1.5*u}"/>`;}).join('')+
+        try{lines=gardenFlight(q,land).treads.map(t=>path(t.ring)).join('');}catch{}
+        return `<path ${mark('steps',i)} d="${path(stepsRing(q))}" fill="${q.color||'#d8d2c5'}" ${line('steps',i)}/><path pointer-events="none" d="${lines}M${[mid[0]-x*h,mid[1]-y*h].join(' ')}L${tip.join(' ')}M${[tip[0]-x*r+y*r*.6,tip[1]-y*r+x*r*.6].join(' ')}L${tip.join(' ')}L${[tip[0]-x*r-y*r*.6,tip[1]-y*r-x*r*.6].join(' ')}" fill="none" stroke="#4a4741" stroke-width="${1.5*u}"/>`;}).join('')+
       listOf('low').map((q,i)=>`<path ${mark('low',i)} d="${path(ringOf({kind:'low',i}))}" fill="${q.color||rules.stone}" ${line('low',i)}/>`).join('')+
       listOf('pool').map((q,i)=>q.floor?'':poolMark(q,i)).join('')+
       house()+listOf('pool').map((q,i)=>q.floor?poolMark(q,i):'').join('')+UP.flatMap(kind=>listOf(kind).map((q,i)=>roofMark(kind,q,i))).join('')+
@@ -233,13 +233,13 @@ function setupOutside(){
   function fields(){                                               // the settings of what is chosen
     const q=tool?null:thing(), kind=q&&chosen.kind, show=(id,yes)=>{$(id+'Row').hidden=!yes;};
     $('ouChosen').hidden=!q;
-    show('ouType',['area','plant','light','dormer'].includes(kind));show('ouLit',kind==='pool'&&!q.floor);show('ouFloor',kind==='pool');show('ouLong',kind==='window');show('ouForm',kind==='pool'&&!!q.at);show('ouWaist',kind==='pool'&&q.form==='kidney');show('ouName',kind==='area'||kind==='plant'||kind==='pool'&&!q.floor);
+    show('ouType',['area','plant','light','dormer'].includes(kind));show('ouLit',kind==='pool'&&!q.floor);show('ouFloor',kind==='pool');show('ouLong',kind==='window');show('ouForm',kind==='pool'&&!!q.at);show('ouTurned',kind==='steps');show('ouWaist',kind==='pool'&&q.form==='kidney');show('ouName',kind==='area'||kind==='plant'||kind==='pool'&&!q.floor);
     show('ouUp',kind==='steps');show('ouLevel',kind==='area');show('ouStone',kind==='low'||kind==='steps'||kind==='area'&&!!q.level);show('ouDepth',kind==='pool');show('ouShallow',kind==='pool');show('ouHigh',['plant','light','dormer','low'].includes(kind));show('ouWide',['gate','dormer','window'].includes(kind));
     const bed=kind==='area'&&q.type==='flowerbed';show('ouBedPlant',bed);show('ouSpacing',bed);
     if(!q) return;
     const set=(id,v)=>{if(document.activeElement!==$(id)) $(id).value=v;};
     if(['area','plant','light','dormer'].includes(kind)){if($('ouType').dataset.of!==kind){choices('ouType',{area:rules.grounds,plant:rules.plants,light:rules.lights,dormer:rules.dormers}[kind]);$('ouType').dataset.of=kind;}$('ouType').value=q.type||'gable';}
-    $('ouUp').value=q.up||'up';set('ouLevel',q.level??'');$('ouStone').value=(kind==='area'?q.wall_color:q.color)||(kind==='steps'?'#c9c2b4':rules.stone);
+    $('ouTurned').value=q.form==='curved'?'curved':'straight';$('ouUp').value=q.up||'up';set('ouLevel',q.level??'');$('ouStone').value=(kind==='area'?q.wall_color:q.color)||(kind==='steps'?'#c9c2b4':rules.stone);
     $('ouFloor').value=q.floor||'';$('ouLit').checked=!!q.light;
     set('ouForm',q.form||'rectangle');set('ouWaist',q.waist||'up');set('ouName',q.name||'');$('ouName').placeholder=kind==='pool'?outsideName(o,chosen.i):kind==='plant'?'Optional: for the garden schedule':'Optional: a stop of the tour';
     if(kind==='plant'){species(q.type);$('ouName').setAttribute('list','ouSpecies');}else $('ouName').removeAttribute('list');
@@ -299,6 +299,7 @@ function setupOutside(){
     if(q.depth>rules.limits.raised[1]) delete q.depth;
     if(q.shallow>=poolDepth(q)) delete q.shallow;
   });
+  $('ouTurned').onchange=change(()=>{const q=thing();if(q){if($('ouTurned').value==='straight') delete q.form;else q.form=$('ouTurned').value;}});
   $('ouForm').onchange=change(()=>{const q=thing();if(q){delete q.waist;if($('ouForm').value==='rectangle') delete q.form;else q.form=$('ouForm').value;}});
   $('ouLit').onchange=change(()=>{const q=thing();if(q){if($('ouLit').checked) q.light=true;else delete q.light;}});
   $('ouWaist').onchange=change(()=>{const q=thing();if(q){if($('ouWaist').value==='up') delete q.waist;else q.waist=$('ouWaist').value;}});
@@ -313,7 +314,7 @@ function setupOutside(){
   };$('ouLevel').oninput=check;
   $('ouStone').onchange=change(()=>{const q=thing();if(q) q[chosen.kind==='area'?'wall_color':'color']=$('ouStone').value;});
   $('ouNew').onchange=()=>{$('ouNewName').value='';paint();};
-  choices('ouRoof',rules.roofs);choices('ouGround',Object.fromEntries(Object.entries(rules.grounds).filter(([k])=>k!=='flowerbed')));choices('ouForm',rules.forms);choices('ouPlanting',rules.planting);
+  choices('ouRoof',rules.roofs);choices('ouGround',Object.fromEntries(Object.entries(rules.grounds).filter(([k])=>k!=='flowerbed')));choices('ouForm',rules.forms);choices('ouTurned',rules.steps);choices('ouPlanting',rules.planting);
   $('ouFence').innerHTML='<option value="">None</option>'+Object.entries(rules.fences).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
   $('ouWallsKind').innerHTML=rules.walls.map(k=>`<option value="${k}">${title(k)}</option>`).join('');
   $('openOutside').onclick=()=>{

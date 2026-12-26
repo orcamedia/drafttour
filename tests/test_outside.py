@@ -16,7 +16,7 @@ from shapely import contains_xy
 from shapely.geometry import Point, Polygon, box
 from shapely.ops import unary_union
 
-from drafttour import editor, glb, model, outside, web
+from drafttour import editor, gardenlist, glb, model, outside, web
 import outside_shapes
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -355,6 +355,17 @@ class Outside(unittest.TestCase):
                               'level must be from -2000 to 3000': dict(areas=[dict(type='grass', at=[2000, 14000, 8000, 22000], level=-2200)])}.items():
             with self.subTest(words=words), self.assertRaisesRegex(model.PlanError, words): load(**change)
 
+    def test_curved_steps(self):
+        """Half round steps: each one inside the one below, climbed from the front and the side, and what is not possible."""
+        load = lambda **q: model.parse(levels(steps=[dict(at=[3800, 10500, 7800, 11700], up='up', form='curved') | q]), SAMPLE)
+        m = load(); made = m.outside.lists['steps'][0]; treads = [g for _, g in made['treads']]
+        self.assertEqual([h for h, _ in made['treads']], [150, 300, 450]); self.assertAlmostEqual(sum(g.area for g in treads), math.pi * 2000 * 1200 / 2, delta=3e4)
+        self.assertTrue(all(g.is_valid and g.intersection(k).area < 1 for i, g in enumerate(treads) for k in treads[:i]))
+        self.assertTrue({p['name']: p['reached'] for p in m.outside.places}['Terrace'])
+        self.assertIn('4 curved steps up', [q['name'] for q in gardenlist.rows(m)['stone']])
+        for words, change in {'need a width of': dict(at=[4000, 10500, 6000, 11700]), 'form': dict(form='round'), 'in front of the higher ground': dict(at=[500, 14000, 3500, 14900], up='down')}.items():
+            with self.subTest(words=words), self.assertRaisesRegex(model.PlanError, words): load(**change)
+
     def test_sunken_ground(self):
         """Ground that is lower than the garden, one part lower than the other: its walls, what stands in it, the steps out of it, and what is not possible."""
         low = [dict(type='paving', at=[13000, 12000, 18000, 18000], level=-300, name='Fire pit'), dict(type='gravel', at=[13000, 15000, 18000, 18000], level=-600)]; up = [dict(at=[14000, 12000, 15500, 12300], up='up'), dict(at=[16000, 15000, 17500, 15300], up='up')]
@@ -375,7 +386,9 @@ class Outside(unittest.TestCase):
                 'terrace, gable': terrace(roof=dict(type='gable', pitch=40), fence=dict(type='wall', gates=[dict(at=[4500, 13000])])),
                 'pools': sample(pools=[dict(at=[8000, 12000, 12000, 15000], form='kidney', waist='down', deep='left'), dict(at=[13000, 12500, 16000, 15000], form='oval', name='Splash')]),
                 'sharp': outline([[0, 0], [12000, 0], [3000, 5000], [0, 5000]], dict(type='hip', pitch=35, overhang=600)), 'bay': outline([[0, 0], [8000, 0], *BAY, [8000, 7000], [0, 7000]], dict(type='hip', pitch=35, overhang=600))}
-        made |= {'levels': levels(), 'levels, without steps': levels(steps=[]), 'levels, door steps on a terrace': levels(drop=1000, steps=[]),
+        half = [dict(at=[3800, 10500, 7800, 11700], up='up', form='curved'), dict(at=[500, 13100, 3500, 14000], up='down', form='curved', color='#998877')]
+        made |= {'curved steps': levels(steps=half), 'curved steps to the side': levels(areas=[dict(type='grass', at=[3000, 12000, 9000, 20000], level=600)], pools=[], low_walls=[], lights=[], steps=[dict(at=[1000, 13000, 3000, 18000], up='right', form='curved'), dict(at=[9000, 13000, 11000, 18000], up='left', form='curved')]),
+                 'levels': levels(), 'levels, without steps': levels(steps=[]), 'levels, door steps on a terrace': levels(drop=1000, steps=[]),
                  'levels, one on another': levels(areas=[dict(type='grass', shape=[[-5000, 12000], [12000, 13000], [9000, 22000], [-5000, 22000]], level=300), dict(type='paving', at=[-2000, 15000, 3000, 19000], level=600), dict(type='gravel', at=[4000, 20000, 6000, 21000], level=0),
                                                          dict(type='flowerbed', at=[-3000, 16000, 1000, 20000])], pools=[], steps=[dict(at=[3000, 16000, 4000, 17200], up='left'), dict(at=[4000, 7000, 5000, 9000], up='up')], lights=[])}
         made['sunken'] = levels(plot=[-5000, -5000, 20000, 22000], areas=[dict(type='paving', at=[13000, 12000, 18000, 18000], level=-300), dict(type='gravel', at=[13000, 15000, 18000, 18000], level=-600), dict(type='grass', at=[17000, 11000, 19000, 13000], level=300)], pools=[], plants=[],

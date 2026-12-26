@@ -220,7 +220,7 @@ function outsideShapes(o,floors,ground){
   const areas=(o.areas||[]).map(q=>({type:q.type,name:q.name,level:q.level,wall_color:q.wall_color,color:q.color||rules.grounds[q.type][1],shape:mixRegions([[[q.shape||boxRing(q.at)]],plot,building],has=>has(0)&&has(1)&&!has(2))})).filter(q=>q.shape.length);
   const tops=levelTops(areas), floorAt=(x,y)=>regionHas(building,x,y)?drop:levelOver(tops,x,y), up=at=>{const h=levelOver(tops,...at);return h?{up:h}:{};};
   pools.forEach((p,i)=>{const t=tops.find(t=>regionArea(sharedRegion(t.shape,wet[i]))>1e4);if(t) p.data.up=t.level;});
-  const flights=(o.steps||[]).map(q=>({...gardenFlight(q,floorAt),at:q.at,color:q.color})), stairs=flights.map(q=>[[boxRing(q.at)]]);
+  const flights=(o.steps||[]).map(q=>({...gardenFlight(q,floorAt),at:q.at,color:q.color})), stairs=flights.map(q=>[[q.foot]]);
   const lows=(o.low_walls||[]).map(q=>{
     const shape=mixRegions([[[leftTurning(q.shape||boxRing(q.at))]],plot,building],has=>has(0)&&has(1)&&!has(2)), near=growRegion(shape,50,true), beside=tops.filter(t=>regionArea(sharedRegion(t.shape,near))>1e3).map(t=>t.level), foot=Math.max(...beside,...(!beside.length||regionArea(cutRegion(near,tops.map(t=>t.shape)))>1e3?[0]:[]));
     return {shape,foot,top:foot+(q.height??LEVEL.wall),color:q.color||LEVEL.stone};
@@ -253,7 +253,7 @@ function outsideShapes(o,floors,ground){
   const plants=(o.plants||[]).map(q=>{const [,usual,r]=rules.plants[q.type], h=q.height??usual;stuck.push({spot:q.at,r:r*(q.type==='shrub'?h/usual:1)});return {type:q.type,x:q.at[0],d:q.at[1],h,...up(q.at)};});
   const lights=(o.lights||[]).map(q=>{const [,usual,r]=rules.lights[q.type];stuck.push({spot:q.at,r});return {type:q.type,x:q.at[0],d:q.at[1],h:q.height??usual,...up(q.at)};});
 
-  const steps=flights.flatMap(q=>q.treads.map(t=>({polys:[[boxRing(t.box)]],height:t.height,garden:true,...(q.color&&{color:q.color})})));
+  const steps=flights.flatMap(q=>q.treads.map(t=>({polys:[[t.ring]],height:t.height,garden:true,...(q.color&&{color:q.color})})));
   for(const k of drop>200&&ground?ground.doors:[]){                // in front of an outer door when the ground lies lower than one can step
     const c=[0,1].map(i=>k.ring.reduce((s,p)=>s+p[i],0)/k.ring.length);
     if(edgeDistance(shell,c)>400) continue;
@@ -268,7 +268,7 @@ function outsideShapes(o,floors,ground){
   for(const q of lows) for(const [ring] of q.shape) stuck.push({ring});
   if(ground&&(tops.length||flights.length)){                       // nobody can climb a wall that holds raised ground, or the side of a flight of steps
     const height=(x,y)=>Math.max(...steps.filter(s=>regionHas(s.polys,x,y)).map(s=>s.height)), standing=(x,y)=>{const h=height(x,y);return h===-Infinity?floorAt(x,y):h;};
-    stuck.push(...levelEdges([...tops.map(t=>t.shape),...flights.flatMap(q=>q.treads.map(t=>[[boxRing(t.box)]]))],standing));
+    stuck.push(...levelEdges([...tops.map(t=>t.shape),...flights.flatMap(q=>q.treads.map(t=>[[t.ring]]))],standing));
   }
   const walk=ground&&gardenGrid(plot,building,[...ground.blocks,...stuck],ground.start), {grid,cells,seen}=walk||{}, places=[];
 
