@@ -12,11 +12,13 @@ from types import SimpleNamespace as NS
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
-from . import arches
+from . import arches, photofinish
 
 # What a finish is called, its colour when the plan gives none, how rough it is, how wide one repeat of its pattern is in metres, and how thick it is
 FLAT = dict(paint=('Paint', '#e9e2d6', .9, 1, 3), wallpaper=('Wallpaper', '#e4dccb', .85, None, 3), tile=('Tiles', '#ece9e2', .3, .3, 10), wood=('Wood', '#b9966b', .55, 2, 14),
             marble=('Marble', '#eeeae3', .25, 1.5, 18), concrete=('Concrete', '#b8b5ae', .92, 2, 12))
+# From photos: as thick as what they are a kind of
+PHOTOS = {kind: (q['name'], q['color'], q['rough'], q['size'], FLAT.get(q['like'], FLAT['wallpaper'])[4]) for kind, q in photofinish.KINDS.items()}
 # These stand out from their backing: battens with a gap between them, a reeded panel, and frames of moulding
 FORMED = dict(slats=('Slats', '#b9966b', .6, 1, 6), fluted=('Fluted panel', '#ddd0bb', .7, 1, 4), panels=('Panelling', '#e7e0d3', .6, 1, 10))
 GLOW = 45                                                  # a finish with a glow stands this far off the wall, and the light is behind its ends
@@ -24,7 +26,8 @@ BOARD = 30                                                 # one with round corn
 CORNERS = ('top_left', 'top_right', 'bottom_left', 'bottom_right')          # as you look at the wall from the room
 ROUND = 200                                                # their radius when the plan gives none
 EDGES = dict(brass='brass', black='black', steel='silver')                  # a thin strip of metal along the free sides, and what the tour calls it
-KINDS = FLAT | FORMED
+KINDS = FLAT | FORMED | PHOTOS
+FLAT |= PHOTOS
 PATTERNS = dict(stripes=.24, lattice=.3, grasscloth=.6, leaves=.9)          # of wallpaper: the width of one repeat in metres
 TILES = dict(handmade=1.)                                  # of tiles: tall glazed ones that all differ a little, 16 across and 4 up in one repeat
 FACES = dict(up=(0, -1), down=(0, 1), left=(-1, 0), right=(1, 0))
@@ -61,7 +64,7 @@ def read(raw, rooms, ceiling, keys, nums, number, bad, warn):
             bad.append(f'{w}: ' + (f'pattern must be one of {", ".join(patterns)}' if patterns else 'only wallpaper and tiles have a pattern')); continue
         scale = o.get('scale', patterns[pattern] if pattern else 1 if image else KINDS[kind][3])
         if not number(scale) or not .05 <= scale <= 10: bad.append(f'{w}: scale is the width of one repeat in metres, from 0.05 to 10'); continue
-        turn = o.get('rotation', 90 if kind == 'wood' else 0)                 # the grain of wood runs up a wall
+        turn = o.get('rotation', 90 if photofinish.family(kind) == 'wood' else 0)                 # the grain of wood runs up a wall
         if not number(turn) or not 0 <= turn <= 360: bad.append(f'{w}: rotation must be between 0 and 360'); continue
         if o.get('face') is not None and o['face'] not in tuple(FACES): bad.append(f'{w}: face must be one of {", ".join(FACES)}'); continue
         if not isinstance(o.get('glow', False), bool): bad.append(f'{w}: glow is true or false'); continue

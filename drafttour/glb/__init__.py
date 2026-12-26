@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from .. import bake, models, web
+from .. import bake, models, photofinish, web
 from ..render import looks
 
 HERE = Path(__file__).parent
@@ -37,7 +37,7 @@ def write(m, path):
     around = m.outside.data if getattr(m, 'outside', None) else None
     with tempfile.TemporaryDirectory() as tmp:
         scene, made = Path(tmp) / 'scene.json', Path(tmp) / 'model.glb'
-        scene.write_text(json.dumps(dict(name=m.name, outside=around, ground=web.ground(web.grounds(around)) if around else None, floors=[web.data(f, m.floors) for f in m.floors], models=models.used(m.floors))), encoding='utf-8')
+        scene.write_text(json.dumps(dict(name=m.name, outside=around, ground=web.ground(web.grounds(around)) if around else None, floors=(floors := [web.data(f, m.floors) for f in m.floors]), photos=photofinish.pictures(photofinish.used(floors)), models=models.used(m.floors))), encoding='utf-8')
         done = subprocess.run([program, HERE / 'export.js', scene, made], capture_output=True, text=True, encoding='utf-8')
         if done.returncode:
             raise GlbError('The 3D model file could not be made: ' + (done.stderr.strip().splitlines() or ['Node stopped'])[-1])

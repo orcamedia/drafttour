@@ -4,6 +4,13 @@ const finishPresets={
   marble:['Marble','#eeeae3',1.5,.24], tile:['Tile','#9ab5b2',.6,.32],
   carpet:['Carpet','#8795a4',.45,1], concrete:['Concrete','#b8b5ae',2,.92]
 };
+// Finishes from photos: { kind: { name, like, color, size, gain, rough, map, bumps } }, as photofinish.py gives them. A page has all or only those it
+// shows. The picture says how each spot differs from the average, so the colour goes with it, times gain
+const finishPhotos={};
+function addFinishPhotos(photos){
+  for(const [kind,p] of Object.entries(photos||{})){finishPhotos[kind]=p;finishPresets[kind]=[p.name,p.color,p.size,p.rough];}
+}
+const finishColour=(colour,s)=>{colour.set(s.color);if(finishPhotos[s.kind])colour.multiplyScalar(finishPhotos[s.kind].gain);return colour;};
 const finishPatterns=new Map();
 function finishPattern(kind){
   if(finishPatterns.has(kind)) return finishPatterns.get(kind);
@@ -101,6 +108,11 @@ function finishOptions(T,s,redraw){
   const {kind,color,scale,rotation}=s;
   const options={color,roughness:kind==='handmade'?.16:finishPresets[kind]?.[3]??.75};
   if(kind==='paint') return options;
+  const photo=finishPhotos[kind];
+  if(photo){
+    const laid=(src,colour)=>{const t=new T.TextureLoader().load(src,()=>redraw());if(colour)t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;t.repeat.set(1/scale,1/scale);t.rotation=rotation*Math.PI/180;return t;};
+    return {...options,color:finishColour(new T.Color(),s),map:laid(photo.map,true),...(photo.bumps?{normalMap:laid(photo.bumps)}:{})};
+  }
   const map=kind==='custom'?new T.TextureLoader().load(s.image,texture=>{finishRepeat(texture,1/texture.repeat.x);redraw();}):new T.CanvasTexture(finishPattern(kind));
   map.colorSpace=T.SRGBColorSpace;
   map.wrapS=map.wrapT=T.RepeatWrapping;

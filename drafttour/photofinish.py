@@ -1,0 +1,42 @@
+"""Finishes from photos: herringbone, terrazzo, linen and others. viewer/photos has their pictures, which tools/photofinish.py made, and photos.json says of each
+
+    name    what people call it
+    like    which of the drawn finishes it is a kind of. What knows only those, such as the sales plan, treats it as one
+    color   its colour when the plan gives none. Any other colour goes too: a picture only says how each spot differs from the average
+    size    metres of one repeat
+    gain    what the colour is multiplied by, so that the average of the picture comes out as the colour
+    rough   how rough it is, and sheen, how much it shines at a flat angle, as cloth does
+"""
+import base64
+import functools
+import json
+from pathlib import Path
+
+FOLDER = Path(__file__).parent / 'viewer/photos'
+KINDS = json.loads((FOLDER / 'photos.json').read_text(encoding='utf-8'))
+
+
+def family(kind):
+    """The drawn finish that this one is a kind of: wood for herringbone."""
+    return KINDS[kind]['like'] if isinstance(kind, str) and kind in KINDS else kind
+
+
+@functools.lru_cache(None)
+def _picture(file):
+    return 'data:image/webp;base64,' + base64.b64encode((FOLDER / file).read_bytes()).decode() if (FOLDER / file).exists() else None
+
+
+def pictures(kinds=None):
+    """What finishes.js, glb.js and the renderers need, of these kinds or of all."""
+    out = {}
+    for kind, q in KINDS.items():
+        if kinds is not None and kind not in kinds: continue
+        out[kind] = {k: q[k] for k in ('name', 'like', 'color', 'size', 'gain', 'rough')} | dict(map=_picture(f'{kind}.webp'))
+        if bumps := _picture(f'{kind}-bumps.webp'): out[kind]['bumps'] = bumps
+    return out
+
+
+def used(floors):
+    """The kinds that these floors show, as web.data has the floors: only their pictures go into a tour."""
+    specs = [s for f in floors for s in (*(f.get('finishes') or {}).values(), *(r.get('finish') for r in f['rooms']), *(w.get('finish') for w in f.get('wallFinishes') or []))]
+    return {s['kind'] for s in specs if s and s.get('kind') in KINDS}
