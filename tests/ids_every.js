@@ -7,12 +7,12 @@
   const names=idLists(all).flatMap(q=>q[2].map(o=>o.id));
   assert.equal(new Set(names).size,names.length);
   for(const one of names) assert.equal(withId(one).obj.id,one);
-  assert.deepEqual(['plants','gates'].map(kind=>withId(gardenPart(all,kind)[kind][1].id)).map(o=>[o.floor,o.key,o.i]),[[0,'plants',1],[0,'gates',1]]);
+  assert.deepEqual(['plants','gates'].map(kind=>withId(gardenList(all,kind)[1].id)).map(o=>[o.floor,o.key,o.i]),[[0,'plants',1],[0,'gates',1]]);
 
   // The whole building moved, mirrored or made larger: everything is still what it was
   for(const [how,next] of [['moved',movedPlan(plan,300,200)],['mirrored',mirroredPlan(plan,mirrorOf(0,5000))],['scaled',scaledPlan(plan,1.1)]])
     for(const kind of kinds) assert.deepEqual([...next[kind]].map(o=>o.id),[...plan[kind]].map(o=>o.id),how+' '+kind);
-  const all4=o=>['pools','areas','plants','gates'].map(kind=>gardenPart({outside:o},kind)[kind].map(q=>q.id).join());
+  const all4=o=>Object.keys(GARDEN_LISTS).map(kind=>gardenList({outside:o},kind).map(q=>q.id).join());
   assert.deepEqual(all4(movedOutside(all.outside,100,50)),all4(all.outside));
   assert.deepEqual(all4(mirroredOutside(all.outside,mirrorOf(0,5000))),all4(all.outside));
 

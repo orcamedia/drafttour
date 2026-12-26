@@ -55,7 +55,7 @@ def write(m, out, studio=None, home=None, profile=None):
     data['wallLights'] = dict(usual=walllights.USUAL, metals=walllights.METALS, shines=walllights.SHINES, tones=walllights.TONES, limits=walllights.LIMITS, gap=walllights.GAP, place=walllights.PLACE)
     data['basics'] = dict(heights=basics.HEIGHTS, headboard=basics.HEADBOARD, chairs=basics.CHAIRS, seats=basics.SEATS)
     data['ceilingLights'] = lights.STYLES
-    data['outsideRules'] = dict(roofs=outside.ROOFS, grounds=outside.GROUNDS, forms=outside.FORMS, fences=outside.FENCES, plants=outside.PLANTS, spread=outside.SPREAD, margin=outside.MARGIN, limits=outside.LIMITS, walls=outside.WALLS)
+    data['outsideRules'] = dict(roofs=outside.ROOFS, grounds=outside.GROUNDS, forms=outside.FORMS, fences=outside.FENCES, dormers=outside.DORMERS, plants=outside.PLANTS, spread=outside.SPREAD, margin=outside.MARGIN, limits=outside.LIMITS, walls=outside.WALLS)
     data['floorKeys'] = model.KEYS['floor'].split()
     data['railings'] = dict(types=railings.TYPES, words=railings.WORDS, width=railings.WIDTH, height=railings.HEIGHT, lowest=railings.LOWEST, highest=railings.HIGHEST, inset=railings.INSET, near=railings.NEAR, short=railings.SHORT)
     data['wallFinishes'] = dict(kinds=wall_finishes.KINDS, flat=list(wall_finishes.FLAT), patterns=wall_finishes.PATTERNS, tiles=wall_finishes.TILES, glow=wall_finishes.GLOW, board=wall_finishes.BOARD, corners=wall_finishes.CORNERS, radius=wall_finishes.ROUND, edges=wall_finishes.EDGES, near=wall_finishes.NEAR, inside=wall_finishes.INSIDE)
@@ -73,7 +73,7 @@ def write(m, out, studio=None, home=None, profile=None):
     else:
         data['viewer'] = dict(page=web.template(), scripts=web.viewer_scripts())
     parts = [web.three_script(), (HERE / 'viewer/scene.js').read_text(encoding='utf-8'), web.daylight(),
-             (HERE / 'viewer/finishes.js').read_text(encoding='utf-8'), (HERE / 'viewer/things.js').read_text(encoding='utf-8'), (HERE / 'viewer/glb.js').read_text(encoding='utf-8'),
+             (HERE / 'viewer/finishes.js').read_text(encoding='utf-8'), (HERE / 'viewer/things.js').read_text(encoding='utf-8'), (HERE / 'viewer/glb.js').read_text(encoding='utf-8'), (HERE / 'viewer/outside.js').read_text(encoding='utf-8'),
              'const DATA=' + json.dumps(data, default=str, allow_nan=False).replace('<', r'\u003c')[:-1] + ',"library":' + models.script(library) + '};',
              *(file.read_text(encoding='utf-8') for _, file in scripts())]
     page = brand.studio((EDITOR / 'index.html').read_text(encoding='utf-8'))

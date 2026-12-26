@@ -24,6 +24,7 @@ from shapely.geometry import Point, Polygon
 from shapely.ops import unary_union
 import yaml
 
+import outside_shapes
 from drafttour import brand, cad, collection, curtains, editor, glb, ids, lifts, model, models, packet, packs, places, roomnames, salesplan, schedule, stairs, studio, team, web, workspace
 from test_collection import apart, crate
 from test_ids import named
@@ -360,6 +361,64 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(page.evaluate('all.tour'), ['Kitchen'])
             self.assertNotIn('pools', page.evaluate('all.outside'))
             built(page)
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_outside_in_the_editor(self):
+        """The 3D view, Export 3D and a downloaded tour show the roof and the garden, without Studio. A dormer, a roof window and a pool on a floor are placed in the dialog."""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            source, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            source.write_text(json.dumps(outside_shapes.TERRACE), encoding='utf-8')
+            m = model.load(source); editor.write(m, html)
+            browser, errors = launch(runtime, drawn=True), []
+            page = browser.new_page(viewport=dict(width=1280, height=1100), color_scheme='dark'); page.on('pageerror', lambda e: errors.append(str(e)))
+            page.goto(html.as_uri())
+            self.assertEqual(outside_shapes.apart(json.loads(json.dumps(m.outside.data)), page.evaluate('outsideForTour()')), [])
+            expect(page.locator('#modelUI')).to_be_hidden()
+            page.click('#preview'); expect(page.locator('#justRooms')).to_have_attribute('aria-pressed', 'true')
+            dark = lambda name: page.evaluate("i=>getComputedStyle($(i)).color.match(/\\d+/g).slice(0,3).every(v=>v<90)", name)
+            self.assertEqual([dark('justRooms'), dark('fromOutside')], [True, True])       # their ground is light in dark mode too
+            seen = lambda: set(page.evaluate("(()=>{const out=[];gardenGroup(outsideParts(),!fromOutside).children.forEach(o=>o.visible&&out.push(o.userData.part));return out;})()"))
+            self.assertTrue({'Ground', 'Pools', 'Land'} <= seen() and 'Roof' not in seen(), seen())
+            page.click('#fromOutside'); expect(page.locator('#fromOutside')).to_have_attribute('aria-pressed', 'true')
+            page.wait_for_function("gardenGroup(outsideParts(),false).children.some(o=>o.userData.part==='Roof')")
+            self.assertTrue({'Roof', 'Pools', 'Fence', 'Pool on floor 2'} <= seen(), seen())
+            red = """()=>new Promise(done=>requestAnimationFrame(()=>{paint();const c=document.createElement('canvas');c.width=200;c.height=150;const g=c.getContext('2d');g.drawImage($('model'),0,0,200,150);
+                const d=g.getImageData(0,0,200,150).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]>d[i+1]+45&&d[i]>d[i+2]+45)n++;done(n/30000);}))"""
+            def tiles(shown):                                             # the 3D view starts in its own time, so the picture may still be empty
+                for _ in range(40):
+                    if (page.evaluate(red) > .02) == shown: return True
+                    page.wait_for_timeout(250)
+                return False
+            self.assertTrue(tiles(True)); page.click('#justRooms'); self.assertTrue(tiles(False))
+            with page.expect_download(timeout=60000) as got: page.evaluate("$('exportModel').click()")
+            got.value.save_as(Path(folder) / 'x.glb')
+            names = [n.get('name') for n in glb.read((Path(folder) / 'x.glb').read_bytes())[0]['nodes']]
+            for name in ('Roof', 'Outer walls', 'Ground', 'Pools', 'Fence', 'Pool on floor 2'): self.assertIn(name, names)
+            tour = Path(folder) / 'tour.html'; tour.write_text(page.evaluate('offlineTour()'), encoding='utf-8')
+            other = browser.new_page(viewport=dict(width=900, height=600)); other.on('pageerror', lambda e: errors.append(str(e))); other.goto(tour.as_uri())
+            other.wait_for_function("window.__kit && !document.getElementById('say').textContent.includes('Loading')", timeout=30000)
+            other.click('#mOut', timeout=30000); expect(other.locator('#mOut')).to_have_attribute('aria-pressed', 'true')
+            self.assertEqual(other.evaluate('__kit.tour()')['bad'], []); other.close()
+
+            before = page.evaluate('yaml()')
+            page.click('#openOutside'); page.click('#ouSave'); self.assertEqual(page.evaluate('yaml()'), before)
+            page.click('#openOutside'); page.locator('#ouBoard').scroll_into_view_if_needed()
+            tap = lambda x, d: page.mouse.click(*page.evaluate('([x,d])=>{const p=new DOMPoint(x,d).matrixTransform($("ouBoard").getScreenCTM());return [p.x,p.y];}', [x, d]))
+            tap(7800, 1900); self.assertEqual((page.input_value('#ouFloor'), page.input_value('#ouDepth')), ('2', '700'))
+            page.fill('#ouDepth', '2500'); expect(page.locator('#ouWrong')).to_contain_text('2000'); self.assertTrue(page.is_disabled('#ouSave'))
+            page.fill('#ouDepth', '800'); page.press('#ouDepth', 'Tab')
+            page.click('#ouDraw-dormer'); tap(600, 3300); page.fill('#ouWide', '900'); page.press('#ouWide', 'Tab')
+            page.click('#ouDraw-window'); tap(6500, 6300); page.fill('#ouLong', '900'); page.press('#ouLong', 'Tab')
+            expect(page.locator('#ouWrong')).to_have_text(''); page.click('#ouSave')
+            made = Path(folder) / 'made.yaml'; made.write_text(page.evaluate('yaml()'), encoding='utf-8'); got = model.load(made).outside.data
+            self.assertEqual((len(got['roof']['dormers']), len(got['roof']['windows']), got['pools'][1]['depth'][0]), (1, 1, 800))
+            page.evaluate('mirrorFloor(0)')
+            made.write_text(page.evaluate('yaml()'), encoding='utf-8'); turned = model.load(made).outside.data
+            self.assertAlmostEqual(turned['roof']['dormers'][0]['at'][0], 10000 - got['roof']['dormers'][0]['at'][0], delta=1)
+            page.once('dialog', lambda d: d.accept())
+            page.select_option('#floor', index=1); page.evaluate("$('removeLevel').click()")       # the pool on the terrace goes with its floor
+            self.assertEqual([p.get('floor') for p in page.evaluate('all.outside.pools')], [None])
             self.assertEqual(errors, [])
             browser.close()
 

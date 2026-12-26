@@ -17,6 +17,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+from shapely.geometry import Polygon
 
 from .. import bake, jobs, models, web
 from ..model import LIGHT_DEFAULTS
@@ -24,6 +25,7 @@ from . import looks, view
 
 HERE = Path(__file__).resolve().parent
 PHOTO, QUICK = 'photo', 'quick'                            # drawn by Blender, or by the renderer that comes along
+HOUSE = 'House from outside'                               # its pictures: from the garden, and from above
 SAMPLES = {PHOTO: 128, QUICK: 16}                          # rays for each pixel when none are asked for
 
 
@@ -37,10 +39,43 @@ def check(m, rooms, still, panorama, width, samples):
         raise RenderError('Choose a still, a panorama or both.')
     if not 160 <= width <= 4096 or width % 2 or not 1 <= samples <= 4096:
         raise RenderError('Use an even width from 160 to 4096 and 1 to 4096 samples.')
-    names = {r.name for floor in m.floors for r in floor.rooms}
+    names = {r.name for floor in m.floors for r in floor.rooms} | {*outdoors(m)}
     missing = set(rooms) - names
     if missing:
         raise RenderError(f'Unknown room {sorted(missing)[0]!r}. Available rooms: {", ".join(sorted(names))}')
+    if rooms and not still and HOUSE in outdoors(m) and set(rooms) == {HOUSE}:
+        raise RenderError(f'There is no 360° picture of the house itself. Choose a place to stand in: {", ".join(outdoors(m)[1:])}.')
+
+
+def outdoors(m):
+    """What there is to show outside: the house itself, then the garden, the pools and the areas with a name."""
+    return [HOUSE, *(q['name'] for q in m.outside.places)] if getattr(m, 'outside', None) else []
+
+
+def around(m, rooms, still, panorama, width, index):
+    """The pictures of the outside: the house from the garden and from above, and what a visitor sees in each place there."""
+    o, building = m.outside.data, Polygon(m.floors[0].shell.exterior)
+    ground, high = -o['drop'], max(o['top'], (o['roof'] or {}).get('top', 0))
+    size = dict(width=width, height=round(width*9/16), pano=False, bright=.42)       # bright: how much of the exposure of a room the daylight needs
+
+    def shot(name, at, look, lens, tilt=0, shift=0, end='', **how):
+        nonlocal index
+        index += 1
+        dx, dz = look[0]-at[0], look[1]-at[1]
+        length = math.hypot(dx, dz) or 1
+        slug = re.sub('[^a-z0-9]+', '-', name.lower()).strip('-') or 'garden'
+        pano = how.get('pano')
+        return size | how | dict(name=name, floor='', filename=f'{index:02}-{slug}{end}' + ('-360.jpg' if pano else '.png'), position=[at[0]/1000, at[2]/1000, at[1]/1000],
+                                 direction=[dx/length*math.cos(tilt), math.sin(tilt), dz/length*math.cos(tilt)], lens=round(lens, 2), shift=shift)
+    shots = []
+    if still and (not rooms or HOUSE in rooms):
+        shots += [shot(HOUSE, *(f := view.house(m, building, ground, high))[:2], lens=24, shift=f[2]), shot(HOUSE, *(b := view.above(m, building, ground, high))[:2], lens=35, tilt=b[2], end='-from-above')]
+    for q in m.outside.places:
+        if rooms and q['name'] not in rooms: continue
+        at = [*q['spot'], ground + 1500]
+        if still: shots.append(shot(q['name'], at, q['look'], lens=20, tilt=-.04))
+        if panorama: shots.append(shot(q['name'], at, q['look'], lens=view.SENSOR/2, pano=True, height=width//2))
+    return shots
 
 
 def cameras(m, rooms, still, panorama, width, samples):
@@ -72,7 +107,7 @@ def cameras(m, rooms, still, panorama, width, samples):
                 filename = f'{index:02}-{slug}' + ('-360.jpg' if pano else '.png')
                 shots.append(dict(name=room.name, floor=floor.title, filename=filename, pano=pano, position=[x/1000, y/1000, z/1000],
                                   direction=direction, lens=round(lens, 2), shift=0 if pano else view.SHIFT, width=width, height=width//2 if pano else round(width*9/16)))
-    return shots
+    return shots + (around(m, rooms, still, panorama, width, index) if getattr(m, 'outside', None) else [])
 
 
 def pattern(kind):
@@ -123,7 +158,7 @@ def write_job(folder, m):
             image = _opened(said['image'], 'RGBA') if o['own'] else None if said.get('model') else pattern(o['kind'])
             if image:
                 (folder/f'{i}.rgba').write_bytes(image.tobytes())
-            row(*o['color'], o['rough'], o['metal'], o['holes'], o['scale'], o['cos'], o['sin'], {'glass': 1, 'lamp': 2, 'sheer': 3, 'tinted': 4}.get(o['kind'], 0), *(image.size if image else (0, 0)))
+            row(*o['color'], o['rough'], o['metal'], o['holes'], o['scale'], o['cos'], o['sin'], {'glass': 1, 'lamp': 2, 'sheer': 3, 'tinted': 4, 'water': 4}.get(o['kind'], 0), *(image.size if image else (0, 0)))
         row(len(lights))
         for lamp in lights:
             direction = np.array(lamp['dir'], float)
@@ -162,7 +197,7 @@ def write_photo(folder, m, shots, samples):
                 maps[name] = kept(said[key], lambda key=key: _opened(said[key], 'RGB'))
     (folder/'photo.json').write_text(json.dumps(dict(
         materials=materials, lights=lights, sun=list(m.sun), lighting={k: float(v) for k, v in settings.items()}, samples=samples,
-        shots=[dict(file=f'shot-{i}.png', pano=s['pano'], position=s['position'], direction=s['direction'], lens=s['lens'], shift=s['shift'], width=s['width'], height=s['height'])
+        shots=[dict(file=f'shot-{i}.png', pano=s['pano'], position=s['position'], direction=s['direction'], lens=s['lens'], shift=s['shift'], lift=.6 if 'bright' in s else 0, width=s['width'], height=s['height'])
                for i, s in enumerate(shots)])), encoding='utf-8')
 
 
@@ -273,7 +308,7 @@ def run(m, out, rooms=(), still=True, panorama=False, width=1280, samples=None, 
                 raise RenderError(f'{Path(args[0]).name} exited with {code}. {(errors or said)[-1000:]}')
             return said
         job.at(0, 'Preparing the model')
-        scene = dict(floors=[web.data(f, m.floors) for f in m.floors], models=models.used(m.floors, fine=by == PHOTO))
+        scene = dict(floors=[web.data(f, m.floors) for f in m.floors], models=models.used(m.floors, fine=by == PHOTO), outside=m.outside.data if getattr(m, 'outside', None) else None)
         (folder/'scene.json').write_text(json.dumps(scene, allow_nan=False), encoding='utf-8')
         invoke(Path(node).absolute(), HERE/'export.js')
         out.mkdir(parents=True, exist_ok=True)
@@ -316,7 +351,7 @@ def run(m, out, rooms=(), still=True, panorama=False, width=1280, samples=None, 
                     print(shot['width'], shot['height'], samples, int(shot['pano']), *shot['position'], *shot['direction'], view.SENSOR/shot['lens'], shot['shift'], file=file)
                 invoke(binary, line=rows)
                 job.at(.92)
-                image = develop(folder/'frame.raw', shot, m.lighting.get('exposure', 1))
+                image = develop(folder/'frame.raw', shot, m.lighting.get('exposure', 1)*shot.get('bright', 1))
                 if shot['pano']:
                     image.save(out/shot['filename'], quality=95, subsampling=0, xmp=panorama_xmp(*image.size))
                 else:

@@ -1,12 +1,12 @@
 // What lies around the building, from the data that drafttour/outside.py makes: roof, ground, pools, fence and plants, as plain geometry in metres.
 // Used by the tour (app.js) and by the 3D file (glb.js), so no page or renderer code in here. Returns a list of { name, mat, geo }: geo has
-// position, normal and uv, the last in metres along the surface. mats says what each mat looks like: c colour, r rough, t pattern, clear see-through, two both sides.
+// position, normal and uv, the last in metres along the surface, and level is the floor on which a pool stands that is not in the garden. mats says what each mat looks like: c colour, r rough, t pattern, clear see-through, two both sides.
 function buildOutside(T, O) {
-  const M = v => v / 1000, G = -M(O.drop), lots = new Map(), mats = {
+  const M = v => v / 1000, G = -M(O.drop), lots = new Map(), levels = new Map(), mats = {
     roof: { c: O.roof?.color || '#8f4f3c', r: O.roof?.type === 'flat' ? .95 : .8, t: O.roof?.type === 'flat' ? 'gravel' : 'rooftile' }, soffit: { c: O.roof?.under || '#f1ece2', r: .9, two: 1 },
     outerwall: { c: '#ede6d9', r: .95 }, step: { c: '#c9c2b4', r: .9 },
     water: { c: '#4fb6c9', r: .06, clear: .62 }, coping: { c: '#e6dfd2', r: .8, t: 'paving' }, trunk: { c: '#7a5f45', r: 1 }, palmtrunk: { c: '#a08a6c', r: 1 },
-    leaves: { c: '#5d7f42', r: 1 }, needles: { c: '#3f6244', r: 1 }, fronds: { c: '#5f8a45', r: .9, two: 1 }, blooms0: { c: '#d9688a', r: .9 }, blooms1: { c: '#f0c04c', r: .9 }, blooms2: { c: '#f4f0e6', r: .9 }, blooms3: { c: '#8b6fc0', r: .9 }, blooms4: { c: '#d8573f', r: .9 } };
+    leaves: { c: '#5d7f42', r: 1 }, needles: { c: '#3f6244', r: 1 }, fronds: { c: '#5f8a45', r: .9, two: 1 }, blooms0: { c: '#d9688a', r: .9 }, blooms1: { c: '#f0c04c', r: .9 }, blooms2: { c: '#f4f0e6', r: .9 }, blooms3: { c: '#8b6fc0', r: .9 }, blooms4: { c: '#d8573f', r: .9 }, pane: { c: '#5d7480', r: .08 }, sash: { c: '#3b3d3e', r: .5 } };
   const GROUND = { grass: 1, paving: .9, decking: .75, gravel: 1, concrete: .92, sand: 1, flowerbed: 1 };
   let seed = 5; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   const lot = (name, mat) => { const k = name + '|' + mat; if (!lots.has(k)) lots.set(k, { name, mat, P: [], N: [], U: [] }); return lots.get(k); };
@@ -21,9 +21,9 @@ function buildOutside(T, O) {
   // an upright face from a to b (mm), from the heights lo to the heights hi at both ends (metres). It faces n, or both ways
   const wall = (name, mat, a, b, lo, hi, n) => { const q = lot(name, mat), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, t = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], p = (k, y) => [M(k[0]), y, M(k[1])], uv = v => [v[0] * t[0] + v[2] * t[1], v[1]], c = [p(a, lo[0]), p(b, lo[1]), p(b, hi[1]), p(a, hi[0])];
     if (hi[1] - lo[1] > 1e-4) face(q, c[0], c[1], c[2], n, uv); if (hi[0] - lo[0] > 1e-4) face(q, c[0], c[2], c[3], n, uv); };
-  // the sides of a shape, from one height to another. out: they face away from it, or into it
-  const round = (name, mat, polys, lo, hi, out = 1) => { const at = (h, p) => typeof h === 'function' ? h(p) : h; for (const poly of polys) for (const [k, ring] of poly.entries()) { let area = 0; ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; area += p[0] * q[1] - q[0] * p[1]; });
-    ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), s = (area > 0) === !k ? out : -out; if (l > .5) wall(name, mat, a, b, [at(lo, a), at(lo, b)], [at(hi, a), at(hi, b)], [(b[1] - a[1]) / l * s, 0, -(b[0] - a[0]) / l * s]); }); } };
+  // the sides of a shape, from one height to another. out: they face away from it, or into it. by: they stand this far out from it, in mm
+  const round = (name, mat, polys, lo, hi, out = 1, by = 0) => { const at = (h, p) => typeof h === 'function' ? h(p) : h; for (const poly of polys) for (const [k, ring] of poly.entries()) { let area = 0; ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; area += p[0] * q[1] - q[0] * p[1]; });
+    ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), s = (area > 0) === !k ? out : -out; n = [(b[1] - a[1]) / l * s, 0, -(b[0] - a[0]) / l * s], off = p => by ? [p[0] + n[0] * by, p[1] + n[2] * by] : p; if (l > .5) wall(name, mat, off(a), off(b), [at(lo, a), at(lo, b)], [at(hi, a), at(hi, b)], n); }); } };
   const put = (name, mat, geo, m) => { const g = geo.index ? geo.toNonIndexed() : geo; if (m) g.applyMatrix4(m); const q = lot(name, mat), p = g.attributes.position.array, n = g.attributes.normal.array; for (let i = 0; i < p.length; i++) { q.P.push(p[i]); q.N.push(n[i]); } for (let i = 0; i < p.length; i += 3) q.U.push(p[i] + p[i + 2], p[i + 1]); };
   const box = (name, mat, x, y, z, w, h, l, turn = 0) => put(name, mat, new T.BoxGeometry(w, h, l), new T.Matrix4().makeRotationY(turn).setPosition(x, y, z));
 
@@ -34,7 +34,22 @@ function buildOutside(T, O) {
     const upright = (mat, [x0, d0, x1, d1, a, b, c, e]) => { const l = Math.hypot(x1 - x0, d1 - d0) || 1; wall(mat === 'outerwall' ? 'Outer walls' : 'Roof', mat, [x0, d0], [x1, d1], [up(a), up(b)], [up(e), up(c)], [(d1 - d0) / l, 0, -(x1 - x0) / l]); };
     for (const q of R.edges) upright('soffit', q); for (const q of R.walls) upright('outerwall', q);
     if (R.parapet) { const top = y + t + M(R.parapet.height); sheet('Roof', 'outerwall', R.parapet.polys, null, top, 1); round('Roof', 'outerwall', R.parapet.polys, y + t, top); } }
-  for (const b of O.bands) round('Outer walls', 'outerwall', b.rings, M(b.z0), M(b.z1));
+  // on a slope: from the front of a dormer or the middle of a roof window, s along the slope, u back into it and z up from the roof there
+  const slope = (q, over) => { const [x, d] = q.at, [a, b] = q.down, y = M(R.base + R.thick + q.z + over); return { a, b, p: (s, u, z) => [M(x - b * s - a * u), y + M(z), M(d + a * s - b * u)] }; };
+  const facet = (name, mat, pts, n) => { const q = lot(name, mat), l = Math.hypot(...n) || 1, m = n.map(v => v / l), flat = Math.hypot(m[0], m[2]), uv = p => flat < .01 ? [p[0], -p[2]] : [(p[0] * m[2] - p[2] * m[0]) / flat, p[1] / Math.max(flat, .3)]; for (let i = 2; i < pts.length; i++) face(q, pts[0], pts[i - 1], pts[i], m, uv); };
+  for (const q of R?.dormers || []) { const { a, b, p } = slope(q, 0), w = q.width / 2, h = q.height, r = q.rise, out = 150, t = 90, back = z => z / q.tan, down = [a, 0, b], k = r / w;
+    facet('Outer walls', 'outerwall', [p(-w, 0, -200), p(w, 0, -200), p(w, 0, h), ...(r ? [p(0, 0, h + r)] : []), p(-w, 0, h)], down);
+    for (const s of [-1, 1]) facet('Outer walls', 'outerwall', [p(s * w, 0, -200), p(s * w, 0, h), p(s * w, back(h), h), p(s * w, 0, 0)].slice(0, 3).concat([p(s * w, back(-200), -200)]), [-b * s, 0, a * s]);
+    const e = w + out, low = h - k * out;                                 // its own roof, a little over its walls, and into the slope behind
+    for (const s of r ? [-1, 1] : [0]) { const L = r ? 0 : -e, H = s ? s * e : e, zL = r ? h + r : h, zH = r ? low : h, n = r ? [-b * s * k, 1, a * s * k] : [0, 1, 0], top = [[L, -out, zL], [H, -out, zH], [H, back(zH + t) + 60, zH], [L, back(zL + t) + 60, zL]];
+      facet('Roof', 'roof', top.map(([x, u, z]) => p(x, u, z + t)), n); facet('Roof', 'soffit', top.map(v => p(...v)), n.map(v => -v)); facet('Roof', 'soffit', [p(L, -out, zL), p(H, -out, zH), p(H, -out, zH + t), p(L, -out, zL + t)], down);
+      for (const [x, z, g] of r ? [[H, zH, s]] : [[-e, h, -1], [e, h, 1]]) facet('Roof', 'soffit', [p(x, -out, z), p(x, back(z), z), p(x, back(z + t), z + t), p(x, -out, z + t)], [-b * g, 0, a * g]); }
+    const gw = w - 180, g0 = 160, g1 = h - 120, rim = 60;                 // its window: a frame with two casements when it is wide
+    facet('Roof', 'sash', [p(-gw, -20, g0), p(gw, -20, g0), p(gw, -20, g1), p(-gw, -20, g1)], down); const many = Math.max(1, Math.round(gw * 2 / 900)), each = (gw * 2 - rim) / many;
+    for (let i = 0; i < many; i++) { const x = -gw + rim + i * each; facet('Roof', 'pane', [p(x, -30, g0 + rim), p(x + each - rim, -30, g0 + rim), p(x + each - rim, -30, g1 - rim), p(x, -30, g1 - rim)], down); } }
+  for (const q of R?.windows || []) { const { a, b, p } = slope(q, 0), w = q.width / 2, l = q.length / 2 / Math.hypot(1, q.tan), up = [a * q.tan, 1, b * q.tan], on = (s, u, z) => p(s, u, u * q.tan + z), rect = (w, l, z) => [on(-w, -l, z), on(w, -l, z), on(w, l, z), on(-w, l, z)], low = rect(w, l, 0), top = rect(w, l, 70);
+    facet('Roof', 'sash', top, up); facet('Roof', 'pane', rect(w - 70, l - 65, 80), up); [[a, 0, b], [-b, 0, a], [-a, 0, -b], [b, 0, -a]].forEach((n, i) => facet('Roof', 'sash', [low[i], low[(i + 1) % 4], top[(i + 1) % 4], top[i]], n)); }
+  for (const b of O.bands) round('Outer walls', 'outerwall', b.rings, M(b.z0), M(b.z1), 1, b.z0 > 0 ? 4 : 0); // between two floors it hides the edge of the upper one, which has the look of the rooms
   for (const s of O.steps) { sheet('Ground', 'step', s.polys, null, G + M(s.height), 1); round('Ground', 'step', s.polys, G, G + M(s.height)); }
 
   // ---------- the ground
@@ -43,9 +58,9 @@ function buildOutside(T, O) {
   O.areas.forEach(a => { const lift = { paving: .02, concrete: .02, decking: .06, flowerbed: .04 }[a.type] || .008; sheet('Ground', cover(a.type, a.color), a.polys, null, G + lift, 1); round('Ground', cover(a.type, a.color), a.polys, G, G + lift); });
 
   // ---------- pools: the basin, water in it and stone around it
-  O.pools.forEach((p, i) => { const inside = 'pool' + i, [h, x, d] = p.plane, floor = ([a, b]) => G + M(h + x * a + d * b), wet = 'water' + i; mats[inside] = { c: '#' + new T.Color(p.color).lerp(new T.Color('#ffffff'), .12).getHexString(), r: .35, t: 'pooltile' }; mats[wet] = { ...mats.water, c: '#' + new T.Color(p.color).multiplyScalar(.62).getHexString() };
-    sheet('Pools', inside, p.water, p.plane, G, 1); round('Pools', inside, p.water, floor, G + .03, -1);
-    sheet('Pools', wet, p.water, null, G - .1, 1); if (p.edge.length) { sheet('Pools', 'coping', p.edge, null, G + .03, 1); round('Pools', 'coping', p.edge, G - .02, G + .03); } });
+  O.pools.forEach((p, i) => { const own = p.y !== undefined, G = own ? M(p.y) : -M(O.drop), Pools = own ? 'Pool on floor ' + (p.level + 1) : 'Pools', inside = 'pool' + i, [h, x, d] = p.plane, floor = ([a, b]) => G + M(h + x * a + d * b), wet = 'water' + i; mats[inside] = { c: '#' + new T.Color(p.color).lerp(new T.Color('#ffffff'), .12).getHexString(), r: .35, t: 'pooltile' }; mats[wet] = { ...mats.water, c: '#' + new T.Color(p.color).multiplyScalar(.62).getHexString() };
+    sheet(Pools, inside, p.water, p.plane, G, 1); round(Pools, inside, p.water, floor, G + .03, -1); if (own) { round(Pools, 'coping', p.side, M(p.stand), G + .03); levels.set(Pools, p.level); }
+    sheet(Pools, wet, p.water, null, G - .1, 1); if (p.edge.length) { sheet(Pools, 'coping', p.edge, null, G + .03, 1); if (!own) round(Pools, 'coping', p.edge, G - .02, G + .03); } });
 
   // ---------- the fence
   if (O.fence) { const F = O.fence, h = M(F.height); mats.fence = { c: F.color, r: { timber: .85, bars: .5, wall: .95, hedge: 1 }[F.type], ...(F.type === 'timber' && { t: 'planks' }), ...(F.type === 'hedge' && { t: 'leafy' }) };
@@ -79,7 +94,7 @@ function buildOutside(T, O) {
       for (let j = 0; j < 12; j++) { const s0 = .06 + j / 12 * .94, s1 = s0 + .055, p0 = at(s0), p1 = at(Math.min(1, s1)), w = L * .24 * Math.sin(Math.PI * Math.min(.97, .18 + s0 * .8)); for (const e of [-1, 1]) { const tip = at(Math.min(1.08, s0 + .16)).map((v, i) => v + (i === 0 ? side[0] : i === 2 ? side[1] : 0) * e * w - (i === 1 ? w * .45 : 0)); const f = facing(p0, p1, tip), m = Math.hypot(...f) || 1, up = f[1] < 0 ? -1 : 1; tri(F, p0, up > 0 ? p1 : tip, up > 0 ? tip : p1, f.map(v => v / m * up)); } } } }
   for (const [x, d, h, tone] of O.flowers) { const r = M(h) * .45; blob('leaves', M(x), G + r * .7, M(d), r, .8, 1); for (let k = 0; k < 4; k++) { const a = k * 1.6 + tone; put('Plants', 'blooms' + tone, new T.OctahedronGeometry(r * .3), new T.Matrix4().makeTranslation(M(x) + Math.cos(a) * r * .6, G + r * (1.25 + .2 * rnd()), M(d) + Math.sin(a) * r * .6)); } }
 
-  const parts = [...lots.values()].filter(q => q.P.length).map(({ name, mat, P, N, U }) => { const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); return { name, mat, geo }; });
+  const parts = [...lots.values()].filter(q => q.P.length).map(({ name, mat, P, N, U }) => { const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); return { name, mat, geo, level: levels.get(name) }; });
   return { parts, mats };
 }
 // The pattern of a ground, of roof tiles or of a fence, as light and shade on its colour. Drawn in the page, so only the tour has it

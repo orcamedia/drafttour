@@ -148,12 +148,14 @@ def things(m):
                 thing.update(z0=0 if kind == 'doors' else q.sill, z1=q.high if kind == 'doors' else q.head)
             thing['rings'] = [[[round(x, 1), round(d, 1)] for x, d in q.exterior.coords[:-1]] for q in (shape if isinstance(shape, list) else [shape])]
             out[-1].append(thing)
+    drawn, own = m.outside.data['pools'] if m.outside else [], m.garden.get('pools') or []      # those in the ground come first there, then those on a floor
+    water = {i: p['water'][0][0] for i, p in zip(sorted(range(len(own)), key=lambda i: 'floor' in own[i]), drawn)}
     for kind in ('pools', 'areas', 'plants'):              # the garden belongs to the ground floor
         for i, o in enumerate(m.garden.get(kind) or []):
             if 'id' not in o or o['id'] in seen: continue
             seen.add(o['id'])
             thing = dict(id=o['id'], kind=kind, i=i, at=ids.middle(kind, o))
-            if kind == 'pools': thing.update(edge=o.get('edge', 300), rings=[m.outside.data['pools'][i]['water'][0][0]])
+            if kind == 'pools': thing.update(edge=o.get('edge', 300), rings=[water[i]])
             elif kind == 'areas':
                 thing['rings'] = [o.get('shape') or [[x, d] for x, d in box(*o['at']).exterior.coords[:-1]]]
                 thing['name'] = o.get('name') or outside.GROUNDS[o['type']][0].lower()
@@ -161,7 +163,7 @@ def things(m):
                 (x, d), (name, usual, _) = o['at'], outside.PLANTS[o['type']]
                 r = o.get('height', usual) * outside.SPREAD[o['type']]
                 thing.update(name=name.lower(), rings=[[[x - r, d - r], [x + r, d - r], [x + r, d + r], [x - r, d + r]]])
-            out[0].append(thing)
+            out[o.get('floor', 1) - 1 if kind == 'pools' else 0].append(thing)
     return dict(things=out) if seen else {}
 
 

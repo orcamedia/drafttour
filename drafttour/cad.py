@@ -68,6 +68,8 @@ def draw(m, out, stem, scale=None):
         for i, r in enumerate(rings):
             h.paths.add_polyline_path([P(*p) for p in r], is_closed=True, flags=1 if i == 0 else 16)
 
+    for q in getattr(m, 'pools', []):                      # that stand on this floor. Those in the garden are on the site plan
+        for g in (q.rim, q.shape): ring(g.exterior.coords[:-1], 'A-FIXTURE')
     for rings in polys(m.wall_shape):
         solid(rings, 'A-WALL-FILL')
         for r in rings:
@@ -265,6 +267,7 @@ def draw(m, out, stem, scale=None):
         bx, bd, sx, sd = u - ax * head, v - ad * head, -ad * head * .33, ax * head * .33
         line(a, b, bx, bd, 'A-TEXT')
         solid([[(u, v), (bx + sx, bd + sd), (bx - sx, bd - sd)]], 'A-TEXT')
+    for q in getattr(m, 'pools', []): text('POOL', q.shape.centroid.x, q.shape.centroid.y, 150 * K)
     for l in m.lifts: text('LIFT', l.inside[0], (l.inner[1] + l.inside[1]) / 2, min(130 * K, (l.inner[2] - l.inner[0]) / 8))
     for r in m.over:
         p = r.hole.representative_point() if not r.hole.contains(r.hole.centroid) else r.hole.centroid

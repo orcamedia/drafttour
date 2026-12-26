@@ -248,7 +248,7 @@ function refresh(){
   $('designBadge').textContent=designName;
   costSummary();
   salesSummary();
-  outsideSummary();
+  outsideSummary();outsideButtons();
   syncShapes();
   settleWallFinishes();
   settleDoors();
@@ -656,7 +656,7 @@ function sceneObjects(live){
 }
 function makeModel(live=walking,only=null,shut=false){ // only: these items and no others. shut: with every door closed, for a drawing
   const T=THREE, scene=new T.Scene();
-  const {items:every,windows,doors}=sceneObjects(live), items=only?every.filter((_,i)=>only.has(i)):every, wallFinishes=wallFinishData(live?Infinity:1050);       // the cutaway stops at its low walls
+  const {items:every,windows,doors}=sceneObjects(live), items=inTheGarden(only?every.filter((_,i)=>only.has(i)):every), wallFinishes=wallFinishData(live?Infinity:1050);       // the cutaway stops at its low walls
   const building=buildScene(T,{...M,...openSides(),wallFinishes,curves:curveData(plan),railings:railingData(),curtains:live?curtainsHung():[],palette:all.palette||{},items:ownItems(items,doors,M.doorH,all.palette),plan:[],fullWalls:[],lowWalls:[],doors:shut?doors.map(shutDoor):doors,windows,solid:boxWalls(),lifts:live?liftData():[],
     rises:live?[...(M.rises||[]),...openShafts()]:[],open:[],fittings:hangFittings(),columns:floorColumns(),hoods:live?floorSurrounds():[],slab:null});
   const mats=new Map();
@@ -739,6 +739,7 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
   scene.userData.lamp=mats.get('lamp');
   scene.userData.shades=[...mats].filter(([key])=>String(key).startsWith('shade ')).map(([,material])=>material);
   scene.userData.materials=[...mats.values()].filter(m=>m.isMeshStandardMaterial);
+  if(!only&&!shut) addGarden(scene,live);
   updateLighting(scene,live);
   return scene;
 }
@@ -759,7 +760,7 @@ function disposeModel(){
 function dropScene(previous){
   previous.userData.daylight.sun.shadow.dispose();
   const materials=new Set();
-  previous.traverse(o=>{o.geometry?.dispose();if(o.material) materials.add(o.material);});
+  previous.traverse(o=>{if(o.userData.garden) return;o.geometry?.dispose();if(o.material) materials.add(o.material);});
   for(const material of materials){material.map?.dispose();material.dispose();}
 }
 function recoverPreview(lost,info){
@@ -795,10 +796,11 @@ async function renderModel(){
       if(canvas.hidden)return;
     }
     disposeModel();
-    scene=wallView?makeModel(true,wallView.items):makeModel();scene.environment=environment.texture;paint();
+    scene=wallView?makeModel(true,wallView.items):outsideOn()&&outsideScene()||makeModel();scene.environment=environment.texture;paint();
   }catch(e){if(!wallView) mode(false);$('hint').textContent='3D preview unavailable. Check WebGPU or WebGL 2 support.';console.error(e);}
 }
 function cutawayCamera(aspect){
+  if(outsideOn()&&outsideParts()) return outsideCamera(aspect);
   const range=span*.00078/zoom*Math.max(1,1/aspect);
   const camera=new THREE.OrthographicCamera(-range*aspect,range*aspect,range,-range,.01,span/100);
   const dist=span/500;
@@ -812,7 +814,7 @@ function paint(){
   if(walking) return paintWalk();
   const w=canvas.clientWidth,h=canvas.clientHeight,camera=cutawayCamera(w/h);
   renderer.setPixelRatio(Math.min(2,devicePixelRatio));renderer.setSize(w,h,false);renderer.render(scene,camera);
-  $('scale').textContent=Math.round(zoom*100)+'% · Cutaway';
+  $('scale').textContent=Math.round(zoom*100)+(outsideOn()?'% · From outside':'% · Cutaway');
   modelInk();
 }
 bindOrbit();
@@ -863,6 +865,7 @@ function mode(preview,live=false,wall=null){
   $('wallUI').hidden=!wall;
   $('modelInk').style.display='none';
   canvas.hidden=!preview&&!live&&!wall;
+  outsideButtons();
   canvas.setAttribute('aria-label',live?'Live walkthrough, drag to look around':'3D cutaway, drag to orbit');
   drawing.style.display=preview||wall?'none':'';
   if((preview||wall) && layer!=='objects'){
@@ -961,6 +964,7 @@ window.addEventListener('keydown',e=>{
   if((e.key==='Delete'||e.key==='Backspace')&&selected&&$('remove')){e.preventDefault();$('remove').click();}
 });
 setupLevels();
+setupOutsideView();
 setupSketch();
 setupDirect();
 setupComments();

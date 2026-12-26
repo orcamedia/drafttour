@@ -13,13 +13,14 @@
 // numbers for a wall has no id: keepWallId gives it the old wall's. Where a script puts such a list in the place of
 // the old one and says nothing, stampIds still finds that it is the same wall.
 const ID_WORDS={walls:'wall',doors:'door',windows:'window',partitions:'partition',items:'item',rooms:'room',stairs:'stair',fittings:'fitting',lifts:'lift',columns:'column',hoods:'surround',cladding:'cladding',
-    railings:'railing',wall_finishes:'finish',services:'service',dimensions:'dimension',labels:'note',floors:'floor',pools:'pool',areas:'area',plants:'plant',gates:'gate'},
-  ID_KINDS=Object.keys(ID_WORDS).slice(0,-5), PLAN_SCHEMA=6; // the version of the format, as in drafttour/ids.py
+    railings:'railing',wall_finishes:'finish',services:'service',dimensions:'dimension',labels:'note',floors:'floor',pools:'pool',areas:'area',plants:'plant',gates:'gate',dormers:'dormer',skylights:'skylight'},
+  ID_KINDS=Object.keys(ID_WORDS).slice(0,-7), PLAN_SCHEMA=7; // the version of the format, as in drafttour/ids.py
 const levelsIn=doc=>(doc?.floors||[doc]).filter(level=>level&&typeof level==='object');
-// What holds a list of the garden
-const gardenPart=(doc,kind)=>kind==='gates'?doc?.outside?.fence:doc?.outside;
+// Where the lists of the garden and the roof are: what holds them, and their name there
+const GARDEN_LISTS={pools:['','pools'],areas:['','areas'],plants:['','plants'],gates:['fence','gates'],dormers:['roof','dormers'],skylights:['roof','windows']};
+const gardenPart=(doc,kind)=>{const [part]=GARDEN_LISTS[kind];return part?doc?.outside?.[part]:doc?.outside;}, gardenList=(doc,kind)=>gardenPart(doc,kind)?.[GARDEN_LISTS[kind][1]];
 // Every list with objects that have an id: those of each floor, the floors themselves, and those of the garden. As [what has the list, kind, list]
-const idLists=doc=>[...levelsIn(doc).flatMap(level=>ID_KINDS.map(kind=>[level,kind,level[kind]])),[doc,'floors',doc?.floors],...['pools','areas','plants','gates'].map(kind=>[gardenPart(doc,kind),kind,gardenPart(doc,kind)?.[kind]])].filter(q=>Array.isArray(q[2]));
+const idLists=doc=>[...levelsIn(doc).flatMap(level=>ID_KINDS.map(kind=>[level,kind,level[kind]])),[doc,'floors',doc?.floors],...Object.keys(GARDEN_LISTS).map(kind=>[gardenPart(doc,kind),kind,gardenList(doc,kind)])].filter(q=>Array.isArray(q[2]));
 // A wall as the editor works with it: one written with at becomes the list, with its id
 function wallList(w){
   if(!w||Array.isArray(w)||w.path||!Array.isArray(w.at)) return w;
@@ -112,7 +113,7 @@ function sameIds(option,design){
     called(level.rooms,floors[f]?.rooms);
   });
   called(option?.floors,design?.floors);
-  for(const kind of ['pools','areas','plants','gates']) alike(gardenPart(option,kind)?.[kind],gardenPart(design,kind)?.[kind]);
+  for(const kind in GARDEN_LISTS) alike(gardenList(option,kind),gardenList(design,kind));
 }
 // A wall that was moved, stretched, straightened or bent is still the same wall: what takes its place keeps its id. So is a column or a piece of cladding
 function keepWallId(was,now){
@@ -120,10 +121,10 @@ function keepWallId(was,now){
   return now;
 }
 // Where the object with this id is now: its floor, its list, its place in the list, and the object. Nothing if it is gone.
-// What is in the garden belongs to the lowest floor
+// What is in the garden belongs to the lowest floor, and a pool on a floor to that floor
 function withId(id,doc=all){
   for(const [holder,key,list] of idLists(doc)){
     const i=list.findIndex(o=>o?.id===id);
-    if(i>=0) return {floor:key==='floors'?i:Math.max(0,(doc.floors||[]).indexOf(holder)),key,i,obj:list[i]};
+    if(i>=0) return {floor:key==='floors'?i:key==='pools'&&list[i].floor?list[i].floor-1:Math.max(0,(doc.floors||[]).indexOf(holder)),key,i,obj:list[i]};
   }
 }
