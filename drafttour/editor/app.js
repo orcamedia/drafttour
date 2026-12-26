@@ -661,7 +661,7 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
     rises:live?[...(M.rises||[]),...openShafts()]:[],open:[],fittings:hangFittings(),columns:floorColumns(),hoods:live?floorSurrounds():[],slab:null});
   const mats=new Map();
   function mesh(geo,mat,cloth=building.MATS[mat]?.cloth){
-    if(cloth&&!geo.attributes.uv) layCloth(T,geo);
+    if(cloth&&!geo.attributes.uv) geo=layCloth(T,geo,undefined,cloth.grain);
     if(cloth&&!mats.has(mat)){
       const material=new T.MeshStandardMaterial({...finishOptions(T,cloth,paint),side:T.DoubleSide});
       material.userData.cloth=true;
@@ -689,7 +689,11 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
     else mesh(geo.clone().applyMatrix4(matrix),p.diffuser?'lamp':p.clear?'clear '+p.mean:p.shade?'shade '+p.mean:p.mean);
   }
   const panels=live?[...building.panels,...building.lamps.map(l=>({...l,mat:'lamp'}))]:building.panels.filter(p=>p.g!=='ceil');
+  const boards={};      // the faces of a board go together, for its grain
+  for(const p of panels) if(building.MATS[p.mat]?.cloth) (boards[p.mat]||=[]).push(p);
+  for(const mat in boards) mesh(panelShape(T,boards[mat]),mat);
   for(const {o,u,v,mat,cut} of panels){
+    if(boards[mat]) continue;
     const [p0,p1,p2,p3]=cut||[[0,0],[1,0],[1,1],[0,1]];
     const points=[p0,p1,p2,p0,p2,p3].flatMap(([i,j])=>o.map((p,k)=>p+u[k]*i+v[k]*j));
     const g=new T.BufferGeometry();

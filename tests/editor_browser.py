@@ -3315,12 +3315,25 @@ class EditorBrowser(unittest.TestCase):
             a.click('#save')
             expect(a.locator('#save')).to_have_text('Saved')
             b.click('#seatPill')
+            asked, held = [], []                           # his page comes back slowly: what it asks after it loaded again has to wait
+            def gate(route):
+                asked.append(1); route.continue_() if len(asked) == 1 else held.append(route)
+            b.route('**/seat', gate)
+            b.evaluate('window.before=true')
             b.click('#seatTake')                           # loads the plan that Aisha saved, and keeps the seat
-            expect(b.locator('#seatPill')).to_be_hidden()
-            expect(b.locator('#save')).to_have_text('Saved')
+            b.wait_for_function('!window.before&&typeof DATA!=="undefined"')
+            for _ in range(100):
+                if held: break
+                b.wait_for_timeout(100)
+            self.assertTrue(held)
             a.click('#add')
             a.click('#save')
             expect(a.locator('#saveText')).to_contain_text('Ben is editing')
+            for route in held: route.continue_()
+            b.unroute('**/seat', gate)
+            b.wait_for_function('DATA.studio.locked===false')
+            expect(b.locator('#seatPill')).to_be_hidden()
+            expect(b.locator('#save')).to_have_text('Saved')
             a.click('#closeSave')
             expect(a.locator('#seatPill')).to_have_text('Ben is editing')
             if a.locator('#seatDialog').is_visible():
@@ -5902,6 +5915,15 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(fabrics()[:3], [{'fabric': 'boucle'}] * 3)
             choose('items-3')
             page.select_option('#pm-fabric', 'woven_linen')
+            choose('items-4')                               # a table: wood and stone too, while a sofa's cloth is only offered cloth
+            groups = lambda key: page.locator(f'#pm-{key} optgroup').evaluate_all('l=>l.map(g=>g.label)')
+            self.assertEqual(groups('oak'), ['Fabric', 'Wood', 'Stone'])
+            page.select_option('#pm-oak', 'walnut_veneer')
+            self.assertEqual(page.evaluate("(()=>{const m=makeModel(true),q=m.children.filter(c=>c.material?.userData.cloth&&c.material.map&&!c.material.normalMap);return [q.length,q.every(c=>c.geometry.attributes.uv)];})()"), [1, True])
+            page.select_option('#pm-oak', 'terrazzo')
+            page.select_option('#pm-oak', '')
+            choose('items-3')
+            self.assertEqual(groups('fabric'), ['Fabric'])
             choose('items-0', 'items-4')                    # not alike
             expect(page.locator('#pieceColours')).to_have_count(0)
             choose('items-1')
