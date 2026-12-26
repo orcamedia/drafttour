@@ -247,7 +247,7 @@ function outsideShapes(o,floors,ground){
   const bands=drop?[{z0:-drop,z1:0,rings:regionRound(building)}]:[];
   floors.slice(1).forEach((high,i)=>{const low=floors[i];bands.push({z0:low.y+low.ceil,z1:high.y,rings:regionRound(joinRegions([low.covered,high.shell]))});});
   return {name:String(name),drop,plot:regionRound(plot)[0][0],bounds:[pa,pb,pc,pd].map(Math.round),ground:{type:base,color:o.ground_color||rules.grounds[base][1],polys:regionRound(cutRegion(plot,[building,...wet,...areas.map(q=>q.shape)]))},
-    areas:laid,pools:[...pools.map(p=>p.data),...raised],roof,walls:o.walls?{kind:'paint',scale:1,rotation:0,...o.walls}:null,bands,steps,fence,plants,flowers:bedFlowers(bed),open:floors.map(f=>regionRound(f.outdoor)),grid,places,top:Math.max(...floors.map(f=>f.y+f.ceil))};
+    areas:laid,pools:[...pools.map(p=>p.data),...raised],roof,walls:o.walls?{kind:'paint',scale:1,rotation:0,...o.walls}:null,bands,steps,fence,plants,planting:o.planting||'simple',flowers:bedFlowers(bed),open:floors.map(f=>regionRound(f.outdoor)),grid,places,top:Math.max(...floors.map(f=>f.y+f.ceil))};
 }
 function edgePoint(ring,p){                                         // the nearest point of a ring
   let best=null, far=Infinity;
