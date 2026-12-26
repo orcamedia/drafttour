@@ -55,8 +55,9 @@ if (BAKED) { // read the light maps inside each surface only: at its edge the ma
 #ifdef USE_VLIGHT
 	irradiance += vLight;
 #endif
-	radiance *= min( 1.0, dot( irradiance, vec3( .1, .17, .05 ) ) );
+	radiance *= min( 1.0, dot( irradiance, vec3( .1, .17, .05 ) ) * ( ownRoom > 0.5 ? 3.0 : 1.0 ) ); // the room's own picture has its real brightness: only closed-in places, such as a sink, dim it
 #endif`; }
+const reflections = setupReflections({ T, rend, scene, baked: !!BAKED, on: location.hash !== '#studio' });
 const daylight = BAKED ? null : createDaylight(T,scene,M(X),M(Y),Math.max(...FL.map(f=>f.y+Math.max(M(f.P.ceil),...(f.P.rises||[]).flatMap(r=>r.slice(4)).map(M)))),Math.min(4096,textureLimit(rend)));
 rend.shadowMap.enabled = !!daylight;
 // Baked light never reached a face that stood against a wall, such as the back of a wardrobe. Low walls shows those faces above the wall, so it adds a little light from everywhere
@@ -77,9 +78,10 @@ const hsl = c => { const q = new T.Color(c).getHSL({}, T.SRGBColorSpace); return
 const planks = tex(2048, 1024, (g, w, h) => { const u = h / 8; for (let r = 0; r < 8; r++) { const L = w / 2, off = rnd() * L, two = [0, 1].map(() => [FH + rnd() * 4 - 2, Math.max(0, FS + rnd() * 7 - 3.5), FB + rnd() * 9 - 4.5]); for (let k = -1; k < 3; k++) { const q = (k + 2) % 2, x = off + k * L, keep = seed; seed = 1000 + r * 37 + q * 911; for (let i = 0; i < 5; i++) rnd(); const [a, b, c] = two[q]; g.fillStyle = `hsl(${a},${b}%,${c}%)`; g.fillRect(x, r * u, L + 1, u); grain(g, x, r * u, L, u, 46, '112,70,30'); grain(g, x, r * u, L, u, 14, '255,232,190'); g.fillStyle = 'rgba(60,36,14,.5)'; g.fillRect(x, r * u, 2, u); g.fillRect(x, r * u, L, 1.6); seed = keep; } } }, 3.2, 1.44);
 const tiles = tex(512, 512, (g, w, h) => { g.fillStyle = SC.MATS.tile.c; g.fillRect(0, 0, w, h); mottle(g, w, h, 120, .07); g.strokeStyle = 'rgba(80,78,74,.45)'; g.lineWidth = 3; g.strokeRect(0, 0, w, h); }, .6, .6);
 if (typeof PHOTOS !== 'undefined') addFinishPhotos(PHOTOS);
-const painted = {}, std = (o, light) => new T.MeshStandardMaterial({ roughness: .9, dithering: true, envMapIntensity: BAKED ? .4 : .55 * lighting.sky, ...o, ...(light ? { lightMap: light, lightMapIntensity: KL } : {}) });
+const told = m => { if (BAKED) m.onBeforeCompile = reflections.tell; return m; };
+const painted = {}, std = (o, light) => told(new T.MeshStandardMaterial({ roughness: .9, dithering: true, envMapIntensity: BAKED ? .4 : .55 * lighting.sky, ...o, ...(light ? { lightMap: light, lightMapIntensity: KL } : {}) }));
 const matOf = (n, flat) => { const d = now.SC.MATS[n]; if (d.cloth) { const m = std({ ...finishOptions(T, d.cloth, redraw), side: d.two ? T.DoubleSide : T.FrontSide }, flat && lm('atlas')); m.userData.cloth = d.cloth; return m; } const t = flat && d.t ? painted[n] ||= PAINT[d.t](d.c) : null; return std({ color: t ? 0xffffff : d.c, map: t, roughness: d.r ?? .95, metalness: BAKED ? (d.m || 0) * .5 : d.m || 0, side: d.two ? T.DoubleSide : T.FrontSide, ...(d.clear && { transparent: true, opacity: d.clear, depthWrite: false }) }, flat && lm('atlas')); };
-const lit = m => { if (!BAKED) return m; m.defines = { ...m.defines, USE_VLIGHT: '' }; m.onBeforeCompile = s => { s.vertexShader = 'attribute vec3 light;varying vec3 vLight;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nvLight=light*light*${KL.toFixed(4)};`); s.fragmentShader = 'varying vec3 vLight;\n' + s.fragmentShader; }; return m; };
+const lit = m => { if (!BAKED) return m; m.defines = { ...m.defines, USE_VLIGHT: '' }; m.onBeforeCompile = s => { reflections.tell(s); s.vertexShader = 'attribute vec3 light;varying vec3 vLight;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nvLight=light*light*${KL.toFixed(4)};`); s.fragmentShader = 'varying vec3 vLight;\n' + s.fragmentShader; }; return m; };
 
 // pictures of the models (things.js): one material for each piece, shared by every copy
 const pictures = new Map(), picture = (src, srgb) => { const key = (srgb ? 'colour ' : 'detail ') + src; if (pictures.has(key)) return pictures.get(key); const t = new T.Texture(); pictures.set(key, t); // models that share a picture also share its memory
@@ -333,7 +335,7 @@ if (!BAKED || BOTH) {
       const [puts] = await Promise.all([readLight(night ? NIGHT : LIGHT), ready]);
       if (wanted !== night) return; // the other button was pressed meanwhile
       for (const put of puts) put();
-      DOORS.light();
+      reflections.forget(); DOORS.light();
     }
     lighting = previewLighting(PLAN.lighting, night);
     scene.environmentIntensity = night ? .16 : 1;
@@ -413,7 +415,9 @@ const step = dt => { if (goal) { goal.t = Math.min(1, goal.t + dt / .9); const e
   }
 };
 const quality = setupQuality({ rend, daylight, select: $('quality'), redraw, most: Math.min(4096, textureLimit(rend)) });
-const draw = () => { follow = false; aim(); const own = mode === 'walk'; person.show(own || ok(me.x, me.d)); mirrors.draw(own, quality.state().mode === 'fast'); if (own && person.near()) person.show(false); rend.render(scene, cam); if (follow) dirty = true; };
+const around = r => { if (!r || r.out) return null; const p = (r.poly || r.rects.flatMap(q => [[q[0], q[1]], [q[2], q[3]]])), at = k => p.map(v => M(v[k])), [x0, x1, z0, z1] = [Math.min(...at(0)), Math.max(...at(0)), Math.min(...at(1)), Math.max(...at(1))], v = (x, y, z) => new T.Vector3(x, F.y + y, z);
+  return { id: F.i + '|' + ROOMS.indexOf(r), low: v(x0, 0, z0), high: v(x1, M(F.P.ceil), z1), eye: v((x0 + x1) / 2, Math.min(1.5, M(F.P.ceil) * .6), (z0 + z1) / 2) }; };
+const draw = () => { follow = false; aim(); const own = mode === 'walk'; reflections.draw(own ? around(roomAt(me.x, me.d)) : null, () => { mirrors.rest(); person.show(false); }); person.show(own || ok(me.x, me.d)); mirrors.draw(own, quality.state().mode === 'fast'); if (own && person.near()) person.show(false); rend.render(scene, cam); if (follow) dirty = true; };
 let last = 0; const frame = t => { const dt = Math.min(.05, (t - last) / 1000); last = t; if (rend.xr.isPresenting) { mirrors.rest(); person.show(false); requestAnimationFrame(frame); return; } step(dt); movePerson(dt); if (!dead && quality.frame(t, dirty)) { dirty = false; if (!still) SITE?.flow(dt); draw(); overlay(); } requestAnimationFrame(frame); };
 $('mOut').hidden = !OUT; me.yaw = face(...PLAN.start.look); if (!FL.some(f => f.P.items.some(i => i.added))) $('tSty').parentElement.hidden = true; if (!FL.some(f => f.P.dims.length)) $('tDim').parentElement.hidden = true;
 // ---------- virtual reality (vr.js)
@@ -434,7 +438,7 @@ window.__view = { $, esc, say, proj, below: (x, d) => { SITE.yard.updateMatrixWo
   night: () => lighting.night,
   roomPhoto: async i => { await ready; enter(ROOMS[i]); size(); const met = person.on(); person.use(false); draw(); person.use(met); return cv.toDataURL('image/jpeg', .88); },
   many: MANY, floor: () => F.i, mode: () => mode, setFloor, canvas: () => cv, size: () => [W, Hh], hit: hitAt,
-  stand: (x, d) => { setMode('walk'); [me.x, me.d] = near(x, d); say(''); redraw(); }, face: (x, d, pitch = 0) => { look = null; me.yaw = Math.atan2(me.x - x, me.d - d); me.pitch = pitch; redraw(); }, mirrors: () => mirrors.count(), person: () => person.state(), lookAt: (x, d) => { if (mode === 'walk') setMode('over'); tween({ ...V, y: F.y, x: M(x), z: M(d), span: Math.max(6, V.span * .7) }); } };
+  stand: (x, d) => { setMode('walk'); [me.x, me.d] = near(x, d); say(''); redraw(); }, face: (x, d, pitch = 0) => { look = null; me.yaw = Math.atan2(me.x - x, me.d - d); me.pitch = pitch; redraw(); }, mirrors: () => mirrors.count(), reflections: () => reflections.count(), person: () => person.state(), lookAt: (x, d) => { if (mode === 'walk') setMode('over'); tween({ ...V, y: F.y, x: M(x), z: M(d), span: Math.max(6, V.span * .7) }); } };
 window.__kit = { vr: vr.state, quality: quality.state, floors: FL.map(f => f.P.title), floor: () => F.i, eye: () => cam.position.y, height: () => F.y + M(me.h), setFloor, stairs: STAIRS.length, lifts: LIFTS.map(l => l.floors.map(f => f.i)),
   ride: (i, from, to) => { const l = LIFTS[i]; setMode('walk'); setFloor(from); [me.x, me.d] = near(...l.front); if (!callLift(l, FL[to])) return { floor: F.i, free: false }; let n = 0; do step(.05); while ((ride || path || todo.length) && ++n < 1200); return { floor: F.i, free: ok(me.x, me.d), out: !inLift(l, me.x, me.d) }; },
   climb: (i, up) => { const q = STAIRS[i]; setMode('walk'); setFloor((up ? q.lo : q.hi).i); [me.x, me.d] = near(...(up ? q.foot : q.head)); todo = [{ climb: q, dir: up ? 1 : -1 }]; let n = 0, ys = []; do { step(.05); ys.push(F.y + M(me.h)); } while ((climb || todo.length) && ++n < 2000); return { floor: F.i, free: ok(me.x, me.d), ys }; },
