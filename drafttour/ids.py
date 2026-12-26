@@ -15,10 +15,11 @@ VERSIONS = {
     2: 'ids for walls, doors and windows',
     3: 'ids for partitions, furniture and rooms',
     4: 'outside: the roof, the garden and pools',
-    5: 'dormers and windows in the roof, and pools on a floor',
+    5: 'ids for stairs, ceiling lights, floors and pools',
+    6: 'dormers and windows in the roof, and pools on a floor',
 }
 SCHEMA = max(VERSIONS)
-KINDS = ('walls', 'doors', 'windows', 'partitions', 'items', 'rooms')   # the lists whose entries can have an id
+KINDS = ('walls', 'doors', 'windows', 'partitions', 'items', 'rooms', 'stairs', 'fittings')   # the lists of a floor whose entries can have an id. The floors themselves and pools can too
 ID = re.compile(r'[a-z0-9][a-z0-9_-]{0,39}')
 
 
@@ -38,10 +39,20 @@ def wall(w):
     return w['at'] if isinstance(w, dict) and 'at' in w and 'path' not in w else w
 
 
+def lists(raw):
+    """Every list whose entries can have an id, as (kind, list, name of its floor)."""
+    floors, garden = raw.get('floors') if isinstance(raw.get('floors'), list) else None, raw.get('outside')
+    out = []
+    for f, level in enumerate([raw] if floors is None else floors):
+        if isinstance(level, dict): out += [(kind, level.get(kind), level.get('name') or f'floor {f + 1}' if floors else '') for kind in KINDS]
+    out += [('floors', floors, ''), ('pools', garden.get('pools') if isinstance(garden, dict) else None, '')]
+    return [q for q in out if isinstance(q[1], list)]
+
+
 def nameless(raw):
-    """One floor without the ids of its partitions, furniture and rooms: nothing that is built may depend on them."""
+    """One floor without the ids of all but its walls, doors and windows: nothing that is built may depend on them."""
     return {**raw, **{kind: [{k: v for k, v in o.items() if k != 'id'} if isinstance(o, dict) else o for o in raw[kind]]
-                      for kind in ('partitions', 'items', 'rooms') if isinstance(raw.get(kind), list)}}
+                      for kind in KINDS[3:] if isinstance(raw.get(kind), list)}}
 
 
 def named(raw):
@@ -51,7 +62,7 @@ def named(raw):
 
 def middle(kind, o):
     """The middle of the rectangle around an object, from its settings alone. drafttour/editor/comments.js works it out in the same way."""
-    if kind == 'rooms': points = o.get('shape') or [q[k:k + 2] for q in o['rects'] for k in (0, 2)]
+    if kind in ('rooms', 'pools') and 'at' not in o: points = o.get('shape') or [q[k:k + 2] for q in o['rects'] for k in (0, 2)]
     elif o.get('path'): points = o['path']
     else:
         at = o.get('line') or o['at']
@@ -64,22 +75,18 @@ def problems(raw):
     lower-case name. Two objects with the same id, on any floor, are an original and its copy, as when a line of the plan
     was copied by hand: the later one counts as having no id yet, which is also how Studio reads it."""
     wrong, copies, seen = [], [], {}
-    floors = raw.get('floors') if isinstance(raw.get('floors'), list) else [raw]
-    several = len(floors) > 1
-    for f, level in enumerate(floors):
-        if not isinstance(level, dict): continue
-        for kind in KINDS:
-            entries = level.get(kind)
-            for i, o in enumerate(entries if isinstance(entries, list) else []):
-                if not isinstance(o, dict) or 'id' not in o: continue
-                where = f'{kind[:-1]} {i + 1}' + (f' of {level.get("name") or f"floor {f + 1}"}' if several else '')
-                if not isinstance(o['id'], str) or not ID.fullmatch(o['id']):
-                    wrong.append(f'{where}: id must be 1 to 40 lower-case letters, digits, - or _, starting with a letter or a digit, got {o["id"]!r}')
-                elif o['id'] in seen:
-                    copies.append(f'{where} has the id of {seen[o["id"]]}, {o["id"]}, so it counts as a copy without an id of its own. '
-                                  'Studio gives it one when it saves the plan. In a plan written by hand, change the id or leave it out')
-                else:
-                    seen[o['id']] = where
+    several = isinstance(raw.get('floors'), list) and len(raw['floors']) > 1
+    for kind, entries, level in lists(raw):
+        for i, o in enumerate(entries):
+            if not isinstance(o, dict) or 'id' not in o: continue
+            where = f'{kind[:-1]} {i + 1}' + (f' of {level}' if level and several else '')
+            if not isinstance(o['id'], str) or not ID.fullmatch(o['id']):
+                wrong.append(f'{where}: id must be 1 to 40 lower-case letters, digits, - or _, starting with a letter or a digit, got {o["id"]!r}')
+            elif o['id'] in seen:
+                copies.append(f'{where} has the id of {seen[o["id"]]}, {o["id"]}, so it counts as a copy without an id of its own. '
+                              'Studio gives it one when it saves the plan. In a plan written by hand, change the id or leave it out')
+            else:
+                seen[o['id']] = where
     return wrong, copies
 
 
@@ -95,7 +102,9 @@ def plain(raw):
         return out
     out = level({k: v for k, v in raw.items() if k != 'schema'})
     if isinstance(raw.get('floors'), list):
-        out['floors'] = [level(f) if isinstance(f, dict) else f for f in raw['floors']]
+        out['floors'] = [level({k: v for k, v in f.items() if k != 'id'}) if isinstance(f, dict) else f for f in raw['floors']]
+    if isinstance(raw.get('outside'), dict) and isinstance(raw['outside'].get('pools'), list):
+        out['outside'] = {**raw['outside'], 'pools': [{k: v for k, v in p.items() if k != 'id'} if isinstance(p, dict) else p for p in raw['outside']['pools']]}
     if isinstance(raw.get('design_options'), dict):
         options = dict(raw['design_options'])
         if isinstance(options.get('alternatives'), list):

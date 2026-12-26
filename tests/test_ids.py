@@ -23,8 +23,18 @@ def named(raw):
         level['walls'] = [dict(w, id=f'wall-{f}-{i}') if isinstance(w, dict) else dict(at=w, id=f'wall-{f}-{i}') for i, w in enumerate(level['walls'])]
         for kind in ids.KINDS[1:]:
             for i, o in enumerate(level.get(kind) or []): o['id'] = f'{kind[:-1]}-{f}-{i}'
+        if 'floors' in out: level['id'] = f'floor-{f}'
+    for i, o in enumerate((out.get('outside') or {}).get('pools') or []): o['id'] = f'pool-{i}'
     out['schema'] = ids.SCHEMA
     return out
+
+
+def house():
+    """Two floors with stairs, lights of their own and two pools."""
+    raw = yaml.safe_load((ROOT / 'projects/reef-house/plan.yaml').read_text(encoding='utf-8'))
+    raw['floors'][0]['fittings'] = [dict(type='downlight', at=[4000, 5000]), dict(type='floating', line=[3000, 4500, 5000, 4500]), dict(type='pendant', at=[5000, 5000], switch='a')]
+    raw['outside'] = dict(plot=[-4000, -4000, 26000, 20000], pools=[dict(at=[15000, 2000, 21000, 6000], form='oval'), dict(at=[15000, 9000, 18000, 12000], edge=0)])
+    return raw
 
 
 class Ids(unittest.TestCase):
@@ -41,7 +51,7 @@ class Ids(unittest.TestCase):
 
     def test_the_same_plan_and_the_same_tour(self):
         """Ids change nothing in what is built: not the walls, and not one byte of the tour."""
-        for name in ('projects/_starter/plan.yaml', 'projects/reef-house/plan.yaml', 'examples/curved-wall.yaml', 'examples/tv-wall.yaml', 'examples/wall-cabinets.yaml'):   # one floor, two, a wall with a path, and furniture made to measure
+        for name in ('projects/_starter/plan.yaml', 'projects/reef-house/plan.yaml', 'examples/curved-wall.yaml', 'examples/tv-wall.yaml', 'examples/wall-cabinets.yaml', 'examples/ceiling-lights.yaml', 'examples/garden-house.yaml'):   # one floor, two, a wall with a path, and furniture made to measure, lights, a pool
             with self.subTest(plan=name), tempfile.TemporaryDirectory() as folder:
                 source = ROOT / name
                 was, now = self.plan(source=source, ided=False), self.plan(source=source)
@@ -90,6 +100,46 @@ class Ids(unittest.TestCase):
         self.plan(lambda raw: raw['doors'][0].update(id='d' * 40))
         self.wrong(lambda raw: raw['items'][1].update(id='My sofa'), 'item 2: id must be 1 to 40 lower-case letters')
         self.wrong(lambda raw: raw.update(columns=[dict(at=[3000, 3000, 3300, 3300], id='post')]), 'column')     # the other kinds have none so far
+
+    def test_stairs_lights_floors_and_pools(self):
+        """They have ids too, which change nothing that is built."""
+        def parse(raw): return model.parse(raw, ROOT / 'projects/reef-house/plan.yaml')
+        raw = house(); own = named(raw)
+        self.assertEqual([own['floors'][1]['id'], own['floors'][0]['stairs'][0]['id'], own['floors'][0]['fittings'][2]['id'], own['outside']['pools'][1]['id']], ['floor-1', 'stair-0-0', 'fitting-0-2', 'pool-1'])
+        self.assertEqual(ids.plain(own), raw)
+        was, now = parse(raw), parse(own)
+        self.assertEqual(now.warnings, was.warnings)
+        with tempfile.TemporaryDirectory() as folder:
+            pages = [Path(folder) / name for name in ('was.html', 'now.html')]
+            for m, page in zip((was, now), pages): web.write(m, page)
+            self.assertEqual(pages[0].read_bytes(), pages[1].read_bytes())
+        for change, words in ((lambda r: r['floors'][1].update(id='Up stairs'), 'floor 2: id must be'), (lambda r: r['floors'][0]['stairs'][0].update(id=3), 'stair 1 of'), (lambda r: r['floors'][0]['fittings'][1].update(id=''), 'fitting 2 of'),
+                              (lambda r: r['outside']['pools'][0].update(id='a b'), 'pool 1: id must be'), (lambda r: r['outside'].update(id='garden'), 'unknown setting "id"'), (lambda r: r.update(id='house'), 'write id inside each floor')):
+            bad = named(raw); change(bad)
+            with self.subTest(words), self.assertRaisesRegex(model.PlanError, words): parse(bad)
+        twice = named(raw); twice['outside']['pools'][1]['id'] = 'floor-1'; twice['floors'][0]['fittings'][0]['id'] = 'stair-0-0'
+        said = [w for w in parse(twice).warnings if 'id of' in w]
+        self.assertEqual(len(said), 2, said)
+        self.assertIn('has the id of stair 1 of', said[0]); self.assertIn('pool 2 has the id of floor 2, floor-1', said[1])
+
+        # what a client can point at
+        there = web.things(now)['things']; got = {t['id']: t for f in there for t in f}
+        self.assertEqual([got[n]['name'] for n in ('fitting-0-0', 'fitting-0-1', 'fitting-0-2')], ['downlight', 'floating light', 'pendant light'])
+        self.assertEqual(got['pool-0']['at'], [18000, 4000]); self.assertEqual((got['pool-0']['edge'], got['pool-1']['edge']), (300, 0)); self.assertNotIn('floor-0', got)
+        self.assertLess(got['fitting-0-1']['z0'], now.floors[0].ceiling - 500); self.assertGreater(got['fitting-0-0']['z1'], now.floors[0].ceiling)
+        self.assertEqual({t['id'] for f in there for t in f if t['kind'] == 'pools'}, {t['id'] for t in there[0] if t['kind'] == 'pools'})
+
+    @unittest.skipUnless(shutil.which('node'), 'Node is needed to exercise the editor scripts')
+    def test_stairs_lights_floors_and_pools_in_the_editor(self):
+        with tempfile.TemporaryDirectory() as folder:
+            plan, page = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            raw = house(); plan.write_text(yaml.safe_dump(raw, sort_keys=False), encoding='utf-8')
+            editor.write(model.load(plan), page)
+            out = json.loads(subprocess.check_output(['node', ROOT / 'tests/editor.cjs', page, 'ids_rest'], text=True, encoding='utf-8', timeout=60))
+            saved = yaml.safe_load(out['opened'])
+            self.assertEqual([[f['id'] for f in saved['floors']], [p['id'] for p in saved['outside']['pools']]], [out['first'][0], out['first'][3]])
+            self.assertEqual(ids.plain(saved), raw)
+            model.parse(saved, plan)
 
     def test_a_copied_line(self):
         """Two with the same id are an original and its copy. The plan builds, and says which one has no id of its own."""
@@ -140,7 +190,7 @@ class Ids(unittest.TestCase):
             editor.write(model.load(STARTER), page)
             out = json.loads(subprocess.check_output(['node', ROOT / 'tests/editor.cjs', page, 'ids'], text=True, encoding='utf-8', timeout=60))
             saved = yaml.safe_load(out['opened'])
-            self.assertEqual([o['id'] for kind in ids.KINDS for o in saved[kind]], out['ids'])
+            self.assertEqual([o['id'] for kind in ids.KINDS for o in saved.get(kind) or []], out['ids'])
             self.assertEqual(saved['schema'], ids.SCHEMA)
             self.assertEqual(ids.plain(saved), yaml.safe_load(STARTER.read_text(encoding='utf-8')))
             self.assertEqual(model.parse(copy.deepcopy(saved), STARTER).warnings, model.load(STARTER).warnings)
@@ -150,7 +200,7 @@ class Ids(unittest.TestCase):
             again = Path(folder) / 'plan.yaml'
             again.write_text(out['opened'], encoding='utf-8')
             editor.write(model.load(again), page)
-            script = "(()=>JSON.stringify({ids:ID_KINDS.flatMap(kind=>plan[kind].map(o=>o.id)),unsaved:window.unsavedWork(),text:yaml()}))()"
+            script = "(()=>JSON.stringify({ids:ID_KINDS.flatMap(kind=>(plan[kind]||[]).map(o=>o.id)),unsaved:window.unsavedWork(),text:yaml()}))()"
             (Path(folder) / 'again.js').write_text(script, encoding='utf-8')
             shutil.copy(ROOT / 'tests/editor.cjs', Path(folder) / 'editor.cjs')
             reopened = json.loads(subprocess.check_output(['node', Path(folder) / 'editor.cjs', page, 'again'], text=True, encoding='utf-8', timeout=60))

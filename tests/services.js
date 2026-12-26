@@ -4,6 +4,7 @@
   const tap=(x,y)=>drawing.onpointerdown(evt(x,y));
   $('snap').value='10';
   const initial=yaml(), auto=M.fittings.length;
+  const bare=({id,...o})=>{assert.match(id,/^fitting-/);return o;};  // a light without its id, which is another each time
   $('layer-services').click();
   assert.equal(yaml(),initial);
   tool('outlet');tap(504,600);
@@ -68,13 +69,13 @@
   assert.equal(tourData().floors[0].fittings.at(-1).drop,60);
   $('serviceGroup').value='Electrical';$('serviceGroup').onchange();
   tool('tray');tap(1000,3200);tap(1000,4400);
-  assert.deepEqual(current().obj,{type:'tray',line:[1000,3200,1000,4400],width:300,drop:250});
+  assert.deepEqual(bare(current().obj),{type:'tray',line:[1000,3200,1000,4400],width:300,drop:250});
   assert.equal(entries().length,3);
   // a beam, in a group of its own
   $('serviceGroup').value='Structure';$('serviceGroup').onchange();
   assert.ok($('serviceButtons').innerHTML.includes('data-tool="beam"')&&!$('serviceButtons').innerHTML.includes('data-tool="duct"'));
   tool('beam');tap(1000,3600);tap(3000,3650);
-  assert.deepEqual(current().obj,{type:'beam',line:[1000,3600,3000,3600],width:200,drop:0});
+  assert.deepEqual(bare(current().obj),{type:'beam',line:[1000,3600,3000,3600],width:200,drop:0});
   $('svcDepth').value='300';$('svcDepth').valueAsNumber=300;$('svcDepth').onchange();
   assert.equal(current().obj.depth,300);
   assert.equal(entries().length,1);
@@ -100,7 +101,7 @@
   tool('led_ceiling');tap(200,3400);tap(900,4100);
   assert.ok(serviceTool);                                   // too small for a border around a raised middle
   tap(3800,5600);
-  assert.deepEqual(current().obj,{type:'led_ceiling',at:[200,3400,3800,5600],width:500,drop:150,form:'border'});
+  assert.deepEqual(bare(current().obj),{type:'led_ceiling',at:[200,3400,3800,5600],width:500,drop:150,form:'border'});
   assert.ok(drawing.innerHTML.includes('x="700" y="3900" width="2600" height="1200"'));
   put('Width',1200);assert.equal(current().obj.width,500);  // no middle would be left
   put('Width',600);put('Drop',200);put('Tone','cool');
@@ -110,11 +111,11 @@
   assert.deepEqual(hangFittings().slice(1).map(q=>q.top??M.ceil),[M.ceil-200,M.ceil]);
   plan.fittings=[...JSON.parse(keep),led];
   put('Form','panel');
-  assert.deepEqual(current().obj,{type:'led_ceiling',at:[200,3400,3800,5600],drop:200,form:'panel',tone:'cool'});
+  assert.deepEqual(bare(current().obj),{type:'led_ceiling',at:[200,3400,3800,5600],drop:200,form:'panel',tone:'cool'});
   put('Form','border');assert.equal(current().obj.width,500);
   $('remove').click();
   tool('floating');tap(1000,4400);tap(3000,4500);
-  assert.deepEqual(current().obj,{type:'floating',line:[1000,4400,3000,4400],width:200,drop:400,depth:100});
+  assert.deepEqual(bare(current().obj),{type:'floating',line:[1000,4400,3000,4400],width:200,drop:400,depth:100});
   put('Shine','both');put('Depth',60);put('Depth',5);
   assert.deepEqual([current().obj.shine,current().obj.depth],['both',60]);
   $('remove').click();
