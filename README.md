@@ -765,10 +765,17 @@ draft: compare the two before using it.** Whatever could not be worked out is pr
 
 - With an AI agent, the [import skill](.agents/skills/drafttour-import/SKILL.md) tells it how to compare the draft with the drawing,
   correct it, or remake a plan that cannot be imported.
-- It goes by layer and block names (English, and some German, French and Spanish). If it finds no walls, it lists the
-  layers. Then say which is which: `--layer "XYZ=wall" --layer "ABC=door"`.
+- It goes by layer and block names (English, and some German, French, Spanish, Italian, Dutch and Portuguese). If it finds no walls, it lists the
+  layers. Then say which is which: `--layer "XYZ=wall" --layer "ABC=door"`. In a drawing with everything on one layer it tells walls, doors
+  and windows apart by their shape. Furniture on that layer can then be taken for walls.
 - Walls are read from pairs of parallel lines (lines between the two, such as brick and insulation, belong to the wall), doors from their swing arcs, sliding doors from panels drawn beside, in or
   along an opening (check these), windows from anything on a window layer.
+- Swings can be drawn as short lines, and doors half open or wide open. A door drawn as a
+  leaf without a swing is read as a swinging door and mentioned, so check it.
+- In a drawing without a window layer, lines along the middle of a wall or an opening are read as a window. Check these. Where the wall itself is
+  drawn in layers, such as brick and insulation, windows on the wall layer are not found.
+- A wall that runs around the building at a distance and has no windows, such as a garden wall, is left out.
+- A room name can stand on two lines, with a number above it or an area below it.
 - Room numbers in the drawing are kept. In an open space, rooms end at partitions, and a gap up to 1.1 m counts as a doorway. Where there are
   none, the space is cut between the room names, so check where each one ends.
 - A partition drawn without an opening closes the room off. Add a gap or a door, or the tour cannot walk in.

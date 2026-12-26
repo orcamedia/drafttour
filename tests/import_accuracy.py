@@ -141,6 +141,9 @@ HABITS = {
     'door swings as short lines': dict(doors='pieces'),
     'doors half open': dict(doors='half'),
     'doors without a swing': dict(doors='leaf'),
+    'doors open further than square': dict(doors='wide open'),
+    'doors without a swing, with a thick leaf and a frame': dict(doors='thick leaf', frame=50),
+    'door swings as short lines, on the wall layer': dict(doors='pieces', extra=('doors on walls',)),
     'doors on the wall layer': dict(extra=('doors on walls',)),
     'a line across at each door': dict(extra=('threshold',)),
     # windows
@@ -150,6 +153,11 @@ HABITS = {
     'windows with a sill outside': dict(windows='sill'),
     'windows with posts': dict(windows='posts'),
     'windows on the wall layer': dict(extra=('windows on walls',)),
+    'windows on the wall layer, with a sill': dict(windows='sill', extra=('windows on walls',)),
+    'windows on the wall layer, as two lines': dict(windows='two lines', extra=('windows on walls',)),
+    'windows on the wall layer, as one line': dict(windows='one line', extra=('windows on walls',)),
+    'windows on the wall layer, walls in layers': dict(walls='outline layers', extra=('windows on walls',)),
+    'windows on the wall layer, with posts': dict(windows='posts', extra=('windows on walls',)),
     # names
     'names from the left': dict(names='left'),
     'names as mtext, with the area below': dict(names='mtext'),
@@ -186,6 +194,9 @@ HABITS = {
     'whole sheet, from Revit': dict(walls='separate', doors='leaf and frame', frame=50, windows='posts', names='tag', extra=('door blocks', 'window blocks', 'grid', 'title', 'furniture', 'threshold')),
     'whole sheet, from ArchiCAD': dict(layers='german', walls='outline solid layers', windows='sill', names='mtext', units='m', says=6, extra=('dims', 'furniture', 'tiles', 'title')),
     'whole sheet, a survey': dict(layers='plain', walls='outline open sloppy', windows='one line', names='left', says=0, turn=17, extra=('dims', 'furniture 0')),
+    'whole sheet, on one layer': dict(layers='one', names='two lines', doors='half', extra=('dims', 'furniture')),
+    'whole sheet, by hand': dict(layers='italian', walls='outline sloppy', doors='pieces', windows='two lines', names='two lines', units='cm', says=0, extra=('dims', 'site', 'furniture')),
+    'whole sheet, a permit drawing': dict(layers='dutch', walls='outline solid', doors='thick leaf', frame=50, windows='posts', names='mtext number', extra=('site', 'title', 'dims', 'windows on walls')),
     # PDF
     'PDF, a colour for each layer': dict(pdf=True),
     'PDF with CAD layers': dict(pdf=True, ocg=True),
@@ -312,9 +323,10 @@ def draw(name, b, how):
             shut, far = at(hinge, (r, w)), at(hinge, (r, side))
             style = how['doors']
             if style == 'half': far = at(hinge, (r * .7071, side), (r * .7071, w))
-            if style == 'leaf and frame': d.line(kind, hinge, far, at(far, (40, w)), at(hinge, (40, w)), close=True)
+            if style == 'wide open': far = at(hinge, (r * .866, side), (-r * .5, w))
+            if style in ('leaf and frame', 'thick leaf'): d.line(kind, hinge, far, at(far, (40, w)), at(hinge, (40, w)), close=True)
             else: d.line(kind, hinge, far)
-            if style in ('line and arc', 'leaf and frame', 'half'): d.arc(kind, hinge, shut, far)
+            if style in ('line and arc', 'leaf and frame', 'half', 'wide open'): d.arc(kind, hinge, shut, far)
             elif style == 'bulge': d.things.append(('bulge', kind, hinge, shut, far))
             elif style == 'pieces': d.line(kind, *(at(hinge, (r * math.cos(k * math.pi / 24), w), (r * math.sin(k * math.pi / 24), side)) for k in range(13)))
         if d is not s: s.block('other' if 'nameless' in extra else kind, None if 'nameless' in extra else f'Door {round(n)}', d)

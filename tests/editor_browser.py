@@ -2509,9 +2509,11 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#summary')).to_contain_text('Reading every layer')
             expect(page.locator('#importNow')).to_be_enabled(timeout=20000)
             expect(doors).to_have_value('ignore')
-            self.assertFalse(page.evaluate("(pendingFile.whole.doc.doors||[]).some(d=>!d.slide&&!d.fold)"))
+            leaves = "JSON.stringify(pendingFile.whole).includes('drawn as a leaf without a swing')"
+            self.assertTrue(page.evaluate(leaves))         # without the swings the doors are read from their leaves
             doors.select_option('door')
             page.wait_for_function('pendingFile.whole.doc?.doors?.length>2')
+            self.assertFalse(page.evaluate(leaves))
             page.select_option('#cadMode', 'one')
             expect(page.locator('#cadLayer')).to_be_visible()
             expect(page.locator('#summary')).not_to_contain_text('windows')
