@@ -1552,6 +1552,88 @@ class EditorBrowser(unittest.TestCase):
                     page.close()
             browser.close()
 
+    def test_save_as_and_other_places(self):
+        """A copy under another name, a project as one file and back, and a project that stays in another folder."""
+        import test_project_files
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder).resolve()
+            projects, other = base / 'projects', base / 'client' / 'villa'
+            for home in (projects / 'flat', other):
+                home.mkdir(parents=True)
+                (home / 'plan.yaml').write_text(test_project_files.PLAN.replace('Beach flat', 'Beach flat' if home.name == 'flat' else 'Villa'), encoding='utf-8')
+            server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            server.desk = studio.Desk(projects, None)
+            server.host = f'127.0.0.1:{server.server_port}'
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            browser = launch(runtime)
+            page, errors = browser.new_page(), []
+            page.set_default_timeout(30000)
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            home = f'http://{server.host}/'
+            sun = lambda name: yaml.safe_load((projects / name / 'plan.yaml').read_text(encoding='utf-8')).get('sun')
+
+            page.goto(home + 'p/flat/')                                    # the change goes into the copy, not into the project
+            page.evaluate("$('autosave').checked=false;$('autosave').onchange()")
+            page.evaluate("edit(()=>{all.sun=[1,2,3];})")
+            page.keyboard.press('ControlOrMeta+Shift+S')
+            expect(page.locator('#saveHeading')).to_have_text('Save as')
+            expect(page.locator('#saveName')).to_have_value('Beach flat copy')
+            with page.expect_download() as download:
+                page.click('#saveFile')
+            self.assertEqual(download.value.suggested_filename, 'Beach flat.drafttour')
+            kept = base / 'Beach flat.drafttour'
+            download.value.save_as(kept)
+            expect(page.locator('#saveDialog')).to_be_hidden()
+            page.click('#saveAs')
+            page.fill('#saveName', 'Beach flat B')
+            page.click('#saveGo')
+            page.wait_for_url('**/p/beach-flat-b/')                        # and it does not ask about unsaved changes
+            self.assertEqual((sun('flat'), sun('beach-flat-b')), (None, [1, 2, 3]))
+            page.click('#buildFiles'); expect(page.locator('#buildStatus')).to_contain_text('files are ready', timeout=60000)
+            expect(page.locator('#saveFile')).to_be_hidden()               # only where it is offered
+
+            page.goto(home)
+            card = lambda name: page.locator(f'[data-project="{name}"]')
+            card('flat').get_by_role('button', name='Make a copy').click()
+            page.fill('#copyName', 'Third'); page.click('#copyGo')
+            page.wait_for_url('**/p/third/')
+            page.goto(home)
+            with page.expect_download() as download:
+                card('flat').get_by_role('button', name='Save as file').click()
+            self.assertEqual(download.value.suggested_filename, 'Beach flat.drafttour')
+            page.set_input_files('#projectFile', kept)
+            page.wait_for_url('**/p/beach-flat/')
+            self.assertEqual(sun('beach-flat'), [1, 2, 3])
+            page.goto(home)
+            page.set_input_files('#projectFile', files=[dict(name='bad.drafttour', mimeType='application/zip', buffer=b'no')])
+            expect(page.locator('#openStatus')).to_contain_text('It is damaged')
+
+            with patch('drafttour.chooser.folder', return_value=''):       # closed with Cancel
+                page.click('#openFolder')
+                expect(page.locator('#openStatus')).to_be_empty()
+                expect(page.locator('#openPath')).to_be_hidden()
+            with patch('drafttour.chooser.folder', return_value=str(other)):
+                page.click('#openFolder')
+                page.wait_for_url('**/p/villa/')
+            page.evaluate("edit(()=>{all.sun=[3,2,1];})")
+            page.click('#save') if page.locator('#save').is_enabled() else None
+            expect(page.locator('#save')).to_have_text('Saved')
+            self.assertEqual(yaml.safe_load((other / 'plan.yaml').read_text(encoding='utf-8'))['sun'], [3, 2, 1])
+            page.goto(home)
+            expect(card('villa')).to_contain_text('client')
+            card('villa').get_by_role('button', name='Take off this list').click()
+            expect(card('villa')).to_have_count(0)
+            self.assertTrue((other / 'plan.yaml').is_file())
+            with patch('drafttour.chooser.folder', side_effect=studio.chooser.NoWindow('No window here.')):
+                page.click('#openFolder')
+                page.fill('#path', f'"{other}"')
+            page.click('#openPath button')
+            page.wait_for_url('**/p/villa/')
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_materials(self):
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:

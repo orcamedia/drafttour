@@ -1,4 +1,5 @@
 """Where projects are kept: outside the program, so that updating or replacing it cannot touch them."""
+import json
 import os
 import shutil
 import tempfile
@@ -36,6 +37,7 @@ class Shelf:
         self.own, self.shared = Path(own), shared and Path(shared)
         self.firm = Path(firm) if firm else self.own / '.firm'     # the firm profile, see firm.py
         self.library = Path(library) if library else self.own / '.library'   # the studio's own models, see collection.py
+        self.elsewhere = True                              # whether projects in other folders of this computer are listed too. Not on a team's server
 
     @classmethod
     def usual(cls):
@@ -55,7 +57,46 @@ class Shelf:
 
     def find(self, name):
         """The folder of a project, the person's own first, or None."""
-        return next((root / name for root in self.roots() if (root / name / 'plan.yaml').is_file()), None)
+        return next((folder for folder in [*(root / name for root in self.roots()), *filter(None, [self.links().get(name)])] if (folder / 'plan.yaml').is_file()), None)
+
+    def links(self):
+        """Projects that were opened from other folders and stay there: {the name Studio uses for it: its folder}."""
+        out = {}
+        try:
+            kept = json.loads((self.own / '.opened.json').read_text(encoding='utf-8')) if self.elsewhere else []
+        except (OSError, ValueError):
+            return out
+        for path in kept if isinstance(kept, list) else []:
+            if isinstance(path, str) and Path(path).is_absolute() and Path(path).name:
+                base = Path(path).name.lstrip('.') or 'project'
+                name, n = base, 2
+                while name in out or any(os.path.lexists(root / name) for root in self.roots()):
+                    name, n = f'{base}-{n}', n + 1
+                out[name] = Path(path)
+        return out
+
+    def link(self, folder):
+        """List a project that is in another folder. Returns the name Studio uses for it."""
+        folder = Path(folder).expanduser()
+        if not folder.is_absolute() or not (folder / 'plan.yaml').is_file():
+            inside = folder.is_absolute() and folder.is_dir() and any(folder.glob('*/plan.yaml'))
+            raise ValueError('There are several projects in this folder. Choose the folder of one of them.' if inside else 'There is no DraftTour project in this folder. Choose the folder that has plan.yaml in it.')
+        folder = folder.resolve()
+        for root in self.roots():
+            if folder.parent == root.resolve():
+                return folder.name                         # it is listed anyway
+        links = self.links()
+        if folder not in links.values():
+            self.keep([*links.values(), folder])
+        return next(name for name, path in self.links().items() if path == folder)
+
+    def unlink(self, name):
+        """Take it off the list. The project stays where it is."""
+        self.keep([path for key, path in self.links().items() if key != name])
+
+    def keep(self, paths):
+        self.own.mkdir(parents=True, exist_ok=True)
+        workspace.put(self.own / '.opened.json', json.dumps([str(p) for p in paths], ensure_ascii=False, indent=1).encode())
 
     def rows(self):
         out, seen = [], set()
@@ -63,6 +104,7 @@ class Shelf:
             rows = [r for r in workspace.projects(root) if r['folder'] not in seen]
             seen |= {r['folder'] for r in rows}
             out += rows
+        out += [workspace.row(folder) | dict(folder=name, at=str(folder), gone=not (folder / 'plan.yaml').is_file()) for name, folder in self.links().items()]
         return sorted(out, key=lambda r: -r['changed'])
 
     def left(self):
@@ -72,7 +114,7 @@ class Shelf:
         return sorted(f.parent for f in self.shared.glob('*/plan.yaml') if not workspace.is_example(f.parent) and not f.parent.is_symlink())
 
     def taken(self, name):
-        return any(os.path.lexists(root / name) for root in self.roots())
+        return any(os.path.lexists(root / name) for root in self.roots()) or name in self.links()
 
     def create(self, name, *draft):
         return workspace.create(self.own, name, *draft, taken=self.taken)
