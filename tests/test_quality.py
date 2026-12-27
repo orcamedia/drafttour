@@ -99,7 +99,8 @@ class Quality(unittest.TestCase):
 
     def test_auto_at_the_limit_of_a_phone(self):
         """A phone that saves its battery draws 24 pictures a second, however small they are. Auto tries fewer pixels, and keeps the fewest only if they help."""
-        clock = """gap => { const real = window.requestAnimationFrame; let t = performance.now(), was = 0; window.requestAnimationFrame = f => real(now => { if (now !== was) { was = now; t += gap(__kit.quality().level); } f(t); }); }"""
+        # The made-up clock goes on from the first picture after the change: one that was already on its way can come seconds later, and time would run back
+        clock = """gap => { const real = window.requestAnimationFrame; let t = 0, was = 0; window.requestAnimationFrame = f => real(now => { if (now !== was) { was = now; t = t ? t + gap(__kit.quality().level) : now; } f(t); }); }"""
         for gap, says in (('() => 41.7', (1, True)), ('level => level ? 25 : 41.7', (1, False))):
             with self.subTest(gap), self.opened() as g:
                 self.visit(g, 'live.html')
@@ -116,7 +117,7 @@ class Quality(unittest.TestCase):
     @unittest.skipIf(sys.platform == 'win32', 'starts as a quick device, which GitHub’s Windows computers are not')
     def test_a_phone_that_saves_its_battery(self):
         """The browser calls the page 30 times a second, also while nothing moves. A page that is late now and then is not held back."""
-        slow = "gap => { const real = window.requestAnimationFrame; let t = performance.now(), was = 0; window.requestAnimationFrame = f => real(now => { if (now !== was) { was = now; t += gap(); } f(t); }); }"
+        slow = "gap => { const real = window.requestAnimationFrame; let t = 0, was = 0; window.requestAnimationFrame = f => real(now => { if (now !== was) { was = now; t = t ? t + gap() : now; } f(t); }); }"
         with self.opened() as g:
             self.visit(g, 'live.html'); g.click('#mWalk'); g.wait_for_timeout(1500)
             self.assertFalse(self.state(g)['saving'])
