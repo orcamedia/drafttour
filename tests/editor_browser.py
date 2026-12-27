@@ -1521,6 +1521,21 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(page.evaluate(read), ['ltr', *english[1:]])
             self.assertEqual(page.evaluate('document.documentElement.scrollWidth-innerWidth'), 0)
 
+    def test_the_names_of_rooms_stay_on_a_phone_in_every_language(self):
+        """A name is as wide as its script makes it. It is neither cut off at the edge nor on top of another one."""
+        plan = model.load(Path(__file__).resolve().parents[1] / 'projects/lagoon-apartment/plan.yaml')
+        with self.tour_of(plan) as page:
+            page.set_viewport_size(dict(width=390, height=820)); page.wait_for_timeout(500)
+            for code in ('en', *languages.CODES):
+                page.select_option('#language', code); page.wait_for_timeout(150)
+                boxes = page.evaluate("[...document.querySelectorAll('.pin')].filter(e=>!e.hidden).map(e=>{const q=e.getBoundingClientRect();return [e.textContent,q.left,q.right,q.top,q.bottom]})")
+                self.assertGreater(len(boxes), 5, code)
+                for i, (name, left, right, top, bottom) in enumerate(boxes):
+                    self.assertGreaterEqual(left, 0, (code, name)); self.assertLessEqual(right, 390, (code, name))
+                    for other, a, b, c, d in boxes[:i]:
+                        self.assertFalse(left < b - 1 and right > a + 1 and top < d - 1 and bottom > c + 1, (code, name, other))
+                self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), 390, code)
+
     def test_the_packet_in_other_languages(self):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             file = Path(folder) / 'packet.html'

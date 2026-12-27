@@ -20,6 +20,8 @@ def words(*parts):
 
 
 def script(*parts):
-    """viewer/languages.js with the words in it."""
-    table = json.dumps(words(*parts), ensure_ascii=False, separators=(',', ':')).replace('<', r'\u003c')
+    """viewer/languages.js with the words in it: the English texts once, and a list of the same length for each language."""
+    said = words(*parts)
+    texts = list(dict.fromkeys(t for one in said.values() for t in one))
+    table = json.dumps(dict(texts=texts, **{code: [one.get(t, '') for t in texts] for code, one in said.items()}), ensure_ascii=False, separators=(',', ':')).replace('<', r'\u003c')
     return (VIEWER / 'languages.js').read_text(encoding='utf-8').replace('/* words */{}', table, 1)

@@ -2558,10 +2558,15 @@ The Mac app shows Studio with Safari's engine, so run the same suite in it too:
 
 ## Languages of the tour
 
-The tour, the 360° tour and the client packet speak Arabic, Chinese (simplified), Dhivehi, English, French, German, Italian, Russian and
-Spanish. The visitor chooses with the globe, and the page keeps the choice. A page opens in English until someone chooses. To send a link that
-opens in another language, put the code after the address: `tour.html#lang=dv`. The codes are `ar`, `zh`, `dv`, `en`, `fr`, `de`, `it`, `ru`
-and `es`. In Arabic and Dhivehi the page reads from right to left.
+The tour, the 360° tour and the client packet speak 41 languages. The visitor chooses with the globe, and the page keeps the choice. A page opens in English until someone chooses. To send a link that
+opens in another language, put its code after the address: `tour.html#lang=dv`. In Arabic, Dhivehi, Pashto, Persian and Urdu the page reads from right to left.
+
+| | |
+|---|---|
+| South Asia | Bengali `bn`, Dhivehi `dv`, Gujarati `gu`, Hindi `hi`, Kannada `kn`, Malayalam `ml`, Marathi `mr`, Odia `or`, Pashto `ps`, Punjabi `pa`, Sinhala `si`, Tamil `ta`, Telugu `te`, Urdu `ur` |
+| South-East and East Asia | Burmese `my`, Chinese (simplified) `zh`, Chinese (traditional) `zh-Hant`, Indonesian `id`, Japanese `ja`, Javanese `jv`, Korean `ko`, Malay `ms`, Tagalog `tl`, Thai `th`, Vietnamese `vi` |
+| Europe and the Middle East | Arabic `ar`, English `en`, French `fr`, German `de`, Italian `it`, Persian `fa`, Polish `pl`, Portuguese (Brazil) `pt`, Russian `ru`, Spanish `es`, Turkish `tr`, Ukrainian `uk` |
+| Africa | Amharic `am`, Hausa `ha`, Swahili `sw`, Yoruba `yo` |
 
 Usual names of rooms and floors are translated too, such as Living room or Bedroom 2. Other names, the project's name, your own notes and the
 names of furniture stay as you wrote them. The printed drawings, the sales plan and Studio itself are in English for now.

@@ -218,7 +218,7 @@ function decide(decision){
   const name=$('name').value.trim();
   if(!name)return problem('Enter your name to sign off.','name');
   if(decision==='changes'&&!feedback.comments.length)return problem('Add a comment describing the change.','message');
-  feedback.sign={name,decision,date:new Date().toLocaleDateString(SPEECH.now()==='en'?undefined:[SPEECH.now(),'en'],{dateStyle:'long'})};
+  feedback.sign={name,decision,date:new Date().toLocaleDateString(SPEECH.now()==='en'?undefined:[SPEECH.now()+'-u-nu-latn','en'],{dateStyle:'long'})};
   changed();
 }
 $('approve').onclick=()=>decide('approved');

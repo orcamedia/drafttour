@@ -74,7 +74,7 @@ def wanted():
 
 class LanguageTests(unittest.TestCase):
     def test_every_text_has_a_translation(self):
-        self.assertEqual(languages.CODES, ['ar', 'de', 'dv', 'es', 'fr', 'it', 'ru', 'zh'])
+        self.assertEqual(languages.CODES, sorted('am ar bn de dv es fa fr gu ha hi id it ja jv kn ko ml mr ms my or pa pl ps pt ru sw ta te th tl tr uk ur vi yo zh zh-Hant si'.split()))
         names = set(languages.read('de')['names'])
         for part, texts in wanted().items():
             for code in languages.CODES:
@@ -83,6 +83,10 @@ class LanguageTests(unittest.TestCase):
                     self.assertEqual(texts - set(said), set(), 'without a translation: add them to drafttour/languages')
                     self.assertEqual(set(said) - texts - {', '}, set(), 'translated, but the page no longer says it')
         for code in languages.CODES: self.assertEqual(set(languages.read(code)['names']), names, code)
+
+    def test_the_menu_has_every_language(self):
+        table = re.search(r'const NAMES = \{(.*?)\n  \};', (HERE / 'viewer/languages.js').read_text(encoding='utf-8'), re.S)[1]
+        self.assertEqual(sorted(re.findall(r"(?:\b|')([a-z]{2}(?:-[A-Z][a-z]+)?)'?: ", table)), sorted(['en', *languages.CODES]))
 
     def test_translations_keep_the_places(self):
         for code in languages.CODES:

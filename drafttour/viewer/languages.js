@@ -1,10 +1,16 @@
 // The languages of the tour. drafttour/languages has a file for each: the English text, and what it is in that language. A text without a
 // translation stays in English, and so does what the plan itself says, except usual names of rooms and floors.
-const SPEECH = (words => {
-  const NAMES = { en: 'English', ar: 'العربية', de: 'Deutsch', dv: 'ދިވެހި', es: 'Español', fr: 'Français', it: 'Italiano', ru: 'Русский', zh: '简体中文' };
+const SPEECH = (({ texts = [], ...said }) => {
+  const words = Object.fromEntries(Object.entries(said).map(([code, list]) => [code, Object.fromEntries(texts.map((t, i) => [t, list[i]]))]));
+  const NAMES = {                                                          // in the order of the menu
+    en: 'English', id: 'Bahasa Indonesia', ms: 'Bahasa Melayu', de: 'Deutsch', es: 'Español', fr: 'Français', ha: 'Hausa', it: 'Italiano', jv: 'Basa Jawa', sw: 'Kiswahili', pl: 'Polski',
+    pt: 'Português (Brasil)', tl: 'Tagalog', vi: 'Tiếng Việt', tr: 'Türkçe', yo: 'Yorùbá', ru: 'Русский', uk: 'Українська', ar: 'العربية', fa: 'فارسی', ps: 'پښتو', ur: 'اردو', dv: 'ދިވެހި',
+    am: 'አማርኛ', hi: 'हिन्दी', mr: 'मराठी', bn: 'বাংলা', pa: 'ਪੰਜਾਬੀ', gu: 'ગુજરાતી', or: 'ଓଡ଼ିଆ', ta: 'தமிழ்', te: 'తెలుగు', kn: 'ಕನ್ನಡ', ml: 'മലയാളം', my: 'မြန်မာ', th: 'ไทย',
+    si: 'සිංහල', zh: '简体中文', 'zh-Hant': '繁體中文', ja: '日本語', ko: '한국어'
+  };
   const store = 'drafttour-language', known = Object.keys(NAMES).filter(k => k === 'en' || words[k]), page = [], shown = new Map(), told = [];
   let now = 'en', menu = null;
-  const right = () => now === 'ar' || now === 'dv', mine = text => now !== 'en' && Object.hasOwn(words[now], text) ? words[now][text] : '';
+  const right = () => ['ar', 'dv', 'fa', 'ps', 'ur'].includes(now), mine = text => now !== 'en' && Object.hasOwn(words[now], text) && words[now][text] || '';
   // What is put into a sentence keeps its own direction, so that the sizes in an Arabic sentence still read from left to right
   const apart = value => right() ? `\u2068${value}\u2069` : String(value);
   const say = (text, put) => { const t = mine(text) || text; return put ? t.replace(/\{(\w+)\}/g, (all, k) => Object.hasOwn(put, k) ? apart(put[k]) : all) : t; };
@@ -41,7 +47,7 @@ const SPEECH = (words => {
     menu = choice; read(document.documentElement);
     menu.closest('label').hidden = known.length < 2;
     for (const k of known) menu.add(Object.assign(new Option(NAMES[k], k), { lang: k }));
-    let first = /[#&?]lang=([a-z]{2})\b/.exec(location.hash + location.search)?.[1];
+    let first = /[#&?]lang=([a-z]{2}(?:-Hant)?)(?![\w-])/.exec(location.hash + location.search)?.[1];
     if (!known.includes(first)) try { first = localStorage.getItem(store); } catch (e) { /* as above */ }
     if (known.includes(first) && first !== 'en') use(first, false);
     menu.value = now;
