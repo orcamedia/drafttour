@@ -34,6 +34,10 @@ button.main{background:var(--sand-11);border-color:var(--sand-11);color:var(--sa
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
 .grid a{display:block;background:var(--sand-100);border:1px solid var(--sand-88);border-radius:12px;overflow:hidden;color:inherit;text-decoration:none}
 .grid a:hover{border-color:var(--sand-35);box-shadow:0 4px 18px var(--sand-11-s18)}
+.card{display:flex;flex-direction:column;background:var(--sand-100);border:1px solid var(--sand-88);border-radius:12px;overflow:hidden}.card:hover{border-color:var(--sand-35);box-shadow:0 4px 18px var(--sand-11-s18)}
+.card a,.card a:hover{border:0;border-radius:0;box-shadow:none;flex:1}.card a.gone{opacity:.6}.acts{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 14px}.acts button{min-height:32px;padding:4px 9px;font-size:13px;white-space:nowrap}
+#minehead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:36px}#minehead h2{margin:0;flex:1}#openPath{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:10px 0}#openPath[hidden]{display:none}#openPath label{flex:1 1 320px}#path{width:100%}#openStatus{margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}#openStatus:empty{display:none}
+dialog{border:1px solid var(--sand-88);border-radius:12px;padding:22px;width:min(440px,92vw);background:var(--sand-100);color:inherit}dialog h2{margin:0 0 12px}dialog input{display:block;width:100%;margin-top:8px}@media(max-width:560px){#minehead h2{flex-basis:100%}}dialog .row{display:flex;gap:10px;margin-top:14px}
 .grid svg{display:block;width:100%;height:140px;background:var(--sand-98);padding:14px}
 .grid b,.grid small{display:block;padding:0 14px;overflow-wrap:anywhere}.grid b{margin-top:12px}.grid small{margin:3px 0 14px;color:var(--sand-40)}
 /* small plans are drawn on paper */.grid svg{color-scheme:light}
@@ -57,11 +61,19 @@ header #talkChoice{display:flex;align-items:center;gap:8px;font-size:13px;margin
 <label>Disclaimer<textarea id="firmNote" rows="3" maxlength="280"></textarea></label>
 <label><input type="checkbox" id="firmCheck">Print “Check all sizes on site before building or ordering.” on the sheets</label>
 <p id="firmStatus" role="status"></p><button class="main" id="firmSave">Save firm details</button></form></details>
-<h2>Your projects</h2><p id="place"></p>
+<div id="minehead"><h2>Your projects</h2><button type="button" id="openFolder">Open a folder…</button><button type="button" id="openFile">Open a file…</button></div><p id="place"></p>
+<input type="file" id="projectFile" accept=".drafttour,.yaml,.yml" hidden>
+<form id="openPath" hidden><label>Address of the project folder<input id="path" autocomplete="off" spellcheck="false" required></label><button>Open</button></form>
+<p id="openStatus" role="alert"></p>
 <div id="move" hidden><p id="moveText"></p><button id="bring">Move them</button><p id="moveStatus" role="alert"></p></div>
 <p id="none" hidden>No projects yet.</p><div class="grid" id="mine"></div>
 <h2>Examples</h2><p>Open one to look around. Saving makes a copy, so the examples stay as they are.</p><div class="grid" id="examples"></div>
 </main>
+<dialog id="copyDialog" aria-labelledby="copyHeading"><form id="copyForm">
+<h2 id="copyHeading">Make a copy</h2>
+<label>Project name<input id="copyName" maxlength="80" required autocomplete="off"></label>
+<p id="copyStatus" role="alert"></p>
+<div class="row"><button class="main" id="copyGo">Create project</button><button type="button" id="copyClose">Close</button></div></form></dialog>
 <script>/*speech*/</script>
 <script>
 const DATA=/*data*/;
@@ -79,6 +91,7 @@ function thumb(s){
     add('rect',{x:w[0],y:w[1],width:Math.max(0,w[2]-w[0]),height:Math.max(0,w[3]-w[1]),fill:'#1d1b19'});
   return svg;
 }
+function opens(text){$('openStatus').textContent=text;}
 for(const p of DATA.projects){
   const a=document.createElement('a'),name=document.createElement('b'),info=document.createElement('small');
   a.href='/p/'+encodeURIComponent(p.folder)+'/';
@@ -87,7 +100,27 @@ for(const p of DATA.projects){
   a.append(thumb(p.sketch),name);
   if(p.who&&p.who!==DATA.team){const busy=document.createElement('small');busy.className='busy';busy.textContent=p.who+' is editing';a.append(busy);}
   a.append(info);
-  $(p.example?'examples':'mine').append(a);
+  if(p.example&&!p.at){$('examples').append(a);continue;}
+  const card=document.createElement('div'),acts=document.createElement('div');
+  card.className='card';acts.className='acts';card.dataset.project=p.folder;
+  if(p.at){const at=document.createElement('small');at.textContent=p.gone?'Not found in '+p.at:p.at;a.append(at);}
+  if(p.gone){a.removeAttribute('href');a.classList.add('gone');}
+  const act=(text,work)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.setAttribute('aria-label',text+' · '+p.name);b.onclick=()=>work(b);acts.append(b);};
+  if(!p.gone&&p.sketch){
+    act('Make a copy',()=>copyOf(p));
+    act('Save as file',async b=>{
+      b.disabled=true;opens('');
+      try{
+        const url=URL.createObjectURL(await (await ask('pack',JSON.stringify({folder:p.folder}))).blob()),link=document.createElement('a');
+        link.href=url;link.download=(p.name.replace(/[\\/:*?"<>|\x00-\x1f]+/g,' ').trim()||'project')+'.drafttour';
+        link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+      }catch(error){opens(error.message);}
+      b.disabled=false;
+    });
+  }
+  if(p.at) act('Take off this list',async b=>{b.disabled=true;try{await send('open',{drop:p.folder});location.reload();}catch(error){opens(error.message);b.disabled=false;}});
+  card.append(a,acts);
+  $('mine').append(card);
 }
 $('out').hidden=!DATA.team;$('me').textContent=DATA.team;
 if(DATA.library){const n=document.createElement('small');n.textContent=DATA.library;$('library').append(n);$('library').title=DATA.library===1?'1 model that every project can use':DATA.library+' models that every project can use';}
@@ -132,17 +165,52 @@ $('firmForm').onsubmit=async e=>{
   }catch(error){firmSays(error.message,true);}
   finally{$('firmSave').disabled=false;}
 };
-async function send(action,job){
-  const response=await fetch('/'+action,{method:'POST',headers:{'X-Studio':DATA.token,'Content-Type':'text/plain'},body:JSON.stringify(job)})
+async function ask(action,body,more={}){
+  const response=await fetch('/'+action,{method:'POST',headers:{'X-Studio':DATA.token,'Content-Type':'text/plain',...more},body})
     .catch(()=>{throw Error('Studio is not running. Start it again and reload this page.');});
   if(!response.ok) throw Error(await response.text());
-  return response.json();
+  return response;
 }
+const send=async(action,job)=>(await ask(action,JSON.stringify(job))).json();
+const visit=folder=>{location.href='/p/'+encodeURIComponent(folder)+'/';};
+// ---------- projects that are somewhere else: a folder that stays where it is, or one file
+$('openFolder').hidden=!!DATA.team;
+$('openFolder').onclick=async()=>{
+  $('openFolder').disabled=true;opens('Choose the folder in the window that opens. It may be behind this one.');
+  try{const {folder}=await send('open',{});opens('');if(folder) visit(folder);}
+  catch(error){opens(error.message);$('openPath').hidden=false;$('path').focus();}
+  $('openFolder').disabled=false;
+};
+$('openPath').onsubmit=async e=>{
+  e.preventDefault();opens('');
+  try{visit((await send('open',{path:$('path').value.trim().replace(/^(["'])(.*)\1$/,'$2')})).folder);}catch(error){opens(error.message);}
+};
+async function openFile(file){
+  if(file.size>200*1024*1024) return opens('Choose a file smaller than 200 MB.');
+  opens('Opening '+file.name+'…');
+  try{visit((await (await ask('open-file',file,{'X-Name':encodeURIComponent(file.name)})).json()).folder);}catch(error){opens(error.message);}
+}
+$('openFile').onclick=()=>$('projectFile').click();
+$('projectFile').onchange=e=>{const file=e.target.files[0];e.target.value='';if(file) openFile(file);};
+let copied=null;
+function copyOf(p){
+  copied=p;
+  $('copyName').value=(p.name+' copy').slice(0,80);$('copyStatus').textContent='';
+  $('copyDialog').showModal();$('copyName').select();
+}
+$('copyClose').onclick=()=>$('copyDialog').close();
+$('copyForm').onsubmit=async e=>{
+  e.preventDefault();$('copyGo').disabled=true;$('copyStatus').textContent='';
+  try{visit((await send('duplicate',{folder:copied.folder,name:$('copyName').value})).folder);}
+  catch(error){$('copyStatus').textContent=error.message;}
+  $('copyGo').disabled=false;
+};
 $('none').hidden=DATA.projects.some(p=>!p.example);
 function take(files){
   $('status').textContent='';
   if(files.length!==1) return void($('status').textContent='Choose one drawing at a time.');
   const file=files[0];
+  if(/\.(drafttour|ya?ml)$/i.test(file.name)) return void openFile(file);
   if(!/\.(dxf|dwg|pdf|png|jpe?g|webp)$/i.test(file.name)) return void($('status').textContent='Choose a DXF, DWG, PDF, PNG, JPEG or WebP.');
   if(file.size>16*1024*1024) return void($('status').textContent='Choose a file smaller than 16 MB.');
   drawing=file;

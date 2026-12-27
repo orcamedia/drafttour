@@ -46,12 +46,12 @@ def shared(name):
     return file if file and file.is_file() else None
 
 
-def open_image(file, most=80_000_000):
-    """A PNG, JPEG or WebP. The size is checked before the picture is unpacked, so a small file cannot fill the memory."""
+def open_image(file, most=80_000_000, also=()):
+    """A PNG, JPEG or WebP, or one of the formats in also. The size is checked before the picture is unpacked, so a small file cannot fill the memory."""
     try:
         with warnings.catch_warnings():
             warnings.simplefilter('ignore', Image.DecompressionBombWarning)        # our own limit is lower
-            im = Image.open(file, formats=['PNG', 'JPEG', 'WEBP'])
+            im = Image.open(file, formats=['PNG', 'JPEG', 'WEBP', *also])
     except Image.UnidentifiedImageError:
         raise ValueError('it has to be a PNG, JPEG or WebP picture')
     except Image.DecompressionBombError:

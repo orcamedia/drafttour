@@ -152,7 +152,7 @@ CODE = re.compile(r'^[a-z][a-z0-9]*([-_:.][A-Za-z0-9]+)*$|^[a-z]+[A-Z]\w*$|^[#.\
 
 
 # What is left of the program's own language once a text is taken apart: names of parts, attributes, addresses, commands
-OWN = re.compile(r"""^[-_#./@^]|^[-\w.]*[-_]\{|^[-\w]+:\{\d\}$|^\{\d\}[-_A-Za-z.]*$|="|^<|^\w+\(\{|^\S+\.(json|glb|svg|webp|html)$|^\w+/\{|^[a-z]+(\.[a-z]+)+|^[a-z]{1,3}-?\{|^[a-z]+_\w+: |^WF\{|^s-|^VEC\d|charset|^const |^python |^script,|^text/|^M\{|^image/|^\S*\d\S*$|^--""")
+OWN = re.compile(r"""^[-_#./@^]|^[-\w.]*[-_]\{|^[-\w]+:\{\d\}$|^\{\d\}[-_A-Za-z.]*$|="|^<|^\w+\(\{|^\S+\.(json|glb|svg|webp|html)$|^\w+/\{|^[a-z]+(\.[a-z]+)+|^[a-z]{1,3}-?\{|^[a-z]+_\w+: |^WF\{|^s-|^VEC\d|charset|^const |^python |^script,|^text/|^M\{|^image/|^\S*\d\S*$|^--|^[a-z]+$|^KHR_|^Key[A-Z]$|^cab[A-Z]|^unit:|^ouSpill|^AbortError|^Object\.|\(\?:|\|""")
 
 
 def visible(text, before, after):

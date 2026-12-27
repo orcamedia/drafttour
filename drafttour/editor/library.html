@@ -38,6 +38,7 @@ button.risk{color:var(--hue-8f2413)}button.risk:hover:not(:disabled){background:
 #add.over{border-color:var(--sand-15);background:var(--sand-95)}
 #takes,#status{flex-basis:100%;margin:0;font-size:14px;overflow-wrap:anywhere}#status{color:var(--sand-11)}#status:empty{display:none}#status.bad{color:var(--hue-ac2d19)}
 #said{flex-basis:100%;margin:0;padding-left:20px;font-size:14px;color:var(--sand-35);line-height:1.5;max-height:11em;overflow:auto}#said:empty{display:none}#said li.bad{color:var(--hue-ac2d19)}
+.unitQuestion{display:block;margin:6px 0}.unitQuestion button{margin:4px 6px 0 0;padding:5px 9px;min-height:32px;font-size:13px}.unitQuestion button[aria-pressed=true]{background:var(--sand-15);border-color:var(--sand-15);color:var(--sand-100)}
 #tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:22px 0 14px}
 #tools input{flex:1 1 240px}#tools select{flex:0 1 190px}#count{font-size:13px;color:var(--sand-40);margin-left:auto}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}
@@ -289,13 +290,21 @@ async function beside(one,others){
 async function sendModel(job,one,others){ // one model with the files it names, as Studio takes it
   const type=kind(one.file.name);
   if(FOREIGN.includes(type)) throw Error('Export it as GLB, glTF, FBX or OBJ first.');
-  if(!DATA.takes.includes(type)) throw Error('FBX, OBJ, STL, PLY and USD files are converted with Blender, which is free. Install it from blender.org, start Studio again, then add the file.');
+  if(!DATA.takes.includes(type)) throw Error('FBX and USD files are converted with Blender, which is free. Install it from blender.org, start Studio again, then add the file.');
   const own=await beside(one,others);
   if(type==='glb'?one.file.size>24*1024*1024:one.file.size+own.reduce((n,o)=>n+o.file.size,0)>ROOM)
     throw Error(type==='glb'?'It is larger than 24 MB.':'With the '+many(own.length,'file')+' beside it, it is larger than 32 MB. Make the pictures smaller, or keep each model in a folder of its own.');
   return send({...job,name:one.file.name,data:await base64(one.file),files:await Promise.all(own.map(async o=>({name:o.file.name,data:await base64(o.file)})))});
 }
 const about=(entry,notes)=>[...notes||[],...(entry.triangles>20000?[entry.triangles.toLocaleString()+' triangles, which may be slow on phones']:[])];
+async function resized(id,way){ // the answer to in which units it was drawn
+  if(!M[id]) throw Error('This model is not in the studio library any more.');
+  const {entry,uses:now}=await send({do:'edit',id,name:M[id].name,group:M[id].group,width:way.width});
+  M[id]={...entry,drawn:M[id].drawn};
+  if(now) DATA.uses[id]=now;
+  list();fill(id);
+  if(open===id) show(id);
+}
 async function take(chosen){ // chosen: [{file, folder}]
   if(adding) return;
   const isModel=o=>[...KINDS,...FOREIGN].includes(kind(o.file.name)),hidden=o=>o.file.name.startsWith('.');
@@ -311,12 +320,13 @@ async function take(chosen){ // chosen: [{file, folder}]
     const name=one.file.name;
     says((['glb','gltf'].includes(kind(name))?'Adding ':'Converting ')+(found.length>1?(i+1)+' of '+found.length+': ':'')+name+'…');
     try{
-      const {id,entry,notes}=await sendModel({do:'add'},one,others);
+      const {id,entry,notes,units:ways}=await sendModel({do:'add'},one,others);
       if(id in M) known++;
       else{
         added++;M[id]=entry;
         const notesOf=about(entry,notes);
         if(notesOf.length) tell(entry.name+': '+notesOf.join('; ')+'.');
+        if(ways?.length) $('said').lastChild.append(unitQuestion(entry.name,ways,way=>resized(id,way)));
         list();
       }
     }catch(error){failed++;tell(error.message.includes(name)?error.message:name+': '+error.message,true);} // Studio names the file itself
@@ -446,7 +456,7 @@ $('other').onchange=async e=>{
   $('replace').disabled=true;
   notes((['glb','gltf'].includes(kind(found[0].file.name))?'Reading ':'Converting ')+found[0].file.name+'…');
   try{
-    const {entry,notes:how,uses:now}=await sendModel({do:'replace',id},found[0],chosen.filter(o=>o!==found[0]));
+    const {entry,notes:how,uses:now,units:ways}=await sendModel({do:'replace',id},found[0],chosen.filter(o=>o!==found[0]));
     const same=entry.changed===m.changed&&entry.bytes===m.bytes&&entry.picture;
     M[id]=same?{...entry,drawn:m.drawn}:entry; // another model: its picture is drawn again
     if(now) DATA.uses[id]=now;
@@ -454,6 +464,7 @@ $('other').onchange=async e=>{
     const {w,h,d}=mm(entry),old=uses(id).filter(u=>!u.same).length;
     notes([same?'This is the file that is there already.':'Replaced. It is now '+w+' wide, '+d+' deep and '+h+' high (mm).',...about(entry,how).map(t=>t[0].toUpperCase()+t.slice(1)+'.'),
       old?many(old,'project keeps','projects keep')+' the version saved before: update them under Used in.':''].filter(Boolean).join(' '));
+    if(ways?.length&&!same) $('note').append(unitQuestion(entry.name,ways,async way=>{const asked=$('note').lastChild;await resized(id,way);$('note').replaceChildren(asked);}));
   }catch(error){notes(error.message.includes(found[0].file.name)?error.message:found[0].file.name+': '+error.message,true);}
   finally{$('replace').disabled=false;}
 };
@@ -529,7 +540,7 @@ $('place').textContent='Kept in '+DATA.folder+'. Every project can use these mod
 $('place').append(Object.assign(document.createElement('a'),{href:'#kits',textContent:'Collections to download'}));
 $('kitsPlace').textContent='Sets of models to download once. They are kept in '+DATA.collections+', and a plan only names the models it uses, so no project gets a copy.';
 $('takes').textContent=DATA.takes.includes('fbx')?'Or drop files or a folder here: GLB, glTF, FBX, OBJ, STL, PLY and USD models, together with the pictures they use.':
-  'Or drop files or a folder here: GLB and glTF models, together with the files they name. FBX, OBJ, STL, PLY and USD are converted with Blender, which is free: install it from blender.org and start Studio again.';
+  'Or drop files or a folder here: GLB, glTF, OBJ, STL and PLY models, together with the files they name. FBX and USD are converted with Blender, which is free: install it from blender.org and start Studio again.';
 if(DATA.error){$('add').hidden=true;}
 for(const id of ['find','group','order']) $(id).oninput=list;
 addEventListener('pageshow',e=>{if(e.persisted)location.reload();});

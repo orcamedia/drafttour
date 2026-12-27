@@ -1548,17 +1548,22 @@ to remove it.
 | --- | --- |
 | GLB | As it is |
 | glTF | Packed with the `.bin` and picture files it names. Choose them together with the model |
-| FBX, OBJ, STL, PLY, USD and USDZ | Converted by [Blender](https://www.blender.org/download/), which is free. Studio finds it when it is installed. Choose the pictures, and for an OBJ its `.mtl` file, together with the model |
+| OBJ, STL and PLY | Read by Studio itself. For an OBJ, choose its `.mtl` file and its pictures together with the model |
+| FBX, USD and USDZ | Converted by [Blender](https://www.blender.org/download/), which is free. Studio finds it when it is installed. Choose the pictures together with the model |
 | SketchUp, 3ds Max, Collada, `.blend` and others | Export the model as one of the formats above first |
 
 - **Size.** OBJ, STL and PLY files do not say which units they were drawn in. Studio reads them as metres, centimetres or
-  millimetres, whichever gives a size that fits into a building, and tells you which. If a model still comes out too large
-  or too small, choose it and type its real **Width**. The whole model changes size with it. The project you have open
+  millimetres, whichever gives a size that fits into a building, and tells you which. When another unit would fit as well,
+  it asks how long the longest side is, for example 600 mm or 6000 mm, and you click the right one. If a model still comes
+  out too large or too small, choose it and type its real **Width**. The whole model changes size with it. The project you have open
   follows. Other projects that saved the model before keep the size they have, until you update them on the Library screen.
 - **Heavy models.** A converted model with more than 200,000 triangles is made lighter on the way in, and Studio says so.
   Pictures larger than 2048 pixels are made smaller.
+- **What an OBJ, STL or PLY keeps.** An OBJ keeps its colours, pictures, holes, shine and metal. An STL has no colours, so it comes
+  in light grey. A PLY keeps its picture coordinates, but a scan with many colours gets one, their average. The pictures of an
+  OBJ can be PNG, JPEG, WebP, TGA or BMP.
 - **A model and the files it names** can be 32 MB together. The team server's Docker image has no Blender, so there the
-  library takes GLB and glTF.
+  library takes GLB, glTF, OBJ, STL and PLY.
 - The models are kept in `Documents/DraftTour/library`, beside your projects: the files as `.glb` in `models`, their
   pictures in `pictures`, and the list in `library.json`. Copy that folder to back the library up or to give it to a colleague.
   On a team server it is `data/library`, and everybody who signs in shares it.
@@ -2226,6 +2231,8 @@ or run one of these commands. Leave the terminal open while editing. Press Ctrl+
 
 The start screen lists your projects. To start a new one, type a name, or drop a DXF, DWG, PDF or a picture of a plan there and check the
 import that opens. Without a drawing you begin with an empty room.
+
+Each of your projects there has **Make a copy** and **Save as file**. See [Copies, files and other folders](#copies-files-and-other-folders).
 
 Studio saves by itself, two seconds after your last change, and at once when you go to another tab or back to the projects.
 The button at the top says **Saved**. If a plan cannot be saved, it says **Not saved** and the line under the plan says why;
@@ -2938,6 +2945,26 @@ settings that start with `PLAN2TOUR_` still count.
 - On a Mac, the first start may ask whether Terminal may use your Documents folder. If it was refused, allow it under
   System Settings, Privacy & Security, Files and Folders.
 - If Documents is kept in iCloud or another cloud, so are your projects. Choose another folder if client plans may not be there.
+
+## Copies, files and other folders
+
+**A copy under another name.** In the editor, choose the arrow beside **Save** (or **Save as…** in a wide window, Shift+Cmd+S or
+Shift+Ctrl+S). The copy gets what is on screen and opens at once, and the project you had open stays as it was saved last. **Make a copy** on the
+start screen does the same with the saved plan. The pictures, 3D models, room photos and realistic light that the plan uses come along. The
+earlier versions, the built files and other files in the folder stay behind.
+
+**A whole project as one file.** **Save as one file**, in the same window, or **Save as file** on the start screen, keeps the same things in one
+file that ends in `.drafttour`. To open it on another computer, choose **Open a file…** on the start screen or drop it there. It
+becomes a new project, and nothing you have is replaced. A plan from **Export YAML** opens the same way. It is only the plan, so room
+photos are missing, and one with a logo or a 3D model of its own cannot be opened without them: use the project file for those. Models of a downloaded
+[collection](#models-that-are-kept-once) are named in the plan and are not in the file.
+The file is a zip: `plan.yaml` is in it, and `unzip` opens it.
+
+**A project in another folder.** **Open a folder…** on the start screen asks for the folder that has the `plan.yaml`, for example on an external
+disk or in a client's folder. The project stays there and is saved there, and the start screen lists it with its address from then on. If
+it is not found, because the disk is not connected, it stays in the list until you choose **Take off this list**, which deletes
+nothing. The list is `.opened.json` in your projects folder. A team's server does not offer this, so that nobody reaches its
+other folders; projects go there as a file.
 
 ## Models that are kept once
 
