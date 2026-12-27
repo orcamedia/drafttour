@@ -1571,7 +1571,7 @@ class EditorBrowser(unittest.TestCase):
             page.on('pageerror', lambda error: errors.append(str(error)))
             if script: page.add_init_script(script)
             page.goto(html.as_uri() + query)
-            page.wait_for_function("window.__kit && document.getElementById('say').hidden")
+            page.wait_for_function("window.__kit && document.getElementById('say').hidden", timeout=90000)      # a computer without a graphics card draws the first picture slowly
             yield page
             self.assertEqual(errors, [])
             browser.close()
@@ -1591,7 +1591,7 @@ class EditorBrowser(unittest.TestCase):
                 self.assertEqual(now[4], names['tour'][english[4]])
                 self.assertEqual(now[6], plan.name)                     # nobody translates the name of a project
                 self.assertIn(plan.name, now[5])
-            page.reload(); page.wait_for_function("window.__kit && document.getElementById('say').hidden")
+            page.reload(); page.wait_for_function("window.__kit && document.getElementById('say').hidden", timeout=90000)
             self.assertEqual(page.evaluate('document.documentElement.lang'), 'zh')      # remembered
             page.select_option('#language', 'en')
             self.assertEqual(page.evaluate(read), ['ltr', *english[1:]])
