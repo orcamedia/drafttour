@@ -18,10 +18,10 @@ from . import ceilings, levels, pools
 from .ceilings import flat, under
 
 KEYS = dict(
-    outside='name roof walls plot ground ground_color water_below water_depth drop areas steps low_walls pools fence plants planting lights',
+    outside='name roof walls plot ground ground_color water_below water_depth shore drop areas steps low_walls pools fence plants planting lights',
     roof='type cover eaves pitch overhang overhang_ends floor thickness ridge rise parapet color underside dormers windows', dormer='at width height type id', skylight='at width length id',
     area='type at shape name color level wall_color plant spacing id', steps='at up form color id', low_wall='at shape height color id', pool='at shape form waist corner depth shallow deep steps bench shelf shelf_width shelf_depth overflow edge name color wall_color floor light id', pool_steps='side form along width',
-    fence='type height color gates plant spacing', gate='at width id', plant='type at height name id', light='type at height id', walls='kind color scale rotation image')
+    fence='type height color gates plant spacing', gate='at width id', plant='type at height name id', light='type at height id', walls='kind color scale rotation image', shore='side beach below depth color')
 COVERS = {'tiles': 'Tiles', 'thatch': 'Thatch'}               # what lies on a sloped roof
 ROOFS = {'flat': 'Flat', 'gable': 'Gable', 'hip': 'Hip', 'shed': 'One slope', 'none': 'No roof'}
 # ground and areas: name, colour, how rough
@@ -49,7 +49,7 @@ MARGIN, WATER, CELL, BODY = 6000, 100, 100, 190             # garden around a bu
 WALLS = ('paint', 'tile', 'wood', 'concrete', 'marble')
 WADE = 600                                                 # how far steps into the water go down under its surface
 LIMITS = dict(drop=(0, 1500), water_below=(200, 6000), water_depth=(500, 20000), eaves=(200, 30000), pitch=(2, 60), overhang=(0, 2000), overhang_ends=(0, 6000), thickness=(50, 1000), parapet=(0, 2000), depth=(100, 10000), shallow=(0, 10000), pool_steps=(600, 20000), shelf_width=(600, 20000), shelf_depth=(100, 3000), edge=(0, 2000), fence=(200, 5000), gate=(600, 12000), plant=(200, 25000), light=(100, 3000),
-              dormer_width=(800, 8000), dormer_height=(600, 3000), window_width=(300, 3000), window_length=(300, 3000), raised=(100, 2000), level=(-2000, 3000), low_wall=(100, 2000), spacing=(100, 3000))
+              dormer_width=(800, 8000), dormer_height=(600, 3000), window_width=(300, 3000), window_length=(300, 3000), raised=(100, 2000), level=(-2000, 3000), low_wall=(100, 3000), beach=(1000, 40000), shore_below=(100, 3000), spacing=(100, 3000))
 SPREAD = dict(tree=.45, pine=.25, palm=.6, shrub=.7)        # how far the leaves reach from the middle, as a part of the height: as drawn in viewer/outside.js
 MOST = dict(areas=60, steps=20, low_walls=60, pools=10, plants=300, lights=200, gates=20, dormers=20, windows=40)
 
@@ -493,6 +493,7 @@ def read(o, m):
         if k in o and not sea: bad.append(f'{k} is for ground: water')
     if sea and o.get('fence') is not None: bad.append('fence: it stands along the edge of the plot, and there is water. Take it away')
     building = Polygon(ground.shell.exterior)
+    coast = None                                            # the sea along one side of the plot, with the beach that falls to it
 
     # the plot
     if o.get('plot') is None:
@@ -505,6 +506,19 @@ def read(o, m):
     if (c - a) * (d - b) > 4e10: bad.append('plot: the largest is 40,000 sq m, measured as a rectangle. Sizes are in mm')
     if building.difference(plot.buffer(20)).area > 1e4: bad.append('plot: the ground floor lies partly beside it. The plot has to go around the building')
     stop()
+
+    if (q := o.get('shore')) is not None:
+        if sea: bad.append('shore: the sea is all around with ground: water. Take one of the two away')
+        elif known(q, 'shore', 'shore', dict(beach=LIMITS['beach'], below=LIMITS['shore_below'], depth=LIMITS['water_depth']), dict(side=SIDES)):
+            if 'side' not in q: bad.append(f'shore: "side" is missing, the side of the plot where the sea lies: {", ".join(SIDES)}')
+            elif plot.symmetric_difference(box(*plot.bounds)).area > 1e4: bad.append('shore: the plot has to be a box, with the sea along one of its sides')
+            else:
+                coast = shore(q, plot, o)
+                if coast.region.buffer(-1).intersects(building): bad.append(f'shore: the beach falls to the sea over {coast.data["beach"]:g} mm, and the building stands on that part. Make the plot longer on that side, or beach shorter')
+    stop()
+    fall = coast.fall if coast else lambda x, y: 0
+    slides = lambda g: coast is not None and g.intersection(coast.region).area > 1e4      # nothing with an edge can lie on a slope
+    lying = 'it lies on the part of the beach that falls to the sea'
 
     # the roof and the walls
     r = o.get('roof') if o.get('roof') is not None else {}
@@ -573,6 +587,7 @@ def read(o, m):
         if rim.difference(plot).area > 1e4: bad.append(f'{w}: it reaches over the edge of the plot'); continue
         if rim.intersection(building).area > 1e4: bad.append(f'{w}: it lies partly under the building'); continue
         if any(rim.intersection(k).area > 1e4 for k in wet): bad.append(f'{w}: it overlaps another pool'); continue
+        if slides(rim): bad.append(f'{w}: {lying}'); continue
         if not roomy(q, w, g, bad): continue
         wet.append(rim); rims.append(stone(q, g))
         basins.append(pool(q, g) | dict(name=called[i], shape=g) | (dict(side=rings(rims[-1]), side_color=q.get('wall_color', '#8f6b48')) if sea else {}))
@@ -583,6 +598,7 @@ def read(o, m):
         g = place(q, w)
         if g is None: continue
         if sea and q.get('level', 0) <= -below: bad.append(f'{w}: at {q["level"]:g} it lies under the water, which is {below:g} mm under the deck'); continue
+        if slides(g): bad.append(f'{w}: {lying}'); continue
         g = unary_union(flat(g.intersection(plot).difference(building)))
         if g.is_empty: warn.append(f'{w} ({q["type"]}) lies beside the plot or under the building, so nothing of it shows'); continue
         areas.append(NS(type=q['type'], color=q.get('color', GROUNDS[q['type']][1]), shape=g, name=q.get('name'), level=q.get('level'), wall_color=q.get('wall_color'), plant=q.get('plant'), spacing=q.get('spacing', SPACING['flowerbed']), i=i))
@@ -592,7 +608,7 @@ def read(o, m):
     raised_, flights, low_walls = levels.tops(areas), [], []
     decks = unary_union([Polygon(), *(q.shape for q in areas)]) if sea else plot      # where there is ground to stand on
     dry = lambda x, y: not sea or decks.contains(Point(x, y))
-    land = lambda x, y: drop if building.contains(Point(x, y)) else levels.over(raised_, x, y) if dry(x, y) else -below - WADE
+    land = lambda x, y: drop if building.contains(Point(x, y)) else levels.over(raised_, x, y) + fall(x, y) if dry(x, y) else -below - WADE
     for p, rim in zip(basins, wet):
         if sea:                                             # it can stick out over the water, and is as high as the deck it is at
             on = [h for h, s in [(0, decks.difference(unary_union([Polygon(), *(s for *_, s in raised_)]))), *((h, s) for h, _, s in raised_)] if s.intersection(rim).area > 1e4]
@@ -614,6 +630,7 @@ def read(o, m):
         if g.difference(plot).area > 1e4: bad.append(f'{w}: they reach over the edge of the plot'); continue
         if g.intersection(building).area > 1e4: bad.append(f'{w}: they lie partly in the building'); continue
         if any(g.intersection(k).area > 1e4 for k in wet): bad.append(f'{w}: they lie partly in a pool, or on the stone around it'); continue
+        if slides(g): bad.append(f'{w}: they lie on the part of the beach that falls to the sea'); continue
         if any(g.intersection(k['foot']).area > 1e4 for k in flights): bad.append(f'{w}: they lie over other steps'); continue
         try: made = levels.flight(q['at'], q['up'], land, q.get('form') == 'curved') | dict(color=q.get('color'))
         except ValueError as e: bad.append(f'{w}: {e}'); continue
@@ -626,6 +643,7 @@ def read(o, m):
         g = place(q, w)
         if g is None: continue
         if any(g.intersection(k).area > 1e4 for k in wet): bad.append(f'{w}: it stands in a pool, or on the stone around it'); continue
+        if slides(g): bad.append(f'{w}: {lying}'); continue
         g = unary_union(flat(g.intersection(decks).difference(building)))
         if g.area < 1e4: warn.append(f'{w} lies {"in the water" if sea else "beside the plot"} or under the building, so nothing of it shows'); continue
         near = g.buffer(50); foot = max([h for h, _, s in raised_ if s.intersection(near).area > 1e3] + ([0] if near.difference(unary_union([Polygon(), *(s for *_, s in raised_)])).area > 1e3 else []), default=0)      # beside raised ground it holds that ground, and stands over it
@@ -655,6 +673,7 @@ def read(o, m):
             gates = q.get('gates') or []
             if not isinstance(gates, list) or len(gates) > MOST['gates']: bad.append(f'fence: gates must be a list of up to {MOST["gates"]}'); gates = []
             way = plot.exterior.difference(building.buffer(200))
+            if coast: way = way.difference(coast.region.buffer(1))      # it ends where the beach falls to the sea
             for i, k in enumerate(gates):
                 w = f'gate {i + 1}'
                 if not known(k, 'gate', w, dict(width=LIMITS['gate'])): continue
@@ -673,7 +692,7 @@ def read(o, m):
             if kind == 'hedge': lists['planted'].insert(0, dict(kind='hedge', plant=q.get('plant'), spacing=q.get('spacing', SPACING['hedge']), color=fence['color'], place='', runs=[LineString(l).length for l in lines]))
             stuck += [LineString(l).buffer(thick / 2 + 10, cap_style='flat') for l in lines]
 
-    standing_on = lambda at: dict(up=h) if (h := levels.over(raised_, *at)) else {}
+    standing_on = lambda at: dict(up=h) if (h := round(levels.over(raised_, *at) + fall(*at), 1)) else {}
     plants = []
     for i, q in enumerate(o.get('plants') or []):
         w = f'plant {i + 1}'
@@ -707,7 +726,7 @@ def read(o, m):
         if building.contains(Point(k.x, k.d)) or k.type == 'wall_light': continue
         lists['pieces'].append(k)
         low = next((pools.under(p, k.x, k.d) for p in basins if p['shape'].contains(Point(k.x, k.d))), 0)      # it stands in the water, such as a lounger on a sun shelf
-        k.opts['above_floor'] = round((k.opts.get('above_floor') or 0) - drop + (levels.over(raised_, k.x, k.d) if low or dry(k.x, k.d) else -below) - low, 1)      # a boat floats
+        k.opts['above_floor'] = round((k.opts.get('above_floor') or 0) - drop + (levels.over(raised_, k.x, k.d) + fall(k.x, k.d) if low or dry(k.x, k.d) else -below) - low, 1)      # a boat floats
 
     # a step in front of an outer door when the ground lies lower than one can step
     steps = [dict(polys=rings(g), height=h, garden=True, **({'color': q['color']} if q['color'] else {})) for q in flights for h, g in q['treads']]
@@ -795,13 +814,23 @@ def read(o, m):
         for k in ('shape', 'high'): cover.pop(k)
     opened = [rings(union([Polygon(), *(r.U for r in f.rooms if r.outdoor)])) for f in m.floors]     # walls look out on a terrace as they do on the garden
     return NS(warnings=['outside: ' + w for w in warn], places=places, lists=lists, reached=bool((seen & away).any()),
-              data=dict(name=called[0], drop=drop, plot=rings(plot)[0][0], bounds=[round(v) for v in plot.bounds], ground=dict(type=base, color=o.get('ground_color', GROUNDS[base][1]), polys=rings(plot.difference(taken))),
+              data=dict(name=called[0], drop=drop, plot=rings(plot)[0][0], bounds=[round(v) for v in plot.bounds], ground=dict(type=base, color=o.get('ground_color', GROUNDS[base][1]), polys=rings(plot.difference(unary_union([taken, coast.region]) if coast else taken))),
                         areas=laid[::-1], pools=basins + [k for k, _ in inside], roof=cover, walls=walls, bands=bands, steps=steps, fence=fence, plants=plants, planting=o.get('planting', 'simple'), lights=lights, flowers=[f + [h] if (h := levels.over(raised_, *f[:2])) else f for f in scatter(bed)], open=opened, grid=grid, places=places,
                         top=max(f.elevation + f.ceiling for f in m.floors))
               | (dict(levels=[dict(level=h, color=c, polys=rings(s.difference(stairs))) for h, c, s in raised_]) if raised_ else {})      # a garden on one level stays as it was
+              | (dict(shore=coast.data) if coast else {})
               | (dict(sea=dict(below=below, depth=o.get('water_depth', 1500), house=rings(building))) if sea else {})
               | (dict(pits=[dict(lo=h, hi=top, color=c, polys=rings(s)) for h, top, c, s in sunk]) if not sea and (sunk := levels.pits(raised_)) else {})
               | (dict(low_walls=[dict(polys=rings(q['shape']), foot=q['foot'], top=q['foot'] + q['height'], color=q['color']) for q in low_walls]) if low_walls else {}))
+
+
+def shore(q, plot, o):
+    """The beach along one side of the plot: flat up to start, then down to the water at edge, the side of the plot. fall: how far a point lies under the ground of the garden, in mm, as a height."""
+    x, d = SIDES[q['side']]; k, s = (0, x) if x else (1, d); b = plot.bounds; edge = b[k + 2] if s > 0 else b[k]
+    beach, below = q.get('beach', 6000), q.get('below', 600); start = edge - s * beach
+    region = box(*(start if i % 2 == k and (i < 2) == (s > 0) else v for i, v in enumerate(b)))
+    return NS(region=region, fall=lambda *at: -round(below * min(1, max(0, (at[k] - start) * s / beach)), 1) or 0,
+              data=dict(side=q['side'], start=start, edge=edge, beach=beach, below=below, depth=q.get('depth', 2500), color=q.get('color', GROUNDS['water'][1]), sand=o.get('ground_color', GROUNDS['sand'][1]) if o.get('ground') == 'sand' else GROUNDS['sand'][1]))
 
 
 def reach(cells, nx, ny, start):

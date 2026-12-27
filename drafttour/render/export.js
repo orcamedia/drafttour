@@ -117,8 +117,9 @@ if (around) {
       if (tint && k%3 === 0) i = shade(mat, [0,1,2].map(j => (c.array[k*3+j] + c.array[k*3+3+j] + c.array[k*3+6+j]) / 3));
       put([n.getX(k),n.getY(k),n.getZ(k)], [p.getX(k),p.getY(k),p.getZ(k)], uv.getX(k), -uv.getY(k), i); } }
   if (!around.sea) { const at = ([x,d]) => new T.Vector2(x/1000,d/1000), [a,b,c,d] = around.bounds, far = 1500e3, y = -around.drop/1000 - .01;
-  const edge = [[a-far,b-far],[c+far,b-far],[c+far,d+far],[a-far,d+far]].map(at), hole = around.plot.map(at), all = edge.concat(hole), land = materials.push({color:'#93a878', kind:'land', r:.95}) - 1;
-  for (const f of T.ShapeUtils.triangulateShape(edge,[hole])) for (const i of f) put([0,1,0], [all[i].x,y,all[i].y], all[i].x, all[i].y, land); }
+  if (around.shore) { const ring = shoreLand(around, far).ring.map(at), land = materials.push({color:'#93a878', kind:'land', r:.95}) - 1; for (const f of T.ShapeUtils.triangulateShape(ring,[])) for (const i of f) put([0,1,0], [ring[i].x,y,ring[i].y], ring[i].x, ring[i].y, land); }
+  else { const edge = [[a-far,b-far],[c+far,b-far],[c+far,d+far],[a-far,d+far]].map(at), hole = around.plot.map(at), all = edge.concat(hole), land = materials.push({color:'#93a878', kind:'land', r:.95}) - 1;
+  for (const f of T.ShapeUtils.triangulateShape(edge,[hole])) for (const i of f) put([0,1,0], [all[i].x,y,all[i].y], all[i].x, all[i].y, land); } }
 }
 flush();
 fs.closeSync(out);

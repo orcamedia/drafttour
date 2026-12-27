@@ -7,9 +7,19 @@
 // wide: how far the sea goes on around the plot, in metres, for a plan over water. Without it, it ends with the plot
 // lush: the plants of plants.js, for a plan that asks for realistic ones. Without it they are drawn from plain shapes
 // How high the ground of the garden lies at a point, in mm: on raised or sunken ground, and on the steps up to it. O: the data of the outside
+// How far the beach lies under the ground of the garden at a point, in mm, as a height: 0 up to where it begins to fall to the sea
+const seaward = side => ({ right: [0, 1], left: [0, -1], down: [1, 1], up: [1, -1] })[side];
+function shoreFall(q) { if (!q) return () => 0; const [k, s] = seaward(q.side); return (x, d) => -q.below * Math.min(1, Math.max(0, ((k ? d : x) - q.start) * s / q.beach)); }
+// The land beyond the plot of a house by the sea, as one ring in mm: everything as far as far, without the plot, up to a strip of sand along the water
+function shoreLand(O, far, round = false) {
+  const q = O.shore, [k, s] = seaward(q.side), b = O.bounds, u0 = Math.min(b[k] * s, b[k + 2] * s), v0 = b[1 - k], v1 = b[3 - k], lim = Math.max(q.start * s - 10000, u0), v = (v0 + v1) / 2, uc = (b[k] + b[k + 2]) / 2 * s, at = (u, v) => k ? [v, u * s] : [u * s, v], out = [];
+  if (round) { const a = Math.acos(Math.max(-1, Math.min(1, (lim - uc) / far))); for (let i = 0; i <= 96; i++) { const t = a + (2 * Math.PI - 2 * a) * i / 96; out.push(at(uc + far * Math.cos(t), v + far * Math.sin(t))); } } else out.push(at(lim, v1 + far), at(u0 - far, v1 + far), at(u0 - far, v0 - far), at(lim, v0 - far));
+  return { ring: lim > u0 + 1 ? [...out, at(lim, v0), at(u0, v0), at(u0, v1), at(lim, v1)] : out, lim };
+}
 function gardenHeight(O) {
   const on = (polys, x, d) => polys.some(([outer, ...holes]) => withinRing(outer, x, d) && !holes.some(r => withinRing(r, x, d))), steps = O.steps.filter(q => q.garden);
-  return (x, d) => { const s = steps.filter(q => on(q.polys, x, d)).map(q => q.height); return s.length ? Math.max(...s) : (O.levels || []).find(q => on(q.polys, x, d))?.level || 0; };
+  const fall = shoreFall(O.shore);
+  return (x, d) => { const s = steps.filter(q => on(q.polys, x, d)).map(q => q.height); return s.length ? Math.max(...s) : (O.levels || []).find(q => on(q.polys, x, d))?.level || fall(x, d); };
 }
 function buildOutside(T, O, lush = false, wide = 0) {
   const M = v => v / 1000, G = -M(O.drop), SEA = O.sea && G - M(O.sea.below), deep = G + M(Math.min(0, ...(O.pits || []).map(q => q.lo))), lots = new Map(), levels = new Map(), mats = {
@@ -71,7 +81,21 @@ function buildOutside(T, O, lush = false, wide = 0) {
 
   // ---------- the ground
   const cover = (type, color) => { const n = 'ground_' + type + color; mats[n] ||= { c: color, r: GROUND[type], t: type, lies: 1 }; return n; };
-  if (O.sea) overWater(); else { const base = cover(O.ground.type, O.ground.color); sheet('Ground', base, O.ground.polys, null, G, 1); round('Ground', base, [[O.plot]], G - .25, G); }
+  if (O.shore) byTheSea();
+  if (O.sea) overWater(); else { const base = cover(O.ground.type, O.ground.color); sheet('Ground', base, O.ground.polys, null, G, 1); round('Ground', base, O.shore ? O.ground.polys.map(q => [q[0]]) : [[O.plot]], G - .25, G); }
+  // The sea along one side of the plot. The beach falls to it, and goes on on both sides of the plot, and the bottom falls on under the water
+  function byTheSea() {
+    const q = O.shore, [k, s] = seaward(q.side), b = O.bounds, u0 = q.start * s, u1 = q.edge * s, by = wide * 1000, v0 = b[1 - k] - by, v1 = b[3 - k] + by, far = u1 + (by || 8000), sea = G - M(q.below), sand = cover('sand', q.sand), at = (u, v) => k ? [v, u * s] : [u * s, v], rect = (a, c, v = v0, w = v1) => [at(a, v), at(c, v), at(c, w), at(a, w)];
+    const falls = (name, mat, a, c, h0, h1) => { const t = (h1 - h0) / (c - a), p = [h0 - t * a, 0, 0]; p[1 + k] = t * s; sheet(name, mat, [[rect(a, c)]], p, G, 1); }, tone = new T.Color(q.color), hex = c => '#' + c.getHexString();
+    falls('Ground', sand, u0, u1, 0, -q.below);
+    if (wide) { const { lim } = shoreLand(O, by); for (const [v, w] of [[v0, b[1 - k]], [b[3 - k], v1]]) { sheet('Ground', sand, [[rect(lim, u0, v, w)]], null, G - .004, 1); round('Ground', sand, [[rect(lim, u0, v, w)]], G - .3, G - .004); } }
+    mats.seabed = { ...mats[sand], under: sea, c: hex(new T.Color(q.sand).lerp(tone, .3)) }; mats.watersea = { ...mats.water, waves: 1, veil: .6, far: wide > 0, c: hex(tone.clone().multiplyScalar(.6)) }; mats.foam = { c: '#ffffff', r: 1, clear: .45 };
+    const run = Math.max(8000, q.depth * 9), n = 10; for (let i = 0; i < n; i++) { const a = u1 + run * i / n, c = Math.min(far, u1 + run * (i + 1) / n), h = u => -q.below - q.depth * Math.min(1, (u - u1) / run) ** .8; if (c > a) falls('Sea', 'seabed', a, c, h(a), h(c)); }      // it gets deeper more slowly
+    if (far > u1 + run) sheet('Sea', 'seabed', [[rect(u1 + run, far)]], null, G - M(q.below + q.depth), 1);
+    sheet('Sea', 'watersea', [[rect(u1, far)]], null, sea, 1);
+    const edge = (v, a) => 260 + 170 * Math.sin(v / 2300 + a) + 110 * Math.sin(v / 870 + 2 * a), w0 = Math.max(v0, b[1 - k] - 60000), w1 = Math.min(v1, b[3 - k] + 60000), m = Math.ceil((w1 - w0) / 400), line = f => Array.from({ length: m + 1 }, (_, i) => { const v = w0 + (w1 - w0) * i / m; return at(u1 + f(v), v); });
+    for (const [off, a] of [[0, 0], [1300, 2.1]]) sheet('Sea', 'foam', [[[...line(v => off + (off ? edge(v, a) - 90 : 0)), ...line(v => off + edge(v, a) + (off ? 60 : 0)).reverse()]]], null, sea + .012, 1);      // where a wave runs out, and the one behind it
+  }
   // The sea with its sandy bottom, and what stands in it: the building, the decks and the pools, each on a beam all around and on posts
   function overWater() {
     const bed = SEA - M(O.sea.depth), [a, b, c, d] = O.bounds, by = wide * 1000, all = wide ? [[[a - by, b - by], [c + by, b - by], [c + by, d + by], [a - by, d + by]]] : [O.plot], tone = new T.Color(O.ground.color), hex = q => '#' + q.getHexString();
@@ -268,8 +292,9 @@ function outsideLook(T, d, { photos = {}, sharp = 1, done = () => {}, plain = fa
 const waterShine = (T, kept, sharp = 1) => kept.shine ||= new T.MeshStandardMaterial({ color: 0, roughness: .04, envMapIntensity: .8, normalMap: kept.ripples ||= waterPicture(T, 'ripples', sharp), normalScale: new T.Vector2(.25, .25), transparent: true, blending: T.AdditiveBlending, depthWrite: false });
 // The same over the sea around a plot, which ends far off: it fades out before the haze begins, or its light would come on top of that. O: the data of the outside
 function seaShine(T, kept, O, sharp) {
-  const [a, b, c, d] = O.bounds, x = (a + c) / 2000, z = (b + d) / 2000, near = Math.hypot(c - a, d - b) / 2000 + 15, geo = new T.RingGeometry(.01, near + 110, 48, 24).rotateX(-Math.PI / 2).translate(x, -(O.drop + O.sea.below) / 1000, z), p = geo.attributes.position, uv = geo.attributes.uv, tone = new Float32Array(p.count * 4).fill(1);
+  const [a, b, c, d] = O.bounds, x = (a + c) / 2000, z = (b + d) / 2000, near = Math.hypot(c - a, d - b) / 2000 + 15, geo = new T.RingGeometry(.01, near + 110, 48, O.shore ? 48 : 24).rotateX(-Math.PI / 2).translate(x, -(O.drop + (O.sea || O.shore).below) / 1000, z), p = geo.attributes.position, uv = geo.attributes.uv, tone = new Float32Array(p.count * 4).fill(1);
   for (let i = 0; i < p.count; i++) { uv.setXY(i, p.getX(i), -p.getZ(i)); const t = Math.min(1, Math.max(0, (Math.hypot(p.getX(i) - x, p.getZ(i) - z) - near) / 100)); tone[i * 4 + 3] = (1 - t) ** 2; }
+  if (O.shore) { const [k, s] = seaward(O.shore.side), out = i => ((k ? p.getZ(i) : p.getX(i)) * 1000 - O.shore.edge) * s > 0, all = [...geo.index.array], left = []; for (let i = 0; i < all.length; i += 3) if (all.slice(i, i + 3).some(out)) left.push(...all.slice(i, i + 3)); geo.setIndex(left); }      // none under the land
   geo.setAttribute('color', new T.BufferAttribute(tone, 4)); const m = kept.seashine = waterShine(T, kept, sharp).clone(); m.vertexColors = true; m.fog = false; return new T.Mesh(geo, m);
 }
 // Water takes the red out of what lies deep, and less of the green and blue. geo: gets its colours. level: the height of the water
@@ -309,4 +334,4 @@ function inGarden(floor, SC, things) {
   for (const t of things) if (there(t.matrix.elements[12], t.matrix.elements[14])) t.g = 'site';
 }
 if (typeof module !== 'undefined') Object.assign(globalThis, require('./plants.js'));      // in a page the scripts stand beside each other
-if (typeof module !== 'undefined') module.exports = { buildOutside, gardenHeight, gardenGlow, lampShadow, fillRings, sideGlow, outerOpenings, inOpening, outerWalls, gardenItems };
+if (typeof module !== 'undefined') module.exports = { shoreLand, buildOutside, gardenHeight, gardenGlow, lampShadow, fillRings, sideGlow, outerOpenings, inOpening, outerWalls, gardenItems };
