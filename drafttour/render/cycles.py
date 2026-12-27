@@ -151,8 +151,8 @@ def material(o, lamps):
         glow = g.new('emission', color=colour)
         g.link(g.math('multiply', g.seen(), 6 * lamps), f'{glow} strength')
         g.link(f'{glow} emission', 'output surface')
-    elif kind in ('glass', 'tinted'):                      # a thin pane: light goes straight through, the eye sees a little shine on it
-        clear = g.new('transparent_bsdf', color=[.4 + .6 * c for c in colour] if kind == 'tinted' else [.965, .98, .99])
+    elif kind in ('glass', 'tinted', 'tint'):                      # a thin pane: light goes straight through, the eye sees a little shine on it
+        clear = g.new('transparent_bsdf', color=[.4 + .6 * c for c in colour] if kind == 'tinted' else [.58 + .42 * c for c in colour] if kind == 'tint' else [.965, .98, .99])
         shine, fresnel = g.new('glossy_bsdf', roughness=.02, color=[.8, .8, .8]), g.new('fresnel', IOR=1.45)
         g.link(g.mix(g.math('multiply', g.math('multiply', f'{fresnel} fac', .6), g.seen()), f'{clear} BSDF', f'{shine} BSDF'), 'output surface')
     elif kind == 'water':                                  # its colour deepens what lies under it, and small waves break what it mirrors

@@ -111,7 +111,7 @@ function createDaylight(T,scene,width,depth,height,resolution){
     sky.intensity=(walk?1.5:1.05)*s.sky;
     const active=walk||s.night?fittings:[];
     for(let i=0;i<Math.max(active.length,lamps.length);i++){
-      if(!active[i]){lamps[i].visible=false;continue;}
+      if(!active[i]){lamps[i].intensity=0;continue;} // it stays: with another number of lights every material has to be prepared again
       const {p,c,e,dir,spread}=active[i];
       if(!lamps[i]){
         const lamp=new T.SpotLight(0xffffff,1,5,Math.PI*.36,.8,2);
@@ -119,7 +119,6 @@ function createDaylight(T,scene,width,depth,height,resolution){
         scene.add(lamp,lamp.target);
       }
       const lamp=lamps[i];
-      lamp.visible=s.lamps>0;
       lamp.position.fromArray(p);
       lamp.position.y+=level-.06;
       lamp.target.position.fromArray(dir).add(lamp.position);

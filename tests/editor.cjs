@@ -80,7 +80,7 @@ const draft=vm.runInContext(`
     assert.equal(lamp.color.getHex(),0xffffff);
     assert.equal(lamp.emissiveIntensity,0);
     assert.equal(tourData().lighting.lamps,0);
-    assert.ok(daylight.lamps.every(l=>!l.visible));
+    assert.ok(daylight.lamps.every(l=>!l.intensity));
     const daySky=world.background.clone(),daySun=daylight.sun.intensity,savedDay=yaml();
     $('viewNight').click();
     updateLighting(world,true);
@@ -88,13 +88,13 @@ const draft=vm.runInContext(`
     assert.equal(tourData().lighting.lamps,0);
     assert.equal(daylight.sun.intensity,0);
     assert.ok(world.background.b>world.background.r && world.background.b<daySky.b);
-    assert.ok(makeModel(false).userData.daylight.lamps.some(l=>l.visible));
+    assert.ok(makeModel(false).userData.daylight.lamps.some(l=>l.intensity>0));
     assert.ok(lamp.emissiveIntensity>1 && lamp.emissive.r>lamp.emissive.b);
     assert.ok(world.children.some(m=>m.isMesh && m.material!==lamp && m.material.emissive?.getHex()===0));
     assert.equal(fittings.length,2);
     assert.equal(liveFittings(fittings,false).length,1);
     assert.equal(daylight.lamps.length,2);
-    assert.ok(daylight.lamps.every(l=>l.visible && l.intensity>0));
+    assert.ok(daylight.lamps.every(l=>l.intensity>0));
     const [chandelier,vanity]=tourData().floors[0].items;
     assert.equal(chandelier.lampWatts,44);
     assert.ok(Math.abs(chandelier.above_floor+library.arc_chandelier.size[1]-ceilingOver([2500,3500]))<1);
@@ -109,7 +109,7 @@ const draft=vm.runInContext(`
     assert.equal(yaml(),savedDay);
     assert.equal(lamp.emissiveIntensity,0);
     assert.equal(lamp.color.getHex(),0xffffff);
-    assert.ok(daylight.lamps.every(l=>!l.visible));
+    assert.ok(daylight.lamps.every(l=>!l.intensity));
     // An older lamp that stands lights from under its bulb, and its shade glows with the bulb.
     plan.items=[{type:'box',model:'cove_floor_lamp',at:[2500,3500]}];
     all.lighting={};

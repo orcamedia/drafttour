@@ -130,12 +130,14 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
     if not any(d.get('screen') for d in plan['doors']): drawn = re.sub(r'/\*\+\*/.*?/\*-\*/', '', drawn)
     if not any('design' in w for w in plan['windows']) and not any('height' in d or 'look' in d for d in plan['doors']): drawn = re.sub(r'/\*design\*/.*?/\*endDesign\*/', '', drawn, flags=re.S)
     if not any('cloth' in d or 'paint' in d for d in plan['doors']): drawn = re.sub(r'/\*doorLook\*/.*?/\*endDoorLook\*/', '', drawn, flags=re.S)      # no door with a look of its own
+    if not any('relief' in d for d in plan['doors']): drawn = re.sub(r'/\*relief\*/.*?/\*endRelief\*/\n?', '', drawn, flags=re.S)      # no carved door
     if not any('hatch' in w for w in plan['windows']): drawn = re.sub(r'/\*hatch\*/.*?/\*endHatch\*/', '', drawn, flags=re.S)      # no opening without glass
     if not any('arch' in o for o in plan['windows'] + plan['doors']): drawn = re.sub(r'/\*arch\*/.*?/\*endArch\*/', '', drawn, flags=re.S)
     if not any('board' in f for f in plan.get('wallFinishes') or []): drawn = re.sub(r'/\*board\*/.*?/\*endBoard\*/', '', drawn, flags=re.S)     # no round corners
     if not any(f['kind'] in ('slats', 'fluted') and 'board' not in f for f in plan.get('wallFinishes') or []): drawn = re.sub(r'\n        /\*cut\*/.*?/\*endCut\*/', '', drawn, flags=re.S)     # no battens for a door or a window to cut through
     if not plan.get('curves'): drawn = re.sub(r'/\*curve\*/.*?/\*endCurve\*/', '', drawn, flags=re.S)
     if not plan.get('curtains'): drawn = re.sub(r'/\*curtains\*/.*?/\*endCurtains\*/\n?', '', drawn, flags=re.S)
+    if not any(r['type'] == 'timber' for r in plan.get('railings') or []): drawn = re.sub(r'/\*timber\*/.*?/\*endTimber\*/', '', drawn, flags=re.S)
     if not plan.get('railings'): drawn = re.sub(r'/\*rail\*/.*?/\*endRail\*/\n', '', drawn, flags=re.S)     # no balcony and no railing
     if not plan.get('lowWalls'):
         drawn = re.sub(r'/\*low\*/.*?/\*endLow\*/', '', drawn, flags=re.S)
@@ -155,12 +157,14 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
     if not any('cloth' in item for item in plan['items']):      # no piece covered with a cloth of its own
         drawn = re.sub(r'/\*cloth\*/.*?/\*endCloth\*/', '', drawn, flags=re.S)
     used = {item['type'] for item in plan['items']}
-    if not used & {'basin', 'wc', 'shower'} and not re.search(r'"(china|brass|amber|lamp)"', text):     # no bathroom: as scene.js was before it had these
+    if not used & {'basin', 'wc', 'shower', 'tub'} and not re.search(r'"(china|brass|amber|lamp)"', text):     # no bathroom: as scene.js was before it had these
         drawn = re.sub(r'(/\*bath\*/  basin: .*?/\*endBath\*/\n)', lambda _: PLAIN_BATHROOM, drawn, flags=re.S)
         drawn = re.sub(r'/\*bath\*/.*?/\*endBath\*/', '', drawn, flags=re.S)
     if not any(item.get('design') == 'vanity' for item in plan['items']):     # as scene.js was before the tap of a vanity turned to its bowl
         before = iter(VANITY_BEFORE)
         drawn = re.sub(r'/\*vanity\*/.*?/\*endVanity\*/', lambda _: next(before), drawn, flags=re.S)
+    if not any('tint' in item for item in plan['items']): drawn = re.sub(r'/\*tint\*/.*?/\*endTint\*/\n?', '', drawn, flags=re.S)      # no coloured glass
+    if 'tub' not in used: drawn = re.sub(r'/\*tub\*/.*?/\*endTub\*/\n?', '', drawn, flags=re.S)
     if 'shower' not in used: drawn = re.sub(r'/\*shower\*/.*?/\*endShower\*/', '', drawn, flags=re.S)
     if 'locker' not in used: drawn = re.sub(r'/\*locker\*/.*?/\*endLocker\*/', '', drawn, flags=re.S)
     if not any(item['type'] == 'shelf' and 'height' in item for item in plan['items']):     # every rack is as tall as racks were

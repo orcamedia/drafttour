@@ -98,7 +98,7 @@ function openingFields(o){
   }else{
     const [each,tracks]=doorPanels(a);
     out=num('doorHigh','Height',a.height??M.doorH,'min="1800"')+(a.passage?'':'<label>Made of<select id="doorGlass">'+doorChoices(doorMade(a),a.slide!=='panel')+'</select></label>')+
-      (a.passage||glassDoor(a)?'':`<label>Colour, with its frame<input id="doorTint" type="color" value="${escapeText(doorColour(a))}"></label>`+(a.color?'<button id="doorTintOff">Back to its usual colour</button>':''));
+      (a.passage||glassDoor(a)?'':`<label>Colour, with its frame<input id="doorTint" type="color" value="${escapeText(doorColour(a))}"></label>`+(a.color?'<button id="doorTintOff">Back to its usual colour</button>':'')+(a.fold?'':pick('doorRelief','Carved',[['','Flat'],...Object.entries(DATA.doorReliefs)],a.relief||'')));
     if(a.slide==='panel'){
       const halves=a.double?2:1;
       out+='<div class="numbers">'+pick('doorPanels','Panels',[2,3,4,5,6].map(n=>[n*halves,n*halves]),each*halves)+pick('doorTracks','Tracks',Array.from({length:Math.min(each,4)-1},(_,i)=>[i+2,i+2]),tracks)+'</div>'+
@@ -134,6 +134,7 @@ function wireOpenings(){
   on('doorGlass',el=>edit(()=>makeDoor(current().obj,el.value)));
   on('doorTint',el=>set('color',el.value));
   if($('doorTintOff')) $('doorTintOff').onclick=()=>edit(()=>plainDoor(current().obj));
+  on('doorRelief',el=>set('relief',el.value,''));
   on('doorPanels',el=>edit(()=>{const a=current().obj;delete a.tracks;if(+el.value===(a.double?4:2))delete a.panels;else a.panels=+el.value;}));
   on('doorTracks',el=>edit(()=>{const a=current().obj;delete a.tracks;if(doorPanels(a)[1]!==+el.value)a.tracks=+el.value;}));
 }

@@ -175,7 +175,7 @@ def write_job(folder, m):
             there, image = first[key]
             if image and there == i:
                 (folder/f'{i}.rgba').write_bytes(image.tobytes())
-            row(*o['color'], o['rough'], o['metal'], o['holes'], o['scale'], o['cos'], o['sin'], {'glass': 1, 'lamp': 2, 'sheer': 3, 'tinted': 4, 'water': 4, 'leaf': 5}.get(o['kind'], 0), *(image.size if image else (0, 0)), there)
+            row(*o['color'], o['rough'], o['metal'], o['holes'], o['scale'], o['cos'], o['sin'], {'glass': 1, 'lamp': 2, 'sheer': 3, 'tinted': 4, 'water': 4, 'leaf': 5, 'tint': 6}.get(o['kind'], 0), *(image.size if image else (0, 0)), there)
         row(len(lights))
         for lamp in lights:
             direction = np.array(lamp['dir'], float)

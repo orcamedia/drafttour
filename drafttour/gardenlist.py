@@ -10,6 +10,7 @@ import re
 
 from matplotlib.patches import Rectangle
 from shapely.geometry import LineString, Polygon
+from shapely.ops import unary_union
 
 from . import models, outside, schedule
 from .model import ft_in
@@ -79,7 +80,7 @@ def rows(m):
         pieces.setdefault((name, round(k.w), round(k.l), high and round(high)), []).append(k)
     out['furniture'] = [dict(name=name, width=wide, long=long, height=high, count=len(each)) for (name, wide, long, high), each in pieces.items()]
     ground = {}
-    for q in [*o['areas'], o['ground']]:
+    for q in [*o['areas'], *([] if o.get('sea') else [o['ground']]), *([dict(type='sand', color=o['shore']['sand'], polys=o['shore']['polys'], name='Beach')] if o.get('shore') else [])]:
         area = sum(Polygon(r[0], r[1:]).area for r in q['polys']) / 1e6
         if area < .005: continue
         key = q['type'], q['color'].lower(), q.get('name')
@@ -101,8 +102,11 @@ def rows(m):
     for q in o['pools']:
         g = max((Polygon(r[0], r[1:]) for r in q['water']), key=lambda g: g.area); a, b, c, d = g.bounds; x, y = g.centroid.coords[0]
         deep = -(q['plane'][0] + q['plane'][1] * x + q['plane'][2] * y)      # the floor is flat, so its middle has the usual depth
-        low, high = q['depth']
-        out['pools'].append(dict(name=q['name'] or f'Pool on {m.floors[q["level"]].title or "the floor"}', across=c - a, down=d - b, shallow=low, deep=high, area=g.area / 1e6, volume=g.area / 1e6 * max(0, deep - outside.WATER) / 1e3, edge=sum(Polygon(r[0], r[1:]).area for r in q['edge']) / 1e6, lit=bool(q.get('lit'))))
+        low, high = q['depth']; full, over = g.area / 1e6 * max(0, deep - (top := q.get('fall', outside.WATER))) / 1e3, Polygon()
+        for t in q.get('treads', ()):                       # where a step or a bench stands there is no water
+            k = unary_union([Polygon(r[0], r[1:]).buffer(0) for r in t['polys']]).difference(over); over = over.union(k)
+            if not k.is_empty: full -= k.area / 1e9 * max(0, -(q['plane'][0] + q['plane'][1] * k.centroid.x + q['plane'][2] * k.centroid.y) - max(t['z'], top))
+        out['pools'].append(dict(name=q['name'] or f'Pool on {m.floors[q["level"]].title or "the floor"}', across=c - a, down=d - b, shallow=low, deep=high, area=g.area / 1e6, volume=full, edge=sum(Polygon(r[0], r[1:]).area for r in q['edge']) / 1e6, lit=bool(q.get('lit'))))
     return {k: v for k, v in out.items() if v}
 
 
@@ -156,7 +160,7 @@ def sheet(m, page, n, pages, total):
         y -= HEAD - 16
     line(18, 36, 402, 36, RULE, .4)
     schedule.foot(text, mark, ['The marks are on the site plan. Heights are those of the drawing: agree the size to plant with the nursery. A hedge is counted as one row, a flowerbed as a grid, with the plants as far apart as it says.',
-                               'Areas are what shows, without the building and what lies on top. The height of a wall is from the lowest ground beside it, without its footing. Water is measured 100 mm under the edge of a pool. Add for cutting and waste.'])
+                               'Areas are what shows, without the building and what lies on top. The height of a wall is from the lowest ground beside it, without its footing. Water is measured 100 mm under the edge of a pool, or 20 mm where it runs over. Add for cutting and waste.'])
     return fig
 
 
