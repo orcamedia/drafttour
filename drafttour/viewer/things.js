@@ -270,7 +270,7 @@ function slabPart(T, { tops, holes, low, high }) { // rectangles [x0, x1, z0, z1
 function cabinetLights(T, items, MODELS) {
   return items.filter(i => i.units && i.under_lights).flatMap(i => { const a = i.turn * Math.PI / 2 - (i.angle || 0) * Math.PI / 180, c = Math.cos(a), n = Math.sin(a);
     return placed(i, MODELS).filter(p => p.cabinet?.name === 'wall_unit'/*inside*/ || INSIDE[p.cabinet?.with]/*endInside*/).map(p => { const r = p.r || 0, z = (p.cabinet.l / 2 - 52) / 1000 * p.s[2], u = p.x + z * Math.sin(r), v = p.z + z * Math.cos(r), w = (p.cabinet.w - 20) / 1000;
-      return { g: i.added ? 'style' : 'base', p: [i.x / 1000 + u * c + v * n, (i.above_floor || 0) / 1000 + p.y/*inside*/ + (INSIDE[p.cabinet.with] ? insideOf(p.cabinet.with, p.cabinet.h, p.cabinet.plinth).shelves[0] / 1000 : 0)/*endInside*/ - .011, i.d / 1000 - u * n + v * c], w, l: .015, e: UNDER * w, dir: [0, -1, 0], ax: [Math.cos(a + r), 0, -Math.sin(a + r)], c: [1, .85, .68] }; }); });
+      return { g: i.added ? 'style' : 'base', p: [i.x / 1000 + u * c + v * n, ((i.above_floor || 0) + (i.lift || 0)) / 1000 + p.y/*inside*/ + (INSIDE[p.cabinet.with] ? insideOf(p.cabinet.with, p.cabinet.h, p.cabinet.plinth).shelves[0] / 1000 : 0)/*endInside*/ - .011, i.d / 1000 - u * n + v * c], w, l: .015, e: UNDER * w, dir: [0, -1, 0], ax: [Math.cos(a + r), 0, -Math.sin(a + r)], c: [1, .85, .68] }; }); });
 }
 const UNDER = 4; // watts for each metre
 /*endCabinets*/
@@ -353,9 +353,12 @@ function panelShape(T, panels) {
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(Float32Array.from(P), 3)); g.setAttribute('normal', new T.BufferAttribute(Float32Array.from(N), 3)); return g;
 }
 // the floors that rooms have for themselves, laid on that of the level: a finish of the room's own, or tiles where the level has no finish.
-// up: later rooms lie a hair higher, so that a room drawn inside another one shows. laid: without the openings of stairs
+// up: later rooms lie a hair higher, so that a room drawn inside another one shows. laid: by the height it lies at, without the openings of stairs
 const roomFloors = f => (f.rooms || []).flatMap((r, i) => { const mat = r.finish ? 'rf' + i : r.tile && !f.finishes?.floor ? 'tile' : null;
-  return mat ? [{ mat, finish: r.finish, up: r.finish ? i * 2e-4 : 0, polys: r.laid || (r.poly ? [[r.poly]] : r.rects.map(([a, b, c, e]) => [[[a, b], [c, b], [c, e], [a, e]]])) }] : []; });
+  return mat ? (r.laid || [{ h: 0, polys: r.poly ? [[r.poly]] : r.rects.map(([a, b, c, e]) => [[[a, b], [c, b], [c, e], [a, e]]]) }]).map(({ h, polys }) => ({ mat, finish: r.finish, up: (r.finish ? i * 2e-4 : 0) + h / 1000, polys })) : []; });
+// how high the floor lies at a place, in mm over that of the storey (floorlevels.py)
+const floorHeight = (P, x, d) => { if (!P.floorLevels) return 0; const on = polys => polys.some(([outer, ...holes]) => inRing(outer, x, d) && !holes.some(r => inRing(r, x, d))), s = P.treads.filter(q => on(q.polys)).map(q => q.h), h = P.floorLevels.find(q => on(q.polys))?.h || 0; return s.length ? Math.max(h, ...s) : h; };
+const inRing = (r, x, d) => { let odd = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > d) !== (r[j][1] > d) && x < (r[j][0] - r[i][0]) * (d - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) odd = !odd; return odd; };
 // one entry for every piece of every placed model: g group, name and k which piece, matrix where it stands
 // A run of cabinets is made of units and boards, and what it is made of goes on from one to the next: at says where each has its place in the run. The grain
 // stands upright on fronts and sides, as joiners cut it, and runs along a worktop: along the side of an L or a U too, from the corner on
@@ -366,11 +369,11 @@ function runCloth(i, front, cabinet, dye, { x, y, z, r = 0 }) {
 function buildThings(T, PLAN, MODELS, ready = {}) {
   return PLAN.items.filter(i => i.model || i.units).flatMap(i => placed(i, MODELS).flatMap(({ name, x, y, z, s, front, cabinet, only, bareModel, black, r = 0, bare }) => {
     const a = i.turn * Math.PI / 2 - (i.angle || 0) * Math.PI / 180, c = Math.cos(a), n = Math.sin(a);
-    const matrix = new T.Matrix4().makeRotationY(a + r).multiply(new T.Matrix4().makeScale(...s)).setPosition(i.x / 1000 + x * c + z * n, (i.above_floor || 0) / 1000 + y, i.d / 1000 - x * n + z * c);
+    const matrix = new T.Matrix4().makeRotationY(a + r).multiply(new T.Matrix4().makeScale(...s)).setPosition(i.x / 1000 + x * c + z * n, ((i.above_floor || 0) + (i.lift || 0)) / 1000 + y, i.d / 1000 - x * n + z * c);
     const covers = i.units && !i.model && i.cloth ? { cloth: { char: i.cloth[front], stone: front === 'splashback' ? i.cloth.splashback : i.cloth.worktop, plinth: i.cloth.plinth } } : i;
     const dress = t => { const p = ownCloth(t.p, t.k, covers); if (!p) return t; const { at, way } = covers === i ? {} : runCloth(i, front, cabinet, t.p.dye, { x, y, z, r }), id = `${t.name} cloth ${s}${at ? ' at ' + at : ''}`, geo = ready[`${id} ${t.k} ${p.cloth.grain || ''}`] ||= layCloth(T, t.geo, s, p.cloth.grain, at, way); return { ...t, name: id, geo, p: { ...p, n: geo.attributes.position.count } }; };
     const mine = (i.colors ? ' ' + Object.entries(i.colors).flat().join(' ') : '') + (i.cloth ? ' ' + Object.entries(i.cloth).map(([part, q]) => `${part} ${q.kind} ${q.color}`).join(' ') : ''), hue = front && i.fronts, top = hue && (front === 'splashback' && hue.splashback || hue.worktop), own = hue ? { ...PLAN.palette, ...(hue[front] && { char: hue[front] }), ...(top && { stone: top }), ...(hue.plinth && { plinth: hue.plinth }) } : PLAN.palette, look = /*wood*/(i.wood ? 'wood ' : '') + /*endWood*/(hue ? `${name} ${hue[front] || ''} ${top || ''}${hue.plinth ? ' ' + hue.plinth : ''}` : name + mine); // a run can have colours of its own, and so can one piece
     if (i.flipped && i.model) return (ready[name + ' flipped'] ||= flippedParts(T, ready[name] ||= modelParts(T, MODELS[name]))).map(({ geo, p }, k) => ({ g: i.added ? 'style' : 'base', name: name + ' flipped' + mine, k, p: ownColour(p, k, i.colors) || dyed(p, own), geo, matrix })).map(dress);
     return (ready[name] ||= cabinet ? cabinetParts(T, cabinet) : only ? (q => black ? blackened(q) : q)(bareModel ? appliance(T, modelParts(T, MODELS[only]), only) : modelParts(T, MODELS[only])) : modelParts(T, MODELS[name])).map(({ geo, p }, k) => bare && p.dye === 'stone' ? null : ({ g: i.added ? 'style' : 'base', name: look, k, p: /*wood*/i.wood && cabinet && p.dye === 'char' ? { ...dyed(p, own), grain: 1 } : /*endWood*/ownColour(p, k, i.colors) || dyed(p, own), geo, matrix })).filter(Boolean).map(dress); }));
 }
-if (typeof module !== 'undefined') module.exports = { insideOf, islandHood, cabinetBoxes, cabinetLegs, cabinetRing, cabinetJoinery, cabinetLights, slabPart, placed, inflate, unpack, shape, modelNames, ownItems, modelParts, buildThings, roomFloors, ownColour, layCloth, panelShape };
+if (typeof module !== 'undefined') module.exports = { insideOf, islandHood, cabinetBoxes, cabinetLegs, cabinetRing, cabinetJoinery, cabinetLights, slabPart, placed, inflate, unpack, shape, modelNames, ownItems, modelParts, buildThings, roomFloors, floorHeight, ownColour, layCloth, panelShape };

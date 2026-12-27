@@ -348,8 +348,8 @@ def _checked(raw):
 @functools.lru_cache(32)
 def _described(file, *_):
     try:
-        return _checked(file.read_bytes())
-    except (OSError, ValueError):
+        return _checked(file.read_bytes())                 # an OSError goes on to described(), so that only an answer is remembered
+    except ValueError:
         return None
 
 
@@ -358,9 +358,9 @@ def described(collection):
     file = folder() / collection / 'library.json'
     try:
         s = file.stat()
-    except OSError:
+        return _described(file, s.st_mtime_ns, s.st_size)
+    except OSError:                                        # not there, or another program such as a virus scanner has it open just now
         return None
-    return _described(file, s.st_mtime_ns, s.st_size)
 
 
 def title(collection):
@@ -412,10 +412,10 @@ def _learn(collection):
         except (OSError, ValueError, KeyError, TypeError):
             pass
     try:
-        _put(file, json.dumps(whole, ensure_ascii=False, indent=1).encode())
+        _put(file, content := json.dumps(whole, ensure_ascii=False, indent=1).encode())
     except OSError as error:
         raise Unreachable(f'cannot write to {folder()}: {error.strerror or error}')
-    return described(collection)
+    return _checked(content)                               # not read again: Windows can keep a new file closed for a moment
 
 
 def _bring(collection, key, known):

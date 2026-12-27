@@ -60,8 +60,8 @@ function designView(doc,scenes,index){
   }finally{({all,models,plan,M,floor}=previous);}
 }
 // What the list of changes tells of an object, and the other parts of a floor, which it only names
-const DESIGN_REST=['stairs','lifts','railings','columns','fittings','lighting','finishes','wall_finishes','services'];
-const DESIGN_WORDS={stairs:'stairs',lifts:'lifts',railings:'railings',columns:'columns',fittings:'ceiling lights',lighting:'lighting',finishes:'floor and wall finishes',wall_finishes:'finishes on parts of walls',services:'sockets and water points'};
+const DESIGN_REST=['stairs','lifts','railings','columns','fittings','lighting','finishes','wall_finishes','services','levels','level_steps'];
+const DESIGN_WORDS={stairs:'stairs',lifts:'lifts',railings:'railings',columns:'columns',fittings:'ceiling lights',lighting:'lighting',finishes:'floor and wall finishes',wall_finishes:'finishes on parts of walls',services:'sockets and water points',levels:'levels of the floor',level_steps:'steps within a floor'};
 function designObject(o){
   const {id,at,line,path,x,y,w,h,...set}=Array.isArray(o.obj)?{}:o.obj,mid=[o.x+o.w/2,o.y+o.h/2],room=['walls','partitions'].includes(o.key)?null:plan.rooms.find(r=>inRoom(r,mid));
   return {id:o.obj.id,kind:o.key,name:o.name.replace(/ \d+$/,''),mid,size:[o.w,o.h],points:JSON.stringify(o.points||null),set:JSON.stringify(set),turn:JSON.stringify([set.face,set.angle||0]),room:room?.name||''};

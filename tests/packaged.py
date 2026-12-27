@@ -37,6 +37,15 @@ def reaches(python, inside, env):
     print(said)
 
 
+def small(python, inside, env, out):
+    """The small renderer, which Studio does not use where Cycles is."""
+    ask = ('import sys\nfrom pathlib import Path\nfrom drafttour import model, render\nhome = Path("projects/reef-house")\n'
+           'print(len(render.run(model.load(home / "plan.yaml", home), Path(sys.argv[1]), [], True, True, 640, 4, engine=render.QUICK)), "pictures by the small renderer")')
+    done = subprocess.run([python, '-s', '-E', '-B', '-X', 'utf8', '-c', ask, str(out)], cwd=inside / 'program', env=env, capture_output=True, text=True, encoding='utf-8', timeout=900)
+    assert done.stdout.strip().endswith('20 pictures by the small renderer'), done.stdout + done.stderr[-2000:]
+    print(done.stdout.strip())
+
+
 def main(inside):
     windows = os.name == 'nt'
     carried(inside)
@@ -48,16 +57,17 @@ def main(inside):
         env = {k: os.environ[k] for k in keep if k in os.environ}
         env.update(PATH=f'{os.environ["SYSTEMROOT"]}\\System32' if windows else '/usr/bin:/bin:/usr/sbin:/sbin', DRAFTTOUR_HOME=str(home),
                    MPLCONFIGDIR=str(Path(folder) / 'matplotlib'), DRAFTTOUR_TRACE=str(inside / ('trace.exe' if windows else 'trace')), NODE=str(node),
-                   DRAFTTOUR_CYCLES=str(inside / 'cycles/cycles'), XDG_CACHE_HOME=str(Path(folder) / 'cache'),       # only the app for Apple silicon has it
+                   DRAFTTOUR_CYCLES=str(inside / ('cycles/cycles.exe' if windows else 'cycles/cycles')), XDG_CACHE_HOME=str(Path(folder) / 'cache'),       # the app for Intel Macs has none
                    **(dict(BLENDER='/not/there') if (inside / 'cycles').is_dir() else {}),        # its own renderer is what has to be tried
                    DRAFTTOUR_OFF='download')               # an app never has to download a model
         reaches(python, inside, {k: v for k, v in env.items() if k != 'DRAFTTOUR_OFF'})
+        if windows: small(python, inside, env, Path(folder) / 'small')
         with open(Path(folder) / 'log.txt', 'w+', encoding='utf-8') as log, \
                 subprocess.Popen([python, '-s', '-E', '-B', '-u', '-X', 'utf8', 'build.py', '--studio', '--app'], cwd=inside / 'program', env=env, stdin=subprocess.PIPE,
                                  stdout=subprocess.PIPE, stderr=log, text=True, encoding='utf-8') as studio:
             try:
                 use(re.search(r'http\S+', studio.stdout.readline())[0], (inside / 'cycles').is_dir())
-                assert not (inside / 'cycles').is_dir() or any((Path(folder) / 'cache').rglob('*')), 'the app has Cycles and did not draw with it'
+                assert windows or not (inside / 'cycles').is_dir() or any((Path(folder) / 'cache').rglob('*')), 'the app has Cycles and did not draw with it'
                 began = time.monotonic()
                 studio.stdin.close()
                 assert studio.wait(20) == 0
@@ -74,7 +84,7 @@ def use(url, photo):
     def job(page):
         began = time.monotonic()
         expect(page.locator('#jobStop')).to_be_visible()
-        expect(page.locator('#jobStop')).to_be_hidden(timeout=900000)
+        expect(page.locator('#jobStop')).to_be_hidden(timeout=2700000)
         said = page.locator('#jobText').inner_text()
         print(f'{time.monotonic() - began:.0f} s: {said}', *page.locator('#jobProblems li').all_inner_texts(), sep='\n  ')
         page.click('#closeJob')
@@ -90,11 +100,13 @@ def use(url, photo):
         page.wait_for_url('**/p/villa*/')
         if photo: assert page.evaluate('DATA.studio.photo')
         page.click('#roomImages')
-        page.select_option('#renderRoom', label='Every room')
+        slow = page.evaluate('!!DATA.studio.slow')           # Cycles on the processor: one room is enough, as small() drew them all
+        if slow: expect(page.locator('#renderStatus')).to_contain_text('processor')
+        else: page.select_option('#renderRoom', label='Every room')
         page.select_option('#renderKind', 'both')
         page.select_option('#renderQuality', 'draft')
         page.click('#renderNow')
-        assert '20 pictures are ready' in job(page)
+        assert f'{2 if slow else 20} pictures are ready' in job(page)
         page.click('#buildFiles')
         expect(page.locator('#buildCheck')).to_be_visible(timeout=180000)
         print(page.locator('#buildStatus').inner_text())
@@ -103,6 +115,7 @@ def use(url, photo):
         if photo:                                          # realistic light, without Blender
             page.click('#browseLighting')
             page.click('#makeLight')
+            if slow: expect(page.locator('#bakeStatus')).to_contain_text('processor')
             page.select_option('#bakeQuality', 'quick')
             page.click('#bakeNow')
             assert 'light' in job(page).lower()

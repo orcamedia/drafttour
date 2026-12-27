@@ -17,9 +17,9 @@ function tourFloor(){
     const [a,b,c,d]=bounds(roomRings(r).flat());
     const size=r.size?.map(v=>[Number(String(v).replace(/^~/,'')),!String(v).startsWith('~')]);
     return {name:r.name,rects:r.rects,poly:r.shape||curvesHere(r)&&r.rects.length===1?roomRings(r)[0]:undefined,short:r.short,pin,spot,area:areaOf(r),size,
-      box:[c-a,d-b],look:tourLook(r,spot),tile:roomTiled(r),bright:r.brightness,...(floorFinish(r)?{finish:floorFinish(r)}:{}),...((roomTiled(r)||floorFinish(r))&&laidFloor(r))};
+      box:[c-a,d-b],look:tourLook(r,spot),tile:roomTiled(r),bright:r.brightness,...(floorFinish(r)?{finish:floorFinish(r)}:{}),...((floorFinish(r)||roomTiled(r))&&laidOf(r)?{laid:laidOf(r)}:{})};
   });
-  const {items:here,windows,doors}=sceneObjects(true), items=inTheGarden(here);
+  const {items:here,windows,doors}=sceneObjects(true), items=inTheGarden(here), stands=levelScene(items,doors);
   const used=records().filter(o=>o.key==='items');
   items.forEach((item,i)=>{
     if(item.parametric){
@@ -66,9 +66,9 @@ function tourFloor(){
     return [...line,o.mm+dimensionMark(o),Math.floor(inches/120)+"' "+(inches%120/10)+'"',o.tour_only?1:0];
   });
   const extent=bounds([...M.outline,...dims.flatMap(d=>[d.slice(0,2),d.slice(2,4)])]);
-  const wallFinishes=wallFinishData(), railings=railingData(), curtains=curtainData();
+  const wallFinishes=wallFinishData(), railings=levelRails(railingData()), curtains=curtainData();
   const ends=M.under&&joinRegions([...bands[1].polys,...floorColumns().map(([x,y,w,l])=>[[[x-w/2,y-l/2],[x+w/2,y-l/2],[x+w/2,y+l/2],[x-w/2,y+l/2]]])].map(([r])=>[[leftTurning(r)]]));
-  return {...M,...(ends&&{wallTops:wallEnds(ends,M.under,M.ceil).map(k=>({polys:regionRound(k.polys),plane:k.plane}))}),...openSides(),columns:floorColumns(),hoods:floorSurrounds(),wallFinishes:wallFinishes.length?wallFinishes:undefined,railings:railings.length?railings:undefined,curtains:curtains.length?curtains:undefined,palette:all.palette||{},sun:all.sun||defaultSun,finishes:plan.finishes||{},y:M.y??0,extent,rooms,items,doors,windows,dims,plan:walls,bands,fullWalls,lowWalls,
+  return {...M,...(ends&&{wallTops:wallEnds(ends,M.under,M.ceil).map(k=>({polys:regionRound(k.polys),plane:k.plane}))}),...openSides(),...stands,columns:floorColumns(),hoods:floorSurrounds(),wallFinishes:wallFinishes.length?wallFinishes:undefined,railings:railings.length?railings:undefined,curtains:curtains.length?curtains:undefined,palette:all.palette||{},sun:all.sun||defaultSun,finishes:plan.finishes||{},y:M.y??0,extent,rooms,items,doors,windows,dims,plan:walls,bands,fullWalls,lowWalls,
     fittings:hangFittings(),lifts:liftData(),solid:boxWalls(),curves:curveData(plan),leans:openWalls([]).parts.map(p=>posedBox(p.pose,p.box)),grid:{nx,ny,cell:100,runs}};
 }
 
@@ -246,14 +246,15 @@ function setupRenders(){
   const off=DATA.studio?.off?.includes('render');
   $('roomImages').hidden=!!off;
   const SIZE={draft:['Preview',640,1024],standard:['Standard',1280,2048],high:['High',2048,4096]};
+  const slow=DATA.studio?.slow?' Without Blender this PC draws the pictures on its processor, which can take minutes for each. Start with Preview.':'';
   function clear(){
     const tour=$('renderKind').value==='tour';
     const quality=$('renderQuality').value;
     $('renderQuality').replaceChildren(...Object.entries(SIZE).map(([k,q])=>new Option(q[0]+' · '+q[tour?2:1]+' px',k)));
     $('renderQuality').value=quality;
     $('renderRoom').disabled=tour;
-    if(tour) status.textContent='One page with every room'+(all.outside?' and the garden':'')+'. Visitors look around and go through the doors to the next room, also without internet. '+(all.lighting?.night?'It has Day and Night. ':'')+'Some call it a 720° tour. '+(DATA.studio?.photo?'':'With Blender 5 installed, which is free, the pictures have the quality of a photo. ')+'You can go on editing meanwhile.';
-    else status.textContent='The camera stands where it shows the most of the room. '+(DATA.studio?.photo?'The pictures have the quality of a photo.':'With Blender 5 installed, which is free, the pictures have the quality of a photo.')+' You can go on editing meanwhile.';
+    if(tour) status.textContent='One page with every room'+(all.outside?' and the garden':'')+'. Visitors look around and go through the doors to the next room, also without internet. '+(all.lighting?.night?'It has Day and Night. ':'')+'Some call it a 720° tour.'+(DATA.studio?.photo?'':' With Blender 5 installed, which is free, the pictures have the quality of a photo.')+slow+' You can go on editing meanwhile.';
+    else status.textContent='The camera stands where it shows the most of the room. '+(DATA.studio?.photo?'The pictures have the quality of a photo.'+slow:'With Blender 5 installed, which is free, the pictures have the quality of a photo.')+' You can go on editing meanwhile.';
   }
   $('roomImages').onclick=()=>{
     if(dragging()||dialog.open)return;

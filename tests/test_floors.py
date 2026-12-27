@@ -65,7 +65,11 @@ class House(unittest.TestCase):
             with self.subTest(change):
                 raw['floors'][1]['rooms'][0].update(change); m = model.parse(raw, ROOT / 'x.yaml')
                 below, above = (web.data(f, m.floors)['rooms'][0] for f in m.floors); hole = m.floors[1].below[0].hole; self.assertNotIn('laid', below)
-                laid = unary_union([Polygon(p[0], p[1:]) for p in above['laid']]); self.assertLess(laid.intersection(hole).area, 1); self.assertAlmostEqual(laid.area, 7600 * 5600 - hole.area, delta=5)
+                laid = unary_union([Polygon(p[0], p[1:]) for q in above['laid'] for p in q['polys']]); self.assertLess(laid.intersection(hole).area, 1); self.assertAlmostEqual(laid.area, 7600 * 5600 - hole.area, delta=5)
+                self.assertEqual([q['h'] for q in above['laid']], [0])
+                raw['floors'][1]['levels'] = [dict(at=[200, 3800, 2200, 5800], level=150)]; m = model.parse(raw, ROOT / 'x.yaml'); del raw['floors'][1]['levels']      # a part of it lies higher too
+                area = {q['h']: sum(Polygon(p[0], p[1:]).area for p in q['polys']) for q in web.data(m.floors[1], m.floors)['rooms'][0]['laid']}
+                self.assertEqual(set(area), {0, 150}); self.assertAlmostEqual(area[150], 2000 * 2000, delta=5); self.assertAlmostEqual(area[0], 7600 * 5600 - 2000 * 2000 - hole.area, delta=5)
 
     def test_stairs_of_timber(self):
         """Their colour goes to the steps and to the railing around the opening they come up through."""
