@@ -35,7 +35,8 @@ class Quality(unittest.TestCase):
             self.errors = []
             c = b.new_context(**{'viewport': dict(width=900, height=600), 'device_scale_factor': 2, **view})
             c.add_init_script(f'({SLOW})()')
-            g = c.new_page(); g.on('pageerror', lambda e: self.errors.append(str(e)))
+            g = c.new_page(); g.set_default_timeout(120000)      # without a graphics card the first picture of a garden alone can take half a minute
+            g.on('pageerror', lambda e: self.errors.append(str(e)))
             yield g
             b.close()
             self.assertEqual(self.errors, [])
