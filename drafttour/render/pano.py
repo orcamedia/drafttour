@@ -109,6 +109,13 @@ def seen(floor):
     return solid
 
 
+def neighbours(here, walls):
+    """The places in the garden that see each other, with no third one between them. A sunbed on the only way there does not part them."""
+    places = {i: s['at'] for i, s in here if s.get('outside')}
+    far = {(i, j): math.dist(places[i], places[j]) for i in places for j in places if i != j}
+    return [(i, j) for (i, j), d in far.items() if not any(max(far[i, k], far[k, j]) < d for k in places if k not in (i, j)) and not LineString([places[i], places[j]]).intersects(walls)]
+
+
 def links(m):
     """For every stop the ways on: which stop, where to look for it (turn and tilt, as angles of the plan), and what kind of way it is."""
     all_ = stops(m)
@@ -134,6 +141,8 @@ def links(m):
         walls.append(seen(floor))
         for (i, j), cells in sorted(grids[level].meet.items()):
             join(i, j, toward(level, i, all_[j]['at'], (i, j)))
+        for i, j in neighbours(here, walls[level]):
+            if (i, j) not in grids[level].meet: join(i, j, all_[j]['at'])
 
     def whose(level, at):
         cell = grids[level].nearest(at)

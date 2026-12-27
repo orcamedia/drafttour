@@ -91,6 +91,20 @@ class PanoTest(unittest.TestCase):
             self.assertFalse({'Bedroom', 'Kitchen', 'Main bedroom'} & (ways['Pool'] | ways['Garden']))
         self.assertEqual([s['name'] for s in pano.stops(m)], [s['name'] for s in render.cameras(m, [], False, True, 320, 8)])
 
+    def test_things_in_the_garden_do_not_part_its_places(self):
+        """A sunbed may stand on the only way from the terrace to the pool, which one still sees."""
+        path = ROOT / 'examples/garden-house.yaml'
+        m = model.parse(model.read_yaml(path.read_text(encoding='utf-8')), path, path.parent)
+        real, name = pano.Grid.__init__, {i: s['name'] for i, s in enumerate(pano.stops(m))}
+
+        def parted(grid, *args):
+            real(grid, *args)
+            for pair in [p for p in grid.meet if {name[p[0]], name[p[1]]} == {'Terrace', 'Pool'}]: del grid.meet[pair]
+        with patch.object(pano.Grid, '__init__', parted): ways = {k[1]: v for k, v in self.ways(m).items()}
+        self.assertIn('Pool', ways['Terrace'])
+        self.assertIn('Terrace', ways['Pool'])
+        self.assertNotIn('Drive', ways['Garden'])          # the pool lies between
+
     def test_the_plan_at_night(self):
         path = ROOT / 'examples/garden-house.yaml'
         m = model.parse(model.read_yaml(path.read_text(encoding='utf-8')) | dict(lighting=dict(lamps=0, exposure=1.2, night=True)), path, path.parent)
