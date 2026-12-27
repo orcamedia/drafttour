@@ -16,6 +16,17 @@ function shoreLand(O, far, round = false) {
   if (round) { const a = Math.acos(Math.max(-1, Math.min(1, (lim - uc) / far))); for (let i = 0; i <= 96; i++) { const t = a + (2 * Math.PI - 2 * a) * i / 96; out.push(at(uc + far * Math.cos(t), v + far * Math.sin(t))); } } else out.push(at(lim, v1 + far), at(u0 - far, v1 + far), at(u0 - far, v0 - far), at(lim, v0 - far));
   return { ring: lim > u0 + 1 ? [...out, at(lim, v0), at(u0, v0), at(u0, v1), at(lim, v1)] : out, lim };
 }
+// The plants on the land beyond the plot, for each of its sides: trees in loose rows with shrubs before them, none on the side of the sea or on its beach
+function beyondPlants(O) {
+  let seed = 311; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, b = O.bounds, wide = b[2] - b[0], deep = b[3] - b[1], [k, s] = O.shore ? seaward(O.shore.side) : [0, 0], lim = O.shore && shoreLand(O, 1e6).lim - 1500, usual = { palm: 6500, tree: 6500, pine: 8000 }[O.beyond], out = {};
+  for (const [side, l, at] of [['up', wide, (t, o) => [b[0] + t, b[1] - o]], ['down', wide, (t, o) => [b[0] + t, b[3] + o]], ['left', deep, (t, o) => [b[0] - o, b[1] + t]], ['right', deep, (t, o) => [b[2] + o, b[1] + t]]]) {
+    if (side === O.shore?.side) continue;
+    const list = out[side] = [], set = (type, t, o, h) => { const [x, d] = at(t, o); if (!O.shore || (k ? d : x) * s < lim) list.push({ type, x: Math.round(x), d: Math.round(d), h: Math.round(h) }); };
+    const gap = Math.max(5500, l / 9), over = side === 'up' || side === 'down' ? 12000 : 0; for (let row = 0; row < 3; row++) for (let t = -over + (row % 2) * gap / 2; t < l + over; t += gap) set(O.beyond, t + gap * .5 * rnd(), 4500 + row * 6000 + 3000 * rnd(), usual * (.8 + .45 * rnd()));
+    const near = Math.max(2600, l / 16); for (let t = 0; t < l; t += near) set('shrub', t + near * .5 * rnd(), 1600 + 1400 * rnd(), 1300 + 900 * rnd());
+  }
+  return out;
+}
 function gardenHeight(O) {
   const on = (polys, x, d) => polys.some(([outer, ...holes]) => withinRing(outer, x, d) && !holes.some(r => withinRing(r, x, d))), steps = O.steps.filter(q => q.garden);
   const fall = shoreFall(O.shore);
@@ -159,6 +170,7 @@ function buildOutside(T, O, lush = false, wide = 0) {
 
   // ---------- plants
   if (lush) { Object.assign(mats, plantLooks); growPlants(T, O, G, lot); }
+  if (lush && wide && O.beyond) { for (const n of ['plants', 'bark']) mats['far' + n] = plantLooks[n]; for (const [side, plants] of Object.entries(beyondPlants(O))) if (plants.length) growPlants(T, { plants, flowers: [] }, G - .2, (name, mat) => lot('Beyond ' + side, 'far' + mat), 3000); }
   const fine = O.plants.length < 40 ? 2 : 1;
   const blob = (mat, x, y, z, r, flat = 1, detail = fine) => { const g = new T.IcosahedronGeometry(1, detail), p = g.attributes.position, n = g.attributes.normal, a = rnd() * 9, v = new T.Vector3();
     for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = 1 + .1 * Math.sin(v.x * 5 + a) * Math.cos(v.z * 4 - a) + .08 * Math.sin(v.y * 7 + a * 2); p.setXYZ(i, x + v.x * k * r, y + v.y * k * r * flat, z + v.z * k * r); v.y /= flat; v.normalize(); n.setXYZ(i, v.x, v.y, v.z); }
@@ -336,4 +348,4 @@ function inGarden(floor, SC, things) {
   for (const t of things) if (there(t.matrix.elements[12], t.matrix.elements[14])) t.g = 'site';
 }
 if (typeof module !== 'undefined') Object.assign(globalThis, require('./plants.js'));      // in a page the scripts stand beside each other
-if (typeof module !== 'undefined') module.exports = { shoreLand, buildOutside, gardenHeight, gardenGlow, lampShadow, fillRings, sideGlow, outerOpenings, inOpening, outerWalls, gardenItems };
+if (typeof module !== 'undefined') module.exports = { shoreLand, beyondPlants, buildOutside, gardenHeight, gardenGlow, lampShadow, fillRings, sideGlow, outerOpenings, inOpening, outerWalls, gardenItems };

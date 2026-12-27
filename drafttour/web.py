@@ -59,7 +59,7 @@ def ground(kinds=None):
 
 def grounds(outside):
     """The kinds of ground that a garden shows, and the plants when they are realistic and there are any: only their pictures go into its tour."""
-    hedge = (outside['fence'] or {}).get('type') == 'hedge'; lush = outside.get('planting') == 'realistic' and (hedge or outside['plants'] or outside.get('flowers'))
+    hedge = (outside['fence'] or {}).get('type') == 'hedge'; lush = outside.get('planting') == 'realistic' and (hedge or outside['plants'] or outside.get('flowers') or outside.get('beyond'))
     return {outside['ground']['type'], *(q['type'] for q in outside['areas']), *(['gravel'] if any(q.get('over') for q in outside['pools']) else []), *(['paving'] if outside['pools'] or outside.get('levels') or outside.get('low_walls') else []), *(['gravel'] if (outside['roof'] or {}).get('type') == 'flat' else []),
             *(['plants', 'bark', *(['hedge'] if hedge else [])] if lush else [])}
 

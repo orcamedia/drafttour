@@ -437,6 +437,19 @@ class Outside(unittest.TestCase):
         self.assertEqual(said(), [])
         self.assertRegex(' '.join(said(low_walls=[dict(at=[17500, 500, 18600, 2500], height=2000)])), 'is blocked')
 
+    def test_plants_beyond_the_plot(self):
+        """They stand around the plot and never on it, and leave the side of the sea and its beach free."""
+        for raw in (sample(beyond='tree', planting='realistic'), outside_shapes.shore('right', beyond='palm', planting='realistic')):
+            d = model.parse(raw, SAMPLE).outside.data; a, b, c, e = d['bounds']
+            got = json.loads(subprocess.run(['node', '-e', "const o=require('./drafttour/viewer/outside.js');console.log(JSON.stringify(o.beyondPlants(JSON.parse(require('fs').readFileSync(0,'utf8')))))"], input=json.dumps(d), capture_output=True, text=True, encoding='utf-8', check=True, cwd=ROOT).stdout)
+            self.assertEqual(set(got), {'up', 'down', 'left', 'right'} - ({d['shore']['side']} if 'shore' in d else set())); every = [p for them in got.values() for p in them]
+            self.assertGreater(len(every), 40); self.assertLess(len(every), 220); self.assertFalse([p for p in every if a < p['x'] < c and b < p['d'] < e]); self.assertEqual({p['type'] for p in every}, {d['beyond'], 'shrub'})
+            if 'shore' in d: self.assertLess(max(p['x'] for p in every), d['shore']['start'])
+            self.assertTrue({'plants', 'bark'} <= web.grounds(d))
+        self.assertNotIn('beyond', load().outside.data)
+        for said, change in (('need planting: realistic', dict(beyond='palm', planting='simple')), ('must be one of', dict(beyond='cactus', planting='realistic'))):
+            with self.subTest(said), self.assertRaisesRegex(model.PlanError, said): load(**change)
+
     def test_climbing_plants(self):
         wall = dict(at=[-3000, 1000, -2800, 5000], height=2200)
         o = load(low_walls=[wall], plants=[dict(type='climber', at=[-2600, 3000]), dict(type='climber', at=[-3300, 3000], color='#e6762f', height=2000), dict(type='climber', at=[-1500, 5500])]).outside.data['plants']
@@ -461,6 +474,7 @@ class Outside(unittest.TestCase):
         lagoon = outside_shapes.lagoon; made |= {'over water': lagoon(), 'over water, no steps': lagoon(steps=[], pools=[], drop=700), 'over water, a high deck': lagoon(areas=[dict(type='decking', at=[-3000, 7000, 11000, 13000], level=300), dict(type='paving', at=[-3000, 14000, 2000, 18000])], steps=[], low_walls=[dict(at=[-3000, 12700, 1500, 13000])]),
                  'over water, no decks': lagoon(areas=[], steps=[], lights=[])}
         made |= {f'the sea {side}': outside_shapes.shore(side) for side in outside.SIDES} | {'the roof under a deck': outside_shapes.tucked(), 'the same at both ends': outside_shapes.tucked(overhang_ends=1500), 'a gable with a point': outside_shapes.tucked(overhang_ends=[400, 800], overhang_ridge=[400, 3800]), 'points at both ends': outside_shapes.tucked(overhang_ends=600, overhang_ridge=2000)}
+        made['trees around'] = sample(beyond='tree', planting='realistic')
         made['climbers'] = sample(low_walls=[dict(at=[-3000, 1000, -2800, 5000], height=2200, finish='boards')], plants=[dict(type='climber', at=[-2600, 3000]), dict(type='climber', at=[-3300, 3000], color='#e6762f', height=2000), dict(type='climber', at=[-200, 3000]), dict(type='climber', at=[-1500, 5500])])
         built = [model.parse(raw, SAMPLE) for raw in made.values()]
         got = outside_shapes.javascript([[raw['outside'], *outside_shapes.given(m)] for raw, m in zip(made.values(), built)])

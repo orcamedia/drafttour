@@ -275,7 +275,7 @@ function setupOutside(){
     $('ouRoof').value=kind;$('ouPitch').value=String(r.pitch??(kind==='shed'?10:25));$('ouOver').value=String(r.overhang??(kind==='flat'?0:500));$('ouEaves').value=String(r.eaves??topWalls());$('ouRidge').value=r.ridge||'';const ends=[r.overhang_ends??r.overhang??500].flat();$('ouEnd1').value=String(ends[0]);$('ouEnd2').value=String(ends.at(-1));const tips=[r.overhang_ridge??ends].flat();$('ouTip1').value=String(tips[0]);$('ouTip2').value=String(tips.at(-1));$('ouRoofFloor').replaceChildren(...models.map((m,i)=>new Option(m.title||'Floor '+(i+1),String(i+1))));$('ouRoofFloor').value=String(roofLevel(o,models.length)+1);$('ouRoofFloorRow').hidden=models.length<2||kind==='none';$('ouEnd1Row').hidden=$('ouEnd2Row').hidden=$('ouTip1Row').hidden=$('ouTip2Row').hidden=kind!=='gable'||!r.ridge;$('ouRise').value=r.rise||'up';
     $('ouRoofColour').value=r.color||(kind==='flat'?'#b9b4aa':r.cover==='thatch'?'#a88c60':'#8f4f3c');$('ouCover').value=r.cover||'tiles';
     $('ouWallsOn').checked=!!o.walls;$('ouWalls').value=o.walls?.color||'#ede6d9';$('ouWallsKind').value=o.walls?.kind||'paint';
-    $('ouGround').value=o.ground||'grass';$('ouPlanting').value=o.planting||'simple';$('ouDrop').value=String(o.drop??150);$('ouBelow').value=String(o.water_below??1500);$('ouBed').value=String(o.water_depth??1500);
+    $('ouGround').value=o.ground||'grass';$('ouPlanting').value=o.planting||'simple';$('ouBeyond').value=o.beyond||'';$('ouDrop').value=String(o.drop??150);$('ouBelow').value=String(o.water_below??1500);$('ouBed').value=String(o.water_depth??1500);
     $('ouShore').value=o.shore?.side||'';$('ouBeach').value=String(o.shore?.beach??6000);$('ouTide').value=String(o.shore?.below??600);$('ouSeaBed').value=String(o.shore?.depth??2500);
     $('ouFence').value=o.fence?.type||'';$('ouFenceHigh').value=String(o.fence?.height??rules.fences[o.fence?.type]?.[1]??1800);
     $('ouHedgePlant').value=o.fence?.plant||'';$('ouHedgeSpacing').value=String(o.fence?.spacing??rules.spacing.hedge);
@@ -283,7 +283,7 @@ function setupOutside(){
   }
   function rows(){
     const kind=$('ouRoof').value, sloped=['gable','hip','shed'].includes(kind);
-    $('ouPitchRow').hidden=$('ouEavesRow').hidden=$('ouCoverRow').hidden=!sloped;$('ouBelowRow').hidden=$('ouBedRow').hidden=!wet();$('ouShoreRow').hidden=wet();$('ouBeachRow').hidden=$('ouTideRow').hidden=$('ouSeaBedRow').hidden=wet()||!o.shore;$('ouOverRow').hidden=$('ouRoofColourRow').hidden=kind==='none';$('ouRidgeRow').hidden=kind!=='gable';$('ouRiseRow').hidden=kind!=='shed';
+    $('ouBeyondRow').hidden=wet()||o.planting!=='realistic';$('ouPitchRow').hidden=$('ouEavesRow').hidden=$('ouCoverRow').hidden=!sloped;$('ouBelowRow').hidden=$('ouBedRow').hidden=!wet();$('ouShoreRow').hidden=wet();$('ouBeachRow').hidden=$('ouTideRow').hidden=$('ouSeaBedRow').hidden=wet()||!o.shore;$('ouOverRow').hidden=$('ouRoofColourRow').hidden=kind==='none';$('ouRidgeRow').hidden=kind!=='gable';$('ouRiseRow').hidden=kind!=='shed';
     $('ouWallsRow').hidden=!$('ouWallsOn').checked;$('ouFenceHighRow').hidden=!$('ouFence').value;$('ouHedgePlantRow').hidden=$('ouHedgeSpacingRow').hidden=$('ouFence').value!=='hedge';
   }
   const topWalls=()=>models[roofLevel(o,models.length)].ceil, LIMITS={ouPitch:rules.limits.pitch,ouEaves:rules.limits.eaves,ouOver:rules.limits.overhang,ouEnd1:rules.limits.overhang_ends,ouEnd2:rules.limits.overhang_ends,ouTip1:rules.limits.overhang_ridge,ouTip2:rules.limits.overhang_ridge,ouDrop:rules.limits.drop,ouBelow:rules.limits.water_below,ouBed:rules.limits.water_depth,ouBeach:rules.limits.beach,ouTide:rules.limits.shore_below,ouSeaBed:rules.limits.water_depth,ouFenceHigh:rules.limits.fence,ouDepth:rules.limits.depth,ouShallow:rules.limits.shallow,ouStepsWide:rules.limits.pool_steps,ouShelfWide:rules.limits.shelf_width,ouShelfDeep:rules.limits.shelf_depth,ouStepsAlong:[0,100],ouHigh:rules.limits.plant,ouWide:rules.limits.gate,ouLong:rules.limits.window_length,ouLevel:rules.limits.level,ouSpacing:rules.limits.spacing,ouHedgeSpacing:rules.limits.spacing};
@@ -311,12 +311,13 @@ function setupOutside(){
   const outer=()=>{if($('ouWallsOn').checked) o.walls={...o.walls,kind:$('ouWallsKind').value,color:$('ouWalls').value};else delete o.walls;if(o.walls&&o.walls.kind!=='custom') delete o.walls.image;rows();};
   for(const id of ['ouWallsOn','ouWalls','ouWallsKind']) $(id).onchange=change(outer);
   $('ouCover').onchange=change(()=>{changeRoof('cover',$('ouCover').value,'tiles');changeRoof('color');settings();});
-  $('ouGround').onchange=change(()=>{o.ground=$('ouGround').value;delete o.ground_color;if(!wet()){delete o.water_below;delete o.water_depth;for(const p of o.pools||[]) delete p.wall_color;}else delete o.shore;settings();});
+  $('ouGround').onchange=change(()=>{o.ground=$('ouGround').value;delete o.ground_color;if(!wet()){delete o.water_below;delete o.water_depth;for(const p of o.pools||[]) delete p.wall_color;}else{delete o.shore;delete o.beyond;}settings();});
   $('ouShore').onchange=change(()=>{const side=$('ouShore').value;if(side) o.shore={...o.shore,side};else delete o.shore;settings();});
   for(const [id,key,usual] of [['ouBeach','beach',6000],['ouTide','below',600],['ouSeaBed','depth',2500]]) number(id,v=>{o.shore={...o.shore};if(v===usual) delete o.shore[key];else o.shore[key]=v;});
   for(const [id,key] of [['ouBelow','water_below'],['ouBed','water_depth']]) number(id,v=>{if(v===1500) delete o[key];else o[key]=v;});
   $('ouSide').onchange=change(()=>{const q=thing();if(q) q.wall_color=$('ouSide').value;});
-  $('ouPlanting').onchange=change(()=>{if($('ouPlanting').value==='simple') delete o.planting;else o.planting=$('ouPlanting').value;});
+  $('ouPlanting').onchange=change(()=>{if($('ouPlanting').value==='simple'){delete o.planting;delete o.beyond;}else o.planting=$('ouPlanting').value;settings();});
+  $('ouBeyond').onchange=change(()=>{if($('ouBeyond').value) o.beyond=$('ouBeyond').value;else delete o.beyond;});
   number('ouDrop',v=>{if(v===150) delete o.drop;else o.drop=v;});
   $('ouFence').onchange=change(()=>{const type=$('ouFence').value, gates=o.fence?.gates;if(type) o.fence={type,...(gates&&{gates})};else delete o.fence;if(chosen?.kind==='gate') chosen=null;settings();});
   number('ouFenceHigh',v=>{o.fence.height=v;});
@@ -365,7 +366,7 @@ function setupOutside(){
   $('ouBloom').onchange=change(()=>{const q=thing();if(q) q.color=$('ouBloom').value;});
   $('ouStone').onchange=change(()=>{const q=thing();if(q) q[chosen.kind==='area'?'wall_color':'color']=$('ouStone').value;});
   $('ouNew').onchange=()=>{$('ouNewName').value='';paint();};
-  choices('ouRoof',rules.roofs);choices('ouCover',rules.covers);choices('ouGround',Object.fromEntries(Object.entries(rules.grounds).filter(([k])=>k!=='flowerbed')));choices('ouForm',rules.forms);choices('ouCorner',rules.corners);choices('ouStepsForm',rules.entries);$('ouSetUp').replaceChildren(new Option('Choose a type…',''),...Object.entries(POOL_TYPES).map(([k,[name]])=>new Option(name,k)));choices('ouTurned',rules.steps);choices('ouPlanting',rules.planting);
+  $('ouBeyond').replaceChildren(new Option('Open land',''),...Object.entries(rules.beyond).map(([k,name])=>new Option(name,k)));choices('ouRoof',rules.roofs);choices('ouCover',rules.covers);choices('ouGround',Object.fromEntries(Object.entries(rules.grounds).filter(([k])=>k!=='flowerbed')));choices('ouForm',rules.forms);choices('ouCorner',rules.corners);choices('ouStepsForm',rules.entries);$('ouSetUp').replaceChildren(new Option('Choose a type…',''),...Object.entries(POOL_TYPES).map(([k,[name]])=>new Option(name,k)));choices('ouTurned',rules.steps);choices('ouPlanting',rules.planting);
   $('ouFence').innerHTML='<option value="">None</option>'+Object.entries(rules.fences).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
   $('ouWallsKind').innerHTML=rules.walls.map(k=>`<option value="${k}">${title(k)}</option>`).join('');
   $('openOutside').onclick=()=>{

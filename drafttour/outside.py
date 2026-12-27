@@ -18,7 +18,7 @@ from . import ceilings, levels, pools, railings
 from .ceilings import flat, under
 
 KEYS = dict(
-    outside='name roof walls plot ground ground_color water_below water_depth shore drop areas steps low_walls pools fence plants planting lights',
+    outside='name roof walls plot ground ground_color water_below water_depth shore drop areas steps low_walls pools fence plants planting beyond lights',
     roof='type cover eaves pitch overhang overhang_ends overhang_ridge floor thickness ridge rise parapet color underside dormers windows', dormer='at width height type id', skylight='at width length id',
     area='type at shape name color level wall_color plant spacing id', steps='at up form color id', low_wall='at shape height color finish id', pool='at shape form waist corner depth shallow deep steps bench shelf shelf_width shelf_depth overflow edge name color wall_color floor light id', pool_steps='side form along width platform',
     fence='type height color gates plant spacing', gate='at width id', plant='type at height name color id', light='type at height id', walls='kind color scale rotation image', shore='side beach below depth color')
@@ -43,6 +43,7 @@ SPECIES = dict(
 SPACING = dict(hedge=400, flowerbed=300)                    # how far apart one plants, usually. Only the garden schedule asks: it does not change how a bed or a hedge looks
 LIGHTS = {'path': ('Path light', 700, 90), 'spot': ('Spotlight', 250, 80)}      # name, usual height, half of what one cannot walk through. A spotlight shines up into the plant beside it
 PLANTING = {'simple': 'Simple', 'realistic': 'Realistic'}  # how the tour draws the plants, the flowerbeds and a hedge
+BEYOND = {'palm': 'Palms', 'tree': 'Trees', 'pine': 'Pines'}    # what grows on the land beyond the plot, in the tour and in rendered pictures
 STEPS = {'straight': 'Straight', 'curved': 'Half round'}
 DORMERS = {'gable': 'Gable', 'flat': 'Flat'}
 SIDES = {'right': (1, 0), 'left': (-1, 0), 'down': (0, 1), 'up': (0, -1)}
@@ -527,7 +528,9 @@ def read(o, m):
     def stop():
         if bad: raise Wrong('\n'.join('  - outside: ' + b for b in bad))
 
-    if not known(o, 'outside', 'settings', {k: LIMITS[k] for k in ('drop', 'water_below', 'water_depth')}, dict(ground=tuple(k for k in GROUNDS if k != 'flowerbed'), planting=PLANTING)): stop()
+    if not known(o, 'outside', 'settings', {k: LIMITS[k] for k in ('drop', 'water_below', 'water_depth')}, dict(ground=tuple(k for k in GROUNDS if k != 'flowerbed'), planting=PLANTING, beyond=BEYOND)): stop()
+    if o.get('beyond') and o.get('planting') != 'realistic': bad.append('beyond: plants beyond the plot need planting: realistic')
+    if o.get('beyond') and o.get('ground') == 'water': bad.append('beyond: there is water around the plot, so nothing grows there')
     for k in ('areas', 'steps', 'low_walls', 'pools', 'plants', 'lights'):
         if o.get(k) is not None and (not isinstance(o[k], list) or len(o[k]) > MOST[k]): bad.append(f'{k}: expected a list of up to {MOST[k]}')
     stop()
@@ -876,6 +879,7 @@ def read(o, m):
                         top=max(f.elevation + f.ceiling for f in m.floors))
               | (dict(levels=[dict(level=h, color=c, polys=rings(s.difference(stairs))) for h, c, s in raised_]) if raised_ else {})      # a garden on one level stays as it was
               | (dict(shore=coast.data) if coast else {})
+              | (dict(beyond=o['beyond']) if o.get('beyond') else {})
               | (dict(sea=dict(below=below, depth=o.get('water_depth', 1500), house=rings(building))) if sea else {})
               | (dict(pits=[dict(lo=h, hi=top, color=c, polys=rings(s)) for h, top, c, s in sunk]) if not sea and (sunk := levels.pits(raised_)) else {})
               | (dict(low_walls=[dict(polys=rings(q['shape']), foot=q['foot'], top=q['foot'] + q['height'], color=q['color'], **({'finish': q['finish']} if q['finish'] != 'stone' else {})) for q in low_walls]) if low_walls else {}))

@@ -550,7 +550,7 @@ class EditorBrowser(unittest.TestCase):
             looks = "[...new Set(gardenGroup(outsideParts(),false).children.filter(c=>c.userData.part==='Plants').map(c=>!!c.material.alphaTest&&!!c.material.map))]"
             page.evaluate("()=>{const [a,b]=outsideData(false).bounds;all.outside.plants=[{type:'tree',at:[a+300,b+300]}];}"); planted = page.evaluate('yaml()')
             self.assertEqual(page.evaluate(looks), [False])                                # leaves cut out of a photo, only when they are asked for
-            page.click('#openOutside'); page.select_option('#ouPlanting', 'realistic'); page.click('#ouSave'); self.assertIn('"planting":"realistic"', page.evaluate('yaml()'))
+            page.click('#openOutside'); expect(page.locator('#ouBeyondRow')).to_be_hidden(); page.select_option('#ouPlanting', 'realistic'); page.select_option('#ouBeyond', 'pine'); page.select_option('#ouPlanting', 'simple'); page.select_option('#ouPlanting', 'realistic'); expect(page.locator('#ouBeyond')).to_have_value(''); page.click('#ouSave'); self.assertIn('"planting":"realistic"', page.evaluate('yaml()'))
             self.assertIn(True, page.evaluate(looks)); self.assertLessEqual({'plants', 'bark'}, set(page.evaluate('Object.keys(groundsOf(outsideForTour()))')))
             with page.expect_download(timeout=60000) as got: page.evaluate("$('exportModel').click()")
             got.value.save_as(Path(folder) / 'grown.glb'); d, _ = glb.read((Path(folder) / 'grown.glb').read_bytes()); leaves = next(m for m in d['materials'] if m['name'] == 'leaves')
