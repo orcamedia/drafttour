@@ -4,7 +4,7 @@
 const TALK=(()=>{
   const kept='drafttour-studio-language',spoken='title,aria-label,placeholder,data-tip,data-name,data-head,alt'.split(','),quiet='script,style,textarea,code,[translate=no],[contenteditable]',still='script,style,[translate=no]';
   const first=new WeakMap();                                  // for a node: what the code wrote, and what is shown for it, by the name of the attribute
-  let now='en',names=[],words=null,shapes=[],said=new Map(),lengths=null,length=null,watch=null;
+  let chosen='en',now='en',names=[],words=null,shapes=[],said=new Map(),lengths=null,length=null,watch=null;
   const escape=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
   function learn(table){
     words=new Map(Object.entries(table||{}).filter(([,t])=>t));said=new Map();shapes=[];
@@ -29,7 +29,8 @@ const TALK=(()=>{
       if(!found)continue;
       // A text that is little more than places says nothing of what is in them, so there must be a number or a word that is known
       if(s.fixed<5&&!found.slice(1).every(v=>/\d|\.\w+$/.test(v)||!v.trim()||say(v,deep+1)!==v))continue;
-      return s.to.replace(/\{(\d)\}/g,(all,k)=>found[k]===undefined?all:put(say(found[k],deep+1)));
+      // an s alone is the English plural
+      return s.to.replace(/\{(\d)\}/g,(all,k)=>found[k]===undefined?all:found[k]==='s'?'':put(say(found[k],deep+1)));
     }
   }
   const put=v=>right()&&/^[\d\s.,×–-]+( ?(mm|m|m²))?$/.test(v)?'\u2068'+v+'\u2069':v; // sizes in an Arabic sentence still read from left to right
@@ -69,7 +70,9 @@ const TALK=(()=>{
     first.set(owner,{...all,[key]:{raw,shown:next}});
     if(next!==text)write(next);
   }
-  const both=t=>lengths?lengths(say(t)):say(t);
+  const both=t=>lengths?lengths(t,say(t)):say(t);
+  // A short word can mean two things. data-sense on the element, or around it, says which: the words then have an entry such as Clear#delete
+  const meant=(e,change)=>{const sense=e.closest('[data-sense]')?.dataset.sense;return sense?t=>words?.get(t.trim()+'#'+sense)||change(t):change;};
   function one(e){
     if(e.tagName==='OPTION'&&!e.hasAttribute('value'))e.setAttribute('value',written(e));     // its text is its value while it has none
     for(const a of spoken)if(e.hasAttribute(a))show(e,a,e.getAttribute(a),v=>e.setAttribute(a,v),a==='aria-label'?both:a==='placeholder'&&lengths&&e.matches('input[data-mm]')?v=>length(say(v)):say);
@@ -78,7 +81,7 @@ const TALK=(()=>{
     const home=t.parentElement;
     if(!home||home.closest(quiet))return;
     if(home.tagName==='OPTION')one(home);
-    show(t,'data',t.data,v=>{t.data=v;},home.closest('svg,[data-units=keep]')?say:both);
+    show(t,'data',t.data,v=>{t.data=v;},meant(home,home.closest('svg,[data-units=keep]')?say:both));
   }
   function look(root){
     if(root.nodeType===3)return text(root);
@@ -114,7 +117,7 @@ const TALK=(()=>{
       if(!answer.ok)throw Error('This language could not be loaded. Reload the page and try again.');
       table=await answer.json();
     }
-    now=next;learn(next==='en'?null:table);if(next==='en')words=null;
+    now=chosen=next;learn(next==='en'?null:table);if(next==='en')words=null;
     const page=document.documentElement;
     if(!page)return;
     page.lang=now;page.toggleAttribute('data-right',right());
@@ -124,6 +127,10 @@ const TALK=(()=>{
   function setup(choice,all,own){
     names=all||[];
     for(const ask of ['alert','confirm','prompt']){const was=window[ask]?.bind(window);if(was)window[ask]=(t,...rest)=>was(say(String(t??'')),...rest);}
+    for(const kind of ['HTMLInputElement','HTMLSelectElement','HTMLTextAreaElement']){ // what the browser says beside a field
+      const kin=globalThis[kind]?.prototype,was=kin?.setCustomValidity;
+      if(was)kin.setCustomValidity=function(t){was.call(this,both(String(t??'')));};
+    }
     if(!choice||names.length<2)return;
     choice.replaceChildren(...names.map(([code,name])=>Object.assign(new Option(name,code),{lang:code})));
     const wrong=error=>{choice.value=now;const place=document.getElementById('hint');if(place)place.textContent=error.message;};
@@ -131,7 +138,7 @@ const TALK=(()=>{
     let last='en';
     try{last=localStorage.getItem(kept)||'en';}catch{}
     if(own&&names.some(([code])=>code===own.code)){choice.value=own.code;use(own.code,own.words);}
-    else if(last!=='en'&&names.some(([code])=>code===last)){choice.value=last;use(last).catch(wrong);}
+    else if(last!=='en'&&names.some(([code])=>code===last)){choice.value=chosen=last;use(last).catch(wrong);}
   }
-  return {say,use,setup,look,written,raw,now:()=>now,lengths(texts,fields){lengths=texts;length=fields;follow();}};
+  return {say,use,setup,look,written,raw,now:()=>now,dates:()=>chosen==='en'?undefined:chosen,lengths(texts,fields){lengths=texts;length=fields;follow();}};
 })();

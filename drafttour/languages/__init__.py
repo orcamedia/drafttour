@@ -27,10 +27,12 @@ def words(*parts):
     return {code: {text: said for part in ('names', *parts) for text, said in read(code).get(part, {}).items()} for code in CODES}
 
 
+@cache
 def studio(code):
-    """The texts of Studio and the editor in a language. What the drawings and the tour say in the same words is said the same way here."""
-    said = read(code)
-    return {**said.get('names', {}), **said.get('sheets', {}), **said.get('studio', {})}
+    """The texts of Studio and the editor in a language. They are many, so they have a file of their own, in the folder studio. What the
+    drawings and the tour say in the same words is said the same way here."""
+    said, own = read(code), HERE / f'studio/{code}.json'
+    return {**said.get('names', {}), **said.get('sheets', {}), **(json.loads(own.read_text(encoding='utf-8')) if own.exists() else {})}
 
 
 def alone(code):

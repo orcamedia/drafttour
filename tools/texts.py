@@ -152,7 +152,7 @@ CODE = re.compile(r'^[a-z][a-z0-9]*([-_:.][A-Za-z0-9]+)*$|^[a-z]+[A-Z]\w*$|^[#.\
 
 
 # What is left of the program's own language once a text is taken apart: names of parts, attributes, addresses, commands
-OWN = re.compile(r"""^[-_#./@^]|^[-\w.]*[-_]\{|^[-\w]+:\{\d\}$|^\{\d\}[-_A-Za-z.]*$|="|^<|^\w+\(\{|^\S+\.(json|glb|svg|webp|html)$|^\w+/\{|^[a-z]+(\.[a-z]+)+|^[a-z]{1,3}-?\{|^[a-z]+_\w+: |^WF\{|^s-|^VEC\d|charset|^const |^python |^script,|^text/|^M\{|^image/|^\S*\d\S*$|^--|^[a-z]+$|^KHR_|^Key[A-Z]$|^cab[A-Z]|^unit:|^ouSpill|^AbortError|^Object\.|\(\?:|\|""")
+OWN = re.compile(r"""^[-_#./@^]|^[-\w.]*[-_]\{|^[-\w]+:\{\d\}$|^\{\d\}[-_A-Za-z.]*$|="|^<|^\w+\(\{|^\S+\.(json|glb|svg|webp|html)$|^\w+/\{|^[a-z]+(\.[a-z]+)+|^[a-z]{1,3}-?\{|^[a-z]+_\w+: |^WF\{|^s-|^VEC\d|charset|^const |^python |^script,|^text/|^M\{|^image/|^\S*\d\S*$|^--|^[a-z]+$|^KHR_|^Key[A-Z]$|^cab[A-Z]|^unit:|^ouSpill|^AbortError|^Object\.|\(\?:|\||^title,|^Translate the following home brief|^POST$|^\d+px |^items-$|^services-$|^area,rooms$|^[a-z]+: \{\d\}$|^\{\d\} floors: |^state bad$|^\{?\{\w+\}?\}?$|^use strict$|^n c mean|^zero one two|^open workspace work space""")
 
 
 def visible(text, before, after):
@@ -212,6 +212,10 @@ QUIET = {'packs', 'cli', 'sheetwords'}                                 # say not
 RAW = {'model', 'levels', 'pricing', 'ceilings', 'cabinets', 'parametric', 'openings', 'wall_finishes', 'railings', 'pools', 'outside', 'lights', 'walllights', 'curtains', 'curves', 'stairs', 'lifts'}    # speak of the keys in plan.yaml, which are English
 
 
+# What the assistant and the plan maker understand by themselves is English, so their examples stay English
+COMMANDS = {'12 × 9 m, three bedrooms, two bathrooms and an open kitchen', '12 × 9 m, 3 bedrooms, 2 bathrooms, open kitchen', '90 m², 2 bedrooms, study, separate kitchen',
+            'Use Japandi, paint the walls sage and make it brighter', 'Use Coastal and oak floors', 'Sunset lighting and softer shadows', 'Cream walls and navy upholstery', 'Use Ollama',
+            'sage green', 'navy blue', 'sky blue', '{1} as', '{1} and', 'more cozy', 'more cosy', 'oak wood', 'Ollama'}
 # Words that the code makes out of its own keys, so that they stand nowhere as they are shown
 ALSO = ('Morning', 'Noon', 'Sunset', 'Overcast', 'Elevation', 'Sunlight', 'Warmth', 'Exposure', 'Spa', 'Tile', 'Lounge', 'Dining', 'Study', 'Downlight', 'Pendant', 'Track', 'Cove', 'Monitor', 'Laptop', 'Chrome', 'Panes', 'Pattern', 'End', 'From', 'Arrow',
         'One', 'Two', 'Arched', 'Washbasin', '{1} model', '{1} wall', '{1} door', '{1} window', '{1} problem', '{1} problems', '{1} thing could be better', '{1} things could be better',
@@ -253,11 +257,24 @@ def names():
 def everything():
     """{text: the files it is in}"""
     out = {}
-    for f, t in (*pages(), *scripts(), *messages(), *names()): out.setdefault(t, set()).add(f)
+    for f, t in (*pages(), *scripts(), *messages(), *names()):
+        if t not in COMMANDS: out.setdefault(t, set()).add(f)
     return out
+
+
+def missing(code, texts):
+    """The texts of Studio and the editor that this language does not have yet. They are shown in English."""
+    said = languages.studio(code)
+    return [t for t in texts if not said.get(t)]
 
 
 if __name__ == '__main__':
     all_ = everything()
+    if sys.argv[1:] == ['missing']:
+        gone = {code: missing(code, all_) for code in languages.CODES}
+        for t in all_:
+            lack = [c for c in gone if t in gone[c]]
+            if lack: print(t, '·', 'every language' if len(lack) == len(gone) else ' '.join(lack))
+        sys.exit()
     for t in all_: print(','.join(sorted(all_[t])) + '\t' + t)
     print(len(all_), 'texts', file=sys.stderr)

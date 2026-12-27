@@ -43,7 +43,7 @@ dialog{border:1px solid var(--sand-88);border-radius:12px;padding:22px;width:min
 /* small plans are drawn on paper */.grid svg{color-scheme:light}
 header{border-bottom:1px solid var(--sand-20)}input[type=checkbox]{accent-color:var(--sand-11)}
 header #talkChoice{display:flex;align-items:center;gap:8px;font-size:13px;margin:0}#talk{width:auto;max-width:170px;margin:0;padding:5px 8px;font-size:13px}[data-right] :is(p,label,button,h1,h2,h3,span,small,b,option,div){unicode-bidi:plaintext}</style></head><body>
-<header><strong class="logo"><!--logo--></strong><nav aria-label="Studio"><a href="/" aria-current="page">Projects</a><a href="/library/" id="library">Library</a></nav><label id="talkChoice">Language <select id="talk" aria-label="Language" translate="no"></select></label><form id="out" method="post" action="/logout" hidden><span id="me" translate="no"></span><button>Sign out</button></form></header>
+<header><strong class="logo"><!--logo--></strong><nav aria-label="Studio"><a href="/" aria-current="page">Projects</a><a href="/library/" id="library" data-sense="models">Library</a></nav><label id="talkChoice">Language <select id="talk" aria-label="Language" translate="no"></select></label><form id="out" method="post" action="/logout" hidden><span id="me" translate="no"></span><button>Sign out</button></form></header>
 <main>
 <h1>Projects</h1>
 <form id="start">
@@ -96,7 +96,7 @@ for(const p of DATA.projects){
   const a=document.createElement('a'),name=document.createElement('b'),info=document.createElement('small');
   a.href='/p/'+encodeURIComponent(p.folder)+'/';
   name.translate=false;name.textContent=p.name;
-  info.textContent=[p.floors>1?p.floors+' floors':'',p.example?'':'Changed '+new Date(p.changed*1000).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}),p.sketch?'':'Needs attention'].filter(Boolean).join(' · ');
+  info.textContent=[p.floors>1?p.floors+' floors':'',p.example?'':'Changed '+new Date(p.changed*1000).toLocaleDateString(TALK.dates(),{day:'numeric',month:'short',year:'numeric'}),p.sketch?'':'Needs attention'].filter(Boolean).join(' · ');
   a.append(thumb(p.sketch),name);
   if(p.who&&p.who!==DATA.team){const busy=document.createElement('small');busy.className='busy';busy.textContent=p.who+' is editing';a.append(busy);}
   a.append(info);

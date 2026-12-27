@@ -73,7 +73,7 @@ dialog::backdrop{background:var(--sand-11-a88)}
 /* models are pictured on paper */.art{color-scheme:light}
 header{border-bottom:1px solid var(--sand-20)}input[type=checkbox]{accent-color:var(--sand-11)}
 header #talkChoice{display:flex;align-items:center;gap:8px;font-size:13px;margin:0}#talk{width:auto;max-width:170px;margin:0;padding:5px 8px;font-size:13px}[data-right] :is(p,label,button,h1,h2,h3,span,small,b,option,div){unicode-bidi:plaintext}</style></head><body>
-<header><strong class="logo"><!--logo--></strong><nav aria-label="Studio"><a href="/">Projects</a><a href="/library/" aria-current="page">Library</a></nav><label id="talkChoice">Language <select id="talk" aria-label="Language" translate="no"></select></label>
+<header><strong class="logo"><!--logo--></strong><nav aria-label="Studio"><a href="/">Projects</a><a href="/library/" aria-current="page" data-sense="models">Library</a></nav><label id="talkChoice">Language <select id="talk" aria-label="Language" translate="no"></select></label>
 <form id="out" method="post" action="/logout" hidden><span id="me" translate="no"></span><button>Sign out</button></form></header>
 <main>
 <h1>Studio library</h1>
@@ -133,7 +133,7 @@ const BOX='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wid
 const kind=name=>(/\.([a-z0-9]+)$/i.exec(name)||[])[1]?.toLowerCase()||'';
 const mm=m=>{const [w,h,d]=m.size.map(Math.round);return {w,h,d};};
 const weight=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
-const day=text=>text?new Date(text+'T00:00').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'';
+const day=text=>text?new Date(text+'T00:00').toLocaleDateString(TALK.dates(),{day:'numeric',month:'short',year:'numeric'}):'';
 const many=(n,one,more)=>n===1?'1 '+one:n.toLocaleString()+' '+(more||one+'s');
 const uses=id=>DATA.uses[id]||[];
 async function send(job){

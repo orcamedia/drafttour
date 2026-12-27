@@ -12,6 +12,8 @@ for(let mm=0;mm<9000;mm+=7) assert.ok(Math.abs(c.readLength(c.showLength(mm))-mm
 assert.equal(c.showUnits('Use 20 to 2000 mm.'),"Use 13/16\" to 6' 6 3/4\".");
 assert.equal(c.showUnits('Cabinets start at 1,500 mm. Width (mm)'),"Cabinets start at 4' 11 1/16\". Width (ft in)");
 assert.equal(c.showUnits('A 35 mm lens'),'A 35 mm lens');
+assert.equal(c.showUnits('Use 20 to 2,000 mm.','Entre 20 y 2,000 mm.'),"Entre 13/16\" y 6' 6 3/4\".");
+assert.equal(c.showUnits('A 35 mm lens','Un objetivo de 35 mm'),'Un objetivo de 35 mm');
 c.into('m');near('2.4',2400);near('2400 mm',2400);near("5' 0\"",1524);
 assert.equal(c.showUnits('Check 50–500 mm'),'Check 0.05–0.5 m');
 c.into('mm');assert.equal(c.showUnits('Use 20 to 2000 mm.'),'Use 20 to 2000 mm.');

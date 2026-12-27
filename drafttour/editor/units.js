@@ -27,14 +27,15 @@ function readLength(text){
   const inches=q[3]?+(q[2]||0)+q[3]/q[4]:+(q[5]||0);
   return sign*(12*(q[1]||0)+inches)*25.4;
 }
-function showUnits(text){ // a message with its lengths, which the code writes in mm
-  if(units==='mm'||!/\bmm\b/.test(text)||/\b(lens|lenses|sheet|grid)\b/i.test(text))return text;
+function showUnits(text,said=text){ // a message with its lengths, which the code writes in mm. said: the same in another language
+  if(units==='mm'||!/\bmm\b/.test(text)||/\b(lens|lenses|sheet|grid)\b/i.test(text))return said;
   if(/^\s*mm\s*$/.test(text))return units==='ft'?'':' '+units;      // beside its field
+  const looks=list=>list.replace(/(\d),(?=\d{3}\b)/g,'$1').replace(/(^|[^\d.])(-?\d+(?:\.\d+)?)/g,(_,before,n)=>before+showLength(+n));
   const number='-?\\d[\\d,]*(?:\\.\\d+)?',[bracket,dot,words]=unitWords[units];
-  return text.replace(new RegExp('('+number+'(?:(?: to | × | by |, |–)'+number+')*) mm\\b','g'),(_,list)=>{
-    const shown=list.replace(/(\d),(?=\d{3}\b)/g,'$1').replace(/(^|[^\d.])(-?\d+(?:\.\d+)?)/g,(_,before,n)=>before+showLength(+n));
-    return shown+(units==='ft'?'':' '+units);
-  }).replaceAll('(mm)',bracket).replaceAll('· mm',dot).replace(/\bin mm\b/g,words);
+  const lists=new RegExp('('+number+'(?:(?: to | × | by |, |–)'+number+')*) mm\\b','g');
+  if(said!==text)for(const [,list] of text.matchAll(lists))     // 20 to 2000 mm: the first has no mm of its own, and what stands between is another word
+    for(const n of list.match(new RegExp(number,'g')).slice(0,-1))said=said.replace(new RegExp('(^|[^\\d.,])'+n.replace('.','\\.')+'(?![\\d.,]*\\d| ?mm)'),(_,before)=>before+looks(n));
+  return said.replace(lists,(_,list)=>looks(list)+(units==='ft'?'':' '+units)).replaceAll('(mm)',bracket).replaceAll('· mm',dot).replace(/\bin mm\b/g,words);
 }
 function lengthField(field){
   const native=k=>Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,k),{get,set}=native('value');
