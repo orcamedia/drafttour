@@ -102,7 +102,8 @@ class Quality(unittest.TestCase):
         # The made-up clock goes on from the first picture after the change: one that was already on its way can come seconds later, and time would run back
         clock = """gap => { const real = window.requestAnimationFrame; let t = 0, was = 0; window.requestAnimationFrame = f => real(now => { if (now !== was) { was = now; t = t ? t + gap(__kit.quality().level) : now; } f(t); }); }"""
         for gap, says in (('() => 41.7', (1, True)), ('level => level ? 25 : 41.7', (1, False))):
-            with self.subTest(gap), self.opened() as g:
+            # A small window: Auto counts pictures, and a computer without a graphics card draws a large one in seconds
+            with self.subTest(gap), self.opened(viewport=dict(width=480, height=320)) as g:
                 self.visit(g, 'live.html')
                 g.click('#mWalk')
                 # Already turning when the clock changes, or a slow computer notices the pace while it stands still. And from the top: it may have started lower

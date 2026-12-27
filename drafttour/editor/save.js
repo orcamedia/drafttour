@@ -24,25 +24,45 @@ function saveButton(){
   $('save').textContent=saving?'Saving…':copies()?'Save a copy':notSaved?'Not saved':unsaved()?'Save':'Saved';
   $('save').disabled=saving||!copies()&&!unsaved();
   $('save').title=notSaved?.why||'';
-  $('autosaveRow').hidden=copies();
+  $('autosaveRow').hidden=$('saveAs').hidden=copies();
   saveSoon();
 }
-function saveNote(heading,text,{name='',ask='',action}={}){
+function saveNote(heading,text,{name='',ask='',action,file=false}={}){
   $('saveHeading').textContent=heading;
   $('saveText').textContent=text;
   $('saveNameField').hidden=!name;
   $('saveName').value=name;
   $('saveGo').hidden=!action;
   $('saveGo').textContent=ask;
+  $('saveFile').hidden=$('saveFileNote').hidden=!file;
   $('saveForm').onsubmit=e=>{e.preventDefault();$('saveDialog').close();action?.();};
   if(!$('saveDialog').open) $('saveDialog').showModal();
   if(name) $('saveName').select();
+}
+function saveAs(){ // a copy under another name. The project that is open stays as it was saved last
+  if(!savable()||saving||dragging()) return;
+  if(copies()) return savePlan();
+  if(walking) stopSteps();
+  saveNote('Save as','The copy opens here. “'+all.name+'” stays as it was saved last.',{name:(all.name+' copy').slice(0,80),ask:'Create project',file:true,action:()=>savePlan({name:$('saveName').value})});
+}
+async function saveFile(){
+  $('saveFile').disabled=true;
+  try{
+    const draft=yaml(),blob=await (await studioRequest('pack',JSON.stringify({draft})).catch(e=>{throw e instanceof TypeError?Error('Studio is not running. Start it again, then try once more.'):e;})).blob();
+    const a=document.createElement('a'),url=URL.createObjectURL(blob);
+    a.href=url;a.download=(String(all.name||'project').replace(/[\\/:*?"<>|\x00-\x1f]+/g,' ').trim()||'project')+'.drafttour';
+    a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+    if(copies()) saved=draft;
+    $('saveDialog').close();
+    $('hint').textContent='Saved as one file · '+a.download;
+  }catch(e){$('saveText').textContent=e.message;}
+  finally{$('saveFile').disabled=false;}
 }
 // True once the plan is in plan.yaml. Otherwise a dialog says why not.
 async function savePlan({force=false,name,auto=false}={}){
   if(saving||dragging()) return;
   if(copies()&&!name)
-    return saveNote('Save a copy',DATA.studio.example?'This is an example, so it stays as it is. Your version becomes a new project.':'Someone else is editing this project, or it changed since you opened it. Your version becomes a new project.',{name:DATA.studio.example?'My '+all.name:all.name+' copy',ask:'Create project',action:()=>savePlan({name:$('saveName').value})});
+    return saveNote('Save a copy',DATA.studio.example?'This is an example, so it stays as it is. Your version becomes a new project.':'Someone else is editing this project, or it changed since you opened it. Your version becomes a new project.',{name:DATA.studio.example?'My '+all.name:all.name+' copy',ask:'Create project',file:true,action:()=>savePlan({name:$('saveName').value})});
   lightGesture=finishGesture=null; // a slider that is still moving starts a new step
   const draft=yaml(),step=past.at(-1);
   saving=true;saveButton();
@@ -55,7 +75,7 @@ async function savePlan({force=false,name,auto=false}={}){
     if(!response.ok) throw Error(await response.text());
     const result=await response.json();
     saved=draft;
-    if(name){location.href='/p/'+encodeURIComponent(result.folder)+'/';return;}
+    if(name){savedStep=step;autosave=false;location.href='/p/'+encodeURIComponent(result.folder)+'/';return;}
     DATA.studio.version=result.version;
     savedStep=step;
     DATA.studio.draft=false;notSaved=null;
@@ -77,6 +97,8 @@ function setupSave(){
   if(!savable()) return;
   if(DATA.studio.draft) savedStep={}; // opened with --draft: not in plan.yaml yet
   $('save').onclick=()=>savePlan();
+  $('saveAs').onclick=saveAs;
+  $('saveFile').onclick=saveFile;
   try{autosave=localStorage.getItem('drafttour.autosave')!=='off';}catch{}
   $('autosave').checked=autosave;
   $('autosave').onchange=()=>{
@@ -96,8 +118,9 @@ function setupSave(){
   };
   $('closeSave').onclick=()=>$('saveDialog').close();
   window.addEventListener('keydown',e=>{
-    if((e.metaKey||e.ctrlKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='s'){
+    if((e.metaKey||e.ctrlKey)&&!e.altKey&&e.key.toLowerCase()==='s'){
       e.preventDefault();
+      if(e.shiftKey) return void(!document.querySelector('dialog[open]')&&saveAs());
       if(!$('save').disabled&&!document.querySelector('dialog[open]')) savePlan();
     }
   });
