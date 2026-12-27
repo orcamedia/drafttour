@@ -1,0 +1,22 @@
+# Windows that are not a rectangle, and glass doors with a frame of their own. Left and right are as you see them from inside.
+name: Room with window shapes
+ceiling: 3000
+outline: [[0,0],[11000,0],[11000,6000],[0,6000]]
+walls: [[0,0,11000,150],[0,5850,11000,6000],[0,0,150,6000],[10850,0,11000,6000]]
+windows:
+  - {at: [500,0,1700,150], sill: 1000, head: 2200, shape: oval, columns: 2, rows: 2, frame: '#6f4a37'}
+  - {at: [2200,0,4400,150], sill: 300, head: 2700, shape: l_left, columns: 2, rows: 2, frame: '#2b2b2b'}
+  - {at: [4900,0,6900,150], sill: 900, head: 2700, shape: slope_right, columns: 3, frame: '#f4f3ef', frame_width: 60}
+  - {at: [7400,0,8600,150], sill: 1200, head: 2400, shape: triangle}
+  - {at: [9100,0,10300,150], sill: 900, head: 2100, shape: octagon, glass: none}
+  - {at: [0,1000,150,2600], sill: 800, head: 2400, shape: [[0,0],[1600,0],[1600,900],[800,1600],[0,900]], glass: frosted, frame: '#7d8b6f'}
+  - {at: [0,3400,150,4600], sill: 900, head: 2100, shape: quarter_left}
+doors:
+  - {at: [1200,5850,5400,6000], swing: up, hinge: left, slide: panel, panels: 3, height: 2500, frame: '#6f4a37', frame_width: 90}
+  - {at: [10850,1500,11000,4500], swing: left, double: true, slide: panel, frame: '#f4f3ef', frame_width: 30}
+rooms:
+  - {name: Living room, rects: [[150,150,10850,5850]], stand: [5500,4800], look: [5000,0]}
+wall_finishes:
+  - {room: Living room, kind: paint, color: '#cdb9a0'}
+items:
+  - {type: sofa, at: [4300,3300,6500,4150], face: up}

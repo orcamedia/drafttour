@@ -26,6 +26,7 @@ function makeDoor(a,kind){
   if(DATA.photos[kind])a.finish=kind;
   if(kind in GLAZING){if(kind!=='clear')a.glass=kind;else if(!glassDoor(a))a.glass=true;}
   else if(glassDoor(a))a.glass=false;
+  if(!glassDoor(a)){delete a.frame;delete a.frame_width;}
 }
 function plainDoor(a){delete a.color;if(glassDoor(a))a.glass=false;} // without its colour it is still no glass door
 const doorChoices=(kind,solid=true)=>{

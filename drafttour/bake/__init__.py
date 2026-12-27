@@ -27,7 +27,7 @@ TOP = 3.2                                                  # brightest light tha
 FLOOR = dict(day=.78, night=.5)                            # how bright the middle of the floor is shown
 PICTURES = 'floor', 'floor0', 'ceil', 'atlas', 'atlas0', 'small', 'things'      # what a light file holds, see pack
 NIGHT = dict(direct=0., sky=.02, warmth=0., softness=0.)   # no sun and a dark blue sky. The lamps are those of the plan
-GEOMETRY = 'X Y y ceil doorH outline floor roof plan fullWalls lowWalls columns solid leans windows hoods doors partitions items fittings palette sun stairs voids slab floorLevels wells treads tops caps rises open lifts wallFinishes under railings curtains curves'.split()
+GEOMETRY = 'X Y y ceil doorH outline floor roof plan fullWalls lowWalls columns solid leans windows hoods doors partitions items fittings palette sun stairs voids slab floorLevels wells treads tops caps rises open lifts wallFinishes under railings curtains curves skyholes'.split()
 
 
 # The basin and the toilet as scene.js drew them before December 2026. The light of a plan without either was baked with these lines in the file.
@@ -133,7 +133,12 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
     if not any('cloth' in d or 'paint' in d for d in plan['doors']): drawn = re.sub(r'/\*doorLook\*/.*?/\*endDoorLook\*/', '', drawn, flags=re.S)      # no door with a look of its own
     if not any('relief' in d for d in plan['doors']): drawn = re.sub(r'/\*relief\*/.*?/\*endRelief\*/\n?', '', drawn, flags=re.S)      # no carved door
     if not any('hatch' in w for w in plan['windows']): drawn = re.sub(r'/\*hatch\*/.*?/\*endHatch\*/', '', drawn, flags=re.S)      # no opening without glass
-    if not any('arch' in o for o in plan['windows'] + plan['doors']): drawn = re.sub(r'/\*arch\*/.*?/\*endArch\*/', '', drawn, flags=re.S)
+    if not any('form' in w for w in plan['windows']): drawn = re.sub(r'/\*form\*/.*?/\*endForm\*/', '', drawn, flags=re.S)      # no window with an outline of its own
+    if not any(w.get('wall') for w in plan['windows']): drawn = re.sub(r'/\*corner\*/.*?/\*endCorner\*/', '', drawn, flags=re.S)      # no glass around a corner
+    if not plan.get('skyholes'): drawn = re.sub(r'/\*skyhole\*/.*?/\*endSkyhole\*/', '', drawn, flags=re.S)      # no opening in a ceiling
+    if not any(q.get('color') for q in [*plan['stairs'], *plan['voids']]): drawn = re.sub(r'/\*woodStair\*/.*?/\*endWoodStair\*/', '', drawn, flags=re.S)      # no stairs of timber
+    if not any('trim' in d for d in plan['doors']): drawn = re.sub(r'/\*trim\*/.*?/\*endTrim\*/', '', drawn, flags=re.S)      # no glass door with a frame of its own
+    if not any('arch' in o or 'form' in o for o in plan['windows'] + plan['doors']): drawn = re.sub(r'/\*arch\*/.*?/\*endArch\*/', '', drawn, flags=re.S)
     if not any('board' in f for f in plan.get('wallFinishes') or []): drawn = re.sub(r'/\*board\*/.*?/\*endBoard\*/', '', drawn, flags=re.S)     # no round corners
     if not any(f['kind'] in ('slats', 'fluted') and 'board' not in f for f in plan.get('wallFinishes') or []): drawn = re.sub(r'\n        /\*cut\*/.*?/\*endCut\*/', '', drawn, flags=re.S)     # no battens for a door or a window to cut through
     if not plan.get('curves'): drawn = re.sub(r'/\*curve\*/.*?/\*endCurve\*/', '', drawn, flags=re.S)

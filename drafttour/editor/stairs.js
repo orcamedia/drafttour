@@ -31,7 +31,7 @@ function spiralStair({at,up,turn='right',leave},rise){
 }
 // Same local coordinates and step allocation as stairs.build. Length runs
 // along the first flight, side runs towards the second flight.
-function staircase({at,up,shape='straight',turn='right',width,leave},rise){
+function staircase({at,up,shape='straight',turn='right',width,leave,color},rise){
   if(shape==='spiral') return spiralStair({at,up,turn,leave},rise);
   const f=unit[up],k=turn==='right'?1:-1,r=[-f[1]*k,f[0]*k];
   const [x,y,b,d]=at, L=f[0]?b-x:d-y,W=f[0]?d-y:b-x;
@@ -83,11 +83,11 @@ function staircase({at,up,shape='straight',turn='right',width,leave},rise){
   const last=line.at(-1),prev=line.at(-2),foot=end(line[0],line[1],350),head=end(last,prev,350);
   const [a,c]=end(last,prev,-160),[dx,dy]=unit[flights.at(-1).dir];
   for(const sign of [-1,1]) symbol.push([last[0],last[1],a+sign*dy*90,c-sign*dx*90]);
-  return {at,flights,landings,rails,line,foot,head,rise,width:w,hole,symbol,going};
+  return {at,flights,landings,rails,line,foot,head,rise,width:w,hole,symbol,going,...(color&&{color})};
 }
 
 // Leave a gap in the upper guard rail where the last flight arrives.
-function stairOpening({hole,line,width,spiral:q},shut=()=>false){
+function stairOpening({hole,line,width,color,spiral:q},shut=()=>false){
   if(q){ // all around, except where you walk off
     const free=360-q.last,m=Math.round(free/15),at=t=>{const a=(q.start+q.way*(q.sweep+q.last/2+free*t/m))*Math.PI/180;return [q.c[0]+q.r*Math.cos(a),q.c[1]+q.r*Math.sin(a)];};
     return {ring:hole,rails:Array.from({length:m},(_,i)=>[...at(i),...at(i+1)]).filter(r=>!shut(r.slice(0,2),r.slice(2)))};
@@ -101,7 +101,7 @@ function stairOpening({hole,line,width,spiral:q},shut=()=>false){
     if(along-width/2>150) rails.push([...p,...at(along-width/2)]);
     if(l-along-width/2>150) rails.push([...at(along+width/2),...q]);
   });
-  return {ring:hole,rails};
+  return {ring:hole,rails,...(color&&{color})};
 }
 
 // Whether a side of the stairs runs along a wall or a window, for more than 60% of it and within 80 mm. It needs no rail there, as in stairs.py.

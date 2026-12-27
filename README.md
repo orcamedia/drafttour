@@ -139,7 +139,8 @@ give Claude a floor plan and ask for a 3D tour. Without Claude, write the projec
 
 - **Angled walls:** give a wall as a `path` with a `thickness`, and the doors and windows in it as a `line`. Furniture
   takes an `angle`, and a room with slanted sides a `shape`.
-- **Several floors:** list them under `floors`, lowest first, and add `stairs` (straight, L, U or spiral) or `lifts`. The tour gets a button
+- **Several floors:** list them under `floors`, lowest first, and add `stairs` (straight, L, U or spiral) or `lifts`. Stairs with a `color`, such as `"#8a4a2b"`, are of
+  timber: steps between two sides, open behind, with a railing of the same wood. The tour gets a button
   for each floor. Visitors walk up the stairs, or tap them, and choose a floor in front of a
   lift. In VR, pointing at the stairs moves you to their other end, and pointing into a lift to its next floor.
   Each floor gets its own CAD sheet and its own light, so a change on one floor only needs that floor baked again.
@@ -549,6 +550,75 @@ Left and right are as you see the window from inside the room. With a room on bo
 In Studio, select a window for its sill and top height, and choose **My own design** under **Panes**.
 See [a room with several](examples/windows-and-doors.yaml).
 
+### Other shapes than a rectangle
+
+`shape` gives a window an outline of its own. `at`, `sill` and `head` are the rectangle around it, and the wall fills the rest:
+
+```yaml
+windows:
+  - {at: [500, 0, 1700, 150], sill: 1000, head: 2200, shape: oval, columns: 2, rows: 2, frame: '#6f4a37'}
+  - {at: [2200, 0, 4400, 150], sill: 300, head: 2700, shape: l_left, columns: 2, rows: 2}
+  - {at: [9100, 0, 10300, 150], sill: 900, head: 2100, shape: octagon, glass: none}
+  - {at: [0, 1000, 150, 2600], sill: 800, head: 2400, shape: [[0, 0], [1600, 0], [1600, 900], [800, 1600], [0, 900]]}
+```
+
+| Shape | What it is |
+| --- | --- |
+| `oval` | A circle, or an oval when it is not as wide as it is high |
+| `triangle`, `diamond`, `hexagon`, `octagon` | As they are called |
+| `slope_left`, `slope_right` | A sloped top that follows a roof, higher on that side |
+| `quarter_left`, `quarter_right` | A quarter of a circle, high on that side |
+| `l_left`, `l_right` | An L: low all the way, and high on that side |
+| `l_top_left`, `l_top_right` | An L upside down: along the top, and down on that side |
+| a list of points | Your own outline, with 3 to 40 corners `[across, up]`. It is stretched to fill the window |
+
+`columns` and `rows` divide the glass, and the frame follows the outline. A pane that opens has to be a whole rectangle inside it.
+With `glass: none` it is a hole in the wall. Every wall finish runs up to the outline. Framed panels leave out a
+frame that it would cut. A shape and an `arch` do not go together.
+
+In Studio, **Shape** has the same list, and **My own outline** has corners to drag. **Style** fills in the shape, the panes and the frame
+of common windows in one step. See [a room with several](examples/window-shapes.yaml).
+
+### Windows in the ceiling and the roof
+
+`ceiling_openings` go through the ceiling of a room and the roof over it, in a flat or a sloped ceiling, with glass or without:
+
+```yaml
+ceiling_openings:
+  - {at: [1000, 900, 2200, 2100], shape: oval, frame: '#6f4a37'}
+  - {at: [3400, 1000, 5200, 2000], columns: 3, glass: frosted}
+  - {at: [7200, 900, 8600, 2100], shape: l_left, glass: none}
+```
+
+`at` is the rectangle around one on the plan. `shape` is one of the shapes above or your own outline, seen on the plan with its top up.
+`glass`, `columns`, `rows`, `frame` and `frame_width` are as for a window. `up` is how far the glass is above the roof, 80 mm unless you say
+otherwise. A shaft goes from the ceiling to the roof. Without a roof in the plan, that is 150 mm above the ceiling.
+
+An opening lies in one room and under one slope of its ceiling, where no other floor is above it. Ceiling lights that are placed for you
+stay clear of it. On the plan it is dashed, on the layer `A-SKYLIGHT`.
+
+In Studio, choose **Structure**, then **Ceiling opening**, and tap two corners.
+
+### Glass that goes on into the ceiling, or around a corner
+
+`over` lets the glass of a window go up to the ceiling and on into it, that many mm into the room, in the same columns:
+
+```yaml
+windows:
+  - {at: [900, 5800, 3900, 6000], sill: 0, over: 1800, columns: 3}
+```
+
+Its top is the ceiling, so leave out `head`. In Studio it is **Glass goes on into the ceiling**.
+
+For glass around a corner of the house, let two windows both reach over the whole corner. With the same `sill`, `head` and
+`frame_width`, and a design such as `columns` for both, their glass meets at one slim post. With `glass: none` for both, the corner is open.
+See [a house with all of these](examples/roof-windows.yaml).
+
+### The frame of glass doors
+
+`frame` and `frame_width` also go on a door of glass, such as a sliding one: the colour of its frame and rails, and how wide the sides of
+each panel are, 45 mm unless you say otherwise. Without `frame` it has the palette colour `frame`.
+
 A DXF that is read back has the windows and doors, but not their panes, number of panels or heights: set those again.
 
 ### An opening with a sill
@@ -585,6 +655,7 @@ In Studio, choose **Structure** under **Edit** on the tool rail:
 - **Floor level** and **Steps:** see [Steps within a floor](#steps-within-a-floor).
 - **Column:** tap where its middle goes. The tool stays for the next column, with the size of the last one, until Escape.
 - **Wall opening:** the same tool as **Opening**.
+- **Ceiling opening:** tap two opposite corners in a room. Choose its shape, its glass and its frame.
 - **Window surround:** tap a window. The frame stands 200 mm out on the outside. Type its **Bottom** and **Top**.
 - **Cladding:** tap its corners, and the first one again to finish. Drag a small dot between two corners to add one.
 - **Line, Box and Arc around:** for what lies around the building. For an arc, tap the middle of its circle, then its two ends.
@@ -680,8 +751,8 @@ Every build of a plan with doors or windows makes `<name>-door-window-schedule.p
 opening has a line with a small picture, its rooms, the opening in the wall in mm and in feet, sill and head, its leaves or panes,
 glass and how it opens. For a door that swings, the hinges are left or right as you see it from the side it opens towards.
 
-The marks are on the floor plan too, on the layer `A-OPENING-MARK`: `D1` in a circle for a door, `W1` in a hexagon for a window and
-`O1` in a square for a passage or a hatch. They follow the order in `plan.yaml`. The next floor starts at `D101`, so a new door
+The marks are on the floor plan too, on the layer `A-OPENING-MARK`: `D1` in a circle for a door, `W1` in a hexagon for a window,
+`R1` in an octagon for one in the ceiling and `O1` in a square for a passage or a hatch. They follow the order in `plan.yaml`. The next floor starts at `D101`, so a new door
 downstairs changes no mark upstairs. When you delete a door or window, the ones after it on that floor move up, so print the plan
 and the schedule again together.
 
@@ -822,6 +893,7 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
   `overhang`. `cover: thatch` lays reed on it, 300 mm thick, in place of tiles. It follows every corner of the top floor, also of an L or a T. `ridge: across` or `down` turns a gable roof,
   `rise` says which side of a shed roof is high (`up`, the top of the plan, unless you say otherwise), and `parapet` is the height of the edge of a flat one. `thickness`, `color`
   and `underside` are there too. A storey that is wider than the one above it is closed with a flat roof.
+- A room with `ceiling: sky` has no roof over it, and neither have the walls around it that are lower than the ceiling, such as the wall of a yard.
 - `eaves` is where a sloped roof meets the outer walls, in mm above the floor of the top storey. Without it, that is the top of the walls.
   With `ridge`, `overhang_ends: [600, 3500]` lets a gable roof reach further past its two end walls than past the others: first the left or top one, then the right or
   bottom one, up to 6000 mm. `overhang_ridge: [600, 4000]` is the same for the ridge alone: where it reaches further than the roof does at the eaves, the gable
@@ -932,6 +1004,9 @@ Visitors can set the picture quality with the sliders icon below the picture. Th
   notices that and draws somewhat fewer pixels while the picture moves. It stays sharp when it stands still.
 - **High** always stays sharp.
 - **Fast** always draws fewer pixels, with simpler shadows.
+
+In **Walk inside**, furniture and plants that stand wholly behind walls are not drawn, so a tour of many rooms stays about as fast as a tour of one.
+A plain door on hinges counts as a wall while it is shut.
 
 Baked light is also faster to draw than live light, so bake the light for visitors with slow devices. The setting does not
 change the sharpness in a VR headset.
@@ -1213,7 +1288,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, and version 31 the language of the drawings and lists. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 

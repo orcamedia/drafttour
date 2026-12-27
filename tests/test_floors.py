@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 import yaml
 from shapely.geometry import LineString, Point, Polygon
+from shapely.ops import unary_union
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -54,6 +55,36 @@ class House(unittest.TestCase):
     def test_missing_stairs_are_noticed(self):
         del self.raw['floors'][0]['stairs']
         self.assertTrue(any('no stairs lead here' in w for w in self.load(self.raw).warnings))
+
+    def test_tiles_leave_the_stairs_open(self):
+        """The own floor of a room upstairs, tiles or a finish, does not lie over the opening of the stairs."""
+        room = dict(name='Landing', rects=[[200, 200, 7800, 5800]])
+        raw = dict(name='Two', ceiling=2600, floors=[dict(outline=[[0, 0], [8000, 0], [8000, 6000], [0, 6000]], walls=[[0, 0, 8000, 200], [0, 5800, 8000, 6000], [0, 0, 200, 6000], [7800, 0, 8000, 6000]], rooms=[dict(room, name=n)], **more)
+                                                    for n, more in (('Hall', dict(stairs=[dict(at=[2000, 2000, 6000, 3000], up='right')])), ('Landing', {}))])
+        for change in (dict(floor='tile'), dict(floor=dict(kind='paint', color='#aa8866'))):
+            with self.subTest(change):
+                raw['floors'][1]['rooms'][0].update(change); m = model.parse(raw, ROOT / 'x.yaml')
+                below, above = (web.data(f, m.floors)['rooms'][0] for f in m.floors); hole = m.floors[1].below[0].hole; self.assertNotIn('laid', below)
+                laid = unary_union([Polygon(p[0], p[1:]) for q in above['laid'] for p in q['polys']]); self.assertLess(laid.intersection(hole).area, 1); self.assertAlmostEqual(laid.area, 7600 * 5600 - hole.area, delta=5)
+                self.assertEqual([q['h'] for q in above['laid']], [0])
+                raw['floors'][1]['levels'] = [dict(at=[200, 3800, 2200, 5800], level=150)]; m = model.parse(raw, ROOT / 'x.yaml'); del raw['floors'][1]['levels']      # a part of it lies higher too
+                area = {q['h']: sum(Polygon(p[0], p[1:]).area for p in q['polys']) for q in web.data(m.floors[1], m.floors)['rooms'][0]['laid']}
+                self.assertEqual(set(area), {0, 150}); self.assertAlmostEqual(area[150], 2000 * 2000, delta=5); self.assertAlmostEqual(area[0], 7600 * 5600 - 2000 * 2000 - hole.area, delta=5)
+
+    def test_stairs_of_timber(self):
+        """Their colour goes to the steps and to the railing around the opening they come up through."""
+        self.raw['floors'][0]['stairs'][0]['color'] = '#8a4a2b'; m = self.load(self.raw); below, above = (web.data(f, m.floors) for f in m.floors[:2])
+        self.assertEqual((below['stairs'][0]['color'], above['voids'][0]['color']), ('#8a4a2b', '#8a4a2b'))
+        self.raw['floors'][0]['stairs'][0]['color'] = 'brown'
+        with self.assertRaisesRegex(model.PlanError, 'color is that of timber stairs'): self.load(self.raw)
+
+    def test_stairs_outside_the_house_reach_a_deck(self):
+        """The slab of a deck over the garden is open where they come up, also when the roof lies over the floor below."""
+        raw = dict(name='Deck', ceiling=2600, outside=dict(plot=[-5000, -5000, 15000, 12000], roof=dict(type='gable', floor=1)), floors=[
+            dict(outline=[[0, 0], [8000, 0], [8000, 6000], [0, 6000]], walls=[[0, 0, 8000, 200], [0, 5800, 8000, 6000], [0, 0, 200, 6000], [7800, 0, 8000, 6000]], rooms=[dict(name='Hall', rects=[[200, 200, 7800, 5800]])], stairs=[dict(at=[8600, 200, 12400, 1200], up='right')]),
+            dict(outline=[[8000, 0], [14000, 0], [14000, 6000], [8000, 6000]], walls=[], rooms=[dict(name='Deck', rects=[[8000, 0, 14000, 6000]], balcony='timber', ceiling='sky')])])
+        m = model.parse(raw, ROOT / 'x.yaml'); slab, hole = web.data(m.floors[1], m.floors)['slab'], m.floors[1].below[0].hole
+        for key in ('polys', 'over'): self.assertLess(unary_union([Polygon(p[0], p[1:]) for p in slab[key]]).intersection(hole).area, 1, key)
 
     @unittest.skipUnless(shutil.which('node'), 'Node is needed for editor geometry')
     def test_editor_stairs_match_build(self):

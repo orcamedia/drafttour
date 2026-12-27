@@ -353,10 +353,9 @@ function panelShape(T, panels) {
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(Float32Array.from(P), 3)); g.setAttribute('normal', new T.BufferAttribute(Float32Array.from(N), 3)); return g;
 }
 // the floors that rooms have for themselves, laid on that of the level: a finish of the room's own, or tiles where the level has no finish.
-// up: later rooms lie a hair higher, so that a room drawn inside another one shows
+// up: later rooms lie a hair higher, so that a room drawn inside another one shows. laid: by the height it lies at, without the openings of stairs
 const roomFloors = f => (f.rooms || []).flatMap((r, i) => { const mat = r.finish ? 'rf' + i : r.tile && !f.finishes?.floor ? 'tile' : null;
-  if (mat && r.laid) return r.laid.map(({ h, polys }) => ({ mat, finish: r.finish, up: (r.finish ? i * 2e-4 : 0) + h / 1000, polys, rings: polys.map(p => p[0]) }));
-  return mat ? [{ mat, finish: r.finish, up: r.finish ? i * 2e-4 : 0, rings: r.poly ? [r.poly] : r.rects.map(([a, b, c, e]) => [[a, b], [c, b], [c, e], [a, e]]) }] : []; });
+  return mat ? (r.laid || [{ h: 0, polys: r.poly ? [[r.poly]] : r.rects.map(([a, b, c, e]) => [[[a, b], [c, b], [c, e], [a, e]]]) }]).map(({ h, polys }) => ({ mat, finish: r.finish, up: (r.finish ? i * 2e-4 : 0) + h / 1000, polys })) : []; });
 // how high the floor lies at a place, in mm over that of the storey (floorlevels.py)
 const floorHeight = (P, x, d) => { if (!P.floorLevels) return 0; const on = polys => polys.some(([outer, ...holes]) => inRing(outer, x, d) && !holes.some(r => inRing(r, x, d))), s = P.treads.filter(q => on(q.polys)).map(q => q.h), h = P.floorLevels.find(q => on(q.polys))?.h || 0; return s.length ? Math.max(h, ...s) : h; };
 const inRing = (r, x, d) => { let odd = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > d) !== (r[j][1] > d) && x < (r[j][0] - r[i][0]) * (d - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) odd = !odd; return odd; };

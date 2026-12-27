@@ -144,7 +144,7 @@ class Scene:
             return Mesh(name, np.concatenate([m.at for m in many]), [[i + n for i in f] for m, n in zip(many, first) for f in m.faces], WHITE, uv=np.concatenate([m.uv for m in many]))
         if uneven: self.floor = one('floor', [sheet('floor', h / 1000 + .002, True, WHITE, rings, True) for h, polys in plan['bare'] for rings in polys])
         else: self.floor = sheet('floor', .002, True, WHITE, measured=True)
-        if plan.get('tops') or plan.get('open'):           # one measured sheet, made of every ceiling
+        if plan.get('tops') or plan.get('open') or plan.get('skyholes'):           # one measured sheet, made of every ceiling
             many = [sheet('ceil', H - .002, False, WHITE, rings, True) for rings in plan['roof']] + [sheet('ceil', tilt(s['plane'], .002), False, WHITE, rings, True) for s in plan.get('tops', []) for rings in s['polys']]
             self.ceil = one('ceil', many)
         else: self.ceil = sheet('ceil', H - .002, False, WHITE, measured=True)

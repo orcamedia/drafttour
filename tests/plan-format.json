@@ -1,5 +1,5 @@
 {
- "schema": 30,
+ "schema": 31,
  "known": {
   "arches": [
    "corners",
@@ -149,6 +149,7 @@
   ],
   "ids": [
    "areas",
+   "ceiling_openings",
    "cladding",
    "columns",
    "dimensions",
@@ -476,6 +477,17 @@
    "lens",
    "look"
   ],
+  "settings of ceiling_opening": [
+   "at",
+   "columns",
+   "frame",
+   "frame_width",
+   "glass",
+   "id",
+   "rows",
+   "shape",
+   "up"
+  ],
   "settings of context": [
    "arcs",
    "lines",
@@ -501,6 +513,8 @@
    "double",
    "finish",
    "fold",
+   "frame",
+   "frame_width",
    "glass",
    "height",
    "hinge",
@@ -539,6 +553,7 @@
   ],
   "settings of floor": [
    "ceiling",
+   "ceiling_openings",
    "cladding",
    "columns",
    "context",
@@ -874,6 +889,7 @@
   ],
   "settings of stairs": [
    "at",
+   "color",
    "id",
    "leave",
    "shape",
@@ -891,6 +907,7 @@
    "area",
    "brand",
    "ceiling",
+   "ceiling_openings",
    "cladding",
    "columns",
    "context",
@@ -976,8 +993,10 @@
    "line",
    "opens",
    "opens_in",
+   "over",
    "rise",
    "rows",
+   "shape",
    "sill",
    "thickness"
   ],

@@ -27,11 +27,12 @@ const leafMesh = (leaf, DH, lift, look = 'glass', d) => {
     carved(g, d, W, DH); const handle = box('frame', .025, .45, .1); handle.position.set(W - .08, 1.02, .05); g.add(handle); g.userData.leaf = leaf; return g;
   }
   if (leaf.glass) {
+    const wide = (d?.trim?.w || 45) / 1000, half = wide / 2, trim = d?.trim?.c ? 'trim ' + d.trim.c : 'frame'; if (d?.trim?.c) mats[trim] ||= lit(new T.MeshStandardMaterial({ color: d.trim.c, roughness: .45 }));
     const pane = box(look, W - .02, DH - .12, .016); pane.position.set(W / 2, DH / 2, 0); g.add(pane);
-    for (const [x, y, w, h] of [[W / 2, .04, W, .08], [W / 2, DH - .08, W, .06], [.022, DH / 2, .045, DH - .16], [W - .022, DH / 2, .045, DH - .16]]) {
-      const b = box('frame', w, h, .04); b.position.set(x, y, 0); g.add(b);
+    for (const [x, y, w, h] of [[W / 2, .04, W, .08], [W / 2, DH - .08, W, .06], [half, DH / 2, wide, DH - .16], [W - half, DH / 2, wide, DH - .16]]) {
+      const b = box(trim, w, h, .04); b.position.set(x, y, 0); g.add(b);
     }
-    const handle = box('frame', .025, .6, .08); handle.position.set(W - .08, 1.05, .05); g.add(handle);
+    const handle = box(trim, .025, .6, .08); handle.position.set(W - .08, 1.05, .05); g.add(handle);
   } else {
     const p = box(lift ? 'steel' : 'door', W, DH - .06, thick); p.position.set(W / 2, (DH - .06) / 2 + .01, 0); g.add(p);
     if (lift) { g.userData.leaf = leaf; return g; }

@@ -77,10 +77,11 @@ function levelScene(items,doors){
     return h?{...p,base:h}:p;})};
 }
 const levelRails=list=>{const u=uneven();return u?list.map(r=>{const h=heightUnder(u,r.path);return h?{...r,base:h}:r;}):list;};
-const laidOf=room=>{                                             // the floor of one room by the height it lies at, when it has a finish of its own
-  const u=uneven();
-  if(!u) return null;
-  const own=joinRegions(roomRings(room).map(q=>[[leftTurning(q)]]));
+const laidOf=room=>{                                             // the floor of one room by the height it lies at, open where stairs or a high room below are, when it has a finish of its own
+  const u=uneven(), voids=M?.voids||[];
+  if(!u&&!voids.length) return null;
+  const whole=joinRegions(roomRings(room).map(q=>[[leftTurning(q)]])), left=voids.length?cutRegion(whole,voids.map(v=>[[v.ring]])):whole, own=regionArea(whole)-regionArea(left)>1?left:whole;
+  if(!u) return own===whole?null:[{h:0,polys:regionRound(own)}];
   return levelSplit(own,u.floorLevels.map(q=>({level:q.h,shape:q.polys}))).map(q=>({h:q.level,polys:regionRound(q.shape)}));
 };
 // ---------- on the plan
