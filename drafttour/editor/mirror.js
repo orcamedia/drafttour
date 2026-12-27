@@ -73,11 +73,15 @@ const otherShape=s=>{ // the other hand of an outline
   if(!Array.isArray(s)) return Object.entries(SHAPE_FLIP).flatMap(([a,b])=>a===s?[b]:b===s?[a]:[])[0]||s;
   const xs=s.map(p=>p[0]), sum=Math.min(...xs)+Math.max(...xs);return s.map(([x,y])=>[tenth(sum-x),y]);
 };
+function namedShape(points,w,h){ // an outline that is one of the ready shapes goes by its name: twice mirrored is what it was
+  const same=q=>q.length===points.length&&q.every(p=>points.some(r=>gapTo(p,r)<1));
+  return Object.keys(WINDOW_SHAPES).find(name=>name!=='oval'&&same(shapePoints(name,w,h)))||points;
+}
 function mirroredSky(o,m){ // its outline and panes are written as on the plan
   const out={...o,at:m.box(o.at)}, key=m.k?'rows':'columns';
   if(Array.isArray(o[key])) out[key]=[...o[key]].reverse();
   if(o.shape&&!m.k) out.shape=otherShape(o.shape);
-  if(o.shape&&m.k&&o.shape!=='oval'){const [a,b,c,d]=o.at;out.shape=shapePoints(o.shape,c-a,d-b).map(([x,y])=>[x,tenth(d-b-y)]).reverse();}
+  if(o.shape&&m.k&&o.shape!=='oval'){const [a,b,c,d]=o.at;out.shape=namedShape(shapePoints(o.shape,c-a,d-b).map(([x,y])=>[x,tenth(d-b-y)]).reverse(),c-a,d-b);}
   return out;
 }
 function mirroredOpening(o,key,m){
