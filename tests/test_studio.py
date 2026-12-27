@@ -107,6 +107,36 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(rays, [(640, 32), (1280, 128), (2048, 256)])
 
     @patch('drafttour.studio.github')
+    def test_a_360_tour_is_made_and_published(self, gh):
+        self.raw['lighting'] = dict(night=True)
+        draft, asked = yaml.safe_dump(self.raw), []
+        key = self.request('/generate', draft)[3]
+
+        def make(m, out, width, samples, job):
+            asked.append((width, samples))
+            out.write_text('around', encoding='utf-8')
+            return [1] * 6
+        ask = lambda quality='standard': self.request('/render', json.dumps(dict(draft=draft, room='', kind='tour', quality=quality)))
+        with patch('drafttour.studio.pano.tour', side_effect=make), patch('drafttour.studio.render.missing', return_value='') as missing, patch('drafttour.studio.render.photographer', return_value=('blender', 'node', False)):
+            for quality in ('draft', 'standard', 'high'):
+                self.assertEqual(ask(quality)[0], 200)
+                self.desk.jobs.thread.join(10)
+            missing.return_value = 'Install it.'
+            self.assertEqual(ask()[:2], (400, b'Install it.'))
+        self.assertEqual(asked, [(1024, 32), (2048, 64), (4096, 64)])
+        done = json.loads(self.request('/job', '{}')[1])['result']
+        self.assertEqual((done['count'], done['night'], done['file'][-9:]), (3, True, '-360.html'))
+        self.assertEqual(self.request('/gallery', '{}')[:2], (200, b'around'))
+        gh.assert_not_called()
+        gh.side_effect = [dict(source=dict(branch='main', path='/docs'), html_url='https://example.github.io/plans/'), dict(login='author', id=42), dict(content={})]
+        status, body, _ = self.request('/publish', done['tour'])
+        self.assertEqual((status, json.loads(body)['url']), (200, f"https://example.github.io/plans/tours/{done['tour']}/"))
+        self.assertEqual(base64.b64decode(gh.call_args.args[1]['content']), b'around')
+        self.assertEqual(self.request('/publish', done['tour'])[1], body)      # once only
+        self.assertEqual(gh.call_count, 3)
+        self.assertEqual(self.session.key, key)            # the 3D tour is still the one that was generated
+
+    @patch('drafttour.studio.github')
     def test_generate_and_publish(self, gh):
         self.raw['name'] = 'Edited studio'
         self.raw['reference'] = dict(image='data:image/png;base64,YWJj', mm_per_px=5, origin_px=[0, 0])

@@ -17,6 +17,7 @@ from shapely.geometry import Point, Polygon, box
 from shapely.ops import unary_union
 
 from drafttour import editor, gardenlist, glb, model, outside, pools, render, siteplan, web
+from drafttour.render import pano
 import outside_shapes
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -446,6 +447,8 @@ class Outside(unittest.TestCase):
     def test_a_deck_open_to_the_sky_is_pictured_in_daylight(self):
         shots = render.cameras(model.parse(outside_shapes.tucked(), SAMPLE), [], True, True, 640, 1)
         self.assertEqual({s['name'] for s in shots if 'bright' in s and s['floor']}, {'Upper deck'}); self.assertTrue(any('bright' not in s for s in shots))
+        lit = [next(s['bright'] for s in render.cameras(m, [], False, True, 640, 1) if s['name'] == 'Upper deck') for m in (model.parse(outside_shapes.tucked(), SAMPLE), pano.dark(model.parse(outside_shapes.tucked(), SAMPLE)))]
+        self.assertEqual(lit, [render.DAYLIGHT, render.NIGHT])       # the 360° tour shows it at night as well
 
     def test_stairs_that_start_in_the_garden(self):
         """The garden's own floor says whether their foot is free, not that of the house."""
