@@ -383,6 +383,7 @@ class EditorBrowser(unittest.TestCase):
             page.click('#openOutside'); page.click('#ouSave')
             self.assertEqual(page.evaluate('yaml()'), before)            # opened and saved: nothing changes
             page.click('#openOutside'); page.check('#ouOn')
+            self.assertEqual(page.input_value('#ouPlanting'), 'realistic')           # for a new garden
             page.locator('#ouBoard').scroll_into_view_if_needed()
             spot = lambda x, d: page.evaluate('([x,d])=>{const p=new DOMPoint(x,d).matrixTransform($("ouBoard").getScreenCTM());return [p.x,p.y];}', [x, d])
             tap = lambda x, d: page.mouse.click(*spot(x, d))
