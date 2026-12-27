@@ -1,5 +1,5 @@
 {
- "schema": 27,
+ "schema": 28,
  "known": {
   "arches": [
    "corners",
@@ -166,6 +166,7 @@
    "partitions",
    "plants",
    "pools",
+   "posts",
    "railings",
    "rooms",
    "services",
@@ -618,6 +619,12 @@
    "spacing",
    "type"
   ],
+  "settings of outside frame": [
+   "along",
+   "color",
+   "height",
+   "spacing"
+  ],
   "settings of outside gate": [
    "at",
    "id",
@@ -642,6 +649,7 @@
    "beyond",
    "drop",
    "fence",
+   "frame",
    "ground",
    "ground_color",
    "lights",
@@ -651,6 +659,7 @@
    "plants",
    "plot",
    "pools",
+   "posts",
    "roof",
    "shore",
    "steps",
@@ -694,6 +703,15 @@
    "form",
    "platform",
    "side",
+   "width"
+  ],
+  "settings of outside post": [
+   "at",
+   "color",
+   "foot",
+   "foot_color",
+   "height",
+   "id",
    "width"
   ],
   "settings of outside roof": [

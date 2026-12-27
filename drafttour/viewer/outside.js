@@ -162,6 +162,14 @@ function buildOutside(T, O, lush = false, wide = 0) {
       else { for (const y of [.12, h - .06]) at(l / 2, y, l, .04, .03); const n = Math.floor(l / gap); for (let k = 1; k < n; k++) at(l * k / n, .12, .016, h - .12, .016); } }); }); }
 
   // ---------- lights: a post with a shade, or a small lamp on a spike that leans to the plant it lights
+  // Posts, and the timber under a floor that reaches over the one below
+  const timber = (c, r = .6) => { const n = 'timber' + c; mats[n] ||= { c, r }; return n; };
+  for (const q of O.posts || []) { const r = M(q.w) / 2, z0 = M(q.z0), z1 = M(q.z1), f = z0 + M(q.foot || 0), rod = (mat, a, b, r) => b - a > .001 && put('Posts', mat, new T.CylinderGeometry(r, r, b - a, 24), new T.Matrix4().makeTranslation(M(q.x), (a + b) / 2, M(q.d)));
+    if (q.foot) rod(timber(q.foot_color, .9), z0, f, r + .004); rod(timber(q.color), f, z1, r); }
+  for (const q of O.frames || []) { const n = timber(q.color), y = M(q.y), lo = y - M(q.h), top = M(q.top) - .002;
+    sheet('Frame', n, q.under, null, y - .004, -1);
+    round('Frame', n, q.edge, lo, top); sheet('Frame', n, q.edge, null, lo, -1); sheet('Frame', n, q.edge, null, top, 1);
+    round('Frame', n, q.beams, lo + .02, y - .004); sheet('Frame', n, q.beams, null, lo + .02, -1); }
   if (O.lights?.length) { mats.lightbody = { c: '#2b2a28', r: .5 }; mats.bulb = { c: '#ffe2b0', r: .6, glow: 1 };
     for (const q of O.lights) { const x = M(q.x), z = M(q.d), h = M(q.h), G = M((q.up || 0) - O.drop), at = (mat, r0, r1, l, y, m = new T.Matrix4()) => put('Lights', mat, new T.CylinderGeometry(r1, r0, l, 14), new T.Matrix4().makeTranslation(x, G + y, z).multiply(m));
       if (q.type === 'path') { at('lightbody', .024, .024, h - .05, (h - .05) / 2); at('bulb', .038, .055, .05, h - .075); at('lightbody', .11, .085, .03, h - .015); continue; }

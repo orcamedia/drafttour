@@ -14,7 +14,7 @@ function onRoof(o,each){                                            // its dorme
 }
 function movedOutside(o,dx,dy){
   const by=([x,y])=>[x+dx,y+dy], each=list=>list.map(q=>({...q,...(q.at?{at:q.at.length===2?by(q.at):slide(q.at,dx,dy)}:{}),...(q.shape?{shape:q.shape.map(by)}:{})}));
-  return {...o,...(o.plot?{plot:typeof o.plot[0]==='number'?slide(o.plot,dx,dy):o.plot.map(by)}:{}),...Object.fromEntries(['areas','steps','low_walls','pools','plants','lights'].filter(k=>o[k]).map(k=>[k,each(o[k])])),...onRoof(o,each),
+  return {...o,...(o.plot?{plot:typeof o.plot[0]==='number'?slide(o.plot,dx,dy):o.plot.map(by)}:{}),...Object.fromEntries(['areas','steps','low_walls','pools','plants','lights','posts'].filter(k=>o[k]).map(k=>[k,each(o[k])])),...onRoof(o,each),
     ...(o.fence?.gates?{fence:{...o.fence,gates:each(o.fence.gates)}}:{})};
 }
 function mirroredOutside(o,m){                                     // m: from mirrorOf()
@@ -22,7 +22,7 @@ function mirroredOutside(o,m){                                     // m: from mi
   const own=onRoof(o,each).roof||o.roof, roof=own!==o.roof&&own.type!=='shed'?{roof:own}:typeof own==='object'&&own?.type==='shed'?{roof:{...own,rise:m.side(own.rise||'up')}}:o.roof==='shed'?{roof:{type:'shed',rise:m.side('up')}}:{};
   if(typeof roof.roof==='object'||typeof own==='object'){const flip=m.side(own.ridge==='across'?'left':'up')!==(own.ridge==='across'?'left':'up'), turned=Object.fromEntries(['overhang_ends','overhang_ridge'].filter(k=>flip&&Array.isArray(own[k])).map(k=>[k,[...own[k]].reverse()]));if(Object.keys(turned).length) roof.roof={...(roof.roof||own),...turned};}
   const pools=o.pools&&{pools:o.pools.map(p=>({...mirroredPool(p,m),...(({at,shape})=>({...(at&&{at}),...(shape&&{shape})}))(each([p])[0])}))};
-  return {...o,...roof,...(o.shore?{shore:{...o.shore,side:m.side(o.shore.side)}}:{}),...(o.plot?{plot:typeof o.plot[0]==='number'?m.box(o.plot):o.plot.map(m.point)}:{}),...(o.areas?{areas:each(o.areas)}:{}),...(o.steps?{steps:each(o.steps).map(q=>({...q,up:m.side(q.up)}))}:{}),...(o.low_walls?{low_walls:each(o.low_walls)}:{}),...(o.plants?{plants:each(o.plants)}:{}),...(o.lights?{lights:each(o.lights)}:{}),...pools,
+  return {...o,...roof,...(o.shore?{shore:{...o.shore,side:m.side(o.shore.side)}}:{}),...(o.plot?{plot:typeof o.plot[0]==='number'?m.box(o.plot):o.plot.map(m.point)}:{}),...(o.areas?{areas:each(o.areas)}:{}),...(o.steps?{steps:each(o.steps).map(q=>({...q,up:m.side(q.up)}))}:{}),...(o.low_walls?{low_walls:each(o.low_walls)}:{}),...(o.plants?{plants:each(o.plants)}:{}),...(o.lights?{lights:each(o.lights)}:{}),...(o.posts?{posts:each(o.posts)}:{}),...pools,
     ...(o.fence?.gates?{fence:{...o.fence,gates:each(o.fence.gates)}}:{}),...(o.walls?.rotation?{walls:{...o.walls,...mirroredRotation(o.walls)}}:{})};
 }
 function outsidePlot(o,outline){                                   // the edge of the garden: as drawn, or some metres around the building
@@ -109,7 +109,7 @@ function outsideProblem(o,doc=all){
     if(!simpleRing(ring)) return 'A low wall: its sides cross, or it is too small';
     if(ground.some(([,rim])=>regionArea(sharedRegion([[leftTurning(ring)]],rim))>1e4)) return 'A low wall stands in a pool, or on the stone around it';
   }
-  for(const [thing,q] of [...(o.plants||[]).map(q=>['A plant',q]),...(o.lights||[]).map(q=>['A light',q])]){
+  for(const [thing,q] of [...(o.plants||[]).map(q=>['A plant',q]),...(o.lights||[]).map(q=>['A light',q]),...(o.posts||[]).map(q=>['A post',q])]){
     if(insideRing(outline,q.at)) return thing+' stands in the building';
     if(insideRing(plot,q.at)&&!dry(...q.at)&&!(o.pools||[]).some(p=>!p.floor&&insideRing(poolRing(p),q.at))) return thing+' stands in the water. Put it on a deck';
     if((o.pools||[]).some(p=>!p.floor&&(insideRing(poolRing(p),q.at)||edgeDistance(poolRing(p),q.at)<poolEdge(p)))) return thing+' stands in a pool, or on the stone around it'+(thing==='A light'?'. Choose the pool to light its water':'');
@@ -134,7 +134,7 @@ function outsideSummary(){
   $('outsideBadge').textContent=o?[kind==='none'?outsideNames()[0]:DATA.outsideRules.roofs[kind]+' roof',o.pools?.length&&(o.pools.length>1?o.pools.length+' pools':'Pool')].filter(Boolean).join(' · '):'Off';
 }
 function setupOutside(){
-  const rules=DATA.outsideRules, dialog=$('outsideDialog'), board=$('ouBoard'), copy=v=>JSON.parse(JSON.stringify(v)), LISTS={area:'areas',steps:'steps',low:'low_walls',pool:'pools',plant:'plants',light:'lights',gate:'gates',dormer:'dormers',window:'windows'}, UP=['dormer','window'];
+  const rules=DATA.outsideRules, dialog=$('outsideDialog'), board=$('ouBoard'), copy=v=>JSON.parse(JSON.stringify(v)), LISTS={area:'areas',steps:'steps',low:'low_walls',pool:'pools',plant:'plants',light:'lights',post:'posts',gate:'gates',dormer:'dormers',window:'windows'}, UP=['dormer','window'];
   const choices=(id,list)=>{$(id).innerHTML=Object.entries(list).map(([k,v])=>`<option value="${k}">${Array.isArray(v)?v[0]:v}</option>`).join('');};
   const grounds=Object.fromEntries(Object.entries(rules.grounds).filter(([k])=>k!=='water')); // of an area
   let o, on, start, chosen, tool, points, hover, held, view, undone, outline, levels;
@@ -203,7 +203,7 @@ function setupOutside(){
     tool=null;points=[];hover=null;paint();
   }
   let planted={type:'tree',name:''};                             // the next plant is as the last one
-  const words={plot:'The plot',area:'Ground',steps:'Steps',low:'Low wall',pool:'Pool',plant:'Plant',light:'Light',gate:'Gate',dormer:'Dormer',window:'Roof window'}, sloped=()=>['gable','hip','shed'].includes(roof().type);
+  const words={plot:'The plot',area:'Ground',steps:'Steps',low:'Low wall',pool:'Pool',plant:'Plant',light:'Light',post:'Post',gate:'Gate',dormer:'Dormer',window:'Roof window'}, sloped=()=>['gable','hip','shed'].includes(roof().type);
   function paint(){
     $('ouBody').hidden=!on;
     for(const kind of Object.keys(words)) $('ouDraw-'+kind).setAttribute('aria-pressed',String(tool===kind));
@@ -240,12 +240,13 @@ function setupOutside(){
       listOf('pool').map((q,i)=>q.floor?'':poolMark(q,i)).join('')+
       house()+listOf('pool').map((q,i)=>q.floor?poolMark(q,i):'').join('')+UP.flatMap(kind=>listOf(kind).map((q,i)=>roofMark(kind,q,i))).join('')+
       listOf('plant').map((q,i)=>`<circle ${mark('plant',i)} cx="${q.at[0]}" cy="${q.at[1]}" r="${Math.max(7*u,(q.height||rules.plants[q.type]?.[1]||3000)*(q.type==='shrub'?.5:q.type==='palm'?.35:.22))}" fill="${{pine:'#3f6244',palm:'#7fa35c'}[q.type]||'#5d7f42'}" fill-opacity=".85" ${line('plant',i)}/>`).join('')+
+      listOf('post').map((q,i)=>`<circle ${mark('post',i)} cx="${q.at[0]}" cy="${q.at[1]}" r="${Math.max((q.width??rules.post.width)/2,5*u)}" fill="${q.color||rules.timber}" ${is('post',i)&&!tool?`stroke="#8a5236" stroke-width="${3*u}"`:`stroke="#4a4741" stroke-width="${1.5*u}"`}/>`).join('')+
       listOf('light').map((q,i)=>`<circle pointer-events="none" cx="${q.at[0]}" cy="${q.at[1]}" r="${q.type==='path'?1200:700}" fill="#ffd27a" fill-opacity=".35"/><circle ${mark('light',i)} cx="${q.at[0]}" cy="${q.at[1]}" r="${6*u}" fill="${q.type==='path'?'#ffc24d':'#fff3d6'}" ${is('light',i)&&!tool?`stroke="#8a5236" stroke-width="${3*u}"`:`stroke="#4a4741" stroke-width="${1.5*u}"`}/>`).join('')+
       listOf('gate').map((q,i)=>`<path pointer-events="none" d="M${along(q.at,q.width||1200).map(p=>p.join(' ')).join('L')}" stroke="#fff" stroke-width="${6*u}"/><circle ${mark('gate',i)} cx="${q.at[0]}" cy="${q.at[1]}" r="${8*u}" fill="#fff" ${is('gate',i)&&!tool?`stroke="#8a5236" stroke-width="${3*u}"`:`stroke="#4a4741" stroke-width="${1.5*u}"`}/>`).join('')+
       (ring?`<path pointer-events="none" d="${path(ring)}" fill="none" stroke="#8a5236" stroke-width="${2*u}"/>`+(mids?ring.map((p,i)=>{const q=ring[(i+1)%ring.length];return dot([(p[0]+q[0])/2,(p[1]+q[1])/2],`data-mid="${i}"`,true);}).join(''):'')+ring.map((p,i)=>dot(p,`data-corner="${i}"`)).join(''):'')+
       (pulled?`<path pointer-events="none" d="${path(pulled)}" fill="#8a523622" stroke="#8a5236" stroke-width="${2*u}"/>`:drawing.length?`<g pointer-events="none"><polyline points="${drawing.join(' ')}" fill="#8a523622" stroke="#8a5236" stroke-width="${2*u}"/>${points.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="${5*u}" fill="#fff" stroke="#8a5236" stroke-width="${2*u}"/>`).join('')}</g>`:'');
     const size=pulled?bounds(pulled):ring?bounds(ring):null, said=size?' · '+Math.round(size[2]-size[0])+' × '+Math.round(size[3]-size[1])+' mm':'';
-    $('ouPrompt').textContent=(tool?['plant','light'].includes(tool)?'Tap where it stands'+(tool==='light'&&$('ouNew').value==='spot'?', beside the plant it shines at':''):UP.includes(tool)?tool==='dormer'?'Tap the roof where its front stands':'Tap the roof where it goes':tool==='gate'?'Tap the edge of the plot':points.length>2?'Tap the next corner, or the first one to finish':points.length?'Tap the next corner':words[tool]+(tool==='steps'?': drag a box where they go':tool==='low'?': drag along the line where it goes, or tap its corners':': drag a box, or tap its corners'):
+    $('ouPrompt').textContent=(tool?['plant','light','post'].includes(tool)?'Tap where it stands'+(tool==='light'&&$('ouNew').value==='spot'?', beside the plant it shines at':''):UP.includes(tool)?tool==='dormer'?'Tap the roof where its front stands':'Tap the roof where it goes':tool==='gate'?'Tap the edge of the plot':points.length>2?'Tap the next corner, or the first one to finish':points.length?'Tap the next corner':words[tool]+(tool==='steps'?': drag a box where they go':tool==='low'?': drag along the line where it goes, or tap its corners':': drag a box, or tap its corners'):
       chosen?words[chosen.kind]+(chosen.kind==='dormer'?': drag it. The dot is the middle of its front':ring?': drag it or its corners'+(mids?'. A small dot adds a corner':''):': drag it'):'Tap something to change it, or choose what to add')+said;
     fields();check();
   }
@@ -254,7 +255,7 @@ function setupOutside(){
     const q=tool?null:thing(), kind=q&&chosen.kind, show=(id,yes)=>{$(id+'Row').hidden=!yes;};
     $('ouChosen').hidden=!q;
     show('ouType',['area','plant','light','dormer'].includes(kind));show('ouLit',kind==='pool'&&!q.floor);show('ouFloor',kind==='pool');show('ouLong',kind==='window');show('ouForm',kind==='pool'&&!!q.at);show('ouTurned',kind==='steps');show('ouWaist',kind==='pool'&&q.form==='kidney');show('ouCorner',kind==='pool'&&!!q.at&&['l_shape','freeform'].includes(q.form));for(const id of ['ouSetUp','ouSteps','ouBench','ouShelf']) show(id,kind==='pool');for(const id of ['ouStepsForm','ouStepsAlong']) show(id,kind==='pool'&&!!q.steps);show('ouStepsFlat',kind==='pool'&&q.steps?.form==='curved');for(const id of ['ouShelfWide','ouShelfDeep']) show(id,kind==='pool'&&!!q.shelf);for(const side of ['up','down','left','right']) show('ouSpill-'+side,kind==='pool'&&!!q.at&&POOL_SIDED.includes(q.form||'rectangle'));show('ouSpill-all',kind==='pool'&&(!q.at||!!q.form));show('ouStepsWide',kind==='pool'&&!!q.steps&&q.steps.form!=='ladder');show('ouName',kind==='area'||kind==='plant'||kind==='pool'&&!q.floor);
-    show('ouBloom',kind==='plant'&&q.type==='climber');show('ouUp',kind==='steps');show('ouLowFinish',kind==='low');show('ouLevel',kind==='area');show('ouStone',kind==='low'||kind==='steps'||kind==='area'&&!!q.level&&!wet());show('ouSide',kind==='pool'&&!q.floor&&wet());show('ouDepth',kind==='pool');show('ouShallow',kind==='pool');show('ouHigh',['plant','light','dormer','low'].includes(kind));show('ouWide',['gate','dormer','window'].includes(kind));
+    show('ouBloom',kind==='plant'&&q.type==='climber');show('ouUp',kind==='steps');show('ouLowFinish',kind==='low');show('ouLevel',kind==='area');show('ouStone',kind==='low'||kind==='steps'||kind==='area'&&!!q.level&&!wet());show('ouSide',kind==='pool'&&!q.floor&&wet());show('ouDepth',kind==='pool');show('ouShallow',kind==='pool');show('ouHigh',['plant','light','dormer','low','post'].includes(kind));show('ouWide',['gate','dormer','window','post'].includes(kind));for(const id of ['ouFoot','ouPostColour']) show(id,kind==='post');show('ouFootColour',kind==='post'&&!!q.foot);
     const bed=kind==='area'&&q.type==='flowerbed';show('ouBedPlant',bed);show('ouSpacing',bed);
     if(!q) return;
     const set=(id,v)=>{if(document.activeElement!==$(id)) $(id).value=v;};
@@ -268,7 +269,7 @@ function setupOutside(){
     set('ouForm',q.form||'rectangle');set('ouWaist',q.waist||'up');set('ouName',q.name||'');$('ouName').placeholder=kind==='pool'?outsideName(o,chosen.i):kind==='plant'?'Optional: for the garden schedule':'Optional: a stop of the tour';
     if(kind==='plant'){species(q.type);$('ouName').setAttribute('list','ouSpecies');}else $('ouName').removeAttribute('list');
     set('ouBedPlant',q.plant||'');set('ouSpacing',q.spacing??rules.spacing.flowerbed);
-    set('ouDepth',poolDepth(q));set('ouShallow',q.shallow??poolDepth(q));set('ouHigh',q.height??(kind==='dormer'?1400:kind==='low'?rules.low_wall:rules[LISTS[kind]]?.[q.type]?.[1]??''));set('ouWide',q.width??{dormer:1800,window:780}[kind]??1200);set('ouLong',q.length??1180);
+    set('ouDepth',poolDepth(q));set('ouShallow',q.shallow??poolDepth(q));set('ouHigh',q.height??(kind==='dormer'?1400:kind==='low'?rules.low_wall:rules[LISTS[kind]]?.[q.type]?.[1]??''));set('ouWide',q.width??{dormer:1800,window:780,post:rules.post.width}[kind]??1200);if(kind==='post'){set('ouHigh',q.height??'');set('ouFoot',q.foot??0);$('ouPostColour').value=q.color||rules.timber;$('ouFootColour').value=q.foot_color||rules.post.foot_color;}set('ouLong',q.length??1180);
   }
   function settings(){                                             // the settings of the whole outside, from o into the fields
     const r=roof(), kind=r.type||'flat';
@@ -284,14 +285,15 @@ function setupOutside(){
   function rows(){
     const kind=$('ouRoof').value, sloped=['gable','hip','shed'].includes(kind);
     $('ouBeyondRow').hidden=wet()||o.planting!=='realistic';$('ouPitchRow').hidden=$('ouEavesRow').hidden=$('ouCoverRow').hidden=!sloped;$('ouBelowRow').hidden=$('ouBedRow').hidden=!wet();$('ouShoreRow').hidden=wet();$('ouBeachRow').hidden=$('ouTideRow').hidden=$('ouSeaBedRow').hidden=wet()||!o.shore;$('ouOverRow').hidden=$('ouRoofColourRow').hidden=kind==='none';$('ouRidgeRow').hidden=kind!=='gable';$('ouRiseRow').hidden=kind!=='shed';
+    $('ouFrameOn').checked=!!o.frame;$('ouFrameRow').hidden=models.length<2;for(const id of ['ouFrameColourRow','ouFrameHighRow','ouFrameAlongRow']) $(id).hidden=!o.frame;$('ouFrameColour').value=o.frame?.color||rules.timber;$('ouFrameHigh').value=String(o.frame?.height??rules.frame.height);$('ouFrameAlong').value=o.frame?.along||'';
     $('ouWallsRow').hidden=!$('ouWallsOn').checked;$('ouFenceHighRow').hidden=!$('ouFence').value;$('ouHedgePlantRow').hidden=$('ouHedgeSpacingRow').hidden=$('ouFence').value!=='hedge';
   }
-  const topWalls=()=>models[roofLevel(o,models.length)].ceil, LIMITS={ouPitch:rules.limits.pitch,ouEaves:rules.limits.eaves,ouOver:rules.limits.overhang,ouEnd1:rules.limits.overhang_ends,ouEnd2:rules.limits.overhang_ends,ouTip1:rules.limits.overhang_ridge,ouTip2:rules.limits.overhang_ridge,ouDrop:rules.limits.drop,ouBelow:rules.limits.water_below,ouBed:rules.limits.water_depth,ouBeach:rules.limits.beach,ouTide:rules.limits.shore_below,ouSeaBed:rules.limits.water_depth,ouFenceHigh:rules.limits.fence,ouDepth:rules.limits.depth,ouShallow:rules.limits.shallow,ouStepsWide:rules.limits.pool_steps,ouShelfWide:rules.limits.shelf_width,ouShelfDeep:rules.limits.shelf_depth,ouStepsAlong:[0,100],ouHigh:rules.limits.plant,ouWide:rules.limits.gate,ouLong:rules.limits.window_length,ouLevel:rules.limits.level,ouSpacing:rules.limits.spacing,ouHedgeSpacing:rules.limits.spacing};
-  const limit=id=>{const l=rules.limits, kind=chosen?.kind;return id==='ouEaves'?[l.eaves[0],topWalls()]:kind==='light'&&id==='ouHigh'&&l.light||kind==='low'&&id==='ouHigh'&&l.low_wall||kind==='dormer'&&{ouWide:l.dormer_width,ouHigh:l.dormer_height}[id]||kind==='window'&&{ouWide:l.window_width}[id]||id==='ouDepth'&&thing()?.floor&&l.raised||LIMITS[id];};
+  const topWalls=()=>models[roofLevel(o,models.length)].ceil, LIMITS={ouPitch:rules.limits.pitch,ouEaves:rules.limits.eaves,ouOver:rules.limits.overhang,ouEnd1:rules.limits.overhang_ends,ouEnd2:rules.limits.overhang_ends,ouTip1:rules.limits.overhang_ridge,ouTip2:rules.limits.overhang_ridge,ouDrop:rules.limits.drop,ouBelow:rules.limits.water_below,ouBed:rules.limits.water_depth,ouBeach:rules.limits.beach,ouTide:rules.limits.shore_below,ouSeaBed:rules.limits.water_depth,ouFenceHigh:rules.limits.fence,ouDepth:rules.limits.depth,ouShallow:rules.limits.shallow,ouStepsWide:rules.limits.pool_steps,ouShelfWide:rules.limits.shelf_width,ouShelfDeep:rules.limits.shelf_depth,ouStepsAlong:[0,100],ouHigh:rules.limits.plant,ouWide:rules.limits.gate,ouLong:rules.limits.window_length,ouLevel:rules.limits.level,ouSpacing:rules.limits.spacing,ouHedgeSpacing:rules.limits.spacing,ouFoot:rules.limits.post_foot,ouFrameHigh:rules.limits.frame_height};
+  const limit=id=>{const l=rules.limits, kind=chosen?.kind;return id==='ouEaves'?[l.eaves[0],topWalls()]:kind==='light'&&id==='ouHigh'&&l.light||kind==='low'&&id==='ouHigh'&&l.low_wall||kind==='post'&&{ouWide:l.post_width,ouHigh:l.post_height}[id]||kind==='dormer'&&{ouWide:l.dormer_width,ouHigh:l.dormer_height}[id]||kind==='window'&&{ouWide:l.window_width}[id]||id==='ouDepth'&&thing()?.floor&&l.raised||LIMITS[id];};
   function check(){
     let wrong='';
     if(on){
-      for(const id of Object.keys(LIMITS)){const [low,high]=limit(id), row=$(id+'Row');if(row.hidden||$('ouChosen').hidden&&['ouDepth','ouShallow','ouShelfWide','ouShelfDeep','ouStepsWide','ouStepsAlong','ouHigh','ouWide','ouLong','ouLevel','ouSpacing'].includes(id)||['ouLevel','ouStepsWide'].includes(id)&&!$(id).value&&!$(id).validity.badInput) continue;const v=$(id).valueAsNumber;if(!(v>=low&&v<=high)) wrong||=$(id).dataset.name+' is from '+low+' to '+high+(id==='ouPitch'?' degrees':id==='ouStepsAlong'?' percent':' mm');}
+      for(const id of Object.keys(LIMITS)){const [low,high]=limit(id), row=$(id+'Row');if(row.hidden||$('ouChosen').hidden&&['ouDepth','ouShallow','ouShelfWide','ouShelfDeep','ouStepsWide','ouStepsAlong','ouHigh','ouWide','ouLong','ouLevel','ouSpacing','ouFoot'].includes(id)||(['ouLevel','ouStepsWide'].includes(id)||id==='ouHigh'&&chosen?.kind==='post')&&!$(id).value&&!$(id).validity.badInput) continue;const v=$(id).valueAsNumber;if(!(v>=low&&v<=high)) wrong||=$(id).dataset.name+' is from '+low+' to '+high+(id==='ouPitch'?' degrees':id==='ouStepsAlong'?' percent':' mm');}
       wrong||=outsideProblem(o);
     }else wrong=roofCuts(null);
     $('ouWrong').textContent=wrong;$('ouSave').disabled=!!wrong;
@@ -355,7 +357,14 @@ function setupOutside(){
   $('ouWaist').onchange=change(()=>{const q=thing();if(q){if($('ouWaist').value==='up') delete q.waist;else q.waist=$('ouWaist').value;}});
   $('ouName').onchange=change(()=>{const q=thing(), name=$('ouName').value.trim();if(q){if(name) q.name=name;else delete q.name;}});
   number('ouDepth',v=>{const q=thing();if(q) q.depth=v;});number('ouShallow',v=>{const q=thing();if(q){if(v===poolDepth(q)) delete q.shallow;else q.shallow=v;}});
-  number('ouHigh',v=>{const q=thing();if(q) q.height=v;});number('ouWide',v=>{const q=thing();if(q) q.width=v;});number('ouLong',v=>{const q=thing();if(q) q.length=v;});
+  $('ouHigh').onchange=change(()=>{const q=thing(), v=$('ouHigh').valueAsNumber;if(!q) return;if(Number.isFinite(v)) q.height=v;else if(chosen.kind==='post'&&!$('ouHigh').validity.badInput) delete q.height;}); // empty: a post goes up to the floor above it
+  number('ouFoot',v=>{const q=thing();if(q){if(v) q.foot=v;else{delete q.foot;delete q.foot_color;}}});
+  $('ouPostColour').onchange=change(()=>{const q=thing();if(q) q.color=$('ouPostColour').value;});$('ouFootColour').onchange=change(()=>{const q=thing();if(q) q.foot_color=$('ouFootColour').value;});
+  $('ouFrameOn').onchange=change(()=>{if($('ouFrameOn').checked) o.frame={};else delete o.frame;settings();});
+  $('ouFrameColour').onchange=change(()=>{o.frame={...o.frame,color:$('ouFrameColour').value};});
+  number('ouFrameHigh',v=>{o.frame={...o.frame};if(v===rules.frame.height) delete o.frame.height;else o.frame.height=v;});
+  $('ouFrameAlong').onchange=change(()=>{o.frame={...o.frame};if($('ouFrameAlong').value) o.frame.along=$('ouFrameAlong').value;else delete o.frame.along;});
+  number('ouWide',v=>{const q=thing();if(q) q.width=v;});number('ouLong',v=>{const q=thing();if(q) q.length=v;});
   $('ouUp').onchange=change(()=>{const q=thing();if(q) q.up=$('ouUp').value;});
   $('ouLevel').onchange=()=>{                                       // empty: it lies on what is under it
     const q=thing(), v=$('ouLevel').valueAsNumber, [low,high]=LIMITS.ouLevel;
@@ -366,7 +375,7 @@ function setupOutside(){
   $('ouBloom').onchange=change(()=>{const q=thing();if(q) q.color=$('ouBloom').value;});
   $('ouStone').onchange=change(()=>{const q=thing();if(q) q[chosen.kind==='area'?'wall_color':'color']=$('ouStone').value;});
   $('ouNew').onchange=()=>{$('ouNewName').value='';paint();};
-  $('ouBeyond').replaceChildren(new Option('Open land',''),...Object.entries(rules.beyond).map(([k,name])=>new Option(name,k)));choices('ouRoof',rules.roofs);choices('ouCover',rules.covers);choices('ouGround',Object.fromEntries(Object.entries(rules.grounds).filter(([k])=>k!=='flowerbed')));choices('ouForm',rules.forms);choices('ouCorner',rules.corners);choices('ouStepsForm',rules.entries);$('ouSetUp').replaceChildren(new Option('Choose a type…',''),...Object.entries(POOL_TYPES).map(([k,[name]])=>new Option(name,k)));choices('ouTurned',rules.steps);choices('ouPlanting',rules.planting);
+  $('ouFrameAlong').replaceChildren(new Option('The short way',''),...Object.entries(rules.along).map(([k,name])=>new Option(name,k)));$('ouBeyond').replaceChildren(new Option('Open land',''),...Object.entries(rules.beyond).map(([k,name])=>new Option(name,k)));choices('ouRoof',rules.roofs);choices('ouCover',rules.covers);choices('ouGround',Object.fromEntries(Object.entries(rules.grounds).filter(([k])=>k!=='flowerbed')));choices('ouForm',rules.forms);choices('ouCorner',rules.corners);choices('ouStepsForm',rules.entries);$('ouSetUp').replaceChildren(new Option('Choose a type…',''),...Object.entries(POOL_TYPES).map(([k,[name]])=>new Option(name,k)));choices('ouTurned',rules.steps);choices('ouPlanting',rules.planting);
   $('ouFence').innerHTML='<option value="">None</option>'+Object.entries(rules.fences).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
   $('ouWallsKind').innerHTML=rules.walls.map(k=>`<option value="${k}">${title(k)}</option>`).join('');
   $('openOutside').onclick=()=>{
@@ -389,13 +398,14 @@ function setupOutside(){
     e.preventDefault();board.focus({preventScroll:true});board.setPointerCapture(e.pointerId);
     const p=under(e), d=e.target.dataset||{};
     if(tool==='plant'||tool==='light'){const type=$('ouNew').value, name=tool==='plant'?$('ouNewName').value.trim():'';if(tool==='plant') planted={type,name};add(tool,{type,at:p.map(near),...(name&&{name})});tool=null;return paint();}
+    if(tool==='post'){add('post',{at:p.map(near)});tool=null;return paint();}
     if(UP.includes(tool)){add(tool,{at:p.map(near),...(tool==='dormer'&&dormerFits(p.map(near)))});tool=null;return paint();}
     if(tool==='gate'){add('gate',{at:onEdge(p),width:1200});tool=null;return paint();}
     if(tool){held={id:e.pointerId,from:p,box:points.length?null:snapped(p),fresh:true};return;}
     if(d.corner===undefined&&d.mid===undefined) chosen=d.kind?{kind:d.kind,...(d.i===undefined?{}:{i:+d.i})}:null;
     if(chosen){
       const q=thing(), was=JSON.stringify(o);let corner=d.corner===undefined?null:+d.corner, ring=null, box=false;
-      if(!q||!['plant','light','gate',...UP].includes(chosen.kind)){
+      if(!q||!['plant','light','post','gate',...UP].includes(chosen.kind)){
         box=boxed(chosen);ring=copy(chosen.kind==='pool'&&box?boxRing(q.at):ringOf(chosen));
         if(d.mid!==undefined){const i=+d.mid, r=ring[(i+1)%ring.length];ring.splice(i+1,0,[(ring[i][0]+r[0])/2,(ring[i][1]+r[1])/2]);corner=i+1;box=false;}
       }
@@ -407,7 +417,7 @@ function setupOutside(){
   board.onpointermove=e=>{
     const p=under(e);
     if(tool){
-      if(['plant','light','gate',...UP].includes(tool)) return;
+      if(['plant','light','post','gate',...UP].includes(tool)) return;
       hover=snapped(p);
       if(held&&held.fresh&&Math.hypot(p[0]-held.from[0],p[1]-held.from[1])<=6*px()) return;
       if(held) held.fresh=false;
