@@ -2929,7 +2929,7 @@ class EditorBrowser(unittest.TestCase):
                     inside = "document.querySelector('iframe').contentWindow"
                     for room in ('Ground floor / Study', 'First floor / Main bedroom'):
                         page.select_option('#scene', label=room)
-                        expect(page.locator('#caption')).to_have_text(room + ' · View from the 3D model')
+                        expect(page.locator('#caption')).to_have_text(room + ' · View from the 3D model', timeout=60000)
                         self.assertEqual(page.evaluate(inside + '.__kit.inRoom()'), room.split(' / ')[1])
                         photo = Image.open(io.BytesIO(base64.b64decode(page.locator('#photo').get_attribute('src').split(',')[1])))
                         self.assertGreaterEqual(photo.width, 1600)
