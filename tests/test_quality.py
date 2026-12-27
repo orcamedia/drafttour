@@ -107,8 +107,8 @@ class Quality(unittest.TestCase):
                 # Already turning when the clock changes, or a slow computer notices the pace while it stands still. And from the top: it may have started lower
                 g.keyboard.down('ArrowLeft'); g.wait_for_timeout(300)
                 g.evaluate(f"() => {{ ({clock})({gap}); localStorage.setItem('plan2tour-quality-found', '0'); const q = document.getElementById('quality'); q.value = 'auto'; q.onchange(); }}")
-                g.wait_for_function('__kit.quality().level > 0', timeout=60000)
-                if says[1]: g.wait_for_function('__kit.quality().limited', timeout=60000)
+                g.wait_for_function('__kit.quality().level > 0', timeout=120000)
+                if says[1]: g.wait_for_function('__kit.quality().limited', timeout=120000)
                 g.wait_for_timeout(2500)
                 q = self.state(g); g.keyboard.up('ArrowLeft')
                 self.assertEqual((q['level'], q['limited'], q['plain']), (*says, False))

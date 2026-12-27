@@ -802,9 +802,13 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
   starts level with the edge, and the water lies over it a little further on.
 - `steps: {side: left}` lead into a pool from that side, over its whole length or as wide as you say with `width`. They are 300 mm deep and at most 250 mm high,
   and their number follows from the depth. `form: curved` makes them half round, and with `along: 0` or `100` a quarter round in a corner: `along` is where on
-  that side they are, in percent from the left or the top. `form: ladder` is a steel ladder, for a deep pool or a short one. The build says so when steps do not fit.
+  that side they are, in percent from the left or the top. `form: square` makes them square, around a corner or into the pool. `form: ladder` is a steel ladder, for a deep pool or a short one. The build says so when steps do not fit.
 - `bench: right` is a seat along that side, 450 mm wide and as far under the edge. `bench: all` goes all around, as in a spa. `shelf: left` is a sun shelf of 1800 mm,
-  250 mm under the edge. Steps on the same side start at its end.
+  250 mm under the edge. Steps on the same side start at its end. With `shelf_width` and `shelf_depth` it is a pool with two depths: `shelf: left,
+  shelf_width: 4000, shelf_depth: 900` is a shallow part of 4 m. When it lies more than 400 mm under the edge, the steps on its side lead down onto it.
+- `overflow: [down, right]` lets the water of a rectangle run over those sides, for an infinity pool: it stands almost as high as the edge there, and runs over a
+  dark tiled rim into a channel with pebbles. `overflow: all` does so all around, for every form. The `edge` is then 600 mm wide unless you say otherwise.
+- Furniture in a pool stands on what is under the water there. So a lounger on a sun shelf stands in the shallow water.
 - A pool with `floor: 2` stands on that floor instead of in the ground, for a roof terrace. With its edge it has to lie in one room or on
   one terrace, and it is up to 2000 mm deep, because it stands on the floor. It has no name of its own: the tour stops at the terrace.
 - `fence` is `timber`, a `wall`, `bars` or a `hedge` along the edge of the plot, with `gates` where you say.
@@ -831,7 +835,7 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
 - A door leads into the garden when it is in an outer wall. The build tells you when no door does.
 
 In Studio, **Outside** in the Project panel has all of this. Draw the plot, ground, low walls and pools on the board by dragging a box or tapping the
-corners (a low wall is 300 mm thick when you drag along its line), drag a box for steps, tap to place plants, lights, gates, dormers and roof windows, and drag anything to move it. Tap a piece of ground to raise it: **Raised by**. **Set up as** makes a pool a family pool, a lap pool, a plunge pool, one with a sun shelf or a beach entry, a children's pool or a spa. A pool drawn on the building stands on its highest floor there. The [garden house](examples/garden-house.yaml) uses most settings.
+corners (a low wall is 300 mm thick when you drag along its line), drag a box for steps, tap to place plants, lights, gates, dormers and roof windows, and drag anything to move it. Tap a piece of ground to raise it: **Raised by**. **Set up as** makes a pool a family pool, a lap pool, a plunge pool, one with two depths, a sun shelf or a beach entry, an infinity pool, a children's pool or a spa. A pool drawn on the building stands on its highest floor there. The [garden house](examples/garden-house.yaml) uses most settings.
 
 The outside is in everything that is made of the plan:
 

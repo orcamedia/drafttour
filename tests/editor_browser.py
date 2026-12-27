@@ -346,12 +346,16 @@ class EditorBrowser(unittest.TestCase):
             page.select_option('#ouSetUp', 'family'); self.assertEqual((page.input_value('#ouSteps'), page.input_value('#ouShallow')), ('left', '1000'))
             page.select_option('#ouSteps', 'up'); page.select_option('#ouStepsForm', 'curved'); page.fill('#ouStepsAlong', '75'); page.press('#ouStepsAlong', 'Tab'); page.fill('#ouStepsWide', '1500'); page.press('#ouStepsWide', 'Tab')
             page.fill('#ouStepsAlong', '140'); expect(wrong).to_contain_text('from 0 to 100 percent'); page.fill('#ouStepsAlong', '75'); page.press('#ouStepsAlong', 'Tab')
+            page.check('#ouSpill-all'); self.assertTrue(page.is_hidden('#ouSpill-up')); self.assertEqual(page.evaluate("document.querySelectorAll('#ouBoard path').length>0"), True); page.uncheck('#ouSpill-all')
             page.select_option('#ouBench', 'right'); page.fill('#ouShallow', '100'); page.press('#ouShallow', 'Tab'); page.fill('#ouDepth', '300'); page.press('#ouDepth', 'Tab'); expect(wrong).to_contain_text('too shallow for a bench'); self.assertTrue(page.is_disabled('#ouSave'))
             page.click('#ouUndo'); page.click('#ouUndo'); expect(wrong).to_have_text('')
             page.click('#ouSave'); self.assertEqual(pool(), dict(at=[2000, 10000, 11000, 14500], id='pool', form='l_shape', corner='up_left', shallow=1000, steps=dict(side='up', form='curved', along=75, width=1500), bench='right'))
             made.write_text(page.evaluate('yaml()'), encoding='utf-8'); self.assertEqual(len(model.load(made).outside.data['pools'][0]['treads']), 6)      # five steps and the bench
             page.evaluate('mirrorFloor(0)'); page.wait_for_function("all.outside.pools[0].bench==='left'"); got = pool()
             self.assertEqual((got.get('corner'), got['steps'], got['deep']), ('up_right', dict(side='up', form='curved', along=25, width=1500), 'left'))
+            page.click('#openOutside'); page.locator('#ouBoard').scroll_into_view_if_needed(); page.mouse.click(*page.evaluate('()=>{const p=new DOMPoint(3500,13800).matrixTransform($("ouBoard").getScreenCTM());return [p.x,p.y];}'))
+            page.select_option('#ouSetUp', 'villa'); expect(wrong).to_have_text(''); self.assertTrue(page.is_checked('#ouSpill-down')); page.uncheck('#ouSpill-down'); page.fill('#ouShelfDeep', '200'); page.press('#ouShelfDeep', 'Tab'); page.click('#ouSave')
+            got = pool(); self.assertEqual((got['shelf_width'], got['shelf_depth'], got['steps']['form'], len(got['overflow'])), (2400, 200, 'square', 1))
             made.write_text(page.evaluate('yaml()'), encoding='utf-8'); model.load(made); self.assertEqual(errors, []); self.assertIn('pools', before); browser.close()
 
     def test_garden_levels(self):

@@ -340,6 +340,7 @@
   "outside pool steps": [
    "curved",
    "ladder",
+   "square",
    "straight"
   ],
   "outside pools": [
@@ -657,9 +658,12 @@
    "id",
    "light",
    "name",
+   "overflow",
    "shallow",
    "shape",
    "shelf",
+   "shelf_depth",
+   "shelf_width",
    "steps",
    "waist"
   ],

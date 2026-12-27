@@ -408,7 +408,9 @@ class Outside(unittest.TestCase):
         turns = {'kidney': [dict(waist=w) for w in outside.SIDES], 'l_shape': [dict(corner=c) for c in pools.CORNERS], 'freeform': [dict(corner=c) for c in pools.CORNERS]}
         made = [dict(at=at, form=form, shallow=900, **turn) for form in pools.FORMS for turn in turns.get(form, [{}]) for at in ([100, 200, 9100, 5200], [100, 200, 4100, 9200])]
         entries = [dict(steps=dict(side=side, form=form, along=along)) for side in outside.SIDES for form in pools.ENTRIES for along in (0, 50, 80)] + [dict(steps=dict(side='left', width=1500, along=100), shelf='left'), dict(bench='right', steps=dict(side='left')),
-                   dict(bench='all'), dict(shelf='up', steps=dict(side='up', form='curved')), dict(shelf='down', bench='up'), dict(steps=dict(side='up', form='ladder'), bench='up'), dict(shallow=0), dict(shallow=300, steps=dict(side='left'))]
+                   dict(bench='all'), dict(shelf='up', steps=dict(side='up', form='curved')), dict(shelf='down', bench='up'), dict(steps=dict(side='up', form='ladder'), bench='up'), dict(shallow=0), dict(shallow=300, steps=dict(side='left')), dict(overflow='all', edge=500),
+                   dict(shelf='left', shelf_width=3000, shelf_depth=900, steps=dict(side='left'), depth=1600), dict(shelf='up', shelf_width=1000, shelf_depth=850, steps=dict(side='up')), dict(shelf='left', shelf_width=2400, shelf_depth=200, steps=dict(side='left', form='square', along=0))]
+        made += [dict(at=[100, 200, 9100, 5200], overflow=over) for over in (['down'], ['down', 'right'], ['up', 'left', 'down'], ['left', 'right'])]
         made += [p | e for p in made for e in entries]
         rules = json.dumps(dict(forms=pools.FORMS)); part = lambda name: (ROOT / 'drafttour/editor' / name).read_text(encoding='utf-8')
         code = (f"const DATA={{outsideRules:{rules}}},tenth=v=>Math.round(v*10)/10,boxRing=([a,b,c,d])=>[[a,b],[c,b],[c,d],[a,d]];const bounds=r=>[0,1].map(k=>Math.min(...r.map(p=>p[k]))).concat([0,1].map(k=>Math.max(...r.map(p=>p[k]))));" +
@@ -423,13 +425,14 @@ class Outside(unittest.TestCase):
                 fit += 1
                 off = lambda a, b: outside_shapes.shapes(a).symmetric_difference(outside_shapes.shapes(b)).buffer(-1).area
                 self.assertLess(off(mine['water'], theirs['water']), 3000); self.assertLess(off(mine['edge'], theirs['edge']), 3000)
+                self.assertEqual((mine.get('fall'), 'over' in mine), (theirs.get('fall'), 'over' in theirs)); self.assertTrue(all(off(a, b) < 3000 for a, b in zip(mine.get('over', ()), theirs.get('over', ()))))
                 self.assertEqual(len(mine.get('treads', ())), len(theirs.get('treads', ()))); self.assertEqual(mine.get('ladder'), theirs.get('ladder'))
                 for a, b in zip(mine.get('treads', ()), theirs.get('treads', ())): self.assertAlmostEqual(a['z'], b['z'], delta=.11); self.assertLess(off(a['polys'], b['polys']), 3000)
         self.assertGreater(fit, len(made) * .6)
 
     def test_what_is_in_a_pool(self):
         """Steps one can climb, each inside the water, and clear words when something does not fit."""
-        at = [8000, 12000, 16000, 16000]; one = lambda **p: load(pools=[dict(at=at, **p)]).outside.data['pools'][0]
+        at = [8000, 12000, 16000, 16000]; one = lambda **p: load(areas=None, steps=None, low_walls=None, pools=[dict(at=at, **p)]).outside.data['pools'][0]
         for form in pools.FORMS:
             p = one(form=form, shallow=1000, steps=dict(side='left', form='curved')); water = outside_shapes.shapes(p['water']); z = [t['z'] for t in p['treads']]
             self.assertLessEqual(max(b - a for a, b in zip([0, *z], z)), pools.RISE + .2, form); self.assertEqual(z, sorted(z))
@@ -441,6 +444,18 @@ class Outside(unittest.TestCase):
         shelf, *steps = [outside_shapes.shapes(t['polys']) for t in one(shelf='left', steps=dict(side='left', form='curved'))['treads']]; self.assertTrue(steps and all(s.intersection(shelf).area < 1 for s in steps))      # they start at its end
         self.assertEqual(one(steps=dict(side='up', form='ladder'))['ladder'], dict(at=[12000, 12000], way=[0, -1], depth=1500))
         self.assertEqual(one(shallow=0)['depth'], [0, 1500])
+        deep = one(shelf='left', shelf_width=3000, shelf_depth=900, depth=1600, steps=dict(side='left')); self.assertEqual([t['z'] for t in deep['treads']], [225, 450, 675, 900])       # down onto the shallow part
+        self.assertEqual([round(pools.under(deep, x, 14000)) for x in (8100, 10900, 11100)], [225, 900, 1600])
+        spill = one(overflow=['down', 'right']); whole = outside_shapes.shapes(one(edge=600)['edge']); rim, channel, stone = map(outside_shapes.shapes, (*spill['over'], spill['edge']))
+        self.assertAlmostEqual((rim.area + channel.area + stone.area) / whole.area, 1, 4); self.assertLess(rim.intersection(channel).area + rim.intersection(stone).area + channel.intersection(stone).area, 100)
+        self.assertEqual([round(v) for v in rim.union(channel).bounds], [8000, 12000, 16480, 16480]); self.assertEqual(spill['fall'], 20)
+        for k, x in (('dry', 5000), ('wet', 9000)):                                     # a table on the grass, and in the shallow water
+            raw = sample(pools=[dict(at=at, shelf='left', shelf_depth=200)], areas=None, steps=None, low_walls=None); raw['items'] = [dict(type='table', at=[x, 14000, x + 800, 14800])]
+            m = model.parse(raw, SAMPLE); made = next(i for i in m.floors[0].items if i.type == 'table').opts['above_floor']
+            if k == 'dry': dry = made
+        self.assertEqual(dry - made, 200)
+        self.wrong('go with shelf', pools=[dict(at=at, shelf_depth=300)]); self.wrong('single sides of a rectangle', pools=[dict(at=at, form='oval', overflow=['up'])]); self.wrong('overflow must be', pools=[dict(at=at, overflow='up')])
+        self.wrong('Make the shelf longer', pools=[dict(at=at, shelf='left', shelf_width=700, shelf_depth=900, steps=dict(side='left'))])
         self.wrong('the steps need', pools=[dict(at=[8000, 12000, 9500, 15000], steps=dict(side='left'))])
         self.wrong('it needs no steps', pools=[dict(at=at, shallow=0, steps=dict(side='left'))])
         self.wrong('a ladder needs a side without', pools=[dict(at=at, bench='all', steps=dict(side='left', form='ladder'))])

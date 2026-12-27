@@ -205,18 +205,18 @@ function roofLet(q,kind,i,top,thick){                               // as throug
 }
 function poolShape(p){                                              // the basin, as pool() in outside.py
   const ring=poolRing(p), depth=poolDepth(p), shallow=p.shallow??depth, [h,x,d]=poolFloor(p), {treads,ladder}=poolInside(p);
-  const wide=p.edge??300, water=[[leftTurning(ring)]], rim=wide?growRegion(water,wide,!POOL_SHARP.includes(p.form||'rectangle')):water;
-  return {water,rim,data:{water:regionRound(water),plane:[+h.toFixed(2),+x.toFixed(7),+d.toFixed(7)],depth:[shallow,depth],color:p.color||'#4fb6c9',...(p.light&&{lit:true}),edge:wide?regionRound(cutRegion(rim,[water])):[],
+  const wide=poolEdge(p), water=[[leftTurning(ring)]], grow=by=>growRegion(water,by,!POOL_SHARP.includes(p.form||'rectangle')), rim=wide?grow(wide):water, over=p.overflow&&poolSpill(p,water,grow);
+  return {water,rim,data:{water:regionRound(water),plane:[+h.toFixed(2),+x.toFixed(7),+d.toFixed(7)],depth:[shallow,depth],color:p.color||'#4fb6c9',...(p.light&&{lit:true}),edge:wide?regionRound(cutRegion(rim,[water,...(over||[])])):[],...(over&&{fall:POOL_FALL,over:over.map(regionRound)}),
     ...(treads.length&&{treads:treads.map(t=>({z:tenth(t.z),polys:regionRound(t.shape)}))}),...(ladder&&{ladder})}};
 }
 // Everything around the building. Without a ground there is no steps, grid or place. floors: of each, from below, { shell, covered, outdoor: regions, y, ceil }. ground: { doors: [{ ring, outside, v, turn, wide }], blocks: [box or ring], start }
 function outsideShapes(o,floors,ground){
   const drop=o.drop??150, building=floors[0].shell, shell=building[0][0], plot=[[leftTurning(outsidePlot(o,shell))]], top=floors.at(-1), rules=DATA.outsideRules, name=o.name||'Garden';
-  const roof=roofShape(o.roof,top.shell,top.covered,top.ceil,top.y,top.lets), pools=[], raised=[], wet=[];
+  const roof=roofShape(o.roof,top.shell,top.covered,top.ceil,top.y,top.lets), pools=[], raised=[], wet=[], stones=[];      // stones: the pools with their stone as it lies there, with its corners
   (o.pools||[]).forEach((p,i)=>{
     const {water,rim,data}=poolShape(p);
     if(p.floor){const f=floors[p.floor-1];raised.push({...data,name:null,level:p.floor-1,y:tenth(f.y+data.depth[1]+100),stand:tenth(f.y),side:regionRound(rim)});return;}
-    wet.push(growRegion(water,p.edge??300,true));pools.push({data:{...data,name:outsideName(o,i)},water});
+    wet.push(growRegion(water,poolEdge(p),true));stones.push(rim);pools.push({data:{...data,name:outsideName(o,i)},water});
   });
   const areas=(o.areas||[]).map(q=>({type:q.type,name:q.name,level:q.level,wall_color:q.wall_color,color:q.color||rules.grounds[q.type][1],shape:mixRegions([[[q.shape||boxRing(q.at)]],plot,building],has=>has(0)&&has(1)&&!has(2))})).filter(q=>q.shape.length);
   const tops=levelTops(areas), floorAt=(x,y)=>regionHas(building,x,y)?drop:levelOver(tops,x,y), up=at=>{const h=levelOver(tops,...at);return h?{up:h}:{};};
@@ -226,7 +226,7 @@ function outsideShapes(o,floors,ground){
     const shape=mixRegions([[[leftTurning(q.shape||boxRing(q.at))]],plot,building],has=>has(0)&&has(1)&&!has(2)), near=growRegion(shape,50,true), beside=tops.filter(t=>regionArea(sharedRegion(t.shape,near))>1e3).map(t=>t.level), foot=Math.max(...beside,...(!beside.length||regionArea(cutRegion(near,tops.map(t=>t.shape)))>1e3?[0]:[]));
     return {shape,foot,top:foot+(q.height??LEVEL.wall),color:q.color||LEVEL.stone};
   }).filter(q=>regionArea(q.shape)>=1e4);
-  const seenOf=areas.map((q,i)=>cutRegion(q.shape,[...wet,...stairs,...areas.slice(i+1).map(k=>k.shape)]));
+  const seenOf=areas.map((q,i)=>cutRegion(q.shape,[...stones,...stairs,...areas.slice(i+1).map(k=>k.shape)]));
   const laid=areas.flatMap((q,i)=>levelSplit(seenOf[i],tops).map(({level,shape})=>({type:q.type,color:q.color,polys:regionRound(shape),...(q.name&&{name:String(q.name)}),...(level&&{level})})));
   const beds=seenOf.filter((q,i)=>areas[i].type==='flowerbed'&&q.length), bed=beds.length?joinRegions(beds):[];
   const base=o.ground||'grass', stuck=[...wet.flatMap(r=>r.map(([ring])=>({ring})))];
@@ -295,7 +295,7 @@ function outsideShapes(o,floors,ground){
 
   const bands=drop?[{z0:-drop,z1:0,rings:regionRound(building)}]:[];
   floors.slice(1).forEach((high,i)=>{const low=floors[i];bands.push({z0:low.y+low.ceil,z1:high.y,rings:regionRound(joinRegions([low.covered,high.shell]))});});
-  return {name:String(name),drop,plot:regionRound(plot)[0][0],bounds:[pa,pb,pc,pd].map(Math.round),ground:{type:base,color:o.ground_color||rules.grounds[base][1],polys:regionRound(cutRegion(plot,[building,...wet,...stairs,...areas.map(q=>q.shape)]))},
+  return {name:String(name),drop,plot:regionRound(plot)[0][0],bounds:[pa,pb,pc,pd].map(Math.round),ground:{type:base,color:o.ground_color||rules.grounds[base][1],polys:regionRound(cutRegion(plot,[building,...stones,...stairs,...areas.map(q=>q.shape)]))},
     areas:laid,pools:[...pools.map(p=>p.data),...raised],roof,walls:o.walls?{kind:'paint',scale:1,rotation:0,...o.walls}:null,bands,steps,fence,plants,planting:o.planting||'simple',lights,flowers:bedFlowers(bed).map(f=>{const h=levelOver(tops,f[0],f[1]);return h?[...f,h]:f;}),open:floors.map(f=>regionRound(f.outdoor)),grid,places,top:Math.max(...floors.map(f=>f.y+f.ceil)),
     ...(tops.length&&{levels:tops.map(t=>({level:t.level,color:t.color,polys:regionRound(cutRegion(t.shape,stairs))}))}),...(tops.some(t=>t.level<0)&&{pits:levelPits(tops)}),...(lows.length&&{low_walls:lows.map(({shape,...q})=>({...q,polys:regionRound(shape)}))})};
 }

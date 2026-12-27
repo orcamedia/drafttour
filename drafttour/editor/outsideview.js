@@ -2,7 +2,11 @@
 // as a build does, and viewer/outside.js draws them. The 3D view shows the rooms with the garden around them, or the whole house from outside.
 let fromOutside=false, outsideSeen=null, gardenSeen=null, roomsSeen=null;
 const outsideOn=()=>fromOutside&&!!all.outside&&modelView();
-const gardenDrop=o=>!floor&&all.outside&&o.type!=='wall_light'&&!insideRing(M.outline,[o.x,o.d])?(all.outside.drop??150)-levelOver((outsideParts()?.levels||[]).map(q=>({level:q.level,shape:q.polys})),o.x,o.d):0;      // the ground of the garden lies lower than the floor
+const gardenDrop=o=>{                                               // the ground of the garden lies lower than the floor, and the floor of a pool lower still
+  if(floor||!all.outside||o.type==='wall_light'||insideRing(M.outline,[o.x,o.d])) return 0;
+  const parts=outsideParts(), pool=parts?.pools.find(p=>p.level===undefined&&regionHas(p.water,o.x,o.d));
+  return (all.outside.drop??150)-levelOver((parts?.levels||[]).map(q=>({level:q.level,shape:q.polys})),o.x,o.d)+(pool?poolUnder(pool,o.x,o.d):0);
+};
 const inTheGarden=items=>items.map(o=>{const by=gardenDrop(o);return by?{...o,above_floor:tenth((o.above_floor||0)-by)}:o;});
 // The data of the outside, as drafttour/outside.py makes it. ways: with where one can walk, which only a tour needs
 function outsideData(ways=true){

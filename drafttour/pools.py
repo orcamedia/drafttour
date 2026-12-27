@@ -1,14 +1,16 @@
 """What a pool looks like: its form, and the steps, the ladder, the bench and the shelf in it. drafttour/editor/gardenpools.js does the same sums."""
 import math
 
-from shapely.geometry import LineString, Polygon, box
+from shapely.geometry import LineString, Point, Polygon, box
 
 FORMS = {'rectangle': 'Rectangle', 'rounded': 'Rounded corners', 'capsule': 'Round ends', 'roman': 'Roman', 'l_shape': 'L-shape', 'octagon': 'Cut corners', 'oval': 'Oval', 'kidney': 'Kidney', 'freeform': 'Freeform'}
 SHARP = 'rectangle', 'l_shape', 'octagon'                   # the stone around these has corners. Around the others it is round
 CORNERS = {'down_right': 'Bottom right', 'down_left': 'Bottom left', 'up_right': 'Top right', 'up_left': 'Top left'}      # the one that an L leaves out, and to which a freeform pool is turned
-ENTRIES = {'straight': 'Straight', 'curved': 'Half round', 'ladder': 'Ladder'}
+ENTRIES = {'straight': 'Straight', 'curved': 'Half round', 'square': 'Square', 'ladder': 'Ladder'}
 RISE, TREAD, SWIM = 250, 300, 600                           # the highest step, how deep each one is, and how much water has to be left in front of them
-SHELF, BENCH = (1800, 250), (450, 450)                      # how wide, and how far under the edge
+SHELF, BENCH = (1800, 250), (450, 450)                      # how wide, and how far under the edge. A shelf can have other sizes, up to a shallow part of the pool
+STAND = 400                                                 # onto a shelf that lies deeper than this lead the steps on its side. From a higher one they lead on
+EDGE, SPILL, FALL = 300, 600, 20                            # how wide the stone around the water is, also where the water runs over it, and how far under it the water stands then
 WAYS = {'right': (1, 0), 'left': (-1, 0), 'down': (0, 1), 'up': (0, -1)}
 
 
@@ -46,6 +48,26 @@ def ring(form, at, waist='up', corner='down_right'):
     return [p for i, p in enumerate(out) if math.dist(p, out[i - 1]) > .01]
 
 
+def edge(o):
+    return o.get('edge', SPILL if o.get('overflow') else EDGE)
+
+
+def spill(o, g, grow):
+    """Where the water runs over the edge: (the tiled rim it runs over, the channel with pebbles behind it). grow: the pool with so much around it."""
+    e, over = edge(o), o['overflow']; a, b, c, d = g.bounds; near, far = grow(.4 * e), grow(.8 * e)
+    rim, channel = near.difference(g), far.difference(near)
+    if over == 'all': return rim, channel
+    x0, y0, x1, y1 = (v + s * e if side in over else v for v, s, side in ((a, -1, 'left'), (b, -1, 'up'), (c, 1, 'right'), (d, 1, 'down')))
+    there = box(x0, y0, x1, y1)
+    return rim.intersection(there), channel.intersection(there)
+
+
+def under(p, x, y):
+    """How far under the edge one stands at a point in a pool, from its data."""
+    at = [t['z'] for t in p.get('treads', ()) if any(Polygon(r[0], r[1:]).contains(Point(x, y)) for r in t['polys'])]
+    return min([*at, -(p['plane'][0] + p['plane'][1] * x + p['plane'][2] * y)])
+
+
 def inside(o, g, plane):
     """What one stands and sits on in the water, from the top: (how far under the edge, shape). And the ladder. ValueError says what does not fit."""
     a, b, c, d = g.bounds; out, ladder = [], None
@@ -58,7 +80,8 @@ def inside(o, g, plane):
         (x0, y0), (x1, y1) = spot(side, low, near), spot(side, high, far)
         return box(min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)).intersection(g)
 
-    for name, (wide, under) in (('shelf', SHELF), ('bench', BENCH)):
+    part = o.get('shelf_width', SHELF[0]), o.get('shelf_depth', SHELF[1])
+    for name, (wide, under) in (('shelf', part), ('bench', BENCH)):
         side = o.get(name)
         if not side: continue
         if side == 'all':
@@ -72,7 +95,8 @@ def inside(o, g, plane):
 
     if s := o.get('steps'):
         side, form = s['side'], s.get('form', 'straight'); low, high = across(side); middle = low + (high - low) * s.get('along', 50) / 100
-        shelf = o.get('shelf') == side
+        shelf, onto = (o.get('shelf') == side and part[1] <= STAND), (o.get('shelf') == side and part[1] > STAND)      # from a high shelf, or down onto a low one
+        square = form in ('curved', 'square')
 
         def water(off):                                     # how far from that side it begins and ends, this far from the ends of the side at least
             x = min(max(middle, low + off), high - off); hit = LineString([spot(side, x, -10), spot(side, x, long(side) + 10)]).intersection(g); from_ = spot(side, x, 0)
@@ -80,23 +104,25 @@ def inside(o, g, plane):
 
         start, end = water(1)[0], water((high - low) / 4)[1]       # at the end of a round side there is hardly any water to measure
         if form == 'ladder':
-            if shelf or o.get('bench') in (side, 'all'): raise ValueError('a ladder needs a side without a bench or a shelf')
+            if o.get('shelf') == side or o.get('bench') in (side, 'all'): raise ValueError('a ladder needs a side without a bench or a shelf')
             half = 300 if high - low > 700 else 0
             at = spot(side, min(max(middle, low + half), high - half), start)
             ladder = dict(at=[round(v, 1) for v in at], way=list(WAYS[side]), depth=round(deep(at)))
         else:
-            from_, top = (max(start, SHELF[0]), SHELF[1]) if shelf else (start, 0)
-            wide = s.get('width', 1200 if form == 'curved' else None if start <= 50 or shelf else 2000)
+            from_, top = (max(start, part[0]), part[1]) if shelf else (start, 0)
+            wide = s.get('width', 1200 if square else None if start <= 50 or shelf else 2000)
             if wide and form == 'straight':
                 if wide >= high - low: wide = None
                 else: middle = min(max(middle, low + wide / 2), high - wide / 2)
-            reach = lambda k: from_ + (wide / 2 + (k - 1) * TREAD if form == 'curved' else k * TREAD)
+            reach = lambda k: from_ + (wide / 2 + (k - 1) * TREAD if square else k * TREAD)
+            if onto: end = part[0] + SWIM
             n = 1
-            while (drop := deep(spot(side, middle, reach(n))) - top) / (n + 1) > RISE and n < 60: n += 1
+            while (drop := (part[1] if onto else deep(spot(side, middle, reach(n)))) - top) / (n + 1) > RISE and n < 60: n += 1
             if drop < 350: raise ValueError('the water is shallow there, so it needs no steps')
-            if reach(n) > end - SWIM: raise ValueError(f'the steps need {math.ceil((reach(n) - start + SWIM - 1) / 100) * 100:.0f} mm of water from that side. Make the pool longer or less deep, or choose a ladder')
+            if reach(n) > end - SWIM: raise ValueError(f'the steps need {math.ceil((reach(n) - start + SWIM - 1) / 100) * 100:.0f} mm of {"shelf" if onto else "water"} from that side. Make the {"shelf" if onto else "pool"} longer or less deep, or choose {"other steps" if onto else "a ladder"}')
             for k in range(1, n + 1):
                 if form == 'curved': r = reach(k) - from_; shape = Polygon([spot(side, middle + r * math.cos(t / 32 * math.pi), from_ + r * math.sin(t / 32 * math.pi)) for t in range(64)]).intersection(strip(side, low - 10, high + 10, reach(k) + 10, from_) if shelf else g)
+                elif form == 'square': r = reach(k) - from_; shape = strip(side, middle - r, middle + r, from_ + r, from_ if shelf else -10)
                 else: shape = strip(side, low - 10 if wide is None else middle - wide / 2, high + 10 if wide is None else middle + wide / 2, reach(k), from_ if shelf else -10)
                 out.append((top + drop * k / (n + 1), shape))
     return sorted(out, key=lambda q: q[0]), ladder

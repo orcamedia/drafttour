@@ -40,7 +40,6 @@ function outlineGap(a,b,edge){
   }
   return Math.min(...a.map(p=>edgeDistance(b,p)),...b.map(p=>edgeDistance(a,p)));
 }
-const poolEdge=p=>p.edge??300;                                     // the stone around its water
 function raisedProblem(p,name,level){                              // a pool on a floor of the building
   if(!level) return name+' stands on a floor that is not there';
   if(poolDepth(p)>DATA.outsideRules.limits.raised[1]) return name+' stands on a floor, so it can be 2 m deep at most';
@@ -225,7 +224,7 @@ function setupOutside(){
   function fields(){                                               // the settings of what is chosen
     const q=tool?null:thing(), kind=q&&chosen.kind, show=(id,yes)=>{$(id+'Row').hidden=!yes;};
     $('ouChosen').hidden=!q;
-    show('ouType',['area','plant','light','dormer'].includes(kind));show('ouLit',kind==='pool'&&!q.floor);show('ouFloor',kind==='pool');show('ouLong',kind==='window');show('ouForm',kind==='pool'&&!!q.at);show('ouTurned',kind==='steps');show('ouWaist',kind==='pool'&&q.form==='kidney');show('ouCorner',kind==='pool'&&!!q.at&&['l_shape','freeform'].includes(q.form));for(const id of ['ouSetUp','ouSteps','ouBench','ouShelf']) show(id,kind==='pool');for(const id of ['ouStepsForm','ouStepsAlong']) show(id,kind==='pool'&&!!q.steps);show('ouStepsWide',kind==='pool'&&!!q.steps&&q.steps.form!=='ladder');show('ouName',kind==='area'||kind==='plant'||kind==='pool'&&!q.floor);
+    show('ouType',['area','plant','light','dormer'].includes(kind));show('ouLit',kind==='pool'&&!q.floor);show('ouFloor',kind==='pool');show('ouLong',kind==='window');show('ouForm',kind==='pool'&&!!q.at);show('ouTurned',kind==='steps');show('ouWaist',kind==='pool'&&q.form==='kidney');show('ouCorner',kind==='pool'&&!!q.at&&['l_shape','freeform'].includes(q.form));for(const id of ['ouSetUp','ouSteps','ouBench','ouShelf']) show(id,kind==='pool');for(const id of ['ouStepsForm','ouStepsAlong']) show(id,kind==='pool'&&!!q.steps);for(const id of ['ouShelfWide','ouShelfDeep']) show(id,kind==='pool'&&!!q.shelf);for(const side of ['up','down','left','right']) show('ouSpill-'+side,kind==='pool'&&!!q.at&&!q.form);show('ouSpill-all',kind==='pool'&&(!q.at||!!q.form));show('ouStepsWide',kind==='pool'&&!!q.steps&&q.steps.form!=='ladder');show('ouName',kind==='area'||kind==='plant'||kind==='pool'&&!q.floor);
     show('ouUp',kind==='steps');show('ouLevel',kind==='area');show('ouStone',kind==='low'||kind==='steps'||kind==='area'&&!!q.level);show('ouDepth',kind==='pool');show('ouShallow',kind==='pool');show('ouHigh',['plant','light','dormer','low'].includes(kind));show('ouWide',['gate','dormer','window'].includes(kind));
     const bed=kind==='area'&&q.type==='flowerbed';show('ouBedPlant',bed);show('ouSpacing',bed);
     if(!q) return;
@@ -234,8 +233,8 @@ function setupOutside(){
     $('ouTurned').value=q.form==='curved'?'curved':'straight';$('ouUp').value=q.up||'up';set('ouLevel',q.level??'');$('ouStone').value=(kind==='area'?q.wall_color:q.color)||(kind==='steps'?'#c9c2b4':rules.stone);
     $('ouFloor').value=q.floor||'';$('ouLit').checked=!!q.light;
     if(kind==='pool'){
-      set('ouCorner',q.corner||'down_right');set('ouSteps',q.steps?.side||'');set('ouStepsForm',q.steps?.form||'straight');set('ouStepsAlong',q.steps?.along??50);set('ouStepsWide',q.steps?.width??'');set('ouBench',q.bench||'');set('ouShelf',q.shelf||'');
-      $('ouStepsWide').placeholder=q.steps?.form==='curved'?'1200':'As wide as fits';$('ouSetUp').value='';
+      set('ouCorner',q.corner||'down_right');set('ouSteps',q.steps?.side||'');set('ouStepsForm',q.steps?.form||'straight');set('ouStepsAlong',q.steps?.along??50);set('ouStepsWide',q.steps?.width??'');set('ouBench',q.bench||'');set('ouShelf',q.shelf||'');set('ouShelfWide',q.shelf_width??1800);set('ouShelfDeep',q.shelf_depth??250);for(const side of ['up','down','left','right','all']) $('ouSpill-'+side).checked=q.overflow==='all'||!!q.overflow?.includes(side);
+      $('ouStepsWide').placeholder=q.steps?.form&&q.steps.form!=='straight'?'1200':'As wide as fits';$('ouSetUp').value='';
     }
     set('ouForm',q.form||'rectangle');set('ouWaist',q.waist||'up');set('ouName',q.name||'');$('ouName').placeholder=kind==='pool'?outsideName(o,chosen.i):kind==='plant'?'Optional: for the garden schedule':'Optional: a stop of the tour';
     if(kind==='plant'){species(q.type);$('ouName').setAttribute('list','ouSpecies');}else $('ouName').removeAttribute('list');
@@ -257,12 +256,12 @@ function setupOutside(){
     $('ouPitchRow').hidden=$('ouEavesRow').hidden=!sloped;$('ouOverRow').hidden=$('ouRoofColourRow').hidden=kind==='none';$('ouRidgeRow').hidden=kind!=='gable';$('ouRiseRow').hidden=kind!=='shed';
     $('ouWallsRow').hidden=!$('ouWallsOn').checked;$('ouFenceHighRow').hidden=!$('ouFence').value;$('ouHedgePlantRow').hidden=$('ouHedgeSpacingRow').hidden=$('ouFence').value!=='hedge';
   }
-  const topWalls=()=>models.at(-1).ceil, LIMITS={ouPitch:rules.limits.pitch,ouEaves:rules.limits.eaves,ouOver:rules.limits.overhang,ouDrop:rules.limits.drop,ouFenceHigh:rules.limits.fence,ouDepth:rules.limits.depth,ouShallow:rules.limits.shallow,ouStepsWide:rules.limits.pool_steps,ouStepsAlong:[0,100],ouHigh:rules.limits.plant,ouWide:rules.limits.gate,ouLong:rules.limits.window_length,ouLevel:rules.limits.level,ouSpacing:rules.limits.spacing,ouHedgeSpacing:rules.limits.spacing};
+  const topWalls=()=>models.at(-1).ceil, LIMITS={ouPitch:rules.limits.pitch,ouEaves:rules.limits.eaves,ouOver:rules.limits.overhang,ouDrop:rules.limits.drop,ouFenceHigh:rules.limits.fence,ouDepth:rules.limits.depth,ouShallow:rules.limits.shallow,ouStepsWide:rules.limits.pool_steps,ouShelfWide:rules.limits.shelf_width,ouShelfDeep:rules.limits.shelf_depth,ouStepsAlong:[0,100],ouHigh:rules.limits.plant,ouWide:rules.limits.gate,ouLong:rules.limits.window_length,ouLevel:rules.limits.level,ouSpacing:rules.limits.spacing,ouHedgeSpacing:rules.limits.spacing};
   const limit=id=>{const l=rules.limits, kind=chosen?.kind;return id==='ouEaves'?[l.eaves[0],topWalls()]:kind==='light'&&id==='ouHigh'&&l.light||kind==='low'&&id==='ouHigh'&&l.low_wall||kind==='dormer'&&{ouWide:l.dormer_width,ouHigh:l.dormer_height}[id]||kind==='window'&&{ouWide:l.window_width}[id]||id==='ouDepth'&&thing()?.floor&&l.raised||LIMITS[id];};
   function check(){
     let wrong='';
     if(on){
-      for(const id of Object.keys(LIMITS)){const [low,high]=limit(id), row=$(id+'Row');if(row.hidden||$('ouChosen').hidden&&['ouDepth','ouShallow','ouStepsWide','ouStepsAlong','ouHigh','ouWide','ouLong','ouLevel','ouSpacing'].includes(id)||['ouLevel','ouStepsWide'].includes(id)&&!$(id).value&&!$(id).validity.badInput) continue;const v=$(id).valueAsNumber;if(!(v>=low&&v<=high)) wrong||=$(id).dataset.name+' is from '+low+' to '+high+(id==='ouPitch'?' degrees':id==='ouStepsAlong'?' percent':' mm');}
+      for(const id of Object.keys(LIMITS)){const [low,high]=limit(id), row=$(id+'Row');if(row.hidden||$('ouChosen').hidden&&['ouDepth','ouShallow','ouShelfWide','ouShelfDeep','ouStepsWide','ouStepsAlong','ouHigh','ouWide','ouLong','ouLevel','ouSpacing'].includes(id)||['ouLevel','ouStepsWide'].includes(id)&&!$(id).value&&!$(id).validity.badInput) continue;const v=$(id).valueAsNumber;if(!(v>=low&&v<=high)) wrong||=$(id).dataset.name+' is from '+low+' to '+high+(id==='ouPitch'?' degrees':id==='ouStepsAlong'?' percent':' mm');}
       wrong||=outsideProblem(o);
     }else wrong=roofCuts(null);
     $('ouWrong').textContent=wrong;$('ouSave').disabled=!!wrong;
@@ -296,7 +295,7 @@ function setupOutside(){
     if(q.shallow>=poolDepth(q)) delete q.shallow;
   });
   $('ouTurned').onchange=change(()=>{const q=thing();if(q){if($('ouTurned').value==='straight') delete q.form;else q.form=$('ouTurned').value;}});
-  $('ouForm').onchange=change(()=>{const q=thing();if(q){delete q.waist;delete q.corner;if($('ouForm').value==='rectangle') delete q.form;else q.form=$('ouForm').value;}});
+  $('ouForm').onchange=change(()=>{const q=thing();if(q){delete q.waist;delete q.corner;if(q.overflow&&$('ouForm').value!=='rectangle') q.overflow='all';if($('ouForm').value==='rectangle') delete q.form;else q.form=$('ouForm').value;}});
   $('ouSetUp').onchange=change(()=>{const q=thing(), type=$('ouSetUp').value;if(q&&type) setPoolType(q,type);});
   $('ouCorner').onchange=change(()=>{const q=thing();if(q){if($('ouCorner').value==='down_right') delete q.corner;else q.corner=$('ouCorner').value;}});
   $('ouSteps').onchange=change(()=>{const q=thing(), side=$('ouSteps').value;if(q){if(side) q.steps={...q.steps,side};else delete q.steps;}});
@@ -307,7 +306,10 @@ function setupOutside(){
     if(s&&!el.value&&!el.validity.badInput){keep();delete s.width;}else if(s&&v>=low&&v<=high){keep();s.width=v;}
     paint();
   };$('ouStepsWide').oninput=check;
-  for(const [id,key] of [['ouBench','bench'],['ouShelf','shelf']]) $(id).onchange=change(()=>{const q=thing();if(q){if($(id).value) q[key]=$(id).value;else delete q[key];}});
+  for(const [id,key] of [['ouBench','bench'],['ouShelf','shelf']]) $(id).onchange=change(()=>{const q=thing();if(q){if($(id).value) q[key]=$(id).value;else delete q[key];if(!q.shelf){delete q.shelf_width;delete q.shelf_depth;}}});
+  for(const [id,key,usual] of [['ouShelfWide','shelf_width',1800],['ouShelfDeep','shelf_depth',250]]) number(id,v=>{const q=thing();if(q){if(v===usual) delete q[key];else q[key]=v;}});
+  for(const side of ['up','down','left','right']) $('ouSpill-'+side).onchange=change(()=>{const q=thing(), over=['up','down','left','right'].filter(k=>$('ouSpill-'+k).checked);if(q){if(over.length) q.overflow=over;else delete q.overflow;}});
+  $('ouSpill-all').onchange=change(()=>{const q=thing();if(q){if($('ouSpill-all').checked) q.overflow='all';else delete q.overflow;}});
   $('ouLit').onchange=change(()=>{const q=thing();if(q){if($('ouLit').checked) q.light=true;else delete q.light;}});
   $('ouWaist').onchange=change(()=>{const q=thing();if(q){if($('ouWaist').value==='up') delete q.waist;else q.waist=$('ouWaist').value;}});
   $('ouName').onchange=change(()=>{const q=thing(), name=$('ouName').value.trim();if(q){if(name) q.name=name;else delete q.name;}});

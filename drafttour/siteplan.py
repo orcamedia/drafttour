@@ -115,7 +115,7 @@ def write(m, out, stem):
                 for r in (g.exterior, *g.interiors): ring(r.coords[:-1], 'L-FENCE')
     for q, water, edge in p['pools']:
         fill(q['water'], 'L-POOL-FILL')
-        for poly in q['water'] + q['edge']: ring(poly[0], 'L-POOL')
+        for poly in q['water'] + q['edge'] + [k for part in q.get('over', ()) for k in part]: ring(poly[0], 'L-POOL')
         for t in q.get('treads', ()):                       # the edges of the steps, without the side of the pool
             for poly in t['polys']:
                 for r in poly:
