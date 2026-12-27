@@ -14,6 +14,7 @@ from . import brand, languages
 NOW = ContextVar('language', default='en')
 MISSED = None                                              # a set, for a test: the texts that have no translation
 RIGHT = {'ar', 'dv', 'fa', 'ps', 'ur'}                     # written from right to left
+STOP = {'zh': '。', 'zh-Hant': '。', 'ja': '。', 'hi': '।', 'bn': '।', 'or': '।', 'pa': '।', 'ur': '۔', 'ps': '.', 'my': '။', 'am': '።', 'th': ''}
 COMMA = dict.fromkeys(RIGHT, '، ') | {'zh': '，', 'zh-Hant': '，', 'ja': '、'}
 PLAIN = ['Arial', 'Helvetica', 'DejaVu Sans']              # what English sheets are written in
 # Fonts that a Mac, Windows or Linux has for a script, best first. Those with Latin letters and numbers too come before the others
@@ -112,6 +113,7 @@ def say(text):
             put = dict(zip(keys, map(say, found.groups())))
             return re.sub(r'\{(\w+)\}', lambda k: put.get(k[1], ''), there)
     if '. ' in text: return ('' if NOW.get() in ('zh', 'zh-Hant', 'ja') else ' ').join(map(say, re.split(r'(?<=\.) ', text)))
+    if text.endswith('.') and re.search(r'[a-z]\.$', text): return say(text[:-1]) + STOP.get(NOW.get(), '.')      # a sentence in a row of them
     if ', ' in text: return COMMA.get(NOW.get(), ', ').join(map(say, text.split(', ')))
     if ' × ' in text: return ' × '.join(map(say, text.split(' × ')))
     if MISSED is not None and not re.fullmatch(r"[A-Z]{1,2}\d*|#[0-9a-fA-F]+|[-+~]?[\d.,]+ (mm|m|m²|A)|[Mm]²|[~\d.,]+ × [~\d.,]+ m|W × H × D", text): MISSED.add(text)
