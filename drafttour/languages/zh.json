@@ -236,7 +236,9 @@
   "{name} on": "{name}：开",
   "{room} {low} to {high} mm": "{room} {low} 至 {high} 毫米",
   "{room} {size}": "{room} {size}",
-  ", ": "、"
+  ", ": "、",
+  "Interactive tour, to scale from the floor plan": "交互式游览，按平面图比例绘制",
+  "Generated from the edited floor plan. Check measurements on site.": "由编辑后的平面图生成。请在现场核对尺寸。"
  },
  "packet": {
   "3D is unavailable in this browser. The plans and review still work offline.": "此浏览器无法显示 3D。平面图和审阅仍可离线使用。",

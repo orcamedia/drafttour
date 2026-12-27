@@ -1535,6 +1535,12 @@ class EditorBrowser(unittest.TestCase):
             now = page.locator('#inventory .line').all_text_contents()
             self.assertEqual(len(now), len(sizes))
             self.assertTrue(all('\u2068' in q for q in now))            # a size keeps its order in a text from right to left
+            page.click('[data-page=live]')                               # the tour inside follows, also when the language changes later
+            inside = "document.querySelector('iframe').contentWindow"
+            page.wait_for_function(f"{inside}.__kit&&{inside}.document.documentElement.lang==='ar'", timeout=60000)
+            page.click('#back'); page.select_option('#language', 'fr')
+            page.wait_for_function(f"{inside}.document.documentElement.lang==='fr'&&{inside}.document.getElementById('language').value==='fr'", timeout=30000)
+            page.select_option('#language', 'ar')
             page.click('[data-page=review]'); page.fill('#message', 'a wider door'); page.click('#add'); page.fill('#name', 'Sam'); page.click('#changes')
             self.assertIn('Sam', page.locator('#status').text_content())
             with page.expect_download() as got: page.click('#download')

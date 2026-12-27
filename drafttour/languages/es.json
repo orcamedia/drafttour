@@ -235,7 +235,9 @@
   "{name} off": "{name}: no",
   "{name} on": "{name}: sí",
   "{room} {low} to {high} mm": "{room} de {low} a {high} mm",
-  "{room} {size}": "{room} {size}"
+  "{room} {size}": "{room} {size}",
+  "Interactive tour, to scale from the floor plan": "Recorrido interactivo, a escala según el plano",
+  "Generated from the edited floor plan. Check measurements on site.": "Creado a partir del plano editado. Compruebe las medidas en el lugar."
  },
  "packet": {
   "3D is unavailable in this browser. The plans and review still work offline.": "El 3D no está disponible en este navegador. Los planos y la revisión siguen funcionando sin conexión.",

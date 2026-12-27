@@ -457,7 +457,7 @@ const page=vm.runInContext('offlineTour()',context);
 assert.equal(vm.runInContext('yaml()',context),draft,'generation preserves the edited plan');
 assert.ok(!page.includes('<script src=')&&!page.includes('const DATA='));
 const embedded=[...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
-assert.equal(embedded.length,19);
+assert.equal(embedded.length,20);
 assert.ok(embedded.some(code=>code.includes('function buildOutside(')));
 assert.ok(embedded.some(code=>code.includes('function setupMirrors(')));
 assert.ok(embedded.some(code=>code.includes('function setupReflections(')));
@@ -482,6 +482,7 @@ for(const floor of exported.floors){
   assert.ok(floor.rooms.every(r=>r.spot.every(Number.isFinite)));
 }
 context.exported=exported;
+vm.runInContext(fs.readFileSync(require.resolve('../drafttour/viewer/languages.js'),'utf8')+';var tr=SPEECH.say,called=SPEECH.name;',context);
 
 // Run the viewer's real router and tour-stop logic without a graphics context.
 const viewer=fs.readFileSync(require.resolve('../drafttour/viewer/app.js'),'utf8');

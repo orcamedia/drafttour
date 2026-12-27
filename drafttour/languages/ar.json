@@ -236,7 +236,9 @@
   "{name} on": "{name}: تشغيل",
   "{room} {low} to {high} mm": "{room} من {low} إلى {high} مم",
   "{room} {size}": "{room} {size}",
-  ", ": "، "
+  ", ": "، ",
+  "Interactive tour, to scale from the floor plan": "جولة تفاعلية، بمقياس الرسم حسب المخطط",
+  "Generated from the edited floor plan. Check measurements on site.": "أُنشئ من المخطط المعدّل. تحقق من المقاسات في الموقع."
  },
  "packet": {
   "3D is unavailable in this browser. The plans and review still work offline.": "العرض ثلاثي الأبعاد غير متاح في هذا المتصفح. تبقى المخططات والمراجعة متاحة دون اتصال.",

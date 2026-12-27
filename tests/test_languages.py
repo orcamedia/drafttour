@@ -66,7 +66,7 @@ def wanted():
     read = lambda file: (HERE / file).read_text(encoding='utf-8')
     web = read('web.py')
     return dict(
-        tour=Page(read('viewer/index.html')).found | spoken(*(f'viewer/{f}.js' for f in ('app', 'mobile', 'vr', 'review'))) | spoken('viewer/languages.js', names=('say',))
+        tour=Page(read('viewer/index.html')).found | spoken(*(f'viewer/{f}.js' for f in ('app', 'mobile', 'vr', 'review'))) | spoken('viewer/languages.js', names=('say',)) | spoken('editor/tour.js', names=('tourSays',))
         | set(re.findall(r"says\('([^']+)'", web)) | set(re.findall(r"\['(\{[^']+)'", web)) | set(re.findall(r"'([^']+)'", re.search(r'const SIGNED = (.*)', read('viewer/review.js'))[1])),
         packet=Page(read('packet/index.html')).found - {'null', 'PACKET_DATA'} | spoken('packet/app.js', names=('tr', 'problem', 'SPEECH.label')) - {'message', 'name', 'USD'} | set(re.findall(r"\['([A-Z][a-z ]+)',", re.search(r'const lines=(.*?\]);', read('estimate.js'), re.S)[1])),
         pano=Page(read('render/pano.html')).found | spoken('render/pano.html', names=('tr', 'SPEECH.label')))

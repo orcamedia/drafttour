@@ -236,7 +236,9 @@
   "{name} on": "{name}: އޮން",
   "{room} {low} to {high} mm": "{room} {low} އިން {high} މިލިމީޓަރަށް",
   "{room} {size}": "{room} {size}",
-  ", ": "، "
+  ", ": "، ",
+  "Interactive tour, to scale from the floor plan": "އިންޓަރެކްޓިވް ޓުއަރ، ފްލޯ ޕްލޭންގެ ސްކޭލުން",
+  "Generated from the edited floor plan. Check measurements on site.": "ބަދަލުގެނެވިފައިވާ ފްލޯ ޕްލޭނުން އުފައްދާފައި. މިންތައް ސައިޓުގައި ޗެކްކުރައްވާ."
  },
  "packet": {
   "3D is unavailable in this browser. The plans and review still work offline.": "މި ބްރައުޒަރުގައި 3D އެއް ނުފެންނާނެ. ޕްލޭންތަކާއި ރިވިއު އިންޓަރނެޓް ނެތަސް ބޭނުންކުރެވޭނެ.",

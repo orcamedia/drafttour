@@ -122,7 +122,7 @@ function loadTour(){
         // The frame can finish loading before the graphics device is ready.
         try{
           await w.tourReady;
-          if(w.__view&&w.__kit){w.__view.speak(SPEECH.now(),false);return resolve(w);}
+          if(w.__view&&w.__kit){w.__kit.speak(SPEECH.now(),false);return resolve(w);}
         }catch{ /* keep the plan and review available */ }
         reject(Error(tr('3D is unavailable in this browser. The plans and review still work offline.')));
       };
@@ -245,6 +245,6 @@ drawReview();
 SPEECH.heard(()=>{
   fill();drawReview();
   $('drawing').alt=tr('{floor} measured plan',{floor:called(floors[Number($('level').value)].title)});
-  loaded?.then(w=>w.__view.speak(SPEECH.now(),false),()=>{});
+  loaded?.then(w=>w.__kit.speak(SPEECH.now(),false),()=>{});
   if(active==='photos')$('scene').onchange();
 });
