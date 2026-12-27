@@ -46,7 +46,7 @@ PLANTING = {'simple': 'Simple', 'realistic': 'Realistic'}  # how the tour draws 
 BEYOND = {'palm': 'Palms', 'tree': 'Trees', 'pine': 'Pines'}    # what grows on the land beyond the plot, in the tour and in rendered pictures
 TIMBER = '#8a4a2c'                                         # posts and the frame under a floor, unless the plan gives a colour
 POST = dict(width=220, height=2600, foot_color='#f1efe9')  # the height is for one with no floor above it
-FRAME = dict(height=180, spacing=600, wide=70, edge=30)     # beams under a floor that reaches over the one below: how high, how far apart, how wide, and how far the edge stands out
+FRAME = dict(height=180, spacing=600, wide=70, edge=30, lip=5)     # beams under a floor that reaches over the one below: how high, how far apart, how wide, how far the edge stands out, and how far it stands into an opening for stairs
 ALONG = {'right': 'Left to right', 'down': 'Front to back'}
 STEPS = {'straight': 'Straight', 'curved': 'Half round'}
 DORMERS = {'gable': 'Gable', 'flat': 'Flat'}
@@ -915,20 +915,22 @@ def read(o, m):
 
 
 def framed(q, low, high):
-    """The timber under what a floor reaches over the one below: an edge along its free sides, and beams from side to side of it. y: the underside of the floor, top: its upper side."""
+    """The timber under what a floor reaches over the one below: an edge along its free sides, and beams from side to side of it. It stays open where stairs come up, with an edge around them too. y: the underside of the floor, top: its upper side."""
     over = minus(high.shell, low.shell)
     over = union([p for p in flat(over) if p.area > 1e5])
     if over.is_empty: return None
     wide, out = FRAME['wide'], FRAME['edge']
     edge = minus(minus(high.shell.buffer(out, join_style='mitre'), high.shell.buffer(out - wide, join_style='mitre')), low.shell)
+    if holes := union([st.hole for st in high.below]):          # the timber stands a hair in front of the cut floor
+        edge = minus(union([edge, minus(over.intersection(holes.buffer(wide, join_style='mitre')), low.shell)]), holes.buffer(-FRAME['lip'], join_style='mitre'))
     beams = []
     for p in flat(over):
         a, b, c, d = p.bounds; k = 0 if q.get('along', 'right' if c - a <= d - b else 'down') == 'right' else 1      # they lie the short way, unless the plan says
         start, end = (b, d) if k == 0 else (a, c); n = max(1, math.ceil((end - start) / q.get('spacing', FRAME['spacing']) - 1e-6)); step = (end - start) / n
         for i in range(1, n):
             s = start + i * step; strip = box(a, s - wide / 2, c, s + wide / 2) if k == 0 else box(s - wide / 2, b, s + wide / 2, d)
-            beams += [g for g in flat(minus(p.intersection(strip), edge)) if g.area > 1e3]
-    return dict(y=low.elevation + low.ceiling, top=high.elevation, h=q.get('height', FRAME['height']), color=q.get('color', TIMBER), under=rings(over), edge=rings(edge), beams=[r for g in beams for r in rings(g)])
+            beams += [g for g in flat(minus(p.intersection(strip), union([edge, holes]))) if g.area > 1e3]
+    return dict(y=low.elevation + low.ceiling, top=high.elevation, h=q.get('height', FRAME['height']), color=q.get('color', TIMBER), under=rings(minus(over, holes)), edge=rings(edge), beams=[r for g in beams for r in rings(g)])
 
 
 def shore(q, plot, o):

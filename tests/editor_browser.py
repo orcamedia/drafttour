@@ -2214,6 +2214,8 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#ouWrong')).to_be_empty(); page.click('#ouSave')
             raw = page.evaluate('JSON.parse(JSON.stringify(all.outside))'); self.assertEqual(raw['frame'], dict(height=240, along='down')); [post] = raw['posts']; post.pop('id', None); self.assertEqual({k: v for k, v in post.items() if k != 'at'}, dict(foot=500, width=260)); self.assertLess(math.dist(post['at'], (15500, 1000)), 80)
             again = outside_shapes.timbered(False); again['outside'] = raw; self.assertEqual(outside_shapes.apart(json.loads(json.dumps(model.parse(again, source).outside.data)), page.evaluate('outsideForTour()')), [])
+            source.write_text(json.dumps(outside_shapes.climbed()), encoding='utf-8'); m = model.load(source); editor.write(m, html); page.goto(html.as_uri())      # open where stairs come up through it
+            self.assertEqual(outside_shapes.apart(json.loads(json.dumps(m.outside.data)), page.evaluate('outsideForTour()')), [])
             self.assertEqual(errors, []); browser.close()
 
     def test_by_the_sea(self):

@@ -240,13 +240,14 @@ function climbsOn([x,y],walls){
 }
 // The timber under what a floor reaches over the one below, as framed() in outside.py
 function framedUnder(q,low,high){
-  const rules=DATA.outsideRules, {wide,edge:out}=rules.frame, shell=high.shell, over=cutRegion(shell,[low.shell]).filter(p=>regionArea([p])>1e5);if(!over.length) return null;
-  const edge=cutRegion(growRegion(shell,out),[growRegion(shell,out-wide),low.shell]), beams=[];
+  const rules=DATA.outsideRules, {wide,edge:out,lip}=rules.frame, shell=high.shell, holes=high.holes||[], over=cutRegion(shell,[low.shell]).filter(p=>regionArea([p])>1e5);if(!over.length) return null;
+  let edge=cutRegion(growRegion(shell,out),[growRegion(shell,out-wide),low.shell]);const beams=[];
+  if(holes.length) edge=cutRegion(joinRegions([edge,cutRegion(sharedRegion(over,growRegion(holes,wide)),[low.shell])]),[growRegion(holes,-lip)]);      // stairs come up here: open, with an edge around it
   for(const p of over){
     const [a,b,c,d]=bounds(p[0]), right=(q.along||(c-a<=d-b?'right':'down'))==='right', start=right?b:a, end=right?d:c, n=Math.max(1,Math.ceil((end-start)/(q.spacing??rules.frame.spacing)-1e-6));
-    for(let i=1;i<n;i++){const s=start+i*(end-start)/n, strip=[[leftTurning(boxRing(right?[a,s-wide/2,c,s+wide/2]:[s-wide/2,b,s+wide/2,d]))]];beams.push(...cutRegion(sharedRegion([p],strip),[edge]).filter(g=>regionArea([g])>1e3));}
+    for(let i=1;i<n;i++){const s=start+i*(end-start)/n, strip=[[leftTurning(boxRing(right?[a,s-wide/2,c,s+wide/2]:[s-wide/2,b,s+wide/2,d]))]];beams.push(...cutRegion(sharedRegion([p],strip),[edge,...(holes.length?[holes]:[])]).filter(g=>regionArea([g])>1e3));}
   }
-  return {y:low.y+low.ceil,top:high.y,h:q.height??rules.frame.height,color:q.color||rules.timber,under:regionRound(over),edge:regionRound(edge),beams:regionRound(beams)};
+  return {y:low.y+low.ceil,top:high.y,h:q.height??rules.frame.height,color:q.color||rules.timber,under:regionRound(holes.length?cutRegion(over,[holes]):over),edge:regionRound(edge),beams:regionRound(beams)};
 }
 // The beach along one side of the plot, as shore() in outside.py. fall: how far a point lies under the ground of the garden, as a height
 function shoreOf(o,plot){
