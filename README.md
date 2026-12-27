@@ -2690,7 +2690,7 @@ opens in another language, put its code after the address: `tour.html#lang=dv`. 
 | Africa | Amharic `am`, Hausa `ha`, Swahili `sw`, Yoruba `yo` |
 
 Usual names of rooms and floors are translated too, such as Living room or Bedroom 2. Other names, the project's name, your own notes and the
-names of furniture stay as you wrote them. Studio itself is in English for now.
+names of furniture stay as you wrote them.
 
 The translations were written by an AI assistant and have not been checked by native speakers. Have someone read them before a client does,
 Dhivehi above all. Each language is one file in `drafttour/languages`: the English text and its translation. After changing a text of the tour,
@@ -2714,6 +2714,21 @@ the garden then use that language. Usual names of rooms and floors are translate
 
 The sheets are drawn with the fonts of your computer. When it has none for the language, they stay in English and the build says so. The DXF
 names a font of Windows for each script, and CAD programs that lack it use another one. These translations need a native reader too.
+
+### Studio and the editor in another language
+
+Choose it under **Language**: at the bottom of the editor, and at the top of your projects, the library and the page for signing in. This
+computer remembers it, and everyone in a team chooses for themselves. It has nothing to do with the language of the drawings or the tour.
+
+These stay as they are:
+
+- what you typed: names of projects, your notes, and names of rooms that are not usual ones. Usual names, such as Kitchen, are shown in the language but saved as you wrote them
+- names of plants, and of furniture from a downloaded collection
+- messages about a mistake in `plan.yaml`, because they name its settings, which are English
+- where the buttons and panels stand, also in languages that are read from right to left
+
+An editor saved as one file, without Studio, has English and the language of its project. These translations need a native reader too: they are
+in `drafttour/languages/studio`. `python tools/texts.py missing` lists the texts that have no translation yet. Studio shows those in English.
 
 ## Walk on a phone
 

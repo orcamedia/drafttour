@@ -403,7 +403,7 @@ drawing.onpointerdown=e=>{
   if(layer==='objects'&&!handle&&(e.shiftKey||e.metaKey||e.ctrlKey||pickingSeveral)) return pickMore(e);
   const together=!handle&&group().some(o=>o.id===hit); // one of several: they move as one
   if(!handle){selected=hit;group();}
-  drag={handle,id:e.pointerId,p:point(e),o:current(),before:snapshot(),hint:$('hint').textContent,cx,cy,size:[X,Y]};
+  drag={handle,id:e.pointerId,p:point(e),o:current(),before:snapshot(),hint:TALK.written($('hint')),cx,cy,size:[X,Y]};
   if(together) drag.group=group();
   if(drag.o?.dim&&drag.handle?.startsWith('anchor')){
     drag.reference={points:[],...rulerTargets()};
@@ -1027,6 +1027,8 @@ setupRailings();
 setupOptions();
 setupRuler();
 setupStructure();
+TALK.setup($('talk'),DATA.speech?.names,DATA.speech?.own);
+if(!(DATA.speech?.names.length>1))$('talkChoice').hidden=true;
 setupUnits(()=>{draw();rulerPaint();if(current()?.dim)syncMeasure(current());});
 setupWalk();
 setupWallView();

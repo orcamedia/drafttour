@@ -13,7 +13,7 @@ EDITOR = HERE / 'editor'
 # every script that is not named here loads after these, by name, and app.js loads last. Name a script here only when another
 # one needs it earlier.
 ORDER = '''
-    angles snap shape measure services ruler outline ceilings lights walk dxf level slants steps glass footprint detect scan pick sizes fit
+    speech angles snap shape measure services ruler outline ceilings lights walk dxf level slants steps glass footprint detect scan pick sizes fit
     rooms import revise tour save build logo details options photos jobs seat gltf furniture configure cabinetry parametric furnish
     materials themes assistant generate estimate pricing lighting stairs lifts floors drafting sketch group hold'''.split()
 
@@ -49,7 +49,7 @@ def write(m, out, studio=None, home=None, profile=None):
 
     data = dict(serviceTypes=model.SERVICES, exposed=model.EXPOSED, led=dict(model.LED, shines=model.SHINES, tones=model.TONES), wallPoints=model.POINTS, raw=raw, source=source, models=scene(m), name=m.name, tour=m.tour, starts=[f.start for f in m.floors], shapes=shapes,
                 custom=custom, catalog={**models.LIBRARY, **{k: dict(type='box', group='Imported') for k in custom}},
-                brand=firm.public(m.brand), firm=firm.public(profile or {}), languages=languages.names())
+                brand=firm.public(m.brand), firm=firm.public(profile or {}), languages=languages.names(), speech=dict(names=languages.names()) if studio else languages.alone(m.language))
     data['cabinetRules'] = dict(inside=cabinets.INSIDE, limits=cabinets.LIMITS, split=cabinets.SPLIT, towers=cabinets.TOWERS, colours=cabinets.COLOURS, filler=cabinets.FILLER, boards=cabinets.BOARDS, hob=cabinets.HOB, joined=cabinets.JOINED, low=cabinets.LOW, ends=cabinets.ENDS, flue=cabinets.FLUE, knees=cabinets.KNEES)
     data['furnitureRules'] = dict(limits=parametric.LIMITS, families=parametric.FAMILIES, finishes=parametric.FINISHES, door=parametric.DOOR, sizes=parametric.SIZES, look=parametric.LOOK, strips=parametric.STRIPS)
     data['wallLights'] = dict(usual=walllights.USUAL, metals=walllights.METALS, shines=walllights.SHINES, tones=walllights.TONES, limits=walllights.LIMITS, gap=walllights.GAP, place=walllights.PLACE)

@@ -110,7 +110,7 @@ function setupBakes(){
         day:'This layout has realistic light by day. Start to make it for the night.',
         old:'The layout or lighting changed since the light was made.',none:'This project has simple light now.'})[light];
       if(slow&&!missing){                                  // on the processor: say so before, and start with the shorter one
-        status.textContent+=' Without Blender this PC works it out on its processor. A quick look takes several minutes for each floor, and Normal about four times as long. You can go on editing meanwhile.';
+        status.textContent=TALK.written(status)+' Without Blender this PC works it out on its processor. A quick look takes several minutes for each floor, and Normal about four times as long. You can go on editing meanwhile.';
         $('bakeQuality').value='quick';
       }
       $('bakeNow').disabled=!!missing;

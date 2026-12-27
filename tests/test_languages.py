@@ -3,11 +3,15 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 import unittest
 from html.parser import HTMLParser
 from pathlib import Path
 
 from drafttour import languages
+
+sys.path.insert(0, str(Path(__file__).parent.parent / 'tools'))
+import texts  # noqa: E402
 
 HERE = Path(__file__).parent.parent / 'drafttour'
 PLACES = re.compile(r'\{\w+\}')
@@ -98,6 +102,17 @@ class LanguageTests(unittest.TestCase):
                         self.assertTrue(said.strip())
                         self.assertEqual(sorted(PLACES.findall(said)), sorted(PLACES.findall(text)))
                         self.assertNotRegex(said, r'[<>]')                       # a sentence goes into the page as it is
+
+    def test_studio_and_the_editor(self):
+        """The places of a text are the same in every language, and no translation is of a text that is gone. A new text may wait for its
+        translation, in English: python tools/texts.py missing lists those."""
+        now = texts.everything()
+        self.assertGreater(len(now), 3500)
+        for code in languages.CODES:
+            own = json.loads((HERE / f'languages/studio/{code}.json').read_text(encoding='utf-8'))
+            self.assertGreater(len(own), 3500, code)
+            self.assertEqual([t for t, said in own.items() if sorted(PLACES.findall(t)) != sorted(PLACES.findall(said)) or not said.strip()], [], code)
+            self.assertLess(sum(t not in now for t in own), 100, f'{code}: many texts of Studio have changed. Take the old ones out')
 
 
 if __name__ == '__main__':

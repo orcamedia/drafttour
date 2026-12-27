@@ -27,21 +27,15 @@ function readLength(text){
   const inches=q[3]?+(q[2]||0)+q[3]/q[4]:+(q[5]||0);
   return sign*(12*(q[1]||0)+inches)*25.4;
 }
-function showUnits(text){ // a message with its lengths, which the code writes in mm
-  if(units==='mm'||!/\bmm\b/.test(text)||/\b(lens|lenses|sheet|grid)\b/i.test(text))return text;
+function showUnits(text,said=text){ // a message with its lengths, which the code writes in mm. said: the same in another language
+  if(units==='mm'||!/\bmm\b/.test(text)||/\b(lens|lenses|sheet|grid)\b/i.test(text))return said;
   if(/^\s*mm\s*$/.test(text))return units==='ft'?'':' '+units;      // beside its field
+  const looks=list=>list.replace(/(\d),(?=\d{3}\b)/g,'$1').replace(/(^|[^\d.])(-?\d+(?:\.\d+)?)/g,(_,before,n)=>before+showLength(+n));
   const number='-?\\d[\\d,]*(?:\\.\\d+)?',[bracket,dot,words]=unitWords[units];
-  return text.replace(new RegExp('('+number+'(?:(?: to | × | by |, |–)'+number+')*) mm\\b','g'),(_,list)=>{
-    const shown=list.replace(/(\d),(?=\d{3}\b)/g,'$1').replace(/(^|[^\d.])(-?\d+(?:\.\d+)?)/g,(_,before,n)=>before+showLength(+n));
-    return shown+(units==='ft'?'':' '+units);
-  }).replaceAll('(mm)',bracket).replaceAll('· mm',dot).replace(/\bin mm\b/g,words);
-}
-const shownTexts=new WeakMap(); // for a text, an attribute or a placeholder: what the code wrote, and what is shown for it
-function showIn(owner,key,now,write,change){
-  const kept=shownTexts.get(owner)||{},was=kept[key],raw=was&&was.shown===now?was.raw:now,shown=change(raw);
-  if(shown===raw&&!was)return;
-  shownTexts.set(owner,{...kept,[key]:{raw,shown}});
-  if(shown!==now)write(shown);
+  const lists=new RegExp('('+number+'(?:(?: to | × | by |, |–)'+number+')*) mm\\b','g');
+  if(said!==text)for(const [,list] of text.matchAll(lists))     // 20 to 2000 mm: the first has no mm of its own, and what stands between is another word
+    for(const n of list.match(new RegExp(number,'g')).slice(0,-1))said=said.replace(new RegExp('(^|[^\\d.,])'+n.replace('.','\\.')+'(?![\\d.,]*\\d| ?mm)'),(_,before)=>before+looks(n));
+  return said.replace(lists,(_,list)=>looks(list)+(units==='ft'?'':' '+units)).replaceAll('(mm)',bracket).replaceAll('· mm',dot).replace(/\bin mm\b/g,words);
 }
 function lengthField(field){
   const native=k=>Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,k),{get,set}=native('value');
@@ -66,7 +60,7 @@ function lengthField(field){
       field.setCustomValidity(v===''?'':Number.isNaN(n)?'Type a length, such as '+unitExample[units]:
         min!==''&&n<+min||max!==''&&n>+max?'Use '+(max===''?lengthText(+min)+' or more':min===''?lengthText(+max)+' or less':lengthText(+min)+' to '+lengthText(+max)):'');
     };
-    field.dataset.title=field.title;
+    field.dataset.title=TALK.raw(field,'title');
     field.type='text';field.autocomplete='off';field.spellcheck=false;
     Object.defineProperty(field,'value',{configurable:true,get:typed,set(v){
       const next=v===null||v===undefined||v===''||!Number.isFinite(+v)?'':String(+(+v).toFixed(3)); // without the noise of sums
@@ -80,21 +74,10 @@ function lengthField(field){
     field.value=mm;
   }
   if(units!=='mm')field.title='A length, such as '+unitExample[units];
-  showIn(field,'placeholder',field.placeholder,v=>{field.placeholder=v;},v=>/^\d+$/.test(v)&&units!=='mm'?showLength(+v):v);
 }
-const keepsUnits='svg,script,style,textarea,code,[data-units=keep]'; // drawings write their own lengths; the rest is not ours
-function showLengths(root){
-  if(root.nodeType===3){
-    if(root.parentElement&&!root.parentElement.closest(keepsUnits))showIn(root,'data',root.data,v=>{root.data=v;},showUnits);
-    return;
-  }
-  if(root.nodeType!==1||root.closest(keepsUnits))return;
-  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
-  for(let text;(text=walker.nextNode());)showLengths(text);
-  for(const e of [root,...root.querySelectorAll('[aria-label],input[data-mm]')]){
-    if(e.hasAttribute('aria-label')&&!e.closest(keepsUnits))showIn(e,'label',e.getAttribute('aria-label'),v=>e.setAttribute('aria-label',v),showUnits);
-    if(e.matches('input[data-mm]'))lengthField(e);
-  }
+function showLengths(root){ // the fields: TALK in speech.js shows the texts
+  if(root.nodeType!==1)return;
+  for(const e of [root,...root.querySelectorAll('input[data-mm]')])if(e.matches('input[data-mm]')&&!e.closest('[data-units=keep]'))lengthField(e);
 }
 let unitWatch=null;
 function useUnits(next){
@@ -103,11 +86,10 @@ function useUnits(next){
   document.body.dataset.shows=units;
   unitWatch?.disconnect();
   showLengths(document.body);
+  TALK.lengths(units==='mm'?null:showUnits,v=>/^\d+$/.test(v)?showLength(+v):v);
   if(units==='mm')return;
-  unitWatch??=new MutationObserver(changes=>{
-    for(const c of changes)if(c.type==='characterData')showLengths(c.target);else for(const node of c.addedNodes)if(node.isConnected)showLengths(node);
-  });
-  unitWatch.observe(document.body,{subtree:true,childList:true,characterData:true});
+  unitWatch??=new MutationObserver(changes=>{for(const c of changes)for(const node of c.addedNodes)if(node.isConnected)showLengths(node);});
+  unitWatch.observe(document.body,{subtree:true,childList:true});
 }
 function keptUnits(){try{return localStorage.getItem('drafttour.units')||'mm';}catch{return 'mm';}}
 function setupUnits(changed){ // the choice is the person's, not the project's, so this computer keeps it

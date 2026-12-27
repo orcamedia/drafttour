@@ -2777,6 +2777,42 @@ class EditorBrowser(unittest.TestCase):
                 page.close()
             browser.close()
 
+    def test_studio_in_other_languages(self):
+        """Every page of Studio has the menu and keeps the choice. The editor changes as it is used, and what somebody wrote stays."""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            shelf = places.Shelf(Path(folder) / 'projects', None, library=Path(folder) / 'library')
+            self.addCleanup(setattr, models, 'SHARED', models.SHARED)
+            shelf.create('Save')                                           # a project called as a button is
+            server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
+            self.addCleanup(server.server_close); self.addCleanup(server.shutdown)
+            server.desk = studio.Desk(shelf, None); server.host = f'127.0.0.1:{server.server_port}'
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            browser = launch(runtime, drawn=True); page = browser.new_page(viewport=dict(width=1280, height=850)); page.set_default_timeout(10000)
+            errors = []; page.on('pageerror', lambda error: errors.append(str(error)))
+            de, ar = languages.studio('de'), languages.studio('ar')
+            page.goto(f'http://{server.host}/')
+            self.assertEqual(page.locator('#talk option').count(), len(languages.names()))
+            page.select_option('#talk', 'de')
+            expect(page.locator('#library')).to_contain_text(de['Library'])
+            expect(page.locator('body')).to_contain_text('Save')           # the project
+            page.goto(f'http://{server.host}/library/')                    # the choice goes with you
+            expect(page.locator('h1')).to_have_text(de['Studio library'])
+            page.goto(f'http://{server.host}/p/save/')
+            expect(page.locator('#title')).to_contain_text('Save')
+            expect(page.locator('#undo')).to_contain_text(de['Undo'])
+            expect(page.locator('#importFile')).to_have_text(de['Import'])
+            page.select_option('#talk', 'ar')
+            expect(page.locator('#importFile')).to_have_text(ar['Import'])
+            self.assertEqual(page.evaluate("document.documentElement.lang"), 'ar')
+            self.assertEqual(page.evaluate("getComputedStyle(document.body).direction"), 'ltr')       # the tools stay where they are
+            before = page.evaluate("JSON.stringify(plan)")
+            page.click('#browseFurniture'); expect(page.locator('#catalogList')).to_contain_text(ar['Sofa'])
+            page.keyboard.press('Escape')
+            self.assertEqual(page.evaluate("JSON.stringify(plan)"), before)                          # nothing of it goes into the plan
+            page.select_option('#talk', 'en')
+            expect(page.locator('#importFile')).to_have_text('Import')
+            self.assertFalse(errors); browser.close()
+
     def test_studio_library(self):
         """A model goes into the studio's library once. Every project lists it, fetches it when it is chosen, and keeps a copy when it is saved."""
         root = Path(__file__).resolve().parents[1]

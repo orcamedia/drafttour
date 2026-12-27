@@ -21,7 +21,7 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 import yaml
 
-from . import bake, brand, check, chooser, collection, design, dxf, editor, firm, jobs, layoutcheck, model, models, output, packs, pdf, pdf_lines, photos, places, render, serve, sizes, team, wallsheets, web, workspace
+from . import bake, brand, check, chooser, collection, design, dxf, editor, firm, jobs, languages, layoutcheck, model, models, output, packs, pdf, pdf_lines, photos, places, render, serve, sizes, team, wallsheets, web, workspace
 from .render import pano
 
 
@@ -612,7 +612,7 @@ class Desk:
         except collection.LibraryError:
             models_ = None                                 # the Library screen says what is wrong
         data = json.dumps(dict(team=name, firm=firm.public(profile), firmError=wrong, token=self.token, projects=rows, folder=short(self.shelf.own), left=len(self.shelf.left()), library=models_)).replace('<', r'\u003c')
-        return brand.studio((Path(__file__).parent / 'editor/home.html').read_text(encoding='utf-8')).replace('/*logo*/', (Path(__file__).parent / 'editor/logo.js').read_text(encoding='utf-8')).replace('/*data*/', data).encode()
+        return languages.menu(brand.studio((Path(__file__).parent / 'editor/home.html').read_text(encoding='utf-8'))).replace('/*logo*/', (Path(__file__).parent / 'editor/logo.js').read_text(encoding='utf-8')).replace('/*data*/', data).encode()
 
     def mine(self):
         """The person's own projects, the last changed first: (what the start screen says of it, its folder)."""
@@ -635,7 +635,7 @@ class Desk:
         data = json.dumps(dict(team=name, token=self.token, folder=short(self.shelf.library), collections=short(packs.folder()), takes=[kind[1:] for kind in collection.formats()], error=wrong, uses=uses,
                                models={key: {f: entry[f] for f in shown if f in entry} for key, entry in listed.items()})).replace('<', r'\u003c')
         base = Path(__file__).parent
-        page = brand.studio((base / 'editor/library.html').read_text(encoding='utf-8'))
+        page = languages.menu(brand.studio((base / 'editor/library.html').read_text(encoding='utf-8')))
         for mark, text in ('/*three*/', (base / 'vendor/three.min.js').read_text(encoding='utf-8')), ('/*things*/', (base / 'viewer/things.js').read_text(encoding='utf-8')), ('/*units*/', (base / 'editor/units.js').read_text(encoding='utf-8')), ('/*data*/', data):
             page = page.replace(mark, text.replace('</script', r'<\/script'))
         return page.encode()
@@ -829,7 +829,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         desk, page, name = self.server.desk, 'text/html; charset=utf-8', ''
+        words = re.fullmatch(r'/languages/([A-Za-z-]{2,8})\.json', self.path)
+        words = words and words[1] in languages.CODES and (200, json.dumps(languages.studio(words[1]), ensure_ascii=False).encode(), 'application/json')
         if self.server.desk.team:
+            if words:                                      # the page to sign in needs them too
+                return self.respond(*words)
             if self.path == '/health':
                 return self.respond(200, b'ok')
             name = self.server.desk.team.who(self.headers.get('Cookie'))
@@ -837,6 +841,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(401, self.server.desk.team.page(self.path), page)
         elif self.headers.get('Host') != self.server.host:
             return self.respond(404, b'Not found')
+        if words:
+            return self.respond(*words)
         if self.path == '/':
             return self.respond(200, desk.home(name), page)
         if self.path == '/library/':

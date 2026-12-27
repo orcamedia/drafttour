@@ -167,10 +167,11 @@ function filterFurniture(){
   for(const tile of $('catalogList').children){
     const [card,star]=tile.children,name=card.dataset.model,meta=DATA.catalog[name];
     const index=recentPieces.indexOf(name);
+    const heard=card.dataset.search+(TALK.now()==='en'?'':' '+[pieceLabel(name),meta.group,meta.style||''].map(t=>TALK.say(t)).join(' ').toLowerCase());   // in the language of the page too
     const matches=shelf==='All'||(shelf==='Originals'&&meta.source==='originals.cjs')||(shelf==='Studio'&&!!meta.studio)||(shelf==='Collections'&&!!meta.collection)||
       (shelf==='Recent'&&index>=0)||(shelf==='Favourites'&&favourites.has(name));
     tile.hidden=!matches||(furnitureCategory!=='All'&&furnitureCategory!==meta.group)||
-      (!!style&&style!==meta.style)||!words.every(word=>card.dataset.search.includes(word));
+      (!!style&&style!==meta.style)||!words.every(word=>heard.includes(word));
     tile.style.order=swap?String(swap.rank[name]??9999):shelf==='Recent'?String(index):'';
     star.setAttribute('aria-pressed',String(favourites.has(name)));
     if(!tile.hidden)count++;
@@ -181,7 +182,7 @@ function filterFurniture(){
       (DATA.studio.libraryError||'Your studio library is empty. Choose + Import and pick .glb models: every project can then use them. They are kept in '+DATA.studio.libraryFolder+'.'):
     shelf==='Favourites'&&!favourites.size?'Star a model to save it here.':
     shelf==='Recent'&&!recentPieces.length?'Models appear here after placement.':'No matches. Try clearing the filters.';
-  for(const button of $('catalogShelves').children)button.setAttribute('aria-pressed',String(button.textContent===shelf));
+  for(const button of $('catalogShelves').children)button.setAttribute('aria-pressed',String(TALK.written(button)===shelf));
 }
 
 function buildCatalog(names=Object.keys(furnitureTypes)){
@@ -350,7 +351,7 @@ async function removeStudioPiece(){
   const name=piece?.name,meta=name&&DATA.catalog[name],button=$('studioRemove');
   if(!meta?.studio) return;
   const placed=yaml().includes(name);
-  if(button.textContent==='Remove'){ // asked twice, because it goes for every project
+  if(TALK.written(button)==='Remove'){ // asked twice, because it goes for every project
     button.textContent='Remove for all projects';
     $('studioNote').textContent=placed?'This plan keeps its own copy. Other projects keep the copy they saved.':'Projects that saved it keep their copy.';
     return;
@@ -518,10 +519,10 @@ function setupFurniture(){
   $('catalogStyle').onchange=()=>{cancelPiece();filterFurniture();};
   $('catalogReset').onclick=()=>{cancelPiece();resetCatalog();filterFurniture();};
   for(const button of $('catalogShelves').children||[]){
-    button.onclick=()=>{cancelPiece();shelf=button.textContent;filterFurniture();};
+    button.onclick=()=>{cancelPiece();shelf=TALK.written(button);filterFurniture();};
   }
-  for(const button of $('catalogShelves').children||[]) if(button.textContent==='Studio') button.hidden=!DATA.studio?.library;
-    else if(button.textContent==='Collections') button.hidden=!Object.values(DATA.catalog).some(meta=>meta.collection);
+  for(const button of $('catalogShelves').children||[]) if(TALK.written(button)==='Studio') button.hidden=!DATA.studio?.library;
+    else if(TALK.written(button)==='Collections') button.hidden=!Object.values(DATA.catalog).some(meta=>meta.collection);
   if(DATA.studio?.library){ // Studio takes more kinds of model than the editor reads by itself, and the files they name
     $('modelFiles').accept=[...MODEL_KINDS,'bin','mtl','png','jpg','jpeg','webp','tga','bmp','tif','tiff'].map(k=>'.'+k).join(',');
     $('importModel').title='Add GLB, glTF, FBX, OBJ, STL, PLY or USD models to your studio library';

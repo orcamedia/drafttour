@@ -98,7 +98,7 @@ function modelDown(e){
   modelDrag.at=lift?null:modelLevel(e,modelDrag.z);
   modelDrag.box=thingBox(o);
   modelDrag.high=ceilingOver([o.x+o.w/2,o.y+o.h/2]);
-  drag={handle,id:e.pointerId,o,before:snapshot(),hint:$('hint').textContent,cx,cy,size:[X,Y]};
+  drag={handle,id:e.pointerId,o,before:snapshot(),hint:TALK.written($('hint')),cx,cy,size:[X,Y]};
   if(together) drag.group=group();
   return true;
 }

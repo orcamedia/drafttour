@@ -42,8 +42,8 @@ dialog{border:1px solid var(--sand-88);border-radius:12px;padding:22px;width:min
 .grid b,.grid small{display:block;padding:0 14px;overflow-wrap:anywhere}.grid b{margin-top:12px}.grid small{margin:3px 0 14px;color:var(--sand-40)}
 /* small plans are drawn on paper */.grid svg{color-scheme:light}
 header{border-bottom:1px solid var(--sand-20)}input[type=checkbox]{accent-color:var(--sand-11)}
-</style></head><body>
-<header><strong class="logo"><!--logo--></strong><nav aria-label="Studio"><a href="/" aria-current="page">Projects</a><a href="/library/" id="library">Library</a></nav><form id="out" method="post" action="/logout" hidden><span id="me"></span><button>Sign out</button></form></header>
+header #talkChoice{display:flex;align-items:center;gap:8px;font-size:13px;margin:0}#talk{width:auto;max-width:170px;margin:0;padding:5px 8px;font-size:13px}[data-right] :is(p,label,button,h1,h2,h3,span,small,b,option,div){unicode-bidi:plaintext}</style></head><body>
+<header><strong class="logo"><!--logo--></strong><nav aria-label="Studio"><a href="/" aria-current="page">Projects</a><a href="/library/" id="library" data-sense="models">Library</a></nav><label id="talkChoice">Language <select id="talk" aria-label="Language" translate="no"></select></label><form id="out" method="post" action="/logout" hidden><span id="me" translate="no"></span><button>Sign out</button></form></header>
 <main>
 <h1>Projects</h1>
 <form id="start">
@@ -74,6 +74,7 @@ header{border-bottom:1px solid var(--sand-20)}input[type=checkbox]{accent-color:
 <label>Project name<input id="copyName" maxlength="80" required autocomplete="off"></label>
 <p id="copyStatus" role="alert"></p>
 <div class="row"><button class="main" id="copyGo">Create project</button><button type="button" id="copyClose">Close</button></div></form></dialog>
+<script>/*speech*/</script>
 <script>
 const DATA=/*data*/;
 const $=id=>document.getElementById(id), NS='http://www.w3.org/2000/svg';
@@ -94,8 +95,8 @@ function opens(text){$('openStatus').textContent=text;}
 for(const p of DATA.projects){
   const a=document.createElement('a'),name=document.createElement('b'),info=document.createElement('small');
   a.href='/p/'+encodeURIComponent(p.folder)+'/';
-  name.textContent=p.name;
-  info.textContent=[p.floors>1?p.floors+' floors':'',p.example?'':'Changed '+new Date(p.changed*1000).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}),p.sketch?'':'Needs attention'].filter(Boolean).join(' · ');
+  name.translate=false;name.textContent=p.name;
+  info.textContent=[p.floors>1?p.floors+' floors':'',p.example?'':'Changed '+new Date(p.changed*1000).toLocaleDateString(TALK.dates(),{day:'numeric',month:'short',year:'numeric'}),p.sketch?'':'Needs attention'].filter(Boolean).join(' · ');
   a.append(thumb(p.sketch),name);
   if(p.who&&p.who!==DATA.team){const busy=document.createElement('small');busy.className='busy';busy.textContent=p.who+' is editing';a.append(busy);}
   a.append(info);
@@ -237,4 +238,5 @@ $('start').onsubmit=async e=>{
     location.href='/p/'+encodeURIComponent((await send('new',job)).folder)+'/';
   }catch(error){$('status').textContent=error.message;$('create').disabled=false;}
 };
+TALK.setup(document.getElementById('talk'),/*languages*/[]);
 </script></body></html>
