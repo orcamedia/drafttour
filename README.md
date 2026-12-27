@@ -50,9 +50,10 @@ window, and so does a tour or a built file that you open. Closing the window qui
 - The window is shown by WebView2, the part of Microsoft Edge that Windows 11 has and Windows 10 nearly always has. On a PC without
   it, Studio opens in your browser as before; then keep the small DraftTour window open while you work. To have it that way on any
   PC, set the environment variable `DRAFTTOUR_BROWSER` to `1`.
-- Room pictures have the quality of a photo and realistic light works, both without Blender. The app works them out on the processor, so a
-  picture can take minutes and light takes several minutes for each floor, at **Normal** about four times as long. Studio says so and starts with the shorter choice.
-  With [Blender](https://www.blender.org) 5 installed both use a suitable graphics card instead, which is many times faster.
+- Room pictures have the quality of a photo and realistic light works, both without Blender. With an NVIDIA GeForce GTX 16, RTX 20
+  or newer and its driver 580 or newer the app works them out on that card; the first picture and the first light wait some minutes while the driver prepares itself. Else it uses
+  the processor, so a picture can take minutes and light takes several minutes for each floor, at **Normal** about four times as long. Studio says so and starts with the
+  shorter choice. With [Blender](https://www.blender.org) 5 installed both use other suitable graphics cards as well.
 - The tour check uses Chrome or Edge, so nothing has to be installed. **View on headset** needs
   `openssl`, which Windows does not have; putting the tour on an `https://` web host works instead.
 
@@ -87,7 +88,7 @@ On a Mac, starting Studio once also does the two `uv` steps.
 Optional: the tour check needs a browser (`.venv/bin/playwright install chromium`, or Chrome). Baking indirect light needs
 Node and Blender 5, or [Cycles alone](#cycles-without-blender); if they are not found, set `BLENDER` or `NODE` to their full path. The VR test server needs openssl.
 Still and panorama rendering needs Node, and Blender 5 or a C++17 compiler. With Blender the pictures have the quality of
-a photo and are made on the graphics chip. So they are without Blender on a Mac with Apple silicon, and on Windows on the processor, once
+a photo and are made on the graphics chip. So they are without Blender on a Mac with Apple silicon, and on Windows, on an NVIDIA card or the processor, once
 [Cycles is made](#cycles-without-blender). Otherwise the small renderer draws them on the processor: it needs
 a compiler such as Clang or GCC. On macOS, install the Xcode Command Line Tools with `xcode-select --install`. Set `CXX` to
 the compiler's executable path if it is outside your PATH.
@@ -2890,11 +2891,11 @@ The apps for Apple silicon and for Windows draw their room pictures and work out
 `mac/build.sh` and `windows/build.ps1` make it the first time. To have it in a copy of the repository as well, make it yourself:
 
     mac/cycles.sh           # needs Xcode, CMake and Git LFS, and about 150 MB of downloads
-    windows/cycles.ps1      # needs PowerShell 7, Visual Studio 2022 or newer with the C++ tools 14.44, CMake, Ninja and Git LFS, and about 350 MB of downloads
+    windows/cycles.ps1      # needs PowerShell 7, Visual Studio 2022 or newer with the C++ tools 14.44, CMake, Ninja and Git LFS, and about 500 MB of downloads, with NVIDIA's compiler
 
 It goes to `dist/cycles/`, about 100 MB, where DraftTour finds it. `DRAFTTOUR_CYCLES` names one that is somewhere else. Blender still goes first
-when it is installed, and the two give nearly the same picture and the same light. The one for Windows uses only the
-processor, not a graphics card. On a Mac the program prepares itself for the graphics chip on the first use,
+when it is installed, and the two give nearly the same picture and the same light. The one for Windows uses an
+NVIDIA card, or the processor. On a Mac the program prepares itself for the graphics chip on the first use,
 which takes up to a minute, once for pictures and once for light; the result is kept in `~/Library/Caches/DraftTour`.
 
 Cycles has the Apache 2.0 licence and may be passed on with an app under any licence. The rest of Blender is under the GPL, so the scripts

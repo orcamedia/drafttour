@@ -404,7 +404,7 @@ def run(m, out, rooms=(), still=True, panorama=False, width=1280, samples=None, 
 def draw(folder, program, invoke, line):
     """What blender_render.py does, with Cycles alone: every picture of photo.json, after a small one that shows how bright it has to be."""
     job = json.loads((folder/'photo.json').read_text(encoding='utf-8'))
-    chip = 'METAL' if 'METAL' in invoke(program, '--list-devices') else 'CPU'
+    chip = cycles.chip(invoke(program, '--list-devices'))
     if chip == 'CPU': print('  no graphics chip found for Cycles, so the pictures were made on the processor')
     cycles.write_scene(folder, job)
     for i, shot in enumerate(job['shots']):

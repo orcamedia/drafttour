@@ -12,6 +12,7 @@ import shapely
 from scipy.ndimage import distance_transform_edt
 from scipy.spatial import cKDTree
 
+from ..render import cycles
 from ..render.cycles import Graph, facing, kept, placed, tag, unit
 from .blender_lighting import daylight
 from .shapes import GARDEN, W, Scene
@@ -157,7 +158,7 @@ def make(folder, program, samples, finer, invoke, line):
         elif 'kernels loaded' in text and chip != 'CPU' and not told: told.append(line('BAKE compiling'))      # the graphics chip is prepared, which takes most of a minute the first time
     listed = []
     invoke([program, '--list-devices'], listed.append, None)
-    chip = 'METAL' if any('METAL' in text for text in listed) else 'CPU'
+    chip = cycles.chip('\n'.join(listed))
     for name, wanted in jobs.items():
         (folder / f'{name}.txt').write_text('\n'.join(wanted) + '\n', encoding='utf-8')
         run = lambda chip: invoke([program, '--device', chip, '--background', '--light', str(folder / f'{name}.txt'), str(folder / f'{name}.xml')], heard, kept())

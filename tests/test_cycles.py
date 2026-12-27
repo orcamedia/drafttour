@@ -4,6 +4,7 @@ import json
 import math
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -182,7 +183,32 @@ class Cycles(unittest.TestCase):
                 self.assertAlmostEqual(image.getpixel((9, 9))[0], round(float(cycles.film(np.array([.2] * 3))[0]) * 255), delta=1)
         return calls, told
 
+    def test_which_chip(self):
+        """What the program lists, as it writes it."""
+        line = '    {:10}{}{}'.format
+        cpu, card, old, mac = line('CPU', 'Some processor', ''), line('CUDA', 'NVIDIA GeForce RTX 3060', ' (display)'), line('CUDA', 'NVIDIA GeForce RTX 3060', ' (display) (driver outdated)'), line('METAL', 'Apple M1', '')
+        for some, chip in (([cpu], 'CPU'), ([cpu, card], 'CUDA'), ([cpu, old], 'CPU'), ([cpu, mac], 'METAL'), ([line('CPU', 'CUDA METAL', '')], 'CPU')):
+            self.assertEqual(cycles.chip('\n'.join(['Devices:', *some])), chip, some)
+
+    def test_slow_without_a_card(self):
+        """Studio asks this before each job: the program is only asked where the driver of NVIDIA is, and once."""
+        asked, says = [], ['    CUDA      A card\n']
+
+        def run(args, **_):
+            asked.append(args)
+            if not says: raise subprocess.TimeoutExpired(args, 20)
+            return subprocess.CompletedProcess(args, 0, '    CPU       A processor\n' + says[0], '')
+        with tempfile.TemporaryDirectory() as d, patch.object(sys, 'platform', 'win32'), patch.dict(os.environ, SystemRoot=d), patch.object(cycles, 'program', lambda: Path('cycles')), patch.object(subprocess, 'run', run):
+            self.addCleanup(cycles._chip.cache_clear)
+            cycles._chip.cache_clear()
+            self.assertEqual((cycles.slow(), asked), (True, []))
+            (Path(d) / 'System32').mkdir(); (Path(d) / 'System32/nvcuda.dll').write_bytes(b'')
+            self.assertEqual((cycles.slow(), cycles.slow(), len(asked)), (False, False, 1))
+            says.clear(); cycles._chip.cache_clear()
+            self.assertTrue(cycles.slow())                 # it does not answer
+
     def test_drawing(self):
+        self.assertEqual([c[0] for c in self.drawn('CPU\nCUDA\n')[0]], ['CUDA', 'CUDA'])
         calls, told = self.drawn('CPU\nMETAL\n')
         self.assertEqual(calls, [('METAL', 24, 256, 144), ('METAL', 16, 320, 180)])
         self.assertEqual(told[:3], ['PHOTO shot 0', 'PHOTO compiling', 'PHOTO exposed'])       # the rays of the small picture are no progress

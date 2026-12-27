@@ -4,8 +4,10 @@ It gets what blender_render.py gets from render.write_photo, photo.json, vertice
 draws the same: the same materials, light, camera and number of rays. When something changes there it has to change here as
 well: tests/test_cycles.py compares the two. The sky comes from sky.py, and the colours of a photo from film() below.
 """
+import functools
 import math
 import os
+import subprocess
 import sys
 from pathlib import Path
 from xml.sax.saxutils import quoteattr
@@ -28,8 +30,24 @@ def program():
 
 
 def slow():
-    """Whether the program can only use the processor, which takes many times as long as a graphics chip. The one for Windows is made so."""
-    return sys.platform != 'darwin'
+    """Whether the program can only use the processor, which takes many times as long as a graphics chip. Studio asks before each job, so the program is asked once."""
+    if sys.platform == 'darwin': return False
+    return not (Path(os.getenv('SystemRoot', r'C:\Windows')) / 'System32/nvcuda.dll').is_file() or _chip(program()) == 'CPU'
+
+
+@functools.lru_cache(maxsize=4)
+def _chip(program):
+    try:
+        said = subprocess.run([str(program), '--list-devices'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=20, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    except (OSError, subprocess.SubprocessError):
+        return 'CPU'
+    return chip(said.stdout)
+
+
+def chip(listed):
+    """What to draw on, from what the program lists: the graphics chip of a Mac, an NVIDIA card whose driver is new enough, or the processor."""
+    found = {line.split()[0] for line in listed.splitlines() if line.strip() and 'driver outdated' not in line}
+    return next((q for q in ('METAL', 'CUDA') if q in found), 'CPU')
 
 
 def kept():
