@@ -32,7 +32,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with: {node-version: 24}
       - run: pip install -r requirements.txt uv==0.11.23
-      - run: python -m unittest tests.test_cycles tests.test_bake_alone
+      - run: python -m unittest test_cycles test_bake_alone
+        env: {PYTHONPATH: "tests;.", PYTHONUTF8: 1}
       - run: python -m drafttour.packs
       - name: The light of the starter project against that of Blender on a Mac
         run: python trial/compare.py out trial/blender.npz
