@@ -788,7 +788,8 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
   and `underside` are there too. A storey that is wider than the one above it is closed with a flat roof.
 - `eaves` is where a sloped roof meets the outer walls, in mm above the floor of the top storey. Without it, that is the top of the walls.
   With `ridge`, `overhang_ends: [600, 3500]` lets a gable roof reach further past its two end walls than past the others: first the left or top one, then the right or
-  bottom one, up to 6000 mm. `floor: 1` lays the roof over that floor instead of the top one. The floors above it are then open decks beside the roof, with
+  bottom one, up to 6000 mm. `overhang_ridge: [600, 4000]` is the same for the ridge alone: where it reaches further than the roof does at the eaves, the gable
+  comes to a point. `floor: 1` lays the roof over that floor instead of the top one. The floors above it are then open decks beside the roof, with
   `ceiling: sky`, and can lie under its long end.
   With `eaves: 1200` the roof starts lower, the walls end under it, and the top floor becomes rooms under a roof: give each of them
   `ceiling: roof`. Their ceiling then follows every slope of the roof, 30 mm under it. The build stops when the roof cuts through a door, a
@@ -809,7 +810,7 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
   height between both ends, at most 170 mm each. They need a width of 600 mm, and 250 mm of length for each step but the last, which
   is the ground above. `form: curved` makes them half round: each one lies inside the one below, so that one can climb from the front and the
   sides. The highest must stay 600 mm wide, and they stand in front of the higher ground, not in it. They can also lead to an outer door. Where nothing leads up, visitors cannot walk, and the build says so.
-- `low_walls` are a box in `at` or a `shape` of points, to sit on or to hold the ground beside them. `height` is 450 mm unless you say
+- `low_walls` are a box in `at` or a `shape` of points, to sit on or to hold the ground beside them. `finish: boards` clads one with boards instead of stone. `height` is 450 mm unless you say
   otherwise and up to 3000 mm, over the highest ground beside the wall, and `color` is that of its stone.
 - `pools` have a `form` in `at`: `rectangle`, `rounded` or cut (`octagon`) corners, round ends (`capsule`), `roman` with a bay at both ends,
   `l_shape`, `oval`, `kidney` or `freeform`. Or give a `shape` of points. `edge` is the width of the stone around the water, `waist` says on which side
@@ -844,6 +845,8 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
   editor, and in the rendered pictures and the 3D file. Without it they are drawn simply, which is lighter: realistic plants
   add about 0.4 MB to a tour that has any. A garden that you start in the editor has realistic plants. Choose **Simple** under **Plants and
   flowers** for a lighter tour. A plan without this setting stays as it was.
+- `beyond: palm` lets palms grow on the land around the plot, in the tour and in rendered pictures. `tree` and `pine` are the others. It needs
+  `planting: realistic`, and leaves a beach free. Seen from outside, the trees between you and the plot step aside. They are not counted in the garden schedule.
 - Grass, paving, decking, gravel and flowerbeds are drawn from photos, in the `color` you give them, in the tour, the
   rendered pictures and the 3D file. A tour carries only the pictures that its garden shows, 0.1 to 0.5 MB each. A pool is tiled, and its water is darker where it is deep.
 - A plant can have a `name`: `{type: tree, at: [-2500, 14500], name: Frangipani (Plumeria rubra)}`. It goes into the garden schedule, with the
@@ -1170,7 +1173,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 

@@ -2,8 +2,8 @@
 // planting: realistic. Every plant grows from its place in the list, so it looks the same each time. The pictures come from tools/plants.py.
 const SHEET = { tree: [8, 8, 504, 504], shrub: [520, 8, 1016, 504], pine: [8, 520, 504, 1016], palm: [520, 520, 760, 1016], bloom: [782, 526, 1010, 754], daisy: [782, 782, 1010, 1010] };      // where each lies on plants.webp, in pixels of 1024
 const plantLooks = { plants: { c: '#ffffff', r: .85, t: 'plants', cut: .4, tint: 1 }, bark: { c: '#ffffff', r: 1, t: 'bark', tint: 1 } };
-// O: the data of the outside. ground: the height of the ground where nothing raises it. lot(name, mat): where the triangles go
-function growPlants(T, O, ground, lot) {
+// O: the data of the outside. most: about how many leaves in all. ground: the height of the ground where nothing raises it. lot(name, mat): where the triangles go
+function growPlants(T, O, ground, lot, most = 15000) {
   const M = v => v / 1000, Q = lot('Plants', 'plants'), B = lot('Plants', 'bark'), PI = Math.PI; Q.C = []; B.C = [];
   let seed = 77; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, some = (a, b) => a + (b - a) * rnd(), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const mix = (a, b, k) => a.map((v, i) => v + b[i] * k), unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], wild = () => [some(-1, 1), some(-1, 1), some(-1, 1)];
@@ -20,7 +20,7 @@ function growPlants(T, O, ground, lot) {
   const bend = (a, b, lift, n) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return a.map((v, k) => v + (b[k] - v) * t + (k === 1 ? lift * Math.sin(PI * t) : 0)); });
 
   // fewer and larger leaves where there are many plants, so that a tour of a park still runs on a phone
-  const need = { tree: 560, pine: 270, palm: 420, shrub: 90, climber: 260 }, many = O.plants.reduce((s, p) => s + need[p.type], 0), k = Math.min(1, 15000 / Math.max(1, many)), big = 1 / Math.sqrt(k), count = n => Math.max(3, Math.round(n * k));
+  const need = { tree: 560, pine: 270, palm: 420, shrub: 90, climber: 260 }, many = O.plants.reduce((s, p) => s + need[p.type], 0), k = Math.min(1, most / Math.max(1, many)), big = 1 / Math.sqrt(k), count = n => Math.max(3, Math.round(n * k));
   for (const p of O.plants) { const G = ground + M(p.up || 0), x = M(p.x), z = M(p.d), h = M(p.h), hue = [some(.62, .84), some(.84, .96), some(.66, .84)], leaf = v => hue.map(q => q * v);
     if (p.type === 'climber') { const n = p.n ? [p.n[0], 0, p.n[1]] : [0, 0, 1], side = [-n[2], 0, n[0]], foot = [x, G - .03, z], wall = mix(foot, n, -M(p.gap || 0)), tone = linear(p.color), wide = h * .42, on = (s, y, out) => mix(mix([wall[0], G + y, wall[2]], side, s), n, out);      // stems up the wall, leaves that lie on it, and flowers in clusters, more of them near the top
       for (let i = 0; i < 5; i++) limb([foot, on((i - 2) * h * .03, h * .22, .05), on((i - 2) * h * .12, h * .6, .06), on((i - 2) * h * .17, h * .86, .05)], h * .009, h * .003, linear('#7b6a58'), 5);
