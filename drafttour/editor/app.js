@@ -127,7 +127,7 @@ function fields(){
     (canSwap([o])?'<button id="swapPiece">Swap for another…</button>':'')+
     (o.obj.parametric?'<button id="pfEdit" aria-haspopup="dialog">Edit custom furniture</button>':'')+
     (cabinetry?'<button id="cabEdit" aria-haspopup="dialog">Edit cabinetry</button>':'')+
-    (o.key==='items'&&o.obj.type==='basin'&&!o.obj.model?basinFields(o.obj):'')+(o.key==='items'&&o.obj.type==='shower'&&!o.obj.model?showerFields(o.obj):'')+(o.key==='items'&&o.obj.type==='wall_light'?wallLightFields(o.obj):'')+
+    (o.key==='items'&&o.obj.type==='basin'&&!o.obj.model?basinFields(o.obj):'')+(o.key==='items'&&o.obj.type==='shower'&&!o.obj.model?showerFields(o.obj):'')+(o.key==='items'&&o.obj.type==='wall_light'?wallLightFields(o.obj):'')+tintFields(o)+
     heightField(o)+shapeFields(o)+archFields(o)+openingFields(o)+curtainFields(o)+floorDoorFields(o)+'<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button><button id="duplicate">Duplicate</button><button id="copyThis">Copy</button></div><div class="row">':'<button id="duplicate">Duplicate</button><button id="copyThis">Copy</button></div><div class="row">')+mirrorButtons()+
     '<button id="remove">Delete</button></div>'+basicFields([o])+(o.key==='items'?colourFields([o]):''); // below the buttons, which stay in sight
   updateFields();
@@ -139,6 +139,7 @@ function fields(){
   if(cabinetry)$('cabEdit').onclick=()=>openCabinetry(o);
   wireBasin();
   wireShower();
+  wireTint();
   wireWallLight();
   wireHeight();
   wireArches();
@@ -231,7 +232,7 @@ function basinFields(a){
 }
 function wireBasin(){
   if(!$('basinDesign')) return;
-  $('basinDesign').onchange=()=>edit(()=>{const a=current().obj;delete a.mirror;delete a.wall_lights;if($('basinDesign').value==='vanity')a.design='vanity';else delete a.design;});
+  $('basinDesign').onchange=()=>edit(()=>{const a=current().obj;delete a.mirror;delete a.wall_lights;if($('basinDesign').value!=='vanity'&&wideOf(current())<750)delete a.tint;if($('basinDesign').value==='vanity')a.design='vanity';else delete a.design;});
   $('basinMirror').onchange=()=>edit(()=>{const a=current().obj,v=$('basinMirror').value;if(v===BASIN_MIRROR[a.design||'washbasin'])delete a.mirror;else a.mirror=v;});
   if($('basinLights')) $('basinLights').onchange=()=>edit(()=>{const a=current().obj;if($('basinLights').checked)delete a.wall_lights;else a.wall_lights=false;});
 }
@@ -512,7 +513,7 @@ $('library').replaceChildren(...['walls','angled','doors','windows','partitions'
 $('library').value='sofa';
 $('add').onclick=()=>edit(()=>{
   const t=$('library').value, key=types[t]?t:t==='angled'?'walls':'items';
-  const [w,h]=({walls:[2000,150],doors:[900,150],windows:[1200,150],sofa:[2000,850],bed:[1600,2000],shower:[1400,900],wall_light:DATA.wallLights.place,partitions:[2000,0],angled:[1500,1500],plant:[480,480]})[t]||[1000,700];
+  const [w,h]=({walls:[2000,150],doors:[900,150],windows:[1200,150],sofa:[2000,850],bed:[1600,2000],shower:[1400,900],tub:[1800,950],wall_light:DATA.wallLights.place,partitions:[2000,0],angled:[1500,1500],plant:[480,480]})[t]||[1000,700];
   const x=Math.round((cx-w/2)/10)*10,y=Math.round((cy-h/2)/10)*10,at=[x,y,x+w,y+h];
   const list=plan[key]??=[];
   selected=key+'-'+list.length;

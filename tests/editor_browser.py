@@ -1316,6 +1316,25 @@ class EditorBrowser(unittest.TestCase):
             browser.close()
         self.assertEqual(errors, [])
 
+    def test_tub_and_coloured_glass(self):
+        """Studio adds a bathtub, chooses its tap, its height and its glass, and offers glass for a basin that has a bowl."""
+        errors = []; root = Path(__file__).resolve().parents[1]; start = root / 'examples/dressing-room.yaml'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'; editor.write(model.load(start), html)
+            browser = launch(runtime); page = browser.new_page(viewport={'width': 1440, 'height': 900}); page.on('pageerror', lambda error: errors.append(str(error)))
+            page.set_content(html.read_text(encoding='utf-8')); page.set_default_timeout(10000)
+            piece = lambda: page.evaluate("(({at,id,...o})=>o)(current().obj)")
+            page.evaluate("$('library').value='tub';$('add').click()")
+            page.select_option('#tintKind', '#b5651d'); page.select_option('#bs-metal', 'brass'); page.fill('#bs-height', '620'); page.press('#bs-height', 'Enter')
+            self.assertEqual(piece(), dict(type='tub', tint='#b5651d', metal='brass', height=620)); model.parse(yaml.safe_load(page.evaluate('planYaml()')), start)
+            page.evaluate("$('tintColour').value='#112233';$('tintColour').onchange()"); self.assertEqual(piece()['tint'], '#112233'); expect(page.locator('#tintKind')).to_have_value('own')
+            page.select_option('#tintKind', ''); page.select_option('#bs-metal', 'chrome'); self.assertEqual(piece(), dict(type='tub', height=620)); expect(page.locator('#tintColour')).to_have_count(0)
+            page.evaluate("$('library').value='basin';$('add').click();edit(()=>{const a=current().obj;a.at[2]=a.at[0]+600;})"); expect(page.locator('#tintKind')).to_have_count(0)
+            page.select_option('#basinDesign', 'vanity'); page.select_option('#tintKind', '#3d6fa8'); self.assertEqual(piece()['tint'], '#3d6fa8')
+            page.select_option('#basinDesign', 'washbasin'); self.assertNotIn('tint', piece())      # one piece of china has no bowl
+            browser.close()
+        self.assertEqual(errors, [])
+
     def test_basin_and_its_mirror(self):
         """Studio chooses what a basin is, and its mirror shows the room the right way up in both renderers."""
         root = Path(__file__).resolve().parents[1]

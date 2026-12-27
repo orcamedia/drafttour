@@ -110,7 +110,7 @@ const pan = (mat, x0, x1, y0, y1, z0, z1, skip = '') => { const w = x1 - x0, h =
   if (y('t')) quad(mat, [x0, y1, z1], [w, 0, 0], [0, 0, -l]); if (y('b') && y0 > .02) quad(mat, [x0, y0, z0], [w, 0, 0], [0, 0, l]);
   if (y('s')) quad(mat, [x0, y0, z1], [w, 0, 0], [0, h, 0]); if (y('n')) quad(mat, [x1, y0, z0], [-w, 0, 0], [0, h, 0]);
   if (y('e')) quad(mat, [x1, y0, z1], [0, 0, -l], [0, h, 0]); if (y('w')) quad(mat, [x0, y0, z0], [0, 0, l], [0, h, 0]); };
-const part = (mat, g) => { g = g.index ? g.toNonIndexed() : g; g.applyMatrix4(mx); parts.push({ g: cur, mat, geo: g }); };
+const part = (mat, g) => { g = g.index ? g.toNonIndexed() : g; g.applyMatrix4(mx); parts.push({ g: cur, mat, geo: g/*tint*/, ...(mat.startsWith('tint ') && { free: 1 })/*endTint*/ }); };
 const box = (mat, x, y, z, w, h, l, o = {}) => { let g = o.cyl ? new T.CylinderGeometry(w / 2, (o.b ?? w) / 2, h, o.seg || 14) : o.r ? rounded(w, h, l, o.r) : new T.BoxGeometry(w, h, l);
   if (o.sz) g.scale(1, 1, o.sz); if (o.rx) g.rotateX(o.rx); if (o.rz) g.rotateZ(o.rz); if (o.ry) g.rotateY(o.ry); g.translate(x, y, z); part(mat, g); };
 const bar = (mat, x0, x1, y0, y1, z0, z1) => box(mat, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0);
@@ -453,9 +453,11 @@ const mixer = (mat, x, y, z, h, far = .13) => { round(mat, x, y + .004, z, .05, 
   pipe(mat, [[x, y + h * .72, z], [x, y + h * .8, z + far * .35], [x, y + h * .8, z + far * .75], [x, y + h * .66, z + far]], .02); };
 /*vanity*/// a tall tap that stands at the right of a bowl. Its straight spout reaches to the left, over the bowl
 const besideTap = (mat, x, y, z, h, far) => { const s = y + h * .8; round(mat, x, y + .003, z, .046, .006); round(mat, x, y + h / 2, z, .032, h); box(mat, x - far / 2, s, z, far, .018, .022, { r: .004 }); box(mat, x - far + .011, s - .02, z, .022, .04, .022, { r: .004 }); box(mat, x - .045, y + h - .014, z, .09, .008, .012, { r: .003 }); };
-/*endVanity*/// a bowl that stands on a worktop: an oval cup with a thin rim and its drain
-const bowl = (x, y, z, rx, rz, h, metal) => { const r = (k, f, m = 0) => [y + h * k, rx * f - m, rz * f - m, rz * f - m];
-  skinned('china', x, z, [y, r(0, .5), r(.05, .57), r(.25, .75), r(.55, .91), r(.85, .985), r(.97, 1), r(1, 1, .004), r(1, 1, .009), r(.96, 1, .013), r(.8, .97, .014), r(.5, .87, .014), r(.27, .68, .014), r(.17, .42, .012), r(.15, .2), y + h * .15], 48);
+/*endVanity*//*tint*/// clear glass in a colour of its own: light goes through it
+const tinted = o => { if (!o.tint) return; const n = 'tint ' + o.tint; MATS[n] ||= { c: o.tint, r: .06, clear: .55 }; return n; };
+/*endTint*/// a bowl that stands on a worktop: an oval cup with a thin rim and its drain
+const bowl = (x, y, z, rx, rz, h, metal/*tint*/, look/*endTint*/) => { const r = (k, f, m = 0) => [y + h * k, rx * f - m, rz * f - m, rz * f - m];
+  skinned(/*tint*/look || /*endTint*/'china', x, z, [y, r(0, .5), r(.05, .57), r(.25, .75), r(.55, .91), r(.85, .985), r(.97, 1), r(1, 1, .004), r(1, 1, .009), r(.96, 1, .013), r(.8, .97, .014), r(.5, .87, .014), r(.27, .68, .014), r(.17, .42, .012), r(.15, .2), y + h * .15], 48);
   round(metal, x, y + h * .15 + .002, z, .042, .005); };
 // a mirror on the wall behind, its glass r half as wide and top at y1. An arch is round from y1 - r up. The tour gives it a real reflection
 const looking = (x, y0, y1, z, r, arch, frame) => { const s = arch ? y1 - r : y1, edge = (Q, d) => { Q.moveTo(x - r - d, y0 - d); Q.lineTo(x + r + d, y0 - d); Q.lineTo(x + r + d, arch ? s : s + d); arch ? Q.absarc(x, s, r + d, 0, PI, false) : Q.lineTo(x - r - d, s + d); Q.lineTo(x - r - d, y0 - d); return Q; }, ring = edge(new T.Shape(), .012); ring.holes.push(edge(new T.Path(), -.001));
@@ -472,7 +474,7 @@ const vanity = (w, l, o) => { const k = -l / 2, f = l / 2, lit = w >= 1 && o.wal
   pan('oak', -W, W, .8, .835, k, f); pan('oak', -W, -W + t, .3, .8, k, f, 't'); pan('oak', W - t, W, .3, .8, k, f, 't'); pan('oak', -W, W, .27, .3, k, f); pan('oak', -W + t, W - t, .3, .8, k, k + .012, 'ntbew');
   const n = two ? 2 : 1, d = (w - 2 * t) / n; for (let i = 0; i < n; i++) pan('oak', -W + t + d * i + .002, -W + t + d * (i + 1) - .002, .53, .782, k, f - .004, 'n'); pan('black', -W + t, W - t, .53, .8, f - .03, f - .028, 'tbnew');
   glow(-W + .05, W - .05, .528, k + .03, k + .045); light(0, .52, k + .05, w - .1, .02, 1.6 * w, [0, -1, .3]);
-  const X = lit && !two ? -.05 : 0; for (const x of twice(w)) { const c = x + X, rx = Math.min(.24, W * .62 / n), rz = Math.min(.185, l * .4); bowl(c, .835, .02, rx, rz, .13, 'brass'); two || w < .75 ? mixer('brass', c, .835, k + .05, .25, .15) : /*vanity*/besideTap('brass', c + rx + .045, .835, -.02, .3, .16)/*endVanity*/; if (!two && w >= .75) continue; }
+  const X = lit && !two ? -.05 : 0; for (const x of twice(w)) { const c = x + X, rx = Math.min(.24, W * .62 / n), rz = Math.min(.185, l * .4); bowl(c, .835, .02, rx, rz, .13, 'brass'/*tint*/, tinted(o)/*endTint*/); two || w < .75 ? mixer('brass', c, .835, k + .05, .25, .15) : /*vanity*/besideTap('brass', c + rx + .045, .835, -.02, .3, .16)/*endVanity*/; if (!two && w >= .75) continue; }
   bottle(-W + .09, .835, k + .11); if (w >= .75) { towels(-W + .06 + .18, .3, k + .22, .34, .27, 2); towels(W - .28, .3, k + .22, .2, .2, 2); bottle(W - .11, .3, k + .2); }
   const m = reflects(o, 'arched'), R = /*vanity*/lit ? Math.min(.4, W - .15) : Math.min(.38, W - .06)/*endVanity*/, at0 = lit ? (two ? 0 : X - .04) : 0; if (m !== 'none' && !byWindow(2 * R, k)) looking(at0, 1.04, /*vanity*/2.27/*endVanity*/, k, two && m === 'square' ? W * .72 : R, m === 'arched', 'brass');
   if (lit) for (const y of [1.5, 1.78]) for (const s of two ? [-1, 1] : [1]) wallLight(two ? s * (W - .12) : Math.min(W - .085, at0 + R + .13), y, k, 'brass'); };
@@ -480,7 +482,7 @@ const vanity = (w, l, o) => { const k = -l / 2, f = l / 2, lit = w >= 1 && o.wal
 const washbasin = (w, l, o) => { const k = -l / 2, f = l / 2, W = w / 2, wide = w >= .75, top = wide ? .82 : .85, low = .4;
   pan('oak', -W, W, low, wide ? .79 : .76, k, f - .02, wide ? '' : 't'); pan('black', -W + .01, W - .01, low + .01, wide ? .79 : .76, f - .02, f - .019, 'tbnew');
   const mid = (low + (wide ? .79 : .76)) / 2; for (const [a, b] of [[low, mid - .008], [mid + .008, (wide ? .79 : .76) - .012]]) pan('oak', -W, W, a, b, f - .018, f, 'n');
-  if (wide) { pan('stone', -W, W, .79, top, k, f); for (const x of twice(w)) { bowl(x, top, .025, Math.min(.23, w * .3), Math.min(.18, l * .38), .125, 'silver'); mixer('silver', x, top, k + .05, .235, .14); } }
+  if (wide) { pan('stone', -W, W, .79, top, k, f); for (const x of twice(w)) { bowl(x, top, .025, Math.min(.23, w * .3), Math.min(.18, l * .38), .125, 'silver'/*tint*/, tinted(o)/*endTint*/); mixer('silver', x, top, k + .05, .235, .14); } }
   else { const c = .035, b = Math.min(.13, l * .28), z = (b - c) / 2, a = W - c, d = l / 2 - (b + c) / 2, e = (y, q, sq) => [y, a - q, d - q, d - q, sq, sq, z];
     skinned('china', 0, 0, [[.755, W - .006, f - .006, f - .006, 14], [.757, W - .002, f - .002, f - .002, 14], [.763, W, f, f, 14], [top - .008, W, f, f, 14], [top - .002, W - .002, f - .002, f - .002, 14], [top, W - .008, f - .008, f - .008, 14], e(top, .004, 6), e(top, 0, 6), e(top - .004, .004, 6), e(top - .014, .008, 6), e(top - .06, .018, 5), e(top - .1, .04, 4), e(top - .118, .08, 3), [top - .124, .03, .03, .03, 2, 2, z]], 56); round('china', 0, top - .124, z, .066, .004); round('silver', 0, top - .12, z, .044, .005);
     mixer('silver', 0, top, k + b * .48, .15, Math.min(.12, l * .26)); round('silver', 0, top - .03, z - d + .0135, .022, .004, { rx: PI / 2 }); }
@@ -491,7 +493,12 @@ const toilet = (w, l) => { const k = -l / 2, f = l / 2, W = w / 2, deep = Math.m
   const s = (y, d) => [y, W - d, seat - d, nose - d, 5, 2.15], flat = (a, b) => skinned('china', 0, z, [a, s(a, .012), s(a + .001, .006), s(a + .006, .001), s(b - .006, .001), s(b - .002, .005), s(b, .014), b], 48); flat(.398, .414); flat(.417, .439);
   for (const x of [-1, 1]) round('silver', x * W * .42, .42, k + deep + .02, .02, .07, { rz: PI / 2 });
   slab('china', 0, .39, .775, k + deep / 2, w * .94, deep - .012, 9, .012); slab('china', 0, .778, .803, k + deep / 2, w * .97, deep, 9, .008); round('silver', 0, .8045, k + deep / 2, .058, .005); box('black', 0, .8072, k + deep / 2, .0016, .0006, .054); };
-/*endBath*//*shower*/// a level floor with a drain, a rain head on an arm, a thermostat with a hand shower on its rail, a small shelf, and glass 2.05 high in a slim frame
+/*endBath*//*tub*/// a bathtub that stands free: an oval shell that widens to its rim, and behind it a tap that stands on the floor. As ring() in tubs.py
+const bathtub = (w, l, o) => { const back = .14, h = M(o.height || 580), z = back / 2, a = w / 2, b = (l - back) / 2, metal = { black: 'black', brass: 'brass' }[o.metal] || 'silver', e = 2.5;
+  const r = (y, f, d = 0) => [y, a * f - d, b * f - d, b * f - d, e]; skinned(/*tint*/tinted(o) || /*endTint*/'china', 0, z, [0, r(0, .74), r(.012, .765), r(h * .2, .81), r(h * .5, .88), r(h * .8, .955), r(h - .03, .992), r(h - .01, 1), r(h - .002, 1, .006), r(h, 1, .016), r(h - .003, 1, .032), r(h - .014, 1, .042), r(h * .75, .94, .044), r(h * .5, .88, .046), r(h * .3, .8, .05), r(.13, .7, .055), r(.1, .55, .055), r(.09, .3), .09], 64);
+  round(metal, 0, .092, z, .056, .006); const k = -l / 2 + .045, y = h + .3; round(metal, 0, .006, k, .09, .012); pipe(metal, [[0, .01, k], [0, y - .08, k], [0, y, k + .03], [0, y + .01, k + .1], [0, y - .01, k + .2], [0, y - .05, k + .215]], .03, 40);
+  for (const s of [-1, 1]) round(metal, s * .045, h + .12, k, .034, .05, { rz: PI / 2 }); };
+/*endTub*//*shower*/// a level floor with a drain, a rain head on an arm, a thermostat with a hand shower on its rail, a small shelf, and glass 2.05 high in a slim frame
 const showerBits = (w, l, o) => { const k = -l / 2, f = l / 2, W = w / 2, m = o.metal, x = M(o.head || 0), H = 2.05, G = o.G, d = Math.min(.4, W - Math.abs(x) - .06), far = Math.min(.45, l / 2), T = .008;
     pan('stone', -W, W, 0, .012, k, f, 'b'); bar('steel', x - d, x + d, .012, .0135, k + .06, k + .11); bar('black', x - d + .006, x + d - .006, .0135, .0138, k + .082, k + .088);
     round(m, x, 2.2, k + .006, .06, .012, { rx: PI / 2 }); pipe(m, [[x, 2.2, k], [x, 2.2, k + far * .5], [x, 2.2, k + far - .03], [x, 2.185, k + far]], .022); round(m, x, 2.165, k + far, .036, .03); round(m, x, 2.145, k + far, .25, .012); round('black', x, 2.1385, k + far, .225, .001);
@@ -516,7 +523,8 @@ const showerBits = (w, l, o) => { const k = -l / 2, f = l / 2, W = w / 2, m = o.
 /*bath*/  basin: (w, l, o) => o.design === 'vanity' ? vanity(w, l, o) : washbasin(w, l, o),
   wc: (w, l) => toilet(w, l),
 /*endBath*/
-/*shower*/  // a shower's glass and where you stand, in mm from its middle, as parts() in showers.py
+/*tub*/  tub: (w, l, o) => bathtub(w, l, o),
+/*endTub*//*shower*/  // a shower's glass and where you stand, in mm from its middle, as parts() in showers.py
   shower: (w, l, o) => { const mm = w * 1000, side = o.opening === 'left' ? -1 : 1, G = Array.isArray(o.glass) ? o.glass : [o.glass || 'front'], front = G.includes('front'), up = (a, b) => [a, b].sort((p, q) => p - q), edge = side * (mm / 2 - (mm > 800 ? 700 : mm));
     showerBits(w, l, { G, metal: { black: 'black', brass: 'brass' }[o.metal] || 'silver', hinge: side * mm / 2, ...(mm >= 1200 ? { head: -side * (mm / 2 - Math.min(500, mm * .32)), panel: front && up(-side * mm / 2, side * (mm / 2 - Math.min(700, Math.max(500, mm * .45)))) } : front && { door: up(edge, side * mm / 2), panel: mm > 800 && up(-side * mm / 2, edge) }) }); },
 /*endShower*/  counter: (w, l) => { pan('oak', -w / 2, w / 2, .08, .84, -l / 2, l / 2 - .02); pan('stone', -w / 2, w / 2, .84, .88, -l / 2, l / 2); const n = Math.max(1, Math.round(w / .5)); for (let i = 1; i < n; i++) box('black', -w / 2 + w * i / n, .46, l / 2 - .019, .006, .74, .004); },

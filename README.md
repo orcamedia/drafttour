@@ -207,6 +207,16 @@ Studio, select the basin to choose all of these.
       - {type: basin, at: [350, 150, 1450, 600], design: vanity}
       - {type: basin, at: [2300, 150, 2850, 600], mirror: arched}
 
+**A bathtub** is `type: tub`. It stands free, with a tap on the floor behind it, so `face` points away from the tap. It needs 1300 mm
+one way and 700 the other. `height` is 450 to 750 (580 without it) and `metal`, for the tap, is `chrome`, `black` or `brass`.
+
+`tint` makes a tub, or the bowls of a basin, of clear glass in that colour. A basin needs a bowl for it: 750 mm wide or more, or `design: vanity`.
+In Studio, choose the glass under **Tub made of** or **Bowl made of**.
+
+    items:
+      - {type: tub, at: [2000, 200, 3800, 1150], tint: "#b5651d", metal: brass}
+      - {type: basin, at: [350, 150, 1450, 600], design: vanity, tint: "#b5651d"}
+
 **A shower** is `type: shower`, with its back against the wall and `face` to where you step in. It has a level floor with a
 drain, a rain head, a hand shower and glass:
 
@@ -1155,7 +1165,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs and clear coloured glass. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 

@@ -1,5 +1,5 @@
 {
- "schema": 25,
+ "schema": 26,
  "known": {
   "arches": [
    "corners",
@@ -196,6 +196,7 @@
    "shower",
    "sofa",
    "table",
+   "tub",
    "wall_light",
    "wc"
   ],
@@ -562,6 +563,7 @@
    "splashback",
    "switch",
    "tall_depth",
+   "tint",
    "tone",
    "top_panel",
    "type",
@@ -898,6 +900,11 @@
    "panel",
    "pocket",
    "wall"
+  ],
+  "tub metals": [
+   "black",
+   "brass",
+   "chrome"
   ],
   "wall finish corners": [
    "bottom_left",
