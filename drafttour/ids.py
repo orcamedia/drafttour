@@ -36,7 +36,7 @@ VERSIONS = {
     23: 'more forms of pools, with steps, a ladder, a bench and a shelf in them',
     24: 'a building and its decks over water, and a thatched roof',
     25: 'the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m',
-    26: 'bathtubs, and tubs and bowls of clear coloured glass',
+    26: 'bathtubs, tubs and bowls of clear coloured glass, and a round platform at the steps of a pool',
 }
 SCHEMA = max(VERSIONS)
 NAMES = dict(walls='wall', doors='door', windows='window', partitions='partition', items='item', rooms='room', stairs='stair', fittings='fitting', lifts='lift', columns='column', hoods='hood', cladding='cladding',

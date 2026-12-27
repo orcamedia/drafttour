@@ -252,7 +252,7 @@ function setupOutside(){
   function fields(){                                               // the settings of what is chosen
     const q=tool?null:thing(), kind=q&&chosen.kind, show=(id,yes)=>{$(id+'Row').hidden=!yes;};
     $('ouChosen').hidden=!q;
-    show('ouType',['area','plant','light','dormer'].includes(kind));show('ouLit',kind==='pool'&&!q.floor);show('ouFloor',kind==='pool');show('ouLong',kind==='window');show('ouForm',kind==='pool'&&!!q.at);show('ouTurned',kind==='steps');show('ouWaist',kind==='pool'&&q.form==='kidney');show('ouCorner',kind==='pool'&&!!q.at&&['l_shape','freeform'].includes(q.form));for(const id of ['ouSetUp','ouSteps','ouBench','ouShelf']) show(id,kind==='pool');for(const id of ['ouStepsForm','ouStepsAlong']) show(id,kind==='pool'&&!!q.steps);for(const id of ['ouShelfWide','ouShelfDeep']) show(id,kind==='pool'&&!!q.shelf);for(const side of ['up','down','left','right']) show('ouSpill-'+side,kind==='pool'&&!!q.at&&!q.form);show('ouSpill-all',kind==='pool'&&(!q.at||!!q.form));show('ouStepsWide',kind==='pool'&&!!q.steps&&q.steps.form!=='ladder');show('ouName',kind==='area'||kind==='plant'||kind==='pool'&&!q.floor);
+    show('ouType',['area','plant','light','dormer'].includes(kind));show('ouLit',kind==='pool'&&!q.floor);show('ouFloor',kind==='pool');show('ouLong',kind==='window');show('ouForm',kind==='pool'&&!!q.at);show('ouTurned',kind==='steps');show('ouWaist',kind==='pool'&&q.form==='kidney');show('ouCorner',kind==='pool'&&!!q.at&&['l_shape','freeform'].includes(q.form));for(const id of ['ouSetUp','ouSteps','ouBench','ouShelf']) show(id,kind==='pool');for(const id of ['ouStepsForm','ouStepsAlong']) show(id,kind==='pool'&&!!q.steps);show('ouStepsFlat',kind==='pool'&&q.steps?.form==='curved');for(const id of ['ouShelfWide','ouShelfDeep']) show(id,kind==='pool'&&!!q.shelf);for(const side of ['up','down','left','right']) show('ouSpill-'+side,kind==='pool'&&!!q.at&&POOL_SIDED.includes(q.form||'rectangle'));show('ouSpill-all',kind==='pool'&&(!q.at||!!q.form));show('ouStepsWide',kind==='pool'&&!!q.steps&&q.steps.form!=='ladder');show('ouName',kind==='area'||kind==='plant'||kind==='pool'&&!q.floor);
     show('ouUp',kind==='steps');show('ouLevel',kind==='area');show('ouStone',kind==='low'||kind==='steps'||kind==='area'&&!!q.level&&!wet());show('ouSide',kind==='pool'&&!q.floor&&wet());show('ouDepth',kind==='pool');show('ouShallow',kind==='pool');show('ouHigh',['plant','light','dormer','low'].includes(kind));show('ouWide',['gate','dormer','window'].includes(kind));
     const bed=kind==='area'&&q.type==='flowerbed';show('ouBedPlant',bed);show('ouSpacing',bed);
     if(!q) return;
@@ -261,7 +261,7 @@ function setupOutside(){
     $('ouTurned').value=q.form==='curved'?'curved':'straight';$('ouUp').value=q.up||'up';set('ouLevel',q.level??'');$('ouStone').value=(kind==='area'?q.wall_color:q.color)||(kind==='steps'?wet()?'#a67c52':'#c9c2b4':rules.stone);$('ouSide').value=q.wall_color||'#8f6b48';
     $('ouFloor').value=q.floor||'';$('ouLit').checked=!!q.light;
     if(kind==='pool'){
-      set('ouCorner',q.corner||'down_right');set('ouSteps',q.steps?.side||'');set('ouStepsForm',q.steps?.form||'straight');set('ouStepsAlong',q.steps?.along??50);set('ouStepsWide',q.steps?.width??'');set('ouBench',q.bench||'');set('ouShelf',q.shelf||'');set('ouShelfWide',q.shelf_width??1800);set('ouShelfDeep',q.shelf_depth??250);for(const side of ['up','down','left','right','all']) $('ouSpill-'+side).checked=q.overflow==='all'||!!q.overflow?.includes(side);
+      set('ouCorner',q.corner||'down_right');set('ouSteps',q.steps?.side||'');set('ouStepsForm',q.steps?.form||'straight');set('ouStepsAlong',q.steps?.along??50);$('ouStepsFlat').checked=!!q.steps?.platform;set('ouStepsWide',q.steps?.width??'');set('ouBench',q.bench||'');set('ouShelf',q.shelf||'');set('ouShelfWide',q.shelf_width??1800);set('ouShelfDeep',q.shelf_depth??250);for(const side of ['up','down','left','right','all']) $('ouSpill-'+side).checked=q.overflow==='all'||!!q.overflow?.includes(side);
       $('ouStepsWide').placeholder=q.steps?.form&&q.steps.form!=='straight'?'1200':'As wide as fits';$('ouSetUp').value='';
     }
     set('ouForm',q.form||'rectangle');set('ouWaist',q.waist||'up');set('ouName',q.name||'');$('ouName').placeholder=kind==='pool'?outsideName(o,chosen.i):kind==='plant'?'Optional: for the garden schedule':'Optional: a stop of the tour';
@@ -332,11 +332,12 @@ function setupOutside(){
     if(q.shallow>=poolDepth(q)) delete q.shallow;
   });
   $('ouTurned').onchange=change(()=>{const q=thing();if(q){if($('ouTurned').value==='straight') delete q.form;else q.form=$('ouTurned').value;}});
-  $('ouForm').onchange=change(()=>{const q=thing();if(q){delete q.waist;delete q.corner;if(q.overflow&&$('ouForm').value!=='rectangle') q.overflow='all';if($('ouForm').value==='rectangle') delete q.form;else q.form=$('ouForm').value;}});
+  $('ouForm').onchange=change(()=>{const q=thing();if(q){delete q.waist;delete q.corner;if(q.overflow&&!POOL_SIDED.includes($('ouForm').value)) q.overflow='all';if($('ouForm').value==='rectangle') delete q.form;else q.form=$('ouForm').value;}});
   $('ouSetUp').onchange=change(()=>{const q=thing(), type=$('ouSetUp').value;if(q&&type) setPoolType(q,type);});
   $('ouCorner').onchange=change(()=>{const q=thing();if(q){if($('ouCorner').value==='down_right') delete q.corner;else q.corner=$('ouCorner').value;}});
   $('ouSteps').onchange=change(()=>{const q=thing(), side=$('ouSteps').value;if(q){if(side) q.steps={...q.steps,side};else delete q.steps;}});
-  $('ouStepsForm').onchange=change(()=>{const q=thing(), form=$('ouStepsForm').value;if(q?.steps){delete q.steps.width;if(form==='straight') delete q.steps.form;else q.steps.form=form;}});
+  $('ouStepsForm').onchange=change(()=>{const q=thing(), form=$('ouStepsForm').value;if(q?.steps){delete q.steps.width;if(form!=='curved') delete q.steps.platform;if(form==='straight') delete q.steps.form;else q.steps.form=form;}});
+  $('ouStepsFlat').onchange=change(()=>{const s=thing()?.steps;if(s){if($('ouStepsFlat').checked) s.platform=true;else delete s.platform;}});
   number('ouStepsAlong',v=>{const s=thing()?.steps;if(s){if(v===50) delete s.along;else s.along=v;}});
   $('ouStepsWide').onchange=()=>{                                   // empty: as wide as it usually is
     const s=thing()?.steps, el=$('ouStepsWide'), v=el.valueAsNumber, [low,high]=LIMITS.ouStepsWide;

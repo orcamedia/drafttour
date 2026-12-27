@@ -213,9 +213,9 @@ function roofLet(q,kind,i,top,thick){                               // as throug
   return {kind,i,hole:[],pieces,open:false,thick,lid:90,front:cheek,spot:put(0,cheek),across:p=>-b*(p[0]-x)+a*(p[1]-d),into:p=>-a*(p[0]-x)-b*(p[1]-d),half:q.width/2-180,sill:top+q.z+160,head:top+q.z+q.height-120};
 }
 function poolShape(p){                                              // the basin, as pool() in outside.py
-  const ring=poolRing(p), depth=poolDepth(p), shallow=p.shallow??depth, [h,x,d]=poolFloor(p), {treads,ladder}=poolInside(p);
+  const ring=poolRing(p), depth=poolDepth(p), shallow=p.shallow??depth, [h,x,d]=poolFloor(p), {treads,ladder,disc}=poolInside(p);
   const wide=poolEdge(p), water=[[leftTurning(ring)]], grow=by=>growRegion(water,by,!POOL_SHARP.includes(p.form||'rectangle')), rim=wide?grow(wide):water, over=p.overflow&&poolSpill(p,water,grow);
-  return {water,rim,data:{water:regionRound(water),plane:[+h.toFixed(2),+x.toFixed(7),+d.toFixed(7)],depth:[shallow,depth],color:p.color||'#4fb6c9',...(p.light&&{lit:true}),edge:wide?regionRound(cutRegion(rim,[water,...(over||[])])):[],...(over&&{fall:POOL_FALL,over:over.map(regionRound)}),
+  return {water,rim,data:{water:regionRound(water),plane:[+h.toFixed(2),+x.toFixed(7),+d.toFixed(7)],depth:[shallow,depth],color:p.color||'#4fb6c9',...(p.light&&{lit:true}),edge:wide||disc?regionRound(cutRegion(disc?joinRegions([rim,disc]):rim,[water,...(over||[])])):[],...(over&&{fall:POOL_FALL,over:over.map(regionRound)}),
     ...(treads.length&&{treads:treads.map(t=>({z:tenth(t.z),polys:regionRound(t.shape)}))}),...(ladder&&{ladder})}};
 }
 // The beach along one side of the plot, as shore() in outside.py. fall: how far a point lies under the ground of the garden, as a height

@@ -454,6 +454,7 @@ class Outside(unittest.TestCase):
         entries = [dict(steps=dict(side=side, form=form, along=along)) for side in outside.SIDES for form in pools.ENTRIES for along in (0, 50, 80)] + [dict(steps=dict(side='left', width=1500, along=100), shelf='left'), dict(bench='right', steps=dict(side='left')),
                    dict(bench='all'), dict(shelf='up', steps=dict(side='up', form='curved')), dict(shelf='down', bench='up'), dict(steps=dict(side='up', form='ladder'), bench='up'), dict(shallow=0), dict(shallow=300, steps=dict(side='left')), dict(overflow='all', edge=500),
                    dict(shelf='left', shelf_width=3000, shelf_depth=900, steps=dict(side='left'), depth=1600), dict(shelf='up', shelf_width=1000, shelf_depth=850, steps=dict(side='up')), dict(shelf='left', shelf_width=2400, shelf_depth=200, steps=dict(side='left', form='square', along=0))]
+        made += [dict(at=[100, 200, 9100, 5200], form='rounded', overflow=over) for over in (['right'], ['down', 'left'], ['up', 'down'])] + [dict(at=[100, 200, 9100, 5200], steps=dict(side=side, form='curved', platform=True, along=30), depth=1400) for side in ('up', 'left', 'right', 'down')] + [dict(at=[100, 200, 9100, 5200], form='rounded', edge=0, steps=dict(side='left', form='curved', width=1600, platform=True))]
         made += [dict(at=[100, 200, 9100, 5200], overflow=over) for over in (['down'], ['down', 'right'], ['up', 'left', 'down'], ['left', 'right'])]
         made += [p | e for p in made for e in entries]
         rules = json.dumps(dict(forms=pools.FORMS)); part = lambda name: (ROOT / 'drafttour/editor' / name).read_text(encoding='utf-8')
@@ -498,6 +499,11 @@ class Outside(unittest.TestCase):
             m = model.parse(raw, SAMPLE); made = next(i for i in m.floors[0].items if i.type == 'table').opts['above_floor']
             if k == 'dry': dry = made
         self.assertEqual(dry - made, 200)
+        round_ = one(form='rounded', overflow=['right']); rim, channel = map(outside_shapes.shapes, round_['over']); bend = pools.bend(at)      # the pebbles go around the two corners of that side, and no further
+        self.assertAlmostEqual(channel.bounds[0], at[2] - bend, delta=1); self.assertAlmostEqual(channel.bounds[2], at[2] + 480, delta=1); self.assertEqual(len(getattr(channel, 'geoms', [channel])), 1); self.assertGreater(channel.area, 240 * (at[3] - at[1]))
+        flat = one(steps=dict(side='left', form='curved', width=1400, platform=True)); top = outside_shapes.shapes(flat['treads'][0]['polys']); self.assertEqual(flat['treads'][0]['z'], 0); self.assertAlmostEqual(top.area / (math.pi * 700**2 / 2), 1, delta=.01)
+        self.assertAlmostEqual(outside_shapes.shapes(flat['edge']).bounds[0], at[0] - 700, delta=1)      # the other half lies on the ground
+        for said, steps, more in (('platform is true or false', dict(side='left', platform=True), {}), ('platform is true or false', dict(side='left', form='curved', platform=1), {}), ('without a shelf', dict(side='left', form='curved', platform=True), dict(shelf='left'))): self.wrong(said, pools=[dict(at=at, steps=steps, **more)])
         self.wrong('go with shelf', pools=[dict(at=at, shelf_depth=300)]); self.wrong('single sides of a rectangle', pools=[dict(at=at, form='oval', overflow=['up'])]); self.wrong('overflow must be', pools=[dict(at=at, overflow='up')])
         self.wrong('Make the shelf longer', pools=[dict(at=at, shelf='left', shelf_width=700, shelf_depth=900, steps=dict(side='left'))])
         self.wrong('the steps need', pools=[dict(at=[8000, 12000, 9500, 15000], steps=dict(side='left'))])

@@ -20,7 +20,7 @@ from .ceilings import flat, under
 KEYS = dict(
     outside='name roof walls plot ground ground_color water_below water_depth shore drop areas steps low_walls pools fence plants planting lights',
     roof='type cover eaves pitch overhang overhang_ends floor thickness ridge rise parapet color underside dormers windows', dormer='at width height type id', skylight='at width length id',
-    area='type at shape name color level wall_color plant spacing id', steps='at up form color id', low_wall='at shape height color id', pool='at shape form waist corner depth shallow deep steps bench shelf shelf_width shelf_depth overflow edge name color wall_color floor light id', pool_steps='side form along width',
+    area='type at shape name color level wall_color plant spacing id', steps='at up form color id', low_wall='at shape height color id', pool='at shape form waist corner depth shallow deep steps bench shelf shelf_width shelf_depth overflow edge name color wall_color floor light id', pool_steps='side form along width platform',
     fence='type height color gates plant spacing', gate='at width id', plant='type at height name id', light='type at height id', walls='kind color scale rotation image', shore='side beach below depth color')
 COVERS = {'tiles': 'Tiles', 'thatch': 'Thatch'}               # what lies on a sloped roof
 ROOFS = {'flat': 'Flat', 'gable': 'Gable', 'hip': 'Hip', 'shed': 'One slope', 'none': 'No roof'}
@@ -381,9 +381,9 @@ def pool(o, shape):
     k = (depth - shallow) / (max(reach) - min(reach))
     plane = (-shallow + k * min(reach), -k * x, -k * d)
     edge = pools.edge(o); rim, channel = pools.spill(o, shape, lambda by: stone(o, shape, by)) if o.get('overflow') else (Polygon(), Polygon())
-    treads, ladder = pools.inside(o, shape, plane)
+    treads, ladder, disc = pools.inside(o, shape, plane); disc = disc or Polygon()
     return dict(water=rings(shape), plane=[round(plane[0], 2), round(plane[1], 7), round(plane[2], 7)], depth=[shallow, depth], color=o.get('color', '#4fb6c9'), **({'lit': True} if o.get('light') else {}),
-                edge=rings(stone(o, shape).difference(unary_union([shape, rim, channel]))) if edge else [], **({'fall': pools.FALL, 'over': [rings(rim), rings(channel)]} if o.get('overflow') else {}),
+                edge=rings((stone(o, shape) if edge else shape).union(disc).difference(unary_union([shape, rim, channel]))) if edge or disc.area else [], **({'fall': pools.FALL, 'over': [rings(rim), rings(channel)]} if o.get('overflow') else {}),
                 **({'treads': [dict(z=round(z, 1), polys=rings(g)) for z, g in treads]} if treads else {}), **({'ladder': ladder} if ladder else {}))
 
 
@@ -568,12 +568,13 @@ def read(o, m):
         if {'shelf_width', 'shelf_depth'} & set(q) and 'shelf' not in q: bad.append(f'{w}: shelf_width and shelf_depth go with shelf'); continue
         if (over := q.get('overflow')) is not None:
             if over != 'all' and not (isinstance(over, list) and over and all(isinstance(k, str) and k in SIDES for k in over)): bad.append(f'{w}: overflow must be all, or a list of {", ".join(SIDES)}'); continue
-            if over != 'all' and ('shape' in q or q.get('form', 'rectangle') != 'rectangle'): bad.append(f'{w}: the water runs over single sides of a rectangle only. Use overflow: all'); continue
+            if over != 'all' and ('shape' in q or q.get('form', 'rectangle') not in pools.SIDED): bad.append(f'{w}: the water runs over single sides of a rectangle only, also one with rounded corners. Use overflow: all'); continue
             if q.get('edge', 600) < 300: bad.append(f'{w}: overflow needs an edge of 300 mm or more'); continue
         if (s := q.get('steps')) is not None:
             if not known(s, 'pool_steps', f'{w}, steps', dict(along=(0, 100), width=LIMITS['pool_steps']), dict(side=SIDES, form=pools.ENTRIES)): continue
             if 'side' not in s: bad.append(f'{w}, steps: "side" is missing. Available: {", ".join(SIDES)}'); continue
             if 'width' in s and s.get('form') == 'ladder': bad.append(f'{w}, steps: a ladder has no width'); continue
+            if 'platform' in s and (type(s['platform']) is not bool or s['platform'] and s.get('form') != 'curved'): bad.append(f'{w}, steps: platform is true or false, for form: curved'); continue
         if 'shape' in q and 'form' in q: bad.append(f'{w}: form goes with at. A shape has a form of its own'); continue
         if q.get('shallow', 0) > q.get('depth', 1500): bad.append(f'{w}: shallow is deeper than depth'); continue
         g = place(q, w, q.get('form'))

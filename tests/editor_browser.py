@@ -346,6 +346,7 @@ class EditorBrowser(unittest.TestCase):
             page.select_option('#ouSetUp', 'family'); self.assertEqual((page.input_value('#ouSteps'), page.input_value('#ouShallow')), ('left', '1000'))
             page.select_option('#ouSteps', 'up'); page.select_option('#ouStepsForm', 'curved'); page.fill('#ouStepsAlong', '75'); page.press('#ouStepsAlong', 'Tab'); page.fill('#ouStepsWide', '1500'); page.press('#ouStepsWide', 'Tab')
             page.fill('#ouStepsAlong', '140'); expect(wrong).to_contain_text('from 0 to 100 percent'); page.fill('#ouStepsAlong', '75'); page.press('#ouStepsAlong', 'Tab')
+            page.check('#ouStepsFlat'); expect(wrong).to_have_text(''); page.uncheck('#ouStepsFlat')
             page.check('#ouSpill-all'); self.assertTrue(page.is_hidden('#ouSpill-up')); self.assertEqual(page.evaluate("document.querySelectorAll('#ouBoard path').length>0"), True); page.uncheck('#ouSpill-all')
             page.select_option('#ouBench', 'right'); page.fill('#ouShallow', '100'); page.press('#ouShallow', 'Tab'); page.fill('#ouDepth', '300'); page.press('#ouDepth', 'Tab'); expect(wrong).to_contain_text('too shallow for a bench'); self.assertTrue(page.is_disabled('#ouSave'))
             page.click('#ouUndo'); page.click('#ouUndo'); expect(wrong).to_have_text('')
