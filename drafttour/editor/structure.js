@@ -8,6 +8,7 @@ const columnSize=c=>c.length===3?[...c,c[2]]:c.slice();          // a size alone
 const floorColumns=()=>(plan.columns||[]).map(columnSize);
 const floorSurrounds=()=>(plan.hoods||[]).map(o=>({at:o.at,sill:o.sill??250,head:o.head??2400}));
 const columnBox=c=>{const [x,y,w,l]=columnSize(c);return [x-w/2,y-l/2,x+w/2,y+l/2];};
+const boxOf=v=>Array.isArray(v)?v:v.at;                          // a list has a method at, so ask what it is first
 const structKeys={column:'columns',surround:'hoods',cladding:'cladding',level:'levels',steps:'level_steps'};
 const structList=kind=>kind==='level'?plan.levels:kind==='steps'?plan.level_steps:kind==='column'?plan.columns:kind==='surround'?plan.hoods:kind==='cladding'?plan.cladding:plan.context?.[kind];
 const structEntries=()=>Object.keys(structTools).flatMap(kind=>(structList(kind)||[]).map((value,i)=>({
@@ -17,7 +18,7 @@ function structSize(kind,v){
   if(kind==='level'&&v.shape) return ' · '+levelText(v.level);
   if(kind==='lines') return ' · '+Math.round(gapTo(v.slice(0,2),v.slice(2)))+' mm';
   if(kind==='arcs') return ' · radius '+Math.round(v[2])+' mm';
-  const [a,b,c,d]=kind==='column'?columnBox(v):v.at||v;
+  const [a,b,c,d]=kind==='column'?columnBox(v):boxOf(v);
   return (kind==='level'?' · '+levelText(v.level):'')+' · '+Math.round(c-a)+' × '+Math.round(d-b)+' mm';
 }
 function putStruct(kind,i,value){                                 // the list is made when it is the first
@@ -71,7 +72,7 @@ function setStruct(o,value){
   if(o.kind==='column') columnLast=columnSize(value).slice(2);
   return true;
 }
-const structBox=o=>o.kind==='column'?columnBox(o.value):o.value.at||o.value;
+const structBox=o=>o.kind==='column'?columnBox(o.value):boxOf(o.value);
 const structRing=o=>o.kind==='cladding'?o.value:o.kind==='level'?o.value.shape:null;     // with corners of its own
 function withBox(o,[a,b,c,d]){
   const box=[a,b,c,d].map(tenth);
@@ -288,7 +289,7 @@ function structOverlay(px){
   }).join('');
 }
 function fitStruct(){                                             // so that what lies around the building is in the picture
-  const points=structEntries().flatMap(({kind,value:v})=>kind==='cladding'?v:v.shape?v.shape:kind==='arcs'?[[v[0]-v[2],v[1]-v[2]],[v[0]+v[2],v[1]+v[2]]]:(q=>[q.slice(0,2),q.slice(2)])(kind==='column'?columnBox(v):v.at||v));
+  const points=structEntries().flatMap(({kind,value:v})=>kind==='cladding'?v:v.shape?v.shape:kind==='arcs'?[[v[0]-v[2],v[1]-v[2]],[v[0]+v[2],v[1]+v[2]]]:(q=>[q.slice(0,2),q.slice(2)])(kind==='column'?columnBox(v):boxOf(v)));
   dimPadding=Math.min(span*1.5,Math.max(span*.12,...points.map(([x,y])=>span*.06+Math.max(-x,-y,x-X,y-Y))));
 }
 function setupStructure(){

@@ -847,6 +847,7 @@ class EditorBrowser(unittest.TestCase):
             near(page.evaluate('plan.context.lines[0]'), [-500, 1000, -500, 3000])
             page.click('#st-tool-rects'); tap(X + 600, 2000); tap(X + 200, 1000)      # from any corner
             near(page.evaluate('plan.context.rects[0]'), [X + 200, 1000, X + 600, 2000])
+            self.assertRegex(page.evaluate("structEntries().find(o=>o.kind==='rects').name"), r'· \d+ × \d+ mm$')
             page.click('#st-tool-arcs'); tap(-500, 4000); tap(-500, 3600); tap(-100, 4000)
             arc = page.evaluate('plan.context.arcs[0]')
             near(arc, [-500, 4000, 400, 0, 90])
