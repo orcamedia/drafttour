@@ -151,7 +151,7 @@ const SITE = OUT && (() => { const yard = new T.Group(), roof = new T.Group(), f
   const land = new T.Shape().absarc((OUT.bounds[0] + OUT.bounds[2]) / 2000, -(OUT.bounds[1] + OUT.bounds[3]) / 2000, 400, 0, 2 * Math.PI); for (const p of OUT.pools) if (p.y === undefined) for (const [ring] of p.water) land.holes.push(new T.Path(ring.map(q => new T.Vector2(q[0] / 1000, -q[1] / 1000)))); // open where a pool goes down through it, or the ground does
   { const pits = (OUT.pits || []).flatMap(q => q.hi === 0 ? q.polys : []); for (const [ring] of pits) { land.holes = land.holes.filter(h => !withinRing(ring, h.getPoint(0).x * 1000, -h.getPoint(0).y * 1000)); land.holes.push(new T.Path(ring.map(q => new T.Vector2(q[0] / 1000, -q[1] / 1000)))); } }
   const far = new T.Mesh(new T.ShapeGeometry(land, 64).rotateX(-Math.PI / 2).translate(0, G0 - .26, 0), new T.MeshBasicMaterial({ color: 0xa9bd8c })); yard.add(far); flat.push([far.material, far.material.color.clone()]); // the land beyond the plot, which fades into the sky
-  yard.visible = roof.visible = false; scene.add(yard, roof); return { yard, roof, outer, fogged: false, flow: dt => { if (!kept.ripples) return; drift += dt; kept.ripples.offset.set(drift * .03, drift * .02); kept.shimmer?.offset.set(Math.sin(drift * .5) * .05, drift * .015); }, light: () => { for (const m of glows) { m.emissiveIntensity = lighting.night ? m.userData.lit ? .4 : 0 : .3; m.emissive.set(lighting.night ? '#58c4d6' : '#ffffff'); }
+  yard.visible = roof.visible = false; scene.add(yard, roof); return { yard, roof, outer, flow: dt => { if (!kept.ripples) return; drift += dt; kept.ripples.offset.set(drift * .03, drift * .02); kept.shimmer?.offset.set(Math.sin(drift * .5) * .05, drift * .015); }, light: () => { for (const m of glows) { m.emissiveIntensity = lighting.night ? m.userData.lit ? .4 : 0 : .3; m.emissive.set(lighting.night ? '#58c4d6' : '#ffffff'); }
     for (const [m, c] of bulbs) m.color.copy(c).multiplyScalar(lighting.night ? 2.4 : .8);
     for (const [m, map] of laid) if (!BAKED) m.lightMapIntensity = lighting.night ? 3.2 : 0; else if (!!m.lightMap !== !!lighting.night) { m.lightMap = lighting.night ? map : null; m.lightMapIntensity = Math.PI; m.needsUpdate = true; }
     if (kept.shine) kept.shine.envMapIntensity = lighting.night ? .05 : .8; for (const [m, c] of flat) m.color.copy(c).multiplyScalar(!lighting.night || m.lightMap ? 1 : m.userData.lit ? .8 : .09); } }; })();
@@ -287,7 +287,7 @@ const apply = () => { const w = mode === 'walk', ln = line && mode === 'plan'; d
   daylight?.reach(OUT && (out || yard) ? [...OB, HIGH] : null); if (OUT) SITE.light();
   daylight?.update(PLAN.sun,lighting,w,liveFittings(F.SC.lights,sty),F.y);
   rend.toneMappingExposure = w ? glowHere() : lighting.exposure * (BAKED ? 1.2 : 1);
-  scene.background = w || out ? daylightSky(T,lighting) : null; if (OUT) { scene.fog = w || out ? new T.Fog(scene.background, Math.max(45, OS * 1.4), Math.max(170, OS * 4)) : null; if (SITE.fogged !== !!scene.fog) { SITE.fogged = !!scene.fog; scene.traverse(m => { if (m.material) for (const q of [m.material].flat()) q.needsUpdate = true; }); } }
+  scene.background = w || out ? daylightSky(T,lighting) : null; if (OUT) { const f = scene.fog ||= new T.Fog(0xffffff); if (w || out) f.color.copy(scene.background); f.near = w || out ? Math.max(45, OS * 1.4) : 1e5; f.far = w || out ? Math.max(170, OS * 4) : 2e5; } // always the same one: another, or none, and every material has to be prepared again
   redraw(true);
 };
 const card = r => { sel = r; $('go').textContent = r?.out ? 'Walk here' : 'Walk into this room'; $('card').hidden = !r; $('room').value = r ? ROOMS.indexOf(r) : ''; if (r) { const z = r.size || r.box.map(v => [v, false]), t = r.size ? '' : 'Irregular shape, up to '; $('cn').textContent = r.name; $('cm').textContent = t + z.map(([v, g]) => (g ? '' : '~') + v).join(' × ') + ' mm'; $('cf').textContent = z.map(([v, g]) => (g ? '' : '~') + ft(v)).join(' × '); $('ca').textContent = `About ${r.area.toFixed(1)} sq m / ${Math.round(r.area * 10.7639)} sq ft`; } redraw(); };
@@ -348,7 +348,8 @@ if (!BAKED || BOTH) {
       reflections.refresh(); DOORS.light();
     }
     lighting = previewLighting(PLAN.lighting, night);
-    scene.environmentIntensity = night ? .16 : 1;
+    // WebGPURenderer looks at a material only when something of the material itself changed, and not when the surroundings did: so change each one a little
+    scene.environmentIntensity = night ? .16 : 1; const all = new Set(); scene.traverse(m => { for (const q of [m.material].flat()) if (q?.envMapIntensity !== undefined) all.add(q); }); for (const q of all) q.envMapIntensity += (night ? 1 : -1) * 1e-5;
     setLampSurface(lampSurface, lighting.lamps); setLampSurface(wallLamp, lighting.lamps);
     for (const m of lampShades) setLampShade(m, lighting.lamps);
     for (const m of haloLight) setHalo(m, lighting.lamps); for (const m of lampLit) m.lightMapIntensity = lighting.night ? 3.2 : 0;
@@ -429,7 +430,9 @@ const step = dt => { if (goal) { goal.t = Math.min(1, goal.t + dt / .9); const e
 const finished = async () => { const card = rend.backend?.device, gl = card ? null : rend.backend?.gl || rend.getContext(); if (card) await card.queue.onSubmittedWorkDone(); else gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); };
 const quality = setupQuality({ rend, daylight, select: $('quality'), redraw, most: Math.min(4096, textureLimit(rend)), finished });
 // The trial shows the garden when there is one, as that is the most to draw. Nobody sees it. Who chose a view in the meantime keeps it
-const tryOut = async () => { const from = [mode, V], own = OUT && fit(OUTV); if (own) { mode = 'out'; V = own; apply(); } cv.style.visibility = 'hidden'; await quality.trial(() => draw()); cv.style.visibility = ''; if (own && mode === 'out' && V === own) [mode, V] = from; apply(); };
+const tryOut = async () => { const from = [mode, V], own = OUT && fit(OUTV), at = [me.x, me.d]; cv.style.visibility = 'hidden';
+  mode = 'walk'; apply(); draw(); unculled(() => mirrors.warm(() => rend.render(scene, cam))); if (OUT) { [me.x, me.d] = OUT.places[0]?.spot || [X / 2, Y + 1500]; apply(); draw(); [me.x, me.d] = at; } mode = from[0]; apply();
+  if (own) { mode = 'out'; V = own; apply(); } await quality.trial(() => draw()); cv.style.visibility = ''; if (own && mode === 'out' && V === own) [mode, V] = from; apply(); };
 // the room that shiny things reflect (reflections.js), seen from a place to stand near its middle, so not from inside a cabinet
 const around = r => { if (!r || r.out) return null; const key = F.i + '|' + ROOMS.indexOf(r) + ($('tSty').checked ? '' : '|bare'); if (r.around?.id === key) return r.around;
   const walls = roomWalls(r), xs = walls.flatMap(w => [w[0], w[2]]), zs = walls.flatMap(w => [w[1], w[3]]), [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)], v = (x, y, z) => new T.Vector3(M(x), F.y + y, M(z));
@@ -441,7 +444,11 @@ const around = r => { if (!r || r.out) return null; const key = F.i + '|' + ROOM
   const all = own.reduce((n, q) => n + q.size, 0), big = own.filter(q => q.size > all * .15), over = ({ plane: [a, b, c] }, [x, z]) => a + b * x + c * z, lowest = p => Math.min(...big.map(q => over(q, p)));
   const slopes = big.some(q => q.plane[1] || q.plane[2]) && big.every(q => q.ring.every(p => over(q, p) < lowest(p) + 5)) ? big : [], top = M(own.length ? Math.max(...own.flatMap(q => q.ring.map(p => over(q, p)))) : F.P.ceil), here = slopes.length ? M(lowest(best)) : top;
   return r.around = { id: key, low: v(x0, 0, z0), high: v(x1, top, z1), eye: v(best[0], Math.min(1.5, here * .6), best[1]), walls: walls.map(w => w.map(M)), slopes: slopes.map(({ plane: [a, b, c] }) => [F.y + M(a), b, c]) }; };
-const draw = () => { follow = false; aim(); const own = mode === 'walk'; if (reflections.draw(own, own && around(roomAt(me.x, me.d)), () => { mirrors.rest(); person.show(false); })) follow = true; person.show(own || ok(me.x, me.d)); mirrors.draw(own, quality.state().mode === 'fast'); if (own && person.near()) person.show(false); rend.render(scene, cam); if (follow) dirty = true; };
+// What is drawn for the first time has to be prepared, which takes long enough to be felt. So the first picture of each view draws all there is in it, also
+// what lies out of sight: then nothing is left to prepare while someone turns or walks. tryOut does so for the views of the tour while it loads
+const prepared = new Set(), prepare = show => { const key = [mode, yard, F.i, !!lighting.night, lighting.lamps > 0, $('tSty').checked, $('tLow').checked].join(); if (prepared.has(key)) return show(); prepared.add(key); unculled(show); };
+const unculled = show => { const all = []; scene.traverse(m => { if (m.frustumCulled && (m.isMesh || m.isLine || m.isPoints)) { m.frustumCulled = false; all.push(m); } }); try { show(); } finally { for (const m of all) m.frustumCulled = true; } };
+const draw = () => { follow = false; aim(); const own = mode === 'walk'; if (reflections.draw(own, own && around(roomAt(me.x, me.d)), () => { mirrors.rest(); person.show(false); })) follow = true; person.show(own || ok(me.x, me.d)); mirrors.draw(own, quality.state().mode === 'fast'); if (own && person.near()) person.show(false); prepare(() => rend.render(scene, cam)); if (follow) dirty = true; };
 let last = 0; const frame = t => { const dt = Math.min(.05, (t - last) / 1000); last = t; if (rend.xr.isPresenting) { mirrors.rest(); person.show(false); requestAnimationFrame(frame); return; } step(dt); movePerson(dt); if (!dead && quality.frame(t, dirty)) { dirty = false; if (!still) SITE?.flow(dt); draw(); overlay(); } requestAnimationFrame(frame); };
 $('mOut').hidden = !OUT; me.yaw = face(...PLAN.start.look); if (!FL.some(f => f.P.items.some(i => i.added))) $('tSty').parentElement.hidden = true; if (!FL.some(f => f.P.dims.length)) $('tDim').parentElement.hidden = true;
 // ---------- virtual reality (vr.js)
