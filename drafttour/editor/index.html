@@ -1251,6 +1251,7 @@ main #rail button{width:100%}
 <label id="ouLitRow" class="check"><input id="ouLit" type="checkbox"> Lit at night</label>
 <label id="ouUpRow">Lead up to the<select id="ouUp"><option value="up">Top</option><option value="down">Bottom</option><option value="left">Left</option><option value="right">Right</option></select></label>
 <label id="ouLevelRow">Level, − is sunken (mm)<input id="ouLevel" data-name="The level of the ground" type="number" data-mm step="50" placeholder="0"></label>
+<label id="ouLowFinishRow">Finish<select id="ouLowFinish"><option value="stone">Stone</option><option value="boards">Boards</option></select></label>
 <label id="ouBloomRow">Colour of the flowers<input id="ouBloom" type="color"></label>
 <label id="ouStoneRow">Stone<input id="ouStone" type="color"></label>
 <label id="ouNameRow">Name<input id="ouName" maxlength="60"></label>
@@ -1304,6 +1305,8 @@ main #rail button{width:100%}
 <label id="ouRidgeRow">Ridge<select id="ouRidge"><option value="">Along the longer side</option><option value="across">Left to right</option><option value="down">Top to bottom</option></select></label>
 <label id="ouEnd1Row">Past the left or top wall (mm)<input id="ouEnd1" data-name="How far the roof goes past that wall" type="number" data-mm step="100"></label>
 <label id="ouEnd2Row">Past the right or bottom wall (mm)<input id="ouEnd2" data-name="How far the roof goes past that wall" type="number" data-mm step="100"></label>
+<label id="ouTip1Row" title="Further than the roof itself, and the gable comes to a point">Ridge past the left or top wall (mm)<input id="ouTip1" data-name="How far the ridge goes past that wall" type="number" data-mm step="100"></label>
+<label id="ouTip2Row" title="Further than the roof itself, and the gable comes to a point">Ridge past the right or bottom wall (mm)<input id="ouTip2" data-name="How far the ridge goes past that wall" type="number" data-mm step="100"></label>
 <label id="ouRiseRow">High side<select id="ouRise"><option value="right">Right</option><option value="left">Left</option><option value="up">Top</option><option value="down">Bottom</option></select></label>
 <label id="ouRoofColourRow">Colour<input id="ouRoofColour" type="color"></label>
 </div>

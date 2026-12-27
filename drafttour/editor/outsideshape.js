@@ -157,10 +157,19 @@ const roofGiven=given=>typeof given==='string'?{type:given}:given||{};
 // Which floor of n the roof lies over, from 0, as roofed() in outside.py
 const roofLevel=(o,n)=>{const k=o?.roof?.floor;return Number.isInteger(k)&&k>=1&&k<=n?k-1:n-1;};
 // Its gable ends as far over the walls as overhang_ends says, as ended() there
-function roofEnded(o,ring){
-  if(o.overhang_ends===undefined) return ring;
-  const k=o.ridge==='across'?0:1, ends=[o.overhang_ends].flat(), edge=[Math.min(...ring.map(p=>p[k])),Math.max(...ring.map(p=>p[k]))], by=[-(ends[0]-(o.overhang??500)),ends.at(-1)-(o.overhang??500)];
+const roofReach=o=>{const pair=v=>Array.isArray(v)?v:[v,v], ends=pair(o.overhang_ends??o.overhang??500), tips=o.overhang_ridge===undefined?ends:pair(o.overhang_ridge);return [[ends[0],tips[0]],[ends[1],tips[1]]];}; // at the eaves and at the ridge, for both ends
+function roofEnded(o,ring,off=[]){                                 // off: gets the corners to take off where the ridge reaches further than the eaves
+  if(o.overhang_ends===undefined&&o.overhang_ridge===undefined) return ring;
+  const k=o.ridge==='across'?0:1, ends=roofReach(o), edge=[Math.min(...ring.map(p=>p[k])),Math.max(...ring.map(p=>p[k]))], by=[-(ends[0][1]-(o.overhang??500)),ends[1][1]-(o.overhang??500)];
+  if(ends.some(([low,tip])=>tip<low)) throw Error('the ridge must reach as far as the roof does at that end, or further');
   if(edge.some(e=>ring.filter(p=>Math.abs(p[k]-e)<1).length<2)) throw Error('a longer overhang at the ends needs walls that stand straight across the ridge there');
+  edge.forEach((e,i)=>{
+    const [low,tip]=ends[i], on=ring.filter(p=>Math.abs(p[k]-e)<1).map(p=>p[1-k]).sort((a,b)=>a-b);
+    if(tip===low) return;
+    if(on.length!==2) throw Error('a ridge that reaches further is for a roof with one gable at each end');
+    const u=e+by[i], back=u-(i?1:-1)*(tip-low);
+    for(const v of on) off.push([[leftTurning([[back,v],[u,v],[u,(on[0]+on[1])/2]].map(([a,b])=>k?[b,a]:[a,b]))]]);
+  });
   return ring.map(p=>{const q=[...p], n=edge.findIndex(e=>Math.abs(p[k]-e)<1);if(n>=0) q[k]=edge[n]+by[n];return q;});
 }
 // The slopes of the roof, in mm above where it meets the outer walls, as shape_of_roof() in outside.py
@@ -169,9 +178,9 @@ function roofBody(o,shell,covered){
   if(kind==='none'||!covered.length) return null;
   covered=joinRegions([covered]);                                  // with its inside to the left of every edge
   const parapet=kind==='flat'?o.parapet??300:0, over=o.overhang??(kind==='flat'?0:500), thick=o.thickness??(parapet?150:o.cover==='thatch'?300:200), tan=Math.tan((o.pitch??(kind==='shed'?10:25))*Math.PI/180);
-  const whole=joinRegions(covered.map(poly=>growRegion(growRegion([[leftTurning(poly[0])]],300),-300).map(([r])=>[fewerPoints(r,5)]))), wide=(over?growRegion(whole,over):whole).map(([r])=>[leftTurning(kind==='gable'?roofEnded(o,fewerPoints(r,1)):fewerPoints(r,1))]);
-  const open=cutRegion(shell,[covered]);let faces=[];
-  for(const [ring] of wide){
+  const whole=joinRegions(covered.map(poly=>growRegion(growRegion([[leftTurning(poly[0])]],300),-300).map(([r])=>[fewerPoints(r,5)]))), off=[], full=(over?growRegion(whole,over):whole).map(([r])=>[leftTurning(kind==='gable'?roofEnded(o,fewerPoints(r,1),off):fewerPoints(r,1))]);
+  const wide=off.length?cutRegion(full,off):full, open=[...cutRegion(shell,[covered]),...off.flat()];let faces=[];
+  for(const [ring] of full){
     if(kind==='flat') faces.push({shape:[[ring]],plane:[0,0,0]});
     else if(kind==='shed'){const [x,d]=OUTWAY[o.rise||'up'], low=Math.min(...whole.flatMap(([r])=>r.map(p=>x*p[0]+d*p[1])));faces.push({shape:[[ring]],plane:[-tan*low,tan*x,tan*d]});}
     else faces.push(...roofSurface(ring,tan,tan*over,kind==='gable',{across:[1,0],down:[0,1]}[o.ridge]));
@@ -252,7 +261,7 @@ function outsideShapes(o,floors,ground){
   const flights=(o.steps||[]).map(q=>({...gardenFlight(q,floorAt),at:q.at,color:q.color})), stairs=flights.map(q=>[[q.foot]]);
   const lows=(o.low_walls||[]).map(q=>{
     const shape=mixRegions([[[leftTurning(q.shape||boxRing(q.at))]],decks,building],has=>has(0)&&has(1)&&!has(2)), near=growRegion(shape,50,true), beside=tops.filter(t=>regionArea(sharedRegion(t.shape,near))>1e3).map(t=>t.level), foot=Math.max(...beside,...(!beside.length||regionArea(cutRegion(near,tops.map(t=>t.shape)))>1e3?[0]:[]));
-    return {shape,foot,top:foot+(q.height??LEVEL.wall),color:q.color||LEVEL.stone};
+    return {shape,foot,top:foot+(q.height??LEVEL.wall),color:q.color||LEVEL.stone,...(q.finish==='boards'&&{finish:'boards'})};
   }).filter(q=>regionArea(q.shape)>=1e4);
   const seenOf=areas.map((q,i)=>cutRegion(q.shape,[...stones,...stairs,...areas.slice(i+1).map(k=>k.shape)]));
   const laid=areas.flatMap((q,i)=>levelSplit(seenOf[i],tops).map(({level,shape})=>({type:q.type,color:q.color,polys:regionRound(shape),...(q.name&&{name:String(q.name)}),...(level&&{level})})));

@@ -93,8 +93,8 @@ def rows(m):
     for (n, rise, wide, long, colour, curved), each in steps.items(): out['stone'].append(dict(name=f'{n} curved steps up' if curved else f'{n} steps up', color=colour, height=rise, width=wide, length=long, count=len(each)))
     for q in lists['low_walls']:
         a, b, c = list(q['shape'].minimum_rotated_rectangle.exterior.coords)[:3]; thick, long = sorted((math.dist(a, b), math.dist(b, c)))
-        walls.setdefault((round(q['height'] + q['foot']), round(thick), round(long), q['color']), []).append(q)
-    for (high, thick, long, colour), each in walls.items(): out['stone'].append(dict(name='Low wall', color=colour, height=high, width=thick, length=long, count=len(each)))
+        walls.setdefault((round(q['height'] + q['foot']), round(thick), round(long), q['color'], q['finish']), []).append(q)
+    for (high, thick, long, colour, finish), each in walls.items(): out['stone'].append(dict(name='Low wall with boards' if finish == 'boards' else 'Low wall', color=colour, height=high, width=thick, length=long, count=len(each)))
     if f := o['fence']:
         out['fence'].append(dict(name=outside.FENCES[f['type']][0], height=f['height'], length=sum(LineString(p).length for p in f['paths']), width=None, count=None))
         gates = m.outside.lists['gates']

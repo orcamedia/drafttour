@@ -419,8 +419,23 @@ class Outside(unittest.TestCase):
         for said, change in (('ridge', dict(ridge=None)), ('overhang_ends', dict(overhang_ends=[1, 2, 3])), ('floor', dict(floor=3))):
             raw = outside_shapes.tucked(**change); raw['outside']['roof'] = {k: v for k, v in raw['outside']['roof'].items() if v is not None}
             with self.subTest(said), self.assertRaisesRegex(Exception, said): model.parse(raw, SAMPLE)
+        self.assertEqual([[p[0] for p in r.path] for r in m.floors[1].railings], [[10070, 13940, 13940, 10070]])      # none along the gable, which goes on up beside the deck
+        m = model.parse(outside_shapes.tucked(overhang_ends=[400, 800], overhang_ridge=[400, 3800]), SAMPLE); g = unary_union([Polygon(q[0]) for f in m.outside.data['roof']['faces'] for q in f['polys']])
+        self.assertEqual((g.bounds[0], g.bounds[2]), (-400, 13800)); self.assertAlmostEqual(g.area / 1e6, 11.2 * 8.2 + 3 * 8.2 / 2, 2)      # the gable comes to a point over the middle
+        self.assertFalse(g.contains(Point(12000, 0))); self.assertTrue(g.contains(Point(13500, 3500)))
+        with self.assertRaisesRegex(Exception, 'overhang_ridge must be as much'): model.parse(outside_shapes.tucked(overhang_ridge=[400, 1000]), SAMPLE)
         raw = outside_shapes.tucked(); raw['floors'][1]['rooms'][0].pop('ceiling')
         with self.assertRaisesRegex(Exception, 'sky'): model.parse(raw, SAMPLE)
+
+    def test_stairs_that_start_in_the_garden(self):
+        """The garden's own floor says whether their foot is free, not that of the house."""
+        def said(**outside):
+            raw = outside_shapes.tucked(); raw['outside'] |= dict(plot=[-5000, -5000, 25000, 12000]) | outside
+            raw['floors'][1] |= dict(outline=[[10000, 0], [18000, 0], [18000, 7000], [10000, 7000]], rooms=[dict(name='Upper deck', rects=[[10000, 0, 18000, 7000]], balcony='timber', ceiling='sky')])
+            raw['floors'][0]['stairs'] = [dict(at=[13500, 1000, 17500, 2000], up='left')]
+            m = model.parse(raw, SAMPLE); return [w for w in m.warnings if 'foot of the stairs' in w]
+        self.assertEqual(said(), [])
+        self.assertRegex(' '.join(said(low_walls=[dict(at=[17500, 500, 18600, 2500], height=2000)])), 'is blocked')
 
     def test_climbing_plants(self):
         wall = dict(at=[-3000, 1000, -2800, 5000], height=2200)
@@ -445,8 +460,8 @@ class Outside(unittest.TestCase):
                                 steps=[dict(at=[14000, 12000, 15500, 12300], up='up')], low_walls=[dict(at=[12700, 12000, 13000, 18000]), dict(at=[13500, 13500, 15000, 13800])], lights=[])
         lagoon = outside_shapes.lagoon; made |= {'over water': lagoon(), 'over water, no steps': lagoon(steps=[], pools=[], drop=700), 'over water, a high deck': lagoon(areas=[dict(type='decking', at=[-3000, 7000, 11000, 13000], level=300), dict(type='paving', at=[-3000, 14000, 2000, 18000])], steps=[], low_walls=[dict(at=[-3000, 12700, 1500, 13000])]),
                  'over water, no decks': lagoon(areas=[], steps=[], lights=[])}
-        made |= {f'the sea {side}': outside_shapes.shore(side) for side in outside.SIDES} | {'the roof under a deck': outside_shapes.tucked(), 'the same at both ends': outside_shapes.tucked(overhang_ends=1500)}
-        made['climbers'] = sample(low_walls=[dict(at=[-3000, 1000, -2800, 5000], height=2200)], plants=[dict(type='climber', at=[-2600, 3000]), dict(type='climber', at=[-3300, 3000], color='#e6762f', height=2000), dict(type='climber', at=[-200, 3000]), dict(type='climber', at=[-1500, 5500])])
+        made |= {f'the sea {side}': outside_shapes.shore(side) for side in outside.SIDES} | {'the roof under a deck': outside_shapes.tucked(), 'the same at both ends': outside_shapes.tucked(overhang_ends=1500), 'a gable with a point': outside_shapes.tucked(overhang_ends=[400, 800], overhang_ridge=[400, 3800]), 'points at both ends': outside_shapes.tucked(overhang_ends=600, overhang_ridge=2000)}
+        made['climbers'] = sample(low_walls=[dict(at=[-3000, 1000, -2800, 5000], height=2200, finish='boards')], plants=[dict(type='climber', at=[-2600, 3000]), dict(type='climber', at=[-3300, 3000], color='#e6762f', height=2000), dict(type='climber', at=[-200, 3000]), dict(type='climber', at=[-1500, 5500])])
         built = [model.parse(raw, SAMPLE) for raw in made.values()]
         got = outside_shapes.javascript([[raw['outside'], *outside_shapes.given(m)] for raw, m in zip(made.values(), built)])
         for name, m, mine in zip(made, built, got, strict=True):

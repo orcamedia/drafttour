@@ -1011,6 +1011,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     m.railings = []
     stands = [[[a, b], [c, b], [c, e], [a, e]] for a, b, c, e in m.walls + [[x - cw / 2, d - cl / 2, x + cw / 2, d + cl / 2] for x, d, cw, cl in m.columns]] + [railings.band(q[:2], q[2:], t) for q, t in m.slants]
     stands += [[list(p) for p in g.exterior.coords[:-1]] for g in [shape_of(w) for w in m.windows] + [d.pose.poly(d.hole) if d.pose else box(*d.hole) for d in m.doors]]     # a window or a door in an open side stands in its place
+    if below and below.under: stands += outside.gable_walls(below)
     open_sides = lambda rooms: railings.open_sides([list(p) for p in raw['outline']], [(p, q) for r in rooms for ring in r.polys for p, q in zip(ring, ring[1:] + ring[:1])], stands)
     for kind in sorted({r.railing for r in m.rooms if r.railing}):
         alike = [r for r in m.rooms if r.railing == kind]  # together, so that the railing of two balconies side by side is one
@@ -1262,7 +1263,9 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     for l in m.lifts:
         c = near(l.front)
         if math.dist(((c % m.nx + .5) * CELL, (c // m.nx + .5) * CELL), l.front) > 250: warn.append(f'the front of the lift near {l.front[0]:.0f}, {l.front[1]:.0f} is blocked. Leave about 800 mm free there')
+    m.feet_outside = [] if below or raw.get('outside') is None else [q.foot for q in m.stairs if not shell.contains(Point(q.foot))]      # outside.read() looks whether these are free
     for p, where in ways:
+        if p in m.feet_outside: continue
         c = near(p)
         if math.dist(((c % m.nx + .5) * CELL, (c // m.nx + .5) * CELL), p) > 250: warn.append(f'{where} of the stairs near {p[0]:.0f}, {p[1]:.0f} is blocked. Leave about 600 mm free there')
     seen = {s, *(near(p) for p, _ in [*(ways if m.below else []), *arrive])}

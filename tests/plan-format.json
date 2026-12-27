@@ -1,5 +1,5 @@
 {
- "schema": 26,
+ "schema": 27,
  "known": {
   "arches": [
    "corners",
@@ -632,6 +632,7 @@
   "settings of outside low_wall": [
    "at",
    "color",
+   "finish",
    "height",
    "id",
    "shape"
@@ -702,6 +703,7 @@
    "floor",
    "overhang",
    "overhang_ends",
+   "overhang_ridge",
    "parapet",
    "pitch",
    "ridge",
