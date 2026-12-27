@@ -479,6 +479,7 @@ body[data-shows=ft] #cabRows>div,body[data-shows=ft] .cabLabels{grid-template-co
 .nightToo{display:flex;gap:8px;align-items:flex-start;margin:4px 0 12px;font-size:13px}.nightToo input{flex:none;width:auto;margin:2px 0 0}
 #makeLight:not([hidden]){width:100%;margin-bottom:8px;background:var(--sand-11);color:var(--sand-100)}#bakeDialog select{display:block;width:100%;margin:5px 0 12px}
 #buildDialog h3{font-size:14px;margin:14px 0 2px}
+#buildAround{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:10px 0;padding:10px 12px;border:1px solid var(--sand-91);border-radius:8px}#buildAround[hidden]{display:none}#buildAround label{display:flex;align-items:center;gap:8px;margin:0;font-family:inherit;font-size:14px;font-weight:600;white-space:nowrap}#buildAround input{flex:none;width:auto;margin:0}#buildAround select{width:auto;margin:0}#aroundStatus{flex-basis:100%;margin:0;font-size:13px}#aroundStatus:empty{display:none}
 .built{display:flex;align-items:center;gap:12px;padding:7px 0;border-top:1px solid var(--sand-91)}
 .built span{flex:1;min-width:0;overflow-wrap:anywhere}.built small{display:block;color:var(--sand-40)}
 .built a{flex:none;color:var(--sand-11);font-weight:600}
@@ -893,6 +894,10 @@ main #rail button{width:100%}
 <dialog id="buildDialog" aria-labelledby="buildHeading">
 <h2 id="buildHeading">Build files</h2>
 <p id="buildStatus" role="status"></p>
+<div id="buildAround" hidden><label><input type="checkbox" id="aroundToo"> Also make the 360° tour</label>
+<select id="aroundQuality" aria-label="Quality of the 360° tour"><option value="draft">Preview · 1024 px</option><option value="standard" selected>Standard · 2048 px</option><option value="high">High · 4096 px</option></select>
+<button id="aroundNow" hidden>Make 360° tour</button>
+<p id="aroundStatus" role="status"></p></div>
 <div id="buildTests" class="row" hidden><button id="buildCheck">Check every room</button><button id="buildHeadset">View on headset</button></div>
 <div id="buildChecks" hidden><h3>Worth checking</h3><ul></ul></div>
 <div id="buildList"></div>

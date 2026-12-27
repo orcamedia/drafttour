@@ -2165,6 +2165,9 @@ tour, client packet and review tour. It lists what is worth checking and lets yo
 `build.py acme-house --packet --review`, and uses realistic light if it was baked for this layout. If a build fails, the files from
 the last one stay as they were. Files you no longer need, such as the sheet of a floor you renamed, are not removed.
 
+Tick **Also make the 360° tour** in that window to get it as well. It starts when the other files are ready, and you can go on
+editing while it is made. Studio remembers the tick and the quality for the next time.
+
 **Project details** in the panel changes the project's name, the date on the drawings, the notes, and the firm shown on this project.
 
 Studio listens only on the local machine, at `http://127.0.0.1:28473` when that address is free. It is the same each time, so your

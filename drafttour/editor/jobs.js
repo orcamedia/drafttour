@@ -12,6 +12,7 @@ function setupJobs(){
   let timer=null,gallery,before='';
   function show(job){
     jobSeen=job;
+    aroundHeard?.(job);
     const runs=jobRuns();
     $('jobPill').hidden=!runs;
     $('jobPill').textContent=({light:'Realistic light ',check:'Tour check '}[job.kind]||'Pictures ')+Math.floor(job.part*100)+'%';
@@ -71,15 +72,16 @@ function setupJobs(){
       else if(ended&&!dialog.open) $('hint').textContent=job.title+(job.state==='done'?' · Ready':' · '+$('jobText').textContent);
     }catch(error){
       says(error instanceof TypeError?'Studio is not running, so this has stopped. Start it again and reload this page.':error.message);
+      aroundHeard?.({state:'failed',error:$('jobText').textContent});
       jobSeen=null;$('jobPill').hidden=$('jobBar').hidden=$('jobStop').hidden=$('jobKeep').hidden=true;$('closeJob').textContent='Close';
     }
   }
-  startJob=async(action,job)=>{ // throws what went wrong. The caller closes its own window first
+  startJob=async(action,job,quiet)=>{ // throws what went wrong. The caller closes its own window first, or shows how it goes itself (quiet)
     const started=await (await studioRequest(action,JSON.stringify(job))).json();
     before='running';
     if(gallery){URL.revokeObjectURL(gallery);gallery=null;}
     show(started);
-    if(!dialog.open) dialog.showModal();
+    if(!quiet&&!dialog.open) dialog.showModal();
     timer=setTimeout(look,500);
   };
   dialog.onkeydown=e=>e.stopPropagation();
