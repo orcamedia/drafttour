@@ -1235,7 +1235,7 @@ main #rail button{width:100%}
 <label class="check"><input id="ouOn" type="checkbox"> Show the building from outside</label>
 <div id="ouBody">
 <h3>Garden and roof</h3>
-<div id="ouTools"><button id="ouDraw-plot" type="button" aria-pressed="false">Plot</button><button id="ouDraw-area" type="button" aria-pressed="false">Ground</button><button id="ouDraw-steps" type="button" aria-pressed="false">Steps</button><button id="ouDraw-low" type="button" aria-pressed="false">Low wall</button><button id="ouDraw-pool" type="button" aria-pressed="false">Pool</button><button id="ouDraw-plant" type="button" aria-pressed="false">Plant</button><button id="ouDraw-light" type="button" aria-pressed="false">Light</button><button id="ouDraw-gate" type="button" aria-pressed="false">Gate</button><button id="ouDraw-dormer" type="button" aria-pressed="false">Dormer</button><button id="ouDraw-window" type="button" aria-pressed="false">Roof window</button></div>
+<div id="ouTools"><button id="ouDraw-plot" type="button" aria-pressed="false">Plot</button><button id="ouDraw-area" type="button" aria-pressed="false">Ground</button><button id="ouDraw-steps" type="button" aria-pressed="false">Steps</button><button id="ouDraw-low" type="button" aria-pressed="false">Low wall</button><button id="ouDraw-pool" type="button" aria-pressed="false">Pool</button><button id="ouDraw-plant" type="button" aria-pressed="false">Plant</button><button id="ouDraw-light" type="button" aria-pressed="false">Light</button><button id="ouDraw-post" type="button" aria-pressed="false">Post</button><button id="ouDraw-gate" type="button" aria-pressed="false">Gate</button><button id="ouDraw-dormer" type="button" aria-pressed="false">Dormer</button><button id="ouDraw-window" type="button" aria-pressed="false">Roof window</button></div>
 <div id="ouNewThing" class="ouGrid"><label id="ouNewRow" hidden>Kind<select id="ouNew"></select></label>
 <label id="ouNewNameRow" hidden>Name<input id="ouNewName" maxlength="60" list="ouSpecies" placeholder="Optional: for the garden schedule"></label></div><datalist id="ouSpecies"></datalist>
 <svg id="ouBoard" tabindex="0" role="application" aria-label="Plan of the garden"></svg>
@@ -1244,26 +1244,55 @@ main #rail button{width:100%}
 <label id="ouTypeRow">Kind<select id="ouType"></select></label>
 <label id="ouFloorRow">Stands<select id="ouFloor"></select></label>
 <label id="ouTurnedRow">Shape<select id="ouTurned"></select></label>
+<label id="ouSetUpRow">Set up as<select id="ouSetUp"></select></label>
 <label id="ouFormRow">Form<select id="ouForm"></select></label>
 <label id="ouWaistRow">Waist<select id="ouWaist"><option value="up">Top</option><option value="down">Bottom</option><option value="left">Left</option><option value="right">Right</option></select></label>
+<label id="ouCornerRow">Corner<select id="ouCorner"></select></label>
 <label id="ouLitRow" class="check"><input id="ouLit" type="checkbox"> Lit at night</label>
 <label id="ouUpRow">Lead up to the<select id="ouUp"><option value="up">Top</option><option value="down">Bottom</option><option value="left">Left</option><option value="right">Right</option></select></label>
 <label id="ouLevelRow">Level, − is sunken (mm)<input id="ouLevel" data-name="The level of the ground" type="number" data-mm step="50" placeholder="0"></label>
+<label id="ouLowFinishRow">Finish<select id="ouLowFinish"><option value="stone">Stone</option><option value="boards">Boards</option></select></label>
+<label id="ouBloomRow">Colour of the flowers<input id="ouBloom" type="color"></label>
 <label id="ouStoneRow">Stone<input id="ouStone" type="color"></label>
 <label id="ouNameRow">Name<input id="ouName" maxlength="60"></label>
 <label id="ouBedPlantRow">What grows here<input id="ouBedPlant" maxlength="60" list="ouBedSpecies" placeholder="Optional: for the garden schedule"></label><datalist id="ouBedSpecies"></datalist>
 <label id="ouSpacingRow">Spacing (mm)<input id="ouSpacing" data-name="How far apart the plants are" type="number" data-mm step="50"></label>
 <label id="ouDepthRow">Depth (mm)<input id="ouDepth" data-name="The depth" type="number" data-mm step="50"></label>
 <label id="ouShallowRow">Shallow end (mm)<input id="ouShallow" data-name="The shallow end" type="number" data-mm step="50"></label>
+<label id="ouStepsRow">Steps into it<select id="ouSteps"><option value="">None</option><option value="up">Top</option><option value="down">Bottom</option><option value="left">Left</option><option value="right">Right</option></select></label>
+<label id="ouStepsFormRow">Kind of steps<select id="ouStepsForm"></select></label>
+<label id="ouStepsFlatRow" class="check"><input id="ouStepsFlat" type="checkbox"> A round platform at the top, level with the edge</label>
+<label id="ouStepsAlongRow">Where on that side (%)<input id="ouStepsAlong" data-name="The place of the steps" type="number" min="0" max="100" step="5"></label>
+<label id="ouStepsWideRow">Width of the steps (mm)<input id="ouStepsWide" data-name="The width of the steps" type="number" data-mm step="100"></label>
+<label id="ouBenchRow">Bench under water<select id="ouBench"><option value="">None</option><option value="up">Top</option><option value="down">Bottom</option><option value="left">Left</option><option value="right">Right</option><option value="all">All around</option></select></label>
+<label id="ouShelfRow">Shallow shelf<select id="ouShelf"><option value="">None</option><option value="up">Top</option><option value="down">Bottom</option><option value="left">Left</option><option value="right">Right</option></select></label>
+<label id="ouShelfWideRow">Shelf width (mm)<input id="ouShelfWide" data-name="The width of the shelf" type="number" data-mm step="100"></label>
+<label id="ouShelfDeepRow">Shelf depth (mm)<input id="ouShelfDeep" data-name="The depth of the shelf" type="number" data-mm step="50"></label>
+<label id="ouSpill-upRow" class="check"><input id="ouSpill-up" type="checkbox"> Water runs over the top edge</label>
+<label id="ouSpill-downRow" class="check"><input id="ouSpill-down" type="checkbox"> Water runs over the bottom edge</label>
+<label id="ouSpill-leftRow" class="check"><input id="ouSpill-left" type="checkbox"> Water runs over the left edge</label>
+<label id="ouSpill-rightRow" class="check"><input id="ouSpill-right" type="checkbox"> Water runs over the right edge</label>
+<label id="ouSpill-allRow" class="check"><input id="ouSpill-all" type="checkbox"> Water runs over all around</label>
+<label id="ouSideRow">Colour of its sides<input id="ouSide" type="color"></label>
 <label id="ouHighRow">Height (mm)<input id="ouHigh" data-name="The height" type="number" data-mm step="100"></label>
 <label id="ouWideRow">Width (mm)<input id="ouWide" data-name="The width" type="number" data-mm step="100"></label>
+<label id="ouFootRow">Painted foot (mm)<input id="ouFoot" data-name="The foot of the post" type="number" data-mm step="50"></label>
+<label id="ouPostColourRow">Colour<input id="ouPostColour" type="color"></label>
+<label id="ouFootColourRow">Colour of the foot<input id="ouFootColour" type="color"></label>
 <label id="ouLongRow">Length (mm)<input id="ouLong" data-name="The length" type="number" data-mm step="10"></label>
 </div>
 <div id="ouMore"><button id="ouUndo" type="button">Undo</button><button id="ouDelete" type="button">Delete</button></div>
 <div class="ouGrid">
 <label>Everywhere else<select id="ouGround"></select></label>
 <label id="ouDropRow">Step down to it (mm)<input id="ouDrop" data-name="The step down to the ground" type="number" data-mm step="10"></label>
+<label id="ouBelowRow">Down to the water (mm)<input id="ouBelow" data-name="How far down the water is" type="number" data-mm step="100"></label>
+<label id="ouBedRow">Depth of the water (mm)<input id="ouBed" data-name="The depth of the water" type="number" data-mm step="100"></label>
+<label id="ouShoreRow">Sea along the plot<select id="ouShore"><option value="">None</option><option value="right">On the right</option><option value="left">On the left</option><option value="down">At the bottom</option><option value="up">At the top</option></select></label>
+<label id="ouBeachRow">Beach that falls to it (mm)<input id="ouBeach" data-name="The length of the beach" type="number" data-mm step="500"></label>
+<label id="ouTideRow">Down to the sea (mm)<input id="ouTide" data-name="How far down the sea is" type="number" data-mm step="100"></label>
+<label id="ouSeaBedRow">Depth of the sea (mm)<input id="ouSeaBed" data-name="The depth of the sea" type="number" data-mm step="100"></label>
 <label>Plants and flowers<select id="ouPlanting"></select></label>
+<label id="ouBeyondRow" title="In the tour and in rendered pictures">Beyond the plot<select id="ouBeyond"></select></label>
 <label>Fence<select id="ouFence"></select></label>
 <label id="ouFenceHighRow">Fence height (mm)<input id="ouFenceHigh" data-name="The fence" type="number" data-mm step="50"></label>
 <label id="ouHedgePlantRow">Hedge plant<input id="ouHedgePlant" maxlength="60" list="ouHedgeSpecies" placeholder="Optional: for the garden schedule"></label><datalist id="ouHedgeSpecies"></datalist>
@@ -1272,14 +1301,24 @@ main #rail button{width:100%}
 <h3>Roof</h3>
 <div class="ouGrid">
 <label>Type<select id="ouRoof"></select></label>
+<label id="ouCoverRow">Covered with<select id="ouCover"></select></label>
 <label id="ouPitchRow">Slope, degrees<input id="ouPitch" data-name="The slope" type="number" step="1"></label>
 <label id="ouOverRow">Overhang (mm)<input id="ouOver" data-name="The overhang" type="number" data-mm step="50"></label>
 <label id="ouEavesRow" title="Lower than the walls makes rooms under the roof">Meets the walls at (mm)<input id="ouEaves" data-name="Where the roof meets the walls" type="number" data-mm step="50"></label>
+<label id="ouRoofFloorRow" title="An open deck on a higher floor can stand beside the roof">Over the floor<select id="ouRoofFloor"></select></label>
 <label id="ouRidgeRow">Ridge<select id="ouRidge"><option value="">Along the longer side</option><option value="across">Left to right</option><option value="down">Top to bottom</option></select></label>
+<label id="ouEnd1Row">Past the left or top wall (mm)<input id="ouEnd1" data-name="How far the roof goes past that wall" type="number" data-mm step="100"></label>
+<label id="ouEnd2Row">Past the right or bottom wall (mm)<input id="ouEnd2" data-name="How far the roof goes past that wall" type="number" data-mm step="100"></label>
+<label id="ouTip1Row" title="Further than the roof itself, and the gable comes to a point">Ridge past the left or top wall (mm)<input id="ouTip1" data-name="How far the ridge goes past that wall" type="number" data-mm step="100"></label>
+<label id="ouTip2Row" title="Further than the roof itself, and the gable comes to a point">Ridge past the right or bottom wall (mm)<input id="ouTip2" data-name="How far the ridge goes past that wall" type="number" data-mm step="100"></label>
 <label id="ouRiseRow">High side<select id="ouRise"><option value="right">Right</option><option value="left">Left</option><option value="up">Top</option><option value="down">Bottom</option></select></label>
 <label id="ouRoofColourRow">Colour<input id="ouRoofColour" type="color"></label>
 </div>
 <h3>Outer walls</h3>
+<div id="ouFrameRow"><label class="check" title="Under a deck, balcony or room that reaches over the floor below"><input id="ouFrameOn" type="checkbox"> Timber beams under a floor that reaches out</label>
+<div class="ouGrid"><label id="ouFrameColourRow">Colour of the beams<input id="ouFrameColour" type="color"></label>
+<label id="ouFrameHighRow">Height of the beams (mm)<input id="ouFrameHigh" data-name="The height of the beams" type="number" data-mm step="10"></label>
+<label id="ouFrameAlongRow">They lie<select id="ouFrameAlong"></select></label></div></div>
 <label class="check"><input id="ouWallsOn" type="checkbox"> A finish of their own</label>
 <div id="ouWallsRow" class="ouGrid"><label>Finish<select id="ouWallsKind"></select></label><label>Colour<input id="ouWalls" type="color"></label></div>
 </div>

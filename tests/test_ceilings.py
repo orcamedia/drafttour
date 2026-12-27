@@ -176,7 +176,7 @@ console.log(JSON.stringify(s.panels.filter(p=>p.mat==='wall').map(p=>({g:p.g,n:(
         for r, says in ((attic('flat', None), 'needs a sloped roof'), (attic('gable', 1200, 2400, ridge='across'), 'the roof comes down to 1368 here'), (attic('gable', 3000, ridge='across'), 'at most their height of 2700'), (attic('gable', 'low'), 'eaves must be from'),
                         (attic('gable', 1200, ridge='down'), 'is 2400 high and the roof comes down to 1200')):
             with self.subTest(says), self.assertRaisesRegex(model.PlanError, says): self.build(r)
-        with self.assertRaisesRegex(model.PlanError, 'for the top floor'): self.build(two(ceiling='roof'))
+        with self.assertRaisesRegex(model.PlanError, 'the floor under the roof'): self.build(two(ceiling='roof'))
 
     def test_mistakes(self):
         for c, says in ((1000, 'must be from'), ('high', 'ceiling must be'), (dict(low=2400), 'needs low and high'), (dict(low=3000, high=2500, rise='up'), 'needs low and high'),

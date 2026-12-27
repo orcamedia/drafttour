@@ -6,7 +6,7 @@ or ('c', x, y, radius).
 """
 import math
 
-from . import cabinets, models, showers, walllights
+from . import cabinets, models, showers, tubs, walllights
 
 
 def rect(x0, y0, x1, y1):
@@ -132,6 +132,11 @@ def shower(w, l, o):
     return 'A-FIXTURE', [box(w, l)], out
 
 
+def tub(w, l, o):
+    """The rim as two ovals, the drain, and the tap that stands behind it."""
+    t = l / 2; return 'A-FIXTURE', [('p', tubs.ring(w, l), True)], [('p', tubs.ring(w, l, 45), True), ('c', 0, -tubs.BACK / 2, 28), ('c', 0, t - 45, 22), line(0, t - 67, 0, t - 260)]
+
+
 def bed(w, l, o):
     t, n = l / 2, o.get('pillows', 2 if w > 1200 else 1)
     pw = (w - 100 * (n + 1)) / n if n else 0
@@ -200,7 +205,7 @@ def wall_light(w, l, o):
     p = walllights.parts(w, l); return 'A-FURNITURE', [('c', *p['tube'])], [rect(*p["arm"])]
 
 
-SYMBOLS = dict(desk=desk, bench=bench, sofa=sofa, coffee_table=coffee_table, table=table, basin=basin, wc=wc, shower=shower, bed=bed,
+SYMBOLS = dict(desk=desk, bench=bench, sofa=sofa, coffee_table=coffee_table, table=table, basin=basin, wc=wc, shower=shower, tub=tub, bed=bed,
                plant=plant, counter=plain('A-JOINERY'), kitchen=kitchen, shelf=plain('A-JOINERY', True),
                cupboard=plain('A-JOINERY', True), locker=locker, cabinet=kitchen, rug=plain('A-FURNITURE'), box=plain('A-FURNITURE'), bar=bar, fridge=plain('A-JOINERY', True), divider=plain('A-WORKSTATION'),
                screen=plain('A-FURNITURE'), chair=seat, decor=decor, wall_light=wall_light)

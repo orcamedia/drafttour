@@ -127,7 +127,7 @@ function fields(){
     (canSwap([o])?'<button id="swapPiece">Swap for another…</button>':'')+
     (o.obj.parametric?'<button id="pfEdit" aria-haspopup="dialog">Edit custom furniture</button>':'')+
     (cabinetry?'<button id="cabEdit" aria-haspopup="dialog">Edit cabinetry</button>':'')+
-    (o.key==='items'&&o.obj.type==='basin'&&!o.obj.model?basinFields(o.obj):'')+(o.key==='items'&&o.obj.type==='shower'&&!o.obj.model?showerFields(o.obj):'')+(o.key==='items'&&o.obj.type==='wall_light'?wallLightFields(o.obj):'')+
+    (o.key==='items'&&o.obj.type==='basin'&&!o.obj.model?basinFields(o.obj):'')+(o.key==='items'&&o.obj.type==='shower'&&!o.obj.model?showerFields(o.obj):'')+(o.key==='items'&&o.obj.type==='wall_light'?wallLightFields(o.obj):'')+tintFields(o)+
     heightField(o)+shapeFields(o)+archFields(o)+openingFields(o)+curtainFields(o)+floorDoorFields(o)+'<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button><button id="duplicate">Duplicate</button><button id="copyThis">Copy</button></div><div class="row">':'<button id="duplicate">Duplicate</button><button id="copyThis">Copy</button></div><div class="row">')+mirrorButtons()+
     '<button id="remove">Delete</button></div>'+basicFields([o])+(o.key==='items'?colourFields([o]):''); // below the buttons, which stay in sight
   updateFields();
@@ -139,6 +139,7 @@ function fields(){
   if(cabinetry)$('cabEdit').onclick=()=>openCabinetry(o);
   wireBasin();
   wireShower();
+  wireTint();
   wireWallLight();
   wireHeight();
   wireArches();
@@ -175,7 +176,7 @@ function fields(){
   };
   if(o.key==='doors'){
     const other={up:'down',down:'up',left:'right',right:'left',top:'bottom',bottom:'top'};
-    if($('opens')) $('opens').onchange=()=>edit(()=>{const a=current().obj;delete a.slide;delete a.fold;if($('opens').value==='fold'){a.fold=true;delete a.inset;}else if($('opens').value){a.slide=$('opens').value;delete a.inset;if(a.slide==='panel'){delete a.finish;delete a.color;}}});
+    if($('opens')) $('opens').onchange=()=>edit(()=>{const a=current().obj;delete a.slide;delete a.fold;if($('opens').value==='fold'){a.fold=true;delete a.inset;delete a.relief;}else if($('opens').value){a.slide=$('opens').value;delete a.inset;if(a.slide==='panel'){delete a.finish;delete a.color;delete a.relief;}}});
     if($('side')) $('side').onclick=()=>edit(()=>{const a=current().obj;a.swing=other[a.swing];});
     if($('end')) $('end').onclick=()=>edit(()=>{const a=current().obj;a.hinge=other[a.hinge];});
   }
@@ -231,7 +232,7 @@ function basinFields(a){
 }
 function wireBasin(){
   if(!$('basinDesign')) return;
-  $('basinDesign').onchange=()=>edit(()=>{const a=current().obj;delete a.mirror;delete a.wall_lights;if($('basinDesign').value==='vanity')a.design='vanity';else delete a.design;});
+  $('basinDesign').onchange=()=>edit(()=>{const a=current().obj;delete a.mirror;delete a.wall_lights;if($('basinDesign').value!=='vanity'&&wideOf(current())<750)delete a.tint;if($('basinDesign').value==='vanity')a.design='vanity';else delete a.design;});
   $('basinMirror').onchange=()=>edit(()=>{const a=current().obj,v=$('basinMirror').value;if(v===BASIN_MIRROR[a.design||'washbasin'])delete a.mirror;else a.mirror=v;});
   if($('basinLights')) $('basinLights').onchange=()=>edit(()=>{const a=current().obj;if($('basinLights').checked)delete a.wall_lights;else a.wall_lights=false;});
 }
@@ -512,7 +513,7 @@ $('library').replaceChildren(...['walls','angled','doors','windows','partitions'
 $('library').value='sofa';
 $('add').onclick=()=>edit(()=>{
   const t=$('library').value, key=types[t]?t:t==='angled'?'walls':'items';
-  const [w,h]=({walls:[2000,150],doors:[900,150],windows:[1200,150],sofa:[2000,850],bed:[1600,2000],shower:[1400,900],wall_light:DATA.wallLights.place,partitions:[2000,0],angled:[1500,1500],plant:[480,480]})[t]||[1000,700];
+  const [w,h]=({walls:[2000,150],doors:[900,150],windows:[1200,150],sofa:[2000,850],bed:[1600,2000],shower:[1400,900],tub:[1800,950],wall_light:DATA.wallLights.place,partitions:[2000,0],angled:[1500,1500],plant:[480,480]})[t]||[1000,700];
   const x=Math.round((cx-w/2)/10)*10,y=Math.round((cy-h/2)/10)*10,at=[x,y,x+w,y+h];
   const list=plan[key]??=[];
   selected=key+'-'+list.length;
@@ -651,7 +652,7 @@ function sceneObjects(live){
   const designs=designsOf(plan.windows||[]);
   const windows=(plan.windows||[]).map(o=>{const at=flat(o);return at?{...o,at}:upright(o);})
     .map((o,i)=>({...o,id:undefined,design:designs[i]||undefined,hatch:isHatch(o)?1:undefined,arch:windowArch(o),z0:o.sill??(o.glazed?100:900),z1:o.head??(o.glazed?M.ceil-200:M.doorH),v:!o.pose&&vertical(o.at)}));
-  const doors=live?[...(plan.doors||[]).map(o=>({...doorGeometry(o),height:o.height,arch:doorArch(o),look:typeof o.glass==='string'&&o.glass!=='clear'?o.glass:undefined,...doorLook(o)})),...liftsOn().map(l=>({...doorGeometry(l.entry),lift:l.id}))]:[];
+  const doors=live?[...(plan.doors||[]).map(o=>({...doorGeometry(o),height:o.height,arch:doorArch(o),look:typeof o.glass==='string'&&o.glass!=='clear'?o.glass:undefined,...(o.relief&&{relief:o.relief}),...doorLook(o)})),...liftsOn().map(l=>({...doorGeometry(l.entry),lift:l.id}))]:[];
   return {items,windows,doors};
 }
 function makeModel(live=walking,only=null,shut=false){ // only: these items and no others. shut: with every door closed, for a drawing

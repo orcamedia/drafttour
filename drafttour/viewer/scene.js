@@ -92,7 +92,7 @@ const MATS = { // c colour, t texture, r roughness, m metalness
   oak: { c: '#c2a37d', t: 'wood', r: .55 }, oakD: { c: '#a5835c', t: 'wood', r: .6 }, door: { c: '#bd9d78', t: 'wood', r: .55 }, box: { c: '#b5936c', t: 'wood' }, oakP: { c: '#a98a63', r: .6 },
   char: { c: '#3b3a38', r: .6 }, /*locker*/locker: { c: '#e4d6b0', r: .5 }, /*endLocker*/shelf: { c: '#4a4038', r: .7 }, clad: { c: '#8c8a86', r: .7 }, black: { c: '#1d1d1e', r: .5 }, /*frame*/frame: { c: '#1d1d1e', r: .38, m: .25 }, /*endFrame*/silver: { c: '#c9cacb', r: .35, m: .6 }, steel: { c: '#8a8c8e', r: .35, m: .6 },
   mesh: { c: '#55585b' }, fabric: { c: '#8d8880' }, linen: { c: '#e6dfd3' }, leather: { c: '#9a6a43', r: .55 }, white: { c: '#f3f1ec', r: .3 }, paper: { c: '#efe9dd' }, screen: { c: '#101214', r: .18 }, mirror: { c: '#c8d0d2', r: .05, m: 1 },
-  leaf: { c: '#5f7f4a', two: 1 }, leaf2: { c: '#7d9a5e', two: 1 }, pot: { c: '#b9b1a5' }, rug: { c: '#b8ab98', t: 'weave' }, floor: { c: '#c5a984' }, tile: { c: '#bdbab4' }/*bath*/, china: { c: '#f5f4f0', r: .1 }, brass: { c: '#c3a063', r: .28, m: .7 }, amber: { c: '#5a3216', r: .15 }, lamp: { c: '#fff1da' }/*endBath*/ };
+  leaf: { c: '#5f7f4a', two: 1 }, leaf2: { c: '#7d9a5e', two: 1 }, pot: { c: '#b9b1a5' }, rug: { c: '#b8ab98', t: 'weave' }, /*timber*/rail: { c: '#8a4b32', t: 'wood', r: .5 }, /*endTimber*/floor: { c: '#c5a984' }, tile: { c: '#bdbab4' }/*bath*/, china: { c: '#f5f4f0', r: .1 }, brass: { c: '#c3a063', r: .28, m: .7 }, amber: { c: '#5a3216', r: .15 }, lamp: { c: '#fff1da' }/*endBath*/ };
 for (const k in PLAN.palette) MATS[k].c = PLAN.palette[k];
 /*frame*/const FRAME = PLAN.palette && PLAN.palette.frame && 'frame'; // palette colour frame: the frames of glass partitions and of doors in glass, door handles and the rails of sliding doors
 /*endFrame*/let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -110,7 +110,7 @@ const pan = (mat, x0, x1, y0, y1, z0, z1, skip = '') => { const w = x1 - x0, h =
   if (y('t')) quad(mat, [x0, y1, z1], [w, 0, 0], [0, 0, -l]); if (y('b') && y0 > .02) quad(mat, [x0, y0, z0], [w, 0, 0], [0, 0, l]);
   if (y('s')) quad(mat, [x0, y0, z1], [w, 0, 0], [0, h, 0]); if (y('n')) quad(mat, [x1, y0, z0], [-w, 0, 0], [0, h, 0]);
   if (y('e')) quad(mat, [x1, y0, z1], [0, 0, -l], [0, h, 0]); if (y('w')) quad(mat, [x0, y0, z0], [0, 0, l], [0, h, 0]); };
-const part = (mat, g) => { g = g.index ? g.toNonIndexed() : g; g.applyMatrix4(mx); parts.push({ g: cur, mat, geo: g }); };
+const part = (mat, g) => { g = g.index ? g.toNonIndexed() : g; g.applyMatrix4(mx); parts.push({ g: cur, mat, geo: g/*tint*/, ...(mat.startsWith('tint ') && { free: 1 })/*endTint*/ }); };
 const box = (mat, x, y, z, w, h, l, o = {}) => { let g = o.cyl ? new T.CylinderGeometry(w / 2, (o.b ?? w) / 2, h, o.seg || 14) : o.r ? rounded(w, h, l, o.r) : new T.BoxGeometry(w, h, l);
   if (o.sz) g.scale(1, 1, o.sz); if (o.rx) g.rotateX(o.rx); if (o.rz) g.rotateZ(o.rz); if (o.ry) g.rotateY(o.ry); g.translate(x, y, z); part(mat, g); };
 const bar = (mat, x0, x1, y0, y1, z0, z1) => box(mat, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0);
@@ -211,7 +211,7 @@ const designed = (put, v, len, lo, hi, { us, zs, opens, wide, k, inward, frame, 
   /*endDesign*/const nx = glazed ? Math.max(1, Math.round(len / .6)) : Math.max(2, Math.round(len / (hi - lo > 1.8 ? .55 : .4))), ny = hi - lo > 1.9 ? (glazed ? 3 : 4) : hi - lo > 1 ? 3 : 1;
   for (let i = 0; i <= ny; i++) { const y = lo + (hi - lo - .045) * i / ny; b(0, len, y, y + .045, -k, k); } for (let i = 0; i <= nx; i++) { const u = (len - .045) * i / nx; b(u, u + .045, lo, hi, -k, k); }
   put((...p) => pane(...p), 0, len, lo, hi, -.004, .004);/*whole*/ whole(since);/*endWhole*/ });
-for (const { pose, hole: r, v, frame: fr, leaves, double: dbl, lift/*+*/, screen/*-*//*design*/, height, look/*endDesign*//*arch*/, arch, slide/*endArch*//*doorLook*/, cloth, paint/*endDoorLook*/ } of PLAN.doors) posed(pose, () => { /*doorLook*/const had = [panels.length, parts.length];/*endDoorLook*//*design*/const DH = M(height || PLAN.doorH);/*endDesign*/const len = M(v ? r[3] - r[1] : r[2] - r[0]), put = along(r, v), f = M(fr), t = dbl ? .025 : M(v ? r[2] - r[0] : r[3] - r[1]) / 2 + .012, m = lift !== undefined ? 'steel' : /*doorLook*/cloth || paint ? 'door' : /*endDoorLook*/dbl/*+*/ || screen/*-*/ ? /*frame*/FRAME || /*endFrame*/'black' : 'door', b = (...q) => put((...p) => bar(m, ...p), ...q);
+for (const { pose, hole: r, v, frame: fr, leaves, double: dbl, lift/*+*/, screen/*-*//*design*/, height, look/*endDesign*//*arch*/, arch, slide/*endArch*//*doorLook*/, cloth, paint/*endDoorLook*//*relief*/, relief/*endRelief*/ } of PLAN.doors) posed(pose, () => { /*doorLook*/const had = [panels.length, parts.length];/*endDoorLook*//*design*/const DH = M(height || PLAN.doorH);/*endDesign*/const len = M(v ? r[3] - r[1] : r[2] - r[0]), put = along(r, v), f = M(fr), t = dbl ? .025 : M(v ? r[2] - r[0] : r[3] - r[1]) / 2 + .012, m = lift !== undefined ? 'steel' : /*doorLook*/cloth || paint ? 'door' : /*endDoorLook*/dbl/*+*/ || screen/*-*/ ? /*frame*/FRAME || /*endFrame*/'black' : 'door', b = (...q) => put((...p) => bar(m, ...p), ...q);
   /*+*/if (!screen) /*-*/fill(r, v, DH, CEIL, 't');/*arch*/ if (!leaves.length && !arch) return; let bow; if (arch) { bow = curved(r, v, arch, len, DH); bow.wall(); ARCHED.push([pose, r, v, arch, DH * 1000]); if (leaves.length) { bow.frame(m, f, t); b(0, f, 0, bow.spring, -t, t); b(len - f, len, 0, bow.spring, -t, t); } } else {/*endArch*/ b(0, f, 0, DH, -t, t); b(len - f, len, 0, DH, -t, t); b(0, len, DH - .045, DH, -t, t);/*arch*/ }/*endArch*/
   for (const { h: [x, d], open: o, shut: s, w: W, glass: gl } of leaves) { const n0 = panels.length, p0 = parts.length, g0 = glass.length, q = (f, u0, u1, t0, t1, y0, y1) => { const X = [x + o[0] * u0 + s[0] * t0, x + o[0] * u1 + s[0] * t1].map(M).sort((a, b) => a - b), Z = [d + o[1] * u0 + s[1] * t0, d + o[1] * u1 + s[1] * t1].map(M).sort((a, b) => a - b); f(X[0], X[1], y0, y1, Z[0], Z[1]); }, B = (n, ...a) => q((...p) => bar(n, ...p), ...a);
     /*arch*/if (arch && !slide) { const way = v3(o[0], 0, o[1]), out = v3(s[0], 0, s[1]), put = new T.Matrix4().makeBasis(way, v3(0, 1, 0), way.clone().cross(v3(0, 1, 0))).setPosition(M(x) + out.x * .022, 0, M(d) + out.z * .022);
@@ -219,7 +219,8 @@ for (const { pose, hole: r, v, frame: fr, leaves, double: dbl, lift/*+*/, screen
       B(/*frame*/FRAME || /*endFrame*/'black', W - (gl ? 95 : 85), W - (gl ? 70 : 65), -45, 85, .8, 1.25); }
     else /*endArch*/if (gl) { /*design*/if (look) sheer(look, (f, u0, u1, y0, y1, t0, t1) => q(f, u0, u1, 16, 24, y0, y1), 45, W - 45, .08, DH - .11, 0); else /*endDesign*/q(pane, 5, W - 10, 16, 24, .06, DH - .06); B(/*frame*/FRAME || /*endFrame*/'black', 0, W, 0, 40, .01, .08); B(/*frame*/FRAME || /*endFrame*/'black', 0, W, 0, 40, DH - .11, DH - .05); B(/*frame*/FRAME || /*endFrame*/'black', 0, 45, 0, 40, .08, DH - .11); B(/*frame*/FRAME || /*endFrame*/'black', W - 45, W, 0, 40, .08, DH - .11); B(/*frame*/FRAME || /*endFrame*/'black', W - 95, W - 70, -45, 85, .75, 1.35); }
     else { q((...p) => pan(lift !== undefined ? 'steel' : 'door', ...p), 0, W, 2, 42, .01, DH - .05); if (lift === undefined) B(/*frame*/FRAME || /*endFrame*/'black', W - 85, W - 65, -40, 84, .9, 1.2); }
-    for (let i = n0; i < panels.length; i++) panels[i].leaf = 1; for (let i = p0; i < parts.length; i++) parts[i].leaf = 1; for (let i = g0; i < glass.length; i++) glass[i].leaf = 1; }/*doorLook*/
+    /*relief*/if (relief) { const way = v3(o[0], 0, o[1]), out = v3(s[0], 0, s[1]), put = new T.Matrix4().makeBasis(way, v3(0, 1, 0), way.clone().cross(v3(0, 1, 0))).setPosition(M(x) + out.x * .022, 0, M(d) + out.z * .022); for (const geo of buildScene.relief(T, relief, M(W), DH - (arch && !slide ? f : .05), arch && !slide && { shape: arch.shape, rise: arch.rise - fr }, len - 2 * f)) { geo.applyMatrix4(put); part('door', geo); } }
+    /*endRelief*/for (let i = n0; i < panels.length; i++) panels[i].leaf = 1; for (let i = p0; i < parts.length; i++) parts[i].leaf = 1; for (let i = g0; i < glass.length; i++) glass[i].leaf = 1; }/*doorLook*/
   if (cloth || paint) { const n = `door ${cloth ? cloth.kind + ' ' + cloth.color : paint}`; MATS[n] ||= cloth ? { c: cloth.color, r: .55, cloth } : { c: paint, r: .5 }; [panels, parts].forEach((list, k) => { for (const p of list.slice(had[k])) if (p.mat === 'door') p.mat = n; }); } // the leaf and its frame, in wood, stone or a colour
 /*endDoorLook*/ });
 /*whole*/since = marks();
@@ -246,7 +247,7 @@ for (const { pose, line: [a, b, c, e], v, segs, gaps, thick } of PLAN.partitions
   for (const [p, q] of segs) unit(M(p), M(q), 0); for (const [p, q] of gaps) unit(M(p), M(q), DH); });
 
 /*whole*/since = marks();
-/*endWhole*//*rail*/// railings of balconies and terraces, in the frame colour: glass, upright bars, level rails, a low wall, or a low wall with glass on it. Each straight piece runs along x from 0
+/*endWhole*//*rail*/// railings of balconies and terraces, in the frame colour: glass, upright bars, level rails, /*timber*/timber, /*endTimber*/a low wall, or a low wall with glass on it. Each straight piece runs along x from 0
 for (const { type, height, path } of PLAN.railings || []) { const h = M(height), m = /*frame*/FRAME || /*endFrame*/'black', low = type.startsWith('parapet'), top = type === 'parapet' ? h - .03 : Math.min(.6, h - .35);
   path.slice(1).forEach((q, i) => { const x0 = M(path[i][0]), z0 = M(path[i][1]), x1 = M(q[0]), z1 = M(q[1]), len = Math.hypot(x1 - x0, z1 - z0), more = i < path.length - 2;
     at(x0, 0, z0, -Math.atan2(z1 - z0, x1 - x0), () => { const run = (k, y0, y1, t = k, mat = m) => bar(mat, i ? -k : 0, len + (more ? k : 0), y0, y1, -t, t);     // from corner to corner
@@ -255,7 +256,9 @@ for (const { type, height, path } of PLAN.railings || []) { const h = M(height),
       if (type === 'glass') run(.03, 0, .1);
       if (type === 'glass' || type === 'parapet_glass') { const n = Math.max(1, Math.ceil(len / 1.5)), y0 = low ? top + .03 : .1; for (let j = 0; j < n; j++) pane(len * j / n + .01, len * (j + 1) / n - .01, y0, h - .03, -.006, .006); run(.025, h - .03, h); }
       if (type === 'bars') { posts(1.8, .02); run(.025, h - .04, h); run(.015, .08, .11); const n = Math.max(1, Math.round(len / .11)); for (let j = 1; j < n; j++) bar(m, len * j / n - .007, len * j / n + .007, .11, h - .04, -.007, .007); }
-      if (type === 'rails') { posts(1.5, .0225); run(.03, h - .04, h); for (let j = 0; j < 5; j++) { const y = .12 + (h - .28) * j / 4; run(.008, y - .008, y + .008); } } }); }); }
+      if (type === 'rails') { posts(1.5, .0225); run(.03, h - .04, h); for (let j = 0; j < 5; j++) { const y = .12 + (h - .28) * j / 4; run(.008, y - .008, y + .008); } }/*timber*/
+      if (type === 'timber') { const turn = q => i + q > 0 && i + q < path.length - 1 && len < .6, n = Math.max(1, Math.round(len / .3)); run(.045, h - .05, h, .045, 'rail'); run(.025, h * .72, h * .72 + .05, .025, 'rail'); run(.025, .1, .15, .025, 'rail');      // posts of a hand wide, and slimmer ones between them
+        for (let j = i ? 1 : 0; j <= n; j++) { const end = j === 0 || j === n, k = end && !turn(j ? 1 : 0) ? .04 : .022, u = Math.min(Math.max(len * j / n, i ? 0 : k), more ? len : len - k); if (len > .25 || j === n || i % 2 === 0) bar('rail', u - k, u + k, 0, h - .05, -k, k); } }/*endTimber*/ }); }); }
 /*endRail*/
 /*whole*/whole(since);
 /*endWhole*//*wallFinish*/// ---------- finishes on walls: a thin layer on the face of a wall. Battens, reeds and frames of moulding stand out from it, and a glow lights the wall beside its two ends
@@ -451,9 +454,11 @@ const mixer = (mat, x, y, z, h, far = .13) => { round(mat, x, y + .004, z, .05, 
   pipe(mat, [[x, y + h * .72, z], [x, y + h * .8, z + far * .35], [x, y + h * .8, z + far * .75], [x, y + h * .66, z + far]], .02); };
 /*vanity*/// a tall tap that stands at the right of a bowl. Its straight spout reaches to the left, over the bowl
 const besideTap = (mat, x, y, z, h, far) => { const s = y + h * .8; round(mat, x, y + .003, z, .046, .006); round(mat, x, y + h / 2, z, .032, h); box(mat, x - far / 2, s, z, far, .018, .022, { r: .004 }); box(mat, x - far + .011, s - .02, z, .022, .04, .022, { r: .004 }); box(mat, x - .045, y + h - .014, z, .09, .008, .012, { r: .003 }); };
-/*endVanity*/// a bowl that stands on a worktop: an oval cup with a thin rim and its drain
-const bowl = (x, y, z, rx, rz, h, metal) => { const r = (k, f, m = 0) => [y + h * k, rx * f - m, rz * f - m, rz * f - m];
-  skinned('china', x, z, [y, r(0, .5), r(.05, .57), r(.25, .75), r(.55, .91), r(.85, .985), r(.97, 1), r(1, 1, .004), r(1, 1, .009), r(.96, 1, .013), r(.8, .97, .014), r(.5, .87, .014), r(.27, .68, .014), r(.17, .42, .012), r(.15, .2), y + h * .15], 48);
+/*endVanity*//*tint*/// clear glass in a colour of its own: light goes through it
+const tinted = o => { if (!o.tint) return; const n = 'tint ' + o.tint; MATS[n] ||= { c: o.tint, r: .06, clear: .55 }; return n; };
+/*endTint*/// a bowl that stands on a worktop: an oval cup with a thin rim and its drain
+const bowl = (x, y, z, rx, rz, h, metal/*tint*/, glassy/*endTint*/) => { const r = (k, f, m = 0) => [y + h * k, rx * f - m, rz * f - m, rz * f - m];
+  skinned(/*tint*/glassy || /*endTint*/'china', x, z, [y, r(0, .5), r(.05, .57), r(.25, .75), r(.55, .91), r(.85, .985), r(.97, 1), r(1, 1, .004), r(1, 1, .009), r(.96, 1, .013), r(.8, .97, .014), r(.5, .87, .014), r(.27, .68, .014), r(.17, .42, .012), r(.15, .2), y + h * .15], 48);
   round(metal, x, y + h * .15 + .002, z, .042, .005); };
 // a mirror on the wall behind, its glass r half as wide and top at y1. An arch is round from y1 - r up. The tour gives it a real reflection
 const looking = (x, y0, y1, z, r, arch, frame) => { const s = arch ? y1 - r : y1, edge = (Q, d) => { Q.moveTo(x - r - d, y0 - d); Q.lineTo(x + r + d, y0 - d); Q.lineTo(x + r + d, arch ? s : s + d); arch ? Q.absarc(x, s, r + d, 0, PI, false) : Q.lineTo(x - r - d, s + d); Q.lineTo(x - r - d, y0 - d); return Q; }, ring = edge(new T.Shape(), .012); ring.holes.push(edge(new T.Path(), -.001));
@@ -470,7 +475,7 @@ const vanity = (w, l, o) => { const k = -l / 2, f = l / 2, lit = w >= 1 && o.wal
   pan('oak', -W, W, .8, .835, k, f); pan('oak', -W, -W + t, .3, .8, k, f, 't'); pan('oak', W - t, W, .3, .8, k, f, 't'); pan('oak', -W, W, .27, .3, k, f); pan('oak', -W + t, W - t, .3, .8, k, k + .012, 'ntbew');
   const n = two ? 2 : 1, d = (w - 2 * t) / n; for (let i = 0; i < n; i++) pan('oak', -W + t + d * i + .002, -W + t + d * (i + 1) - .002, .53, .782, k, f - .004, 'n'); pan('black', -W + t, W - t, .53, .8, f - .03, f - .028, 'tbnew');
   glow(-W + .05, W - .05, .528, k + .03, k + .045); light(0, .52, k + .05, w - .1, .02, 1.6 * w, [0, -1, .3]);
-  const X = lit && !two ? -.05 : 0; for (const x of twice(w)) { const c = x + X, rx = Math.min(.24, W * .62 / n), rz = Math.min(.185, l * .4); bowl(c, .835, .02, rx, rz, .13, 'brass'); two || w < .75 ? mixer('brass', c, .835, k + .05, .25, .15) : /*vanity*/besideTap('brass', c + rx + .045, .835, -.02, .3, .16)/*endVanity*/; if (!two && w >= .75) continue; }
+  const X = lit && !two ? -.05 : 0; for (const x of twice(w)) { const c = x + X, rx = Math.min(.24, W * .62 / n), rz = Math.min(.185, l * .4); bowl(c, .835, .02, rx, rz, .13, 'brass'/*tint*/, tinted(o)/*endTint*/); two || w < .75 ? mixer('brass', c, .835, k + .05, .25, .15) : /*vanity*/besideTap('brass', c + rx + .045, .835, -.02, .3, .16)/*endVanity*/; if (!two && w >= .75) continue; }
   bottle(-W + .09, .835, k + .11); if (w >= .75) { towels(-W + .06 + .18, .3, k + .22, .34, .27, 2); towels(W - .28, .3, k + .22, .2, .2, 2); bottle(W - .11, .3, k + .2); }
   const m = reflects(o, 'arched'), R = /*vanity*/lit ? Math.min(.4, W - .15) : Math.min(.38, W - .06)/*endVanity*/, at0 = lit ? (two ? 0 : X - .04) : 0; if (m !== 'none' && !byWindow(2 * R, k)) looking(at0, 1.04, /*vanity*/2.27/*endVanity*/, k, two && m === 'square' ? W * .72 : R, m === 'arched', 'brass');
   if (lit) for (const y of [1.5, 1.78]) for (const s of two ? [-1, 1] : [1]) wallLight(two ? s * (W - .12) : Math.min(W - .085, at0 + R + .13), y, k, 'brass'); };
@@ -478,7 +483,7 @@ const vanity = (w, l, o) => { const k = -l / 2, f = l / 2, lit = w >= 1 && o.wal
 const washbasin = (w, l, o) => { const k = -l / 2, f = l / 2, W = w / 2, wide = w >= .75, top = wide ? .82 : .85, low = .4;
   pan('oak', -W, W, low, wide ? .79 : .76, k, f - .02, wide ? '' : 't'); pan('black', -W + .01, W - .01, low + .01, wide ? .79 : .76, f - .02, f - .019, 'tbnew');
   const mid = (low + (wide ? .79 : .76)) / 2; for (const [a, b] of [[low, mid - .008], [mid + .008, (wide ? .79 : .76) - .012]]) pan('oak', -W, W, a, b, f - .018, f, 'n');
-  if (wide) { pan('stone', -W, W, .79, top, k, f); for (const x of twice(w)) { bowl(x, top, .025, Math.min(.23, w * .3), Math.min(.18, l * .38), .125, 'silver'); mixer('silver', x, top, k + .05, .235, .14); } }
+  if (wide) { pan('stone', -W, W, .79, top, k, f); for (const x of twice(w)) { bowl(x, top, .025, Math.min(.23, w * .3), Math.min(.18, l * .38), .125, 'silver'/*tint*/, tinted(o)/*endTint*/); mixer('silver', x, top, k + .05, .235, .14); } }
   else { const c = .035, b = Math.min(.13, l * .28), z = (b - c) / 2, a = W - c, d = l / 2 - (b + c) / 2, e = (y, q, sq) => [y, a - q, d - q, d - q, sq, sq, z];
     skinned('china', 0, 0, [[.755, W - .006, f - .006, f - .006, 14], [.757, W - .002, f - .002, f - .002, 14], [.763, W, f, f, 14], [top - .008, W, f, f, 14], [top - .002, W - .002, f - .002, f - .002, 14], [top, W - .008, f - .008, f - .008, 14], e(top, .004, 6), e(top, 0, 6), e(top - .004, .004, 6), e(top - .014, .008, 6), e(top - .06, .018, 5), e(top - .1, .04, 4), e(top - .118, .08, 3), [top - .124, .03, .03, .03, 2, 2, z]], 56); round('china', 0, top - .124, z, .066, .004); round('silver', 0, top - .12, z, .044, .005);
     mixer('silver', 0, top, k + b * .48, .15, Math.min(.12, l * .26)); round('silver', 0, top - .03, z - d + .0135, .022, .004, { rx: PI / 2 }); }
@@ -489,7 +494,12 @@ const toilet = (w, l) => { const k = -l / 2, f = l / 2, W = w / 2, deep = Math.m
   const s = (y, d) => [y, W - d, seat - d, nose - d, 5, 2.15], flat = (a, b) => skinned('china', 0, z, [a, s(a, .012), s(a + .001, .006), s(a + .006, .001), s(b - .006, .001), s(b - .002, .005), s(b, .014), b], 48); flat(.398, .414); flat(.417, .439);
   for (const x of [-1, 1]) round('silver', x * W * .42, .42, k + deep + .02, .02, .07, { rz: PI / 2 });
   slab('china', 0, .39, .775, k + deep / 2, w * .94, deep - .012, 9, .012); slab('china', 0, .778, .803, k + deep / 2, w * .97, deep, 9, .008); round('silver', 0, .8045, k + deep / 2, .058, .005); box('black', 0, .8072, k + deep / 2, .0016, .0006, .054); };
-/*endBath*//*shower*/// a level floor with a drain, a rain head on an arm, a thermostat with a hand shower on its rail, a small shelf, and glass 2.05 high in a slim frame
+/*endBath*//*tub*/// a bathtub that stands free: an oval shell that widens to its rim, and behind it a tap that stands on the floor. As ring() in tubs.py
+const bathtub = (w, l, o) => { const back = .14, h = M(o.height || 580), z = back / 2, a = w / 2, b = (l - back) / 2, metal = { black: 'black', brass: 'brass' }[o.metal] || 'silver', e = 2.5;
+  const r = (y, f, d = 0) => [y, a * f - d, b * f - d, b * f - d, e]; skinned(/*tint*/tinted(o) || /*endTint*/'china', 0, z, [0, r(0, .74), r(.012, .765), r(h * .2, .81), r(h * .5, .88), r(h * .8, .955), r(h - .03, .992), r(h - .01, 1), r(h - .002, 1, .006), r(h, 1, .016), r(h - .003, 1, .032), r(h - .014, 1, .042), r(h * .75, .94, .044), r(h * .5, .88, .046), r(h * .3, .8, .05), r(.13, .7, .055), r(.1, .55, .055), r(.09, .3), .09], 64);
+  round(metal, 0, .092, z, .056, .006); const k = -l / 2 + .045, y = h + .3; round(metal, 0, .006, k, .09, .012); pipe(metal, [[0, .01, k], [0, y - .08, k], [0, y, k + .03], [0, y + .01, k + .1], [0, y - .01, k + .2], [0, y - .05, k + .215]], .03, 40);
+  for (const s of [-1, 1]) round(metal, s * .045, h + .12, k, .034, .05, { rz: PI / 2 }); };
+/*endTub*//*shower*/// a level floor with a drain, a rain head on an arm, a thermostat with a hand shower on its rail, a small shelf, and glass 2.05 high in a slim frame
 const showerBits = (w, l, o) => { const k = -l / 2, f = l / 2, W = w / 2, m = o.metal, x = M(o.head || 0), H = 2.05, G = o.G, d = Math.min(.4, W - Math.abs(x) - .06), far = Math.min(.45, l / 2), T = .008;
     pan('stone', -W, W, 0, .012, k, f, 'b'); bar('steel', x - d, x + d, .012, .0135, k + .06, k + .11); bar('black', x - d + .006, x + d - .006, .0135, .0138, k + .082, k + .088);
     round(m, x, 2.2, k + .006, .06, .012, { rx: PI / 2 }); pipe(m, [[x, 2.2, k], [x, 2.2, k + far * .5], [x, 2.2, k + far - .03], [x, 2.185, k + far]], .022); round(m, x, 2.165, k + far, .036, .03); round(m, x, 2.145, k + far, .25, .012); round('black', x, 2.1385, k + far, .225, .001);
@@ -514,7 +524,8 @@ const showerBits = (w, l, o) => { const k = -l / 2, f = l / 2, W = w / 2, m = o.
 /*bath*/  basin: (w, l, o) => o.design === 'vanity' ? vanity(w, l, o) : washbasin(w, l, o),
   wc: (w, l) => toilet(w, l),
 /*endBath*/
-/*shower*/  // a shower's glass and where you stand, in mm from its middle, as parts() in showers.py
+/*tub*/  tub: (w, l, o) => bathtub(w, l, o),
+/*endTub*//*shower*/  // a shower's glass and where you stand, in mm from its middle, as parts() in showers.py
   shower: (w, l, o) => { const mm = w * 1000, side = o.opening === 'left' ? -1 : 1, G = Array.isArray(o.glass) ? o.glass : [o.glass || 'front'], front = G.includes('front'), up = (a, b) => [a, b].sort((p, q) => p - q), edge = side * (mm / 2 - (mm > 800 ? 700 : mm));
     showerBits(w, l, { G, metal: { black: 'black', brass: 'brass' }[o.metal] || 'silver', hinge: side * mm / 2, ...(mm >= 1200 ? { head: -side * (mm / 2 - Math.min(500, mm * .32)), panel: front && up(-side * mm / 2, side * (mm / 2 - Math.min(700, Math.max(500, mm * .45)))) } : front && { door: up(edge, side * mm / 2), panel: mm > 800 && up(-side * mm / 2, edge) }) }); },
 /*endShower*/  counter: (w, l) => { pan('oak', -w / 2, w / 2, .08, .84, -l / 2, l / 2 - .02); pan('stone', -w / 2, w / 2, .84, .88, -l / 2, l / 2); const n = Math.max(1, Math.round(w / .5)); for (let i = 1; i < n; i++) box('black', -w / 2 + w * i / n, .46, l / 2 - .019, .006, .74, .004); },
@@ -666,4 +677,12 @@ buildScene.archLeaf = (T, arch, W, wide, high, glazed) => { const spring = high 
   add('frame', inner, top, .02); bars(gap, W - (W < wide - .001 ? 0 : gap), .01, .08); bars(gap, gap + .045, .08, first[1]);
   if (W < wide - .001) bars(W - .045, W, .08, last[1]); else bars(W - gap - .045, W - gap, .08, first[1]);
   add('glass', flat(inner, .07), inner, .004); return out; };
-/*endArch*/if (typeof module !== 'undefined') module.exports = buildScene;
+/*endArch*//*relief*/// what is carved on both faces of a leaf of wood, from its hinge at 0, its middle at t = 0: a low panel, and a tall one that is round at its top or follows the arch of the door. Each is a moulding with a raised field in it
+buildScene.relief = (T, kind, W, high, arch, wide) => { const out = [], side = Math.min(.12, W * .16), low = .13, cross = high * .3;
+  const tall = cut => { const a = side + cut, b = W - side - cut, y = cross + .05 + cut, line = [[a, y], [b, y]]; if (arch) { const spring = high - arch.rise / 1000, top = buildScene.arch(arch, wide, side + cut).map(([u, v]) => [u, spring + v]); let run = top.filter(([u]) => u <= b + 1e-6); if (run.length < top.length) { const p = run.at(-1), q = top[run.length]; if (b - p[0] > .002) run.push([b, p[1] + (q[1] - p[1]) * (b - p[0]) / (q[0] - p[0])]); } return [...line, ...run.reverse()]; }
+    const y1 = high - side - cut; if (kind !== 'arch') return [...line, [b, y1], [a, y1]]; const r = (b - a) / 2; for (let i = 0; i <= 24; i++) { const t = Math.PI * i / 24; line.push([a + r + r * Math.cos(t), y1 - r + r * Math.sin(t)]); } return line; };
+  const flat = cut => { const a = side + cut, b = W - side - cut; return [[a, low + cut], [b, low + cut], [b, cross - .05 - cut], [a, cross - .05 - cut]]; };
+  const shape = (line, hole) => { const V = l => l.map(([x, y]) => new T.Vector2(x, y)), s = new T.Shape(V(line)); if (hole) s.holes.push(new T.Path(V(hole))); return s; };
+  for (const of of [flat, tall]) for (const [s, t] of [[shape(of(0), of(.028)), .012], [shape(of(.075)), .008]]) for (const back of [0, 1]) { const g = new T.ExtrudeGeometry(s, { depth: t, bevelEnabled: false }); g.translate(0, 0, back ? -.02 - t : .02); out.push(g.index ? g.toNonIndexed() : g); }
+  return out; };
+/*endRelief*/if (typeof module !== 'undefined') module.exports = buildScene;

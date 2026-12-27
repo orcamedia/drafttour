@@ -24,6 +24,7 @@ function basicSettings(o){
   }
   if(type==='plant'&&obj.at.length===2) out.push({key:'size',name:'Width',kind:'mm',low:80,high:2400,usual:1,per:480,value:tenth((obj.size??1)*480)});
   if(heights[type]) out.push({key:'height',name:'Height',kind:'mm',low:heights[type][0],high:heights[type][1],usual:heights[type][2],top:true,value:obj.height??heights[type][2]});
+  if(type==='tub') pick('metal','Tap',[['chrome','Chrome'],['black','Black'],['brass','Brass']],'chrome');
   if(type==='box') pick('material','Made of',Object.entries({...BASIC_STUFF,...(obj.material&&!BASIC_STUFF[obj.material]?{[obj.material]:title(obj.material)}:{})}),'oak');
   return out;
 }

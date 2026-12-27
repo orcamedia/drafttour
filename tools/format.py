@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from drafttour import arches, brand, cabinets, curtains, doors, ids, lifts, lights, model, openings, outside, parametric, photofinish, railings, showers, symbols, wall_finishes, walllights
+from drafttour import arches, brand, cabinets, curtains, doors, ids, lifts, lights, model, openings, outside, parametric, photofinish, pools, railings, showers, symbols, tubs, wall_finishes, walllights
 
 RECORD = ROOT / 'tests/plan-format.json'
 
@@ -31,9 +31,9 @@ def known():
         'ceiling lights': lights.STYLES, 'items': symbols.SYMBOLS, 'fittings': model.FITTINGS, 'services': model.SERVICES, 'service points': model.POINTS, 'materials': model.MATERIALS,
         'light tones': model.TONES, 'light directions': model.SHINES, 'lighting': model.LIGHT_DEFAULTS, 'sales plan units': model.SALES_UNITS,
         'window panes': openings.KEYS, 'window opens': openings.OPENS, 'window glass': openings.GLASS,
-        'outside roofs': outside.ROOFS, 'outside grounds': outside.GROUNDS, 'outside pools': outside.FORMS, 'outside fences': outside.FENCES, 'outside plants': outside.PLANTS, 'outside lights': outside.LIGHTS, 'outside walls': outside.WALLS,
+        'outside roofs': outside.ROOFS, 'outside roof covers': outside.COVERS, 'outside grounds': outside.GROUNDS, 'outside pools': pools.FORMS, 'outside pool corners': pools.CORNERS, 'outside pool steps': pools.ENTRIES, 'outside fences': outside.FENCES, 'outside plants': outside.PLANTS, 'outside lights': outside.LIGHTS, 'outside walls': outside.WALLS,
         'made to measure': parametric.FAMILIES, **{f'made to measure {name}': settings for name, settings in parametric.FAMILIES.items()}, 'made to measure finishes': parametric.FINISHES, 'made to measure strips': parametric.STRIPS, 'made to measure look': [*parametric.LOOK, *parametric.MADE],
-        'fabrics': photofinish.COVERS, 'cabinet finishes': photofinish.CABINETS, 'photo finishes': photofinish.KINDS, 'railings': railings.TYPES, 'shower metals': showers.METALS,
+        'fabrics': photofinish.COVERS, 'cabinet finishes': photofinish.CABINETS, 'photo finishes': photofinish.KINDS, 'railings': railings.TYPES, 'shower metals': showers.METALS, 'tub metals': tubs.METALS, 'door reliefs': doors.RELIEFS,
         'wall finishes': wall_finishes.KINDS, 'wall finish patterns': wall_finishes.PATTERNS, 'wall finish tiles': wall_finishes.TILES, 'wall finish edges': wall_finishes.EDGES, 'wall finish corners': wall_finishes.CORNERS,
         'wall light metals': walllights.METALS, 'wall light directions': walllights.SHINES,
     }

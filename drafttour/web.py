@@ -8,7 +8,7 @@ from pathlib import Path
 from PIL import ImageDraw, ImageOps
 from shapely.geometry import LineString, box
 from shapely.ops import unary_union
-from . import brand, ceilings, curtains, curves, ids, lifts, model, models, openings, outside, photofinish, railings, stairs, symbols, wall_finishes
+from . import brand, ceilings, curtains, curves, ids, lifts, model, models, openings, outside, photofinish, pools, railings, stairs, symbols, wall_finishes
 from .model import LIGHT_DEFAULTS, ft_in, polys, shape_of
 from .symbols import svg
 
@@ -58,9 +58,10 @@ def ground(kinds=None):
 
 
 def grounds(outside):
-    """The kinds of ground that a garden shows, and the plants when they are realistic: only their pictures go into its tour."""
-    return {outside['ground']['type'], *(q['type'] for q in outside['areas']), *(['paving'] if outside['pools'] or outside.get('levels') or outside.get('low_walls') else []), *(['gravel'] if (outside['roof'] or {}).get('type') == 'flat' else []),
-            *(['plants', 'bark', *(['hedge'] if (outside['fence'] or {}).get('type') == 'hedge' else [])] if outside.get('planting') == 'realistic' else [])}
+    """The kinds of ground that a garden shows, and the plants when they are realistic and there are any: only their pictures go into its tour."""
+    hedge = (outside['fence'] or {}).get('type') == 'hedge'; lush = outside.get('planting') == 'realistic' and (hedge or outside['plants'] or outside.get('flowers') or outside.get('beyond'))
+    return {outside['ground']['type'], *(q['type'] for q in outside['areas']), *(['gravel'] if any(q.get('over') for q in outside['pools']) else []), *(['paving'] if outside['pools'] or outside.get('levels') or outside.get('low_walls') else []), *(['gravel'] if (outside['roof'] or {}).get('type') == 'flat' else []),
+            *(['plants', 'bark', *(['hedge'] if hedge else [])] if lush else [])}
 
 
 def data(m, floors=()):
@@ -76,6 +77,7 @@ def data(m, floors=()):
     def slab():                                            # between this floor and the one below. Where that floor is larger it is a flat roof
         if not m.below and not m.level: return None
         low, gone = floors[m.level - 1].shell, unary_union(holes + [r.region.buffer(2) for r in floors[m.level - 1].tall if r.room.heights[1] > floors[m.level - 1].ceiling and r.region.intersection(m.shell).area < 1e4] + floors[m.level - 1].skies)
+        if getattr(floors[0], 'outside', None) and floors[0].outside.data['roof'] and outside.roofed(floors[0].garden, len(floors)) < m.level: gone = unary_union([gone, *(f.shell for f in floors[:m.level])]).difference(m.shell)      # the roof lies there
         return dict(drop=m.drop, polys=polys(m.shell.union(low).difference(gone)), over=polys(m.shell.difference(low)))
 
     def window(w):
@@ -106,7 +108,7 @@ def data(m, floors=()):
         X=m.width, Y=m.depth, extent=m.extent, ceil=m.ceiling, doorH=m.door_height, outline=m.outline,
         bands=[dict(z0=a, z1=b, polys=p) for a, b, p in m.bands], plan=polys(m.wall_shape), columns=m.columns,
         windows=[window(w) for w in m.windows], hoods=[vars(h) for h in m.hoods],
-        doors=[dict(pose=pose(d), hole=d.hole, v=d.v, frame=d.frame, leaves=d.leaves, double=d.double, at=d.at, fold=d.fold, **(dict(slide=d.slide, arrow=d.arrow, rail=d.rail) if d.slide else {}), **({'lift': d.lift.id} if d.lift else {}), **({'screen': 1} if d.screen else {}), **({'height': d.tall} if d.tall else {}), **({'look': d.look} if d.look else {}), **photofinish.door(d), **({'arch': d.arch} if d.arch else {})) for d in m.doors],
+        doors=[dict(pose=pose(d), hole=d.hole, v=d.v, frame=d.frame, leaves=d.leaves, double=d.double, at=d.at, fold=d.fold, **(dict(slide=d.slide, arrow=d.arrow, rail=d.rail) if d.slide else {}), **({'lift': d.lift.id} if d.lift else {}), **({'screen': 1} if d.screen else {}), **({'height': d.tall} if d.tall else {}), **({'look': d.look} if d.look else {}), **({'relief': d.relief} if getattr(d, 'relief', None) else {}), **photofinish.door(d), **({'arch': d.arch} if d.arch else {})) for d in m.doors],
         partitions=[dict(pose=pose(p), line=p.line, v=p.v, segs=p.segs, gaps=p.gaps, thick=p.thickness, **({'shown': p.shown} if p.doors else {})) for p in m.partitions],
         items=[item(i) for i in m.items], fittings=m.fittings, solid=m.walls + [w.at for w in m.windows if not w.pose] + [[x - w / 2, d - l / 2, x + w / 2, d + l / 2] for x, d, w, l in m.columns],
         dims=[([round(v, 1) for p in q.free for v in p] if q.free else [q.line, q.a, q.line, q.b] if q.v else [q.a, q.line, q.b, q.line]) + [f'{q.mm}{q.suffix}', ft_in(q.mm), int(q.tour_only)] for q in m.dims],
@@ -167,16 +169,18 @@ def things(m):
             out[-1].append(thing)
     drawn, own = m.outside.data['pools'] if m.outside else [], m.garden.get('pools') or []      # those in the ground come first there, then those on a floor
     water = {i: p['water'][0][0] for i, p in zip(sorted(range(len(own)), key=lambda i: 'floor' in own[i]), drawn)}
-    for kind in ('pools', 'areas', 'steps', 'low_walls', 'plants', 'lights'):              # the garden belongs to the ground floor
+    for kind in ('pools', 'areas', 'steps', 'low_walls', 'plants', 'lights', 'posts'):              # the garden belongs to the ground floor
         for i, o in enumerate(m.garden.get(kind) or []):
             if 'id' not in o or o['id'] in seen: continue
             seen.add(o['id'])
             thing = dict(id=o['id'], kind=kind, i=i, at=ids.middle(kind, o))
-            if kind == 'pools': thing.update(edge=o.get('edge', 300), rings=[water[i]])
+            if kind == 'pools': thing.update(edge=pools.edge(o), rings=[water[i]])
             elif kind in ('steps', 'low_walls'): thing.update(name=ids.NAMES[kind], rings=[o.get('shape') or [[x, d] for x, d in box(*o['at']).exterior.coords[:-1]]])
             elif kind == 'areas':
                 thing['rings'] = [o.get('shape') or [[x, d] for x, d in box(*o['at']).exterior.coords[:-1]]]
                 thing['name'] = o.get('name') or outside.GROUNDS[o['type']][0].lower()
+            elif kind == 'posts':
+                (x, d), r = o['at'], o.get('width', outside.POST['width']) / 2; thing.update(name='post', rings=[[[x - r, d - r], [x + r, d - r], [x + r, d + r], [x - r, d + r]]])
             elif kind == 'lights':
                 x, d = o['at']; thing.update(name=outside.LIGHTS[o['type']][0].lower(), rings=[[[x - 150, d - 150], [x + 150, d - 150], [x + 150, d + 150], [x - 150, d + 150]]])
             else:                                          # as wide as its leaves, so that a tap on them is on the plant
