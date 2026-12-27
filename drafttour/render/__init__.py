@@ -130,6 +130,7 @@ def surfaces(folder, m):
     photos = web.ground({q['photo'] for q in scene['materials'] if q.get('photo')})
     for material in scene['materials']:
         kind = material.get('kind')
+        if kind == 'leaf' and not material.get('photo'): kind = 'plain'      # of a house plant drawn by us: a shape, with no picture to be cut out of
         rgb = np.array(list(bytes.fromhex(material['color'][1:]))) / 255
         if photo := photos.get(material.get('photo')):      # it says how much lighter or darker each spot is than the colour, as in the tour
             material |= dict(image=photo['map'], scale=photo['size'], gain=[float(c) * photo['gain'] * material.get('dim', 1) for c in material.get('gain') or rgb**2.2], **({'normal': photo['bumps']} if 'bumps' in photo else {}))
