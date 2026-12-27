@@ -3591,6 +3591,90 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_the_360_tour(self):
+        """Made from the dialog, then walked through: the names at the doors, the plan, the arrow keys, and the night."""
+        import test_pano
+        seen = {}
+
+        def share(repo, page, key):
+            seen['published'] = page
+            return 'https://example.github.io/plans/tours/x/'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime, patch('drafttour.render.run', side_effect=test_pano.drawn), patch('drafttour.render.missing', return_value=''), \
+                patch('drafttour.studio.publish', side_effect=share):
+            projects = Path(folder)
+            (projects / 'flat').mkdir()
+            raw = test_pano.plan(lighting=dict(night=True))
+            (projects / 'flat/plan.yaml').write_text(yaml.safe_dump(raw), encoding='utf-8')
+            server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            server.desk = studio.Desk(projects, 'example/plans')
+            server.host = f'127.0.0.1:{server.server_port}'
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            browser = launch(runtime)
+            page, errors = browser.new_page(), []
+            page.set_default_timeout(20000)
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(f'http://{server.host}/p/flat/')
+            page.click('#roomImages')
+            expect(page.locator('#renderQuality option:checked')).to_have_text('Standard · 1280 px')
+            page.select_option('#renderKind', 'tour')
+            expect(page.locator('#renderRoom')).to_be_disabled()
+            expect(page.locator('#renderQuality option:checked')).to_have_text('Standard · 2048 px')
+            expect(page.locator('#renderStatus')).to_contain_text('It has Day and Night. Some call it a 720° tour.')
+            page.click('#renderNow')
+            expect(page.locator('#jobText')).to_contain_text('The 360° tour is ready: 3 rooms, by day and at night.')
+            made = projects / 'flat/output/flat-360.html'
+            self.assertTrue(made.is_file())
+            page.click('#sharePano')
+            expect(page.locator('#tourStatus')).to_contain_text('flat-360.html')
+            expect(page.locator('#tourCheck')).to_be_hidden()
+            page.click('#confirmPublish')
+            expect(page.locator('#publicLink')).to_have_text('https://example.github.io/plans/tours/x/')
+            self.assertEqual(seen['published'], made.read_bytes())
+            page.click('#closeTour')
+            page.click('#generateTour')                    # the 3D tour is made as before
+            expect(page.locator('#tourStatus')).to_contain_text('-tour.html')
+            expect(page.locator('#tourCheck')).to_be_visible()
+
+            for size in (dict(width=1100, height=750), dict(width=390, height=844)):
+                walk = browser.new_page(viewport=size)
+                walk.set_default_timeout(20000)
+                walk.on('pageerror', lambda error: errors.append(str(error)))
+                walk.goto(made.as_uri())
+                expect(walk.locator('#help')).to_contain_text('Drag to look around')
+                expect(walk.locator('#view option:checked')).to_have_text('Hall')
+                walk.locator('#ways button').focus()
+                walk.keyboard.press('Shift')               # as with the Tab key: what has the focus is turned to
+                walk.evaluate('turnTo(views[0].links[0])')
+                door = walk.get_by_role('button', name='Go to Study')
+                door.click()
+                expect(walk.locator('#view option:checked')).to_have_text('Study')
+                self.assertAlmostEqual(walk.evaluate('heading'), walk.evaluate('views[0].links[0].turn'))    # one goes on looking the way one went
+                expect(walk.locator('#map .room.here')).to_have_count(1)
+                walk.wait_for_function('!fading')
+                self.assertEqual(walk.evaluate('balls.filter(b=>b.visible).length'), 1)
+                before = walk.evaluate('heading')
+                walk.focus('#sphere')
+                walk.keyboard.press('ArrowRight')
+                self.assertGreater(walk.evaluate('heading'), before)
+                lit = lambda: walk.evaluate("""()=>{const c=document.createElement('canvas').getContext('2d');c.drawImage(balls[front].material.map.image,0,0,1,1);return c.getImageData(0,0,1,1).data[0]}""")
+                day = lit()
+                walk.click('#night')
+                expect(walk.locator('#night')).to_have_attribute('aria-pressed', 'true')
+                walk.wait_for_function('night&&!fading')
+                walk.wait_for_timeout(300)
+                self.assertGreater(day, lit() + 80)
+                walk.locator('#map .spot').nth(2).click()  # the store, which has no door
+                expect(walk.locator('#view option:checked')).to_have_text('Store')
+                expect(walk.locator('#ways button')).to_have_count(0)
+                walk.click('#plan')
+                expect(walk.locator('#map')).to_be_hidden()
+                self.assertFalse(walk.evaluate('document.documentElement.scrollWidth>innerWidth'))
+                walk.close()
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_long_jobs(self):
         source = Path(__file__).resolve().parents[1] / 'projects'
         go = threading.Event()

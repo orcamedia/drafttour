@@ -2127,6 +2127,24 @@ rooms:
 
 A panorama is taken where a visitor of the tour stands: at the room's `stand`, 1.5 m above the floor, facing its `look`.
 
+**A 360° tour.** The panoramas of all rooms joined in one page, which some call a 720° tour: all around, and up and down as well.
+Visitors look around and choose the name at a door to go through it. A small plan shows where they are and which way they look.
+Choose **360° tour** as the format in Studio, or use the command line:
+
+    .venv/bin/python build.py lagoon-apartment --pano-tour
+
+- It is one HTML file, `output/lagoon-apartment-360.html`, with every picture inside. It works without internet, and **Publish & share**
+  in Studio puts it on GitHub Pages the same way as the 3D tour.
+- The names stand where one can walk: at doors, arches and the open side of a kitchen, at the stairs and the lift, and in the garden.
+  Nothing has to be placed by hand. Each room is seen from its `stand`.
+- With `lighting: {night: true}` it has **Day** and **Night**. Every room is then drawn twice, so it takes twice as long.
+- Pictures are 1024 px wide at **Preview**, 2048 at **Standard** and 4096 at **High**. On the command line `--render-width` sets it. A
+  visitor sees about a third of that width at a time, so use High for a client. On an M5 Pro with Blender a picture takes about 15
+  seconds at Standard and a minute at High.
+
+It is an extra next to the 3D tour. Its pictures have the quality of a photo on any phone, but one looks from one point in each room
+and cannot walk freely, open doors or try other finishes.
+
 **What the pictures show.** The same model as the tour, with its placed models, glass, stair openings, sloped ceilings and
 rooms open to the floor above, in the plan's `lighting`: the sun, the light of the sky and every lamp, with the light they
 throw on to other surfaces. Each picture is exposed for its room, as a photographer would, and `exposure` makes all of them
@@ -2746,6 +2764,7 @@ program that opens it. The command line draws the pattern of a finish as room im
 | `<name>-elevations.dxf`, `.pdf` and `.png` | The same kitchens and furniture from the front, wall by wall, with sizes and the marks of the cabinet list. The DXF is 1:1 in mm and has the A3 sheets as layouts |
 | `<name>-wall-finishes.pdf`, `.png` and `.csv` | For a plan with `wall_finishes`: each finish with its room, heights and area |
 | With several floors | One drawing, sheet and sales plan for each floor, with the floor's name at the end. The schedule covers the whole building |
+| `*-360.html` with `--pano-tour` | 360° tour: a panorama of every room, joined at the doors |
 | `renders/gallery.html` with `--render` or `--panorama` | Offline gallery alongside PNG stills and 360° JPEGs |
 | `<name>-model.glb` | With `--glb`, or **Export 3D ↓** in the editor: the finished model for Blender, SketchUp and other 3D programs |
 | `<name>-tour.html` | The tour, all in one file. Send it, host it or double-click it. Works offline and asks no other website for anything |
