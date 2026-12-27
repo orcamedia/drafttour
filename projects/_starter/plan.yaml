@@ -171,6 +171,12 @@ rooms:                           # size: put ~ before a side that was not writte
 # railings:
 #   - {line: [3000, 6000, 3000, 7500], type: bars}                              # one drawn by hand: the two ends, inside the outline
 
+# A room can lie higher or lower than the rest of its floor: {name: Bathroom, rects: [...], level: -20}. For a part of a room, and the steps to it:
+# levels:
+#   - {at: [600, 600, 3600, 3400], level: -450}
+# level_steps:
+#   - {at: [3000, 1500, 3600, 2500], up: right}                                 # they stand on the lower floor. up: the way they go up
+
 # A finish for one room, one wall or part of a wall. line = the two ends of the stretch, on the face of the wall. from and to = heights above the floor
 # kinds: paint wallpaper tile wood marble concrete slats fluted panels. Wallpaper patterns: stripes lattice grasscloth leaves
 # wall_finishes:

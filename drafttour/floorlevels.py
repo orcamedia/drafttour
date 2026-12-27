@@ -121,6 +121,13 @@ def data(m):
                 treads=[dict(h=h, lo=q['low'], polys=polys(g)) for q in m.flights for h, g in q['treads']])
 
 
+def bare(d):
+    """[(height, polys)] of the floor one sees, for the light on it: without what lies under the steps, which would share its place in the picture."""
+    from .model import polys as rings
+    shape = lambda polys: unary_union([Polygon(r[0], r[1:]) for r in polys]); steps = unary_union([shape(q['polys']) for q in d['treads']])
+    return [(h, rings(shape(polys).difference(steps))) for h, polys in [(0, d['floor']), *((q['h'], q['polys']) for q in d['floorLevels'])]] + [(q['h'], q['polys']) for q in d['treads']]
+
+
 def symbol(m):
     """The lines of the plan: where the floor changes its height, and the steps. [(x, d, x, d)]"""
     walls = m.solid_walls.difference(unary_union([d.cut for d in m.doors])).buffer(1)
