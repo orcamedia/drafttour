@@ -64,7 +64,7 @@ def shore(side='down', **change):
 def tucked(**roof):
     """A house whose pitched roof lies over its ground floor, with an open deck on the floor above that stands under the gable."""
     ground = dict(LEVELS, items=[]); ground.pop('outside'); ground.pop('name')
-    deck = dict(name='Upper', ceiling=2600, outline=[[10000, 0], [14000, 0], [14000, 7000], [10000, 7000]], walls=[], rooms=[dict(name='Deck', rects=[[10000, 0, 14000, 7000]], balcony='timber', ceiling='sky')])
+    deck = dict(name='Upper', ceiling=2600, outline=[[10000, 0], [14000, 0], [14000, 7000], [10000, 7000]], walls=[], rooms=[dict(name='Upper deck', rects=[[10000, 0, 14000, 7000]], balcony='timber', ceiling='sky')])
     return dict(name='Tucked', floors=[ground | dict(name='Ground'), deck], outside=dict(drop=150, roof=dict(type='gable', ridge='across', pitch=45, overhang=600, overhang_ends=[400, 2500], floor=1) | roof))
 
 

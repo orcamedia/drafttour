@@ -1810,6 +1810,48 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_by_the_sea(self):
+        """In the dialog Outside: the sea along one side of the plot, a roof over the lower of two floors that reaches further at one end, and a timber railing. What it saves builds."""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            raw = outside_shapes.tucked(); raw['outside'] = dict(drop=150, roof=dict(type='gable')); src, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'; src.write_text(json.dumps(raw), encoding='utf-8'); editor.write(model.load(src), html)
+            browser = launch(runtime); errors = []; page = browser.new_page(viewport=dict(width=1280, height=900)); page.set_default_timeout(10000); page.on('pageerror', lambda e: errors.append(str(e))); page.goto(html.as_uri())
+            page.click('#openOutside'); expect(page.locator('#ouEnd1Row')).to_be_hidden(); expect(page.locator('#ouBeachRow')).to_be_hidden()
+            def put(name, value): page.fill(name, str(value)); page.press(name, 'Tab')
+            page.select_option('#ouRoofFloor', '1'); page.select_option('#ouRidge', 'across'); put('#ouPitch', 45); put('#ouEnd2', 2500); expect(page.locator('#ouWrong')).to_have_text('')
+            page.select_option('#ouShore', 'right'); expect(page.locator('#ouWrong')).to_have_text(''); put('#ouBeach', 9000); expect(page.locator('#ouWrong')).to_contain_text('The building stands where the beach falls to the sea'); put('#ouBeach', 5000); put('#ouTide', 800); expect(page.locator('#ouWrong')).to_have_text('')
+            self.assertIn('Sea', page.locator('#ouBoard').inner_html()); page.click('#ouSave'); o = page.evaluate('all.outside')
+            self.assertEqual((o['shore'], o['roof']), (dict(side='right', beach=5000, below=800), dict(type='gable', floor=1, ridge='across', pitch=45, overhang_ends=[500, 2500])))
+            src.write_text(page.evaluate('yaml()'), encoding='utf-8'); got = model.load(src); self.assertEqual(got.outside.warnings, []); self.assertEqual(outside_shapes.apart(json.loads(json.dumps(got.outside.data)), page.evaluate('outsideForTour()')), [])
+            page.click('#preview'); page.click('#fromOutside'); page.wait_for_timeout(800); self.assertEqual(errors, [])
+            page.click('#openOutside'); page.select_option('#ouGround', 'water'); expect(page.locator('#ouShoreRow')).to_be_hidden(); expect(page.locator('#ouWrong')).to_have_text(''); page.click('#ouSave'); self.assertNotIn('shore', page.evaluate('all.outside')); self.assertEqual(errors, [])
+            browser.close()
+
+    def test_round_corners(self):
+        """A corner of the building made round, with its walls and rooms, given another radius, and made square again. An L has an inward corner too."""
+        ring = [[0, 0], [9000, 0], [9000, 5000], [5000, 5000], [5000, 9000], [0, 9000]]
+        walls = [[0, 0, 9000, 200], [8800, 0, 9000, 5000], [4800, 4800, 9000, 5000], [4800, 4800, 5000, 9000], [0, 8800, 5000, 9000], [0, 0, 200, 9000]]
+        plan = dict(name='Round', outline=ring, walls=walls, doors=[dict(at=[3000, 0, 3900, 200], swing='down', hinge='left', outside=True)], rooms=[dict(name='Room', rects=[[200, 200, 8800, 4800], [200, 4800, 4800, 8800]])])
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            src, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            src.write_text(yaml.safe_dump(plan), encoding='utf-8'); editor.write(model.load(src), html)
+            browser = launch(runtime); page = browser.new_page(viewport=dict(width=1400, height=900)); page.set_default_timeout(10000)
+            errors = []; page.on('pageerror', lambda error: errors.append(str(error))); page.goto(html.as_uri()); page.click('#layer-outline')
+            def built(): return model.parse(json.loads(json.dumps(page.evaluate('all'))), src)
+            def radius(corner, mm):
+                page.select_option('#objects', f'corner-{corner}'); page.fill('#o-radius', str(mm)); page.click('#o-round')
+            radius(1, 2000); m = built(); self.assertEqual(m.warnings, []); self.assertEqual(len(m.curved), 1)
+            self.assertAlmostEqual(m.curved[0][0].r, 1900, 0); lost = lambda r, wall: (1 - math.pi / 4) * (r + wall) ** 2 / 1e6
+            area = Polygon(page.evaluate('plan.outline')).area / 1e6; self.assertAlmostEqual(65 - area, lost(2000, 0), 1)
+            inside = m.rooms[0].area; self.assertAlmostEqual(8.6 * 4.6 + 4.6 * 4 - inside, lost(2000, -200), 1)
+            expect(page.get_by_text('Radius of the round corner')).to_be_visible()
+            page.fill('#o-radius', '3000'); page.click('#o-round'); m = built(); self.assertEqual((m.warnings, len(m.curved), round(m.curved[0][0].r)), ([], 1, 2900))      # another radius, not a second curve
+            page.click('#o-square'); self.assertEqual(sorted(page.evaluate('plan.outline')), sorted(ring)); self.assertEqual(sorted(page.evaluate('plan.walls')), sorted(walls)); self.assertEqual(built().rooms[0].area, round(8.6 * 4.6 + 4.6 * 4, 2))
+            at = page.evaluate('plan.outline').index([5000, 5000]); radius(at, 1500); m = built(); self.assertEqual(m.warnings, []); self.assertAlmostEqual(Polygon(page.evaluate('plan.outline')).area / 1e6 - 65, lost(1500, 0), 1)       # the inward one
+            page.click('#o-square'); self.assertEqual(sorted(page.evaluate('plan.walls')), sorted(walls))
+            at = page.evaluate('plan.outline').index([0, 0]); was = page.evaluate('plan.outline'); radius(at, 3500); expect(page.locator('#hint')).to_contain_text('Door 1 is in the way'); self.assertEqual(page.evaluate('plan.outline'), was)
+            radius(at, 9500); expect(page.locator('#hint')).to_contain_text('9000 mm or less here'); self.assertEqual(page.evaluate('plan.outline'), was); self.assertEqual(errors, [])
+            browser.close()
+
     def test_lifts(self):
         shell = [[0, 0], [8000, 0], [8000, 8000], [0, 8000]]
         walls = [[0, 0, 8000, 200], [0, 7800, 8000, 8000], [0, 0, 200, 8000], [7800, 0, 8000, 8000]]

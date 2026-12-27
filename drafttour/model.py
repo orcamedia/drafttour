@@ -978,7 +978,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             rings = [[list(p) for p in o['shape']]] if free_form else [[[a, b], [c, b], [c, e], [a, e]] for a, b, c, e in rs]
             was = free_form or unary_union([box(*r) for r in rs]); bent = curves.bend(was, rings, m.curved)
             if bent is not was and bent.symmetric_difference(was).area > 1e3:
-                if bent.geom_type != 'Polygon' or bent.interiors: bad.append(f'{w}: a curved wall cuts it into pieces. Give the wall less bow, or draw the room on one side of it'); continue
+                if bent.geom_type != 'Polygon' or bent.interiors: bad.append(f'{w}: a curved wall cuts it into pieces. Give the wall less bow, draw the room on one side of it, or give the room a shape that follows the wall'); continue
                 free_form = bent; o = {**o, 'shape': [list(p) for p in bent.exterior.coords[:-1]]}; rs = [[*bent.bounds]]
         U = free_form or unary_union([box(*r) for r in rs])
         if m.lifts: U = U.difference(unary_union([box(*l.at) for l in m.lifts]))
