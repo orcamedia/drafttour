@@ -1,6 +1,7 @@
 """The languages of what a client opens. A file for each: the English text, and what it is in that language, in parts, so that a page
 carries only its own. English is the text in the code itself. What is missing in a file stays in English."""
 import json
+import re
 from functools import cache
 from pathlib import Path
 
@@ -12,6 +13,13 @@ CODES = sorted(p.stem for p in HERE.glob('*.json'))
 @cache
 def read(code):
     return json.loads((HERE / f'{code}.json').read_text(encoding='utf-8'))
+
+
+@cache
+def names():
+    """[(code, what the language calls itself)] in the order of the menu, English first."""
+    table = re.search(r'const NAMES = \{(.*?)\n  \};', (VIEWER / 'languages.js').read_text(encoding='utf-8'), re.S)[1]
+    return [(code, name) for code, name in re.findall(r"([a-z]{2}(?:-[A-Z][a-z]+)?)'?: '([^']+)'", table) if code == 'en' or code in CODES]
 
 
 def words(*parts):

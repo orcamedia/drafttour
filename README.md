@@ -1288,7 +1288,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, and version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, and version 31 the language of the drawings and lists. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 
@@ -2690,11 +2690,30 @@ opens in another language, put its code after the address: `tour.html#lang=dv`. 
 | Africa | Amharic `am`, Hausa `ha`, Swahili `sw`, Yoruba `yo` |
 
 Usual names of rooms and floors are translated too, such as Living room or Bedroom 2. Other names, the project's name, your own notes and the
-names of furniture stay as you wrote them. The printed drawings, the sales plan and Studio itself are in English for now.
+names of furniture stay as you wrote them. Studio itself is in English for now.
 
 The translations were written by an AI assistant and have not been checked by native speakers. Have someone read them before a client does,
 Dhivehi above all. Each language is one file in `drafttour/languages`: the English text and its translation. After changing a text of the tour,
 `python -m unittest discover -s tests -p test_languages.py` says which translations are missing.
+
+### The drawings and lists in another language
+
+Choose **Project details → Language of the drawings and lists** in the editor, or write it in `plan.yaml`:
+
+```yaml
+language: ar      # the codes are those of the tour
+```
+
+The CAD sheet, the wall drawings, the sales plan, the site plan and the schedules of rooms, doors and windows, wall finishes, cabinets and
+the garden then use that language. Usual names of rooms and floors are translated here too. These stay as they are:
+
+- what you wrote yourself: the project's name, notes on the plan, your disclaimer, and names that are not usual ones
+- names of furniture from the library, and names of plants. The botanical name beside a plant is the same everywhere
+- the headings and words in the `.csv` files, so that a spreadsheet or a program that reads them goes on working
+- which way a table runs: in Arabic, Dhivehi, Pashto, Persian and Urdu the words read from right to left, but the columns stay where they are
+
+The sheets are drawn with the fonts of your computer. When it has none for the language, they stay in English and the build says so. The DXF
+names a font of Windows for each script, and CAD programs that lack it use another one. These translations need a native reader too.
 
 ## Walk on a phone
 

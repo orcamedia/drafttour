@@ -3,12 +3,12 @@ import math
 
 import ezdxf
 from ezdxf.enums import TextEntityAlignment as TA
-from ezdxf.fonts import fonts
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import polylabel, unary_union
 
-from . import cad, elevations, gardenlist, outside, schedule
+from . import cad, elevations, gardenlist, outside, schedule, sheetwords
 from .model import ft_in
+from .sheetwords import own, say
 
 LAYERS = [('L-PLOT', 7, 50), ('L-GROUND', 8, 13), ('L-GROUND-FILL', 254, 0), ('L-LEVEL', 7, 35), ('L-WALL', 8, 25), ('L-WALL-FILL', 253, 0), ('L-STEPS', 8, 18), ('L-POOL', 150, 30), ('L-POOL-FILL', 151, 0), ('L-FENCE', 32, 25), ('L-PLANT', 94, 18), ('L-LIGHT', 40, 25), ('L-FURNITURE', 8, 13),
           ('A-ROOF', 7, 35), ('A-ROOF-FILL', 255, 0), ('A-ROOF-LINE', 8, 18), ('A-WALL', 8, 13), ('A-DIM', 8, 13), ('A-TEXT', 7, 18), ('S-TITLE', 7, 35), ('S-VIEWPORT', 9, 0)]
@@ -56,7 +56,7 @@ def figures(m):
 def write(m, out, stem):
     p = plan(m); o = p['o']; scale = fit(p['plot']); up = lambda q: (q[0], -q[1])
     doc = ezdxf.new('R2013', setup=['linetypes']); doc.units = ezdxf.units.MM
-    doc.styles.add('PLAN', font='arial.ttf')
+    doc.styles.add('PLAN', font=sheetwords.CAD.get(sheetwords.NOW.get(), 'arial.ttf'))
     for n, c, lw in LAYERS: doc.layers.add(n, color=c, lineweight=lw)
     doc.layers.get('S-VIEWPORT').dxf.plot = 0
     msp = doc.modelspace()
@@ -78,7 +78,7 @@ def write(m, out, stem):
     taken = []
 
     def text(s, x, d, h, clear=True):                      # h in mm on the sheet
-        wide = fonts.make_font('arial.ttf', 1).text_width(s) * h * scale
+        s = say(s); wide = sheetwords.width(s) * h * scale
         for k in (0, 1.6, -1.6, 3.2, -3.2) if clear else (0,):      # beside a word that is there already
             y = d + k * h * scale; spot = (x - wide / 2, y - h * scale * .7, x + wide / 2, y + h * scale * .7)
             if not clear or not any(spot[0] < t[2] and spot[2] > t[0] and spot[1] < t[3] and spot[3] > t[1] for t in taken): break
@@ -186,7 +186,7 @@ def write(m, out, stem):
             x, d = middle(g); text((q.get('name') or outside.GROUNDS[q['type']][0]).upper(), x, d, 1.9)
             if q.get('level'): text(f'{q["level"]:+g}', x, d + 2.8 * scale, 1.6)      # over the lowest ground
     if o.get('sea') and o['ground']['polys']: text('WATER', *middle(shape(o['ground']['polys'])), 1.9)
-    text(m.name.upper(), *middle(p['building']), 2.8, False)
+    text(own(m.name.upper()), *middle(p['building']), 2.8, False)
     for (what, i), mark in gardenlist.marks(m).items():    # beside each plant and light, as in the garden schedule
         q = o[what][i]; r = q['h'] * SPREAD[q['type']] if what == 'plants' else 1.5 * scale
         text(mark, q['x'] + r + (.8 + .75 * len(mark)) * scale, q['d'], 1.6)

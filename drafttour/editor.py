@@ -4,7 +4,7 @@ from pathlib import Path
 
 import yaml
 
-from . import basics, brand, cabinets, doors, firm, levels, lights, model, models, outside, packs, parametric, photofinish, pools, railings, wall_finishes, walllights, web, workspace
+from . import basics, brand, cabinets, doors, firm, languages, levels, lights, model, models, outside, packs, parametric, photofinish, pools, railings, wall_finishes, walllights, web, workspace
 from .symbols import SYMBOLS, svg
 
 HERE = Path(__file__).parent
@@ -49,7 +49,7 @@ def write(m, out, studio=None, home=None, profile=None):
 
     data = dict(serviceTypes=model.SERVICES, exposed=model.EXPOSED, led=dict(model.LED, shines=model.SHINES, tones=model.TONES), wallPoints=model.POINTS, raw=raw, source=source, models=scene(m), name=m.name, tour=m.tour, starts=[f.start for f in m.floors], shapes=shapes,
                 custom=custom, catalog={**models.LIBRARY, **{k: dict(type='box', group='Imported') for k in custom}},
-                brand=firm.public(m.brand), firm=firm.public(profile or {}))
+                brand=firm.public(m.brand), firm=firm.public(profile or {}), languages=languages.names())
     data['cabinetRules'] = dict(inside=cabinets.INSIDE, limits=cabinets.LIMITS, split=cabinets.SPLIT, towers=cabinets.TOWERS, colours=cabinets.COLOURS, filler=cabinets.FILLER, boards=cabinets.BOARDS, hob=cabinets.HOB, joined=cabinets.JOINED, low=cabinets.LOW, ends=cabinets.ENDS, flue=cabinets.FLUE, knees=cabinets.KNEES)
     data['furnitureRules'] = dict(limits=parametric.LIMITS, families=parametric.FAMILIES, finishes=parametric.FINISHES, door=parametric.DOOR, sizes=parametric.SIZES, look=parametric.LOOK, strips=parametric.STRIPS)
     data['wallLights'] = dict(usual=walllights.USUAL, metals=walllights.METALS, shines=walllights.SHINES, tones=walllights.TONES, limits=walllights.LIMITS, gap=walllights.GAP, place=walllights.PLACE)

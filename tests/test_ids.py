@@ -40,7 +40,7 @@ def house():
 
 def full():
     """The same house with one or two of every other kind that has an id."""
-    raw = house(); ground = raw['floors'][0]
+    raw = house(); ground = raw['floors'][0]; raw['language'] = 'de'
     ground.update(lifts=[dict(at=[2600, 200, 4200, 1800], door='up')], columns=[[4000, 6000, 300], [6000, 6000, 300, 500]], hoods=[dict(at=[3240, -200, 5260, 200], sill=300)],
                   cladding=[[[0, -40], [3000, -40], [3000, 0], [0, 0]]], railings=[dict(line=[4000, 7000, 6000, 7000]), dict(path=[[4000, 7400], [5000, 7400], [5000, 7800]], type='bars')],
                   wall_finishes=[dict(room='Living room', color='#c2a37d')], services=[dict(type='outlet', at=[300, 4500]), dict(type='switch', at=[8400, 4000], lights=['a'])], ceiling_openings=[dict(at=[1200, 1200, 2200, 2200], shape='oval')], labels=[dict(text='Quiet corner', at=[5000, 5200])], levels=[dict(at=[6200, 4300, 7400, 5600], level=300)], level_steps=[dict(at=[5900, 4600, 6200, 5300], up='right')])

@@ -41,6 +41,7 @@ VERSIONS = {
     28: 'posts in the garden, and a timber frame under a floor that reaches over the one below',
     29: 'floors that lie higher or lower, in a room or a part of it, and the steps between them',
     30: 'windows and openings with a shape of their own, frames for glass doors, openings in ceilings and roofs, and glass that goes on into the ceiling or around a corner, and stairs of timber',
+    31: 'the language of the drawings and lists',
 }
 SCHEMA = max(VERSIONS)
 NAMES = dict(walls='wall', doors='door', windows='window', partitions='partition', items='item', rooms='room', stairs='stair', fittings='fitting', lifts='lift', columns='column', hoods='hood', cladding='cladding',

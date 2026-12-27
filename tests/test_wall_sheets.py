@@ -56,6 +56,12 @@ class WallSheets(unittest.TestCase):
         with folder: spots = [c.dxf.center for c in doc.modelspace().query('CIRCLE[layer=="A-TEXT"]')]
         self.assertEqual(len(spots), 20); self.assertGreater(min(p.distance(q) for i, p in enumerate(spots) for q in spots[:i]), 6.8 * scale)
 
+    def test_the_language_of_the_project(self):
+        m = model.load(ROOT / 'examples/tv-wall.yaml'); m.language = 'de'; got = wallsheets.studio(m, dict(walls=[WALL], scale=None))
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / 'w.dxf'; file.write_bytes(base64.b64decode(got['dxf'])); words = {e.dxf.text for e in ezdxf.readfile(file).paperspace().query('TEXT')}
+        self.assertIn('MASSSTAB', words); self.assertNotIn('SCALE', words)
+
     def test_answer(self):
         m = model.load(ROOT / 'examples/tv-wall.yaml'); got = wallsheets.studio(m, dict(walls=[WALL], scale=None))
         self.assertEqual((got['scale'], got['sheets']), (20, 1)); self.assertTrue(base64.b64decode(got['pdf']).startswith(b'%PDF')); self.assertIn(b'HEADER', base64.b64decode(got['dxf'])[:200])

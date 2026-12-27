@@ -124,12 +124,13 @@ def note(m):
     return f'<p class="disclaimer" translate="no">{html.escape(text)}</p>' if text else ''
 
 
-def wrap(text, width):
-    """Break a disclaimer into short lines for a title block."""
-    words, lines, line = str(text).split(), [], ''
+def wrap(text, width, wide=len):
+    """Break a disclaimer into short lines for a title block. Chinese and Japanese break between any two signs."""
+    text = str(text); spaced = wide is len or not re.search(r'[\u3040-\u30ff\u4e00-\u9fff]', text); gap = ' ' if spaced else ''
+    words, lines, line = text.split() if spaced else re.findall(r'[\x21-\x7e ]+|[^\x21-\x7e][，。、：；）]*', text), [], ''
     for word in words:
-        trial = f'{line} {word}'.strip()
-        if line and len(trial) > width:
+        trial = f'{line}{gap}{word}'.strip()
+        if line and wide(trial) > width:
             lines.append(line)
             line = word
         else:
