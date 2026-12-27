@@ -4,11 +4,12 @@ import hashlib
 import io
 import html
 import json
+import re
 from pathlib import Path
 from PIL import ImageDraw, ImageOps
 from shapely.geometry import LineString, box
 from shapely.ops import unary_union
-from . import brand, ceilings, curtains, curves, floorlevels, ids, lifts, model, models, openings, outside, photofinish, pools, railings, stairs, symbols, wall_finishes
+from . import brand, ceilings, curtains, curves, floorlevels, ids, languages, lifts, model, models, openings, outside, photofinish, pools, railings, stairs, symbols, wall_finishes
 from .model import LIGHT_DEFAULTS, ft_in, polys, shape_of
 from .symbols import svg
 
@@ -26,8 +27,14 @@ def three_script():
 
 def viewer_scripts():
     files = ('scene.js', 'finishes.js', 'things.js', 'doors.js', 'mobile.js', 'vr.js', 'quality.js', 'mirrors.js', 'reflections.js', 'person.js', 'plants.js', 'outside.js', 'app.js', 'review.js')
-    return {'three.min.js': three_script(), 'daylight.js': daylight(),
+    return {'three.min.js': three_script(), 'languages.js': languages.script('tour'), 'daylight.js': daylight(),
             **{f: (VIEWER / f).read_text(encoding='utf-8') for f in files}}
+
+
+def says(text, **put):
+    """A sentence of the page that the tour can say in another language. What goes into it: a text, or a list of names and of [sentence, what goes into it]."""
+    plain = lambda v: ', '.join(q if isinstance(q, str) else q[0].format(**{k: plain(w) for k, w in q[1].items()}) for q in v) if isinstance(v, list) else str(v)
+    return f'<span data-say="{html.escape(text)}" data-put="{html.escape(json.dumps(put, ensure_ascii=False))}">{html.escape(text.format(**{k: plain(v) for k, v in put.items()}))}</span>'
 
 
 def template():
@@ -199,23 +206,26 @@ def write(m, out, light=None, review=False):
     """One page with everything inside it: data, light, the 3D library and the viewer. With review, clients can comment on it."""
     page = template()
     area = m.area.replace('Sqm', 'sq m').replace('Sqft', 'sq ft')
-    high = lambda f: f'{f.ceiling} mm ({ft_in(f.ceiling)}) ceiling and {f.door_height} mm ({ft_in(f.door_height)}) doors'
-    h = high(m) if len({(f.ceiling, f.door_height) for f in m.floors}) == 1 else ', '.join(f'{high(f)} on {f.title}' for f in m.floors)
-    other = [f'{r.name} ' + (f'{r.heights[0]} mm' if r.heights[0] == r.heights[1] else f'{r.heights[0]} to {r.heights[1]} mm') for f in m.floors for r in f.rooms if r.over]
-    if other: h += '. Other ceilings: ' + ', '.join(other)
+    size = lambda v: f'{v} mm ({ft_in(v)})'
+    high = lambda f: dict(ceiling=size(f.ceiling), doors=size(f.door_height))
+    h = [says('This model uses a {ceiling} ceiling and {doors} doors.', **high(m))] if len({(f.ceiling, f.door_height) for f in m.floors}) == 1 else \
+        [says('This model uses a {list}.', list=[['{ceiling} ceiling and {doors} doors on {floor}', dict(high(f), floor=f.title)] for f in m.floors])]
+    other = [['{room} {size}', dict(room=r.name, size=f'{r.heights[0]} mm')] if r.heights[0] == r.heights[1] else ['{room} {low} to {high} mm', dict(room=r.name, low=r.heights[0], high=r.heights[1])] for f in m.floors for r in f.rooms if r.over]
+    if other: h.append(says('Other ceilings: {list}.', list=other))
     sky = [r.name for f in m.floors for r in f.rooms if r.sky]
-    if sky: h += '. Open to the sky: ' + ', '.join(sky)
-    if getattr(m, 'outside', None) and m.outside.data['roof']: h += f". The roof reaches {m.outside.data['roof']['top'] + m.outside.data['drop']} mm ({ft_in(m.outside.data['roof']['top'] + m.outside.data['drop'])}) above the ground"
-    notes = ['Dimension lines show the sizes written on the floor plan. Sizes marked ~ were scaled from its image.',
-             f'This model uses a {h}. Heights, colours, finishes and sunlight are assumed unless the plan gives them.', *m.notes]
-    words = dict(NAME=html.escape(m.name), AREA=html.escape(area), ACCENT=m.accent, ACCENT_DARK=m.accent_dark,
-                 BRAND=brand.header(m), DISCLAIMER=brand.note(m), NOTES='\n'.join(f'<li>{html.escape(n)}</li>' for n in notes))
+    if sky: h.append(says('Open to the sky: {list}.', list=sky))
+    if getattr(m, 'outside', None) and m.outside.data['roof']: h.append(says('The roof reaches {size} above the ground.', size=size(m.outside.data['roof']['top'] + m.outside.data['drop'])))
+    notes = [says('Dimension lines show the sizes written on the floor plan. Sizes marked ~ were scaled from its image.'),
+             ' '.join((*h, says('Heights, colours, finishes and sunlight are assumed unless the plan gives them.'))), *map(html.escape, m.notes)]
+    words = dict(NAME=html.escape(m.name), AREA=says('{area}, to scale from the floor plan', area=area), ACCENT=m.accent, ACCENT_DARK=m.accent_dark,
+                 BRAND=brand.header(m), DISCLAIMER=brand.note(m), NOTES='\n'.join(f'<li>{n}</li>' for n in notes))
     for k, v in words.items():
         page = page.replace('{{' + k + '}}', v)
     said = whole(m)
     plan, shown = json.dumps(said, separators=(',', ':')), photofinish.pictures(photofinish.used(said['floors']))
     shapes = models.script(models.used(m.floors))
-    version = hashlib.sha256(json.dumps([plan, words, shapes]).encode()).hexdigest()[:12]   # an approval belongs to exactly this plan, with its notes, the firm's name and the models
+    plain = {k: re.sub(r'<span data-say="[^"]*" data-put="[^"]*">(.*?)</span>', r'\1', v).replace(' translate="no"', '') for k, v in words.items()} | {'AREA': html.escape(area)}     # as these were before the tour had languages, so that an approval given then still counts
+    version = hashlib.sha256(json.dumps([plan, plain, shapes]).encode()).hexdigest()[:12]   # an approval belongs to exactly this plan, with its notes, the firm's name and the models
     code = {'plan-data.js': f'const PLAN={plan};const REVIEW=' + (json.dumps(dict(version=version, **things(m))) if review else 'null') + ';' + (f'const GROUND={json.dumps(ground(grounds(m.outside.data)))};' if getattr(m, 'outside', None) else '')
                             + (f'const PHOTOS={json.dumps(shown)};' if shown else ''),
             'light.js': light if light else 'const LIGHT=null;',

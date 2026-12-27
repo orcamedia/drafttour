@@ -108,16 +108,18 @@ function photosOf(floors){
   const shown=new Set(floors.flatMap(f=>[...Object.values(f.finishes||{}),...f.rooms.map(r=>r.finish),...(f.wallFinishes||[]).map(w=>w.finish),...f.items.flatMap(i=>Object.values(i.cloth||{}))]).map(s=>s?.kind));
   return Object.fromEntries(Object.entries(DATA.photos).filter(([kind])=>shown.has(kind)));
 }
+// A sentence that the tour can say in another language, as says() in web.py
+const tourSays=(text,put={})=>`<span data-say="${escapeText(text)}" data-put="${escapeText(JSON.stringify(put))}">${escapeText(text.replace(/\{(\w+)\}/g,(_,k)=>put[k]))}</span>`;
 function offlineTour(){
   const data=tourData(), modelsUsed={}, shownPhotos=photosOf(data.floors);
   for(const f of data.floors) for(const i of f.items) for(const n of modelNames(i)) modelsUsed[n]=library[n];
   const code={...DATA.viewer.scripts,'plan-data.js':'const PLAN='+JSON.stringify(data)+';const REVIEW=null;'+(data.outside?'const GROUND='+JSON.stringify(groundsOf(data.outside))+';':'')+(Object.keys(shownPhotos).length?'const PHOTOS='+JSON.stringify(shownPhotos)+';':''),
     'models.js':'const MODELS='+modelScript(modelsUsed)+';','light.js':'const LIGHT=null;'};
   const mark=brandNow(), firm=escapeText(mark.firm||''), logo=mark.logo||'';
-  const labels={NAME:escapeText(data.name),AREA:escapeText(all.area||'Interactive tour'),ACCENT:data.accent,
-    ACCENT_DARK:all.accent_dark||'#cfa587',NOTES:'<li>Generated from the edited floor plan. Check measurements on site.</li>',
-    BRAND:firm||logo?`<p class="brand">${logo?`<img src="${logo}" alt="">`:''}${firm?`<span>${firm}</span>`:''}</p>`:'',
-    DISCLAIMER:mark.disclaimer?`<p class="disclaimer">${escapeText(mark.disclaimer)}</p>`:''};
+  const labels={NAME:escapeText(data.name),AREA:all.area?tourSays('{area}, to scale from the floor plan',{area:String(all.area).replace('Sqm','sq m').replace('Sqft','sq ft')}):tourSays('Interactive tour, to scale from the floor plan'),ACCENT:data.accent,
+    ACCENT_DARK:all.accent_dark||'#cfa587',NOTES:'<li>'+tourSays('Generated from the edited floor plan. Check measurements on site.')+'</li>',
+    BRAND:firm||logo?`<p class="brand" translate="no">${logo?`<img src="${logo}" alt="">`:''}${firm?`<span>${firm}</span>`:''}</p>`:'',
+    DISCLAIMER:mark.disclaimer?`<p class="disclaimer" translate="no">${escapeText(mark.disclaimer)}</p>`:''};
   // Replace trusted template slots in one pass so user text cannot introduce slots.
   return DATA.viewer.page.replace(/\{\{(\w+)\}\}|<script src="([^"]+)"><\/script>/g,
     (_,key,file)=>key?labels[key]:'<script>'+code[file].replaceAll('</','<\\/').replaceAll('<!--','<\\!--')+'<'+ '/script>');

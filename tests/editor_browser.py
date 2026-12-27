@@ -25,7 +25,7 @@ from shapely.ops import unary_union
 import yaml
 
 import outside_shapes
-from drafttour import brand, cad, collection, curtains, editor, glb, ids, lifts, model, models, outside, packet, packs, places, pools, roomnames, salesplan, schedule, stairs, studio, team, web, workspace
+from drafttour import brand, cad, collection, curtains, editor, glb, ids, languages, lifts, model, models, outside, packet, packs, places, pools, roomnames, salesplan, schedule, stairs, studio, team, web, workspace
 from test_collection import apart, crate
 from test_ids import named
 
@@ -1571,8 +1571,73 @@ class EditorBrowser(unittest.TestCase):
             page.on('pageerror', lambda error: errors.append(str(error)))
             if script: page.add_init_script(script)
             page.goto(html.as_uri() + query)
-            page.wait_for_function("window.__kit && document.getElementById('say').hidden")
+            page.wait_for_function("window.__kit && document.getElementById('say').hidden", timeout=90000)      # a computer without a graphics card draws the first picture slowly
             yield page
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_the_tour_in_other_languages(self):
+        """The visitor chooses, the page turns round for Arabic and Dhivehi, and English comes back as it was."""
+        plan = model.load(Path(__file__).resolve().parents[1] / 'projects/lagoon-apartment/plan.yaml')
+        read = "()=>[document.documentElement.dir,document.getElementById('mWalk').textContent,document.querySelector('.pin').textContent,document.getElementById('bMeas').getAttribute('aria-label'),document.querySelector('details li').textContent,document.title,document.querySelector('h1').textContent,document.querySelector('hgroup p').textContent]"
+        with self.tour_of(plan) as page:
+            english = page.evaluate(read)
+            self.assertEqual(english[1:4], ['Walk inside', page.evaluate('PLAN.floors[0].rooms[0].name'), 'Measure'])
+            self.assertEqual(english[5:7], [f'{plan.name} interactive plan', plan.name])
+            for code, way in (('ar', 'rtl'), ('dv', 'rtl'), ('de', 'ltr'), ('zh', 'ltr')):
+                page.select_option('#language', code)
+                now, names = page.evaluate(read), languages.read(code)
+                self.assertEqual(now[:4], [way, names['tour']['Walk inside'], names['names'][english[2]], names['tour']['Measure']])
+                self.assertEqual(now[4], names['tour'][english[4]])
+                self.assertEqual(now[6], plan.name)                     # nobody translates the name of a project
+                self.assertIn(plan.name, now[5])
+            page.reload(); page.wait_for_function("window.__kit && document.getElementById('say').hidden", timeout=90000)
+            self.assertEqual(page.evaluate('document.documentElement.lang'), 'zh')      # remembered
+            page.select_option('#language', 'en')
+            self.assertEqual(page.evaluate(read), ['ltr', *english[1:]])
+            self.assertEqual(page.evaluate('document.documentElement.scrollWidth-innerWidth'), 0)
+
+    def test_the_names_of_rooms_stay_on_a_phone_in_every_language(self):
+        """A name is as wide as its script makes it. It is neither cut off at the edge nor on top of another one."""
+        plan = model.load(Path(__file__).resolve().parents[1] / 'projects/lagoon-apartment/plan.yaml')
+        with self.tour_of(plan) as page:
+            page.set_viewport_size(dict(width=390, height=820)); page.wait_for_timeout(500)
+            for code in ('en', *languages.CODES):
+                page.select_option('#language', code); page.evaluate('new Promise(done => { let n = 4; const next = () => n-- ? requestAnimationFrame(next) : done(); next(); })')     # the names are placed when the picture is drawn, however slow the computer
+                boxes = page.evaluate("[...document.querySelectorAll('.pin')].filter(e=>!e.hidden).map(e=>{const q=e.getBoundingClientRect();return [e.textContent,q.left,q.right,q.top,q.bottom]})")
+                self.assertGreater(len(boxes), 5, code)
+                for i, (name, left, right, top, bottom) in enumerate(boxes):
+                    self.assertGreaterEqual(left, 0, (code, name)); self.assertLessEqual(right, 390, (code, name))
+                    for other, a, b, c, d in boxes[:i]:
+                        self.assertFalse(left < b - 1 and right > a + 1 and top < d - 1 and bottom > c + 1, (code, name, other))
+                self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), 390, code)
+
+    def test_the_packet_in_other_languages(self):
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            file = Path(folder) / 'packet.html'
+            file.write_bytes(packet.studio_page(model.load(Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml')))
+            browser = launch(runtime, drawn=True)
+            page, errors = browser.new_page(viewport=dict(width=390, height=800)), []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(file.as_uri()); page.click('[data-page=furniture]')
+            sizes = page.locator('#inventory .line').all_text_contents()
+            page.select_option('#language', 'ar')
+            self.assertEqual(page.locator('#furniture h2').text_content(), languages.read('ar')['packet']['Furniture'])
+            now = page.locator('#inventory .line').all_text_contents()
+            self.assertEqual(len(now), len(sizes))
+            self.assertTrue(all('\u2068' in q for q in now))            # a size keeps its order in a text from right to left
+            page.click('[data-page=live]')                               # the tour inside follows, also when the language changes later
+            inside = "document.querySelector('iframe').contentWindow"
+            page.wait_for_function(f"{inside}.__kit&&{inside}.document.documentElement.lang==='ar'", timeout=60000)
+            page.click('#back'); page.select_option('#language', 'fr')
+            page.wait_for_function(f"{inside}.document.documentElement.lang==='fr'&&{inside}.document.getElementById('language').value==='fr'", timeout=30000)
+            page.select_option('#language', 'ar')
+            page.click('[data-page=review]'); page.fill('#message', 'a wider door'); page.click('#add'); page.fill('#name', 'Sam'); page.click('#changes')
+            self.assertIn('Sam', page.locator('#status').text_content())
+            with page.expect_download() as got: page.click('#download')
+            back = got.value.path().read_text(encoding='utf-8')
+            self.assertIn('<html lang="en">', back)                      # the one who gets it reads it in their own language
+            self.assertIn('a wider door', back)
             self.assertEqual(errors, [])
             browser.close()
 
