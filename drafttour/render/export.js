@@ -99,7 +99,7 @@ for (const [level, floor] of floors.entries()) {
 }
 // What lies around the building, and the land beyond its plot as far as one can see
 if (around) {
-  const {parts, mats} = buildOutside(T, around, around.planting === 'realistic'), ids = {}, green = {leaves:1, needles:1, fronds:1}, photos = {hedge:1, grass:1, paving:1, decking:1, gravel:1, flowerbed:1};      // the other grounds have their pattern from looks.py
+  const {parts, mats} = buildOutside(T, around, around.planting === 'realistic', 1500), ids = {}, green = {leaves:1, needles:1, fronds:1}, photos = {hedge:1, grass:1, paving:1, decking:1, gravel:1, flowerbed:1};      // the other grounds have their pattern from looks.py
   mats.outerwall = {...mats.outerwall, c:face};
   const id = name => ids[name] ??= (() => { const d = mats[name], f = name === 'outerwall' && around.walls;
     if (d.t && f) delete d.t;
@@ -115,9 +115,9 @@ if (around) {
     for (let k=0;k<p.count;k++) { if (once && k%12 > 5) continue;                                                        // a leaf is there once: a renderer sees both its sides
       if (tint && k%3 === 0) i = shade(mat, [0,1,2].map(j => (c.array[k*3+j] + c.array[k*3+3+j] + c.array[k*3+6+j]) / 3));
       put([n.getX(k),n.getY(k),n.getZ(k)], [p.getX(k),p.getY(k),p.getZ(k)], uv.getX(k), -uv.getY(k), i); } }
-  const at = ([x,d]) => new T.Vector2(x/1000,d/1000), [a,b,c,d] = around.bounds, far = 1500e3, y = -around.drop/1000 - .01;
+  if (!around.sea) { const at = ([x,d]) => new T.Vector2(x/1000,d/1000), [a,b,c,d] = around.bounds, far = 1500e3, y = -around.drop/1000 - .01;
   const edge = [[a-far,b-far],[c+far,b-far],[c+far,d+far],[a-far,d+far]].map(at), hole = around.plot.map(at), all = edge.concat(hole), land = materials.push({color:'#93a878', kind:'land', r:.95}) - 1;
-  for (const f of T.ShapeUtils.triangulateShape(edge,[hole])) for (const i of f) put([0,1,0], [all[i].x,y,all[i].y], all[i].x, all[i].y, land);
+  for (const f of T.ShapeUtils.triangulateShape(edge,[hole])) for (const i of f) put([0,1,0], [all[i].x,y,all[i].y], all[i].x, all[i].y, land); }
 }
 flush();
 fs.closeSync(out);
