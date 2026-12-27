@@ -101,6 +101,7 @@ function skyRings(room,outline){
 const ceilingText=new WeakMap(), skySeen=new WeakMap();     // skySeen: floors whose roof or slab was cut for a room open to the sky
 const ceilingKey=i=>{const l=planAt(i),u=i?planAt(i-1):null,f=q=>q.rooms.filter(r=>r.ceiling!==undefined).map(r=>[r.ceiling,roomRings(r)]);return JSON.stringify([f(l),u&&f(u).filter(r=>r[0]==='open'||r[0]==='sky'),l.outline,l.walls,models[i].stairs.map(s=>s.hole),i&&models[i-1].stairs.map(s=>s.hole),models[i].y,...(all.outside?.roof?.floor?[all.outside.roof.floor,all.outside.roof.type]:[])]);};
 function syncCeilings(){
+  models.forEach(evenModel);
   models.forEach((m,i)=>{
     const roof=syncAttic(i), key=ceilingKey(i)+roof;
     if(ceilingText.get(m)===key) return;

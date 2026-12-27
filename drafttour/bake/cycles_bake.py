@@ -1,10 +1,10 @@
-"""The light of a plan by Cycles alone, the renderer of Blender as a small program of its own (mac/cycles.sh makes it).
+"""The light of a plan by Cycles alone, the renderer of Blender as a small program of its own (mac/cycles.sh or windows/cycles.ps1 makes it).
 
 It does what blender_bake.py does: the same scene, from shapes.py, the same number of rays, and the same files with the result.
 tests/test_bake_alone.py compares the two. mac/cycles/light.h says what the program is given.
 """
 import math
-import os
+import re
 from pathlib import Path
 
 import numpy as np
@@ -12,7 +12,7 @@ import shapely
 from scipy.ndimage import distance_transform_edt
 from scipy.spatial import cKDTree
 
-from ..render.cycles import Graph, facing, placed, tag, unit
+from ..render.cycles import Graph, facing, kept, placed, tag, unit
 from .blender_lighting import daylight
 from .shapes import GARDEN, W, Scene
 
@@ -146,19 +146,21 @@ def make(folder, program, samples, finer, invoke, line):
     if added:
         write(folder, scene, 'plain', style=False)
         jobs['plain'] = [f'atlas {n} {n} {samples} atlas.points atlas0.light atlas.directions', f'floor {n} {n} {samples} floor.points floor0.light none.directions']
-    kept = os.getenv('XDG_CACHE_HOME') or Path.home() / 'Library/Caches/DraftTour'
 
-    told = []
+    told, at = [], ['']
 
     def heard(text):
         if text.startswith('LIGHT '): line('BAKE ' + text.split()[1].removesuffix('.light'))
-        elif 'kernels loaded' in text and not told: told.append(line('BAKE compiling'))      # the graphics chip is prepared, which takes most of a minute the first time
+        elif found := re.search(r'Sample (\d+)/(\d+)', text):
+            if found[0] != at[0]: line(f'BAKE sample {found[1]} {found[2]}')       # it says each several times
+            at[0] = found[0]
+        elif 'kernels loaded' in text and chip != 'CPU' and not told: told.append(line('BAKE compiling'))      # the graphics chip is prepared, which takes most of a minute the first time
     listed = []
     invoke([program, '--list-devices'], listed.append, None)
     chip = 'METAL' if any('METAL' in text for text in listed) else 'CPU'
     for name, wanted in jobs.items():
         (folder / f'{name}.txt').write_text('\n'.join(wanted) + '\n', encoding='utf-8')
-        run = lambda chip: invoke([program, '--device', chip, '--background', '--light', str(folder / f'{name}.txt'), str(folder / f'{name}.xml')], heard, dict(XDG_CACHE_HOME=str(kept)))
+        run = lambda chip: invoke([program, '--device', chip, '--background', '--light', str(folder / f'{name}.txt'), str(folder / f'{name}.xml')], heard, kept())
         error = run(chip)
         if error and chip != 'CPU':                        # a graphics chip that is listed and cannot be used, as in a virtual Mac
             chip = 'CPU'

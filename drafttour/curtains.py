@@ -30,9 +30,9 @@ def read(value, where, bad):
     return None if len(bad) > before else NS(kind=kind, drawn=drawn, color=o.get('color'), side=o.get('side'), to=o.get('to', 'floor'))
 
 
-def place(o, c, sill, head, free, high):
+def place(o, c, sill, head, free, high, floor=lambda x, d: 0):
     """Where they hang, in the opening's own directions, or the reason why they cannot. free(x, d): is that floor of a room.
-    high(x, d): how high the ceiling is there. As curtainPlace in editor/curtains.js."""
+    high(x, d): how high the ceiling is there, and floor(x, d): the floor. As curtainPlace in editor/curtains.js."""
     a, b, x1, d1 = o.at
     put = o.pose.out if o.pose else lambda x, d: (x, d)
     mid, half, start, long = ((a + x1) / 2, (x1 - a) / 2, b, d1 - b) if o.v else ((b + d1) / 2, (d1 - b) / 2, a, x1 - a)
@@ -55,9 +55,10 @@ def place(o, c, sill, head, free, high):
         while r < past and free(*spot(u + n * (r + 10), k)): r += 10
         return r
     u0, u1 = -reach(0, -1), long + reach(long, 1)
+    foot = max(floor(*spot(u, k)) for u in (0, long))
     top = min(high(*spot(u, k)) for u in (0, long))
     top = head + 80 if c.kind == 'blind' and top > head + 80 else top if c.kind == 'blind' or top - head <= 600 else head + 200     # a rail on the ceiling, unless that is far above
-    low = head - c.drawn * (head - sill) if c.kind == 'blind' else max(15, sill - 150) if c.to == 'sill' else 15
+    low = head - c.drawn * (head - sill) if c.kind == 'blind' else max(foot + 15, sill - 150) if c.to == 'sill' else foot + 15
     return dict(at=o.at, v=o.v, k=k, half=half, u0=round(u0), u1=round(u1), top=round(top, 1), low=round(low, 1), kind=c.kind, drawn=c.drawn, **({'color': c.color} if c.color else {}))
 
 

@@ -10,7 +10,7 @@ from ezdxf.addons.drawing.matplotlib import MatplotlibBackend
 from ezdxf.addons.drawing.config import BackgroundPolicy, Configuration
 from ezdxf.fonts import fonts
 from ezdxf.enums import TextEntityAlignment as TA
-from . import brand, cabinets, curtains, lifts, openinglist, openings, railings, roomnames, showers, stairs, switches, symbols, tubs, wall_finishes
+from . import brand, cabinets, curtains, floorlevels, levels, lifts, openinglist, openings, railings, roomnames, showers, stairs, switches, symbols, tubs, wall_finishes
 from .model import EXPOSED, LED, SERVICES, ft_in, polys
 from .models import LIBRARY
 
@@ -158,6 +158,7 @@ def draw(m, out, stem, scale=None):
     for st in m.stairs + m.below:
         for q in stairs.symbol(st):
             line(*q, 'A-STAIR')
+    for q in floorlevels.symbol(m) if m.uneven else (): line(*q, 'A-STAIR')
     for l in m.lifts:
         for q in lifts.symbol(l): line(*q, 'A-STAIR')
     for v in m.voids:
@@ -269,6 +270,9 @@ def draw(m, out, stem, scale=None):
         line(a, b, bx, bd, 'A-TEXT')
         solid([[(u, v), (bx + sx, bd + sd), (bx - sx, bd - sd)]], 'A-TEXT')
     for q in getattr(m, 'pools', []): text('POOL', q.shape.centroid.x, q.shape.centroid.y, 150 * K)
+    for x, d, s in floorlevels.marks(m): text(s, x, d, 130 * K)
+    for q in m.flights:                                    # the way up, at the first step
+        a, b, c, d = q['at']; x, y = levels.WAYS[q['up']]; n = q['long'] / len(q['treads']) / 2; text('UP', (a + c) / 2 - x * ((c - a) / 2 - n), (b + d) / 2 - y * ((d - b) / 2 - n), 90 * K)
     for l in m.lifts: text('LIFT', l.inside[0], (l.inner[1] + l.inside[1]) / 2, min(130 * K, (l.inner[2] - l.inner[0]) / 8))
     for r in m.over:
         p = r.hole.representative_point() if not r.hole.contains(r.hole.centroid) else r.hole.centroid
