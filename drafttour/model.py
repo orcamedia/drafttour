@@ -1112,7 +1112,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             if solid_walls.distance(rotate(Point(i.x + c * i.l / 2, i.d + s * i.l / 2), i.angle, (i.x, i.d))) > 60: warn.append(f'wall_light at {i.x:g}, {i.d:g}: no wall behind it. Its back is across from face')
     m.wall_finishes = wall_finishes.read(raw.get('wall_finishes'), m.rooms, m.ceiling, keys, nums, number, bad, warn)
     curved = [(o.cut if hasattr(o, 'cut') else shape_of(o), o.arch, top) for them in ([(d, d.base + d.high) for d in m.doors], [(w, w.head) for w in m.windows]) for o, top in them if o.arch]
-    warn += wall_finishes.resolve(m, m.wall_finishes, solid_bands, curved, [c for c, _ in m.curved])
+    warn += wall_finishes.resolve(m, m.wall_finishes, [(f, 0, solid_walls) for f in [min([0, *(h for h, _ in m.uneven)])] if f] + solid_bands, curved, [c for c, _ in m.curved])
     m.skies = []                                           # what is open to the sky: the room, and on to the edge of the building where it stops short of it
     for r in m.rooms:
         if not r.sky: continue
@@ -1184,7 +1184,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             for i, o in enumerate(them):
                 if not o.hung: continue
                 where = f'{word} {i + 1}'
-                got = curtains.place(o, o.hung, *((o.sill, o.head) if word == 'window' else (o.base, o.base + o.high)), roomy, lambda x, d: ceilings.high(m, x, d))
+                got = curtains.place(o, o.hung, *((o.sill, o.head) if word == 'window' else (o.base, o.base + o.high)), roomy, lambda x, d: ceilings.high(m, x, d), lambda x, d: floorlevels.at(m, x, d))
                 if isinstance(got, str): bad.append(f'{where}: {got}'); continue
                 if word == 'door':
                     if not all(q['glass'] for q in o.leaves): bad.append(f'{where}: curtains are for a glass door'); continue
@@ -1310,6 +1310,9 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             for r in m.rooms:
                 if cell_at(r.stand) in seen and close(r.stand) in left:
                     warn.append(f'room "{r.name}": an open door closes off the way from the start. Turn the door to open the other way, or leave more room beside it')
+    if m.uneven:
+        warn += [f'{i.type} near {i.x:.0f}, {i.d:.0f}: it stands on two heights of the floor. Move it to one of them' for i in m.items if i.type not in ('rug', 'decor') and not i.hang and not i.opts.get('above_floor') and floorlevels.lift(m, i)[1]]
+        warn += [f'the floor drops {h} mm near {x}, {d}, and no railing stands there' for h, x, d in floorlevels.falls(m)]
     m.runs, last = [], False                                # run lengths, blocked first
     for c in cells:
         if not m.runs or c != last:

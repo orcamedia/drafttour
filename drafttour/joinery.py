@@ -8,7 +8,7 @@ from types import SimpleNamespace as NS
 from shapely.affinity import rotate
 from shapely.geometry import LineString, Point
 
-from . import cabinets, models, photofinish
+from . import cabinets, floorlevels, models, photofinish
 
 CARCASE, TOP, HIGH, GAP = 870, 900, 2220, 24              # below the worktop, above it, a tall cabinet, and the gap above a front without a bar
 NAMES = dict(base_unit='Base cabinet', drawer_unit='Drawer cabinet', sink_unit='Sink cabinet', tall_unit='Tall cabinet', wall_unit='Wall cabinet', filler='Filler', side_panel='Side panel',
@@ -232,6 +232,7 @@ def runs(m):
             room = next((q for q in f.rooms if q.U.covers(Point(i.x, i.d))), None)
             r.floor, r.room, r.ceiling = f.title if len(m.floors) > 1 else '', room.name if room else '', room.heights[0] if room and room.heights[0] == room.heights[1] else None
             r.name = (room.name + ' · ' if room and room.name.lower() != i.type else '') + i.type.capitalize() + (' island' if r.island else '') + (' (suggested)' if i.added else '')
+            if r.ceiling and f.uneven: r.ceiling -= floorlevels.lift(f, i)[0]
             if r.island and not r.views[0].hood: r.ceiling = None      # it is far below it
             for u in r.units: count[u.kind] += 1; u.mark = f'{u.kind}{count[u.kind]}'
             r.inside = room; out.append(r)

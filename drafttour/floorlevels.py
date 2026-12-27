@@ -5,13 +5,14 @@ are in mm over the floor of the storey. The rules for steps and edges are those 
 """
 from types import SimpleNamespace as NS
 
-from shapely.geometry import Point, Polygon, box
+from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
 from . import levels
 from .ceilings import flat
 
 DEEP, HIGH, LEAST = -1500, 1500, 10                         # how far a floor can lie under and over its storey, and the least that counts
+FALL = 600                                                 # a higher edge than this needs a railing
 HEADROOM, UNDER = 2000, 50                                  # what is left over a raised floor, and of the slab under a sunken one
 KINDS = 'levels', 'level_steps'
 
@@ -76,6 +77,9 @@ def read(m, raw, shell, walls, slab, keys, bad, warn):
         if g.difference(shell.buffer(1)).area > 1e3 or g.intersection(walls).area > 1e4: bad.append(f'{w}: they reach into a wall or out of the building'); continue
         try: m.flights.append(levels.flight(list(o['at']), o['up'], land))
         except ValueError as e: bad.append(f'{w}: {str(e).replace("ground", "floor")}')
+        else:
+            q = m.flights[-1]; same = unary_union([g for h, g in m.uneven if h == q['low']]) if q['low'] else shell.difference(unary_union([Polygon(), *(g for _, g in m.uneven)]))
+            if q['foot'].difference(same).area > 2e4: bad.append(f'{w}: they must stand on the lower floor, with their high end against the higher one')
     for st, where, p in [(q, 'top', q.head) for q in m.below] + [(q, 'foot', q.foot) for q in m.stairs]:
         if land(*p): bad.append(f'the {where} of the stairs near {p[0]:.0f}, {p[1]:.0f} lies on a floor with a level of its own. Stairs and lifts start on the floor of the storey')
     for l in m.lifts:
@@ -100,8 +104,59 @@ def wells(m):
     return [(lo, hi, g) for lo, hi, _, g in levels.pits([(h, None, g) for h, g in m.uneven])]
 
 
+def under(m, points):
+    """The higher of the floors beside a line, for what stands on it."""
+    out = 0
+    for (a, b), (c, d) in zip(points, points[1:]):
+        l = max(1, ((c - a) ** 2 + (d - b) ** 2) ** .5); u, v = (c - a) / l * 90, (d - b) / l * 90
+        sides = [at(m, a + (c - a) * t + s * -v, b + (d - b) * t + s * u) for t in (.25, .5, .75) for s in (-1, 1)]
+        out = max(sides) if out == 0 else max(out, *sides)
+    return out
+
+
+def data(m):
+    """What the tour draws: the parts of the floor at their heights, the walls around the sunken ones, and the steps."""
+    from .model import polys
+    return dict(floorLevels=[dict(h=h, polys=polys(g)) for h, g in m.uneven], wells=[dict(lo=lo, hi=hi, polys=polys(g)) for lo, hi, g in wells(m)],
+                treads=[dict(h=h, lo=q['low'], polys=polys(g)) for q in m.flights for h, g in q['treads']])
+
+
+def symbol(m):
+    """The lines of the plan: where the floor changes its height, and the steps. [(x, d, x, d)]"""
+    walls = m.solid_walls.difference(unary_union([d.cut for d in m.doors])).buffer(1)
+    lines = unary_union([Polygon(), *(g.boundary for _, g in m.uneven), *(g.boundary for q in m.flights for _, g in q['treads'])]).difference(walls)
+    return [(*a, *b) for g in getattr(lines, 'geoms', [lines]) for a, b in zip(g.coords, g.coords[1:])]
+
+
+def marks(m, gap=350):
+    """How high each part lies, written where little stands: [(x, d, text)], such as +150 or -450."""
+    busy = unary_union([Polygon(), *(i.area for i in m.items if i.type != 'rug'), *(q['foot'] for q in m.flights), *(Point(*r.pin).buffer(500) for r in m.rooms if r.label), *(d.cut.buffer(300) for d in m.doors)])
+    out = []
+    for h, g in m.uneven:
+        for part in flat(g):
+            if part.area < 2e5: continue
+            a, b, c, d = part.bounds; near = lambda p: min(gap, p.distance(part.boundary), p.distance(busy))
+            spots = [Point(a + (c - a) * (i + .5) / 24, b + (d - b) * (k + .5) / 24) for k in range(24) for i in range(24)]
+            best = max((p for p in spots if part.contains(p)), key=lambda p: (round(near(p)), -p.x - p.y), default=part.representative_point())
+            out.append((best.x, best.y, f'{h:+g}'))
+    return out
+
+
 def lift(m, i):
     """How high the floor lies under a piece of furniture, and whether it stands on two heights."""
     parts = [(h, g.intersection(i.area).area) for h, g in split(m, i.area)]
     h = max(parts, key=lambda q: q[1])[0] if parts else 0
     return h, sum(a for k, a in parts if k != h) > .05 * i.area.area
+
+
+def falls(m):
+    """Where the floor drops by so much that a railing belongs there, and none stands: [(height, x, d)], one for each part."""
+    guards = unary_union([Polygon(), *(LineString(r.path).buffer(200) for r in m.railings), *(LineString([p.line[:2], p.line[2:]]).buffer(200) for p in m.partitions if not p.pose)])
+    out = []
+    for line in m.brinks:
+        for g in getattr(line.difference(guards), 'geoms', [line.difference(guards)]):
+            if g.length < 300: continue
+            (a, b), (c, d) = g.coords[0], g.coords[-1]; l = g.length; x, y = (a + c) / 2, (b + d) / 2; u, v = (c - a) / l * 20, (d - b) / l * 20
+            drop = abs(at(m, x - v, y + u) - at(m, x + v, y - u))
+            if drop > FALL and not any(abs(drop - o[0]) < 1 for o in out): out.append((round(drop), round(x), round(y)))
+    return out
