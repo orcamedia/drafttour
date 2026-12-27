@@ -14,7 +14,7 @@ from drafttour import outside, pools
 
 ROOT = Path(__file__).resolve().parents[1]
 EDITOR = ROOT / 'drafttour/editor'
-RULES = dict(roofs=outside.ROOFS, grounds=outside.GROUNDS, forms=pools.FORMS, corners=pools.CORNERS, entries=pools.ENTRIES, fences=outside.FENCES, dormers=outside.DORMERS, plants=outside.PLANTS, lights=outside.LIGHTS, margin=outside.MARGIN, limits=outside.LIMITS, walls=outside.WALLS)
+RULES = dict(roofs=outside.ROOFS, wade=outside.WADE, grounds=outside.GROUNDS, forms=pools.FORMS, corners=pools.CORNERS, entries=pools.ENTRIES, fences=outside.FENCES, dormers=outside.DORMERS, plants=outside.PLANTS, lights=outside.LIGHTS, margin=outside.MARGIN, limits=outside.LIMITS, walls=outside.WALLS)
 shapes = lambda rings: unary_union([Polygon(a, holes).buffer(0) for a, *holes in rings])     # rounded to a tenth of a millimetre, a curve can touch itself
 polys = lambda g: [[[list(p) for p in r.coords[:-1]] for r in (q.exterior, *q.interiors)] for q in outside.flat(g)]
 
@@ -43,6 +43,14 @@ LEVELS = dict(name='Levels', ceiling=2700, outline=[[0, 0], [10000, 0], [10000, 
                  low_walls=[dict(at=[-1000, 10500, 3800, 10800]), dict(at=[9000, 7000, 9250, 10500], height=600), dict(shape=[[12000, 12000], [14000, 12500], [13900, 12800], [11900, 12300]], height=500)],
                  pools=[dict(at=[3500, 16500, 7000, 19500])], plants=[dict(type='tree', at=[-3000, 18000]), dict(type='shrub', at=[13000, 15000])],
                  lights=[dict(type='path', at=[2700, 10200]), dict(type='spot', at=[-3000, 17000])]))
+
+
+def lagoon(**change):
+    """A house over water: decks at two heights with steps between them and into the water, and a pool that sticks out over it."""
+    own = dict(drop=150, plot=[-9000, -6000, 20000, 24000], ground='water', water_depth=1600, roof=dict(type='hip', cover='thatch', pitch=40, overhang=900),
+               areas=[dict(type='decking', at=[-3000, 7000, 11000, 10000]), dict(type='decking', at=[-3000, 10000, 2000, 13000]), dict(type='decking', name='Swim deck', at=[-3000, 16000, 2000, 18500], level=-900)],
+               steps=[dict(at=[-2000, 13000, 0, 16000], up='up'), dict(at=[2000, 16500, 5500, 18000], up='left')], pools=[dict(at=[2300, 10300, 10000, 14000], edge=300, overflow=['down'])], lights=[dict(type='path', at=[-2500, 12500])])
+    return dict(LEVELS, name='Lagoon', items=[dict(type='table', at=[-2500, 7500, -1300, 8500]), dict(type='box', at=[14000, 12000, 16000, 13000], height=400)], outside=own | change)
 
 
 def given(m):
@@ -102,6 +110,8 @@ def apart(a, b, seed=1):
         if off.buffer(-1).area > most: out.append(f'{what}: {off.area:.0f} sq mm apart, of {x.area:.0f}')
     for k in ('name', 'drop', 'bounds', 'walls', 'plants', 'lights'): same(k, a[k], b[k])
     same('top', a['top'], b['top'], .1)
+    same('the sea', {k: v for k, v in a.get('sea', {}).items() if k != 'house'}, {k: v for k, v in b.get('sea', {}).items() if k != 'house'})
+    if 'sea' in a and 'sea' in b: shape('the building over the sea', a['sea']['house'], b['sea']['house'])
     for k in ('type', 'color'): same('ground ' + k, a['ground'][k], b['ground'][k])
     shape('ground', a['ground']['polys'], b['ground']['polys'])
     for k in ('areas', 'pools', 'bands', 'steps', 'flowers', 'open'): same('number of ' + k, len(a[k]), len(b[k]))
@@ -112,7 +122,7 @@ def apart(a, b, seed=1):
         for i, (p, q) in enumerate(zip(a.get(k, []), b.get(k, []))): same(f'{k} {i}', {n: v for n, v in p.items() if n != 'polys'}, {n: v for n, v in q.items() if n != 'polys'}); shape(f'{k} {i}', p['polys'], q['polys'])
     for i, (p, q) in enumerate(zip(a['pools'], b['pools'])):
         for k in ('water', 'edge'): shape(f'pool {i} {k}', p[k], q[k])
-        for k in ('name', 'depth', 'color', 'lit', 'level', 'y', 'stand', 'up'): same(f'pool {i} {k}', p.get(k), q.get(k))
+        for k in ('name', 'depth', 'color', 'lit', 'level', 'y', 'stand', 'up', 'side_color'): same(f'pool {i} {k}', p.get(k), q.get(k))
         for u, v in zip(p['plane'], q['plane']): same(f'pool {i} floor', u, v, .02 if abs(u) > 1 else 1e-5)
         if 'side' in p: shape(f'pool {i} side', p['side'], q['side'])
     for i, (p, q) in enumerate(zip(a['bands'], b['bands'])): same(f'band {i}', [p['z0'], p['z1']], [q['z0'], q['z1']]); shape(f'band {i}', p['rings'], q['rings'])
@@ -130,7 +140,7 @@ def apart(a, b, seed=1):
     r, s = a['roof'], b['roof']
     same('a roof', bool(r), bool(s))
     if r and s:
-        for k in ('type', 'base', 'thick', 'color', 'under'): same('roof ' + k, r[k], s[k])
+        for k in ('type', 'cover', 'base', 'thick', 'color', 'under'): same('roof ' + k, r.get(k), s.get(k))
         same('top of the roof', r['top'], s['top'], 2)
         one, two = ([(shapes(f['polys']), f['plane']) for f in q['faces']] for q in (r, s))
         tiles, others = (unary_union([shapes(f.get('tiles', f['polys'])) for f in q['faces']]) for q in (r, s))

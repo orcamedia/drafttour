@@ -47,10 +47,10 @@ def figures(m):
     p = plan(m); sqm = lambda g: g.area / 1e6
     hard = unary_union([g for q, g in p['areas'] if q['type'] in FILLED] + [g for q in p['steps'] for _, g in q['treads']])
     water = unary_union([g for _, g, _ in p['pools']])
-    out = [('Plot', sqm(p['plot'])), ('Building on the ground', sqm(p['building']))]
+    out = [('Plot', sqm(p['plot'])), ('Building over the water' if (sea := p['o'].get('sea')) else 'Building on the ground', sqm(p['building']))]
     if not hard.is_empty: out.append(('Paving and decking', sqm(hard)))
-    if not water.is_empty: out.append(('Water', sqm(water)))
-    return out + [('Open water' if p['o'].get('sea') else 'Garden', sqm(p['plot']) - sum(v for _, v in out[1:]))]
+    if not water.is_empty: out.append(('Pools' if sea else 'Water', sqm(water)))
+    return out + [('Open water' if sea else 'Garden', sqm(p['plot']) - sum(v for _, v in out[1:]))]
 
 
 def write(m, out, stem):
