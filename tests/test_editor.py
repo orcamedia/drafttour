@@ -80,6 +80,14 @@ class EditorTests(unittest.TestCase):
             subprocess.run(['node', root / 'tests/editor.cjs', page, 'room_review'], check=True, timeout=60)
 
     @unittest.skipUnless(shutil.which('node'), 'Node is needed to exercise the editor scripts')
+    def test_other_languages(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder:
+            page = Path(folder) / 'editor.html'
+            editor.write(model.load(root / 'projects/_starter/plan.yaml'), page)
+            subprocess.run(['node', root / 'tests/editor.cjs', page, 'speech'], check=True, timeout=60)
+
+    @unittest.skipUnless(shutil.which('node'), 'Node is needed to exercise the editor scripts')
     def test_device_loss(self):
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder:

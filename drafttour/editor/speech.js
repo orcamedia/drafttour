@@ -28,7 +28,7 @@ const TALK=(()=>{
       const found=s.test.exec(text);
       if(!found)continue;
       // A text that is little more than places says nothing of what is in them, so there must be a number or a word that is known
-      if(s.fixed<5&&!found.slice(1).every(v=>/\d/.test(v)||!v.trim()||say(v,deep+1)!==v))continue;
+      if(s.fixed<5&&!found.slice(1).every(v=>/\d|\.\w+$/.test(v)||!v.trim()||say(v,deep+1)!==v))continue;
       return s.to.replace(/\{(\d)\}/g,(all,k)=>found[k]===undefined?all:put(say(found[k],deep+1)));
     }
   }

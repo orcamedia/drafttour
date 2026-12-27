@@ -144,16 +144,21 @@ def shown(text):
         if not re.search(r'[^\W\d_]{2}', t.replace(HOLE, ' ')): continue
         for bit in re.split(r' +· +|^· +| +·$', t):                               # the parts of a line are said one by one
             bit = re.sub(HOLE + r'(\s*' + HOLE + ')+', HOLE, bit.strip()); k = iter(range(1, 99))
-            if re.search(r'[^\W\d_]{2}', bit.replace(HOLE, ' ')): yield re.sub(HOLE, lambda m: '{%d}' % next(k), bit)
+            bit = re.sub(HOLE, lambda m: '{%d}' % next(k), bit)
+            if re.search(r'[^\W\d_]{2}', re.sub(r'\{\d+\}', ' ', bit)) and not OWN.search(bit): yield bit
 
 
 CODE = re.compile(r'^[a-z][a-z0-9]*([-_:.][A-Za-z0-9]+)*$|^[a-z]+[A-Z]\w*$|^[#.\[>*:]|^data:|^(M|matrix|translate|rgb|hsl|url|calc|var)\b.*[\d(]|^[\w-]+/[\w.+-]+$|^https?:|=>|[;{}]\s*$|^--|^\$')
 
 
+# What is left of the program's own language once a text is taken apart: names of parts, attributes, addresses, commands
+OWN = re.compile(r"""^[-_#./@^]|^[-\w.]*[-_]\{|^[-\w]+:\{\d\}$|^\{\d\}[-_A-Za-z.]*$|="|^<|^\w+\(\{|^\S+\.(json|glb|svg|webp|html)$|^\w+/\{|^[a-z]+(\.[a-z]+)+|^[a-z]{1,3}-?\{|^[a-z]+_\w+: |^WF\{|^s-|^VEC\d|charset|^const |^python |^script,|^text/|^M\{|^image/|^\S*\d\S*$|^--""")
+
+
 def visible(text, before, after):
     """Whether a string of a script is for people, and not a name of the program's own."""
     if not re.search(r'[^\W\d_]{2}', text): return False
-    if re.search(r'(===|!==|\bcase|\bgetElementById\(|\$\(|querySelector(All)?\(|closest\(|matches\(|(add|remove)EventListener\(|createElement(NS)?\(|\[|includes\(|getContext\(|getAttribute\(|hasAttribute\(|removeAttribute\(|toggle\(|fetch\(|setAttribute\(|class(List|Name)\S*\(?=?|\.(id|type|style|href|cursor|dataset\.\w+|role|kind|mode)\s*=)\s*$', before) and not re.search(r'[A-Za-z] [a-z]', text) and '<' not in text: return False
+    if re.search(r'(===|!==|\bcase|\bgetElementById\(|\$\(|querySelector(All)?\(|closest\(|matches\(|(add|remove)EventListener\(|createElement(NS)?\(|\[|includes\(|getContext\(|getAttribute\(|hasAttribute\(|removeAttribute\(|toggle\(|fetch\(|setAttribute\(|class(List|Name)\S*\(?=?|\.(id|type|style|href|cursor|dataset\.\w+|role|kind|mode)\s*=)\s*$', before) and not re.search(r'[A-Za-z] [a-z]|^[A-Z][a-z]', text) and '<' not in text: return False
     if re.match(r'\s*(===|!==|\]|:(?!:))', after) and ' ' not in text: return False
     return not CODE.search(text) or '<' in text
 
@@ -178,7 +183,7 @@ def pages():
 def messages():
     """What Python says when something is wrong, and what it warns of: Studio shows it as it is."""
     def put(e):
-        if isinstance(e, ast.Constant): return [e.value] if isinstance(e.value, str) else [HOLE]
+        if isinstance(e, ast.Constant): return [re.sub(r'\{\w*\}', HOLE, e.value)] if isinstance(e.value, str) else [HOLE]
         if isinstance(e, ast.JoinedStr):
             out = ['']
             for v in e.values: out = [a + b for a in out for b in (put(v.value) if isinstance(v, ast.FormattedValue) and isinstance(v.value, ast.IfExp) else put(v) if isinstance(v, ast.Constant) else [HOLE])]
@@ -188,19 +193,37 @@ def messages():
         return [HOLE]
     for f in sorted(ROOT.glob('*.py')):
         if f.stem in QUIET: continue
-        for node in ast.walk(ast.parse(f.read_text(encoding='utf-8'))):
+        tree = ast.parse(f.read_text(encoding='utf-8'))
+        if f.stem in ALL:
+            inside = {id(v) for q in ast.walk(tree) if isinstance(q, ast.JoinedStr) for v in ast.walk(q) if v is not q} | {id(q.body[0].value) for q in ast.walk(tree) if isinstance(q, (ast.Module, ast.FunctionDef, ast.ClassDef)) and q.body and isinstance(q.body[0], ast.Expr)}
+            for node in ast.walk(tree):
+                if isinstance(node, (ast.Constant, ast.JoinedStr)) and id(node) not in inside:
+                    for text in put(node):
+                        if re.match(r'[A-Z\ue000][^=<>#]*$', text) and re.search(r'[a-z]{3}', text): yield from ((f.name, t) for t in shown(text))
+        for node in ast.walk(tree):
             call = node.exc if isinstance(node, ast.Raise) else node if isinstance(node, ast.Call) and getattr(node.func, 'attr', getattr(node.func, 'id', '')) in ('append', 'warn', 'say', 'tell', 'refuse', 'wrong', 'fail') else None
             for e in getattr(call, 'args', [])[:1]:
                 for text in put(e):
                     if re.search(r'[A-Za-z]{2} [a-z]', text) and (f.stem not in RAW or re.match(r'room "|plot: |The |This |There ', text)): yield from ((f.name, t) for t in shown(text))
 
 
-QUIET = {'packs', 'check', 'cli', 'sheetwords'}                                 # say nothing in Studio, or in words of their own
+ALL = {'layoutcheck', 'check'}                                                  # what these find is shown in Studio, wherever it stands in them
+QUIET = {'packs', 'cli', 'sheetwords'}                                 # say nothing in Studio, or in words of their own
 RAW = {'model', 'levels', 'pricing', 'ceilings', 'cabinets', 'parametric', 'openings', 'wall_finishes', 'railings', 'pools', 'outside', 'lights', 'walllights', 'curtains', 'curves', 'stairs', 'lifts'}    # speak of the keys in plan.yaml, which are English
 
 
 # Words that the code makes out of its own keys, so that they stand nowhere as they are shown
-ALSO = ('Morning', 'Noon', 'Sunset', 'Overcast', 'Elevation', 'Sunlight', 'Warmth', 'Exposure', 'Spa', 'Tile', 'Lounge', 'Dining', 'Study', 'Downlight', 'Pendant', 'Track', 'Cove')
+ALSO = ('Morning', 'Noon', 'Sunset', 'Overcast', 'Elevation', 'Sunlight', 'Warmth', 'Exposure', 'Spa', 'Tile', 'Lounge', 'Dining', 'Study', 'Downlight', 'Pendant', 'Track', 'Cove', 'Monitor', 'Laptop', 'Chrome', 'Panes', 'Pattern', 'End', 'From', 'Arrow',
+        'One', 'Two', 'Arched', 'Washbasin', '{1} model', '{1} wall', '{1} door', '{1} window', '{1} problem', '{1} problems', '{1} thing could be better', '{1} things could be better',
+        '{1} desk in {2} without a window in sight within {3} m', '{1} desks in {2} without a window in sight within {3} m',
+        'Pictures {1}', 'Tour check {1}', 'Realistic light {1}', 'Install Blender first.', 'Download {1}', 'Open {1}', '{1}: drag it', 'Set aside: {1}', 'Bring back: {1}', 'Problem {1}: {2}', 'Could be better {1}: {2}',
+        '{1} column', '{1} columns', '{1} surround', '{1} surrounds', '{1} finish', '{1} finishes', '{1} part at its own level', '{1} parts at their own level', '{1}: its floor lies {2} lower', '{1}: its floor lies {2} higher',
+        '{1} is editing this project', '{1} took over editing', '{1}: Export it as GLB, glTF, FBX or OBJ first.', '{1}: read as centimetres.', 'Saving…', 'Units together {1}', '{1} in {2}', '{1} as it comes', '{1} × {2}',
+        'Carpet', 'Label', 'Material', 'Existing', 'Replace', 'Tour', 'My own design', '{1}: this is not a glTF 2 binary file', 'Steps: drag a box where they go',
+        '{1}: drag it. The dot is the middle of its front', 'Pool: the water is too shallow for a bench on that side',
+        'To read a DWG, install the free ODA File Converter (opendesign.com) or LibreDWG and try again. You can also save the DWG as DXF in any CAD program.',
+        'Changed: {1}', 'New: {1}', 'Removed: {1}', '{1}: ceiling {2}', '{1}: open to the floor above',
+        *(f'{c} {k}' for c in ('Black', 'Dark grey', 'Grey', 'Light grey', 'Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Purple', 'White') for k in ('filled', 'lettering', 'lines {1}')))
 
 
 def names():
