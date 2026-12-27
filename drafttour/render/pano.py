@@ -38,7 +38,9 @@ class Grid:
         k = np.flatnonzero(self.free)
         self.x, self.y = self.x0 + (np.arange(self.nx * self.ny) % self.nx + .5) * CELL, self.y0 + (np.arange(self.nx * self.ny) // self.nx + .5) * CELL
         self.of = np.full(len(self.free), -1)
-        line = deque()
+        indoors = shapely.contains_xy(floor.shell, self.x, self.y)
+        own = {i: indoors != bool(stop.get('outside')) for i, stop in stops}
+        first = []
         for i, stop in stops:
             inside = k[shapely.contains_xy(stop['region'], self.x[k], self.y[k])] if stop['region'] is not None else []
             if not len(inside):                            # a place in the garden, or a room without a free spot of its own: from where one stands
@@ -46,14 +48,16 @@ class Grid:
                 inside = [] if cell is None or math.dist((self.x[cell], self.y[cell]), stop['at']) > 2 * CELL else [cell]
             inside = [c for c in inside if self.of[c] < 0]
             self.of[inside] = i
-            line.extend(inside)
+            first.extend(inside)
+        for within in (True, False):                       # the rooms share the floor and the places outside the garden. Then what is left, such as the way through an outer door
+            line = deque(first if within else np.flatnonzero(self.of >= 0))
+            while line:
+                a = line.popleft()
+                for b in self.beside(a):
+                    if self.of[b] < 0 and (not within or own[self.of[a]][b]):
+                        self.of[b] = self.of[a]
+                        line.append(b)
         self.meet = {}
-        while line:
-            a = line.popleft()
-            for b in self.beside(a):
-                if self.of[b] < 0:
-                    self.of[b] = self.of[a]
-                    line.append(b)
         for a in np.flatnonzero(self.of >= 0):
             for b in self.beside(a):
                 if self.of[b] != self.of[a]: self.meet.setdefault((int(self.of[a]), int(self.of[b])), []).append((int(a), int(b)))
