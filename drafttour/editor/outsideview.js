@@ -16,7 +16,7 @@ function outsideData(ways=true){
     const levels=all.floors||[all], floors=models.map((m,i)=>{
       const rooms=levels[i].rooms||[], skies=skiesOf(levels[i],m.outline,m.ceil), open=rooms.filter(r=>balconyOf(r)||openToSky(r)).map(r=>roomRings(r).map(q=>[leftTurning(q)]));
       const shell=[[leftTurning(m.outline)]];
-      return {shell,covered:skies.length?cutRegion(shell,skies.map(q=>[[leftTurning(q)]])):shell,outdoor:open.length?joinRegions(open):[],y:m.y,ceil:m.ceil,lets:atticOf(i)?.lets};
+      return {shell,covered:skies.length?cutRegion(shell,skies.map(q=>[[leftTurning(q)]])):shell,outdoor:open.length?joinRegions(open):[],holes:m.voids.length?joinRegions(m.voids.map(v=>[[leftTurning(v.ring)]])):[],y:m.y,ceil:m.ceil,lets:atticOf(i)?.lets};
     });
     let ground=null;
     if(ways){

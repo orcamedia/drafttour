@@ -444,6 +444,14 @@ class Outside(unittest.TestCase):
         raw = outside_shapes.tucked(); raw['floors'][1]['outline'] = [[0, 0], [10000, 0], [10000, 7000], [0, 7000]]; raw['floors'][1]['rooms'][0]['rects'] = [[0, 0, 10000, 7000]]; raw['outside'] = dict(roof=dict(type='none'), frame={})
         self.assertTrue(any('no floor reaches' in w for w in model.parse(raw, SAMPLE).warnings))
 
+    def test_the_frame_is_open_where_stairs_come_up(self):
+        for along in ('right', 'down'):
+            m = model.parse(outside_shapes.climbed(along=along), SAMPLE); f, hole = m.outside.data['frames'][0], m.floors[1].below[0].hole; clear = hole.buffer(-outside.FRAME['lip'] - 1)
+            under, edge, beams = (unary_union([Polygon(r[0], r[1:]) for r in f[k]]) for k in ('under', 'edge', 'beams'))
+            for name, g in (('under', under), ('edge', edge), ('beams', beams)): self.assertLess(g.intersection(clear).area, 1, f'{name} {along}')
+            self.assertLess(hole.buffer(60, join_style='mitre').difference(hole).difference(edge).area, 1e3)      # timber all around it
+            whole = model.parse(outside_shapes.timbered(False, along=along), SAMPLE).outside.data['frames'][0]; self.assertGreater(len(whole['beams']), 5); self.assertLess(beams.difference(unary_union([Polygon(r[0], r[1:]) for r in whole['beams']])).area, 1e3)      # the other beams stay where they were
+
     def test_a_deck_open_to_the_sky_is_pictured_in_daylight(self):
         shots = render.cameras(model.parse(outside_shapes.tucked(), SAMPLE), [], True, True, 640, 1)
         self.assertEqual({s['name'] for s in shots if 'bright' in s and s['floor']}, {'Upper deck'}); self.assertTrue(any('bright' not in s for s in shots))
@@ -514,7 +522,7 @@ class Outside(unittest.TestCase):
                                 steps=[dict(at=[14000, 12000, 15500, 12300], up='up')], low_walls=[dict(at=[12700, 12000, 13000, 18000]), dict(at=[13500, 13500, 15000, 13800])], lights=[])
         lagoon = outside_shapes.lagoon; made |= {'over water': lagoon(), 'over water, no steps': lagoon(steps=[], pools=[], drop=700), 'over water, a high deck': lagoon(areas=[dict(type='decking', at=[-3000, 7000, 11000, 13000], level=300), dict(type='paving', at=[-3000, 14000, 2000, 18000])], steps=[], low_walls=[dict(at=[-3000, 12700, 1500, 13000])]),
                  'over water, no decks': lagoon(areas=[], steps=[], lights=[])}
-        made |= {f'the sea {side}': outside_shapes.shore(side) for side in outside.SIDES} | {'the roof under a deck': outside_shapes.tucked(), 'the same at both ends': outside_shapes.tucked(overhang_ends=1500), 'a gable with a point': outside_shapes.tucked(overhang_ends=[400, 800], overhang_ridge=[400, 3800]), 'a deck on posts': outside_shapes.timbered(), 'its beams the long way': outside_shapes.timbered(False, along='down', spacing=900, height=240), 'points at both ends': outside_shapes.tucked(overhang_ends=600, overhang_ridge=2000)}
+        made |= {f'the sea {side}': outside_shapes.shore(side) for side in outside.SIDES} | {'the roof under a deck': outside_shapes.tucked(), 'stairs through a deck': outside_shapes.climbed(), 'the same at both ends': outside_shapes.tucked(overhang_ends=1500), 'a gable with a point': outside_shapes.tucked(overhang_ends=[400, 800], overhang_ridge=[400, 3800]), 'a deck on posts': outside_shapes.timbered(), 'its beams the long way': outside_shapes.timbered(False, along='down', spacing=900, height=240), 'points at both ends': outside_shapes.tucked(overhang_ends=600, overhang_ridge=2000)}
         made['trees around'] = sample(beyond='tree', planting='realistic')
         made['climbers'] = sample(low_walls=[dict(at=[-3000, 1000, -2800, 5000], height=2200, finish='boards')], plants=[dict(type='climber', at=[-2600, 3000]), dict(type='climber', at=[-3300, 3000], color='#e6762f', height=2000), dict(type='climber', at=[-200, 3000]), dict(type='climber', at=[-1500, 5500])])
         built = [model.parse(raw, SAMPLE) for raw in made.values()]

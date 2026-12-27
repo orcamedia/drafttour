@@ -71,6 +71,12 @@ def timbered(posts=True, **frame):
     return raw
 
 
+def climbed(**frame):
+    """The same deck, with stairs that come up through it from the garden."""
+    raw = timbered(False, **frame); raw['floors'][0]['stairs'] = [dict(at=[11200, 1500, 15000, 2500], up='right')]
+    return raw
+
+
 def tucked(**roof):
     """A house whose pitched roof lies over its ground floor, with an open deck on the floor above that stands under the gable."""
     ground = dict(LEVELS, items=[]); ground.pop('outside'); ground.pop('name')
@@ -80,7 +86,7 @@ def tucked(**roof):
 
 def given(m):
     """What the editor hands to outsideShapes(), taken from the plan as Python read it."""
-    floors = [dict(shell=polys(f.shell), covered=polys(f.shell.difference(unary_union(f.skies))), outdoor=polys(unary_union([r.U for r in f.rooms if r.outdoor])), y=f.elevation, ceil=f.ceiling, lets=[dict(kind='dormer' if q.kind == 'dormer' else 'window', i=q.i, open=True, hole=polys(q.hole), **(dict(tiles=polys(q.tiles)) if q.pieces else {})) for q in f.lets if q.open]) for f in m.floors]
+    floors = [dict(shell=polys(f.shell), covered=polys(f.shell.difference(unary_union(f.skies))), outdoor=polys(unary_union([r.U for r in f.rooms if r.outdoor])), holes=polys(unary_union([st.hole for st in f.below])), y=f.elevation, ceil=f.ceiling, lets=[dict(kind='dormer' if q.kind == 'dormer' else 'window', i=q.i, open=True, hole=polys(q.hole), **(dict(tiles=polys(q.tiles)) if q.pieces else {})) for q in f.lets if q.open]) for f in m.floors]
     g, doors = m.floors[0], []
     ring = lambda k: k.pose.poly(k.at) if k.pose else outside.box(*k.at)
     for k in g.doors:
