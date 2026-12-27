@@ -69,7 +69,7 @@ let aroundHeard=null; // told how that work goes, by the window that shows it
 function setupAround(){ // returns what to do when a build starts, and when its files are there
   const too=$('aroundToo'),quality=$('aroundQuality'),now=$('aroundNow'),says=text=>{$('aroundStatus').textContent=text;};
   const slow=DATA.studio.slow?' Without Blender this PC draws it on its processor, which can take minutes for each room.':'';
-  let ready=false,making=false;
+  let ready=false,making=false,older=false;               // older: the files were built again since that work started
   $('buildAround').hidden=!!DATA.studio.off?.includes('render');
   too.checked=localStorage.getItem('drafttour-360')==='yes';
   quality.value=localStorage.getItem('drafttour-360-quality')||'standard';
@@ -80,7 +80,7 @@ function setupAround(){ // returns what to do when a build starts, and when its 
     now.hidden=!too.checked||!ready||making;
   }
   async function make(){
-    making=true;shows();
+    making=true;older=false;shows();
     try{
       if(jobRuns()) throw Error('Studio is still busy with: '+jobSeen.title+'. Choose Make 360° tour when that is ready.');
       aroundHeard=heard;
@@ -88,7 +88,7 @@ function setupAround(){ // returns what to do when a build starts, and when its 
     }catch(error){aroundHeard=null;making=false;says(error.message);shows();}
   }
   function heard(job){
-    if(['running','stopping'].includes(job.state)) return says('Making the 360° tour · '+Math.floor(job.part*100)+'%'+jobLeft(job)+'. You can close this window and go on editing.');
+    if(['running','stopping'].includes(job.state)) return says('Making the 360° tour'+(older?' of the plan as it was before':'')+' · '+Math.floor(job.part*100)+'%'+jobLeft(job)+'. You can close this window and go on editing.');
     aroundHeard=null;making=false;
     says(job.state==='done'?'The 360° tour is ready.':job.state==='failed'?job.error:'The 360° tour was stopped.');
     if(job.state==='done'&&ready){
@@ -109,7 +109,7 @@ function setupAround(){ // returns what to do when a build starts, and when its 
       if(!built&&!making) says('');
       shows();
       if(built&&too.checked&&!$('buildAround').hidden){
-        if(making) says('A 360° tour is still being made, of the plan as it was before.');
+        if(making){older=true;says('A 360° tour is still being made, of the plan as it was before.');}
         else make();
       }
     }

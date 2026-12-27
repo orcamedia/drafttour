@@ -3487,6 +3487,8 @@ class EditorBrowser(unittest.TestCase):
             page.click('#buildFiles')                                      # and built again while it is made
             ready()
             expect(page.locator('#aroundStatus')).to_contain_text('of the plan as it was before')
+            page.wait_for_timeout(1500)                                    # not only until the next word of how far it is
+            expect(page.locator('#aroundStatus')).to_contain_text('of the plan as it was before')
             page.click('#closeBuild')
             go.set()
             expect(page.locator('#jobText')).to_contain_text('The 360° tour is ready: 3 rooms.')
