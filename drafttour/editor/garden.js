@@ -20,21 +20,9 @@ function movedOutside(o,dx,dy){
 function mirroredOutside(o,m){                                     // m: from mirrorOf()
   const each=list=>list.map(q=>({...q,...(q.at?{at:q.at.length===2?m.point(q.at):m.box(q.at)}:{}),...(q.shape?{shape:q.shape.map(m.point)}:{})}));
   const own=onRoof(o,each).roof||o.roof, roof=own!==o.roof&&own.type!=='shed'?{roof:own}:typeof own==='object'&&own?.type==='shed'?{roof:{...own,rise:m.side(own.rise||'up')}}:o.roof==='shed'?{roof:{type:'shed',rise:m.side('up')}}:{};
-  const pools=o.pools&&{pools:o.pools.map((p,i)=>{
-    const q={...each([p])[0],...(p.shallow!==undefined&&p.shallow!==poolDepth(p)?{deep:m.side(outsideDeep(p))}:{})};
-    if(p.form==='kidney'){q.waist=m.side(p.waist||'up');if(q.waist==='up') delete q.waist;}
-    return q;
-  })};
+  const pools=o.pools&&{pools:o.pools.map(p=>({...mirroredPool(p,m),...(({at,shape})=>({...(at&&{at}),...(shape&&{shape})}))(each([p])[0])}))};
   return {...o,...roof,...(o.plot?{plot:typeof o.plot[0]==='number'?m.box(o.plot):o.plot.map(m.point)}:{}),...(o.areas?{areas:each(o.areas)}:{}),...(o.steps?{steps:each(o.steps).map(q=>({...q,up:m.side(q.up)}))}:{}),...(o.low_walls?{low_walls:each(o.low_walls)}:{}),...(o.plants?{plants:each(o.plants)}:{}),...(o.lights?{lights:each(o.lights)}:{}),...pools,
     ...(o.fence?.gates?{fence:{...o.fence,gates:each(o.fence.gates)}}:{}),...(o.walls?.rotation?{walls:{...o.walls,...mirroredRotation(o.walls)}}:{})};
-}
-function poolRing(p){                                              // the edge of its water, as pool_shape() in outside.py
-  if(p.shape) return p.shape;
-  const [a,b,c,d]=p.at, form=p.form||'rectangle';
-  if(form==='rectangle') return boxRing(p.at);
-  const ring=Array.from({length:64},(_,k)=>{const t=k/32*Math.PI, r=form==='oval'?1:1-.34*Math.exp(-(((t-Math.PI*1.5)/.55)**2)), x=r*Math.cos(t), y=r*Math.sin(t);return form==='oval'?[x,y]:{up:[x,y],down:[x,-y],left:[y,x],right:[-y,x]}[p.waist||'up'];});
-  const [x0,y0,x1,y1]=bounds(ring);
-  return ring.map(([x,y])=>[a+(x-x0)/(x1-x0)*(c-a),b+(y-y0)/(y1-y0)*(d-b)]);
 }
 function outsidePlot(o,outline){                                   // the edge of the garden: as drawn, or some metres around the building
   if(o.plot) return typeof o.plot[0]==='number'?boxRing(o.plot):o.plot;
@@ -75,6 +63,7 @@ function outsideProblem(o,doc=all){
     const ring=poolRing(p), name=outsideName(o,i);
     if(!simpleRing(ring)) return name+': its sides cross, or it is too small';
     if((p.shallow??0)>poolDepth(p)) return name+': the shallow end is deeper than the deep one';
+    try{poolInside(p);}catch(e){return name+': '+e.message;}
     if(p.floor){
       const water=[[leftTurning(ring)]];
       if(wet.some(q=>q.on===p.floor&&regionArea(sharedRegion(q.water,water))>1e4)) return name+' overlaps another pool';
@@ -201,7 +190,10 @@ function setupOutside(){
     const dot=(p,name,small)=>`<circle ${name} cx="${p[0]}" cy="${p[1]}" r="${(small?4:7)*u}" fill="${small?'#8a5236':'#fff'}" stroke="#8a5236" stroke-width="${2*u}" style="cursor:move"/>`;
     const ring=chosen&&!tool&&['plot','area','steps','low','pool'].includes(chosen.kind)?chosen.kind==='pool'&&boxed(chosen)?boxRing(thing().at):ringOf(chosen):null;
     const mids=ring&&chosen.kind!=='steps'&&!(chosen.kind==='pool'&&(thing().form||'rectangle')!=='rectangle'), drawing=[...points,...(hover&&tool?[hover]:[])], pulled=held?.box&&hover?boxRing([...held.box,...hover]):null;
-    const poolMark=(q,i)=>`<path ${mark('pool',i)} d="${path(poolRing(q))}" fill="${q.color||'#4fb6c9'}" stroke="#fff" stroke-width="${3*u}"/>`+(is('pool',i)&&!tool?`<path pointer-events="none" d="${path(poolRing(q))}" fill="none" stroke="#8a5236" stroke-width="${2*u}"/>`:'');
+    const treadMark=q=>{let into;try{into=poolInside(q);}catch{return '';}                      // what does not fit is said below the board
+      const {treads,ladder}=into, bars=ladder?[-250,250].map(s=>{const [x,d]=ladder.at, [a,b]=ladder.way;return `M${x+b*s-a*300} ${d+a*s-b*300}L${x+b*s+a*350} ${d+a*s+b*350}`;}).join('')+(([x,d],[a,b])=>`M${x-b*250-a*120} ${d-a*250-b*120}L${x+b*250-a*120} ${d+a*250-b*120}`)(ladder.at,ladder.way):'';
+      return `<path pointer-events="none" d="${treads.map(t=>t.shape.map(poly=>poly.map(path).join('')).join('')).join('')}${bars}" fill="none" stroke="#fff" stroke-width="${1.5*u}"/>`;};
+    const poolMark=(q,i)=>`<path ${mark('pool',i)} d="${path(poolRing(q))}" fill="${q.color||'#4fb6c9'}" stroke="#fff" stroke-width="${3*u}"/>`+treadMark(q)+(is('pool',i)&&!tool?`<path pointer-events="none" d="${path(poolRing(q))}" fill="none" stroke="#8a5236" stroke-width="${2*u}"/>`:'');
     const top=levels.at(-1), up=tool?UP.includes(tool):UP.includes(chosen?.kind), shown=up?top:levels[(!tool&&thing()?.floor||1)-1]||levels[0];      // a pool on a floor is shown between its walls, and a dormer on its slope
     const faces=up||UP.some(kind=>listOf(kind).length)?bareRoof():[];
     const house=()=>`<g pointer-events="none"><path d="${path(outline)}" fill="#fbfaf7" stroke="#8f8c85" stroke-width="${u}"/>${shown===levels[0]?'':`<path d="${path(shown.outline)}" fill="#fff" stroke="#8f8c85" stroke-width="${u}"/>`}${up?faces.map(f=>f.shape.map(q=>`<path d="${q.map(path).join('')}" fill="${roof().color||'#8f4f3c'}" fill-opacity=".35" fill-rule="evenodd" stroke="#8f4f3c" stroke-width="${u}"/>`).join('')).join(''):(shown.walls||[]).filter(w=>Array.isArray(w)&&w.length===4).map(w=>`<path d="${path(boxRing(w))}" fill="#4a4741"/>`).join('')}</g>`;
@@ -233,7 +225,7 @@ function setupOutside(){
   function fields(){                                               // the settings of what is chosen
     const q=tool?null:thing(), kind=q&&chosen.kind, show=(id,yes)=>{$(id+'Row').hidden=!yes;};
     $('ouChosen').hidden=!q;
-    show('ouType',['area','plant','light','dormer'].includes(kind));show('ouLit',kind==='pool'&&!q.floor);show('ouFloor',kind==='pool');show('ouLong',kind==='window');show('ouForm',kind==='pool'&&!!q.at);show('ouTurned',kind==='steps');show('ouWaist',kind==='pool'&&q.form==='kidney');show('ouName',kind==='area'||kind==='plant'||kind==='pool'&&!q.floor);
+    show('ouType',['area','plant','light','dormer'].includes(kind));show('ouLit',kind==='pool'&&!q.floor);show('ouFloor',kind==='pool');show('ouLong',kind==='window');show('ouForm',kind==='pool'&&!!q.at);show('ouTurned',kind==='steps');show('ouWaist',kind==='pool'&&q.form==='kidney');show('ouCorner',kind==='pool'&&!!q.at&&['l_shape','freeform'].includes(q.form));for(const id of ['ouSetUp','ouSteps','ouBench','ouShelf']) show(id,kind==='pool');for(const id of ['ouStepsForm','ouStepsAlong']) show(id,kind==='pool'&&!!q.steps);show('ouStepsWide',kind==='pool'&&!!q.steps&&q.steps.form!=='ladder');show('ouName',kind==='area'||kind==='plant'||kind==='pool'&&!q.floor);
     show('ouUp',kind==='steps');show('ouLevel',kind==='area');show('ouStone',kind==='low'||kind==='steps'||kind==='area'&&!!q.level);show('ouDepth',kind==='pool');show('ouShallow',kind==='pool');show('ouHigh',['plant','light','dormer','low'].includes(kind));show('ouWide',['gate','dormer','window'].includes(kind));
     const bed=kind==='area'&&q.type==='flowerbed';show('ouBedPlant',bed);show('ouSpacing',bed);
     if(!q) return;
@@ -241,6 +233,10 @@ function setupOutside(){
     if(['area','plant','light','dormer'].includes(kind)){if($('ouType').dataset.of!==kind){choices('ouType',{area:rules.grounds,plant:rules.plants,light:rules.lights,dormer:rules.dormers}[kind]);$('ouType').dataset.of=kind;}$('ouType').value=q.type||'gable';}
     $('ouTurned').value=q.form==='curved'?'curved':'straight';$('ouUp').value=q.up||'up';set('ouLevel',q.level??'');$('ouStone').value=(kind==='area'?q.wall_color:q.color)||(kind==='steps'?'#c9c2b4':rules.stone);
     $('ouFloor').value=q.floor||'';$('ouLit').checked=!!q.light;
+    if(kind==='pool'){
+      set('ouCorner',q.corner||'down_right');set('ouSteps',q.steps?.side||'');set('ouStepsForm',q.steps?.form||'straight');set('ouStepsAlong',q.steps?.along??50);set('ouStepsWide',q.steps?.width??'');set('ouBench',q.bench||'');set('ouShelf',q.shelf||'');
+      $('ouStepsWide').placeholder=q.steps?.form==='curved'?'1200':'As wide as fits';$('ouSetUp').value='';
+    }
     set('ouForm',q.form||'rectangle');set('ouWaist',q.waist||'up');set('ouName',q.name||'');$('ouName').placeholder=kind==='pool'?outsideName(o,chosen.i):kind==='plant'?'Optional: for the garden schedule':'Optional: a stop of the tour';
     if(kind==='plant'){species(q.type);$('ouName').setAttribute('list','ouSpecies');}else $('ouName').removeAttribute('list');
     set('ouBedPlant',q.plant||'');set('ouSpacing',q.spacing??rules.spacing.flowerbed);
@@ -261,12 +257,12 @@ function setupOutside(){
     $('ouPitchRow').hidden=$('ouEavesRow').hidden=!sloped;$('ouOverRow').hidden=$('ouRoofColourRow').hidden=kind==='none';$('ouRidgeRow').hidden=kind!=='gable';$('ouRiseRow').hidden=kind!=='shed';
     $('ouWallsRow').hidden=!$('ouWallsOn').checked;$('ouFenceHighRow').hidden=!$('ouFence').value;$('ouHedgePlantRow').hidden=$('ouHedgeSpacingRow').hidden=$('ouFence').value!=='hedge';
   }
-  const topWalls=()=>models.at(-1).ceil, LIMITS={ouPitch:rules.limits.pitch,ouEaves:rules.limits.eaves,ouOver:rules.limits.overhang,ouDrop:rules.limits.drop,ouFenceHigh:rules.limits.fence,ouDepth:rules.limits.depth,ouShallow:rules.limits.depth,ouHigh:rules.limits.plant,ouWide:rules.limits.gate,ouLong:rules.limits.window_length,ouLevel:rules.limits.level,ouSpacing:rules.limits.spacing,ouHedgeSpacing:rules.limits.spacing};
+  const topWalls=()=>models.at(-1).ceil, LIMITS={ouPitch:rules.limits.pitch,ouEaves:rules.limits.eaves,ouOver:rules.limits.overhang,ouDrop:rules.limits.drop,ouFenceHigh:rules.limits.fence,ouDepth:rules.limits.depth,ouShallow:rules.limits.shallow,ouStepsWide:rules.limits.pool_steps,ouStepsAlong:[0,100],ouHigh:rules.limits.plant,ouWide:rules.limits.gate,ouLong:rules.limits.window_length,ouLevel:rules.limits.level,ouSpacing:rules.limits.spacing,ouHedgeSpacing:rules.limits.spacing};
   const limit=id=>{const l=rules.limits, kind=chosen?.kind;return id==='ouEaves'?[l.eaves[0],topWalls()]:kind==='light'&&id==='ouHigh'&&l.light||kind==='low'&&id==='ouHigh'&&l.low_wall||kind==='dormer'&&{ouWide:l.dormer_width,ouHigh:l.dormer_height}[id]||kind==='window'&&{ouWide:l.window_width}[id]||id==='ouDepth'&&thing()?.floor&&l.raised||LIMITS[id];};
   function check(){
     let wrong='';
     if(on){
-      for(const id of Object.keys(LIMITS)){const [low,high]=limit(id), row=$(id+'Row');if(row.hidden||$('ouChosen').hidden&&['ouDepth','ouShallow','ouHigh','ouWide','ouLong','ouLevel','ouSpacing'].includes(id)||id==='ouLevel'&&!$(id).value&&!$(id).validity.badInput) continue;const v=$(id).valueAsNumber;if(!(v>=low&&v<=high)) wrong||=$(id).dataset.name+' is from '+low+' to '+high+(id==='ouPitch'?' degrees':' mm');}
+      for(const id of Object.keys(LIMITS)){const [low,high]=limit(id), row=$(id+'Row');if(row.hidden||$('ouChosen').hidden&&['ouDepth','ouShallow','ouStepsWide','ouStepsAlong','ouHigh','ouWide','ouLong','ouLevel','ouSpacing'].includes(id)||['ouLevel','ouStepsWide'].includes(id)&&!$(id).value&&!$(id).validity.badInput) continue;const v=$(id).valueAsNumber;if(!(v>=low&&v<=high)) wrong||=$(id).dataset.name+' is from '+low+' to '+high+(id==='ouPitch'?' degrees':id==='ouStepsAlong'?' percent':' mm');}
       wrong||=outsideProblem(o);
     }else wrong=roofCuts(null);
     $('ouWrong').textContent=wrong;$('ouSave').disabled=!!wrong;
@@ -300,7 +296,18 @@ function setupOutside(){
     if(q.shallow>=poolDepth(q)) delete q.shallow;
   });
   $('ouTurned').onchange=change(()=>{const q=thing();if(q){if($('ouTurned').value==='straight') delete q.form;else q.form=$('ouTurned').value;}});
-  $('ouForm').onchange=change(()=>{const q=thing();if(q){delete q.waist;if($('ouForm').value==='rectangle') delete q.form;else q.form=$('ouForm').value;}});
+  $('ouForm').onchange=change(()=>{const q=thing();if(q){delete q.waist;delete q.corner;if($('ouForm').value==='rectangle') delete q.form;else q.form=$('ouForm').value;}});
+  $('ouSetUp').onchange=change(()=>{const q=thing(), type=$('ouSetUp').value;if(q&&type) setPoolType(q,type);});
+  $('ouCorner').onchange=change(()=>{const q=thing();if(q){if($('ouCorner').value==='down_right') delete q.corner;else q.corner=$('ouCorner').value;}});
+  $('ouSteps').onchange=change(()=>{const q=thing(), side=$('ouSteps').value;if(q){if(side) q.steps={...q.steps,side};else delete q.steps;}});
+  $('ouStepsForm').onchange=change(()=>{const q=thing(), form=$('ouStepsForm').value;if(q?.steps){delete q.steps.width;if(form==='straight') delete q.steps.form;else q.steps.form=form;}});
+  number('ouStepsAlong',v=>{const s=thing()?.steps;if(s){if(v===50) delete s.along;else s.along=v;}});
+  $('ouStepsWide').onchange=()=>{                                   // empty: as wide as it usually is
+    const s=thing()?.steps, el=$('ouStepsWide'), v=el.valueAsNumber, [low,high]=LIMITS.ouStepsWide;
+    if(s&&!el.value&&!el.validity.badInput){keep();delete s.width;}else if(s&&v>=low&&v<=high){keep();s.width=v;}
+    paint();
+  };$('ouStepsWide').oninput=check;
+  for(const [id,key] of [['ouBench','bench'],['ouShelf','shelf']]) $(id).onchange=change(()=>{const q=thing();if(q){if($(id).value) q[key]=$(id).value;else delete q[key];}});
   $('ouLit').onchange=change(()=>{const q=thing();if(q){if($('ouLit').checked) q.light=true;else delete q.light;}});
   $('ouWaist').onchange=change(()=>{const q=thing();if(q){if($('ouWaist').value==='up') delete q.waist;else q.waist=$('ouWaist').value;}});
   $('ouName').onchange=change(()=>{const q=thing(), name=$('ouName').value.trim();if(q){if(name) q.name=name;else delete q.name;}});
@@ -314,7 +321,7 @@ function setupOutside(){
   };$('ouLevel').oninput=check;
   $('ouStone').onchange=change(()=>{const q=thing();if(q) q[chosen.kind==='area'?'wall_color':'color']=$('ouStone').value;});
   $('ouNew').onchange=()=>{$('ouNewName').value='';paint();};
-  choices('ouRoof',rules.roofs);choices('ouGround',Object.fromEntries(Object.entries(rules.grounds).filter(([k])=>k!=='flowerbed')));choices('ouForm',rules.forms);choices('ouTurned',rules.steps);choices('ouPlanting',rules.planting);
+  choices('ouRoof',rules.roofs);choices('ouGround',Object.fromEntries(Object.entries(rules.grounds).filter(([k])=>k!=='flowerbed')));choices('ouForm',rules.forms);choices('ouCorner',rules.corners);choices('ouStepsForm',rules.entries);$('ouSetUp').replaceChildren(new Option('Choose a type…',''),...Object.entries(POOL_TYPES).map(([k,[name]])=>new Option(name,k)));choices('ouTurned',rules.steps);choices('ouPlanting',rules.planting);
   $('ouFence').innerHTML='<option value="">None</option>'+Object.entries(rules.fences).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
   $('ouWallsKind').innerHTML=rules.walls.map(k=>`<option value="${k}">${title(k)}</option>`).join('');
   $('openOutside').onclick=()=>{

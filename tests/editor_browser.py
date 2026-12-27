@@ -25,7 +25,7 @@ from shapely.ops import unary_union
 import yaml
 
 import outside_shapes
-from drafttour import brand, cad, collection, curtains, editor, glb, ids, lifts, model, models, packet, packs, places, roomnames, salesplan, schedule, stairs, studio, team, web, workspace
+from drafttour import brand, cad, collection, curtains, editor, glb, ids, lifts, model, models, packet, packs, places, pools, roomnames, salesplan, schedule, stairs, studio, team, web, workspace
 from test_collection import apart, crate
 from test_ids import named
 
@@ -326,6 +326,33 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual([(f.sales.subtitle, f.north) for f in built(page).floors], [('House 4', 10)] * len(m.floors))
             self.assertEqual(errors, [])
             browser.close()
+
+    def test_pool_types(self):
+        """A pool of every type, with its steps where one wants them. What does not fit is said, and what is saved can be built and mirrored."""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as playwright:
+            browser = launch(playwright); html, made = Path(folder) / 'edit.html', Path(folder) / 'plan.yaml'; errors = []
+            raw = copy.deepcopy(outside_shapes.TERRACE); raw['outside'] = dict(plot=[-6000, -6000, 22000, 24000], pools=[dict(at=[2000, 10000, 11000, 14500], id='pool')])
+            made.write_text(yaml.safe_dump(raw), encoding='utf-8'); editor.write(model.load(made), html)
+            page = browser.new_page(viewport=dict(width=1400, height=1000)); page.on('pageerror', lambda e: errors.append(str(e))); page.goto(html.as_uri())
+            page.click('#openOutside'); page.locator('#ouBoard').scroll_into_view_if_needed(); before = page.evaluate('JSON.stringify(all.outside)')
+            page.mouse.click(*page.evaluate('()=>{const p=new DOMPoint(6500,12000).matrixTransform($("ouBoard").getScreenCTM());return [p.x,p.y];}'))
+            wrong, pool = page.locator('#ouWrong'), lambda: page.evaluate('all.outside.pools[0]')
+            self.assertTrue(page.is_hidden('#ouStepsForm')); self.assertTrue(page.is_hidden('#ouCorner'))
+            for type_ in page.evaluate('Object.keys(POOL_TYPES)'):
+                page.select_option('#ouSetUp', type_); expect(wrong).to_have_text('')
+                for form in pools.FORMS: page.select_option('#ouForm', form); expect(wrong).to_have_text('')
+                page.select_option('#ouForm', 'rectangle')
+            page.select_option('#ouForm', 'l_shape'); page.select_option('#ouCorner', 'up_left')
+            page.select_option('#ouSetUp', 'family'); self.assertEqual((page.input_value('#ouSteps'), page.input_value('#ouShallow')), ('left', '1000'))
+            page.select_option('#ouSteps', 'up'); page.select_option('#ouStepsForm', 'curved'); page.fill('#ouStepsAlong', '75'); page.press('#ouStepsAlong', 'Tab'); page.fill('#ouStepsWide', '1500'); page.press('#ouStepsWide', 'Tab')
+            page.fill('#ouStepsAlong', '140'); expect(wrong).to_contain_text('from 0 to 100 percent'); page.fill('#ouStepsAlong', '75'); page.press('#ouStepsAlong', 'Tab')
+            page.select_option('#ouBench', 'right'); page.fill('#ouShallow', '100'); page.press('#ouShallow', 'Tab'); page.fill('#ouDepth', '300'); page.press('#ouDepth', 'Tab'); expect(wrong).to_contain_text('too shallow for a bench'); self.assertTrue(page.is_disabled('#ouSave'))
+            page.click('#ouUndo'); page.click('#ouUndo'); expect(wrong).to_have_text('')
+            page.click('#ouSave'); self.assertEqual(pool(), dict(at=[2000, 10000, 11000, 14500], id='pool', form='l_shape', corner='up_left', shallow=1000, steps=dict(side='up', form='curved', along=75, width=1500), bench='right'))
+            made.write_text(page.evaluate('yaml()'), encoding='utf-8'); self.assertEqual(len(model.load(made).outside.data['pools'][0]['treads']), 6)      # five steps and the bench
+            page.evaluate('mirrorFloor(0)'); page.wait_for_function("all.outside.pools[0].bench==='left'"); got = pool()
+            self.assertEqual((got.get('corner'), got['steps'], got['deep']), ('up_right', dict(side='up', form='curved', along=25, width=1500), 'left'))
+            made.write_text(page.evaluate('yaml()'), encoding='utf-8'); model.load(made); self.assertEqual(errors, []); self.assertIn('pools', before); browser.close()
 
     def test_garden_levels(self):
         """In the dialog Outside: raise a piece of ground, lead steps up to it and put a low wall beside it. What it saves builds, and mirrors with the building."""

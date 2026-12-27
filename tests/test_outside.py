@@ -16,7 +16,7 @@ from shapely import contains_xy
 from shapely.geometry import Point, Polygon, box
 from shapely.ops import unary_union
 
-from drafttour import editor, gardenlist, glb, model, outside, web
+from drafttour import editor, gardenlist, glb, model, outside, pools, web
 import outside_shapes
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -387,6 +387,7 @@ class Outside(unittest.TestCase):
         made = {'sample': sample(), 'dormers': sample(roof=gable), 'flat': sample(roof='flat'), 'shed': sample(roof=dict(type='shed', pitch=12, rise='left')), 'no roof': sample(roof='none'), 'terrace': terrace(),
                 'terrace, gable': terrace(roof=dict(type='gable', pitch=40), fence=dict(type='wall', gates=[dict(at=[4500, 13000])])),
                 'pools': sample(pools=[dict(at=[8000, 12000, 12000, 15000], form='kidney', waist='down', deep='left'), dict(at=[13000, 12500, 16000, 15000], form='oval', name='Splash')]),
+                'pool with steps': sample(pools=[dict(at=[8000, 12000, 16000, 16000], form='roman', shallow=1000, shelf='left', steps=dict(side='left'), bench='right')]),
                 'sharp': outline([[0, 0], [12000, 0], [3000, 5000], [0, 5000]], dict(type='hip', pitch=35, overhang=600)), 'bay': outline([[0, 0], [8000, 0], *BAY, [8000, 7000], [0, 7000]], dict(type='hip', pitch=35, overhang=600))}
         half = [dict(at=[3800, 10500, 7800, 11700], up='up', form='curved'), dict(at=[500, 13100, 3500, 14000], up='down', form='curved', color='#998877')]
         made |= {'curved steps': levels(steps=half), 'curved steps to the side': levels(areas=[dict(type='grass', at=[3000, 12000, 9000, 20000], level=600)], pools=[], low_walls=[], lights=[], steps=[dict(at=[1000, 13000, 3000, 18000], up='right', form='curved'), dict(at=[9000, 13000, 11000, 18000], up='left', form='curved')]),
@@ -403,12 +404,49 @@ class Outside(unittest.TestCase):
                 self.assertEqual(outside_shapes.apart(json.loads(json.dumps(m.outside.data)), mine), [])
 
     def test_editor_draws_the_same_pools(self):
-        script = (ROOT / 'drafttour/editor/garden.js').read_text(encoding='utf-8')
-        pools = [dict(at=[100, 200, 5100, 3200], form=f, **({'waist': w} if w else {})) for f, w in (('oval', None), ('kidney', None), ('kidney', 'down'), ('kidney', 'left'), ('kidney', 'right'), ('rectangle', None))]
-        rings = outside_shapes.node("const boxRing=([a,b,c,d])=>[[a,b],[c,b],[c,d],[a,d]];const bounds=r=>[0,1].map(k=>Math.min(...r.map(p=>p[k]))).concat([0,1].map(k=>Math.max(...r.map(p=>p[k]))));" + script + f';console.log(JSON.stringify({json.dumps(pools)}.map(poolRing)))')
-        for p, ring in zip(pools, rings, strict=True):
-            mine = outside.pool_shape(p['form'], p['at'], p.get('waist', 'up'))
-            self.assertLess(mine.symmetric_difference(Polygon(ring)).area / mine.area, .004, p)
+        """Every form, turned every way, with every kind of steps on every side, in both languages: the same water, treads and ladder, or the same words when they do not fit."""
+        turns = {'kidney': [dict(waist=w) for w in outside.SIDES], 'l_shape': [dict(corner=c) for c in pools.CORNERS], 'freeform': [dict(corner=c) for c in pools.CORNERS]}
+        made = [dict(at=at, form=form, shallow=900, **turn) for form in pools.FORMS for turn in turns.get(form, [{}]) for at in ([100, 200, 9100, 5200], [100, 200, 4100, 9200])]
+        entries = [dict(steps=dict(side=side, form=form, along=along)) for side in outside.SIDES for form in pools.ENTRIES for along in (0, 50, 80)] + [dict(steps=dict(side='left', width=1500, along=100), shelf='left'), dict(bench='right', steps=dict(side='left')),
+                   dict(bench='all'), dict(shelf='up', steps=dict(side='up', form='curved')), dict(shelf='down', bench='up'), dict(steps=dict(side='up', form='ladder'), bench='up'), dict(shallow=0), dict(shallow=300, steps=dict(side='left'))]
+        made += [p | e for p in made for e in entries]
+        rules = json.dumps(dict(forms=pools.FORMS)); part = lambda name: (ROOT / 'drafttour/editor' / name).read_text(encoding='utf-8')
+        code = (f"const DATA={{outsideRules:{rules}}},tenth=v=>Math.round(v*10)/10,boxRing=([a,b,c,d])=>[[a,b],[c,b],[c,d],[a,d]];const bounds=r=>[0,1].map(k=>Math.min(...r.map(p=>p[k]))).concat([0,1].map(k=>Math.max(...r.map(p=>p[k]))));" +
+                '\n'.join(map(part, ('regions.js', 'outsideshape.js', 'gardenpools.js', 'garden.js'))) +
+                "\nconsole.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0,'utf8')).map(p=>{try{return poolShape(p).data;}catch(e){return e.message;}})));")
+        fit = 0
+        for p, theirs in zip(made, outside_shapes.node(code, json.dumps(made)), strict=True):
+            try: mine = outside.pool(p, outside.pool_shape(p))
+            except ValueError as e: mine = str(e)
+            with self.subTest(pool=p):
+                if isinstance(mine, str) or isinstance(theirs, str): self.assertEqual(mine, theirs); continue
+                fit += 1
+                off = lambda a, b: outside_shapes.shapes(a).symmetric_difference(outside_shapes.shapes(b)).buffer(-1).area
+                self.assertLess(off(mine['water'], theirs['water']), 3000); self.assertLess(off(mine['edge'], theirs['edge']), 3000)
+                self.assertEqual(len(mine.get('treads', ())), len(theirs.get('treads', ()))); self.assertEqual(mine.get('ladder'), theirs.get('ladder'))
+                for a, b in zip(mine.get('treads', ()), theirs.get('treads', ())): self.assertAlmostEqual(a['z'], b['z'], delta=.11); self.assertLess(off(a['polys'], b['polys']), 3000)
+        self.assertGreater(fit, len(made) * .6)
+
+    def test_what_is_in_a_pool(self):
+        """Steps one can climb, each inside the water, and clear words when something does not fit."""
+        at = [8000, 12000, 16000, 16000]; one = lambda **p: load(pools=[dict(at=at, **p)]).outside.data['pools'][0]
+        for form in pools.FORMS:
+            p = one(form=form, shallow=1000, steps=dict(side='left', form='curved')); water = outside_shapes.shapes(p['water']); z = [t['z'] for t in p['treads']]
+            self.assertLessEqual(max(b - a for a, b in zip([0, *z], z)), pools.RISE + .2, form); self.assertEqual(z, sorted(z))
+            shapes = [outside_shapes.shapes(t['polys']) for t in p['treads']]
+            for k, s in enumerate(shapes): self.assertLess(s.difference(water.buffer(2)).area, 1, form); self.assertLess(shapes[k - 1].difference(s.buffer(2)).area if k else 0, 1)
+            self.assertAlmostEqual(water.bounds[2] - water.bounds[0], 8000, delta=1); self.assertAlmostEqual(water.bounds[3] - water.bounds[1], 4000, delta=1)
+        self.assertEqual(one()['treads'] if 'treads' in one() else None, None)             # as before
+        self.assertEqual(one(shelf='left', steps=dict(side='left'))['treads'][0]['z'], 250)
+        shelf, *steps = [outside_shapes.shapes(t['polys']) for t in one(shelf='left', steps=dict(side='left', form='curved'))['treads']]; self.assertTrue(steps and all(s.intersection(shelf).area < 1 for s in steps))      # they start at its end
+        self.assertEqual(one(steps=dict(side='up', form='ladder'))['ladder'], dict(at=[12000, 12000], way=[0, -1], depth=1500))
+        self.assertEqual(one(shallow=0)['depth'], [0, 1500])
+        self.wrong('the steps need', pools=[dict(at=[8000, 12000, 9500, 15000], steps=dict(side='left'))])
+        self.wrong('it needs no steps', pools=[dict(at=at, shallow=0, steps=dict(side='left'))])
+        self.wrong('a ladder needs a side without', pools=[dict(at=at, bench='all', steps=dict(side='left', form='ladder'))])
+        self.wrong('"side" is missing', pools=[dict(at=at, steps=dict(form='ladder'))]); self.wrong('a ladder has no width', pools=[dict(at=at, steps=dict(side='up', form='ladder', width=900))])
+        self.wrong('corner is for', pools=[dict(at=at, corner='up_left')]); self.wrong('too shallow for a bench', pools=[dict(at=at, depth=400, bench='left')])
+        self.wrong('expected "key: value"', pools=[dict(at=at, steps='left')])
 
 
 if __name__ == '__main__':

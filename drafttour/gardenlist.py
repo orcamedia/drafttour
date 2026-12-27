@@ -10,6 +10,7 @@ import re
 
 from matplotlib.patches import Rectangle
 from shapely.geometry import LineString, Polygon
+from shapely.ops import unary_union
 
 from . import models, outside, schedule
 from .model import ft_in
@@ -101,8 +102,11 @@ def rows(m):
     for q in o['pools']:
         g = max((Polygon(r[0], r[1:]) for r in q['water']), key=lambda g: g.area); a, b, c, d = g.bounds; x, y = g.centroid.coords[0]
         deep = -(q['plane'][0] + q['plane'][1] * x + q['plane'][2] * y)      # the floor is flat, so its middle has the usual depth
-        low, high = q['depth']
-        out['pools'].append(dict(name=q['name'] or f'Pool on {m.floors[q["level"]].title or "the floor"}', across=c - a, down=d - b, shallow=low, deep=high, area=g.area / 1e6, volume=g.area / 1e6 * max(0, deep - outside.WATER) / 1e3, edge=sum(Polygon(r[0], r[1:]).area for r in q['edge']) / 1e6, lit=bool(q.get('lit'))))
+        low, high = q['depth']; full, over = g.area / 1e6 * max(0, deep - outside.WATER) / 1e3, Polygon()
+        for t in q.get('treads', ()):                       # where a step or a bench stands there is no water
+            k = unary_union([Polygon(r[0], r[1:]).buffer(0) for r in t['polys']]).difference(over); over = over.union(k)
+            if not k.is_empty: full -= k.area / 1e9 * max(0, -(q['plane'][0] + q['plane'][1] * k.centroid.x + q['plane'][2] * k.centroid.y) - max(t['z'], outside.WATER))
+        out['pools'].append(dict(name=q['name'] or f'Pool on {m.floors[q["level"]].title or "the floor"}', across=c - a, down=d - b, shallow=low, deep=high, area=g.area / 1e6, volume=full, edge=sum(Polygon(r[0], r[1:]).area for r in q['edge']) / 1e6, lit=bool(q.get('lit'))))
     return {k: v for k, v in out.items() if v}
 
 

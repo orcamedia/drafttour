@@ -10,23 +10,22 @@ from types import SimpleNamespace as NS
 import numpy as np
 import shapely
 from shapely import contains_xy, prepare
-from shapely.affinity import rotate, scale
+from shapely.affinity import rotate
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.geometry.polygon import orient
 from shapely.ops import polylabel, unary_union
-from . import ceilings, levels
+from . import ceilings, levels, pools
 from .ceilings import flat, under
 
 KEYS = dict(
     outside='name roof walls plot ground ground_color drop areas steps low_walls pools fence plants planting lights',
     roof='type eaves pitch overhang thickness ridge rise parapet color underside dormers windows', dormer='at width height type id', skylight='at width length id',
-    area='type at shape name color level wall_color plant spacing id', steps='at up form color id', low_wall='at shape height color id', pool='at shape form waist depth shallow deep edge name color floor light id',
+    area='type at shape name color level wall_color plant spacing id', steps='at up form color id', low_wall='at shape height color id', pool='at shape form waist corner depth shallow deep steps bench shelf edge name color floor light id', pool_steps='side form along width',
     fence='type height color gates plant spacing', gate='at width id', plant='type at height name id', light='type at height id', walls='kind color scale rotation image')
 ROOFS = {'flat': 'Flat', 'gable': 'Gable', 'hip': 'Hip', 'shed': 'One slope', 'none': 'No roof'}
 # ground and areas: name, colour, how rough
 GROUNDS = {'grass': ('Grass', '#7f9a55'), 'paving': ('Paving', '#c9c2b4'), 'decking': ('Decking', '#a67c52'), 'gravel': ('Gravel', '#b9ae9c'),
            'concrete': ('Concrete', '#b8b5ae'), 'sand': ('Sand', '#e3d3ae'), 'flowerbed': ('Flowerbed', '#5f4836')}
-FORMS = {'rectangle': 'Rectangle', 'oval': 'Oval', 'kidney': 'Kidney'}
 FENCES = {'timber': ('Timber', 1800, '#8a6746', 60), 'wall': ('Wall', 1800, '#e4ddd0', 150), 'bars': ('Upright bars', 1200, '#2b2a28', 50),
           'hedge': ('Hedge', 1500, '#55703c', 500)}         # name, usual height, colour, thickness
 PLANTS = {'tree': ('Tree', 5500, 140), 'pine': ('Pine', 7000, 140), 'palm': ('Palm', 6000, 150), 'shrub': ('Shrub', 1000, 350)}    # name, usual height, half of what one cannot walk through
@@ -46,7 +45,7 @@ DORMERS = {'gable': 'Gable', 'flat': 'Flat'}
 SIDES = {'right': (1, 0), 'left': (-1, 0), 'down': (0, 1), 'up': (0, -1)}
 MARGIN, WATER, CELL, BODY = 6000, 100, 100, 190             # garden around a building when no plot is given, how far the water lies under the edge of a pool
 WALLS = ('paint', 'tile', 'wood', 'concrete', 'marble')
-LIMITS = dict(drop=(0, 1500), eaves=(200, 30000), pitch=(2, 60), overhang=(0, 2000), thickness=(50, 1000), parapet=(0, 2000), depth=(100, 10000), edge=(0, 2000), fence=(200, 5000), gate=(600, 12000), plant=(200, 25000), light=(100, 3000),
+LIMITS = dict(drop=(0, 1500), eaves=(200, 30000), pitch=(2, 60), overhang=(0, 2000), thickness=(50, 1000), parapet=(0, 2000), depth=(100, 10000), shallow=(0, 10000), pool_steps=(600, 20000), edge=(0, 2000), fence=(200, 5000), gate=(600, 12000), plant=(200, 25000), light=(100, 3000),
               dormer_width=(800, 8000), dormer_height=(600, 3000), window_width=(300, 3000), window_length=(300, 3000), raised=(100, 2000), level=(-2000, 3000), low_wall=(100, 2000), spacing=(100, 3000))
 SPREAD = dict(tree=.45, pine=.25, palm=.6, shrub=.7)        # how far the leaves reach from the middle, as a part of the height: as drawn in viewer/outside.js
 MOST = dict(areas=60, steps=20, low_walls=60, pools=10, plants=300, lights=200, gates=20, dormers=20, windows=40)
@@ -331,18 +330,13 @@ def rings(g):
 
 # ---------- pools
 
-def pool_shape(form, at, waist='up'):
-    a, b, c, d = at
-    if form == 'rectangle': return box(*at)
-    if form == 'oval': return scale(Point((a + c) / 2, (b + d) / 2).buffer(1, quad_segs=16), (c - a) / 2, (d - b) / 2)
-    ring = []                                               # a kidney: an oval with a soft waist on one side
-    for k in range(64):
-        t = k / 64 * 2 * math.pi
-        r = 1 - .34 * math.exp(-((t - math.pi * 1.5) / .55) ** 2)
-        x, y = r * math.cos(t), r * math.sin(t)
-        ring.append(dict(up=(x, y), down=(x, -y), left=(y, x), right=(-y, x))[waist])
-    x0, x1, y0, y1 = (f(p[k] for p in ring) for k in (0, 1) for f in (min, max))
-    return Polygon([(a + (x - x0) / (x1 - x0) * (c - a), b + (y - y0) / (y1 - y0) * (d - b)) for x, y in ring])
+def pool_shape(o):
+    return Polygon(o['shape']) if 'shape' in o else Polygon(pools.ring(o.get('form') or 'rectangle', o['at'], o.get('waist', 'up'), o.get('corner', 'down_right')))
+
+
+def stone(o, shape):
+    """The pool with the stone around it."""
+    return shape.buffer(o.get('edge', 300), join_style='mitre' if o.get('form', 'rectangle') in pools.SHARP else 'round', mitre_limit=2)
 
 
 def pool(o, shape):
@@ -353,8 +347,10 @@ def pool(o, shape):
     k = (depth - shallow) / (max(reach) - min(reach))
     plane = (-shallow + k * min(reach), -k * x, -k * d)
     edge = o.get('edge', 300)
+    treads, ladder = pools.inside(o, shape, plane)
     return dict(water=rings(shape), plane=[round(plane[0], 2), round(plane[1], 7), round(plane[2], 7)], depth=[shallow, depth], color=o.get('color', '#4fb6c9'), **({'lit': True} if o.get('light') else {}),
-                edge=rings(shape.buffer(edge, join_style='mitre' if o.get('form', 'rectangle') == 'rectangle' else 'round', mitre_limit=2).difference(shape)) if edge else [])
+                edge=rings(stone(o, shape).difference(shape)) if edge else [],
+                **({'treads': [dict(z=round(z, 1), polys=rings(g)) for z, g in treads]} if treads else {}), **({'ladder': ladder} if ladder else {}))
 
 
 # ---------- reading and checking
@@ -378,10 +374,17 @@ def standing(raw, level):
     for p in o['pools'] if isinstance(o, dict) and isinstance(o.get('pools'), list) else []:
         if not isinstance(p, dict) or p.get('floor') != level + 1: continue
         try:
-            g = Polygon(p['shape']) if 'shape' in p else pool_shape(p.get('form') or 'rectangle', p['at'], p.get('waist', 'up'))
+            g = pool_shape(p)
             if g.is_valid and g.area > 1e4: out.append(g.buffer(p.get('edge', 300)))
         except (TypeError, ValueError, KeyError, IndexError, ZeroDivisionError): continue
     return out
+
+
+def roomy(q, w, g, bad):
+    """Whether the steps and whatever else is in the water have room."""
+    try: pool(q, g)
+    except ValueError as e: bad.append(f'{w}: {e}'); return False
+    return True
 
 
 def raised(q, w, g, m, bad):
@@ -392,10 +395,11 @@ def raised(q, w, g, m, bad):
     low, high = LIMITS['raised']
     q = dict(dict(depth=1000), **q)
     if q['depth'] > high: bad.append(f'{w}: on a floor, depth is from {low} to {high}, because the pool stands on it'); return None
-    f, rim = m.floors[n - 1], g.buffer(q.get('edge', 300), join_style='mitre' if q.get('form', 'rectangle') == 'rectangle' else 'round', mitre_limit=2)
+    f, rim = m.floors[n - 1], stone(q, g)
     room = next((r for r in f.rooms if rim.difference(r.U.buffer(1)).area < 1e4), None)
     if not room: bad.append(f'{w}: with its edge it has to lie in one room or on one terrace of floor {n}'); return None
     if any(rim.intersection(k).area > 1e4 for k in [f.wall_shape, *(i.area for i in f.items if i.solid), *(s.hole for s in f.stairs + f.below)]): bad.append(f'{w}: a wall, a stair or furniture stands in it'); return None
+    if not roomy(q, w, g, bad): return None
     top = f.elevation + q['depth'] + 100
     f.pools.append(NS(shape=g, rim=rim, color=q.get('color', '#4fb6c9')))
     return pool(q, g) | dict(name=None, level=n - 1, y=round(top, 1), stand=round(f.elevation, 1), side=rings(rim))
@@ -437,7 +441,7 @@ def read(o, m):
         r = q['at']
         if not isinstance(r, list) or len(r) != 4 or not all(map(number, r)) or r[2] - r[0] < 100 or r[3] - r[1] < 100:
             bad.append(f'{where}: at must be [left, top, right, bottom], in mm'); return None
-        return pool_shape(form or 'rectangle', r, *([q['waist']] if 'waist' in q else []))
+        return pool_shape(dict(q, form=form))
 
     def stop():
         if bad: raise Wrong('\n'.join('  - outside: ' + b for b in bad))
@@ -493,13 +497,18 @@ def read(o, m):
         if over[0] > 50: warn.append(f'the ceiling of a room reaches {over[0]:.0f} mm above the roof near {over[1]:.0f}, {over[2]:.0f}. Make the roof steeper, or lower the ceiling')
 
     # pools, then what lies on the ground
-    pools, areas, wet, inside = [], [], [], []
+    basins, areas, wet, inside = [], [], [], []
     called = [str(q.get('name') or ('Pool' if not i else f'Pool {i + 1}')) if isinstance(q, dict) else '' for i, q in enumerate(o.get('pools') or [])]
     for i, q in enumerate(o.get('pools') or []):
         w = f'pool {i + 1}'
-        if not known(q, 'pool', w, dict(depth=LIMITS['depth'], shallow=LIMITS['depth'], edge=LIMITS['edge']), dict(form=FORMS, deep=SIDES, waist=SIDES)): continue
+        if not known(q, 'pool', w, dict(depth=LIMITS['depth'], shallow=LIMITS['shallow'], edge=LIMITS['edge']), dict(form=pools.FORMS, deep=SIDES, waist=SIDES, corner=pools.CORNERS, shelf=SIDES, bench=(*SIDES, 'all'))): continue
         if not isinstance(q.get('light', False), bool): bad.append(f'{w}: light must be true or false'); continue
         if 'waist' in q and q.get('form') != 'kidney': bad.append(f'{w}: waist is for the form kidney'); continue
+        if 'corner' in q and q.get('form') not in ('l_shape', 'freeform'): bad.append(f'{w}: corner is for the forms l_shape and freeform'); continue
+        if (s := q.get('steps')) is not None:
+            if not known(s, 'pool_steps', f'{w}, steps', dict(along=(0, 100), width=LIMITS['pool_steps']), dict(side=SIDES, form=pools.ENTRIES)): continue
+            if 'side' not in s: bad.append(f'{w}, steps: "side" is missing. Available: {", ".join(SIDES)}'); continue
+            if 'width' in s and s.get('form') == 'ladder': bad.append(f'{w}, steps: a ladder has no width'); continue
         if 'shape' in q and 'form' in q: bad.append(f'{w}: form goes with at. A shape has a form of its own'); continue
         if q.get('shallow', 0) > q.get('depth', 1500): bad.append(f'{w}: shallow is deeper than depth'); continue
         g = place(q, w, q.get('form'))
@@ -513,8 +522,9 @@ def read(o, m):
         if rim.difference(plot).area > 1e4: bad.append(f'{w}: it reaches over the edge of the plot'); continue
         if rim.intersection(building).area > 1e4: bad.append(f'{w}: it lies partly under the building'); continue
         if any(rim.intersection(k).area > 1e4 for k in wet): bad.append(f'{w}: it overlaps another pool'); continue
+        if not roomy(q, w, g, bad): continue
         wet.append(rim)
-        pools.append(pool(q, g) | dict(name=called[i], shape=g))
+        basins.append(pool(q, g) | dict(name=called[i], shape=g))
     for i, q in enumerate(o.get('areas') or []):
         w = f'area {i + 1}'
         if not known(q, 'area', w, dict(level=LIMITS['level'], spacing=LIMITS['spacing']), dict(type=GROUNDS)): continue
@@ -529,7 +539,7 @@ def read(o, m):
     # the levels: raised ground, the steps up to it, and low walls. Heights are over the ground of the garden
     raised_, flights, low_walls = levels.tops(areas), [], []
     land = lambda x, y: drop if building.contains(Point(x, y)) else levels.over(raised_, x, y)
-    for p, rim in zip(pools, wet):
+    for p, rim in zip(basins, wet):
         k = next(((h, s.intersection(rim).area) for h, _, s in sorted(raised_, key=lambda q: -q[2].intersection(rim).area)), (0, 0))
         if 1e4 < k[1] < rim.area - 1e4: bad.append(f'{p["name"]}: it lies partly on raised or sunken ground. A pool with its edge needs one level')
         elif k[1] > 1e4: p['up'] = k[0]
@@ -700,11 +710,11 @@ def read(o, m):
     corner = ((c if x > 0 else a if x < 0 else c) + x * v * .8, (d if y > 0 else b if y < 0 else d) + y * v * .8)
     called = names(dict(outside=o))
     if len({*called}) < len(called): raise Wrong(f'  - outside: every place needs its own name: {", ".join(called)}')
-    around = {p['name']: max(flat(p['shape'].buffer(2500).intersection(plot).difference(building)), key=lambda q: q.area) for p in pools}    # one stands beside a pool, not in it
+    around = {p['name']: max(flat(p['shape'].buffer(2500).intersection(plot).difference(building)), key=lambda q: q.area) for p in basins}    # one stands beside a pool, not in it
     if yard.area > 1e6:
         own = minus(plot, union([*around.values(), Polygon(), *(q.shape for q in areas if q.name)]))
         add(called[0], yard, corner, own if (cells & away & contains_xy(own, X, D)).any() else plot, (middle.x, middle.y))
-    for p in pools:
+    for p in basins:
         g = p.pop('shape')
         e = max(g.exterior.coords, key=lambda q: math.dist(q, (middle.x, middle.y)))      # from its far end, with the building behind it
         rim = around[p['name']]
@@ -722,7 +732,7 @@ def read(o, m):
     opened = [rings(union([Polygon(), *(r.U for r in f.rooms if r.outdoor)])) for f in m.floors]     # walls look out on a terrace as they do on the garden
     return NS(warnings=['outside: ' + w for w in warn], places=places, lists=lists, reached=bool((seen & away).any()),
               data=dict(name=called[0], drop=drop, plot=rings(plot)[0][0], bounds=[round(v) for v in plot.bounds], ground=dict(type=base, color=o.get('ground_color', GROUNDS[base][1]), polys=rings(plot.difference(taken))),
-                        areas=laid[::-1], pools=pools + [k for k, _ in inside], roof=cover, walls=walls, bands=bands, steps=steps, fence=fence, plants=plants, planting=o.get('planting', 'simple'), lights=lights, flowers=[f + [h] if (h := levels.over(raised_, *f[:2])) else f for f in scatter(bed)], open=opened, grid=grid, places=places,
+                        areas=laid[::-1], pools=basins + [k for k, _ in inside], roof=cover, walls=walls, bands=bands, steps=steps, fence=fence, plants=plants, planting=o.get('planting', 'simple'), lights=lights, flowers=[f + [h] if (h := levels.over(raised_, *f[:2])) else f for f in scatter(bed)], open=opened, grid=grid, places=places,
                         top=max(f.elevation + f.ceiling for f in m.floors))
               | (dict(levels=[dict(level=h, color=c, polys=rings(s.difference(stairs))) for h, c, s in raised_]) if raised_ else {})      # a garden on one level stays as it was
               | (dict(pits=[dict(lo=h, hi=top, color=c, polys=rings(s)) for h, top, c, s in sunk]) if (sunk := levels.pits(raised_)) else {})

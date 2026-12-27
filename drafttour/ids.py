@@ -33,6 +33,7 @@ VERSIONS = {
     20: 'what grows in a hedge and a flowerbed, and how far apart',
     21: 'sunken ground in the garden',
     22: 'curved steps in the garden',
+    23: 'more forms of pools, with steps, a ladder, a bench and a shelf in them',
 }
 SCHEMA = max(VERSIONS)
 NAMES = dict(walls='wall', doors='door', windows='window', partitions='partition', items='item', rooms='room', stairs='stair', fittings='fitting', lifts='lift', columns='column', hoods='hood', cladding='cladding',

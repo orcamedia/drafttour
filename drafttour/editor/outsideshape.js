@@ -204,9 +204,10 @@ function roofLet(q,kind,i,top,thick){                               // as throug
   return {kind,i,hole:[],pieces,open:false,thick,lid:90,front:cheek,spot:put(0,cheek),across:p=>-b*(p[0]-x)+a*(p[1]-d),into:p=>-a*(p[0]-x)-b*(p[1]-d),half:q.width/2-180,sill:top+q.z+160,head:top+q.z+q.height-120};
 }
 function poolShape(p){                                              // the basin, as pool() in outside.py
-  const ring=poolRing(p), depth=poolDepth(p), shallow=p.shallow??depth, [x,d]=OUTWAY[outsideDeep(p)], reach=ring.map(q=>x*q[0]+d*q[1]), low=Math.min(...reach), k=(depth-shallow)/(Math.max(...reach)-low);
-  const wide=p.edge??300, water=[[leftTurning(ring)]], rim=wide?growRegion(water,wide,(p.form||'rectangle')!=='rectangle'):water;
-  return {water,rim,data:{water:regionRound(water),plane:[+(-shallow+k*low).toFixed(2),+(-k*x).toFixed(7),+(-k*d).toFixed(7)],depth:[shallow,depth],color:p.color||'#4fb6c9',...(p.light&&{lit:true}),edge:wide?regionRound(cutRegion(rim,[water])):[]}};
+  const ring=poolRing(p), depth=poolDepth(p), shallow=p.shallow??depth, [h,x,d]=poolFloor(p), {treads,ladder}=poolInside(p);
+  const wide=p.edge??300, water=[[leftTurning(ring)]], rim=wide?growRegion(water,wide,!POOL_SHARP.includes(p.form||'rectangle')):water;
+  return {water,rim,data:{water:regionRound(water),plane:[+h.toFixed(2),+x.toFixed(7),+d.toFixed(7)],depth:[shallow,depth],color:p.color||'#4fb6c9',...(p.light&&{lit:true}),edge:wide?regionRound(cutRegion(rim,[water])):[],
+    ...(treads.length&&{treads:treads.map(t=>({z:tenth(t.z),polys:regionRound(t.shape)}))}),...(ladder&&{ladder})}};
 }
 // Everything around the building. Without a ground there is no steps, grid or place. floors: of each, from below, { shell, covered, outdoor: regions, y, ceil }. ground: { doors: [{ ring, outside, v, turn, wide }], blocks: [box or ring], start }
 function outsideShapes(o,floors,ground){

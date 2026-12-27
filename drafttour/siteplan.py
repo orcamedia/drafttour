@@ -116,6 +116,16 @@ def write(m, out, stem):
     for q, water, edge in p['pools']:
         fill(q['water'], 'L-POOL-FILL')
         for poly in q['water'] + q['edge']: ring(poly[0], 'L-POOL')
+        for t in q.get('treads', ()):                       # the edges of the steps, without the side of the pool
+            for poly in t['polys']:
+                for r in poly:
+                    rest = LineString(r + r[:1]).difference(water.boundary.buffer(3))
+                    for g in getattr(rest, 'geoms', [rest]):
+                        for a, b in zip(g.coords, g.coords[1:]): line(a, b, 'L-STEPS')
+        if k := q.get('ladder'):
+            (x, d), (u, v) = k['at'], k['way']
+            for s in (-250, 250): line((x + v * s - u * 250, d + u * s - v * 250), (x + v * s + u * 350, d + u * s + v * 350), 'L-STEPS')
+            for t in (0, 120): line((x + v * 250 - u * t, d + u * 250 - v * t), (x - v * 250 - u * t, d - u * 250 - v * t), 'L-STEPS')
     for i in m.floors[0].items:                            # furniture that stands in the garden
         if p['building'].contains(Point(i.x, i.d)) or i.type == 'wall_light': continue
         ring(i.area.exterior.coords[:-1], 'L-FURNITURE')

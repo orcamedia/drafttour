@@ -1,5 +1,5 @@
 {
- "schema": 22,
+ "schema": 23,
  "known": {
   "arches": [
    "corners",
@@ -331,10 +331,27 @@
    "shrub",
    "tree"
   ],
+  "outside pool corners": [
+   "down_left",
+   "down_right",
+   "up_left",
+   "up_right"
+  ],
+  "outside pool steps": [
+   "curved",
+   "ladder",
+   "straight"
+  ],
   "outside pools": [
+   "capsule",
+   "freeform",
    "kidney",
+   "l_shape",
+   "octagon",
    "oval",
-   "rectangle"
+   "rectangle",
+   "roman",
+   "rounded"
   ],
   "outside roofs": [
    "flat",
@@ -629,7 +646,9 @@
   ],
   "settings of outside pool": [
    "at",
+   "bench",
    "color",
+   "corner",
    "deep",
    "depth",
    "edge",
@@ -640,7 +659,15 @@
    "name",
    "shallow",
    "shape",
+   "shelf",
+   "steps",
    "waist"
+  ],
+  "settings of outside pool_steps": [
+   "along",
+   "form",
+   "side",
+   "width"
   ],
   "settings of outside roof": [
    "color",
