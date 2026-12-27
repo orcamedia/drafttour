@@ -39,8 +39,9 @@ def main():
     ap.add_argument('--samples', type=int, default=256, help='bake quality: 64 is a quick look, 256 is normal. Walls, floors and ceilings take a quarter of it, furniture twice as many')
     ap.add_argument('--render', action='store_true', help='render perspective PNGs from room viewpoints')
     ap.add_argument('--panorama', action='store_true', help='render full 360 degree JPEGs and an offline viewer')
+    ap.add_argument('--pano-tour', action='store_true', help='make a 360 degree tour, also called a 720 degree tour: a panorama of every room, joined at the doors, in one offline page')
     ap.add_argument('--room', action='append', default=[], help='render only this room, repeat to select several')
-    ap.add_argument('--render-width', type=int, default=1280, help='even image width in pixels, 160 to 4096')
+    ap.add_argument('--render-width', type=int, help='even image width in pixels, 160 to 4096: 1280 unless given, and 2048 for --pano-tour')
     ap.add_argument('--render-samples', type=int, help='rays per pixel for room images. photo: 128 unless given, up to 4096. quick: 16, up to 512')
     ap.add_argument('--render-with', choices=['photo', 'quick'], help='photo: Blender draws the room images, or its renderer Cycles alone where that is there. The usual choice. quick: the small renderer')
     ap.add_argument('--glb', action='store_true', help='also write the finished 3D model as one GLB file, which Blender, SketchUp and other 3D programs open')
@@ -57,10 +58,10 @@ def main():
     ap.add_argument('--serve', metavar='PORT', type=int, nargs='?', const=8080, help='run Studio for a team on this port of a server. The password comes from DRAFTTOUR_PASSWORD')
     ap.add_argument('--app', action='store_true', help=argparse.SUPPRESS)      # used by the Mac app with --studio
     a = ap.parse_args()
-    if (a.room or a.render_with) and not (a.render or a.panorama):
+    if a.room and not (a.render or a.panorama) or a.render_with and not (a.render or a.panorama or a.pano_tour):
         ap.error('--room and --render-with need --render or --panorama')
-    if (a.render or a.panorama) and (a.vr or a.new or a.studio):
-        ap.error('Run --render or --panorama separately from --vr, --new and --studio.')
+    if (a.render or a.panorama or a.pano_tour) and (a.vr or a.new or a.studio):
+        ap.error('Run --render, --panorama or --pano-tour separately from --vr, --new and --studio.')
     shelf = places.Shelf(a.projects.expanduser().resolve()) if a.projects else places.Shelf.usual()
     try:
         shelf.check()
@@ -163,12 +164,21 @@ def main():
     if a.render or a.panorama:
         from drafttour import render
         try:
-            shots = render.run(m, out/'renders', a.room, a.render, a.panorama, a.render_width, a.render_samples, engine=a.render_with)
+            shots = render.run(m, out/'renders', a.room, a.render, a.panorama, a.render_width or 1280, a.render_samples, engine=a.render_with)
         except (render.RenderError, OSError) as error:
             sys.exit(f'Render failed: {error}')
         print(f'  {len(shots)} room images: {out / "renders/gallery.html"}')
         if shots[0]['engine'] == render.QUICK and not a.render_with:
             print('  made by the small renderer. With Blender 5 installed, which is free, they have the quality of a photo')
+    if a.pano_tour:
+        from drafttour import render
+        from drafttour.render import pano
+        page = out / f"{a.project.strip('_')}-360.html"
+        try:
+            shots = pano.tour(m, page, a.render_width or 2048, a.render_samples, engine=a.render_with)
+        except (render.RenderError, OSError) as error:
+            sys.exit(f'Render failed: {error}')
+        print(f'  360° tour with {len(shots)} panoramas: {page}')
     if a.edit:
         from drafttour import editor
         editor.write(m, out / 'editor.html', profile=profile)

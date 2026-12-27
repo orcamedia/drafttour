@@ -35,6 +35,10 @@ function setupJobs(){
       $('jobProblems').hidden=!problems.length;
       $('jobProblems').replaceChildren(...problems.map(text=>{const li=document.createElement('li');li.textContent=text[0].toUpperCase()+text.slice(1);return li;}));
       $('jobGallery').hidden=!gallery;
+    }else if(job.result.tour){
+      const {count,night,folder}=job.result;
+      says('The 360° tour is ready: '+count+(count===1?' room':' rooms')+(night?', by day and at night.':'.')+(folder?' Saved in '+folder+'.':' Save it to keep it.'));
+      $('jobGallery').hidden=!gallery;
     }else{
       says(job.result.count+(job.result.count===1?' picture is':' pictures are')+' ready.'+(job.result.folder?' Saved in '+job.result.folder+'.':' Save the gallery to keep them.'));
       $('jobGallery').hidden=!gallery;
@@ -54,6 +58,11 @@ function setupJobs(){
         $('openGallery').textContent=job.kind==='check'?'Open pictures ↗':'Open gallery ↗';
         $('saveGallery').textContent=job.kind==='check'?'Save report':'Save gallery';
         $('saveGallery').download=job.kind==='check'?'tour-check.html':'room-views.html';
+        if(job.result.tour){
+          $('openGallery').textContent='Open 360° tour ↗';$('saveGallery').textContent='Save 360° tour';$('saveGallery').download=job.result.file;
+          $('sharePano').onclick=()=>{dialog.close();sharePano({id:job.result.tour,blob,name:job.result.file});};
+        }
+        $('sharePano').hidden=!job.result.tour||!DATA.studio.repo;
       }
       before=['running','stopping'].includes(job.state)?'running':'';
       show(job);

@@ -53,11 +53,14 @@ def outdoors(m):
     return [HOUSE, *(q['name'] for q in m.outside.places)] if getattr(m, 'outside', None) else []
 
 
+NIGHT = 2                                                  # how much of the exposure of a room the small renderer gives a night outside
+
+
 def around(m, rooms, still, panorama, width, index):
     """The pictures of the outside: the house from the garden and from above, and what a visitor sees in each place there."""
     o, building = m.outside.data, Polygon(m.floors[0].shell.exterior)
     ground, high = -o['drop'], max(o['top'], (o['roof'] or {}).get('top', 0))
-    size = dict(width=width, height=round(width*9/16), pano=False, bright=.42)       # bright: how much of the exposure of a room the daylight needs
+    size = dict(width=width, height=round(width*9/16), pano=False, bright=NIGHT if getattr(m, 'night', False) else .42)       # bright: how much of the exposure of a room the daylight needs
 
     def shot(name, at, look, lens, tilt=0, shift=0, end='', **how):
         nonlocal index
@@ -212,7 +215,7 @@ def write_photo(folder, m, shots, samples):
                 maps[name] = kept(said[key], lambda key=key: _opened(said[key], 'RGB'))
     (folder/'photo.json').write_text(json.dumps(dict(
         materials=materials, lights=lights, sun=list(m.sun), lighting={k: float(settings[k]) for k in LIGHT_DEFAULTS}, samples=samples,
-        shots=[dict(file=f'shot-{i}.png', pano=s['pano'], position=s['position'], direction=s['direction'], lens=s['lens'], shift=s['shift'], lift=.6 if 'bright' in s else 0, width=s['width'], height=s['height'])
+        shots=[dict(file=f'shot-{i}.png', pano=s['pano'], position=s['position'], direction=s['direction'], lens=s['lens'], shift=s['shift'], lift=(-2.4 if getattr(m, 'night', False) else .6) if 'bright' in s else 0, width=s['width'], height=s['height'])
                for i, s in enumerate(shots)])), encoding='utf-8')
 
 
@@ -313,8 +316,8 @@ def missing():
     return ''
 
 
-def run(m, out, rooms=(), still=True, panorama=False, width=1280, samples=None, job=None, engine=None):
-    """Draw the rooms into out. engine: PHOTO, QUICK, or None for the best one this computer has. Every shot tells which drew it."""
+def run(m, out, rooms=(), still=True, panorama=False, width=1280, samples=None, job=None, engine=None, page=True):
+    """Draw the rooms into out. engine: PHOTO, QUICK, or None for the best one this computer has. page: with a page that shows them. Every shot tells which drew it."""
     job = job or jobs.Job()
     by = engine_for(engine)
     shots = cameras(m, rooms, still, panorama, width, samples or SAMPLES[by])
@@ -388,7 +391,7 @@ def run(m, out, rooms=(), still=True, panorama=False, width=1280, samples=None, 
                 else:
                     image.save(out/shot['filename'])
         for shot in shots: shot['engine'] = by
-        gallery(m.name, out, shots)
+        if page: gallery(m.name, out, shots)
     return shots
 
 
