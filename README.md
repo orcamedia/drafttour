@@ -2049,6 +2049,11 @@ in the opened project. Undo and redo work for individual changes.
 **Make realistic light** in Studio saves the plan and works out the indirect light, the same as `--bake`. **Normal** is
 meant for clients; **Quick look** has more grain. A window shows the progress and can stop it, and you can go on editing meanwhile.
 When it is ready, choose **Build files** to use it in the tours. It is not offered for the examples until you save your own copy.
+The garden is not part of that light: the tour draws the shadows of the sun once, when it opens, on the ground, the outer walls, the plants and
+the land around the plot. Pools and the sea mirror the sky and what stands around them, as in a tour without realistic light. On a device that
+is too slow for this, and with **Quality** on **Fast**, the mirror is left out and shadows get a plain edge.
+
+Whoever walks or looks at the outside sees a drawn sky with thin clouds. It follows the plan's sun and the brightness of its sky, and is dark at night.
 
 Export YAML to keep the project-wide `sun` vector and `lighting` settings. Generated tours
 include them automatically. For indirect illumination and all fittings, bake again after

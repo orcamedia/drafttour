@@ -311,7 +311,7 @@ function outsideLook(T, d, { photos = {}, sharp = 1, done = () => {}, plain = fa
   return { ...o, roughness: d.waves ? 1 : d.r, ...(photo?.bumps && { normalMap: laid(photo.bumps, false, photo.size) }), ...(d.under !== undefined && { emissive: '#ffffff', emissiveIntensity: .3, emissiveMap: kept.shimmer ||= waterPicture(T, 'shimmer', sharp) }) };
 }
 // The mirror of the water: only what it reflects, laid over it, so that it is clear from above and a mirror from the side
-const waterShine = (T, kept, sharp = 1) => kept.shine ||= new T.MeshStandardMaterial({ color: 0, roughness: .04, envMapIntensity: .8, normalMap: kept.ripples ||= waterPicture(T, 'ripples', sharp), normalScale: new T.Vector2(.25, .25), transparent: true, blending: T.AdditiveBlending, depthWrite: false });
+const waterShine = (T, kept, sharp = 1) => kept.shine ||= new T.MeshPhysicalMaterial({ color: 0, ior: 1.85, roughness: .04, envMapIntensity: .8, normalMap: kept.ripples ||= waterPicture(T, 'ripples', sharp), normalScale: new T.Vector2(.3, .3), transparent: true, blending: T.AdditiveBlending, depthWrite: false });
 // The same over the sea around a plot, which ends far off: it fades out before the haze begins, or its light would come on top of that. O: the data of the outside
 function seaShine(T, kept, O, sharp) {
   const [a, b, c, d] = O.bounds, x = (a + c) / 2000, z = (b + d) / 2000, near = Math.hypot(c - a, d - b) / 2000 + 15, geo = new T.RingGeometry(.01, near + 110, 48, O.shore ? 48 : 24).rotateX(-Math.PI / 2).translate(x, -(O.drop + (O.sea || O.shore).below) / 1000, z), p = geo.attributes.position, uv = geo.attributes.uv, tone = new Float32Array(p.count * 4).fill(1);
