@@ -18,7 +18,7 @@ from PIL import Image
 from shapely.geometry import LineString
 from shapely.ops import unary_union
 
-from .. import bake, brand, jobs, web
+from .. import bake, brand, jobs, languages, web
 from ..model import CELL, LIGHT_DEFAULTS
 
 HERE = Path(__file__).parent
@@ -214,7 +214,7 @@ def page(m, folder, shots, night=None):
     first = min((i for i, s in enumerate(all_) if s['level'] == 0 and not s.get('outside')), key=lambda i: math.dist(all_[i]['at'], start['at']))
     data = json.dumps(dict(name=m.name, first=first, views=views, plans=plans(m, all_)), ensure_ascii=False).replace('<', r'\u003c')
     text = (HERE / 'pano.html').read_text(encoding='utf-8')
-    for mark, put in (('<!--brand-->', brand.header(m)), ('/* three */', web.three_script()), ('/* data */null', data)): text = text.replace(mark, put, 1)
+    for mark, put in (('<!--brand-->', brand.header(m)), ('/* three */', web.three_script()), ('/* speech */', languages.script('pano')), ('/* data */null', data)): text = text.replace(mark, put, 1)
     return text
 
 

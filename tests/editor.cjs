@@ -482,6 +482,7 @@ for(const floor of exported.floors){
   assert.ok(floor.rooms.every(r=>r.spot.every(Number.isFinite)));
 }
 context.exported=exported;
+vm.runInContext(fs.readFileSync(require.resolve('../drafttour/viewer/languages.js'),'utf8')+';var tr=SPEECH.say,called=SPEECH.name;',context);
 
 // Run the viewer's real router and tour-stop logic without a graphics context.
 const viewer=fs.readFileSync(require.resolve('../drafttour/viewer/app.js'),'utf8');

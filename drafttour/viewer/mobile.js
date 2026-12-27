@@ -6,8 +6,8 @@ function setupMobileWalk({ T, me, $, say, redraw, release, manual }) {
   motion.hidden = !(window.isSecureContext && orientation && navigator.maxTouchPoints);
   const label = (button, on, text) => {
     button.setAttribute('aria-pressed', String(on));
-    button.setAttribute('aria-label', text);
-    button.setAttribute('data-tip', text);
+    SPEECH.label(button, 'aria-label', text);
+    SPEECH.label(button, 'data-tip', text);
   };
   function focus(on) {
     full = on;
@@ -73,9 +73,9 @@ function setupMobileWalk({ T, me, $, say, redraw, release, manual }) {
       centre.hidden = false;
       say('');
       window.addEventListener('deviceorientation', sample);
-      timer = setTimeout(() => { stop(); say('No motion readings. Drag to look around.'); }, 4000);
+      timer = setTimeout(() => { stop(); say(SPEECH.say('No motion readings. Drag to look around.')); }, 4000);
     } catch {
-      if (id === generation) { stop(); say('Motion unavailable. Drag to look around.'); }
+      if (id === generation) { stop(); say(SPEECH.say('Motion unavailable. Drag to look around.')); }
     }
   };
   centre.onclick = () => { previous = null; me.pitch = 0; redraw(); };
