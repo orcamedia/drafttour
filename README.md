@@ -2556,6 +2556,20 @@ The Mac app shows Studio with Safari's engine, so run the same suite in it too:
     .venv/bin/playwright install webkit
     DRAFTTOUR_BROWSER=webkit .venv/bin/python -m unittest discover -s tests -p editor_browser.py
 
+## Languages of the tour
+
+The tour, the 360° tour and the client packet speak Arabic, Chinese (simplified), Dhivehi, English, French, German, Italian, Russian and
+Spanish. The visitor chooses with the globe, and the page keeps the choice. A page opens in English until someone chooses. To send a link that
+opens in another language, put the code after the address: `tour.html#lang=dv`. The codes are `ar`, `zh`, `dv`, `en`, `fr`, `de`, `it`, `ru`
+and `es`. In Arabic and Dhivehi the page reads from right to left.
+
+Usual names of rooms and floors are translated too, such as Living room or Bedroom 2. Other names, the project's name, your own notes and the
+names of furniture stay as you wrote them. The printed drawings, the sales plan and Studio itself are in English for now.
+
+The translations were written by an AI assistant and have not been checked by native speakers. Have someone read them before a client does,
+Dhivehi above all. Each language is one file in `drafttour/languages`: the English text and its translation. After changing a text of the tour,
+`python -m unittest discover -s tests -p test_languages.py` says which translations are missing.
+
 ## Walk on a phone
 
 Choose **Walk inside**. Drag to look, tap the floor to walk there, or use both

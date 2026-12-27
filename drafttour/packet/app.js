@@ -9,6 +9,8 @@ const feedback=saved?.version===version?saved:empty;
 // iframe, form values or generated DOM into the next client's document.
 const original='<!doctype html>'+document.documentElement.outerHTML;
 const slot=$('feedback').outerHTML;
+const tr=SPEECH.say,called=SPEECH.name;
+SPEECH.start($('language'));
 const element=(tag,text)=>{
   const e=document.createElement(tag);
   e.textContent=text;
@@ -20,22 +22,22 @@ const line=(name,value)=>{
   row.append(element('span',name),element('span',value));
   return row;
 };
-const area=n=>n.toFixed(2)+' m² · '+Math.round(n*10.7639)+' ft²';
-const title=r=>[r.floor,r.room].filter(Boolean).join(' / ');
+const area=n=>SPEECH.apart(n.toFixed(2)+' m² · '+Math.round(n*10.7639)+' ft²');
+const title=r=>[r.floor,r.room].filter(Boolean).map(called).join(' / ');
 const gross=floors.reduce((n,f)=>n+f.gross,0);
 document.title=$('project').textContent=data.name;
-$('summary').textContent=floors.length+(floors.length===1?' floor':' floors')+' · '+rooms.length+' rooms · '+area(gross)+' outline';
-$('totals').textContent='Room total '+area(rooms.reduce((n,r)=>n+r.area,0))+' / Outline '+area(gross);
+SPEECH.label($('summary'),'textContent','Floors: {floors} · Rooms: {rooms} · Outline: {area}',{floors:floors.length,rooms:rooms.length,area:area(gross)});
+SPEECH.label($('totals'),'textContent','Room total {rooms} / Outline {area}',{rooms:area(rooms.reduce((n,r)=>n+r.area,0)),area:area(gross)});
 function zoom(on){
   $('sheet').classList.toggle('zoom',on);
-  $('zoom').textContent=on?'Fit sheet':'Zoom in';
+  SPEECH.label($('zoom'),'textContent',on?'Fit sheet':'Zoom in');
   $('sheet').scrollTo(0,0);
 }
 $('zoom').onclick=()=>zoom(!$('sheet').classList.contains('zoom'));
 $('level').onchange=()=>{
   const i=Number($('level').value),f=floors[i];
   $('drawing').src=f.image;
-  $('drawing').alt=f.title+' measured plan';
+  $('drawing').alt=tr('{floor} measured plan',{floor:called(f.title)});
   $('pdf').href=f.pdf;
   $('pdf').download='floor-'+(i+1)+'-A3.pdf';
   zoom(false);
@@ -47,58 +49,67 @@ if(logo)$('logo').src=logo;
 $('brand').hidden=!firm&&!logo;
 $('disclaimer').textContent=disclaimer;
 $('disclaimer').hidden=!disclaimer;
-if(data.pricing){
-  const c=estimateCosts(data.pricing,floors.flatMap(f=>f.items.flatMap(item=>item.parts.map(([key,qty])=>({...item,key,qty,level:f.title})))));
-  const card=$('estimate');
-  card.hidden=false;
-  card.append(element('h3',c.missing?'Partial project estimate':'Project estimate'),
-    element('strong',c.currency+' '+costText(c.total)));
-  if(c.missing)card.append(element('p',c.missing+' unpriced placements excluded from the estimate.'));
-  for(const [label,value] of c.lines)card.append(line(label,costText(value)));
-}
-let count=0;
-floors.forEach((f,i)=>{
-  $('level').add(new Option(f.title,i));
-  const groups=new Map();
-  for(const item of f.items){
-    count++;
-    if(!groups.has(item.room)) groups.set(item.room,new Map());
-    const items=groups.get(item.room);
-    const key=JSON.stringify(item);
-    items.set(key,(items.get(key)||0)+1);
+function fill(){                                              // everything with words in it, again when the language changes
+  if(data.pricing){
+    const c=estimateCosts(data.pricing,floors.flatMap(f=>f.items.flatMap(item=>item.parts.map(([key,qty])=>({...item,key,qty,level:f.title})))));
+    const card=$('estimate');
+    card.hidden=false;
+    card.replaceChildren();
+    card.append(element('h3',tr(c.missing?'Partial project estimate':'Project estimate')),
+      element('strong',SPEECH.apart(c.currency+' '+costText(c.total))));
+    if(c.missing)card.append(element('p',tr('Unpriced placements left out of the estimate: {number}.',{number:c.missing})));
+    for(const [label,value] of c.lines)card.append(line(tr(label),SPEECH.apart(costText(value))));
   }
-  for(const [room,items] of groups){
+  let count=0;
+  for(const id of ['inventory','schedule'])$(id).replaceChildren();
+  const chosen=['level','subject','scene'].map(id=>$(id).value);
+  for(const id of ['level','scene'])$(id).replaceChildren();
+  $('subject').replaceChildren($('subject').firstElementChild);
+  floors.forEach((f,i)=>{
+    $('level').add(new Option(called(f.title),i));
+    const groups=new Map();
+    for(const item of f.items){
+      count++;
+      if(!groups.has(item.room)) groups.set(item.room,new Map());
+      const items=groups.get(item.room);
+      const key=JSON.stringify(item);
+      items.set(key,(items.get(key)||0)+1);
+    }
+    for(const [room,items] of groups){
+      const card=element('article','');
+      card.className='surface';
+      card.append(element('h3',called(f.title)+' / '+(called(room)||tr('Other spaces'))));
+      for(const [key,n] of items){
+        const item=JSON.parse(key);
+        const row=line(n+' × '+called(item.name),SPEECH.apart(item.width+' × '+item.depth));
+        if(data.pricing){
+          const known=item.parts.filter(([key])=>data.pricing.prices[key]!=null),missing=item.parts.length-known.length;
+          const each=known.reduce((sum,[key,qty])=>sum+Math.round(Math.round(data.pricing.prices[key]*100)*qty),0);
+          row.firstChild.append(element('small',!known.length?tr('Unpriced'):
+            tr('{each} each · {all} total',{each:(data.pricing.currency||'USD')+' '+costText(each),all:costText(n*each)})+(missing?' · '+tr('{number} of its {all} parts unpriced',{number:missing,all:item.parts.length}):'')));
+        }
+        if(item.suggested) row.firstChild.append(element('small',tr('Suggested')));
+        card.append(row);
+      }
+      $('inventory').append(card);
+    }
+  });
+  $('quantities').textContent=tr('Furniture and accessory placements: {number} · Width × depth in mm. Grouped units count as one placement.',{number:count});
+  rooms.forEach((r,i)=>{
+    $('subject').add(new Option(title(r),String(i)));
+    $('scene').add(new Option(title(r),String(i)));
     const card=element('article','');
     card.className='surface';
-    card.append(element('h3',f.title+' / '+(room||'Other spaces')));
-    for(const [key,n] of items){
-      const item=JSON.parse(key);
-      const row=line(n+' × '+item.name,item.width+' × '+item.depth);
-      if(data.pricing){
-        const known=item.parts.filter(([key])=>data.pricing.prices[key]!=null),missing=item.parts.length-known.length;
-        const each=known.reduce((sum,[key,qty])=>sum+Math.round(Math.round(data.pricing.prices[key]*100)*qty),0);
-        row.firstChild.append(element('small',!known.length?'Unpriced':
-          (data.pricing.currency||'USD')+' '+costText(each)+' each · '+costText(n*each)+' total'+(missing?' · '+missing+' of its '+item.parts.length+' parts unpriced':'')));
-      }
-      if(item.suggested) row.firstChild.append(element('small','Suggested'));
-      card.append(row);
-    }
-    $('inventory').append(card);
-  }
-});
-$('quantities').textContent=count+' furniture and accessory placements · Width × depth in mm. Grouped units count as one placement.';
+    const button=element('button',tr('View room'));
+    button.onclick=()=>{$('scene').value=i;show('photos');};
+    card.append(element('h3',title(r)),element('strong',area(r.area)),element('small',SPEECH.apart(r.size+' mm')),
+      line(tr('Ceiling'),SPEECH.apart(r.height+' mm')),line(tr('Floor finish'),called(r.finish)),button);
+    $('schedule').append(card);
+  });
+  ['level','subject','scene'].forEach((id,i)=>{if(chosen[i])$(id).value=chosen[i];});
+}
+fill();
 $('level').onchange();
-rooms.forEach((r,i)=>{
-  $('subject').add(new Option(title(r),String(i)));
-  $('scene').add(new Option(title(r),String(i)));
-  const card=element('article','');
-  card.className='surface';
-  const button=element('button','View room');
-  button.onclick=()=>{$('scene').value=i;show('photos');};
-  card.append(element('h3',title(r)),element('strong',area(r.area)),element('small',r.size+' mm'),
-    line('Ceiling',r.height+' mm'),line('Floor finish',r.finish),button);
-  $('schedule').append(card);
-});
 
 // One lazy, same-origin copy of the standalone tour serves both views.
 const frame=document.querySelector('iframe');
@@ -111,9 +122,9 @@ function loadTour(){
         // The frame can finish loading before the graphics device is ready.
         try{
           await w.tourReady;
-          if(w.__view&&w.__kit)return resolve(w);
+          if(w.__view&&w.__kit){w.__view.speak(SPEECH.now(),false);return resolve(w);}
         }catch{ /* keep the plan and review available */ }
-        reject(Error('3D is unavailable in this browser. The plans and review still work offline.'));
+        reject(Error(tr('3D is unavailable in this browser. The plans and review still work offline.')));
       };
       frame.srcdoc=data.tour;
       data.tour=null;
@@ -127,7 +138,7 @@ async function view(live,index){
   const embedded=room&&Object.hasOwn(data.images,index);
   if(!live){
     $('photo').hidden=true;
-    $('caption').textContent='Preparing room view…';
+    $('caption').textContent=tr('Preparing room view…');
   }
   try{
     if(live||!embedded){
@@ -146,7 +157,7 @@ async function view(live,index){
     }else $('photo').src=data.images[index];
     $('photo').alt=title(room);
     $('photo').hidden=false;
-    $('caption').textContent=title(room)+(embedded?' · Embedded image':' · View from the 3D model');
+    $('caption').textContent=title(room)+' · '+tr(embedded?'Embedded image':'View from the 3D model');
   }catch(error){
     if(id===request&&!live) $('caption').textContent=error.message;
   }finally{
@@ -179,21 +190,21 @@ function drawReview(){
   $('comments').replaceChildren();
   for(const c of comments){
     const li=element('li','');
-    li.append(element('strong',rooms[c.room]?title(rooms[c.room]):'Whole project'),element('p',c.text));
+    li.append(element('strong',rooms[c.room]?title(rooms[c.room]):tr('Whole project')),element('p',c.text));
     if(!sign){
-      const remove=element('button','Remove');
+      const remove=element('button',tr('Remove'));
       remove.onclick=()=>{comments.splice(comments.indexOf(c),1);changed();};
       li.append(remove);
     }
     $('comments').append(li);
   }
-  $('status').textContent=sign?(sign.decision==='approved'?'Approved':'Changes requested')+' by '+sign.name+' · '+sign.date:'Awaiting review';
+  $('status').textContent=sign?tr(sign.decision==='approved'?'Approved by {name} · {date}':'Changes requested by {name} · {date}',{name:sign.name,date:sign.date}):tr('Awaiting review');
   $('composer').hidden=$('changes').hidden=$('approve').hidden=$('name').disabled=!!sign;
   $('reopen').hidden=!sign;
   if(sign)$('name').value=sign.name;
 }
 function changed(){dirty=true;$('error').textContent='';drawReview();}
-function problem(message,field){$('error').textContent=message;$(field).focus();}
+function problem(message,field){$('error').textContent=tr(message);$(field).focus();}
 $('add').onclick=()=>{
   const text=$('message').value.trim();
   if(!text)return problem('Write a comment first.','message');
@@ -207,7 +218,7 @@ function decide(decision){
   const name=$('name').value.trim();
   if(!name)return problem('Enter your name to sign off.','name');
   if(decision==='changes'&&!feedback.comments.length)return problem('Add a comment describing the change.','message');
-  feedback.sign={name,decision,date:new Date().toLocaleDateString(undefined,{dateStyle:'long'})};
+  feedback.sign={name,decision,date:new Date().toLocaleDateString(SPEECH.now()==='en'?undefined:[SPEECH.now(),'en'],{dateStyle:'long'})};
   changed();
 }
 $('approve').onclick=()=>decide('approved');
@@ -225,9 +236,15 @@ $('download').onclick=()=>{
   link.click();
   setTimeout(()=>URL.revokeObjectURL(url),60000);
   dirty=false;
-  $('error').textContent='Send the downloaded HTML back to share this review.';
+  $('error').textContent=tr('Send the downloaded HTML back to share this review.');
 };
 window.addEventListener('beforeunload',e=>{
   if(dirty||$('message').value.trim()){e.preventDefault();e.returnValue='';}
 });
 drawReview();
+SPEECH.heard(()=>{
+  fill();drawReview();
+  $('drawing').alt=tr('{floor} measured plan',{floor:called(floors[Number($('level').value)].title)});
+  loaded?.then(w=>w.__view.speak(SPEECH.now(),false),()=>{});
+  if(active==='photos')$('scene').onchange();
+});

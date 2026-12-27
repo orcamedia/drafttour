@@ -37,24 +37,29 @@ h1{font-size:18px;margin:0;flex:1;min-width:0;overflow:hidden;white-space:nowrap
   #map{left:12px;bottom:calc(12px + env(safe-area-inset-bottom));padding:8px}#help{bottom:auto;top:calc(130px + env(safe-area-inset-top));width:max-content;max-width:92vw;font-size:13px}
 }
 @media(prefers-reduced-motion:reduce){#help{transition:none}}
+:root:lang(dv) body{font-family:system-ui,"Noto Sans Thaana","MV Boli","MV Faseyha",Faruma,sans-serif}[dir=rtl] .seg{direction:ltr}
 </style>
 <img id="photo" alt="" hidden>
 <canvas id="sphere" tabindex="0" aria-label="Drag or use the arrow keys to look around."></canvas>
 <div id="ways"></div>
-<header><!--brand--><h1 id="title"></h1><select id="view" aria-label="Room"></select>
+<header><!--brand--><h1 id="title" translate="no"></h1><select id="view" aria-label="Room"></select><label><select id="language" aria-label="Language"></select></label>
 <div id="light" class="seg" role="group" aria-label="Time of day" hidden><button id="day" aria-pressed="true">Day</button><button id="night" aria-pressed="false">Night</button></div>
 <button id="plan" aria-pressed="true" aria-controls="map">Plan</button></header>
 <div id="map"><div id="floors" role="group" aria-label="Floor"></div><svg id="drawing" role="img" aria-label="Floor plan. It shows where you are."></svg></div>
 <p id="help" role="status"></p>
 <script>/* three */</script>
+<script>/* speech */</script>
 <script>
 const TOUR=/* data */null;
 const get=id=>document.getElementById(id),{views,plans}=TOUR,menu=get('view'),ways=get('ways'),help=get('help'),svg=get('drawing');
 const calm=matchMedia('(prefers-reduced-motion:reduce)'),FADE=600,ICON={'':'M5 12h14M13 6l6 6-6 6',up:'M12 19V5M6 11l6-6 6 6',down:'M12 5v14M6 13l6 6 6-6'};
 let canvas=get('sphere'),renderer,camera,scene,balls,front=0,here=-1,night=false,heading=0,pitch=0,fov=75,level=-1,version=0,fading=null,drag=null,flat=false,due=0,hint;
-document.title=TOUR.name+' · 360° tour';
+const tr=SPEECH.say,called=SPEECH.name;
+SPEECH.start(get('language'));
+SPEECH.label(document.querySelector('title'),'textContent','{name} · 360° tour',{name:TOUR.name});
 get('title').textContent=TOUR.name;
-views.forEach((v,i)=>menu.add(new Option([v.floor,v.name].filter(Boolean).join(' · '),i)));
+const list=()=>menu.replaceChildren(...views.map((v,i)=>new Option([v.floor,v.name].filter(Boolean).map(called).join(' · '),i)));
+list();
 get('light').hidden=!views[0].night;
 const facing=(turn,tilt)=>[Math.cos(turn)*Math.cos(tilt),Math.sin(tilt),Math.sin(turn)*Math.cos(tilt)];
 function tell(text,stays){
@@ -118,8 +123,8 @@ function draw(i){                                              // the ways on, a
   ways.replaceChildren(...v.links.map((q,k)=>{
     const b=document.createElement('button'),to=views[q.to];
     b.dataset.i=k;b.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[q.kind||'']}"/></svg>`;
-    b.append(to.name);
-    b.setAttribute('aria-label',(q.kind==='up'?'Go up to ':q.kind==='down'?'Go down to ':'Go to ')+to.name);
+    b.append(called(to.name));
+    b.setAttribute('aria-label',tr(q.kind==='up'?'Go up to {room}':q.kind==='down'?'Go down to {room}':'Go to {room}',{room:called(to.name)}));
     b.style.visibility=flat?'':'hidden';
     b.onclick=()=>show(q.to,q.turn);
     b.onfocus=()=>{if(b.matches(':focus-visible'))turnTo(q);};
@@ -135,7 +140,7 @@ function floor(k){
   svg.replaceChildren();
   svg.setAttribute('viewBox',p.box.join(' '));
   node('path',{class:'shell',d:p.shell});
-  const go=(e,i)=>{e.onclick=()=>show(i);const t=document.createElementNS('http://www.w3.org/2000/svg','title');t.textContent=views[i].name;e.append(t);};
+  const go=(e,i)=>{e.onclick=()=>show(i);const t=document.createElementNS('http://www.w3.org/2000/svg','title');t.textContent=called(views[i].name);e.append(t);};
   for(const q of p.rooms)go(node('path',{class:'room'+(q.i===here?' here':''),d:q.d}),q.i);
   node('path',{class:'walls',d:p.walls,'fill-rule':'evenodd'});
   if(views[here].level===k){const s=r*4.5,c=Math.cos(.6)*s,d=Math.sin(.6)*s;node('path',{class:'sight',d:`M0 0L${c} ${-d}A${s} ${s} 0 0 1 ${c} ${d}Z`});}
@@ -143,10 +148,15 @@ function floor(k){
   for(const b of get('floors').children)b.setAttribute('aria-pressed',+b.dataset.k===k);
   ask();
 }
-if(plans.length>1)get('floors').append(...plans.map((p,k)=>{const b=document.createElement('button');b.dataset.k=k;b.textContent=b.title=p.name;b.onclick=()=>floor(k);return b;}));
+if(plans.length>1)get('floors').append(...plans.map((p,k)=>{const b=document.createElement('button');b.dataset.k=k;b.textContent=b.title=called(p.name);b.onclick=()=>floor(k);return b;}));
 else get('floors').hidden=true;
+SPEECH.heard(()=>{
+  list();
+  for(const b of get('floors').children)b.textContent=b.title=called(plans[+b.dataset.k].name);
+  if(here>=0){draw(here);tell(called(views[here].name));}
+});
 async function show(i,turn){                                   // turn: the way one walks, which one keeps looking
-  const token=++version,v=views[i],moved=i!==here,first=here<0,url=night?v.night:v.day,wait=setTimeout(()=>token===version&&tell('Opening '+v.name+'…',true),300);
+  const token=++version,v=views[i],moved=i!==here,first=here<0,url=night?v.night:v.day,wait=setTimeout(()=>token===version&&tell(tr('Opening {room}…',{room:called(v.name)}),true),300);
   try{
     if(!renderer&&!flat)await (init.once??=init());
     if(!flat){
@@ -167,7 +177,7 @@ async function show(i,turn){                                   // turn: the way 
   }finally{clearTimeout(wait);}
   if(token!==version)return;
   if(flat){
-    canvas.hidden=true;get('photo').hidden=false;get('photo').src=url;get('photo').alt='360° picture of '+v.name;ways.className='flat';
+    canvas.hidden=true;get('photo').hidden=false;get('photo').src=url;get('photo').alt=tr('360° picture of {room}',{room:called(v.name)});ways.className='flat';
   }
   here=i;
   if(moved){
@@ -175,7 +185,7 @@ async function show(i,turn){                                   // turn: the way 
     pitch=0;
     draw(i);
   }
-  tell(flat?'Flat 360° picture. Looking around needs WebGPU or WebGL 2.':first?'Drag to look around. Choose a name to go there.':v.name,flat);
+  tell(flat?tr('Flat 360° picture. Looking around needs WebGPU or WebGL 2.'):first?tr('Drag to look around. Choose a name to go there.'):called(v.name),flat);
   ask();
 }
 function light(dark){

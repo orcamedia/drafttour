@@ -1,0 +1,98 @@
+"""The languages of the tour, the client packet and the 360° tour: every text has a translation, with the same places in it."""
+import json
+import re
+import shutil
+import subprocess
+import unittest
+from html.parser import HTMLParser
+from pathlib import Path
+
+from drafttour import languages
+
+HERE = Path(__file__).parent.parent / 'drafttour'
+PLACES = re.compile(r'\{\w+\}')
+NOT_TEXT = {'textContent', 'aria-label', 'data-tip', 'title'}
+
+
+class Page(HTMLParser):
+    """The texts of a page, read as viewer/languages.js reads them."""
+
+    def __init__(self, text):
+        super().__init__()
+        self.found, self.closed = set(), []
+        self.feed(text)
+
+    def handle_starttag(self, tag, attrs):
+        own = dict(attrs)
+        shut = tag in ('script', 'style') or own.get('translate') == 'no' or any(self.closed)
+        if tag not in ('meta', 'link', 'img', 'input', 'path', 'br'): self.closed.append(shut)
+        if not shut: self.found |= {own[a] for a in ('aria-label', 'data-tip', 'title', 'placeholder') if own.get(a)}
+
+    def handle_endtag(self, tag):
+        if tag not in ('meta', 'link', 'img', 'input', 'path', 'br') and self.closed: self.closed.pop()
+
+    def handle_data(self, data):
+        if not any(self.closed) and re.search('[A-Za-z]{2}', data) and '{{' not in data: self.found.add(data.strip())
+
+
+def calls(code, names):
+    """What stands between the brackets of every call of these functions."""
+    for start in re.finditer(r'(?<![\w.$])(?:%s)\(' % '|'.join(map(re.escape, names)), code):
+        depth, quote, i = 1, '', start.end()
+        while depth:
+            c = code[i]
+            if quote:
+                if c == '\\': i += 1
+                elif c == quote: quote = ''
+            elif c in '\'"`': quote = c
+            else: depth += (c == '(') - (c == ')')
+            i += 1
+        yield code[start.end():i - 1]
+
+
+def spoken(*files, names=('tr', 'SPEECH.say', 'SPEECH.label', 'label')):
+    found = set()
+    for file in files:
+        code = (HERE / file).read_text(encoding='utf-8')
+        for inside in calls(code, names):
+            for text in re.finditer(r"(?<![=$\w(])(?<!=== )(?<!\()'((?:[^'\\]|\\.)*)'|^'((?:[^'\\]|\\.)*)'", inside):
+                said = text[1] or text[2] or ''
+                if re.search('[A-Za-z]{2}', said) and said not in NOT_TEXT: found.add(said.replace("\\'", "'"))
+    return found
+
+
+def wanted():
+    """Every text of each part, from the code."""
+    read = lambda file: (HERE / file).read_text(encoding='utf-8')
+    web = read('web.py')
+    return dict(
+        tour=Page(read('viewer/index.html')).found | spoken(*(f'viewer/{f}.js' for f in ('app', 'mobile', 'vr', 'review'))) | spoken('viewer/languages.js', names=('say',))
+        | set(re.findall(r"says\('([^']+)'", web)) | set(re.findall(r"\['(\{[^']+)'", web)) | set(re.findall(r"'([^']+)'", re.search(r'const SIGNED = (.*)', read('viewer/review.js'))[1])),
+        packet=Page(read('packet/index.html')).found - {'null', 'PACKET_DATA'} | spoken('packet/app.js', names=('tr', 'problem', 'SPEECH.label')) - {'message', 'name', 'USD'} | set(re.findall(r"\['([A-Z][a-z ]+)',", re.search(r'const lines=(.*?\]);', read('estimate.js'), re.S)[1])),
+        pano=Page(read('render/pano.html')).found | spoken('render/pano.html', names=('tr', 'SPEECH.label')))
+
+
+class LanguageTests(unittest.TestCase):
+    def test_every_text_has_a_translation(self):
+        self.assertEqual(languages.CODES, ['ar', 'de', 'dv', 'es', 'fr', 'it', 'ru', 'zh'])
+        names = set(languages.read('de')['names'])
+        for part, texts in wanted().items():
+            for code in languages.CODES:
+                with self.subTest(part=part, code=code):
+                    said = languages.read(code)[part]
+                    self.assertEqual(texts - set(said), set(), 'without a translation: add them to drafttour/languages')
+                    self.assertEqual(set(said) - texts - {', '}, set(), 'translated, but the page no longer says it')
+        for code in languages.CODES: self.assertEqual(set(languages.read(code)['names']), names, code)
+
+    def test_translations_keep_the_places(self):
+        for code in languages.CODES:
+            for part, texts in languages.read(code).items():
+                for text, said in texts.items():
+                    with self.subTest(code=code, text=text):
+                        self.assertTrue(said.strip())
+                        self.assertEqual(sorted(PLACES.findall(said)), sorted(PLACES.findall(text)))
+                        self.assertNotRegex(said, r'[<>]')                       # a sentence goes into the page as it is
+
+
+if __name__ == '__main__':
+    unittest.main()

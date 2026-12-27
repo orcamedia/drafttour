@@ -25,7 +25,7 @@ from shapely.ops import unary_union
 import yaml
 
 import outside_shapes
-from drafttour import brand, cad, collection, curtains, editor, glb, ids, lifts, model, models, outside, packet, packs, places, pools, roomnames, salesplan, schedule, stairs, studio, team, web, workspace
+from drafttour import brand, cad, collection, curtains, editor, glb, ids, languages, lifts, model, models, outside, packet, packs, places, pools, roomnames, salesplan, schedule, stairs, studio, team, web, workspace
 from test_collection import apart, crate
 from test_ids import named
 
@@ -1497,6 +1497,50 @@ class EditorBrowser(unittest.TestCase):
             page.goto(html.as_uri() + query)
             page.wait_for_function("window.__kit && document.getElementById('say').hidden")
             yield page
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_the_tour_in_other_languages(self):
+        """The visitor chooses, the page turns round for Arabic and Dhivehi, and English comes back as it was."""
+        plan = model.load(Path(__file__).resolve().parents[1] / 'projects/lagoon-apartment/plan.yaml')
+        read = "()=>[document.documentElement.dir,document.getElementById('mWalk').textContent,document.querySelector('.pin').textContent,document.getElementById('bMeas').getAttribute('aria-label'),document.querySelector('details li').textContent,document.title,document.querySelector('h1').textContent,document.querySelector('hgroup p').textContent]"
+        with self.tour_of(plan) as page:
+            english = page.evaluate(read)
+            self.assertEqual(english[1:4], ['Walk inside', page.evaluate('PLAN.floors[0].rooms[0].name'), 'Measure'])
+            self.assertEqual(english[5:7], [f'{plan.name} interactive plan', plan.name])
+            for code, way in (('ar', 'rtl'), ('dv', 'rtl'), ('de', 'ltr'), ('zh', 'ltr')):
+                page.select_option('#language', code)
+                now, names = page.evaluate(read), languages.read(code)
+                self.assertEqual(now[:4], [way, names['tour']['Walk inside'], names['names'][english[2]], names['tour']['Measure']])
+                self.assertEqual(now[4], names['tour'][english[4]])
+                self.assertEqual(now[6], plan.name)                     # nobody translates the name of a project
+                self.assertIn(plan.name, now[5])
+            page.reload(); page.wait_for_function("window.__kit && document.getElementById('say').hidden")
+            self.assertEqual(page.evaluate('document.documentElement.lang'), 'zh')      # remembered
+            page.select_option('#language', 'en')
+            self.assertEqual(page.evaluate(read), ['ltr', *english[1:]])
+            self.assertEqual(page.evaluate('document.documentElement.scrollWidth-innerWidth'), 0)
+
+    def test_the_packet_in_other_languages(self):
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            file = Path(folder) / 'packet.html'
+            file.write_bytes(packet.studio_page(model.load(Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml')))
+            browser = launch(runtime, drawn=True)
+            page, errors = browser.new_page(viewport=dict(width=390, height=800)), []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(file.as_uri()); page.click('[data-page=furniture]')
+            sizes = page.locator('#inventory .line').all_text_contents()
+            page.select_option('#language', 'ar')
+            self.assertEqual(page.locator('#furniture h2').text_content(), languages.read('ar')['packet']['Furniture'])
+            now = page.locator('#inventory .line').all_text_contents()
+            self.assertEqual(len(now), len(sizes))
+            self.assertTrue(all('\u2068' in q for q in now))            # a size keeps its order in a text from right to left
+            page.click('[data-page=review]'); page.fill('#message', 'a wider door'); page.click('#add'); page.fill('#name', 'Sam'); page.click('#changes')
+            self.assertIn('Sam', page.locator('#status').text_content())
+            with page.expect_download() as got: page.click('#download')
+            back = got.value.path().read_text(encoding='utf-8')
+            self.assertIn('<html lang="en">', back)                      # the one who gets it reads it in their own language
+            self.assertIn('a wider door', back)
             self.assertEqual(errors, [])
             browser.close()
 
