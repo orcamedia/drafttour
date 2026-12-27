@@ -1585,7 +1585,7 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(finishes['ceil']['kind'], 'marble')
             tour = page.evaluate('offlineTour()')
             page.goto('about:blank')
-            page.set_content(tour)
+            page.set_content(tour, timeout=60000)                          # everything is prepared while it loads: 8 seconds without a graphics card, and more on a slow computer
             self.assertEqual(errors, [])
             browser.close()
 
