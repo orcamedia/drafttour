@@ -98,6 +98,7 @@ function stairInput(){
   const shape=$('stairShape').value, off=$('stairLeave').value;
   if(shape==='lift'){const top=Number($('liftTop').value);return {at:[x,y,x+w,y+d],door:$('stairUp').value,...(top<models.length-1?{floors:top-floor+1}:{})};}
   return {at:[x,y,x+w,y+d],shape,up:$('stairUp').value,turn:$('stairTurn').value,...(shape==='spiral'&&off?{leave:off}:{}),
+    ...(shape!=='spiral'&&$('stairTimber').checked?{color:$('stairColor').value}:{}),
     ...(shape==='l'&&$('flightWidth').value?{width:Number($('flightWidth').value)}:{})};
 }
 function stairPreview(){
@@ -105,7 +106,7 @@ function stairPreview(){
   $('turnField').hidden=lift||$('stairShape').value==='straight';
   $('turnStair').hidden=lift;$('servedField').hidden=!lift;$('upLabel').textContent=lift?'Door on the side':'Climb';
   $('widthField').hidden=$('stairShape').value!=='l';
-  $('leaveField').hidden=$('stairShape').value!=='spiral';
+  $('leaveField').hidden=$('stairShape').value!=='spiral';$('stairWoodRow').hidden=lift||$('stairShape').value==='spiral';
   try{
     if(lift){const l=liftShaft(stairInput(),floor,models.length);$('stairStats').textContent='Cabin '+(l.inner[2]-l.inner[0])+' × '+(l.inner[3]-l.inner[1])+' mm · '+(l.hi-l.lo+1)+' floors';draw();return;}
     const s=staircase(stairInput(),levelRise(floor));
@@ -134,7 +135,7 @@ function chooseStair(index){
   $('stairUp').value=s?.up||'up';
   $('stairTurn').value=s?.turn||'right';
   $('flightWidth').value=s?.width??'';
-  $('stairLeave').value=s?.leave||'';
+  $('stairLeave').value=s?.leave||'';$('stairTimber').checked=!!s?.color;$('stairColor').value=s?.color||'#8a4a2b';
   const [x,y,b,d]=s?.at||[Math.round(X/2)-500,Math.round(Y/2)-2000,Math.round(X/2)+500,Math.round(Y/2)+2000];
   stairFields.forEach((id,i)=>$(id).value=[x,y,b-x,d-y][i]);
   $('deleteStair').disabled=!placed;
@@ -324,7 +325,7 @@ function setupLevels(){
   $('removeLevel').onclick=action(()=>{if(confirm('Remove this floor and the stairs leading to it? Lifts then stop one floor lower.')) removeLevel();});
   $('saveLevel').onclick=action(floorSettings);
   $('stairIndex').onchange=e=>chooseStair(/^\d/.test(e.target.value)?Number(e.target.value):e.target.value);
-  for(const id of [...stairFields,'stairUp','stairShape','stairTurn','stairLeave','liftTop','flightWidth']) $(id).oninput=stairPreview;
+  for(const id of [...stairFields,'stairUp','stairShape','stairTurn','stairLeave','liftTop','flightWidth','stairTimber','stairColor']) $(id).oninput=stairPreview;
   // Supply a usable footprint when changing layout, keeping its centre.
   $('stairShape').oninput=()=>{
     const [x,y,b,d]=stairInput().at,shape=$('stairShape').value,up=$('stairUp').value;

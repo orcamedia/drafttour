@@ -831,6 +831,7 @@
   ],
   "settings of stairs": [
    "at",
+   "color",
    "id",
    "leave",
    "shape",

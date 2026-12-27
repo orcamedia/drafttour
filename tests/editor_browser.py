@@ -4085,6 +4085,13 @@ class EditorBrowser(unittest.TestCase):
             text = {line.strip() for line in after.splitlines()}
             kept = before.split('\ntour:')[0]                                 # the new room joins the tour
             self.assertEqual([line for line in kept.splitlines() if line.strip() and line.strip() not in text], [])
+            page.check('#stairTimber'); page.fill('#stairColor', '#704020'); page.click('#saveStair')         # of timber, in a colour of its own
+            m = model.parse(yaml.safe_load(page.evaluate('planYaml()')), root / 'projects/_starter/plan.yaml'); self.assertEqual(m.floors[0].stairs[0].color, '#704020')
+            mine, his = page.evaluate('tourData()')['floors'], [web.data(f, m.floors) for f in m.floors]
+            for key, i in (('stairs', 0), ('voids', 1)): self.assertEqual((mine[i][key][0]['color'], his[i][key][0]['color']), ('#704020', '#704020'))
+            page.evaluate('makeModel(true)')
+            page.select_option('#stairShape', 'spiral'); expect(page.locator('#stairWoodRow')).to_be_hidden(); page.select_option('#stairShape', 'straight')
+            page.uncheck('#stairTimber'); page.click('#saveStair'); self.assertNotIn('color', page.evaluate('plan.stairs[0]'))
             browser.close()
 
     def test_stairs_from_a_scan(self):

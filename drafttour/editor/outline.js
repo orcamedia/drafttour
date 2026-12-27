@@ -474,7 +474,7 @@ function combineRings(add,cutters){
 }
 function slabBetween(outline,below,voids,drop){
   const rings=voids.map(v=>v.ring);
-  return JSON.stringify(outline)===JSON.stringify(below)?{drop,over:[],polys:[[outline,...rings]]}:{drop,over:combineRings([outline],[below]),polys:combineRings([outline,below],rings)};
+  return JSON.stringify(outline)===JSON.stringify(below)?{drop,over:[],polys:[[outline,...rings]]}:{drop,over:combineRings([outline],[below,...rings]),polys:combineRings([outline,below],rings)};
 }
 // Bring what the model derives from outlines and partitions up to date with the plan, also after undo.
 // Where the tour starts on a floor. What the plan says for the first floor goes before what the build chose.

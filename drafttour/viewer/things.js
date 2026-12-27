@@ -353,9 +353,9 @@ function panelShape(T, panels) {
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(Float32Array.from(P), 3)); g.setAttribute('normal', new T.BufferAttribute(Float32Array.from(N), 3)); return g;
 }
 // the floors that rooms have for themselves, laid on that of the level: a finish of the room's own, or tiles where the level has no finish.
-// up: later rooms lie a hair higher, so that a room drawn inside another one shows
+// up: later rooms lie a hair higher, so that a room drawn inside another one shows. laid: without the openings of stairs
 const roomFloors = f => (f.rooms || []).flatMap((r, i) => { const mat = r.finish ? 'rf' + i : r.tile && !f.finishes?.floor ? 'tile' : null;
-  return mat ? [{ mat, finish: r.finish, up: r.finish ? i * 2e-4 : 0, rings: r.poly ? [r.poly] : r.rects.map(([a, b, c, e]) => [[a, b], [c, b], [c, e], [a, e]]) }] : []; });
+  return mat ? [{ mat, finish: r.finish, up: r.finish ? i * 2e-4 : 0, polys: r.laid || (r.poly ? [[r.poly]] : r.rects.map(([a, b, c, e]) => [[[a, b], [c, b], [c, e], [a, e]]])) }] : []; });
 // one entry for every piece of every placed model: g group, name and k which piece, matrix where it stands
 // A run of cabinets is made of units and boards, and what it is made of goes on from one to the next: at says where each has its place in the run. The grain
 // stands upright on fronts and sides, as joiners cut it, and runs along a worktop: along the side of an L or a U too, from the corner on

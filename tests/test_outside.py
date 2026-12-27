@@ -457,6 +457,15 @@ class Outside(unittest.TestCase):
         self.assertEqual(said(), [])
         self.assertRegex(' '.join(said(low_walls=[dict(at=[17500, 500, 18600, 2500], height=2000)])), 'is blocked')
 
+    def test_low_walls_around_a_yard_carry_no_roof(self):
+        """The roof stops at the house. A wall up to the ceiling, or one beside a room, still lies under it."""
+        def roof(height, sky=True):
+            raw = dict(name='Yard', ceiling=2700, outline=[[0, 0], [12000, 0], [12000, 6000], [0, 6000]], walls=[[4000, 0, 12000, 200], [4000, 5800, 12000, 6000], [4000, 0, 4200, 6000], [11800, 0, 12000, 6000], dict(path=[[4000, 100], [100, 100], [100, 5900], [4000, 5900]], thickness=200, height=height)],
+                       rooms=[dict(name='Living', rects=[[4200, 200, 11800, 5800]]), dict(name='Yard', rects=[[200, 200, 4000, 5800]], **(dict(ceiling='sky') if sky else {}))], outside=dict(plot=[-4000, -4000, 16000, 10000], roof=dict(type='gable', ridge='across', overhang=0)))
+            return unary_union([Polygon(q[0], q[1:]) for f in model.parse(raw, SAMPLE).outside.data['roof']['faces'] for q in f['polys']])
+        self.assertAlmostEqual(roof(2000).bounds[0], 4000, delta=1); self.assertAlmostEqual(roof(2000).area / 1e6, 48, delta=.1)
+        self.assertLess(roof(2700).bounds[0], 1); self.assertLess(roof(2000, sky=False).bounds[0], 1)
+
     def test_plants_beyond_the_plot(self):
         """They stand around the plot and never on it, and leave the side of the sea and its beach free."""
         for raw in (sample(beyond='tree', planting='realistic'), outside_shapes.shore('right', beyond='palm', planting='realistic')):

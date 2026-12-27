@@ -128,8 +128,8 @@ for (const q of SC.mirrors) mirrors.add(f.g[q.g], q);
 f.tLight = []; { let o = 0; for (const t of f.TH) { let g = t.geo; if (BAKED) { g = new T.BufferGeometry(); g.setIndex(t.geo.index); for (const n in t.geo.attributes) g.setAttribute(n, t.geo.attributes[n]); const V = new Uint8Array(t.p.n * 3), a = new T.BufferAttribute(V, 3, true); g.setAttribute('light', a); f.tLight.push([V, o, a]); } o += t.p.n; add(t.g, g, skin(t), !t.p.clear).matrix.copy(t.matrix); } }
 
 const fm = finish('floor', 'floor', () => std({ map: planks, roughness: .5 }, lm('floor'))), tm = std({ map: tiles, roughness: .35 }, lm('floor')); f.swap.push([fm, 'floor'], [tm, 'floor']);
-sheet('base', whole(P.floor), 0, true, fm); const laid = roomFloors(P), tiled = laid.filter(l => !l.finish).flatMap(l => l.rings.map(q => shapeOf(q))); if (tiled.length) sheet('base', tiled, .004, true, tm);
-for (const l of laid) if (l.finish) { const m = finish(l.mat, 'floor'); f.swap.push([m, 'floor']); sheet('base', l.rings.map(q => shapeOf(q)), .004 + l.up, true, m); }
+sheet('base', whole(P.floor), 0, true, fm); const laid = roomFloors(P), tiled = laid.filter(l => !l.finish).flatMap(l => whole(l.polys)); if (tiled.length) sheet('base', tiled, .004, true, tm);
+for (const l of laid) if (l.finish) { const m = finish(l.mat, 'floor'); f.swap.push([m, 'floor']); sheet('base', whole(l.polys), .004 + l.up, true, m); }
 sheet('ceil', whole(P.roof), M(CEIL), false, finish('ceil', 'ceil', () => std({ map: PAINT.plaster(SC.MATS.ceil.c), roughness: 1 }, lm('ceil'))));
 for (const [list, up] of [[P.tops, false], [P.caps, true]]) for (const { polys, plane: [a, b, c] } of list || []) sheet('ceil', whole(polys), [M(a), b, c], up, up ? plain('#cfc8bc') : finish('ceil', 'ceil', () => std({ map: PAINT.plaster(SC.MATS.ceil.c), roughness: 1 }, lm('ceil')))); // rooms with their own ceiling, and the roof over them
 // clean cut faces: on top of the walls from outside, and at 900 mm for low walls

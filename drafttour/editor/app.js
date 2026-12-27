@@ -710,7 +710,7 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
   for(const part of M.floor) sheet(part,0,'floor');
   plan.rooms.forEach((room,i)=>{
     const own=floorFinish(room);
-    if(own||live&&!plan.finishes?.floor&&roomTiled(room)) for(const ring of roomRings(room)) sheet([ring],own?2e-3+i*2e-4:2e-3,own?'rf'+i:'tile');
+    if(own||live&&!plan.finishes?.floor&&roomTiled(room)) for(const part of laidFloor(room)?.laid||roomRings(room).map(q=>[q])) sheet(part,own?2e-3+i*2e-4:2e-3,own?'rf'+i:'tile');
   });
   if(live){
     for(const part of M.roof) sheet(part,M.ceil/1000,'ceil');

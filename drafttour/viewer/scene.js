@@ -361,14 +361,15 @@ for (const [i, f] of (PLAN.wallFinishes || []).entries()) { const mat = 'wf' + i
 /*endWallFinish*/
 // ---------- stairs to the next floor, and the railing around the opening they come up through
 const RUN = { right: 0, up: PI / 2, left: PI, down: -PI / 2 };
-const railing = (x0, z0, y0, x1, z1, y1, post = .018) => { const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / .13)), tilt = Math.atan2(y1 - y0, len); at(x0, 0, z0, -Math.atan2(z1 - z0, x1 - x0), () => {
-  for (let i = 0; i <= n; i++) { const u = .02 + (len - .04) * i / n, y = y0 + (y1 - y0) * u / len, k = i % n ? .007 : post; bar('black', u - k, u + k, y, y + .93, -k, k); } box('oakP', len / 2, (y0 + y1) / 2 + .95, 0, Math.hypot(len, y1 - y0) + .03, .045, .06, { rz: tilt }); }); };
-/*whole*/since = marks();
-/*endWhole*/for (const { flights, landings, rails, at: [a, b, c, e], rise, inside: open } of PLAN.stairs) {
+const railing = (x0, z0, y0, x1, z1, y1, post = .018/*woodStair*/, wood/*endWoodStair*/) => { const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / .13)), tilt = Math.atan2(y1 - y0, len); at(x0, 0, z0, -Math.atan2(z1 - z0, x1 - x0), () => {
+  for (let i = 0; i <= n; i++) { const u = .02 + (len - .04) * i / n, y = y0 + (y1 - y0) * u / len, k = /*woodStair*/wood ? i % n ? .014 : .035 : /*endWoodStair*/i % n ? .007 : post; bar(/*woodStair*/wood || /*endWoodStair*/'black', u - k, u + k, y, y + .93, -k, k); } box(/*woodStair*/wood || /*endWoodStair*/'oakP', len / 2, (y0 + y1) / 2 + .95, 0, Math.hypot(len, y1 - y0) + .03, .045, .06, { rz: tilt }); }); };
+/*woodStair*/const timber = c => { if (!c) return; const n = 'stair ' + c; MATS[n] ||= { c, r: .55 }; return n; }; // stairs of timber: steps between two sloped sides, open behind, and a railing of the same wood
+/*endWoodStair*//*whole*/since = marks();
+/*endWhole*/for (const { flights, landings, rails, at: [a, b, c, e], rise, inside: open/*woodStair*/, color/*endWoodStair*/ } of PLAN.stairs) {/*woodStair*/ const wood = timber(color);/*endWoodStair*/
   for (const { rect: r, dir, h0, h1, n } of flights) { const [x0, z0, x1, z1] = r.map(M), flat = dir === 'right' || dir === 'left', L = flat ? x1 - x0 : z1 - z0, w = (flat ? z1 - z0 : x1 - x0) / 2, g = L / n, k = M(h1 - h0) / n;
-    at((x0 + x1) / 2, 0, (z0 + z1) / 2, RUN[dir], () => { for (let i = 0; i < n; i++) { const u = -L / 2 + i * g, y = M(h0) + (i + 1) * k; pan('wall', u, u + g, Math.max(0, y - k - .14), y - .035, -w, w, 't'); pan('oak', u - .02, u + g, y - .035, y, -w, w); } }); }
-  for (const { rect: r, h } of landings) { const [x0, z0, x1, z1] = r.map(M); pan('wall', x0, x1, M(h) - .2, M(h) - .035, z0, z1, 't'); pan('oak', x0, x1, M(h) - .035, M(h), z0, z1); }
-  for (const r of rails) { const [x0, z0, y0, x1, z1, y1] = r.map(M); railing(x0, z0, y0, x1, z1, y1, flights.length ? .018 : .009); }
+    at((x0 + x1) / 2, 0, (z0 + z1) / 2, RUN[dir], () => { /*woodStair*/if (wood) { const rises = M(h1 - h0), y = M(h0) + rises / 2 - .02; for (let i = 0; i < n; i++) { const u = -L / 2 + i * g, t = M(h0) + (i + 1) * k; pan(wood, u - .02, u + g, t - .045, t, -w + .05, w - .05); } for (const z of [-w + .025, w - .025]) box(wood, 0, y, z, Math.hypot(L, rises), .28, .05, { rz: Math.atan2(rises, L) }); return; } /*endWoodStair*/for (let i = 0; i < n; i++) { const u = -L / 2 + i * g, y = M(h0) + (i + 1) * k; pan('wall', u, u + g, Math.max(0, y - k - .14), y - .035, -w, w, 't'); pan('oak', u - .02, u + g, y - .035, y, -w, w); } }); }
+  for (const { rect: r, h } of landings) { const [x0, z0, x1, z1] = r.map(M); pan(/*woodStair*/wood || /*endWoodStair*/'wall', x0, x1, M(h) - .2, M(h) - .035, z0, z1, 't'); pan(/*woodStair*/wood || /*endWoodStair*/'oak', x0, x1, M(h) - .035, M(h), z0, z1); }
+  for (const r of rails) { const [x0, z0, y0, x1, z1, y1] = r.map(M); railing(x0, z0, y0, x1, z1, y1, flights.length ? .018 : .009/*woodStair*/, wood/*endWoodStair*/); }
   const w = M(c - a) * .8, l = M(e - b) * .8; cur = 'ceil'; if (!open) light(M(a + c) / 2, M(rise) + 2.2, M(b + e) / 2, w, l, 16 * w * l); cur = 'base'; } // what comes down from the floor above
 // steps around a post: a slice of a ring for each step, and a wider one at the top
 const slice = (mat, c, r0, r1, a, b, y0, y1) => { const n = Math.max(2, Math.ceil(Math.abs(b - a) / .14)), R = [r0, r0 + (r1 - r0) * .5, r1], P = [], N = [], p = (r, t, y) => [M(c[0]) + r * Math.cos(t), y, M(c[1]) + r * Math.sin(t)];
@@ -406,7 +407,7 @@ for (const [i, { ring, plane: [a, b, c], frame, rim, high, color, glass: look, f
 /*endSkyhole*/for (const { polys, top } of PLAN.open || []) for (const [ring] of polys) { const [x0, x1, z0, z1] = [0, 1].flatMap(k => [Math.min, Math.max].map(f => M(f(...ring.map(p => p[k]))))), w = (x1 - x0) * .7, l = (z1 - z0) * .7; light((x0 + x1) / 2, M(top) - .15, (z0 + z1) / 2, w, l, 10 * w * l); lights.at(-1).bake = 1; }
 cur = 'base';
 /*whole*/since = marks();
-/*endWhole*/for (const { rails } of PLAN.voids) for (const r of rails) { const [x0, z0, x1, z1] = r.map(M); railing(x0, z0, 0, x1, z1, 0); }/*whole*/ whole(since);/*endWhole*/
+/*endWhole*/for (const { rails/*woodStair*/, color/*endWoodStair*/ } of PLAN.voids) for (const r of rails) { const [x0, z0, x1, z1] = r.map(M); railing(x0, z0, 0, x1, z1, 0/*woodStair*/, undefined, timber(color)/*endWoodStair*/); }/*whole*/ whole(since);/*endWhole*/
 
 /*attic*/// Under a roof that starts lower than the walls, all that stands so far ends at the roof: walls, their finishes, columns and glass. What belongs to the ceiling was made to fit
 if (PLAN.under) { const roofs = PLAN.under.map(({ polys, plane: [a, b, c] }) => ({ polys, a: M(a), b, c })), high = (k, x, z) => k.a + k.b * x + k.c * z;

@@ -28,7 +28,7 @@ KEYS = dict(
     top='name area date accent accent_dark scale ceiling door_height doors_open reference outline walls columns doors windows hoods '
         'cladding partitions railings ceiling_openings items rooms labels dimensions context tour start services fittings palette finishes wall_finishes sun lighting notes stairs lifts floors custom_models brand pricing north sales_plan outside schema',
     floor='id name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions railings items rooms labels dimensions '
-          'context services fittings finishes wall_finishes stairs lifts ceiling_openings', ceiling_opening='at shape glass columns rows frame frame_width up id', wall='at path thickness height bow id', stairs='at up shape turn width leave id',
+          'context services fittings finishes wall_finishes stairs lifts ceiling_openings', ceiling_opening='at shape glass columns rows frame frame_width up id', wall='at path thickness height bow id', stairs='at up shape turn width leave id color',
     door='at line thickness hinge swing slide fold double inset outside glass curtains panels tracks height arch rise passage finish color relief frame frame_width id', window='at line thickness sill head arch rise shape over glazed joints curtains columns rows opens frame frame_width glass opens_in inside id', hood='at sill head id',
     partition='line gaps gaps_on_plan thickness id', item='id type at parametric face added seats headboard pillows size walk_through above_floor plants ends height material chairs computer drawers lamp design mirror wall_lights glass opening metal tint shine tone beam flipped angle model above fronts left right island depth tall_depth corner splashback wall_start handles plinth under_lights top_panel wood colors finishes switch', fitting='type at line length height along width depth drop surface material form shine tone beam flipped switch id', service='type at line label height count amps lights id',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness photo balcony railing_height camera id', camera='at look height lens', railing='line path type height id', dim='across down between offset line from mm suffix tour_only id', label='text at height to id',
@@ -926,14 +926,15 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if 'leave' in o and (o.get('shape') != 'spiral' or o['leave'] not in tuple(TURN)): bad.append(f'{w}: leave is for spiral stairs, the way you walk off at the top: up, down, left or right'); continue
         if o.get('shape') == 'spiral' and 'width' in o: bad.append(f'{w}: a spiral takes its width from at, so leave width out'); continue
         if o.get('shape') == 'spiral' and min(o['at'][2] - o['at'][0], o['at'][3] - o['at'][1]) < 1200: bad.append(f'{w}: spiral stairs need at least 1200 by 1200 mm'); continue
+        if 'color' in o and (o.get('shape') == 'spiral' or not re.fullmatch(r'#[0-9a-fA-F]{6}', str(o['color']))): bad.append(f'{w}: color is that of timber stairs, such as "#8a4a2b", for straight, l and u'); continue
         try: st = stairs.build(o['at'], o['up'], o.get('shape', 'straight'), o.get('turn', 'right'), o.get('width'), m.height, o.get('leave'))
         except ValueError as e: bad.append(f'{w}: {e}'); continue
         if st.width < (500 if st.spiral else 600) or st.going < 120: bad.append(f'{w}: {o["at"]} is too small for {st.steps} steps up {m.height} mm'); continue
         if st.going < (170 if st.spiral else 220): warn.append(f'{w}: the steps are only {st.going:.0f} mm deep. That is steep: {"190 mm or more where you walk" if st.spiral else "220 mm or more"} is usual{". Make it wider, or try the other turn or leave" if st.spiral else ""}')
-        stairs.rails(st, solid_walls)
+        stairs.rails(st, solid_walls); st.color = o.get('color')
         m.stairs.append(st)
     m.below = below.stairs if below else []                # stairs that arrive here, through an opening in this floor
-    m.voids = [dict(ring=[[round(x), round(d)] for x, d in st.hole.exterior.coords[:-1]], rails=stairs.edge(st, solid_walls)) for st in m.below]
+    m.voids = [dict(ring=[[round(x), round(d)] for x, d in st.hole.exterior.coords[:-1]], rails=stairs.edge(st, solid_walls), **({'color': st.color} if st.color else {})) for st in m.below]
     m.drop = below.slab if below else 0
     for i, l in enumerate(m.lifts):
         at, where = box(*l.at), f'the lift near {l.inside[0]:.0f}, {l.inside[1]:.0f}'
@@ -1144,6 +1145,10 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if not r.sky: continue
         wide = r.U.union(r.U.buffer(railings.NEAR, join_style='mitre').intersection(shell.exterior.buffer(railings.NEAR))).intersection(shell)
         m.skies += ceilings.flat(wide.difference(unary_union([solid_walls] + [q.U for q in m.rooms if q is not r])).union(r.U.difference(solid_walls)))
+    yards, inside = unary_union([r.U for r in m.rooms if r.sky]), unary_union([r.U for r in m.rooms if not r.sky])
+    for g, _ in low if m.skies else []:                    # and the low wall around a yard, which carries no roof. One beside a room indoors does
+        wide = g.buffer(30, join_style='mitre')
+        if wide.intersection(yards).area > 1e4 > wide.intersection(inside).area: m.skies += ceilings.flat(wide.intersection(shell).difference(full.union(inside)))
     m.under, m.lets, wrong = None, [], None                # the roof over this floor, with its dormers and windows
     try:
         if roofed: m.under, m.lets = outside.slopes_over(raw.get('outside'), m)
