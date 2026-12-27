@@ -50,8 +50,8 @@ function raisedProblem(p,name,level){                              // a pool on 
 }
 // The roof over the top floor, as outsideshape.js makes it, with the feet of what stands on it. It throws when something does not fit
 function roofFaces(o,level){
-  const shell=[[leftTurning(level.outline)]], skies=(level.rooms||[]).filter(openToSky).flatMap(r=>skyRings(r,level.outline));
-  return roofShape(o.roof,shell,skies.length?cutRegion(shell,skies.map(q=>[[leftTurning(q)]])):shell,models[roofLevel(o,models.length)]?.ceil??level.ceiling??2700);
+  const shell=[[leftTurning(level.outline)]], ceil=models[roofLevel(o,models.length)]?.ceil??level.ceiling??2700, skies=skiesOf(level,level.outline,ceil);
+  return roofShape(o.roof,shell,skies.length?cutRegion(shell,skies.map(q=>[[leftTurning(q)]])):shell,ceil);
 }
 // What would keep the plan from being built, in words. The build checks everything again.
 function outsideProblem(o,doc=all){
@@ -117,9 +117,9 @@ function outsideProblem(o,doc=all){
   for(const g of o.fence?.gates||[]) if(edgeDistance(plot,g.at)>1000) return 'A gate is not on the edge of the plot. Move or delete it';
   const roofy=levels[roofLevel(o,levels.length)];
   if(o.roof?.floor!==undefined) for(const [i,l] of levels.entries()) if(i>=o.roof.floor){
-    const name=l.name||'Floor '+(i+1), own=[[leftTurning(l.outline)]], skies=(l.rooms||[]).filter(openToSky).flatMap(r=>skyRings(r,l.outline)).map(q=>[[leftTurning(q)]]);
+    const name=l.name||'Floor '+(i+1), own=[[leftTurning(l.outline)]], skies=skiesOf(l,l.outline,models[i]?.ceil??l.ceiling??2700).map(q=>[[leftTurning(q)]]);
     if(regionArea(skies.length?cutRegion(own,skies):own)>1e4) return name+' is higher than the floor with the roof, so its rooms have to be open to the sky';
-    const sky=(roofy.rooms||[]).filter(openToSky).flatMap(r=>skyRings(r,roofy.outline)).map(q=>[[leftTurning(q)]]), covered=[[leftTurning(roofy.outline)]];
+    const sky=skiesOf(roofy,roofy.outline,roofy.ceiling??all.ceiling??2700).map(q=>[[leftTurning(q)]]), covered=[[leftTurning(roofy.outline)]];
     if(regionArea(sharedRegion(own,sky.length?cutRegion(covered,sky):covered))>1e4) return name+' lies over the rooms under the roof. Draw it beside them';
   }
   try{roofFaces(o,roofy);}catch(error){return 'Roof: '+error.message;}

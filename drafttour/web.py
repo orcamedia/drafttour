@@ -7,7 +7,7 @@ import json
 import re
 from pathlib import Path
 from PIL import ImageDraw, ImageOps
-from shapely.geometry import LineString, box
+from shapely.geometry import LineString, Polygon, box
 from shapely.ops import unary_union
 from . import brand, ceilings, curtains, curves, floorlevels, ids, languages, lifts, model, models, openings, outside, photofinish, pools, railings, stairs, symbols, wall_finishes
 from .model import LIGHT_DEFAULTS, ft_in, polys, shape_of
@@ -26,7 +26,7 @@ def three_script():
 
 
 def viewer_scripts():
-    files = ('scene.js', 'finishes.js', 'things.js', 'doors.js', 'mobile.js', 'vr.js', 'quality.js', 'mirrors.js', 'reflections.js', 'person.js', 'plants.js', 'outside.js', 'app.js', 'review.js')
+    files = ('scene.js', 'finishes.js', 'things.js', 'doors.js', 'mobile.js', 'vr.js', 'quality.js', 'mirrors.js', 'sight.js', 'reflections.js', 'person.js', 'plants.js', 'outside.js', 'app.js', 'review.js')
     return {'three.min.js': three_script(), 'languages.js': languages.script('tour'), 'daylight.js': daylight(),
             **{f: (VIEWER / f).read_text(encoding='utf-8') for f in files}}
 
@@ -77,18 +77,25 @@ def data(m, floors=()):
     holes = [q.hole for q in m.below] + [r.hole for r in m.over]
     ring = lambda g: [[round(x, 1), round(d, 1)] for x, d in g.exterior.coords[:-1]]
 
+    def laid(r):
+        """Its own floor by the height it lies at, open where stairs or a high room below are. Nothing where it is level and whole."""
+        if not (r.finish or r.tile) or not (holes or m.uneven): return {}
+        own, gone = unary_union([Polygon(q) for q in r.polys]), unary_union(holes)
+        cut = own.intersection(gone).area > 1
+        return dict(laid=[dict(h=h, polys=polys(g)) for h, g in floorlevels.split(m, own.difference(gone) if cut else own)]) if cut or m.uneven else {}
+
     def steps(st):
         return dict(flights=[vars(f) for f in st.flights], landings=[vars(g) for g in st.landings], rails=st.rails, line=st.line, foot=st.foot, head=st.head,
-                    rise=st.rise, width=st.width, at=st.at, hole=ring(st.hole), symbol=stairs.symbol(st), **({'inside': 1} if st.inside else {}), **({'spiral': st.spiral} if st.spiral else {}))
+                    rise=st.rise, width=st.width, at=st.at, hole=ring(st.hole), symbol=stairs.symbol(st), **({'inside': 1} if st.inside else {}), **({'color': st.color} if st.color else {}), **({'spiral': st.spiral} if st.spiral else {}))
 
     def slab():                                            # between this floor and the one below. Where that floor is larger it is a flat roof
         if not m.below and not m.level: return None
         low, gone = floors[m.level - 1].shell, unary_union(holes + [r.region.buffer(2) for r in floors[m.level - 1].tall if r.room.heights[1] > floors[m.level - 1].ceiling and r.region.intersection(m.shell).area < 1e4] + floors[m.level - 1].skies)
-        if getattr(floors[0], 'outside', None) and floors[0].outside.data['roof'] and outside.roofed(floors[0].garden, len(floors)) < m.level: gone = unary_union([gone, *(f.shell for f in floors[:m.level])]).difference(m.shell)      # the roof lies there
-        return dict(drop=m.drop, polys=polys(m.shell.union(low).difference(gone)), over=polys(m.shell.difference(low)))
+        if getattr(floors[0], 'outside', None) and floors[0].outside.data['roof'] and outside.roofed(floors[0].garden, len(floors)) < m.level: gone = unary_union([unary_union([gone, *(f.shell for f in floors[:m.level])]).difference(m.shell), *holes])      # the roof lies there
+        return dict(drop=m.drop, polys=polys(m.shell.union(low).difference(gone)), over=polys(m.shell.difference(unary_union([low, *holes]))))
 
     def window(w):
-        return dict(pose=pose(w), at=w.at, z0=w.sill, z1=w.head, glazed=w.glazed, v=w.v, **({'hatch': 1} if w.hatch else {}), **({'arch': w.arch} if w.arch else {}), **({'design': w.design | dict(moves=[[[round(q, 1) for q in p] for p in l] for l in openings.lines(w)[1]])} if w.design else {}))
+        return dict(pose=pose(w), at=w.at, z0=w.sill, z1=w.head, glazed=w.glazed, v=w.v, **({'hatch': 1} if w.hatch else {}), **({'wall': w.corner[1]} if w.corner else {}), **({'arch': w.arch} if w.arch else {}), **({'form': w.form} if w.form else {}), **({'design': w.design | dict(moves=[[[round(q, 1) for q in p] for p in l] for l in openings.lines(w)[1]])} if w.design else {}))
 
     def raised(o):                                         # only where the floor has a level of its own
         return {'lift': floorlevels.lift(m, o)[0]} if m.uneven and floorlevels.lift(m, o)[0] else {}
@@ -103,6 +110,7 @@ def data(m, floors=()):
     if m.railings: special['railings'] = [dict(type=r.type, height=r.height, path=r.path, **({'base': b} if m.uneven and (b := floorlevels.under(m, r.path)) else {})) for r in m.railings]
     if m.uneven: special |= floorlevels.data(m)
     if m.tall: special |= dict(tops=[dict(polys=polys(s), plane=p) for s, p in m.tops], caps=[dict(polys=polys(s), plane=p) for s, p in m.caps], rises=m.rises)
+    if m.sky_data: special |= dict(skyholes=m.sky_data, rises=m.rises)
     if ceilings.dips(m, m.shell) is not None:
         special['under'] = [dict(polys=polys(s), plane=[round(p[0], 2), round(p[1], 7), round(p[2], 7)]) for s, p in m.under]      # the walls end there
         special['wallTops'] = [dict(polys=polys(s), plane=[round(p[0], 2), round(p[1], 7), round(p[2], 7)]) for s, p in ceilings.wall_tops(m)]
@@ -114,17 +122,17 @@ def data(m, floors=()):
     if wall_finishes.data(m.wall_finishes): special['wallFinishes'] = wall_finishes.data(m.wall_finishes)
     return dict(
         **special,
-        title=m.title, level=m.level, y=m.elevation, floor=polys(m.shell.difference(unary_union(holes + [g for _, g in m.uneven]))), roof=polys(m.shell.difference(unary_union([q.hole for q in m.stairs] + [r.region for r in m.tall] + [r.hole for r in m.opens] + m.skies + (ceilings.lower(m) if 'under' in special else [])))),
+        title=m.title, level=m.level, y=m.elevation, floor=polys(m.shell.difference(unary_union(holes + [g for _, g in m.uneven]))), roof=polys(m.shell.difference(unary_union([q.hole for q in m.stairs] + [r.region for r in m.tall] + [r.hole for r in m.opens] + m.skies + m.pierced + (ceilings.lower(m) if 'under' in special else [])))),
         stairs=[steps(q) for q in m.stairs], voids=m.voids, slab=slab(), leans=[ring(LineString([q[:2], q[2:]]).buffer(t / 2 + 20, cap_style='square')) for q, t in m.slants],
         X=m.width, Y=m.depth, extent=m.extent, ceil=m.ceiling, doorH=m.door_height, outline=m.outline,
         bands=[dict(z0=a, z1=b, polys=p) for a, b, p in m.bands], plan=polys(m.wall_shape), columns=m.columns,
         windows=[window(w) for w in m.windows], hoods=[vars(h) for h in m.hoods],
-        doors=[dict(pose=pose(d), hole=d.hole, v=d.v, frame=d.frame, leaves=d.leaves, double=d.double, at=d.at, fold=d.fold, **(dict(slide=d.slide, arrow=d.arrow, rail=d.rail) if d.slide else {}), **({'lift': d.lift.id} if d.lift else {}), **({'screen': 1} if d.screen else {}), **({'height': d.tall} if d.tall else {}), **({'look': d.look} if d.look else {}), **({'relief': d.relief} if getattr(d, 'relief', None) else {}), **photofinish.door(d), **({'arch': d.arch} if d.arch else {}), **({'base': d.base} if d.base else {})) for d in m.doors],
+        doors=[dict(pose=pose(d), hole=d.hole, v=d.v, frame=d.frame, leaves=d.leaves, double=d.double, at=d.at, fold=d.fold, **(dict(slide=d.slide, arrow=d.arrow, rail=d.rail) if d.slide else {}), **({'lift': d.lift.id} if d.lift else {}), **({'screen': 1} if d.screen else {}), **({'height': d.tall} if d.tall else {}), **({'look': d.look} if d.look else {}), **({'relief': d.relief} if getattr(d, 'relief', None) else {}), **photofinish.door(d), **({'trim': d.trim} if d.trim else {}), **({'arch': d.arch} if d.arch else {}), **({'base': d.base} if d.base else {})) for d in m.doors],
         partitions=[dict(pose=pose(p), line=p.line, v=p.v, segs=p.segs, gaps=p.gaps, thick=p.thickness, **({'shown': p.shown} if p.doors else {}), **({'base': b} if m.uneven and (b := floorlevels.under(m, [p.pose.out(*p.line[:2]), p.pose.out(*p.line[2:])] if p.pose else [p.line[:2], p.line[2:]])) else {})) for p in m.partitions],
         items=[item(i) for i in m.items], fittings=m.fittings, solid=m.walls + [w.at for w in m.windows if not w.pose] + [[x - w / 2, d - l / 2, x + w / 2, d + l / 2] for x, d, w, l in m.columns],
         dims=[([round(v, 1) for p in q.free for v in p] if q.free else [q.line, q.a, q.line, q.b] if q.v else [q.a, q.line, q.b, q.line]) + [f'{q.mm}{q.suffix}', ft_in(q.mm), int(q.tour_only)] for q in m.dims],
         palette=m.palette, finishes=m.finishes, sun=m.sun,
-        rooms=[dict(name=r.name, rects=r.rects, poly=r.polys[0] if r.free_form else None, size=r.size, box=r.box, area=r.area, tile=r.tile, pin=r.pin, spot=r.stand, look=r.look, short=r.short, bright=r.brightness, **(dict(finish=r.finish) if r.finish else {}), **(dict(laid=[dict(h=h, polys=polys(g)) for h, g in floorlevels.split(m, r.U)]) if m.uneven and (r.finish or r.tile) else {})) for r in m.rooms],
+        rooms=[dict(name=r.name, rects=r.rects, poly=r.polys[0] if r.free_form else None, size=r.size, box=r.box, area=r.area, tile=r.tile, pin=r.pin, spot=r.stand, look=r.look, short=r.short, bright=r.brightness, **(dict(finish=r.finish) if r.finish else {}), **laid(r)) for r in m.rooms],
         grid=dict(cell=100, nx=m.nx, ny=m.ny, runs=m.runs))
 
 
@@ -172,6 +180,8 @@ def things(m):
                 path = curves.Curve(o).points if 'bow' in o else o.get('path', ())
                 shape = [LineString(q).buffer(o.get('thickness', 100) / 2, cap_style='square') for q in zip(path, path[1:])] or box(*o['at'])
             elif kind == 'partitions': shape = LineString([o['line'][:2], o['line'][2:]]).buffer(max(50, o.get('thickness', 0)) / 2, cap_style='flat')
+            elif kind == 'ceiling_openings':
+                shape = next(q.hole for q in f.ceiling_holes if q.name == f'ceiling opening {i + 1}'); thing.update(z0=f.ceiling - 100, z1=f.ceiling + 300)
             else:
                 q = (f.doors if kind == 'doors' else f.windows)[i]
                 shape = q.pose.poly(q.at) if q.pose else box(*q.at)

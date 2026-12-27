@@ -15,7 +15,7 @@ const regionBig=region=>region.filter(q=>regionArea([q])>100);
 function atticMade(i,o=all.outside,doc=all){
   const level=doc.floors?.[i]||doc, m=models[i], rooms=level.rooms||[];
   if(i!==roofLevel(o,(doc.floors||[doc]).length)||!roofSlopedOver(o)||o.roof.eaves===undefined&&!rooms.some(r=>r.ceiling==='roof')) return null;
-  const ceil=m?.ceil??level.ceiling??doc.ceiling??2700, shell=[[leftTurning(level.outline)]], skies=rooms.filter(openToSky).flatMap(r=>skyRings(r,level.outline));
+  const ceil=m?.ceil??level.ceiling??doc.ceiling??2700, shell=[[leftTurning(level.outline)]], skies=skiesOf(level,level.outline,ceil);
   let made;
   try{made=roofOver(o.roof,shell,skies.length?cutRegion(shell,skies.map(q=>[[leftTurning(q)]])):shell,ceil);}catch{return null;}
   if(!made) return null;
@@ -52,7 +52,7 @@ function roofBeside(){
 function roofBelow(){                                              // the slopes over the floor below, what they cover, and how far this floor is above it
   const i=roofLevel(all.outside,models.length), none={slopes:[],covered:[],rise:0};
   if(floor!==i+1||!roofSlopedOver(all.outside)) return none;
-  const m=models[i], shell=[[leftTurning(m.outline)]], skies=(planAt(i).rooms||[]).filter(openToSky).flatMap(r=>skyRings(r,m.outline)), covered=skies.length?cutRegion(shell,skies.map(q=>[[leftTurning(q)]])):shell;
+  const m=models[i], shell=[[leftTurning(m.outline)]], skies=skiesOf(planAt(i),m.outline,m.ceil), covered=skies.length?cutRegion(shell,skies.map(q=>[[leftTurning(q)]])):shell;
   try{return {slopes:roofOver(all.outside.roof,shell,covered,m.ceil).slopes,covered,rise:M.y-m.y};}catch{return none;}
 }
 // The walls below that go on up under the roof, past a deck on this floor: no railing stands along them. As gable_walls() in outside.py

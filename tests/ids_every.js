@@ -1,6 +1,6 @@
 (()=>{
   // A house with every kind of object that has an id. See test_ids.py
-  const kinds=Object.keys(BARE).concat('hoods','railings','wall_finishes','services','dimensions','labels','lifts'), opened=yaml();
+  const kinds=Object.keys(BARE).concat('hoods','railings','wall_finishes','services','dimensions','labels','lifts','ceiling_openings'), opened=yaml();
   const every=()=>idLists(all).flatMap(([,kind,list])=>list.map(o=>kind+' '+o.id)).join(), first=every(), id=(kind,i=0)=>plan[kind][i].id;
   assert.equal(window.unsavedWork(),false);
   for(const [,kind,list] of idLists(all)) for(const o of list) assert.match(o.id,RegExp('^'+ID_WORDS[kind]+'-[a-z0-9]{6}$'));

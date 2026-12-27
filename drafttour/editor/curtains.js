@@ -38,7 +38,7 @@ function curtainProblem(o,key,free=curtainFree()){
   const s=unit[(flat(o)?o:upright(o)).swing];
   return !['panel','pocket'].includes(o.slide)&&s[0]+s[1]===q.k?'This door opens into its curtains. Use Other side, or let it slide':'';
 }
-const curtainHeights=(o,key)=>key==='doors'?(b=>[b,b+(o.height??M.doorH)])(uneven()?.base[(plan.doors||[]).indexOf(o)]||0):[o.sill??(o.glazed?100:900),o.head??(o.glazed?M.ceil-200:M.doorH)];
+const curtainHeights=(o,key)=>key==='doors'?(b=>[b,b+(o.height??M.doorH)])(uneven()?.base[(plan.doors||[]).indexOf(o)]||0):windowHeights(o);
 function curtainsHung(){
   const hung=['windows','doors'].flatMap(key=>(plan[key]||[]).filter(o=>o.curtains).map(o=>[o,key]));
   if(!hung.length) return [];

@@ -11,7 +11,7 @@ from drafttour import cabinetlist, cad, elevations, gardenlist, joinery, languag
 
 ROOT = Path(__file__).resolve().parents[1]
 # Every kind of sheet, and what these examples say themselves
-SHOWN = {'examples/garden-house.yaml': {'Box'}, 'examples/wall-finishes.yaml': set(), 'examples/windows-and-doors.yaml': set(), 'examples/joined-kitchen.yaml': set(), 'projects/reef-house/plan.yaml': set()}
+SHOWN = {'examples/garden-house.yaml': {'Box'}, 'examples/wall-finishes.yaml': set(), 'examples/windows-and-doors.yaml': set(), 'examples/window-shapes.yaml': set(), 'examples/roof-windows.yaml': set(), 'examples/joined-kitchen.yaml': set(), 'projects/reef-house/plan.yaml': set()}
 
 
 def draw(m, out):

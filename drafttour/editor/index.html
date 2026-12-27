@@ -109,6 +109,12 @@ footer{min-height:0;font-size:10px}aside{padding:10px}}
 .hold button{min-height:32px;padding:5px 10px;font-size:13px}.hold button[aria-pressed=true]{background:var(--sand-15);color:var(--sand-100);border-color:var(--sand-15)}
 #holds small{display:block;margin-top:8px}
 .numbers label{min-width:0}
+.shape-draw{display:block;width:100%;max-height:240px;margin:6px 0;touch-action:none}
+.shape-draw rect{fill:none;stroke:var(--faint);stroke-width:1;stroke-dasharray:4 4;vector-effect:non-scaling-stroke}
+.shape-draw path{fill:var(--tint);stroke:var(--ink);stroke-width:2;vector-effect:non-scaling-stroke}
+.shape-draw [data-corner]{fill:var(--accent);cursor:grab}
+.shape-draw [data-add]{fill:var(--faint);cursor:copy}
+.shape-draw circle:focus-visible{outline:none;stroke:var(--accent);stroke-width:4;vector-effect:non-scaling-stroke}
 #stage.split #drawing{left:0;top:0;width:46%}
 #stage.split #model,#stage.split #walkUI{left:46%;width:54%;top:0}
 #stage.split #model{background:linear-gradient(var(--hue-a6cadd),var(--hue-fffaf1));border-left:2px solid var(--sand-100)}
@@ -1085,6 +1091,7 @@ main #rail button{width:100%}
 <label id="servedField" hidden>Goes up to<select id="liftTop"></select></label>
 <div class="row"><label>Left<input id="stairX" type="number" data-mm></label><label>Top<input id="stairY" type="number" data-mm></label></div>
 <div class="row"><label>Width<input id="stairW" type="number" data-mm></label><label>Depth<input id="stairD" type="number" data-mm></label></div>
+<div class="row" id="stairWoodRow"><label class="magnet"><input type="checkbox" id="stairTimber">Timber, open behind the steps</label><label>Colour<input type="color" id="stairColor" value="#8a4a2b"></label></div>
 <p id="stairStats"></p>
 <div class="row"><button id="saveStair">Add stairs</button><button id="turnStair">Reverse</button><button id="deleteStair">Remove</button></div>
 </div></section>
@@ -1157,7 +1164,7 @@ main #rail button{width:100%}
 <small id="rlCount"></small><hr></div>
 <div id="structTools" hidden>
 <div class="serviceGrid"><button id="st-tool-level" aria-pressed="false">Floor level</button><button id="st-tool-steps" aria-pressed="false">Steps</button></div>
-<div class="serviceGrid"><button id="st-tool-column" aria-pressed="false">Column</button><button id="st-opening">Wall opening</button><button id="st-tool-surround" aria-pressed="false" style="grid-column:span 2">Window surround</button></div>
+<div class="serviceGrid"><button id="st-tool-column" aria-pressed="false">Column</button><button id="st-opening">Wall opening</button><button id="st-tool-sky" aria-pressed="false">Ceiling opening</button><button id="st-tool-surround" aria-pressed="false">Window surround</button></div>
 <label style="margin-top:8px">On the drawings only</label>
 <div class="serviceGrid"><button id="st-tool-cladding" aria-pressed="false">Cladding</button><button id="st-tool-lines" aria-pressed="false">Line around</button><button id="st-tool-rects" aria-pressed="false">Box around</button><button id="st-tool-arcs" aria-pressed="false">Arc around</button></div>
 <p id="stPrompt" role="status"></p><button id="stFinish" hidden>Finish cladding</button><button id="stStop">Cancel</button>

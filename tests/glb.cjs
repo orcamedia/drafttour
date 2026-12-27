@@ -22,5 +22,5 @@ console.log(JSON.stringify(doc.nodes[0].children.map((home, level) => { const fl
   const sheet = ([outer, ...holes], plane) => { tour += (Array.isArray(plane) ? Math.hypot(plane[1], 1, plane[2]) : 1) * (flat(outer) - holes.reduce((a, h) => a + flat(h), 0)); };
   for (const part of [...floor.floor, ...floor.roof, ...floor.slab?.polys || [], ...floor.slab?.over || []]) sheet(part);
   for (const { polys, plane } of [...floor.tops || [], ...floor.caps || []]) for (const part of polys) sheet(part, plane);
-  for (const { rings } of roomFloors(floor)) for (const ring of rings) sheet([ring]);
+  for (const { polys } of roomFloors(floor)) for (const part of polys) sheet(part);
   return { name: doc.nodes[home].name, file: file.area, tour, away: file.away, triangles: file.triangles }; })));

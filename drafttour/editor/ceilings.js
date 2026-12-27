@@ -97,21 +97,33 @@ function skyRings(room,outline){
   });
   return out;
 }
+// All that is open to the sky on a floor: those rooms, and the low walls around them, which carry no roof unless a room indoors is beside them.
+function skiesOf(level,outline,ceil){
+  const rooms=level.rooms||[], open=rooms.filter(openToSky), area=rs=>rs.map(r=>[leftTurning(r)]);
+  if(!open.length) return [];
+  const yards=open.flatMap(r=>area(roomRings(r))), indoors=rooms.filter(r=>!openToSky(r)).flatMap(r=>area(roomRings(r)));
+  const low=(level.walls||[]).filter(w=>w.path&&w.height&&w.height<ceil).flatMap(w=>{
+    const t=w.thickness||100, runs=pieces(w), rings=[...runs.map(([p,q])=>stretchRing(p,q,t+60)),...runs.slice(1).map(([[x,y]])=>boxRing([x-t/2-30,y-t/2-30,x+t/2+30,y+t/2+30]))], all=joinRegions(area(rings).map(r=>[r]));
+    const on=rs=>rs.length?regionArea(sharedRegion(all,joinRegions(rs.map(r=>[r])))):0;
+    return on(yards)>1e4&&on(indoors)<1e4?rings:[];
+  });
+  return [...open.flatMap(r=>skyRings(r,outline)),...low];
+}
 // Bring the ceilings and the openings between floors up to date with the plan. A floor that did not change keeps what the build made.
 const ceilingText=new WeakMap(), skySeen=new WeakMap();     // skySeen: floors whose roof or slab was cut for a room open to the sky
 const ceilingKey=i=>{const l=planAt(i),u=i?planAt(i-1):null,f=q=>q.rooms.filter(r=>r.ceiling!==undefined).map(r=>[r.ceiling,roomRings(r)]);return JSON.stringify([f(l),u&&f(u).filter(r=>r[0]==='open'||r[0]==='sky'),l.outline,l.walls,models[i].stairs.map(s=>s.hole),i&&models[i-1].stairs.map(s=>s.hole),models[i].y,...(all.outside?.roof?.floor?[all.outside.roof.floor,all.outside.roof.type]:[])]);};
 function syncCeilings(){
   models.forEach(evenModel);
   models.forEach((m,i)=>{
-    const roof=syncAttic(i), key=ceilingKey(i)+roof;
+    const roof=syncAttic(i), sky=skyKey(i), key=ceilingKey(i)+roof+sky;
     if(ceilingText.get(m)===key) return;
     const first=!ceilingText.has(m)&&DATA.models.includes(m), level=planAt(i), below=i?planAt(i-1).rooms.filter(openToSky):[], skies=level.rooms.some(openToSky)||below.length>0, hadSky=skySeen.get(m);
     ceilingText.set(m,key);
     skySeen.set(m,skies);
-    if(first) return;
+    if(first&&!sky) return;
     const rooms=tallRooms(level), tall=rooms.filter(o=>o.planes.length), under=i?tallRooms(planAt(i-1)).filter(o=>!o.planes.length&&!openToSky(o.room)):[], had=m.tops||m.open||m.voids.some(v=>v.open), made=atticOf(i), slopes=made&&roofLow(made,level.outline);
     if(slopes) m.under=slopes;else delete m.under;
-    if(!rooms.length&&!under.length&&!had&&!skies&&!hadSky) return;
+    if(!rooms.length&&!under.length&&!had&&!skies&&!hadSky&&!sky&&!m.skyholes) return;
     const rings=list=>list.flatMap(o=>roomRings(o.room));
     const attics=(made?.attics||[]), plain=tall.filter(o=>o.room.ceiling!=='roof');
     m.tops=plain.flatMap(({room,planes})=>combineRings(roomRings(room),[]).flatMap(([ring])=>planes.map((p,k)=>({plane:p,ring:planes[1]?ringUnder(ring,p,planes[1-k]):ring})).filter(o=>o.ring).map(({plane,ring})=>({polys:[[ring]],plane}))));
@@ -123,15 +135,16 @@ function syncCeilings(){
       m.rises.push(...attics.flatMap(r=>roofRoomFaces(r,beside.filter(q=>q!==r),made)));
     }
     m.open=rooms.filter(o=>!o.planes.length&&models[i+1]&&!openToSky(o.room)).map(({room})=>({polys:combineRings(roomRings(room),[]),rise:models[i+1].y-m.y,top:models[i+1].y-m.y+models[i+1].ceil}));
-    m.roof=combineRings([m.outline],[...m.stairs.map(s=>s.hole),...rooms.flatMap(o=>openToSky(o.room)?skyRings(o.room,m.outline):roomRings(o.room))]);
+    m.roof=combineRings([m.outline],[...m.stairs.map(s=>s.hole),...skiesOf(level,m.outline,m.ceil),...rooms.flatMap(o=>openToSky(o.room)?[]:roomRings(o.room))]);
     if(slopes) m.roof=regionRound(regionBig(cutRegion(m.roof,made.slopes.map(k=>regionUnder(k.shape,k.plane,[m.ceil,0,0])).filter(k=>k.length))));      // nothing lies at the top of the walls where the roof is lower
     if(!m.tops.length){delete m.tops;delete m.caps;delete m.rises;}
     if(!m.open.length) delete m.open;
+    syncSky(i);
     m.voids=m.voids.filter(v=>!v.open);
     const closed=m.voids;
     for(const {room} of under){const rails=guardRails(room,level,{voids:closed});roomRings(room).forEach((ring,k)=>m.voids=[...m.voids,{ring,rails:k?[]:rails,open:1}]);}
     m.floor=combineRings([m.outline],m.voids.map(v=>v.ring));
-    if(i){const lower=models[i-1].outline,drop=m.slab?.drop??m.y-models[i-1].y-models[i-1].ceil;m.slab={drop,over:combineRings([m.outline],[lower]),polys:i>roofLevel(all.outside,models.length)&&(all.outside?.roof?.type||all.outside?.roof)!=='none'?combineRings([m.outline],m.voids.map(v=>v.ring)):combineRings([m.outline,lower],[...m.voids.map(v=>v.ring),...below.flatMap(r=>skyRings(r,lower))])};}
+    if(i){const lower=models[i-1].outline,drop=m.slab?.drop??m.y-models[i-1].y-models[i-1].ceil;m.slab={drop,over:combineRings([m.outline],[lower,...m.voids.map(v=>v.ring)]),polys:i>roofLevel(all.outside,models.length)&&(all.outside?.roof?.type||all.outside?.roof)!=='none'?combineRings([m.outline],m.voids.map(v=>v.ring)):combineRings([m.outline,lower],[...m.voids.map(v=>v.ring),...below.flatMap(r=>skyRings(r,lower))])};}
   });
 }
 function hangFittings(){ // lamps follow the ceiling above them

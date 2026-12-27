@@ -94,7 +94,7 @@ for (const [level, floor] of floors.entries()) {
   const outside = {color:'#cfc8bc',kind:'plain'};
   for (const {polys,plane} of floor.caps||[]) for (const part of polys) sheet(part,plane,1,'outside',outside);
   for (const part of floor.slab?.over||[]) sheet(part,-floor.slab.drop/1000,-1,'outside',outside);
-  for (const {mat,rings,up} of roomFloors(floor)) for (const ring of rings) sheet([ring],.002+up,1,mat);
+  for (const {mat,polys,up} of roomFloors(floor)) for (const part of polys) sheet(part,.002+up,1,mat);
   for (const l of [...scene.lights, ...cabinetLights(T, floor.items, models)]) lights.push({...l,p:[l.p[0],l.p[1]+elevation,l.p[2]]});
 }
 // What lies around the building, and the land beyond its plot as far as one can see
