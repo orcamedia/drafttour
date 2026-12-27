@@ -351,7 +351,7 @@ function draw(){
     <polygon points="${M.outline.join(' ')}" fill="white" stroke="#a39d94" stroke-width="12"/>
     <rect x="${-span*5}" y="${-span*5}" width="${span*11}" height="${span*11}" fill="url(#grid)"/>`+
     referenceLayer()+
-    structureSymbols()+structInk()+railingInk()+
+    structureSymbols()+structInk()+skyInk()+railingInk()+
     `<g opacity="${measuring ? .38 : 1}" pointer-events="${measuring?'none':'auto'}">`+
     list.filter(q=>!isHidden(q.key)).map(q=>!measuring&&isLocked(q.key)?`<g opacity=".5" pointer-events="none">${symbol(q)}</g>`:`<g data-id="${q.id}"><title>${q.name}</title>${symbol(q)}</g>`).join('')+'</g>'+
     sashInk()+curtainInk()+liftSymbols()+stairOverlay()+snapGuides(drag?.guides||[])+
@@ -530,7 +530,7 @@ function section(now,before,text){ // the settings of a plan or of one floor, re
     const names=now.rooms.map(r=>String(r.name)), kept=now.wall_finishes.filter(f=>names.includes(String(f.room)));
     if(kept.length!==now.wall_finishes.length) now={...now,wall_finishes:kept};
   }
-  for(const key of [...Object.keys(types),'outline','rooms','dimensions','columns','hoods','cladding','labels','stairs','lifts','services','fittings','context','start','wall_finishes','railings']){
+  for(const key of [...Object.keys(types),'outline','rooms','dimensions','columns','hoods','cladding','ceiling_openings','labels','stairs','lifts','services','fittings','context','start','wall_finishes','railings']){
     if(now[key]===undefined){if(before[key]!==undefined) delete parts[key];continue;} // the last one was deleted
     if(JSON.stringify(now[key])===JSON.stringify(before[key])) continue;
     const rows=Array.isArray(now[key])&&key!=='outline'?now[key].map(o=>'  - '+JSON.stringify(o)):null;
@@ -649,9 +649,9 @@ function sceneObjects(live){
     const turn=faces.indexOf(obj.face||'down');
     return {angle:0,above_floor:hangAt(obj,w,h),...obj,id:undefined,finishes:undefined,...(Array.isArray(obj.model)?runFinish(obj):{cloth:clothOf(obj)}),...(obj.parametric?.fronts?roundFinish(obj):{}),lampWatts:DATA.catalog[obj.model]?.lampWatts,past:typeof obj.model==='string'&&DATA.catalog[obj.model]?.past||undefined,lampAt:lampHeight(obj,w,h),...rowOf(obj,turn%2?h:w,turn%2?w:h),x:x+w/2,d:y+h/2,turn,w:turn%2?h:w,l:turn%2?w:h};
   });
-  const designs=designsOf(plan.windows||[]), free=(plan.windows||[]).some(o=>o.shape)&&curtainFree();
+  const designs=designsOf(plan.windows||[]), corners=windowCorners(plan.windows||[]), free=(plan.windows||[]).some(o=>o.shape)&&curtainFree();
   const windows=(plan.windows||[]).map(o=>{const at=flat(o);return at?{...o,at}:upright(o);})
-    .map((o,i)=>({...o,id:undefined,design:designs[i]||undefined,hatch:isHatch(o)?1:undefined,arch:windowArch(o),form:windowForm(o,free),z0:o.sill??(o.glazed?100:900),z1:o.head??(o.glazed?M.ceil-200:M.doorH),v:!o.pose&&vertical(o.at)}));
+    .map((o,i)=>({...o,id:undefined,design:designs[i]||undefined,hatch:isHatch(o)?1:undefined,wall:corners[i]?.wall,arch:windowArch(o),form:windowForm(o,free),z0:o.sill??(o.glazed?100:900),z1:windowHeights(o)[1],v:!o.pose&&vertical(o.at)}));
   const doors=live?[...(plan.doors||[]).map(o=>({...doorGeometry(o),height:o.height,arch:doorArch(o),look:typeof o.glass==='string'&&o.glass!=='clear'?o.glass:undefined,...(o.relief&&{relief:o.relief}),...doorLook(o),...doorTrim(o)})),...liftsOn().map(l=>({...doorGeometry(l.entry),lift:l.id}))]:[];
   return {items,windows,doors};
 }

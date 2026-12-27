@@ -30,13 +30,16 @@ function shapeFault(o){
   if(!('shape' in o)) return '';
   if('arch' in o) return 'It has a shape and an arch. Leave one out';
   if(o.joints) return 'Its glass is divided in a way that goes with a rectangle. Choose My own design under Panes';
-  const [sill,head]=windowHeights(o), v=o.shape;
+  const [sill,head]=windowHeights(o);
+  return outlineFault(o.shape,windowLong(o),head-sill,o.frame_width??45);
+}
+function outlineFault(v,wide,high,frame){
   if(typeof v==='string'?!WINDOW_SHAPES[v]:!Array.isArray(v)||v.length<3||v.length>SHAPE_MOST) return 'This shape is not known';
-  const q=shapePoints(v,windowLong(o),head-sill), next=(l,i)=>l[(i+1)%l.length];
+  const q=shapePoints(v,wide,high), next=(l,i)=>l[(i+1)%l.length];
   if(q.some(p=>!p.every(Number.isFinite))) return 'The points of its shape are on one line';
   if(q.some((p,i)=>Math.hypot(next(q,i)[0]-p[0],next(q,i)[1]-p[1])<10)) return 'Two corners of its shape are less than 10 mm apart';
   if(tangled(q)) return 'Its outline crosses itself';
-  const r=buildScene.inset(q,o.frame_width??45);
+  const r=buildScene.inset(q,frame);
   if(tangled(r)||q.some((p,i)=>{const a=next(q,i),b=next(r,i);return (a[0]-p[0])*(b[0]-r[i][0])+(a[1]-p[1])*(b[1]-r[i][1])<=0;})) return 'Its shape is too narrow for its frame somewhere. Make it larger, or the frame thinner';
   return '';
 }
@@ -57,7 +60,7 @@ const WINDOW_STYLES={
   slide:['Two that slide',{columns:2,opens:['slide_right','slide_left']}], louvre:['Louvres',{columns:2,opens:'louvre'}], timber:['Thick timber frame',{columns:2,frame:'#6f4a37',frame_width:80}],
   porthole:['Round, with a cross',{shape:'oval',columns:2,rows:2}], arched:['Round top with bars',{arch:'round',columns:3,rows:4,frame:'#6f4a37'}],
   loft:['Follows a roof',{shape:'slope_left',columns:3,frame_width:50}], corner:['L with glass above',{shape:'l_left',columns:2,rows:2}]};
-const STYLE_KEYS=['shape','arch','rise','glazed','joints','columns','rows','opens','frame','frame_width'];
+const STYLE_KEYS=['over','shape','arch','rise','glazed','joints','columns','rows','opens','frame','frame_width'];
 function setWindowStyle(a,key){
   const heights=windowHeights(a);
   if(a.glazed) [a.sill,a.head]=heights;
@@ -67,12 +70,13 @@ function setWindowStyle(a,key){
 }
 // ---------- the fields
 let shapeDrag=null;
+const shapeSize=a=>{if(a.at&&current()?.kind==='sky'){const [x,y,b,d]=a.at;return [b-x,d-y];}const [sill,head]=windowHeights(a);return [windowLong(a),head-sill];};   // an opening in the ceiling is drawn as on the plan
 function shapePicture(a){ // the opening from inside, with a handle on every corner of an outline of its own
-  const [sill,head]=windowHeights(a), wide=windowLong(a), high=head-sill, q=shapePoints(a.shape,wide,high), k=Math.max(wide,high)/240, own=Array.isArray(a.shape), at=([x,y])=>[x,high-y].map(n=>Math.round(n*10)/10).join(' ');
+  const [wide,high]=shapeSize(a), q=shapePoints(a.shape,wide,high), k=Math.max(wide,high)/240, own=Array.isArray(a.shape), at=([x,y])=>[x,high-y].map(n=>Math.round(n*10)/10).join(' ');
   const handle=(p,i,more,r,what)=>`<circle ${more}="${i}" cx="${p[0]}" cy="${high-p[1]}" r="${r*k}" tabindex="0" role="button" aria-label="${what}"/>`;
-  return `<svg id="shapeDraw" class="shape-draw" viewBox="${[-12*k,-12*k,wide+24*k,high+24*k].join(' ')}" role="group" aria-label="The outline from inside the room" style="--stroke:${k}"><rect x="0" y="0" width="${wide}" height="${high}"/><path d="M${q.map(at).join('L')}Z"/>`+
+  return `<svg id="shapeDraw" class="shape-draw" viewBox="${[-12*k,-12*k,wide+24*k,high+24*k].join(' ')}" role="group" aria-label="${current()?.kind==='sky'?'The outline as on the plan':'The outline from inside the room'}" style="--stroke:${k}"><rect x="0" y="0" width="${wide}" height="${high}"/><path d="M${q.map(at).join('L')}Z"/>`+
     (own?q.map((p,i)=>{const n=q[(i+1)%q.length];return handle([(p[0]+n[0])/2,(p[1]+n[1])/2],i,'class="add" data-add',4,'Add a corner here');}).join('')+q.map((p,i)=>handle(p,i,'data-corner',7,`Corner ${i+1}. Drag it, or use the arrow keys. Delete takes it away`)).join(''):'')+'</svg>'+
-    (own?'<p class="note">Drag a corner. Tap a small dot to add one, and press Delete or tap twice to take one away. The outline always fills the window.</p>':'<button id="shapeOwn">Change its outline</button>');
+    (own?'<p class="note">Drag a corner. Tap a small dot to add one, and press Delete or tap twice to take one away. The outline always fills its size.</p>':'<button id="shapeOwn">Change its outline</button>');
 }
 function windowShapeFields(o){
   if(o.key!=='windows') return '';
@@ -81,13 +85,16 @@ function windowShapeFields(o){
     '<label>Shape<select id="winShape"><option value="">Rectangle'+(a.arch?' with a curved top':'')+'</option>'+Object.entries({...WINDOW_SHAPES,own:'My own outline'}).map(([k,t])=>`<option value="${k}"${k===now?' selected':''}>${t}</option>`).join('')+'</select></label>'+
     (a.shape&&!shapeFault({...a,frame_width:1})?shapePicture(a):'');
 }
-const ownOutline=a=>{const [sill,head]=windowHeights(a);return shapePoints(a.shape==='oval'?'octagon':a.shape||[[0,0],[1,0],[1,1],[0,1]],windowLong(a),head-sill);};
+const ownOutline=a=>shapePoints(a.shape==='oval'?'octagon':a.shape||[[0,0],[1,0],[1,1],[0,1]],...shapeSize(a));
 function wireWindowShapes(){
   if($('winStyle')) $('winStyle').onchange=e=>{if(e.target.value) edit(()=>setWindowStyle(current().obj,e.target.value));};
-  if($('winShape')) $('winShape').onchange=e=>edit(()=>{const a=current().obj,v=e.target.value;if(v==='own')a.shape=ownOutline(a);else if(v)a.shape=v;else delete a.shape;if(v){for(const k of ['arch','rise','joints']) delete a[k];}});
+  if($('winShape')) $('winShape').onchange=e=>edit(()=>{const a=current().obj,v=e.target.value;if(v==='own')a.shape=ownOutline(a);else if(v)a.shape=v;else delete a.shape;if(v){for(const k of ['arch','rise','joints','over']) delete a[k];}});
+  wireShapePicture();
+}
+function wireShapePicture(){
   if($('shapeOwn')) $('shapeOwn').onclick=()=>edit(()=>{const a=current().obj;a.shape=ownOutline(a);});
   const svg=$('shapeDraw');if(!svg||!Array.isArray(current().obj.shape)) return;
-  const a=current().obj, [sill,head]=windowHeights(a), wide=windowLong(a), high=head-sill, q=shapePoints(a.shape,wide,high), step=v=>Math.round(v/10)*10, keep=(p)=>[Math.min(wide,Math.max(0,step(p[0]))),Math.min(high,Math.max(0,step(p[1])))];
+  const a=current().obj, [wide,high]=shapeSize(a), q=shapePoints(a.shape,wide,high), step=v=>Math.round(v/10)*10, keep=(p)=>[Math.min(wide,Math.max(0,step(p[0]))),Math.min(high,Math.max(0,step(p[1])))];
   const point=e=>{const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());return keep([p.x,high-p.y]);};
   const save=(list,at)=>{edit(()=>{current().obj.shape=list;});if(at!==undefined) document.querySelector(`#shapeDraw [data-corner="${at}"]`)?.focus({preventScroll:true});}, less=i=>{if(q.length>3) save(q.filter((_,j)=>j!==i));};
   const add=i=>{if(q.length<SHAPE_MOST){const n=q[(i+1)%q.length];save(q.toSpliced(i+1,0,[(q[i][0]+n[0])/2,(q[i][1]+n[1])/2].map(v=>Math.round(v))),i+1);}};

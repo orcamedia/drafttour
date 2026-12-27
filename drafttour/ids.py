@@ -39,11 +39,11 @@ VERSIONS = {
     26: 'bathtubs, tubs and bowls of clear coloured glass, a round platform at the steps of a pool, climbing plants, and carved doors',
     27: 'a gable that comes to a point, low walls with boards, and trees beyond the plot',
     28: 'posts in the garden, and a timber frame under a floor that reaches over the one below',
-    29: 'windows and openings with a shape of their own, and frames for glass doors',
+    29: 'windows and openings with a shape of their own, frames for glass doors, openings in ceilings and roofs, and glass that goes on into the ceiling or around a corner',
 }
 SCHEMA = max(VERSIONS)
 NAMES = dict(walls='wall', doors='door', windows='window', partitions='partition', items='item', rooms='room', stairs='stair', fittings='fitting', lifts='lift', columns='column', hoods='hood', cladding='cladding',
-             railings='railing', wall_finishes='wall finish', services='service', dimensions='dimension', labels='label', floors='floor', pools='pool', areas='area', plants='plant', lights='garden light', posts='post', gates='gate',
+             railings='railing', wall_finishes='wall finish', services='service', ceiling_openings='ceiling opening', dimensions='dimension', labels='label', floors='floor', pools='pool', areas='area', plants='plant', lights='garden light', posts='post', gates='gate',
              dormers='dormer', skylights='roof window', steps='garden steps', low_walls='low wall')
 KINDS = tuple(NAMES)[:-11]                                  # the lists of a floor whose entries can have an id. The floors themselves can too, and those of the garden and the roof
 OUTSIDE = dict(pools=('', 'pools'), areas=('', 'areas'), plants=('', 'plants'), lights=('', 'lights'), posts=('', 'posts'), gates=('fence', 'gates'), dormers=('roof', 'dormers'), skylights=('roof', 'windows'), steps=('', 'steps'), low_walls=('', 'low_walls'))    # where these are under outside

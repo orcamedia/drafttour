@@ -102,15 +102,15 @@ const ceilingText=new WeakMap(), skySeen=new WeakMap();     // skySeen: floors w
 const ceilingKey=i=>{const l=planAt(i),u=i?planAt(i-1):null,f=q=>q.rooms.filter(r=>r.ceiling!==undefined).map(r=>[r.ceiling,roomRings(r)]);return JSON.stringify([f(l),u&&f(u).filter(r=>r[0]==='open'||r[0]==='sky'),l.outline,l.walls,models[i].stairs.map(s=>s.hole),i&&models[i-1].stairs.map(s=>s.hole),models[i].y,...(all.outside?.roof?.floor?[all.outside.roof.floor,all.outside.roof.type]:[])]);};
 function syncCeilings(){
   models.forEach((m,i)=>{
-    const roof=syncAttic(i), key=ceilingKey(i)+roof;
+    const roof=syncAttic(i), sky=skyKey(i), key=ceilingKey(i)+roof+sky;
     if(ceilingText.get(m)===key) return;
     const first=!ceilingText.has(m)&&DATA.models.includes(m), level=planAt(i), below=i?planAt(i-1).rooms.filter(openToSky):[], skies=level.rooms.some(openToSky)||below.length>0, hadSky=skySeen.get(m);
     ceilingText.set(m,key);
     skySeen.set(m,skies);
-    if(first) return;
+    if(first&&!sky) return;
     const rooms=tallRooms(level), tall=rooms.filter(o=>o.planes.length), under=i?tallRooms(planAt(i-1)).filter(o=>!o.planes.length&&!openToSky(o.room)):[], had=m.tops||m.open||m.voids.some(v=>v.open), made=atticOf(i), slopes=made&&roofLow(made,level.outline);
     if(slopes) m.under=slopes;else delete m.under;
-    if(!rooms.length&&!under.length&&!had&&!skies&&!hadSky) return;
+    if(!rooms.length&&!under.length&&!had&&!skies&&!hadSky&&!sky&&!m.skyholes) return;
     const rings=list=>list.flatMap(o=>roomRings(o.room));
     const attics=(made?.attics||[]), plain=tall.filter(o=>o.room.ceiling!=='roof');
     m.tops=plain.flatMap(({room,planes})=>combineRings(roomRings(room),[]).flatMap(([ring])=>planes.map((p,k)=>({plane:p,ring:planes[1]?ringUnder(ring,p,planes[1-k]):ring})).filter(o=>o.ring).map(({plane,ring})=>({polys:[[ring]],plane}))));
@@ -126,6 +126,7 @@ function syncCeilings(){
     if(slopes) m.roof=regionRound(regionBig(cutRegion(m.roof,made.slopes.map(k=>regionUnder(k.shape,k.plane,[m.ceil,0,0])).filter(k=>k.length))));      // nothing lies at the top of the walls where the roof is lower
     if(!m.tops.length){delete m.tops;delete m.caps;delete m.rises;}
     if(!m.open.length) delete m.open;
+    syncSky(i);
     m.voids=m.voids.filter(v=>!v.open);
     const closed=m.voids;
     for(const {room} of under){const rails=guardRails(room,level,{voids:closed});roomRings(room).forEach((ring,k)=>m.voids=[...m.voids,{ring,rails:k?[]:rails,open:1}]);}

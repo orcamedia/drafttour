@@ -81,7 +81,7 @@ def data(m, floors=()):
         return dict(drop=m.drop, polys=polys(m.shell.union(low).difference(gone)), over=polys(m.shell.difference(low)))
 
     def window(w):
-        return dict(pose=pose(w), at=w.at, z0=w.sill, z1=w.head, glazed=w.glazed, v=w.v, **({'hatch': 1} if w.hatch else {}), **({'arch': w.arch} if w.arch else {}), **({'form': w.form} if w.form else {}), **({'design': w.design | dict(moves=[[[round(q, 1) for q in p] for p in l] for l in openings.lines(w)[1]])} if w.design else {}))
+        return dict(pose=pose(w), at=w.at, z0=w.sill, z1=w.head, glazed=w.glazed, v=w.v, **({'hatch': 1} if w.hatch else {}), **({'wall': w.corner[1]} if w.corner else {}), **({'arch': w.arch} if w.arch else {}), **({'form': w.form} if w.form else {}), **({'design': w.design | dict(moves=[[[round(q, 1) for q in p] for p in l] for l in openings.lines(w)[1]])} if w.design else {}))
 
     def item(i):
         _, outline, detail = symbols.drawn(i)
@@ -92,6 +92,7 @@ def data(m, floors=()):
         special.update(fullWalls=polys(m.full_walls), lowWalls=[dict(height=h, polys=polys(g)) for g, h in m.low_walls])
     if m.railings: special['railings'] = [dict(type=r.type, height=r.height, path=r.path) for r in m.railings]
     if m.tall: special |= dict(tops=[dict(polys=polys(s), plane=p) for s, p in m.tops], caps=[dict(polys=polys(s), plane=p) for s, p in m.caps], rises=m.rises)
+    if m.sky_data: special |= dict(skyholes=m.sky_data, rises=m.rises)
     if ceilings.dips(m, m.shell) is not None:
         special['under'] = [dict(polys=polys(s), plane=[round(p[0], 2), round(p[1], 7), round(p[2], 7)]) for s, p in m.under]      # the walls end there
         special['wallTops'] = [dict(polys=polys(s), plane=[round(p[0], 2), round(p[1], 7), round(p[2], 7)]) for s, p in ceilings.wall_tops(m)]
@@ -103,7 +104,7 @@ def data(m, floors=()):
     if wall_finishes.data(m.wall_finishes): special['wallFinishes'] = wall_finishes.data(m.wall_finishes)
     return dict(
         **special,
-        title=m.title, level=m.level, y=m.elevation, floor=polys(m.shell.difference(unary_union(holes))), roof=polys(m.shell.difference(unary_union([q.hole for q in m.stairs] + [r.region for r in m.tall] + [r.hole for r in m.opens] + m.skies + (ceilings.lower(m) if 'under' in special else [])))),
+        title=m.title, level=m.level, y=m.elevation, floor=polys(m.shell.difference(unary_union(holes))), roof=polys(m.shell.difference(unary_union([q.hole for q in m.stairs] + [r.region for r in m.tall] + [r.hole for r in m.opens] + m.skies + m.pierced + (ceilings.lower(m) if 'under' in special else [])))),
         stairs=[steps(q) for q in m.stairs], voids=m.voids, slab=slab(), leans=[ring(LineString([q[:2], q[2:]]).buffer(t / 2 + 20, cap_style='square')) for q, t in m.slants],
         X=m.width, Y=m.depth, extent=m.extent, ceil=m.ceiling, doorH=m.door_height, outline=m.outline,
         bands=[dict(z0=a, z1=b, polys=p) for a, b, p in m.bands], plan=polys(m.wall_shape), columns=m.columns,
@@ -161,6 +162,8 @@ def things(m):
                 path = curves.Curve(o).points if 'bow' in o else o.get('path', ())
                 shape = [LineString(q).buffer(o.get('thickness', 100) / 2, cap_style='square') for q in zip(path, path[1:])] or box(*o['at'])
             elif kind == 'partitions': shape = LineString([o['line'][:2], o['line'][2:]]).buffer(max(50, o.get('thickness', 0)) / 2, cap_style='flat')
+            elif kind == 'ceiling_openings':
+                shape = next(q.hole for q in f.ceiling_holes if q.name == f'ceiling opening {i + 1}'); thing.update(z0=f.ceiling - 100, z1=f.ceiling + 300)
             else:
                 q = (f.doors if kind == 'doors' else f.windows)[i]
                 shape = q.pose.poly(q.at) if q.pose else box(*q.at)

@@ -62,7 +62,7 @@ function wfOpenings(){
   const doors=allDoors().map(o=>{const g=doorGeometry(o), arch=archable(o,'doors')?doorArch(o):undefined;return {ring:wfRing(g.pose,g.hole),z0:0,z1:(o.height??M.doorH)-(arch?.rise||0),arch};});
   const free=(plan.windows||[]).some(o=>o.shape)&&curtainFree();
   const windows=(plan.windows||[]).map(o=>{const at=flat(o), form=windowForm(o,free);return {...(at?{...o,at}:upright(o)),form};})
-    .map(o=>({form:o.form,ends:o.form&&wfEnds(o),ring:wfRing(o.pose,o.at),z0:o.sill??(o.glazed?100:900),z1:(o.head??(o.glazed?M.ceil-200:M.doorH))-(o.arch?windowArch(o).rise:0),arch:o.arch?windowArch(o):undefined}));
+    .map(o=>({form:o.form,ends:o.form&&wfEnds(o),ring:wfRing(o.pose,o.at),z0:o.sill??(o.glazed?100:900),z1:windowHeights(o)[1]-(o.arch?windowArch(o).rise:0),arch:o.arch?windowArch(o):undefined}));
   return [...doors,...windows];
 }
 // The two ends of an opening on the plan, along the middle of its wall.

@@ -1,6 +1,6 @@
 """The door and window schedule: every opening with its mark, size and how it opens, as an A3 sheet and as a spreadsheet.
 
-Doors are D1, D2 and so on, windows W1, and openings with nothing in them O1, in the order of the plan. Those of the next floor
+Doors are D1, D2 and so on, windows W1, windows in a ceiling or the roof R1, and openings with nothing in them O1, in the order of the plan. Those of the next floor
 start at 101, so that a door more downstairs does not change the marks upstairs. The floor plan has the same marks, see spots().
 """
 import csv
@@ -8,6 +8,7 @@ import math
 
 from matplotlib.patches import Polygon as Patch, Rectangle
 from shapely.geometry import LineString, Point, Polygon, box
+from shapely.ops import unary_union
 
 from . import arches, doors, photofinish, roomnames, schedule, shapes
 from .model import ft_in, shape_of
@@ -21,14 +22,15 @@ half_up = lambda v: math.floor(v + .5)
 
 
 def openings(m):
-    """(mark, 'door', 'window' or 'open', the opening) for one floor. The doors of a lift come with the lift."""
-    seen = dict(D=0, W=0, O=0)
+    """(mark, 'door', 'window', 'roof' or 'open', the opening) for one floor. The doors of a lift come with the lift."""
+    seen = dict(D=0, W=0, R=0, O=0)
 
     def mark(letter):
         seen[letter] += 1; n = seen[letter]
         return f'{letter}{m.level}{n:02d}' if m.level or n > 99 else f'{letter}{n}'
     return ([(mark('O' if d.passage else 'D'), 'open' if d.passage else 'door', d) for d in m.doors if not d.lift]
-            + [(mark('O' if w.hatch else 'W'), 'open' if w.hatch else 'window', w) for w in m.windows])
+            + [(mark('O' if w.hatch else 'W'), 'open' if w.hatch else 'window', w) for w in m.windows]
+            + [(mark('O' if q.hatch else 'R'), 'open' if q.hatch else 'roof', q) for q in m.ceiling_holes if not q.front])
 
 
 def faces(o):
@@ -86,26 +88,36 @@ def window(m, mark, w):
     long, thick = (e - b, c - a) if w.v else (c - a, e - b)
     row = dict(mark=mark, room=names[0], to=names[1], width=half_up(long), height=half_up(w.head - w.sill), sill=half_up(w.sill), head=half_up(w.head), wall=half_up(thick), arch=w.arch, shape=w.shape if w.form else None, leaves='', glass='', colour='', hand='', flip=(sides[0] == names[0]) == (not w.v))      # flip: does its wall run right to left from inside
     if w.hatch: return dict(row, kind='open', type='Opening', how='No glass')
-    q = w.design
+    q, more = w.design, f'. Its glass goes on {half_up(w.over)} mm into the ceiling' if w.over else ''
+    if w.corner: more += '. Meets the next window at the corner'
     if not q:
         n = len(w.joints) + 1
-        return dict(row, kind='window', type='Glass wall' if w.glazed else 'Window', how='How it opens is not in the plan', leaves=f'{n} pane' + 's' * (n > 1), glass='Clear', count=n)
+        return dict(row, kind='window', type='Glass wall' if w.glazed else 'Window', how='How it opens is not in the plan' + more, leaves=f'{n} pane' + 's' * (n > 1), glass='Clear', count=n)
     panes = shapes.panes(w.form, q)[0] if w.form else [does for r in q['opens'] for does in r]
     moves = {}
     for does in panes:
         if does != 'fixed': moves[MOVES[does]] = moves.get(MOVES[does], 0) + 1
     n, shut = len(panes), panes.count('fixed')
     how = ', '.join([f'{k} {word}' for word, k in moves.items()] + ([f'{shut} fixed'] if shut else [])) if moves else 'Does not open'
-    return dict(row, kind='window', type='Window', how=how + (' · opens inwards' if q.get('inward') and any(d in ('left', 'right', 'top', 'bottom') for d in panes) else ''),
+    return dict(row, kind='window', type='Window', how=how + (' · opens inwards' if q.get('inward') and any(d in ('left', 'right', 'top', 'bottom') for d in panes) else '') + more,
                 leaves=f'{n} pane' + 's' * (n > 1), glass=q.get('glass', 'clear').capitalize(), colour=q.get('frame', ''), count=n)
 
 
+def overhead(m, mark, q):
+    """An opening in the ceiling, as it lies on the plan."""
+    row = dict(mark=mark, room=place(m, q.hole.representative_point().coords[0]), to='the roof', width=half_up(q.wide), height=half_up(q.deep), sill='', head='', wall='', arch=None, shape=q.shape, leaves='', glass='', colour='', hand='')
+    if q.hatch: return dict(row, kind='open', type='Opening in the ceiling', how='No glass')
+    seen = q.hole.buffer(-q.look['wide'], join_style='mitre').difference(unary_union(q.bars))
+    n = sum(g.area > 1000 for g in getattr(seen, 'geoms', [seen]))
+    return dict(row, kind='roof', type='Window in the ceiling', how='Does not open', leaves=f'{n} pane' + 's' * (n > 1), glass=q.look.get('glass', 'clear').capitalize(), colour=q.look.get('frame', ''), count=n)
+
+
 def rows(m):
-    """One line per opening, lowest floor first: the doors, then the windows, then the openings with nothing in them."""
+    """One line per opening, lowest floor first: the doors, then the windows, those in the ceiling, and the openings with nothing in them."""
     out = []
     for f in m.floors:
-        found = [dict(door(f, mark, o) if hasattr(o, 'leaves') else window(f, mark, o), floor=f.title if len(m.floors) > 1 else '', o=o) for mark, _, o in openings(f)]
-        out += sorted(found, key=lambda r: ('door', 'window', 'open').index(r['kind']))
+        found = [dict(door(f, mark, o) if hasattr(o, 'leaves') else window(f, mark, o) if hasattr(o, 'sill') else overhead(f, mark, o), floor=f.title if len(m.floors) > 1 else '', o=o) for mark, _, o in openings(f)]
+        out += sorted(found, key=lambda r: ('door', 'window', 'roof', 'open').index(r['kind']))
     return out
 
 
@@ -114,7 +126,7 @@ def write(m, out, stem):
     lines = rows(m)
     if not lines: return None
     pages = schedule.split(lines)
-    biggest = min(MOST['high'] / max(r['head'] for r in lines), MOST['wide'] / max(r['width'] for r in lines))     # every picture at one scale
+    biggest = min(MOST['high'] / max(r['head'] or r['height'] for r in lines), MOST['wide'] / max(r['width'] for r in lines))     # every picture at one scale
     pdf = schedule.book((sheet(m, page, lines, biggest, i, len(pages)) for i, page in enumerate(pages, 1)), out, stem)
     with (out / f'{stem}.csv').open('w', newline='', encoding='utf-8-sig') as f:    # the mark tells Excel that accents are UTF-8
         w = csv.writer(f)
@@ -136,8 +148,8 @@ def between(r):
 
 def total(lines):
     n = lambda kind: sum(r['kind'] == kind for r in lines)
-    words = [(n('door'), 'door'), (n('window'), 'window'), (n('open'), 'opening')]
-    return '  ·  '.join(f'{k} {word}' + 's' * (k > 1) for k, word in words if k)
+    words = [(n('door'), 'door'), (n('window'), 'window'), (n('roof'), 'window in the ceiling'), (n('open'), 'opening')]
+    return '  ·  '.join(f'{k} {word}'.replace('window in', 'windows in' if k > 1 else 'window in') + 's' * (k > 1 and 'in' not in word.split()) for k, word in words if k)
 
 
 def sheet(m, page, lines, k, n, pages):
@@ -159,7 +171,7 @@ def sheet(m, page, lines, k, n, pages):
         text(schedule.clip(r['how'], 62), 158, y - 3.2, 7, MUTED)
         text(f"{r['width']}  ×  {r['height']}", 256, y + 2.6, 8)
         text(f"{ft_in(r['width'])}  ×  {ft_in(r['height'])}", 256, y - 3.2, 7, IMP)
-        text(f"{r['sill']} – {r['head']}", 314, y, 8)
+        text(f"{r['sill']} – {r['head']}" if r['head'] else 'In the ceiling', 314, y, 8)
         text(r['leaves'] or '—', 346, y, 8)
         text(r['glass'] or '—', 378, y, 8)
         if r['colour']: ax.add_patch(Rectangle((395, y - 2.5), 5, 5, facecolor=r['colour'], edgecolor=RULE, lw=.4))
@@ -167,7 +179,7 @@ def sheet(m, page, lines, k, n, pages):
         y -= 14
     if n == pages: text(total(lines), 20, y - 2, 8, weight='bold')
     line(18, 36, 402, 36, RULE, .4)
-    schedule.foot(text, mark, ['Each mark is on the floor plan. Doors are drawn from the side they open towards or slide on, windows from inside the room. The dashed lines meet on the side with the hinges.'
+    schedule.foot(text, mark, ['Each mark is on the floor plan. Doors are drawn from the side they open towards or slide on, windows from inside the room, and those in a ceiling as on the plan. The dashed lines meet on the side with the hinges.'
                                + (' A colour beside the glass is the frame.' if any(r['colour'] for r in page) else ''),
                                'The opening in the wall includes the frame. Add the gap for fitting that your supplier asks for.'])
     return fig
@@ -177,7 +189,7 @@ def picture(ax, r, x, y, k):
     """The opening from the front, on the floor line at y and with its middle at x. k: sheet mm for one mm."""
     o, W = r['o'], r['width']
     X, Y = (lambda u: x + (u - W / 2) * k), (lambda z: y + z * k)
-    low, high = r['sill'], r['head']
+    low, high = (r['sill'], r['head']) if r['head'] else (0, r['height'])
     draw = lambda pts, dashed=False, color=INK, lw=.5: ax.plot([X(p) for p, _ in pts], [Y(z) for _, z in pts], color=color, lw=lw, ls=(0, (3, 2)) if dashed else '-', solid_joinstyle='miter')
     crown = lambda u: high - (r['arch']['rise'] - arches.height(r['arch'], W, u) if r['arch'] else 0)
     us = [W * i / 40 for i in range(41)] if r['arch'] else [0, W]
@@ -204,6 +216,10 @@ def picture(ax, r, x, y, k):
                 marks += arrow(draw, f + (u if ahead else W - 2 * f - u), high * .5, each * .5 * (-q['open'][v] if ahead else q['open'][v]))
         if o.fold:
             for i in range(n): marks += draw([(f + i * each, high if i % 2 else 0), (f + (i + 1) * each, 0 if i % 2 else high)], True, DASH, .4)
+    elif r['kind'] == 'roof':
+        for b in o.bars:
+            x0, d0, x1, d1 = b.bounds; u, z = (x0 + x1) / 2 - o.at[0], o.at[3] - (d0 + d1) / 2
+            marks += draw([(u, 0), (u, high)] if x1 - x0 < d1 - d0 else [(0, z), (W, z)], lw=.6)
     elif r['kind'] == 'window' and o.design:
         q = o.design
         mirror = (q['k'] == 1) == bool(o.v)                # the design runs along the wall, which from inside may be right to left
@@ -234,8 +250,8 @@ def arrow(draw, u, z, long):
 
 
 def shape(kind, x, d, r):
-    """Round for a door, six corners for a window, square for an opening with nothing in it."""
-    n, turn, r = {'window': (6, 0, r * 1.08), 'open': (4, math.pi / 4, r * 1.2)}.get(kind, (24, 0, r))
+    """Round for a door, six corners for a window, eight for one in the ceiling, square for an opening with nothing in it."""
+    n, turn, r = {'window': (6, 0, r * 1.08), 'roof': (8, math.pi / 8, r * 1.05), 'open': (4, math.pi / 4, r * 1.2)}.get(kind, (24, 0, r))
     return [(x + r * math.cos(turn + 2 * math.pi * i / n), d + r * math.sin(turn + 2 * math.pi * i / n)) for i in range(n)]
 
 

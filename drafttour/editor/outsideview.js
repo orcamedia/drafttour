@@ -27,7 +27,7 @@ function outsideData(ways=true){
       });
       ground={doors,blocks:walkObstacles(false,null,true),start:startOf(0).at};
     }
-    return outsideShapes(all.outside,floors,ground);
+    return skyThroughRoof(outsideShapes(all.outside,floors,ground));
   }finally{({floor,M,plan,obstacles}=saved);}
 }
 // The same for a tour or a file, which is not made when the draft has a mistake there
@@ -40,7 +40,7 @@ function outsideForTour(){
 // What the 3D view draws of it, or null. It is worked out again only when something changed that it depends on
 function outsideParts(){
   if(!all.outside) return null;
-  const levels=all.floors||[all], key=JSON.stringify([all.outside,models.map((m,i)=>[m.outline,m.y,m.ceil,(levels[i].rooms||[]).filter(r=>balconyOf(r)||openToSky(r)||r.ceiling==='roof')]),levels[roofLevel(all.outside,levels.length)].walls,levels[0].doors,levels[0].walls]);
+  const levels=all.floors||[all], key=JSON.stringify([all.outside,models.map((m,i)=>[m.skyholes?.map(q=>q.ring),m.outline,m.y,m.ceil,(levels[i].rooms||[]).filter(r=>balconyOf(r)||openToSky(r)||r.ceiling==='roof')]),levels[roofLevel(all.outside,levels.length)].walls,levels[0].doors,levels[0].walls]);
   if(outsideSeen?.key!==key){
     let data=null;
     try{data=outsideProblem(all.outside)?null:outsideData(false);}catch(error){console.warn('The outside could not be drawn.',error);}

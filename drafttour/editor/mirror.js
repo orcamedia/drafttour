@@ -69,6 +69,17 @@ function cornerSofa(item,w,l){
       Array.from({length:n},(_,i)=>c+(-w/2+172-c)*i/n).map(x=>line(x,y,x,l/2-175)).join('')};
 }
 // ---------- one object of a plan
+const otherShape=s=>{ // the other hand of an outline
+  if(!Array.isArray(s)) return Object.entries(SHAPE_FLIP).flatMap(([a,b])=>a===s?[b]:b===s?[a]:[])[0]||s;
+  const xs=s.map(p=>p[0]), sum=Math.min(...xs)+Math.max(...xs);return s.map(([x,y])=>[tenth(sum-x),y]);
+};
+function mirroredSky(o,m){ // its outline and panes are written as on the plan
+  const out={...o,at:m.box(o.at)}, key=m.k?'rows':'columns';
+  if(Array.isArray(o[key])) out[key]=[...o[key]].reverse();
+  if(o.shape&&!m.k) out.shape=otherShape(o.shape);
+  if(o.shape&&m.k&&o.shape!=='oval'){const [a,b,c,d]=o.at;out.shape=shapePoints(o.shape,c-a,d-b).map(([x,y])=>[x,tenth(d-b-y)]).reverse();}
+  return out;
+}
 function mirroredOpening(o,key,m){
   const out={...o,...(o.at?{at:m.box(o.at)}:{}),...(o.line?{line:m.line(o.line)}:{})};
   for(const name of ['swing','hinge','inside']) if(o[name]) out[name]=m.side(o[name]);
@@ -77,6 +88,7 @@ function mirroredOpening(o,key,m){
     if(Array.isArray(o.columns)) out.columns=[...o.columns].reverse();
     if(Array.isArray(o.opens)) out.opens=Array.isArray(o.opens[0])?o.opens.map(r=>r.map(otherSide).reverse()):o.opens.map(otherSide).reverse();
     else if(o.opens) out.opens=otherSide(o.opens);
+    if(o.shape) out.shape=otherShape(o.shape);
   }
   return out;
 }
@@ -102,6 +114,7 @@ function mirroredPlan(level,m){
   for(const key of ['walls','doors','windows','partitions','items']) each(key,o=>mirroredObject(key,o,m));
   each('columns',c=>{const [x,y,...size]=c;return keepWallId(c,[...m.point([x,y]),...size]);});
   for(const key of ['hoods','lifts']) each(key,o=>({...o,at:m.box(o.at),...turns(o,'door')}));
+  each('ceiling_openings',o=>mirroredSky(o,m));
   each('stairs',o=>{
     const s={...o,at:m.box(o.at),up:m.side(o.up),...turns(o,'leave')};
     if((o.shape||'straight')!=='straight'||o.turn){if((o.turn||'right')==='right') s.turn='left';else delete s.turn;}

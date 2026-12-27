@@ -1235,6 +1235,45 @@ class EditorBrowser(unittest.TestCase):
             browser.close()
         self.assertEqual(errors, [])
 
+    def test_ceiling_openings(self):
+        """Studio cuts ceilings and the roof as the build does, and has openings in the ceiling to draw, change, mirror and take away."""
+        errors = []
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            start, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            start.write_text((Path(__file__).resolve().parents[1] / 'examples/roof-windows.yaml').read_text(encoding='utf-8'), encoding='utf-8')
+            m = model.load(start); editor.write(m, html)
+            page = launch(runtime).new_page(viewport={'width': 1440, 'height': 900}); page.on('pageerror', lambda error: errors.append(str(error)))
+            page.set_content(html.read_text(encoding='utf-8')); page.set_default_timeout(10000)
+            area = lambda polys: unary_union([Polygon(p[0], p[1:]) for p in polys])
+            def same():
+                m = model.parse(yaml.safe_load(page.evaluate('planYaml()')), start); mine, his = page.evaluate('tourData()'), json.loads(json.dumps(web.data(m.floors[0], m.floors))); a = mine['floors'][0]
+                self.assertEqual(len(a.get('skyholes') or []), len(his.get('skyholes') or []))
+                for p, q in zip(a.get('skyholes') or [], his.get('skyholes') or [], strict=True):
+                    self.assertLess(Polygon(p['ring']).symmetric_difference(Polygon(q['ring'])).area, 50); self.assertLess(max(abs(u - v) for u, v in zip(p['plane'], q['plane'])), .02)
+                    for k in ('rim', 'frame'): self.assertLess(area(p.get(k, [])).symmetric_difference(area(q.get(k, []))).area, 200)
+                    self.assertEqual([p.get(k) for k in ('high', 'hatch', 'color', 'glass')], [q.get(k) for k in ('high', 'hatch', 'color', 'glass')])
+                strip = lambda rises: round(sum(math.dist(r[:2], r[2:4]) for r in rises if r[1] == r[3] == 5800), 1); self.assertEqual(strip(a['rises']), strip(his['rises']))
+                self.assertLess(area(a['roof']).symmetric_difference(area(his['roof'])).area, 200)
+                self.assertEqual([(w.get('wall'), w.get('design', {}).get('ends'), w.get('design', {}).get('us')) for w in a['windows']], [(w.get('wall'), w.get('design', {}).get('ends'), w.get('design', {}).get('us')) for w in his['windows']])
+                self.assertEqual(outside_shapes.apart(json.loads(json.dumps(m.outside.data)), mine['outside']), []); self.assertEqual(len(a['fittings']), len(his['fittings']))
+                page.evaluate('makeModel(true)'); return page.evaluate('plan.ceiling_openings||[]')
+            same()
+            page.evaluate("layer='structure';selected='st-sky-1';refresh()")
+            page.select_option('#skyShape', 'hexagon'); page.select_option('#skyGlass', 'tinted'); page.fill('#skyUp', '200'); page.press('#skyUp', 'Tab')
+            got = same()[1]; self.assertEqual((got['shape'], got['glass'], got['up'], got['columns']), ('hexagon', 'tinted', 200, 3))
+            page.select_option('#skyShape', 'own'); self.assertEqual(len(same()[1]['shape']), 6)
+            page.select_option('#skyGlass', 'none'); self.assertNotIn('columns', same()[1])
+            page.fill('#st-width', '100'); page.press('#st-width', 'Tab'); self.assertEqual(page.evaluate('plan.ceiling_openings[1].at'), [3400, 1000, 5200, 2000])          # too small, so it stays
+            page.fill('#st-top', '2500'); page.press('#st-top', 'Tab'); self.assertIn('one slope', page.locator('#skyWrong').inner_text()); page.click('#undo'); same()
+            page.evaluate("selected='st-sky-1';refresh()"); page.click('#remove'); self.assertEqual(len(same()), 2)
+            page.click('#st-tool-sky'); draw = lambda a, b: page.evaluate("([a,b])=>{structTool.points=[a];addDrawn({at:[...a,...b]});}", [a, b])
+            draw([5500, 900], [6700, 2000]); self.assertIn('one room', page.locator('#stPrompt').inner_text()); self.assertEqual(len(same()), 2)
+            page.evaluate("structTool={type:'sky',points:[]}"); draw([3400, 1000], [4400, 2000]); self.assertEqual(same()[2]['at'], [3400, 1000, 4400, 2000])
+            page.evaluate("layer='objects';selected='windows-0';refresh()"); page.fill('#winOver', '5000'); page.press('#winOver', 'Tab'); self.assertEqual(page.evaluate('plan.windows[0].over'), 1800)
+            page.fill('#winOver', '1200'); page.press('#winOver', 'Tab'); same(); self.assertEqual(page.evaluate('plan.windows[0].over'), 1200)
+            page.fill('#winOver', '0'); page.press('#winOver', 'Tab'); same(); self.assertFalse(page.evaluate("'over' in plan.windows[0]"))
+            self.assertEqual(errors, [])
+
     def test_window_shapes(self):
         """Studio has the same outlines and areas as the build, ready-made styles, corners to drag and frames for glass doors."""
         errors = []

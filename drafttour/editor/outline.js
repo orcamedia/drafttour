@@ -413,7 +413,7 @@ function movedPlan(level,dx,dy){
   out.outline=level.outline.map(by);
   each('walls',w=>Array.isArray(w)?keepWallId(w,at(w)):{...w,path:w.path.map(by)});
   each('columns',c=>{const [x,y,...size]=c;return keepWallId(c,[x+dx,y+dy,...size]);});
-  for(const key of ['doors','windows','hoods','items','labels','stairs','lifts','services','fittings']) each(key,o=>({...o,...(o.at?{at:at(o.at)}:{}),...(o.line?{line:slide(o.line,dx,dy)}:{}),...(key==='labels'&&o.to?{to:by(o.to)}:{})}));
+  for(const key of ['doors','windows','hoods','ceiling_openings','items','labels','stairs','lifts','services','fittings']) each(key,o=>({...o,...(o.at?{at:at(o.at)}:{}),...(o.line?{line:slide(o.line,dx,dy)}:{}),...(key==='labels'&&o.to?{to:by(o.to)}:{})}));
   each('wall_finishes',o=>o.line?{...o,line:slide(o.line,dx,dy)}:o);
   each('partitions',o=>partitionWith(o,...[o.line.slice(0,2),o.line.slice(2)].map(by),gapsOf(o)));
   each('cladding',points=>keepWallId(points,points.map(by)));

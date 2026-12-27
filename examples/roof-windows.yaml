@@ -1,0 +1,22 @@
+# Openings in the ceiling and the roof, windows whose glass goes on into the ceiling, and glass around a corner of the house.
+name: House with glass above
+ceiling: 2500
+outline: [[0,0],[10000,0],[10000,6000],[0,6000]]
+walls: [[0,0,10000,200],[0,5800,10000,6000],[0,0,200,6000],[9800,0,10000,6000],[6000,200,6150,5800]]
+windows:
+  - {at: [900,5800,3900,6000], sill: 0, over: 1800, columns: 3, frame: '#2b2b2b'}         # an L: up the wall, and on into the sloped ceiling
+  - {at: [7600,5800,10000,6000], sill: 600, head: 2200, columns: 2, frame: '#2b2b2b'}     # these two meet at the corner
+  - {at: [9800,3400,10000,6000], sill: 600, head: 2200, columns: 2, frame: '#2b2b2b'}
+doors:
+  - {at: [6000,2500,6150,3400], swing: right, hinge: top}
+  - {at: [4500,5800,5400,6000], swing: up, hinge: left, outside: true}
+rooms:
+  - {name: Living room, rects: [[200,200,6000,5800]], ceiling: roof, stand: [3000,1200], look: [2400,5800]}
+  - {name: Bedroom, rects: [[6150,200,9800,5800]], stand: [7000,1500], look: [9800,5800]}
+ceiling_openings:
+  - {at: [1000,900,2200,2100], shape: oval, frame: '#6f4a37'}
+  - {at: [3400,1000,5200,2000], columns: 3, frame: '#f4f3ef'}
+  - {at: [7200,900,8600,2100], shape: l_left, glass: none}
+outside:
+  plot: [-5000,-5000,15000,14000]
+  roof: {type: gable, ridge: across, pitch: 35}

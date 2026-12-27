@@ -28,15 +28,27 @@ function windowFacing(o,free){ // the side of the wall where the room is, as fac
   }else k=free(spot(1))||!free(spot(-1))?1:-1;
   return {k,v,long,at:q.at};
 }
-function windowDesign(o,sill,head,free){ // as place() in openings.py: numbers for the tour, or what is wrong
+// Where the glass of two windows meets at a corner of the building, as corners() in openings.py: for each window what is left out at its two ends, and the wall under it
+function windowCorners(list){
+  const out=list.map(()=>null), plain=o=>(ownWindow(o)||isHatch(o))&&!o.shape&&!o.arch&&flat(o), wide=o=>isHatch(o)?0:o.frame_width??45, half=30;
+  list.forEach((a,i)=>list.forEach((b,j)=>{
+    if(i===j||!plain(a)||!plain(b)) return;
+    const p=flat(a), q=flat(b), l=Math.abs(p[0]-q[0])<1, t=Math.abs(p[1]-q[1])<1;
+    if(vertical(p)||!vertical(q)||isHatch(a)!==isHatch(b)||wide(a)!==wide(b)||windowHeights(a).some((v,k)=>v!==windowHeights(b)[k])||!(l||Math.abs(p[2]-q[2])<1)||!(t||Math.abs(p[3]-q[3])<1)||p[2]-p[0]<=q[2]-q[0]||q[3]-q[1]<=p[3]-p[1]) return;
+    for(const [n,end,gone] of [[i,l?0:1,(q[2]-q[0])/2-half],[j,t?0:1,Math.max((p[3]-p[1])/2+half-wide(b),(p[3]-p[1])/2-half)]]) (out[n]||={gone:[0,0],wall:[...flat(list[n])]}).gone[end]=tenth(Math.max(0,gone));
+    out[j].wall[t?1:3]=t?p[3]:p[1];
+  }));
+  return out;
+}
+function windowDesign(o,sill,head,free,corner){ // as place() in openings.py: numbers for the tour, or what is wrong
   if(!ownWindow(o)) return null;
   const side=windowFacing(o,free);if(typeof side==='string') return side;
-  const {k,v,long,at}=side;
+  const {k,v,long:whole,at}=side, [g0,g1]=corner?.gone||[0,0], long=whole-g0-g1;
   const same=(k===1)!==v, order=r=>same?[...r]:[...r].reverse(), other=same?{}:{left:'right',right:'left',slide_left:'slide_right',slide_right:'slide_left'};
   const cols=paneShares(o.columns), rows=paneShares(o.rows), wide=o.frame_width??45, high=head-sill;
   if(long-wide*(cols.length+1)<100*cols.length||high-wide*(rows.length+1)<100*rows.length) return 'Its panes are less than 100 mm. Take fewer, or a thinner frame';
-  const design={us:splitPanes(long,order(cols),wide),zs:splitPanes(high,rows,wide).map(z=>Math.round((high-z)*10)/10),opens:paneGrid(o).map(r=>order(r).map(w=>other[w]||w)),wide,k,
-    ...(o.opens_in?{inward:1}:{}),...(o.frame?{frame:o.frame}:{}),...(o.glass&&o.glass!=='clear'?{glass:o.glass}:{})};
+  const design={us:splitPanes(long,order(cols),wide).map(u=>tenth(u+g0)),zs:splitPanes(high,rows,wide).map(z=>Math.round((high-z)*10)/10),opens:paneGrid(o).map(r=>order(r).map(w=>other[w]||w)),wide,k,
+    ...(corner?{ends:[g0,tenth(whole-g1)]}:{}),...(o.opens_in?{inward:1}:{}),...(o.frame?{frame:o.frame}:{}),...(o.glass&&o.glass!=='clear'?{glass:o.glass}:{})};
   return {...design,...windowLines(at,v,design)};
 }
 function windowLines([a,b,x1,d1],v,q){ // strokes on the glass, and where panes turn or slide to
@@ -57,11 +69,11 @@ function windowLines([a,b,x1,d1],v,q){ // strokes on the glass, and where panes 
   });
   return {glassLines:glass,moves};
 }
-const windowHeights=o=>[o.sill??(o.glazed?100:900),o.head??(o.glazed?M.ceil-200:M.doorH)];
+const windowHeights=o=>[o.sill??(o.glazed?100:900),o.head??(o.over!==undefined?M.ceil:o.glazed?M.ceil-200:M.doorH)];
 function designsOf(list){ // the design of every window that has one, worked out once
   if(!list.some(ownWindow)) return list.map(()=>null);
-  const free=curtainFree();
-  return list.map(o=>{const q=windowDesign(o,...windowHeights(o),free);return typeof q==='string'?null:q;});
+  const free=curtainFree(), corners=windowCorners(list);
+  return list.map((o,i)=>{const q=windowDesign(o,...windowHeights(o),free,corners[i]);return typeof q==='string'?null:q;});
 }
 function sashInk(){ // on the plan, over the plain window
   const list=plan.windows||[];
@@ -76,7 +88,7 @@ function openingProblem(o,key){
   if(key==='windows'){
     const [sill,head]=windowHeights(o);
     if(!(0<=sill&&sill<head&&head<=M.ceil)) return 'Sill and head must fit under the ceiling at '+M.ceil+' mm, with the sill lower';
-    const free=curtainFree(), q=windowDesign(o,sill,head,free); return typeof q==='string'?q:shapeProblem(o,q,free);
+    const free=curtainFree(), q=windowDesign(o,sill,head,free); return typeof q==='string'?q:shapeProblem(o,q,free)||overProblem(o,plan.windows?.indexOf(o)>=0?plan.windows.indexOf(o):undefined);
   }
   const at=(flat(o)?{at:flat(o)}:upright(o)).at, thick=!o.line&&['left','right'].includes(o.swing)?at[2]-at[0]:at[3]-at[1];
   if(o.height!==undefined&&onGlass(o)) return 'A door in a glass wall is as high as the doors of its floor';
@@ -100,6 +112,7 @@ function openingFields(o){
         '<div class="numbers">'+`<label>Frame colour<input id="winFrame" type="color" value="${escapeText(a.frame||'#1d1d1e')}"></label>`+num('winWide','Frame width',a.frame_width??45,'min="20" max="150"')+'</div>'+
         pick('winGlass','Glass',Object.entries(GLAZING),a.glass||'clear')+`<label class="check"><input id="winIn" type="checkbox"${a.opens_in?' checked':''}> Opens into the room</label>`;
     }
+    if(!isHatch(a)&&!a.shape&&!a.arch) out+=num('winOver','Glass goes on into the ceiling, mm from the wall',a.over??0,'min="0" max="6000"');
   }else{
     const [each,tracks]=doorPanels(a);
     out=num('doorHigh','Height',a.height??M.doorH,'min="1800"')+(a.passage?'':'<label>Made of<select id="doorGlass">'+doorChoices(doorMade(a),a.slide!=='panel')+'</select></label>')+
@@ -128,9 +141,16 @@ function wireOpenings(){
     if(no){refresh();$('hint').textContent=no;}else set(k,v,usual?.());
   });
   for(const [id,k] of [['winSill','sill'],['winHead','head']]) within(id,k,null,v=>heightProblem({...current().obj,[k]:v},k));
+  on('winOver',el=>{
+    const v=el.valueAsNumber, next={...current().obj,over:v};delete next.head;
+    if(!(v>=0)){refresh();return;}
+    if(!v){edit(()=>{delete current().obj.over;});return;}
+    const wrong=overProblem(next,current().i);if(wrong){refresh();$('hint').textContent=wrong;return;}
+    edit(()=>{const a=current().obj;delete a.head;a.over=v;});
+  });
   size('winWide','frame_width',()=>45);
   within('doorHigh','height',()=>M.doorH,v=>v<1800||v>M.ceil?'The height must be from 1800 mm to the ceiling at '+M.ceil+' mm':'');
-  on('winDesign',el=>edit(()=>{const a=current().obj;for(const k of WINDOW_KEYS) delete a[k];if(el.value==='own') a.columns=2;if(el.value==='none'){for(const k of ['glazed','joints','curtains']) delete a[k];a.glass='none';}}));
+  on('winDesign',el=>edit(()=>{const a=current().obj;for(const k of WINDOW_KEYS) delete a[k];if(el.value==='own') a.columns=2;if(el.value==='none'){for(const k of ['glazed','joints','curtains']) delete a[k];delete a.over;a.glass='none';}}));
   for(const [id,k] of [['winCols','columns'],['winRows','rows']]) on(id,el=>{
     const v=el.value.split(/[,;\s]+/).filter(Boolean).map(Number), good=v.length&&v.length<=12&&v.every(n=>n>0&&Number.isFinite(n))&&(v.length>1||Number.isInteger(v[0])&&v[0]<=12);
     if(!good){refresh();$('hint').textContent='Use a number from 1 to 12, or sizes such as 1, 2, 1';return;}

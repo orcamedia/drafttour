@@ -13,7 +13,7 @@ from shapely import prepare, contains_xy
 from shapely.affinity import rotate
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
-from . import arches, basics, brand, cabinets, ceilings, curtains, curves, doors, ids, lifts, lights, models, openings, outside, packs, parametric, photofinish, pricing, railings, shapes, showers, stairs, switches, tubs, wall_finishes, walllights
+from . import arches, basics, brand, cabinets, ceilingholes, ceilings, curtains, curves, doors, ids, lifts, lights, models, openings, outside, packs, parametric, photofinish, pricing, railings, shapes, showers, stairs, switches, tubs, wall_finishes, walllights
 from .symbols import SYMBOLS
 
 TURN = {'down': 0, 'right': 1, 'up': 2, 'left': 3}       # quarter turns; a symbol's front faces down at 0
@@ -26,10 +26,10 @@ SALES_UNITS = ('both', 'metric', 'imperial')              # what the sales plan 
 LIGHT_DEFAULTS = dict(direct=1, sky=1, warmth=.4, softness=.35, lamps=1, exposure=1)
 KEYS = dict(
     top='name area date accent accent_dark scale ceiling door_height doors_open reference outline walls columns doors windows hoods '
-        'cladding partitions railings items rooms labels dimensions context tour start services fittings palette finishes wall_finishes sun lighting notes stairs lifts floors custom_models brand pricing north sales_plan outside schema',
+        'cladding partitions railings ceiling_openings items rooms labels dimensions context tour start services fittings palette finishes wall_finishes sun lighting notes stairs lifts floors custom_models brand pricing north sales_plan outside schema',
     floor='id name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions railings items rooms labels dimensions '
-          'context services fittings finishes wall_finishes stairs lifts', wall='at path thickness height bow id', stairs='at up shape turn width leave id',
-    door='at line thickness hinge swing slide fold double inset outside glass curtains panels tracks height arch rise passage finish color relief frame frame_width id', window='at line thickness sill head arch rise shape glazed joints curtains columns rows opens frame frame_width glass opens_in inside id', hood='at sill head id',
+          'context services fittings finishes wall_finishes stairs lifts ceiling_openings', ceiling_opening='at shape glass columns rows frame frame_width up id', wall='at path thickness height bow id', stairs='at up shape turn width leave id',
+    door='at line thickness hinge swing slide fold double inset outside glass curtains panels tracks height arch rise passage finish color relief frame frame_width id', window='at line thickness sill head arch rise shape over glazed joints curtains columns rows opens frame frame_width glass opens_in inside id', hood='at sill head id',
     partition='line gaps gaps_on_plan thickness id', item='id type at parametric face added seats headboard pillows size walk_through above_floor plants ends height material chairs computer drawers lamp design mirror wall_lights glass opening metal tint shine tone beam flipped angle model above fronts left right island depth tall_depth corner splashback wall_start handles plinth under_lights top_panel wood colors finishes switch', fitting='type at line length height along width depth drop surface material form shine tone beam flipped switch id', service='type at line label height count amps lights id',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness photo balcony railing_height camera id', camera='at look height lens', railing='line path type height id', dim='across down between offset line from mm suffix tour_only id', label='text at height to id',
     sales_plan='subtitle units key_plan', key_plan='floor unit parts',
@@ -227,6 +227,10 @@ def parse_design(raw, path, home=None):
         there = {p['name']: p for p in m.outside.places}
         if isinstance(stops, list) and stops: m.tour = [t for t in stops if t not in around or t in there and there[t]['reached']] or m.tour
         else: m.tour = m.tour + [p['name'] for p in m.outside.places if p['reached']]
+    if any(f.ceiling_holes for f in m.floors):             # cut out of the ceilings, and of the roof if there is one
+        wrong, over = [], outside.roofed(m.garden, len(m.floors)) if m.outside and m.outside.data['roof'] else None
+        for i, (f, above) in enumerate(zip(m.floors, [*m.floors[1:], None])): ceilingholes.build(f, m.outside.data['roof'] if i == over else None, above, wrong)
+        if wrong: raise PlanError(f'{path} has {len(wrong)} problem(s):\n' + '\n'.join('  - ' + w for w in wrong))
     # A library fixture starts off unless the plan already specifies an intensity.
     # All floors share the switch. Older plans keep their existing lighting.
     if 'lamps' not in m.lighting and any(models.entry(i.model).get('lampWatts')
@@ -656,6 +660,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     if m.door_height > m.ceiling and any(d.tall is None for d in m.doors):
         bad.append(f'door_height: the doors are {m.door_height:g} mm high and the ceiling is at {m.ceiling:g}. Give a door_height that fits under it')
     for l, d in zip(m.lifts[::-1], m.doors[::-1] if not bad else ()): d.lift = l
+    m.ceiling_holes, m.pierced, m.sky_data = ceilingholes.read(raw.get('ceiling_openings'), keys, bad), [], []
     for i, o in enumerate(raw.get('windows') or []):
         w = f'window {i + 1}'
         pose = None
@@ -665,11 +670,16 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             pose, o = got[0], {**o, 'at': got[1]}
         if keys(o, 'window', w, ('at',)) and rects([o['at']], w):
             g = bool(o.get('glazed'))
-            s, h = o.get('sill', 100 if g else 900), o.get('head', m.ceiling - 200 if g else m.door_height)
+            over = o.get('over')                           # its glass goes on this far into the ceiling
+            s, h = o.get('sill', 100 if g else 900), o.get('head', m.ceiling if over is not None else m.ceiling - 200 if g else m.door_height)
+            if over is not None:
+                if not number(over) or not ceilingholes.OVER[0] <= over <= ceilingholes.OVER[1]: bad.append(f'{w}: over must be from {ceilingholes.OVER[0]} to {ceilingholes.OVER[1]} mm'); continue
+                if h != m.ceiling: bad.append(f'{w}: with over its glass goes on into the ceiling, so its head is the ceiling at {m.ceiling:g}. Leave out head'); continue
+                if odd := [k for k in ('arch', 'shape') if k in o] + (['glass: none'] if o.get('glass') == openings.NONE else []): bad.append(f'{w}: over does not go with {" or ".join(odd)}'); continue
             if not 0 <= s < h <= m.ceiling:
                 bad.append(f'{w}: sill {s} and head {h} must fit under the {m.ceiling} ceiling'); continue
             if not isinstance(o.get('joints') or [], list) or not all(number(v) for v in o.get('joints') or []): bad.append(f'{w}: joints must be a list of places along the wall in mm'); continue
-            m.windows.append(NS(hatch=openings.hatch(o, w, bad), arch=arches.read(o, max(o['at'][2] - o['at'][0], o['at'][3] - o['at'][1]), h - s, False, w, bad), shape=o.get('shape'), outline=shapes.read(o, max(o['at'][2] - o['at'][0], o['at'][3] - o['at'][1]), h - s, w, bad), form=None, own=openings.read(o, w, bad), design=None, at=o['at'], hung=curtains.read(o['curtains'], w, bad) if 'curtains' in o else None, sill=s, head=h, glazed=g, joints=o.get('joints') or [], v=not pose and o['at'][3] - o['at'][1] > o['at'][2] - o['at'][0], pose=pose))
+            m.windows.append(NS(over=over, facing=1, corner=None, hatch=openings.hatch(o, w, bad), arch=arches.read(o, max(o['at'][2] - o['at'][0], o['at'][3] - o['at'][1]), h - s, False, w, bad), shape=o.get('shape'), outline=shapes.read(o, max(o['at'][2] - o['at'][0], o['at'][3] - o['at'][1]), h - s, w, bad), form=None, own=openings.read(o, w, bad), design=None, at=o['at'], hung=curtains.read(o['curtains'], w, bad) if 'curtains' in o else None, sill=s, head=h, glazed=g, joints=o.get('joints') or [], v=not pose and o['at'][3] - o['at'][1] > o['at'][2] - o['at'][0], pose=pose))
     for i, o in enumerate(raw.get('hoods') or []):
         if keys(o, 'hood', f'hood {i + 1}', ('at',)) and rects([o['at']], f'hood {i + 1}'):
             sill, head = o.get('sill', 250), o.get('head', 2400)
@@ -1114,9 +1124,14 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     indoors = unary_union([r.U for r in m.rooms if not r.outdoor]).difference(solid_walls)
     prepare(indoors)
     roomy = lambda x, d: bool(contains_xy(indoors, x, d))
+    corners = openings.corners(m.windows)
     for i, w in enumerate(m.windows):
-        if w.own: w.design = openings.place(w, w.own, roomy)
+        w.corner = corners.get(i)
+        if w.own: w.design = openings.place(w, w.own, roomy, w.corner)
         if isinstance(w.design, str): bad.append(f'window {i + 1}: {w.design}'); continue
+        if w.over is not None:
+            w.facing = w.design['k'] if w.design else openings.facing(w, None, roomy)
+            m.ceiling_holes.append(ceilingholes.of_window(w, w.over, f'window {i + 1}'))
         if w.outline:                                      # it is given from inside, and drawn along the wall
             k, long = w.design['k'] if w.design else openings.facing(w, None, roomy), max(w.at[2] - w.at[0], w.at[3] - w.at[1])
             w.form = shapes.placed(w.outline, long, (k == 1) != bool(w.v))
@@ -1401,6 +1416,11 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     if raw.get('fittings') is None:                         # none given
         m.fittings = lights.automatic(m, m.lighting.get('ceiling', 'downlights'))
         if holes := [q.hole.buffer(80) for q in m.lets if q.open]: m.fittings = [f for f in m.fittings if f['type'] != 'downlight' or not any(h.contains(Point(f['at'])) for h in holes)]
+    if m.ceiling_holes:                                    # no light hangs in an opening of the ceiling
+        at_of = lambda f: Point(f['at']) if len(f.get('at', ())) == 2 else box(*f['at']) if 'at' in f else LineString([f['line'][:2], f['line'][2:]])
+        holes = unary_union([q.hole.buffer(80) for q in m.ceiling_holes])
+        if raw.get('fittings') is None: m.fittings = [f for f in m.fittings if not at_of(f).intersects(holes)]
+        else: warn += [f'fitting {i + 1}: it hangs in an opening of the ceiling' for i, f in enumerate(m.fittings) if f['type'] != 'aircon' and at_of(f).intersects(holes)]
     for f in m.fittings:
         if f['type'] not in lights.AIMED: continue
         beam = f.pop('beam', m.lighting.get('beam', 'even'))
