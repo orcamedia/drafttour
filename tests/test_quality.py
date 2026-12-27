@@ -100,7 +100,8 @@ class Quality(unittest.TestCase):
         """A phone that saves its battery draws 24 pictures a second, however small they are. Auto tries fewer pixels, and keeps the fewest only if they help."""
         clock = """gap => { const real = window.requestAnimationFrame; let t = performance.now(), was = 0; window.requestAnimationFrame = f => real(now => { if (now !== was) { was = now; t += gap(__kit.quality().level); } f(t); }); }"""
         for gap, says in (('() => 41.7', (1, True)), ('level => level ? 25 : 41.7', (1, False))):
-            with self.subTest(gap), self.opened() as g:
+            # A small window: Auto counts pictures, and a computer without a graphics card draws a large one in seconds
+            with self.subTest(gap), self.opened(viewport=dict(width=480, height=320)) as g:
                 self.visit(g, 'live.html')
                 g.click('#mWalk')
                 # Already turning when the clock changes, or a slow computer notices the pace while it stands still. And from the top: it may have started lower
