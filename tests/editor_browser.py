@@ -1295,6 +1295,13 @@ class EditorBrowser(unittest.TestCase):
             for a, b in zip(page.evaluate('wallFinishRuns().map(q=>q.area)'), m.wall_finishes, strict=True): self.assertAlmostEqual(a, b.area, places=2)
             page.evaluate('makeModel(true)')
             check = lambda: model.parse(yaml.safe_load(page.evaluate('planYaml()')), start)
+            for more in (dict(kind='slats'), dict(kind='fluted'), dict(kind='panels'), dict(kind='slats', edge='brass', corners=['top_left', 'top_right'], radius=500, to=2850)):      # they cover the wall around a shape in both, and follow its outline
+                page.evaluate("o=>{plan.wall_finishes=['0','1'].map(k=>({...o,room:'Living room',line:k==='0'?[150,150,10850,150]:[150,150,150,5850]}));}", more)
+                n = check(); drawn = page.evaluate('tourData().floors[0].wallFinishes')
+                with self.subTest(**more):
+                    self.assertEqual([f['runs'] for f in drawn], json.loads(json.dumps([f['runs'] for f in web.data(n, n.floors)['wallFinishes']]))); self.assertEqual([len(f['runs']) for f in drawn], [1, 1])
+                    for a, b in zip(page.evaluate('wallFinishRuns().map(q=>q.area)'), n.wall_finishes, strict=True): self.assertAlmostEqual(a, b.area, places=2)
+                    page.evaluate('makeModel(true)')
             window = lambda i=0: page.evaluate("i=>(({at,id,...o})=>o)(plan.windows[i])", i)
             page.evaluate("selected='windows-3';refresh()")
             page.select_option('#winShape', 'hexagon')

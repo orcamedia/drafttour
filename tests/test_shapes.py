@@ -58,12 +58,16 @@ class Shapes(unittest.TestCase):
             with self.subTest(more=more): self.assertIn(words, wrong(window(0, **more)))
         plan(window(1, columns=[1, 1], rows=[1, 1], opens=[['left', 'fixed'], ['fixed', 'right']]))      # these panes are whole
 
-    def test_the_tour_has_nothing_in_the_opening(self):
-        """The wall and its paint stop at the outline and fill the rest of the rectangle."""
-        m = plan(); js = '''const T=require('./drafttour/vendor/three.min.js'),build=require('./drafttour/viewer/scene.js');let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const r=build(T,JSON.parse(s)),out=[];
+    def drawn(self, m):
+        """The triangles of the walls and of what lies on them, each as its kind and nine numbers."""
+        js = '''const T=require('./drafttour/vendor/three.min.js'),build=require('./drafttour/viewer/scene.js');let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const r=build(T,JSON.parse(s)),out=[];
           for(const p of r.parts){const a=p.geo.attributes.position.array;if([...a].some(v=>!Number.isFinite(v)))throw Error('not a number in '+p.mat);if(/^(wall|wf)/.test(p.mat))for(let i=0;i<a.length;i+=9)out.push([p.mat.slice(0,2),...a.slice(i,i+9)]);}console.log(JSON.stringify(out));});'''
         run = subprocess.run([program('node', 'NODE', *NODE), '-e', js], cwd=ROOT, input=json.dumps(web.data(m, m.floors)), capture_output=True, text=True, encoding='utf-8', timeout=60)
-        self.assertEqual(run.returncode, 0, run.stderr[-600:]); tris = json.loads(run.stdout)
+        self.assertEqual(run.returncode, 0, run.stderr[-600:]); return json.loads(run.stdout)
+
+    def test_the_tour_has_nothing_in_the_opening(self):
+        """The wall and its paint stop at the outline and fill the rest of the rectangle."""
+        m = plan(); tris = self.drawn(m)
         for w in m.windows:
             a, b, c, e = w.at; wide, high = max(c - a, e - b), w.head - w.sill; form = Polygon(w.form); rest = wide * high - form.area
             for mat in ('wa', 'wf'):
@@ -79,6 +83,27 @@ class Shapes(unittest.TestCase):
                 with self.subTest(at=w.at, mat=mat):
                     self.assertTrue(area)
                     for size in area.values(): self.assertAlmostEqual(size / rest, 1, delta=.01)
+
+    def test_slats_reeds_panels_and_boards_follow_the_outline(self):
+        """Nothing of them stands in the opening, and what lies on the wall fills the rest of the rectangle around it."""
+        room = RAW['wall_finishes'][0]['room']; W, H = RAW['outline'][2]
+        for more in (dict(kind='slats'), dict(kind='fluted'), dict(kind='panels'), *(dict(kind=k, edge='brass', corners='top_left', radius=300) for k in ('wood', 'slats', 'fluted'))):
+            def change(raw):
+                boards = [[150, 150, W - 150, 150], [150, H - 150, W - 150, H - 150], [150, 150, 150, H - 150], [W - 150, 150, W - 150, H - 150]] if 'edge' in more else [None]
+                raw['wall_finishes'] = [dict(more, room=room, **({'line': q} if q else {})) for q in boards]
+            m = plan(change); tris = [p for kind, *p in self.drawn(m) if kind == 'wf']; self.assertAlmostEqual(sum(f.area for f in m.wall_finishes), plan().wall_finishes[0].area, delta=.5)
+            for w in m.windows:
+                a, b, c, e = w.at; wide, high = max(c - a, e - b), w.head - w.sill; form = Polygon(w.form); there = {}
+                for p in tris:
+                    q = [((p[i + 2] * 1000 - b) if w.v else (p[i] * 1000 - a), p[i + 1] * 1000 - w.sill, (p[i] if w.v else p[i + 2]) * 1000) for i in (0, 3, 6)]
+                    if not all((a if w.v else b) - 60 < t < (c if w.v else e) + 60 for *_, t in q): continue
+                    piece = Polygon([k[:2] for k in q]).intersection(box(0, 0, wide, high))
+                    if not piece.area: continue
+                    self.assertLess(piece.intersection(form.buffer(-3)).area, 1, (w.at, more))
+                    if max(t for *_, t in q) - min(t for *_, t in q) < .5: there[round(q[0][2])] = there.get(round(q[0][2]), 0) + piece.area / (wide * high - form.area)
+                with self.subTest(at=w.at, **more):
+                    self.assertAlmostEqual(max(there.values()), 1, delta=.02)
+                    if more['kind'] in ('slats', 'fluted'): self.assertTrue(any(abs(v - (.6 if more['kind'] == 'slats' else .45)) < .1 for v in there.values()), there)
 
     def test_paint_counts_without_the_opening(self):
         m = plan(); f = m.wall_finishes[0]

@@ -19,13 +19,13 @@ function inPieces(T, mesh, most, least = 1.5) {
   cut(Uint32Array.from({ length: n }, (_, i) => i)); parent.remove(mesh); for (const m of out) parent.add(m); return out;
 }
 function setupSight({ T, doors, garden, M, posed }) {
-  const NEAR = .03, FAR = 1e4, FOOT = .3, cross = (ax, ay, bx, by) => ax * by - ay * bx;
+  const NEAR = .03, SLIT = .02, FAR = 1e4, FOOT = .3, cross = (ax, ay, bx, by) => ax * by - ay * bx;
   // the edges of the solid walls of a floor, or nothing for a floor whose walls end at different heights under a roof
   const edgesOf = f => f.solidEdges ||= f.P.wallTops ? [] : (f.P.fullWalls || f.P.plan).flatMap(p => p.flatMap(q => q.map((a, i) => { const b = q[(i + 1) % q.length]; return [M(a[0]), M(a[1]), M(b[0]), M(b[1])]; }))).filter(([a, b, c, d]) => a !== c || b !== d);
   // A door that is shut and that nobody can look through: its far side, so that the leaf itself and its frame stay in sight. Only plain doors on hinges fill
-  // their opening. One that slides, folds or has a curved top leaves a slit, and right beside a door the eye can be past its leaf
+  // their opening. The hair of a gap at both ends of the leaf stays open: SLIT. One that slides, folds or has a curved top leaves more, and right beside a door the eye can be past its leaf
   const shut = (f, x, z) => doors().filter(q => q.f === f && q.t === 0 && q.to === 0 && q.d.hole && !q.d.slide && !q.d.fold && !q.d.arch && !q.d.leaves.some(l => l.glass) && !beside(q.d, x, z)).map(({ d }) => { const [a, b, c, e] = d.hole, sides = (d.v ? [[[a, b], [a, e]], [[c, b], [c, e]]] : [[[a, b], [c, b]], [[a, e], [c, e]]]).map(s => s.map(p => posed(d.pose, p).map(M)));
-    const far = ([p, q]) => Math.abs(cross(q[0] - p[0], q[1] - p[1], x - p[0], z - p[1])); return (far(sides[0]) > far(sides[1]) ? sides[0] : sides[1]).flat(); });
+    const far = ([p, q]) => Math.abs(cross(q[0] - p[0], q[1] - p[1], x - p[0], z - p[1])); const [p, q] = far(sides[0]) > far(sides[1]) ? sides[0] : sides[1], l = Math.hypot(q[0] - p[0], q[1] - p[1]), k = Math.min(.5, SLIT / l), on = t => p.map((v, i) => v + (q[i] - v) * t); return [...on(k), ...on(1 - k)]; });
   const beside = ({ pose, hole: [a, b, c, e] }, x, z) => { const [p, q] = [[a, b], [c, e]].map(k => posed(pose, k).map(M)), u = [M(c - a) / 2, M(e - b) / 2], at = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; return Math.hypot(x - at[0], z - at[1]) < Math.hypot(...u) + .3; };
   const inWall = (edges, x, z) => { let odd = false; for (const [a, b, c, d] of edges) if (b > z !== d > z && x < (c - a) * (z - b) / (d - b) + a) odd = !odd; return odd; };
   // All that can be seen from x, z, as triangles [from, to, x, z, x, z] with the eye in their corner. Between two corners of walls the nearest wall is always the same one

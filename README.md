@@ -570,8 +570,8 @@ windows:
 | a list of points | Your own outline, with 3 to 40 corners `[across, up]`. It is stretched to fill the window |
 
 `columns` and `rows` divide the glass, and the frame follows the outline. A pane that opens has to be a whole rectangle inside it.
-With `glass: none` it is a hole in the wall. Paint, wallpaper and tiles run up to the outline. Slats, panelling and boards stop at the
-rectangle around it. A shape and an `arch` do not go together.
+With `glass: none` it is a hole in the wall. Every wall finish runs up to the outline. Framed panels leave out a
+frame that it would cut. A shape and an `arch` do not go together.
 
 In Studio, **Shape** has the same list, and **My own outline** has corners to drag. **Style** fills in the shape, the panes and the frame
 of common windows in one step. See [a room with several](examples/window-shapes.yaml).

@@ -152,12 +152,11 @@ function wallFinishRuns(cap=Infinity,list=plan.wall_finishes||[]){
         const ends=[u0,u1].map(u=>[a[0]+way[0]*u+n[0]*off,a[1]+way[1]*u+n[1]*off]), c=dot(ends[0],n), U=ends.map(p=>dot(p,t)).sort((x,y)=>x-y);
         const top=Math.min(high,height??Infinity), behind=[n[0]*(c-inside),n[1]*(c-inside)];
         if(top-low<1) continue;
-        const smooth=!['slats','fluted','panels'].includes(f.kind)&&!wfIsBoard(f); // it covers the wall around a window with a shape of its own, and the 3D view cuts that out
-        const cuts=openings.filter(o=>!(o.form&&smooth)).map(o=>{const hit=wfClip(o.ring,behind,t,U[0],U[1]);return hit&&[tenth(hit[0]),tenth(hit[1]),o.z0,o.z1];}).filter(Boolean);
+        const cuts=openings.filter(o=>!o.form).map(o=>{const hit=wfClip(o.ring,behind,t,U[0],U[1]);return hit&&[tenth(hit[0]),tenth(hit[1]),o.z0,o.z1];}).filter(Boolean);
         const rects=wfLess([[tenth(U[0]),tenth(U[1]),low,top]],cuts);
         if(!rects.length) continue;
         const curves=openings.filter(o=>o.arch).map(o=>{const hit=wfClip(o.ring,behind,t,U[0]-1e5,U[1]+1e5);return hit&&{a:hit[0],wide:hit[1]-hit[0],...o};}).filter(Boolean);
-        const forms=smooth?openings.filter(o=>o.form&&wfClip(o.ring,behind,t,U[0],U[1])).map(o=>{const [p,q]=o.ends.map(e=>dot(e,t)), way=q>p?1:-1;return o.form.map(([u,z])=>[p+way*u,o.z0+z]);}):[];
+        const forms=openings.filter(o=>o.form&&wfClip(o.ring,behind,t,U[0],U[1])).map(o=>{const [p,q]=o.ends.map(e=>dot(e,t)), way=q>p?1:-1;return o.form.map(([u,z])=>[p+way*u,o.z0+z]);});  // the 3D view cuts these out
         let cut=[], r=0;
         if(wfIsBoard(f)){
           const free=[U[0]-20,U[1]+20].map(u=>inRoom(room,[t[0]*u+n[0]*(c+20),t[1]*u+n[1]*(c+20)]));
