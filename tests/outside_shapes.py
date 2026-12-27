@@ -14,7 +14,7 @@ from drafttour import outside, pools
 
 ROOT = Path(__file__).resolve().parents[1]
 EDITOR = ROOT / 'drafttour/editor'
-RULES = dict(roofs=outside.ROOFS, wade=outside.WADE, grounds=outside.GROUNDS, forms=pools.FORMS, corners=pools.CORNERS, entries=pools.ENTRIES, fences=outside.FENCES, dormers=outside.DORMERS, plants=outside.PLANTS, climb=outside.CLIMB, bloom=outside.BLOOM, lights=outside.LIGHTS, margin=outside.MARGIN, limits=outside.LIMITS, walls=outside.WALLS)
+RULES = dict(roofs=outside.ROOFS, wade=outside.WADE, grounds=outside.GROUNDS, forms=pools.FORMS, corners=pools.CORNERS, entries=pools.ENTRIES, fences=outside.FENCES, dormers=outside.DORMERS, plants=outside.PLANTS, climb=outside.CLIMB, bloom=outside.BLOOM, lights=outside.LIGHTS, margin=outside.MARGIN, limits=outside.LIMITS, walls=outside.WALLS, timber=outside.TIMBER, post=outside.POST, frame=outside.FRAME, along=outside.ALONG)
 shapes = lambda rings: unary_union([Polygon(a, holes).buffer(0) for a, *holes in rings])     # rounded to a tenth of a millimetre, a curve can touch itself
 polys = lambda g: [[[list(p) for p in r.coords[:-1]] for r in (q.exterior, *q.interiors)] for q in outside.flat(g)]
 
@@ -59,6 +59,16 @@ def shore(side='down', **change):
     own = dict(drop=300, plot=[-11000, -12000, 21000, 19000], ground='sand', roof=dict(type='gable', pitch=30), fence=dict(type='timber'), shore=dict(side=side, beach=4000, below=700), areas=[dict(type='paving', at=[0, 7000, 9000, 9500], name='Terrace')],
                plants=[dict(type='palm', at=at)], lights=[dict(type='path', at=[at[0] + 700, at[1] + 700])])
     return dict(LEVELS, name='Shore', items=[dict(type='table', at=[at[0] - 2200, at[1] - 400, at[0] - 1200, at[1] + 400])], outside=own | change)
+
+
+def timbered(posts=True, **frame):
+    """A deck that reaches over the garden on two sides of its house, with a round corner, on posts with a timber frame. One post stands on a raised terrace."""
+    raw = tucked(); bend = [[14000 + 2000 * math.sin(math.radians(t)), 7000 + 2000 * math.cos(math.radians(t))] for t in range(90, -1, -10)]
+    shape = [[10000, 0], [16000, 0], *[[round(x, 1), round(y, 1)] for x, y in bend], [8000, 9000], [8000, 7000], [10000, 7000]]
+    raw['floors'][1].update(outline=shape, rooms=[dict(name='Upper deck', shape=shape, balcony='timber', ceiling='sky')])
+    raw['outside'] |= dict(plot=[-5000, -5000, 25000, 15000], areas=[dict(type='decking', at=[10000, 4000, 18000, 6500], level=300)], frame=frame)
+    if posts: raw['outside']['posts'] = [dict(at=[15500, 500], foot=500), dict(at=[15500, 5000], width=300, foot=3000, foot_color='#ffffff'), dict(at=[9000, 8500], color='#554433'), dict(at=[20000, 2000]), dict(at=[20000, 8000], height=1200)]
+    return raw
 
 
 def tucked(**roof):
@@ -124,6 +134,11 @@ def apart(a, b, seed=1):
         x, y = shapes(x), shapes(y); off = x.symmetric_difference(y)
         if off.buffer(-1).area > most: out.append(f'{what}: {off.area:.0f} sq mm apart, of {x.area:.0f}')
     for k in ('name', 'drop', 'bounds', 'walls', 'plants', 'lights'): same(k, a[k], b[k])
+    same('the posts', a.get('posts'), b.get('posts')); same('number of frames', len(a.get('frames', [])), len(b.get('frames', [])))
+    for p, q in zip(a.get('frames', []), b.get('frames', [])):
+        for k in ('y', 'top', 'h', 'color'): same('frame ' + k, p[k], q[k])
+        for k in ('under', 'edge', 'beams'): shape('frame ' + k, p[k], q[k])
+        same('number of beams', len(p['beams']), len(q['beams']))
     same('top', a['top'], b['top'], .1)
     same('the sea', {k: v for k, v in a.get('sea', {}).items() if k != 'house'}, {k: v for k, v in b.get('sea', {}).items() if k != 'house'})
     same('the shore', *({k: v for k, v in q.get('shore', {}).items() if k != 'polys'} for q in (a, b)))
