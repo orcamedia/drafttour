@@ -1603,7 +1603,7 @@ class EditorBrowser(unittest.TestCase):
         with self.tour_of(plan) as page:
             page.set_viewport_size(dict(width=390, height=820)); page.wait_for_timeout(500)
             for code in ('en', *languages.CODES):
-                page.select_option('#language', code); page.wait_for_timeout(150)
+                page.select_option('#language', code); page.evaluate('new Promise(done => { let n = 4; const next = () => n-- ? requestAnimationFrame(next) : done(); next(); })')     # the names are placed when the picture is drawn, however slow the computer
                 boxes = page.evaluate("[...document.querySelectorAll('.pin')].filter(e=>!e.hidden).map(e=>{const q=e.getBoundingClientRect();return [e.textContent,q.left,q.right,q.top,q.bottom]})")
                 self.assertGreater(len(boxes), 5, code)
                 for i, (name, left, right, top, bottom) in enumerate(boxes):
