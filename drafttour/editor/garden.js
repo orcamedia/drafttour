@@ -357,7 +357,8 @@ function setupOutside(){
   $('ouWaist').onchange=change(()=>{const q=thing();if(q){if($('ouWaist').value==='up') delete q.waist;else q.waist=$('ouWaist').value;}});
   $('ouName').onchange=change(()=>{const q=thing(), name=$('ouName').value.trim();if(q){if(name) q.name=name;else delete q.name;}});
   number('ouDepth',v=>{const q=thing();if(q) q.depth=v;});number('ouShallow',v=>{const q=thing();if(q){if(v===poolDepth(q)) delete q.shallow;else q.shallow=v;}});
-  $('ouHigh').onchange=change(()=>{const q=thing(), v=$('ouHigh').valueAsNumber;if(!q) return;if(Number.isFinite(v)) q.height=v;else if(chosen.kind==='post'&&!$('ouHigh').validity.badInput) delete q.height;}); // empty: a post goes up to the floor above it
+  number('ouHigh',v=>{const q=thing();if(q) q.height=v;});
+  const higher=$('ouHigh').onchange;$('ouHigh').onchange=()=>{const q=thing();if(chosen?.kind!=='post'||$('ouHigh').value||$('ouHigh').validity.badInput) return higher();keep();delete q.height;paint();}; // empty: a post goes up to the floor above it
   number('ouFoot',v=>{const q=thing();if(q){if(v) q.foot=v;else{delete q.foot;delete q.foot_color;}}});
   $('ouPostColour').onchange=change(()=>{const q=thing();if(q) q.color=$('ouPostColour').value;});$('ouFootColour').onchange=change(()=>{const q=thing();if(q) q.foot_color=$('ouFootColour').value;});
   $('ouFrameOn').onchange=change(()=>{if($('ouFrameOn').checked) o.frame={};else delete o.frame;settings();});
