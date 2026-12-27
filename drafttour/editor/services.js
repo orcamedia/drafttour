@@ -45,7 +45,7 @@ function serviceStatus(){
   }
   $('serviceExport').disabled=!entries.length;
   $('serviceCount').textContent=Object.entries(counts).map(([k,v])=>k+' × '+v).join(' · ')+(length?' · '+(length/1000).toFixed(2)+' m of lines':'')||'No services on this layer';
-  $('serviceCount').textContent+=lampsWithout();
+  $('serviceCount').textContent=TALK.written($('serviceCount'))+lampsWithout();
   $('serviceStop').hidden=!serviceTool&&!linking;
   $('serviceStop').textContent=linking?'Done':'Cancel placement';
   $('servicePrompt').textContent=linking?linkPrompt():serviceTool?(serviceTool.start?'Tap the second point':'Tap the '+(wallView?'wall':'plan')+' to place')+' · '+serviceTypes[serviceTool.type][0]:

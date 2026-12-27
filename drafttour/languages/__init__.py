@@ -27,6 +27,23 @@ def words(*parts):
     return {code: {text: said for part in ('names', *parts) for text, said in read(code).get(part, {}).items()} for code in CODES}
 
 
+def studio(code):
+    """The texts of Studio and the editor in a language. What the drawings and the tour say in the same words is said the same way here."""
+    said = read(code)
+    return {**said.get('names', {}), **said.get('sheets', {}), **said.get('studio', {})}
+
+
+def alone(code):
+    """For an editor that is one file, without Studio beside it: English and the language of the project."""
+    return dict(names=[q for q in names() if q[0] in ('en', code)], own=dict(code=code, words=studio(code)) if code in CODES else None)
+
+
+def menu(page):
+    """A page of Studio with speech.js in it and the languages of its menu."""
+    speech = (HERE.parent / 'editor/speech.js').read_text(encoding='utf-8')
+    return page.replace('/*speech*/', speech).replace('/*languages*/[]', json.dumps(names(), ensure_ascii=False))
+
+
 def script(*parts):
     """viewer/languages.js with the words in it: the English texts once, and a list of the same length for each language."""
     said = words(*parts)

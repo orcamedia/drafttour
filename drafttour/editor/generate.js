@@ -229,7 +229,7 @@ function setupPlanGenerator(){
   input.oninput=source.onchange=changed;
   reply.oninput=clear;
   for(const id of ['generateFamily','generateCompact'])$(id).onclick=()=>{
-    input.value=$(id).textContent;changed();
+    input.value=TALK.written($(id));changed();
   };
   $('generateCopy').onclick=async()=>{
     if(!input.value.trim()){status.textContent='Describe your home first.';return;}

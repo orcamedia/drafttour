@@ -172,7 +172,7 @@ function setupOptions(){
   for(const action of ['duplicate','rename','switch','delete']){
     const button=$('design'+title(action));
     button.onclick=()=>{
-      if(action==='delete'&&button.textContent!=='Confirm delete'){
+      if(action==='delete'&&TALK.written(button)!=='Confirm delete'){
         button.textContent='Confirm delete';return;
       }
       try{

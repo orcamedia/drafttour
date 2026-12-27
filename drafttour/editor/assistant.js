@@ -164,7 +164,7 @@ function setupDesignAssistant(){
   $('designCancel').onclick=()=>dialog.close();
   input.oninput=useAI.onchange=clear;
   for(const id of ['designLook','designLight','designPaint'])$(id).onclick=()=>{
-    clear();input.value=$(id).textContent;input.focus();
+    clear();input.value=TALK.written($(id));input.focus();
   };
   preview.onclick=async()=>{
     clear();

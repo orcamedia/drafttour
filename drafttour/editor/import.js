@@ -5,7 +5,7 @@ const isRaster=s=>typeof s==='string'&&/^data:image\/(png|jpeg|webp);base64,/.te
 const dimensionsLabel=(w,h)=>Math.round(w)+' × '+Math.round(h)+' mm';
 function numeric(id){
   const field=$(id), n=field.valueAsNumber;
-  if(!Number.isFinite(n)||!field.checkValidity()) throw Error('Check '+field.labels[0].textContent.trim()+'.');
+  if(!Number.isFinite(n)||!field.checkValidity()) throw Error('Check '+TALK.written(field.labels[0]).trim()+'.');
   return n;
 }
 function referenceLayer(){

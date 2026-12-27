@@ -15,7 +15,9 @@ small{display:block;margin-top:4px}button{width:100%;margin-top:20px;font:inheri
 :focus-visible{outline:3px solid var(--walnut-50);outline-offset:2px}p{margin:14px 0 0;color:var(--hue-ac2d19)}p:empty{display:none}
 </style></head><body>
 <form method="post" action="/login"><strong class="logo"><!--logo--></strong>
+<label>Language<select id="talk" aria-label="Language" translate="no"></select></label>
 <input type="hidden" name="to" value="{{to}}">
 <label>Your name<input name="name" value="{{name}}" maxlength="40" required autocomplete="name" autofocus><small>Others see it while you edit a project.</small></label>
 <label>Team password<input name="password" type="password" required autocomplete="current-password"></label>
-<p role="alert">{{wrong}}</p><button>Sign in</button></form></body></html>
+<p role="alert">{{wrong}}</p><button>Sign in</button></form><script>/*speech*/
+TALK.setup(document.getElementById('talk'),/*languages*/[]);</script></body></html>

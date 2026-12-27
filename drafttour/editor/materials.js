@@ -248,7 +248,7 @@ function openMaterialDialog(id){
 async function editSample(remove){
   const record=savedMaterials.get(managedId),name=$('sampleName').value.trim();
   if(remove&&!record)return;
-  if(remove&&$('removeSample').textContent==='Remove'){
+  if(remove&&TALK.written($('removeSample'))==='Remove'){
     $('removeSample').textContent='Confirm removal';return;
   }
   if(!remove&&(!name||[...savedMaterials.values()].some(r=>r.id!==managedId&&r.name.toLowerCase()===name.toLowerCase()))){

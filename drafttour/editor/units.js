@@ -36,13 +36,6 @@ function showUnits(text){ // a message with its lengths, which the code writes i
     return shown+(units==='ft'?'':' '+units);
   }).replaceAll('(mm)',bracket).replaceAll('· mm',dot).replace(/\bin mm\b/g,words);
 }
-const shownTexts=new WeakMap(); // for a text, an attribute or a placeholder: what the code wrote, and what is shown for it
-function showIn(owner,key,now,write,change){
-  const kept=shownTexts.get(owner)||{},was=kept[key],raw=was&&was.shown===now?was.raw:now,shown=change(raw);
-  if(shown===raw&&!was)return;
-  shownTexts.set(owner,{...kept,[key]:{raw,shown}});
-  if(shown!==now)write(shown);
-}
 function lengthField(field){
   const native=k=>Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,k),{get,set}=native('value');
   const own=Object.hasOwn(field,'value'),mm=field.value;
@@ -66,7 +59,7 @@ function lengthField(field){
       field.setCustomValidity(v===''?'':Number.isNaN(n)?'Type a length, such as '+unitExample[units]:
         min!==''&&n<+min||max!==''&&n>+max?'Use '+(max===''?lengthText(+min)+' or more':min===''?lengthText(+max)+' or less':lengthText(+min)+' to '+lengthText(+max)):'');
     };
-    field.dataset.title=field.title;
+    field.dataset.title=TALK.raw(field,'title');
     field.type='text';field.autocomplete='off';field.spellcheck=false;
     Object.defineProperty(field,'value',{configurable:true,get:typed,set(v){
       const next=v===null||v===undefined||v===''||!Number.isFinite(+v)?'':String(+(+v).toFixed(3)); // without the noise of sums
@@ -80,21 +73,10 @@ function lengthField(field){
     field.value=mm;
   }
   if(units!=='mm')field.title='A length, such as '+unitExample[units];
-  showIn(field,'placeholder',field.placeholder,v=>{field.placeholder=v;},v=>/^\d+$/.test(v)&&units!=='mm'?showLength(+v):v);
 }
-const keepsUnits='svg,script,style,textarea,code,[data-units=keep]'; // drawings write their own lengths; the rest is not ours
-function showLengths(root){
-  if(root.nodeType===3){
-    if(root.parentElement&&!root.parentElement.closest(keepsUnits))showIn(root,'data',root.data,v=>{root.data=v;},showUnits);
-    return;
-  }
-  if(root.nodeType!==1||root.closest(keepsUnits))return;
-  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
-  for(let text;(text=walker.nextNode());)showLengths(text);
-  for(const e of [root,...root.querySelectorAll('[aria-label],input[data-mm]')]){
-    if(e.hasAttribute('aria-label')&&!e.closest(keepsUnits))showIn(e,'label',e.getAttribute('aria-label'),v=>e.setAttribute('aria-label',v),showUnits);
-    if(e.matches('input[data-mm]'))lengthField(e);
-  }
+function showLengths(root){ // the fields: TALK in speech.js shows the texts
+  if(root.nodeType!==1)return;
+  for(const e of [root,...root.querySelectorAll('input[data-mm]')])if(e.matches('input[data-mm]')&&!e.closest('[data-units=keep]'))lengthField(e);
 }
 let unitWatch=null;
 function useUnits(next){
@@ -103,11 +85,10 @@ function useUnits(next){
   document.body.dataset.shows=units;
   unitWatch?.disconnect();
   showLengths(document.body);
+  TALK.lengths(units==='mm'?null:showUnits,v=>/^\d+$/.test(v)?showLength(+v):v);
   if(units==='mm')return;
-  unitWatch??=new MutationObserver(changes=>{
-    for(const c of changes)if(c.type==='characterData')showLengths(c.target);else for(const node of c.addedNodes)if(node.isConnected)showLengths(node);
-  });
-  unitWatch.observe(document.body,{subtree:true,childList:true,characterData:true});
+  unitWatch??=new MutationObserver(changes=>{for(const c of changes)for(const node of c.addedNodes)if(node.isConnected)showLengths(node);});
+  unitWatch.observe(document.body,{subtree:true,childList:true});
 }
 function keptUnits(){try{return localStorage.getItem('drafttour.units')||'mm';}catch{return 'mm';}}
 function setupUnits(changed){ // the choice is the person's, not the project's, so this computer keeps it

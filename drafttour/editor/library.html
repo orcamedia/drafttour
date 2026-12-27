@@ -71,9 +71,9 @@ dialog::backdrop{background:var(--sand-11-a88)}
   #kitsList li{grid-template-columns:88px minmax(0,1fr)}#kitsList .art{width:88px}#kitsList .acts{grid-column:1/-1;justify-content:flex-start;max-width:none}}
 /* models are pictured on paper */.art{color-scheme:light}
 header{border-bottom:1px solid var(--sand-20)}input[type=checkbox]{accent-color:var(--sand-11)}
-</style></head><body>
-<header><strong class="logo"><!--logo--></strong><nav aria-label="Studio"><a href="/">Projects</a><a href="/library/" aria-current="page">Library</a></nav>
-<form id="out" method="post" action="/logout" hidden><span id="me"></span><button>Sign out</button></form></header>
+header #talkChoice{display:flex;align-items:center;gap:8px;font-size:13px;margin:0}#talk{width:auto;max-width:170px;margin:0;padding:5px 8px;font-size:13px}[data-right] :is(p,label,button,h1,h2,h3,span,small,b,option,div){unicode-bidi:plaintext}</style></head><body>
+<header><strong class="logo"><!--logo--></strong><nav aria-label="Studio"><a href="/">Projects</a><a href="/library/" aria-current="page">Library</a></nav><label id="talkChoice">Language <select id="talk" aria-label="Language" translate="no"></select></label>
+<form id="out" method="post" action="/logout" hidden><span id="me" translate="no"></span><button>Sign out</button></form></header>
 <main>
 <h1>Studio library</h1>
 <p id="place"></p>
@@ -121,6 +121,7 @@ header{border-bottom:1px solid var(--sand-20)}input[type=checkbox]{accent-color:
 </form></dialog>
 <script>/*three*/</script>
 <script>/*things*/</script>
+<script>/*speech*/</script>
 <script>/*units*/</script>
 <script>
 const DATA=/*data*/;
@@ -535,4 +536,5 @@ addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
 list();
 kits({do:'collections'});
 watchLengths();useUnits(keptUnits()); // as chosen in the editor
+TALK.setup(document.getElementById('talk'),/*languages*/[]);
 </script></body></html>
