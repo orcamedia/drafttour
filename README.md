@@ -969,6 +969,9 @@ Visitors can set the picture quality with the sliders icon below the picture. Th
 - **High** always stays sharp.
 - **Fast** always draws fewer pixels, with simpler shadows.
 
+In **Walk inside**, furniture and plants that stand wholly behind walls are not drawn, so a tour of many rooms stays about as fast as a tour of one.
+A plain door on hinges counts as a wall while it is shut.
+
 Baked light is also faster to draw than live light, so bake the light for visitors with slow devices. The setting does not
 change the sharpness in a VR headset.
 

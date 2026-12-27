@@ -1619,6 +1619,29 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_walls_hide_what_stands_behind_them(self):
+        """What a tour leaves out of a picture does not show, with doors shut and open: the picture is the same as when all is drawn, and so are its shadows."""
+        inner = """rooms: ROOMS, rend, draw: () => draw(), sight, scene, nodes: () => nodes ? daylight.sun.shadow.autoUpdate : null, doorsTo: o => { for (const q of DOORS.doors) if (q.d.lift === undefined) { q.t = o ? .999 : .001; q.to = o; } DOORS.step(.1, F, null); redraw(true); draw(); },"""
+        look = """async () => { const v = __view, f = () => new Promise(requestAnimationFrame), cv = v.canvas(), size = [cv.width >> 1, cv.height >> 1], c = Object.assign(document.createElement('canvas'), { width: size[0], height: size[1] }), g = c.getContext('2d', { willReadFrequently: true }), without = v.sight.without;
+          const shot = async () => { v.draw(); g.drawImage(cv, 0, 0, ...size); return g.getImageData(0, 0, ...size).data; }; let left = 0, saved = 0, most = 0, views = 0, where = '';
+          for (const [n, r] of v.rooms.entries()) { const open = n % 2; if (!r.spot || n > 7) continue; if (v.floor().i !== r.f.i) v.setFloor(r.f.i); v.doorsTo(open); v.stand(...r.spot);
+            for (let i = 0; i < 2; i++) { v.face(r.spot[0] + 3000 * Math.cos(i * 2.1 + open), r.spot[1] + 3000 * Math.sin(i * 2.1 + open)); await f(); await f(); await shot(); const calls = () => v.rend.info.render.triangles, a = await shot(), few = calls(); left += v.behind().length;
+              v.sight.without = (list, show) => show(); const b = await shot(); saved += calls() - few; v.sight.without = without; views++;
+              let n = 0; for (let k = 0; k < a.length; k += 4) if (Math.abs(a[k] - b[k]) + Math.abs(a[k + 1] - b[k + 1]) + Math.abs(a[k + 2] - b[k + 2]) > 24) n++; if (n > most) { most = n; where = [r.name, open, i].join(' '); } } }
+          return { saved: saved / views, left: left / views, most: most / size[0] / size[1], where, views, again: v.nodes() }; }"""
+        with sync_playwright() as runtime, tempfile.TemporaryDirectory() as folder:
+            browser = launch(runtime, drawn=True)
+            for plan, query in (('examples/garden-house.yaml', ''), ('projects/reef-house/plan.yaml', '?renderer=webgl')):
+                with self.subTest(plan=plan, query=query):
+                    html, errors = Path(folder) / 'tour.html', []; web.write(model.load(Path(__file__).resolve().parents[1] / plan), html)
+                    text = html.read_text(encoding='utf-8'); self.assertEqual(text.count('window.__view = {'), 1); html.write_text(text.replace('window.__view = {', 'window.__view = { ' + inner), encoding='utf-8')
+                    page = browser.new_page(viewport=dict(width=480, height=320)); page.set_default_timeout(60000); page.on('pageerror', lambda error: errors.append(str(error)))
+                    page.goto(html.as_uri() + query); page.wait_for_function("window.__kit && document.getElementById('say').hidden"); page.click('[data-m=walk]'); page.evaluate("const q = document.getElementById('quality'); q.value = 'high'; q.dispatchEvent(new Event('change'))")        # auto may change how sharp it is between two pictures
+                    got = page.evaluate(look); page.close()
+                    self.assertEqual(errors, []); self.assertGreater(got['left'], 5); self.assertGreater(got['saved'], 1000, got); self.assertLess(got['most'], .0005, got)            # a hair of light beside a shut door is all that may differ
+                    self.assertIsNot(got['again'], True)            # shadows are drawn when something moved, not for every picture
+            browser.close()
+
     def test_a_turned_phone_shows_the_whole_plan(self):
         """Turned from wide to upright and back, the tour shows as much as before, also after zooming in."""
         with self.tour_of(model.load(Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml')) as page:
