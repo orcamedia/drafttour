@@ -117,7 +117,7 @@ class Railings(unittest.TestCase):
         self.assertEqual([(r.type, [[round(v) for v in q] for q in r.path]) for r in m.floors[0].railings], [('rails', [[7940, 200], [7940, 5800]])])
 
     def test_what_is_wrong_is_said(self):
-        self.assertIn('balcony must be one of glass, bars, rails, parapet, parapet_glass, or none', self.bad(rooms=self.rooms(1, balcony='wood')))
+        self.assertIn('balcony must be one of glass, bars, rails, timber, parapet, parapet_glass, or none', self.bad(rooms=self.rooms(1, balcony='wood')))
         self.assertIn('railing_height goes with balcony, and must be from 300 to 1500', self.bad(rooms=self.rooms(0, railing_height=1000)))
         self.assertIn('railing_height goes with balcony, and must be from 300 to 1500', self.bad(rooms=self.rooms(1, railing_height=2000)))
         for o, said in [(dict(line=[1000, 3000, 4000, 3000], path=[[0, 0], [1, 1]]), 'give either line'), (dict(), 'give either line'), (dict(line=[1000, 3000, 4000]), 'railing 1'),

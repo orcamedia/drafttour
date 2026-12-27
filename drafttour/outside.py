@@ -830,7 +830,7 @@ def shore(q, plot, o):
     beach, below = q.get('beach', 6000), q.get('below', 600); start = edge - s * beach
     region = box(*(start if i % 2 == k and (i < 2) == (s > 0) else v for i, v in enumerate(b)))
     return NS(region=region, fall=lambda *at: -round(below * min(1, max(0, (at[k] - start) * s / beach)), 1) or 0,
-              data=dict(side=q['side'], start=start, edge=edge, beach=beach, below=below, depth=q.get('depth', 2500), color=q.get('color', GROUNDS['water'][1]), sand=o.get('ground_color', GROUNDS['sand'][1]) if o.get('ground') == 'sand' else GROUNDS['sand'][1]))
+              data=dict(side=q['side'], start=start, edge=edge, beach=beach, below=below, depth=q.get('depth', 2500), color=q.get('color', GROUNDS['water'][1]), sand=o.get('ground_color', GROUNDS['sand'][1]) if o.get('ground') == 'sand' else GROUNDS['sand'][1], polys=rings(region)))
 
 
 def reach(cells, nx, ny, start):

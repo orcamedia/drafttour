@@ -398,6 +398,30 @@ class Outside(unittest.TestCase):
             with self.subTest(words=words), self.assertRaisesRegex(model.PlanError, words): load(**change)
         with self.assertRaisesRegex(model.PlanError, 'wall_color is for'): model.parse(sample(pools=[dict(at=[8000, 12000, 12000, 15000], wall_color='#8f6b48')]), SAMPLE)
 
+    def test_by_the_sea(self):
+        load = lambda side='down', **change: model.parse(outside_shapes.shore(side, **change), SAMPLE)
+        for side, edge, start in (('right', 21000, 17000), ('left', -11000, -7000), ('down', 19000, 15000), ('up', -12000, -8000)):
+            d = load(side).outside.data; q = d['shore']
+            self.assertEqual((q['edge'], q['start'], q['below'], q['depth']), (edge, start, 700, 2500)); self.assertTrue(-700 < d['plants'][0]['up'] < 0, side)      # it stands on the slope
+            self.assertAlmostEqual(sum(Polygon(r[0]).area for r in q['polys']) / 1e6, 4 * (31 if side in ('left', 'right') else 32), 3); self.assertGreater(len(d['fence']['paths'][0]), 3)
+            self.assertFalse(any((k if side in ('down', 'up') else p) == edge for path in d['fence']['paths'] for p, k in path), side)     # no fence in the water
+        m = load(); at = m.floors[0].items[0]; self.assertLess(at.opts.get('above_floor', 0), -300)
+        for said, change in (('has to be a box', dict(plot=[[-11000, -12000], [21000, -12000], [15000, 19000], [-11000, 19000]])), ('the building stands on that part', dict(shore=dict(side='down', beach=14000))), ('side', dict(shore=dict(beach=4000))),
+                             ('sea is all around', dict(ground='water', fence=None)), ('falls to the sea', dict(areas=[dict(type='decking', at=[0, 14000, 3000, 17000])])), ('falls to the sea', dict(pools=[dict(at=[0, 14000, 3000, 17000])])),
+                             ('falls to the sea', dict(low_walls=[dict(at=[0, 14000, 3000, 16000])]))):
+            raw = outside_shapes.shore(**change); raw['outside'] = {k: v for k, v in raw['outside'].items() if v is not None}
+            with self.subTest(said, change=change), self.assertRaisesRegex(Exception, said): model.parse(raw, SAMPLE)
+
+    def test_a_roof_over_a_lower_floor(self):
+        m = model.parse(outside_shapes.tucked(), SAMPLE); r = m.outside.data['roof']; b = unary_union([Polygon(q[0]) for f in r['faces'] for q in f['polys']]).bounds
+        self.assertEqual((r['floor'], b[0], b[2]), (0, -400, 12500)); self.assertEqual(m.outside.warnings, [])
+        self.assertEqual(model.parse(outside_shapes.tucked(overhang_ends=1500), SAMPLE).outside.data['roof']['floor'], 0)
+        for said, change in (('ridge', dict(ridge=None)), ('overhang_ends', dict(overhang_ends=[1, 2, 3])), ('floor', dict(floor=3))):
+            raw = outside_shapes.tucked(**change); raw['outside']['roof'] = {k: v for k, v in raw['outside']['roof'].items() if v is not None}
+            with self.subTest(said), self.assertRaisesRegex(Exception, said): model.parse(raw, SAMPLE)
+        raw = outside_shapes.tucked(); raw['floors'][1]['rooms'][0].pop('ceiling')
+        with self.assertRaisesRegex(Exception, 'sky'): model.parse(raw, SAMPLE)
+
     def test_the_editor_makes_the_same(self):
         """The editor's own script, which draws the 3D view and tours without Studio, against the build: roofs, pools, fence, ground and where one can walk."""
         gable = dict(type='gable', pitch=32, overhang=500, dormers=[dict(at=[6500, 8800], width=1800, height=1000)], windows=[dict(at=[10200, 5000])])
@@ -415,6 +439,7 @@ class Outside(unittest.TestCase):
                                 steps=[dict(at=[14000, 12000, 15500, 12300], up='up')], low_walls=[dict(at=[12700, 12000, 13000, 18000]), dict(at=[13500, 13500, 15000, 13800])], lights=[])
         lagoon = outside_shapes.lagoon; made |= {'over water': lagoon(), 'over water, no steps': lagoon(steps=[], pools=[], drop=700), 'over water, a high deck': lagoon(areas=[dict(type='decking', at=[-3000, 7000, 11000, 13000], level=300), dict(type='paving', at=[-3000, 14000, 2000, 18000])], steps=[], low_walls=[dict(at=[-3000, 12700, 1500, 13000])]),
                  'over water, no decks': lagoon(areas=[], steps=[], lights=[])}
+        made |= {f'the sea {side}': outside_shapes.shore(side) for side in outside.SIDES} | {'the roof under a deck': outside_shapes.tucked(), 'the same at both ends': outside_shapes.tucked(overhang_ends=1500)}
         built = [model.parse(raw, SAMPLE) for raw in made.values()]
         got = outside_shapes.javascript([[raw['outside'], *outside_shapes.given(m)] for raw, m in zip(made.values(), built)])
         for name, m, mine in zip(made, built, got, strict=True):
