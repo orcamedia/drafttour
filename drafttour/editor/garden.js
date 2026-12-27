@@ -320,7 +320,8 @@ function setupOutside(){
   $('openOutside').onclick=()=>{
     levels=all.floors||[all];outline=levels[0].outline;
     $('ouFloor').replaceChildren(new Option('In the garden',''),...levels.map((l,i)=>new Option('On '+(l.name||'the floor'),i+1)));
-    o=copy(all.outside||{roof:{type:'hip'}});start=JSON.stringify(all.outside??null);on=!!all.outside;chosen=null;tool=null;points=[];hover=held=null;undone=[];
+    o=copy(all.outside||{roof:{type:'hip'},planting:'realistic'});       // a new garden has realistic plants. One without the setting keeps its simple ones
+    start=JSON.stringify(all.outside??null);on=!!all.outside;chosen=null;tool=null;points=[];hover=held=null;undone=[];
     $('ouOn').checked=on;$('ouType').dataset.of='';
     look();settings();dialog.showModal();dialog.scrollTop=0;paint();
   };

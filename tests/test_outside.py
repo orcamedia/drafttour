@@ -244,6 +244,8 @@ class Outside(unittest.TestCase):
             self.assertEqual(shown(load(**bare | dict(low_walls=[dict(at=[17000, 9000, 19000, 9300])]), ground='concrete')), {'paving'})      # its stone
             self.assertEqual(shown(load(**bare, ground='concrete', planting='realistic')), grown)
             self.assertEqual(shown(load(**bare, ground='concrete', planting='realistic', fence=None)), grown - {'hedge'})
+            self.assertEqual(shown(load(**bare, ground='concrete', planting='realistic', fence=None, plants=None)), set())       # nothing grows there
+            self.assertEqual(shown(load(**bare | dict(areas=[dict(type='flowerbed', at=[17000, 9000, 19000, 9900])]), ground='concrete', planting='realistic', fence=None, plants=None)), {'flowerbed'} | grown - {'hedge'})
 
     def test_realistic_plants(self):
         """They stand where the plan says, about as wide as on the drawings, the same each time, and a park of them is not much heavier than a garden."""

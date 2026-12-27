@@ -803,7 +803,8 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
 - `plants` are a `tree`, `pine`, `palm` or `shrub`, each with its own `height` if you like.
 - `planting: realistic` gives the plants, the flowerbeds and a hedge real leaves, bark and flowers in the tour and in the
   editor, and in the rendered pictures and the 3D file. Without it they are drawn simply, which is lighter: realistic plants
-  add about 0.4 MB to a tour.
+  add about 0.4 MB to a tour that has any. A garden that you start in the editor has realistic plants. Choose **Simple** under **Plants and
+  flowers** for a lighter tour. A plan without this setting stays as it was.
 - Grass, paving, decking, gravel and flowerbeds are drawn from photos, in the `color` you give them, in the tour, the
   rendered pictures and the 3D file. A tour carries only the pictures that its garden shows, 0.1 to 0.5 MB each. A pool is tiled, and its water is darker where it is deep.
 - A plant can have a `name`: `{type: tree, at: [-2500, 14500], name: Frangipani (Plumeria rubra)}`. It goes into the garden schedule, with the
