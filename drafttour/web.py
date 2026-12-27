@@ -77,6 +77,7 @@ def data(m, floors=()):
     def slab():                                            # between this floor and the one below. Where that floor is larger it is a flat roof
         if not m.below and not m.level: return None
         low, gone = floors[m.level - 1].shell, unary_union(holes + [r.region.buffer(2) for r in floors[m.level - 1].tall if r.room.heights[1] > floors[m.level - 1].ceiling and r.region.intersection(m.shell).area < 1e4] + floors[m.level - 1].skies)
+        if getattr(floors[0], 'outside', None) and floors[0].outside.data['roof'] and outside.roofed(floors[0].garden, len(floors)) < m.level: gone = unary_union([gone, *(f.shell for f in floors[:m.level])]).difference(m.shell)      # the roof lies there
         return dict(drop=m.drop, polys=polys(m.shell.union(low).difference(gone)), over=polys(m.shell.difference(low)))
 
     def window(w):

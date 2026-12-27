@@ -92,7 +92,7 @@ const MATS = { // c colour, t texture, r roughness, m metalness
   oak: { c: '#c2a37d', t: 'wood', r: .55 }, oakD: { c: '#a5835c', t: 'wood', r: .6 }, door: { c: '#bd9d78', t: 'wood', r: .55 }, box: { c: '#b5936c', t: 'wood' }, oakP: { c: '#a98a63', r: .6 },
   char: { c: '#3b3a38', r: .6 }, /*locker*/locker: { c: '#e4d6b0', r: .5 }, /*endLocker*/shelf: { c: '#4a4038', r: .7 }, clad: { c: '#8c8a86', r: .7 }, black: { c: '#1d1d1e', r: .5 }, /*frame*/frame: { c: '#1d1d1e', r: .38, m: .25 }, /*endFrame*/silver: { c: '#c9cacb', r: .35, m: .6 }, steel: { c: '#8a8c8e', r: .35, m: .6 },
   mesh: { c: '#55585b' }, fabric: { c: '#8d8880' }, linen: { c: '#e6dfd3' }, leather: { c: '#9a6a43', r: .55 }, white: { c: '#f3f1ec', r: .3 }, paper: { c: '#efe9dd' }, screen: { c: '#101214', r: .18 }, mirror: { c: '#c8d0d2', r: .05, m: 1 },
-  leaf: { c: '#5f7f4a', two: 1 }, leaf2: { c: '#7d9a5e', two: 1 }, pot: { c: '#b9b1a5' }, rug: { c: '#b8ab98', t: 'weave' }, floor: { c: '#c5a984' }, tile: { c: '#bdbab4' }/*bath*/, china: { c: '#f5f4f0', r: .1 }, brass: { c: '#c3a063', r: .28, m: .7 }, amber: { c: '#5a3216', r: .15 }, lamp: { c: '#fff1da' }/*endBath*/ };
+  leaf: { c: '#5f7f4a', two: 1 }, leaf2: { c: '#7d9a5e', two: 1 }, pot: { c: '#b9b1a5' }, rug: { c: '#b8ab98', t: 'weave' }, rail: { c: '#8a4b32', t: 'wood', r: .5 }, floor: { c: '#c5a984' }, tile: { c: '#bdbab4' }/*bath*/, china: { c: '#f5f4f0', r: .1 }, brass: { c: '#c3a063', r: .28, m: .7 }, amber: { c: '#5a3216', r: .15 }, lamp: { c: '#fff1da' }/*endBath*/ };
 for (const k in PLAN.palette) MATS[k].c = PLAN.palette[k];
 /*frame*/const FRAME = PLAN.palette && PLAN.palette.frame && 'frame'; // palette colour frame: the frames of glass partitions and of doors in glass, door handles and the rails of sliding doors
 /*endFrame*/let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -246,7 +246,7 @@ for (const { pose, line: [a, b, c, e], v, segs, gaps, thick } of PLAN.partitions
   for (const [p, q] of segs) unit(M(p), M(q), 0); for (const [p, q] of gaps) unit(M(p), M(q), DH); });
 
 /*whole*/since = marks();
-/*endWhole*//*rail*/// railings of balconies and terraces, in the frame colour: glass, upright bars, level rails, a low wall, or a low wall with glass on it. Each straight piece runs along x from 0
+/*endWhole*//*rail*/// railings of balconies and terraces, in the frame colour: glass, upright bars, level rails, timber, a low wall, or a low wall with glass on it. Each straight piece runs along x from 0
 for (const { type, height, path } of PLAN.railings || []) { const h = M(height), m = /*frame*/FRAME || /*endFrame*/'black', low = type.startsWith('parapet'), top = type === 'parapet' ? h - .03 : Math.min(.6, h - .35);
   path.slice(1).forEach((q, i) => { const x0 = M(path[i][0]), z0 = M(path[i][1]), x1 = M(q[0]), z1 = M(q[1]), len = Math.hypot(x1 - x0, z1 - z0), more = i < path.length - 2;
     at(x0, 0, z0, -Math.atan2(z1 - z0, x1 - x0), () => { const run = (k, y0, y1, t = k, mat = m) => bar(mat, i ? -k : 0, len + (more ? k : 0), y0, y1, -t, t);     // from corner to corner
@@ -255,7 +255,9 @@ for (const { type, height, path } of PLAN.railings || []) { const h = M(height),
       if (type === 'glass') run(.03, 0, .1);
       if (type === 'glass' || type === 'parapet_glass') { const n = Math.max(1, Math.ceil(len / 1.5)), y0 = low ? top + .03 : .1; for (let j = 0; j < n; j++) pane(len * j / n + .01, len * (j + 1) / n - .01, y0, h - .03, -.006, .006); run(.025, h - .03, h); }
       if (type === 'bars') { posts(1.8, .02); run(.025, h - .04, h); run(.015, .08, .11); const n = Math.max(1, Math.round(len / .11)); for (let j = 1; j < n; j++) bar(m, len * j / n - .007, len * j / n + .007, .11, h - .04, -.007, .007); }
-      if (type === 'rails') { posts(1.5, .0225); run(.03, h - .04, h); for (let j = 0; j < 5; j++) { const y = .12 + (h - .28) * j / 4; run(.008, y - .008, y + .008); } } }); }); }
+      if (type === 'rails') { posts(1.5, .0225); run(.03, h - .04, h); for (let j = 0; j < 5; j++) { const y = .12 + (h - .28) * j / 4; run(.008, y - .008, y + .008); } }
+      if (type === 'timber') { const turn = q => i + q > 0 && i + q < path.length - 1 && len < .6, n = Math.max(1, Math.round(len / .3)); run(.045, h - .05, h, .045, 'rail'); run(.025, h * .72, h * .72 + .05, .025, 'rail'); run(.025, .1, .15, .025, 'rail');      // posts of a hand wide, and slimmer ones between them
+        for (let j = i ? 1 : 0; j <= n; j++) { const end = j === 0 || j === n, k = end && !turn(j ? 1 : 0) ? .04 : .022, u = Math.min(Math.max(len * j / n, i ? 0 : k), more ? len : len - k); if (len > .25 || j === n || i % 2 === 0) bar('rail', u - k, u + k, 0, h - .05, -k, k); } } }); }); }
 /*endRail*/
 /*whole*/whole(since);
 /*endWhole*//*wallFinish*/// ---------- finishes on walls: a thin layer on the face of a wall. Battens, reeds and frames of moulding stand out from it, and a glow lights the wall beside its two ends

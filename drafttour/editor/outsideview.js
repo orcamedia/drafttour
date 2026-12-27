@@ -40,7 +40,7 @@ function outsideForTour(){
 // What the 3D view draws of it, or null. It is worked out again only when something changed that it depends on
 function outsideParts(){
   if(!all.outside) return null;
-  const levels=all.floors||[all], key=JSON.stringify([all.outside,models.map((m,i)=>[m.outline,m.y,m.ceil,(levels[i].rooms||[]).filter(r=>balconyOf(r)||openToSky(r)||r.ceiling==='roof')]),levels.at(-1).walls,levels[0].doors,levels[0].walls]);
+  const levels=all.floors||[all], key=JSON.stringify([all.outside,models.map((m,i)=>[m.outline,m.y,m.ceil,(levels[i].rooms||[]).filter(r=>balconyOf(r)||openToSky(r)||r.ceiling==='roof')]),levels[roofLevel(all.outside,levels.length)].walls,levels[0].doors,levels[0].walls]);
   if(outsideSeen?.key!==key){
     let data=null;
     try{data=outsideProblem(all.outside)?null:outsideData(false);}catch(error){console.warn('The outside could not be drawn.',error);}

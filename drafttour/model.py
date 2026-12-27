@@ -278,7 +278,7 @@ def _parse_design(raw, path, home=None):
         if 'height' in f and (type(f['height']) not in (int, float) or not 0 < f['height'] < 1e5):
             raise PlanError(f'{path}: {title}: height must be a number of mm, from this floor to the next')
         try:
-            m = load_floor(one, path, title, below, i == len(raw['floors']) - 1, f.get('height'), home, [l for l in shafts if l.lo <= i <= l.hi])
+            m = load_floor(one, path, title, below, i == len(raw['floors']) - 1, f.get('height'), home, [l for l in shafts if l.lo <= i <= l.hi], i == outside.roofed(raw.get('outside'), len(raw['floors'])))
         except PlanError as e:
             raise PlanError(f'{title}: {e}')
         m.level, m.elevation, m.title = i, up, title
@@ -350,7 +350,7 @@ def hood_top(f, i, up=0):
     return i.opts['island']['top']
 
 
-def load_floor(raw, path, title='', below=None, last=True, height=None, home=None, shafts=()):
+def load_floor(raw, path, title='', below=None, last=True, height=None, home=None, shafts=(), roofed=True):
     bad, warn = [], []
 
     def number(x):
@@ -992,7 +992,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         sky = o.get('ceiling') == 'sky'                    # a terrace or a yard: nothing over it
         try: over = ceilings.read(o['ceiling'], B) if 'ceiling' in o and not sky else None
         except ValueError as e: bad.append(f'{w}: {e}'); continue
-        if getattr(over, 'roof', False) and not last: bad.append(f'{w}: ceiling: roof is for the top floor. Give the height, or write ceiling: open'); continue
+        if getattr(over, 'roof', False) and not roofed: bad.append(f'{w}: ceiling: roof is for the floor under the roof, the top floor unless roof says floor. Give the height, or write ceiling: open'); continue
         if over and over.open and last: bad.append(f'{w}: ceiling: open needs a floor above. Without one, give the height'); continue
         if not isinstance(o.get('brightness', 1), (int, float)) or not .3 <= o.get('brightness', 1) <= 3: bad.append(f'{w}: brightness must be between 0.3 and 3 (1 is normal)'); continue
         if not isinstance(o.get('label'), (str, int, float, type(None))): bad.append(f'{w}: label must be text'); continue
@@ -1113,7 +1113,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         m.skies += ceilings.flat(wide.difference(unary_union([solid_walls] + [q.U for q in m.rooms if q is not r])).union(r.U.difference(solid_walls)))
     m.under, m.lets, wrong = None, [], None                # the roof over this floor, with its dormers and windows
     try:
-        if last: m.under, m.lets = outside.slopes_over(raw.get('outside'), m)
+        if roofed: m.under, m.lets = outside.slopes_over(raw.get('outside'), m)
     except outside.Wrong as e: wrong = str(e)              # outside.read says so too, once the floors are right
     if wrong and any(getattr(r.over, 'roof', False) for r in m.rooms): bad.append(wrong)
     for r in m.rooms:
@@ -1223,6 +1223,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         stuff += [LineString(q).buffer(1 + p.thickness / 2) for q in p.lines]
     stuff += [railings.footprint(r.path, r.type) for r in m.railings]
     stuff += outside.standing(raw, below.level + 1 if below else 0)
+    if below and below.under: stuff += [g for s, p in below.under for g in [ceilings.under(s, p, below.height + ceilings.HEAD)] if not g.is_empty]      # a deck beside a roof that comes down to it
     m.blocks = unary_union(stuff)
     free = shell.buffer(-BODY).difference(m.blocks.buffer(BODY))
     prepare(free)

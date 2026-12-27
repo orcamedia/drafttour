@@ -85,7 +85,7 @@ function walkObstacles(placement=false,except=null,out=false){ // 'wall': for a 
   boxes.push(...railObstacles());
   for(const s of M.stairs) boxes.push(s.hole);
   for(const s of M.voids) boxes.push(s.ring);
-  boxes.push(...lowPlaces());
+  boxes.push(...lowPlaces(),...roofBeside());
   for(const p of all.outside?.pools||[]) if(p.floor===floor+1) boxes.push(poolEdge(p)?growRegion([[leftTurning(poolRing(p))]],poolEdge(p),!POOL_SHARP.includes(p.form||'rectangle'))[0][0]:poolRing(p));
   for(const {pose,v,line,segs,thick} of M.partitions){
     const t=1+thick/2;
