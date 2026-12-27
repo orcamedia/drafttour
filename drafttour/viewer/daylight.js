@@ -67,44 +67,83 @@ function liveFittings(lights,styled=true){
   return chosen;
 }
 
-// The shadows of the sun on the ground around a building, for a tour with baked light, which has no sun of its own. They are drawn once, from above, into a
-// picture that the grounds are multiplied with, so that walking there costs nothing. grounds: the meshes, casters: what stands in the sun, box: left, top,
-// right and bottom in metres. A ground keeps as much light in the shade as its colours give it without the sun: see SITE in app.js. rend: a WebGLRenderer
-function sunShade(T,rend,{grounds,casters,box:[a,b,c,d],high,sun,size}){
-  const wide=c-a, deep=d-b, up=new T.Vector3(...sun).normalize(), k=.5*up.y/(.58+.5*up.y), w=wide>=deep?size:Math.round(size*wide/deep), h=wide>=deep?Math.round(size*deep/wide):size;
-  const target=new T.WebGLRenderTarget(w,h,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter}), map=target.texture;
-  map.channel=2;map.anisotropy=4;
-  for(const {geometry:g} of grounds){
-    const p=g.attributes.position, uv=new Float32Array(p.count*2);
-    for(let i=0;i<p.count;i++){uv[i*2]=(p.getX(i)-a)/wide;uv[i*2+1]=(d-p.getZ(i))/deep;}
-    g.setAttribute('uv2',new T.BufferAttribute(uv,2));
-  }
-  for(const m of new Set(grounds.map(q=>q.material))){m.aoMap=map;m.aoMapIntensity=0;m.needsUpdate=true;}
-  function draw(){
-    const strips=[], scene=new T.Scene(), white=new T.MeshLambertMaterial(), made=[white], light=new T.DirectionalLight(0xffffff,Math.PI*k/up.y), reach=Math.hypot(wide,deep,high)*.52;
-    scene.background=new T.Color(1,1,1);scene.add(new T.AmbientLight(0xffffff,Math.PI*(1-k)),light,light.target);
-    light.target.position.set((a+c)/2,0,(b+d)/2);light.position.copy(up).multiplyScalar(reach*2+high).add(light.target.position);
-    light.castShadow=true;light.shadow.mapSize.set(size,size);light.shadow.radius=2;light.shadow.bias=-.0003;light.shadow.normalBias=.03;
-    Object.assign(light.shadow.camera,{left:-reach,right:reach,top:reach,bottom:-reach,near:.05,far:reach*4+high*2});
-    const put=(m,material)=>{m.updateWorldMatrix(true,false);const q=new T.Mesh(m.geometry,material);q.matrixAutoUpdate=false;q.matrix.copy(m.matrixWorld);scene.add(q);return q;};
-    for(const m of grounds) put(m,white).receiveShadow=true;
-    for(const m of casters){                                        // they throw a shadow, and are not in the picture themselves
-      const {map=null,alphaTest=0,side}=m.material, ghost=new T.MeshBasicMaterial({map,alphaTest,side,colorWrite:false,depthWrite:false});
-      made.push(ghost);put(m,ghost).castShadow=true;
+// The sky around a tour, as a picture to multiply the colour of the horizon with: white there, blue overhead, pale near the sun, with thin clouds. So it meets
+// the haze over the land without an edge, and is as bright as the plan's light. across: once around, up: from the horizon to straight overhead
+function skyPicture(T,sun,across=1536,up=384){
+  const c=document.createElement('canvas'), g=c.getContext('2d'), q=g.createImageData(across,up), N=256, soft=t=>t*t*(3-2*t);c.width=across;c.height=up;
+  let seed=71;const rnd=()=>(seed=seed*16807%2147483647)/2147483647, dots=Float32Array.from({length:N*N},rnd), dot=(x,y)=>dots[(y&N-1)*N+(x&N-1)];
+  const noise=(x,y)=>{const i=Math.floor(x), j=Math.floor(y), u=soft(x-i), v=soft(y-j), a=dot(i,j), b=dot(i,j+1);return a+(dot(i+1,j)-a)*u+(b+(dot(i+1,j+1)-b)*u-a-(dot(i+1,j)-a)*u)*v;};
+  const cloud=(x,y)=>{let s=0, k=.5;for(let i=0;i<5;i++){s+=noise(x,y)*k;x=x*2.03+17;y=y*2.03+5;k*=.5;}return s;};
+  const l=Math.hypot(...sun), [sx,sy,sz]=sun.map(v=>v/l);
+  for(let j=0;j<up;j++){
+    const high=(1-(j+.5)/up)**1.5*Math.PI/2, y=Math.sin(high), flat=Math.cos(high), blue=1-Math.exp(-3.4*y);       // finer near the horizon, where one looks
+    for(let i=0;i<across;i++){
+      const t=(i+.5)/across*2*Math.PI, x=-Math.cos(t)*flat, z=Math.sin(t)*flat, near=Math.max(0,x*sx+y*sy+z*sz), glow=.55*near**24+.25*near**5;
+      const k=2.2/(y+.16), veil=soft(Math.min(1,Math.max(0,(cloud(x*k+40,z*k*1.5+40)-.47)/.26)))*Math.min(1,y*7)*.85, w=1-(1-veil)*(1-glow), n=(j*across+i)*4;
+      [.2,.42,.78].forEach((v,m)=>{const s=1+(v-1)*blue;q.data[n+m]=255*(s+(1-s)*w)**(1/2.2);});q.data[n+3]=255;
     }
-    // the ground beyond the picture takes the colour of its edge, so there is no shadow there
-    const plain=new T.MeshBasicMaterial(), rim=4*wide/w;made.push(plain);
-    for(const [x,z,l,m] of [[a,(b+d)/2,rim,deep],[c,(b+d)/2,rim,deep],[(a+c)/2,b,wide,rim],[(a+c)/2,d,wide,rim]]){const q=new T.Mesh(new T.PlaneGeometry(l,m).rotateX(-Math.PI/2),plain);q.position.set(x,high+20,z);strips.push(q.geometry);scene.add(q);}
-    const eye=new T.OrthographicCamera(-wide/2,wide/2,deep/2,-deep/2,.1,high+60);
-    eye.position.set((a+c)/2,high+30,(b+d)/2);eye.up.set(0,0,-1);eye.lookAt(eye.position.x,0,eye.position.z);
-    const {enabled,needsUpdate,type}=rend.shadowMap, was=rend.getRenderTarget(), xr=rend.xr.enabled;
-    Object.assign(rend.shadowMap,{enabled:true,needsUpdate:true,type:T.PCFShadowMap});rend.xr.enabled=false;
-    rend.setRenderTarget(target);rend.render(scene,eye);rend.setRenderTarget(was);
-    Object.assign(rend.shadowMap,{enabled,needsUpdate,type});rend.xr.enabled=xr;
-    light.shadow.map?.dispose();for(const m of [...made,...strips]) m.dispose();
   }
-  const at=(x,z)=>{const q=new Uint8Array(4);rend.readRenderTargetPixels(target,Math.floor((x-a)/wide*w),Math.floor((d-z)/deep*h),1,1,q);return q[0]/255;}; // how much light the ground has there: 1 in the sun
-  return {draw,map,at,show:on=>{for(const m of new Set(grounds.map(q=>q.material))) m.aoMapIntensity=on?1:0;}};
+  g.putImageData(q,0,0);const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.wrapS=T.RepeatWrapping;map.generateMipmaps=false;map.minFilter=T.LinearFilter;return map;
+}
+// The sky itself: a ball around the camera that is drawn before everything else, whatever its size. Below the horizon it has the colour of the haze
+function skyDome(T,sun){
+  const geo=new T.SphereGeometry(20,64,48), p=geo.attributes.position, uv=geo.attributes.uv;
+  for(let i=0;i<p.count;i++) uv.setY(i,Math.max(0,Math.asin(Math.min(1,p.getY(i)/20))/(Math.PI/2))**(1/1.5));
+  const mesh=new T.Mesh(geo,new T.MeshBasicMaterial({map:skyPicture(T,sun),side:T.BackSide,depthTest:false,depthWrite:false,fog:false}));
+  mesh.name='Sky';mesh.renderOrder=-100;mesh.frustumCulled=false;mesh.raycast=()=>{};
+  mesh.onBeforeRender=(r,s,camera)=>mesh.matrixWorld.copyPosition(camera.matrixWorld);
+  // The haze is laid over the finished picture by a WebGLRenderer, and is part of the light in a WebGPURenderer
+  mesh.tint=(colour,rend)=>{const m=mesh.material, plain=!!rend.isWebGLRenderer;if(m.toneMapped===plain){m.toneMapped=!plain;m.needsUpdate=true;}m.color.copy(colour);if(plain) m.color.setRGB(...m.color.toArray().map(v=>Math.min(1,v)));};
+  return mesh;
+}
+
+// The shadows of the sun around a building, for a tour with baked light, which has no sun of its own. How far the sun reaches is drawn once, as seen from
+// the sun, and kept. What lies in the shade loses the part of its colours that came from the sun: see SITE in app.js for those. rend: a WebGLRenderer.
+// box: left, top, right and bottom in metres, casters: the meshes that stand in the sun, soft: how blurred the edge of a shadow is, from 0 to 1
+const SUNLIT={sky:.26,up:.14,sun:.8}; // the light on what stands outside: from everywhere, from above, and from the sun
+function sunShade(T,rend,{box:[a,b,c,d],high,sun,soft=0,size}){
+  const up=new T.Vector3(...sun).normalize(), mid=new T.Vector3((a+c)/2,high/2,(b+d)/2), reach=Math.hypot(c-a,d-b,high)*.51, eye=new T.OrthographicCamera(-reach,reach,reach,-reach,.1,reach*2+2);
+  eye.position.copy(up).multiplyScalar(reach+1).add(mid);eye.lookAt(mid);eye.updateMatrixWorld();
+  const target=new T.WebGLRenderTarget(size,size,{generateMipmaps:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthTexture:new T.DepthTexture(size,size)}), half=new T.Matrix4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1);
+  const uniforms={shadeMap:{value:target.depthTexture},shadeFrom:{value:half.multiply(eye.projectionMatrix).multiply(eye.matrixWorldInverse)},shadeSun:{value:up},shadeOn:{value:0},shadeFast:{value:0},shadeStep:{value:(1+soft)/size},shadeOff:{value:Math.max(.03,reach*3/size)}};
+  // fine: a soft edge, which takes more looks at the picture than one. net: the light that waves throw on the floor of a pool, stronger where the sun comes in
+  const tell=(m,fine=true,net=null)=>{m.defines={...m.defines,SHADE_FINE:fine?1:0,SHADE_NET:net?1:0};m.onBeforeCompile=s=>{
+    Object.assign(s.uniforms,uniforms,net?{netMap:{value:net},netAt:{value:net.offset}}:{});
+    s.vertexShader='uniform mat4 shadeFrom;uniform vec3 shadeSun;uniform float shadeOff;varying vec3 vShade;varying float vDim;varying vec2 vNet;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+vec3 out_=normalize(mat3(modelMatrix)*normal);float face=dot(out_,shadeSun),sky_=${SUNLIT.sky.toFixed(2)}+${SUNLIT.up.toFixed(2)}*out_.y;
+vec3 there=(modelMatrix*vec4(position,1.)).xyz;vNet=(there.xz+there.y*.7)/1.7;vDim=sky_/(sky_+${SUNLIT.sun.toFixed(2)}*max(0.,face));vShade=(shadeFrom*vec4(there+out_*shadeOff*sign(face)+shadeSun*shadeOff,1.)).xyz;`);
+    s.fragmentShader='uniform highp sampler2D shadeMap;uniform float shadeOn;uniform float shadeFast;uniform float shadeStep;varying vec3 vShade;varying float vDim;varying vec2 vNet;\n#if SHADE_NET==1\nuniform sampler2D netMap;uniform vec2 netAt;\n#endif\nfloat sunAt(vec2 p){return step(vShade.z,texture2D(shadeMap,p).r);}\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+float lit=1.;if(shadeOn>0.&&vDim<.995&&vShade.z<1.&&all(greaterThan(vShade.xy,vec2(.002)))&&all(lessThan(vShade.xy,vec2(.998)))){
+#if SHADE_FINE==1
+if(shadeFast<.5){vec2 part=fract(vShade.xy/shadeStep-.5),from=(floor(vShade.xy/shadeStep-.5)-.5)*shadeStep;float row[4];
+for(int j=0;j<4;j++){float r=0.;for(int i=0;i<4;i++)r+=sunAt(from+vec2(i,j)*shadeStep)*(i==0?1.-part.x:i==3?part.x:1.);row[j]=r;}
+lit=(row[0]*(1.-part.y)+row[1]+row[2]+row[3]*part.y)/9.;}else
+#endif
+lit=sunAt(vShade.xy);
+diffuseColor.rgb*=mix(1.,mix(vDim,1.,lit),shadeOn);}
+#if SHADE_NET==1
+diffuseColor.rgb*=1.+(.3+.5*lit)*shadeOn*texture2D(netMap,vNet+netAt).r;
+#endif`);
+  };return m;};
+  function draw(casters){
+    const scene=new T.Scene(), made=new Map();
+    for(const m of casters){
+      const {map=null,alphaTest=0}=m.material;let ghost=made.get(m.material);
+      if(!ghost) made.set(m.material,ghost=new T.MeshBasicMaterial({map:alphaTest?map:null,alphaTest,side:T.DoubleSide,colorWrite:false}));
+      m.updateWorldMatrix(true,false);const q=new T.Mesh(m.geometry,ghost);q.matrixAutoUpdate=false;q.matrix.copy(m.matrixWorld);scene.add(q);
+    }
+    const was=rend.getRenderTarget(), xr=rend.xr.enabled;
+    rend.xr.enabled=false;rend.setRenderTarget(target);rend.clear();rend.render(scene,eye);rend.setRenderTarget(was);rend.xr.enabled=xr;
+    for(const m of made.values()) m.dispose();
+  }
+  // How much of its light a level surface keeps at a place, in metres: 1 in the sun. For tests
+  function at(x,y,z){
+    const one=new T.WebGLRenderTarget(1,1), m=tell(new T.MeshBasicMaterial()), geo=new T.PlaneGeometry(.02,.02).rotateX(-Math.PI/2).translate(x,y,z), scene=new T.Scene(), look=new T.OrthographicCamera(-.01,.01,.01,-.01,.1,2), q=new Uint8Array(4), was=rend.getRenderTarget(), on=uniforms.shadeOn.value;
+    look.position.set(x,y+1,z);look.up.set(0,0,-1);look.lookAt(x,y,z);scene.add(new T.Mesh(geo,m));uniforms.shadeOn.value=1;
+    rend.setRenderTarget(one);rend.render(scene,look);rend.readRenderTargetPixels(one,0,0,1,1,q);rend.setRenderTarget(was);uniforms.shadeOn.value=on;one.dispose();m.dispose();geo.dispose();
+    return q[0]/255;
+  }
+  return {tell,draw,at,simple:on=>{uniforms.shadeFast.value=on?1:0;},show:on=>{uniforms.shadeOn.value=on?1:0;}};
 }
 
 function createDaylight(T,scene,width,depth,height,resolution){
