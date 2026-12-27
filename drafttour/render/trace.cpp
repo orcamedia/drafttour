@@ -175,10 +175,11 @@ V trace(V p,V d,Pixel& guide){
         p=p+d*h.t;
         distance+=h.t;
         const auto& m=*h.mat;
-        if((m.kind==1 || m.kind==4) && glass++<12){
+        if((m.kind==1 || m.kind==4 || m.kind==6) && glass++<12){
+            if(m.kind==6 && !guide.depth){guide.normal=n;guide.depth=distance;guide.albedo=h.color*.5f+white*.5f;}      // coloured glass keeps its own edges
             // Thin window panes transmit daylight. Fresnel reflections grow at grazing angles.
             if(rnd()<.035f+.965f*powf(1+dot(d,n),5))d=d-n*(2*dot(d,n));
-            else weight=weight*(m.kind==4?h.color*.6f+white*.4f:V{.982f,.991f,.997f});
+            else weight=weight*(m.kind==4?h.color*.6f+white*.4f:m.kind==6?h.color*.42f+white*.58f:V{.982f,.991f,.997f});
             p=p+d*eps;
             --bounce;continue;
         }
@@ -189,7 +190,7 @@ V trace(V p,V d,Pixel& guide){
         }
         bool through=m.kind==5 && rnd()<.4f;                 // a leaf lets light through to its other side
         if(through)n=n*(-1);
-        if(!bounce){guide.normal=n;guide.depth=distance;guide.albedo=h.color;}
+        if(!bounce && !guide.depth){guide.normal=n;guide.depth=distance;guide.albedo=h.color;}
         if(m.kind==2){result=result+weight*h.color*glow;break;}
         p=p+n*eps;
         float reflect=m.metal+(1-m.metal)*(.035f+.5f*powf(1+dot(d,n),5))*(1-m.rough);

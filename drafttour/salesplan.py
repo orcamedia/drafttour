@@ -19,7 +19,7 @@ from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 from shapely.prepared import prep
 
-from . import brand, curtains, lifts, openings, photofinish, railings, schedule, siteplan, stairs, symbols
+from . import brand, curtains, floorlevels, lifts, openings, photofinish, railings, schedule, siteplan, stairs, symbols
 
 SQFT = 10.7639
 SCALES = [20, 25, 40, 50, 60, 75, 100, 125, 150, 200, 250, 300, 400, 500]
@@ -32,7 +32,7 @@ GLASS, GLASS_LINE = '#d6e4e9', '#6c8a96'
 WOOD, TILE = '#c5a984', '#bdbab4'                         # the tour's own floor and tile, when the plan names no other
 SOFT, TIMBER, STONE, WHITE, METAL, GREEN, RUG, PLAIN = '#f4f1ea', '#e7d9c2', '#f0efeb', '#ffffff', '#e2e4e4', '#a9c199', '#ded6c7', '#e8e4dc'
 FILL = dict(sofa=SOFT, chair=SOFT, bench=SOFT, bed=SOFT, table=TIMBER, desk=TIMBER, coffee_table=TIMBER, shelf=TIMBER, cabinet=TIMBER, cupboard=TIMBER, locker=TIMBER,
-            counter=STONE, bar=STONE, kitchen=STONE, wc=WHITE, basin=WHITE, shower=WHITE, fridge=METAL, wall_light=METAL, plant=GREEN, rug=RUG)
+            counter=STONE, bar=STONE, kitchen=STONE, wc=WHITE, basin=WHITE, shower=WHITE, tub=WHITE, fridge=METAL, wall_light=METAL, plant=GREEN, rug=RUG)
 
 
 def tint(color, t, to='#ffffff'):
@@ -343,7 +343,7 @@ def draw(ax, f, units, rows):
             if r.type == 'parapet_glass': strokes([[(x, -d) for x, d in r.path]], 7.3, GLASS_LINE, .7)
         elif r.type == 'glass': add(body, 7.3, fc=GLASS, ec=GLASS_LINE, lw=.45)
         else: add(body, 7.3, fc=tint(WALL, .25), ec=WALL, lw=.3)
-    steps = [q for st in f.stairs + f.below for q in stairs.symbol(st)] + [q for l in f.lifts for q in lifts.symbol(l)] + [q for v in f.voids for q in v['rails']]
+    steps = [q for st in f.stairs + f.below for q in stairs.symbol(st)] + [q for l in f.lifts for q in lifts.symbol(l)] + [q for v in f.voids for q in v['rails']] + (floorlevels.symbol(f) if f.uneven else [])
     strokes([[(a, -b), (c, -e)] for a, b, c, e in steps], 5, tint(WALL, .35), .35)
 
     # the name of each room, its area and its size, where the furniture leaves room for them
@@ -361,7 +361,7 @@ def draw(ax, f, units, rows):
                                                             max(k['h'][0], k['h'][0] + (k['open'][0] + k['shut'][0]) * k['w']), max(k['h'][1], k['h'][1] + (k['open'][1] + k['shut'][1]) * k['w'])])
               for o in f.doors if not o.slide and not o.fold for k in o.leaves]
     screens = [(p.pose.poly if p.pose else lambda q: box(*q))([p.line[0] - 40, u, p.line[0] + 40, v] if p.v else [u, p.line[1] - 40, v, p.line[1] + 40]) for p in f.partitions for u, v in p.shown]
-    stuff = [q.rim for q in getattr(f, 'pools', [])] + drawn + swings + screens + [q.hole for q in f.stairs]
+    stuff = [q.rim for q in getattr(f, 'pools', [])] + drawn + swings + screens + [q.hole for q in f.stairs] + [q['foot'] for q in f.flights]
     rugs = [i.area for i in f.items if i.type == 'rug']
     blocked, clear = prep(unary_union(stuff).buffer(30)), prep(unary_union(stuff + [g.boundary.buffer(60) for g in rugs]).buffer(30))      # words lie on a rug or off it, not across its edge
     for r, (_, _, color) in zip(f.rooms, made):

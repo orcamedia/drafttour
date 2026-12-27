@@ -28,7 +28,7 @@ SPEC = dict(
     leaves=(.9, 0, .85, 0, 0),
     # what lies around the building
     grass=(2.4, 22, 1, .1, .06), paving=(1.6, 4, .85, 0, .02), decking=(1.4, 5, .7, 0, .02), gravel=(1.2, 12, .95, 0, .03), sand=(2, 5, 1, 0, .03), flowerbed=(1.2, 20, 1, 0, .04),
-    rooftile=(1.2, 28, .75, 0, .03), pooltile=(1.2, 1.5, .25, 0, 0), leafy=(1, 30, .8, 0, .06))
+    rooftile=(1.2, 28, .75, 0, .03), thatch=(1.6, 26, .95, 0, .04), pooltile=(1.2, 1.5, .25, 0, 0), leafy=(1, 30, .8, 0, .06))
 SAME = dict(paint='plaster')                               # other names for one of them
 
 
@@ -267,6 +267,14 @@ def _rooftile(noise, rng):
     return tone, .1 + .5 * wave + .38 * down, 1 + .08 * noise(12)
 
 
+def _thatch(noise, rng):
+    """Reed in 4 rows over each other, which lie down the roof. Each row is thicker at its lower end."""
+    y, _ = np.indices((N, N)); down = y * 4 / N % 1
+    reed = .7 * noise(26, .9) + .3 * noise(60, 1.6)
+    lap = np.clip(1 - down / (.12 + .05 * np.clip(noise(6, 1), -1, 1)), 0, 1)
+    return (1 + .1 * reed + .03 * noise(40)) * (1 - .38 * lap), .3 + .12 * reed + .4 * down, None
+
+
 def _pooltile(noise, rng):
     y, x = np.indices((N, N)); p = N // 8
     d = np.minimum(np.minimum(x % p, p - 1 - x % p), np.minimum(y % p, p - 1 - y % p))
@@ -283,7 +291,7 @@ def _leafy(noise, rng):
 MADE = dict(wood=_wood, grain=_grain, tile=_tile, handmade=_handmade, marble=_marble, stone=_stone, plaster=_plaster, concrete=_concrete, carpet=_carpet,
             weave=lambda n, r: _woven(n, r, 64, 0, 0), fabric=lambda n, r: _woven(n, r, 64, .06, .012), linen=lambda n, r: _woven(n, r, 64, .3, .03),
             leather=_leather, stripes=_stripes, lattice=_lattice, grasscloth=_grasscloth, leaves=_leaves,
-            grass=_grass, paving=_paving, decking=_decking, gravel=_gravel, sand=_sand, flowerbed=_flowerbed, rooftile=_rooftile, pooltile=_pooltile, leafy=_leafy)
+            grass=_grass, paving=_paving, decking=_decking, gravel=_gravel, sand=_sand, flowerbed=_flowerbed, rooftile=_rooftile, thatch=_thatch, pooltile=_pooltile, leafy=_leafy)
 
 
 @functools.lru_cache(None)

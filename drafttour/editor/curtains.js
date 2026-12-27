@@ -26,7 +26,8 @@ function curtainPlace(o,sill,head,free){
   const [k]=sides, past=c.kind==='blind'?50:150, reach=(u,n)=>{let r=0;while(r<past&&free(spot(u+n*(r+10),k))) r+=10;return r;};
   const u0=-reach(0,-1), u1=long+reach(long,1), high=Math.min(...[0,long].map(u=>ceilingOver(spot(u,k))));
   const top=c.kind==='blind'?Math.min(high,head+80):high-head<=600?high:head+200;
-  const low=c.kind==='blind'?head-c.drawn*(head-sill):c.to==='sill'?Math.max(15,sill-150):15;
+  const foot=Math.max(...[0,long].map(u=>heightIn(uneven(),...spot(u,k))));
+  const low=c.kind==='blind'?head-c.drawn*(head-sill):c.to==='sill'?Math.max(foot+15,sill-150):foot+15;
   return {pose:q.pose||null,at:q.at,v,k,half,u0:Math.round(u0),u1:Math.round(u1),top,low,kind:c.kind,drawn:c.drawn,color:c.color};
 }
 function curtainProblem(o,key,free=curtainFree()){
@@ -37,7 +38,7 @@ function curtainProblem(o,key,free=curtainFree()){
   const s=unit[(flat(o)?o:upright(o)).swing];
   return !['panel','pocket'].includes(o.slide)&&s[0]+s[1]===q.k?'This door opens into its curtains. Use Other side, or let it slide':'';
 }
-const curtainHeights=(o,key)=>key==='doors'?[0,o.height??M.doorH]:[o.sill??(o.glazed?100:900),o.head??(o.glazed?M.ceil-200:M.doorH)];
+const curtainHeights=(o,key)=>key==='doors'?(b=>[b,b+(o.height??M.doorH)])(uneven()?.base[(plan.doors||[]).indexOf(o)]||0):[o.sill??(o.glazed?100:900),o.head??(o.glazed?M.ceil-200:M.doorH)];
 function curtainsHung(){
   const hung=['windows','doors'].flatMap(key=>(plan[key]||[]).filter(o=>o.curtains).map(o=>[o,key]));
   if(!hung.length) return [];

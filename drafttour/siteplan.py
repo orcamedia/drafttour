@@ -14,7 +14,7 @@ LAYERS = [('L-PLOT', 7, 50), ('L-GROUND', 8, 13), ('L-GROUND-FILL', 254, 0), ('L
           ('A-ROOF', 7, 35), ('A-ROOF-FILL', 255, 0), ('A-ROOF-LINE', 8, 18), ('A-WALL', 8, 13), ('A-DIM', 8, 13), ('A-TEXT', 7, 18), ('S-TITLE', 7, 35), ('S-VIEWPORT', 9, 0)]
 SCALES = [50, 75, 100, 125, 150, 200, 250, 300, 400, 500, 750, 1000]
 FILLED = {'paving', 'decking', 'concrete'}                 # hard ground is grey, what grows or lies loose is white
-SPREAD = dict(tree=.23, pine=.2, palm=.35, shrub=.5)       # how wide a plant is for its height, half of it
+SPREAD = dict(tree=.23, pine=.2, palm=.35, shrub=.5, climber=.16)       # how wide a plant is for its height, half of it
 
 
 def shape(polys):
@@ -47,10 +47,10 @@ def figures(m):
     p = plan(m); sqm = lambda g: g.area / 1e6
     hard = unary_union([g for q, g in p['areas'] if q['type'] in FILLED] + [g for q in p['steps'] for _, g in q['treads']])
     water = unary_union([g for _, g, _ in p['pools']])
-    out = [('Plot', sqm(p['plot'])), ('Building on the ground', sqm(p['building']))]
+    out = [('Plot', sqm(p['plot'])), ('Building over the water' if (sea := p['o'].get('sea')) else 'Building on the ground', sqm(p['building']))]
     if not hard.is_empty: out.append(('Paving and decking', sqm(hard)))
-    if not water.is_empty: out.append(('Water', sqm(water)))
-    return out + [('Garden', sqm(p['plot']) - sum(v for _, v in out[1:]))]
+    if not water.is_empty: out.append(('Pools' if sea else 'Water', sqm(water)))
+    return out + [('Open water' if sea else 'Garden', sqm(p['plot']) - sum(v for _, v in out[1:]))]
 
 
 def write(m, out, stem):
@@ -103,6 +103,10 @@ def write(m, out, stem):
         a, b, c, d = q['at']; x, y = outside.SIDES[q['up']]; mid = (a + c) / 2, (b + d) / 2; half = q['long'] / 2; tip = mid[0] + x * half, mid[1] + y * half
         line((mid[0] - x * half, mid[1] - y * half), tip, 'L-STEPS'); back = min(q['long'] * .35, 1.5 * scale)
         for s in (-1, 1): line(tip, (tip[0] - x * back + y * s * back * .5, tip[1] - y * back + x * s * back * .5), 'L-STEPS')
+    if q := o.get('shore'):                                # where the beach begins to fall to the sea
+        for r in q['polys'][0]: ring(r, 'L-LEVEL')
+        (x, d), (a, b, c, e) = outside.SIDES[q['side']], shape(q['polys']).bounds; text('BEACH', (a + c) / 2, (b + e) / 2 - 1.5 * scale, 1.9); text('falls to the sea', (a + c) / 2, (b + e) / 2 + 1.5 * scale, 1.6)
+        text('SEA', (a + c) / 2 + x * ((c - a) / 2 + 7 * scale), (b + e) / 2 + d * ((e - b) / 2 + 7 * scale), 1.9)
     for q in o.get('low_walls', []):
         fill(q['polys'], 'L-WALL-FILL')
         for poly in q['polys']:
@@ -115,7 +119,17 @@ def write(m, out, stem):
                 for r in (g.exterior, *g.interiors): ring(r.coords[:-1], 'L-FENCE')
     for q, water, edge in p['pools']:
         fill(q['water'], 'L-POOL-FILL')
-        for poly in q['water'] + q['edge']: ring(poly[0], 'L-POOL')
+        for poly in q['water'] + q['edge'] + [k for part in q.get('over', ()) for k in part]: ring(poly[0], 'L-POOL')
+        for t in q.get('treads', ()):                       # the edges of the steps, without the side of the pool
+            for poly in t['polys']:
+                for r in poly:
+                    rest = LineString(r + r[:1]).difference(water.boundary.buffer(3))
+                    for g in getattr(rest, 'geoms', [rest]):
+                        for a, b in zip(g.coords, g.coords[1:]): line(a, b, 'L-STEPS')
+        if k := q.get('ladder'):
+            (x, d), (u, v) = k['at'], k['way']
+            for s in (-250, 250): line((x + v * s - u * 250, d + u * s - v * 250), (x + v * s + u * 350, d + u * s + v * 350), 'L-STEPS')
+            for t in (0, 120): line((x + v * 250 - u * t, d + u * 250 - v * t), (x - v * 250 - u * t, d - u * 250 - v * t), 'L-STEPS')
     for i in m.floors[0].items:                            # furniture that stands in the garden
         if p['building'].contains(Point(i.x, i.d)) or i.type == 'wall_light': continue
         ring(i.area.exterior.coords[:-1], 'L-FURNITURE')
@@ -156,6 +170,7 @@ def write(m, out, stem):
         for k in range(3 if q['type'] != 'palm' else 6):
             t = math.pi * k / (3 if q['type'] != 'palm' else 6); reach = r if q['type'] in ('palm', 'pine') else r * .18
             line((q['x'] - math.cos(t) * reach, q['d'] - math.sin(t) * reach), (q['x'] + math.cos(t) * reach, q['d'] + math.sin(t) * reach), 'L-PLANT')
+    for q in o.get('posts', []): msp.add_circle((q['x'], -q['d']), q['w'] / 2, dxfattribs={'layer': 'L-WALL'})
     for q in o['lights']:                                  # a lamp: a circle with a cross, and rays where it shines up
         r = 1.1 * scale; msp.add_circle((q['x'], -q['d']), r, dxfattribs={'layer': 'L-LIGHT'})
         for t in (math.pi / 4, -math.pi / 4):
@@ -170,6 +185,7 @@ def write(m, out, stem):
         if g.area > (14 * scale) * (5 * scale):
             x, d = middle(g); text((q.get('name') or outside.GROUNDS[q['type']][0]).upper(), x, d, 1.9)
             if q.get('level'): text(f'{q["level"]:+g}', x, d + 2.8 * scale, 1.6)      # over the lowest ground
+    if o.get('sea') and o['ground']['polys']: text('WATER', *middle(shape(o['ground']['polys'])), 1.9)
     text(m.name.upper(), *middle(p['building']), 2.8, False)
     for (what, i), mark in gardenlist.marks(m).items():    # beside each plant and light, as in the garden schedule
         q = o[what][i]; r = q['h'] * SPREAD[q['type']] if what == 'plants' else 1.5 * scale
@@ -199,9 +215,11 @@ def write(m, out, stem):
         X = elevations.SIDE; say('AREAS', X, 218, 2.5, 8); y = 210
         for what, sqm in figures(m):
             say(what, X, y, 2.7, most=44); say(f'{sqm:,.1f} m²', X + 46, y, 2.7, most=17); say(f'{sqm * 10.7639:,.0f} sq ft', X + 65, y, 2.2, 150, most=18); y -= 5.4
-        say('HEIGHTS, FROM THE GROUND', X, y - 5, 2.5, 8); y -= 13; high = [('Floor of the ground floor', o['drop'])]
+        say('HEIGHTS, FROM THE DECK' if o.get('sea') else 'HEIGHTS, FROM THE GROUND', X, y - 5, 2.5, 8); y -= 13; high = [('Floor of the ground floor', o['drop'])]; sea = o.get('sea')
+        if sea: high.append(('Water', -sea['below'])); high.append(('Bottom of the water', -sea['below'] - sea['depth']))
+        if q := o.get('shore'): high.append(('Sea', -q['below']))
         if roof: high.append(('Highest point of the roof', roof['top'] + o['drop']))
-        for h in sorted({q['level'] for q in o.get('levels', [])}): high.append((f'Raised ground, +{h:g} on the plan' if h > 0 else f'Sunken ground, {h:g} on the plan', h))
+        for h in sorted({q['level'] for q in o.get('levels', [])}): high.append((f'Deck, {h:+g} on the plan' if sea else f'Raised ground, +{h:g} on the plan' if h > 0 else f'Sunken ground, {h:g} on the plan', h))
         if o['fence']: high.append(('Fence', o['fence']['height']))
         for what, mm in high: say(what, X, y, 2.7, most=44); say(f'{mm:.0f}', X + 46, y, 2.7, most=17); say(ft_in(mm), X + 65, y, 2.2, 150, most=18); y -= 5.4
     a, b, c, d = a - 16 * scale, b - (15 if north is not None else 0) * scale, c, d + 16 * scale

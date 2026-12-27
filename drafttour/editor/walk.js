@@ -82,11 +82,11 @@ function walkObstacles(placement=false,except=null,out=false){ // 'wall': for a 
   }
   for(const w of plan.windows||[]){const at=flat(w),q=upright(w);boxes.push(at||posedBox(q.pose,q.at));}
   for(const [x,y,w,h] of floorColumns()) boxes.push([x-w/2,y-h/2,x+w/2,y+h/2]);
-  boxes.push(...railObstacles());
+  boxes.push(...railObstacles(),...(uneven()?.brinks||[]));
   for(const s of M.stairs) boxes.push(s.hole);
   for(const s of M.voids) boxes.push(s.ring);
-  boxes.push(...lowPlaces());
-  for(const p of all.outside?.pools||[]) if(p.floor===floor+1) boxes.push((p.edge??300)?growRegion([[leftTurning(poolRing(p))]],p.edge??300,(p.form||'rectangle')!=='rectangle')[0][0]:poolRing(p));
+  boxes.push(...lowPlaces(),...roofBeside());
+  for(const p of all.outside?.pools||[]) if(p.floor===floor+1) boxes.push(poolEdge(p)?growRegion([[leftTurning(poolRing(p))]],poolEdge(p),!POOL_SHARP.includes(p.form||'rectangle'))[0][0]:poolRing(p));
   for(const {pose,v,line,segs,thick} of M.partitions){
     const t=1+thick/2;
     for(const [a,b] of segs){
@@ -148,7 +148,7 @@ function syncFloor(){
 }
 function walkCamera(aspect){
   const camera=new THREE.PerspectiveCamera(aspect<1?82:70,aspect,.025,Math.max(100,span/300));
-  camera.position.set(view.x/1000,Math.min(1.6,ceilingOver([view.x,view.y])/1000-.1),view.y/1000);
+  camera.position.set(view.x/1000,Math.min(1.6+heightIn(uneven(),view.x,view.y)/1000,ceilingOver([view.x,view.y])/1000-.1),view.y/1000);
   camera.rotation.set(view.pitch,-view.yaw,0,'YXZ');
   return camera;
 }
@@ -193,7 +193,7 @@ function paintWalk(){
 function updateWalk(){
   if(!walking) return;
   markView();
-  const version=JSON.stringify([floor,all.sun,all.lighting,all.palette,plan.finishes,plan.wall_finishes,plan.outline,plan.partitions,plan.walls,plan.columns,plan.hoods,plan.windows,plan.doors,plan.items,plan.fittings||automaticLights(),plan.rooms.map((r,i)=>[i,r]).filter(([,r])=>roomTiled(r)||floorFinish(r)||r.ceiling!==undefined).map(([i,r])=>[i,r.ceiling,floorFinish(r),roomRings(r)]),railingData(),M.voids.length,M.doorH]);
+  const version=JSON.stringify([floor,all.sun,all.lighting,all.palette,plan.finishes,plan.wall_finishes,plan.outline,plan.partitions,plan.levels,plan.level_steps,plan.rooms.map(r=>r.level),plan.walls,plan.columns,plan.hoods,plan.windows,plan.doors,plan.items,plan.fittings||automaticLights(),plan.rooms.map((r,i)=>[i,r]).filter(([,r])=>roomTiled(r)||floorFinish(r)||r.ceiling!==undefined).map(([i,r])=>[i,r.ceiling,floorFinish(r),roomRings(r)]),railingData(),M.voids.length,M.doorH]);
   if(walkVersion===version) return;
   walkVersion=version;
   syncFloor();

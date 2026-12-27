@@ -114,6 +114,7 @@ function mirroredPlan(level,m){
     return f;
   });
   each('cladding',points=>keepWallId(points,points.map(m.point)));
+  for(const key of ['levels','level_steps']) each(key,o=>({...o,...(o.at?{at:m.box(o.at)}:{}),...(o.shape?{shape:o.shape.map(m.point)}:{}),...turns(o,'up')}));
   each('railings',o=>({...o,...(o.line?{line:m.line(o.line)}:{}),...(o.path?{path:o.path.map(m.point)}:{})}));
   each('rooms',r=>{
     const c=r.ceiling, sloped=c&&typeof c==='object';

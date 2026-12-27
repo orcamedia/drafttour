@@ -33,13 +33,20 @@ VERSIONS = {
     20: 'what grows in a hedge and a flowerbed, and how far apart',
     21: 'sunken ground in the garden',
     22: 'curved steps in the garden',
+    23: 'more forms of pools, with steps, a ladder, a bench and a shelf in them',
+    24: 'a building and its decks over water, and a thatched roof',
+    25: 'the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m',
+    26: 'bathtubs, tubs and bowls of clear coloured glass, a round platform at the steps of a pool, climbing plants, and carved doors',
+    27: 'a gable that comes to a point, low walls with boards, and trees beyond the plot',
+    28: 'posts in the garden, and a timber frame under a floor that reaches over the one below',
+    29: 'floors that lie higher or lower, in a room or a part of it, and the steps between them',
 }
 SCHEMA = max(VERSIONS)
 NAMES = dict(walls='wall', doors='door', windows='window', partitions='partition', items='item', rooms='room', stairs='stair', fittings='fitting', lifts='lift', columns='column', hoods='hood', cladding='cladding',
-             railings='railing', wall_finishes='wall finish', services='service', dimensions='dimension', labels='label', floors='floor', pools='pool', areas='area', plants='plant', lights='garden light', gates='gate',
+             railings='railing', wall_finishes='wall finish', services='service', dimensions='dimension', labels='label', levels='level', level_steps='steps', floors='floor', pools='pool', areas='area', plants='plant', lights='garden light', posts='post', gates='gate',
              dormers='dormer', skylights='roof window', steps='garden steps', low_walls='low wall')
-KINDS = tuple(NAMES)[:-10]                                  # the lists of a floor whose entries can have an id. The floors themselves can too, and those of the garden and the roof
-OUTSIDE = dict(pools=('', 'pools'), areas=('', 'areas'), plants=('', 'plants'), lights=('', 'lights'), gates=('fence', 'gates'), dormers=('roof', 'dormers'), skylights=('roof', 'windows'), steps=('', 'steps'), low_walls=('', 'low_walls'))    # where these are under outside
+KINDS = tuple(NAMES)[:-11]                                  # the lists of a floor whose entries can have an id. The floors themselves can too, and those of the garden and the roof
+OUTSIDE = dict(pools=('', 'pools'), areas=('', 'areas'), plants=('', 'plants'), lights=('', 'lights'), posts=('', 'posts'), gates=('fence', 'gates'), dormers=('roof', 'dormers'), skylights=('roof', 'windows'), steps=('', 'steps'), low_walls=('', 'low_walls'))    # where these are under outside
 LISTS = dict(walls='at', columns='at', cladding='shape')   # entries that are a list of numbers or points. With an id, the list goes under this word
 ID = re.compile(r'[a-z0-9][a-z0-9_-]{0,39}')
 
@@ -97,8 +104,8 @@ def named(raw):
 
 def middle(kind, o):
     """The middle of the rectangle around an object, from its settings alone. drafttour/editor/comments.js works it out in the same way."""
-    if kind in ('columns', 'plants', 'lights'): return [round(v, 1) for v in o['at'][:2]]
-    if kind in ('rooms', 'pools', 'areas', 'low_walls') and 'at' not in o: points = o.get('shape') or [q[k:k + 2] for q in o['rects'] for k in (0, 2)]
+    if kind in ('columns', 'plants', 'lights', 'posts'): return [round(v, 1) for v in o['at'][:2]]
+    if kind in ('rooms', 'pools', 'areas', 'low_walls', 'levels') and 'at' not in o: points = o.get('shape') or [q[k:k + 2] for q in o['rects'] for k in (0, 2)]
     elif o.get('path'): points = o['path']
     else:
         at = o.get('line') or o['at']

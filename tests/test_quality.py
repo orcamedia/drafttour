@@ -35,7 +35,8 @@ class Quality(unittest.TestCase):
             self.errors = []
             c = b.new_context(**{'viewport': dict(width=900, height=600), 'device_scale_factor': 2, **view})
             c.add_init_script(f'({SLOW})()')
-            g = c.new_page(); g.on('pageerror', lambda e: self.errors.append(str(e)))
+            g = c.new_page(); g.set_default_timeout(120000)      # without a graphics card the first picture of a garden alone can take half a minute
+            g.on('pageerror', lambda e: self.errors.append(str(e)))
             yield g
             b.close()
             self.assertEqual(self.errors, [])
@@ -98,7 +99,8 @@ class Quality(unittest.TestCase):
 
     def test_auto_at_the_limit_of_a_phone(self):
         """A phone that saves its battery draws 24 pictures a second, however small they are. Auto tries fewer pixels, and keeps the fewest only if they help."""
-        clock = """gap => { const real = window.requestAnimationFrame; let t = performance.now(), was = 0; window.requestAnimationFrame = f => real(now => { if (now !== was) { was = now; t += gap(__kit.quality().level); } f(t); }); }"""
+        # The made-up clock goes on from the first picture after the change: one that was already on its way can come seconds later, and time would run back
+        clock = """gap => { const real = window.requestAnimationFrame; let t = 0, was = 0; window.requestAnimationFrame = f => real(now => { if (now !== was) { was = now; t = t ? t + gap(__kit.quality().level) : now; } f(t); }); }"""
         for gap, says in (('() => 41.7', (1, True)), ('level => level ? 25 : 41.7', (1, False))):
             # A small window: Auto counts pictures, and a computer without a graphics card draws a large one in seconds
             with self.subTest(gap), self.opened(viewport=dict(width=480, height=320)) as g:
@@ -107,8 +109,8 @@ class Quality(unittest.TestCase):
                 # Already turning when the clock changes, or a slow computer notices the pace while it stands still. And from the top: it may have started lower
                 g.keyboard.down('ArrowLeft'); g.wait_for_timeout(300)
                 g.evaluate(f"() => {{ ({clock})({gap}); localStorage.setItem('plan2tour-quality-found', '0'); const q = document.getElementById('quality'); q.value = 'auto'; q.onchange(); }}")
-                g.wait_for_function('__kit.quality().level > 0', timeout=60000)
-                if says[1]: g.wait_for_function('__kit.quality().limited', timeout=60000)
+                g.wait_for_function('__kit.quality().level > 0', timeout=120000)
+                if says[1]: g.wait_for_function('__kit.quality().limited', timeout=120000)
                 g.wait_for_timeout(2500)
                 q = self.state(g); g.keyboard.up('ArrowLeft')
                 self.assertEqual((q['level'], q['limited'], q['plain']), (*says, False))
@@ -116,7 +118,7 @@ class Quality(unittest.TestCase):
     @unittest.skipIf(sys.platform == 'win32', 'starts as a quick device, which GitHub’s Windows computers are not')
     def test_a_phone_that_saves_its_battery(self):
         """The browser calls the page 30 times a second, also while nothing moves. A page that is late now and then is not held back."""
-        slow = "gap => { const real = window.requestAnimationFrame; let t = performance.now(), was = 0; window.requestAnimationFrame = f => real(now => { if (now !== was) { was = now; t += gap(); } f(t); }); }"
+        slow = "gap => { const real = window.requestAnimationFrame; let t = 0, was = 0; window.requestAnimationFrame = f => real(now => { if (now !== was) { was = now; t = t ? t + gap() : now; } f(t); }); }"
         with self.opened() as g:
             self.visit(g, 'live.html'); g.click('#mWalk'); g.wait_for_timeout(1500)
             self.assertFalse(self.state(g)['saving'])
@@ -171,6 +173,24 @@ class Quality(unittest.TestCase):
                     self.assertEqual(g.evaluate('__view.mode()'), mode)
                 g.goto((self.home / page).as_uri()); g.evaluate('() => window.tourReady')
                 self.assertEqual(g.evaluate('__view.mode()'), 'over')
+
+    def test_nothing_is_left_to_prepare(self):
+        """Shaders are made while the tour loads. Made later, each one stops the picture for a moment while someone walks or turns."""
+        m = model.load(ROOT / 'examples/garden-house.yaml'); web.write(m, self.home / 'garden.html')
+        for page in ('live.html', 'garden.html'):
+            with self.subTest(page), self.opened() as g:
+                g.add_init_script("""window.made = 0; for (const [of, name] of [[window.GPUDevice?.prototype, 'createRenderPipeline'], [window.GPUDevice?.prototype, 'createRenderPipelineAsync'], [window.WebGL2RenderingContext?.prototype, 'linkProgram']]) { const real = of?.[name]; if (real) of[name] = function (...a) { window.made++; return real.apply(this, a); }; }""")
+                self.visit(g, page); g.evaluate('() => window.tourReady')
+                self.assertGreater(g.evaluate('made'), 0); g.evaluate('made = 0')
+                for button in ('mOut', 'mWalk', 'm3d', 'mOut', 'mWalk'):
+                    if not g.locator('#' + button).is_visible(): continue
+                    g.click('#' + button); g.wait_for_timeout(500)
+                    self.assertEqual(g.evaluate('made'), 0, button)
+                for at in [(8300, 7000), (3000, -3000)] if page == 'garden.html' else [(2500, 3000)]:
+                    g.evaluate(f'() => __view.stand({at[0]}, {at[1]})')
+                    for turn in range(8):
+                        g.evaluate(f'() => __view.face({at[0]} + 1000 * Math.sin({turn} * Math.PI / 4), {at[1]} + 1000 * Math.cos({turn} * Math.PI / 4))'); g.wait_for_timeout(60)
+                    self.assertEqual(g.evaluate('made'), 0, at)
 
     def test_fits_on_a_phone(self):
         with self.opened(viewport=dict(width=360, height=740), has_touch=True, is_mobile=True) as g:

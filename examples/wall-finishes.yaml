@@ -15,7 +15,7 @@ windows:
   - {at: [0, 1500, 150, 3700], sill: 300, head: 2400}
   - {at: [8850, 1800, 9000, 3400], sill: 900, head: 2200}
 rooms:
-  - {name: Lounge, rects: [[150, 150, 5200, 5050]]}
+  - {name: Lounge, rects: [[150, 150, 5200, 5050]], stand: [1025, 3300], look: [3300, 150]}
   - {name: Bedroom, rects: [[5320, 150, 8850, 5050]]}
 wall_finishes:
   # A dark board with light behind its two ends, between two reeded panels

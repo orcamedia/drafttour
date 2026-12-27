@@ -210,6 +210,16 @@ Studio, select the basin to choose all of these.
       - {type: basin, at: [350, 150, 1450, 600], design: vanity}
       - {type: basin, at: [2300, 150, 2850, 600], mirror: arched}
 
+**A bathtub** is `type: tub`. It stands free, with a tap on the floor behind it, so `face` points away from the tap. It needs 1300 mm
+one way and 700 the other. `height` is 450 to 750 (580 without it) and `metal`, for the tap, is `chrome`, `black` or `brass`.
+
+`tint` makes a tub, or the bowls of a basin, of clear glass in that colour. A basin needs a bowl for it: 750 mm wide or more, or `design: vanity`.
+In Studio, choose the glass under **Tub made of** or **Bowl made of**.
+
+    items:
+      - {type: tub, at: [2000, 200, 3800, 1150], tint: "#b5651d", metal: brass}
+      - {type: basin, at: [350, 150, 1450, 600], design: vanity, tint: "#b5651d"}
+
 **A shower** is `type: shower`, with its back against the wall and `face` to where you step in. It has a level floor with a
 drain, a rain head, a hand shower and glass:
 
@@ -572,6 +582,7 @@ the surroundings are on the drawings only, on the layers `A-EXT-FEATURE` and `A-
 
 In Studio, choose **Structure** under **Edit** on the tool rail:
 
+- **Floor level** and **Steps:** see [Steps within a floor](#steps-within-a-floor).
 - **Column:** tap where its middle goes. The tool stays for the next column, with the size of the last one, until Escape.
 - **Wall opening:** the same tool as **Opening**.
 - **Window surround:** tap a window. The frame stands 200 mm out on the outside. Type its **Bottom** and **Top**.
@@ -652,6 +663,9 @@ doors:
 `finish` is `oak_planks`, `walnut_veneer`, `white_marble`, `green_marble` or `terrazzo`. With both, `color` tints the finish. A pair of leaves, or a door in a glass partition, is then solid too, but sliding panels are always glass. The grain stands upright on
 the leaf and follows the frame. In Studio, select a door and choose **Made of** and **Colour**, or select several doors to change them together. The door and window schedule names it.
 
+A solid leaf that swings or slides along a wall can be carved on both faces: `relief: panels` is a low panel with a tall one over it, and with `relief: arch` the tall one is round at its top. In a door with an `arch`, the
+tall panel follows the arch. In Studio this is **Carved**.
+
 In Studio, select a window and tick **Glass from floor to ceiling**, or a door and tick **Two leaves**. Hold Shift and select several windows, or several doors, to give them a height or a tick together: a field is empty where they differ. With one door selected, **All doors** at the end of the panel has the **Usual height** of the doors on that floor and **Start open in the tour**.
 
 With `double: true` two doors slide apart. The drawing has an arrow in the direction they open. The build warns when a wall is too short or furniture stands in the way. `projects/reef-house` has all three.
@@ -712,7 +726,7 @@ railings:
   - {line: [4060, 5500, 4060, 7940], type: bars}          # one drawn by hand, between the two
 ```
 
-- `balcony` is `glass` (panes under a handrail), `bars` (upright bars), `rails` (five level rails), `parapet` (a low wall),
+- `balcony` is `glass` (panes under a handrail), `bars` (upright bars), `rails` (five level rails), `timber` (posts with three wooden rails), `parapet` (a low wall),
   `parapet_glass` (a low wall with glass on it) or `none` for a balcony without a railing. `balcony: true` is glass.
 - A side is open where the room reaches the `outline`, or comes within 250 mm of it, and no wall, column, door or window
   stands there. The railing sits 60 mm inside the edge, turns the corners of the building and stops at each wall and column.
@@ -742,6 +756,36 @@ In the editor, choose **Balconies** beside **Wall finishes**:
 - The plan shows each railing as a line with the kind written in its room. **3D model**, **Walk** and the downloaded tour
   show them as the build makes them.
 
+## Steps within a floor
+
+A room, or a part of one, can lie higher or lower than the rest of its floor: a sunken lounge, a platform for a bed, a wet room a
+little lower, a split level.
+
+```yaml
+rooms:
+  - {name: Bathroom, rects: [[6100, 200, 8800, 3000]], level: -20}      # the whole room, 20 mm lower
+levels:
+  - {at: [600, 600, 3600, 3400], level: -450}                           # a part of a room: at, or shape with its corners
+level_steps:
+  - {at: [3000, 1500, 3600, 2500], up: right}                           # the steps out of it, and the way they go up
+```
+
+- `level` is in millimetres over the floor of the storey, from -1500 to 1500, and at least 10 from it.
+- Up to 200 mm is one step, which people take as they walk. A higher edge blocks the way, so it needs `level_steps`. They stand on the
+  lower floor, with their high end against the higher one. They are 600 mm wide or more, and their number follows from the height:
+  each rises 170 mm or less. The build says so when they are too short.
+- A door stands on the higher of the floors on its two sides, with the wall closed under it. Furniture, railings, glass partitions and
+  curtains stand on the floor that is there. The heights of a wall finish count from the floor of its room.
+- Windows, and the `ceiling` of a room, are still measured from the floor of the storey. The room schedule gives the height between the
+  room's own floor and its ceiling.
+- Stairs and lifts start on the floor of the storey. On an upper floor, a sunken part needs a slab that is deep enough: give the floor
+  below a greater `height`.
+- The build warns when furniture stands on two heights, when less than 2 m is left under the ceiling, and when the floor drops more than
+  600 mm without a railing.
+
+The plan shows each level in millimetres, such as -450, with the edges and the steps. In Studio, select a room and type its **Floor level**.
+For a part of a room, choose **Structure**, then **Floor level** or **Steps**, and tap two opposite corners. Then type the level.
+
 ## Outside: roof, garden and pools
 
 `outside` puts the building on its plot. The tour gets a view called **Outside**, with the roof on and the garden around the
@@ -767,16 +811,22 @@ outside:
   lights:
     - {type: spot, at: [18900, 13700]}
     - {type: path, at: [16600, 11900]}
+  posts:
+    - {at: [15300, 9300], foot: 500}
 ```
 
 Everything is measured in mm from the same corner as the ground floor, so what lies left of the building or above it on the
 plan has negative numbers. `outside: {}` is enough to start with: a flat roof, and grass for 6 m around the building.
 
 - `roof` has a `type`: `flat`, `gable`, `hip`, `shed` (one slope) or `none`. A sloped roof has a `pitch` in degrees and an
-  `overhang`. It follows every corner of the top floor, also of an L or a T. `ridge: across` or `down` turns a gable roof,
+  `overhang`. `cover: thatch` lays reed on it, 300 mm thick, in place of tiles. It follows every corner of the top floor, also of an L or a T. `ridge: across` or `down` turns a gable roof,
   `rise` says which side of a shed roof is high (`up`, the top of the plan, unless you say otherwise), and `parapet` is the height of the edge of a flat one. `thickness`, `color`
   and `underside` are there too. A storey that is wider than the one above it is closed with a flat roof.
 - `eaves` is where a sloped roof meets the outer walls, in mm above the floor of the top storey. Without it, that is the top of the walls.
+  With `ridge`, `overhang_ends: [600, 3500]` lets a gable roof reach further past its two end walls than past the others: first the left or top one, then the right or
+  bottom one, up to 6000 mm. `overhang_ridge: [600, 4000]` is the same for the ridge alone: where it reaches further than the roof does at the eaves, the gable
+  comes to a point. `floor: 1` lays the roof over that floor instead of the top one. The floors above it are then open decks beside the roof, with
+  `ceiling: sky`, and can lie under its long end.
   With `eaves: 1200` the roof starts lower, the walls end under it, and the top floor becomes rooms under a roof: give each of them
   `ceiling: roof`. Their ceiling then follows every slope of the roof, 30 mm under it. The build stops when the roof cuts through a door, a
   window or a room with another ceiling, and says how high it is there. `ceiling: roof` works without `eaves` too, for a room that is open up to the ridge.
@@ -796,17 +846,47 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
   height between both ends, at most 170 mm each. They need a width of 600 mm, and 250 mm of length for each step but the last, which
   is the ground above. `form: curved` makes them half round: each one lies inside the one below, so that one can climb from the front and the
   sides. The highest must stay 600 mm wide, and they stand in front of the higher ground, not in it. They can also lead to an outer door. Where nothing leads up, visitors cannot walk, and the build says so.
-- `low_walls` are a box in `at` or a `shape` of points, to sit on or to hold the ground beside them. `height` is 450 mm unless you say
-  otherwise, over the highest ground beside the wall, and `color` is that of its stone.
-- `pools` are a `rectangle`, `oval` or `kidney` in `at`, or a `shape` of points. `shallow` and `deep` make the floor fall to one
-  side, `edge` is the width of the stone around the water, and `waist` says on which side a kidney narrows.
+- `low_walls` are a box in `at` or a `shape` of points, to sit on or to hold the ground beside them. `finish: boards` clads one with boards instead of stone. `height` is 450 mm unless you say
+  otherwise and up to 3000 mm, over the highest ground beside the wall, and `color` is that of its stone.
+- `posts` are round and stand at a point, `at`. They reach up to the floor above them, so a deck or a balcony stands on them. Where there is none,
+  they are 2600 mm high, or as high as `height` says. `width` is 220 mm unless you say otherwise. `foot: 500` paints that much from the ground in `foot_color`, white unless you say otherwise.
+- `frame: {}` puts timber under every floor that reaches over the one below: an edge along its free sides and beams between them. `height`
+  is that of the beams, 180 mm unless you say otherwise, and `spacing` how far apart they are, at most 600 mm. They lie the short way, or as `along: right` or `down` says. `color` is that of the wood.
+- `pools` have a `form` in `at`: `rectangle`, `rounded` or cut (`octagon`) corners, round ends (`capsule`), `roman` with a bay at both ends,
+  `l_shape`, `oval`, `kidney` or `freeform`. Or give a `shape` of points. `edge` is the width of the stone around the water, `waist` says on which side
+  a kidney narrows, and `corner` which corner an L leaves out, or to which a freeform pool is turned: `down_right`, `down_left`, `up_right` or `up_left`.
+- `depth` is 1500 mm unless you say otherwise. `shallow` and `deep` make the floor fall to one side. `shallow: 0` is a beach entry: the floor
+  starts level with the edge, and the water lies over it a little further on.
+- `steps: {side: left}` lead into a pool from that side, over its whole length or as wide as you say with `width`. They are 300 mm deep and at most 250 mm high,
+  and their number follows from the depth. `form: curved` makes them half round, and with `along: 0` or `100` a quarter round in a corner: `along` is where on
+  that side they are, in percent from the left or the top. `platform: true` puts a round platform at the
+  top of half round steps, level with the edge: half of it stands in the pool, and `width` is then its width. `form: square` makes them square, around a corner or into the pool. `form: ladder` is a steel ladder, for a deep pool or a short one. The build says so when steps do not fit.
+- `bench: right` is a seat along that side, 450 mm wide and as far under the edge. `bench: all` goes all around, as in a spa. `shelf: left` is a sun shelf of 1800 mm,
+  250 mm under the edge. Steps on the same side start at its end. With `shelf_width` and `shelf_depth` it is a pool with two depths: `shelf: left,
+  shelf_width: 4000, shelf_depth: 900` is a shallow part of 4 m. When it lies more than 400 mm under the edge, the steps on its side lead down onto it.
+- `overflow: [down, right]` lets the water of a rectangle, also one with `rounded` corners, run over those sides, for an infinity pool: it stands almost as high as the edge there, and runs over a
+  dark tiled rim into a channel with pebbles. `overflow: all` does so all around, for every form. The `edge` is then 600 mm wide unless you say otherwise.
+- Furniture in a pool stands on what is under the water there. So a lounger on a sun shelf stands in the shallow water.
 - A pool with `floor: 2` stands on that floor instead of in the ground, for a roof terrace. With its edge it has to lie in one room or on
   one terrace, and it is up to 2000 mm deep, because it stands on the floor. It has no name of its own: the tour stops at the terrace.
+- `ground: water` puts the building over a lagoon or the sea, on posts, with clear water around it as far as one can see. Its `areas` are then decks
+  that stand on posts too, each at its own `level`, down to just over the water. The water lies `water_below` the deck, 1500 mm, and is `water_depth` deep, 1500 mm, over sand.
+  Visitors walk on the decks only. `steps` lead from one deck to another, or from a deck into the water when their low end is over it: they end 600 mm under
+  its surface. A pool can stick out over the water, or stand in it. Its sides are of timber, in its `wall_color`. A piece of furniture that is not on a deck floats, such as a boat.
+  There is no `fence`, and plants and lights stand on a deck. What the tour calls the garden is then called Deck, unless `outside` has a `name`.
+- `shore: {side: right}` puts the sea along that side of the plot: `right`, `left`, `down` or `up`. The last 6 m of the plot, or as much as you say with `beach`,
+  are sand that falls to the water, 600 mm lower unless `below` says otherwise. The sea gets deeper from there, to `depth`, 2500 mm, and goes on as far as one can see. `color` is
+  that of the water. On the other sides a strip of beach goes on beside the plot, with green land behind it. Visitors can walk down to the water. The plot has to be a box, and the building,
+  pools, areas, steps and low walls have to stay on the level part. Plants, lights and furniture can stand on the slope. A fence ends where the beach begins to fall.
 - `fence` is `timber`, a `wall`, `bars` or a `hedge` along the edge of the plot, with `gates` where you say.
-- `plants` are a `tree`, `pine`, `palm` or `shrub`, each with its own `height` if you like.
+- `plants` are a `tree`, `pine`, `palm`, `shrub` or `climber`, each with its own `height` if you like. A `climber` grows up the wall of the building or the low wall
+  within 600 mm of it, about as wide as it is high, with flowers in the `color` you say, such as a bougainvillea.
 - `planting: realistic` gives the plants, the flowerbeds and a hedge real leaves, bark and flowers in the tour and in the
   editor, and in the rendered pictures and the 3D file. Without it they are drawn simply, which is lighter: realistic plants
-  add about 0.4 MB to a tour.
+  add about 0.4 MB to a tour that has any. A garden that you start in the editor has realistic plants. Choose **Simple** under **Plants and
+  flowers** for a lighter tour. A plan without this setting stays as it was.
+- `beyond: palm` lets palms grow on the land around the plot, in the tour and in rendered pictures. `tree` and `pine` are the others. It needs
+  `planting: realistic`, and leaves a beach free. Seen from outside, the trees between you and the plot step aside. They are not counted in the garden schedule.
 - Grass, paving, decking, gravel and flowerbeds are drawn from photos, in the `color` you give them, in the tour, the
   rendered pictures and the 3D file. A tour carries only the pictures that its garden shows, 0.1 to 0.5 MB each. A pool is tiled, and its water is darker where it is deep.
 - A plant can have a `name`: `{type: tree, at: [-2500, 14500], name: Frangipani (Plumeria rubra)}`. It goes into the garden schedule, with the
@@ -825,7 +905,7 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
 - A door leads into the garden when it is in an outer wall. The build tells you when no door does.
 
 In Studio, **Outside** in the Project panel has all of this. Draw the plot, ground, low walls and pools on the board by dragging a box or tapping the
-corners (a low wall is 300 mm thick when you drag along its line), drag a box for steps, tap to place plants, lights, gates, dormers and roof windows, and drag anything to move it. Tap a piece of ground to raise it: **Raised by**. A pool drawn on the building stands on its highest floor there. The [garden house](examples/garden-house.yaml) uses most settings.
+corners (a low wall is 300 mm thick when you drag along its line), drag a box for steps, tap to place plants, lights, gates, dormers and roof windows, and drag anything to move it. Tap a piece of ground to raise it: **Raised by**. **Set up as** makes a pool a family pool, a lap pool, a plunge pool, one with two depths, a sun shelf or a beach entry, an infinity pool, a children's pool or a spa. **Everywhere else: Water** puts the house over a lagoon or the sea: draw decks around it, and set how far down the water is and how deep. A pool drawn on the building stands on its highest floor there. The [garden house](examples/garden-house.yaml) uses most settings.
 
 The outside is in everything that is made of the plan:
 
@@ -1133,7 +1213,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, and version 22 curved steps in the garden. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 
@@ -1212,6 +1292,8 @@ draft. **Generate Tour** uses the edited footprint, partitions and staircases.
   another opening. A thickness of 0 is a glass screen, 40 mm or more a solid wall. Drag a door onto a partition to place it
   there. It becomes a glass door and moves along with the partition. Untick **Show the gaps on the drawing** for a
   partition that the drawing shows as one unbroken line: the gaps stay open in 3D and in the tour (`gaps_on_plan: false`).
+- **Round corners.** Under **Footprint**, choose a corner, type a radius and press **Round corner**. The outer walls end where the curve begins, a curved wall
+  joins them, and the rooms follow. Choose any point of the curve to change the radius or to **Make it square** again. Doors and windows stay in the straight parts.
 - **Footprint.** Choose **Footprint** and drag an edge of the building. The outer walls, the walls that meet them, rooms,
   doors, windows, dimensions and furniture against the wall move along. Or type a length. **Add step** turns a rectangle
   into an L. **Add corner** gives you a new corner to drag, and **Remove corner** takes one away.
@@ -2001,6 +2083,11 @@ in the opened project. Undo and redo work for individual changes.
 **Make realistic light** in Studio saves the plan and works out the indirect light, the same as `--bake`. **Normal** is
 meant for clients; **Quick look** has more grain. A window shows the progress and can stop it, and you can go on editing meanwhile.
 When it is ready, choose **Build files** to use it in the tours. It is not offered for the examples until you save your own copy.
+The garden is not part of that light: the tour draws the shadows of the sun once, when it opens, on the ground, the outer walls, the plants and
+the land around the plot. Pools and the sea mirror the sky and what stands around them, as in a tour without realistic light. On a device that
+is too slow for this, and with **Quality** on **Fast**, the mirror is left out and shadows get a plain edge.
+
+Whoever walks or looks at the outside sees a drawn sky with thin clouds. It follows the plan's sun and the brightness of its sky, and is dark at night.
 
 Export YAML to keep the project-wide `sun` vector and `lighting` settings. Generated tours
 include them automatically. For indirect illumination and all fittings, bake again after
@@ -2756,7 +2843,7 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 ## Limits
 
 - A ceiling of your own has one slope, or two that meet in a ridge in the middle. With `ceiling: roof` it has as many as the roof. Windows
-  above the floor's own `ceiling` are left out, but for those of dormers. A floor is one level, without steps inside it.
+  above the floor's own `ceiling` are left out, but for those of dormers.
 - With baked light, sun through the upper windows of a double-height room does not reach its floor.
 - Curved walls are made of short straight pieces.
 - A railing is straight between its points, and a balcony is level with its floor, without a step or a drain. The editor's

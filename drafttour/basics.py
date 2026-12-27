@@ -1,8 +1,10 @@
 """What can be set on furniture that DraftTour draws itself, without a model: its height, seats, chairs, headboard and pillows."""
+from . import tubs
+
 # lowest, highest and usual height in mm. A shelf, a locker and a box have always taken any height
 HEIGHTS = dict(desk=(600, 1300, 745), table=(500, 950, 750), coffee_table=(200, 700, 400), cupboard=(600, 6000, 2100), divider=(600, 6000, 1300),
-               shelf=(600, 6000, 2100), locker=(600, 6000, 1800), box=(10, 6000, 750))
-CHECKED = ('desk', 'table', 'coffee_table', 'cupboard', 'divider')
+               shelf=(600, 6000, 2100), locker=(600, 6000, 1800), box=(10, 6000, 750), tub=tubs.HEIGHT)
+CHECKED = ('desk', 'table', 'coffee_table', 'cupboard', 'divider', 'tub')
 HEADBOARD = (300, 1600, 1050)
 CHAIRS = dict(desk=('office', 'dining', 'none'), bench=('office', 'dining', 'none'), table=('office', 'dining'))
 SEATS = dict(sofa=(1, 10), table=(0, 20), bench=(1, 20), bar=(0, 20))     # what the editor offers

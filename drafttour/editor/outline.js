@@ -373,10 +373,11 @@ function editOutline(fn){
 }
 function outlineButtons(o){
   return (o.edge?'<div class="row">'+(isLevel(o.edge)?'<button id="o-step">Add step</button>':'')+'<button id="o-corner">Add corner</button></div>':
-    '<button id="remove">Remove corner</button>');
+    roundFields(o)+'<button id="remove">Remove corner</button>');
 }
 function wireOutline(){
   const keep=fn=>()=>editOutline(()=>useOutline(fn));
+  wireRound();
   if($('o-step')) $('o-step').onclick=keep(()=>addStep(cloneFloor(plan),current().i,followWalls()));
   if($('o-corner')) $('o-corner').onclick=()=>{
     const {i,edge:[p,q]}=current();
@@ -396,11 +397,12 @@ function wireOutline(){
 }
 function outlineOverlay(px){
   const parts=outlineParts(), edges=parts.filter(o=>o.edge), corners=parts.filter(o=>o.corner);
+  const small=i=>[i,(i+parts.length/2-1)%(parts.length/2)].every(k=>gapTo(...edges[k].edge)<24*px);      // along a round corner
   return edges.map(o=>{
     const [p,q]=o.edge, on=o.id===selected, tilt=Math.atan((q[1]-p[1])/(q[0]-p[0]||1e-9))*180/Math.PI;
     return `<g data-id="${o.id}" style="cursor:move"><path d="M${p}L${q}" stroke="transparent" stroke-width="${18*px}"/><path d="M${p}L${q}" stroke="${on?'#8a5236':'#5b554d'}" stroke-width="${px*(on?5:3)}"/>`+
-      `<g transform="translate(${(p[0]+q[0])/2} ${(p[1]+q[1])/2}) rotate(${tilt})"><text y="${-7*px}" text-anchor="middle" font-family="Menlo,monospace" font-size="${12*px}" fill="#1d1b19" stroke="white" stroke-width="${4*px}" paint-order="stroke">${showLength(Math.round(gapTo(p,q)))}</text></g></g>`;
-  }).join('')+corners.map(o=>`<circle data-id="${o.id}" cx="${o.corner[0]}" cy="${o.corner[1]}" r="${7*px}" fill="${o.id===selected?'#8a5236':'white'}" stroke="${o.id===selected?'#8a5236':'#5b554d'}" stroke-width="${2*px}" style="cursor:move"/>`).join('');
+      `<g transform="translate(${(p[0]+q[0])/2} ${(p[1]+q[1])/2}) rotate(${tilt})"><text y="${-7*px}" text-anchor="middle" font-family="Menlo,monospace" font-size="${12*px}" fill="#1d1b19" stroke="white" stroke-width="${4*px}" paint-order="stroke">${gapTo(p,q)<30*px?'':showLength(Math.round(gapTo(p,q)))}</text></g></g>`;
+  }).join('')+corners.map(o=>`<circle data-id="${o.id}" cx="${o.corner[0]}" cy="${o.corner[1]}" r="${(small(o.i)&&o.id!==selected?3:7)*px}" fill="${o.id===selected?'#8a5236':'white'}" stroke="${o.id===selected?'#8a5236':'#5b554d'}" stroke-width="${2*px}" style="cursor:move"/>`).join('');
 }
 
 // ---------- everything a plan holds, moved as a whole
@@ -415,6 +417,7 @@ function movedPlan(level,dx,dy){
   each('wall_finishes',o=>o.line?{...o,line:slide(o.line,dx,dy)}:o);
   each('partitions',o=>partitionWith(o,...[o.line.slice(0,2),o.line.slice(2)].map(by),gapsOf(o)));
   each('cladding',points=>keepWallId(points,points.map(by)));
+  for(const key of ['levels','level_steps']) each(key,o=>({...o,...(o.at?{at:at(o.at)}:{}),...(o.shape?{shape:o.shape.map(by)}:{})}));
   each('railings',o=>({...o,...(o.line?{line:slide(o.line,dx,dy)}:{}),...(o.path?{path:o.path.map(by)}:{})}));
   each('rooms',r=>({...r,...(r.rects?{rects:r.rects.map(at)}:{}),...(r.shape?{shape:r.shape.map(by)}:{}),...(r.ceiling?.over?{ceiling:{...r.ceiling,over:at(r.ceiling.over)}}:{}),...Object.fromEntries(['pin','stand','look'].filter(k=>r[k]).map(k=>[k,by(r[k])])),...movedCamera(r,by)}));
   each('dimensions',o=>{

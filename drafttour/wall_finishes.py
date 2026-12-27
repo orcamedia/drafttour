@@ -53,6 +53,8 @@ def read(raw, rooms, ceiling, keys, nums, number, bad, warn):
         low, high = o.get('from', 0), o.get('to', ceiling)
         if not (number(low) and number(high) and 0 <= low < high <= ceiling):
             bad.append(f'{w}: from and to are heights above the floor, from 0 to the ceiling at {ceiling}, with from below to'); continue
+        up = getattr(room, 'level', 0)                     # they are measured from the floor of the room, which can lie higher or lower
+        low, high = low + up, min(ceiling, high + up) if 'to' in o else ceiling
         color = o.get('color', KINDS[kind][1])
         if not re.fullmatch(r'#[0-9a-fA-F]{6}', str(color)): bad.append(f'{w}: color needs to be written like "#c2a37d"'); continue
         image = o.get('image')                             # a wallpaper of the plan's own: a picture kept in the plan, as for the finish of a whole level
