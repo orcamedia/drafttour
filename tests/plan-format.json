@@ -117,6 +117,10 @@
    "side",
    "to"
   ],
+  "door reliefs": [
+   "arch",
+   "panels"
+  ],
   "fabrics": [
    "boucle",
    "green_marble",
@@ -329,6 +333,7 @@
    "spot"
   ],
   "outside plants": [
+   "climber",
    "palm",
    "pine",
    "shrub",
@@ -460,6 +465,7 @@
    "outside",
    "panels",
    "passage",
+   "relief",
    "rise",
    "slide",
    "swing",
@@ -652,6 +658,7 @@
   ],
   "settings of outside plant": [
    "at",
+   "color",
    "height",
    "id",
    "name",
@@ -683,6 +690,7 @@
   "settings of outside pool_steps": [
    "along",
    "form",
+   "platform",
    "side",
    "width"
   ],

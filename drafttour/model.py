@@ -29,7 +29,7 @@ KEYS = dict(
         'cladding partitions railings items rooms labels dimensions context tour start services fittings palette finishes wall_finishes sun lighting notes stairs lifts floors custom_models brand pricing north sales_plan outside schema',
     floor='id name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions railings items rooms labels dimensions '
           'context services fittings finishes wall_finishes stairs lifts', wall='at path thickness height bow id', stairs='at up shape turn width leave id',
-    door='at line thickness hinge swing slide fold double inset outside glass curtains panels tracks height arch rise passage finish color id', window='at line thickness sill head arch rise glazed joints curtains columns rows opens frame frame_width glass opens_in inside id', hood='at sill head id',
+    door='at line thickness hinge swing slide fold double inset outside glass curtains panels tracks height arch rise passage finish color relief id', window='at line thickness sill head arch rise glazed joints curtains columns rows opens frame frame_width glass opens_in inside id', hood='at sill head id',
     partition='line gaps gaps_on_plan thickness id', item='id type at parametric face added seats headboard pillows size walk_through above_floor plants ends height material chairs computer drawers lamp design mirror wall_lights glass opening metal tint shine tone beam flipped angle model above fronts left right island depth tall_depth corner splashback wall_start handles plinth under_lights top_panel wood colors finishes switch', fitting='type at line length height along width depth drop surface material form shine tone beam flipped switch id', service='type at line label height count amps lights id',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness photo balcony railing_height camera id', camera='at look height lens', railing='line path type height id', dim='across down between offset line from mm suffix tour_only id', label='text at height to id',
     sales_plan='subtitle units key_plan', key_plan='floor unit parts',
@@ -644,9 +644,11 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             leaves = extra.pop('leaves')
         if empty: leaves = []
         if 'arch' in o and (kind == 'panel' or folded): bad.append(f'{w}: a door that {"folds" if folded else "slides in panels"} needs a flat top. An arch is for a door that swings, slides along the wall or into it, and for a passage'); continue
+        if 'relief' in o and (not isinstance(o['relief'], str) or o['relief'] not in doors.RELIEFS): bad.append(f'{w}: relief must be ' + ' or '.join(doors.RELIEFS)); continue
+        if 'relief' in o and (empty or folded or kind == 'panel' or any(q.get('glass') for q in leaves)): bad.append(f'{w}: relief is carved on a solid leaf that swings or slides. This door is of glass, folds or has no leaf'); continue
         curve = arches.read(o, b - a + 2 * frame, tall or m.door_height, True, w, bad)
         hole = [at[0], at[1] - frame, at[2], at[3] + frame] if v else [at[0] - frame, at[1], at[2] + frame, at[3]]
-        m.doors.append(NS(at=at, hole=hole, v=v, frame=frame, leaves=leaves, double=(dbl or kind == 'panel') and not empty, arch=curve, passage=empty, lift=None, screen=False, outside=bool(o.get('outside')), pose=pose, hung=hung, swing=s, tall=tall, high=tall or m.door_height, look=look if look != 'clear' else None, finish=o.get('finish'), color=o.get('color'),
+        m.doors.append(NS(at=at, hole=hole, v=v, frame=frame, leaves=leaves, double=(dbl or kind == 'panel') and not empty, arch=curve, passage=empty, lift=None, screen=False, outside=bool(o.get('outside')), pose=pose, hung=hung, swing=s, tall=tall, high=tall or m.door_height, look=look if look != 'clear' else None, finish=o.get('finish'), color=o.get('color'), relief=o.get('relief'),
                           slide=kind, fold=folded, **{'arrow': [], 'park': [], 'back': [], 'block': [], 'rail': None, **extra}))
     if m.door_height > m.ceiling and any(d.tall is None for d in m.doors):
         bad.append(f'door_height: the doors are {m.door_height:g} mm high and the ceiling is at {m.ceiling:g}. Give a door_height that fits under it')

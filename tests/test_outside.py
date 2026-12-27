@@ -422,6 +422,12 @@ class Outside(unittest.TestCase):
         raw = outside_shapes.tucked(); raw['floors'][1]['rooms'][0].pop('ceiling')
         with self.assertRaisesRegex(Exception, 'sky'): model.parse(raw, SAMPLE)
 
+    def test_climbing_plants(self):
+        wall = dict(at=[-3000, 1000, -2800, 5000], height=2200)
+        o = load(low_walls=[wall], plants=[dict(type='climber', at=[-2600, 3000]), dict(type='climber', at=[-3300, 3000], color='#e6762f', height=2000), dict(type='climber', at=[-1500, 5500])]).outside.data['plants']
+        self.assertEqual([(q.get('n'), q.get('gap'), q['color'], q['h']) for q in o], [([1, 0], 200, outside.BLOOM, 2600), ([-1, 0], 300, '#e6762f', 2000), (None, None, outside.BLOOM, 2600)])
+        with self.assertRaisesRegex(model.PlanError, 'color is for the flowers of a climber'): load(plants=[dict(type='palm', at=[-2600, 3000], color='#e6762f')])
+
     def test_the_editor_makes_the_same(self):
         """The editor's own script, which draws the 3D view and tours without Studio, against the build: roofs, pools, fence, ground and where one can walk."""
         gable = dict(type='gable', pitch=32, overhang=500, dormers=[dict(at=[6500, 8800], width=1800, height=1000)], windows=[dict(at=[10200, 5000])])
@@ -440,6 +446,7 @@ class Outside(unittest.TestCase):
         lagoon = outside_shapes.lagoon; made |= {'over water': lagoon(), 'over water, no steps': lagoon(steps=[], pools=[], drop=700), 'over water, a high deck': lagoon(areas=[dict(type='decking', at=[-3000, 7000, 11000, 13000], level=300), dict(type='paving', at=[-3000, 14000, 2000, 18000])], steps=[], low_walls=[dict(at=[-3000, 12700, 1500, 13000])]),
                  'over water, no decks': lagoon(areas=[], steps=[], lights=[])}
         made |= {f'the sea {side}': outside_shapes.shore(side) for side in outside.SIDES} | {'the roof under a deck': outside_shapes.tucked(), 'the same at both ends': outside_shapes.tucked(overhang_ends=1500)}
+        made['climbers'] = sample(low_walls=[dict(at=[-3000, 1000, -2800, 5000], height=2200)], plants=[dict(type='climber', at=[-2600, 3000]), dict(type='climber', at=[-3300, 3000], color='#e6762f', height=2000), dict(type='climber', at=[-200, 3000]), dict(type='climber', at=[-1500, 5500])])
         built = [model.parse(raw, SAMPLE) for raw in made.values()]
         got = outside_shapes.javascript([[raw['outside'], *outside_shapes.given(m)] for raw, m in zip(made.values(), built)])
         for name, m, mine in zip(made, built, got, strict=True):

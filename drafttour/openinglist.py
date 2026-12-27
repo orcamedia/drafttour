@@ -9,7 +9,7 @@ import math
 from matplotlib.patches import Polygon as Patch, Rectangle
 from shapely.geometry import LineString, Point, Polygon, box
 
-from . import arches, photofinish, roomnames, schedule
+from . import arches, doors, photofinish, roomnames, schedule
 from .model import ft_in, shape_of
 from .schedule import BAND, IMP, INK, MUTED, RULE, plain
 
@@ -52,7 +52,8 @@ def outdoors(m, name):
 
 def made(d):
     """What a door is made of, when the plan says so."""
-    return photofinish.KINDS[d.finish]['name'] + (f', {d.color}' if d.color else '') if d.finish else f'Painted {d.color}' if d.color else ''
+    said = photofinish.KINDS[d.finish]['name'] + (f', {d.color}' if d.color else '') if d.finish else f'Painted {d.color}' if d.color else ''
+    carved = doors.RELIEFS[d.relief] if getattr(d, 'relief', None) else ''; return f'{said}. {carved}' if said and carved else said or carved
 
 
 def door(m, mark, d):

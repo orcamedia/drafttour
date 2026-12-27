@@ -25,7 +25,7 @@ from shapely.ops import unary_union
 import yaml
 
 import outside_shapes
-from drafttour import brand, cad, collection, curtains, editor, glb, ids, lifts, model, models, packet, packs, places, pools, roomnames, salesplan, schedule, stairs, studio, team, web, workspace
+from drafttour import brand, cad, collection, curtains, editor, glb, ids, lifts, model, models, outside, packet, packs, places, pools, roomnames, salesplan, schedule, stairs, studio, team, web, workspace
 from test_collection import apart, crate
 from test_ids import named
 
@@ -452,7 +452,12 @@ class EditorBrowser(unittest.TestCase):
             self.assertTrue(page.is_disabled('#ouSave'))
             page.fill('#ouHigh', '5000'); page.press('#ouHigh', 'Tab')
             page.select_option('#ouFence', 'timber'); page.click('#ouDraw-gate'); tap(-6000, 3000)
-            page.click('#ouDraw-plant'); tap(2000, 2000)                 # in the building
+            page.click('#ouDraw-plant'); page.select_option('#ouNew', 'climber'); tap(-300, 3000)      # against the wall
+            self.assertEqual((page.is_visible('#ouBloom'), page.input_value('#ouBloom')), (True, outside.BLOOM))
+            page.locator('#ouBloom').evaluate("el=>{el.value='#e6762f';el.dispatchEvent(new Event('change',{bubbles:true}))}")
+            expect(page.locator('#ouWrong')).to_have_text(''); page.select_option('#ouType', 'palm'); self.assertFalse(page.is_visible('#ouBloom'))
+            for _ in range(3): page.click('#ouUndo')
+            page.click('#ouDraw-plant'); page.select_option('#ouNew', 'palm'); tap(2000, 2000)                 # in the building
             expect(page.locator('#ouWrong')).to_contain_text('stands in the building')
             page.click('#ouUndo'); expect(page.locator('#ouWrong')).to_have_text('')
             page.click('#ouDraw-light'); page.select_option('#ouNew', 'spot'); expect(page.locator('#ouPrompt')).to_contain_text('beside the plant'); tap(-2500, 1500)
@@ -6151,11 +6156,15 @@ class EditorBrowser(unittest.TestCase):
             page.click('#doorTintOff'); page.select_option('#doorGlass', 'wood')
             self.assertEqual(page.evaluate(look)[2], [None, None, False])     # a pair of wood
             page.locator('#doorTint').evaluate("el=>{el.value='#59645d';el.dispatchEvent(new Event('change',{bubbles:true}))}")
-            page.select_option('#doorGlass', 'clear')
-            self.assertEqual(page.evaluate('[plan.doors[2].color,!!$("doorTint")]'), [None, False])
+            page.select_option('#doorRelief', 'arch')
+            self.assertEqual(page.evaluate('[plan.doors[2].relief,sceneObjects(true).doors[2].relief]'), ['arch', 'arch'])
+            page.select_option('#doorRelief', ''); self.assertEqual(page.evaluate('"relief" in plan.doors[2]'), False)
+            page.select_option('#doorRelief', 'panels')
+            page.select_option('#doorGlass', 'clear')         # glass is not carved
+            self.assertEqual(page.evaluate('[plan.doors[2].color,!!$("doorTint"),plan.doors[2].relief,!!$("doorRelief")]'), [None, False, None, False])
             page.select_option('#doorGlass', 'green_marble'); page.select_option('#opens', 'panel')      # panels are of glass
             self.assertEqual(page.evaluate(look)[2], [None, None, None])
-            page.evaluate("for(let i=0;i<8;i++) $('undo').click()")
+            page.evaluate("for(let i=0;i<11;i++) $('undo').click()")
             self.assertEqual(page.evaluate(look)[:3], [[None, None, None]] * 3)
             # with one door chosen: the usual height of the doors on its floor, and whether they start open
             chose('doors-2')

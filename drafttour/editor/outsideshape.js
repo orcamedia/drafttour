@@ -218,6 +218,17 @@ function poolShape(p){                                              // the basin
   return {water,rim,data:{water:regionRound(water),plane:[+h.toFixed(2),+x.toFixed(7),+d.toFixed(7)],depth:[shallow,depth],color:p.color||'#4fb6c9',...(p.light&&{lit:true}),edge:wide||disc?regionRound(cutRegion(disc?joinRegions([rim,disc]):rim,[water,...(over||[])])):[],...(over&&{fall:POOL_FALL,over:over.map(regionRound)}),
     ...(treads.length&&{treads:treads.map(t=>({z:tenth(t.z),polys:regionRound(t.shape)}))}),...(ladder&&{ladder})}};
 }
+// The wall that a climber grows on: the way from it to the plant, and how far that is, as climbs() in outside.py. walls: rings
+function climbsOn([x,y],walls){
+  let best=null;
+  for(const r of walls) r.forEach(([a,b],i)=>{
+    const [c,d]=r[(i+1)%r.length], l=Math.hypot(c-a,d-b);if(l<1) return;
+    const u=(c-a)/l, v=(d-b)/l, t=(x-a)*u+(y-b)*v, off=(y-b)*u-(x-a)*v;
+    if(t<0||t>l||Math.abs(off)>DATA.outsideRules.climb||best&&Math.abs(off)>=Math.abs(best[2])-.01) return;
+    const s=off>.5||off>-.5&&!regionHas([[r]],a+u*t-v*2,b+v*t+u*2)?1:-1;best=[-v*s,u*s,Math.abs(off)];
+  });
+  return best&&{n:best.slice(0,2).map(k=>+k.toFixed(4)+0),gap:tenth(best[2])};
+}
 // The beach along one side of the plot, as shore() in outside.py. fall: how far a point lies under the ground of the garden, as a height
 function shoreOf(o,plot){
   const q=o.shore;if(!q||o.ground==='water') return null;
@@ -268,7 +279,7 @@ function outsideShapes(o,floors,ground){
     if(parts.some(p=>p.level)) Object.assign(fence,{paths:parts.map(p=>p.path),ups:parts.map(p=>p.level)}); // it stands on the ground that is there
     for(const p of kept) p.slice(1).forEach((b,i)=>{const a=p[i], l=Math.hypot(b[0]-a[0],b[1]-a[1]), n=[-(b[1]-a[1])/l*(thick/2+10),(b[0]-a[0])/l*(thick/2+10)];stuck.push({ring:[[a[0]+n[0],a[1]+n[1]],[b[0]+n[0],b[1]+n[1]],[b[0]-n[0],b[1]-n[1]],[a[0]-n[0],a[1]-n[1]]]});});
   }
-  const plants=(o.plants||[]).map(q=>{const [,usual,r]=rules.plants[q.type], h=q.height??usual;stuck.push({spot:q.at,r:r*(q.type==='shrub'?h/usual:1)});return {type:q.type,x:q.at[0],d:q.at[1],h,...up(q.at)};});
+  const plants=(o.plants||[]).map(q=>{const [,usual,r]=rules.plants[q.type], h=q.height??usual;stuck.push({spot:q.at,r:r*(q.type==='shrub'?h/usual:1)});return {type:q.type,x:q.at[0],d:q.at[1],h,...up(q.at),...(q.type==='climber'&&{color:q.color||rules.bloom,...climbsOn(q.at,[building,...lows.map(k=>k.shape)].flat(2))})};});
   const lights=(o.lights||[]).map(q=>{const [,usual,r]=rules.lights[q.type];stuck.push({spot:q.at,r});return {type:q.type,x:q.at[0],d:q.at[1],h:q.height??usual,...up(q.at)};});
 
   const steps=flights.flatMap(q=>q.treads.map(t=>({polys:[[t.ring]],height:t.height,garden:true,...(q.color&&{color:q.color})})));

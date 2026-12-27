@@ -38,6 +38,14 @@ class Folding(unittest.TestCase):
         m = load(plan(dict(at=[3900, 3200, 4100, 5000], swing='right', double=True, fold=True)))
         self.assertEqual(len(m.doors[0].leaves), 4)
 
+    def test_carved_leaves(self):
+        door = dict(at=[3900, 3600, 4100, 4500], swing='right', hinge='top')
+        for relief in doors.RELIEFS:
+            m = load(plan({**door, 'relief': relief})); self.assertEqual(web.data(m, m.floors)['doors'][0]['relief'], relief)
+        self.assertNotIn('relief', web.data(m := load(plan(door)), m.floors)['doors'][0])
+        for wrong, words in ((dict(relief='waves'), 'relief must be'), (dict(relief=['arch']), 'relief must be'), (dict(relief='arch', fold=True), 'solid leaf'), (dict(relief='arch', glass=True), 'solid leaf'), (dict(relief='arch', slide='panel'), 'solid leaf')):
+            with self.subTest(wrong=wrong), self.assertRaisesRegex(model.PlanError, words): load(plan({**door, **wrong}))
+
     def test_fold_and_slide_cannot_be_combined(self):
         with self.assertRaisesRegex(model.PlanError, 'slide and fold'):
             load(plan(dict(at=[3900, 3600, 4100, 4500], swing='right', hinge='top', fold=True, slide='wall')))
