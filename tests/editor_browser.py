@@ -2401,6 +2401,21 @@ class EditorBrowser(unittest.TestCase):
             expect(card('crate')).to_contain_text('600 × 400 mm')
             self.assertIn('map', models.read(shelf.library / 'models/crate.glb')['prims'][0])
 
+            # a stool in millimetres may be 600 mm or 6 m: asked, and the list and the piece to place follow the answer, either way
+            page.set_input_files('#modelFiles', chosen({'stool.obj': crate(1000)['crate.obj']}))
+            ask = page.locator('#modelStatus .unitQuestion')
+            expect(ask).to_contain_text('How long is the longest side of Stool?')
+            expect(card('stool')).to_have_attribute('aria-pressed', 'true')
+            expect(ask.get_by_role('button', name='600 mm (millimetres)')).to_have_attribute('aria-pressed', 'true')
+            for button, size, width in (('6000 mm (centimetres)', '6000 × 4000 mm', 6000), ('600 mm (millimetres)', '600 × 400 mm', 600)):
+                ask.get_by_role('button', name=button).click()
+                expect(ask.get_by_role('button', name=button)).to_have_attribute('aria-pressed', 'true')
+                expect(ask).to_contain_text('Saved.')
+                expect(card('stool')).to_contain_text(size)
+                expect(page.locator('#studioWidth')).to_have_value(str(width))
+                self.assertEqual(page.evaluate("Math.round(library['models/stool.glb'].size[0])"), width)
+                self.assertEqual(round(collection.catalog(shelf.library)['stool']['size'][0]), width)
+
             # only pictures: nothing to add
             page.set_input_files('#modelFiles', chosen({'Crate Wood.png': crate()['Crate Wood.png']}))
             expect(page.locator('#modelStatus')).to_have_text('Choose a model: a GLB, glTF, FBX, OBJ, STL, PLY or USD file, together with the pictures it uses.')
@@ -2601,6 +2616,12 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#said')).to_contain_text('broken.glb: this is not a glTF 2 binary file')
             expect(page.locator('#said')).to_contain_text('Villa.skp: Export it as GLB, glTF, FBX or OBJ first.')
             expect(page.locator('#said')).to_contain_text('Crate: read as centimetres.')
+            ask = page.locator('#said .unitQuestion')                                  # 60 may also be inches
+            for button, width in (('1524 mm (inches)', 1524), ('600 mm (centimetres)', 600)):
+                ask.get_by_role('button', name=button).click()
+                expect(ask.get_by_role('button', name=button)).to_have_attribute('aria-pressed', 'true')
+                expect(card('crate')).to_contain_text(str(width))
+                self.assertEqual(round(listed('crate')['size'][0]), width)
             expect(page.locator('#count')).to_have_text('3 models')
             adds = {job['name']: sorted(f['name'] for f in job['files']) for job in sent if job['do'] == 'add'}
             self.assertEqual(adds['cactus.gltf'], sorted(n for n in apart(cactus, 'cactus') if n != 'cactus.gltf'))    # each model goes with its own files only
@@ -2678,6 +2699,11 @@ class EditorBrowser(unittest.TestCase):
             before = (shelf.library / 'pictures/reading_pouf.webp').read_bytes()
             page.set_input_files('#other', [dict(name='a.glb', mimeType='model/gltf-binary', buffer=pouf), dict(name='b.glb', mimeType='model/gltf-binary', buffer=cactus)])
             expect(page.locator('#note')).to_have_text('Choose one model, together with the pictures it uses.')
+            page.set_input_files('#other', [dict(name='stool.obj', mimeType='text/plain', buffer=crate(1000)['crate.obj'])])
+            ask = page.locator('#note .unitQuestion')                                  # a file without units is asked about here too
+            ask.get_by_role('button', name='6000 mm (centimetres)').click()
+            expect(ask).to_contain_text('Saved.')
+            expect(page.locator('#width')).to_have_value('6000')
             page.set_input_files('#other', [dict(name='better pouf.glb', mimeType='model/gltf-binary', buffer=cactus)])
             expect(page.locator('#note')).to_contain_text('Replaced. It is now 394 wide')
             expect(page.locator('#note')).to_contain_text('1 project keeps the version saved before')

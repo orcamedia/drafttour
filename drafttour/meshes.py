@@ -498,8 +498,8 @@ def glb(mesh, files, most, pixels):
     lo, hi = (f(mesh.points[mesh.at].reshape(-1, 3), axis=0) for f in (np.min, np.max))
     longest = float((hi - lo).max())
     if not longest > 0: raise MeshError('it has no size')
-    # 10 m is longer than nearly anything that stands in a room
-    k, unit = (1, '') if longest <= 10 else (.01, 'centimetres') if longest <= 1000 else (.001, 'millimetres')
+    # 10 m is longer than nearly anything that stands in a room, and 300 is far more often a chair in mm than a wall in cm
+    k, unit = (1, '') if longest <= 10 else (.01, 'centimetres') if longest <= 300 else (.001, 'millimetres')
     notes, had, missing = [f'read as {unit}'] if unit else [], len(mesh.at), list(mesh.missing)
     if had > most:
         mesh = lighter(mesh, int(most * .97))

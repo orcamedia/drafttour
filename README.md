@@ -1471,8 +1471,9 @@ to remove it.
 | SketchUp, 3ds Max, Collada, `.blend` and others | Export the model as one of the formats above first |
 
 - **Size.** OBJ, STL and PLY files do not say which units they were drawn in. Studio reads them as metres, centimetres or
-  millimetres, whichever gives a size that fits into a building, and tells you which. If a model still comes out too large
-  or too small, choose it and type its real **Width**. The whole model changes size with it. The project you have open
+  millimetres, whichever gives a size that fits into a building, and tells you which. When another unit would fit as well,
+  it asks how long the longest side is, for example 600 mm or 6000 mm, and you click the right one. If a model still comes
+  out too large or too small, choose it and type its real **Width**. The whole model changes size with it. The project you have open
   follows. Other projects that saved the model before keep the size they have, until you update them on the Library screen.
 - **Heavy models.** A converted model with more than 200,000 triangles is made lighter on the way in, and Studio says so.
   Pictures larger than 2048 pixels are made smaller.

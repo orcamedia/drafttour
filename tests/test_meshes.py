@@ -75,7 +75,7 @@ class MeshTest(unittest.TestCase):
             self.assertAlmostEqual(self.area(shape), 2 * (.6 * .45 + .6 * .4 + .45 * .4), places=3)
 
     def test_units(self):
-        for unit, size, says in ((1, 600, []), (100, 600, ['read as centimetres']), (3000, 1800, ['read as millimetres'])):
+        for unit, size, says in ((1, 600, []), (100, 600, ['read as centimetres']), (1000, 600, ['read as millimetres']), (3000, 1800, ['read as millimetres'])):
             shape = self.take('box.obj', obj(corners=np.array(BOX) * unit))
             self.assertEqual((shape['size'][0], self.notes), (size, says))
 

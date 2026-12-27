@@ -163,11 +163,11 @@ def stock(library, job, project=None):
         files = lambda: {str(f['name']): base64.b64decode(f['data'], validate=True) for f in job.get('files') or []}    # what the model names, such as its pictures
         if job['do'] == 'add':
             key, entry, notes = collection.add(library, str(job['name']), base64.b64decode(job['data'], validate=True), files())
-            return dict(id=key, entry=entry, notes=notes)
+            return dict(id=key, entry=entry, notes=notes, units=collection.units(entry, notes))
         key = str(job['id'])
         if job['do'] == 'replace':                         # another file for the same model
             entry, notes = collection.replace(library, key, str(job['name']), base64.b64decode(job['data'], validate=True), files())
-            return dict(entry=entry, notes=notes)
+            return dict(entry=entry, notes=notes, units=collection.units(entry, notes))
         if job['do'] == 'picture':
             collection.picture(library, key, base64.b64decode(job['data'], validate=True))
         elif job['do'] == 'edit':

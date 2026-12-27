@@ -29,6 +29,7 @@ from urllib.parse import unquote
 
 from . import meshes, models, workspace
 
+UNITS = dict(millimetres=1, centimetres=10, inches=25.4)     # in mm. What is drawn in metres is recognised by its size
 MOST = 24 * 1024 * 1024                                    # bytes of one model, as for a model imported into a single plan
 PLAIN = '.glb', '.gltf'                                    # read without help
 CONVERTED = '.fbx', '.usd', '.usda', '.usdc', '.usdz'      # through Blender
@@ -179,6 +180,16 @@ def convert(name, content, files, most=models.MOST):
         if missing:
             notes.append(f'without {", ".join(missing[:4])}{" and more" * (len(missing) > 4)}: choose the pictures together with the model')
         return out.read_bytes(), notes
+
+
+def units(entry, notes):
+    """The units that a model without any may have been drawn in, when more than one gives a size from 10 cm to 10 m:
+    [{unit, longest and width in mm, now}]. now: how it was read. Empty when there is nothing to ask."""
+    now = next((unit for unit in UNITS if f'read as {unit}' in notes), None)
+    if not now: return []
+    ways = [(unit, k / UNITS[now]) for unit, k in UNITS.items()]
+    ways = [dict(unit=unit, longest=max(entry['size']) * k, width=entry['size'][0] * k, now=unit == now) for unit, k in ways if 100 <= max(entry['size']) * k <= 10000 or unit == now]
+    return ways if len(ways) > 1 and min(way['width'] for way in ways) >= 1 else []
 
 
 def catalog(folder):
