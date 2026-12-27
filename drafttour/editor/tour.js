@@ -17,9 +17,9 @@ function tourFloor(){
     const [a,b,c,d]=bounds(roomRings(r).flat());
     const size=r.size?.map(v=>[Number(String(v).replace(/^~/,'')),!String(v).startsWith('~')]);
     return {name:r.name,rects:r.rects,poly:r.shape||curvesHere(r)&&r.rects.length===1?roomRings(r)[0]:undefined,short:r.short,pin,spot,area:areaOf(r),size,
-      box:[c-a,d-b],look:tourLook(r,spot),tile:roomTiled(r),bright:r.brightness,...(floorFinish(r)?{finish:floorFinish(r)}:{})};
+      box:[c-a,d-b],look:tourLook(r,spot),tile:roomTiled(r),bright:r.brightness,...(floorFinish(r)?{finish:floorFinish(r)}:{}),...((floorFinish(r)||roomTiled(r))&&laidOf(r)?{laid:laidOf(r)}:{})};
   });
-  const {items:here,windows,doors}=sceneObjects(true), items=inTheGarden(here);
+  const {items:here,windows,doors}=sceneObjects(true), items=inTheGarden(here), stands=levelScene(items,doors);
   const used=records().filter(o=>o.key==='items');
   items.forEach((item,i)=>{
     if(item.parametric){
@@ -66,9 +66,9 @@ function tourFloor(){
     return [...line,o.mm+dimensionMark(o),Math.floor(inches/120)+"' "+(inches%120/10)+'"',o.tour_only?1:0];
   });
   const extent=bounds([...M.outline,...dims.flatMap(d=>[d.slice(0,2),d.slice(2,4)])]);
-  const wallFinishes=wallFinishData(), railings=railingData(), curtains=curtainData();
+  const wallFinishes=wallFinishData(), railings=levelRails(railingData()), curtains=curtainData();
   const ends=M.under&&joinRegions([...bands[1].polys,...floorColumns().map(([x,y,w,l])=>[[[x-w/2,y-l/2],[x+w/2,y-l/2],[x+w/2,y+l/2],[x-w/2,y+l/2]]])].map(([r])=>[[leftTurning(r)]]));
-  return {...M,...(ends&&{wallTops:wallEnds(ends,M.under,M.ceil).map(k=>({polys:regionRound(k.polys),plane:k.plane}))}),...openSides(),columns:floorColumns(),hoods:floorSurrounds(),wallFinishes:wallFinishes.length?wallFinishes:undefined,railings:railings.length?railings:undefined,curtains:curtains.length?curtains:undefined,palette:all.palette||{},sun:all.sun||defaultSun,finishes:plan.finishes||{},y:M.y??0,extent,rooms,items,doors,windows,dims,plan:walls,bands,fullWalls,lowWalls,
+  return {...M,...(ends&&{wallTops:wallEnds(ends,M.under,M.ceil).map(k=>({polys:regionRound(k.polys),plane:k.plane}))}),...openSides(),...stands,columns:floorColumns(),hoods:floorSurrounds(),wallFinishes:wallFinishes.length?wallFinishes:undefined,railings:railings.length?railings:undefined,curtains:curtains.length?curtains:undefined,palette:all.palette||{},sun:all.sun||defaultSun,finishes:plan.finishes||{},y:M.y??0,extent,rooms,items,doors,windows,dims,plan:walls,bands,fullWalls,lowWalls,
     fittings:hangFittings(),lifts:liftData(),solid:boxWalls(),curves:curveData(plan),leans:openWalls([]).parts.map(p=>posedBox(p.pose,p.box)),grid:{nx,ny,cell:100,runs}};
 }
 

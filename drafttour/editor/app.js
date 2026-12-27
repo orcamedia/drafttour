@@ -530,7 +530,7 @@ function section(now,before,text){ // the settings of a plan or of one floor, re
     const names=now.rooms.map(r=>String(r.name)), kept=now.wall_finishes.filter(f=>names.includes(String(f.room)));
     if(kept.length!==now.wall_finishes.length) now={...now,wall_finishes:kept};
   }
-  for(const key of [...Object.keys(types),'outline','rooms','dimensions','columns','hoods','cladding','labels','stairs','lifts','services','fittings','context','start','wall_finishes','railings']){
+  for(const key of [...Object.keys(types),'outline','rooms','dimensions','columns','hoods','cladding','labels','stairs','lifts','services','fittings','context','start','wall_finishes','railings','levels','level_steps']){
     if(now[key]===undefined){if(before[key]!==undefined) delete parts[key];continue;} // the last one was deleted
     if(JSON.stringify(now[key])===JSON.stringify(before[key])) continue;
     const rows=Array.isArray(now[key])&&key!=='outline'?now[key].map(o=>'  - '+JSON.stringify(o)):null;
@@ -658,7 +658,8 @@ function sceneObjects(live){
 function makeModel(live=walking,only=null,shut=false){ // only: these items and no others. shut: with every door closed, for a drawing
   const T=THREE, scene=new T.Scene();
   const {items:every,windows,doors}=sceneObjects(live), items=inTheGarden(only?every.filter((_,i)=>only.has(i)):every), wallFinishes=wallFinishData(live?Infinity:1050);       // the cutaway stops at its low walls
-  const building=buildScene(T,{...M,...openSides(),wallFinishes,curves:curveData(plan),railings:railingData(),curtains:live?curtainsHung():[],palette:all.palette||{},items:ownItems(items,doors,M.doorH,all.palette),plan:[],fullWalls:[],lowWalls:[],doors:shut?doors.map(shutDoor):doors,windows,solid:boxWalls(),lifts:live?liftData():[],
+  const stands=levelScene(items,doors);
+  const building=buildScene(T,{...M,...openSides(),...stands,wallFinishes,curves:curveData(plan),railings:levelRails(railingData()),curtains:live?curtainsHung():[],palette:all.palette||{},items:ownItems(items,doors,M.doorH,all.palette),plan:[],fullWalls:[],lowWalls:[],doors:shut?doors.map(shutDoor):doors,windows,solid:boxWalls(),lifts:live?liftData():[],
     rises:live?[...(M.rises||[]),...openShafts()]:[],open:[],fittings:hangFittings(),columns:floorColumns(),hoods:live?floorSurrounds():[],slab:null});
   const mats=new Map();
   function mesh(geo,mat,cloth=building.MATS[mat]?.cloth){
@@ -707,10 +708,11 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
     if(plane){for(let i=0;i<p.count;i++) p.setY(i,plane[0]/1000+plane[1]*p.getX(i)+plane[2]*p.getZ(i));g.computeVertexNormals();}
     mesh(g,mat);
   };
-  for(const part of M.floor) sheet(part,0,'floor');
+  for(const part of stands.floor||M.floor) sheet(part,0,'floor');
+  for(const {h,polys} of [...(stands.floorLevels||[]),...(stands.treads||[])]) for(const part of polys) sheet(part,h/1000,'floor');
   plan.rooms.forEach((room,i)=>{
     const own=floorFinish(room);
-    if(own||live&&!plan.finishes?.floor&&roomTiled(room)) for(const ring of roomRings(room)) sheet([ring],own?2e-3+i*2e-4:2e-3,own?'rf'+i:'tile');
+    if(own||live&&!plan.finishes?.floor&&roomTiled(room)) for(const {h,polys} of laidOf(room)||[{h:0,polys:roomRings(room).map(ring=>[ring])}]) for(const part of polys) sheet(part,h/1000+(own?2e-3+i*2e-4:2e-3),own?'rf'+i:'tile');
   });
   if(live){
     for(const part of M.roof) sheet(part,M.ceil/1000,'ceil');

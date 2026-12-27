@@ -811,7 +811,9 @@ def read(o, m):
 
     # a step in front of an outer door when the ground lies lower than one can step
     steps = [dict(polys=rings(g), height=h, garden=True, **({'color': q['color']} if q['color'] else {})) for q in flights for h, g in q['treads']]
-    for k in ground.doors if drop > 200 else []:
+    for k in ground.doors:
+        sill = drop + k.base                               # a door of a room that lies higher or lower stands so too
+        if sill <= 200: continue
         place_ = k.pose.poly(k.at) if k.pose else box(*k.at)
         x, y = place_.centroid.coords[0]
         if building.exterior.distance(Point(x, y)) > 400: continue
@@ -819,10 +821,10 @@ def read(o, m):
         wide = (k.at[3] - k.at[1] if k.v else k.at[2] - k.at[0]) + 200
         t = math.radians(turn); there = next((p for s in (1, -1) if not building.contains(Point(p := (x - s * math.sin(t) * 500, y + s * math.cos(t) * 500)))), (x, y))
         if stairs.contains(Point(there)) or not dry(*there): continue           # steps of its own lead up to this door
-        up = min(drop, levels.over(raised_, *there)); n = math.ceil((drop - up) / 200) - 1
+        up = min(sill, levels.over(raised_, *there)); n = math.ceil((sill - up) / 200) - 1
         for i in range(n):
             tread = rotate(box(x - wide / 2, y - 400 - 300 * (n - i), x + wide / 2, y + 400 + 300 * (n - i)), turn, (x, y)).difference(building)
-            steps += [dict(polys=rings(tread), height=round(up + (drop - up) * (n - i) / (n + 1), 1))] if tread.area > 1e4 else []
+            steps += [dict(polys=rings(tread), height=round(up + (sill - up) * (n - i) / (n + 1), 1))] if tread.area > 1e4 else []
 
     # nobody can climb a wall that holds raised ground, or the side of a flight of steps
     stuck += [q['shape'] for q in low_walls]

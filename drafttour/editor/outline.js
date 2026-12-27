@@ -417,6 +417,7 @@ function movedPlan(level,dx,dy){
   each('wall_finishes',o=>o.line?{...o,line:slide(o.line,dx,dy)}:o);
   each('partitions',o=>partitionWith(o,...[o.line.slice(0,2),o.line.slice(2)].map(by),gapsOf(o)));
   each('cladding',points=>keepWallId(points,points.map(by)));
+  for(const key of ['levels','level_steps']) each(key,o=>({...o,...(o.at?{at:at(o.at)}:{}),...(o.shape?{shape:o.shape.map(by)}:{})}));
   each('railings',o=>({...o,...(o.line?{line:slide(o.line,dx,dy)}:{}),...(o.path?{path:o.path.map(by)}:{})}));
   each('rooms',r=>({...r,...(r.rects?{rects:r.rects.map(at)}:{}),...(r.shape?{shape:r.shape.map(by)}:{}),...(r.ceiling?.over?{ceiling:{...r.ceiling,over:at(r.ceiling.over)}}:{}),...Object.fromEntries(['pin','stand','look'].filter(k=>r[k]).map(k=>[k,by(r[k])])),...movedCamera(r,by)}));
   each('dimensions',o=>{
