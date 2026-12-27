@@ -226,7 +226,7 @@ class Studio:
         seen = workspace.version(plan)                     # before reading, so that a later change is noticed
         m = self.draft or model.load(plan, self.project)
         info = dict(assistant=bool(self.assistant), token=self.token, repo=self.repo, save=True, version=seen, folder=self.project.name, example=workspace.is_example(self.project), team=name, page=secrets.token_hex(8) if name else '',
-                    off=self.off, photo=render.engine_for() == render.PHOTO, job=self.job() if self.jobs.running() and self.jobs.of(self) else None, headset=self.headset.view(self), draft=bool(self.draft), drawing=self.drawing[0] if self.drawing else None)
+                    off=self.off, photo=render.engine_for() == render.PHOTO, slow=render.slow(), job=self.job() if self.jobs.running() and self.jobs.of(self) else None, headset=self.headset.view(self), draft=bool(self.draft), drawing=self.drawing[0] if self.drawing else None)
         if self.library:
             info['libraryFolder'] = short(self.library)
             info['libraryTakes'] = [kind[1:] for kind in collection.formats()]           # FBX and the like only with Blender
@@ -357,7 +357,7 @@ class Studio:
         """What is missing to make light, and what light the saved plan has."""
         m = model.load(self.project / 'plan.yaml', self.project)
         state = bake.light(m, self.project, False, 1)[0]
-        return dict(missing=bake.missing(), light='day' if bake.no_night(m, state) else 'ready' if state else 'old' if (self.project / 'light').is_dir() else 'none')
+        return dict(missing=bake.missing(), slow=bake.slow(), light='day' if bake.no_night(m, state) else 'ready' if state else 'old' if (self.project / 'light').is_dir() else 'none')
 
     def make_light(self, body):
         """Work out the realistic light of the saved plan."""
