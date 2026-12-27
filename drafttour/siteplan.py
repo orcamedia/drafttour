@@ -14,7 +14,7 @@ LAYERS = [('L-PLOT', 7, 50), ('L-GROUND', 8, 13), ('L-GROUND-FILL', 254, 0), ('L
           ('A-ROOF', 7, 35), ('A-ROOF-FILL', 255, 0), ('A-ROOF-LINE', 8, 18), ('A-WALL', 8, 13), ('A-DIM', 8, 13), ('A-TEXT', 7, 18), ('S-TITLE', 7, 35), ('S-VIEWPORT', 9, 0)]
 SCALES = [50, 75, 100, 125, 150, 200, 250, 300, 400, 500, 750, 1000]
 FILLED = {'paving', 'decking', 'concrete'}                 # hard ground is grey, what grows or lies loose is white
-SPREAD = dict(tree=.23, pine=.2, palm=.35, shrub=.5)       # how wide a plant is for its height, half of it
+SPREAD = dict(tree=.23, pine=.2, palm=.35, shrub=.5, climber=.16)       # how wide a plant is for its height, half of it
 
 
 def shape(polys):

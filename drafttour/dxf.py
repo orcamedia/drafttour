@@ -22,7 +22,7 @@ from PIL import Image, ImageDraw
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.ops import unary_union
 from shapely.strtree import STRtree
-from . import cabinets, dwg, dxf_stairs, showers
+from . import cabinets, dwg, dxf_stairs, showers, tubs
 from .model import ft_in
 from .models import LIBRARY
 from .symbols import SYMBOLS
@@ -1224,6 +1224,7 @@ def find_items(raw, outline, solid):
             look = look.lower() if look and look.lower() in LIBRARY else 'dining_chair' if kind == 'chair' else None
             items[-1].extra = (', seats: 0' if re.search(r'X\d+_0(_|\$|$)', k.name) and kind in ('table', 'bar') else '') + (f', model: {look}' if look else '') + (', flipped: true' if look and other else '')
             if kind == 'shower': items[-1].extra += showers.written(k.name.upper())
+            if kind in ('tub', 'basin'): items[-1].extra += tubs.written(k.name.upper())
             if re.search(r'_J[0-9A-F]{8}', k.name): items[-1].extra += cabinets.noted(k.note, {*LIBRARY, *cabinets.BOARDS})      # runs joined around a corner
             for key, word in (('UNITS', 'model'), ('ABOVE', 'above')):
                 row = re.search(rf'_{key}-([A-Z0-9_-]+?)(?=_ABOVE-|\$|$)', k.name)

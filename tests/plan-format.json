@@ -1,5 +1,5 @@
 {
- "schema": 25,
+ "schema": 26,
  "known": {
   "arches": [
    "corners",
@@ -117,6 +117,10 @@
    "side",
    "to"
   ],
+  "door reliefs": [
+   "arch",
+   "panels"
+  ],
   "fabrics": [
    "boucle",
    "green_marble",
@@ -196,6 +200,7 @@
    "shower",
    "sofa",
    "table",
+   "tub",
    "wall_light",
    "wc"
   ],
@@ -328,6 +333,7 @@
    "spot"
   ],
   "outside plants": [
+   "climber",
    "palm",
    "pine",
    "shrub",
@@ -459,6 +465,7 @@
    "outside",
    "panels",
    "passage",
+   "relief",
    "rise",
    "slide",
    "swing",
@@ -562,6 +569,7 @@
    "splashback",
    "switch",
    "tall_depth",
+   "tint",
    "tone",
    "top_panel",
    "type",
@@ -650,6 +658,7 @@
   ],
   "settings of outside plant": [
    "at",
+   "color",
    "height",
    "id",
    "name",
@@ -681,6 +690,7 @@
   "settings of outside pool_steps": [
    "along",
    "form",
+   "platform",
    "side",
    "width"
   ],
@@ -898,6 +908,11 @@
    "panel",
    "pocket",
    "wall"
+  ],
+  "tub metals": [
+   "black",
+   "brass",
+   "chrome"
   ],
   "wall finish corners": [
    "bottom_left",

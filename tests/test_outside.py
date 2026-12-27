@@ -422,6 +422,12 @@ class Outside(unittest.TestCase):
         raw = outside_shapes.tucked(); raw['floors'][1]['rooms'][0].pop('ceiling')
         with self.assertRaisesRegex(Exception, 'sky'): model.parse(raw, SAMPLE)
 
+    def test_climbing_plants(self):
+        wall = dict(at=[-3000, 1000, -2800, 5000], height=2200)
+        o = load(low_walls=[wall], plants=[dict(type='climber', at=[-2600, 3000]), dict(type='climber', at=[-3300, 3000], color='#e6762f', height=2000), dict(type='climber', at=[-1500, 5500])]).outside.data['plants']
+        self.assertEqual([(q.get('n'), q.get('gap'), q['color'], q['h']) for q in o], [([1, 0], 200, outside.BLOOM, 2600), ([-1, 0], 300, '#e6762f', 2000), (None, None, outside.BLOOM, 2600)])
+        with self.assertRaisesRegex(model.PlanError, 'color is for the flowers of a climber'): load(plants=[dict(type='palm', at=[-2600, 3000], color='#e6762f')])
+
     def test_the_editor_makes_the_same(self):
         """The editor's own script, which draws the 3D view and tours without Studio, against the build: roofs, pools, fence, ground and where one can walk."""
         gable = dict(type='gable', pitch=32, overhang=500, dormers=[dict(at=[6500, 8800], width=1800, height=1000)], windows=[dict(at=[10200, 5000])])
@@ -440,6 +446,7 @@ class Outside(unittest.TestCase):
         lagoon = outside_shapes.lagoon; made |= {'over water': lagoon(), 'over water, no steps': lagoon(steps=[], pools=[], drop=700), 'over water, a high deck': lagoon(areas=[dict(type='decking', at=[-3000, 7000, 11000, 13000], level=300), dict(type='paving', at=[-3000, 14000, 2000, 18000])], steps=[], low_walls=[dict(at=[-3000, 12700, 1500, 13000])]),
                  'over water, no decks': lagoon(areas=[], steps=[], lights=[])}
         made |= {f'the sea {side}': outside_shapes.shore(side) for side in outside.SIDES} | {'the roof under a deck': outside_shapes.tucked(), 'the same at both ends': outside_shapes.tucked(overhang_ends=1500)}
+        made['climbers'] = sample(low_walls=[dict(at=[-3000, 1000, -2800, 5000], height=2200)], plants=[dict(type='climber', at=[-2600, 3000]), dict(type='climber', at=[-3300, 3000], color='#e6762f', height=2000), dict(type='climber', at=[-200, 3000]), dict(type='climber', at=[-1500, 5500])])
         built = [model.parse(raw, SAMPLE) for raw in made.values()]
         got = outside_shapes.javascript([[raw['outside'], *outside_shapes.given(m)] for raw, m in zip(made.values(), built)])
         for name, m, mine in zip(made, built, got, strict=True):
@@ -454,6 +461,7 @@ class Outside(unittest.TestCase):
         entries = [dict(steps=dict(side=side, form=form, along=along)) for side in outside.SIDES for form in pools.ENTRIES for along in (0, 50, 80)] + [dict(steps=dict(side='left', width=1500, along=100), shelf='left'), dict(bench='right', steps=dict(side='left')),
                    dict(bench='all'), dict(shelf='up', steps=dict(side='up', form='curved')), dict(shelf='down', bench='up'), dict(steps=dict(side='up', form='ladder'), bench='up'), dict(shallow=0), dict(shallow=300, steps=dict(side='left')), dict(overflow='all', edge=500),
                    dict(shelf='left', shelf_width=3000, shelf_depth=900, steps=dict(side='left'), depth=1600), dict(shelf='up', shelf_width=1000, shelf_depth=850, steps=dict(side='up')), dict(shelf='left', shelf_width=2400, shelf_depth=200, steps=dict(side='left', form='square', along=0))]
+        made += [dict(at=[100, 200, 9100, 5200], form='rounded', overflow=over) for over in (['right'], ['down', 'left'], ['up', 'down'])] + [dict(at=[100, 200, 9100, 5200], steps=dict(side=side, form='curved', platform=True, along=30), depth=1400) for side in ('up', 'left', 'right', 'down')] + [dict(at=[100, 200, 9100, 5200], form='rounded', edge=0, steps=dict(side='left', form='curved', width=1600, platform=True))]
         made += [dict(at=[100, 200, 9100, 5200], overflow=over) for over in (['down'], ['down', 'right'], ['up', 'left', 'down'], ['left', 'right'])]
         made += [p | e for p in made for e in entries]
         rules = json.dumps(dict(forms=pools.FORMS)); part = lambda name: (ROOT / 'drafttour/editor' / name).read_text(encoding='utf-8')
@@ -498,6 +506,11 @@ class Outside(unittest.TestCase):
             m = model.parse(raw, SAMPLE); made = next(i for i in m.floors[0].items if i.type == 'table').opts['above_floor']
             if k == 'dry': dry = made
         self.assertEqual(dry - made, 200)
+        round_ = one(form='rounded', overflow=['right']); rim, channel = map(outside_shapes.shapes, round_['over']); bend = pools.bend(at)      # the pebbles go around the two corners of that side, and no further
+        self.assertAlmostEqual(channel.bounds[0], at[2] - bend, delta=1); self.assertAlmostEqual(channel.bounds[2], at[2] + 480, delta=1); self.assertEqual(len(getattr(channel, 'geoms', [channel])), 1); self.assertGreater(channel.area, 240 * (at[3] - at[1]))
+        flat = one(steps=dict(side='left', form='curved', width=1400, platform=True)); top = outside_shapes.shapes(flat['treads'][0]['polys']); self.assertEqual(flat['treads'][0]['z'], 0); self.assertAlmostEqual(top.area / (math.pi * 700**2 / 2), 1, delta=.01)
+        self.assertAlmostEqual(outside_shapes.shapes(flat['edge']).bounds[0], at[0] - 700, delta=1)      # the other half lies on the ground
+        for said, steps, more in (('platform is true or false', dict(side='left', platform=True), {}), ('platform is true or false', dict(side='left', form='curved', platform=1), {}), ('without a shelf', dict(side='left', form='curved', platform=True), dict(shelf='left'))): self.wrong(said, pools=[dict(at=at, steps=steps, **more)])
         self.wrong('go with shelf', pools=[dict(at=at, shelf_depth=300)]); self.wrong('single sides of a rectangle', pools=[dict(at=at, form='oval', overflow=['up'])]); self.wrong('overflow must be', pools=[dict(at=at, overflow='up')])
         self.wrong('Make the shelf longer', pools=[dict(at=at, shelf='left', shelf_width=700, shelf_depth=900, steps=dict(side='left'))])
         self.wrong('the steps need', pools=[dict(at=[8000, 12000, 9500, 15000], steps=dict(side='left'))])

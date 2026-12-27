@@ -207,6 +207,16 @@ Studio, select the basin to choose all of these.
       - {type: basin, at: [350, 150, 1450, 600], design: vanity}
       - {type: basin, at: [2300, 150, 2850, 600], mirror: arched}
 
+**A bathtub** is `type: tub`. It stands free, with a tap on the floor behind it, so `face` points away from the tap. It needs 1300 mm
+one way and 700 the other. `height` is 450 to 750 (580 without it) and `metal`, for the tap, is `chrome`, `black` or `brass`.
+
+`tint` makes a tub, or the bowls of a basin, of clear glass in that colour. A basin needs a bowl for it: 750 mm wide or more, or `design: vanity`.
+In Studio, choose the glass under **Tub made of** or **Bowl made of**.
+
+    items:
+      - {type: tub, at: [2000, 200, 3800, 1150], tint: "#b5651d", metal: brass}
+      - {type: basin, at: [350, 150, 1450, 600], design: vanity, tint: "#b5651d"}
+
 **A shower** is `type: shower`, with its back against the wall and `face` to where you step in. It has a level floor with a
 drain, a rain head, a hand shower and glass:
 
@@ -649,6 +659,9 @@ doors:
 `finish` is `oak_planks`, `walnut_veneer`, `white_marble`, `green_marble` or `terrazzo`. With both, `color` tints the finish. A pair of leaves, or a door in a glass partition, is then solid too, but sliding panels are always glass. The grain stands upright on
 the leaf and follows the frame. In Studio, select a door and choose **Made of** and **Colour**, or select several doors to change them together. The door and window schedule names it.
 
+A solid leaf that swings or slides along a wall can be carved on both faces: `relief: panels` is a low panel with a tall one over it, and with `relief: arch` the tall one is round at its top. In a door with an `arch`, the
+tall panel follows the arch. In Studio this is **Carved**.
+
 In Studio, select a window and tick **Glass from floor to ceiling**, or a door and tick **Two leaves**. Hold Shift and select several windows, or several doors, to give them a height or a tick together: a field is empty where they differ. With one door selected, **All doors** at the end of the panel has the **Usual height** of the doors on that floor and **Start open in the tour**.
 
 With `double: true` two doors slide apart. The drawing has an arrow in the direction they open. The build warns when a wall is too short or furniture stands in the way. `projects/reef-house` has all three.
@@ -805,11 +818,12 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
   starts level with the edge, and the water lies over it a little further on.
 - `steps: {side: left}` lead into a pool from that side, over its whole length or as wide as you say with `width`. They are 300 mm deep and at most 250 mm high,
   and their number follows from the depth. `form: curved` makes them half round, and with `along: 0` or `100` a quarter round in a corner: `along` is where on
-  that side they are, in percent from the left or the top. `form: square` makes them square, around a corner or into the pool. `form: ladder` is a steel ladder, for a deep pool or a short one. The build says so when steps do not fit.
+  that side they are, in percent from the left or the top. `platform: true` puts a round platform at the
+  top of half round steps, level with the edge: half of it stands in the pool, and `width` is then its width. `form: square` makes them square, around a corner or into the pool. `form: ladder` is a steel ladder, for a deep pool or a short one. The build says so when steps do not fit.
 - `bench: right` is a seat along that side, 450 mm wide and as far under the edge. `bench: all` goes all around, as in a spa. `shelf: left` is a sun shelf of 1800 mm,
   250 mm under the edge. Steps on the same side start at its end. With `shelf_width` and `shelf_depth` it is a pool with two depths: `shelf: left,
   shelf_width: 4000, shelf_depth: 900` is a shallow part of 4 m. When it lies more than 400 mm under the edge, the steps on its side lead down onto it.
-- `overflow: [down, right]` lets the water of a rectangle run over those sides, for an infinity pool: it stands almost as high as the edge there, and runs over a
+- `overflow: [down, right]` lets the water of a rectangle, also one with `rounded` corners, run over those sides, for an infinity pool: it stands almost as high as the edge there, and runs over a
   dark tiled rim into a channel with pebbles. `overflow: all` does so all around, for every form. The `edge` is then 600 mm wide unless you say otherwise.
 - Furniture in a pool stands on what is under the water there. So a lounger on a sun shelf stands in the shallow water.
 - A pool with `floor: 2` stands on that floor instead of in the ground, for a roof terrace. With its edge it has to lie in one room or on
@@ -824,7 +838,8 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
   that of the water. On the other sides a strip of beach goes on beside the plot, with green land behind it. Visitors can walk down to the water. The plot has to be a box, and the building,
   pools, areas, steps and low walls have to stay on the level part. Plants, lights and furniture can stand on the slope. A fence ends where the beach begins to fall.
 - `fence` is `timber`, a `wall`, `bars` or a `hedge` along the edge of the plot, with `gates` where you say.
-- `plants` are a `tree`, `pine`, `palm` or `shrub`, each with its own `height` if you like.
+- `plants` are a `tree`, `pine`, `palm`, `shrub` or `climber`, each with its own `height` if you like. A `climber` grows up the wall of the building or the low wall
+  within 600 mm of it, about as wide as it is high, with flowers in the `color` you say, such as a bougainvillea.
 - `planting: realistic` gives the plants, the flowerbeds and a hedge real leaves, bark and flowers in the tour and in the
   editor, and in the rendered pictures and the 3D file. Without it they are drawn simply, which is lighter: realistic plants
   add about 0.4 MB to a tour that has any. A garden that you start in the editor has realistic plants. Choose **Simple** under **Plants and
@@ -1155,7 +1170,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 

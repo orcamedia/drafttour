@@ -20,8 +20,8 @@ from .ceilings import flat, under
 KEYS = dict(
     outside='name roof walls plot ground ground_color water_below water_depth shore drop areas steps low_walls pools fence plants planting lights',
     roof='type cover eaves pitch overhang overhang_ends floor thickness ridge rise parapet color underside dormers windows', dormer='at width height type id', skylight='at width length id',
-    area='type at shape name color level wall_color plant spacing id', steps='at up form color id', low_wall='at shape height color id', pool='at shape form waist corner depth shallow deep steps bench shelf shelf_width shelf_depth overflow edge name color wall_color floor light id', pool_steps='side form along width',
-    fence='type height color gates plant spacing', gate='at width id', plant='type at height name id', light='type at height id', walls='kind color scale rotation image', shore='side beach below depth color')
+    area='type at shape name color level wall_color plant spacing id', steps='at up form color id', low_wall='at shape height color id', pool='at shape form waist corner depth shallow deep steps bench shelf shelf_width shelf_depth overflow edge name color wall_color floor light id', pool_steps='side form along width platform',
+    fence='type height color gates plant spacing', gate='at width id', plant='type at height name color id', light='type at height id', walls='kind color scale rotation image', shore='side beach below depth color')
 COVERS = {'tiles': 'Tiles', 'thatch': 'Thatch'}               # what lies on a sloped roof
 ROOFS = {'flat': 'Flat', 'gable': 'Gable', 'hip': 'Hip', 'shed': 'One slope', 'none': 'No roof'}
 # ground and areas: name, colour, how rough
@@ -30,13 +30,14 @@ GROUNDS = {'grass': ('Grass', '#7f9a55'), 'paving': ('Paving', '#c9c2b4'), 'deck
            'water': ('Water', '#2f9fae')}            # only around everything: the building and its decks stand over it on posts
 FENCES = {'timber': ('Timber', 1800, '#8a6746', 60), 'wall': ('Wall', 1800, '#e4ddd0', 150), 'bars': ('Upright bars', 1200, '#2b2a28', 50),
           'hedge': ('Hedge', 1500, '#55703c', 500)}         # name, usual height, colour, thickness
-PLANTS = {'tree': ('Tree', 5500, 140), 'pine': ('Pine', 7000, 140), 'palm': ('Palm', 6000, 150), 'shrub': ('Shrub', 1000, 350)}    # name, usual height, half of what one cannot walk through
+PLANTS = {'tree': ('Tree', 5500, 140), 'pine': ('Pine', 7000, 140), 'palm': ('Palm', 6000, 150), 'shrub': ('Shrub', 1000, 350), 'climber': ('Climber', 2600, 120)}    # name, usual height, half of what one cannot walk through
 # Names to choose from in the editor. A plan can have any other. The botanical name stands in brackets, and has a column of its own in the garden schedule
 SPECIES = dict(
     tree=['Breadfruit (Artocarpus altilis)', 'Flame tree (Delonix regia)', 'Frangipani (Plumeria rubra)', 'Japanese maple (Acer palmatum)', 'Magnolia (Magnolia grandiflora)', 'Mango (Mangifera indica)', 'Olive (Olea europaea)', 'Silver birch (Betula pendula)'],
     pine=['Norfolk Island pine (Araucaria heterophylla)', 'Norway spruce (Picea abies)', 'Scots pine (Pinus sylvestris)', 'Stone pine (Pinus pinea)'],
     palm=['Areca palm (Dypsis lutescens)', 'California fan palm (Washingtonia filifera)', 'Coconut palm (Cocos nucifera)', 'Date palm (Phoenix dactylifera)', 'Royal palm (Roystonea regia)'],
     shrub=['Beach naupaka (Scaevola taccada)', 'Bougainvillea (Bougainvillea glabra)', 'Box (Buxus sempervirens)', 'Hibiscus (Hibiscus rosa-sinensis)', 'Hydrangea (Hydrangea macrophylla)', 'Ixora (Ixora coccinea)', 'Lavender (Lavandula angustifolia)', 'Oleander (Nerium oleander)'],
+    climber=['Bougainvillea (Bougainvillea glabra)', 'Blue trumpet vine (Thunbergia laurifolia)', 'Ivy (Hedera helix)', 'Rangoon creeper (Combretum indicum)', 'Star jasmine (Trachelospermum jasminoides)'],
     hedge=['Beech (Fagus sylvatica)', 'Box (Buxus sempervirens)', 'Cherry laurel (Prunus laurocerasus)', 'Ficus (Ficus microcarpa)', 'Hibiscus (Hibiscus rosa-sinensis)', 'Ixora (Ixora coccinea)', 'Privet (Ligustrum ovalifolium)', 'Yew (Taxus baccata)'],
     flowerbed=['Agapanthus (Agapanthus praecox)', 'Gazania (Gazania rigens)', 'Lavender (Lavandula angustifolia)', 'Madagascar periwinkle (Catharanthus roseus)', 'Marigold (Tagetes patula)', 'Rose (Rosa hybrida)', 'Spider lily (Hymenocallis littoralis)'])
 SPACING = dict(hedge=400, flowerbed=300)                    # how far apart one plants, usually. Only the garden schedule asks: it does not change how a bed or a hedge looks
@@ -50,7 +51,7 @@ WALLS = ('paint', 'tile', 'wood', 'concrete', 'marble')
 WADE = 600                                                 # how far steps into the water go down under its surface
 LIMITS = dict(drop=(0, 1500), water_below=(200, 6000), water_depth=(500, 20000), eaves=(200, 30000), pitch=(2, 60), overhang=(0, 2000), overhang_ends=(0, 6000), thickness=(50, 1000), parapet=(0, 2000), depth=(100, 10000), shallow=(0, 10000), pool_steps=(600, 20000), shelf_width=(600, 20000), shelf_depth=(100, 3000), edge=(0, 2000), fence=(200, 5000), gate=(600, 12000), plant=(200, 25000), light=(100, 3000),
               dormer_width=(800, 8000), dormer_height=(600, 3000), window_width=(300, 3000), window_length=(300, 3000), raised=(100, 2000), level=(-2000, 3000), low_wall=(100, 3000), beach=(1000, 40000), shore_below=(100, 3000), spacing=(100, 3000))
-SPREAD = dict(tree=.45, pine=.25, palm=.6, shrub=.7)        # how far the leaves reach from the middle, as a part of the height: as drawn in viewer/outside.js
+SPREAD = dict(tree=.45, pine=.25, palm=.6, shrub=.7, climber=.2)        # how far the leaves reach from the middle, as a part of the height: as drawn in viewer/outside.js
 MOST = dict(areas=60, steps=20, low_walls=60, pools=10, plants=300, lights=200, gates=20, dormers=20, windows=40)
 
 
@@ -362,6 +363,24 @@ def rings(g):
     return [[[[round(x, 1), round(d, 1)] for x, d in r.coords[:-1]] for r in (q.exterior, *q.interiors)] for q in flat(g)]
 
 
+CLIMB, BLOOM = 600, '#c9347e'                              # how near its wall a climber stands, and the usual colour of its flowers
+
+
+def climbs(at, walls):
+    """The wall that a climber grows on: the way from it to the plant, and how far that is. walls: rings. None: no wall is near, so it stands free. As climbsOn() in editor/outsideshape.js."""
+    x, y = at; best = None
+    for r in walls:
+        for (a, b), (c, d) in zip(r, r[1:] + r[:1]):
+            l = math.hypot(c - a, d - b)
+            if l < 1: continue
+            u, v = (c - a) / l, (d - b) / l; t = (x - a) * u + (y - b) * v
+            if not 0 <= t <= l: continue
+            off = (y - b) * u - (x - a) * v
+            if abs(off) <= CLIMB and (best is None or abs(off) < abs(best[2]) - .01):
+                s = 1 if off > .5 or off > -.5 and not Polygon(r).contains(Point(a + u * t - v * 2, b + v * t + u * 2)) else -1; best = (-v * s, u * s, abs(off))
+    return best and dict(n=[round(best[0], 4) + 0., round(best[1], 4) + 0.], gap=round(best[2], 1))
+
+
 # ---------- pools
 
 def pool_shape(o):
@@ -381,9 +400,9 @@ def pool(o, shape):
     k = (depth - shallow) / (max(reach) - min(reach))
     plane = (-shallow + k * min(reach), -k * x, -k * d)
     edge = pools.edge(o); rim, channel = pools.spill(o, shape, lambda by: stone(o, shape, by)) if o.get('overflow') else (Polygon(), Polygon())
-    treads, ladder = pools.inside(o, shape, plane)
+    treads, ladder, disc = pools.inside(o, shape, plane); disc = disc or Polygon()
     return dict(water=rings(shape), plane=[round(plane[0], 2), round(plane[1], 7), round(plane[2], 7)], depth=[shallow, depth], color=o.get('color', '#4fb6c9'), **({'lit': True} if o.get('light') else {}),
-                edge=rings(stone(o, shape).difference(unary_union([shape, rim, channel]))) if edge else [], **({'fall': pools.FALL, 'over': [rings(rim), rings(channel)]} if o.get('overflow') else {}),
+                edge=rings((stone(o, shape) if edge else shape).union(disc).difference(unary_union([shape, rim, channel]))) if edge or disc.area else [], **({'fall': pools.FALL, 'over': [rings(rim), rings(channel)]} if o.get('overflow') else {}),
                 **({'treads': [dict(z=round(z, 1), polys=rings(g)) for z, g in treads]} if treads else {}), **({'ladder': ladder} if ladder else {}))
 
 
@@ -568,12 +587,13 @@ def read(o, m):
         if {'shelf_width', 'shelf_depth'} & set(q) and 'shelf' not in q: bad.append(f'{w}: shelf_width and shelf_depth go with shelf'); continue
         if (over := q.get('overflow')) is not None:
             if over != 'all' and not (isinstance(over, list) and over and all(isinstance(k, str) and k in SIDES for k in over)): bad.append(f'{w}: overflow must be all, or a list of {", ".join(SIDES)}'); continue
-            if over != 'all' and ('shape' in q or q.get('form', 'rectangle') != 'rectangle'): bad.append(f'{w}: the water runs over single sides of a rectangle only. Use overflow: all'); continue
+            if over != 'all' and ('shape' in q or q.get('form', 'rectangle') not in pools.SIDED): bad.append(f'{w}: the water runs over single sides of a rectangle only, also one with rounded corners. Use overflow: all'); continue
             if q.get('edge', 600) < 300: bad.append(f'{w}: overflow needs an edge of 300 mm or more'); continue
         if (s := q.get('steps')) is not None:
             if not known(s, 'pool_steps', f'{w}, steps', dict(along=(0, 100), width=LIMITS['pool_steps']), dict(side=SIDES, form=pools.ENTRIES)): continue
             if 'side' not in s: bad.append(f'{w}, steps: "side" is missing. Available: {", ".join(SIDES)}'); continue
             if 'width' in s and s.get('form') == 'ladder': bad.append(f'{w}, steps: a ladder has no width'); continue
+            if 'platform' in s and (type(s['platform']) is not bool or s['platform'] and s.get('form') != 'curved'): bad.append(f'{w}, steps: platform is true or false, for form: curved'); continue
         if 'shape' in q and 'form' in q: bad.append(f'{w}: form goes with at. A shape has a form of its own'); continue
         if q.get('shallow', 0) > q.get('depth', 1500): bad.append(f'{w}: shallow is deeper than depth'); continue
         g = place(q, w, q.get('form'))
@@ -704,7 +724,12 @@ def read(o, m):
         if any(k.contains(p) for k in wet): bad.append(f'{w}: it stands in a pool'); continue
         if plot.contains(p) and not dry(*q['at']): bad.append(f'{w}: it stands in the water. Put it on a deck'); continue
         h = q.get('height', PLANTS[q['type']][1])
-        plants.append(dict(type=q['type'], x=q['at'][0], d=q['at'][1], h=h) | standing_on(q['at']))
+        if 'color' in q and q['type'] != 'climber': bad.append(f'{w}: color is for the flowers of a climber'); continue
+        on = {}
+        if q['type'] == 'climber':
+            on = dict(color=q.get('color', BLOOM), **(climbs(q['at'], [list(r.coords[:-1]) for g in (building, *(k['shape'] for k in low_walls)) for p in flat(g) for r in (p.exterior, *p.interiors)]) or {}))
+            if 'n' not in on: warn.append(f'{w} (climber) has no wall within {CLIMB} mm, so it stands free')
+        plants.append(dict(type=q['type'], x=q['at'][0], d=q['at'][1], h=h) | standing_on(q['at']) | on)
         lists['plants'].append(q.get('name'))
         stuck.append(p.buffer(PLANTS[q['type']][2] * (h / PLANTS[q['type']][1] if q['type'] == 'shrub' else 1)))
     lights = []

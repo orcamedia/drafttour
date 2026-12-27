@@ -7,6 +7,7 @@ import math
 
 from shapely.geometry import LineString
 
+RELIEFS = dict(panels='Panelled', arch='Panelled, with an arch')      # what is carved on a leaf of wood
 KINDS = dict(wall='hangs on the face of the wall', pocket='slides into the wall', panel='glass panels inside the opening')
 
 

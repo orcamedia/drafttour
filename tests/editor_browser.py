@@ -25,7 +25,7 @@ from shapely.ops import unary_union
 import yaml
 
 import outside_shapes
-from drafttour import brand, cad, collection, curtains, editor, glb, ids, lifts, model, models, packet, packs, places, pools, roomnames, salesplan, schedule, stairs, studio, team, web, workspace
+from drafttour import brand, cad, collection, curtains, editor, glb, ids, lifts, model, models, outside, packet, packs, places, pools, roomnames, salesplan, schedule, stairs, studio, team, web, workspace
 from test_collection import apart, crate
 from test_ids import named
 
@@ -346,6 +346,7 @@ class EditorBrowser(unittest.TestCase):
             page.select_option('#ouSetUp', 'family'); self.assertEqual((page.input_value('#ouSteps'), page.input_value('#ouShallow')), ('left', '1000'))
             page.select_option('#ouSteps', 'up'); page.select_option('#ouStepsForm', 'curved'); page.fill('#ouStepsAlong', '75'); page.press('#ouStepsAlong', 'Tab'); page.fill('#ouStepsWide', '1500'); page.press('#ouStepsWide', 'Tab')
             page.fill('#ouStepsAlong', '140'); expect(wrong).to_contain_text('from 0 to 100 percent'); page.fill('#ouStepsAlong', '75'); page.press('#ouStepsAlong', 'Tab')
+            page.check('#ouStepsFlat'); expect(wrong).to_have_text(''); page.uncheck('#ouStepsFlat')
             page.check('#ouSpill-all'); self.assertTrue(page.is_hidden('#ouSpill-up')); self.assertEqual(page.evaluate("document.querySelectorAll('#ouBoard path').length>0"), True); page.uncheck('#ouSpill-all')
             page.select_option('#ouBench', 'right'); page.fill('#ouShallow', '100'); page.press('#ouShallow', 'Tab'); page.fill('#ouDepth', '300'); page.press('#ouDepth', 'Tab'); expect(wrong).to_contain_text('too shallow for a bench'); self.assertTrue(page.is_disabled('#ouSave'))
             page.click('#ouUndo'); page.click('#ouUndo'); expect(wrong).to_have_text('')
@@ -451,7 +452,12 @@ class EditorBrowser(unittest.TestCase):
             self.assertTrue(page.is_disabled('#ouSave'))
             page.fill('#ouHigh', '5000'); page.press('#ouHigh', 'Tab')
             page.select_option('#ouFence', 'timber'); page.click('#ouDraw-gate'); tap(-6000, 3000)
-            page.click('#ouDraw-plant'); tap(2000, 2000)                 # in the building
+            page.click('#ouDraw-plant'); page.select_option('#ouNew', 'climber'); tap(-300, 3000)      # against the wall
+            self.assertEqual((page.is_visible('#ouBloom'), page.input_value('#ouBloom')), (True, outside.BLOOM))
+            page.locator('#ouBloom').evaluate("el=>{el.value='#e6762f';el.dispatchEvent(new Event('change',{bubbles:true}))}")
+            expect(page.locator('#ouWrong')).to_have_text(''); page.select_option('#ouType', 'palm'); self.assertFalse(page.is_visible('#ouBloom'))
+            for _ in range(3): page.click('#ouUndo')
+            page.click('#ouDraw-plant'); page.select_option('#ouNew', 'palm'); tap(2000, 2000)                 # in the building
             expect(page.locator('#ouWrong')).to_contain_text('stands in the building')
             page.click('#ouUndo'); expect(page.locator('#ouWrong')).to_have_text('')
             page.click('#ouDraw-light'); page.select_option('#ouNew', 'spot'); expect(page.locator('#ouPrompt')).to_contain_text('beside the plant'); tap(-2500, 1500)
@@ -1313,6 +1319,25 @@ class EditorBrowser(unittest.TestCase):
             item = page.evaluate('plan.items.at(-1)')
             self.assertEqual((item['type'], [u['with'] for u in item['model']], item['under_lights']), ('cabinet', ['hanging', 'double_hanging', 'shelves', 'hanging_drawers'], True))
             model.parse(yaml.safe_load(page.evaluate('planYaml()')), start)
+            browser.close()
+        self.assertEqual(errors, [])
+
+    def test_tub_and_coloured_glass(self):
+        """Studio adds a bathtub, chooses its tap, its height and its glass, and offers glass for a basin that has a bowl."""
+        errors = []; root = Path(__file__).resolve().parents[1]; start = root / 'examples/dressing-room.yaml'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'; editor.write(model.load(start), html)
+            browser = launch(runtime); page = browser.new_page(viewport={'width': 1440, 'height': 900}); page.on('pageerror', lambda error: errors.append(str(error)))
+            page.set_content(html.read_text(encoding='utf-8')); page.set_default_timeout(10000)
+            piece = lambda: page.evaluate("(({at,id,...o})=>o)(current().obj)")
+            page.evaluate("$('library').value='tub';$('add').click()")
+            page.select_option('#tintKind', '#b5651d'); page.select_option('#bs-metal', 'brass'); page.fill('#bs-height', '620'); page.press('#bs-height', 'Enter')
+            self.assertEqual(piece(), dict(type='tub', tint='#b5651d', metal='brass', height=620)); model.parse(yaml.safe_load(page.evaluate('planYaml()')), start)
+            page.evaluate("$('tintColour').value='#112233';$('tintColour').onchange()"); self.assertEqual(piece()['tint'], '#112233'); expect(page.locator('#tintKind')).to_have_value('own')
+            page.select_option('#tintKind', ''); page.select_option('#bs-metal', 'chrome'); self.assertEqual(piece(), dict(type='tub', height=620)); expect(page.locator('#tintColour')).to_have_count(0)
+            page.evaluate("$('library').value='basin';$('add').click();edit(()=>{const a=current().obj;a.at[2]=a.at[0]+600;})"); expect(page.locator('#tintKind')).to_have_count(0)
+            page.select_option('#basinDesign', 'vanity'); page.select_option('#tintKind', '#3d6fa8'); self.assertEqual(piece()['tint'], '#3d6fa8')
+            page.select_option('#basinDesign', 'washbasin'); self.assertNotIn('tint', piece())      # one piece of china has no bowl
             browser.close()
         self.assertEqual(errors, [])
 
@@ -6131,11 +6156,15 @@ class EditorBrowser(unittest.TestCase):
             page.click('#doorTintOff'); page.select_option('#doorGlass', 'wood')
             self.assertEqual(page.evaluate(look)[2], [None, None, False])     # a pair of wood
             page.locator('#doorTint').evaluate("el=>{el.value='#59645d';el.dispatchEvent(new Event('change',{bubbles:true}))}")
-            page.select_option('#doorGlass', 'clear')
-            self.assertEqual(page.evaluate('[plan.doors[2].color,!!$("doorTint")]'), [None, False])
+            page.select_option('#doorRelief', 'arch')
+            self.assertEqual(page.evaluate('[plan.doors[2].relief,sceneObjects(true).doors[2].relief]'), ['arch', 'arch'])
+            page.select_option('#doorRelief', ''); self.assertEqual(page.evaluate('"relief" in plan.doors[2]'), False)
+            page.select_option('#doorRelief', 'panels')
+            page.select_option('#doorGlass', 'clear')         # glass is not carved
+            self.assertEqual(page.evaluate('[plan.doors[2].color,!!$("doorTint"),plan.doors[2].relief,!!$("doorRelief")]'), [None, False, None, False])
             page.select_option('#doorGlass', 'green_marble'); page.select_option('#opens', 'panel')      # panels are of glass
             self.assertEqual(page.evaluate(look)[2], [None, None, None])
-            page.evaluate("for(let i=0;i<8;i++) $('undo').click()")
+            page.evaluate("for(let i=0;i<11;i++) $('undo').click()")
             self.assertEqual(page.evaluate(look)[:3], [[None, None, None]] * 3)
             # with one door chosen: the usual height of the doors on its floor, and whether they start open
             chose('doors-2')
