@@ -170,6 +170,7 @@ def write(m, out, stem):
         for k in range(3 if q['type'] != 'palm' else 6):
             t = math.pi * k / (3 if q['type'] != 'palm' else 6); reach = r if q['type'] in ('palm', 'pine') else r * .18
             line((q['x'] - math.cos(t) * reach, q['d'] - math.sin(t) * reach), (q['x'] + math.cos(t) * reach, q['d'] + math.sin(t) * reach), 'L-PLANT')
+    for q in o.get('posts', []): msp.add_circle((q['x'], -q['d']), q['w'] / 2, dxfattribs={'layer': 'L-WALL'})
     for q in o['lights']:                                  # a lamp: a circle with a cross, and rays where it shines up
         r = 1.1 * scale; msp.add_circle((q['x'], -q['d']), r, dxfattribs={'layer': 'L-LIGHT'})
         for t in (math.pi / 4, -math.pi / 4):

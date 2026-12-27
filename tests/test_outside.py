@@ -428,6 +428,22 @@ class Outside(unittest.TestCase):
         raw = outside_shapes.tucked(); raw['floors'][1]['rooms'][0].pop('ceiling')
         with self.assertRaisesRegex(Exception, 'sky'): model.parse(raw, SAMPLE)
 
+    def test_posts_and_the_frame_of_a_deck(self):
+        o = model.parse(outside_shapes.timbered(), SAMPLE).outside; p, f = o.data['posts'], o.data['frames'][0]
+        self.assertEqual([(q['z0'], q['z1']) for q in p], [(-150, 2700), (150, 2700), (-150, 2700), (-150, 2450), (-150, 1050)])      # up to the floor above, 2600 where there is none, or as the plan says
+        self.assertEqual([q.get('foot') for q in p], [500, 2550, None, None, None]); self.assertEqual(p[2]['color'], '#554433'); self.assertEqual((f['y'], f['h'], f['color']), (2700, 180, outside.TIMBER))
+        under, edge, beams = (unary_union([Polygon(r[0], r[1:]) for r in f[k]]) for k in ('under', 'edge', 'beams')); house = box(0, 0, 10000, 7000)
+        self.assertGreater(len(f['beams']), 8); self.assertLess(under.intersection(house).area, 1e3); self.assertLess(edge.intersection(house).area, 1e3); self.assertLess(beams.difference(under.buffer(1)).area, 1e3); self.assertLess(beams.intersection(edge).area, 1e3)
+        js = "const {buildOutside}=require('./drafttour/viewer/outside.js'),q=buildOutside(require('./drafttour/vendor/three.min.js'),JSON.parse(require('fs').readFileSync(0)));console.log(JSON.stringify(q.parts.map(p=>[p.name,q.mats[p.mat].c])))"
+        ran = subprocess.run(['node', '-e', js], cwd=ROOT, input=json.dumps(o.data), capture_output=True, text=True, encoding='utf-8'); self.assertEqual(ran.returncode, 0, ran.stderr)
+        made = {tuple(q) for q in json.loads(ran.stdout)}; self.assertLessEqual({('Posts', outside.TIMBER), ('Posts', '#554433'), ('Posts', '#f1efe9'), ('Posts', '#ffffff'), ('Frame', outside.TIMBER)}, made)
+        for change, said in ((dict(at=[5000, 3000]), 'in the building'), (dict(at=[15000, 3000], width=20), 'width must be from'), (dict(at=[15000, 3000], foot_color='red'), 'foot_color needs'), (dict(at=[15000]), 'give at')):
+            raw = outside_shapes.timbered(); raw['outside']['posts'] = [change]
+            with self.assertRaisesRegex(Exception, said): model.parse(raw, SAMPLE)
+        with self.assertRaisesRegex(Exception, 'along must be one of'): model.parse(outside_shapes.timbered(along='up'), SAMPLE)
+        raw = outside_shapes.tucked(); raw['floors'][1]['outline'] = [[0, 0], [10000, 0], [10000, 7000], [0, 7000]]; raw['floors'][1]['rooms'][0]['rects'] = [[0, 0, 10000, 7000]]; raw['outside'] = dict(roof=dict(type='none'), frame={})
+        self.assertTrue(any('no floor reaches' in w for w in model.parse(raw, SAMPLE).warnings))
+
     def test_a_deck_open_to_the_sky_is_pictured_in_daylight(self):
         shots = render.cameras(model.parse(outside_shapes.tucked(), SAMPLE), [], True, True, 640, 1)
         self.assertEqual({s['name'] for s in shots if 'bright' in s and s['floor']}, {'Upper deck'}); self.assertTrue(any('bright' not in s for s in shots))
@@ -480,7 +496,7 @@ class Outside(unittest.TestCase):
                                 steps=[dict(at=[14000, 12000, 15500, 12300], up='up')], low_walls=[dict(at=[12700, 12000, 13000, 18000]), dict(at=[13500, 13500, 15000, 13800])], lights=[])
         lagoon = outside_shapes.lagoon; made |= {'over water': lagoon(), 'over water, no steps': lagoon(steps=[], pools=[], drop=700), 'over water, a high deck': lagoon(areas=[dict(type='decking', at=[-3000, 7000, 11000, 13000], level=300), dict(type='paving', at=[-3000, 14000, 2000, 18000])], steps=[], low_walls=[dict(at=[-3000, 12700, 1500, 13000])]),
                  'over water, no decks': lagoon(areas=[], steps=[], lights=[])}
-        made |= {f'the sea {side}': outside_shapes.shore(side) for side in outside.SIDES} | {'the roof under a deck': outside_shapes.tucked(), 'the same at both ends': outside_shapes.tucked(overhang_ends=1500), 'a gable with a point': outside_shapes.tucked(overhang_ends=[400, 800], overhang_ridge=[400, 3800]), 'points at both ends': outside_shapes.tucked(overhang_ends=600, overhang_ridge=2000)}
+        made |= {f'the sea {side}': outside_shapes.shore(side) for side in outside.SIDES} | {'the roof under a deck': outside_shapes.tucked(), 'the same at both ends': outside_shapes.tucked(overhang_ends=1500), 'a gable with a point': outside_shapes.tucked(overhang_ends=[400, 800], overhang_ridge=[400, 3800]), 'a deck on posts': outside_shapes.timbered(), 'its beams the long way': outside_shapes.timbered(False, along='down', spacing=900, height=240), 'points at both ends': outside_shapes.tucked(overhang_ends=600, overhang_ridge=2000)}
         made['trees around'] = sample(beyond='tree', planting='realistic')
         made['climbers'] = sample(low_walls=[dict(at=[-3000, 1000, -2800, 5000], height=2200, finish='boards')], plants=[dict(type='climber', at=[-2600, 3000]), dict(type='climber', at=[-3300, 3000], color='#e6762f', height=2000), dict(type='climber', at=[-200, 3000]), dict(type='climber', at=[-1500, 5500])])
         built = [model.parse(raw, SAMPLE) for raw in made.values()]

@@ -777,6 +777,8 @@ outside:
   lights:
     - {type: spot, at: [18900, 13700]}
     - {type: path, at: [16600, 11900]}
+  posts:
+    - {at: [15300, 9300], foot: 500}
 ```
 
 Everything is measured in mm from the same corner as the ground floor, so what lies left of the building or above it on the
@@ -812,6 +814,10 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
   sides. The highest must stay 600 mm wide, and they stand in front of the higher ground, not in it. They can also lead to an outer door. Where nothing leads up, visitors cannot walk, and the build says so.
 - `low_walls` are a box in `at` or a `shape` of points, to sit on or to hold the ground beside them. `finish: boards` clads one with boards instead of stone. `height` is 450 mm unless you say
   otherwise and up to 3000 mm, over the highest ground beside the wall, and `color` is that of its stone.
+- `posts` are round and stand at a point, `at`. They reach up to the floor above them, so a deck or a balcony stands on them. Where there is none,
+  they are 2600 mm high, or as high as `height` says. `width` is 220 mm unless you say otherwise. `foot: 500` paints that much from the ground in `foot_color`, white unless you say otherwise.
+- `frame: {}` puts timber under every floor that reaches over the one below: an edge along its free sides and beams between them. `height`
+  is that of the beams, 180 mm unless you say otherwise, and `spacing` how far apart they are, at most 600 mm. They lie the short way, or as `along: right` or `down` says. `color` is that of the wood.
 - `pools` have a `form` in `at`: `rectangle`, `rounded` or cut (`octagon`) corners, round ends (`capsule`), `roman` with a bay at both ends,
   `l_shape`, `oval`, `kidney` or `freeform`. Or give a `shape` of points. `edge` is the width of the stone around the water, `waist` says on which side
   a kidney narrows, and `corner` which corner an L leaves out, or to which a freeform pool is turned: `down_right`, `down_left`, `up_right` or `up_left`.
@@ -1173,7 +1179,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 

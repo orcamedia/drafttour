@@ -238,6 +238,16 @@ function climbsOn([x,y],walls){
   });
   return best&&{n:best.slice(0,2).map(k=>+k.toFixed(4)+0),gap:tenth(best[2])};
 }
+// The timber under what a floor reaches over the one below, as framed() in outside.py
+function framedUnder(q,low,high){
+  const rules=DATA.outsideRules, {wide,edge:out}=rules.frame, shell=high.shell, over=cutRegion(shell,[low.shell]).filter(p=>regionArea([p])>1e5);if(!over.length) return null;
+  const edge=cutRegion(growRegion(shell,out),[growRegion(shell,out-wide),low.shell]), beams=[];
+  for(const p of over){
+    const [a,b,c,d]=bounds(p[0]), right=(q.along||(c-a<=d-b?'right':'down'))==='right', start=right?b:a, end=right?d:c, n=Math.max(1,Math.ceil((end-start)/(q.spacing??rules.frame.spacing)-1e-6));
+    for(let i=1;i<n;i++){const s=start+i*(end-start)/n, strip=[[leftTurning(boxRing(right?[a,s-wide/2,c,s+wide/2]:[s-wide/2,b,s+wide/2,d]))]];beams.push(...cutRegion(sharedRegion([p],strip),[edge]).filter(g=>regionArea([g])>1e3));}
+  }
+  return {y:low.y+low.ceil,top:high.y,h:q.height??rules.frame.height,color:q.color||rules.timber,under:regionRound(over),edge:regionRound(edge),beams:regionRound(beams)};
+}
 // The beach along one side of the plot, as shore() in outside.py. fall: how far a point lies under the ground of the garden, as a height
 function shoreOf(o,plot){
   const q=o.shore;if(!q||o.ground==='water') return null;
@@ -290,6 +300,11 @@ function outsideShapes(o,floors,ground){
   }
   const plants=(o.plants||[]).map(q=>{const [,usual,r]=rules.plants[q.type], h=q.height??usual;stuck.push({spot:q.at,r:r*(q.type==='shrub'?h/usual:1)});return {type:q.type,x:q.at[0],d:q.at[1],h,...up(q.at),...(q.type==='climber'&&{color:q.color||rules.bloom,...climbsOn(q.at,[building,...lows.map(k=>k.shape)].flat(2))})};});
   const lights=(o.lights||[]).map(q=>{const [,usual,r]=rules.lights[q.type];stuck.push({spot:q.at,r});return {type:q.type,x:q.at[0],d:q.at[1],h:q.height??usual,...up(q.at)};});
+  const posts=(o.posts||[]).map(q=>{
+    const wide=q.width??rules.post.width, foot=(up(q.at).up||0)-drop, k=floors.findIndex((f,i)=>i&&regionHas(f.shell,...q.at)), top=tenth(q.height!==undefined?foot+q.height:k>0?floors[k-1].y+floors[k-1].ceil:foot+rules.post.height);
+    stuck.push({spot:q.at,r:wide/2});return {x:q.at[0],d:q.at[1],w:wide,z0:tenth(foot),z1:top,color:q.color||rules.timber,...(q.foot&&{foot:Math.min(q.foot,tenth(top-foot)),foot_color:q.foot_color||rules.post.foot_color})};
+  });
+  const frames=o.frame?floors.slice(1).map((high,i)=>framedUnder(o.frame,floors[i],high)).filter(Boolean):[];
 
   const steps=flights.flatMap(q=>q.treads.map(t=>({polys:[[t.ring]],height:t.height,garden:true,...(q.color&&{color:q.color})})));
   for(const k of drop>200&&ground?ground.doors:[]){                // in front of an outer door when the ground lies lower than one can step
@@ -336,7 +351,7 @@ function outsideShapes(o,floors,ground){
   if(roof&&top!==floors.at(-1)) roof.floor=floors.indexOf(top);
   return {name:String(name),drop,plot:regionRound(plot)[0][0],bounds:[pa,pb,pc,pd].map(Math.round),ground:{type:base,color:o.ground_color||rules.grounds[base][1],polys:regionRound(cutRegion(plot,[building,...stones,...stairs,...areas.map(q=>q.shape),...(coast?[coast.region]:[])]))},
     areas:laid,pools:[...pools.map(p=>p.data),...raised],roof,walls:o.walls?{kind:'paint',scale:1,rotation:0,...o.walls}:null,bands,steps,fence,plants,planting:o.planting||'simple',...(o.beyond&&{beyond:o.beyond}),lights,flowers:bedFlowers(bed).map(f=>{const h=levelOver(tops,f[0],f[1]);return h?[...f,h]:f;}),open:floors.map(f=>regionRound(f.outdoor)),grid,places,top:Math.max(...floors.map(f=>f.y+f.ceil)),
-    ...(coast&&{shore:coast.data}),...(sea&&{sea:{below,depth:o.water_depth??1500,house:regionRound(building)}}),...(tops.length&&{levels:tops.map(t=>({level:t.level,color:t.color,polys:regionRound(cutRegion(t.shape,stairs))}))}),...(!sea&&tops.some(t=>t.level<0)&&{pits:levelPits(tops)}),...(lows.length&&{low_walls:lows.map(({shape,...q})=>({...q,polys:regionRound(shape)}))})};
+    ...(posts.length&&{posts}),...(frames.length&&{frames}),...(coast&&{shore:coast.data}),...(sea&&{sea:{below,depth:o.water_depth??1500,house:regionRound(building)}}),...(tops.length&&{levels:tops.map(t=>({level:t.level,color:t.color,polys:regionRound(cutRegion(t.shape,stairs))}))}),...(!sea&&tops.some(t=>t.level<0)&&{pits:levelPits(tops)}),...(lows.length&&{low_walls:lows.map(({shape,...q})=>({...q,polys:regionRound(shape)}))})};
 }
 function edgePoint(ring,p){                                         // the nearest point of a ring
   let best=null, far=Infinity;

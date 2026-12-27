@@ -18,10 +18,10 @@ from . import ceilings, levels, pools, railings
 from .ceilings import flat, under
 
 KEYS = dict(
-    outside='name roof walls plot ground ground_color water_below water_depth shore drop areas steps low_walls pools fence plants planting beyond lights',
+    outside='name roof walls plot ground ground_color water_below water_depth shore drop areas steps low_walls pools fence plants planting beyond lights posts frame',
     roof='type cover eaves pitch overhang overhang_ends overhang_ridge floor thickness ridge rise parapet color underside dormers windows', dormer='at width height type id', skylight='at width length id',
     area='type at shape name color level wall_color plant spacing id', steps='at up form color id', low_wall='at shape height color finish id', pool='at shape form waist corner depth shallow deep steps bench shelf shelf_width shelf_depth overflow edge name color wall_color floor light id', pool_steps='side form along width platform',
-    fence='type height color gates plant spacing', gate='at width id', plant='type at height name color id', light='type at height id', walls='kind color scale rotation image', shore='side beach below depth color')
+    fence='type height color gates plant spacing', gate='at width id', plant='type at height name color id', light='type at height id', post='at width height color foot foot_color id', frame='color height spacing along', walls='kind color scale rotation image', shore='side beach below depth color')
 COVERS = {'tiles': 'Tiles', 'thatch': 'Thatch'}               # what lies on a sloped roof
 ROOFS = {'flat': 'Flat', 'gable': 'Gable', 'hip': 'Hip', 'shed': 'One slope', 'none': 'No roof'}
 # ground and areas: name, colour, how rough
@@ -44,16 +44,20 @@ SPACING = dict(hedge=400, flowerbed=300)                    # how far apart one 
 LIGHTS = {'path': ('Path light', 700, 90), 'spot': ('Spotlight', 250, 80)}      # name, usual height, half of what one cannot walk through. A spotlight shines up into the plant beside it
 PLANTING = {'simple': 'Simple', 'realistic': 'Realistic'}  # how the tour draws the plants, the flowerbeds and a hedge
 BEYOND = {'palm': 'Palms', 'tree': 'Trees', 'pine': 'Pines'}    # what grows on the land beyond the plot, in the tour and in rendered pictures
+TIMBER = '#8a4a2c'                                         # posts and the frame under a floor, unless the plan gives a colour
+POST = dict(width=220, height=2600, foot_color='#f1efe9')  # the height is for one with no floor above it
+FRAME = dict(height=180, spacing=600, wide=70, edge=30)     # beams under a floor that reaches over the one below: how high, how far apart, how wide, and how far the edge stands out
+ALONG = {'right': 'Left to right', 'down': 'Front to back'}
 STEPS = {'straight': 'Straight', 'curved': 'Half round'}
 DORMERS = {'gable': 'Gable', 'flat': 'Flat'}
 SIDES = {'right': (1, 0), 'left': (-1, 0), 'down': (0, 1), 'up': (0, -1)}
 MARGIN, WATER, CELL, BODY = 6000, 100, 100, 190             # garden around a building when no plot is given, how far the water lies under the edge of a pool
 WALLS = ('paint', 'tile', 'wood', 'concrete', 'marble')
 WADE = 600                                                 # how far steps into the water go down under its surface
-LIMITS = dict(drop=(0, 1500), water_below=(200, 6000), water_depth=(500, 20000), eaves=(200, 30000), pitch=(2, 60), overhang=(0, 2000), overhang_ends=(0, 6000), overhang_ridge=(0, 6000), thickness=(50, 1000), parapet=(0, 2000), depth=(100, 10000), shallow=(0, 10000), pool_steps=(600, 20000), shelf_width=(600, 20000), shelf_depth=(100, 3000), edge=(0, 2000), fence=(200, 5000), gate=(600, 12000), plant=(200, 25000), light=(100, 3000),
+LIMITS = dict(post_width=(60, 1000), post_height=(300, 12000), post_foot=(0, 3000), frame_height=(60, 500), frame_spacing=(200, 3000), drop=(0, 1500), water_below=(200, 6000), water_depth=(500, 20000), eaves=(200, 30000), pitch=(2, 60), overhang=(0, 2000), overhang_ends=(0, 6000), overhang_ridge=(0, 6000), thickness=(50, 1000), parapet=(0, 2000), depth=(100, 10000), shallow=(0, 10000), pool_steps=(600, 20000), shelf_width=(600, 20000), shelf_depth=(100, 3000), edge=(0, 2000), fence=(200, 5000), gate=(600, 12000), plant=(200, 25000), light=(100, 3000),
               dormer_width=(800, 8000), dormer_height=(600, 3000), window_width=(300, 3000), window_length=(300, 3000), raised=(100, 2000), level=(-2000, 3000), low_wall=(100, 3000), beach=(1000, 40000), shore_below=(100, 3000), spacing=(100, 3000))
 SPREAD = dict(tree=.45, pine=.25, palm=.6, shrub=.7, climber=.2)        # how far the leaves reach from the middle, as a part of the height: as drawn in viewer/outside.js
-MOST = dict(areas=60, steps=20, low_walls=60, pools=10, plants=300, lights=200, gates=20, dormers=20, windows=40)
+MOST = dict(areas=60, steps=20, low_walls=60, pools=10, plants=300, lights=200, posts=100, gates=20, dormers=20, windows=40)
 
 
 class Wrong(ValueError):
@@ -531,7 +535,7 @@ def read(o, m):
     if not known(o, 'outside', 'settings', {k: LIMITS[k] for k in ('drop', 'water_below', 'water_depth')}, dict(ground=tuple(k for k in GROUNDS if k != 'flowerbed'), planting=PLANTING, beyond=BEYOND)): stop()
     if o.get('beyond') and o.get('planting') != 'realistic': bad.append('beyond: plants beyond the plot need planting: realistic')
     if o.get('beyond') and o.get('ground') == 'water': bad.append('beyond: there is water around the plot, so nothing grows there')
-    for k in ('areas', 'steps', 'low_walls', 'pools', 'plants', 'lights'):
+    for k in ('areas', 'steps', 'low_walls', 'pools', 'plants', 'lights', 'posts'):
         if o.get(k) is not None and (not isinstance(o[k], list) or len(o[k]) > MOST[k]): bad.append(f'{k}: expected a list of up to {MOST[k]}')
     stop()
     ground, top = m.floors[0], m.floors[roofed(o, len(m.floors))]
@@ -775,6 +779,27 @@ def read(o, m):
         if plot.contains(p) and not dry(*q['at']): bad.append(f'{w}: it stands in the water. Put it on a deck'); continue
         lights.append(dict(type=q['type'], x=q['at'][0], d=q['at'][1], h=q.get('height', LIGHTS[q['type']][1])) | standing_on(q['at']))
         stuck.append(p.buffer(LIGHTS[q['type']][2]))
+    posts = []
+    for i, q in enumerate(o.get('posts') or []):
+        w = f'post {i + 1}'
+        if not known(q, 'post', w, dict(width=LIMITS['post_width'], height=LIMITS['post_height'], foot=LIMITS['post_foot'])): continue
+        if 'foot_color' in q and not colour(q['foot_color']): bad.append(f'{w}: foot_color needs a colour such as "#f1efe9"'); continue
+        if not isinstance(q.get('at'), list) or len(q['at']) != 2 or not all(map(number, q['at'])): bad.append(f'{w}: give at, a point [x, d]'); continue
+        p, wide = Point(q['at']), q.get('width', POST['width'])
+        if not plot.contains(p): warn.append(f'{w} stands beside the plot')
+        if building.contains(p): bad.append(f'{w}: it stands in the building. Use columns there'); continue
+        if any(k.contains(p) for k in wet): bad.append(f'{w}: it stands in a pool, or on the stone around it'); continue
+        if plot.contains(p) and not dry(*q['at']): bad.append(f'{w}: it stands in the water. Put it on a deck'); continue
+        up = standing_on(q['at']); foot = up.get('up', 0) - drop
+        above = next((low.elevation + low.ceiling for low, high in zip(m.floors, m.floors[1:]) if high.shell.contains(p)), None)
+        top_ = round(foot + q['height'] if 'height' in q else above if above is not None else foot + POST['height'], 1)
+        if top_ - foot < 300: bad.append(f'{w}: there is no room for it under the floor above'); continue
+        posts.append(dict(x=q['at'][0], d=q['at'][1], w=wide, z0=round(foot, 1), z1=top_, color=q.get('color', TIMBER), **({'foot': min(q['foot'], round(top_ - foot, 1)), 'foot_color': q.get('foot_color', POST['foot_color'])} if q.get('foot') else {})))
+        stuck.append(p.buffer(wide / 2))
+    frames = []
+    if (q := o.get('frame')) is not None and known(q, 'frame', 'frame', dict(height=LIMITS['frame_height'], spacing=LIMITS['frame_spacing']), dict(along=ALONG)):
+        frames = [f for low, high in zip(m.floors, m.floors[1:]) if (f := framed(q, low, high))]
+        if not frames: warn.append('frame: no floor reaches over the one below, so there is nothing to put it under')
     stop()
 
     # furniture that stands in the garden stands on the ground, which can lie lower than the floor
@@ -879,10 +904,28 @@ def read(o, m):
                         top=max(f.elevation + f.ceiling for f in m.floors))
               | (dict(levels=[dict(level=h, color=c, polys=rings(s.difference(stairs))) for h, c, s in raised_]) if raised_ else {})      # a garden on one level stays as it was
               | (dict(shore=coast.data) if coast else {})
+              | (dict(posts=posts) if posts else {}) | (dict(frames=frames) if frames else {})
               | (dict(beyond=o['beyond']) if o.get('beyond') else {})
               | (dict(sea=dict(below=below, depth=o.get('water_depth', 1500), house=rings(building))) if sea else {})
               | (dict(pits=[dict(lo=h, hi=top, color=c, polys=rings(s)) for h, top, c, s in sunk]) if not sea and (sunk := levels.pits(raised_)) else {})
               | (dict(low_walls=[dict(polys=rings(q['shape']), foot=q['foot'], top=q['foot'] + q['height'], color=q['color'], **({'finish': q['finish']} if q['finish'] != 'stone' else {})) for q in low_walls]) if low_walls else {}))
+
+
+def framed(q, low, high):
+    """The timber under what a floor reaches over the one below: an edge along its free sides, and beams from side to side of it. y: the underside of the floor, top: its upper side."""
+    over = minus(high.shell, low.shell)
+    over = union([p for p in flat(over) if p.area > 1e5])
+    if over.is_empty: return None
+    wide, out = FRAME['wide'], FRAME['edge']
+    edge = minus(minus(high.shell.buffer(out, join_style='mitre'), high.shell.buffer(out - wide, join_style='mitre')), low.shell)
+    beams = []
+    for p in flat(over):
+        a, b, c, d = p.bounds; k = 0 if q.get('along', 'right' if c - a <= d - b else 'down') == 'right' else 1      # they lie the short way, unless the plan says
+        start, end = (b, d) if k == 0 else (a, c); n = max(1, math.ceil((end - start) / q.get('spacing', FRAME['spacing']) - 1e-6)); step = (end - start) / n
+        for i in range(1, n):
+            s = start + i * step; strip = box(a, s - wide / 2, c, s + wide / 2) if k == 0 else box(s - wide / 2, b, s + wide / 2, d)
+            beams += [g for g in flat(minus(p.intersection(strip), edge)) if g.area > 1e3]
+    return dict(y=low.elevation + low.ceiling, top=high.elevation, h=q.get('height', FRAME['height']), color=q.get('color', TIMBER), under=rings(over), edge=rings(edge), beams=[r for g in beams for r in rings(g)])
 
 
 def shore(q, plot, o):

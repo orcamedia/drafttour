@@ -1235,7 +1235,7 @@ main #rail button{width:100%}
 <label class="check"><input id="ouOn" type="checkbox"> Show the building from outside</label>
 <div id="ouBody">
 <h3>Garden and roof</h3>
-<div id="ouTools"><button id="ouDraw-plot" type="button" aria-pressed="false">Plot</button><button id="ouDraw-area" type="button" aria-pressed="false">Ground</button><button id="ouDraw-steps" type="button" aria-pressed="false">Steps</button><button id="ouDraw-low" type="button" aria-pressed="false">Low wall</button><button id="ouDraw-pool" type="button" aria-pressed="false">Pool</button><button id="ouDraw-plant" type="button" aria-pressed="false">Plant</button><button id="ouDraw-light" type="button" aria-pressed="false">Light</button><button id="ouDraw-gate" type="button" aria-pressed="false">Gate</button><button id="ouDraw-dormer" type="button" aria-pressed="false">Dormer</button><button id="ouDraw-window" type="button" aria-pressed="false">Roof window</button></div>
+<div id="ouTools"><button id="ouDraw-plot" type="button" aria-pressed="false">Plot</button><button id="ouDraw-area" type="button" aria-pressed="false">Ground</button><button id="ouDraw-steps" type="button" aria-pressed="false">Steps</button><button id="ouDraw-low" type="button" aria-pressed="false">Low wall</button><button id="ouDraw-pool" type="button" aria-pressed="false">Pool</button><button id="ouDraw-plant" type="button" aria-pressed="false">Plant</button><button id="ouDraw-light" type="button" aria-pressed="false">Light</button><button id="ouDraw-post" type="button" aria-pressed="false">Post</button><button id="ouDraw-gate" type="button" aria-pressed="false">Gate</button><button id="ouDraw-dormer" type="button" aria-pressed="false">Dormer</button><button id="ouDraw-window" type="button" aria-pressed="false">Roof window</button></div>
 <div id="ouNewThing" class="ouGrid"><label id="ouNewRow" hidden>Kind<select id="ouNew"></select></label>
 <label id="ouNewNameRow" hidden>Name<input id="ouNewName" maxlength="60" list="ouSpecies" placeholder="Optional: for the garden schedule"></label></div><datalist id="ouSpecies"></datalist>
 <svg id="ouBoard" tabindex="0" role="application" aria-label="Plan of the garden"></svg>
@@ -1276,6 +1276,9 @@ main #rail button{width:100%}
 <label id="ouSideRow">Colour of its sides<input id="ouSide" type="color"></label>
 <label id="ouHighRow">Height (mm)<input id="ouHigh" data-name="The height" type="number" data-mm step="100"></label>
 <label id="ouWideRow">Width (mm)<input id="ouWide" data-name="The width" type="number" data-mm step="100"></label>
+<label id="ouFootRow">Painted foot (mm)<input id="ouFoot" data-name="The foot of the post" type="number" data-mm step="50"></label>
+<label id="ouPostColourRow">Colour<input id="ouPostColour" type="color"></label>
+<label id="ouFootColourRow">Colour of the foot<input id="ouFootColour" type="color"></label>
 <label id="ouLongRow">Length (mm)<input id="ouLong" data-name="The length" type="number" data-mm step="10"></label>
 </div>
 <div id="ouMore"><button id="ouUndo" type="button">Undo</button><button id="ouDelete" type="button">Delete</button></div>
@@ -1312,6 +1315,10 @@ main #rail button{width:100%}
 <label id="ouRoofColourRow">Colour<input id="ouRoofColour" type="color"></label>
 </div>
 <h3>Outer walls</h3>
+<div id="ouFrameRow"><label class="check" title="Under a deck, balcony or room that reaches over the floor below"><input id="ouFrameOn" type="checkbox"> Timber beams under a floor that reaches out</label>
+<div class="ouGrid"><label id="ouFrameColourRow">Colour of the beams<input id="ouFrameColour" type="color"></label>
+<label id="ouFrameHighRow">Height of the beams (mm)<input id="ouFrameHigh" data-name="The height of the beams" type="number" data-mm step="10"></label>
+<label id="ouFrameAlongRow">They lie<select id="ouFrameAlong"></select></label></div></div>
 <label class="check"><input id="ouWallsOn" type="checkbox"> A finish of their own</label>
 <div id="ouWallsRow" class="ouGrid"><label>Finish<select id="ouWallsKind"></select></label><label>Colour<input id="ouWalls" type="color"></label></div>
 </div>

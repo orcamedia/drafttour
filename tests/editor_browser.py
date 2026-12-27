@@ -1835,6 +1835,25 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_posts_and_a_frame_under_a_deck(self):
+        """A post is placed in the garden dialog, gets a foot and a height, and timber goes under the floor that reaches out. The build makes the same of it."""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            source, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            source.write_text(json.dumps(outside_shapes.timbered(False)), encoding='utf-8'); m = model.load(source); editor.write(m, html)
+            browser, errors = launch(runtime), []; page = browser.new_page(viewport=dict(width=1280, height=1100)); page.on('pageerror', lambda e: errors.append(str(e))); page.goto(html.as_uri())
+            page.click('#openOutside')
+            expect(page.locator('#ouFrameOn')).to_be_checked(); page.uncheck('#ouFrameOn'); expect(page.locator('#ouFrameHigh')).to_be_hidden(); page.check('#ouFrameOn')
+            page.fill('#ouFrameHigh', '240'); page.press('#ouFrameHigh', 'Tab'); page.select_option('#ouFrameAlong', 'down')
+            page.click('#ouDraw-post'); at = page.evaluate("(()=>{const b=$('ouBoard'),p=new DOMPoint(15500,1000).matrixTransform(b.getScreenCTM());return [p.x,p.y];})()"); page.mouse.click(*at)
+            expect(page.locator('#ouWide')).to_have_value('220'); expect(page.locator('#ouHigh')).to_have_value(''); expect(page.locator('#ouFootColour')).to_be_hidden()
+            page.fill('#ouFoot', '500'); page.press('#ouFoot', 'Tab'); expect(page.locator('#ouFootColour')).to_be_visible()
+            page.fill('#ouWide', '20'); expect(page.locator('#ouWrong')).to_contain_text('from 60 to 1000'); page.fill('#ouWide', '260'); page.press('#ouWide', 'Tab')
+            page.fill('#ouHigh', '1500'); page.press('#ouHigh', 'Tab'); page.fill('#ouHigh', ''); page.press('#ouHigh', 'Tab')      # empty again: up to the floor above
+            expect(page.locator('#ouWrong')).to_be_empty(); page.click('#ouSave')
+            raw = page.evaluate('JSON.parse(JSON.stringify(all.outside))'); self.assertEqual(raw['frame'], dict(height=240, along='down')); [post] = raw['posts']; post.pop('id', None); self.assertEqual({k: v for k, v in post.items() if k != 'at'}, dict(foot=500, width=260)); self.assertLess(math.dist(post['at'], (15500, 1000)), 80)
+            again = outside_shapes.timbered(False); again['outside'] = raw; self.assertEqual(outside_shapes.apart(json.loads(json.dumps(model.parse(again, source).outside.data)), page.evaluate('outsideForTour()')), [])
+            self.assertEqual(errors, []); browser.close()
+
     def test_by_the_sea(self):
         """In the dialog Outside: the sea along one side of the plot, a roof over the lower of two floors that reaches further at one end, and a timber railing. What it saves builds."""
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
