@@ -457,8 +457,8 @@ const besideTap = (mat, x, y, z, h, far) => { const s = y + h * .8; round(mat, x
 /*endVanity*//*tint*/// clear glass in a colour of its own: light goes through it
 const tinted = o => { if (!o.tint) return; const n = 'tint ' + o.tint; MATS[n] ||= { c: o.tint, r: .06, clear: .55 }; return n; };
 /*endTint*/// a bowl that stands on a worktop: an oval cup with a thin rim and its drain
-const bowl = (x, y, z, rx, rz, h, metal/*tint*/, look/*endTint*/) => { const r = (k, f, m = 0) => [y + h * k, rx * f - m, rz * f - m, rz * f - m];
-  skinned(/*tint*/look || /*endTint*/'china', x, z, [y, r(0, .5), r(.05, .57), r(.25, .75), r(.55, .91), r(.85, .985), r(.97, 1), r(1, 1, .004), r(1, 1, .009), r(.96, 1, .013), r(.8, .97, .014), r(.5, .87, .014), r(.27, .68, .014), r(.17, .42, .012), r(.15, .2), y + h * .15], 48);
+const bowl = (x, y, z, rx, rz, h, metal/*tint*/, glassy/*endTint*/) => { const r = (k, f, m = 0) => [y + h * k, rx * f - m, rz * f - m, rz * f - m];
+  skinned(/*tint*/glassy || /*endTint*/'china', x, z, [y, r(0, .5), r(.05, .57), r(.25, .75), r(.55, .91), r(.85, .985), r(.97, 1), r(1, 1, .004), r(1, 1, .009), r(.96, 1, .013), r(.8, .97, .014), r(.5, .87, .014), r(.27, .68, .014), r(.17, .42, .012), r(.15, .2), y + h * .15], 48);
   round(metal, x, y + h * .15 + .002, z, .042, .005); };
 // a mirror on the wall behind, its glass r half as wide and top at y1. An arch is round from y1 - r up. The tour gives it a real reflection
 const looking = (x, y0, y1, z, r, arch, frame) => { const s = arch ? y1 - r : y1, edge = (Q, d) => { Q.moveTo(x - r - d, y0 - d); Q.lineTo(x + r + d, y0 - d); Q.lineTo(x + r + d, arch ? s : s + d); arch ? Q.absarc(x, s, r + d, 0, PI, false) : Q.lineTo(x - r - d, s + d); Q.lineTo(x - r - d, y0 - d); return Q; }, ring = edge(new T.Shape(), .012); ring.holes.push(edge(new T.Path(), -.001));
