@@ -22,6 +22,7 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 import yaml
 
 from . import bake, brand, check, collection, design, dxf, editor, firm, jobs, layoutcheck, model, models, output, packs, pdf, pdf_lines, photos, places, render, serve, sizes, team, wallsheets, web, workspace
+from .render import pano
 
 
 class StudioError(Exception):
@@ -207,6 +208,7 @@ class Studio:
         self.assistant = os.environ.get("DRAFTTOUR_MODEL", "").strip()
         self.token = secrets.token_urlsafe(32)
         self.page = self.key = self.url = None
+        self.around = None                                 # the last 360° tour: its key, its page and where it was published
         self.draft = m if m and m.path.resolve() != (project / 'plan.yaml').resolve() else None   # opened with --draft
         self.seat = team.Seat()
         self.autosaved, self.kept = None, 0                # the version autosave wrote last, and when a version went into backups/
@@ -380,11 +382,13 @@ class Studio:
         self.allow('render')
         job = json.loads(body)
         room, kind = job['room'], job['kind']
-        if not isinstance(room, str) or kind not in ('still', 'pano', 'both'):
+        if not isinstance(room, str) or kind not in ('still', 'pano', 'both', 'tour'):
             raise StudioError('Choose a room and an image format.')
         by = render.engine_for()                           # Cycles, in Blender or alone, when it is there. It needs more rays for a pixel, and is still the faster one
         width, rays = {'draft': (640, (4, 32)), 'standard': (1280, (16, 128)), 'high': (2048, (48, 256))}[job['quality']]
         samples = rays[by == render.PHOTO]
+        if kind == 'tour':
+            return self.around_tour(job, {640: 1024, 1280: 2048, 2048: 4096}[width], min(samples, pano.SAMPLES[by]))      # one sees a third of it at a time
         m = model.parse(model.read_yaml(job['draft']), Path('draft.yaml'), self.project)
         rooms, project = [room] if room else [], self.project
         render.check(m, rooms, kind != 'pano', kind != 'still', width, samples)          # an unknown room is refused at once. Where each camera stands is found in the job: it takes a while
@@ -404,6 +408,31 @@ class Studio:
                     shutil.copyfile(file, kept / file.name)
                 return dict(count=len(shots), folder=short(kept))
         return self.begin('render', f'Pictures of {room or "every room"}', work, render.RenderError)
+
+    def around_tour(self, job, width, samples):
+        """The 360° tour of the draft: every room, and the night as well when the plan has it."""
+        m = firm.use(model.parse(model.read_yaml(job['draft']), Path('draft.yaml'), self.project), self.profile() or {})
+        project = self.project
+        render.check(m, [], False, True, width, samples)
+        if render.missing():
+            raise StudioError(render.missing())
+
+        def work(task):
+            with tempfile.TemporaryDirectory() as folder:
+                made = Path(folder) / f"{project.name.strip('_')}-360.html"
+                shots = pano.tour(m, made, width, samples, job=task)
+                task.data, key = made.read_bytes(), secrets.token_hex(12)
+                with self.lock:
+                    self.around = dict(key=key, page=task.data, url=None)
+                night = bool(m.lighting.get('night'))
+                said = dict(count=len(shots) // (2 if night else 1), night=night, tour=key, file=made.name)
+                if workspace.is_example(project):
+                    return said
+                kept = project / 'output'
+                kept.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(made, kept / made.name)
+                return said | dict(folder=short(kept))
+        return self.begin('render', '360° tour', work, render.RenderError)
 
     def tour(self, body):
         """The tour to check or show: the generated one with this key, or the one of the last build."""
@@ -475,6 +504,9 @@ class Studio:
         if not self.repo:                                  # never guess where a client's plan becomes public
             raise StudioError(NO_REPO)
         with self.lock:
+            if self.around and key == self.around['key']:
+                self.around['url'] = self.around['url'] or publish(self.repo, self.around['page'], key)
+                return self.around['url']
             if not self.key or key != self.key:
                 raise StudioError('This preview expired. Close this window and generate again.')
             if not self.url:

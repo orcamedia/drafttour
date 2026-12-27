@@ -122,7 +122,7 @@ function offlineTour(){
     (_,key,file)=>key?labels[key]:'<script>'+code[file].replaceAll('</','<\\/').replaceAll('<!--','<\\!--')+'<'+ '/script>');
 }
 
-let tourResult=null;
+let tourResult=null,sharePano;
 async function studioRequest(action,body,headers={}){
   const response=await fetch('/'+action,{method:'POST',headers:{...headers,'X-Studio':DATA.studio.token,'X-Page':DATA.studio.page||'','Content-Type':'text/plain'},body});
   if(!response.ok) throw Error(await response.text());
@@ -146,6 +146,7 @@ function setupTours(){
     if(dragging()||dialog.open)return;
     if(walking) stopSteps();
     $('clientPacket').hidden=true;
+    for(const id of ['tourCheck','tourHeadset']) $(id).style.display='';
     for(const id of ['tourReady','sharedTour','confirmPublish','offlineShare','publishNote']) $(id).hidden=true;
     $('tourHeading').textContent=action==='publish'?'Publish & Share':action==='download'?'Download Tour':'Generate Tour';
     status.textContent='Building the current floor plan…';
@@ -182,6 +183,19 @@ function setupTours(){
     }catch(error){status.textContent=error.message;}
     finally{busy(false);}
   }
+  sharePano=result=>{ // the 360° tour goes the same way. The next 3D tour is made anew
+    if(dialog.open) return;
+    if(tourResult) URL.revokeObjectURL(tourResult.url);
+    tourResult={...result,draft:null,url:URL.createObjectURL(result.blob)};
+    for(const id of ['sharedTour','offlineShare','clientPacket']) $(id).hidden=true;
+    for(const id of ['tourCheck','tourHeadset']) $(id).style.display='none'; // they are for the 3D tour
+    $('tourHeading').textContent='Publish & Share';
+    status.textContent=result.name+' · '+(result.blob.size/1048576).toFixed(1)+' MB · Ready to view';
+    $('previewTour').href=$('saveTour').href=tourResult.url;$('saveTour').download=result.name;
+    $('tourReady').hidden=$('publishNote').hidden=$('confirmPublish').hidden=false;
+    $('publishTarget').textContent=DATA.studio.repo;
+    dialog.showModal();
+  };
   $('clientPacket').onclick=async()=>{
     busy(true);
     status.textContent='Preparing measured sheets and client packet…';
@@ -230,7 +244,17 @@ function setupRenders(){
   const fields=['renderRoom','renderKind','renderQuality'];
   const off=DATA.studio?.off?.includes('render');
   $('roomImages').hidden=!!off;
-  function clear(){status.textContent='The camera stands where it shows the most of the room. '+(DATA.studio?.photo?'The pictures have the quality of a photo.'+(DATA.studio.slow?' Without Blender this PC draws them on its processor, which can take minutes for each. Start with Preview.':''):'With Blender 5 installed, which is free, the pictures have the quality of a photo.')+' You can go on editing meanwhile.';}
+  const SIZE={draft:['Preview',640,1024],standard:['Standard',1280,2048],high:['High',2048,4096]};
+  const slow=DATA.studio?.slow?' Without Blender this PC draws the pictures on its processor, which can take minutes for each. Start with Preview.':'';
+  function clear(){
+    const tour=$('renderKind').value==='tour';
+    const quality=$('renderQuality').value;
+    $('renderQuality').replaceChildren(...Object.entries(SIZE).map(([k,q])=>new Option(q[0]+' · '+q[tour?2:1]+' px',k)));
+    $('renderQuality').value=quality;
+    $('renderRoom').disabled=tour;
+    if(tour) status.textContent='One page with every room'+(all.outside?' and the garden':'')+'. Visitors look around and go through the doors to the next room, also without internet. '+(all.lighting?.night?'It has Day and Night. ':'')+'Some call it a 720° tour.'+(DATA.studio?.photo?'':' With Blender 5 installed, which is free, the pictures have the quality of a photo.')+slow+' You can go on editing meanwhile.';
+    else status.textContent='The camera stands where it shows the most of the room. '+(DATA.studio?.photo?'The pictures have the quality of a photo.'+slow:'With Blender 5 installed, which is free, the pictures have the quality of a photo.')+' You can go on editing meanwhile.';
+  }
   $('roomImages').onclick=()=>{
     if(dragging()||dialog.open)return;
     if(jobRuns()) return void $('jobDialog').showModal();

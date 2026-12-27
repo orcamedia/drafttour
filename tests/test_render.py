@@ -166,6 +166,15 @@ class RoomViews(unittest.TestCase):
         own = int(m.outside.data['ground']['color'][3:5], 16) / 255; self.assertAlmostEqual(grass['color'][1], own**2.2 * photo['gain'] * .68, places=4)
         for kind in ('water', 'land'): self.assertNotIn(kind, [o['kind'] for o in told(flat())[0]['materials']])
 
+    def test_a_house_plant_has_leaves_without_a_picture(self):
+        """Its colour is called leaf, as are the leaves that are cut out of a photo. Blender stopped at the first plan with one."""
+        plan = dict(name='Made up', outline=[[0, 0], [4400, 0], [4400, 4400], [0, 4400]], walls=[[0, 0, 4400, 200], [0, 4200, 4400, 4400], [0, 0, 200, 4400], [4200, 0, 4400, 4400]],
+                    items=[dict(type='plant', at=[3400, 500, 3900, 1000])], rooms=[dict(name='Room', rects=[[200, 200, 4200, 4200]])])
+        said = told(model.parse(plan, ROOT/'plan.yaml'))[0]
+        green = [o for o in said['materials'] if o['color'][1] > 1.3 * max(o['color'][0], o['color'][2])]
+        self.assertTrue(green)
+        self.assertEqual({(o['kind'], *o['maps']) for o in green}, {('plain',), ('leaf2',)})      # its second green has a name of its own
+
     def test_realistic_plants_are_in_the_scene(self):
         """Their leaves, in a few shades that share one picture, for both renderers. The other plan has the drawn ones."""
         raw = copy.deepcopy(outside_shapes.TERRACE); raw['outside'] |= dict(plants=[dict(type=t, at=[-3000, y]) for t, y in (('tree', 1000), ('pine', 4000), ('palm', 7000))], plot=[-6000, -6000, 20000, 20000], fence=dict(type='hedge'))
