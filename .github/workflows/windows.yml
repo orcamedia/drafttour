@@ -37,7 +37,7 @@ jobs:
 
   app:
     runs-on: windows-2025
-    timeout-minutes: 60
+    timeout-minutes: 110                                     # Cycles is made when it changed, and it works on the processor here
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with: {persist-credentials: false}
@@ -55,6 +55,13 @@ jobs:
           }
           if (-not (Found)) { throw 'WebView2 is not on this computer' }
           "WebView2 $(Found)"
+      - id: cycles
+        run: '"made=$(windows/cycles.ps1 -Which)" >> $env:GITHUB_OUTPUT'
+        shell: pwsh
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: dist/cycles
+          key: cycles-windows-${{ steps.cycles.outputs.made }}
       - run: windows/build.ps1 -Check "$env:RUNNER_TEMP\DraftTour-check.exe"
         env: {VERSION: '${{ inputs.version }}'}
       - name: Install

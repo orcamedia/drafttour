@@ -39,7 +39,7 @@ so does a tour or a built file that you open. Closing the window quits the app.
   a minute longer. On an Intel Mac both need [Blender](https://www.blender.org) 5. The tour check needs Google Chrome.
 - Publishing to GitHub and the other options of `build.py` need the folder version below.
 
-**The Windows app** (Windows 10 or 11, 64-bit) is an installer of about 110 MB. Open it and follow the steps. It needs no administrator. Studio opens in the app's own
+**The Windows app** (Windows 10 or 11, 64-bit) is an installer of about 170 MB. Open it and follow the steps. It needs no administrator. Studio opens in the app's own
 window, and so does a tour or a built file that you open. Closing the window quits the app.
 
 - The installer is not signed yet, so Windows may say that it protected your PC. Choose **More info**, then **Run anyway**.
@@ -50,7 +50,10 @@ window, and so does a tour or a built file that you open. Closing the window qui
 - The window is shown by WebView2, the part of Microsoft Edge that Windows 11 has and Windows 10 nearly always has. On a PC without
   it, Studio opens in your browser as before; then keep the small DraftTour window open while you work. To have it that way on any
   PC, set the environment variable `DRAFTTOUR_BROWSER` to `1`.
-- The tour check uses Chrome or Edge, so nothing has to be installed. Realistic light needs Blender 5. **View on headset** needs
+- Room pictures have the quality of a photo and realistic light works, both without Blender. The app works them out on the processor, so a
+  picture can take minutes and light takes several minutes for each floor, at **Normal** about four times as long. Studio says so and starts with the shorter choice.
+  With [Blender](https://www.blender.org) 5 installed both use a suitable graphics card instead, which is many times faster.
+- The tour check uses Chrome or Edge, so nothing has to be installed. **View on headset** needs
   `openssl`, which Windows does not have; putting the tour on an `https://` web host works instead.
 
 **From the folder on a Mac**, nothing has to be installed first either:
@@ -84,7 +87,7 @@ On a Mac, starting Studio once also does the two `uv` steps.
 Optional: the tour check needs a browser (`.venv/bin/playwright install chromium`, or Chrome). Baking indirect light needs
 Node and Blender 5, or [Cycles alone](#cycles-without-blender); if they are not found, set `BLENDER` or `NODE` to their full path. The VR test server needs openssl.
 Still and panorama rendering needs Node, and Blender 5 or a C++17 compiler. With Blender the pictures have the quality of
-a photo and are made on the graphics chip. So they are without Blender on a Mac with Apple silicon, once
+a photo and are made on the graphics chip. So they are without Blender on a Mac with Apple silicon, and on Windows on the processor, once
 [Cycles is made](#cycles-without-blender). Otherwise the small renderer draws them on the processor: it needs
 a compiler such as Clang or GCC. On macOS, install the Xcode Command Line Tools with `xcode-select --install`. Set `CXX` to
 the compiler's executable path if it is outside your PATH.
@@ -2080,6 +2083,11 @@ in the opened project. Undo and redo work for individual changes.
 **Make realistic light** in Studio saves the plan and works out the indirect light, the same as `--bake`. **Normal** is
 meant for clients; **Quick look** has more grain. A window shows the progress and can stop it, and you can go on editing meanwhile.
 When it is ready, choose **Build files** to use it in the tours. It is not offered for the examples until you save your own copy.
+The garden is not part of that light: the tour draws the shadows of the sun once, when it opens, on the ground, the outer walls, the plants and
+the land around the plot. Pools and the sea mirror the sky and what stands around them, as in a tour without realistic light. On a device that
+is too slow for this, and with **Quality** on **Fast**, the mirror is left out and shadows get a plain edge.
+
+Whoever walks or looks at the outside sees a drawn sky with thin clouds. It follows the plan's sun and the brightness of its sky, and is dark at night.
 
 Export YAML to keep the project-wide `sun` vector and `lighting` settings. Generated tours
 include them automatically. For indirect illumination and all fittings, bake again after
@@ -3003,19 +3011,21 @@ build takes from this computer or downloads. The app runs on macOS 14 or newer.
 
 ### Cycles without Blender
 
-The app for Apple silicon draws its room pictures and works out realistic light with Cycles, the renderer of Blender, as a small program of its own. `mac/build.sh` makes it
-the first time. To have it in a copy of the repository as well, make it yourself:
+The apps for Apple silicon and for Windows draw their room pictures and work out realistic light with Cycles, the renderer of Blender, as a small program of its own.
+`mac/build.sh` and `windows/build.ps1` make it the first time. To have it in a copy of the repository as well, make it yourself:
 
     mac/cycles.sh           # needs Xcode, CMake and Git LFS, and about 150 MB of downloads
+    windows/cycles.ps1      # needs PowerShell 7, Visual Studio 2022 or newer with the C++ tools 14.44, CMake, Ninja and Git LFS, and about 350 MB of downloads
 
 It goes to `dist/cycles/`, about 100 MB, where DraftTour finds it. `DRAFTTOUR_CYCLES` names one that is somewhere else. Blender still goes first
-when it is installed, and the two give nearly the same picture and the same light. On the first use the program prepares itself for the graphics chip,
+when it is installed, and the two give nearly the same picture and the same light. The one for Windows uses only the
+processor, not a graphics card. On a Mac the program prepares itself for the graphics chip on the first use,
 which takes up to a minute, once for pictures and once for light; the result is kept in `~/Library/Caches/DraftTour`.
 
-Cycles has the Apache 2.0 licence and may be passed on with an app under any licence. The rest of Blender is under the GPL, so the script
-leaves its files out, puts DraftTour's own sky and final colours in their place, and stops if a GPL file was used. The licences of
+Cycles has the Apache 2.0 licence and may be passed on with an app under any licence. The rest of Blender is under the GPL, so the scripts
+leave its files out, put DraftTour's own sky and final colours in their place, and stop if a GPL file was used. The licences of
 Cycles and its libraries are in `LICENSES.md` beside the program. It is not made for Intel Macs, because Blender no longer makes the
-libraries for them, and not yet for Windows.
+libraries for them.
 
 **Signing:** with a **Developer ID Application** certificate in your keychain, the build signs the app with it. Without one it still builds,
 and the app is meant for your own Mac. To give the app to others without a warning from macOS, let Apple check it too. Sign in

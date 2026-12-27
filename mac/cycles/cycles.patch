@@ -201,6 +201,19 @@ index 08a0bc35fa6..7be370211a1 100644
    endif()
    set(${libraries} "${${libraries}}" PARENT_SCOPE)
  endfunction()
+diff --git a/intern/mikktspace/mikk_util.hh b/intern/mikktspace/mikk_util.hh
+index f8a7e94..6edde2d 100644
+--- a/intern/mikktspace/mikk_util.hh
++++ b/intern/mikktspace/mikk_util.hh
+@@ -19,6 +19,8 @@
+ 
+ namespace mikk {
+ 
++using uint = unsigned int; /* DraftTour: Windows has no such name */
++
+ inline bool not_zero(const float fX)
+ {
+   return fabsf(fX) > FLT_MIN;
 diff --git a/intern/sky/CMakeLists.txt b/intern/sky/CMakeLists.txt
 index fe56f5e0932..1f1cb2155c3 100644
 --- a/intern/sky/CMakeLists.txt

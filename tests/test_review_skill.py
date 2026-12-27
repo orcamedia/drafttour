@@ -160,6 +160,23 @@ class ReviewSkill(unittest.TestCase):
         found = self.tool['review'](model.load(ROOT / 'projects/reef-house/plan.yaml'))[1]
         self.assertEqual([o['text'] for o in found if o['level'] == 'problem'], [])
 
+    def test_the_samples(self):
+        """Every plan that people start from, and the styled home in each of its eight styles."""
+        text = {p.name: p.read_text(encoding='utf-8') for p in sorted((ROOT / 'examples').glob('*.yaml')) if p.name != 'furniture-pricing.yaml'}
+        text |= {p.parent.name: p.read_text(encoding='utf-8') for p in (ROOT / 'projects').glob('*/plan.yaml')}
+        home = text.pop('styled-home.yaml')
+        text |= {style: home.replace('birch_', style) for style in ('arc_', 'line_', 'forge_', 'birch_', 'reed_', 'cove_', 'atoll_', 'lagoon_')}
+        for name, plan in text.items():
+            with self.subTest(name):
+                found = self.tool['review'](model.parse(yaml.safe_load(plan), ROOT / 'plan.yaml'))[1]
+                self.assertEqual([o['text'] for o in found if o['level'] == 'problem'], [])
+
+    def test_chairs_under_a_library_table(self):
+        """A dining table of the library is a coffee table in the plan. Chairs go under it, but not into a low one."""
+        clash = lambda table: [o['text'] for o in self.review(office(items=[dict(type='coffee_table', model=table, at=[3000, 3000]), dict(type='chair', model='dining_chair', at=[3000, 2700])]))[1] if o['kind'] == 'clash']
+        self.assertEqual(clash('birch_dining_table'), [])
+        self.assertEqual(len(clash('birch_coffee_table')), 1)
+
     def test_odd_plans(self):
         full = office(items=[dict(type='box', at=[100, 100, 6100, 6100])])
         layout = self.tool['review'].__globals__

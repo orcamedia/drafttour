@@ -1089,6 +1089,32 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_sun_on_the_garden_in_realistic_light(self):
+        """A tour with calculated light has no sun of its own: the shadows on its ground are drawn once. They lie on the side away from the sun, not beyond the plot, and go at night."""
+        raw = dict(outside_shapes.LEVELS, sun=[10, 10, 0])
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            home, errors = Path(folder), []; browser = launch(runtime, drawn=True); page = browser.new_page(viewport=dict(width=800, height=600)); page.on('pageerror', lambda e: errors.append(str(e)))
+            page.on('console', lambda said: errors.append(said.text) if said.type == 'error' else None); m = model.parse(raw, home / 'plan.yaml')
+            web.write(m, home / 'tour.html'); page.goto((home / 'tour.html').as_uri()); page.evaluate('window.tourReady'); self.assertIsNone(page.evaluate('__view.shaded(-1500,0,3500)??null'))     # the live sun throws its own
+            web.write(m, home / 'baked.html', even_light(page)); page.goto((home / 'baked.html').as_uri()); page.evaluate('window.tourReady')
+            shaded = lambda x, d, y=0: page.evaluate('([x,y,d])=>__view.shaded(x,y,d)', [x, y, d])
+            self.assertLess(shaded(-1500, 3500), .75); self.assertGreater(shaded(12000, 3000), .97); self.assertGreater(shaded(-13990, 3500), .97)
+            self.assertGreater(shaded(-1500, 3500, 20000), .97); self.assertGreater(shaded(-200000, 3500), .97)     # above the shadow, and far beyond it
+            page.click('[data-m=out]'); self.assertEqual(errors, []); browser.close()
+
+    def test_sky_and_the_mirror_of_the_water(self):
+        """Whoever walks or looks at the outside sees a sky, darker at night. Water mirrors what is around it, with and without calculated light, but not on Fast."""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            home, errors = Path(folder), []; browser = launch(runtime, drawn=True); page = browser.new_page(viewport=dict(width=800, height=600)); page.on('pageerror', lambda e: errors.append(str(e)))
+            page.on('console', lambda said: errors.append(said.text) if said.type == 'error' else None); m = model.parse(outside_shapes.LEVELS, home / 'plan.yaml'); web.write(m, home / 'tour.html'); visit = lambda name: (page.goto((home / name).as_uri()), page.evaluate('window.tourReady'))
+            visit('tour.html'); web.write(m, home / 'baked.html', even_light(page))
+            for name in ('tour.html', 'baked.html'):
+                with self.subTest(name):
+                    visit(name); sky = lambda: page.evaluate('__view.sky()'); page.select_option('#quality', 'high'); self.assertFalse(sky()[0]); page.click('[data-m=out]'); page.wait_for_function('__view.sky()[0]'); day = sky()[1]
+                    self.assertEqual(page.evaluate('__view.mirror()'), [[True, True]]); page.select_option('#quality', 'fast'); self.assertEqual(page.evaluate('__view.mirror()'), [[False, True]]); page.select_option('#quality', 'high'); self.assertEqual(page.evaluate('__view.mirror()'), [[True, True]])
+                    if name == 'tour.html': page.click('#viewNight'); page.wait_for_function('b=>__view.sky()[1][1]<b/4', arg=day[1])
+            self.assertEqual(errors, []); browser.close()
+
     def test_reflections_under_the_roof(self):
         """A ray that is reflected up meets the slopes of the room, not a flat ceiling. Dormers are left out."""
         from drafttour import ceilings
@@ -1577,7 +1603,7 @@ class EditorBrowser(unittest.TestCase):
         with self.tour_of(plan) as page:
             page.set_viewport_size(dict(width=390, height=820)); page.wait_for_timeout(500)
             for code in ('en', *languages.CODES):
-                page.select_option('#language', code); page.wait_for_timeout(150)
+                page.select_option('#language', code); page.evaluate('new Promise(done => { let n = 4; const next = () => n-- ? requestAnimationFrame(next) : done(); next(); })')     # the names are placed when the picture is drawn, however slow the computer
                 boxes = page.evaluate("[...document.querySelectorAll('.pin')].filter(e=>!e.hidden).map(e=>{const q=e.getBoundingClientRect();return [e.textContent,q.left,q.right,q.top,q.bottom]})")
                 self.assertGreater(len(boxes), 5, code)
                 for i, (name, left, right, top, bottom) in enumerate(boxes):
@@ -3787,7 +3813,8 @@ class EditorBrowser(unittest.TestCase):
             slow(job, 'Light on the floor')
             return 'x', 'baked'
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime, patch('drafttour.render.run', pictures), patch('drafttour.render.missing', return_value=''), \
-                patch('drafttour.bake.light', light), patch('drafttour.bake.missing', side_effect=['Install Blender first.', '', '']):
+                patch('drafttour.bake.light', light), patch('drafttour.bake.missing', side_effect=['Install Blender first.', '', '']), \
+                patch('drafttour.bake.slow', return_value=True), patch('drafttour.render.slow', return_value=True), patch('drafttour.render.engine_for', return_value='photo'):
             projects = Path(folder)
             for name in ('flat', 'other'):
                 (projects / name).mkdir()
@@ -3807,6 +3834,10 @@ class EditorBrowser(unittest.TestCase):
             page.goto(f'http://{server.host}/p/flat/')
             page.click('#roomImages')
             expect(page.locator('#renderStatus')).to_contain_text('The camera stands where it shows the most of the room.')
+            expect(page.locator('#renderStatus')).to_contain_text('on its processor')
+            page.select_option('#renderKind', 'tour')
+            expect(page.locator('#renderStatus')).to_contain_text('on its processor')
+            page.select_option('#renderKind', 'still')
             page.select_option('#renderRoom', label='Every room')
             page.click('#renderNow')
             expect(page.locator('#jobText')).to_contain_text('Hall')
@@ -3837,6 +3868,8 @@ class EditorBrowser(unittest.TestCase):
             page.click('#closeBake')
             page.click('#makeLight')
             expect(page.locator('#bakeStatus')).to_contain_text('simple light')
+            expect(page.locator('#bakeStatus')).to_contain_text('on its processor')
+            expect(page.locator('#bakeQuality')).to_have_value('quick')
             page.click('#bakeNow')
             expect(page.locator('#jobText')).to_contain_text('Light on the floor')
             page.click('#jobStop')

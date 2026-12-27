@@ -1,9 +1,10 @@
 """Realistic light by Cycles without Blender: the scene both get, which point each pixel of a light picture shows, and when it is used.
-What needs the program itself runs on Macs with Apple silicon where mac/cycles.sh has made it, and is compared with Blender where that is installed too."""
+What needs the program itself runs where mac/cycles.sh or windows/cycles.ps1 has made it, and is compared with Blender where that is installed too."""
 import copy
 import json
 import os
 import shutil
+import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as xml
@@ -13,13 +14,13 @@ from unittest.mock import patch
 import numpy as np
 from shapely.geometry import Polygon
 
-from drafttour import bake, jobs, model
+from drafttour import bake, jobs, model, render
 from drafttour.bake import cycles_bake, shapes
 from drafttour.render import cycles
 from test_ceilings import HERE, attic
 
 NODE = shutil.which('node') or next((p for p in bake.NODE if Path(p).exists()), None)
-ALONE = unittest.skipUnless(cycles.program() and NODE, 'Needs the program that mac/cycles.sh makes, and Node')
+ALONE = unittest.skipUnless(cycles.program() and NODE, 'Needs the program that mac/cycles.sh or windows/cycles.ps1 makes, and Node')
 BLENDER = next((p for p in bake.BLENDER if Path(p).exists()), None)
 
 
@@ -115,6 +116,18 @@ class Alone(unittest.TestCase):
                 self.assertTrue(((flat * a[:, 0, 3:6]).sum(1) >= 0).all())
                 if q is not scene.atlas: self.assertTrue((flat[:, 2] * (1 if q is scene.floor else -1) > 0).all())
 
+    def test_progress(self):
+        """The bar moves within a step too, for on a processor each takes minutes."""
+        job, seen = jobs.Job(), []
+
+        def make(folder, program, samples, finer, invoke, line):
+            for text in ('steps 4', 'sample 1 2', 'sample 2 2', 'atlas', 'sample 1 2', 'floor', 'ceil', 'small'): line('BAKE ' + text); seen.append(round(job.part, 3))
+            return ''
+        with patch.object(bake, 'maker', lambda: ('cycles', True)), patch.object(bake, 'program', lambda *a: 'node'), patch.object(jobs.Job, 'run', lambda *a, **k: (0, '', '')), \
+                patch.object(cycles_bake, 'make', make), patch.object(bake, 'pack', lambda *a: 'light'):
+            self.assertEqual(bake.run('{"lighting": {}}', 'key', 4, {}, job), 'light')
+        self.assertEqual(seen, [.05, .157, .264, .275, .382, .5, .725, .95])
+
     def test_when_it_is_used(self):
         """Blender first, then Cycles alone. Without either Studio says what to install."""
         found = lambda name, *rest: '/here/' + name
@@ -123,8 +136,11 @@ class Alone(unittest.TestCase):
             return '/here/' + name
         with patch.object(shutil, 'which', lambda p: p), patch.object(bake, 'program', found), patch.object(cycles, 'program', lambda: Path('cycles')):
             self.assertEqual(bake.maker(), ('/here/blender', False))
+            with patch.object(sys, 'platform', 'win32'): self.assertFalse(bake.slow())
         with patch.object(shutil, 'which', lambda p: None), patch.object(bake, 'program', found), patch.object(cycles, 'program', lambda: Path('cycles')):
             self.assertEqual(bake.maker(), ('cycles', True))   # BLENDER names one that is gone
+            for system, slow in (('darwin', False), ('win32', True)):         # Studio says before how long it takes
+                with patch.object(sys, 'platform', system): self.assertEqual((bake.slow(), render.slow()), (slow, slow))
         with patch.object(bake, 'program', none):
             with patch.object(cycles, 'program', lambda: Path('cycles')): self.assertEqual((bake.maker(), bake.missing()), (('cycles', True), ''))
             with patch.object(cycles, 'program', lambda: None):

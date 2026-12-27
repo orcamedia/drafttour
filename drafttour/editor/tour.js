@@ -248,14 +248,15 @@ function setupRenders(){
   const off=DATA.studio?.off?.includes('render');
   $('roomImages').hidden=!!off;
   const SIZE={draft:['Preview',640,1024],standard:['Standard',1280,2048],high:['High',2048,4096]};
+  const slow=DATA.studio?.slow?' Without Blender this PC draws the pictures on its processor, which can take minutes for each. Start with Preview.':'';
   function clear(){
     const tour=$('renderKind').value==='tour';
     const quality=$('renderQuality').value;
     $('renderQuality').replaceChildren(...Object.entries(SIZE).map(([k,q])=>new Option(q[0]+' · '+q[tour?2:1]+' px',k)));
     $('renderQuality').value=quality;
     $('renderRoom').disabled=tour;
-    if(tour) status.textContent='One page with every room'+(all.outside?' and the garden':'')+'. Visitors look around and go through the doors to the next room, also without internet. '+(all.lighting?.night?'It has Day and Night. ':'')+'Some call it a 720° tour. '+(DATA.studio?.photo?'':'With Blender 5 installed, which is free, the pictures have the quality of a photo. ')+'You can go on editing meanwhile.';
-    else status.textContent='The camera stands where it shows the most of the room. '+(DATA.studio?.photo?'The pictures have the quality of a photo.':'With Blender 5 installed, which is free, the pictures have the quality of a photo.')+' You can go on editing meanwhile.';
+    if(tour) status.textContent='One page with every room'+(all.outside?' and the garden':'')+'. Visitors look around and go through the doors to the next room, also without internet. '+(all.lighting?.night?'It has Day and Night. ':'')+'Some call it a 720° tour.'+(DATA.studio?.photo?'':' With Blender 5 installed, which is free, the pictures have the quality of a photo.')+slow+' You can go on editing meanwhile.';
+    else status.textContent='The camera stands where it shows the most of the room. '+(DATA.studio?.photo?'The pictures have the quality of a photo.'+slow:'With Blender 5 installed, which is free, the pictures have the quality of a photo.')+' You can go on editing meanwhile.';
   }
   $('roomImages').onclick=()=>{
     if(dragging()||dialog.open)return;

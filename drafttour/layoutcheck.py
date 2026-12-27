@@ -16,7 +16,7 @@ from shapely.affinity import rotate
 from shapely.geometry import LineString, Point, box
 from shapely.ops import unary_union
 
-from . import openinglist
+from . import models, openinglist
 
 CELL = 50
 SEATED = 600                                    # from the edge of a desk to the back of someone who sits at it
@@ -265,7 +265,7 @@ def review(m, visitors=None, targets=None, home=None):
             if over.area > 5000 and deep > 30: say('problem', 'clash', f'{called(i)} in {q.name(i.area.centroid.coords[0])} stands {deep:.0f} mm deep in a wall or column', over.centroid.coords[0], floor=title, fix='Drag it free of the wall.', ids=[tag[id(i)]])
             for o in q.things[n1 + 1:]:
                 pair = {i.type, o.type}
-                if 'chair' in pair and pair & {'kitchen', 'bar', 'table', 'desk', 'bench'}: continue      # chairs go under the table, stools under the worktop
+                if 'chair' in pair and (pair & {'kitchen', 'bar', 'table', 'desk', 'bench'} or any(map(to_sit_at, (i, o)))): continue      # chairs go under the table, stools under the worktop
                 if 'screen' in pair and pair & {'cabinet', 'desk', 'bench', 'table', 'shelf'}: continue      # stands on it
                 if not o.added and o.type != 'box' and i.type != 'box' and i.area.intersection(o.area).area > 2e4: say('problem', 'clash', f'{called(i)} and {called(o)} overlap in {q.name(i.area.centroid.coords[0])}', i.area.intersection(o.area).centroid.coords[0], floor=title, fix='Drag them apart.', ids=[tag[id(i)], tag[id(o)]])
 
@@ -446,6 +446,11 @@ def review(m, visitors=None, targets=None, home=None):
 
 def loose(i):
     return i.type in LOOSE or any(w in str(i.model or '') for w in LOOSE)
+
+
+def to_sit_at(i):
+    """The dining tables of the library and of collections are coffee tables in a plan. A chair goes under one that is as tall as a table."""
+    return i.type == 'coffee_table' and i.model in i.files and models.read(i.files[i.model])['size'][1] >= 600
 
 
 def called(i):
