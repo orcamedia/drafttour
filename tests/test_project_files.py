@@ -198,18 +198,20 @@ class ProjectFiles(unittest.TestCase):
 
     def test_the_window_to_choose_a_folder(self):
         answer = lambda out, code=0, err=b'': SimpleNamespace(stdout=out, returncode=code, stderr=err)
-        for system in ('darwin', 'linux'):
+        for system in ('darwin', 'linux', 'win32'):
             with patch.object(chooser.sys, 'platform', system), patch('drafttour.chooser.shutil.which', side_effect=lambda n: n == 'zenity'), patch('drafttour.chooser.subprocess.run') as run:
                 run.return_value = answer((str(self.flat) + '\n').encode())
                 self.assertEqual(self.ask('/open', {})[1], dict(folder='flat'))
-                self.assertIn('Choose the folder of a DraftTour project', run.call_args.args[0])
+                told = run.call_args.kwargs['env']['DRAFTTOUR_ASK'] if system == 'win32' else run.call_args.args[0]
+                self.assertIn('Choose the folder of a DraftTour project', told)
+                self.assertEqual(run.call_args.args[0][0] == 'powershell.exe', system == 'win32')
                 run.return_value = answer(b'', 1, b'User canceled. (-128)')
                 self.assertEqual(self.ask('/open', {}), (200, {}))
                 run.side_effect = OSError
                 self.assertIn('Type its address', self.ask('/open', {})[1])
                 run.side_effect = subprocess.TimeoutExpired('x', 1)
                 self.assertEqual(self.ask('/open', {}), (200, {}))
-        with patch.object(chooser.sys, 'platform', 'linux'), patch.object(chooser.os, 'name', 'posix'), patch('drafttour.chooser.shutil.which', return_value=None):
+        with patch.object(chooser.sys, 'platform', 'linux'), patch('drafttour.chooser.shutil.which', return_value=None):
             self.assertIn('no window to choose a folder', self.ask('/open', {})[1])
         with chooser.ASKING: self.assertIn('open already', self.ask('/open', {})[1])
 

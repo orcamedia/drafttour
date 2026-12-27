@@ -21,7 +21,7 @@ class NoWindow(Exception):
 def command(title):
     if sys.platform == 'darwin':
         return ['/usr/bin/osascript', '-e', 'on run asked', '-e', 'activate', '-e', 'POSIX path of (choose folder with prompt (item 1 of asked))', '-e', 'end run', title]
-    if os.name == 'nt':
+    if sys.platform == 'win32':
         return ['powershell.exe', '-NoProfile', '-STA', '-Command', WINDOWS]
     if shutil.which('zenity'):
         return ['zenity', '--file-selection', '--directory', '--title', title]
