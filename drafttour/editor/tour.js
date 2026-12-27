@@ -99,7 +99,7 @@ function modelScript(models){
 }
 // Only the pictures of the ground that this garden shows, as grounds in web.py
 function groundsOf(o){
-  const hedge=o.fence?.type==='hedge', lush=o.planting==='realistic'&&(hedge||o.plants.length||o.flowers?.length);
+  const hedge=o.fence?.type==='hedge', lush=o.planting==='realistic'&&(hedge||o.plants.length||o.flowers?.length||o.beyond);
   const kinds=[o.ground.type,...o.areas.map(q=>q.type),...(o.pools.some(p=>p.over)?['gravel']:[]),...(o.pools.length||o.levels||o.low_walls?['paving']:[]),...(o.roof?.type==='flat'?['gravel']:[]),...(lush?['plants','bark',...(hedge?['hedge']:[])]:[])];
   return Object.fromEntries(Object.entries(DATA.ground).filter(([kind])=>kinds.includes(kind)));
 }

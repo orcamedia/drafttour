@@ -47,10 +47,24 @@ function atticMade(i,o=all.outside,doc=all){
 }
 // Where the roof over the floor below comes down too low to walk under it, on a deck beside it
 function roofBeside(){
-  const i=roofLevel(all.outside,models.length);
-  if(floor!==i+1||!roofSlopedOver(all.outside)) return [];
-  const m=models[i], shell=[[leftTurning(m.outline)]], skies=(planAt(i).rooms||[]).filter(openToSky).flatMap(r=>skyRings(r,m.outline));
-  try{return roofOver(all.outside.roof,shell,skies.length?cutRegion(shell,skies.map(q=>[[leftTurning(q)]])):shell,m.ceil).slopes.flatMap(f=>regionUnder(f.shape,f.plane,[M.y-m.y+headRoom,0,0]).map(q=>q[0]));}catch{return [];}
+  const {slopes,rise}=roofBelow();return slopes.flatMap(f=>regionUnder(f.shape,f.plane,[rise+headRoom,0,0]).map(q=>q[0]));
+}
+function roofBelow(){                                              // the slopes over the floor below, what they cover, and how far this floor is above it
+  const i=roofLevel(all.outside,models.length), none={slopes:[],covered:[],rise:0};
+  if(floor!==i+1||!roofSlopedOver(all.outside)) return none;
+  const m=models[i], shell=[[leftTurning(m.outline)]], skies=(planAt(i).rooms||[]).filter(openToSky).flatMap(r=>skyRings(r,m.outline)), covered=skies.length?cutRegion(shell,skies.map(q=>[[leftTurning(q)]])):shell;
+  try{return {slopes:roofOver(all.outside.roof,shell,covered,m.ceil).slopes,covered,rise:M.y-m.y};}catch{return none;}
+}
+// The walls below that go on up under the roof, past a deck on this floor: no railing stands along them. As gable_walls() in outside.py
+function gableSides(){
+  const {slopes,covered,rise}=roofBelow(), R=DATA.railings, half=R.inset+10;
+  return covered.flatMap(([outer])=>{const ring=leftTurning(outer);return ring.flatMap((a,i)=>{
+    const b=ring[(i+1)%ring.length], l=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    if(l<R.short) return [];
+    const u=[(b[0]-a[0])/l,(b[1]-a[1])/l], n=[-u[1],u[0]], p=[a[0]+n[0],a[1]+n[1]], q=[b[0]+n[0],b[1]+n[1]], at=t=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
+    const high=Math.max(0,...slopes.flatMap(f=>lineIn(f.shape,p,q).flat().map(t=>planeAt(f.plane,at(t)))));
+    return high>rise+R.height?[[[-1,1],[l+1,1],[l+1,-1],[-1,-1]].map(([s,o])=>{const t=s<0?-half:s>l?l+half:s;return [a[0]+u[0]*t+n[0]*half*o,a[1]+u[1]*t+n[1]*half*o];})]:[];
+  });});
 }
 const atticSeen=new WeakMap();
 // Kept by syncCeilings() for each floor, and read many times

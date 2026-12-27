@@ -37,6 +37,7 @@ VERSIONS = {
     24: 'a building and its decks over water, and a thatched roof',
     25: 'the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m',
     26: 'bathtubs, tubs and bowls of clear coloured glass, a round platform at the steps of a pool, climbing plants, and carved doors',
+    27: 'a gable that comes to a point, low walls with boards, and trees beyond the plot',
 }
 SCHEMA = max(VERSIONS)
 NAMES = dict(walls='wall', doors='door', windows='window', partitions='partition', items='item', rooms='room', stairs='stair', fittings='fitting', lifts='lift', columns='column', hoods='hood', cladding='cladding',

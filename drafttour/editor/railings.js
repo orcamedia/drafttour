@@ -55,11 +55,11 @@ function railOpenSides(outline,edges,blockers){
   return paths.filter(p=>railLength(p)>=RAIL.short).map(p=>p.map(q=>q.map(tenth)));
 }
 const railStands=()=>[...wfWalls().map(w=>w.ring),...allDoors().map(o=>{const g=doorGeometry(o);return wfRing(g.pose,g.hole);}),
-  ...floorColumns().map(([x,y,w,h])=>wfRing(null,[x-w/2,y-h/2,x+w/2,y+h/2]))];
+  ...floorColumns().map(([x,y,w,h])=>wfRing(null,[x-w/2,y-h/2,x+w/2,y+h/2])),...gableSides()];
 // Every railing of this floor as the build makes them: those of the balconies first, then the ones drawn by hand.
 function railingRuns(){
   if(!plan.rooms.some(railingOf)&&!plan.railings?.length){railSeen=null;return [];}
-  const key=JSON.stringify([floor,plan.outline,plan.rooms,plan.walls,plan.doors,plan.windows,plan.railings,plan.columns]);
+  const key=JSON.stringify([floor,plan.outline,plan.rooms,plan.walls,plan.doors,plan.windows,plan.railings,plan.columns,...(floor&&all.outside?.roof?.floor===floor?[all.outside.roof,models[floor-1].outline,models[floor-1].ceil]:[])]);
   if(railSeen?.key===key) return railSeen.runs;
   const kinds=new Map(), runs=[], own=new Map();
   plan.rooms.forEach((room,i)=>{const r=railingOf(room);if(r) (kinds.get(String(r))||kinds.set(String(r),{r,rooms:[]}).get(String(r))).rooms.push(i);});

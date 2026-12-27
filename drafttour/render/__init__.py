@@ -54,13 +54,15 @@ def outdoors(m):
 
 
 NIGHT = 2                                                  # how much of the exposure of a room the small renderer gives a night outside
+DAYLIGHT = .42                                             # how much of the exposure of a room a picture in the open needs
+in_the_open = lambda m: NIGHT if getattr(m, 'night', False) else DAYLIGHT
 
 
 def around(m, rooms, still, panorama, width, index):
     """The pictures of the outside: the house from the garden and from above, and what a visitor sees in each place there."""
     o, building = m.outside.data, Polygon(m.floors[0].shell.exterior)
     ground, high = -o['drop'], max(o['top'], (o['roof'] or {}).get('top', 0))
-    size = dict(width=width, height=round(width*9/16), pano=False, bright=NIGHT if getattr(m, 'night', False) else .42)       # bright: how much of the exposure of a room the daylight needs
+    size = dict(width=width, height=round(width*9/16), pano=False, bright=in_the_open(m))
 
     def shot(name, at, look, lens, tilt=0, shift=0, end='', **how):
         nonlocal index
@@ -110,7 +112,7 @@ def cameras(m, rooms, still, panorama, width, samples):
                 direction = [dx/length, 0, dz/length] if length else [0, 0, -1]
                 filename = f'{index:02}-{slug}' + ('-360.jpg' if pano else '.png')
                 shots.append(dict(name=room.name, floor=floor.title, filename=filename, pano=pano, position=[x/1000, y/1000, z/1000],
-                                  direction=direction, lens=round(lens, 2), shift=0 if pano else view.SHIFT, width=width, height=width//2 if pano else round(width*9/16)))
+                                  direction=direction, lens=round(lens, 2), shift=0 if pano else view.SHIFT, width=width, height=width//2 if pano else round(width*9/16), **({'bright': in_the_open(m)} if room.sky else {})))      # a terrace open to the sky is as bright as the garden
     return shots + (around(m, rooms, still, panorama, width, index) if getattr(m, 'outside', None) else [])
 
 

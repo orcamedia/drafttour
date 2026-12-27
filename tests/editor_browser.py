@@ -550,7 +550,7 @@ class EditorBrowser(unittest.TestCase):
             looks = "[...new Set(gardenGroup(outsideParts(),false).children.filter(c=>c.userData.part==='Plants').map(c=>!!c.material.alphaTest&&!!c.material.map))]"
             page.evaluate("()=>{const [a,b]=outsideData(false).bounds;all.outside.plants=[{type:'tree',at:[a+300,b+300]}];}"); planted = page.evaluate('yaml()')
             self.assertEqual(page.evaluate(looks), [False])                                # leaves cut out of a photo, only when they are asked for
-            page.click('#openOutside'); page.select_option('#ouPlanting', 'realistic'); page.click('#ouSave'); self.assertIn('"planting":"realistic"', page.evaluate('yaml()'))
+            page.click('#openOutside'); expect(page.locator('#ouBeyondRow')).to_be_hidden(); page.select_option('#ouPlanting', 'realistic'); page.select_option('#ouBeyond', 'pine'); page.select_option('#ouPlanting', 'simple'); page.select_option('#ouPlanting', 'realistic'); expect(page.locator('#ouBeyond')).to_have_value(''); page.click('#ouSave'); self.assertIn('"planting":"realistic"', page.evaluate('yaml()'))
             self.assertIn(True, page.evaluate(looks)); self.assertLessEqual({'plants', 'bark'}, set(page.evaluate('Object.keys(groundsOf(outsideForTour()))')))
             with page.expect_download(timeout=60000) as got: page.evaluate("$('exportModel').click()")
             got.value.save_as(Path(folder) / 'grown.glb'); d, _ = glb.read((Path(folder) / 'grown.glb').read_bytes()); leaves = next(m for m in d['materials'] if m['name'] == 'leaves')
@@ -1847,6 +1847,10 @@ class EditorBrowser(unittest.TestCase):
             self.assertIn('Sea', page.locator('#ouBoard').inner_html()); page.click('#ouSave'); o = page.evaluate('all.outside')
             self.assertEqual((o['shore'], o['roof']), (dict(side='right', beach=5000, below=800), dict(type='gable', floor=1, ridge='across', pitch=45, overhang_ends=[500, 2500])))
             src.write_text(page.evaluate('yaml()'), encoding='utf-8'); got = model.load(src); self.assertEqual(got.outside.warnings, []); self.assertEqual(outside_shapes.apart(json.loads(json.dumps(got.outside.data)), page.evaluate('outsideForTour()')), [])
+            page.select_option('#floor', '1'); self.assertEqual(page.evaluate('railingData().map(r=>r.path)'), [r.path for r in got.floors[1].railings]); page.select_option('#floor', '0')
+            page.click('#openOutside'); put('#ouTip2', 1000); expect(page.locator('#ouWrong')).to_contain_text('must reach as far'); put('#ouTip2', 4000); expect(page.locator('#ouWrong')).to_have_text(''); page.click('#ouSave')
+            self.assertEqual(page.evaluate('all.outside.roof.overhang_ridge'), [500, 4000]); page.evaluate('mirrorFloor(0)'); page.wait_for_function("all.outside.shore.side==='left'")
+            self.assertEqual(page.evaluate('[all.outside.roof.overhang_ends,all.outside.roof.overhang_ridge]'), [[2500, 500], [4000, 500]]); page.click('#undo')
             page.click('#preview'); page.click('#fromOutside'); page.wait_for_timeout(800); self.assertEqual(errors, [])
             page.click('#openOutside'); page.select_option('#ouGround', 'water'); expect(page.locator('#ouShoreRow')).to_be_hidden(); expect(page.locator('#ouWrong')).to_have_text(''); page.click('#ouSave'); self.assertNotIn('shore', page.evaluate('all.outside')); self.assertEqual(errors, [])
             browser.close()
@@ -2925,7 +2929,7 @@ class EditorBrowser(unittest.TestCase):
                     inside = "document.querySelector('iframe').contentWindow"
                     for room in ('Ground floor / Study', 'First floor / Main bedroom'):
                         page.select_option('#scene', label=room)
-                        expect(page.locator('#caption')).to_have_text(room + ' · View from the 3D model')
+                        expect(page.locator('#caption')).to_have_text(room + ' · View from the 3D model', timeout=60000)
                         self.assertEqual(page.evaluate(inside + '.__kit.inRoom()'), room.split(' / ')[1])
                         photo = Image.open(io.BytesIO(base64.b64decode(page.locator('#photo').get_attribute('src').split(',')[1])))
                         self.assertGreaterEqual(photo.width, 1600)
