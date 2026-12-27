@@ -10,11 +10,11 @@ import numpy as np
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
-from drafttour import outside
+from drafttour import outside, pools
 
 ROOT = Path(__file__).resolve().parents[1]
 EDITOR = ROOT / 'drafttour/editor'
-RULES = dict(roofs=outside.ROOFS, grounds=outside.GROUNDS, forms=outside.FORMS, fences=outside.FENCES, dormers=outside.DORMERS, plants=outside.PLANTS, lights=outside.LIGHTS, margin=outside.MARGIN, limits=outside.LIMITS, walls=outside.WALLS)
+RULES = dict(roofs=outside.ROOFS, grounds=outside.GROUNDS, forms=pools.FORMS, corners=pools.CORNERS, entries=pools.ENTRIES, fences=outside.FENCES, dormers=outside.DORMERS, plants=outside.PLANTS, lights=outside.LIGHTS, margin=outside.MARGIN, limits=outside.LIMITS, walls=outside.WALLS)
 shapes = lambda rings: unary_union([Polygon(a, holes).buffer(0) for a, *holes in rings])     # rounded to a tenth of a millimetre, a curve can touch itself
 polys = lambda g: [[[list(p) for p in r.coords[:-1]] for r in (q.exterior, *q.interiors)] for q in outside.flat(g)]
 
@@ -75,7 +75,7 @@ def node(code, given=''):
 
 def javascript(calls):
     """[(the settings, what given() says)] to what the editor's script makes of each, or its message."""
-    code = ''.join((EDITOR / name).read_text(encoding='utf-8') + '\n' for name in ('regions.js', 'gardenlevels.js', 'outsideshape.js', 'garden.js'))
+    code = ''.join((EDITOR / name).read_text(encoding='utf-8') + '\n' for name in ('regions.js', 'gardenlevels.js', 'outsideshape.js', 'gardenpools.js', 'garden.js'))
     angles = (EDITOR / 'angles.js').read_text(encoding='utf-8')
     part = lambda start, end: angles[angles.index(start):angles.index(end)]
     code = (f"const DATA={{outsideRules:{json.dumps(RULES)}}},bodyRadius=190,tenth=v=>Math.round(v*10)/10,boxRing=([a,b,c,d])=>[[a,b],[c,b],[c,d],[a,d]];"

@@ -48,7 +48,7 @@ function commentSpot(c){
   const o=c.id&&withId(c.id);
   if(!o) return {floor:c.floor,x:c.x,d:c.d,gone:!!c.id};
   const now=middleOf(o.key,o.obj), moved=c.from?[c.x+now[0]-c.from[0],c.d+now[1]-c.from[1]]:[c.x,c.d], carried=['items','doors','windows','stairs','fittings','pools','columns','lifts','plants','lights'].includes(o.key);
-  const rings=thingRings(o.key,o.obj), tries=carried?[moved]:[[c.x,c.d],moved], reach=o.key==='items'?900:o.key==='pools'?(o.obj.edge??300)+80:80; // the chairs of a desk stand around it, and the stone around a pool
+  const rings=thingRings(o.key,o.obj), tries=carried?[moved]:[[c.x,c.d],moved], reach=o.key==='items'?900:o.key==='pools'?poolEdge(o.obj)+80:80; // the chairs of a desk stand around it, and the stone around a pool
   let at=tries.find(p=>(nearestOn(rings,p)?.far??0)<=reach);
   if(!at) at=o.key==='rooms'?roomCentre(o.obj):nearestOn(rings,moved).at;
   return {floor:o.floor,x:Math.round(at[0]),d:Math.round(at[1]),gone:false,o};

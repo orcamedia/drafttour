@@ -8,7 +8,7 @@ from pathlib import Path
 from PIL import ImageDraw, ImageOps
 from shapely.geometry import LineString, box
 from shapely.ops import unary_union
-from . import brand, ceilings, curtains, curves, ids, lifts, model, models, openings, outside, photofinish, railings, stairs, symbols, wall_finishes
+from . import brand, ceilings, curtains, curves, ids, lifts, model, models, openings, outside, photofinish, pools, railings, stairs, symbols, wall_finishes
 from .model import LIGHT_DEFAULTS, ft_in, polys, shape_of
 from .symbols import svg
 
@@ -60,7 +60,7 @@ def ground(kinds=None):
 def grounds(outside):
     """The kinds of ground that a garden shows, and the plants when they are realistic and there are any: only their pictures go into its tour."""
     hedge = (outside['fence'] or {}).get('type') == 'hedge'; lush = outside.get('planting') == 'realistic' and (hedge or outside['plants'] or outside.get('flowers'))
-    return {outside['ground']['type'], *(q['type'] for q in outside['areas']), *(['paving'] if outside['pools'] or outside.get('levels') or outside.get('low_walls') else []), *(['gravel'] if (outside['roof'] or {}).get('type') == 'flat' else []),
+    return {outside['ground']['type'], *(q['type'] for q in outside['areas']), *(['gravel'] if any(q.get('over') for q in outside['pools']) else []), *(['paving'] if outside['pools'] or outside.get('levels') or outside.get('low_walls') else []), *(['gravel'] if (outside['roof'] or {}).get('type') == 'flat' else []),
             *(['plants', 'bark', *(['hedge'] if hedge else [])] if lush else [])}
 
 
@@ -173,7 +173,7 @@ def things(m):
             if 'id' not in o or o['id'] in seen: continue
             seen.add(o['id'])
             thing = dict(id=o['id'], kind=kind, i=i, at=ids.middle(kind, o))
-            if kind == 'pools': thing.update(edge=o.get('edge', 300), rings=[water[i]])
+            if kind == 'pools': thing.update(edge=pools.edge(o), rings=[water[i]])
             elif kind in ('steps', 'low_walls'): thing.update(name=ids.NAMES[kind], rings=[o.get('shape') or [[x, d] for x, d in box(*o['at']).exterior.coords[:-1]]])
             elif kind == 'areas':
                 thing['rings'] = [o.get('shape') or [[x, d] for x, d in box(*o['at']).exterior.coords[:-1]]]

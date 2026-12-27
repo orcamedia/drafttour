@@ -90,7 +90,7 @@ outside:
   low_walls:                         # to sit on, or to hold the ground beside them
     - {at: [15500, 6000, 15800, 9500], height: 450}
   pools:
-    - {at: [7600, 12100, 16000, 16700], form: kidney, light: true, depth: 1800, shallow: 1000, deep: right}
+    - {at: [7600, 12100, 16000, 16700], form: kidney, steps: {side: left, form: curved}, light: true, depth: 1800, shallow: 1000, deep: right}
   fence: {type: hedge, height: 1500, plant: Privet (Ligustrum ovalifolium), gates: [{at: [8500, -7000], width: 1600}, {at: [17600, -7000], width: 5000}]}
   plants:
     # a name goes into the garden schedule, with the botanical one in brackets
