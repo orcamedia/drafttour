@@ -2,7 +2,7 @@
 // position XYZ, shading normal XYZ, UV, material number, all float32.
 const fs = require('fs'), T = require('../vendor/three.min.js');
 const build = require('../viewer/scene.js'), {ownItems, buildThings, cabinetLights, roomFloors, layCloth, panelShape} = require('../viewer/things.js');
-const {buildOutside, outerWalls} = require('../viewer/outside.js');
+const {buildOutside, shoreLand, outerWalls} = require('../viewer/outside.js');
 const {floors, models, outside:around} = JSON.parse(fs.readFileSync('scene.json', 'utf8'));
 const out = fs.openSync('vertices.bin', 'w'), materials = [], lights = [];
 const buffer = new Float32Array(9 * 16384);
@@ -101,7 +101,7 @@ for (const [level, floor] of floors.entries()) {
 if (around) {
   const {parts, mats} = buildOutside(T, around, around.planting === 'realistic', 1500), ids = {}, green = {leaves:1, needles:1, fronds:1}, photos = {hedge:1, grass:1, paving:1, decking:1, gravel:1, flowerbed:1};      // the other grounds have their pattern from looks.py
   mats.outerwall = {...mats.outerwall, c:face};
-  if (mats.seabed) mats.seabed.c = '#'+new T.Color(mats.seabed.c).lerp(new T.Color(around.ground.color), .5).getHexString();      // the water here takes no colour from what lies deep
+  if (mats.seabed) mats.seabed.c = '#'+new T.Color(mats.seabed.c).lerp(new T.Color((around.shore || around.ground).color), .5).getHexString();      // the water here takes no colour from what lies deep
   const id = name => ids[name] ??= (() => { const d = mats[name], f = name === 'outerwall' && around.walls;
     if (d.t && f) delete d.t;
     if (d.glow) return materials.push({color:'#fff1d9', kind:'lamp'}) - 1;

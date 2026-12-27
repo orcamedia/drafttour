@@ -105,8 +105,8 @@ def write(m, out, stem):
         for s in (-1, 1): line(tip, (tip[0] - x * back + y * s * back * .5, tip[1] - y * back + x * s * back * .5), 'L-STEPS')
     if q := o.get('shore'):                                # where the beach begins to fall to the sea
         for r in q['polys'][0]: ring(r, 'L-LEVEL')
-        (x, d), (a, b, c, e) = outside.SIDES[q['side']], shape(q['polys']).bounds; text('BEACH, FALLS TO THE SEA', (a + c) / 2, (b + e) / 2, 1.9)
-        text('SEA', (a + c) / 2 + x * ((c - a) / 2 + 4 * scale), (b + e) / 2 + d * ((e - b) / 2 + 4 * scale), 1.9)
+        (x, d), (a, b, c, e) = outside.SIDES[q['side']], shape(q['polys']).bounds; text('BEACH', (a + c) / 2, (b + e) / 2 - 1.5 * scale, 1.9); text('falls to the sea', (a + c) / 2, (b + e) / 2 + 1.5 * scale, 1.6)
+        text('SEA', (a + c) / 2 + x * ((c - a) / 2 + 7 * scale), (b + e) / 2 + d * ((e - b) / 2 + 7 * scale), 1.9)
     for q in o.get('low_walls', []):
         fill(q['polys'], 'L-WALL-FILL')
         for poly in q['polys']:

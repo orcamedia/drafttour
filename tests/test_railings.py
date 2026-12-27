@@ -162,6 +162,11 @@ class Railings(unittest.TestCase):
         self.assertNotIn('railings', web.data(plain.floors[0], plain.floors))
         self.assertTrue(all(not r.outdoor for r in plain.floors[0].rooms))
 
+    def test_timber_railings_change_no_other_light(self):
+        """Without the marked parts for timber, scene.js is what it was, so a balcony with glass or bars keeps its light."""
+        text = SCENE.read_text(encoding='utf-8'); rest = re.sub(r'/\*timber\*/.*?/\*endTimber\*/', '', text, flags=re.S)
+        self.assertEqual(text.count('/*timber*/'), 3); self.assertNotIn("'timber'", rest); self.assertNotIn("'rail'", rest)
+
     def in_editor(self, raw, tool='railings'):
         with tempfile.TemporaryDirectory() as folder:
             plan = Path(folder) / 'plan.yaml'; plan.write_text(yaml.safe_dump(raw, sort_keys=False), encoding='utf-8')
