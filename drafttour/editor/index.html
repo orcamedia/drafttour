@@ -1270,6 +1270,7 @@ main #rail button{width:100%}
 <label id="ouSpill-leftRow" class="check"><input id="ouSpill-left" type="checkbox"> Water runs over the left edge</label>
 <label id="ouSpill-rightRow" class="check"><input id="ouSpill-right" type="checkbox"> Water runs over the right edge</label>
 <label id="ouSpill-allRow" class="check"><input id="ouSpill-all" type="checkbox"> Water runs over all around</label>
+<label id="ouSideRow">Colour of its sides<input id="ouSide" type="color"></label>
 <label id="ouHighRow">Height (mm)<input id="ouHigh" data-name="The height" type="number" data-mm step="100"></label>
 <label id="ouWideRow">Width (mm)<input id="ouWide" data-name="The width" type="number" data-mm step="100"></label>
 <label id="ouLongRow">Length (mm)<input id="ouLong" data-name="The length" type="number" data-mm step="10"></label>
@@ -1278,6 +1279,8 @@ main #rail button{width:100%}
 <div class="ouGrid">
 <label>Everywhere else<select id="ouGround"></select></label>
 <label id="ouDropRow">Step down to it (mm)<input id="ouDrop" data-name="The step down to the ground" type="number" data-mm step="10"></label>
+<label id="ouBelowRow">Down to the water (mm)<input id="ouBelow" data-name="How far down the water is" type="number" data-mm step="100"></label>
+<label id="ouBedRow">Depth of the water (mm)<input id="ouBed" data-name="The depth of the water" type="number" data-mm step="100"></label>
 <label>Plants and flowers<select id="ouPlanting"></select></label>
 <label>Fence<select id="ouFence"></select></label>
 <label id="ouFenceHighRow">Fence height (mm)<input id="ouFenceHigh" data-name="The fence" type="number" data-mm step="50"></label>
@@ -1287,6 +1290,7 @@ main #rail button{width:100%}
 <h3>Roof</h3>
 <div class="ouGrid">
 <label>Type<select id="ouRoof"></select></label>
+<label id="ouCoverRow">Covered with<select id="ouCover"></select></label>
 <label id="ouPitchRow">Slope, degrees<input id="ouPitch" data-name="The slope" type="number" step="1"></label>
 <label id="ouOverRow">Overhang (mm)<input id="ouOver" data-name="The overhang" type="number" data-mm step="50"></label>
 <label id="ouEavesRow" title="Lower than the walls makes rooms under the roof">Meets the walls at (mm)<input id="ouEaves" data-name="Where the roof meets the walls" type="number" data-mm step="50"></label>

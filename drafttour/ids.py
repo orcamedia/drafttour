@@ -34,6 +34,7 @@ VERSIONS = {
     21: 'sunken ground in the garden',
     22: 'curved steps in the garden',
     23: 'more forms of pools, with steps, a ladder, a bench and a shelf in them',
+    24: 'a building and its decks over water, and a thatched roof',
 }
 SCHEMA = max(VERSIONS)
 NAMES = dict(walls='wall', doors='door', windows='window', partitions='partition', items='item', rooms='room', stairs='stair', fittings='fitting', lifts='lift', columns='column', hoods='hood', cladding='cladding',

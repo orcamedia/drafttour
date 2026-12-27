@@ -770,7 +770,7 @@ Everything is measured in mm from the same corner as the ground floor, so what l
 plan has negative numbers. `outside: {}` is enough to start with: a flat roof, and grass for 6 m around the building.
 
 - `roof` has a `type`: `flat`, `gable`, `hip`, `shed` (one slope) or `none`. A sloped roof has a `pitch` in degrees and an
-  `overhang`. It follows every corner of the top floor, also of an L or a T. `ridge: across` or `down` turns a gable roof,
+  `overhang`. `cover: thatch` lays reed on it, 300 mm thick, in place of tiles. It follows every corner of the top floor, also of an L or a T. `ridge: across` or `down` turns a gable roof,
   `rise` says which side of a shed roof is high (`up`, the top of the plan, unless you say otherwise), and `parapet` is the height of the edge of a flat one. `thickness`, `color`
   and `underside` are there too. A storey that is wider than the one above it is closed with a flat roof.
 - `eaves` is where a sloped roof meets the outer walls, in mm above the floor of the top storey. Without it, that is the top of the walls.
@@ -811,6 +811,11 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
 - Furniture in a pool stands on what is under the water there. So a lounger on a sun shelf stands in the shallow water.
 - A pool with `floor: 2` stands on that floor instead of in the ground, for a roof terrace. With its edge it has to lie in one room or on
   one terrace, and it is up to 2000 mm deep, because it stands on the floor. It has no name of its own: the tour stops at the terrace.
+- `ground: water` puts the building over a lagoon or the sea, on posts, with clear water around it as far as one can see. Its `areas` are then decks
+  that stand on posts too, each at its own `level`, down to just over the water. The water lies `water_below` the deck, 1500 mm, and is `water_depth` deep, 1500 mm, over sand.
+  Visitors walk on the decks only. `steps` lead from one deck to another, or from a deck into the water when their low end is over it: they end 600 mm under
+  its surface. A pool can stick out over the water, or stand in it. Its sides are of timber, in its `wall_color`. A piece of furniture that is not on a deck floats, such as a boat.
+  There is no `fence`, and plants and lights stand on a deck. What the tour calls the garden is then called Deck, unless `outside` has a `name`.
 - `fence` is `timber`, a `wall`, `bars` or a `hedge` along the edge of the plot, with `gates` where you say.
 - `plants` are a `tree`, `pine`, `palm` or `shrub`, each with its own `height` if you like.
 - `planting: realistic` gives the plants, the flowerbeds and a hedge real leaves, bark and flowers in the tour and in the
@@ -835,7 +840,7 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
 - A door leads into the garden when it is in an outer wall. The build tells you when no door does.
 
 In Studio, **Outside** in the Project panel has all of this. Draw the plot, ground, low walls and pools on the board by dragging a box or tapping the
-corners (a low wall is 300 mm thick when you drag along its line), drag a box for steps, tap to place plants, lights, gates, dormers and roof windows, and drag anything to move it. Tap a piece of ground to raise it: **Raised by**. **Set up as** makes a pool a family pool, a lap pool, a plunge pool, one with two depths, a sun shelf or a beach entry, an infinity pool, a children's pool or a spa. A pool drawn on the building stands on its highest floor there. The [garden house](examples/garden-house.yaml) uses most settings.
+corners (a low wall is 300 mm thick when you drag along its line), drag a box for steps, tap to place plants, lights, gates, dormers and roof windows, and drag anything to move it. Tap a piece of ground to raise it: **Raised by**. **Set up as** makes a pool a family pool, a lap pool, a plunge pool, one with two depths, a sun shelf or a beach entry, an infinity pool, a children's pool or a spa. **Everywhere else: Water** puts the house over a lagoon or the sea: draw decks around it, and set how far down the water is and how deep. A pool drawn on the building stands on its highest floor there. The [garden house](examples/garden-house.yaml) uses most settings.
 
 The outside is in everything that is made of the plan:
 
@@ -1143,7 +1148,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, and version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, and version 24 a building and its decks over water, and a thatched roof. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 

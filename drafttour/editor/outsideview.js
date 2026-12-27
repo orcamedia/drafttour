@@ -5,6 +5,7 @@ const outsideOn=()=>fromOutside&&!!all.outside&&modelView();
 const gardenDrop=o=>{                                               // the ground of the garden lies lower than the floor, and the floor of a pool lower still
   if(floor||!all.outside||o.type==='wall_light'||insideRing(M.outline,[o.x,o.d])) return 0;
   const parts=outsideParts(), pool=parts?.pools.find(p=>p.level===undefined&&regionHas(p.water,o.x,o.d));
+  if(parts?.sea&&!pool&&!parts.areas.some(q=>regionHas(q.polys,o.x,o.d))) return parts.drop+parts.sea.below;      // it floats
   return (all.outside.drop??150)-levelOver((parts?.levels||[]).map(q=>({level:q.level,shape:q.polys})),o.x,o.d)+(pool?poolUnder(pool,o.x,o.d):0);
 };
 const inTheGarden=items=>items.map(o=>{const by=gardenDrop(o);return by?{...o,above_floor:tenth((o.above_floor||0)-by)}:o;});
@@ -74,16 +75,18 @@ function gardenGroup(data,low){
     if(mat==='outerwall'&&made[mat].map) finishUV(T,geo);
     if(d.under!==undefined) underWater(T,geo,d.under);
     const mesh=new T.Mesh(geo,made[mat]);
-    mesh.castShadow=!d.clear&&!/^(ground|pool)/.test(mat);mesh.receiveShadow=!d.clear;mesh.userData={garden:true,part:name,level};
+    mesh.castShadow=!d.clear&&!/^(ground|pool|seabed)/.test(mat);mesh.receiveShadow=!d.clear;mesh.userData={garden:true,part:name,level};
     group.add(mesh);
     if(d.waves){const shine=new T.Mesh(geo,waterShine(T,groundPictures,8));shine.renderOrder=3;shine.userData=mesh.userData;group.add(shine);}
   }
+  if(!data.sea){
   // The edge of the land, like the side of a scale model, so that nobody looks under the ground into a pool
   const deep=data.drop+Math.max(300,...data.pools.filter(p=>p.level===undefined).map(p=>p.depth[1]+250)), side=[];
   data.plot.forEach(([x,y],i)=>{const [u,v]=data.plot[(i+1)%data.plot.length],P=[[x,-data.drop,y],[u,-data.drop,v],[u,-deep,v],[x,-deep,y]].map(q=>q.map(n=>n/1000));side.push(...[0,1,2,0,2,3].flatMap(k=>P[k]));});
   const edge=new T.BufferGeometry();edge.setAttribute('position',new T.Float32BufferAttribute(side,3));edge.computeVertexNormals();
   const land=new T.Mesh(edge,new T.MeshStandardMaterial({color:'#8b7355',roughness:1,side:T.DoubleSide,envMapIntensity:.4}));
   land.userData={garden:true,part:'Land'};group.add(land);
+  }
   group.userData={night:on=>night.forEach(f=>f(on)),drop:()=>glow?.drop()};
   const kept={look,group};
   if(low) roomsSeen=kept;else gardenSeen=kept;

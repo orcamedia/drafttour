@@ -47,10 +47,10 @@ def figures(m):
     p = plan(m); sqm = lambda g: g.area / 1e6
     hard = unary_union([g for q, g in p['areas'] if q['type'] in FILLED] + [g for q in p['steps'] for _, g in q['treads']])
     water = unary_union([g for _, g, _ in p['pools']])
-    out = [('Plot', sqm(p['plot'])), ('Building on the ground', sqm(p['building']))]
+    out = [('Plot', sqm(p['plot'])), ('Building over the water' if (sea := p['o'].get('sea')) else 'Building on the ground', sqm(p['building']))]
     if not hard.is_empty: out.append(('Paving and decking', sqm(hard)))
-    if not water.is_empty: out.append(('Water', sqm(water)))
-    return out + [('Garden', sqm(p['plot']) - sum(v for _, v in out[1:]))]
+    if not water.is_empty: out.append(('Pools' if sea else 'Water', sqm(water)))
+    return out + [('Open water' if sea else 'Garden', sqm(p['plot']) - sum(v for _, v in out[1:]))]
 
 
 def write(m, out, stem):
@@ -180,6 +180,7 @@ def write(m, out, stem):
         if g.area > (14 * scale) * (5 * scale):
             x, d = middle(g); text((q.get('name') or outside.GROUNDS[q['type']][0]).upper(), x, d, 1.9)
             if q.get('level'): text(f'{q["level"]:+g}', x, d + 2.8 * scale, 1.6)      # over the lowest ground
+    if o.get('sea') and o['ground']['polys']: text('WATER', *middle(shape(o['ground']['polys'])), 1.9)
     text(m.name.upper(), *middle(p['building']), 2.8, False)
     for (what, i), mark in gardenlist.marks(m).items():    # beside each plant and light, as in the garden schedule
         q = o[what][i]; r = q['h'] * SPREAD[q['type']] if what == 'plants' else 1.5 * scale
@@ -209,9 +210,10 @@ def write(m, out, stem):
         X = elevations.SIDE; say('AREAS', X, 218, 2.5, 8); y = 210
         for what, sqm in figures(m):
             say(what, X, y, 2.7, most=44); say(f'{sqm:,.1f} m²', X + 46, y, 2.7, most=17); say(f'{sqm * 10.7639:,.0f} sq ft', X + 65, y, 2.2, 150, most=18); y -= 5.4
-        say('HEIGHTS, FROM THE GROUND', X, y - 5, 2.5, 8); y -= 13; high = [('Floor of the ground floor', o['drop'])]
+        say('HEIGHTS, FROM THE DECK' if o.get('sea') else 'HEIGHTS, FROM THE GROUND', X, y - 5, 2.5, 8); y -= 13; high = [('Floor of the ground floor', o['drop'])]; sea = o.get('sea')
+        if sea: high.append(('Water', -sea['below'])); high.append(('Bottom of the water', -sea['below'] - sea['depth']))
         if roof: high.append(('Highest point of the roof', roof['top'] + o['drop']))
-        for h in sorted({q['level'] for q in o.get('levels', [])}): high.append((f'Raised ground, +{h:g} on the plan' if h > 0 else f'Sunken ground, {h:g} on the plan', h))
+        for h in sorted({q['level'] for q in o.get('levels', [])}): high.append((f'Deck, {h:+g} on the plan' if sea else f'Raised ground, +{h:g} on the plan' if h > 0 else f'Sunken ground, {h:g} on the plan', h))
         if o['fence']: high.append(('Fence', o['fence']['height']))
         for what, mm in high: say(what, X, y, 2.7, most=44); say(f'{mm:.0f}', X + 46, y, 2.7, most=17); say(ft_in(mm), X + 65, y, 2.2, 150, most=18); y -= 5.4
     a, b, c, d = a - 16 * scale, b - (15 if north is not None else 0) * scale, c, d + 16 * scale

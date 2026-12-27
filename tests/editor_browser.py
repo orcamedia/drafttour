@@ -358,6 +358,28 @@ class EditorBrowser(unittest.TestCase):
             got = pool(); self.assertEqual((got['shelf_width'], got['shelf_depth'], got['steps']['form'], len(got['overflow'])), (2400, 200, 'square', 1))
             made.write_text(page.evaluate('yaml()'), encoding='utf-8'); model.load(made); self.assertEqual(errors, []); self.assertIn('pools', before); browser.close()
 
+    def test_over_water(self):
+        """In the dialog Outside: put the house over water with a deck, steps into the sea, a pool that sticks out and a thatched roof. What it saves builds, and the 3D view shows it."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            browser = launch(runtime); errors = []; m, html = model.load(root / 'projects/_starter/plan.yaml'), Path(folder) / 'editor.html'; editor.write(m, html)
+            page = browser.new_page(viewport=dict(width=1280, height=900)); page.on('pageerror', lambda e: errors.append(str(e))); page.goto(html.as_uri())
+            page.click('#openOutside'); page.check('#ouOn'); expect(page.locator('#ouBelowRow')).to_be_hidden(); page.select_option('#ouFence', 'timber')
+            page.select_option('#ouGround', 'water'); expect(page.locator('#ouWrong')).to_contain_text('Choose Fence: None'); page.select_option('#ouFence', ''); expect(page.locator('#ouWrong')).to_have_text('')
+            page.fill('#ouBelow', '1200'); page.press('#ouBelow', 'Tab'); page.select_option('#ouCover', 'thatch'); self.assertEqual(page.input_value('#ouRoofColour'), '#a88c60')
+            page.locator('#ouBoard').scroll_into_view_if_needed()
+            def drag(a, b):
+                a, b = (page.evaluate('([x,d])=>{const p=new DOMPoint(x,d).matrixTransform($("ouBoard").getScreenCTM());return [p.x,p.y];}', p) for p in (a, b)); page.mouse.move(*a); page.mouse.down(); page.mouse.move(*b, steps=5); page.mouse.up()
+            deep = m.depth
+            page.click('#ouDraw-area'); self.assertEqual(page.input_value('#ouNew'), 'decking'); drag([0, deep], [3000, deep + 4000])
+            page.click('#ouDraw-steps'); drag([3000, deep + 2700], [6000, deep + 3700]); self.assertEqual(page.input_value('#ouUp'), 'left'); expect(page.locator('#ouWrong')).to_have_text('')
+            page.click('#ouDraw-pool'); drag([4000, deep + 700], [8000, deep + 1900]); expect(page.locator('#ouSideRow')).to_be_visible(); expect(page.locator('#ouWrong')).to_have_text('')
+            page.click('#ouSave'); o = page.evaluate('all.outside'); self.assertEqual((o['ground'], o['water_below'], o['roof']['cover'], o['areas'][0]['type']), ('water', 1200, 'thatch', 'decking'))
+            made = Path(folder) / 'plan.yaml'; made.write_text(page.evaluate('yaml()'), encoding='utf-8'); got = model.load(made).outside
+            self.assertEqual((got.data['sea']['below'], len(got.data['pools'])), (1200, 1)); self.assertEqual(page.evaluate('outsideParts().sea.below'), 1200)
+            page.click('#preview'); page.click('#fromOutside'); page.wait_for_timeout(800); self.assertEqual(errors, [])
+            page.close()
+
     def test_garden_levels(self):
         """In the dialog Outside: raise a piece of ground, lead steps up to it and put a low wall beside it. What it saves builds, and mirrors with the building."""
         root = Path(__file__).resolve().parents[1]

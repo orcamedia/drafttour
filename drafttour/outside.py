@@ -18,14 +18,16 @@ from . import ceilings, levels, pools
 from .ceilings import flat, under
 
 KEYS = dict(
-    outside='name roof walls plot ground ground_color drop areas steps low_walls pools fence plants planting lights',
-    roof='type eaves pitch overhang thickness ridge rise parapet color underside dormers windows', dormer='at width height type id', skylight='at width length id',
-    area='type at shape name color level wall_color plant spacing id', steps='at up form color id', low_wall='at shape height color id', pool='at shape form waist corner depth shallow deep steps bench shelf shelf_width shelf_depth overflow edge name color floor light id', pool_steps='side form along width',
+    outside='name roof walls plot ground ground_color water_below water_depth drop areas steps low_walls pools fence plants planting lights',
+    roof='type cover eaves pitch overhang thickness ridge rise parapet color underside dormers windows', dormer='at width height type id', skylight='at width length id',
+    area='type at shape name color level wall_color plant spacing id', steps='at up form color id', low_wall='at shape height color id', pool='at shape form waist corner depth shallow deep steps bench shelf shelf_width shelf_depth overflow edge name color wall_color floor light id', pool_steps='side form along width',
     fence='type height color gates plant spacing', gate='at width id', plant='type at height name id', light='type at height id', walls='kind color scale rotation image')
+COVERS = {'tiles': 'Tiles', 'thatch': 'Thatch'}               # what lies on a sloped roof
 ROOFS = {'flat': 'Flat', 'gable': 'Gable', 'hip': 'Hip', 'shed': 'One slope', 'none': 'No roof'}
 # ground and areas: name, colour, how rough
 GROUNDS = {'grass': ('Grass', '#7f9a55'), 'paving': ('Paving', '#c9c2b4'), 'decking': ('Decking', '#a67c52'), 'gravel': ('Gravel', '#b9ae9c'),
-           'concrete': ('Concrete', '#b8b5ae'), 'sand': ('Sand', '#e3d3ae'), 'flowerbed': ('Flowerbed', '#5f4836')}
+           'concrete': ('Concrete', '#b8b5ae'), 'sand': ('Sand', '#e3d3ae'), 'flowerbed': ('Flowerbed', '#5f4836'),
+           'water': ('Water', '#2f9fae')}            # only around everything: the building and its decks stand over it on posts
 FENCES = {'timber': ('Timber', 1800, '#8a6746', 60), 'wall': ('Wall', 1800, '#e4ddd0', 150), 'bars': ('Upright bars', 1200, '#2b2a28', 50),
           'hedge': ('Hedge', 1500, '#55703c', 500)}         # name, usual height, colour, thickness
 PLANTS = {'tree': ('Tree', 5500, 140), 'pine': ('Pine', 7000, 140), 'palm': ('Palm', 6000, 150), 'shrub': ('Shrub', 1000, 350)}    # name, usual height, half of what one cannot walk through
@@ -45,7 +47,8 @@ DORMERS = {'gable': 'Gable', 'flat': 'Flat'}
 SIDES = {'right': (1, 0), 'left': (-1, 0), 'down': (0, 1), 'up': (0, -1)}
 MARGIN, WATER, CELL, BODY = 6000, 100, 100, 190             # garden around a building when no plot is given, how far the water lies under the edge of a pool
 WALLS = ('paint', 'tile', 'wood', 'concrete', 'marble')
-LIMITS = dict(drop=(0, 1500), eaves=(200, 30000), pitch=(2, 60), overhang=(0, 2000), thickness=(50, 1000), parapet=(0, 2000), depth=(100, 10000), shallow=(0, 10000), pool_steps=(600, 20000), shelf_width=(600, 20000), shelf_depth=(100, 3000), edge=(0, 2000), fence=(200, 5000), gate=(600, 12000), plant=(200, 25000), light=(100, 3000),
+WADE = 600                                                 # how far steps into the water go down under its surface
+LIMITS = dict(drop=(0, 1500), water_below=(200, 6000), water_depth=(500, 20000), eaves=(200, 30000), pitch=(2, 60), overhang=(0, 2000), thickness=(50, 1000), parapet=(0, 2000), depth=(100, 10000), shallow=(0, 10000), pool_steps=(600, 20000), shelf_width=(600, 20000), shelf_depth=(100, 3000), edge=(0, 2000), fence=(200, 5000), gate=(600, 12000), plant=(200, 25000), light=(100, 3000),
               dormer_width=(800, 8000), dormer_height=(600, 3000), window_width=(300, 3000), window_length=(300, 3000), raised=(100, 2000), level=(-2000, 3000), low_wall=(100, 2000), spacing=(100, 3000))
 SPREAD = dict(tree=.45, pine=.25, palm=.6, shrub=.7)        # how far the leaves reach from the middle, as a part of the height: as drawn in viewer/outside.js
 MOST = dict(areas=60, steps=20, low_walls=60, pools=10, plants=300, lights=200, gates=20, dormers=20, windows=40)
@@ -271,7 +274,7 @@ def shape_of_roof(o, m):
     covered = unary_union(flat(m.shell.difference(unary_union(m.skies))))
     if covered.is_empty: return None
     parapet = o.get('parapet', 300) if kind == 'flat' else 0
-    out, thick = o.get('overhang', 0 if kind == 'flat' else 500), o.get('thickness', 150 if parapet else 200)
+    out, thick = o.get('overhang', 0 if kind == 'flat' else 500), o.get('thickness', 150 if parapet else 300 if o.get('cover') == 'thatch' else 200)
     tan = math.tan(math.radians(o.get('pitch', 10 if kind == 'shed' else 25)))
     axis = {'across': (1, 0), 'down': (0, 1)}.get(o.get('ridge'))
     whole = unary_union([Polygon(q.exterior).buffer(300, join_style='mitre', mitre_limit=2).buffer(-300, join_style='mitre', mitre_limit=2).simplify(5) for q in flat(covered)])   # small recesses lie under the roof
@@ -302,7 +305,7 @@ def roof(o, m):
     if base > m.ceiling: raise Wrong(f'eaves is where the roof meets the outer walls, at most their height of {m.ceiling:g}')
     above = m.ceiling - base                                 # the walls themselves end under the roof, or at this height over the eaves
     lift = lambda p: [round(p[0], 2), round(p[1], 7), round(p[2], 7)]
-    data = dict(type=kind, base=base, thick=thick, color=o.get('color', {'flat': '#b9b4aa'}.get(kind, '#8f4f3c')), under=o.get('underside', '#f1ece2'),
+    data = dict(type=kind, base=base, thick=thick, color=o.get('color', '#b9b4aa' if kind == 'flat' else '#a88c60' if o.get('cover') == 'thatch' else '#8f4f3c'), **({'cover': 'thatch'} if o.get('cover') == 'thatch' else {}), under=o.get('underside', '#f1ece2'),
                 faces=[dict(polys=rings(g), plane=lift(p)) for g, p in faces],
                 edges=sides(total, faces, 1, lambda h: h, lambda h: h + thick), walls=sides(covered, faces, 1, lambda h: min(h, above) if above else 0, lambda h: h, above))
     top = max(p[0] + p[1] * x + p[2] * d for g, p in faces for q in flat(g) for x, d in q.exterior.coords) + thick
@@ -360,7 +363,7 @@ def names(raw):
     o = raw.get('outside') if isinstance(raw, dict) else None
     if not isinstance(o, dict): return []
     many = lambda k: [q for q in o[k] if isinstance(q, dict)] if isinstance(o.get(k), list) else []
-    out = [str(o.get('name') or 'Garden')]
+    out = [str(o.get('name') or ('Deck' if o.get('ground') == 'water' else 'Garden'))]
     for i, p in enumerate(many('pools')):
         if 'floor' in p: continue                           # it stands in a room or on a terrace, which is a stop already
         out.append(str(p.get('name') or ('Pool' if not i else f'Pool {i + 1}')))
@@ -446,13 +449,18 @@ def read(o, m):
     def stop():
         if bad: raise Wrong('\n'.join('  - outside: ' + b for b in bad))
 
-    if not known(o, 'outside', 'settings', dict(drop=LIMITS['drop']), dict(ground=tuple(k for k in GROUNDS if k != 'flowerbed'), planting=PLANTING)): stop()
+    if not known(o, 'outside', 'settings', {k: LIMITS[k] for k in ('drop', 'water_below', 'water_depth')}, dict(ground=tuple(k for k in GROUNDS if k != 'flowerbed'), planting=PLANTING)): stop()
     for k in ('areas', 'steps', 'low_walls', 'pools', 'plants', 'lights'):
         if o.get(k) is not None and (not isinstance(o[k], list) or len(o[k]) > MOST[k]): bad.append(f'{k}: expected a list of up to {MOST[k]}')
     stop()
     ground, top = m.floors[0], m.floors[-1]
     for f in m.floors: f.pools = []
     drop = o.get('drop', 150)
+    sea = o.get('ground') == 'water'                        # heights over the ground are then heights over the decks
+    below = o.get('water_below', 1500)
+    for k in ('water_below', 'water_depth'):
+        if k in o and not sea: bad.append(f'{k} is for ground: water')
+    if sea and o.get('fence') is not None: bad.append('fence: it stands along the edge of the plot, and there is water. Take it away')
     building = Polygon(ground.shell.exterior)
 
     # the plot
@@ -471,7 +479,7 @@ def read(o, m):
     r = o.get('roof') if o.get('roof') is not None else {}
     if isinstance(r, str): r = dict(type=r)
     cover = None
-    if known(r, 'roof', 'roof', {k: LIMITS[k] for k in ('eaves', 'pitch', 'overhang', 'thickness', 'parapet')}, dict(type=ROOFS, ridge=('across', 'down'), rise=SIDES)):
+    if known(r, 'roof', 'roof', {k: LIMITS[k] for k in ('eaves', 'pitch', 'overhang', 'thickness', 'parapet')}, dict(type=ROOFS, cover=COVERS, ridge=('across', 'down'), rise=SIDES)):
         kind = r.get('type', 'flat')
         for key, what, form, limits, words in (('dormers', 'dormer', 'dormer', dict(width=LIMITS['dormer_width'], height=LIMITS['dormer_height']), dict(type=DORMERS)), ('windows', 'roof window', 'skylight', dict(width=LIMITS['window_width'], length=LIMITS['window_length']), {})):
             if r.get(key) is None: continue
@@ -479,7 +487,7 @@ def read(o, m):
             if r[key] and kind not in ('gable', 'hip', 'shed'): bad.append(f'roof: {key} are for a gable or hip or shed roof')
             for i, q in enumerate(r[key]):
                 if known(q, form, f'{what} {i + 1}', limits, words) and (not isinstance(q.get('at'), list) or len(q['at']) != 2 or not all(map(number, q['at']))): bad.append(f'{what} {i + 1}: give at, a point [x, d] on the roof')
-        for k, fits in dict(pitch=('gable', 'hip', 'shed'), eaves=('gable', 'hip', 'shed'), ridge=('gable',), rise=('shed',), parapet=('flat',)).items():
+        for k, fits in dict(cover=('gable', 'hip', 'shed'), pitch=('gable', 'hip', 'shed'), eaves=('gable', 'hip', 'shed'), ridge=('gable',), rise=('shed',), parapet=('flat',)).items():
             if k in r and kind not in fits: bad.append(f'roof: {k} is for a {" or ".join(fits)} roof')
         stop()
         try: cover = roof(r, top)
@@ -505,6 +513,7 @@ def read(o, m):
         if not isinstance(q.get('light', False), bool): bad.append(f'{w}: light must be true or false'); continue
         if 'waist' in q and q.get('form') != 'kidney': bad.append(f'{w}: waist is for the form kidney'); continue
         if 'corner' in q and q.get('form') not in ('l_shape', 'freeform'): bad.append(f'{w}: corner is for the forms l_shape and freeform'); continue
+        if 'wall_color' in q and (not sea or 'floor' in q): bad.append(f'{w}: wall_color is for the sides of a pool that stands over water'); continue
         if {'shelf_width', 'shelf_depth'} & set(q) and 'shelf' not in q: bad.append(f'{w}: shelf_width and shelf_depth go with shelf'); continue
         if (over := q.get('overflow')) is not None:
             if over != 'all' and not (isinstance(over, list) and over and all(isinstance(k, str) and k in SIDES for k in over)): bad.append(f'{w}: overflow must be all, or a list of {", ".join(SIDES)}'); continue
@@ -529,13 +538,14 @@ def read(o, m):
         if any(rim.intersection(k).area > 1e4 for k in wet): bad.append(f'{w}: it overlaps another pool'); continue
         if not roomy(q, w, g, bad): continue
         wet.append(rim); rims.append(stone(q, g))
-        basins.append(pool(q, g) | dict(name=called[i], shape=g))
+        basins.append(pool(q, g) | dict(name=called[i], shape=g) | (dict(side=rings(rims[-1]), side_color=q.get('wall_color', '#8f6b48')) if sea else {}))
     for i, q in enumerate(o.get('areas') or []):
         w = f'area {i + 1}'
-        if not known(q, 'area', w, dict(level=LIMITS['level'], spacing=LIMITS['spacing']), dict(type=GROUNDS)): continue
-        if 'type' not in q: bad.append(f'{w}: "type" is missing. Available: {", ".join(GROUNDS)}'); continue
+        if not known(q, 'area', w, dict(level=LIMITS['level'], spacing=LIMITS['spacing']), dict(type=[k for k in GROUNDS if k != 'water'])): continue
+        if 'type' not in q: bad.append(f'{w}: "type" is missing. Available: {", ".join(k for k in GROUNDS if k != "water")}'); continue
         g = place(q, w)
         if g is None: continue
+        if sea and q.get('level', 0) <= -below: bad.append(f'{w}: at {q["level"]:g} it lies under the water, which is {below:g} mm under the deck'); continue
         g = unary_union(flat(g.intersection(plot).difference(building)))
         if g.is_empty: warn.append(f'{w} ({q["type"]}) lies beside the plot or under the building, so nothing of it shows'); continue
         areas.append(NS(type=q['type'], color=q.get('color', GROUNDS[q['type']][1]), shape=g, name=q.get('name'), level=q.get('level'), wall_color=q.get('wall_color'), plant=q.get('plant'), spacing=q.get('spacing', SPACING['flowerbed']), i=i))
@@ -543,13 +553,20 @@ def read(o, m):
 
     # the levels: raised ground, the steps up to it, and low walls. Heights are over the ground of the garden
     raised_, flights, low_walls = levels.tops(areas), [], []
-    land = lambda x, y: drop if building.contains(Point(x, y)) else levels.over(raised_, x, y)
+    decks = unary_union([Polygon(), *(q.shape for q in areas)]) if sea else plot      # where there is ground to stand on
+    dry = lambda x, y: not sea or decks.contains(Point(x, y))
+    land = lambda x, y: drop if building.contains(Point(x, y)) else levels.over(raised_, x, y) if dry(x, y) else -below - WADE
     for p, rim in zip(basins, wet):
+        if sea:                                             # it can stick out over the water, and is as high as the deck it is at
+            on = [h for h, s in [(0, decks.difference(unary_union([Polygon(), *(s for *_, s in raised_)]))), *((h, s) for h, _, s in raised_)] if s.intersection(rim).area > 1e4]
+            if len(on) > 1: bad.append(f'{p["name"]}: it lies on decks of different heights. A pool with its edge needs one level')
+            elif on and on[0]: p['up'] = on[0]
+            continue
         k = next(((h, s.intersection(rim).area) for h, _, s in sorted(raised_, key=lambda q: -q[2].intersection(rim).area)), (0, 0))
         if 1e4 < k[1] < rim.area - 1e4: bad.append(f'{p["name"]}: it lies partly on raised or sunken ground. A pool with its edge needs one level')
         elif k[1] > 1e4: p['up'] = k[0]
     for h, _, s in raised_:                                 # the wall around it needs ground behind it
-        if h < 0 and (s.distance(building) < 299 or s.distance(plot.exterior) < 299): bad.append(f'sunken ground of {-h:g} mm must stay 300 mm away from the building and from the edge of the plot')
+        if h < 0 and not sea and (s.distance(building) < 299 or s.distance(plot.exterior) < 299): bad.append(f'sunken ground of {-h:g} mm must stay 300 mm away from the building and from the edge of the plot')
     for i, q in enumerate(o.get('steps') or []):
         w = f'garden steps {i + 1}'
         if not known(q, 'steps', w, words=dict(up=SIDES, form=STEPS)): continue
@@ -564,7 +581,7 @@ def read(o, m):
         try: made = levels.flight(q['at'], q['up'], land, q.get('form') == 'curved') | dict(color=q.get('color'))
         except ValueError as e: bad.append(f'{w}: {e}'); continue
         if made.get('curved') and g.intersection(unary_union([Polygon(), *(s for h, _, s in raised_ if h > made['low'])])).area > 1e4: bad.append(f'{w}: curved steps must stand in front of the higher ground, not in it'); continue
-        if made['low'] < 0 and g.difference(unary_union([s for h, _, s in raised_ if h == made['low']])).area > 1e4: bad.append(f'{w}: the steps out of sunken ground must stand in it, with their high end against its wall'); continue
+        if made['low'] < 0 and not sea and g.difference(unary_union([s for h, _, s in raised_ if h == made['low']])).area > 1e4: bad.append(f'{w}: the steps out of sunken ground must stand in it, with their high end against its wall'); continue
         flights.append(made)
     for i, q in enumerate(o.get('low_walls') or []):
         w = f'low wall {i + 1}'
@@ -572,12 +589,12 @@ def read(o, m):
         g = place(q, w)
         if g is None: continue
         if any(g.intersection(k).area > 1e4 for k in wet): bad.append(f'{w}: it stands in a pool, or on the stone around it'); continue
-        g = unary_union(flat(g.intersection(plot).difference(building)))
-        if g.area < 1e4: warn.append(f'{w} lies beside the plot or under the building, so nothing of it shows'); continue
+        g = unary_union(flat(g.intersection(decks).difference(building)))
+        if g.area < 1e4: warn.append(f'{w} lies {"in the water" if sea else "beside the plot"} or under the building, so nothing of it shows'); continue
         near = g.buffer(50); foot = max([h for h, _, s in raised_ if s.intersection(near).area > 1e3] + ([0] if near.difference(unary_union([Polygon(), *(s for *_, s in raised_)])).area > 1e3 else []), default=0)      # beside raised ground it holds that ground, and stands over it
         low_walls.append(dict(shape=g, foot=foot, height=q.get('height', levels.LOW_WALL), color=q.get('color', levels.STONE)))
     for h, _, s in raised_:
-        if h > drop + 20 and s.buffer(20).intersection(building).area > 1e4: warn.append(f'raised ground of {h:g} mm lies against the building, {h - drop:g} mm above its floor')
+        if h > drop + 20 and not sea and s.buffer(20).intersection(building).area > 1e4: warn.append(f'raised ground of {h:g} mm lies against the building, {h - drop:g} mm above its floor')
     stop()
     stairs = unary_union([Polygon(), *(q['foot'] for q in flights)])
     taken = unary_union([building, *rims, *flat(stairs)])
@@ -592,7 +609,7 @@ def read(o, m):
 
     # the fence, along the plot where the building does not stand
     fence, stuck = None, []
-    lists = dict(gates=[], plants=[], steps=flights, low_walls=low_walls, held=levels.held(raised_, building, flights), planted=planted, pieces=[])                       # what only the garden schedule asks for. The tour stays as it is
+    lists = dict(gates=[], plants=[], steps=flights, low_walls=low_walls, held={} if sea else levels.held(raised_, building, flights), planted=planted, pieces=[])                       # what only the garden schedule asks for. The tour stays as it is
     if o.get('fence') is not None:
         q = o['fence']
         if isinstance(q, str): q = dict(type=q)
@@ -629,6 +646,7 @@ def read(o, m):
         if not plot.contains(p): warn.append(f'{w} ({q["type"]}) stands beside the plot')
         if building.contains(p): bad.append(f'{w}: it stands in the building'); continue
         if any(k.contains(p) for k in wet): bad.append(f'{w}: it stands in a pool'); continue
+        if plot.contains(p) and not dry(*q['at']): bad.append(f'{w}: it stands in the water. Put it on a deck'); continue
         h = q.get('height', PLANTS[q['type']][1])
         plants.append(dict(type=q['type'], x=q['at'][0], d=q['at'][1], h=h) | standing_on(q['at']))
         lists['plants'].append(q.get('name'))
@@ -642,6 +660,7 @@ def read(o, m):
         if not plot.contains(p): warn.append(f'{w} ({q["type"]}) stands beside the plot')
         if building.contains(p): bad.append(f'{w}: it stands in the building'); continue
         if any(k.contains(p) for k in wet): bad.append(f'{w}: it stands in a pool. Give the pool light: true to light it'); continue
+        if plot.contains(p) and not dry(*q['at']): bad.append(f'{w}: it stands in the water. Put it on a deck'); continue
         lights.append(dict(type=q['type'], x=q['at'][0], d=q['at'][1], h=q.get('height', LIGHTS[q['type']][1])) | standing_on(q['at']))
         stuck.append(p.buffer(LIGHTS[q['type']][2]))
     stop()
@@ -651,7 +670,7 @@ def read(o, m):
         if building.contains(Point(k.x, k.d)) or k.type == 'wall_light': continue
         lists['pieces'].append(k)
         low = next((pools.under(p, k.x, k.d) for p in basins if p['shape'].contains(Point(k.x, k.d))), 0)      # it stands in the water, such as a lounger on a sun shelf
-        k.opts['above_floor'] = round((k.opts.get('above_floor') or 0) - drop + levels.over(raised_, k.x, k.d) - low, 1)
+        k.opts['above_floor'] = round((k.opts.get('above_floor') or 0) - drop + (levels.over(raised_, k.x, k.d) if low or dry(k.x, k.d) else -below) - low, 1)      # a boat floats
 
     # a step in front of an outer door when the ground lies lower than one can step
     steps = [dict(polys=rings(g), height=h, garden=True, **({'color': q['color']} if q['color'] else {})) for q in flights for h, g in q['treads']]
@@ -662,7 +681,7 @@ def read(o, m):
         turn = math.degrees(k.pose and math.atan2(k.pose.s, k.pose.c) or 0) + (90 if k.v else 0)
         wide = (k.at[3] - k.at[1] if k.v else k.at[2] - k.at[0]) + 200
         t = math.radians(turn); there = next((p for s in (1, -1) if not building.contains(Point(p := (x - s * math.sin(t) * 500, y + s * math.cos(t) * 500)))), (x, y))
-        if stairs.contains(Point(there)): continue           # steps of its own lead up to this door
+        if stairs.contains(Point(there)) or not dry(*there): continue           # steps of its own lead up to this door
         up = min(drop, levels.over(raised_, *there)); n = math.ceil((drop - up) / 200) - 1
         for i in range(n):
             tread = rotate(box(x - wide / 2, y - 400 - 300 * (n - i), x + wide / 2, y + 400 + 300 * (n - i)), turn, (x, y)).difference(building)
@@ -680,14 +699,15 @@ def read(o, m):
     x0, y0 = math.floor(a / CELL) * CELL, math.floor(b / CELL) * CELL
     nx, ny = math.ceil((c - x0) / CELL), math.ceil((d - y0) / CELL)
     ways = unary_union([k.pose.poly(k.at) if k.pose else box(*k.at) for k in ground.doors if k.outside or (k.pose.poly(k.at) if k.pose else box(*k.at)).buffer(100).intersects(building.exterior)])
-    free = plot.union(ground.shell).buffer(-BODY).difference(unary_union([ground.blocks.difference(ways.buffer(1, join_style='mitre')), *wet, *stuck]).buffer(BODY))
+    floor_ = unary_union([decks, building, *(g for q in flights for h, g in q['treads'] if h > -below)]).buffer(1) if sea else plot      # nobody walks into the sea
+    free = floor_.union(ground.shell).buffer(-BODY).difference(unary_union([ground.blocks.difference(ways.buffer(1, join_style='mitre')), *wet, *stuck]).buffer(BODY))
     prepare(free)
     X, D = np.tile(x0 + (np.arange(nx) + .5) * CELL, ny), np.repeat(y0 + (np.arange(ny) + .5) * CELL, nx)
     cells = contains_xy(free, X, D)
     seen = reach(cells, nx, ny, int(np.argmin((X - ground.start['at'][0]) ** 2 + (D - ground.start['at'][1]) ** 2 + ~cells * 1e14)))
     away = ~contains_xy(building.buffer(300), X, D)
     if not (seen & away).any(): warn.append('no door leads into the garden, so visitors cannot walk there. Give a door in an outer wall outside: true, and keep both sides of it free')
-    for h, g in [(0, minus(plot, unary_union([building, *wet, stairs, *(s for *_, s in raised_)]))), *((h, g) for h, _, s in raised_ if (g := minus(s, bed)).area > 1e6)] if raised_ else []:
+    for h, g in [(0, minus(decks, unary_union([building, *wet, stairs, *(s for *_, s in raised_)]))), *((h, g) for h, _, s in raised_ if (g := minus(s, bed)).area > 1e6)] if raised_ else []:
         here = cells & away & contains_xy(g, X, D)
         if here.any() and not (here & seen).any(): warn.append(f'no steps lead to the {f"raised ground of {h:g} mm" if h > 0 else f"ground sunken by {-h:g} mm" if h else "rest of the garden"}, so visitors cannot walk there. Add steps to outside, 600 mm wide or more')
     runs = np.diff(np.flatnonzero(np.concatenate(([True], cells[1:] != cells[:-1], [True])))).tolist()
@@ -708,7 +728,7 @@ def read(o, m):
         big = max(flat(shape), key=lambda g: g.area)
         pin = big.centroid if big.contains(big.centroid) and shape is not yard else polylabel(max(flat(minus(big, union([building, *wet]))), key=lambda g: g.area), 200)
         places.append(dict(name=name, poly=rings(around or big)[0][0], size=None, box=[round(c - a), round(d - b)], area=round(shape.area / 1e6, 2), pin=[round(pin.x), round(pin.y)], **s) | standing_on(s['spot']))
-    yard = plot.difference(building)
+    yard = decks.difference(building)
     # the garden is seen from its emptiest side, far enough away to see the building
     a, b, c, d = building.bounds
     room = {(x, y): v for x, y, v in ((0, 1, plot.bounds[3] - d), (1, 0, plot.bounds[2] - c), (-1, 0, a - plot.bounds[0]), (0, -1, b - plot.bounds[1]))}
@@ -741,7 +761,8 @@ def read(o, m):
                         areas=laid[::-1], pools=basins + [k for k, _ in inside], roof=cover, walls=walls, bands=bands, steps=steps, fence=fence, plants=plants, planting=o.get('planting', 'simple'), lights=lights, flowers=[f + [h] if (h := levels.over(raised_, *f[:2])) else f for f in scatter(bed)], open=opened, grid=grid, places=places,
                         top=max(f.elevation + f.ceiling for f in m.floors))
               | (dict(levels=[dict(level=h, color=c, polys=rings(s.difference(stairs))) for h, c, s in raised_]) if raised_ else {})      # a garden on one level stays as it was
-              | (dict(pits=[dict(lo=h, hi=top, color=c, polys=rings(s)) for h, top, c, s in sunk]) if (sunk := levels.pits(raised_)) else {})
+              | (dict(sea=dict(below=below, depth=o.get('water_depth', 1500), house=rings(building))) if sea else {})
+              | (dict(pits=[dict(lo=h, hi=top, color=c, polys=rings(s)) for h, top, c, s in sunk]) if not sea and (sunk := levels.pits(raised_)) else {})
               | (dict(low_walls=[dict(polys=rings(q['shape']), foot=q['foot'], top=q['foot'] + q['height'], color=q['color']) for q in low_walls]) if low_walls else {}))
 
 

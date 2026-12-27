@@ -1,5 +1,5 @@
 {
- "schema": 23,
+ "schema": 24,
  "known": {
   "arches": [
    "corners",
@@ -319,7 +319,8 @@
    "grass",
    "gravel",
    "paving",
-   "sand"
+   "sand",
+   "water"
   ],
   "outside lights": [
    "path",
@@ -353,6 +354,10 @@
    "rectangle",
    "roman",
    "rounded"
+  ],
+  "outside roof covers": [
+   "thatch",
+   "tiles"
   ],
   "outside roofs": [
    "flat",
@@ -636,7 +641,9 @@
    "pools",
    "roof",
    "steps",
-   "walls"
+   "walls",
+   "water_below",
+   "water_depth"
   ],
   "settings of outside plant": [
    "at",
@@ -665,7 +672,8 @@
    "shelf_depth",
    "shelf_width",
    "steps",
-   "waist"
+   "waist",
+   "wall_color"
   ],
   "settings of outside pool_steps": [
    "along",
@@ -675,6 +683,7 @@
   ],
   "settings of outside roof": [
    "color",
+   "cover",
    "dormers",
    "eaves",
    "overhang",

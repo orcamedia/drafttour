@@ -159,7 +159,7 @@ function roofBody(o,shell,covered){
   const kind=o.type||'flat';
   if(kind==='none'||!covered.length) return null;
   covered=joinRegions([covered]);                                  // with its inside to the left of every edge
-  const parapet=kind==='flat'?o.parapet??300:0, over=o.overhang??(kind==='flat'?0:500), thick=o.thickness??(parapet?150:200), tan=Math.tan((o.pitch??(kind==='shed'?10:25))*Math.PI/180);
+  const parapet=kind==='flat'?o.parapet??300:0, over=o.overhang??(kind==='flat'?0:500), thick=o.thickness??(parapet?150:o.cover==='thatch'?300:200), tan=Math.tan((o.pitch??(kind==='shed'?10:25))*Math.PI/180);
   const whole=joinRegions(covered.map(poly=>growRegion(growRegion([[leftTurning(poly[0])]],300),-300).map(([r])=>[fewerPoints(r,5)]))), wide=(over?growRegion(whole,over):whole).map(([r])=>[leftTurning(fewerPoints(r,1))]);
   const open=cutRegion(shell,[covered]);let faces=[];
   for(const [ring] of wide){
@@ -181,7 +181,7 @@ function roofShape(given,shell,covered,ceil,y=0,lets=[]){
   const {kind,parapet,thick,faces,total}=made, {dormers,windows}=roofOpenings(o,faces), opened=lets.filter(q=>q.open), plane=k=>[+k[0].toFixed(2),+k[1].toFixed(7),+k[2].toFixed(7)];covered=made.covered;
   for(const q of opened) (q.kind==='dormer'?dormers:windows)[q.i].open=1;
   const high=Math.max(...faces.flatMap(f=>f.shape.flatMap(([r])=>r.map(p=>planeAt(f.plane,p)))))+thick;
-  return {type:kind,base,thick,color:o.color||(kind==='flat'?'#b9b4aa':'#8f4f3c'),under:o.underside||'#f1ece2',faces:faces.map(f=>opened.length?{polys:regionRound(cutRegion(f.shape,opened.map(q=>q.hole))),tiles:regionRound(cutRegion(f.shape,opened.map(q=>q.tiles||q.hole))),plane:plane(f.plane)}:{polys:regionRound(f.shape),plane:plane(f.plane)}),
+  return {type:kind,base,thick,color:o.color||(kind==='flat'?'#b9b4aa':o.cover==='thatch'?'#a88c60':'#8f4f3c'),...(o.cover==='thatch'&&{cover:'thatch'}),under:o.underside||'#f1ece2',faces:faces.map(f=>opened.length?{polys:regionRound(cutRegion(f.shape,opened.map(q=>q.hole))),tiles:regionRound(cutRegion(f.shape,opened.map(q=>q.tiles||q.hole))),plane:plane(f.plane)}:{polys:regionRound(f.shape),plane:plane(f.plane)}),
     edges:uprights(total,faces,1,h=>h,h=>h+thick),walls:uprights(covered,faces,1,h=>above?Math.min(h,above):0,h=>h,above),...(dormers.length&&{dormers}),...(windows.length&&{windows}),
     ...(parapet&&{parapet:{polys:regionRound(cutRegion(total,[growRegion(total,-150)])),height:parapet}}),top:Math.round(base+high+parapet)};
 }
@@ -211,19 +211,20 @@ function poolShape(p){                                              // the basin
 }
 // Everything around the building. Without a ground there is no steps, grid or place. floors: of each, from below, { shell, covered, outdoor: regions, y, ceil }. ground: { doors: [{ ring, outside, v, turn, wide }], blocks: [box or ring], start }
 function outsideShapes(o,floors,ground){
-  const drop=o.drop??150, building=floors[0].shell, shell=building[0][0], plot=[[leftTurning(outsidePlot(o,shell))]], top=floors.at(-1), rules=DATA.outsideRules, name=o.name||'Garden';
+  const drop=o.drop??150, building=floors[0].shell, shell=building[0][0], plot=[[leftTurning(outsidePlot(o,shell))]], top=floors.at(-1), rules=DATA.outsideRules, sea=o.ground==='water', below=o.water_below??1500, name=o.name||(sea?'Deck':'Garden');      // over water, heights over the ground are heights over the decks
   const roof=roofShape(o.roof,top.shell,top.covered,top.ceil,top.y,top.lets), pools=[], raised=[], wet=[], stones=[];      // stones: the pools with their stone as it lies there, with its corners
   (o.pools||[]).forEach((p,i)=>{
     const {water,rim,data}=poolShape(p);
     if(p.floor){const f=floors[p.floor-1];raised.push({...data,name:null,level:p.floor-1,y:tenth(f.y+data.depth[1]+100),stand:tenth(f.y),side:regionRound(rim)});return;}
-    wet.push(growRegion(water,poolEdge(p),true));stones.push(rim);pools.push({data:{...data,name:outsideName(o,i)},water});
+    wet.push(growRegion(water,poolEdge(p),true));stones.push(rim);pools.push({data:{...data,name:outsideName(o,i),...(sea&&{side:regionRound(rim),side_color:p.wall_color||'#8f6b48'})},water});
   });
   const areas=(o.areas||[]).map(q=>({type:q.type,name:q.name,level:q.level,wall_color:q.wall_color,color:q.color||rules.grounds[q.type][1],shape:mixRegions([[[q.shape||boxRing(q.at)]],plot,building],has=>has(0)&&has(1)&&!has(2))})).filter(q=>q.shape.length);
-  const tops=levelTops(areas), floorAt=(x,y)=>regionHas(building,x,y)?drop:levelOver(tops,x,y), up=at=>{const h=levelOver(tops,...at);return h?{up:h}:{};};
+  const decks=!sea?plot:areas.length?joinRegions(areas.map(q=>q.shape)):[], dry=(x,y)=>!sea||regionHas(decks,x,y);
+  const tops=levelTops(areas), floorAt=(x,y)=>regionHas(building,x,y)?drop:dry(x,y)?levelOver(tops,x,y):-below-rules.wade, up=at=>{const h=levelOver(tops,...at);return h?{up:h}:{};};
   pools.forEach((p,i)=>{const t=tops.find(t=>regionArea(sharedRegion(t.shape,wet[i]))>1e4);if(t) p.data.up=t.level;});
   const flights=(o.steps||[]).map(q=>({...gardenFlight(q,floorAt),at:q.at,color:q.color})), stairs=flights.map(q=>[[q.foot]]);
   const lows=(o.low_walls||[]).map(q=>{
-    const shape=mixRegions([[[leftTurning(q.shape||boxRing(q.at))]],plot,building],has=>has(0)&&has(1)&&!has(2)), near=growRegion(shape,50,true), beside=tops.filter(t=>regionArea(sharedRegion(t.shape,near))>1e3).map(t=>t.level), foot=Math.max(...beside,...(!beside.length||regionArea(cutRegion(near,tops.map(t=>t.shape)))>1e3?[0]:[]));
+    const shape=mixRegions([[[leftTurning(q.shape||boxRing(q.at))]],decks,building],has=>has(0)&&has(1)&&!has(2)), near=growRegion(shape,50,true), beside=tops.filter(t=>regionArea(sharedRegion(t.shape,near))>1e3).map(t=>t.level), foot=Math.max(...beside,...(!beside.length||regionArea(cutRegion(near,tops.map(t=>t.shape)))>1e3?[0]:[]));
     return {shape,foot,top:foot+(q.height??LEVEL.wall),color:q.color||LEVEL.stone};
   }).filter(q=>regionArea(q.shape)>=1e4);
   const seenOf=areas.map((q,i)=>cutRegion(q.shape,[...stones,...stairs,...areas.slice(i+1).map(k=>k.shape)]));
@@ -259,7 +260,7 @@ function outsideShapes(o,floors,ground){
     const c=[0,1].map(i=>k.ring.reduce((s,p)=>s+p[i],0)/k.ring.length);
     if(edgeDistance(shell,c)>400) continue;
     const turned=(k.turn+(k.v?90:0))*Math.PI/180, there=[1,-1].map(s=>[c[0]-s*Math.sin(turned)*500,c[1]+s*Math.cos(turned)*500]).find(p=>!regionHas(building,...p))||c;
-    if(stairs.some(q=>regionHas(q,...there))) continue;              // steps of its own lead up to this door
+    if(stairs.some(q=>regionHas(q,...there))||!dry(...there)) continue;              // steps of its own lead up to this door
     const from=Math.min(drop,levelOver(tops,...there)), n=Math.ceil((drop-from)/200)-1;
     for(let i=0;i<n;i++){
       const w=(k.wide+200)/2, deep=400+300*(n-i), tread=cutRegion([[posedBox([...c,k.turn+(k.v?90:0)],[-w,-deep,w,deep])]],[building]);
@@ -271,7 +272,8 @@ function outsideShapes(o,floors,ground){
     const height=(x,y)=>Math.max(...steps.filter(s=>regionHas(s.polys,x,y)).map(s=>s.height)), standing=(x,y)=>{const h=height(x,y);return h===-Infinity?floorAt(x,y):h;};
     stuck.push(...levelEdges([...tops.map(t=>t.shape),...flights.flatMap(q=>q.treads.map(t=>[[t.ring]]))],standing));
   }
-  const walk=ground&&gardenGrid(plot,building,[...ground.blocks,...stuck],ground.start), {grid,cells,seen}=walk||{}, places=[];
+  const land=sea&&growRegion(joinRegions([...decks.length?[decks]:[],building,...flights.flatMap(q=>q.treads.filter(t=>t.height>-below).map(t=>[[leftTurning(t.ring)]]))]),1,true); // nobody walks into the sea
+  const walk=ground&&gardenGrid(plot,building,[...ground.blocks,...stuck],ground.start,land), {grid,cells,seen}=walk||{}, places=[];
 
   // the places that the tour can show, each with a free place to stand
   const centre=r=>{let s=0,x=0,y=0;for(let i=0,j=r.length-1;i<r.length;j=i++){const k=r[j][0]*r[i][1]-r[i][0]*r[j][1];s+=k;x+=(r[j][0]+r[i][0])*k;y+=(r[j][1]+r[i][1])*k;}return [x/3/s,y/3/s];};
@@ -283,7 +285,7 @@ function outsideShapes(o,floors,ground){
     const big=widest(shape), [a,b,c,d]=bounds(shape.flatMap(p=>p[0])), own=centre(big[0]), pin=around!=='yard'&&regionHas([big],...own)?own:innerPoint(around==='yard'?[widest(cutRegion([big],wet))]:[big]);
     places.push({name,poly:regionRound([Array.isArray(around)?widest(around):big])[0][0],size:null,box:[Math.round(c-a),Math.round(d-b)],area:+(regionArea(shape)/1e6).toFixed(2),pin:pin.map(Math.round),spot:spot.at,look:look.map(Math.round),reached:spot.reached,...up(spot.at)});
   };
-  const [pa,pb,pc,pd]=bounds(plot[0][0]), yard=cutRegion(plot,[building]), edges=[[0,1,pd-bd],[1,0,pc-bc],[-1,0,ba-pa],[0,-1,bb-pb]].reduce((p,q)=>q[2]>p[2]?q:p), [ex,ey,ev]=edges;
+  const [pa,pb,pc,pd]=bounds(plot[0][0]), yard=decks.length?cutRegion(decks,[building]):[], edges=[[0,1,pd-bd],[1,0,pc-bc],[-1,0,ba-pa],[0,-1,bb-pb]].reduce((p,q)=>q[2]>p[2]?q:p), [ex,ey,ev]=edges;
   const corner=[(ex>0?bc:ex<0?ba:bc)+ex*ev*.8,(ey>0?bd:ey<0?bb:bd)+ey*ev*.8], rims=pools.map(p=>[widest(mixRegions([growRegion(p.water,2500,true),plot,building],has=>has(0)&&has(1)&&!has(2)))]);
   if(regionArea(yard)>1e6){
     const named=areas.filter(q=>q.name).map(q=>q.shape), own=(x,y)=>regionHas(plot,x,y)&&![...rims,...named].some(r=>regionHas(r,x,y));
@@ -297,7 +299,7 @@ function outsideShapes(o,floors,ground){
   floors.slice(1).forEach((high,i)=>{const low=floors[i];bands.push({z0:low.y+low.ceil,z1:high.y,rings:regionRound(joinRegions([low.covered,high.shell]))});});
   return {name:String(name),drop,plot:regionRound(plot)[0][0],bounds:[pa,pb,pc,pd].map(Math.round),ground:{type:base,color:o.ground_color||rules.grounds[base][1],polys:regionRound(cutRegion(plot,[building,...stones,...stairs,...areas.map(q=>q.shape)]))},
     areas:laid,pools:[...pools.map(p=>p.data),...raised],roof,walls:o.walls?{kind:'paint',scale:1,rotation:0,...o.walls}:null,bands,steps,fence,plants,planting:o.planting||'simple',lights,flowers:bedFlowers(bed).map(f=>{const h=levelOver(tops,f[0],f[1]);return h?[...f,h]:f;}),open:floors.map(f=>regionRound(f.outdoor)),grid,places,top:Math.max(...floors.map(f=>f.y+f.ceil)),
-    ...(tops.length&&{levels:tops.map(t=>({level:t.level,color:t.color,polys:regionRound(cutRegion(t.shape,stairs))}))}),...(tops.some(t=>t.level<0)&&{pits:levelPits(tops)}),...(lows.length&&{low_walls:lows.map(({shape,...q})=>({...q,polys:regionRound(shape)}))})};
+    ...(sea&&{sea:{below,depth:o.water_depth??1500,house:regionRound(building)}}),...(tops.length&&{levels:tops.map(t=>({level:t.level,color:t.color,polys:regionRound(cutRegion(t.shape,stairs))}))}),...(!sea&&tops.some(t=>t.level<0)&&{pits:levelPits(tops)}),...(lows.length&&{low_walls:lows.map(({shape,...q})=>({...q,polys:regionRound(shape)}))})};
 }
 function edgePoint(ring,p){                                         // the nearest point of a ring
   let best=null, far=Infinity;
@@ -310,19 +312,20 @@ function innerPoint(region){                                        // a place w
   return best;
 }
 // Everywhere one can stand on the plot and in the ground floor, on a grid of 100 mm, as steps of cells that are taken and free by turns
-function gardenGrid(plot,building,blocks,start){
+function gardenGrid(plot,building,blocks,start,land){                // land: where there is ground, when that is not the whole plot
   const cell=100, [a,b,c,d]=bounds([...plot[0][0],...building[0][0]]), x0=Math.floor(a/cell)*cell, y0=Math.floor(b/cell)*cell, nx=Math.ceil((c-x0)/cell), ny=Math.ceil((d-y0)/cell), cells=new Uint8Array(nx*ny);
   const X=i=>x0+(i+.5)*cell, Y=j=>y0+(j+.5)*cell, each=([a,b,c,d],by,fn)=>{                                    // what lies just at that distance is taken
     const i0=Math.max(0,Math.floor((a-by-x0)/cell)), i1=Math.min(nx-1,Math.ceil((c+by-x0)/cell)), j0=Math.max(0,Math.floor((b-by-y0)/cell)), j1=Math.min(ny-1,Math.ceil((d+by-y0)/cell));
     for(let j=j0;j<=j1;j++) for(let i=i0;i<=i1;i++) if(cells[j*nx+i]&&fn(X(i),Y(j))) cells[j*nx+i]=0;
   };
-  for(const ring of [plot[0][0],building[0][0]]) for(let j=0;j<ny;j++){  // inside the plot, row by row
+  const grounds=land||[plot[0],[building[0][0]]];
+  for(const rings of grounds) for(let j=0;j<ny;j++){                // inside the plot, row by row
     const y=Y(j), hits=[];
-    ring.forEach((p,i)=>{const q=ring[(i+1)%ring.length];if(p[1]>y!==q[1]>y) hits.push(p[0]+(q[0]-p[0])*(y-p[1])/(q[1]-p[1]));});
+    for(const ring of rings) ring.forEach((p,i)=>{const q=ring[(i+1)%ring.length];if(p[1]>y!==q[1]>y) hits.push(p[0]+(q[0]-p[0])*(y-p[1])/(q[1]-p[1]));});
     hits.sort((p,q)=>p-q);
     for(let k=0;k+1<hits.length;k+=2) for(let i=Math.max(0,Math.ceil((hits[k]-x0)/cell-.5));i<nx&&X(i)<hits[k+1];i++) cells[j*nx+i]=1;
   }
-  plot[0][0].forEach((p,i)=>{const q=plot[0][0][(i+1)%plot[0][0].length];each(bounds([p,q]),bodyRadius,(x,y)=>segmentGap([x,y],p,q)<=bodyRadius+1e-6);});
+  for(const ring of land?land.flat():[plot[0][0]]) ring.forEach((p,i)=>{const q=ring[(i+1)%ring.length];each(bounds([p,q]),bodyRadius,(x,y)=>segmentGap([x,y],p,q)<=bodyRadius+1e-6);});
   for(const q of blocks){
     if(q.spot) each([...q.spot,...q.spot],q.r+bodyRadius,(x,y)=>Math.hypot(x-q.spot[0],y-q.spot[1])<=q.r+bodyRadius+1e-6);
     else if(!q.ring&&!Array.isArray(q[0])) each(q,bodyRadius,(x,y)=>Math.max(q[0]-x,0,x-q[2])**2+Math.max(q[1]-y,0,y-q[3])**2<=bodyRadius**2+.1);

@@ -16,7 +16,7 @@ from shapely import contains_xy
 from shapely.geometry import Point, Polygon, box
 from shapely.ops import unary_union
 
-from drafttour import editor, gardenlist, glb, model, outside, pools, web
+from drafttour import editor, gardenlist, glb, model, outside, pools, siteplan, web
 import outside_shapes
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -381,6 +381,23 @@ class Outside(unittest.TestCase):
         for words, change in {'300 mm away': dict(areas=[dict(type='paving', at=[-3000, 7200, 3000, 9000], level=-300)], steps=[]), 'must stand in it': dict(steps=[dict(at=[14000, 11850, 15500, 12150], up='up')])}.items():
             with self.subTest(words=words), self.assertRaisesRegex(model.PlanError, words): load(**change)
 
+    def test_over_water(self):
+        """A building and its decks over water: where one can walk, how high things stand, the pool that sticks out, the schedule, and what is not possible."""
+        load = lambda **change: model.parse(outside_shapes.lagoon(**change), SAMPLE)
+        m = load(); d = m.outside.data; at = {p['name']: (p.get('up', 0), p['reached']) for p in d['places']}
+        self.assertEqual(m.outside.warnings, []); self.assertEqual(at, {'Deck': (0, True), 'Pool': (0, True), 'Swim deck': (-900, True)})
+        self.assertEqual({k: d['sea'][k] for k in ('below', 'depth')}, dict(below=1500, depth=1600)); self.assertNotIn('pits', d); self.assertEqual((d['roof']['cover'], d['roof']['thick']), ('thatch', 300))
+        self.assertEqual([i.opts['above_floor'] for i in m.floors[0].items], [-150, -1650])      # the table stands on the deck, the raft floats
+        self.assertLess(min(q['height'] for q in d['steps']), -1900); self.assertAlmostEqual(shapes(d['pools'][0]['side']).area, 8300 * 4300, delta=10)
+        free, g = outside_shapes.cells(d['grid']), d['grid']; spots = [(g['x0'] + (k % g['nx'] + .5) * 100, g['y0'] + (k // g['nx'] + .5) * 100) for k in np.flatnonzero(free)]
+        dry = [box(-3000, 7000, 11000, 13000), box(-3000, 13000, 2000, 18500), box(2000, 16500, 5500, 18000), box(0, 0, 10000, 7000)]
+        self.assertTrue(spots and all(any(k.contains(Point(p)) for k in dry) for p in spots)); self.assertFalse(any(x > 4800 and y > 16000 for x, y in spots))      # nobody walks into the sea
+        self.assertEqual([q['name'] for q in gardenlist.rows(m)['ground']], ['Decking', 'Decking', 'Garden steps']); self.assertIn('Open water', [k for k, _ in siteplan.figures(m)])
+        for words, change in {'stands along the edge': dict(fence='timber'), 'stands in the water': dict(plants=[dict(type='palm', at=[15000, 5000])]), 'lies under the water': dict(areas=[dict(type='decking', at=[0, 7000, 5000, 9000], level=-1600)]), 'is for ground: water': dict(ground='sand'),
+                              'type must be one of': dict(areas=[dict(type='water', at=[0, 7000, 5000, 9000])]), 'different heights': dict(areas=[dict(type='decking', at=[0, 7000, 5000, 14000]), dict(type='decking', at=[5000, 7000, 11000, 14000], level=300)], steps=[]), 'cover is for': dict(roof=dict(type='flat', cover='thatch'))}.items():
+            with self.subTest(words=words), self.assertRaisesRegex(model.PlanError, words): load(**change)
+        with self.assertRaisesRegex(model.PlanError, 'wall_color is for'): model.parse(sample(pools=[dict(at=[8000, 12000, 12000, 15000], wall_color='#8f6b48')]), SAMPLE)
+
     def test_the_editor_makes_the_same(self):
         """The editor's own script, which draws the 3D view and tours without Studio, against the build: roofs, pools, fence, ground and where one can walk."""
         gable = dict(type='gable', pitch=32, overhang=500, dormers=[dict(at=[6500, 8800], width=1800, height=1000)], windows=[dict(at=[10200, 5000])])
@@ -396,6 +413,8 @@ class Outside(unittest.TestCase):
                                                          dict(type='flowerbed', at=[-3000, 16000, 1000, 20000])], pools=[], steps=[dict(at=[3000, 16000, 4000, 17200], up='left'), dict(at=[4000, 7000, 5000, 9000], up='up')], lights=[])}
         made['sunken'] = levels(plot=[-5000, -5000, 20000, 22000], areas=[dict(type='paving', at=[13000, 12000, 18000, 18000], level=-300), dict(type='gravel', at=[13000, 15000, 18000, 18000], level=-600), dict(type='grass', at=[17000, 11000, 19000, 13000], level=300)], pools=[], plants=[],
                                 steps=[dict(at=[14000, 12000, 15500, 12300], up='up')], low_walls=[dict(at=[12700, 12000, 13000, 18000]), dict(at=[13500, 13500, 15000, 13800])], lights=[])
+        lagoon = outside_shapes.lagoon; made |= {'over water': lagoon(), 'over water, no steps': lagoon(steps=[], pools=[], drop=700), 'over water, a high deck': lagoon(areas=[dict(type='decking', at=[-3000, 7000, 11000, 13000], level=300), dict(type='paving', at=[-3000, 14000, 2000, 18000])], steps=[], low_walls=[dict(at=[-3000, 12700, 1500, 13000])]),
+                 'over water, no decks': lagoon(areas=[], steps=[], lights=[])}
         built = [model.parse(raw, SAMPLE) for raw in made.values()]
         got = outside_shapes.javascript([[raw['outside'], *outside_shapes.given(m)] for raw, m in zip(made.values(), built)])
         for name, m, mine in zip(made, built, got, strict=True):
