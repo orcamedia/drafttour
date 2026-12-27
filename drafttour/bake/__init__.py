@@ -136,6 +136,7 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
     if not any(f['kind'] in ('slats', 'fluted') and 'board' not in f for f in plan.get('wallFinishes') or []): drawn = re.sub(r'\n        /\*cut\*/.*?/\*endCut\*/', '', drawn, flags=re.S)     # no battens for a door or a window to cut through
     if not plan.get('curves'): drawn = re.sub(r'/\*curve\*/.*?/\*endCurve\*/', '', drawn, flags=re.S)
     if not plan.get('curtains'): drawn = re.sub(r'/\*curtains\*/.*?/\*endCurtains\*/\n?', '', drawn, flags=re.S)
+    if not any(r['type'] == 'timber' for r in plan.get('railings') or []): drawn = re.sub(r'/\*timber\*/.*?/\*endTimber\*/', '', drawn, flags=re.S)
     if not plan.get('railings'): drawn = re.sub(r'/\*rail\*/.*?/\*endRail\*/\n', '', drawn, flags=re.S)     # no balcony and no railing
     if not plan.get('lowWalls'):
         drawn = re.sub(r'/\*low\*/.*?/\*endLow\*/', '', drawn, flags=re.S)

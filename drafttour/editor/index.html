@@ -1281,6 +1281,10 @@ main #rail button{width:100%}
 <label id="ouDropRow">Step down to it (mm)<input id="ouDrop" data-name="The step down to the ground" type="number" data-mm step="10"></label>
 <label id="ouBelowRow">Down to the water (mm)<input id="ouBelow" data-name="How far down the water is" type="number" data-mm step="100"></label>
 <label id="ouBedRow">Depth of the water (mm)<input id="ouBed" data-name="The depth of the water" type="number" data-mm step="100"></label>
+<label id="ouShoreRow">Sea along the plot<select id="ouShore"><option value="">None</option><option value="right">On the right</option><option value="left">On the left</option><option value="down">At the bottom</option><option value="up">At the top</option></select></label>
+<label id="ouBeachRow">Beach that falls to it (mm)<input id="ouBeach" data-name="The length of the beach" type="number" data-mm step="500"></label>
+<label id="ouTideRow">Down to the sea (mm)<input id="ouTide" data-name="How far down the sea is" type="number" data-mm step="100"></label>
+<label id="ouSeaBedRow">Depth of the sea (mm)<input id="ouSeaBed" data-name="The depth of the sea" type="number" data-mm step="100"></label>
 <label>Plants and flowers<select id="ouPlanting"></select></label>
 <label>Fence<select id="ouFence"></select></label>
 <label id="ouFenceHighRow">Fence height (mm)<input id="ouFenceHigh" data-name="The fence" type="number" data-mm step="50"></label>
@@ -1294,7 +1298,10 @@ main #rail button{width:100%}
 <label id="ouPitchRow">Slope, degrees<input id="ouPitch" data-name="The slope" type="number" step="1"></label>
 <label id="ouOverRow">Overhang (mm)<input id="ouOver" data-name="The overhang" type="number" data-mm step="50"></label>
 <label id="ouEavesRow" title="Lower than the walls makes rooms under the roof">Meets the walls at (mm)<input id="ouEaves" data-name="Where the roof meets the walls" type="number" data-mm step="50"></label>
+<label id="ouRoofFloorRow" title="An open deck on a higher floor can stand beside the roof">Over the floor<select id="ouRoofFloor"></select></label>
 <label id="ouRidgeRow">Ridge<select id="ouRidge"><option value="">Along the longer side</option><option value="across">Left to right</option><option value="down">Top to bottom</option></select></label>
+<label id="ouEnd1Row">Past the left or top wall (mm)<input id="ouEnd1" data-name="How far the roof goes past that wall" type="number" data-mm step="100"></label>
+<label id="ouEnd2Row">Past the right or bottom wall (mm)<input id="ouEnd2" data-name="How far the roof goes past that wall" type="number" data-mm step="100"></label>
 <label id="ouRiseRow">High side<select id="ouRise"><option value="right">Right</option><option value="left">Left</option><option value="up">Top</option><option value="down">Bottom</option></select></label>
 <label id="ouRoofColourRow">Colour<input id="ouRoofColour" type="color"></label>
 </div>

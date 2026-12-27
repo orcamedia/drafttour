@@ -6,7 +6,7 @@ const gardenDrop=o=>{                                               // the groun
   if(floor||!all.outside||o.type==='wall_light'||insideRing(M.outline,[o.x,o.d])) return 0;
   const parts=outsideParts(), pool=parts?.pools.find(p=>p.level===undefined&&regionHas(p.water,o.x,o.d));
   if(parts?.sea&&!pool&&!parts.areas.some(q=>regionHas(q.polys,o.x,o.d))) return parts.drop+parts.sea.below;      // it floats
-  return (all.outside.drop??150)-levelOver((parts?.levels||[]).map(q=>({level:q.level,shape:q.polys})),o.x,o.d)+(pool?poolUnder(pool,o.x,o.d):0);
+  return (all.outside.drop??150)-levelOver((parts?.levels||[]).map(q=>({level:q.level,shape:q.polys})),o.x,o.d)-shoreFall(parts?.shore)(o.x,o.d)+(pool?poolUnder(pool,o.x,o.d):0);
 };
 const inTheGarden=items=>items.map(o=>{const by=gardenDrop(o);return by?{...o,above_floor:tenth((o.above_floor||0)-by)}:o;});
 // The data of the outside, as drafttour/outside.py makes it. ways: with where one can walk, which only a tour needs
@@ -40,7 +40,7 @@ function outsideForTour(){
 // What the 3D view draws of it, or null. It is worked out again only when something changed that it depends on
 function outsideParts(){
   if(!all.outside) return null;
-  const levels=all.floors||[all], key=JSON.stringify([all.outside,models.map((m,i)=>[m.outline,m.y,m.ceil,(levels[i].rooms||[]).filter(r=>balconyOf(r)||openToSky(r)||r.ceiling==='roof')]),levels.at(-1).walls,levels[0].doors,levels[0].walls]);
+  const levels=all.floors||[all], key=JSON.stringify([all.outside,models.map((m,i)=>[m.outline,m.y,m.ceil,(levels[i].rooms||[]).filter(r=>balconyOf(r)||openToSky(r)||r.ceiling==='roof')]),levels[roofLevel(all.outside,levels.length)].walls,levels[0].doors,levels[0].walls]);
   if(outsideSeen?.key!==key){
     let data=null;
     try{data=outsideProblem(all.outside)?null:outsideData(false);}catch(error){console.warn('The outside could not be drawn.',error);}
@@ -81,8 +81,9 @@ function gardenGroup(data,low){
   }
   if(!data.sea){
   // The edge of the land, like the side of a scale model, so that nobody looks under the ground into a pool
-  const deep=data.drop+Math.max(300,...data.pools.filter(p=>p.level===undefined).map(p=>p.depth[1]+250)), side=[];
-  data.plot.forEach(([x,y],i)=>{const [u,v]=data.plot[(i+1)%data.plot.length],P=[[x,-data.drop,y],[u,-data.drop,v],[u,-deep,v],[x,-deep,y]].map(q=>q.map(n=>n/1000));side.push(...[0,1,2,0,2,3].flatMap(k=>P[k]));});
+  const deep=data.drop+Math.max(300,(data.shore?.below||0)+300,...data.pools.filter(p=>p.level===undefined).map(p=>p.depth[1]+250)), side=[];
+  const low=shoreFall(data.shore), q=data.shore, along=q&&['left','right'].includes(q.side)?0:1, ring=!q?data.plot:data.plot.flatMap((p,i)=>{const n=data.plot[(i+1)%data.plot.length];return (p[along]-q.start)*(n[along]-q.start)<0?[p,along?[p[0],q.start]:[q.start,p[1]]]:[p];});
+  ring.forEach(([x,y],i)=>{const [u,v]=ring[(i+1)%ring.length],P=[[x,-data.drop+low(x,y),y],[u,-data.drop+low(u,v),v],[u,-deep,v],[x,-deep,y]].map(q=>q.map(n=>n/1000));side.push(...[0,1,2,0,2,3].flatMap(k=>P[k]));});
   const edge=new T.BufferGeometry();edge.setAttribute('position',new T.Float32BufferAttribute(side,3));edge.computeVertexNormals();
   const land=new T.Mesh(edge,new T.MeshStandardMaterial({color:'#8b7355',roughness:1,side:T.DoubleSide,envMapIntensity:.4}));
   land.userData={garden:true,part:'Land'};group.add(land);

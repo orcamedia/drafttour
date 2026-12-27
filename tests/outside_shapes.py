@@ -53,6 +53,21 @@ def lagoon(**change):
     return dict(LEVELS, name='Lagoon', items=[dict(type='table', at=[-2500, 7500, -1300, 8500]), dict(type='box', at=[14000, 12000, 16000, 13000], height=400)], outside=own | change)
 
 
+def shore(side='down', **change):
+    """A house with the sea along one side of its plot, a fence around the rest, a plant and a light on the beach that falls to it, and a table there."""
+    x, y = outside.SIDES[side]; at = [5000 + x * 14000, 3500 + y * 13500]
+    own = dict(drop=300, plot=[-11000, -12000, 21000, 19000], ground='sand', roof=dict(type='gable', pitch=30), fence=dict(type='timber'), shore=dict(side=side, beach=4000, below=700), areas=[dict(type='paving', at=[0, 7000, 9000, 9500], name='Terrace')],
+               plants=[dict(type='palm', at=at)], lights=[dict(type='path', at=[at[0] + 700, at[1] + 700])])
+    return dict(LEVELS, name='Shore', items=[dict(type='table', at=[at[0] - 2200, at[1] - 400, at[0] - 1200, at[1] + 400])], outside=own | change)
+
+
+def tucked(**roof):
+    """A house whose pitched roof lies over its ground floor, with an open deck on the floor above that stands under the gable."""
+    ground = dict(LEVELS, items=[]); ground.pop('outside'); ground.pop('name')
+    deck = dict(name='Upper', ceiling=2600, outline=[[10000, 0], [14000, 0], [14000, 7000], [10000, 7000]], walls=[], rooms=[dict(name='Upper deck', rects=[[10000, 0, 14000, 7000]], balcony='timber', ceiling='sky')])
+    return dict(name='Tucked', floors=[ground | dict(name='Ground'), deck], outside=dict(drop=150, roof=dict(type='gable', ridge='across', pitch=45, overhang=600, overhang_ends=[400, 2500], floor=1) | roof))
+
+
 def given(m):
     """What the editor hands to outsideShapes(), taken from the plan as Python read it."""
     floors = [dict(shell=polys(f.shell), covered=polys(f.shell.difference(unary_union(f.skies))), outdoor=polys(unary_union([r.U for r in f.rooms if r.outdoor])), y=f.elevation, ceil=f.ceiling, lets=[dict(kind='dormer' if q.kind == 'dormer' else 'window', i=q.i, open=True, hole=polys(q.hole), **(dict(tiles=polys(q.tiles)) if q.pieces else {})) for q in f.lets if q.open]) for f in m.floors]
@@ -111,6 +126,8 @@ def apart(a, b, seed=1):
     for k in ('name', 'drop', 'bounds', 'walls', 'plants', 'lights'): same(k, a[k], b[k])
     same('top', a['top'], b['top'], .1)
     same('the sea', {k: v for k, v in a.get('sea', {}).items() if k != 'house'}, {k: v for k, v in b.get('sea', {}).items() if k != 'house'})
+    same('the shore', *({k: v for k, v in q.get('shore', {}).items() if k != 'polys'} for q in (a, b)))
+    if 'shore' in a and 'shore' in b: shape('the beach', a['shore']['polys'], b['shore']['polys'])
     if 'sea' in a and 'sea' in b: shape('the building over the sea', a['sea']['house'], b['sea']['house'])
     for k in ('type', 'color'): same('ground ' + k, a['ground'][k], b['ground'][k])
     shape('ground', a['ground']['polys'], b['ground']['polys'])
@@ -140,7 +157,7 @@ def apart(a, b, seed=1):
     r, s = a['roof'], b['roof']
     same('a roof', bool(r), bool(s))
     if r and s:
-        for k in ('type', 'cover', 'base', 'thick', 'color', 'under'): same('roof ' + k, r.get(k), s.get(k))
+        for k in ('type', 'cover', 'base', 'thick', 'color', 'under', 'floor'): same('roof ' + k, r.get(k), s.get(k))
         same('top of the roof', r['top'], s['top'], 2)
         one, two = ([(shapes(f['polys']), f['plane']) for f in q['faces']] for q in (r, s))
         tiles, others = (unary_union([shapes(f.get('tiles', f['polys'])) for f in q['faces']]) for q in (r, s))
@@ -168,6 +185,6 @@ def apart(a, b, seed=1):
     if len(cells(g)) == len(cells(h)): same('cells that are free in one of them only', int((cells(g) != cells(h)).sum()), 0, max(3, .002 * len(cells(g))))
     same('places', [p['name'] for p in a['places']], [p['name'] for p in b['places']])
     for p, q in zip(a['places'], b['places']):
-        w = p['name']; same(f'{w}: reached', p['reached'], q['reached']); same(f'{w}: level', p.get('up'), q.get('up')); same(f'{w}: where one stands', math.dist(p['spot'], q['spot']), 0, 250); same(f'{w}: where one looks', math.dist(p['look'], q['look']), 0, 5)
+        w = p['name']; same(f'{w}: reached', p['reached'], q['reached']); same(f'{w}: level', p.get('up', 0), q.get('up', 0), .11); same(f'{w}: where one stands', math.dist(p['spot'], q['spot']), 0, 250); same(f'{w}: where one looks', math.dist(p['look'], q['look']), 0, 5)
         same(f'{w}: area', p['area'], q['area'], .02); same(f'{w}: size', max(abs(u - v) for u, v in zip(p['box'], q['box'])), 0, 2); shape(f'{w}: shape', [[p['poly']]], [[q['poly']]], 100000)
     return out

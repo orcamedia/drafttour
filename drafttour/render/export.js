@@ -2,7 +2,7 @@
 // position XYZ, shading normal XYZ, UV, material number, all float32.
 const fs = require('fs'), T = require('../vendor/three.min.js');
 const build = require('../viewer/scene.js'), {ownItems, buildThings, cabinetLights, roomFloors, layCloth, panelShape} = require('../viewer/things.js');
-const {buildOutside, outerWalls} = require('../viewer/outside.js');
+const {buildOutside, shoreLand, outerWalls} = require('../viewer/outside.js');
 const {floors, models, outside:around} = JSON.parse(fs.readFileSync('scene.json', 'utf8'));
 const out = fs.openSync('vertices.bin', 'w'), materials = [], lights = [];
 const buffer = new Float32Array(9 * 16384);
@@ -101,7 +101,7 @@ for (const [level, floor] of floors.entries()) {
 if (around) {
   const {parts, mats} = buildOutside(T, around, around.planting === 'realistic', 1500), ids = {}, green = {leaves:1, needles:1, fronds:1}, photos = {hedge:1, grass:1, paving:1, decking:1, gravel:1, flowerbed:1};      // the other grounds have their pattern from looks.py
   mats.outerwall = {...mats.outerwall, c:face};
-  if (mats.seabed) mats.seabed.c = '#'+new T.Color(mats.seabed.c).lerp(new T.Color(around.ground.color), .5).getHexString();      // the water here takes no colour from what lies deep
+  if (mats.seabed) mats.seabed.c = '#'+new T.Color(mats.seabed.c).lerp(new T.Color((around.shore || around.ground).color), .5).getHexString();      // the water here takes no colour from what lies deep
   const id = name => ids[name] ??= (() => { const d = mats[name], f = name === 'outerwall' && around.walls;
     if (d.t && f) delete d.t;
     if (d.glow) return materials.push({color:'#fff1d9', kind:'lamp'}) - 1;
@@ -117,8 +117,9 @@ if (around) {
       if (tint && k%3 === 0) i = shade(mat, [0,1,2].map(j => (c.array[k*3+j] + c.array[k*3+3+j] + c.array[k*3+6+j]) / 3));
       put([n.getX(k),n.getY(k),n.getZ(k)], [p.getX(k),p.getY(k),p.getZ(k)], uv.getX(k), -uv.getY(k), i); } }
   if (!around.sea) { const at = ([x,d]) => new T.Vector2(x/1000,d/1000), [a,b,c,d] = around.bounds, far = 1500e3, y = -around.drop/1000 - .01;
-  const edge = [[a-far,b-far],[c+far,b-far],[c+far,d+far],[a-far,d+far]].map(at), hole = around.plot.map(at), all = edge.concat(hole), land = materials.push({color:'#93a878', kind:'land', r:.95}) - 1;
-  for (const f of T.ShapeUtils.triangulateShape(edge,[hole])) for (const i of f) put([0,1,0], [all[i].x,y,all[i].y], all[i].x, all[i].y, land); }
+  if (around.shore) { const ring = shoreLand(around, far).ring.map(at), land = materials.push({color:'#93a878', kind:'land', r:.95}) - 1; for (const f of T.ShapeUtils.triangulateShape(ring,[])) for (const i of f) put([0,1,0], [ring[i].x,y,ring[i].y], ring[i].x, ring[i].y, land); }
+  else { const edge = [[a-far,b-far],[c+far,b-far],[c+far,d+far],[a-far,d+far]].map(at), hole = around.plot.map(at), all = edge.concat(hole), land = materials.push({color:'#93a878', kind:'land', r:.95}) - 1;
+  for (const f of T.ShapeUtils.triangulateShape(edge,[hole])) for (const i of f) put([0,1,0], [all[i].x,y,all[i].y], all[i].x, all[i].y, land); } }
 }
 flush();
 fs.closeSync(out);

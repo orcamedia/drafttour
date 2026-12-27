@@ -103,6 +103,10 @@ def write(m, out, stem):
         a, b, c, d = q['at']; x, y = outside.SIDES[q['up']]; mid = (a + c) / 2, (b + d) / 2; half = q['long'] / 2; tip = mid[0] + x * half, mid[1] + y * half
         line((mid[0] - x * half, mid[1] - y * half), tip, 'L-STEPS'); back = min(q['long'] * .35, 1.5 * scale)
         for s in (-1, 1): line(tip, (tip[0] - x * back + y * s * back * .5, tip[1] - y * back + x * s * back * .5), 'L-STEPS')
+    if q := o.get('shore'):                                # where the beach begins to fall to the sea
+        for r in q['polys'][0]: ring(r, 'L-LEVEL')
+        (x, d), (a, b, c, e) = outside.SIDES[q['side']], shape(q['polys']).bounds; text('BEACH', (a + c) / 2, (b + e) / 2 - 1.5 * scale, 1.9); text('falls to the sea', (a + c) / 2, (b + e) / 2 + 1.5 * scale, 1.6)
+        text('SEA', (a + c) / 2 + x * ((c - a) / 2 + 7 * scale), (b + e) / 2 + d * ((e - b) / 2 + 7 * scale), 1.9)
     for q in o.get('low_walls', []):
         fill(q['polys'], 'L-WALL-FILL')
         for poly in q['polys']:
@@ -212,6 +216,7 @@ def write(m, out, stem):
             say(what, X, y, 2.7, most=44); say(f'{sqm:,.1f} m²', X + 46, y, 2.7, most=17); say(f'{sqm * 10.7639:,.0f} sq ft', X + 65, y, 2.2, 150, most=18); y -= 5.4
         say('HEIGHTS, FROM THE DECK' if o.get('sea') else 'HEIGHTS, FROM THE GROUND', X, y - 5, 2.5, 8); y -= 13; high = [('Floor of the ground floor', o['drop'])]; sea = o.get('sea')
         if sea: high.append(('Water', -sea['below'])); high.append(('Bottom of the water', -sea['below'] - sea['depth']))
+        if q := o.get('shore'): high.append(('Sea', -q['below']))
         if roof: high.append(('Highest point of the roof', roof['top'] + o['drop']))
         for h in sorted({q['level'] for q in o.get('levels', [])}): high.append((f'Deck, {h:+g} on the plan' if sea else f'Raised ground, +{h:g} on the plan' if h > 0 else f'Sunken ground, {h:g} on the plan', h))
         if o['fence']: high.append(('Fence', o['fence']['height']))

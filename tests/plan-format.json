@@ -1,5 +1,5 @@
 {
- "schema": 24,
+ "schema": 25,
  "known": {
   "arches": [
    "corners",
@@ -296,6 +296,7 @@
    "oakP",
    "paper",
    "pot",
+   "rail",
    "rug",
    "screen",
    "shelf",
@@ -392,7 +393,8 @@
    "glass",
    "parapet",
    "parapet_glass",
-   "rails"
+   "rails",
+   "timber"
   ],
   "sales plan units": [
    "both",
@@ -640,6 +642,7 @@
    "plot",
    "pools",
    "roof",
+   "shore",
    "steps",
    "walls",
    "water_below",
@@ -686,7 +689,9 @@
    "cover",
    "dormers",
    "eaves",
+   "floor",
    "overhang",
+   "overhang_ends",
    "parapet",
    "pitch",
    "ridge",
@@ -695,6 +700,13 @@
    "type",
    "underside",
    "windows"
+  ],
+  "settings of outside shore": [
+   "beach",
+   "below",
+   "color",
+   "depth",
+   "side"
   ],
   "settings of outside skylight": [
    "at",

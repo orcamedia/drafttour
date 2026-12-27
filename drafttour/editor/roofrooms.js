@@ -14,7 +14,7 @@ const regionBig=region=>region.filter(q=>regionArea([q])>100);
 // What the roof is over the top floor: its slopes from below, what opens in it, and the rooms that follow it. Null without such a roof
 function atticMade(i,o=all.outside,doc=all){
   const level=doc.floors?.[i]||doc, m=models[i], rooms=level.rooms||[];
-  if(i!==(doc.floors||[doc]).length-1||!roofSlopedOver(o)||o.roof.eaves===undefined&&!rooms.some(r=>r.ceiling==='roof')) return null;
+  if(i!==roofLevel(o,(doc.floors||[doc]).length)||!roofSlopedOver(o)||o.roof.eaves===undefined&&!rooms.some(r=>r.ceiling==='roof')) return null;
   const ceil=m?.ceil??level.ceiling??doc.ceiling??2700, shell=[[leftTurning(level.outline)]], skies=rooms.filter(openToSky).flatMap(r=>skyRings(r,level.outline));
   let made;
   try{made=roofOver(o.roof,shell,skies.length?cutRegion(shell,skies.map(q=>[[leftTurning(q)]])):shell,ceil);}catch{return null;}
@@ -45,16 +45,23 @@ function atticMade(i,o=all.outside,doc=all){
   });
   return {slopes,lets,attics,walls,ceil};
 }
+// Where the roof over the floor below comes down too low to walk under it, on a deck beside it
+function roofBeside(){
+  const i=roofLevel(all.outside,models.length);
+  if(floor!==i+1||!roofSlopedOver(all.outside)) return [];
+  const m=models[i], shell=[[leftTurning(m.outline)]], skies=(planAt(i).rooms||[]).filter(openToSky).flatMap(r=>skyRings(r,m.outline));
+  try{return roofOver(all.outside.roof,shell,skies.length?cutRegion(shell,skies.map(q=>[[leftTurning(q)]])):shell,m.ceil).slopes.flatMap(f=>regionUnder(f.shape,f.plane,[M.y-m.y+headRoom,0,0]).map(q=>q[0]));}catch{return [];}
+}
 const atticSeen=new WeakMap();
 // Kept by syncCeilings() for each floor, and read many times
 const atticOf=i=>{const m=models[i];if(!atticSeen.has(m)) atticSeen.set(m,{value:atticMade(i)});return atticSeen.get(m).value;};
 function syncAttic(i){
-  const l=planAt(i), top=i===models.length-1&&roofSlopedOver(all.outside), key=top?JSON.stringify([all.outside.roof,l.outline,l.walls,l.rooms.map(r=>[r.ceiling,r.ceiling===undefined?0:roomRings(r)]),models[i].ceil]):'';
+  const l=planAt(i), top=i===roofLevel(all.outside,models.length)&&roofSlopedOver(all.outside), key=top?JSON.stringify([all.outside.roof,l.outline,l.walls,l.rooms.map(r=>[r.ceiling,r.ceiling===undefined?0:roomRings(r)]),models[i].ceil]):'';
   if(atticSeen.get(models[i])?.key!==key) atticSeen.set(models[i],{key,value:top?atticMade(i):null});
   return key;
 }
 function roofRoom(room){                                             // what atticMade() found for a room that follows the roof
-  const i=models.length-1, n=(planAt(i).rooms||[]).indexOf(room);
+  const i=roofLevel(all.outside,models.length), n=(planAt(i).rooms||[]).indexOf(room);
   return n<0?null:atticOf(i)?.attics.find(r=>r.n===n)||null;
 }
 // The slope over a point: the piece it lies in, or the nearest one
@@ -124,7 +131,7 @@ function wallEnds(region,slopes,ceil){
 }
 // The first thing on the top floor that the roof cuts through, in words
 function roofCuts(o,doc=all){
-  const levels=doc.floors||[doc], i=levels.length-1, level=levels[i], rooms=level.rooms||[], follows=rooms.find(r=>r.ceiling==='roof');
+  const levels=doc.floors||[doc], i=roofLevel(o,levels.length), level=levels[i], rooms=level.rooms||[], follows=rooms.find(r=>r.ceiling==='roof');
   if(!roofSlopedOver(o)) return follows?follows.name+' follows the roof. Choose a gable, hip or shed roof, or give the room another ceiling first':'';
   const made=atticMade(i,o,doc), ceil=models[i]?.ceil??made?.ceil;
   if(!made) return '';
@@ -142,7 +149,7 @@ function roofCuts(o,doc=all){
 }
 // Rooms without a ceiling of their own follow a roof that comes lower than theirs
 function roofJoins(o,doc){
-  const levels=doc.floors||[doc], i=levels.length-1, level=levels[i], made=roofSlopedOver(o)&&atticMade(i,o,doc);
+  const levels=doc.floors||[doc], i=roofLevel(o,levels.length), level=levels[i], made=roofSlopedOver(o)&&atticMade(i,o,doc);
   if(!made) return doc;
   const rooms=level.rooms.map(r=>r.ceiling===undefined&&roomRings(r).some(q=>roofDip(made,q)!==null)?{...r,ceiling:'roof'}:r);
   if(rooms.every((r,n)=>r===level.rooms[n])) return doc;

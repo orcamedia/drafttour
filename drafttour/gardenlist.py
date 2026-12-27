@@ -80,7 +80,7 @@ def rows(m):
         pieces.setdefault((name, round(k.w), round(k.l), high and round(high)), []).append(k)
     out['furniture'] = [dict(name=name, width=wide, long=long, height=high, count=len(each)) for (name, wide, long, high), each in pieces.items()]
     ground = {}
-    for q in [*o['areas'], *([] if o.get('sea') else [o['ground']])]:
+    for q in [*o['areas'], *([] if o.get('sea') else [o['ground']]), *([dict(type='sand', color=o['shore']['sand'], polys=o['shore']['polys'], name='Beach')] if o.get('shore') else [])]:
         area = sum(Polygon(r[0], r[1:]).area for r in q['polys']) / 1e6
         if area < .005: continue
         key = q['type'], q['color'].lower(), q.get('name')
