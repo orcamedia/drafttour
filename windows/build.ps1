@@ -1,4 +1,5 @@
 # Make the Windows app and its installer in dist\. Needs uv, git, Inno Setup 6 and a C++ compiler (g++ or clang++).
+# The app gets Cycles as well, which draws the room pictures. windows/cycles.ps1 makes it the first time, in dist\cycles, and needs more: see there.
 # It works in a new temporary folder and deletes nothing: only what the app needs is copied into it.
 # -Check <file>: also make, as that file, an app that tests/app_window.py can try. It runs beside the installed DraftTour.exe.
 # $env:VERSION = '2026.12.25' names the version. Without it, it is today's date.
@@ -9,6 +10,9 @@ $PSNativeCommandUseErrorActionPreference = $true
 Set-Location (Join-Path $PSScriptRoot '..')
 $version = if ($env:VERSION) { $env:VERSION } else { Get-Date -Format 'yyyy.M.d' }
 if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'VERSION must be three numbers, such as 2026.12.25' }
+if (-not (Test-Path 'dist\cycles')) { & "$PSScriptRoot\cycles.ps1" | Out-Host }
+$made = Get-Content 'dist\cycles\made-from' -ErrorAction SilentlyContinue
+if ($made -ne (& "$PSScriptRoot\cycles.ps1" -Which)) { throw 'dist\cycles was made by another version of windows\cycles.ps1. Move it away, and it is made again.' }
 $work = Join-Path ([IO.Path]::GetTempPath()) ('drafttour-' + [guid]::NewGuid().ToString('N'))
 $app = Join-Path $work 'app'
 $dist = Join-Path (Get-Location) 'dist'
@@ -41,6 +45,7 @@ foreach ($file in (git -c core.quotepath=off ls-files build.py LICENSE drafttour
 $compiler = (Get-Command 'g++', 'clang++' -ErrorAction SilentlyContinue | Select-Object -First 1).Source
 if (-not $compiler) { throw 'Install a C++ compiler: g++ or clang++' }
 & $compiler -O3 -std=c++17 -pthread -static drafttour/render/trace.cpp -o "$app\trace.exe"
+Copy-Tree (Join-Path $dist 'cycles') "$app\cycles"
 & "$app\python\python.exe" -m compileall -q --invalidation-mode unchecked-hash "$app\python\Lib" "$app\program\drafttour"
 Push-Location "$app\program"
 # The models of the collections are not in git. The app gets them inside it, so it never has to download one.

@@ -229,6 +229,12 @@ def maker():
     return (str(cycles.program()), True) if cycles.program() else None
 
 
+def slow():
+    """Whether light is worked out on the processor here, so that Studio can say so before."""
+    from ..render import cycles
+    return bool((found := maker()) and found[1] and cycles.slow())
+
+
 NODE = '/usr/local/bin/node', '/opt/homebrew/bin/node'
 # On Windows the installer puts each version in a folder of its own, such as Blender 5.2: the newest one is taken.
 BLENDER = ('/Applications/Blender.app/Contents/MacOS/Blender', r'C:\Program Files\Blender Foundation\Blender\blender.exe',
@@ -252,6 +258,8 @@ def run(plan, key, samples, shapes, job=None, title=''):
             done[1] = int(words[2])
             say(.05, 'light on the ' + STEPS['atlas'])
         elif words == ['BAKE', 'compiling']: say(.05, 'preparing the graphics chip, which takes a minute the first time')
+        elif words[:2] == ['BAKE', 'sample']:              # within a step, which can take minutes on a processor
+            job.at(.05 + .9 * (done[0] + .95 * int(words[2]) / int(words[3])) / done[1])
         elif words[:1] == ['BAKE'] and len(words) > 1 and words[1] in STEPS:
             done[0] += 1
             left = list(STEPS.values())[done[0]:done[1]]
