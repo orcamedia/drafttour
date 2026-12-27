@@ -4,8 +4,8 @@
     models/<id>.glb       the model as it was added, or as it was converted from another format
     pictures/<id>.webp    its small picture, made by the page that showed it first
 
-A .glb is taken as it is, and a .gltf is packed with the files it names. FBX, OBJ, STL, PLY and USD are converted by
-Blender, when it is installed (library/convert.py).
+A .glb is taken as it is, and a .gltf is packed with the files it names. OBJ, STL and PLY are read here (meshes.py). FBX
+and USD are converted by Blender, when it is installed (library/convert.py).
 
 A plan names such a model models/<id>.glb. Saving a project copies the file into the project's own folder (see
 workspace.borrowed), so the project opens and builds without the library and keeps its model when the library changes.
@@ -27,11 +27,11 @@ from decimal import Decimal
 from pathlib import Path
 from urllib.parse import unquote
 
-from . import models, workspace
+from . import meshes, models, workspace
 
 MOST = 24 * 1024 * 1024                                    # bytes of one model, as for a model imported into a single plan
 PLAIN = '.glb', '.gltf'                                    # read without help
-CONVERTED = '.fbx', '.obj', '.stl', '.ply', '.usd', '.usda', '.usdc', '.usdz'      # through Blender
+CONVERTED = '.fbx', '.usd', '.usda', '.usdc', '.usdz'      # through Blender
 WAIT = 180                                                 # seconds for Blender to convert one model
 SCRIPT = Path(__file__).parent / 'library/convert.py'
 ID = r'[a-z0-9][a-z0-9_-]{0,63}'
@@ -77,7 +77,7 @@ def blender():
 
 def formats():
     """The kinds of file that can be added now."""
-    return PLAIN + CONVERTED * bool(blender())
+    return PLAIN + meshes.KINDS + CONVERTED * bool(blender())
 
 
 def _named(files, uri):
@@ -129,15 +129,24 @@ def pack(name, content, files):
 
 
 def convert(name, content, files, most=models.MOST):
-    """Another format as a .glb, made by Blender, and what to tell about it."""
+    """Another format as a .glb, and what to tell about it."""
+    kind = Path(name).suffix.lower()
+    if kind in meshes.KINDS:
+        try:
+            mesh = meshes.read(name, content, files)
+            for pixels in (2048, 1024, 512):               # smaller pictures, until it fits
+                out, notes = meshes.glb(mesh, files, most, pixels)
+                if len(out) <= MOST: break
+        except meshes.MeshError as error:
+            raise LibraryError(f'{name}: {error}.')
+        return out, notes
     program = blender()
     if not program:
-        raise LibraryError(f'{name}: FBX, OBJ, STL, PLY and USD files are converted with Blender, which is free. Install it from blender.org, then add the file again.')
-    kind = Path(name).suffix.lower()
+        raise LibraryError(f'{name}: FBX and USD files are converted with Blender, which is free. Install it from blender.org, then add the file again.')
     with tempfile.TemporaryDirectory() as folder:
         folder = Path(folder)
         (folder / 'in').mkdir()
-        for other, raw in files.items():                   # its pictures and, for an OBJ, its materials, under the names the model uses
+        for other, raw in files.items():                   # its pictures, under the names the model uses
             if re.fullmatch(r'[^\\/:*?"<>|\x00-\x1f]{1,120}', other) and not other.startswith('.'):
                 (folder / 'in' / other).write_bytes(raw)
         source = folder / 'in' / (Path(name).name if re.fullmatch(r'[\w .()+-]{1,120}', Path(name).name) else 'model' + kind)
@@ -185,7 +194,7 @@ def catalog(folder):
 
 def _kind(name, content):
     kind = Path(name).suffix.lower()
-    if kind not in PLAIN + CONVERTED:
+    if kind not in PLAIN + meshes.KINDS + CONVERTED:
         raise LibraryError(f'{name}: the studio library takes GLB, glTF, FBX, OBJ, STL, PLY and USD files. Export the model as one of these.')
     if len(content) > MOST and kind == '.glb':
         raise LibraryError(f'{name} is larger than {MOST // 1024 ** 2} MB. Make it lighter with drafttour/library/shrink.py.')

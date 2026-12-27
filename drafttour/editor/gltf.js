@@ -188,7 +188,7 @@ function placedModels(docs=[all]){
   return Object.keys(used).length?'custom_models: '+JSON.stringify(used)+'\n':'';
 }
 // In Studio a model goes into the studio's library, where every project finds it again: a .glb as it is, a .gltf
-// packed with its files, and FBX, OBJ, STL, PLY and USD converted by Blender. The editor as a file without Studio
+// packed with its files, OBJ, STL and PLY read by Studio, and FBX and USD converted by Blender. The editor as a file without Studio
 // keeps a .glb or .gltf inside this plan.
 const MODEL_KINDS=['glb','gltf','fbx','obj','stl','ply','usd','usda','usdc','usdz'];
 const FOREIGN_KINDS=['dae','3ds','blend','skp','max','c4d','3dm']; // known, and not read: they are exported first
@@ -212,7 +212,7 @@ async function keepModels(files){
     status.textContent=(['glb','gltf'].includes(kind)?'Adding ':'Converting ')+count+file.name+'…';
     try{
       if(FOREIGN_KINDS.includes(kind)) throw Error('Export it as GLB, glTF, FBX or OBJ first.');
-      if(!takes.includes(kind)) throw Error('FBX, OBJ, STL, PLY and USD files are converted with Blender, which is free. Install it from blender.org, start Studio again, then add the file.');
+      if(!takes.includes(kind)) throw Error('FBX and USD files are converted with Blender, which is free. Install it from blender.org, start Studio again, then add the file.');
       const own=kind==='glb'?[]:others;
       if(kind==='glb'?file.size>24*1024*1024:file.size+own.reduce((n,f)=>n+f.size,0)>MODEL_ROOM)
         throw Error(kind==='glb'?'Choose a smaller model (24 MB maximum).':'With the files chosen beside it, it is larger than 32 MB. Choose fewer files at a time, or make the pictures smaller.');

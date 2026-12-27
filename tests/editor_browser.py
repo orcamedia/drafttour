@@ -2367,7 +2367,7 @@ class EditorBrowser(unittest.TestCase):
             browser.close()
 
     def test_studio_library_takes_other_formats(self):
-        """A .gltf comes with the files it names, an OBJ is converted when Blender is there, and a model can be made as wide as it really is."""
+        """A .gltf comes with the files it names, an OBJ with its material, and a model can be made as wide as it really is."""
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base = Path(folder)
@@ -2387,7 +2387,6 @@ class EditorBrowser(unittest.TestCase):
             page.on('pageerror', lambda error: errors.append(str(error)))
             card = lambda key: page.locator(f'#catalogList [data-model="models/{key}.glb"]')
             chosen = lambda files: [dict(name=name, mimeType='application/octet-stream', buffer=content) for name, content in files.items()]
-            converts = bool(collection.blender())
 
             page.goto(f'http://{server.host}/p/first/')
             page.click('#browseFurniture')
@@ -2398,13 +2397,9 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#modelStatus')).to_contain_text('house.skp: Export it as GLB, glTF, FBX or OBJ first.', timeout=60000)
             expect(card('arm_chair').locator('img')).to_be_visible()
             self.assertEqual(collection.catalog(shelf.library)['arm_chair']['size'], models.unpack(chair)['size'])
-            if converts:
-                expect(page.locator('#modelStatus')).to_contain_text('2 models are in your studio library. Crate: read as centimetres.')
-                expect(card('crate')).to_contain_text('600 × 400 mm')
-                self.assertIn('map', models.read(shelf.library / 'models/crate.glb')['prims'][0])
-            else:
-                expect(page.locator('#modelStatus')).to_contain_text('crate.obj: FBX, OBJ, STL, PLY and USD files are converted with Blender, which is free.')
-                expect(card('crate')).to_have_count(0)
+            expect(page.locator('#modelStatus')).to_contain_text('2 models are in your studio library. Crate: read as centimetres.')
+            expect(card('crate')).to_contain_text('600 × 400 mm')
+            self.assertIn('map', models.read(shelf.library / 'models/crate.glb')['prims'][0])
 
             # only pictures: nothing to add
             page.set_input_files('#modelFiles', chosen({'Crate Wood.png': crate()['Crate Wood.png']}))
@@ -2598,22 +2593,21 @@ class EditorBrowser(unittest.TestCase):
             expect(card('reading_pouf')).to_contain_text('In 1 project')
             expect(card('reading_pouf').locator('img')).to_be_visible()                # drawn here, and kept by the library
             until(lambda: kept() == ['reading_pouf.webp'], 'the picture was not kept')
-            expect(page.locator('#takes')).to_contain_text('FBX, OBJ, STL, PLY and USD models' if converts else 'converted with Blender, which is free')
+            expect(page.locator('#takes')).to_contain_text('FBX, OBJ, STL, PLY and USD models' if converts else 'FBX and USD are converted with Blender, which is free')
 
             page.set_input_files('#folder', str(given))
             expect(page.locator('#choose')).to_be_enabled(timeout=120000)
-            expect(page.locator('#status')).to_have_text(f'{1 + converts} model{" is" if not converts else "s are"} now in your library. {3 - converts} files were not added.')
+            expect(page.locator('#status')).to_have_text('2 models are now in your library. 2 files were not added.')
             expect(page.locator('#said')).to_contain_text('broken.glb: this is not a glTF 2 binary file')
             expect(page.locator('#said')).to_contain_text('Villa.skp: Export it as GLB, glTF, FBX or OBJ first.')
-            expect(page.locator('#said')).to_contain_text('Crate: read as centimetres.' if converts else 'crate.obj: FBX, OBJ, STL, PLY and USD files are converted with Blender')
-            expect(page.locator('#count')).to_have_text(f'{2 + converts} models')
+            expect(page.locator('#said')).to_contain_text('Crate: read as centimetres.')
+            expect(page.locator('#count')).to_have_text('3 models')
             adds = {job['name']: sorted(f['name'] for f in job['files']) for job in sent if job['do'] == 'add'}
             self.assertEqual(adds['cactus.gltf'], sorted(n for n in apart(cactus, 'cactus') if n != 'cactus.gltf'))    # each model goes with its own files only
             self.assertEqual(adds['broken.glb'], [])
-            if converts:
-                self.assertEqual(adds['crate.obj'], ['Crate Wood.png', 'crate.mtl'])
-                self.assertEqual([round(v) for v in listed('crate')['size']], [600, 450, 400])
-                self.assertIn('map', models.read(shelf.library / 'models/crate.glb')['prims'][0])
+            self.assertEqual(adds['crate.obj'], ['Crate Wood.png', 'crate.mtl'])
+            self.assertEqual([round(v) for v in listed('crate')['size']], [600, 450, 400])
+            self.assertIn('map', models.read(shelf.library / 'models/crate.glb')['prims'][0])
             self.assertEqual(listed('cactus')['size'], models.read(root / 'drafttour/library/arc_cactus.glb')['size'])
             expect(card('cactus').locator('img')).to_be_visible()
             until(lambda: 'cactus.webp' in kept(), 'the picture of an added model was not kept')
@@ -2649,13 +2643,13 @@ class EditorBrowser(unittest.TestCase):
             expect(card('cactus')).to_contain_text('Plants')
             expect(card('cactus')).to_contain_text('Tall cactus')
             page.fill('#find', 'island desert')
-            expect(page.locator('#count')).to_have_text(f'1 of {2 + converts} models')
+            expect(page.locator('#count')).to_have_text('1 of 3 models')
             expect(card('reading_pouf')).to_be_hidden()
             page.fill('#find', 'nothing like it')
             expect(page.locator('#none')).to_have_text('No model fits this search.')
             page.fill('#find', '')
             page.select_option('#group', 'Plants')
-            expect(page.locator('#count')).to_have_text(f'1 of {2 + converts} models')
+            expect(page.locator('#count')).to_have_text('1 of 3 models')
             page.select_option('#group', '')
 
             # its real size: the project that saved it keeps what it has, until it is told to take the library's
@@ -2701,7 +2695,7 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#one')).to_be_hidden()
             expect(page.locator('#status')).to_have_text('Removed from your library.')
             expect(card('reading_pouf')).to_have_count(0)
-            expect(page.locator('#count')).to_have_text(f'{1 + converts} model{"s" * converts}')
+            expect(page.locator('#count')).to_have_text('2 models')
             self.assertFalse((shelf.library / 'models/reading_pouf.glb').exists())
             self.assertEqual(models.read(mine)['size'][0], 700)
 

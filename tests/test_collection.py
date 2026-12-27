@@ -186,9 +186,10 @@ class CollectionTests(unittest.TestCase):
 
     def test_without_blender_other_formats_are_explained(self):
         with unittest.mock.patch.object(collection, 'blender', return_value=None):
-            self.assertEqual(collection.formats(), ('.glb', '.gltf'))
-            with self.assertRaisesRegex(collection.LibraryError, r'crate\.obj: FBX, OBJ, STL, PLY and USD files are converted with Blender, which is free'):
-                collection.add(self.library, 'crate.obj', crate()['crate.obj'])
+            self.assertEqual(collection.formats(), ('.glb', '.gltf', '.obj', '.stl', '.ply'))
+            with self.assertRaisesRegex(collection.LibraryError, r'crate\.fbx: FBX and USD files are converted with Blender, which is free'):
+                collection.add(self.library, 'crate.fbx', b'Kaydara FBX Binary')
+            self.assertEqual(collection.add(self.library, 'crate.obj', crate()['crate.obj'], crate())[1]['size'], [600, 450, 400])
             self.assertEqual(collection.add(self.library, 'pouf.glb', POUF.read_bytes())[0], 'pouf')
 
     def test_what_a_studio_notes_about_a_model(self):
@@ -228,6 +229,22 @@ class CollectionTests(unittest.TestCase):
         with self.assertRaisesRegex(collection.LibraryError, 'not in the studio library any more'):
             collection.replace(self.library, 'nothing', 'pouf.glb', POUF.read_bytes())
         self.assertEqual(models.read(self.library / f'models/{key}.glb')['size'], models.read(POUF)['size'])
+
+    def test_an_obj_with_its_material_and_picture(self):
+        files = crate(100)                                                             # drawn in centimetres
+        key, entry, said = collection.add(self.library, 'crate.obj', files.pop('crate.obj'), files)
+        self.assertEqual(entry['size'], [600, 450, 400])
+        self.assertEqual((key, entry['triangles'], said), ('crate', 12, ['read as centimetres']))
+        self.assertIn('map', models.read(self.library / 'models/crate.glb')['prims'][0])
+        files = crate()                                                                # in metres, and its picture was not chosen
+        del files['Crate Wood.png']
+        key, entry, said = collection.add(self.library, 'crate.obj', files.pop('crate.obj'), files)
+        self.assertEqual(entry['size'], [600, 450, 400])
+        self.assertEqual((key, said), ('crate_2', ['without Crate Wood.png: choose the pictures together with the model']))
+        self.assertNotIn('map', models.read(self.library / 'models/crate_2.glb')['prims'][0])
+        files = crate()                                                                # chosen again, now with its picture: that is the first one
+        self.assertEqual(collection.add(self.library, 'crate.obj', files['crate.obj'], dict(files, **{'crate.obj': b''}))[0], 'crate')
+        self.assertEqual(collection.add(self.library, 'crate.obj', files['crate.obj'], {'crate.mtl': files['crate.mtl']})[0], 'crate_2')   # and without it, the one there is
 
     def test_which_projects_use_a_model(self):
         pouf, cactus = (collection.add(self.library, f'{n}.glb', f.read_bytes())[0] for n, f in (('pouf', POUF), ('cactus', CACTUS)))
@@ -320,23 +337,6 @@ bpy.ops.wm.stl_export(filepath=out + '/chair mm.stl')
         self.assertRegex(said[0], r'^without Chair \d\.png, .*: choose the pictures together with the model$')
         self.assertFalse(any('map' in p for p in models.unpack(raw)['prims']))
 
-    def test_an_obj_with_its_material_and_picture(self):
-        files = crate(100)                                                             # drawn in centimetres
-        key, entry, said = collection.add(self.library, 'crate.obj', files.pop('crate.obj'), files)
-        self.near(entry['size'], [600, 450, 400])
-        self.assertEqual((key, entry['triangles'], said), ('crate', 12, ['read as centimetres']))
-        self.assertIn('map', models.read(self.library / 'models/crate.glb')['prims'][0])
-        files = crate()                                                                # in metres, and its picture was not chosen
-        del files['Crate Wood.png']
-        key, entry, said = collection.add(self.library, 'crate.obj', files.pop('crate.obj'), files)
-        self.near(entry['size'], [600, 450, 400])
-        self.assertEqual((key, said), ('crate_2', ['without Crate Wood.png: choose the pictures together with the model']))
-        self.assertNotIn('map', models.read(self.library / 'models/crate_2.glb')['prims'][0])
-        files = crate()                                                                # chosen again, now with its picture: that is another model
-        self.assertEqual(collection.add(self.library, 'crate.obj', files['crate.obj'], dict(files, **{'crate.obj': b''}))[0], 'crate_3')
-        self.assertIn('map', models.read(self.library / 'models/crate_3.glb')['prims'][0])
-        self.assertEqual(collection.add(self.library, 'crate.obj', files['crate.obj'], {'crate.mtl': files['crate.mtl']})[0], 'crate_2')   # and without it, the one there is
-
     def test_a_heavy_model_is_made_lighter_and_a_bad_file_is_refused(self):
         raw, notes = collection.convert('chair.fbx', (self.made / 'chair.fbx').read_bytes(), {}, most=1000)
         shape = models.unpack(raw)
@@ -345,6 +345,7 @@ bpy.ops.wm.stl_export(filepath=out + '/chair mm.stl')
         self.near(shape['size'], self.chair['size'], 15)                               # with fewer corners its outline moves a little
         self.assertRegex(notes[0], r'^made lighter, from 5,000 to \d+ triangles$')
         for name, content, says in (('chair.fbx', b'not a model', r'^chair\.fbx: Blender could not read it'),
+                                    ('../../chair.fbx', b'not a model', r'chair\.fbx: Blender could not read it'),
                                     ('empty.obj', b'# nothing\n', r'^empty\.obj: there is nothing to show in it\.$'),
                                     ('../../chair.obj', b'v 0 0 0\n', r'chair\.obj: there is nothing to show in it')):
             with self.subTest(name=name), self.assertRaisesRegex(collection.LibraryError, says) as raised:

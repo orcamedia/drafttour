@@ -288,7 +288,7 @@ async function beside(one,others){
 async function sendModel(job,one,others){ // one model with the files it names, as Studio takes it
   const type=kind(one.file.name);
   if(FOREIGN.includes(type)) throw Error('Export it as GLB, glTF, FBX or OBJ first.');
-  if(!DATA.takes.includes(type)) throw Error('FBX, OBJ, STL, PLY and USD files are converted with Blender, which is free. Install it from blender.org, start Studio again, then add the file.');
+  if(!DATA.takes.includes(type)) throw Error('FBX and USD files are converted with Blender, which is free. Install it from blender.org, start Studio again, then add the file.');
   const own=await beside(one,others);
   if(type==='glb'?one.file.size>24*1024*1024:one.file.size+own.reduce((n,o)=>n+o.file.size,0)>ROOM)
     throw Error(type==='glb'?'It is larger than 24 MB.':'With the '+many(own.length,'file')+' beside it, it is larger than 32 MB. Make the pictures smaller, or keep each model in a folder of its own.');
@@ -528,7 +528,7 @@ $('place').textContent='Kept in '+DATA.folder+'. Every project can use these mod
 $('place').append(Object.assign(document.createElement('a'),{href:'#kits',textContent:'Collections to download'}));
 $('kitsPlace').textContent='Sets of models to download once. They are kept in '+DATA.collections+', and a plan only names the models it uses, so no project gets a copy.';
 $('takes').textContent=DATA.takes.includes('fbx')?'Or drop files or a folder here: GLB, glTF, FBX, OBJ, STL, PLY and USD models, together with the pictures they use.':
-  'Or drop files or a folder here: GLB and glTF models, together with the files they name. FBX, OBJ, STL, PLY and USD are converted with Blender, which is free: install it from blender.org and start Studio again.';
+  'Or drop files or a folder here: GLB, glTF, OBJ, STL and PLY models, together with the files they name. FBX and USD are converted with Blender, which is free: install it from blender.org and start Studio again.';
 if(DATA.error){$('add').hidden=true;}
 for(const id of ['find','group','order']) $(id).oninput=list;
 addEventListener('pageshow',e=>{if(e.persisted)location.reload();});

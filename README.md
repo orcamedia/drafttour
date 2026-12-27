@@ -1466,7 +1466,8 @@ to remove it.
 | --- | --- |
 | GLB | As it is |
 | glTF | Packed with the `.bin` and picture files it names. Choose them together with the model |
-| FBX, OBJ, STL, PLY, USD and USDZ | Converted by [Blender](https://www.blender.org/download/), which is free. Studio finds it when it is installed. Choose the pictures, and for an OBJ its `.mtl` file, together with the model |
+| OBJ, STL and PLY | Read by Studio itself. For an OBJ, choose its `.mtl` file and its pictures together with the model |
+| FBX, USD and USDZ | Converted by [Blender](https://www.blender.org/download/), which is free. Studio finds it when it is installed. Choose the pictures together with the model |
 | SketchUp, 3ds Max, Collada, `.blend` and others | Export the model as one of the formats above first |
 
 - **Size.** OBJ, STL and PLY files do not say which units they were drawn in. Studio reads them as metres, centimetres or
@@ -1475,8 +1476,11 @@ to remove it.
   follows. Other projects that saved the model before keep the size they have, until you update them on the Library screen.
 - **Heavy models.** A converted model with more than 200,000 triangles is made lighter on the way in, and Studio says so.
   Pictures larger than 2048 pixels are made smaller.
+- **What an OBJ, STL or PLY keeps.** An OBJ keeps its colours, pictures, holes, shine and metal. An STL has no colours, so it comes
+  in light grey. A PLY keeps its picture coordinates, but a scan with many colours gets one, their average. The pictures of an
+  OBJ can be PNG, JPEG, WebP, TGA or BMP.
 - **A model and the files it names** can be 32 MB together. The team server's Docker image has no Blender, so there the
-  library takes GLB and glTF.
+  library takes GLB, glTF, OBJ, STL and PLY.
 - The models are kept in `Documents/DraftTour/library`, beside your projects: the files as `.glb` in `models`, their
   pictures in `pictures`, and the list in `library.json`. Copy that folder to back the library up or to give it to a colleague.
   On a team server it is `data/library`, and everybody who signs in shares it.
