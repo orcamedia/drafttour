@@ -97,19 +97,79 @@ class Quality(unittest.TestCase):
             g.keyboard.up('ArrowLeft')
 
     def test_auto_at_the_limit_of_a_phone(self):
-        """A phone that saves its battery draws 24 pictures a second, however small they are. Auto tries fewer pixels, and keeps them only if they help."""
+        """A phone that saves its battery draws 24 pictures a second, however small they are. Auto tries fewer pixels, and keeps the fewest only if they help."""
         clock = """gap => { const real = window.requestAnimationFrame; let t = performance.now(), was = 0; window.requestAnimationFrame = f => real(now => { if (now !== was) { was = now; t += gap(__kit.quality().level); } f(t); }); }"""
-        for gap, says in (('() => 41.7', (0, True)), ('level => level ? 25 : 41.7', (1, False))):
+        for gap, says in (('() => 41.7', (1, True)), ('level => level ? 25 : 41.7', (1, False))):
             with self.subTest(gap), self.opened() as g:
                 self.visit(g, 'live.html')
                 g.click('#mWalk')
-                g.evaluate(f'() => ({clock})({gap})')
-                g.keyboard.down('ArrowLeft')
+                # Already turning when the clock changes, or a slow computer notices the pace while it stands still. And from the top: it may have started lower
+                g.keyboard.down('ArrowLeft'); g.wait_for_timeout(300)
+                g.evaluate(f"() => {{ ({clock})({gap}); localStorage.setItem('plan2tour-quality-found', '0'); const q = document.getElementById('quality'); q.value = 'auto'; q.onchange(); }}")
                 g.wait_for_function('__kit.quality().level > 0', timeout=60000)
                 if says[1]: g.wait_for_function('__kit.quality().limited', timeout=60000)
                 g.wait_for_timeout(2500)
                 q = self.state(g); g.keyboard.up('ArrowLeft')
                 self.assertEqual((q['level'], q['limited'], q['plain']), (*says, False))
+
+    @unittest.skipIf(sys.platform == 'win32', 'starts as a quick device, which GitHub’s Windows computers are not')
+    def test_a_phone_that_saves_its_battery(self):
+        """The browser calls the page 30 times a second, also while nothing moves. A page that is late now and then is not held back."""
+        slow = "gap => { const real = window.requestAnimationFrame; let t = performance.now(), was = 0; window.requestAnimationFrame = f => real(now => { if (now !== was) { was = now; t += gap(); } f(t); }); }"
+        with self.opened() as g:
+            self.visit(g, 'live.html'); g.click('#mWalk'); g.wait_for_timeout(1500)
+            self.assertFalse(self.state(g)['saving'])
+            g.evaluate(f'() => ({slow})(() => 33.4)')
+            g.wait_for_function('__kit.quality().saving', timeout=20000)
+            self.assertAlmostEqual(self.wide(g), 2, 1)     # sharp while it stands still
+            g.keyboard.down('ArrowLeft'); g.wait_for_timeout(2500)
+            q = self.state(g)
+            self.assertEqual((q['step'], q['level'], q['plain']), (0, 1, False))
+            self.assertAlmostEqual(self.wide(g), 1.5, 1)
+            g.keyboard.up('ArrowLeft'); g.wait_for_timeout(1200)
+            self.assertAlmostEqual(self.wide(g), 2, 1)
+            self.assertIn(g.evaluate("localStorage.getItem('plan2tour-quality-found')"), ('0', None))     # not remembered: the next visit may be with a full battery
+        with self.opened() as g:
+            self.visit(g, 'live.html'); g.evaluate(f'() => {{ let n = 0; ({slow})(() => n++ % 2 ? 12 : 60); }}'); g.wait_for_timeout(2500)
+            self.assertFalse(self.state(g)['saving'])
+
+    @unittest.skipIf(sys.platform == 'win32', 'starts as a quick device, which GitHub’s Windows computers are not')
+    def test_trial_while_loading(self):
+        found = "localStorage.getItem('plan2tour-quality-found')"
+        with self.opened() as g:
+            # the graphics card takes this long for every picture
+            g.add_init_script("""for (const [of, name] of [[window.GPUQueue?.prototype, 'onSubmittedWorkDone'], [window.WebGL2RenderingContext?.prototype, 'readPixels']]) { const real = of?.[name]; if (real) of[name] = function (...a) { const end = performance.now() + +(sessionStorage.getItem('card') || 0); while (performance.now() < end); return real.apply(this, a); }; }""")
+            self.visit(g, 'live.html')
+            self.assertEqual((self.state(g)['step'], g.evaluate(found)), (0, '0'))
+            g.evaluate("sessionStorage.setItem('card', 45)"); self.visit(g, 'live.html')
+            q = self.state(g)
+            self.assertGreater(q['step'], 0); self.assertEqual(g.evaluate(found), str(q['step']))     # it starts lower, before anything moved
+            self.becomes(g, 2)                             # and is sharp while it stands still
+            g.evaluate("sessionStorage.setItem('card', 20)"); self.visit(g, 'live.html')
+            self.assertEqual(self.state(g)['step'], q['step'])     # neither slow nor easy: as it was
+            g.select_option('#quality', 'high'); self.visit(g, 'live.html')
+            self.assertEqual((self.state(g)['mode'], self.state(g)['step']), ('high', 0))       # what the visitor chose goes first
+            g.select_option('#quality', 'auto'); g.evaluate("sessionStorage.setItem('card', 0)"); self.visit(g, 'live.html')
+            self.assertEqual((self.state(g)['step'], g.evaluate(found)), (0, '0'))      # quick again
+            g.evaluate("localStorage.setItem('plan2tour-quality-found', 'nonsense')"); self.visit(g, 'live.html')
+            self.assertEqual(self.state(g)['step'], 0)
+
+    def test_while_the_trial_runs(self):
+        """A picture to keep waits for the trial and is always at its best, and a view that was chosen meanwhile stays."""
+        m = model.load(ROOT / 'examples/garden-house.yaml'); web.write(m, self.home / 'garden.html')
+        for page in ('live.html', 'garden.html'):
+            with self.subTest(page), self.opened() as g:
+                g.add_init_script("""for (const [of, name] of [[window.GPUQueue?.prototype, 'onSubmittedWorkDone'], [window.WebGL2RenderingContext?.prototype, 'readPixels']]) { const real = of?.[name]; if (real) of[name] = async function (...a) { window.tried = (window.tried || 0) + 1; await new Promise(f => setTimeout(f, 60)); return real.apply(this, a); }; }""")
+                g.goto((self.home / page).as_uri()); g.wait_for_function('window.tried > 0')
+                width = g.evaluate("""async () => { const i = new Image(); i.src = await __view.roomPhoto(0); await i.decode(); return i.width / __view.canvas().clientWidth; }""")
+                self.assertAlmostEqual(width, 2, 1); self.assertFalse(self.state(g)['plain'])
+                self.assertEqual(g.evaluate('__view.mode()'), 'walk')
+                for button, mode in (('mWalk', 'walk'), ('mPlan', 'plan')):
+                    g.goto((self.home / page).as_uri()); g.wait_for_function('window.tried > 0')
+                    g.evaluate(f"document.getElementById('{button}').click()"); g.evaluate('() => window.tourReady')
+                    self.assertEqual(g.evaluate('__view.mode()'), mode)
+                g.goto((self.home / page).as_uri()); g.evaluate('() => window.tourReady')
+                self.assertEqual(g.evaluate('__view.mode()'), 'over')
 
     def test_fits_on_a_phone(self):
         with self.opened(viewport=dict(width=360, height=740), has_touch=True, is_mobile=True) as g:
