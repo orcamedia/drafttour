@@ -1,5 +1,5 @@
 """Pictures by Cycles without Blender: the colours, the sky, the scene it is given, and when it is used. What needs the program itself
-runs on Macs with Apple silicon where mac/cycles.sh has made it, and is compared with Blender where that is installed too."""
+runs where mac/cycles.sh or windows/cycles.ps1 has made it, and is compared with Blender where that is installed too."""
 import json
 import math
 import os
@@ -20,7 +20,7 @@ from test_render import flat
 
 ROOT = Path(__file__).resolve().parents[1]
 SHOT = dict(file='shot-0.png', pano=False, position=[1, 1.25, 2], direction=[0, 0, -1], lens=24, shift=.1, lift=0, width=320, height=180)
-ALONE = unittest.skipUnless(cycles.program() and render.photographer(), 'Needs the program that mac/cycles.sh makes, and Node')
+ALONE = unittest.skipUnless(cycles.program() and render.photographer(), 'Needs the program that mac/cycles.sh or windows/cycles.ps1 makes, and Node')
 
 
 def surface(kind, **more):
@@ -153,8 +153,11 @@ class Cycles(unittest.TestCase):
                 self.assertEqual(cycles.program(), Path(sys.executable))
             with patch.dict(os.environ, DRAFTTOUR_CYCLES='/not/there'):        # an app for Intel names one that it does not have
                 self.assertIsNone(cycles.program())
-        with patch.object(sys, 'platform', 'win32'), patch.dict(os.environ, DRAFTTOUR_CYCLES=sys.executable):
+        with patch.object(sys, 'platform', 'linux'), patch.dict(os.environ, DRAFTTOUR_CYCLES=sys.executable):
             self.assertIsNone(cycles.program())
+        with patch.object(sys, 'platform', 'win32'), patch.dict(os.environ, DRAFTTOUR_CYCLES=sys.executable, LOCALAPPDATA='/here'):
+            self.assertEqual(cycles.program(), Path(sys.executable))
+            with patch.dict(os.environ): os.environ.pop('XDG_CACHE_HOME', None); self.assertEqual(cycles.kept(), dict(XDG_CACHE_HOME=str(Path('/here/DraftTour'))))
 
     def drawn(self, listed, fails=()):
         """The calls that draw() makes of a program that leaves an even grey, and what it tells about its progress."""

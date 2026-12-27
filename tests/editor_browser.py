@@ -714,6 +714,71 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_a_floor_with_stairs_and_levels(self):
+        """Tiles upstairs lie by their height and leave the stairs open, in Studio as in the build."""
+        errors, walls = [], [[0, 0, 8000, 200], [0, 5800, 8000, 6000], [0, 0, 200, 6000], [7800, 0, 8000, 6000]]
+        floor = lambda n, **more: dict(outline=[[0, 0], [8000, 0], [8000, 6000], [0, 6000]], walls=walls, rooms=[dict(name=n, rects=[[200, 200, 7800, 5800]], floor='tile')], **more)
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            plan, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'; browser = launch(runtime)
+            for levels in [], [dict(at=[200, 3800, 2200, 5800], level=150)]:
+                plan.write_text(yaml.safe_dump(dict(name='Two', ceiling=2600, floors=[floor('Hall', stairs=[dict(at=[2000, 2000, 6000, 3000], up='right')]), floor('Landing', **(dict(levels=levels) if levels else {}))])), encoding='utf-8')
+                m = model.load(plan); editor.write(m, html); page = browser.new_page(); page.on('pageerror', lambda error: errors.append(str(error)))
+                page.set_content(html.read_text(encoding='utf-8')); mine = page.evaluate('tourData().floors.map(f=>f.rooms[0].laid||null)'); page.close()
+                ring = lambda q: abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(q, q[1:] + q[:1]))) / 2; size = lambda laid: {q['h']: sum(ring(p[0]) - sum(map(ring, p[1:])) for p in q['polys']) for q in laid}
+                self.assertIsNone(mine[0]); his = size(web.data(m.floors[1], m.floors)['rooms'][0]['laid']); got = size(mine[1]); self.assertEqual(sorted(got), sorted(his)); self.assertEqual(len(his), 1 + len(levels))
+                for h in his: self.assertAlmostEqual(got[h], his[h], delta=50)
+            browser.close()
+        self.assertEqual(errors, [])
+
+    def test_floor_levels(self):
+        """A sunken part and its steps are drawn, changed and taken back, a room gets a level of its own, and one stands on each in Walk and in the tour."""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            plan, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            plan.write_text(yaml.safe_dump(dict(name='Split', ceiling=2800, outline=[[0, 0], [9000, 0], [9000, 6000], [0, 6000]],
+                walls=[[0, 0, 9000, 200], [0, 5800, 9000, 6000], [0, 0, 200, 6000], [8800, 0, 9000, 6000], [6000, 0, 6100, 6000]], doors=[dict(at=[6000, 1000, 6100, 1900], swing='right', hinge='top')],
+                rooms=[dict(name='Living', rects=[[200, 200, 6000, 5800]]), dict(name='Bath', rects=[[6100, 200, 8800, 5800]])], start=dict(at=[5300, 4600], look=[1500, 1500]))), encoding='utf-8')
+            editor.write(model.load(plan), html)
+            page = launch(runtime, drawn=True).new_page(viewport=dict(width=1280, height=850))
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(html.as_uri())
+            tap = lambda x, d: page.mouse.click(*page.evaluate('([x,d])=>{const p=new DOMPoint(x,d).matrixTransform(drawing.getScreenCTM());return [p.x,p.y];}', [x, d]))
+            def type_in(field, text):
+                page.fill(field, text); page.press(field, 'Tab')
+            bare = lambda key: [{k: v for k, v in o.items() if k != 'id'} for o in page.evaluate(f'plan.{key}||[]')]
+            near = lambda got, want, off=60: self.assertTrue(all(abs(a - b) <= off for a, b in zip(got, want, strict=True)), (got, want))
+            before = page.evaluate('yaml()')
+            page.click('#layer-structure'); page.click('#st-tool-level'); tap(600, 600); tap(3600, 3400)
+            near(bare('levels')[0]['at'], [600, 600, 3600, 3400]); self.assertEqual(bare('levels')[0]['level'], -450)
+            expect(page.locator('#hint')).to_contain_text('needs steps')
+            page.click('#st-tool-steps'); tap(3000, 1500); tap(3600, 2500)
+            self.assertEqual(bare('level_steps')[0]['up'], 'right')
+            page.select_option('#st-up', 'left')                 # there is no higher floor on that side
+            self.assertEqual(bare('level_steps')[0]['up'], 'right'); expect(page.locator('#hint')).to_contain_text('not higher')
+            page.click('#layer-rooms'); page.evaluate("selected=entries().find(o=>o.name.startsWith('Bath')).id;refresh()")
+            type_in('#r-level', '-9000')
+            expect(page.locator('#hint')).to_contain_text('A level is from -1500 to 1500'); self.assertNotIn('level', page.evaluate('plan.rooms[1]'))
+            type_in('#r-level', '-150'); self.assertEqual(page.evaluate('plan.rooms[1].level'), -150)
+            made = model.parse(yaml.safe_load(page.evaluate('yaml()')), plan)     # what it saves builds as it is
+            self.assertEqual((sorted(h for h, _ in made.floors[0].uneven), len(made.floors[0].flights), made.warnings), ([-450, -150], 1, []))
+
+            page.click('#layer-objects'); page.click('#walk')
+            expect(page.locator('#walk')).to_have_attribute('aria-pressed', 'true')
+            eyes = page.evaluate('[[5300,4600],[1500,2500],[7500,4000]].map(at=>{setView(at,[1000,1000]);return Math.round(walkCamera(1).position.y*1000)})')
+            self.assertEqual(eyes, [1600, 1150, 1450])
+            page.click('#plan')
+            for _ in range(3): page.click('#undo')
+            self.assertEqual(page.evaluate('yaml()'), before)
+            for _ in range(3): page.click('#redo')
+            offline, built = Path(folder) / 'offline.html', Path(folder) / 'tour.html'
+            offline.write_text(page.evaluate('offlineTour()'), encoding='utf-8'); web.write(made, built)
+            for tour in (offline, built):
+                page.goto(tour.as_uri()); page.evaluate('window.tourReady')
+                here = page.evaluate('[[5300,4600],[1500,2500],[7500,4000]].map(at=>__kit.stand(...at))')
+                self.assertEqual([q['floor'] for q in here], [0, -450, -150], tour.name)
+                near([q['eye'] for q in here], [1600, 1150, 1450], 2)
+            self.assertEqual(errors, [])
+
     def test_structure(self):
         """Columns, surrounds, cladding and the surroundings are drawn with the mouse, changed, undone and built."""
         root = Path(__file__).resolve().parents[1]
@@ -798,6 +863,7 @@ class EditorBrowser(unittest.TestCase):
             near(page.evaluate('plan.context.lines[0]'), [-500, 1000, -500, 3000])
             page.click('#st-tool-rects'); tap(X + 600, 2000); tap(X + 200, 1000)      # from any corner
             near(page.evaluate('plan.context.rects[0]'), [X + 200, 1000, X + 600, 2000])
+            self.assertRegex(page.evaluate("structEntries().find(o=>o.kind==='rects').name"), r'· \d+ × \d+ mm$')
             page.click('#st-tool-arcs'); tap(-500, 4000); tap(-500, 3600); tap(-100, 4000)
             arc = page.evaluate('plan.context.arcs[0]')
             near(arc, [-500, 4000, 400, 0, 90])
@@ -3819,7 +3885,8 @@ class EditorBrowser(unittest.TestCase):
             slow(job, 'Light on the floor')
             return 'x', 'baked'
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime, patch('drafttour.render.run', pictures), patch('drafttour.render.missing', return_value=''), \
-                patch('drafttour.bake.light', light), patch('drafttour.bake.missing', side_effect=['Install Blender first.', '', '']):
+                patch('drafttour.bake.light', light), patch('drafttour.bake.missing', side_effect=['Install Blender first.', '', '']), \
+                patch('drafttour.bake.slow', return_value=True), patch('drafttour.render.slow', return_value=True), patch('drafttour.render.engine_for', return_value='photo'):
             projects = Path(folder)
             for name in ('flat', 'other'):
                 (projects / name).mkdir()
@@ -3839,6 +3906,10 @@ class EditorBrowser(unittest.TestCase):
             page.goto(f'http://{server.host}/p/flat/')
             page.click('#roomImages')
             expect(page.locator('#renderStatus')).to_contain_text('The camera stands where it shows the most of the room.')
+            expect(page.locator('#renderStatus')).to_contain_text('on its processor')
+            page.select_option('#renderKind', 'tour')
+            expect(page.locator('#renderStatus')).to_contain_text('on its processor')
+            page.select_option('#renderKind', 'still')
             page.select_option('#renderRoom', label='Every room')
             page.click('#renderNow')
             expect(page.locator('#jobText')).to_contain_text('Hall')
@@ -3869,6 +3940,8 @@ class EditorBrowser(unittest.TestCase):
             page.click('#closeBake')
             page.click('#makeLight')
             expect(page.locator('#bakeStatus')).to_contain_text('simple light')
+            expect(page.locator('#bakeStatus')).to_contain_text('on its processor')
+            expect(page.locator('#bakeQuality')).to_have_value('quick')
             page.click('#bakeNow')
             expect(page.locator('#jobText')).to_contain_text('Light on the floor')
             page.click('#jobStop')

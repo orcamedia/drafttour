@@ -21,9 +21,9 @@ function outsideData(ways=true){
     let ground=null;
     if(ways){
       floor=0;M=models[0];plan=levels[0];
-      const doors=(plan.doors||[]).map(d=>{
+      const stands=uneven()?.base, doors=(plan.doors||[]).map((d,i)=>{
         const {pose,v,at}=doorGeometry(d), ring=pose?posedBox(pose,at):boxRing(at);
-        return {ring,outside:!!d.outside,v,turn:pose?pose[2]:0,wide:v?at[3]-at[1]:at[2]-at[0]};
+        return {ring,outside:!!d.outside,v,turn:pose?pose[2]:0,wide:v?at[3]-at[1]:at[2]-at[0],base:stands?.[i]||0};
       });
       ground={doors,blocks:walkObstacles(false,null,true),start:startOf(0).at};
     }

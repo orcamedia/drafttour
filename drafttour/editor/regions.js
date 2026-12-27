@@ -140,9 +140,3 @@ function lineIn(region,a,b){
   }
   return out;
 }
-// The own floor of a room where stairs or a high room below leave it open, or nothing where it is whole.
-function laidFloor(room){
-  if(!M?.voids?.length) return null;
-  const own=joinRegions(roomRings(room).map(q=>[[q]])), left=cutRegion(own,M.voids.map(v=>[[v.ring]]));
-  return regionArea(own)-regionArea(left)>1?{laid:regionRound(left)}:null;
-}

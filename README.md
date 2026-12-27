@@ -39,7 +39,7 @@ so does a tour or a built file that you open. Closing the window quits the app.
   a minute longer. On an Intel Mac both need [Blender](https://www.blender.org) 5. The tour check needs Google Chrome.
 - Publishing to GitHub and the other options of `build.py` need the folder version below.
 
-**The Windows app** (Windows 10 or 11, 64-bit) is an installer of about 110 MB. Open it and follow the steps. It needs no administrator. Studio opens in the app's own
+**The Windows app** (Windows 10 or 11, 64-bit) is an installer of about 170 MB. Open it and follow the steps. It needs no administrator. Studio opens in the app's own
 window, and so does a tour or a built file that you open. Closing the window quits the app.
 
 - The installer is not signed yet, so Windows may say that it protected your PC. Choose **More info**, then **Run anyway**.
@@ -50,7 +50,10 @@ window, and so does a tour or a built file that you open. Closing the window qui
 - The window is shown by WebView2, the part of Microsoft Edge that Windows 11 has and Windows 10 nearly always has. On a PC without
   it, Studio opens in your browser as before; then keep the small DraftTour window open while you work. To have it that way on any
   PC, set the environment variable `DRAFTTOUR_BROWSER` to `1`.
-- The tour check uses Chrome or Edge, so nothing has to be installed. Realistic light needs Blender 5. **View on headset** needs
+- Room pictures have the quality of a photo and realistic light works, both without Blender. The app works them out on the processor, so a
+  picture can take minutes and light takes several minutes for each floor, at **Normal** about four times as long. Studio says so and starts with the shorter choice.
+  With [Blender](https://www.blender.org) 5 installed both use a suitable graphics card instead, which is many times faster.
+- The tour check uses Chrome or Edge, so nothing has to be installed. **View on headset** needs
   `openssl`, which Windows does not have; putting the tour on an `https://` web host works instead.
 
 **From the folder on a Mac**, nothing has to be installed first either:
@@ -84,7 +87,7 @@ On a Mac, starting Studio once also does the two `uv` steps.
 Optional: the tour check needs a browser (`.venv/bin/playwright install chromium`, or Chrome). Baking indirect light needs
 Node and Blender 5, or [Cycles alone](#cycles-without-blender); if they are not found, set `BLENDER` or `NODE` to their full path. The VR test server needs openssl.
 Still and panorama rendering needs Node, and Blender 5 or a C++17 compiler. With Blender the pictures have the quality of
-a photo and are made on the graphics chip. So they are without Blender on a Mac with Apple silicon, once
+a photo and are made on the graphics chip. So they are without Blender on a Mac with Apple silicon, and on Windows on the processor, once
 [Cycles is made](#cycles-without-blender). Otherwise the small renderer draws them on the processor: it needs
 a compiler such as Clang or GCC. On macOS, install the Xcode Command Line Tools with `xcode-select --install`. Set `CXX` to
 the compiler's executable path if it is outside your PATH.
@@ -649,6 +652,7 @@ the surroundings are on the drawings only, on the layers `A-EXT-FEATURE` and `A-
 
 In Studio, choose **Structure** under **Edit** on the tool rail:
 
+- **Floor level** and **Steps:** see [Steps within a floor](#steps-within-a-floor).
 - **Column:** tap where its middle goes. The tool stays for the next column, with the size of the last one, until Escape.
 - **Wall opening:** the same tool as **Opening**.
 - **Ceiling opening:** tap two opposite corners in a room. Choose its shape, its glass and its frame.
@@ -822,6 +826,36 @@ In the editor, choose **Balconies** beside **Wall finishes**:
   the panel. It stays inside the building.
 - The plan shows each railing as a line with the kind written in its room. **3D model**, **Walk** and the downloaded tour
   show them as the build makes them.
+
+## Steps within a floor
+
+A room, or a part of one, can lie higher or lower than the rest of its floor: a sunken lounge, a platform for a bed, a wet room a
+little lower, a split level.
+
+```yaml
+rooms:
+  - {name: Bathroom, rects: [[6100, 200, 8800, 3000]], level: -20}      # the whole room, 20 mm lower
+levels:
+  - {at: [600, 600, 3600, 3400], level: -450}                           # a part of a room: at, or shape with its corners
+level_steps:
+  - {at: [3000, 1500, 3600, 2500], up: right}                           # the steps out of it, and the way they go up
+```
+
+- `level` is in millimetres over the floor of the storey, from -1500 to 1500, and at least 10 from it.
+- Up to 200 mm is one step, which people take as they walk. A higher edge blocks the way, so it needs `level_steps`. They stand on the
+  lower floor, with their high end against the higher one. They are 600 mm wide or more, and their number follows from the height:
+  each rises 170 mm or less. The build says so when they are too short.
+- A door stands on the higher of the floors on its two sides, with the wall closed under it. Furniture, railings, glass partitions and
+  curtains stand on the floor that is there. The heights of a wall finish count from the floor of its room.
+- Windows, and the `ceiling` of a room, are still measured from the floor of the storey. The room schedule gives the height between the
+  room's own floor and its ceiling.
+- Stairs and lifts start on the floor of the storey. On an upper floor, a sunken part needs a slab that is deep enough: give the floor
+  below a greater `height`.
+- The build warns when furniture stands on two heights, when less than 2 m is left under the ceiling, and when the floor drops more than
+  600 mm without a railing.
+
+The plan shows each level in millimetres, such as -450, with the edges and the steps. In Studio, select a room and type its **Floor level**.
+For a part of a room, choose **Structure**, then **Floor level** or **Steps**, and tap two opposite corners. Then type the level.
 
 ## Outside: roof, garden and pools
 
@@ -1254,7 +1288,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, and version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 
@@ -2882,7 +2916,7 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 ## Limits
 
 - A ceiling of your own has one slope, or two that meet in a ridge in the middle. With `ceiling: roof` it has as many as the roof. Windows
-  above the floor's own `ceiling` are left out, but for those of dormers. A floor is one level, without steps inside it.
+  above the floor's own `ceiling` are left out, but for those of dormers.
 - With baked light, sun through the upper windows of a double-height room does not reach its floor.
 - Curved walls are made of short straight pieces.
 - A railing is straight between its points, and a balcony is level with its floor, without a step or a drain. The editor's
@@ -3014,19 +3048,21 @@ build takes from this computer or downloads. The app runs on macOS 14 or newer.
 
 ### Cycles without Blender
 
-The app for Apple silicon draws its room pictures and works out realistic light with Cycles, the renderer of Blender, as a small program of its own. `mac/build.sh` makes it
-the first time. To have it in a copy of the repository as well, make it yourself:
+The apps for Apple silicon and for Windows draw their room pictures and work out realistic light with Cycles, the renderer of Blender, as a small program of its own.
+`mac/build.sh` and `windows/build.ps1` make it the first time. To have it in a copy of the repository as well, make it yourself:
 
     mac/cycles.sh           # needs Xcode, CMake and Git LFS, and about 150 MB of downloads
+    windows/cycles.ps1      # needs PowerShell 7, Visual Studio 2022 or newer with the C++ tools 14.44, CMake, Ninja and Git LFS, and about 350 MB of downloads
 
 It goes to `dist/cycles/`, about 100 MB, where DraftTour finds it. `DRAFTTOUR_CYCLES` names one that is somewhere else. Blender still goes first
-when it is installed, and the two give nearly the same picture and the same light. On the first use the program prepares itself for the graphics chip,
+when it is installed, and the two give nearly the same picture and the same light. The one for Windows uses only the
+processor, not a graphics card. On a Mac the program prepares itself for the graphics chip on the first use,
 which takes up to a minute, once for pictures and once for light; the result is kept in `~/Library/Caches/DraftTour`.
 
-Cycles has the Apache 2.0 licence and may be passed on with an app under any licence. The rest of Blender is under the GPL, so the script
-leaves its files out, puts DraftTour's own sky and final colours in their place, and stops if a GPL file was used. The licences of
+Cycles has the Apache 2.0 licence and may be passed on with an app under any licence. The rest of Blender is under the GPL, so the scripts
+leave its files out, put DraftTour's own sky and final colours in their place, and stop if a GPL file was used. The licences of
 Cycles and its libraries are in `LICENSES.md` beside the program. It is not made for Intel Macs, because Blender no longer makes the
-libraries for them, and not yet for Windows.
+libraries for them.
 
 **Signing:** with a **Developer ID Application** certificate in your keychain, the build signs the app with it. Without one it still builds,
 and the app is meant for your own Mac. To give the app to others without a warning from macOS, let Apple check it too. Sign in

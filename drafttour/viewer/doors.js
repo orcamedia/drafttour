@@ -51,7 +51,7 @@ const put = (item, leaf, mesh, origin, dir) => {
   const [x, d] = posed(item.d.pose, origin), [dx, dd] = posed(item.d.pose, [origin[0] + dir[0], origin[1] + dir[1]]);
   // Keep the collision segment in the same plan coordinates as the rendered leaf.
   mesh.userData.segment = [[x, d], [x + (dx - x) * leaf.w, d + (dd - d) * leaf.w]];
-  mesh.position.set(M(x), item.f.y, M(d)); mesh.rotation.y = Math.atan2(-(dd - d), dx - x);
+  mesh.position.set(M(x), item.f.y + M(item.d.base || 0), M(d)); mesh.rotation.y = Math.atan2(-(dd - d), dx - x);
 };
 const swing = (leaf, t) => { const a = t * Math.PI / 2, c = Math.cos(a), s = Math.sin(a); return [leaf.shut[0] * c + leaf.open[0] * s, leaf.shut[1] * c + leaf.open[1] * s]; };
 const place = item => {

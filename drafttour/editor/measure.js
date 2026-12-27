@@ -277,7 +277,7 @@ function measureFields(o){
   const keys=Object.keys(measureValues(o));
   $('fields').innerHTML=(o.room?roomAspectRow()+roomFields(o.room):o.note?noteFields(o):'')+'<div class="numbers">'+keys.map(input).join('')+'</div>'+
     (layer==='outline'?outlineButtons(o):o.shape?'<p>Drag a corner handle to change the shape.</p>':o.room?'<div class="row"><button id="extend">Add part</button>'+(o.room.rects.length>1?'<button id="remove">Remove part</button>':'')+'</div>':
-      o.note?noteButtons(o):'<button id="remove">Delete dimension</button>')+(o.room?ceilingFields(o.room)+'<button id="r-delete" class="aspectEnd">Delete room</button>':'');
+      o.note?noteButtons(o):'<button id="remove">Delete dimension</button>')+(o.room?ceilingFields(o.room)+levelField(o.room)+'<button id="r-delete" class="aspectEnd">Delete room</button>':'');
   syncMeasure(o);
   for(const key of keys) $('m-'+key).onchange=()=>{
     const q=current(), values=measureValues(q), value=$('m-'+key).valueAsNumber;
@@ -311,7 +311,7 @@ function measureFields(o){
   };
   if(layer==='outline') return wireOutline();
   if(o.note) return wireNote();
-  if(o.room){wireRoom(o);wireCeiling(o);wireRoomAspect(o);}
+  if(o.room){wireRoom(o);wireCeiling(o);wireLevel(o);wireRoomAspect(o);}
   if(o.shape) return;
   if(o.room) $('extend').onclick=()=>edit(()=>{
     const q=current(),[x,y,b,d]=q.box;

@@ -121,6 +121,9 @@ class Scene:
         tilt = lambda p, down=0: [p[0] / 1000 - down, p[1], p[2]]
         below = -plan['slab']['drop'] / 1000 - .02 if plan.get('slab') else 0      # only a floor above another has openings
         for rings in plan['floor']: sheet('slab', 0, True, boards, rings)
+        uneven = plan.get('floorLevels', []) + plan.get('treads', [])      # parts of the floor that lie higher or lower, and steps
+        for q in uneven:
+            for rings in q['polys']: sheet('slab', q['h'] / 1000, True, boards, rings)
         for rings in plan['roof']: sheet('roof', H, False, ceil, rings)
         for s in plan.get('tops', []) + plan.get('caps', []):          # rooms with their own ceiling, and the roof over them
             for rings in s['polys']: sheet('roof', tilt(s['plane']), False, ceil, rings)
@@ -136,11 +139,14 @@ class Scene:
             top = q['rise'] / 1000 + 2.3
             sheet('lid', top, False, ceil, [q['hole']])
             self.around('shaft', q['hole'], H, top, wall)
-        self.floor = sheet('floor', .002, True, WHITE, measured=True)
+        def one(name, many):                               # one measured sheet, made of several
+            first = np.cumsum([0] + [len(m.at) for m in many])
+            return Mesh(name, np.concatenate([m.at for m in many]), [[i + n for i in f] for m, n in zip(many, first) for f in m.faces], WHITE, uv=np.concatenate([m.uv for m in many]))
+        if uneven: self.floor = one('floor', [sheet('floor', h / 1000 + .002, True, WHITE, rings, True) for h, polys in plan['bare'] for rings in polys])
+        else: self.floor = sheet('floor', .002, True, WHITE, measured=True)
         if plan.get('tops') or plan.get('open') or plan.get('skyholes'):           # one measured sheet, made of every ceiling
             many = [sheet('ceil', H - .002, False, WHITE, rings, True) for rings in plan['roof']] + [sheet('ceil', tilt(s['plane'], .002), False, WHITE, rings, True) for s in plan.get('tops', []) for rings in s['polys']]
-            first = np.cumsum([0] + [len(m.at) for m in many])
-            self.ceil = Mesh('ceil', np.concatenate([m.at for m in many]), [[i + n for i in f] for m, n in zip(many, first) for f in m.faces], WHITE, uv=np.concatenate([m.uv for m in many]))
+            self.ceil = one('ceil', many)
         else: self.ceil = sheet('ceil', H - .002, False, WHITE, measured=True)
         k, low, pits = 60, S['ground'], plan.get('gardenPits', [])
         if pits: sheet('ground', low, True, earth, [[[-k * 1000, -k * 1000], [k * 1000, -k * 1000], [k * 1000, k * 1000], [-k * 1000, k * 1000]], *(p[0] for _, hi, polys in pits if hi == max(q[1] for q in pits) for p in polys)])

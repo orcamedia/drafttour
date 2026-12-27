@@ -166,8 +166,8 @@ const bowOf = (a, b) => { for (const w of PLAN.curves || []) { const near = [a, 
   return { w, side, n, s: round(a), way: Math.sign(round(b) - round(a)) }; } };
 // a panel on it: its normals at both ends, and how far along the curve it starts, so that a pattern runs on
 const bowed = (bow, a, b) => { panels.at(-1).bent = [bow.n(a), bow.n(b), bow.s * bow.way]; };
-/*endCurve*/const skirt = (polys, y0, y1) => { for (const poly of polys) for (const [k, ring] of poly.entries()) { let area = 0; ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; area += p[0] * q[1] - q[0] * p[1]; });
-  ring.forEach((p, i) => { let a = p, b = ring[(i + 1) % ring.length]; if ((area > 0) !== (k > 0)) [a, b] = [b, a]; const len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(len / 6000)); if (len < 1) return;/*curve*/ const bow = bowOf(a, b);/*endCurve*/
+/*endCurve*/const skirt = (polys, y0, y1/*level*/, into = false/*endLevel*/) => { for (const poly of polys) for (const [k, ring] of poly.entries()) { let area = 0; ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; area += p[0] * q[1] - q[0] * p[1]; });
+  ring.forEach((p, i) => { let a = p, b = ring[(i + 1) % ring.length]; if ((area > 0) !== (k > 0)/*level*/ !== into/*endLevel*/) [a, b] = [b, a]; const len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(len / 6000)); if (len < 1) return;/*curve*/ const bow = bowOf(a, b);/*endCurve*/
     for (let j = 0; j < n; j++) { const q = t => [M(a[0] + (b[0] - a[0]) * t), M(a[1] + (b[1] - a[1]) * t)], s = q(j / n), e = q((j + 1) / n); quad('wall', [s[0], y0, s[1]], [e[0] - s[0], 0, e[1] - s[1]], [0, y1 - y0, 0]);/*curve*/ if (bow) bowed(bow, a, b);/*endCurve*/ } }); } };
 skirt(/*low*/PLAN.fullWalls || /*endLow*/PLAN.plan, 0, CEIL);
 /*low*/for (const { height, polys } of PLAN.lowWalls || []) {
@@ -179,9 +179,13 @@ skirt(/*low*/PLAN.fullWalls || /*endLow*/PLAN.plan, 0, CEIL);
     part('wall', new T.ShapeGeometry(shape).rotateX(-PI / 2).translate(0, M(height), 0));
   }
 }
-/*endLow*/if (PLAN.slab) { cur = 'slab'; skirt(PLAN.slab.polys, -M(PLAN.slab.drop), 0); cur = 'base'; }
+/*endLow*//*level*/// a floor that lies higher or lower (floorlevels.py): the edges of the raised parts, the walls around the sunken ones, and the steps
+for (const { h, polys } of PLAN.floorLevels || []) if (h > 0) skirt(polys, 0, M(h));
+for (const { lo, hi, polys } of PLAN.wells || []) skirt(polys, M(lo), M(hi), true);
+for (const { h, lo, polys } of PLAN.treads || []) skirt(polys, M(lo), M(h));
+/*endLevel*/if (PLAN.slab) { cur = 'slab'; skirt(PLAN.slab.polys, -M(PLAN.slab.drop), 0); cur = 'base'; }
 const fill = ([a, b, c, e], v, y0, y1, skip) => { if (y1 - y0 > .001) pan('wall', M(a), M(c), y0, y1, M(b), M(e), skip + (v ? 'ns' : 'ew')); };
-for (const [x, d, w, l] of PLAN.columns) pan('col', M(x - w / 2 - 4), M(x + w / 2 + 4), 0, CEIL, M(d - l / 2 - 4), M(d + l / 2 + 4), 't');
+for (const [x, d, w, l] of PLAN.columns) pan('col', M(x - w / 2 - 4), M(x + w / 2 + 4), 0/*level*/ + M(Math.min(0, ...(PLAN.wells || []).map(q => q.lo)))/*endLevel*/, CEIL, M(d - l / 2 - 4), M(d + l / 2 + 4), 't');
 // draw along an opening: u runs along the wall, t across it
 const along = ([a, b, c, e], v) => { const mid = M(v ? a + c : b + e) / 2, o = M(v ? b : a); return (f, u0, u1, y0, y1, t0, t1) => v ? f(mid + t0, mid + t1, y0, y1, o + u0, o + u1) : f(o + u0, o + u1, y0, y1, mid + t0, mid + t1); };
 /*arch*/// the wall above a curved top, and the frame that follows it. put: along() of the opening
@@ -220,8 +224,8 @@ const designed = (put, v, len, lo, hi, { us, zs, opens, wide, k, inward, frame, 
   /*endDesign*/const nx = glazed ? Math.max(1, Math.round(len / .6)) : Math.max(2, Math.round(len / (hi - lo > 1.8 ? .55 : .4))), ny = hi - lo > 1.9 ? (glazed ? 3 : 4) : hi - lo > 1 ? 3 : 1;
   for (let i = 0; i <= ny; i++) { const y = lo + (hi - lo - .045) * i / ny; b(0, len, y, y + .045, -k, k); } for (let i = 0; i <= nx; i++) { const u = (len - .045) * i / nx; b(u, u + .045, lo, hi, -k, k); }
   put((...p) => pane(...p), 0, len, lo, hi, -.004, .004);/*whole*/ whole(since);/*endWhole*/ });
-for (const { pose, hole: r, v, frame: fr, leaves, double: dbl, lift/*+*/, screen/*-*//*design*/, height, look/*endDesign*//*arch*/, arch, slide/*endArch*//*doorLook*/, cloth, paint/*endDoorLook*//*relief*/, relief/*endRelief*//*trim*/, trim/*endTrim*/ } of PLAN.doors) posed(pose, () => {/*trim*/ const K = (trim?.w || 45) / 45, from = [panels.length, parts.length];/*endTrim*/ /*doorLook*/const had = [panels.length, parts.length];/*endDoorLook*//*design*/const DH = M(height || PLAN.doorH);/*endDesign*/const len = M(v ? r[3] - r[1] : r[2] - r[0]), put = along(r, v), f = M(fr), t = dbl ? .025 : M(v ? r[2] - r[0] : r[3] - r[1]) / 2 + .012, m = lift !== undefined ? 'steel' : /*doorLook*/cloth || paint ? 'door' : /*endDoorLook*/dbl/*+*/ || screen/*-*/ ? /*frame*/FRAME || /*endFrame*/'black' : 'door', b = (...q) => put((...p) => bar(m, ...p), ...q);
-  /*+*/if (!screen) /*-*/fill(r, v, DH, CEIL, 't');/*arch*/ if (!leaves.length && !arch) return; let bow; if (arch) { bow = curved(r, v, arch, len, DH); bow.wall(); ARCHED.push([pose, r, v, arch, DH * 1000]); if (leaves.length) { bow.frame(m, f, t); b(0, f, 0, bow.spring, -t, t); b(len - f, len, 0, bow.spring, -t, t); } } else {/*endArch*/ b(0, f, 0, DH, -t, t); b(len - f, len, 0, DH, -t, t); b(0, len, DH - .045, DH, -t, t);/*arch*/ }/*endArch*/
+for (const { pose, hole: r, v, frame: fr, leaves, double: dbl, lift/*level*/, base/*endLevel*//*+*/, screen/*-*//*design*/, height, look/*endDesign*//*arch*/, arch, slide/*endArch*//*doorLook*/, cloth, paint/*endDoorLook*//*relief*/, relief/*endRelief*//*trim*/, trim/*endTrim*/ } of PLAN.doors) posed(pose, () => /*level*/at(0, M(base || 0), 0, 0, () => /*endLevel*/{/*trim*/ const K = (trim?.w || 45) / 45, from = [panels.length, parts.length];/*endTrim*/ /*level*/const B0 = M(base || 0); /*endLevel*//*doorLook*/const had = [panels.length, parts.length];/*endDoorLook*//*design*/const DH = M(height || PLAN.doorH);/*endDesign*/const len = M(v ? r[3] - r[1] : r[2] - r[0]), put = along(r, v), f = M(fr), t = dbl ? .025 : M(v ? r[2] - r[0] : r[3] - r[1]) / 2 + .012, m = lift !== undefined ? 'steel' : /*doorLook*/cloth || paint ? 'door' : /*endDoorLook*/dbl/*+*/ || screen/*-*/ ? /*frame*/FRAME || /*endFrame*/'black' : 'door', b = (...q) => put((...p) => bar(m, ...p), ...q);
+  /*+*/if (!screen) /*-*//*level*/{ /*endLevel*/fill(r, v, DH, CEIL/*level*/ - B0/*endLevel*/, 't');/*level*/ if (B0 > 0) fill(r, v, -B0, 0, ''); }/*endLevel*//*arch*/ if (!leaves.length && !arch) return; let bow; if (arch) { bow = curved(r, v, arch, len, DH); bow.wall(); ARCHED.push([pose, r, v, arch, DH * 1000/*level*/ + (base || 0)/*endLevel*/]); if (leaves.length) { bow.frame(m, f, t); b(0, f, 0, bow.spring, -t, t); b(len - f, len, 0, bow.spring, -t, t); } } else {/*endArch*/ b(0, f, 0, DH, -t, t); b(len - f, len, 0, DH, -t, t); b(0, len, DH - .045, DH, -t, t);/*arch*/ }/*endArch*/
   for (const { h: [x, d], open: o, shut: s, w: W, glass: gl } of leaves) { const n0 = panels.length, p0 = parts.length, g0 = glass.length, q = (f, u0, u1, t0, t1, y0, y1) => { const X = [x + o[0] * u0 + s[0] * t0, x + o[0] * u1 + s[0] * t1].map(M).sort((a, b) => a - b), Z = [d + o[1] * u0 + s[1] * t0, d + o[1] * u1 + s[1] * t1].map(M).sort((a, b) => a - b); f(X[0], X[1], y0, y1, Z[0], Z[1]); }, B = (n, ...a) => q((...p) => bar(n, ...p), ...a);
     /*arch*/if (arch && !slide) { const way = v3(o[0], 0, o[1]), out = v3(s[0], 0, s[1]), put = new T.Matrix4().makeBasis(way, v3(0, 1, 0), way.clone().cross(v3(0, 1, 0))).setPosition(M(x) + out.x * .022, 0, M(d) + out.z * .022);
       for (const { mat, geo } of buildScene.archLeaf(T, { shape: arch.shape, rise: arch.rise - fr }, M(W), len - 2 * f, DH - f, gl)) { geo.applyMatrix4(put); if (mat === 'glass'/*design*/ && !look/*endDesign*/) { geo.applyMatrix4(mx); glass.push({ g: cur, geo }); } else { part(mat === 'frame' ? /*frame*/FRAME || /*endFrame*/'black' : mat/*design*/ === 'glass' ? look : mat/*endDesign*/, geo); if (mat === 'glass') parts.at(-1).free = 1; } }
@@ -232,7 +236,7 @@ for (const { pose, hole: r, v, frame: fr, leaves, double: dbl, lift/*+*/, screen
     /*endRelief*/for (let i = n0; i < panels.length; i++) panels[i].leaf = 1; for (let i = p0; i < parts.length; i++) parts[i].leaf = 1; for (let i = g0; i < glass.length; i++) glass[i].leaf = 1; }/*doorLook*/
   if (cloth || paint) { const n = `door ${cloth ? cloth.kind + ' ' + cloth.color : paint}`; MATS[n] ||= cloth ? { c: cloth.color, r: .55, cloth } : { c: paint, r: .5 }; [panels, parts].forEach((list, k) => { for (const p of list.slice(had[k])) if (p.mat === 'door') p.mat = n; }); } // the leaf and its frame, in wood, stone or a colour
 /*endDoorLook*//*trim*/  if (trim?.c) { const n = 'trim ' + trim.c; MATS[n] ||= { c: trim.c, r: .45 }; [panels, parts].forEach((list, k) => { for (const p of list.slice(from[k])) if (['black', 'frame'].includes(p.mat)) p.mat = n; }); } // the frame of glass in its own colour
-/*endTrim*/ });
+/*endTrim*/ }/*level*/)/*endLevel*/);
 /*whole*/since = marks();
 /*endWhole*//*curtains*/// ---------- curtains: cloth in folds on a rail, or a roller blind. cloths() in curtains.py has the same pieces for the drawing
 if ((PLAN.curtains || []).length) MATS.sheer = { c: '#f6f3ec', two: 1, clear: .55 };
@@ -251,16 +255,16 @@ for (const [i, { pose, at: r, v, k, half, u0, u1, top, low, kind, drawn, color }
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(N), 3)); part(mat, g); if (thin) parts.at(-1).free = 1; } } });
 /*endCurtains*/for (const { at: [a, b, c, e], sill, head } of PLAN.hoods) { const v = e - b > c - a, B = (...p) => bar('clad', ...p.map(M)); for (const z of [sill, head - 60]) B(a, c, z, z + 60, b, e); v ? (B(a, c, sill, head, b, b + 60), B(a, c, sill, head, e - 60, e)) : (B(a, a + 60, sill, head, b, e), B(c - 60, c, sill, head, b, e)); }/*whole*/ whole(since);/*endWhole*/
 // glass partitions, floor to ceiling, with black frames. A partition given a thickness of 40 or more is a solid wall
-for (const { pose, line: [a, b, c, e], v, segs, gaps, thick } of PLAN.partitions) posed(pose, () => { const W = M(v ? a : b), put = (f, u0, u1, y0, y1, t) => v ? f(W - t, W + t, y0, y1, u0, u1) : f(u0, u1, y0, y1, W - t, W + t), B = (...q) => put((...p) => bar(/*frame*/FRAME || /*endFrame*/'black', ...p), ...q);
-  if (thick >= 40) { for (const [p, q] of segs) put((...r) => pan('wall', ...r, 't'), M(p), M(q), 0, CEIL, M(thick) / 2); return; }
-  const unit = (u0, u1, y0) => { const n = Math.max(1, Math.round((u1 - u0) / 1.1)); B(u0, u1, y0, y0 + .05, .022); B(u0, u1, CEIL - .05, CEIL, .022); for (let i = 0; i <= n; i++) { const u = u0 + (u1 - u0 - .04) * i / n; B(u, u + .04, y0 + .05, CEIL - .05, .02); } put(pane, u0, u1, y0 + .05, CEIL - .05, .004); };
-  for (const [p, q] of segs) unit(M(p), M(q), 0); for (const [p, q] of gaps) unit(M(p), M(q), DH); });
+for (const { pose, line: [a, b, c, e], v, segs, gaps, thick/*level*/, base = 0/*endLevel*/ } of PLAN.partitions) posed(pose, () => /*level*/at(0, M(base), 0, 0, () => /*endLevel*/{ const W = M(v ? a : b), put = (f, u0, u1, y0, y1, t) => v ? f(W - t, W + t, y0, y1, u0, u1) : f(u0, u1, y0, y1, W - t, W + t), B = (...q) => put((...p) => bar(/*frame*/FRAME || /*endFrame*/'black', ...p), ...q);
+  if (thick >= 40) { for (const [p, q] of segs) put((...r) => pan('wall', ...r, 't'), M(p), M(q), 0, CEIL/*level*/ - M(base)/*endLevel*/, M(thick) / 2); return; }
+  const unit = (u0, u1, y0) => { const n = Math.max(1, Math.round((u1 - u0) / 1.1)); B(u0, u1, y0, y0 + .05, .022); B(u0, u1, CEIL/*level*/ - M(base)/*endLevel*/ - .05, CEIL/*level*/ - M(base)/*endLevel*/, .022); for (let i = 0; i <= n; i++) { const u = u0 + (u1 - u0 - .04) * i / n; B(u, u + .04, y0 + .05, CEIL/*level*/ - M(base)/*endLevel*/ - .05, .02); } put(pane, u0, u1, y0 + .05, CEIL/*level*/ - M(base)/*endLevel*/ - .05, .004); };
+  for (const [p, q] of segs) unit(M(p), M(q), 0); for (const [p, q] of gaps) unit(M(p), M(q), DH); }/*level*/)/*endLevel*/);
 
 /*whole*/since = marks();
 /*endWhole*//*rail*/// railings of balconies and terraces, in the frame colour: glass, upright bars, level rails, /*timber*/timber, /*endTimber*/a low wall, or a low wall with glass on it. Each straight piece runs along x from 0
-for (const { type, height, path } of PLAN.railings || []) { const h = M(height), m = /*frame*/FRAME || /*endFrame*/'black', low = type.startsWith('parapet'), top = type === 'parapet' ? h - .03 : Math.min(.6, h - .35);
+for (const { type, height, path/*level*/, base = 0/*endLevel*/ } of PLAN.railings || []) { const h = M(height), m = /*frame*/FRAME || /*endFrame*/'black', low = type.startsWith('parapet'), top = type === 'parapet' ? h - .03 : Math.min(.6, h - .35);
   path.slice(1).forEach((q, i) => { const x0 = M(path[i][0]), z0 = M(path[i][1]), x1 = M(q[0]), z1 = M(q[1]), len = Math.hypot(x1 - x0, z1 - z0), more = i < path.length - 2;
-    at(x0, 0, z0, -Math.atan2(z1 - z0, x1 - x0), () => { const run = (k, y0, y1, t = k, mat = m) => bar(mat, i ? -k : 0, len + (more ? k : 0), y0, y1, -t, t);     // from corner to corner
+    at(x0, 0/*level*/ + M(base)/*endLevel*/, z0, -Math.atan2(z1 - z0, x1 - x0), () => { const run = (k, y0, y1, t = k, mat = m) => bar(mat, i ? -k : 0, len + (more ? k : 0), y0, y1, -t, t);     // from corner to corner
       const posts = (gap, k) => { const n = Math.max(1, Math.ceil(len / gap)); for (let j = i ? 1 : 0; j <= n; j++) { const u = Math.min(Math.max(len * j / n, i ? 0 : k), more ? len : len - k); bar(m, u - k, u + k, 0, h - .02, -k, k); } };
       if (low) { pan('wall', i ? -.05 : 0, len + (more ? .05 : 0), 0, top, -.05, .05, 'b'); run(.065, top, top + .03, .065, 'white'); }
       if (type === 'glass') run(.03, 0, .1);
@@ -607,12 +611,12 @@ const showerBits = (w, l, o) => { const k = -l / 2, f = l / 2, W = w / 2, m = o.
     // The GLB supplies the geometry. Emit just below its underside to avoid self-shadowing.
 /*stands*/    // A lamp that stands on the floor or on a table emits under its bulb, lampAt above its foot.
 /*endStands*/    cur = i.added ? 'style' : 'ceil';
-    at(M(i.x), M(i.above_floor || 0), M(i.d), i.turn * PI / 2 - (i.angle || 0) * PI / 180,
+    at(M(i.x), M(i.above_floor || 0)/*level*/ + M(i.lift || 0)/*endLevel*/, M(i.d), i.turn * PI / 2 - (i.angle || 0) * PI / 180,
       () => light(0, -.012/*stands*/ + M(i.lampAt || 0)/*endStands*/, 0, M(i.w) * .65, M(i.l) * .55, i.lampWatts));
     lights[lights.length - 1].fixture = true;
     continue;
   }
-  /*endFixture*/ /*own*/const had = [panels.length, parts.length]; /*endOwn*/cur = i.added ? 'style' : 'base'; at(M(i.x), 0, M(i.d), i.turn * PI / 2 - i.angle * PI / 180, () => /*parametric*//*round*/i.parametric?.fronts ? sideboard(i) : /*endRound*/i.parametric ? furnitureBoards(i).forEach(({mat,a,b,c,d,e,f}) =>
+  /*endFixture*/ /*own*/const had = [panels.length, parts.length]; /*endOwn*/cur = i.added ? 'style' : 'base'; at(M(i.x), 0/*level*/ + M(i.lift || 0)/*endLevel*/, M(i.d), i.turn * PI / 2 - i.angle * PI / 180, () => /*parametric*//*round*/i.parametric?.fronts ? sideboard(i) : /*endRound*/i.parametric ? furnitureBoards(i).forEach(({mat,a,b,c,d,e,f}) =>
   bar(mat,M(a),M(b),M(c+(i.above_floor||0)),M(d+(i.above_floor||0)),M(e),M(f))) : /*endParametric*/MAKE[i.type](M(i.w), M(i.l), i));/*cloth*/ if (i.cloth) [panels, parts].forEach((list, k) => { for (const p of list.slice(had[k])) { const s = i.cloth[p.mat], n = s && `${p.mat} ${s.kind} ${s.color}`; if (s) { MATS[n] ||= { ...MATS[p.mat], c: s.color, cloth: s }; delete MATS[n].t; p.mat = n; } } });/*endCloth*//*own*/ if (i.colors) [panels, parts].forEach((list, k) => { for (const p of list.slice(had[k])) { const c = i.colors[p.mat], n = p.mat + ' ' + c; if (c) { MATS[n] ||= { ...MATS[p.mat], c }; p.mat = n; } } });/*endOwn*/ }/*whole*/ whole(since);/*endWhole*/
 
 // ---------- ceiling fittings (assumed, see model.py). Shown when walking, they light the model in every view

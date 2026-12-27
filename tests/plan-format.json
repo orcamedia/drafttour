@@ -1,5 +1,5 @@
 {
- "schema": 29,
+ "schema": 30,
  "known": {
   "arches": [
    "corners",
@@ -161,6 +161,8 @@
    "hoods",
    "items",
    "labels",
+   "level_steps",
+   "levels",
    "lifts",
    "lights",
    "low_walls",
@@ -523,6 +525,8 @@
    "id",
    "items",
    "labels",
+   "level_steps",
+   "levels",
    "lifts",
    "name",
    "outline",
@@ -606,6 +610,17 @@
    "id",
    "text",
    "to"
+  ],
+  "settings of level": [
+   "at",
+   "id",
+   "level",
+   "shape"
+  ],
+  "settings of level_step": [
+   "at",
+   "id",
+   "up"
   ],
   "settings of outside area": [
    "at",
@@ -802,6 +817,7 @@
    "id",
    "label",
    "label_height",
+   "level",
    "look",
    "name",
    "photo",
@@ -865,6 +881,8 @@
    "hoods",
    "items",
    "labels",
+   "level_steps",
+   "levels",
    "lifts",
    "lighting",
    "name",

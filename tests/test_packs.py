@@ -476,6 +476,21 @@ class Offered(unittest.TestCase):
         self.assertEqual(sorted(packs.described('kit')['models']), ['lamp', 'shelf', 'stool'])        # what a plan may name is still known
         self.assertEqual(self.plan('kit/stool', 'kit/lamp').warnings, [])
 
+    def test_a_list_that_cannot_be_read_for_a_moment(self):
+        """On Windows a virus scanner can keep the new list closed for a moment. That is not remembered as having no list."""
+        real, held = Path.read_bytes, [True]
+
+        def read(path):
+            if held[0] and path.name == 'library.json':
+                raise PermissionError(13, 'Permission denied')
+            return real(path)
+        with mock.patch.object(Path, 'read_bytes', read):
+            done = packs.download('kit')
+            self.assertEqual((done['error'], done['over'], done['done']), ('', True, done['of']))
+            self.assertIsNone(packs.described('kit'))
+            held[0] = False
+            self.assertEqual(len(packs.described('kit')['models']), done['of'])
+
     def test_a_file_that_is_not_the_described_one_is_refused(self):
         (self.served / 'kit/models/stool.glb').write_bytes(CHAIR[:-1] + b'!')
         done = packs.download('kit')
