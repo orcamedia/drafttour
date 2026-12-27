@@ -875,7 +875,7 @@ main #rail button{width:100%}
 <p id="jobText" role="status"></p>
 <p id="jobKeep">You can go on editing and saving. Changes made from now on are not part of it. Keep Studio open and the computer awake.</p>
 <ul id="jobProblems" hidden></ul>
-<div id="jobGallery" class="row" hidden><a id="openGallery" target="_blank" rel="noopener">Open gallery ↗</a><a id="saveGallery" download="room-views.html">Save gallery</a></div>
+<div id="jobGallery" class="row" hidden><a id="openGallery" target="_blank" rel="noopener">Open gallery ↗</a><a id="saveGallery" download="room-views.html">Save gallery</a><button id="sharePano" hidden>Publish &amp; share</button></div>
 <div class="row"><button id="jobBuild" hidden>Build files</button><button id="closeJob">Close</button><button id="jobStop" hidden>Stop</button></div></dialog>
 <dialog id="versionsDialog" aria-labelledby="versionsTitle"><h2 id="versionsTitle">Earlier versions</h2>
 <p id="versionsStatus" role="status"></p><ul id="versionsList"></ul>
@@ -908,8 +908,8 @@ main #rail button{width:100%}
 <h2 id="renderHeading">Room renders</h2>
 <div id="renderOptions">
 <label>Room<select id="renderRoom"></select></label>
-<label>Format<select id="renderKind"><option value="still">Perspective · PNG</option><option value="pano">360° panorama · JPEG</option><option value="both">Both views</option></select></label>
-<label>Quality<select id="renderQuality"><option value="draft">Preview · 640 px</option><option value="standard" selected>Standard · 1280 px</option><option value="high">High · 2048 px</option></select></label>
+<label>Format<select id="renderKind"><option value="still">Perspective · PNG</option><option value="pano">360° panorama · JPEG</option><option value="both">Both views</option><option value="tour">360° tour · one page with every room</option></select></label>
+<label>Quality<select id="renderQuality"><option value="draft">Preview</option><option value="standard" selected>Standard</option><option value="high">High</option></select></label>
 </div>
 <p id="renderStatus" role="status"></p>
 <div class="row"><button id="renderNow">Start</button><button id="closeRender">Close</button></div>
