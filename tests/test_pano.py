@@ -80,11 +80,15 @@ class PanoTest(unittest.TestCase):
 
     def test_the_garden_is_joined_too(self):
         path = ROOT / 'examples/garden-house.yaml'
-        m = model.parse(model.read_yaml(path.read_text(encoding='utf-8')), path, path.parent)
-        ways = self.ways(m)
-        self.assertIn('Terrace', ways[0, 'Living room'])
-        self.assertIn('Pool', ways[0, 'Terrace'])
-        self.assertIn('Living room', ways[0, 'Terrace'])
+        for bare in (False, True):                         # what stands in the way does not change who is whose neighbour
+            raw = model.read_yaml(path.read_text(encoding='utf-8'))
+            if bare: raw['items'] = []; raw['outside'].pop('plants')
+            m = model.parse(raw, path, path.parent)
+            ways = {k[1]: {*v} for k, v in self.ways(m).items()}
+            self.assertLessEqual({'Living room', 'Pool', 'Garden'}, ways['Terrace'])
+            self.assertIn('Terrace', ways['Living room'])
+            self.assertFalse({'Pool', 'Garden'} & ways['Living room'])         # one goes there by the terrace: the garden belongs to the places in it
+            self.assertFalse({'Bedroom', 'Kitchen', 'Main bedroom'} & (ways['Pool'] | ways['Garden']))
         self.assertEqual([s['name'] for s in pano.stops(m)], [s['name'] for s in render.cameras(m, [], False, True, 320, 8)])
 
     def test_the_plan_at_night(self):
