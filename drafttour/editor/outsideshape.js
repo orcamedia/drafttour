@@ -307,15 +307,17 @@ function outsideShapes(o,floors,ground){
   const frames=o.frame?floors.slice(1).map((high,i)=>framedUnder(o.frame,floors[i],high)).filter(Boolean):[];
 
   const steps=flights.flatMap(q=>q.treads.map(t=>({polys:[[t.ring]],height:t.height,garden:true,...(q.color&&{color:q.color})})));
-  for(const k of drop>200&&ground?ground.doors:[]){                // in front of an outer door when the ground lies lower than one can step
+  for(const k of ground?ground.doors:[]){                          // in front of an outer door when the ground lies lower than one can step
+    const sill=drop+(k.base||0);                                     // a door of a room that lies higher or lower stands so too
+    if(sill<=200) continue;
     const c=[0,1].map(i=>k.ring.reduce((s,p)=>s+p[i],0)/k.ring.length);
     if(edgeDistance(shell,c)>400) continue;
     const turned=(k.turn+(k.v?90:0))*Math.PI/180, there=[1,-1].map(s=>[c[0]-s*Math.sin(turned)*500,c[1]+s*Math.cos(turned)*500]).find(p=>!regionHas(building,...p))||c;
     if(stairs.some(q=>regionHas(q,...there))||!dry(...there)) continue;              // steps of its own lead up to this door
-    const from=Math.min(drop,levelOver(tops,...there)), n=Math.ceil((drop-from)/200)-1;
+    const from=Math.min(sill,levelOver(tops,...there)), n=Math.ceil((sill-from)/200)-1;
     for(let i=0;i<n;i++){
       const w=(k.wide+200)/2, deep=400+300*(n-i), tread=cutRegion([[posedBox([...c,k.turn+(k.v?90:0)],[-w,-deep,w,deep])]],[building]);
-      if(regionArea(tread)>1e4) steps.push({polys:regionRound(tread),height:tenth(from+(drop-from)*(n-i)/(n+1))});
+      if(regionArea(tread)>1e4) steps.push({polys:regionRound(tread),height:tenth(from+(sill-from)*(n-i)/(n+1))});
     }
   }
   for(const q of lows) for(const [ring] of q.shape) stuck.push({ring});

@@ -582,6 +582,7 @@ the surroundings are on the drawings only, on the layers `A-EXT-FEATURE` and `A-
 
 In Studio, choose **Structure** under **Edit** on the tool rail:
 
+- **Floor level** and **Steps:** see [Steps within a floor](#steps-within-a-floor).
 - **Column:** tap where its middle goes. The tool stays for the next column, with the size of the last one, until Escape.
 - **Wall opening:** the same tool as **Opening**.
 - **Window surround:** tap a window. The frame stands 200 mm out on the outside. Type its **Bottom** and **Top**.
@@ -754,6 +755,36 @@ In the editor, choose **Balconies** beside **Wall finishes**:
   the panel. It stays inside the building.
 - The plan shows each railing as a line with the kind written in its room. **3D model**, **Walk** and the downloaded tour
   show them as the build makes them.
+
+## Steps within a floor
+
+A room, or a part of one, can lie higher or lower than the rest of its floor: a sunken lounge, a platform for a bed, a wet room a
+little lower, a split level.
+
+```yaml
+rooms:
+  - {name: Bathroom, rects: [[6100, 200, 8800, 3000]], level: -20}      # the whole room, 20 mm lower
+levels:
+  - {at: [600, 600, 3600, 3400], level: -450}                           # a part of a room: at, or shape with its corners
+level_steps:
+  - {at: [3000, 1500, 3600, 2500], up: right}                           # the steps out of it, and the way they go up
+```
+
+- `level` is in millimetres over the floor of the storey, from -1500 to 1500, and at least 10 from it.
+- Up to 200 mm is one step, which people take as they walk. A higher edge blocks the way, so it needs `level_steps`. They stand on the
+  lower floor, with their high end against the higher one. They are 600 mm wide or more, and their number follows from the height:
+  each rises 170 mm or less. The build says so when they are too short.
+- A door stands on the higher of the floors on its two sides, with the wall closed under it. Furniture, railings, glass partitions and
+  curtains stand on the floor that is there. The heights of a wall finish count from the floor of its room.
+- Windows, and the `ceiling` of a room, are still measured from the floor of the storey. The room schedule gives the height between the
+  room's own floor and its ceiling.
+- Stairs and lifts start on the floor of the storey. On an upper floor, a sunken part needs a slab that is deep enough: give the floor
+  below a greater `height`.
+- The build warns when furniture stands on two heights, when less than 2 m is left under the ceiling, and when the floor drops more than
+  600 mm without a railing.
+
+The plan shows each level in millimetres, such as -450, with the edges and the steps. In Studio, select a room and type its **Floor level**.
+For a part of a room, choose **Structure**, then **Floor level** or **Steps**, and tap two opposite corners. Then type the level.
 
 ## Outside: roof, garden and pools
 
@@ -2810,7 +2841,7 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 ## Limits
 
 - A ceiling of your own has one slope, or two that meet in a ridge in the middle. With `ceiling: roof` it has as many as the roof. Windows
-  above the floor's own `ceiling` are left out, but for those of dormers. A floor is one level, without steps inside it.
+  above the floor's own `ceiling` are left out, but for those of dormers.
 - With baked light, sun through the upper windows of a double-height room does not reach its floor.
 - Curved walls are made of short straight pieces.
 - A railing is straight between its points, and a balcony is level with its floor, without a step or a drain. The editor's

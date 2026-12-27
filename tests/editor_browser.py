@@ -714,6 +714,55 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_floor_levels(self):
+        """A sunken part and its steps are drawn, changed and taken back, a room gets a level of its own, and one stands on each in Walk and in the tour."""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            plan, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            plan.write_text(yaml.safe_dump(dict(name='Split', ceiling=2800, outline=[[0, 0], [9000, 0], [9000, 6000], [0, 6000]],
+                walls=[[0, 0, 9000, 200], [0, 5800, 9000, 6000], [0, 0, 200, 6000], [8800, 0, 9000, 6000], [6000, 0, 6100, 6000]], doors=[dict(at=[6000, 1000, 6100, 1900], swing='right', hinge='top')],
+                rooms=[dict(name='Living', rects=[[200, 200, 6000, 5800]]), dict(name='Bath', rects=[[6100, 200, 8800, 5800]])], start=dict(at=[5300, 4600], look=[1500, 1500]))), encoding='utf-8')
+            editor.write(model.load(plan), html)
+            page = launch(runtime, drawn=True).new_page(viewport=dict(width=1280, height=850))
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(html.as_uri())
+            tap = lambda x, d: page.mouse.click(*page.evaluate('([x,d])=>{const p=new DOMPoint(x,d).matrixTransform(drawing.getScreenCTM());return [p.x,p.y];}', [x, d]))
+            def type_in(field, text):
+                page.fill(field, text); page.press(field, 'Tab')
+            bare = lambda key: [{k: v for k, v in o.items() if k != 'id'} for o in page.evaluate(f'plan.{key}||[]')]
+            near = lambda got, want, off=60: self.assertTrue(all(abs(a - b) <= off for a, b in zip(got, want, strict=True)), (got, want))
+            before = page.evaluate('yaml()')
+            page.click('#layer-structure'); page.click('#st-tool-level'); tap(600, 600); tap(3600, 3400)
+            near(bare('levels')[0]['at'], [600, 600, 3600, 3400]); self.assertEqual(bare('levels')[0]['level'], -450)
+            expect(page.locator('#hint')).to_contain_text('needs steps')
+            page.click('#st-tool-steps'); tap(3000, 1500); tap(3600, 2500)
+            self.assertEqual(bare('level_steps')[0]['up'], 'right')
+            page.select_option('#st-up', 'left')                 # there is no higher floor on that side
+            self.assertEqual(bare('level_steps')[0]['up'], 'right'); expect(page.locator('#hint')).to_contain_text('not higher')
+            page.click('#layer-rooms'); page.evaluate("selected=entries().find(o=>o.name.startsWith('Bath')).id;refresh()")
+            type_in('#r-level', '-9000')
+            expect(page.locator('#hint')).to_contain_text('A level is from -1500 to 1500'); self.assertNotIn('level', page.evaluate('plan.rooms[1]'))
+            type_in('#r-level', '-150'); self.assertEqual(page.evaluate('plan.rooms[1].level'), -150)
+            made = model.parse(yaml.safe_load(page.evaluate('yaml()')), plan)     # what it saves builds as it is
+            self.assertEqual((sorted(h for h, _ in made.floors[0].uneven), len(made.floors[0].flights), made.warnings), ([-450, -150], 1, []))
+
+            page.click('#layer-objects'); page.click('#walk')
+            expect(page.locator('#walk')).to_have_attribute('aria-pressed', 'true')
+            eyes = page.evaluate('[[5300,4600],[1500,2500],[7500,4000]].map(at=>{setView(at,[1000,1000]);return Math.round(walkCamera(1).position.y*1000)})')
+            self.assertEqual(eyes, [1600, 1150, 1450])
+            page.click('#plan')
+            for _ in range(3): page.click('#undo')
+            self.assertEqual(page.evaluate('yaml()'), before)
+            for _ in range(3): page.click('#redo')
+            offline, built = Path(folder) / 'offline.html', Path(folder) / 'tour.html'
+            offline.write_text(page.evaluate('offlineTour()'), encoding='utf-8'); web.write(made, built)
+            for tour in (offline, built):
+                page.goto(tour.as_uri()); page.evaluate('window.tourReady')
+                here = page.evaluate('[[5300,4600],[1500,2500],[7500,4000]].map(at=>__kit.stand(...at))')
+                self.assertEqual([q['floor'] for q in here], [0, -450, -150], tour.name)
+                near([q['eye'] for q in here], [1600, 1150, 1450], 2)
+            self.assertEqual(errors, [])
+
     def test_structure(self):
         """Columns, surrounds, cladding and the surroundings are drawn with the mouse, changed, undone and built."""
         root = Path(__file__).resolve().parents[1]
@@ -798,6 +847,7 @@ class EditorBrowser(unittest.TestCase):
             near(page.evaluate('plan.context.lines[0]'), [-500, 1000, -500, 3000])
             page.click('#st-tool-rects'); tap(X + 600, 2000); tap(X + 200, 1000)      # from any corner
             near(page.evaluate('plan.context.rects[0]'), [X + 200, 1000, X + 600, 2000])
+            self.assertRegex(page.evaluate("structEntries().find(o=>o.kind==='rects').name"), r'· \d+ × \d+ mm$')
             page.click('#st-tool-arcs'); tap(-500, 4000); tap(-500, 3600); tap(-100, 4000)
             arc = page.evaluate('plan.context.arcs[0]')
             near(arc, [-500, 4000, 400, 0, 90])
