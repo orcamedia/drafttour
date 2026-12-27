@@ -34,7 +34,7 @@ function railOpenSides(outline,edges,blockers){
       const cut=wfClip(ring,c,u,-Infinity,Infinity);
       if(cut) spans=railMinus(spans,cut);
     }
-    runs.push(spans.filter(s=>s[1]-s[0]>=RAIL.short));
+    runs.push(spans.filter(s=>s[1]-s[0]>=RAIL.short||s[0]<1&&s[1]>L-1));
   }
   const point=(i,t)=>{const {a,u,inn}=sides[i];return [a[0]+inn[0]*RAIL.inset+u[0]*t,a[1]+inn[1]*RAIL.inset+u[1]*t];};
   const corner=(i,j)=>{                                    // where the lines of two sides meet
@@ -52,14 +52,14 @@ function railOpenSides(outline,edges,blockers){
     else paths.push([start,end]);
   });
   if(paths.length>1&&joins(pieces.at(-1),pieces[0])) paths[0]=[...paths.pop(),...paths[0].slice(1)];       // it goes on around the first corner
-  return paths.map(p=>p.map(q=>q.map(tenth)));
+  return paths.filter(p=>railLength(p)>=RAIL.short).map(p=>p.map(q=>q.map(tenth)));
 }
 const railStands=()=>[...wfWalls().map(w=>w.ring),...allDoors().map(o=>{const g=doorGeometry(o);return wfRing(g.pose,g.hole);}),
-  ...floorColumns().map(([x,y,w,h])=>wfRing(null,[x-w/2,y-h/2,x+w/2,y+h/2]))];
+  ...floorColumns().map(([x,y,w,h])=>wfRing(null,[x-w/2,y-h/2,x+w/2,y+h/2])),...gableSides()];
 // Every railing of this floor as the build makes them: those of the balconies first, then the ones drawn by hand.
 function railingRuns(){
   if(!plan.rooms.some(railingOf)&&!plan.railings?.length){railSeen=null;return [];}
-  const key=JSON.stringify([floor,plan.outline,plan.rooms,plan.walls,plan.doors,plan.windows,plan.railings,plan.columns]);
+  const key=JSON.stringify([floor,plan.outline,plan.rooms,plan.walls,plan.doors,plan.windows,plan.railings,plan.columns,...(floor&&all.outside?.roof?.floor===floor?[all.outside.roof,models[floor-1].outline,models[floor-1].ceil]:[])]);
   if(railSeen?.key===key) return railSeen.runs;
   const kinds=new Map(), runs=[], own=new Map();
   plan.rooms.forEach((room,i)=>{const r=railingOf(room);if(r) (kinds.get(String(r))||kinds.set(String(r),{r,rooms:[]}).get(String(r))).rooms.push(i);});

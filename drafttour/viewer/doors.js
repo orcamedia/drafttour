@@ -17,12 +17,14 @@ const dress = (g, d, leaf, usual) => { const own = madeOf(d, usual); for (const 
   if (d.cloth) { const { light } = m.geometry.attributes, geo = layCloth(T, m.geometry, undefined, d.cloth.grain, [M(leaf.h[0]) * .37, 0, M(leaf.h[1]) * .61]); if (light) geo.setAttribute('light', new T.BufferAttribute(new Uint8Array(geo.attributes.position.count * 3).fill(150), 3, true)); m.geometry = geo; } } return g; };
 const box = (mat, w, h, l) => { const m = new T.Mesh(new T.BoxGeometry(w, h, l), mats[mat]); m.castShadow = m.receiveShadow = !mats[mat].transparent; if (mats[mat].transparent) m.renderOrder = 3;
   if (mat !== 'glass' && baked) m.geometry.setAttribute('light', new T.BufferAttribute(new Uint8Array(m.geometry.attributes.position.count * 3).fill(150), 3, true)); return m; };
+const carved = (g, d, W, DH) => { if (!d.relief) return; const f = M(d.frame), len = M(d.v ? d.hole[3] - d.hole[1] : d.hole[2] - d.hole[0]), arch = d.arch && !d.slide && { shape: d.arch.shape, rise: d.arch.rise - d.frame };
+  for (const geo of buildScene.relief(T, d.relief, W, DH - (arch ? f : .05), arch, len - 2 * f)) { if (baked) geo.setAttribute('light', new T.BufferAttribute(new Uint8Array(geo.attributes.position.count * 3).fill(150), 3, true)); const m = new T.Mesh(geo, mats.door); m.castShadow = m.receiveShadow = true; g.add(m); } };
 const leafMesh = (leaf, DH, lift, look = 'glass', d) => {
   const g = new T.Group(), W = M(leaf.w), thick = .04;
   if (d.arch && !d.slide) { // under a curve
     const f = M(d.frame), len = M(d.v ? d.hole[3] - d.hole[1] : d.hole[2] - d.hole[0]);
     for (const { mat, geo } of buildScene.archLeaf(T, { shape: d.arch.shape, rise: d.arch.rise - d.frame }, W, len - 2 * f, DH - f, leaf.glass)) { const m = box(mat === 'glass' ? look : mat, 1, 1, 1); if (m.geometry.attributes.light) geo.setAttribute('light', new T.BufferAttribute(new Uint8Array(geo.attributes.position.count * 3).fill(150), 3, true)); m.geometry.dispose(); m.geometry = geo; g.add(m); }
-    const handle = box('frame', .025, .45, .1); handle.position.set(W - .08, 1.02, .05); g.add(handle); g.userData.leaf = leaf; return g;
+    carved(g, d, W, DH); const handle = box('frame', .025, .45, .1); handle.position.set(W - .08, 1.02, .05); g.add(handle); g.userData.leaf = leaf; return g;
   }
   if (leaf.glass) {
     const pane = box(look, W - .02, DH - .12, .016); pane.position.set(W / 2, DH / 2, 0); g.add(pane);
@@ -33,6 +35,7 @@ const leafMesh = (leaf, DH, lift, look = 'glass', d) => {
   } else {
     const p = box(lift ? 'steel' : 'door', W, DH - .06, thick); p.position.set(W / 2, (DH - .06) / 2 + .01, 0); g.add(p);
     if (lift) { g.userData.leaf = leaf; return g; }
+    carved(g, d, W, DH);
     const handle = box('frame', .02, .3, .12); handle.position.set(W - .075, 1.05, .05); g.add(handle);
   }
   g.userData.leaf = leaf; return g;
@@ -47,7 +50,7 @@ const put = (item, leaf, mesh, origin, dir) => {
   const [x, d] = posed(item.d.pose, origin), [dx, dd] = posed(item.d.pose, [origin[0] + dir[0], origin[1] + dir[1]]);
   // Keep the collision segment in the same plan coordinates as the rendered leaf.
   mesh.userData.segment = [[x, d], [x + (dx - x) * leaf.w, d + (dd - d) * leaf.w]];
-  mesh.position.set(M(x), item.f.y, M(d)); mesh.rotation.y = Math.atan2(-(dd - d), dx - x);
+  mesh.position.set(M(x), item.f.y + M(item.d.base || 0), M(d)); mesh.rotation.y = Math.atan2(-(dd - d), dx - x);
 };
 const swing = (leaf, t) => { const a = t * Math.PI / 2, c = Math.cos(a), s = Math.sin(a); return [leaf.shut[0] * c + leaf.open[0] * s, leaf.shut[1] * c + leaf.open[1] * s]; };
 const place = item => {

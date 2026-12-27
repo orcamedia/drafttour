@@ -127,7 +127,7 @@ function fields(){
     (canSwap([o])?'<button id="swapPiece">Swap for another…</button>':'')+
     (o.obj.parametric?'<button id="pfEdit" aria-haspopup="dialog">Edit custom furniture</button>':'')+
     (cabinetry?'<button id="cabEdit" aria-haspopup="dialog">Edit cabinetry</button>':'')+
-    (o.key==='items'&&o.obj.type==='basin'&&!o.obj.model?basinFields(o.obj):'')+(o.key==='items'&&o.obj.type==='shower'&&!o.obj.model?showerFields(o.obj):'')+(o.key==='items'&&o.obj.type==='wall_light'?wallLightFields(o.obj):'')+
+    (o.key==='items'&&o.obj.type==='basin'&&!o.obj.model?basinFields(o.obj):'')+(o.key==='items'&&o.obj.type==='shower'&&!o.obj.model?showerFields(o.obj):'')+(o.key==='items'&&o.obj.type==='wall_light'?wallLightFields(o.obj):'')+tintFields(o)+
     heightField(o)+shapeFields(o)+archFields(o)+openingFields(o)+curtainFields(o)+floorDoorFields(o)+'<div class="row">'+(['items','doors'].includes(o.key)&&!o.points?'<button id="rotate">Rotate</button><button id="duplicate">Duplicate</button><button id="copyThis">Copy</button></div><div class="row">':'<button id="duplicate">Duplicate</button><button id="copyThis">Copy</button></div><div class="row">')+mirrorButtons()+
     '<button id="remove">Delete</button></div>'+basicFields([o])+(o.key==='items'?colourFields([o]):''); // below the buttons, which stay in sight
   updateFields();
@@ -139,6 +139,7 @@ function fields(){
   if(cabinetry)$('cabEdit').onclick=()=>openCabinetry(o);
   wireBasin();
   wireShower();
+  wireTint();
   wireWallLight();
   wireHeight();
   wireArches();
@@ -175,7 +176,7 @@ function fields(){
   };
   if(o.key==='doors'){
     const other={up:'down',down:'up',left:'right',right:'left',top:'bottom',bottom:'top'};
-    if($('opens')) $('opens').onchange=()=>edit(()=>{const a=current().obj;delete a.slide;delete a.fold;if($('opens').value==='fold'){a.fold=true;delete a.inset;}else if($('opens').value){a.slide=$('opens').value;delete a.inset;if(a.slide==='panel'){delete a.finish;delete a.color;}}});
+    if($('opens')) $('opens').onchange=()=>edit(()=>{const a=current().obj;delete a.slide;delete a.fold;if($('opens').value==='fold'){a.fold=true;delete a.inset;delete a.relief;}else if($('opens').value){a.slide=$('opens').value;delete a.inset;if(a.slide==='panel'){delete a.finish;delete a.color;delete a.relief;}}});
     if($('side')) $('side').onclick=()=>edit(()=>{const a=current().obj;a.swing=other[a.swing];});
     if($('end')) $('end').onclick=()=>edit(()=>{const a=current().obj;a.hinge=other[a.hinge];});
   }
@@ -231,7 +232,7 @@ function basinFields(a){
 }
 function wireBasin(){
   if(!$('basinDesign')) return;
-  $('basinDesign').onchange=()=>edit(()=>{const a=current().obj;delete a.mirror;delete a.wall_lights;if($('basinDesign').value==='vanity')a.design='vanity';else delete a.design;});
+  $('basinDesign').onchange=()=>edit(()=>{const a=current().obj;delete a.mirror;delete a.wall_lights;if($('basinDesign').value!=='vanity'&&wideOf(current())<750)delete a.tint;if($('basinDesign').value==='vanity')a.design='vanity';else delete a.design;});
   $('basinMirror').onchange=()=>edit(()=>{const a=current().obj,v=$('basinMirror').value;if(v===BASIN_MIRROR[a.design||'washbasin'])delete a.mirror;else a.mirror=v;});
   if($('basinLights')) $('basinLights').onchange=()=>edit(()=>{const a=current().obj;if($('basinLights').checked)delete a.wall_lights;else a.wall_lights=false;});
 }
@@ -512,7 +513,7 @@ $('library').replaceChildren(...['walls','angled','doors','windows','partitions'
 $('library').value='sofa';
 $('add').onclick=()=>edit(()=>{
   const t=$('library').value, key=types[t]?t:t==='angled'?'walls':'items';
-  const [w,h]=({walls:[2000,150],doors:[900,150],windows:[1200,150],sofa:[2000,850],bed:[1600,2000],shower:[1400,900],wall_light:DATA.wallLights.place,partitions:[2000,0],angled:[1500,1500],plant:[480,480]})[t]||[1000,700];
+  const [w,h]=({walls:[2000,150],doors:[900,150],windows:[1200,150],sofa:[2000,850],bed:[1600,2000],shower:[1400,900],tub:[1800,950],wall_light:DATA.wallLights.place,partitions:[2000,0],angled:[1500,1500],plant:[480,480]})[t]||[1000,700];
   const x=Math.round((cx-w/2)/10)*10,y=Math.round((cy-h/2)/10)*10,at=[x,y,x+w,y+h];
   const list=plan[key]??=[];
   selected=key+'-'+list.length;
@@ -529,7 +530,7 @@ function section(now,before,text){ // the settings of a plan or of one floor, re
     const names=now.rooms.map(r=>String(r.name)), kept=now.wall_finishes.filter(f=>names.includes(String(f.room)));
     if(kept.length!==now.wall_finishes.length) now={...now,wall_finishes:kept};
   }
-  for(const key of [...Object.keys(types),'outline','rooms','dimensions','columns','hoods','cladding','labels','stairs','lifts','services','fittings','context','start','wall_finishes','railings']){
+  for(const key of [...Object.keys(types),'outline','rooms','dimensions','columns','hoods','cladding','labels','stairs','lifts','services','fittings','context','start','wall_finishes','railings','levels','level_steps']){
     if(now[key]===undefined){if(before[key]!==undefined) delete parts[key];continue;} // the last one was deleted
     if(JSON.stringify(now[key])===JSON.stringify(before[key])) continue;
     const rows=Array.isArray(now[key])&&key!=='outline'?now[key].map(o=>'  - '+JSON.stringify(o)):null;
@@ -651,13 +652,14 @@ function sceneObjects(live){
   const designs=designsOf(plan.windows||[]);
   const windows=(plan.windows||[]).map(o=>{const at=flat(o);return at?{...o,at}:upright(o);})
     .map((o,i)=>({...o,id:undefined,design:designs[i]||undefined,hatch:isHatch(o)?1:undefined,arch:windowArch(o),z0:o.sill??(o.glazed?100:900),z1:o.head??(o.glazed?M.ceil-200:M.doorH),v:!o.pose&&vertical(o.at)}));
-  const doors=live?[...(plan.doors||[]).map(o=>({...doorGeometry(o),height:o.height,arch:doorArch(o),look:typeof o.glass==='string'&&o.glass!=='clear'?o.glass:undefined,...doorLook(o)})),...liftsOn().map(l=>({...doorGeometry(l.entry),lift:l.id}))]:[];
+  const doors=live?[...(plan.doors||[]).map(o=>({...doorGeometry(o),height:o.height,arch:doorArch(o),look:typeof o.glass==='string'&&o.glass!=='clear'?o.glass:undefined,...(o.relief&&{relief:o.relief}),...doorLook(o)})),...liftsOn().map(l=>({...doorGeometry(l.entry),lift:l.id}))]:[];
   return {items,windows,doors};
 }
 function makeModel(live=walking,only=null,shut=false){ // only: these items and no others. shut: with every door closed, for a drawing
   const T=THREE, scene=new T.Scene();
   const {items:every,windows,doors}=sceneObjects(live), items=inTheGarden(only?every.filter((_,i)=>only.has(i)):every), wallFinishes=wallFinishData(live?Infinity:1050);       // the cutaway stops at its low walls
-  const building=buildScene(T,{...M,...openSides(),wallFinishes,curves:curveData(plan),railings:railingData(),curtains:live?curtainsHung():[],palette:all.palette||{},items:ownItems(items,doors,M.doorH,all.palette),plan:[],fullWalls:[],lowWalls:[],doors:shut?doors.map(shutDoor):doors,windows,solid:boxWalls(),lifts:live?liftData():[],
+  const stands=levelScene(items,doors);
+  const building=buildScene(T,{...M,...openSides(),...stands,wallFinishes,curves:curveData(plan),railings:levelRails(railingData()),curtains:live?curtainsHung():[],palette:all.palette||{},items:ownItems(items,doors,M.doorH,all.palette),plan:[],fullWalls:[],lowWalls:[],doors:shut?doors.map(shutDoor):doors,windows,solid:boxWalls(),lifts:live?liftData():[],
     rises:live?[...(M.rises||[]),...openShafts()]:[],open:[],fittings:hangFittings(),columns:floorColumns(),hoods:live?floorSurrounds():[],slab:null});
   const mats=new Map();
   function mesh(geo,mat,cloth=building.MATS[mat]?.cloth){
@@ -706,10 +708,11 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
     if(plane){for(let i=0;i<p.count;i++) p.setY(i,plane[0]/1000+plane[1]*p.getX(i)+plane[2]*p.getZ(i));g.computeVertexNormals();}
     mesh(g,mat);
   };
-  for(const part of M.floor) sheet(part,0,'floor');
+  for(const part of stands.floor||M.floor) sheet(part,0,'floor');
+  for(const {h,polys} of [...(stands.floorLevels||[]),...(stands.treads||[])]) for(const part of polys) sheet(part,h/1000,'floor');
   plan.rooms.forEach((room,i)=>{
     const own=floorFinish(room);
-    if(own||live&&!plan.finishes?.floor&&roomTiled(room)) for(const ring of roomRings(room)) sheet([ring],own?2e-3+i*2e-4:2e-3,own?'rf'+i:'tile');
+    if(own||live&&!plan.finishes?.floor&&roomTiled(room)) for(const {h,polys} of laidOf(room)||[{h:0,polys:roomRings(room).map(ring=>[ring])}]) for(const part of polys) sheet(part,h/1000+(own?2e-3+i*2e-4:2e-3),own?'rf'+i:'tile');
   });
   if(live){
     for(const part of M.roof) sheet(part,M.ceil/1000,'ceil');

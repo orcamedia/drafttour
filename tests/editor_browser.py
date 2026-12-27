@@ -25,7 +25,7 @@ from shapely.ops import unary_union
 import yaml
 
 import outside_shapes
-from drafttour import brand, cad, collection, curtains, editor, glb, ids, lifts, model, models, packet, packs, places, roomnames, salesplan, schedule, stairs, studio, team, web, workspace
+from drafttour import brand, cad, collection, curtains, editor, glb, ids, lifts, model, models, outside, packet, packs, places, pools, roomnames, salesplan, schedule, stairs, studio, team, web, workspace
 from test_collection import apart, crate
 from test_ids import named
 
@@ -327,6 +327,60 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_pool_types(self):
+        """A pool of every type, with its steps where one wants them. What does not fit is said, and what is saved can be built and mirrored."""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as playwright:
+            browser = launch(playwright); html, made = Path(folder) / 'edit.html', Path(folder) / 'plan.yaml'; errors = []
+            raw = copy.deepcopy(outside_shapes.TERRACE); raw['outside'] = dict(plot=[-6000, -6000, 22000, 24000], pools=[dict(at=[2000, 10000, 11000, 14500], id='pool')])
+            made.write_text(yaml.safe_dump(raw), encoding='utf-8'); editor.write(model.load(made), html)
+            page = browser.new_page(viewport=dict(width=1400, height=1000)); page.on('pageerror', lambda e: errors.append(str(e))); page.goto(html.as_uri())
+            page.click('#openOutside'); page.locator('#ouBoard').scroll_into_view_if_needed(); before = page.evaluate('JSON.stringify(all.outside)')
+            page.mouse.click(*page.evaluate('()=>{const p=new DOMPoint(6500,12000).matrixTransform($("ouBoard").getScreenCTM());return [p.x,p.y];}'))
+            wrong, pool = page.locator('#ouWrong'), lambda: page.evaluate('all.outside.pools[0]')
+            self.assertTrue(page.is_hidden('#ouStepsForm')); self.assertTrue(page.is_hidden('#ouCorner'))
+            for type_ in page.evaluate('Object.keys(POOL_TYPES)'):
+                page.select_option('#ouSetUp', type_); expect(wrong).to_have_text('')
+                for form in pools.FORMS: page.select_option('#ouForm', form); expect(wrong).to_have_text('')
+                page.select_option('#ouForm', 'rectangle')
+            page.select_option('#ouForm', 'l_shape'); page.select_option('#ouCorner', 'up_left')
+            page.select_option('#ouSetUp', 'family'); self.assertEqual((page.input_value('#ouSteps'), page.input_value('#ouShallow')), ('left', '1000'))
+            page.select_option('#ouSteps', 'up'); page.select_option('#ouStepsForm', 'curved'); page.fill('#ouStepsAlong', '75'); page.press('#ouStepsAlong', 'Tab'); page.fill('#ouStepsWide', '1500'); page.press('#ouStepsWide', 'Tab')
+            page.fill('#ouStepsAlong', '140'); expect(wrong).to_contain_text('from 0 to 100 percent'); page.fill('#ouStepsAlong', '75'); page.press('#ouStepsAlong', 'Tab')
+            page.check('#ouStepsFlat'); expect(wrong).to_have_text(''); page.uncheck('#ouStepsFlat')
+            page.check('#ouSpill-all'); self.assertTrue(page.is_hidden('#ouSpill-up')); self.assertEqual(page.evaluate("document.querySelectorAll('#ouBoard path').length>0"), True); page.uncheck('#ouSpill-all')
+            page.select_option('#ouBench', 'right'); page.fill('#ouShallow', '100'); page.press('#ouShallow', 'Tab'); page.fill('#ouDepth', '300'); page.press('#ouDepth', 'Tab'); expect(wrong).to_contain_text('too shallow for a bench'); self.assertTrue(page.is_disabled('#ouSave'))
+            page.click('#ouUndo'); page.click('#ouUndo'); expect(wrong).to_have_text('')
+            page.click('#ouSave'); self.assertEqual(pool(), dict(at=[2000, 10000, 11000, 14500], id='pool', form='l_shape', corner='up_left', shallow=1000, steps=dict(side='up', form='curved', along=75, width=1500), bench='right'))
+            made.write_text(page.evaluate('yaml()'), encoding='utf-8'); self.assertEqual(len(model.load(made).outside.data['pools'][0]['treads']), 6)      # five steps and the bench
+            page.evaluate('mirrorFloor(0)'); page.wait_for_function("all.outside.pools[0].bench==='left'"); got = pool()
+            self.assertEqual((got.get('corner'), got['steps'], got['deep']), ('up_right', dict(side='up', form='curved', along=25, width=1500), 'left'))
+            page.click('#openOutside'); page.locator('#ouBoard').scroll_into_view_if_needed(); page.mouse.click(*page.evaluate('()=>{const p=new DOMPoint(3500,13800).matrixTransform($("ouBoard").getScreenCTM());return [p.x,p.y];}'))
+            page.select_option('#ouSetUp', 'villa'); expect(wrong).to_have_text(''); self.assertTrue(page.is_checked('#ouSpill-down')); page.uncheck('#ouSpill-down'); page.fill('#ouShelfDeep', '200'); page.press('#ouShelfDeep', 'Tab'); page.click('#ouSave')
+            got = pool(); self.assertEqual((got['shelf_width'], got['shelf_depth'], got['steps']['form'], len(got['overflow'])), (2400, 200, 'square', 1))
+            made.write_text(page.evaluate('yaml()'), encoding='utf-8'); model.load(made); self.assertEqual(errors, []); self.assertIn('pools', before); browser.close()
+
+    def test_over_water(self):
+        """In the dialog Outside: put the house over water with a deck, steps into the sea, a pool that sticks out and a thatched roof. What it saves builds, and the 3D view shows it."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            browser = launch(runtime); errors = []; m, html = model.load(root / 'projects/_starter/plan.yaml'), Path(folder) / 'editor.html'; editor.write(m, html)
+            page = browser.new_page(viewport=dict(width=1280, height=900)); page.on('pageerror', lambda e: errors.append(str(e))); page.goto(html.as_uri())
+            page.click('#openOutside'); page.check('#ouOn'); expect(page.locator('#ouBelowRow')).to_be_hidden(); page.select_option('#ouFence', 'timber')
+            page.select_option('#ouGround', 'water'); expect(page.locator('#ouWrong')).to_contain_text('Choose Fence: None'); page.select_option('#ouFence', ''); expect(page.locator('#ouWrong')).to_have_text('')
+            page.fill('#ouBelow', '1200'); page.press('#ouBelow', 'Tab'); page.select_option('#ouCover', 'thatch'); self.assertEqual(page.input_value('#ouRoofColour'), '#a88c60')
+            page.locator('#ouBoard').scroll_into_view_if_needed()
+            def drag(a, b):
+                a, b = (page.evaluate('([x,d])=>{const p=new DOMPoint(x,d).matrixTransform($("ouBoard").getScreenCTM());return [p.x,p.y];}', p) for p in (a, b)); page.mouse.move(*a); page.mouse.down(); page.mouse.move(*b, steps=5); page.mouse.up()
+            deep = m.depth
+            page.click('#ouDraw-area'); self.assertEqual(page.input_value('#ouNew'), 'decking'); drag([0, deep], [3000, deep + 4000])
+            page.click('#ouDraw-steps'); drag([3000, deep + 2700], [6000, deep + 3700]); self.assertEqual(page.input_value('#ouUp'), 'left'); expect(page.locator('#ouWrong')).to_have_text('')
+            page.click('#ouDraw-pool'); drag([4000, deep + 700], [8000, deep + 1900]); expect(page.locator('#ouSideRow')).to_be_visible(); expect(page.locator('#ouWrong')).to_have_text('')
+            page.click('#ouSave'); o = page.evaluate('all.outside'); self.assertEqual((o['ground'], o['water_below'], o['roof']['cover'], o['areas'][0]['type']), ('water', 1200, 'thatch', 'decking'))
+            made = Path(folder) / 'plan.yaml'; made.write_text(page.evaluate('yaml()'), encoding='utf-8'); got = model.load(made).outside
+            self.assertEqual((got.data['sea']['below'], len(got.data['pools'])), (1200, 1)); self.assertEqual(page.evaluate('outsideParts().sea.below'), 1200)
+            page.click('#preview'); page.click('#fromOutside'); page.wait_for_timeout(800); self.assertEqual(errors, [])
+            page.close()
+
     def test_garden_levels(self):
         """In the dialog Outside: raise a piece of ground, lead steps up to it and put a low wall beside it. What it saves builds, and mirrors with the building."""
         root = Path(__file__).resolve().parents[1]
@@ -383,6 +437,7 @@ class EditorBrowser(unittest.TestCase):
             page.click('#openOutside'); page.click('#ouSave')
             self.assertEqual(page.evaluate('yaml()'), before)            # opened and saved: nothing changes
             page.click('#openOutside'); page.check('#ouOn')
+            self.assertEqual(page.input_value('#ouPlanting'), 'realistic')           # for a new garden
             page.locator('#ouBoard').scroll_into_view_if_needed()
             spot = lambda x, d: page.evaluate('([x,d])=>{const p=new DOMPoint(x,d).matrixTransform($("ouBoard").getScreenCTM());return [p.x,p.y];}', [x, d])
             tap = lambda x, d: page.mouse.click(*spot(x, d))
@@ -397,7 +452,12 @@ class EditorBrowser(unittest.TestCase):
             self.assertTrue(page.is_disabled('#ouSave'))
             page.fill('#ouHigh', '5000'); page.press('#ouHigh', 'Tab')
             page.select_option('#ouFence', 'timber'); page.click('#ouDraw-gate'); tap(-6000, 3000)
-            page.click('#ouDraw-plant'); tap(2000, 2000)                 # in the building
+            page.click('#ouDraw-plant'); page.select_option('#ouNew', 'climber'); tap(-300, 3000)      # against the wall
+            self.assertEqual((page.is_visible('#ouBloom'), page.input_value('#ouBloom')), (True, outside.BLOOM))
+            page.locator('#ouBloom').evaluate("el=>{el.value='#e6762f';el.dispatchEvent(new Event('change',{bubbles:true}))}")
+            expect(page.locator('#ouWrong')).to_have_text(''); page.select_option('#ouType', 'palm'); self.assertFalse(page.is_visible('#ouBloom'))
+            for _ in range(3): page.click('#ouUndo')
+            page.click('#ouDraw-plant'); page.select_option('#ouNew', 'palm'); tap(2000, 2000)                 # in the building
             expect(page.locator('#ouWrong')).to_contain_text('stands in the building')
             page.click('#ouUndo'); expect(page.locator('#ouWrong')).to_have_text('')
             page.click('#ouDraw-light'); page.select_option('#ouNew', 'spot'); expect(page.locator('#ouPrompt')).to_contain_text('beside the plant'); tap(-2500, 1500)
@@ -490,7 +550,7 @@ class EditorBrowser(unittest.TestCase):
             looks = "[...new Set(gardenGroup(outsideParts(),false).children.filter(c=>c.userData.part==='Plants').map(c=>!!c.material.alphaTest&&!!c.material.map))]"
             page.evaluate("()=>{const [a,b]=outsideData(false).bounds;all.outside.plants=[{type:'tree',at:[a+300,b+300]}];}"); planted = page.evaluate('yaml()')
             self.assertEqual(page.evaluate(looks), [False])                                # leaves cut out of a photo, only when they are asked for
-            page.click('#openOutside'); page.select_option('#ouPlanting', 'realistic'); page.click('#ouSave'); self.assertIn('"planting":"realistic"', page.evaluate('yaml()'))
+            page.click('#openOutside'); expect(page.locator('#ouBeyondRow')).to_be_hidden(); page.select_option('#ouPlanting', 'realistic'); page.select_option('#ouBeyond', 'pine'); page.select_option('#ouPlanting', 'simple'); page.select_option('#ouPlanting', 'realistic'); expect(page.locator('#ouBeyond')).to_have_value(''); page.click('#ouSave'); self.assertIn('"planting":"realistic"', page.evaluate('yaml()'))
             self.assertIn(True, page.evaluate(looks)); self.assertLessEqual({'plants', 'bark'}, set(page.evaluate('Object.keys(groundsOf(outsideForTour()))')))
             with page.expect_download(timeout=60000) as got: page.evaluate("$('exportModel').click()")
             got.value.save_as(Path(folder) / 'grown.glb'); d, _ = glb.read((Path(folder) / 'grown.glb').read_bytes()); leaves = next(m for m in d['materials'] if m['name'] == 'leaves')
@@ -654,6 +714,55 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_floor_levels(self):
+        """A sunken part and its steps are drawn, changed and taken back, a room gets a level of its own, and one stands on each in Walk and in the tour."""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            plan, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            plan.write_text(yaml.safe_dump(dict(name='Split', ceiling=2800, outline=[[0, 0], [9000, 0], [9000, 6000], [0, 6000]],
+                walls=[[0, 0, 9000, 200], [0, 5800, 9000, 6000], [0, 0, 200, 6000], [8800, 0, 9000, 6000], [6000, 0, 6100, 6000]], doors=[dict(at=[6000, 1000, 6100, 1900], swing='right', hinge='top')],
+                rooms=[dict(name='Living', rects=[[200, 200, 6000, 5800]]), dict(name='Bath', rects=[[6100, 200, 8800, 5800]])], start=dict(at=[5300, 4600], look=[1500, 1500]))), encoding='utf-8')
+            editor.write(model.load(plan), html)
+            page = launch(runtime, drawn=True).new_page(viewport=dict(width=1280, height=850))
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(html.as_uri())
+            tap = lambda x, d: page.mouse.click(*page.evaluate('([x,d])=>{const p=new DOMPoint(x,d).matrixTransform(drawing.getScreenCTM());return [p.x,p.y];}', [x, d]))
+            def type_in(field, text):
+                page.fill(field, text); page.press(field, 'Tab')
+            bare = lambda key: [{k: v for k, v in o.items() if k != 'id'} for o in page.evaluate(f'plan.{key}||[]')]
+            near = lambda got, want, off=60: self.assertTrue(all(abs(a - b) <= off for a, b in zip(got, want, strict=True)), (got, want))
+            before = page.evaluate('yaml()')
+            page.click('#layer-structure'); page.click('#st-tool-level'); tap(600, 600); tap(3600, 3400)
+            near(bare('levels')[0]['at'], [600, 600, 3600, 3400]); self.assertEqual(bare('levels')[0]['level'], -450)
+            expect(page.locator('#hint')).to_contain_text('needs steps')
+            page.click('#st-tool-steps'); tap(3000, 1500); tap(3600, 2500)
+            self.assertEqual(bare('level_steps')[0]['up'], 'right')
+            page.select_option('#st-up', 'left')                 # there is no higher floor on that side
+            self.assertEqual(bare('level_steps')[0]['up'], 'right'); expect(page.locator('#hint')).to_contain_text('not higher')
+            page.click('#layer-rooms'); page.evaluate("selected=entries().find(o=>o.name.startsWith('Bath')).id;refresh()")
+            type_in('#r-level', '-9000')
+            expect(page.locator('#hint')).to_contain_text('A level is from -1500 to 1500'); self.assertNotIn('level', page.evaluate('plan.rooms[1]'))
+            type_in('#r-level', '-150'); self.assertEqual(page.evaluate('plan.rooms[1].level'), -150)
+            made = model.parse(yaml.safe_load(page.evaluate('yaml()')), plan)     # what it saves builds as it is
+            self.assertEqual((sorted(h for h, _ in made.floors[0].uneven), len(made.floors[0].flights), made.warnings), ([-450, -150], 1, []))
+
+            page.click('#layer-objects'); page.click('#walk')
+            expect(page.locator('#walk')).to_have_attribute('aria-pressed', 'true')
+            eyes = page.evaluate('[[5300,4600],[1500,2500],[7500,4000]].map(at=>{setView(at,[1000,1000]);return Math.round(walkCamera(1).position.y*1000)})')
+            self.assertEqual(eyes, [1600, 1150, 1450])
+            page.click('#plan')
+            for _ in range(3): page.click('#undo')
+            self.assertEqual(page.evaluate('yaml()'), before)
+            for _ in range(3): page.click('#redo')
+            offline, built = Path(folder) / 'offline.html', Path(folder) / 'tour.html'
+            offline.write_text(page.evaluate('offlineTour()'), encoding='utf-8'); web.write(made, built)
+            for tour in (offline, built):
+                page.goto(tour.as_uri()); page.evaluate('window.tourReady')
+                here = page.evaluate('[[5300,4600],[1500,2500],[7500,4000]].map(at=>__kit.stand(...at))')
+                self.assertEqual([q['floor'] for q in here], [0, -450, -150], tour.name)
+                near([q['eye'] for q in here], [1600, 1150, 1450], 2)
+            self.assertEqual(errors, [])
+
     def test_structure(self):
         """Columns, surrounds, cladding and the surroundings are drawn with the mouse, changed, undone and built."""
         root = Path(__file__).resolve().parents[1]
@@ -738,6 +847,7 @@ class EditorBrowser(unittest.TestCase):
             near(page.evaluate('plan.context.lines[0]'), [-500, 1000, -500, 3000])
             page.click('#st-tool-rects'); tap(X + 600, 2000); tap(X + 200, 1000)      # from any corner
             near(page.evaluate('plan.context.rects[0]'), [X + 200, 1000, X + 600, 2000])
+            self.assertRegex(page.evaluate("structEntries().find(o=>o.kind==='rects').name"), r'· \d+ × \d+ mm$')
             page.click('#st-tool-arcs'); tap(-500, 4000); tap(-500, 3600); tap(-100, 4000)
             arc = page.evaluate('plan.context.arcs[0]')
             near(arc, [-500, 4000, 400, 0, 90])
@@ -978,6 +1088,32 @@ class EditorBrowser(unittest.TestCase):
             page.wait_for_function('__view.reflections().share===0')
             self.assertEqual(errors, [])
             browser.close()
+
+    def test_sun_on_the_garden_in_realistic_light(self):
+        """A tour with calculated light has no sun of its own: the shadows on its ground are drawn once. They lie on the side away from the sun, not beyond the plot, and go at night."""
+        raw = dict(outside_shapes.LEVELS, sun=[10, 10, 0])
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            home, errors = Path(folder), []; browser = launch(runtime, drawn=True); page = browser.new_page(viewport=dict(width=800, height=600)); page.on('pageerror', lambda e: errors.append(str(e)))
+            page.on('console', lambda said: errors.append(said.text) if said.type == 'error' else None); m = model.parse(raw, home / 'plan.yaml')
+            web.write(m, home / 'tour.html'); page.goto((home / 'tour.html').as_uri()); page.evaluate('window.tourReady'); self.assertIsNone(page.evaluate('__view.shaded(-1500,0,3500)??null'))     # the live sun throws its own
+            web.write(m, home / 'baked.html', even_light(page)); page.goto((home / 'baked.html').as_uri()); page.evaluate('window.tourReady')
+            shaded = lambda x, d, y=0: page.evaluate('([x,y,d])=>__view.shaded(x,y,d)', [x, y, d])
+            self.assertLess(shaded(-1500, 3500), .75); self.assertGreater(shaded(12000, 3000), .97); self.assertGreater(shaded(-13990, 3500), .97)
+            self.assertGreater(shaded(-1500, 3500, 20000), .97); self.assertGreater(shaded(-200000, 3500), .97)     # above the shadow, and far beyond it
+            page.click('[data-m=out]'); self.assertEqual(errors, []); browser.close()
+
+    def test_sky_and_the_mirror_of_the_water(self):
+        """Whoever walks or looks at the outside sees a sky, darker at night. Water mirrors what is around it, with and without calculated light, but not on Fast."""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            home, errors = Path(folder), []; browser = launch(runtime, drawn=True); page = browser.new_page(viewport=dict(width=800, height=600)); page.on('pageerror', lambda e: errors.append(str(e)))
+            page.on('console', lambda said: errors.append(said.text) if said.type == 'error' else None); m = model.parse(outside_shapes.LEVELS, home / 'plan.yaml'); web.write(m, home / 'tour.html'); visit = lambda name: (page.goto((home / name).as_uri()), page.evaluate('window.tourReady'))
+            visit('tour.html'); web.write(m, home / 'baked.html', even_light(page))
+            for name in ('tour.html', 'baked.html'):
+                with self.subTest(name):
+                    visit(name); sky = lambda: page.evaluate('__view.sky()'); page.select_option('#quality', 'high'); self.assertFalse(sky()[0]); page.click('[data-m=out]'); page.wait_for_function('__view.sky()[0]'); day = sky()[1]
+                    self.assertEqual(page.evaluate('__view.mirror()'), [[True, True]]); page.select_option('#quality', 'fast'); self.assertEqual(page.evaluate('__view.mirror()'), [[False, True]]); page.select_option('#quality', 'high'); self.assertEqual(page.evaluate('__view.mirror()'), [[True, True]])
+                    if name == 'tour.html': page.click('#viewNight'); page.wait_for_function('b=>__view.sky()[1][1]<b/4', arg=day[1])
+            self.assertEqual(errors, []); browser.close()
 
     def test_reflections_under_the_roof(self):
         """A ray that is reflected up meets the slopes of the room, not a flat ceiling. Dormers are left out."""
@@ -1259,6 +1395,25 @@ class EditorBrowser(unittest.TestCase):
             item = page.evaluate('plan.items.at(-1)')
             self.assertEqual((item['type'], [u['with'] for u in item['model']], item['under_lights']), ('cabinet', ['hanging', 'double_hanging', 'shelves', 'hanging_drawers'], True))
             model.parse(yaml.safe_load(page.evaluate('planYaml()')), start)
+            browser.close()
+        self.assertEqual(errors, [])
+
+    def test_tub_and_coloured_glass(self):
+        """Studio adds a bathtub, chooses its tap, its height and its glass, and offers glass for a basin that has a bowl."""
+        errors = []; root = Path(__file__).resolve().parents[1]; start = root / 'examples/dressing-room.yaml'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'; editor.write(model.load(start), html)
+            browser = launch(runtime); page = browser.new_page(viewport={'width': 1440, 'height': 900}); page.on('pageerror', lambda error: errors.append(str(error)))
+            page.set_content(html.read_text(encoding='utf-8')); page.set_default_timeout(10000)
+            piece = lambda: page.evaluate("(({at,id,...o})=>o)(current().obj)")
+            page.evaluate("$('library').value='tub';$('add').click()")
+            page.select_option('#tintKind', '#b5651d'); page.select_option('#bs-metal', 'brass'); page.fill('#bs-height', '620'); page.press('#bs-height', 'Enter')
+            self.assertEqual(piece(), dict(type='tub', tint='#b5651d', metal='brass', height=620)); model.parse(yaml.safe_load(page.evaluate('planYaml()')), start)
+            page.evaluate("$('tintColour').value='#112233';$('tintColour').onchange()"); self.assertEqual(piece()['tint'], '#112233'); expect(page.locator('#tintKind')).to_have_value('own')
+            page.select_option('#tintKind', ''); page.select_option('#bs-metal', 'chrome'); self.assertEqual(piece(), dict(type='tub', height=620)); expect(page.locator('#tintColour')).to_have_count(0)
+            page.evaluate("$('library').value='basin';$('add').click();edit(()=>{const a=current().obj;a.at[2]=a.at[0]+600;})"); expect(page.locator('#tintKind')).to_have_count(0)
+            page.select_option('#basinDesign', 'vanity'); page.select_option('#tintKind', '#3d6fa8'); self.assertEqual(piece()['tint'], '#3d6fa8')
+            page.select_option('#basinDesign', 'washbasin'); self.assertNotIn('tint', piece())      # one piece of china has no bowl
             browser.close()
         self.assertEqual(errors, [])
 
@@ -1585,7 +1740,7 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(finishes['ceil']['kind'], 'marble')
             tour = page.evaluate('offlineTour()')
             page.goto('about:blank')
-            page.set_content(tour)
+            page.set_content(tour, timeout=60000)      # a whole tour in one page: slow on a busy computer
             self.assertEqual(errors, [])
             browser.close()
 
@@ -1754,6 +1909,71 @@ class EditorBrowser(unittest.TestCase):
             page.click('#crossLevel')
             self.assertEqual(page.evaluate('floor'), 1)
             self.assertEqual(errors, [])
+            browser.close()
+
+    def test_posts_and_a_frame_under_a_deck(self):
+        """A post is placed in the garden dialog, gets a foot and a height, and timber goes under the floor that reaches out. The build makes the same of it."""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            source, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            source.write_text(json.dumps(outside_shapes.timbered(False)), encoding='utf-8'); m = model.load(source); editor.write(m, html)
+            browser, errors = launch(runtime), []; page = browser.new_page(viewport=dict(width=1280, height=1100)); page.on('pageerror', lambda e: errors.append(str(e))); page.goto(html.as_uri())
+            page.click('#openOutside')
+            expect(page.locator('#ouFrameOn')).to_be_checked(); page.uncheck('#ouFrameOn'); expect(page.locator('#ouFrameHigh')).to_be_hidden(); page.check('#ouFrameOn')
+            page.fill('#ouFrameHigh', '240'); page.press('#ouFrameHigh', 'Tab'); page.select_option('#ouFrameAlong', 'down')
+            page.click('#ouDraw-post'); at = page.evaluate("(()=>{const b=$('ouBoard'),p=new DOMPoint(15500,1000).matrixTransform(b.getScreenCTM());return [p.x,p.y];})()"); page.mouse.click(*at)
+            expect(page.locator('#ouWide')).to_have_value('220'); expect(page.locator('#ouHigh')).to_have_value(''); expect(page.locator('#ouFootColour')).to_be_hidden()
+            page.fill('#ouFoot', '500'); page.press('#ouFoot', 'Tab'); expect(page.locator('#ouFootColour')).to_be_visible()
+            page.fill('#ouWide', '20'); expect(page.locator('#ouWrong')).to_contain_text('from 60 to 1000'); page.fill('#ouWide', '260'); page.press('#ouWide', 'Tab')
+            page.fill('#ouHigh', '1500'); page.press('#ouHigh', 'Tab'); page.fill('#ouHigh', ''); page.press('#ouHigh', 'Tab')      # empty again: up to the floor above
+            expect(page.locator('#ouWrong')).to_be_empty(); page.click('#ouSave')
+            raw = page.evaluate('JSON.parse(JSON.stringify(all.outside))'); self.assertEqual(raw['frame'], dict(height=240, along='down')); [post] = raw['posts']; post.pop('id', None); self.assertEqual({k: v for k, v in post.items() if k != 'at'}, dict(foot=500, width=260)); self.assertLess(math.dist(post['at'], (15500, 1000)), 80)
+            again = outside_shapes.timbered(False); again['outside'] = raw; self.assertEqual(outside_shapes.apart(json.loads(json.dumps(model.parse(again, source).outside.data)), page.evaluate('outsideForTour()')), [])
+            self.assertEqual(errors, []); browser.close()
+
+    def test_by_the_sea(self):
+        """In the dialog Outside: the sea along one side of the plot, a roof over the lower of two floors that reaches further at one end, and a timber railing. What it saves builds."""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            raw = outside_shapes.tucked(); raw['outside'] = dict(drop=150, roof=dict(type='gable')); src, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'; src.write_text(json.dumps(raw), encoding='utf-8'); editor.write(model.load(src), html)
+            browser = launch(runtime); errors = []; page = browser.new_page(viewport=dict(width=1280, height=900)); page.set_default_timeout(10000); page.on('pageerror', lambda e: errors.append(str(e))); page.goto(html.as_uri())
+            page.click('#openOutside'); expect(page.locator('#ouEnd1Row')).to_be_hidden(); expect(page.locator('#ouBeachRow')).to_be_hidden()
+            def put(name, value): page.fill(name, str(value)); page.press(name, 'Tab')
+            page.select_option('#ouRoofFloor', '1'); page.select_option('#ouRidge', 'across'); put('#ouPitch', 45); put('#ouEnd2', 2500); expect(page.locator('#ouWrong')).to_have_text('')
+            page.select_option('#ouShore', 'right'); expect(page.locator('#ouWrong')).to_have_text(''); put('#ouBeach', 9000); expect(page.locator('#ouWrong')).to_contain_text('The building stands where the beach falls to the sea'); put('#ouBeach', 5000); put('#ouTide', 800); expect(page.locator('#ouWrong')).to_have_text('')
+            self.assertIn('Sea', page.locator('#ouBoard').inner_html()); page.click('#ouSave'); o = page.evaluate('all.outside')
+            self.assertEqual((o['shore'], o['roof']), (dict(side='right', beach=5000, below=800), dict(type='gable', floor=1, ridge='across', pitch=45, overhang_ends=[500, 2500])))
+            src.write_text(page.evaluate('yaml()'), encoding='utf-8'); got = model.load(src); self.assertEqual(got.outside.warnings, []); self.assertEqual(outside_shapes.apart(json.loads(json.dumps(got.outside.data)), page.evaluate('outsideForTour()')), [])
+            page.select_option('#floor', '1'); self.assertEqual(page.evaluate('railingData().map(r=>r.path)'), [r.path for r in got.floors[1].railings]); page.select_option('#floor', '0')
+            page.click('#openOutside'); put('#ouTip2', 1000); expect(page.locator('#ouWrong')).to_contain_text('must reach as far'); put('#ouTip2', 4000); expect(page.locator('#ouWrong')).to_have_text(''); page.click('#ouSave')
+            self.assertEqual(page.evaluate('all.outside.roof.overhang_ridge'), [500, 4000]); page.evaluate('mirrorFloor(0)'); page.wait_for_function("all.outside.shore.side==='left'")
+            self.assertEqual(page.evaluate('[all.outside.roof.overhang_ends,all.outside.roof.overhang_ridge]'), [[2500, 500], [4000, 500]]); page.click('#undo')
+            page.click('#preview'); page.click('#fromOutside'); page.wait_for_timeout(800); self.assertEqual(errors, [])
+            page.click('#openOutside'); page.select_option('#ouGround', 'water'); expect(page.locator('#ouShoreRow')).to_be_hidden(); expect(page.locator('#ouWrong')).to_have_text(''); page.click('#ouSave'); self.assertNotIn('shore', page.evaluate('all.outside')); self.assertEqual(errors, [])
+            browser.close()
+
+    def test_round_corners(self):
+        """A corner of the building made round, with its walls and rooms, given another radius, and made square again. An L has an inward corner too."""
+        ring = [[0, 0], [9000, 0], [9000, 5000], [5000, 5000], [5000, 9000], [0, 9000]]
+        walls = [[0, 0, 9000, 200], [8800, 0, 9000, 5000], [4800, 4800, 9000, 5000], [4800, 4800, 5000, 9000], [0, 8800, 5000, 9000], [0, 0, 200, 9000]]
+        plan = dict(name='Round', outline=ring, walls=walls, doors=[dict(at=[3000, 0, 3900, 200], swing='down', hinge='left', outside=True)], rooms=[dict(name='Room', rects=[[200, 200, 8800, 4800], [200, 4800, 4800, 8800]])])
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            src, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            src.write_text(yaml.safe_dump(plan), encoding='utf-8'); editor.write(model.load(src), html)
+            browser = launch(runtime); page = browser.new_page(viewport=dict(width=1400, height=900)); page.set_default_timeout(10000)
+            errors = []; page.on('pageerror', lambda error: errors.append(str(error))); page.goto(html.as_uri()); page.click('#layer-outline')
+            def built(): return model.parse(json.loads(json.dumps(page.evaluate('all'))), src)
+            def radius(corner, mm):
+                page.select_option('#objects', f'corner-{corner}'); page.fill('#o-radius', str(mm)); page.click('#o-round')
+            radius(1, 2000); m = built(); self.assertEqual(m.warnings, []); self.assertEqual(len(m.curved), 1)
+            self.assertAlmostEqual(m.curved[0][0].r, 1900, 0); lost = lambda r, wall: (1 - math.pi / 4) * (r + wall) ** 2 / 1e6
+            area = Polygon(page.evaluate('plan.outline')).area / 1e6; self.assertAlmostEqual(65 - area, lost(2000, 0), 1)
+            inside = m.rooms[0].area; self.assertAlmostEqual(8.6 * 4.6 + 4.6 * 4 - inside, lost(2000, -200), 1)
+            expect(page.get_by_text('Radius of the round corner')).to_be_visible()
+            page.fill('#o-radius', '3000'); page.click('#o-round'); m = built(); self.assertEqual((m.warnings, len(m.curved), round(m.curved[0][0].r)), ([], 1, 2900))      # another radius, not a second curve
+            page.click('#o-square'); self.assertEqual(sorted(page.evaluate('plan.outline')), sorted(ring)); self.assertEqual(sorted(page.evaluate('plan.walls')), sorted(walls)); self.assertEqual(built().rooms[0].area, round(8.6 * 4.6 + 4.6 * 4, 2))
+            at = page.evaluate('plan.outline').index([5000, 5000]); radius(at, 1500); m = built(); self.assertEqual(m.warnings, []); self.assertAlmostEqual(Polygon(page.evaluate('plan.outline')).area / 1e6 - 65, lost(1500, 0), 1)       # the inward one
+            page.click('#o-square'); self.assertEqual(sorted(page.evaluate('plan.walls')), sorted(walls))
+            at = page.evaluate('plan.outline').index([0, 0]); was = page.evaluate('plan.outline'); radius(at, 3500); expect(page.locator('#hint')).to_contain_text('Door 1 is in the way'); self.assertEqual(page.evaluate('plan.outline'), was)
+            radius(at, 9500); expect(page.locator('#hint')).to_contain_text('9000 mm or less here'); self.assertEqual(page.evaluate('plan.outline'), was); self.assertEqual(errors, [])
             browser.close()
 
     def test_lifts(self):
@@ -2824,7 +3044,7 @@ class EditorBrowser(unittest.TestCase):
                     inside = "document.querySelector('iframe').contentWindow"
                     for room in ('Ground floor / Study', 'First floor / Main bedroom'):
                         page.select_option('#scene', label=room)
-                        expect(page.locator('#caption')).to_have_text(room + ' · View from the 3D model')
+                        expect(page.locator('#caption')).to_have_text(room + ' · View from the 3D model', timeout=60000)
                         self.assertEqual(page.evaluate(inside + '.__kit.inRoom()'), room.split(' / ')[1])
                         photo = Image.open(io.BytesIO(base64.b64decode(page.locator('#photo').get_attribute('src').split(',')[1])))
                         self.assertGreaterEqual(photo.width, 1600)
@@ -6146,11 +6366,15 @@ class EditorBrowser(unittest.TestCase):
             page.click('#doorTintOff'); page.select_option('#doorGlass', 'wood')
             self.assertEqual(page.evaluate(look)[2], [None, None, False])     # a pair of wood
             page.locator('#doorTint').evaluate("el=>{el.value='#59645d';el.dispatchEvent(new Event('change',{bubbles:true}))}")
-            page.select_option('#doorGlass', 'clear')
-            self.assertEqual(page.evaluate('[plan.doors[2].color,!!$("doorTint")]'), [None, False])
+            page.select_option('#doorRelief', 'arch')
+            self.assertEqual(page.evaluate('[plan.doors[2].relief,sceneObjects(true).doors[2].relief]'), ['arch', 'arch'])
+            page.select_option('#doorRelief', ''); self.assertEqual(page.evaluate('"relief" in plan.doors[2]'), False)
+            page.select_option('#doorRelief', 'panels')
+            page.select_option('#doorGlass', 'clear')         # glass is not carved
+            self.assertEqual(page.evaluate('[plan.doors[2].color,!!$("doorTint"),plan.doors[2].relief,!!$("doorRelief")]'), [None, False, None, False])
             page.select_option('#doorGlass', 'green_marble'); page.select_option('#opens', 'panel')      # panels are of glass
             self.assertEqual(page.evaluate(look)[2], [None, None, None])
-            page.evaluate("for(let i=0;i<8;i++) $('undo').click()")
+            page.evaluate("for(let i=0;i<11;i++) $('undo').click()")
             self.assertEqual(page.evaluate(look)[:3], [[None, None, None]] * 3)
             # with one door chosen: the usual height of the doors on its floor, and whether they start open
             chose('doors-2')

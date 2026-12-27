@@ -1,4 +1,5 @@
 """Moving and folding doors. Run: .venv/bin/python -m unittest discover tests"""
+import re
 import shutil
 import subprocess
 import tempfile
@@ -37,6 +38,16 @@ class Folding(unittest.TestCase):
     def test_double_fold_stacks_to_both_ends(self):
         m = load(plan(dict(at=[3900, 3200, 4100, 5000], swing='right', double=True, fold=True)))
         self.assertEqual(len(m.doors[0].leaves), 4)
+
+    def test_carved_leaves(self):
+        door = dict(at=[3900, 3600, 4100, 4500], swing='right', hinge='top')
+        for relief in doors.RELIEFS:
+            m = load(plan({**door, 'relief': relief})); self.assertEqual(web.data(m, m.floors)['doors'][0]['relief'], relief)
+        self.assertNotIn('relief', web.data(m := load(plan(door)), m.floors)['doors'][0])
+        text = (Path(doors.__file__).parent / 'viewer/scene.js').read_text(encoding='utf-8')                         # what draws them is between marks, so other plans keep their baked light
+        self.assertNotRegex(re.sub(r'/\*relief\*/.*?/\*endRelief\*/\n?', '', text, flags=re.S), 'relief')
+        for wrong, words in ((dict(relief='waves'), 'relief must be'), (dict(relief=['arch']), 'relief must be'), (dict(relief='arch', fold=True), 'solid leaf'), (dict(relief='arch', glass=True), 'solid leaf'), (dict(relief='arch', slide='panel'), 'solid leaf')):
+            with self.subTest(wrong=wrong), self.assertRaisesRegex(model.PlanError, words): load(plan({**door, **wrong}))
 
     def test_fold_and_slide_cannot_be_combined(self):
         with self.assertRaisesRegex(model.PlanError, 'slide and fold'):

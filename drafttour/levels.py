@@ -12,6 +12,7 @@ from .ceilings import flat
 
 STEP, RISE, TREAD = 200, 170, 250                           # how high one can step, how high a garden step is at most, and how deep at least
 STONE, LOW_WALL = '#b5aa9a', 450                            # the usual colour of the wall that holds raised ground, and of a low wall, and how high one is
+LOW_FINISHES = {'stone': 'Stone', 'boards': 'Boards'}   # what a low wall is clad with
 WAYS = {'right': (1, 0), 'left': (-1, 0), 'down': (0, 1), 'up': (0, -1)}
 clean = lambda g: unary_union(flat(g))
 
