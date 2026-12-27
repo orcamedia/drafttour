@@ -1039,6 +1039,18 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_sun_on_the_garden_in_realistic_light(self):
+        """A tour with calculated light has no sun of its own: the shadows on its ground are drawn once. They lie on the side away from the sun, not beyond the plot, and go at night."""
+        raw = dict(outside_shapes.LEVELS, sun=[10, 10, 0])
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            home, errors = Path(folder), []; browser = launch(runtime, drawn=True); page = browser.new_page(viewport=dict(width=800, height=600)); page.on('pageerror', lambda e: errors.append(str(e)))
+            page.on('console', lambda said: errors.append(said.text) if said.type == 'error' else None); m = model.parse(raw, home / 'plan.yaml')
+            web.write(m, home / 'tour.html'); page.goto((home / 'tour.html').as_uri()); page.evaluate('window.tourReady'); self.assertIsNone(page.evaluate('__view.shaded(-1500,3500)??null'))     # the live sun throws its own
+            web.write(m, home / 'baked.html', even_light(page)); page.goto((home / 'baked.html').as_uri()); page.evaluate('window.tourReady')
+            shaded = lambda x, d: page.evaluate('([x,d])=>__view.shaded(x,d)', [x, d])
+            self.assertLess(shaded(-1500, 3500), .75); self.assertGreater(shaded(12000, 3000), .97); self.assertGreater(shaded(-13990, 3500), .97)
+            page.click('[data-m=out]'); self.assertEqual(errors, []); browser.close()
+
     def test_reflections_under_the_roof(self):
         """A ray that is reflected up meets the slopes of the room, not a flat ceiling. Dormers are left out."""
         from drafttour import ceilings

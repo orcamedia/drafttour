@@ -67,6 +67,46 @@ function liveFittings(lights,styled=true){
   return chosen;
 }
 
+// The shadows of the sun on the ground around a building, for a tour with baked light, which has no sun of its own. They are drawn once, from above, into a
+// picture that the grounds are multiplied with, so that walking there costs nothing. grounds: the meshes, casters: what stands in the sun, box: left, top,
+// right and bottom in metres. A ground keeps as much light in the shade as its colours give it without the sun: see SITE in app.js. rend: a WebGLRenderer
+function sunShade(T,rend,{grounds,casters,box:[a,b,c,d],high,sun,size}){
+  const wide=c-a, deep=d-b, up=new T.Vector3(...sun).normalize(), k=.5*up.y/(.58+.5*up.y), w=wide>=deep?size:Math.round(size*wide/deep), h=wide>=deep?Math.round(size*deep/wide):size;
+  const target=new T.WebGLRenderTarget(w,h,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter}), map=target.texture;
+  map.channel=2;map.anisotropy=4;
+  for(const {geometry:g} of grounds){
+    const p=g.attributes.position, uv=new Float32Array(p.count*2);
+    for(let i=0;i<p.count;i++){uv[i*2]=(p.getX(i)-a)/wide;uv[i*2+1]=(d-p.getZ(i))/deep;}
+    g.setAttribute('uv2',new T.BufferAttribute(uv,2));
+  }
+  for(const m of new Set(grounds.map(q=>q.material))){m.aoMap=map;m.aoMapIntensity=0;m.needsUpdate=true;}
+  function draw(){
+    const strips=[], scene=new T.Scene(), white=new T.MeshLambertMaterial(), made=[white], light=new T.DirectionalLight(0xffffff,Math.PI*k/up.y), reach=Math.hypot(wide,deep,high)*.52;
+    scene.background=new T.Color(1,1,1);scene.add(new T.AmbientLight(0xffffff,Math.PI*(1-k)),light,light.target);
+    light.target.position.set((a+c)/2,0,(b+d)/2);light.position.copy(up).multiplyScalar(reach*2+high).add(light.target.position);
+    light.castShadow=true;light.shadow.mapSize.set(size,size);light.shadow.radius=2;light.shadow.bias=-.0003;light.shadow.normalBias=.03;
+    Object.assign(light.shadow.camera,{left:-reach,right:reach,top:reach,bottom:-reach,near:.05,far:reach*4+high*2});
+    const put=(m,material)=>{m.updateWorldMatrix(true,false);const q=new T.Mesh(m.geometry,material);q.matrixAutoUpdate=false;q.matrix.copy(m.matrixWorld);scene.add(q);return q;};
+    for(const m of grounds) put(m,white).receiveShadow=true;
+    for(const m of casters){                                        // they throw a shadow, and are not in the picture themselves
+      const {map=null,alphaTest=0,side}=m.material, ghost=new T.MeshBasicMaterial({map,alphaTest,side,colorWrite:false,depthWrite:false});
+      made.push(ghost);put(m,ghost).castShadow=true;
+    }
+    // the ground beyond the picture takes the colour of its edge, so there is no shadow there
+    const plain=new T.MeshBasicMaterial(), rim=4*wide/w;made.push(plain);
+    for(const [x,z,l,m] of [[a,(b+d)/2,rim,deep],[c,(b+d)/2,rim,deep],[(a+c)/2,b,wide,rim],[(a+c)/2,d,wide,rim]]){const q=new T.Mesh(new T.PlaneGeometry(l,m).rotateX(-Math.PI/2),plain);q.position.set(x,high+20,z);strips.push(q.geometry);scene.add(q);}
+    const eye=new T.OrthographicCamera(-wide/2,wide/2,deep/2,-deep/2,.1,high+60);
+    eye.position.set((a+c)/2,high+30,(b+d)/2);eye.up.set(0,0,-1);eye.lookAt(eye.position.x,0,eye.position.z);
+    const {enabled,needsUpdate,type}=rend.shadowMap, was=rend.getRenderTarget(), xr=rend.xr.enabled;
+    Object.assign(rend.shadowMap,{enabled:true,needsUpdate:true,type:T.PCFShadowMap});rend.xr.enabled=false;
+    rend.setRenderTarget(target);rend.render(scene,eye);rend.setRenderTarget(was);
+    Object.assign(rend.shadowMap,{enabled,needsUpdate,type});rend.xr.enabled=xr;
+    light.shadow.map?.dispose();for(const m of [...made,...strips]) m.dispose();
+  }
+  const at=(x,z)=>{const q=new Uint8Array(4);rend.readRenderTargetPixels(target,Math.floor((x-a)/wide*w),Math.floor((d-z)/deep*h),1,1,q);return q[0]/255;}; // how much light the ground has there: 1 in the sun
+  return {draw,map,at,show:on=>{for(const m of new Set(grounds.map(q=>q.material))) m.aoMapIntensity=on?1:0;}};
+}
+
 function createDaylight(T,scene,width,depth,height,resolution){
   const sky=new T.HemisphereLight(0xe3efff,0xd9c3a3);
   const sun=new T.DirectionalLight();
