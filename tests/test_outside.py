@@ -16,7 +16,7 @@ from shapely import contains_xy
 from shapely.geometry import Point, Polygon, box
 from shapely.ops import unary_union
 
-from drafttour import editor, gardenlist, glb, model, outside, pools, siteplan, web
+from drafttour import editor, gardenlist, glb, model, outside, pools, render, siteplan, web
 import outside_shapes
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -426,6 +426,10 @@ class Outside(unittest.TestCase):
         with self.assertRaisesRegex(Exception, 'overhang_ridge must be as much'): model.parse(outside_shapes.tucked(overhang_ridge=[400, 1000]), SAMPLE)
         raw = outside_shapes.tucked(); raw['floors'][1]['rooms'][0].pop('ceiling')
         with self.assertRaisesRegex(Exception, 'sky'): model.parse(raw, SAMPLE)
+
+    def test_a_deck_open_to_the_sky_is_pictured_in_daylight(self):
+        shots = render.cameras(model.parse(outside_shapes.tucked(), SAMPLE), [], True, True, 640, 1)
+        self.assertEqual({s['name'] for s in shots if 'bright' in s and s['floor']}, {'Upper deck'}); self.assertTrue(any('bright' not in s for s in shots))
 
     def test_stairs_that_start_in_the_garden(self):
         """The garden's own floor says whether their foot is free, not that of the house."""
