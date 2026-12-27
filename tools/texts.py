@@ -145,6 +145,7 @@ def shown(text):
         for bit in re.split(r' +· +|^· +| +·$', t):                               # the parts of a line are said one by one
             bit = re.sub(HOLE + r'(\s*' + HOLE + ')+', HOLE, bit.strip()); k = iter(range(1, 99))
             bit = re.sub(HOLE, lambda m: '{%d}' % next(k), bit)
+            bit = re.sub(r'^\. (?=[A-Z])', '', bit)            # it goes on after another sentence
             if re.search(r'[^\W\d_]{2}', re.sub(r'\{\d+\}', ' ', bit)) and not OWN.search(bit): yield bit
 
 
@@ -152,7 +153,7 @@ CODE = re.compile(r'^[a-z][a-z0-9]*([-_:.][A-Za-z0-9]+)*$|^[a-z]+[A-Z]\w*$|^[#.\
 
 
 # What is left of the program's own language once a text is taken apart: names of parts, attributes, addresses, commands
-OWN = re.compile(r"""^[-_#./@^]|^[-\w.]*[-_]\{|^[-\w]+:\{\d\}$|^\{\d\}[-_A-Za-z.]*$|="|^<|^\w+\(\{|^\S+\.(json|glb|svg|webp|html)$|^\w+/\{|^[a-z]+(\.[a-z]+)+|^[a-z]{1,3}-?\{|^[a-z]+_\w+: |^WF\{|^s-|^VEC\d|charset|^const |^python |^script,|^text/|^M\{|^image/|^\S*\d\S*$|^--|^[a-z]+$|^KHR_|^Key[A-Z]$|^cab[A-Z]|^unit:|^ouSpill|^AbortError|^Object\.|\(\?:|\||^title,|^Translate the following home brief|^POST$|^\d+px |^items-$|^services-$|^area,rooms$|^[a-z]+: \{\d\}$|^\{\d\} floors: |^state bad$|^\{?\{\w+\}?\}?$|^use strict$|^n c mean|^zero one two|^open workspace work space""")
+OWN = re.compile(r"""^[-_#./@^]|^[-\w.]*[-_]\{|^[-\w]+:\{\d\}$|^\{\d\}[-_A-Za-z.]*$|="|^<|^\w+\(\{|^\S+\.(json|glb|svg|webp|html)$|^\w+/\{|^[a-z]+(\.[a-z]+)+|^[a-z]{1,3}-?\{|^[a-z]+_\w+: |^WF\{|^s-|^VEC\d|charset|^const |^python |^script,|^text/|^M\{|^image/|^\S*\d\S*$|^--|^[a-z]+$|^KHR_|^Key[A-Z]$|^cab[A-Z]|^unit:|^ouSpill|^AbortError|^Object\.|\(\?:|\||^title,|^Translate the following home brief|^POST$|^SELECT$|^HTML\w+$|^SCALAR$|^YXZ$|^\(prefers-|^\d+px |^items-$|^services-$|^area,rooms$|^[a-z]+: \{\d\}$|^\{\d\} floors: |^state bad$|^\{?\{\w+\}?\}?$|^use strict$|^n c mean|^zero one two|^open workspace work space""")
 
 
 def visible(text, before, after):
@@ -264,13 +265,18 @@ def everything():
 
 def missing(code, texts):
     """The texts of Studio and the editor that this language does not have yet. They are shown in English."""
+    from drafttour import languages
     said = languages.studio(code)
-    return [t for t in texts if not said.get(t)]
+    have = lambda t: said.get(t) or said.get(t[0].swapcase() + t[1:])
+    apart = lambda t: re.split(r'(?<=[.!?]) (?=[A-Z])', re.sub(r'\{\d\}', '{}', t))          # speech.js says a text by its sentences too
+    plain = {re.sub(r'\{\d\}', '{}', t) for t in said}
+    return [t for t in texts if not have(t) and not all(q in plain for q in apart(t))]
 
 
 if __name__ == '__main__':
     all_ = everything()
     if sys.argv[1:] == ['missing']:
+        from drafttour import languages
         gone = {code: missing(code, all_) for code in languages.CODES}
         for t in all_:
             lack = [c for c in gone if t in gone[c]]

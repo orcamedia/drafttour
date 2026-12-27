@@ -619,7 +619,11 @@ footer .zoom button{min-width:32px;min-height:28px;padding:2px 8px;font:600 13px
 /* other languages have longer words: the top bar may take a second line, and the line at the bottom gives its room to the hint */
 :root:not(:lang(en)) header{flex-wrap:wrap;gap:6px 10px}:root:not(:lang(en)) header button{padding:8px 9px;font-size:12.5px}:root:not(:lang(en)) #tourActions{flex-wrap:wrap}
 @media(min-width:751px){:root:not(:lang(en)) #title{flex:1 1 90px}:root:not(:lang(en)) .footChoice span{display:none}:root:not(:lang(en)) #talk{max-width:110px}}
-:root:not(:lang(en)) main #rail button{hyphens:auto;overflow-wrap:anywhere}
+:root:not(:lang(en)) main #rail button{hyphens:auto;overflow-wrap:anywhere}:root:not(:lang(en)) #rail [data-name]:before{font-size:9px;letter-spacing:0;overflow-wrap:anywhere}
+:root:not(:lang(en)) :is(#undo,#redo){font-size:0;gap:0;flex:none}
+:root:not(:lang(en)) main #tools #add{white-space:normal}:root:not(:lang(en)) main #tools{grid-template-columns:minmax(96px,1fr) minmax(0,auto)}
+:root:not(:lang(en)) #holds .hold{display:flex;flex-wrap:wrap}:root:not(:lang(en)) #holds .hold span{flex:1 0 min-content}:root:not(:lang(en)) #holds .hold button:last-child{margin-left:auto}
+[data-right] :is(input,textarea):placeholder-shown{direction:rtl}
 
 /* a narrower window: the panel and the inspector share one column that scrolls. What is selected comes first, unless the library or another list is open */
 /* the rail knows its own height. As it gets lower its tools draw closer, then show their pictures alone (their names are in the tips), then lose the names of their groups.
@@ -808,7 +812,7 @@ main #rail button{width:100%}
 <label class="check"><input type="checkbox" id="tv-decor"> Vase and bowl</label>
 <label class="check" id="tvLedBox"><input type="checkbox" id="tv-led"> Hidden light in the ceiling</label>
 </div>
-<div id="tvColours"><label>Wall<input type="color" id="tv-wall-colour"></label><label>Panels<input type="color" id="tv-panelColor"></label><label>Cabinet<input type="color" id="tv-cabinet"><select id="tv-cabinetMade" aria-label="Material of the cabinet"></select></label><label>Top<input type="color" id="tv-top"><select id="tv-topMade" aria-label="Material of the top"></select></label>
+<div id="tvColours"><label>Wall<input type="color" id="tv-wall-colour"></label><label>Panels<input type="color" id="tv-panelColor"></label><label>Cabinet<input type="color" id="tv-cabinet"><select id="tv-cabinetMade" aria-label="Material of the cabinet"></select></label><label data-sense="tabletop">Top<input type="color" id="tv-top"><select id="tv-topMade" aria-label="Material of the top"></select></label>
 <label>Metal<select id="tv-metal"><option value="brass">Brass</option><option value="black">Black</option></select></label></div>
 <div class="pfGrid" id="tvActions"><button id="tvCancel" type="button">Cancel</button><button id="tvApply" type="submit">Add TV wall</button></div>
 </form></dialog>
@@ -825,7 +829,7 @@ main #rail button{width:100%}
 <div id="cabSides" role="tablist" aria-label="Side of the kitchen" hidden></div>
 <div class="cabLabels"><small>Base unit</small><small>Width</small><small>Fronts</small><small id="cabAboveWord">Above</small></div>
 <div id="cabRows" data-sense="cabinet"></div>
-<div id="cabFreeRow" class="row" hidden><label id="cabSideDeep"><span id="cabSideWord">Depth of this side (mm)</span><input id="cabSideDepth" type="number" data-mm step="any" placeholder="As the back"></label><label><span id="cabFreeWord">Stands free, overhang (mm)</span><input id="cabFree" type="number" data-mm step="any" placeholder="Against the wall"></label><label id="cabEndsRow">Ends<select id="cabEnds"><option value="">Open</option><option value="panel">Panel</option><option value="waterfall">Waterfall</option></select></label></div>
+<div id="cabFreeRow" class="row" hidden><label id="cabSideDeep"><span id="cabSideWord">Depth of this side (mm)</span><input id="cabSideDepth" type="number" data-mm step="any" placeholder="As the back"></label><label><span id="cabFreeWord">Stands free, overhang (mm)</span><input id="cabFree" type="number" data-mm step="any" placeholder="Against the wall"></label><label id="cabEndsRow">Ends<select id="cabEnds" data-sense="apart"><option value="">Open</option><option value="panel">Panel</option><option value="waterfall">Waterfall</option></select></label></div>
 <div id="cabIsleRow" class="row" hidden><label>Hood above the hob, width (mm)<input id="cabHood" type="number" data-mm step="any" placeholder="None"></label><label>Raised bar, height (mm)<input id="cabBar" type="number" data-mm step="any" placeholder="None"></label></div>
 <div class="row"><button type="button" id="cabMore">+ Unit</button><button type="button" id="cabFit">Standard widths</button></div>
 <div id="cabWallRow" class="row"><label>Splashback height (mm)<input id="cabSplash" type="number" data-mm step="any" placeholder="None"></label><label>Lights under wall cabinets<select id="cabLights"><option value="">None</option><option value="on">Strip of light</option></select></label></div>
@@ -945,7 +949,7 @@ main #rail button{width:100%}
 </dialog>
 <main><article>
 <nav aria-label="View and edit"><button id="panelToggle" aria-controls="panel" aria-expanded="true" aria-label="Hide the panel" title="Hide the panel"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 4.5h17v15h-17zM9.5 4.5v15M6 8.5h1M6 11.5h1"/></svg></button><select id="floor" aria-label="Floor" hidden></select><span class="seg" role="group" aria-label="View"><button id="plan" class="active" aria-pressed="true">Floor plan</button><button id="preview" aria-pressed="false">3D model</button><button id="walk" aria-pressed="false">Walk</button><button id="elevation" aria-pressed="false" title="One wall seen from the front, to set heights">Wall</button></span>
-<button id="undo"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 5 4 9.5 8.5 14M4.5 9.5h9a6 6 0 0 1 0 12H10"/></svg><span>Undo</span></button><button id="redo"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 5 20 9.5 15.5 14M19.5 9.5h-9a6 6 0 0 0 0 12H14"/></svg><span>Redo</span></button></nav>
+<button id="undo" title="Undo"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 5 4 9.5 8.5 14M4.5 9.5h9a6 6 0 0 1 0 12H10"/></svg><span>Undo</span></button><button id="redo" title="Redo"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 5 20 9.5 15.5 14M19.5 9.5h-9a6 6 0 0 0 0 12H14"/></svg><span>Redo</span></button></nav>
 <div id="stage" tabindex="0" role="group" aria-label="Plan workspace. Arrow keys move a selection. Escape cancels a drag or clears selection."><svg id="drawing" xmlns="http://www.w3.org/2000/svg" aria-label="Editable floor plan"></svg><canvas tabindex="0" aria-label="3D cutaway, drag to orbit" id="model" hidden></canvas>
 <svg id="modelInk" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:none"></svg>
 <svg id="wallDrawing" xmlns="http://www.w3.org/2000/svg" aria-label="One wall from the front" style="display:none"></svg>

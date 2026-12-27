@@ -277,7 +277,7 @@ function setupRoomScan(){
       const some=(n,what)=>n+' '+what+(n===1?'':'s');
       const off=photo&&Math.ceil(photoError(points,+$('refWidth').value,+$('refDepth').value,taps)/10)*10;
       message.textContent=ringArea(ring).toFixed(2)+' m² · '+ring.length+' sides · '+some(doc.doors.length,'door')+' (orange) · '+
-        some(doc.windows.length,'window')+' (blue). '+(photo?'Lengths can be off by about '+off+' mm from tapping alone. '+(off<=100?'':(zoomed?'Use':'Zoom in to mark the corners, use')+' a larger reference or take the photo from higher up. '):'')+doc.notes.join(' ');
+        some(doc.windows.length,'window')+' (blue). '+(photo?'Lengths can be off by about '+off+' mm from tapping alone. '+(off<=100?'':zoomed?'Use a larger reference or take the photo from higher up. ':'Zoom in to mark the corners, use a larger reference or take the photo from higher up. '):'')+doc.notes.join(' ');
       apply.disabled=false;
     }catch(e){message.textContent=e.message;}
   }

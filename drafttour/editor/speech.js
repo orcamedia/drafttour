@@ -51,7 +51,7 @@ const TALK=(()=>{
     if(/ · |^· | ·$/.test(t))return t.split(/( · |^· | ·$)/).map(v=>say(v,deep+1)).join('');
     hit=shaped(t,deep);
     if(hit)return hit;
-    const number=/^(.*\p{L})( (?:\d+|[A-Z]))$/u.exec(t);         // Bedroom 2 is known when Bedroom is
+    const number=/^(.*?\p{L})((?: (?:\d+|[A-Z]))+|\d+)$/u.exec(t);// Bedroom 2 is known when Bedroom is
     if(number&&(hit=whole(number[1])))return hit+number[2];
     const edge=/^([\s,.;:–—(]*)(.*?)([\s,.;:)]*)$/s.exec(t);    // a part of a sentence that the code adds at the end of another
     if(edge[1]+edge[3]&&edge[2]){
@@ -59,6 +59,7 @@ const TALK=(()=>{
       if(hit)return edge[1]+hit+(whole(edge[2]+(edge[3][0]||''))?edge[3].slice(1):edge[3]);
     }
     const parts=t.split(/(?<=[.!?]) (?=\p{Lu})/u);              // several sentences
+    if(parts.length>1&&parts[0]==='.')return '. '+say(t.slice(2),deep+1);
     if(parts.length>1){const all=parts.map(v=>say(v,deep+1));if(all.some((v,i)=>v!==parts[i]))return all.join(' ');}
     const list=t.split(', ');
     if(list.length>1){const all=list.map(v=>say(v,deep+1));if(all.some((v,i)=>v!==list[i]))return all.join(right()?'، ':', ');}
@@ -75,7 +76,7 @@ const TALK=(()=>{
   const meant=(e,change)=>{const sense=e.closest('[data-sense]')?.dataset.sense;return sense?t=>words?.get(t.trim()+'#'+sense)||change(t):change;};
   function one(e){
     if(e.tagName==='OPTION'&&!e.hasAttribute('value'))e.setAttribute('value',written(e));     // its text is its value while it has none
-    for(const a of spoken)if(e.hasAttribute(a))show(e,a,e.getAttribute(a),v=>e.setAttribute(a,v),a==='aria-label'?both:a==='placeholder'&&lengths&&e.matches('input[data-mm]')?v=>length(say(v)):say);
+    for(const a of spoken)if(e.hasAttribute(a))show(e,a,e.getAttribute(a),v=>e.setAttribute(a,v),a==='aria-label'?both:a==='placeholder'&&lengths&&e.matches('input[data-mm]')?v=>length(say(v)):meant(e,say));
   }
   function text(t){
     const home=t.parentElement;

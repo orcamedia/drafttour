@@ -112,7 +112,7 @@ function syncService(o){
 }
 // How wide the light of a lamp spreads. none: what the first choice says when the lamp may leave it open
 function beamField(id,now,none){
-  return '<label>Beam<select id="'+id+'">'+(none?'<option value="">'+none+'</option>':'')+DATA.beams.map(k=>'<option value="'+k+'"'+(k===(now||(none?'':'even'))?' selected':'')+'>'+beamWords[k]+'</option>').join('')+'</select></label>';
+  return '<label data-sense="light">Beam<select id="'+id+'">'+(none?'<option value="">'+none+'</option>':'')+DATA.beams.map(k=>'<option value="'+k+'"'+(k===(now||(none?'':'even'))?' selected':'')+'>'+beamWords[k]+'</option>').join('')+'</select></label>';
 }
 function serviceFields(o){
   const pendant=o.obj.type==='pendant', sized=o.obj.type in DATA.exposed, led=o.obj.type==='led_ceiling', floats=o.obj.type==='floating', air=o.obj.type==='aircon', hangs=air||o.obj.type==='track', can=o.obj.type==='downlight';

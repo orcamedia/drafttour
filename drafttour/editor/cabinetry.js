@@ -254,7 +254,7 @@ function setupCabinetry(){
     }
     const low=bays.some(b=>b.base==='tall_oven')?cabinetHigh:limits.tall[0];
     const wrong=bays.findIndex(b=>b.top&&!(fromOf(b)>=limits.start[0]&&fromOf(b)<=limits.start[1]));
-    if(wrong>=0)return (bays[wrong].topFrom?'Unit '+(wrong+1)+': enter':'Enter')+' where wall units start, from '+limits.start[0]+' to '+limits.start[1]+' mm.';
+    if(wrong>=0)return bays[wrong].topFrom?'Unit '+(wrong+1)+': its wall unit can start from '+limits.start[0]+' to '+limits.start[1]+' mm.':'Wall units can start from '+limits.start[0]+' to '+limits.start[1]+' mm.';
     const lines=bays.some(b=>cabinetHangs(b.top)||[...cabinetRise,'tower'].includes(b.base));
     const most=Math.min(limits.tall[1],...(bays.some(b=>cabinetHangs(b.top))?[Math.min(...bays.filter(b=>cabinetHangs(b.top)).map(fromOf))+limits.wall[1]]:[]));
     if(lines&&!(high>=low&&high<=most))return 'Enter a top from '+low+' to '+most+' mm.';
