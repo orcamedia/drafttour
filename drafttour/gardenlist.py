@@ -14,6 +14,7 @@ from shapely.ops import unary_union
 
 from . import models, outside, schedule
 from .model import ft_in
+from .sheetwords import own
 from .schedule import BAND, IMP, INK, MUTED, RULE, SQFT, plain
 
 STEP, HEAD, TOP, LOW = 9, 21, 246, 44                       # how high a row is and the head of a list, and where a sheet starts and ends, in mm
@@ -32,7 +33,7 @@ COLUMNS = {
 
 def called(name, kind):
     """The everyday name of a plant and its botanical one, which stands behind it in brackets."""
-    if not name: return kind, ''
+    if not name: return kind, ''                           # a name of its own stays as it is: the botanical one is the same everywhere
     got = re.fullmatch(r'\s*(.*?\S)\s*\(([^()]+)\)\s*', name)
     return (got[1], got[2].strip()) if got else (name.strip(), '')
 
@@ -44,7 +45,7 @@ def groups(m):
         same = {}
         for i, (q, name) in enumerate(zip(o.data[key], names)): same.setdefault((q['type'], (name or '').strip().casefold(), q['h']), []).append(i)
         for n, ((kind, _, high), each) in enumerate(same.items(), 1):
-            first, second = called(names[each[0]], words[kind][0])
+            first, second = map(own, called(names[each[0]], words[kind][0])) if names[each[0]] else called('', words[kind][0])
             out.append((f'{letter}{n}', dict(list=key, name=first, botanical=second, kind=words[kind][0], height=high), each))
     return out
 
@@ -67,7 +68,7 @@ def rows(m):
     beds, pieces = {}, {}
     for q in m.outside.lists['planted']:
         if q['kind'] == 'flowerbed' and q['area'] < 5000: continue
-        first, second = called(q['plant'], {'hedge': 'Hedge plant', 'flowerbed': 'Flowers'}[q['kind']])
+        first, second = map(own, called(q['plant'], '')) if q['plant'] else ({'hedge': 'Hedge plant', 'flowerbed': 'Flowers'}[q['kind']], '')
         one = beds.setdefault((q['kind'], first.casefold(), second.casefold(), q['spacing'], q['color'].lower(), q['place']), dict(name=first, botanical=second, kind={'hedge': 'Hedge', 'flowerbed': 'Flowerbed'}[q['kind']], place=q['place'], color=q['color'], spacing=q['spacing'], count=0,
                                                                                                                  **{'length' if q['kind'] == 'hedge' else 'area': 0}))
         one['count'] += plants_for(q)
@@ -119,7 +120,7 @@ def wanted(m):
 def said(key, q):
     """The words of a row on the sheet."""
     n = lambda v, f='{:.0f}': '' if v is None else f.format(v)
-    out = {k: str(v) for k, v in q.items() if isinstance(v, str)} | {k: n(q[k]) for k in ('height', 'width', 'long', 'count') if k in q}
+    out = {k: v for k, v in q.items() if isinstance(v, str)} | {k: n(q[k]) for k in ('height', 'width', 'long', 'count') if k in q}
     if q.get('height') is not None: out['height_ft'] = ft_in(q['height'])
     if q.get('length') is not None: out |= dict(length=f'{q["length"] / 1000:,.1f}', length_ft=ft_in(q['length']))
     if 'area' in q: out |= dict(area=f'{q["area"]:,.2f}', area_ft=f'{q["area"] * SQFT:,.0f}')

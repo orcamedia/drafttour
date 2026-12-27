@@ -3596,6 +3596,7 @@ class EditorBrowser(unittest.TestCase):
             page.click('#openDetails')
             page.fill('#detailName', 'Sea view')
             page.fill('#detailDate', '20 December 2026')
+            page.select_option('#detailLanguage', 'de')
             page.fill('#detailNotes', 'First note\n\nCeiling is {2700}')
             page.click('#detailSave')
             expect(page.locator('#title')).to_have_text('Sea view')
@@ -3604,6 +3605,7 @@ class EditorBrowser(unittest.TestCase):
             page.click('#closeBuild')
             plan = yaml.safe_load(file.read_text(encoding='utf-8'))
             self.assertEqual((plan['name'], plan['date'], plan['notes']), ('Sea view', '20 December 2026', ['First note', 'Ceiling is {2700}']))
+            self.assertEqual((plan['language'], plan['schema']), ('de', ids.SCHEMA))
             self.assertNotIn('brand', plan)
             self.assertEqual(yaml.safe_load(before)['walls'], ids.plain(plan)['walls'])   # the walls as they were, each now with an id
             for kind in ('walls', 'items', 'rooms'):        # and their text too, with the comments in it

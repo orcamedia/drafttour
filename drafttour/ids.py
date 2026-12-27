@@ -40,6 +40,7 @@ VERSIONS = {
     27: 'a gable that comes to a point, low walls with boards, and trees beyond the plot',
     28: 'posts in the garden, and a timber frame under a floor that reaches over the one below',
     29: 'floors that lie higher or lower, in a room or a part of it, and the steps between them',
+    30: 'the language of the drawings and lists',
 }
 SCHEMA = max(VERSIONS)
 NAMES = dict(walls='wall', doors='door', windows='window', partitions='partition', items='item', rooms='room', stairs='stair', fittings='fitting', lifts='lift', columns='column', hoods='hood', cladding='cladding',

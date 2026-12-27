@@ -5,8 +5,9 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.figure import Figure
 from matplotlib.patches import Rectangle
-from . import brand, photofinish, railings, wall_finishes
+from . import brand, photofinish, railings, sheetwords, wall_finishes
 from .model import ft_in
+from .sheetwords import own, say
 
 SQFT = 10.7639
 INK, MUTED, RULE, BAND, IMP = '#1a1a1a', '#5c5c5c', '#b0b0b0', '#f3f1ec', '#2a6f97'
@@ -80,9 +81,10 @@ def write(m, out, stem):
 def book(figures, out, stem):
     """All sheets in one PDF, and a picture of each. Extra pictures are numbered from 2."""
     pdf, i = out / f'{stem}.pdf', 0
-    with matplotlib.rc_context({'text.parse_math': False, 'pdf.fonttype': 42, 'font.family': 'sans-serif', 'font.sans-serif': ['Arial', 'Helvetica', 'DejaVu Sans']}):
+    with matplotlib.rc_context({'text.parse_math': False, 'pdf.fonttype': 42, **sheetwords.fonts()}):
         with PdfPages(pdf, metadata={'Creator': 'DraftTour'}) as pages:
             for i, fig in enumerate(figures, 1):
+                sheetwords.settle(fig)
                 pages.savefig(fig)
                 fig.savefig(out / (f'{stem}.png' if i == 1 else f'{stem}-{i}.png'))
     while (out / f'{stem}-{i + 1}.png').exists():          # sheets of an earlier, longer one
@@ -117,7 +119,7 @@ def frame(m, what, n, pages, area=True):
     ax.axis('off')
 
     def text(s, x, y, size=8, color=INK, ha='left', va='center', weight='normal'):
-        return ax.text(x, y, s, fontsize=size, color=color, ha=ha, va=va, fontweight=weight, clip_on=False)
+        return ax.text(x, y, say(s), fontsize=size, color=color, ha=ha, va=va, fontweight=weight, clip_on=False)
 
     def line(x0, y0, x1, y1, color=INK, lw=.6):
         ax.plot([x0, x1], [y0, y1], color=color, lw=lw, solid_capstyle='butt')
@@ -125,13 +127,13 @@ def frame(m, what, n, pages, area=True):
     ax.add_patch(Rectangle((10, 10), 400, 277, fill=False, lw=1.1, edgecolor=INK))
     mark = getattr(m, 'brand', None) or {}
     left = 18 + (brand.stamp(ax, m, 18, 266, 14) + 4 if mark.get('path') else 0)
-    title = text(m.name.upper(), left, 274, 16, weight='bold')
+    title = text(own(m.name.upper()), left, 274, 16, weight='bold')
     wide = title.get_window_extent(fig.canvas.get_renderer()).width / fig.bbox.width * 420
     title.set_fontsize(16 * min(1, (340 - (left - 18)) / max(wide, 1)))    # a long name gets smaller only when it would reach the date
     firm = mark.get('firm')
     text((what + (f'  ·  {firm}' if firm else '')) + (f'  ·  sheet {n} of {pages}' if pages > 1 else ''), left, 262, 9, MUTED)
     if m.date:
-        text(m.date, 402, 274, 8, MUTED, ha='right')
+        text(own(m.date), 402, 274, 8, MUTED, ha='right')
     gross = sum(f.gross for f in m.floors)
     if area: text(f'Outline  {gross:.0f} sq m  /  {gross * SQFT:.0f} sq ft', 402, 262, 8, MUTED, ha='right')
     line(18, 254, 402, 254, lw=.9)
@@ -192,7 +194,7 @@ def sheet(m, page, lines, many, n, pages):
 
 
 def foot(text, mark, notes):
-    notes = notes + brand.site_note(mark) + brand.wrap(mark.get('disclaimer', ''), 240)
+    notes = notes + brand.site_note(mark) + list(map(own, brand.wrap(mark.get('disclaimer', ''), 240)))
     step = 5.5 if len(notes) < 4 else min(4.5, 15.5 / (len(notes) - 1))
     for i, s in enumerate(notes):
         text(s, 18, 28 - step * i, 7, MUTED)
@@ -212,10 +214,10 @@ def walls(m, out, stem):
         return None
     pages = split(lines)
     pdf = out / f'{stem}.pdf'
-    with matplotlib.rc_context({'text.parse_math': False, 'pdf.fonttype': 42, 'font.family': 'sans-serif', 'font.sans-serif': ['Arial', 'Helvetica', 'DejaVu Sans']}):
+    with matplotlib.rc_context({'text.parse_math': False, 'pdf.fonttype': 42, **sheetwords.fonts()}):
         with PdfPages(pdf, metadata={'Creator': 'DraftTour'}) as book:
             for i, page in enumerate(pages, 1):
-                fig = wall_sheet(m, page, lines, many, i, len(pages))
+                fig = wall_sheet(m, page, lines, many, i, len(pages)); sheetwords.settle(fig)
                 book.savefig(fig)
                 fig.savefig(out / (f'{stem}.png' if i == 1 else f'{stem}-{i}.png'))
     with (out / f'{stem}.csv').open('w', newline='', encoding='utf-8-sig') as f:
@@ -280,5 +282,5 @@ def columns(many):
 
 
 def clip(s, n):
-    s = str(s)
-    return s if len(s) <= n else s[:n - 1] + '…'
+    s = say(s if isinstance(s, str) else str(s))
+    return own(s) if sheetwords.foreign() else s if len(s) <= n else s[:n - 1] + '…'

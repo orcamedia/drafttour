@@ -2600,11 +2600,30 @@ opens in another language, put its code after the address: `tour.html#lang=dv`. 
 | Africa | Amharic `am`, Hausa `ha`, Swahili `sw`, Yoruba `yo` |
 
 Usual names of rooms and floors are translated too, such as Living room or Bedroom 2. Other names, the project's name, your own notes and the
-names of furniture stay as you wrote them. The printed drawings, the sales plan and Studio itself are in English for now.
+names of furniture stay as you wrote them. Studio itself is in English for now.
 
 The translations were written by an AI assistant and have not been checked by native speakers. Have someone read them before a client does,
 Dhivehi above all. Each language is one file in `drafttour/languages`: the English text and its translation. After changing a text of the tour,
 `python -m unittest discover -s tests -p test_languages.py` says which translations are missing.
+
+### The drawings and lists in another language
+
+Choose **Project details → Language of the drawings and lists** in the editor, or write it in `plan.yaml`:
+
+```yaml
+language: ar      # the codes are those of the tour
+```
+
+The CAD sheet, the wall drawings, the sales plan, the site plan and the schedules of rooms, doors and windows, wall finishes, cabinets and
+the garden then use that language. Usual names of rooms and floors are translated here too. These stay as they are:
+
+- what you wrote yourself: the project's name, notes on the plan, your disclaimer, and names that are not usual ones
+- names of furniture from the library, and names of plants. The botanical name beside a plant is the same everywhere
+- the headings and words in the `.csv` files, so that a spreadsheet or a program that reads them goes on working
+- which way a table runs: in Arabic, Dhivehi, Pashto, Persian and Urdu the words read from right to left, but the columns stay where they are
+
+The sheets are drawn with the fonts of your computer. When it has none for the language, they stay in English and the build says so. The DXF
+names a font of Windows for each script, and CAD programs that lack it use another one. These translations need a native reader too.
 
 ## Walk on a phone
 

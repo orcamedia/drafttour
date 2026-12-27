@@ -13,7 +13,7 @@ from shapely import prepare, contains_xy
 from shapely.affinity import rotate
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
-from . import arches, basics, brand, cabinets, ceilings, curtains, curves, doors, floorlevels, ids, lifts, lights, models, openings, outside, packs, parametric, photofinish, pricing, railings, showers, stairs, switches, tubs, wall_finishes, walllights
+from . import arches, basics, brand, cabinets, ceilings, curtains, curves, doors, floorlevels, ids, languages, lifts, lights, models, openings, outside, packs, parametric, photofinish, pricing, railings, showers, stairs, switches, tubs, wall_finishes, walllights
 from .symbols import SYMBOLS
 
 TURN = {'down': 0, 'right': 1, 'up': 2, 'left': 3}       # quarter turns; a symbol's front faces down at 0
@@ -25,7 +25,7 @@ SEATS = 100                                               # at one table, desk, 
 SALES_UNITS = ('both', 'metric', 'imperial')              # what the sales plan writes sizes and areas in
 LIGHT_DEFAULTS = dict(direct=1, sky=1, warmth=.4, softness=.35, lamps=1, exposure=1)
 KEYS = dict(
-    top='name area date accent accent_dark scale ceiling door_height doors_open reference outline walls columns doors windows hoods '
+    top='name language area date accent accent_dark scale ceiling door_height doors_open reference outline walls columns doors windows hoods '
         'cladding partitions railings items rooms labels dimensions context tour start services fittings palette finishes wall_finishes sun lighting notes stairs lifts levels level_steps floors custom_models brand pricing north sales_plan outside schema',
     floor='id name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions railings items rooms labels dimensions '
           'context services fittings finishes wall_finishes stairs lifts levels level_steps', level='at shape level id', level_step='at up id', wall='at path thickness height bow id', stairs='at up shape turn width leave id',
@@ -417,6 +417,8 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if key in raw and (not number(raw[key]) or raw[key] <= 0):
             bad.append(f'{key}: expected a positive height in mm')
     stop()
+    if raw.get('language', 'en') not in ('en', *languages.CODES):
+        bad.append(f'language: there are no drawings in "{raw["language"]}". It can be en, ' + ', '.join(languages.CODES))
     if type(raw.get('doors_open', False)) is not bool:
         bad.append('doors_open: write true or false')
     north = raw.get('north')                               # which way is north, for the arrow on the sales plan
@@ -435,7 +437,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             else:
                 sale.key = NS(floor=k['floor'], unit=k['unit'], parts=k.get('parts') or [])
     stop()
-    m = NS(name=str(raw['name']), doors_open=raw.get('doors_open', False), area=raw.get('area'), date=str(raw.get('date') or ''), path=path, warnings=warn,
+    m = NS(name=str(raw['name']), language=raw.get('language', 'en'), doors_open=raw.get('doors_open', False), area=raw.get('area'), date=str(raw.get('date') or ''), path=path, warnings=warn,
            accent=raw.get('accent', '#6f4a37'), accent_dark=raw.get('accent_dark', '#cfa587'), scale=raw.get('scale'),
            ceiling=raw.get('ceiling', 2700), door_height=raw.get('door_height', min(2100, raw.get('ceiling', 2700))), columns=[], doors=[], windows=[], hoods=[],
            partitions=[], items=[], rooms=[], dims=[], reference=raw.get('reference'), brand=mark, north=north, sales=sale, area_given=str(raw['area']) if raw.get('area') else '', named=named)

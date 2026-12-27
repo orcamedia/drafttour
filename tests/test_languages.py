@@ -83,6 +83,8 @@ class LanguageTests(unittest.TestCase):
                     self.assertEqual(texts - set(said), set(), 'without a translation: add them to drafttour/languages')
                     self.assertEqual(set(said) - texts - {', '}, set(), 'translated, but the page no longer says it')
         for code in languages.CODES: self.assertEqual(set(languages.read(code)['names']), names, code)
+        sheets = set(languages.read('de')['sheets'])        # test_sheetwords.py finds the texts of the drawings that are missing here
+        for code in languages.CODES: self.assertEqual(set(languages.read(code)['sheets']), sheets, code)
 
     def test_the_menu_has_every_language(self):
         table = re.search(r'const NAMES = \{(.*?)\n  \};', (HERE / 'viewer/languages.js').read_text(encoding='utf-8'), re.S)[1]
